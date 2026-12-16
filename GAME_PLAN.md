@@ -13,13 +13,44 @@ When the ship arrives, you write a report to England. That report decides what c
 - **Hard trade-offs:** every choice costs something (food vs. morale, safety vs. profit, honesty vs. support).
 - **Delayed consequences:** what you report and how you treat your neighbors comes back months later.
 
+**Fun comes first.** The game models how a colony of the period worked, but it isn't about any one real colony. The town and its leader can be invented. Anything accurate but tedious gets cut.
+
 ## Core Loop
 
-1. **Arrive.** Choose a site, unload colonists and stores.
+1. **Arrive.** The land is wild. You have people, stores on the beach and nothing built. You decide what gets done first, what to build and where.
 2. **Survive the cycle.** Assign labor, set policies, manage food, handle events, deal with neighbors and threats.
 3. **Ship arrives.** Write the report to England (what to emphasize, what to hide, what to request).
 4. **England responds.** The next ship's cargo, colonists, orders and your title change based on the report and your backers' satisfaction.
 5. Repeat. Each supply cycle is a chapter.
+
+## Time
+Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with real dates and seasons, while people move at a speed that's fun to watch. The two are deliberately not to scale.
+- About 8 seconds per day at normal speed, with pause and fast-forward (3×, 8×).
+- You can give any order while paused, including building.
+- No day/night cycle, and nobody walks to meals.
+- Winter is played, not skipped.
+
+## Economy
+**Labor is the real currency.** 100 people, and never enough hands.
+- **Directing settlers:** people are a cost, like timber. The player chooses who works on a building from a roster of everyone in the colony. They do everything it needs, then go back to being idle. Nobody is ordered about step by step.
+- **The building window:** picking a spot opens a window named after the building, in the spirit of RollerCoaster Tycoon. It sets out the requirements: lumber, axes, people and days, leaving out anything that building doesn't need. Then the player makes the choices: who works there and, for a lumber camp, which trees. It says what that will cost the rest of the colony, so pressing Build is a weighed decision. Build lights up once enough is chosen. Nothing is placed until then, and Cancel leaves nothing behind. The clock waits meanwhile. It can be dragged aside, the map still works behind it, and clicking a building opens it again to show how things are going.
+- **The roster** opens from that window. The first time, the best idle people are already ticked, right skill first, but nobody counts until the player confirms them. People can also be taken from another site. A site left with too few people stops, and shows that it needs more.
+- **Skills:** carpenters build twice as fast and woodsmen fell trees twice as fast. Skilled people are few (8 and 10 of the first 100), so where they go matters. More specialists later.
+- **Building is a commitment.** A storehouse takes about 250 person-days and a cottage about 60, so every building means something else isn't getting done. The cost in people and days is shown before you place it. A half-built storehouse protects nothing.
+- **How many people:** each kind of building takes a set range, shown on its button (10–15 for a storehouse, 3–5 for a cottage). More finish sooner. With fewer than the fewest, building stops until there are enough again.
+- **A site's people do all of its work:** clearing its trees, fetching its timber, building, and for a storehouse, filling it from the beach.
+- **More than one storehouse** should be worth having: for the harvest, for shorter walks, and so that one fire or plague of rats can't take everything.
+- **Carrying is part of every job.** There are no haulers. Whoever needs something fetches it, and whoever produces something brings it in, so distance costs time in every job.
+- **Lumber camps:** no tree can be felled until there is a camp to bring the timber to. It is a drop zone, not a building: staked-out open ground where logs are stacked, so it needs no timber and takes little more than the walk there to lay out. A lumber mill is a likely later building. A camp takes up to five people. The player chooses them and its first trees before it is built. The same people lay it out, cut those trees and carry the logs to the nearest camp. When the trees run out they wait there, and the camp shows that it needs more. A camp can't take trees marked for another. Each person at a camp needs an axe, even while waiting. Builders fetch timber from the handiest camp. As the forest recedes, a new camp closer to it saves walking.
+- **Building:** work starts with the first load of timber and goes as far as the timber delivered allows. Then the site sits idle until more arrives.
+- **Land:** forest becomes timber, then cleared ground, then fields.
+- **Food:** rations are deducted once a day. Fishing feeds you now, foraging depletes the area, and corn gives nothing for months and then a lot. Hungry people work slower.
+- **Spoilage:** stores left on the beach rot until there's a storehouse to hold them. Timber is stacked in the open at the lumber camps; storehouses hold only food.
+- **Shelter:** cottages keep people alive. Anyone without a home sleeps rough, so they fall sick more often and recover more slowly. The risk is small in spring and deadly by winter, so cottages are easy to put off and painful to have skipped. Housing everyone takes about 20 cottages (1,200 person-days and 240 loads of timber), more than the colony can spare at first, so the player decides how many to shelter before the cold. A cottage beside marsh is less healthy than one on dry ground. The sick are housed first automatically; the player never assigns beds.
+- **Tools:** axes and hoes come only from England, and limit how many people can work at lumber camps or farm. Later, axes can also be traded to the native neighbors (see section 6).
+- **Exports:** a saw pit turns timber into boards for the investors. That work feeds nobody, but sending too little gets you fired.
+- **Tar (later):** a tar kiln burns pine stumps and waste wood slowly under earth to make tar, which England wants for its ships. It gives the player a reason to go back over cut land, and competes with food for the same workers. Period-correct: Jamestown sent trial samples of pitch and tar home in 1608.
+- **First buildings:** lumber camp, storehouse, cottage, well, field, fishing stage, saw pit.
 
 ## Systems
 
@@ -67,6 +98,7 @@ When the ship arrives, you write a report to England. That report decides what c
 ### 6. Native Neighbors
 Each neighboring people has its own leader, needs and seasonal food stores — not a single hostility meter. They are actors with their own goals, not a threat to be managed.
 - **Trade depends on their surplus.** In drought they have no corn to spare at any price. (Tree-ring records show severe droughts during both Roanoke and early Jamestown.)
+- **Trading axes (later).** Axes are worth a great deal to the neighbors, so they buy food or goodwill when little else will. The risk: every axe traded is one less person who can work at a lumber camp, until a ship brings more.
 - **Interpreters as key characters.** Figures like Manteo, or exchanged boys at Jamestown, unlock diplomacy; losing one shuts it down.
 - **Long memory.** Coercion works short term and poisons relations for years. A choice like Lane's preemptive attack on Wingina should echo for the rest of the game.
 - **Diplomatic actions:** gifts, envoys, exchanging people to learn languages, alliances against a rival people.
@@ -79,19 +111,26 @@ Each neighboring people has its own leader, needs and seasonal food stores — n
 ### 8. Exploration
 Send parties inland for ore, a passage to the Pacific, a better site or new contacts. They're gone for weeks, leave the colony short-handed, and return with event cards — great finds, disasters, or nobody comes back.
 
+### 9. Weather
+- **Rain (done).** It rains about one day in six, for one to three days, after a day's warning. Players never need to react: builders wait at their sites and start again by themselves.
+- **Bad weather halts all building projects.** While it rains, or later while there is snow or a storm, no work is done on any site until it passes. Felling and carrying go on, so it is a chance to stock up. (Rain and frost cost Plymouth's builders many working days in the winter of 1620–21.)
+- **Rain should cut both ways (with food and sickness).** It spoils food left on the beach faster and makes people without homes ill, but crops need it, so a dry spell is a worry too.
+- **Later:** snow, storms, and more rain in some seasons than others.
+
 ## Win / Lose States
-**Losses (each a distinct ending):**
-- Starvation or disease wipes out the colony.
-- **Abandonment:** a passing fleet offers a ride home and the colonists vote to take it (Lane's men with Drake, 1586).
-- Mutiny, or recall to England in disgrace.
-- **Vanished colony:** the ship is late and the colonists move inland on their own; the arriving ship finds only what they carved on a post.
+**The game ends when:**
+- Everyone is dead or gone.
+- England or the investors dismiss you.
+- The player quits.
+
+Mutiny, desertion and a passing fleet offering a ride home cost you people; they don't end the game by themselves. If everyone leaves, the colony has vanished: the arriving ship finds only what they carved on a post.
 
 **Wins:**
 - Self-sufficiency — no longer dependent on supply ships.
 - A profitable commodity (e.g. tobacco).
 
 ## Structure and Replayability
-- **Historical scenarios as difficulty presets:**
+- **Starting conditions as difficulty presets,** each loosely based on a real colony:
   - *Roanoke 1585* — soldiers only, military colony.
   - *Roanoke 1587* — families, dropped at the wrong site.
   - *Jamestown 1607* — too many gentlemen, swampy ground.
@@ -107,23 +146,22 @@ Send parties inland for ore, a passage to the Pacific, a better site or new cont
 6. Spanish threat and exploration events.
 
 ## Milestone 1: First Playable Slice
-**Goal:** answer the first prototype question: is waiting for the ship tense on its own?
+**Goal:** one full supply cycle where what you build, where you build it and who does what decide how it turns out. Is it fun, and is waiting for the ship tense?
 
-- **Project setup:** create the Godot 4.8 project (GL Compatibility) and update CLAUDE.md's Commands and Layout sections to match.
-- **Placeholder isometric map:** a `TileMapLayer` with 2:1 tiles and a small coastal plot (about 40×40) of grass, forest, water and marsh, drawn as generated placeholder diamonds. `Camera2D` with pan and stepped zoom.
-- **Simulation slice** (`scripts/sim/`):
-  - 100 colonists as data (name, class, health).
-  - Food store with daily consumption by ration level, plus spoilage.
-  - Labor split between farming, fishing and foraging, with simple daily yields that vary by season.
-  - Ship arrival window that narrows as time passes and can slip.
-  - Sickness and death from hunger.
-- **Player commands:** set ration level, set labor split, pause and change speed.
-- **View:** colonists as placeholder sprites moving between work sites; HUD showing the day, days of food left, the ship window and deaths.
-- **End states:** the ship arrives (a plain summary screen stands in for the report) or the colony starves.
-- **Tests:** same seed gives the same result; ration math; ship window narrowing and slipping; starvation.
-- **Balance runner** (`tools/`): runs many seeds headless with a fixed strategy and prints survival rate and average deaths.
+**Step 1: land and timber (done).** A wild 48×48 map with a coast, forest and marsh. The calendar, with pause and speeds. Laying out a lumber camp, marking trees for it, and placing a storehouse that gets cleared for, supplied, built and filled from the beach. Axes limit the camps.
 
-**Done when:** one full supply cycle plays end to end in 10–15 minutes, and the balance runner shows the default strategy sometimes fails.
+**Step 2: food and shelter.**
+- *People and sites (done).* A named roster with two skills, people sent to sites and lumber camps, and cottages that house five people each. Being housed has no effect yet; see Shelter above.
+- *Rain (done).* It stops building and nothing else so far.
+- *Next:* rations eaten daily, spoilage, fishing, foraging, clearing and planting fields, a well, sickness (with shelter guarding against it), hunger and death.
+
+**Step 3: the ship.** An arrival window that narrows as time passes and can slip. Boards for export. The investors' verdict when it lands, standing in for the report. Then balancing, with a runner in `tools/` that plays many seeds headless.
+
+**Difficulty target:** a passive strategy brings the colony to the ship about 60% of the time and good play about 90%. Even good runs usually lose 10–30 people.
+
+**Left for later:** a wall (nobody would build one until there is something to fear), events, snow and storms, social classes, policies beyond rations, diplomacy and the Spanish.
+
+**Done when:** a supply cycle plays end to end in about 12–19 minutes at normal speed, and the balance runner meets the difficulty target.
 
 ## Technical Direction
 - **Engine:** Godot 4.8, GDScript, GL Compatibility renderer. Chosen for agent-friendliness: text scene files, headless CLI for tests, and shared conventions with other Godot projects.
@@ -140,6 +178,6 @@ Send parties inland for ore, a passage to the Pacific, a better site or new cont
 - Likely pipeline: Blender models rendered to 8-direction sprite sheets by script. Placeholder shapes until then.
 
 ## Open Questions
-- Real-time with pause, or turn-based days/weeks? (The fixed-tick sim supports either.)
-- How fictional vs. historical: real names and places, or inspired-by?
+- The council can depose you for low legitimacy (section 5), but that isn't one of the three endings. What happens instead?
+- Which Native peoples and leaders to portray, and how. To settle before building diplomacy.
 - Final title.

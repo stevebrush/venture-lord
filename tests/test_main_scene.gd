@@ -1,0 +1,401 @@
+extends "res://tests/test_case.gd"
+## Plays the real game through mouse and keyboard events, as a player would.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Hud := preload("res://scripts/view/hud.gd")
+const Main := preload("res://scripts/view/main.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+var _main: Main
+
+
+func test_playing_with_mouse_and_keyboard() -> void:
+	for map_seed in 4:
+		await _play(map_seed)
+
+
+func test_the_dev_panel_and_the_rain() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var panel := _main._hud.dev
+	check(not panel.visible, "the dev panel is open from the start")
+	await _key(KEY_QUOTELEFT)
+	check(panel.visible, "the key didn't open the dev panel")
+	await _click(_button("Dev"))
+	check(not panel.visible, "the button didn't close the dev panel")
+	await _click(_button("Dev"))
+
+	# Stores go up and down, and only where there is somewhere to keep them.
+	await _click(_button("+10"))
+	check_eq(sim.total_stored(B.Good.TIMBER), 0, "lumber with no camp")
+	await _click(_button("+50"))
+	await _click(_button("+5"))
+	check_eq(sim.total_stored(B.Good.FOOD), B.START_FOOD + 50, "food after adding some")
+	check_eq(sim.axes, B.START_AXES + 5, "axes after adding some")
+	await _click(_button("−50"))
+	check_eq(sim.total_stored(B.Good.FOOD), B.START_FOOD, "food after taking it away")
+
+	# Finish a camp, then start a storehouse and rain on it.
+	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(12, 0))
+	await _frames(2)
+	var kinds := {Defs.LUMBER_CAMP: "Lumber camp", Defs.STOREHOUSE: "Storehouse"}
+	for kind: String in kinds:
+		panel.hide()
+		await _plan(kinds[kind], kind)
+		await _click(_button("Choose workers"))
+		await _click(_button("Use %d people" % (5 if kind == Defs.LUMBER_CAMP else 15)))
+		_main._choose_trees(Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(12, 12)))
+		panel.show()
+		await _frames(2)
+		await _click(_button("10 days"))
+		check_eq(sim.tick_count, 0, "ticks skipped while planning")
+		await _click(_button("Build"))
+		if kind == Defs.LUMBER_CAMP:
+			await _click(_button("This building"))
+			check(sim.buildings.back().done, "the camp isn't finished")
+			check(_button_named("This building").disabled, "it can't be finished twice")
+			for i in 3:
+				await _click(_button("+10"))
+			check_eq(sim.total_stored(B.Good.TIMBER), 30, "lumber after adding some")
+	var store: Building = sim.buildings.back()
+	await _click(_button("Always dry"))
+	await _click(_button("10 days"))
+	check_eq(sim.day(), 10, "days after skipping ten")
+	check(store.work > 0 and not store.done, "it should be part built after ten dry days")
+	await _click(_button("Rain in a day"))
+	check(_main._hud._date.text.contains("Rain coming"), "no warning in the top bar")
+	await _click(_button("Always rain"))
+	check(_main._hud._date.text.contains("Raining"), "the top bar doesn't say it's raining")
+	check(_main._hud.window._status.text.contains("rain"), "the window doesn't say why work has stopped")
+	await create_timer(1.5).timeout
+	check(_main._weather._wet > 0.9, "no rain is drawn")
+	var before := store.work
+	await _click(_button("1 day"))
+	check_eq(store.work, before, "work done in the rain")
+	await _click(_button("Natural"))
+	check(_button_named("Natural").button_pressed, "the panel should show the weather is natural")
+	await _click(_button("Always dry"))
+	await create_timer(1.5).timeout
+	check(not _main._weather._rain.visible, "rain is still drawn after it stopped")
+	await _click(_button("1 day"))
+	check(store.work > before, "work didn't start again")
+	await _click(_button("Every site"))
+	check(store.done, "the storehouse isn't finished")
+
+	# The longest the top bar ever has to be must still fit.
+	_main.sim.tick_count = 152 * B.TICKS_PER_DAY
+	sim.buildings[0].add(B.Good.FOOD, 1500)
+	sim.buildings[1].add(B.Good.TIMBER, 800)
+	sim._add_pile(sim.map.landing - Vector2i(3, 0), B.Good.TIMBER, 150)
+	sim.apply_command({"type": "dev_bring_rain"})
+	await _frames(3)
+	var bar := _main._hud._stores.get_global_rect()
+	check(bar.end.x <= root.get_visible_rect().end.x, "the top bar runs off the screen")
+	_main.queue_free()
+	await _frames(2)
+
+
+func _play(map_seed: int) -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = map_seed
+	root.add_child(_main)
+	await _frames(3)
+	# With no real mouse, it seems to sit in the corner and scroll the map.
+	_main._camera.set_process(false)
+	var sim := _main.sim
+
+	# The game opens paused, and Space starts the clock.
+	check_eq(sim.tick_count, 0, "ticks while paused")
+	await _key(KEY_SPACE)
+	await _frames(40)
+	check(sim.tick_count > 0, "Space didn't start the clock")
+	await _key(KEY_SPACE)
+	var stopped := sim.tick_count
+	await _frames(20)
+	check_eq(sim.tick_count, stopped, "ticks after pausing again")
+
+	# Plan a lumber camp. Nothing is placed or chosen yet.
+	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(12, 0))
+	await _frames(2)
+	var before := sim.to_json()
+	var spot := await _plan("Lumber camp", Defs.LUMBER_CAMP)
+	if _main._plan == null:
+		_main.queue_free()
+		return
+	check_eq(_main._tool, Hud.Tool.LOOK, "tool after placing a camp")
+	check(_main._plan.workers.is_empty(), "people were chosen without asking")
+	check(_button_named("Build").disabled, "Build is open with nothing chosen")
+	var corner := sim.map.landing - Vector2i(14, 2)
+	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
+	check(_main._plan.trees.is_empty(), "dragging chose trees without asking to")
+	# The best people are ticked already, but count only once confirmed.
+	await _click(_button("Choose workers"))
+	check(not _button_named("Use 5 people").disabled, "five should be ticked and ready to use")
+	check(_main._plan.workers.is_empty(), "people were chosen before being confirmed")
+	await _click(_button("Back"))
+	check(_main._plan.workers.is_empty(), "backing out chose people anyway")
+	await _confirm_workers(5)
+	check_eq(_main._plan.workers.size(), 5, "people once confirmed")
+	check(_button_named("Build").disabled, "Build is open with no trees")
+	check_eq(_main._tool, Hud.Tool.LOOK, "tool after choosing people")
+	await _click(_button("Choose trees"))
+	check(_button_named("Reset").disabled, "there is nothing to reset yet")
+	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
+	var trees := _main._plan.trees.duplicate()
+	check(not trees.is_empty(), "dragging chose no trees")
+	for cell: Vector2i in trees:
+		check(Rect2i(corner, Vector2i(6, 5)).has_point(cell), "chose %s, outside the box" % cell)
+	check(not _button_named("Build").disabled, "Build is shut with everything chosen")
+	await _click(_button("Reset"))
+	check(_main._plan.trees.is_empty(), "trees left after a reset")
+	check(_button_named("Build").disabled, "Build is open after a reset")
+	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
+	await _drag(_on_screen(corner), _main._hud.window.get_global_rect().get_center())
+	check(not _main._dragging, "letting go over the window left the drag going")
+	trees = _main._plan.trees.duplicate()
+	await _click(_button("Done"))
+	check_eq(_main._tool, Hud.Tool.LOOK, "tool after Done")
+
+	# The clock waits, whatever speed is chosen, and clicking about is harmless.
+	await _key(KEY_SPACE)
+	await _frames(10)
+	await _click(_on_screen(sim.map.landing))
+	await _click(_on_screen(_free_spot(Defs.COTTAGE)))
+	check(_main._plan != null, "a stray click lost the plan")
+	check(sim.to_json() == before, "the colony changed while planning")
+	await _key(KEY_SPACE)
+
+	# A new place for it keeps the choices. Cancel leaves nothing behind.
+	var moved := await _plan("Lumber camp", Defs.LUMBER_CAMP, spot)
+	check(moved != spot and _main._plan.building.cell == moved, "the plan didn't move")
+	check_eq(_main._plan.trees, trees, "trees after moving the plan")
+	check_eq(_main._plan.workers.size(), 5, "people after moving the plan")
+	await _click(_button("Cancel"))
+	check(_main._plan == null and not _main._hud.window.visible, "the plan is still there")
+	check(sim.to_json() == before, "the colony changed after cancelling")
+
+	# This time build it. The same people are there to cut those trees.
+	await _plan("Lumber camp", Defs.LUMBER_CAMP)
+	await _confirm_workers(5)
+	await _click(_button("Choose trees"))
+	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
+	await _click(_button("Build"))
+	check_eq(_main._tool, Hud.Tool.LOOK, "tool after building a camp")
+	check_eq(sim.buildings.size(), 2, "buildings after building the camp")
+	var camp: Building = sim.buildings.back()
+	check_eq(sim.workers_at(camp.id).size(), 5, "people at the camp")
+	for id in sim.workers_at(camp.id):
+		check_eq(sim.settler_by_id(id).skill, B.Skill.WOODSMAN, "skill of who was picked")
+	check(sim.marked_count(camp.id) > 0, "the camp has no trees")
+	check_eq(_main._selected, camp.id, "shown after building")
+	await _click(_button("Choose trees"))
+	await _click(_button("Reset"))
+	check_eq(sim.marked_count(camp.id), 0, "trees for the camp after a reset")
+	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
+	await _click(_button("Done"))
+	check(sim.marked_count(camp.id) > 0, "the camp got no trees after a reset")
+
+	# A second camp can't have those trees.
+	await _plan("Lumber camp", Defs.LUMBER_CAMP)
+	await _click(_button("Choose trees"))
+	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
+	check(_main._plan.trees.is_empty(), "a second camp took the first one's trees")
+	await _click(_button("×"))
+	check(_main._plan == null, "closing the window should drop the plan")
+
+	# A storehouse: pick people by name, and be held to the limits.
+	await _plan("Storehouse", Defs.STOREHOUSE)
+	await _click(_button("Choose workers"))
+	check(not _button_named("Use 15 people").disabled, "fifteen should be ticked")
+	await _click(_button("Untick all"))
+	check(_button_named("Use 0 people").disabled, "nobody can be used")
+	await _click(_button("Idle"))
+	for i in 9:
+		await _click(_row(i))
+	check(_button_named("Use 9 people").disabled, "nine is too few")
+	await _click(_row(9))
+	await _click(_row(9))
+	check(_button_named("Use 9 people").disabled, "clicking again should untick")
+	await _click(_button("Untick all"))
+	check(_button_named("Use 0 people").disabled, "Untick all left someone")
+	for i in 10:
+		await _click(_row(i))
+	await _click(_button("Use 10 people"))
+	check_eq(_main._plan.workers.size(), 10, "people in the plan")
+	await _click(_button("Build"))
+	var store: Building = sim.buildings.back()
+	check_eq(store.kind, Defs.STOREHOUSE, "what was built")
+	check_eq(sim.workers_at(store.id).size(), 10, "people at the storehouse")
+
+	# Clicking away closes the window. Any part of the building you can see
+	# brings it back.
+	await _click(_on_screen(_free_spot(Defs.COTTAGE)))
+	check_eq(_main._selected, 0, "shown after clicking open ground")
+	check(not _main._hud.window.visible, "the window is still open")
+	await _click(_on_screen(store.cell + Vector2i(2, 0)))
+	check_eq(_main._selected, store.id, "shown after clicking the site")
+	check(_main._hud.window.visible, "the window didn't open")
+	_main.open_building(0)
+	store.done = true
+	var roof := _main._iso.front_corner(store.rect()) - Vector2(16, 85)
+	var view := _main._camera.position
+	_main._camera.position = roof
+	await _frames(3)
+	check(sim.building_at(_main._iso.to_cell(roof)) != store, "the roof point is over its own ground")
+	await _click(root.canvas_transform * roof)
+	check_eq(_main._selected, store.id, "shown after clicking the roof")
+	store.done = false
+	_main._camera.position = view
+	await _frames(3)
+
+	# Change who is there, then back out without changing anything.
+	await _click(_button("Choose workers"))
+	await _click(_row(0))
+	await _click(_button("Back"))
+	check_eq(sim.workers_at(store.id).size(), 10, "people after backing out")
+	await _click(_button("Choose workers"))
+	await _click(_button("Untick all"))
+	await _click(_button("Send everyone home"))
+	check_eq(sim.workers_at(store.id).size(), 0, "people after sending them home")
+
+	# Closing the window on the list of people must not leave the clock stopped.
+	await _click(_button("Choose workers"))
+	await _click(_button("×"))
+	await _key(KEY_SPACE)
+	await _frames(40)
+	check(sim.tick_count > stopped, "the clock is stuck")
+	await _key(KEY_SPACE)
+
+	# The window can be dragged, but not off the screen.
+	_main.open_building(store.id)
+	await _frames(2)
+	var window := _main._hud.window
+	var bar := window.position + Vector2(60, 22)
+	var was := window.position
+	await _drag(bar, bar + Vector2(-200, 90))
+	check_eq(window.position, was + Vector2(-200, 90), "the window after dragging it")
+	bar = window.position + Vector2(60, 22)
+	await _drag(bar, Vector2(-900, -900))
+	var screen := root.get_visible_rect()
+	check(screen.encloses(window.get_global_rect()), "the window went off the screen")
+
+	# Abandon everything that isn't finished.
+	for i in 2:
+		_main.open_building(sim.buildings.back().id)
+		await _frames(2)
+		await _click(_button("Abandon this site"))
+		check(not window.visible, "the window is open on an abandoned site")
+	check_eq(sim.buildings.size(), 1, "buildings after abandoning them")
+	check_eq(sim.idle_count(), 100, "idle after abandoning them")
+	check(sim.map.marked.is_empty(), "trees are still marked")
+	_main.queue_free()
+	await _frames(2)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _key(code: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = pressed
+		root.push_input(event, true)
+		await process_frame
+
+
+func _click(at: Vector2) -> void:
+	await _drag(at, at)
+
+
+func _drag(from: Vector2, to: Vector2) -> void:
+	await _move(from)
+	_press(from, true)
+	await process_frame
+	await _move(to)
+	_press(to, false)
+	await _frames(2)
+
+
+func _move(to: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = to
+	event.global_position = to
+	root.push_input(event, true)
+	await process_frame
+
+
+func _press(at: Vector2, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+## A spot for a building that is on screen and clear of the panels.
+func _free_spot(kind: String, avoid := Vector2i(-1, -1)) -> Vector2i:
+	var screen := root.get_visible_rect().size
+	var open := Rect2(Vector2(290, 80), screen - Vector2(290 + 530, 80 + 80))
+	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)):
+		if open.has_point(_on_screen(cell + Vector2i(1, 1))):
+			if cell != avoid and _main.sim.placement_problem(kind, cell) == "":
+				return cell
+	check(false, "no room on screen for a %s" % kind)
+	return Vector2i.ZERO
+
+
+## Picks a building from the toolbar and puts an outline of it on screen,
+## somewhere other than `avoid`. Returns where it went.
+func _plan(button_start: String, kind: String, avoid := Vector2i(-1, -1)) -> Vector2i:
+	await _click(_button(button_start, true))
+	var spot := _free_spot(kind, avoid)
+	await _click(_on_screen(spot + Vector2i(1, 1)))
+	check(_main._plan != null, "no plan for a %s" % kind)
+	return spot
+
+
+## Opens the list of people and accepts the ones already ticked.
+func _confirm_workers(count: int) -> void:
+	await _click(_button("Choose workers"))
+	await _click(_button("Use %d people" % count))
+
+
+## The middle of a visible button with this text, or text that starts this way.
+func _button(text: String, starts := false) -> Vector2:
+	var found := _button_named(text, starts)
+	return found.get_global_rect().get_center() if found != null else Vector2.ZERO
+
+
+func _button_named(text: String, starts := false) -> Button:
+	for button: Button in _main._hud.find_children("*", "Button", true, false):
+		var matches := button.text.begins_with(text + "\n") if starts else button.text == text
+		if matches and button.is_visible_in_tree():
+			return button
+	check(false, "no button says '%s'" % text)
+	return null
+
+
+## The middle of one of the rows showing in the roster.
+func _row(index: int) -> Vector2:
+	for row: Button in _main._hud.window._roster._list.get_children():
+		if row.visible:
+			if index == 0:
+				return row.get_global_rect().get_center()
+			index -= 1
+	check(false, "the roster is too short")
+	return Vector2.ZERO
+
+
+func _on_screen(cell: Vector2i) -> Vector2:
+	return root.canvas_transform * _main._iso.to_world(cell)

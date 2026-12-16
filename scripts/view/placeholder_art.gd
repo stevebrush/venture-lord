@@ -1,0 +1,504 @@
+extends RefCounted
+## Stand-in art drawn by code until there are real sprites. Each picture is
+## drawn once and kept.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Iso := preload("res://scripts/view/iso.gd")
+const Pen := preload("res://scripts/view/pen.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const TILE := Vector2i(64, 32)
+const TILE_OVERLAP := 2  ## Tiles overlap slightly so no gaps show when zoomed.
+const TILE_VARIANTS := 4
+
+## Walls stand in from the edge of the footprint. A whole building sorts by its
+## front corner, so this keeps the heads of people beside it clear of the walls.
+const WALL_INSET := 0.22
+const CAMP_STACKS := 3
+const CAMP_STACK_LOGS := 6
+
+const SHADOW := Color(0.05, 0.08, 0.05, 0.28)
+const WOOD := Color(0.47, 0.34, 0.21)
+const WOOD_DARK := Color(0.33, 0.23, 0.14)
+const WOOD_LIGHT := Color(0.62, 0.47, 0.30)
+const CUT_WOOD := Color(0.83, 0.70, 0.48)
+const CANVAS := Color(0.86, 0.81, 0.69)
+
+## How a building looks at each point in its construction.
+enum Step { STAKES, FRAME_FLAT, FRAME_LOW, FRAME_HIGH, FRAME, WALLS, DONE }
+const FRAME_HEIGHT := {
+	Step.FRAME_FLAT: 0.08, Step.FRAME_LOW: 0.4, Step.FRAME_HIGH: 0.75, Step.FRAME: 1.0,
+}
+const HOUSES := {
+	Defs.STOREHOUSE: {
+		"eave": 28.0, "ridge": 54.0, "wall": Color(0.47, 0.34, 0.21),
+		"gable": Color(0.62, 0.47, 0.30), "roof": Color(0.70, 0.58, 0.34),
+	},
+	Defs.COTTAGE: {
+		"eave": 21.0, "ridge": 44.0, "wall": Color(0.74, 0.66, 0.51),
+		"gable": Color(0.83, 0.76, 0.61), "roof": Color(0.62, 0.52, 0.33),
+	},
+}
+
+const GROUND := {
+	WorldMap.Terrain.DEEP: Color(0.15, 0.29, 0.37),
+	WorldMap.Terrain.SHALLOW: Color(0.25, 0.43, 0.47),
+	WorldMap.Terrain.SAND: Color(0.77, 0.68, 0.48),
+	WorldMap.Terrain.GRASS: Color(0.37, 0.48, 0.23),
+	WorldMap.Terrain.MARSH: Color(0.33, 0.37, 0.24),
+}
+## What someone is dressed and equipped for.
+enum Role { IDLE, WOODCUTTER, BUILDER }
+const SHIRTS := {
+	Role.IDLE: Color(0.72, 0.68, 0.58),
+	Role.WOODCUTTER: Color(0.66, 0.24, 0.17),
+	Role.BUILDER: Color(0.82, 0.58, 0.20),
+}
+
+var _iso: Iso
+var _cache: Dictionary[String, Dictionary] = {}
+
+
+func _init(iso: Iso) -> void:
+	_iso = iso
+
+
+## Points a sprite at a picture from this class.
+static func apply(sprite: Sprite2D, art: Dictionary) -> void:
+	sprite.texture = art["texture"]
+	sprite.offset = art["offset"]
+	sprite.centered = false
+	sprite.scale = Vector2.ONE / Pen.DETAIL
+
+
+static func tile_set() -> TileSet:
+	var region := TILE + Vector2i.ONE * TILE_OVERLAP * 2
+	var kinds := GROUND.size()
+	var sheet := Image.create_empty(
+		region.x * TILE_VARIANTS, region.y * kinds, false, Image.FORMAT_RGBA8
+	)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for kind in kinds:
+		for variant in TILE_VARIANTS:
+			_draw_tile(sheet, Vector2i(variant, kind) * region, region, kind, rng)
+
+	# Give the see-through corners the tile's colour, or its edges blend to black.
+	sheet.fix_alpha_edges()
+
+	var source := TileSetAtlasSource.new()
+	source.texture = ImageTexture.create_from_image(sheet)
+	source.texture_region_size = region
+	for kind in kinds:
+		for variant in TILE_VARIANTS:
+			source.create_tile(Vector2i(variant, kind))
+	var tiles := TileSet.new()
+	tiles.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
+	# Diamond layout makes grid x and y run along the two screen diagonals. The
+	# default staggers the rows, which wouldn't match the sim's square grid.
+	tiles.tile_layout = TileSet.TILE_LAYOUT_DIAMOND_DOWN
+	tiles.tile_size = TILE
+	tiles.add_source(source, 0)
+	return tiles
+
+
+static func _draw_tile(
+	sheet: Image, at: Vector2i, region: Vector2i, kind: int, rng: RandomNumberGenerator
+) -> void:
+	var base: Color = GROUND[kind].lightened(rng.randf_range(0.0, 0.035))
+	var middle := Vector2(region) * 0.5
+	for y in region.y:
+		for x in region.x:
+			var from_middle := (Vector2(x + 0.5, y + 0.5) - middle).abs() / middle
+			if from_middle.x + from_middle.y > 1.0:
+				continue
+			var color := base.darkened(rng.randf_range(0.0, 0.07))
+			if kind == WorldMap.Terrain.GRASS and rng.randf() < 0.07:
+				color = base.lightened(0.12)
+			elif kind == WorldMap.Terrain.SAND and rng.randf() < 0.03:
+				color = base.darkened(0.16)
+			sheet.set_pixel(at.x + x, at.y + y, color)
+	if kind == WorldMap.Terrain.GRASS:
+		return
+	# Streaks of reflected light on water, and standing pools in the marsh.
+	var streaks := {
+		WorldMap.Terrain.DEEP: [2, 9, base.lightened(0.09)],
+		WorldMap.Terrain.SHALLOW: [3, 8, base.lightened(0.16)],
+		WorldMap.Terrain.MARSH: [5, 10, Color(0.20, 0.28, 0.27)],
+	}
+	if not streaks.has(kind):
+		return
+	var streak: Array = streaks[kind]
+	for i in int(streak[0]):
+		var start := at + Vector2i(rng.randi_range(18, 38), rng.randi_range(10, 24))
+		sheet.fill_rect(Rect2i(start, Vector2i(rng.randi_range(4, streak[1]), 1)), streak[2])
+		if kind == WorldMap.Terrain.MARSH:
+			sheet.fill_rect(Rect2i(start + Vector2i(1, 1), Vector2i(6, 1)), streak[2])
+
+
+func _keep(key: String, draw: Callable) -> Dictionary:
+	if not _cache.has(key):
+		_cache[key] = draw.call()
+	return _cache[key]
+
+
+func tree(kind: int) -> Dictionary:
+	return _keep("tree%d" % kind, _draw_pine if kind == 0 else _draw_broadleaf.bind(kind))
+
+
+func _draw_pine() -> Dictionary:
+	var pen := Pen.new(Vector2i(56, 76), Vector2(28, 68))
+	pen.ellipse(Vector2(5, 0), Vector2(17, 6), SHADOW)
+	pen.poly([Vector2(-2, 0), Vector2(2, 0), Vector2(1.5, -20), Vector2(-1.5, -20)], WOOD_DARK)
+	var dark := Color(0.13, 0.25, 0.15)
+	var light := Color(0.20, 0.35, 0.19)
+	for layer in 4:
+		var base := -9.0 - layer * 12.0
+		var width := 16.0 - layer * 3.2
+		var top := Vector2(0, base - 20.0)
+		pen.poly([Vector2(-width, base), Vector2(0, base + 4), Vector2(width, base), top], dark)
+		pen.poly([Vector2(-width, base), Vector2(-1, base + 3.5), top], light)
+	return pen.finish()
+
+
+func _draw_broadleaf(kind: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(64, 68), Vector2(32, 60))
+	pen.ellipse(Vector2(6, 0), Vector2(20, 7), SHADOW)
+	pen.poly([Vector2(-3, 1), Vector2(3, 1), Vector2(2, -24), Vector2(-2, -24)], WOOD_DARK)
+	var base := Color(0.25, 0.37, 0.15) if kind == 1 else Color(0.31, 0.40, 0.16)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + kind
+	var clumps: Array[Vector2] = [
+		Vector2(-10, -24), Vector2(11, -25), Vector2(0, -21),
+		Vector2(-7, -36), Vector2(8, -37), Vector2(0, -44),
+	]
+	for clump in clumps:
+		pen.ellipse(clump, Vector2(12.5, 10.5), base.darkened(0.28))
+	for clump in clumps:
+		pen.ellipse(clump + Vector2(-2, -2), Vector2(10, 8), base)
+	for i in 34:
+		var spot := clumps[rng.randi_range(0, clumps.size() - 1)]
+		spot += Vector2(rng.randf_range(-9, 5), rng.randf_range(-8, 3))
+		pen.ellipse(spot, Vector2(2.4, 1.7), base.lightened(rng.randf_range(0.04, 0.18)))
+	return pen.finish()
+
+
+func stump() -> Dictionary:
+	return _keep("stump", func() -> Dictionary:
+		var pen := Pen.new(Vector2i(24, 16), Vector2(12, 11))
+		pen.ellipse(Vector2(2, 0), Vector2(7, 3), SHADOW)
+		pen.poly([Vector2(-4, 0), Vector2(4, 0), Vector2(3.4, -5), Vector2(-3.4, -5)], WOOD_DARK)
+		pen.ellipse(Vector2(0, -5), Vector2(3.5, 1.8), CUT_WOOD)
+		return pen.finish()
+	)
+
+
+## The blaze cut on a tree that is to be felled.
+func mark() -> Dictionary:
+	return _keep("mark", func() -> Dictionary:
+		var pen := Pen.new(Vector2i(20, 20), Vector2(10, 10))
+		pen.ellipse(Vector2.ZERO, Vector2(8, 8), Color(0.25, 0.10, 0.06))
+		pen.ellipse(Vector2.ZERO, Vector2(7, 7), Color(0.93, 0.85, 0.66))
+		pen.line(Vector2(-3, 5), Vector2(1.5, -4), 1.8, WOOD_DARK)
+		pen.poly(
+			[Vector2(-1, -4.5), Vector2(4.5, -3.5), Vector2(4, 0.8), Vector2(0.4, -1.4)],
+			Color(0.62, 0.17, 0.11)
+		)
+		return pen.finish()
+	)
+
+
+## Hangs over a site that has work and not enough people.
+func needs_people() -> Dictionary:
+	return _keep("needs_people", func() -> Dictionary:
+		var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+		pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
+		pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+		var ink := Color(0.58, 0.16, 0.11)
+		pen.ellipse(Vector2(0, -3.4), Vector2(2.9, 3.2), ink)
+		pen.ellipse(Vector2(0, -5.6), Vector2(5.4, 1.3), ink)
+		pen.poly([Vector2(-5.5, 7.5), Vector2(-4, 0.8), Vector2(4, 0.8), Vector2(5.5, 7.5)], ink)
+		return pen.finish()
+	)
+
+
+## Hangs over a lumber camp whose people have nothing left to cut.
+func needs_trees() -> Dictionary:
+	return _keep("needs_trees", func() -> Dictionary:
+		var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+		pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
+		pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+		var ink := Color(0.58, 0.16, 0.11)
+		pen.line(Vector2(0, 3), Vector2(0, 8), 2.4, ink)
+		for tier: Array in [[-8.5, 3.6], [-5.0, 5.0], [-1.0, 6.2]]:
+			var top: float = tier[0]
+			var wide: float = tier[1]
+			pen.poly([Vector2(0, top), Vector2(wide, top + 5.5), Vector2(-wide, top + 5.5)], ink)
+		return pen.finish()
+	)
+
+
+func pile(good: int, count: int) -> Dictionary:
+	var shown := mini(count, 6)
+	return _keep("pile%d_%d" % [good, shown], _draw_pile.bind(good, shown))
+
+
+func _draw_pile(good: int, count: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(56, 36), Vector2(28, 26))
+	pen.ellipse(Vector2(2, 1), Vector2(17, 6), SHADOW)
+	var left := count
+	var row := 0
+	while left > 0:
+		var across := mini(3 - row, left) if row < 3 else left
+		for i in across:
+			var spot := Vector2((i - (across - 1) * 0.5) * 7.0, -row * 5.0)
+			if good == B.Good.TIMBER:
+				_draw_log(pen, spot)
+			else:
+				_draw_barrel(pen, spot)
+		left -= across
+		row += 1
+	return pen.finish()
+
+
+static func _draw_log(pen: Pen, at: Vector2) -> void:
+	var back := at + Vector2(9, -7)
+	pen.line(at + Vector2(-6, 0), back, 5.6, WOOD_DARK)
+	pen.line(at + Vector2(-6.6, -1), back + Vector2(-0.6, -1), 3.2, WOOD)
+	pen.ellipse(at + Vector2(-6, 0), Vector2(2.8, 3), CUT_WOOD)
+	pen.ellipse(at + Vector2(-6, 0), Vector2(1.2, 1.4), WOOD_LIGHT)
+
+
+static func _draw_barrel(pen: Pen, at: Vector2) -> void:
+	pen.ellipse(at, Vector2(4, 2), WOOD_DARK)
+	pen.poly(
+		[at + Vector2(-3.4, 0), at + Vector2(-4.4, -4.5), at + Vector2(-3.4, -9),
+		at + Vector2(3.4, -9), at + Vector2(4.4, -4.5), at + Vector2(3.4, 0)], WOOD
+	)
+	pen.poly(
+		[at + Vector2(-3.4, 0), at + Vector2(-4.4, -4.5), at + Vector2(-3.4, -9),
+		at + Vector2(-1.4, -9), at + Vector2(-1.8, 0)], WOOD_LIGHT
+	)
+	pen.line(at + Vector2(-4.2, -2.6), at + Vector2(4.2, -2.6), 1.0, Color(0.23, 0.22, 0.22))
+	pen.line(at + Vector2(-4.2, -6.6), at + Vector2(4.2, -6.6), 1.0, Color(0.23, 0.22, 0.22))
+	pen.ellipse(at + Vector2(0, -9), Vector2(3.4, 1.6), CUT_WOOD.darkened(0.12))
+
+
+func settler(role: Role, carrying: int) -> Dictionary:
+	return _keep("settler%d_%d" % [role, carrying], _draw_settler.bind(role, carrying))
+
+
+func _draw_settler(role: Role, carrying: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 36), Vector2(16, 31))
+	var shirt: Color = SHIRTS[role]
+	var skin := Color(0.85, 0.66, 0.51)
+	var breeches := Color(0.30, 0.25, 0.21)
+	pen.ellipse(Vector2(1.5, 0), Vector2(6, 2.4), SHADOW)
+	pen.line(Vector2(-1.6, 0), Vector2(-1.5, -7), 2.4, breeches)
+	pen.line(Vector2(1.7, 0), Vector2(1.5, -7), 2.4, breeches.darkened(0.2))
+	pen.poly(
+		[Vector2(-3.4, -6), Vector2(3.4, -6), Vector2(3.0, -14), Vector2(-3.0, -14)], shirt
+	)
+	pen.poly(
+		[Vector2(1.0, -6), Vector2(3.4, -6), Vector2(3.0, -14), Vector2(1.2, -14)],
+		shirt.darkened(0.25)
+	)
+	pen.poly([Vector2(-2.4, -14.5), Vector2(2.4, -14.5), Vector2(0, -12)], Color(0.94, 0.92, 0.86))
+	pen.ellipse(Vector2(0, -16.6), Vector2(2.5, 2.9), skin)
+	pen.ellipse(Vector2(0, -18.4), Vector2(4.6, 1.4), Color(0.20, 0.16, 0.13))
+	pen.poly(
+		[Vector2(-2.3, -18.4), Vector2(2.3, -18.4), Vector2(1.8, -22.4), Vector2(-1.8, -22.4)],
+		Color(0.26, 0.21, 0.17)
+	)
+	if carrying == B.Good.TIMBER:
+		pen.line(Vector2(-10, -12.5), Vector2(10, -16.5), 4.2, WOOD_DARK)
+		pen.line(Vector2(-10, -13.3), Vector2(10, -17.3), 2.2, WOOD_LIGHT)
+		pen.ellipse(Vector2(-10, -12.5), Vector2(1.6, 2.1), CUT_WOOD)
+	elif carrying == B.Good.FOOD:
+		_draw_barrel(pen, Vector2(4, -5.5))
+	elif role == Role.WOODCUTTER:
+		pen.line(Vector2(3.4, -5), Vector2(8, -17), 1.2, WOOD_LIGHT)
+		pen.poly(
+			[Vector2(7.2, -18), Vector2(11.2, -17), Vector2(10.2, -13.4), Vector2(6.6, -14.8)],
+			Color(0.62, 0.64, 0.66)
+		)
+	elif role == Role.BUILDER:
+		pen.line(Vector2(3.4, -6), Vector2(7, -13), 1.2, WOOD_LIGHT)
+		pen.line(Vector2(5, -14), Vector2(9.4, -12.2), 2.4, Color(0.42, 0.42, 0.44))
+	return pen.finish()
+
+
+## The trodden earth under a building. Drawn beneath everything else.
+func plot(size: Vector2i) -> Dictionary:
+	return _keep("plot%dx%d" % [size.x, size.y], func() -> Dictionary:
+		var pen := Pen.new(Vector2i.ONE * (size.x + size.y) * 32, Vector2(size.x * 32, (size.x + size.y) * 16))
+		var corners: Array[Vector2] = []
+		for corner: Vector2 in [Vector2(0, 0), Vector2(size.x, 0), Vector2(size), Vector2(0, size.y)]:
+			corners.append(_iso.offset(corner - Vector2(size)))
+		pen.poly(corners, Color(0.49, 0.41, 0.28))
+		return pen.finish()
+	)
+
+
+## Barrels under a canvas sheet, fewer as the stores are carried off.
+func landing(size: Vector2i, food: int) -> Dictionary:
+	var rows := clampi(ceili(food / 45.0), 0, 4)
+	return _keep("landing%d" % rows, _draw_landing.bind(size, rows))
+
+
+func _draw_landing(size: Vector2i, rows: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(136, 110), Vector2(68, 100))
+	var at := func(x: float, y: float, height := 0.0) -> Vector2:
+		return _iso.offset(Vector2(x, y) - Vector2(size)) - Vector2(0, height)
+	for row in rows:
+		for i in 4:
+			_draw_barrel(pen, at.call(0.4 + row * 0.4, 0.45 + i * 0.4))
+	for post: Vector2 in [Vector2(0.15, 0.15), Vector2(1.1, 0.15), Vector2(0.15, 1.75), Vector2(1.1, 1.75)]:
+		pen.line(at.call(post.x, post.y), at.call(post.x, post.y, 27), 2.0, WOOD_DARK)
+	pen.poly([at.call(0.05, 0.05, 24), at.call(0.62, 0.05, 37), at.call(0.62, 1.95, 37), at.call(0.05, 1.95, 24)], CANVAS.darkened(0.2))
+	pen.poly([at.call(0.62, 0.05, 37), at.call(1.2, 0.05, 24), at.call(1.2, 1.95, 24), at.call(0.62, 1.95, 37)], CANVAS)
+	pen.poly([at.call(0.05, 1.95, 24), at.call(0.62, 1.95, 37), at.call(1.2, 1.95, 24)], CANVAS.darkened(0.32))
+	return pen.finish()
+
+
+## A patch of ground staked out for dropping timber, with up to this many logs.
+func lumber_camp(size: Vector2i, done: bool, logs: int) -> Dictionary:
+	var shown := clampi(logs, 0, CAMP_STACKS * CAMP_STACK_LOGS)
+	return _keep("camp%d_%d" % [int(done), shown], _draw_lumber_camp.bind(size, done, shown))
+
+
+func _draw_lumber_camp(size: Vector2i, done: bool, logs: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(152, 104), Vector2(76, 92))
+	var at := func(x: float, y: float, height := 0.0) -> Vector2:
+		return _iso.offset(Vector2(x, y) - Vector2(size)) - Vector2(0, height)
+	var stakes: Array[Vector2] = [
+		Vector2(0.15, 0.15), Vector2(1.85, 0.15), Vector2(0.15, 1.85), Vector2(1.85, 1.85),
+	]
+	for stake in stakes:
+		pen.line(at.call(stake.x, stake.y), at.call(stake.x, stake.y, 9), 2.0, CUT_WOOD)
+	if not done:
+		return pen.finish()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for i in 26:  # Bark and chips trodden into the ground.
+		var chip: Vector2 = at.call(rng.randf_range(0.2, 1.8), rng.randf_range(0.2, 1.8))
+		pen.ellipse(chip, Vector2(1.6, 0.8), WOOD_LIGHT if i % 2 == 0 else WOOD_DARK)
+	# Stacks side by side, three logs wide at the bottom, furthest one first.
+	for stack in CAMP_STACKS:
+		var left := clampi(logs - stack * CAMP_STACK_LOGS, 0, CAMP_STACK_LOGS)
+		for row in 3:
+			for i in mini(left, 3 - row):
+				var y := 0.28 + stack * 0.56 + (row * 0.5 + i) * 0.17
+				var near: Vector2 = at.call(1.66, y, 3.0 + row * 5.0)
+				var far: Vector2 = at.call(0.4, y, 3.0 + row * 5.0)
+				pen.line(near, far, 6.0, WOOD_DARK)
+				pen.line(near + Vector2(0, -1.2), far + Vector2(0, -1.2), 3.2, WOOD)
+				pen.ellipse(near, Vector2(2.9, 3.1), CUT_WOOD)
+				pen.ellipse(near, Vector2(1.2, 1.4), WOOD_LIGHT)
+			left = maxi(0, left - (3 - row))
+	return pen.finish()
+
+
+func house(kind: String, size: Vector2i, step: Step) -> Dictionary:
+	return _keep("%s%d" % [kind, step], _draw_house.bind(kind, size, step))
+
+
+func _draw_house(kind: String, size: Vector2i, step: Step) -> Dictionary:
+	var look: Dictionary = HOUSES[kind]
+	var pen := Pen.new(
+		Vector2i((size.x + size.y) * 32 + 30, (size.x + size.y) * 16 + 70),
+		Vector2(size.x * 32 + 12, (size.x + size.y) * 16 + 60)
+	)
+	var at := func(x: float, y: float, height := 0.0) -> Vector2:
+		return _iso.offset(Vector2(x, y) - Vector2(size)) - Vector2(0, height)
+	var x0 := WALL_INSET
+	var x1 := size.x - WALL_INSET
+	var y0 := WALL_INSET
+	var y1 := size.y - WALL_INSET
+	var mid := size.y * 0.5
+	var eave: float = look["eave"]
+	var ridge: float = look["ridge"]
+
+	if step == Step.STAKES:
+		for corner: Vector2 in [Vector2(x0, y0), Vector2(x1, y0), Vector2(x0, y1), Vector2(x1, y1)]:
+			pen.line(at.call(corner.x, corner.y), at.call(corner.x, corner.y, 8), 1.8, CUT_WOOD)
+		return pen.finish()
+
+	if step <= Step.FRAME:
+		var top: float = eave * FRAME_HEIGHT[step]
+		for x: float in [x0, size.x * 0.5, x1]:
+			pen.line(at.call(x, y0), at.call(x, y0, top), 2.6, WOOD_DARK)
+		pen.line(at.call(x0, y0, top), at.call(x1, y0, top), 2.4, WOOD_DARK)
+		pen.line(at.call(x0, y0, top), at.call(x0, y1, top), 2.4, WOOD)
+		for x: float in [x0, size.x * 0.5, x1]:
+			pen.line(at.call(x, y1), at.call(x, y1, top), 2.6, WOOD)
+		pen.line(at.call(x0, y1, top), at.call(x1, y1, top), 2.4, WOOD_LIGHT)
+		pen.line(at.call(x1, y0, top), at.call(x1, y1, top), 2.4, WOOD_LIGHT)
+		return pen.finish()
+
+	# The long wall, then the gable end.
+	var wall: Color = look["wall"]
+	var gable: Color = look["gable"]
+	pen.poly([at.call(x0, y1), at.call(x1, y1), at.call(x1, y1, eave), at.call(x0, y1, eave)], wall)
+	pen.poly([at.call(x1, y0), at.call(x1, y1), at.call(x1, y1, eave), at.call(x1, y0, eave)], gable.darkened(0.06))
+	if kind == Defs.COTTAGE:
+		_draw_mud_and_stud(pen, at, x0, x1, y0, y1, eave)
+	else:
+		for i in range(1, 5):
+			var height := eave * i / 5.0
+			pen.line(at.call(x0, y1, height), at.call(x1, y1, height), 0.7, wall.darkened(0.3))
+			pen.line(at.call(x1, y0, height), at.call(x1, y1, height), 0.7, gable.darkened(0.25))
+		pen.poly([at.call(x1, mid - 0.36), at.call(x1, mid + 0.36), at.call(x1, mid + 0.36, 20), at.call(x1, mid - 0.36, 20)], WOOD_DARK.darkened(0.35))
+
+	if step == Step.WALLS:
+		for x: float in [x0, size.x * 0.5, x1]:
+			pen.line(at.call(x, y0, eave), at.call(x, mid, ridge), 2.2, WOOD_DARK)
+			pen.line(at.call(x, y1, eave), at.call(x, mid, ridge), 2.2, WOOD)
+		pen.line(at.call(x0, mid, ridge), at.call(x1, mid, ridge), 2.4, WOOD_LIGHT)
+		return pen.finish()
+
+	var roof: Color = look["roof"]
+	pen.poly([at.call(x1, y0, eave), at.call(x1, y1, eave), at.call(x1, mid, ridge)], gable)
+	if kind == Defs.COTTAGE:
+		pen.line(at.call(x1, mid, eave), at.call(x1, mid, ridge - 3), 1.4, WOOD_DARK)
+		pen.line(at.call(x1, y0, eave), at.call(x1, y1, eave), 1.4, WOOD_DARK)
+	var low := Vector2(y1 + 0.2, eave - 5.0)
+	pen.poly([at.call(x1 + 0.12, y0 - 0.2, eave - 5), at.call(x1 + 0.12, mid, ridge), at.call(x0 - 0.12, mid, ridge), at.call(x0 - 0.12, y0 - 0.2, eave - 5)], roof.darkened(0.3))
+	pen.poly([at.call(x0 - 0.12, low.x, low.y), at.call(x1 + 0.12, low.x, low.y), at.call(x1 + 0.12, mid, ridge), at.call(x0 - 0.12, mid, ridge)], roof)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in size.x * 20:
+		var x := rng.randf_range(x0 - 0.1, x1 + 0.05)
+		var t := rng.randf_range(0.0, 0.8)
+		var from := Vector2(lerpf(low.x, mid, t), lerpf(low.y, ridge, t))
+		var to := Vector2(lerpf(low.x, mid, t + 0.18), lerpf(low.y, ridge, t + 0.18))
+		var shade := roof.darkened(0.16) if i % 2 == 0 else roof.lightened(0.14)
+		pen.line(at.call(x, from.x, from.y), at.call(x, to.x, to.y), 0.9, shade)
+	pen.line(at.call(x0 - 0.12, mid, ridge), at.call(x1 + 0.12, mid, ridge), 2.6, roof.darkened(0.25))
+	if kind == Defs.COTTAGE:
+		# A clay chimney near the far end.
+		var foot: Vector2 = at.call(x0 + 0.35, mid, ridge - 4)
+		pen.poly([foot + Vector2(-4, 3), foot + Vector2(4, 3), foot + Vector2(3.4, -12), foot + Vector2(-3.4, -12)], Color(0.58, 0.47, 0.36))
+		pen.poly([foot + Vector2(1, 3), foot + Vector2(4, 3), foot + Vector2(3.4, -12), foot + Vector2(1, -12)], Color(0.44, 0.35, 0.27))
+		pen.ellipse(foot + Vector2(0, -12), Vector2(3.4, 1.4), Color(0.16, 0.13, 0.11))
+	return pen.finish()
+
+
+## Clay walls between upright timbers, with a door and a small window.
+static func _draw_mud_and_stud(
+	pen: Pen, at: Callable, x0: float, x1: float, y0: float, y1: float, eave: float
+) -> void:
+	for i in 5:
+		var x := lerpf(x0, x1, i / 4.0)
+		pen.line(at.call(x, y1), at.call(x, y1, eave), 1.5, WOOD_DARK)
+	for i in 4:
+		var y := lerpf(y0, y1, i / 3.0)
+		pen.line(at.call(x1, y), at.call(x1, y, eave), 1.5, WOOD_DARK)
+	var dark := WOOD_DARK.darkened(0.35)
+	var a := lerpf(x0, x1, 0.5)
+	var b := lerpf(x0, x1, 0.75)
+	pen.poly([at.call(a, y1), at.call(b, y1), at.call(b, y1, 15), at.call(a, y1, 15)], dark)
+	a = lerpf(y0, y1, 0.36)
+	b = lerpf(y0, y1, 0.64)
+	pen.poly([at.call(x1, a, 8), at.call(x1, b, 8), at.call(x1, b, 14), at.call(x1, a, 14)], dark)

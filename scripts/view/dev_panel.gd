@@ -1,0 +1,120 @@
+extends PanelContainer
+## Controls for testing the game: the weather, stores, time and buildings. Only
+## made in debug builds, so players never see it.
+
+## Something for the sim to do. See Colony.apply_command().
+signal ordered(command: Dictionary)
+signal days_skipped(count: int)
+## Finish the building in the window, or every site.
+signal finish_chosen(all: bool)
+
+const B := preload("res://scripts/sim/balance.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Weather := preload("res://scripts/sim/weather.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+
+const HEADING_WIDTH := 84.0
+const AMOUNT_WIDTH := 46.0
+const HOLDS := {
+	Weather.Hold.NONE: "Natural", Weather.Hold.DRY: "Always dry", Weather.Hold.RAIN: "Always rain",
+}
+
+var _map: Label
+var _forecast: Label
+var _hold_buttons: Dictionary[int, Button] = {}
+var _lumber: Label
+var _food: Label
+var _axes: Label
+var _finish_one: Button
+
+
+func _init() -> void:
+	visible = false
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	add_child(column)
+
+	var bar := HBoxContainer.new()
+	column.add_child(bar)
+	bar.add_child(Widgets.title("Testing"))
+	bar.add_child(Widgets.gap())
+	_map = Widgets.small()
+	bar.add_child(_map)
+	var close := Widgets.button("×")
+	close.pressed.connect(hide)
+	bar.add_child(close)
+
+	var weather := _row(column, "Weather")
+	for hold: int in HOLDS:
+		var button := Widgets.button(HOLDS[hold], true)
+		button.pressed.connect(func() -> void:
+			ordered.emit({"type": "dev_weather", "hold": hold})
+		)
+		weather.add_child(button)
+		_hold_buttons[hold] = button
+	var sky := _row(column, "")
+	_add_button(sky, "Rain in a day", func() -> void: ordered.emit({"type": "dev_bring_rain"}))
+	_forecast = Widgets.small()
+	sky.add_child(_forecast)
+
+	_lumber = _stock_row(column, "Lumber", 10, func(count: int) -> void:
+		ordered.emit({"type": "dev_stock", "good": B.Good.TIMBER, "count": count})
+	)
+	_food = _stock_row(column, "Provisions", 50, func(count: int) -> void:
+		ordered.emit({"type": "dev_stock", "good": B.Good.FOOD, "count": count})
+	)
+	_axes = _stock_row(column, "Axes", 5, func(count: int) -> void:
+		ordered.emit({"type": "dev_axes", "count": count})
+	)
+
+	var time := _row(column, "Skip")
+	for count: int in [1, 10, 30]:
+		_add_button(time, Widgets.days(count), func() -> void: days_skipped.emit(count))
+	var sites := _row(column, "Finish")
+	_finish_one = _add_button(sites, "This building", func() -> void: finish_chosen.emit(false))
+	_add_button(sites, "Every site", func() -> void: finish_chosen.emit(true))
+
+
+## `can_finish` is whether the window shows a building that isn't finished.
+func refresh(sim: Colony, can_finish: bool) -> void:
+	if not visible:
+		return
+	_map.text = "Map %d" % sim.rng.seed
+	for hold in _hold_buttons:
+		_hold_buttons[hold].set_pressed_no_signal(hold == sim.weather.hold)
+	var days := sim.weather.ticks_left / float(B.TICKS_PER_DAY)
+	_forecast.text = ""
+	if sim.weather.hold == Weather.Hold.NONE:
+		_forecast.text = ("dry in %.1f days" if sim.weather.raining else "rain in %.1f days") % days
+	_lumber.text = str(sim.total_stored(B.Good.TIMBER))
+	_food.text = str(sim.total_stored(B.Good.FOOD))
+	_axes.text = str(sim.axes)
+	_finish_one.disabled = not can_finish
+
+
+func _row(column: VBoxContainer, text: String) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	var heading := Widgets.label(text)
+	heading.custom_minimum_size.x = HEADING_WIDTH
+	Widgets.tint(heading, Widgets.INK_FADED)
+	line.add_child(heading)
+	column.add_child(line)
+	return line
+
+
+## Returns the label for how much there is.
+func _stock_row(column: VBoxContainer, text: String, step: int, change: Callable) -> Label:
+	var line := _row(column, text)
+	var amount := Widgets.label()
+	amount.custom_minimum_size.x = AMOUNT_WIDTH
+	line.add_child(amount)
+	_add_button(line, "−%d" % step, change.bind(-step))
+	_add_button(line, "+%d" % step, change.bind(step))
+	return amount
+
+
+func _add_button(line: HBoxContainer, text: String, action: Callable) -> Button:
+	var button := Widgets.button(text)
+	button.pressed.connect(action)
+	line.add_child(button)
+	return button

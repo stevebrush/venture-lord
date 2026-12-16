@@ -1,0 +1,401 @@
+extends Node2D
+## Runs the game: moves the sim's clock, turns input into commands, and tells
+## the views what to show.
+##
+## Start on a chosen map with:  Godot --path . -- --seed=42
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const GameCamera := preload("res://scripts/view/game_camera.gd")
+const GroundView := preload("res://scripts/view/ground_view.gd")
+const Hud := preload("res://scripts/view/hud.gd")
+const Iso := preload("res://scripts/view/iso.gd")
+const ObjectsView := preload("res://scripts/view/objects_view.gd")
+const OverlayView := preload("res://scripts/view/overlay_view.gd")
+const Plan := preload("res://scripts/view/plan.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const WeatherView := preload("res://scripts/view/weather_view.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const SECONDS_PER_DAY := 8.0
+const MAX_TICKS_PER_FRAME := 40
+const WHOLE_MAP := Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)
+
+const TERRAIN_NAMES := {
+	WorldMap.Terrain.DEEP: "Deep water",
+	WorldMap.Terrain.SHALLOW: "Shallows",
+	WorldMap.Terrain.SAND: "Beach",
+	WorldMap.Terrain.GRASS: "Open ground",
+	WorldMap.Terrain.MARSH: "Marsh, slow going and too wet to build on",
+}
+
+var sim := Colony.new()
+## Which map to play. Set before adding to the tree; -1 picks one.
+var map_seed := -1
+
+var _iso: Iso
+var _speed := 0
+var _last_speed := 1
+var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
+var _tool := Hud.Tool.LOOK
+var _kind := ""  ## What the build tool places.
+## The building being planned, or null. The clock waits until it is built or
+## cancelled. The window shows this, or else the building with the id below.
+var _plan: Plan
+var _selected := 0
+var _dragging := false
+var _drag_from := Vector2i.ZERO
+## Checking a spot searches the whole map, so only do it when something changes.
+var _checked_cell := Vector2i(-1, -1)
+var _checked_revision := -1
+var _spot_problem := ""
+
+@onready var _ground: GroundView = $Ground
+@onready var _objects: ObjectsView = $Objects
+@onready var _overlay: OverlayView = $Overlay
+@onready var _selection: OverlayView = $Selection
+@onready var _camera: GameCamera = $Camera
+@onready var _weather: WeatherView = $Weather
+@onready var _hud: Hud = $Hud
+
+
+func _ready() -> void:
+	sim.setup(_chosen_seed())
+	_iso = Iso.new(_ground)
+	_ground.show_map(sim.map)
+	_objects.setup(_iso)
+	_overlay.setup(_iso)
+	_selection.setup(_iso)
+
+	var corners := _iso.outline(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE))
+	_camera.limits = Rect2(corners[3].x, corners[0].y, corners[1].x - corners[3].x, corners[2].y - corners[0].y)
+	_camera.position = _iso.to_world(Vector2(sim.map.landing) - Vector2(3, 0))
+
+	_hud.speed_chosen.connect(set_speed)
+	_hud.look_chosen.connect(put_tool_away)
+	_hud.building_chosen.connect(func(kind: String) -> void: set_tool(Hud.Tool.BUILD, kind))
+	_hud.building_opened.connect(open_building)
+	_hud.window.build_pressed.connect(_build_plan)
+	_hud.window.closed.connect(close_window)
+	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
+	_hud.window.trees_reset.connect(_reset_trees)
+	_hud.window.marking_done.connect(put_tool_away)
+	_hud.window.workers_opened.connect(put_tool_away)
+	_hud.window.workers_finished.connect(_on_workers_finished)
+	_hud.window.ordered.connect(command)
+	if _hud.dev != null:
+		_hud.dev.ordered.connect(command)
+		_hud.dev.days_skipped.connect(skip_days)
+		_hud.dev.finish_chosen.connect(func(all: bool) -> void:
+			command({"type": "dev_finish", "id": 0 if all else _selected})
+		)
+
+
+func _process(delta: float) -> void:
+	if _plan == null and not _hud.window.is_choosing_workers():
+		_clock += delta * _speed * B.TICKS_PER_DAY / SECONDS_PER_DAY
+	var ticks := int(_clock)
+	_clock -= ticks
+	ticks = mini(ticks, MAX_TICKS_PER_FRAME)  # Slow down rather than freeze.
+	for i in ticks:
+		if i == ticks - 1:
+			_objects.remember_positions(sim)
+		sim.tick()
+	var animation_delta := delta * mini(_speed, 3)
+	_objects.show_state(sim, _clock, animation_delta, _camp_in_view())
+	_weather.show_state(sim.weather, delta, animation_delta)
+	if _plan == null and sim.building_by_id(_selected) == null:
+		_selected = 0  # It was abandoned.
+	_hud.window.visible = _tool != Hud.Tool.BUILD and (_plan != null or _selected != 0)
+	_hud.show_state(sim)
+	var shown := sim.building_by_id(_selected)
+	_hud.show_dev(sim, shown != null and not shown.done)
+	_show_mouse()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			# Use where the click happened. The mouse may have moved on since.
+			var world: Vector2 = get_canvas_transform().affine_inverse() * event.position
+			var cell := _cell_at(world)
+			if event.pressed:
+				_press(cell, world)
+			else:
+				_release(cell)
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			put_tool_away()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_SPACE:
+				set_speed(_last_speed if _speed == 0 else 0)
+			KEY_1:
+				set_speed(1)
+			KEY_2:
+				set_speed(3)
+			KEY_3:
+				set_speed(8)
+			KEY_QUOTELEFT:
+				_hud.toggle_dev()
+			KEY_ESCAPE:
+				_back_out()
+
+
+func set_speed(speed: int) -> void:
+	if _speed > 0:
+		_last_speed = _speed
+	_speed = speed
+	_hud.show_speed(speed)
+
+
+## For testing. Runs the sim on without showing what happens in between.
+func skip_days(count: int) -> void:
+	if _plan != null:
+		_ask_to_settle_plan()
+	elif _hud.window.is_choosing_workers():
+		_hud.show_problem("Finish choosing workers first.")
+	else:
+		for i in count * B.TICKS_PER_DAY:
+			sim.tick()
+		_objects.remember_positions(sim)
+
+
+## `kind` is what to build, for the build tool.
+func set_tool(tool: Hud.Tool, kind := "") -> void:
+	_tool = tool
+	_kind = kind
+	_checked_revision = -1
+	_dragging = false
+	_overlay.clear_area()
+	if tool == Hud.Tool.BUILD:
+		_hud.window.show_overview()
+	_hud.show_tool(tool, kind)
+
+
+## Goes back to looking.
+func put_tool_away() -> void:
+	set_tool(Hud.Tool.LOOK)
+
+
+## What Escape does: leaves whatever the player is in the middle of.
+func _back_out() -> void:
+	if _tool != Hud.Tool.LOOK:
+		put_tool_away()
+	elif _hud.window.is_choosing_workers():
+		_hud.window.close_workers()
+	else:
+		close_window()
+
+
+## Opens the window for a building in the colony. Use 0 to close it. A plan has
+## to be built or cancelled first, so a stray click can't lose it.
+func open_building(id: int) -> void:
+	put_tool_away()
+	if _plan != null:
+		_ask_to_settle_plan()
+		return
+	_selected = id
+	_hud.window.show_overview()
+	if id != 0:
+		_hud.window.show_building(sim, sim.building_by_id(id))
+
+
+func _ask_to_settle_plan() -> void:
+	_hud.show_problem("Build or cancel the %s first." % _plan.building.title().to_lower())
+
+
+## Closes the window. If it shows a plan, that is dropped.
+func close_window() -> void:
+	_set_plan(null)
+	open_building(0)
+
+
+## Starts planning a building here. Choosing a new place for the same kind of
+## building keeps the people and trees already chosen.
+func _start_plan(kind: String, cell: Vector2i) -> void:
+	var problem := sim.placement_problem(kind, cell)
+	if problem != "":
+		_hud.show_problem(problem)
+		return
+	var plan := Plan.new(sim.plan_building(kind, cell))
+	if _plan != null and _plan.building.kind == kind:
+		plan.workers = _plan.workers
+		plan.trees = _plan.trees
+	_selected = 0
+	_set_plan(plan)
+	_hud.window.show_plan(sim, plan)
+	put_tool_away()
+
+
+func _set_plan(plan: Plan) -> void:
+	_plan = plan
+	_hud.planning = plan != null
+	_objects.show_plan(plan)
+
+
+func _build_plan() -> void:
+	if command(_plan.to_command()):
+		_set_plan(null)
+		open_building(sim.buildings.back().id)
+
+
+func _on_workers_finished(workers: Array[int], chosen: bool) -> void:
+	if not chosen:
+		return
+	if _plan != null:
+		_plan.workers = workers
+	else:
+		command({"type": "send_workers", "id": _selected, "workers": workers})
+
+
+## Chooses trees for the planned camp, or for the one in the window.
+func _choose_trees(area: Rect2i) -> void:
+	if _plan == null:
+		command({"type": "mark_trees", "camp": _selected, "rect": area, "marked": true})
+		return
+	var problem := sim.trees_problem(_plan.building, area)
+	if problem != "":
+		_hud.show_problem(problem)
+	_plan.add_trees(sim.trees_for(_plan.building, area))
+	_objects.show_plan(_plan)
+
+
+## Drops every tree chosen for the camp, to start again.
+func _reset_trees() -> void:
+	if _plan == null:
+		command({"type": "mark_trees", "camp": _selected, "rect": WHOLE_MAP, "marked": false})
+		return
+	_plan.trees.clear()
+	_objects.show_plan(_plan)
+
+
+## The camp whose trees should stand out, or 0.
+func _camp_in_view() -> int:
+	if _plan != null:
+		return Building.PLANNED if _plan.is_camp() else 0
+	var building := sim.building_by_id(_selected)
+	return building.id if building != null and building.kind == Defs.LUMBER_CAMP else 0
+
+
+func command(order: Dictionary) -> bool:
+	var problem := sim.apply_command(order)
+	if problem != "":
+		_hud.show_problem(problem)
+	return problem == ""
+
+
+func _press(cell: Vector2i, world: Vector2) -> void:
+	match _tool:
+		Hud.Tool.MARK:
+			_dragging = true
+			_drag_from = cell
+		Hud.Tool.BUILD:
+			if sim.building_at(cell) != null:
+				open_building(sim.building_at(cell).id)
+			else:
+				_start_plan(_kind, _footprint(cell).position)
+		_:
+			var building := _building_at(cell, world)
+			if building != null:
+				open_building(building.id)
+			elif _plan == null and not _hud.window.is_choosing_workers():
+				open_building(0)
+
+
+## The building someone means by clicking here: the one they see, or else the
+## one whose ground this is.
+func _building_at(cell: Vector2i, world: Vector2) -> Building:
+	var seen := _objects.building_near(sim, world)
+	return seen if seen != null else sim.building_at(cell)
+
+
+func _release(cell: Vector2i) -> void:
+	if not _dragging:
+		return
+	_dragging = false
+	_choose_trees(_span(_drag_from, cell))
+
+
+func _show_mouse() -> void:
+	var cell := _cell_at(get_global_mouse_position())
+	if _dragging:
+		_overlay.show_area(_span(_drag_from, cell), OverlayView.AREA)
+	elif _tool == Hud.Tool.BUILD:
+		var rect := _footprint(cell)
+		if rect.position != _checked_cell or sim.revision != _checked_revision:
+			_checked_cell = rect.position
+			_checked_revision = sim.revision
+			_spot_problem = sim.placement_problem(_kind, rect.position)
+		_overlay.show_area(rect, OverlayView.GOOD if _spot_problem == "" else OverlayView.BAD)
+	elif _tool == Hud.Tool.MARK:
+		_overlay.show_area(Rect2i(cell, Vector2i.ONE), OverlayView.AREA)
+	else:
+		_overlay.clear_area()
+	_hud.show_under_mouse(_describe(cell))
+
+	var selected := sim.building_by_id(_selected)
+	if _tool == Hud.Tool.BUILD:
+		_selection.clear_area()
+	elif _plan != null:
+		_selection.show_area(_plan.building.rect(), OverlayView.GOOD)
+	elif selected != null:
+		_selection.show_area(selected.rect(), OverlayView.SELECTED)
+	else:
+		_selection.clear_area()
+
+
+func _describe(cell: Vector2i) -> String:
+	if _tool == Hud.Tool.BUILD and _spot_problem != "":
+		return _spot_problem
+	var settler := _objects.settler_near(sim, get_global_mouse_position())
+	if settler != null:
+		return _describe_settler(settler)
+	if not sim.map.in_bounds(cell):
+		return ""
+	var building := _building_at(cell, get_global_mouse_position())
+	if building != null:
+		return Widgets.site_line(sim, building)
+	if sim.map.marked.has(cell):
+		var owner := sim.building_by_id(sim.map.marked[cell])
+		return "Tree, marked for the %s" % owner.title().to_lower()
+	if sim.map.trees.has(cell):
+		return "Tree"
+	return TERRAIN_NAMES[sim.map.terrain_at(cell)]
+
+
+func _describe_settler(settler: Settler) -> String:
+	var parts: Array[String] = [settler.name]
+	if settler.skill != B.Skill.NONE:
+		parts.append(Widgets.SKILLS[settler.skill])
+	var site := sim.building_by_id(settler.site)
+	parts.append("idle" if site == null else "at the %s" % site.title().to_lower())
+	return ", ".join(parts)
+
+
+## The cells the building would cover, centred on the mouse.
+func _footprint(cell: Vector2i) -> Rect2i:
+	var size: Vector2i = Defs.DEFS[_kind]["size"]
+	return Rect2i(cell - size / 2, size)
+
+
+## The part of the map between two cells, whichever way it was dragged.
+func _span(a: Vector2i, b: Vector2i) -> Rect2i:
+	var low := a.min(b)
+	var rect := Rect2i(low, a.max(b) - low + Vector2i.ONE)
+	return rect.intersection(WHOLE_MAP)
+
+
+func _cell_at(world: Vector2) -> Vector2i:
+	return _iso.to_cell(_ground.to_local(world))
+
+
+func _chosen_seed() -> int:
+	if map_seed >= 0:
+		return map_seed
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--seed="):
+			return argument.trim_prefix("--seed=").to_int()
+	return randi()

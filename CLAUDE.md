@@ -6,7 +6,7 @@ Full design: **GAME_PLAN.md**. Read it before working on gameplay.
 
 ## Status
 
-Planning only. No Godot project has been created yet. When it is, update this file's Commands and Layout sections to match what actually exists.
+Milestone 1, step 1 is built (a wild map, the calendar, woodcutting, lumber camps), and so is the first part of step 2 (a roster of named people with skills, sent to building sites and lumber camps). There are no standing jobs: people belong to a building site until its work is done, or to a lumber camp until they are moved, and do everything it needs, carrying included. A building is planned in its window first, and reaches the sim only when the player presses Build. Rain stops building. Nobody eats yet and housing has no effect. The rest of step 2 (food, sickness) is next; see GAME_PLAN.md. All art is drawn by code as a placeholder.
 
 ## Engine
 
@@ -16,13 +16,17 @@ Planning only. No Godot project has been created yet. When it is, update this fi
 - Load scripts with `preload()` constants rather than `class_name`, so headless runs work without an editor import.
 - Godot on this Mac: `/Applications/Godot.app/Contents/MacOS/Godot`
 
-## Commands (run from the project root, once the project exists)
+## Commands (run from the project root)
 
-- Run the game: `/Applications/Godot.app/Contents/MacOS/Godot --path .`
+- Run the game: `/Applications/Godot.app/Contents/MacOS/Godot --path .` (add `-- --seed=42` to pick the map)
+- Test by hand: press `` ` `` or the Dev button in the game to change the weather, stores and axes, skip days or finish buildings. These go through `apply_command()` like any order (the `dev_` commands). When adding a system, add its controls here.
 - Run a test: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tests/<test_name>.gd`
+- Run all tests: `for t in tests/test_*.gd; do [ $t = tests/test_case.gd ] || /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://$t || echo "FAILED $t"; done`
 - Check that scripts parse: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit` and read stderr for errors.
+- Take screenshots: `/Applications/Godot.app/Contents/MacOS/Godot --path . --script res://tools/screenshot.gd -- --seed=1 --out=/tmp/shots --days=0,6,20 --zoom=0` (plays a simple opening; opens a window)
+- After adding a script, run with `--headless --import` once so Godot writes its `.uid` file. Commit those files.
 
-Always run the tests after changing simulation logic.
+Always run the tests after changing simulation logic. After changing how something looks, take screenshots and look at them.
 
 ## Architecture: simulation separate from presentation
 
@@ -40,7 +44,7 @@ This lets tests and balance runs simulate whole supply cycles headless, e.g. "ru
 ## Isometric rendering
 
 - **Logical grid is square.** The sim works in grid coordinates (`Vector2i`) and knows nothing about isometric projection. Pathfinding uses `AStarGrid2D` on that square grid.
-- **Projection happens only in the view**, through a `TileMapLayer` whose `TileSet` uses `tile_shape = TILE_SHAPE_ISOMETRIC` with a 2:1 tile size (placeholder 64×32). Convert with `map_to_local()` / `local_to_map()`; never hand-roll the math in more than one place.
+- **Projection happens only in the view**, through a `TileMapLayer` whose `TileSet` uses `tile_shape = TILE_SHAPE_ISOMETRIC` and `tile_layout = TILE_LAYOUT_DIAMOND_DOWN` (the default layout staggers rows and won't match the square grid), with a 2:1 tile size (placeholder 64×32). Convert with `map_to_local()` / `local_to_map()`; never hand-roll the math in more than one place.
 - **Depth sorting:** enable `y_sort_enabled` on the world node. Sprite origins sit at the feet / ground contact point. Multi-tile buildings sort by their front-most (bottom) corner.
 - **Colonists** use 8-direction sprite sheets. About 100 on screen is fine as individual nodes; switch to batched drawing only if profiling says so.
 - **Camera:** `Camera2D` with edge/WASD pan and stepped zoom.
@@ -56,15 +60,23 @@ Inspired by **Age of Empires II**: a detailed, pre-rendered look rather than pix
 - **All art is original.** Take inspiration from the style; never copy or trace Age of Empires assets.
 - Likely pipeline: model in Blender and render 8 directions to sprite sheets with a Python script (how AoE II–era games made their sprites). Until then, use generated placeholder shapes.
 
-## Layout (planned)
+## Layout
 
-- `scripts/sim/`: pure-data simulation (colony, colonists, stores, policies, neighbors, Spanish attention, ship window, report). Unit-tested.
-- `scripts/view/`: scenes and scripts that draw the sim and handle input.
+- `scripts/sim/`: pure-data simulation. Unit-tested.
+  - `colony.gd`: the whole state, `tick()`, `apply_command()`, how settlers choose and do work, saving.
+  - `world_map.gd`: terrain generation, trees, what blocks the way, path-finding.
+  - `weather.gd`: dry spells and rain.
+  - `settler.gd`, `building.gd`: data for one of each. `building_defs.gd`: what each kind of building is and costs.
+  - `balance.gd`: every tunable number. `calendar.gd`, `names.gd`: dates and names.
+- `scripts/view/`: scenes' scripts that draw the sim and handle input.
+  - `main.gd`: runs the clock and turns input into commands. `hud.gd`: the bars and the list of work. `building_window.gd`: the window for one building, planned or placed. `row_grid.gd`: its tables. `roster.gd`: its page for choosing people. `plan.gd`: a building not yet placed. `dev_panel.gd`: testing controls, only in debug builds. `widgets.gd`: the panels' look and shared wording. The player reads "lumber" for what the code calls timber.
+  - `objects_view.gd`: everything standing on the ground. `ground_view.gd`: terrain. `overlay_view.gd`: selection outlines. `weather_view.gd`: rain and dark skies.
+  - `iso.gd`: the only place that converts between grid and screen. `placeholder_art.gd`, `pen.gd`: code-drawn art.
 - `scenes/`: `.tscn` files.
-- `tests/`: headless tests. Each is a `SceneTree` script that exits 0 on pass, 1 on failure.
-- `tools/`: balance runners and asset scripts (e.g. Blender sprite rendering).
-- `assets/`: art, audio, fonts.
-- `docs/`: design notes beyond GAME_PLAN.md.
+- `tests/`: headless tests extending `test_case.gd`; each exits 0 on pass, 1 on failure. `test_main_scene.gd` plays the real game through mouse and keyboard events.
+- `tools/`: `screenshot.gd`; later, balance runners and asset scripts (e.g. Blender sprite rendering).
+
+Planned: `assets/` (art, audio, fonts) and `docs/` (design notes beyond GAME_PLAN.md).
 
 ## Design pillars
 

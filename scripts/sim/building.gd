@@ -1,0 +1,109 @@
+extends RefCounted
+## One building, or the site where one is going up.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+
+const PLANNED := -1  ## The id of a building that is still only being planned.
+
+var id := PLANNED
+var kind := ""
+var cell := Vector2i.ZERO  ## The footprint's lowest x and y.
+var number := 1  ## Which one of its kind this is.
+var done := false
+var delivered := 0  ## Timber brought to the site.
+var work := 0  ## Person-ticks spent on it.
+var stocking := false  ## Finished, but its builders are still filling it.
+var stock: Dictionary[int, int] = {}
+
+
+func def() -> Dictionary:
+	return Defs.DEFS[kind]
+
+
+## "Cottage", "Cottage 2" and so on.
+func title() -> String:
+	return def()["name"] if number == 1 else "%s %d" % [def()["name"], number]
+
+
+func rect() -> Rect2i:
+	return Rect2i(cell, def()["size"])
+
+
+## Whether there is, or could be, anything here for people to do.
+func takes_workers() -> bool:
+	return not done or stocking or keeps(B.Good.TIMBER)
+
+
+## The fewest people who can work here. Once it is built, anyone can help.
+func workers_min() -> int:
+	return 1 if done else int(def()["workers_min"])
+
+
+func keeps(good: int) -> bool:
+	return done and good in def()["keeps"]
+
+
+func amount(good: int) -> int:
+	return stock.get(good, 0)
+
+
+func add(good: int, count: int) -> void:
+	stock[good] = amount(good) + count
+
+
+func timber_missing() -> int:
+	return int(def()["timber"]) - delivered
+
+
+## How far the timber delivered so far lets the work go. Each load allows its
+## share, so building can start with the first one.
+func work_allowed() -> int:
+	if timber_missing() <= 0:
+		return int(def()["work"])
+	return int(def()["work"]) * delivered / int(def()["timber"])
+
+
+## Loads on the site that haven't been built into it yet.
+func timber_unused() -> int:
+	var used := ceili(float(work) * int(def()["timber"]) / maxi(1, int(def()["work"])))
+	return 0 if done else delivered - used
+
+
+func progress() -> float:
+	if done:
+		return 1.0
+	return float(work) / float(maxi(1, int(def()["work"])))
+
+
+func to_dict() -> Dictionary:
+	var goods := []
+	var kinds := stock.keys()
+	kinds.sort()
+	for good: int in kinds:
+		goods.append([good, stock[good]])
+	return {
+		"id": id,
+		"kind": kind,
+		"cell": [cell.x, cell.y],
+		"number": number,
+		"done": done,
+		"delivered": delivered,
+		"work": work,
+		"stocking": stocking,
+		"stock": goods,
+	}
+
+
+func from_dict(data: Dictionary) -> void:
+	id = int(data["id"])
+	kind = data["kind"]
+	cell = Vector2i(int(data["cell"][0]), int(data["cell"][1]))
+	number = int(data["number"])
+	done = data["done"]
+	delivered = int(data["delivered"])
+	work = int(data["work"])
+	stocking = data["stocking"]
+	stock.clear()
+	for entry: Array in data["stock"]:
+		stock[int(entry[0])] = int(entry[1])

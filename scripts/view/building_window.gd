@@ -1,0 +1,469 @@
+extends PanelContainer
+## The window for one building. While it is being planned, it lists what the
+## building takes and what the player has chosen for it, and Build lights up once
+## they have chosen enough. Later it shows how the building is getting on. Drag
+## it by its title.
+
+signal build_pressed
+signal closed
+## The player wants to choose trees for this camp, to drop all those chosen, or
+## has finished choosing.
+signal marking_started
+signal trees_reset
+signal marking_done
+signal workers_opened
+## The list of people has closed. `chosen` is false if they backed out.
+signal workers_finished(workers: Array[int], chosen: bool)
+## Something for the sim to do. See Colony.apply_command().
+signal ordered(command: Dictionary)
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Plan := preload("res://scripts/view/plan.gd")
+const Roster := preload("res://scripts/view/roster.gd")
+const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+
+const WIDTH := 440.0
+const TOP := 62.0  ## Room for the bars at the top and bottom of the screen.
+const BOTTOM := 76.0
+const SIDE := 12.0
+
+var _sim: Colony
+var _building: Building
+var _plan: Plan  ## Null once the building is in the colony.
+
+var _title: Label
+var _overview: VBoxContainer
+var _about: Label
+var _status: Label
+var _progress: ProgressBar
+var _requirements: VBoxContainer
+var _needs: RowGrid
+var _shortage: Label
+var _rows: RowGrid
+var _marking: HBoxContainer
+var _reset: Button
+var _cost: Label
+var _problem: Label
+var _actions: HBoxContainer
+var _build: Button
+var _cancel: Button
+var _stop: Button
+var _note: Label
+var _roster: Roster
+
+## Where the player wants the top right corner, from that corner of the screen.
+var _corner := Vector2(-SIDE, TOP)
+var _grabbed := false
+var _grab := Vector2.ZERO  ## From that corner to the mouse, while dragging.
+
+
+func _init() -> void:
+	visible = false
+	set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	add_child(column)
+
+	var bar := HBoxContainer.new()
+	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	bar.gui_input.connect(_on_bar_input)
+	column.add_child(bar)
+	_title = Widgets.title()
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(_title)
+	var close_button := Widgets.button("×")
+	close_button.tooltip_text = "Close"
+	close_button.pressed.connect(func() -> void: closed.emit())
+	bar.add_child(close_button)
+
+	_overview = VBoxContainer.new()
+	_overview.custom_minimum_size.x = WIDTH
+	_overview.add_theme_constant_override("separation", 8)
+	column.add_child(_overview)
+	_roster = Roster.new()
+	_roster.finished.connect(func(workers: Array[int], chosen: bool) -> void:
+		_overview.visible = true
+		workers_finished.emit(workers, chosen)
+	)
+	column.add_child(_roster)
+	_make_overview()
+
+
+func show_plan(sim: Colony, plan: Plan) -> void:
+	_show(sim, plan.building, plan)
+
+
+func show_building(sim: Colony, building: Building) -> void:
+	_show(sim, building, null)
+
+
+func is_choosing_workers() -> bool:
+	return _roster.visible
+
+
+## Goes back from the list of people, as if the player had.
+func close_workers() -> void:
+	_roster.close()
+
+
+## Puts the list of people away without a word.
+func show_overview() -> void:
+	_roster.visible = false
+	_overview.visible = true
+
+
+## Brings everything up to date. `marking` is whether the player is choosing
+## trees on the map.
+func refresh(marking: bool) -> void:
+	if _building == null:
+		return
+	_title.text = _building.title()
+	if _roster.visible:
+		_stay_on_screen()
+		return
+	var is_camp := _building.kind == Defs.LUMBER_CAMP
+	_marking.visible = marking and is_camp
+
+	_about.visible = _plan != null
+	_requirements.visible = _plan != null
+	_build.visible = _plan != null
+	_cancel.visible = _plan != null
+	_note.visible = _plan != null
+	_progress.visible = _plan == null and not _building.done
+	if _plan != null:
+		_show_plan_state()
+	else:
+		_show_building_state()
+	_stay_on_screen()
+
+
+func _show(sim: Colony, building: Building, plan: Plan) -> void:
+	_sim = sim
+	_building = building
+	_plan = plan
+	show_overview()
+
+
+# --- Before it is built ------------------------------------------------------
+
+
+func _show_plan_state() -> void:
+	_about.text = _about_text()
+	_status.visible = false
+	_stop.visible = false
+	_needs.show_rows(_needs_rows())
+	_shortage.text = _shortage_text()
+	_shortage.visible = _shortage.text != ""
+	Widgets.tint(_shortage, Widgets.WAX if _lumber_short() > 0 else Widgets.INK_FADED)
+	_rows.show_rows(_choice_rows())
+	_cost.text = _cost_text()
+	_cost.visible = _cost.text != ""
+	var problem := _sim.start_problem(_building, _plan.workers, _plan.trees)
+	_problem.visible = problem != ""
+	_problem.text = problem
+	_build.disabled = problem != ""
+
+
+func _about_text() -> String:
+	var def := _building.def()
+	match _building.kind:
+		Defs.LUMBER_CAMP:
+			return "Its people fell the trees you choose and stack the lumber here."
+		Defs.STOREHOUSE:
+			return "Room for %d barrels of provisions." % def["food_capacity"]
+		Defs.COTTAGE:
+			return "A home for %d people." % def["homes"]
+	return ""
+
+
+## What the building takes, and for most things what the colony has. Only lists
+## what it really needs.
+func _needs_rows() -> Array[Dictionary]:
+	var def := _building.def()
+	var fewest: int = def["workers_min"]
+	var most: int = def["workers_max"]
+	var rows: Array[Dictionary] = []
+
+	var lumber: int = def["timber"]
+	if lumber > 0:
+		rows.append({
+			"mark": "tick" if _lumber_short() == 0 else "cross", "heading": "Lumber",
+			"text": "%d loads" % lumber,
+			"side": "%d in store" % _sim.total_stored(B.Good.TIMBER),
+		})
+
+	if _plan.is_camp():
+		var chosen := _plan.workers.size()
+		var enough := _sim.axes_free(_building, _plan.workers) >= maxi(fewest, chosen)
+		var uses := "%d–%d" % [fewest, most] if chosen == 0 else str(chosen)
+		rows.append({
+			"mark": "tick" if enough else "cross", "heading": "Axes",
+			"text": uses + ", one for each person",
+		})
+
+	var idle := _sim.idle_count()
+	rows.append({
+		"mark": "tick" if idle >= fewest else "cross", "heading": "People",
+		"text": "%d–%d" % [fewest, most], "side": "%d idle" % idle,
+	})
+
+	var days := Widgets.day_range(
+		_sim.days_for(_building, most), _sim.days_for(_building, fewest)
+	)
+	if not _plan.is_camp():
+		days += " dry days, less with carpenters"
+	rows.append({"mark": "dot", "heading": "Days", "text": days})
+	return rows
+
+
+## Loads that still have to be cut, after what is stored and what the trees on
+## the spot will give.
+func _lumber_short() -> int:
+	var on_the_spot := _sim.trees_on(_building) * B.TIMBER_PER_TREE
+	var lumber: int = _building.def()["timber"]
+	return maxi(0, lumber - _sim.total_stored(B.Good.TIMBER) - on_the_spot)
+
+
+func _shortage_text() -> String:
+	var parts: Array[String] = []
+	var trees := _sim.trees_on(_building)
+	if trees > 0:
+		parts.append("Clearing %s from this spot will give %d loads." % [
+			Widgets.trees(trees), trees * B.TIMBER_PER_TREE
+		])
+	var short := _lumber_short()
+	if short > 0:
+		var more := Widgets.trees(ceili(short / float(B.TIMBER_PER_TREE)))
+		var camp := "" if _sim.has_lumber_camp() else ", and no lumber camp is ready yet"
+		parts.append("You're %d loads short. That means cutting about %s%s." % [short, more, camp])
+	return " ".join(parts)
+
+
+func _choice_rows() -> Array[Dictionary]:
+	var count := _plan.workers.size()
+	var rows: Array[Dictionary] = [{
+		"mark": "tick" if count >= _building.workers_min() else "cross",
+		"heading": "Workers",
+		"text": "None chosen" if count == 0 else "%d chosen" % count,
+		"button": "Choose workers",
+		"action": _open_workers,
+	}]
+	if _plan.is_camp():
+		rows.append(_trees_row(_plan.trees.size(), "None chosen", "%d chosen"))
+		rows[-1]["mark"] = "cross" if _plan.trees.is_empty() else "tick"
+	return rows
+
+
+## What the choices so far will cost the rest of the colony.
+func _cost_text() -> String:
+	var count := _plan.workers.size()
+	if _sim.workers_problem(_building, _plan.workers) != "":
+		return ""
+	var text := "%s will be busy here for %s" % [
+		Widgets.people(count), Widgets.about(_sim.days_to_build(_building, _plan.workers))
+	]
+	if _plan.is_camp():
+		var axes := "1 axe" if count == 1 else "%d axes" % count
+		text = "%s and %s will stay here until you move them" % [Widgets.people(count), axes]
+	elif _lumber_short() > 0:
+		text += ", plus getting the lumber"
+	var from_idle := 0
+	for id in _plan.workers:
+		from_idle += int(_sim.settler_by_id(id).site == 0)
+	text += ". That leaves %d idle." % (_sim.idle_count() - from_idle)
+	if from_idle < count:
+		text += " %s will leave other work." % Widgets.people(count - from_idle)
+	return text
+
+
+# --- Once it is in the colony ------------------------------------------------
+
+
+func _show_building_state() -> void:
+	var doing := Widgets.doing(_sim, _building)
+	_status.visible = doing != ""
+	if doing != "":
+		_status.text = Widgets.sentence(doing)
+		var wanting := _sim.needs_people(_building) or _sim.needs_trees(_building)
+		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
+	_progress.value = floorf(_building.progress() * 100.0)
+	_problem.visible = false
+	_cost.visible = false
+	_rows.show_rows(_finished_rows() if _building.done else _site_rows())
+	_stop.visible = _building.stocking or not _building.done
+	_stop.text = "Stop filling it" if _building.stocking else "Abandon this site"
+
+
+func _site_rows() -> Array[Dictionary]:
+	var def := _building.def()
+	var rows: Array[Dictionary] = [_workers_row()]
+	if _building.kind == Defs.LUMBER_CAMP:
+		rows.append(_trees_row(_sim.marked_count(_building.id), "None left to cut", "%d to cut"))
+	if int(def["timber"]) > 0:
+		var timber := "%d of %d loads here" % [_building.delivered, def["timber"]]
+		var coming := _sim.on_the_way(_building, B.Good.TIMBER)
+		if coming > 0:
+			timber += "\n%d on the way" % coming
+		if _building.timber_unused() > 0:
+			timber += "\n%d not used yet" % _building.timber_unused()
+		rows.append({"heading": "Lumber", "text": timber})
+	var days := _sim.days_to_build(_building, _sim.workers_at(_building.id))
+	if days >= 0:
+		var left := Widgets.sentence(Widgets.about(days))
+		if _building.timber_missing() > 0:
+			left += ", plus getting the lumber"
+		rows.append({"heading": "Time left", "text": left})
+	return rows
+
+
+func _finished_rows() -> Array[Dictionary]:
+	var def := _building.def()
+	var rows: Array[Dictionary] = []
+	if _building.takes_workers():
+		rows.append(_workers_row())
+	if _building.keeps(B.Good.TIMBER):
+		rows.append(_trees_row(_sim.marked_count(_building.id), "None left to cut", "%d to cut"))
+		rows.append({"heading": "Lumber", "text": "%d loads" % _building.amount(B.Good.TIMBER)})
+	if _building.keeps(B.Good.FOOD):
+		var food := "%d barrels" % _building.amount(B.Good.FOOD)
+		if int(def["food_capacity"]) >= 0:
+			food = "%d of %d barrels" % [_building.amount(B.Good.FOOD), def["food_capacity"]]
+		rows.append({"heading": "Provisions", "text": food})
+	if int(def["homes"]) > 0:
+		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
+	return rows
+
+
+func _workers_row() -> Dictionary:
+	var ids := _sim.workers_at(_building.id)
+	var lines: Array[String] = ["%d of %d" % [ids.size(), _building.def()["workers_max"]]]
+	if ids.is_empty():
+		lines = ["Nobody"]
+	elif _building.kind == Defs.LUMBER_CAMP:
+		lines[0] += ", with an axe each"
+	var under_way := _sim.work_under_way(_building)
+	for doing: String in under_way:
+		if under_way[doing] > 0:
+			lines.append("%d %s" % [under_way[doing], doing])
+	return {
+		"heading": "Workers", "text": "\n".join(lines),
+		"button": "Choose workers", "action": _open_workers,
+	}
+
+
+func _trees_row(count: int, none: String, some: String) -> Dictionary:
+	var row := {"heading": "Trees", "text": none if count == 0 else some % count}
+	_reset.disabled = count == 0
+	if not _marking.visible:  # No need to offer it again meanwhile.
+		row["button"] = "Choose trees"
+		row["action"] = func() -> void: marking_started.emit()
+	return row
+
+
+## The list opens with whoever has been chosen so far. If that is nobody, the
+## best people are ticked, but they only count once the player confirms them.
+func _open_workers() -> void:
+	var workers := _plan.workers if _plan != null else _sim.workers_at(_building.id)
+	if workers.is_empty():
+		workers = _sim.suggest_workers(_building)
+	_overview.visible = false
+	_roster.open(_sim, _building, workers)
+	workers_opened.emit()
+
+
+# --- Laying it out -----------------------------------------------------------
+
+
+func _make_overview() -> void:
+	_about = _paragraph()
+	Widgets.tint(_about, Widgets.INK_FADED)
+	_overview.add_child(_about)
+	_status = Widgets.label()
+	_overview.add_child(_status)
+	_progress = ProgressBar.new()
+	_overview.add_child(_progress)
+
+	_requirements = VBoxContainer.new()
+	_requirements.add_theme_constant_override("separation", 6)
+	_overview.add_child(_requirements)
+	_requirements.add_child(Widgets.section("Requirements"))
+	_needs = RowGrid.new()
+	_requirements.add_child(_needs)
+	_shortage = _paragraph()
+	_requirements.add_child(_shortage)
+	_requirements.add_child(Widgets.section("Your choices"))
+
+	_rows = RowGrid.new()
+	_overview.add_child(_rows)
+	_marking = HBoxContainer.new()
+	_overview.add_child(_marking)
+	_marking.add_child(Widgets.label("Drag across trees on the map."))
+	_marking.add_child(Widgets.gap())
+	_reset = Widgets.button("Reset")
+	_reset.pressed.connect(func() -> void: trees_reset.emit())
+	_marking.add_child(_reset)
+	var done := Widgets.button("Done")
+	done.pressed.connect(func() -> void: marking_done.emit())
+	_marking.add_child(done)
+
+	_cost = _paragraph()
+	_overview.add_child(_cost)
+	_problem = Widgets.label()
+	Widgets.tint(_problem, Widgets.WAX)
+	_overview.add_child(_problem)
+	_actions = HBoxContainer.new()
+	_overview.add_child(_actions)
+	_build = Widgets.button("Build")
+	_build.custom_minimum_size.x = 120
+	_build.pressed.connect(func() -> void: build_pressed.emit())
+	_actions.add_child(_build)
+	_cancel = Widgets.button("Cancel")
+	_cancel.custom_minimum_size.x = 100
+	_cancel.pressed.connect(func() -> void: closed.emit())
+	_actions.add_child(_cancel)
+	_stop = Widgets.button("")
+	_stop.pressed.connect(func() -> void:
+		ordered.emit({"type": "cancel_building", "id": _building.id})
+	)
+	_actions.add_child(_stop)
+	_note = Widgets.small("The clock is stopped until you build or cancel.")
+	_overview.add_child(_note)
+
+
+## A label that wraps to the width of the window.
+func _paragraph() -> Label:
+	var made := Widgets.label()
+	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	made.custom_minimum_size.x = WIDTH
+	return made
+
+
+# --- Moving it about ---------------------------------------------------------
+
+
+func _on_bar_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_grabbed = event.pressed
+		_corner = Vector2(offset_right, offset_top)
+		_grab = event.global_position - _corner
+	elif event is InputEventMouseMotion and _grabbed:
+		_corner = event.global_position - _grab
+		_stay_on_screen()
+
+
+## Puts the window where the player left it, or as near as fits.
+func _stay_on_screen() -> void:
+	var screen := get_viewport_rect().size
+	var at := Vector2(
+		clampf(_corner.x, minf(size.x + SIDE - screen.x, -SIDE), -SIDE),
+		clampf(_corner.y, TOP, maxf(TOP, screen.y - BOTTOM - size.y)),
+	)
+	offset_left = at.x
+	offset_right = at.x
+	offset_top = at.y
+	offset_bottom = at.y

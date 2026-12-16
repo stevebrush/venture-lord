@@ -1,0 +1,260 @@
+extends Node2D
+## Draws everything that stands on the ground: trees, goods, buildings and
+## settlers. Sorted by how near the front each one is.
+
+const Art := preload("res://scripts/view/placeholder_art.gd")
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Iso := preload("res://scripts/view/iso.gd")
+const Plan := preload("res://scripts/view/plan.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+
+const TIMBER_PER_LOG := 4.0  ## How much each log drawn at a lumber camp stands for.
+const BADGE_HEIGHT := 46.0
+const MARKED_TINT := Color(1.0, 0.86, 0.66)
+## How a house looks until this much of it is built.
+const GOING_UP := {
+	Art.Step.FRAME_FLAT: 0.2, Art.Step.FRAME_LOW: 0.3, Art.Step.FRAME_HIGH: 0.4, Art.Step.FRAME: 0.7,
+}
+const PLAN_TINT := Color(0.85, 1.0, 0.75, 0.55)
+
+var _iso: Iso
+var _art: Art
+var _seen_revision := -1
+var _time := 0.0
+
+var _trees: Dictionary[Vector2i, Sprite2D] = {}
+var _marks: Dictionary[Vector2i, Sprite2D] = {}
+var _stumps: Dictionary[Vector2i, Sprite2D] = {}
+var _piles: Dictionary[Vector3i, Sprite2D] = {}
+var _buildings: Dictionary[int, Sprite2D] = {}
+var _plots: Dictionary[int, Sprite2D] = {}
+var _site_timber: Dictionary[int, Sprite2D] = {}  ## Waiting to be built in.
+var _settlers: Dictionary[int, Sprite2D] = {}
+var _badges: Dictionary[int, Sprite2D] = {}  ## Over sites that need people.
+var _tree_badges: Dictionary[int, Sprite2D] = {}  ## Over camps that need trees.
+var _ghost: Sprite2D  ## The building being planned.
+var _plan: Plan
+var _seen_camp := 0
+var _before: Dictionary[int, Vector2] = {}  ## Settler positions one tick ago.
+
+
+func setup(iso: Iso) -> void:
+	_iso = iso
+	_art = Art.new(iso)
+	y_sort_enabled = true
+
+
+## Shows a building that is being planned, and the trees chosen for it. Call it
+## again whenever the plan changes, or with null when there is none.
+func show_plan(plan: Plan) -> void:
+	_plan = plan
+	_seen_revision = -1
+	if _ghost == null:
+		_ghost = _add_sprite({}, Vector2.ZERO)
+		_ghost.modulate = PLAN_TINT
+	_ghost.visible = plan != null
+	if plan != null:
+		var size := plan.building.rect().size
+		_ghost.position = _iso.front_corner(plan.building.rect())
+		if plan.is_camp():
+			Art.apply(_ghost, _art.lumber_camp(size, true, 0))
+		else:
+			Art.apply(_ghost, _art.house(plan.building.kind, size, Art.Step.DONE))
+
+
+## Call just before the last tick of a frame, so movement can be smoothed.
+func remember_positions(sim: Colony) -> void:
+	for settler in sim.settlers:
+		_before[settler.id] = settler.pos
+
+
+## `between` is how far the clock is from the last tick to the next, 0 to 1.
+## Marks on trees for any camp but `camp_id` are faded, unless it is 0.
+func show_state(sim: Colony, between: float, animation_delta: float, camp_id: int) -> void:
+	_time += animation_delta
+	if sim.revision != _seen_revision or camp_id != _seen_camp:
+		_seen_revision = sim.revision
+		_seen_camp = camp_id
+		_show_trees(sim, camp_id)
+		_show_piles(sim)
+	_show_buildings(sim)
+	_show_settlers(sim, between)
+
+
+## The settler drawn nearest to a point, or null.
+func settler_near(sim: Colony, world: Vector2) -> Settler:
+	var best: Settler = null
+	var best_gap := 14.0
+	for settler in sim.settlers:
+		var gap := (_settlers[settler.id].position - Vector2(0, 10)).distance_to(world)
+		if gap < best_gap:
+			best = settler
+			best_gap = gap
+	return best
+
+
+## The building whose picture covers this point, front-most first, or null.
+func building_near(sim: Colony, world: Vector2) -> Building:
+	var best: Building = null
+	for building in sim.buildings:
+		if not _buildings.has(building.id):
+			continue
+		var sprite := _buildings[building.id]
+		if not sprite.is_pixel_opaque(sprite.to_local(world)):
+			continue
+		if best == null or sprite.position.y > _buildings[best.id].position.y:
+			best = building
+	return best
+
+
+func _show_trees(sim: Colony, camp_id: int) -> void:
+	var marked := sim.map.marked.duplicate()
+	if _plan != null:
+		for cell in _plan.trees:
+			marked[cell] = Building.PLANNED
+	_drop_missing(_trees, sim.map.trees)
+	_drop_missing(_marks, marked)
+	_drop_missing(_stumps, sim.map.stumps)
+	for cell in sim.map.trees:
+		if not _trees.has(cell):
+			var sprite := _add_sprite(_art.tree(sim.map.trees[cell]), _iso.to_world(cell))
+			# Nudge and resize each tree so the woods don't look planted in rows.
+			var chance := absi(hash(cell))
+			sprite.position += Vector2(chance % 17 - 8, (chance / 17) % 9 - 4)
+			sprite.scale *= 0.85 + (chance / 153 % 30) * 0.01
+			_trees[cell] = sprite
+		_trees[cell].modulate = MARKED_TINT if marked.has(cell) else Color.WHITE
+	for cell: Vector2i in marked:
+		if not _marks.has(cell):
+			var sprite := Sprite2D.new()
+			Art.apply(sprite, _art.mark())
+			sprite.position = _trees[cell].position - Vector2(0, 30)
+			sprite.z_index = 1
+			add_child(sprite)
+			_marks[cell] = sprite
+		var faded: bool = camp_id != 0 and marked[cell] != camp_id
+		_marks[cell].modulate.a = 0.35 if faded else 1.0
+	for cell in sim.map.stumps:
+		if not _stumps.has(cell):
+			_stumps[cell] = _add_sprite(_art.stump(), _iso.to_world(cell))
+
+
+func _show_piles(sim: Colony) -> void:
+	_drop_missing(_piles, sim.piles)
+	for key in sim.piles:
+		if not _piles.has(key):
+			_piles[key] = _add_sprite({}, _iso.to_world(Vector2(key.x, key.y)))
+		Art.apply(_piles[key], _art.pile(key.z, sim.piles[key]))
+
+
+func _show_buildings(sim: Colony) -> void:
+	var present: Dictionary[int, bool] = {}
+	var with_timber: Dictionary[int, bool] = {}
+	var needy: Dictionary[int, bool] = {}
+	var out_of_trees: Dictionary[int, bool] = {}
+	for building in sim.buildings:
+		present[building.id] = true
+		if not _buildings.has(building.id):
+			var corner := _iso.front_corner(building.rect())
+			_buildings[building.id] = _add_sprite({}, corner)
+			_plots[building.id] = _add_sprite(_art.plot(building.rect().size), corner)
+			_plots[building.id].z_index = -1
+		Art.apply(_buildings[building.id], _building_art(building))
+		if building.timber_unused() > 0:
+			with_timber[building.id] = true
+			if not _site_timber.has(building.id):
+				var front := Vector2(building.rect().end) - Vector2(1.2, 1.2)
+				_site_timber[building.id] = _add_sprite({}, _iso.to_world(front))
+			Art.apply(_site_timber[building.id], _art.pile(B.Good.TIMBER, building.timber_unused()))
+		if sim.needs_people(building):
+			needy[building.id] = true
+			_show_badge(_badges, building, _art.needs_people())
+		elif sim.needs_trees(building):
+			out_of_trees[building.id] = true
+			_show_badge(_tree_badges, building, _art.needs_trees())
+	_drop_missing(_badges, needy)
+	_drop_missing(_tree_badges, out_of_trees)
+	_drop_missing(_site_timber, with_timber)
+	_drop_missing(_buildings, present)
+	_drop_missing(_plots, present)
+
+
+## Hangs a sign over a building, bobbing to catch the eye.
+func _show_badge(badges: Dictionary[int, Sprite2D], building: Building, art: Dictionary) -> void:
+	if not badges.has(building.id):
+		badges[building.id] = _add_sprite(art, Vector2.ZERO)
+		badges[building.id].z_index = 1
+	var rect := building.rect()
+	var middle := Vector2(rect.position) + Vector2(rect.size - Vector2i.ONE) * 0.5
+	var bob := sin(Time.get_ticks_msec() * 0.004) * 3.0
+	badges[building.id].position = _iso.to_world(middle) - Vector2(0, BADGE_HEIGHT + bob)
+
+
+func _building_art(building: Building) -> Dictionary:
+	var size := building.rect().size
+	if building.kind == Defs.LANDING:
+		return _art.landing(size, building.amount(B.Good.FOOD))
+	if building.kind == Defs.LUMBER_CAMP:
+		var logs := ceili(building.amount(B.Good.TIMBER) / TIMBER_PER_LOG)
+		return _art.lumber_camp(size, building.done, logs)
+	return _art.house(building.kind, size, _step(building))
+
+
+func _step(building: Building) -> Art.Step:
+	if building.done:
+		return Art.Step.DONE
+	if building.work == 0:
+		return Art.Step.STAKES
+	var built := building.progress()
+	for step: Art.Step in GOING_UP:
+		if built < GOING_UP[step]:
+			return step
+	return Art.Step.WALLS
+
+
+func _show_settlers(sim: Colony, between: float) -> void:
+	var roles: Dictionary[int, Art.Role] = {0: Art.Role.IDLE}
+	for building in sim.buildings:
+		var is_camp := building.kind == Defs.LUMBER_CAMP and building.done
+		roles[building.id] = Art.Role.WOODCUTTER if is_camp else Art.Role.BUILDER
+	for settler in sim.settlers:
+		if not _settlers.has(settler.id):
+			_settlers[settler.id] = _add_sprite({}, Vector2.ZERO)
+		var sprite := _settlers[settler.id]
+		Art.apply(sprite, _art.settler(roles[settler.site], settler.carrying))
+
+		# Each person keeps a little to one side, so a crowd doesn't stack up.
+		var aside := Vector2(settler.id * 7 % 15 - 7, settler.id % 3 - 1)
+		var from: Vector2 = _before.get(settler.id, settler.pos)
+		var to := _iso.to_world(from.lerp(settler.pos, between)) + aside
+		if absf(to.x - sprite.position.x) > 0.01:
+			sprite.flip_h = to.x < sprite.position.x
+		sprite.position = to
+
+		var beat := _time * 9.0 + settler.id
+		sprite.rotation = 0.0
+		if sprite.flip_h:
+			sprite.offset.x = -sprite.texture.get_width() - sprite.offset.x
+		if settler.is_working():
+			sprite.rotation = sin(beat) * 0.22
+		elif not settler.path.is_empty():
+			sprite.offset.y -= absf(sin(beat)) * 2.5
+
+
+func _add_sprite(art: Dictionary, at: Vector2) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	if not art.is_empty():
+		Art.apply(sprite, art)
+	sprite.position = at
+	add_child(sprite)
+	return sprite
+
+
+func _drop_missing(sprites: Dictionary, wanted: Dictionary) -> void:
+	for key: Variant in sprites.keys():
+		if not wanted.has(key):
+			sprites[key].queue_free()
+			sprites.erase(key)

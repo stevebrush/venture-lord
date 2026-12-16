@@ -1,0 +1,7 @@
+# Godot
+.godot/
+/android/
+*.translation
+
+# macOS
+.DS_Store

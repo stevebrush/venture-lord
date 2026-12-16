@@ -1,0 +1,65 @@
+extends GridContainer
+## A small table: a mark, a heading, what it says, a note on the right and
+## maybe a button. Any of them but the heading can be left out.
+
+const Widgets := preload("res://scripts/view/widgets.gd")
+
+const HEADING_WIDTH := 72.0
+
+var _rows: Array[Dictionary] = []  ## Each row's controls, made as needed.
+
+
+func _init() -> void:
+	columns = 5
+	add_theme_constant_override("h_separation", 10)
+	add_theme_constant_override("v_separation", 6)
+
+
+## Each row has "heading", and may have "mark" (see Widgets.icon), "text",
+## "side", and "button" with an "action". Keeps the controls it has, so a button
+## isn't replaced in the middle of a click.
+func show_rows(rows: Array[Dictionary]) -> void:
+	while _rows.size() < rows.size():
+		_rows.append(_add_row(_rows.size()))
+	for i in _rows.size():
+		var parts := _rows[i]
+		for cell: Control in parts["cells"]:
+			cell.visible = i < rows.size()
+		if i >= rows.size():
+			continue
+		var row := rows[i]
+		parts["mark"].visible = row.has("mark")
+		if row.has("mark"):
+			parts["mark"].texture = Widgets.icon(row["mark"])
+		parts["heading"].text = row["heading"]
+		parts["text"].text = row.get("text", "")
+		parts["side"].text = row.get("side", "")
+		parts["button"].visible = row.has("button")
+		parts["button"].text = row.get("button", "")
+		parts["action"] = row.get("action", Callable())
+
+
+func _add_row(index: int) -> Dictionary:
+	var mark := Widgets.picture()
+	var heading := Widgets.label()
+	heading.custom_minimum_size.x = HEADING_WIDTH
+	Widgets.tint(heading, Widgets.INK_FADED)
+	var text := Widgets.label()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var side := Widgets.label()
+	side.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var button := Widgets.button("")
+	button.pressed.connect(func() -> void: _rows[index]["action"].call())
+	var cells: Array[Control] = []
+	for part: Control in [mark, heading, text, side, button]:
+		# The grid skips anything hidden, so each part hides inside its own cell.
+		var cell := MarginContainer.new()
+		cell.size_flags_horizontal = part.size_flags_horizontal
+		part.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		cell.add_child(part)
+		add_child(cell)
+		cells.append(cell)
+	return {
+		"cells": cells, "mark": mark, "heading": heading, "text": text, "side": side,
+		"button": button,
+	}
