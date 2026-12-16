@@ -7,6 +7,11 @@ signal look_chosen
 signal building_chosen(kind: String)
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
+signal bell_rung
+## How many days the bell should wait before ringing by itself, or 0.
+signal bell_set(every: int)
+signal people_toggled
+signal restarted
 
 enum Tool { LOOK, BUILD, MARK }
 
@@ -14,6 +19,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const DevPanel := preload("res://scripts/view/dev_panel.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -25,11 +31,14 @@ const TOOL_HINTS := {
 	Tool.MARK: "Drag across the trees this camp should cut. Right-click when done.",
 }
 const MESSAGE_SECONDS := 4.0
+const NEWS_SECONDS := 8.0
+const BELL_DAYS: Array[int] = [0, 5, 7, 10, 14]  ## Choices for ringing by itself.
 const MAX_WORK_HEIGHT := 440.0
 const WORK_WIDTH := 236.0
 const DEV_POSITION := Vector2(282, 62)  ## Beside the list of work.
 
 var window: BuildingWindow
+var people: PeopleWindow
 var dev: DevPanel  ## Null in builds for players.
 ## Whether a building is waiting to be built or cancelled.
 var planning := false
@@ -49,6 +58,17 @@ var _work_list: VBoxContainer
 var _work_rows: Dictionary[int, Dictionary] = {}  ## Building id to its controls.
 var _idle: Label
 
+var _bell: Button
+var _bell_timer: Button
+var _bell_every := 0
+var _people_button: Button
+var _news: PanelContainer
+var _news_text: Label
+var _news_left := 0.0
+var _news_seen := 0
+var _ending: PanelContainer
+var _ending_text: Label
+
 var _tool := Tool.LOOK
 var _message_left := 0.0
 
@@ -62,6 +82,10 @@ func _ready() -> void:
 	_make_top_bar(root)
 	_make_work_list(root)
 	_make_tools(root)
+	people = PeopleWindow.new()
+	root.add_child(people)
+	window = BuildingWindow.new()
+	root.add_child(window)
 	if OS.is_debug_build():
 		dev = DevPanel.new()
 		dev.position = DEV_POSITION
@@ -70,8 +94,8 @@ func _ready() -> void:
 		_dev_button.tooltip_text = "Testing controls (`)"
 		_dev_button.pressed.connect(toggle_dev)
 		_tools.add_child(_dev_button)
-	window = BuildingWindow.new()
-	root.add_child(window)
+	_make_news(root)
+	_make_ending(root)
 	show_tool(Tool.LOOK)
 	show_speed(0)
 
@@ -81,6 +105,9 @@ func _process(delta: float) -> void:
 		_message_left -= delta
 		if _message_left <= 0.0:
 			_show_tool_hint()
+	_news_left -= delta
+	_news.visible = _news_left > 0.0
+	people.refresh(delta)
 
 
 func show_state(sim: Colony) -> void:
@@ -92,18 +119,66 @@ func show_state(sim: Colony) -> void:
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
 	var lying := sim.total_on_ground(B.Good.TIMBER) + sim.total_carried(B.Good.TIMBER)
 	var beach := sim.buildings[0].amount(B.Good.FOOD)
-	_stores.text = "Lumber %d%s    Provisions %d%s    Axes %d of %d free    Settlers %d (%d housed)" % [
+	_stores.text = "Lumber %d%s    Provisions %d, %s%s    Axes %d free    Settlers %d" % [
 		sim.total_stored(B.Good.TIMBER),
 		" (+%d to fetch)" % lying if lying > 0 else "",
 		sim.total_stored(B.Good.FOOD) + sim.total_carried(B.Good.FOOD),
+		Widgets.days(int(sim.days_of_food())),
 		" (%d on the beach)" % beach if beach > 0 else "",
 		sim.axes_free(),
-		sim.axes,
 		sim.settlers.size(),
-		mini(sim.homes(), sim.settlers.size()),
 	]
 	_show_work(sim)
+	_show_bell(sim)
+	_show_news(sim)
 	window.refresh(_tool == Tool.MARK)
+
+
+## Tells the player whether ringing now would feed everyone.
+func _show_bell(sim: Colony) -> void:
+	var hungry := sim.count_hungry()
+	_people_button.text = "People\n%s" % ("%d hungry" % hungry if hungry > 0 else "all fed")
+	Widgets.tint(_people_button, Widgets.WAX if hungry > 0 else Widgets.INK)
+	_bell_every = sim.bell_every
+	_bell_timer.text = "Rings itself\n%s" % ("never" if _bell_every == 0 else "every %d days" % _bell_every)
+	var eating := sim.diners_left()
+	if eating > 0:
+		_bell.text = "Dinner bell\n%d still to eat" % eating
+	else:
+		_bell.text = "Dinner bell\n%d meals, %d wanted" % [sim.meals_ready(), sim.meals_wanted()]
+	_bell.disabled = sim.bell_problem() != ""
+	_bell.tooltip_text = sim.bell_problem()
+	_ending.visible = sim.settlers.is_empty()
+	if _ending.visible and not sim.dead.is_empty():
+		_ending_text.text = "The last of them, %s, died on %s." % [
+			sim.dead.back()["name"], Calendar.text(sim.dead.back()["day"])
+		]
+
+
+## Tells the player what has happened since the last time.
+func _show_news(sim: Colony) -> void:
+	var fresh := mini(sim.news_count - _news_seen, sim.news.size())
+	_news_seen = sim.news_count
+	if fresh <= 0:
+		return
+	var died: Array[String] = []
+	var lines: Array[String] = []
+	var bad := false
+	for item: Dictionary in sim.news.slice(-fresh):
+		if item["kind"] == "death":
+			died.append(item["name"])
+		elif item["kind"] == "dinner":
+			var line := "Dinner is over. %s ate" % Widgets.people(item["fed"])
+			line += " and %d went without." % item["missed"] if item["missed"] > 0 else "."
+			lines.append(line)
+			bad = bad or item["missed"] > 0
+	if died.size() == 1:
+		lines.append("%s has died of hunger." % died[0])
+	elif died.size() > 1:
+		lines.append("%s and %d more have died of hunger." % [died[0], died.size() - 1])
+	_news_text.text = "\n".join(lines)
+	Widgets.tint(_news_text, Widgets.WAX if bad or not died.is_empty() else Widgets.INK)
+	_news_left = NEWS_SECONDS
 
 
 ## Brings the testing controls up to date, if there are any.
@@ -111,6 +186,14 @@ func show_dev(sim: Colony, can_finish: bool) -> void:
 	if dev != null:
 		dev.refresh(sim, can_finish)
 		_dev_button.set_pressed_no_signal(dev.visible)
+
+
+func toggle_people(sim: Colony) -> void:
+	if people.visible:
+		people.hide()
+	else:
+		people.open(sim)
+	_people_button.set_pressed_no_signal(people.visible)
 
 
 func toggle_dev() -> void:
@@ -251,9 +334,20 @@ func _make_tools(root: Control) -> void:
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(panel)
+	var column := VBoxContainer.new()
+	panel.add_child(column)
+	var line := HBoxContainer.new()
+	column.add_child(line)
+	_hint = Widgets.label()
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint.clip_text = true
+	line.add_child(_hint)
+	_under_mouse = Widgets.label()
+	Widgets.tint(_under_mouse, Widgets.INK_FADED)
+	line.add_child(_under_mouse)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	panel.add_child(row)
+	row.add_theme_constant_override("separation", 6)
+	column.add_child(row)
 	_tools = row
 	_look = Widgets.button("Look", true)
 	_look.pressed.connect(func() -> void: look_chosen.emit())
@@ -261,19 +355,56 @@ func _make_tools(root: Control) -> void:
 	row.add_child(VSeparator.new())
 	for kind in Defs.CAN_BUILD:
 		var def: Dictionary = Defs.DEFS[kind]
-		var timber := "%d lumber" % def["timber"] if int(def["timber"]) > 0 else "no lumber"
+		var lumber := "%d lumber, " % def["timber"] if int(def["timber"]) > 0 else ""
 		var people := Widgets.people_range(def["workers_min"], def["workers_max"])
 		if kind == Defs.LUMBER_CAMP:
 			people += " with axes"
-		var button := Widgets.button("%s\n%s, %s" % [def["name"], timber, people], true)
+		var button := Widgets.button("%s\n%s%s" % [def["name"], lumber, people], true)
 		button.add_theme_font_size_override("font_size", 13)
 		button.pressed.connect(func() -> void: building_chosen.emit(kind))
 		row.add_child(button)
 		_build_buttons[kind] = button
-	_hint = Widgets.label()
-	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hint.clip_text = true
-	row.add_child(_hint)
-	_under_mouse = Widgets.label()
-	Widgets.tint(_under_mouse, Widgets.INK_FADED)
-	row.add_child(_under_mouse)
+	row.add_child(Widgets.gap())
+	_bell = Widgets.button("")
+	_bell.pressed.connect(func() -> void: bell_rung.emit())
+	_bell_timer = Widgets.button("")
+	_bell_timer.tooltip_text = "Click to change how often the bell rings without you"
+	_bell_timer.pressed.connect(func() -> void:
+		bell_set.emit(BELL_DAYS[(BELL_DAYS.find(_bell_every) + 1) % BELL_DAYS.size()])
+	)
+	_people_button = Widgets.button("", true)
+	_people_button.pressed.connect(func() -> void: people_toggled.emit())
+	for button: Button in [_bell, _bell_timer, _people_button]:
+		button.add_theme_font_size_override("font_size", 13)
+		row.add_child(button)
+
+
+func _make_news(root: Control) -> void:
+	_news = PanelContainer.new()
+	_news.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_news.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_news.offset_top = 54
+	_news.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_news.visible = false
+	root.add_child(_news)
+	_news_text = Widgets.label()
+	_news_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_news.add_child(_news_text)
+
+
+func _make_ending(root: Control) -> void:
+	_ending = PanelContainer.new()
+	_ending.set_anchors_preset(Control.PRESET_CENTER)
+	_ending.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_ending.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_ending.visible = false
+	root.add_child(_ending)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	_ending.add_child(column)
+	column.add_child(Widgets.title("The colony is lost"))
+	_ending_text = Widgets.label()
+	column.add_child(_ending_text)
+	var again := Widgets.button("Start again")
+	again.pressed.connect(func() -> void: restarted.emit())
+	column.add_child(again)

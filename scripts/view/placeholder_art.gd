@@ -49,11 +49,13 @@ const GROUND := {
 	WorldMap.Terrain.MARSH: Color(0.33, 0.37, 0.24),
 }
 ## What someone is dressed and equipped for.
-enum Role { IDLE, WOODCUTTER, BUILDER }
+enum Role { IDLE, WOODCUTTER, BUILDER, COOK, FISHER }
 const SHIRTS := {
 	Role.IDLE: Color(0.72, 0.68, 0.58),
 	Role.WOODCUTTER: Color(0.66, 0.24, 0.17),
 	Role.BUILDER: Color(0.82, 0.58, 0.20),
+	Role.COOK: Color(0.95, 0.93, 0.89),
+	Role.FISHER: Color(0.23, 0.45, 0.56),
 }
 
 var _iso: Iso
@@ -223,6 +225,16 @@ func needs_people() -> Dictionary:
 	)
 
 
+## Hangs over someone the player has picked out.
+func pointer() -> Dictionary:
+	return _keep("pointer", func() -> Dictionary:
+		var pen := Pen.new(Vector2i(20, 20), Vector2(10, 19))
+		pen.poly([Vector2(-8, -15), Vector2(8, -15), Vector2(0, -1)], Color(0.40, 0.09, 0.06))
+		pen.poly([Vector2(-5.6, -13.6), Vector2(5.6, -13.6), Vector2(0, -3.8)], Color(0.98, 0.83, 0.42))
+		return pen.finish()
+	)
+
+
 ## Hangs over a lumber camp whose people have nothing left to cut.
 func needs_trees() -> Dictionary:
 	return _keep("needs_trees", func() -> Dictionary:
@@ -285,11 +297,14 @@ static func _draw_barrel(pen: Pen, at: Vector2) -> void:
 	pen.ellipse(at + Vector2(0, -9), Vector2(3.4, 1.6), CUT_WOOD.darkened(0.12))
 
 
-func settler(role: Role, carrying: int) -> Dictionary:
-	return _keep("settler%d_%d" % [role, carrying], _draw_settler.bind(role, carrying))
+func settler(role: Role, carrying: int, eating: bool) -> Dictionary:
+	return _keep(
+		"settler%d_%d_%d" % [role, carrying, int(eating)],
+		_draw_settler.bind(role, carrying, eating)
+	)
 
 
-func _draw_settler(role: Role, carrying: int) -> Dictionary:
+func _draw_settler(role: Role, carrying: int, eating: bool) -> Dictionary:
 	var pen := Pen.new(Vector2i(32, 36), Vector2(16, 31))
 	var shirt: Color = SHIRTS[role]
 	var skin := Color(0.85, 0.66, 0.51)
@@ -317,6 +332,15 @@ func _draw_settler(role: Role, carrying: int) -> Dictionary:
 		pen.ellipse(Vector2(-10, -12.5), Vector2(1.6, 2.1), CUT_WOOD)
 	elif carrying == B.Good.FOOD:
 		_draw_barrel(pen, Vector2(4, -5.5))
+	elif eating:
+		pen.ellipse(Vector2(4.5, -9.5), Vector2(3.4, 1.8), WOOD_DARK)
+		pen.ellipse(Vector2(4.5, -10.1), Vector2(2.8, 1.2), Color(0.83, 0.64, 0.36))
+	elif role == Role.COOK:
+		pen.line(Vector2(3.2, -8), Vector2(7.5, -15), 1.2, WOOD_LIGHT)
+		pen.ellipse(Vector2(7.8, -15.6), Vector2(1.9, 1.5), WOOD_LIGHT)
+	elif role == Role.FISHER:
+		pen.line(Vector2(3.2, -7), Vector2(11, -25), 1.0, WOOD_LIGHT)
+		pen.line(Vector2(11, -25), Vector2(13.5, -8), 0.5, Color(0.90, 0.90, 0.86))
 	elif role == Role.WOODCUTTER:
 		pen.line(Vector2(3.4, -5), Vector2(8, -17), 1.2, WOOD_LIGHT)
 		pen.poly(
@@ -359,6 +383,109 @@ func _draw_landing(size: Vector2i, rows: int) -> Dictionary:
 	pen.poly([at.call(0.05, 0.05, 24), at.call(0.62, 0.05, 37), at.call(0.62, 1.95, 37), at.call(0.05, 1.95, 24)], CANVAS.darkened(0.2))
 	pen.poly([at.call(0.62, 0.05, 37), at.call(1.2, 0.05, 24), at.call(1.2, 1.95, 24), at.call(0.62, 1.95, 37)], CANVAS)
 	pen.poly([at.call(0.05, 1.95, 24), at.call(0.62, 1.95, 37), at.call(1.2, 1.95, 24)], CANVAS.darkened(0.32))
+	return pen.finish()
+
+
+## An iron pot over a ring of stones, with logs to sit on. Burning if `lit`.
+func cook_fire(size: Vector2i, done: bool, lit: bool, barrels: int) -> Dictionary:
+	var shown := mini(ceili(barrels / 3.0), 4)
+	return _keep(
+		"fire%d_%d_%d" % [int(done), int(lit), shown],
+		_draw_cook_fire.bind(size, done, lit, shown)
+	)
+
+
+func _draw_cook_fire(size: Vector2i, done: bool, lit: bool, barrels: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(152, 124), Vector2(76, 112))
+	var at := func(x: float, y: float, height := 0.0) -> Vector2:
+		return _iso.offset(Vector2(x, y) - Vector2(size)) - Vector2(0, height)
+	if not done:
+		for stake: Vector2 in [Vector2(0.4, 0.4), Vector2(1.6, 0.4), Vector2(0.4, 1.6), Vector2(1.6, 1.6)]:
+			pen.line(at.call(stake.x, stake.y), at.call(stake.x, stake.y, 9), 2.0, CUT_WOOD)
+		return pen.finish()
+	var iron := Color(0.17, 0.17, 0.18)
+	for i in barrels:
+		_draw_barrel(pen, at.call(0.2, 0.35 + i * 0.36))
+	for bench: Array in [[Vector2(0.5, 0.25), Vector2(1.6, 0.25)], [Vector2(0.35, 1.8), Vector2(1.4, 1.8)]]:
+		var near: Vector2 = at.call(bench[0].x, bench[0].y, 3)
+		var far: Vector2 = at.call(bench[1].x, bench[1].y, 3)
+		pen.line(near, far, 6.0, WOOD_DARK)
+		pen.line(near + Vector2(0, -1.2), far + Vector2(0, -1.2), 3.2, WOOD)
+		pen.ellipse(far, Vector2(2.8, 3.1), CUT_WOOD)
+	var middle: Vector2 = at.call(1.05, 1.05)
+	pen.ellipse(middle, Vector2(17, 8.5), Color(0.20, 0.17, 0.14))
+	for i in 11:  # The stones.
+		var spot := middle + Vector2.from_angle(TAU * i / 11.0) * Vector2(16, 8)
+		var gray := 0.46 + (i % 3) * 0.06
+		pen.ellipse(spot, Vector2(4.0, 2.9), Color(gray, gray * 0.97, gray * 0.92))
+	pen.line(middle + Vector2(-8, 1), middle + Vector2(8, -2), 3.0, WOOD_DARK)
+	pen.line(middle + Vector2(-7, -2), middle + Vector2(8, 2), 3.0, WOOD)
+	if lit:
+		for flame: Array in [[13.0, 18.0, Color(0.86, 0.34, 0.12)], [9.0, 13.0, Color(0.96, 0.62, 0.18)], [5.0, 8.0, Color(1.0, 0.89, 0.50)]]:
+			var w: float = flame[0] * 0.5
+			var h: float = flame[1]
+			pen.poly(
+				[middle + Vector2(-w, 1), middle + Vector2(-w * 0.9, -h * 0.5), middle + Vector2(-w * 0.2, -h * 0.4),
+				middle + Vector2(0, -h), middle + Vector2(w * 0.5, -h * 0.45), middle + Vector2(w, -h * 0.6), middle + Vector2(w, 1)],
+				flame[2]
+			)
+	# Three poles, a chain and the pot.
+	var top := middle + Vector2(0, -46)
+	pen.line(middle + Vector2(2, -11), top, 2.2, WOOD_DARK)
+	pen.line(top, top + Vector2(0, 18), 1.0, iron)
+	pen.ellipse(middle + Vector2(0, -21), Vector2(9, 7.5), iron)
+	pen.ellipse(middle + Vector2(0, -26), Vector2(9, 3), Color(0.30, 0.30, 0.31))
+	pen.ellipse(middle + Vector2(0, -26), Vector2(7.2, 2.1), Color(0.62, 0.45, 0.24))
+	pen.line(middle + Vector2(-19, 5), top, 2.4, WOOD)
+	pen.line(middle + Vector2(19, 5), top, 2.4, WOOD_LIGHT)
+	return pen.finish()
+
+
+## Planks on posts reaching out over the water, with racks of drying fish.
+## `built` is how much of it is there, from 0 to 1.
+func fishing_stage(size: Vector2i, built: float, barrels: int) -> Dictionary:
+	var step := 0 if built <= 0.0 else (1 if built < 0.5 else (2 if built < 1.0 else 3))
+	var shown := mini(ceili(barrels / 5.0), 4)
+	return _keep("stage%d_%d" % [step, shown], _draw_fishing_stage.bind(size, step, shown))
+
+
+func _draw_fishing_stage(size: Vector2i, step: int, barrels: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(190, 140), Vector2(78, 110))
+	var at := func(x: float, y: float, height := 0.0) -> Vector2:
+		return _iso.offset(Vector2(x, y) - Vector2(size)) - Vector2(0, height)
+	var deck := 7.0
+	var out := 3.2  # It goes this far, past its own ground and over the water.
+	if step == 0:
+		for stake: Vector2 in [Vector2(0.15, 0.15), Vector2(1.85, 0.15), Vector2(0.15, 1.85), Vector2(1.85, 1.85)]:
+			pen.line(at.call(stake.x, stake.y), at.call(stake.x, stake.y, 9), 2.0, CUT_WOOD)
+		return pen.finish()
+	for x: float in [0.2, 1.2, 2.2, out - 0.05]:
+		for y: float in [0.25, 1.75]:
+			pen.line(at.call(x, y, -5), at.call(x, y, deck), 3.0, WOOD_DARK)
+	for y: float in [0.25, 1.75]:
+		pen.line(at.call(0.1, y, deck), at.call(out, y, deck), 2.6, WOOD_DARK)
+	if step == 1:
+		return pen.finish()
+	var planks := 16 if step == 3 else 8
+	for i in planks:
+		var x := 0.1 + i * (out - 0.1) / 16.0
+		var wide := (out - 0.1) / 16.0
+		var shade := WOOD_LIGHT if i % 2 == 0 else WOOD_LIGHT.darkened(0.12)
+		pen.poly([at.call(x, 0.15, deck), at.call(x + wide, 0.15, deck), at.call(x + wide, 1.85, deck), at.call(x, 1.85, deck)], shade)
+	if step == 2:
+		return pen.finish()
+	pen.poly([at.call(0.1, 1.85, deck), at.call(out, 1.85, deck), at.call(out, 1.85, deck - 3), at.call(0.1, 1.85, deck - 3)], WOOD_DARK)
+	pen.poly([at.call(out, 0.15, deck), at.call(out, 1.85, deck), at.call(out, 1.85, deck - 3), at.call(out, 0.15, deck - 3)], WOOD)
+	for rack: float in [0.5, 1.0]:  # Fish hung up to dry.
+		for x: float in [0.35, 1.75]:
+			pen.line(at.call(x, rack, deck), at.call(x, rack, deck + 20), 1.8, WOOD_DARK)
+		pen.line(at.call(0.25, rack, deck + 19), at.call(1.85, rack, deck + 19), 1.6, WOOD)
+		for i in 6:
+			var hook: Vector2 = at.call(0.5 + i * 0.22, rack, deck + 18)
+			pen.ellipse(hook + Vector2(0, 4.5), Vector2(1.7, 4.2), Color(0.66, 0.70, 0.72))
+			pen.poly([hook + Vector2(0, 8), hook + Vector2(2, 11), hook + Vector2(-2, 11)], Color(0.55, 0.59, 0.62))
+	for i in barrels:
+		_draw_barrel(pen, at.call(0.4 + i * 0.42, 1.55, deck))
 	return pen.finish()
 
 

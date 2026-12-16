@@ -101,6 +101,82 @@ func test_the_dev_panel_and_the_rain() -> void:
 	await _frames(2)
 
 
+func test_dinner_and_the_people_window() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var people := _main._hud.people
+	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(8, 0))
+	await _frames(2)
+	check(_button_named("Dinner bell", true).disabled, "the bell can ring with no kitchen")
+
+	# A cook fire needs people and nothing else.
+	for away in range(4, 12):
+		if _main._plan == null and sim.placement_problem(Defs.COOK_FIRE, sim.map.landing - Vector2i(away, 0)) == "":
+			_main._start_plan(Defs.COOK_FIRE, sim.map.landing - Vector2i(away, 0))
+	await _frames(2)
+	await _click(_button("Choose workers"))
+	await _click(_button("Use 4 people"))
+	await _click(_button("Build"))
+	var fire: Building = sim.buildings.back()
+	check_eq(fire.kind, Defs.COOK_FIRE, "what was built")
+	sim.apply_command({"type": "dev_weather", "hold": 1})
+	_main.skip_days(8)
+	await _frames(2)
+	check(fire.done, "the fire at %s isn't built, by %s" % [fire.cell, sim.work_under_way(fire)])
+	check(sim.meals_ready() > 0, "no meals after eight days, %s" % sim.work_under_way(fire))
+
+	# The bell says how many meals there are, and calls everyone.
+	check(_button_named("Dinner bell", true).text.contains("%d meals" % sim.meals_ready()), "meals on the bell")
+	await _click(_button("Dinner bell", true))
+	check_eq(sim.diners_left(), 100, "people called to dinner")
+	check_eq(_main._bell_heard, sim.last_bell, "nobody heard the bell")
+	check(_button_named("Dinner bell", true).disabled, "the bell can ring during dinner")
+	_main.skip_days(3)
+	await _frames(2)
+	check(sim.dinner_fed > 80, "only %d were fed" % sim.dinner_fed)
+	check(_main._hud._news.visible and _main._hud._news_text.text.contains("Dinner is over"), "no word of dinner")
+	for every: int in [5, 7]:
+		await _click(_button("Rings itself", true))
+		check_eq(sim.bell_every, every, "days between dinners")
+
+	# Everyone is in the people window, and can be found from there.
+	_main.open_building(0)
+	await _click(_button("People", true))
+	check(people.visible, "the people window didn't open")
+	check_eq(people._rows.size(), 100, "people listed")
+	await _click(_button("Working"))
+	check_eq(people._rows.size(), 4, "people working")
+	var row: Button = people._list.get_child(1)
+	await _click(row.get_global_rect().get_center())
+	var found := _main._objects.pointed_at
+	check_eq(sim.settler_by_id(found).site, fire.id, "who was pointed out")
+	var at: Vector2 = root.canvas_transform * _main._iso.to_world(sim.settler_by_id(found).pos)
+	check(at.x > people.get_global_rect().end.x, "they aren't beside the window")
+	check(root.get_visible_rect().has_point(at), "they are off the screen")
+
+	# Hungry people show up as they get hungry, and the dead are remembered.
+	await _click(_button("Hungry"))
+	check_eq(people._rows.size(), 0, "people hungry after dinner")
+	sim.apply_command({"type": "dev_hunger", "days": 30})
+	sim.apply_command({"type": "dev_health", "percent": 1})
+	await create_timer(0.4).timeout
+	check_eq(people._rows.size(), 100, "people hungry after a month")
+	_main.skip_days(1)
+	await _click(_button("Died"))
+	check_eq(people._list.get_child_count(), 100, "people who died")
+	check_eq(_main._objects._settlers.size(), 0, "people still drawn")
+	check(_main._hud._ending.visible, "the game didn't say the colony is lost")
+	await _key(KEY_P)
+	check(not people.visible, "P didn't close the people window")
+	check_eq(_main._objects.pointed_at, -1, "someone is still pointed out")
+	_main.queue_free()
+	await _frames(2)
+
+
 func _play(map_seed: int) -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = map_seed

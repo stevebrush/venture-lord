@@ -6,6 +6,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Pen := preload("res://scripts/view/pen.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
 
 const PARCHMENT := Color(0.91, 0.85, 0.70)
 const PARCHMENT_DARK := Color(0.81, 0.72, 0.54)
@@ -37,6 +38,13 @@ static func doing(sim: Colony, site: Building) -> String:
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
 	if sim.workers_at(site.id).is_empty():
 		return "needs people"
+	if site.job() == Defs.Job.COOK:
+		if site.cooked >= B.MOST_MEALS * B.MEAL:
+			return "all the meals it can hold are ready"
+		var empty := site.amount(B.Good.FOOD) == 0 and sim.on_the_way(site, B.Good.FOOD) == 0
+		return "has no provisions to cook" if empty else "cooking"
+	if site.job() == Defs.Job.FISH:
+		return "has no room for more fish" if site.food_room() <= 0 else "fishing"
 	if sim.people_short(site) > 0:
 		return "needs %d more people" % sim.people_short(site)
 	match stage:
@@ -53,6 +61,46 @@ static func doing(sim: Colony, site: Building) -> String:
 	if sim.weather.stops_building():
 		return "stopped by rain"
 	return "laying it out" if site.kind == Defs.LUMBER_CAMP else "building"
+
+
+## What someone is doing, such as "fishing" or "building the storehouse".
+static func person_doing(sim: Colony, settler: Settler) -> String:
+	if settler.meal > 0:
+		return "having dinner"
+	if settler.called:
+		return "going to dinner"
+	var site := sim.building_by_id(settler.site)
+	if site == null:
+		return "idle"
+	var place := site.title().to_lower()
+	match settler.task:
+		Settler.Task.BUILD:
+			return "building the %s" % place
+		Settler.Task.CHOP:
+			return "felling trees, %s" % place
+		Settler.Task.HAUL:
+			return "carrying, %s" % place
+		Settler.Task.COOK:
+			return "cooking"
+		Settler.Task.FISH:
+			return "fishing"
+	return "waiting, %s" % place
+
+
+## "hungry" or "weak" and so on, or "" for someone who is well.
+static func person_state(settler: Settler) -> String:
+	if settler.hunger_state() == Settler.Hunger.STARVING:
+		return "starving"
+	if settler.is_weak():
+		return "weak"
+	return "hungry" if settler.hunger_state() == Settler.Hunger.HUNGRY else ""
+
+
+## "1 barrel", or "2.5 barrels" while there are only a few.
+static func barrels(count: float) -> String:
+	if count >= 10.0 or is_equal_approx(count, roundf(count)):
+		return "1 barrel" if roundi(count) == 1 else "%d barrels" % roundi(count)
+	return "%.1f barrels" % count
 
 
 ## One line on how a building is getting on.
@@ -162,6 +210,22 @@ static func picture() -> TextureRect:
 	return made
 
 
+## A short bar for how well someone is. Fill it with fill_bar().
+static func bar() -> ProgressBar:
+	var made := ProgressBar.new()
+	made.max_value = 1.0
+	made.step = 0.01
+	made.show_percentage = false
+	made.custom_minimum_size.y = 11.0
+	return made
+
+
+## `state` is 0 when all is well, 1 when it isn't and 2 when it's dangerous.
+static func fill_bar(made: ProgressBar, part: float, state: int) -> void:
+	made.value = clampf(part, 0.0, 1.0)
+	made.theme_type_variation = ["GoodBar", "PoorBar", "BadBar"][state]
+
+
 ## "box", "box_ticked", "tick", "cross" or "dot".
 static func icon(kind: String) -> Texture2D:
 	if not _icons.has(kind):
@@ -222,6 +286,11 @@ static func make_theme() -> Theme:
 	theme.set_color("font_pressed_color", "Button", PARCHMENT)
 	theme.set_color("font_hover_pressed_color", "Button", PARCHMENT)
 	theme.set_color("font_disabled_color", "Button", Color(INK_FADED, 0.6))
+	var colors := {"GoodBar": Color(0.50, 0.58, 0.28), "PoorBar": Color(0.84, 0.60, 0.20), "BadBar": WAX}
+	for kind: String in colors:
+		theme.set_type_variation(kind, "ProgressBar")
+		theme.set_stylebox("background", kind, box(PARCHMENT_DARK.darkened(0.12), 1, 0))
+		theme.set_stylebox("fill", kind, box(colors[kind], 1, 0))
 	# Rows in a list: plain until pointed at, and only lightly shaded when ticked.
 	theme.set_type_variation("RowButton", "Button")
 	theme.set_stylebox("normal", "RowButton", _row(Color(PARCHMENT_DARK, 0.0)))
@@ -229,6 +298,8 @@ static func make_theme() -> Theme:
 	theme.set_stylebox("hover", "RowButton", _row(Color(PARCHMENT_DARK, 0.5)))
 	theme.set_stylebox("pressed", "RowButton", _row(Color(PARCHMENT_DARK, 0.75)))
 	theme.set_stylebox("hover_pressed", "RowButton", _row(PARCHMENT_DARK))
+	theme.set_color("font_pressed_color", "RowButton", INK)
+	theme.set_color("font_hover_pressed_color", "RowButton", INK)
 	return theme
 
 

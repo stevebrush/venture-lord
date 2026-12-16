@@ -15,6 +15,10 @@ var delivered := 0  ## Timber brought to the site.
 var work := 0  ## Person-ticks spent on it.
 var stocking := false  ## Finished, but its builders are still filling it.
 var stock: Dictionary[int, int] = {}
+var damp := 0  ## Tiles of marsh nearby, up to Balance.DAMPEST. Food spoils faster.
+var rot := 0  ## Spoiling since the last whole barrel was lost.
+var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
+var making := 0  ## Work done on the next barrel cooked, or caught.
 
 
 func def() -> Dictionary:
@@ -26,13 +30,24 @@ func title() -> String:
 	return def()["name"] if number == 1 else "%s %d" % [def()["name"], number]
 
 
+## What people do here now that it is built, or NONE before then.
+func job() -> Defs.Job:
+	return def()["job"] if done else Defs.Job.NONE
+
+
+## Room for more food. Places without a limit always have some.
+func food_room() -> int:
+	var most: int = def()["food_capacity"]
+	return 1000000 if most < 0 else most - amount(B.Good.FOOD)
+
+
 func rect() -> Rect2i:
 	return Rect2i(cell, def()["size"])
 
 
 ## Whether there is, or could be, anything here for people to do.
 func takes_workers() -> bool:
-	return not done or stocking or keeps(B.Good.TIMBER)
+	return not done or stocking or job() != Defs.Job.NONE
 
 
 ## The fewest people who can work here. Once it is built, anyone can help.
@@ -92,6 +107,10 @@ func to_dict() -> Dictionary:
 		"work": work,
 		"stocking": stocking,
 		"stock": goods,
+		"damp": damp,
+		"rot": rot,
+		"cooked": cooked,
+		"making": making,
 	}
 
 
@@ -104,6 +123,10 @@ func from_dict(data: Dictionary) -> void:
 	delivered = int(data["delivered"])
 	work = int(data["work"])
 	stocking = data["stocking"]
+	damp = int(data["damp"])
+	rot = int(data["rot"])
+	cooked = int(data["cooked"])
+	making = int(data["making"])
 	stock.clear()
 	for entry: Array in data["stock"]:
 		stock[int(entry[0])] = int(entry[1])

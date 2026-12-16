@@ -5,16 +5,22 @@ const B := preload("res://scripts/sim/balance.gd")
 
 const LANDING := "landing"
 const LUMBER_CAMP := "lumber_camp"
+const COOK_FIRE := "cook_fire"
+const FISHING_STAGE := "fishing_stage"
 const STOREHOUSE := "storehouse"
 const COTTAGE := "cottage"
 
 ## What the player can build, in the order it is offered.
-const CAN_BUILD: Array[String] = [LUMBER_CAMP, STOREHOUSE, COTTAGE]
+const CAN_BUILD: Array[String] = [LUMBER_CAMP, COOK_FIRE, FISHING_STAGE, STOREHOUSE, COTTAGE]
+
+## Work that goes on once a place is built. Its people stay until they are moved.
+enum Job { NONE, FELL, COOK, FISH }
 
 ## timber: loads needed. work: person-ticks to build. workers_min, workers_max:
 ## how many people can be sent to it. With fewer, building stops.
-## keeps: goods stored here. food_capacity: barrels under cover, or -1 for no
-## limit. homes: people it houses.
+## job: what people do here once it is built. skill: who is best sent here.
+## keeps: goods stored here. food_capacity: barrels it holds, or -1 for no
+## limit. covered: keeps food dry. homes: people it houses.
 const DEFS := {
 	LANDING: {
 		"name": "Landing place",
@@ -23,8 +29,11 @@ const DEFS := {
 		"work": 0,
 		"workers_min": 0,
 		"workers_max": 0,
+		"job": Job.NONE,
+		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD],
 		"food_capacity": -1,
+		"covered": false,
 		"homes": 0,
 	},
 	LUMBER_CAMP: {
@@ -34,8 +43,39 @@ const DEFS := {
 		"work": B.TICKS_PER_DAY / 4,
 		"workers_min": 1,
 		"workers_max": 5,
+		"job": Job.FELL,
+		"skill": B.Skill.WOODSMAN,
 		"keeps": [B.Good.TIMBER],
 		"food_capacity": 0,
+		"covered": false,
+		"homes": 0,
+	},
+	COOK_FIRE: {
+		"name": "Cook fire",
+		"size": Vector2i(2, 2),
+		"timber": 0,
+		"work": 2 * B.TICKS_PER_DAY,
+		"workers_min": 1,
+		"workers_max": 4,
+		"job": Job.COOK,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.FOOD],
+		"food_capacity": 12,
+		"covered": false,
+		"homes": 0,
+	},
+	FISHING_STAGE: {
+		"name": "Fishing stage",
+		"size": Vector2i(2, 2),
+		"timber": 6,
+		"work": 20 * B.TICKS_PER_DAY,
+		"workers_min": 2,
+		"workers_max": 6,
+		"job": Job.FISH,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.FOOD],
+		"food_capacity": 20,
+		"covered": false,
 		"homes": 0,
 	},
 	STOREHOUSE: {
@@ -45,8 +85,11 @@ const DEFS := {
 		"work": 250 * B.TICKS_PER_DAY,
 		"workers_min": 10,
 		"workers_max": 15,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
 		"keeps": [B.Good.FOOD],
 		"food_capacity": 200,
+		"covered": true,
 		"homes": 0,
 	},
 	COTTAGE: {
@@ -56,8 +99,11 @@ const DEFS := {
 		"work": 60 * B.TICKS_PER_DAY,
 		"workers_min": 3,
 		"workers_max": 5,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
 		"keeps": [],
 		"food_capacity": 0,
+		"covered": true,
 		"homes": 5,
 	},
 }

@@ -27,7 +27,7 @@ When the ship arrives, you write a report to England. That report decides what c
 Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with real dates and seasons, while people move at a speed that's fun to watch. The two are deliberately not to scale.
 - About 8 seconds per day at normal speed, with pause and fast-forward (3×, 8×).
 - You can give any order while paused, including building.
-- No day/night cycle, and nobody walks to meals.
+- No day/night cycle. Dinner is about once a week, because walking isn't to scale: each visit to a kitchen stands for a week's food.
 - Winter is played, not skipped.
 
 ## Economy
@@ -44,13 +44,19 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
 - **Lumber camps:** no tree can be felled until there is a camp to bring the timber to. It is a drop zone, not a building: staked-out open ground where logs are stacked, so it needs no timber and takes little more than the walk there to lay out. A lumber mill is a likely later building. A camp takes up to five people. The player chooses them and its first trees before it is built. The same people lay it out, cut those trees and carry the logs to the nearest camp. When the trees run out they wait there, and the camp shows that it needs more. A camp can't take trees marked for another. Each person at a camp needs an axe, even while waiting. Builders fetch timber from the handiest camp. As the forest recedes, a new camp closer to it saves walking.
 - **Building:** work starts with the first load of timber and goes as far as the timber delivered allows. Then the site sits idle until more arrives.
 - **Land:** forest becomes timber, then cleared ground, then fields.
-- **Food:** rations are deducted once a day. Fishing feeds you now, foraging depletes the area, and corn gives nothing for months and then a lot. Hungry people work slower.
-- **Spoilage:** stores left on the beach rot until there's a storehouse to hold them. Timber is stacked in the open at the lumber camps; storehouses hold only food.
+- **Dinner (built).** People eat at kitchens. Cooks fetch provisions and turn them into meals ahead of time; the player rings the dinner bell, and everyone leaves their work, walks to the closest kitchen with food, eats and goes back. One bell calls everyone to every kitchen. It can also be set to ring by itself every so many days. If the meals run out, people wait up to two days for the cooks, then go without.
+- **The bell is the ration setting.** About once a week keeps everyone well, ten days gets by, and two weeks is short rations: people can only eat a week and a half's food at once, so they fall behind. Rain is a good time to ring, since builders are idle anyway.
+- **A kitchen close to the work** saves long walks, and one kitchen can't hold meals for everyone (120), so a colony of 100 wants two. The first is only a cook fire, which needs no lumber. A proper cookhouse may come later.
+- **Hard work takes food (built).** Building, felling and carrying use twice what resting does, and the building window says what a job will cost. At rest, 100 people get through about 2 barrels a day.
+- **Hunger and health (built).** Two weeks without food (one if working hard) makes someone hungry, and twice that starving. Hunger slowly wears health down and starving does it fast. Weak people work at half speed, and at zero they die, by name. Sickness will use the same health.
+- **Getting food:** a fishing stage at the water's edge brings in a steady catch (built). Foraging will be quick but use up the area, and corn will give nothing for months and then a lot.
+- **Spoilage (built):** food in the open loses about 1% a day, twice that in the rain. A storehouse on dry ground loses a tenth of that, and one beside marsh up to six times as much as on dry ground. Timber is stacked in the open at the lumber camps; storehouses hold only food. Until there is a harvest to keep, a storehouse saves only about 10 barrels in the first cycle, so it needs another look when balancing.
 - **Shelter:** cottages keep people alive. Anyone without a home sleeps rough, so they fall sick more often and recover more slowly. The risk is small in spring and deadly by winter, so cottages are easy to put off and painful to have skipped. Housing everyone takes about 20 cottages (1,200 person-days and 240 loads of timber), more than the colony can spare at first, so the player decides how many to shelter before the cold. A cottage beside marsh is less healthy than one on dry ground. The sick are housed first automatically; the player never assigns beds.
 - **Tools:** axes and hoes come only from England, and limit how many people can work at lumber camps or farm. Later, axes can also be traded to the native neighbors (see section 6).
 - **Exports:** a saw pit turns timber into boards for the investors. That work feeds nobody, but sending too little gets you fired.
 - **Tar (later):** a tar kiln burns pine stumps and waste wood slowly under earth to make tar, which England wants for its ships. It gives the player a reason to go back over cut land, and competes with food for the same workers. Period-correct: Jamestown sent trial samples of pitch and tar home in 1608.
-- **First buildings:** lumber camp, storehouse, cottage, well, field, fishing stage, saw pit.
+- **First buildings:** lumber camp, cook fire, fishing stage, storehouse, cottage, well, field, saw pit.
+- **The people window (built)** lists everyone with their trade, what they are doing, hunger and health, in the spirit of RollerCoaster Tycoon's guest list. It can be sorted and filtered, shows who has died, and finds anyone on the map.
 
 ## Systems
 
@@ -79,7 +85,7 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
 - **Site-based sickness.** Brackish water and swampy ground cause steady deaths (Jamestown). Site choice matters on day one.
 
 ### 4. Laws and Policies (toggles with costs)
-- **Rations:** full / reduced / starvation — food vs. morale and health.
+- **Rations:** how often the dinner bell rings — food vs. morale and health.
 - **Common store vs. private plots:** productivity vs. equal feeding and cohesion.
 - **Discipline:** lenient vs. martial law (modeled on Jamestown's 1610 code) — order and output vs. resentment and desertion.
 - **"He that will not work shall not eat":** forces gentlemen to labor; costs their support.
@@ -153,7 +159,8 @@ Mutiny, desertion and a passing fleet offering a ride home cost you people; they
 **Step 2: food and shelter.**
 - *People and sites (done).* A named roster with two skills, people sent to sites and lumber camps, and cottages that house five people each. Being housed has no effect yet; see Shelter above.
 - *Rain (done).* It stops building and nothing else so far.
-- *Next:* rations eaten daily, spoilage, fishing, foraging, clearing and planting fields, a well, sickness (with shelter guarding against it), hunger and death.
+- *Food, part 1 (done).* Hunger, health and death, cook fires and the dinner bell, hard work costing food, fishing, spoilage, and the people window.
+- *Next:* foraging, and clearing and planting fields. Then a well and sickness, with shelter guarding against it.
 
 **Step 3: the ship.** An arrival window that narrows as time passes and can slip. Boards for export. The investors' verdict when it lands, standing in for the report. Then balancing, with a runner in `tools/` that plays many seeds headless.
 

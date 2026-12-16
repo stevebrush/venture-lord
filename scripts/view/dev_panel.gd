@@ -25,6 +25,8 @@ var _hold_buttons: Dictionary[int, Button] = {}
 var _lumber: Label
 var _food: Label
 var _axes: Label
+var _meals: Label
+var _needs: Button
 var _finish_one: Button
 
 
@@ -67,6 +69,26 @@ func _init() -> void:
 		ordered.emit({"type": "dev_axes", "count": count})
 	)
 
+	_meals = _stock_row(column, "Meals", 50, func(count: int) -> void:
+		ordered.emit({"type": "dev_meals", "count": count})
+	)
+	var people := _row(column, "Hunger")
+	for days: Array in [["Fed", 0], ["Hungry", 16], ["Starving", 30]]:
+		_add_button(people, days[0], func() -> void:
+			ordered.emit({"type": "dev_hunger", "days": days[1]})
+		)
+	_needs = Widgets.button("Off", true)
+	_needs.tooltip_text = "Nobody gets hungry and no food spoils"
+	_needs.pressed.connect(func() -> void:
+		ordered.emit({"type": "dev_needs", "on": not _needs.button_pressed})
+	)
+	people.add_child(_needs)
+	var health := _row(column, "Health")
+	for percent: int in [100, 40, 5]:
+		_add_button(health, "%d%%" % percent, func() -> void:
+			ordered.emit({"type": "dev_health", "percent": percent})
+		)
+
 	var time := _row(column, "Skip")
 	for count: int in [1, 10, 30]:
 		_add_button(time, Widgets.days(count), func() -> void: days_skipped.emit(count))
@@ -89,6 +111,8 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_lumber.text = str(sim.total_stored(B.Good.TIMBER))
 	_food.text = str(sim.total_stored(B.Good.FOOD))
 	_axes.text = str(sim.axes)
+	_meals.text = str(sim.meals_ready())
+	_needs.set_pressed_no_signal(sim.needs_off)
 	_finish_one.disabled = not can_finish
 
 

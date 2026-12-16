@@ -18,6 +18,10 @@ const MARKED_TINT := Color(1.0, 0.86, 0.66)
 const GOING_UP := {
 	Art.Step.FRAME_FLAT: 0.2, Art.Step.FRAME_LOW: 0.3, Art.Step.FRAME_HIGH: 0.4, Art.Step.FRAME: 0.7,
 }
+const ROLES := {
+	Defs.Job.NONE: Art.Role.BUILDER, Defs.Job.FELL: Art.Role.WOODCUTTER,
+	Defs.Job.COOK: Art.Role.COOK, Defs.Job.FISH: Art.Role.FISHER,
+}
 const PLAN_TINT := Color(0.85, 1.0, 0.75, 0.55)
 
 var _iso: Iso
@@ -35,6 +39,8 @@ var _site_timber: Dictionary[int, Sprite2D] = {}  ## Waiting to be built in.
 var _settlers: Dictionary[int, Sprite2D] = {}
 var _badges: Dictionary[int, Sprite2D] = {}  ## Over sites that need people.
 var _tree_badges: Dictionary[int, Sprite2D] = {}  ## Over camps that need trees.
+var pointed_at := -1  ## The id of someone to point out, or -1.
+var _pointer: Sprite2D
 var _ghost: Sprite2D  ## The building being planned.
 var _plan: Plan
 var _seen_camp := 0
@@ -59,10 +65,15 @@ func show_plan(plan: Plan) -> void:
 	if plan != null:
 		var size := plan.building.rect().size
 		_ghost.position = _iso.front_corner(plan.building.rect())
-		if plan.is_camp():
-			Art.apply(_ghost, _art.lumber_camp(size, true, 0))
-		else:
-			Art.apply(_ghost, _art.house(plan.building.kind, size, Art.Step.DONE))
+		match plan.building.kind:
+			Defs.LUMBER_CAMP:
+				Art.apply(_ghost, _art.lumber_camp(size, true, 0))
+			Defs.COOK_FIRE:
+				Art.apply(_ghost, _art.cook_fire(size, true, true, 0))
+			Defs.FISHING_STAGE:
+				Art.apply(_ghost, _art.fishing_stage(size, 1.0, 0))
+			_:
+				Art.apply(_ghost, _art.house(plan.building.kind, size, Art.Step.DONE))
 
 
 ## Call just before the last tick of a frame, so movement can be smoothed.
@@ -162,7 +173,7 @@ func _show_buildings(sim: Colony) -> void:
 			_buildings[building.id] = _add_sprite({}, corner)
 			_plots[building.id] = _add_sprite(_art.plot(building.rect().size), corner)
 			_plots[building.id].z_index = -1
-		Art.apply(_buildings[building.id], _building_art(building))
+		Art.apply(_buildings[building.id], _building_art(sim, building))
 		if building.timber_unused() > 0:
 			with_timber[building.id] = true
 			if not _site_timber.has(building.id):
@@ -193,13 +204,18 @@ func _show_badge(badges: Dictionary[int, Sprite2D], building: Building, art: Dic
 	badges[building.id].position = _iso.to_world(middle) - Vector2(0, BADGE_HEIGHT + bob)
 
 
-func _building_art(building: Building) -> Dictionary:
+func _building_art(sim: Colony, building: Building) -> Dictionary:
 	var size := building.rect().size
 	if building.kind == Defs.LANDING:
 		return _art.landing(size, building.amount(B.Good.FOOD))
 	if building.kind == Defs.LUMBER_CAMP:
 		var logs := ceili(building.amount(B.Good.TIMBER) / TIMBER_PER_LOG)
 		return _art.lumber_camp(size, building.done, logs)
+	if building.kind == Defs.COOK_FIRE:
+		var lit := building.cooked > 0 or not sim.workers_at(building.id).is_empty()
+		return _art.cook_fire(size, building.done, lit, building.amount(B.Good.FOOD))
+	if building.kind == Defs.FISHING_STAGE:
+		return _art.fishing_stage(size, building.progress(), building.amount(B.Good.FOOD))
 	return _art.house(building.kind, size, _step(building))
 
 
@@ -218,13 +234,14 @@ func _step(building: Building) -> Art.Step:
 func _show_settlers(sim: Colony, between: float) -> void:
 	var roles: Dictionary[int, Art.Role] = {0: Art.Role.IDLE}
 	for building in sim.buildings:
-		var is_camp := building.kind == Defs.LUMBER_CAMP and building.done
-		roles[building.id] = Art.Role.WOODCUTTER if is_camp else Art.Role.BUILDER
+		roles[building.id] = ROLES[building.job()]
+	var alive: Dictionary[int, bool] = {}
 	for settler in sim.settlers:
+		alive[settler.id] = true
 		if not _settlers.has(settler.id):
 			_settlers[settler.id] = _add_sprite({}, Vector2.ZERO)
 		var sprite := _settlers[settler.id]
-		Art.apply(sprite, _art.settler(roles[settler.site], settler.carrying))
+		Art.apply(sprite, _art.settler(roles[settler.site], settler.carrying, settler.meal > 0))
 
 		# Each person keeps a little to one side, so a crowd doesn't stack up.
 		var aside := Vector2(settler.id * 7 % 15 - 7, settler.id % 3 - 1)
@@ -242,6 +259,18 @@ func _show_settlers(sim: Colony, between: float) -> void:
 			sprite.rotation = sin(beat) * 0.22
 		elif not settler.path.is_empty():
 			sprite.offset.y -= absf(sin(beat)) * 2.5
+	_drop_missing(_settlers, alive)
+	_show_pointer()
+
+
+func _show_pointer() -> void:
+	if _pointer == null:
+		_pointer = _add_sprite(_art.pointer(), Vector2.ZERO)
+		_pointer.z_index = 1
+	_pointer.visible = _settlers.has(pointed_at)
+	if _pointer.visible:
+		var bob := sin(Time.get_ticks_msec() * 0.006) * 2.5
+		_pointer.position = _settlers[pointed_at].position - Vector2(0, 26 + bob)
 
 
 func _add_sprite(art: Dictionary, at: Vector2) -> Sprite2D:

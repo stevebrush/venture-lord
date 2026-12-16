@@ -1,11 +1,10 @@
-extends PanelContainer
+extends "res://scripts/view/float_window.gd"
 ## The window for one building. While it is being planned, it lists what the
 ## building takes and what the player has chosen for it, and Build lights up once
 ## they have chosen enough. Later it shows how the building is getting on. Drag
 ## it by its title.
 
 signal build_pressed
-signal closed
 ## The player wants to choose trees for this camp, to drop all those chosen, or
 ## has finished choosing.
 signal marking_started
@@ -24,18 +23,13 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
-const Widgets := preload("res://scripts/view/widgets.gd")
 
 const WIDTH := 440.0
-const TOP := 62.0  ## Room for the bars at the top and bottom of the screen.
-const BOTTOM := 76.0
-const SIDE := 12.0
 
 var _sim: Colony
 var _building: Building
 var _plan: Plan  ## Null once the building is in the colony.
 
-var _title: Label
 var _overview: VBoxContainer
 var _about: Label
 var _status: Label
@@ -55,42 +49,19 @@ var _stop: Button
 var _note: Label
 var _roster: Roster
 
-## Where the player wants the top right corner, from that corner of the screen.
-var _corner := Vector2(-SIDE, TOP)
-var _grabbed := false
-var _grab := Vector2.ZERO  ## From that corner to the mouse, while dragging.
-
 
 func _init() -> void:
-	visible = false
-	set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	add_child(column)
-
-	var bar := HBoxContainer.new()
-	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
-	bar.gui_input.connect(_on_bar_input)
-	column.add_child(bar)
-	_title = Widgets.title()
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(_title)
-	var close_button := Widgets.button("×")
-	close_button.tooltip_text = "Close"
-	close_button.pressed.connect(func() -> void: closed.emit())
-	bar.add_child(close_button)
-
+	super(true, Vector2(-SIDE, TOP))
 	_overview = VBoxContainer.new()
 	_overview.custom_minimum_size.x = WIDTH
 	_overview.add_theme_constant_override("separation", 8)
-	column.add_child(_overview)
+	body.add_child(_overview)
 	_roster = Roster.new()
 	_roster.finished.connect(func(workers: Array[int], chosen: bool) -> void:
 		_overview.visible = true
 		workers_finished.emit(workers, chosen)
 	)
-	column.add_child(_roster)
+	body.add_child(_roster)
 	_make_overview()
 
 
@@ -124,7 +95,7 @@ func refresh(marking: bool) -> void:
 		return
 	_title.text = _building.title()
 	if _roster.visible:
-		_stay_on_screen()
+		stay_on_screen()
 		return
 	var is_camp := _building.kind == Defs.LUMBER_CAMP
 	_marking.visible = marking and is_camp
@@ -139,7 +110,7 @@ func refresh(marking: bool) -> void:
 		_show_plan_state()
 	else:
 		_show_building_state()
-	_stay_on_screen()
+	stay_on_screen()
 
 
 func _show(sim: Colony, building: Building, plan: Plan) -> void:
@@ -159,7 +130,8 @@ func _show_plan_state() -> void:
 	_needs.show_rows(_needs_rows())
 	_shortage.text = _shortage_text()
 	_shortage.visible = _shortage.text != ""
-	Widgets.tint(_shortage, Widgets.WAX if _lumber_short() > 0 else Widgets.INK_FADED)
+	var bad := _lumber_short() > 0 or (_building.kind == Defs.STOREHOUSE and _building.damp > 0)
+	Widgets.tint(_shortage, Widgets.WAX if bad else Widgets.INK_FADED)
 	_rows.show_rows(_choice_rows())
 	_cost.text = _cost_text()
 	_cost.visible = _cost.text != ""
@@ -174,6 +146,12 @@ func _about_text() -> String:
 	match _building.kind:
 		Defs.LUMBER_CAMP:
 			return "Its people fell the trees you choose and stack the lumber here."
+		Defs.COOK_FIRE:
+			return "Cooks fetch provisions and turn them into meals. Ring the dinner bell to call everyone to eat."
+		Defs.FISHING_STAGE:
+			return "A steady catch: about %s a week with %d people." % [
+				Widgets.barrels(_weekly_catch(def["workers_max"])), def["workers_max"]
+			]
 		Defs.STOREHOUSE:
 			return "Room for %d barrels of provisions." % def["food_capacity"]
 		Defs.COTTAGE:
@@ -218,7 +196,28 @@ func _needs_rows() -> Array[Dictionary]:
 	if not _plan.is_camp():
 		days += " dry days, less with carpenters"
 	rows.append({"mark": "dot", "heading": "Days", "text": days})
+	var food := _extra_food()
+	if food != "":
+		rows.append({"mark": "dot", "heading": "Food", "text": food})
 	return rows
+
+
+## What the hard work will take, on top of what the same people eat at rest.
+func _extra_food() -> String:
+	if _plan.is_camp():  # The felling never ends, so this is for as long as it goes on.
+		var count := _plan.workers.size()
+		if count == 0:
+			count = _building.def()["workers_max"]
+		var days := B.BARREL / float(count * B.TICKS_PER_DAY * (B.TOIL - 1))
+		return "1 extra barrel every %d days for %s" % [roundi(days), Widgets.people(count)]
+	var barrels := _sim.food_to_build(_building, _plan.workers)
+	if barrels < 0.5:
+		return ""
+	return "About %s extra for the hard work" % Widgets.barrels(barrels)
+
+
+func _weekly_catch(count: int) -> float:
+	return count * 7.0 * B.TICKS_PER_DAY / B.FISH_TICKS
 
 
 ## Loads that still have to be cut, after what is stored and what the trees on
@@ -236,12 +235,20 @@ func _shortage_text() -> String:
 		parts.append("Clearing %s from this spot will give %d loads." % [
 			Widgets.trees(trees), trees * B.TIMBER_PER_TREE
 		])
+	if _building.kind == Defs.STOREHOUSE and _building.damp > 0:
+		parts.append("Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast())
 	var short := _lumber_short()
 	if short > 0:
 		var more := Widgets.trees(ceili(short / float(B.TIMBER_PER_TREE)))
 		var camp := "" if _sim.has_lumber_camp() else ", and no lumber camp is ready yet"
 		parts.append("You're %d loads short. That means cutting about %s%s." % [short, more, camp])
 	return " ".join(parts)
+
+
+## How food keeps here against a storehouse on dry ground.
+func _times_as_fast() -> String:
+	var times := _sim.spoil_rate(_building) / float(B.SPOIL_STORED)
+	return "%s times as fast" % (str(roundi(times)) if times >= 2.0 else "%.1f" % times)
 
 
 func _choice_rows() -> Array[Dictionary]:
@@ -333,10 +340,31 @@ func _finished_rows() -> Array[Dictionary]:
 		var food := "%d barrels" % _building.amount(B.Good.FOOD)
 		if int(def["food_capacity"]) >= 0:
 			food = "%d of %d barrels" % [_building.amount(B.Good.FOOD), def["food_capacity"]]
-		rows.append({"heading": "Provisions", "text": food})
+		match _building.job():
+			Defs.Job.COOK:
+				rows.append({"heading": "Meals", "text": "%d ready\n%d wanted by the colony now" % [
+					_building.cooked / B.MEAL, _sim.meals_wanted()
+				]})
+				rows.append({"heading": "To cook", "text": food})
+			Defs.Job.FISH:
+				rows.append({"heading": "Catch", "text": "%s here\nAbout %s a week" % [
+					food, Widgets.barrels(_weekly_catch(_sim.workers_at(_building.id).size()))
+				]})
+			_:
+				rows.append({"heading": "Provisions", "text": food})
+				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
 	if int(def["homes"]) > 0:
 		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
 	return rows
+
+
+func _spoiling_text() -> String:
+	if not _building.def()["covered"]:
+		var why := "in the open, in the rain" if _sim.weather.raining else "in the open"
+		return "%s as in a dry storehouse,\n%s" % [Widgets.sentence(_times_as_fast()), why]
+	if _building.damp > 0:
+		return "%s as on dry ground,\nwith marsh nearby" % Widgets.sentence(_times_as_fast())
+	return "Slow, on dry ground"
 
 
 func _workers_row() -> Dictionary:
@@ -441,29 +469,3 @@ func _paragraph() -> Label:
 	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	made.custom_minimum_size.x = WIDTH
 	return made
-
-
-# --- Moving it about ---------------------------------------------------------
-
-
-func _on_bar_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_grabbed = event.pressed
-		_corner = Vector2(offset_right, offset_top)
-		_grab = event.global_position - _corner
-	elif event is InputEventMouseMotion and _grabbed:
-		_corner = event.global_position - _grab
-		_stay_on_screen()
-
-
-## Puts the window where the player left it, or as near as fits.
-func _stay_on_screen() -> void:
-	var screen := get_viewport_rect().size
-	var at := Vector2(
-		clampf(_corner.x, minf(size.x + SIDE - screen.x, -SIDE), -SIDE),
-		clampf(_corner.y, TOP, maxf(TOP, screen.y - BOTTOM - size.y)),
-	)
-	offset_left = at.x
-	offset_right = at.x
-	offset_top = at.y
-	offset_bottom = at.y

@@ -5,6 +5,7 @@ extends Node2D
 ## Start on a chosen map with:  Godot --path . -- --seed=42
 
 const B := preload("res://scripts/sim/balance.gd")
+const BellSound := preload("res://scripts/view/bell_sound.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -46,6 +47,8 @@ var _kind := ""  ## What the build tool places.
 ## cancelled. The window shows this, or else the building with the id below.
 var _plan: Plan
 var _selected := 0
+var _bell := BellSound.new()
+var _bell_heard := 0  ## The tick the bell last rang, as far as the player knows.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
 ## Checking a spot searches the whole map, so only do it when something changes.
@@ -86,6 +89,13 @@ func _ready() -> void:
 	_hud.window.workers_opened.connect(put_tool_away)
 	_hud.window.workers_finished.connect(_on_workers_finished)
 	_hud.window.ordered.connect(command)
+	_hud.bell_rung.connect(func() -> void: command({"type": "ring_bell"}))
+	_hud.bell_set.connect(func(every: int) -> void: command({"type": "set_bell", "every": every}))
+	_hud.people_toggled.connect(toggle_people)
+	_hud.people.closed.connect(toggle_people)
+	_hud.people.person_chosen.connect(_find_person)
+	_hud.restarted.connect(func() -> void: get_tree().reload_current_scene())
+	add_child(_bell)
 	if _hud.dev != null:
 		_hud.dev.ordered.connect(command)
 		_hud.dev.days_skipped.connect(skip_days)
@@ -110,6 +120,9 @@ func _process(delta: float) -> void:
 	if _plan == null and sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
 	_hud.window.visible = _tool != Hud.Tool.BUILD and (_plan != null or _selected != 0)
+	if sim.last_bell != _bell_heard:
+		_bell_heard = sim.last_bell
+		_bell.play()
 	_hud.show_state(sim)
 	var shown := sim.building_by_id(_selected)
 	_hud.show_dev(sim, shown != null and not shown.done)
@@ -138,6 +151,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_speed(3)
 			KEY_3:
 				set_speed(8)
+			KEY_B:
+				command({"type": "ring_bell"})
+			KEY_P:
+				toggle_people()
 			KEY_QUOTELEFT:
 				_hud.toggle_dev()
 			KEY_ESCAPE:
@@ -186,6 +203,8 @@ func _back_out() -> void:
 		put_tool_away()
 	elif _hud.window.is_choosing_workers():
 		_hud.window.close_workers()
+	elif _hud.people.visible and not _hud.window.visible:
+		toggle_people()
 	else:
 		close_window()
 
@@ -201,6 +220,25 @@ func open_building(id: int) -> void:
 	_hud.window.show_overview()
 	if id != 0:
 		_hud.window.show_building(sim, sim.building_by_id(id))
+
+
+func toggle_people() -> void:
+	_hud.toggle_people(sim)
+	if not _hud.people.visible:
+		_hud.people.chosen = -1
+		_objects.pointed_at = -1
+
+
+## Shows the player where someone is, beside the window and not behind it.
+func _find_person(id: int) -> void:
+	_objects.pointed_at = id
+	var screen := get_viewport_rect().size
+	var window := _hud.people.get_rect()
+	var aside := (window.end.x + screen.x) * 0.5
+	if window.position.x > screen.x - window.end.x:
+		aside = window.position.x * 0.5
+	_camera.position = _iso.to_world(sim.settler_by_id(id).pos)
+	_camera.position.x -= (aside - screen.x * 0.5) / _camera.zoom.x
 
 
 func _ask_to_settle_plan() -> void:
@@ -348,8 +386,12 @@ func _show_mouse() -> void:
 
 
 func _describe(cell: Vector2i) -> String:
-	if _tool == Hud.Tool.BUILD and _spot_problem != "":
-		return _spot_problem
+	if _tool == Hud.Tool.BUILD:
+		if _spot_problem != "":
+			return _spot_problem
+		if _kind == Defs.STOREHOUSE:
+			var damp := sim.plan_building(_kind, _footprint(cell).position).damp
+			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
 	var settler := _objects.settler_near(sim, get_global_mouse_position())
 	if settler != null:
 		return _describe_settler(settler)
@@ -370,8 +412,9 @@ func _describe_settler(settler: Settler) -> String:
 	var parts: Array[String] = [settler.name]
 	if settler.skill != B.Skill.NONE:
 		parts.append(Widgets.SKILLS[settler.skill])
-	var site := sim.building_by_id(settler.site)
-	parts.append("idle" if site == null else "at the %s" % site.title().to_lower())
+	parts.append(Widgets.person_doing(sim, settler))
+	if Widgets.person_state(settler) != "":
+		parts.append(Widgets.person_state(settler))
 	return ", ".join(parts)
 
 

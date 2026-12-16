@@ -40,5 +40,46 @@ const RAIN_DAYS := Vector2i(1, 3)
 const DRY_DAYS := Vector2i(4, 16)
 const RAIN_WARNING := TICKS_PER_DAY
 
+## Food. Hunger is counted in ticks of rest: a tick of rest adds one, and a tick
+## of hard work adds TOIL. A meal is what a week of rest takes, so dinner is a
+## weekly event. At rest, 100 people get through about 2 barrels a day.
+const TOIL := 2
+const DINNER_DAYS := 7
+const MEAL := DINNER_DAYS * TICKS_PER_DAY
+const MEALS_PER_BARREL := 7
+const SECOND_HELPING := 1.5  ## The most anyone eats at once, in weeks of food.
+const BARREL := MEAL * MEALS_PER_BARREL
+const EAT_TICKS := 20
+const DINNER_WAIT := 2 * TICKS_PER_DAY  ## How long people wait for the cooks.
+
+## Days of rest without food before someone is hungry, then starving. Hard work
+## gets there twice as fast.
+const HUNGRY_AT := 14 * TICKS_PER_DAY
+const STARVING_AT := 28 * TICKS_PER_DAY
+
+## Health is counted in whole numbers, since saving rounds off decimals. One
+## point of a hundred is a day's worth of ticks, so these are points in a day.
+const HEALTH_POINT := TICKS_PER_DAY
+const HEALTH := 100 * HEALTH_POINT
+const HEALING := 2
+const HUNGRY_HARM := 1
+const STARVING_HARM := 6
+const WEAK_AT := 50 * HEALTH_POINT  ## Below this, people work at half speed.
+
+## Cooking and fishing, in ticks for one person.
+const COOK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
+const MOST_MEALS := 120  ## That one kitchen can have ready.
+const FISH_TICKS := 8 * TICKS_PER_DAY  ## For a barrel.
+
+## Food that spoils in a day, out of every 10,000 barrels: in the open, in a
+## storehouse on dry ground, and in one with marsh all round it. Rain doubles the
+## first.
+const SPOIL_OPEN := 100
+const SPOIL_STORED := 10
+const SPOIL_DAMP := 60
+const SPOIL_OUT_OF := 10000
+const DAMP_REACH := 2  ## Marsh this near makes the ground damp.
+const DAMPEST := 8  ## Tiles of it that are as bad as it gets.
+
 ## How long someone with nothing to do waits before looking for work again.
 const RETRY_TICKS := 20

@@ -134,7 +134,9 @@ func _add_row(settler: Settler) -> void:
 	var skill := Widgets.label(Widgets.SKILLS[settler.skill].capitalize())
 	skill.custom_minimum_size.x = 90
 	var site := _sim.building_by_id(settler.site)
-	var doing := Widgets.label("Idle" if site == null else "At the %s" % site.title().to_lower())
+	var where := "Idle" if site == null else "At the %s" % site.title().to_lower()
+	var state := Widgets.person_state(settler)
+	var doing := Widgets.label(where if state == "" else "%s, %s" % [where, state])
 	for part: Label in [name_label, skill, doing]:
 		line.add_child(part)
 	for part: Control in [line, box, name_label, skill, doing]:
