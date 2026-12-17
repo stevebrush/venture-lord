@@ -27,9 +27,9 @@ const CAN_BUILD: Array[String] = [
 enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE, FARM }
 
 ## What has to happen before something can be built: nothing, explorers finding
-## fish or the neighbors' town, or corn being bought. LATER is for what has no use
+## fish or the neighbors' town, or seed corn being bought. LATER is for what has no use
 ## in the game yet.
-enum Unlock { NONE, FISH, TOWN, CORN, LATER }
+enum Unlock { NONE, FISH, TOWN, SEED, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build. workers_min, workers_max:
 ## how many people can be sent to it. With fewer, building stops.
@@ -47,7 +47,7 @@ const DEFS := {
 		"workers_max": 10,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN],
+		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED],
 		"food_capacity": -1,
 		"covered": false,
 		"homes": 0,
@@ -104,7 +104,7 @@ const DEFS := {
 		"workers_max": 40,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
-		"keeps": [B.Good.FOOD, B.Good.CORN],
+		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED],
 		"food_capacity": 200,
 		"covered": true,
 		"homes": 0,
@@ -118,7 +118,7 @@ const DEFS := {
 		"workers_max": 4,
 		"job": Job.TRADE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.CORN],
+		"keeps": [B.Good.FOOD, B.Good.SEED],
 		"food_capacity": -1,
 		"covered": true,
 		"unlock": Unlock.TOWN,
@@ -133,10 +133,10 @@ const DEFS := {
 		"workers_max": 5,
 		"job": Job.FARM,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.CORN],
+		"keeps": [B.Good.CORN, B.Good.SEED],
 		"food_capacity": -1,
 		"covered": false,
-		"unlock": Unlock.CORN,
+		"unlock": Unlock.SEED,
 		"homes": 0,
 		"open": true,
 	},

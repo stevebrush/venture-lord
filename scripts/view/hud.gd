@@ -170,8 +170,9 @@ func _show_prices(sim: Colony) -> void:
 		var waits := Widgets.waits_for(unlock)
 		var cost := "%d lumber" % def["timber"]
 		if kind == Defs.FIELD:
-			cost = "%d seed corn" % B.SEED
-		button.visible = unlock != Defs.Unlock.LATER
+			cost = "%d seed corn" % B.SEED_PER_FIELD
+		# Fields stay a surprise until there is something to plant in them.
+		button.visible = unlock != Defs.Unlock.LATER and unlock != Defs.Unlock.SEED
 		button.disabled = waits[0] != ""
 		button.text = "%s\n%s" % [def["name"], waits[0] if button.disabled else cost]
 		button.tooltip_text = waits[1] if button.disabled else "Takes %s" % (
@@ -245,13 +246,18 @@ func _show_news(sim: Colony) -> void:
 			dinner = line
 			bad = bad or item["missed"] > 0
 		elif item["kind"] == "traded":
-			var line := "%s of corn at the trading post." % Widgets.sentence(Widgets.barrels(item["corn"]))
+			var bought: Array[String] = []
+			if item["seed"] > 0:
+				bought.append("%s of seed corn" % Widgets.barrels(item["seed"]))
+			if item["food"] > 0:
+				bought.append("%s of food" % Widgets.barrels(item["food"]))
+			var line := "%s at the trading post." % Widgets.sentence(" and ".join(bought))
 			var post := sim.trading_post()
 			if post != null and sim.workers_at(post.id).is_empty():
 				line += " Send someone there to carry it in."
 			lines.append(line)
 		elif item["kind"] == "unlocked":
-			lines.append("You have corn of your own. Now you can dig corn fields and plant it.")
+			lines.append("You have seed corn. Now you can dig corn fields and plant it.")
 		elif FIELD_NEWS.has(item["kind"]):
 			lines.append(_field_news(item))
 			bad = bad or FIELD_NEWS[item["kind"]]
@@ -286,13 +292,13 @@ func _field_news(item: Dictionary) -> String:
 		"plant_soon":
 			return "Corn has to be planted by %s. %s still to do." % [Calendar.day_text(B.PLANT_BY), fields]
 		"plant_late":
-			return "It's too late to plant corn this year. %s missed." % fields
+			return "It's too late to plant corn this year. %s will have to wait for spring." % fields
 		"frost_soon":
 			return "Frost comes on %s. Corn is still standing in %s." % [Calendar.day_text(B.FROST), fields]
 		"ripe":
 			return "The %s is ripe, with %s to pick." % [field, Widgets.barrels(item["corn"])]
 		"harvest":
-			return "The harvest is in: %s from the %s. Its people are free again." % [
+			return "The harvest is in: %s from the %s. Seed for next year stays in the ground, and its people are free again." % [
 				Widgets.barrels(item["corn"]), field
 			]
 	if item["corn"] == 0:

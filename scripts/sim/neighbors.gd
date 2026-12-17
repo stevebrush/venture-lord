@@ -1,6 +1,6 @@
 extends RefCounted
 ## The people who already live here. One of them leads a party that comes to the
-## trading post with corn. They have good years and bad, want some things more than
+## trading post with food and seed corn. They have good years and bad, want some things more than
 ## others, and remember how they have been treated.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -23,7 +23,8 @@ var pos := Vector2.ZERO
 var path: Array[Vector2i] = []
 
 ## This visit: what they have brought, and how it has gone.
-var corn := 0
+var food := 0
+var seed := 0
 var wants_axes := false  ## More than copper. Otherwise the other way round.
 var pleased := false  ## They got something out of coming.
 
@@ -44,35 +45,46 @@ func new_day(day: int, raining: bool) -> void:
 		wet_days = 0
 
 
-## What a barrel of corn is worth to them. More when they are short of it, and
+## What a barrel of food is worth to them. More when they are short of it, and
 ## less to people they like.
 func barrel_worth(day: int) -> int:
-	var worth: int = B.CORN_WORTH[int(Calendar.date(day)["month"]) - 1]
+	var worth: int = B.FOOD_WORTH[int(Calendar.date(day)["month"]) - 1]
 	worth = worth * 100 / harvest
 	return maxi(1, worth * (120 - regard * 2 / 5) / 100)
 
 
-## What a bargain comes to: the "copper" they want for this many barrels, and the
-## "corn" they give for this many axes. Each piece is worth a little less to them
-## than the one before.
-func quote(day: int, barrels: int, axes: int) -> Dictionary:
+## What a bargain comes to: the "copper" they want for this many barrels of seed
+## corn and of food, and the "food" they give for this many axes. Each piece is
+## worth a little less to them than the one before.
+func quote(day: int, seeds: int, barrels: int, axes: int) -> Dictionary:
 	var had := copper_had
 	var copper := 0
-	for i in barrels:
-		var price := copper_price(day, had)
+	for i in seeds + barrels:
+		var price := seed_price(day, had) if i < seeds else copper_price(day, had)
 		copper += price
 		had += price * 100
 	var for_axes := 0
 	for i in axes:
 		for_axes += axe_price(day, axes_had + i * 100)
-	return {"copper": copper, "corn": clampi(for_axes, 0, maxi(0, corn - barrels))}
+	return {"copper": copper, "food": clampi(for_axes, 0, maxi(0, food - barrels))}
 
 
-## Pieces of copper for a barrel, once they have had this much.
+## Pieces of copper for a barrel of food, once they have had this much.
 func copper_price(day: int, had := copper_had) -> int:
+	return _in_copper(barrel_worth(day), had)
+
+
+## The same for a barrel of seed corn.
+func seed_price(day: int, had := copper_had) -> int:
+	var in_season := Calendar.is_between(day, B.PLANT_FROM, B.PLANT_BY)
+	var percent := B.SEED_IN_SEASON if in_season else B.SEED_OUT_OF_SEASON
+	return _in_copper(barrel_worth(day) * percent / 100, had)
+
+
+func _in_copper(value: int, had: int) -> int:
 	var worth := B.COPPER_WORTH * (100 if wants_axes else B.WANTED) * B.COPPER_GLUT
 	worth /= B.COPPER_GLUT + had
-	return maxi(1, ceili(barrel_worth(day) * 100.0 / worth))
+	return maxi(1, ceili(value * 100.0 / worth))
 
 
 ## Barrels for an axe, once they have had this many.
@@ -87,10 +99,11 @@ func set_out(day: int, from: Vector2i, rng: RandomNumberGenerator) -> void:
 	visit = Visit.COMING
 	home = from
 	pos = Vector2(from)
-	var spare: int = B.CORN_TO_SPARE[int(Calendar.date(day)["month"]) - 1]
+	var spare: int = B.FOOD_TO_SPARE[int(Calendar.date(day)["month"]) - 1]
 	spare = spare * rng.randi_range(75, 125) / 100
 	spare = spare * harvest / 100
-	corn = maxi(1, spare * (60 + regard * 4 / 5) / 100)
+	food = maxi(1, spare * (60 + regard * 4 / 5) / 100)
+	seed = rng.randi_range(B.SEED_TO_SPARE.x, B.SEED_TO_SPARE.y)
 	wants_axes = rng.randf() < 0.5
 	pleased = false
 
@@ -103,7 +116,8 @@ func arrive() -> void:
 ## Starts for home, and makes up their mind about how it went.
 func leave() -> void:
 	visit = Visit.GOING
-	corn = 0
+	food = 0
+	seed = 0
 	var change := B.REGARD_TRADED if pleased else B.REGARD_NO_TRADE
 	regard = clampi(regard + change, 0, 100)
 
@@ -143,7 +157,8 @@ func to_dict() -> Dictionary:
 		"home": [home.x, home.y],
 		"pos": [pos.x, pos.y],
 		"path": steps,
-		"corn": corn,
+		"food": food,
+		"seed": seed,
 		"wants_axes": wants_axes,
 		"pleased": pleased,
 	}
@@ -163,6 +178,7 @@ func from_dict(data: Dictionary) -> void:
 	path.clear()
 	for step: Array in data["path"]:
 		path.append(Vector2i(int(step[0]), int(step[1])))
-	corn = int(data["corn"])
+	food = int(data["food"])
+	seed = int(data["seed"])
 	wants_axes = data["wants_axes"]
 	pleased = data["pleased"]

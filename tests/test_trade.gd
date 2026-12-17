@@ -26,7 +26,7 @@ func _wait_for_traders(sim: Colony, days := 40) -> void:
 
 
 func _trade(sim: Colony, barrels: int, for_axes := 0, gift := false) -> String:
-	return sim.apply_command({"type": "trade", "barrels": barrels, "axes": for_axes, "gift": gift})
+	return sim.apply_command({"type": "trade", "seeds": 0, "barrels": barrels, "axes": for_axes, "gift": gift})
 
 
 func test_trade_visits_come_and_go() -> void:
@@ -39,7 +39,7 @@ func test_trade_visits_come_and_go() -> void:
 		_wait_for_traders(sim)
 		check(sim.day() - built >= 4 and sim.day() - built <= 15, "map %d: came after %d days" % [seed_value, sim.day() - built])
 		check(WorldMap.distance(Vector2i(sim.neighbors.pos.round()), post.cell) < 4.0, "map %d: they aren't at the post" % seed_value)
-		check(sim.neighbors.corn > 0, "map %d: they brought nothing" % seed_value)
+		check(sim.neighbors.food > 0, "map %d: they brought nothing" % seed_value)
 		_run(sim, B.VISIT_DAYS + 0.2)
 		check_eq(sim.neighbors.visit, Neighbors.Visit.GOING, "map %d: after their stay" % seed_value)
 		_run_until(sim, func() -> bool: return not sim.neighbors.is_about(), 20)
@@ -56,12 +56,12 @@ func test_trade_copper_for_corn() -> void:
 	_wait_for_traders(sim)
 	var near := sim.neighbors
 	var copper := sim.copper
-	var brought := near.corn
+	var brought := near.food
 	var price := near.copper_price(sim.day())
 	check(price >= 2 and price <= 5, "a barrel costs %d copper in spring" % price)
-	var cost: int = near.quote(sim.day(), 3, 0)["copper"]
+	var cost: int = near.quote(sim.day(), 0, 3, 0)["copper"]
 	check(cost >= price * 3, "three barrels for %d, at %d each" % [cost, price])
-	check(_trade(sim, brought + 1).contains("that much corn"), "bought more than they have")
+	check(_trade(sim, brought + 1).contains("that much food"), "bought more than they have")
 	check(_trade(sim, 0) != "", "an empty bargain was struck")
 	sim.copper = cost - 1
 	check(_trade(sim, 3).contains("enough copper"), "bought without enough copper")
@@ -71,13 +71,13 @@ func test_trade_copper_for_corn() -> void:
 	# One bargain, and they set off home.
 	check_eq(_trade(sim, 3), "", "buying three barrels")
 	check_eq(sim.copper, copper - cost, "copper left")
-	check_eq(post.amount(B.Good.CORN), 3, "corn at the post")
+	check_eq(post.amount(B.Good.FOOD), 3, "corn at the post")
 	check_eq(near.visit, Neighbors.Visit.GOING, "the traders afterwards")
-	check_eq(sim.news.back(), {"kind": "traded", "corn": 3}, "the news")
+	check_eq(sim.news.back(), {"kind": "traded", "food": 3, "seed": 0}, "the news")
 	check(_trade(sim, 1) != "", "traded twice in one visit")
 
 	# The more copper they have had, the less it buys, until that wears off.
-	check(near.quote(0, 20, 0)["copper"] > near.quote(0, 10, 0)["copper"] * 2, "no dearer by the twentieth barrel")
+	check(near.quote(0, 0, 20, 0)["copper"] > near.quote(0, 0, 10, 0)["copper"] * 2, "no dearer by the twentieth barrel")
 	near.copper_had = 6000
 	var dear := near.copper_price(0)
 	check(dear > price, "the price stayed at %d" % dear)
@@ -91,11 +91,11 @@ func test_trade_axes_for_corn() -> void:
 	var post := _post(sim)
 	_wait_for_traders(sim)
 	var near := sim.neighbors
-	near.corn = 7
+	near.food = 7
 	var barrels := near.axe_price(sim.day())
 	check(barrels >= 3 and barrels < 7, "an axe buys %d" % barrels)
-	check_eq(near.quote(sim.day(), 0, 2)["corn"], 7, "two axes buy no more than they have")
-	check(sim.trade_problem(0, 3, false).contains("that much corn"), "a third axe for nothing")
+	check_eq(near.quote(sim.day(), 0, 0, 2)["food"], 7, "two axes buy no more than they have")
+	check(sim.trade_problem(0, 0, 3, false).contains("that much food"), "a third axe for nothing")
 
 	# Nobody's axe is taken out of their hands.
 	var camp := _place(sim, sim.map.landing - Vector2i(12, 4), Defs.LUMBER_CAMP)
@@ -105,7 +105,7 @@ func test_trade_axes_for_corn() -> void:
 	sim.axes = 6
 	check_eq(_trade(sim, 1, 1), "", "trading an axe and some copper together")
 	check_eq(sim.axes, 5, "axes left")
-	check_eq(post.amount(B.Good.CORN), barrels + 1, "corn for an axe and a little copper")
+	check_eq(post.amount(B.Good.FOOD), barrels + 1, "corn for an axe and a little copper")
 
 
 func test_trade_corn_waits_for_someone_to_carry_it() -> void:
@@ -115,10 +115,10 @@ func test_trade_corn_waits_for_someone_to_carry_it() -> void:
 	_wait_for_traders(sim)
 	check_eq(_trade(sim, 2), "", "trading with nobody working at the post")
 	_run(sim, 4)
-	check_eq(post.amount(B.Good.CORN), 2, "corn that moved itself")
+	check_eq(post.amount(B.Good.FOOD), 2, "corn that moved itself")
 	_staff(sim, post, 1)
 	_run(sim, 4)
-	check_eq(post.amount(B.Good.CORN), 0, "corn left at the post")
+	check_eq(post.amount(B.Good.FOOD), 0, "corn left at the post")
 
 
 func test_trade_can_be_turned_down() -> void:
@@ -154,7 +154,7 @@ func test_trade_regard() -> void:
 		for i in 40:
 			near.regard = liked
 			near.set_out(0, Vector2i.ZERO, sim.rng)
-			brought[liked] += near.corn
+			brought[liked] += near.food
 	check(brought[100] > brought[20] * 1.3, "friends brought %d, others %d" % [brought[100], brought[20]])
 	near.regard = 5
 	check(not near.go_home(sim.rng), "they come back as usual after being treated badly")
@@ -182,13 +182,43 @@ func test_trade_follows_the_seasons_and_the_harvest() -> void:
 			check(near.harvest > 70 and near.harvest < 130, "an ordinary harvest of %d" % near.harvest)
 
 
-func test_trade_corn_is_carried_in_and_eaten_last() -> void:
+func _buy_seed(sim: Colony, seeds: int, barrels := 0) -> String:
+	return sim.apply_command({"type": "trade", "seeds": seeds, "barrels": barrels, "axes": 0, "gift": false})
+
+
+func test_trade_seed_corn() -> void:
 	var sim := _colony()
 	var post := _post(sim)
 	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(12, 5))
-	post.add(B.Good.CORN, 14)
-	_run(sim, 6)
-	check_eq(post.amount(B.Good.CORN), 0, "corn left at the post")
+	_wait_for_traders(sim)
+	var near := sim.neighbors
+	check(near.seed >= B.SEED_TO_SPARE.x and near.seed <= B.SEED_TO_SPARE.y, "they brought %d seed" % near.seed)
+	sim.copper = 1000
+	check(_buy_seed(sim, near.seed + 1).contains("seed corn"), "bought more seed than they have")
+	var copper := sim.copper
+	var cost: int = near.quote(sim.day(), 3, 2, 0)["copper"]
+	check(cost > near.quote(sim.day(), 0, 5, 0)["copper"], "seed is no dearer than food in spring")
+	check_eq(_buy_seed(sim, 3, 2), "", "buying seed and food together")
+	check_eq(copper - sim.copper, cost, "copper spent")
+	check_eq(sim.news.back(), {"kind": "traded", "food": 2, "seed": 3}, "the news")
+	_run(sim, 5)
+	check_eq(post.amount(B.Good.SEED) + post.amount(B.Good.FOOD), 0, "left at the post")
+	check_eq([store.amount(B.Good.SEED), store.amount(B.Good.FOOD)], [3, 2], "carried to the storehouse")
+
+	# It is cheap once it is too late to plant.
+	for regard: int in [20, 50, 90]:
+		near.regard = regard
+		near.copper_had = 0
+		var last_day := Calendar.days_until(0, B.PLANT_BY)
+		var spring := near.seed_price(last_day)
+		var summer := near.seed_price(last_day + 1)
+		check(summer * 2 <= spring, "seed costs %d in June and %d in July, at %d" % [spring, summer, regard])
+
+
+func test_trade_corn_is_eaten_last() -> void:
+	var sim := _colony()
+	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(12, 5))
+	store.add(B.Good.CORN, 14)
 	check_eq(store.amount(B.Good.CORN), 14, "corn in the storehouse")
 	check_eq(store.food_room(), 200 - 14, "room left in the storehouse")
 	check_eq(sim.total_food(), B.START_FOOD + 14, "food altogether")

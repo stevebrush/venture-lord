@@ -26,6 +26,7 @@ var _lumber: Label
 var _food: Label
 var _axes: Label
 var _corn: Label
+var _seed: Label
 var _copper: Label
 var _meals: Label
 var _needs: Button
@@ -74,6 +75,9 @@ func _init() -> void:
 
 	_corn = _stock_row(column, "Corn", 10, func(count: int) -> void:
 		ordered.emit({"type": "dev_stock", "good": B.Good.CORN, "count": count})
+	)
+	_seed = _stock_row(column, "Seed corn", 2, func(count: int) -> void:
+		ordered.emit({"type": "dev_stock", "good": B.Good.SEED, "count": count})
 	)
 	var fields := _row(column, "Corn fields")
 	_add_button(fields, "Ripen now", func() -> void: ordered.emit({"type": "dev_ripen"}))
@@ -142,6 +146,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_food.text = str(sim.total_stored(B.Good.FOOD))
 	_axes.text = str(sim.axes)
 	_corn.text = str(sim.total_stored(B.Good.CORN))
+	_seed.text = str(sim.total_stored(B.Good.SEED))
 	_copper.text = str(sim.copper)
 	_meals.text = str(sim.meals_ready())
 	_needs.set_pressed_no_signal(sim.needs_off)

@@ -133,7 +133,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
 	check_eq(told.call(Defs.TRADING_POST), "explore first", "what the trading post waits for")
 	check_eq(told.call(Defs.FISHING_STAGE), "explore first", "what the fishing stage waits for")
-	check_eq(told.call(Defs.FIELD), "no seed corn", "what the field waits for")
+	check(not buttons[Defs.FIELD].visible, "corn fields are given away")
 	check(not buttons[Defs.COTTAGE].visible, "cottages are offered")
 	await _click(_button("Trading post", true))
 	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
@@ -257,11 +257,12 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	_main.skip_days(20)
 	await _frames(2)
 	check(buttons[Defs.FIELD].disabled, "fields opened up before any corn was bought")
-	await _click(_middle(_main._hud.trade._copper_row["more"]))
+	await _click(_middle(_main._hud.trade._seed_row["more"]))
 	await _click(_button("Trade"))
 	await _frames(2)
-	check(not buttons[Defs.FIELD].disabled, "fields are still locked")
-	check_eq(told.call(Defs.FIELD), "2 seed corn", "the price of a field")
+	check(buttons[Defs.FIELD].visible and not buttons[Defs.FIELD].disabled, "fields are still locked")
+	check(root.get_visible_rect().encloses(_main._hud._tools.get_global_rect()), "the toolbar runs off the screen")
+	check_eq(told.call(Defs.FIELD), "1 seed corn", "the price of a field")
 	check(_main._hud._news_text.text.contains("corn fields"), "the news is '%s'" % _main._hud._news_text.text)
 	_main.queue_free()
 	await _frames(2)
@@ -363,7 +364,7 @@ func test_trading_with_the_neighbors() -> void:
 	await _click(_button("Trade"))
 	check(not window.visible, "the window stayed open")
 	check_eq(sim.copper, B.START_COPPER - price - B.GIFT, "copper after trading")
-	check_eq(post.amount(B.Good.CORN), 1, "corn after trading")
+	check_eq(post.amount(B.Good.FOOD), 1, "food after trading")
 	check_eq(sim.neighbors.visit, 3, "the visitors should be going home")
 	check(not _main._camera.locked, "the map is still stuck")
 
@@ -398,10 +399,12 @@ func test_growing_corn() -> void:
 	await _click(_button("Choose workers"))
 	await _click(_button("Use 5 people"))
 	check(_button_named("Start digging").disabled, "a field can be started with no seed corn")
-	check(window._problem.text.contains("corn to plant"), "the window says '%s'" % window._problem.text)
-	sim.apply_command({"type": "dev_stock", "good": B.Good.CORN, "count": 6})
+	check(window._problem.text.contains("seed corn"), "the window says '%s'" % window._problem.text)
+	sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": 6})
 	await _frames(2)
-	check(not window._drawback.visible, "a warning in May: %s" % window._drawback.text)
+	check(not window._drawback.text.contains("year"), "a warning in May: %s" % window._drawback.text)
+	check_eq(window._drawback.text.contains("Marsh"), _main._plan.building.damp > 0, "the warning about marsh")
+	check_eq(_main._selection._color, OverlayView.POOR if _main._plan.building.damp > 0 else OverlayView.GOOD, "the outline in May")
 	await _click(_button("Start digging"))
 	var field: Building = sim.buildings.back()
 	check_eq(field.kind, Defs.FIELD, "what was started")
@@ -423,7 +426,6 @@ func test_growing_corn() -> void:
 	check_eq(_main._selected, field.id, "what clicking the corn opened")
 	check(window._status.text.begins_with("Growing, ripe in"), "the window says '%s'" % window._status.text)
 	check(window.size.x < 520, "the window is %d wide" % window.size.x)
-	check(not _shows_button("Let cooks use it"), "it offers seed that isn't set aside")
 	check(root.get_visible_rect().encloses(window.get_global_rect()), "the window runs off the screen")
 
 	# Once the harvest is in, its people are free and the seed is kept back.
@@ -434,16 +436,31 @@ func test_growing_corn() -> void:
 	check(_main._hud._news_text.text.contains("The harvest is in"), "the news is '%s'" % _main._hud._news_text.text)
 	check_eq(sim.workers_at(field.id).size(), 0, "people still there")
 	check(not _shows_button("Choose workers"), "it offers work when there is none")
-	check(sim.keeps_seed, "seed isn't kept back")
-	await _click(_button("Let cooks use it"))
-	check(not sim.keeps_seed, "the button didn't give the cooks the seed")
-	await _click(_button("Keep some back"))
-	check(sim.keeps_seed, "the button didn't keep the seed back")
+	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed kept for next year")
+	check(window._status.text.begins_with("Seeded"), "the window says '%s'" % window._status.text)
 	await _key(KEY_ESCAPE)
 
 	# It is too late in the year for another, but it can be dug for next spring.
 	await _plan_at(Defs.FIELD)
 	check(window._drawback.text.contains("1 April"), "the warning says '%s'" % window._drawback.text)
+	check_eq(_main._selection._color, OverlayView.POOR, "the outline of a field that won't grow this year")
+	await _click(_button("Cancel"))
+
+	# Scrolling a list to its end leaves the map behind it alone.
+	_main.toggle_people()
+	await _frames(3)
+	var list := _main._hud.people.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer
+	var zoom := _main._camera.zoom
+	for i in 80:
+		await _wheel(_middle(list), MOUSE_BUTTON_WHEEL_DOWN)
+	check(list.scroll_vertical > 500, "the list didn't scroll")
+	for i in 80:
+		await _wheel(_middle(list), MOUSE_BUTTON_WHEEL_UP)
+	check_eq(list.scroll_vertical, 0, "where the list is")
+	check_eq(_main._camera.zoom, zoom, "the map moved behind the list")
+	_main.toggle_people()
+	await _wheel(_on_screen(_open_ground()), MOUSE_BUTTON_WHEEL_UP)
+	check(_main._camera.zoom != zoom, "the wheel doesn't work over the map")
 	_main.queue_free()
 	await _frames(2)
 
@@ -917,6 +934,18 @@ func _move(to: Vector2) -> void:
 	event.position = to
 	event.global_position = to
 	root.push_input(event, true)
+	await process_frame
+
+
+func _wheel(at: Vector2, way: MouseButton) -> void:
+	await _move(at)
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = way
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
 	await process_frame
 
 

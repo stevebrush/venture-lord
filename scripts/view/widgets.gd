@@ -48,7 +48,9 @@ static func doing(sim: Colony, site: Building) -> String:
 	var stage := sim.stage(site)
 	if stage == Colony.Stage.DONE:
 		if site.is_field():
-			return "nothing to do until %s" % Calendar.day_text(B.PLANT_FROM)
+			if site.amount(B.Good.SEED) >= B.SEED_PER_FIELD:
+				return "seeded, and waiting until %s" % Calendar.day_text(B.PLANT_FROM)
+			return "has no seed for next year"
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
 	if site.job() == Defs.Job.MOVE:
 		if sim.workers_at(site.id).is_empty():
@@ -64,7 +66,7 @@ static func doing(sim: Colony, site: Building) -> String:
 		if sim.lacks_wood(site):
 			return "needs firewood" if sim.has_lumber_camp() else "needs a lumber camp for firewood"
 		if sim.lacks_food(site):
-			return "only seed corn is left" if sim.is_down_to_seed() else "has no provisions to cook"
+			return "has no provisions to cook"
 		return "cooking"
 	if site.job() == Defs.Job.TRADE:
 		match sim.neighbors.visit:
@@ -101,18 +103,20 @@ static func _farming(sim: Colony, field: Building) -> String:
 				return "needs people to pick the corn"
 			return "picking corn, %s left" % barrels(field.crop.left)
 		Crop.State.NONE:
-			if not sim.can_plant():
+			if field.food() > 0:
 				return "carrying in the corn" if not empty else "needs people to carry in the corn"
 			if is_short_of_seed(sim, field):
 				return "needs seed corn"
-			if sim.lacks_seed(field) and not empty:
-				return "fetching seed corn"
+			if sim.lacks_seed(field):
+				return "fetching seed corn" if not empty else "needs people to bring the seed"
+			if not sim.can_plant():
+				return "waiting until %s" % Calendar.day_text(B.PLANT_FROM)
 	return "needs people to plant it" if empty else "planting"
 
 
 ## Whether a field can't be planted because there isn't enough corn for it.
 static func is_short_of_seed(sim: Colony, field: Building) -> bool:
-	return sim.lacks_seed(field) and sim.corn_to_spare() < 0
+	return sim.lacks_seed(field) and sim.seed_to_spare() < 0
 
 
 ## What a kind of building is waiting for: shortly, for its button, and in full.
@@ -123,7 +127,7 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.TOWN:
 			return ["explore first", "You don't know the country well enough yet."]
-		Defs.Unlock.CORN:
+		Defs.Unlock.SEED:
 			return ["no seed corn", "You have no corn to plant."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]

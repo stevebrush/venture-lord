@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every tunable number in the simulation, in one place.
 
-enum Good { NONE, TIMBER, FOOD, CORN }
+enum Good { NONE, TIMBER, FOOD, CORN, SEED }
 enum Skill { NONE, CARPENTER, WOODSMAN }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -38,9 +38,10 @@ const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2}
 
-## What people can eat, in the order cooks use it. Corn is kept for last.
+## What people can eat, in the order cooks use it. Seed corn isn't food, and keeps
+## until it is planted.
 const FOODS: Array[Good] = [Good.FOOD, Good.CORN]
 
 ## Weather, in days: the shortest and longest spells. It rains about one day in
@@ -139,7 +140,7 @@ const PLANT_REMINDER := Vector2i(6, 10)
 const PLANT_BY := Vector2i(6, 30)
 const FROST_REMINDER := Vector2i(10, 18)
 const FROST := Vector2i(11, 1)  ## Kills whatever is still standing.
-const SEED := 2  ## Barrels of corn to sow a field.
+const SEED_PER_FIELD := 1  ## Barrels of corn to sow a field.
 const SOW_TICKS := 6 * TICKS_PER_DAY  ## For one person to sow it.
 const GROW_DAYS := 100
 const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer.
@@ -154,14 +155,19 @@ const DIG_STINT := TICKS_PER_DAY
 const WEEDY_HARVEST := 25
 const DRY_HARVEST := 40
 const WET_HARVEST := 120
+const MARSH_HARVEST := 60  ## With marsh along two sides. Corn hates wet feet.
 const WET_DAYS_WANTED := 15  ## While it grows.
 
 ## Trade with the neighbors. Worth is in units of its own, by month from January.
-## Corn is dear in spring, when last year's is running out, and cheap after the
-## harvest.
+## Food is dear in spring, when last year's is running out, and cheap after the
+## harvest. Seed corn is dear while it can be planted, and cheap for the rest of
+## the year, for anyone who can wait.
 const TRADER := "Namontack"
-const CORN_WORTH: Array[int] = [100, 110, 130, 140, 140, 130, 120, 100, 70, 70, 75, 90]
-const CORN_TO_SPARE: Array[int] = [12, 10, 8, 8, 8, 10, 10, 12, 20, 22, 18, 14]
+const FOOD_WORTH: Array[int] = [100, 110, 130, 140, 140, 130, 120, 100, 70, 70, 75, 90]
+const FOOD_TO_SPARE: Array[int] = [12, 10, 8, 8, 8, 10, 10, 12, 20, 22, 18, 14]
+const SEED_IN_SEASON := 320  ## Percent of what a barrel of food is worth.
+const SEED_OUT_OF_SEASON := 120
+const SEED_TO_SPARE := Vector2i(2, 4)
 const COPPER_WORTH := 50
 const AXE_WORTH := 600
 const WANTED := 130  ## Percent, for whichever they want more this time.

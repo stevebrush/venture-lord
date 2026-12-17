@@ -285,7 +285,7 @@ func _draw_pile(good: int, count: int) -> Dictionary:
 			var spot := Vector2((i - (across - 1) * 0.5) * 7.0, -row * 5.0)
 			if good == B.Good.TIMBER:
 				_draw_log(pen, spot)
-			elif good == B.Good.CORN:
+			elif good == B.Good.CORN or good == B.Good.SEED:
 				_draw_basket(pen, spot)
 			else:
 				_draw_barrel(pen, spot)
@@ -399,7 +399,7 @@ func _draw_settler(role: Role, carrying: int, eating: bool) -> Dictionary:
 		pen.ellipse(Vector2(-10, -12.5), Vector2(1.6, 2.1), CUT_WOOD)
 	elif carrying == B.Good.FOOD:
 		_draw_barrel(pen, Vector2(4, -5.5))
-	elif carrying == B.Good.CORN:
+	elif carrying == B.Good.CORN or carrying == B.Good.SEED:
 		_draw_basket(pen, Vector2(4, -6.5))
 	elif eating:
 		pen.ellipse(Vector2(4.5, -9.5), Vector2(3.4, 1.8), WOOD_DARK)

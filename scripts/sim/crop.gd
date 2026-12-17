@@ -6,6 +6,7 @@ const B := preload("res://scripts/sim/balance.gd")
 enum State { NONE, SOWING, GROWING, RIPE }
 
 var state := State.NONE
+var soil := 100  ## Percent of a full harvest the ground is good for.
 var days := 0  ## Since it was sown.
 var wet_days := 0  ## How many of those it rained.
 var hoed := 0  ## Person-ticks spent on keeping the weeds down.
@@ -38,7 +39,7 @@ func new_day(raining: bool) -> bool:
 
 func ripen() -> void:
 	state = State.RIPE
-	size = harvest_for(hoed, wet_days)
+	size = harvest_for(hoed, wet_days) * soil / 100
 	left = size
 
 
@@ -86,10 +87,10 @@ func forecast(people: int) -> int:
 	var pace := mini(_hoeing_a_day(), people * B.TICKS_PER_DAY * B.HOEING_PACE / 100)
 	return harvest_for(
 		hoed + days_left * pace, wet_days + roundi(days_left * B.WET_DAYS_WANTED / float(B.GROW_DAYS))
-	)
+	) * soil / 100
 
 
-## Barrels from this much hoeing and rain over the whole summer.
+## Barrels from this much hoeing and rain over the whole summer, on good ground.
 static func harvest_for(hoeing: int, rainy_days: int) -> int:
 	var cared := mini(100, hoeing * 100 / (B.GROW_DAYS * _hoeing_a_day()))
 	var fed := clampi(rainy_days * 100 / B.WET_DAYS_WANTED, B.DRY_HARVEST, B.WET_HARVEST)
@@ -103,7 +104,7 @@ static func _hoeing_a_day() -> int:
 func to_dict() -> Dictionary:
 	return {
 		"state": state, "days": days, "wet_days": wet_days, "hoed": hoed,
-		"size": size, "left": left, "last": last,
+		"size": size, "left": left, "last": last, "soil": soil,
 	}
 
 
@@ -115,3 +116,4 @@ func from_dict(data: Dictionary) -> void:
 	size = int(data["size"])
 	left = int(data["left"])
 	last = int(data["last"])
+	soil = int(data["soil"])

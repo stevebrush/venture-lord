@@ -102,8 +102,8 @@ func _ready() -> void:
 	)
 	_hud.overview.show_map(sim, _iso)
 	_hud.overview.place_chosen.connect(func(world: Vector2) -> void: _camera.position = world)
-	_hud.trade.agreed.connect(func(barrels: int, for_axes: int, gift: bool) -> void:
-		_stop_trading({"type": "trade", "barrels": barrels, "axes": for_axes, "gift": gift})
+	_hud.trade.agreed.connect(func(seeds: int, barrels: int, for_axes: int, gift: bool) -> void:
+		_stop_trading({"type": "trade", "seeds": seeds, "barrels": barrels, "axes": for_axes, "gift": gift})
 	)
 	_hud.trade.declined.connect(func() -> void: _stop_trading({"type": "end_visit"}))
 	_hud.report.read.connect(func() -> void:
@@ -364,7 +364,7 @@ func _start_plan(kind: String, cell: Vector2i) -> void:
 func _set_plan(plan: Plan) -> void:
 	_plan = plan
 	_hud.planning = plan != null
-	_objects.show_plan(plan)
+	_objects.show_plan(plan, plan != null and _has_drawback(plan.building))
 
 
 func _build_plan() -> void:
@@ -482,7 +482,15 @@ func _show_mouse() -> void:
 
 ## The outline for a building that could go where it is.
 func _color_for(plan: Building) -> Color:
-	return OverlayView.POOR if plan.is_damp_store() else OverlayView.GOOD
+	return OverlayView.POOR if _has_drawback(plan) else OverlayView.GOOD
+
+
+## Whether a building could go where it is, but wouldn't do as well as it might:
+## food would spoil, or corn would do badly or not grow this year.
+func _has_drawback(plan: Building) -> bool:
+	return plan.is_damp_store() or (
+		plan.is_field() and (plan.damp > 0 or not sim.grows_this_year(plan))
+	)
 
 
 func _describe(cell: Vector2i) -> String:
@@ -495,6 +503,13 @@ func _describe(cell: Vector2i) -> String:
 		if _kind == Defs.FISHING_STAGE:
 			var dock := sim.plan_building(_kind, _footprint(cell).position)
 			return "Here: %s" % Widgets.fish_state(sim.fish_left(dock))
+		if _kind == Defs.FIELD and _spot_color == OverlayView.POOR:
+			var field := sim.plan_building(_kind, _footprint(cell).position)
+			if not sim.can_plant():
+				return "Corn won't grow here until next year"
+			if not sim.grows_this_year(field):
+				return "It may be too late to plant here this year"
+			return "Marsh nearby, corn won't do as well"
 	for spot in sim.map.fish.keys().filter(sim.knows_fish):
 		if WorldMap.distance(spot, cell) < 2.0 and _tool != Hud.Tool.BUILD:
 			return "Fishing spot: %s" % Widgets.fish_state(sim.map.fish[spot] / float(B.MOST_FISH))

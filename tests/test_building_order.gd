@@ -86,15 +86,15 @@ func test_order_what_unlocks_what() -> void:
 	check(_start(sim, Defs.FIELD).contains("yet"), "a field was started before any corn was bought")
 	sim.apply_command({"type": "dev_visit"})
 	_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 10)
-	sim.apply_command({"type": "trade", "barrels": 1, "axes": 0, "gift": false})
-	check_eq(sim.corn_bought, 1, "corn bought")
-	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.CORN, "the news after buying corn")
+	sim.apply_command({"type": "trade", "seeds": 1, "barrels": 1, "axes": 0, "gift": false})
+	check_eq(sim.seed_bought, 1, "seed bought")
+	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.SEED, "the news after buying corn")
 	check_eq(_start(sim, Defs.FIELD), "", "a field once corn has been bought")
 	check(_start(sim, Defs.COTTAGE) != "", "cottages have no use yet")
 
 
 func _lend_corn(sim: Colony, barrels: int) -> void:
-	sim.apply_command({"type": "dev_stock", "good": B.Good.CORN, "count": barrels})
+	sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": barrels})
 
 
 func test_order_lumber_is_paid_up_front() -> void:

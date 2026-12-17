@@ -78,7 +78,7 @@ func setup(iso: Iso) -> void:
 
 ## Shows a building that is being planned, and the trees chosen for it. Call it
 ## again whenever the plan changes, or with null when there is none.
-func show_plan(plan: Plan) -> void:
+func show_plan(plan: Plan, has_drawback := false) -> void:
 	_plan = plan
 	_seen_revision = -1
 	if _ghost == null:
@@ -86,7 +86,7 @@ func show_plan(plan: Plan) -> void:
 	_ghost.visible = plan != null
 	if plan != null:
 		var size := plan.building.rect().size
-		_ghost.modulate = POOR_PLAN_TINT if plan.building.is_damp_store() else PLAN_TINT
+		_ghost.modulate = POOR_PLAN_TINT if has_drawback else PLAN_TINT
 		_ghost.position = _iso.front_corner(plan.building.rect())
 		_ghost.z_index = -1 if plan.building.is_field() else 0
 		match plan.building.kind:
@@ -288,7 +288,7 @@ func _building_art(sim: Colony, building: Building) -> Dictionary:
 	if building.is_field():
 		return _field_art.ground(size, building.progress())
 	if building.kind == Defs.TRADING_POST:
-		return _art.trading_post(size, building.progress(), building.amount(B.Good.CORN))
+		return _art.trading_post(size, building.progress(), building.amount(B.Good.FOOD) + building.amount(B.Good.SEED))
 	if building.kind == Defs.LUMBER_CAMP:
 		var logs := ceili(building.amount(B.Good.TIMBER) / TIMBER_PER_LOG)
 		return _art.lumber_camp(size, building.done, logs)
@@ -356,7 +356,7 @@ func _show_visitors(sim: Colony, between: float) -> void:
 		sprite.visible = near.is_about()
 		if not sprite.visible:
 			continue
-		Art.apply(sprite, _art.visitor(i, near.corn > i * 3))
+		Art.apply(sprite, _art.visitor(i, near.food + near.seed > i * 4))
 		var spot := to + PARTY[i]
 		if absf(spot.x - sprite.position.x) > 0.01:
 			sprite.flip_h = spot.x < sprite.position.x

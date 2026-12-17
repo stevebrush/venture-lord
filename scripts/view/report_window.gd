@@ -50,7 +50,7 @@ func open(sim: Colony, report: Dictionary) -> void:
 		said.append("You sent %d, and %d came home. %s." % [went, went - lost.size(), _missing(lost)])
 		said.append("There were too few of them to fight off whoever came in the night.")
 	if goal == Expedition.Goal.TOWN:
-		said.append("The smoke came from a town, with corn growing all round it. %s came out to meet them." % sim.neighbors.trader)
+		said.append("The smoke came from a native town. A man called %s came out to meet them." % sim.neighbors.trader)
 		if report["regard"] < 0:
 			said.append("%d armed strangers put the whole town on edge, and it will be remembered." % went)
 		elif report["regard"] > 0:

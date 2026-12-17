@@ -32,7 +32,9 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if locked:
+	# A list that has scrolled as far as it goes hands the wheel on. It must not
+	# move the map behind it.
+	if locked or get_viewport().gui_get_hovered_control() != null:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
