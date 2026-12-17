@@ -231,7 +231,7 @@ func _fill_rows() -> void:
 	if away > 0:
 		_summary.text += " %d more away exploring." % away
 	var who := _sim.settler_by_id(chosen)
-	_free.disabled = who == null or who.site == 0
+	_free.disabled = who == null or who.site <= 0
 	_chosen_line.text = "Click someone to find them on the map."
 	if who != null:
 		_chosen_line.text = "%s: %s" % [who.name, Widgets.person_doing(_sim, who)]

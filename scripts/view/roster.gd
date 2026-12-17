@@ -10,6 +10,7 @@ enum Filter { EVERYONE, IDLE, CARPENTERS, WOODSMEN }
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
@@ -21,10 +22,14 @@ const FILTERS := {
 }
 const LIST_SIZE := Vector2(520, 330)
 const ROW_HEIGHT := 28.0
+const BIG_CREW := 20  ## From here on, people can be added a handful at a time.
+const HANDFUL := 5
 
 var _sim: Colony
 var _building: Building
 var _picked: Array[int] = []
+var _taken: Array[int] = []  ## People who are going somewhere else already.
+var _began_with := 0
 var _filter := Filter.EVERYONE
 
 var _needs: Label
@@ -34,6 +39,7 @@ var _scroll: ScrollContainer
 var _rows: Dictionary[int, Dictionary] = {}  ## Settler id to their row.
 var _filter_buttons: Dictionary[int, Button] = {}
 var _use: Button
+var _handfuls: Array[Button] = []
 
 
 func _init() -> void:
@@ -50,6 +56,11 @@ func _init() -> void:
 		top.add_child(button)
 		_filter_buttons[filter] = button
 	top.add_child(Widgets.gap())
+	for step: int in [-HANDFUL, HANDFUL]:
+		var button := Widgets.button(("+%d" if step > 0 else "−%d") % absi(step))
+		button.pressed.connect(_change_by.bind(step))
+		top.add_child(button)
+		_handfuls.append(button)
 	var clear := Widgets.button("Untick all")
 	clear.pressed.connect(func() -> void:
 		_picked.clear()
@@ -82,10 +93,12 @@ func _init() -> void:
 	bottom.add_child(_use)
 
 
-## Opens with these people ticked.
-func open(sim: Colony, building: Building, workers: Array[int]) -> void:
+## Opens with these people ticked. Anyone in `taken` can't be chosen.
+func open(sim: Colony, building: Building, workers: Array[int], taken: Array[int] = []) -> void:
 	_sim = sim
 	_building = building
+	_taken = taken
+	_began_with = workers.size()
 	_picked = workers.duplicate()
 	_make_rows()
 	_show_only(Filter.EVERYONE)
@@ -137,7 +150,7 @@ func _add_row(settler: Settler) -> void:
 	skill.custom_minimum_size.x = 90
 	var site := _sim.building_by_id(settler.site)
 	var where := "Idle" if site == null else site.title()
-	if settler.site < 0:
+	if settler.site < 0 or _taken.has(settler.id):
 		where = "Exploring"
 	var state := Widgets.person_state(settler)
 	var doing := Widgets.label(where if state == "" else "%s, %s" % [where, state])
@@ -156,7 +169,22 @@ func _toggle(id: int) -> void:
 	_refresh()
 
 
+## Ticks the next few best people, or unticks the last few.
+func _change_by(step: int) -> void:
+	for i in absi(step):
+		if step < 0:
+			_picked.pop_back()
+			continue
+		for id in _sim.candidates(_building):
+			if not _picked.has(id) and _can_add(id):
+				_picked.append(id)
+				break
+	_refresh()
+
+
 func _can_add(id: int) -> bool:
+	if _taken.has(id):
+		return false
 	var settler := _sim.settler_by_id(id)
 	return _sim.is_free_for(settler, _building) and _picked.size() < _sim.workers_max(_building)
 
@@ -198,6 +226,11 @@ func _refresh() -> void:
 
 	var emptying := count == 0 and not _sim.workers_at(_building.id).is_empty()
 	_use.text = "Send everyone home" if emptying else "Use %s" % Widgets.people(count)
+	if count == 0 and _building.kind == Defs.PARTY and _began_with > 0:
+		emptying = true
+		_use.text = "Send nobody"
+	for button in _handfuls:
+		button.visible = most >= BIG_CREW
 	_use.disabled = not emptying and _sim.workers_problem(_building, _picked) != ""
 
 

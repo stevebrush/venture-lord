@@ -133,9 +133,11 @@ Each neighboring people has its own leader, needs and seasonal food stores — n
 
 ### 8. Exploration
 - **Exploring parties (built).** Nothing is known at first but the landing place. The player picks a direction and 10 to 40 people, who pack food, walk out of sight and are gone for days. It needs no lumber or axes, so it is work for idle people from the first day, as the orders of 1606 had it. The game stops for their report when they are back.
-- **The shore, north and south (5 days each).** Finds the fishing spots on that side. There are always some.
-- **Inland, toward the smoke (8 days).** Finds the neighbors' town. The player always knows which way it is, so luck can't cost them the corn season.
-- **How many to send.** A small party may lose one or two people; 40 are safe. But more than 20 armed strangers put the town on edge, and fewer are welcome.
+- **Quests (built).** The Explore window lists what can be seen from the landing place, as the governor sees it: "A column of smoke", "Along the coast". Each shows only the days and food it takes. Advice is there for those who ask: Captain Hale, an old soldier, and Ned Pascoe, a ship's master (both made up), hint at what a quest wants without ever giving a number. They have a word to say about the report too. The player selects a party for any of them, and Embark sends them all together. There is no calling them back.
+- **What happened comes out in the report:** what was found, who was lost, and how the number sent mattered.
+- **The shore, north and south (5 days each).** Finds fishing spots on that side.
+- **Inland, toward the smoke (8 days).** Finds the neighbors' town. The smoke is always in sight, so luck can't cost the player the corn season.
+- **How many to send (built).** Each quest wants something different. The coast wants numbers: about one fishing spot for every 6 people, the nearest first, so 10 find one or two and 30 find them all; a party can go back for the rest. The town wants judgment: 16 to 25 are respected, fewer aren't taken seriously and may be attacked, and more look like an attack. A party in trouble can lose a third of its people. Going to neighbors who hate the colony is dangerous however many go.
 - **Later:** the hills, for ore and sassafras, once there are investors to please; a wreck to salvage; a passage to the Pacific; a boat landing for longer trips. Event cards: great finds, disasters, or nobody comes back.
 
 ### 9. Weather

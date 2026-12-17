@@ -131,9 +131,9 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 		check_eq(buttons[kind].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
 			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
-	check_eq(told.call(Defs.TRADING_POST), "find the town first", "what the trading post waits for")
-	check_eq(told.call(Defs.FISHING_STAGE), "find fish first", "what the fishing stage waits for")
-	check_eq(told.call(Defs.FIELD), "buy corn first", "what the field waits for")
+	check_eq(told.call(Defs.TRADING_POST), "explore first", "what the trading post waits for")
+	check_eq(told.call(Defs.FISHING_STAGE), "explore first", "what the fishing stage waits for")
+	check_eq(told.call(Defs.FIELD), "no seed corn", "what the field waits for")
 	check(not buttons[Defs.COTTAGE].visible, "cottages are offered")
 	await _click(_button("Trading post", true))
 	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
@@ -164,15 +164,57 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	var explore := _main._hud.explore
 	check(explore.visible, "the key didn't open the window")
 	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
-	check(_button_named("Send them").disabled, "nobody can be sent")
+	check(_button_named("Embark").disabled, "nobody can embark")
 	var ticks := sim.tick_count
 	_main.set_speed(3)
 	await _frames(20)
 	check_eq(sim.tick_count, ticks, "time passed while choosing")
-	await _click(_button("Choose people"))
+
+	# The player isn't told what is out there, unless they ask.
+	var told_of := func(words: Array) -> bool:
+		return explore.find_children("*", "Label", true, false).any(func(label: Label) -> bool:
+			return label.is_visible_in_tree() and words.any(func(word: String) -> bool:
+				return label.text.to_lower().contains(word)
+			)
+		)
+	var secrets := ["fish", "town", "settlement", "trad", "danger", "alarm"]
+	check(not told_of.call(secrets), "the window gives something away")
+	var town := explore._quests[0]
+	var north := explore._quests[1]
+	await _click(_middle(town["ask"]))
+	check(told_of.call(["we know nothing of them"]), "no advice about the smoke")
+	sim.apply_command({"type": "dev_regard", "regard": 10})
+	await _frames(2)
+	check(told_of.call(["no love for us"]), "no warning about neighbors who are angry")
+	sim.apply_command({"type": "dev_regard", "regard": B.REGARD})
+	await _click(_middle(town["ask"]))
+	check(not told_of.call(secrets), "the advice is still there")
+
+	# Two parties, with nobody in both.
+	await _click(_middle(north["choose"]))
+	await _click(_button("+5"))
+	await _click(_button("+5"))
 	await _click(_button("Use 20 people"))
-	await _click(_button("Send them"))
-	check(not explore.visible and sim.parties.size() == 1, "nobody was sent")
+	check(not _button_named("Embark").disabled, "one party should be enough to embark")
+	await _click(_middle(town["choose"]))
+	for i in 7:
+		await _click(_button("+5"))
+	check(_shows_button("Use 40 people"), "more than forty can be chosen")
+	await _click(_button("−5"))
+	await _click(_button("+5"))
+	await _click(_button("Use 40 people"))
+	for id in explore._parties[0]:
+		check(not explore._parties[1].has(id), "someone is going two ways")
+	await _click(_middle(town["choose"]))  # On second thoughts, not there yet.
+	await _click(_button("Untick all"))
+	await _click(_button("Send nobody"))
+	check_eq(explore._parties.keys(), [1], "parties after standing one down")
+	await _click(_button("Embark"))
+	check(not explore.visible, "the window stayed open")
+	check_eq(sim.idle_count(), 75, "people left behind")
+	await _click(_button("Explore", true))
+	check(not north["choose"].is_visible_in_tree() and _button_named("Embark").disabled, "they can be sent twice")
+	await _key(KEY_ESCAPE)
 	_main.set_speed(0)
 	for i in 4:
 		if sim.away_count() == 0:
@@ -194,14 +236,12 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(objects._ripples.values().any(func(each: Sprite2D) -> bool: return each.visible), "the fish aren't shown")
 	check(buttons[Defs.TRADING_POST].disabled, "the trading post opened up too soon")
 
-	# The town takes another party. The last choice left is made already.
+	# The smoke takes another party.
 	await _click(_button("Explore", true))
-	for row in explore._goals._rows:
-		if row["heading"].text == "Inland":
-			await _click(_middle(row["button"]))
-	await _click(_button("Choose people"))
-	await _click(_button("Use 20 people"))
-	await _click(_button("Send them"))
+	check_eq(north["row"].visible, not sim.has_explored(1), "whether the coast is still listed")
+	await _click(_middle(town["choose"]))
+	await _click(_button("Use 10 people"))
+	await _click(_button("Embark"))
 	sim.apply_command({"type": "dev_return"})
 	await _frames(3)
 	check(report.visible and report._next.text.contains("trading post"), "a report while paused: '%s'" % report._next.text)

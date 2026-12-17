@@ -105,11 +105,20 @@ const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are 
 const TOWN_TRIP_DAYS := 8  ## There and back, with the walk out.
 const SHORE_TRIP_DAYS := 5
 const LEAST_AWAY := TICKS_PER_DAY  ## However long they took to get out of sight.
-const SAFE_PARTY := 40  ## With fewer, there is some chance of losing people.
-const MOST_LOST := 2
-const WELCOME_PARTY := 20  ## More than this, armed, puts the neighbors on edge.
-const REGARD_VISIT := 5  ## The most a small party can please them.
-const REGARD_CROWD := -15
+## The shore wants numbers: the more people, the more of it they cover and the safer
+## they are.
+const PEOPLE_PER_SPOT := 6  ## For each fishing spot found, the nearest first.
+const SAFE_ON_SHORE := 30
+const SHORE_DANGER := 1  ## Chances in a hundred, for each person short of that.
+## The town wants judgment: too few are easy prey, and too many look like an attack.
+const SAFE_IN_TOWN := 22
+const TOWN_DANGER := 3
+const HOSTILE_DANGER := 25  ## Added if the neighbors think badly of the colony.
+const HOSTILE_BELOW := 35
+const RESPECTED := Vector2i(16, 25)  ## A party of this size makes a good impression.
+const REGARD_RESPECT := 5
+const REGARD_CROWD := -15  ## The worst that too many can do. One less for each.
+const MOST_LOST := 3  ## One in this many, when a party comes to grief.
 const SHORE_WALK := 18  ## Rows along the shore before a party is out of sight.
 
 ## Food that spoils in a day, out of every 10,000 barrels: in the open, in a

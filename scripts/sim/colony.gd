@@ -51,8 +51,8 @@ const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 var rng := RandomNumberGenerator.new()
 var parties: Array[Expedition] = []  ## Setting out, or gone.
 ## What each party came back with, in order: its "goal", how many "went", the names
-## of those "lost", the fishing spots found as "fish", and how it changed what the
-## neighbors think as "regard".
+## of those "lost", the fishing spots found as "fish" and whether there is "more"
+## shore to see, and how it changed what the neighbors think as "regard".
 var reports: Array[Dictionary] = []
 var tick_count := 0
 var map := WorldMap.new()
@@ -543,12 +543,57 @@ func party_to(goal: Expedition.Goal) -> Expedition:
 	return null
 
 
+## Whether there is nothing more to find that way. A small party may not see all
+## of the shore.
 func has_explored(goal: Expedition.Goal) -> bool:
+	if Expedition.is_shore(goal):
+		return _unseen_fish(goal).is_empty()
+	return has_been(goal)
+
+
+func has_been(goal: Expedition.Goal) -> bool:
 	return reports.any(func(report: Dictionary) -> bool: return report["goal"] == goal)
+
+
+## Fishing spots that way that nobody has seen yet, the nearest first.
+func _unseen_fish(goal: Expedition.Goal) -> Array[Vector2i]:
+	var unseen: Array[Vector2i] = []
+	for spot in map.fish:
+		if (spot.y < map.landing.y) == (goal == Expedition.Goal.NORTH):
+			if not map.known_fish.has(spot):
+				unseen.append(spot)
+	unseen.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return absi(a.y - map.landing.y) < absi(b.y - map.landing.y)
+	)
+	return unseen
 
 
 func knows_fish(spot: Vector2i) -> bool:
 	return unlock_all or map.known_fish.has(spot)
+
+
+## Why these parties can't all set out together, or "" if they can. Each has a
+## "goal" and its "people".
+func embark_problem(groups: Array[Dictionary]) -> String:
+	if groups.is_empty():
+		return "Nobody has been chosen to go."
+	var food := 0
+	var going: Dictionary[int, bool] = {}
+	var goals: Dictionary[int, bool] = {}
+	for group in groups:
+		var people: Array[int] = group["people"]
+		var problem := explore_problem(group["goal"], people)
+		if problem != "":
+			return problem
+		for id in people:
+			if going.has(id):
+				return "Nobody can go two ways at once."
+			going[id] = true
+		if goals.has(group["goal"]):
+			return "Only one party can go each way."
+		goals[group["goal"]] = true
+		food += Expedition.food_for(group["goal"], people.size())
+	return "" if food <= _food_to_pack() else "There isn't enough food for them all to take."
 
 
 ## Why these people can't be sent to explore, or "" if they can.
@@ -884,7 +929,8 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "ring_bell"}  for dinner
-##   {"type": "explore", "goal": Expedition.Goal, "people": Array[int]}
+##   {"type": "explore", "parties": Array[Dictionary]}  all together or not at all,
+##       each with a "goal" (Expedition.Goal) and "people": Array[int]
 ##   {"type": "keep_seed", "on": bool}  whether cooks leave corn to plant
 ##   {"type": "set_bell", "every": int}  days between dinners, or 0 to ring by hand
 ##   {"type": "trade", "barrels": int, "axes": int, "gift": bool}  with visitors:
@@ -930,7 +976,7 @@ func apply_command(command: Dictionary) -> String:
 			bell_every = maxi(0, command["every"])
 			return ""
 		"explore":
-			return _explore(command["goal"], command["people"])
+			return _explore(command["parties"])
 		"keep_seed":
 			keeps_seed = command["on"]
 			return ""
@@ -1056,12 +1102,12 @@ func _send_workers(id: int, workers: Array[int]) -> String:
 func _free_people(people: Array[int]) -> String:
 	var freed := 0
 	for settler in settlers:
-		if settler.site != 0 and people.has(settler.id):
+		if settler.site > 0 and people.has(settler.id):
 			_send_home(settler)
 			freed += 1
 	_stop_short_handed_work()
 	revision += 1
-	return "" if freed > 0 else "They're idle already."
+	return "" if freed > 0 else "They're idle already, or off exploring."
 
 
 func _mark_trees(camp_id: int, rect: Rect2i, want_marked: bool) -> String:
@@ -1124,24 +1170,38 @@ func _dev_finish(id: int) -> String:
 # --- Exploring ---------------------------------------------------------------
 
 
-## Food is packed at once, and the party sets out on foot.
-func _explore(goal: Expedition.Goal, people: Array[int]) -> String:
-	var problem := explore_problem(goal, people)
+func _explore(groups: Array[Dictionary]) -> String:
+	var problem := embark_problem(groups)
 	if problem != "":
 		return problem
+	for group in groups:
+		_send_party_out(group["goal"], group["people"])
+	revision += 1
+	return ""
+
+
+## Food is packed at once, and the party sets out on foot.
+func _send_party_out(goal: Expedition.Goal, people: Array[int]) -> void:
 	var party := Expedition.new()
 	party.goal = goal
 	party.began = tick_count
 	party.exit = _way_out(goal)
 	party.food = Expedition.food_for(goal, people.size())
-	_dev_stock(B.Good.FOOD, -party.food)
+	var claims := _claims()
+	var wanted := party.food
+	for store in buildings:
+		if not store.is_food_store():
+			continue
+		var claimed: int = claims.stock.get(Vector2i(store.id, B.Good.FOOD), 0)
+		var taken := clampi(store.amount(B.Good.FOOD) - claimed, 0, wanted)
+		if taken > 0:
+			store.add(B.Good.FOOD, -taken)
+			wanted -= taken
 	parties.append(party)
 	for settler in settlers:
 		if people.has(settler.id):
 			_send_home(settler)
 			settler.site = party.site()
-	revision += 1
-	return ""
 
 
 ## Where a party goes out of sight: into the woods, or far along the shore.
@@ -1172,7 +1232,7 @@ func _update_parties() -> void:
 				_bring_back(party)
 			continue
 		var group := settlers.filter(func(each: Settler) -> bool: return each.site == party.site())
-		if group.is_empty():  # They were all called off.
+		if group.is_empty():  # They all died on the way out.
 			buildings[0].add(B.Good.FOOD, party.food)
 			parties.erase(party)
 		elif group.all(func(each: Settler) -> bool:
@@ -1196,8 +1256,8 @@ func _set_out(party: Expedition, group: Array[Settler]) -> void:
 func _bring_back(party: Expedition) -> void:
 	parties.erase(party)
 	var lost: Array[String] = []
-	if rng.randi_range(1, 100) <= Expedition.danger(party.goal, party.went):
-		for i in rng.randi_range(1, B.MOST_LOST):
+	if rng.randi_range(1, 100) <= Expedition.danger(party.goal, party.went, neighbors.regard):
+		for i in rng.randi_range(1, maxi(1, party.went / B.MOST_LOST)):
 			var unlucky: Settler = party.members.pop_at(rng.randi_range(0, party.members.size() - 1))
 			lost.append(unlucky.name)
 			dead.append({"name": unlucky.name, "day": day()})
@@ -1210,16 +1270,18 @@ func _bring_back(party: Expedition) -> void:
 		settlers.append(settler)
 	settlers.sort_custom(func(a: Settler, b: Settler) -> bool: return a.id < b.id)
 
-	var report := {"goal": party.goal, "went": party.went, "lost": lost, "fish": 0, "regard": 0}
+	var report := {"goal": party.goal, "went": party.went, "lost": lost, "fish": 0, "more": false, "regard": 0}
 	if party.goal == Expedition.Goal.TOWN:
 		var before := neighbors.regard
 		neighbors.regard = clampi(before + Expedition.regard_change(party.went), 0, 100)
 		report["regard"] = neighbors.regard - before
 	else:
-		for spot in map.fish:
-			if (spot.y < map.landing.y) == (party.goal == Expedition.Goal.NORTH):
-				map.known_fish[spot] = true
-				report["fish"] += 1
+		# Some days' walking goes better than others.
+		var reach := (party.went + rng.randi_range(0, B.PEOPLE_PER_SPOT / 2)) / B.PEOPLE_PER_SPOT
+		for spot in _unseen_fish(party.goal).slice(0, reach):
+			map.known_fish[spot] = true
+			report["fish"] += 1
+		report["more"] = not has_explored(party.goal)
 	reports.append(report)
 	revision += 1
 

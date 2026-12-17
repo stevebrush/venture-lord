@@ -1,5 +1,6 @@
 extends "res://scripts/view/float_window.gd"
-## For sending people to explore: where to, and who goes.
+## The quests: whatever the player can see from the landing place and could send
+## people to look into. Says nothing of what is there unless asked for advice.
 
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
@@ -10,77 +11,88 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Roster := preload("res://scripts/view/roster.gd")
-const RowGrid := preload("res://scripts/view/row_grid.gd")
 
 const WIDTH := 440.0
-const ABOUT := {
-	Expedition.Goal.TOWN: "Smoke rises over the woods inland, so somebody lives there. Finding their town is the first step to trading with them.",
-	Expedition.Goal.NORTH: "Look for good fishing along the shore, toward the top right of the map.",
-	Expedition.Goal.SOUTH: "Look for good fishing along the shore, toward the bottom left of the map.",
-}
 
 var _sim: Colony
-var _goal := Expedition.Goal.NORTH
-var _people: Array[int] = []
+var _parties: Dictionary[int, Array] = {}  ## Goal to the ids of who is to go.
+var _choosing := Expedition.Goal.TOWN  ## Whose party is being chosen.
 var _page: VBoxContainer
-var _goals: RowGrid
-var _about: Label
-var _rows: RowGrid
+var _quests: Dictionary[int, Dictionary] = {}  ## Goal to its controls.
+var _nowhere: Label
 var _problem: Label
-var _send: Button
+var _embark: Button
 var _roster: Roster
 
 
 func _init() -> void:
 	super(true, Vector2(-SIDE, TOP))
-	_title.text = "Explore"
 	_page = VBoxContainer.new()
 	_page.custom_minimum_size.x = WIDTH
 	_page.add_theme_constant_override("separation", 8)
 	body.add_child(_page)
 	_roster = Roster.new()
-	_roster.finished.connect(func(people: Array[int], chosen: bool) -> void:
-		_page.visible = true
-		if chosen:
-			_people = people
-	)
+	_roster.finished.connect(_on_people_chosen)
 	body.add_child(_roster)
 
-	_page.add_child(Widgets.section("Where to"))
-	_goals = RowGrid.new()
-	_page.add_child(_goals)
-	_about = Widgets.label()
-	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_about.custom_minimum_size.x = WIDTH
-	Widgets.tint(_about, Widgets.INK_FADED)
-	_page.add_child(_about)
-	_page.add_child(Widgets.section("Who goes"))
-	_rows = RowGrid.new()
-	_page.add_child(_rows)
+	for goal: Expedition.Goal in Widgets.GOALS:
+		_quests[goal] = _add_quest(goal)
+	_nowhere = Widgets.label("There is nowhere left to explore.")
+	_page.add_child(_nowhere)
 	_problem = Widgets.label()
 	Widgets.tint(_problem, Widgets.WAX)
 	_page.add_child(_problem)
 	var buttons := HBoxContainer.new()
 	_page.add_child(buttons)
-	_send = Widgets.button("Send them")
-	_send.custom_minimum_size.x = 120
-	_send.pressed.connect(func() -> void:
-		ordered.emit({"type": "explore", "goal": _goal, "people": _people})
+	_embark = Widgets.button("Embark")
+	_embark.custom_minimum_size.x = 120
+	_embark.pressed.connect(func() -> void:
+		ordered.emit({"type": "explore", "parties": _groups()})
 	)
-	buttons.add_child(_send)
-	var cancel := Widgets.button("Cancel")
-	cancel.custom_minimum_size.x = 100
-	cancel.pressed.connect(func() -> void: closed.emit())
-	buttons.add_child(cancel)
+	buttons.add_child(_embark)
+	var close_button := Widgets.button("Close")
+	close_button.custom_minimum_size.x = 100
+	close_button.pressed.connect(func() -> void: closed.emit())
+	buttons.add_child(close_button)
 	_page.add_child(Widgets.small("The clock is stopped while this is open."))
+
+
+## A title, what is happening with it, its buttons, and room for advice.
+func _add_quest(goal: Expedition.Goal) -> Dictionary:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	_page.add_child(column)
+	var line := HBoxContainer.new()
+	column.add_child(line)
+	var title := Widgets.label(Widgets.GOALS[goal])
+	title.add_theme_font_size_override("font_size", 17)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(title)
+	var advice := Widgets.label()
+	advice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	advice.custom_minimum_size.x = WIDTH
+	advice.visible = false
+	var ask := Widgets.button("Advice", true)
+	ask.toggled.connect(func(on: bool) -> void: advice.visible = on)
+	line.add_child(ask)
+	var choose := Widgets.button("Select party")
+	choose.pressed.connect(_open_people.bind(goal))
+	line.add_child(choose)
+	var state := Widgets.label()
+	Widgets.tint(state, Widgets.INK_FADED)
+	column.add_child(state)
+	column.add_child(advice)
+	column.add_child(HSeparator.new())
+	return {
+		"row": column, "advice": advice, "ask": ask, "choose": choose, "state": state,
+	}
 
 
 func open(sim: Colony) -> void:
 	_sim = sim
-	_people = []
-	for goal: Expedition.Goal in [Expedition.Goal.TOWN, Expedition.Goal.SOUTH, Expedition.Goal.NORTH]:
-		if _is_open(goal):
-			_goal = goal
+	_parties.clear()
+	for goal in _quests:
+		_quests[goal]["ask"].button_pressed = false
 	_roster.visible = false
 	_page.visible = true
 	visible = true
@@ -99,81 +111,79 @@ func refresh() -> void:
 	if not visible:
 		return
 	stay_on_screen()
+	_title.text = Widgets.GOALS[_choosing] if _roster.visible else "Explore"
 	if _roster.visible:
 		return
-	var rows: Array[Dictionary] = []
-	for goal: Expedition.Goal in Widgets.GOALS:
-		var row := {
-			"mark": "tick" if _sim.has_explored(goal) else "dot",
-			"heading": Widgets.GOALS[goal], "text": _state(goal),
-		}
-		if _is_open(goal):
-			row["button"] = "Chosen" if goal == _goal else "Choose"
-			row["action"] = func() -> void: _goal = goal
-		rows.append(row)
-	_goals.show_rows(rows)
-	_about.text = ABOUT[_goal] if _is_open(_goal) else "There is nowhere else to send anyone now."
-	_rows.show_rows(_party_rows())
-	_problem.text = _sim.explore_problem(_goal, _people)
-	_problem.visible = _problem.text != "" and _is_open(_goal)
-	_send.disabled = _problem.text != ""
+	var left := 0
+	for goal: Expedition.Goal in _quests:
+		var quest := _quests[goal]
+		var party := _sim.party_to(goal)
+		quest["row"].visible = not _sim.has_explored(goal)
+		left += int(quest["row"].visible)
+		quest["ask"].visible = party == null
+		quest["choose"].visible = party == null
+		quest["advice"].visible = party == null and quest["ask"].button_pressed
+		quest["advice"].text = Widgets.advice(_sim, goal)
+		quest["state"].text = _state(goal, party)
+	_nowhere.visible = left == 0
+	var problem := _sim.embark_problem(_groups())
+	_problem.text = problem
+	_problem.visible = problem != "" and not _parties.is_empty()
+	_embark.visible = left > 0
+	_embark.disabled = problem != ""
 
 
-func _is_open(goal: Expedition.Goal) -> bool:
-	return not _sim.has_explored(goal) and _sim.party_to(goal) == null
-
-
-func _state(goal: Expedition.Goal) -> String:
-	if _sim.has_explored(goal):
-		return "Explored"
-	var party := _sim.party_to(goal)
+func _state(goal: Expedition.Goal, party: Expedition) -> String:
+	var trip := "about %s there and back" % Widgets.days(Expedition.days(goal))
 	if party == null:
-		return "About %s there and back" % Widgets.days(Expedition.days(goal))
-	if not party.is_gone():
-		return "A party is setting out"
-	return "A party is there, back in %s" % Widgets.days(ceili(party.ticks_left / float(B.TICKS_PER_DAY)))
+		if not _parties.has(goal):
+			return Widgets.sentence(trip)
+		var count := _parties[goal].size()
+		return "%s with %s of food, %s" % [
+			Widgets.people(count), Widgets.barrels(Expedition.food_for(goal, count)), trip
+		]
+	if party.is_gone():
+		return "%s gone, back in %s" % [
+			Widgets.people(party.went), Widgets.days(ceili(party.ticks_left / float(B.TICKS_PER_DAY)))
+		]
+	return "%s setting out" % Widgets.people(_sim.workers_at(party.site()).size())
 
 
-func _party_rows() -> Array[Dictionary]:
-	var count := _people.size()
-	var fewest: int = Defs.DEFS[Defs.PARTY]["workers_min"]
-	var most: int = Defs.DEFS[Defs.PARTY]["workers_max"]
-	var rows: Array[Dictionary] = [{
-		"mark": "tick" if count >= fewest else "cross", "heading": "People",
-		"text": "%d chosen" % count if count > 0 else "%d–%d, with %d idle" % [fewest, most, _sim.idle_count()],
-		"button": "Choose people", "action": _open_people,
-	}]
-	if count == 0:
-		return rows
-	rows.append({
-		"mark": "dot", "heading": "Food",
-		"text": "%s to take with them" % Widgets.barrels(Expedition.food_for(_goal, count)),
-	})
-	rows.append({"mark": "dot", "heading": "Danger", "text": _danger(count)})
-	if not Expedition.is_shore(_goal):
-		rows.append({"mark": "dot", "heading": "Welcome", "text": _welcome(count)})
-	return rows
+func _groups() -> Array[Dictionary]:
+	var groups: Array[Dictionary] = []
+	for goal in _parties:
+		var people: Array[int] = []
+		people.assign(_parties[goal])
+		groups.append({"goal": goal, "people": people})
+	return groups
 
 
-func _danger(count: int) -> String:
-	var risk := Expedition.danger(_goal, count)
-	if risk == 0:
-		return "Safe, with this many"
-	return "About 1 chance in %d of losing someone" % roundi(100.0 / risk)
-
-
-func _welcome(count: int) -> String:
-	var change := Expedition.regard_change(count)
-	if change < 0:
-		return "So many armed men would alarm the town"
-	return "Few enough not to alarm the town"
-
-
-func _open_people() -> void:
+## Opens with whoever was chosen before, or the fewest who can go.
+func _open_people(goal: Expedition.Goal) -> void:
+	_choosing = goal
 	var stand_in := Building.new()
 	stand_in.kind = Defs.PARTY
-	var people := _people
-	if people.is_empty():
-		people = _sim.suggest_workers(stand_in).slice(0, B.WELCOME_PARTY)
+	var taken: Array[int] = []
+	for other in _parties:
+		if other != goal:
+			taken.append_array(_parties[other])
+	var people: Array[int] = []
+	if _parties.has(goal):
+		people.assign(_parties[goal])
+	else:
+		for id in _sim.candidates(stand_in):
+			if people.size() < stand_in.workers_min() and not taken.has(id):
+				if _sim.is_free_for(_sim.settler_by_id(id), stand_in):
+					people.append(id)
 	_page.visible = false
-	_roster.open(_sim, stand_in, people)
+	_roster.open(_sim, stand_in, people, taken)
+
+
+func _on_people_chosen(people: Array[int], chosen: bool) -> void:
+	_page.visible = true
+	if not chosen:
+		return
+	if people.is_empty():
+		_parties.erase(_choosing)
+	else:
+		_parties[_choosing] = people.duplicate()

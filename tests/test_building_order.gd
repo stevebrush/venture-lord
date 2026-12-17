@@ -40,7 +40,8 @@ func _explore(sim: Colony, goal: Expedition.Goal) -> void:
 	for settler in sim.settlers:
 		if settler.site == 0 and people.size() < 20:
 			people.append(settler.id)
-	check_eq(sim.apply_command({"type": "explore", "goal": goal, "people": people}), "", "exploring")
+	var parties: Array[Dictionary] = [{"goal": goal, "people": people}]
+	check_eq(sim.apply_command({"type": "explore", "parties": parties}), "", "exploring")
 	sim.apply_command({"type": "dev_return"})
 
 

@@ -212,12 +212,12 @@ func _show_exploring(sim: Colony) -> void:
 	for party in sim.parties:
 		if party.is_gone() and (soonest < 0 or party.ticks_left < soonest):
 			soonest = party.ticks_left
-	var note := "find fish and town"
+	var note := "send a party"
 	if soonest >= 0:
 		note = "back in %s" % Widgets.days(ceili(soonest / float(B.TICKS_PER_DAY)))
 	elif not sim.parties.is_empty():
 		note = "setting out"
-	elif sim.reports.size() == Expedition.Goal.size():
+	elif Expedition.Goal.values().all(sim.has_explored):
 		note = "all explored"
 	elif not sim.reports.is_empty():
 		note = "more to find"

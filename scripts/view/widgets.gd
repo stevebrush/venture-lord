@@ -28,9 +28,11 @@ const SKILLS := {
 }
 
 
+## What the player can see from the landing place, for each way to explore.
 const GOALS := {
-	Expedition.Goal.NORTH: "North", Expedition.Goal.SOUTH: "South",
-	Expedition.Goal.TOWN: "Inland",
+	Expedition.Goal.TOWN: "A column of smoke",
+	Expedition.Goal.NORTH: "Along the coast, northward",
+	Expedition.Goal.SOUTH: "Along the coast, southward",
 }
 
 static var _icons: Dictionary[String, Texture2D] = {}
@@ -118,11 +120,11 @@ static func is_short_of_seed(sim: Colony, field: Building) -> bool:
 static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 	match unlock:
 		Defs.Unlock.FISH:
-			return ["find fish first", "Send explorers along the shore to find fish."]
+			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.TOWN:
-			return ["find the town first", "Send explorers inland to find your neighbors' town."]
+			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.CORN:
-			return ["buy corn first", "Buy corn from your neighbors first, for seed."]
+			return ["no seed corn", "You have no corn to plant."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -134,6 +136,30 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 		sim.needs_people(site) or sim.needs_trees(site)
 		or sim.lacks_wood(site) or sim.lacks_food(site) or is_short_of_seed(sim, site)
 	)
+
+
+## Those the governor can ask. Both are made up.
+const SOLDIER := "Captain Hale, an old soldier"
+const SAILOR := "Ned Pascoe, ship's master"
+
+
+## What someone who knows about such things makes of it. They hint at what it
+## wants, and never put a number on it.
+static func advice(sim: Colony, goal: Expedition.Goal) -> String:
+	if Expedition.is_shore(goal):
+		if sim.has_been(goal):
+			return _says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager.")
+		return _says(SAILOR, "A shore like that has fish off it, if you know where to look. But it's a long stretch, sir. A few men will see the near end and no more. Send plenty of eyes.")
+	match regard(sim.neighbors.regard):
+		"cold", "angry":
+			return _says(SOLDIER, "That's a native town, and they've no love for us. Whoever goes may have to fight their way home. More men would help, but it won't be safe.")
+		"friends", "friendly":
+			return _says(SOLDIER, "That's a native town, and they think well of us. Send enough men to be taken seriously, and not so many that they reach for their bows.")
+	return _says(SOLDIER, "Smoke like that means a native town, and we know nothing of them. A handful of men could vanish in there. But march in with a whole company, and they'll take it for a war.")
+
+
+static func _says(who: String, words: String) -> String:
+	return "“%s”\n— %s" % [words, who]
 
 
 ## What the neighbors are: "cautious about you" and so on.

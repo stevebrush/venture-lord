@@ -46,15 +46,22 @@ static func food_for(where: Goal, people: int) -> int:
 	return ceili(people * days(where) * B.TICKS_PER_DAY * B.TOIL / float(B.BARREL))
 
 
-## The chance in a hundred that some of them don't come back.
-static func danger(where: Goal, people: int) -> int:
-	var risk := maxi(0, B.SAFE_PARTY - people)
-	return risk / 2 if is_shore(where) else risk
+## The chance in a hundred that some of them don't come back. `regard` is what the
+## neighbors think of the colony.
+static func danger(where: Goal, people: int, regard: int) -> int:
+	if is_shore(where):
+		return maxi(0, B.SAFE_ON_SHORE - people) * B.SHORE_DANGER
+	var risk := maxi(0, B.SAFE_IN_TOWN - people) * B.TOWN_DANGER
+	return risk + (B.HOSTILE_DANGER if regard < B.HOSTILE_BELOW else 0)
 
 
 ## What the neighbors make of this many strangers walking into their town.
 static func regard_change(people: int) -> int:
-	return clampi(B.WELCOME_PARTY - people, B.REGARD_CROWD, B.REGARD_VISIT)
+	if people < B.RESPECTED.x:
+		return 0
+	if people <= B.RESPECTED.y:
+		return B.REGARD_RESPECT
+	return maxi(B.REGARD_CROWD, B.RESPECTED.y - people)
 
 
 func to_dict() -> Dictionary:
