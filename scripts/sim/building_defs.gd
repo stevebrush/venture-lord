@@ -26,10 +26,15 @@ const CAN_BUILD: Array[String] = [
 ## FARM is the same once the harvest is in, until it is time to plant again.
 enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE, FARM }
 
+## Kinds of work that someone might not be able to stand. The first three after NONE
+## are hard labor.
+enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING }
+const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
+
 ## What has to happen before something can be built: nothing, explorers finding
-## fish or the neighbors' town, or seed corn being bought. LATER is for what has no use
+## fish or the neighbors' town, a storehouse, or seed corn being bought. LATER is for what has no use
 ## in the game yet.
-enum Unlock { NONE, FISH, TOWN, SEED, LATER }
+enum Unlock { NONE, FISH, TOWN, SEED, STOREHOUSE, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build. workers_min, workers_max:
 ## how many people can be sent to it. With fewer, building stops.
@@ -69,7 +74,7 @@ const DEFS := {
 	COOK_FIRE: {
 		"name": "Cook fire",
 		"size": Vector2i(2, 2),
-		"timber": 5,
+		"timber": 10,
 		"work": 2 * B.TICKS_PER_DAY,
 		"workers_min": 1,
 		"workers_max": 4,
@@ -143,17 +148,17 @@ const DEFS := {
 	COTTAGE: {
 		"name": "Cottage",
 		"size": Vector2i(2, 2),
-		"timber": 12,
-		"work": 60 * B.TICKS_PER_DAY,
+		"timber": 20,
+		"work": 80 * B.TICKS_PER_DAY,
 		"workers_min": 3,
-		"workers_max": 5,
+		"workers_max": 8,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [],
 		"food_capacity": 0,
 		"covered": true,
-		"unlock": Unlock.LATER,
-		"homes": 5,
+		"unlock": Unlock.STOREHOUSE,
+		"homes": 10,
 	},
 	PARTY: {
 		"name": "Exploring party",

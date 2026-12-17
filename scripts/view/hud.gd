@@ -7,9 +7,7 @@ signal look_chosen
 signal building_chosen(kind: String)
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
-signal bell_rung
-## How many days the bell should wait before ringing by itself, or 0.
-signal bell_set(every: int)
+signal rations_set(ration: B.Ration)
 signal people_toggled
 signal explore_toggled
 signal restarted
@@ -17,6 +15,7 @@ signal restarted
 enum Tool { LOOK, BUILD, MARK }
 
 const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -44,7 +43,11 @@ const FIELD_NEWS := {
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0
 const NEWS_BOTTOM := -82.0  ## Just above the toolbar, clear of the windows' titles.
-const BELL_DAYS: Array[int] = [0, 5, 7, 10, 14]  ## Choices for ringing by itself.
+const RATIONS := {
+	B.Ration.FULL: ["full", "Everyone eats as much as they need"],
+	B.Ration.SHORT: ["short", "Food lasts longer, and people grumble and slowly grow hungry"],
+	B.Ration.STARVATION: ["starvation", "Food lasts longest, but people lose heart and will die of it"],
+}
 const MAX_WORK_HEIGHT := 440.0
 const WORK_WIDTH := 236.0
 const DEV_POSITION := Vector2(282, 62)  ## Beside the list of work.
@@ -74,9 +77,8 @@ var _work_list: VBoxContainer
 var _work_rows: Dictionary[int, Dictionary] = {}  ## Building id to its controls.
 var _idle: Label
 
-var _bell: Button
-var _bell_timer: Button
-var _bell_every := 0
+var _rations: Button
+var _ration := B.Ration.FULL
 var _people_button: Button
 var _explore_button: Button
 var _news: PanelContainer
@@ -154,7 +156,7 @@ func show_state(sim: Colony) -> void:
 	]
 	_show_prices(sim)
 	_show_work(sim)
-	_show_bell(sim)
+	_show_meals(sim)
 	_show_exploring(sim)
 	_show_news(sim)
 	window.refresh(_tool == Tool.MARK)
@@ -181,26 +183,21 @@ func _show_prices(sim: Colony) -> void:
 		Widgets.tint(button, Widgets.INK if sim.lumber_problem(kind) == "" else Widgets.INK_FADED)
 
 
-## Tells the player whether ringing now would feed everyone.
-func _show_bell(sim: Colony) -> void:
+## What people are given to eat, and how long the meals that are ready would last.
+func _show_meals(sim: Colony) -> void:
 	var hungry := sim.count_hungry()
-	_people_button.text = "People\n%s" % ("%d hungry" % hungry if hungry > 0 else "all fed")
+	_people_button.text = "People\n%s" % ("%d hungry" % hungry if hungry > 0 else Widgets.mood(sim.average_morale()))
 	Widgets.tint(_people_button, Widgets.WAX if hungry > 0 else Widgets.INK)
-	_bell_every = sim.bell_every
-	_bell_timer.text = "Rings itself\nnever"
-	if _bell_every > 0:
-		var next := _bell_every - (sim.tick_count - sim.last_bell) / B.TICKS_PER_DAY
-		var when := "next in %s" % Widgets.days(next)
-		if next <= 0:
-			when = "waiting for meals" if sim.diners_left() == 0 else "ringing"
-		_bell_timer.text = "Rings every %d days\n%s" % [_bell_every, when]
-	var eating := sim.diners_left()
-	if eating > 0:
-		_bell.text = "Dinner bell\n%d still to eat" % eating
-	else:
-		_bell.text = "Dinner bell\n%d meals, %d wanted" % [sim.meals_ready(), sim.meals_wanted()]
-	_bell.disabled = sim.bell_problem() != ""
-	_bell.tooltip_text = sim.bell_problem()
+	_ration = sim.ration
+	var days := sim.days_of_meals()
+	var cooks := sim.buildings.any(func(each: Building) -> bool: return each.job() == Defs.Job.COOK)
+	var meals := "meals for %s" % Widgets.days(int(days))
+	if not cooks:
+		meals = "no cook fire"
+	elif days < 1.0:
+		meals = "no meals to spare"
+	_rations.text = "Rations: %s\n%s" % [RATIONS[_ration][0], meals]
+	_rations.tooltip_text = "%s. Click to change." % RATIONS[_ration][1]
 	_ending.visible = sim.is_lost()
 	if _ending.visible and not sim.dead.is_empty():
 		_ending_text.text = "The last of them, %s, died on %s." % [
@@ -235,16 +232,10 @@ func _show_news(sim: Colony) -> void:
 		return
 	var died: Array[String] = []
 	var lines: Array[String] = []
-	var dinner := ""  # Only the last one matters, if there were several.
 	var bad := false
 	for item: Dictionary in sim.news.slice(-fresh):
 		if item["kind"] == "death":
 			died.append(item["name"])
-		elif item["kind"] == "dinner":
-			var line := "Dinner is over. %s ate" % Widgets.people(item["fed"])
-			line += " and %d went without." % item["missed"] if item["missed"] > 0 else "."
-			dinner = line
-			bad = bad or item["missed"] > 0
 		elif item["kind"] == "traded":
 			var bought: Array[String] = []
 			if item["seed"] > 0:
@@ -271,8 +262,6 @@ func _show_news(sim: Colony) -> void:
 					Widgets.barrels(item["barrels"]) + (" is" if item["barrels"] == 1 else " are")
 				)
 			lines.append(line)
-	if dinner != "":
-		lines.append(dinner)
 	if died.size() == 1:
 		lines.append("%s has died of hunger." % died[0])
 	elif died.size() > 1:
@@ -485,18 +474,15 @@ func _make_tools(root: Control) -> void:
 		row.add_child(button)
 		_build_buttons[kind] = button
 	row.add_child(Widgets.gap())
-	_bell = Widgets.button("")
-	_bell.pressed.connect(func() -> void: bell_rung.emit())
-	_bell_timer = Widgets.button("")
-	_bell_timer.tooltip_text = "Click to change how often the bell rings without you"
-	_bell_timer.pressed.connect(func() -> void:
-		bell_set.emit(BELL_DAYS[(BELL_DAYS.find(_bell_every) + 1) % BELL_DAYS.size()])
+	_rations = Widgets.button("")
+	_rations.pressed.connect(func() -> void:
+		rations_set.emit(wrapi(_ration + 1, 0, RATIONS.size()) as B.Ration)
 	)
 	_people_button = Widgets.button("", true)
 	_people_button.pressed.connect(func() -> void: people_toggled.emit())
 	_explore_button = Widgets.button("", true)
 	_explore_button.pressed.connect(func() -> void: explore_toggled.emit())
-	for button: Button in [_explore_button, _bell, _bell_timer, _people_button]:
+	for button: Button in [_explore_button, _rations, _people_button]:
 		button.add_theme_font_size_override("font_size", 13)
 		row.add_child(button)
 

@@ -194,6 +194,7 @@ func test_trade_seed_corn() -> void:
 	var near := sim.neighbors
 	check(near.seed >= B.SEED_TO_SPARE.x and near.seed <= B.SEED_TO_SPARE.y, "they brought %d seed" % near.seed)
 	sim.copper = 1000
+	near.seed = 4
 	check(_buy_seed(sim, near.seed + 1).contains("seed corn"), "bought more seed than they have")
 	var copper := sim.copper
 	var cost: int = near.quote(sim.day(), 3, 2, 0)["copper"]

@@ -47,12 +47,22 @@ static func food_for(where: Goal, people: int) -> int:
 
 
 ## The chance in a hundred that some of them don't come back. `regard` is what the
-## neighbors think of the colony.
-static func danger(where: Goal, people: int, regard: int) -> int:
-	if is_shore(where):
-		return maxi(0, B.SAFE_ON_SHORE - people) * B.SHORE_DANGER
+## neighbors think of the colony. People in good heart look out for each other.
+static func danger(where: Goal, people: int, regard: int, morale := B.USUAL_MORALE) -> int:
 	var risk := maxi(0, B.SAFE_IN_TOWN - people) * B.TOWN_DANGER
-	return risk + (B.HOSTILE_DANGER if regard < B.HOSTILE_BELOW else 0)
+	if is_shore(where):
+		risk = maxi(0, B.SAFE_ON_SHORE - people) * B.SHORE_DANGER
+	elif regard < B.HOSTILE_BELOW:
+		risk += B.HOSTILE_DANGER
+	return risk * (100 + B.USUAL_MORALE - morale) / 100
+
+
+## What the party's morale comes to, between them.
+func morale() -> int:
+	var total := 0
+	for settler in members:
+		total += settler.morale
+	return total / maxi(1, members.size())
 
 
 ## What the neighbors make of this many strangers walking into their town.

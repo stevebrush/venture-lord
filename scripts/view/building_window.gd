@@ -152,7 +152,7 @@ func _about_text() -> String:
 		Defs.LUMBER_CAMP:
 			return "Its people fell the trees you choose and stack the lumber here."
 		Defs.COOK_FIRE:
-			return "Cooks fetch provisions and turn them into meals. Ring the dinner bell to call everyone to eat."
+			return "Cooks turn provisions into meals, and people come when they are hungry. They can eat straight from the barrels instead, but cooked food goes a good deal further."
 		Defs.FISHING_STAGE:
 			return "%d people catch about %s a week, and take it to a storehouse or the landing place. More than %d will fish this spot out in time." % [
 				def["workers_max"], Widgets.barrels(_weekly_catch(def["workers_max"])), _steady_fishers()
@@ -387,8 +387,8 @@ func _finished_rows() -> Array[Dictionary]:
 			food += ", %d of them corn" % _building.amount(B.Good.CORN)
 		match _building.job():
 			Defs.Job.COOK:
-				rows.append({"heading": "Meals", "text": "%d ready\n%d wanted by the colony now" % [
-					_building.cooked / B.MEAL, _sim.meals_wanted()
+				rows.append({"heading": "Meals", "text": "%d ready\nEnough for everyone for %s" % [
+					_building.cooked / B.MEAL, Widgets.days(int(_sim.days_of_meals()))
 				]})
 				rows.append({"heading": "To cook", "text": food})
 				if _sim.eat_seed_problem() == "":

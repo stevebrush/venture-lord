@@ -14,7 +14,8 @@ const START_DAY := 1
 ## Starting party and stores.
 const START_SETTLERS := 100
 const START_FOOD := 180  ## Barrels.
-## Loads, from the ship. Enough for a lumber camp, a cook fire and a storehouse.
+## Loads, from the ship. Enough for a lumber camp and a storehouse, or a camp, a
+## cook fire and most of a storehouse.
 const START_LUMBER := 55
 const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
@@ -51,33 +52,93 @@ const DRY_DAYS := Vector2i(4, 16)
 const RAIN_WARNING := TICKS_PER_DAY
 
 ## Food. Hunger is counted in ticks of rest: a tick of rest adds one, and a tick
-## of hard work adds TOIL. A meal is what a week of rest takes, so dinner is a
-## weekly event. At rest, 100 people get through about 2 barrels a day.
+## of hard work adds TOIL. A meal is what a week of rest takes. At rest, 100 people
+## get through about 2 barrels a day.
 const TOIL := 2
-const DINNER_DAYS := 7
-const MEAL := DINNER_DAYS * TICKS_PER_DAY
+const MEAL := 7 * TICKS_PER_DAY
 const MEALS_PER_BARREL := 7
-const SECOND_HELPING := 1.5  ## The most anyone eats at once, in weeks of food.
 const BARREL := MEAL * MEALS_PER_BARREL
+const COLD_BARREL := MEAL * 5  ## Eaten as it comes, it doesn't go as far.
 const EAT_TICKS := 20
-const BELL_EVERY := 7  ## Days between dinners, until the player changes it.
-## When it is time to ring, the bell waits up to this long for enough meals.
-const BELL_PATIENCE := 2 * TICKS_PER_DAY
-const DINNER_WAIT := 2 * TICKS_PER_DAY  ## How long people wait for the cooks.
+## People go to eat when they have used up this much since they last did: ten days
+## of rest, or five of hard work.
+const EAT_AFTER := 10 * TICKS_PER_DAY
+const THINKS_OF_FOOD := 20  ## Ticks between looking for a meal, once they want one.
+
+## What a ration gives back, as a percentage of what someone has used up. On full
+## rations they can eat more than that, to catch up.
+enum Ration { FULL, SHORT, STARVATION }
+const RATIONS := {Ration.FULL: 150, Ration.SHORT: 80, Ration.STARVATION: 50}
 
 ## Days of rest without food before someone is hungry, then starving. Hard work
 ## gets there twice as fast.
 const HUNGRY_AT := 14 * TICKS_PER_DAY
-const STARVING_AT := 28 * TICKS_PER_DAY
+const STARVING_AT := 28 * TICKS_PER_DAY  ## From here on, people work at half speed.
+const DEAD_AT := 40 * TICKS_PER_DAY
 
-## Health is counted in whole numbers, since saving rounds off decimals. One
-## point of a hundred is a day's worth of ticks, so these are points in a day.
-const HEALTH_POINT := TICKS_PER_DAY
-const HEALTH := 100 * HEALTH_POINT
-const HEALING := 2
-const HUNGRY_HARM := 1
-const STARVING_HARM := 6
-const WEAK_AT := 50 * HEALTH_POINT  ## Below this, people work at half speed.
+## Morale, out of 100. It is full unless someone has something to complain about, and
+## everything they complain about can be put right. It moves towards what the
+## complaints leave by a few points a day.
+enum Complaint {
+	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
+	HARD_LABOR, GRIEF, DEATHS,
+}
+const COMPLAINTS := {
+	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
+	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
+	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
+	Complaint.DEATHS: -3,
+}
+## Sleeping outside, by month from January. Nothing much in spring.
+const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
+const WET_FOR := 2  ## Days after it rains before those outside are dry again.
+const MEAL_REMEMBERED := 14 * TICKS_PER_DAY
+const GRIEVES_FOR := 40  ## Days, or half that with hot meals inside them.
+const DEATHS_REMEMBERED := 10  ## Days, by those who weren't their friends.
+const MOST_DEATHS := -9
+const LOSES_A_DAY := 4
+const REGAINS_A_DAY := 3
+## Added to that by a hot meal, and by good news: a harvest, or explorers safely back.
+const MEAL_CHEERS := 1
+const NEWS_CHEERS := 3
+const NEWS_REMEMBERED := 10
+
+## A complaint that costs someone less than this still counts, but they don't bother
+## to say so.
+const SPEAKS_UP := 8
+## Good things that people say. They only tell the player what is going well.
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS }
+const MEAL_ENJOYED := 3 * TICKS_PER_DAY
+const ROOF_IS_NEW := 15  ## Days.
+
+## What people are like, and how much more or less each sort minds things, as a
+## percentage. What isn't listed is 100.
+enum Demeanor { STEADY, MOODY, JOLLY, HARDY, FUSSY, PROUD }
+const DEMEANORS := {  ## How many in a hundred, near enough.
+	Demeanor.STEADY: 30, Demeanor.MOODY: 18, Demeanor.JOLLY: 18, Demeanor.HARDY: 16,
+	Demeanor.FUSSY: 12, Demeanor.PROUD: 6,
+}
+const MINDS := {
+	Demeanor.STEADY: {},
+	Demeanor.MOODY: {
+		Complaint.GRIEF: 160, Complaint.DEATHS: 200, Complaint.RAIN: 130,
+		Complaint.SHORT_RATIONS: 130, Complaint.HATED_JOB: 130,
+	},
+	Demeanor.JOLLY: {
+		Complaint.GRIEF: 60, Complaint.DEATHS: 50, Complaint.RAIN: 50, Complaint.OUTSIDE: 60,
+		Complaint.COLD_FOOD: 70, Complaint.SHORT_RATIONS: 60, Complaint.HATED_JOB: 60,
+	},
+	Demeanor.HARDY: {Complaint.OUTSIDE: 30, Complaint.RAIN: 20, Complaint.COLD_FOOD: 60},
+	Demeanor.FUSSY: {Complaint.COLD_FOOD: 180, Complaint.OUTSIDE: 130, Complaint.SHORT_RATIONS: 130},
+	Demeanor.PROUD: {Complaint.OUTSIDE: 130},  # And any kind of hard labor. See above.
+}
+const HATES_A_JOB := 20  ## People in a hundred who can't stand one kind of work.
+
+## How fast people work, as a percentage, with morale at 0. At 100 it is 100.
+const SLOWEST := 60
+const REFUSES_AT := 10  ## Below this people won't work, until they are back to
+const WORKS_AGAIN_AT := 20  ## this.
+const USUAL_MORALE := 80  ## What the odds of exploring are worked out for.
 
 ## Cooking and fishing, in ticks for one person.
 const COOK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
@@ -146,7 +207,7 @@ const GROW_DAYS := 100
 const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer.
 const PICK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
 ## Hoeing that keeps the weeds down, in people who never stop. With the walking
-## and the dinners, one person manages HOEING_PACE percent of that.
+## and the meals, one person manages HOEING_PACE percent of that.
 const FIELD_HANDS := 3
 const HOEING_PACE := 75
 const HOE_STINT := 60  ## Ticks in one part of the field before moving along.

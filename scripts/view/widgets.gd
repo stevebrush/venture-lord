@@ -129,6 +129,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.SEED:
 			return ["no seed corn", "You have no corn to plant."]
+		Defs.Unlock.STOREHOUSE:
+			return ["storehouse first", "The storehouse comes before any private house."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -203,9 +205,9 @@ static func fish_state(left: float) -> String:
 ## What someone is doing, such as "fishing" or "building the storehouse".
 static func person_doing(sim: Colony, settler: Settler) -> String:
 	if settler.meal > 0:
-		return "having dinner"
-	if settler.called:
-		return "going to dinner"
+		return "eating"
+	if settler.task == Settler.Task.EAT:
+		return "going to eat"
 	if settler.site < 0:
 		return "setting out to explore"
 	var site := sim.building_by_id(settler.site)
@@ -246,13 +248,113 @@ static func rainfall(percent: int) -> String:
 	return "less than the corn needs" if percent >= 55 else "far too little"
 
 
-## "hungry" or "weak" and so on, or "" for someone who is well.
+## What people complain of. Everyone puts it the same way, so that it is plain how
+## many there are with the same complaint.
+const COMPLAINTS := {
+	B.Complaint.HUNGRY: "I'm hungry",
+	B.Complaint.STARVING: "I'm starving",
+	B.Complaint.SHORT_RATIONS: "I never get enough to eat",
+	B.Complaint.STARVATION_RATIONS: "These rations will kill us",
+	B.Complaint.COLD_FOOD: "I don't like cold biscuits",
+	B.Complaint.OUTSIDE: "I don't like sleeping outside",
+	B.Complaint.RAIN: "I hate sleeping in the rain",
+	B.Complaint.HARD_LABOR: "This work is beneath me",
+	B.Complaint.GRIEF: "I miss a friend",
+	B.Complaint.DEATHS: "Too many of us are dying",
+}
+const PLEASURES := {
+	B.Pleasure.HOT_MEAL: "That was a good hot meal",
+	B.Pleasure.ROOF: "It's good to have a roof over my head",
+	B.Pleasure.GOOD_AT_IT: "This is the work I was made for",
+	B.Pleasure.HARVEST: "The harvest is in",
+	B.Pleasure.EXPLORERS: "The explorers came home safe",
+}
+const HATED := {
+	Defs.Work.FELLING: "I hate chopping trees", Defs.Work.BUILDING: "I hate building",
+	Defs.Work.FARMING: "I hate field work", Defs.Work.COOKING: "I hate cooking",
+	Defs.Work.FISHING: "I hate fishing",
+}
+const DEMEANORS := {
+	B.Demeanor.STEADY: "steady", B.Demeanor.MOODY: "moody", B.Demeanor.JOLLY: "jolly",
+	B.Demeanor.HARDY: "hardy", B.Demeanor.FUSSY: "fussy", B.Demeanor.PROUD: "proud",
+}
+
+
+## What morale comes to, in a word.
+static func mood(morale: int) -> String:
+	if morale >= 75:
+		return "cheerful"
+	if morale >= 55:
+		return "content"
+	return "grumbling" if morale >= 30 else "miserable"
+
+
+## Everything someone has to say: what they complain of, the worst first, and then
+## what they are glad of.
+static func thoughts(sim: Colony, settler: Settler) -> Array[String]:
+	var lines := complaints(sim, settler)
+	for pleasure in sim.pleasures(settler):
+		lines.append(PLEASURES[pleasure])
+	return lines
+
+
+## Everything someone minds enough to complain of, the worst first.
+static func complaints(sim: Colony, settler: Settler) -> Array[String]:
+	var found := sim.complaints(settler)
+	var order := found.keys().filter(func(each: B.Complaint) -> bool: return -found[each] >= B.SPEAKS_UP)
+	order.sort_custom(func(a: B.Complaint, b: B.Complaint) -> bool: return found[a] < found[b])
+	var lines: Array[String] = []
+	for complaint: B.Complaint in order:
+		lines.append(_in_words(settler, complaint))
+	return lines
+
+
+## How many people have each complaint: [how many, what]. Whatever costs the colony
+## the most morale altogether comes first, as the thing to see to.
+static func all_complaints(sim: Colony) -> Array[Array]:
+	var counts: Dictionary[String, int] = {}
+	var costs: Dictionary[String, int] = {}
+	for settler in sim.settlers:
+		var found := sim.complaints(settler)
+		for complaint in found:
+			if -found[complaint] < B.SPEAKS_UP:
+				continue
+			var line := _in_words(settler, complaint)
+			counts[line] = counts.get(line, 0) + 1
+			costs[line] = costs.get(line, 0) + found[complaint]
+	var list: Array[Array] = []
+	for line in counts:
+		list.append([counts[line], line])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return costs[a[1]] < costs[b[1]])
+	return list
+
+
+## The same for good things, the commonest first.
+static func all_pleasures(sim: Colony) -> Array[Array]:
+	var counts: Dictionary[String, int] = {}
+	for settler in sim.settlers:
+		for pleasure in sim.pleasures(settler):
+			counts[PLEASURES[pleasure]] = counts.get(PLEASURES[pleasure], 0) + 1
+	var list: Array[Array] = []
+	for line in counts:
+		list.append([counts[line], line])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	return list
+
+
+static func _in_words(settler: Settler, complaint: B.Complaint) -> String:
+	return HATED[settler.hates] if complaint == B.Complaint.HATED_JOB else COMPLAINTS[complaint]
+
+
+## "hungry" or "miserable" and so on, or "" for someone who is well.
 static func person_state(settler: Settler) -> String:
 	if settler.hunger_state() == Settler.Hunger.STARVING:
 		return "starving"
-	if settler.is_weak():
-		return "weak"
-	return "hungry" if settler.hunger_state() == Settler.Hunger.HUNGRY else ""
+	if settler.refuses:
+		return "refuses to work"
+	if settler.hunger_state() == Settler.Hunger.HUNGRY:
+		return "hungry"
+	return "miserable" if mood(settler.morale) == "miserable" else ""
 
 
 ## "1 barrel", or "2.5 barrels" while there are only a few.

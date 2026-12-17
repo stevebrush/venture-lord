@@ -111,10 +111,10 @@ func _init() -> void:
 		ordered.emit({"type": "dev_needs", "on": not _needs.button_pressed})
 	)
 	people.add_child(_needs)
-	var health := _row(column, "Health")
+	var morale := _row(column, "Morale")
 	for percent: int in [100, 40, 5]:
-		_add_button(health, "%d%%" % percent, func() -> void:
-			ordered.emit({"type": "dev_health", "percent": percent})
+		_add_button(morale, "%d%%" % percent, func() -> void:
+			ordered.emit({"type": "dev_morale", "percent": percent})
 		)
 
 	var time := _row(column, "Skip")

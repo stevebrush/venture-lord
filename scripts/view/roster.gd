@@ -141,7 +141,7 @@ func _add_row(settler: Settler) -> void:
 	line.add_theme_constant_override("separation", 10)
 	button.add_child(line)
 	if not _sim.is_free_for(settler, _building):
-		button.tooltip_text = "They have a job already. Free them first, in the People window."
+		button.tooltip_text = "They have a job already. Take them off it first, where they work."
 	var box := Widgets.picture()
 	line.add_child(box)
 	var name_label := Widgets.label(settler.name)
@@ -153,6 +153,8 @@ func _add_row(settler: Settler) -> void:
 	if settler.site < 0 or _taken.has(settler.id):
 		where = "Exploring"
 	var state := Widgets.person_state(settler)
+	if state == "" and settler.dislikes(_building.work_kind()):
+		state = "would hate it"
 	var doing := Widgets.label(where if state == "" else "%s, %s" % [where, state])
 	for part: Label in [name_label, skill, doing]:
 		line.add_child(part)

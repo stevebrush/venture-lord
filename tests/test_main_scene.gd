@@ -9,6 +9,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
 const OverlayView := preload("res://scripts/view/overlay_view.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 var _main: Main
@@ -126,7 +127,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	var buttons := _main._hud._build_buttons
 	var told := func(kind: String) -> String: return buttons[kind].text.get_slice("\n", 1)
 	check(_main._hud._stores.text.begins_with("Lumber 55 "), "the top bar says '%s'" % _main._hud._stores.text)
-	var open := {Defs.LUMBER_CAMP: "10 lumber", Defs.COOK_FIRE: "5 lumber", Defs.STOREHOUSE: "40 lumber"}
+	var open := {Defs.LUMBER_CAMP: "10 lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber"}
 	for kind in buttons:
 		check_eq(buttons[kind].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
@@ -134,7 +135,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check_eq(told.call(Defs.TRADING_POST), "explore first", "what the trading post waits for")
 	check_eq(told.call(Defs.FISHING_STAGE), "explore first", "what the fishing stage waits for")
 	check(not buttons[Defs.FIELD].visible, "corn fields are given away")
-	check(not buttons[Defs.COTTAGE].visible, "cottages are offered")
+	check_eq(told.call(Defs.COTTAGE), "storehouse first", "what the cottage waits for")
 	await _click(_button("Trading post", true))
 	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
 
@@ -513,7 +514,7 @@ func test_fishing_spots() -> void:
 	await _frames(2)
 
 
-func test_dinner_and_the_people_window() -> void:
+func test_rations_and_the_people_window() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
 	root.add_child(_main)
@@ -523,7 +524,8 @@ func test_dinner_and_the_people_window() -> void:
 	var people := _main._hud.people
 	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(8, 0))
 	await _frames(2)
-	check(_button_named("Dinner bell", true).disabled, "the bell can ring with no kitchen")
+	var rations := _main._hud._rations
+	check(rations.text.contains("no cook fire"), "the button says '%s'" % rations.text)
 
 	# A cook fire needs people and nothing else.
 	for away in range(4, 12):
@@ -544,21 +546,17 @@ func test_dinner_and_the_people_window() -> void:
 	check(fire.done, "the fire at %s isn't built, by %s" % [fire.cell, sim.work_under_way(fire)])
 	check(sim.meals_ready() > 0, "no meals after eight days, %s" % sim.work_under_way(fire))
 
-	# The bell says how many meals there are, and calls everyone.
-	check(_button_named("Dinner bell", true).text.contains("%d meals" % sim.meals_ready()), "meals on the bell")
-	await _click(_button("Dinner bell", true))
-	check_eq(sim.diners_left(), 100, "people called to dinner")
-	check_eq(_main._bell_heard, sim.last_bell, "nobody heard the bell")
-	check(_button_named("Dinner bell", true).disabled, "the bell can ring during dinner")
-	_main.skip_days(3)
+	# The button says how long the meals will last, and goes through the rations.
+	check(rations.text.contains("Rations: full"), "the button says '%s'" % rations.text)
+	var before := sim.days_of_meals()
+	for wanted: Array in [[B.Ration.SHORT, "short"], [B.Ration.STARVATION, "starvation"], [B.Ration.FULL, "full"]]:
+		await _click(_middle(rations))
+		check_eq(sim.ration, wanted[0], "the rations")
+		check(rations.text.contains(wanted[1]), "the button says '%s'" % rations.text)
+		check(sim.ration == B.Ration.FULL or sim.days_of_meals() > before, "meals last no longer on %s rations" % wanted[1])
+	_main.skip_days(6)
 	await _frames(2)
-	check(sim.dinner_fed > 80, "only %d were fed" % sim.dinner_fed)
-	check(_main._hud._news.visible and _main._hud._news_text.text.contains("Dinner is over"), "no word of dinner")
-	check_eq(sim.bell_every, 7, "days between dinners to begin with")
-	for every: int in [10, 14, 0, 5]:
-		await _click(_main._hud._bell_timer.get_global_rect().get_center())
-		check_eq(sim.bell_every, every, "days between dinners")
-	check(_main._hud._bell_timer.text.contains("Rings every 5 days"), "the button says '%s'" % _main._hud._bell_timer.text)
+	check(sim.settlers.any(func(each: Settler) -> bool: return each.since_meal < 3 * B.TICKS_PER_DAY), "nobody has eaten")
 
 	# Everyone is in the people window, and can be found from there.
 	_main.open_building(0)
@@ -586,12 +584,13 @@ func test_dinner_and_the_people_window() -> void:
 	check(not list._picked.has(cook.id), "a cook was picked for a cottage")
 	await _click(_button("Back"))
 	await _click(_button("Cancel"))
-	await _click(_button("Make idle"))
-	check_eq(cook.site, 0, "where the cook works once made idle")
-	check_eq(sim.workers_at(fire.id).size(), 3, "cooks left")
-	check(_button_named("Make idle").disabled, "someone idle can be made idle")
 	_main.open_building(fire.id)
 	await _frames(2)
+	await _click(_button("Choose workers"))
+	list._toggle(cook.id)
+	await _click(_button("Use 3 people"))
+	check_eq(cook.site, 0, "where the cook works once taken off the job")
+	check_eq(sim.workers_at(fire.id).size(), 3, "cooks left")
 	await _click(_button("Send everyone home"))
 	check_eq(sim.workers_at(fire.id).size(), 0, "cooks after sending them home")
 	check(not _shows_button("Send everyone home"), "the button is there with nobody to send")
@@ -599,12 +598,25 @@ func test_dinner_and_the_people_window() -> void:
 
 	# Hungry people show up as they get hungry, and the dead are remembered.
 	await _click(_button("Hungry"))
-	check_eq(people._rows.size(), 0, "people hungry after dinner")
+	check_eq(people._rows.size(), 0, "people hungry")
+	fire.cooked = 0
+	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
 	sim.apply_command({"type": "dev_hunger", "days": 30})
-	sim.apply_command({"type": "dev_health", "percent": 1})
+	sim.apply_command({"type": "dev_morale", "percent": 5})
 	await create_timer(0.4).timeout
 	check_eq(people._rows.size(), 100, "people hungry after a month")
-	_main.skip_days(1)
+	# Everyone says the same thing, so it can be seen how many do.
+	await _click(_button("Thoughts"))
+	var group: Button = people._list.get_child(0)
+	check_eq(group.text, "100 people:  “I'm starving”", "the worst complaint")
+	await _click(_middle(group))
+	check_eq(people._rows.size(), 100, "people with that complaint")
+	await _click(_middle(people._list.get_child(1)))
+	check(people._mood.text.contains("by nature") and people._mood.text.contains("“I'm starving.”"), "they say '%s'" % people._mood.text)
+	await _click(_button("‹ All thoughts"))
+	check(people._rows.is_empty(), "still a list of people")
+	check(root.get_visible_rect().encloses(people.get_global_rect()), "the people window runs off the screen")
+	_main.skip_days(12)
 	await _click(_button("Died"))
 	check_eq(people._list.get_child_count(), 100, "people who died")
 	check_eq(_main._objects._settlers.size(), 0, "people still drawn")

@@ -3,11 +3,9 @@ extends "res://scripts/view/float_window.gd"
 ## are faring. Click someone to find them on the map.
 
 signal person_chosen(id: int)
-## The player wants someone to stop what they are doing and be idle.
-signal person_freed(id: int)
 
-enum Filter { EVERYONE, IDLE, WORKING, HUNGRY, WEAK, DEAD }
-enum Order { NAME, TRADE, DOING, FOOD, HEALTH }
+enum Filter { EVERYONE, IDLE, WORKING, HUNGRY, THOUGHTS, DEAD }
+enum Order { NAME, TRADE, DOING, FOOD, MORALE }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -16,16 +14,17 @@ const Settler := preload("res://scripts/sim/settler.gd")
 
 const FILTERS := {
 	Filter.EVERYONE: "Everyone", Filter.IDLE: "Idle", Filter.WORKING: "Working",
-	Filter.HUNGRY: "Hungry", Filter.WEAK: "Weak", Filter.DEAD: "Died",
+	Filter.HUNGRY: "Hungry", Filter.THOUGHTS: "Thoughts", Filter.DEAD: "Died",
 }
 const COLUMNS := {
 	Order.NAME: ["Name", 168.0], Order.TRADE: ["Trade", 84.0], Order.DOING: ["Doing", 218.0],
-	Order.FOOD: ["Food", 84.0], Order.HEALTH: ["Health", 84.0],
+	Order.FOOD: ["Food", 84.0], Order.MORALE: ["Morale", 84.0],
 }
 const LIST_HEIGHT := 330.0
 const ROW_HEIGHT := 26.0
 const GAP := 10
 const SCROLL_ROOM := 20.0
+const UNHAPPY_AT := 55
 const PLACE := Vector2(SIDE, TOP)
 const REFRESH_SECONDS := 0.25
 
@@ -33,14 +32,16 @@ var chosen := -1  ## The id of whoever is pointed out on the map, or -1.
 
 var _sim: Colony
 var _filter := Filter.EVERYONE
+var _thought := ""  ## Only those who have this one, or "" for a list of them all.
 var _order := Order.NAME
 var _summary: Label
+var _headings: HBoxContainer
 var _filter_buttons: Dictionary[int, Button] = {}
 var _order_buttons: Dictionary[int, Button] = {}
 var _list: VBoxContainer
 var _nobody: Label
 var _chosen_line: Label
-var _free: Button
+var _mood: Label  ## How whoever is chosen feels, and why.
 var _rows: Dictionary[int, Dictionary] = {}  ## Settler id to their row.
 var _listed := ""  ## What the rows were last made for.
 var _wait := 0.0
@@ -57,12 +58,14 @@ func _init() -> void:
 		var button := Widgets.button(FILTERS[filter], true)
 		button.pressed.connect(func() -> void:
 			_filter = filter as Filter
+			_thought = ""
 			_make_rows()
 		)
 		tabs.add_child(button)
 		_filter_buttons[filter] = button
 
 	var headings := HBoxContainer.new()
+	_headings = headings
 	headings.add_theme_constant_override("separation", GAP)
 	body.add_child(headings)
 	var width := 0.0
@@ -96,13 +99,11 @@ func _init() -> void:
 	_chosen_line = Widgets.label()
 	_chosen_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_chosen_line)
-	_free = Widgets.button("Make idle")
-	_free.tooltip_text = "Takes them off their job, so they can be given another"
-	_free.pressed.connect(func() -> void:
-		person_freed.emit(chosen)
-		_wait = 0.0
-	)
-	bottom.add_child(_free)
+	_mood = Widgets.label()
+	_mood.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mood.custom_minimum_size = Vector2(width, 42.0)  # Two lines, so the window keeps its size.
+	Widgets.tint(_mood, Widgets.INK_FADED)
+	body.add_child(_mood)
 
 
 func open(sim: Colony) -> void:
@@ -132,7 +133,15 @@ func _who() -> String:
 	for settler in _sim.settlers:
 		if _passes(settler):
 			ids.append(settler.id)
-	return "%d %d %s" % [_filter, _sim.dead.size() if _filter == Filter.DEAD else 0, ids]
+	var groups: Array = []
+	if _is_grouped():
+		groups = [Widgets.all_complaints(_sim), Widgets.all_pleasures(_sim)]
+	return "%s %d %d %s" % [groups, _filter, _sim.dead.size() if _filter == Filter.DEAD else 0, ids]
+
+
+## Whether the list is of thoughts and not of people.
+func _is_grouped() -> bool:
+	return _filter == Filter.THOUGHTS and _thought == ""
 
 
 func _passes(settler: Settler) -> bool:
@@ -143,8 +152,8 @@ func _passes(settler: Settler) -> bool:
 			return settler.site != 0
 		Filter.HUNGRY:
 			return settler.hunger_state() != Settler.Hunger.FED
-		Filter.WEAK:
-			return settler.is_weak()
+		Filter.THOUGHTS:
+			return _thought != "" and Widgets.thoughts(_sim, settler).has(_thought)
 		Filter.DEAD:
 			return false
 	return true
@@ -161,7 +170,20 @@ func _make_rows() -> void:
 	if _filter == Filter.DEAD:
 		for who in _sim.dead:
 			_list.add_child(Widgets.label("%s died on %s" % [who["name"], Calendar.text(who["day"])]))
+	elif _is_grouped():
+		for group in Widgets.all_complaints(_sim):
+			_list.add_child(_thought_row(group[0], group[1], Widgets.WAX))
+		for group in Widgets.all_pleasures(_sim):
+			_list.add_child(_thought_row(group[0], group[1], Widgets.LEAF))
 	else:
+		if _thought != "":
+			var back := Widgets.button("‹ All thoughts")
+			back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			back.pressed.connect(func() -> void:
+				_thought = ""
+				_make_rows()
+			)
+			_list.add_child(back)
 		var order := []
 		for settler in _sim.settlers:
 			if _passes(settler):
@@ -170,6 +192,7 @@ func _make_rows() -> void:
 		for entry: Array in order:
 			_rows[entry[2]] = _add_row(entry[2])
 	_nobody.visible = _list.get_child_count() == 0
+	_nobody.text = "Nobody has much to say." if _is_grouped() else "Nobody."
 	_fill_rows()
 
 
@@ -181,9 +204,23 @@ func _rank(settler: Settler) -> Variant:
 			return settler.site
 		Order.FOOD:
 			return -settler.hunger
-		Order.HEALTH:
-			return settler.health
+		Order.MORALE:
+			return settler.morale
 	return 0
+
+
+## Click one to see who they are.
+func _thought_row(count: int, what: String, color: Color) -> Button:
+	var button := Widgets.button("%s:  “%s”" % [Widgets.people(count), what])
+	button.theme_type_variation = "RowButton"
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size.y = ROW_HEIGHT
+	Widgets.tint(button, color)
+	button.pressed.connect(func() -> void:
+		_thought = what
+		_make_rows()
+	)
+	return button
 
 
 func _add_row(id: int) -> Dictionary:
@@ -205,7 +242,7 @@ func _add_row(id: int) -> Dictionary:
 	var parts := {"button": button}
 	for column: int in COLUMNS:
 		var part: Control
-		if column == Order.FOOD or column == Order.HEALTH:
+		if column == Order.FOOD or column == Order.MORALE:
 			part = Widgets.bar()
 		else:
 			part = Widgets.label()
@@ -219,22 +256,33 @@ func _add_row(id: int) -> Dictionary:
 
 
 func _fill_rows() -> void:
-	var weak := 0
+	var unhappy := 0
 	for settler in _sim.settlers:
-		weak += int(settler.is_weak())
+		unhappy += int(settler.morale < UNHAPPY_AT)
 	var away := _sim.away_count()
-	_summary.text = "%s: %d idle, %d at work. %d hungry, %d weak, %d housed. %d died." % [
+	_summary.text = "%s: %d idle, %d at work. %d hungry, %d unhappy, %d housed. %d died." % [
 		Widgets.people(_sim.settlers.size()), _sim.idle_count(),
-		_sim.settlers.size() - _sim.idle_count(), _sim.count_hungry(), weak,
-		mini(_sim.homes(), _sim.settlers.size()), _sim.dead.size(),
+		_sim.settlers.size() - _sim.idle_count(), _sim.count_hungry(), unhappy,
+		_sim.housed(), _sim.dead.size(),
 	]
 	if away > 0:
 		_summary.text += " %d more away exploring." % away
 	var who := _sim.settler_by_id(chosen)
-	_free.disabled = who == null or who.site <= 0
+	_headings.modulate.a = 0.0 if _is_grouped() else 1.0  # Keeps its room.
 	_chosen_line.text = "Click someone to find them on the map."
+	if _is_grouped():
+		_chosen_line.text = "Complaints come first, the worst for morale at the top. Click one to see who says it."
+	_mood.text = ""
 	if who != null:
 		_chosen_line.text = "%s: %s" % [who.name, Widgets.person_doing(_sim, who)]
+		var says: Array[String] = []
+		for line in Widgets.thoughts(_sim, who):
+			if line == Widgets.COMPLAINTS[B.Complaint.GRIEF]:
+				line = "I miss %s" % who.mourns
+			says.append("“%s.”" % line)
+		_mood.text = "%s by nature, and %s. %s" % [
+			Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale), " ".join(says)
+		]
 	for id in _rows:
 		var settler := _sim.settler_by_id(id)
 		var parts := _rows[id]
@@ -242,9 +290,8 @@ func _fill_rows() -> void:
 		parts[Order.NAME].text = settler.name
 		parts[Order.TRADE].text = Widgets.SKILLS[settler.skill].capitalize()
 		parts[Order.DOING].text = Widgets.sentence(Widgets.person_doing(_sim, settler))
-		var full := 1.0 - settler.hunger / float(B.STARVING_AT)
+		var full := 1.0 - settler.hunger / float(B.DEAD_AT)
 		Widgets.fill_bar(parts[Order.FOOD], full, settler.hunger_state())
-		var health := settler.health_percent()
-		Widgets.fill_bar(
-			parts[Order.HEALTH], health / 100.0, 2 if health < 50 else (1 if health < 80 else 0)
-		)
+		Widgets.fill_bar(parts[Order.MORALE], settler.morale / 100.0, (
+			2 if settler.morale < B.WORKS_AGAIN_AT else (1 if settler.morale < UNHAPPY_AT else 0)
+		))

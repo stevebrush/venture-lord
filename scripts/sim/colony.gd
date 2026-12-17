@@ -15,10 +15,13 @@ extends RefCounted
 ## place until people are sent there to move it to a storehouse. People at a corn
 ## field see it through from digging to harvest, and then they are free.
 ##
+## Morale sets how fast people work. complaints() says what is wrong, if anything.
+##
 ## Parties can be sent to explore. While they are gone they aren't in `settlers`.
 ##
-## When the dinner bell rings, everyone leaves what they are doing, walks to a
-## kitchen, eats, and goes back to it.
+## People go to a kitchen when they are hungry, eat what the rations allow, and go
+## back to what they were doing. If no meals are to be had, they eat cold food from
+## the stores, which uses it up faster.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -68,20 +71,21 @@ var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
 var barrels_cooked := 0
+var barrels_eaten_cold := 0
 var barrels_spoiled := 0
 var food_bought := 0
 var seed_bought := 0
 var corn_grown := 0
 var loads_burned := 0
 
-var last_bell := 0  ## The tick the dinner bell last rang.
-var bell_every := B.BELL_EVERY  ## Days between dinners, or 0 to ring by hand.
-var dinner_fed := 0  ## How many have eaten at this dinner, and gone without.
-var dinner_missed := 0
+var ration := B.Ration.FULL
+var deaths_lately: Array[int] = []  ## The days of them.
+var last_harvest := -100  ## The day of it.
+var last_safe_return := -100  ## The same, of explorers who lost nobody.
+var last_rain := -100  ## The last day it rained.
 var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ## What has happened lately, for the player to be told. Each has a "kind":
 ##   "death" with a "name"
-##   "dinner" with how many were "fed" and "missed"
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "food" and "seed"
 ##   "unlocked", more to build, and "by" what (Defs.Unlock)
@@ -139,9 +143,43 @@ func setup(seed_value: int) -> void:
 				settler.skill = skill as B.Skill
 				left -= 1
 	weather.setup(rng)
-	for settler in settlers:  # They ate well on the way in, some later than others.
-		settler.hunger = rng.randi_range(0, 2 * B.TICKS_PER_DAY)
+	for settler in settlers:  # Their last meals were on different days.
+		settler.hunger = rng.randi_range(0, B.MEAL)
+		settler.burned = settler.hunger
+		settler.since_meal = settler.hunger
+	_make_characters()
 	_stock_the_shore()
+
+
+## Gives everyone a demeanor, a couple of friends, and some a job they hate.
+func _make_characters() -> void:
+	var order := range(settlers.size())
+	for i in range(order.size() - 1, 0, -1):
+		var other := rng.randi_range(0, i)
+		var kept: int = order[i]
+		order[i] = order[other]
+		order[other] = kept
+	for i in order.size():
+		var settler := settlers[order[i]]
+		var first := mini(i / 3, order.size() / 3 - 1) * 3  # Threes, and maybe a four.
+		for j in range(first, mini(first + 3, order.size()) if first + 6 <= order.size() else order.size()):
+			if j != i:
+				settler.friends.append(order[j])
+		var roll := rng.randi_range(0, 99)
+		for demeanor: B.Demeanor in B.DEMEANORS:
+			roll -= B.DEMEANORS[demeanor]
+			if roll < 0:
+				settler.demeanor = demeanor
+				break
+		if rng.randi_range(0, 99) < B.HATES_A_JOB:
+			settler.hates = rng.randi_range(1, Defs.Work.size() - 1) as Defs.Work
+			var skilled := Defs.Work.NONE
+			if settler.skill == B.Skill.WOODSMAN:
+				skilled = Defs.Work.FELLING
+			elif settler.skill == B.Skill.CARPENTER:
+				skilled = Defs.Work.BUILDING
+			if settler.hates == skilled:  # Nobody hates what they are good at.
+				settler.hates = Defs.Work.NONE
 
 
 func tick() -> void:
@@ -151,10 +189,11 @@ func tick() -> void:
 		map.breed_fish()
 		neighbors.new_day(day(), weather.raining)
 		_new_farm_day()
+		_house_people()
+	if weather.raining:
+		last_rain = day()
 	_update_neighbors()
 	_update_parties()
-	if _is_bell_due():
-		_ring_bell()
 	for settler in settlers:
 		_update(settler)
 	if needs_off:
@@ -163,7 +202,9 @@ func tick() -> void:
 		_spoil(building)
 	for settler: Settler in settlers.duplicate():
 		settler.live()
-		if settler.health <= 0:
+		if (tick_count + settler.id) % B.TICKS_PER_DAY == 0:
+			_update_morale(settler)
+		if settler.is_dead():
 			_die(settler)
 
 
@@ -223,8 +264,8 @@ func workers_at(building_id: int) -> Array[int]:
 func work_under_way(building: Building) -> Dictionary:
 	var counts := {
 		"building": 0, "digging": 0, "felling trees": 0, "cooking": 0, "fishing": 0,
-		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "at dinner": 0,
-		"waiting": 0,
+		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "eating": 0,
+		"waiting": 0, "refusing to work": 0,
 	}
 	for settler in settlers:
 		if settler.site != building.id:
@@ -243,9 +284,9 @@ func work_under_way(building: Building) -> Dictionary:
 			Settler.Task.HAUL:
 				counts["carrying"] += 1
 			Settler.Task.EAT:
-				counts["at dinner"] += 1
+				counts["eating"] += 1
 			_:
-				counts["waiting"] += 1
+				counts["refusing to work" if settler.refuses else "waiting"] += 1
 	return counts
 
 
@@ -369,7 +410,7 @@ func needs_people(building: Building) -> bool:
 ## Everyone, with those the player is likeliest to want for a building first:
 ## the people there now, then the idle, then those busy elsewhere. Within each,
 ## the right skill comes first, then people skilled at something else, then
-## anyone too weak to work well.
+## anyone who can't stand this kind of work, and anyone starving.
 func candidates(building: Building) -> Array[int]:
 	var right: B.Skill = building.def()["skill"]
 	var order := []
@@ -380,8 +421,10 @@ func candidates(building: Building) -> Array[int]:
 		var fit := 1 if settler.skill == B.Skill.NONE else 2
 		if settler.skill == right:
 			fit = 0
-		if settler.is_weak():
+		if settler.dislikes(building.work_kind()):
 			fit += 3
+		if settler.is_starving():
+			fit += 6
 		order.append([place, fit, settler.name, settler.id])
 	order.sort()
 	var ids: Array[int] = []
@@ -396,7 +439,13 @@ func suggest_workers(building: Building) -> Array[int]:
 	var free := candidates(building).filter(func(id: int) -> bool:
 		return is_free_for(settler_by_id(id), building)
 	)
-	return free.slice(0, workers_max(building))
+	var willing := free.filter(func(id: int) -> bool:
+		return not settler_by_id(id).dislikes(building.work_kind())
+	)
+	# Those who would hate it only go if there is nobody else.
+	if willing.size() < building.workers_min():
+		willing = free.slice(0, building.workers_min())
+	return willing.slice(0, workers_max(building))
 
 
 ## Days of building left if this many people without the skill did it.
@@ -410,7 +459,7 @@ func days_to_build(building: Building, workers: Array[int]) -> float:
 	var rate := 0.0
 	for settler in settlers:
 		if workers.has(settler.id):
-			rate += settler.build_rate() * (0.5 if settler.is_weak() else 1.0)
+			rate += settler.build_rate() * _pace(settler) / 100.0
 	if rate == 0.0:
 		return -1.0
 	return days_for(building, rate)
@@ -428,15 +477,12 @@ func food_to_build(building: Building, workers: Array[int]) -> float:
 ## How many more days the colony's food would last if everyone went on as they
 ## are and nothing spoiled.
 func days_of_food() -> float:
-	var daily := 0.0
-	for settler in settlers:
-		daily += settler.effort() * B.TICKS_PER_DAY
-	if daily == 0.0:
-		return 0.0
-	var food := total_food() * B.BARREL
+	var cooks := buildings.any(func(each: Building) -> bool: return each.job() == Defs.Job.COOK)
+	var food := total_food() * (B.BARREL if cooks else B.COLD_BARREL)
 	for building in buildings:
-		food += building.cooked
-	return food / daily
+		food += building.cooked + building.opened
+	var daily := _eaten_a_day()
+	return food / daily if daily > 0.0 else 0.0
 
 
 ## Barrels of everything that can be eaten, in store or being carried.
@@ -447,6 +493,88 @@ func total_food() -> int:
 	return total
 
 
+## Everything someone has to complain about, as a Complaint and the points it costs
+## them. Each is something the player can put right.
+func complaints(settler: Settler) -> Dictionary[B.Complaint, int]:
+	var found: Dictionary[B.Complaint, int] = {}
+	var add := func(complaint: B.Complaint, points: int) -> void:
+		var minds: Dictionary = B.MINDS[settler.demeanor]
+		points = points * int(minds.get(complaint, 100)) / 100
+		if points < 0:
+			found[complaint] = points
+	match settler.hunger_state():
+		Settler.Hunger.HUNGRY:
+			add.call(B.Complaint.HUNGRY, B.COMPLAINTS[B.Complaint.HUNGRY])
+		Settler.Hunger.STARVING:
+			add.call(B.Complaint.STARVING, B.COMPLAINTS[B.Complaint.STARVING])
+	match ration:
+		B.Ration.SHORT:
+			add.call(B.Complaint.SHORT_RATIONS, B.COMPLAINTS[B.Complaint.SHORT_RATIONS])
+		B.Ration.STARVATION:
+			add.call(B.Complaint.STARVATION_RATIONS, B.COMPLAINTS[B.Complaint.STARVATION_RATIONS])
+	if settler.last_meal == Settler.Meal.COLD and settler.since_meal < B.MEAL_REMEMBERED:
+		add.call(B.Complaint.COLD_FOOD, B.COMPLAINTS[B.Complaint.COLD_FOOD])
+	if settler.home == 0:
+		add.call(B.Complaint.OUTSIDE, B.OUTSIDE[int(Calendar.date(day())["month"]) - 1])
+		if day() - last_rain < B.WET_FOR:
+			add.call(B.Complaint.RAIN, B.COMPLAINTS[B.Complaint.RAIN])
+	var site := building_by_id(settler.site)
+	if site != null and settler.dislikes(site.work_kind()):
+		var hated := B.Complaint.HATED_JOB
+		if settler.hates != site.work_kind():
+			hated = B.Complaint.HARD_LABOR
+		add.call(hated, B.COMPLAINTS[hated])
+	if settler.grief > 0:
+		add.call(B.Complaint.GRIEF, B.COMPLAINTS[B.Complaint.GRIEF] * settler.grief / B.GRIEVES_FOR)
+	var deaths := deaths_lately.filter(func(when: int) -> bool: return day() - when < B.DEATHS_REMEMBERED).size()
+	if deaths > 1:
+		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
+	return found
+
+
+## The good things someone has to say just now. They are worth nothing in
+## themselves, but show that what the player did has worked.
+func pleasures(settler: Settler) -> Array[B.Pleasure]:
+	var found: Array[B.Pleasure] = []
+	if settler.last_meal == Settler.Meal.HOT and settler.since_meal < B.MEAL_ENJOYED:
+		found.append(B.Pleasure.HOT_MEAL)
+	if settler.home != 0:
+		# When it is new, or when they would be miserable without it.
+		var month: int = Calendar.date(day())["month"]
+		var is_bad_out := weather.raining or -B.OUTSIDE[month - 1] >= B.SPEAKS_UP
+		if is_bad_out or day() - settler.moved_in < B.ROOF_IS_NEW:
+			found.append(B.Pleasure.ROOF)
+	var site := building_by_id(settler.site)
+	if site != null and settler.is_good_at(site.work_kind()):
+		found.append(B.Pleasure.GOOD_AT_IT)
+	if day() - last_harvest < B.NEWS_REMEMBERED:
+		found.append(B.Pleasure.HARVEST)
+	if day() - last_safe_return < B.NEWS_REMEMBERED:
+		found.append(B.Pleasure.EXPLORERS)
+	return found
+
+
+## What someone's morale is heading for.
+func morale_ahead(settler: Settler) -> int:
+	var total := 100
+	var found := complaints(settler)
+	for complaint in found:
+		total += found[complaint]
+	return clampi(total, 0, 100)
+
+
+func average_morale() -> int:
+	var total := 0
+	for settler in settlers:
+		total += settler.morale
+	return total / maxi(1, settlers.size())
+
+
+## How fast someone works, as a percentage.
+func _pace(settler: Settler) -> int:
+	return 100 if needs_off else settler.pace()
+
+
 ## Whole meals ready to eat, in all the kitchens.
 func meals_ready() -> int:
 	var total := 0
@@ -455,19 +583,21 @@ func meals_ready() -> int:
 	return total / B.MEAL
 
 
-## Meals it would take to feed everyone now.
-func meals_wanted() -> int:
-	var total := 0
-	for settler in settlers:
-		total += settler.appetite()
-	return ceili(total / float(B.MEAL))
+## How many days the meals that are ready would feed everyone.
+func days_of_meals() -> float:
+	var cooked := 0
+	for building in buildings:
+		cooked += building.cooked
+	var daily := _eaten_a_day()
+	return cooked / daily if daily > 0.0 else 0.0
 
 
-func diners_left() -> int:
-	var count := 0
+## What everyone eats in a day on these rations, if they go on as they are.
+func _eaten_a_day() -> float:
+	var daily := 0.0
 	for settler in settlers:
-		count += int(settler.called)
-	return count
+		daily += settler.effort() * B.TICKS_PER_DAY
+	return daily * mini(100, B.RATIONS[ration]) / 100.0
 
 
 func count_hungry() -> int:
@@ -475,17 +605,6 @@ func count_hungry() -> int:
 	for settler in settlers:
 		count += int(settler.hunger_state() != Settler.Hunger.FED)
 	return count
-
-
-## Why the dinner bell can't be rung, or "" if it can.
-func bell_problem() -> String:
-	if not buildings.any(func(each: Building) -> bool: return each.job() == Defs.Job.COOK):
-		return "Build a cook fire first."
-	if diners_left() > 0:
-		return "Dinner is already being served."
-	if meals_ready() == 0:
-		return "No meals are ready yet."
-	return ""
 
 
 ## Whether a kitchen has run out of firewood, and nobody is bringing more.
@@ -783,6 +902,10 @@ func waits_for(kind: String) -> Defs.Unlock:
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.TOWN and has_explored(Expedition.Goal.TOWN):
 		return Defs.Unlock.NONE
+	if unlock == Defs.Unlock.STOREHOUSE and buildings.any(func(each: Building) -> bool:
+		return each.done and each.kind == Defs.STOREHOUSE
+	):
+		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.SEED and seed_bought > 0:
 		return Defs.Unlock.NONE
 	return unlock
@@ -935,11 +1058,10 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##       out of those who are there already and the idle
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
-##   {"type": "ring_bell"}  for dinner
+##   {"type": "set_rations", "ration": B.Ration}
 ##   {"type": "explore", "parties": Array[Dictionary]}  all together or not at all,
 ##       each with a "goal" (Expedition.Goal) and "people": Array[int]
 ##   {"type": "eat_seed"}  once there is nothing else
-##   {"type": "set_bell", "every": int}  days between dinners, or 0 to ring by hand
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
 ##       with visitors: seed corn and food for copper, axes for more food, and a
 ##       gift of copper
@@ -958,7 +1080,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
 ##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
-##   {"type": "dev_health", "percent": int}  for everyone
+##   {"type": "dev_morale", "percent": int}  for everyone, for now
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 func apply_command(command: Dictionary) -> String:
@@ -975,13 +1097,8 @@ func apply_command(command: Dictionary) -> String:
 			return _free_people(command["people"])
 		"mark_trees":
 			return _mark_trees(command["camp"], command["rect"], command["marked"])
-		"ring_bell":
-			var problem := bell_problem()
-			if problem == "":
-				_ring_bell()
-			return problem
-		"set_bell":
-			bell_every = maxi(0, command["every"])
+		"set_rations":
+			ration = command["ration"]
 			return ""
 		"explore":
 			return _explore(command["parties"])
@@ -1024,9 +1141,9 @@ func apply_command(command: Dictionary) -> String:
 				settler.burned = settler.hunger
 				settler.since_meal = settler.hunger
 			return ""
-		"dev_health":
+		"dev_morale":
 			for settler in settlers:
-				settler.health = int(command["percent"]) * B.HEALTH_POINT
+				settler.morale = clampi(command["percent"], 0, 100)
 			return ""
 		"dev_fish":
 			for spot in map.fish:
@@ -1254,7 +1371,6 @@ func _set_out(party: Expedition, group: Array[Settler]) -> void:
 	party.ticks_left = maxi(B.LEAST_AWAY, due - tick_count)
 	for settler in group:
 		settler.clear_task()
-		settler.called = false
 		party.members.append(settler)
 		settlers.erase(settler)
 	revision += 1
@@ -1262,11 +1378,14 @@ func _set_out(party: Expedition, group: Array[Settler]) -> void:
 
 func _bring_back(party: Expedition) -> void:
 	parties.erase(party)
+	var spirits := party.morale()
 	var lost: Array[String] = []
-	if rng.randi_range(1, 100) <= Expedition.danger(party.goal, party.went, neighbors.regard):
+	var taken: Array[Settler] = []
+	if rng.randi_range(1, 100) <= Expedition.danger(party.goal, party.went, neighbors.regard, spirits):
 		for i in rng.randi_range(1, maxi(1, party.went / B.MOST_LOST)):
 			var unlucky: Settler = party.members.pop_at(rng.randi_range(0, party.members.size() - 1))
 			lost.append(unlucky.name)
+			taken.append(unlucky)
 			dead.append({"name": unlucky.name, "day": day()})
 	var at := party.exit
 	if not map.is_walkable(at):
@@ -1276,6 +1395,8 @@ func _bring_back(party: Expedition) -> void:
 		settler.site = 0
 		settlers.append(settler)
 	settlers.sort_custom(func(a: Settler, b: Settler) -> bool: return a.id < b.id)
+	for settler in taken:
+		_mourn(settler)
 
 	var report := {"goal": party.goal, "went": party.went, "lost": lost, "fish": 0, "more": false, "regard": 0}
 	if party.goal == Expedition.Goal.TOWN:
@@ -1284,12 +1405,16 @@ func _bring_back(party: Expedition) -> void:
 		report["regard"] = neighbors.regard - before
 	else:
 		# Some days' walking goes better than others.
-		var reach := (party.went + rng.randi_range(0, B.PEOPLE_PER_SPOT / 2)) / B.PEOPLE_PER_SPOT
+		# People in low spirits don't go as far.
+		var eager := party.went * mini(100, 60 + spirits / 2) / 100
+		var reach := maxi(1, (eager + rng.randi_range(0, B.PEOPLE_PER_SPOT / 2)) / B.PEOPLE_PER_SPOT)
 		for spot in _unseen_fish(party.goal).slice(0, reach):
 			map.known_fish[spot] = true
 			report["fish"] += 1
 		report["more"] = not has_explored(party.goal)
 	reports.append(report)
+	if lost.is_empty():
+		last_safe_return = day()
 	revision += 1
 
 
@@ -1524,6 +1649,7 @@ func _farm(settler: Settler) -> void:
 				corn_grown += 1
 				if crop.pick():
 					_tell({"kind": "harvest", "name": field.title(), "corn": crop.last})
+					last_harvest = day()
 					_stop_farming(field)
 				settler.clear_task()
 				return
@@ -1634,80 +1760,88 @@ func _is_by_the_water(rect: Rect2i) -> bool:
 	return false
 
 
-## Whether the bell should ring by itself now. It holds off for a while if there
-## aren't enough meals to go round.
-func _is_bell_due() -> bool:
-	var late := tick_count - last_bell - bell_every * B.TICKS_PER_DAY
-	if bell_every == 0 or late < 0 or bell_problem() != "":
+## Whether someone could stop for a meal now. Whoever is carrying something, or on
+## the way to fetch it, sees to that first.
+func _can_stop_to_eat(settler: Settler) -> bool:
+	if not settler.wants_meal() or settler.site < 0 or settler.carrying != B.Good.NONE:
 		return false
-	return late >= B.BELL_PATIENCE or meals_ready() >= meals_wanted()
+	return settler.task not in [Settler.Task.EAT, Settler.Task.HAUL, Settler.Task.LEAVE]
 
 
-## Calls everyone to dinner. Anyone carrying something delivers it first.
-func _ring_bell() -> void:
-	last_bell = tick_count
-	dinner_fed = 0
-	dinner_missed = 0
-	for settler in settlers:
-		settler.called = true
-		if settler.carrying == B.Good.NONE:
-			settler.clear_task()
-
-
-func _go_to_dinner(settler: Settler) -> void:
+## Sets off for the closest kitchen with a meal to spare, or else for cold food.
+## Returns false if there is neither, and then they go on with whatever they were doing.
+func _go_to_eat(settler: Settler) -> bool:
 	var kitchen := _kitchen_for(settler)
 	if kitchen == null:
-		_wait_for_dinner(settler)
-		return
+		kitchen = _cold_store_for(settler)
+	if kitchen == null:
+		return false
 	settler.clear_task()
 	settler.task = Settler.Task.EAT
 	settler.to_id = kitchen.id
-	_set_off(settler)
+	return _set_off(settler)
 
 
-## With no meals ready, people wait by a kitchen that still has food to cook,
-## while its cooks get on with it. If there isn't one, or it takes too long, they
-## go without.
-func _wait_for_dinner(settler: Settler) -> void:
-	var site := building_by_id(settler.site)
-	if site != null and site.job() == Defs.Job.COOK:
-		if _find_kitchen_work(settler, _claims(), site):
-			return
-	if tick_count - last_bell < B.DINNER_WAIT:
-		for kitchen in buildings:
-			if kitchen.job() == Defs.Job.COOK and _can_cook(kitchen):
-				var seat := _seat(settler, kitchen.id)
-				settler.clear_task()
-				settler.wait = B.RETRY_TICKS
-				if settler.cell() != seat and map.reachable(settler.cell(), seat):
-					settler.task = Settler.Task.WANDER
-					settler.path = map.find_path(settler.cell(), seat)
-				return
-	_leave_table(settler, false)
-
-
-## The closest kitchen with more food than those on their way there will eat. If
-## there is none, the closest with any at all, and whoever gets there first.
+## The closest kitchen with enough for this one after feeding all those already on
+## their way there.
 func _kitchen_for(settler: Settler) -> Building:
 	var promised: Dictionary[int, int] = {}
 	for other in settlers:
 		if other.task == Settler.Task.EAT and other.meal == 0:
-			promised[other.to_id] = promised.get(other.to_id, 0) + other.appetite()
-	var here := settler.cell()
+			promised[other.to_id] = promised.get(other.to_id, 0) + other.portion(ration)
+	var least := mini(settler.portion(ration), B.MEAL)
 	var best: Building = null
-	var best_score := INF
+	var best_gap := INF
 	for kitchen in buildings:
-		if kitchen.job() != Defs.Job.COOK or kitchen.cooked <= 0:
+		if kitchen.job() != Defs.Job.COOK:
 			continue
-		if not map.reachable(here, _seat(settler, kitchen.id)):
+		if kitchen.cooked - promised.get(kitchen.id, 0) < maxi(1, least):
 			continue
-		var score := WorldMap.distance(here, kitchen.cell)
-		if kitchen.cooked <= promised.get(kitchen.id, 0):
-			score += 1000.0
-		if score < best_score:
+		var gap := WorldMap.distance(settler.cell(), kitchen.cell)
+		if gap < best_gap and map.reachable(settler.cell(), _seat(settler, kitchen.id)):
 			best = kitchen
-			best_score = score
+			best_gap = gap
 	return best
+
+
+## The closest store with something to eat as it comes, or null. Nobody settles for
+## that while cooks are at work, unless they are really hungry.
+func _cold_store_for(settler: Settler) -> Building:
+	if settler.hunger < B.HUNGRY_AT and buildings.any(func(each: Building) -> bool:
+		return each.job() == Defs.Job.COOK and not workers_at(each.id).is_empty() and _can_cook(each)
+	):
+		return null
+	var claims := _claims()
+	var best: Building = null
+	var best_gap := INF
+	for store in buildings:
+		if not store.is_food_store() or (store.opened == 0 and _cold_food(store, claims) == B.Good.NONE):
+			continue
+		var gap := WorldMap.distance(settler.cell(), store.cell)
+		if gap < best_gap and map.reachable(settler.cell(), _seat(settler, store.id)):
+			best = store
+			best_gap = gap
+	return best
+
+
+## What there is to open here that nobody is on their way to fetch, or NONE.
+func _cold_food(store: Building, claims: Claims) -> B.Good:
+	for good in B.FOODS:
+		if store.amount(good) > claims.stock.get(Vector2i(store.id, good), 0):
+			return good
+	return B.Good.NONE
+
+
+## Opens barrels until there is enough for someone, or no more to open.
+func _open_barrels(store: Building, wanted: int) -> void:
+	var claims := _claims()
+	while store.opened < wanted:
+		var good := _cold_food(store, claims)
+		if good == B.Good.NONE:
+			return
+		store.add(good, -1)
+		store.opened += B.COLD_BARREL
+		barrels_eaten_cold += 1
 
 
 ## Where someone sits down to eat. Diners spread out around the kitchen.
@@ -1719,32 +1853,24 @@ func _seat(settler: Settler, kitchen_id: int) -> Vector2i:
 func _eat(settler: Settler) -> void:
 	if settler.meal == 0:
 		var kitchen := building_by_id(settler.to_id)
-		var wanted := settler.appetite()
-		var served := mini(wanted, kitchen.cooked)
-		if served == 0 and wanted > 0:
-			settler.clear_task()  # All gone. They look elsewhere, or wait for more.
-			if tick_count - last_bell >= B.DINNER_WAIT:
-				_leave_table(settler, false)
+		var wanted := settler.portion(ration)
+		var is_cold := kitchen.job() != Defs.Job.COOK
+		if is_cold:
+			_open_barrels(kitchen, wanted)
+		var served := mini(wanted, kitchen.opened if is_cold else kitchen.cooked)
+		if served <= 0:
+			settler.clear_task()  # All gone. They go back to work for now.
 			return
-		kitchen.cooked -= served
-		settler.eat(served)
+		settler.last_meal = Settler.Meal.COLD if is_cold else Settler.Meal.HOT
+		if is_cold:
+			kitchen.opened -= served
+		else:
+			kitchen.cooked -= served
+		settler.eat(served, wanted)
 		settler.meal = B.EAT_TICKS
 	settler.meal -= 1
 	if settler.meal == 0:
-		_leave_table(settler, true)
-
-
-func _leave_table(settler: Settler, fed: bool) -> void:
-	settler.clear_task()
-	settler.called = false
-	dinner_fed += int(fed)
-	dinner_missed += int(not fed)
-	_check_dinner_over()
-
-
-func _check_dinner_over() -> void:
-	if diners_left() == 0:
-		_tell({"kind": "dinner", "fed": dinner_fed, "missed": dinner_missed})
+		settler.clear_task()
 
 
 ## Cooks fetch firewood and food while the kitchen is low on them, and otherwise
@@ -1921,9 +2047,75 @@ func _die(settler: Settler) -> void:
 	settlers.erase(settler)
 	dead.append({"name": settler.name, "day": day()})
 	_tell({"kind": "death", "name": settler.name})
+	_mourn(settler)
 	_stop_short_handed_work()
-	if settler.called:
-		_check_dinner_over()
+
+
+## Friends take a death hard, wherever they are, and everyone else a little.
+func _mourn(lost: Settler) -> void:
+	deaths_lately = deaths_lately.filter(func(when: int) -> bool: return day() - when < B.DEATHS_REMEMBERED)
+	deaths_lately.append(day())
+	var everyone := settlers.duplicate()
+	for party in parties:
+		everyone.append_array(party.members)
+	for settler: Settler in everyone:
+		if settler.friends.has(lost.id):
+			settler.mourns = lost.name
+			settler.grief = B.GRIEVES_FOR
+
+
+## Fills the cottages, with whoever is unhappiest first. People move in by
+## themselves and stay.
+func _house_people() -> void:
+	var room: Dictionary[int, int] = {}
+	for building in buildings:
+		if building.done and int(building.def()["homes"]) > 0:
+			room[building.id] = building.def()["homes"]
+	var without: Array[Settler] = []
+	for settler in settlers:
+		if room.has(settler.home):
+			room[settler.home] -= 1
+		else:
+			settler.home = 0
+			without.append(settler)
+	for party in parties:  # Their beds are kept for them.
+		for settler in party.members:
+			if room.has(settler.home):
+				room[settler.home] -= 1
+	without.sort_custom(func(a: Settler, b: Settler) -> bool:
+		return a.morale < b.morale or (a.morale == b.morale and a.id < b.id)
+	)
+	for id in room:
+		while room[id] > 0 and not without.is_empty():
+			var lucky: Settler = without.pop_front()
+			lucky.home = id
+			lucky.moved_in = day()
+			room[id] -= 1
+
+
+## How many people have a roof over them.
+func housed() -> int:
+	var count := 0
+	for settler in settlers:
+		count += int(settler.home != 0)
+	return count
+
+
+## One day's change of heart. Those at the end of their tether down tools.
+func _update_morale(settler: Settler) -> void:
+	var is_fed_well := settler.last_meal == Settler.Meal.HOT and settler.since_meal < B.MEAL_REMEMBERED
+	settler.grief = maxi(0, settler.grief - (2 if is_fed_well else 1))
+	var regains := B.REGAINS_A_DAY + (B.MEAL_CHEERS if is_fed_well else 0)
+	if day() - maxi(last_harvest, last_safe_return) < B.NEWS_REMEMBERED:
+		regains += B.NEWS_CHEERS
+	var change := morale_ahead(settler) - settler.morale
+	settler.morale += clampi(change, -B.LOSES_A_DAY, regains)
+	if settler.morale < B.REFUSES_AT:
+		settler.refuses = true
+		if settler.has_work():
+			settler.clear_task()
+	elif settler.morale >= B.WORKS_AGAIN_AT:
+		settler.refuses = false
 
 
 func _tell(item: Dictionary) -> void:
@@ -1966,11 +2158,24 @@ func _stop_wrong_felling() -> void:
 
 
 func _update(settler: Settler) -> void:
+	if (tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and _can_stop_to_eat(settler):
+		if _go_to_eat(settler):
+			return
 	if not settler.path.is_empty():
 		settler.pos = map.walk(settler.pos, settler.path)
 		return
-	if settler.is_working() and settler.is_weak() and tick_count % 2 == 0:
+	if not settler.is_working():
+		_act(settler)
 		return
+	settler.work_owed += _pace(settler)
+	while settler.work_owed >= 100:
+		settler.work_owed -= 100
+		if settler.is_working():
+			_act(settler)
+
+
+## One tick of whatever someone is doing, now that they have got there.
+func _act(settler: Settler) -> void:
 	match settler.task:
 		Settler.Task.CHOP:
 			_chop(settler)
@@ -1996,14 +2201,13 @@ func _look_for_work(settler: Settler) -> void:
 	if settler.wait > 0:
 		settler.wait -= 1
 		return
-	if settler.called:
-		_go_to_dinner(settler)
+	if _can_stop_to_eat(settler) and _go_to_eat(settler):
 		return
 	if settler.site < 0:
 		_set_out_walking(settler)
 		return
 	var site := building_by_id(settler.site)
-	if site != null and _find_work_at(settler, site):
+	if site != null and not settler.refuses and _find_work_at(settler, site):
 		return
 	settler.clear_task()
 	if site == null:
@@ -2536,6 +2740,7 @@ func to_dict() -> Dictionary:
 		"loads_cut": loads_cut,
 		"barrels_caught": barrels_caught,
 		"barrels_cooked": barrels_cooked,
+		"barrels_eaten_cold": barrels_eaten_cold,
 		"barrels_spoiled": barrels_spoiled,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
@@ -2546,11 +2751,12 @@ func to_dict() -> Dictionary:
 		"copper": copper,
 		"neighbors": neighbors.to_dict(),
 		"loads_burned": loads_burned,
-		"last_bell": last_bell,
-		"bell_every": bell_every,
-		"dinner_fed": dinner_fed,
-		"dinner_missed": dinner_missed,
+		"ration": ration,
 		"dead": dead.duplicate(true),
+		"deaths_lately": deaths_lately.duplicate(),
+		"last_harvest": last_harvest,
+		"last_safe_return": last_safe_return,
+		"last_rain": last_rain,
 		"news": news.duplicate(true),
 		"news_count": news_count,
 		"needs_off": needs_off,
@@ -2583,6 +2789,7 @@ func from_dict(data: Dictionary) -> void:
 	loads_cut = int(data["loads_cut"])
 	barrels_caught = int(data["barrels_caught"])
 	barrels_cooked = int(data["barrels_cooked"])
+	barrels_eaten_cold = int(data["barrels_eaten_cold"])
 	barrels_spoiled = int(data["barrels_spoiled"])
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
@@ -2597,11 +2804,14 @@ func from_dict(data: Dictionary) -> void:
 	copper = int(data["copper"])
 	neighbors.from_dict(data["neighbors"])
 	loads_burned = int(data["loads_burned"])
-	last_bell = int(data["last_bell"])
-	bell_every = int(data["bell_every"])
-	dinner_fed = int(data["dinner_fed"])
-	dinner_missed = int(data["dinner_missed"])
+	ration = int(data["ration"]) as B.Ration
 	dead.assign(_whole_numbers(data["dead"]))
+	deaths_lately.clear()
+	for when: Variant in data["deaths_lately"]:
+		deaths_lately.append(int(when))
+	last_harvest = int(data["last_harvest"])
+	last_safe_return = int(data["last_safe_return"])
+	last_rain = int(data["last_rain"])
 	news.assign(_whole_numbers(data["news"]))
 	news_count = int(data["news_count"])
 	needs_off = data["needs_off"]

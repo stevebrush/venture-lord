@@ -3,9 +3,11 @@ extends RefCounted
 ## are faring.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 
 enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, LEAVE }
 enum Hunger { FED, HUNGRY, STARVING }
+enum Meal { NONE, HOT, COLD }
 
 const FROM_GROUND := -1
 
@@ -30,11 +32,20 @@ var load := 0  ## How much they are carrying, or going to fetch.
 var wait := 0  ## Ticks before doing anything else. When farming, left of a stint.
 var gathers_at := 0  ## The storehouse they idle around, or 0 for the landing place.
 
-var health := B.HEALTH
+var demeanor := B.Demeanor.STEADY
+var hates := Defs.Work.NONE  ## The one kind of work they can't stand, if any.
+var friends: Array[int] = []
+var mourns := ""  ## The friend they lost last.
+var grief := 0  ## Days of it left.
+var home := 0  ## The cottage they live in, or 0 for none.
+var moved_in := 0  ## The day they did.
+var morale := 100
+var refuses := false  ## Morale is so low that they won't work.
+var last_meal := Meal.NONE
+var work_owed := 0  ## Part of a tick's work, in hundredths.
 var hunger := 0  ## Since they were last full. See Balance.MEAL.
 var burned := 0  ## The same, but since their last meal.
 var since_meal := 0  ## Ticks since their last meal.
-var called := false  ## The bell has rung, and they haven't had their dinner.
 var meal := 0  ## Ticks of eating left.
 
 
@@ -50,6 +61,21 @@ func build_rate() -> int:
 ## How much chopping they get done in a tick.
 func chop_rate() -> int:
 	return B.SKILL_RATE if skill == B.Skill.WOODSMAN else 1
+
+
+## Whether a kind of work is their trade.
+func is_good_at(work: Defs.Work) -> bool:
+	return (
+		(skill == B.Skill.WOODSMAN and work == Defs.Work.FELLING)
+		or (skill == B.Skill.CARPENTER and work == Defs.Work.BUILDING)
+	)
+
+
+## Whether a kind of work makes them miserable.
+func dislikes(work: Defs.Work) -> bool:
+	if work == Defs.Work.NONE:
+		return false
+	return work == hates or (demeanor == B.Demeanor.PROUD and work in Defs.HARD_LABOR)
 
 
 func clear_task() -> void:
@@ -70,7 +96,12 @@ func is_busy() -> bool:
 
 ## True while at work in one spot.
 func is_working() -> bool:
-	return path.is_empty() and task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM]
+	return path.is_empty() and has_work()
+
+
+## True when at work, or on the way to it.
+func has_work() -> bool:
+	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.
@@ -84,13 +115,6 @@ func live() -> void:
 	hunger += spent
 	burned += spent
 	since_meal += 1
-	var change := B.HEALING
-	match hunger_state():
-		Hunger.HUNGRY:
-			change = -B.HUNGRY_HARM
-		Hunger.STARVING:
-			change = -B.STARVING_HARM
-	health = clampi(health + change, 0, B.HEALTH)
 
 
 func hunger_state() -> Hunger:
@@ -99,13 +123,18 @@ func hunger_state() -> Hunger:
 	return Hunger.HUNGRY if hunger < B.STARVING_AT else Hunger.STARVING
 
 
-## From 0 to 100.
-func health_percent() -> int:
-	return ceili(health / float(B.HEALTH_POINT))
+func is_starving() -> bool:
+	return hunger >= B.STARVING_AT
 
 
-func is_weak() -> bool:
-	return health < B.WEAK_AT or hunger >= B.STARVING_AT
+func is_dead() -> bool:
+	return hunger >= B.DEAD_AT
+
+
+## How fast they work, as a percentage.
+func pace() -> int:
+	var percent := B.SLOWEST + (100 - B.SLOWEST) * morale / 100
+	return percent / 2 if is_starving() else percent
 
 
 ## How hard they have been working since their last meal: 1 is resting, and
@@ -114,18 +143,22 @@ func effort() -> float:
 	return 1.0 if since_meal == 0 else float(burned) / since_meal
 
 
-## What they would eat at dinner: whatever fills them, up to a week and a half's
-## food for the work they have been doing.
-func appetite() -> int:
-	if since_meal == 0:
-		return 0
-	return mini(hunger, int(B.MEAL * B.SECOND_HELPING) * burned / since_meal)
+func wants_meal() -> bool:
+	return burned >= B.EAT_AFTER
 
 
-func eat(amount: int) -> void:
+## What they are given to eat on these rations.
+func portion(ration: B.Ration) -> int:
+	return mini(hunger, burned * int(B.RATIONS[ration]) / 100)
+
+
+## `wanted` is their portion. If there was less than that, they will be back for
+## the rest of it.
+func eat(amount: int, wanted: int) -> void:
 	hunger -= amount
-	burned = 0
-	since_meal = 0
+	var missing := float(wanted - amount) / maxi(1, wanted)
+	burned = int(burned * missing)
+	since_meal = int(since_meal * missing)
 
 
 func to_dict() -> Dictionary:
@@ -148,11 +181,20 @@ func to_dict() -> Dictionary:
 		"load": load,
 		"wait": wait,
 		"gathers_at": gathers_at,
-		"health": health,
+		"demeanor": demeanor,
+		"hates": hates,
+		"friends": friends.duplicate(),
+		"mourns": mourns,
+		"grief": grief,
+		"home": home,
+		"moved_in": moved_in,
+		"morale": morale,
+		"refuses": refuses,
+		"last_meal": last_meal,
+		"work_owed": work_owed,
 		"hunger": hunger,
 		"burned": burned,
 		"since_meal": since_meal,
-		"called": called,
 		"meal": meal,
 	}
 
@@ -175,9 +217,20 @@ func from_dict(data: Dictionary) -> void:
 	load = int(data["load"])
 	wait = int(data["wait"])
 	gathers_at = int(data["gathers_at"])
-	health = int(data["health"])
+	demeanor = int(data["demeanor"]) as B.Demeanor
+	hates = int(data["hates"]) as Defs.Work
+	friends.clear()
+	for id: Variant in data["friends"]:
+		friends.append(int(id))
+	mourns = data["mourns"]
+	grief = int(data["grief"])
+	home = int(data["home"])
+	moved_in = int(data["moved_in"])
+	morale = int(data["morale"])
+	refuses = data["refuses"]
+	last_meal = int(data["last_meal"]) as Meal
+	work_owed = int(data["work_owed"])
 	hunger = int(data["hunger"])
 	burned = int(data["burned"])
 	since_meal = int(data["since_meal"])
-	called = data["called"]
 	meal = int(data["meal"])

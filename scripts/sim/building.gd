@@ -18,6 +18,7 @@ var stock: Dictionary[int, int] = {}
 var damp := 0  ## Tiles of marsh nearby, up to Balance.DAMPEST. Food spoils faster.
 var rot := 0  ## Spoiling since the last whole barrel was lost.
 var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
+var opened := 0  ## Left in a barrel people are eating from, counted the same way.
 var making := 0  ## Work done on the next barrel cooked, or caught.
 var burned := 0  ## Barrels cooked over the load of firewood that is burning now.
 var spot := Vector2i(-1, -1)  ## Where a fishing stage fishes.
@@ -55,6 +56,22 @@ func food() -> int:
 	for good in B.FOODS:
 		total += amount(good)
 	return total
+
+
+## The kind of work there is here, for those who can't stand one of them.
+func work_kind() -> Defs.Work:
+	if kind == Defs.LUMBER_CAMP:
+		return Defs.Work.FELLING
+	if is_field():
+		return Defs.Work.FARMING
+	if not done:
+		return Defs.Work.BUILDING if kind != Defs.PARTY else Defs.Work.NONE
+	match job():
+		Defs.Job.COOK:
+			return Defs.Work.COOKING
+		Defs.Job.FISH:
+			return Defs.Work.FISHING
+	return Defs.Work.NONE
 
 
 func is_field() -> bool:
@@ -139,6 +156,7 @@ func to_dict() -> Dictionary:
 		"damp": damp,
 		"rot": rot,
 		"cooked": cooked,
+		"opened": opened,
 		"making": making,
 		"burned": burned,
 		"spot": [spot.x, spot.y],
@@ -157,6 +175,7 @@ func from_dict(data: Dictionary) -> void:
 	damp = int(data["damp"])
 	rot = int(data["rot"])
 	cooked = int(data["cooked"])
+	opened = int(data["opened"])
 	making = int(data["making"])
 	burned = int(data["burned"])
 	spot = Vector2i(int(data["spot"][0]), int(data["spot"][1]))

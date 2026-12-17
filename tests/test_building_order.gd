@@ -16,7 +16,6 @@ func _fresh(seed_value := 1) -> Colony:
 	sim.setup(seed_value)
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 	sim.apply_command({"type": "dev_needs", "on": false})
-	sim.apply_command({"type": "set_bell", "every": 0})
 	return sim
 
 
@@ -90,7 +89,8 @@ func test_order_what_unlocks_what() -> void:
 	check_eq(sim.seed_bought, 1, "seed bought")
 	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.SEED, "the news after buying corn")
 	check_eq(_start(sim, Defs.FIELD), "", "a field once corn has been bought")
-	check(_start(sim, Defs.COTTAGE) != "", "cottages have no use yet")
+	_finish_all(sim)
+	check_eq(_start(sim, Defs.COTTAGE), "", "a cottage after the storehouse")
 
 
 func _lend_corn(sim: Colony, barrels: int) -> void:
@@ -194,7 +194,6 @@ func test_order_lumber_adds_up() -> void:
 	for seed_value in 6:
 		var sim := _fresh(seed_value)
 		sim.apply_command({"type": "dev_needs", "on": true})
-		sim.apply_command({"type": "set_bell", "every": 7})
 		sim.apply_command({"type": "dev_unlock", "on": true})
 		var dice := RandomNumberGenerator.new()
 		dice.seed = seed_value + 50

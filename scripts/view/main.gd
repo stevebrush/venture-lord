@@ -5,7 +5,6 @@ extends Node2D
 ## Start on a chosen map with:  Godot --path . -- --seed=42
 
 const B := preload("res://scripts/sim/balance.gd")
-const BellSound := preload("res://scripts/view/bell_sound.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -48,8 +47,6 @@ var _kind := ""  ## What the build tool places.
 ## cancelled. The window shows this, or else the building with the id below.
 var _plan: Plan
 var _selected := 0
-var _bell := BellSound.new()
-var _bell_heard := 0  ## The tick the bell last rang, as far as the player knows.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
@@ -92,14 +89,10 @@ func _ready() -> void:
 	_hud.window.workers_opened.connect(put_tool_away)
 	_hud.window.workers_finished.connect(_on_workers_finished)
 	_hud.window.ordered.connect(command)
-	_hud.bell_rung.connect(func() -> void: command({"type": "ring_bell"}))
-	_hud.bell_set.connect(func(every: int) -> void: command({"type": "set_bell", "every": every}))
+	_hud.rations_set.connect(func(ration: B.Ration) -> void: command({"type": "set_rations", "ration": ration}))
 	_hud.people_toggled.connect(toggle_people)
 	_hud.people.closed.connect(toggle_people)
 	_hud.people.person_chosen.connect(_find_person)
-	_hud.people.person_freed.connect(func(id: int) -> void:
-		command({"type": "free_people", "people": [id] as Array[int]})
-	)
 	_hud.overview.show_map(sim, _iso)
 	_hud.overview.place_chosen.connect(func(world: Vector2) -> void: _camera.position = world)
 	_hud.trade.agreed.connect(func(seeds: int, barrels: int, for_axes: int, gift: bool) -> void:
@@ -118,7 +111,6 @@ func _ready() -> void:
 			_hud.explore.hide()
 	)
 	_hud.restarted.connect(func() -> void: get_tree().reload_current_scene())
-	add_child(_bell)
 	if _hud.dev != null:
 		_hud.dev.ordered.connect(command)
 		_hud.dev.days_skipped.connect(skip_days)
@@ -146,9 +138,6 @@ func _process(delta: float) -> void:
 	if _plan == null and sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
 	_hud.window.visible = _tool != Hud.Tool.BUILD and (_plan != null or _selected != 0)
-	if sim.last_bell != _bell_heard:
-		_bell_heard = sim.last_bell
-		_bell.play()
 	_hud.show_state(sim)
 	var screen := get_viewport_rect().size / _camera.zoom
 	_hud.overview.refresh(Rect2(_camera.get_screen_center_position() - screen * 0.5, screen), delta)
@@ -181,8 +170,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_speed(3)
 			KEY_3:
 				set_speed(8)
-			KEY_B:
-				command({"type": "ring_bell"})
 			KEY_P:
 				toggle_people()
 			KEY_E:
@@ -540,6 +527,8 @@ func _describe_settler(settler: Settler) -> String:
 	parts.append(Widgets.person_doing(sim, settler))
 	if Widgets.person_state(settler) != "":
 		parts.append(Widgets.person_state(settler))
+	else:
+		parts.append(Widgets.mood(settler.morale))
 	return ", ".join(parts)
 
 

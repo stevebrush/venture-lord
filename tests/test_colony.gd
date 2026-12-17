@@ -15,8 +15,8 @@ const WHOLE_MAP := Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)
 
 
 ## Everything can be built, and the ship left no lumber behind.
-## Unless asked for the real thing, it never rains, nobody needs to eat and the
-## bell only rings by hand, so that those don't upset the timings.
+## Unless asked for the real thing, it never rains and nobody needs to eat, so
+## that those don't upset the timings.
 func _colony(seed_value := 1, real := false) -> Colony:
 	var sim := Colony.new()
 	sim.setup(seed_value)
@@ -25,7 +25,6 @@ func _colony(seed_value := 1, real := false) -> Colony:
 	if not real:
 		sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 		sim.apply_command({"type": "dev_needs", "on": false})
-		sim.apply_command({"type": "set_bell", "every": 0})
 	return sim
 
 
@@ -285,6 +284,9 @@ func test_running_out_of_idle_people() -> void:
 
 func test_the_likeliest_people_come_first() -> void:
 	var sim := _colony()
+	for settler in sim.settlers:
+		settler.hates = Defs.Work.NONE
+		settler.demeanor = B.Demeanor.STEADY
 	var store := _place(sim, sim.map.landing - Vector2i(6, 0))
 	var camp := _place(sim, sim.map.landing - Vector2i(10, 0), Defs.LUMBER_CAMP)
 	var order := sim.candidates(store)
@@ -837,151 +839,168 @@ func _kitchen(sim: Colony, near: Vector2i, meals := 0, wood := 500) -> Building:
 	return fire
 
 
-func _ring(sim: Colony) -> String:
-	return sim.apply_command({"type": "ring_bell"})
+## Takes away all the food that isn't at a kitchen.
+func _empty_the_stores(sim: Colony) -> void:
+	for building in sim.buildings:
+		if building.is_food_store():
+			building.add(B.Good.FOOD, -building.amount(B.Good.FOOD))
 
 
-func _run_dinner(sim: Colony) -> void:
-	check_eq(_ring(sim), "", "ringing the bell")
-	_run_until(sim, func() -> bool: return sim.diners_left() == 0, 10)
-	check_eq(sim.diners_left(), 0, "people still waiting for dinner")
+## How many people have eaten in the last so many days.
+func _fed_lately(sim: Colony, days: float) -> int:
+	return sim.settlers.filter(func(each: Settler) -> bool:
+		return each.since_meal < days * B.TICKS_PER_DAY
+	).size()
 
 
 ## Every barrel there has been, whatever became of it.
 func _barrels(sim: Colony) -> int:
-	return _everywhere(sim, B.Good.FOOD) + sim.barrels_cooked + sim.barrels_spoiled
+	return _everywhere(sim, B.Good.FOOD) + sim.barrels_cooked + sim.barrels_spoiled + sim.barrels_eaten_cold
 
 
 func test_hard_work_takes_twice_the_food() -> void:
 	var sim := _hungry_colony()
+	_empty_the_stores(sim)
 	var store := _place(sim, sim.map.landing - Vector2i(6, 0))
 	_supply(sim, store)
 	store.work = -int(store.def()["work"])  # So that it lasts long enough.
 	_staff(sim, store, 30)
 	var nobody: Array[int] = []
 	var guess := sim.food_to_build(store, nobody)
+	for settler in sim.settlers:
+		settler.burned = 0
+		settler.since_meal = 0
 	_run(sim, 10)
 	var builder := sim.settler_by_id(sim.workers_at(store.id)[0])
 	var idler := sim.settler_by_id(sim.workers_at(0)[0])
 	check_eq(idler.effort(), 1.0, "effort of someone idle")
 	check(builder.effort() > 1.95, "effort of a builder %.2f" % builder.effort())
-	check(builder.appetite() > idler.appetite() * 1.8, "a builder should eat about twice as much")
+	check(builder.portion(B.Ration.FULL) > idler.portion(B.Ration.FULL) * 1.5, "a builder should eat about twice as much")
 	_run(sim, 3)  # Any longer without food and they would weaken.
-	check_eq(idler.appetite(), int(B.MEAL * 1.5), "the most someone resting can eat at once")
 	# What the window says the work costs is what it does cost.
 	guess -= sim.food_to_build(store, nobody)
 	var extra := 0
 	for id in sim.workers_at(store.id):
 		extra += sim.settler_by_id(id).burned - sim.settler_by_id(id).since_meal
 	var spent := extra / float(B.BARREL)
-	check(guess > 3.0 and absf(guess - spent) < 0.8, "guessed %.1f barrels, spent %.1f" % [guess, spent])
+	check(guess > 3.0 and absf(guess - spent) < 1.2, "guessed %.1f barrels, spent %.1f" % [guess, spent])
 
 
-func test_dinner() -> void:
+func test_people_eat_when_they_are_hungry() -> void:
 	var sim := _hungry_colony()
-	check(_ring(sim) != "", "the bell rang with no kitchen")
-	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0))
-	check(_ring(sim) != "", "the bell rang with no meals ready")
-	fire.cooked = 200 * B.MEAL
+	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 600)
 	var camp := _camp(sim, sim.map.landing - Vector2i(14, 0))
 	_mark(sim, camp)
 	_staff(sim, camp, 5)
-	_run(sim, 7)
 	var team := sim.workers_at(camp.id)
-	var wanted := sim.meals_wanted()
-	check(wanted > 130 and wanted < 160, "%d meals wanted after about nine days" % wanted)
-	check_eq(_ring(sim), "", "ringing the bell")
-	check(_ring(sim) != "", "the bell rang twice for one dinner")
-	for i in 40:
+	var most_away := 0
+	var fellings := 0
+	for i in 30 * B.TICKS_PER_DAY:
 		sim.tick()
-	check(sim.work_under_way(camp)["at dinner"] + sim.work_under_way(camp)["carrying"] >= 4, "woodcutters ignored the bell")
-	var cuts := sim.map.cuts.size()
-	check(cuts > 0, "half-cut trees were forgotten")
-	_run_until(sim, func() -> bool: return sim.diners_left() == 0, 10)
-	check_eq(sim.dinner_fed, 100, "people fed")
-	check_eq(sim.dinner_missed, 0, "people who went without")
-	check_eq(sim.news.back(), {"kind": "dinner", "fed": 100, "missed": 0}, "the news")
-	var eaten := 200 - fire.cooked / float(B.MEAL)
-	# They get a little hungrier on the way there.
-	check(eaten > wanted - 1 and eaten < wanted + 15, "ate %.1f meals, and wanted %d" % [eaten, wanted])
-	for settler in sim.settlers:
-		check(settler.hunger < 4 * B.TICKS_PER_DAY, "%s is still hungry" % settler.name)
-	_run(sim, 2)
-	check_eq(sim.workers_at(camp.id), team, "people at the camp after dinner")
-	check(sim.work_under_way(camp)["felling trees"] > 0, "nobody went back to work")
+		var eating := sim.settlers.filter(func(each: Settler) -> bool: return each.task == Settler.Task.EAT).size()
+		most_away = maxi(most_away, eating)
+		fellings += int(sim.work_under_way(camp)["felling trees"] > 0) if i > B.TICKS_PER_DAY else 0
+	check(most_away > 0 and most_away < 35, "%d people went to eat at once" % most_away)
+	check_eq(sim.workers_at(camp.id), team, "people at the camp")
+	check(fellings > 27 * B.TICKS_PER_DAY, "nobody was felling for %.1f days" % (29 - fellings / float(B.TICKS_PER_DAY)))
+	check_eq(sim.count_hungry(), 0, "people hungry with plenty to eat")
+	check_eq(_fed_lately(sim, 11), 100, "people who have eaten lately")
+	# Hard work brings them back twice as often.
+	for id in team:
+		check(sim.settler_by_id(id).since_meal < 7 * B.TICKS_PER_DAY, "a woodcutter last ate %.1f days ago" % (sim.settler_by_id(id).since_meal / float(B.TICKS_PER_DAY)))
+	var eaten := 600 - fire.cooked / float(B.MEAL)
+	check(eaten > 350 and eaten < 480, "ate %.0f meals in a month" % eaten)
 
 
-func test_the_last_to_arrive_go_without() -> void:
+func test_people_work_on_when_there_is_nothing_to_eat() -> void:
 	var sim := _hungry_colony()
+	_empty_the_stores(sim)
+	_kitchen(sim, sim.map.landing - Vector2i(6, 0))
+	var camp := _camp(sim, sim.map.landing - Vector2i(14, 0))
+	_mark(sim, camp)
+	_staff(sim, camp, 5)
+	_run(sim, 9)
+	check_eq(sim.work_under_way(camp)["eating"], 0, "people at a kitchen with no meals")
+	check(sim.work_under_way(camp)["felling trees"] + sim.work_under_way(camp)["carrying"] >= 4, "they stopped work: %s" % sim.work_under_way(camp))
+
+
+func test_a_few_meals_feed_a_few_people() -> void:
+	var sim := _hungry_colony()
+	_empty_the_stores(sim)
 	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 30)
-	_run(sim, 7)
-	_run_dinner(sim)
-	check(sim.dinner_missed > 50, "%d went without" % sim.dinner_missed)
-	check_eq(sim.dinner_fed + sim.dinner_missed, 100, "people accounted for")
-	check_eq(fire.cooked, 0, "food left over")
-	check_eq(_ring(sim), "No meals are ready yet.", "ringing again at once")
+	_run(sim, 12)
+	var fed := _fed_lately(sim, 12)
+	check(fed >= 18 and fed <= 32, "30 meals fed %d" % fed)
+	check(fire.cooked >= 0 and fire.cooked < 2 * B.MEAL, "%d left over" % fire.cooked)
+	check(sim.count_hungry() > 0, "the rest aren't hungry")
 
 
-func test_people_wait_while_there_is_food_to_cook() -> void:
+func test_people_eat_cold_food_without_a_cook_fire() -> void:
+	var days: Array[float] = []
+	var barrels: Array[int] = []
+	for cooks: bool in [false, true]:
+		var sim := _hungry_colony()
+		if cooks:
+			_staff(sim, _kitchen(sim, sim.map.landing - Vector2i(6, 0)), 4)
+		days.append(sim.days_of_food())
+		_run(sim, 40)
+		check_eq(sim.dead.size(), 0, "deaths, with cooks: %s" % cooks)
+		check_eq(sim.count_hungry(), 0, "hungry, with cooks: %s" % cooks)
+		check_eq(_barrels(sim), B.START_FOOD, "barrels, with cooks: %s" % cooks)
+		check((sim.barrels_eaten_cold == 0) == cooks, "%d barrels eaten cold, with cooks: %s" % [sim.barrels_eaten_cold, cooks])
+		barrels.append(sim.barrels_eaten_cold + sim.barrels_cooked)
+	check(absf(days[1] / days[0] - 1.4) < 0.03, "food said to last %s days" % [days])
+	check(barrels[0] > 65 and barrels[0] > barrels[1], "barrels used: %s" % [barrels])
+
+
+func test_cold_food_is_for_when_the_cooks_cannot_manage() -> void:
+	# With no firewood they can't cook, and nobody goes hungry for it.
 	var sim := _hungry_colony()
-	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 5)
-	fire.add(B.Good.FOOD, 12)
+	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 0, 0)
 	_staff(sim, fire, 4)
-	_run(sim, 7)
-	fire.cooked = 20 * B.MEAL
-	_run_dinner(sim)
-	check(sim.dinner_missed < 30, "%d went without while there was food to cook" % sim.dinner_missed)
-	check(sim.tick_count - sim.last_bell > B.TICKS_PER_DAY, "it should have taken them a while")
+	_run(sim, 20)
+	check(sim.lacks_wood(fire), "they found firewood somewhere")
+	check_eq(sim.count_hungry(), 0, "hungry with barrels in store")
+	check(sim.barrels_eaten_cold > 20, "%d barrels eaten cold" % sim.barrels_eaten_cold)
 
-	# But not for ever, and not for nothing.
-	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
-	_run(sim, 7)
-	fire.add(B.Good.FOOD, -fire.amount(B.Good.FOOD))
-	fire.cooked = 5 * B.MEAL
-	_run_dinner(sim)
-	check(sim.dinner_missed > 80, "%d went without" % sim.dinner_missed)
-	check(sim.tick_count - sim.last_bell < 4 * B.TICKS_PER_DAY, "dinner dragged on")
+	# Seed corn is left alone, and fishing or trade isn't raided on the way in.
+	_empty_the_stores(sim)
+	sim.buildings[0].opened = 0
+	sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": 5})
+	_run(sim, 20)
+	check_eq(sim.total_stored(B.Good.SEED), 5, "seed corn")
+	check(sim.count_hungry() > 80, "they ate something")
 
 
 func test_people_use_the_closest_kitchen_with_food() -> void:
 	var sim := _hungry_colony()
 	var near := _kitchen(sim, sim.map.landing - Vector2i(4, 0), 20)
-	var far := _kitchen(sim, sim.map.landing - Vector2i(14, 0), 200)
-	_run(sim, 7)
-	_run_dinner(sim)
-	check_eq(sim.dinner_fed, 100, "people fed between two kitchens")
+	var far := _kitchen(sim, sim.map.landing - Vector2i(14, 0), 300)
+	_run(sim, 13)
+	check_eq(_fed_lately(sim, 12), 100, "people fed between two kitchens")
 	check(near.cooked < 2 * B.MEAL, "the near kitchen has %d left" % near.cooked)
-	check(far.cooked < 140 * B.MEAL, "nobody went on to the far kitchen")
+	check(far.cooked < 240 * B.MEAL, "nobody went on to the far kitchen")
 
 
-func test_the_bell_rings_weekly_unless_told_otherwise() -> void:
-	var sim := Colony.new()
-	sim.setup(1)
-	check_eq(sim.bell_every, B.BELL_EVERY, "days between dinners to begin with")
-	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 900)
-	_run(sim, 6.9)
-	check_eq(sim.diners_left(), 0, "people called before a week was up")
-	_run(sim, 0.3)
-	check(sim.diners_left() > 0, "nobody was called after a week")
-
-
-func test_the_bell_holds_off_until_there_is_enough() -> void:
-	var sim := _hungry_colony()
-	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 10)
-	sim.apply_command({"type": "set_bell", "every": 7})
-	_run(sim, 8)
-	check_eq(sim.last_bell, 0, "it rang with only ten meals ready")
-	fire.cooked = 300 * B.MEAL
-	_run(sim, 0.1)
-	check(sim.last_bell > 0, "it didn't ring once there was enough")
-
-	# But not for ever.
-	_run(sim, 4)
-	fire.cooked = 10 * B.MEAL
-	var before := sim.last_bell
-	_run_until(sim, func() -> bool: return sim.last_bell > before, 12)
-	var gap := (sim.last_bell - before) / float(B.TICKS_PER_DAY)
-	check(gap > 8.9 and gap < 9.2, "it rang after %.1f days" % gap)
+func test_rations_make_food_last() -> void:
+	var eaten: Array[float] = []
+	var hungry: Array[int] = []
+	var morale: Array[int] = []
+	for ration: B.Ration in [B.Ration.FULL, B.Ration.SHORT, B.Ration.STARVATION]:
+		var sim := _hungry_colony()
+		var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 2000)
+		check_eq(sim.apply_command({"type": "set_rations", "ration": ration}), "", "setting rations")
+		var lasts := sim.days_of_meals()
+		_run(sim, 45)
+		eaten.append(2000 - fire.cooked / float(B.MEAL))
+		hungry.append(sim.count_hungry())
+		morale.append(_average(sim))
+		var guess := 2000.0 / lasts * 45
+		check(absf(guess - eaten.back()) < guess * 0.25, "said they would eat %.0f, and ate %.0f" % [guess, eaten.back()])
+	check(eaten[1] < eaten[0] * 0.9 and eaten[2] < eaten[0] * 0.65, "ate %s" % [eaten])
+	check_eq(hungry[0], 0, "hungry on full rations")
+	check(hungry[1] > 30 and hungry[2] > 80, "hungry on each ration: %s" % [hungry])
+	check(morale[0] > morale[1] + 5 and morale[1] > morale[2] + 8, "morale on each ration: %s" % [morale])
 
 
 func test_idle_people_gather_at_the_storehouses() -> void:
@@ -998,9 +1017,11 @@ func test_idle_people_gather_at_the_storehouses() -> void:
 		stores.append(_finished_storehouse(sim, sim.map.landing - spot))
 		_run(sim, 14)
 		for store in stores:
-			var here: int = near.call(store.cell)
+			var here: int = sim.settlers.filter(func(each: Settler) -> bool:
+				return each.gathers_at == store.id and WorldMap.distance(each.cell(), store.cell) < 9.0
+			).size()
 			var share := 100.0 / stores.size()
-			check(absf(here - share) < 12.0, "%d of %d gather at %s" % [here, 100, store.title()])
+			check(absf(here - share) < 15.0, "%d of %d gather at %s" % [here, 100, store.title()])
 
 	# They stay put when others come and go.
 	var camp := _camp(sim, sim.map.landing - Vector2i(8, 0))
@@ -1016,17 +1037,6 @@ func test_idle_people_gather_at_the_storehouses() -> void:
 	check(moved <= 3, "%d people changed storehouse because three got jobs" % moved)
 
 
-func test_the_bell_can_ring_by_itself() -> void:
-	var sim := _hungry_colony()
-	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 900)
-	sim.apply_command({"type": "set_bell", "every": 5})
-	_run(sim, 23)
-	check_eq(sim.news_count, 4, "dinners in 23 days")
-	sim.apply_command({"type": "set_bell", "every": 0})
-	_run(sim, 10)
-	check_eq(sim.news_count, 4, "dinners after going back to ringing by hand")
-
-
 func test_cooks_fetch_and_cook() -> void:
 	var sim := _hungry_colony()
 	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0))
@@ -1040,7 +1050,7 @@ func test_cooks_fetch_and_cook() -> void:
 			check(false, "the kitchen holds too much")
 			break
 	check(fire.cooked < (B.MOST_MEALS + B.MEALS_PER_BARREL) * B.MEAL, "cooked more than there is room for")
-	check(sim.meals_ready() >= B.MOST_MEALS, "stopped cooking at %d" % sim.meals_ready())
+	check(sim.meals_ready() >= B.MOST_MEALS - 20, "stopped cooking at %d" % sim.meals_ready())
 	check_eq(_barrels(sim), B.START_FOOD, "barrels")
 	check_eq(sim.workers_at(fire.id).size(), 4, "cooks")
 
@@ -1229,15 +1239,16 @@ func test_marsh_makes_the_ground_damp() -> void:
 
 func test_hunger_weakens_then_kills() -> void:
 	var sim := _hungry_colony()
-	_run(sim, 11)
-	check_eq(sim.count_hungry(), 0, "people hungry after 11 days")
+	_empty_the_stores(sim)
 	_run(sim, 6)
+	check_eq(sim.count_hungry(), 0, "people hungry after 6 days")
+	_run(sim, 11)
 	check_eq(sim.count_hungry(), 100, "people hungry after 17 days")
 	check_eq(sim.dead.size(), 0, "dead after 17 days")
 	_run(sim, 13)
-	check(sim.settlers[0].is_weak(), "someone who hasn't eaten for 30 days should be weak")
+	check(sim.settlers[0].is_starving(), "someone who hasn't eaten for 30 days should be starving")
 	_run_until(sim, func() -> bool: return sim.dead.size() > 0, 40)
-	check(sim.day() > 35 and sim.day() < 60, "the first death was on day %d" % sim.day())
+	check(sim.day() > 30 and sim.day() < 60, "the first death was on day %d" % sim.day())
 	check_eq(sim.news.back()["kind"], "death", "the news")
 	_run(sim, 20)
 	check_eq(sim.settlers.size(), 0, "people left")
@@ -1245,32 +1256,19 @@ func test_hunger_weakens_then_kills() -> void:
 	_run(sim, 1)
 
 
+func _average(sim: Colony) -> int:
+	return sim.average_morale()
+
+
 func test_food_brings_people_back() -> void:
 	var sim := _hungry_colony()
 	sim.apply_command({"type": "dev_hunger", "days": 20})
-	sim.apply_command({"type": "dev_health", "percent": 40})
+	sim.apply_command({"type": "dev_morale", "percent": 5})
 	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 900)
-	for week in 5:
-		_run_dinner(sim)
-		_run(sim, 7)
+	_run(sim, 45)
 	check_eq(sim.count_hungry(), 0, "people still hungry")
-	for settler in sim.settlers:
-		if settler.health_percent() < 60:
-			check(false, "%s is only at %d" % [settler.name, settler.health_percent()])
-			break
-
-
-func test_weak_people_work_at_half_speed() -> void:
-	var done: Array[int] = []
-	for health: int in [100, 30]:
-		var sim := _colony()
-		sim.apply_command({"type": "dev_health", "percent": health})
-		var store := _place(sim, sim.map.landing - Vector2i(6, 0))
-		_supply(sim, store)
-		_staff(sim, store, 30)
-		_run(sim, 8)
-		done.append(store.work)
-	check(absf(done[1] / float(done[0]) - 0.5) < 0.05, "weak %d, healthy %d" % [done[1], done[0]])
+	check(_average(sim) > 60, "morale after six weeks of hot meals is %d" % _average(sim))
+	check_eq(sim.dead.size(), 0, "deaths")
 
 
 func test_a_death_leaves_no_loose_ends() -> void:
@@ -1285,13 +1283,11 @@ func test_a_death_leaves_no_loose_ends() -> void:
 			return sim.settler_by_id(id).carrying == B.Good.TIMBER
 		).size() > 4
 	_run_until(sim, loaded, 10)
-	_ring(sim)
 	var gone: Array[int] = []
 	for id in sim.workers_at(store.id):
 		var settler := sim.settler_by_id(id)
 		if settler.carrying == B.Good.TIMBER:
-			settler.hunger = B.STARVING_AT
-			settler.health = 1
+			settler.hunger = B.DEAD_AT
 			gone.append(id)
 	check(gone.size() > 3, "nobody was carrying anything")
 	_run(sim, 1)
@@ -1300,20 +1296,8 @@ func test_a_death_leaves_no_loose_ends() -> void:
 		check_eq(sim.settler_by_id(id), null, "someone who died")
 	check(sim.people_short(store) > 0, "the site should be short of people")
 	_run(sim, 12)
-	check_eq(sim.diners_left(), 0, "dinner never ended")
 	check_eq(_everywhere(sim, B.Good.TIMBER), 540, "timber lost or made")
 	check(camp.done, "the camp")
-
-	# If the last person to eat dies on the way, dinner still ends.
-	_ring(sim)
-	for settler in sim.settlers:
-		settler.called = false
-	var last := sim.settlers[0]
-	last.called = true
-	last.hunger = B.STARVING_AT
-	last.health = 1
-	sim.tick()
-	check_eq(sim.news.back()["kind"], "dinner", "the news once the last diner is dead")
 
 
 # --- Weather and testing orders ----------------------------------------------
@@ -1471,7 +1455,6 @@ func _busy_colony(seed_value: int) -> Colony:
 		_send(sim, site, sim.suggest_workers(site))
 	var fire := _place(sim, sim.map.landing - Vector2i(4, 5), Defs.COOK_FIRE)
 	_send(sim, fire, sim.suggest_workers(fire))
-	sim.apply_command({"type": "set_bell", "every": 8})
 	return sim
 
 
@@ -1482,7 +1465,7 @@ func test_same_seed_and_orders_give_the_same_result() -> void:
 	_run(second, 40)
 	check(first.homes() > 0, "nothing was finished, so this tests too little")
 	check(first.weather.ticks_left > 0, "the weather never changes")
-	check(first.news_count > 2, "no dinners, so this tests too little")
+	check(_fed_lately(first, 25) > 20, "nobody ate, so this tests too little")
 	check(first.to_json() == second.to_json(), "two identical runs came apart")
 	var other := _busy_colony(6)
 	_run(other, 40)

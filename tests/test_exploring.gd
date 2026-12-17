@@ -48,6 +48,7 @@ func test_explore_there_and_back() -> void:
 			check_eq(_sorted(sim.workers_at(0)), range(100), "back, idle and in order")
 			for id in people:
 				check(sim.map.is_walkable(sim.settler_by_id(id).cell()), "someone came back inside something")
+			_run(sim, 4)  # They walk home before they go out again.
 		check_eq(sim.reports.size(), 2, "reports")
 
 
@@ -192,21 +193,20 @@ func test_explore_the_town_wants_the_right_number() -> void:
 		Expedition.danger(Expedition.Goal.TOWN, 30, 10) > Expedition.danger(Expedition.Goal.TOWN, 30, B.REGARD),
 		"it is no more dangerous to visit people who hate you"
 	)
+	check(
+		Expedition.danger(Expedition.Goal.TOWN, 12, B.REGARD, 80) < Expedition.danger(Expedition.Goal.TOWN, 12, B.REGARD, 20),
+		"a miserable party is as safe as a cheerful one"
+	)
 
 
-func test_explore_past_a_dinner_bell() -> void:
+func test_explore_hungry_people_still_go() -> void:
 	var sim := _hungry_colony()
 	sim.apply_command({"type": "dev_unlock", "on": false})
 	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 400)
 	_run(sim, 4)
 	_explore(sim, Expedition.Goal.TOWN)
-	_run(sim, 0.4)
-	_ring(sim)
 	_run_until(sim, func() -> bool: return sim.away_count() == 20, 8)
 	check_eq(sim.away_count(), 20, "they never left")
-	_ring(sim)
-	_run_until(sim, func() -> bool: return sim.diners_left() == 0, 5)
-	check_eq(sim.dinner_fed + sim.dinner_missed, 80, "people at a dinner without them")
 	_run_until(sim, func() -> bool: return sim.parties.is_empty(), 12)
 	check(sim.settlers.all(func(each: Settler) -> bool: return each.hunger < B.HUNGRY_AT), "they came home starving")
 
