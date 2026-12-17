@@ -6,7 +6,7 @@ signal closed
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const TOP := 62.0  ## Room for the bars at the top and bottom of the screen.
-const BOTTOM := 96.0
+const BOTTOM := 52.0
 const SIDE := 12.0
 
 ## What goes under the title.

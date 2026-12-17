@@ -3,7 +3,7 @@ extends CanvasLayer
 ## player asks for. Never changes the sim itself.
 
 signal speed_chosen(speed: int)
-signal look_chosen
+signal build_toggled
 signal building_chosen(kind: String)
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
@@ -16,6 +16,7 @@ enum Tool { LOOK, BUILD, MARK }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const BuildWindow := preload("res://scripts/view/build_window.gd")
 const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -42,7 +43,7 @@ const FIELD_NEWS := {
 }
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0
-const NEWS_BOTTOM := -82.0  ## Just above the toolbar, clear of the windows' titles.
+const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
 const RATIONS := {
 	B.Ration.FULL: ["full", "Everyone eats as much as they need"],
 	B.Ration.SHORT: ["short", "Food lasts longer, and people grumble and slowly grow hungry"],
@@ -50,9 +51,11 @@ const RATIONS := {
 }
 const MAX_WORK_HEIGHT := 440.0
 const WORK_WIDTH := 236.0
+const SIDE_WIDTH := 230.0  ## Of each end of the bottom bar.
 const DEV_POSITION := Vector2(282, 62)  ## Beside the list of work.
 
 var window: BuildingWindow
+var build: BuildWindow
 var people: PeopleWindow
 var overview: OverviewMap
 var trade: TradeWindow
@@ -65,8 +68,10 @@ var planning := false
 var _date: Label
 var _stores: Label
 var _speed_buttons: Dictionary[int, Button] = {}
-var _look: Button
-var _build_buttons: Dictionary[String, Button] = {}
+var _build_button: Button
+var _map_button: Button
+var _mood: Label
+var _mood_bar: ProgressBar
 var _hint: Label
 var _under_mouse: Label
 var _tools: HBoxContainer
@@ -100,13 +105,16 @@ func _ready() -> void:
 	add_child(root)
 	_make_top_bar(root)
 	_make_work_list(root)
-	_make_tools(root)
+	_make_bottom_bar(root)
 	overview = OverviewMap.new()
 	root.add_child(overview)
 	people = PeopleWindow.new()
 	root.add_child(people)
 	window = BuildingWindow.new()
 	root.add_child(window)
+	build = BuildWindow.new()
+	build.building_chosen.connect(func(kind: String) -> void: building_chosen.emit(kind))
+	root.add_child(build)
 	explore = ExploreWindow.new()
 	root.add_child(explore)
 	if OS.is_debug_build():
@@ -144,17 +152,11 @@ func show_state(sim: Colony) -> void:
 	elif sim.weather.rain_coming():
 		now = "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
-	var beach := sim.buildings[0].food()
-	_stores.text = "Lumber %d    Provisions %d, %s%s    Axes %d free    Settlers %d%s" % [
-		maxi(0, sim.lumber_to_spare()),
-		sim.total_food(),
-		Widgets.days(int(sim.days_of_food())),
-		" (%d on the beach)" % beach if beach > 0 else "",
-		sim.axes_free(),
-		sim.settlers.size(),
-		" (%d away)" % sim.away_count() if sim.away_count() > 0 else "",
+	_stores.text = "Lumber %d     Food for %s     %d idle" % [
+		maxi(0, sim.lumber_to_spare()), Widgets.days(int(sim.days_of_food())), sim.idle_count(),
 	]
-	_show_prices(sim)
+	build.refresh(sim)
+	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
 	_show_work(sim)
 	_show_meals(sim)
 	_show_exploring(sim)
@@ -162,31 +164,13 @@ func show_state(sim: Colony) -> void:
 	window.refresh(_tool == Tool.MARK)
 
 
-## Shows what can be built. What can't yet says why, and what costs more than the
-## colony has is faded, though the player can still look at what it takes.
-func _show_prices(sim: Colony) -> void:
-	for kind: String in _build_buttons:
-		var def: Dictionary = Defs.DEFS[kind]
-		var button := _build_buttons[kind]
-		var unlock := sim.waits_for(kind)
-		var waits := Widgets.waits_for(unlock)
-		var cost := "%d lumber" % def["timber"]
-		if kind == Defs.FIELD:
-			cost = "%d seed corn" % B.SEED_PER_FIELD
-		# Fields stay a surprise until there is something to plant in them.
-		button.visible = unlock != Defs.Unlock.LATER and unlock != Defs.Unlock.SEED
-		button.disabled = waits[0] != ""
-		button.text = "%s\n%s" % [def["name"], waits[0] if button.disabled else cost]
-		button.tooltip_text = waits[1] if button.disabled else "Takes %s" % (
-			Widgets.people_range(def["workers_min"], def["workers_max"])
-		)
-		Widgets.tint(button, Widgets.INK if sim.lumber_problem(kind) == "" else Widgets.INK_FADED)
-
-
 ## What people are given to eat, and how long the meals that are ready would last.
 func _show_meals(sim: Colony) -> void:
 	var hungry := sim.count_hungry()
-	_people_button.text = "People\n%s" % ("%d hungry" % hungry if hungry > 0 else Widgets.mood(sim.average_morale()))
+	_people_button.text = "People" if hungry == 0 else "People: %d hungry" % hungry
+	var morale := sim.average_morale()
+	_mood.text = Widgets.sentence(Widgets.mood(morale))
+	Widgets.fill_bar(_mood_bar, morale / 100.0, 0 if morale >= 55 else (1 if morale >= 30 else 2))
 	Widgets.tint(_people_button, Widgets.WAX if hungry > 0 else Widgets.INK)
 	_ration = sim.ration
 	var days := sim.days_of_meals()
@@ -196,8 +180,8 @@ func _show_meals(sim: Colony) -> void:
 		meals = "no cook fire"
 	elif days < 1.0:
 		meals = "no meals to spare"
-	_rations.text = "Rations: %s\n%s" % [RATIONS[_ration][0], meals]
-	_rations.tooltip_text = "%s. Click to change." % RATIONS[_ration][1]
+	_rations.text = "Rations: %s" % RATIONS[_ration][0]
+	_rations.tooltip_text = "%s.\nCooked: %s. Click to change." % [RATIONS[_ration][1], meals]
 	_ending.visible = sim.is_lost()
 	if _ending.visible and not sim.dead.is_empty():
 		_ending_text.text = "The last of them, %s, died on %s." % [
@@ -219,7 +203,7 @@ func _show_exploring(sim: Colony) -> void:
 		note = "all explored"
 	elif not sim.reports.is_empty():
 		note = "more to find"
-	_explore_button.text = "Explore\n%s" % note
+	_explore_button.tooltip_text = Widgets.sentence(note)
 	_explore_button.set_pressed_no_signal(explore.visible)
 	explore.refresh()
 
@@ -320,12 +304,8 @@ func show_speed(speed: int) -> void:
 		_speed_buttons[each].set_pressed_no_signal(each == speed)
 
 
-## `kind` is what to build, for the build tool.
-func show_tool(tool: Tool, kind := "") -> void:
+func show_tool(tool: Tool) -> void:
 	_tool = tool
-	_look.set_pressed_no_signal(tool == Tool.LOOK)
-	for each in _build_buttons:
-		_build_buttons[each].set_pressed_no_signal(each == kind)
 	_message_left = 0.0
 	_show_tool_hint()
 
@@ -336,8 +316,12 @@ func show_problem(text: String) -> void:
 	_show_hint(text, Widgets.WAX)
 
 
+## Only while there is nothing more important to say.
 func show_under_mouse(text: String) -> void:
 	_under_mouse.text = text
+	var is_busy := _message_left > 0.0 or _tool != Tool.LOOK or planning
+	_hint.visible = is_busy
+	_under_mouse.visible = not is_busy or _tool == Tool.BUILD
 
 
 func _show_tool_hint() -> void:
@@ -408,21 +392,38 @@ func _make_top_bar(root: Control) -> void:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	root.add_child(panel)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 6)
 	panel.add_child(row)
-	_date = Widgets.title()
-	_date.custom_minimum_size.x = 270
-	row.add_child(_date)
+	_tools = row
 	for speed: int in SPEEDS:
 		var button := Widgets.button(SPEEDS[speed], true)
 		button.pressed.connect(func() -> void: speed_chosen.emit(speed))
 		row.add_child(button)
 		_speed_buttons[speed] = button
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(gap)
+	row.add_child(VSeparator.new())
+	_build_button = _add_tool("Build", func() -> void: build_toggled.emit())
+	_build_button.tooltip_text = "See what can be built (B)"
+	_people_button = _add_tool("People", func() -> void: people_toggled.emit())
+	_explore_button = _add_tool("Explore", func() -> void: explore_toggled.emit())
+	_rations = Widgets.button("")
+	_rations.pressed.connect(func() -> void:
+		rations_set.emit(wrapi(_ration + 1, 0, RATIONS.size()) as B.Ration)
+	)
+	row.add_child(_rations)
+	row.add_child(Widgets.gap())
 	_stores = Widgets.label()
 	row.add_child(_stores)
+	row.add_child(Widgets.gap())
+	_map_button = _add_tool("Map", func() -> void: overview.visible = _map_button.button_pressed)
+	_map_button.set_pressed_no_signal(true)
+	_map_button.tooltip_text = "Show or hide the small map"
+
+
+func _add_tool(text: String, action: Callable) -> Button:
+	var button := Widgets.button(text, true)
+	button.pressed.connect(action)
+	_tools.add_child(button)
+	return button
 
 
 func _make_work_list(root: Control) -> void:
@@ -443,48 +444,38 @@ func _make_work_list(root: Control) -> void:
 	_work_scroll.add_child(_work_list)
 
 
-func _make_tools(root: Control) -> void:
+## The colony's mood, what is going on under the mouse, and the date.
+func _make_bottom_bar(root: Control) -> void:
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(panel)
-	var column := VBoxContainer.new()
-	panel.add_child(column)
-	var line := HBoxContainer.new()
-	column.add_child(line)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	panel.add_child(row)
+	var left := HBoxContainer.new()
+	left.custom_minimum_size.x = SIDE_WIDTH
+	row.add_child(left)
+	_mood = Widgets.label()
+	_mood.custom_minimum_size.x = 88
+	left.add_child(_mood)
+	_mood_bar = Widgets.bar()
+	_mood_bar.custom_minimum_size.x = 110
+	_mood_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_mood_bar.tooltip_text = "How happy people are, all together"
+	left.add_child(_mood_bar)
 	_hint = Widgets.label()
-	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hint.clip_text = true
-	line.add_child(_hint)
 	_under_mouse = Widgets.label()
 	Widgets.tint(_under_mouse, Widgets.INK_FADED)
-	line.add_child(_under_mouse)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	column.add_child(row)
-	_tools = row
-	_look = Widgets.button("Look", true)
-	_look.pressed.connect(func() -> void: look_chosen.emit())
-	row.add_child(_look)
-	row.add_child(VSeparator.new())
-	for kind in Defs.CAN_BUILD:
-		var button := Widgets.button("", true)  # See _show_prices().
-		button.add_theme_font_size_override("font_size", 12)
-		button.pressed.connect(func() -> void: building_chosen.emit(kind))
-		row.add_child(button)
-		_build_buttons[kind] = button
-	row.add_child(Widgets.gap())
-	_rations = Widgets.button("")
-	_rations.pressed.connect(func() -> void:
-		rations_set.emit(wrapi(_ration + 1, 0, RATIONS.size()) as B.Ration)
-	)
-	_people_button = Widgets.button("", true)
-	_people_button.pressed.connect(func() -> void: people_toggled.emit())
-	_explore_button = Widgets.button("", true)
-	_explore_button.pressed.connect(func() -> void: explore_toggled.emit())
-	for button: Button in [_explore_button, _rations, _people_button]:
-		button.add_theme_font_size_override("font_size", 13)
-		row.add_child(button)
+	for label: Label in [_hint, _under_mouse]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.clip_text = true
+		row.add_child(label)
+	_date = Widgets.label()
+	_date.custom_minimum_size.x = SIDE_WIDTH
+	_date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_date)
 
 
 func _make_news(root: Control) -> void:

@@ -124,19 +124,20 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _frames(3)
 	_main._camera.set_process(false)
 	var sim := _main.sim
-	var buttons := _main._hud._build_buttons
-	var told := func(kind: String) -> String: return buttons[kind].text.get_slice("\n", 1)
-	check(_main._hud._stores.text.begins_with("Lumber 55 "), "the top bar says '%s'" % _main._hud._stores.text)
+	var rows := _main._hud.build.rows
+	await _click(_button("Build"))
+	var told := func(kind: String) -> String: return rows[kind]["cost"].text
+	check(_main._hud._stores.text.contains("Lumber 55"), "the top bar says '%s'" % _main._hud._stores.text)
 	var open := {Defs.LUMBER_CAMP: "10 lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber"}
-	for kind in buttons:
-		check_eq(buttons[kind].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
+	for kind in rows:
+		check_eq(rows[kind]["button"].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
 			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
 	check_eq(told.call(Defs.TRADING_POST), "explore first", "what the trading post waits for")
 	check_eq(told.call(Defs.FISHING_STAGE), "explore first", "what the fishing stage waits for")
-	check(not buttons[Defs.FIELD].visible, "corn fields are given away")
+	check(not rows[Defs.FIELD]["button"].visible, "corn fields are given away")
 	check_eq(told.call(Defs.COTTAGE), "storehouse first", "what the cottage waits for")
-	await _click(_button("Trading post", true))
+	await _pick(Defs.TRADING_POST)
 	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
 
 	# A camp and a storehouse use up what the ship left.
@@ -146,7 +147,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Use 5 people"))
 	await _click(_button("Start building"))
 	await _frames(2)
-	check(_main._hud._stores.text.begins_with("Lumber 45 "), "the top bar says '%s'" % _main._hud._stores.text)
+	check(_main._hud._stores.text.contains("Lumber 45"), "the top bar says '%s'" % _main._hud._stores.text)
 	await _plan_at(Defs.STOREHOUSE)
 	await _click(_button("Choose workers"))
 	await _click(_button("Use 40 people"))
@@ -213,7 +214,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Embark"))
 	check(not explore.visible, "the window stayed open")
 	check_eq(sim.idle_count(), 75, "people left behind")
-	await _click(_button("Explore", true))
+	await _click(_button("Explore"))
 	check(not north["choose"].is_visible_in_tree() and _button_named("Embark").disabled, "they can be sent twice")
 	await _key(KEY_ESCAPE)
 	_main.set_speed(0)
@@ -222,23 +223,25 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 			_main.skip_days(1)
 	await _frames(2)
 	check_eq(sim.away_count(), 20, "people away")
-	check(_main._hud._stores.text.contains("(20 away)"), "the top bar says '%s'" % _main._hud._stores.text)
+	check(sim.settlers.size() == 80, "people still here")
 	_main.skip_days(10)
 	await _frames(2)
 	var report := _main._hud.report
 	check(report.visible and report._text.text.contains("fish"), "the report says '%s'" % report._text.text)
 	check(sim.day() < 8, "skipped past the report, to day %d" % sim.day())
 	await _key(KEY_ESCAPE)
-	await _click(_button("Storehouse", true))
+	await _pick(Defs.STOREHOUSE)
 	check(report.visible and _main._tool == Hud.Tool.LOOK, "something worked behind the report")
 	await _click(_button("Very good"))
 	check(not report.visible and not _main._camera.locked, "the report stayed open")
-	check(not buttons[Defs.FISHING_STAGE].disabled, "fishing stages are still locked")
+	await _click(_button("Build"))
+	await _frames(2)
+	check(not rows[Defs.FISHING_STAGE]["button"].disabled, "fishing stages are still locked")
 	check(objects._ripples.values().any(func(each: Sprite2D) -> bool: return each.visible), "the fish aren't shown")
-	check(buttons[Defs.TRADING_POST].disabled, "the trading post opened up too soon")
+	check(rows[Defs.TRADING_POST]["button"].disabled, "the trading post opened up too soon")
 
 	# The smoke takes another party.
-	await _click(_button("Explore", true))
+	await _click(_button("Explore"))
 	check_eq(north["row"].visible, not sim.has_explored(1), "whether the coast is still listed")
 	await _click(_middle(town["choose"]))
 	await _click(_button("Use 10 people"))
@@ -257,11 +260,14 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	sim.apply_command({"type": "dev_visit"})
 	_main.skip_days(20)
 	await _frames(2)
-	check(buttons[Defs.FIELD].disabled, "fields opened up before any corn was bought")
+	check(rows[Defs.FIELD]["button"].disabled, "fields opened up before any corn was bought")
 	await _click(_middle(_main._hud.trade._seed_row["more"]))
 	await _click(_button("Trade"))
 	await _frames(2)
-	check(buttons[Defs.FIELD].visible and not buttons[Defs.FIELD].disabled, "fields are still locked")
+	await _click(_button("Build"))
+	await _frames(2)
+	check(root.get_visible_rect().encloses(_main._hud.build.get_global_rect()), "the list runs off the screen")
+	check(rows[Defs.FIELD]["button"].visible and not rows[Defs.FIELD]["button"].disabled, "fields are still locked")
 	check(root.get_visible_rect().encloses(_main._hud._tools.get_global_rect()), "the toolbar runs off the screen")
 	check_eq(told.call(Defs.FIELD), "1 seed corn", "the price of a field")
 	check(_main._hud._news_text.text.contains("corn fields"), "the news is '%s'" % _main._hud._news_text.text)
@@ -290,7 +296,7 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		var expected := OverlayView.POOR if spot == damp else OverlayView.GOOD
 		_main._camera.position = _main._iso.to_world(spot)
 		await _frames(2)
-		await _click(_button("Storehouse", true))
+		await _pick(Defs.STOREHOUSE)
 		check_eq(_main._color_for(sim.plan_building(Defs.STOREHOUSE, spot)), expected, "outline while placing")
 		_main._start_plan(Defs.STOREHOUSE, spot)
 		await _frames(2)
@@ -340,7 +346,7 @@ func test_trading_with_the_neighbors() -> void:
 	await _frames(40)
 	check_eq(sim.tick_count, ticks, "time passed while trading")
 	var view := _main._camera.position
-	await _click(_button("Storehouse", true))
+	await _pick(Defs.STOREHOUSE)
 	check_eq(_main._tool, Hud.Tool.LOOK, "a button behind the window worked")
 	var behind := _on_screen(post.cell + Vector2i(1, 1))
 	check(behind.y > 900 and root.get_visible_rect().has_point(behind), "the post is at %s" % behind)
@@ -480,7 +486,7 @@ func test_fishing_spots() -> void:
 	_main._camera.position = _main._iso.to_world(spot - Vector2i(5, 0))
 	await _frames(2)
 	check(not objects._fish_signs[spot].visible, "signs over the fish while looking about")
-	await _click(_button("Fishing stage", true))
+	await _pick(Defs.FISHING_STAGE)
 	check(objects._fish_signs[spot].visible, "no signs over the fish while placing a stage")
 
 	# Clicking the beach away from any fish only explains why not.
@@ -525,7 +531,7 @@ func test_rations_and_the_people_window() -> void:
 	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(8, 0))
 	await _frames(2)
 	var rations := _main._hud._rations
-	check(rations.text.contains("no cook fire"), "the button says '%s'" % rations.text)
+	check(rations.tooltip_text.contains("no cook fire"), "it says '%s'" % rations.tooltip_text)
 
 	# A cook fire needs people and nothing else.
 	for away in range(4, 12):
@@ -560,7 +566,7 @@ func test_rations_and_the_people_window() -> void:
 
 	# Everyone is in the people window, and can be found from there.
 	_main.open_building(0)
-	await _click(_button("People", true))
+	await _click(_button("People"))
 	check(people.visible, "the people window didn't open")
 	check_eq(people._rows.size(), 100, "people listed")
 	await _click(_button("Working"))
@@ -817,11 +823,20 @@ func _play(map_seed: int) -> void:
 	await _click(_button("Done"))
 	check(sim.marked_count(camp.id) > 0, "the camp got no trees after a reset")
 
+	# Its trees are only marked while it is being looked at.
+	var marks := _main._objects._marks
+	await _frames(2)
+	check_eq(marks.size(), sim.marked_count(camp.id), "marks with the camp selected")
+	_main.open_building(0)
+	await _frames(2)
+	check_eq(marks.size(), 0, "marks with nothing selected")
+
 	# A second camp can't have those trees.
 	await _plan("Lumber camp", Defs.LUMBER_CAMP)
 	await _click(_button("Choose trees"))
 	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
 	check(_main._plan.trees.is_empty(), "a second camp took the first one's trees")
+	check(marks.size() > 0 and marks.values()[0].modulate.a < 0.5, "no sign that those trees are taken")
 	await _click(_button("×"))
 	check(_main._plan == null, "closing the window should drop the plan")
 
@@ -995,10 +1010,17 @@ func _open_ground() -> Vector2i:
 	return Vector2i.ZERO
 
 
-## Picks a building from the toolbar and puts an outline of it on screen,
+## Opens the list of what can be built, and chooses one.
+func _pick(kind: String) -> void:
+	if not _main._hud.build.visible:
+		await _click(_button("Build"))
+	await _click(_middle(_main._hud.build.rows[kind]["button"]))
+
+
+## Picks a building from the list and puts an outline of it on screen,
 ## somewhere other than `avoid`. Returns where it went.
-func _plan(button_start: String, kind: String, avoid := Vector2i(-1, -1)) -> Vector2i:
-	await _click(_button(button_start, true))
+func _plan(_name: String, kind: String, avoid := Vector2i(-1, -1)) -> Vector2i:
+	await _pick(kind)
 	var spot := _free_spot(kind, avoid)
 	await _click(_on_screen(spot + Vector2i(1, 1)))
 	check(_main._plan != null, "no plan for a %s" % kind)

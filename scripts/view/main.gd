@@ -78,8 +78,13 @@ func _ready() -> void:
 	_camera.position = _iso.to_world(Vector2(sim.map.landing) - Vector2(3, 0))
 
 	_hud.speed_chosen.connect(set_speed)
-	_hud.look_chosen.connect(put_tool_away)
-	_hud.building_chosen.connect(func(kind: String) -> void: set_tool(Hud.Tool.BUILD, kind))
+	_hud.build_toggled.connect(toggle_build)
+	_hud.build.closed.connect(toggle_build)
+	_hud.build.set_pictures(_objects.picture_of)
+	_hud.building_chosen.connect(func(kind: String) -> void:
+		_hud.build.hide()
+		set_tool(Hud.Tool.BUILD, kind)
+	)
 	_hud.building_opened.connect(open_building)
 	_hud.window.build_pressed.connect(_build_plan)
 	_hud.window.closed.connect(close_window)
@@ -132,12 +137,13 @@ func _process(delta: float) -> void:
 		if _stop_for_player():
 			break
 	var animation_delta := delta * mini(_speed, 3)
-	_objects.show_state(sim, _clock, animation_delta, _camp_in_view())
+	var is_choosing := _tool == Hud.Tool.MARK or (_plan != null and _plan.is_camp())
+	_objects.show_state(sim, _clock, animation_delta, _camp_in_view(), is_choosing)
 	_objects.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
 	_weather.show_state(sim.weather, delta, animation_delta)
 	if _plan == null and sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
-	_hud.window.visible = _tool != Hud.Tool.BUILD and (_plan != null or _selected != 0)
+	_hud.window.visible = _tool != Hud.Tool.BUILD and not _hud.build.visible and (_plan != null or _selected != 0)
 	_hud.show_state(sim)
 	var screen := get_viewport_rect().size / _camera.zoom
 	_hud.overview.refresh(Rect2(_camera.get_screen_center_position() - screen * 0.5, screen), delta)
@@ -172,6 +178,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_speed(8)
 			KEY_P:
 				toggle_people()
+			KEY_B:
+				toggle_build()
 			KEY_E:
 				toggle_explore()
 			KEY_QUOTELEFT:
@@ -254,7 +262,7 @@ func set_tool(tool: Hud.Tool, kind := "") -> void:
 	if tool == Hud.Tool.BUILD:
 		_hud.window.show_overview()
 		_hud.explore.hide()
-	_hud.show_tool(tool, kind)
+	_hud.show_tool(tool)
 
 
 ## Goes back to looking.
@@ -264,7 +272,9 @@ func put_tool_away() -> void:
 
 ## What Escape does: leaves whatever the player is in the middle of.
 func _back_out() -> void:
-	if _hud.explore.visible:
+	if _hud.build.visible:
+		toggle_build()
+	elif _hud.explore.visible:
 		if not _hud.explore.close_people():
 			toggle_explore()
 	elif _tool != Hud.Tool.LOOK:
@@ -285,6 +295,7 @@ func open_building(id: int) -> void:
 		_ask_to_settle_plan()
 		return
 	_hud.explore.hide()
+	_hud.build.hide()
 	_selected = id
 	_hud.window.show_overview()
 	if id != 0:
@@ -296,6 +307,18 @@ func toggle_people() -> void:
 	if not _hud.people.visible:
 		_hud.people.chosen = -1
 		_objects.pointed_at = -1
+
+
+## Opens or closes the list of what can be built. It doesn't stop the clock.
+func toggle_build() -> void:
+	if _hud.build.visible:
+		_hud.build.hide()
+		return
+	# With a plan waiting, choosing the same kind again moves it.
+	if _plan == null:
+		open_building(0)
+	put_tool_away()
+	_hud.build.show()
 
 
 ## Opens or closes the window for sending people to explore.
@@ -343,6 +366,7 @@ func _start_plan(kind: String, cell: Vector2i) -> void:
 		plan.workers = _plan.workers
 		plan.trees = _plan.trees
 	_selected = 0
+	_hud.build.hide()
 	_set_plan(plan)
 	_hud.window.show_plan(sim, plan)
 	put_tool_away()

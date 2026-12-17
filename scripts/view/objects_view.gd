@@ -63,6 +63,7 @@ var _pointer: Sprite2D
 var _ghost: Sprite2D  ## The building being planned.
 var _plan: Plan
 var _seen_camp := 0
+var _seen_choosing := false
 var _visitors: Array[Sprite2D] = []  ## The neighbors' trading party.
 var _visitors_before := Vector2.ZERO
 var _trade_sign: Sprite2D
@@ -85,23 +86,34 @@ func show_plan(plan: Plan, has_drawback := false) -> void:
 		_ghost = _add_sprite({}, Vector2.ZERO)
 	_ghost.visible = plan != null
 	if plan != null:
-		var size := plan.building.rect().size
 		_ghost.modulate = POOR_PLAN_TINT if has_drawback else PLAN_TINT
 		_ghost.position = _iso.front_corner(plan.building.rect())
 		_ghost.z_index = -1 if plan.building.is_field() else 0
-		match plan.building.kind:
-			Defs.LUMBER_CAMP:
-				Art.apply(_ghost, _art.lumber_camp(size, true, 0))
-			Defs.COOK_FIRE:
-				Art.apply(_ghost, _art.cook_fire(size, true, true, 0))
-			Defs.FIELD:
-				Art.apply(_ghost, _field_art.ground(size, 1.0))
-			Defs.TRADING_POST:
-				Art.apply(_ghost, _art.trading_post(size, 1.0, 0))
-			Defs.FISHING_STAGE:
-				Art.apply(_ghost, _art.fishing_stage(size, 1.0, 0))
-			_:
-				Art.apply(_ghost, _art.house(plan.building.kind, size, Art.Step.DONE))
+		Art.apply(_ghost, finished_art(plan.building.kind))
+
+
+## A picture of one, for the list of what can be built.
+func picture_of(kind: String) -> Texture2D:
+	if kind == Defs.LUMBER_CAMP:  # There is little to see of it without the logs.
+		return _art.lumber_camp(Defs.DEFS[kind]["size"], true, 12)["texture"]
+	return finished_art(kind)["texture"]
+
+
+## How a kind of building looks when it is done.
+func finished_art(kind: String) -> Dictionary:
+	var size: Vector2i = Defs.DEFS[kind]["size"]
+	match kind:
+		Defs.LUMBER_CAMP:
+			return _art.lumber_camp(size, true, 0)
+		Defs.COOK_FIRE:
+			return _art.cook_fire(size, true, true, 0)
+		Defs.FIELD:
+			return _field_art.ground(size, 1.0)
+		Defs.TRADING_POST:
+			return _art.trading_post(size, 1.0, 0)
+		Defs.FISHING_STAGE:
+			return _art.fishing_stage(size, 1.0, 0)
+	return _art.house(kind, size, Art.Step.DONE)
 
 
 ## Call just before the last tick of a frame, so movement can be smoothed.
@@ -112,13 +124,17 @@ func remember_positions(sim: Colony) -> void:
 
 
 ## `between` is how far the clock is from the last tick to the next, 0 to 1.
-## Marks on trees for any camp but `camp_id` are faded, unless it is 0.
-func show_state(sim: Colony, between: float, animation_delta: float, camp_id: int) -> void:
+## Trees are marked for the camp `camp_id` and no other, or for none if it is 0.
+## With `is_choosing`, those that other camps have are marked too, but faded.
+func show_state(
+	sim: Colony, between: float, animation_delta: float, camp_id: int, is_choosing: bool
+) -> void:
 	_time += animation_delta
-	if sim.revision != _seen_revision or camp_id != _seen_camp:
+	if sim.revision != _seen_revision or camp_id != _seen_camp or is_choosing != _seen_choosing:
+		_seen_choosing = is_choosing
 		_seen_revision = sim.revision
 		_seen_camp = camp_id
-		_show_trees(sim, camp_id)
+		_show_trees(sim, camp_id, is_choosing)
 		_show_piles(sim)
 	_show_fish(sim)
 	_show_buildings(sim)
@@ -152,8 +168,11 @@ func building_near(sim: Colony, world: Vector2) -> Building:
 	return best
 
 
-func _show_trees(sim: Colony, camp_id: int) -> void:
-	var marked := sim.map.marked.duplicate()
+func _show_trees(sim: Colony, camp_id: int, is_choosing: bool) -> void:
+	var marked: Dictionary[Vector2i, int] = {}
+	for cell in sim.map.marked:
+		if is_choosing or sim.map.marked[cell] == camp_id:
+			marked[cell] = sim.map.marked[cell]
 	if _plan != null:
 		for cell in _plan.trees:
 			marked[cell] = Building.PLANNED
@@ -177,8 +196,7 @@ func _show_trees(sim: Colony, camp_id: int) -> void:
 			sprite.z_index = 1
 			add_child(sprite)
 			_marks[cell] = sprite
-		var faded: bool = camp_id != 0 and marked[cell] != camp_id
-		_marks[cell].modulate.a = 0.35 if faded else 1.0
+		_marks[cell].modulate.a = 1.0 if marked[cell] == camp_id else 0.35
 	for cell in sim.map.stumps:
 		if not _stumps.has(cell):
 			_stumps[cell] = _add_sprite(_art.stump(), _iso.to_world(cell))

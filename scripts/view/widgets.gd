@@ -144,6 +144,27 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 	)
 
 
+## What a kind of building is for, in a few words.
+static func purpose(kind: String) -> String:
+	var def: Dictionary = Defs.DEFS[kind]
+	match kind:
+		Defs.LUMBER_CAMP:
+			return "Its people fell the trees you choose and stack the lumber here."
+		Defs.COOK_FIRE:
+			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel."
+		Defs.FISHING_STAGE:
+			return "Brings in fish from the water beside it. Too many people will fish a spot out in time."
+		Defs.STOREHOUSE:
+			return "Keeps %d barrels of food, which spoils fast on the beach and slowly in here." % def["food_capacity"]
+		Defs.TRADING_POST:
+			return "Somewhere for your neighbors to come and trade, every couple of weeks."
+		Defs.FIELD:
+			return "Corn, planted by %s, hoed all summer and picked before the frost." % Calendar.day_text(B.PLANT_BY)
+		Defs.COTTAGE:
+			return "A roof over the heads of %d people." % def["homes"]
+	return ""
+
+
 ## Those the governor can ask. Both are made up.
 const SOLDIER := "Captain Hale, an old soldier"
 const SAILOR := "Ned Pascoe, ship's master"

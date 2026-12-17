@@ -12,7 +12,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const WIDTH := 224.0
-const MARGIN := Vector2(-12, -96)  ## From the bottom right corner of the screen.
+const MARGIN := Vector2(-12, -50)  ## From the bottom right corner of the screen.
 const REFRESH_SECONDS := 0.5
 const TREE := Color(0.20, 0.31, 0.15)
 const PERSON := Color(0.98, 0.95, 0.86)

@@ -108,7 +108,11 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
   - Soldiers: defense, eat a lot.
   - Specialists (surgeon, smith, metallurgist, interpreter): irreplaceable.
 - **Traits and relationships.** Hard worker, sickly, troublemaker, devout, skilled hunter. Small factions form around grievances.
-- **Site-based sickness.** Brackish water and swampy ground cause steady deaths (Jamestown). Site choice matters on day one.
+- **Site-based sickness (next for gameplay).** Brackish water and swampy ground cause steady deaths (Jamestown). Nothing pulls the player inland yet, so everything gets built on the beach. History went the other way: a landing first, then a real town somewhere better (Jamestown, then Henricus upriver in 1611). The coast keeps the landing place and the fish, so the choice is one crowded town on the shore, or a healthy one inland with a fishing outpost.
+  - **Wells and fresh water:** wells near the shore are brackish and make people sick; further inland they are clean.
+  - **Better soil inland:** corn does poorly near the beach and best well away from it.
+  - **Exposure (later):** cottages by the sea get the winter wind ("I hate this wind"), and later Spanish ships.
+  - **A river (much later)** would be the most authentic, with deep water at the door far from the sea, but means reworking the map.
 
 ### 4. Laws and Policies (toggles with costs)
 - **Rations:** full, short or starvation — food vs. morale and hunger.
@@ -198,7 +202,7 @@ Mutiny, desertion and a passing fleet offering a ride home cost you people; they
 - *Food, part 2 (done).* Fishing spots that can be fished out, and firewood.
 - *Trade (done).* A trading post, copper, and corn.
 - *Corn fields (done).* Dug, planted, hoed and picked, with seed kept back.
-- *Next:* a well and sickness, with shelter guarding against it.
+- *Next:* the interface (see UI), then wells and sickness, and better soil inland.
 - *To balance later:* the neighbors come too often.
 
 **Step 3: the ship.** An arrival window that narrows as time passes and can slip. Boards for export. The investors' verdict when it lands, standing in for the report. Then balancing, with a runner in `tools/` that plays many seeds headless.
@@ -208,6 +212,26 @@ Mutiny, desertion and a passing fleet offering a ride home cost you people; they
 **Left for later:** a wall (nobody would build one until there is something to fear), events, snow and storms, social classes, policies beyond rations, diplomacy and the Spanish.
 
 **Done when:** a supply cycle plays end to end in about 12–19 minutes at normal speed, and the balance runner meets the difficulty target.
+
+## Interface
+
+Laid out like RollerCoaster Tycoon: two slim bars, and everything else in windows that the player opens, so the map stays clear.
+
+- **Top bar:** speed buttons; a button for each window (Build, People, Stores, Explore, Desk); three numbers that are always in sight (lumber, days of food, idle people); then the small map, the menu and, in debug builds, Dev.
+- **Bottom bar,** short: the colony's mood on the left, messages and what is under the mouse in the middle, the date and weather on the right.
+- **Windows:**
+  - *Build:* every kind of building with a picture on the left and what it is for and costs on the right. What is locked is greyed out and says why. Picking one closes the window and puts its outline under the mouse. Right-click cancels.
+  - *People:* everyone, their thoughts, how they are and where they work, and a **Jobs** tab: every place with work, how it is going and what it needs. It takes over from the list on the left of the map. The People button shows in red how many places need something.
+  - *Stores:* two tabs. Goods (lumber, food, corn, seed, axes, copper) and Buildings. Clicking a building goes to it.
+  - *Explore:* three tabs. Expeditions, Neighbors (how they feel, visits, prices), and Reports and rumors.
+  - *Governor's desk:* the letter of orders from England, rations and other rules, and advice from Captain Hale and Ned Pascoe.
+  - *Menu:* save, load, start again. The sim can be saved already; the game has no way to do it yet.
+- **The clock stops only when the player is committing to something:** placing a building, choosing people, trading, or reading a report. Otherwise it runs on while windows are open.
+
+**Building it, in three steps:**
+1. **(Done.)** The two bars and the Build window. News still pops up just above the bottom bar, since it can run to several lines. Rations stay on the top bar until there is a desk, and the list of work stays on the map until there is a Jobs tab.
+2. Stores, and the Jobs tab.
+3. The desk, the tabs in Explore, and saving.
 
 ## Technical Direction
 - **Engine:** Godot 4.8, GDScript, GL Compatibility renderer. Chosen for agent-friendliness: text scene files, headless CLI for tests, and shared conventions with other Godot projects.
