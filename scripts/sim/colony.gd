@@ -55,7 +55,7 @@ var barrels_spoiled := 0
 var loads_burned := 0
 
 var last_bell := 0  ## The tick the dinner bell last rang.
-var bell_every := 0  ## Days between dinners if it rings by itself, or 0.
+var bell_every := B.BELL_EVERY  ## Days between dinners, or 0 to ring by hand.
 var dinner_fed := 0  ## How many have eaten at this dinner, and gone without.
 var dinner_missed := 0
 var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
@@ -119,9 +119,8 @@ func tick() -> void:
 	weather.tick(rng)
 	if tick_count % B.TICKS_PER_DAY == 0:
 		map.breed_fish()
-	if bell_every > 0 and tick_count - last_bell >= bell_every * B.TICKS_PER_DAY:
-		if bell_problem() == "":
-			_ring_bell()
+	if _is_bell_due():
+		_ring_bell()
 	for settler in settlers:
 		_update(settler)
 	if needs_off:
@@ -848,6 +847,15 @@ func _is_by_the_water(rect: Rect2i) -> bool:
 	return false
 
 
+## Whether the bell should ring by itself now. It holds off for a while if there
+## aren't enough meals to go round.
+func _is_bell_due() -> bool:
+	var late := tick_count - last_bell - bell_every * B.TICKS_PER_DAY
+	if bell_every == 0 or late < 0 or bell_problem() != "":
+		return false
+	return late >= B.BELL_PATIENCE or meals_ready() >= meals_wanted()
+
+
 ## Calls everyone to dinner. Anyone carrying something delivers it first.
 func _ring_bell() -> void:
 	last_bell = tick_count
@@ -1197,9 +1205,8 @@ func _look_for_work(settler: Settler) -> void:
 		return
 	settler.clear_task()
 	if site == null:
-		# The idle drift about near where they landed.
 		settler.wait = rng.randi_range(80, 400)
-		_stroll(settler, _gathering_cell(), 5)
+		_stroll(settler, _gathering_place(settler), 5)
 	else:
 		settler.wait = B.RETRY_TICKS
 		# Those with nothing to do for now wait by their own site.
@@ -1615,6 +1622,30 @@ func _take_from_pile(key: Vector3i, count: int) -> void:
 	if piles[key] <= 0:
 		piles.erase(key)
 	revision += 1
+
+
+## Where someone idle passes the time: around a storehouse, with as many people at
+## each, or at the landing place until there is one.
+func _gathering_place(settler: Settler) -> Vector2i:
+	var counts: Dictionary[int, int] = {}
+	for building in buildings:
+		if building.done and building.kind == Defs.STOREHOUSE:
+			counts[building.id] = 0
+	if counts.is_empty():
+		settler.gathers_at = 0
+		return _gathering_cell()
+	for other in settlers:
+		if other.site == 0 and counts.has(other.gathers_at):
+			counts[other.gathers_at] += 1
+	var quietest: int = counts.keys()[0]
+	for id in counts:
+		if counts[id] < counts[quietest]:
+			quietest = id
+	# People only change places to even things out, so they don't mill about.
+	if counts.get(settler.gathers_at, counts[quietest] + 2) > counts[quietest] + 1:
+		settler.gathers_at = quietest
+	var rect := building_by_id(settler.gathers_at).rect()
+	return rect.position + rect.size / 2
 
 
 ## A spot by the landing place that is always open ground.

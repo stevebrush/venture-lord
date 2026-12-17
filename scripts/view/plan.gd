@@ -1,6 +1,6 @@
 extends RefCounted
 ## A building the player is getting ready to start. Nothing here is in the
-## colony until they press Build.
+## colony until they start building it.
 
 const Building := preload("res://scripts/sim/building.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")

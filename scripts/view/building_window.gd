@@ -1,6 +1,6 @@
 extends "res://scripts/view/float_window.gd"
 ## The window for one building. While it is being planned, it lists what the
-## building takes and what the player has chosen for it, and Build lights up once
+## building takes and what the player has chosen for it, and it can be started once
 ## they have chosen enough. Later it shows how the building is getting on. Drag
 ## it by its title.
 
@@ -37,6 +37,7 @@ var _progress: ProgressBar
 var _requirements: VBoxContainer
 var _needs: RowGrid
 var _shortage: Label
+var _marsh: Label
 var _rows: RowGrid
 var _marking: HBoxContainer
 var _reset: Button
@@ -132,8 +133,8 @@ func _show_plan_state() -> void:
 	_needs.show_rows(_needs_rows())
 	_shortage.text = _shortage_text()
 	_shortage.visible = _shortage.text != ""
-	var bad := _lumber_short() > 0 or (_building.kind == Defs.STOREHOUSE and _building.damp > 0)
-	Widgets.tint(_shortage, Widgets.WAX if bad else Widgets.INK_FADED)
+	_marsh.visible = _building.is_damp_store()
+	_marsh.text = "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
 	_rows.show_rows(_choice_rows())
 	_cost.text = _cost_text()
 	_cost.visible = _cost.text != ""
@@ -162,7 +163,7 @@ func _about_text() -> String:
 
 
 ## What the building takes, and for most things what the colony has. Only lists
-## what it really needs.
+## what it really needs. A cross is for something that stops it being started.
 func _needs_rows() -> Array[Dictionary]:
 	var def := _building.def()
 	var fewest: int = def["workers_min"]
@@ -172,7 +173,7 @@ func _needs_rows() -> Array[Dictionary]:
 	var lumber: int = def["timber"]
 	if lumber > 0:
 		rows.append({
-			"mark": "tick" if _lumber_short() == 0 else "cross", "heading": "Lumber",
+			"mark": "tick" if _lumber_short() == 0 else "dot", "heading": "Lumber",
 			"text": "%d loads" % lumber,
 			"side": "%d in store" % _sim.total_stored(B.Good.TIMBER),
 		})
@@ -238,16 +239,17 @@ func _lumber_short() -> int:
 	return maxi(0, lumber - _sim.total_stored(B.Good.TIMBER))
 
 
+## Being short of lumber doesn't stop anyone starting, so this says what happens.
 func _shortage_text() -> String:
-	var parts: Array[String] = []
-	if _building.kind == Defs.STOREHOUSE and _building.damp > 0:
-		parts.append("Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast())
 	var short := _lumber_short()
-	if short > 0:
-		var more := Widgets.trees(ceili(short / float(B.TIMBER_PER_TREE)))
-		var camp := "" if _sim.has_lumber_camp() else ", and no lumber camp is ready yet"
-		parts.append("You're %d loads short. That means cutting about %s%s." % [short, more, camp])
-	return " ".join(parts)
+	if short == 0:
+		return ""
+	if not _sim.has_lumber_camp():
+		return "You can start now, but work waits until a lumber camp brings some lumber in."
+	var more := Widgets.trees(ceili(short / float(B.TIMBER_PER_TREE)))
+	if _sim.total_stored(B.Good.TIMBER) == 0:
+		return "You can start now. Work begins when the first lumber comes in, and takes about %s to finish." % more
+	return "There's enough lumber to start. Finishing takes %d more loads, or about %s." % [short, more]
 
 
 ## How food keeps here against a storehouse on dry ground.
@@ -464,7 +466,11 @@ func _make_overview() -> void:
 	_needs = RowGrid.new()
 	_requirements.add_child(_needs)
 	_shortage = _paragraph()
+	Widgets.tint(_shortage, Widgets.INK_FADED)
 	_requirements.add_child(_shortage)
+	_marsh = _paragraph()
+	Widgets.tint(_marsh, Widgets.AMBER)
+	_requirements.add_child(_marsh)
 	_requirements.add_child(Widgets.section("Your choices"))
 
 	_rows = RowGrid.new()
@@ -487,7 +493,7 @@ func _make_overview() -> void:
 	_overview.add_child(_problem)
 	_actions = HBoxContainer.new()
 	_overview.add_child(_actions)
-	_build = Widgets.button("Build")
+	_build = Widgets.button("Start building")
 	_build.custom_minimum_size.x = 120
 	_build.pressed.connect(func() -> void: build_pressed.emit())
 	_actions.add_child(_build)
@@ -506,7 +512,7 @@ func _make_overview() -> void:
 		ordered.emit({"type": "cancel_building", "id": _building.id})
 	)
 	_actions.add_child(_stop)
-	_note = Widgets.small("The clock is stopped until you build or cancel.")
+	_note = Widgets.small("The clock is stopped until you start or cancel.")
 	_overview.add_child(_note)
 
 

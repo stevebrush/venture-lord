@@ -6,6 +6,7 @@ const Iso := preload("res://scripts/view/iso.gd")
 
 const AREA := Color(0.98, 0.83, 0.42)
 const GOOD := Color(0.66, 0.90, 0.46)
+const POOR := Color(1.0, 0.80, 0.20)  ## It can go here, but there is a drawback.
 const BAD := Color(0.93, 0.32, 0.22)
 const SELECTED := Color(1.0, 0.96, 0.82)
 

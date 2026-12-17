@@ -12,7 +12,8 @@ const PARCHMENT := Color(0.91, 0.85, 0.70)
 const PARCHMENT_DARK := Color(0.81, 0.72, 0.54)
 const INK := Color(0.20, 0.14, 0.09)
 const INK_FADED := Color(0.43, 0.33, 0.22)
-const WAX := Color(0.58, 0.16, 0.11)  ## For anything that needs attention.
+const WAX := Color(0.58, 0.16, 0.11)  ## For anything the player has to see to.
+const AMBER := Color(0.63, 0.38, 0.04)  ## For a drawback that stops nothing.
 const LEAF := Color(0.29, 0.42, 0.16)  ## For anything that is ready.
 const ICON_SIZE := 18.0
 

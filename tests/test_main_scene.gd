@@ -6,6 +6,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
+const OverlayView := preload("res://scripts/view/overlay_view.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 var _main: Main
@@ -55,7 +56,9 @@ func test_the_dev_panel_and_the_rain() -> void:
 		await _frames(2)
 		await _click(_button("10 days"))
 		check_eq(sim.tick_count, 0, "ticks skipped while planning")
-		await _click(_button("Build"))
+		await _click(_button("Start building"))
+		_main.open_building(sim.buildings.back().id)
+		await _frames(2)
 		if kind == Defs.LUMBER_CAMP:
 			await _click(_button("This building"))
 			check(sim.buildings.back().done, "the camp isn't finished")
@@ -104,6 +107,42 @@ func test_the_dev_panel_and_the_rain() -> void:
 	await _frames(2)
 
 
+func test_outlines_show_where_food_would_spoil() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var dry := Vector2i(-1, -1)
+	var damp := Vector2i(-1, -1)
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(20, 20), Vector2i(20, 40))):
+		if sim.placement_problem(Defs.STOREHOUSE, cell) == "":
+			if sim.plan_building(Defs.STOREHOUSE, cell).is_damp_store():
+				damp = cell
+			else:
+				dry = cell
+	check(dry.x >= 0 and damp.x >= 0, "no spots to test with")
+	for spot: Vector2i in [dry, damp]:
+		var expected := OverlayView.POOR if spot == damp else OverlayView.GOOD
+		_main._camera.position = _main._iso.to_world(spot)
+		await _frames(2)
+		await _click(_button("Storehouse", true))
+		check_eq(_main._color_for(sim.plan_building(Defs.STOREHOUSE, spot)), expected, "outline while placing")
+		_main._start_plan(Defs.STOREHOUSE, spot)
+		await _frames(2)
+		check_eq(_main._selection._color, expected, "outline of the plan at %s" % spot)
+		check_eq(_main._hud.window._marsh.visible, spot == damp, "the warning about marsh")
+		# Having no lumber is no reason not to start, and shouldn't look like one.
+		check(_main._hud.window._shortage.text.begins_with("You can start now"), "what it says about lumber")
+		await _click(_button("Choose workers"))
+		await _click(_button("Use 15 people"))
+		check(not _button_named("Start building").disabled, "it can't be started without lumber")
+		await _click(_button("Cancel"))
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_fishing_spots() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -135,10 +174,11 @@ func test_fishing_spots() -> void:
 	check(not objects._fish_signs[spot].visible, "the signs are still up")
 	await _click(_button("Choose workers"))
 	await _click(_button("Use 6 people"))
-	await _click(_button("Build"))
+	await _click(_button("Start building"))
+	var dock: Building = sim.buildings.back()
+	_main.open_building(dock.id)
 	await _click(_button("Dev"))
 	await _click(_button("This building"))
-	var dock: Building = sim.buildings.back()
 	check(dock.done and dock.spot == spot, "the stage isn't fishing there")
 	for state: Array in [["100%", "Plenty"], ["40%", "thinning"], ["0%", "Fished out"]]:
 		await _click(_button(state[0]))
@@ -169,7 +209,7 @@ func test_dinner_and_the_people_window() -> void:
 	await _frames(2)
 	await _click(_button("Choose workers"))
 	await _click(_button("Use 4 people"))
-	await _click(_button("Build"))
+	await _click(_button("Start building"))
 	var fire: Building = sim.buildings.back()
 	check_eq(fire.kind, Defs.COOK_FIRE, "what was built")
 	sim.apply_command({"type": "dev_weather", "hold": 1})
@@ -191,9 +231,11 @@ func test_dinner_and_the_people_window() -> void:
 	await _frames(2)
 	check(sim.dinner_fed > 80, "only %d were fed" % sim.dinner_fed)
 	check(_main._hud._news.visible and _main._hud._news_text.text.contains("Dinner is over"), "no word of dinner")
-	for every: int in [5, 7]:
-		await _click(_button("Rings itself", true))
+	check_eq(sim.bell_every, 7, "days between dinners to begin with")
+	for every: int in [10, 14, 0, 5]:
+		await _click(_main._hud._bell_timer.get_global_rect().get_center())
 		check_eq(sim.bell_every, every, "days between dinners")
+	check(_main._hud._bell_timer.text.contains("Rings every 5 days"), "the button says '%s'" % _main._hud._bell_timer.text)
 
 	# Everyone is in the people window, and can be found from there.
 	_main.open_building(0)
@@ -365,7 +407,7 @@ func _play(map_seed: int) -> void:
 		return
 	check_eq(_main._tool, Hud.Tool.LOOK, "tool after placing a camp")
 	check(_main._plan.workers.is_empty(), "people were chosen without asking")
-	check(_button_named("Build").disabled, "Build is open with nothing chosen")
+	check(_button_named("Start building").disabled, "Build is open with nothing chosen")
 	var corner := sim.map.landing - Vector2i(14, 2)
 	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
 	check(_main._plan.trees.is_empty(), "dragging chose trees without asking to")
@@ -377,7 +419,7 @@ func _play(map_seed: int) -> void:
 	check(_main._plan.workers.is_empty(), "backing out chose people anyway")
 	await _confirm_workers(5)
 	check_eq(_main._plan.workers.size(), 5, "people once confirmed")
-	check(_button_named("Build").disabled, "Build is open with no trees")
+	check(_button_named("Start building").disabled, "Build is open with no trees")
 	check_eq(_main._tool, Hud.Tool.LOOK, "tool after choosing people")
 	await _click(_button("Choose trees"))
 	check(_button_named("Reset").disabled, "there is nothing to reset yet")
@@ -386,10 +428,10 @@ func _play(map_seed: int) -> void:
 	check(not trees.is_empty(), "dragging chose no trees")
 	for cell: Vector2i in trees:
 		check(Rect2i(corner, Vector2i(6, 5)).has_point(cell), "chose %s, outside the box" % cell)
-	check(not _button_named("Build").disabled, "Build is shut with everything chosen")
+	check(not _button_named("Start building").disabled, "Build is shut with everything chosen")
 	await _click(_button("Reset"))
 	check(_main._plan.trees.is_empty(), "trees left after a reset")
-	check(_button_named("Build").disabled, "Build is open after a reset")
+	check(_button_named("Start building").disabled, "Build is open after a reset")
 	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
 	await _drag(_on_screen(corner), _main._hud.window.get_global_rect().get_center())
 	check(not _main._dragging, "letting go over the window left the drag going")
@@ -420,7 +462,7 @@ func _play(map_seed: int) -> void:
 	await _confirm_workers(5)
 	await _click(_button("Choose trees"))
 	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
-	await _click(_button("Build"))
+	await _click(_button("Start building"))
 	check_eq(_main._tool, Hud.Tool.LOOK, "tool after building a camp")
 	check_eq(sim.buildings.size(), 2, "buildings after building the camp")
 	var camp: Building = sim.buildings.back()
@@ -428,7 +470,9 @@ func _play(map_seed: int) -> void:
 	for id in sim.workers_at(camp.id):
 		check_eq(sim.settler_by_id(id).skill, B.Skill.WOODSMAN, "skill of who was picked")
 	check(sim.marked_count(camp.id) > 0, "the camp has no trees")
-	check_eq(_main._selected, camp.id, "shown after building")
+	check(_main._selected == 0 and not _main._hud.window.visible, "the window stayed open after starting")
+	_main.open_building(camp.id)
+	await _frames(2)
 	await _click(_button("Choose trees"))
 	await _click(_button("Reset"))
 	check_eq(sim.marked_count(camp.id), 0, "trees for the camp after a reset")
@@ -463,7 +507,7 @@ func _play(map_seed: int) -> void:
 		await _click(_row(i))
 	await _click(_button("Use 10 people"))
 	check_eq(_main._plan.workers.size(), 10, "people in the plan")
-	await _click(_button("Build"))
+	await _click(_button("Start building"))
 	var store: Building = sim.buildings.back()
 	check_eq(store.kind, Defs.STOREHOUSE, "what was built")
 	check_eq(sim.workers_at(store.id).size(), 10, "people at the storehouse")

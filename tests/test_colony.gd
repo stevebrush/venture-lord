@@ -14,14 +14,15 @@ const WHOLE_MAP := Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)
 # --- Helpers -----------------------------------------------------------------
 
 
-## Unless asked for the real thing, it never rains and nobody needs to eat, so
-## that those don't upset the timings.
+## Unless asked for the real thing, it never rains, nobody needs to eat and the
+## bell only rings by hand, so that those don't upset the timings.
 func _colony(seed_value := 1, real := false) -> Colony:
 	var sim := Colony.new()
 	sim.setup(seed_value)
 	if not real:
 		sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 		sim.apply_command({"type": "dev_needs", "on": false})
+		sim.apply_command({"type": "set_bell", "every": 0})
 	return sim
 
 
@@ -928,6 +929,68 @@ func test_people_use_the_closest_kitchen_with_food() -> void:
 	check_eq(sim.dinner_fed, 100, "people fed between two kitchens")
 	check(near.cooked < 2 * B.MEAL, "the near kitchen has %d left" % near.cooked)
 	check(far.cooked < 140 * B.MEAL, "nobody went on to the far kitchen")
+
+
+func test_the_bell_rings_weekly_unless_told_otherwise() -> void:
+	var sim := Colony.new()
+	sim.setup(1)
+	check_eq(sim.bell_every, B.BELL_EVERY, "days between dinners to begin with")
+	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 900)
+	_run(sim, 6.9)
+	check_eq(sim.diners_left(), 0, "people called before a week was up")
+	_run(sim, 0.3)
+	check(sim.diners_left() > 0, "nobody was called after a week")
+
+
+func test_the_bell_holds_off_until_there_is_enough() -> void:
+	var sim := _hungry_colony()
+	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 10)
+	sim.apply_command({"type": "set_bell", "every": 7})
+	_run(sim, 8)
+	check_eq(sim.last_bell, 0, "it rang with only ten meals ready")
+	fire.cooked = 300 * B.MEAL
+	_run(sim, 0.1)
+	check(sim.last_bell > 0, "it didn't ring once there was enough")
+
+	# But not for ever.
+	_run(sim, 4)
+	fire.cooked = 10 * B.MEAL
+	var before := sim.last_bell
+	_run_until(sim, func() -> bool: return sim.last_bell > before, 12)
+	var gap := (sim.last_bell - before) / float(B.TICKS_PER_DAY)
+	check(gap > 8.9 and gap < 9.2, "it rang after %.1f days" % gap)
+
+
+func test_idle_people_gather_at_the_storehouses() -> void:
+	var sim := _colony()
+	var near := func(cell: Vector2i) -> int:
+		return sim.settlers.filter(func(settler: Settler) -> bool:
+			return settler.site == 0 and WorldMap.distance(settler.cell(), cell) < 9.0
+		).size()
+	_run(sim, 8)
+	check(near.call(sim.map.landing) > 95, "only %d wait at the landing place" % near.call(sim.map.landing))
+
+	var stores: Array[Building] = []
+	for spot: Vector2i in [Vector2i(14, 12), Vector2i(14, -12), Vector2i(26, 0)]:
+		stores.append(_finished_storehouse(sim, sim.map.landing - spot))
+		_run(sim, 14)
+		for store in stores:
+			var here: int = near.call(store.cell)
+			var share := 100.0 / stores.size()
+			check(absf(here - share) < 12.0, "%d of %d gather at %s" % [here, 100, store.title()])
+
+	# They stay put when others come and go.
+	var camp := _camp(sim, sim.map.landing - Vector2i(8, 0))
+	_mark(sim, camp)
+	var before := {}
+	for settler in sim.settlers:
+		before[settler.id] = settler.gathers_at
+	_staff(sim, camp, 3)
+	_run(sim, 8)
+	var moved := 0
+	for settler in sim.settlers:
+		moved += int(settler.site == 0 and settler.gathers_at != before[settler.id])
+	check(moved <= 3, "%d people changed storehouse because three got jobs" % moved)
 
 
 func test_the_bell_can_ring_by_itself() -> void:

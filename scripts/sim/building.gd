@@ -69,6 +69,11 @@ func amount(good: int) -> int:
 	return stock.get(good, 0)
 
 
+## Whether this is a storehouse on ground where food goes off sooner.
+func is_damp_store() -> bool:
+	return kind == Defs.STOREHOUSE and damp > 0
+
+
 func add(good: int, count: int) -> void:
 	stock[good] = amount(good) + count
 

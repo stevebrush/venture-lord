@@ -55,6 +55,7 @@ var _drag_from := Vector2i.ZERO
 var _checked_cell := Vector2i(-1, -1)
 var _checked_revision := -1
 var _spot_problem := ""
+var _spot_color := OverlayView.GOOD
 
 @onready var _ground: GroundView = $Ground
 @onready var _objects: ObjectsView = $Objects
@@ -250,7 +251,7 @@ func _find_person(id: int) -> void:
 
 
 func _ask_to_settle_plan() -> void:
-	_hud.show_problem("Build or cancel the %s first." % _plan.building.title().to_lower())
+	_hud.show_problem("Start or cancel the %s first." % _plan.building.title().to_lower())
 
 
 ## Closes the window. If it shows a plan, that is dropped.
@@ -284,8 +285,7 @@ func _set_plan(plan: Plan) -> void:
 
 func _build_plan() -> void:
 	if command(_plan.to_command()):
-		_set_plan(null)
-		open_building(sim.buildings.back().id)
+		close_window()
 
 
 func _on_workers_finished(workers: Array[int], chosen: bool) -> void:
@@ -375,7 +375,8 @@ func _show_mouse() -> void:
 			_checked_cell = rect.position
 			_checked_revision = sim.revision
 			_spot_problem = sim.placement_problem(_kind, rect.position)
-		_overlay.show_area(rect, OverlayView.GOOD if _spot_problem == "" else OverlayView.BAD)
+			_spot_color = _color_for(sim.plan_building(_kind, rect.position))
+		_overlay.show_area(rect, _spot_color if _spot_problem == "" else OverlayView.BAD)
 	elif _tool == Hud.Tool.MARK:
 		_overlay.show_area(Rect2i(cell, Vector2i.ONE), OverlayView.AREA)
 	else:
@@ -386,11 +387,16 @@ func _show_mouse() -> void:
 	if _tool == Hud.Tool.BUILD:
 		_selection.clear_area()
 	elif _plan != null:
-		_selection.show_area(_plan.building.rect(), OverlayView.GOOD)
+		_selection.show_area(_plan.building.rect(), _color_for(_plan.building))
 	elif selected != null:
 		_selection.show_area(selected.rect(), OverlayView.SELECTED)
 	else:
 		_selection.clear_area()
+
+
+## The outline for a building that could go where it is.
+func _color_for(plan: Building) -> Color:
+	return OverlayView.POOR if plan.is_damp_store() else OverlayView.GOOD
 
 
 func _describe(cell: Vector2i) -> String:

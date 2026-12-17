@@ -26,6 +26,7 @@ const ROLES := {
 	Defs.Job.MOVE: Art.Role.BUILDER,
 }
 const PLAN_TINT := Color(0.85, 1.0, 0.75, 0.55)
+const POOR_PLAN_TINT := Color(1.0, 0.88, 0.45, 0.6)
 
 var _iso: Iso
 var _art: Art
@@ -67,10 +68,10 @@ func show_plan(plan: Plan) -> void:
 	_seen_revision = -1
 	if _ghost == null:
 		_ghost = _add_sprite({}, Vector2.ZERO)
-		_ghost.modulate = PLAN_TINT
 	_ghost.visible = plan != null
 	if plan != null:
 		var size := plan.building.rect().size
+		_ghost.modulate = POOR_PLAN_TINT if plan.building.is_damp_store() else PLAN_TINT
 		_ghost.position = _iso.front_corner(plan.building.rect())
 		match plan.building.kind:
 			Defs.LUMBER_CAMP:

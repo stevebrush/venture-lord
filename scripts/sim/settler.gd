@@ -26,6 +26,7 @@ var good := B.Good.NONE  ## What this haul is for.
 var carrying := B.Good.NONE
 var load := 0  ## How much they are carrying, or going to fetch.
 var wait := 0
+var gathers_at := 0  ## The storehouse they idle around, or 0 for the landing place.
 
 var health := B.HEALTH
 var hunger := 0  ## Since they were last full. See Balance.MEAL.
@@ -144,6 +145,7 @@ func to_dict() -> Dictionary:
 		"carrying": carrying,
 		"load": load,
 		"wait": wait,
+		"gathers_at": gathers_at,
 		"health": health,
 		"hunger": hunger,
 		"burned": burned,
@@ -170,6 +172,7 @@ func from_dict(data: Dictionary) -> void:
 	carrying = int(data["carrying"]) as B.Good
 	load = int(data["load"])
 	wait = int(data["wait"])
+	gathers_at = int(data["gathers_at"])
 	health = int(data["health"])
 	hunger = int(data["hunger"])
 	burned = int(data["burned"])

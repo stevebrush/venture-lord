@@ -145,7 +145,13 @@ func _show_bell(sim: Colony) -> void:
 	_people_button.text = "People\n%s" % ("%d hungry" % hungry if hungry > 0 else "all fed")
 	Widgets.tint(_people_button, Widgets.WAX if hungry > 0 else Widgets.INK)
 	_bell_every = sim.bell_every
-	_bell_timer.text = "Rings itself\n%s" % ("never" if _bell_every == 0 else "every %d days" % _bell_every)
+	_bell_timer.text = "Rings itself\nnever"
+	if _bell_every > 0:
+		var next := _bell_every - (sim.tick_count - sim.last_bell) / B.TICKS_PER_DAY
+		var when := "next in %s" % Widgets.days(next)
+		if next <= 0:
+			when = "waiting for meals" if sim.diners_left() == 0 else "ringing"
+		_bell_timer.text = "Rings every %d days\n%s" % [_bell_every, when]
 	var eating := sim.diners_left()
 	if eating > 0:
 		_bell.text = "Dinner bell\n%d still to eat" % eating
@@ -241,7 +247,7 @@ func show_under_mouse(text: String) -> void:
 func _show_tool_hint() -> void:
 	var text: String = TOOL_HINTS[_tool]
 	if _tool == Tool.LOOK and planning:
-		text = "Choose what it needs, then press Build."
+		text = "Choose what it needs, then start building."
 	_show_hint(text, Widgets.INK)
 
 

@@ -53,6 +53,9 @@ const MEALS_PER_BARREL := 7
 const SECOND_HELPING := 1.5  ## The most anyone eats at once, in weeks of food.
 const BARREL := MEAL * MEALS_PER_BARREL
 const EAT_TICKS := 20
+const BELL_EVERY := 7  ## Days between dinners, until the player changes it.
+## When it is time to ring, the bell waits up to this long for enough meals.
+const BELL_PATIENCE := 2 * TICKS_PER_DAY
 const DINNER_WAIT := 2 * TICKS_PER_DAY  ## How long people wait for the cooks.
 
 ## Days of rest without food before someone is hungry, then starving. Hard work
