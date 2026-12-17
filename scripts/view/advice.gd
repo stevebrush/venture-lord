@@ -1,0 +1,63 @@
+extends RefCounted
+## What the governor's two advisers make of how the colony is doing. They point
+## at what is wrong and hint at what to do, and leave the numbers to the player.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+
+const MOST := 3  ## Things said at once, so that the worst stands out.
+const LITTLE_FOOD := 30  ## Days of it.
+const MANY_IDLE := 30
+const FEW_FISH := 0.25
+const WINTER_NEARS := 9  ## The month from which being without a roof is urgent.
+
+
+## What they have to say, the most pressing first: [who, what].
+static func for_colony(sim: Colony) -> Array[Array]:
+	var said: Array[Array] = []
+	if sim.count_hungry() > 0:
+		said.append([Widgets.SOLDIER, "Men are going hungry, sir. Nothing else matters until that's put right."])
+	elif sim.days_of_food() < LITTLE_FOOD:
+		said.append([Widgets.SAILOR, "I've seen the bottom of a barrel before, sir, and it comes up quick. Find more food, or make this last."])
+	if sim.ration == B.Ration.STARVATION:
+		said.append([Widgets.SOLDIER, "You can hold men to rations like these for a little while. Not for long, and they'll hate you for it."])
+	var cold := sim.settlers.filter(func(each: Settler) -> bool: return each.last_meal == Settler.Meal.COLD).size()
+	if cold > sim.settlers.size() / 4:
+		if _count(sim, Defs.COOK_FIRE) == 0:
+			said.append([Widgets.SAILOR, "They're eating out of the barrels, sir, and wasting a good part of it. Give a cook a pot and a fire, and it'd go a good deal further."])
+		else:
+			said.append([Widgets.SAILOR, "There's still men eating cold out of the barrels. More cooks, or more firewood, or another fire. One of them will cure it."])
+	if sim.buildings[0].food() > 0:
+		if _count(sim, Defs.STOREHOUSE) == 0:
+			said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir. Every damp night spoils a little more. I'd want a roof over them."])
+		elif sim.workers_at(sim.buildings[0].id).is_empty():
+			said.append([Widgets.SAILOR, "You've a good storehouse, and barrels still sitting on the sand. Somebody ought to carry them in."])
+	if sim.housed() < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0:
+		var month: int = Calendar.date(sim.day())["month"]
+		if month >= WINTER_NEARS or month <= 3:
+			said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign, sir. It breaks men. They need walls before anything else you've a mind to build."])
+		else:
+			said.append([Widgets.SOLDIER, "Sleeping out is no hardship in summer. It won't be summer for ever."])
+	if sim.has_been(Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
+		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
+	if not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return sim.has_been(goal) or sim.party_to(goal) != null):
+		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])
+	for dock in sim.buildings:
+		if dock.done and dock.kind == Defs.FISHING_STAGE and sim.fish_left(dock) < FEW_FISH:
+			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water, or put fewer men on it, and the fish will come back."])
+			break
+	if sim.idle_count() > MANY_IDLE:
+		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do, sir. They eat the same as the ones who work."])
+	if said.is_empty():
+		said.append([Widgets.SAILOR, "Nothing to trouble you with today, sir. I'd enjoy it while it lasts."])
+	return said.slice(0, MOST)
+
+
+static func _count(sim: Colony, kind: String) -> int:
+	return sim.buildings.filter(func(each: Building) -> bool: return each.kind == kind and each.done).size()

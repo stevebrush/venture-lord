@@ -6,6 +6,7 @@ extends Node2D
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const GameCamera := preload("res://scripts/view/game_camera.gd")
@@ -16,6 +17,7 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const ObjectsView := preload("res://scripts/view/objects_view.gd")
 const OverlayView := preload("res://scripts/view/overlay_view.gd")
 const Plan := preload("res://scripts/view/plan.gd")
+const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -36,6 +38,8 @@ const TERRAIN_NAMES := {
 var sim := Colony.new()
 ## Which map to play. Set before adding to the tree; -1 picks one.
 var map_seed := -1
+## A saved game to go on with, from Saves.read(). Set before adding to the tree.
+var saved := {}
 
 var _iso: Iso
 var _speed := 0
@@ -47,6 +51,7 @@ var _kind := ""  ## What the build tool places.
 ## cancelled. The window shows this, or else the building with the id below.
 var _plan: Plan
 var _selected := 0
+var _saved_at := -1  ## The tick when it was last saved, or -1.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
@@ -66,7 +71,14 @@ var _spot_color := OverlayView.GOOD
 
 
 func _ready() -> void:
-	sim.setup(_chosen_seed())
+	if saved.is_empty():
+		sim.setup(_chosen_seed())
+	else:
+		sim.from_dict(saved)
+		saved = {}
+		_saved_at = sim.tick_count
+		_reports_read = sim.reports.size()
+		_hud.skip_news(sim)
 	_iso = Iso.new(_ground)
 	_ground.show_map(sim.map)
 	_objects.setup(_iso)
@@ -88,6 +100,14 @@ func _ready() -> void:
 	_hud.building_opened.connect(_go_to)
 	_hud.stores_toggled.connect(toggle_stores)
 	_hud.stores.closed.connect(toggle_stores)
+	_hud.desk_toggled.connect(toggle_desk)
+	_hud.desk.closed.connect(toggle_desk)
+	_hud.menu_opened.connect(open_menu)
+	_hud.menu.resumed.connect(close_menu)
+	_hud.menu.save_chosen.connect(_save_game)
+	_hud.menu.load_chosen.connect(_load_game)
+	_hud.menu.restart_chosen.connect(_start_over)
+	_hud.menu.quit_chosen.connect(func() -> void: get_tree().quit())
 	_hud.window.build_pressed.connect(_build_plan)
 	_hud.window.closed.connect(close_window)
 	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
@@ -117,7 +137,7 @@ func _ready() -> void:
 		if command(order):
 			_hud.explore.hide()
 	)
-	_hud.restarted.connect(func() -> void: get_tree().reload_current_scene())
+	_hud.restarted.connect(_start_over)
 	if _hud.dev != null:
 		_hud.dev.ordered.connect(command)
 		_hud.dev.days_skipped.connect(skip_days)
@@ -136,6 +156,7 @@ func _process(delta: float) -> void:
 		if i == ticks - 1:
 			_objects.remember_positions(sim)
 		sim.tick()
+		_autosave()
 		if _stop_for_player():
 			break
 	var animation_delta := delta * mini(_speed, 3)
@@ -155,6 +176,10 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _hud.menu.visible:
+		if event.is_action_pressed("ui_cancel") and not _hud.menu.go_back():
+			close_menu()
+		return
 	if _hud.trade.visible or _hud.report.visible:
 		return
 	if event is InputEventMouseButton:
@@ -184,6 +209,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_build()
 			KEY_G:
 				toggle_stores()
+			KEY_O:
+				toggle_desk()
 			KEY_E:
 				toggle_explore()
 			KEY_QUOTELEFT:
@@ -216,8 +243,8 @@ func skip_days(count: int) -> void:
 ## Whether the clock waits for the player to decide something.
 func _is_stopped() -> bool:
 	return (
-		_plan != null or _hud.window.is_choosing_workers() or _hud.explore.visible
-		or _hud.trade.visible or _hud.report.visible
+		_plan != null or _hud.window.is_choosing_workers() or _hud.explore.is_deciding()
+		or _hud.trade.visible or _hud.report.visible or _hud.menu.visible
 	)
 
 
@@ -285,12 +312,16 @@ func _back_out() -> void:
 		put_tool_away()
 	elif _hud.window.is_choosing_workers():
 		_hud.window.close_workers()
+	elif _hud.desk.visible and not _hud.window.visible:
+		toggle_desk()
 	elif _hud.stores.visible and not _hud.window.visible:
 		toggle_stores()
 	elif _hud.people.visible and not _hud.window.visible:
 		toggle_people()
-	else:
+	elif _hud.window.visible:
 		close_window()
+	else:
+		open_menu()
 
 
 ## Opens the window for a building in the colony. Use 0 to close it. A plan has
@@ -309,9 +340,21 @@ func open_building(id: int) -> void:
 
 
 func toggle_stores() -> void:
-	if not _hud.stores.visible and _hud.people.visible:
+	_toggle_on_left(_hud.stores)
+
+
+func toggle_desk() -> void:
+	_toggle_on_left(_hud.desk)
+
+
+## People, Stores and the desk share the left side, so only one is open at a time.
+func _toggle_on_left(window: Control) -> void:
+	var was_open := window.visible
+	if _hud.people.visible:
 		toggle_people()
-	_hud.stores.visible = not _hud.stores.visible
+	_hud.stores.hide()
+	_hud.desk.hide()
+	window.visible = not was_open
 
 
 ## Opens the window for a building, with the building itself in sight beside it.
@@ -349,6 +392,59 @@ func toggle_explore() -> void:
 	else:
 		open_building(0)
 		_hud.explore.open(sim)
+
+
+func open_menu() -> void:
+	put_tool_away()
+	_camera.locked = true
+	_hud.menu.open(str(sim.rng.seed), _saved_at == sim.tick_count, not sim.is_lost())
+
+
+func close_menu() -> void:
+	_hud.menu.hide()
+	_camera.locked = false
+
+
+func _save_game() -> void:
+	close_menu()
+	if Saves.write(Saves.SAVED, sim):
+		_saved_at = sim.tick_count
+		_hud.show_note("Saved.")
+	else:
+		_hud.show_problem("The game couldn't be saved.")
+
+
+func _load_game(slot: String) -> void:
+	var game := Saves.read(slot)
+	if game.is_empty():
+		close_menu()
+		_hud.show_problem("That game couldn't be loaded.")
+	else:
+		_start_over(game)
+
+
+## Keeps a copy at the start of each month. Only in the real game: tests and tools
+## put this scene inside something else.
+func _autosave() -> void:
+	if get_tree().current_scene != self or sim.is_lost():
+		return
+	if sim.tick_count % B.TICKS_PER_DAY == 0 and Calendar.date(sim.day())["day"] == 1:
+		Saves.write(Saves.AUTO, sim)
+
+
+## Puts a new game in place of this one, or a saved one. Everything on screen is
+## made afresh, so nothing is left over from the old colony.
+func _start_over(game := {}) -> void:
+	var tree := get_tree()
+	var was_current := tree.current_scene == self
+	var next := (load(scene_file_path) as PackedScene).instantiate()
+	next.saved = game
+	var parent := get_parent()
+	parent.remove_child.call_deferred(self)
+	parent.add_child.call_deferred(next)
+	if was_current:
+		tree.set_deferred("current_scene", next)
+	queue_free()
 
 
 ## Shows the player where someone is, beside the window and not behind it.

@@ -9,7 +9,9 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
 const OverlayView := preload("res://scripts/view/overlay_view.gd")
+const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 var _main: Main
@@ -167,10 +169,6 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(explore.visible, "the key didn't open the window")
 	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
 	check(_button_named("Embark").disabled, "nobody can embark")
-	var ticks := sim.tick_count
-	_main.set_speed(3)
-	await _frames(20)
-	check_eq(sim.tick_count, ticks, "time passed while choosing")
 
 	# The player isn't told what is out there, unless they ask.
 	var told_of := func(words: Array) -> bool:
@@ -530,8 +528,13 @@ func test_rations_and_the_people_window() -> void:
 	var people := _main._hud.people
 	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(8, 0))
 	await _frames(2)
-	var rations := _main._hud._rations
-	check(rations.tooltip_text.contains("no cook fire"), "it says '%s'" % rations.tooltip_text)
+	var desk := _main._hud.desk
+	await _click(_button("Desk"))
+	await _click(_button("Rules"))
+	await _frames(2)
+	check(desk._meals.text.contains("no cook fire"), "it says '%s'" % desk._meals.text)
+	await _click(_button("Desk"))
+	check(not desk.visible, "the button didn't close the desk")
 
 	# A cook fire needs people and nothing else.
 	for away in range(4, 12):
@@ -552,14 +555,20 @@ func test_rations_and_the_people_window() -> void:
 	check(fire.done, "the fire at %s isn't built, by %s" % [fire.cell, sim.work_under_way(fire)])
 	check(sim.meals_ready() > 0, "no meals after eight days, %s" % sim.work_under_way(fire))
 
-	# The button says how long the meals will last, and goes through the rations.
-	check(rations.text.contains("Rations: full"), "the button says '%s'" % rations.text)
+	# The desk says how long the meals will last, and sets the rations.
+	_main.open_building(0)
+	await _key(KEY_O)
+	await _frames(2)
+	check(desk._meals.text.contains("meals ready for"), "it says '%s'" % desk._meals.text)
+	check(desk.rations[B.Ration.FULL].button_pressed, "full rations aren't marked")
 	var before := sim.days_of_meals()
-	for wanted: Array in [[B.Ration.SHORT, "short"], [B.Ration.STARVATION, "starvation"], [B.Ration.FULL, "full"]]:
-		await _click(_middle(rations))
-		check_eq(sim.ration, wanted[0], "the rations")
-		check(rations.text.contains(wanted[1]), "the button says '%s'" % rations.text)
-		check(sim.ration == B.Ration.FULL or sim.days_of_meals() > before, "meals last no longer on %s rations" % wanted[1])
+	for wanted: B.Ration in [B.Ration.SHORT, B.Ration.STARVATION, B.Ration.FULL]:
+		await _click(_middle(desk.rations[wanted]))
+		await _frames(2)
+		check_eq(sim.ration, wanted, "the rations")
+		for ration in desk.rations:
+			check_eq(desk.rations[ration].button_pressed, ration == wanted, "whether rations %d are marked" % ration)
+		check(sim.ration == B.Ration.FULL or sim.days_of_meals() > before, "meals last no longer on rations %d" % wanted)
 	_main.skip_days(6)
 	await _frames(2)
 	check(sim.settlers.any(func(each: Settler) -> bool: return each.since_meal < 3 * B.TICKS_PER_DAY), "nobody has eaten")
@@ -753,6 +762,177 @@ func test_stores_and_jobs() -> void:
 	check_eq(_main._selected, fire.id, "what clicking a job opened")
 	_main.queue_free()
 	await _frames(2)
+
+
+func test_the_desk_and_the_neighbors() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var desk := _main._hud.desk
+	var explore := _main._hud.explore
+	var screen := root.get_visible_rect()
+	var ticked := func() -> Array:
+		return desk._marks.keys().filter(func(order: int) -> bool:
+			return desk._marks[order].texture == Widgets.icon("box_ticked")
+		)
+
+	# Nothing has been done yet, and the advisers have noticed.
+	await _click(_button("Desk"))
+	await _frames(2)
+	check_eq(ticked.call(), [], "orders met on the first day")
+	for tab: String in ["Orders", "Rules", "Advice"]:
+		await _click(_button(tab))
+		await _frames(2)
+		check(screen.encloses(desk.get_global_rect()), "%s runs off the screen" % tab)
+	var advice := "".join(desk._advice.map(func(each: Label) -> String: return each.text if each.visible else ""))
+	check(advice.contains("beach") and advice.contains("Pascoe"), "they say '%s'" % advice)
+	check(not advice.contains("neighbors"), "they know of the neighbors already")
+
+	# Looking around in Explore doesn't stop the clock. Choosing people does.
+	await _click(_button("Explore"))
+	check(explore.visible and not _main._is_stopped(), "the clock stops for looking")
+	await _click(_button("Neighbors"))
+	await _frames(2)
+	check(explore._strangers.is_visible_in_tree() and not explore._met.visible, "the neighbors are given away")
+	await _click(_button("Reports"))
+	await _frames(2)
+	check_eq(explore._report_list.get_child_count(), 1, "reports before anyone has gone")
+	await _click(_button("Expeditions"))
+	await _click(_middle(explore._quests[0]["choose"]))
+	check(_main._is_stopped(), "the clock runs while choosing")
+	var ticks := sim.tick_count
+	_main.set_speed(3)
+	await _frames(20)
+	check_eq(sim.tick_count, ticks, "time passed while choosing")
+	_main.set_speed(0)
+	await _click(_button("Use 10 people"))
+	check(_main._is_stopped(), "the clock runs before they have been sent")
+	await _click(_button("Embark"))
+	check(not _main._is_stopped(), "the clock is still stopped")
+
+	# Once someone has been there, both tabs have something to show.
+	sim.apply_command({"type": "dev_return"})
+	await _frames(3)
+	await _click(_button("Very good"))
+	await _frames(2)
+	await _click(_button("Orders"))
+	await _frames(2)
+	check_eq(ticked.call(), [1], "orders met after finding the town")
+	await _click(_button("Explore"))
+	await _click(_button("Reports"))
+	await _frames(2)
+	check_eq(explore._report_list.get_child_count(), 2, "lines for one report")
+	check(explore._report_list.get_child(1).text.contains("native town"), "the report is '%s'" % explore._report_list.get_child(1).text)
+	await _click(_button("Neighbors"))
+	await _frames(2)
+	check(explore._met.is_visible_in_tree(), "the neighbors aren't shown")
+	check_eq(explore._about_neighbors().size(), 3, "facts before they have come to trade")
+	sim.neighbors.arrive(sim.day())
+	sim.neighbors.visit = 0
+	check_eq(explore._about_neighbors().size(), 6, "facts after they have")
+	check(screen.encloses(explore.get_global_rect()), "the window runs off the screen")
+	_main.queue_free()
+	await _frames(2)
+
+
+func test_saving_and_loading() -> void:
+	var players := Saves.folder
+	Saves.folder = "user://test_saves"
+	for slot: String in [Saves.SAVED, Saves.AUTO]:
+		DirAccess.remove_absolute(Saves._path(slot))
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	var menu := _main._hud.menu
+	var sim := _main.sim
+	_main.set_speed(1)
+
+	# Escape opens the menu when there is nothing else to leave, and the game waits.
+	await _key(KEY_ESCAPE)
+	check(menu.visible and _main._is_stopped(), "the menu didn't stop the game")
+	check(menu._loads[Saves.SAVED].disabled and menu._loads[Saves.AUTO].disabled, "there is something to load")
+	await _key(KEY_ESCAPE)
+	check(not menu.visible and not _main._is_stopped(), "the menu didn't close")
+	_main.set_speed(0)
+
+	# With a report that has been read, which shouldn't be shown again.
+	_stock_up(sim)
+	_main.skip_days(3)
+	sim.reports.append({"goal": 0, "went": 12, "lost": ["Tom Pike"], "fish": 0, "more": false, "regard": 5, "day": 2})
+	_main._reports_read = 1
+	await _click(_button("Menu"))
+	await _click(_button("Save"))
+	check(not menu.visible and _main._hud._hint.text == "Saved.", "it says '%s'" % _main._hud._hint.text)
+	var kept := sim.to_json()
+	check_eq(Saves.describe(Saves.SAVED)["text"], "4 May 1607, 100 people", "what the save says")
+
+	# Going on and then loading goes back, after asking.
+	_main.skip_days(2)
+	check(sim.to_json() != kept, "nothing happened in two days")
+	await _click(_button("Menu"))
+	await _click(_middle(menu._loads[Saves.SAVED]))
+	check(menu._question.visible and menu.visible, "it loaded without asking")
+	await _key(KEY_ESCAPE)
+	check(menu.visible and not menu._question.visible, "Escape didn't go back from the question")
+	await _click(_middle(menu._loads[Saves.SAVED]))
+	await _click(_button("Load it"))
+	await _swapped()
+	check(_main.sim != sim, "the old game is still running")
+	check(_main.sim.to_json() == kept, "the loaded game isn't the one that was saved")
+	check(not _main._hud.report.visible and not _main._hud._news.visible, "old news is told again")
+	check_eq(_main._objects._settlers.size(), 100, "people drawn after loading")
+	_main.skip_days(2)
+	await _frames(2)
+	check_eq(_main.sim.day(), 5, "the day after going on")
+
+	# Only a real game saves itself, at the start of a month.
+	_main.skip_days(40)
+	check(Saves.describe(Saves.AUTO).is_empty(), "a test saved itself")
+	current_scene = _main
+	_main.sim.tick_count = 31 * B.TICKS_PER_DAY
+	_main._autosave()
+	current_scene = null
+	check(String(Saves.describe(Saves.AUTO)["text"]).begins_with("1 June 1607"), "the autosave is '%s'" % Saves.describe(Saves.AUTO)["text"])
+
+	# Another colony doesn't replace the saved one without asking.
+	await _click(_button("Menu"))
+	await _click(_button("Start again"))
+	await _click(_button("Start again"))
+	await _swapped()
+	check_eq(_main.sim.tick_count, 0, "the new colony's first tick")
+	await _click(_button("Menu"))
+	await _click(_button("Save"))
+	check(_main._hud.menu._question.visible, "it replaced another colony without asking")
+	await _click(_button("Back"))
+	check_eq(Saves.describe(Saves.SAVED)["text"], "4 May 1607, 100 people", "the save after backing out")
+
+	# Games from other versions, and broken ones, are refused.
+	var file := FileAccess.open(Saves._path(Saves.SAVED), FileAccess.WRITE)
+	file.store_line(JSON.stringify({"version": 1, "colony": "1", "day": 3, "people": 9}))
+	file.close()
+	check(not Saves.describe(Saves.SAVED)["fits"] and Saves.read(Saves.SAVED).is_empty(), "an old game was accepted")
+	file = FileAccess.open(Saves._path(Saves.SAVED), FileAccess.WRITE)
+	file.store_line("nonsense")
+	file.close()
+	check(Saves.describe(Saves.SAVED).is_empty() and Saves.read(Saves.SAVED).is_empty(), "nonsense was accepted")
+	for slot: String in [Saves.SAVED, Saves.AUTO]:
+		DirAccess.remove_absolute(Saves._path(slot))
+	Saves.folder = players
+	_main.queue_free()
+	await _frames(2)
+
+
+## Waits for another game to take this one's place.
+func _swapped() -> void:
+	await _frames(4)
+	for child in root.get_children():
+		if child is Main and not child.is_queued_for_deletion():
+			_main = child
+	_main._camera.set_process(false)
 
 
 func test_the_overview_map() -> void:

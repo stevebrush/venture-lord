@@ -22,6 +22,13 @@ var home := Vector2i.ZERO  ## Where they come out of the woods.
 var pos := Vector2.ZERO
 var path: Array[Vector2i] = []
 
+## The last time they came to trade: the day, or -1, and what they asked for a
+## barrel of seed corn and of food, in copper, and gave for an axe, in barrels.
+var last_visit := -1
+var last_seed := 0
+var last_food := 0
+var last_axe := 0
+
 ## This visit: what they have brought, and how it has gone.
 var food := 0
 var seed := 0
@@ -108,8 +115,12 @@ func set_out(day: int, from: Vector2i, rng: RandomNumberGenerator) -> void:
 	pleased = false
 
 
-func arrive() -> void:
+func arrive(day: int) -> void:
 	visit = Visit.HERE
+	last_visit = day
+	last_seed = seed_price(day)
+	last_food = copper_price(day)
+	last_axe = axe_price(day)
 	ticks_left = B.VISIT_DAYS * B.TICKS_PER_DAY
 
 
@@ -157,6 +168,10 @@ func to_dict() -> Dictionary:
 		"home": [home.x, home.y],
 		"pos": [pos.x, pos.y],
 		"path": steps,
+		"last_visit": last_visit,
+		"last_seed": last_seed,
+		"last_food": last_food,
+		"last_axe": last_axe,
 		"food": food,
 		"seed": seed,
 		"wants_axes": wants_axes,
@@ -178,6 +193,10 @@ func from_dict(data: Dictionary) -> void:
 	path.clear()
 	for step: Array in data["path"]:
 		path.append(Vector2i(int(step[0]), int(step[1])))
+	last_visit = int(data["last_visit"])
+	last_seed = int(data["last_seed"])
+	last_food = int(data["last_food"])
+	last_axe = int(data["last_axe"])
 	food = int(data["food"])
 	seed = int(data["seed"])
 	wants_axes = data["wants_axes"]

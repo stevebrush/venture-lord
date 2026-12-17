@@ -22,13 +22,13 @@ func _init() -> void:
 	panel.add_child(column)
 	_title = Widgets.title()
 	column.add_child(_title)
-	_text = _paragraph()
+	_text = Widgets.paragraph(WIDTH)
 	column.add_child(_text)
-	_remark = _paragraph()
+	_remark = Widgets.paragraph(WIDTH)
 	Widgets.tint(_remark, Widgets.INK_FADED)
 	column.add_child(_remark)
 	column.add_child(HSeparator.new())
-	_next = _paragraph()
+	_next = Widgets.paragraph(WIDTH)
 	column.add_child(_next)
 	var done := Widgets.button("Very good")
 	done.custom_minimum_size.x = 130
@@ -38,10 +38,24 @@ func _init() -> void:
 
 
 func open(sim: Colony, report: Dictionary) -> void:
+	_title.text = "The explorers are back"
+	_text.text = what_happened(sim, report)
+	_remark.text = _remark_on(report["goal"], report)
+	_remark.visible = _remark.text != ""
+	if report["goal"] == Expedition.Goal.TOWN:
+		_next.text = "The neighbors are %s. You can now build a trading post." % (
+			Widgets.feeling(sim.neighbors.regard)
+		)
+	else:
+		_next.text = "You can now build fishing stages there. Look for ripples in the water."
+	visible = true
+
+
+## What the explorers had to say.
+static func what_happened(sim: Colony, report: Dictionary) -> String:
 	var goal: Expedition.Goal = report["goal"]
 	var lost: Array = report["lost"]
 	var back := Widgets.people(report["went"] - lost.size())
-	_title.text = "The explorers are back"
 	var went: int = report["went"]
 	var said: Array[String] = []
 	if lost.is_empty():
@@ -57,9 +71,6 @@ func open(sim: Colony, report: Dictionary) -> void:
 			said.append("They were enough to be respected and too few to be feared, and were fed and made welcome.")
 		else:
 			said.append("Nobody there took so small a party very seriously.")
-		_next.text = "The neighbors are %s. You can now build a trading post." % (
-			Widgets.feeling(sim.neighbors.regard)
-		)
 	else:
 		said.append("They followed the shore and saw fish breaking the water in %s." % (
 			"1 place" if report["fish"] == 1 else "%d places" % report["fish"]
@@ -68,11 +79,7 @@ func open(sim: Colony, report: Dictionary) -> void:
 			said.append("They turned back with more shore ahead of them than %d people could cover." % went)
 		else:
 			said.append("They saw all there is to see that way.")
-		_next.text = "You can now build fishing stages there. Look for ripples in the water."
-	_text.text = " ".join(said)
-	_remark.text = _remark_on(goal, report)
-	_remark.visible = _remark.text != ""
-	visible = true
+	return " ".join(said)
 
 
 ## What the governor might have done better, from someone who would know.
@@ -98,14 +105,7 @@ func _remark_on(goal: Expedition.Goal, report: Dictionary) -> String:
 
 
 ## "John Smith and 3 others did not".
-func _missing(lost: Array) -> String:
+static func _missing(lost: Array) -> String:
 	if lost.size() > 2:
 		return "%s and %d others did not" % [lost[0], lost.size() - 1]
 	return "%s did not" % " and ".join(lost)
-
-
-func _paragraph() -> Label:
-	var made := Widgets.label()
-	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	made.custom_minimum_size.x = WIDTH
-	return made

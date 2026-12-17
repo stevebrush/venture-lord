@@ -175,17 +175,17 @@ const SAILOR := "Ned Pascoe, ship's master"
 static func advice(sim: Colony, goal: Expedition.Goal) -> String:
 	if Expedition.is_shore(goal):
 		if sim.has_been(goal):
-			return _says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager.")
-		return _says(SAILOR, "A shore like that has fish off it, if you know where to look. But it's a long stretch, sir. A few men will see the near end and no more. Send plenty of eyes.")
+			return says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager.")
+		return says(SAILOR, "A shore like that has fish off it, if you know where to look. But it's a long stretch, sir. A few men will see the near end and no more. Send plenty of eyes.")
 	match regard(sim.neighbors.regard):
 		"cold", "angry":
-			return _says(SOLDIER, "That's a native town, and they've no love for us. Whoever goes may have to fight their way home. More men would help, but it won't be safe.")
+			return says(SOLDIER, "That's a native town, and they've no love for us. Whoever goes may have to fight their way home. More men would help, but it won't be safe.")
 		"friends", "friendly":
-			return _says(SOLDIER, "That's a native town, and they think well of us. Send enough men to be taken seriously, and not so many that they reach for their bows.")
-	return _says(SOLDIER, "Smoke like that means a native town, and we know nothing of them. A handful of men could vanish in there. But march in with a whole company, and they'll take it for a war.")
+			return says(SOLDIER, "That's a native town, and they think well of us. Send enough men to be taken seriously, and not so many that they reach for their bows.")
+	return says(SOLDIER, "Smoke like that means a native town, and we know nothing of them. A handful of men could vanish in there. But march in with a whole company, and they'll take it for a war.")
 
 
-static func _says(who: String, words: String) -> String:
+static func says(who: String, words: String) -> String:
 	return "“%s”\n— %s" % [words, who]
 
 
@@ -473,6 +473,27 @@ static func small(text := "") -> Label:
 	var made := label(text)
 	made.add_theme_font_size_override("font_size", 12)
 	tint(made, INK_FADED)
+	return made
+
+
+## Text that runs on to as many lines as it needs.
+static func paragraph(width: float) -> Label:
+	var made := label()
+	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	made.custom_minimum_size.x = width
+	return made
+
+
+## A button for each page of a window. `names` is what to call each, and `chosen`
+## is told which was pressed.
+static func tabs(list: Container, names: Dictionary, chosen: Callable) -> Dictionary[int, Button]:
+	var line := HBoxContainer.new()
+	list.add_child(line)
+	var made: Dictionary[int, Button] = {}
+	for tab: int in names:
+		made[tab] = button(names[tab], true)
+		made[tab].pressed.connect(chosen.bind(tab))
+		line.add_child(made[tab])
 	return made
 
 

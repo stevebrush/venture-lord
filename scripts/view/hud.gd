@@ -8,6 +8,8 @@ signal building_chosen(kind: String)
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
 signal rations_set(ration: B.Ration)
+signal desk_toggled
+signal menu_opened
 signal people_toggled
 signal explore_toggled
 signal stores_toggled
@@ -29,6 +31,8 @@ const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const DeskWindow := preload("res://scripts/view/desk_window.gd")
+const MenuWindow := preload("res://scripts/view/menu_window.gd")
 const DevPanel := preload("res://scripts/view/dev_panel.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
@@ -46,17 +50,14 @@ const FIELD_NEWS := {
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
-const RATIONS := {
-	B.Ration.FULL: ["full", "Everyone eats as much as they need"],
-	B.Ration.SHORT: ["short", "Food lasts longer, and people grumble and slowly grow hungry"],
-	B.Ration.STARVATION: ["starvation", "Food lasts longest, but people lose heart and will die of it"],
-}
 const SIDE_WIDTH := 230.0  ## Of each end of the bottom bar.
 const DEV_POSITION := Vector2(12, 52)
 
 var window: BuildingWindow
 var build: BuildWindow
 var stores: StoresWindow
+var desk: DeskWindow
+var menu: MenuWindow
 var people: PeopleWindow
 var overview: OverviewMap
 var trade: TradeWindow
@@ -79,8 +80,7 @@ var _tools: HBoxContainer
 var _dev_button: Button
 
 var _stores_button: Button
-var _rations: Button
-var _ration := B.Ration.FULL
+var _desk_button: Button
 var _people_button: Button
 var _wanting := 0  ## Places that need something from the player.
 var _explore_button: Button
@@ -111,6 +111,9 @@ func _ready() -> void:
 	stores = StoresWindow.new()
 	stores.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
 	root.add_child(stores)
+	desk = DeskWindow.new()
+	desk.rations_set.connect(func(ration: B.Ration) -> void: rations_set.emit(ration))
+	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)
 	build = BuildWindow.new()
@@ -132,6 +135,8 @@ func _ready() -> void:
 	report = ReportWindow.new()
 	root.add_child(report)
 	_make_ending(root)
+	menu = MenuWindow.new()
+	root.add_child(menu)
 	show_tool(Tool.LOOK)
 	show_speed(0)
 
@@ -158,16 +163,18 @@ func show_state(sim: Colony) -> void:
 	]
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
+	desk.refresh(sim)
+	_desk_button.set_pressed_no_signal(desk.visible)
 	stores.refresh(sim)
 	_stores_button.set_pressed_no_signal(stores.visible)
-	_show_meals(sim)
+	_show_people(sim)
 	_show_exploring(sim)
 	_show_news(sim)
 	window.refresh(_tool == Tool.MARK)
 
 
-## What people are given to eat, and how long the meals that are ready would last.
-func _show_meals(sim: Colony) -> void:
+## How people are, and whether anything needs seeing to.
+func _show_people(sim: Colony) -> void:
 	var hungry := sim.count_hungry()
 	# Red when something needs seeing to, and then it opens on the list of jobs.
 	_wanting = sim.buildings.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each)).size()
@@ -181,16 +188,6 @@ func _show_meals(sim: Colony) -> void:
 	_mood.text = Widgets.sentence(Widgets.mood(morale))
 	Widgets.fill_bar(_mood_bar, morale / 100.0, 0 if morale >= 55 else (1 if morale >= 30 else 2))
 	Widgets.tint(_people_button, Widgets.WAX if hungry + _wanting > 0 else Widgets.INK)
-	_ration = sim.ration
-	var days := sim.days_of_meals()
-	var cooks := sim.buildings.any(func(each: Building) -> bool: return each.job() == Defs.Job.COOK)
-	var meals := "meals for %s" % Widgets.days(int(days))
-	if not cooks:
-		meals = "no cook fire"
-	elif days < 1.0:
-		meals = "no meals to spare"
-	_rations.text = "Rations: %s" % RATIONS[_ration][0]
-	_rations.tooltip_text = "%s.\nCooked: %s. Click to change." % [RATIONS[_ration][1], meals]
 	_ending.visible = sim.is_lost()
 	if _ending.visible and not sim.dead.is_empty():
 		_ending_text.text = "The last of them, %s, died on %s." % [
@@ -300,6 +297,7 @@ func toggle_people(sim: Colony) -> void:
 		people.hide()
 	else:
 		stores.hide()
+		desk.hide()
 		if _wanting > 0:
 			people.show_jobs()
 		people.open(sim)
@@ -326,6 +324,16 @@ func show_tool(tool: Tool) -> void:
 func show_problem(text: String) -> void:
 	_message_left = MESSAGE_SECONDS
 	_show_hint(text, Widgets.WAX)
+
+
+func show_note(text: String) -> void:
+	_message_left = MESSAGE_SECONDS
+	_show_hint(text, Widgets.INK)
+
+
+## For a game that has been loaded: what it has told the player already isn't news.
+func skip_news(sim: Colony) -> void:
+	_news_seen = sim.news_count
 
 
 ## Only while there is nothing more important to say.
@@ -371,11 +379,8 @@ func _make_top_bar(root: Control) -> void:
 	_stores_button = _add_tool("Stores", func() -> void: stores_toggled.emit())
 	_stores_button.tooltip_text = "Goods, and everything that is built (G)"
 	_explore_button = _add_tool("Explore", func() -> void: explore_toggled.emit())
-	_rations = Widgets.button("")
-	_rations.pressed.connect(func() -> void:
-		rations_set.emit(wrapi(_ration + 1, 0, RATIONS.size()) as B.Ration)
-	)
-	row.add_child(_rations)
+	_desk_button = _add_tool("Desk", func() -> void: desk_toggled.emit())
+	_desk_button.tooltip_text = "Orders, rules and advice (O)"
 	row.add_child(Widgets.gap())
 	_stores = Widgets.label()
 	row.add_child(_stores)
@@ -383,6 +388,10 @@ func _make_top_bar(root: Control) -> void:
 	_map_button = _add_tool("Map", func() -> void: overview.visible = _map_button.button_pressed)
 	_map_button.set_pressed_no_signal(true)
 	_map_button.tooltip_text = "Show or hide the small map"
+	var menu_button := Widgets.button("Menu")
+	menu_button.tooltip_text = "Save, load or leave (Esc)"
+	menu_button.pressed.connect(func() -> void: menu_opened.emit())
+	row.add_child(menu_button)
 
 
 func _add_tool(text: String, action: Callable) -> Button:

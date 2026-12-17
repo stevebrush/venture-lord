@@ -29,13 +29,7 @@ var _list: VBoxContainer
 func _init() -> void:
 	super(false, Vector2(SIDE, TOP))
 	_title.text = "Stores"
-	var line := HBoxContainer.new()
-	body.add_child(line)
-	for tab: int in TABS:
-		var button := Widgets.button(TABS[tab], true)
-		button.pressed.connect(func() -> void: _tab = tab as Tab)
-		line.add_child(button)
-		_tabs[tab] = button
+	_tabs = Widgets.tabs(body, TABS, func(tab: int) -> void: _tab = tab as Tab)
 	_goods = RowGrid.new()
 	_goods.custom_minimum_size = Vector2(WIDTH, HEIGHT)
 	body.add_child(_goods)

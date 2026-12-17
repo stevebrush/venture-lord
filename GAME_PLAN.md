@@ -88,7 +88,7 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
 - **Spoilage and pests.** Stores decay; rats can destroy grain (Jamestown, 1609). Storage buildings and guards matter.
 
 ### 2. The Report to England (signature mechanic)
-- **The letter of instructions (next, with the ship).** The game opens with a letter from the investors, and its orders are the mission's objectives. Each is plain and has a date: "Have a storehouse and 5 barrels of grain by 1 October 1607." The player can read them again at any time and see how each is going. Meeting them pleases the investors when the ship comes; missing them costs support and cargo. They pull against survival: a storehouse first is poor for food but good for favor.
+- **The letter of instructions (a first one is on the governor's desk, with four orders and no dates; the rest comes with the ship).** The game opens with a letter from the investors, and its orders are the mission's objectives. Each is plain and has a date: "Have a storehouse and 5 barrels of grain by 1 October 1607." The player can read them again at any time and see how each is going. Meeting them pleases the investors when the ship comes; missing them costs support and cargo. They pull against survival: a storehouse first is poor for food but good for favor.
   - Modeled on the real instructions of 1606: build the storehouse before any private house, plant and fortify, explore, trade for corn early, avoid thick woods and wet ground, send a full report, and let nobody write anything discouraging.
   - Later letters, after each report, set new orders: sturgeon, tar, iron, boards. Some should be worth refusing, such as the order of 1609 to take Powhatan prisoner or make him pay tribute.
 - **How England judges the colony (with the ship).** Borrowed from the park rating in RollerCoaster Tycoon. Some things count twice: a death hurts morale at once, and hurts again when the investors read of it; so do hunger and people left without homes. And there is some forgiveness: a new colony is expected to lose a few people, and only past that do the investors turn on the player.
@@ -149,7 +149,7 @@ Each neighboring people has its own leader, needs and seasonal food stores — n
 ### 8. Exploration
 - **Exploring parties (built).** Nothing is known at first but the landing place. The player picks a direction and 10 to 40 people, who pack food, walk out of sight and are gone for days. It needs no lumber or axes, so it is work for idle people from the first day, as the orders of 1606 had it. The game stops for their report when they are back.
 - **Quests (built).** The Explore window lists what can be seen from the landing place, as the governor sees it: "A column of smoke", "Along the coast". Each shows only the days and food it takes. Advice is there for those who ask: Captain Hale, an old soldier, and Ned Pascoe, a ship's master (both made up), hint at what a quest wants without ever giving a number. They have a word to say about the report too. The player selects a party for any of them, and Embark sends them all together. There is no calling them back.
-- **Advice for everything (later).** A window for general advice and tips, from the same two men: Captain Hale on people, danger and neighbors, and Ned Pascoe on ships, fish and weather. Others could join them, such as someone who knows farming, or cooking: the first thing for a cook to say is that people are eating cold food, and that a cook fire, more cooks or more firewood would make it go further.
+- **Advice for everything (built, and will grow).** A page of the governor's desk for general advice and tips, from the same two men, at most three things at once and the worst first: Captain Hale on people, danger and neighbors, and Ned Pascoe on ships, fish and weather. Others could join them, such as someone who knows farming, or cooking: the first thing for a cook to say is that people are eating cold food, and that a cook fire, more cooks or more firewood would make it go further.
 - **What happened comes out in the report:** what was found, who was lost, and how the number sent mattered.
 - **The shore, north and south (5 days each).** Finds fishing spots on that side.
 - **Inland, toward the smoke (8 days).** Finds the neighbors' town. The smoke is always in sight, so luck can't cost the player the corn season.
@@ -202,7 +202,8 @@ Mutiny, desertion and a passing fleet offering a ride home cost you people; they
 - *Food, part 2 (done).* Fishing spots that can be fished out, and firewood.
 - *Trade (done).* A trading post, copper, and corn.
 - *Corn fields (done).* Dug, planted, hoed and picked, with seed kept back.
-- *Next:* the interface (see UI), then wells and sickness, and better soil inland.
+- The interface (built; see Interface).
+- *Next:* wells and sickness, and better soil inland.
 - *To balance later:* the neighbors come too often.
 
 **Step 3: the ship.** An arrival window that narrows as time passes and can slip. Boards for export. The investors' verdict when it lands, standing in for the report. Then balancing, with a runner in `tools/` that plays many seeds headless.
@@ -229,9 +230,9 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 - **The clock stops only when the player is committing to something:** placing a building, choosing people, trading, or reading a report. Otherwise it runs on while windows are open.
 
 **Building it, in three steps:**
-1. **(Done.)** The two bars and the Build window. News still pops up just above the bottom bar, since it can run to several lines. Rations stay on the top bar until there is a desk.
+1. **(Done.)** The two bars and the Build window. News still pops up just above the bottom bar, since it can run to several lines.
 2. **(Done.)** Stores, and the Jobs tab. People opens on Jobs when a place needs something.
-3. The desk, the tabs in Explore, and saving.
+3. **(Done.)** The desk, the tabs in Explore, and saving. There is one saved game, and an autosave at the start of each month. The orders have no dates, and nothing hangs on them, until there is a ship. Rumors have nothing in them yet, so that tab is only Reports.
 
 ## Technical Direction
 - **Engine:** Godot 4.8, GDScript, GL Compatibility renderer. Chosen for agent-friendliness: text scene files, headless CLI for tests, and shared conventions with other Godot projects.

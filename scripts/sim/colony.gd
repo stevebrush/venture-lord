@@ -41,7 +41,8 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## barrels that could go to a storehouse.
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
-const SAVE_VERSION := 1
+## Raise this whenever what is saved changes, as old games can't be loaded then.
+const SAVE_VERSION := 2
 const NOWHERE := Vector2i(-1, -1)
 
 ## Woodcutters go this much further for timber already lying about than for
@@ -1398,7 +1399,7 @@ func _bring_back(party: Expedition) -> void:
 	for settler in taken:
 		_mourn(settler)
 
-	var report := {"goal": party.goal, "went": party.went, "lost": lost, "fish": 0, "more": false, "regard": 0}
+	var report := {"goal": party.goal, "went": party.went, "lost": lost, "fish": 0, "more": false, "regard": 0, "day": day()}
 	if party.goal == Expedition.Goal.TOWN:
 		var before := neighbors.regard
 		neighbors.regard = clampi(before + Expedition.regard_change(party.went), 0, 100)
@@ -1448,7 +1449,7 @@ func _update_neighbors() -> void:
 			if neighbors.ticks_left <= 0:
 				_invite(post)
 		Neighbors.Visit.COMING:
-			neighbors.arrive()
+			neighbors.arrive(day())
 		Neighbors.Visit.HERE:
 			neighbors.ticks_left -= 1
 			if neighbors.ticks_left <= 0:
