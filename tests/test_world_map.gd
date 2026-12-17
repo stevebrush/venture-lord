@@ -1,6 +1,8 @@
 extends "res://tests/test_case.gd"
 
+const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
@@ -112,3 +114,30 @@ func test_the_shore() -> void:
 		var rows := WorldMap.SIZE - 10
 		check(marshy > rows / 2, "seed %d: marsh behind only %d rows of beach out of %d" % [seed_value, marshy, rows])
 		check(closest <= 16, "seed %d: the closest dry way is %d rows off" % [seed_value, closest])
+
+
+## Dark earth is inland under oaks, with one open spot in it for a field.
+func test_dark_earth() -> void:
+	for seed_value in 60:
+		var sim := Colony.new()
+		sim.setup(seed_value)
+		var map := sim.map
+		var nearest := INF
+		var oaks := 0
+		for cell in map.dark:
+			nearest = minf(nearest, WorldMap.distance(cell, map.landing))
+			oaks += int(map.trees.get(cell, -1) == WorldMap.OAK)
+			if map.terrain_at(cell) != WorldMap.Terrain.GRASS or map.hollows.has(cell):
+				check(false, "seed %d: dark earth at %s" % [seed_value, cell])
+		check(nearest > 8.0 and nearest < 35.0, "seed %d: the closest dark earth is %.0f away" % [seed_value, nearest])
+		check(oaks > map.dark.size() / 4, "seed %d: only %d oaks" % [seed_value, oaks])
+		check(map.trees.keys().all(func(cell: Vector2i) -> bool:
+			return map.trees[cell] != WorldMap.OAK or map.dark.has(cell)
+		), "seed %d: an oak on ordinary ground" % seed_value)
+		var open := false
+		for cell: Vector2i in map.dark:
+			open = open or (
+				sim.placement_problem(Defs.FIELD, cell) == ""
+				and sim.plan_building(Defs.FIELD, cell).crop.soil >= B.GOOD_SOIL
+			)
+		check(open, "seed %d: nowhere to start a field on dark earth" % seed_value)

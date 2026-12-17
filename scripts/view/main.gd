@@ -618,14 +618,16 @@ func _color_for(plan: Building) -> Color:
 ## food would spoil, or corn would do badly or not grow this year.
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
-		plan.is_field() and (plan.damp > 0 or not sim.grows_this_year(plan))
+		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not sim.grows_this_year(plan))
 	)
 
 
 func _describe(cell: Vector2i) -> String:
 	if _tool == Hud.Tool.BUILD:
 		if _spot_problem != "":
-			return _spot_problem
+			# What is under the trees is worth knowing before they are cut.
+			var wooded := _kind == Defs.FIELD and sim.map.in_bounds(cell) and sim.map.dark.has(cell)
+			return "Dark earth, the best for corn. " + _spot_problem if wooded else _spot_problem
 		if _kind == Defs.STOREHOUSE:
 			var damp := sim.plan_building(_kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
@@ -638,13 +640,15 @@ func _describe(cell: Vector2i) -> String:
 		if _kind == Defs.FISHING_STAGE:
 			var dock := sim.plan_building(_kind, _footprint(cell).position)
 			return "Here: %s" % Widgets.fish_state(sim.fish_left(dock))
-		if _kind == Defs.FIELD and _spot_color == OverlayView.POOR:
+		if _kind == Defs.FIELD and _spot_color == OverlayView.GOOD:
+			return "Dark earth, the best for corn"
+		if _kind == Defs.FIELD:
 			var field := sim.plan_building(_kind, _footprint(cell).position)
 			if not sim.can_plant():
 				return "Corn won't grow here until next year"
 			if not sim.grows_this_year(field):
 				return "It may be too late to plant here this year"
-			return "Marsh nearby, corn won't do as well"
+			return "Thin soil, corn will do poorly" if Widgets.soil(field.crop.soil) == "ordinary" else "Marsh, corn will do badly"
 	for spot in sim.map.fish.keys().filter(sim.knows_fish):
 		if WorldMap.distance(spot, cell) < 2.0 and _tool != Hud.Tool.BUILD:
 			return "Fishing spot: %s" % Widgets.fish_state(sim.map.fish[spot] / float(B.MOST_FISH))
@@ -664,7 +668,9 @@ func _describe(cell: Vector2i) -> String:
 		var owner := sim.building_by_id(sim.map.marked[cell])
 		return "Tree, marked for the %s" % owner.title().to_lower()
 	if sim.map.trees.has(cell):
-		return "Tree"
+		return "Oak, on dark earth" if sim.map.dark.has(cell) else "Tree"
+	if sim.map.dark.has(cell):
+		return "Dark earth, rich and deep"
 	if sim.map.hollows.has(cell):
 		return "Green hollow, with ferns and rushes"
 	if sim.map.is_water(cell):

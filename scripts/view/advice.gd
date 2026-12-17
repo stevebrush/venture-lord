@@ -55,6 +55,10 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
 	if not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return sim.has_been(goal) or sim.party_to(goal) != null):
 		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])
+	if sim.seed_bought > 0 and not sim.buildings.any(func(each: Building) -> bool:
+		return each.is_field() and each.crop.soil >= B.GOOD_SOIL
+	):
+		said.append([Widgets.SOLDIER, "My father farmed, sir. He'd look for the biggest oaks, clear them, and plant where they'd stood. Black earth, that's what you want for corn."])
 	for dock in sim.buildings:
 		if dock.done and dock.kind == Defs.FISHING_STAGE and sim.fish_left(dock) < FEW_FISH:
 			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water a good while, and the fish will come back."])

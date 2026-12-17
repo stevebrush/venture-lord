@@ -18,6 +18,7 @@ const NEAREST_WAY := Vector2i(6, 11)  ## Rows from the landing place to one ther
 const THICKEST_AT := 30.0  ## Woods stop getting thicker this far inland.
 const NEARBY := 5  ## How far to look first for a way round a new building.
 const TREE_KINDS := 3
+const OAK := 3  ## The kind that grows on dark earth, and nowhere else.
 const ORTHOGONAL: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1),
 ]
@@ -33,6 +34,8 @@ var solid: Dictionary[Vector2i, bool] = {}  ## Cells under finished buildings.
 var landing := Vector2i.ZERO  ## Where the landing place goes.
 ## Damp green ground where a spring is close below. A well here is always sweet.
 var hollows: Dictionary[Vector2i, bool] = {}
+## Rich black soil under big oaks, the best there is for corn.
+var dark: Dictionary[Vector2i, bool] = {}
 var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
 var known_fish: Dictionary[Vector2i, bool] = {}  ## Those explorers have found.
 
@@ -95,6 +98,7 @@ func generate(rng: RandomNumberGenerator) -> void:
 	_make_dry_way(rng.seed)
 	rebuild_paths()
 	_make_hollows(rng.seed)
+	_make_dark_earth(rng.seed)
 
 
 ## Makes sure there is one way through the marsh close to the landing place.
@@ -143,6 +147,61 @@ func _make_hollows(seed_value: int) -> void:
 			hollows[cell] = true
 			if trees.erase(cell):
 				_astar.set_point_weight_scale(cell, move_cost(cell))
+
+
+## Scatters the patches of dark earth inland, the first of them near the closest
+## hollow, so that every map has a good place for a town. Someone has farmed each
+## of them before, and left the middle of it open.
+func _make_dark_earth(seed_value: int) -> void:
+	dark.clear()
+	if hollows.is_empty():
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 53 + 11
+	var spring: Vector2i = hollows.keys()[0]  # The first made is the closest.
+	var middles: Array[Vector2i] = []
+	for attempt in 8000:
+		if middles.size() >= B.DARK_PATCHES:
+			break
+		var middle := Vector2i(dice.randi_range(6, SIZE - 7), dice.randi_range(6, SIZE - 7))
+		var inland := landing.x - middle.x
+		if inland < B.DARK_INLAND.x or inland > B.DARK_INLAND.y:
+			continue
+		var gap := distance(middle, spring)
+		var off := distance(middle, landing)
+		# Where there is no room for it there, the first goes wherever it fits.
+		var is_fussy := middles.is_empty() and attempt < 4000
+		if off < B.FIRST_DARK.x or (is_fussy and (off > B.FIRST_DARK.y or gap > B.DARK_BY_HOLLOW)):
+			continue
+		if middles.any(func(other: Vector2i) -> bool: return distance(middle, other) < B.DARK_APART):
+			continue
+		var cells: Array[Vector2i] = []
+		var spoiled := 0
+		for cell in cells_in(Rect2i(middle - Vector2i(6, 6), Vector2i(13, 13))):
+			if Vector2(cell - middle).length() > B.DARK_SIZE + dice.randf_range(-0.4, 0.4):
+				continue
+			if not in_bounds(cell) or terrain_at(cell) != Terrain.GRASS or hollows.has(cell):
+				spoiled += 1
+			else:
+				cells.append(cell)
+		if spoiled > 8 or not reachable(landing - Vector2i(1, 0), middle):
+			continue
+		middles.append(middle)
+		var old_field := Rect2i(middle - B.OLD_FIELD / 2, B.OLD_FIELD)
+		for cell in cells:
+			dark[cell] = true
+			if dice.randi_range(0, 99) < B.OAKS and not old_field.has_point(cell):
+				trees[cell] = OAK
+			else:
+				trees.erase(cell)
+			_astar.set_point_weight_scale(cell, move_cost(cell))
+
+
+## How good the ground is for corn, as a percentage.
+func soil_at(cell: Vector2i) -> int:
+	if dark.has(cell):
+		return B.SOIL_DARK
+	return B.SOIL_MARSH if terrain_at(cell) == Terrain.MARSH else B.SOIL_ORDINARY
 
 
 ## One day of fish breeding. A spot that is half full does best.
@@ -308,6 +367,7 @@ func to_dict() -> Dictionary:
 		"trees": _number_list(trees),
 		"cuts": _number_list(cuts),
 		"hollows": _cell_list(hollows.keys()),
+		"dark": _cell_list(dark.keys()),
 		"fish": _number_list(fish),
 		"known_fish": _cell_list(known_fish.keys()),
 		"marked": _number_list(marked),
@@ -323,6 +383,7 @@ func from_dict(data: Dictionary) -> void:
 	_read_numbers(data["cuts"], cuts)
 	_read_numbers(data["marked"], marked)
 	_read_cells(data["hollows"], hollows)
+	_read_cells(data["dark"], dark)
 	_read_numbers(data["fish"], fish)
 	_read_cells(data["known_fish"], known_fish)
 	_read_cells(data["stumps"], stumps)

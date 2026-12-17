@@ -170,8 +170,8 @@ const MOST_WATER := 12
 const WELL_REACH := 12  ## People eating cold food drink from a well this near.
 const HOLLOWS := 6
 const HOLLOW_SIZE := 2.6  ## Tiles from the middle to the edge, more or less.
-const HOLLOW_INLAND := Vector2i(16, 50)  ## Tiles from the shore.
-const FIRST_HOLLOW := Vector2i(16, 24)  ## The closest one, from the landing place.
+const HOLLOW_INLAND := Vector2i(13, 50)  ## Tiles from the shore.
+const FIRST_HOLLOW := Vector2i(15, 20)  ## The closest one, from the landing place.
 const HOLLOWS_APART := 14
 
 ## Sickness comes from bad water, a little with each meal: 100 for a meal's worth
@@ -244,7 +244,7 @@ const FROST := Vector2i(11, 1)  ## Kills whatever is still standing.
 const SEED_PER_FIELD := 1  ## Barrels of corn to sow a field.
 const SOW_TICKS := 6 * TICKS_PER_DAY  ## For one person to sow it.
 const GROW_DAYS := 100
-const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer.
+const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer, on soil of 100.
 const PICK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
 ## Hoeing that keeps the weeds down, in people who never stop. With the walking
 ## and the meals, one person manages HOEING_PACE percent of that.
@@ -256,7 +256,20 @@ const DIG_STINT := TICKS_PER_DAY
 const WEEDY_HARVEST := 25
 const DRY_HARVEST := 40
 const WET_HARVEST := 120
-const MARSH_HARVEST := 60  ## With marsh along two sides. Corn hates wet feet.
+## How good each sort of ground is for corn, as a percentage. A field is as good as
+## all of its ground taken together, and GOOD_SOIL or better is worth looking for.
+const SOIL_DARK := 130
+const SOIL_ORDINARY := 70
+const SOIL_MARSH := 40
+const GOOD_SOIL := 110
+const DARK_PATCHES := 4
+const DARK_SIZE := 5.6  ## Tiles from the middle to the edge, more or less.
+const DARK_INLAND := Vector2i(14, 50)  ## Tiles from the shore.
+const FIRST_DARK := Vector2i(16, 22)  ## The closest one, from the landing place, and
+const DARK_BY_HOLLOW := 16  ## no further than this from the closest hollow.
+const OLD_FIELD := Vector2i(5, 5)  ## The open ground in the middle of each.
+const DARK_APART := 20
+const OAKS := 50  ## In a hundred tiles of it.
 const WET_DAYS_WANTED := 15  ## While it grows.
 
 ## Trade with the neighbors. Worth is in units of its own, by month from January.

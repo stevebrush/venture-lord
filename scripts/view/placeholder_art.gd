@@ -43,6 +43,7 @@ const HOUSES := {
 }
 
 const HOLLOW := 5  ## The tiles for a green hollow, which is grass to the sim.
+const DARK_EARTH := 6  ## The same for dark earth.
 const FERNS := 4
 const GROUND := {
 	WorldMap.Terrain.DEEP: Color(0.15, 0.29, 0.37),
@@ -51,6 +52,7 @@ const GROUND := {
 	WorldMap.Terrain.GRASS: Color(0.37, 0.48, 0.23),
 	WorldMap.Terrain.MARSH: Color(0.33, 0.37, 0.24),
 	HOLLOW: Color(0.30, 0.47, 0.20),
+	DARK_EARTH: Color(0.29, 0.27, 0.15),
 }
 ## What someone is dressed and equipped for.
 enum Role { IDLE, WOODCUTTER, BUILDER, COOK, FISHER, FARMER, SICK }
@@ -124,6 +126,8 @@ static func _draw_tile(
 			var color := base.darkened(rng.randf_range(0.0, 0.07))
 			if kind in [WorldMap.Terrain.GRASS, HOLLOW] and rng.randf() < (0.07 if kind != HOLLOW else 0.16):
 				color = base.lightened(0.12)
+			elif kind == DARK_EARTH and rng.randf() < 0.22:
+				color = Color(0.31, 0.40, 0.18).darkened(rng.randf_range(0.0, 0.2))
 			elif kind == WorldMap.Terrain.SAND and rng.randf() < 0.03:
 				color = base.darkened(0.16)
 			sheet.set_pixel(at.x + x, at.y + y, color)
@@ -152,7 +156,7 @@ func _keep(key: String, draw: Callable) -> Dictionary:
 
 
 func tree(kind: int) -> Dictionary:
-	return _keep("tree%d" % kind, _draw_pine if kind == 0 else _draw_broadleaf.bind(kind))
+	return _keep("tree%d" % kind, _draw_pine if kind == 0 else (_draw_oak if kind == WorldMap.OAK else _draw_broadleaf.bind(kind)))
 
 
 func _draw_pine() -> Dictionary:
@@ -167,6 +171,31 @@ func _draw_pine() -> Dictionary:
 		var top := Vector2(0, base - 20.0)
 		pen.poly([Vector2(-width, base), Vector2(0, base + 4), Vector2(width, base), top], dark)
 		pen.poly([Vector2(-width, base), Vector2(-1, base + 3.5), top], light)
+	return pen.finish()
+
+
+## Wider and darker than the rest, on a thick trunk.
+func _draw_oak() -> Dictionary:
+	var pen := Pen.new(Vector2i(84, 84), Vector2(42, 74))
+	pen.ellipse(Vector2(7, 0), Vector2(27, 9), SHADOW)
+	pen.poly([Vector2(-5.5, 2), Vector2(5.5, 2), Vector2(3.5, -26), Vector2(-3.5, -26)], WOOD_DARK)
+	pen.line(Vector2(0, -18), Vector2(-13, -32), 3.4, WOOD_DARK)
+	pen.line(Vector2(0, -18), Vector2(14, -31), 3.4, WOOD_DARK)
+	var base := Color(0.20, 0.32, 0.13)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var clumps: Array[Vector2] = [
+		Vector2(-20, -28), Vector2(20, -29), Vector2(-7, -25), Vector2(8, -25),
+		Vector2(-15, -41), Vector2(16, -42), Vector2(0, -38), Vector2(-6, -53), Vector2(8, -52),
+	]
+	for clump in clumps:
+		pen.ellipse(clump, Vector2(14, 11.5), base.darkened(0.3))
+	for clump in clumps:
+		pen.ellipse(clump + Vector2(-2, -2), Vector2(11.5, 9), base)
+	for i in 60:
+		var spot := clumps[rng.randi_range(0, clumps.size() - 1)]
+		spot += Vector2(rng.randf_range(-10, 6), rng.randf_range(-9, 3))
+		pen.ellipse(spot, Vector2(2.5, 1.8), base.lightened(rng.randf_range(0.05, 0.2)))
 	return pen.finish()
 
 

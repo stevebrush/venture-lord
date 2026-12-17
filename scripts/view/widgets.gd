@@ -170,7 +170,7 @@ static func purpose(kind: String) -> String:
 		Defs.TRADING_POST:
 			return "Somewhere for your neighbors to come and trade, every couple of weeks."
 		Defs.FIELD:
-			return "Corn, planted by %s, hoed all summer and picked before the frost." % Calendar.day_text(B.PLANT_BY)
+			return "Corn, planted by %s, hoed all summer and picked before the frost. Good soil matters." % Calendar.day_text(B.PLANT_BY)
 		Defs.WELL:
 			return "Better water for your cooks than the shore. Where you dig matters."
 		Defs.COTTAGE:
@@ -206,6 +206,13 @@ const WATERS := {
 	B.Water.SWEET: "sweet", B.Water.POOR: "poor", B.Water.FOUL: "foul",
 	B.Water.UNBEARABLE: "barely fit to drink",
 }
+
+
+## The ground in a field, by how good it is for corn.
+static func soil(percent: int) -> String:
+	if percent >= B.GOOD_SOIL:
+		return "dark earth"
+	return "ordinary" if percent >= (B.SOIL_ORDINARY + B.SOIL_MARSH) / 2 else "marsh"
 
 
 ## How good the shore's water is, and whether that is about to change.

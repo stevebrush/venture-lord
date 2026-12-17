@@ -162,8 +162,8 @@ func _about_text() -> String:
 		Defs.TRADING_POST:
 			return "Your neighbors come here every couple of weeks to trade for copper and axes. Whoever works here carries in what you buy."
 		Defs.FIELD:
-			return "Corn is planted by %s, hoed all summer, and picked after %d days. A well hoed field gives about %s, more in a wet summer and less in a dry one." % [
-				Calendar.day_text(B.PLANT_BY), B.GROW_DAYS, Widgets.barrels(B.FIELD_HARVEST)
+			return "Corn is planted by %s, hoed all summer, and picked after %d days. How much it gives depends on the soil, the hoeing and the rain." % [
+				Calendar.day_text(B.PLANT_BY), B.GROW_DAYS
 			]
 		Defs.STOREHOUSE:
 			return "Room for %d barrels of provisions, which spoil fast on the beach and slowly in here." % def["food_capacity"]
@@ -224,6 +224,10 @@ func _needs_rows() -> Array[Dictionary]:
 		rows.append({"mark": "dot", "heading": "Water", "text": _source_text()})
 	if _building.is_field():
 		rows.append({"mark": "dot", "heading": "Planting", "text": _planting_text()})
+		rows.append({
+			"mark": "tick" if _building.crop.soil >= B.GOOD_SOIL else "dot", "heading": "Harvest",
+			"text": "About %s, in a good year" % Widgets.barrels(B.FIELD_HARVEST * _building.crop.soil / 100),
+		})
 	var food := _extra_food()
 	if food != "":
 		rows.append({"mark": "dot", "heading": "Food", "text": food})
@@ -272,10 +276,11 @@ func _drawback_text() -> String:
 		return ""
 	var spring := Calendar.day_text(B.PLANT_FROM)
 	var lines: Array[String] = []
-	if _building.damp > 0:
-		lines.append("Marsh nearby: a good harvest here is about %s, not %d." % [
-			Widgets.barrels(B.FIELD_HARVEST * _building.crop.soil / 100), B.FIELD_HARVEST
-		])
+	match Widgets.soil(_building.crop.soil):
+		"ordinary":
+			lines.append("Thin soil. Corn would do far better on dark earth.")
+		"marsh":
+			lines.append("Marsh: corn does badly with wet feet.")
 	var days := _sim.days_to_build(_building, _plan.workers)
 	if days < 0:
 		days = _sim.days_for(_building, _building.workers_full())
@@ -485,8 +490,7 @@ func _field_rows() -> Array[Dictionary]:
 				rain = Widgets.sentence(Widgets.rainfall(crop.rain()))
 			rows.append({"heading": "Weeds", "text": Widgets.sentence(Widgets.weeds(crop.care()))})
 			rows.append({"heading": "Rain", "text": rain})
-			if crop.soil < 100:
-				rows.append({"heading": "Ground", "text": "Wet, with marsh nearby"})
+			rows.append({"heading": "Ground", "text": Widgets.sentence(Widgets.soil(crop.soil))})
 			rows.append({"heading": "Harvest", "text": "About %s,\nwith the people here now" % (
 				Widgets.barrels(_sim.harvest_forecast(_building))
 			)})

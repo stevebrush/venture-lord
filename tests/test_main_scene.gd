@@ -465,8 +465,14 @@ func test_growing_corn() -> void:
 	sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": 6})
 	await _frames(2)
 	check(not window._drawback.text.contains("year"), "a warning in May: %s" % window._drawback.text)
-	check_eq(window._drawback.text.contains("Marsh"), _main._plan.building.damp > 0, "the warning about marsh")
-	check_eq(_main._selection._color, OverlayView.POOR if _main._plan.building.damp > 0 else OverlayView.GOOD, "the outline in May")
+	var is_good: bool = _main._plan.building.crop.soil >= B.GOOD_SOIL
+	check_eq(window._drawback.visible, not is_good, "the warning about the soil")
+	check_eq(_main._selection._color, OverlayView.GOOD if is_good else OverlayView.POOR, "the outline in May")
+	var rich := Vector2i(-1, -1)
+	for cell: Vector2i in sim.map.dark:
+		if sim.placement_problem(Defs.FIELD, cell) == "" and sim.plan_building(Defs.FIELD, cell).crop.soil >= B.GOOD_SOIL:
+			rich = cell
+	check_eq(_main._color_for(sim.plan_building(Defs.FIELD, rich)), OverlayView.GOOD, "the outline on dark earth")
 	await _click(_button("Start digging"))
 	var field: Building = sim.buildings.back()
 	check_eq(field.kind, Defs.FIELD, "what was started")

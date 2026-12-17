@@ -183,27 +183,35 @@ func test_field_harvest_depends_on_hoeing_and_rain() -> void:
 	check((came_to[1] - came_to[0]) * 2 > came_to[3] - came_to[2] + 6, "harvests %s" % [came_to])
 
 
-func test_field_beside_marsh() -> void:
+func test_field_soil() -> void:
 	var sim := _colony()
 	var dry := _field(sim, 5)
 	var wet := _field(sim, 5)
 	dry.crop.soil = 100
 	for field: Building in [dry, wet]:
 		_run_to(sim, field, Crop.State.GROWING, 12)
-	wet.crop.soil = B.MARSH_HARVEST
-	check(sim.harvest_forecast(wet) < sim.harvest_forecast(dry) * 0.7, "the forecast ignores the marsh")
+	wet.crop.soil = 60
+	check(sim.harvest_forecast(wet) < sim.harvest_forecast(dry) * 0.7, "the forecast ignores the soil")
 	_run_to(sim, dry, Crop.State.RIPE)
 	_run_to(sim, wet, Crop.State.RIPE, 5)
-	check(absf(wet.crop.size / float(dry.crop.size) - 0.6) < 0.06, "%d beside marsh, %d on dry ground" % [wet.crop.size, dry.crop.size])
+	check(absf(wet.crop.size / float(dry.crop.size) - 0.6) < 0.06, "%d on poor soil, %d on good" % [wet.crop.size, dry.crop.size])
 
-	# Every field knows how wet its ground is.
-	var found := {}
-	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(35, 35), Vector2i(40, 60))):
-		if sim.map.in_bounds(cell) and sim.placement_problem(Defs.FIELD, cell) == "":
-			var plan := sim.plan_building(Defs.FIELD, cell)
-			found[plan.damp > 0] = found.get(plan.damp > 0, 0) + 1
-			check_eq(plan.crop.soil < 100, plan.damp > 0, "soil at %s" % cell)
-	check(found.size() == 2, "places for a field, by whether they are damp: %s" % found)
+	# A field is as good as its ground, all taken together.
+	var best := {}
+	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE - 4, WorldMap.SIZE - 4)):
+		if sim.placement_problem(Defs.FIELD, cell) != "":
+			continue
+		var plan := sim.plan_building(Defs.FIELD, cell)
+		var kinds := {}
+		for spot in WorldMap.cells_in(plan.rect()):
+			kinds[sim.map.soil_at(spot)] = true
+		if kinds.size() == 1:
+			check_eq(plan.crop.soil, kinds.keys()[0], "soil at %s" % cell)
+			best[plan.crop.soil] = true
+		else:
+			check(plan.crop.soil > kinds.keys().min() and plan.crop.soil < kinds.keys().max(), "soil at %s" % cell)
+	check(best.has(B.SOIL_DARK) and best.has(B.SOIL_ORDINARY), "kinds of ground to farm: %s" % best)
+	check(B.SOIL_DARK > B.SOIL_ORDINARY and B.SOIL_ORDINARY > B.SOIL_MARSH, "which is best")
 
 
 func test_field_counts_the_rain() -> void:

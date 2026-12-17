@@ -42,7 +42,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const NOWHERE := Vector2i(-1, -1)
 
 ## Woodcutters go this much further for timber already lying about than for
@@ -1066,9 +1066,7 @@ func plan_building(kind: String, cell: Vector2i) -> Building:
 	building.kind = kind
 	building.cell = cell
 	var marsh := 0
-	# Corn only minds marsh that is right beside it.
-	var reach := 1 if building.is_field() else B.DAMP_REACH
-	for spot in WorldMap.cells_in(building.rect().grow(reach)):
+	for spot in WorldMap.cells_in(building.rect().grow(B.DAMP_REACH)):
 		if map.in_bounds(spot) and map.terrain_at(spot) == WorldMap.Terrain.MARSH:
 			marsh += 1
 	building.damp = mini(marsh, B.DAMPEST)
@@ -1076,7 +1074,10 @@ func plan_building(kind: String, cell: Vector2i) -> Building:
 		return map.in_bounds(spot) and map.terrain_at(spot) == WorldMap.Terrain.MARSH
 	)
 	if building.is_field():
-		building.crop.soil = 100 - (100 - B.MARSH_HARVEST) * building.damp / B.DAMPEST
+		var total := 0
+		for spot in WorldMap.cells_in(building.rect()):
+			total += map.soil_at(spot) if map.in_bounds(spot) else 0
+		building.crop.soil = total / building.rect().get_area()
 	if kind == Defs.WELL:
 		var inside := WorldMap.cells_in(building.rect()).filter(func(spot: Vector2i) -> bool: return map.hollows.has(spot))
 		building.sweet = inside.size() * 2 >= building.rect().get_area()
