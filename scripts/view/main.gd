@@ -85,7 +85,9 @@ func _ready() -> void:
 		_hud.build.hide()
 		set_tool(Hud.Tool.BUILD, kind)
 	)
-	_hud.building_opened.connect(open_building)
+	_hud.building_opened.connect(_go_to)
+	_hud.stores_toggled.connect(toggle_stores)
+	_hud.stores.closed.connect(toggle_stores)
 	_hud.window.build_pressed.connect(_build_plan)
 	_hud.window.closed.connect(close_window)
 	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
@@ -180,6 +182,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_people()
 			KEY_B:
 				toggle_build()
+			KEY_G:
+				toggle_stores()
 			KEY_E:
 				toggle_explore()
 			KEY_QUOTELEFT:
@@ -281,6 +285,8 @@ func _back_out() -> void:
 		put_tool_away()
 	elif _hud.window.is_choosing_workers():
 		_hud.window.close_workers()
+	elif _hud.stores.visible and not _hud.window.visible:
+		toggle_stores()
 	elif _hud.people.visible and not _hud.window.visible:
 		toggle_people()
 	else:
@@ -300,6 +306,19 @@ func open_building(id: int) -> void:
 	_hud.window.show_overview()
 	if id != 0:
 		_hud.window.show_building(sim, sim.building_by_id(id))
+
+
+func toggle_stores() -> void:
+	if not _hud.stores.visible and _hud.people.visible:
+		toggle_people()
+	_hud.stores.visible = not _hud.stores.visible
+
+
+## Opens the window for a building, with the building itself in sight beside it.
+func _go_to(id: int) -> void:
+	open_building(id)
+	if _plan == null:
+		_camera.position = _iso.to_world(sim.building_by_id(id).cell)
 
 
 func toggle_people() -> void:

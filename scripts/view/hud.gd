@@ -10,6 +10,7 @@ signal building_opened(id: int)
 signal rations_set(ration: B.Ration)
 signal people_toggled
 signal explore_toggled
+signal stores_toggled
 signal restarted
 
 enum Tool { LOOK, BUILD, MARK }
@@ -24,6 +25,7 @@ const OverviewMap := preload("res://scripts/view/overview_map.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
+const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -49,13 +51,12 @@ const RATIONS := {
 	B.Ration.SHORT: ["short", "Food lasts longer, and people grumble and slowly grow hungry"],
 	B.Ration.STARVATION: ["starvation", "Food lasts longest, but people lose heart and will die of it"],
 }
-const MAX_WORK_HEIGHT := 440.0
-const WORK_WIDTH := 236.0
 const SIDE_WIDTH := 230.0  ## Of each end of the bottom bar.
-const DEV_POSITION := Vector2(282, 62)  ## Beside the list of work.
+const DEV_POSITION := Vector2(12, 52)
 
 var window: BuildingWindow
 var build: BuildWindow
+var stores: StoresWindow
 var people: PeopleWindow
 var overview: OverviewMap
 var trade: TradeWindow
@@ -77,14 +78,11 @@ var _under_mouse: Label
 var _tools: HBoxContainer
 var _dev_button: Button
 
-var _work_scroll: ScrollContainer
-var _work_list: VBoxContainer
-var _work_rows: Dictionary[int, Dictionary] = {}  ## Building id to its controls.
-var _idle: Label
-
+var _stores_button: Button
 var _rations: Button
 var _ration := B.Ration.FULL
 var _people_button: Button
+var _wanting := 0  ## Places that need something from the player.
 var _explore_button: Button
 var _news: PanelContainer
 var _news_text: Label
@@ -104,12 +102,15 @@ func _ready() -> void:
 	root.theme = Widgets.make_theme()
 	add_child(root)
 	_make_top_bar(root)
-	_make_work_list(root)
 	_make_bottom_bar(root)
 	overview = OverviewMap.new()
 	root.add_child(overview)
 	people = PeopleWindow.new()
+	people.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
 	root.add_child(people)
+	stores = StoresWindow.new()
+	stores.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
+	root.add_child(stores)
 	window = BuildingWindow.new()
 	root.add_child(window)
 	build = BuildWindow.new()
@@ -157,7 +158,8 @@ func show_state(sim: Colony) -> void:
 	]
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
-	_show_work(sim)
+	stores.refresh(sim)
+	_stores_button.set_pressed_no_signal(stores.visible)
 	_show_meals(sim)
 	_show_exploring(sim)
 	_show_news(sim)
@@ -167,11 +169,18 @@ func show_state(sim: Colony) -> void:
 ## What people are given to eat, and how long the meals that are ready would last.
 func _show_meals(sim: Colony) -> void:
 	var hungry := sim.count_hungry()
-	_people_button.text = "People" if hungry == 0 else "People: %d hungry" % hungry
+	# Red when something needs seeing to, and then it opens on the list of jobs.
+	_wanting = sim.buildings.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each)).size()
+	_people_button.text = "People" if _wanting == 0 else "People (%d)" % _wanting
+	_people_button.tooltip_text = "Everyone, what they think and where they work (P)"
+	if _wanting > 0:
+		_people_button.tooltip_text += "\n%s" % ("1 place needs something" if _wanting == 1 else "%d places need something" % _wanting)
+	if hungry > 0:
+		_people_button.text = "People: %d hungry" % hungry
 	var morale := sim.average_morale()
 	_mood.text = Widgets.sentence(Widgets.mood(morale))
 	Widgets.fill_bar(_mood_bar, morale / 100.0, 0 if morale >= 55 else (1 if morale >= 30 else 2))
-	Widgets.tint(_people_button, Widgets.WAX if hungry > 0 else Widgets.INK)
+	Widgets.tint(_people_button, Widgets.WAX if hungry + _wanting > 0 else Widgets.INK)
 	_ration = sim.ration
 	var days := sim.days_of_meals()
 	var cooks := sim.buildings.any(func(each: Building) -> bool: return each.job() == Defs.Job.COOK)
@@ -290,6 +299,9 @@ func toggle_people(sim: Colony) -> void:
 	if people.visible:
 		people.hide()
 	else:
+		stores.hide()
+		if _wanting > 0:
+			people.show_jobs()
 		people.open(sim)
 	_people_button.set_pressed_no_signal(people.visible)
 
@@ -336,54 +348,6 @@ func _show_hint(text: String, color: Color) -> void:
 	Widgets.tint(_hint, color)
 
 
-# --- The list of work --------------------------------------------------------
-
-
-func _show_work(sim: Colony) -> void:
-	var listed: Dictionary[int, bool] = {}
-	for building in sim.buildings:
-		var people := sim.workers_at(building.id).size()
-		if people == 0 and not sim.needs_people(building):
-			continue
-		listed[building.id] = true
-		if not _work_rows.has(building.id):
-			_work_rows[building.id] = _add_work_row(building.id)
-		var row := _work_rows[building.id]
-		row["title"].text = building.title()
-		row["people"].text = Widgets.people(people)
-		row["note"].text = Widgets.site_line(sim, building).trim_prefix(building.title() + ": ")
-		var color := Widgets.WAX if Widgets.is_wanting(sim, building) else Widgets.INK_FADED
-		Widgets.tint(row["note"], color)
-	for id: int in _work_rows.keys():
-		if not listed.has(id):
-			_work_rows[id]["row"].queue_free()
-			_work_list.remove_child(_work_rows[id]["row"])
-			_work_rows.erase(id)
-	_work_scroll.visible = not listed.is_empty()
-	_work_scroll.custom_minimum_size.y = minf(
-		_work_list.get_combined_minimum_size().y, MAX_WORK_HEIGHT
-	)
-	_idle.text = "%s idle" % Widgets.people(sim.idle_count())
-
-
-func _add_work_row(id: int) -> Dictionary:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 1)
-	_work_list.add_child(column)
-	var line := HBoxContainer.new()
-	column.add_child(line)
-	var title := Widgets.button("")
-	title.custom_minimum_size.x = 136
-	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.pressed.connect(func() -> void: building_opened.emit(id))
-	line.add_child(title)
-	var people := Widgets.label()
-	line.add_child(people)
-	var note := Widgets.small()
-	column.add_child(note)
-	return {"row": column, "title": title, "people": people, "note": note}
-
-
 # --- Making the panels -------------------------------------------------------
 
 
@@ -404,6 +368,8 @@ func _make_top_bar(root: Control) -> void:
 	_build_button = _add_tool("Build", func() -> void: build_toggled.emit())
 	_build_button.tooltip_text = "See what can be built (B)"
 	_people_button = _add_tool("People", func() -> void: people_toggled.emit())
+	_stores_button = _add_tool("Stores", func() -> void: stores_toggled.emit())
+	_stores_button.tooltip_text = "Goods, and everything that is built (G)"
 	_explore_button = _add_tool("Explore", func() -> void: explore_toggled.emit())
 	_rations = Widgets.button("")
 	_rations.pressed.connect(func() -> void:
@@ -424,24 +390,6 @@ func _add_tool(text: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	_tools.add_child(button)
 	return button
-
-
-func _make_work_list(root: Control) -> void:
-	var panel := PanelContainer.new()
-	panel.position = Vector2(12, 62)
-	root.add_child(panel)
-	var column := VBoxContainer.new()
-	column.custom_minimum_size.x = WORK_WIDTH
-	panel.add_child(column)
-	_idle = Widgets.title()
-	column.add_child(_idle)
-	_work_scroll = ScrollContainer.new()
-	_work_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(_work_scroll)
-	_work_list = VBoxContainer.new()
-	_work_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_work_list.add_theme_constant_override("separation", 8)
-	_work_scroll.add_child(_work_list)
 
 
 ## The colony's mood, what is going on under the mouse, and the date.

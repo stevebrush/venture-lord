@@ -1,0 +1,121 @@
+extends "res://scripts/view/float_window.gd"
+## What the colony has: its goods, and everything it has built. Click a building
+## to go to it.
+
+signal building_chosen(id: int)
+
+enum Tab { GOODS, BUILDINGS }
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const RowGrid := preload("res://scripts/view/row_grid.gd")
+
+const TABS := {Tab.GOODS: "Goods", Tab.BUILDINGS: "Buildings"}
+const WIDTH := 480.0
+const HEIGHT := 300.0
+
+var buildings: Dictionary[int, Dictionary] = {}  ## Building id to its row.
+
+var _tab := Tab.GOODS
+var _tabs: Dictionary[int, Button] = {}
+var _goods: RowGrid
+var _scroll: ScrollContainer
+var _list: VBoxContainer
+
+
+func _init() -> void:
+	super(false, Vector2(SIDE, TOP))
+	_title.text = "Stores"
+	var line := HBoxContainer.new()
+	body.add_child(line)
+	for tab: int in TABS:
+		var button := Widgets.button(TABS[tab], true)
+		button.pressed.connect(func() -> void: _tab = tab as Tab)
+		line.add_child(button)
+		_tabs[tab] = button
+	_goods = RowGrid.new()
+	_goods.custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	body.add_child(_goods)
+	_scroll = ScrollContainer.new()
+	_scroll.custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(_scroll)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 1)
+	_scroll.add_child(_list)
+
+
+func refresh(sim: Colony) -> void:
+	if not visible:
+		return
+	stay_on_screen()
+	for tab in _tabs:
+		_tabs[tab].set_pressed_no_signal(tab == _tab)
+	_goods.visible = _tab == Tab.GOODS
+	_scroll.visible = _tab == Tab.BUILDINGS
+	if _tab == Tab.GOODS:
+		_goods.show_rows(_goods_rows(sim))
+	else:
+		_show_buildings(sim)
+
+
+func _goods_rows(sim: Colony) -> Array[Dictionary]:
+	var spare := maxi(0, sim.lumber_to_spare())
+	var set_aside := 0
+	for site in sim.buildings:
+		set_aside += 0 if site.done else site.timber_missing()
+	var lumber := "%d loads to spare" % spare
+	if set_aside > 0:
+		lumber += "\n%d more set aside for building" % set_aside
+	var food := "%s, enough for %s" % [
+		Widgets.barrels(sim.total_food()), Widgets.days(int(sim.days_of_food()))
+	]
+	var beach := sim.buildings[0].food()
+	if beach > 0:
+		food += "\n%s spoiling at the landing place" % Widgets.barrels(beach)
+	var rows: Array[Dictionary] = [
+		{"heading": "Lumber", "text": lumber},
+		{"heading": "Food", "text": food},
+	]
+	var corn := sim.total_stored(B.Good.CORN)
+	if corn > 0:
+		rows.append({"heading": "Corn", "text": "%s of the food is corn" % Widgets.barrels(corn)})
+	rows.append({"heading": "Meals", "text": "%d cooked and ready" % sim.meals_ready()})
+	var seed := sim.total_stored(B.Good.SEED)
+	if seed > 0 or sim.seed_bought > 0:
+		rows.append({"heading": "Seed corn", "text": "%s\nPlant from %s to %s" % [
+			Widgets.barrels(seed), Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY)
+		]})
+	rows.append({"heading": "Axes", "text": "%d, of which %d free\nOne for each person at a lumber camp" % [
+		sim.axes, sim.axes_free()
+	]})
+	rows.append({"heading": "Copper", "text": "%d pieces" % sim.copper})
+	return rows
+
+
+func _show_buildings(sim: Colony) -> void:
+	for id: int in buildings.keys():
+		if sim.building_by_id(id) == null:
+			buildings[id]["button"].queue_free()
+			buildings.erase(id)
+	for building in sim.buildings:
+		if not buildings.has(building.id):
+			buildings[building.id] = Widgets.place_row(_list, func() -> void: building_chosen.emit(building.id))
+		Widgets.fill_place_row(buildings[building.id], sim, building, _state(sim, building))
+
+
+## How a place is getting on, with something to say even if nobody works there.
+func _state(sim: Colony, building: Building) -> String:
+	if building.done and building.kind == Defs.STOREHOUSE:
+		return "%d of %d barrels" % [building.food(), building.def()["food_capacity"]]
+	if building.done and building.kind == Defs.COTTAGE:
+		var living := sim.settlers.filter(func(each: Object) -> bool: return each.home == building.id).size()
+		return "%d of %d living here" % [living, building.def()["homes"]]
+	var doing := Widgets.doing(sim, building)
+	if doing == "" and building.kind == Defs.LANDING:
+		return "%d barrels of food" % building.food()
+	return doing if building.done else "%s, %d%% done" % [doing, int(building.progress() * 100.0)]

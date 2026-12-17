@@ -693,6 +693,68 @@ func _shows_button(text: String) -> bool:
 	return false
 
 
+func test_stores_and_jobs() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var hud := _main._hud
+	var screen := root.get_visible_rect()
+	_stock_up(sim)
+
+	# Nothing needs the player yet, so the list of people opens on everyone.
+	check_eq(hud._people_button.text, "People", "the People button")
+	await _click(_button("People"))
+	check(not hud.people._is_grouped() and hud.people._jobs.is_empty(), "it opened on jobs")
+	await _click(_button("Jobs"))
+	check(hud.people._nobody.visible, "someone has a job already")
+
+	# Stores takes its place, and counts what there is.
+	await _click(_button("Stores"))
+	await _frames(2)
+	check(hud.stores.visible and not hud.people.visible, "the two windows are on top of each other")
+	check(screen.encloses(hud.stores.get_global_rect()), "the stores run off the screen")
+	var goods := ""
+	for label: Label in hud.stores._goods.find_children("*", "Label", true, false):
+		goods += label.text + "\n"
+	for wanted: String in ["Lumber", "Food", "Axes", "Copper", "60 pieces"]:
+		check(goods.contains(wanted), "the goods don't mention '%s'" % wanted)
+	check(not goods.contains("Seed corn"), "seed corn is given away")
+
+	# A camp with nobody left to work it is on both lists, and the button says so.
+	var plan := _free_spot(Defs.COOK_FIRE)
+	var trees: Array[Vector2i] = []
+	sim.apply_command({"type": "place_building", "kind": Defs.COOK_FIRE, "cell": plan, "workers": sim.suggest_workers(sim.plan_building(Defs.COOK_FIRE, plan)), "trees": trees})
+	var fire := sim.buildings.back() as Building
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	for id in sim.workers_at(fire.id):
+		sim.settler_by_id(id).site = 0
+	await _frames(2)
+	check_eq(hud._people_button.text, "People (1)", "the People button")
+	await _click(_button("Buildings"))
+	await _frames(2)
+	check_eq(hud.stores.buildings.size(), sim.buildings.size(), "buildings listed")
+	_main._camera.position = Vector2.ZERO
+	await _click(_middle(hud.stores.buildings[fire.id]["button"]))
+	await _frames(2)
+	check_eq(_main._selected, fire.id, "what clicking a building opened")
+	check(_main._camera.position.distance_to(_main._iso.to_world(fire.cell)) < 1.0, "it didn't go to the building")
+	check(hud.window.visible and not hud.window.get_global_rect().intersects(hud.stores.get_global_rect()), "its window covers the list")
+
+	# People now opens on the job that needs someone.
+	await _click(_button("People (1)"))
+	await _frames(2)
+	check(not hud.stores.visible, "the stores are still open")
+	check(hud.people._jobs.has(fire.id), "the fire isn't among the jobs")
+	check_eq(hud.people._jobs[fire.id]["state"].text, "Needs people", "what the fire needs")
+	await _click(_middle(hud.people._jobs[fire.id]["button"]))
+	check_eq(_main._selected, fire.id, "what clicking a job opened")
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_the_overview_map() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1

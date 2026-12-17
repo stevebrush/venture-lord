@@ -534,6 +534,42 @@ static func _stroke(pen: Pen, points: Array[Vector2], color: Color) -> void:
 			pen.line(points[i - 1], points[i], 2.8, color)
 
 
+## A row for one place in the colony: its name, how it is getting on and how many
+## people are there. Fill it with fill_place_row().
+static func place_row(list: Container, action: Callable) -> Dictionary:
+	var row := button("")
+	row.theme_type_variation = "RowButton"
+	row.custom_minimum_size.y = 28.0
+	row.pressed.connect(action)
+	list.add_child(row)
+	var line := HBoxContainer.new()
+	line.set_anchors_preset(Control.PRESET_FULL_RECT)
+	line.offset_left = 8
+	line.offset_right = -8
+	line.add_theme_constant_override("separation", 10)
+	row.add_child(line)
+	var name_label := label()
+	name_label.custom_minimum_size.x = 140
+	var state := label()
+	state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	state.clip_text = true
+	var count := label()
+	tint(count, INK_FADED)
+	for part: Label in [name_label, state, count]:
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(part)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return {"button": row, "name": name_label, "state": state, "count": count}
+
+
+static func fill_place_row(row: Dictionary, sim: Colony, place: Building, state: String) -> void:
+	row["name"].text = place.title()
+	row["state"].text = sentence(state)
+	tint(row["state"], WAX if is_wanting(sim, place) else INK_FADED)
+	var there := sim.workers_at(place.id).size()
+	row["count"].text = people(there) if there > 0 or place.takes_workers() else ""
+
+
 static func tint(control: Control, color: Color) -> void:
 	control.add_theme_color_override("font_color", color)
 

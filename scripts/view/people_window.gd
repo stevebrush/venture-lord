@@ -3,10 +3,13 @@ extends "res://scripts/view/float_window.gd"
 ## are faring. Click someone to find them on the map.
 
 signal person_chosen(id: int)
+## The player wants to see a place where people work.
+signal building_chosen(id: int)
 
-enum Filter { EVERYONE, IDLE, WORKING, HUNGRY, THOUGHTS, DEAD }
+enum Filter { EVERYONE, IDLE, WORKING, HUNGRY, THOUGHTS, JOBS, DEAD }
 enum Order { NAME, TRADE, DOING, FOOD, MORALE }
 
+const Building := preload("res://scripts/sim/building.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -14,7 +17,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 
 const FILTERS := {
 	Filter.EVERYONE: "Everyone", Filter.IDLE: "Idle", Filter.WORKING: "Working",
-	Filter.HUNGRY: "Hungry", Filter.THOUGHTS: "Thoughts", Filter.DEAD: "Died",
+	Filter.HUNGRY: "Hungry", Filter.THOUGHTS: "Thoughts", Filter.JOBS: "Jobs", Filter.DEAD: "Died",
 }
 const COLUMNS := {
 	Order.NAME: ["Name", 168.0], Order.TRADE: ["Trade", 84.0], Order.DOING: ["Doing", 218.0],
@@ -32,6 +35,7 @@ var chosen := -1  ## The id of whoever is pointed out on the map, or -1.
 
 var _sim: Colony
 var _filter := Filter.EVERYONE
+var _jobs: Dictionary[int, Dictionary] = {}  ## Building id to its row.
 var _thought := ""  ## Only those who have this one, or "" for a list of them all.
 var _order := Order.NAME
 var _summary: Label
@@ -134,9 +138,27 @@ func _who() -> String:
 		if _passes(settler):
 			ids.append(settler.id)
 	var groups: Array = []
-	if _is_grouped():
+	if _filter == Filter.JOBS:
+		groups = places_with_work(_sim).map(func(each: Building) -> int: return each.id)
+	elif _is_grouped():
 		groups = [Widgets.all_complaints(_sim), Widgets.all_pleasures(_sim)]
 	return "%s %d %d %s" % [groups, _filter, _sim.dead.size() if _filter == Filter.DEAD else 0, ids]
+
+
+func show_jobs() -> void:
+	_filter = Filter.JOBS
+
+
+## Everywhere that has people or wants some, those with something wrong first.
+static func places_with_work(sim: Colony) -> Array[Building]:
+	var found := sim.buildings.filter(func(each: Building) -> bool:
+		return sim.needs_people(each) or not sim.workers_at(each.id).is_empty()
+	)
+	var wanting := found.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each))
+	for place: Building in found:
+		if not wanting.has(place):
+			wanting.append(place)
+	return wanting
 
 
 ## Whether the list is of thoughts and not of people.
@@ -154,7 +176,7 @@ func _passes(settler: Settler) -> bool:
 			return settler.hunger_state() != Settler.Hunger.FED
 		Filter.THOUGHTS:
 			return _thought != "" and Widgets.thoughts(_sim, settler).has(_thought)
-		Filter.DEAD:
+		Filter.JOBS, Filter.DEAD:
 			return false
 	return true
 
@@ -167,7 +189,11 @@ func _make_rows() -> void:
 		_order_buttons[column].set_pressed_no_signal(column == _order)
 	Widgets.clear(_list)
 	_rows.clear()
-	if _filter == Filter.DEAD:
+	_jobs.clear()
+	if _filter == Filter.JOBS:
+		for place in places_with_work(_sim):
+			_jobs[place.id] = Widgets.place_row(_list, func() -> void: building_chosen.emit(place.id))
+	elif _filter == Filter.DEAD:
 		for who in _sim.dead:
 			_list.add_child(Widgets.label("%s died on %s" % [who["name"], Calendar.text(who["day"])]))
 	elif _is_grouped():
@@ -193,6 +219,8 @@ func _make_rows() -> void:
 			_rows[entry[2]] = _add_row(entry[2])
 	_nobody.visible = _list.get_child_count() == 0
 	_nobody.text = "Nobody has much to say." if _is_grouped() else "Nobody."
+	if _filter == Filter.JOBS:
+		_nobody.text = "Nobody has a job yet."
 	_fill_rows()
 
 
@@ -267,10 +295,17 @@ func _fill_rows() -> void:
 	]
 	if away > 0:
 		_summary.text += " %d more away exploring." % away
-	var who := _sim.settler_by_id(chosen)
-	_headings.modulate.a = 0.0 if _is_grouped() else 1.0  # Keeps its room.
+	var is_people := not _is_grouped() and _filter not in [Filter.JOBS, Filter.DEAD]
+	var who := _sim.settler_by_id(chosen) if is_people else null
+	_headings.modulate.a = 1.0 if is_people else 0.0  # Keeps its room.
 	_chosen_line.text = "Click someone to find them on the map."
-	if _is_grouped():
+	for id in _jobs:
+		var place := _sim.building_by_id(id)
+		if place != null:
+			Widgets.fill_place_row(_jobs[id], _sim, place, Widgets.site_line(_sim, place).trim_prefix(place.title() + ": "))
+	if _filter == Filter.JOBS:
+		_chosen_line.text = "Whatever needs something comes first. Click one to go there."
+	elif _is_grouped():
 		_chosen_line.text = "Complaints come first, the worst for morale at the top. Click one to see who says it."
 	_mood.text = ""
 	if who != null:

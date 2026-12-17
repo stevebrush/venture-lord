@@ -229,8 +229,8 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 - **The clock stops only when the player is committing to something:** placing a building, choosing people, trading, or reading a report. Otherwise it runs on while windows are open.
 
 **Building it, in three steps:**
-1. **(Done.)** The two bars and the Build window. News still pops up just above the bottom bar, since it can run to several lines. Rations stay on the top bar until there is a desk, and the list of work stays on the map until there is a Jobs tab.
-2. Stores, and the Jobs tab.
+1. **(Done.)** The two bars and the Build window. News still pops up just above the bottom bar, since it can run to several lines. Rations stay on the top bar until there is a desk.
+2. **(Done.)** Stores, and the Jobs tab. People opens on Jobs when a place needs something.
 3. The desk, the tabs in Explore, and saving.
 
 ## Technical Direction
