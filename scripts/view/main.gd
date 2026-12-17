@@ -503,6 +503,10 @@ func _build_plan() -> void:
 
 func _on_workers_finished(workers: Array[int], chosen: bool) -> void:
 	if not chosen:
+		# Nobody was sent to empty it after all, so it stays in use.
+		var store := sim.building_by_id(_selected)
+		if _plan == null and store != null and store.emptying and sim.workers_at(store.id).is_empty():
+			command({"type": "empty_store", "id": store.id, "on": false})
 		return
 	if _plan != null:
 		_plan.workers = workers

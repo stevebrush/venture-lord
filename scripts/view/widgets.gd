@@ -62,9 +62,13 @@ static func _doing(sim: Colony, site: Building) -> String:
 			if site.amount(B.Good.SEED) >= B.SEED_PER_FIELD:
 				return "seeded, and waiting until %s" % Calendar.day_text(B.PLANT_FROM)
 			return "has no seed for next year"
+		if site.emptying:
+			return "empty, and not in use"
 		if site.kind == Defs.WELL:
 			return "the water is %s" % WATERS[sim.well_water(site)]
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
+	if site.emptying:
+		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d barrels to move out" % sim.barrels_inside(site)
 	if site.job() == Defs.Job.MOVE:
 		if sim.workers_at(site.id).is_empty():
 			return "%d barrels to move" % sim.barrels_to_move()

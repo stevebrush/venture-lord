@@ -26,6 +26,7 @@ var foul := 0  ## How bad the water at a kitchen is: the Balance.Water of each m
 var taint := 0  ## The same for the meals that are ready, as a hundred times the average.
 var boggy := false  ## Whether any of it stands on marsh.
 var choosing_seed := false  ## Whether the player is to say how much of a harvest to plant.
+var emptying := false  ## A storehouse that people are to take everything out of.
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 
@@ -41,6 +42,8 @@ func title() -> String:
 
 ## What people do here now that it is built, or NONE before then.
 func job() -> Defs.Job:
+	if emptying:
+		return Defs.Job.MOVE
 	return def()["job"] if done else Defs.Job.NONE
 
 
@@ -99,17 +102,22 @@ func takes_workers() -> bool:
 
 ## Everyone it takes.
 func workers_full() -> int:
-	return def()["workers"]
+	return _crew()["workers"]
 
 
 ## Whether the player decides how many go, and not only who.
 func crew_varies() -> bool:
-	return def().has("workers_fewest")
+	return _crew().has("workers_fewest")
 
 
 ## The fewest people it can be started with.
 func workers_fewest() -> int:
-	return def().get("workers_fewest", workers_full())
+	return _crew().get("workers_fewest", workers_full())
+
+
+## Emptying a storehouse takes the same people as emptying the landing place.
+func _crew() -> Dictionary:
+	return Defs.DEFS[Defs.LANDING] if emptying else def()
 
 
 func keeps(good: int) -> bool:
@@ -184,6 +192,7 @@ func to_dict() -> Dictionary:
 		"taint": taint,
 		"boggy": boggy,
 		"choosing_seed": choosing_seed,
+		"emptying": emptying,
 		"sweet": sweet,
 		"crop": crop.to_dict(),
 	}
@@ -208,6 +217,7 @@ func from_dict(data: Dictionary) -> void:
 	taint = int(data["taint"])
 	boggy = data["boggy"]
 	choosing_seed = data["choosing_seed"]
+	emptying = data["emptying"]
 	sweet = data["sweet"]
 	crop.from_dict(data["crop"])
 	stock.clear()

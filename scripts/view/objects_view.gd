@@ -267,6 +267,11 @@ func _show_buildings(sim: Colony) -> void:
 	_drop_missing(_seed_badges, choosing)
 	_drop_missing(_site_timber, with_timber)
 	_drop_missing(_buildings, present)
+	for id: int in _corn.keys():
+		if not present.has(id):
+			for sprite: Sprite2D in _corn[id]:
+				sprite.queue_free()
+			_corn.erase(id)
 	_drop_missing(_plots, present)
 
 

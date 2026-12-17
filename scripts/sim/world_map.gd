@@ -253,6 +253,15 @@ func block(rect: Rect2i) -> void:
 	_region = _label_regions()
 
 
+## Opens ground up again once what stood on it is gone.
+func unblock(rect: Rect2i) -> void:
+	for cell in cells_in(rect):
+		solid.erase(cell)
+		_astar.set_point_solid(cell, not is_walkable(cell))
+		_astar.set_point_weight_scale(cell, move_cost(cell))
+	_region = _label_regions()
+
+
 func reachable(from: Vector2i, to: Vector2i) -> bool:
 	var region := _region[_index(from)]
 	return region != CUT_OFF and region == _region[_index(to)]

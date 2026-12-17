@@ -369,6 +369,63 @@ func test_wells_and_the_sick() -> void:
 	await _frames(2)
 
 
+func test_taking_buildings_down() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	_stock_up(sim)
+	sim.apply_command({"type": "dev_needs", "on": false})
+	var window := _main._hud.window
+	_main.open_building(sim.buildings[0].id)
+	await _frames(2)
+	check(not _shows_button("Dismantle"), "the landing place can be dismantled")
+	await _plan_at(Defs.STOREHOUSE)
+	check(not _shows_button("Dismantle"), "a plan can be dismantled")
+	await _click(_button("Start building"))
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	var store: Building = sim.buildings.back()
+	store.add(B.Good.FOOD, 20)
+	_main._go_to(store.id)
+	await _frames(2)
+	check(_button_named("Dismantle").disabled, "a storehouse with food in it can be dismantled")
+
+	# Backing out of choosing people leaves it in use.
+	await _click(_button("Move everything out"))
+	check(store.emptying and window.is_choosing_workers(), "it didn't ask who should go")
+	await _click(_button("Back"))
+	check(not store.emptying, "it is out of use though nobody was sent")
+	await _click(_button("Move everything out"))
+	await _click(_button("Use 10 people"))
+	await _frames(2)
+	check(window._status.text.begins_with("Moving everything out"), "the window says '%s'" % window._status.text)
+	_main.skip_days(12)
+	await _frames(2)
+	check_eq(sim.barrels_inside(store), 0, "barrels left inside")
+	check(_shows_button("Use it again"), "it can't be taken back into use")
+
+	# It asks first, and says what it will cost.
+	await _click(_button("Dismantle"))
+	await _frames(2)
+	check(window._question_text.text.contains("20 of its 40 lumber"), "it asks '%s'" % window._question_text.text)
+	check(window._question_text.text.contains("only storehouse"), "it asks '%s'" % window._question_text.text)
+	check(root.get_visible_rect().encloses(window.get_global_rect()), "the window runs off the screen")
+	await _click(_button("Keep it"))
+	await _frames(2)
+	check(sim.building_by_id(store.id) != null and not _shows_button("Take it down"), "keeping it didn't work")
+	await _click(_button("Dismantle"))
+	await _frames(2)
+	await _click(_button("Take it down"))
+	await _frames(3)
+	check(sim.building_by_id(store.id) == null, "the storehouse is still there")
+	check(not window.visible and _main._selected == 0, "its window is still open")
+	check(not _main._objects._buildings.has(store.id), "it is still drawn")
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_trading_with_the_neighbors() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1

@@ -42,7 +42,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 7
+const SAVE_VERSION := 8
 const NOWHERE := Vector2i(-1, -1)
 
 ## Woodcutters go this much further for timber already lying about than for
@@ -341,6 +341,8 @@ func stage(building: Building) -> Stage:
 			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.TRADE:
 				return Stage.TEND
 			Defs.Job.MOVE:
+				if building.emptying:
+					return Stage.MOVE if barrels_inside(building) > 0 else Stage.DONE
 				return Stage.MOVE if barrels_to_move() >= B.LOAD[B.Good.FOOD] else Stage.DONE
 			Defs.Job.FARM:
 				var busy := building.crop.state != Crop.State.NONE or building.food() > 0
@@ -348,6 +350,11 @@ func stage(building: Building) -> Stage:
 				return Stage.TEND if busy or can_plant() else Stage.DONE
 		return Stage.DONE
 	return Stage.WORK if building.work < building.work_allowed() else Stage.TIMBER
+
+
+## Everything in a storehouse, seed corn included.
+func barrels_inside(store: Building) -> int:
+	return store.food() + store.amount(B.Good.SEED)
 
 
 ## Barrels at the landing place that there is room for in a storehouse.
@@ -1178,7 +1185,10 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ## the reason it didn't. Commands:
 ##   {"type": "place_building", "kind": String, "cell": Vector2i,
 ##       "workers": Array[int], "trees": Array[Vector2i]}  trees are for a camp
-##   {"type": "cancel_building", "id": int}
+##   {"type": "cancel_building", "id": int}  one that isn't finished
+##   {"type": "empty_store", "id": int, "on": bool}  stops using a storehouse, so that
+##       people sent there carry everything out of it, or takes it back into use
+##   {"type": "dismantle", "id": int}  one that is finished
 ##   {"type": "send_workers", "id": int, "workers": Array[int]}  everyone there,
 ##       out of those who are there already and the idle
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
@@ -1219,6 +1229,10 @@ func apply_command(command: Dictionary) -> String:
 			)
 		"cancel_building":
 			return _cancel_building(command["id"])
+		"empty_store":
+			return _empty_store(command["id"], command["on"])
+		"dismantle":
+			return _dismantle(command["id"])
 		"send_workers":
 			return _send_workers(command["id"], command["workers"])
 		"free_people":
@@ -1330,6 +1344,69 @@ func _cancel_building(id: int) -> String:
 	return ""
 
 
+func _empty_store(id: int, on: bool) -> String:
+	var store := building_by_id(id)
+	if store == null or not store.done or store.kind != Defs.STOREHOUSE:
+		return "Only storehouses can be emptied."
+	if not on:
+		_release(store)
+	store.emptying = on
+	revision += 1
+	return ""
+
+
+## Why a building can't be taken down now, or "" if it can.
+func dismantle_problem(building: Building) -> String:
+	if building.kind == Defs.LANDING:
+		return "The ships need somewhere to land."
+	if not building.done:
+		return "It isn't finished. Abandon it instead."
+	if building.kind == Defs.STOREHOUSE and barrels_inside(building) > 0:
+		return "Move everything out first."
+	if building.kind == Defs.TRADING_POST and neighbors.is_about():
+		return "Not while the neighbors are about."
+	return ""
+
+
+## Lumber that comes of taking a building down.
+func lumber_back(building: Building) -> int:
+	return int(building.def()["timber"]) * B.DISMANTLE_RETURNS / 100
+
+
+## Takes down a building there and then. What it gives back, and any goods in it,
+## are left where it stood.
+func _dismantle(id: int) -> String:
+	var building := building_by_id(id)
+	if building == null:
+		return "There's nothing there."
+	var problem := dismantle_problem(building)
+	if problem != "":
+		return problem
+	buildings.erase(building)
+	if not building.is_open():
+		map.unblock(building.rect())
+	_shores.clear()  # There may be a shorter way to the water now.
+	for cell: Vector2i in map.marked.keys():
+		if map.marked[cell] == id:
+			map.marked.erase(cell)
+	var left := building.stock.duplicate()
+	left[B.Good.TIMBER] = left.get(B.Good.TIMBER, 0) + lumber_back(building)
+	var spots := WorldMap.cells_in(building.rect())
+	var next := 0
+	for good: int in left:
+		if left[good] > 0 and good != B.Good.WATER:
+			_add_pile(spots[next % spots.size()], good, left[good])
+			next += 1
+	for settler in settlers:
+		if settler.is_busy() and id in [settler.to_id, settler.from_id]:
+			_give_up(settler)
+		if settler.home == id:
+			settler.home = 0
+	_release(building)
+	revision += 1
+	return ""
+
+
 ## Sets exactly who is at a building.
 func _send_workers(id: int, workers: Array[int]) -> String:
 	var building := building_by_id(id)
@@ -1337,7 +1414,7 @@ func _send_workers(id: int, workers: Array[int]) -> String:
 		return "There's no work to do there."
 	if not workers.is_empty():
 		var problem := workers_problem(building, workers)
-		if problem == "" and building.job() == Defs.Job.MOVE and barrels_to_move() == 0:
+		if problem == "" and building.job() == Defs.Job.MOVE and stage(building) == Stage.DONE and (building.emptying or barrels_to_move() == 0):
 			problem = "There's nothing to move, or no storehouse with room for it."
 		if problem == "" and building.job() == Defs.Job.FARM and stage(building) == Stage.DONE:
 			problem = "There's nothing to do here until %s." % Calendar.day_text(B.PLANT_FROM)
@@ -2645,21 +2722,29 @@ func _fetch_timber(settler: Settler, claims: Claims, to: Building, wanted: int) 
 	)
 
 
-## Takes barrels from the landing place to the closest storehouse with room. Once
-## there are none left that someone isn't already seeing to, they are done.
+## Takes barrels from the landing place, or from a storehouse that is being emptied,
+## to the closest storehouse with room. What there is no room for goes from a
+## storehouse to the landing place. Once there are none left that someone isn't
+## already seeing to, they are done.
 func _find_moving_work(settler: Settler, claims: Claims, from: Building) -> bool:
 	var good := B.Good.FOOD
 	var count := 0
-	for each in B.FOODS:
+	var goods := B.FOODS.duplicate()
+	if from.emptying:
+		goods.append(B.Good.SEED)
+	for each: B.Good in goods:
 		if count <= 0:
 			good = each
 			count = from.amount(each) - int(claims.stock.get(Vector2i(from.id, each), 0))
-	var store := _closest_storehouse(from, claims, 1)
+	var store := _closest_storehouse(from, claims, 0 if good == B.Good.SEED else 1)
+	if store == null and from.emptying:
+		store = buildings[0]
 	if count <= 0 or store == null:
 		_send_home(settler)
 		return false
-	var room := store.food_room() - _food_coming(store, claims)
-	return _start_haul(settler, good, mini(count, room), from.cell, from.id, store.id)
+	if good != B.Good.SEED:
+		count = mini(count, store.food_room() - _food_coming(store, claims))
+	return _start_haul(settler, good, count, from.cell, from.id, store.id)
 
 
 ## Sends someone to fetch up to `count`, or as much as one person can carry.

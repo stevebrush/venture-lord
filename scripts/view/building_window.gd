@@ -53,6 +53,10 @@ var _build: Button
 var _cancel: Button
 var _stop: Button
 var _free: Button
+var _dismantle: Button
+var _question: VBoxContainer  ## Whether to take it down, in place of the buttons.
+var _question_text: Label
+var _asking := false
 var _note: Label
 var _roster: Roster
 
@@ -114,6 +118,9 @@ func refresh(marking: bool) -> void:
 	_note.visible = _plan != null
 	_progress.visible = _plan == null and not _building.done
 	if _plan != null:
+		_question.visible = false
+		_actions.visible = true
+		_dismantle.visible = false
 		_show_plan_state()
 	else:
 		_show_building_state()
@@ -124,6 +131,7 @@ func _show(sim: Colony, building: Building, plan: Plan) -> void:
 	_sim = sim
 	_building = building
 	_plan = plan
+	_asking = false
 	show_overview()
 
 
@@ -383,6 +391,15 @@ func _show_building_state() -> void:
 	_rows.show_rows(_finished_rows() if _building.done else _site_rows())
 	_stop.visible = not _building.done
 	_free.visible = not _sim.workers_at(_building.id).is_empty()
+	var why_not := _sim.dismantle_problem(_building)
+	_dismantle.visible = _building.done and _building.kind != Defs.LANDING
+	_dismantle.disabled = why_not != ""
+	_dismantle.tooltip_text = why_not
+	_asking = _asking and why_not == ""
+	_question.visible = _asking
+	_actions.visible = not _asking
+	if _asking:
+		_question_text.text = _dismantling_text()
 
 
 func _site_rows() -> Array[Dictionary]:
@@ -410,7 +427,9 @@ func _site_rows() -> Array[Dictionary]:
 func _finished_rows() -> Array[Dictionary]:
 	var def := _building.def()
 	var rows: Array[Dictionary] = []
-	if _building.job() == Defs.Job.MOVE:
+	if _building.emptying:
+		rows.append(_emptying_row())
+	elif _building.job() == Defs.Job.MOVE:
 		rows.append(_moving_row())
 	elif _building.takes_workers():
 		rows.append(_workers_row())
@@ -456,7 +475,11 @@ func _finished_rows() -> Array[Dictionary]:
 				var waiting := _sim.buildings[0].food()
 				if _building.job() == Defs.Job.NONE and waiting > 0:
 					food += "\n%s more at the landing place" % Widgets.barrels(waiting)
-				rows.append({"heading": "Provisions", "text": food})
+				var stores := {"heading": "Provisions", "text": food}
+				if _building.kind == Defs.STOREHOUSE and not _building.emptying and _sim.barrels_inside(_building) > 0:
+					stores["button"] = "Move everything out"
+					stores["action"] = _start_emptying
+				rows.append(stores)
 				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
 				if _building.amount(B.Good.SEED) > 0:
 					rows.append({"heading": "Seed corn", "text": "%s\nPlant from %s to %s" % [
@@ -559,6 +582,51 @@ func _next_visit() -> String:
 	if days > B.DAYS_BETWEEN_VISITS.y + 6:
 		return "They are staying away for now"
 	return "Expected in about %s" % Widgets.days(days + 2)
+
+
+## What taking it down would give and cost.
+func _dismantling_text() -> String:
+	var lines: Array[String] = []
+	var lumber := _sim.lumber_back(_building)
+	if lumber > 0:
+		lines.append("Taking it down gives back %d of its %d lumber." % [lumber, _building.def()["timber"]])
+	else:
+		lines.append("Taking it down gives nothing back.")
+	if _building.is_field():
+		if _building.crop.state != Crop.State.NONE:
+			lines = ["The corn here would be lost, and its seed with it."]
+		elif _building.amount(B.Good.SEED) > 0:
+			lines = ["%s of seed corn can be planted somewhere else." % Widgets.barrels(_building.amount(B.Good.SEED))]
+		if _building.choosing_seed and _sim.can_save_seed(_building):
+			lines.append("You haven't chosen whether to keep more seed from its harvest.")
+	var living := _sim.settlers.filter(func(each: Object) -> bool: return each.home == _building.id).size()
+	if living > 0:
+		lines.append("%s would have to sleep outside, unless there are beds elsewhere." % Widgets.people(living))
+	if _building.kind == Defs.STOREHOUSE and _sim.buildings.filter(func(each: Building) -> bool:
+		return each.done and each.kind == Defs.STOREHOUSE
+	).size() == 1:
+		lines.append("It is your only storehouse.")
+	if _building.cooked >= B.MEAL:
+		lines.append("The %d meals that are ready would be wasted." % (_building.cooked / B.MEAL))
+	return " ".join(lines)
+
+
+## What is in a storehouse, and the people to carry it out.
+func _emptying_row() -> Dictionary:
+	if not _sim.workers_at(_building.id).is_empty():
+		return _workers_row()
+	var id := _building.id
+	return {
+		"heading": "Emptying", "text": "Nothing new is put in here",
+		"button": "Use it again",
+		"action": func() -> void: ordered.emit({"type": "empty_store", "id": id, "on": false}),
+	}
+
+
+## Stops using a storehouse, and chooses who is to empty it.
+func _start_emptying() -> void:
+	ordered.emit({"type": "empty_store", "id": _building.id, "on": true})
+	_open_workers()
 
 
 ## The landing place: what could be moved, and the people to do it.
@@ -700,6 +768,23 @@ func _make_overview() -> void:
 		ordered.emit({"type": "cancel_building", "id": _building.id})
 	)
 	_actions.add_child(_stop)
+	_dismantle = Widgets.button("Dismantle")
+	_dismantle.pressed.connect(func() -> void: _asking = true)
+	_actions.add_child(_dismantle)
+
+	_question = VBoxContainer.new()
+	_question.add_theme_constant_override("separation", 8)
+	_overview.add_child(_question)
+	_question_text = _paragraph()
+	_question.add_child(_question_text)
+	var answers := HBoxContainer.new()
+	_question.add_child(answers)
+	var yes := Widgets.button("Take it down")
+	yes.pressed.connect(func() -> void: ordered.emit({"type": "dismantle", "id": _building.id}))
+	answers.add_child(yes)
+	var no := Widgets.button("Keep it")
+	no.pressed.connect(func() -> void: _asking = false)
+	answers.add_child(no)
 	_note = Widgets.small("The clock is stopped until you start or cancel.")
 	_overview.add_child(_note)
 
