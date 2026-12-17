@@ -18,7 +18,9 @@ signal ordered(command: Dictionary)
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Plan := preload("res://scripts/view/plan.gd")
@@ -26,6 +28,7 @@ const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 
 const WIDTH := 440.0
+const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
 
 var _sim: Colony
 var _building: Building
@@ -38,7 +41,7 @@ var _progress: ProgressBar
 var _requirements: VBoxContainer
 var _needs: RowGrid
 var _shortage: Label
-var _marsh: Label
+var _drawback: Label
 var _rows: RowGrid
 var _marking: HBoxContainer
 var _reset: Button
@@ -134,14 +137,15 @@ func _show_plan_state() -> void:
 	_needs.show_rows(_needs_rows())
 	_shortage.text = _shortage_text()
 	_shortage.visible = _shortage.text != ""
-	_marsh.visible = _building.is_damp_store()
-	_marsh.text = "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
+	_drawback.text = _drawback_text()
+	_drawback.visible = _drawback.text != ""
 	_rows.show_rows(_choice_rows())
 	_cost.text = _cost_text()
 	_cost.visible = _cost.text != ""
 	var problem := _sim.start_problem(_building, _plan.workers, _plan.trees)
 	_problem.visible = problem != ""
 	_problem.text = problem
+	_build.text = "Start digging" if _building.is_field() else "Start building"
 	_build.disabled = problem != ""
 
 
@@ -158,6 +162,10 @@ func _about_text() -> String:
 			]
 		Defs.TRADING_POST:
 			return "Your neighbors come here every couple of weeks to trade corn for copper and axes. Whoever works here carries the corn in."
+		Defs.FIELD:
+			return "Corn is planted by %s, hoed all summer, and picked after %d days. A well hoed field gives about %s, more in a wet summer and less in a dry one." % [
+				Calendar.day_text(B.PLANT_BY), B.GROW_DAYS, Widgets.barrels(B.FIELD_HARVEST)
+			]
 		Defs.STOREHOUSE:
 			return "Room for %d barrels of provisions." % def["food_capacity"]
 		Defs.COTTAGE:
@@ -181,6 +189,13 @@ func _needs_rows() -> Array[Dictionary]:
 			"side": "%d in store" % _sim.total_stored(B.Good.TIMBER),
 		})
 
+	if _building.is_field():
+		var spare := maxi(0, _sim.corn_to_spare())
+		rows.append({
+			"mark": "tick" if spare >= B.SEED else "cross", "heading": "Seed corn",
+			"text": Widgets.barrels(B.SEED), "side": "%d to spare" % spare,
+		})
+
 	if _plan.is_camp():
 		var chosen := _plan.workers.size()
 		var enough := _sim.axes_free(_building) >= maxi(fewest, chosen)
@@ -199,7 +214,9 @@ func _needs_rows() -> Array[Dictionary]:
 	var days := Widgets.day_range(
 		_sim.days_for(_building, most), _sim.days_for(_building, fewest)
 	)
-	if not _plan.is_camp():
+	if _building.is_field():
+		days += " dry days to dig"
+	elif not _plan.is_camp():
 		days += " dry days, less with carpenters"
 	rows.append({"mark": "dot", "heading": "Days", "text": days})
 	if _building.kind == Defs.COOK_FIRE:
@@ -207,10 +224,39 @@ func _needs_rows() -> Array[Dictionary]:
 			"mark": "tick" if _sim.has_lumber_camp() else "dot", "heading": "Firewood",
 			"text": "1 load for every %d meals" % (B.BARRELS_PER_LOAD * B.MEALS_PER_BARREL),
 		})
+	if _building.is_field():
+		rows.append({"mark": "dot", "heading": "Planting", "text": _planting_text()})
 	var food := _extra_food()
 	if food != "":
 		rows.append({"mark": "dot", "heading": "Food", "text": food})
 	return rows
+
+
+## When a field can be planted.
+func _planting_text() -> String:
+	if not _sim.can_plant():
+		return "From %s" % Calendar.day_text(B.PLANT_FROM)
+	return "By %s, %s left" % [Calendar.day_text(B.PLANT_BY), Widgets.days(_days_to_plant())]
+
+
+func _days_to_plant() -> int:
+	return Calendar.days_until(_sim.day(), B.PLANT_BY) + 1
+
+
+## Something the player should know before building here, though it stops nothing.
+func _drawback_text() -> String:
+	if _building.is_damp_store():
+		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
+	if not _building.is_field():
+		return ""
+	if not _sim.can_plant():
+		return "It can be dug now, but not planted until %s." % Calendar.day_text(B.PLANT_FROM)
+	var days := _sim.days_to_build(_building, _plan.workers)
+	if days < 0:
+		days = _sim.days_for(_building, _building.def()["workers_max"])
+	if days > _days_to_plant() - 1:
+		return "It may not be dug in time to plant this year."
+	return ""
 
 
 ## What the hard work will take, on top of what the same people eat at rest.
@@ -287,6 +333,8 @@ func _cost_text() -> String:
 	if _plan.is_camp():
 		var axes := "1 axe" if count == 1 else "%d axes" % count
 		text = "%s and %s will stay here until you free them" % [Widgets.people(count), axes]
+	elif _building.is_field():
+		text = "%s will stay here until the harvest is in" % Widgets.people(count)
 	elif _lumber_short() > 0:
 		text += ", plus getting the lumber"
 	return text + ". That leaves %d idle." % (_sim.idle_count() - count)
@@ -344,6 +392,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Lumber", "text": "%d loads" % _building.amount(B.Good.TIMBER)})
 	if _building.job() == Defs.Job.TRADE:
 		rows.append_array(_trading_rows())
+	if _building.job() == Defs.Job.FARM:
+		rows.append_array(_field_rows())
 	if _building.keeps(B.Good.FOOD):
 		var food := "%d barrels" % _building.food()
 		if int(def["food_capacity"]) >= 0:
@@ -356,6 +406,8 @@ func _finished_rows() -> Array[Dictionary]:
 					_building.cooked / B.MEAL, _sim.meals_wanted()
 				]})
 				rows.append({"heading": "To cook", "text": food})
+				if _sim.is_down_to_seed():
+					rows.append(_seed_row())
 				rows.append({"heading": "Firewood", "text": "%d loads, enough for %d meals" % [
 					_building.amount(B.Good.TIMBER), _meals_of_wood()
 				]})
@@ -376,6 +428,56 @@ func _finished_rows() -> Array[Dictionary]:
 	if int(def["homes"]) > 0:
 		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
 	return rows
+
+
+## How the corn is doing, and what it is likely to come to.
+func _field_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var crop := _building.crop
+	match crop.state:
+		Crop.State.NONE:
+			if crop.last >= 0:
+				rows.append({"heading": "Last harvest", "text": Widgets.barrels(crop.last)})
+			if _sim.can_plant():
+				rows.append({"heading": "Planting", "text": _planting_text()})
+		Crop.State.SOWING:
+			rows.append({"heading": "Planting", "text": "%d%% done" % (_building.making * 100 / B.SOW_TICKS)})
+		Crop.State.GROWING:
+			var rain := "Too soon to tell"
+			if crop.days >= RAIN_TELLS:
+				rain = Widgets.sentence(Widgets.rainfall(crop.rain()))
+			rows.append({"heading": "Weeds", "text": Widgets.sentence(Widgets.weeds(crop.care()))})
+			rows.append({"heading": "Rain", "text": rain})
+			rows.append({"heading": "Harvest", "text": "About %s,\nwith the people here now" % (
+				Widgets.barrels(_sim.harvest_forecast(_building))
+			)})
+		Crop.State.RIPE:
+			rows.append({"heading": "Harvest", "text": "%d of %s still to pick" % [
+				crop.left, Widgets.barrels(crop.size)
+			]})
+			rows.append({"heading": "Frost", "text": "In %s. It kills what is left" % (
+				Widgets.days(Calendar.days_until(_sim.day(), B.FROST))
+			)})
+	if _building.amount(B.Good.CORN) > 0:
+		rows.append({"heading": "Here", "text": "%s of corn" % Widgets.barrels(_building.amount(B.Good.CORN))})
+	if not _sim.keeps_seed or not _sim.unplanted().is_empty():
+		rows.append(_seed_row())
+	return rows
+
+
+## Whether the cooks leave corn to plant, and a button to change that. It goes
+## for the whole colony.
+func _seed_row() -> Dictionary:
+	var keeps := _sim.keeps_seed
+	var row := {
+		"heading": "Seed corn", "text": "Cooks may use all of it",
+		"button": "Keep some back",
+		"action": func() -> void: ordered.emit({"type": "keep_seed", "on": not keeps}),
+	}
+	if keeps:
+		row["text"] = "%s kept back to plant" % Widgets.barrels(_sim.seed_set_aside())
+		row["button"] = "Let cooks use it"
+	return row
 
 
 ## What the neighbors think, when they are coming, and what there is to trade.
@@ -456,10 +558,11 @@ func _workers_row() -> Dictionary:
 	for doing: String in under_way:
 		if under_way[doing] > 0:
 			lines.append("%d %s" % [under_way[doing], doing])
-	return {
-		"heading": "Workers", "text": "\n".join(lines),
-		"button": "Choose workers", "action": _open_workers,
-	}
+	var row := {"heading": "Workers", "text": "\n".join(lines)}
+	if not _building.is_field() or _sim.stage(_building) != Colony.Stage.DONE:
+		row["button"] = "Choose workers"
+		row["action"] = _open_workers
+	return row
 
 
 func _trees_row(count: int, none: String, some: String) -> Dictionary:
@@ -503,9 +606,9 @@ func _make_overview() -> void:
 	_shortage = _paragraph()
 	Widgets.tint(_shortage, Widgets.INK_FADED)
 	_requirements.add_child(_shortage)
-	_marsh = _paragraph()
-	Widgets.tint(_marsh, Widgets.AMBER)
-	_requirements.add_child(_marsh)
+	_drawback = _paragraph()
+	Widgets.tint(_drawback, Widgets.AMBER)
+	_requirements.add_child(_drawback)
 	_requirements.add_child(Widgets.section("Your choices"))
 
 	_rows = RowGrid.new()

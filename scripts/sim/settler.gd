@@ -4,7 +4,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM }
 enum Hunger { FED, HUNGRY, STARVING }
 
 const FROM_GROUND := -1
@@ -25,7 +25,7 @@ var to_id := 0  ## Building being supplied, built, worked at or eaten at.
 var good := B.Good.NONE  ## What this haul is for.
 var carrying := B.Good.NONE
 var load := 0  ## How much they are carrying, or going to fetch.
-var wait := 0
+var wait := 0  ## Ticks before doing anything else. When farming, left of a stint.
 var gathers_at := 0  ## The storehouse they idle around, or 0 for the landing place.
 
 var health := B.HEALTH
@@ -68,12 +68,12 @@ func is_busy() -> bool:
 
 ## True while at work in one spot.
 func is_working() -> bool:
-	return path.is_empty() and task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH]
+	return path.is_empty() and task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.
 func is_toiling() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.HAUL]
+	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM]
 
 
 ## One tick of getting hungrier, and better or worse for it.

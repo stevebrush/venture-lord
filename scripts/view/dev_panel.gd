@@ -74,6 +74,8 @@ func _init() -> void:
 	_corn = _stock_row(column, "Corn", 10, func(count: int) -> void:
 		ordered.emit({"type": "dev_stock", "good": B.Good.CORN, "count": count})
 	)
+	var fields := _row(column, "Corn fields")
+	_add_button(fields, "Ripen now", func() -> void: ordered.emit({"type": "dev_ripen"}))
 	_copper = _stock_row(column, "Copper", 20, func(count: int) -> void:
 		ordered.emit({"type": "dev_copper", "count": count})
 	)

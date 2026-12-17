@@ -31,6 +31,37 @@ static func date(days_since_start: int) -> Dictionary:
 	return {"day": day, "month": month, "year": year}
 
 
+## Whether a day falls between two dates, each given as (month, day). Both count.
+static func is_between(days_since_start: int, from: Vector2i, to: Vector2i) -> bool:
+	var now := date(days_since_start)
+	var today := Vector2i(now["month"], now["day"])
+	return today >= from and today <= to
+
+
+static func is_on(days_since_start: int, when: Vector2i) -> bool:
+	return is_between(days_since_start, when, when)
+
+
+## Days until the next time this (month, day) comes round, or 0 if it is today.
+static func days_until(days_since_start: int, when: Vector2i) -> int:
+	var now := date(days_since_start)
+	var month: int = now["month"]
+	var year: int = now["year"]
+	var left: int = when.y - now["day"]
+	while month != when.x or left < 0:
+		left += days_in_month(month, year)
+		month += 1
+		if month > 12:
+			month = 1
+			year += 1
+	return left
+
+
+## "15 June".
+static func day_text(when: Vector2i) -> String:
+	return "%d %s" % [when.y, MONTHS[when.x - 1]]
+
+
 static func text(days_since_start: int) -> String:
 	var d := date(days_since_start)
 	return "%d %s %d" % [d["day"], MONTHS[int(d["month"]) - 1], d["year"]]

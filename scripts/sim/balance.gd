@@ -109,6 +109,31 @@ const SPOIL_OUT_OF := 10000
 const DAMP_REACH := 2  ## Marsh this near makes the ground damp.
 const DAMPEST := 8  ## Tiles of it that are as bad as it gets.
 
+## Corn fields. Days are (month, day). A field is dug once, then sown, hoed and
+## picked every year.
+const PLANT_FROM := Vector2i(4, 1)
+const PLANT_REMINDER := Vector2i(6, 10)
+## Corn sown this late is ripe by mid-October, with little time before the frost.
+const PLANT_BY := Vector2i(6, 30)
+const FROST_REMINDER := Vector2i(10, 18)
+const FROST := Vector2i(11, 1)  ## Kills whatever is still standing.
+const SEED := 2  ## Barrels of corn to sow a field.
+const SOW_TICKS := 6 * TICKS_PER_DAY  ## For one person to sow it.
+const GROW_DAYS := 100
+const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer.
+const PICK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
+## Hoeing that keeps the weeds down, in people who never stop. With the walking
+## and the dinners, one person manages HOEING_PACE percent of that.
+const FIELD_HANDS := 3
+const HOEING_PACE := 75
+const HOE_STINT := 60  ## Ticks in one part of the field before moving along.
+const DIG_STINT := TICKS_PER_DAY
+## Harvests as a percentage: never hoed, in the driest summer and in the wettest.
+const WEEDY_HARVEST := 25
+const DRY_HARVEST := 40
+const WET_HARVEST := 120
+const WET_DAYS_WANTED := 15  ## While it grows.
+
 ## Trade with the neighbors. Worth is in units of its own, by month from January.
 ## Corn is dear in spring, when last year's is running out, and cheap after the
 ## harvest.

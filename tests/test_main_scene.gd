@@ -3,6 +3,7 @@ extends "res://tests/test_case.gd"
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
@@ -132,7 +133,7 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		_main._start_plan(Defs.STOREHOUSE, spot)
 		await _frames(2)
 		check_eq(_main._selection._color, expected, "outline of the plan at %s" % spot)
-		check_eq(_main._hud.window._marsh.visible, spot == damp, "the warning about marsh")
+		check_eq(_main._hud.window._drawback.visible, spot == damp, "the warning about marsh")
 		# Having no lumber is no reason not to start, and shouldn't look like one.
 		check(_main._hud.window._shortage.text.begins_with("You can start now"), "what it says about lumber")
 		await _click(_button("Choose workers"))
@@ -222,6 +223,69 @@ func test_trading_with_the_neighbors() -> void:
 
 func _middle(control: Control) -> Vector2:
 	return control.get_global_rect().get_center()
+
+
+func test_growing_corn() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	sim.apply_command({"type": "dev_needs", "on": false})
+	var window := _main._hud.window
+	await _plan_at(Defs.FIELD)
+	await _click(_button("Choose workers"))
+	await _click(_button("Use 5 people"))
+	check(_button_named("Start digging").disabled, "a field can be started with no seed corn")
+	check(window._problem.text.contains("corn to plant"), "the window says '%s'" % window._problem.text)
+	sim.apply_command({"type": "dev_stock", "good": B.Good.CORN, "count": 6})
+	await _frames(2)
+	check(not window._drawback.visible, "a warning in May: %s" % window._drawback.text)
+	await _click(_button("Start digging"))
+	var field: Building = sim.buildings.back()
+	check_eq(field.kind, Defs.FIELD, "what was started")
+	check_eq(sim.workers_at(field.id).size(), 5, "people digging")
+
+	# It is dug, sown and hoed, and the corn can be seen growing.
+	_main.skip_days(12)
+	await _frames(2)
+	check_eq(field.crop.state, Crop.State.GROWING, "the field after 12 days")
+	check_eq(_main._objects._corn[field.id].size(), 16, "tiles of corn")
+	var young: Texture2D = _main._objects._corn[field.id][5].texture
+	_main.skip_days(30)
+	_main.skip_days(30)
+	await _frames(2)
+	check(_main._objects._corn[field.id][5].texture != young, "the corn doesn't look any older")
+	_main._camera.position = _main._iso.to_world(field.cell) + Vector2(150, 60)
+	await _frames(2)
+	await _click(_on_screen(field.cell + Vector2i(2, 2)))
+	check_eq(_main._selected, field.id, "what clicking the corn opened")
+	check(window._status.text.begins_with("Growing, ripe in"), "the window says '%s'" % window._status.text)
+	check(window.size.x < 520, "the window is %d wide" % window.size.x)
+	check(not _shows_button("Let cooks use it"), "it offers seed that isn't set aside")
+	check(root.get_visible_rect().encloses(window.get_global_rect()), "the window runs off the screen")
+
+	# Once the harvest is in, its people are free and the seed is kept back.
+	sim.apply_command({"type": "dev_ripen"})
+	_main.skip_days(25)
+	await _frames(2)
+	check_eq(field.crop.state, Crop.State.NONE, "the field after the harvest")
+	check(_main._hud._news_text.text.contains("The harvest is in"), "the news is '%s'" % _main._hud._news_text.text)
+	check_eq(sim.workers_at(field.id).size(), 0, "people still there")
+	check(not _shows_button("Choose workers"), "it offers work when there is none")
+	check(sim.keeps_seed, "seed isn't kept back")
+	await _click(_button("Let cooks use it"))
+	check(not sim.keeps_seed, "the button didn't give the cooks the seed")
+	await _click(_button("Keep some back"))
+	check(sim.keeps_seed, "the button didn't keep the seed back")
+	await _key(KEY_ESCAPE)
+
+	# It is too late in the year for another, but it can be dug for next spring.
+	await _plan_at(Defs.FIELD)
+	check(window._drawback.text.contains("1 April"), "the warning says '%s'" % window._drawback.text)
+	_main.queue_free()
+	await _frames(2)
 
 
 func test_fishing_spots() -> void:
@@ -417,8 +481,8 @@ func test_moving_barrels_from_the_landing_place() -> void:
 
 ## Plans a building on the first good spot near the landing place.
 func _plan_at(kind: String) -> void:
-	for away in range(4, 20):
-		for along: int in [0, 4, -4, 8, -8]:
+	for away in range(4, 30):
+		for along: int in [0, 4, -4, 8, -8] if away < 20 else range(-15, 16):
 			var cell := _main.sim.map.landing - Vector2i(away, along)
 			if _main._plan == null and _main.sim.placement_problem(kind, cell) == "":
 				_main._start_plan(kind, cell)

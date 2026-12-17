@@ -32,6 +32,11 @@ const TOOL_HINTS := {
 	Tool.BUILD: "Click where it should go. Right-click to stop.",
 	Tool.MARK: "Drag across the trees this camp should cut. Right-click when done.",
 }
+## News from the fields, and whether it is bad.
+const FIELD_NEWS := {
+	"plant": false, "plant_soon": true, "plant_late": true, "ripe": false, "harvest": false,
+	"frost_soon": true, "frost": true,
+}
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0
 const NEWS_BOTTOM := -82.0  ## Just above the toolbar, clear of the windows' titles.
@@ -178,6 +183,7 @@ func _show_news(sim: Colony) -> void:
 		return
 	var died: Array[String] = []
 	var lines: Array[String] = []
+	var dinner := ""  # Only the last one matters, if there were several.
 	var bad := false
 	for item: Dictionary in sim.news.slice(-fresh):
 		if item["kind"] == "death":
@@ -185,7 +191,7 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "dinner":
 			var line := "Dinner is over. %s ate" % Widgets.people(item["fed"])
 			line += " and %d went without." % item["missed"] if item["missed"] > 0 else "."
-			lines.append(line)
+			dinner = line
 			bad = bad or item["missed"] > 0
 		elif item["kind"] == "traded":
 			var line := "%s of corn at the trading post." % Widgets.sentence(Widgets.barrels(item["corn"]))
@@ -193,6 +199,9 @@ func _show_news(sim: Colony) -> void:
 			if post != null and sim.workers_at(post.id).is_empty():
 				line += " Send someone there to carry it in."
 			lines.append(line)
+		elif FIELD_NEWS.has(item["kind"]):
+			lines.append(_field_news(item))
+			bad = bad or FIELD_NEWS[item["kind"]]
 		elif item["kind"] == "trader_away":
 			lines.append("%s and the others will not be coming for a while." % item["name"])
 			bad = true
@@ -203,6 +212,8 @@ func _show_news(sim: Colony) -> void:
 					Widgets.barrels(item["barrels"]) + (" is" if item["barrels"] == 1 else " are")
 				)
 			lines.append(line)
+	if dinner != "":
+		lines.append(dinner)
 	if died.size() == 1:
 		lines.append("%s has died of hunger." % died[0])
 	elif died.size() > 1:
@@ -210,6 +221,30 @@ func _show_news(sim: Colony) -> void:
 	_news_text.text = "\n".join(lines)
 	Widgets.tint(_news_text, Widgets.WAX if bad or not died.is_empty() else Widgets.INK)
 	_news_left = NEWS_SECONDS
+
+
+func _field_news(item: Dictionary) -> String:
+	var field := String(item.get("name", "")).to_lower()
+	var count: int = item.get("fields", 0)
+	var fields := "1 field" if count == 1 else "%d fields" % count
+	match item["kind"]:
+		"plant":
+			return "It's time to plant corn. %s can be planted." % fields
+		"plant_soon":
+			return "Corn has to be planted by %s. %s still to do." % [Calendar.day_text(B.PLANT_BY), fields]
+		"plant_late":
+			return "It's too late to plant corn this year. %s missed." % fields
+		"frost_soon":
+			return "Frost comes on %s. Corn is still standing in %s." % [Calendar.day_text(B.FROST), fields]
+		"ripe":
+			return "The %s is ripe, with %s to pick." % [field, Widgets.barrels(item["corn"])]
+		"harvest":
+			return "The harvest is in: %s from the %s. Its people are free again." % [
+				Widgets.barrels(item["corn"]), field
+			]
+	if item["corn"] == 0:
+		return "Frost has killed the corn in the %s before it was ripe." % field
+	return "Frost has killed the last of the corn in the %s. %s lost." % [field, Widgets.barrels(item["corn"])]
 
 
 ## Brings the testing controls up to date, if there are any.
@@ -386,11 +421,13 @@ func _make_tools(root: Control) -> void:
 	row.add_child(VSeparator.new())
 	for kind in Defs.CAN_BUILD:
 		var def: Dictionary = Defs.DEFS[kind]
-		var lumber := "%d lumber, " % def["timber"] if int(def["timber"]) > 0 else ""
-		var people := Widgets.people_range(def["workers_min"], def["workers_max"])
+		var cost := "%d lumber" % def["timber"] if int(def["timber"]) > 0 else "no lumber"
 		if kind == Defs.LUMBER_CAMP:
-			people = "%d people, %d axes" % [def["workers_max"], def["workers_max"]]
-		var button := Widgets.button("%s\n%s%s" % [def["name"], lumber, people], true)
+			cost = "an axe each"
+		elif kind == Defs.FIELD:
+			cost = "%d seed corn" % B.SEED
+		var button := Widgets.button("%s\n%s" % [def["name"], cost], true)
+		button.tooltip_text = "Takes %s" % Widgets.people_range(def["workers_min"], def["workers_max"])
 		button.add_theme_font_size_override("font_size", 12)
 		button.pressed.connect(func() -> void: building_chosen.emit(kind))
 		row.add_child(button)

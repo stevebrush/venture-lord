@@ -1,0 +1,329 @@
+extends "res://tests/test_colony.gd"
+## A year in the corn fields. Shares the helpers of the other colony tests, but
+## only runs its own.
+
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
+
+
+func _runs(method_name: String) -> bool:
+	return method_name.begins_with("test_field_")
+
+
+func _give_corn(sim: Colony, barrels: int) -> void:
+	sim.apply_command({"type": "dev_stock", "good": B.Good.CORN, "count": barrels})
+
+
+## A field that is already dug, with this many people in it.
+func _field(sim: Colony, people := 0) -> Building:
+	if sim.corn_to_spare() < B.SEED:
+		_give_corn(sim, B.SEED - sim.corn_to_spare())
+	var field := _place(sim, sim.map.landing - Vector2i(10, 0), Defs.FIELD)
+	sim.apply_command({"type": "dev_finish", "id": field.id})
+	if people > 0:
+		check_eq(_staff(sim, field, people), "", "sending %d people to a field" % people)
+	return field
+
+
+func _run_to(sim: Colony, field: Building, state: Crop.State, days := 130) -> void:
+	_run_until(sim, func() -> bool: return field.crop.state == state, days)
+	check_eq(field.crop.state, state, "the field on %s" % Calendar.text(sim.day()))
+
+
+func _news(sim: Colony, kind: String) -> Array:
+	return sim.news.filter(func(item: Dictionary) -> bool: return item["kind"] == kind)
+
+
+## The last day of the first spring that corn can be planted.
+func _last_day() -> int:
+	return Calendar.days_until(0, B.PLANT_BY)
+
+
+func test_field_dates() -> void:
+	check_eq(Calendar.days_until(0, Vector2i(6, 15)), 45, "from 1 May to 15 June")
+	check_eq(Calendar.days_until(0, Vector2i(5, 1)), 0, "from 1 May to 1 May")
+	check_eq(Calendar.days_until(1, Vector2i(5, 1)), 365, "from 2 May to 1 May, over a leap day")
+	check_eq(Calendar.days_until(0, Vector2i(4, 1)), 336, "from 1 May to 1 April")
+	for day in range(0, 800, 7):
+		var left := Calendar.days_until(day, B.PLANT_FROM)
+		check(Calendar.is_on(day + left, B.PLANT_FROM), "%d days after %s" % [left, Calendar.text(day)])
+	check(Calendar.is_between(_last_day(), B.PLANT_FROM, B.PLANT_BY), "the last day is too late")
+	check(not Calendar.is_between(_last_day() + 1, B.PLANT_FROM, B.PLANT_BY), "the day after is in time")
+	# Corn sown on the last day still has a couple of weeks before the frost.
+	var spare := Calendar.days_until(_last_day(), B.FROST) - B.GROW_DAYS
+	check(spare >= 14 and spare <= 30, "%d days to pick the latest corn" % spare)
+
+
+func test_field_takes_seed_to_start() -> void:
+	var sim := _colony()
+	_give_corn(sim, B.SEED - 1)
+	var spot := _place(_seeded_colony(), sim.map.landing - Vector2i(10, 0), Defs.FIELD).cell
+	var order := _order(sim, Defs.FIELD, spot)
+	check(sim.apply_command(order).contains("corn to plant"), "a field was started without enough seed")
+	_give_corn(sim, 1)
+	check_eq(sim.corn_to_spare(), B.SEED, "corn to spare")
+	check_eq(sim.apply_command(order), "", "starting a field with enough")
+	check_eq(sim.corn_to_spare(), 0, "corn to spare once it is spoken for")
+
+	# The same barrels can't start a second one.
+	for cell in WorldMap.cells_in(Rect2i(spot - Vector2i(20, 20), Vector2i(40, 40))):
+		if sim.map.in_bounds(cell) and sim.placement_problem(Defs.FIELD, cell) == "":
+			check(sim.apply_command(_order(sim, Defs.FIELD, cell)) != "", "the seed was used twice")
+			break
+
+
+func _seeded_colony() -> Colony:
+	var sim := _colony()
+	_give_corn(sim, 10)
+	return sim
+
+
+func test_field_needs_good_ground() -> void:
+	var sim := _colony()
+	var told := {}
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(30, 30), Vector2i(50, 60))):
+		var problem := sim.placement_problem(Defs.FIELD, cell)
+		told[problem] = true
+		if problem != "":
+			continue
+		for spot in WorldMap.cells_in(Rect2i(cell, Vector2i(4, 4))):
+			check_eq(sim.map.terrain_at(spot), WorldMap.Terrain.GRASS, "ground for a field at %s" % spot)
+			check(not sim.map.trees.has(spot), "a tree in a field at %s" % spot)
+	check(told.has("Corn won't grow in sand."), "nothing said about sand")
+
+
+func test_field_year() -> void:
+	var sim := _colony()
+	_give_corn(sim, 5)
+	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(8, 8))
+	var field := _place(sim, sim.map.landing - Vector2i(10, 0), Defs.FIELD)
+	_staff(sim, field, 4)
+	_run(sim, 2)
+	check(sim.work_under_way(field)["digging"] == 4, "people digging: %s" % sim.work_under_way(field))
+	for settler in sim.settlers:
+		if settler.is_working():
+			check(field.rect().has_point(settler.cell()), "digging from outside the field")
+	_run_until(sim, func() -> bool: return field.done, 10)
+	check(field.done and sim.day() >= 4 and sim.day() <= 7, "dug by day %d" % sim.day())
+	check(sim.map.is_walkable(field.cell), "nobody can walk in the field")
+
+	_run_to(sim, field, Crop.State.SOWING, 5)
+	check_eq(sim.total_stored(B.Good.CORN), 5 - B.SEED, "corn left after sowing")
+	_run_to(sim, field, Crop.State.GROWING, 5)
+	var sown := sim.day()
+	check(sown <= 12, "sown on day %d" % sown)
+	_run(sim, 30)
+	check(sim.work_under_way(field)["hoeing"] > 0, "nobody is hoeing: %s" % sim.work_under_way(field))
+	check(field.crop.care() >= 95, "four people keep it %d%% clear" % field.crop.care())
+	var cells := {}
+	for i in B.TICKS_PER_DAY * 15:
+		sim.tick()
+		for settler in sim.settlers:
+			if settler.task == Settler.Task.FARM and settler.is_working():
+				cells[settler.cell()] = true
+	check_eq(cells.size(), 16, "parts of the field that were hoed")
+
+	_run_to(sim, field, Crop.State.RIPE)
+	check_eq(sim.day() - sown, B.GROW_DAYS, "days to ripen")
+	check_eq(_news(sim, "ripe").size(), 1, "news that it is ripe")
+	var size := field.crop.size
+	# It never rained in this one.
+	var expected := B.FIELD_HARVEST * B.DRY_HARVEST / 100
+	check(size >= expected - 2 and size <= expected, "a well hoed field in a drought gave %d" % size)
+	_run_to(sim, field, Crop.State.NONE, 20)
+	_run(sim, 2)
+	check_eq(field.crop.last, size, "barrels picked")
+	check_eq(sim.corn_grown, size, "barrels grown")
+	check_eq(store.amount(B.Good.CORN), size, "corn in the storehouse")
+	check_eq(field.amount(B.Good.CORN), 0, "corn left in the field")
+	check_eq(sim.workers_at(field.id).size(), 0, "people still at the field")
+	check(not sim.needs_people(field), "it asks for people with nothing to do")
+	check(_staff(sim, field, 2).contains("1 April"), "people were sent to an empty field")
+
+	# In spring it can be sown again, with seed that was kept.
+	_run_until(sim, func() -> bool: return sim.can_plant(), 250)
+	check_eq(Calendar.text(sim.day()), "1 April 1608", "planting time")
+	check(sim.needs_people(field), "it doesn't ask for people in spring")
+	check_eq(_news(sim, "plant").size(), 1, "news that it is time to plant")
+	check_eq(_staff(sim, field, 5), "", "sending people back")
+	_run_to(sim, field, Crop.State.GROWING, 8)
+
+
+func test_field_harvest_depends_on_hoeing_and_rain() -> void:
+	var full := B.GROW_DAYS * B.FIELD_HANDS * B.TICKS_PER_DAY
+	check_eq(Crop.harvest_for(full, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "an ordinary year")
+	check_eq(Crop.harvest_for(full * 2, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "more hoeing than it needs")
+	check_eq(Crop.harvest_for(full, 100), B.FIELD_HARVEST * B.WET_HARVEST / 100, "the wettest year")
+	check_eq(Crop.harvest_for(full, 0), B.FIELD_HARVEST * B.DRY_HARVEST / 100, "the driest year")
+	check_eq(Crop.harvest_for(0, B.WET_DAYS_WANTED), B.FIELD_HARVEST * B.WEEDY_HARVEST / 100, "never hoed")
+
+	# More people do better, but each one adds less. The forecast is close.
+	var came_to: Array[int] = []
+	for people in [1, 2, 3, 5]:
+		var sim := _colony(5)
+		var field := _field(sim, 5)
+		_run_to(sim, field, Crop.State.GROWING, 10)
+		var there := sim.workers_at(field.id)
+		_send(sim, field, there.slice(0, people))
+		_run(sim, 1)
+		field.crop.wet_days = 0
+		var forecast := sim.harvest_forecast(field)
+		_run(sim, B.GROW_DAYS - 2)
+		field.crop.wet_days = B.WET_DAYS_WANTED
+		_run_to(sim, field, Crop.State.RIPE, 4)
+		came_to.append(field.crop.size)
+		check(absi(forecast - field.crop.size) <= 10, "%d people: %d forecast, %d came" % [people, forecast, field.crop.size])
+	check(came_to[0] < came_to[1] and came_to[1] < came_to[2] and came_to[2] < came_to[3], "harvests %s" % [came_to])
+	check(came_to[3] >= B.FIELD_HARVEST - 2, "five people get %d" % came_to[3])
+	# Four can keep up, so the fifth is only there to make up for lost time.
+	check((came_to[1] - came_to[0]) * 2 > came_to[3] - came_to[2] + 6, "harvests %s" % [came_to])
+
+
+func test_field_counts_the_rain() -> void:
+	var sizes: Array[int] = []
+	for hold: Weather.Hold in [Weather.Hold.DRY, Weather.Hold.RAIN]:
+		var sim := _colony()
+		var field := _field(sim, 4)
+		_run_to(sim, field, Crop.State.GROWING, 10)
+		sim.apply_command({"type": "dev_weather", "hold": hold})
+		_run(sim, 20)
+		check_eq(field.crop.wet_days, 20 if hold == Weather.Hold.RAIN else 0, "wet days in 20")
+		_run_to(sim, field, Crop.State.RIPE)
+		sizes.append(field.crop.size)
+	check(sizes[1] > sizes[0] * 2, "dry and wet summers gave %s" % [sizes])
+
+
+func test_field_planted_too_late() -> void:
+	var sim := _colony()
+	_run(sim, Calendar.days_until(0, B.PLANT_REMINDER) - 1)
+	var field := _field(sim)
+	check_eq(_news(sim, "plant_soon").size(), 0, "reminders too early")
+	_run(sim, 1)
+	check_eq(_news(sim, "plant_soon").size(), 1, "the reminder")
+	_run(sim, _last_day() - sim.day())
+	check(sim.can_plant() and sim.needs_people(field), "the last day should be in time")
+	_run(sim, 1.1)
+	check(not sim.can_plant() and not sim.needs_people(field), "the day after should be too late")
+	check_eq(_news(sim, "plant_late")[0]["fields"], 1, "news that it is too late")
+	check(_staff(sim, field, 3) != "", "people were sent to plant too late")
+
+
+func test_field_sown_late_is_finished_anyway() -> void:
+	var sim := _colony()
+	_run(sim, _last_day() - 0.5)
+	var field := _field(sim, 5)
+	_run_to(sim, field, Crop.State.SOWING, 2)
+	_run_to(sim, field, Crop.State.GROWING, 4)
+	check(not sim.can_plant(), "it was sown in time after all")
+
+
+func test_field_frost() -> void:
+	var sim := _colony()
+	var ripe := _field(sim, 5)
+	var green := _field(sim, 5)
+	_run_to(sim, ripe, Crop.State.GROWING, 12)
+	_run_to(sim, green, Crop.State.GROWING, 12)
+	sim.apply_command({"type": "dev_ripen"})
+	_run(sim, 0.4)
+	for field: Building in [ripe, green]:
+		_send(sim, field, [])
+	green.crop.state = Crop.State.GROWING
+	green.crop.days = -300
+	var standing := ripe.crop.left
+	check(standing > 0 and standing < ripe.crop.size, "%d still to pick" % standing)
+	_run(sim, Calendar.days_until(sim.day(), B.FROST) - 1)
+	check_eq(ripe.crop.left, standing, "corn still standing in October")
+	check_eq(_news(sim, "frost_soon").size(), 1, "warnings before the frost")
+	_run(sim, 2)
+	for field: Building in [ripe, green]:
+		check_eq(field.crop.state, Crop.State.NONE, "what the frost left")
+	var lost := _news(sim, "frost").map(func(item: Dictionary) -> int: return item["corn"])
+	check_eq(lost, [standing, 0], "what the frost took")
+
+
+func test_field_cooks_leave_the_seed() -> void:
+	var sim := _colony()
+	_run(sim, _last_day() + 2)  # Too late to plant, so the seed has to last until spring.
+	var fire := _kitchen(sim, sim.map.landing - Vector2i(5, 8))
+	_staff(sim, fire, 4)
+	for building in sim.buildings:
+		building.add(B.Good.FOOD, -building.amount(B.Good.FOOD))
+	_field(sim)
+	_field(sim)
+	_give_corn(sim, 5)
+	check_eq(sim.seed_set_aside(), 2 * B.SEED, "seed set aside")
+	_run(sim, 8)
+	check_eq(sim.total_stored(B.Good.CORN), 2 * B.SEED, "corn the cooks left")
+	check(sim.is_down_to_seed() and sim.lacks_food(fire), "nothing said about being down to the seed")
+	check_eq(sim.barrels_cooked, 5, "barrels cooked")
+
+	# In a bad winter it can be eaten after all.
+	sim.apply_command({"type": "keep_seed", "on": false})
+	check(not sim.is_down_to_seed(), "it can be eaten now")
+	_run(sim, 6)
+	check_eq(sim.total_stored(B.Good.CORN), 0, "corn left once the cooks may have it")
+	check_eq(sim.barrels_cooked, 5 + 2 * B.SEED, "barrels cooked in the end")
+
+
+func test_field_seed_from_the_trading_post() -> void:
+	var sim := _colony()
+	var post := _place(sim, sim.map.landing - Vector2i(7, 0), Defs.TRADING_POST)
+	sim.apply_command({"type": "dev_finish", "id": post.id})
+	post.add(B.Good.CORN, B.SEED)
+	check_eq(sim.corn_to_spare(), B.SEED, "seed at the trading post")
+	var field := _field(sim, 3)
+	_run_to(sim, field, Crop.State.SOWING, 4)
+	check_eq(post.amount(B.Good.CORN), 0, "corn left at the post")
+
+
+func test_field_waits_for_seed() -> void:
+	var sim := _colony()
+	var field := _field(sim, 3)
+	_give_corn(sim, -100)
+	_run(sim, 2)
+	check(sim.lacks_seed(field), "nothing said about having no seed")
+	check_eq(sim.workers_at(field.id).size(), 3, "people waiting for seed")
+	_give_corn(sim, 1)
+	_run(sim, 2)
+	check_eq(field.amount(B.Good.CORN), 1, "the first barrel of seed")
+	check(sim.lacks_seed(field), "one barrel should not be enough")
+	_give_corn(sim, 1)
+	_run_to(sim, field, Crop.State.SOWING, 3)
+
+
+func test_field_people_can_be_called_away() -> void:
+	var sim := _colony()
+	_kitchen(sim, sim.map.landing - Vector2i(5, 8), 100)
+	var field := _field(sim, 5)
+	_run_to(sim, field, Crop.State.GROWING, 10)
+	_run(sim, 3)
+	_run_dinner(sim)
+	_run(sim, 1)
+	check(sim.work_under_way(field)["hoeing"] > 0, "nobody went back to the field after dinner")
+	_free(sim, sim.workers_at(field.id))
+	_run(sim, 5)
+	check(sim.needs_people(field), "an empty field in June should ask for people")
+	check(field.crop.care() < 80, "weeds don't grow with nobody there")
+
+
+func test_field_saves_and_stays_the_same() -> void:
+	for days: float in [0.0, 1.3, 6.5, 20.2]:
+		var first := _farming_colony()
+		var second := _farming_colony()
+		_run(first, days)
+		_run(second, days)
+		check(first.to_json() == second.to_json(), "two identical runs came apart after %.1f days" % days)
+		var loaded := Colony.new()
+		loaded.from_dict(JSON.parse_string(first.to_json()))
+		check(loaded.to_json() == first.to_json(), "differs on loading after %.1f days" % days)
+		_run(first, 12)
+		_run(loaded, 12)
+		check(loaded.to_json() == first.to_json(), "drifts after loading after %.1f days" % days)
+
+
+func _farming_colony() -> Colony:
+	var sim := _colony(3, true)
+	_field(sim, 4)
+	_field(sim, 2)
+	sim.apply_command({"type": "keep_seed", "on": false})
+	return sim

@@ -2,6 +2,7 @@ extends RefCounted
 ## One building, or the site where one is going up.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
 const PLANNED := -1  ## The id of a building that is still only being planned.
@@ -20,6 +21,7 @@ var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
 var making := 0  ## Work done on the next barrel cooked, or caught.
 var burned := 0  ## Barrels cooked over the load of firewood that is burning now.
 var spot := Vector2i(-1, -1)  ## Where a fishing stage fishes.
+var crop := Crop.new()  ## What is growing here, if this is a field.
 
 
 func def() -> Dictionary:
@@ -53,6 +55,15 @@ func food() -> int:
 	for good in B.FOODS:
 		total += amount(good)
 	return total
+
+
+func is_field() -> bool:
+	return kind == Defs.FIELD
+
+
+## Whether people can walk across it even when it is done.
+func is_open() -> bool:
+	return def().get("open", false)
 
 
 func rect() -> Rect2i:
@@ -131,6 +142,7 @@ func to_dict() -> Dictionary:
 		"making": making,
 		"burned": burned,
 		"spot": [spot.x, spot.y],
+		"crop": crop.to_dict(),
 	}
 
 
@@ -148,6 +160,7 @@ func from_dict(data: Dictionary) -> void:
 	making = int(data["making"])
 	burned = int(data["burned"])
 	spot = Vector2i(int(data["spot"][0]), int(data["spot"][1]))
+	crop.from_dict(data["crop"])
 	stock.clear()
 	for entry: Array in data["stock"]:
 		stock[int(entry[0])] = int(entry[1])

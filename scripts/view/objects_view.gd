@@ -6,11 +6,14 @@ const Art := preload("res://scripts/view/placeholder_art.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const FieldArt := preload("res://scripts/view/field_art.gd")
 const Iso := preload("res://scripts/view/iso.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const TIMBER_PER_LOG := 4.0  ## How much each log drawn at a lumber camp stands for.
 const BADGE_HEIGHT := 46.0
@@ -25,13 +28,18 @@ const ROLES := {
 	Defs.Job.NONE: Art.Role.BUILDER, Defs.Job.FELL: Art.Role.WOODCUTTER,
 	Defs.Job.COOK: Art.Role.COOK, Defs.Job.FISH: Art.Role.FISHER,
 	Defs.Job.MOVE: Art.Role.BUILDER, Defs.Job.TRADE: Art.Role.IDLE,
+	Defs.Job.FARM: Art.Role.FARMER,
 }
+const CORN_VARIANTS := 5
+const PARCHED := Color(1.0, 0.92, 0.66)  ## Corn that has had too little rain.
+const DRY_ENOUGH_TO_SHOW := 60  ## Percent of the rain it needs.
 const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-17, -7), Vector2(14, -10)]
 const PLAN_TINT := Color(0.85, 1.0, 0.75, 0.55)
 const POOR_PLAN_TINT := Color(1.0, 0.88, 0.45, 0.6)
 
 var _iso: Iso
 var _art: Art
+var _field_art: FieldArt
 var _seen_revision := -1
 var _time := 0.0
 
@@ -41,6 +49,7 @@ var _stumps: Dictionary[Vector2i, Sprite2D] = {}
 var _piles: Dictionary[Vector3i, Sprite2D] = {}
 var _buildings: Dictionary[int, Sprite2D] = {}
 var _plots: Dictionary[int, Sprite2D] = {}
+var _corn: Dictionary[int, Array] = {}  ## A sprite for each tile of a field.
 var _site_timber: Dictionary[int, Sprite2D] = {}  ## Waiting to be built in.
 var _settlers: Dictionary[int, Sprite2D] = {}
 var _badges: Dictionary[int, Sprite2D] = {}  ## Over sites that need people.
@@ -63,6 +72,7 @@ var _before: Dictionary[int, Vector2] = {}  ## Settler positions one tick ago.
 func setup(iso: Iso) -> void:
 	_iso = iso
 	_art = Art.new(iso)
+	_field_art = FieldArt.new(iso)
 	y_sort_enabled = true
 
 
@@ -78,11 +88,14 @@ func show_plan(plan: Plan) -> void:
 		var size := plan.building.rect().size
 		_ghost.modulate = POOR_PLAN_TINT if plan.building.is_damp_store() else PLAN_TINT
 		_ghost.position = _iso.front_corner(plan.building.rect())
+		_ghost.z_index = -1 if plan.building.is_field() else 0
 		match plan.building.kind:
 			Defs.LUMBER_CAMP:
 				Art.apply(_ghost, _art.lumber_camp(size, true, 0))
 			Defs.COOK_FIRE:
 				Art.apply(_ghost, _art.cook_fire(size, true, true, 0))
+			Defs.FIELD:
+				Art.apply(_ghost, _field_art.ground(size, 1.0))
 			Defs.TRADING_POST:
 				Art.apply(_ghost, _art.trading_post(size, 1.0, 0))
 			Defs.FISHING_STAGE:
@@ -189,9 +202,14 @@ func _show_buildings(sim: Colony) -> void:
 		if not _buildings.has(building.id):
 			var corner := _iso.front_corner(building.rect())
 			_buildings[building.id] = _add_sprite({}, corner)
-			_plots[building.id] = _add_sprite(_art.plot(building.rect().size), corner)
-			_plots[building.id].z_index = -1
+			if building.is_field():  # It lies flat, for people to walk across.
+				_buildings[building.id].z_index = -1
+			else:
+				_plots[building.id] = _add_sprite(_art.plot(building.rect().size), corner)
+				_plots[building.id].z_index = -1
 		Art.apply(_buildings[building.id], _building_art(sim, building))
+		if building.is_field():
+			_show_corn(building)
 		if building.timber_unused() > 0:
 			with_timber[building.id] = true
 			if not _site_timber.has(building.id):
@@ -209,6 +227,25 @@ func _show_buildings(sim: Colony) -> void:
 	_drop_missing(_site_timber, with_timber)
 	_drop_missing(_buildings, present)
 	_drop_missing(_plots, present)
+
+
+## Each tile of corn is drawn by itself, so people can be seen in among it.
+func _show_corn(field: Building) -> void:
+	if not field.done:
+		return
+	var cells := WorldMap.cells_in(field.rect())
+	if not _corn.has(field.id):
+		_corn[field.id] = cells.map(func(cell: Vector2i) -> Sprite2D:
+			return _add_sprite({}, _iso.to_world(cell))
+		)
+	var looks := FieldArt.looks(field)
+	var weedy := FieldArt.is_weedy(field)
+	var parched := field.crop.state == Crop.State.GROWING and field.crop.days > 20
+	parched = parched and field.crop.rain() < DRY_ENOUGH_TO_SHOW
+	for i in cells.size():
+		var sprite: Sprite2D = _corn[field.id][i]
+		Art.apply(sprite, _field_art.corn(looks[i], weedy, i % CORN_VARIANTS))
+		sprite.modulate = PARCHED if parched else Color.WHITE
 
 
 func _show_fish(sim: Colony) -> void:
@@ -242,6 +279,8 @@ func _building_art(sim: Colony, building: Building) -> Dictionary:
 	var size := building.rect().size
 	if building.kind == Defs.LANDING:
 		return _art.landing(size, building.food())
+	if building.is_field():
+		return _field_art.ground(size, building.progress())
 	if building.kind == Defs.TRADING_POST:
 		return _art.trading_post(size, building.progress(), building.amount(B.Good.CORN))
 	if building.kind == Defs.LUMBER_CAMP:
@@ -270,7 +309,7 @@ func _step(building: Building) -> Art.Step:
 func _show_settlers(sim: Colony, between: float) -> void:
 	var roles: Dictionary[int, Art.Role] = {0: Art.Role.IDLE}
 	for building in sim.buildings:
-		roles[building.id] = ROLES[building.job()]
+		roles[building.id] = Art.Role.FARMER if building.is_field() else ROLES[building.job()]
 	var alive: Dictionary[int, bool] = {}
 	for settler in sim.settlers:
 		alive[settler.id] = true

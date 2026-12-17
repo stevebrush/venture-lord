@@ -3,7 +3,9 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Pen := preload("res://scripts/view/pen.gd")
@@ -37,11 +39,15 @@ static func doing(sim: Colony, site: Building) -> String:
 		return "needs trees to cut"
 	var stage := sim.stage(site)
 	if stage == Colony.Stage.DONE:
+		if site.is_field():
+			return "nothing to do until %s" % Calendar.day_text(B.PLANT_FROM)
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
 	if site.job() == Defs.Job.MOVE:
 		if sim.workers_at(site.id).is_empty():
 			return "%d barrels to move" % sim.barrels_to_move()
 		return "moving barrels to a storehouse"
+	if site.job() == Defs.Job.FARM:
+		return _farming(sim, site)
 	if sim.workers_at(site.id).is_empty():
 		return "needs people"
 	if site.job() == Defs.Job.COOK:
@@ -49,7 +55,9 @@ static func doing(sim: Colony, site: Building) -> String:
 			return "all the meals it can hold are ready"
 		if sim.lacks_wood(site):
 			return "needs firewood" if sim.has_lumber_camp() else "needs a lumber camp for firewood"
-		return "has no provisions to cook" if sim.lacks_food(site) else "cooking"
+		if sim.lacks_food(site):
+			return "only seed corn is left" if sim.is_down_to_seed() else "has no provisions to cook"
+		return "cooking"
 	if site.job() == Defs.Job.TRADE:
 		match sim.neighbors.visit:
 			Neighbors.Visit.COMING:
@@ -70,14 +78,42 @@ static func doing(sim: Colony, site: Building) -> String:
 			return "fetching lumber" if sim.on_the_way(site, B.Good.TIMBER) > 0 else "waiting for lumber"
 	if sim.weather.stops_building():
 		return "stopped by rain"
+	if site.is_field():
+		return "digging"
 	return "laying it out" if site.kind == Defs.LUMBER_CAMP else "building"
+
+
+static func _farming(sim: Colony, field: Building) -> String:
+	var empty := sim.workers_at(field.id).is_empty()
+	match field.crop.state:
+		Crop.State.GROWING:
+			if empty:
+				return "needs people to hoe it"
+			return "growing, ripe in %s" % days(B.GROW_DAYS - field.crop.days)
+		Crop.State.RIPE:
+			if empty:
+				return "needs people to pick the corn"
+			return "picking corn, %s left" % barrels(field.crop.left)
+		Crop.State.NONE:
+			if not sim.can_plant():
+				return "carrying in the corn" if not empty else "needs people to carry in the corn"
+			if is_short_of_seed(sim, field):
+				return "needs seed corn"
+			if sim.lacks_seed(field) and not empty:
+				return "fetching seed corn"
+	return "needs people to plant it" if empty else "planting"
+
+
+## Whether a field can't be planted because there isn't enough corn for it.
+static func is_short_of_seed(sim: Colony, field: Building) -> bool:
+	return sim.lacks_seed(field) and sim.corn_to_spare() < 0
 
 
 ## Whether something is wrong that the player should see to.
 static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
 		sim.needs_people(site) or sim.needs_trees(site)
-		or sim.lacks_wood(site) or sim.lacks_food(site)
+		or sim.lacks_wood(site) or sim.lacks_food(site) or is_short_of_seed(sim, site)
 	)
 
 
@@ -127,7 +163,7 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	var place := site.title().to_lower()
 	match settler.task:
 		Settler.Task.BUILD:
-			return "building the %s" % place
+			return "%s the %s" % ["digging" if site.is_field() else "building", place]
 		Settler.Task.CHOP:
 			return "felling trees, %s" % place
 		Settler.Task.HAUL:
@@ -136,7 +172,27 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "cooking"
 		Settler.Task.FISH:
 			return "fishing"
+		Settler.Task.FARM:
+			return "%s, %s" % [sim.farm_work(site), place]
 	return "waiting, %s" % place
+
+
+## How far the weeds have got, for how well a field has been hoed out of 100.
+static func weeds(care: int) -> String:
+	if care >= 90:
+		return "kept down"
+	if care >= 70:
+		return "a few getting through"
+	return "choking the corn" if care >= 40 else "the field is overgrown"
+
+
+## How much of the rain it needs a field has had, as a percentage.
+static func rainfall(percent: int) -> String:
+	if percent >= 115:
+		return "plenty"
+	if percent >= 80:
+		return "enough so far"
+	return "less than the corn needs" if percent >= 55 else "far too little"
 
 
 ## "hungry" or "weak" and so on, or "" for someone who is well.
@@ -162,7 +218,7 @@ static func site_line(sim: Colony, site: Building) -> String:
 		return site.title()
 	var line := "%s: %s" % [site.title(), now]
 	if not site.done and site.work > 0:
-		line += ", %d%% built" % int(site.progress() * 100.0)
+		line += ", %d%% %s" % [int(site.progress() * 100.0), "dug" if site.is_field() else "built"]
 	return line
 
 

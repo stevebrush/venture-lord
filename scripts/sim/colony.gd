@@ -9,13 +9,16 @@ extends RefCounted
 ## everything it needs themselves, carrying included. People at a lumber camp,
 ## a kitchen or a fishing stage stay until they are sent somewhere else. Whoever
 ## makes something carries it in. What came off the ship waits at the landing
-## place until people are sent there to move it to a storehouse.
+## place until people are sent there to move it to a storehouse. People at a corn
+## field see it through from digging to harvest, and then they are free.
 ##
 ## When the dinner bell rings, everyone leaves what they are doing, walks to a
 ## kitchen, eats, and goes back to it.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Names := preload("res://scripts/sim/names.gd")
@@ -56,6 +59,7 @@ var barrels_caught := 0
 var barrels_cooked := 0
 var barrels_spoiled := 0
 var corn_bought := 0
+var corn_grown := 0
 var loads_burned := 0
 
 var last_bell := 0  ## The tick the dinner bell last rang.
@@ -69,10 +73,16 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "corn"
 ##   "trader_away" for a while, with a "name"
+##   "plant", "plant_soon" and "plant_late": it is time to, nearly too late to or
+##       too late to plant, with how many "fields" haven't been
+##   "frost_soon", with how many "fields" still have corn standing
+##   "ripe", "harvest" when the last is picked, and "frost" when it kills what is
+##       still standing, with the field's "name" and how much "corn"
 var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
 ## For testing: nobody gets hungry and nothing spoils.
 var needs_off := false
+var keeps_seed := true  ## Cooks leave enough corn to plant the fields with.
 ## Goes up whenever trees, marks, piles or buildings change, so a view can tell
 ## when it needs to look again.
 var revision := 0
@@ -126,6 +136,7 @@ func tick() -> void:
 	if tick_count % B.TICKS_PER_DAY == 0:
 		map.breed_fish()
 		neighbors.new_day(day(), weather.raining)
+		_new_farm_day()
 	_update_neighbors()
 	if _is_bell_due():
 		_ring_bell()
@@ -196,21 +207,24 @@ func workers_at(building_id: int) -> Array[int]:
 ## How many of the people at a building are doing what.
 func work_under_way(building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "felling trees": 0, "cooking": 0, "fishing": 0, "carrying": 0,
-		"at dinner": 0, "waiting": 0,
+		"building": 0, "digging": 0, "felling trees": 0, "cooking": 0, "fishing": 0,
+		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "at dinner": 0,
+		"waiting": 0,
 	}
 	for settler in settlers:
 		if settler.site != building.id:
 			continue
 		match settler.task:
 			Settler.Task.BUILD:
-				counts["building"] += 1
+				counts["digging" if building.is_field() else "building"] += 1
 			Settler.Task.CHOP:
 				counts["felling trees"] += 1
 			Settler.Task.COOK:
 				counts["cooking"] += 1
 			Settler.Task.FISH:
 				counts["fishing"] += 1
+			Settler.Task.FARM:
+				counts[farm_work(building)] += 1
 			Settler.Task.HAUL:
 				counts["carrying"] += 1
 			Settler.Task.EAT:
@@ -218,6 +232,16 @@ func work_under_way(building: Building) -> Dictionary:
 			_:
 				counts["waiting"] += 1
 	return counts
+
+
+## What there is to do in a field now.
+func farm_work(field: Building) -> String:
+	match field.crop.state:
+		Crop.State.GROWING:
+			return "hoeing"
+		Crop.State.RIPE:
+			return "picking corn"
+	return "planting"
 
 
 ## How much of something people are bringing here now.
@@ -252,6 +276,9 @@ func stage(building: Building) -> Stage:
 				return Stage.TEND
 			Defs.Job.MOVE:
 				return Stage.MOVE if barrels_to_move() >= B.LOAD[B.Good.FOOD] else Stage.DONE
+			Defs.Job.FARM:
+				var busy := building.crop.state != Crop.State.NONE or building.food() > 0
+				return Stage.TEND if busy or can_plant() else Stage.DONE
 		return Stage.DONE
 	return Stage.WORK if building.work < building.work_allowed() else Stage.TIMBER
 
@@ -390,7 +417,7 @@ func days_of_food() -> float:
 		daily += settler.effort() * B.TICKS_PER_DAY
 	if daily == 0.0:
 		return 0.0
-	var food := total_food() * B.BARREL
+	var food := (total_food() - seed_set_aside()) * B.BARREL
 	for building in buildings:
 		food += building.cooked
 	return food / daily
@@ -459,6 +486,78 @@ func lacks_food(kitchen: Building) -> bool:
 	if kitchen.job() != Defs.Job.COOK or kitchen.food() > 0:
 		return false
 	return not B.FOODS.any(func(good: B.Good) -> bool: return on_the_way(kitchen, good) > 0)
+
+
+## Whether it is the time of year for it.
+func can_plant() -> bool:
+	return Calendar.is_between(day(), B.PLANT_FROM, B.PLANT_BY)
+
+
+## Fields that have yet to be sown, whether or not they have been dug.
+func unplanted() -> Array[Building]:
+	return buildings.filter(func(each: Building) -> bool:
+		return each.is_field() and each.crop.state == Crop.State.NONE
+	)
+
+
+## Corn in the fields' own share: what it takes to sow all those that aren't yet,
+## or as much of that as there is.
+func seed_set_aside() -> int:
+	if not keeps_seed:
+		return 0
+	return mini(unplanted().size() * B.SEED, total_stored(B.Good.CORN) + total_carried(B.Good.CORN))
+
+
+## Corn that isn't spoken for: more than the fields still need for seed. Less
+## than 0 if they are short.
+func corn_to_spare() -> int:
+	var spare := total_on_ground(B.Good.CORN)
+	for building in buildings:
+		if _has_seed(building):
+			spare += building.amount(B.Good.CORN)
+	var needed: Dictionary[int, int] = {}
+	for field in unplanted():
+		needed[field.id] = B.SEED - field.amount(B.Good.CORN)
+	for settler in settlers:
+		if settler.task != Settler.Task.HAUL or settler.good != B.Good.CORN:
+			continue
+		# Whatever is going to a store or a field is still seed. What cooks are
+		# fetching isn't.
+		if needed.has(settler.to_id):
+			needed[settler.to_id] -= settler.load
+		if _has_seed(building_by_id(settler.to_id)):
+			spare += settler.load if settler.carrying != B.Good.NONE else 0
+		elif settler.carrying == B.Good.NONE:
+			spare -= settler.load
+	for id in needed:
+		spare -= maxi(0, needed[id])
+	return spare
+
+
+## Whether corn kept here can be used for seed.
+func _has_seed(building: Building) -> bool:
+	return building.is_food_store() or building.job() == Defs.Job.TRADE
+
+
+## Whether a field is ready to be sown, with no seed in it or on its way.
+func lacks_seed(field: Building) -> bool:
+	if field.job() != Defs.Job.FARM or field.crop.state != Crop.State.NONE or not can_plant():
+		return false
+	return field.amount(B.Good.CORN) + on_the_way(field, B.Good.CORN) < B.SEED
+
+
+## Whether the cooks have nothing left to fetch but the corn set aside for seed.
+func is_down_to_seed() -> bool:
+	if not keeps_seed or corn_to_spare() > 0 or seed_set_aside() == 0:
+		return false
+	return not buildings.any(func(each: Building) -> bool:
+		return each.is_food_store() and each.amount(B.Good.FOOD) > 0
+	)
+
+
+## Barrels a field will come to if its people go on as they are.
+func harvest_forecast(field: Building) -> int:
+	return field.crop.forecast(workers_at(field.id).size())
 
 
 ## The finished trading post, or null.
@@ -540,7 +639,7 @@ func placement_problem(kind: String, cell: Vector2i) -> String:
 			return "Something is already there."
 		if kind == Defs.TRADING_POST and building.kind == kind:
 			return "One trading post is enough. The neighbors only come to one."
-		if not building.done:
+		if not building.done and not building.is_open():
 			planned.append(building.rect())
 	for spot in WorldMap.cells_in(rect):
 		if not map.in_bounds(spot):
@@ -549,6 +648,8 @@ func placement_problem(kind: String, cell: Vector2i) -> String:
 			return "Can't build on water."
 		if map.terrain_at(spot) == WorldMap.Terrain.MARSH:
 			return "The ground is too wet."
+		if kind == Defs.FIELD and map.terrain_at(spot) == WorldMap.Terrain.SAND:
+			return "Corn won't grow in sand."
 	var trees := trees_for(null, rect).size()
 	if trees > 0:
 		return "%s in the way. Have a lumber camp cut %s down first." % (
@@ -559,7 +660,7 @@ func placement_problem(kind: String, cell: Vector2i) -> String:
 			return "It has to be at the water's edge."
 		if spot_beside(rect) == NOWHERE:
 			return "There are no fish here. Look for ripples in the water."
-	if map.would_cut_off(_gathering_cell(), rect, planned):
+	if not Defs.DEFS[kind].get("open", false) and map.would_cut_off(_gathering_cell(), rect, planned):
 		return "That would block the way through."
 	return ""
 
@@ -632,6 +733,8 @@ func workers_problem(building: Building, workers: Array[int]) -> String:
 ## camp, these trees. Returns "" if it can. Doesn't check the ground it is on.
 func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) -> String:
 	var problem := workers_problem(plan, workers)
+	if problem == "" and plan.is_field() and corn_to_spare() < B.SEED:
+		problem = "You need %d barrels of corn to plant." % B.SEED
 	if problem != "" or plan.kind != Defs.LUMBER_CAMP:
 		return problem
 	if trees.is_empty():
@@ -655,6 +758,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "ring_bell"}  for dinner
+##   {"type": "keep_seed", "on": bool}  whether cooks leave corn to plant
 ##   {"type": "set_bell", "every": int}  days between dinners, or 0 to ring by hand
 ##   {"type": "trade", "barrels": int, "axes": int, "gift": bool}  with visitors:
 ##       barrels of corn for copper, axes for more corn, and a gift of copper
@@ -667,6 +771,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "dev_copper", "count": int}  the same
 ##   {"type": "dev_visit"}  the neighbors come to trade now
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
+##   {"type": "dev_ripen"}  every field that has been sown
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
 ##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
@@ -694,6 +799,9 @@ func apply_command(command: Dictionary) -> String:
 			return problem
 		"set_bell":
 			bell_every = maxi(0, command["every"])
+			return ""
+		"keep_seed":
+			keeps_seed = command["on"]
 			return ""
 		"trade":
 			return _trade(command["barrels"], command["axes"], command["gift"])
@@ -740,6 +848,8 @@ func apply_command(command: Dictionary) -> String:
 			for spot in map.fish:
 				map.fish[spot] = B.MOST_FISH * int(command["percent"]) / 100
 			return ""
+		"dev_ripen":
+			return _dev_ripen()
 		"dev_needs":
 			needs_off = not command["on"]
 			return ""
@@ -789,6 +899,8 @@ func _send_workers(id: int, workers: Array[int]) -> String:
 		var problem := workers_problem(building, workers)
 		if problem == "" and building.job() == Defs.Job.MOVE and barrels_to_move() == 0:
 			problem = "There's nothing to move, or no storehouse with room for it."
+		if problem == "" and building.job() == Defs.Job.FARM and stage(building) == Stage.DONE:
+			problem = "There's nothing to do here until %s." % Calendar.day_text(B.PLANT_FROM)
 		if problem != "":
 			return problem
 	for settler in settlers:
@@ -978,6 +1090,152 @@ func _find_trading_work(settler: Settler, claims: Claims, post: Building) -> boo
 	if store == null:
 		store = buildings[0]
 	return _start_haul(settler, B.Good.CORN, count, post.cell, post.id, store.id)
+
+
+# --- Corn fields -------------------------------------------------------------
+
+
+## The corn grows, ripens and dies by the day.
+func _new_farm_day() -> void:
+	for field in buildings:
+		if field.is_field() and field.crop.new_day(weather.raining):
+			_tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size})
+	if Calendar.is_on(day(), B.FROST):
+		_freeze_fields()
+	elif Calendar.is_on(day(), B.FROST_REMINDER):
+		var standing := buildings.filter(func(each: Building) -> bool:
+			return each.crop.state != Crop.State.NONE
+		).size()
+		if standing > 0:
+			_tell({"kind": "frost_soon", "fields": standing})
+	var waiting := unplanted().size()
+	if waiting == 0:
+		return
+	if Calendar.is_on(day(), B.PLANT_FROM):
+		_tell({"kind": "plant", "fields": waiting})
+	elif Calendar.is_on(day(), B.PLANT_REMINDER):
+		_tell({"kind": "plant_soon", "fields": waiting})
+	elif Calendar.is_on(day() - 1, B.PLANT_BY):
+		_tell({"kind": "plant_late", "fields": waiting})
+
+
+func _freeze_fields() -> void:
+	for field in buildings:
+		if field.crop.state == Crop.State.NONE:
+			continue
+		_tell({"kind": "frost", "name": field.title(), "corn": field.crop.freeze()})
+		_stop_farming(field)
+
+
+## Farmers bring the seed and sow it, keep the weeds down while it grows, then
+## pick it and carry it in. When there is nothing more to do until next spring,
+## they are free to go.
+func _find_farm_work(settler: Settler, claims: Claims, field: Building) -> bool:
+	var state := field.crop.state
+	var corn := field.amount(B.Good.CORN)
+	var here: int = corn - claims.stock.get(Vector2i(field.id, B.Good.CORN), 0)
+	if state == Crop.State.NONE and can_plant():
+		var coming: int = claims.inbound.get(Vector2i(field.id, B.Good.CORN), 0)
+		if corn >= B.SEED:
+			return _start_at(settler, Settler.Task.FARM, field.id)
+		return corn + coming < B.SEED and _fetch(
+			settler, claims, field, B.Good.CORN, B.SEED - corn - coming
+		)
+	if here >= B.LOAD[B.Good.CORN] or (here > 0 and state == Crop.State.NONE):
+		var store := _closest_storehouse(field, claims, mini(here, B.LOAD[B.Good.CORN]))
+		if store == null:
+			store = buildings[0]
+		return _start_haul(settler, B.Good.CORN, here, field.cell, field.id, store.id)
+	match state:
+		Crop.State.SOWING, Crop.State.RIPE:
+			return _start_at(settler, Settler.Task.FARM, field.id)
+		Crop.State.GROWING:
+			if field.crop.weeds() >= B.HOE_STINT:
+				return _start_at(settler, Settler.Task.FARM, field.id)
+		_:
+			if stage(field) == Stage.DONE:
+				_send_home(settler)
+	return false
+
+
+func _farm(settler: Settler) -> void:
+	var field := building_by_id(settler.to_id)
+	var crop := field.crop
+	match crop.state:
+		Crop.State.NONE:
+			if not can_plant() or field.amount(B.Good.CORN) < B.SEED:
+				settler.clear_task()
+				return
+			field.add(B.Good.CORN, -B.SEED)
+			field.making = 0
+			crop.sow()
+		Crop.State.SOWING:
+			field.making += 1
+			if field.making >= B.SOW_TICKS:
+				field.making = 0
+				crop.start_growing()
+				_stop_farming(field)
+				return
+		Crop.State.GROWING:
+			if crop.weeds() == 0:
+				settler.clear_task()
+				return
+			crop.hoed += 1
+		Crop.State.RIPE:
+			field.making += 1
+			if field.making >= B.PICK_TICKS:
+				field.making = 0
+				field.add(B.Good.CORN, 1)
+				corn_grown += 1
+				if crop.pick():
+					_tell({"kind": "harvest", "name": field.title(), "corn": crop.last})
+					_stop_farming(field)
+				settler.clear_task()
+				return
+	_end_stint(settler, B.HOE_STINT)
+
+
+## Has someone in a field move along to another part of it every so often.
+func _end_stint(settler: Settler, length: int) -> void:
+	if settler.wait == 0:
+		settler.wait = length
+	settler.wait -= 1
+	if settler.wait == 0:
+		settler.clear_task()
+
+
+## Everyone in a field looks for something else to do there.
+func _stop_farming(field: Building) -> void:
+	field.making = 0
+	for settler in settlers:
+		if settler.task == Settler.Task.FARM and settler.to_id == field.id:
+			settler.clear_task()
+
+
+## Where in a field to work next. People start well apart and go up one row and
+## down the next.
+func _cell_in_field(settler: Settler, field: Building) -> Vector2i:
+	var rows: Array[Vector2i] = []
+	for y in field.rect().size.y:
+		for x in field.rect().size.x:
+			var along := x if y % 2 == 0 else field.rect().size.x - 1 - x
+			rows.append(field.cell + Vector2i(along, y))
+	var here := rows.find(settler.cell())
+	if here >= 0:
+		return rows[(here + 1) % rows.size()]
+	var place := maxi(0, workers_at(field.id).find(settler.id))
+	return rows[place * rows.size() / int(field.def()["workers_max"])]
+
+
+func _dev_ripen() -> String:
+	var ripened := 0
+	for field in buildings:
+		if field.crop.state in [Crop.State.SOWING, Crop.State.GROWING]:
+			_stop_farming(field)
+			field.crop.ripen()
+			ripened += 1
+			_tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size})
+	return "" if ripened > 0 else "No field has been sown."
 
 
 # --- Food --------------------------------------------------------------------
@@ -1193,33 +1451,38 @@ func _fetch_food(settler: Settler, claims: Claims, kitchen: Building, room: int)
 	return false
 
 
-## Something to eat for a kitchen: any that was dropped, or else from the closest
-## storehouse or the landing place.
+## Something to eat for a kitchen, or seed for a field: any that was dropped, or
+## else from the closest storehouse or the landing place. Seed can also come
+## straight from the trading post. Cooks leave the seed corn alone if told to.
 func _fetch(
-	settler: Settler, claims: Claims, kitchen: Building, good: B.Good, room: int
+	settler: Settler, claims: Claims, to: Building, good: B.Good, room: int
 ) -> bool:
+	if good == B.Good.CORN and keeps_seed and not to.is_field():
+		room = mini(room, corn_to_spare())
+		if room <= 0:
+			return false
 	var pile := _nearest_pile(settler, claims, good)
 	if pile != NOWHERE:
 		var key := Vector3i(pile.x, pile.y, good)
 		var count := mini(room, piles[key] - claims.piles.get(key, 0))
-		return _start_haul(settler, good, count, pile, Settler.FROM_GROUND, kitchen.id)
+		return _start_haul(settler, good, count, pile, Settler.FROM_GROUND, to.id)
 	var best: Building = null
 	var best_count := 0
 	for source in buildings:
-		if not source.is_food_store():
+		if not source.is_food_store() and not (to.is_field() and _has_seed(source)):
 			continue
 		var claimed: int = claims.stock.get(Vector2i(source.id, good), 0)
 		var count := source.amount(good) - claimed
 		if count <= 0:
 			continue
-		var gap := WorldMap.distance(source.cell, kitchen.cell)
-		if best == null or gap < WorldMap.distance(best.cell, kitchen.cell):
+		var gap := WorldMap.distance(source.cell, to.cell)
+		if best == null or gap < WorldMap.distance(best.cell, to.cell):
 			best = source
 			best_count = count
 	if best == null:
 		return false
 	return _start_haul(
-		settler, good, mini(room, best_count), best.cell, best.id, kitchen.id
+		settler, good, mini(room, best_count), best.cell, best.id, to.id
 	)
 
 
@@ -1374,6 +1637,8 @@ func _update(settler: Settler) -> void:
 			_cook(settler)
 		Settler.Task.FISH:
 			_fish(settler)
+		Settler.Task.FARM:
+			_farm(settler)
 		Settler.Task.EAT:
 			_eat(settler)
 		_:
@@ -1411,6 +1676,9 @@ func _is_crowded(settler: Settler) -> bool:
 func _stroll(settler: Settler, around: Vector2i, reach: int) -> void:
 	var offset := Vector2i(rng.randi_range(-reach, reach), rng.randi_range(-reach, reach))
 	var spot := around + offset
+	var there := building_at(spot)
+	if there != null and there.is_field() and there.id != settler.site:
+		return  # Nobody stands about in the corn.
 	if map.is_walkable(spot) and map.reachable(settler.cell(), spot):
 		settler.task = Settler.Task.WANDER
 		settler.path = map.find_path(settler.cell(), spot)
@@ -1429,6 +1697,8 @@ func _find_work_at(settler: Settler, site: Building) -> bool:
 			return _find_moving_work(settler, claims, site)
 		Defs.Job.TRADE:
 			return _find_trading_work(settler, claims, site)
+		Defs.Job.FARM:
+			return _find_farm_work(settler, claims, site)
 	match stage(site):
 		Stage.WORK:
 			if people_short(site) == 0 and not weather.stops_building():
@@ -1598,8 +1868,12 @@ func _set_off(settler: Settler) -> bool:
 				goal = _cell_beside_building(settler, settler.to_id)
 			elif settler.from_id != Settler.FROM_GROUND:
 				goal = _cell_beside_building(settler, settler.from_id)
-		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH:
-			goal = _cell_beside_building(settler, settler.to_id)
+		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM:
+			var place := building_by_id(settler.to_id)
+			if place.is_field():
+				goal = _cell_in_field(settler, place)
+			else:
+				goal = _cell_beside_building(settler, settler.to_id)
 		Settler.Task.EAT:
 			goal = _seat(settler, settler.to_id)
 	if not map.is_walkable(goal) or not map.reachable(here, goal):
@@ -1673,11 +1947,14 @@ func _build(settler: Settler) -> void:
 	site.work = mini(site.work + settler.build_rate(), site.work_allowed())
 	if site.work >= int(site.def()["work"]):
 		_finish(site)
+	elif site.is_field():
+		_end_stint(settler, B.DIG_STINT)
 
 
 func _finish(site: Building) -> void:
 	site.done = true
-	map.block(site.rect())
+	if not site.is_open():
+		map.block(site.rect())
 	revision += 1
 	for settler in settlers:
 		if settler.task == Settler.Task.BUILD and settler.to_id == site.id:
@@ -1899,6 +2176,8 @@ func to_dict() -> Dictionary:
 		"barrels_cooked": barrels_cooked,
 		"barrels_spoiled": barrels_spoiled,
 		"corn_bought": corn_bought,
+		"corn_grown": corn_grown,
+		"keeps_seed": keeps_seed,
 		"copper": copper,
 		"neighbors": neighbors.to_dict(),
 		"loads_burned": loads_burned,
@@ -1941,6 +2220,8 @@ func from_dict(data: Dictionary) -> void:
 	barrels_cooked = int(data["barrels_cooked"])
 	barrels_spoiled = int(data["barrels_spoiled"])
 	corn_bought = int(data["corn_bought"])
+	corn_grown = int(data["corn_grown"])
+	keeps_seed = data["keeps_seed"]
 	copper = int(data["copper"])
 	neighbors.from_dict(data["neighbors"])
 	loads_burned = int(data["loads_burned"])

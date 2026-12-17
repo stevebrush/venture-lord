@@ -50,13 +50,14 @@ const GROUND := {
 	WorldMap.Terrain.MARSH: Color(0.33, 0.37, 0.24),
 }
 ## What someone is dressed and equipped for.
-enum Role { IDLE, WOODCUTTER, BUILDER, COOK, FISHER }
+enum Role { IDLE, WOODCUTTER, BUILDER, COOK, FISHER, FARMER }
 const SHIRTS := {
 	Role.IDLE: Color(0.72, 0.68, 0.58),
 	Role.WOODCUTTER: Color(0.66, 0.24, 0.17),
 	Role.BUILDER: Color(0.82, 0.58, 0.20),
 	Role.COOK: Color(0.95, 0.93, 0.89),
 	Role.FISHER: Color(0.23, 0.45, 0.56),
+	Role.FARMER: Color(0.52, 0.36, 0.50),
 }
 
 var _iso: Iso
@@ -415,6 +416,9 @@ func _draw_settler(role: Role, carrying: int, eating: bool) -> Dictionary:
 			[Vector2(7.2, -18), Vector2(11.2, -17), Vector2(10.2, -13.4), Vector2(6.6, -14.8)],
 			Color(0.62, 0.64, 0.66)
 		)
+	elif role == Role.FARMER:  # With a hoe.
+		pen.line(Vector2(2.6, -10), Vector2(10.5, -1.5), 1.2, WOOD_LIGHT)
+		pen.line(Vector2(10.8, -2.4), Vector2(8.2, 0.6), 2.6, Color(0.42, 0.42, 0.44))
 	elif role == Role.BUILDER:
 		pen.line(Vector2(3.4, -6), Vector2(7, -13), 1.2, WOOD_LIGHT)
 		pen.line(Vector2(5, -14), Vector2(9.4, -12.2), 2.4, Color(0.42, 0.42, 0.44))

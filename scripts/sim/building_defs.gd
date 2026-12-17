@@ -8,24 +8,27 @@ const LUMBER_CAMP := "lumber_camp"
 const COOK_FIRE := "cook_fire"
 const FISHING_STAGE := "fishing_stage"
 const TRADING_POST := "trading_post"
+const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const COTTAGE := "cottage"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, FISHING_STAGE, STOREHOUSE, TRADING_POST, COTTAGE,
+	LUMBER_CAMP, COOK_FIRE, FISHING_STAGE, STOREHOUSE, TRADING_POST, FIELD, COTTAGE,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
-enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE }
+## FARM is the same once the harvest is in, until it is time to plant again.
+enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE, FARM }
 
 ## timber: loads needed. work: person-ticks to build. workers_min, workers_max:
 ## how many people can be sent to it. With fewer, building stops.
 ## job: what people do here once it is built. skill: who is best sent here.
 ## keeps: goods stored here. food_capacity: barrels it holds, or -1 for no
-## limit. covered: keeps food dry. homes: people it houses.
+## limit. covered: keeps food dry. homes: people it houses. open: people can
+## still walk across it once it is done.
 const DEFS := {
 	LANDING: {
 		"name": "Landing place",
@@ -110,6 +113,21 @@ const DEFS := {
 		"food_capacity": -1,
 		"covered": true,
 		"homes": 0,
+	},
+	FIELD: {
+		"name": "Corn field",
+		"size": Vector2i(4, 4),
+		"timber": 0,
+		"work": 20 * B.TICKS_PER_DAY,
+		"workers_min": 2,
+		"workers_max": 5,
+		"job": Job.FARM,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.CORN],
+		"food_capacity": -1,
+		"covered": false,
+		"homes": 0,
+		"open": true,
 	},
 	COTTAGE: {
 		"name": "Cottage",
