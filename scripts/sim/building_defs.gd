@@ -36,8 +36,10 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## in the game yet.
 enum Unlock { NONE, FISH, TOWN, SEED, STOREHOUSE, LATER }
 
-## timber: loads it costs, which the colony must have before starting. work: person-ticks to build. workers_min, workers_max:
-## how many people can be sent to it. With fewer, building stops.
+## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
+## workers: how many people it takes to start it. If it loses some later, the rest
+## carry on. workers_fewest: only for what can be done with fewer, if the player
+## likes.
 ## job: what people do here once it is built. skill: who is best sent here.
 ## keeps: goods stored here. food_capacity: barrels it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
@@ -48,8 +50,8 @@ const DEFS := {
 		"size": Vector2i(2, 2),
 		"timber": 0,
 		"work": 0,
-		"workers_min": 1,
-		"workers_max": 10,
+		"workers": 10,
+		"workers_fewest": 1,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED],
@@ -62,8 +64,7 @@ const DEFS := {
 		"size": Vector2i(2, 2),
 		"timber": 10,
 		"work": B.TICKS_PER_DAY / 4,
-		"workers_min": 1,
-		"workers_max": 5,
+		"workers": 5,
 		"job": Job.FELL,
 		"skill": B.Skill.WOODSMAN,
 		"keeps": [B.Good.TIMBER],
@@ -76,8 +77,7 @@ const DEFS := {
 		"size": Vector2i(2, 2),
 		"timber": 10,
 		"work": 2 * B.TICKS_PER_DAY,
-		"workers_min": 1,
-		"workers_max": 4,
+		"workers": 4,
 		"job": Job.COOK,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD, B.Good.CORN],
@@ -90,8 +90,7 @@ const DEFS := {
 		"size": Vector2i(2, 2),
 		"timber": 15,
 		"work": 20 * B.TICKS_PER_DAY,
-		"workers_min": 2,
-		"workers_max": 6,
+		"workers": 6,
 		"job": Job.FISH,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD],
@@ -105,8 +104,7 @@ const DEFS := {
 		"size": Vector2i(3, 2),
 		"timber": 40,
 		"work": 250 * B.TICKS_PER_DAY,
-		"workers_min": 30,
-		"workers_max": 40,
+		"workers": 40,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED],
@@ -119,8 +117,7 @@ const DEFS := {
 		"size": Vector2i(2, 2),
 		"timber": 20,
 		"work": 30 * B.TICKS_PER_DAY,
-		"workers_min": 1,
-		"workers_max": 4,
+		"workers": 4,
 		"job": Job.TRADE,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD, B.Good.SEED],
@@ -134,8 +131,7 @@ const DEFS := {
 		"size": Vector2i(4, 4),
 		"timber": 0,
 		"work": 20 * B.TICKS_PER_DAY,
-		"workers_min": 2,
-		"workers_max": 5,
+		"workers": 5,
 		"job": Job.FARM,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.CORN, B.Good.SEED],
@@ -150,8 +146,7 @@ const DEFS := {
 		"size": Vector2i(2, 2),
 		"timber": 20,
 		"work": 80 * B.TICKS_PER_DAY,
-		"workers_min": 3,
-		"workers_max": 8,
+		"workers": 8,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [],
@@ -165,8 +160,8 @@ const DEFS := {
 		"size": Vector2i.ONE,
 		"timber": 0,
 		"work": 0,
-		"workers_min": 10,
-		"workers_max": 40,
+		"workers": 40,
+		"workers_fewest": 10,
 		"job": Job.NONE,
 		"skill": B.Skill.NONE,
 		"keeps": [],

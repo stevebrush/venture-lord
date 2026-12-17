@@ -41,8 +41,17 @@ static var _icons: Dictionary[String, Texture2D] = {}
 # --- Wording -----------------------------------------------------------------
 
 
-## What is going on at a building, in a few words, or "" if nothing is.
+## What is going on at a building, in a few words, or "" if nothing is. Says if it
+## is short of people.
 static func doing(sim: Colony, site: Building) -> String:
+	var now := _doing(sim, site)
+	var short := sim.people_short(site)
+	if now == "" or short == 0 or sim.workers_at(site.id).is_empty():
+		return now
+	return "%s, %s short" % [now, people(short)]
+
+
+static func _doing(sim: Colony, site: Building) -> String:
 	if sim.needs_trees(site):
 		return "needs trees to cut"
 	var stage := sim.stage(site)
@@ -77,8 +86,6 @@ static func doing(sim: Colony, site: Building) -> String:
 		return "waiting for the neighbors"
 	if site.job() == Defs.Job.FISH:
 		return "waiting for more fish" if sim.fish_left(site) * B.MOST_FISH < B.FISH else "fishing"
-	if sim.people_short(site) > 0:
-		return "needs %d more people" % sim.people_short(site)
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -153,7 +160,7 @@ static func purpose(kind: String) -> String:
 		Defs.COOK_FIRE:
 			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel."
 		Defs.FISHING_STAGE:
-			return "Brings in fish from the water beside it. Too many people will fish a spot out in time."
+			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone."
 		Defs.STOREHOUSE:
 			return "Keeps %d barrels of food, which spoils fast on the beach and slowly in here." % def["food_capacity"]
 		Defs.TRADING_POST:
@@ -408,13 +415,6 @@ static func about(length: float) -> String:
 	return "about 1 dry day" if roundi(length) == 1 else "about %d dry days" % roundi(length)
 
 
-## How many days something could take: "17–25", or "1 or less".
-static func day_range(low: float, high: float) -> String:
-	if high <= 1.0:
-		return "1 or less"
-	return "%d–%d" % [roundi(low), roundi(high)]
-
-
 static func trees(count: int) -> String:
 	return "1 tree" if count == 1 else "%d trees" % count
 
@@ -422,13 +422,6 @@ static func trees(count: int) -> String:
 ## The same words with a capital letter to start.
 static func sentence(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
-
-
-## "30–40 people", or "up to 5 people" when one is enough.
-static func people_range(fewest: int, most: int) -> String:
-	if fewest <= 1:
-		return "up to %d people" % most
-	return "%d–%d people" % [fewest, most]
 
 
 static func people(count: int) -> String:

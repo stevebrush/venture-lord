@@ -362,7 +362,7 @@ func marked_count(building_id: int) -> int:
 ## The most people that can be sent to a building now. Everyone at a lumber camp
 ## needs an axe.
 func workers_max(building: Building) -> int:
-	var most: int = building.def()["workers_max"]
+	var most := building.workers_full()
 	if building.kind != Defs.LUMBER_CAMP:
 		return most
 	return clampi(axes_free(building), 0, most)
@@ -392,20 +392,27 @@ func needs_trees(building: Building) -> bool:
 	)
 
 
-## How many more people it takes before building can go on.
+## How many people are missing from somewhere that should have a set number.
 func people_short(building: Building) -> int:
-	if building.done:
+	if building.crew_varies() or not building.takes_workers() or stage(building) == Stage.DONE:
 		return 0
-	return maxi(0, building.workers_min() - workers_at(building.id).size())
+	return maxi(0, workers_max(building) - workers_at(building.id).size())
 
 
-## Whether there is work here and not enough people to do it.
+## How many people the player is to choose for a building: all it takes to start
+## it, or as many of those as there are once it has been started.
+func crew_to_choose(building: Building) -> int:
+	if building_by_id(building.id) == null:
+		return building.workers_full()
+	return mini(workers_max(building), workers_at(building.id).size() + idle_count())
+
+
+## Whether there is work here and nobody to do it, or some are missing and there
+## are idle people who could take their place.
 func needs_people(building: Building) -> bool:
-	if not building.takes_workers():
+	if not building.takes_workers() or stage(building) == Stage.DONE:
 		return false
-	if not building.done:
-		return people_short(building) > 0
-	return workers_at(building.id).is_empty() and stage(building) != Stage.DONE
+	return workers_at(building.id).is_empty() or (people_short(building) > 0 and idle_count() > 0)
 
 
 ## Everyone, with those the player is likeliest to want for a building first:
@@ -435,18 +442,12 @@ func candidates(building: Building) -> Array[int]:
 
 
 ## The best people for a building who wouldn't have to leave other work, as many
-## as there is room for.
+## as it takes. Those who would hate it only go if there is nobody else.
 func suggest_workers(building: Building) -> Array[int]:
 	var free := candidates(building).filter(func(id: int) -> bool:
 		return is_free_for(settler_by_id(id), building)
 	)
-	var willing := free.filter(func(id: int) -> bool:
-		return not settler_by_id(id).dislikes(building.work_kind())
-	)
-	# Those who would hate it only go if there is nobody else.
-	if willing.size() < building.workers_min():
-		willing = free.slice(0, building.workers_min())
-	return willing.slice(0, workers_max(building))
+	return free.slice(0, workers_max(building))
 
 
 ## Days of building left if this many people without the skill did it.
@@ -639,7 +640,7 @@ func unplanted() -> Array[Building]:
 ## Whether a field dug here could still be planted before it is too late this
 ## year, if everyone who fits were put to digging it.
 func grows_this_year(plan: Building) -> bool:
-	var digging := ceili(days_for(plan, plan.def()["workers_max"]))
+	var digging := ceili(days_for(plan, plan.workers_full()))
 	return can_plant() and Calendar.days_until(day(), B.PLANT_BY) >= digging
 
 
@@ -1004,7 +1005,10 @@ func plan_building(kind: String, cell: Vector2i) -> Building:
 
 ## Why these people can't be sent to a building, or "" if they can.
 func workers_problem(building: Building, workers: Array[int]) -> String:
-	var fewest := building.workers_min()
+	# What has been started goes on with whoever there is.
+	var fewest := building.workers_fewest() if building_by_id(building.id) == null else 1
+	if building.kind == Defs.LUMBER_CAMP and axes_free(building) < fewest:
+		return "You need %d axes for this, and have %d free." % [fewest, maxi(0, axes_free(building))]
 	if workers.size() < fewest:
 		var idle := idle_count()
 		if idle + workers_at(building.id).size() < fewest:
@@ -1013,7 +1017,9 @@ func workers_problem(building: Building, workers: Array[int]) -> String:
 			]
 		if fewest == 1:
 			return "Choose someone to work here."
-		return "Choose at least %d people to work here." % fewest
+		if building.crew_varies():
+			return "Choose at least %d people." % fewest
+		return "Choose %d people to work here." % fewest
 	for id in workers:
 		var settler := settler_by_id(id)
 		if settler == null or settler.site < 0:
@@ -1022,8 +1028,8 @@ func workers_problem(building: Building, workers: Array[int]) -> String:
 			return "%s already has a job at the %s." % [
 				settler.name, building_by_id(settler.site).title().to_lower()
 			]
-	if workers.size() > int(building.def()["workers_max"]):
-		return "There's only room for %d people." % building.def()["workers_max"]
+	if workers.size() > building.workers_full():
+		return "There's only room for %d people." % building.workers_full()
 	if workers.size() > workers_max(building):
 		return "There aren't enough axes for everyone."
 	return ""
@@ -1219,7 +1225,6 @@ func _send_workers(id: int, workers: Array[int]) -> String:
 		elif settler.site != id and wanted:
 			_send_home(settler)
 			settler.site = id
-	_stop_short_handed_work()
 	revision += 1
 	return ""
 
@@ -1230,7 +1235,6 @@ func _free_people(people: Array[int]) -> String:
 		if settler.site > 0 and people.has(settler.id):
 			_send_home(settler)
 			freed += 1
-	_stop_short_handed_work()
 	revision += 1
 	return "" if freed > 0 else "They're idle already, or off exploring."
 
@@ -1686,7 +1690,7 @@ func _cell_in_field(settler: Settler, field: Building) -> Vector2i:
 	if here >= 0:
 		return rows[(here + 1) % rows.size()]
 	var place := maxi(0, workers_at(field.id).find(settler.id))
-	return rows[place * rows.size() / int(field.def()["workers_max"])]
+	return rows[place * rows.size() / field.workers_full()]
 
 
 ## When there is nothing else left, the seed corn becomes food.
@@ -2049,7 +2053,6 @@ func _die(settler: Settler) -> void:
 	dead.append({"name": settler.name, "day": day()})
 	_tell({"kind": "death", "name": settler.name})
 	_mourn(settler)
-	_stop_short_handed_work()
 
 
 ## Friends take a death hard, wherever they are, and everyone else a little.
@@ -2142,13 +2145,6 @@ func _release(building: Building) -> void:
 	for settler in settlers:
 		if settler.site == building.id:
 			_send_home(settler)
-
-
-## Stops the building wherever there are no longer enough people for it.
-func _stop_short_handed_work() -> void:
-	for settler in settlers:
-		if settler.task == Settler.Task.BUILD and people_short(building_by_id(settler.to_id)) > 0:
-			settler.clear_task()
 
 
 ## Stops anyone cutting a tree that is no longer theirs to cut.
@@ -2268,7 +2264,7 @@ func _find_work_at(settler: Settler, site: Building) -> bool:
 			return _find_farm_work(settler, claims, site)
 	match stage(site):
 		Stage.WORK:
-			if people_short(site) == 0 and not weather.stops_building():
+			if not weather.stops_building():
 				return _start_at(settler, Settler.Task.BUILD, site.id)
 	return _find_timber_for(settler, claims, site)
 

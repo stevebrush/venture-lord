@@ -50,7 +50,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])
 	for dock in sim.buildings:
 		if dock.done and dock.kind == Defs.FISHING_STAGE and sim.fish_left(dock) < FEW_FISH:
-			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water, or put fewer men on it, and the fish will come back."])
+			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water a good while, and the fish will come back."])
 			break
 	if sim.idle_count() > MANY_IDLE:
 		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do, sir. They eat the same as the ones who work."])

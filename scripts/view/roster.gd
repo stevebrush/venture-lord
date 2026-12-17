@@ -208,9 +208,15 @@ func _refresh() -> void:
 			Widgets.tint(part, Widgets.INK if can_pick else Color(Widgets.INK_FADED, 0.75))
 
 	var count := _picked.size()
-	var fewest := _building.workers_min()
-	var most: int = _building.def()["workers_max"]
-	_needs.text = "Takes %s." % Widgets.people_range(fewest, most)
+	var most := _building.workers_full()
+	var varies := _building.crew_varies()
+	var fewest := _building.workers_fewest() if varies else maxi(1, _sim.crew_to_choose(_building))
+	if not varies:
+		_needs.text = "Takes %s." % Widgets.people(most)
+	elif fewest > 1:
+		_needs.text = "Takes %d–%d people." % [fewest, most]
+	else:
+		_needs.text = "Takes up to %d people." % most
 	if count >= most:
 		_needs.text += " Untick someone to choose another."
 	elif count >= _sim.workers_max(_building):
@@ -232,8 +238,8 @@ func _refresh() -> void:
 		emptying = true
 		_use.text = "Send nobody"
 	for button in _handfuls:
-		button.visible = most >= BIG_CREW
-	_use.disabled = not emptying and _sim.workers_problem(_building, _picked) != ""
+		button.visible = varies and most >= BIG_CREW
+	_use.disabled = not emptying and (count < fewest or _sim.workers_problem(_building, _picked) != "")
 
 
 func _passes(settler: Settler) -> bool:

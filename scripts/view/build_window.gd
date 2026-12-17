@@ -53,7 +53,10 @@ func refresh(sim: Colony) -> void:
 		row["picture"].modulate = Color(0.35, 0.30, 0.25, 0.45) if is_locked else Color.WHITE
 		row["text"].text = waits[1] if is_locked else Widgets.purpose(kind)
 		row["cost"].text = waits[0] if is_locked else cost(kind)
+		row["crew"].text = "" if is_locked else Widgets.people(Defs.DEFS[kind]["workers"])
 		var can_pay := sim.lumber_problem(kind) == ""
+		var can_staff: bool = sim.idle_count() >= int(Defs.DEFS[kind]["workers"])
+		Widgets.tint(row["crew"], Widgets.INK if can_staff else Widgets.WAX)
 		Widgets.tint(row["name"], Widgets.INK_FADED if is_locked else Widgets.INK)
 		# Red is for what stops it being started.
 		Widgets.tint(row["cost"], Widgets.INK_FADED if is_locked else (Widgets.INK if can_pay else Widgets.WAX))
@@ -99,8 +102,14 @@ func _add_row(kind: String) -> Dictionary:
 	var price := Widgets.label()
 	price.custom_minimum_size.x = COST_WIDTH
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	price.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(price)
-	for part: Control in [line, picture, column, name_label, text, price]:
+	var crew := Widgets.label()
+	crew.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var takes := VBoxContainer.new()
+	takes.add_theme_constant_override("separation", 1)
+	takes.alignment = BoxContainer.ALIGNMENT_CENTER
+	takes.add_child(price)
+	takes.add_child(crew)
+	line.add_child(takes)
+	for part: Control in [line, picture, column, name_label, text, takes, price, crew]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return {"button": button, "picture": picture, "name": name_label, "text": text, "cost": price}
+	return {"button": button, "picture": picture, "name": name_label, "text": text, "cost": price, "crew": crew}

@@ -470,7 +470,8 @@ func close_window() -> void:
 
 
 ## Starts planning a building here. Choosing a new place for the same kind of
-## building keeps the people and trees already chosen.
+## building keeps the people and trees already chosen. Otherwise the best people are
+## picked, and the player can change them.
 func _start_plan(kind: String, cell: Vector2i) -> void:
 	var problem := sim.placement_problem(kind, cell)
 	if problem != "":
@@ -480,6 +481,8 @@ func _start_plan(kind: String, cell: Vector2i) -> void:
 	if _plan != null and _plan.building.kind == kind:
 		plan.workers = _plan.workers
 		plan.trees = _plan.trees
+	else:
+		plan.workers = sim.suggest_workers(plan.building)
 	_selected = 0
 	_hud.build.hide()
 	_set_plan(plan)

@@ -27,6 +27,7 @@ const Plan := preload("res://scripts/view/plan.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 
+const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen"}
 const WIDTH := 440.0
 const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
 
@@ -154,8 +155,8 @@ func _about_text() -> String:
 		Defs.COOK_FIRE:
 			return "Cooks turn provisions into meals, and people come when they are hungry. They can eat straight from the barrels instead, but cooked food goes a good deal further."
 		Defs.FISHING_STAGE:
-			return "%d people catch about %s a week, and take it to a storehouse or the landing place. More than %d will fish this spot out in time." % [
-				def["workers_max"], Widgets.barrels(_weekly_catch(def["workers_max"])), _steady_fishers()
+			return "%d people catch about %s a week, and take it to a storehouse or the landing place. They will empty this spot in time. The fish come back if they are left alone." % [
+				def["workers"], Widgets.barrels(_weekly_catch(def["workers"]))
 			]
 		Defs.TRADING_POST:
 			return "Your neighbors come here every couple of weeks to trade for copper and axes. Whoever works here carries in what you buy."
@@ -174,8 +175,7 @@ func _about_text() -> String:
 ## what it really needs. A cross is for something that stops it being started.
 func _needs_rows() -> Array[Dictionary]:
 	var def := _building.def()
-	var fewest: int = def["workers_min"]
-	var most: int = def["workers_max"]
+	var crew := _building.workers_full()
 	var rows: Array[Dictionary] = []
 
 	var lumber: int = def["timber"]
@@ -194,28 +194,22 @@ func _needs_rows() -> Array[Dictionary]:
 		})
 
 	if _plan.is_camp():
-		var chosen := _plan.workers.size()
-		var enough := _sim.axes_free(_building) >= maxi(fewest, chosen)
-		var uses := "%d–%d" % [fewest, most] if chosen == 0 else str(chosen)
+		var free := maxi(0, _sim.axes_free(_building))
 		rows.append({
-			"mark": "tick" if enough else "cross", "heading": "Axes",
-			"text": uses + ", one for each person",
+			"mark": "tick" if free >= crew else "cross", "heading": "Axes",
+			"text": "%d, one for each person" % crew, "side": "%d free" % free,
 		})
 
 	var idle := _sim.idle_count()
 	rows.append({
-		"mark": "tick" if idle >= fewest else "cross", "heading": "People",
-		"text": "%d–%d" % [fewest, most], "side": "%d idle" % idle,
+		"mark": "tick" if idle >= crew else "cross", "heading": "People",
+		"text": str(crew), "side": "%d idle" % idle,
 	})
 
-	var days := Widgets.day_range(
-		_sim.days_for(_building, most), _sim.days_for(_building, fewest)
-	)
-	if _building.is_field():
-		days += " dry days to dig"
-	elif not _plan.is_camp():
-		days += " dry days, less with carpenters"
-	rows.append({"mark": "dot", "heading": "Days", "text": days})
+	var days := _sim.days_to_build(_building, _plan.workers)
+	if days < 0:
+		days = _sim.days_for(_building, crew)
+	rows.append({"mark": "dot", "heading": "Days", "text": Widgets.sentence(Widgets.about(days))})
 	if _building.kind == Defs.COOK_FIRE:
 		rows.append({
 			"mark": "tick" if _sim.has_lumber_camp() else "dot", "heading": "Firewood",
@@ -254,7 +248,7 @@ func _drawback_text() -> String:
 		])
 	var days := _sim.days_to_build(_building, _plan.workers)
 	if days < 0:
-		days = _sim.days_for(_building, _building.def()["workers_max"])
+		days = _sim.days_for(_building, _building.workers_full())
 	if not _sim.can_plant():
 		lines.append("Nothing will grow here until next year. You can still dig it, and the seed will wait in the ground until %s." % spring)
 	elif days > _days_to_plant() - 1:
@@ -267,7 +261,7 @@ func _extra_food() -> String:
 	if _plan.is_camp():  # The felling never ends, so this is for as long as it goes on.
 		var count := _plan.workers.size()
 		if count == 0:
-			count = _building.def()["workers_max"]
+			count = _building.workers_full()
 		var days := B.BARREL / float(count * B.TICKS_PER_DAY * (B.TOIL - 1))
 		return "1 extra barrel every %d days for %s" % [roundi(days), Widgets.people(count)]
 	var barrels := _sim.food_to_build(_building, _plan.workers)
@@ -294,16 +288,30 @@ func _times_as_fast() -> String:
 func _choice_rows() -> Array[Dictionary]:
 	var count := _plan.workers.size()
 	var rows: Array[Dictionary] = [{
-		"mark": "tick" if count >= _building.workers_min() else "cross",
+		"mark": "tick" if count == _building.workers_full() else "cross",
 		"heading": "Workers",
-		"text": "None chosen" if count == 0 else "%d chosen" % count,
-		"button": "Choose workers",
+		"text": _chosen_text(),
+		"button": "Change people",
 		"action": _open_workers,
 	}]
 	if _plan.is_camp():
 		rows.append(_trees_row(_plan.trees.size(), "None chosen", "%d chosen"))
 		rows[-1]["mark"] = "cross" if _plan.trees.is_empty() else "tick"
 	return rows
+
+
+## How many people are to go, and how many of them know the work.
+func _chosen_text() -> String:
+	var count := _plan.workers.size()
+	if count == 0:
+		return "Nobody is idle" if _sim.suggest_workers(_building).is_empty() else "None chosen"
+	var right: B.Skill = _building.def()["skill"]
+	var able := 0
+	for id in _plan.workers:
+		able += int(right != B.Skill.NONE and _sim.settler_by_id(id).skill == right)
+	if able == 0:
+		return "%d chosen" % count
+	return "%d chosen, with %d %s" % [count, able, Widgets.SKILLS[right] if able == 1 else SKILLED[right]]
 
 
 ## What the choices so far will cost the rest of the colony.
@@ -519,8 +527,8 @@ func _meals_of_wood() -> int:
 
 func _fishing_advice(count: int) -> String:
 	if count > _steady_fishers():
-		return "With more than %d people, the fish will run out" % _steady_fishers()
-	return "%d people can fish here for ever" % _steady_fishers()
+		return "They will run out in time. Left alone, they come back"
+	return "Not enough people here to empty it"
 
 
 func _spoiling_text() -> String:
@@ -534,7 +542,7 @@ func _spoiling_text() -> String:
 
 func _workers_row() -> Dictionary:
 	var ids := _sim.workers_at(_building.id)
-	var lines: Array[String] = ["%d of %d" % [ids.size(), _building.def()["workers_max"]]]
+	var lines: Array[String] = ["%d of %d" % [ids.size(), _building.workers_full()]]
 	if ids.is_empty():
 		lines = ["Nobody"]
 	elif _building.kind == Defs.LUMBER_CAMP:
@@ -559,12 +567,12 @@ func _trees_row(count: int, none: String, some: String) -> Dictionary:
 	return row
 
 
-## The list opens with whoever has been chosen so far. If that is nobody, the
-## best people are ticked, but they only count once the player confirms them.
+## The list opens with whoever has been chosen so far, or the best people if that
+## is nobody. Changes only count once the player confirms them.
 func _open_workers() -> void:
 	var workers := _plan.workers if _plan != null else _sim.workers_at(_building.id)
-	if workers.is_empty():
-		workers = _sim.suggest_workers(_building)
+	if workers.is_empty() or workers.size() < _building.workers_full() and not _building.crew_varies():
+		workers = _sim.suggest_workers(_building)  # Those there now, and the best to join them.
 	_overview.visible = false
 	_roster.open(_sim, _building, workers)
 	workers_opened.emit()

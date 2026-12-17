@@ -291,7 +291,7 @@ func _open_people(goal: Expedition.Goal) -> void:
 		people.assign(_parties[goal])
 	else:
 		for id in _sim.candidates(stand_in):
-			if people.size() < stand_in.workers_min() and not taken.has(id):
+			if people.size() < stand_in.workers_fewest() and not taken.has(id):
 				if _sim.is_free_for(_sim.settler_by_id(id), stand_in):
 					people.append(id)
 	_roster.open(_sim, stand_in, people, taken)

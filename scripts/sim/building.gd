@@ -92,9 +92,19 @@ func takes_workers() -> bool:
 	return not done or job() != Defs.Job.NONE
 
 
-## The fewest people who can work here. Once it is built, anyone can help.
-func workers_min() -> int:
-	return 1 if done else int(def()["workers_min"])
+## Everyone it takes.
+func workers_full() -> int:
+	return def()["workers"]
+
+
+## Whether the player decides how many go, and not only who.
+func crew_varies() -> bool:
+	return def().has("workers_fewest")
+
+
+## The fewest people it can be started with.
+func workers_fewest() -> int:
+	return def().get("workers_fewest", workers_full())
 
 
 func keeps(good: int) -> bool:

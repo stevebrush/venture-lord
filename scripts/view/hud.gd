@@ -347,7 +347,7 @@ func show_under_mouse(text: String) -> void:
 func _show_tool_hint() -> void:
 	var text: String = TOOL_HINTS[_tool]
 	if _tool == Tool.LOOK and planning:
-		text = "Choose what it needs, then start building."
+		text = "See what it needs, then start building."
 	_show_hint(text, Widgets.INK)
 
 
