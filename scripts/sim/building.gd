@@ -44,7 +44,15 @@ func is_food_store() -> bool:
 ## Room for more food. Places without a limit always have some.
 func food_room() -> int:
 	var most: int = def()["food_capacity"]
-	return 1000000 if most < 0 else most - amount(B.Good.FOOD)
+	return 1000000 if most < 0 else most - food()
+
+
+## Barrels of anything that can be eaten.
+func food() -> int:
+	var total := 0
+	for good in B.FOODS:
+		total += amount(good)
+	return total
 
 
 func rect() -> Rect2i:

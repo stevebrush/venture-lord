@@ -8,6 +8,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Iso := preload("res://scripts/view/iso.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
@@ -23,8 +24,9 @@ const GOING_UP := {
 const ROLES := {
 	Defs.Job.NONE: Art.Role.BUILDER, Defs.Job.FELL: Art.Role.WOODCUTTER,
 	Defs.Job.COOK: Art.Role.COOK, Defs.Job.FISH: Art.Role.FISHER,
-	Defs.Job.MOVE: Art.Role.BUILDER,
+	Defs.Job.MOVE: Art.Role.BUILDER, Defs.Job.TRADE: Art.Role.IDLE,
 }
+const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-17, -7), Vector2(14, -10)]
 const PLAN_TINT := Color(0.85, 1.0, 0.75, 0.55)
 const POOR_PLAN_TINT := Color(1.0, 0.88, 0.45, 0.6)
 
@@ -52,6 +54,9 @@ var _pointer: Sprite2D
 var _ghost: Sprite2D  ## The building being planned.
 var _plan: Plan
 var _seen_camp := 0
+var _visitors: Array[Sprite2D] = []  ## The neighbors' trading party.
+var _visitors_before := Vector2.ZERO
+var _trade_sign: Sprite2D
 var _before: Dictionary[int, Vector2] = {}  ## Settler positions one tick ago.
 
 
@@ -78,6 +83,8 @@ func show_plan(plan: Plan) -> void:
 				Art.apply(_ghost, _art.lumber_camp(size, true, 0))
 			Defs.COOK_FIRE:
 				Art.apply(_ghost, _art.cook_fire(size, true, true, 0))
+			Defs.TRADING_POST:
+				Art.apply(_ghost, _art.trading_post(size, 1.0, 0))
 			Defs.FISHING_STAGE:
 				Art.apply(_ghost, _art.fishing_stage(size, 1.0, 0))
 			_:
@@ -88,6 +95,7 @@ func show_plan(plan: Plan) -> void:
 func remember_positions(sim: Colony) -> void:
 	for settler in sim.settlers:
 		_before[settler.id] = settler.pos
+	_visitors_before = sim.neighbors.pos
 
 
 ## `between` is how far the clock is from the last tick to the next, 0 to 1.
@@ -102,6 +110,7 @@ func show_state(sim: Colony, between: float, animation_delta: float, camp_id: in
 	_show_fish(sim)
 	_show_buildings(sim)
 	_show_settlers(sim, between)
+	_show_visitors(sim, between)
 
 
 ## The settler drawn nearest to a point, or null.
@@ -232,13 +241,15 @@ func _show_badge(badges: Dictionary[int, Sprite2D], building: Building, art: Dic
 func _building_art(sim: Colony, building: Building) -> Dictionary:
 	var size := building.rect().size
 	if building.kind == Defs.LANDING:
-		return _art.landing(size, building.amount(B.Good.FOOD))
+		return _art.landing(size, building.food())
+	if building.kind == Defs.TRADING_POST:
+		return _art.trading_post(size, building.progress(), building.amount(B.Good.CORN))
 	if building.kind == Defs.LUMBER_CAMP:
 		var logs := ceili(building.amount(B.Good.TIMBER) / TIMBER_PER_LOG)
 		return _art.lumber_camp(size, building.done, logs)
 	if building.kind == Defs.COOK_FIRE:
 		var lit := building.cooked > 0 or not sim.workers_at(building.id).is_empty()
-		return _art.cook_fire(size, building.done, lit, building.amount(B.Good.FOOD))
+		return _art.cook_fire(size, building.done, lit, building.food())
 	if building.kind == Defs.FISHING_STAGE:
 		return _art.fishing_stage(size, building.progress(), building.amount(B.Good.FOOD))
 	return _art.house(building.kind, size, _step(building))
@@ -286,6 +297,41 @@ func _show_settlers(sim: Colony, between: float) -> void:
 			sprite.offset.y -= absf(sin(beat)) * 2.5
 	_drop_missing(_settlers, alive)
 	_show_pointer()
+
+
+func _show_visitors(sim: Colony, between: float) -> void:
+	var near := sim.neighbors
+	while _visitors.size() < PARTY.size():
+		_visitors.append(_add_sprite({}, Vector2.ZERO))
+	# Arriving out of the woods is a jump, not a walk across the map.
+	var from := _visitors_before if _visitors_before.distance_to(near.pos) < 2.0 else near.pos
+	var to := _iso.to_world(from.lerp(near.pos, between))
+	for i in PARTY.size():
+		var sprite := _visitors[i]
+		sprite.visible = near.is_about()
+		if not sprite.visible:
+			continue
+		Art.apply(sprite, _art.visitor(i, near.corn > i * 3))
+		var spot := to + PARTY[i]
+		if absf(spot.x - sprite.position.x) > 0.01:
+			sprite.flip_h = spot.x < sprite.position.x
+		sprite.position = spot
+		if sprite.flip_h:
+			sprite.offset.x = -sprite.texture.get_width() - sprite.offset.x
+		if not near.path.is_empty():
+			sprite.offset.y -= absf(sin(_time * 9.0 + i * 1.3)) * 2.5
+	if _trade_sign == null:
+		_trade_sign = _add_sprite(_art.trade_sign(), Vector2.ZERO)
+		_trade_sign.z_index = 1
+	_trade_sign.visible = near.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]
+	_trade_sign.position = to - Vector2(2, 44 + sin(Time.get_ticks_msec() * 0.004) * 3.0)
+
+
+## Whether a point is on one of the trading party.
+func is_visitor_near(sim: Colony, world: Vector2) -> bool:
+	return sim.neighbors.is_about() and _visitors.any(func(sprite: Sprite2D) -> bool:
+		return (sprite.position - Vector2(0, 10)).distance_to(world) < 14.0
+	)
 
 
 func _show_pointer() -> void:

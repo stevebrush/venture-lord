@@ -18,6 +18,7 @@ const TREE := Color(0.20, 0.31, 0.15)
 const PERSON := Color(0.98, 0.95, 0.86)
 const BUILT := Color(0.78, 0.36, 0.20)
 const SITE := Color(0.95, 0.74, 0.30)
+const VISITORS := Color(0.96, 0.55, 0.18)
 const FISH := Color(0.66, 0.87, 0.93)
 const VIEW := Color(1.0, 1.0, 1.0, 0.95)
 
@@ -104,6 +105,8 @@ func _draw_map() -> void:
 		_canvas.draw_circle(_to_canvas(_iso.to_world(cell)), 1.8, FISH)
 	for settler in _sim.settlers:
 		_dot(_iso.to_world(settler.pos), 1.2, PERSON)
+	if _sim.neighbors.is_about():
+		_dot(_iso.to_world(_sim.neighbors.pos), 4.2, VISITORS)
 	for building in _sim.buildings:
 		var middle := Vector2(building.rect().position) + Vector2(building.rect().size - Vector2i.ONE) * 0.5
 		_dot(_iso.to_world(middle), 4.6, Widgets.INK)

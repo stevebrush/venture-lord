@@ -143,6 +143,87 @@ func test_outlines_show_where_food_would_spoil() -> void:
 	await _frames(2)
 
 
+func test_trading_with_the_neighbors() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var bar := _main._hud._tools
+	check(bar.get_global_rect().end.x <= root.get_visible_rect().end.x, "the toolbar runs off the screen")
+	await _plan_at(Defs.TRADING_POST)
+	await _click(_button("Choose workers"))
+	await _click(_button("Use 4 people"))
+	await _click(_button("Start building"))
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	var post: Building = sim.buildings.back()
+	check(not _main._hud.trade.visible, "the trade window is open with nobody here")
+	check(not _main._objects._visitors[0].visible, "visitors are drawn before they come")
+	sim.apply_command({"type": "dev_visit"})
+	await _frames(2)
+	check(_main._objects._visitors[0].visible, "nobody can be seen coming")
+
+	# Keep the post in view below the window, to see that it can't be clicked.
+	_main._camera.position = _main._iso.to_world(post.cell) - Vector2(0, 200)
+
+	# Skipping ahead stops for them, and so does everything else.
+	_main.skip_days(30)
+	await _frames(3)
+	var window := _main._hud.trade
+	check(window.visible, "the trade window didn't open")
+	check(sim.day() < 25, "skipped past the visit, to day %d" % sim.day())
+	var ticks := sim.tick_count
+	_main.set_speed(8)
+	await _frames(40)
+	check_eq(sim.tick_count, ticks, "time passed while trading")
+	var view := _main._camera.position
+	await _click(_button("Storehouse", true))
+	check_eq(_main._tool, Hud.Tool.LOOK, "a button behind the window worked")
+	var behind := _on_screen(post.cell + Vector2i(1, 1))
+	check(behind.y > 900 and root.get_visible_rect().has_point(behind), "the post is at %s" % behind)
+	await _click(behind)
+	check_eq(_main._selected, 0, "a click went through the window")
+	for key: Key in [KEY_ESCAPE, KEY_SPACE, KEY_P, KEY_B]:
+		await _key(key)
+	check(window.visible, "a key closed the window")
+	check(_main._speed == 8 and not _main._hud.people.visible, "a key worked behind the window")
+	check_eq(_main._camera.position, view, "the map moved behind the window")
+
+	# Choose, see what it comes to, and agree.
+	check(_button_named("Trade").disabled, "nothing can be traded")
+	await _click(_middle(window._copper_row["more"]))
+	await _click(_middle(window._copper_row["more"]))
+	await _click(_middle(window._copper_row["fewer"]))
+	await _click(_middle(window._gift_button))
+	check_eq([window._barrels, window._gift], [1, true], "what was chosen")
+	var price := sim.neighbors.copper_price(sim.day())
+	check(window._sum.text.contains("You give %d copper" % (price + B.GIFT)), "the window says '%s'" % window._sum.text)
+	_main.set_speed(0)
+	await _click(_button("Trade"))
+	check(not window.visible, "the window stayed open")
+	check_eq(sim.copper, B.START_COPPER - price - B.GIFT, "copper after trading")
+	check_eq(post.amount(B.Good.CORN), 1, "corn after trading")
+	check_eq(sim.neighbors.visit, 3, "the visitors should be going home")
+	check(not _main._camera.locked, "the map is still stuck")
+
+	# Turning them away closes it too.
+	for i in 6000:
+		if sim.neighbors.visit == 2:
+			break
+		sim.tick()
+	_main._start_trading()
+	await _frames(2)
+	await _click(_button("Not this time"))
+	check(not window.visible and sim.neighbors.visit == 3, "turning them away didn't work")
+	_main.queue_free()
+	await _frames(2)
+
+
+func _middle(control: Control) -> Vector2:
+	return control.get_global_rect().get_center()
+
+
 func test_fishing_spots() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1

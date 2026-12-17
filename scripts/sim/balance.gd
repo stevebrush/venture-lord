@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every tunable number in the simulation, in one place.
 
-enum Good { NONE, TIMBER, FOOD }
+enum Good { NONE, TIMBER, FOOD, CORN }
 enum Skill { NONE, CARPENTER, WOODSMAN }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -14,6 +14,7 @@ const START_DAY := 1
 ## Starting party and stores.
 const START_SETTLERS := 100
 const START_FOOD := 180  ## Barrels.
+const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
 const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
 
@@ -35,7 +36,10 @@ const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 1, Good.FOOD: 3}
+const LOAD := {Good.TIMBER: 1, Good.FOOD: 3, Good.CORN: 3}
+
+## What people can eat, in the order cooks use it. Corn is kept for last.
+const FOODS: Array[Good] = [Good.FOOD, Good.CORN]
 
 ## Weather, in days: the shortest and longest spells. It rains about one day in
 ## six. The sky gives a day's warning.
@@ -104,6 +108,42 @@ const SPOIL_DAMP := 60
 const SPOIL_OUT_OF := 10000
 const DAMP_REACH := 2  ## Marsh this near makes the ground damp.
 const DAMPEST := 8  ## Tiles of it that are as bad as it gets.
+
+## Trade with the neighbors. Worth is in units of its own, by month from January.
+## Corn is dear in spring, when last year's is running out, and cheap after the
+## harvest.
+const TRADER := "Namontack"
+const CORN_WORTH: Array[int] = [100, 110, 130, 140, 140, 130, 120, 100, 70, 70, 75, 90]
+const CORN_TO_SPARE: Array[int] = [12, 10, 8, 8, 8, 10, 10, 12, 20, 22, 18, 14]
+const COPPER_WORTH := 50
+const AXE_WORTH := 600
+const WANTED := 130  ## Percent, for whichever they want more this time.
+## Having had this much lately halves what any more is worth, in hundredths.
+const COPPER_GLUT := 3000
+const AXE_GLUT := 800
+const GLUT_LASTS := 98  ## Percent left after a day.
+
+const FIRST_VISIT := Vector2i(4, 7)  ## Days after there is a trading post.
+const DAYS_BETWEEN_VISITS := Vector2i(12, 18)
+const VISIT_DAYS := 5  ## The longest they wait for an answer.
+const COMES_FROM := Vector2i(14, 24)  ## Tiles inland of the trading post.
+
+## What they think of the colony, out of 100.
+const REGARD := 50
+const REGARD_TRADED := 4
+const REGARD_NO_TRADE := -2
+const REGARD_GIFT := 6
+const GIFT := 5  ## Pieces of copper.
+const REGARD_STAYS_AWAY := 15  ## Below this they don't come for a while.
+const STAYS_AWAY_DAYS := 60
+const REGARD_TRIES_AGAIN := 25
+
+## Their harvest depends on the rain from May to August.
+const GROWS_FROM := 5
+const GROWS_TO := 8
+const WET_SUMMER := 20  ## Days of rain in a normal one.
+const WORST_HARVEST := 40
+const BEST_HARVEST := 130
 
 ## How long someone with nothing to do waits before looking for work again.
 const RETRY_TICKS := 20

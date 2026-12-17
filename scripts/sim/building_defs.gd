@@ -7,16 +7,19 @@ const LANDING := "landing"
 const LUMBER_CAMP := "lumber_camp"
 const COOK_FIRE := "cook_fire"
 const FISHING_STAGE := "fishing_stage"
+const TRADING_POST := "trading_post"
 const STOREHOUSE := "storehouse"
 const COTTAGE := "cottage"
 
 ## What the player can build, in the order it is offered.
-const CAN_BUILD: Array[String] = [LUMBER_CAMP, COOK_FIRE, FISHING_STAGE, STOREHOUSE, COTTAGE]
+const CAN_BUILD: Array[String] = [
+	LUMBER_CAMP, COOK_FIRE, FISHING_STAGE, STOREHOUSE, TRADING_POST, COTTAGE,
+]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
-enum Job { NONE, FELL, COOK, FISH, MOVE }
+enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE }
 
 ## timber: loads needed. work: person-ticks to build. workers_min, workers_max:
 ## how many people can be sent to it. With fewer, building stops.
@@ -33,7 +36,7 @@ const DEFS := {
 		"workers_max": 10,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD],
+		"keeps": [B.Good.FOOD, B.Good.CORN],
 		"food_capacity": -1,
 		"covered": false,
 		"homes": 0,
@@ -61,7 +64,7 @@ const DEFS := {
 		"workers_max": 4,
 		"job": Job.COOK,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD],
+		"keeps": [B.Good.FOOD, B.Good.CORN],
 		"food_capacity": 12,
 		"covered": false,
 		"homes": 0,
@@ -89,8 +92,22 @@ const DEFS := {
 		"workers_max": 15,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
-		"keeps": [B.Good.FOOD],
+		"keeps": [B.Good.FOOD, B.Good.CORN],
 		"food_capacity": 200,
+		"covered": true,
+		"homes": 0,
+	},
+	TRADING_POST: {
+		"name": "Trading post",
+		"size": Vector2i(2, 2),
+		"timber": 8,
+		"work": 30 * B.TICKS_PER_DAY,
+		"workers_min": 1,
+		"workers_max": 4,
+		"job": Job.TRADE,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.CORN],
+		"food_capacity": -1,
 		"covered": true,
 		"homes": 0,
 	},

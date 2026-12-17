@@ -8,6 +8,7 @@ const TRACKPAD_PAN := 12.0
 const PINCH_STEP := 1.2
 
 var limits := Rect2()
+var locked := false  ## Stays where it is, whatever the player does.
 var _step := 3
 var _pinch := 1.0
 
@@ -17,6 +18,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if locked:
+		return
 	var move := Vector2(
 		_held(KEY_D, KEY_RIGHT) - _held(KEY_A, KEY_LEFT),
 		_held(KEY_S, KEY_DOWN) - _held(KEY_W, KEY_UP)
@@ -29,6 +32,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if locked:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			change_zoom(1)

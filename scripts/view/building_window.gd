@@ -20,6 +20,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
@@ -155,6 +156,8 @@ func _about_text() -> String:
 			return "%d people catch about %s a week, and take it to a storehouse or the landing place. More than %d will fish this spot out in time." % [
 				def["workers_max"], Widgets.barrels(_weekly_catch(def["workers_max"])), _steady_fishers()
 			]
+		Defs.TRADING_POST:
+			return "Your neighbors come here every couple of weeks to trade corn for copper and axes. Whoever works here carries the corn in."
 		Defs.STOREHOUSE:
 			return "Room for %d barrels of provisions." % def["food_capacity"]
 		Defs.COTTAGE:
@@ -339,10 +342,14 @@ func _finished_rows() -> Array[Dictionary]:
 	if _building.keeps(B.Good.TIMBER):
 		rows.append(_trees_row(_sim.marked_count(_building.id), "None left to cut", "%d to cut"))
 		rows.append({"heading": "Lumber", "text": "%d loads" % _building.amount(B.Good.TIMBER)})
+	if _building.job() == Defs.Job.TRADE:
+		rows.append_array(_trading_rows())
 	if _building.keeps(B.Good.FOOD):
-		var food := "%d barrels" % _building.amount(B.Good.FOOD)
+		var food := "%d barrels" % _building.food()
 		if int(def["food_capacity"]) >= 0:
-			food = "%d of %d barrels" % [_building.amount(B.Good.FOOD), def["food_capacity"]]
+			food = "%d of %d barrels" % [_building.food(), def["food_capacity"]]
+		if _building.amount(B.Good.CORN) > 0:
+			food += ", %d of them corn" % _building.amount(B.Good.CORN)
 		match _building.job():
 			Defs.Job.COOK:
 				rows.append({"heading": "Meals", "text": "%d ready\n%d wanted by the colony now" % [
@@ -361,7 +368,7 @@ func _finished_rows() -> Array[Dictionary]:
 					Widgets.sentence(Widgets.fish_state(_sim.fish_left(_building))), _fishing_advice(count)
 				]})
 			_:
-				var waiting := _sim.buildings[0].amount(B.Good.FOOD)
+				var waiting := _sim.buildings[0].food()
 				if _building.job() == Defs.Job.NONE and waiting > 0:
 					food += "\n%s more at the landing place" % Widgets.barrels(waiting)
 				rows.append({"heading": "Provisions", "text": food})
@@ -369,6 +376,34 @@ func _finished_rows() -> Array[Dictionary]:
 	if int(def["homes"]) > 0:
 		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
 	return rows
+
+
+## What the neighbors think, when they are coming, and what there is to trade.
+func _trading_rows() -> Array[Dictionary]:
+	var waiting := _building.amount(B.Good.CORN)
+	var corn := "None here"
+	if waiting > 0:
+		corn = "%s here, to be carried in" % Widgets.barrels(waiting)
+		if _sim.workers_at(_building.id).is_empty():
+			corn = "%s here, with nobody to carry them in" % Widgets.barrels(waiting)
+	return [
+		{"heading": "Neighbors", "text": Widgets.sentence(Widgets.feeling(_sim.neighbors.regard))},
+		{"heading": "Visit", "text": _next_visit()},
+		{"heading": "To trade", "text": "%d copper and %d spare axes" % [_sim.copper, _sim.axes_free()]},
+		{"heading": "Corn", "text": corn},
+	]
+
+
+func _next_visit() -> String:
+	match _sim.neighbors.visit:
+		Neighbors.Visit.COMING:
+			return "On the way here now"
+		Neighbors.Visit.GOING:
+			return "On the way home"
+	var days := ceili(_sim.neighbors.ticks_left / float(B.TICKS_PER_DAY))
+	if days > B.DAYS_BETWEEN_VISITS.y + 6:
+		return "They are staying away for now"
+	return "Expected in about %s" % Widgets.days(days + 2)
 
 
 ## The landing place: what could be moved, and the people to do it.
@@ -382,7 +417,7 @@ func _moving_row() -> Dictionary:
 			"button": "Move to storehouse", "action": _open_workers,
 		}
 	var why := "Nothing"
-	if _building.amount(B.Good.FOOD) > 0:
+	if _building.food() > 0:
 		why = "These will keep better in a storehouse"
 		for other in _sim.buildings:
 			if other.kind == Defs.STOREHOUSE and other.done:

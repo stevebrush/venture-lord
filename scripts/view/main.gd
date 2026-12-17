@@ -13,6 +13,7 @@ const GameCamera := preload("res://scripts/view/game_camera.gd")
 const GroundView := preload("res://scripts/view/ground_view.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Iso := preload("res://scripts/view/iso.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const ObjectsView := preload("res://scripts/view/objects_view.gd")
 const OverlayView := preload("res://scripts/view/overlay_view.gd")
 const Plan := preload("res://scripts/view/plan.gd")
@@ -100,6 +101,10 @@ func _ready() -> void:
 	)
 	_hud.overview.show_map(sim, _iso)
 	_hud.overview.place_chosen.connect(func(world: Vector2) -> void: _camera.position = world)
+	_hud.trade.agreed.connect(func(barrels: int, for_axes: int, gift: bool) -> void:
+		_stop_trading({"type": "trade", "barrels": barrels, "axes": for_axes, "gift": gift})
+	)
+	_hud.trade.declined.connect(func() -> void: _stop_trading({"type": "end_visit"}))
 	_hud.restarted.connect(func() -> void: get_tree().reload_current_scene())
 	add_child(_bell)
 	if _hud.dev != null:
@@ -111,7 +116,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _plan == null and not _hud.window.is_choosing_workers():
+	if _plan == null and not _hud.window.is_choosing_workers() and not _hud.trade.visible:
 		_clock += delta * _speed * B.TICKS_PER_DAY / SECONDS_PER_DAY
 	var ticks := int(_clock)
 	_clock -= ticks
@@ -120,6 +125,9 @@ func _process(delta: float) -> void:
 		if i == ticks - 1:
 			_objects.remember_positions(sim)
 		sim.tick()
+		if _is_trading():
+			_start_trading()
+			break
 	var animation_delta := delta * mini(_speed, 3)
 	_objects.show_state(sim, _clock, animation_delta, _camp_in_view())
 	_objects.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
@@ -139,6 +147,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _hud.trade.visible:
+		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			# Use where the click happened. The mouse may have moved on since.
@@ -186,7 +196,28 @@ func skip_days(count: int) -> void:
 	else:
 		for i in count * B.TICKS_PER_DAY:
 			sim.tick()
+			if _is_trading():
+				_start_trading()
+				break
 		_objects.remember_positions(sim)
+
+
+func _is_trading() -> bool:
+	return sim.neighbors.visit == Neighbors.Visit.HERE
+
+
+## Everything stops until the player has dealt with the visitors.
+func _start_trading() -> void:
+	put_tool_away()
+	_clock = 0.0
+	_camera.locked = true
+	_hud.trade.open(sim)
+
+
+func _stop_trading(order: Dictionary) -> void:
+	if command(order):
+		_hud.trade.hide()
+		_camera.locked = false
 
 
 ## `kind` is what to build, for the build tool.
@@ -345,7 +376,9 @@ func _press(cell: Vector2i, world: Vector2) -> void:
 				_start_plan(_kind, _footprint(cell).position)
 		_:
 			var building := _building_at(cell, world)
-			if building != null:
+			if _objects.is_visitor_near(sim, world):
+				open_building(sim.trading_post().id)
+			elif building != null:
 				open_building(building.id)
 			elif _plan == null and not _hud.window.is_choosing_workers():
 				open_building(0)
@@ -415,6 +448,10 @@ func _describe(cell: Vector2i) -> String:
 	var settler := _objects.settler_near(sim, get_global_mouse_position())
 	if settler != null:
 		return _describe_settler(settler)
+	if _objects.is_visitor_near(sim, get_global_mouse_position()):
+		return "%s and others from the neighboring town, %s" % [
+			sim.neighbors.trader, Widgets.regard(sim.neighbors.regard)
+		]
 	if not sim.map.in_bounds(cell):
 		return ""
 	var building := _building_at(cell, get_global_mouse_position())

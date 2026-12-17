@@ -1119,14 +1119,14 @@ func test_cooking_burns_wood() -> void:
 	_staff(sim, fire, 4)
 	_run(sim, 12)
 	check_eq(sim.barrels_cooked, B.START_FIREWOOD * B.BARRELS_PER_LOAD, "barrels cooked on the first wood")
-	check(sim.lacks(fire, B.Good.TIMBER), "the kitchen should say it has no wood")
+	check(sim.lacks_wood(fire), "the kitchen should say it has no wood")
 	check_eq(sim.total_stored(B.Good.TIMBER), 0, "firewood counted as timber for building")
 
 	# With a camp, the cooks fetch what they need and no more.
 	_camp(sim, sim.map.landing - Vector2i(12, 0), 20)
 	_run(sim, 8)
 	check(sim.barrels_cooked > 12, "cooked %d barrels" % sim.barrels_cooked)
-	check(not sim.lacks(fire, B.Good.TIMBER), "still no wood")
+	check(not sim.lacks_wood(fire), "still no wood")
 	check(fire.amount(B.Good.TIMBER) <= B.MOST_FIREWOOD, "too much wood at the fire")
 	check_eq(_everywhere(sim, B.Good.TIMBER), 20 + B.START_FIREWOOD, "timber")
 	check_eq(sim.loads_burned, sim.barrels_cooked / B.BARRELS_PER_LOAD, "loads burned")
@@ -1156,7 +1156,7 @@ func test_cooks_only_use_stores() -> void:
 	_staff(sim, fire, 4)
 	_run(sim, 4)
 	check_eq(dock.amount(B.Good.FOOD), 9, "barrels left on the stage")
-	check(sim.lacks(fire, B.Good.FOOD), "the kitchen should say it has no food")
+	check(sim.lacks_food(fire), "the kitchen should say it has no food")
 
 
 func test_food_spoils() -> void:

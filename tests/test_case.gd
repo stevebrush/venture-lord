@@ -24,7 +24,7 @@ func _initialize() -> void:
 	OS.add_logger(_errors)
 	for method in get_method_list():
 		var method_name: String = method["name"]
-		if method_name.begins_with("test_"):
+		if method_name.begins_with("test_") and _runs(method_name):
 			_current = method_name
 			var before := _checks
 			await call(method_name)
@@ -33,6 +33,11 @@ func _initialize() -> void:
 			_errors.count = 0
 	print("%s: %d checks, %d failed" % [get_script().resource_path, _checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## Lets a test script that extends another leave out the other's tests.
+func _runs(_method_name: String) -> bool:
+	return true
 
 
 func check(ok: bool, message: String) -> void:

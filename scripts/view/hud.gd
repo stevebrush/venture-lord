@@ -20,6 +20,7 @@ const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const OverviewMap := preload("res://scripts/view/overview_map.gd")
+const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const DevPanel := preload("res://scripts/view/dev_panel.gd")
@@ -42,6 +43,7 @@ const DEV_POSITION := Vector2(282, 62)  ## Beside the list of work.
 var window: BuildingWindow
 var people: PeopleWindow
 var overview: OverviewMap
+var trade: TradeWindow
 var dev: DevPanel  ## Null in builds for players.
 ## Whether a building is waiting to be built or cancelled.
 var planning := false
@@ -100,6 +102,8 @@ func _ready() -> void:
 		_dev_button.pressed.connect(toggle_dev)
 		_tools.add_child(_dev_button)
 	_make_news(root)
+	trade = TradeWindow.new()
+	root.add_child(trade)
 	_make_ending(root)
 	show_tool(Tool.LOOK)
 	show_speed(0)
@@ -123,11 +127,11 @@ func show_state(sim: Colony) -> void:
 		now = "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
 	var lying := sim.total_on_ground(B.Good.TIMBER) + sim.total_carried(B.Good.TIMBER)
-	var beach := sim.buildings[0].amount(B.Good.FOOD)
+	var beach := sim.buildings[0].food()
 	_stores.text = "Lumber %d%s    Provisions %d, %s%s    Axes %d free    Settlers %d" % [
 		sim.total_stored(B.Good.TIMBER),
 		" (+%d to fetch)" % lying if lying > 0 else "",
-		sim.total_stored(B.Good.FOOD) + sim.total_carried(B.Good.FOOD),
+		sim.total_food(),
 		Widgets.days(int(sim.days_of_food())),
 		" (%d on the beach)" % beach if beach > 0 else "",
 		sim.axes_free(),
@@ -183,6 +187,15 @@ func _show_news(sim: Colony) -> void:
 			line += " and %d went without." % item["missed"] if item["missed"] > 0 else "."
 			lines.append(line)
 			bad = bad or item["missed"] > 0
+		elif item["kind"] == "traded":
+			var line := "%s of corn at the trading post." % Widgets.sentence(Widgets.barrels(item["corn"]))
+			var post := sim.trading_post()
+			if post != null and sim.workers_at(post.id).is_empty():
+				line += " Send someone there to carry it in."
+			lines.append(line)
+		elif item["kind"] == "trader_away":
+			lines.append("%s and the others will not be coming for a while." % item["name"])
+			bad = true
 		elif item["kind"] == "storehouse":
 			var line := "The %s is ready." % item["name"].to_lower()
 			if item["barrels"] > 0:
@@ -376,9 +389,9 @@ func _make_tools(root: Control) -> void:
 		var lumber := "%d lumber, " % def["timber"] if int(def["timber"]) > 0 else ""
 		var people := Widgets.people_range(def["workers_min"], def["workers_max"])
 		if kind == Defs.LUMBER_CAMP:
-			people += " with axes"
+			people = "%d people, %d axes" % [def["workers_max"], def["workers_max"]]
 		var button := Widgets.button("%s\n%s%s" % [def["name"], lumber, people], true)
-		button.add_theme_font_size_override("font_size", 13)
+		button.add_theme_font_size_override("font_size", 12)
 		button.pressed.connect(func() -> void: building_chosen.emit(kind))
 		row.add_child(button)
 		_build_buttons[kind] = button

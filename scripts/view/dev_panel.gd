@@ -25,6 +25,8 @@ var _hold_buttons: Dictionary[int, Button] = {}
 var _lumber: Label
 var _food: Label
 var _axes: Label
+var _corn: Label
+var _copper: Label
 var _meals: Label
 var _needs: Button
 var _finish_one: Button
@@ -69,6 +71,18 @@ func _init() -> void:
 		ordered.emit({"type": "dev_axes", "count": count})
 	)
 
+	_corn = _stock_row(column, "Corn", 10, func(count: int) -> void:
+		ordered.emit({"type": "dev_stock", "good": B.Good.CORN, "count": count})
+	)
+	_copper = _stock_row(column, "Copper", 20, func(count: int) -> void:
+		ordered.emit({"type": "dev_copper", "count": count})
+	)
+	var near := _row(column, "Neighbors")
+	_add_button(near, "Visit now", func() -> void: ordered.emit({"type": "dev_visit"}))
+	for liked: Array in [["Friends", 90], ["Angry", 10]]:
+		_add_button(near, liked[0], func() -> void:
+			ordered.emit({"type": "dev_regard", "regard": liked[1]})
+		)
 	_meals = _stock_row(column, "Meals", 50, func(count: int) -> void:
 		ordered.emit({"type": "dev_meals", "count": count})
 	)
@@ -116,6 +130,8 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_lumber.text = str(sim.total_stored(B.Good.TIMBER))
 	_food.text = str(sim.total_stored(B.Good.FOOD))
 	_axes.text = str(sim.axes)
+	_corn.text = str(sim.total_stored(B.Good.CORN))
+	_copper.text = str(sim.copper)
 	_meals.text = str(sim.meals_ready())
 	_needs.set_pressed_no_signal(sim.needs_off)
 	_finish_one.disabled = not can_finish

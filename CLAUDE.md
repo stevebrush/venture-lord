@@ -6,7 +6,7 @@ Full design: **GAME_PLAN.md**. Read it before working on gameplay.
 
 ## Status
 
-Milestone 1, step 1 is built (a wild map, the calendar, woodcutting, lumber camps), and so is the first part of step 2 (a roster of named people with skills, sent to building sites and lumber camps). There are no standing jobs: people belong to a building site until its work is done, or to a lumber camp, cook fire or fishing stage until they are moved, and do everything it needs, carrying included. A building is planned in its window first, and reaches the sim only when the player presses Build. Rain stops building. People get hungry, eat at cook fires when the dinner bell rings, and can starve; food comes from the ship's stores and from fishing spots that can be fished out, and it spoils. Cook fires burn timber. Housing has no effect yet. Corn fields are next, then sickness; see GAME_PLAN.md. All art is drawn by code as a placeholder.
+Milestone 1, step 1 is built (a wild map, the calendar, woodcutting, lumber camps), and so is the first part of step 2 (a roster of named people with skills, sent to building sites and lumber camps). There are no standing jobs: people belong to a building site until its work is done, or to a lumber camp, cook fire or fishing stage until they are moved, and do everything it needs, carrying included. A building is planned in its window first, and reaches the sim only when the player presses Build. Rain stops building. People get hungry, eat at cook fires when the dinner bell rings, and can starve; food comes from the ship's stores and from fishing spots that can be fished out, and it spoils. Cook fires burn timber. The neighbors come to a trading post with corn, for copper and axes. Housing has no effect yet. Corn fields are next, then sickness; see GAME_PLAN.md. All art is drawn by code as a placeholder.
 
 ## Engine
 
@@ -66,11 +66,11 @@ Inspired by **Age of Empires II**: a detailed, pre-rendered look rather than pix
 - `scripts/sim/`: pure-data simulation. Unit-tested.
   - `colony.gd`: the whole state, `tick()`, `apply_command()`, how settlers choose and do work, saving.
   - `world_map.gd`: terrain generation, trees, what blocks the way, path-finding.
-  - `weather.gd`: dry spells and rain.
+  - `weather.gd`: dry spells and rain. `neighbors.gd`: the people who live here, their traders, prices and regard.
   - `settler.gd`, `building.gd`: data for one of each. `building_defs.gd`: what each kind of building is and costs.
   - `balance.gd`: every tunable number. `calendar.gd`, `names.gd`: dates and names.
 - `scripts/view/`: scenes' scripts that draw the sim and handle input.
-  - `main.gd`: runs the clock and turns input into commands. `hud.gd`: the bars and the list of work. `building_window.gd`: the window for one building, planned or placed. `row_grid.gd`: its tables. `roster.gd`: its page for choosing people. `people_window.gd`: everyone and how they are. `float_window.gd`: what both windows share. `overview_map.gd`: the whole map in the corner. `plan.gd`: a building not yet placed. `dev_panel.gd`: testing controls, only in debug builds. `widgets.gd`: the panels' look and shared wording. The player reads "lumber" for what the code calls timber.
+  - `main.gd`: runs the clock and turns input into commands. `hud.gd`: the bars and the list of work. `building_window.gd`: the window for one building, planned or placed. `row_grid.gd`: its tables. `roster.gd`: its page for choosing people. `people_window.gd`: everyone and how they are. `float_window.gd`: what both windows share. `trade_window.gd`: covers the game while visitors are here to trade. `portrait.gd`: the trader's likeness. `overview_map.gd`: the whole map in the corner. `plan.gd`: a building not yet placed. `dev_panel.gd`: testing controls, only in debug builds. `widgets.gd`: the panels' look and shared wording. The player reads "lumber" for what the code calls timber.
   - `objects_view.gd`: everything standing on the ground. `ground_view.gd`: terrain. `overlay_view.gd`: selection outlines. `weather_view.gd`: rain and dark skies. `bell_sound.gd`: the dinner bell.
   - `iso.gd`: the only place that converts between grid and screen. `placeholder_art.gd`, `pen.gd`: code-drawn art.
 - `scenes/`: `.tscn` files.

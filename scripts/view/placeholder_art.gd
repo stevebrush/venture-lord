@@ -236,6 +236,22 @@ func pointer() -> Dictionary:
 	)
 
 
+## Hangs over visitors who have come to trade.
+func trade_sign() -> Dictionary:
+	return _keep("trade_sign", func() -> Dictionary:
+		var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+		pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.22, 0.30, 0.12))
+		pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+		var leaf := Color(0.33, 0.46, 0.20)
+		pen.ellipse(Vector2(0, -1.5), Vector2(3.6, 7.2), Color(0.91, 0.70, 0.20))
+		for row in 5:
+			pen.line(Vector2(-3.2, -5.6 + row * 2.2), Vector2(3.2, -5.6 + row * 2.2), 0.6, Color(0.70, 0.48, 0.12))
+		pen.poly([Vector2(0, 8.5), Vector2(-6.4, -1.0), Vector2(-2.2, 2.0)], leaf)
+		pen.poly([Vector2(0, 8.5), Vector2(6.4, -1.0), Vector2(2.2, 2.0)], leaf.darkened(0.15))
+		return pen.finish()
+	)
+
+
 ## Hangs over a lumber camp whose people have nothing left to cut.
 func needs_trees() -> Dictionary:
 	return _keep("needs_trees", func() -> Dictionary:
@@ -268,6 +284,8 @@ func _draw_pile(good: int, count: int) -> Dictionary:
 			var spot := Vector2((i - (across - 1) * 0.5) * 7.0, -row * 5.0)
 			if good == B.Good.TIMBER:
 				_draw_log(pen, spot)
+			elif good == B.Good.CORN:
+				_draw_basket(pen, spot)
 			else:
 				_draw_barrel(pen, spot)
 		left -= across
@@ -296,6 +314,53 @@ static func _draw_barrel(pen: Pen, at: Vector2) -> void:
 	pen.line(at + Vector2(-4.2, -2.6), at + Vector2(4.2, -2.6), 1.0, Color(0.23, 0.22, 0.22))
 	pen.line(at + Vector2(-4.2, -6.6), at + Vector2(4.2, -6.6), 1.0, Color(0.23, 0.22, 0.22))
 	pen.ellipse(at + Vector2(0, -9), Vector2(3.4, 1.6), CUT_WOOD.darkened(0.12))
+
+
+## A basket heaped with ears of corn.
+static func _draw_basket(pen: Pen, at: Vector2) -> void:
+	pen.ellipse(at, Vector2(4.2, 2.1), WOOD_DARK)
+	pen.poly(
+		[at + Vector2(-3.6, 0), at + Vector2(-5.0, -6), at + Vector2(5.0, -6), at + Vector2(3.6, 0)],
+		Color(0.72, 0.56, 0.32)
+	)
+	for y: float in [-1.8, -4.0]:
+		pen.line(at + Vector2(-4.4, y), at + Vector2(4.4, y), 0.7, Color(0.50, 0.37, 0.20))
+	for i in 5:
+		var ear := at + Vector2(-3.4 + i * 1.7, -6.8 - (i % 2) * 1.3)
+		pen.ellipse(ear, Vector2(1.5, 2.2), Color(0.93, 0.76, 0.28) if i % 3 != 1 else Color(0.80, 0.42, 0.22))
+
+
+## One of the neighbors' trading party, with a basket of corn or without.
+func visitor(which: int, loaded: bool) -> Dictionary:
+	return _keep("visitor%d_%d" % [which, int(loaded)], _draw_visitor.bind(which, loaded))
+
+
+func _draw_visitor(which: int, loaded: bool) -> Dictionary:
+	var pen := Pen.new(Vector2i(36, 38), Vector2(18, 33))
+	var skin := Color(0.62, 0.42, 0.29)
+	var hide: Color = [Color(0.71, 0.53, 0.33), Color(0.60, 0.42, 0.26), Color(0.78, 0.62, 0.42)][which % 3]
+	var hair := Color(0.11, 0.09, 0.08)
+	pen.ellipse(Vector2(1.5, 0), Vector2(6, 2.4), SHADOW)
+	if loaded and which > 0:
+		_draw_basket(pen, Vector2(-5.5, -7))
+	pen.line(Vector2(-1.6, 0), Vector2(-1.5, -7), 2.4, skin.darkened(0.1))
+	pen.line(Vector2(1.7, 0), Vector2(1.5, -7), 2.4, skin.darkened(0.25))
+	pen.line(Vector2(-1.6, 0.2), Vector2(-1.6, -3.2), 2.8, hide.darkened(0.2))
+	pen.line(Vector2(1.7, 0.2), Vector2(1.7, -3.2), 2.8, hide.darkened(0.35))
+	pen.poly([Vector2(-3.4, -5.4), Vector2(3.4, -5.4), Vector2(3.0, -14), Vector2(-3.0, -14)], skin)
+	# A deerskin mantle over one shoulder, fringed at the hem.
+	pen.poly([Vector2(-3.8, -4.6), Vector2(3.6, -5.6), Vector2(1.2, -14.4), Vector2(-3.4, -14)], hide)
+	pen.poly([Vector2(0.6, -5.2), Vector2(3.6, -5.6), Vector2(1.2, -14.4)], hide.darkened(0.2))
+	for i in 5:
+		pen.line(Vector2(-3.6 + i * 1.7, -5.0), Vector2(-3.8 + i * 1.7, -3.2), 0.8, hide.darkened(0.15))
+	pen.line(Vector2(-2.2, -13.6), Vector2(1.8, -12.8), 0.9, Color(0.91, 0.90, 0.86))  # Shell beads.
+	pen.ellipse(Vector2(0, -17), Vector2(2.6, 3.0), skin)
+	pen.ellipse(Vector2(-0.4, -18.7), Vector2(2.9, 2.1), hair)
+	pen.poly([Vector2(-3.2, -18.6), Vector2(-1.4, -18.6), Vector2(-1.8, -13.6), Vector2(-3.0, -14)], hair)
+	if which == 0:  # Whoever leads them wears copper.
+		pen.ellipse(Vector2(0.6, -11.4), Vector2(1.5, 1.5), Color(0.82, 0.45, 0.22))
+		pen.ellipse(Vector2(2.4, -16.4), Vector2(0.8, 0.8), Color(0.82, 0.45, 0.22))
+	return pen.finish()
 
 
 func settler(role: Role, carrying: int, eating: bool) -> Dictionary:
@@ -333,6 +398,8 @@ func _draw_settler(role: Role, carrying: int, eating: bool) -> Dictionary:
 		pen.ellipse(Vector2(-10, -12.5), Vector2(1.6, 2.1), CUT_WOOD)
 	elif carrying == B.Good.FOOD:
 		_draw_barrel(pen, Vector2(4, -5.5))
+	elif carrying == B.Good.CORN:
+		_draw_basket(pen, Vector2(4, -6.5))
 	elif eating:
 		pen.ellipse(Vector2(4.5, -9.5), Vector2(3.4, 1.8), WOOD_DARK)
 		pen.ellipse(Vector2(4.5, -10.1), Vector2(2.8, 1.2), Color(0.83, 0.64, 0.36))
@@ -487,6 +554,69 @@ func _draw_fishing_stage(size: Vector2i, step: int, barrels: int) -> Dictionary:
 			pen.poly([hook + Vector2(0, 8), hook + Vector2(2, 11), hook + Vector2(-2, 11)], Color(0.55, 0.59, 0.62))
 	for i in barrels:
 		_draw_barrel(pen, at.call(0.4 + i * 0.42, 1.55, deck))
+	return pen.finish()
+
+
+## An open-fronted shelter with a counter, and goods hung up to be seen.
+func trading_post(size: Vector2i, built: float, corn: int) -> Dictionary:
+	var step := 0 if built <= 0.0 else (1 if built < 0.4 else (2 if built < 1.0 else 3))
+	var shown := mini(corn, 4)
+	return _keep("post%d_%d" % [step, shown], _draw_trading_post.bind(size, step, shown))
+
+
+func _draw_trading_post(size: Vector2i, step: int, corn: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(160, 132), Vector2(80, 118))
+	var at := func(x: float, y: float, height := 0.0) -> Vector2:
+		return _iso.offset(Vector2(x, y) - Vector2(size)) - Vector2(0, height)
+	var posts: Array[Vector2] = [Vector2(0.2, 0.25), Vector2(1.7, 0.25), Vector2(0.2, 1.35), Vector2(1.7, 1.35)]
+	if step == 0:
+		for post in posts:
+			pen.line(at.call(post.x, post.y), at.call(post.x, post.y, 9), 2.0, CUT_WOOD)
+		return pen.finish()
+	var back := 34.0
+	var front := 25.0
+	for post in posts:
+		var tall := back if post.y < 1.0 else front
+		pen.line(at.call(post.x, post.y), at.call(post.x, post.y, tall), 2.8, WOOD_DARK)
+	if step == 1:
+		return pen.finish()
+	for x: float in [0.2, 1.7]:
+		pen.line(at.call(x, 0.25, back), at.call(x, 1.35, front), 2.4, WOOD)
+	pen.line(at.call(0.2, 1.35, front), at.call(1.7, 1.35, front), 2.4, WOOD_LIGHT)
+	pen.line(at.call(0.2, 0.25, back), at.call(1.7, 0.25, back), 2.4, WOOD_DARK)
+	if step == 2:
+		return pen.finish()
+	# The back wall, with blankets over a rail.
+	pen.poly([at.call(0.2, 0.3), at.call(1.7, 0.3), at.call(1.7, 0.3, back - 3), at.call(0.2, 0.3, back - 3)], WOOD.darkened(0.25))
+	for i in 5:
+		pen.line(at.call(0.2, 0.3, 5 + i * 5), at.call(1.7, 0.3, 5 + i * 5), 0.7, WOOD_DARK)
+	for cloth: Array in [[0.35, Color(0.62, 0.16, 0.14)], [0.75, Color(0.20, 0.32, 0.52)]]:
+		var x: float = cloth[0]
+		pen.poly([at.call(x, 0.42, 9), at.call(x + 0.3, 0.42, 9), at.call(x + 0.3, 0.42, 24), at.call(x, 0.42, 24)], cloth[1])
+	# The counter, with copper on it.
+	pen.poly([at.call(0.2, 1.2, 11), at.call(1.7, 1.2, 11), at.call(1.7, 1.5, 11), at.call(0.2, 1.5, 11)], WOOD_LIGHT)
+	pen.poly([at.call(0.2, 1.5), at.call(1.7, 1.5), at.call(1.7, 1.5, 11), at.call(0.2, 1.5, 11)], WOOD)
+	pen.poly([at.call(1.7, 1.2), at.call(1.7, 1.5), at.call(1.7, 1.5, 11), at.call(1.7, 1.2, 11)], WOOD.darkened(0.2))
+	var metal := Color(0.82, 0.45, 0.22)
+	for x: float in [0.5, 0.85]:
+		pen.ellipse(at.call(x, 1.34, 14), Vector2(3.6, 3.0), metal.darkened(0.15))
+		pen.ellipse(at.call(x, 1.34, 16.4), Vector2(3.4, 1.4), metal.lightened(0.2))
+	pen.ellipse(at.call(1.25, 1.36, 12.4), Vector2(4.6, 1.8), Color(0.35, 0.52, 0.72))
+	# Thatch, sloping to the front.
+	var roof := Color(0.72, 0.60, 0.36)
+	pen.poly([at.call(0.0, 0.1, back + 3), at.call(1.9, 0.1, back + 3), at.call(1.9, 1.55, front + 1), at.call(0.0, 1.55, front + 1)], roof)
+	pen.poly([at.call(0.0, 1.55, front + 1), at.call(1.9, 1.55, front + 1), at.call(1.9, 1.55, front - 2), at.call(0.0, 1.55, front - 2)], roof.darkened(0.3))
+	pen.poly([at.call(1.9, 0.1, back + 3), at.call(1.9, 1.55, front + 1), at.call(1.9, 1.55, front - 2), at.call(1.9, 0.1, back)], roof.darkened(0.2))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	for i in 34:
+		var x := rng.randf_range(0.05, 1.8)
+		var y := rng.randf_range(0.15, 1.2)
+		var down := func(t: float) -> float: return lerpf(back + 3, front + 1, (t - 0.1) / 1.45)
+		var shade := roof.darkened(0.15) if i % 2 == 0 else roof.lightened(0.13)
+		pen.line(at.call(x, y, down.call(y)), at.call(x, y + 0.28, down.call(y + 0.28)), 0.9, shade)
+	for i in corn:
+		_draw_basket(pen, at.call(0.35 + i * 0.36, 1.82))
 	return pen.finish()
 
 

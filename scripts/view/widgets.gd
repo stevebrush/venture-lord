@@ -5,6 +5,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
@@ -46,9 +47,16 @@ static func doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.COOK:
 		if site.cooked >= B.MOST_MEALS * B.MEAL:
 			return "all the meals it can hold are ready"
-		if sim.lacks(site, B.Good.TIMBER):
+		if sim.lacks_wood(site):
 			return "needs firewood" if sim.has_lumber_camp() else "needs a lumber camp for firewood"
-		return "has no provisions to cook" if sim.lacks(site, B.Good.FOOD) else "cooking"
+		return "has no provisions to cook" if sim.lacks_food(site) else "cooking"
+	if site.job() == Defs.Job.TRADE:
+		match sim.neighbors.visit:
+			Neighbors.Visit.COMING:
+				return "%s is on the way" % sim.neighbors.trader
+			Neighbors.Visit.HERE:
+				return "%s is here to trade" % sim.neighbors.trader
+		return "waiting for the neighbors"
 	if site.job() == Defs.Job.FISH:
 		return "waiting for more fish" if sim.fish_left(site) * B.MOST_FISH < B.FISH else "fishing"
 	if sim.people_short(site) > 0:
@@ -69,8 +77,33 @@ static func doing(sim: Colony, site: Building) -> String:
 static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
 		sim.needs_people(site) or sim.needs_trees(site)
-		or sim.lacks(site, B.Good.TIMBER) or sim.lacks(site, B.Good.FOOD)
+		or sim.lacks_wood(site) or sim.lacks_food(site)
 	)
+
+
+## What the neighbors are: "cautious about you" and so on.
+static func feeling(value: int) -> String:
+	match regard(value):
+		"friends":
+			return "friends of the colony"
+		"friendly":
+			return "friendly"
+		"cautious":
+			return "cautious about you"
+		"cold":
+			return "cold towards you"
+	return "angry with you"
+
+
+## What the neighbors think of the colony, in a word.
+static func regard(value: int) -> String:
+	if value >= 80:
+		return "friends"
+	if value >= 55:
+		return "friendly"
+	if value >= 35:
+		return "cautious"
+	return "cold" if value >= 20 else "angry"
 
 
 ## How many fish there are, from 0 to 1, in words.

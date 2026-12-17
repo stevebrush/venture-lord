@@ -145,6 +145,22 @@ func find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 	return path
 
 
+## Walks for one tick, taking steps off the path as they are reached. Returns the
+## new position.
+func walk(pos: Vector2, path: Array[Vector2i]) -> Vector2:
+	var effort := B.WALK_SPEED
+	while effort > 0.0 and not path.is_empty():
+		var next := Vector2(path[0])
+		var cost := move_cost(path[0])
+		var gap := pos.distance_to(next)
+		if gap * cost > effort:
+			return pos.move_toward(next, effort / cost)
+		pos = next
+		path.remove_at(0)
+		effort -= gap * cost
+	return pos
+
+
 ## True if building on these cells would leave any land cut off from the rest.
 ## `planned` are other footprints that will also block the way once built.
 func would_cut_off(from: Vector2i, rect: Rect2i, planned: Array[Rect2i]) -> bool:
