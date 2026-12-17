@@ -19,7 +19,7 @@ const FILTERS := {
 	Filter.CARPENTERS: "Carpenters",
 	Filter.WOODSMEN: "Woodsmen",
 }
-const LIST_SIZE := Vector2(500, 330)
+const LIST_SIZE := Vector2(520, 330)
 const ROW_HEIGHT := 28.0
 
 var _sim: Colony
@@ -127,6 +127,8 @@ func _add_row(settler: Settler) -> void:
 	line.offset_right = -8
 	line.add_theme_constant_override("separation", 10)
 	button.add_child(line)
+	if not _sim.is_free_for(settler, _building):
+		button.tooltip_text = "They have a job already. Free them first, in the People window."
 	var box := Widgets.picture()
 	line.add_child(box)
 	var name_label := Widgets.label(settler.name)
@@ -134,7 +136,7 @@ func _add_row(settler: Settler) -> void:
 	var skill := Widgets.label(Widgets.SKILLS[settler.skill].capitalize())
 	skill.custom_minimum_size.x = 90
 	var site := _sim.building_by_id(settler.site)
-	var where := "Idle" if site == null else "At the %s" % site.title().to_lower()
+	var where := "Idle" if site == null else site.title()
 	var state := Widgets.person_state(settler)
 	var doing := Widgets.label(where if state == "" else "%s, %s" % [where, state])
 	for part: Label in [name_label, skill, doing]:
@@ -153,20 +155,17 @@ func _toggle(id: int) -> void:
 
 
 func _can_add(id: int) -> bool:
-	var with_them: Array[int] = _picked.duplicate()
-	with_them.append(id)
-	return with_them.size() <= _sim.workers_max(_building, with_them)
+	var settler := _sim.settler_by_id(id)
+	return _sim.is_free_for(settler, _building) and _picked.size() < _sim.workers_max(_building)
 
 
 func _refresh() -> void:
 	for filter in _filter_buttons:
 		_filter_buttons[filter].set_pressed_no_signal(filter == _filter)
-	var room := false
 	for id in _rows:
 		var settler := _sim.settler_by_id(id)
 		var picked := _picked.has(id)
 		var can_pick := picked or _can_add(id)
-		room = room or (can_pick and not picked)
 		var button: Button = _rows[id]["button"]
 		button.visible = _passes(settler)
 		button.disabled = not can_pick
@@ -182,8 +181,10 @@ func _refresh() -> void:
 	_needs.text = "Takes %s." % Widgets.people_range(fewest, most)
 	if count >= most:
 		_needs.text += " Untick someone to choose another."
-	elif not room:
+	elif count >= _sim.workers_max(_building):
 		_needs.text += " There are no axes left for more."
+	elif not _rows.keys().any(func(id: int) -> bool: return not _picked.has(id) and _can_add(id)):
+		_needs.text += " Nobody else is idle."
 
 	_summary.text = "%d chosen" % count
 	var days := _sim.days_to_build(_building, _picked)

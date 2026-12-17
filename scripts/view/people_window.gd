@@ -3,6 +3,8 @@ extends "res://scripts/view/float_window.gd"
 ## are faring. Click someone to find them on the map.
 
 signal person_chosen(id: int)
+## The player wants someone to stop what they are doing and be idle.
+signal person_freed(id: int)
 
 enum Filter { EVERYONE, IDLE, WORKING, HUNGRY, WEAK, DEAD }
 enum Order { NAME, TRADE, DOING, FOOD, HEALTH }
@@ -20,7 +22,7 @@ const COLUMNS := {
 	Order.NAME: ["Name", 168.0], Order.TRADE: ["Trade", 84.0], Order.DOING: ["Doing", 218.0],
 	Order.FOOD: ["Food", 84.0], Order.HEALTH: ["Health", 84.0],
 }
-const LIST_HEIGHT := 360.0
+const LIST_HEIGHT := 330.0
 const ROW_HEIGHT := 26.0
 const GAP := 10
 const SCROLL_ROOM := 20.0
@@ -37,6 +39,8 @@ var _filter_buttons: Dictionary[int, Button] = {}
 var _order_buttons: Dictionary[int, Button] = {}
 var _list: VBoxContainer
 var _nobody: Label
+var _chosen_line: Label
+var _free: Button
 var _rows: Dictionary[int, Dictionary] = {}  ## Settler id to their row.
 var _listed := ""  ## What the rows were last made for.
 var _wait := 0.0
@@ -87,6 +91,18 @@ func _init() -> void:
 	_nobody = Widgets.label("Nobody.")
 	Widgets.tint(_nobody, Widgets.INK_FADED)
 	body.add_child(_nobody)
+	var bottom := HBoxContainer.new()
+	body.add_child(bottom)
+	_chosen_line = Widgets.label()
+	_chosen_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(_chosen_line)
+	_free = Widgets.button("Make idle")
+	_free.tooltip_text = "Takes them off their job, so they can be given another"
+	_free.pressed.connect(func() -> void:
+		person_freed.emit(chosen)
+		_wait = 0.0
+	)
+	bottom.add_child(_free)
 
 
 func open(sim: Colony) -> void:
@@ -211,6 +227,11 @@ func _fill_rows() -> void:
 		_sim.settlers.size() - _sim.idle_count(), _sim.count_hungry(), weak,
 		mini(_sim.homes(), _sim.settlers.size()), _sim.dead.size(),
 	]
+	var who := _sim.settler_by_id(chosen)
+	_free.disabled = who == null or who.site == 0
+	_chosen_line.text = "Click someone to find them on the map."
+	if who != null:
+		_chosen_line.text = "%s: %s" % [who.name, Widgets.person_doing(_sim, who)]
 	for id in _rows:
 		var settler := _sim.settler_by_id(id)
 		var parts := _rows[id]

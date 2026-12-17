@@ -46,6 +46,7 @@ var _actions: HBoxContainer
 var _build: Button
 var _cancel: Button
 var _stop: Button
+var _free: Button
 var _note: Label
 var _roster: Roster
 
@@ -127,6 +128,7 @@ func _show_plan_state() -> void:
 	_about.text = _about_text()
 	_status.visible = false
 	_stop.visible = false
+	_free.visible = false
 	_needs.show_rows(_needs_rows())
 	_shortage.text = _shortage_text()
 	_shortage.visible = _shortage.text != ""
@@ -177,7 +179,7 @@ func _needs_rows() -> Array[Dictionary]:
 
 	if _plan.is_camp():
 		var chosen := _plan.workers.size()
-		var enough := _sim.axes_free(_building, _plan.workers) >= maxi(fewest, chosen)
+		var enough := _sim.axes_free(_building) >= maxi(fewest, chosen)
 		var uses := "%d–%d" % [fewest, most] if chosen == 0 else str(chosen)
 		rows.append({
 			"mark": "tick" if enough else "cross", "heading": "Axes",
@@ -290,16 +292,10 @@ func _cost_text() -> String:
 	]
 	if _plan.is_camp():
 		var axes := "1 axe" if count == 1 else "%d axes" % count
-		text = "%s and %s will stay here until you move them" % [Widgets.people(count), axes]
+		text = "%s and %s will stay here until you free them" % [Widgets.people(count), axes]
 	elif _lumber_short() > 0:
 		text += ", plus getting the lumber"
-	var from_idle := 0
-	for id in _plan.workers:
-		from_idle += int(_sim.settler_by_id(id).site == 0)
-	text += ". That leaves %d idle." % (_sim.idle_count() - from_idle)
-	if from_idle < count:
-		text += " %s will leave other work." % Widgets.people(count - from_idle)
-	return text
+	return text + ". That leaves %d idle." % (_sim.idle_count() - count)
 
 
 # --- Once it is in the colony ------------------------------------------------
@@ -317,6 +313,7 @@ func _show_building_state() -> void:
 	_cost.visible = false
 	_rows.show_rows(_finished_rows() if _building.done else _site_rows())
 	_stop.visible = not _building.done
+	_free.visible = not _sim.workers_at(_building.id).is_empty()
 
 
 func _site_rows() -> Array[Dictionary]:
@@ -509,6 +506,12 @@ func _make_overview() -> void:
 	_cancel.custom_minimum_size.x = 100
 	_cancel.pressed.connect(func() -> void: closed.emit())
 	_actions.add_child(_cancel)
+	_free = Widgets.button("Send everyone home")
+	_free.tooltip_text = "Makes everyone who works here idle"
+	_free.pressed.connect(func() -> void:
+		ordered.emit({"type": "free_people", "people": _sim.workers_at(_building.id)})
+	)
+	_actions.add_child(_free)
 	_stop = Widgets.button("Abandon this site")
 	_stop.pressed.connect(func() -> void:
 		ordered.emit({"type": "cancel_building", "id": _building.id})

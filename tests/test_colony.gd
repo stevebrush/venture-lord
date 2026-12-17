@@ -41,6 +41,10 @@ func _send(sim: Colony, site: Building, workers: Array[int]) -> String:
 	return sim.apply_command({"type": "send_workers", "id": site.id, "workers": workers})
 
 
+func _free(sim: Colony, people: Array[int]) -> String:
+	return sim.apply_command({"type": "free_people", "people": people})
+
+
 ## Sends this many idle people, leaving the skilled out so timings are plain.
 func _staff(sim: Colony, site: Building, count: int) -> String:
 	var workers: Array[int] = []
@@ -228,14 +232,39 @@ func test_sending_people_to_a_site() -> void:
 	check_eq(sim.workers_at(store.id).size(), 10, "people after swapping one")
 	check(sim.settler_by_id(fewer[0]).site == store.id, "the new one isn't there")
 
-	# Taking someone from another site moves them.
+	# Nobody is taken off one job for another. They have to be freed first.
 	var cottage := _place(sim, sim.map.landing - Vector2i(6, 6), Defs.COTTAGE)
-	check_eq(_send(sim, cottage, fewer.slice(0, 3)), "", "taking three from the storehouse")
+	check(_send(sim, cottage, fewer.slice(0, 3)).contains("already has a job at the storehouse"), "it should say where they work")
+	check_eq(sim.workers_at(store.id).size(), 10, "people at the storehouse after that")
+	check_eq(sim.workers_at(cottage.id).size(), 0, "people at the cottage after that")
+	check_eq(_free(sim, fewer.slice(0, 3)), "", "freeing three")
+	check_eq(sim.idle_count(), 93, "idle after freeing three")
+	check(_free(sim, fewer.slice(0, 3)) != "", "freeing people who are idle")
+	check_eq(_send(sim, cottage, fewer.slice(0, 3)), "", "sending them once they are free")
 	check_eq(sim.workers_at(store.id).size(), 7, "people left at the storehouse")
 	check_eq(sim.workers_at(cottage.id).size(), 3, "people at the cottage")
 	check_eq(_send(sim, store, []), "", "sending everyone home")
 	check_eq(sim.idle_count(), 97, "idle afterwards")
 	check(_send(sim, sim.buildings[0], fewer) != "", "the landing place has no work")
+
+
+func test_running_out_of_idle_people() -> void:
+	var sim := _colony()
+	var fire := _place(sim, sim.map.landing - Vector2i(3, 8), Defs.COOK_FIRE)
+	_send(sim, fire, sim.suggest_workers(fire).slice(0, 4))
+	var stores: Array[Building] = []
+	for i in 9:
+		stores.append(_place(sim, sim.map.landing - Vector2i(6 + (i % 3) * 5, (i / 3 - 1) * 6)))
+	for store in stores:
+		_send(sim, store, sim.suggest_workers(store).slice(0, 10))
+	check_eq(sim.idle_count(), 6, "people left idle")
+	var plan := sim.plan_building(Defs.STOREHOUSE, Vector2i(20, 20))
+	var nobody: Array[int] = []
+	check_eq(sim.suggest_workers(plan).size(), 6, "suggested people who are busy")
+	check_eq(
+		sim.workers_problem(plan, nobody), "Only 6 people are idle, and this takes 10. Free some up first.",
+		"what it says with too few idle"
+	)
 
 
 func test_the_likeliest_people_come_first() -> void:
@@ -438,12 +467,13 @@ func test_axes_limit_the_camps() -> void:
 		check_eq(_staff(sim, camps[i], 5), "", "camp %d" % i)
 	check_eq(sim.workers_max(camps[4]), 0, "room at a fifth camp")
 	check(_staff(sim, camps[4], 1) != "", "a twenty-first axe appeared")
-	# Moving people who already have axes is fine.
-	check_eq(_send(sim, camps[4], sim.workers_at(camps[0].id)), "", "moving a whole camp")
+	# Freeing a camp's people frees their axes.
+	var team := sim.workers_at(camps[0].id)
+	_free(sim, team)
+	check_eq(_send(sim, camps[4], team), "", "moving a whole camp")
 	check_eq(sim.workers_max(camps[0]), 0, "room at the camp they left")
 	check_eq(sim.axes_free(), 0, "axes free")
 	check_eq(sim.axes_free(camps[4]), 5, "axes a camp holds itself")
-	check_eq(sim.axes_free(camps[0], sim.workers_at(camps[1].id)), 5, "axes people would bring")
 	_send(sim, camps[1], [])
 	check_eq(sim.axes_free(), 5, "axes free once five come home")
 
@@ -600,6 +630,7 @@ func test_building_stops_without_enough_people() -> void:
 
 	# Take three away for another job, so there are seven.
 	var cottage := _place(sim, sim.map.landing - Vector2i(6, 6), Defs.COTTAGE)
+	_free(sim, team.slice(0, 3))
 	_send(sim, cottage, team.slice(0, 3))
 	var before := store.work
 	_run(sim, 5)
@@ -608,6 +639,7 @@ func test_building_stops_without_enough_people() -> void:
 	check(sim.needs_people(store), "the site should ask for people")
 
 	# It picks up again where it left off.
+	_free(sim, sim.workers_at(cottage.id))
 	_send(sim, store, team)
 	check(not sim.needs_people(store), "the site is still asking for people")
 	_run_until(sim, func() -> bool: return store.done, 60)

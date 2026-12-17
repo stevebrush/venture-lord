@@ -210,6 +210,28 @@ func test_dinner_and_the_people_window() -> void:
 	check(at.x > people.get_global_rect().end.x, "they aren't beside the window")
 	check(root.get_visible_rect().has_point(at), "they are off the screen")
 
+	# Nobody with a job can be given another, until they are made idle.
+	var cook := sim.settler_by_id(found)
+	_main.open_building(sim.buildings[1].id)
+	await _plan_at(Defs.COTTAGE)
+	await _click(_button("Choose workers"))
+	var list := _main._hud.window._roster
+	check(list._rows[cook.id]["button"].disabled, "a cook can be ticked for a cottage")
+	list._toggle(cook.id)
+	check(not list._picked.has(cook.id), "a cook was picked for a cottage")
+	await _click(_button("Back"))
+	await _click(_button("Cancel"))
+	await _click(_button("Make idle"))
+	check_eq(cook.site, 0, "where the cook works once made idle")
+	check_eq(sim.workers_at(fire.id).size(), 3, "cooks left")
+	check(_button_named("Make idle").disabled, "someone idle can be made idle")
+	_main.open_building(fire.id)
+	await _frames(2)
+	await _click(_button("Send everyone home"))
+	check_eq(sim.workers_at(fire.id).size(), 0, "cooks after sending them home")
+	check(not _shows_button("Send everyone home"), "the button is there with nobody to send")
+	_main.open_building(0)
+
 	# Hungry people show up as they get hungry, and the dead are remembered.
 	await _click(_button("Hungry"))
 	check_eq(people._rows.size(), 0, "people hungry after dinner")
@@ -267,6 +289,16 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	check_eq(sim.idle_count(), 100, "idle once it is done")
 	check(not _shows_button("Move to storehouse"), "the button is there with nothing to move")
 	_main.queue_free()
+	await _frames(2)
+
+
+## Plans a building on the first good spot near the landing place.
+func _plan_at(kind: String) -> void:
+	for away in range(4, 20):
+		for along: int in [0, 4, -4, 8, -8]:
+			var cell := _main.sim.map.landing - Vector2i(away, along)
+			if _main._plan == null and _main.sim.placement_problem(kind, cell) == "":
+				_main._start_plan(kind, cell)
 	await _frames(2)
 
 

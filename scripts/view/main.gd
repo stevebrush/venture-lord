@@ -94,6 +94,9 @@ func _ready() -> void:
 	_hud.people_toggled.connect(toggle_people)
 	_hud.people.closed.connect(toggle_people)
 	_hud.people.person_chosen.connect(_find_person)
+	_hud.people.person_freed.connect(func(id: int) -> void:
+		command({"type": "free_people", "people": [id] as Array[int]})
+	)
 	_hud.overview.show_map(sim, _iso)
 	_hud.overview.place_chosen.connect(func(world: Vector2) -> void: _camera.position = world)
 	_hud.restarted.connect(func() -> void: get_tree().reload_current_scene())

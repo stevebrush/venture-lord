@@ -293,23 +293,27 @@ func days_to_clear(building: Building, count: int) -> float:
 
 
 ## The most people that can be sent to a building now. Everyone at a lumber camp
-## needs an axe. Anyone in `chosen` who already has one brings it along.
-func workers_max(building: Building, chosen: Array[int] = []) -> int:
+## needs an axe.
+func workers_max(building: Building) -> int:
 	var most: int = building.def()["workers_max"]
 	if building.kind != Defs.LUMBER_CAMP:
 		return most
-	return clampi(axes_free(building, chosen), 0, most)
+	return clampi(axes_free(building), 0, most)
 
 
-## Axes that aren't held at a lumber camp. Those held at `camp`, or by anyone in
-## `chosen`, count as free.
-func axes_free(camp: Building = null, chosen: Array[int] = []) -> int:
+## Axes that aren't held at a lumber camp. Those held at `camp` count as free.
+func axes_free(camp: Building = null) -> int:
 	var free := axes
 	for other in buildings:
 		if other.kind == Defs.LUMBER_CAMP and other != camp:
-			for id in workers_at(other.id):
-				free -= int(not chosen.has(id))
+			free -= workers_at(other.id).size()
 	return free
+
+
+## Whether someone can be given a job at a building. Nobody is taken off one job
+## for another: they have to be idle first.
+func is_free_for(settler: Settler, building: Building) -> bool:
+	return settler.site == 0 or settler.site == building.id
 
 
 ## Whether people are standing about at a lumber camp with nothing to cut.
@@ -365,7 +369,7 @@ func candidates(building: Building) -> Array[int]:
 ## as there is room for.
 func suggest_workers(building: Building) -> Array[int]:
 	var free := candidates(building).filter(func(id: int) -> bool:
-		return settler_by_id(id).site in [0, building.id]
+		return is_free_for(settler_by_id(id), building)
 	)
 	return free.slice(0, workers_max(building))
 
@@ -573,13 +577,25 @@ func plan_building(kind: String, cell: Vector2i) -> Building:
 
 ## Why these people can't be sent to a building, or "" if they can.
 func workers_problem(building: Building, workers: Array[int]) -> String:
-	if workers.size() < building.workers_min():
-		if building.workers_min() == 1:
+	var fewest := building.workers_min()
+	if workers.size() < fewest:
+		var idle := idle_count()
+		if idle + workers_at(building.id).size() < fewest:
+			return "Only %d %s idle, and this takes %d. Free some up first." % [
+				idle, "person is" if idle == 1 else "people are", fewest
+			]
+		if fewest == 1:
 			return "Choose someone to work here."
-		return "Choose at least %d people to work here." % building.workers_min()
+		return "Choose at least %d people to work here." % fewest
+	for id in workers:
+		var settler := settler_by_id(id)
+		if settler != null and not is_free_for(settler, building):
+			return "%s already has a job at the %s." % [
+				settler.name, building_by_id(settler.site).title().to_lower()
+			]
 	if workers.size() > int(building.def()["workers_max"]):
 		return "There's only room for %d people." % building.def()["workers_max"]
-	if workers.size() > workers_max(building, workers):
+	if workers.size() > workers_max(building):
 		return "There aren't enough axes for everyone."
 	return ""
 
@@ -606,7 +622,9 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "place_building", "kind": String, "cell": Vector2i,
 ##       "workers": Array[int], "trees": Array[Vector2i]}  trees are for a camp
 ##   {"type": "cancel_building", "id": int}
-##   {"type": "send_workers", "id": int, "workers": Array[int]}  everyone there
+##   {"type": "send_workers", "id": int, "workers": Array[int]}  everyone there,
+##       out of those who are there already and the idle
+##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "ring_bell"}  for dinner
 ##   {"type": "set_bell", "every": int}  days between dinners, or 0 to ring by hand
@@ -631,6 +649,8 @@ func apply_command(command: Dictionary) -> String:
 			return _cancel_building(command["id"])
 		"send_workers":
 			return _send_workers(command["id"], command["workers"])
+		"free_people":
+			return _free_people(command["people"])
 		"mark_trees":
 			return _mark_trees(command["camp"], command["rect"], command["marked"])
 		"ring_bell":
@@ -718,7 +738,7 @@ func _cancel_building(id: int) -> String:
 	return ""
 
 
-## Sets exactly who is at a building. Anyone sent from another site leaves it.
+## Sets exactly who is at a building.
 func _send_workers(id: int, workers: Array[int]) -> String:
 	var building := building_by_id(id)
 	if building == null or not building.takes_workers():
@@ -739,6 +759,17 @@ func _send_workers(id: int, workers: Array[int]) -> String:
 	_stop_short_handed_work()
 	revision += 1
 	return ""
+
+
+func _free_people(people: Array[int]) -> String:
+	var freed := 0
+	for settler in settlers:
+		if settler.site != 0 and people.has(settler.id):
+			_send_home(settler)
+			freed += 1
+	_stop_short_handed_work()
+	revision += 1
+	return "" if freed > 0 else "They're idle already."
 
 
 func _mark_trees(camp_id: int, rect: Rect2i, want_marked: bool) -> String:
