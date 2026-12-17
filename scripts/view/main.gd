@@ -52,6 +52,7 @@ var _kind := ""  ## What the build tool places.
 var _plan: Plan
 var _selected := 0
 var _saved_at := -1  ## The tick when it was last saved, or -1.
+var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
@@ -78,6 +79,7 @@ func _ready() -> void:
 		saved = {}
 		_saved_at = sim.tick_count
 		_reports_read = sim.reports.size()
+		_ships_met = sim.ship.landings.size()
 		_hud.skip_news(sim)
 	_iso = Iso.new(_ground)
 	_ground.show_map(sim.map)
@@ -126,6 +128,11 @@ func _ready() -> void:
 		_stop_trading({"type": "trade", "seeds": seeds, "barrels": barrels, "axes": for_axes, "gift": gift})
 	)
 	_hud.trade.declined.connect(func() -> void: _stop_trading({"type": "end_visit"}))
+	_hud.ship.read.connect(func() -> void:
+		_hud.ship.hide()
+		_camera.locked = false
+		_stop_for_player()
+	)
 	_hud.report.read.connect(func() -> void:
 		_hud.report.hide()
 		_camera.locked = false
@@ -180,7 +187,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") and not _hud.menu.go_back():
 			close_menu()
 		return
-	if _hud.trade.visible or _hud.report.visible:
+	if _hud.trade.visible or _hud.report.visible or _hud.ship.visible:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -244,7 +251,7 @@ func skip_days(count: int) -> void:
 func _is_stopped() -> bool:
 	return (
 		_plan != null or _hud.window.is_choosing_workers() or _hud.explore.is_deciding()
-		or _hud.trade.visible or _hud.report.visible or _hud.menu.visible
+		or _hud.trade.visible or _hud.report.visible or _hud.ship.visible or _hud.menu.visible
 	)
 
 
@@ -252,8 +259,8 @@ func _is_trading() -> bool:
 	return sim.neighbors.visit == Neighbors.Visit.HERE
 
 
-## Shows whatever the player must see to before the game goes on: visitors, or
-## explorers who are back. Returns false if there is nothing.
+## Shows whatever the player must see to before the game goes on: visitors,
+## explorers who are back, or a ship. Returns false if there is nothing.
 func _stop_for_player() -> bool:
 	if _is_trading():
 		_start_trading()
@@ -263,6 +270,13 @@ func _stop_for_player() -> bool:
 		_camera.locked = true
 		_hud.report.open(sim, sim.reports[_reports_read])
 		_reports_read += 1
+	elif sim.ship.landings.size() > _ships_met:
+		put_tool_away()
+		_clock = 0.0
+		_camera.locked = true
+		_camera.position = _iso.to_world(sim.map.landing)
+		_hud.ship.open(sim, sim.ship.landings[_ships_met])
+		_ships_met += 1
 	else:
 		return false
 	return true
@@ -663,6 +677,8 @@ func _describe(cell: Vector2i) -> String:
 		return "%s and others from the neighboring town, %s" % [
 			sim.neighbors.trader, Widgets.regard(sim.neighbors.regard)
 		]
+	if _objects.is_ship_near(sim, get_global_mouse_position()):
+		return "A ship from England"
 	if not sim.map.in_bounds(cell):
 		return ""
 	var building := _building_at(cell, get_global_mouse_position())

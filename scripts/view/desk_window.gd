@@ -12,16 +12,13 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
 
 const TABS := {Tab.ORDERS: "Orders", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
 const HEIGHT := 316.0
-const ORDERS := {
-	Orders.Order.STOREHOUSE: "Raise a storehouse for the common stores, before any man builds for himself.",
-	Orders.Order.COUNTRY: "Learn what people live in that country, and give them no cause to be your enemies.",
-	Orders.Order.FISHERY: "Put men to fishing, so that you do not live out of our barrels alone.",
-	Orders.Order.HOUSES: "See every man under a roof before the winter.",
-}
+const FIRST_LETTER := "To the governor, from the Council in London. We have sent you out with a hundred men and what provisions could be got. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and above all see to these things:"
+const LATER_LETTER := "To the governor, from the Council in London. We have sent you more men and what provisions could be got. Before our next ship comes, see to these things:"
 const RATIONS := {
 	B.Ration.FULL: ["Full", "Everyone eats as much as they need."],
 	B.Ration.SHORT: ["Short", "Food lasts longer. People grumble, and slowly grow hungry."],
@@ -33,7 +30,10 @@ var rations: Dictionary[int, Button] = {}
 var _tab := Tab.ORDERS
 var _tabs: Dictionary[int, Button] = {}
 var _pages: Dictionary[int, VBoxContainer] = {}
-var _marks: Dictionary[int, TextureRect] = {}  ## Order to the tick beside it.
+var _ship: Label
+var _letter: Label
+var _orders: VBoxContainer
+var _shown := ""  ## What the list of orders was last made for.
 var _meals: Label
 var _advice: Array[Label] = []
 
@@ -64,8 +64,7 @@ func refresh(sim: Colony) -> void:
 		_pages[tab].visible = tab == _tab
 	match _tab:
 		Tab.ORDERS:
-			for order in _marks:
-				_marks[order].texture = Widgets.icon("box_ticked" if Orders.is_met(sim, order) else "box")
+			_show_orders(sim)
 		Tab.RULES:
 			for ration in rations:
 				rations[ration].set_pressed_no_signal(ration == sim.ration)
@@ -79,17 +78,46 @@ func refresh(sim: Colony) -> void:
 
 
 func _write_letter(page: VBoxContainer) -> void:
-	page.add_child(_line("To the governor, from the Council in London."))
-	page.add_child(_line("We have sent you out with a hundred men and what provisions could be got. Keep them alive and in good order, and above all see to these things:"))
-	for order: int in ORDERS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		page.add_child(row)
-		_marks[order] = Widgets.picture()
-		_marks[order].size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		row.add_child(_marks[order])
-		row.add_child(_line(ORDERS[order], WIDTH - Widgets.ICON_SIZE - 10.0))
-	page.add_child(_line("Remember that others have put their money into this voyage, and will ask what came of it."))
+	_ship = _line("")
+	page.add_child(_ship)
+	page.add_child(HSeparator.new())
+	_letter = _line("")
+	page.add_child(_letter)
+	_orders = VBoxContainer.new()
+	_orders.add_theme_constant_override("separation", 10)
+	page.add_child(_orders)
+	page.add_child(_line("The more of this is done when our next ship comes, the more it is worth our while to send another well laden."))
+
+
+## The list is only made again when something about it changes.
+func _show_orders(sim: Colony) -> void:
+	_ship.text = _ship_text(sim)
+	_letter.text = FIRST_LETTER if sim.ship.landings.is_empty() else LATER_LETTER
+	var list := []
+	for order in Orders.current(sim):
+		var count := Orders.progress(sim, order)
+		var note := "" if count.y == 1 else "%d of %d" % [mini(count.x, count.y), count.y]
+		list.append([order, count.x >= count.y, note])
+	if str(list) == _shown:
+		return
+	_shown = str(list)
+	Widgets.clear(_orders)
+	for entry: Array in list:
+		_orders.add_child(Widgets.order_row(entry[0], entry[1], entry[2], WIDTH))
+
+
+func _ship_text(sim: Colony) -> String:
+	match sim.ship.at:
+		Ship.At.SIGHTED:
+			return "A ship is coming in now."
+		Ship.At.HERE:
+			return "A ship is at the landing place. It sails in %s." % (
+				Widgets.days(ceili(sim.ship.ticks_left / float(B.TICKS_PER_DAY)))
+			)
+		Ship.At.LEAVING:
+			return "The ship has sailed for England."
+	var when := sim.ship.expected(sim.day())
+	return "The next ship is expected %s." % Widgets.between(when.x, when.y)
 
 
 func _write_rules(page: VBoxContainer) -> void:

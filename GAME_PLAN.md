@@ -97,6 +97,18 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
 - **Delays with warning signs.** Storms, war with Spain (the 1588 Armada stranded Roanoke), a backer losing interest. Telegraph them ("Letters speak of Spanish fleets massing") so the player can react.
 - **Spoilage and pests.** Stores decay; rats can destroy grain (Jamestown, 1609). Storage buildings and guards matter.
 
+- **The first version of the ship (built).** Kept simple on purpose.
+  - The first comes between 20 December and 15 February, and the next 95 to 135 days after each one sails, so about three a year. The desk says about when, which narrows every month. People begin to talk of it 60 days before, and a sail is seen the day before it lands.
+  - The first brings 400 barrels of food, 10 axes, 40 copper and 20 settlers. Everything lands on the beach. New settlers have to be fed and housed, and work like anyone else.
+  - When it arrives, the orders on the desk are checked, each either done or not. The next ship brings from 150 barrels and 5 settlers, for none of them, to 450 barrels and 20 settlers for all four. It also brings a new list: first a storehouse, finding the neighbors, fishing and homes; then homes, a well, four fields and friendship; after that homes, 200 barrels of corn, 100 barrels in store and friendship, every time.
+  - *As measured* on eight maps: a colony that follows its orders meets the first ship with 74 to 100 people on seven of them, and mostly under 12 barrels of food left. One that doesn't build cottages, dig a well or find the neighbors is wiped out or down to ten. The second spring is the hardest time, with more mouths than fields.
+- **To add to it later:**
+  - *What the player admits:* for each real trouble, such as deaths, hunger or angry neighbors, tell London or play it down. The truth worries them but brings help. Hiding it keeps them happy, until a settler's letter gives the player away.
+  - *What the player asks for:* two things out of food, axes, copper, skilled workers or more settlers.
+  - *Sending goods home:* lumber first, as the first ship from Jamestown took, carried to the beach before it sails. Then furs, boards and tar.
+  - *What London thinks:* pleased, patient, doubtful or angry, and a new governor if they stay angry for two ships running.
+  - *Ships that are late,* with signs of it beforehand.
+
 ### 2. The Report to England (signature mechanic)
 - **The letter of instructions (a first one is on the governor's desk, with four orders and no dates; the rest comes with the ship).** The game opens with a letter from the investors, and its orders are the mission's objectives. Each is plain and has a date: "Have a storehouse and 5 barrels of grain by 1 October 1607." The player can read them again at any time and see how each is going. Meeting them pleases the investors when the ship comes; missing them costs support and cargo. They pull against survival: a storehouse first is poor for food but good for favor.
   - Modeled on the real instructions of 1606: build the storehouse before any private house, plant and fortify, explore, trade for corn early, avoid thick woods and wet ground, send a full report, and let nobody write anything discouraging.
@@ -229,7 +241,8 @@ Mutiny, desertion and a passing fleet offering a ride home cost you people; they
 - The interface (built; see Interface).
 - Wells, water for the cook fires, and sickness (built).
 - A marshy shore, and dark earth for corn (built).
-- *Next:* to be decided. The supply ship is what colonies lack most: without one they starve in their first spring.
+- Supply ships, with orders as a checklist (built, the simple version).
+- *Next:* to be decided. See "To add to it later" under the supply ship.
 - *To balance later:* the neighbors come too often.
 
 **Step 3: the ship.** An arrival window that narrows as time passes and can slip. Boards for export. The investors' verdict when it lands, standing in for the report. Then balancing, with a runner in `tools/` that plays many seeds headless.
@@ -273,6 +286,12 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 - UI styled like period documents: parchment, wood, iron, serif lettering. The report to England looks like a letter.
 - All art original; the style is the inspiration, not the assets.
 - Likely pipeline: Blender models rendered to 8-direction sprite sheets by script. Placeholder shapes until then.
+- **The ground changes with the seasons (later, with the real artwork),** so that the time of year is plain without reading the date, and winter can be seen coming:
+  - *Spring:* fresh green, with blossom and bare earth where fields are dug.
+  - *Summer:* deep green, going dry and yellow in a drought. The shallows look murkier as the water gets worse.
+  - *Autumn:* the broadleaf trees and oaks turn and drop their leaves, the pines stay green, and corn stands gold.
+  - *Winter:* dull brown grass, bare branches, frost, and snow on the ground and roofs at times.
+  - Green hollows, dark earth and marsh must still be easy to tell apart in every season.
 
 ## Open Questions
 - The council can depose you for low legitimacy (section 5), but that isn't one of the three endings. What happens instead?

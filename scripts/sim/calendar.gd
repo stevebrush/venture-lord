@@ -67,6 +67,13 @@ static func text(days_since_start: int) -> String:
 	return "%d %s %d" % [d["day"], MONTHS[int(d["month"]) - 1], d["year"]]
 
 
+## "early December", "mid-December" or "late December".
+static func about(days_since_start: int) -> String:
+	var d := date(days_since_start)
+	var part := "early " if d["day"] <= 10 else ("mid-" if d["day"] <= 20 else "late ")
+	return part + MONTHS[int(d["month"]) - 1]
+
+
 static func season(days_since_start: int) -> String:
 	var month: int = date(days_since_start)["month"]
 	if month >= 3 and month <= 5:

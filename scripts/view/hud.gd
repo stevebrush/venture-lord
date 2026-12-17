@@ -27,6 +27,7 @@ const OverviewMap := preload("res://scripts/view/overview_map.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
+const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
@@ -63,6 +64,7 @@ var overview: OverviewMap
 var trade: TradeWindow
 var explore: ExploreWindow
 var report: ReportWindow
+var ship: ShipWindow
 var dev: DevPanel  ## Null in builds for players.
 ## Whether a building is waiting to be built or cancelled.
 var planning := false
@@ -134,6 +136,8 @@ func _ready() -> void:
 	root.add_child(trade)
 	report = ReportWindow.new()
 	root.add_child(report)
+	ship = ShipWindow.new()
+	root.add_child(ship)
 	_make_ending(root)
 	menu = MenuWindow.new()
 	root.add_child(menu)
@@ -250,6 +254,12 @@ func _show_news(sim: Colony) -> void:
 		elif FIELD_NEWS.has(item["kind"]):
 			lines.append(_field_news(item))
 			bad = bad or FIELD_NEWS[item["kind"]]
+		elif item["kind"] == "ship_due":
+			lines.append("There is talk of a ship. It might come %s." % Widgets.between(item["from"], item["to"]))
+		elif item["kind"] == "sail":
+			lines.append("A sail! A ship from England is coming in.")
+		elif item["kind"] == "ship_left":
+			lines.append("The ship has sailed for England.")
 		elif item["kind"] == "trader_away":
 			lines.append("%s and the others will not be coming for a while." % item["name"])
 			bad = true

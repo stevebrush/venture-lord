@@ -8,6 +8,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
 const OverlayView := preload("res://scripts/view/overlay_view.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -913,8 +914,8 @@ func test_the_desk_and_the_neighbors() -> void:
 	var explore := _main._hud.explore
 	var screen := root.get_visible_rect()
 	var ticked := func() -> Array:
-		return desk._marks.keys().filter(func(order: int) -> bool:
-			return desk._marks[order].texture == Widgets.icon("box_ticked")
+		return Orders.current(sim).filter(func(order: int) -> bool:
+			return desk._orders.get_child(Orders.current(sim).find(order)).get_child(0).texture == Widgets.icon("box_ticked")
 		)
 
 	# Nothing has been done yet, and the advisers have noticed.
@@ -972,6 +973,49 @@ func test_the_desk_and_the_neighbors() -> void:
 	sim.neighbors.visit = 0
 	check_eq(explore._about_neighbors().size(), 6, "facts after they have")
 	check(screen.encloses(explore.get_global_rect()), "the window runs off the screen")
+	_main.queue_free()
+	await _frames(2)
+
+
+func test_a_ship_comes_in() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var hud := _main._hud
+	var screen := root.get_visible_rect()
+	await _key(KEY_O)
+	await _frames(2)
+	check(hud.desk._ship.text.contains("expected between"), "the desk says '%s'" % hud.desk._ship.text)
+	check(not _main._objects._ship.visible, "a ship is there from the start")
+	_main.set_speed(1)
+	sim.apply_command({"type": "dev_ship"})
+	sim.tick()
+	await _frames(3)
+	check(_main._objects._ship.visible, "the ship isn't drawn")
+	check(hud._news_text.text.contains("A sail!"), "the news is '%s'" % hud._news_text.text)
+
+	# Everything stops for it, until its news has been read.
+	sim.ship.ticks_left = 1
+	await _frames(20)
+	check(hud.ship.visible and _main._is_stopped(), "nobody was told that it has landed")
+	check(screen.encloses(hud.ship.panel.get_global_rect()), "its window runs off the screen")
+	var told := "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
+	for wanted: String in ["400 barrels of food", "20 new settlers", "Raise a storehouse", "Dig a well"]:
+		check(told.contains(wanted), "the window doesn't mention '%s'" % wanted)
+	await _key(KEY_ESCAPE)
+	check(hud.ship.visible and not hud.menu.visible, "Escape closed it")
+	await _click(_button("Very good"))
+	check(not hud.ship.visible and not _main._camera.locked, "the window stayed open")
+	_main.set_speed(0)
+	await _frames(3)
+	check(not hud.ship.visible, "it was told twice")
+	check_eq(_main._objects._settlers.size(), 120, "people drawn")
+	check(hud.desk._ship.text.contains("It sails in"), "the desk says '%s'" % hud.desk._ship.text)
+	check_eq(hud.desk._orders.get_child_count(), 4, "new orders on the desk")
+	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
 	_main.queue_free()
 	await _frames(2)
 

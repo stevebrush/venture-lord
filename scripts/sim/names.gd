@@ -37,7 +37,7 @@ const AVOID: Array[String] = ["John Smith"]
 
 
 ## This many names, all different.
-static func pick(rng: RandomNumberGenerator, count: int) -> Array[String]:
+static func pick(rng: RandomNumberGenerator, count: int, taken: Array[String] = []) -> Array[String]:
 	var total := 0
 	for weight: int in FIRST.values():
 		total += weight
@@ -51,6 +51,6 @@ static func pick(rng: RandomNumberGenerator, count: int) -> Array[String]:
 				first = name
 				break
 		var full := "%s %s" % [first, LAST[rng.randi_range(0, LAST.size() - 1)]]
-		if not names.has(full) and not AVOID.has(full):
+		if not names.has(full) and not AVOID.has(full) and not taken.has(full):
 			names.append(full)
 	return names

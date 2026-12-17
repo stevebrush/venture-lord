@@ -13,10 +13,12 @@ const Iso := preload("res://scripts/view/iso.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const TIMBER_PER_LOG := 4.0  ## How much each log drawn at a lumber camp stands for.
 const BADGE_HEIGHT := 46.0
+const SAILS_FROM := Vector2i(14, -16)  ## From where it lies, in tiles.
 const RIPPLE_SPEED := 4.0  ## Pictures a second.
 const FISH_SHOWN := 6.0  ## Drawn at a spot that is full.
 const MARKED_TINT := Color(1.0, 0.86, 0.66)
@@ -69,6 +71,7 @@ var _seen_choosing := false
 var _visitors: Array[Sprite2D] = []  ## The neighbors' trading party.
 var _visitors_before := Vector2.ZERO
 var _trade_sign: Sprite2D
+var _ship: Sprite2D
 var _before: Dictionary[int, Vector2] = {}  ## Settler positions one tick ago.
 
 
@@ -144,6 +147,7 @@ func show_state(
 	_show_buildings(sim)
 	_show_settlers(sim, between)
 	_show_visitors(sim, between)
+	_show_ship(sim)
 
 
 ## The settler drawn nearest to a point, or null.
@@ -416,6 +420,31 @@ func _show_visitors(sim: Colony, between: float) -> void:
 		_trade_sign.z_index = 1
 	_trade_sign.visible = near.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]
 	_trade_sign.position = to - Vector2(2, 44 + sin(Time.get_ticks_msec() * 0.004) * 3.0)
+
+
+## Comes in from the open sea, lies off the landing place, and goes the same way.
+func _show_ship(sim: Colony) -> void:
+	if _ship == null:
+		_ship = _add_sprite(_art.ship(true), Vector2.ZERO)
+	_ship.visible = sim.ship.is_about()
+	if not _ship.visible:
+		return
+	var berth := sim.map.landing
+	while sim.map.terrain_at(berth) != WorldMap.Terrain.DEEP:
+		berth.x += 1
+	var near := sim.ship.how_near()
+	var at := Vector2(berth + Vector2i(2, 2)).lerp(Vector2(berth + SAILS_FROM), pow(1.0 - near, 1.4))
+	Art.apply(_ship, _art.ship(sim.ship.at != Ship.At.HERE))
+	_ship.flip_h = sim.ship.at == Ship.At.LEAVING
+	if _ship.flip_h:
+		_ship.offset.x = -_ship.texture.get_width() - _ship.offset.x
+	_ship.position = _iso.to_world(at) + Vector2(0, sin(Time.get_ticks_msec() * 0.0016) * 1.5)
+	_ship.modulate.a = clampf(near * 5.0, 0.0, 1.0)
+
+
+## Whether the ship is at this point on the screen.
+func is_ship_near(sim: Colony, world: Vector2) -> bool:
+	return sim.ship.is_about() and _ship != null and _ship.is_pixel_opaque(_ship.to_local(world))
 
 
 ## Whether a point is on one of the trading party.

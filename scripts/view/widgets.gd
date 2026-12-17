@@ -9,6 +9,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
@@ -20,6 +21,7 @@ const WAX := Color(0.58, 0.16, 0.11)  ## For anything the player has to see to.
 const AMBER := Color(0.63, 0.38, 0.04)  ## For a drawback that stops nothing.
 const LEAF := Color(0.29, 0.42, 0.16)  ## For anything that is ready.
 const ICON_SIZE := 18.0
+const NOTE_WIDTH := 80.0
 
 const SKILLS := {
 	B.Skill.NONE: "",
@@ -33,6 +35,19 @@ const GOALS := {
 	Expedition.Goal.TOWN: "A column of smoke",
 	Expedition.Goal.NORTH: "Along the coast, northward",
 	Expedition.Goal.SOUTH: "Along the coast, southward",
+}
+
+## The Council's orders, as it puts them.
+const ORDERS := {
+	Orders.Order.STOREHOUSE: "Raise a storehouse for the common stores, before any man builds for himself.",
+	Orders.Order.COUNTRY: "Learn what people live in that country, and give them no cause to be your enemies.",
+	Orders.Order.FISHERY: "Put men to fishing, so that you do not live out of our barrels alone.",
+	Orders.Order.HOUSES: "See every man under a roof.",
+	Orders.Order.WELL: "Dig a well, for we hear the river water has killed many.",
+	Orders.Order.FIELDS: "Have four fields of corn, that you may come to feed yourselves.",
+	Orders.Order.FRIENDS: "Win the friendship of the people of the country.",
+	Orders.Order.HARVEST: "Bring in two hundred barrels of corn.",
+	Orders.Order.STORES: "Have a hundred barrels of food in store when our next ship comes.",
 }
 
 static var _icons: Dictionary[String, Texture2D] = {}
@@ -228,6 +243,13 @@ static func shore(sim: Colony) -> String:
 	var change := sim.shore_water_change()
 	var ahead := "" if change == 0 else (", and getting worse" if change > 0 else ", but getting better")
 	return "the water is %s%s" % [WATERS[sim.shore_water()], ahead]
+
+
+## When the next ship is expected, as "between mid-December and late February".
+static func between(from: int, to: int) -> String:
+	if Calendar.about(from) == Calendar.about(to):
+		return "in %s" % Calendar.about(from)
+	return "between %s and %s" % [Calendar.about(from), Calendar.about(to)]
 
 
 ## What the neighbors are: "cautious about you" and so on.
@@ -589,6 +611,26 @@ static func _stroke(pen: Pen, points: Array[Vector2], color: Color) -> void:
 		pen.ellipse(points[i], Vector2.ONE * 1.4, color)
 		if i > 0:
 			pen.line(points[i - 1], points[i], 2.8, color)
+
+
+## One of the Council's orders, ticked if it is done, with a note of how far it is.
+static func order_row(order: int, is_met: bool, note: String, width: float) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var mark := picture()
+	mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	mark.texture = icon("box_ticked" if is_met else "box")
+	row.add_child(mark)
+	var text := paragraph(width - ICON_SIZE - 10.0 - (NOTE_WIDTH + 10.0 if note != "" else 0.0))
+	text.text = ORDERS[order]
+	row.add_child(text)
+	if note != "":
+		var beside := label(note)
+		beside.custom_minimum_size.x = NOTE_WIDTH
+		beside.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tint(beside, INK_FADED)
+		row.add_child(beside)
+	return row
 
 
 ## A row for one place in the colony: its name, how it is getting on and how many

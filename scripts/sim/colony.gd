@@ -30,8 +30,10 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
 const Names := preload("res://scripts/sim/names.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -42,7 +44,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 8
+const SAVE_VERSION := 9
 const NOWHERE := Vector2i(-1, -1)
 
 ## Woodcutters go this much further for timber already lying about than for
@@ -62,6 +64,7 @@ var tick_count := 0
 var map := WorldMap.new()
 var weather := Weather.new()
 var neighbors := Neighbors.new()
+var ship := Ship.new()
 var settlers: Array[Settler] = []
 var buildings: Array[Building] = []
 ## Goods lying on the ground. The key is (x, y, good).
@@ -77,6 +80,8 @@ var barrels_spoiled := 0
 var food_bought := 0
 var seed_bought := 0
 var corn_grown := 0
+var corn_before_season := 0  ## How much of that was before this planting season.
+var last_season_corn := 0
 var loads_burned := 0
 
 var ration := B.Ration.FULL
@@ -106,6 +111,7 @@ var unlock_all := false  ## For testing: everything can be built from the start.
 var revision := 0
 
 var _next_building_id := 1
+var _next_settler_id := 0
 var _shores: Dictionary[Vector2i, Vector2i] = {}  ## See _shore_by(). Not saved.
 
 
@@ -149,24 +155,26 @@ func setup(seed_value: int) -> void:
 		settler.hunger = rng.randi_range(0, B.MEAL)
 		settler.burned = settler.hunger
 		settler.since_meal = settler.hunger
-	_make_characters()
+	_make_characters(settlers)
+	_next_settler_id = settlers.size()
 	_stock_the_shore()
+	ship.plan(seed_value, 0)
 
 
 ## Gives everyone a demeanor, a couple of friends, and some a job they hate.
-func _make_characters() -> void:
-	var order := range(settlers.size())
+func _make_characters(group: Array[Settler]) -> void:
+	var order := range(group.size())
 	for i in range(order.size() - 1, 0, -1):
 		var other := rng.randi_range(0, i)
 		var kept: int = order[i]
 		order[i] = order[other]
 		order[other] = kept
 	for i in order.size():
-		var settler := settlers[order[i]]
+		var settler := group[order[i]]
 		var first := mini(i / 3, order.size() / 3 - 1) * 3  # Threes, and maybe a four.
 		for j in range(first, mini(first + 3, order.size()) if first + 6 <= order.size() else order.size()):
 			if j != i:
-				settler.friends.append(order[j])
+				settler.friends.append(group[order[j]].id)
 		var roll := rng.randi_range(0, 99)
 		for demeanor: B.Demeanor in B.DEMEANORS:
 			roll -= B.DEMEANORS[demeanor]
@@ -196,6 +204,7 @@ func tick() -> void:
 		last_rain = day()
 	_update_neighbors()
 	_update_parties()
+	_update_ship()
 	for settler in settlers:
 		_update(settler)
 	if needs_off:
@@ -501,6 +510,11 @@ func days_of_food() -> float:
 		food += building.cooked + building.opened
 	var daily := _eaten_a_day()
 	return food / daily if daily > 0.0 else 0.0
+
+
+## The corn brought in this season, or last season while there is more of that.
+func season_corn() -> int:
+	return maxi(corn_grown - corn_before_season, last_season_corn)
 
 
 ## Barrels of everything that can be eaten, in store or being carried.
@@ -1210,6 +1224,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "dev_axes", "count": int}  the same
 ##   {"type": "dev_copper", "count": int}  the same
 ##   {"type": "dev_visit"}  the neighbors come to trade now
+##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
 ##   {"type": "dev_return"}  explorers come back now
@@ -1254,6 +1269,11 @@ func apply_command(command: Dictionary) -> String:
 			return _end_visit()
 		"dev_copper":
 			copper = maxi(0, copper + int(command["count"]))
+			return ""
+		"dev_ship":
+			ship.ticks_left = 0
+			if not ship.is_about():
+				ship.due = day()
 			return ""
 		"dev_visit":
 			return _dev_visit()
@@ -1672,6 +1692,95 @@ func _dev_return() -> String:
 # --- Trade -------------------------------------------------------------------
 
 
+## Ships come in, lie at the landing place for a while and sail for home.
+func _update_ship() -> void:
+	if ship.at == Ship.At.SEA:
+		if tick_count % B.TICKS_PER_DAY == 0 and Calendar.date(day())["day"] == 1:
+			var soon := ship.expected(day())
+			if soon.x - day() < B.SHIP_NEWS and ship.due > day():
+				_tell({"kind": "ship_due", "from": soon.x, "to": soon.y})
+		# With nobody left to find, it doesn't matter when.
+		if day() >= ship.due and not is_lost():
+			ship.at = Ship.At.SIGHTED
+			ship.ticks_left = B.TICKS_PER_DAY
+			_tell({"kind": "sail"})
+		return
+	ship.ticks_left -= 1
+	if ship.ticks_left > 0:
+		return
+	match ship.at:
+		Ship.At.SIGHTED:
+			ship.at = Ship.At.HERE
+			ship.ticks_left = B.SHIP_STAYS * B.TICKS_PER_DAY
+			_unload()
+		Ship.At.HERE:
+			ship.at = Ship.At.LEAVING
+			ship.ticks_left = B.TICKS_PER_DAY
+			_tell({"kind": "ship_left"})
+		Ship.At.LEAVING:
+			ship.plan(rng.seed, day())
+
+
+## What the next ship will bring, if this many of its orders have been carried out.
+func cargo_for(met: int) -> Dictionary:
+	var cargo := {}
+	for what: String in B.CARGO:
+		cargo[what] = B.CARGO[what][clampi(met, 0, B.CARGO[what].size() - 1)]
+	return cargo
+
+
+## Puts everything ashore at the landing place, and sees how the orders stand. Its
+## cargo was decided by how the last ship found them.
+func _unload() -> void:
+	var met: Array[int] = []
+	var missed: Array[int] = []
+	for order in Orders.current(self):
+		(met if Orders.is_met(self, order) else missed).append(order)
+	var cargo: Dictionary = B.FIRST_CARGO
+	if not ship.landings.is_empty():
+		cargo = cargo_for(ship.landings.back()["met"].size())
+	buildings[0].add(B.Good.FOOD, cargo["food"])
+	axes += int(cargo["axes"])
+	copper += int(cargo["copper"])
+	_bring_settlers(cargo["people"])
+	ship.landings.append({
+		"day": day(), "met": met, "missed": missed, "food": cargo["food"], "axes": cargo["axes"],
+		"copper": cargo["copper"], "people": cargo["people"],
+	})
+	revision += 1
+
+
+func _bring_settlers(count: int) -> void:
+	var taken: Array[String] = []
+	for settler in settlers:
+		taken.append(settler.name)
+	for party in parties:
+		for settler in party.members:
+			taken.append(settler.name)
+	for who in dead:
+		taken.append(who["name"])
+	var names := Names.pick(rng, count, taken)
+	var spots := _cells_around(buildings[0].rect(), count)
+	var group: Array[Settler] = []
+	for i in count:
+		var settler := Settler.new()
+		settler.id = _next_settler_id
+		_next_settler_id += 1
+		settler.name = names[i]
+		settler.pos = Vector2(spots[i % spots.size()])
+		settler.wait = rng.randi_range(0, 200)
+		settler.hunger = rng.randi_range(0, B.MEAL)
+		settler.burned = settler.hunger
+		settler.since_meal = settler.hunger
+		if i % B.CARPENTERS_SENT == 0:
+			settler.skill = B.Skill.CARPENTER
+		elif i % B.WOODSMEN_SENT == 1:
+			settler.skill = B.Skill.WOODSMAN
+		group.append(settler)
+	_make_characters(group)
+	settlers.append_array(group)
+
+
 func _update_neighbors() -> void:
 	var post := trading_post()
 	if post == null:
@@ -1791,6 +1900,9 @@ func _find_trading_work(settler: Settler, claims: Claims, post: Building) -> boo
 
 ## The corn grows, ripens and dies by the day.
 func _new_farm_day() -> void:
+	if Calendar.is_on(day(), B.PLANT_FROM):
+		last_season_corn = corn_grown - corn_before_season
+		corn_before_season = corn_grown
 	for field in buildings:
 		if field.is_field() and field.crop.new_day(weather.raining):
 			_tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size})
@@ -3104,11 +3216,15 @@ func to_dict() -> Dictionary:
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
 		"corn_grown": corn_grown,
+		"corn_before_season": corn_before_season,
+		"last_season_corn": last_season_corn,
 		"parties": parties.map(func(each: Expedition) -> Dictionary: return each.to_dict()),
 		"reports": reports.duplicate(true),
 		"unlock_all": unlock_all,
 		"copper": copper,
 		"neighbors": neighbors.to_dict(),
+		"ship": ship.to_dict(),
+		"next_settler_id": _next_settler_id,
 		"loads_burned": loads_burned,
 		"ration": ration,
 		"dead": dead.duplicate(true),
@@ -3153,6 +3269,8 @@ func from_dict(data: Dictionary) -> void:
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
 	corn_grown = int(data["corn_grown"])
+	corn_before_season = int(data["corn_before_season"])
+	last_season_corn = int(data["last_season_corn"])
 	unlock_all = data["unlock_all"]
 	parties.clear()
 	for entry: Dictionary in data["parties"]:
@@ -3162,6 +3280,8 @@ func from_dict(data: Dictionary) -> void:
 	reports.assign(_whole_numbers(data["reports"]))
 	copper = int(data["copper"])
 	neighbors.from_dict(data["neighbors"])
+	ship.from_dict(data["ship"])
+	_next_settler_id = int(data["next_settler_id"])
 	loads_burned = int(data["loads_burned"])
 	ration = int(data["ration"]) as B.Ration
 	dead.assign(_whole_numbers(data["dead"]))

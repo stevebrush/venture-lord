@@ -21,6 +21,27 @@ const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
 const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
 
+## Ships from England. Days until the first comes, which is from 20 December to 15
+## February, and from one sailing to the next arriving.
+const FIRST_SHIP := Vector2i(233, 290)
+const NEXT_SHIP := Vector2i(95, 135)
+const SHIP_UNSURE := 6  ## It is expected to within a day either way for each of these to go.
+const SHIP_NEWS := 60  ## Days beforehand that people begin to talk of it.
+const SHIP_STAYS := 10  ## Days.
+## What the first brings, and then what each brings for having carried out none of the
+## orders, 1, 2, 3 or all 4.
+const FIRST_CARGO := {"food": 400, "axes": 10, "copper": 40, "people": 20}
+const CARGO := {
+	"food": [150, 225, 300, 375, 450], "axes": [0, 5, 5, 10, 10],
+	"copper": [10, 20, 30, 40, 60], "people": [5, 8, 12, 16, 20],
+}
+const CARPENTERS_SENT := 12  ## One newcomer in this many.
+const WOODSMEN_SENT := 10
+const ORDER_FIELDS := 4
+const ORDER_REGARD := 55  ## Friendly, or better.
+const ORDER_HARVEST := 200
+const ORDER_STORES := 100
+
 ## Movement, in tiles per tick on open ground. Costs divide the speed.
 const WALK_SPEED := 0.08
 const COST_OPEN := 1.0

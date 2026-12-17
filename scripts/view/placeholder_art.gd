@@ -571,6 +571,60 @@ func _draw_cook_fire(size: Vector2i, done: bool, lit: bool, barrels: int) -> Dic
 
 ## Planks on posts reaching out over the water, with racks of drying fish.
 ## `built` is how much of it is there, from 0 to 1.
+## A ship of about a hundred tons, seen from the side with its bow to the left. With
+## its sails furled it is lying at anchor.
+func ship(under_sail: bool) -> Dictionary:
+	return _keep("ship%d" % int(under_sail), _draw_ship.bind(under_sail))
+
+
+func _draw_ship(under_sail: bool) -> Dictionary:
+	var pen := Pen.new(Vector2i(250, 220), Vector2(125, 196))
+	var hull := Color(0.36, 0.24, 0.14)
+	var sail := Color(0.90, 0.86, 0.75)
+	pen.ellipse(Vector2(4, 4), Vector2(92, 13), Color(0.05, 0.10, 0.14, 0.30))
+	pen.poly([
+		Vector2(-84, -32), Vector2(-60, -24), Vector2(-20, -18), Vector2(40, -20), Vector2(72, -44),
+		Vector2(86, -48), Vector2(80, -8), Vector2(64, 4), Vector2(-52, 4), Vector2(-70, -8),
+	], hull)
+	pen.poly([
+		Vector2(-70, -8), Vector2(80, -8), Vector2(64, 4), Vector2(-52, 4)
+	], hull.darkened(0.35))
+	for y: float in [-13.0, -17.0]:
+		pen.line(Vector2(-68, y - 4), Vector2(80, y - 2), 1.3, Color(0.62, 0.47, 0.22))
+	pen.poly([Vector2(-84, -32), Vector2(-56, -25), Vector2(-56, -40), Vector2(-82, -43)], hull.lightened(0.10))
+	pen.poly([Vector2(46, -22), Vector2(72, -44), Vector2(86, -48), Vector2(84, -60), Vector2(46, -42)], hull.lightened(0.10))
+	for x: float in [56.0, 65.0, 74.0]:
+		pen.poly([Vector2(x, -36), Vector2(x + 5, -38), Vector2(x + 5, -45), Vector2(x, -43)], Color(0.94, 0.80, 0.45))
+	for x in range(-40, 44, 16):
+		pen.ellipse(Vector2(x, -13), Vector2(2.4, 2.2), Color(0.12, 0.09, 0.07))
+	pen.line(Vector2(-80, -38), Vector2(-116, -62), 3.0, WOOD_DARK)
+	# Three masts with their yards: how tall, how wide the sails, and where.
+	for mast: Array in [[-48.0, 112.0, 25.0], [0.0, 140.0, 33.0], [52.0, 100.0, 19.0]]:
+		var x: float = mast[0]
+		var top: float = -mast[1]
+		var wide: float = mast[2]
+		pen.line(Vector2(x, -20), Vector2(x, top), 3.4, WOOD_DARK)
+		for tier: Array in [[0.38, 1.0, 0.34], [0.80, 0.66, 0.24]]:
+			var yard := lerpf(-24.0, top, float(tier[0]) + float(tier[2]) * 0.5)
+			var half: float = wide * tier[1]
+			pen.line(Vector2(x - half, yard), Vector2(x + half, yard), 2.2, WOOD_DARK)
+			if under_sail:
+				var foot: float = yard - top * tier[2]
+				pen.poly([
+					Vector2(x - half, yard), Vector2(x + half, yard), Vector2(x + half * 1.06 - 6, foot),
+					Vector2(x - half * 0.1 - 9, foot + 4), Vector2(x - half * 1.06 - 5, foot),
+				], sail)
+				pen.poly([
+					Vector2(x + half * 0.35, yard), Vector2(x + half, yard), Vector2(x + half * 1.06 - 6, foot),
+					Vector2(x + half * 0.3 - 7, foot + 3),
+				], sail.darkened(0.10))
+			else:
+				pen.line(Vector2(x - half + 2, yard + 2), Vector2(x + half - 2, yard + 2), 4.0, sail.darkened(0.06))
+		pen.poly([Vector2(x, top), Vector2(x + 17, top + 3), Vector2(x, top + 8)], Color(0.94, 0.93, 0.90))
+		pen.line(Vector2(x, top + 4), Vector2(x + 13, top + 4), 1.8, Color(0.72, 0.16, 0.12))
+	return pen.finish()
+
+
 ## Ferns and rushes, for a green hollow.
 func fern(kind: int) -> Dictionary:
 	return _keep("fern%d" % kind, _draw_fern.bind(kind))

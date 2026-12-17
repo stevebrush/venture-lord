@@ -90,6 +90,8 @@ func _init() -> void:
 		_add_button(near, liked[0], func() -> void:
 			ordered.emit({"type": "dev_regard", "regard": liked[1]})
 		)
+	var ship := _row(column, "Ship")
+	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	var explorers := _row(column, "Explorers")
 	_add_button(explorers, "Bring back now", func() -> void: ordered.emit({"type": "dev_return"}))
 	_meals = _stock_row(column, "Meals", 50, func(count: int) -> void:
