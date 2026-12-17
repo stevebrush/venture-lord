@@ -302,6 +302,23 @@ func needs_trees() -> Dictionary:
 	)
 
 
+## Hangs over a field whose harvest is in, until the player has chosen about seed.
+func choose_seed() -> Dictionary:
+	return _keep("choose_seed", func() -> Dictionary:
+		var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+		pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.25, 0.36, 0.12))
+		pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+		var husk := Color(0.36, 0.50, 0.18)
+		pen.ellipse(Vector2(0, -1.5), Vector2(3.6, 7.2), Color(0.80, 0.58, 0.14))
+		for row in 5:
+			for side: float in [-1.6, 0.0, 1.6]:
+				pen.ellipse(Vector2(side, -6.0 + row * 2.2), Vector2(0.9, 0.9), Color(0.97, 0.82, 0.36))
+		pen.poly([Vector2(0, 9), Vector2(-6.5, 0), Vector2(-2.2, 2.5)], husk)
+		pen.poly([Vector2(0, 9), Vector2(6.5, 0), Vector2(2.2, 2.5)], husk.darkened(0.15))
+		return pen.finish()
+	)
+
+
 func pile(good: int, count: int) -> Dictionary:
 	var shown := mini(count, 6)
 	return _keep("pile%d_%d" % [good, shown], _draw_pile.bind(good, shown))

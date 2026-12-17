@@ -183,6 +183,92 @@ func test_field_harvest_depends_on_hoeing_and_rain() -> void:
 	check((came_to[1] - came_to[0]) * 2 > came_to[3] - came_to[2] + 6, "harvests %s" % [came_to])
 
 
+func test_field_choosing_seed() -> void:
+	for extra: bool in [false, true]:
+		for early: bool in [true, false]:  # While they are still carrying it in, or long after.
+			var told := "%s, %s" % ["keeping some" if extra else "replanting", "early" if early else "late"]
+			var sim := _colony(5)
+			var store := _finished_storehouse(sim, sim.map.landing - Vector2i(8, 8))
+			var field := _field(sim, 5)
+			_run_to(sim, field, Crop.State.GROWING, 12)
+			sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": -100})
+			var order := {"type": "choose_seed", "id": field.id, "extra": extra}
+			check(sim.apply_command(order) != "", "a choice before there is a harvest")
+			_run_to(sim, field, Crop.State.RIPE)
+			check(not field.choosing_seed, "the choice came before the corn was in")
+			_run_until(sim, func() -> bool: return field.choosing_seed, 60)
+			check(field.crop.state == Crop.State.NONE and field.choosing_seed, "no choice once it is picked")
+			if not early:  # Nothing waits for it: the corn is carried in all the same.
+				_run_until(sim, func() -> bool: return sim.workers_at(field.id).is_empty(), 30)
+				check_eq(field.amount(B.Good.CORN), 0, "corn left in the field while the player decides")
+			var all := sim.total_stored(B.Good.CORN) + sim.total_stored(B.Good.SEED) + sim.total_carried(B.Good.CORN)
+			check_eq(sim.apply_command(order), "", told)
+			check(sim.apply_command(order) != "", "the same harvest was chosen from twice")
+			check_eq(
+				sim.total_stored(B.Good.CORN) + sim.total_stored(B.Good.SEED) + sim.total_carried(B.Good.CORN),
+				all, "corn lost or made, %s" % told
+			)
+			_run_until(sim, func() -> bool: return sim.workers_at(field.id).is_empty(), 30)
+			check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed in the field, %s" % told)
+			check_eq(sim.seed_to_spare(), int(extra), "seed for another, %s" % told)
+			check_eq(store.amount(B.Good.SEED), int(extra), "seed in the storehouse, %s" % told)
+			check(not sim.needs_people(field), "it asks for people when it is done")
+			if extra and early:
+				_plant_both(sim, field)
+
+
+## Digs a second field and sees both of them growing the next spring.
+func _plant_both(sim: Colony, field: Building) -> void:
+	sim.apply_command({"type": "dev_unlock", "on": true})
+	var next := _place(sim, field.cell - Vector2i(6, 0), Defs.FIELD)
+	sim.apply_command({"type": "dev_finish", "id": next.id})
+	_run_until(sim, func() -> bool: return sim.can_plant(), 250)
+	for each: Building in [field, next]:
+		_staff(sim, each, 5)
+	_run(sim, 12)
+	for each: Building in [field, next]:
+		check_eq(each.crop.state, Crop.State.GROWING, "%s in spring" % each.title())
+
+
+## Corn ripened early for testing leaves time to plant again, but not at once.
+func test_field_waits_to_be_told() -> void:
+	var sim := _colony(5)
+	var field := _field(sim, 5)
+	_run_to(sim, field, Crop.State.GROWING, 12)
+	sim.apply_command({"type": "dev_ripen"})
+	_run_until(sim, func() -> bool: return field.choosing_seed, 30)
+	check(sim.can_plant(), "it is too late in the year to test this")
+	_run(sim, 6)
+	check(field.choosing_seed and field.crop.state == Crop.State.NONE, "it was sown before anyone chose")
+	sim.apply_command({"type": "choose_seed", "id": field.id, "extra": true})
+	_run_to(sim, field, Crop.State.SOWING, 5)
+
+
+func test_field_seed_left_undecided() -> void:
+	var sim := _colony(5)
+	var field := _field(sim, 5)
+	_run_to(sim, field, Crop.State.GROWING, 12)
+	_run_to(sim, field, Crop.State.RIPE)
+	_run_until(sim, func() -> bool: return field.choosing_seed and sim.workers_at(field.id).is_empty(), 60)
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.to_json() == sim.to_json() and loaded.building_by_id(field.id).choosing_seed, "the choice isn't saved")
+
+	# Once the corn is eaten there is nothing to keep.
+	check(sim.can_save_seed(field), "there should be some to keep")
+	for building in sim.buildings:
+		building.add(B.Good.CORN, -building.amount(B.Good.CORN))
+	check(not sim.can_save_seed(field), "seed can be kept from nothing")
+	check(sim.apply_command({"type": "choose_seed", "id": field.id, "extra": true}).contains("no corn left"), "what it says")
+	check(field.choosing_seed, "an order that failed used up the choice")
+
+	# By spring it is too late, and the field is planted as usual.
+	_run_until(sim, func() -> bool: return sim.can_plant(), 250)
+	_staff(sim, field, 5)
+	_run_to(sim, field, Crop.State.SOWING, 8)
+	check(not field.choosing_seed, "it still asks once the field is sown")
+
+
 func test_field_soil() -> void:
 	var sim := _colony()
 	var dry := _field(sim, 5)

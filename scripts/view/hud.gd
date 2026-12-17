@@ -286,7 +286,7 @@ func _field_news(item: Dictionary) -> String:
 		"ripe":
 			return "The %s is ripe, with %s to pick." % [field, Widgets.barrels(item["corn"])]
 		"harvest":
-			return "The harvest is in: %s from the %s. Seed for next year stays in the ground, and its people are free again." % [
+			return "The harvest is in: %s from the %s. Click the field to say how much seed to keep." % [
 				Widgets.barrels(item["corn"]), field
 			]
 	if item["corn"] == 0:

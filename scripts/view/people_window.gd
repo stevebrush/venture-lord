@@ -152,7 +152,7 @@ func show_jobs() -> void:
 ## Everywhere that has people or wants some, those with something wrong first.
 static func places_with_work(sim: Colony) -> Array[Building]:
 	var found := sim.buildings.filter(func(each: Building) -> bool:
-		return sim.needs_people(each) or not sim.workers_at(each.id).is_empty()
+		return sim.needs_people(each) or each.choosing_seed or not sim.workers_at(each.id).is_empty()
 	)
 	var wanting := found.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each))
 	for place: Building in found:

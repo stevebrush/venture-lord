@@ -42,7 +42,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 5
+const SAVE_VERSION := 7
 const NOWHERE := Vector2i(-1, -1)
 
 ## Woodcutters go this much further for timber already lying about than for
@@ -344,7 +344,7 @@ func stage(building: Building) -> Stage:
 				return Stage.MOVE if barrels_to_move() >= B.LOAD[B.Good.FOOD] else Stage.DONE
 			Defs.Job.FARM:
 				var busy := building.crop.state != Crop.State.NONE or building.food() > 0
-				busy = busy or (lacks_seed(building) and _seed_in_store() > 0)
+				busy = busy or (lacks_seed(building) and _seed_in_store() > 0) or extra_seed(building) > 0
 				return Stage.TEND if busy or can_plant() else Stage.DONE
 		return Stage.DONE
 	return Stage.WORK if building.work < building.work_allowed() else Stage.TIMBER
@@ -862,6 +862,36 @@ func _seed_in_store() -> int:
 	return total
 
 
+## Where another field's seed could come from, or null if the corn is all eaten.
+func _corn_for_seed(field: Building) -> Building:
+	var claims := _claims()
+	var places: Array[Building] = [field]
+	places.append_array(buildings.filter(func(each: Building) -> bool: return each.is_food_store()))
+	for place in places:
+		if place.amount(B.Good.CORN) - int(claims.stock.get(Vector2i(place.id, B.Good.CORN), 0)) >= B.SEED_PER_FIELD:
+			return place
+	return null
+
+
+## Whether a field holds off planting because its harvest has only just come in, and
+## the player hasn't said what to do about seed.
+func awaits_choice(field: Building) -> bool:
+	return field.choosing_seed and day() - last_harvest < B.SEED_CHOICE_DAYS
+
+
+## Whether the player could keep another barrel of seed from this harvest.
+func can_save_seed(field: Building) -> bool:
+	return field.choosing_seed and _corn_for_seed(field) != null
+
+
+## Seed saved from a harvest over what the field needs itself, waiting to be taken
+## to a store.
+func extra_seed(field: Building) -> int:
+	if field.job() != Defs.Job.FARM or field.crop.state != Crop.State.NONE:
+		return 0
+	return maxi(0, field.amount(B.Good.SEED) - B.SEED_PER_FIELD)
+
+
 ## Whether a field waits for seed corn, with none on its way. It can be brought at
 ## any time of year, and lies there until it can be planted.
 func lacks_seed(field: Building) -> bool:
@@ -1156,6 +1186,8 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "set_rations", "ration": B.Ration}
 ##   {"type": "explore", "parties": Array[Dictionary]}  all together or not at all,
 ##       each with a "goal" (Expedition.Goal) and "people": Array[int]
+##   {"type": "choose_seed", "id": int, "extra": bool}  for a field with its harvest
+##       in: whether to keep a barrel to plant another field with, or only its own
 ##   {"type": "eat_seed"}  once there is nothing else
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
 ##       with visitors: seed corn and food for copper, axes for more food, and a
@@ -1198,6 +1230,8 @@ func apply_command(command: Dictionary) -> String:
 			return ""
 		"explore":
 			return _explore(command["parties"])
+		"choose_seed":
+			return _choose_seed(command["id"], command["extra"])
 		"eat_seed":
 			return _eat_seed()
 		"trade":
@@ -1328,6 +1362,22 @@ func _free_people(people: Array[int]) -> String:
 			freed += 1
 	revision += 1
 	return "" if freed > 0 else "They're idle already, or off exploring."
+
+
+## The extra barrel comes out of the corn in the field, or else what is in store.
+func _choose_seed(id: int, extra: bool) -> String:
+	var field := building_by_id(id)
+	if field == null or not field.choosing_seed:
+		return "There's no harvest in that field to choose from."
+	if extra:
+		var source := _corn_for_seed(field)
+		if source == null:
+			return "There's no corn left to keep."
+		source.add(B.Good.CORN, -B.SEED_PER_FIELD)
+		source.add(B.Good.SEED, B.SEED_PER_FIELD)
+	field.choosing_seed = false
+	revision += 1
+	return ""
 
 
 func _mark_trees(camp_id: int, rect: Rect2i, want_marked: bool) -> String:
@@ -1691,6 +1741,7 @@ func _freeze_fields() -> void:
 		if field.crop.state == Crop.State.NONE:
 			continue
 		_tell({"kind": "frost", "name": field.title(), "corn": field.crop.freeze()})
+		field.choosing_seed = field.crop.last > 0
 		_stop_farming(field)
 
 
@@ -1707,7 +1758,17 @@ func _find_farm_work(settler: Settler, claims: Claims, field: Building) -> bool:
 			store = buildings[0]
 		return _start_haul(settler, B.Good.CORN, corn, field.cell, field.id, store.id)
 	if state == Crop.State.NONE:
+		var spare := extra_seed(field) - int(claims.stock.get(Vector2i(field.id, B.Good.SEED), 0))
+		if spare > 0:
+			var store := _closest_storehouse(field, claims, 0)
+			if store == null:
+				store = buildings[0]
+			return _start_haul(settler, B.Good.SEED, spare, field.cell, field.id, store.id)
 		var seed := field.amount(B.Good.SEED)
+		if awaits_choice(field):
+			if not can_plant():
+				_send_home(settler)
+			return false
 		if seed >= B.SEED_PER_FIELD and can_plant():
 			return _start_at(settler, Settler.Task.FARM, field.id)
 		var short := B.SEED_PER_FIELD - seed
@@ -1736,6 +1797,7 @@ func _farm(settler: Settler) -> void:
 				return
 			field.add(B.Good.SEED, -B.SEED_PER_FIELD)
 			field.making = 0
+			field.choosing_seed = false  # It's too late to ask.
 			crop.sow()
 		Crop.State.SOWING:
 			field.making += 1
@@ -1759,6 +1821,7 @@ func _farm(settler: Settler) -> void:
 				corn_grown += 1
 				if crop.pick():
 					_tell({"kind": "harvest", "name": field.title(), "corn": crop.last})
+					field.choosing_seed = true
 					last_harvest = day()
 					_stop_farming(field)
 				settler.clear_task()

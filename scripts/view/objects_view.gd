@@ -54,6 +54,7 @@ var _corn: Dictionary[int, Array] = {}  ## A sprite for each tile of a field.
 var _site_timber: Dictionary[int, Sprite2D] = {}  ## Waiting to be built in.
 var _settlers: Dictionary[int, Sprite2D] = {}
 var _badges: Dictionary[int, Sprite2D] = {}  ## Over sites that need people.
+var _seed_badges: Dictionary[int, Sprite2D] = {}  ## Over fields with a choice to make.
 var _tree_badges: Dictionary[int, Sprite2D] = {}  ## Over camps that need trees.
 ## Whether to point out the fishing spots, for placing a stage.
 var show_fishing := false
@@ -227,6 +228,7 @@ func _show_buildings(sim: Colony) -> void:
 	var with_timber: Dictionary[int, bool] = {}
 	var needy: Dictionary[int, bool] = {}
 	var out_of_trees: Dictionary[int, bool] = {}
+	var choosing: Dictionary[int, bool] = {}
 	for building in sim.buildings:
 		present[building.id] = true
 		if not _buildings.has(building.id):
@@ -257,8 +259,12 @@ func _show_buildings(sim: Colony) -> void:
 		elif sim.needs_trees(building):
 			out_of_trees[building.id] = true
 			_show_badge(_tree_badges, building, _art.needs_trees())
+		elif building.choosing_seed:
+			choosing[building.id] = true
+			_show_badge(_seed_badges, building, _art.choose_seed())
 	_drop_missing(_badges, needy)
 	_drop_missing(_tree_badges, out_of_trees)
+	_drop_missing(_seed_badges, choosing)
 	_drop_missing(_site_timber, with_timber)
 	_drop_missing(_buildings, present)
 	_drop_missing(_plots, present)

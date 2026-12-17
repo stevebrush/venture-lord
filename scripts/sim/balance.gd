@@ -243,6 +243,7 @@ const FROST_REMINDER := Vector2i(10, 18)
 const FROST := Vector2i(11, 1)  ## Kills whatever is still standing.
 const SEED_PER_FIELD := 1  ## Barrels of corn to sow a field.
 const SOW_TICKS := 6 * TICKS_PER_DAY  ## For one person to sow it.
+const SEED_CHOICE_DAYS := 30  ## How long a field waits to be told, if it could be sown.
 const GROW_DAYS := 100
 const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer, on soil of 100.
 const PICK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.

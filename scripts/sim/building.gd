@@ -25,6 +25,7 @@ var spot := Vector2i(-1, -1)  ## Where a fishing stage fishes.
 var foul := 0  ## How bad the water at a kitchen is: the Balance.Water of each measure, added up.
 var taint := 0  ## The same for the meals that are ready, as a hundred times the average.
 var boggy := false  ## Whether any of it stands on marsh.
+var choosing_seed := false  ## Whether the player is to say how much of a harvest to plant.
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 
@@ -182,6 +183,7 @@ func to_dict() -> Dictionary:
 		"foul": foul,
 		"taint": taint,
 		"boggy": boggy,
+		"choosing_seed": choosing_seed,
 		"sweet": sweet,
 		"crop": crop.to_dict(),
 	}
@@ -205,6 +207,7 @@ func from_dict(data: Dictionary) -> void:
 	foul = int(data["foul"])
 	taint = int(data["taint"])
 	boggy = data["boggy"]
+	choosing_seed = data["choosing_seed"]
 	sweet = data["sweet"]
 	crop.from_dict(data["crop"])
 	stock.clear()

@@ -505,6 +505,18 @@ func test_growing_corn() -> void:
 	check_eq(sim.workers_at(field.id).size(), 0, "people still there")
 	check(not _shows_button("Choose workers"), "it offers work when there is none")
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed kept for next year")
+
+	# An icon hangs over it until the player says what to do about seed.
+	check(_main._objects._seed_badges.has(field.id), "no icon over the field")
+	check_eq(_main._hud._people_button.text, "People (1)", "the People button")
+	check(_shows_button("Replant") and _shows_button("Replant and keep seed"), "the window offers no choice")
+	check(window.size.x < 560 and root.get_visible_rect().encloses(window.get_global_rect()), "the window doesn't fit")
+	var spare := sim.seed_to_spare()
+	await _click(_button("Replant and keep seed"))
+	await _frames(2)
+	check_eq(sim.seed_to_spare(), spare + 1, "seed to spare after keeping some")
+	check(not _main._objects._seed_badges.has(field.id), "the icon is still there")
+	check(not _shows_button("Replant"), "it still asks")
 	check(window._status.text.begins_with("Seeded"), "the window says '%s'" % window._status.text)
 	await _key(KEY_ESCAPE)
 

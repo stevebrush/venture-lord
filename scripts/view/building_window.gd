@@ -480,6 +480,8 @@ func _field_rows() -> Array[Dictionary]:
 		Crop.State.NONE:
 			if crop.last >= 0:
 				rows.append({"heading": "Last harvest", "text": Widgets.barrels(crop.last)})
+			if _building.choosing_seed:
+				rows.append_array(_seed_rows())
 			if _sim.can_plant():
 				rows.append({"heading": "Planting", "text": _planting_text()})
 		Crop.State.SOWING:
@@ -505,6 +507,25 @@ func _field_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Here", "text": "%s of corn" % Widgets.barrels(_building.amount(B.Good.CORN))})
 	if _building.amount(B.Good.SEED) > 0:
 		rows.append({"heading": "Seed corn", "text": "%s, ready to plant" % Widgets.barrels(_building.amount(B.Good.SEED))})
+	return rows
+
+
+## What to do with the harvest: plant this field again, or that and another.
+func _seed_rows() -> Array[Dictionary]:
+	var id := _building.id
+	var choose := func(extra: bool) -> void:
+		ordered.emit({"type": "choose_seed", "id": id, "extra": extra})
+	var rows: Array[Dictionary] = [{
+		"heading": "Next year", "text": "Plant this field again",
+		"button": "Replant", "action": choose.bind(false),
+	}]
+	if _sim.can_save_seed(_building):
+		rows.append({
+			"heading": "", "text": "The same, and keep %s of seed\nto start another field" % Widgets.barrels(B.SEED_PER_FIELD),
+			"button": "Replant and keep seed", "action": choose.bind(true),
+		})
+	else:
+		rows.append({"heading": "", "text": "There's no corn left to keep for another"})
 	return rows
 
 

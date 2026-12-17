@@ -56,6 +56,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "needs trees to cut"
 	var stage := sim.stage(site)
 	if stage == Colony.Stage.DONE:
+		if site.choosing_seed:
+			return "harvested, with its seed for you to decide"
 		if site.is_field():
 			if site.amount(B.Good.SEED) >= B.SEED_PER_FIELD:
 				return "seeded, and waiting until %s" % Calendar.day_text(B.PLANT_FROM)
@@ -114,8 +116,10 @@ static func _farming(sim: Colony, field: Building) -> String:
 				return "needs people to pick the corn"
 			return "picking corn, %s left" % barrels(field.crop.left)
 		Crop.State.NONE:
-			if field.food() > 0:
+			if field.food() > 0 or sim.extra_seed(field) > 0:
 				return "carrying in the corn" if not empty else "needs people to carry in the corn"
+			if sim.awaits_choice(field):
+				return "harvested, with its seed for you to decide"
 			if is_short_of_seed(sim, field):
 				return "needs seed corn"
 			if sim.lacks_seed(field):
@@ -150,7 +154,7 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 ## Whether something is wrong that the player should see to.
 static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
-		sim.needs_people(site) or sim.needs_trees(site)
+		sim.needs_people(site) or sim.needs_trees(site) or site.choosing_seed
 		or sim.lacks_wood(site) or sim.lacks_food(site) or is_short_of_seed(sim, site)
 	)
 
