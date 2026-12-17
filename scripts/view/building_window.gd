@@ -232,25 +232,14 @@ func _weekly_catch(count: int) -> float:
 	return count * 7.0 * B.TICKS_PER_DAY / B.FISH_TICKS
 
 
-## Loads that still have to be cut, after what is stored and what the trees on
-## the spot will give.
+## Loads that still have to be cut, after what is stored.
 func _lumber_short() -> int:
 	var lumber: int = _building.def()["timber"]
-	return maxi(0, lumber - _sim.total_stored(B.Good.TIMBER) - _sim.timber_on(_building))
+	return maxi(0, lumber - _sim.total_stored(B.Good.TIMBER))
 
 
 func _shortage_text() -> String:
 	var parts: Array[String] = []
-	var trees := _sim.trees_on(_building)
-	if trees > 0:
-		var count := _plan.workers.size()
-		if count == 0:
-			count = _building.def()["workers_max"]
-		parts.append("Clearing %s from this spot will take %s %s and give %d loads." % [
-			Widgets.trees(trees), Widgets.people(count),
-			Widgets.about(_sim.days_to_clear(_building, count)).replace(" dry", ""),
-			_sim.timber_on(_building),
-		])
 	if _building.kind == Defs.STOREHOUSE and _building.damp > 0:
 		parts.append("Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast())
 	var short := _lumber_short()

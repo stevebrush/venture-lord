@@ -55,8 +55,6 @@ static func doing(sim: Colony, site: Building) -> String:
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
-		Colony.Stage.TREES:
-			return "clearing trees"
 		Colony.Stage.TIMBER:
 			if not sim.has_lumber_camp():
 				return "needs a lumber camp"

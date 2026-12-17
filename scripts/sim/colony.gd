@@ -26,7 +26,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## arrive and are used up. FELL is a lumber camp with trees still to cut. TEND is
 ## a place whose work never ends, like a kitchen. MOVE is the landing place with
 ## barrels that could go to a storehouse.
-enum Stage { TREES, TIMBER, WORK, FELL, TEND, MOVE, DONE }
+enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 const SAVE_VERSION := 1
 const NOWHERE := Vector2i(-1, -1)
@@ -246,8 +246,6 @@ func stage(building: Building) -> Stage:
 			Defs.Job.MOVE:
 				return Stage.MOVE if barrels_to_move() >= B.LOAD[B.Good.FOOD] else Stage.DONE
 		return Stage.DONE
-	if trees_on(building) > 0:
-		return Stage.TREES
 	return Stage.WORK if building.work < building.work_allowed() else Stage.TIMBER
 
 
@@ -267,29 +265,6 @@ func marked_count(building_id: int) -> int:
 		if map.marked[cell] == building_id:
 			count += 1
 	return count
-
-
-## Trees standing where a building is to go.
-func trees_on(building: Building) -> int:
-	var count := 0
-	for cell in WorldMap.cells_in(building.rect()):
-		if map.trees.has(cell):
-			count += 1
-	return count
-
-
-## Loads still to come from the trees standing where a building is to go.
-func timber_on(building: Building) -> int:
-	var loads := 0
-	for cell in WorldMap.cells_in(building.rect()):
-		if map.trees.has(cell):
-			loads += maxi(0, B.TIMBER_FROM_CLEARING - map.cuts.get(cell, 0) / B.CUT_TICKS)
-	return loads
-
-
-## Days for this many people without the skill to clear those trees.
-func days_to_clear(building: Building, count: int) -> float:
-	return timber_on(building) * B.CUT_TICKS / float(count * B.TICKS_PER_DAY)
 
 
 ## The most people that can be sent to a building now. Everyone at a lumber camp
@@ -379,8 +354,8 @@ func days_for(building: Building, count: float) -> float:
 	return float(int(building.def()["work"]) - building.work) / (count * B.TICKS_PER_DAY)
 
 
-## Days of building left if these people did it, not counting clearing trees or
-## fetching timber. Returns -1 for nobody.
+## Days of building left if these people did it, not counting fetching timber.
+## Returns -1 for nobody.
 func days_to_build(building: Building, workers: Array[int]) -> float:
 	var rate := 0.0
 	for settler in settlers:
@@ -391,13 +366,12 @@ func days_to_build(building: Building, workers: Array[int]) -> float:
 	return days_for(building, rate)
 
 
-## Barrels it would take to clear the ground and do the rest of the building, over
-## and above what the same people would eat at rest.
+## Barrels it would take to do the rest of the building, over and above what the
+## same people would eat at rest.
 func food_to_build(building: Building, workers: Array[int]) -> float:
 	var person_days := days_for(building, 1)
 	if not workers.is_empty():
 		person_days = days_to_build(building, workers) * workers.size()
-	person_days += days_to_clear(building, 1)
 	return person_days * B.TICKS_PER_DAY * (B.TOIL - 1) / B.BARREL
 
 
@@ -524,8 +498,11 @@ func placement_problem(kind: String, cell: Vector2i) -> String:
 			return "Can't build on water."
 		if map.terrain_at(spot) == WorldMap.Terrain.MARSH:
 			return "The ground is too wet."
-		if kind == Defs.LUMBER_CAMP and map.trees.has(spot):
-			return "A lumber camp needs open ground."
+	var trees := trees_for(null, rect).size()
+	if trees > 0:
+		return "%s in the way. Have a lumber camp cut %s down first." % (
+			["1 tree", "it"] if trees == 1 else ["%d trees" % trees, "them"]
+		)
 	if kind == Defs.FISHING_STAGE:
 		if not _is_by_the_water(rect):
 			return "It has to be at the water's edge."
@@ -536,12 +513,12 @@ func placement_problem(kind: String, cell: Vector2i) -> String:
 	return ""
 
 
-## Trees in an area that a lumber camp could cut. Leaves out those that another
-## camp has, or that a building site is about to clear.
+## Trees in an area that a lumber camp could cut, leaving out those that another
+## camp has. Without a camp, all of them.
 func trees_for(camp: Building, area: Rect2i) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
 	for cell in WorldMap.cells_in(area):
-		if map.trees.has(cell) and map.marked.get(cell, camp.id) == camp.id:
+		if map.trees.has(cell) and (camp == null or map.marked.get(cell, camp.id) == camp.id):
 			found.append(cell)
 	return found
 
@@ -709,13 +686,9 @@ func _place_building(
 	if problem != "":
 		return problem
 	var building := _add_building(kind, cell)
-	var to_fell := trees
-	if kind != Defs.LUMBER_CAMP:
-		to_fell = WorldMap.cells_in(building.rect())
-	for spot in to_fell:
-		if map.trees.has(spot):
+	if kind == Defs.LUMBER_CAMP:
+		for spot in trees:
 			map.marked[spot] = building.id
-	_stop_wrong_felling()
 	_use_timber_on_site(building)
 	return _send_workers(building.id, workers)
 
@@ -821,16 +794,12 @@ func _dev_finish(id: int) -> String:
 	if sites.is_empty():
 		return "There's nothing to finish."
 	for site: Building in sites:
-		for cell in WorldMap.cells_in(site.rect()):
-			if map.trees.has(cell):
-				map.fell_tree(cell)
 		for settler in settlers:  # They may be bringing timber it no longer needs.
 			if settler.to_id == site.id and settler.task == Settler.Task.HAUL:
 				_give_up(settler)
 		site.delivered = int(site.def()["timber"])
 		site.work = int(site.def()["work"])
 		_finish(site)
-	_stop_wrong_felling()
 	return ""
 
 
@@ -1265,9 +1234,6 @@ func _find_work_at(settler: Settler, site: Building) -> bool:
 		Defs.Job.MOVE:
 			return _find_moving_work(settler, claims, site)
 	match stage(site):
-		Stage.TREES:
-			if _go_and_fell(settler, _nearest_tree(settler, claims, site)):
-				return true
 		Stage.WORK:
 			if people_short(site) == 0 and not weather.stops_building():
 				return _start_at(settler, Settler.Task.BUILD, site.id)
@@ -1357,9 +1323,7 @@ func _timber_kept(claims: Claims) -> int:
 ## Timber for a building site, from the handiest lumber camp that has some. The
 ## kitchens come first.
 func _find_timber_for(settler: Settler, claims: Claims, site: Building) -> bool:
-	# Leave room for what the trees still standing on the site will give.
 	var expected: int = claims.inbound.get(Vector2i(site.id, B.Good.TIMBER), 0)
-	expected += timber_on(site)
 	if site.timber_missing() - expected <= 0:
 		return false
 	var spare := total_stored(B.Good.TIMBER) - _timber_kept(claims)
@@ -1466,26 +1430,19 @@ func _cell_beside_building(settler: Settler, id: int) -> Vector2i:
 
 
 ## Cuts away at a tree. Each load that comes off it is carried in before cutting
-## the next, and the tree falls with the last. A tree on a building site falls
-## sooner.
+## the next, and the tree falls with the last.
 func _chop(settler: Settler) -> void:
-	var site := building_at(settler.target)
-	var worth := B.TIMBER_PER_TREE if site == null else B.TIMBER_FROM_CLEARING
 	var before: int = map.cuts.get(settler.target, 0)
 	var cuts := before + settler.chop_rate()
 	map.cuts[settler.target] = cuts
 	var loads := cuts / B.CUT_TICKS - before / B.CUT_TICKS
-	var falls := cuts >= worth * B.CUT_TICKS
-	if loads == 0 and not falls:
+	if loads == 0:
 		return
-	if falls:
+	if cuts >= B.CHOP_TICKS:
 		map.fell_tree(settler.target)
 		trees_felled += 1
-	if loads > 0:
-		_add_pile(settler.target, B.Good.TIMBER, loads)
-		loads_cut += loads
-	if site != null:
-		_use_timber_on_site(site)
+	_add_pile(settler.target, B.Good.TIMBER, loads)
+	loads_cut += loads
 	settler.clear_task()
 
 

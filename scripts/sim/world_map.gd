@@ -18,7 +18,7 @@ const CUT_OFF := -1
 
 var terrain := PackedByteArray()
 var trees: Dictionary[Vector2i, int] = {}  ## Cell to kind of tree.
-## Trees to be cut, and the id of the building whose people are to do it.
+## Trees to be cut, and the id of the lumber camp whose people are to do it.
 var marked: Dictionary[Vector2i, int] = {}
 var cuts: Dictionary[Vector2i, int] = {}  ## Ticks of chopping done on a tree.
 var stumps: Dictionary[Vector2i, bool] = {}

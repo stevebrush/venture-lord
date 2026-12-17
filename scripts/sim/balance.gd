@@ -33,9 +33,6 @@ const SKILL_RATE := 2
 const CUT_TICKS := 4 * TICKS_PER_DAY / 3  ## For one load.
 const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
-## Builders clearing a site only get trees out of the way, so each takes less time
-## and gives less.
-const TIMBER_FROM_CLEARING := 3
 
 ## How much of each good one person carries at a time.
 const LOAD := {Good.TIMBER: 1, Good.FOOD: 3}
@@ -81,7 +78,7 @@ const FISH_TICKS := 8 * TICKS_PER_DAY  ## For a barrel.
 const BARRELS_PER_LOAD := 2  ## Cooked over each load of timber.
 const START_FIREWOOD := 3
 const MOST_FIREWOOD := 6
-const KEPT_FIREWOOD := 2  ## Builders leave timber alone until each kitchen has this.
+const KEPT_FIREWOOD := 4  ## Builders leave timber alone until each kitchen has this.
 
 ## Fishing spots along the shore. Fish are counted in thousandths of a barrel.
 ## They breed fastest when a spot is half full, giving FISH_A_WEEK, and only
