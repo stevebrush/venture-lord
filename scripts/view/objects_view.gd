@@ -13,6 +13,8 @@ const Settler := preload("res://scripts/sim/settler.gd")
 
 const TIMBER_PER_LOG := 4.0  ## How much each log drawn at a lumber camp stands for.
 const BADGE_HEIGHT := 46.0
+const RIPPLE_SPEED := 4.0  ## Pictures a second.
+const FISH_SHOWN := 6.0  ## Drawn at a spot that is full.
 const MARKED_TINT := Color(1.0, 0.86, 0.66)
 ## How a house looks until this much of it is built.
 const GOING_UP := {
@@ -21,6 +23,7 @@ const GOING_UP := {
 const ROLES := {
 	Defs.Job.NONE: Art.Role.BUILDER, Defs.Job.FELL: Art.Role.WOODCUTTER,
 	Defs.Job.COOK: Art.Role.COOK, Defs.Job.FISH: Art.Role.FISHER,
+	Defs.Job.MOVE: Art.Role.BUILDER,
 }
 const PLAN_TINT := Color(0.85, 1.0, 0.75, 0.55)
 
@@ -39,6 +42,10 @@ var _site_timber: Dictionary[int, Sprite2D] = {}  ## Waiting to be built in.
 var _settlers: Dictionary[int, Sprite2D] = {}
 var _badges: Dictionary[int, Sprite2D] = {}  ## Over sites that need people.
 var _tree_badges: Dictionary[int, Sprite2D] = {}  ## Over camps that need trees.
+## Whether to point out the fishing spots, for placing a stage.
+var show_fishing := false
+var _ripples: Dictionary[Vector2i, Sprite2D] = {}
+var _fish_signs: Dictionary[Vector2i, Sprite2D] = {}
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var _pointer: Sprite2D
 var _ghost: Sprite2D  ## The building being planned.
@@ -91,6 +98,7 @@ func show_state(sim: Colony, between: float, animation_delta: float, camp_id: in
 		_seen_camp = camp_id
 		_show_trees(sim, camp_id)
 		_show_piles(sim)
+	_show_fish(sim)
 	_show_buildings(sim)
 	_show_settlers(sim, between)
 
@@ -191,6 +199,22 @@ func _show_buildings(sim: Colony) -> void:
 	_drop_missing(_site_timber, with_timber)
 	_drop_missing(_buildings, present)
 	_drop_missing(_plots, present)
+
+
+func _show_fish(sim: Colony) -> void:
+	for cell in sim.map.fish:
+		if not _ripples.has(cell):
+			_ripples[cell] = _add_sprite({}, _iso.to_world(cell))
+			_ripples[cell].z_index = -1
+			_fish_signs[cell] = _add_sprite(_art.fish_sign(), Vector2.ZERO)
+			_fish_signs[cell].z_index = 1
+		var phase := int(_time * RIPPLE_SPEED + cell.y * 5) % Art.RIPPLE_PHASES
+		var fish := ceili(sim.map.fish[cell] * FISH_SHOWN / float(B.MOST_FISH) - 0.3)
+		Art.apply(_ripples[cell], _art.ripples(phase, fish))
+		_ripples[cell].modulate.a = 0.3 if fish == 0 else 0.9
+		_fish_signs[cell].visible = show_fishing
+		var bob := sin(Time.get_ticks_msec() * 0.004) * 3.0
+		_fish_signs[cell].position = _iso.to_world(cell) - Vector2(0, 26 + bob)
 
 
 ## Hangs a sign over a building, bobbing to catch the eye.

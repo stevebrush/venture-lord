@@ -149,8 +149,8 @@ func _about_text() -> String:
 		Defs.COOK_FIRE:
 			return "Cooks fetch provisions and turn them into meals. Ring the dinner bell to call everyone to eat."
 		Defs.FISHING_STAGE:
-			return "A steady catch: about %s a week with %d people." % [
-				Widgets.barrels(_weekly_catch(def["workers_max"])), def["workers_max"]
+			return "%d people catch about %s a week, and take it to a storehouse or the landing place. More than %d will fish this spot out in time." % [
+				def["workers_max"], Widgets.barrels(_weekly_catch(def["workers_max"])), _steady_fishers()
 			]
 		Defs.STOREHOUSE:
 			return "Room for %d barrels of provisions." % def["food_capacity"]
@@ -196,6 +196,11 @@ func _needs_rows() -> Array[Dictionary]:
 	if not _plan.is_camp():
 		days += " dry days, less with carpenters"
 	rows.append({"mark": "dot", "heading": "Days", "text": days})
+	if _building.kind == Defs.COOK_FIRE:
+		rows.append({
+			"mark": "tick" if _sim.has_lumber_camp() else "dot", "heading": "Firewood",
+			"text": "1 load for every %d meals" % (B.BARRELS_PER_LOAD * B.MEALS_PER_BARREL),
+		})
 	var food := _extra_food()
 	if food != "":
 		rows.append({"mark": "dot", "heading": "Food", "text": food})
@@ -216,6 +221,11 @@ func _extra_food() -> String:
 	return "About %s extra for the hard work" % Widgets.barrels(barrels)
 
 
+## The most people who can go on fishing a spot for ever.
+func _steady_fishers() -> int:
+	return int(B.FISH_A_WEEK / float(B.FISH) / _weekly_catch(1))
+
+
 func _weekly_catch(count: int) -> float:
 	return count * 7.0 * B.TICKS_PER_DAY / B.FISH_TICKS
 
@@ -223,17 +233,21 @@ func _weekly_catch(count: int) -> float:
 ## Loads that still have to be cut, after what is stored and what the trees on
 ## the spot will give.
 func _lumber_short() -> int:
-	var on_the_spot := _sim.trees_on(_building) * B.TIMBER_PER_TREE
 	var lumber: int = _building.def()["timber"]
-	return maxi(0, lumber - _sim.total_stored(B.Good.TIMBER) - on_the_spot)
+	return maxi(0, lumber - _sim.total_stored(B.Good.TIMBER) - _sim.timber_on(_building))
 
 
 func _shortage_text() -> String:
 	var parts: Array[String] = []
 	var trees := _sim.trees_on(_building)
 	if trees > 0:
-		parts.append("Clearing %s from this spot will give %d loads." % [
-			Widgets.trees(trees), trees * B.TIMBER_PER_TREE
+		var count := _plan.workers.size()
+		if count == 0:
+			count = _building.def()["workers_max"]
+		parts.append("Clearing %s from this spot will take %s %s and give %d loads." % [
+			Widgets.trees(trees), Widgets.people(count),
+			Widgets.about(_sim.days_to_clear(_building, count)).replace(" dry", ""),
+			_sim.timber_on(_building),
 		])
 	if _building.kind == Defs.STOREHOUSE and _building.damp > 0:
 		parts.append("Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast())
@@ -296,14 +310,13 @@ func _show_building_state() -> void:
 	_status.visible = doing != ""
 	if doing != "":
 		_status.text = Widgets.sentence(doing)
-		var wanting := _sim.needs_people(_building) or _sim.needs_trees(_building)
+		var wanting := Widgets.is_wanting(_sim, _building)
 		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
 	_progress.value = floorf(_building.progress() * 100.0)
 	_problem.visible = false
 	_cost.visible = false
 	_rows.show_rows(_finished_rows() if _building.done else _site_rows())
-	_stop.visible = _building.stocking or not _building.done
-	_stop.text = "Stop filling it" if _building.stocking else "Abandon this site"
+	_stop.visible = not _building.done
 
 
 func _site_rows() -> Array[Dictionary]:
@@ -331,7 +344,9 @@ func _site_rows() -> Array[Dictionary]:
 func _finished_rows() -> Array[Dictionary]:
 	var def := _building.def()
 	var rows: Array[Dictionary] = []
-	if _building.takes_workers():
+	if _building.job() == Defs.Job.MOVE:
+		rows.append(_moving_row())
+	elif _building.takes_workers():
 		rows.append(_workers_row())
 	if _building.keeps(B.Good.TIMBER):
 		rows.append(_trees_row(_sim.marked_count(_building.id), "None left to cut", "%d to cut"))
@@ -346,16 +361,56 @@ func _finished_rows() -> Array[Dictionary]:
 					_building.cooked / B.MEAL, _sim.meals_wanted()
 				]})
 				rows.append({"heading": "To cook", "text": food})
+				rows.append({"heading": "Firewood", "text": "%d loads, enough for %d meals" % [
+					_building.amount(B.Good.TIMBER), _meals_of_wood()
+				]})
 			Defs.Job.FISH:
-				rows.append({"heading": "Catch", "text": "%s here\nAbout %s a week" % [
-					food, Widgets.barrels(_weekly_catch(_sim.workers_at(_building.id).size()))
+				var count := _sim.workers_at(_building.id).size()
+				rows.append({"heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
+					Widgets.barrels(_weekly_catch(count)), Widgets.barrels(_building.amount(B.Good.FOOD))
+				]})
+				rows.append({"heading": "Fish", "text": "%s\n%s" % [
+					Widgets.sentence(Widgets.fish_state(_sim.fish_left(_building))), _fishing_advice(count)
 				]})
 			_:
+				var waiting := _sim.buildings[0].amount(B.Good.FOOD)
+				if _building.job() == Defs.Job.NONE and waiting > 0:
+					food += "\n%s more at the landing place" % Widgets.barrels(waiting)
 				rows.append({"heading": "Provisions", "text": food})
 				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
 	if int(def["homes"]) > 0:
 		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
 	return rows
+
+
+## The landing place: what could be moved, and the people to do it.
+func _moving_row() -> Dictionary:
+	if not _sim.workers_at(_building.id).is_empty():
+		return _workers_row()
+	var count := _sim.barrels_to_move()
+	if count > 0:
+		return {
+			"heading": "To move", "text": "%s to a storehouse" % Widgets.barrels(count),
+			"button": "Move to storehouse", "action": _open_workers,
+		}
+	var why := "Nothing"
+	if _building.amount(B.Good.FOOD) > 0:
+		why = "These will keep better in a storehouse"
+		for other in _sim.buildings:
+			if other.kind == Defs.STOREHOUSE and other.done:
+				why = "The storehouses are full"
+	return {"heading": "To move", "text": why}
+
+
+func _meals_of_wood() -> int:
+	var barrels := _building.amount(B.Good.TIMBER) * B.BARRELS_PER_LOAD - _building.burned
+	return maxi(0, barrels) * B.MEALS_PER_BARREL
+
+
+func _fishing_advice(count: int) -> String:
+	if count > _steady_fishers():
+		return "With more than %d people, the fish will run out" % _steady_fishers()
+	return "%d people can fish here for ever" % _steady_fishers()
 
 
 func _spoiling_text() -> String:
@@ -454,7 +509,7 @@ func _make_overview() -> void:
 	_cancel.custom_minimum_size.x = 100
 	_cancel.pressed.connect(func() -> void: closed.emit())
 	_actions.add_child(_cancel)
-	_stop = Widgets.button("")
+	_stop = Widgets.button("Abandon this site")
 	_stop.pressed.connect(func() -> void:
 		ordered.emit({"type": "cancel_building", "id": _building.id})
 	)

@@ -18,6 +18,7 @@ const WALL_INSET := 0.22
 const CAMP_STACKS := 3
 const CAMP_STACK_LOGS := 6
 
+const RIPPLE_PHASES := 12
 const SHADOW := Color(0.05, 0.08, 0.05, 0.28)
 const WOOD := Color(0.47, 0.34, 0.21)
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
@@ -487,6 +488,51 @@ func _draw_fishing_stage(size: Vector2i, step: int, barrels: int) -> Dictionary:
 	for i in barrels:
 		_draw_barrel(pen, at.call(0.4 + i * 0.42, 1.55, deck))
 	return pen.finish()
+
+
+## Rings on the water over a shoal. `phase` runs from 0 up to RIPPLE_PHASES, and
+## `fish` is how many show under the surface.
+func ripples(phase: int, fish: int) -> Dictionary:
+	return _keep("ripples%d_%d" % [phase, fish], _draw_ripples.bind(phase, fish))
+
+
+func _draw_ripples(phase: int, fish: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(84, 48), Vector2(42, 24))
+	var water: Color = GROUND[WorldMap.Terrain.SHALLOW]
+	pen.ellipse(Vector2.ZERO, Vector2(30, 14), water.darkened(0.22))
+	for i in fish:
+		# Each circles at its own distance, a little further round each time.
+		var turn := TAU * (i / float(maxi(1, fish)) + phase / float(RIPPLE_PHASES) / maxi(1, fish))
+		var reach := Vector2(19, 8.5) if i % 2 == 0 else Vector2(11, 5)
+		var at := Vector2.from_angle(turn) * reach
+		var ahead := (Vector2.from_angle(turn + 0.3) * reach - at).normalized()
+		pen.line(at - ahead * 4.0, at + ahead * 4.0, 3.2, water.darkened(0.55))
+		pen.line(at - ahead * 7.0, at - ahead * 4.0, 1.6, water.darkened(0.55))
+	var light := Color(0.86, 0.94, 0.96)
+	for ring in 3:
+		var grown := fposmod(ring / 3.0 + phase / float(RIPPLE_PHASES) / 3.0, 1.0)
+		var radius := Vector2(8, 3.7).lerp(Vector2(37, 17.5), grown)
+		var last := Vector2.ZERO
+		for i in 33:
+			var at := Vector2.from_angle(TAU * i / 32.0) * radius
+			if i > 0 and i % 8 != 0:
+				pen.line(last, at, 1.3 * (1.0 - grown * 0.55), light)
+			last = at
+	return pen.finish()
+
+
+## Hangs over a fishing spot while the player is placing a stage.
+func fish_sign() -> Dictionary:
+	return _keep("fish_sign", func() -> Dictionary:
+		var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+		pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.12, 0.27, 0.34))
+		pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+		var ink := Color(0.14, 0.34, 0.42)
+		pen.ellipse(Vector2(-1.5, 0), Vector2(6.4, 3.6), ink)
+		pen.poly([Vector2(3.5, 0), Vector2(9, -4), Vector2(9, 4)], ink)
+		pen.ellipse(Vector2(-5, -0.8), Vector2(0.9, 0.9), Color(0.95, 0.88, 0.71))
+		return pen.finish()
+	)
 
 
 ## A patch of ground staked out for dropping timber, with up to this many logs.

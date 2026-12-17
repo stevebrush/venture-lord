@@ -19,6 +19,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const OverviewMap := preload("res://scripts/view/overview_map.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const DevPanel := preload("res://scripts/view/dev_panel.gd")
@@ -32,6 +33,7 @@ const TOOL_HINTS := {
 }
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0
+const NEWS_BOTTOM := -82.0  ## Just above the toolbar, clear of the windows' titles.
 const BELL_DAYS: Array[int] = [0, 5, 7, 10, 14]  ## Choices for ringing by itself.
 const MAX_WORK_HEIGHT := 440.0
 const WORK_WIDTH := 236.0
@@ -39,6 +41,7 @@ const DEV_POSITION := Vector2(282, 62)  ## Beside the list of work.
 
 var window: BuildingWindow
 var people: PeopleWindow
+var overview: OverviewMap
 var dev: DevPanel  ## Null in builds for players.
 ## Whether a building is waiting to be built or cancelled.
 var planning := false
@@ -82,6 +85,8 @@ func _ready() -> void:
 	_make_top_bar(root)
 	_make_work_list(root)
 	_make_tools(root)
+	overview = OverviewMap.new()
+	root.add_child(overview)
 	people = PeopleWindow.new()
 	root.add_child(people)
 	window = BuildingWindow.new()
@@ -172,6 +177,13 @@ func _show_news(sim: Colony) -> void:
 			line += " and %d went without." % item["missed"] if item["missed"] > 0 else "."
 			lines.append(line)
 			bad = bad or item["missed"] > 0
+		elif item["kind"] == "storehouse":
+			var line := "The %s is ready." % item["name"].to_lower()
+			if item["barrels"] > 0:
+				line += " %s still at the landing place. Click there to move them." % (
+					Widgets.barrels(item["barrels"]) + (" is" if item["barrels"] == 1 else " are")
+				)
+			lines.append(line)
 	if died.size() == 1:
 		lines.append("%s has died of hunger." % died[0])
 	elif died.size() > 1:
@@ -254,8 +266,8 @@ func _show_work(sim: Colony) -> void:
 		row["title"].text = building.title()
 		row["people"].text = Widgets.people(people)
 		row["note"].text = Widgets.site_line(sim, building).trim_prefix(building.title() + ": ")
-		var wanting := sim.needs_people(building) or sim.needs_trees(building)
-		Widgets.tint(row["note"], Widgets.WAX if wanting else Widgets.INK_FADED)
+		var color := Widgets.WAX if Widgets.is_wanting(sim, building) else Widgets.INK_FADED
+		Widgets.tint(row["note"], color)
 	for id: int in _work_rows.keys():
 		if not listed.has(id):
 			_work_rows[id]["row"].queue_free()
@@ -381,9 +393,11 @@ func _make_tools(root: Control) -> void:
 
 func _make_news(root: Control) -> void:
 	_news = PanelContainer.new()
-	_news.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_news.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_news.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_news.offset_top = 54
+	_news.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_news.offset_top = NEWS_BOTTOM
+	_news.offset_bottom = NEWS_BOTTOM
 	_news.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_news.visible = false
 	root.add_child(_news)

@@ -28,8 +28,14 @@ const COST_TREE := 1.0  ## Added to the ground's own cost.
 const SKILL_RATE := 2
 
 ## Work, in ticks for one person without the skill for it.
-const CHOP_TICKS := 4 * TICKS_PER_DAY
-const TIMBER_PER_TREE := 3
+## A tree gives its timber a load at a time, so one lasts a while but starts
+## paying at once.
+const CUT_TICKS := 4 * TICKS_PER_DAY / 3  ## For one load.
+const TIMBER_PER_TREE := 9
+const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
+## Builders clearing a site only get trees out of the way, so each takes less time
+## and gives less.
+const TIMBER_FROM_CLEARING := 3
 
 ## How much of each good one person carries at a time.
 const LOAD := {Good.TIMBER: 1, Good.FOOD: 3}
@@ -70,6 +76,24 @@ const WEAK_AT := 50 * HEALTH_POINT  ## Below this, people work at half speed.
 const COOK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
 const MOST_MEALS := 120  ## That one kitchen can have ready.
 const FISH_TICKS := 8 * TICKS_PER_DAY  ## For a barrel.
+
+## Firewood. A kitchen starts with some deadwood from clearing the ground.
+const BARRELS_PER_LOAD := 2  ## Cooked over each load of timber.
+const START_FIREWOOD := 3
+const MOST_FIREWOOD := 6
+const KEPT_FIREWOOD := 2  ## Builders leave timber alone until each kitchen has this.
+
+## Fishing spots along the shore. Fish are counted in thousandths of a barrel.
+## They breed fastest when a spot is half full, giving FISH_A_WEEK, and only
+## slowly when there are hardly any left.
+const NEAR_SPOTS := 4  ## Within NEAR_SHORE rows of the landing place.
+const FAR_SPOTS := 4  ## Further off than that.
+const NEAR_SHORE := 20
+const SPOTS_APART := 7
+const FISH := 1000  ## A barrel of them.
+const MOST_FISH := 40 * FISH  ## At one spot.
+const FISH_A_WEEK := 2 * FISH
+const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are left.
 
 ## Food that spoils in a day, out of every 10,000 barrels: in the open, in a
 ## storehouse on dry ground, and in one with marsh all round it. Rain doubles the

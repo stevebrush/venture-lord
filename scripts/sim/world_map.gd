@@ -5,7 +5,11 @@ const B := preload("res://scripts/sim/balance.gd")
 
 enum Terrain { DEEP, SHALLOW, SAND, GRASS, MARSH }
 
-const SIZE := 48
+const SIZE := 96
+const SEA := 18.0  ## About how wide the sea is, along the far edge.
+const BAY := 9.0  ## How far the shore can wander either way.
+const THICKEST_AT := 30.0  ## Woods stop getting thicker this far inland.
+const NEARBY := 5  ## How far to look first for a way round a new building.
 const TREE_KINDS := 3
 const ORTHOGONAL: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1),
@@ -20,6 +24,7 @@ var cuts: Dictionary[Vector2i, int] = {}  ## Ticks of chopping done on a tree.
 var stumps: Dictionary[Vector2i, bool] = {}
 var solid: Dictionary[Vector2i, bool] = {}  ## Cells under finished buildings.
 var landing := Vector2i.ZERO  ## Where the landing place goes.
+var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
 
 var _astar := AStarGrid2D.new()
 var _region := PackedInt32Array()  ## Cells that can reach each other share a number.
@@ -29,12 +34,13 @@ func generate(rng: RandomNumberGenerator) -> void:
 	var coast := _noise(rng, 0.05)
 	var forest := _noise(rng, 0.09)
 	var wet := _noise(rng, 0.07)
+	var glades := _noise(rng, 0.028)  # Deep woods and open country, on a large scale.
 	terrain.resize(SIZE * SIZE)
 	trees.clear()
 
 	var middle := SIZE / 2
 	for y in SIZE:
-		var shore := SIZE * 0.74 + coast.get_noise_1d(y) * 9.0
+		var shore := SIZE - SEA + coast.get_noise_1d(y) * BAY
 		for x in SIZE:
 			var cell := Vector2i(x, y)
 			var inland := shore - x
@@ -45,12 +51,14 @@ func generate(rng: RandomNumberGenerator) -> void:
 				kind = Terrain.SHALLOW
 			elif inland < 2.5:
 				kind = Terrain.SAND
-			elif wet.get_noise_2d(x, y) > 0.22 and inland < 18.0:
+			elif wet.get_noise_2d(x, y) > (0.22 if inland < 18.0 else 0.34):
 				kind = Terrain.MARSH
 			terrain[_index(cell)] = kind
 
 			# Woods thicken inland, with clearings where the noise is low.
-			var density := clampf(0.3 + inland * 0.015 + forest.get_noise_2d(x, y) * 1.1, 0.0, 0.9)
+			var density := clampf(0.3 + minf(inland, THICKEST_AT) * 0.015 + (
+				forest.get_noise_2d(x, y) * 0.8 + glades.get_noise_2d(x, y) * 1.5
+			), 0.0, 0.92)
 			if inland < 5.0:
 				density *= 0.3
 			var roll := rng.randf()
@@ -61,7 +69,7 @@ func generate(rng: RandomNumberGenerator) -> void:
 				trees[cell] = tree_kind
 
 	# The ships put in halfway along the shore, on a strip of open beach.
-	var shore_x := SIZE * 0.74 + coast.get_noise_1d(middle) * 9.0
+	var shore_x := SIZE - SEA + coast.get_noise_1d(middle) * BAY
 	landing = Vector2i(int(shore_x) - 3, middle - 1)
 	for y in range(-3, 5):
 		for x in range(-3, 5):
@@ -70,6 +78,16 @@ func generate(rng: RandomNumberGenerator) -> void:
 			if Rect2i(-1, -1, 4, 4).has_point(Vector2i(x, y)):
 				terrain[_index(cell)] = Terrain.SAND
 	rebuild_paths()
+
+
+## One day of fish breeding. A spot that is half full does best.
+func breed_fish() -> void:
+	for cell in fish:
+		var now := fish[cell]
+		var most := B.MOST_FISH
+		# The most this can be is a quarter of most * most, when half full.
+		var born := now * (most - now) / (most * most / 4 / (B.FISH_A_WEEK / 7))
+		fish[cell] = mini(most, now + maxi(born, B.FEWEST_A_DAY))
 
 
 func in_bounds(cell: Vector2i) -> bool:
@@ -134,10 +152,34 @@ func would_cut_off(from: Vector2i, rect: Rect2i, planned: Array[Rect2i]) -> bool
 	for other in planned:
 		for cell in cells_in(other):
 			blocked[cell] = true
+	if _has_way_round(from, rect, blocked):
+		return false
 	var before := _count_reachable(from, blocked)
 	for cell in cells_in(rect):
 		blocked[cell] = true
 	return _count_reachable(from, blocked) != before - rect.get_area()
+
+
+## True if people could step from any side of these cells to any other without
+## going far, so building there can't matter to anyone. Saves searching the
+## whole map for most spots.
+func _has_way_round(from: Vector2i, rect: Rect2i, blocked: Dictionary[Vector2i, bool]) -> bool:
+	var sides := cells_beside(rect).filter(func(cell: Vector2i) -> bool: return not blocked.has(cell))
+	if sides.is_empty() or not reachable(from, sides[0]):
+		return false
+	var area := rect.grow(NEARBY)
+	var seen: Dictionary[Vector2i, bool] = {sides[0]: true}
+	var queue: Array[Vector2i] = [sides[0]]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_back()
+		for step in ORTHOGONAL:
+			var next := cell + step
+			if seen.has(next) or blocked.has(next) or rect.has_point(next):
+				continue
+			if area.has_point(next) and is_walkable(next):
+				seen[next] = true
+				queue.append(next)
+	return sides.all(func(cell: Vector2i) -> bool: return seen.has(cell))
 
 
 ## Walkable cells that share an edge with the rectangle.
@@ -184,6 +226,7 @@ func to_dict() -> Dictionary:
 		"terrain": terrain.hex_encode(),
 		"trees": _number_list(trees),
 		"cuts": _number_list(cuts),
+		"fish": _number_list(fish),
 		"marked": _number_list(marked),
 		"stumps": _cell_list(stumps.keys()),
 		"solid": _cell_list(solid.keys()),
@@ -196,6 +239,7 @@ func from_dict(data: Dictionary) -> void:
 	_read_numbers(data["trees"], trees)
 	_read_numbers(data["cuts"], cuts)
 	_read_numbers(data["marked"], marked)
+	_read_numbers(data["fish"], fish)
 	_read_cells(data["stumps"], stumps)
 	_read_cells(data["solid"], solid)
 	landing = Vector2i(int(data["landing"][0]), int(data["landing"][1]))

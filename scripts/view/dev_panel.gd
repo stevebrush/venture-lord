@@ -72,6 +72,11 @@ func _init() -> void:
 	_meals = _stock_row(column, "Meals", 50, func(count: int) -> void:
 		ordered.emit({"type": "dev_meals", "count": count})
 	)
+	var fish := _row(column, "Fish")
+	for percent: int in [100, 40, 0]:
+		_add_button(fish, "%d%%" % percent, func() -> void:
+			ordered.emit({"type": "dev_fish", "percent": percent})
+		)
 	var people := _row(column, "Hunger")
 	for days: Array in [["Fed", 0], ["Hungry", 16], ["Starving", 30]]:
 		_add_button(people, days[0], func() -> void:

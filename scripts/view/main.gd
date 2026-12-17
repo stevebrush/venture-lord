@@ -94,6 +94,8 @@ func _ready() -> void:
 	_hud.people_toggled.connect(toggle_people)
 	_hud.people.closed.connect(toggle_people)
 	_hud.people.person_chosen.connect(_find_person)
+	_hud.overview.show_map(sim, _iso)
+	_hud.overview.place_chosen.connect(func(world: Vector2) -> void: _camera.position = world)
 	_hud.restarted.connect(func() -> void: get_tree().reload_current_scene())
 	add_child(_bell)
 	if _hud.dev != null:
@@ -116,6 +118,7 @@ func _process(delta: float) -> void:
 		sim.tick()
 	var animation_delta := delta * mini(_speed, 3)
 	_objects.show_state(sim, _clock, animation_delta, _camp_in_view())
+	_objects.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
 	_weather.show_state(sim.weather, delta, animation_delta)
 	if _plan == null and sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
@@ -124,6 +127,8 @@ func _process(delta: float) -> void:
 		_bell_heard = sim.last_bell
 		_bell.play()
 	_hud.show_state(sim)
+	var screen := get_viewport_rect().size / _camera.zoom
+	_hud.overview.refresh(Rect2(_camera.get_screen_center_position() - screen * 0.5, screen), delta)
 	var shown := sim.building_by_id(_selected)
 	_hud.show_dev(sim, shown != null and not shown.done)
 	_show_mouse()
@@ -392,6 +397,12 @@ func _describe(cell: Vector2i) -> String:
 		if _kind == Defs.STOREHOUSE:
 			var damp := sim.plan_building(_kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
+		if _kind == Defs.FISHING_STAGE:
+			var dock := sim.plan_building(_kind, _footprint(cell).position)
+			return "Here: %s" % Widgets.fish_state(sim.fish_left(dock))
+	for spot in sim.map.fish:
+		if WorldMap.distance(spot, cell) < 2.0 and _tool != Hud.Tool.BUILD:
+			return "Fishing spot: %s" % Widgets.fish_state(sim.map.fish[spot] / float(B.MOST_FISH))
 	var settler := _objects.settler_near(sim, get_global_mouse_position())
 	if settler != null:
 		return _describe_settler(settler)

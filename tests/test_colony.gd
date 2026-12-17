@@ -84,17 +84,15 @@ func _place_at(sim: Colony, kind: String, cell: Vector2i) -> Building:
 	return building
 
 
-## Places an empty building on the allowed spot closest to `near`.
+## Places an empty building on an allowed spot close to `near`.
 func _place(sim: Colony, near: Vector2i, kind := Defs.STOREHOUSE) -> Building:
-	var cells := WorldMap.cells_in(WHOLE_MAP)
-	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		var gap_a := WorldMap.distance(a, near)
-		var gap_b := WorldMap.distance(b, near)
-		return gap_a < gap_b or (gap_a == gap_b and a < b)
-	)
-	for cell in cells:
-		if sim.placement_problem(kind, cell) == "":
-			return _place_at(sim, kind, cell)
+	for reach in WorldMap.SIZE:
+		var ring := Rect2i(near, Vector2i.ONE).grow(reach)
+		for cell in WorldMap.cells_in(ring):
+			if reach > 0 and ring.grow(-1).has_point(cell) or not sim.map.in_bounds(cell):
+				continue
+			if sim.placement_problem(kind, cell) == "":
+				return _place_at(sim, kind, cell)
 	check(false, "no room for a %s" % kind)
 	return null
 
@@ -133,8 +131,11 @@ func _run_until(sim: Colony, ready: Callable, days: int) -> void:
 func _everywhere(sim: Colony, good: int) -> int:
 	var total := sim.total_stored(good) + sim.total_on_ground(good) + sim.total_carried(good)
 	if good == B.Good.TIMBER:
+		total += sim.loads_burned
 		for building in sim.buildings:
 			total += building.delivered
+			if building.job() == Defs.Job.COOK:
+				total += building.amount(good)
 	return total
 
 
@@ -321,16 +322,17 @@ func test_a_camp_is_laid_out_and_then_fells_its_trees() -> void:
 	check(not sim.map.trees.has(camp.cell), "the camp went on top of a tree")
 	_staff(sim, camp, 5)
 	var team := sim.workers_at(camp.id)
-	_mark(sim, camp, Rect2i(camp.cell - Vector2i(4, 4), Vector2i(9, 9)))
+	for tree in sim.trees_for(camp, Rect2i(camp.cell - Vector2i(4, 4), Vector2i(9, 9))).slice(0, 6):
+		_mark(sim, camp, Rect2i(tree, Vector2i.ONE))
 	var wanted := sim.marked_count(camp.id)
 	var outside := sim.map.trees.size() - wanted
-	check(wanted > 5, "too few trees marked to test with")
+	check_eq(wanted, 6, "trees marked to test with")
 	while not camp.done and sim.day() < 10:
 		sim.tick()
 		check(sim.trees_felled == 0, "a tree was felled before the camp was ready")
 	check_eq(sim.workers_at(camp.id), team, "people once the camp is ready")
 	check(not sim.needs_trees(camp), "a camp with trees asked for more")
-	_run_until(sim, func() -> bool: return camp.amount(B.Good.TIMBER) == wanted * 3, 90)
+	_run_until(sim, func() -> bool: return camp.amount(B.Good.TIMBER) == wanted * B.TIMBER_PER_TREE, 90)
 	check_eq(sim.trees_felled, wanted, "trees felled")
 	check_eq(sim.map.trees.size(), outside, "trees left alone")
 	check_eq(camp.amount(B.Good.TIMBER), wanted * B.TIMBER_PER_TREE, "timber at the camp")
@@ -347,7 +349,7 @@ func test_a_camp_is_laid_out_and_then_fells_its_trees() -> void:
 	_mark(sim, camp, more)
 	check(not sim.needs_trees(camp), "still asking for trees")
 	_run(sim, 10)
-	check(sim.trees_felled > wanted, "nobody went back to cutting")
+	check(sim.loads_cut > wanted * B.TIMBER_PER_TREE, "nobody went back to cutting")
 
 	# With nobody there, it asks for people.
 	_send(sim, camp, [])
@@ -368,15 +370,16 @@ func test_woodsmen_fell_faster() -> void:
 		else:
 			_staff(sim, camp, 5)
 		_run(sim, 25)
-		felled.append(sim.trees_felled)
-	check(felled[1] > felled[0] * 1.2, "woodsmen felled %d, others %d" % [felled[1], felled[0]])
+		felled.append(sim.loads_cut)
+	check(felled[1] > felled[0] * 1.2, "woodsmen cut %d loads, others %d" % [felled[1], felled[0]])
 
 
 func test_each_camp_cuts_only_its_own_trees() -> void:
 	var sim := _colony()
 	var first := _camp(sim, sim.map.landing - Vector2i(8, -6))
 	var second := _camp(sim, sim.map.landing - Vector2i(8, 6))
-	_mark(sim, first, Rect2i(first.cell - Vector2i(5, 3), Vector2i(8, 8)))
+	for tree in sim.trees_for(first, Rect2i(first.cell - Vector2i(5, 3), Vector2i(8, 8))).slice(0, 8):
+		_mark(sim, first, Rect2i(tree, Vector2i.ONE))
 	_mark(sim, second, Rect2i(second.cell - Vector2i(5, 3), Vector2i(8, 8)))
 	var for_second := sim.marked_count(second.id)
 	check(sim.marked_count(first.id) > 0 and for_second > 0, "no trees to test with")
@@ -468,12 +471,10 @@ func test_chopping_is_not_lost_when_someone_leaves() -> void:
 	_run(sim, 1)
 	check_eq(sim.map.cuts.get(tree, 0), 300, "chopping done so far")
 	_mark(sim, camp, Rect2i(tree, Vector2i.ONE))
-	var start := sim.tick_count
-	_run_until(sim, func() -> bool: return sim.trees_felled > 0, 30)
-	check(sim.tick_count - start < B.CHOP_TICKS, "started again from nothing")
+	_run(sim, 1.5)
+	check(sim.map.cuts.get(tree, 0) > 300, "started again from nothing")
 
 
-## Where the player builds has to matter.
 func test_a_camp_near_the_trees_brings_in_more_timber() -> void:
 	var stored: Array[int] = []
 	for away: int in [4, 22]:
@@ -489,7 +490,7 @@ func test_a_camp_near_the_trees_brings_in_more_timber() -> void:
 # --- Building ----------------------------------------------------------------
 
 
-func test_people_supply_build_and_fill_a_storehouse() -> void:
+func test_people_supply_and_build_a_storehouse() -> void:
 	var sim := _colony()
 	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0), 40)
 	var store := _place(sim, sim.map.landing - Vector2i(6, 0))
@@ -506,13 +507,9 @@ func test_people_supply_build_and_fill_a_storehouse() -> void:
 	check(store.done, "storehouse not finished, stage %d" % sim.stage(store))
 	check(started_with > 0 and started_with < 30, "started with %d loads" % started_with)
 	check_eq(camp.amount(B.Good.TIMBER), 10, "timber left at the camp")
-	check_eq(sim.stage(store), Colony.Stage.STOCK, "stage once it is built")
-	check_eq(sim.workers_at(store.id).size(), 15, "people while it is being filled")
-	_run_until(sim, func() -> bool: return sim.idle_count() == 100, 30)
-	_run(sim, 3)
-	check_eq(sim.idle_count(), 100, "idle afterwards")
-	check_eq(store.amount(B.Good.FOOD), B.START_FOOD, "food moved off the beach")
-	check_eq(_everywhere(sim, B.Good.FOOD), B.START_FOOD, "food lost or made")
+	check_eq(sim.idle_count(), 100, "idle as soon as it is built")
+	check_eq(store.amount(B.Good.FOOD), 0, "food nobody asked to have moved")
+	check_eq(sim.news.back(), {"kind": "storehouse", "name": "Storehouse", "barrels": B.START_FOOD}, "the news")
 	check_eq(_everywhere(sim, B.Good.TIMBER), 40, "timber lost or made")
 
 
@@ -568,7 +565,7 @@ func test_fetching_never_brings_too_much() -> void:
 		_run_until(sim, func() -> bool: return store.delivered >= 30, 40)
 		_run(sim, 3)
 		check_eq(store.delivered, 30, "seed %d: timber on site" % seed_value)
-		check_eq(_everywhere(sim, B.Good.TIMBER), 60 + sim.trees_felled * 3, "seed %d: timber" % seed_value)
+		check_eq(_everywhere(sim, B.Good.TIMBER), 60 + sim.loads_cut, "seed %d: timber" % seed_value)
 
 
 func test_building_goes_as_far_as_the_timber_allows() -> void:
@@ -629,39 +626,102 @@ func test_a_camp_is_quick_to_lay_out() -> void:
 		check(camp.done and took < 0.5, "%d took %.1f days once there" % [count, took])
 
 
-func test_a_full_storehouse_takes_no_more_food() -> void:
-	var sim := _colony()
-	sim.buildings[0].add(B.Good.FOOD, 70)
-	var store := _finished_storehouse(sim)
-	_run_until(sim, func() -> bool: return sim.idle_count() == 100, 60)
-	_run(sim, 3)
-	check_eq(store.amount(B.Good.FOOD), int(store.def()["food_capacity"]), "food under cover")
-	check_eq(sim.buildings[0].amount(B.Good.FOOD), 50, "food left on the beach")
-
-
-## A storehouse just built, with its people about to start filling it.
-func _finished_storehouse(sim: Colony) -> Building:
-	var store := _place(sim, sim.map.landing - Vector2i(6, 0))
-	_supply(sim, store)
-	store.work = int(store.def()["work"]) - 1
-	_staff(sim, store, 15)
-	_run_until(sim, func() -> bool: return store.done, 10)
-	check(store.done, "storehouse not finished")
+func _finished_storehouse(sim: Colony, near: Vector2i) -> Building:
+	var store := _place(sim, near)
+	sim.apply_command({"type": "dev_finish", "id": store.id})
 	return store
 
 
-func test_filling_a_storehouse_can_be_stopped() -> void:
+func test_clearing_a_site_is_quicker_than_logging() -> void:
 	var sim := _colony()
-	var store := _finished_storehouse(sim)
-	_run(sim, 0.5)
-	check_eq(sim.apply_command({"type": "cancel_building", "id": store.id}), "", "stopping")
-	check(store.done and sim.buildings.has(store), "the storehouse is gone")
-	check_eq(sim.idle_count(), 100, "idle afterwards")
+	for cell in WorldMap.cells_in(WHOLE_MAP):
+		if sim.placement_problem(Defs.COOK_FIRE, cell) == "":
+			var plan := sim.plan_building(Defs.COOK_FIRE, cell)
+			if sim.trees_on(plan) == 4:
+				check_eq(sim.timber_on(plan), 4 * B.TIMBER_FROM_CLEARING, "loads from clearing")
+				var fire := _place_at(sim, Defs.COOK_FIRE, cell)
+				_staff(sim, fire, 4)
+				_run_until(sim, func() -> bool: return sim.trees_felled > 0, 20)
+				var started := sim.tick_count
+				_run_until(sim, func() -> bool: return fire.done, 30)
+				var days := (sim.tick_count - started) / float(B.TICKS_PER_DAY)
+				check(fire.done and days < 4.0, "a wooded cook fire took %.1f days after the first tree" % days)
+				return
+	check(false, "no wooded spot to test with")
+
+
+func test_moving_barrels_to_a_storehouse() -> void:
+	var sim := _colony()
+	var beach := sim.buildings[0]
+	check(not sim.needs_people(beach), "the landing place wants people with no storehouse")
+	check(_staff(sim, beach, 5) != "", "sent people to move barrels nowhere")
+	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(6, 0))
+	check_eq(sim.barrels_to_move(), B.START_FOOD, "barrels to move")
+	check(sim.needs_people(beach), "nothing says there are barrels to move")
+	_run(sim, 5)
+	check_eq(store.amount(B.Good.FOOD), 0, "barrels that moved themselves")
+
+	check(_staff(sim, beach, 11) != "", "eleven is too many")
+	check_eq(_staff(sim, beach, 10), "", "ten is fine")
+	check(not sim.needs_people(beach), "it still asks for people")
+	_run_until(sim, func() -> bool: return sim.idle_count() == 100, 60)
+	check_eq(sim.idle_count(), 100, "idle once it is done")
+	check_eq(beach.amount(B.Good.FOOD), 0, "barrels left behind")
+	check_eq(store.amount(B.Good.FOOD), B.START_FOOD, "barrels in the storehouse")
+	check_eq(sim.barrels_to_move(), 0, "barrels to move afterwards")
+
+	# Anything that comes later waits to be moved too.
+	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 12})
 	_run(sim, 4)
-	check(sim.buildings[0].amount(B.Good.FOOD) > 0, "they went on filling it")
+	check_eq(beach.amount(B.Good.FOOD), 12, "barrels waiting at the landing place")
+	check(sim.needs_people(beach), "nothing says there are more to move")
+
+
+func test_moving_stops_when_the_storehouses_are_full() -> void:
+	var sim := _colony()
+	var beach := sim.buildings[0]
+	beach.add(B.Good.FOOD, 250)
+	var near := _finished_storehouse(sim, sim.map.landing - Vector2i(5, 0))
+	var far := _finished_storehouse(sim, sim.map.landing - Vector2i(14, 0))
+	_staff(sim, beach, 10)
+	_run(sim, 1)
+	check(near.amount(B.Good.FOOD) > 0 and far.amount(B.Good.FOOD) == 0, "the closest should fill first")
+	_run_until(sim, func() -> bool: return sim.idle_count() == 100, 200)
+	check_eq(near.amount(B.Good.FOOD), 200, "barrels in the near one")
+	check_eq(far.amount(B.Good.FOOD), 200, "barrels in the far one")
+	check_eq(beach.amount(B.Good.FOOD), 30, "barrels there was no room for")
+	check(not sim.needs_people(beach), "it asks for people when there is no room")
+	check_eq(sim.total_on_ground(B.Good.FOOD), 0, "barrels dropped on the way")
+
+
+func test_people_can_be_called_off_moving() -> void:
+	var sim := _colony()
+	var beach := sim.buildings[0]
+	_finished_storehouse(sim, sim.map.landing - Vector2i(6, 0))
+	_staff(sim, beach, 10)
+	_run(sim, 0.4)
+	check_eq(_send(sim, beach, []), "", "calling them off")
+	_run(sim, 1)
+	var left := beach.amount(B.Good.FOOD)
+	check(left > 0 and left < B.START_FOOD, "%d barrels left when they were called off" % left)
+	_run(sim, 4)
+	check_eq(beach.amount(B.Good.FOOD), left, "barrels left after four more days")
 	check_eq(_everywhere(sim, B.Good.FOOD), B.START_FOOD, "food lost or made")
 	check_eq(sim.total_on_ground(B.Good.FOOD), 0, "food dropped on the way")
-	check(sim.apply_command({"type": "cancel_building", "id": store.id}) != "", "it was cancelled twice")
+
+
+func test_a_tree_gives_its_timber_bit_by_bit() -> void:
+	var sim := _colony()
+	var camp := _camp(sim, sim.map.landing - Vector2i(10, 0))
+	_mark(sim, camp)
+	_staff(sim, camp, 1)
+	_run_until(sim, func() -> bool: return camp.amount(B.Good.TIMBER) > 0, 10)
+	check(camp.amount(B.Good.TIMBER) > 0 and sim.trees_felled == 0, "the first load should come before the tree falls")
+	_run_until(sim, func() -> bool: return sim.trees_felled == 1, 60)
+	check_eq(sim.trees_felled, 1, "trees felled")
+	check(absi(sim.loads_cut - B.TIMBER_PER_TREE) <= 2, "%d loads from one tree" % sim.loads_cut)
+	_run(sim, 20)
+	check_eq(_everywhere(sim, B.Good.TIMBER), sim.loads_cut, "timber lost or made")
 
 
 func test_timber_already_on_a_site_is_used_there() -> void:
@@ -687,7 +747,7 @@ func test_timber_already_on_a_site_is_used_there() -> void:
 func test_buildings_need_good_ground() -> void:
 	var sim := _colony()
 	check(sim.placement_problem(Defs.STOREHOUSE, sim.map.landing) != "", "on the landing place")
-	check(sim.placement_problem(Defs.STOREHOUSE, Vector2i(46, 10)) != "", "in the sea")
+	check(sim.placement_problem(Defs.STOREHOUSE, Vector2i(WorldMap.SIZE - 3, 10)) != "", "in the sea")
 	check(sim.placement_problem(Defs.STOREHOUSE, Vector2i(-1, 10)) != "", "off the map")
 	check(sim.placement_problem(Defs.LANDING, Vector2i(5, 5)) != "", "a second landing place")
 
@@ -773,11 +833,13 @@ func test_buildings_are_numbered() -> void:
 # --- Food --------------------------------------------------------------------
 
 
-## A kitchen that is built, with nobody at it, and this many meals ready.
-func _kitchen(sim: Colony, near: Vector2i, meals := 0) -> Building:
+## A kitchen that is built, with nobody at it, this many meals ready and plenty
+## of wood.
+func _kitchen(sim: Colony, near: Vector2i, meals := 0, wood := 500) -> Building:
 	var fire := _place(sim, near, Defs.COOK_FIRE)
 	sim.apply_command({"type": "dev_finish", "id": fire.id})
 	fire.cooked = meals * B.MEAL
+	fire.add(B.Good.TIMBER, wood - fire.amount(B.Good.TIMBER))
 	return fire
 
 
@@ -873,13 +935,13 @@ func test_people_wait_while_there_is_food_to_cook() -> void:
 	_run(sim, 7)
 	fire.cooked = 20 * B.MEAL
 	_run_dinner(sim)
-	check(sim.dinner_missed < 40, "%d went without while there was food to cook" % sim.dinner_missed)
+	check(sim.dinner_missed < 30, "%d went without while there was food to cook" % sim.dinner_missed)
 	check(sim.tick_count - sim.last_bell > B.TICKS_PER_DAY, "it should have taken them a while")
 
 	# But not for ever, and not for nothing.
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
 	_run(sim, 7)
-	fire.stock.clear()
+	fire.add(B.Good.FOOD, -fire.amount(B.Good.FOOD))
 	fire.cooked = 5 * B.MEAL
 	_run_dinner(sim)
 	check(sim.dinner_missed > 80, "%d went without" % sim.dinner_missed)
@@ -926,28 +988,142 @@ func test_cooks_fetch_and_cook() -> void:
 	check_eq(sim.workers_at(fire.id).size(), 4, "cooks")
 
 
+## A fishing stage that is built, at the spot nearest the landing place.
+func _dock(sim: Colony) -> Building:
+	var dock := _place(sim, sim.map.landing, Defs.FISHING_STAGE)
+	sim.apply_command({"type": "dev_finish", "id": dock.id})
+	return dock
+
+
+func test_there_are_fishing_spots_on_every_shore() -> void:
+	for seed_value in 30:
+		var sim := _colony(seed_value)
+		var spots := sim.map.fish.keys()
+		check(spots.size() >= 4, "map %d has %d spots" % [seed_value, spots.size()])
+		var near := spots.any(func(cell: Vector2i) -> bool: return absi(cell.y - sim.map.landing.y) <= 6)
+		check(near, "map %d has no spot near the landing place" % seed_value)
+		var close := spots.filter(func(cell: Vector2i) -> bool:
+			return absi(cell.y - sim.map.landing.y) <= B.NEAR_SHORE
+		).size()
+		check(close >= 3 and close <= B.NEAR_SPOTS, "map %d has %d spots within reach" % [seed_value, close])
+		check(spots.size() - close >= 3, "map %d has %d spots further off" % [seed_value, spots.size() - close])
+		for cell: Vector2i in spots:
+			check(sim.map.is_water(cell), "map %d: a spot on land" % seed_value)
+			for other: Vector2i in spots:
+				check(cell == other or absi(cell.y - other.y) >= B.SPOTS_APART, "map %d: spots too close" % seed_value)
+		for cell in WorldMap.cells_in(WHOLE_MAP):
+			if sim.placement_problem(Defs.FISHING_STAGE, cell) == "":
+				var spot := sim.plan_building(Defs.FISHING_STAGE, cell).spot
+				check(WorldMap.distance(spot, cell) < 6.0, "a stage at %s fishing at %s" % [cell, spot])
+
+
 func test_fishing() -> void:
 	var sim := _colony()
 	check(sim.placement_problem(Defs.FISHING_STAGE, sim.map.landing - Vector2i(8, 0)) != "", "fishing inland")
-	var dock := _place(sim, sim.map.landing + Vector2i(0, 6), Defs.FISHING_STAGE)
-	sim.apply_command({"type": "dev_finish", "id": dock.id})
+	var dock := _dock(sim)
 	_staff(sim, dock, 6)
-	_run(sim, 20)
+	_run(sim, 30)
 	var caught := sim.barrels_caught
 	# It has to bring in clearly more than the fishers eat.
-	var eaten := 6 * 20 * B.TICKS_PER_DAY / float(B.BARREL)
+	var eaten := 6 * 30 * B.TICKS_PER_DAY / float(B.BARREL)
 	check(caught > eaten * 4.0, "caught %d and ate %.1f" % [caught, eaten])
-	_run(sim, 40)
-	check(dock.amount(B.Good.FOOD) <= 20, "the stage holds too much")
-	check_eq(_barrels(sim), B.START_FOOD + sim.barrels_caught, "barrels")
+	check_eq(_barrels(sim), B.START_FOOD + caught, "barrels")
 
-	# With a storehouse, they carry the catch to it.
+	# With nowhere better, the catch goes to the landing place.
+	check(sim.buildings[0].amount(B.Good.FOOD) > B.START_FOOD + caught - 7, "the catch isn't at the landing place")
+	check(dock.amount(B.Good.FOOD) < 6, "the catch is piling up on the stage")
+
+	# With a storehouse, it goes there instead, until that is full.
 	var store := _place(sim, sim.map.landing - Vector2i(5, 0))
 	sim.apply_command({"type": "dev_finish", "id": store.id})
+	_run(sim, 10)
+	check(store.amount(B.Good.FOOD) >= 3, "only %d barrels in the storehouse" % store.amount(B.Good.FOOD))
+	store.add(B.Good.FOOD, store.food_room())
+	var beach := sim.buildings[0].amount(B.Good.FOOD)
+	_run(sim, 10)
+	check_eq(store.amount(B.Good.FOOD), 200, "barrels in a full storehouse")
+	check(sim.buildings[0].amount(B.Good.FOOD) > beach, "a full storehouse stopped the fishing")
+
+
+func test_fishing_too_hard_empties_a_spot() -> void:
+	var left: Array[float] = []
+	var caught: Array[int] = []
+	for count: int in [2, 6]:
+		var sim := _colony()
+		var dock := _dock(sim)
+		_staff(sim, dock, count)
+		check_eq(sim.fish_left(dock), 1.0, "fish at first")
+		_run(sim, 200)
+		left.append(sim.fish_left(dock))
+		caught.append(sim.barrels_caught)
+		# Leaving a spot alone lets it recover.
+		_send(sim, dock, [])
+		_run(sim, 250)
+		check(sim.fish_left(dock) > 0.9, "only %.2f back after a rest" % sim.fish_left(dock))
+	check(left[0] > 0.4, "two people left %.2f" % left[0])
+	check(left[1] < 0.1, "six people left %.2f" % left[1])
+	check(caught[1] < caught[0] * 2, "six people caught %d, two caught %d" % [caught[1], caught[0]])
+
+
+func test_fish_breed_best_when_half_full() -> void:
+	var sim := _colony()
+	var spot: Vector2i = sim.map.fish.keys()[0]
+	var bred: Array[int] = []
+	for share: float in [0.0, 0.1, 0.5, 0.9, 1.0]:
+		var before := int(B.MOST_FISH * share)
+		sim.map.fish[spot] = before
+		sim.map.breed_fish()
+		bred.append(sim.map.fish[spot] - before)
+	check(absi(bred[2] * 7 - B.FISH_A_WEEK) < 50, "half full breeds %d a week" % (bred[2] * 7))
+	check(bred[0] > 0 and bred[0] < bred[1] and bred[1] < bred[2] and bred[3] < bred[2], "bred %s" % [bred])
+	check_eq(bred[4], 0, "a full spot grew")
+
+
+func test_cooking_burns_wood() -> void:
+	var sim := _colony()
+	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 0, B.START_FIREWOOD)
+	_staff(sim, fire, 4)
+	_run(sim, 12)
+	check_eq(sim.barrels_cooked, B.START_FIREWOOD * B.BARRELS_PER_LOAD, "barrels cooked on the first wood")
+	check(sim.lacks(fire, B.Good.TIMBER), "the kitchen should say it has no wood")
+	check_eq(sim.total_stored(B.Good.TIMBER), 0, "firewood counted as timber for building")
+
+	# With a camp, the cooks fetch what they need and no more.
+	_camp(sim, sim.map.landing - Vector2i(12, 0), 20)
+	_run(sim, 8)
+	check(sim.barrels_cooked > 12, "cooked %d barrels" % sim.barrels_cooked)
+	check(not sim.lacks(fire, B.Good.TIMBER), "still no wood")
+	check(fire.amount(B.Good.TIMBER) <= B.MOST_FIREWOOD, "too much wood at the fire")
+	check_eq(_everywhere(sim, B.Good.TIMBER), 20 + B.START_FIREWOOD, "timber")
+	check_eq(sim.loads_burned, sim.barrels_cooked / B.BARRELS_PER_LOAD, "loads burned")
+
+
+func test_kitchens_get_wood_before_building_sites() -> void:
+	var sim := _colony()
+	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0), 2)
+	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 0, 0)
+	var store := _place(sim, sim.map.landing - Vector2i(9, 4))
+	_clear(sim, store)
+	_staff(sim, store, 10)
+	_staff(sim, fire, 2)
+	_run(sim, 4)
+	check_eq(store.delivered, 0, "timber builders took while the kitchen had none")
+	check(fire.amount(B.Good.TIMBER) > 0 or sim.loads_burned > 0, "the cooks got no wood")
+	camp.add(B.Good.TIMBER, 20)
+	_run(sim, 4)
+	check(store.delivered >= 8, "builders only got %d once there was plenty" % store.delivered)
+
+
+func test_cooks_only_use_stores() -> void:
+	var sim := _colony()
+	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0))
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
-	dock.add(B.Good.FOOD, 9 - dock.amount(B.Good.FOOD))
-	_run(sim, 6)
-	check(store.amount(B.Good.FOOD) >= 6, "only %d barrels in the storehouse" % store.amount(B.Good.FOOD))
+	var dock := _dock(sim)
+	dock.add(B.Good.FOOD, 9)
+	_staff(sim, fire, 4)
+	_run(sim, 4)
+	check_eq(dock.amount(B.Good.FOOD), 9, "barrels left on the stage")
+	check(sim.lacks(fire, B.Good.FOOD), "the kitchen should say it has no food")
 
 
 func test_food_spoils() -> void:
@@ -1046,7 +1222,11 @@ func test_a_death_leaves_no_loose_ends() -> void:
 	var store := _place(sim, sim.map.landing - Vector2i(6, 0))
 	_clear(sim, store)
 	_staff(sim, store, 10)
-	_run_until(sim, func() -> bool: return sim.total_carried(B.Good.TIMBER) > 3, 10)
+	var loaded := func() -> bool:
+		return sim.workers_at(store.id).filter(func(id: int) -> bool:
+			return sim.settler_by_id(id).carrying == B.Good.TIMBER
+		).size() > 4
+	_run_until(sim, loaded, 10)
 	_ring(sim)
 	var gone: Array[int] = []
 	for id in sim.workers_at(store.id):
@@ -1063,7 +1243,7 @@ func test_a_death_leaves_no_loose_ends() -> void:
 	check(sim.people_short(store) > 0, "the site should be short of people")
 	_run(sim, 12)
 	check_eq(sim.diners_left(), 0, "dinner never ended")
-	check_eq(_everywhere(sim, B.Good.TIMBER), 40, "timber lost or made")
+	check_eq(_everywhere(sim, B.Good.TIMBER), 540, "timber lost or made")
 	check(camp.done, "the camp")
 
 	# If the last person to eat dies on the way, dinner still ends.
@@ -1120,13 +1300,13 @@ func test_rain_stops_building_and_nothing_else() -> void:
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.RAIN})
 	var before := store.work
 	var delivered := store.delivered
-	var felled := sim.trees_felled
+	var cut := sim.loads_cut
 	_run(sim, 6)
 	check_eq(store.work, before, "work done in the rain")
 	check_eq(sim.work_under_way(store)["building"], 0, "people building in the rain")
 	check_eq(sim.workers_at(store.id), team, "people who stayed at the site")
 	check(store.delivered > delivered, "nobody fetched timber in the rain")
-	check(sim.trees_felled > felled, "nobody cut trees in the rain")
+	check(sim.loads_cut > cut, "nobody cut trees in the rain")
 
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 	_run(sim, 2)
@@ -1194,8 +1374,11 @@ func test_finishing_sites_at_once() -> void:
 	var sim := _busy_colony(5)
 	var carrying := func() -> bool:
 		return sim.buildings.any(func(site: Building) -> bool:
-			return not site.done and sim.on_the_way(site, B.Good.TIMBER) > 1
+			return not site.done and sim.on_the_way(site, B.Good.TIMBER) > 0
 		)
+	for site in sim.buildings:  # Their own trees would give them all they need.
+		if not site.done:
+			_clear(sim, site)
 	_run(sim, 4)
 	_run_until(sim, carrying, 20)
 	check(carrying.call(), "nobody is bringing timber, so this tests too little")
@@ -1211,7 +1394,8 @@ func test_finishing_sites_at_once() -> void:
 	_run(sim, 15)
 	for building in sim.buildings:
 		var timber := building.amount(B.Good.TIMBER)
-		check(building.keeps(B.Good.TIMBER) or timber == 0, "timber in the %s" % building.title())
+		var burns := building.job() == Defs.Job.COOK
+		check(building.keeps(B.Good.TIMBER) or burns or timber == 0, "timber in the %s" % building.title())
 	for settler in sim.settlers:
 		check(sim.map.is_walkable(settler.cell()), "%s is stuck in a wall" % settler.name)
 	check(sim.apply_command({"type": "dev_finish", "id": 0}) != "", "finished the same sites twice")

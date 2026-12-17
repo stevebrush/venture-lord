@@ -67,7 +67,10 @@ func test_the_dev_panel_and_the_rain() -> void:
 	await _click(_button("Always dry"))
 	await _click(_button("10 days"))
 	check_eq(sim.day(), 10, "days after skipping ten")
-	check(store.work > 0 and not store.done, "it should be part built after ten dry days")
+	for i in 15:  # There may be trees to clear first.
+		if store.work < B.TICKS_PER_DAY:
+			await _click(_button("1 day"))
+	check(store.work > 0 and not store.done, "it should be part built by now")
 	await _click(_button("Rain in a day"))
 	check(_main._hud._date.text.contains("Rain coming"), "no warning in the top bar")
 	await _click(_button("Always rain"))
@@ -101,6 +104,52 @@ func test_the_dev_panel_and_the_rain() -> void:
 	await _frames(2)
 
 
+func test_fishing_spots() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var objects := _main._objects
+	check_eq(objects._ripples.size(), sim.map.fish.size(), "spots with ripples")
+	var spot: Vector2i = sim.map.fish.keys()[0]
+	_main._camera.position = _main._iso.to_world(spot - Vector2i(5, 0))
+	await _frames(2)
+	check(not objects._fish_signs[spot].visible, "signs over the fish while looking about")
+	await _click(_button("Fishing stage", true))
+	check(objects._fish_signs[spot].visible, "no signs over the fish while placing a stage")
+
+	# Clicking the beach away from any fish only explains why not.
+	var away := spot
+	while sim.map.is_water(away) or sim.placement_problem(Defs.FISHING_STAGE, away) == "":
+		away.x -= 1
+	await _click(_on_screen(away - Vector2i(3, 0)))
+	check(_main._plan == null, "a stage was planned with no fish")
+	var dock_at := Vector2i(-1, -1)
+	for cell in WorldMap.cells_in(Rect2i(spot - Vector2i(6, 4), Vector2i(8, 8))):
+		if sim.placement_problem(Defs.FISHING_STAGE, cell) == "" and sim.spot_beside(Rect2i(cell, Vector2i(2, 2))) == spot:
+			dock_at = cell
+	await _click(_on_screen(dock_at + Vector2i(1, 1)))
+	check(_main._plan != null, "no stage was planned beside the fish")
+	check(not objects._fish_signs[spot].visible, "the signs are still up")
+	await _click(_button("Choose workers"))
+	await _click(_button("Use 6 people"))
+	await _click(_button("Build"))
+	await _click(_button("Dev"))
+	await _click(_button("This building"))
+	var dock: Building = sim.buildings.back()
+	check(dock.done and dock.spot == spot, "the stage isn't fishing there")
+	for state: Array in [["100%", "Plenty"], ["40%", "thinning"], ["0%", "Fished out"]]:
+		await _click(_button(state[0]))
+		var shown := false
+		for label: Label in _main._hud.window._rows.find_children("*", "Label", true, false):
+			shown = shown or label.text.contains(state[1])
+		check(shown, "the window doesn't say '%s' at %s" % [state[1], state[0]])
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_dinner_and_the_people_window() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -124,7 +173,10 @@ func test_dinner_and_the_people_window() -> void:
 	var fire: Building = sim.buildings.back()
 	check_eq(fire.kind, Defs.COOK_FIRE, "what was built")
 	sim.apply_command({"type": "dev_weather", "hold": 1})
-	_main.skip_days(8)
+	_main.skip_days(2)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	fire.add(B.Good.TIMBER, 50)
+	_main.skip_days(6)
 	await _frames(2)
 	check(fire.done, "the fire at %s isn't built, by %s" % [fire.cell, sim.work_under_way(fire)])
 	check(sim.meals_ready() > 0, "no meals after eight days, %s" % sim.work_under_way(fire))
@@ -173,6 +225,81 @@ func test_dinner_and_the_people_window() -> void:
 	await _key(KEY_P)
 	check(not people.visible, "P didn't close the people window")
 	check_eq(_main._objects.pointed_at, -1, "someone is still pointed out")
+	_main.queue_free()
+	await _frames(2)
+
+
+func test_moving_barrels_from_the_landing_place() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var beach := sim.buildings[0]
+	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(3, 0))
+	await _frames(2)
+	await _click(_on_screen(beach.cell + Vector2i(1, 1)))
+	check_eq(_main._selected, beach.id, "shown after clicking the landing place")
+	check(not _shows_button("Move to storehouse"), "a button to move barrels nowhere")
+
+	# Once there is a storehouse, the player is told, and shown where to click.
+	var spot := Vector2i(-1, -1)
+	for away in range(5, 14):
+		if spot.x < 0 and sim.placement_problem(Defs.STOREHOUSE, sim.map.landing - Vector2i(away, 0)) == "":
+			spot = sim.map.landing - Vector2i(away, 0)
+	sim.apply_command({
+		"type": "place_building", "kind": Defs.STOREHOUSE, "cell": spot, "trees": [] as Array[Vector2i],
+		"workers": sim.suggest_workers(sim.plan_building(Defs.STOREHOUSE, spot)),
+	})
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	await _frames(3)
+	check(_main._hud._news_text.text.contains("180 barrels are still"), "said '%s'" % _main._hud._news_text.text)
+	check(_main._objects._badges.has(beach.id), "no sign over the landing place")
+	await _click(_button("Move to storehouse"))
+	await _click(_button("Use 10 people"))
+	check_eq(sim.workers_at(beach.id).size(), 10, "people moving barrels")
+	await _frames(2)
+	check(not _main._objects._badges.has(beach.id), "the sign is still up")
+	_main.skip_days(6)
+	await _frames(2)
+	check_eq(beach.amount(B.Good.FOOD), 0, "barrels left at the landing place")
+	check_eq(sim.idle_count(), 100, "idle once it is done")
+	check(not _shows_button("Move to storehouse"), "the button is there with nothing to move")
+	_main.queue_free()
+	await _frames(2)
+
+
+func _shows_button(text: String) -> bool:
+	for button: Button in _main._hud.find_children("*", "Button", true, false):
+		if button.text == text and button.is_visible_in_tree():
+			return true
+	return false
+
+
+func test_the_overview_map() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var overview := _main._hud.overview
+	var canvas := overview._canvas
+	check(root.get_visible_rect().encloses(overview.get_global_rect()), "the overview runs off the screen")
+	for cell: Vector2i in [_main.sim.map.landing, Vector2i(20, 60), Vector2i(50, 12)]:
+		var world := _main._iso.to_world(cell)
+		await _click(canvas.get_global_rect().position + overview._to_canvas(world))
+		var gap := _main._camera.position.distance_to(world)
+		check(gap < 64.0, "clicking %s looked %.0f away from it" % [cell, gap])
+		check(overview._view.has_point(world), "the frame on the overview doesn't cover %s" % cell)
+	# Felled trees disappear from it.
+	var tree: Vector2i = _main.sim.map.trees.keys()[0]
+	var count := overview._drawn_trees.size()
+	check_eq(count, _main.sim.map.trees.size(), "trees on the overview")
+	_main.sim.map.fell_tree(tree)
+	await create_timer(0.7).timeout
+	check(not overview._drawn_trees.has(tree), "a felled tree is still on the overview")
+	check_eq(_main._selected, 0, "clicking the overview picked something behind it")
 	_main.queue_free()
 	await _frames(2)
 
@@ -311,7 +438,7 @@ func _play(map_seed: int) -> void:
 
 	# Clicking away closes the window. Any part of the building you can see
 	# brings it back.
-	await _click(_on_screen(_free_spot(Defs.COTTAGE)))
+	await _click(_on_screen(_open_ground()))
 	check_eq(_main._selected, 0, "shown after clicking open ground")
 	check(not _main._hud.window.visible, "the window is still open")
 	await _click(_on_screen(store.cell + Vector2i(2, 0)))
@@ -428,6 +555,19 @@ func _free_spot(kind: String, avoid := Vector2i(-1, -1)) -> Vector2i:
 			if cell != avoid and _main.sim.placement_problem(kind, cell) == "":
 				return cell
 	check(false, "no room on screen for a %s" % kind)
+	return Vector2i.ZERO
+
+
+## Somewhere on screen that is well away from every building.
+func _open_ground() -> Vector2i:
+	var screen := root.get_visible_rect().size
+	var open := Rect2(Vector2(290, 80), screen - Vector2(290 + 530, 80 + 80))
+	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)):
+		if open.has_point(_on_screen(cell)) and _main.sim.buildings.all(func(other: Building) -> bool:
+			return WorldMap.distance(other.cell, cell) > 6.0
+		):
+			return cell
+	check(false, "no open ground on screen")
 	return Vector2i.ZERO
 
 

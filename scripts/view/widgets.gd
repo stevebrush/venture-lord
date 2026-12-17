@@ -36,22 +36,25 @@ static func doing(sim: Colony, site: Building) -> String:
 	var stage := sim.stage(site)
 	if stage == Colony.Stage.DONE:
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
+	if site.job() == Defs.Job.MOVE:
+		if sim.workers_at(site.id).is_empty():
+			return "%d barrels to move" % sim.barrels_to_move()
+		return "moving barrels to a storehouse"
 	if sim.workers_at(site.id).is_empty():
 		return "needs people"
 	if site.job() == Defs.Job.COOK:
 		if site.cooked >= B.MOST_MEALS * B.MEAL:
 			return "all the meals it can hold are ready"
-		var empty := site.amount(B.Good.FOOD) == 0 and sim.on_the_way(site, B.Good.FOOD) == 0
-		return "has no provisions to cook" if empty else "cooking"
+		if sim.lacks(site, B.Good.TIMBER):
+			return "needs firewood" if sim.has_lumber_camp() else "needs a lumber camp for firewood"
+		return "has no provisions to cook" if sim.lacks(site, B.Good.FOOD) else "cooking"
 	if site.job() == Defs.Job.FISH:
-		return "has no room for more fish" if site.food_room() <= 0 else "fishing"
+		return "waiting for more fish" if sim.fish_left(site) * B.MOST_FISH < B.FISH else "fishing"
 	if sim.people_short(site) > 0:
 		return "needs %d more people" % sim.people_short(site)
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
-		Colony.Stage.STOCK:
-			return "bringing in provisions"
 		Colony.Stage.TREES:
 			return "clearing trees"
 		Colony.Stage.TIMBER:
@@ -61,6 +64,23 @@ static func doing(sim: Colony, site: Building) -> String:
 	if sim.weather.stops_building():
 		return "stopped by rain"
 	return "laying it out" if site.kind == Defs.LUMBER_CAMP else "building"
+
+
+## Whether something is wrong that the player should see to.
+static func is_wanting(sim: Colony, site: Building) -> bool:
+	return (
+		sim.needs_people(site) or sim.needs_trees(site)
+		or sim.lacks(site, B.Good.TIMBER) or sim.lacks(site, B.Good.FOOD)
+	)
+
+
+## How many fish there are, from 0 to 1, in words.
+static func fish_state(left: float) -> String:
+	if left >= 0.6:
+		return "plenty of fish"
+	if left >= 0.25:
+		return "fish are thinning out"
+	return "nearly fished out" if left >= 0.03 else "fished out for now"
 
 
 ## What someone is doing, such as "fishing" or "building the storehouse".

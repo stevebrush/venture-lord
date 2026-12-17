@@ -13,8 +13,10 @@ const COTTAGE := "cottage"
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [LUMBER_CAMP, COOK_FIRE, FISHING_STAGE, STOREHOUSE, COTTAGE]
 
-## Work that goes on once a place is built. Its people stay until they are moved.
-enum Job { NONE, FELL, COOK, FISH }
+## Work that goes on once a place is built. Its people stay until they are sent
+## elsewhere, except for MOVE: that is taking barrels from the landing place to a
+## storehouse, and whoever does it is finished when there are no more to take.
+enum Job { NONE, FELL, COOK, FISH, MOVE }
 
 ## timber: loads needed. work: person-ticks to build. workers_min, workers_max:
 ## how many people can be sent to it. With fewer, building stops.
@@ -27,9 +29,9 @@ const DEFS := {
 		"size": Vector2i(2, 2),
 		"timber": 0,
 		"work": 0,
-		"workers_min": 0,
-		"workers_max": 0,
-		"job": Job.NONE,
+		"workers_min": 1,
+		"workers_max": 10,
+		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD],
 		"food_capacity": -1,
@@ -74,7 +76,7 @@ const DEFS := {
 		"job": Job.FISH,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD],
-		"food_capacity": 20,
+		"food_capacity": 9,
 		"covered": false,
 		"homes": 0,
 	},

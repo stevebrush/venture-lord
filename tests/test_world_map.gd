@@ -45,6 +45,39 @@ func test_paths_avoid_water_and_buildings() -> void:
 		check(map.is_walkable(cell), "path crosses blocked cell %s" % cell)
 
 
+## The quick look round a building must agree with searching the whole map.
+func test_the_quick_check_agrees_with_the_slow_one() -> void:
+	var quick := 0
+	for seed_value in 3:
+		var sim := Colony.new()
+		sim.setup(seed_value)
+		var map := sim.map
+		var from := map.landing + Vector2i(-1, 0)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		var planned: Array[Rect2i] = []
+		for i in 60:
+			var near_shore := Vector2i(map.landing.x + rng.randi_range(-8, 3), rng.randi_range(2, WorldMap.SIZE - 5))
+			var rect := Rect2i(near_shore, Vector2i(rng.randi_range(2, 3), 2))
+			if not WorldMap.cells_in(rect).all(map.is_walkable):
+				continue
+			if planned.any(func(other: Rect2i) -> bool: return other.intersects(rect)):
+				continue
+			var blocked: Dictionary[Vector2i, bool] = {}
+			for other in planned:
+				for cell in WorldMap.cells_in(other):
+					blocked[cell] = true
+			quick += int(map._has_way_round(from, rect, blocked))
+			var before := map._count_reachable(from, blocked)
+			for cell in WorldMap.cells_in(rect):
+				blocked[cell] = true
+			var cuts := map._count_reachable(from, blocked) != before - rect.get_area()
+			check_eq(map.would_cut_off(from, rect, planned), cuts, "map %d, building at %s" % [seed_value, rect])
+			if not cuts:
+				planned.append(rect)
+	check(quick > 60, "the quick check only settled %d spots" % quick)
+
+
 func test_spots_that_cut_off_land_are_noticed() -> void:
 	var map := WorldMap.new()
 	map.terrain.resize(WorldMap.SIZE * WorldMap.SIZE)

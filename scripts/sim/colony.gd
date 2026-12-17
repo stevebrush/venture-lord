@@ -7,7 +7,9 @@ extends RefCounted
 ##
 ## People are sent to a building site and stay until its work is done. They do
 ## everything it needs themselves, carrying included. People at a lumber camp,
-## a kitchen or a fishing stage stay until they are sent somewhere else.
+## a kitchen or a fishing stage stay until they are sent somewhere else. Whoever
+## makes something carries it in. What came off the ship waits at the landing
+## place until people are sent there to move it to a storehouse.
 ##
 ## When the dinner bell rings, everyone leaves what they are doing, walks to a
 ## kitchen, eats, and goes back to it.
@@ -21,9 +23,10 @@ const Weather := preload("res://scripts/sim/weather.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 ## What a building needs next. A site moves between TIMBER and WORK as loads
-## arrive and are used up. STOCK is the last part of a storehouse: filling it. FELL is a lumber camp
-## with trees still to cut. TEND is a place whose work never ends, like a kitchen.
-enum Stage { TREES, TIMBER, WORK, STOCK, FELL, TEND, DONE }
+## arrive and are used up. FELL is a lumber camp with trees still to cut. TEND is
+## a place whose work never ends, like a kitchen. MOVE is the landing place with
+## barrels that could go to a storehouse.
+enum Stage { TREES, TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 const SAVE_VERSION := 1
 const NOWHERE := Vector2i(-1, -1)
@@ -45,9 +48,11 @@ var buildings: Array[Building] = []
 var piles: Dictionary[Vector3i, int] = {}
 var axes := B.START_AXES
 var trees_felled := 0
+var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
 var barrels_cooked := 0
 var barrels_spoiled := 0
+var loads_burned := 0
 
 var last_bell := 0  ## The tick the dinner bell last rang.
 var bell_every := 0  ## Days between dinners if it rings by itself, or 0.
@@ -55,7 +60,9 @@ var dinner_fed := 0  ## How many have eaten at this dinner, and gone without.
 var dinner_missed := 0
 var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ## What has happened lately, for the player to be told. Each has a "kind":
-##   "death" with a "name", or "dinner" with how many were "fed" and "missed"
+##   "death" with a "name"
+##   "dinner" with how many were "fed" and "missed"
+##   "storehouse", finished, with its "name" and the "barrels" still to move
 var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
 ## For testing: nobody gets hungry and nothing spoils.
@@ -104,11 +111,14 @@ func setup(seed_value: int) -> void:
 	weather.setup(rng)
 	for settler in settlers:  # They ate well on the way in, some later than others.
 		settler.hunger = rng.randi_range(0, 2 * B.TICKS_PER_DAY)
+	_stock_the_shore()
 
 
 func tick() -> void:
 	tick_count += 1
 	weather.tick(rng)
+	if tick_count % B.TICKS_PER_DAY == 0:
+		map.breed_fish()
 	if bell_every > 0 and tick_count - last_bell >= bell_every * B.TICKS_PER_DAY:
 		if bell_problem() == "":
 			_ring_bell()
@@ -131,10 +141,12 @@ func day() -> int:
 	return tick_count / B.TICKS_PER_DAY
 
 
+## Goods in store. Firewood already at a kitchen doesn't count.
 func total_stored(good: int) -> int:
 	var total := 0
 	for building in buildings:
-		total += building.amount(good)
+		if building.keeps(good):
+			total += building.amount(good)
 	return total
 
 
@@ -226,17 +238,26 @@ func building_at(cell: Vector2i) -> Building:
 
 func stage(building: Building) -> Stage:
 	if building.done:
-		if building.stocking:
-			return Stage.STOCK
 		match building.job():
 			Defs.Job.FELL:
 				return Stage.FELL if marked_count(building.id) > 0 else Stage.DONE
 			Defs.Job.COOK, Defs.Job.FISH:
 				return Stage.TEND
+			Defs.Job.MOVE:
+				return Stage.MOVE if barrels_to_move() >= B.LOAD[B.Good.FOOD] else Stage.DONE
 		return Stage.DONE
 	if trees_on(building) > 0:
 		return Stage.TREES
 	return Stage.WORK if building.work < building.work_allowed() else Stage.TIMBER
+
+
+## Barrels at the landing place that there is room for in a storehouse.
+func barrels_to_move() -> int:
+	var room := 0
+	for building in buildings:
+		if building.job() == Defs.Job.NONE and building.is_food_store():
+			room += building.food_room()
+	return mini(room, buildings[0].amount(B.Good.FOOD))
 
 
 ## How many trees a building's people still have to cut.
@@ -255,6 +276,20 @@ func trees_on(building: Building) -> int:
 		if map.trees.has(cell):
 			count += 1
 	return count
+
+
+## Loads still to come from the trees standing where a building is to go.
+func timber_on(building: Building) -> int:
+	var loads := 0
+	for cell in WorldMap.cells_in(building.rect()):
+		if map.trees.has(cell):
+			loads += maxi(0, B.TIMBER_FROM_CLEARING - map.cuts.get(cell, 0) / B.CUT_TICKS)
+	return loads
+
+
+## Days for this many people without the skill to clear those trees.
+func days_to_clear(building: Building, count: int) -> float:
+	return timber_on(building) * B.CUT_TICKS / float(count * B.TICKS_PER_DAY)
 
 
 ## The most people that can be sent to a building now. Everyone at a lumber camp
@@ -352,12 +387,13 @@ func days_to_build(building: Building, workers: Array[int]) -> float:
 	return days_for(building, rate)
 
 
-## Barrels it would take to do the rest of the building, over and above what the
-## same people would eat at rest.
+## Barrels it would take to clear the ground and do the rest of the building, over
+## and above what the same people would eat at rest.
 func food_to_build(building: Building, workers: Array[int]) -> float:
 	var person_days := days_for(building, 1)
 	if not workers.is_empty():
 		person_days = days_to_build(building, workers) * workers.size()
+	person_days += days_to_clear(building, 1)
 	return person_days * B.TICKS_PER_DAY * (B.TOIL - 1) / B.BARREL
 
 
@@ -416,6 +452,32 @@ func bell_problem() -> String:
 	return ""
 
 
+## Whether a kitchen has run out of something, and nobody is bringing more.
+func lacks(kitchen: Building, good: int) -> bool:
+	return (
+		kitchen.job() == Defs.Job.COOK
+		and kitchen.amount(good) == 0
+		and on_the_way(kitchen, good) == 0
+	)
+
+
+## How full a fishing stage's spot is, from 0 to 1.
+func fish_left(dock: Building) -> float:
+	return map.fish.get(dock.spot, 0) / float(B.MOST_FISH)
+
+
+## The fishing spot a stage would use if it stood here, or NOWHERE.
+func spot_beside(rect: Rect2i) -> Vector2i:
+	var reach := Rect2i(rect.end.x, rect.position.y - 1, 3, rect.size.y + 2)
+	var middle := Vector2i(rect.end.x, rect.position.y)
+	var best := NOWHERE
+	for cell in map.fish:
+		if reach.has_point(cell):
+			if best == NOWHERE or WorldMap.distance(cell, middle) < WorldMap.distance(best, middle):
+				best = cell
+	return best
+
+
 ## Food that spoils here in a day, out of every 10,000 barrels.
 func spoil_rate(building: Building) -> int:
 	if building.def()["covered"]:
@@ -460,8 +522,11 @@ func placement_problem(kind: String, cell: Vector2i) -> String:
 			return "The ground is too wet."
 		if kind == Defs.LUMBER_CAMP and map.trees.has(spot):
 			return "A lumber camp needs open ground."
-	if kind == Defs.FISHING_STAGE and not _is_by_the_water(rect):
-		return "It has to be at the water's edge."
+	if kind == Defs.FISHING_STAGE:
+		if not _is_by_the_water(rect):
+			return "It has to be at the water's edge."
+		if spot_beside(rect) == NOWHERE:
+			return "There are no fish here. Look for ripples in the water."
 	if map.would_cut_off(_gathering_cell(), rect, planned):
 		return "That would block the way through."
 	return ""
@@ -498,6 +563,8 @@ func plan_building(kind: String, cell: Vector2i) -> Building:
 		if map.in_bounds(spot) and map.terrain_at(spot) == WorldMap.Terrain.MARSH:
 			marsh += 1
 	building.damp = mini(marsh, B.DAMPEST)
+	if kind == Defs.FISHING_STAGE:
+		building.spot = spot_beside(building.rect())
 	for other in buildings:
 		if other.kind == kind:
 			building.number = maxi(building.number, other.number + 1)
@@ -552,6 +619,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
 ##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
 ##   {"type": "dev_health", "percent": int}  for everyone
+##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 func apply_command(command: Dictionary) -> String:
 	match command["type"]:
@@ -602,6 +670,10 @@ func apply_command(command: Dictionary) -> String:
 			for settler in settlers:
 				settler.health = int(command["percent"]) * B.HEALTH_POINT
 			return ""
+		"dev_fish":
+			for spot in map.fish:
+				map.fish[spot] = B.MOST_FISH * int(command["percent"]) / 100
+			return ""
 		"dev_needs":
 			needs_off = not command["on"]
 			return ""
@@ -630,12 +702,8 @@ func _place_building(
 
 func _cancel_building(id: int) -> String:
 	var building := building_by_id(id)
-	if building == null or (building.done and not building.stocking):
+	if building == null or building.done:
 		return "Only unfinished buildings can be cancelled."
-	if building.stocking:  # It stays. Its people just stop filling it.
-		building.stocking = false
-		_release(building)
-		return ""
 	buildings.erase(building)
 	for cell: Vector2i in map.marked.keys():
 		if map.marked[cell] == id:
@@ -657,6 +725,8 @@ func _send_workers(id: int, workers: Array[int]) -> String:
 		return "There's no work to do there."
 	if not workers.is_empty():
 		var problem := workers_problem(building, workers)
+		if problem == "" and building.job() == Defs.Job.MOVE and barrels_to_move() == 0:
+			problem = "There's nothing to move, or no storehouse with room for it."
 		if problem != "":
 			return problem
 	for settler in settlers:
@@ -736,6 +806,40 @@ func _dev_finish(id: int) -> String:
 # --- Food --------------------------------------------------------------------
 
 
+## Puts fishing spots along the shore, well apart, each where a stage could reach
+## it.
+func _stock_the_shore() -> void:
+	var size: Vector2i = Defs.DEFS[Defs.FISHING_STAGE]["size"]
+	var rows: Array[int] = []
+	for y in range(1, WorldMap.SIZE - 2):
+		rows.insert(rng.randi_range(0, rows.size()), y)
+	# The first is always in easy reach of the landing place.
+	rows.push_front(map.landing.y + (6 if rng.randf() < 0.5 else -6))
+	var near := 0
+	for y in rows:
+		var is_near := absi(y - map.landing.y) <= B.NEAR_SHORE
+		if (near if is_near else map.fish.size() - near) >= (B.NEAR_SPOTS if is_near else B.FAR_SPOTS):
+			continue
+		if map.fish.keys().any(func(cell: Vector2i) -> bool: return absi(cell.y - y) < B.SPOTS_APART):
+			continue
+		var shore := 0
+		while shore < WorldMap.SIZE and not map.is_water(Vector2i(shore, y)):
+			shore += 1
+		var cell := Vector2i(shore + 1, y)
+		if not map.in_bounds(cell) or not map.is_water(cell):
+			continue
+		map.fish[cell] = B.MOST_FISH
+		var reached := false
+		for x in range(cell.x - size.x - 2, cell.x):
+			for top in range(y - size.y, y + 2):
+				if placement_problem(Defs.FISHING_STAGE, Vector2i(x, top)) == "":
+					reached = true
+		if not reached:
+			map.fish.erase(cell)
+		elif is_near:
+			near += 1
+
+
 func _is_by_the_water(rect: Rect2i) -> bool:
 	for y in range(rect.position.y, rect.end.y):
 		var beside := Vector2i(rect.end.x, y)
@@ -766,12 +870,17 @@ func _go_to_dinner(settler: Settler) -> void:
 	_set_off(settler)
 
 
-## With no meals ready, people wait by a kitchen that still has food to cook. If
-## there isn't one, or it takes too long, they go without.
+## With no meals ready, people wait by a kitchen that still has food to cook,
+## while its cooks get on with it. If there isn't one, or it takes too long, they
+## go without.
 func _wait_for_dinner(settler: Settler) -> void:
+	var site := building_by_id(settler.site)
+	if site != null and site.job() == Defs.Job.COOK:
+		if _find_kitchen_work(settler, _claims(), site):
+			return
 	if tick_count - last_bell < B.DINNER_WAIT:
 		for kitchen in buildings:
-			if kitchen.job() == Defs.Job.COOK and kitchen.amount(B.Good.FOOD) > 0:
+			if kitchen.job() == Defs.Job.COOK and _can_cook(kitchen):
 				var seat := _seat(settler, kitchen.id)
 				settler.clear_task()
 				settler.wait = B.RETRY_TICKS
@@ -843,21 +952,46 @@ func _check_dinner_over() -> void:
 		_tell({"kind": "dinner", "fed": dinner_fed, "missed": dinner_missed})
 
 
-## Cooks fetch food while the kitchen is low, and otherwise turn it into meals.
+## Cooks fetch firewood and food while the kitchen is low on them, and otherwise
+## turn the food into meals.
 func _find_kitchen_work(settler: Settler, claims: Claims, kitchen: Building) -> bool:
+	var load_size: int = B.LOAD[B.Good.FOOD]
 	var raw := kitchen.amount(B.Good.FOOD)
 	var coming: int = claims.inbound.get(Vector2i(kitchen.id, B.Good.FOOD), 0)
 	var room := kitchen.food_room() - coming
-	var can_cook := raw > 0 and kitchen.cooked < B.MOST_MEALS * B.MEAL
-	if room >= B.LOAD[B.Good.FOOD] and (not can_cook or raw + coming < B.LOAD[B.Good.FOOD] * 2):
+	var wood: int = kitchen.amount(B.Good.TIMBER)
+	wood += claims.inbound.get(Vector2i(kitchen.id, B.Good.TIMBER), 0)
+	if wood < B.KEPT_FIREWOOD and _fetch_wood(settler, claims, kitchen):
+		return true
+	if room >= load_size and raw + coming < load_size * 2:
 		if _fetch_food(settler, claims, kitchen, room):
 			return true
-	if can_cook:
+	if _can_cook(kitchen):
 		return _start_at(settler, Settler.Task.COOK, kitchen.id)
-	return false
+	# Nothing to do at the fire, so lay in more of both.
+	if wood < B.MOST_FIREWOOD and _fetch_wood(settler, claims, kitchen):
+		return true
+	return room >= load_size and _fetch_food(settler, claims, kitchen, room)
 
 
-## Food for a kitchen: any that was dropped, or else from the closest store.
+func _can_cook(kitchen: Building) -> bool:
+	return (
+		kitchen.amount(B.Good.FOOD) > 0
+		and kitchen.amount(B.Good.TIMBER) > 0
+		and kitchen.cooked < B.MOST_MEALS * B.MEAL
+	)
+
+
+## Firewood for a kitchen, from the handiest lumber camp that has some.
+func _fetch_wood(settler: Settler, claims: Claims, kitchen: Building) -> bool:
+	var camp := _handiest_timber(settler, claims, kitchen)
+	if camp == null:
+		return false
+	return _start_haul(settler, B.Good.TIMBER, 1, camp.cell, camp.id, kitchen.id)
+
+
+## Food for a kitchen: any that was dropped, or else from the closest storehouse
+## or the landing place.
 func _fetch_food(settler: Settler, claims: Claims, kitchen: Building, room: int) -> bool:
 	var pile := _nearest_pile(settler, claims, B.Good.FOOD)
 	if pile != NOWHERE:
@@ -867,7 +1001,7 @@ func _fetch_food(settler: Settler, claims: Claims, kitchen: Building, room: int)
 	var best: Building = null
 	var best_count := 0
 	for source in buildings:
-		if not source.keeps(B.Good.FOOD) or source.job() == Defs.Job.COOK:
+		if not source.is_food_store():
 			continue
 		var claimed: int = claims.stock.get(Vector2i(source.id, B.Good.FOOD), 0)
 		var count := source.amount(B.Good.FOOD) - claimed
@@ -886,51 +1020,65 @@ func _fetch_food(settler: Settler, claims: Claims, kitchen: Building, room: int)
 
 func _cook(settler: Settler) -> void:
 	var kitchen := building_by_id(settler.to_id)
-	if kitchen.amount(B.Good.FOOD) == 0 or kitchen.cooked >= B.MOST_MEALS * B.MEAL:
+	if not _can_cook(kitchen):
 		settler.clear_task()
 		return
 	kitchen.making += 1
 	if kitchen.making >= B.COOK_TICKS:
 		kitchen.making = 0
 		kitchen.add(B.Good.FOOD, -1)
+		kitchen.burned += 1
+		if kitchen.burned >= B.BARRELS_PER_LOAD:
+			kitchen.burned = 0
+			kitchen.add(B.Good.TIMBER, -1)
+			loads_burned += 1
 		kitchen.cooked += B.BARREL
 		barrels_cooked += 1
 		settler.clear_task()
 
 
-## Fishers carry their catch to a storehouse once there is a load of it, and
-## otherwise fish until there is nowhere left to put any more.
+## Fishers carry their catch to a store once there is a load of it, or once there
+## are no more fish to wait for, and otherwise fish.
 func _find_fishing_work(settler: Settler, claims: Claims, dock: Building) -> bool:
 	var claimed: int = claims.stock.get(Vector2i(dock.id, B.Good.FOOD), 0)
 	var caught := dock.amount(B.Good.FOOD) - claimed
-	if caught >= B.LOAD[B.Good.FOOD]:
-		var best: Building = null
-		for store in buildings:
-			if store.job() != Defs.Job.NONE or not store.keeps(B.Good.FOOD):
-				continue
-			if not store.def()["covered"]:
-				continue
-			var coming: int = claims.inbound.get(Vector2i(store.id, B.Good.FOOD), 0)
-			if store.food_room() - coming < B.LOAD[B.Good.FOOD]:
-				continue
-			var gap := WorldMap.distance(store.cell, dock.cell)
-			if best == null or gap < WorldMap.distance(best.cell, dock.cell):
-				best = store
-		if best != null:
-			return _start_haul(settler, B.Good.FOOD, caught, dock.cell, dock.id, best.id)
-	if dock.food_room() > 0:
+	var can_fish: bool = map.fish.get(dock.spot, 0) >= B.FISH
+	if caught >= B.LOAD[B.Good.FOOD] or (caught > 0 and not can_fish):
+		# To the closest storehouse with room, or else the landing place.
+		var store := _closest_storehouse(dock, claims, B.LOAD[B.Good.FOOD])
+		if store == null:
+			store = buildings[0]
+		return _start_haul(settler, B.Good.FOOD, caught, dock.cell, dock.id, store.id)
+	if can_fish and dock.food_room() > 0:
 		return _start_at(settler, Settler.Task.FISH, dock.id)
 	return false
 
 
+## The closest storehouse to a building with room for at least this many more
+## barrels, or null.
+func _closest_storehouse(from: Building, claims: Claims, least: int) -> Building:
+	var best: Building = null
+	for store in buildings:
+		if store.job() != Defs.Job.NONE or not store.is_food_store():
+			continue
+		var coming: int = claims.inbound.get(Vector2i(store.id, B.Good.FOOD), 0)
+		if store.food_room() - coming < least:
+			continue
+		var gap := WorldMap.distance(store.cell, from.cell)
+		if best == null or gap < WorldMap.distance(best.cell, from.cell):
+			best = store
+	return best
+
+
 func _fish(settler: Settler) -> void:
 	var dock := building_by_id(settler.to_id)
-	if dock.food_room() <= 0:
+	if dock.food_room() <= 0 or map.fish.get(dock.spot, 0) < B.FISH:
 		settler.clear_task()
 		return
 	dock.making += 1
 	if dock.making >= B.FISH_TICKS:
 		dock.making = 0
+		map.fish[dock.spot] -= B.FISH
 		dock.add(B.Good.FOOD, 1)
 		barrels_caught += 1
 		settler.clear_task()
@@ -1083,6 +1231,8 @@ func _find_work_at(settler: Settler, site: Building) -> bool:
 			return _find_kitchen_work(settler, claims, site)
 		Defs.Job.FISH:
 			return _find_fishing_work(settler, claims, site)
+		Defs.Job.MOVE:
+			return _find_moving_work(settler, claims, site)
 	match stage(site):
 		Stage.TREES:
 			if _go_and_fell(settler, _nearest_tree(settler, claims, site)):
@@ -1090,8 +1240,6 @@ func _find_work_at(settler: Settler, site: Building) -> bool:
 		Stage.WORK:
 			if people_short(site) == 0 and not weather.stops_building():
 				return _start_at(settler, Settler.Task.BUILD, site.id)
-		Stage.STOCK:
-			return _find_food_for(settler, claims, site)
 	return _find_timber_for(settler, claims, site)
 
 
@@ -1164,13 +1312,37 @@ func _nearest_camp(from: Vector2i) -> Building:
 	return best
 
 
-## Timber for a building site, from the handiest lumber camp that has some.
+## Timber that has to stay at the camps, because kitchens are low on firewood.
+func _timber_kept(claims: Claims) -> int:
+	var kept := 0
+	for kitchen in buildings:
+		if kitchen.job() == Defs.Job.COOK and not workers_at(kitchen.id).is_empty():
+			var wood: int = kitchen.amount(B.Good.TIMBER)
+			wood += claims.inbound.get(Vector2i(kitchen.id, B.Good.TIMBER), 0)
+			kept += maxi(0, B.KEPT_FIREWOOD - wood)
+	return kept
+
+
+## Timber for a building site, from the handiest lumber camp that has some. The
+## kitchens come first.
 func _find_timber_for(settler: Settler, claims: Claims, site: Building) -> bool:
 	# Leave room for what the trees still standing on the site will give.
 	var expected: int = claims.inbound.get(Vector2i(site.id, B.Good.TIMBER), 0)
-	expected += trees_on(site) * B.TIMBER_PER_TREE
+	expected += timber_on(site)
 	if site.timber_missing() - expected <= 0:
 		return false
+	var spare := total_stored(B.Good.TIMBER) - _timber_kept(claims)
+	for key in claims.stock:
+		spare -= claims.stock[key] if key.y == B.Good.TIMBER else 0
+	var camp := _handiest_timber(settler, claims, site)
+	if camp == null or spare <= 0:
+		return false
+	return _start_haul(settler, B.Good.TIMBER, 1, camp.cell, camp.id, site.id)
+
+
+## The lumber camp with timber to spare that is the shortest walk for someone
+## taking it to a building, or null.
+func _handiest_timber(settler: Settler, claims: Claims, to: Building) -> Building:
 	var best: Building = null
 	var best_score := INF
 	for camp in buildings:
@@ -1178,30 +1350,24 @@ func _find_timber_for(settler: Settler, claims: Claims, site: Building) -> bool:
 		if not camp.keeps(B.Good.TIMBER) or camp.amount(B.Good.TIMBER) <= claimed:
 			continue
 		var score := WorldMap.distance(settler.cell(), camp.cell)
-		score += WorldMap.distance(camp.cell, site.cell)
+		score += WorldMap.distance(camp.cell, to.cell)
 		if score < best_score:
 			best = camp
 			best_score = score
-	if best == null:
+	return best
+
+
+## Takes barrels from the landing place to the closest storehouse with room. Once
+## there are none left that someone isn't already seeing to, they are done.
+func _find_moving_work(settler: Settler, claims: Claims, from: Building) -> bool:
+	var count := from.amount(B.Good.FOOD)
+	count -= claims.stock.get(Vector2i(from.id, B.Good.FOOD), 0)
+	var store := _closest_storehouse(from, claims, 1)
+	if count <= 0 or store == null:
+		_send_home(settler)
 		return false
-	return _start_haul(settler, B.Good.TIMBER, 1, best.cell, best.id, site.id)
-
-
-## Whoever built a storehouse fills it from the beach. Once there is nothing
-## left to bring, or no room for it, they are done.
-func _find_food_for(settler: Settler, claims: Claims, site: Building) -> bool:
-	var room := site.food_room()
-	room -= claims.inbound.get(Vector2i(site.id, B.Good.FOOD), 0)
-	for source in buildings:
-		if source.kind != Defs.LANDING:
-			continue
-		var claimed: int = claims.stock.get(Vector2i(source.id, B.Good.FOOD), 0)
-		var count := mini(source.amount(B.Good.FOOD) - claimed, room)
-		if count > 0:
-			return _start_haul(settler, B.Good.FOOD, count, source.cell, source.id, site.id)
-	site.stocking = false
-	_release(site)
-	return false
+	var room := store.food_room() - int(claims.inbound.get(Vector2i(store.id, B.Good.FOOD), 0))
+	return _start_haul(settler, B.Good.FOOD, mini(count, room), from.cell, from.id, store.id)
 
 
 ## Sends someone to fetch up to `count`, or as much as one person can carry.
@@ -1268,15 +1434,25 @@ func _cell_beside_building(settler: Settler, id: int) -> Vector2i:
 	return best
 
 
+## Cuts away at a tree. Each load that comes off it is carried in before cutting
+## the next, and the tree falls with the last. A tree on a building site falls
+## sooner.
 func _chop(settler: Settler) -> void:
-	var cuts: int = map.cuts.get(settler.target, 0) + settler.chop_rate()
-	map.cuts[settler.target] = cuts
-	if cuts < B.CHOP_TICKS:
-		return
-	map.fell_tree(settler.target)
-	_add_pile(settler.target, B.Good.TIMBER, B.TIMBER_PER_TREE)
-	trees_felled += 1
 	var site := building_at(settler.target)
+	var worth := B.TIMBER_PER_TREE if site == null else B.TIMBER_FROM_CLEARING
+	var before: int = map.cuts.get(settler.target, 0)
+	var cuts := before + settler.chop_rate()
+	map.cuts[settler.target] = cuts
+	var loads := cuts / B.CUT_TICKS - before / B.CUT_TICKS
+	var falls := cuts >= worth * B.CUT_TICKS
+	if loads == 0 and not falls:
+		return
+	if falls:
+		map.fell_tree(settler.target)
+		trees_felled += 1
+	if loads > 0:
+		_add_pile(settler.target, B.Good.TIMBER, loads)
+		loads_cut += loads
 	if site != null:
 		_use_timber_on_site(site)
 	settler.clear_task()
@@ -1318,11 +1494,14 @@ func _finish(site: Building) -> void:
 	for settler in settlers:
 		if settler.task == Settler.Task.BUILD and settler.to_id == site.id:
 			settler.clear_task()
+	if site.job() == Defs.Job.COOK:
+		site.add(B.Good.TIMBER, B.START_FIREWOOD)
 	if site.job() == Defs.Job.NONE:
-		if site.keeps(B.Good.FOOD):
-			site.stocking = true  # Its builders see to this before they go.
-		else:
-			_release(site)
+		_release(site)
+	if site.kind == Defs.STOREHOUSE:
+		_tell({
+			"kind": "storehouse", "name": site.title(), "barrels": buildings[0].amount(B.Good.FOOD),
+		})
 	_move_piles_off(site)
 
 	var beside := map.cells_beside(site.rect())
@@ -1498,9 +1677,11 @@ func to_dict() -> Dictionary:
 		"tick_count": tick_count,
 		"axes": axes,
 		"trees_felled": trees_felled,
+		"loads_cut": loads_cut,
 		"barrels_caught": barrels_caught,
 		"barrels_cooked": barrels_cooked,
 		"barrels_spoiled": barrels_spoiled,
+		"loads_burned": loads_burned,
 		"last_bell": last_bell,
 		"bell_every": bell_every,
 		"dinner_fed": dinner_fed,
@@ -1535,9 +1716,11 @@ func from_dict(data: Dictionary) -> void:
 	tick_count = int(data["tick_count"])
 	axes = int(data["axes"])
 	trees_felled = int(data["trees_felled"])
+	loads_cut = int(data["loads_cut"])
 	barrels_caught = int(data["barrels_caught"])
 	barrels_cooked = int(data["barrels_cooked"])
 	barrels_spoiled = int(data["barrels_spoiled"])
+	loads_burned = int(data["loads_burned"])
 	last_bell = int(data["last_bell"])
 	bell_every = int(data["bell_every"])
 	dinner_fed = int(data["dinner_fed"])
