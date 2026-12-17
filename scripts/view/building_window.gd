@@ -40,7 +40,6 @@ var _status: Label
 var _progress: ProgressBar
 var _requirements: VBoxContainer
 var _needs: RowGrid
-var _shortage: Label
 var _drawback: Label
 var _rows: RowGrid
 var _marking: HBoxContainer
@@ -135,8 +134,6 @@ func _show_plan_state() -> void:
 	_stop.visible = false
 	_free.visible = false
 	_needs.show_rows(_needs_rows())
-	_shortage.text = _shortage_text()
-	_shortage.visible = _shortage.text != ""
 	_drawback.text = _drawback_text()
 	_drawback.visible = _drawback.text != ""
 	_rows.show_rows(_choice_rows())
@@ -161,13 +158,13 @@ func _about_text() -> String:
 				def["workers_max"], Widgets.barrels(_weekly_catch(def["workers_max"])), _steady_fishers()
 			]
 		Defs.TRADING_POST:
-			return "Your neighbors come here every couple of weeks to trade corn for copper and axes. Whoever works here carries the corn in."
+			return "Your neighbors come here every couple of weeks to trade corn for copper and axes. Once you have bought some, you can plant corn fields."
 		Defs.FIELD:
 			return "Corn is planted by %s, hoed all summer, and picked after %d days. A well hoed field gives about %s, more in a wet summer and less in a dry one." % [
 				Calendar.day_text(B.PLANT_BY), B.GROW_DAYS, Widgets.barrels(B.FIELD_HARVEST)
 			]
 		Defs.STOREHOUSE:
-			return "Room for %d barrels of provisions." % def["food_capacity"]
+			return "Room for %d barrels of provisions, which spoil fast on the beach and slowly in here." % def["food_capacity"]
 		Defs.COTTAGE:
 			return "A home for %d people." % def["homes"]
 	return ""
@@ -184,9 +181,9 @@ func _needs_rows() -> Array[Dictionary]:
 	var lumber: int = def["timber"]
 	if lumber > 0:
 		rows.append({
-			"mark": "tick" if _lumber_short() == 0 else "dot", "heading": "Lumber",
-			"text": "%d loads" % lumber,
-			"side": "%d in store" % _sim.total_stored(B.Good.TIMBER),
+			"mark": "tick" if _sim.lumber_problem(_building.kind) == "" else "cross",
+			"heading": "Lumber", "text": "%d loads" % lumber,
+			"side": "%d to spare" % maxi(0, _sim.lumber_to_spare()),
 		})
 
 	if _building.is_field():
@@ -282,25 +279,6 @@ func _weekly_catch(count: int) -> float:
 	return count * 7.0 * B.TICKS_PER_DAY / B.FISH_TICKS
 
 
-## Loads that still have to be cut, after what is stored.
-func _lumber_short() -> int:
-	var lumber: int = _building.def()["timber"]
-	return maxi(0, lumber - _sim.total_stored(B.Good.TIMBER))
-
-
-## Being short of lumber doesn't stop anyone starting, so this says what happens.
-func _shortage_text() -> String:
-	var short := _lumber_short()
-	if short == 0:
-		return ""
-	if not _sim.has_lumber_camp():
-		return "You can start now, but work waits until a lumber camp brings some lumber in."
-	var more := Widgets.trees(ceili(short / float(B.TIMBER_PER_TREE)))
-	if _sim.total_stored(B.Good.TIMBER) == 0:
-		return "You can start now. Work begins when the first lumber comes in, and takes about %s to finish." % more
-	return "There's enough lumber to start. Finishing takes %d more loads, or about %s." % [short, more]
-
-
 ## How food keeps here against a storehouse on dry ground.
 func _times_as_fast() -> String:
 	var times := _sim.spoil_rate(_building) / float(B.SPOIL_STORED)
@@ -335,8 +313,8 @@ func _cost_text() -> String:
 		text = "%s and %s will stay here until you free them" % [Widgets.people(count), axes]
 	elif _building.is_field():
 		text = "%s will stay here until the harvest is in" % Widgets.people(count)
-	elif _lumber_short() > 0:
-		text += ", plus getting the lumber"
+	elif int(_building.def()["timber"]) > 0:
+		text += ", plus carrying the lumber"
 	return text + ". That leaves %d idle." % (_sim.idle_count() - count)
 
 
@@ -375,7 +353,7 @@ func _site_rows() -> Array[Dictionary]:
 	if days >= 0:
 		var left := Widgets.sentence(Widgets.about(days))
 		if _building.timber_missing() > 0:
-			left += ", plus getting the lumber"
+			left += ", plus carrying the lumber"
 		rows.append({"heading": "Time left", "text": left})
 	return rows
 
@@ -387,8 +365,9 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append(_moving_row())
 	elif _building.takes_workers():
 		rows.append(_workers_row())
-	if _building.keeps(B.Good.TIMBER):
+	if _building.kind == Defs.LUMBER_CAMP:
 		rows.append(_trees_row(_sim.marked_count(_building.id), "None left to cut", "%d to cut"))
+	if _building.kind == Defs.LUMBER_CAMP or _building.amount(B.Good.TIMBER) > 0 and _building.keeps(B.Good.TIMBER):
 		rows.append({"heading": "Lumber", "text": "%d loads" % _building.amount(B.Good.TIMBER)})
 	if _building.job() == Defs.Job.TRADE:
 		rows.append_array(_trading_rows())
@@ -603,9 +582,6 @@ func _make_overview() -> void:
 	_requirements.add_child(Widgets.section("Requirements"))
 	_needs = RowGrid.new()
 	_requirements.add_child(_needs)
-	_shortage = _paragraph()
-	Widgets.tint(_shortage, Widgets.INK_FADED)
-	_requirements.add_child(_shortage)
 	_drawback = _paragraph()
 	Widgets.tint(_drawback, Widgets.AMBER)
 	_requirements.add_child(_drawback)

@@ -210,12 +210,17 @@ func _show_buildings(sim: Colony) -> void:
 		Art.apply(_buildings[building.id], _building_art(sim, building))
 		if building.is_field():
 			_show_corn(building)
-		if building.timber_unused() > 0:
+		var lumber := building.timber_unused()
+		if building.kind == Defs.LANDING:
+			lumber = building.amount(B.Good.TIMBER)
+		if lumber > 0:
 			with_timber[building.id] = true
 			if not _site_timber.has(building.id):
 				var front := Vector2(building.rect().end) - Vector2(1.2, 1.2)
+				if building.kind == Defs.LANDING:  # Beside the tent, clear of the barrels.
+					front = Vector2(building.rect().position.x + 0.3, building.rect().end.y)
 				_site_timber[building.id] = _add_sprite({}, _iso.to_world(front))
-			Art.apply(_site_timber[building.id], _art.pile(B.Good.TIMBER, building.timber_unused()))
+			Art.apply(_site_timber[building.id], _art.pile(B.Good.TIMBER, lumber))
 		if sim.needs_people(building):
 			needy[building.id] = true
 			_show_badge(_badges, building, _art.needs_people())

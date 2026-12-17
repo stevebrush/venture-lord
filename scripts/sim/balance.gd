@@ -14,6 +14,9 @@ const START_DAY := 1
 ## Starting party and stores.
 const START_SETTLERS := 100
 const START_FOOD := 180  ## Barrels.
+## Loads, from the ship. Enough for a lumber camp and a cook fire, and then a
+## choice of what comes next.
+const START_LUMBER := 30
 const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
 const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
@@ -36,7 +39,7 @@ const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 1, Good.FOOD: 3, Good.CORN: 3}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3}
 
 ## What people can eat, in the order cooks use it. Corn is kept for last.
 const FOODS: Array[Good] = [Good.FOOD, Good.CORN]
@@ -85,7 +88,7 @@ const FISH_TICKS := 8 * TICKS_PER_DAY  ## For a barrel.
 const BARRELS_PER_LOAD := 2  ## Cooked over each load of timber.
 const START_FIREWOOD := 3
 const MOST_FIREWOOD := 6
-const KEPT_FIREWOOD := 4  ## Builders leave timber alone until each kitchen has this.
+const LOW_FIREWOOD := 4  ## With less than this, cooks see to it before anything else.
 
 ## Fishing spots along the shore. Fish are counted in thousandths of a barrel.
 ## They breed fastest when a spot is half full, giving FISH_A_WEEK, and only

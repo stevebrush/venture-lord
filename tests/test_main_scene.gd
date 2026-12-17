@@ -3,6 +3,7 @@ extends "res://tests/test_case.gd"
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
@@ -11,6 +12,12 @@ const OverlayView := preload("res://scripts/view/overlay_view.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 var _main: Main
+
+
+## Lets a test build whatever it likes, with plenty to pay for it.
+func _stock_up(sim: Colony) -> void:
+	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 200})
 
 
 func test_playing_with_mouse_and_keyboard() -> void:
@@ -33,9 +40,9 @@ func test_the_dev_panel_and_the_rain() -> void:
 	check(not panel.visible, "the button didn't close the dev panel")
 	await _click(_button("Dev"))
 
-	# Stores go up and down, and only where there is somewhere to keep them.
+	# Stores go up and down.
 	await _click(_button("+10"))
-	check_eq(sim.total_stored(B.Good.TIMBER), 0, "lumber with no camp")
+	check_eq(sim.lumber_to_spare(), B.START_LUMBER + 10, "lumber after adding some")
 	await _click(_button("+50"))
 	await _click(_button("+5"))
 	check_eq(sim.total_stored(B.Good.FOOD), B.START_FOOD + 50, "food after adding some")
@@ -66,7 +73,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 			check(_button_named("This building").disabled, "it can't be finished twice")
 			for i in 3:
 				await _click(_button("+10"))
-			check_eq(sim.total_stored(B.Good.TIMBER), 30, "lumber after adding some")
+			check_eq(sim.lumber_to_spare(), 60, "lumber after paying for a camp and adding some")
 	var store: Building = sim.buildings.back()
 	await _click(_button("Always dry"))
 	await _click(_button("10 days"))
@@ -108,6 +115,71 @@ func test_the_dev_panel_and_the_rain() -> void:
 	await _frames(2)
 
 
+func test_building_unlocks_a_step_at_a_time() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var buttons := _main._hud._build_buttons
+	var told := func(kind: String) -> String: return buttons[kind].text.get_slice("\n", 1)
+	check(_main._hud._stores.text.begins_with("Lumber 30 "), "the top bar says '%s'" % _main._hud._stores.text)
+	var open := {Defs.LUMBER_CAMP: "10 lumber", Defs.COOK_FIRE: "5 lumber"}
+	for kind in buttons:
+		check_eq(buttons[kind].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
+		if open.has(kind):
+			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
+	check_eq(told.call(Defs.STOREHOUSE), "needs a camp", "what the storehouse waits for")
+	check_eq(told.call(Defs.FIELD), "buy corn first", "what the field waits for")
+	check(not buttons[Defs.COTTAGE].visible, "cottages are offered")
+	await _click(_button("Storehouse", true))
+	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
+
+	# A camp opens up the next three, one of which it can't pay for.
+	await _plan_at(Defs.LUMBER_CAMP)
+	_main._choose_trees(Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(12, 12)))
+	await _click(_button("Choose workers"))
+	await _click(_button("Use 5 people"))
+	await _click(_button("Start building"))
+	await _frames(2)
+	check(_main._hud._stores.text.begins_with("Lumber 20 "), "the top bar says '%s'" % _main._hud._stores.text)
+	check(buttons[Defs.STOREHOUSE].disabled, "unlocked before the camp was finished")
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	await _frames(2)
+	for kind: String in [Defs.FISHING_STAGE, Defs.STOREHOUSE, Defs.TRADING_POST]:
+		check(not buttons[kind].disabled, "a %s is still locked" % kind)
+	check(_main._hud._news_text.text.contains("Now you can build"), "the news is '%s'" % _main._hud._news_text.text)
+	await _plan_at(Defs.STOREHOUSE)
+	await _click(_button("Choose workers"))
+	await _click(_button("Use 15 people"))
+	var window := _main._hud.window
+	check_eq(window._problem.text, "You need 40 lumber, and have 20.", "what the window says")
+	check(_button_named("Start building").disabled, "it can be started without paying")
+	await _click(_button("Cancel"))
+	await _plan_at(Defs.TRADING_POST)
+	await _click(_button("Choose workers"))
+	await _click(_button("Use 4 people"))
+	await _click(_button("Start building"))
+	await _frames(2)
+	check(_main._hud._stores.text.begins_with("Lumber 0 "), "the top bar says '%s'" % _main._hud._stores.text)
+
+	# Corn from the neighbors opens up fields.
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	sim.apply_command({"type": "dev_visit"})
+	_main.skip_days(20)
+	await _frames(2)
+	check(buttons[Defs.FIELD].disabled, "fields opened up before any corn was bought")
+	await _click(_middle(_main._hud.trade._copper_row["more"]))
+	await _click(_button("Trade"))
+	await _frames(2)
+	check(not buttons[Defs.FIELD].disabled, "fields are still locked")
+	check_eq(told.call(Defs.FIELD), "2 seed corn", "the price of a field")
+	check(_main._hud._news_text.text.contains("corn fields"), "the news is '%s'" % _main._hud._news_text.text)
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_outlines_show_where_food_would_spoil() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -115,6 +187,7 @@ func test_outlines_show_where_food_would_spoil() -> void:
 	await _frames(3)
 	_main._camera.set_process(false)
 	var sim := _main.sim
+	_stock_up(sim)
 	var dry := Vector2i(-1, -1)
 	var damp := Vector2i(-1, -1)
 	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(20, 20), Vector2i(20, 40))):
@@ -134,11 +207,9 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		await _frames(2)
 		check_eq(_main._selection._color, expected, "outline of the plan at %s" % spot)
 		check_eq(_main._hud.window._drawback.visible, spot == damp, "the warning about marsh")
-		# Having no lumber is no reason not to start, and shouldn't look like one.
-		check(_main._hud.window._shortage.text.begins_with("You can start now"), "what it says about lumber")
 		await _click(_button("Choose workers"))
 		await _click(_button("Use 15 people"))
-		check(not _button_named("Start building").disabled, "it can't be started without lumber")
+		check(not _button_named("Start building").disabled, "it can't be started with everything chosen")
 		await _click(_button("Cancel"))
 	_main.queue_free()
 	await _frames(2)
@@ -151,6 +222,7 @@ func test_trading_with_the_neighbors() -> void:
 	await _frames(3)
 	_main._camera.set_process(false)
 	var sim := _main.sim
+	_stock_up(sim)
 	var bar := _main._hud._tools
 	check(bar.get_global_rect().end.x <= root.get_visible_rect().end.x, "the toolbar runs off the screen")
 	await _plan_at(Defs.TRADING_POST)
@@ -232,6 +304,7 @@ func test_growing_corn() -> void:
 	await _frames(3)
 	_main._camera.set_process(false)
 	var sim := _main.sim
+	_stock_up(sim)
 	sim.apply_command({"type": "dev_needs", "on": false})
 	var window := _main._hud.window
 	await _plan_at(Defs.FIELD)
@@ -295,6 +368,7 @@ func test_fishing_spots() -> void:
 	await _frames(3)
 	_main._camera.set_process(false)
 	var sim := _main.sim
+	_stock_up(sim)
 	var objects := _main._objects
 	check_eq(objects._ripples.size(), sim.map.fish.size(), "spots with ripples")
 	var spot: Vector2i = sim.map.fish.keys()[0]
@@ -445,6 +519,7 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	await _frames(3)
 	_main._camera.set_process(false)
 	var sim := _main.sim
+	_stock_up(sim)
 	var beach := sim.buildings[0]
 	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(3, 0))
 	await _frames(2)
@@ -531,6 +606,7 @@ func _play(map_seed: int) -> void:
 	# With no real mouse, it seems to sit in the corner and scroll the map.
 	_main._camera.set_process(false)
 	var sim := _main.sim
+	_stock_up(sim)
 
 	# The game opens paused, and Space starts the clock.
 	check_eq(sim.tick_count, 0, "ticks while paused")

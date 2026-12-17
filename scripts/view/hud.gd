@@ -131,21 +131,40 @@ func show_state(sim: Colony) -> void:
 	elif sim.weather.rain_coming():
 		now = "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
-	var lying := sim.total_on_ground(B.Good.TIMBER) + sim.total_carried(B.Good.TIMBER)
 	var beach := sim.buildings[0].food()
-	_stores.text = "Lumber %d%s    Provisions %d, %s%s    Axes %d free    Settlers %d" % [
-		sim.total_stored(B.Good.TIMBER),
-		" (+%d to fetch)" % lying if lying > 0 else "",
+	_stores.text = "Lumber %d    Provisions %d, %s%s    Axes %d free    Settlers %d" % [
+		maxi(0, sim.lumber_to_spare()),
 		sim.total_food(),
 		Widgets.days(int(sim.days_of_food())),
 		" (%d on the beach)" % beach if beach > 0 else "",
 		sim.axes_free(),
 		sim.settlers.size(),
 	]
+	_show_prices(sim)
 	_show_work(sim)
 	_show_bell(sim)
 	_show_news(sim)
 	window.refresh(_tool == Tool.MARK)
+
+
+## Shows what can be built. What can't yet says why, and what costs more than the
+## colony has is faded, though the player can still look at what it takes.
+func _show_prices(sim: Colony) -> void:
+	for kind: String in _build_buttons:
+		var def: Dictionary = Defs.DEFS[kind]
+		var button := _build_buttons[kind]
+		var unlock := sim.waits_for(kind)
+		var waits := Widgets.waits_for(unlock)
+		var cost := "%d lumber" % def["timber"]
+		if kind == Defs.FIELD:
+			cost = "%d seed corn" % B.SEED
+		button.visible = unlock != Defs.Unlock.LATER
+		button.disabled = waits[0] != ""
+		button.text = "%s\n%s" % [def["name"], waits[0] if button.disabled else cost]
+		button.tooltip_text = waits[1] if button.disabled else "Takes %s" % (
+			Widgets.people_range(def["workers_min"], def["workers_max"])
+		)
+		Widgets.tint(button, Widgets.INK if sim.lumber_problem(kind) == "" else Widgets.INK_FADED)
 
 
 ## Tells the player whether ringing now would feed everyone.
@@ -199,6 +218,11 @@ func _show_news(sim: Colony) -> void:
 			if post != null and sim.workers_at(post.id).is_empty():
 				line += " Send someone there to carry it in."
 			lines.append(line)
+		elif item["kind"] == "unlocked":
+			var what := "The lumber camp is ready. Now you can build a fishing stage, a storehouse or a trading post."
+			if item["by"] == Defs.Unlock.CORN:
+				what = "You have corn of your own. Now you can dig corn fields and plant it."
+			lines.append(what)
 		elif FIELD_NEWS.has(item["kind"]):
 			lines.append(_field_news(item))
 			bad = bad or FIELD_NEWS[item["kind"]]
@@ -420,14 +444,7 @@ func _make_tools(root: Control) -> void:
 	row.add_child(_look)
 	row.add_child(VSeparator.new())
 	for kind in Defs.CAN_BUILD:
-		var def: Dictionary = Defs.DEFS[kind]
-		var cost := "%d lumber" % def["timber"] if int(def["timber"]) > 0 else "no lumber"
-		if kind == Defs.LUMBER_CAMP:
-			cost = "an axe each"
-		elif kind == Defs.FIELD:
-			cost = "%d seed corn" % B.SEED
-		var button := Widgets.button("%s\n%s" % [def["name"], cost], true)
-		button.tooltip_text = "Takes %s" % Widgets.people_range(def["workers_min"], def["workers_max"])
+		var button := Widgets.button("", true)  # See _show_prices().
 		button.add_theme_font_size_override("font_size", 12)
 		button.pressed.connect(func() -> void: building_chosen.emit(kind))
 		row.add_child(button)

@@ -5,6 +5,9 @@ extends RefCounted
 ## knows how the game is drawn. The view reads this state and changes it only
 ## through apply_command().
 ##
+## A building is paid for when it is started: the lumber it costs is set aside, and
+## nobody else can use it. What can be built grows with what the colony has done.
+##
 ## People are sent to a building site and stay until its work is done. They do
 ## everything it needs themselves, carrying included. People at a lumber camp,
 ## a kitchen or a fishing stage stay until they are sent somewhere else. Whoever
@@ -72,6 +75,7 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "dinner" with how many were "fed" and "missed"
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "corn"
+##   "unlocked", more to build, and "by" what (Defs.Unlock)
 ##   "trader_away" for a while, with a "name"
 ##   "plant", "plant_soon" and "plant_late": it is time to, nearly too late to or
 ##       too late to plant, with how many "fields" haven't been
@@ -82,6 +86,7 @@ var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
 ## For testing: nobody gets hungry and nothing spoils.
 var needs_off := false
+var unlock_all := false  ## For testing: everything can be built from the start.
 var keeps_seed := true  ## Cooks leave enough corn to plant the fields with.
 ## Goes up whenever trees, marks, piles or buildings change, so a view can tell
 ## when it needs to look again.
@@ -106,6 +111,7 @@ func setup(seed_value: int) -> void:
 	var landing := _add_building(Defs.LANDING, map.landing)
 	landing.done = true
 	landing.add(B.Good.FOOD, B.START_FOOD)
+	landing.add(B.Good.TIMBER, B.START_LUMBER)
 	map.block(landing.rect())
 
 	var spots := _cells_around(landing.rect(), 45)
@@ -611,12 +617,62 @@ func spoil_rate(building: Building) -> int:
 	return B.SPOIL_OPEN * (2 if weather.raining else 1)
 
 
-## Timber can't be brought in until there is somewhere to bring it.
 func has_lumber_camp() -> bool:
+	return buildings.any(func(each: Building) -> bool:
+		return each.done and each.kind == Defs.LUMBER_CAMP
+	)
+
+
+## Loads of timber that aren't set aside for a building already started. Logs
+## still lying about count, since people go and get them if they have to.
+func lumber_to_spare() -> int:
+	var spare := total_stored(B.Good.TIMBER) + total_on_ground(B.Good.TIMBER)
+	for site in buildings:
+		if not site.done:
+			spare -= site.timber_missing()
+	for settler in settlers:
+		if settler.task != Settler.Task.HAUL or settler.good != B.Good.TIMBER:
+			continue
+		var to := building_by_id(settler.to_id)
+		if settler.carrying != B.Good.NONE:
+			# On its way into a store, or to a site that was going to need it.
+			spare += settler.load if to.keeps(B.Good.TIMBER) or not to.done else 0
+		elif to.done and not to.keeps(B.Good.TIMBER):
+			spare -= settler.load  # Firewood that cooks are on their way for.
+	return spare
+
+
+## Timber that has to be kept for the first lumber camp. Without one there would
+## never be any more.
+func _kept_for_first_camp() -> int:
 	for building in buildings:
-		if building.keeps(B.Good.TIMBER):
-			return true
-	return false
+		if building.kind == Defs.LUMBER_CAMP:
+			return 0
+	return Defs.DEFS[Defs.LUMBER_CAMP]["timber"]
+
+
+## Why the colony can't pay for a kind of building, or "" if it can.
+func lumber_problem(kind: String) -> String:
+	var cost: int = Defs.DEFS[kind]["timber"]
+	var spare := maxi(0, lumber_to_spare())
+	if spare < cost:
+		return "You need %d lumber, and have %d." % [cost, spare]
+	if kind != Defs.LUMBER_CAMP and cost > 0 and spare - cost < _kept_for_first_camp():
+		return "Keep %d lumber back for your first lumber camp." % _kept_for_first_camp()
+	return ""
+
+
+## What has to happen before a kind of building can be started, or NONE if
+## nothing does any more.
+func waits_for(kind: String) -> Defs.Unlock:
+	var unlock: Defs.Unlock = Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE)
+	if unlock_all:
+		return Defs.Unlock.NONE
+	if unlock == Defs.Unlock.CAMP and has_lumber_camp():
+		return Defs.Unlock.NONE
+	if unlock == Defs.Unlock.CORN and corn_bought > 0:
+		return Defs.Unlock.NONE
+	return unlock
 
 
 ## How many people the finished cottages can house.
@@ -732,7 +788,9 @@ func workers_problem(building: Building, workers: Array[int]) -> String:
 ## Why a planned building can't be started with these people and, for a lumber
 ## camp, these trees. Returns "" if it can. Doesn't check the ground it is on.
 func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) -> String:
-	var problem := workers_problem(plan, workers)
+	var problem := lumber_problem(plan.kind)
+	if problem == "":
+		problem = workers_problem(plan, workers)
 	if problem == "" and plan.is_field() and corn_to_spare() < B.SEED:
 		problem = "You need %d barrels of corn to plant." % B.SEED
 	if problem != "" or plan.kind != Defs.LUMBER_CAMP:
@@ -771,6 +829,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "dev_copper", "count": int}  the same
 ##   {"type": "dev_visit"}  the neighbors come to trade now
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
+##   {"type": "dev_unlock", "on": bool}  everything that can be built
 ##   {"type": "dev_ripen"}  every field that has been sown
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
@@ -848,6 +907,9 @@ func apply_command(command: Dictionary) -> String:
 			for spot in map.fish:
 				map.fish[spot] = B.MOST_FISH * int(command["percent"]) / 100
 			return ""
+		"dev_unlock":
+			unlock_all = command["on"]
+			return ""
 		"dev_ripen":
 			return _dev_ripen()
 		"dev_needs":
@@ -860,6 +922,8 @@ func _place_building(
 	kind: String, cell: Vector2i, workers: Array[int], trees: Array[Vector2i]
 ) -> String:
 	var problem := placement_problem(kind, cell)
+	if problem == "" and waits_for(kind) != Defs.Unlock.NONE:
+		problem = "That can't be built yet."
 	if problem == "":
 		problem = start_problem(plan_building(kind, cell), workers, trees)
 	if problem != "":
@@ -963,8 +1027,6 @@ func _dev_stock(good: B.Good, count: int) -> String:
 		count += taken
 		if count == 0:
 			return ""
-	if count > 0:
-		return "Finish a lumber camp first, to have somewhere to put it."
 	return ""
 
 
@@ -978,6 +1040,7 @@ func _dev_finish(id: int) -> String:
 		for settler in settlers:  # They may be bringing timber it no longer needs.
 			if settler.to_id == site.id and settler.task == Settler.Task.HAUL:
 				_give_up(settler)
+		_dev_stock(B.Good.TIMBER, -site.timber_missing())  # What was set aside for it.
 		site.delivered = int(site.def()["timber"])
 		site.work = int(site.def()["work"])
 		_finish(site)
@@ -1056,8 +1119,11 @@ func _trade(barrels: int, for_axes: int, gift: bool) -> String:
 		neighbors.regard = mini(100, neighbors.regard + B.REGARD_GIFT)
 	neighbors.pleased = true
 	if bought > 0:
+		var first := corn_bought == 0
 		trading_post().add(B.Good.CORN, bought)
 		corn_bought += bought
+		if first and not unlock_all:
+			_tell({"kind": "unlocked", "by": Defs.Unlock.CORN})
 		_tell({"kind": "traded", "corn": bought})
 	return _end_visit()
 
@@ -1405,7 +1471,7 @@ func _find_kitchen_work(settler: Settler, claims: Claims, kitchen: Building) -> 
 	var room := kitchen.food_room() - coming
 	var wood: int = kitchen.amount(B.Good.TIMBER)
 	wood += claims.inbound.get(Vector2i(kitchen.id, B.Good.TIMBER), 0)
-	if wood < B.KEPT_FIREWOOD and _fetch_wood(settler, claims, kitchen):
+	if wood < B.LOW_FIREWOOD and _fetch_wood(settler, claims, kitchen):
 		return true
 	if room >= load_size and raw + coming < load_size * 2:
 		if _fetch_food(settler, claims, kitchen, room):
@@ -1426,12 +1492,10 @@ func _can_cook(kitchen: Building) -> bool:
 	)
 
 
-## Firewood for a kitchen, from the handiest lumber camp that has some.
+## Firewood for a kitchen, if there is any that isn't set aside for building.
 func _fetch_wood(settler: Settler, claims: Claims, kitchen: Building) -> bool:
-	var camp := _handiest_timber(settler, claims, kitchen)
-	if camp == null:
-		return false
-	return _start_haul(settler, B.Good.TIMBER, 1, camp.cell, camp.id, kitchen.id)
+	var spare := lumber_to_spare() - _kept_for_first_camp()
+	return spare > 0 and _fetch_timber(settler, claims, kitchen, mini(spare, B.LOAD[B.Good.TIMBER]))
 
 
 ## Barrels of anything to eat that people are bringing to a building.
@@ -1769,53 +1833,48 @@ func _nearest_pile(settler: Settler, claims: Claims, good: int) -> Vector2i:
 func _nearest_camp(from: Vector2i) -> Building:
 	var best: Building = null
 	for camp in buildings:
-		if camp.keeps(B.Good.TIMBER):
+		if camp.done and camp.kind == Defs.LUMBER_CAMP:
 			if best == null or WorldMap.distance(from, camp.cell) < WorldMap.distance(from, best.cell):
 				best = camp
 	return best
 
 
-## Timber that has to stay at the camps, because kitchens are low on firewood.
-func _timber_kept(claims: Claims) -> int:
-	var kept := 0
-	for kitchen in buildings:
-		if kitchen.job() == Defs.Job.COOK and not workers_at(kitchen.id).is_empty():
-			var wood: int = kitchen.amount(B.Good.TIMBER)
-			wood += claims.inbound.get(Vector2i(kitchen.id, B.Good.TIMBER), 0)
-			kept += maxi(0, B.KEPT_FIREWOOD - wood)
-	return kept
-
-
-## Timber for a building site, from the handiest lumber camp that has some. The
-## kitchens come first.
+## Timber for a building site, out of what was set aside for it.
 func _find_timber_for(settler: Settler, claims: Claims, site: Building) -> bool:
 	var expected: int = claims.inbound.get(Vector2i(site.id, B.Good.TIMBER), 0)
-	if site.timber_missing() - expected <= 0:
-		return false
-	var spare := total_stored(B.Good.TIMBER) - _timber_kept(claims)
-	for key in claims.stock:
-		spare -= claims.stock[key] if key.y == B.Good.TIMBER else 0
-	var camp := _handiest_timber(settler, claims, site)
-	if camp == null or spare <= 0:
-		return false
-	return _start_haul(settler, B.Good.TIMBER, 1, camp.cell, camp.id, site.id)
+	var wanted := site.timber_missing() - expected
+	return wanted > 0 and _fetch_timber(settler, claims, site, wanted)
 
 
-## The lumber camp with timber to spare that is the shortest walk for someone
-## taking it to a building, or null.
-func _handiest_timber(settler: Settler, claims: Claims, to: Building) -> Building:
+## Brings up to `wanted` loads from the store that is the shortest walk, or from
+## where they lie if none has any.
+func _fetch_timber(settler: Settler, claims: Claims, to: Building, wanted: int) -> bool:
 	var best: Building = null
 	var best_score := INF
-	for camp in buildings:
-		var claimed: int = claims.stock.get(Vector2i(camp.id, B.Good.TIMBER), 0)
-		if not camp.keeps(B.Good.TIMBER) or camp.amount(B.Good.TIMBER) <= claimed:
+	var best_count := 0
+	for store in buildings:
+		var claimed: int = claims.stock.get(Vector2i(store.id, B.Good.TIMBER), 0)
+		var count := store.amount(B.Good.TIMBER) - claimed
+		if not store.keeps(B.Good.TIMBER) or count <= 0:
 			continue
-		var score := WorldMap.distance(settler.cell(), camp.cell)
-		score += WorldMap.distance(camp.cell, to.cell)
+		var score := WorldMap.distance(settler.cell(), store.cell)
+		score += WorldMap.distance(store.cell, to.cell)
 		if score < best_score:
-			best = camp
+			best = store
 			best_score = score
-	return best
+			best_count = count
+	if best != null:
+		return _start_haul(
+			settler, B.Good.TIMBER, mini(wanted, best_count), best.cell, best.id, to.id
+		)
+	var pile := _nearest_pile(settler, claims, B.Good.TIMBER)
+	if pile == NOWHERE:
+		return false
+	var key := Vector3i(pile.x, pile.y, B.Good.TIMBER)
+	var lying := piles[key] - int(claims.piles.get(key, 0))
+	return _start_haul(
+		settler, B.Good.TIMBER, mini(wanted, lying), pile, Settler.FROM_GROUND, to.id
+	)
 
 
 ## Takes barrels from the landing place to the closest storehouse with room. Once
@@ -1952,6 +2011,8 @@ func _build(settler: Settler) -> void:
 
 
 func _finish(site: Building) -> void:
+	if site.kind == Defs.LUMBER_CAMP and not has_lumber_camp() and not unlock_all:
+		_tell({"kind": "unlocked", "by": Defs.Unlock.CAMP})
 	site.done = true
 	if not site.is_open():
 		map.block(site.rect())
@@ -2178,6 +2239,7 @@ func to_dict() -> Dictionary:
 		"corn_bought": corn_bought,
 		"corn_grown": corn_grown,
 		"keeps_seed": keeps_seed,
+		"unlock_all": unlock_all,
 		"copper": copper,
 		"neighbors": neighbors.to_dict(),
 		"loads_burned": loads_burned,
@@ -2222,6 +2284,7 @@ func from_dict(data: Dictionary) -> void:
 	corn_bought = int(data["corn_bought"])
 	corn_grown = int(data["corn_grown"])
 	keeps_seed = data["keeps_seed"]
+	unlock_all = data["unlock_all"]
 	copper = int(data["copper"])
 	neighbors.from_dict(data["neighbors"])
 	loads_burned = int(data["loads_burned"])

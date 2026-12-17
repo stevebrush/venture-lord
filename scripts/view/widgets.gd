@@ -73,9 +73,7 @@ static func doing(sim: Colony, site: Building) -> String:
 		Colony.Stage.FELL:
 			return "felling trees"
 		Colony.Stage.TIMBER:
-			if not sim.has_lumber_camp():
-				return "needs a lumber camp"
-			return "fetching lumber" if sim.on_the_way(site, B.Good.TIMBER) > 0 else "waiting for lumber"
+			return "fetching lumber"
 	if sim.weather.stops_building():
 		return "stopped by rain"
 	if site.is_field():
@@ -107,6 +105,19 @@ static func _farming(sim: Colony, field: Building) -> String:
 ## Whether a field can't be planted because there isn't enough corn for it.
 static func is_short_of_seed(sim: Colony, field: Building) -> bool:
 	return sim.lacks_seed(field) and sim.corn_to_spare() < 0
+
+
+## What a kind of building is waiting for: shortly, for its button, and in full.
+## Both are "" for one that can be built.
+static func waits_for(unlock: Defs.Unlock) -> Array[String]:
+	match unlock:
+		Defs.Unlock.CAMP:
+			return ["needs a camp", "Build a lumber camp first."]
+		Defs.Unlock.CORN:
+			return ["buy corn first", "Buy corn from your neighbors first, for seed."]
+		Defs.Unlock.LATER:
+			return ["not yet", "This isn't in the game yet."]
+	return ["", ""]
 
 
 ## Whether something is wrong that the player should see to.

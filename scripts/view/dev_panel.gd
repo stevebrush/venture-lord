@@ -30,6 +30,7 @@ var _copper: Label
 var _meals: Label
 var _needs: Button
 var _finish_one: Button
+var _unlock: Button
 
 
 func _init() -> void:
@@ -116,6 +117,12 @@ func _init() -> void:
 	var sites := _row(column, "Finish")
 	_finish_one = _add_button(sites, "This building", func() -> void: finish_chosen.emit(false))
 	_add_button(sites, "Every site", func() -> void: finish_chosen.emit(true))
+	_unlock = Widgets.button("Unlock all", true)
+	_unlock.tooltip_text = "Everything can be built, though it still has to be paid for"
+	_unlock.pressed.connect(func() -> void:
+		ordered.emit({"type": "dev_unlock", "on": _unlock.button_pressed})
+	)
+	sites.add_child(_unlock)
 
 
 ## `can_finish` is whether the window shows a building that isn't finished.
@@ -129,7 +136,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_forecast.text = ""
 	if sim.weather.hold == Weather.Hold.NONE:
 		_forecast.text = ("dry in %.1f days" if sim.weather.raining else "rain in %.1f days") % days
-	_lumber.text = str(sim.total_stored(B.Good.TIMBER))
+	_lumber.text = str(sim.lumber_to_spare())
 	_food.text = str(sim.total_stored(B.Good.FOOD))
 	_axes.text = str(sim.axes)
 	_corn.text = str(sim.total_stored(B.Good.CORN))
@@ -137,6 +144,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_meals.text = str(sim.meals_ready())
 	_needs.set_pressed_no_signal(sim.needs_off)
 	_finish_one.disabled = not can_finish
+	_unlock.set_pressed_no_signal(sim.unlock_all)
 
 
 func _row(column: VBoxContainer, text: String) -> HBoxContainer:

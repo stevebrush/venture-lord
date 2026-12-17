@@ -14,11 +14,14 @@ const WHOLE_MAP := Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)
 # --- Helpers -----------------------------------------------------------------
 
 
+## Everything can be built, and the ship left no lumber behind.
 ## Unless asked for the real thing, it never rains, nobody needs to eat and the
 ## bell only rings by hand, so that those don't upset the timings.
 func _colony(seed_value := 1, real := false) -> Colony:
 	var sim := Colony.new()
 	sim.setup(seed_value)
+	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": -B.START_LUMBER})
 	if not real:
 		sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 		sim.apply_command({"type": "dev_needs", "on": false})
@@ -78,13 +81,29 @@ func _order(sim: Colony, kind: String, cell: Vector2i) -> Dictionary:
 	}
 
 
+## Puts lumber at the landing place, to pay for something.
+func _lend(sim: Colony, loads: int) -> void:
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": loads})
+
+
+## Gives an order to place a building without having to pay for it: the lumber is
+## there when it is started and gone straight after.
+func _start_unpaid(sim: Colony, order: Dictionary) -> String:
+	var lent := 1000
+	sim.buildings[0].add(B.Good.TIMBER, lent)
+	var problem := sim.apply_command(order)
+	sim.buildings[0].add(B.Good.TIMBER, -lent)
+	return problem
+
+
 ## Places a building, then empties it, so a test can choose who is there and
-## what they cut.
+## what they cut. Its lumber isn't paid for, except that a camp has its own.
 func _place_at(sim: Colony, kind: String, cell: Vector2i) -> Building:
-	check_eq(sim.apply_command(_order(sim, kind, cell)), "", "placing a %s" % kind)
+	check_eq(_start_unpaid(sim, _order(sim, kind, cell)), "", "placing a %s" % kind)
 	var building := sim.building_at(cell)
 	_send(sim, building, [])
 	if kind == Defs.LUMBER_CAMP:
+		_supply(sim, building)
 		_mark(sim, building, WHOLE_MAP, false)
 	return building
 
@@ -125,13 +144,14 @@ func _run_until(sim: Colony, ready: Callable, days: int) -> void:
 		sim.tick()
 
 
-## All goods of a kind, wherever they are, counting timber built into things.
+## All goods of a kind, wherever they are, counting timber built into things other
+## than camps, which come with their own.
 func _everywhere(sim: Colony, good: int) -> int:
 	var total := sim.total_stored(good) + sim.total_on_ground(good) + sim.total_carried(good)
 	if good == B.Good.TIMBER:
 		total += sim.loads_burned
 		for building in sim.buildings:
-			total += building.delivered
+			total += building.delivered if building.kind != Defs.LUMBER_CAMP else 0
 			if building.job() == Defs.Job.COOK:
 				total += building.amount(good)
 	return total
@@ -166,6 +186,7 @@ func test_nothing_happens_without_orders() -> void:
 
 func test_a_building_needs_its_people_before_it_is_placed() -> void:
 	var sim := _colony()
+	_lend(sim, 50)
 	var before := sim.to_json()
 	var cell := sim.map.landing - Vector2i(6, 0)
 	var order := _order(sim, Defs.STOREHOUSE, cell)
@@ -183,6 +204,7 @@ func test_a_building_needs_its_people_before_it_is_placed() -> void:
 
 func test_a_camp_needs_trees_people_and_axes_before_it_is_placed() -> void:
 	var sim := _colony()
+	_lend(sim, 10)
 	var before := sim.to_json()
 	var cell := _place(_colony(), sim.map.landing - Vector2i(10, 0), Defs.LUMBER_CAMP).cell
 	var plan := sim.plan_building(Defs.LUMBER_CAMP, cell)
@@ -507,7 +529,7 @@ func test_a_camp_near_the_trees_brings_in_more_timber() -> void:
 
 func test_people_supply_and_build_a_storehouse() -> void:
 	var sim := _colony()
-	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0), 40)
+	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0), 50)
 	var store := _place(sim, sim.map.landing - Vector2i(6, 0))
 	_staff(sim, store, 15)
 	var started_with := 0
@@ -519,12 +541,12 @@ func test_people_supply_and_build_a_storehouse() -> void:
 			check(false, "built more than the timber allows")
 			break
 	check(store.done, "storehouse not finished, stage %d" % sim.stage(store))
-	check(started_with > 0 and started_with < 30, "started with %d loads" % started_with)
+	check(started_with > 0 and started_with < 40, "started with %d loads" % started_with)
 	check_eq(camp.amount(B.Good.TIMBER), 10, "timber left at the camp")
 	check_eq(sim.idle_count(), 100, "idle as soon as it is built")
 	check_eq(store.amount(B.Good.FOOD), 0, "food nobody asked to have moved")
 	check_eq(sim.news.back(), {"kind": "storehouse", "name": "Storehouse", "barrels": B.START_FOOD}, "the news")
-	check_eq(_everywhere(sim, B.Good.TIMBER), 40, "timber lost or made")
+	check_eq(_everywhere(sim, B.Good.TIMBER), 50, "timber lost or made")
 
 
 func test_nothing_is_built_on_trees() -> void:
@@ -576,11 +598,11 @@ func test_building_goes_as_far_as_the_timber_allows() -> void:
 	_run(sim, 3)
 	check_eq(store.work, 0, "work done with no timber")
 	check_eq(sim.stage(store), Colony.Stage.TIMBER, "stage with no timber")
-	store.delivered = 6
+	store.delivered = int(store.def()["timber"]) / 5
 	_run(sim, 8)
 	check_eq(store.work, total / 5, "work done with a fifth of the timber")
 	check_eq(sim.work_under_way(store)["waiting"], 15, "people waiting")
-	store.delivered = 30
+	_supply(sim, store)
 	_run(sim, 25)
 	check(store.done, "not finished with all the timber")
 
@@ -711,17 +733,17 @@ func test_timber_already_on_a_site_is_used_there() -> void:
 	var spot := _place(sim, sim.map.landing - Vector2i(6, 0)).cell
 	sim.apply_command({"type": "cancel_building", "id": sim.buildings[2].id})
 	sim._add_pile(spot, B.Good.TIMBER, 7)
-	sim._add_pile(spot + Vector2i(1, 1), B.Good.TIMBER, 40)
+	sim._add_pile(spot + Vector2i(1, 1), B.Good.TIMBER, 50)
 	_staff(sim, camp, 5)
 	for i in 30:
 		sim.tick()
 	check_eq(sim.work_under_way(camp)["carrying"], 5, "people off to fetch the logs")
 	var store := _place_at(sim, Defs.STOREHOUSE, spot)
-	check_eq(store.delivered, 30, "timber used where it lay")
+	check_eq(store.delivered, 40, "timber used where it lay")
 	for key in sim.piles:
 		check(not store.rect().has_point(Vector2i(key.x, key.y)), "timber left in the way")
 	_run(sim, 25)
-	check_eq(store.delivered, 30, "timber on site later")
+	check_eq(store.delivered, 40, "timber on site later")
 	check_eq(camp.amount(B.Good.TIMBER), 17, "the rest, brought to the camp")
 
 
@@ -1128,23 +1150,26 @@ func test_cooking_burns_wood() -> void:
 	check(sim.barrels_cooked > 12, "cooked %d barrels" % sim.barrels_cooked)
 	check(not sim.lacks_wood(fire), "still no wood")
 	check(fire.amount(B.Good.TIMBER) <= B.MOST_FIREWOOD, "too much wood at the fire")
-	check_eq(_everywhere(sim, B.Good.TIMBER), 20 + B.START_FIREWOOD, "timber")
+	check_eq(_everywhere(sim, B.Good.TIMBER), 20 + B.START_FIREWOOD + fire.delivered, "timber")
 	check_eq(sim.loads_burned, sim.barrels_cooked / B.BARRELS_PER_LOAD, "loads burned")
 
 
-func test_kitchens_get_wood_before_building_sites() -> void:
+func test_cooks_only_burn_what_is_not_set_aside() -> void:
 	var sim := _colony()
-	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0), 2)
 	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 0, 0)
+	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0), 40)
 	var store := _place(sim, sim.map.landing - Vector2i(9, 4))
-	_staff(sim, store, 10)
 	_staff(sim, fire, 2)
 	_run(sim, 4)
-	check_eq(store.delivered, 0, "timber builders took while the kitchen had none")
+	check_eq(sim.lumber_to_spare(), 0, "lumber to spare")
+	check_eq(camp.amount(B.Good.TIMBER), 40, "lumber the cooks left alone")
+	check(sim.lacks_wood(fire), "the kitchen should say it has no wood")
+	_staff(sim, store, 15)
+	_run_until(sim, func() -> bool: return store.delivered == 40, 30)
+	check_eq(store.delivered, 40, "lumber the builders got")
+	camp.add(B.Good.TIMBER, 5)
+	_run(sim, 2)
 	check(fire.amount(B.Good.TIMBER) > 0 or sim.loads_burned > 0, "the cooks got no wood")
-	camp.add(B.Good.TIMBER, 20)
-	_run(sim, 4)
-	check(store.delivered >= 8, "builders only got %d once there was plenty" % store.delivered)
 
 
 func test_cooks_only_use_stores() -> void:
@@ -1370,11 +1395,11 @@ func test_adding_and_taking_away_stores() -> void:
 	var sim := _colony()
 	var add := func(good: B.Good, count: int) -> String:
 		return sim.apply_command({"type": "dev_stock", "good": good, "count": count})
-	check(add.call(B.Good.TIMBER, 10) != "", "timber was added with nowhere to keep it")
 	check_eq(add.call(B.Good.TIMBER, -10), "", "taking timber when there is none")
+	check_eq(sim.total_stored(B.Good.TIMBER), 0, "timber after taking what wasn't there")
 	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0))
 	check_eq(add.call(B.Good.TIMBER, 30), "", "adding timber")
-	check_eq(camp.amount(B.Good.TIMBER), 30, "timber at the camp")
+	check_eq(sim.buildings[0].amount(B.Good.TIMBER), 30, "timber at the landing place")
 	add.call(B.Good.FOOD, 50)
 	check_eq(sim.total_stored(B.Good.FOOD), B.START_FOOD + 50, "food")
 	add.call(B.Good.FOOD, -1000)
@@ -1387,10 +1412,10 @@ func test_adding_and_taking_away_stores() -> void:
 	add.call(B.Good.TIMBER, -1000)
 	for i in 8 * B.TICKS_PER_DAY:
 		sim.tick()
-		if camp.amount(B.Good.TIMBER) < 0:
-			check(false, "the camp owes timber")
+		if sim.buildings[0].amount(B.Good.TIMBER) < 0:
+			check(false, "the landing place owes timber")
 			break
-	check_eq(camp.amount(B.Good.TIMBER), 0, "timber left")
+	check_eq(sim.total_stored(B.Good.TIMBER), 0, "timber left")
 
 	sim.apply_command({"type": "dev_axes", "count": 5})
 	check_eq(sim.axes, B.START_AXES + 5, "axes after adding five")

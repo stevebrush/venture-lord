@@ -43,6 +43,8 @@ func _play() -> void:
 
 
 func _give_orders(main: Main) -> void:
+	main.command({"type": "dev_unlock", "on": true})
+	main.command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 60})
 	_place(main, Defs.LUMBER_CAMP, 11)
 	var store := _place(main, Defs.STOREHOUSE, 6)
 	_place(main, Defs.COTTAGE, 5)

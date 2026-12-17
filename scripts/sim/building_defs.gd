@@ -23,12 +23,16 @@ const CAN_BUILD: Array[String] = [
 ## FARM is the same once the harvest is in, until it is time to plant again.
 enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE, FARM }
 
-## timber: loads needed. work: person-ticks to build. workers_min, workers_max:
+## What has to happen before something can be built: nothing, a lumber camp being
+## finished, or corn being bought. LATER is for what has no use in the game yet.
+enum Unlock { NONE, CAMP, CORN, LATER }
+
+## timber: loads it costs, which the colony must have before starting. work: person-ticks to build. workers_min, workers_max:
 ## how many people can be sent to it. With fewer, building stops.
 ## job: what people do here once it is built. skill: who is best sent here.
 ## keeps: goods stored here. food_capacity: barrels it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
-## still walk across it once it is done.
+## still walk across it once it is done. unlock: what it waits for.
 const DEFS := {
 	LANDING: {
 		"name": "Landing place",
@@ -39,7 +43,7 @@ const DEFS := {
 		"workers_max": 10,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD, B.Good.CORN],
+		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN],
 		"food_capacity": -1,
 		"covered": false,
 		"homes": 0,
@@ -47,7 +51,7 @@ const DEFS := {
 	LUMBER_CAMP: {
 		"name": "Lumber camp",
 		"size": Vector2i(2, 2),
-		"timber": 0,
+		"timber": 10,
 		"work": B.TICKS_PER_DAY / 4,
 		"workers_min": 1,
 		"workers_max": 5,
@@ -61,7 +65,7 @@ const DEFS := {
 	COOK_FIRE: {
 		"name": "Cook fire",
 		"size": Vector2i(2, 2),
-		"timber": 0,
+		"timber": 5,
 		"work": 2 * B.TICKS_PER_DAY,
 		"workers_min": 1,
 		"workers_max": 4,
@@ -75,7 +79,7 @@ const DEFS := {
 	FISHING_STAGE: {
 		"name": "Fishing stage",
 		"size": Vector2i(2, 2),
-		"timber": 6,
+		"timber": 15,
 		"work": 20 * B.TICKS_PER_DAY,
 		"workers_min": 2,
 		"workers_max": 6,
@@ -84,12 +88,13 @@ const DEFS := {
 		"keeps": [B.Good.FOOD],
 		"food_capacity": 9,
 		"covered": false,
+		"unlock": Unlock.CAMP,
 		"homes": 0,
 	},
 	STOREHOUSE: {
 		"name": "Storehouse",
 		"size": Vector2i(3, 2),
-		"timber": 30,
+		"timber": 40,
 		"work": 250 * B.TICKS_PER_DAY,
 		"workers_min": 10,
 		"workers_max": 15,
@@ -98,12 +103,13 @@ const DEFS := {
 		"keeps": [B.Good.FOOD, B.Good.CORN],
 		"food_capacity": 200,
 		"covered": true,
+		"unlock": Unlock.CAMP,
 		"homes": 0,
 	},
 	TRADING_POST: {
 		"name": "Trading post",
 		"size": Vector2i(2, 2),
-		"timber": 8,
+		"timber": 20,
 		"work": 30 * B.TICKS_PER_DAY,
 		"workers_min": 1,
 		"workers_max": 4,
@@ -112,6 +118,7 @@ const DEFS := {
 		"keeps": [B.Good.CORN],
 		"food_capacity": -1,
 		"covered": true,
+		"unlock": Unlock.CAMP,
 		"homes": 0,
 	},
 	FIELD: {
@@ -126,6 +133,7 @@ const DEFS := {
 		"keeps": [B.Good.CORN],
 		"food_capacity": -1,
 		"covered": false,
+		"unlock": Unlock.CORN,
 		"homes": 0,
 		"open": true,
 	},
@@ -141,6 +149,7 @@ const DEFS := {
 		"keeps": [],
 		"food_capacity": 0,
 		"covered": true,
+		"unlock": Unlock.LATER,
 		"homes": 5,
 	},
 }
