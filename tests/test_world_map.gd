@@ -29,7 +29,7 @@ func test_every_map_is_playable() -> void:
 		for cell in sim.map.trees:
 			if sim.map.reachable(start[0], cell) and WorldMap.distance(start[0], cell) < 20.0:
 				near += 1
-		check(near >= 60, "seed %d: only %d trees nearby" % [seed_value, near])
+		check(near >= 40, "seed %d: only %d trees nearby" % [seed_value, near])
 		for settler in sim.settlers:
 			if not sim.map.is_walkable(settler.cell()):
 				check(false, "seed %d: %s starts in the water" % [seed_value, settler.name])
@@ -89,3 +89,26 @@ func test_spots_that_cut_off_land_are_noticed() -> void:
 	var none: Array[Rect2i] = []
 	check(map.would_cut_off(Vector2i(0, 5), Rect2i(4, 5, 2, 1), none), "split not noticed")
 	check(not map.would_cut_off(Vector2i(0, 5), Rect2i(8, 5, 2, 1), none), "the end is fine")
+
+
+## Beach, then marsh, then firm ground, with a dry way through near the landing.
+func test_the_shore() -> void:
+	for seed_value in 60:
+		var sim := Colony.new()
+		sim.setup(seed_value)
+		var map := sim.map
+		var marshy := 0
+		var closest := WorldMap.SIZE
+		for y in range(5, WorldMap.SIZE - 5):
+			var x := WorldMap.SIZE - 1
+			while map.terrain_at(Vector2i(x, y)) <= WorldMap.Terrain.SAND:
+				x -= 1
+			var wet := 0
+			for i in 4:
+				wet += int(map.terrain_at(Vector2i(x - i, y)) == WorldMap.Terrain.MARSH)
+			marshy += int(wet >= 2)
+			if wet == 0:
+				closest = mini(closest, absi(y - map.landing.y))
+		var rows := WorldMap.SIZE - 10
+		check(marshy > rows / 2, "seed %d: marsh behind only %d rows of beach out of %d" % [seed_value, marshy, rows])
+		check(closest <= 16, "seed %d: the closest dry way is %d rows off" % [seed_value, closest])

@@ -230,6 +230,10 @@ func test_trade_corn_is_eaten_last() -> void:
 	_run(sim, 8)
 	check(sim.barrels_cooked > 5, "nothing was cooked")
 	check_eq(sim.total_stored(B.Good.CORN), 14, "corn after cooking from the ship's stores")
+	for settler in sim.settlers:  # Including what was on its way.
+		if settler.task == Settler.Task.HAUL:
+			sim._give_up(settler)
+	sim.piles.clear()
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
 	for building in sim.buildings:
 		building.add(B.Good.FOOD, -building.amount(B.Good.FOOD))

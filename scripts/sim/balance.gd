@@ -23,7 +23,7 @@ const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
 ## Movement, in tiles per tick on open ground. Costs divide the speed.
 const WALK_SPEED := 0.08
 const COST_OPEN := 1.0
-const COST_MARSH := 2.5
+const COST_MARSH := 1.5
 const COST_TREE := 1.0  ## Added to the ground's own cost.
 
 ## Skilled people do their own kind of work this many times as fast: carpenters
@@ -80,13 +80,13 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
 	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
-	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20,
+	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -177,6 +177,7 @@ const HOLLOWS_APART := 14
 ## Sickness comes from bad water, a little with each meal: 100 for a meal's worth
 ## of poor water, 200 of foul and 300 of unbearable. It wears off slowly. Above
 ## SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
+const MARSH_AIR := 35  ## Added each day for anyone living on marsh.
 const TAINT_LASTS := 98  ## Percent left after a day.
 const SICKENS_AT := 800
 const SICK_ODDS := 2

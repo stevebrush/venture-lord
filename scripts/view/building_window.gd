@@ -264,6 +264,8 @@ func _days_to_plant() -> int:
 func _drawback_text() -> String:
 	if _building.is_damp_store():
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
+	if _building.is_boggy_home():
+		return "This is marsh: whoever lives here will fall sick more often."
 	if _building.kind == Defs.WELL and not _building.sweet:
 		return "This water will go foul in the heat of July and August."
 	if not _building.is_field():
@@ -460,6 +462,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
 	if int(def["homes"]) > 0:
 		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
+		if _building.boggy:
+			rows.append({"heading": "Ground", "text": "Marsh, which makes them sick more often"})
 	return rows
 
 

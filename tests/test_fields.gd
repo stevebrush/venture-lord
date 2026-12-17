@@ -88,7 +88,8 @@ func test_field_needs_good_ground() -> void:
 		if problem != "":
 			continue
 		for spot in WorldMap.cells_in(Rect2i(cell, Vector2i(4, 4))):
-			check_eq(sim.map.terrain_at(spot), WorldMap.Terrain.GRASS, "ground for a field at %s" % spot)
+			if sim.map.terrain_at(spot) not in [WorldMap.Terrain.GRASS, WorldMap.Terrain.MARSH]:
+				check(false, "a field can go at %s" % spot)
 			check(not sim.map.trees.has(spot), "a tree in a field at %s" % spot)
 	check(told.has("Corn won't grow in sand."), "nothing said about sand")
 

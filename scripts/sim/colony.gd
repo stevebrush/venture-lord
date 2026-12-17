@@ -42,7 +42,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const NOWHERE := Vector2i(-1, -1)
 
 ## Woodcutters go this much further for timber already lying about than for
@@ -529,6 +529,9 @@ func complaints(settler: Settler) -> Dictionary[B.Complaint, int]:
 		add.call(B.Complaint.FOUL_WATER, B.COMPLAINTS[B.Complaint.FOUL_WATER])
 	if settler.sick > 0:
 		add.call(B.Complaint.SICK, B.COMPLAINTS[B.Complaint.SICK])
+	var home := building_by_id(settler.home)
+	if home != null and home.is_boggy_home():
+		add.call(B.Complaint.MARSH_AIR, B.COMPLAINTS[B.Complaint.MARSH_AIR])
 	if settler.home == 0:
 		add.call(B.Complaint.OUTSIDE, B.OUTSIDE[int(Calendar.date(day())["month"]) - 1])
 		if day() - last_rain < B.WET_FOR:
@@ -1015,8 +1018,8 @@ func placement_problem(kind: String, cell: Vector2i, all_fish := false) -> Strin
 			return "That's off the edge of the map."
 		if map.is_water(spot):
 			return "Can't build on water."
-		if map.terrain_at(spot) == WorldMap.Terrain.MARSH:
-			return "The ground is too wet."
+		if kind == Defs.WELL and map.terrain_at(spot) == WorldMap.Terrain.MARSH:
+			return "The water in a marsh isn't fit to drink."
 		if kind == Defs.FIELD and map.terrain_at(spot) == WorldMap.Terrain.SAND:
 			return "Corn won't grow in sand."
 		if kind == Defs.WELL and map.terrain_at(spot) == WorldMap.Terrain.SAND:
@@ -1069,6 +1072,9 @@ func plan_building(kind: String, cell: Vector2i) -> Building:
 		if map.in_bounds(spot) and map.terrain_at(spot) == WorldMap.Terrain.MARSH:
 			marsh += 1
 	building.damp = mini(marsh, B.DAMPEST)
+	building.boggy = WorldMap.cells_in(building.rect()).any(func(spot: Vector2i) -> bool:
+		return map.in_bounds(spot) and map.terrain_at(spot) == WorldMap.Terrain.MARSH
+	)
 	if building.is_field():
 		building.crop.soil = 100 - (100 - B.MARSH_HARVEST) * building.damp / B.DAMPEST
 	if kind == Defs.WELL:
@@ -2185,6 +2191,9 @@ func _die(settler: Settler, cause: String) -> void:
 ## hungry or without a home makes it likelier and deadlier.
 func _update_health(settler: Settler) -> void:
 	settler.tainted = settler.tainted * B.TAINT_LASTS / 100
+	var home := building_by_id(settler.home)
+	if home != null and home.is_boggy_home():
+		settler.tainted += B.MARSH_AIR
 	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
 	if settler.sick > 0:
 		settler.sick -= 1
@@ -2251,8 +2260,8 @@ func _mourn(lost: Settler) -> void:
 			settler.grief = B.GRIEVES_FOR
 
 
-## Fills the cottages, with whoever is unhappiest first. People move in by
-## themselves and stay.
+## Fills the cottages, the healthiest first, with whoever is unhappiest. People move
+## in by themselves and stay, unless they can get off the marsh.
 func _house_people() -> void:
 	var room: Dictionary[int, int] = {}
 	for building in buildings:
@@ -2272,12 +2281,22 @@ func _house_people() -> void:
 	without.sort_custom(func(a: Settler, b: Settler) -> bool:
 		return a.morale < b.morale or (a.morale == b.morale and a.id < b.id)
 	)
-	for id in room:
+	var dry := room.keys().filter(func(id: int) -> bool: return not building_by_id(id).boggy)
+	var boggy := room.keys().filter(func(id: int) -> bool: return building_by_id(id).boggy)
+	for id: int in dry + boggy:
 		while room[id] > 0 and not without.is_empty():
-			var lucky: Settler = without.pop_front()
-			lucky.home = id
-			lucky.moved_in = day()
+			_move_in(without.pop_front(), id)
 			room[id] -= 1
+	for id: int in dry:
+		for settler in settlers:
+			if room[id] > 0 and boggy.has(settler.home):
+				_move_in(settler, id)
+				room[id] -= 1
+
+
+func _move_in(settler: Settler, id: int) -> void:
+	settler.home = id
+	settler.moved_in = day()
 
 
 ## How many people have a roof over them.

@@ -32,7 +32,7 @@ const TERRAIN_NAMES := {
 	WorldMap.Terrain.SHALLOW: "Shallows",
 	WorldMap.Terrain.SAND: "Beach",
 	WorldMap.Terrain.GRASS: "Open ground",
-	WorldMap.Terrain.MARSH: "Marsh, slow going and too wet to build on",
+	WorldMap.Terrain.MARSH: "Marsh, slow going and no place to live",
 }
 
 var sim := Colony.new()
@@ -617,7 +617,7 @@ func _color_for(plan: Building) -> Color:
 ## Whether a building could go where it is, but wouldn't do as well as it might:
 ## food would spoil, or corn would do badly or not grow this year.
 func _has_drawback(plan: Building) -> bool:
-	return plan.is_damp_store() or (plan.kind == Defs.WELL and not plan.sweet) or (
+	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.is_field() and (plan.damp > 0 or not sim.grows_this_year(plan))
 	)
 
@@ -629,6 +629,8 @@ func _describe(cell: Vector2i) -> String:
 		if _kind == Defs.STOREHOUSE:
 			var damp := sim.plan_building(_kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
+		if _kind == Defs.COTTAGE:
+			return "Marsh: whoever lives here will fall sick more often" if _spot_color == OverlayView.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:
 			if sim.plan_building(_kind, _footprint(cell).position).sweet:
 				return "A green hollow: sweet water all the year round"

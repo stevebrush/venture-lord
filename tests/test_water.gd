@@ -210,3 +210,64 @@ func test_water_saves() -> void:
 		_run(sim, 4)
 		_run(loaded, 4)
 		check(loaded.to_json() == sim.to_json(), "drifts after loading after %.1f days" % days)
+
+
+## The closest place to the landing for a building, on marsh or well clear of it.
+func _ground(sim: Colony, kind: String, boggy: bool) -> Vector2i:
+	for reach in WorldMap.SIZE:
+		for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(6, 0), Vector2i.ONE).grow(reach)):
+			if sim.map.in_bounds(cell) and sim.placement_problem(kind, cell) == "":
+				var plan := sim.plan_building(kind, cell)
+				if plan.boggy == boggy and (boggy or plan.damp == 0):
+					return cell
+	return Colony.NOWHERE
+
+
+func test_water_marsh_can_be_built_on() -> void:
+	var sim := _colony()
+	for kind: String in [Defs.COTTAGE, Defs.STOREHOUSE, Defs.COOK_FIRE, Defs.FIELD, Defs.LUMBER_CAMP]:
+		check(_ground(sim, kind, true) != Colony.NOWHERE, "a %s can't be built on marsh" % kind)
+	check_eq(_ground(sim, Defs.WELL, true), Colony.NOWHERE, "a well on marsh")
+	check(sim.plan_building(Defs.STOREHOUSE, _ground(sim, Defs.STOREHOUSE, true)).is_damp_store(), "food keeps well on marsh")
+	check(sim.plan_building(Defs.COTTAGE, _ground(sim, Defs.COTTAGE, true)).is_boggy_home(), "a cottage on marsh is healthy")
+	check(not sim.plan_building(Defs.COOK_FIRE, _ground(sim, Defs.COOK_FIRE, true)).is_boggy_home(), "a cook fire is a home")
+
+
+func test_water_living_on_marsh() -> void:
+	var fell := {}
+	for boggy: bool in [false, true]:
+		var sim := _hungry_colony()
+		sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 2000})
+		var cottage := _place_at(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, boggy))
+		sim.apply_command({"type": "dev_finish", "id": cottage.id})
+		for settler in sim.settlers:  # A tight squeeze, but it makes it plain.
+			settler.home = cottage.id
+		_cooks(sim)
+		_well(sim, sim.map.landing - Vector2i(9, 0)).sweet = true
+		fell[boggy] = 0
+		var was := {}
+		for day in 150:
+			_run(sim, 1)
+			for settler in sim.settlers:
+				fell[boggy] += int(settler.sick > 0 and not was.get(settler.id, false))
+				was[settler.id] = settler.sick > 0
+			if day == 5:
+				check_eq(sim.housed(), 100, "housed")
+				var grumbling := sim.complaints(sim.settlers[0]).has(B.Complaint.MARSH_AIR)
+				check_eq(grumbling, boggy, "whether they complain of the air")
+	check(fell[true] > fell[false] + 20, "fell sick off the marsh and on it: %s" % fell)
+
+
+## People leave the marsh by themselves when there is somewhere better.
+func test_water_moving_off_the_marsh() -> void:
+	var sim := _colony()
+	var low := _place_at(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, true))
+	var high := _place_at(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, false))
+	sim.apply_command({"type": "dev_finish", "id": low.id})
+	_run(sim, 1)
+	check_eq(sim.housed(), 10, "housed in the first")
+	# Nobody else wants the next one.
+	sim.settlers = sim.settlers.filter(func(each: Settler) -> bool: return each.home == low.id)
+	sim.apply_command({"type": "dev_finish", "id": high.id})
+	_run(sim, 1)
+	check(sim.settlers.all(func(each: Settler) -> bool: return each.home == high.id), "some stayed on the marsh")

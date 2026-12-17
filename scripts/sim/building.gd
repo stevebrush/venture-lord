@@ -24,6 +24,7 @@ var burned := 0  ## Barrels cooked over the load of firewood that is burning now
 var spot := Vector2i(-1, -1)  ## Where a fishing stage fishes.
 var foul := 0  ## How bad the water at a kitchen is: the Balance.Water of each measure, added up.
 var taint := 0  ## The same for the meals that are ready, as a hundred times the average.
+var boggy := false  ## Whether any of it stands on marsh.
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 
@@ -118,6 +119,11 @@ func amount(good: int) -> int:
 	return stock.get(good, 0)
 
 
+## Whether this is somewhere unhealthy to live.
+func is_boggy_home() -> bool:
+	return boggy and int(def()["homes"]) > 0
+
+
 ## Whether this is a storehouse on ground where food goes off sooner.
 func is_damp_store() -> bool:
 	return kind == Defs.STOREHOUSE and damp > 0
@@ -175,6 +181,7 @@ func to_dict() -> Dictionary:
 		"spot": [spot.x, spot.y],
 		"foul": foul,
 		"taint": taint,
+		"boggy": boggy,
 		"sweet": sweet,
 		"crop": crop.to_dict(),
 	}
@@ -197,6 +204,7 @@ func from_dict(data: Dictionary) -> void:
 	spot = Vector2i(int(data["spot"][0]), int(data["spot"][1]))
 	foul = int(data["foul"])
 	taint = int(data["taint"])
+	boggy = data["boggy"]
 	sweet = data["sweet"]
 	crop.from_dict(data["crop"])
 	stock.clear()

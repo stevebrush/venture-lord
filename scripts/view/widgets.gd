@@ -314,6 +314,7 @@ const COMPLAINTS := {
 	B.Complaint.DEATHS: "Too many of us are dying",
 	B.Complaint.FOUL_WATER: "This water tastes foul",
 	B.Complaint.SICK: "I feel dreadful",
+	B.Complaint.MARSH_AIR: "The air is bad on this marsh",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",

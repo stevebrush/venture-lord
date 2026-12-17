@@ -118,7 +118,11 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
   - **Sickness (built).** Bad water adds up with each meal and wears off slowly, so people complain of the taste from about 10 June and fall sick from about the middle of July. The sick do no work for 10 to 20 days, and some die. Hunger and having no home make both likelier. Those who get better go back to their place if it is still open.
   - *As measured*, in scripted games on three maps to 1 October: without a well 11 to 23 died of sickness; with an ordinary well 0 to 4; with one in a hollow 0 or 1. A hollow's well far from the kitchen means more cold meals, and on a map short of food that can starve people.
   - Left out on purpose: a thirst meter, doctors and medicine, and a limit on how many a well serves.
-  - **Better soil inland:** corn does poorly near the beach and best well away from it.
+  - **A marshy shore (built).** A thin beach, then a band of marsh 3 to 6 tiles deep with dry ways through it, then firm ground. One dry way is always close to the landing place. Anything but a well can be built on marsh, with a yellow outline where it matters: homes there make people sick more often, food in a storehouse spoils faster, and corn does badly. People move off it by themselves when there is a bed on firm ground.
+    - *As measured* to New Year, ten maps: homes in the marsh meant 45 fell sick and 7 died of it, against 22 and 5 with homes on firm ground.
+    - *What it doesn't do:* pull the whole town inland. Moving kitchens and stores well inland in the first year halved the fish brought in, since every meal and load meant a long walk, and colonies that did it often starved. All the food comes from the shore until there is corn. So work belongs by the sea and homes behind it, until something inland feeds people.
+  - **A log road over the marsh (later):** a big job for idle people, with an obvious reward.
+  - **Better soil inland (the pull):** corn does poorly near the beach and best well away from it.
   - **Exposure (later):** cottages by the sea get the winter wind ("I hate this wind"), and later Spanish ships.
   - **A river (much later)** would be the most authentic, with deep water at the door far from the sea, but means reworking the map.
 

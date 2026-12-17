@@ -8,6 +8,13 @@ enum Terrain { DEEP, SHALLOW, SAND, GRASS, MARSH }
 const SIZE := 96
 const SEA := 18.0  ## About how wide the sea is, along the far edge.
 const BAY := 9.0  ## How far the shore can wander either way.
+const BEACH := 2.5  ## Tiles of sand.
+## Behind that is marsh, about this deep, with fingers of dry ground running through
+## it. The higher DRY_WAYS, up to 1, the fewer of them.
+const MARSH_DEPTH := 4.5
+const MARSH_WANDERS := 2.0
+const DRY_WAYS := 0.24
+const NEAREST_WAY := Vector2i(6, 11)  ## Rows from the landing place to one there always is.
 const THICKEST_AT := 30.0  ## Woods stop getting thicker this far inland.
 const NEARBY := 5  ## How far to look first for a way round a new building.
 const TREE_KINDS := 3
@@ -44,6 +51,7 @@ func generate(rng: RandomNumberGenerator) -> void:
 	var middle := SIZE / 2
 	for y in SIZE:
 		var shore := SIZE - SEA + coast.get_noise_1d(y) * BAY
+		var firm := BEACH + MARSH_DEPTH + forest.get_noise_2d(y, 900.0) * MARSH_WANDERS
 		for x in SIZE:
 			var cell := Vector2i(x, y)
 			var inland := shore - x
@@ -52,9 +60,13 @@ func generate(rng: RandomNumberGenerator) -> void:
 				kind = Terrain.DEEP
 			elif inland < 0.0:
 				kind = Terrain.SHALLOW
-			elif inland < 2.5:
+			elif inland < BEACH:
 				kind = Terrain.SAND
-			elif wet.get_noise_2d(x, y) > (0.22 if inland < 18.0 else 0.34):
+			elif inland < firm:
+				# Stretched towards the land, so that what is dry runs right across.
+				if wet.get_noise_2d(y, 500.0 + inland * 0.4) < DRY_WAYS:
+					kind = Terrain.MARSH
+			elif wet.get_noise_2d(x, y) > 0.34:
 				kind = Terrain.MARSH
 			terrain[_index(cell)] = kind
 
@@ -80,8 +92,21 @@ func generate(rng: RandomNumberGenerator) -> void:
 			trees.erase(cell)
 			if Rect2i(-1, -1, 4, 4).has_point(Vector2i(x, y)):
 				terrain[_index(cell)] = Terrain.SAND
+	_make_dry_way(rng.seed)
 	rebuild_paths()
 	_make_hollows(rng.seed)
+
+
+## Makes sure there is one way through the marsh close to the landing place.
+func _make_dry_way(seed_value: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 17 + 3
+	var row := landing.y + dice.randi_range(NEAREST_WAY.x, NEAREST_WAY.y) * (1 if dice.randf() < 0.5 else -1)
+	for x in range(landing.x - int(MARSH_DEPTH + MARSH_WANDERS) - 6, SIZE):
+		row += dice.randi_range(-1, 1) if x % 3 == 0 else 0
+		for y in range(row - 1, row + 2):
+			if terrain_at(Vector2i(x, y)) == Terrain.MARSH:
+				terrain[_index(Vector2i(x, y))] = Terrain.GRASS
 
 
 ## Scatters the green hollows inland, the first of them not too far from the
