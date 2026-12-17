@@ -1,7 +1,7 @@
 extends RefCounted
 ## Every tunable number in the simulation, in one place.
 
-enum Good { NONE, TIMBER, FOOD, CORN, SEED }
+enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER }
 enum Skill { NONE, CARPENTER, WOODSMAN }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -14,9 +14,8 @@ const START_DAY := 1
 ## Starting party and stores.
 const START_SETTLERS := 100
 const START_FOOD := 180  ## Barrels.
-## Loads, from the ship. Enough for a lumber camp and a storehouse, or a camp, a
-## cook fire and most of a storehouse.
-const START_LUMBER := 55
+## Loads, from the ship. Enough for a storehouse, but not for a cook fire as well.
+const START_LUMBER := 45
 const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
 const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
@@ -39,7 +38,7 @@ const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3}
 
 ## What people can eat, in the order cooks use it. Seed corn isn't food, and keeps
 ## until it is planted.
@@ -81,13 +80,13 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
 	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
-	Complaint.DEATHS: -3,
+	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -127,6 +126,7 @@ const MINDS := {
 	Demeanor.JOLLY: {
 		Complaint.GRIEF: 60, Complaint.DEATHS: 50, Complaint.RAIN: 50, Complaint.OUTSIDE: 60,
 		Complaint.COLD_FOOD: 70, Complaint.SHORT_RATIONS: 60, Complaint.HATED_JOB: 60,
+		Complaint.FOUL_WATER: 70,
 	},
 	Demeanor.HARDY: {Complaint.OUTSIDE: 30, Complaint.RAIN: 20, Complaint.COLD_FOOD: 60},
 	Demeanor.FUSSY: {Complaint.COLD_FOOD: 180, Complaint.OUTSIDE: 130, Complaint.SHORT_RATIONS: 130},
@@ -150,6 +150,45 @@ const BARRELS_PER_LOAD := 2  ## Cooked over each load of timber.
 const START_FIREWOOD := 3
 const MOST_FIREWOOD := 6
 const LOW_FIREWOOD := 4  ## With less than this, cooks see to it before anything else.
+
+## Water, which is measured by the barrels of food it cooks. Where it comes from
+## decides how good it is, and so does the month, from January: heat and the salt
+## tide make it worse. Wells in a green hollow are sweet all year.
+enum Water { SWEET, POOR, FOUL, UNBEARABLE }
+const SHORE_WATER: Array[Water] = [
+	Water.POOR, Water.POOR, Water.POOR, Water.POOR, Water.POOR, Water.FOUL,
+	Water.UNBEARABLE, Water.UNBEARABLE, Water.FOUL, Water.POOR, Water.POOR, Water.POOR,
+]
+const WELL_WATER: Array[Water] = [
+	Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
+	Water.FOUL, Water.FOUL, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
+]
+## How many tiles further cooks will go for sweet water than for each of these.
+const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
+const LOW_WATER := 4  ## With less than this, cooks see to it before they cook.
+const MOST_WATER := 12
+const WELL_REACH := 12  ## People eating cold food drink from a well this near.
+const HOLLOWS := 6
+const HOLLOW_SIZE := 2.6  ## Tiles from the middle to the edge, more or less.
+const HOLLOW_INLAND := Vector2i(16, 50)  ## Tiles from the shore.
+const FIRST_HOLLOW := Vector2i(16, 24)  ## The closest one, from the landing place.
+const HOLLOWS_APART := 14
+
+## Sickness comes from bad water, a little with each meal: 100 for a meal's worth
+## of poor water, 200 of foul and 300 of unbearable. It wears off slowly. Above
+## SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
+const TAINT_LASTS := 98  ## Percent left after a day.
+const SICKENS_AT := 800
+const SICK_ODDS := 2
+const SICK_OUTSIDE := 150  ## Percent of that for anyone with no home, and
+const SICK_HUNGRY := 150  ## for anyone hungry.
+const SICK_DAYS := Vector2i(10, 20)
+## Chances in a hundred of dying of it, and how much more without a home or food.
+const SICK_DIES := 15
+const SICK_DIES_OUTSIDE := 10
+const SICK_DIES_HUNGRY := 20
+const TAINT_AFTER := 50  ## Percent left in someone who gets over it.
+const TASTES_FOUL := 120  ## From here on they complain of it.
 
 ## Fishing spots along the shore. Fish are counted in thousandths of a barrel.
 ## They breed fastest when a spot is half full, giving FISH_A_WEEK, and only

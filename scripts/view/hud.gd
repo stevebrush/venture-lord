@@ -182,12 +182,15 @@ func _show_people(sim: Colony) -> void:
 	_people_button.tooltip_text = "Everyone, what they think and where they work (P)"
 	if _wanting > 0:
 		_people_button.tooltip_text += "\n%s" % ("1 place needs something" if _wanting == 1 else "%d places need something" % _wanting)
+	var sick := sim.count_sick()
 	if hungry > 0:
 		_people_button.text = "People: %d hungry" % hungry
+	elif sick > 0:
+		_people_button.text = "People: %d sick" % sick
 	var morale := sim.average_morale()
 	_mood.text = Widgets.sentence(Widgets.mood(morale))
 	Widgets.fill_bar(_mood_bar, morale / 100.0, 0 if morale >= 55 else (1 if morale >= 30 else 2))
-	Widgets.tint(_people_button, Widgets.WAX if hungry + _wanting > 0 else Widgets.INK)
+	Widgets.tint(_people_button, Widgets.WAX if hungry + sick + _wanting > 0 else Widgets.INK)
 	_ending.visible = sim.is_lost()
 	if _ending.visible and not sim.dead.is_empty():
 		_ending_text.text = "The last of them, %s, died on %s." % [
@@ -220,12 +223,17 @@ func _show_news(sim: Colony) -> void:
 	_news_seen = sim.news_count
 	if fresh <= 0:
 		return
-	var died: Array[String] = []
+	var died: Dictionary[String, Array] = {}  ## What of, to who.
 	var lines: Array[String] = []
 	var bad := false
 	for item: Dictionary in sim.news.slice(-fresh):
 		if item["kind"] == "death":
-			died.append(item["name"])
+			died.get_or_add(item["of"], []).append(item["name"])
+		elif item["kind"] == "sick":
+			lines.append("%s has fallen sick, and can't work." % item["name"])
+			bad = true
+		elif item["kind"] == "well":
+			lines.append("The well is dug. %s" % ("The water will stay sweet." if item["sweet"] else "The water won't stay sweet in high summer."))
 		elif item["kind"] == "traded":
 			var bought: Array[String] = []
 			if item["seed"] > 0:
@@ -252,10 +260,11 @@ func _show_news(sim: Colony) -> void:
 					Widgets.barrels(item["barrels"]) + (" is" if item["barrels"] == 1 else " are")
 				)
 			lines.append(line)
-	if died.size() == 1:
-		lines.append("%s has died of hunger." % died[0])
-	elif died.size() > 1:
-		lines.append("%s and %d more have died of hunger." % [died[0], died.size() - 1])
+	for cause in died:
+		if died[cause].size() == 1:
+			lines.append("%s has died of %s." % [died[cause][0], cause])
+		else:
+			lines.append("%s and %d more have died of %s." % [died[cause][0], died[cause].size() - 1, cause])
 	_news_text.text = "\n".join(lines)
 	Widgets.tint(_news_text, Widgets.WAX if bad or not died.is_empty() else Widgets.INK)
 	_news_left = NEWS_SECONDS

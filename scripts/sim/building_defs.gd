@@ -8,6 +8,7 @@ const LUMBER_CAMP := "lumber_camp"
 const COOK_FIRE := "cook_fire"
 const FISHING_STAGE := "fishing_stage"
 const TRADING_POST := "trading_post"
+const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const COTTAGE := "cottage"
@@ -17,7 +18,7 @@ const PARTY := "party"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, FISHING_STAGE, STOREHOUSE, TRADING_POST, FIELD, COTTAGE,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, WELL, FISHING_STAGE, TRADING_POST, FIELD, COTTAGE,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
@@ -62,7 +63,7 @@ const DEFS := {
 	LUMBER_CAMP: {
 		"name": "Lumber camp",
 		"size": Vector2i(2, 2),
-		"timber": 10,
+		"timber": 0,  # So that there is always a way to get more.
 		"work": B.TICKS_PER_DAY / 4,
 		"workers": 5,
 		"job": Job.FELL,
@@ -110,6 +111,19 @@ const DEFS := {
 		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED],
 		"food_capacity": 200,
 		"covered": true,
+		"homes": 0,
+	},
+	WELL: {
+		"name": "Well",
+		"size": Vector2i(2, 2),
+		"timber": 0,
+		"work": 40 * B.TICKS_PER_DAY,
+		"workers": 10,
+		"job": Job.NONE,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"food_capacity": 0,
+		"covered": false,
 		"homes": 0,
 	},
 	TRADING_POST: {

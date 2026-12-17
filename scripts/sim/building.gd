@@ -22,6 +22,9 @@ var opened := 0  ## Left in a barrel people are eating from, counted the same wa
 var making := 0  ## Work done on the next barrel cooked, or caught.
 var burned := 0  ## Barrels cooked over the load of firewood that is burning now.
 var spot := Vector2i(-1, -1)  ## Where a fishing stage fishes.
+var foul := 0  ## How bad the water at a kitchen is: the Balance.Water of each measure, added up.
+var taint := 0  ## The same for the meals that are ready, as a hundred times the average.
+var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 
 
@@ -170,6 +173,9 @@ func to_dict() -> Dictionary:
 		"making": making,
 		"burned": burned,
 		"spot": [spot.x, spot.y],
+		"foul": foul,
+		"taint": taint,
+		"sweet": sweet,
 		"crop": crop.to_dict(),
 	}
 
@@ -189,6 +195,9 @@ func from_dict(data: Dictionary) -> void:
 	making = int(data["making"])
 	burned = int(data["burned"])
 	spot = Vector2i(int(data["spot"][0]), int(data["spot"][1]))
+	foul = int(data["foul"])
+	taint = int(data["taint"])
+	sweet = data["sweet"]
 	crop.from_dict(data["crop"])
 	stock.clear()
 	for entry: Array in data["stock"]:

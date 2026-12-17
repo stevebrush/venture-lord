@@ -74,7 +74,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 			check(_button_named("This building").disabled, "it can't be finished twice")
 			for i in 3:
 				await _click(_button("+10"))
-			check_eq(sim.lumber_to_spare(), B.START_LUMBER + 30, "lumber after paying for a camp and adding some")
+			check_eq(sim.lumber_to_spare(), B.START_LUMBER + 40, "lumber after starting a camp and adding some")
 	var store: Building = sim.buildings.back()
 	await _click(_button("Always rain"))  # Or it would be finished by then.
 	await _click(_button("10 days"))
@@ -127,8 +127,8 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	var rows := _main._hud.build.rows
 	await _click(_button("Build"))
 	var told := func(kind: String) -> String: return rows[kind]["cost"].text
-	check(_main._hud._stores.text.contains("Lumber 55"), "the top bar says '%s'" % _main._hud._stores.text)
-	var open := {Defs.LUMBER_CAMP: "10 lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber"}
+	check(_main._hud._stores.text.contains("Lumber 45"), "the top bar says '%s'" % _main._hud._stores.text)
+	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.WELL: "no lumber"}
 	for kind in rows:
 		check_eq(rows[kind]["button"].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
@@ -295,6 +295,76 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		check_eq(_main._hud.window._drawback.visible, spot == damp, "the warning about marsh")
 		check(not _button_named("Start building").disabled, "it can't be started with everything chosen")
 		await _click(_button("Cancel"))
+	_main.queue_free()
+	await _frames(2)
+
+
+func test_wells_and_the_sick() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_main._camera.set_process(false)
+	var sim := _main.sim
+	var hud := _main._hud
+	var ordinary := Vector2i(-1, -1)
+	var hollow := Vector2i(-1, -1)
+	for cell in WorldMap.cells_in(Rect2i(0, 10, WorldMap.SIZE - 2, WorldMap.SIZE - 20)):
+		if sim.placement_problem(Defs.WELL, cell) == "":
+			if sim.plan_building(Defs.WELL, cell).sweet:
+				hollow = cell
+			else:
+				ordinary = cell
+	check_eq(_main._objects._ferns.size(), sim.map.hollows.size(), "ferns in the hollows")
+
+	# Yellow on ordinary ground and green in a hollow, with the reason.
+	for spot: Vector2i in [ordinary, hollow]:
+		var expected := OverlayView.POOR if spot == ordinary else OverlayView.GOOD
+		_main._camera.position = _main._iso.to_world(spot)
+		await _frames(2)
+		await _pick(Defs.WELL)
+		check_eq(_main._color_for(sim.plan_building(Defs.WELL, spot)), expected, "outline while placing")
+		_main._start_plan(Defs.WELL, spot)
+		await _frames(2)
+		check_eq(_main._selection._color, expected, "outline of a well at %s" % spot)
+		check_eq(hud.window._drawback.visible, spot == ordinary, "the warning about July")
+		if spot == ordinary:
+			await _click(_button("Cancel"))
+	await _click(_button("Start building"))
+	check_eq(sim.buildings.back().kind, Defs.WELL, "what was started")
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	await _frames(2)
+	check(hud._news_text.text.contains("The well is dug"), "the news is '%s'" % hud._news_text.text)
+
+	# Pointing at the sea or a well says how good the water is, to compare them.
+	var well := sim.buildings.back() as Building
+	var sea := sim.map.landing
+	while not sim.map.is_water(sea):
+		sea.x += 1
+	var began := sim.tick_count
+	for wanted: Array in [[0, "poor, and getting worse"], [31, "foul, and getting worse"], [61, "barely fit to drink"], [92, "barely fit to drink, but getting better"], [184, "poor"]]:
+		sim.tick_count = wanted[0] * B.TICKS_PER_DAY
+		check_eq(_main._describe(sea), "Shallows: the water is %s" % wanted[1], "the sea on day %d" % wanted[0])
+		check_eq(Widgets.site_line(sim, well), "Well: the water is sweet", "the well on day %d" % wanted[0])
+	well.sweet = false
+	sim.tick_count = 61 * B.TICKS_PER_DAY
+	check_eq(Widgets.site_line(sim, well), "Well: the water is foul", "an ordinary well in July")
+	sim.tick_count = began
+
+	# The sick show up on the button, in a list of their own and on the map.
+	sim.apply_command({"type": "dev_sick", "count": 5})
+	await _frames(2)
+	check_eq(hud._people_button.text, "People: 5 sick", "the People button")
+	await _click(_button("People: 5 sick"))
+	await _click(_button("Sick"))
+	check_eq(hud.people._rows.size(), 5, "people listed as sick")
+	check(root.get_visible_rect().encloses(hud.people.get_global_rect()), "the people window runs off the screen")
+	await _click(_button("Idle"))
+	check_eq(hud.people._rows.size(), 95, "people listed as idle")
+	await _key(KEY_P)
+	await _click(_button("Desk"))
+	await _click(_button("Advice"))
+	await _frames(2)
 	_main.queue_free()
 	await _frames(2)
 

@@ -124,49 +124,35 @@ func test_order_lumber_is_paid_up_front() -> void:
 			_finish_all(sim)
 
 
-func test_order_there_is_always_a_first_camp() -> void:
+## A camp costs no lumber, so however badly it goes there is a way to get more.
+func test_order_there_is_always_a_way_to_get_lumber() -> void:
 	var sim := _fresh()
 	var fires := 0
 	while _start(sim, Defs.COOK_FIRE) == "":
 		fires += 1
-	check_eq(fires, (B.START_LUMBER - _cost(Defs.LUMBER_CAMP)) / _cost(Defs.COOK_FIRE), "cook fires")
-	check(sim.lumber_problem(Defs.COOK_FIRE).contains("first lumber camp"), "why there can't be another")
+	check_eq(fires, B.START_LUMBER / _cost(Defs.COOK_FIRE), "cook fires")
+	check(sim.lumber_problem(Defs.COOK_FIRE).begins_with("You need 10 lumber"), "why there can't be another")
 	_finish_all(sim)
-
-	# The cooks mustn't burn it either.
 	for building in sim.buildings:
 		if building.kind == Defs.COOK_FIRE:
 			_staff(sim, building, 4)
+	_lend(sim, -sim.lumber_to_spare())
 	_run(sim, 12)
-	check(sim.loads_burned > 0, "nothing was cooked")
-	check_eq(sim.lumber_to_spare(), _cost(Defs.LUMBER_CAMP), "lumber kept for a camp")
-	check_eq(_start(sim, Defs.LUMBER_CAMP), "", "the first camp, with the last of the lumber")
-	var camp: Building = sim.buildings.back()
-	_run(sim, 6)
-	check(camp.done, "the first camp wasn't finished")
-
-	# Nor can it be lost by abandoning sites, over and over.
-	sim = _fresh()
-	for i in 12:
-		check_eq(_start(sim, Defs.LUMBER_CAMP), "", "starting a camp, time %d" % i)
-		_run(sim, 0.3 + (i % 5) * 0.4)
-		if sim.buildings.back().done:
-			break
-		sim.apply_command({"type": "cancel_building", "id": sim.buildings.back().id})
-		check_eq(sim.lumber_to_spare(), B.START_LUMBER, "lumber after abandoning it, time %d" % i)
-	_start(sim, Defs.LUMBER_CAMP)
-	_run(sim, 8)
-	check(sim.has_lumber_camp(), "no camp after all that")
+	check_eq(sim.lumber_to_spare(), 0, "lumber left")
+	for i in 4:
+		check_eq(_start(sim, Defs.LUMBER_CAMP), "", "camp number %d, with no lumber at all" % (i + 1))
+	_run(sim, 25)
+	check(sim.loads_cut > 0, "no lumber was cut")
 
 
 func test_order_lumber_lying_about_can_be_used() -> void:
 	var sim := _fresh()
 	_lend(sim, -B.START_LUMBER)
-	sim._add_pile(sim.map.landing - Vector2i(3, 2), B.Good.TIMBER, _cost(Defs.LUMBER_CAMP))
-	check_eq(sim.lumber_to_spare(), _cost(Defs.LUMBER_CAMP), "lumber on the ground")
-	check_eq(_start(sim, Defs.LUMBER_CAMP), "", "a camp paid for with it")
+	sim._add_pile(sim.map.landing - Vector2i(3, 2), B.Good.TIMBER, _cost(Defs.COOK_FIRE))
+	check_eq(sim.lumber_to_spare(), _cost(Defs.COOK_FIRE), "lumber on the ground")
+	check_eq(_start(sim, Defs.COOK_FIRE), "", "a cook fire paid for with it")
 	_run(sim, 12)
-	check(sim.has_lumber_camp(), "nobody fetched it")
+	check(sim.buildings.back().done, "nobody fetched it")
 
 
 func test_order_no_site_waits_for_lumber() -> void:

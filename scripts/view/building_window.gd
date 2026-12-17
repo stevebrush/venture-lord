@@ -29,6 +29,7 @@ const RowGrid := preload("res://scripts/view/row_grid.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen"}
 const WIDTH := 440.0
+const FAR_FOR_WATER := 12.0  ## Tiles.
 const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
 
 var _sim: Colony
@@ -166,6 +167,8 @@ func _about_text() -> String:
 			]
 		Defs.STOREHOUSE:
 			return "Room for %d barrels of provisions, which spoil fast on the beach and slowly in here." % def["food_capacity"]
+		Defs.WELL:
+			return "Cooks fetch water for every meal. Bad water makes people sick, and the shore is at its worst in high summer."
 		Defs.COTTAGE:
 			return "A home for %d people." % def["homes"]
 	return ""
@@ -215,12 +218,35 @@ func _needs_rows() -> Array[Dictionary]:
 			"mark": "tick" if _sim.has_lumber_camp() else "dot", "heading": "Firewood",
 			"text": "1 load for every %d meals" % (B.BARRELS_PER_LOAD * B.MEALS_PER_BARREL),
 		})
+	if _building.kind == Defs.WELL:
+		rows.append({"mark": "tick" if _building.sweet else "dot", "heading": "Water", "text": _well_text()})
+	if _building.kind == Defs.COOK_FIRE:
+		rows.append({"mark": "dot", "heading": "Water", "text": _source_text()})
 	if _building.is_field():
 		rows.append({"mark": "dot", "heading": "Planting", "text": _planting_text()})
 	var food := _extra_food()
 	if food != "":
 		rows.append({"mark": "dot", "heading": "Food", "text": food})
 	return rows
+
+
+func _well_text() -> String:
+	return "Sweet all the year round" if _building.sweet else "Sweet for most of the year"
+
+
+## Where a kitchen's water comes from, how good it is and how far off.
+func _source_text() -> String:
+	var source := _sim.water_for(_building)
+	if source.is_empty():
+		return "None to be had"
+	var well: Building = source["well"]
+	var text := "%s, from %s" % [
+		Widgets.sentence(Widgets.WATERS[source["water"]]),
+		"the shore" if well == null else "the %s" % well.title().to_lower(),
+	]
+	if source["far"] > FAR_FOR_WATER:
+		text += "\nA long walk, which keeps cooks from cooking"
+	return text
 
 
 ## When a field can be planted.
@@ -238,6 +264,8 @@ func _days_to_plant() -> int:
 func _drawback_text() -> String:
 	if _building.is_damp_store():
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
+	if _building.kind == Defs.WELL and not _building.sweet:
+		return "This water will go foul in the heat of July and August."
 	if not _building.is_field():
 		return ""
 	var spring := Calendar.day_text(B.PLANT_FROM)
@@ -405,6 +433,7 @@ func _finished_rows() -> Array[Dictionary]:
 						"button": "Cook the seed corn",
 						"action": func() -> void: ordered.emit({"type": "eat_seed"}),
 					})
+				rows.append({"heading": "Water", "text": _source_text()})
 				rows.append({"heading": "Firewood", "text": "%d loads, enough for %d meals" % [
 					_building.amount(B.Good.TIMBER), _meals_of_wood()
 				]})
@@ -427,6 +456,8 @@ func _finished_rows() -> Array[Dictionary]:
 						Widgets.barrels(_building.amount(B.Good.SEED)),
 						Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY),
 					]})
+	if _building.kind == Defs.WELL:
+		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
 	if int(def["homes"]) > 0:
 		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
 	return rows

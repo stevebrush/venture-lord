@@ -46,6 +46,7 @@ var _time := 0.0
 var _trees: Dictionary[Vector2i, Sprite2D] = {}
 var _marks: Dictionary[Vector2i, Sprite2D] = {}
 var _stumps: Dictionary[Vector2i, Sprite2D] = {}
+var _ferns: Dictionary[Vector2i, Sprite2D] = {}  ## In the green hollows.
 var _piles: Dictionary[Vector3i, Sprite2D] = {}
 var _buildings: Dictionary[int, Sprite2D] = {}
 var _plots: Dictionary[int, Sprite2D] = {}
@@ -113,6 +114,8 @@ func finished_art(kind: String) -> Dictionary:
 			return _art.trading_post(size, 1.0, 0)
 		Defs.FISHING_STAGE:
 			return _art.fishing_stage(size, 1.0, 0)
+		Defs.WELL:
+			return _art.well(size, 1.0)
 	return _art.house(kind, size, Art.Step.DONE)
 
 
@@ -197,6 +200,15 @@ func _show_trees(sim: Colony, camp_id: int, is_choosing: bool) -> void:
 			add_child(sprite)
 			_marks[cell] = sprite
 		_marks[cell].modulate.a = 1.0 if marked[cell] == camp_id else 0.35
+	var ferns: Dictionary[Vector2i, bool] = {}
+	for cell in sim.map.hollows:
+		if sim.building_at(cell) == null:
+			ferns[cell] = true
+			if not _ferns.has(cell):
+				var chance := absi(hash(cell))
+				var nudge := Vector2(chance % 21 - 10, (chance / 21) % 9 - 4)
+				_ferns[cell] = _add_sprite(_art.fern(chance / 200 % Art.FERNS), _iso.to_world(cell) + nudge)
+	_drop_missing(_ferns, ferns)
 	for cell in sim.map.stumps:
 		if not _stumps.has(cell):
 			_stumps[cell] = _add_sprite(_art.stump(), _iso.to_world(cell))
@@ -315,6 +327,8 @@ func _building_art(sim: Colony, building: Building) -> Dictionary:
 		return _art.cook_fire(size, building.done, lit, building.food())
 	if building.kind == Defs.FISHING_STAGE:
 		return _art.fishing_stage(size, building.progress(), building.amount(B.Good.FOOD))
+	if building.kind == Defs.WELL:
+		return _art.well(size, building.progress())
 	return _art.house(building.kind, size, _step(building))
 
 
@@ -340,7 +354,8 @@ func _show_settlers(sim: Colony, between: float) -> void:
 		if not _settlers.has(settler.id):
 			_settlers[settler.id] = _add_sprite({}, Vector2.ZERO)
 		var sprite := _settlers[settler.id]
-		Art.apply(sprite, _art.settler(roles.get(settler.site, Art.Role.IDLE), settler.carrying, settler.meal > 0))
+		var role: Art.Role = roles.get(settler.site, Art.Role.IDLE) if settler.sick == 0 else Art.Role.SICK
+		Art.apply(sprite, _art.settler(role, settler.carrying, settler.meal > 0))
 
 		# Each person keeps a little to one side, so a crowd doesn't stack up.
 		var aside := Vector2(settler.id * 7 % 15 - 7, settler.id % 3 - 1)
@@ -354,7 +369,9 @@ func _show_settlers(sim: Colony, between: float) -> void:
 		sprite.rotation = 0.0
 		if sprite.flip_h:
 			sprite.offset.x = -sprite.texture.get_width() - sprite.offset.x
-		if settler.is_working():
+		if settler.sick > 0 and settler.path.is_empty() and settler.meal == 0:
+			sprite.rotation = -1.45 if sprite.flip_h else 1.45  # Lying down.
+		elif settler.is_working():
 			sprite.rotation = sin(beat) * 0.22
 		elif not settler.path.is_empty():
 			sprite.offset.y -= absf(sin(beat)) * 2.5

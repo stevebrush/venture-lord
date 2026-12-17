@@ -1469,14 +1469,14 @@ func _busy_colony(seed_value: int) -> Colony:
 func test_same_seed_and_orders_give_the_same_result() -> void:
 	var first := _busy_colony(5)
 	var second := _busy_colony(5)
-	_run(first, 40)
-	_run(second, 40)
+	_run(first, 50)
+	_run(second, 50)
 	check(first.homes() > 0, "nothing was finished, so this tests too little")
 	check(first.weather.ticks_left > 0, "the weather never changes")
 	check(_fed_lately(first, 25) > 20, "nobody ate, so this tests too little")
 	check(first.to_json() == second.to_json(), "two identical runs came apart")
 	var other := _busy_colony(6)
-	_run(other, 40)
+	_run(other, 50)
 	check(first.to_json() != other.to_json(), "different seeds gave the same run")
 
 

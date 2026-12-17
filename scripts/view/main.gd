@@ -617,7 +617,7 @@ func _color_for(plan: Building) -> Color:
 ## Whether a building could go where it is, but wouldn't do as well as it might:
 ## food would spoil, or corn would do badly or not grow this year.
 func _has_drawback(plan: Building) -> bool:
-	return plan.is_damp_store() or (
+	return plan.is_damp_store() or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.is_field() and (plan.damp > 0 or not sim.grows_this_year(plan))
 	)
 
@@ -629,6 +629,10 @@ func _describe(cell: Vector2i) -> String:
 		if _kind == Defs.STOREHOUSE:
 			var damp := sim.plan_building(_kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
+		if _kind == Defs.WELL:
+			if sim.plan_building(_kind, _footprint(cell).position).sweet:
+				return "A green hollow: sweet water all the year round"
+			return "Ordinary ground: the water will go foul in high summer"
 		if _kind == Defs.FISHING_STAGE:
 			var dock := sim.plan_building(_kind, _footprint(cell).position)
 			return "Here: %s" % Widgets.fish_state(sim.fish_left(dock))
@@ -659,6 +663,10 @@ func _describe(cell: Vector2i) -> String:
 		return "Tree, marked for the %s" % owner.title().to_lower()
 	if sim.map.trees.has(cell):
 		return "Tree"
+	if sim.map.hollows.has(cell):
+		return "Green hollow, with ferns and rushes"
+	if sim.map.is_water(cell):
+		return "%s: %s" % [TERRAIN_NAMES[sim.map.terrain_at(cell)], Widgets.shore(sim)]
 	return TERRAIN_NAMES[sim.map.terrain_at(cell)]
 
 

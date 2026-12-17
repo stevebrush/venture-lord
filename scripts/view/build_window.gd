@@ -8,7 +8,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-const PICTURE := Vector2(84, 60)
+const PICTURE := Vector2(78, 52)
 const TEXT_WIDTH := 330.0
 const COST_WIDTH := 96.0
 const MOST_HEIGHT := 560.0
@@ -69,7 +69,8 @@ func refresh(sim: Colony) -> void:
 static func cost(kind: String) -> String:
 	if kind == Defs.FIELD:
 		return "%d seed corn" % B.SEED_PER_FIELD
-	return "%d lumber" % Defs.DEFS[kind]["timber"]
+	var lumber: int = Defs.DEFS[kind]["timber"]
+	return "%d lumber" % lumber if lumber > 0 else "no lumber"
 
 
 func _add_row(kind: String) -> Dictionary:

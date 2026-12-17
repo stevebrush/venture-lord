@@ -117,6 +117,12 @@ func _init() -> void:
 			ordered.emit({"type": "dev_morale", "percent": percent})
 		)
 
+	var health := _row(column, "Sickness")
+	for sick: Array in [["All well", 0], ["5 more sick", 5]]:
+		_add_button(health, sick[0], func() -> void:
+			ordered.emit({"type": "dev_sick", "count": sick[1]})
+		)
+
 	var time := _row(column, "Skip")
 	for count: int in [1, 10, 30]:
 		_add_button(time, Widgets.days(count), func() -> void: days_skipped.emit(count))

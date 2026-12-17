@@ -60,6 +60,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 			if site.amount(B.Good.SEED) >= B.SEED_PER_FIELD:
 				return "seeded, and waiting until %s" % Calendar.day_text(B.PLANT_FROM)
 			return "has no seed for next year"
+		if site.kind == Defs.WELL:
+			return "the water is %s" % WATERS[sim.well_water(site)]
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
 	if site.job() == Defs.Job.MOVE:
 		if sim.workers_at(site.id).is_empty():
@@ -76,6 +78,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 			return "needs firewood" if sim.has_lumber_camp() else "needs a lumber camp for firewood"
 		if sim.lacks_food(site):
 			return "has no provisions to cook"
+		if site.amount(B.Good.WATER) == 0:
+			return "waiting for water"
 		return "cooking"
 	if site.job() == Defs.Job.TRADE:
 		match sim.neighbors.visit:
@@ -167,6 +171,8 @@ static func purpose(kind: String) -> String:
 			return "Somewhere for your neighbors to come and trade, every couple of weeks."
 		Defs.FIELD:
 			return "Corn, planted by %s, hoed all summer and picked before the frost." % Calendar.day_text(B.PLANT_BY)
+		Defs.WELL:
+			return "Better water for your cooks than the shore. Where you dig matters."
 		Defs.COTTAGE:
 			return "A roof over the heads of %d people." % def["homes"]
 	return ""
@@ -194,6 +200,19 @@ static func advice(sim: Colony, goal: Expedition.Goal) -> String:
 
 static func says(who: String, words: String) -> String:
 	return "“%s”\n— %s" % [words, who]
+
+
+const WATERS := {
+	B.Water.SWEET: "sweet", B.Water.POOR: "poor", B.Water.FOUL: "foul",
+	B.Water.UNBEARABLE: "barely fit to drink",
+}
+
+
+## How good the shore's water is, and whether that is about to change.
+static func shore(sim: Colony) -> String:
+	var change := sim.shore_water_change()
+	var ahead := "" if change == 0 else (", and getting worse" if change > 0 else ", but getting better")
+	return "the water is %s%s" % [WATERS[sim.shore_water()], ahead]
 
 
 ## What the neighbors are: "cautious about you" and so on.
@@ -238,9 +257,13 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "going to eat"
 	if settler.site < 0:
 		return "setting out to explore"
+	if settler.sick > 0:
+		return "sick"
 	var site := sim.building_by_id(settler.site)
 	if site == null:
 		return "idle"
+	if settler.good == B.Good.WATER:
+		return "fetching water, %s" % site.title().to_lower()
 	var place := site.title().to_lower()
 	match settler.task:
 		Settler.Task.BUILD:
@@ -289,6 +312,8 @@ const COMPLAINTS := {
 	B.Complaint.HARD_LABOR: "This work is beneath me",
 	B.Complaint.GRIEF: "I miss a friend",
 	B.Complaint.DEATHS: "Too many of us are dying",
+	B.Complaint.FOUL_WATER: "This water tastes foul",
+	B.Complaint.SICK: "I feel dreadful",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",
@@ -378,6 +403,8 @@ static func _in_words(settler: Settler, complaint: B.Complaint) -> String:
 static func person_state(settler: Settler) -> String:
 	if settler.hunger_state() == Settler.Hunger.STARVING:
 		return "starving"
+	if settler.sick > 0:
+		return "sick"
 	if settler.refuses:
 		return "refuses to work"
 	if settler.hunger_state() == Settler.Hunger.HUNGRY:

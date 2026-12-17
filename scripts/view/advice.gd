@@ -10,8 +10,10 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const MOST := 3  ## Things said at once, so that the worst stands out.
+const FAR_WELL := 12.0  ## Tiles.
 const LITTLE_FOOD := 30  ## Days of it.
 const MANY_IDLE := 30
 const FEW_FISH := 0.25
@@ -25,6 +27,9 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "Men are going hungry, sir. Nothing else matters until that's put right."])
 	elif sim.days_of_food() < LITTLE_FOOD:
 		said.append([Widgets.SAILOR, "I've seen the bottom of a barrel before, sir, and it comes up quick. Find more food, or make this last."])
+	var water := _water(sim)
+	if water != "":
+		said.append([Widgets.SOLDIER, water])
 	if sim.ration == B.Ration.STARVATION:
 		said.append([Widgets.SOLDIER, "You can hold men to rations like these for a little while. Not for long, and they'll hate you for it."])
 	var cold := sim.settlers.filter(func(each: Settler) -> bool: return each.last_meal == Settler.Meal.COLD).size()
@@ -57,6 +62,27 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if said.is_empty():
 		said.append([Widgets.SAILOR, "Nothing to trouble you with today, sir. I'd enjoy it while it lasts."])
 	return said.slice(0, MOST)
+
+
+## Captain Hale has seen what bad water does to an army.
+static func _water(sim: Colony) -> String:
+	var wells := sim.wells()
+	var far := sim.buildings.any(func(each: Building) -> bool:
+		var well: Building = sim.water_for(each).get("well") if each.job() == Defs.Job.COOK else null
+		return well != null and WorldMap.distance(each.cell, well.cell) > FAR_WELL
+	)
+	if wells.is_empty():
+		if sim.count_sick() > 0:
+			return "It's the water, sir. I've seen it empty a camp faster than any enemy. Dig a well, and don't drink from that shore."
+		var month: int = Calendar.date(sim.day())["month"]
+		if month >= 5 and month <= 8:
+			return "That water by the shore has salt in it, and it'll be worse when the heat comes. I'd have men digging for better before midsummer."
+		return ""
+	if far:
+		return "The cooks are walking half the day for water. Put a fire near the well, sir, and the men will go where the food is."
+	if sim.count_sick() > 0 and not wells.any(func(well: Building) -> bool: return well.sweet):
+		return "Even the well's turned bad in this heat. Look for low green ground with ferns in it, sir. That's where a spring lies close."
+	return ""
 
 
 static func _count(sim: Colony, kind: String) -> int:

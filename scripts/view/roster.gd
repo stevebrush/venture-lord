@@ -245,7 +245,7 @@ func _refresh() -> void:
 func _passes(settler: Settler) -> bool:
 	match _filter:
 		Filter.IDLE:
-			return settler.site == 0
+			return settler.is_idle()
 		Filter.CARPENTERS:
 			return settler.skill == B.Skill.CARPENTER
 		Filter.WOODSMEN:

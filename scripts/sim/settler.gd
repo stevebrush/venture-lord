@@ -42,6 +42,11 @@ var moved_in := 0  ## The day they did.
 var morale := 100
 var refuses := false  ## Morale is so low that they won't work.
 var last_meal := Meal.NONE
+var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
+var tainted := 0  ## What all the bad water so far has done to them.
+var sick := 0  ## Days of it left. They can't work, and aren't idle either.
+var was_at := 0  ## Where they worked before that.
+var water := B.Water.SWEET  ## What sort they are carrying.
 var work_owed := 0  ## Part of a tick's work, in hundredths.
 var hunger := 0  ## Since they were last full. See Balance.MEAL.
 var burned := 0  ## The same, but since their last meal.
@@ -51,6 +56,11 @@ var meal := 0  ## Ticks of eating left.
 
 func cell() -> Vector2i:
 	return Vector2i(pos.round())
+
+
+## Free to be given something to do.
+func is_idle() -> bool:
+	return site == 0 and sick == 0
 
 
 ## How much building they get done in a tick.
@@ -191,6 +201,11 @@ func to_dict() -> Dictionary:
 		"morale": morale,
 		"refuses": refuses,
 		"last_meal": last_meal,
+		"drank": drank,
+		"tainted": tainted,
+		"sick": sick,
+		"was_at": was_at,
+		"water": water,
 		"work_owed": work_owed,
 		"hunger": hunger,
 		"burned": burned,
@@ -229,6 +244,11 @@ func from_dict(data: Dictionary) -> void:
 	morale = int(data["morale"])
 	refuses = data["refuses"]
 	last_meal = int(data["last_meal"]) as Meal
+	drank = int(data["drank"])
+	tainted = int(data["tainted"])
+	sick = int(data["sick"])
+	was_at = int(data["was_at"])
+	water = int(data["water"]) as B.Water
 	work_owed = int(data["work_owed"])
 	hunger = int(data["hunger"])
 	burned = int(data["burned"])

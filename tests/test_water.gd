@@ -1,0 +1,212 @@
+extends "res://tests/test_colony.gd"
+## Wells, the water cooks use, and the sickness that comes of bad water. Shares the
+## helpers of the other colony tests, but only runs its own.
+
+const Calendar := preload("res://scripts/sim/calendar.gd")
+
+
+func _runs(method_name: String) -> bool:
+	return method_name.begins_with("test_water_")
+
+
+## Jumps to the middle of a month in the first year, without what happens between.
+func _skip_to(sim: Colony, month: int) -> void:
+	while Calendar.date(sim.day())["month"] != month or Calendar.date(sim.day())["day"] < 10:
+		sim.tick_count += B.TICKS_PER_DAY
+
+
+## A finished well as near as it can be to a cell.
+func _well(sim: Colony, near: Vector2i) -> Building:
+	var well := _place(sim, near, Defs.WELL)
+	sim.apply_command({"type": "dev_finish", "id": well.id})
+	return well
+
+
+func _first_hollow(sim: Colony) -> Vector2i:
+	var best := Vector2i.ZERO
+	for cell in sim.map.hollows:
+		if WorldMap.distance(cell, sim.map.landing) < WorldMap.distance(best, sim.map.landing):
+			best = cell
+	return best
+
+
+## A kitchen with everything but water, and four cooks.
+func _cooks(sim: Colony) -> Building:
+	var fire := _place(sim, sim.map.landing - Vector2i(5, 0), Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	fire.add(B.Good.TIMBER, 200)
+	_staff(sim, fire, 4)
+	return fire
+
+
+func test_water_hollows() -> void:
+	for seed_value in 25:
+		var sim := _colony(seed_value)
+		var map := sim.map
+		check(map.hollows.size() > 50, "map %d: only %d tiles of hollow" % [seed_value, map.hollows.size()])
+		var gap := WorldMap.distance(_first_hollow(sim), map.landing)
+		check(gap > 12.0 and gap < 25.0, "map %d: the closest hollow is %.0f away" % [seed_value, gap])
+		for cell in map.hollows:
+			if map.terrain_at(cell) != WorldMap.Terrain.GRASS or map.trees.has(cell):
+				check(false, "map %d: something is wrong with the hollow at %s" % [seed_value, cell])
+		check(map.reachable(map.landing - Vector2i(1, 0), _first_hollow(sim)), "map %d: no way there" % seed_value)
+
+
+func test_water_where_wells_can_go() -> void:
+	var sim := _colony()
+	var told := {}
+	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE - 2, WorldMap.SIZE - 2)):
+		var kind := sim.map.terrain_at(cell)
+		var problem := sim.placement_problem(Defs.WELL, cell) if kind in [WorldMap.Terrain.SAND, WorldMap.Terrain.MARSH] else ""
+		if kind in [WorldMap.Terrain.SAND, WorldMap.Terrain.MARSH]:
+			told[kind] = told.get(kind, 0) + 1
+			if problem == "":
+				check(false, "a well can be dug at %s" % cell)
+	check(told.size() == 2, "there was no beach or marsh to try")
+	var ordinary := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.WELL)
+	check(not ordinary.sweet, "a well by the landing place is in a hollow")
+	var sweet := _place(sim, _first_hollow(sim), Defs.WELL)
+	check(sweet.sweet, "a well in a hollow is ordinary")
+	check_eq(ordinary.def()["timber"], 0, "lumber for a well")
+	check_eq(ordinary.workers_full(), 10, "people for a well")
+
+	# Ten people take about four days, and are free again afterwards.
+	_staff(sim, ordinary, 10)
+	_run(sim, 6)
+	check(ordinary.done, "it isn't dug after six days")
+	check_eq(sim.idle_count(), 100, "idle once it is dug")
+
+	# An ordinary one goes foul in the heat. The shore is always worse.
+	for month in range(5, 13):
+		_skip_to(sim, month)
+		check_eq(sim.well_water(sweet), B.Water.SWEET, "a hollow's water in month %d" % month)
+		var expected := B.Water.FOUL if month in [7, 8] else B.Water.SWEET
+		check_eq(sim.well_water(ordinary), expected, "ordinary water in month %d" % month)
+		check(sim.shore_water() > sim.well_water(ordinary), "the shore is as good in month %d" % month)
+
+
+func test_water_cooks_go_further_for_it_as_the_shore_gets_worse() -> void:
+	var sim := _colony()
+	var fire := _cooks(sim)
+	check(sim.water_for(fire)["well"] == null, "water comes from a well that isn't there")
+	var other := Vector2i.ZERO  # The closest hollow that is a long way off.
+	for cell in sim.map.hollows:
+		if WorldMap.distance(cell, fire.cell) > 25.0 and WorldMap.distance(cell, fire.cell) < WorldMap.distance(other, fire.cell):
+			other = cell
+	var far := _well(sim, other)
+	check(sim.water_for(fire)["well"] == null, "cooks go %.0f tiles for water in May" % WorldMap.distance(fire.cell, far.cell))
+	_skip_to(sim, 7)
+	check_eq(sim.water_for(fire)["well"], far, "where they go in July")
+
+	# One close by is always worth it, but a sweet one further off beats a foul one.
+	sim = _colony()
+	fire = _cooks(sim)
+	var near := _well(sim, fire.cell - Vector2i(4, 0))
+	check_eq(sim.water_for(fire)["well"], near, "where they go in May with a well close by")
+	_run(sim, 3)
+	check(sim.barrels_cooked > 0, "nothing was cooked")
+	check_eq(fire.taint, 0, "taint in meals made with sweet water")
+	far = _well(sim, _first_hollow(sim))
+	_skip_to(sim, 7)
+	check_eq(sim.water_for(fire)["well"], far, "where they go when the near one is foul")
+
+
+func test_water_never_stops_a_kitchen() -> void:
+	var sim := _colony()
+	var fire := _cooks(sim)
+	_skip_to(sim, 7)
+	_run(sim, 4)
+	check(sim.barrels_cooked >= 8, "only %d barrels cooked with water from the shore" % sim.barrels_cooked)
+	check(fire.taint >= 290, "the meals have a taint of %d in July" % fire.taint)
+	check(fire.amount(B.Good.WATER) <= B.MOST_WATER + 4 * B.LOAD[B.Good.WATER], "too much water")
+	check_eq(sim.total_on_ground(B.Good.WATER), 0, "water lying about")
+
+
+func test_water_bad_enough_makes_people_sick() -> void:
+	var sick := {}
+	for dug: bool in [false, true]:
+		var sim := _hungry_colony()
+		sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 1000})
+		_cooks(sim)
+		if dug:
+			_well(sim, _first_hollow(sim))
+			_well(sim, sim.map.landing - Vector2i(9, 0)).sweet = true
+		_run(sim, 31)
+		check_eq(sim.count_sick(), 0, "sick in May, %s" % ("with a well" if dug else "without"))
+		var ever := {}
+		for day in 100:
+			_run(sim, 1)
+			for settler in sim.settlers:
+				if settler.sick > 0:
+					ever[settler.id] = true
+					check(not sim.workers_at(0).has(settler.id), "someone sick counts as idle")
+		sick[dug] = ever.size()
+		var of_sickness := sim.dead.filter(func(who: Dictionary) -> bool: return who["of"] == "sickness").size()
+		check((of_sickness > 0) != dug, "%d died of sickness, %s" % [of_sickness, "with a well" if dug else "without"])
+	check(sick[false] > 40, "only %d fell sick without a well" % sick[false])
+	check_eq(sick[true], 0, "fell sick with sweet water")
+
+
+func test_water_they_complain_before_they_fall_sick() -> void:
+	var sim := _hungry_colony()
+	_cooks(sim)
+	_run(sim, 45)
+	var complaining := sim.settlers.filter(func(each: Settler) -> bool:
+		return sim.complaints(each).has(B.Complaint.FOUL_WATER)
+	).size()
+	check(complaining > 50, "only %d complain of the water in mid-June" % complaining)
+	check(sim.count_sick() < 5, "%d are sick already" % sim.count_sick())
+
+
+func test_water_being_sick() -> void:
+	var sim := _colony()
+	var fire := _cooks(sim)
+	_run(sim, 1)
+	var cook := sim.settler_by_id(sim.workers_at(fire.id)[0])
+	sim._fall_sick(cook)
+	check_eq(sim.workers_at(fire.id).size(), 3, "cooks with one sick")
+	check_eq(sim.idle_count(), 96, "idle with a cook sick")
+	check(sim.needs_people(fire), "the fire doesn't ask for another cook")
+	check(not sim.suggest_workers(fire).has(cook.id), "someone sick was suggested")
+	var team := sim.workers_at(fire.id)
+	team.append(cook.id)
+	check(_send(sim, fire, team).contains("is sick"), "someone sick was sent to work")
+	check_eq(sim.news.back()["kind"], "sick", "the news")
+	_run(sim, 1)
+	check(not cook.is_busy(), "they are working, sick")
+
+	# They go back to where they were, unless someone has taken their place.
+	sim.apply_command({"type": "dev_sick", "count": 0})
+	check_eq(cook.site, fire.id, "where they go once they are well")
+	sim._fall_sick(cook)
+	_send(sim, fire, sim.suggest_workers(fire))
+	sim.apply_command({"type": "dev_sick", "count": 0})
+	check(cook.is_idle(), "they took a place that was filled")
+
+	# Being without a home or hungry makes it likelier to kill.
+	var lost := {}
+	for housed: bool in [false, true]:
+		sim = _colony()
+		sim.needs_off = false
+		lost[housed] = 0
+		for settler: Settler in sim.settlers.duplicate():
+			settler.home = 5 if housed else 0
+			settler.sick = 1
+			sim._update_health(settler)
+		lost[housed] = sim.dead.size()
+	check(lost[false] > lost[true] and lost[true] > 0, "died without homes, and with: %s" % lost)
+
+
+func test_water_saves() -> void:
+	var sim := _hungry_colony(3)
+	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 500})
+	_cooks(sim)
+	_place(sim, sim.map.landing - Vector2i(8, 3), Defs.WELL)
+	for days: float in [0.4, 20.3, 50.0]:
+		_run(sim, days)
+		var loaded := Colony.new()
+		loaded.from_dict(JSON.parse_string(sim.to_json()))
+		check(loaded.to_json() == sim.to_json(), "differs on loading after %.1f days" % days)
+		_run(sim, 4)
+		_run(loaded, 4)
+		check(loaded.to_json() == sim.to_json(), "drifts after loading after %.1f days" % days)

@@ -24,6 +24,8 @@ var cuts: Dictionary[Vector2i, int] = {}  ## Ticks of chopping done on a tree.
 var stumps: Dictionary[Vector2i, bool] = {}
 var solid: Dictionary[Vector2i, bool] = {}  ## Cells under finished buildings.
 var landing := Vector2i.ZERO  ## Where the landing place goes.
+## Damp green ground where a spring is close below. A well here is always sweet.
+var hollows: Dictionary[Vector2i, bool] = {}
 var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
 var known_fish: Dictionary[Vector2i, bool] = {}  ## Those explorers have found.
 
@@ -79,6 +81,43 @@ func generate(rng: RandomNumberGenerator) -> void:
 			if Rect2i(-1, -1, 4, 4).has_point(Vector2i(x, y)):
 				terrain[_index(cell)] = Terrain.SAND
 	rebuild_paths()
+	_make_hollows(rng.seed)
+
+
+## Scatters the green hollows inland, the first of them not too far from the
+## landing place. They have their own dice, so the rest of a map doesn't depend on
+## them. Nothing but ferns grows in one.
+func _make_hollows(seed_value: int) -> void:
+	hollows.clear()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 31 + 7
+	var middles: Array[Vector2i] = []
+	for attempt in 4000:
+		if middles.size() >= B.HOLLOWS:
+			break
+		var middle := Vector2i(dice.randi_range(3, SIZE - 4), dice.randi_range(3, SIZE - 4))
+		var inland := landing.x - middle.x
+		if inland < B.HOLLOW_INLAND.x or inland > B.HOLLOW_INLAND.y:
+			continue
+		var gap := distance(middle, landing)
+		if middles.is_empty() and (gap < B.FIRST_HOLLOW.x or gap > B.FIRST_HOLLOW.y):
+			continue
+		if gap < B.FIRST_HOLLOW.x or not reachable(landing - Vector2i(1, 0), middle):
+			continue
+		if middles.any(func(other: Vector2i) -> bool: return distance(middle, other) < B.HOLLOWS_APART):
+			continue
+		var cells: Array[Vector2i] = []
+		for cell in cells_in(Rect2i(middle - Vector2i(3, 3), Vector2i(7, 7))):
+			var edge := B.HOLLOW_SIZE + dice.randf_range(-0.3, 0.3)
+			if Vector2(cell - middle).length() <= edge:
+				cells.append(cell)
+		if cells.any(func(cell: Vector2i) -> bool: return terrain_at(cell) != Terrain.GRASS):
+			continue
+		middles.append(middle)
+		for cell in cells:
+			hollows[cell] = true
+			if trees.erase(cell):
+				_astar.set_point_weight_scale(cell, move_cost(cell))
 
 
 ## One day of fish breeding. A spot that is half full does best.
@@ -243,6 +282,7 @@ func to_dict() -> Dictionary:
 		"terrain": terrain.hex_encode(),
 		"trees": _number_list(trees),
 		"cuts": _number_list(cuts),
+		"hollows": _cell_list(hollows.keys()),
 		"fish": _number_list(fish),
 		"known_fish": _cell_list(known_fish.keys()),
 		"marked": _number_list(marked),
@@ -257,6 +297,7 @@ func from_dict(data: Dictionary) -> void:
 	_read_numbers(data["trees"], trees)
 	_read_numbers(data["cuts"], cuts)
 	_read_numbers(data["marked"], marked)
+	_read_cells(data["hollows"], hollows)
 	_read_numbers(data["fish"], fish)
 	_read_cells(data["known_fish"], known_fish)
 	_read_cells(data["stumps"], stumps)

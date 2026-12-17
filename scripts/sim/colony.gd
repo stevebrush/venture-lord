@@ -42,7 +42,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const NOWHERE := Vector2i(-1, -1)
 
 ## Woodcutters go this much further for timber already lying about than for
@@ -106,6 +106,7 @@ var unlock_all := false  ## For testing: everything can be built from the start.
 var revision := 0
 
 var _next_building_id := 1
+var _shores: Dictionary[Vector2i, Vector2i] = {}  ## See _shore_by(). Not saved.
 
 
 ## What settlers have already set out to do, so two don't chase the same thing.
@@ -203,10 +204,11 @@ func tick() -> void:
 		_spoil(building)
 	for settler: Settler in settlers.duplicate():
 		settler.live()
-		if (tick_count + settler.id) % B.TICKS_PER_DAY == 0:
-			_update_morale(settler)
 		if settler.is_dead():
-			_die(settler)
+			_die(settler, "hunger")
+		elif (tick_count + settler.id) % B.TICKS_PER_DAY == 0:
+			_update_morale(settler)
+			_update_health(settler)
 
 
 # --- Reading the state -------------------------------------------------------
@@ -252,11 +254,18 @@ func idle_count() -> int:
 	return workers_at(0).size()
 
 
+func count_sick() -> int:
+	var count := 0
+	for settler in settlers:
+		count += int(settler.sick > 0)
+	return count
+
+
 ## The ids of everyone sent to a building. Use 0 for the idle.
 func workers_at(building_id: int) -> Array[int]:
 	var ids: Array[int] = []
 	for settler in settlers:
-		if settler.site == building_id:
+		if settler.site == building_id and (building_id != 0 or settler.is_idle()):
 			ids.append(settler.id)
 	return ids
 
@@ -380,7 +389,7 @@ func axes_free(camp: Building = null) -> int:
 ## Whether someone can be given a job at a building. Nobody is taken off one job
 ## for another: they have to be idle first.
 func is_free_for(settler: Settler, building: Building) -> bool:
-	return settler.site == 0 or settler.site == building.id
+	return settler.is_idle() or settler.site == building.id
 
 
 ## Whether people are standing about at a lumber camp with nothing to cut.
@@ -423,7 +432,7 @@ func candidates(building: Building) -> Array[int]:
 	var right: B.Skill = building.def()["skill"]
 	var order := []
 	for settler in settlers:
-		var place := 1 if settler.site == 0 else 2
+		var place := 1 if settler.is_idle() else 2
 		if settler.site == building.id:
 			place = 0
 		var fit := 1 if settler.skill == B.Skill.NONE else 2
@@ -516,6 +525,10 @@ func complaints(settler: Settler) -> Dictionary[B.Complaint, int]:
 			add.call(B.Complaint.STARVATION_RATIONS, B.COMPLAINTS[B.Complaint.STARVATION_RATIONS])
 	if settler.last_meal == Settler.Meal.COLD and settler.since_meal < B.MEAL_REMEMBERED:
 		add.call(B.Complaint.COLD_FOOD, B.COMPLAINTS[B.Complaint.COLD_FOOD])
+	if settler.drank >= B.TASTES_FOUL and settler.since_meal < B.MEAL_REMEMBERED:
+		add.call(B.Complaint.FOUL_WATER, B.COMPLAINTS[B.Complaint.FOUL_WATER])
+	if settler.sick > 0:
+		add.call(B.Complaint.SICK, B.COMPLAINTS[B.Complaint.SICK])
 	if settler.home == 0:
 		add.call(B.Complaint.OUTSIDE, B.OUTSIDE[int(Calendar.date(day())["month"]) - 1])
 		if day() - last_rain < B.WET_FOR:
@@ -623,6 +636,78 @@ func lacks_food(kitchen: Building) -> bool:
 	if kitchen.job() != Defs.Job.COOK or kitchen.food() > 0:
 		return false
 	return not B.FOODS.any(func(good: B.Good) -> bool: return on_the_way(kitchen, good) > 0)
+
+
+## The month from 0 for January, to look things up by.
+func _month() -> int:
+	return int(Calendar.date(day())["month"]) - 1
+
+
+## How good the water is along the shore at this time of year.
+func shore_water() -> B.Water:
+	return B.SHORE_WATER[_month()]
+
+
+## Whether the shore will be worse next month (more than 0), better or the same.
+func shore_water_change() -> int:
+	return B.SHORE_WATER[(_month() + 1) % 12] - shore_water()
+
+
+func well_water(well: Building) -> B.Water:
+	return B.Water.SWEET if well.sweet else B.WELL_WATER[_month()]
+
+
+func wells() -> Array[Building]:
+	return buildings.filter(func(each: Building) -> bool: return each.done and each.kind == Defs.WELL)
+
+
+## Where a kitchen's water comes from now: the "well", or null for the shore, with
+## its "cell", how "far" that is and how good the "water" is. The worse the closest
+## water is, the further cooks will go for better.
+func water_for(kitchen: Building) -> Dictionary:
+	var shore := _shore_by(kitchen)
+	var best := {}
+	var best_score := INF
+	if shore != NOWHERE:
+		best = {"well": null, "cell": shore, "water": shore_water()}
+		best["far"] = WorldMap.distance(kitchen.cell, shore)
+		best_score = best["far"] + B.WATER_MINDED[shore_water()]
+	for well in wells():
+		var far := WorldMap.distance(kitchen.cell, well.cell)
+		var score := far + B.WATER_MINDED[well_water(well)]
+		if score <= best_score:
+			best = {"well": well, "cell": well.cell, "water": well_water(well), "far": far}
+			best_score = score
+	return best
+
+
+## What people drink with cold food: a well if there is one close by, or the shore.
+func water_near(store: Building) -> B.Water:
+	var best := shore_water()
+	for well in wells():
+		if WorldMap.distance(store.cell, well.cell) <= B.WELL_REACH:
+			best = mini(best, well_water(well)) as B.Water
+	return best
+
+
+## The closest place to a building where someone can fill a bucket from the shore.
+## The land doesn't change, so it only has to be worked out again if it is built on.
+func _shore_by(building: Building) -> Vector2i:
+	var known: Vector2i = _shores.get(building.cell, NOWHERE)
+	if known != NOWHERE and map.is_walkable(known):
+		return known
+	var best := NOWHERE
+	var best_gap := INF
+	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)):
+		var gap := WorldMap.distance(building.cell, cell)
+		if gap >= best_gap or not map.is_walkable(cell) or not map.reachable(_gathering_cell(), cell):
+			continue
+		for step in WorldMap.ORTHOGONAL:
+			if map.in_bounds(cell + step) and map.is_water(cell + step):
+				best = cell
+				best_gap = gap
+	_shores[building.cell] = best
+	return best
 
 
 ## Whether it is the time of year for it.
@@ -874,23 +959,12 @@ func lumber_to_spare() -> int:
 	return spare
 
 
-## Timber that has to be kept for the first lumber camp. Without one there would
-## never be any more.
-func _kept_for_first_camp() -> int:
-	for building in buildings:
-		if building.kind == Defs.LUMBER_CAMP:
-			return 0
-	return Defs.DEFS[Defs.LUMBER_CAMP]["timber"]
-
-
 ## Why the colony can't pay for a kind of building, or "" if it can.
 func lumber_problem(kind: String) -> String:
 	var cost: int = Defs.DEFS[kind]["timber"]
 	var spare := maxi(0, lumber_to_spare())
 	if spare < cost:
 		return "You need %d lumber, and have %d." % [cost, spare]
-	if kind != Defs.LUMBER_CAMP and cost > 0 and spare - cost < _kept_for_first_camp():
-		return "Keep %d lumber back for your first lumber camp." % _kept_for_first_camp()
 	return ""
 
 
@@ -945,6 +1019,8 @@ func placement_problem(kind: String, cell: Vector2i, all_fish := false) -> Strin
 			return "The ground is too wet."
 		if kind == Defs.FIELD and map.terrain_at(spot) == WorldMap.Terrain.SAND:
 			return "Corn won't grow in sand."
+		if kind == Defs.WELL and map.terrain_at(spot) == WorldMap.Terrain.SAND:
+			return "There is only salt water under the beach."
 	var trees := trees_for(null, rect).size()
 	if trees > 0:
 		return "%s in the way. Have a lumber camp cut %s down first." % (
@@ -995,6 +1071,9 @@ func plan_building(kind: String, cell: Vector2i) -> Building:
 	building.damp = mini(marsh, B.DAMPEST)
 	if building.is_field():
 		building.crop.soil = 100 - (100 - B.MARSH_HARVEST) * building.damp / B.DAMPEST
+	if kind == Defs.WELL:
+		var inside := WorldMap.cells_in(building.rect()).filter(func(spot: Vector2i) -> bool: return map.hollows.has(spot))
+		building.sweet = inside.size() * 2 >= building.rect().get_area()
 	if kind == Defs.FISHING_STAGE:
 		building.spot = spot_beside(building.rect())
 	for other in buildings:
@@ -1024,6 +1103,8 @@ func workers_problem(building: Building, workers: Array[int]) -> String:
 		var settler := settler_by_id(id)
 		if settler == null or settler.site < 0:
 			return "Some of those people are off exploring."
+		if settler.sick > 0:
+			return "%s is sick." % settler.name
 		if not is_free_for(settler, building):
 			return "%s already has a job at the %s." % [
 				settler.name, building_by_id(settler.site).title().to_lower()
@@ -1088,6 +1169,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
 ##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
 ##   {"type": "dev_morale", "percent": int}  for everyone, for now
+##   {"type": "dev_sick", "count": int}  this many more, or 0 to make everyone well
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 func apply_command(command: Dictionary) -> String:
@@ -1152,6 +1234,8 @@ func apply_command(command: Dictionary) -> String:
 			for settler in settlers:
 				settler.morale = clampi(command["percent"], 0, 100)
 			return ""
+		"dev_sick":
+			return _dev_sick(command["count"])
 		"dev_fish":
 			for spot in map.fish:
 				map.fish[spot] = B.MOST_FISH * int(command["percent"]) / 100
@@ -1391,7 +1475,7 @@ func _bring_back(party: Expedition) -> void:
 			var unlucky: Settler = party.members.pop_at(rng.randi_range(0, party.members.size() - 1))
 			lost.append(unlucky.name)
 			taken.append(unlucky)
-			dead.append({"name": unlucky.name, "day": day()})
+			dead.append({"name": unlucky.name, "day": day(), "of": "exploring"})
 	var at := party.exit
 	if not map.is_walkable(at):
 		at = _cells_around(Rect2i(at, Vector2i.ONE), 1)[0]
@@ -1421,6 +1505,20 @@ func _bring_back(party: Expedition) -> void:
 	if lost.is_empty():
 		last_safe_return = day()
 	revision += 1
+
+
+func _dev_sick(count: int) -> String:
+	for settler: Settler in settlers.duplicate():
+		if count == 0:
+			settler.tainted = 0
+			if settler.sick > 0:
+				_get_well(settler)
+		elif count > 0 and settler.sick == 0 and settler.site >= 0:
+			_fall_sick(settler)
+			count -= 1
+			if count == 0:
+				return ""
+	return ""
 
 
 func _dev_return() -> String:
@@ -1867,6 +1965,8 @@ func _eat(settler: Settler) -> void:
 			settler.clear_task()  # All gone. They go back to work for now.
 			return
 		settler.last_meal = Settler.Meal.COLD if is_cold else Settler.Meal.HOT
+		settler.drank = water_near(kitchen) * 100 if is_cold else kitchen.taint
+		settler.tainted += settler.drank * served / B.MEAL
 		if is_cold:
 			kitchen.opened -= served
 		else:
@@ -1878,8 +1978,8 @@ func _eat(settler: Settler) -> void:
 		settler.clear_task()
 
 
-## Cooks fetch firewood and food while the kitchen is low on them, and otherwise
-## turn the food into meals.
+## Cooks fetch firewood, water and food while the kitchen is low on them, and
+## otherwise turn the food into meals.
 func _find_kitchen_work(settler: Settler, claims: Claims, kitchen: Building) -> bool:
 	var load_size: int = B.LOAD[B.Good.FOOD]
 	var raw := kitchen.food()
@@ -1889,12 +1989,18 @@ func _find_kitchen_work(settler: Settler, claims: Claims, kitchen: Building) -> 
 	wood += claims.inbound.get(Vector2i(kitchen.id, B.Good.TIMBER), 0)
 	if wood < B.LOW_FIREWOOD and _fetch_wood(settler, claims, kitchen):
 		return true
+	var water: int = kitchen.amount(B.Good.WATER)
+	water += claims.inbound.get(Vector2i(kitchen.id, B.Good.WATER), 0)
+	if water < B.LOW_WATER and _fetch_water(settler, kitchen):
+		return true
 	if room >= load_size and raw + coming < load_size * 2:
 		if _fetch_food(settler, claims, kitchen, room):
 			return true
 	if _can_cook(kitchen):
 		return _start_at(settler, Settler.Task.COOK, kitchen.id)
-	# Nothing to do at the fire, so lay in more of both.
+	# Nothing to do at the fire, so lay in more of everything.
+	if water < B.MOST_WATER and _fetch_water(settler, kitchen):
+		return true
 	if wood < B.MOST_FIREWOOD and _fetch_wood(settler, claims, kitchen):
 		return true
 	return room >= load_size and _fetch_food(settler, claims, kitchen, room)
@@ -1904,13 +2010,26 @@ func _can_cook(kitchen: Building) -> bool:
 	return (
 		kitchen.food() > 0
 		and kitchen.amount(B.Good.TIMBER) > 0
+		and kitchen.amount(B.Good.WATER) > 0
 		and kitchen.cooked < B.MOST_MEALS * B.MEAL
+	)
+
+
+## Sends a cook for water. There is always the shore, so they never go without.
+func _fetch_water(settler: Settler, kitchen: Building) -> bool:
+	var source := water_for(kitchen)
+	if source.is_empty():
+		return false
+	var well: Building = source["well"]
+	return _start_haul(
+		settler, B.Good.WATER, B.LOAD[B.Good.WATER], source["cell"],
+		well.id if well != null else Settler.FROM_GROUND, kitchen.id
 	)
 
 
 ## Firewood for a kitchen, if there is any that isn't set aside for building.
 func _fetch_wood(settler: Settler, claims: Claims, kitchen: Building) -> bool:
-	var spare := lumber_to_spare() - _kept_for_first_camp()
+	var spare := lumber_to_spare()
 	return spare > 0 and _fetch_timber(settler, claims, kitchen, mini(spare, B.LOAD[B.Good.TIMBER]))
 
 
@@ -1976,6 +2095,13 @@ func _cook(settler: Settler) -> void:
 			kitchen.burned = 0
 			kitchen.add(B.Good.TIMBER, -1)
 			loads_burned += 1
+		# A measure of the water goes in, as good or bad as all of it together.
+		var bad := roundi(float(kitchen.foul) / kitchen.amount(B.Good.WATER))
+		kitchen.foul = maxi(0, kitchen.foul - bad)
+		kitchen.add(B.Good.WATER, -1)
+		if kitchen.amount(B.Good.WATER) == 0:
+			kitchen.foul = 0
+		kitchen.taint = (kitchen.taint * kitchen.cooked + bad * 100 * B.BARREL) / (kitchen.cooked + B.BARREL)
 		kitchen.cooked += B.BARREL
 		barrels_cooked += 1
 		settler.clear_task()
@@ -2047,12 +2173,69 @@ func _spoil(building: Building) -> void:
 		barrels_spoiled += 1
 
 
-func _die(settler: Settler) -> void:
+func _die(settler: Settler, cause: String) -> void:
 	_give_up(settler)  # Puts down whatever they had.
 	settlers.erase(settler)
-	dead.append({"name": settler.name, "day": day()})
-	_tell({"kind": "death", "name": settler.name})
+	dead.append({"name": settler.name, "day": day(), "of": cause})
+	_tell({"kind": "death", "name": settler.name, "of": cause})
 	_mourn(settler)
+
+
+## One day of getting sick, or over it. Bad water does it, after a while, and being
+## hungry or without a home makes it likelier and deadlier.
+func _update_health(settler: Settler) -> void:
+	settler.tainted = settler.tainted * B.TAINT_LASTS / 100
+	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
+	if settler.sick > 0:
+		settler.sick -= 1
+		if settler.sick > 0:
+			return
+		var danger := B.SICK_DIES + (B.SICK_DIES_OUTSIDE if settler.home == 0 else 0)
+		danger += B.SICK_DIES_HUNGRY if is_hungry else 0
+		if rng.randi_range(1, 100) <= danger:
+			_die(settler, "sickness")
+		else:
+			_get_well(settler)
+		return
+	if settler.site < 0 or settler.tainted <= B.SICKENS_AT:
+		return
+	var odds := (settler.tainted - B.SICKENS_AT) * B.SICK_ODDS
+	odds = odds * B.SICK_OUTSIDE / 100 if settler.home == 0 else odds
+	odds = odds * B.SICK_HUNGRY / 100 if is_hungry else odds
+	if rng.randi_range(1, 100000) <= odds:
+		_fall_sick(settler)
+
+
+func _fall_sick(settler: Settler) -> void:
+	if count_sick() == 0:
+		_tell({"kind": "sick", "name": settler.name})
+	_give_up(settler)
+	settler.was_at = settler.site
+	settler.site = 0
+	settler.sick = rng.randi_range(B.SICK_DAYS.x, B.SICK_DAYS.y)
+	revision += 1
+
+
+## Goes back to where they worked, if nobody has taken their place.
+func _get_well(settler: Settler) -> void:
+	settler.sick = 0
+	settler.tainted = settler.tainted * B.TAINT_AFTER / 100
+	var place := building_by_id(settler.was_at)
+	if place != null and people_short(place) > 0:
+		settler.site = place.id
+	settler.was_at = 0
+	settler.clear_task()
+	revision += 1
+
+
+## The sick keep to their own cottage, or to wherever the others are.
+func _rest(settler: Settler) -> void:
+	var home := building_by_id(settler.home)
+	var bed := home.cell if home != null else _gathering_place(settler)
+	settler.clear_task()
+	settler.wait = B.RETRY_TICKS * 2
+	if WorldMap.distance(settler.cell(), bed) > 5.0 or _is_crowded(settler):
+		_stroll(settler, bed, 3)
 
 
 ## Friends take a death hard, wherever they are, and everyone else a little.
@@ -2202,6 +2385,9 @@ func _look_for_work(settler: Settler) -> void:
 		return
 	if settler.site < 0:
 		_set_out_walking(settler)
+		return
+	if settler.sick > 0:
+		_rest(settler)
 		return
 	var site := building_by_id(settler.site)
 	if site != null and not settler.refuses and _find_work_at(settler, site):
@@ -2486,7 +2672,10 @@ func _chop(settler: Settler) -> void:
 ## Called on reaching either end of a haul.
 func _haul(settler: Settler) -> void:
 	if settler.carrying == B.Good.NONE:
-		if settler.from_id == Settler.FROM_GROUND:
+		if settler.good == B.Good.WATER:  # There is always more where it came from.
+			var well := building_by_id(settler.from_id)
+			settler.water = well_water(well) if well != null else shore_water()
+		elif settler.from_id == Settler.FROM_GROUND:
 			_take_from_pile(Vector3i(settler.target.x, settler.target.y, settler.good), settler.load)
 		else:
 			building_by_id(settler.from_id).add(settler.good, -settler.load)
@@ -2494,6 +2683,8 @@ func _haul(settler: Settler) -> void:
 		_set_off(settler)
 		return
 	var building := building_by_id(settler.to_id)
+	if settler.carrying == B.Good.WATER:
+		building.foul += settler.load * settler.water
 	if building.done:
 		building.add(settler.carrying, settler.load)
 	else:
@@ -2532,6 +2723,8 @@ func _finish(site: Building) -> void:
 		_tell({
 			"kind": "storehouse", "name": site.title(), "barrels": buildings[0].food(),
 		})
+	if site.kind == Defs.WELL:
+		_tell({"kind": "well", "sweet": site.sweet})
 	_move_piles_off(site)
 
 	if neighbors.path.any(func(step: Vector2i) -> bool: return not map.is_walkable(step)):
@@ -2564,7 +2757,8 @@ func _replan(settler: Settler) -> void:
 ## Drops the task, and puts down whatever was being carried.
 func _give_up(settler: Settler) -> void:
 	if settler.carrying != B.Good.NONE:
-		_add_pile(settler.cell(), settler.carrying, settler.load)
+		if settler.carrying != B.Good.WATER:  # That just runs away.
+			_add_pile(settler.cell(), settler.carrying, settler.load)
 		settler.carrying = B.Good.NONE
 	settler.clear_task()
 	settler.wait = B.RETRY_TICKS

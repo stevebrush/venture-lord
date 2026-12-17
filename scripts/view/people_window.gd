@@ -6,7 +6,7 @@ signal person_chosen(id: int)
 ## The player wants to see a place where people work.
 signal building_chosen(id: int)
 
-enum Filter { EVERYONE, IDLE, WORKING, HUNGRY, THOUGHTS, JOBS, DEAD }
+enum Filter { EVERYONE, IDLE, WORKING, HUNGRY, SICK, THOUGHTS, JOBS, DEAD }
 enum Order { NAME, TRADE, DOING, FOOD, MORALE }
 
 const Building := preload("res://scripts/sim/building.gd")
@@ -17,7 +17,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 
 const FILTERS := {
 	Filter.EVERYONE: "Everyone", Filter.IDLE: "Idle", Filter.WORKING: "Working",
-	Filter.HUNGRY: "Hungry", Filter.THOUGHTS: "Thoughts", Filter.JOBS: "Jobs", Filter.DEAD: "Died",
+	Filter.HUNGRY: "Hungry", Filter.SICK: "Sick", Filter.THOUGHTS: "Thoughts", Filter.JOBS: "Jobs", Filter.DEAD: "Died",
 }
 const COLUMNS := {
 	Order.NAME: ["Name", 168.0], Order.TRADE: ["Trade", 84.0], Order.DOING: ["Doing", 218.0],
@@ -169,11 +169,13 @@ func _is_grouped() -> bool:
 func _passes(settler: Settler) -> bool:
 	match _filter:
 		Filter.IDLE:
-			return settler.site == 0
+			return settler.is_idle()
 		Filter.WORKING:
 			return settler.site != 0
 		Filter.HUNGRY:
 			return settler.hunger_state() != Settler.Hunger.FED
+		Filter.SICK:
+			return settler.sick > 0
 		Filter.THOUGHTS:
 			return _thought != "" and Widgets.thoughts(_sim, settler).has(_thought)
 		Filter.JOBS, Filter.DEAD:
@@ -195,7 +197,9 @@ func _make_rows() -> void:
 			_jobs[place.id] = Widgets.place_row(_list, func() -> void: building_chosen.emit(place.id))
 	elif _filter == Filter.DEAD:
 		for who in _sim.dead:
-			_list.add_child(Widgets.label("%s died on %s" % [who["name"], Calendar.text(who["day"])]))
+			_list.add_child(Widgets.label("%s died %s on %s" % [
+				who["name"], "exploring" if who["of"] == "exploring" else "of %s" % who["of"], Calendar.text(who["day"])
+			]))
 	elif _is_grouped():
 		for group in Widgets.all_complaints(_sim):
 			_list.add_child(_thought_row(group[0], group[1], Widgets.WAX))
@@ -288,9 +292,10 @@ func _fill_rows() -> void:
 	for settler in _sim.settlers:
 		unhappy += int(settler.morale < UNHAPPY_AT)
 	var away := _sim.away_count()
-	_summary.text = "%s: %d idle, %d at work. %d hungry, %d unhappy, %d housed. %d died." % [
+	_summary.text = "%s: %d idle, %d at work, %d sick. %d hungry, %d unhappy, %d housed. %d died." % [
 		Widgets.people(_sim.settlers.size()), _sim.idle_count(),
-		_sim.settlers.size() - _sim.idle_count(), _sim.count_hungry(), unhappy,
+		_sim.settlers.size() - _sim.idle_count() - _sim.count_sick(), _sim.count_sick(),
+		_sim.count_hungry(), unhappy,
 		_sim.housed(), _sim.dead.size(),
 	]
 	if away > 0:

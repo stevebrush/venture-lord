@@ -42,15 +42,18 @@ const HOUSES := {
 	},
 }
 
+const HOLLOW := 5  ## The tiles for a green hollow, which is grass to the sim.
+const FERNS := 4
 const GROUND := {
 	WorldMap.Terrain.DEEP: Color(0.15, 0.29, 0.37),
 	WorldMap.Terrain.SHALLOW: Color(0.25, 0.43, 0.47),
 	WorldMap.Terrain.SAND: Color(0.77, 0.68, 0.48),
 	WorldMap.Terrain.GRASS: Color(0.37, 0.48, 0.23),
 	WorldMap.Terrain.MARSH: Color(0.33, 0.37, 0.24),
+	HOLLOW: Color(0.30, 0.47, 0.20),
 }
 ## What someone is dressed and equipped for.
-enum Role { IDLE, WOODCUTTER, BUILDER, COOK, FISHER, FARMER }
+enum Role { IDLE, WOODCUTTER, BUILDER, COOK, FISHER, FARMER, SICK }
 const SHIRTS := {
 	Role.IDLE: Color(0.72, 0.68, 0.58),
 	Role.WOODCUTTER: Color(0.66, 0.24, 0.17),
@@ -58,6 +61,7 @@ const SHIRTS := {
 	Role.COOK: Color(0.95, 0.93, 0.89),
 	Role.FISHER: Color(0.23, 0.45, 0.56),
 	Role.FARMER: Color(0.52, 0.36, 0.50),
+	Role.SICK: Color(0.80, 0.80, 0.70),
 }
 
 var _iso: Iso
@@ -118,7 +122,7 @@ static func _draw_tile(
 			if from_middle.x + from_middle.y > 1.0:
 				continue
 			var color := base.darkened(rng.randf_range(0.0, 0.07))
-			if kind == WorldMap.Terrain.GRASS and rng.randf() < 0.07:
+			if kind in [WorldMap.Terrain.GRASS, HOLLOW] and rng.randf() < (0.07 if kind != HOLLOW else 0.16):
 				color = base.lightened(0.12)
 			elif kind == WorldMap.Terrain.SAND and rng.randf() < 0.03:
 				color = base.darkened(0.16)
@@ -374,7 +378,7 @@ func settler(role: Role, carrying: int, eating: bool) -> Dictionary:
 func _draw_settler(role: Role, carrying: int, eating: bool) -> Dictionary:
 	var pen := Pen.new(Vector2i(32, 36), Vector2(16, 31))
 	var shirt: Color = SHIRTS[role]
-	var skin := Color(0.85, 0.66, 0.51)
+	var skin := Color(0.85, 0.66, 0.51) if role != Role.SICK else Color(0.74, 0.76, 0.56)
 	var breeches := Color(0.30, 0.25, 0.21)
 	pen.ellipse(Vector2(1.5, 0), Vector2(6, 2.4), SHADOW)
 	pen.line(Vector2(-1.6, 0), Vector2(-1.5, -7), 2.4, breeches)
@@ -401,6 +405,12 @@ func _draw_settler(role: Role, carrying: int, eating: bool) -> Dictionary:
 		_draw_barrel(pen, Vector2(4, -5.5))
 	elif carrying == B.Good.CORN or carrying == B.Good.SEED:
 		_draw_basket(pen, Vector2(4, -6.5))
+	elif carrying == B.Good.WATER:  # Two pails on a yoke.
+		pen.line(Vector2(-10, -13.5), Vector2(10, -13.5), 1.6, WOOD_LIGHT)
+		for x: float in [-9.0, 9.0]:
+			pen.line(Vector2(x, -13.5), Vector2(x, -6), 0.6, WOOD_DARK)
+			pen.poly([Vector2(x - 3, -6.5), Vector2(x + 3, -6.5), Vector2(x + 2.3, -1), Vector2(x - 2.3, -1)], WOOD)
+			pen.ellipse(Vector2(x, -6.5), Vector2(3, 1.2), Color(0.45, 0.64, 0.70))
 	elif eating:
 		pen.ellipse(Vector2(4.5, -9.5), Vector2(3.4, 1.8), WOOD_DARK)
 		pen.ellipse(Vector2(4.5, -10.1), Vector2(2.8, 1.2), Color(0.83, 0.64, 0.36))
@@ -515,6 +525,72 @@ func _draw_cook_fire(size: Vector2i, done: bool, lit: bool, barrels: int) -> Dic
 
 ## Planks on posts reaching out over the water, with racks of drying fish.
 ## `built` is how much of it is there, from 0 to 1.
+## Ferns and rushes, for a green hollow.
+func fern(kind: int) -> Dictionary:
+	return _keep("fern%d" % kind, _draw_fern.bind(kind))
+
+
+func _draw_fern(kind: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(40, 30), Vector2(20, 24))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = kind + 40
+	for clump in 2 + kind % 2:
+		var root := Vector2(rng.randf_range(-9, 9), rng.randf_range(-3, 3))
+		for i in 7:
+			var lean := -1.0 + i / 3.0
+			var tip := root + Vector2(lean * 7.0, -9.0 - rng.randf_range(0, 4) + absf(lean) * 4.0)
+			var green := Color(0.34, 0.60, 0.22).darkened(rng.randf_range(0.0, 0.35))
+			pen.line(root, root.lerp(tip, 0.6) + Vector2(0, -1.5), 1.7, green)
+			pen.line(root.lerp(tip, 0.6) + Vector2(0, -1.5), tip, 1.1, green.lightened(0.12))
+	if kind % 2 == 0:
+		for x: float in [-3.0, 0.5, 3.5]:
+			pen.line(Vector2(x, 0), Vector2(x * 1.3, -17), 0.8, Color(0.45, 0.55, 0.27))
+			pen.ellipse(Vector2(x * 1.3, -16), Vector2(1.0, 2.6), Color(0.42, 0.27, 0.15))
+	return pen.finish()
+
+
+## A well, or the hole for one, with the earth from it heaped up beside.
+func well(size: Vector2i, built: float) -> Dictionary:
+	var step := 4 if built >= 1.0 else int(built * 4.0)
+	return _keep("well%d" % step, _draw_well.bind(size, step))
+
+
+func _draw_well(size: Vector2i, step: int) -> Dictionary:
+	var pen := Pen.new(Vector2i(140, 110), Vector2(70, 98))
+	var at := func(x: float, y: float, height := 0.0) -> Vector2:
+		return _iso.offset(Vector2(x, y) - Vector2(size)) - Vector2(0, height)
+	var middle: Vector2 = at.call(1.0, 1.0)
+	if step < 4:
+		for stake: Vector2 in [Vector2(0.3, 0.3), Vector2(1.7, 0.3), Vector2(0.3, 1.7), Vector2(1.7, 1.7)]:
+			pen.line(at.call(stake.x, stake.y), at.call(stake.x, stake.y, 9), 2.0, CUT_WOOD)
+		if step > 0:
+			var heap: Vector2 = at.call(0.5, 1.45)
+			pen.ellipse(middle, Vector2(17, 8.5), Color(0.36, 0.26, 0.17))
+			pen.ellipse(middle + Vector2(0, 1), Vector2(13, 6), Color(0.13, 0.10, 0.08))
+			pen.ellipse(heap, Vector2(7 + step * 3, 3.5 + step), Color(0.40, 0.29, 0.19))
+			pen.ellipse(heap + Vector2(-1, -step * 2.0), Vector2(4 + step * 2, 3 + step * 0.8), Color(0.50, 0.37, 0.24))
+		return pen.finish()
+	pen.ellipse(middle + Vector2(3, 2), Vector2(22, 10), SHADOW)
+	for row in 3:
+		for i in 14:
+			var turn := TAU * (i + row * 0.5) / 14.0
+			var gray := 0.50 + ((i * 5 + row * 3) % 4) * 0.045
+			var spot := middle + Vector2.from_angle(turn) * Vector2(16, 8) - Vector2(0, row * 4.5)
+			pen.ellipse(spot, Vector2(4.4, 3.2), Color(gray, gray * 0.97, gray * 0.90))
+	pen.ellipse(middle - Vector2(0, 10.5), Vector2(12.5, 5.6), Color(0.10, 0.12, 0.13))
+	pen.ellipse(middle - Vector2(0, 8.8), Vector2(9.5, 3.4), Color(0.25, 0.42, 0.47))
+	# Two posts, a roller with the rope, and a little roof over it.
+	for x: float in [-16.0, 16.0]:
+		pen.line(middle + Vector2(x, -4), middle + Vector2(x, -42), 3.0, WOOD_DARK)
+		pen.line(middle + Vector2(x - 0.8, -4), middle + Vector2(x - 0.8, -42), 1.2, WOOD)
+	pen.line(middle + Vector2(-18, -30), middle + Vector2(20, -30), 3.4, WOOD_LIGHT)
+	pen.line(middle + Vector2(0, -30), middle + Vector2(0, -17), 1.0, CUT_WOOD)
+	pen.poly([middle + Vector2(-4, -18), middle + Vector2(4, -18), middle + Vector2(3, -11), middle + Vector2(-3, -11)], WOOD)
+	pen.poly([middle + Vector2(-23, -39), middle + Vector2(23, -39), middle + Vector2(16, -54), middle + Vector2(-16, -54)], Color(0.60, 0.49, 0.30))
+	pen.poly([middle + Vector2(-23, -39), middle + Vector2(23, -39), middle + Vector2(22, -41.5), middle + Vector2(-22, -41.5)], Color(0.45, 0.35, 0.21))
+	return pen.finish()
+
+
 func fishing_stage(size: Vector2i, built: float, barrels: int) -> Dictionary:
 	var step := 0 if built <= 0.0 else (1 if built < 0.5 else (2 if built < 1.0 else 3))
 	var shown := mini(ceili(barrels / 5.0), 4)

@@ -106,7 +106,7 @@ func test_morale_rain_and_cottages() -> void:
 	check(not _has(sim, settler, B.Complaint.RAIN) and not _has(sim, settler, B.Complaint.OUTSIDE), "complaining with a roof over them")
 
 	# A place that falls empty is filled.
-	sim._die(settler)
+	sim._die(settler, "hunger")
 	_run(sim, 1)
 	check_eq(sim.housed(), int(cottage.def()["homes"]), "people housed after a death")
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
@@ -142,13 +142,13 @@ func test_morale_grief_is_for_friends() -> void:
 	var other := sim.settlers.filter(func(each: Settler) -> bool: return each != lost and not lost.friends.has(each.id))[0] as Settler
 	for settler: Settler in [friend, other]:
 		settler.demeanor = B.Demeanor.STEADY
-	sim._die(lost)
+	sim._die(lost, "hunger")
 	check_eq(friend.mourns, lost.name, "who they miss")
 	check_eq(sim.complaints(friend)[B.Complaint.GRIEF], B.COMPLAINTS[B.Complaint.GRIEF], "how a friend takes it")
 	check(not _has(sim, other, B.Complaint.GRIEF) and not _has(sim, other, B.Complaint.DEATHS), "how everyone else takes one death")
 	for settler: Settler in sim.settlers.duplicate().slice(-20):
 		if settler != friend and settler != other and not friend.friends.has(settler.id):
-			sim._die(settler)
+			sim._die(settler, "hunger")
 	check_eq(sim.complaints(other)[B.Complaint.DEATHS], B.MOST_DEATHS, "the most that others mind")
 	friend.demeanor = B.Demeanor.MOODY
 	var moody: int = sim.complaints(friend)[B.Complaint.GRIEF]
@@ -273,7 +273,7 @@ func test_morale_saves() -> void:
 	var cottage := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.COTTAGE)
 	sim.apply_command({"type": "dev_finish", "id": cottage.id})
 	_run(sim, 12)
-	sim._die(sim.settlers[3])
+	sim._die(sim.settlers[3], "hunger")
 	_run(sim, 2)
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
