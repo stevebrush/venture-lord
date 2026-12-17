@@ -2,6 +2,7 @@ extends "res://tests/test_colony.gd"
 ## What can be built when, and paying for it. Shares the helpers of the other
 ## colony tests, but only runs its own.
 
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 
 
@@ -33,6 +34,16 @@ func _start(sim: Colony, kind: String) -> String:
 	return sim.apply_command(_order(sim, kind, _spot(sim, kind)))
 
 
+## Sends twenty people to explore and has them back at once.
+func _explore(sim: Colony, goal: Expedition.Goal) -> void:
+	var people: Array[int] = []
+	for settler in sim.settlers:
+		if settler.site == 0 and people.size() < 20:
+			people.append(settler.id)
+	check_eq(sim.apply_command({"type": "explore", "goal": goal, "people": people}), "", "exploring")
+	sim.apply_command({"type": "dev_return"})
+
+
 func _cost(kind: String) -> int:
 	return Defs.DEFS[kind]["timber"]
 
@@ -49,23 +60,26 @@ func test_order_what_unlocks_what() -> void:
 	var sim := _fresh()
 	_lend(sim, 500)
 	_lend_corn(sim, 10)
-	var after_camp: Array[String] = [Defs.FISHING_STAGE, Defs.STOREHOUSE, Defs.TRADING_POST]
-	for kind in after_camp:
-		check_eq(sim.waits_for(kind), Defs.Unlock.CAMP, "what a %s waits for" % kind)
-		check(_start(sim, kind).contains("yet"), "a %s was started at the landing" % kind)
+	var after := {Defs.FISHING_STAGE: Defs.Unlock.FISH, Defs.TRADING_POST: Defs.Unlock.TOWN}
+	for kind: String in after:
+		check_eq(sim.waits_for(kind), after[kind], "what a %s waits for" % kind)
+		check(_start(sim, kind) != "", "a %s was started at the landing" % kind)
 	for kind: String in [Defs.FIELD, Defs.COTTAGE]:
 		check(_start(sim, kind).contains("yet"), "a %s was started at the landing" % kind)
 	check_eq(_start(sim, Defs.COOK_FIRE), "", "a cook fire at the landing")
 	check_eq(_start(sim, Defs.LUMBER_CAMP), "", "a camp at the landing")
-	check(_start(sim, Defs.STOREHOUSE) != "", "a storehouse was started before the camp was finished")
+	check_eq(_start(sim, Defs.STOREHOUSE), "", "a storehouse with no camp finished")
 
 	_finish_all(sim)
-	for kind in after_camp:
-		check_eq(_start(sim, kind), "", "a %s once there is a camp" % kind)
-	check_eq(_news(sim, "unlocked"), [{"kind": "unlocked", "by": Defs.Unlock.CAMP}], "the news")
+	for kind: String in after:
+		check(_start(sim, kind) != "", "a %s with only a camp" % kind)
+	_explore(sim, Expedition.Goal.NORTH)
+	check_eq(_start(sim, Defs.FISHING_STAGE), "", "a fishing stage once fish are found")
+	check(_start(sim, Defs.TRADING_POST).contains("yet"), "a trading post before the town is found")
+	_explore(sim, Expedition.Goal.TOWN)
+	check_eq(_start(sim, Defs.TRADING_POST), "", "a trading post once the town is found")
 	check_eq(_start(sim, Defs.LUMBER_CAMP), "", "a second camp")
 	_finish_all(sim)
-	check_eq(_news(sim, "unlocked").size(), 1, "news after a second camp")
 
 	# Corn alone doesn't unlock fields. Buying it does.
 	check(_start(sim, Defs.FIELD).contains("yet"), "a field was started before any corn was bought")
@@ -90,17 +104,17 @@ func test_order_lumber_is_paid_up_front() -> void:
 	check_eq(sim.lumber_to_spare(), left, "lumber as soon as the camp is started")
 	_finish_all(sim)
 	check_eq(sim.lumber_to_spare(), left, "lumber once it is finished")
-	check(_start(sim, Defs.STOREHOUSE).contains("need 40 lumber, and have %d" % left), "a storehouse it can't pay for")
-	check_eq(_start(sim, Defs.FISHING_STAGE), "", "a fishing stage it can pay for")
-	left -= _cost(Defs.FISHING_STAGE)
-	check_eq(sim.lumber_to_spare(), left, "lumber after the fishing stage")
+	check_eq(_start(sim, Defs.STOREHOUSE), "", "a storehouse, with what the ship left")
+	left -= _cost(Defs.STOREHOUSE)
+	check_eq(sim.lumber_to_spare(), left, "lumber after the storehouse")
 
 	# It is still lying at the landing place, but it is spoken for.
 	check(sim.total_stored(B.Good.TIMBER) > left, "the lumber left the landing place too soon")
-	check(_start(sim, Defs.FISHING_STAGE) != "", "the same lumber was spent twice")
+	check(_start(sim, Defs.STOREHOUSE).contains("need 40 lumber, and have %d" % left), "the same lumber was spent twice")
 
 	# The price never changes.
 	_lend(sim, 200)
+	sim.apply_command({"type": "dev_unlock", "on": true})
 	for kind: String in [Defs.COOK_FIRE, Defs.LUMBER_CAMP, Defs.FISHING_STAGE]:
 		for i in 3:
 			var before := sim.lumber_to_spare()
@@ -157,6 +171,7 @@ func test_order_lumber_lying_about_can_be_used() -> void:
 func test_order_no_site_waits_for_lumber() -> void:
 	for seed_value in 4:
 		var sim := _fresh(seed_value)
+		sim.apply_command({"type": "dev_unlock", "on": true})
 		_start(sim, Defs.LUMBER_CAMP)
 		_finish_all(sim)
 		_start(sim, Defs.COOK_FIRE)
@@ -179,6 +194,7 @@ func test_order_lumber_adds_up() -> void:
 		var sim := _fresh(seed_value)
 		sim.apply_command({"type": "dev_needs", "on": true})
 		sim.apply_command({"type": "set_bell", "every": 7})
+		sim.apply_command({"type": "dev_unlock", "on": true})
 		var dice := RandomNumberGenerator.new()
 		dice.seed = seed_value + 50
 		var spent := 0
@@ -211,7 +227,7 @@ func test_order_saves() -> void:
 	var sim := _fresh(2)
 	_start(sim, Defs.LUMBER_CAMP)
 	_run(sim, 5)
-	_start(sim, Defs.FISHING_STAGE)
+	_start(sim, Defs.STOREHOUSE)
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check(loaded.to_json() == sim.to_json(), "differs on loading")

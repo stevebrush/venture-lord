@@ -14,9 +14,8 @@ const START_DAY := 1
 ## Starting party and stores.
 const START_SETTLERS := 100
 const START_FOOD := 180  ## Barrels.
-## Loads, from the ship. Enough for a lumber camp and a cook fire, and then a
-## choice of what comes next.
-const START_LUMBER := 30
+## Loads, from the ship. Enough for a lumber camp, a cook fire and a storehouse.
+const START_LUMBER := 55
 const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
 const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
@@ -101,6 +100,17 @@ const FISH := 1000  ## A barrel of them.
 const MOST_FISH := 40 * FISH  ## At one spot.
 const FISH_A_WEEK := 2 * FISH
 const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are left.
+
+## Exploring.
+const TOWN_TRIP_DAYS := 8  ## There and back, with the walk out.
+const SHORE_TRIP_DAYS := 5
+const LEAST_AWAY := TICKS_PER_DAY  ## However long they took to get out of sight.
+const SAFE_PARTY := 40  ## With fewer, there is some chance of losing people.
+const MOST_LOST := 2
+const WELCOME_PARTY := 20  ## More than this, armed, puts the neighbors on edge.
+const REGARD_VISIT := 5  ## The most a small party can please them.
+const REGARD_CROWD := -15
+const SHORE_WALK := 18  ## Rows along the shore before a party is out of sight.
 
 ## Food that spoils in a day, out of every 10,000 barrels: in the open, in a
 ## storehouse on dry ground, and in one with marsh all round it. Rain doubles the

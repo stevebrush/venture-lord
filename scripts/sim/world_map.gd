@@ -25,6 +25,7 @@ var stumps: Dictionary[Vector2i, bool] = {}
 var solid: Dictionary[Vector2i, bool] = {}  ## Cells under finished buildings.
 var landing := Vector2i.ZERO  ## Where the landing place goes.
 var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
+var known_fish: Dictionary[Vector2i, bool] = {}  ## Those explorers have found.
 
 var _astar := AStarGrid2D.new()
 var _region := PackedInt32Array()  ## Cells that can reach each other share a number.
@@ -243,6 +244,7 @@ func to_dict() -> Dictionary:
 		"trees": _number_list(trees),
 		"cuts": _number_list(cuts),
 		"fish": _number_list(fish),
+		"known_fish": _cell_list(known_fish.keys()),
 		"marked": _number_list(marked),
 		"stumps": _cell_list(stumps.keys()),
 		"solid": _cell_list(solid.keys()),
@@ -256,6 +258,7 @@ func from_dict(data: Dictionary) -> void:
 	_read_numbers(data["cuts"], cuts)
 	_read_numbers(data["marked"], marked)
 	_read_numbers(data["fish"], fish)
+	_read_cells(data["known_fish"], known_fish)
 	_read_cells(data["stumps"], stumps)
 	_read_cells(data["solid"], solid)
 	landing = Vector2i(int(data["landing"][0]), int(data["landing"][1]))

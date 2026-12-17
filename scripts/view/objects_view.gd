@@ -264,7 +264,8 @@ func _show_fish(sim: Colony) -> void:
 		var fish := ceili(sim.map.fish[cell] * FISH_SHOWN / float(B.MOST_FISH) - 0.3)
 		Art.apply(_ripples[cell], _art.ripples(phase, fish))
 		_ripples[cell].modulate.a = 0.3 if fish == 0 else 0.9
-		_fish_signs[cell].visible = show_fishing
+		_ripples[cell].visible = sim.knows_fish(cell)
+		_fish_signs[cell].visible = show_fishing and sim.knows_fish(cell)
 		var bob := sin(Time.get_ticks_msec() * 0.004) * 3.0
 		_fish_signs[cell].position = _iso.to_world(cell) - Vector2(0, 26 + bob)
 
@@ -321,7 +322,7 @@ func _show_settlers(sim: Colony, between: float) -> void:
 		if not _settlers.has(settler.id):
 			_settlers[settler.id] = _add_sprite({}, Vector2.ZERO)
 		var sprite := _settlers[settler.id]
-		Art.apply(sprite, _art.settler(roles[settler.site], settler.carrying, settler.meal > 0))
+		Art.apply(sprite, _art.settler(roles.get(settler.site, Art.Role.IDLE), settler.carrying, settler.meal > 0))
 
 		# Each person keeps a little to one side, so a crowd doesn't stack up.
 		var aside := Vector2(settler.id * 7 % 15 - 7, settler.id % 3 - 1)

@@ -6,6 +6,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Pen := preload("res://scripts/view/pen.gd")
@@ -26,6 +27,11 @@ const SKILLS := {
 	B.Skill.WOODSMAN: "woodsman",
 }
 
+
+const GOALS := {
+	Expedition.Goal.NORTH: "North", Expedition.Goal.SOUTH: "South",
+	Expedition.Goal.TOWN: "Inland",
+}
 
 static var _icons: Dictionary[String, Texture2D] = {}
 
@@ -111,8 +117,10 @@ static func is_short_of_seed(sim: Colony, field: Building) -> bool:
 ## Both are "" for one that can be built.
 static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 	match unlock:
-		Defs.Unlock.CAMP:
-			return ["needs a camp", "Build a lumber camp first."]
+		Defs.Unlock.FISH:
+			return ["find fish first", "Send explorers along the shore to find fish."]
+		Defs.Unlock.TOWN:
+			return ["find the town first", "Send explorers inland to find your neighbors' town."]
 		Defs.Unlock.CORN:
 			return ["buy corn first", "Buy corn from your neighbors first, for seed."]
 		Defs.Unlock.LATER:
@@ -168,6 +176,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "having dinner"
 	if settler.called:
 		return "going to dinner"
+	if settler.site < 0:
+		return "setting out to explore"
 	var site := sim.building_by_id(settler.site)
 	if site == null:
 		return "idle"
@@ -261,7 +271,7 @@ static func sentence(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
 
 
-## "10–15 people", or "up to 5 people" when one is enough.
+## "30–40 people", or "up to 5 people" when one is enough.
 static func people_range(fewest: int, most: int) -> String:
 	if fewest <= 1:
 		return "up to %d people" % most

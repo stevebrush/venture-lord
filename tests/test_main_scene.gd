@@ -58,7 +58,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 		panel.hide()
 		await _plan(kinds[kind], kind)
 		await _click(_button("Choose workers"))
-		await _click(_button("Use %d people" % (5 if kind == Defs.LUMBER_CAMP else 15)))
+		await _click(_button("Use %d people" % (5 if kind == Defs.LUMBER_CAMP else 40)))
 		_main._choose_trees(Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(12, 12)))
 		panel.show()
 		await _frames(2)
@@ -73,11 +73,12 @@ func test_the_dev_panel_and_the_rain() -> void:
 			check(_button_named("This building").disabled, "it can't be finished twice")
 			for i in 3:
 				await _click(_button("+10"))
-			check_eq(sim.lumber_to_spare(), 60, "lumber after paying for a camp and adding some")
+			check_eq(sim.lumber_to_spare(), B.START_LUMBER + 30, "lumber after paying for a camp and adding some")
 	var store: Building = sim.buildings.back()
-	await _click(_button("Always dry"))
+	await _click(_button("Always rain"))  # Or it would be finished by then.
 	await _click(_button("10 days"))
 	check_eq(sim.day(), 10, "days after skipping ten")
+	await _click(_button("Always dry"))
 	for i in 15:  # There may be trees to clear first.
 		if store.work < B.TICKS_PER_DAY:
 			await _click(_button("1 day"))
@@ -124,45 +125,91 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	var sim := _main.sim
 	var buttons := _main._hud._build_buttons
 	var told := func(kind: String) -> String: return buttons[kind].text.get_slice("\n", 1)
-	check(_main._hud._stores.text.begins_with("Lumber 30 "), "the top bar says '%s'" % _main._hud._stores.text)
-	var open := {Defs.LUMBER_CAMP: "10 lumber", Defs.COOK_FIRE: "5 lumber"}
+	check(_main._hud._stores.text.begins_with("Lumber 55 "), "the top bar says '%s'" % _main._hud._stores.text)
+	var open := {Defs.LUMBER_CAMP: "10 lumber", Defs.COOK_FIRE: "5 lumber", Defs.STOREHOUSE: "40 lumber"}
 	for kind in buttons:
 		check_eq(buttons[kind].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
 			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
-	check_eq(told.call(Defs.STOREHOUSE), "needs a camp", "what the storehouse waits for")
+	check_eq(told.call(Defs.TRADING_POST), "find the town first", "what the trading post waits for")
+	check_eq(told.call(Defs.FISHING_STAGE), "find fish first", "what the fishing stage waits for")
 	check_eq(told.call(Defs.FIELD), "buy corn first", "what the field waits for")
 	check(not buttons[Defs.COTTAGE].visible, "cottages are offered")
-	await _click(_button("Storehouse", true))
+	await _click(_button("Trading post", true))
 	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
 
-	# A camp opens up the next three, one of which it can't pay for.
+	# A camp and a storehouse use up what the ship left.
 	await _plan_at(Defs.LUMBER_CAMP)
 	_main._choose_trees(Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(12, 12)))
 	await _click(_button("Choose workers"))
 	await _click(_button("Use 5 people"))
 	await _click(_button("Start building"))
 	await _frames(2)
-	check(_main._hud._stores.text.begins_with("Lumber 20 "), "the top bar says '%s'" % _main._hud._stores.text)
-	check(buttons[Defs.STOREHOUSE].disabled, "unlocked before the camp was finished")
-	sim.apply_command({"type": "dev_finish", "id": 0})
-	await _frames(2)
-	for kind: String in [Defs.FISHING_STAGE, Defs.STOREHOUSE, Defs.TRADING_POST]:
-		check(not buttons[kind].disabled, "a %s is still locked" % kind)
-	check(_main._hud._news_text.text.contains("Now you can build"), "the news is '%s'" % _main._hud._news_text.text)
+	check(_main._hud._stores.text.begins_with("Lumber 45 "), "the top bar says '%s'" % _main._hud._stores.text)
 	await _plan_at(Defs.STOREHOUSE)
 	await _click(_button("Choose workers"))
-	await _click(_button("Use 15 people"))
+	await _click(_button("Use 40 people"))
+	await _click(_button("Start building"))
+	await _plan_at(Defs.STOREHOUSE)
 	var window := _main._hud.window
-	check_eq(window._problem.text, "You need 40 lumber, and have 20.", "what the window says")
-	check(_button_named("Start building").disabled, "it can be started without paying")
+	check_eq(window._problem.text, "You need 40 lumber, and have 5.", "what the window says")
 	await _click(_button("Cancel"))
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 50})
+
+	# Nothing is known of any fish. Explorers find them.
+	var objects := _main._objects
+	check(objects._ripples.values().all(func(each: Sprite2D) -> bool: return not each.visible), "fish are shown before they are found")
+	await _key(KEY_E)
+	var explore := _main._hud.explore
+	check(explore.visible, "the key didn't open the window")
+	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
+	check(_button_named("Send them").disabled, "nobody can be sent")
+	var ticks := sim.tick_count
+	_main.set_speed(3)
+	await _frames(20)
+	check_eq(sim.tick_count, ticks, "time passed while choosing")
+	await _click(_button("Choose people"))
+	await _click(_button("Use 20 people"))
+	await _click(_button("Send them"))
+	check(not explore.visible and sim.parties.size() == 1, "nobody was sent")
+	_main.set_speed(0)
+	for i in 4:
+		if sim.away_count() == 0:
+			_main.skip_days(1)
+	await _frames(2)
+	check_eq(sim.away_count(), 20, "people away")
+	check(_main._hud._stores.text.contains("(20 away)"), "the top bar says '%s'" % _main._hud._stores.text)
+	_main.skip_days(10)
+	await _frames(2)
+	var report := _main._hud.report
+	check(report.visible and report._text.text.contains("fish"), "the report says '%s'" % report._text.text)
+	check(sim.day() < 8, "skipped past the report, to day %d" % sim.day())
+	await _key(KEY_ESCAPE)
+	await _click(_button("Storehouse", true))
+	check(report.visible and _main._tool == Hud.Tool.LOOK, "something worked behind the report")
+	await _click(_button("Very good"))
+	check(not report.visible and not _main._camera.locked, "the report stayed open")
+	check(not buttons[Defs.FISHING_STAGE].disabled, "fishing stages are still locked")
+	check(objects._ripples.values().any(func(each: Sprite2D) -> bool: return each.visible), "the fish aren't shown")
+	check(buttons[Defs.TRADING_POST].disabled, "the trading post opened up too soon")
+
+	# The town takes another party. The last choice left is made already.
+	await _click(_button("Explore", true))
+	for row in explore._goals._rows:
+		if row["heading"].text == "Inland":
+			await _click(_middle(row["button"]))
+	await _click(_button("Choose people"))
+	await _click(_button("Use 20 people"))
+	await _click(_button("Send them"))
+	sim.apply_command({"type": "dev_return"})
+	await _frames(3)
+	check(report.visible and report._next.text.contains("trading post"), "a report while paused: '%s'" % report._next.text)
+	await _click(_button("Very good"))
 	await _plan_at(Defs.TRADING_POST)
 	await _click(_button("Choose workers"))
 	await _click(_button("Use 4 people"))
 	await _click(_button("Start building"))
-	await _frames(2)
-	check(_main._hud._stores.text.begins_with("Lumber 0 "), "the top bar says '%s'" % _main._hud._stores.text)
 
 	# Corn from the neighbors opens up fields.
 	sim.apply_command({"type": "dev_finish", "id": 0})
@@ -208,7 +255,7 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		check_eq(_main._selection._color, expected, "outline of the plan at %s" % spot)
 		check_eq(_main._hud.window._drawback.visible, spot == damp, "the warning about marsh")
 		await _click(_button("Choose workers"))
-		await _click(_button("Use 15 people"))
+		await _click(_button("Use 40 people"))
 		check(not _button_named("Start building").disabled, "it can't be started with everything chosen")
 		await _click(_button("Cancel"))
 	_main.queue_free()
@@ -712,26 +759,25 @@ func _play(map_seed: int) -> void:
 	# A storehouse: pick people by name, and be held to the limits.
 	await _plan("Storehouse", Defs.STOREHOUSE)
 	await _click(_button("Choose workers"))
-	check(not _button_named("Use 15 people").disabled, "fifteen should be ticked")
+	check(not _button_named("Use 40 people").disabled, "forty should be ticked")
 	await _click(_button("Untick all"))
 	check(_button_named("Use 0 people").disabled, "nobody can be used")
+	await _click(_button("Back"))
+	await _click(_button("Choose workers"))
 	await _click(_button("Idle"))
-	for i in 9:
+	for i in 11:
 		await _click(_row(i))
-	check(_button_named("Use 9 people").disabled, "nine is too few")
-	await _click(_row(9))
-	await _click(_row(9))
-	check(_button_named("Use 9 people").disabled, "clicking again should untick")
-	await _click(_button("Untick all"))
-	check(_button_named("Use 0 people").disabled, "Untick all left someone")
-	for i in 10:
-		await _click(_row(i))
-	await _click(_button("Use 10 people"))
-	check_eq(_main._plan.workers.size(), 10, "people in the plan")
+	check(_button_named("Use 29 people").disabled, "29 is too few")
+	await _click(_row(0))
+	await _click(_row(0))
+	check(_button_named("Use 29 people").disabled, "clicking again should untick")
+	await _click(_row(0))
+	await _click(_button("Use 30 people"))
+	check_eq(_main._plan.workers.size(), 30, "people in the plan")
 	await _click(_button("Start building"))
 	var store: Building = sim.buildings.back()
 	check_eq(store.kind, Defs.STOREHOUSE, "what was built")
-	check_eq(sim.workers_at(store.id).size(), 10, "people at the storehouse")
+	check_eq(sim.workers_at(store.id).size(), 30, "people at the storehouse")
 
 	# Clicking away closes the window. Any part of the building you can see
 	# brings it back.
@@ -758,7 +804,7 @@ func _play(map_seed: int) -> void:
 	await _click(_button("Choose workers"))
 	await _click(_row(0))
 	await _click(_button("Back"))
-	check_eq(sim.workers_at(store.id).size(), 10, "people after backing out")
+	check_eq(sim.workers_at(store.id).size(), 30, "people after backing out")
 	await _click(_button("Choose workers"))
 	await _click(_button("Untick all"))
 	await _click(_button("Send everyone home"))

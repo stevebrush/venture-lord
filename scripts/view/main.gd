@@ -50,6 +50,7 @@ var _plan: Plan
 var _selected := 0
 var _bell := BellSound.new()
 var _bell_heard := 0  ## The tick the bell last rang, as far as the player knows.
+var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
 ## Checking a spot searches the whole map, so only do it when something changes.
@@ -105,6 +106,17 @@ func _ready() -> void:
 		_stop_trading({"type": "trade", "barrels": barrels, "axes": for_axes, "gift": gift})
 	)
 	_hud.trade.declined.connect(func() -> void: _stop_trading({"type": "end_visit"}))
+	_hud.report.read.connect(func() -> void:
+		_hud.report.hide()
+		_camera.locked = false
+		_stop_for_player()
+	)
+	_hud.explore_toggled.connect(toggle_explore)
+	_hud.explore.closed.connect(toggle_explore)
+	_hud.explore.ordered.connect(func(order: Dictionary) -> void:
+		if command(order):
+			_hud.explore.hide()
+	)
 	_hud.restarted.connect(func() -> void: get_tree().reload_current_scene())
 	add_child(_bell)
 	if _hud.dev != null:
@@ -116,7 +128,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _plan == null and not _hud.window.is_choosing_workers() and not _hud.trade.visible:
+	if not _is_stopped() and not _stop_for_player():
 		_clock += delta * _speed * B.TICKS_PER_DAY / SECONDS_PER_DAY
 	var ticks := int(_clock)
 	_clock -= ticks
@@ -125,8 +137,7 @@ func _process(delta: float) -> void:
 		if i == ticks - 1:
 			_objects.remember_positions(sim)
 		sim.tick()
-		if _is_trading():
-			_start_trading()
+		if _stop_for_player():
 			break
 	var animation_delta := delta * mini(_speed, 3)
 	_objects.show_state(sim, _clock, animation_delta, _camp_in_view())
@@ -147,7 +158,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _hud.trade.visible:
+	if _hud.trade.visible or _hud.report.visible:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -174,6 +185,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				command({"type": "ring_bell"})
 			KEY_P:
 				toggle_people()
+			KEY_E:
+				toggle_explore()
 			KEY_QUOTELEFT:
 				_hud.toggle_dev()
 			KEY_ESCAPE:
@@ -196,14 +209,37 @@ func skip_days(count: int) -> void:
 	else:
 		for i in count * B.TICKS_PER_DAY:
 			sim.tick()
-			if _is_trading():
-				_start_trading()
+			if _stop_for_player():
 				break
 		_objects.remember_positions(sim)
 
 
+## Whether the clock waits for the player to decide something.
+func _is_stopped() -> bool:
+	return (
+		_plan != null or _hud.window.is_choosing_workers() or _hud.explore.visible
+		or _hud.trade.visible or _hud.report.visible
+	)
+
+
 func _is_trading() -> bool:
 	return sim.neighbors.visit == Neighbors.Visit.HERE
+
+
+## Shows whatever the player must see to before the game goes on: visitors, or
+## explorers who are back. Returns false if there is nothing.
+func _stop_for_player() -> bool:
+	if _is_trading():
+		_start_trading()
+	elif sim.reports.size() > _reports_read:
+		put_tool_away()
+		_clock = 0.0
+		_camera.locked = true
+		_hud.report.open(sim, sim.reports[_reports_read])
+		_reports_read += 1
+	else:
+		return false
+	return true
 
 
 ## Everything stops until the player has dealt with the visitors.
@@ -218,6 +254,7 @@ func _stop_trading(order: Dictionary) -> void:
 	if command(order):
 		_hud.trade.hide()
 		_camera.locked = false
+		_stop_for_player()
 
 
 ## `kind` is what to build, for the build tool.
@@ -229,6 +266,7 @@ func set_tool(tool: Hud.Tool, kind := "") -> void:
 	_overlay.clear_area()
 	if tool == Hud.Tool.BUILD:
 		_hud.window.show_overview()
+		_hud.explore.hide()
 	_hud.show_tool(tool, kind)
 
 
@@ -239,7 +277,10 @@ func put_tool_away() -> void:
 
 ## What Escape does: leaves whatever the player is in the middle of.
 func _back_out() -> void:
-	if _tool != Hud.Tool.LOOK:
+	if _hud.explore.visible:
+		if not _hud.explore.close_people():
+			toggle_explore()
+	elif _tool != Hud.Tool.LOOK:
 		put_tool_away()
 	elif _hud.window.is_choosing_workers():
 		_hud.window.close_workers()
@@ -256,6 +297,7 @@ func open_building(id: int) -> void:
 	if _plan != null:
 		_ask_to_settle_plan()
 		return
+	_hud.explore.hide()
 	_selected = id
 	_hud.window.show_overview()
 	if id != 0:
@@ -267,6 +309,17 @@ func toggle_people() -> void:
 	if not _hud.people.visible:
 		_hud.people.chosen = -1
 		_objects.pointed_at = -1
+
+
+## Opens or closes the window for sending people to explore.
+func toggle_explore() -> void:
+	if _hud.explore.visible:
+		_hud.explore.hide()
+	elif _plan != null:
+		_ask_to_settle_plan()
+	else:
+		open_building(0)
+		_hud.explore.open(sim)
 
 
 ## Shows the player where someone is, beside the window and not behind it.
@@ -442,7 +495,7 @@ func _describe(cell: Vector2i) -> String:
 		if _kind == Defs.FISHING_STAGE:
 			var dock := sim.plan_building(_kind, _footprint(cell).position)
 			return "Here: %s" % Widgets.fish_state(sim.fish_left(dock))
-	for spot in sim.map.fish:
+	for spot in sim.map.fish.keys().filter(sim.knows_fish):
 		if WorldMap.distance(spot, cell) < 2.0 and _tool != Hud.Tool.BUILD:
 			return "Fishing spot: %s" % Widgets.fish_state(sim.map.fish[spot] / float(B.MOST_FISH))
 	var settler := _objects.settler_near(sim, get_global_mouse_position())

@@ -101,7 +101,7 @@ func _draw_map() -> void:
 	if _sim == null:
 		return
 	_canvas.draw_texture_rect(_texture, Rect2(Vector2.ZERO, _canvas.size), false)
-	for cell in _sim.map.fish:
+	for cell in _sim.map.fish.keys().filter(_sim.knows_fish):
 		_canvas.draw_circle(_to_canvas(_iso.to_world(cell)), 1.8, FISH)
 	for settler in _sim.settlers:
 		_dot(_iso.to_world(settler.pos), 1.2, PERSON)

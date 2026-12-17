@@ -11,6 +11,7 @@ signal bell_rung
 ## How many days the bell should wait before ringing by itself, or 0.
 signal bell_set(every: int)
 signal people_toggled
+signal explore_toggled
 signal restarted
 
 enum Tool { LOOK, BUILD, MARK }
@@ -20,6 +21,9 @@ const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const OverviewMap := preload("res://scripts/view/overview_map.gd")
+const ExploreWindow := preload("res://scripts/view/explore_window.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const ReportWindow := preload("res://scripts/view/report_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -49,6 +53,8 @@ var window: BuildingWindow
 var people: PeopleWindow
 var overview: OverviewMap
 var trade: TradeWindow
+var explore: ExploreWindow
+var report: ReportWindow
 var dev: DevPanel  ## Null in builds for players.
 ## Whether a building is waiting to be built or cancelled.
 var planning := false
@@ -72,6 +78,7 @@ var _bell: Button
 var _bell_timer: Button
 var _bell_every := 0
 var _people_button: Button
+var _explore_button: Button
 var _news: PanelContainer
 var _news_text: Label
 var _news_left := 0.0
@@ -98,6 +105,8 @@ func _ready() -> void:
 	root.add_child(people)
 	window = BuildingWindow.new()
 	root.add_child(window)
+	explore = ExploreWindow.new()
+	root.add_child(explore)
 	if OS.is_debug_build():
 		dev = DevPanel.new()
 		dev.position = DEV_POSITION
@@ -109,6 +118,8 @@ func _ready() -> void:
 	_make_news(root)
 	trade = TradeWindow.new()
 	root.add_child(trade)
+	report = ReportWindow.new()
+	root.add_child(report)
 	_make_ending(root)
 	show_tool(Tool.LOOK)
 	show_speed(0)
@@ -132,17 +143,19 @@ func show_state(sim: Colony) -> void:
 		now = "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
 	var beach := sim.buildings[0].food()
-	_stores.text = "Lumber %d    Provisions %d, %s%s    Axes %d free    Settlers %d" % [
+	_stores.text = "Lumber %d    Provisions %d, %s%s    Axes %d free    Settlers %d%s" % [
 		maxi(0, sim.lumber_to_spare()),
 		sim.total_food(),
 		Widgets.days(int(sim.days_of_food())),
 		" (%d on the beach)" % beach if beach > 0 else "",
 		sim.axes_free(),
 		sim.settlers.size(),
+		" (%d away)" % sim.away_count() if sim.away_count() > 0 else "",
 	]
 	_show_prices(sim)
 	_show_work(sim)
 	_show_bell(sim)
+	_show_exploring(sim)
 	_show_news(sim)
 	window.refresh(_tool == Tool.MARK)
 
@@ -187,11 +200,30 @@ func _show_bell(sim: Colony) -> void:
 		_bell.text = "Dinner bell\n%d meals, %d wanted" % [sim.meals_ready(), sim.meals_wanted()]
 	_bell.disabled = sim.bell_problem() != ""
 	_bell.tooltip_text = sim.bell_problem()
-	_ending.visible = sim.settlers.is_empty()
+	_ending.visible = sim.is_lost()
 	if _ending.visible and not sim.dead.is_empty():
 		_ending_text.text = "The last of them, %s, died on %s." % [
 			sim.dead.back()["name"], Calendar.text(sim.dead.back()["day"])
 		]
+
+
+func _show_exploring(sim: Colony) -> void:
+	var soonest := -1
+	for party in sim.parties:
+		if party.is_gone() and (soonest < 0 or party.ticks_left < soonest):
+			soonest = party.ticks_left
+	var note := "find fish and town"
+	if soonest >= 0:
+		note = "back in %s" % Widgets.days(ceili(soonest / float(B.TICKS_PER_DAY)))
+	elif not sim.parties.is_empty():
+		note = "setting out"
+	elif sim.reports.size() == Expedition.Goal.size():
+		note = "all explored"
+	elif not sim.reports.is_empty():
+		note = "more to find"
+	_explore_button.text = "Explore\n%s" % note
+	_explore_button.set_pressed_no_signal(explore.visible)
+	explore.refresh()
 
 
 ## Tells the player what has happened since the last time.
@@ -219,10 +251,7 @@ func _show_news(sim: Colony) -> void:
 				line += " Send someone there to carry it in."
 			lines.append(line)
 		elif item["kind"] == "unlocked":
-			var what := "The lumber camp is ready. Now you can build a fishing stage, a storehouse or a trading post."
-			if item["by"] == Defs.Unlock.CORN:
-				what = "You have corn of your own. Now you can dig corn fields and plant it."
-			lines.append(what)
+			lines.append("You have corn of your own. Now you can dig corn fields and plant it.")
 		elif FIELD_NEWS.has(item["kind"]):
 			lines.append(_field_news(item))
 			bad = bad or FIELD_NEWS[item["kind"]]
@@ -459,7 +488,9 @@ func _make_tools(root: Control) -> void:
 	)
 	_people_button = Widgets.button("", true)
 	_people_button.pressed.connect(func() -> void: people_toggled.emit())
-	for button: Button in [_bell, _bell_timer, _people_button]:
+	_explore_button = Widgets.button("", true)
+	_explore_button.pressed.connect(func() -> void: explore_toggled.emit())
+	for button: Button in [_explore_button, _bell, _bell_timer, _people_button]:
 		button.add_theme_font_size_override("font_size", 13)
 		row.add_child(button)
 

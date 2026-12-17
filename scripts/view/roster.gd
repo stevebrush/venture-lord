@@ -137,6 +137,8 @@ func _add_row(settler: Settler) -> void:
 	skill.custom_minimum_size.x = 90
 	var site := _sim.building_by_id(settler.site)
 	var where := "Idle" if site == null else site.title()
+	if settler.site < 0:
+		where = "Exploring"
 	var state := Widgets.person_state(settler)
 	var doing := Widgets.label(where if state == "" else "%s, %s" % [where, state])
 	for part: Label in [name_label, skill, doing]:

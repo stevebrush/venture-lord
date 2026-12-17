@@ -4,7 +4,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, LEAVE }
 enum Hunger { FED, HUNGRY, STARVING }
 
 const FROM_GROUND := -1
@@ -12,7 +12,9 @@ const FROM_GROUND := -1
 var id := 0
 var name := ""
 var skill := B.Skill.NONE
-var site := 0  ## The building they have been sent to, or 0 when idle.
+## The building they have been sent to, or 0 when idle. Less than 0 while setting
+## out to explore. See Expedition.site().
+var site := 0
 
 ## Position in grid units. Whole numbers are the middle of a cell.
 var pos := Vector2.ZERO

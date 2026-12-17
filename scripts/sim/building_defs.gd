@@ -11,6 +11,9 @@ const TRADING_POST := "trading_post"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const COTTAGE := "cottage"
+## Not a building. It only says how many can go exploring, so that people are
+## chosen for it as they are for anything else.
+const PARTY := "party"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
@@ -23,9 +26,10 @@ const CAN_BUILD: Array[String] = [
 ## FARM is the same once the harvest is in, until it is time to plant again.
 enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE, FARM }
 
-## What has to happen before something can be built: nothing, a lumber camp being
-## finished, or corn being bought. LATER is for what has no use in the game yet.
-enum Unlock { NONE, CAMP, CORN, LATER }
+## What has to happen before something can be built: nothing, explorers finding
+## fish or the neighbors' town, or corn being bought. LATER is for what has no use
+## in the game yet.
+enum Unlock { NONE, FISH, TOWN, CORN, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build. workers_min, workers_max:
 ## how many people can be sent to it. With fewer, building stops.
@@ -88,7 +92,7 @@ const DEFS := {
 		"keeps": [B.Good.FOOD],
 		"food_capacity": 9,
 		"covered": false,
-		"unlock": Unlock.CAMP,
+		"unlock": Unlock.FISH,
 		"homes": 0,
 	},
 	STOREHOUSE: {
@@ -96,14 +100,13 @@ const DEFS := {
 		"size": Vector2i(3, 2),
 		"timber": 40,
 		"work": 250 * B.TICKS_PER_DAY,
-		"workers_min": 10,
-		"workers_max": 15,
+		"workers_min": 30,
+		"workers_max": 40,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [B.Good.FOOD, B.Good.CORN],
 		"food_capacity": 200,
 		"covered": true,
-		"unlock": Unlock.CAMP,
 		"homes": 0,
 	},
 	TRADING_POST: {
@@ -118,7 +121,7 @@ const DEFS := {
 		"keeps": [B.Good.CORN],
 		"food_capacity": -1,
 		"covered": true,
-		"unlock": Unlock.CAMP,
+		"unlock": Unlock.TOWN,
 		"homes": 0,
 	},
 	FIELD: {
@@ -151,5 +154,19 @@ const DEFS := {
 		"covered": true,
 		"unlock": Unlock.LATER,
 		"homes": 5,
+	},
+	PARTY: {
+		"name": "Exploring party",
+		"size": Vector2i.ONE,
+		"timber": 0,
+		"work": 0,
+		"workers_min": 10,
+		"workers_max": 40,
+		"job": Job.NONE,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"food_capacity": 0,
+		"covered": false,
+		"homes": 0,
 	},
 }

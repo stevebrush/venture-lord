@@ -1,4 +1,4 @@
-extends Control
+extends "res://scripts/view/modal.gd"
 ## Opens when the neighbors arrive to trade, and covers everything else until the
 ## player has struck a bargain or sent them home.
 
@@ -9,7 +9,6 @@ signal declined
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
-const Widgets := preload("res://scripts/view/widgets.gd")
 
 const PORTRAIT_SIZE := Vector2(165, 198)
 const WIDTH := 470.0
@@ -32,20 +31,7 @@ var _trade: Button
 
 
 func _init() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	visible = false
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.05, 0.04, 0.62)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shade)
-	var middle := CenterContainer.new()
-	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(middle)
-	var panel := PanelContainer.new()
-	middle.add_child(panel)
+	super()
 	var across := HBoxContainer.new()
 	across.add_theme_constant_override("separation", 18)
 	panel.add_child(across)

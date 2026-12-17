@@ -15,6 +15,8 @@ extends RefCounted
 ## place until people are sent there to move it to a storehouse. People at a corn
 ## field see it through from digging to harvest, and then they are free.
 ##
+## Parties can be sent to explore. While they are gone they aren't in `settlers`.
+##
 ## When the dinner bell rings, everyone leaves what they are doing, walks to a
 ## kitchen, eats, and goes back to it.
 
@@ -23,6 +25,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Names := preload("res://scripts/sim/names.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -46,6 +49,11 @@ const SEATS := 40  ## Places to eat around a kitchen.
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 
 var rng := RandomNumberGenerator.new()
+var parties: Array[Expedition] = []  ## Setting out, or gone.
+## What each party came back with, in order: its "goal", how many "went", the names
+## of those "lost", the fishing spots found as "fish", and how it changed what the
+## neighbors think as "regard".
+var reports: Array[Dictionary] = []
 var tick_count := 0
 var map := WorldMap.new()
 var weather := Weather.new()
@@ -144,6 +152,7 @@ func tick() -> void:
 		neighbors.new_day(day(), weather.raining)
 		_new_farm_day()
 	_update_neighbors()
+	_update_parties()
 	if _is_bell_due():
 		_ring_bell()
 	for settler in settlers:
@@ -514,6 +523,59 @@ func seed_set_aside() -> int:
 	return mini(unplanted().size() * B.SEED, total_stored(B.Good.CORN) + total_carried(B.Good.CORN))
 
 
+## How many people are away, out of sight.
+func away_count() -> int:
+	var count := 0
+	for party in parties:
+		count += party.members.size()
+	return count
+
+
+## Whether there is nobody left, here or away.
+func is_lost() -> bool:
+	return settlers.is_empty() and away_count() == 0
+
+
+func party_to(goal: Expedition.Goal) -> Expedition:
+	for party in parties:
+		if party.goal == goal:
+			return party
+	return null
+
+
+func has_explored(goal: Expedition.Goal) -> bool:
+	return reports.any(func(report: Dictionary) -> bool: return report["goal"] == goal)
+
+
+func knows_fish(spot: Vector2i) -> bool:
+	return unlock_all or map.known_fish.has(spot)
+
+
+## Why these people can't be sent to explore, or "" if they can.
+func explore_problem(goal: Expedition.Goal, people: Array[int]) -> String:
+	if has_explored(goal):
+		return "That way has been explored already."
+	if party_to(goal) != null:
+		return "A party has already gone that way."
+	var stand_in := Building.new()
+	stand_in.kind = Defs.PARTY
+	var problem := workers_problem(stand_in, people)
+	if problem == "" and _food_to_pack() < Expedition.food_for(goal, people.size()):
+		problem = "There isn't enough food for them to take."
+	return problem
+
+
+## Provisions in store that nobody is on their way to fetch.
+func _food_to_pack() -> int:
+	var claims := _claims()
+	var total := 0
+	for store in buildings:
+		if store.is_food_store():
+			total += store.amount(B.Good.FOOD)
+			total -= claims.stock.get(Vector2i(store.id, B.Good.FOOD), 0)
+	return total
+
+
 ## Corn that isn't spoken for: more than the fields still need for seed. Less
 ## than 0 if they are short.
 func corn_to_spare() -> int:
@@ -599,12 +661,13 @@ func fish_left(dock: Building) -> float:
 
 
 ## The fishing spot a stage would use if it stood here, or NOWHERE.
-func spot_beside(rect: Rect2i) -> Vector2i:
+## Only counts those that have been found, unless told to count them `all`.
+func spot_beside(rect: Rect2i, all := false) -> Vector2i:
 	var reach := Rect2i(rect.end.x, rect.position.y - 1, 3, rect.size.y + 2)
 	var middle := Vector2i(rect.end.x, rect.position.y)
 	var best := NOWHERE
 	for cell in map.fish:
-		if reach.has_point(cell):
+		if reach.has_point(cell) and (all or knows_fish(cell)):
 			if best == NOWHERE or WorldMap.distance(cell, middle) < WorldMap.distance(best, middle):
 				best = cell
 	return best
@@ -668,7 +731,9 @@ func waits_for(kind: String) -> Defs.Unlock:
 	var unlock: Defs.Unlock = Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE)
 	if unlock_all:
 		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.CAMP and has_lumber_camp():
+	if unlock == Defs.Unlock.FISH and not map.known_fish.is_empty():
+		return Defs.Unlock.NONE
+	if unlock == Defs.Unlock.TOWN and has_explored(Expedition.Goal.TOWN):
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.CORN and corn_bought > 0:
 		return Defs.Unlock.NONE
@@ -684,8 +749,9 @@ func homes() -> int:
 	return total
 
 
-## Why a building can't go here, or "" if it can.
-func placement_problem(kind: String, cell: Vector2i) -> String:
+## Why a building can't go here, or "" if it can. `all_fish` counts fishing spots
+## that nobody has found yet.
+func placement_problem(kind: String, cell: Vector2i, all_fish := false) -> String:
 	if not Defs.CAN_BUILD.has(kind):
 		return "That can't be built."
 	var rect := Rect2i(cell, Defs.DEFS[kind]["size"])
@@ -714,8 +780,8 @@ func placement_problem(kind: String, cell: Vector2i) -> String:
 	if kind == Defs.FISHING_STAGE:
 		if not _is_by_the_water(rect):
 			return "It has to be at the water's edge."
-		if spot_beside(rect) == NOWHERE:
-			return "There are no fish here. Look for ripples in the water."
+		if spot_beside(rect, all_fish) == NOWHERE:
+			return "There are no fish here that you know of. Look for ripples in the water."
 	if not Defs.DEFS[kind].get("open", false) and map.would_cut_off(_gathering_cell(), rect, planned):
 		return "That would block the way through."
 	return ""
@@ -774,7 +840,9 @@ func workers_problem(building: Building, workers: Array[int]) -> String:
 		return "Choose at least %d people to work here." % fewest
 	for id in workers:
 		var settler := settler_by_id(id)
-		if settler != null and not is_free_for(settler, building):
+		if settler == null or settler.site < 0:
+			return "Some of those people are off exploring."
+		if not is_free_for(settler, building):
 			return "%s already has a job at the %s." % [
 				settler.name, building_by_id(settler.site).title().to_lower()
 			]
@@ -816,6 +884,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "ring_bell"}  for dinner
+##   {"type": "explore", "goal": Expedition.Goal, "people": Array[int]}
 ##   {"type": "keep_seed", "on": bool}  whether cooks leave corn to plant
 ##   {"type": "set_bell", "every": int}  days between dinners, or 0 to ring by hand
 ##   {"type": "trade", "barrels": int, "axes": int, "gift": bool}  with visitors:
@@ -830,6 +899,7 @@ func start_problem(plan: Building, workers: Array[int], trees: Array[Vector2i]) 
 ##   {"type": "dev_visit"}  the neighbors come to trade now
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
+##   {"type": "dev_return"}  explorers come back now
 ##   {"type": "dev_ripen"}  every field that has been sown
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
@@ -859,6 +929,8 @@ func apply_command(command: Dictionary) -> String:
 		"set_bell":
 			bell_every = maxi(0, command["every"])
 			return ""
+		"explore":
+			return _explore(command["goal"], command["people"])
 		"keep_seed":
 			keeps_seed = command["on"]
 			return ""
@@ -910,6 +982,8 @@ func apply_command(command: Dictionary) -> String:
 		"dev_unlock":
 			unlock_all = command["on"]
 			return ""
+		"dev_return":
+			return _dev_return()
 		"dev_ripen":
 			return _dev_ripen()
 		"dev_needs":
@@ -1044,6 +1118,123 @@ func _dev_finish(id: int) -> String:
 		site.delivered = int(site.def()["timber"])
 		site.work = int(site.def()["work"])
 		_finish(site)
+	return ""
+
+
+# --- Exploring ---------------------------------------------------------------
+
+
+## Food is packed at once, and the party sets out on foot.
+func _explore(goal: Expedition.Goal, people: Array[int]) -> String:
+	var problem := explore_problem(goal, people)
+	if problem != "":
+		return problem
+	var party := Expedition.new()
+	party.goal = goal
+	party.began = tick_count
+	party.exit = _way_out(goal)
+	party.food = Expedition.food_for(goal, people.size())
+	_dev_stock(B.Good.FOOD, -party.food)
+	parties.append(party)
+	for settler in settlers:
+		if people.has(settler.id):
+			_send_home(settler)
+			settler.site = party.site()
+	revision += 1
+	return ""
+
+
+## Where a party goes out of sight: into the woods, or far along the shore.
+func _way_out(goal: Expedition.Goal) -> Vector2i:
+	var from := _gathering_cell()
+	for attempt in 80:
+		var to := from + Vector2i(
+			-rng.randi_range(B.COMES_FROM.x, B.COMES_FROM.y), rng.randi_range(-10, 10)
+		)
+		if Expedition.is_shore(goal):
+			var row := B.SHORE_WALK + rng.randi_range(-4, 4) - attempt / 10
+			to.y = map.landing.y + (-row if goal == Expedition.Goal.NORTH else row)
+			to.x = 0
+			while map.in_bounds(to) and not map.is_water(to):
+				to.x += 1
+			to.x -= rng.randi_range(2, 5)
+		if map.is_walkable(to) and map.reachable(from, to):
+			return to
+	return from
+
+
+## A party leaves once everyone in it has got there, and then it is only time.
+func _update_parties() -> void:
+	for party: Expedition in parties.duplicate():
+		if party.is_gone():
+			party.ticks_left -= 1
+			if party.ticks_left <= 0:
+				_bring_back(party)
+			continue
+		var group := settlers.filter(func(each: Settler) -> bool: return each.site == party.site())
+		if group.is_empty():  # They were all called off.
+			buildings[0].add(B.Good.FOOD, party.food)
+			parties.erase(party)
+		elif group.all(func(each: Settler) -> bool:
+			return each.task == Settler.Task.LEAVE and each.path.is_empty()
+		):
+			_set_out(party, group)
+
+
+func _set_out(party: Expedition, group: Array[Settler]) -> void:
+	party.went = group.size()
+	var due := party.began + Expedition.days(party.goal) * B.TICKS_PER_DAY
+	party.ticks_left = maxi(B.LEAST_AWAY, due - tick_count)
+	for settler in group:
+		settler.clear_task()
+		settler.called = false
+		party.members.append(settler)
+		settlers.erase(settler)
+	revision += 1
+
+
+func _bring_back(party: Expedition) -> void:
+	parties.erase(party)
+	var lost: Array[String] = []
+	if rng.randi_range(1, 100) <= Expedition.danger(party.goal, party.went):
+		for i in rng.randi_range(1, B.MOST_LOST):
+			var unlucky: Settler = party.members.pop_at(rng.randi_range(0, party.members.size() - 1))
+			lost.append(unlucky.name)
+			dead.append({"name": unlucky.name, "day": day()})
+	var at := party.exit
+	if not map.is_walkable(at):
+		at = _cells_around(Rect2i(at, Vector2i.ONE), 1)[0]
+	for settler in party.members:
+		settler.pos = Vector2(at)
+		settler.site = 0
+		settlers.append(settler)
+	settlers.sort_custom(func(a: Settler, b: Settler) -> bool: return a.id < b.id)
+
+	var report := {"goal": party.goal, "went": party.went, "lost": lost, "fish": 0, "regard": 0}
+	if party.goal == Expedition.Goal.TOWN:
+		var before := neighbors.regard
+		neighbors.regard = clampi(before + Expedition.regard_change(party.went), 0, 100)
+		report["regard"] = neighbors.regard - before
+	else:
+		for spot in map.fish:
+			if (spot.y < map.landing.y) == (party.goal == Expedition.Goal.NORTH):
+				map.known_fish[spot] = true
+				report["fish"] += 1
+	reports.append(report)
+	revision += 1
+
+
+func _dev_return() -> String:
+	if parties.is_empty():
+		return "Nobody is out exploring."
+	for party: Expedition in parties.duplicate():
+		if not party.is_gone():
+			var group := settlers.filter(func(each: Settler) -> bool: return each.site == party.site())
+			for settler: Settler in group:
+				if settler.carrying != B.Good.NONE:
+					_give_up(settler)
+			_set_out(party, group)
+		_bring_back(party)
 	return ""
 
 
@@ -1333,7 +1524,7 @@ func _stock_the_shore() -> void:
 		var reached := false
 		for x in range(cell.x - size.x - 2, cell.x):
 			for top in range(y - size.y, y + 2):
-				if placement_problem(Defs.FISHING_STAGE, Vector2i(x, top)) == "":
+				if placement_problem(Defs.FISHING_STAGE, Vector2i(x, top), true) == "":
 					reached = true
 		if not reached:
 			map.fish.erase(cell)
@@ -1705,6 +1896,8 @@ func _update(settler: Settler) -> void:
 			_farm(settler)
 		Settler.Task.EAT:
 			_eat(settler)
+		Settler.Task.LEAVE:
+			pass  # Waiting for the others.
 		_:
 			_look_for_work(settler)
 
@@ -1715,6 +1908,9 @@ func _look_for_work(settler: Settler) -> void:
 		return
 	if settler.called:
 		_go_to_dinner(settler)
+		return
+	if settler.site < 0:
+		_set_out_walking(settler)
 		return
 	var site := building_by_id(settler.site)
 	if site != null and _find_work_at(settler, site):
@@ -1728,6 +1924,18 @@ func _look_for_work(settler: Settler) -> void:
 		# Those with nothing to do for now wait by their own site.
 		if _is_crowded(settler) or WorldMap.distance(settler.cell(), site.cell) > WAITING_REACH:
 			_stroll(settler, site.cell, 3)
+
+
+## Joins the rest of an exploring party where it is to leave from.
+func _set_out_walking(settler: Settler) -> void:
+	for party in parties:
+		if party.site() == settler.site:
+			settler.clear_task()
+			settler.task = Settler.Task.LEAVE
+			var group := workers_at(settler.site)
+			var spots := _cells_around(Rect2i(party.exit, Vector2i.ONE), group.size())
+			settler.target = spots[group.find(settler.id) % spots.size()]
+			_set_off(settler)
 
 
 func _is_crowded(settler: Settler) -> bool:
@@ -1953,6 +2161,11 @@ func _cell_beside_building(settler: Settler, id: int) -> Vector2i:
 			spots.append(spot)
 	if spots.is_empty():
 		return NOWHERE
+	if settler.task == Settler.Task.BUILD:  # A big crew needs more room than that.
+		var crew := workers_at(id)
+		if crew.size() > spots.size():
+			spots = _cells_around(building_by_id(id).rect(), crew.size())
+		return spots[maxi(0, crew.find(settler.id)) % spots.size()]
 	if settler.task != Settler.Task.HAUL:
 		return spots[settler.id % spots.size()]
 	var best := spots[0]
@@ -2011,8 +2224,6 @@ func _build(settler: Settler) -> void:
 
 
 func _finish(site: Building) -> void:
-	if site.kind == Defs.LUMBER_CAMP and not has_lumber_camp() and not unlock_all:
-		_tell({"kind": "unlocked", "by": Defs.Unlock.CAMP})
 	site.done = true
 	if not site.is_open():
 		map.block(site.rect())
@@ -2239,6 +2450,8 @@ func to_dict() -> Dictionary:
 		"corn_bought": corn_bought,
 		"corn_grown": corn_grown,
 		"keeps_seed": keeps_seed,
+		"parties": parties.map(func(each: Expedition) -> Dictionary: return each.to_dict()),
+		"reports": reports.duplicate(true),
 		"unlock_all": unlock_all,
 		"copper": copper,
 		"neighbors": neighbors.to_dict(),
@@ -2285,6 +2498,12 @@ func from_dict(data: Dictionary) -> void:
 	corn_grown = int(data["corn_grown"])
 	keeps_seed = data["keeps_seed"]
 	unlock_all = data["unlock_all"]
+	parties.clear()
+	for entry: Dictionary in data["parties"]:
+		var party := Expedition.new()
+		party.from_dict(entry)
+		parties.append(party)
+	reports.assign(_whole_numbers(data["reports"]))
 	copper = int(data["copper"])
 	neighbors.from_dict(data["neighbors"])
 	loads_burned = int(data["loads_burned"])
