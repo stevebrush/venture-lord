@@ -2,6 +2,7 @@ extends "res://tests/test_colony.gd"
 ## What can be built when, and paying for it. Shares the helpers of the other
 ## colony tests, but only runs its own.
 
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 
@@ -64,9 +65,19 @@ func test_order_what_unlocks_what() -> void:
 	for kind: String in after:
 		check_eq(sim.waits_for(kind), after[kind], "what a %s waits for" % kind)
 		check(_start(sim, kind) != "", "a %s was started at the landing" % kind)
-	for kind: String in [Defs.FIELD, Defs.COTTAGE]:
+	for kind: String in [Defs.FIELD, Defs.COTTAGE, Defs.CHURCH, Defs.COOK_FIRE, Defs.WELL]:
 		check(_start(sim, kind).contains("yet"), "a %s was started at the landing" % kind)
+
+	# A cook fire, once people have eaten enough cold food to want one.
+	sim.barrels_eaten_cold = B.COLD_BEFORE_COOKING - 1
+	_run(sim, 1)
+	check(_start(sim, Defs.COOK_FIRE).contains("yet"), "a cook fire before it is wanted")
+	sim.barrels_eaten_cold = B.COLD_BEFORE_COOKING
+	_run(sim, 1)
+	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.COLD_FOOD, "the news about cooking")
 	check_eq(_start(sim, Defs.COOK_FIRE), "", "a cook fire at the landing")
+	sim.barrels_eaten_cold = 0
+	check_eq(sim.waits_for(Defs.COOK_FIRE), Defs.Unlock.NONE, "what a cook fire waits for once it has been wanted")
 	check_eq(_start(sim, Defs.LUMBER_CAMP), "", "a camp at the landing")
 	check_eq(_start(sim, Defs.STOREHOUSE), "", "a storehouse with no camp finished")
 
@@ -87,10 +98,37 @@ func test_order_what_unlocks_what() -> void:
 	_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 10)
 	sim.apply_command({"type": "trade", "seeds": 1, "barrels": 1, "axes": 0, "gift": false})
 	check_eq(sim.seed_bought, 1, "seed bought")
+	_run(sim, 1)
 	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.SEED, "the news after buying corn")
 	check_eq(_start(sim, Defs.FIELD), "", "a field once corn has been bought")
 	_finish_all(sim)
 	check_eq(_start(sim, Defs.COTTAGE), "", "a cottage after the storehouse")
+	check_eq(_start(sim, Defs.CHURCH), "", "a church after the storehouse")
+	check_eq(_news(sim, "unlocked").map(func(item: Dictionary) -> int: return item["by"]), [
+		Defs.Unlock.COLD_FOOD, Defs.Unlock.STOREHOUSE, Defs.Unlock.SEED,
+	], "what the player was told of")
+
+	# Once a store has been built, cottages stay, even if it is taken down.
+	for store in sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE):
+		store.stock.clear()
+		check_eq(sim.apply_command({"type": "dismantle", "id": store.id}), "", "taking down the storehouse")
+	check_eq(sim.waits_for(Defs.COTTAGE), Defs.Unlock.NONE, "what a cottage waits for with no storehouse left")
+
+
+func test_order_wells_wait_for_foul_water() -> void:
+	var sim := _fresh()
+	sim.apply_command({"type": "dev_needs", "on": true})
+	sim.unlocked[Defs.Unlock.COLD_FOOD] = true
+	_start(sim, Defs.COOK_FIRE)
+	_finish_all(sim)
+	_staff(sim, sim.buildings.back(), 4)
+	_run(sim, 25)
+	check_eq(sim.waits_for(Defs.WELL), Defs.Unlock.BAD_WATER, "a well is offered in May")
+	_run_until(sim, func() -> bool: return sim.waits_for(Defs.WELL) == Defs.Unlock.NONE, 60)
+	check(Calendar.date(sim.day())["month"] == 6, "wells were offered on %s" % Calendar.text(sim.day()))
+	check(sim.count_sick() == 0, "people were sick before a well was offered")
+	_run(sim, 1)
+	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.BAD_WATER, "the news about wells")
 
 
 func _lend_corn(sim: Colony, barrels: int) -> void:
@@ -128,6 +166,7 @@ func test_order_lumber_is_paid_up_front() -> void:
 func test_order_there_is_always_a_way_to_get_lumber() -> void:
 	var sim := _fresh()
 	var fires := 0
+	sim.unlocked[Defs.Unlock.COLD_FOOD] = true
 	while _start(sim, Defs.COOK_FIRE) == "":
 		fires += 1
 	check_eq(fires, B.START_LUMBER / _cost(Defs.COOK_FIRE), "cook fires")
@@ -148,6 +187,7 @@ func test_order_there_is_always_a_way_to_get_lumber() -> void:
 func test_order_lumber_lying_about_can_be_used() -> void:
 	var sim := _fresh()
 	_lend(sim, -B.START_LUMBER)
+	sim.unlocked[Defs.Unlock.COLD_FOOD] = true
 	sim._add_pile(sim.map.landing - Vector2i(3, 2), B.Good.TIMBER, _cost(Defs.COOK_FIRE))
 	check_eq(sim.lumber_to_spare(), _cost(Defs.COOK_FIRE), "lumber on the ground")
 	check_eq(_start(sim, Defs.COOK_FIRE), "", "a cook fire paid for with it")

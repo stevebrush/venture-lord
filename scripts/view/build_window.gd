@@ -14,6 +14,8 @@ const COST_WIDTH := 96.0
 const MOST_HEIGHT := 560.0
 
 var rows: Dictionary[String, Dictionary] = {}  ## Kind to its controls.
+## What the player has seen in the list, so that what appears after is marked new.
+var seen: Dictionary[String, bool] = {}
 
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -22,6 +24,12 @@ var _scroll: ScrollContainer
 func _init() -> void:
 	super(true, Vector2(-SIDE, TOP))
 	_title.text = "Build"
+	visibility_changed.connect(func() -> void:
+		if not visible:  # Whatever was in the list has been seen now.
+			for kind in rows:
+				if rows[kind]["button"].visible:
+					seen[kind] = true
+	)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(_scroll)
@@ -31,6 +39,8 @@ func _init() -> void:
 	_scroll.add_child(_list)
 	for kind in Defs.CAN_BUILD:
 		rows[kind] = _add_row(kind)
+		if Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE) == Defs.Unlock.NONE:
+			seen[kind] = true  # What there is from the start isn't news.
 
 
 ## `picture_of` takes a kind of building and gives its texture.
@@ -46,9 +56,10 @@ func refresh(sim: Colony) -> void:
 		var row := rows[kind]
 		var unlock := sim.waits_for(kind)
 		var waits := Widgets.waits_for(unlock)
-		var is_locked := waits[0] != ""
-		# Fields stay a surprise until there is something to plant in them.
-		row["button"].visible = unlock != Defs.Unlock.LATER and unlock != Defs.Unlock.SEED
+		var is_locked := unlock != Defs.Unlock.NONE
+		# Nothing is offered before the player has met the need for it.
+		row["button"].visible = not is_locked
+		row["name"].text = Defs.DEFS[kind]["name"] + ("" if seen.has(kind) else "   new")
 		row["button"].disabled = is_locked
 		row["picture"].modulate = Color(0.35, 0.30, 0.25, 0.45) if is_locked else Color.WHITE
 		row["text"].text = waits[1] if is_locked else Widgets.purpose(kind)
@@ -64,6 +75,13 @@ func refresh(sim: Colony) -> void:
 		_list.get_combined_minimum_size().x + 14.0, minf(_list.get_combined_minimum_size().y, MOST_HEIGHT)
 	)
 	stay_on_screen()
+
+
+## Whether anything can be built that the player hasn't seen in the list yet.
+func has_new(sim: Colony) -> bool:
+	return Defs.CAN_BUILD.any(func(kind: String) -> bool:
+		return sim.waits_for(kind) == Defs.Unlock.NONE and not seen.has(kind)
+	)
 
 
 static func cost(kind: String) -> String:

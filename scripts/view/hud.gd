@@ -48,6 +48,13 @@ const FIELD_NEWS := {
 	"plant": false, "plant_soon": true, "plant_late": true, "ripe": false, "harvest": false,
 	"frost_soon": true, "frost": true,
 }
+## What the player is told when more can be built, and why.
+const UNLOCKED := {
+	Defs.Unlock.SEED: "You have seed corn. Now you can dig corn fields and plant it.",
+	Defs.Unlock.STOREHOUSE: "The stores are under a roof. Now people can build cottages to live in, and a church.",
+	Defs.Unlock.COLD_FOOD: "People are sick of cold ship's biscuit. You can build a cook fire now.",
+	Defs.Unlock.BAD_WATER: "The water has begun to taste foul. You can dig wells now.",
+}
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
@@ -167,6 +174,8 @@ func show_state(sim: Colony) -> void:
 	]
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
+	_build_button.text = "Build" if build.visible or not build.has_new(sim) else "Build: new"
+	Widgets.tint(_build_button, Widgets.INK if _build_button.text == "Build" else Widgets.LEAF)
 	desk.refresh(sim)
 	_desk_button.set_pressed_no_signal(desk.visible)
 	stores.refresh(sim)
@@ -250,7 +259,7 @@ func _show_news(sim: Colony) -> void:
 				line += " Send someone there to carry it in."
 			lines.append(line)
 		elif item["kind"] == "unlocked":
-			lines.append("You have seed corn. Now you can dig corn fields and plant it.")
+			lines.append(UNLOCKED.get(item["by"], ""))
 		elif FIELD_NEWS.has(item["kind"]):
 			lines.append(_field_news(item))
 			bad = bad or FIELD_NEWS[item["kind"]]

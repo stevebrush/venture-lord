@@ -12,13 +12,14 @@ const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const COTTAGE := "cottage"
+const CHURCH := "church"
 ## Not a building. It only says how many can go exploring, so that people are
 ## chosen for it as they are for anything else.
 const PARTY := "party"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, WELL, FISHING_STAGE, TRADING_POST, FIELD, COTTAGE,
+	LUMBER_CAMP, STOREHOUSE, COOK_FIRE, COTTAGE, CHURCH, WELL, FISHING_STAGE, TRADING_POST, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
@@ -33,9 +34,11 @@ enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, explorers finding
-## fish or the neighbors' town, a storehouse, or seed corn being bought. LATER is for what has no use
-## in the game yet.
-enum Unlock { NONE, FISH, TOWN, SEED, STOREHOUSE, LATER }
+## fish or the neighbors' town, seed corn being bought, a storehouse, people eating
+## cold food or tasting foul water. LATER is for what has no use in the game yet.
+## Until then it isn't offered at all, so the player meets each problem before
+## its answer.
+enum Unlock { NONE, FISH, TOWN, SEED, STOREHOUSE, COLD_FOOD, BAD_WATER, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -84,6 +87,7 @@ const DEFS := {
 		"keeps": [B.Good.FOOD, B.Good.CORN],
 		"food_capacity": 12,
 		"covered": false,
+		"unlock": Unlock.COLD_FOOD,
 		"homes": 0,
 	},
 	FISHING_STAGE: {
@@ -124,6 +128,7 @@ const DEFS := {
 		"keeps": [],
 		"food_capacity": 0,
 		"covered": false,
+		"unlock": Unlock.BAD_WATER,
 		"homes": 0,
 	},
 	TRADING_POST: {
@@ -168,6 +173,20 @@ const DEFS := {
 		"covered": true,
 		"unlock": Unlock.STOREHOUSE,
 		"homes": 10,
+	},
+	CHURCH: {
+		"name": "Church",
+		"size": Vector2i(3, 2),
+		"timber": 30,
+		"work": 120 * B.TICKS_PER_DAY,
+		"workers": 20,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"food_capacity": 0,
+		"covered": true,
+		"unlock": Unlock.STOREHOUSE,
+		"homes": 0,
 	},
 	PARTY: {
 		"name": "Exploring party",

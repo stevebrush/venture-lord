@@ -36,6 +36,10 @@ const HOUSES := {
 		"eave": 28.0, "ridge": 54.0, "wall": Color(0.47, 0.34, 0.21),
 		"gable": Color(0.62, 0.47, 0.30), "roof": Color(0.70, 0.58, 0.34),
 	},
+	Defs.CHURCH: {
+		"eave": 26.0, "ridge": 50.0, "wall": Color(0.78, 0.74, 0.64),
+		"gable": Color(0.86, 0.82, 0.72), "roof": Color(0.66, 0.56, 0.35),
+	},
 	Defs.COTTAGE: {
 		"eave": 21.0, "ridge": 44.0, "wall": Color(0.74, 0.66, 0.51),
 		"gable": Color(0.83, 0.76, 0.61), "roof": Color(0.62, 0.52, 0.33),
@@ -959,6 +963,17 @@ func _draw_house(kind: String, size: Vector2i, step: Step) -> Dictionary:
 		var shade := roof.darkened(0.16) if i % 2 == 0 else roof.lightened(0.14)
 		pen.line(at.call(x, from.x, from.y), at.call(x, to.x, to.y), 0.9, shade)
 	pen.line(at.call(x0 - 0.12, mid, ridge), at.call(x1 + 0.12, mid, ridge), 2.6, roof.darkened(0.25))
+	if kind == Defs.CHURCH:
+		# A little bell-cote over the near gable, with a cross on it.
+		var top: Vector2 = at.call(x1 - 0.3, mid, ridge - 2)
+		var white: Color = look["gable"]
+		pen.poly([top + Vector2(-8, 4), top + Vector2(8, 4), top + Vector2(8, -20), top + Vector2(-8, -20)], white)
+		pen.poly([top + Vector2(2, 4), top + Vector2(8, 4), top + Vector2(8, -20), top + Vector2(2, -20)], white.darkened(0.12))
+		pen.poly([top + Vector2(-4, -5), top + Vector2(4, -5), top + Vector2(4, -15), top + Vector2(-4, -15)], Color(0.16, 0.13, 0.11))
+		pen.ellipse(top + Vector2(0, -8), Vector2(2.4, 3.0), Color(0.66, 0.52, 0.22))
+		pen.poly([top + Vector2(-11, -20), top + Vector2(11, -20), top + Vector2(0, -34)], look["roof"].darkened(0.2))
+		pen.line(top + Vector2(0, -34), top + Vector2(0, -50), 2.2, WOOD_DARK)
+		pen.line(top + Vector2(-5.5, -44), top + Vector2(5.5, -44), 2.2, WOOD_DARK)
 	if kind == Defs.COTTAGE:
 		# A clay chimney near the far end.
 		var foot: Vector2 = at.call(x0 + 0.35, mid, ridge - 4)

@@ -165,6 +165,10 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no seed corn", "You have no corn to plant."]
 		Defs.Unlock.STOREHOUSE:
 			return ["storehouse first", "The storehouse comes before any private house."]
+		Defs.Unlock.COLD_FOOD:
+			return ["not needed yet", "Nobody has asked for it yet."]
+		Defs.Unlock.BAD_WATER:
+			return ["not needed yet", "Nobody has asked for it yet."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -196,6 +200,8 @@ static func purpose(kind: String) -> String:
 			return "Corn, planted by %s, hoed all summer and picked before the frost. Good soil matters." % Calendar.day_text(B.PLANT_BY)
 		Defs.WELL:
 			return "Better water for your cooks than the shore. Where you dig matters."
+		Defs.CHURCH:
+			return "Somewhere to pray. It helps people over grief, and over the deaths of others."
 		Defs.COTTAGE:
 			return "A roof over the heads of %d people." % def["homes"]
 	return ""
@@ -359,6 +365,7 @@ const PLEASURES := {
 	B.Pleasure.GOOD_AT_IT: "This is the work I was made for",
 	B.Pleasure.HARVEST: "The harvest is in",
 	B.Pleasure.EXPLORERS: "The explorers came home safe",
+	B.Pleasure.CHURCH: "The church is a comfort",
 }
 const HATED := {
 	Defs.Work.FELLING: "I hate chopping trees", Defs.Work.BUILDING: "I hate building",

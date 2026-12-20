@@ -283,3 +283,24 @@ func test_morale_saves() -> void:
 	_run(sim, 12)
 	_run(loaded, 12)
 	check(loaded.to_json() == sim.to_json(), "drifts after loading")
+
+
+## A church helps people over grief, and over seeing others die.
+func test_morale_church() -> void:
+	var grief := {}
+	for has_church: bool in [false, true]:
+		var sim := _hungry_colony()
+		if has_church:
+			var church := _place(sim, sim.map.landing - Vector2i(9, 0), Defs.CHURCH)
+			sim.apply_command({"type": "dev_finish", "id": church.id})
+		check_eq(sim.has_church(), has_church, "whether there is a church")
+		var lost := sim.settlers[0]
+		var friend := sim.settler_by_id(lost.friends[0])
+		for i in 4:
+			sim._die(sim.settlers[0 if i == 0 else 10], "hunger")
+		var complaint: int = sim.complaints(sim.settlers[40]).get(B.Complaint.DEATHS, 0)
+		check_eq(complaint, (B.MOST_DEATHS / 2 if has_church else B.MOST_DEATHS), "what deaths cost")
+		check_eq(sim.pleasures(friend).has(B.Pleasure.CHURCH), has_church, "whether the church is a comfort")
+		_run(sim, 10)
+		grief[has_church] = friend.grief
+	check(grief[true] < grief[false] - 5, "grief with a church and without: %s" % grief)

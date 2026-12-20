@@ -177,6 +177,8 @@ func _about_text() -> String:
 			return "Room for %d barrels of provisions, which spoil fast on the beach and slowly in here." % def["food_capacity"]
 		Defs.WELL:
 			return "Cooks fetch water for every meal. Bad water makes people sick, and the shore is at its worst in high summer."
+		Defs.CHURCH:
+			return "People mourn the dead less long with a church to go to, and mind less how many are dying."
 		Defs.COTTAGE:
 			return "A home for %d people." % def["homes"]
 	return ""

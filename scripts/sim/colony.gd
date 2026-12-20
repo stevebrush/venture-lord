@@ -44,7 +44,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 9
+const SAVE_VERSION := 10
 const NOWHERE := Vector2i(-1, -1)
 
 ## Woodcutters go this much further for timber already lying about than for
@@ -105,6 +105,8 @@ var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
 ## For testing: nobody gets hungry and nothing spoils.
 var needs_off := false
+## What has happened to make more things buildable (Defs.Unlock), and stays so.
+var unlocked: Dictionary[int, bool] = {}
 var unlock_all := false  ## For testing: everything can be built from the start.
 ## Goes up whenever trees, marks, piles or buildings change, so a view can tell
 ## when it needs to look again.
@@ -199,6 +201,7 @@ func tick() -> void:
 		map.breed_fish()
 		neighbors.new_day(day(), weather.raining)
 		_new_farm_day()
+		_check_unlocks()
 		_house_people()
 	if weather.raining:
 		last_rain = day()
@@ -567,7 +570,8 @@ func complaints(settler: Settler) -> Dictionary[B.Complaint, int]:
 		add.call(B.Complaint.GRIEF, B.COMPLAINTS[B.Complaint.GRIEF] * settler.grief / B.GRIEVES_FOR)
 	var deaths := deaths_lately.filter(func(when: int) -> bool: return day() - when < B.DEATHS_REMEMBERED).size()
 	if deaths > 1:
-		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
+		var cost := maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS])
+		add.call(B.Complaint.DEATHS, cost / 2 if has_church() else cost)
 	return found
 
 
@@ -588,6 +592,8 @@ func pleasures(settler: Settler) -> Array[B.Pleasure]:
 		found.append(B.Pleasure.GOOD_AT_IT)
 	if day() - last_harvest < B.NEWS_REMEMBERED:
 		found.append(B.Pleasure.HARVEST)
+	if has_church() and (settler.grief > 0 or not deaths_lately.is_empty()):
+		found.append(B.Pleasure.CHURCH)
 	if day() - last_safe_return < B.NEWS_REMEMBERED:
 		found.append(B.Pleasure.EXPLORERS)
 	return found
@@ -660,6 +666,11 @@ func lacks_food(kitchen: Building) -> bool:
 	if kitchen.job() != Defs.Job.COOK or kitchen.food() > 0:
 		return false
 	return not B.FOODS.any(func(good: B.Good) -> bool: return on_the_way(kitchen, good) > 0)
+
+
+## Where people can go to pray. It helps them over grief, and over deaths.
+func has_church() -> bool:
+	return buildings.any(func(each: Building) -> bool: return each.done and each.kind == Defs.CHURCH)
 
 
 ## The month from 0 for January, to look things up by.
@@ -1026,19 +1037,41 @@ func lumber_problem(kind: String) -> String:
 ## nothing does any more.
 func waits_for(kind: String) -> Defs.Unlock:
 	var unlock: Defs.Unlock = Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE)
-	if unlock_all:
-		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.FISH and not map.known_fish.is_empty():
-		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.TOWN and has_explored(Expedition.Goal.TOWN):
-		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.STOREHOUSE and buildings.any(func(each: Building) -> bool:
-		return each.done and each.kind == Defs.STOREHOUSE
-	):
-		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.SEED and seed_bought > 0:
+	if unlock_all or unlocked.has(unlock) or _is_unlocked(unlock):
 		return Defs.Unlock.NONE
 	return unlock
+
+
+## Whether what something waits for has happened yet. Once it has, it stays so.
+func _is_unlocked(unlock: Defs.Unlock) -> bool:
+	match unlock:
+		Defs.Unlock.NONE:
+			return true
+		Defs.Unlock.FISH:
+			return not map.known_fish.is_empty()
+		Defs.Unlock.TOWN:
+			return has_explored(Expedition.Goal.TOWN)
+		Defs.Unlock.STOREHOUSE:
+			return buildings.any(func(each: Building) -> bool: return each.done and each.kind == Defs.STOREHOUSE)
+		Defs.Unlock.SEED:
+			return seed_bought > 0
+		Defs.Unlock.COLD_FOOD:
+			return barrels_eaten_cold >= B.COLD_BEFORE_COOKING
+		Defs.Unlock.BAD_WATER:
+			return settlers.any(func(each: Settler) -> bool: return each.drank >= B.TASTES_FOUL or each.sick > 0)
+	return false
+
+
+## Notes what has happened today to make more buildable, and tells the player. Fish
+## and the neighbors' town are told of in the explorers' report instead.
+func _check_unlocks() -> void:
+	for unlock: int in Defs.Unlock.values():
+		if unlock in [Defs.Unlock.NONE, Defs.Unlock.LATER] or unlocked.has(unlock) or not _is_unlocked(unlock):
+			continue
+		unlocked[unlock] = true
+		if not unlock_all and unlock not in [Defs.Unlock.FISH, Defs.Unlock.TOWN]:
+			_tell({"kind": "unlocked", "by": unlock})
+		revision += 1
 
 
 ## How many people the finished cottages can house.
@@ -1850,8 +1883,6 @@ func _trade(seeds: int, barrels: int, for_axes: int, gift: bool) -> String:
 		neighbors.regard = mini(100, neighbors.regard + B.REGARD_GIFT)
 	neighbors.pleased = true
 	if seeds > 0:
-		if seed_bought == 0 and not unlock_all:
-			_tell({"kind": "unlocked", "by": Defs.Unlock.SEED})
 		trading_post().add(B.Good.SEED, seeds)
 		seed_bought += seeds
 	if bought > 0:
@@ -2563,7 +2594,7 @@ func housed() -> int:
 ## One day's change of heart. Those at the end of their tether down tools.
 func _update_morale(settler: Settler) -> void:
 	var is_fed_well := settler.last_meal == Settler.Meal.HOT and settler.since_meal < B.MEAL_REMEMBERED
-	settler.grief = maxi(0, settler.grief - (2 if is_fed_well else 1))
+	settler.grief = maxi(0, settler.grief - (2 if is_fed_well else 1) - (1 if has_church() else 0))
 	var regains := B.REGAINS_A_DAY + (B.MEAL_CHEERS if is_fed_well else 0)
 	if day() - maxi(last_harvest, last_safe_return) < B.NEWS_REMEMBERED:
 		regains += B.NEWS_CHEERS
@@ -3221,6 +3252,7 @@ func to_dict() -> Dictionary:
 		"parties": parties.map(func(each: Expedition) -> Dictionary: return each.to_dict()),
 		"reports": reports.duplicate(true),
 		"unlock_all": unlock_all,
+		"unlocked": unlocked.keys(),
 		"copper": copper,
 		"neighbors": neighbors.to_dict(),
 		"ship": ship.to_dict(),
@@ -3272,6 +3304,9 @@ func from_dict(data: Dictionary) -> void:
 	corn_before_season = int(data["corn_before_season"])
 	last_season_corn = int(data["last_season_corn"])
 	unlock_all = data["unlock_all"]
+	unlocked.clear()
+	for unlock: Variant in data["unlocked"]:
+		unlocked[int(unlock)] = true
 	parties.clear()
 	for entry: Dictionary in data["parties"]:
 		var party := Expedition.new()

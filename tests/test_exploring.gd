@@ -13,6 +13,7 @@ func _runs(method_name: String) -> bool:
 func _fresh(seed_value := 1) -> Colony:
 	var sim := _colony(seed_value)
 	sim.apply_command({"type": "dev_unlock", "on": false})
+	sim.unlocked[Defs.Unlock.COLD_FOOD] = true
 	return sim
 
 
@@ -202,6 +203,7 @@ func test_explore_the_town_wants_the_right_number() -> void:
 func test_explore_hungry_people_still_go() -> void:
 	var sim := _hungry_colony()
 	sim.apply_command({"type": "dev_unlock", "on": false})
+	sim.unlocked[Defs.Unlock.COLD_FOOD] = true
 	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 400)
 	_run(sim, 4)
 	_explore(sim, Expedition.Goal.TOWN)

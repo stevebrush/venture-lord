@@ -6,6 +6,8 @@
 
 A colony survival sim set in early English North America (1580s–1620s). You are the leader of a new colony: 100 colonists, a store of supplies, a plot of land, and orders from investors back in England. Your job is to keep the colony alive until the next supply ship arrives.
 
+**The pitch:** relive the real colonies, and see if you can do better than they did: succeed where, in history, they failed. A player who knows what really happened has an edge, and one who doesn't learns it the hard way.
+
 When the ship arrives, you write a report to England. That report decides what comes on the next ship: more colonists, supplies, investment, or a replacement for you.
 
 **Pillars**
@@ -14,6 +16,25 @@ When the ship arrives, you write a report to England. That report decides what c
 - **Delayed consequences:** what you report and how you treat your neighbors comes back months later.
 
 **Fun comes first.** The game models how a colony of the period worked, but it isn't about any one real colony. The town and its leader can be invented. Anything accurate but tedious gets cut.
+
+## The Early Game: Show the Problem, Then the Fix
+Nothing is offered before the player has felt the need for it, the way RollerCoaster Tycoon brings in new rides. So a player who knows the history acts early, and one who doesn't learns why. Every problem has to show itself before it kills anyone: complaints, advice or a letter come first, with time to act, as the water already does (complaints a month before the first sickness).
+
+| What the player sees | What appears |
+|---|---|
+| The start | A storehouse and a lumber camp, nothing else |
+| People eating ship's biscuit cold | The cook fire, within a few days |
+| The stores under a roof | Cottages, and a church |
+| Food running low | Exploring along the coast, then fishing and oysters |
+| Smoke inland | Contact with the neighbors, then trading trips to their town |
+| The water tasting foul, or a letter warning of it | Wells, and searching inland for a spring |
+| An attack, or a warning from friendly neighbors | A palisade (Jamestown was attacked thirteen days after landing, before its fort was built) |
+
+**Built in four steps:**
+1. **A bare start (built).** In scripted games on eight maps the cook fire appeared on 5 or 6 May and wells on 2 to 5 June. Two maps met the first ship with fewer people than before: their food ran out in December and the ship came late in January, so the cold food of the first days counts. Only the storehouse and lumber camp at first. Everything else is hidden, not shown locked, and appears with its problem, with a word from the advisers. A church after the storehouse: it lifts morale, and helps people over grief and deaths.
+2. **Gifts that come back.** A gift to the neighbors brings one in return on their next visit, such as corn or venison, and the trader's portrait shows how they feel.
+3. **No trading post.** After first contact the neighbors come to the colony itself. Trading trips go to their town, like an expedition, when they don't come. What they teach comes from friendship, not for copper: fishing weirs, girdling trees, beans and squash among the corn.
+4. **Fog of war.** Only the land around the landing place is known. Land near where people live and work clears by itself, and the rest needs parties sent to places (along the coast either way, inland toward the smoke, upriver). What they find depends on the map: fish, oysters, the town, dark earth or a green hollow. A ship's letter can open a new direction, such as searching inland for a spring once London hears of brackish water elsewhere. Wells can still be dug anywhere; exploring finds the good ones.
 
 ## Core Loop
 

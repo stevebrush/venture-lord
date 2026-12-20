@@ -14,7 +14,7 @@ const START_DAY := 1
 ## Starting party and stores.
 const START_SETTLERS := 100
 const START_FOOD := 180  ## Barrels.
-## Loads, from the ship. Enough for a storehouse, but not for a cook fire as well.
+## Loads, from the ship. Enough for a storehouse, and a cook fire when people want one.
 const START_LUMBER := 45
 const DISMANTLE_RETURNS := 50  ## Percent of a building's lumber.
 const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
@@ -128,7 +128,7 @@ const NEWS_REMEMBERED := 10
 ## to say so.
 const SPEAKS_UP := 8
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, CHURCH }
 const MEAL_ENJOYED := 3 * TICKS_PER_DAY
 const ROOF_IS_NEW := 15  ## Days.
 
@@ -202,6 +202,7 @@ const HOLLOWS_APART := 14
 const MARSH_AIR := 35  ## Added each day for anyone living on marsh.
 const TAINT_LASTS := 98  ## Percent left after a day.
 const SICKENS_AT := 800
+const COLD_BEFORE_COOKING := 6  ## Barrels eaten cold before anyone thinks of a cook fire.
 const SICK_ODDS := 2
 const SICK_OUTSIDE := 150  ## Percent of that for anyone with no home, and
 const SICK_HUNGRY := 150  ## for anyone hungry.

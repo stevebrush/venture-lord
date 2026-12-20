@@ -22,6 +22,7 @@ var _main: Main
 func _stock_up(sim: Colony) -> void:
 	sim.apply_command({"type": "dev_unlock", "on": true})
 	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 200})
+	sim.unlocked[Defs.Unlock.COLD_FOOD] = true  # People would have wanted one by now.
 
 
 func test_playing_with_mouse_and_keyboard() -> void:
@@ -126,20 +127,33 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	_main._camera.set_process(false)
 	var sim := _main.sim
 	var rows := _main._hud.build.rows
-	await _click(_button("Build"))
+	await _click(_middle(_main._hud._build_button))
 	var told := func(kind: String) -> String: return rows[kind]["cost"].text
 	check(_main._hud._stores.text.contains("Lumber 45"), "the top bar says '%s'" % _main._hud._stores.text)
-	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.WELL: "no lumber"}
+	# Only a camp and a storehouse at first. Everything else waits for its problem.
+	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.STOREHOUSE: "40 lumber"}
 	for kind in rows:
-		check_eq(rows[kind]["button"].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
+		check_eq(rows[kind]["button"].visible, open.has(kind), "whether a %s is offered at the start" % kind)
 		if open.has(kind):
 			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
-	check_eq(told.call(Defs.TRADING_POST), "explore first", "what the trading post waits for")
-	check_eq(told.call(Defs.FISHING_STAGE), "explore first", "what the fishing stage waits for")
-	check(not rows[Defs.FIELD]["button"].visible, "corn fields are given away")
-	check_eq(told.call(Defs.COTTAGE), "storehouse first", "what the cottage waits for")
-	await _pick(Defs.TRADING_POST)
-	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
+			check(not rows[kind]["name"].text.contains("new"), "a %s is new at the start" % kind)
+	check_eq(_main._hud._build_button.text, "Build", "the Build button at the start")
+	await _key(KEY_ESCAPE)
+	sim.barrels_eaten_cold = B.COLD_BEFORE_COOKING
+	_main.skip_days(1)
+	await _frames(2)
+	check(_main._hud._news_text.text.contains("cook fire"), "the news is '%s'" % _main._hud._news_text.text)
+	check_eq(_main._hud._build_button.text, "Build: new", "the Build button once a cook fire is wanted")
+	await _click(_middle(_main._hud._build_button))
+	await _frames(2)
+	check(rows[Defs.COOK_FIRE]["button"].visible and rows[Defs.COOK_FIRE]["name"].text.contains("new"), "the cook fire isn't marked new")
+	await _key(KEY_ESCAPE)
+	await _frames(2)
+	check_eq(_main._hud._build_button.text, "Build", "the Build button once the list has been seen")
+	await _click(_middle(_main._hud._build_button))
+	await _frames(2)
+	check(not rows[Defs.COOK_FIRE]["name"].text.contains("new"), "still new the second time")
+	await _key(KEY_ESCAPE)
 
 	# A camp and a storehouse use up what the ship left.
 	await _plan_at(Defs.LUMBER_CAMP)
@@ -228,7 +242,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(report.visible and _main._tool == Hud.Tool.LOOK, "something worked behind the report")
 	await _click(_button("Very good"))
 	check(not report.visible and not _main._camera.locked, "the report stayed open")
-	await _click(_button("Build"))
+	await _click(_middle(_main._hud._build_button))
 	await _frames(2)
 	check(not rows[Defs.FISHING_STAGE]["button"].disabled, "fishing stages are still locked")
 	check(objects._ripples.values().any(func(each: Sprite2D) -> bool: return each.visible), "the fish aren't shown")
@@ -255,8 +269,9 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(rows[Defs.FIELD]["button"].disabled, "fields opened up before any corn was bought")
 	await _click(_middle(_main._hud.trade._seed_row["more"]))
 	await _click(_button("Trade"))
+	_main.skip_days(1)
 	await _frames(2)
-	await _click(_button("Build"))
+	await _click(_middle(_main._hud._build_button))
 	await _frames(2)
 	check(root.get_visible_rect().encloses(_main._hud.build.get_global_rect()), "the list runs off the screen")
 	check(rows[Defs.FIELD]["button"].visible and not rows[Defs.FIELD]["button"].disabled, "fields are still locked")
@@ -308,6 +323,7 @@ func test_wells_and_the_sick() -> void:
 	_main._camera.set_process(false)
 	var sim := _main.sim
 	var hud := _main._hud
+	sim.unlocked[Defs.Unlock.BAD_WATER] = true
 	var ordinary := Vector2i(-1, -1)
 	var hollow := Vector2i(-1, -1)
 	for cell in WorldMap.cells_in(Rect2i(0, 10, WorldMap.SIZE - 2, WorldMap.SIZE - 20)):
@@ -656,6 +672,7 @@ func test_rations_and_the_people_window() -> void:
 	await _frames(3)
 	_main._camera.set_process(false)
 	var sim := _main.sim
+	sim.unlocked[Defs.Unlock.COLD_FOOD] = true
 	var people := _main._hud.people
 	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(8, 0))
 	await _frames(2)
@@ -851,6 +868,7 @@ func test_stores_and_jobs() -> void:
 	var hud := _main._hud
 	var screen := root.get_visible_rect()
 	_stock_up(sim)
+	await _frames(2)
 
 	# Nothing needs the player yet, so the list of people opens on everyone.
 	check_eq(hud._people_button.text, "People", "the People button")
@@ -1439,7 +1457,7 @@ func _open_ground() -> Vector2i:
 ## Opens the list of what can be built, and chooses one.
 func _pick(kind: String) -> void:
 	if not _main._hud.build.visible:
-		await _click(_button("Build"))
+		await _click(_middle(_main._hud._build_button))
 	await _click(_middle(_main._hud.build.rows[kind]["button"]))
 
 
