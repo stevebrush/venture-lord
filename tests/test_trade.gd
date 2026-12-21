@@ -303,6 +303,35 @@ func test_trade_gifts() -> void:
 	check(near.gifts.is_empty(), "gifts for people they don't care for")
 
 
+func test_trade_where_the_good_land_is() -> void:
+	var sim := Colony.new()
+	sim.setup(3)
+	sim.neighbors.visits = 1
+	check(Gifts.choose_offers(sim).has(Gifts.Gift.PLACES), "they don't offer it on the first visit")
+	var closest := [Gifts.unseen(sim, sim.map.fields)[0], Gifts.unseen(sim, sim.map.springs)[0]]
+	sim.neighbors.visit = Neighbors.Visit.HERE
+	sim.neighbors.gifts.assign([Gifts.Gift.PLACES])
+	check_eq(sim.apply_command({"type": "choose_gift", "gift": Gifts.Gift.PLACES}), "", "asking where the good land is")
+	check_eq(sim.map.told.size(), B.TOLD_OF * 2, "places they told of")
+	for spot: Vector2i in closest:
+		check(sim.map.told.has(spot) and sim.map.is_explored(spot), "they didn't tell of the closest, at %s" % spot)
+	check(sim.learned.is_empty(), "it can only be asked once")
+	for spot: Vector2i in sim.map.told:
+		check(sim.map.dark.has(spot) or sim.map.hollows.has(spot), "nothing is there at %s" % spot)
+	# The land there can be built on, once it is known.
+	check(Construction.placement_problem(sim, Defs.WELL, closest[1]) != "Nobody has been there yet.", "it is still unknown")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.to_json() == sim.to_json() and loaded.map.told == sim.map.told, "differs on loading")
+	# Whoever gets there takes the sign down.
+	sim.settlers[0].pos = Vector2(closest[0])
+	sim.settlers[0].wait = 1000
+	sim.tick()
+	check(not sim.map.told.has(closest[0]), "the sign is still there")
+	sim.apply_command({"type": "dev_reveal"})
+	check(not Gifts.choose_offers(sim).has(Gifts.Gift.PLACES), "there is nothing left to tell")
+
+
 func test_trade_what_they_teach() -> void:
 	# Weirs catch more, and leave more to breed.
 	var sim := _colony()

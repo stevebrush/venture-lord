@@ -28,6 +28,7 @@ var path: Array[Vector2i] = []
 ## The last time they came to trade: the day, or -1, and what they asked for a
 ## barrel of seed corn and of food, in copper, and gave for an axe, in barrels.
 var last_visit := -1
+var visits := 0  ## How many times they have come.
 var last_seed := 0
 var last_food := 0
 var last_axe := 0
@@ -137,6 +138,7 @@ func food_to_spare(day: int, rng: RandomNumberGenerator) -> int:
 
 func arrive(day: int) -> void:
 	visit = Visit.HERE
+	visits += 1
 	last_visit = day
 	last_seed = seed_price(day)
 	last_food = copper_price(day)
@@ -194,6 +196,7 @@ func to_dict() -> Dictionary:
 		"pos": [pos.x, pos.y],
 		"path": steps,
 		"last_visit": last_visit,
+		"visits": visits,
 		"last_seed": last_seed,
 		"last_food": last_food,
 		"last_axe": last_axe,
@@ -225,6 +228,7 @@ func from_dict(data: Dictionary) -> void:
 	for step: Array in data["path"]:
 		path.append(Vector2i(int(step[0]), int(step[1])))
 	last_visit = int(data["last_visit"])
+	visits = int(data["visits"])
 	last_seed = int(data["last_seed"])
 	last_food = int(data["last_food"])
 	last_axe = int(data["last_axe"])

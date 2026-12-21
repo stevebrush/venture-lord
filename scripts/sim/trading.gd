@@ -149,6 +149,8 @@ static func choose_gift(sim: Colony, gift: int) -> String:
 	if Gifts.GOODS.has(gift):
 		for good: B.Good in Gifts.GOODS[gift]:
 			bring_in(sim, good, Gifts.GOODS[gift][good])
+	elif gift == Gifts.Gift.PLACES:
+		Gifts.tell_of_places(sim)
 	else:
 		sim.learned.append(gift)
 	sim.revision += 1

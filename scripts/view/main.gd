@@ -193,6 +193,8 @@ func _process(delta: float) -> void:
 	_map.show_grid = _tool != Hud.Tool.LOOK
 	_map.show_state(sim, _clock, delta, shown_speed, _camp_in_view(), is_choosing)
 	_map.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
+	_map.show_earth = _tool == Hud.Tool.BUILD and _kind == Defs.FIELD
+	_map.show_springs = _tool == Hud.Tool.BUILD and _kind == Defs.WELL
 	_weather.show_state(sim.weather, delta, animation_delta)
 	if _plan == null and sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
@@ -774,12 +776,16 @@ func _span(a: Vector2i, b: Vector2i) -> Rect2i:
 	return rect.intersection(WorldMap.WHOLE)
 
 
-## Where the sea is, for trying other sorts of land. See Place.by_the_sea().
+## Jamestown, unless other land has been asked for: with "--sea" to say where the sea is, or
+## with a seed for the map.
 func _chosen_place() -> Place:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--sea="):
 			return Place.by_the_sea(argument.trim_prefix("--sea="))
-	return Place.new()
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--seed="):
+			return Place.new()
+	return Place.jamestown() if map_seed < 0 else Place.new()
 
 
 func _chosen_seed() -> int:

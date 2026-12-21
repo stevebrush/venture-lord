@@ -59,6 +59,11 @@ static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 	return sim.reports.any(func(report: Dictionary) -> bool: return report["goal"] == goal and report["end"])
 
 
+## Whether anyone has seen any of the river yet.
+static func knows_river(sim: Colony) -> bool:
+	return sim.map.course.any(sim.map.is_explored)
+
+
 ## Whether anyone has been far enough up the river to find it fresh.
 static func knows_fresh_water(sim: Colony) -> bool:
 	return sim.map.course.any(func(cell: Vector2i) -> bool: return sim.map.river.get(cell, false) and sim.map.is_explored(cell))
@@ -225,6 +230,8 @@ static func explore_problem(
 ) -> String:
 	if has_explored(sim, goal) and goal != Expedition.Goal.TOWN:  # They can always go there to trade.
 		return "That way has been explored already."
+	if goal == Expedition.Goal.RIVER and not knows_river(sim):
+		return "Nobody knows of a river yet."
 	if copper > 0 or axes > 0:
 		if goal != Expedition.Goal.TOWN or not sim.neighbors.is_met:
 			return "There is nobody to trade with there."

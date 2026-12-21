@@ -10,6 +10,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
+const FOUND := 3  ## Cells from a place that someone was told of.
 const STRIDE := 4  ## Cells between looks along a way that is seen all at once.
 
 
@@ -28,16 +29,14 @@ static func reach_of(sim: Colony, settler: Settler) -> int:
 ## water the ship came by.
 static func look_from_the_ship(sim: Colony) -> void:
 	var map := sim.map
-	var reach := B.SEEN_ASHORE
+	var reach := B.SEEN_ROUND
 	map.explore(map.landing, reach)
-	while reach < B.SEEN_ASHORE * 2 and map.trees.keys().filter(map.is_explored).size() < B.TREES_IN_SIGHT:
+	while reach < B.SEEN_ROUND * 2 and map.trees.keys().filter(map.is_explored).size() < B.TREES_IN_SIGHT:
 		reach += 1
 		map.explore(map.landing, reach)
 	for far in range(0, B.SEEN_AT_SEA.x, STRIDE):
 		var aside := far * B.SEEN_AT_SEA.y / B.SEEN_AT_SEA.x
 		map.explore(map.landing + map.seaward * far + map.leftward() * aside, B.SEEN_ASHORE)
-	if not map.course.is_empty():  # And the mouth of the river.
-		map.explore(map.course[0], B.SEEN_ASHORE)
 
 
 ## Everyone who has moved looks round.
@@ -47,6 +46,9 @@ static func update(sim: Colony) -> void:
 		if cell != settler.looked_from:
 			settler.looked_from = cell
 			sim.map.explore(cell, reach_of(sim, settler))
+			for spot: Vector2i in sim.map.told.keys():  # They have found what they were told of.
+				if (spot - cell).length_squared() <= FOUND * FOUND:
+					sim.map.told.erase(spot)
 
 
 ## Whether anyone can see a cell now, from where they are or from a building.

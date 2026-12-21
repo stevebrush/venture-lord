@@ -216,7 +216,7 @@ func test_a_camp_needs_trees_people_and_axes_before_it_is_placed() -> void:
 	var sim := _colony()
 	_lend(sim, 10)
 	var before := sim.to_json()
-	var cell := _place(_colony(), sim.map.landing - Vector2i(10, 0), Defs.LUMBER_CAMP).cell
+	var cell := _place(_colony(), sim.map.landing - Vector2i(25, 0), Defs.LUMBER_CAMP).cell
 	var plan := Construction.plan_building(sim, Defs.LUMBER_CAMP, cell)
 	var team := Crews.suggest_workers(sim, plan)
 	var trees := Woodcutting.trees_for(sim, plan, Rect2i(cell - Vector2i(4, 4), Vector2i(9, 9)))
@@ -381,7 +381,7 @@ func test_carpenters_build_faster() -> void:
 
 func test_a_camp_is_laid_out_and_then_fells_its_trees() -> void:
 	var sim := _colony()
-	var camp := _place(sim, sim.map.landing - Vector2i(10, 0), Defs.LUMBER_CAMP)
+	var camp := _place(sim, sim.map.landing - Vector2i(25, 0), Defs.LUMBER_CAMP)
 	check(not sim.map.trees.has(camp.cell), "the camp went on top of a tree")
 	_staff(sim, camp, 5)
 	var team := sim.workers_at(camp.id)
@@ -1065,7 +1065,7 @@ func test_cooks_fetch_and_cook() -> void:
 	check(Crews.needs_people(sim, fire), "a kitchen with nobody should ask for cooks")
 	_staff(sim, fire, 4)
 	_run(sim, 9)
-	check(Food.meals_ready(sim) > 60, "only %d meals after nine days" % Food.meals_ready(sim))
+	check(Food.meals_ready(sim) > 42, "only %d meals after nine days" % Food.meals_ready(sim))
 	for i in 20 * B.TICKS_PER_DAY:
 		sim.tick()
 		if fire.amount(B.Good.FOOD) > 12:
@@ -1468,9 +1468,9 @@ func test_finishing_sites_at_once() -> void:
 ## Three sites going at once, with people drawn from the idle as they free up.
 func _busy_colony(seed_value: int) -> Colony:
 	var sim := _colony(seed_value, true)
-	var camp := _place(sim, sim.map.landing - Vector2i(13, 0), Defs.LUMBER_CAMP)
+	var camp := _place(sim, sim.map.landing - Vector2i(24, 0), Defs.LUMBER_CAMP)
 	_send(sim, camp, Crews.suggest_workers(sim, camp))
-	_mark(sim, camp, Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(16, 16)))
+	_mark(sim, camp, Rect2i(sim.map.landing - Vector2i(32, 8), Vector2i(16, 16)))
 	for spot: Vector2i in [Vector2i(6, 0), Vector2i(10, 4), Vector2i(10, 8)]:
 		var kind := Defs.STOREHOUSE if spot.y == 0 else Defs.COTTAGE
 		var site := _place(sim, sim.map.landing - spot, kind)

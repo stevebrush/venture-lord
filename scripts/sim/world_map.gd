@@ -45,6 +45,12 @@ var course: Array[Vector2i] = []
 ## The neighbors' town: its middle, which is open ground, and what each house covers.
 var town := Vector2i(-1, -1)
 var houses: Array[Rect2i] = []
+## The middles of the patches of dark earth and of the hollows, and which of them the
+## neighbors have told the colony of and nobody has been to yet.
+var fields: Array[Vector2i] = []
+var springs: Array[Vector2i] = []
+var told: Dictionary[Vector2i, bool] = {}
+var glade := Vector2i(-1, -1)  ## Open ground behind the landing place. Only while the map is made.
 var explored := PackedByteArray()  ## 1 for each cell that anyone has ever seen.
 var explored_count := 0  ## Goes up as more is, so a view can tell when to look again.
 var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
@@ -58,7 +64,11 @@ var _region := PackedInt32Array()  ## Cells that can reach each other share a nu
 
 ## Makes new land. `place` says what sort.
 func generate(rng: RandomNumberGenerator, place := Place.new()) -> void:
-	MapMaker.new().make(self, rng, place)
+	var dice := rng
+	if place.map_seed >= 0:  # The same land every time, whatever else happens.
+		dice = RandomNumberGenerator.new()
+		dice.seed = place.map_seed
+	MapMaker.new().make(self, dice, place)
 	explored.resize(SIZE * SIZE)
 	explored.fill(0)
 	explored_count = 0
@@ -108,6 +118,10 @@ func explore(cell: Vector2i, reach: int) -> void:
 ## Whether a cell is in the clearing the neighbors' town stands in.
 func in_town(cell: Vector2i) -> bool:
 	return town.x >= 0 and (cell - town).length_squared() <= B.TOWN_SIZE * B.TOWN_SIZE
+
+
+func in_glade(cell: Vector2i) -> bool:
+	return glade.x >= 0 and (cell - glade).length_squared() <= B.GLADE * B.GLADE
 
 
 ## How good the ground is for corn, as a percentage.
@@ -368,6 +382,9 @@ func to_dict() -> Dictionary:
 		"start": [start.x, start.y],
 		"river": _number_list(_as_numbers(river)),
 		"course": course.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y]),
+		"fields": _as_pairs(fields),
+		"springs": _as_pairs(springs),
+		"told": _cell_list(told.keys()),
 		"town": [town.x, town.y],
 		"houses": houses.map(func(each: Rect2i) -> Array:
 			return [each.position.x, each.position.y, each.size.x, each.size.y]),
@@ -397,6 +414,9 @@ func from_dict(data: Dictionary) -> void:
 	course.clear()
 	for entry: Array in data["course"]:
 		course.append(Vector2i(int(entry[0]), int(entry[1])))
+	_read_pairs(data["fields"], fields)
+	_read_pairs(data["springs"], springs)
+	_read_cells(data["told"], told)
 	town = Vector2i(int(data["town"][0]), int(data["town"][1]))
 	houses.clear()
 	for each: Array in data["houses"]:
@@ -422,6 +442,16 @@ func _read_cells(list: Array, into: Dictionary[Vector2i, bool]) -> void:
 	into.clear()
 	for entry: Array in list:
 		into[Vector2i(int(entry[0]), int(entry[1]))] = true
+
+
+static func _as_pairs(cells: Array[Vector2i]) -> Array:
+	return cells.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y])
+
+
+static func _read_pairs(list: Array, into: Array[Vector2i]) -> void:
+	into.clear()
+	for entry: Array in list:
+		into.append(Vector2i(int(entry[0]), int(entry[1])))
 
 
 static func _as_numbers(flags: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, int]:

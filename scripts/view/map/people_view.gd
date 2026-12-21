@@ -73,6 +73,7 @@ class Figure:
 	var player := AnimationPlayer.new()
 	var tools: Dictionary[String, Node3D] = {}
 	var load: MeshInstance3D
+	var pack: MeshInstance3D  ## On the backs of explorers.
 	var cloth := StandardMaterial3D.new()
 	var before := Vector2.ZERO
 	var good := -1
@@ -91,6 +92,7 @@ class Townsperson:
 var _land: LandView
 var _body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
+var _pack := ArrayMesh.new()
 var _visitor_body := ArrayMesh.new()
 var _tools: Dictionary[String, ArrayMesh] = {}
 var _moves := AnimationLibrary.new()
@@ -221,6 +223,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	figure.cloth.albedo_color = color.linear_to_srgb()  # Unlike those in the body, which are linear.
 	for each in figure.tools:
 		figure.tools[each].visible = each == tool
+	figure.pack.visible = settler.site < 0
 	if figure.good != settler.carrying:
 		figure.good = settler.carrying
 		figure.load.visible = is_loaded
@@ -332,6 +335,7 @@ func _new_figure(id: int, body: ArrayMesh) -> Figure:
 	for tool in _tools:
 		figure.tools[tool] = _hold(skeleton, _tools[tool], "ForeR", Vector3(-0.005, -0.155, 0.02))
 	figure.load = _hold(skeleton, null, "Spine", Vector3(0, 0.20, 0.0))
+	figure.pack = _hold(skeleton, _pack, "Spine", Vector3.ZERO)
 	figure.root.add_child(figure.player)
 	figure.player.add_animation_library("", _moves)
 	add_child(figure.root)
@@ -483,6 +487,17 @@ func _make_tools() -> void:
 	maker.finish(barrel, _painted())
 	_loads[B.Good.FOOD] = barrel
 	_loads[B.Good.BAD] = barrel
+	# A canvas pack, with a rolled blanket on top and straps over the shoulders.
+	const CANVAS := Color(0.36, 0.285, 0.165)
+	const BLANKET := Color(0.27, 0.080, 0.055)
+	maker.box(Vector3(0, 0.155, -0.150), Vector3(0.215, 0.255, 0.115), CANVAS)
+	maker.box(Vector3(0, 0.120, -0.218), Vector3(0.150, 0.125, 0.040), CANVAS * 0.82)
+	maker.box(Vector3(0, 0.262, -0.158), Vector3(0.225, 0.045, 0.135), CANVAS * 0.72)
+	maker.tube([[-0.165, 0.052, 0.052], [0.165, 0.052, 0.052]], 9, BLANKET, Basis(Vector3.FORWARD, PI / 2.0), Vector3(0, 0.325, -0.145))
+	for side: float in [-1.0, 1.0]:
+		maker.box(Vector3(0.082 * side, 0.170, 0.082), Vector3(0.026, 0.225, 0.014), LEATHER * 2.4)
+		maker.box(Vector3(0.082 * side, 0.283, -0.010), Vector3(0.026, 0.014, 0.190), LEATHER * 2.4)
+	maker.finish(_pack, _painted())
 	var bundle := ArrayMesh.new()
 	for i in 3:  # Axes, tied together.
 		maker.box(Vector3((i - 1) * 0.05, -0.10, 0.20), Vector3(0.022, 0.024, 0.46), BuildingModels.CUT_WOOD * 0.7)

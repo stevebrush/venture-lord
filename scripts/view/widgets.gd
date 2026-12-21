@@ -223,7 +223,7 @@ static func advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array
 			return says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager. Pack more this time. %s gets that many people five days along it." % sentence(food))
 		return says(SAILOR, "A shore like that has fish off it, if you know where to look. It's easy walking too. %s would take that many people five days along it, and home again. The more they carry, the more they'll find." % sentence(food))
 	if goal == Expedition.Goal.RIVER:
-		return says(SAILOR, "You saw the mouth of it as we came in, sir. The tide pushes salt a good way up a river, but not for ever. Go far enough and it's fit to drink. And look out for where a man can wade it. That's worth knowing before you need it.")
+		return says(SAILOR, "That's a proper river, sir. The tide pushes salt a good way up a river, but not for ever. Go far enough and it's fit to drink. And look out for where a man can wade it. That's worth knowing before you need it.")
 	if goal == Expedition.Goal.INLAND:
 		return says(SOLDIER, "I couldn't tell you what's out there, sir, which is the reason to go. It's slow in the woods, half the pace of the beach, and that's where a few men get cut off. Send them strong, or send them well fed.")
 	var words := "I make it about %s to %s. For that many people I'd pack %s." % [

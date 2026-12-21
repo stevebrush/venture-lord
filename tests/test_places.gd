@@ -121,3 +121,38 @@ func _place_by_the_water(sim: Colony) -> Building:
 			return _place_at(sim, Defs.FISHING_STAGE, cell)
 	check(false, "nowhere for a fishing stage")
 	return null
+
+
+## The land of the scenario is the same in every game, and the rest isn't.
+func test_places_jamestown() -> void:
+	var games: Array[Colony] = []
+	for seed_value: int in [5, 77]:
+		var sim := Colony.new()
+		sim.setup(seed_value, Place.jamestown())
+		games.append(sim)
+	var first := games[0].map
+	var second := games[1].map
+	check(first.terrain == second.terrain and first.steps == second.steps and first.trees == second.trees, "the land differs from game to game")
+	check(first.fish == second.fish and first.town == second.town and first.course == second.course, "the fish, the town or the river differ")
+	check(games[0].settlers[0].name != games[1].settlers[0].name or games[0].settlers[1].name != games[1].settlers[1].name, "the same people every time")
+	# On the north bank, with a river and the town to the west, and room between them.
+	check_eq(first.seaward, Vector2i.DOWN, "which way the James is")
+	check(first.town.x < first.landing.x - 20 and first.course[0].x < first.town.x, "the town at %s, the mouth at %s" % [first.town, first.course[0]])
+	check(first.landing.y - first.town.y < 24, "the town is a long way from the James")
+	check(Place.new().map_seed < 0, "other places are always the same")
+	var deep := 0
+	for out in range(1, 6):
+		deep += int(first.terrain_at(first.landing + first.seaward * out) == WorldMap.Terrain.DEEP)
+	check(deep >= 1, "ships can't lie close in")
+
+
+## There is somewhere to begin building without cutting any trees.
+func test_places_have_room_to_begin() -> void:
+	for sea: String in ["east", "north,west"]:
+		for seed_value in 5:
+			var sim := _at(sea, seed_value)
+			sim.apply_command({"type": "dev_reveal"})
+			var spots := 0
+			for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(20)):
+				spots += int(Construction.placement_problem(sim, Defs.STOREHOUSE, cell) == "")
+			check(spots >= 90, "%s, map %d: only %d places for a storehouse" % [sea, seed_value, spots])

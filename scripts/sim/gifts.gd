@@ -5,7 +5,8 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 
-enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE }
+## PLACES can be given again and again, while there is anywhere the colony hasn't seen.
+enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES }
 
 const LESSONS: Array[Gift] = [Gift.GIRDLING, Gift.WEIRS, Gift.BEANS, Gift.GUIDE]
 ## Barrels of each good.
@@ -27,13 +28,41 @@ static func choose_offers(sim: Colony) -> Array[int]:
 	for lesson in LESSONS:
 		if not knows(sim, lesson):
 			lessons.append(lesson)
+	var has_places := not unseen(sim, sim.map.fields).is_empty() or not unseen(sim, sim.map.springs).is_empty()
+	if has_places:
+		lessons.append(Gift.PLACES)
 	var goods: Array[int] = []
 	goods.assign(GOODS.keys())
 	_shuffle(sim, lessons)
 	_shuffle(sim, goods)
+	if has_places and sim.neighbors.visits == 1:  # What anyone would ask first.
+		lessons.erase(Gift.PLACES)
+		lessons.push_front(Gift.PLACES)
 	var offers := lessons.slice(0, 2 if sim.neighbors.regard >= B.GOOD_FRIENDS else 1)
 	offers.append_array(goods.slice(0, OFFERED - offers.size()))
 	return offers
+
+
+## The middles of patches, out of these, that nobody has seen, the closest first.
+static func unseen(sim: Colony, middles: Array[Vector2i]) -> Array[Vector2i]:
+	var left := middles.filter(func(cell: Vector2i) -> bool: return not sim.map.is_explored(cell))
+	left.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return (a - sim.map.landing).length_squared() < (b - sim.map.landing).length_squared()
+	)
+	return left
+
+
+## They say where the closest good land for corn and the closest springs are.
+static func tell_of_places(sim: Colony) -> void:
+	var earth := unseen(sim, sim.map.fields).slice(0, B.TOLD_OF)
+	var springs := unseen(sim, sim.map.springs).slice(0, B.TOLD_OF)
+	for spot in earth:
+		sim.map.explore(spot, ceili(B.DARK_SIZE) + 1)
+	for spot in springs:
+		sim.map.explore(spot, ceili(B.HOLLOW_SIZE) + 2)
+	for spot: Vector2i in earth + springs:
+		sim.map.told[spot] = true
+	sim.tell({"kind": "told", "fields": earth.size(), "springs": springs.size()})
 
 
 static func _shuffle(sim: Colony, list: Array[int]) -> void:

@@ -22,13 +22,13 @@ The country is hidden until someone has seen it, and dimmed where nobody can see
 
 ## Commands (run from the project root)
 
-- Run the game: `/Applications/Godot.app/Contents/MacOS/Godot --path .` (add `-- --seed=42` to pick the map, and `--sea=west` or, for a cape, `--sea=south,east` to say where the sea is)
+- Run the game: `/Applications/Godot.app/Contents/MacOS/Godot --path .` (this plays the Jamestown scenario, whose land is always the same; add `-- --seed=42` for other land, and `--sea=west` or, for a cape, `--sea=south,east` to say where the sea is)
 - Test by hand: press `` ` `` or the Dev button in the game to change the weather, stores and axes, skip days or finish buildings. These go through `apply_command()` like any order (the `dev_` commands). When adding a system, add its controls here.
 - In tests and tools, `dev_reveal` shows the whole country. Without it nothing can be built where nobody has been.
 - Run a test: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tests/<test_name>.gd`
 - Run all tests: `for t in tests/test_*.gd; do [ $t = tests/test_case.gd ] || /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://$t || echo "FAILED $t"; done`
 - Run a slow test in parts, side by side: add `-- --part=1/4`, `-- --part=2/4` and so on. `test_exploring`, `test_colony` and `test_fields` are the slowest.
-- Compare the balance of two versions: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=7 --days=230` plays maps 0 to 6. Go by the days lived over 20 maps or more. Its governor plays badly, so it can't say how hard the game is.
+- Compare the balance of two versions: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=7 --days=230` plays maps 0 to 6. Go by the days lived over 20 maps or more. Its governor plays badly, so it can't say how hard the game is. Add `--james=0` to play the scenario.
 - Check that scripts parse: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit` and read stderr for errors.
 - Take screenshots: `/Applications/Godot.app/Contents/MacOS/Godot --path . --script res://tools/screenshot.gd -- --seed=1 --out=/tmp/shots --days=0,6,20 --zoom=0 --side=1` (plays a simple opening; opens a window)
 - Check the map as drawn: `/Applications/Godot.app/Contents/MacOS/Godot --path . --script res://tools/check_map.gd -- --do=shots,clicks,speed --out=/tmp/shots` (close-ups of one of everything; whether clicks land where they should; frame times, with `--people=500` for a crowd). Run it after changing anything in `scripts/view/map/`.
@@ -84,7 +84,7 @@ Inspired by **Age of Empires II**: a detailed, naturalistic look rather than pix
     - *Food and water:* `food.gd`: eating and spoiling. `water.gd`.
     - *Beyond the colony:* `sight.gd`: what has been seen, and who can see what now. `exploring.gd`, `trading.gd`, `supply.gd`: ships landing.
     - `dev.gd`: the `dev_` commands.
-  - `world_map.gd`: what a map is: terrain, heights, trees, what blocks the way, path-finding. `map_maker.gd` and `hills.gd`: making one. `place.gd`: what sort of place to make, such as where the sea is.
+  - `world_map.gd`: what a map is: terrain, heights, trees, what blocks the way, path-finding. `map_maker.gd` and `hills.gd`: making one. `place.gd`: what sort of place to make, such as where the sea is, and the Jamestown scenario.
   - `weather.gd`: dry spells and rain. `neighbors.gd`: the people who live here, their visits, prices and regard. `peoples.gd`: who they can be. `gifts.gd`: what they give and teach.
   - `settler.gd`, `building.gd`: data for one of each. `building_defs.gd`: what each kind of building is and costs. `crop.gd`: the corn in one field. `expedition.gd`: a party gone exploring. Its people stay in `settlers`, with a `site` of less than 0.
   - `ship.gd`: when ships are due, and what each found and brought. `orders.gd`: what London wants done. `standing.gd`: what London thinks of the governor, the letters, and how a game ends. `balance.gd`: every tunable number. `calendar.gd`, `names.gd`: dates and names.

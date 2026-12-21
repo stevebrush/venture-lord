@@ -68,11 +68,11 @@ static func _beside(rect: Rect2i, way: Vector2i, deep: int, wider: int) -> Rect2
 
 ## Puts fishing spots along the shore, and some up the river, well apart, each where a
 ## stage could reach it.
-static func stock_the_shore(sim: Colony) -> void:
+static func stock_the_shore(sim: Colony, dice: RandomNumberGenerator) -> void:
 	var near := 0
 	var up_river := 0
 	var far: Dictionary[bool, int] = {}
-	for cell in _likely_spots(sim):
+	for cell in _likely_spots(sim, dice):
 		var gap := WorldMap.distance(cell, sim.map.landing)
 		var is_near := gap <= B.NEAR_SHORE
 		var is_river := sim.map.river.has(cell)
@@ -99,7 +99,7 @@ static func stock_the_shore(sim: Colony) -> void:
 
 ## Water a step out from the shore, in any order, but starting with somewhere in easy
 ## reach of the landing place.
-static func _likely_spots(sim: Colony) -> Array[Vector2i]:
+static func _likely_spots(sim: Colony, dice: RandomNumberGenerator) -> Array[Vector2i]:
 	var spots: Array[Vector2i] = []
 	for cell in WorldMap.cells_in(WorldMap.WHOLE):
 		if sim.map.is_water(cell) and not sim.map.is_walkable(cell) and WorldMap.ORTHOGONAL.any(func(way: Vector2i) -> bool:
@@ -108,7 +108,7 @@ static func _likely_spots(sim: Colony) -> Array[Vector2i]:
 		):
 			spots.append(cell)
 	for i in range(spots.size() - 1, 0, -1):
-		var other := sim.rng.randi_range(0, i)
+		var other := dice.randi_range(0, i)
 		var kept := spots[i]
 		spots[i] = spots[other]
 		spots[other] = kept

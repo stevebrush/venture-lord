@@ -364,6 +364,8 @@ func _show_quests() -> void:
 		quest["title"].text = Widgets.goal_title(_sim, goal)
 		var is_trade := goal == Expedition.Goal.TOWN and _sim.neighbors.is_met
 		quest["row"].visible = party != null or is_trade or not Exploring.has_explored(_sim, goal)
+		if goal == Expedition.Goal.RIVER and not Exploring.knows_river(_sim):
+			quest["row"].visible = false
 		left += int(quest["row"].visible)
 		quest["choose"].visible = party == null
 		quest["show"].visible = party != null

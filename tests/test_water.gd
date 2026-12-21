@@ -27,7 +27,7 @@ func _well(sim: Colony, near: Vector2i) -> Building:
 
 func _first_hollow(sim: Colony) -> Vector2i:
 	var best := Vector2i.ZERO
-	for cell in sim.map.hollows:
+	for cell in sim.map.springs:
 		if WorldMap.distance(cell, sim.map.landing) < WorldMap.distance(best, sim.map.landing):
 			best = cell
 	return best

@@ -368,7 +368,8 @@ func _chosen_text() -> String:
 	var right: B.Skill = _building.def()["skill"]
 	var able := 0
 	for id in _plan.workers:
-		able += int(right != B.Skill.NONE and _sim.settler_by_id(id).skill == right)
+		var settler := _sim.settler_by_id(id)
+		able += int(settler != null and right != B.Skill.NONE and settler.skill == right)
 	if able == 0:
 		return "%d chosen" % count
 	return "%d chosen, with %d %s" % [count, able, Widgets.SKILLS[right] if able == 1 else SKILLED[right]]

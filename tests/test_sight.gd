@@ -92,11 +92,28 @@ func test_sight_limits_what_can_be_done() -> void:
 	check_eq(Construction.placement_problem(sim, Defs.COTTAGE, hidden), "", "building there now")
 
 
+## They know a little more than they can see from where they are.
+func test_sight_past_the_landing_place() -> void:
+	for seed_value in 4:
+		var sim := _landed(seed_value, "east")
+		var dim := 0
+		for cell in WorldMap.cells_in(WorldMap.WHOLE):
+			if sim.map.is_explored(cell) and not sim.map.is_water(cell):
+				dim += int(not Sight.can_see(sim, cell))
+				if WorldMap.distance(cell, sim.map.landing) > B.SEEN_ROUND * 1.5:
+					check(false, "map %d: %s is known, far from the landing place" % [seed_value, cell])
+					break
+		check(dim > 60, "map %d: only %d cells known and out of sight" % [seed_value, dim])
+
+
 func test_sight_of_explorers() -> void:
 	for sea: String in ["east", "west"]:
 		for goal: Expedition.Goal in Expedition.Goal.values():
 			var sim := _landed(3, sea)
 			var before := sim.map.explored_count
+			if goal == Expedition.Goal.RIVER:
+				sim.map.explore(sim.map.course[0], 8)
+			before = sim.map.explored_count
 			check_eq(sim.apply_command({"type": "explore", "goal": goal, "party": 2, "food": 25}), "", "sending them")
 			sim.apply_command({"type": "dev_return"})
 			check(sim.map.explored_count > before + 200, "%s: a party to %d saw only %d cells" % [sea, goal, sim.map.explored_count - before])

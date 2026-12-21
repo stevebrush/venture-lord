@@ -33,17 +33,18 @@ var _shores: Dictionary[int, PackedFloat64Array] = {}
 func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 	_map = map
 	_lay_out(rng, place)
-	_choose_landing()
+	_choose_landing(place)
 	_make_dry_way(rng.seed)
+	_open_glade(rng.seed)
 	_map.river.clear()
 	_map.course.clear()
 	if place.has_river:
-		_carve_river(rng.seed)
+		_carve_river(rng.seed, place)
 	_map.rebuild_paths()
 	_sink_islets()
 	_make_hollows(rng.seed)
 	_make_dark_earth(rng.seed)
-	_settle_town(rng.seed)
+	_settle_town(rng.seed, place)
 	Hills.new().raise(_map, rng.seed, behind)
 	for cell: Vector2i in _map.trees.keys():
 		if _map.slope_at(cell) >= B.STEEP:
@@ -132,7 +133,7 @@ func _lay_out(rng: RandomNumberGenerator, place: Place) -> void:
 
 
 ## The ships put in halfway along the shore, on a strip of open beach.
-func _choose_landing() -> void:
+func _choose_landing(place: Place) -> void:
 	var middle := WorldMap.SIZE / 2
 	_map.landing = Vector2i(int(_shores[0][middle] - BEHIND_SHORE), middle - 1)
 	_map.start = _map.landing + Vector2i.LEFT
@@ -143,6 +144,10 @@ func _choose_landing() -> void:
 			_map.trees.erase(cell)
 			if Rect2i(-1, -1, 4, 4).has_point(Vector2i(x, y)):
 				_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.SAND
+	if place.is_deep_ashore:
+		for cell in WorldMap.cells_in(Rect2i(_map.landing - Vector2i(0, 7), Vector2i(12, 15))):
+			if _map.terrain_at(cell) == WorldMap.Terrain.SHALLOW and _shores[0][cell.y] - cell.x < -0.8:
+				_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.DEEP
 
 
 ## Makes sure there is one way through the marsh close to the landing place.
@@ -157,14 +162,43 @@ func _make_dry_way(seed_value: int) -> void:
 				_map.terrain[WorldMap.index_of(Vector2i(x, y))] = WorldMap.Terrain.GRASS
 
 
+## Leaves some level, open ground behind the landing place, so that there is somewhere to
+## begin building before any trees are cut.
+func _open_glade(seed_value: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 113 + 5
+	_map.glade = _map.landing + Vector2i(-B.GLADE_INLAND, dice.randi_range(-3, 3))
+	for cell in WorldMap.cells_in(Rect2i(_map.glade, Vector2i.ONE).grow(int(B.GLADE) + 1)):
+		if (cell - _map.glade).length() > B.GLADE + dice.randf_range(-1.2, 0.2) or _map.landing.x - cell.x < BEACH + 1.0:
+			continue
+		if _map.terrain_at(cell) == WorldMap.Terrain.MARSH and _map.landing.x - cell.x > MARSH_DEPTH:
+			_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.GRASS
+		if dice.randi_range(0, 99) >= B.GLADE_TREES:
+			_map.trees.erase(cell)
+	# Where the country is bare anyway, there still has to be wood within reach.
+	var near := WorldMap.cells_in(Rect2i(_map.landing, Vector2i.ONE).grow(B.WOOD_WITHIN)).filter(func(cell: Vector2i) -> bool:
+		return WorldMap.distance(cell, _map.landing) < B.WOOD_WITHIN and not _map.is_water(cell)
+	)
+	var standing := near.filter(func(cell: Vector2i) -> bool: return _map.trees.has(cell)).size()
+	for attempt in 2000:
+		if standing >= B.LEAST_TREES:
+			break
+		var cell: Vector2i = near[dice.randi_range(0, near.size() - 1)]
+		if not _map.trees.has(cell) and not _map.in_glade(cell) and _map.terrain_at(cell) == WorldMap.Terrain.GRASS:
+			_map.trees[cell] = dice.randi_range(0, WorldMap.TREE_KINDS - 1)
+			standing += 1
+
+
 ## Cuts a river from the shore up into the country, wide and salt at the mouth, and narrow
 ## and fresh further up. It is at the height of the sea all the way, and the hills come down
 ## to it. People can wade it at the fords, so it cuts nothing off.
-func _carve_river(seed_value: int) -> void:
+func _carve_river(seed_value: int, place: Place) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_value * 97 + 29
 	var side := 1 if dice.randf() < 0.5 else -1
-	var row := _map.landing.y + side * dice.randi_range(B.MOUTH_AWAY.x, B.MOUTH_AWAY.y)
+	if place.mouth_side != 0:
+		side = place.mouth_side
+	var row := _map.landing.y + side * dice.randi_range(place.mouth_away.x, place.mouth_away.y)
 	if _from_other_shores(_map.landing.x - 30, row) < B.RIVER_NEEDS:
 		side = -side
 		row = 2 * _map.landing.y - row
@@ -251,6 +285,7 @@ func _sink_islets() -> void:
 ## them. Nothing but ferns grows in one.
 func _make_hollows(seed_value: int) -> void:
 	_map.hollows.clear()
+	_map.springs.clear()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_value * 31 + 7
 	var middles: Array[Vector2i] = []
@@ -279,6 +314,7 @@ func _make_hollows(seed_value: int) -> void:
 		for cell in cells:
 			_map.hollows[cell] = true
 			_map.trees.erase(cell)
+		_map.springs.append(middle)
 
 
 ## Scatters the patches of dark earth inland, the first of them near the closest
@@ -286,6 +322,7 @@ func _make_hollows(seed_value: int) -> void:
 ## of them before, and left the middle of it open.
 func _make_dark_earth(seed_value: int) -> void:
 	_map.dark.clear()
+	_map.fields.clear()
 	if _map.hollows.is_empty():
 		return
 	var dice := RandomNumberGenerator.new()
@@ -302,6 +339,8 @@ func _make_dark_earth(seed_value: int) -> void:
 			continue
 		var gap := WorldMap.distance(middle, spring)
 		var off := WorldMap.distance(middle, _map.landing)
+		if WorldMap.distance(middle, _map.glade) < B.GLADE + B.DARK_SIZE - 1.0:  # Oaks grow on it.
+			continue
 		# Where there is no room for it there, the first goes wherever it fits.
 		var is_fussy := middles.is_empty() and attempt < 4000
 		if off < B.FIRST_DARK.x or (is_fussy and (off > B.FIRST_DARK.y or gap > B.DARK_BY_HOLLOW)):
@@ -320,6 +359,7 @@ func _make_dark_earth(seed_value: int) -> void:
 		if spoiled > 8 or not _map.reachable(_map.landing - Vector2i(1, 0), middle):
 			continue
 		middles.append(middle)
+		_map.fields.append(middle)
 		var old_field := Rect2i(middle - B.OLD_FIELD / 2, B.OLD_FIELD)
 		for cell in cells:
 			_map.dark[cell] = true
@@ -332,7 +372,7 @@ func _make_dark_earth(seed_value: int) -> void:
 ## Finds the neighbors a level clearing some days' walk from the landing place, and puts
 ## up their houses round the edge of it. Where there is no good place, it is the best there
 ## is, drained.
-func _settle_town(seed_value: int) -> void:
+func _settle_town(seed_value: int, place: Place) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_value * 71 + 13
 	var best := Vector2i(-1, -1)
@@ -342,17 +382,19 @@ func _settle_town(seed_value: int) -> void:
 		if attempt == 4000 and least_spoiled < 100:  # Only marsh, which can be drained.
 			break
 		var slack := 0 if attempt < 4000 else attempt / 300
-		var middle := _somewhere(dice, B.TOWN_SIZE + 3, B.TOWN_AWAY.y + slack)
+		var middle := _somewhere(dice, B.TOWN_SIZE + 3, place.town_away.y + slack)
 		var gap := WorldMap.distance(middle, _map.landing)
-		if gap < B.TOWN_AWAY.x - slack / 2 or gap > B.TOWN_AWAY.y + slack:
+		if gap < place.town_away.x - slack / 2 or gap > place.town_away.y + slack:
 			continue
-		if behind(middle.x, middle.y) < B.TOWN_INLAND - slack / 2:
+		if behind(middle.x, middle.y) < place.town_inland - slack / 2:
+			continue
+		if place.town_side != 0 and ((middle.y - _map.landing.y) * place.town_side < gap / 2 or behind(middle.x, middle.y) > place.town_inland * 2.0 + 4):
 			continue
 		if not _map.reachable(_map.start, middle) or _is_across_river(middle):
 			continue
 		var spoiled := 0
 		for cell in WorldMap.cells_in(Rect2i(middle, Vector2i.ONE).grow(B.TOWN_SIZE + 1)):
-			if _map.hollows.has(cell) or _map.dark.has(cell):
+			if _map.hollows.has(cell) or _map.dark.has(cell) or _map.is_water(cell):
 				spoiled += 100
 			spoiled += int(_map.terrain_at(cell) != WorldMap.Terrain.GRASS)
 		if spoiled < least_spoiled:
@@ -427,8 +469,9 @@ func _turn() -> void:
 	# The corner of the landing place that was at the bottom left is now at the top left.
 	_map.landing = turned.call(_map.landing + Vector2i(0, LANDING_SIZE - 1))
 	_map.start = turned.call(_map.start)
-	for i in _map.course.size():
-		_map.course[i] = turned.call(_map.course[i])
+	for cells: Array[Vector2i] in [_map.course, _map.fields, _map.springs]:
+		for i in cells.size():
+			cells[i] = turned.call(cells[i])
 	_map.town = turned.call(_map.town)
 	for i in _map.houses.size():
 		var house := _map.houses[i]

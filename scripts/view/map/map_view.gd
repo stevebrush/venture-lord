@@ -48,6 +48,8 @@ var cursor := Outline.new()  ## What is under the mouse.
 var selection := Outline.new()  ## The building the player has chosen.
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
+var show_earth := false  ## The same of dark earth, for placing a field, and
+var show_springs := false  ## of green hollows, for placing a well.
 var show_grid := false
 
 var _sun := DirectionalLight3D.new()
@@ -238,6 +240,12 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("seed %d" % building.id, Signs.Kind.CHOOSE_SEED, eye, over)
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
+	for spot in sim.map.fields:
+		if sim.map.told.has(spot) or (show_earth and sim.map.dark.has(spot) and sim.map.is_explored(spot)):
+			signs.hang("earth %d %d" % [spot.x, spot.y], Signs.Kind.CHOOSE_SEED, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
+	for spot in sim.map.springs:
+		if sim.map.told.has(spot) or (show_springs and sim.map.is_explored(spot)):
+			signs.hang("spring %d %d" % [spot.x, spot.y], Signs.Kind.SPRING, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
 	if show_fishing:
 		for cell in sim.map.fish:
 			if Fishing.knows_fish(sim, cell):

@@ -248,6 +248,13 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "set_upon":
 			lines.append("The party on its way to explore was set upon, and %s died." % ("someone" if item["lost"] == 1 else "%d people" % item["lost"]))
 			bad = true
+		elif item["kind"] == "told":
+			var places: Array[String] = []
+			if item["fields"] > 0:
+				places.append("black earth for corn in %s" % ("1 place" if item["fields"] == 1 else "%d places" % item["fields"]))
+			if item["springs"] > 0:
+				places.append("a spring" if item["springs"] == 1 else "%d springs" % item["springs"])
+			lines.append("The %s have told you of %s. Look for the signs on the map." % [sim.neighbors.people()["name"], " and ".join(places)])
 		elif item["kind"] == "food_bad":
 			lines.append("Food has begun to go bad at the %s. The desk has a rule for what to do with it." % String(item["at"]).to_lower())
 			bad = true

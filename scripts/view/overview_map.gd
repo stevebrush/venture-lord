@@ -22,6 +22,8 @@ const SITE := Color(0.95, 0.74, 0.30)
 const VISITORS := Color(0.96, 0.55, 0.18)
 const FISH := Color(0.66, 0.87, 0.93)
 const HOUSE := Color(0.42, 0.31, 0.17)
+const SPRING := Color(0.36, 0.72, 0.86)
+const EARTH := Color(0.95, 0.76, 0.26)
 const SMOKE := Color(0.86, 0.87, 0.88)
 const VIEW := Color(1.0, 1.0, 1.0, 0.95)
 
@@ -152,6 +154,9 @@ func _draw_map() -> void:
 	for house in _sim.map.houses:
 		if _sim.map.is_explored(house.position):
 			_dot(Vector2(house.get_center()), 3.0, HOUSE)
+	for spot in _sim.map.told:
+		_dot(spot, 5.4, Widgets.INK)
+		_dot(spot, 3.8, SPRING if _sim.map.springs.has(spot) else EARTH)
 	for i in 3:  # The smoke can be seen from anywhere.
 		_canvas.draw_circle(_to_canvas(_sim.map.town) - Vector2(-1.5 * i, 2.0 + 3.5 * i), 1.4 + 0.9 * i, Color(SMOKE, 0.75 - 0.2 * i))
 	for settler in _sim.settlers:

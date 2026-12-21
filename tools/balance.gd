@@ -3,6 +3,8 @@ extends SceneTree
 ##
 ##   Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=8 --days=365
 ##
+## Add --james=0 to play the Jamestown scenario, or another number for land like it.
+##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
 ## The governor explores, builds a storehouse, camps, fires, a fishing stage, a well and
@@ -21,6 +23,7 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -54,7 +57,12 @@ func _initialize() -> void:
 
 func _play(seed_value: int, days: int) -> void:
 	var sim := Colony.new()
-	sim.setup(seed_value)
+	if _options.has("james"):  # The land of the scenario, or another like it.
+		var place := Place.jamestown()
+		place.map_seed = _options["james"].to_int() if _options["james"] != "0" else place.map_seed
+		sim.setup(seed_value, place)
+	else:
+		sim.setup(seed_value)
 	var first_year := -1
 	var lived := 0  ## Days, by everyone together.
 	for tick in days * B.TICKS_PER_DAY:

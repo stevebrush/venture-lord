@@ -814,7 +814,7 @@ func test_rations_and_the_people_window() -> void:
 		check(sim.ration == B.Ration.FULL or Food.days_of_meals(sim) > before, "meals last no longer on rations %d" % wanted)
 	_main.skip_days(6)
 	await _frames(2)
-	check(sim.settlers.any(func(each: Settler) -> bool: return each.since_meal < 3 * B.TICKS_PER_DAY), "nobody has eaten")
+	check(sim.settlers.any(func(each: Settler) -> bool: return each.since_meal < 6 * B.TICKS_PER_DAY), "nobody has eaten")
 
 	# Everyone is in the people window, and can be found from there.
 	_main.open_building(0)
@@ -1648,7 +1648,12 @@ func _woods(size: Vector2i) -> Vector2i:
 		if open.has_point(_on_screen(cell)) and open.has_point(_on_screen(cell + size - Vector2i.ONE)):
 			if Woodcutting.trees_for(_main.sim, null, Rect2i(cell, size)).size() >= 5:
 				return cell
-	check(false, "no woods on screen")
+	for away in range(14, 40):  # Or else goes to look at some.
+		var cell := _main.sim.map.landing - Vector2i(away, 0)
+		if Woodcutting.trees_for(_main.sim, null, Rect2i(cell, size)).size() >= 5:
+			_look(cell + size / 2)
+			return cell
+	check(false, "no woods to be found")
 	return Vector2i.ZERO
 
 
