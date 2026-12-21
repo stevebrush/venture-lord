@@ -12,10 +12,13 @@ const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const TALL := 0.74  ## In tiles. The body below is made one unit tall.
 const BLEND := 0.18  ## Seconds to go from one movement to another.
 const TURNS := 9.0  ## How quickly they face a new way.
+const STROLL := 0.8  ## Tiles a second, for people in the neighbors' town.
+const TOWNSPEOPLE := 16
 const STRIDES := 1.55  ## Steps of the walk for each tile, so feet don't slide.
 
 const SKIN := Color(0.62, 0.37, 0.235)
@@ -34,7 +37,6 @@ const CLOTHES := {
 	Defs.Job.NONE: Color(0.46, 0.265, 0.060), Defs.Job.MOVE: Color(0.46, 0.265, 0.060),
 	Defs.Job.FELL: Color(0.33, 0.062, 0.040), Defs.Job.COOK: Color(0.70, 0.67, 0.60),
 	Defs.Job.FISH: Color(0.060, 0.165, 0.250), Defs.Job.FARM: Color(0.215, 0.110, 0.200),
-	Defs.Job.TRADE: Color(0.10, 0.17, 0.075),
 }
 const SICK := Color(0.55, 0.55, 0.42)
 const VISITOR_SKIN := Color(0.40, 0.205, 0.110)
@@ -76,6 +78,16 @@ class Figure:
 	var good := -1
 
 
+## Someone in the neighbors' town. They are only for show, and the sim knows nothing of
+## them.
+class Townsperson:
+	var figure: Figure
+	var at := Vector2.ZERO
+	var to := Vector2.ZERO
+	var wait := 0.0  ## Seconds of standing about left.
+	var is_loaded := false
+
+
 var _land: LandView
 var _body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
@@ -85,6 +97,9 @@ var _moves := AnimationLibrary.new()
 var _figures: Dictionary[int, Figure] = {}
 var visitors: Array[Figure] = []
 var show_visitors := false  ## Whether anyone can see them.
+var show_town := false  ## The same of the people in the neighbors' town.
+var townspeople: Array[Townsperson] = []
+var _town_spots: Array[Vector2] = []  ## Doorways, and places round the fire.
 
 
 func setup(land: LandView) -> void:
@@ -118,6 +133,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 			_figures[id].root.queue_free()
 			_figures.erase(id)
 	_show_visitors(sim.neighbors, between, delta, speed)
+	_show_town(delta, speed)
 
 
 ## Where someone is on the map, as drawn.
@@ -241,6 +257,51 @@ func _show_visitors(neighbors: Neighbors, between: float, delta: float, speed: f
 		figure.load.visible = neighbors.food + neighbors.seed > i * 4
 		var rate := way.length() * B.TICKS_PER_DAY / 8.0 * STRIDES * speed if is_walking else 0.9
 		_move(figure, ("carry" if figure.load.visible else "walk") if is_walking else "stand", rate if speed > 0.0 else 0.0)
+
+
+## Gives the town its people. Call once.
+func settle_town(map: WorldMap) -> void:
+	var middle := Vector2(map.town)
+	for house in map.houses:
+		var door := Vector2(house.position) + Vector2(house.size - Vector2i.ONE) / 2.0
+		_town_spots.append(door.move_toward(middle, 2.0))
+	for i in 7:
+		_town_spots.append(middle + Vector2.from_angle(TAU * i / 7.0) * (1.5 + i % 3 * 0.5))
+	for i in TOWNSPEOPLE:
+		var person := Townsperson.new()
+		person.figure = _new_figure(2000 + i, _visitor_body)
+		person.figure.load.mesh = _loads[B.Good.CORN]
+		if i % 4 == 3:  # Children.
+			person.figure.root.scale *= 0.68
+		person.at = _town_spots[i % _town_spots.size()]
+		person.to = person.at
+		person.wait = i * 0.7
+		townspeople.append(person)
+
+
+## They go from house to house and to the fire. All of that is open ground.
+func _show_town(delta: float, speed: float) -> void:
+	for person in townspeople:
+		var figure := person.figure
+		figure.root.visible = show_town
+		if not show_town:
+			continue
+		var time := delta * minf(speed, 3.0)
+		var is_walking := person.at.distance_to(person.to) > 0.05
+		if is_walking:
+			var way := person.to - person.at
+			person.at = person.at.move_toward(person.to, STROLL * time)
+			figure.root.rotation.y = lerp_angle(figure.root.rotation.y, atan2(way.x, way.y), clampf(delta * TURNS, 0.0, 1.0))
+		else:
+			person.wait -= time
+			if person.wait <= 0.0:
+				person.wait = randf_range(3.0, 12.0)
+				person.to = _town_spots.pick_random() + Vector2(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4))
+				person.is_loaded = randf() < 0.3
+		figure.root.position = _land.place(person.at)
+		figure.load.visible = person.is_loaded and is_walking
+		var move := ("carry" if figure.load.visible else "walk") if is_walking else "stand"
+		_move(figure, move, 0.0 if speed <= 0.0 else (STROLL * STRIDES * minf(speed, 3.0) if is_walking else 0.9))
 
 
 func _new_figure(id: int, body: ArrayMesh) -> Figure:

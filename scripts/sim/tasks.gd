@@ -19,7 +19,6 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
-const Trading := preload("res://scripts/sim/trading.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -142,8 +141,6 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 			return Fishing.find_fishing_work(sim, settler, claims, site)
 		Defs.Job.MOVE:
 			return Hauling.find_moving_work(sim, settler, claims, site)
-		Defs.Job.TRADE:
-			return Trading.find_trading_work(sim, settler, claims, site)
 		Defs.Job.FARM:
 			return Farming.find_farm_work(sim, settler, claims, site)
 	match Crews.stage(sim, site):

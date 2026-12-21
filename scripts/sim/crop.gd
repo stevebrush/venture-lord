@@ -12,11 +12,13 @@ var wet_days := 0  ## How many of those it rained.
 var hoed := 0  ## Person-ticks spent on keeping the weeds down.
 var size := 0  ## Barrels it came to, once ripe.
 var left := 0  ## How many of those are still to be picked.
+var has_beans := false  ## Planted among the corn, as the neighbors do.
 var last := -1  ## Barrels picked the last time, or -1 for never.
 
 
-func sow() -> void:
+func sow(with_beans := false) -> void:
 	state = State.SOWING
+	has_beans = with_beans
 	days = 0
 	wet_days = 0
 	hoed = 0
@@ -91,20 +93,20 @@ func forecast(people: int) -> int:
 
 
 ## Barrels from this much hoeing and rain over the whole summer, on good ground.
-static func harvest_for(hoeing: int, rainy_days: int) -> int:
+func harvest_for(hoeing: int, rainy_days: int) -> int:
 	var cared := mini(100, hoeing * 100 / (B.GROW_DAYS * _hoeing_a_day()))
 	var fed := clampi(rainy_days * 100 / B.WET_DAYS_WANTED, B.DRY_HARVEST, B.WET_HARVEST)
-	return B.FIELD_HARVEST * (B.WEEDY_HARVEST + (100 - B.WEEDY_HARVEST) * cared / 100) * fed / 10000
+	return (B.BEANS_HARVEST if has_beans else 100) * B.FIELD_HARVEST * (B.WEEDY_HARVEST + (100 - B.WEEDY_HARVEST) * cared / 100) * fed / 1000000
 
 
-static func _hoeing_a_day() -> int:
-	return B.FIELD_HANDS * B.TICKS_PER_DAY
+func _hoeing_a_day() -> int:
+	return B.FIELD_HANDS * B.TICKS_PER_DAY * (B.BEANS_HOEING if has_beans else 100) / 100
 
 
 func to_dict() -> Dictionary:
 	return {
 		"state": state, "days": days, "wet_days": wet_days, "hoed": hoed,
-		"size": size, "left": left, "last": last, "soil": soil,
+		"size": size, "left": left, "last": last, "soil": soil, "has_beans": has_beans,
 	}
 
 
@@ -117,3 +119,4 @@ func from_dict(data: Dictionary) -> void:
 	left = int(data["left"])
 	last = int(data["last"])
 	soil = int(data["soil"])
+	has_beans = data["has_beans"]

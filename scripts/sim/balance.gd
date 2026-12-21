@@ -340,7 +340,6 @@ const WET_DAYS_WANTED := 15  ## While it grows.
 ## Food is dear in spring, when last year's is running out, and cheap after the
 ## harvest. Seed corn is dear while it can be planted, and cheap for the rest of
 ## the year, for anyone who can wait.
-const TRADER := "Namontack"
 const FOOD_WORTH: Array[int] = [100, 110, 130, 140, 140, 130, 120, 100, 70, 70, 75, 90]
 const FOOD_TO_SPARE: Array[int] = [12, 10, 8, 8, 8, 10, 10, 12, 20, 22, 18, 14]
 const SEED_IN_SEASON := 320  ## Percent of what a barrel of food is worth.
@@ -354,9 +353,9 @@ const COPPER_GLUT := 3000
 const AXE_GLUT := 800
 const GLUT_LASTS := 98  ## Percent left after a day.
 
-## Days before they set out: once there is a trading post, and after they are home again.
+## Days before they set out: once explorers are back from their town, and after they are home again.
 ## The walk takes them another three to six each way.
-const FIRST_VISIT := Vector2i(2, 4)
+const FIRST_VISIT := Vector2i(1, 3)
 const DAYS_BETWEEN_VISITS := Vector2i(9, 14)
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
 
@@ -366,6 +365,22 @@ const REGARD_TRADED := 4
 const REGARD_NO_TRADE := -2
 const REGARD_GIFT := 6
 const GIFT := 5  ## Pieces of copper.
+const REGARD_GIFT_AT_HOME := 12  ## For one taken to them. It says more.
+const REGARD_TOOK := -6  ## For taking what they gave, and giving nothing back.
+const REGARD_GIVES := 50  ## From here on they bring gifts, every other time they come.
+const GOOD_FRIENDS := 65  ## From here on they have more to teach.
+const REGARD_REFUSES := 20  ## Below this they won't trade, but may take a gift.
+## What their town has to trade, against what a few people can carry to the colony.
+const TOWN_FOOD := 250  ## Percent.
+const TOWN_SEED := Vector2i(3, 6)
+const GAVE_GLUT := 3000  ## Having parted with this much lately halves what they can spare, in hundredths.
+
+## What they teach.
+const WEIR_CATCH := 150  ## Percent.
+const WEIR_BREEDS := 140  ## Percent. A weir lets the small ones through.
+const BEANS_HARVEST := 120  ## Percent.
+const BEANS_HOEING := 70  ## Percent. Beans shade out the weeds.
+const GUIDED_DANGER := 30  ## Percent, for those who go inland with someone who knows the way.
 const REGARD_STAYS_AWAY := 15  ## Below this they don't come for a while.
 const STAYS_AWAY_DAYS := 60
 const REGARD_TRIES_AGAIN := 25

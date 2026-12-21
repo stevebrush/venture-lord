@@ -1,20 +1,23 @@
 extends RefCounted
-## The people who already live here. One of them leads a party that comes to the
-## trading post with food and seed corn. They have good years and bad, want some things more than
-## others, and remember how they have been treated.
+## The people who already live here. Once they have been met, some of them come to the
+## colony with food and seed corn, and now and then with a gift. They have good years and
+## bad, want some things more than others, and remember how they have been treated.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Peoples := preload("res://scripts/sim/peoples.gd")
 
 ## Where the trading party is.
 enum Visit { AWAY, COMING, HERE, GOING }
 
-var trader := B.TRADER
+var who := Peoples.PASPAHEGH
+var is_met := false  ## Whether anyone from the colony has been to their town.
 var regard := B.REGARD  ## What they think of the colony, from 0 to 100.
 var harvest := 100  ## Their last one, as a percentage of a normal year's.
 var wet_days := 0  ## This growing season.
 var copper_had := 0  ## What they have had lately, in hundredths. It makes them
 var axes_had := 0  ## want less of it, and wears off.
+var food_gone := 0  ## Food they have parted with lately, the same way. They have less to spare.
 
 var visit := Visit.AWAY
 var ticks_left := 0  ## Until they set out, or go home.
@@ -34,6 +37,14 @@ var food := 0
 var seed := 0
 var wants_axes := false  ## More than copper. Otherwise the other way round.
 var pleased := false  ## They got something out of coming.
+var gifts: Array[int] = []  ## To choose from, until the player has. See gifts.gd.
+var gave := false  ## The player took one of them.
+var gave_last := false  ## They brought gifts the time before.
+
+
+## Their people's "name", its "leader", and the "speaker" who comes to the colony.
+func people() -> Dictionary:
+	return Peoples.PEOPLES[who]
 
 
 func is_about() -> bool:
@@ -44,6 +55,7 @@ func is_about() -> bool:
 func new_day(day: int, raining: bool) -> void:
 	copper_had = copper_had * B.GLUT_LASTS / 100
 	axes_had = axes_had * B.GLUT_LASTS / 100
+	food_gone = food_gone * B.GLUT_LASTS / 100
 	var date := Calendar.date(day)
 	if date["month"] >= B.GROWS_FROM and date["month"] <= B.GROWS_TO:
 		wet_days += int(raining)
@@ -63,7 +75,8 @@ func barrel_worth(day: int) -> int:
 ## What a bargain comes to: the "copper" they want for this many barrels of seed
 ## corn and of food, and the "food" they give for this many axes. Each piece is
 ## worth a little less to them than the one before.
-func quote(day: int, seeds: int, barrels: int, axes: int) -> Dictionary:
+## They have `spare` barrels with them.
+func quote(day: int, seeds: int, barrels: int, axes: int, spare: int) -> Dictionary:
 	var had := copper_had
 	var copper := 0
 	for i in seeds + barrels:
@@ -73,7 +86,7 @@ func quote(day: int, seeds: int, barrels: int, axes: int) -> Dictionary:
 	var for_axes := 0
 	for i in axes:
 		for_axes += axe_price(day, axes_had + i * 100)
-	return {"copper": copper, "food": clampi(for_axes, 0, maxi(0, food - barrels))}
+	return {"copper": copper, "food": clampi(for_axes, 0, maxi(0, spare - barrels))}
 
 
 ## Pieces of copper for a barrel of food, once they have had this much.
@@ -106,13 +119,21 @@ func set_out(day: int, from: Vector2i, rng: RandomNumberGenerator) -> void:
 	visit = Visit.COMING
 	home = from
 	pos = Vector2(from)
-	var spare: int = B.FOOD_TO_SPARE[int(Calendar.date(day)["month"]) - 1]
-	spare = spare * rng.randi_range(75, 125) / 100
-	spare = spare * harvest / 100
-	food = maxi(1, spare * (60 + regard * 4 / 5) / 100)
+	food = food_to_spare(day, rng)
 	seed = rng.randi_range(B.SEED_TO_SPARE.x, B.SEED_TO_SPARE.y)
 	wants_axes = rng.randf() < 0.5
 	pleased = false
+	gave = false
+	gifts.clear()
+
+
+## Barrels they could part with now.
+func food_to_spare(day: int, rng: RandomNumberGenerator) -> int:
+	var spare: int = B.FOOD_TO_SPARE[int(Calendar.date(day)["month"]) - 1]
+	spare = spare * rng.randi_range(75, 125) / 100
+	spare = spare * harvest / 100
+	spare = spare * B.GAVE_GLUT / (B.GAVE_GLUT + food_gone)
+	return maxi(1, spare * (60 + regard * 4 / 5) / 100)
 
 
 func arrive(day: int) -> void:
@@ -129,7 +150,8 @@ func leave() -> void:
 	visit = Visit.GOING
 	food = 0
 	seed = 0
-	var change := B.REGARD_TRADED if pleased else B.REGARD_NO_TRADE
+	gifts.clear()
+	var change := B.REGARD_TRADED if pleased else (B.REGARD_TOOK if gave else B.REGARD_NO_TRADE)
 	regard = clampi(regard + change, 0, 100)
 
 
@@ -157,7 +179,12 @@ func to_dict() -> Dictionary:
 	for step in path:
 		steps.append([step.x, step.y])
 	return {
-		"trader": trader,
+		"who": who,
+		"is_met": is_met,
+		"food_gone": food_gone,
+		"gifts": gifts.duplicate(),
+		"gave": gave,
+		"gave_last": gave_last,
 		"regard": regard,
 		"harvest": harvest,
 		"wet_days": wet_days,
@@ -180,7 +207,14 @@ func to_dict() -> Dictionary:
 
 
 func from_dict(data: Dictionary) -> void:
-	trader = data["trader"]
+	who = data["who"]
+	is_met = data["is_met"]
+	food_gone = int(data["food_gone"])
+	gifts.clear()
+	for gift: Variant in data["gifts"]:
+		gifts.append(int(gift))
+	gave = data["gave"]
+	gave_last = data["gave_last"]
 	regard = int(data["regard"])
 	harvest = int(data["harvest"])
 	wet_days = int(data["wet_days"])

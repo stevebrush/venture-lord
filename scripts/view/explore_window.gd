@@ -20,8 +20,10 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
-const Trading := preload("res://scripts/sim/trading.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
+const TradeWindow := preload("res://scripts/view/trade_window.gd")
 
 const WIDTH := 440.0
 const REPORTS_HEIGHT := 300.0
@@ -44,11 +46,16 @@ var _planning := false
 var _goal := Expedition.Goal.TOWN  ## What is being planned.
 var _kind := 1  ## Which of Expedition.PARTIES.
 var _food := 0
+var _copper := 0  ## To trade with, for a party going to the neighbors.
+var _axes := 0
 var _way := 0.0  ## Days to the end of the way. Only the advisers let on.
 var _kinds: Array[Button] = []
 var _about_kind: Label
 var _food_count: Label
 var _reach: Label
+var _goods: VBoxContainer
+var _copper_count: Label
+var _axe_count: Label
 var _ask: Button
 var _advice: Label
 var _problem: Label
@@ -57,7 +64,8 @@ var _embark: Button
 var _tab := Tab.EXPEDITIONS
 var _tabs: Dictionary[int, Button] = {}
 var _strangers: Label  ## Instead of the neighbors, until they have been met.
-var _met: HBoxContainer
+var _met: VBoxContainer
+var _history: Label
 var _facts: RowGrid
 var _reports: ScrollContainer
 var _report_list: VBoxContainer
@@ -132,21 +140,24 @@ func _make_plan() -> void:
 	_plan.add_child(Widgets.section("Food to take"))
 	row = HBoxContainer.new()
 	_plan.add_child(row)
-	for step: Array in [["−5", -5], ["−1", -1], ["", 0], ["+1", 1], ["+5", 5]]:
-		if step[1] == 0:
-			_food_count = Widgets.label()
-			_food_count.custom_minimum_size.x = 90
-			_food_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			row.add_child(_food_count)
-			continue
-		var button := Widgets.button(step[0])
-		button.pressed.connect(func() -> void:
-			_food = clampi(_food + int(step[1]), 1, maxi(1, Exploring.food_to_pack(_sim)))
-			refresh()
-		)
-		row.add_child(button)
+	_food_count = _add_steps(row, 90, [5, 1], func(by: int) -> void:
+		_food = clampi(_food + by, 1, maxi(1, Exploring.food_to_pack(_sim)))
+	)
 	_reach = Widgets.paragraph(WIDTH)
 	_plan.add_child(_reach)
+	_goods = VBoxContainer.new()
+	_goods.add_theme_constant_override("separation", 10)
+	_plan.add_child(_goods)
+	_goods.add_child(Widgets.section("Goods to trade, or give"))
+	row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	_goods.add_child(row)
+	var copper := HBoxContainer.new()
+	row.add_child(copper)
+	_copper_count = _add_steps(copper, 84, [5], func(by: int) -> void: _copper = clampi(_copper + by, 0, _sim.copper))
+	var axes := HBoxContainer.new()
+	row.add_child(axes)
+	_axe_count = _add_steps(axes, 64, [1], func(by: int) -> void: _axes = clampi(_axes + by, 0, Tools.to_give(_sim, B.Good.AXE)))
 	_advice = Widgets.paragraph(WIDTH)
 	_plan.add_child(_advice)
 	_problem = Widgets.paragraph(WIDTH)
@@ -158,7 +169,9 @@ func _make_plan() -> void:
 	_embark = Widgets.button("Embark")
 	_embark.custom_minimum_size.x = 120
 	_embark.pressed.connect(func() -> void:
-		ordered.emit({"type": "explore", "goal": _goal, "party": _kind, "food": _food})
+		ordered.emit({
+			"type": "explore", "goal": _goal, "party": _kind, "food": _food, "copper": _copper, "axes": _axes,
+		})
 	)
 	row.add_child(_embark)
 	var back := Widgets.button("Back")
@@ -171,24 +184,52 @@ func _make_plan() -> void:
 	_plan.add_child(Widgets.small("The clock waits while you choose who goes."))
 
 
+## Buttons for less and more, by each of these amounts, with the count between them.
+func _add_steps(row: HBoxContainer, width: float, amounts: Array, change: Callable) -> Label:
+	var add := func(by: int) -> void:
+		var button := Widgets.button("%s%d" % ["−" if by < 0 else "+", absi(by)])
+		button.pressed.connect(func() -> void:
+			change.call(by)
+			refresh()
+		)
+		row.add_child(button)
+	for amount: int in amounts:
+		add.call(-amount)
+	var count := Widgets.label()
+	count.custom_minimum_size.x = width
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(count)
+	amounts.reverse()
+	for amount: int in amounts:
+		add.call(amount)
+	return count
+
+
 func _make_neighbors() -> void:
 	_strangers = Widgets.paragraph(WIDTH)
 	_strangers.text = "You haven't met anyone yet."
 	body.add_child(_strangers)
-	_met = HBoxContainer.new()
-	_met.custom_minimum_size.x = WIDTH
-	_met.add_theme_constant_override("separation", 14)
+	_met = VBoxContainer.new()
+	_met.add_theme_constant_override("separation", 10)
 	body.add_child(_met)
+	var across := HBoxContainer.new()
+	across.custom_minimum_size.x = WIDTH
+	across.add_theme_constant_override("separation", 14)
+	_met.add_child(across)
 	var portrait := TextureRect.new()
 	portrait.texture = Portrait.trader()
 	portrait.custom_minimum_size = PORTRAIT_SIZE
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_met.add_child(portrait)
+	across.add_child(portrait)
 	_facts = RowGrid.new()
 	_facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_met.add_child(_facts)
+	across.add_child(_facts)
+	_met.add_child(Widgets.section("What became of them"))
+	_history = Widgets.paragraph(WIDTH)
+	Widgets.tint(_history, Widgets.INK_FADED)
+	_met.add_child(_history)
 
 
 func _make_reports() -> void:
@@ -219,8 +260,13 @@ func plan(goal: Expedition.Goal) -> void:
 	_planning = true
 	_goal = goal
 	_ask.button_pressed = false
+	_copper = 0
+	_axes = 0
 	_way = Exploring.days_along(_sim, Exploring.way_to(_sim, goal))
-	_food = maxi(1, Exploring.food_for(_sim, Exploring.pick(_sim, _kind), B.USUAL_DAYS_OUT))
+	var days := float(B.USUAL_DAYS_OUT)
+	if goal == Expedition.Goal.TOWN and _sim.neighbors.is_met:  # They know the way by now.
+		days = _way * 1.1 + 0.3
+	_food = maxi(1, Exploring.food_for(_sim, Exploring.pick(_sim, _kind), days))
 	refresh()
 
 
@@ -236,7 +282,7 @@ func refresh() -> void:
 	if not visible:
 		return
 	stay_on_screen()
-	_title.text = Widgets.goal_title(_sim.map, _goal) if _planning else "Explore"
+	_title.text = Widgets.goal_title(_sim, _goal) if _planning else "Explore"
 	for tab in _tabs:
 		_tabs[tab].set_pressed_no_signal(tab == _tab)
 		_tabs[tab].visible = not _planning
@@ -251,27 +297,33 @@ func refresh() -> void:
 		return
 	if _met.visible:
 		_facts.show_rows(_about_neighbors())
+		_history.text = _sim.neighbors.people()["history"]
 	elif _reports.visible:
 		_show_reports()
 	elif _page.visible:
 		_show_quests()
 
 
-## How the neighbors feel, when they come, and what they asked for last time.
+## Who the neighbors are, how they feel, when they come, what they asked for last time and
+## what they have taught the colony.
 func _about_neighbors() -> Array[Dictionary]:
 	var them := _sim.neighbors
-	var visits := "None without a trading post"
-	if Trading.trading_post(_sim) != null:
-		visits = "They come every couple of weeks"
-		match them.visit:
-			Neighbors.Visit.COMING:
-				visits = "They are on their way"
-			Neighbors.Visit.HERE:
-				visits = "They are here now"
-			Neighbors.Visit.GOING:
-				visits = "They are on their way home"
+	var people := them.people()
+	var visits := "They have not come yet" if them.last_visit < 0 else "They come every few weeks"
+	match them.visit:
+		Neighbors.Visit.COMING:
+			visits = "They are on their way"
+		Neighbors.Visit.HERE:
+			visits = "They are here now"
+		Neighbors.Visit.GOING:
+			visits = "They are on their way home"
+		_:
+			if them.ticks_left > (B.DAYS_BETWEEN_VISITS.y + 6) * B.TICKS_PER_DAY:
+				visits = "They are staying away for now"
 	var rows: Array[Dictionary] = [
-		{"heading": "Trader", "text": them.trader},
+		{"heading": "People", "text": "The %s" % people["name"]},
+		{"heading": "Leader", "text": "%s, their weroance" % people["leader"]},
+		{"heading": "Speaker", "text": people["speaker"]},
 		{"heading": "Feeling", "text": Widgets.sentence(Widgets.feeling(them.regard))},
 		{"heading": "Visits", "text": visits},
 	]
@@ -281,6 +333,10 @@ func _about_neighbors() -> Array[Dictionary]:
 			them.last_seed, them.last_food
 		]})
 		rows.append({"heading": "Offered", "text": "%s of food for an axe" % Widgets.barrels(them.last_axe)})
+	if not _sim.learned.is_empty():
+		rows.append({"heading": "Taught you", "text": "\n".join(_sim.learned.map(func(lesson: int) -> String:
+			return TradeWindow.LOOKS[lesson][0]
+		))})
 	return rows
 
 
@@ -292,7 +348,7 @@ func _show_reports() -> void:
 	Widgets.clear(_report_list)
 	for i in range(_sim.reports.size() - 1, -1, -1):
 		var report := _sim.reports[i]
-		_report_list.add_child(Widgets.small("%s  ·  %s" % [Widgets.goal_title(_sim.map, int(report["goal"])), Calendar.text(report["day"])]))
+		_report_list.add_child(Widgets.small("%s  ·  %s" % [Widgets.goal_title(_sim, int(report["goal"])), Calendar.text(report["day"])]))
 		var text := Widgets.paragraph(WIDTH)
 		text.text = ReportWindow.what_happened(_sim, report)
 		_report_list.add_child(text)
@@ -305,8 +361,9 @@ func _show_quests() -> void:
 	for goal: Expedition.Goal in _quests:
 		var quest := _quests[goal]
 		var party := Exploring.party_to(_sim, goal)
-		quest["title"].text = Widgets.goal_title(_sim.map, goal)
-		quest["row"].visible = party != null or not Exploring.has_explored(_sim, goal)
+		quest["title"].text = Widgets.goal_title(_sim, goal)
+		var is_trade := goal == Expedition.Goal.TOWN and _sim.neighbors.is_met
+		quest["row"].visible = party != null or is_trade or not Exploring.has_explored(_sim, goal)
 		left += int(quest["row"].visible)
 		quest["choose"].visible = party == null
 		quest["show"].visible = party != null
@@ -315,6 +372,8 @@ func _show_quests() -> void:
 
 
 func _state(goal: Expedition.Goal, party: Expedition) -> String:
+	if party == null and goal == Expedition.Goal.TOWN and _sim.neighbors.is_met:
+		return "With copper and axes to trade, or a gift"
 	if party == null:
 		return "Some have been, and there is more to see" if Exploring.has_been(_sim, goal) else "Nobody has been yet"
 	return Widgets.sentence(Widgets.journey(_sim, party))
@@ -330,8 +389,11 @@ func _show_plan() -> void:
 	_reach.text = "Enough to walk for about %s before they have to turn back. There are %s in store." % [
 		Widgets.days(int(days)), Widgets.barrels(Exploring.food_to_pack(_sim))
 	]
+	_goods.visible = _goal == Expedition.Goal.TOWN and _sim.neighbors.is_met
+	_copper_count.text = "%d copper" % _copper
+	_axe_count.text = "1 axe" if _axes == 1 else "%d axes" % _axes
 	_advice.visible = _ask.button_pressed
 	_advice.text = Widgets.advice(_sim, _goal, _way, people)
-	_problem.text = Exploring.explore_problem(_sim, _goal, _kind, _food)
+	_problem.text = Exploring.explore_problem(_sim, _goal, _kind, _food, _copper, _axes)
 	_problem.visible = _problem.text != ""
 	_embark.disabled = _problem.text != ""

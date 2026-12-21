@@ -5,6 +5,7 @@ extends "res://tests/test_colony.gd"
 
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Place := preload("res://scripts/sim/place.gd")
 
 const PLACES: Array[String] = ["south", "west", "north", "east,south", "north,south", "west,north,east", "south,west,north,east"]
@@ -97,8 +98,10 @@ func test_places_can_be_played_in() -> void:
 			_run(sim, 12)
 			check(sim.barrels_caught > 0, "%s: nothing was caught" % sea)
 
-		var post := _place(sim, sim.map.landing + sim.map.inland() * 7, Defs.TRADING_POST)
+		var post := _place(sim, sim.map.landing + sim.map.inland() * 7, Defs.STOREHOUSE)
 		sim.apply_command({"type": "dev_finish", "id": post.id})
+		sim.neighbors.visit = Neighbors.Visit.AWAY  # They may be on their way already.
+		sim.neighbors.path.clear()
 		check_eq(sim.apply_command({"type": "dev_visit"}), "", "%s: a visit" % sea)
 		check(WorldMap.distance(Vector2i(sim.neighbors.pos), post.cell) > 8.0, "%s: visitors come from nowhere" % sea)
 		_run_until(sim, func() -> bool: return sim.neighbors.visit == 2, 20)

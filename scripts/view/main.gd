@@ -123,6 +123,7 @@ func _ready() -> void:
 		_stop_trading({"type": "trade", "seeds": seeds, "barrels": barrels, "axes": for_axes, "gift": gift})
 	)
 	_hud.trade.declined.connect(func() -> void: _stop_trading({"type": "end_visit"}))
+	_hud.trade.gift_chosen.connect(func(gift: int) -> void: command({"type": "choose_gift", "gift": gift}))
 	_hud.ship.read.connect(func() -> void:
 		_hud.ship.hide()
 		_map.eye.locked = false
@@ -251,7 +252,7 @@ func _is_stopped() -> bool:
 
 
 func _is_trading() -> bool:
-	return sim.neighbors.visit == Neighbors.Visit.HERE
+	return sim.neighbors.visit == Neighbors.Visit.HERE or Trading.party_in_town(sim) != null
 
 
 ## Shows whatever the player must see to before the game goes on: visitors,
@@ -282,6 +283,7 @@ func _start_trading() -> void:
 	put_tool_away()
 	_clock = 0.0
 	_map.eye.locked = true
+	_map.eye.look_at_place(sim.neighbors.pos if Trading.party_in_town(sim) == null else Vector2(sim.map.town))
 	_hud.trade.open(sim)
 
 
@@ -574,7 +576,7 @@ func _press(at: Vector2) -> void:
 		_:
 			var building := _map.building_at(sim, at)
 			if _map.are_visitors_at(at):
-				open_building(Trading.trading_post(sim).id)
+				open_building(Trading.meeting_place(sim).id)
 			elif building != null:
 				open_building(building.id)
 			elif _plan == null and not _hud.window.is_choosing_workers():
@@ -665,8 +667,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	if settler != null:
 		return _describe_settler(settler)
 	if _map.are_visitors_at(mouse):
-		return "%s and others from the neighboring town, %s" % [
-			sim.neighbors.trader, Widgets.regard(sim.neighbors.regard)
+		return "%s and others of the %s, %s" % [
+			sim.neighbors.people()["speaker"], sim.neighbors.people()["name"], Widgets.regard(sim.neighbors.regard)
 		]
 	if _map.is_ship_at(mouse):
 		return "A ship from England"

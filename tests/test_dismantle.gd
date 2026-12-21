@@ -144,6 +144,8 @@ func test_dismantle_at_random() -> void:
 			if roll < 0.35:
 				var kind: String = Defs.CAN_BUILD[dice.randi_range(0, Defs.CAN_BUILD.size() - 1)]
 				var near := sim.map.landing - Vector2i(dice.randi_range(0, 16), dice.randi_range(-14, 14))
+				if kind == Defs.FISHING_STAGE:  # There are only a few places for one.
+					near = sim.map.fish.keys()[dice.randi_range(0, sim.map.fish.size() - 1)]
 				for reach in 10:
 					var cell := near + Vector2i(dice.randi_range(-reach, reach), dice.randi_range(-reach, reach))
 					if sim.map.in_bounds(cell) and Construction.placement_problem(sim, kind, cell) == "":

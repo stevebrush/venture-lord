@@ -64,9 +64,10 @@ static var _icons: Dictionary[String, Texture2D] = {}
 
 
 ## What the player can see from the landing place, for each way to explore.
-static func goal_title(map: WorldMap, where: Expedition.Goal) -> String:
+static func goal_title(sim: Colony, where: Expedition.Goal) -> String:
+	var map := sim.map
 	if where == Expedition.Goal.TOWN:
-		return "A column of smoke"
+		return "To trade with the %s" % sim.neighbors.people()["name"] if sim.neighbors.is_met else "A column of smoke"
 	if where == Expedition.Goal.INLAND:
 		return "Overland, into the country"
 	return "Along the coast, %s" % COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
@@ -118,13 +119,6 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if site.amount(B.Good.WATER) == 0:
 			return "waiting for water"
 		return "cooking"
-	if site.job() == Defs.Job.TRADE:
-		match sim.neighbors.visit:
-			Neighbors.Visit.COMING:
-				return "%s is on the way" % sim.neighbors.trader
-			Neighbors.Visit.HERE:
-				return "%s is here to trade" % sim.neighbors.trader
-		return "waiting for the neighbors"
 	if site.job() == Defs.Job.FISH:
 		return "waiting for more fish" if Fishing.fish_left(sim, site) * B.MOST_FISH < B.FISH else "fishing"
 	match stage:
@@ -175,8 +169,6 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 	match unlock:
 		Defs.Unlock.FISH:
 			return ["explore first", "You don't know the country well enough yet."]
-		Defs.Unlock.TOWN:
-			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.SEED:
 			return ["no seed corn", "You have no corn to plant."]
 		Defs.Unlock.STOREHOUSE:
@@ -206,8 +198,6 @@ static func purpose(kind: String) -> String:
 			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone."
 		Defs.STOREHOUSE:
 			return "Has %d slots, one for each barrel or tool. Food spoils fast on the beach and slowly in here." % def["slots"]
-		Defs.TRADING_POST:
-			return "Somewhere for your neighbors to come and trade, every couple of weeks."
 		Defs.FIELD:
 			return "Corn, planted by %s, hoed all summer and picked before the frost. Good soil matters." % Calendar.day_text(B.PLANT_BY)
 		Defs.WELL:
@@ -232,9 +222,14 @@ static func advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array
 		return says(SAILOR, "A shore like that has fish off it, if you know where to look. It's easy walking too. %s would take that many people five days along it, and home again. The more they carry, the more they'll find." % sentence(food))
 	if goal == Expedition.Goal.INLAND:
 		return says(SOLDIER, "I couldn't tell you what's out there, sir, which is the reason to go. It's slow in the woods, half the pace of the beach, and that's where a few men get cut off. Send them strong, or send them well fed.")
-	var words := "I make it about %s to that smoke. For that many people I'd pack %s." % [
-		days(maxi(1, roundi(way))), barrels(Exploring.food_for(sim, people, way * 1.1 + 0.3))
+	var words := "I make it about %s to %s. For that many people I'd pack %s." % [
+		days(maxi(1, roundi(way))), "their town" if sim.neighbors.is_met else "that smoke", barrels(Exploring.food_for(sim, people, way * 1.1 + 0.3))
 	]
+	if sim.neighbors.is_met:
+		words += " Copper always goes down well there, and an axe better still."
+		if sim.neighbors.regard < B.REGARD_REFUSES:
+			words += " They won't trade with us as things are. But a gift carried to their own door says more than one handed over at ours."
+		return says(SOLDIER, words)
 	match regard(sim.neighbors.regard):
 		"cold", "angry":
 			words += " It's a native town, and they've no love for us. Whoever goes may have to fight their way home. More men would help, but it won't be safe."

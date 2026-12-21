@@ -29,7 +29,6 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
-const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
@@ -180,8 +179,6 @@ func _about_text() -> String:
 			return "%d people catch about %s a week, and take it to a storehouse or the landing place. They will empty this spot in time. The fish come back if they are left alone." % [
 				def["workers"], Widgets.barrels(_weekly_catch(def["workers"]))
 			]
-		Defs.TRADING_POST:
-			return "Your neighbors come here every couple of weeks to trade for copper and axes. Whoever works here carries in what you buy."
 		Defs.FIELD:
 			return "Corn is planted by %s, hoed all summer, and picked after %d days. How much it gives depends on the soil, the hoeing and the rain." % [
 				Calendar.day_text(B.PLANT_BY), B.GROW_DAYS
@@ -298,6 +295,9 @@ func _drawback_text() -> String:
 		return ""
 	var spring := Calendar.day_text(B.PLANT_FROM)
 	var lines: Array[String] = []
+	var trees := Woodcutting.trees_for(_sim, null, _building.rect()).size()
+	if trees > 0:
+		lines.append("%s will be girdled, and the wood lost." % Widgets.sentence(Widgets.trees(trees)))
 	match Widgets.soil(_building.crop.soil):
 		"ordinary":
 			lines.append("Thin soil. Corn would do far better on dark earth.")
@@ -333,7 +333,7 @@ func _steady_fishers() -> int:
 
 
 func _weekly_catch(count: int) -> float:
-	return count * 7.0 * B.TICKS_PER_DAY / B.FISH_TICKS
+	return count * 7.0 * B.TICKS_PER_DAY / Fishing.ticks_for_a_barrel(_sim)
 
 
 ## How food keeps here against a storehouse on dry ground, bad barrels aside.
@@ -456,11 +456,9 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append(_trees_row(Woodcutting.marked_count(_sim, _building.id), "None left to cut", "%d to cut"))
 	if _building.kind == Defs.LUMBER_CAMP or _building.amount(B.Good.TIMBER) > 0 and _building.keeps(B.Good.TIMBER):
 		rows.append({"heading": "Lumber", "text": "%d loads" % _building.amount(B.Good.TIMBER)})
-	if _building.job() == Defs.Job.TRADE:
-		rows.append_array(_trading_rows())
 	if _building.job() == Defs.Job.FARM:
 		rows.append_array(_field_rows())
-	if _building.keeps(B.Good.FOOD) and _building.job() != Defs.Job.TRADE:
+	if _building.keeps(B.Good.FOOD):
 		var food := "%d barrels" % _building.food()
 		if int(def["slots"]) >= 0:
 			food = "%d of %d barrels" % [_building.food(), def["slots"]]
@@ -581,38 +579,6 @@ func _seed_rows() -> Array[Dictionary]:
 	else:
 		rows.append({"heading": "", "text": "There's no corn left to keep for another"})
 	return rows
-
-
-## What the neighbors think, when they are coming, and what there is to trade.
-func _trading_rows() -> Array[Dictionary]:
-	var bought := "Nothing waiting here"
-	var lines: Array[String] = []
-	if _building.amount(B.Good.SEED) > 0:
-		lines.append("%s of seed corn" % Widgets.barrels(_building.amount(B.Good.SEED)))
-	if _building.amount(B.Good.FOOD) > 0:
-		lines.append("%s of food" % Widgets.barrels(_building.amount(B.Good.FOOD)))
-	if not lines.is_empty():
-		bought = "%s,\n%s" % [" and ".join(lines), (
-			"with nobody to carry them in" if _sim.workers_at(_building.id).is_empty() else "to be carried in"
-		)]
-	return [
-		{"heading": "Neighbors", "text": Widgets.sentence(Widgets.feeling(_sim.neighbors.regard))},
-		{"heading": "Visit", "text": _next_visit()},
-		{"heading": "To trade", "text": "%d copper and %d spare axes" % [_sim.copper, Tools.to_give(_sim, B.Good.AXE)]},
-		{"heading": "Bought", "text": bought},
-	]
-
-
-func _next_visit() -> String:
-	match _sim.neighbors.visit:
-		Neighbors.Visit.COMING:
-			return "On the way here now"
-		Neighbors.Visit.GOING:
-			return "On the way home"
-	var days := ceili(_sim.neighbors.ticks_left / float(B.TICKS_PER_DAY))
-	if days > B.DAYS_BETWEEN_VISITS.y + 6:
-		return "They are staying away for now"
-	return "Expected in about %s" % Widgets.days(days + 2)
 
 
 ## What taking it down would give and cost.

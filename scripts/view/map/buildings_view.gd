@@ -179,8 +179,6 @@ func _goods(building: Building) -> int:
 			return clampi(ceili(building.food() / 3.0), 0, 4)
 		Defs.FISHING_STAGE:
 			return clampi(ceili(building.food() / 2.0), 0, 6)
-		Defs.TRADING_POST:
-			return clampi(building.food() + building.amount(B.Good.SEED), 0, 6)
 	return 0
 
 

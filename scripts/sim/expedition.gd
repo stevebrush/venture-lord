@@ -39,6 +39,15 @@ var packed := 0
 var eaten := 0
 var owed := 0  ## What they were hungry for when they left.
 
+## For trading in the neighbors' town: what they brought, what the town has to offer them
+## (seed corn, then food), and the barrels they are carrying home.
+var copper := 0
+var axes := 0
+var offered := Vector2i.ZERO
+var is_bargaining := false  ## Whether the town is waiting to hear what they want.
+var seed := 0
+var bought := 0
+
 var turned := Turned.AT_THE_END
 var lost: Array[String] = []
 var fish := 0  ## Fishing spots they found.
@@ -66,6 +75,11 @@ func is_out() -> bool:
 ## How many cells further than usual each of them sees, between them.
 func sees() -> int:
 	return PARTIES[kind]["sees"] if is_out() else 0
+
+
+## Barrels that so many people could carry on top of what they have.
+func room(people: int) -> int:
+	return people * int(B.LOAD[B.Good.FOOD]) - ceili(float(packed - eaten) / B.BARREL) - seed - bought
 
 
 ## The chance each day, out of a thousand, that someone sets upon them. `regard` is what
@@ -96,6 +110,8 @@ func to_dict() -> Dictionary:
 		"ticks": ticks, "route": _numbers(route), "leg": _numbers(leg), "gone": gone, "front": front,
 		"stop": stop, "is_stopped": is_stopped, "packed": packed, "eaten": eaten, "owed": owed,
 		"turned": turned, "lost": lost.duplicate(), "fish": fish, "regard": regard, "knew": knew,
+		"copper": copper, "axes": axes, "offered": [offered.x, offered.y], "is_bargaining": is_bargaining,
+		"seed": seed, "bought": bought,
 	}
 
 
@@ -122,6 +138,12 @@ func from_dict(data: Dictionary) -> void:
 	fish = int(data["fish"])
 	regard = int(data["regard"])
 	knew = int(data["knew"])
+	copper = int(data["copper"])
+	axes = int(data["axes"])
+	offered = Vector2i(int(data["offered"][0]), int(data["offered"][1]))
+	is_bargaining = data["is_bargaining"]
+	seed = int(data["seed"])
+	bought = int(data["bought"])
 
 
 static func _numbers(cells: Array[Vector2i]) -> Array:

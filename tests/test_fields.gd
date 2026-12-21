@@ -156,11 +156,12 @@ func test_field_year() -> void:
 
 func test_field_harvest_depends_on_hoeing_and_rain() -> void:
 	var full := B.GROW_DAYS * B.FIELD_HANDS * B.TICKS_PER_DAY
-	check_eq(Crop.harvest_for(full, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "an ordinary year")
-	check_eq(Crop.harvest_for(full * 2, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "more hoeing than it needs")
-	check_eq(Crop.harvest_for(full, 100), B.FIELD_HARVEST * B.WET_HARVEST / 100, "the wettest year")
-	check_eq(Crop.harvest_for(full, 0), B.FIELD_HARVEST * B.DRY_HARVEST / 100, "the driest year")
-	check_eq(Crop.harvest_for(0, B.WET_DAYS_WANTED), B.FIELD_HARVEST * B.WEEDY_HARVEST / 100, "never hoed")
+	var crop := Crop.new()
+	check_eq(crop.harvest_for(full, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "an ordinary year")
+	check_eq(crop.harvest_for(full * 2, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "more hoeing than it needs")
+	check_eq(crop.harvest_for(full, 100), B.FIELD_HARVEST * B.WET_HARVEST / 100, "the wettest year")
+	check_eq(crop.harvest_for(full, 0), B.FIELD_HARVEST * B.DRY_HARVEST / 100, "the driest year")
+	check_eq(crop.harvest_for(0, B.WET_DAYS_WANTED), B.FIELD_HARVEST * B.WEEDY_HARVEST / 100, "never hoed")
 
 	# More people do better, but each one adds less. The forecast is close.
 	var came_to: Array[int] = []
@@ -420,17 +421,6 @@ func test_field_will_it_grow_this_year() -> void:
 	check(Farming.grows_this_year(sim, plan), "not with five days to go")
 	_run(sim, 3)
 	check(Farming.can_plant(sim) and not Farming.grows_this_year(sim, plan), "in time with two days to go")
-
-
-func test_field_seed_from_the_trading_post() -> void:
-	var sim := _colony()
-	var post := _place(sim, sim.map.landing - Vector2i(7, 0), Defs.TRADING_POST)
-	sim.apply_command({"type": "dev_finish", "id": post.id})
-	post.add(B.Good.SEED, B.SEED_PER_FIELD)
-	check_eq(Farming.seed_to_spare(sim), B.SEED_PER_FIELD, "seed at the trading post")
-	var field := _field(sim, 3)
-	_run_to(sim, field, Crop.State.SOWING, 4)
-	check_eq(post.amount(B.Good.SEED), 0, "seed left at the post")
 
 
 func test_field_waits_for_seed() -> void:

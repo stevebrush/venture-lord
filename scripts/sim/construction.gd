@@ -11,10 +11,10 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
-const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -86,13 +86,11 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.FISH and not sim.map.known_fish.is_empty():
 		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.TOWN and Exploring.has_explored(sim, Expedition.Goal.TOWN):
-		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.STOREHOUSE and sim.buildings.any(func(each: Building) -> bool:
 		return each.done and each.kind == Defs.STOREHOUSE
 	):
 		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.SEED and sim.seed_bought > 0:
+	if unlock == Defs.Unlock.SEED and sim.has_had_seed:
 		return Defs.Unlock.NONE
 	return unlock
 
@@ -107,8 +105,6 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 	for building in sim.buildings:
 		if building.rect().intersects(rect):
 			return "Something is already there."
-		if kind == Defs.TRADING_POST and building.kind == kind:
-			return "One trading post is enough. The neighbors only come to one."
 		if not building.done and not building.is_open():
 			planned.append(building.rect())
 	for spot in WorldMap.cells_in(rect):
@@ -129,7 +125,7 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 	if not sim.map.is_level(rect):
 		return "The ground isn't level."
 	var trees := Woodcutting.trees_for(sim, null, rect).size()
-	if trees > 0:
+	if trees > 0 and not (kind == Defs.FIELD and Gifts.knows(sim, Gifts.Gift.GIRDLING)):
 		return "%s in the way. Have a lumber camp cut %s down first." % (
 			["1 tree", "it"] if trees == 1 else ["%d trees" % trees, "them"]
 		)
@@ -218,6 +214,10 @@ static func place_building(
 	if kind == Defs.LUMBER_CAMP:
 		for spot in trees:
 			sim.map.marked[spot] = building.id
+	if building.is_field():  # Any trees are girdled, and die where they stand.
+		for spot in WorldMap.cells_in(building.rect()):
+			if sim.map.trees.has(spot):
+				sim.map.fell_tree(spot)
 	_use_timber_on_site(sim, building)
 	return Crews.send_workers(sim, building.id, workers)
 
@@ -248,8 +248,6 @@ static func dismantle_problem(sim: Colony, building: Building) -> String:
 		return "It isn't finished. Abandon it instead."
 	if building.kind == Defs.STOREHOUSE and building.slots_taken() > 0:
 		return "Move everything out first."
-	if building.kind == Defs.TRADING_POST and sim.neighbors.is_about():
-		return "Not while the neighbors are about."
 	return ""
 
 
@@ -323,8 +321,6 @@ static func finish(sim: Colony, site: Building) -> void:
 		site.add(B.Good.TIMBER, B.START_FIREWOOD)
 	if site.job() == Defs.Job.NONE:
 		Crews.release(sim, site)
-	if site.kind == Defs.TRADING_POST:
-		sim.neighbors.plan_visit(B.FIRST_VISIT, sim.rng)
 	if site.kind == Defs.STOREHOUSE:
 		sim.tell({
 			"kind": "storehouse", "name": site.title(), "barrels": sim.buildings[0].fresh(),

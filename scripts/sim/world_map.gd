@@ -113,14 +113,15 @@ func soil_at(cell: Vector2i) -> int:
 	return B.SOIL_MARSH if terrain_at(cell) == Terrain.MARSH else B.SOIL_ORDINARY
 
 
-## One day of fish breeding. A spot that is half full does best.
-func breed_fish() -> void:
+## One day of fish breeding, at a percentage of the usual pace. A spot that is half full
+## does best.
+func breed_fish(pace := 100) -> void:
 	for cell in fish:
 		var now := fish[cell]
 		var most := B.MOST_FISH
 		# The most this can be is a quarter of most * most, when half full.
 		var born := now * (most - now) / (most * most / 4 / (B.FISH_A_WEEK / 7))
-		fish[cell] = mini(most, now + maxi(born, B.FEWEST_A_DAY))
+		fish[cell] = mini(most, now + maxi(born, B.FEWEST_A_DAY) * pace / 100)
 
 
 func in_bounds(cell: Vector2i) -> bool:

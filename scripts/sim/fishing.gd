@@ -7,6 +7,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -138,13 +139,18 @@ static func find_fishing_work(sim: Colony, settler: Settler, claims: Claims, doc
 	return false
 
 
+## How long one person takes over a barrel.
+static func ticks_for_a_barrel(sim: Colony) -> int:
+	return B.FISH_TICKS * 100 / (B.WEIR_CATCH if Gifts.knows(sim, Gifts.Gift.WEIRS) else 100)
+
+
 static func fish(sim: Colony, settler: Settler) -> void:
 	var dock := sim.building_by_id(settler.to_id)
 	if dock.room() <= 0 or sim.map.fish.get(dock.spot, 0) < B.FISH:
 		settler.clear_task()
 		return
 	dock.making += 1
-	if dock.making >= B.FISH_TICKS:
+	if dock.making >= ticks_for_a_barrel(sim):
 		dock.making = 0
 		sim.map.fish[dock.spot] -= B.FISH
 		dock.add(B.Good.FOOD, 1)

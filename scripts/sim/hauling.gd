@@ -9,7 +9,6 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
-const Farming := preload("res://scripts/sim/farming.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -50,8 +49,7 @@ static func goods_coming(building: Building, claims: Claims) -> int:
 
 
 ## Something to eat for a kitchen, or seed for a field: any that was dropped, or
-## else from the closest storehouse or the landing place. Seed can also come
-## straight from the trading post.
+## else from the closest storehouse or the landing place.
 static func fetch(
 	sim: Colony, settler: Settler, claims: Claims, to: Building, good: B.Good, room: int
 ) -> bool:
@@ -63,7 +61,7 @@ static func fetch(
 	var best: Building = null
 	var best_count := 0
 	for source in sim.buildings:
-		if not source.is_food_store() and not (to.is_field() and Farming.has_seed(source)):
+		if not source.is_food_store():
 			continue
 		var claimed: int = claims.stock.get(Vector2i(source.id, good), 0)
 		var count := source.amount(good) - claimed

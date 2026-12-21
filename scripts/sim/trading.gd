@@ -1,50 +1,172 @@
 extends RefCounted
-## The neighbors' visits to the trading post, and the bargains struck there.
+## The neighbors' visits to the colony, and the bargains struck there or, by a party that
+## has gone to trade, in their own town. What is bought in the town, the party carries home.
+##
+## Wherever a function takes a `party`, it is the one that has gone to them, or null for
+## when they have come to the colony.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
-const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
-const Hauling := preload("res://scripts/sim/hauling.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
-const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
-## The finished trading post, or null.
-static func trading_post(sim: Colony) -> Building:
-	for building in sim.buildings:
-		if building.job() == Defs.Job.TRADE:
-			return building
+# --- Bargains ----------------------------------------------------------------
+
+
+## The party that is waiting to trade in the neighbors' town, or null.
+static func party_in_town(sim: Colony) -> Expedition:
+	for party in sim.parties:
+		if party.is_bargaining:
+			return party
 	return null
+
+
+## The barrels of seed corn (x) and food (y) the neighbors have to trade.
+static func on_offer(sim: Colony, party: Expedition) -> Vector2i:
+	return Vector2i(sim.neighbors.seed, sim.neighbors.food) if party == null else party.offered
+
+
+static func copper_to_give(sim: Colony, party: Expedition) -> int:
+	return sim.copper if party == null else party.copper
+
+
+static func axes_to_give(sim: Colony, party: Expedition) -> int:
+	return Tools.to_give(sim, B.Good.AXE) if party == null else party.axes
+
+
+## See Neighbors.quote().
+static func quote(sim: Colony, party: Expedition, seeds: int, barrels: int, axes: int) -> Dictionary:
+	return sim.neighbors.quote(sim.day(), seeds, barrels, axes, on_offer(sim, party).y)
 
 
 ## Why a bargain can't be struck, or "" if it can: copper for so many barrels of
 ## seed corn and of food, so many axes for more food, and perhaps a gift of copper.
-static func trade_problem(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bool) -> String:
-	if sim.neighbors.visit != Neighbors.Visit.HERE:
+static func trade_problem(sim: Colony, party: Expedition, seeds: int, barrels: int, for_axes: int, gift: bool) -> String:
+	if party == null and sim.neighbors.visit != Neighbors.Visit.HERE:
 		return "Nobody is here to trade."
 	if seeds == 0 and barrels == 0 and for_axes == 0 and not gift:
 		return "Choose something to trade."
-	var bargain := sim.neighbors.quote(sim.day(), seeds, barrels, for_axes)
-	if sim.copper < bargain["copper"] + (B.GIFT if gift else 0):
+	if sim.neighbors.regard < B.REGARD_REFUSES and seeds + barrels + for_axes > 0:
+		return "They won't trade with you. They might take a gift."
+	var bargain := quote(sim, party, seeds, barrels, for_axes)
+	if copper_to_give(sim, party) < bargain["copper"] + (B.GIFT if gift else 0):
 		return "You don't have enough copper."
-	if for_axes > Tools.to_give(sim, B.Good.AXE):
-		return "Every other axe is in use."
-	if seeds > sim.neighbors.seed:
+	if for_axes > axes_to_give(sim, party):
+		return "Every other axe is in use." if party == null else "They brought no more axes."
+	var there := on_offer(sim, party)
+	if seeds > there.x:
 		return "They don't have that much seed corn."
 	# The last axe may buy less than it is worth, but it has to buy something.
-	var without_last: int = sim.neighbors.quote(sim.day(), 0, barrels, maxi(0, for_axes - 1))["food"]
-	if barrels > sim.neighbors.food or (for_axes > 0 and barrels + without_last >= sim.neighbors.food):
+	var without_last: int = quote(sim, party, 0, barrels, maxi(0, for_axes - 1))["food"]
+	if barrels > there.y or (for_axes > 0 and barrels + without_last >= there.y):
 		return "They don't have that much food."
+	var buying: int = seeds + barrels + bargain["food"]
+	if party != null and buying > 0 and buying > party.room(sim.workers_at(party.site()).size()):
+		return "They can't carry any more."
 	return ""
 
 
+## Strikes a bargain. Visitors then set off home, and so does a party.
+static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bool) -> String:
+	var party := _whose_turn(sim)
+	var problem := trade_problem(sim, party, seeds, barrels, for_axes, gift)
+	if problem != "":
+		return problem
+	var bargain := quote(sim, party, seeds, barrels, for_axes)
+	var paid: int = bargain["copper"] + (B.GIFT if gift else 0)
+	var bought: int = barrels + bargain["food"]
+	sim.neighbors.copper_had += paid * 100
+	sim.neighbors.axes_had += for_axes * 100
+	sim.neighbors.food_gone += bought * 100
+	if gift:
+		var pleases := B.REGARD_GIFT if party == null else B.REGARD_GIFT_AT_HOME
+		sim.neighbors.regard = mini(100, sim.neighbors.regard + pleases)
+	sim.seed_bought += seeds
+	sim.food_bought += bought
+	if party != null:
+		party.copper -= paid
+		party.axes -= for_axes
+		party.seed += seeds
+		party.bought += bought
+		if seeds + barrels + for_axes > 0:
+			sim.neighbors.regard = mini(100, sim.neighbors.regard + B.REGARD_TRADED)
+		return end_visit(sim)
+	sim.copper -= paid
+	Tools.hand_over(sim, B.Good.AXE, for_axes)
+	sim.neighbors.pleased = true
+	bring_in(sim, B.Good.SEED, seeds)
+	bring_in(sim, B.Good.FOOD, bought)
+	if seeds + bought > 0:
+		sim.tell({"kind": "traded", "food": bought, "seed": seeds})
+	return end_visit(sim)
+
+
+## The party in the town comes first, as the game waits for the player at each.
+static func _whose_turn(sim: Colony) -> Expedition:
+	return party_in_town(sim)
+
+
+## Puts something that was bought or given where the neighbors come, if it has room.
+static func bring_in(sim: Colony, good: B.Good, count: int) -> void:
+	if count <= 0:
+		return
+	var place := meeting_place(sim)
+	if place.room() < count:
+		place = sim.buildings[0]
+	place.add(good, count)
+	if good == B.Good.SEED and not sim.has_had_seed:
+		sim.has_had_seed = true
+		if not sim.unlock_all:
+			sim.tell({"kind": "unlocked", "by": Defs.Unlock.SEED})
+
+
+static func end_visit(sim: Colony) -> String:
+	var party := _whose_turn(sim)
+	if party != null:
+		party.is_bargaining = false
+		party.stop = mini(party.stop, B.TURN_TICKS)
+		return ""
+	if sim.neighbors.visit != Neighbors.Visit.HERE:
+		return "Nobody is here to trade."
+	sim.neighbors.leave()
+	send_party(sim, sim.neighbors.home)
+	return ""
+
+
+## Takes one of the gifts the visitors have brought.
+static func choose_gift(sim: Colony, gift: int) -> String:
+	if not sim.neighbors.gifts.has(gift):
+		return "They haven't offered that."
+	sim.neighbors.gifts.clear()
+	sim.neighbors.gave = true
+	if Gifts.GOODS.has(gift):
+		for good: B.Good in Gifts.GOODS[gift]:
+			bring_in(sim, good, Gifts.GOODS[gift][good])
+	else:
+		sim.learned.append(gift)
+	sim.revision += 1
+	return ""
+
+
+# --- Visits ------------------------------------------------------------------
+
+
+## Explorers have been to their town, so now they know where to find the colony.
+static func meet(sim: Colony) -> void:
+	if not sim.neighbors.is_met:
+		sim.neighbors.is_met = true
+		sim.neighbors.plan_visit(B.FIRST_VISIT, sim.rng)
+
+
 static func update_neighbors(sim: Colony) -> void:
-	var post := trading_post(sim)
-	if post == null:
+	if not sim.neighbors.is_met:
 		return
 	if not sim.neighbors.path.is_empty():
 		sim.neighbors.pos = sim.map.walk(sim.neighbors.pos, sim.neighbors.path)
@@ -53,32 +175,48 @@ static func update_neighbors(sim: Colony) -> void:
 		Neighbors.Visit.AWAY:
 			sim.neighbors.ticks_left -= 1
 			if sim.neighbors.ticks_left <= 0:
-				invite(sim, post)
+				invite(sim)
 		Neighbors.Visit.COMING:
 			sim.neighbors.arrive(sim.day())
+			if sim.neighbors.regard >= B.REGARD_GIVES and not sim.neighbors.gave_last:
+				sim.neighbors.gifts = Gifts.choose_offers(sim)
+			sim.neighbors.gave_last = not sim.neighbors.gifts.is_empty()
 		Neighbors.Visit.HERE:
 			sim.neighbors.ticks_left -= 1
 			if sim.neighbors.ticks_left <= 0:
 				end_visit(sim)
 		Neighbors.Visit.GOING:
 			if not sim.neighbors.go_home(sim.rng):
-				sim.tell({"kind": "trader_away", "name": sim.neighbors.trader})
+				sim.tell({"kind": "trader_away", "name": sim.neighbors.people()["speaker"]})
 
 
-## The trading party sets out from its town.
-static func invite(sim: Colony, post: Building) -> void:
-	var to := _counter(sim, post)
+## They set out from their town.
+static func invite(sim: Colony) -> void:
+	var to := _where_to_stand(sim, meeting_place(sim))
 	if sim.map.reachable(sim.map.town, to):
 		sim.neighbors.set_out(sim.day(), sim.map.town, sim.rng)
 		send_party(sim, to)
 
 
-## Where visitors stand: in front of the counter if they can, and clear of trees.
-static func _counter(sim: Colony, post: Building) -> Vector2i:
+## Where the neighbors come to: the storehouse closest to their town, or the landing place
+## until there is one.
+static func meeting_place(sim: Colony) -> Building:
+	var best := sim.buildings[0]
+	for store in sim.buildings:
+		if store.kind != Defs.STOREHOUSE or not store.done or store.emptying:
+			continue
+		var is_closer := WorldMap.distance(store.cell, sim.map.town) < WorldMap.distance(best.cell, sim.map.town)
+		if best.kind == Defs.LANDING or is_closer:
+			best = store
+	return best
+
+
+## In front of a building if they can, and clear of trees.
+static func _where_to_stand(sim: Colony, place: Building) -> Vector2i:
 	var best := Colony.NOWHERE
 	var best_score := -100
-	for cell in sim.map.cells_beside(post.rect()):
-		var score := 3 if cell.y == post.rect().end.y else (1 if cell.x == post.rect().end.x else 0)
+	for cell in sim.map.cells_beside(place.rect()):
+		var score := 3 if cell.y == place.rect().end.y else (1 if cell.x == place.rect().end.x else 0)
 		score -= Woodcutting.trees_for(sim, null, Rect2i(cell, Vector2i(2, 2))).size()
 		if score > best_score:
 			best = cell
@@ -88,54 +226,3 @@ static func _counter(sim: Colony, post: Building) -> Vector2i:
 
 static func send_party(sim: Colony, to: Vector2i) -> void:
 	sim.neighbors.path = sim.map.find_path(Vector2i(sim.neighbors.pos.round()), to)
-
-
-## Strikes a bargain with the visitors, who then set off home.
-static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bool) -> String:
-	var problem := trade_problem(sim, seeds, barrels, for_axes, gift)
-	if problem != "":
-		return problem
-	var bargain := sim.neighbors.quote(sim.day(), seeds, barrels, for_axes)
-	var paid: int = bargain["copper"] + (B.GIFT if gift else 0)
-	var bought: int = barrels + bargain["food"]
-	sim.copper -= paid
-	Tools.hand_over(sim, B.Good.AXE, for_axes)
-	sim.neighbors.copper_had += paid * 100
-	sim.neighbors.axes_had += for_axes * 100
-	if gift:
-		sim.neighbors.regard = mini(100, sim.neighbors.regard + B.REGARD_GIFT)
-	sim.neighbors.pleased = true
-	if seeds > 0:
-		if sim.seed_bought == 0 and not sim.unlock_all:
-			sim.tell({"kind": "unlocked", "by": Defs.Unlock.SEED})
-		trading_post(sim).add(B.Good.SEED, seeds)
-		sim.seed_bought += seeds
-	if bought > 0:
-		trading_post(sim).add(B.Good.FOOD, bought)
-		sim.food_bought += bought
-	if seeds + bought > 0:
-		sim.tell({"kind": "traded", "food": bought, "seed": seeds})
-	return end_visit(sim)
-
-
-static func end_visit(sim: Colony) -> String:
-	if sim.neighbors.visit != Neighbors.Visit.HERE:
-		return "Nobody is here to trade."
-	sim.neighbors.leave()
-	send_party(sim, sim.neighbors.home)
-	return ""
-
-
-## Those at the trading post carry what was bought to a storehouse, or to the
-## landing place if there is no room in one.
-static func find_trading_work(sim: Colony, settler: Settler, claims: Claims, post: Building) -> bool:
-	for good: B.Good in [B.Good.SEED, B.Good.FOOD]:
-		var count := post.amount(good)
-		count -= claims.stock.get(Vector2i(post.id, good), 0)
-		if count <= 0:
-			continue
-		var store := Hauling.closest_storehouse(sim, post, claims, mini(count, B.LOAD[good]))
-		if store == null:
-			store = sim.buildings[0]
-		return Hauling.start_haul(sim, settler, good, count, post.cell, post.id, store.id)
-	return false

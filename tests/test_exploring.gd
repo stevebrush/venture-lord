@@ -187,13 +187,13 @@ func test_explore_the_town_wants_the_right_number() -> void:
 	for party: int in [PARTY, COMPANY]:
 		for seed_value in 6:
 			var sim := _fresh(seed_value)
-			check_eq(Construction.waits_for(sim, Defs.TRADING_POST), Defs.Unlock.TOWN, "the trading post")
+			check(not sim.neighbors.is_met, "they know the neighbors already")
 			_explore(sim, Goal.TOWN, party, _enough(sim, Goal.TOWN, party))
 			sim.apply_command({"type": "dev_return"})
 			check_eq(sim.neighbors.regard, B.REGARD + int(sim.reports[0]["regard"]), "what they think afterwards")
 			if sim.reports[0]["lost"].is_empty():
 				check_eq(sim.reports[0]["regard"], 5 if party == PARTY else -5, "what the town made of them")
-				check_eq(Construction.waits_for(sim, Defs.TRADING_POST), Defs.Unlock.NONE, "the trading post, once they are back")
+				check(sim.neighbors.is_met, "they haven't met the neighbors")
 				regard.append(sim.reports[0]["regard"])
 				break
 	check_eq(regard, [5, -5], "a party and a company")
@@ -203,7 +203,7 @@ func test_explore_the_town_wants_the_right_number() -> void:
 	_explore(short, Goal.TOWN, PARTY, 5)
 	short.apply_command({"type": "dev_return"})
 	check(not short.reports[0]["end"] and not Exploring.has_explored(short, Goal.TOWN), "five barrels took them all the way")
-	check_eq(Construction.waits_for(short, Defs.TRADING_POST), Defs.Unlock.TOWN, "the trading post after that")
+	check(not short.neighbors.is_met, "they have met people they never reached")
 
 
 func test_explore_they_go_round_what_is_built() -> void:

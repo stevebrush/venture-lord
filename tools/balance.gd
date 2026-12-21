@@ -20,6 +20,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -27,7 +28,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## What to have, in the order it is wanted: how many of each by when it comes up. Food
 ## comes first, then somewhere dry to keep it and to sleep.
 const WANTED := [
-	[Defs.LUMBER_CAMP, 1], [Defs.STOREHOUSE, 1], [Defs.COOK_FIRE, 1], [Defs.LUMBER_CAMP, 2], [Defs.TRADING_POST, 1],
+	[Defs.LUMBER_CAMP, 1], [Defs.STOREHOUSE, 1], [Defs.COOK_FIRE, 1], [Defs.LUMBER_CAMP, 2],
 	[Defs.FISHING_STAGE, 2], [Defs.COOK_FIRE, 2], [Defs.FIELD, 3], [Defs.FISHING_STAGE, 4], [Defs.WELL, 1], [Defs.COTTAGE, 10],
 	[Defs.FIELD, 6], [Defs.COTTAGE, 14],
 ]
@@ -124,9 +125,13 @@ func _explore(sim: Colony) -> void:
 func _trade(sim: Colony) -> void:
 	if sim.neighbors.visit != 2:
 		return
+	for gift: int in [Gifts.Gift.SEED, Gifts.Gift.BEANS, Gifts.Gift.CORN, Gifts.Gift.WEIRS, Gifts.Gift.DEER, Gifts.Gift.GIRDLING, Gifts.Gift.GUIDE]:
+		if sim.neighbors.gifts.has(gift):
+			sim.apply_command({"type": "choose_gift", "gift": gift})
+			break
 	var wants_seed := sim.day() < 55 or sim.day() > 300
 	for deal: Array in [[3, 0, 1], [3, 0, 0], [2, 0, 1], [2, 0, 0], [1, 0, 1], [1, 0, 0]] if wants_seed else [[0, 4, 3], [0, 0, 3], [0, 4, 2], [0, 0, 2], [0, 4, 1], [0, 0, 1], [0, 3, 0], [0, 1, 0]]:
-		if Trading.trade_problem(sim, deal[0], deal[1], deal[2], false) == "":
+		if Trading.trade_problem(sim, null, deal[0], deal[1], deal[2], false) == "":
 			sim.apply_command({"type": "trade", "seeds": deal[0], "barrels": deal[1], "axes": deal[2], "gift": false})
 			return
 	sim.apply_command({"type": "end_visit"})

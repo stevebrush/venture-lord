@@ -146,11 +146,10 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 		check_eq(rows[kind]["button"].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
 			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
-	check_eq(told.call(Defs.TRADING_POST), "explore first", "what the trading post waits for")
 	check_eq(told.call(Defs.FISHING_STAGE), "explore first", "what the fishing stage waits for")
 	check(not rows[Defs.FIELD]["button"].visible, "corn fields are given away")
 	check_eq(told.call(Defs.COTTAGE), "storehouse first", "what the cottage waits for")
-	await _pick(Defs.TRADING_POST)
+	await _pick(Defs.COTTAGE)
 	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
 
 	# A camp and a storehouse use up what the ship left.
@@ -241,7 +240,6 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _frames(2)
 	check(not rows[Defs.FISHING_STAGE]["button"].disabled, "fishing stages are still locked")
 	check(shoals.values().any(func(each: Node3D) -> bool: return each.visible), "the fish aren't shown")
-	check(rows[Defs.TRADING_POST]["button"].disabled, "the trading post opened up too soon")
 
 	# The smoke takes another party.
 	await _click(_button("Explore"))
@@ -253,10 +251,17 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Embark"))
 	sim.apply_command({"type": "dev_return"})
 	await _frames(3)
-	check(report.visible and report._next.text.contains("trading post"), "a report while paused: '%s'" % report._next.text)
+	check(report.visible and report._next.text.contains("come to trade"), "a report while paused: '%s'" % report._next.text)
 	await _click(_button("Very good"))
-	await _plan_at(Defs.TRADING_POST)
-	await _click(_button("Start building"))
+	await _click(_button("Explore"))
+	await _frames(2)
+	check_eq(town["title"].text, "To trade with the Paspahegh", "what the smoke is called now")
+	await _click(_middle(town["choose"]))
+	await _frames(2)
+	check(explore._goods.is_visible_in_tree(), "they can't take anything to trade")
+	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen with goods in it")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
 
 	# Corn from the neighbors opens up fields.
 	sim.apply_command({"type": "dev_finish", "id": 0})
@@ -264,6 +269,13 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	_main.skip_days(20)
 	await _frames(2)
 	check(rows[Defs.FIELD]["button"].disabled, "fields opened up before any corn was bought")
+	sim.neighbors.gifts.assign([3, 0, 1])  # A gift comes first.
+	_main._hud.trade.open(sim)
+	await _frames(2)
+	check(not _main._hud.trade._bargain.visible and _shows_button("Accept"), "there are no gifts to choose from")
+	await _click(_middle(_main._hud.trade._gifts.get_child(0).get_child(0)))
+	await _frames(2)
+	check(sim.learned == [3] and _main._hud.trade._bargain.visible, "the gift wasn't taken: %s" % [sim.learned])
 	await _click(_middle(_main._hud.trade._seed_row["more"]))
 	await _click(_button("Trade"))
 	await _frames(2)
@@ -497,7 +509,7 @@ func test_trading_with_the_neighbors() -> void:
 	_stock_up(sim)
 	var bar := _main._hud._tools
 	check(bar.get_global_rect().end.x <= root.get_visible_rect().end.x, "the toolbar runs off the screen")
-	await _plan_at(Defs.TRADING_POST)
+	await _plan_at(Defs.STOREHOUSE)
 	await _click(_button("Start building"))
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	var post: Building = sim.buildings.back()
@@ -530,7 +542,7 @@ func test_trading_with_the_neighbors() -> void:
 	await _pick(Defs.STOREHOUSE)
 	check_eq(_main._tool, Hud.Tool.LOOK, "a button behind the window worked")
 	var behind := _on_screen(post.cell + Vector2i(1, 1))
-	check(behind.y > 900 and root.get_visible_rect().has_point(behind), "the post is at %s" % behind)
+	check(root.get_visible_rect().has_point(behind), "the storehouse is at %s" % behind)
 	await _click(behind)
 	check_eq(_main._selected, 0, "a click went through the window")
 	for key: Key in [KEY_ESCAPE, KEY_SPACE, KEY_P, KEY_B]:
@@ -540,6 +552,10 @@ func test_trading_with_the_neighbors() -> void:
 	check_eq(_main._map.eye.focus, view, "the map moved behind the window")
 
 	# Choose, see what it comes to, and agree.
+	if window._gifts.visible:
+		await _click(_middle(window._gifts.get_child(0).get_child(0)))
+		await _frames(2)
+	post.stock.clear()
 	check(_button_named("Trade").disabled, "nothing can be traded")
 	await _click(_middle(window._copper_row["more"]))
 	await _click(_middle(window._copper_row["more"]))
@@ -561,6 +577,7 @@ func test_trading_with_the_neighbors() -> void:
 		if sim.neighbors.visit == 2:
 			break
 		sim.tick()
+	sim.neighbors.gifts.clear()
 	_main._start_trading()
 	await _frames(2)
 	await _click(_button("Not this time"))
@@ -1048,14 +1065,14 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _click(_button("Reports"))
 	await _frames(2)
 	check_eq(explore._report_list.get_child_count(), 2, "lines for one report")
-	check(explore._report_list.get_child(1).text.contains("native town"), "the report is '%s'" % explore._report_list.get_child(1).text)
+	check(explore._report_list.get_child(1).text.contains("town of the Paspahegh"), "the report is '%s'" % explore._report_list.get_child(1).text)
 	await _click(_button("Neighbors"))
 	await _frames(2)
 	check(explore._met.is_visible_in_tree(), "the neighbors aren't shown")
-	check_eq(explore._about_neighbors().size(), 3, "facts before they have come to trade")
+	check_eq(explore._about_neighbors().size(), 5, "facts before they have come to trade")
 	sim.neighbors.arrive(sim.day())
 	sim.neighbors.visit = 0
-	check_eq(explore._about_neighbors().size(), 6, "facts after they have")
+	check_eq(explore._about_neighbors().size(), 8, "facts after they have")
 	check(screen.encloses(explore.get_global_rect()), "the window runs off the screen")
 	_main.queue_free()
 	await _frames(2)

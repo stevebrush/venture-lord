@@ -7,7 +7,6 @@ const LANDING := "landing"
 const LUMBER_CAMP := "lumber_camp"
 const COOK_FIRE := "cook_fire"
 const FISHING_STAGE := "fishing_stage"
-const TRADING_POST := "trading_post"
 const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
@@ -15,24 +14,23 @@ const COTTAGE := "cottage"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, WELL, FISHING_STAGE, TRADING_POST, FIELD, COTTAGE,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, WELL, FISHING_STAGE, FIELD, COTTAGE,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE, FARM }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
 enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
-## What has to happen before something can be built: nothing, explorers finding
-## fish or the neighbors' town, a storehouse, or seed corn being bought. LATER is for what has no use
-## in the game yet.
-enum Unlock { NONE, FISH, TOWN, SEED, STOREHOUSE, LATER }
+## What has to happen before something can be built: nothing, explorers finding fish,
+## having seed corn, or a storehouse. LATER is for what has no use in the game yet.
+enum Unlock { NONE, FISH, SEED, STOREHOUSE, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -124,20 +122,6 @@ const DEFS := {
 		"keeps": [],
 		"slots": 0,
 		"covered": false,
-		"homes": 0,
-	},
-	TRADING_POST: {
-		"name": "Trading post",
-		"size": Vector2i(2, 2),
-		"timber": 20,
-		"work": 30 * B.TICKS_PER_DAY,
-		"workers": 4,
-		"job": Job.TRADE,
-		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD, B.Good.SEED],
-		"slots": -1,
-		"covered": true,
-		"unlock": Unlock.TOWN,
 		"homes": 0,
 	},
 	FIELD: {

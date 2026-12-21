@@ -11,10 +11,13 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const ALONG_SHORE := 6  ## Cells between the places a party makes for on its way along one.
@@ -178,9 +181,18 @@ static func food_to_pack(sim: Colony) -> int:
 
 
 ## Why this party can't be sent, or "" if it can.
-static func explore_problem(sim: Colony, goal: Expedition.Goal, kind: int, food: int) -> String:
-	if has_explored(sim, goal):
+static func explore_problem(
+	sim: Colony, goal: Expedition.Goal, kind: int, food: int, copper := 0, axes := 0
+) -> String:
+	if has_explored(sim, goal) and goal != Expedition.Goal.TOWN:  # They can always go there to trade.
 		return "That way has been explored already."
+	if copper > 0 or axes > 0:
+		if goal != Expedition.Goal.TOWN or not sim.neighbors.is_met:
+			return "There is nobody to trade with there."
+		if copper > sim.copper:
+			return "You don't have that much copper."
+		if axes > Tools.to_give(sim, B.Good.AXE):
+			return "Every other axe is in use."
 	if party_to(sim, goal) != null:
 		return "A party has already gone that way."
 	var people := pick(sim, kind)
@@ -196,8 +208,8 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, kind: int, food:
 	return ""
 
 
-static func explore(sim: Colony, goal: Expedition.Goal, kind: int, food: int) -> String:
-	var problem := explore_problem(sim, goal, kind, food)
+static func explore(sim: Colony, goal: Expedition.Goal, kind: int, food: int, copper := 0, axes := 0) -> String:
+	var problem := explore_problem(sim, goal, kind, food, copper, axes)
 	if problem != "":
 		return problem
 	var party := Expedition.new()
@@ -208,6 +220,10 @@ static func explore(sim: Colony, goal: Expedition.Goal, kind: int, food: int) ->
 	party.packed = food * B.BARREL
 	party.knew = sim.map.explored_count
 	_pack(sim, food)
+	party.copper = copper
+	party.axes = axes
+	sim.copper -= copper
+	Tools.hand_over(sim, B.Good.AXE, axes)
 	sim.parties.append(party)
 	for settler in _people(sim, party):
 		Crews.send_home(settler)
@@ -261,6 +277,8 @@ static func _update(sim: Colony, party: Expedition) -> void:
 		for settler in people:
 			spirits += settler.morale
 		var risk := Expedition.danger(party.goal, people.size(), sim.neighbors.regard, spirits / people.size())
+		if Gifts.knows(sim, Gifts.Gift.GUIDE) and not Expedition.is_shore(party.goal):
+			risk = risk * B.GUIDED_DANGER / 100
 		if sim.rng.randi_range(1, 1000) <= risk:
 			_come_to_grief(sim, party, people)
 			return
@@ -381,6 +399,7 @@ static func _rest(sim: Colony, party: Expedition, people: Array[Settler]) -> voi
 	if party.stop > 0:
 		return
 	party.is_stopped = false
+	party.is_bargaining = false
 	if is_there:
 		_start_back(sim, party)
 	for settler in people:
@@ -412,7 +431,13 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		return
 	if party.goal == Expedition.Goal.TOWN:
 		var before := sim.neighbors.regard
-		sim.neighbors.regard = clampi(before + Expedition.regard_change(people.size()), 0, 100)
+		var change := Expedition.regard_change(people.size())
+		if sim.neighbors.is_met:  # They only make a first impression once.
+			change = mini(0, change)
+			party.offered.x = sim.rng.randi_range(B.TOWN_SEED.x, B.TOWN_SEED.y)
+			party.offered.y = sim.neighbors.food_to_spare(sim.day(), sim.rng) * B.TOWN_FOOD / 100
+			party.is_bargaining = party.copper + party.axes > 0
+		sim.neighbors.regard = clampi(before + change, 0, 100)
 		party.regard = sim.neighbors.regard - before
 	_turn(sim, party, people, Expedition.Turned.AT_THE_END, B.STAY_TICKS)
 
@@ -514,6 +539,10 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		settler.site = 0
 	if not people.is_empty():
 		sim.buildings[0].add(B.Good.FOOD, maxi(0, party.packed - party.eaten) / B.BARREL)
+		Trading.bring_in(sim, B.Good.FOOD, party.bought)
+		Trading.bring_in(sim, B.Good.SEED, party.seed)
+		sim.copper += party.copper
+		sim.buildings[0].add(B.Good.AXE, party.axes)
 	if not party.is_out():  # They died before they could leave.
 		return
 	sim.reports.append({
@@ -521,7 +550,10 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		"fish": party.fish, "end": party.turned == Expedition.Turned.AT_THE_END and not people.is_empty(),
 		"turned": party.turned, "regard": party.regard, "day": sim.day(),
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew,
+		"traded": sim.neighbors.is_met and party.goal == Expedition.Goal.TOWN, "seed": party.seed, "food": party.bought,
 	})
+	if party.goal == Expedition.Goal.TOWN and has_explored(sim, party.goal):
+		Trading.meet(sim)
 	if party.lost.is_empty() and not people.is_empty():
 		sim.last_safe_return = sim.day()
 	sim.revision += 1

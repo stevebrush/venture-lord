@@ -11,6 +11,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -238,7 +239,7 @@ static func farm(sim: Colony, settler: Settler) -> void:
 			field.add(B.Good.SEED, -B.SEED_PER_FIELD)
 			field.making = 0
 			field.choosing_seed = false  # It's too late to ask.
-			crop.sow()
+			crop.sow(Gifts.knows(sim, Gifts.Gift.BEANS))
 		Crop.State.SOWING:
 			field.making += 1
 			if field.making >= B.SOW_TICKS:

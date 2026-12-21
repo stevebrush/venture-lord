@@ -67,6 +67,7 @@ func setup(sim: Colony) -> void:
 	forest.setup(land)
 	buildings.setup(land, models, noise)
 	people.setup(land)
+	people.settle_town(sim.map)
 	journeys.setup(sim.map, land, buildings, models.wood)
 	sea.setup(models.wood)
 	eye.setup(land)
@@ -112,6 +113,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	buildings.show_state(sim)
 	# Visitors come out of the mist only when someone is there to see them.
 	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
+	people.show_town = Sight.can_see(sim, sim.map.town)
 	people.show_state(sim, between, delta, speed)
 	journeys.show_state(sim)
 	sea.show_state(sim)

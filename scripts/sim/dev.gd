@@ -163,11 +163,10 @@ static func _return(sim: Colony) -> String:
 
 
 static func _visit(sim: Colony) -> String:
-	if Trading.trading_post(sim) == null:
-		return "Build a trading post first."
+	Trading.meet(sim)
 	if sim.neighbors.is_about():
 		return "They're on their way, or here already."
-	Trading.invite(sim, Trading.trading_post(sim))
+	Trading.invite(sim)
 	return ""
 
 

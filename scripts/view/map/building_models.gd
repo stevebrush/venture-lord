@@ -70,8 +70,6 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_cook_fire(maker, stage, goods)
 		Defs.FISHING_STAGE:
 			_fishing_stage(maker, stage, goods)
-		Defs.TRADING_POST:
-			_trading_post(maker, stage, goods)
 		Defs.WELL:
 			_well(maker, thatch, stage)
 		Defs.FIELD:
@@ -236,33 +234,6 @@ func _fishing_stage(maker: Maker, stage: int, goods: int) -> void:
 
 
 ## A counter under a canvas roof, with whatever was bought behind it.
-func _trading_post(maker: Maker, stage: int, goods: int) -> void:
-	var raised := clampf(stage / 2.0, 0.3, 1.0)
-	for x: float in [-0.72, 0.72]:
-		for z: float in [-0.62, 0.62]:
-			var high := (0.95 if z > 0.0 else 0.72) * raised
-			maker.box(Vector3(x, high / 2.0, z), Vector3(0.065, high, 0.065), TIMBER_DARK)
-	if stage < 3:
-		return
-	for i in 4:
-		maker.box(Vector3(0, 0.06 + i * 0.095, 0.60), Vector3(1.4, 0.085, 0.035), BOARDS * (0.9 + i % 2 * 0.15))
-	maker.box(Vector3(0, 0.44, 0.62), Vector3(1.62, 0.045, 0.26), CUT_WOOD * 0.75)
-	if stage < STAGES:
-		return
-	const SPANS := 6
-	for i in SPANS:
-		var ends := [lerpf(-0.86, 0.86, i / float(SPANS)), lerpf(-0.86, 0.86, (i + 1) / float(SPANS))]
-		var at := [Vector3(ends[0], 0.70, -0.82), Vector3(ends[1], 0.70, -0.82), Vector3(ends[1], 0.99, 0.80), Vector3(ends[0], 0.99, 0.80)]
-		var color := CANVAS if i % 2 == 0 else Color(0.36, 0.10, 0.065)
-		maker.quad(at, Vector3(0, 1, -0.17).normalized(), color)
-		maker.quad(at, Vector3(0, -1, 0.17).normalized(), color * 0.45)
-	for i in 3:
-		_basket(maker, Vector3(-0.45 + i * 0.42, 0.465, 0.62), 0.6)
-	for i in mini(goods, 6):
-		_basket(maker, Vector3((i % 3 - 1) * 0.42, i / 3 * 0.24, -0.25))
-
-
-## An oak curb with a windlass over it, under a little roof.
 func _well(maker: Maker, thatch: Maker, stage: int) -> void:
 	if stage < STAGES:  # The earth that comes out is heaped beside it.
 		maker.tube([[0.0, 0.30 + stage * 0.07, 0.26 + stage * 0.05], [0.05 + stage * 0.06, 0.03, 0.03]], 9, MOUND, Basis(), Vector3(0.62, 0, 0.45))

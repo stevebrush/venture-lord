@@ -42,7 +42,6 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
-const Trading := preload("res://scripts/sim/trading.gd")
 
 const SPEEDS := {0: "Pause", 1: "1×", 3: "3×", 8: "8×"}
 const TOOL_HINTS := {
@@ -252,11 +251,7 @@ func _show_news(sim: Colony) -> void:
 				bought.append("%s of seed corn" % Widgets.barrels(item["seed"]))
 			if item["food"] > 0:
 				bought.append("%s of food" % Widgets.barrels(item["food"]))
-			var line := "%s at the trading post." % Widgets.sentence(" and ".join(bought))
-			var post := Trading.trading_post(sim)
-			if post != null and sim.workers_at(post.id).is_empty():
-				line += " Send someone there to carry it in."
-			lines.append(line)
+			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
 		elif item["kind"] == "unlocked":
 			lines.append("You have seed corn. Now you can dig corn fields and plant it.")
 		elif FIELD_NEWS.has(item["kind"]):

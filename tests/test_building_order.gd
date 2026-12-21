@@ -56,7 +56,7 @@ func test_order_what_unlocks_what() -> void:
 	var sim := _fresh()
 	_lend(sim, 500)
 	_lend_corn(sim, 10)
-	var after := {Defs.FISHING_STAGE: Defs.Unlock.FISH, Defs.TRADING_POST: Defs.Unlock.TOWN}
+	var after := {Defs.FISHING_STAGE: Defs.Unlock.FISH}
 	for kind: String in after:
 		check_eq(Construction.waits_for(sim, kind), after[kind], "what a %s waits for" % kind)
 		check(_start(sim, kind) != "", "a %s was started at the landing" % kind)
@@ -71,9 +71,9 @@ func test_order_what_unlocks_what() -> void:
 		check(_start(sim, kind) != "", "a %s with only a camp" % kind)
 	_explore(sim, Expedition.Goal.LEFT)
 	check_eq(_start(sim, Defs.FISHING_STAGE), "", "a fishing stage once fish are found")
-	check(_start(sim, Defs.TRADING_POST).contains("yet"), "a trading post before the town is found")
+	check(not sim.neighbors.is_met, "they know the neighbors before the town is found")
 	_explore(sim, Expedition.Goal.TOWN)
-	check_eq(_start(sim, Defs.TRADING_POST), "", "a trading post once the town is found")
+	check(sim.neighbors.is_met, "they don't know the neighbors once the town is found")
 	check_eq(_start(sim, Defs.LUMBER_CAMP), "", "a second camp")
 	_finish_all(sim)
 
@@ -81,6 +81,7 @@ func test_order_what_unlocks_what() -> void:
 	check(_start(sim, Defs.FIELD).contains("yet"), "a field was started before any corn was bought")
 	sim.apply_command({"type": "dev_visit"})
 	_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 20)
+	sim.neighbors.gifts.clear()
 	sim.apply_command({"type": "trade", "seeds": 1, "barrels": 1, "axes": 0, "gift": false})
 	check_eq(sim.seed_bought, 1, "seed bought")
 	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.SEED, "the news after buying corn")
@@ -164,7 +165,7 @@ func test_order_no_site_waits_for_lumber() -> void:
 		_finish_all(sim)
 		_staff(sim, sim.buildings.back(), 4)
 		_lend(sim, 60 - Construction.lumber_to_spare(sim))
-		for kind: String in [Defs.STOREHOUSE, Defs.TRADING_POST]:
+		for kind: String in [Defs.STOREHOUSE, Defs.COTTAGE]:
 			check_eq(_start(sim, kind), "", "map %d: starting a %s" % [seed_value, kind])
 			var site: Building = sim.buildings.back()
 			_send(sim, site, Crews.suggest_workers(sim, site))

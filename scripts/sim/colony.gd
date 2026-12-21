@@ -20,6 +20,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
@@ -45,7 +46,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 14
+const SAVE_VERSION := 15
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -77,6 +78,8 @@ var barrels_gone_bad := 0
 var barrels_spoiled := 0  ## Bad ones that were lost, or thrown out.
 var food_bought := 0
 var seed_bought := 0
+var has_had_seed := false
+var learned: Array[int] = []  ## What the neighbors have taught the colony. See gifts.gd.
 var corn_grown := 0
 var corn_before_season := 0  ## How much of that was before this planting season.
 var last_season_corn := 0
@@ -119,6 +122,7 @@ var shores: Dictionary[Vector2i, Vector2i] = {}  ## See Water._shore_by(). Not s
 func setup(seed_value: int, place := Place.new()) -> void:
 	rng.seed = seed_value
 	map.generate(rng, place)
+	neighbors.who = place.neighbors
 
 	var landing := Construction.add_building(self, Defs.LANDING, map.landing)
 	landing.done = true
@@ -161,7 +165,7 @@ func tick() -> void:
 	tick_count += 1
 	weather.tick(rng)
 	if tick_count % B.TICKS_PER_DAY == 0:
-		map.breed_fish()
+		map.breed_fish(B.WEIR_BREEDS if Gifts.knows(self, Gifts.Gift.WEIRS) else 100)
 		neighbors.new_day(day(), weather.raining)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
@@ -297,13 +301,15 @@ func is_lost() -> bool:
 ##   {"type": "set_rations", "ration": B.Ration}
 ##   {"type": "keep_bad_food", "on": bool}  or have it thrown out every day
 ##   {"type": "explore", "goal": Expedition.Goal, "party": int, "food": int}  which of
-##       Expedition.PARTIES, and the barrels they take
+##       Expedition.PARTIES, and the barrels they take. To trade in the neighbors' town,
+##       also "copper": int and "axes": int
 ##   {"type": "choose_seed", "id": int, "extra": bool}  for a field with its harvest
 ##       in: whether to keep a barrel to plant another field with, or only its own
 ##   {"type": "eat_seed"}  once there is nothing else
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
-##       with visitors: seed corn and food for copper, axes for more food, and a
-##       gift of copper
+##       with visitors, or for a party in the neighbors' town: seed corn and food for
+##       copper, axes for more food, and a gift of copper
+##   {"type": "choose_gift", "gift": Gifts.Gift}  one of those the visitors brought
 ##   {"type": "end_visit"}  sends them home without trading
 ## Those for testing begin with "dev_" and are in dev.gd.
 func apply_command(command: Dictionary) -> String:
@@ -332,13 +338,17 @@ func apply_command(command: Dictionary) -> String:
 			Food.throw_out_bad(self)
 			return ""
 		"explore":
-			return Exploring.explore(self, command["goal"], command["party"], command["food"])
+			return Exploring.explore(
+				self, command["goal"], command["party"], command["food"], command.get("copper", 0), command.get("axes", 0)
+			)
 		"choose_seed":
 			return Farming.choose_seed(self, command["id"], command["extra"])
 		"eat_seed":
 			return Farming.eat_seed(self)
 		"trade":
 			return Trading.trade(self, command["seeds"], command["barrels"], command["axes"], command["gift"])
+		"choose_gift":
+			return Trading.choose_gift(self, command["gift"])
 		"end_visit":
 			return Trading.end_visit(self)
 	if String(command["type"]).begins_with("dev_"):
@@ -388,6 +398,8 @@ func to_dict() -> Dictionary:
 		"keeps_bad_food": keeps_bad_food,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
+		"has_had_seed": has_had_seed,
+		"learned": learned.duplicate(),
 		"corn_grown": corn_grown,
 		"corn_before_season": corn_before_season,
 		"last_season_corn": last_season_corn,
@@ -442,6 +454,10 @@ func from_dict(data: Dictionary) -> void:
 	keeps_bad_food = data["keeps_bad_food"]
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
+	has_had_seed = data["has_had_seed"]
+	learned.clear()
+	for lesson: Variant in data["learned"]:
+		learned.append(int(lesson))
 	corn_grown = int(data["corn_grown"])
 	corn_before_season = int(data["corn_before_season"])
 	last_season_corn = int(data["last_season_corn"])

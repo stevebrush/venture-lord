@@ -44,9 +44,9 @@ func open(sim: Colony, report: Dictionary) -> void:
 	_remark.visible = _remark.text != ""
 	_next.text = "The country they saw is on your map."
 	if report["goal"] == Expedition.Goal.TOWN and report["end"]:
-		_next.text = "The neighbors are %s. You can now build a trading post." % (
-			Widgets.feeling(sim.neighbors.regard)
-		)
+		_next.text = "The %s are %s." % [sim.neighbors.people()["name"], Widgets.feeling(sim.neighbors.regard)]
+		if not report["traded"]:
+			_next.text += " They know where you are now, and some of them will come to trade. You can send people to their town to trade, too."
 	elif report["fish"] > 0:
 		_next.text = "You can now build fishing stages there. Look for ripples in the water."
 	visible = true
@@ -70,8 +70,21 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 			said.append("They turned back when half their food was gone, with more ahead of them.")
 		Expedition.Turned.HURT:
 			said.append("They turned for home at once.")
-	if goal == Expedition.Goal.TOWN and report["end"]:
-		said.append("The smoke came from a native town. A man called %s came out to meet them." % sim.neighbors.trader)
+	if report["traded"]:
+		var carried: Array[String] = []
+		if report["seed"] > 0:
+			carried.append("%s of seed corn" % Widgets.barrels(report["seed"]))
+		if report["food"] > 0:
+			carried.append("%s of food" % Widgets.barrels(report["food"]))
+		if report["end"]:
+			said.append("They carried home %s." % " and ".join(carried) if not carried.is_empty() else "They brought nothing home from the town.")
+		else:
+			said.append("They never reached the town.")
+		if report["regard"] < 0:
+			said.append("%d armed strangers put the whole town on edge, and it will be remembered." % went)
+	elif goal == Expedition.Goal.TOWN and report["end"]:
+		var people := sim.neighbors.people()
+		said.append("The smoke came from a town of the %s. Their weroance, %s, received them." % [people["name"], people["leader"]])
 		if report["regard"] < 0:
 			said.append("%d armed strangers put the whole town on edge, and it will be remembered." % went)
 		elif report["regard"] > 0:
@@ -94,6 +107,8 @@ func _remark_on(goal: Expedition.Goal, report: Dictionary) -> String:
 	var lost: int = report["lost"].size()
 	if report["back"] == 0:
 		return "Captain Hale: “I'd not send so few again, sir.”"
+	if report["traded"] and lost == 0 and report["regard"] >= 0:
+		return ""
 	if goal == Expedition.Goal.TOWN and report["end"]:
 		if report["regard"] < 0:
 			return "Captain Hale: “You don't call on a neighbor with an army at your back, sir. Fewer men would have got a warmer welcome.”"
