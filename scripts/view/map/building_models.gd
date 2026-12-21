@@ -18,6 +18,7 @@ const THATCH := Color(0.47, 0.35, 0.165)
 const CUT_WOOD := Color(0.62, 0.44, 0.235)
 const CANVAS := Color(0.56, 0.49, 0.37)
 const BAND := Color(0.075, 0.07, 0.065)
+const BELL := Color(0.15, 0.10, 0.04)  ## Bronze.
 const IRON := Color(0.13, 0.13, 0.135)
 const STONE := Color(0.30, 0.285, 0.26)
 const EARTH := Color(0.20, 0.140, 0.080)
@@ -63,17 +64,11 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				for i in 4:
 					barrel(maker, Vector3(stack * 0.92 - 1.20 + (1 if i == 3 else i) * 0.28, 0.30 if i == 3 else 0.0, size.y / 2.0 - 0.02))
 		Defs.CHAPEL:
-			_house(maker, thatch, size, 0.72, 1.62, BOARDS, stage, true)
-			if stage == STAGES:  # A bell in a frame on the ridge, and a cross on the gable.
-				var half := size / 2.0 - Vector2(INSET, INSET)
-				var bell := Vector3(half.x * 0.62, 1.62, 0.0)
-				for side: float in [-1.0, 1.0]:
-					maker.box(bell + Vector3(0, 0.2, side * 0.11), Vector3(0.05, 0.4, 0.05), TIMBER_DARK)
-				maker.box(bell + Vector3(0, 0.42, 0), Vector3(0.08, 0.05, 0.3), TIMBER_DARK)
-				maker.box(bell + Vector3(0, 0.27, 0), Vector3(0.11, 0.13, 0.11), Color(0.42, 0.33, 0.18))
-				var gable := Vector3(-half.x - 0.03, 1.62, 0.0)
-				maker.box(gable + Vector3(0, 0.22, 0), Vector3(0.05, 0.44, 0.05), TIMBER_DARK)
-				maker.box(gable + Vector3(0, 0.3, 0), Vector3(0.05, 0.05, 0.24), TIMBER_DARK)
+			_house(maker, thatch, size, 0.72, 1.62, BOARDS, stage, true, -1.0)
+			if stage >= 4:
+				_chapel_windows(maker, size / 2.0 - Vector2(INSET, INSET), 0.72)
+			if stage == STAGES:
+				_bells(maker, Vector3(-(size.x / 2.0 - INSET) + 0.12, 1.62, 0.0))
 		Defs.BUNKHOUSE:
 			_house(maker, thatch, size, 0.62, 1.34, DAUB, stage, false)
 			if stage == STAGES:  # A fire at each end.
@@ -312,8 +307,33 @@ func _basket(maker: Maker, at: Vector3, size := 1.0) -> void:
 	maker.tube([[0.18 * size, 0.12 * size, 0.12 * size], [0.235 * size, 0.05 * size, 0.05 * size]], 8, CORN, Basis(), at)
 
 
+## Broad windows down each side of the chapel, with their shutters standing open.
+func _chapel_windows(maker: Maker, half: Vector2, eave: float) -> void:
+	const PANES := 3
+	for side: float in [-1.0, 1.0]:
+		var out := side * (half.y + 0.035)
+		for i in PANES:
+			var x := lerpf(-half.x, half.x, (i + 0.5) / PANES)
+			maker.box(Vector3(x, eave * 0.56, out), Vector3(0.30, 0.19, 0.02), Color(0.03, 0.025, 0.02))
+			maker.box(Vector3(x, eave * 0.56 + 0.11, out), Vector3(0.36, 0.035, 0.035), TIMBER)
+			for leaf: float in [-1.0, 1.0]:
+				maker.box(Vector3(x + leaf * 0.235, eave * 0.56, out + side * 0.01), Vector3(0.15, 0.19, 0.02), BOARDS * 1.45)
+
+
+## Two bells hung side by side in a frame on the ridge, at the west end.
+func _bells(maker: Maker, at: Vector3) -> void:
+	for side: float in [-1.0, 1.0]:
+		maker.box(at + Vector3(0, 0.22, side * 0.2), Vector3(0.05, 0.44, 0.05), TIMBER_DARK)
+		maker.box(at + Vector3(0, 0.26, side * 0.1), Vector3(0.11, 0.12, 0.11), BELL)
+	maker.box(at + Vector3(0, 0.45, 0), Vector3(0.09, 0.05, 0.5), TIMBER_DARK)
+	# A little roof over them.
+	for side: float in [-1.0, 1.0]:
+		maker.box(at + Vector3(0, 0.52, side * 0.13), Vector3(0.16, 0.025, 0.3), BOARDS * 0.85, Basis(Vector3.RIGHT, side * 0.5))
+
+
+## `front` is 1 for the big door at the east end, or -1 for the west, as a church has it.
 func _house(
-	maker: Maker, thatch: Maker, size: Vector2, eave: float, ridge: float, wall: Color, stage: int, boards: bool
+	maker: Maker, thatch: Maker, size: Vector2, eave: float, ridge: float, wall: Color, stage: int, boards: bool, front := 1.0
 ) -> void:
 	var half := size / 2.0 - Vector2(INSET, INSET)
 	if stage == 0:
@@ -340,7 +360,7 @@ func _house(
 	maker.box(Vector3(0, ridge, 0), Vector3(half.x * 2.0, 0.07, 0.07), TIMBER)
 	if stage < 4:
 		return
-	_walls(maker, half, eave, ridge, wall, boards)
+	_walls(maker, half, eave, ridge, wall, boards, front)
 	if stage < STAGES:
 		return
 	_roof(thatch, half, eave, ridge)
@@ -349,7 +369,7 @@ func _house(
 		maker.box(Vector3(-half.x * 0.45, ridge + 0.27, 0.0), Vector3(0.14, 0.02, 0.14), BAND)
 
 
-func _walls(maker: Maker, half: Vector2, eave: float, ridge: float, wall: Color, boards: bool) -> void:
+func _walls(maker: Maker, half: Vector2, eave: float, ridge: float, wall: Color, boards: bool, front := 1.0) -> void:
 	const BOARD := 0.092
 	var rows := ceili(ridge / BOARD) if boards else 1
 	for row in rows:
@@ -383,14 +403,14 @@ func _walls(maker: Maker, half: Vector2, eave: float, ridge: float, wall: Color,
 	# A big door in the front gable, and a small one round the back.
 	var tall := eave * (0.92 if boards else 0.80)
 	var wide := 0.50 if boards else 0.27
-	for side: float in [1.0, -1.0]:
+	for side: float in [front, -front]:
 		var x := side * (half.x + 0.03)
-		maker.box(Vector3(x, tall / 2.0, 0), Vector3(0.03, tall, wide), Color(0.022, 0.016, 0.012) if side > 0.0 else TIMBER_DARK)
+		maker.box(Vector3(x, tall / 2.0, 0), Vector3(0.03, tall, wide), Color(0.022, 0.016, 0.012) if side == front else TIMBER_DARK)
 		for jamb: float in [-1.0, 1.0]:
 			maker.box(Vector3(x + side * 0.012, tall / 2.0, jamb * wide / 2.0), Vector3(0.05, tall, 0.05), TIMBER)
 		maker.box(Vector3(x + side * 0.012, tall, 0), Vector3(0.055, 0.055, wide + 0.1), TIMBER)
 	if boards:  # One leaf of the door stands open.
-		maker.box(Vector3(half.x + 0.17, tall / 2.0, wide / 2.0 + 0.07), Vector3(0.27, tall * 0.96, 0.03), BOARDS * 0.9, Basis(Vector3.UP, -0.5))
+		maker.box(Vector3(front * (half.x + 0.17), tall / 2.0, wide / 2.0 + 0.07), Vector3(0.27, tall * 0.96, 0.03), BOARDS * 0.9, Basis(Vector3.UP, -0.5 * front))
 
 
 func _gable_board(

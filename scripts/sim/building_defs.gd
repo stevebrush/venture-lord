@@ -154,14 +154,15 @@ const DEFS := {
 		"covered": true,
 		"homes": 30,
 	},
-	# The first was a sail hung from trees. Then one "like a barn", rebuilt in 1608 at
-	# 60 feet by 24. See worship.gd.
+	# The "pretty chapel" of 1608, which Strachey saw in 1610: 64 feet by 24 as dug up,
+	# with cedar pews, broad windows that shut, and two bells at the west end. See
+	# worship.gd.
 	CHAPEL: {
 		"name": "Chapel",
-		"size": Vector2i(4, 2),
-		"timber": 30,
-		"work": 120 * B.TICKS_PER_DAY,
-		"workers": 10,
+		"size": Vector2i(5, 2),
+		"timber": 40,
+		"work": 160 * B.TICKS_PER_DAY,
+		"workers": 12,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [],

@@ -207,7 +207,7 @@ static func purpose(kind: String) -> String:
 		Defs.BUNKHOUSE:
 			return "A roof over %d men, packed close. Sickness goes round in one." % def["homes"]
 		Defs.CHAPEL:
-			return "Grief and sickness are easier to bear near it, and more so while the chaplain serves it. Then the Sabbath can be kept."
+			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so while the chaplain serves it, and the Sabbath can be kept."
 	return ""
 
 
