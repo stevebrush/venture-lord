@@ -38,6 +38,9 @@ var start := Vector2i.ZERO  ## The cell just inland of it, where people set out 
 var hollows: Dictionary[Vector2i, bool] = {}
 ## Rich black soil under big oaks, the best there is for corn.
 var dark: Dictionary[Vector2i, bool] = {}
+## The neighbors' town: its middle, which is open ground, and what each house covers.
+var town := Vector2i(-1, -1)
+var houses: Array[Rect2i] = []
 var explored := PackedByteArray()  ## 1 for each cell that anyone has ever seen.
 var explored_count := 0  ## Goes up as more is, so a view can tell when to look again.
 var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
@@ -96,6 +99,11 @@ func explore(cell: Vector2i, reach: int) -> void:
 			if explored[at] == 0:
 				explored[at] = 1
 				explored_count += 1
+
+
+## Whether a cell is in the clearing the neighbors' town stands in.
+func in_town(cell: Vector2i) -> bool:
+	return town.x >= 0 and (cell - town).length_squared() <= B.TOWN_SIZE * B.TOWN_SIZE
 
 
 ## How good the ground is for corn, as a percentage.
@@ -347,6 +355,9 @@ func to_dict() -> Dictionary:
 		"landing": [landing.x, landing.y],
 		"seaward": [seaward.x, seaward.y],
 		"start": [start.x, start.y],
+		"town": [town.x, town.y],
+		"houses": houses.map(func(each: Rect2i) -> Array:
+			return [each.position.x, each.position.y, each.size.x, each.size.y]),
 	}
 
 
@@ -367,6 +378,10 @@ func from_dict(data: Dictionary) -> void:
 	landing = Vector2i(int(data["landing"][0]), int(data["landing"][1]))
 	seaward = Vector2i(int(data["seaward"][0]), int(data["seaward"][1]))
 	start = Vector2i(int(data["start"][0]), int(data["start"][1]))
+	town = Vector2i(int(data["town"][0]), int(data["town"][1]))
+	houses.clear()
+	for each: Array in data["houses"]:
+		houses.append(Rect2i(int(each[0]), int(each[1]), int(each[2]), int(each[3])))
 	rebuild_paths()
 
 

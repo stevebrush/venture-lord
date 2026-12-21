@@ -28,10 +28,6 @@ static func house_people(sim: Colony) -> void:
 		else:
 			settler.home = 0
 			without.append(settler)
-	for party in sim.parties:  # Their beds are kept for them.
-		for settler in party.members:
-			if room.has(settler.home):
-				room[settler.home] -= 1
 	without.sort_custom(func(a: Settler, b: Settler) -> bool:
 		return a.morale < b.morale or (a.morale == b.morale and a.id < b.id)
 	)

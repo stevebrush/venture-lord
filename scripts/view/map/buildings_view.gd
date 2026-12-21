@@ -122,7 +122,7 @@ func _raise(building: Building) -> Drawn:
 	if building.kind == Defs.LANDING:  # Beside the tent, clear of the barrels.
 		made.lumber.position = Vector3(-0.55, 0, size.y / 2.0 + 0.45)
 	if building.kind == Defs.COOK_FIRE:
-		made.fire = _fire()
+		made.fire = fire()
 		made.root.add_child(made.fire)
 	if building.is_field():
 		for cell in WorldMap.cells_in(building.rect()):
@@ -199,8 +199,8 @@ func _pile(good: int, count: int) -> ArrayMesh:
 
 
 ## Flames, and smoke drifting off them.
-func _fire() -> Node3D:
-	var fire := Node3D.new()
+func fire() -> Node3D:
+	var made := Node3D.new()
 	var flame := MeshInstance3D.new()
 	var card := QuadMesh.new()
 	card.size = Vector2(0.46, 0.50)
@@ -211,7 +211,7 @@ func _fire() -> Node3D:
 	hot.shader = preload("res://scripts/view/map/flame.gdshader")
 	hot.set_shader_parameter("noise", _noise)
 	flame.material_override = hot
-	fire.add_child(flame)
+	made.add_child(flame)
 	var smoke := CPUParticles3D.new()
 	var puff := QuadMesh.new()
 	puff.size = Vector2(0.42, 0.42)
@@ -220,12 +220,13 @@ func _fire() -> Node3D:
 	haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	haze.vertex_color_use_as_albedo = true
 	haze.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	haze.albedo_texture = _soft_spot()
+	haze.albedo_texture = soft_spot()
 	puff.material = haze
 	smoke.mesh = puff
 	smoke.position.y = 0.6
 	smoke.amount = 14
 	smoke.lifetime = 4.5
+	smoke.preprocess = 4.5  # Puffs that haven't begun to rise are black.
 	smoke.direction = Vector3(0.35, 1.0, 0.1)
 	smoke.spread = 9.0
 	smoke.gravity = Vector3.ZERO
@@ -240,11 +241,11 @@ func _fire() -> Node3D:
 	fading.set_color(0, Color(0.55, 0.55, 0.55, 0.34))
 	fading.set_color(1, Color(0.75, 0.76, 0.78, 0.0))
 	smoke.color_ramp = fading
-	fire.add_child(smoke)
-	return fire
+	made.add_child(smoke)
+	return made
 
 
-func _soft_spot() -> GradientTexture2D:
+func soft_spot() -> GradientTexture2D:
 	var spot := GradientTexture2D.new()
 	spot.width = 32
 	spot.height = 32

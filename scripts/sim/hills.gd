@@ -3,7 +3,7 @@ extends RefCounted
 ## cell is level, a slope, or a bluff too steep to walk on.
 ##
 ## The coast is low. Inland the ground rises in rounded hills, with bluffs here and
-## there. Marshes, hollows and dark earth lie level. No bluff cuts off any land.
+## there. Marshes, hollows, dark earth and the neighbors' town lie level. No bluff cuts off any land.
 
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -87,7 +87,7 @@ func _find_level_patches() -> void:
 
 
 func _lies_level(cell: Vector2i) -> bool:
-	return _map.terrain_at(cell) != WorldMap.Terrain.GRASS or _map.hollows.has(cell) or _map.dark.has(cell)
+	return _map.terrain_at(cell) != WorldMap.Terrain.GRASS or _map.hollows.has(cell) or _map.dark.has(cell) or _map.in_town(cell)
 
 
 ## The sea and the beach, and the marsh just behind them.

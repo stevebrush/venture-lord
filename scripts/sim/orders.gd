@@ -40,7 +40,7 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.STOREHOUSE:
 			return Vector2i(_count(sim, Defs.STOREHOUSE), 1)
 		Order.COUNTRY:
-			return Vector2i(int(Exploring.has_been(sim, Expedition.Goal.TOWN)), 1)
+			return Vector2i(int(Exploring.has_explored(sim, Expedition.Goal.TOWN)), 1)
 		Order.FISHERY:
 			return Vector2i(_count(sim, Defs.FISHING_STAGE), 1)
 		Order.HOUSES:

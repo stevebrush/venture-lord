@@ -1,19 +1,29 @@
 extends RefCounted
-## Sending parties out to explore, and what they come back with. While they are gone
-## they aren't in the colony's `settlers`.
+## Parties sent out to explore. They gather at the landing place, walk to where they are
+## going and back by the same way, and see the country as they go. They stop together to
+## eat what they took with them, and turn back while there is still enough to get home.
+##
+## They stay in the colony's `settlers` all the while, with a `site` of less than 0. On
+## the march, a settler's `to_id` is the next cell of the party's leg they are to walk to.
 
 const B := preload("res://scripts/sim/balance.gd")
-const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
-const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const ALONG_SHORE := 6  ## Cells between the places a party makes for on its way along one.
+const LOOKS_EVERY := 8  ## Ticks between looking out to sea for fish.
+const FALL_IN := 14  ## How far along a leg people may start from.
+const FAR_ENOUGH := 100000  ## Ticks, for a party that is hurried home.
+
+
+# --- What there is to explore ------------------------------------------------
 
 
 static func party_to(sim: Colony, goal: Expedition.Goal) -> Expedition:
@@ -23,215 +33,513 @@ static func party_to(sim: Colony, goal: Expedition.Goal) -> Expedition:
 	return null
 
 
-## Whether there is nothing more to find that way. A small party may not see all
-## of the shore.
-static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
-	if Expedition.is_shore(goal):
-		return _unseen_fish(sim, goal).is_empty()
-	return has_been(sim, goal)
+static func party_of(sim: Colony, settler: Settler) -> Expedition:
+	return party_to(sim, (Expedition.FIRST_SITE - settler.site) as Expedition.Goal) if settler.site < 0 else null
 
 
+## Whether any party has been that way and come back, however far it got.
 static func has_been(sim: Colony, goal: Expedition.Goal) -> bool:
 	return sim.reports.any(func(report: Dictionary) -> bool: return report["goal"] == goal)
 
 
-## Fishing spots that way that nobody has seen yet, the nearest first.
-static func _unseen_fish(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
-	var unseen: Array[Vector2i] = []
-	for spot in sim.map.fish:
-		if sim.map.is_left(spot) == (goal == Expedition.Goal.LEFT):
-			if not sim.map.known_fish.has(spot):
-				unseen.append(spot)
-	unseen.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		return WorldMap.distance(a, sim.map.landing) < WorldMap.distance(b, sim.map.landing)
-	)
-	return unseen
+## Whether there is nothing more to find that way: the end of the shore, the town, or
+## most of the country has been seen.
+static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
+	if goal == Expedition.Goal.INLAND:
+		return sim.map.explored_count * 100 >= B.MOSTLY_EXPLORED * WorldMap.SIZE * WorldMap.SIZE
+	return sim.reports.any(func(report: Dictionary) -> bool: return report["goal"] == goal and report["end"])
 
 
-## Why these parties can't all set out together, or "" if they can. Each has a
-## "goal" and its "people".
-static func embark_problem(sim: Colony, groups: Array[Dictionary]) -> String:
-	if groups.is_empty():
-		return "Nobody has been chosen to go."
-	var food := 0
-	var going: Dictionary[int, bool] = {}
-	var goals: Dictionary[int, bool] = {}
-	for group in groups:
-		var people: Array[int] = group["people"]
-		var problem := explore_problem(sim, group["goal"], people)
-		if problem != "":
-			return problem
-		for id in people:
-			if going.has(id):
-				return "Nobody can go two ways at once."
-			going[id] = true
-		if goals.has(group["goal"]):
-			return "Only one party can go each way."
-		goals[group["goal"]] = true
-		food += Expedition.food_for(group["goal"], people.size())
-	return "" if food <= _food_to_pack(sim) else "There isn't enough food for them all to take."
+## The whole way out to where a party would go, if it had the food. Empty if there is
+## nowhere to go.
+static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
+	var from := Tasks.gathering_cell(sim)
+	match goal:
+		Expedition.Goal.TOWN:
+			return sim.map.find_path(from, sim.map.town)
+		Expedition.Goal.INLAND:
+			var to := _least_known(sim, from)
+			var way: Array[Vector2i] = []
+			return way if to == Colony.NOWHERE else sim.map.find_path(from, to)
+	return _way_along_shore(sim, from, goal)
 
 
-## Why these people can't be sent to explore, or "" if they can.
-static func explore_problem(sim: Colony, goal: Expedition.Goal, people: Array[int]) -> String:
-	if has_explored(sim, goal):
-		return "That way has been explored already."
-	if party_to(sim, goal) != null:
-		return "A party has already gone that way."
-	var stand_in := Building.new()
-	stand_in.kind = Defs.PARTY
-	var problem := Crews.workers_problem(sim, stand_in, people)
-	if problem == "" and _food_to_pack(sim) < Expedition.food_for(goal, people.size()):
-		problem = "There isn't enough food for them to take."
-	return problem
+static func _way_along_shore(sim: Colony, from: Vector2i, goal: Expedition.Goal) -> Array[Vector2i]:
+	var map := sim.map
+	var way := map.leftward() * (1 if goal == Expedition.Goal.LEFT else -1)
+	var route: Array[Vector2i] = []
+	var at := from
+	for far in range(ALONG_SHORE, WorldMap.SIZE, ALONG_SHORE):
+		var spot := map.landing + way * far
+		if not map.in_bounds(spot):
+			break
+		spot = map.water_out_from(spot) + map.inland()
+		if not map.in_bounds(spot):  # The land has ended.
+			break
+		for i in ALONG_SHORE:
+			if map.is_walkable(spot) and map.reachable(from, spot):
+				break
+			spot += map.inland()
+		if not map.is_walkable(spot) or not map.reachable(from, spot) or spot == at:
+			continue
+		route.append_array(map.find_path(at, spot))
+		at = spot
+	return route
+
+
+## Somewhere to walk to with as much as possible round it that nobody has seen. Nearer
+## places come first where there is little in it.
+static func _least_known(sim: Colony, from: Vector2i) -> Vector2i:
+	var best := Colony.NOWHERE
+	var best_score := 0
+	for y in range(6, WorldMap.SIZE, 8):
+		for x in range(6, WorldMap.SIZE, 8):
+			var cell := Vector2i(x, y)
+			var gap := int(WorldMap.distance(from, cell))
+			if gap < B.INLAND_TRIP.x or gap > B.INLAND_TRIP.y or not sim.map.reachable(from, cell):
+				continue
+			var score := 0
+			for part in range(1, 5):  # All of the way there counts, not only the end.
+				var middle := from + (cell - from) * part / 4
+				for beside in WorldMap.cells_in(Rect2i(-1, -1, 3, 3)):
+					var spot := middle + beside * 6
+					if sim.map.in_bounds(spot) and not sim.map.is_water(spot):
+						score += 6 * int(not sim.map.is_explored(spot))
+			score -= gap / 4
+			if score > best_score:
+				best = cell
+				best_score = score
+	return best
+
+
+# --- Getting ready -----------------------------------------------------------
+
+
+## The people who would go: idle, with no trade that is wanted at home, and the most
+## cheerful and best fed of those.
+static func pick(sim: Colony, kind: int) -> Array[int]:
+	var order := []
+	for settler in sim.settlers:
+		if settler.is_idle() and not settler.is_starving():
+			order.append([int(settler.skill != B.Skill.NONE), -settler.morale, settler.burned, settler.id])
+	order.sort()
+	var ids: Array[int] = []
+	for entry: Array in order.slice(0, Expedition.PARTIES[kind]["people"]):
+		ids.append(entry[3])
+	return ids
+
+
+## Days of walking along a route, one way.
+static func days_along(sim: Colony, route: Array[Vector2i]) -> float:
+	var effort := 0.0
+	var at := route[0] if not route.is_empty() else Vector2i.ZERO
+	for cell in route:
+		effort += sim.map.move_cost(cell) * Vector2(cell - at).length()
+		at = cell
+	return effort / B.WALK_SPEED / B.TICKS_PER_DAY
+
+
+## How many days these people could walk before turning back, if they took this many
+## barrels.
+static func days_out(sim: Colony, people: Array[int], barrels: int) -> float:
+	var food := barrels * B.BARREL - _hunger_of(sim, people)
+	var daily := maxi(1, people.size()) * B.TOIL * B.TICKS_PER_DAY
+	return maxf(0.0, float(food) / daily - _days_kept_back()) / 2.0
+
+
+## Barrels for these people to walk this many days out, and back.
+static func food_for(sim: Colony, people: Array[int], days: float) -> int:
+	var walking := (days * 2.0 + _days_kept_back()) * people.size() * B.TOIL * B.TICKS_PER_DAY
+	return ceili((walking + _hunger_of(sim, people)) / B.BARREL)
+
+
+static func _days_kept_back() -> float:
+	return B.KEEP_BACK / float(B.TICKS_PER_DAY)
+
+
+## What it would take to feed these people now.
+static func _hunger_of(sim: Colony, people: Array[int]) -> int:
+	var total := 0
+	for settler in sim.settlers:
+		if people.has(settler.id):
+			total += mini(settler.hunger, settler.burned)
+	return total
 
 
 ## Provisions in store that nobody is on their way to fetch.
-static func _food_to_pack(sim: Colony) -> int:
+static func food_to_pack(sim: Colony) -> int:
 	var claims := Claims.of(sim)
 	var total := 0
 	for store in sim.buildings:
 		if store.is_food_store():
-			total += store.amount(B.Good.FOOD)
-			total -= claims.stock.get(Vector2i(store.id, B.Good.FOOD), 0)
+			for good in B.FRESH:
+				total += store.amount(good) - int(claims.stock.get(Vector2i(store.id, good), 0))
 	return total
 
 
-static func explore(sim: Colony, groups: Array[Dictionary]) -> String:
-	var problem := embark_problem(sim, groups)
+## Why this party can't be sent, or "" if it can.
+static func explore_problem(sim: Colony, goal: Expedition.Goal, kind: int, food: int) -> String:
+	if has_explored(sim, goal):
+		return "That way has been explored already."
+	if party_to(sim, goal) != null:
+		return "A party has already gone that way."
+	var people := pick(sim, kind)
+	var wanted: int = Expedition.PARTIES[kind]["people"]
+	if people.size() < wanted:
+		return "Only %d %s fit to go and idle, and this takes %d." % [
+			people.size(), "person is" if people.size() == 1 else "people are", wanted
+		]
+	if food > food_to_pack(sim):
+		return "There isn't that much food in store."
+	if days_out(sim, people, food) < 1.0:
+		return "That isn't enough food to get anywhere."
+	return ""
+
+
+static func explore(sim: Colony, goal: Expedition.Goal, kind: int, food: int) -> String:
+	var problem := explore_problem(sim, goal, kind, food)
 	if problem != "":
 		return problem
-	for group in groups:
-		_send_party_out(sim, group["goal"], group["people"])
+	var party := Expedition.new()
+	party.goal = goal
+	party.kind = kind
+	party.members = pick(sim, kind)
+	party.went = party.members.size()
+	party.packed = food * B.BARREL
+	party.knew = sim.map.explored_count
+	_pack(sim, food)
+	sim.parties.append(party)
+	for settler in _people(sim, party):
+		Crews.send_home(settler)
+		settler.site = party.site()
 	sim.revision += 1
 	return ""
 
 
-## Food is packed at once, and the party sets out on foot.
-static func _send_party_out(sim: Colony, goal: Expedition.Goal, people: Array[int]) -> void:
-	var party := Expedition.new()
-	party.goal = goal
-	party.began = sim.tick_count
-	party.exit = _way_out(sim, goal)
-	party.food = Expedition.food_for(goal, people.size())
+static func _pack(sim: Colony, food: int) -> void:
 	var claims := Claims.of(sim)
-	var wanted := party.food
-	for store in sim.buildings:
-		if not store.is_food_store():
-			continue
-		var claimed: int = claims.stock.get(Vector2i(store.id, B.Good.FOOD), 0)
-		var taken := clampi(store.amount(B.Good.FOOD) - claimed, 0, wanted)
-		if taken > 0:
-			store.add(B.Good.FOOD, -taken)
-			wanted -= taken
-	sim.parties.append(party)
-	for settler in sim.settlers:
-		if people.has(settler.id):
-			Crews.send_home(settler)
-			settler.site = party.site()
+	for good in B.FRESH:
+		for store in sim.buildings:
+			if store.is_food_store():
+				var there := store.amount(good) - int(claims.stock.get(Vector2i(store.id, good), 0))
+				var taken := clampi(there, 0, food)
+				store.add(good, -taken)
+				food -= taken
 
 
-## Where a party goes out of sight: into the woods, or far along the shore.
-static func _way_out(sim: Colony, goal: Expedition.Goal) -> Vector2i:
-	var from := Tasks.gathering_cell(sim)
-	for attempt in 80:
-		var to := from + sim.map.inland() * sim.rng.randi_range(B.COMES_FROM.x, B.COMES_FROM.y)
-		to -= sim.map.leftward() * sim.rng.randi_range(-10, 10)
-		if Expedition.is_shore(goal):
-			var far := B.SHORE_WALK + sim.rng.randi_range(-4, 4) - attempt / 10
-			to = sim.map.landing + sim.map.leftward() * (far if goal == Expedition.Goal.LEFT else -far)
-			to = sim.map.water_out_from(to) + sim.map.inland() * sim.rng.randi_range(2, 5)
-		if sim.map.is_walkable(to) and sim.map.reachable(from, to):
-			return to
-	return from
+# --- On the way --------------------------------------------------------------
 
 
-## A party leaves once everyone in it has got there, and then it is only time.
+static func _people(sim: Colony, party: Expedition) -> Array[Settler]:
+	var found: Array[Settler] = []
+	for id in party.members:
+		var settler := sim.settler_by_id(id)
+		if settler != null:
+			found.append(settler)
+	return found
+
+
 static func update_parties(sim: Colony) -> void:
 	for party: Expedition in sim.parties.duplicate():
-		if party.is_gone():
-			party.ticks_left -= 1
-			if party.ticks_left <= 0:
-				bring_back(sim, party)
-			continue
-		var group := sim.settlers.filter(func(each: Settler) -> bool: return each.site == party.site())
-		if group.is_empty():  # They all died on the way out.
-			sim.buildings[0].add(B.Good.FOOD, party.food)
-			sim.parties.erase(party)
-		elif group.all(func(each: Settler) -> bool:
-			return each.task == Settler.Task.LEAVE and each.path.is_empty()
-		):
-			set_out(sim, party, group)
+		_update(sim, party)
 
 
-static func set_out(sim: Colony, party: Expedition, group: Array[Settler]) -> void:
-	party.went = group.size()
-	var due := party.began + Expedition.days(party.goal) * B.TICKS_PER_DAY
-	party.ticks_left = maxi(B.LEAST_AWAY, due - sim.tick_count)
-	for settler in group:
-		settler.clear_task()
-		if settler.tool != B.Good.NONE:  # They left it behind.
-			sim.buildings[0].add(settler.tool, 1)
-			settler.tool = B.Good.NONE
-		party.members.append(settler)
-		sim.settlers.erase(settler)
+static func _update(sim: Colony, party: Expedition) -> void:
+	var people := _people(sim, party)
+	if people.is_empty():
+		_finish(sim, party, people)
+		return
+	if party.phase == Expedition.Phase.MUSTER:
+		if people.all(func(each: Settler) -> bool: return each.task == Settler.Task.MARCH and each.path.is_empty()):
+			_set_out(sim, party, people)
+		return
+	party.ticks += 1
+	if party.ticks % LOOKS_EVERY == 0:
+		_look_for_fish(sim, party, people[0])
+	if party.ticks % B.TICKS_PER_DAY == 0 and party.lost.is_empty():
+		var spirits := 0
+		for settler in people:
+			spirits += settler.morale
+		var risk := Expedition.danger(party.goal, people.size(), sim.neighbors.regard, spirits / people.size())
+		if sim.rng.randi_range(1, 1000) <= risk:
+			_come_to_grief(sim, party, people)
+			return
+	if party.is_stopped:
+		_rest(sim, party, people)
+	elif _is_mealtime(party, people):
+		party.is_stopped = true  # They sit down where they are.
+		party.stop = B.CAMP_TICKS
+		_light_fire(people, people[people.size() / 2].cell())
+	elif party.phase == Expedition.Phase.OUT and _must_turn(sim, party):
+		_turn(sim, party, people, Expedition.Turned.FOR_FOOD, B.TURN_TICKS)
+	else:
+		_march(sim, party, people)
+
+
+## Joins the rest of a party where it is to leave from.
+static func muster(sim: Colony, settler: Settler) -> void:
+	var party := party_of(sim, settler)
+	settler.clear_task()
+	settler.task = Settler.Task.MARCH
+	if party.is_out():
+		return
+	var spots := Tasks.cells_around(sim, Rect2i(Tasks.gathering_cell(sim), Vector2i.ONE), party.members.size())
+	settler.path = sim.map.find_path(settler.cell(), spots[party.members.find(settler.id) % spots.size()])
+
+
+static func _set_out(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
+	party.phase = Expedition.Phase.OUT
+	party.route = way_to(sim, party.goal)
+	party.leg = party.route.duplicate()
+	party.owed = _hunger_of(sim, party.members)
+	for settler in people:
+		settler.to_id = 0
 	sim.revision += 1
 
 
-static func bring_back(sim: Colony, party: Expedition) -> void:
-	sim.parties.erase(party)
-	var spirits := party.morale()
-	var lost: Array[String] = []
-	var taken: Array[Settler] = []
-	if sim.rng.randi_range(1, 100) <= Expedition.danger(party.goal, party.went, sim.neighbors.regard, spirits):
-		for i in sim.rng.randi_range(1, maxi(1, party.went / B.MOST_LOST)):
-			var unlucky: Settler = party.members.pop_at(sim.rng.randi_range(0, party.members.size() - 1))
-			lost.append(unlucky.name)
-			taken.append(unlucky)
-			sim.dead.append({"name": unlucky.name, "day": sim.day(), "of": "exploring"})
-	var at := party.exit
-	if not sim.map.is_walkable(at):
-		at = Tasks.cells_around(sim, Rect2i(at, Vector2i.ONE), 1)[0]
-	for settler in party.members:
-		settler.pos = Vector2(at)
-		settler.site = 0
-		sim.settlers.append(settler)
-	sim.settlers.sort_custom(func(a: Settler, b: Settler) -> bool: return a.id < b.id)
-	for settler in taken:
-		Health.mourn(sim, settler)
+## Whoever leads goes a cell at a time, and the rest follow a few abreast.
+static func _march(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
+	var leader := people[0]
+	var is_last := party.front >= party.leg.size() - 1
+	if is_last and leader.path.is_empty() and (leader.to_id > party.front or party.leg.is_empty()):
+		_arrive(sim, party, people)
+		return
+	if not is_last and leader.to_id > party.front and leader.path.size() < 2:
+		party.front += 1
+	for i in people.size():
+		var settler := people[i]
+		settler.task = Settler.Task.MARCH
+		if settler.to_id == 0 and settler.path.is_empty():  # They fall in where it comes closest.
+			settler.to_id = _closest_in(party, settler.cell())
+		while settler.to_id <= party.front - i / B.ABREAST and settler.path.size() < 2:
+			var next := _place_in_line(sim, party, settler.to_id, i % B.ABREAST)
+			var last := settler.path[-1] if not settler.path.is_empty() else settler.cell()
+			if _is_a_step(sim, last, next):
+				settler.path.append(next)
+			else:
+				settler.path.append_array(sim.map.find_path(last, next))
+			settler.to_id += 1
 
-	var report := {"goal": party.goal, "went": party.went, "lost": lost, "fish": 0, "more": false, "regard": 0, "day": sim.day()}
+
+## Whether someone can go straight from one cell to another.
+static func _is_a_step(sim: Colony, from: Vector2i, to: Vector2i) -> bool:
+	var way := to - from
+	if maxi(absi(way.x), absi(way.y)) > 1:
+		return false
+	return sim.map.is_walkable(from + Vector2i(way.x, 0)) and sim.map.is_walkable(from + Vector2i(0, way.y))
+
+
+## The place in the first part of the leg that is closest to a cell.
+static func _closest_in(party: Expedition, cell: Vector2i) -> int:
+	var best := 0
+	for i in mini(party.leg.size(), FALL_IN):
+		if (party.leg[i] - cell).length_squared() < (party.leg[best] - cell).length_squared():
+			best = i
+	return best
+
+
+static func _place_in_line(sim: Colony, party: Expedition, at: int, lane: int) -> Vector2i:
+	var cell := party.leg[at]
+	if lane == 0:
+		return cell
+	var way := party.leg[mini(at + 1, party.leg.size() - 1)] - party.leg[maxi(at - 1, 0)]
+	var beside := cell + Vector2i(-signi(way.y), signi(way.x)) * (1 if lane == 1 else -1)
+	return beside if sim.map.is_walkable(beside) and sim.map.reachable(cell, beside) else cell
+
+
+## What they have eaten and what they are hungry for, together.
+static func _food_used(sim: Colony, party: Expedition) -> int:
+	return party.eaten + _hunger_of(sim, party.members)
+
+
+## Whether what is left would only just get them home.
+static func _must_turn(sim: Colony, party: Expedition) -> bool:
+	if party.ticks % LOOKS_EVERY != 0 or sim.needs_off or party.leg.size() - party.front <= B.NEARLY_THERE:
+		return false
+	var used := _food_used(sim, party)
+	return party.packed - used <= used - party.owed + party.members.size() * B.TOIL * B.KEEP_BACK
+
+
+static func _is_mealtime(party: Expedition, people: Array[Settler]) -> bool:
+	if party.eaten >= party.packed:
+		return false
+	return people.any(func(each: Settler) -> bool: return each.wants_meal())
+
+
+## They share out a meal once everyone has stopped, and then sit for a while.
+static func _rest(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
+	var is_there := party.phase == Expedition.Phase.THERE
+	if people.any(func(each: Settler) -> bool: return not each.path.is_empty()):
+		if not is_there:
+			return
+	elif _is_mealtime(party, people):
+		_share_a_meal(party, people)
+	party.stop -= 1
+	for settler in people:
+		settler.task = Settler.Task.CAMP
+		settler.meal = maxi(0, settler.meal - 1)
+	if party.stop > 0:
+		return
+	party.is_stopped = false
+	if is_there:
+		_start_back(sim, party)
+	for settler in people:
+		settler.meal = 0
+		settler.task = Settler.Task.MARCH
+
+
+## A settler's `target` is the fire, while they are camping.
+static func _light_fire(people: Array[Settler], at: Vector2i) -> void:
+	for settler in people:
+		settler.target = at
+
+
+static func _share_a_meal(party: Expedition, people: Array[Settler]) -> void:
+	for settler in people:
+		var wanted := mini(settler.hunger, settler.burned)
+		var served := mini(wanted, party.packed - party.eaten)
+		party.eaten += served
+		settler.last_meal = Settler.Meal.HOT
+		settler.drank = 0
+		settler.ate = 0
+		settler.eat(served, wanted)
+		settler.meal = mini(party.stop, B.CAMP_TICKS)
+
+
+static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
+	if party.phase == Expedition.Phase.BACK:
+		_finish(sim, party, people)
+		return
 	if party.goal == Expedition.Goal.TOWN:
 		var before := sim.neighbors.regard
-		sim.neighbors.regard = clampi(before + Expedition.regard_change(party.went), 0, 100)
-		report["regard"] = sim.neighbors.regard - before
-		Sight.report(sim, party.goal, B.SEEN_INLAND)
-	else:
-		# Some days' walking goes better than others.
-		# People in low spirits don't go as far.
-		var eager := party.went * mini(100, 60 + spirits / 2) / 100
-		var reach := maxi(1, (eager + sim.rng.randi_range(0, B.PEOPLE_PER_SPOT / 2)) / B.PEOPLE_PER_SPOT)
-		var furthest := B.SHORE_WALK + B.SIGHT
-		for spot in _unseen_fish(sim, party.goal).slice(0, reach):
+		sim.neighbors.regard = clampi(before + Expedition.regard_change(people.size()), 0, 100)
+		party.regard = sim.neighbors.regard - before
+	_turn(sim, party, people, Expedition.Turned.AT_THE_END, B.STAY_TICKS)
+
+
+## Stops where they are, for a while, before going home.
+static func _turn(sim: Colony, party: Expedition, people: Array[Settler], why: Expedition.Turned, ticks: int) -> void:
+	party.turned = why
+	party.is_stopped = true
+	party.stop = ticks
+	party.gone += party.front
+	party.phase = Expedition.Phase.THERE
+	var spots := Tasks.cells_around(sim, Rect2i(people[0].cell(), Vector2i.ONE), people.size())
+	for i in people.size():
+		people[i].clear_task()
+		people[i].task = Settler.Task.CAMP
+		people[i].path = sim.map.find_path(people[i].cell(), spots[i % spots.size()])
+	_light_fire(people, people[0].cell())
+
+
+## Back the way they came, or round whatever has been built there since.
+static func _start_back(sim: Colony, party: Expedition) -> void:
+	party.phase = Expedition.Phase.BACK
+	party.leg = party.route.slice(0, party.gone + 1)
+	party.leg.reverse()
+	party.leg.append(Tasks.gathering_cell(sim))
+	party.front = 0
+	for settler in _people(sim, party):
+		settler.to_id = 0
+	_mend(sim, party)
+
+
+## Finds another way on if something stands in this one.
+static func _mend(sim: Colony, party: Expedition) -> void:
+	if party.leg.slice(party.front).all(sim.map.is_walkable):
+		return
+	var from := Colony.NOWHERE
+	for settler in _people(sim, party):
+		from = settler.cell()
+		break
+	var to: Vector2i = party.leg.back()
+	if not sim.map.is_walkable(to):
+		to = Tasks.gathering_cell(sim)
+	if party.phase == Expedition.Phase.OUT:
+		party.gone += party.front
+		party.route = party.route.slice(0, party.gone) + sim.map.find_path(from, to)
+	party.leg = sim.map.find_path(from, to)
+	party.front = 0
+	for settler in _people(sim, party):
+		settler.to_id = 0
+		settler.path.clear()
+
+
+## Call whenever something has been built.
+static func mend_ways(sim: Colony) -> void:
+	for party in sim.parties:
+		if party.phase in [Expedition.Phase.OUT, Expedition.Phase.BACK]:
+			_mend(sim, party)
+
+
+## Someone whose path has been built on goes round it.
+static func replan(sim: Colony, settler: Settler) -> void:
+	var party := party_of(sim, settler)
+	if party == null or not party.is_out():
+		settler.clear_task()
+		return
+	var to := party.leg[clampi(settler.to_id - 1, 0, party.leg.size() - 1)] if not party.leg.is_empty() else settler.cell()
+	settler.path = sim.map.find_path(settler.cell(), to)
+
+
+static func _look_for_fish(sim: Colony, party: Expedition, from: Settler) -> void:
+	for spot in sim.map.fish:
+		if not sim.map.known_fish.has(spot) and WorldMap.distance(spot, from.cell()) <= B.SIGHT + party.sees():
 			sim.map.known_fish[spot] = true
-			report["fish"] += 1
-			var aside: Vector2i = (spot - sim.map.landing) * sim.map.leftward()
-			furthest = maxi(furthest, absi(aside.x + aside.y))
-		report["more"] = not has_explored(sim, party.goal)
-		Sight.report(sim, party.goal, furthest)
-	sim.reports.append(report)
-	if lost.is_empty():
+			party.fish += 1
+			sim.revision += 1
+
+
+## Set upon in the night. Those who are left make for home.
+static func _come_to_grief(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
+	var count := sim.rng.randi_range(1, maxi(1, people.size() / B.MOST_LOST))
+	for i in count:
+		var unlucky := people[sim.rng.randi_range(0, people.size() - 1)]
+		people.erase(unlucky)
+		party.members.erase(unlucky.id)
+		party.lost.append(unlucky.name)
+		sim.settlers.erase(unlucky)
+		sim.dead.append({"name": unlucky.name, "day": sim.day(), "of": "exploring"})
+		Health.mourn(sim, unlucky)
+	sim.tell({"kind": "set_upon", "goal": party.goal, "lost": count})
+	sim.revision += 1
+	if party.phase == Expedition.Phase.OUT:
+		_turn(sim, party, people, Expedition.Turned.HURT, B.TURN_TICKS)
+
+
+static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
+	sim.parties.erase(party)
+	for settler in people:
+		settler.clear_task()
+		settler.site = 0
+	if not people.is_empty():
+		sim.buildings[0].add(B.Good.FOOD, maxi(0, party.packed - party.eaten) / B.BARREL)
+	if not party.is_out():  # They died before they could leave.
+		return
+	sim.reports.append({
+		"goal": party.goal, "went": party.went, "back": people.size(), "lost": party.lost.duplicate(),
+		"fish": party.fish, "end": party.turned == Expedition.Turned.AT_THE_END and not people.is_empty(),
+		"turned": party.turned, "regard": party.regard, "day": sim.day(),
+		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew,
+	})
+	if party.lost.is_empty() and not people.is_empty():
 		sim.last_safe_return = sim.day()
 	sim.revision += 1
 
 
-## Joins the rest of an exploring party where it is to leave from.
-static func set_out_walking(sim: Colony, settler: Settler) -> void:
-	for party in sim.parties:
-		if party.site() == settler.site:
-			settler.clear_task()
-			settler.task = Settler.Task.LEAVE
-			var group := sim.workers_at(settler.site)
-			var spots := Tasks.cells_around(sim, Rect2i(party.exit, Vector2i.ONE), group.size())
-			settler.target = spots[group.find(settler.id) % spots.size()]
-			Tasks.set_off(sim, settler)
+## For testing: does the rest of a party's journey at once, while the colony waits.
+static func hurry_home(sim: Colony, party: Expedition) -> void:
+	for settler in _people(sim, party):
+		if settler.carrying != B.Good.NONE:
+			Tasks.give_up(sim, settler)
+	for i in FAR_ENOUGH:
+		if not sim.parties.has(party):
+			return
+		_update(sim, party)
+		for settler in _people(sim, party):
+			if settler.task not in [Settler.Task.MARCH, Settler.Task.CAMP] and not party.is_out():
+				muster(sim, settler)
+			settler.pos = sim.map.walk(settler.pos, settler.path)
+			if not sim.needs_off:
+				settler.live()
+		Sight.update(sim)

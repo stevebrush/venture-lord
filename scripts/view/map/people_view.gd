@@ -7,6 +7,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
+const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
@@ -119,12 +120,12 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 	_show_visitors(sim.neighbors, between, delta, speed)
 
 
-## Where everyone is on the map, as drawn.
-func places() -> Array[Vector2]:
-	var all: Array[Vector2] = []
-	for figure: Figure in _figures.values():
-		all.append(Vector2(figure.root.position.x, figure.root.position.z))
-	return all
+## Where someone is on the map, as drawn.
+func place_of(settler: Settler) -> Vector2:
+	if not _figures.has(settler.id):
+		return settler.pos
+	var at := _figures[settler.id].root.position
+	return Vector2(at.x, at.z)
 
 
 func count() -> int:
@@ -165,6 +166,9 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	var facing := figure.root.rotation.y
 	if is_walking:
 		facing = atan2(way.x, way.y)
+	elif settler.task == Settler.Task.CAMP:
+		var fire := JourneysView.fire_at(settler)
+		facing = atan2(fire.x - at.x, fire.y - at.y)
 	elif settler.is_working() or settler.meal > 0:
 		var place := sim.building_by_id(settler.to_id)
 		var middle := Vector2(settler.target)

@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH, PARTY }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -29,7 +29,21 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _choose_seed()
 			Kind.FISH:
 				_made[kind] = _fish_sign()
+			Kind.PARTY:
+				_made[kind] = _banner()
 	return _made[kind]
+
+
+## The cross of St George, on a pole.
+static func _banner() -> Dictionary:
+	var pen := Pen.new(Vector2i(34, 40), Vector2(8, 38))
+	const RED := Color(0.72, 0.14, 0.11)
+	pen.line(Vector2(0, 0), Vector2(0, -36), 2.4, WOOD_DARK)
+	pen.poly([Vector2(1, -36), Vector2(24, -34), Vector2(23, -19), Vector2(1, -20)], WOOD_DARK)
+	pen.poly([Vector2(1, -34.6), Vector2(22.6, -32.8), Vector2(21.8, -20.4), Vector2(1, -21.4)], Color(0.95, 0.93, 0.86))
+	pen.line(Vector2(1, -28), Vector2(22.2, -26.6), 3.2, RED)
+	pen.line(Vector2(10.6, -33.8), Vector2(10.2, -20.9), 3.2, RED)
+	return pen.finish()
 
 
 ## The blaze cut on a tree that is to be felled.

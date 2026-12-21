@@ -97,11 +97,10 @@ func test_sight_of_explorers() -> void:
 		for goal: Expedition.Goal in Expedition.Goal.values():
 			var sim := _landed(3, sea)
 			var before := sim.map.explored_count
-			var parties: Array[Dictionary] = [{"goal": goal, "people": sim.workers_at(0).slice(0, 25)}]
-			check_eq(sim.apply_command({"type": "explore", "parties": parties}), "", "sending them")
+			check_eq(sim.apply_command({"type": "explore", "goal": goal, "party": 2, "food": 25}), "", "sending them")
 			sim.apply_command({"type": "dev_return"})
 			check(sim.map.explored_count > before + 200, "%s: a party to %d saw only %d cells" % [sea, goal, sim.map.explored_count - before])
 			for spot in sim.map.known_fish:
 				check(sim.map.is_explored(spot), "%s: fish at %s that can't be seen" % [sea, spot])
 			if goal == Expedition.Goal.TOWN:
-				check(sim.map.is_explored(sim.map.start + sim.map.inland() * 40), "%s: they didn't see the way inland" % sea)
+				check(sim.map.is_explored(sim.map.town), "%s: they didn't see the town" % sea)

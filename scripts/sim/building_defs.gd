@@ -12,9 +12,6 @@ const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const COTTAGE := "cottage"
-## Not a building. It only says how many can go exploring, so that people are
-## chosen for it as they are for anything else.
-const PARTY := "party"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
@@ -171,19 +168,5 @@ const DEFS := {
 		"covered": true,
 		"unlock": Unlock.STOREHOUSE,
 		"homes": 10,
-	},
-	PARTY: {
-		"name": "Exploring party",
-		"size": Vector2i.ONE,
-		"timber": 0,
-		"work": 0,
-		"workers": 40,
-		"workers_fewest": 10,
-		"job": Job.NONE,
-		"skill": B.Skill.NONE,
-		"keeps": [],
-		"slots": 0,
-		"covered": false,
-		"homes": 0,
 	},
 }

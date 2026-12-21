@@ -23,7 +23,7 @@ static func write(slot: String, sim: Colony) -> bool:
 		return false
 	file.store_line(JSON.stringify({
 		"version": Colony.SAVE_VERSION, "colony": str(sim.rng.seed), "day": sim.day(),
-		"people": sim.settlers.size() + sim.away_count(),
+		"people": sim.settlers.size(),
 	}))
 	file.store_line(sim.to_json())
 	var worked := file.get_error() == OK

@@ -22,8 +22,8 @@
 |---|---|---|
 | Goal | None; ships keep coming | Three years, with enough reputation left at the end |
 | Judgment | Orders are checked when a ship comes, and set its cargo | The same, and a reputation, a written evaluation, and being recalled if it falls too low |
-| Exploring | Parties of 10 to 40 leave the map, come back on a timer, and then lift the fog where they went | Real journeys that lift it as they go, with food packed by the player and a choice of three prepared parties |
-| Trade | At a trading post | No post. Visits begin after "Column of Smoke". Gifts to choose from, and trading expeditions |
+| Exploring | Real journeys that lift the fog as they go, with food packed by the player and a choice of three prepared parties (done) | The same |
+| Trade | At a trading post, with visitors who walk from their town | No post. Visits begin after "Column of Smoke". Gifts to choose from, and trading expeditions |
 | Fishing stages | Locked until explorers find fish. Need fish hooks (done) | Open from the start, but still beside a fishing hole. Need fish hooks |
 | Housing | Cottages, after the storehouse | Barracks from the start; family houses after the second ship |
 | Kitchens | Cook fires | Cook fires, then kitchens near a well, with bakers |
@@ -57,7 +57,13 @@
    - *Nothing can be walled in.* A building can't be placed where nobody could reach it, or where it would cut another off. Before, a cook fire with no way in could stop the game.
    - *As measured* with `tools/balance.gd` on 21 maps over 230 days: people lived 138 days on average before this step, and 140 after it, with spoiling slowed by a third and 190 barrels at the start instead of 180. Fewer were alive at the end, 7 of a hundred against 14. Before those two changes it was 131 days. Once rot was made to spread, with less food going bad to begin with, it was still 140 days for a governor who always keeps bad food, and 146 for one who always throws it out.
    - *Not to be trusted too far:* the tool's governor plays badly, and loses most colonies under the old rules and the new. It did so on the flat map too, so the hills are not to blame. It compares versions. It doesn't say how hard the game is for a person.
-5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach. Rivers come with this step, since crossing them and going by boat belong together. Wide tidal ones like the James, at the height of the sea, come first. They need fords or bridges, fresh water told from salt, and land that is cut off on purpose, which map-making and `would_cut_off()` don't allow for yet.
+5. **Expeditions and trade.**
+   - *Real journeys (done).* A party gathers, walks to where it is going and home by the same way, and is on the map all the while, under a banner. It shows the country as it goes, stops for a meal round a fire about every five days, and turns back when what is left will only just get it home. There are four ways to go: to the smoke, along the shore either way, and overland.
+   - *Three prepared parties:* 6 scouts, a party of 18 or a company of 30. More are safer, see further and eat more. The sim picks who goes: the idle, the fittest first, with those who have a skill kept at home. The player only chooses which, and how many barrels. An adviser can judge how far off the smoke is, but not what lies along the shore or inland.
+   - *The neighbors' town (done)* is a real place, 38 to 50 tiles from the landing place, with houses, and smoke that rises above the mist. It is empty for now. Nobody else can build near it. Traders walk from there and back.
+   - *As measured:* the town is 3 to 5 days' walk, so 18 people need 6 to 9 barrels and are gone 8 to 13 days. People cover about 12 tiles a day on a beach and half that in woods. Over 21 maps the balance hasn't moved.
+   - *Trade without a post (next):* visits, gifts and what they teach, trading expeditions, and people in the town.
+   - *Rivers (after that).* Crossing them and going by boat belong together. Wide tidal ones like the James, at the height of the sea, come first. They need fords or bridges, fresh water told from salt, and land that is cut off on purpose, which map-making and `would_cut_off()` don't allow for yet.
 6. **Reputation.** The evaluation, the report that feeds it, recall, the three-year goal, and the design's objectives for each ship.
 7. **Order and discipline.** Thoughts that lead to theft and desertion, the watch house, the chapel, burial, and the rules at the desk.
 8. **The rest of the buildings:** barracks, hunter's camp, smokehouse, kitchen, then the later ones.
@@ -77,7 +83,7 @@ Steps can be played as they land. The balance runner, `tools/balance.gd`, needs 
   | Forward+ | about 10 ms |
 
   Compatibility is the only one that can run in a web browser, and it runs on older machines.
-- **500 people are fine, and 1,000 are too many for now.** Drawing takes about 9 ms a frame with 500 and 20 with 1,000, and the sim 2.2 and 5.7 ms a tick. If it is ever needed: animate people less when they are far off, and work out who is fetching what once a tick, not once for each person who looks for work (`claims.gd`). Measure 500 again after every big step.
+- **500 people are fine, and 1,000 are too many for now.** Drawing takes about 17 ms a frame with 500 (21 at full speed; it was 9 in the test scene) and 20 with 1,000, and the sim 2.2 and 5.7 ms a tick. If it is ever needed: animate people less when they are far off, and work out who is fetching what once a tick, not once for each person who looks for work (`claims.gd`). Measure 500 again after every big step.
 - **Clicking on hills works.** Of 10,600 tiles tried from all four sides, every one that could be seen was found.
 - **Slopes can't be much steeper.** The camera looks down at 30°. Ground that falls away from it at that angle is only a line on the screen, and can't be clicked until the map is turned. One step of height is 0.4 of a tile, which is about the most that works.
 - **Woods hide things.** A building among trees is hard to see from any side. So trees in front of a building fade.
@@ -85,7 +91,7 @@ Steps can be played as they land. The balance runner, `tools/balance.gd`, needs 
 
 ## Questions the design leaves open
 
-- **Which Native peoples and leaders to portray, and how.** To settle before step 5.
+- **Which Native peoples and leaders to portray, and how.** To settle before trade without a post.
 - **Final title.** Candidates: *God, Gold, and Glory*, *A True Relation*, *The Next Supply*, *The Starving Time*.
 
 ---
@@ -257,7 +263,7 @@ Not built, and not in the design. Only ideas.
 - **Privateering** as high risk / high reward. A captured prize thrills investors and draws Spain.
 
 ### 8. Exploration
-- **Exploring parties (built; to become real journeys).** Nothing is known at first but the landing place. The player picks a direction and 10 to 40 people, who pack food, walk out of sight and are gone for days. It needs no lumber or axes, so it is work for idle people from the first day, as the orders of 1606 had it. The game stops for their report when they are back.
+- **Exploring parties (built).** Nothing is known at first but the landing place and the smoke. It needs no lumber or axes, so it is work for idle people from the first day, as the orders of 1606 had it. The game stops for their report when they are back. See step 5 of the roadmap for how journeys work.
 - **Quests (built).** The Explore window lists what can be seen from the landing place, as the governor sees it: "A column of smoke", "Along the coast". Each shows only the days and food it takes. Advice is there for those who ask: Captain Hale, an old soldier, and Ned Pascoe, a ship's master (both made up), hint at what a quest wants without ever giving a number. They have a word to say about the report too. The player selects a party for any of them, and Embark sends them all together. There is no calling them back.
 - **Advice for everything (built, and will grow).** A page of the governor's desk for general advice and tips, from the same two men, at most three things at once and the worst first: Captain Hale on people, danger and neighbors, and Ned Pascoe on ships, fish and weather. Others could join them, such as someone who knows farming, or cooking: the first thing for a cook to say is that people are eating cold food, and that a cook fire, more cooks or more firewood would make it go further.
 - **What happened comes out in the report:** what was found, who was lost, and how the number sent mattered.

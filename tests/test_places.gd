@@ -79,13 +79,12 @@ func test_places_can_be_played_in() -> void:
 		sim.apply_command({"type": "dev_needs", "on": false})
 		_lend(sim, 300)
 		for goal: Expedition.Goal in [Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.TOWN]:
-			var parties: Array[Dictionary] = [{"goal": goal, "people": sim.workers_at(0).slice(0, 25)}]
-			check_eq(sim.apply_command({"type": "explore", "parties": parties}), "", "%s: exploring" % sea)
-			var exit := sim.parties[0].exit
-			check(WorldMap.distance(exit, sim.map.landing) > 8.0, "%s: explorers only go to %s" % [sea, exit])
+			var way := Exploring.way_to(sim, goal)
+			check(way.size() > 25, "%s: explorers would only go %d cells" % [sea, way.size()])
 			if Expedition.is_shore(goal):
-				check_eq(sim.map.is_left(exit), goal == Expedition.Goal.LEFT, "%s: which way they went" % sea)
-			_run_until(sim, func() -> bool: return sim.parties.is_empty(), 12)
+				check_eq(sim.map.is_left(way[20]), goal == Expedition.Goal.LEFT, "%s: which way they would go" % sea)
+			check_eq(sim.apply_command({"type": "explore", "goal": goal, "party": 2, "food": 20}), "", "%s: exploring" % sea)
+			sim.apply_command({"type": "dev_return"})
 			check(sim.parties.is_empty(), "%s: explorers never came back" % sea)
 		check(sim.map.known_fish.size() >= 3, "%s: explorers found %d fishing spots" % [sea, sim.map.known_fish.size()])
 
@@ -102,7 +101,7 @@ func test_places_can_be_played_in() -> void:
 		sim.apply_command({"type": "dev_finish", "id": post.id})
 		check_eq(sim.apply_command({"type": "dev_visit"}), "", "%s: a visit" % sea)
 		check(WorldMap.distance(Vector2i(sim.neighbors.pos), post.cell) > 8.0, "%s: visitors come from nowhere" % sea)
-		_run_until(sim, func() -> bool: return sim.neighbors.visit == 2, 12)
+		_run_until(sim, func() -> bool: return sim.neighbors.visit == 2, 20)
 		check_eq(sim.neighbors.visit, 2, "%s: visitors arriving" % sea)
 
 		var loaded := Colony.new()

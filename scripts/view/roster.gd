@@ -12,7 +12,6 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
-const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -31,8 +30,6 @@ const HANDFUL := 5
 var _sim: Colony
 var _building: Building
 var _picked: Array[int] = []
-var _taken: Array[int] = []  ## People who are going somewhere else already.
-var _began_with := 0
 var _filter := Filter.EVERYONE
 
 var _needs: Label
@@ -96,12 +93,10 @@ func _init() -> void:
 	bottom.add_child(_use)
 
 
-## Opens with these people ticked. Anyone in `taken` can't be chosen.
-func open(sim: Colony, building: Building, workers: Array[int], taken: Array[int] = []) -> void:
+## Opens with these people ticked.
+func open(sim: Colony, building: Building, workers: Array[int]) -> void:
 	_sim = sim
 	_building = building
-	_taken = taken
-	_began_with = workers.size()
 	_picked = workers.duplicate()
 	_make_rows()
 	_show_only(Filter.EVERYONE)
@@ -153,7 +148,7 @@ func _add_row(settler: Settler) -> void:
 	skill.custom_minimum_size.x = 90
 	var site := _sim.building_by_id(settler.site)
 	var where := "Idle" if site == null else site.title()
-	if settler.site < 0 or _taken.has(settler.id):
+	if settler.site < 0:
 		where = "Exploring"
 	var state := Widgets.person_state(settler)
 	if state == "" and settler.dislikes(_building.work_kind()):
@@ -188,8 +183,6 @@ func _change_by(step: int) -> void:
 
 
 func _can_add(id: int) -> bool:
-	if _taken.has(id):
-		return false
 	var settler := _sim.settler_by_id(id)
 	return Crews.is_free_for(settler, _building) and _picked.size() < Crews.workers_max(_sim, _building)
 
@@ -237,9 +230,6 @@ func _refresh() -> void:
 
 	var emptying := count == 0 and not _sim.workers_at(_building.id).is_empty()
 	_use.text = "Send everyone home" if emptying else "Use %s" % Widgets.people(count)
-	if count == 0 and _building.kind == Defs.PARTY and _began_with > 0:
-		emptying = true
-		_use.text = "Send nobody"
 	for button in _handfuls:
 		button.visible = varies and most >= BIG_CREW
 	_use.disabled = not emptying and (count < fewest or Crews.workers_problem(_sim, _building, _picked) != "")

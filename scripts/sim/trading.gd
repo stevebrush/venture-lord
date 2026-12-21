@@ -65,16 +65,12 @@ static func update_neighbors(sim: Colony) -> void:
 				sim.tell({"kind": "trader_away", "name": sim.neighbors.trader})
 
 
-## The trading party comes out of the woods, somewhere inland.
+## The trading party sets out from its town.
 static func invite(sim: Colony, post: Building) -> void:
 	var to := _counter(sim, post)
-	for attempt in 60:
-		var from := post.cell + sim.map.inland() * sim.rng.randi_range(B.COMES_FROM.x, B.COMES_FROM.y)
-		from -= sim.map.leftward() * sim.rng.randi_range(-10, 10)
-		if sim.map.is_walkable(from) and sim.map.reachable(from, to):
-			sim.neighbors.set_out(sim.day(), from, sim.rng)
-			send_party(sim, to)
-			return
+	if sim.map.reachable(sim.map.town, to):
+		sim.neighbors.set_out(sim.day(), sim.map.town, sim.rng)
+		send_party(sim, to)
 
 
 ## Where visitors stand: in front of the counter if they can, and clear of trees.

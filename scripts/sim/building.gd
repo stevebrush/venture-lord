@@ -91,7 +91,7 @@ func work_kind() -> Defs.Work:
 	if is_field():
 		return Defs.Work.FARMING
 	if not done:
-		return Defs.Work.BUILDING if kind != Defs.PARTY else Defs.Work.NONE
+		return Defs.Work.BUILDING
 	match job():
 		Defs.Job.COOK:
 			return Defs.Work.COOKING

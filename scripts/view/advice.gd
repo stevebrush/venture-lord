@@ -66,7 +66,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SOLDIER, "Sleeping out is no hardship in summer. It won't be summer for ever."])
 	if sim.buildings.any(func(each: Building) -> bool: return each.is_boggy_home()):
 		said.append([Widgets.SOLDIER, "We've got men living on a marsh, sir. No army camps in one twice. Build on firm ground and they'll move there without being told."])
-	if Exploring.has_been(sim, Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
+	if Exploring.has_explored(sim, Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
 		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
 	if not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.has_been(sim, goal) or Exploring.party_to(sim, goal) != null):
 		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])

@@ -4,6 +4,7 @@ extends Node3D
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
+const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -61,7 +62,7 @@ func setup(camera: Camera3D, noise: Texture2D) -> void:
 
 
 ## `ship` is where the ship is, or null if there is none.
-func show_state(sim: Colony, people: Array[Vector2], ship: Variant) -> void:
+func show_state(sim: Colony, people: PeopleView, ship: Variant) -> void:
 	if sim.map.explored_count != _seen_count:
 		_seen_count = sim.map.explored_count
 		var dots := sim.map.explored.duplicate()
@@ -69,8 +70,8 @@ func show_state(sim: Colony, people: Array[Vector2], ship: Variant) -> void:
 			dots[i] = dots[i] * 255
 		explored.update(Image.create_from_data(WorldMap.SIZE, WorldMap.SIZE, false, Image.FORMAT_L8, dots))
 	_places.clear()
-	for at in people:
-		_watch_from(at, Sight.reach_from(sim.map, Vector2i(at.round()).clampi(0, WorldMap.SIZE - 1)))
+	for settler in sim.settlers:
+		_watch_from(people.place_of(settler), Sight.reach_of(sim, settler))
 	for building in sim.buildings:
 		_watch_from(Vector2(building.cell), B.SIGHT)
 	if ship != null:

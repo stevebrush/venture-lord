@@ -6,7 +6,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -16,6 +16,12 @@ const STRIDE := 4  ## Cells between looks along a way that is seen all at once.
 ## How far someone sees from a cell.
 static func reach_from(map: WorldMap, cell: Vector2i) -> int:
 	return B.SIGHT + map.step_at(cell) / B.STEPS_TO_SEE_FURTHER
+
+
+## How far someone sees from where they are. An exploring party spreads out.
+static func reach_of(sim: Colony, settler: Settler) -> int:
+	var party := Exploring.party_of(sim, settler)
+	return reach_from(sim.map, settler.cell()) + (party.sees() if party != null else 0)
 
 
 ## What they saw on the way in: the landing place, with enough trees to start on, and the
@@ -38,26 +44,14 @@ static func update(sim: Colony) -> void:
 		var cell := settler.cell()
 		if cell != settler.looked_from:
 			settler.looked_from = cell
-			sim.map.explore(cell, reach_from(sim.map, cell))
+			sim.map.explore(cell, reach_of(sim, settler))
 
 
 ## Whether anyone can see a cell now, from where they are or from a building.
 static func can_see(sim: Colony, cell: Vector2i) -> bool:
 	for settler in sim.settlers:
-		var from := settler.cell()
-		if (cell - from).length_squared() <= pow(reach_from(sim.map, from), 2):
+		if (cell - settler.cell()).length_squared() <= pow(reach_of(sim, settler), 2):
 			return true
 	return sim.buildings.any(func(each: Building) -> bool:
 		return (cell - each.cell).length_squared() <= pow(B.SIGHT, 2)
 	)
-
-
-## What a party saw on its way: the shore as far as `furthest`, or the country inland.
-static func report(sim: Colony, goal: Expedition.Goal, furthest: int) -> void:
-	var map := sim.map
-	for far in range(0, furthest + STRIDE, STRIDE):
-		var cell := map.start + map.inland() * far
-		if Expedition.is_shore(goal):
-			var along := map.leftward() * (far if goal == Expedition.Goal.LEFT else -far)
-			cell = map.water_out_from(map.landing + along)
-		map.explore(cell, B.SIGHT + 1)

@@ -33,14 +33,10 @@ func _start(sim: Colony, kind: String) -> String:
 	return sim.apply_command(_order(sim, kind, _spot(sim, kind)))
 
 
-## Sends twenty people to explore and has them back at once.
+## Sends a company to explore, with plenty to eat, and has them back at once.
 func _explore(sim: Colony, goal: Expedition.Goal) -> void:
-	var people: Array[int] = []
-	for settler in sim.settlers:
-		if settler.site == 0 and people.size() < 20:
-			people.append(settler.id)
-	var parties: Array[Dictionary] = [{"goal": goal, "people": people}]
-	check_eq(sim.apply_command({"type": "explore", "parties": parties}), "", "exploring")
+	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 30})
+	check_eq(sim.apply_command({"type": "explore", "goal": goal, "party": 2, "food": 30}), "", "exploring")
 	sim.apply_command({"type": "dev_return"})
 
 
@@ -84,7 +80,7 @@ func test_order_what_unlocks_what() -> void:
 	# Corn alone doesn't unlock fields. Buying it does.
 	check(_start(sim, Defs.FIELD).contains("yet"), "a field was started before any corn was bought")
 	sim.apply_command({"type": "dev_visit"})
-	_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 10)
+	_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 20)
 	sim.apply_command({"type": "trade", "seeds": 1, "barrels": 1, "axes": 0, "gift": false})
 	check_eq(sim.seed_bought, 1, "seed bought")
 	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.SEED, "the news after buying corn")

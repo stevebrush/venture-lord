@@ -67,6 +67,8 @@ static var _icons: Dictionary[String, Texture2D] = {}
 static func goal_title(map: WorldMap, where: Expedition.Goal) -> String:
 	if where == Expedition.Goal.TOWN:
 		return "A column of smoke"
+	if where == Expedition.Goal.INLAND:
+		return "Overland, into the country"
 	return "Along the coast, %s" % COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
 
 
@@ -220,19 +222,47 @@ const SOLDIER := "Captain Hale, an old soldier"
 const SAILOR := "Ned Pascoe, ship's master"
 
 
-## What someone who knows about such things makes of it. They hint at what it
-## wants, and never put a number on it.
-static func advice(sim: Colony, goal: Expedition.Goal) -> String:
+## What someone who knows about such things makes of it. They hint at what it wants. The
+## smoke can be seen, so they can say how far off it is: `way` is that in days.
+static func advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array[int]) -> String:
 	if Expedition.is_shore(goal):
+		var food := barrels(Exploring.food_for(sim, people, B.USUAL_DAYS_OUT))
 		if Exploring.has_been(sim, goal):
-			return says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager.")
-		return says(SAILOR, "A shore like that has fish off it, if you know where to look. But it's a long stretch, sir. A few men will see the near end and no more. Send plenty of eyes.")
+			return says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager. Pack more this time. %s gets that many people five days along it." % sentence(food))
+		return says(SAILOR, "A shore like that has fish off it, if you know where to look. It's easy walking too. %s would take that many people five days along it, and home again. The more they carry, the more they'll find." % sentence(food))
+	if goal == Expedition.Goal.INLAND:
+		return says(SOLDIER, "I couldn't tell you what's out there, sir, which is the reason to go. It's slow in the woods, half the pace of the beach, and that's where a few men get cut off. Send them strong, or send them well fed.")
+	var words := "I make it about %s to that smoke. For that many people I'd pack %s." % [
+		days(maxi(1, roundi(way))), barrels(Exploring.food_for(sim, people, way * 1.1 + 0.3))
+	]
 	match regard(sim.neighbors.regard):
 		"cold", "angry":
-			return says(SOLDIER, "That's a native town, and they've no love for us. Whoever goes may have to fight their way home. More men would help, but it won't be safe.")
+			words += " It's a native town, and they've no love for us. Whoever goes may have to fight their way home. More men would help, but it won't be safe."
 		"friends", "friendly":
-			return says(SOLDIER, "That's a native town, and they think well of us. Send enough men to be taken seriously, and not so many that they reach for their bows.")
-	return says(SOLDIER, "Smoke like that means a native town, and we know nothing of them. A handful of men could vanish in there. But march in with a whole company, and they'll take it for a war.")
+			words += " It's a native town, and they think well of us. Send enough men to be taken seriously, and not so many that they reach for their bows."
+		_:
+			words += " Smoke like that means a native town, and we know nothing of them. A handful of men could vanish in there. But march in with a whole company, and they'll take it for a war."
+	return says(SOLDIER, words)
+
+
+## What a party is doing, as "18 people on the way out, with food for 4 days".
+static func journey(sim: Colony, party: Expedition) -> String:
+	var who := people(sim.workers_at(party.site()).size())
+	var now := "%s gathering to leave" % who
+	match party.phase:
+		Expedition.Phase.OUT:
+			now = "%s on the way out" % who
+		Expedition.Phase.THERE:
+			now = "%s about to turn back" % who
+			if party.turned == Expedition.Turned.AT_THE_END:
+				now = "%s in the native town" % who if party.goal == Expedition.Goal.TOWN else "%s at the end of the way" % who
+		Expedition.Phase.BACK:
+			now = "%s on the way home" % who
+	if party.is_stopped and party.phase in [Expedition.Phase.OUT, Expedition.Phase.BACK]:
+		now += ", stopping to eat"
+	if party.is_out():
+		now += ", with %s of food left" % barrels(maxi(0, party.packed - party.eaten) / B.BARREL)
+	return now
 
 
 static func says(who: String, words: String) -> String:
@@ -307,7 +337,10 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	if settler.task == Settler.Task.EAT:
 		return "going to eat"
 	if settler.site < 0:
-		return "setting out to explore"
+		var party := Exploring.party_of(sim, settler)
+		if settler.task == Settler.Task.CAMP:
+			return "resting, out exploring"
+		return "exploring" if party.is_out() else "setting out to explore"
 	if settler.sick > 0:
 		return "sick"
 	var site := sim.building_by_id(settler.site)

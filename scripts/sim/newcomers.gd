@@ -45,9 +45,6 @@ static func bring_settlers(sim: Colony, count: int) -> void:
 	var taken: Array[String] = []
 	for settler in sim.settlers:
 		taken.append(settler.name)
-	for party in sim.parties:
-		for settler in party.members:
-			taken.append(settler.name)
 	for who in sim.dead:
 		taken.append(who["name"])
 	var names := Names.pick(sim.rng, count, taken)

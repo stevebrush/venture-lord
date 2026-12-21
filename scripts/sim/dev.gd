@@ -158,13 +158,7 @@ static func _return(sim: Colony) -> String:
 	if sim.parties.is_empty():
 		return "Nobody is out exploring."
 	for party: Expedition in sim.parties.duplicate():
-		if not party.is_gone():
-			var group := sim.settlers.filter(func(each: Settler) -> bool: return each.site == party.site())
-			for settler: Settler in group:
-				if settler.carrying != B.Good.NONE:
-					Tasks.give_up(sim, settler)
-			Exploring.set_out(sim, party, group)
-		Exploring.bring_back(sim, party)
+		Exploring.hurry_home(sim, party)
 	return ""
 
 

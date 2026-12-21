@@ -124,6 +124,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "Corn won't grow in sand."
 		if kind == Defs.WELL and sim.map.terrain_at(spot) == WorldMap.Terrain.SAND:
 			return "There is only salt water under the beach."
+	if WorldMap.distance(sim.map.town, rect.get_center()) < B.TOWN_KEEPS:
+		return "This is your neighbors' land."
 	if not sim.map.is_level(rect):
 		return "The ground isn't level."
 	var trees := Woodcutting.trees_for(sim, null, rect).size()
@@ -349,6 +351,7 @@ static func finish(sim: Colony, site: Building) -> void:
 				if not sim.map.is_walkable(step):
 					Tasks.replan(sim, settler)
 					break
+	Exploring.mend_ways(sim)
 
 
 static func add_building(sim: Colony, kind: String, cell: Vector2i) -> Building:

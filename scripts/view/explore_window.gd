@@ -1,44 +1,58 @@
 extends "res://scripts/view/float_window.gd"
 ## Everything past the colony. The quests are whatever the player can see from the
 ## landing place and could send people to look into, and say nothing of what is
-## there unless asked for advice. Then there are the neighbors, once they have been
+## there unless asked for advice. Each has a page for choosing which party goes, and what
+## it takes to eat. Then there are the neighbors, once they have been
 ## met, and what explorers have reported.
 
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
+## The player wants to see where a party is. `id` is whoever leads it.
+signal party_shown(id: int)
 
 enum Tab { EXPEDITIONS, NEIGHBORS, REPORTS }
 
 const B := preload("res://scripts/sim/balance.gd")
-const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
-const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
-const Crews := preload("res://scripts/sim/crews.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 
 const WIDTH := 440.0
 const REPORTS_HEIGHT := 300.0
 const PORTRAIT_SIZE := Vector2(100, 120)
+## The name of each of Expedition.PARTIES, and what there is to say for it.
+const KINDS: Array[Array] = [
+	["Scouts", "A handful of people. They are cheap to feed and hardly missed, but easy prey."],
+	["Party", "Enough to look after themselves most of the time. They spread out and see a little more."],
+	["Company", "Nobody would lightly attack so many, and they see the most. It is a lot of hands to spare, and mouths to feed."],
+]
 const TABS := {Tab.EXPEDITIONS: "Expeditions", Tab.NEIGHBORS: "Neighbors", Tab.REPORTS: "Reports"}
 
 var _sim: Colony
-var _parties: Dictionary[int, Array] = {}  ## Goal to the ids of who is to go.
-var _choosing := Expedition.Goal.TOWN  ## Whose party is being chosen.
 var _page: VBoxContainer
 var _quests: Dictionary[int, Dictionary] = {}  ## Goal to its controls.
 var _nowhere: Label
+
+var _plan: VBoxContainer
+var _planning := false
+var _goal := Expedition.Goal.TOWN  ## What is being planned.
+var _kind := 1  ## Which of Expedition.PARTIES.
+var _food := 0
+var _way := 0.0  ## Days to the end of the way. Only the advisers let on.
+var _kinds: Array[Button] = []
+var _about_kind: Label
+var _food_count: Label
+var _reach: Label
+var _ask: Button
+var _advice: Label
 var _problem: Label
 var _embark: Button
-var _roster: Roster
-var _waiting: Label
 
 var _tab := Tab.EXPEDITIONS
 var _tabs: Dictionary[int, Button] = {}
@@ -57,36 +71,20 @@ func _init() -> void:
 	_page.custom_minimum_size.x = WIDTH
 	_page.add_theme_constant_override("separation", 8)
 	body.add_child(_page)
-	_roster = Roster.new()
-	_roster.finished.connect(_on_people_chosen)
-	body.add_child(_roster)
+	_plan = VBoxContainer.new()
+	_plan.custom_minimum_size.x = WIDTH
+	_plan.add_theme_constant_override("separation", 10)
+	body.add_child(_plan)
 	_make_neighbors()
 	_make_reports()
-
 	for goal: Expedition.Goal in Expedition.Goal.values():
 		_quests[goal] = _add_quest(goal)
 	_nowhere = Widgets.label("There is nowhere left to explore.")
 	_page.add_child(_nowhere)
-	_problem = Widgets.label()
-	Widgets.tint(_problem, Widgets.WAX)
-	_page.add_child(_problem)
-	var buttons := HBoxContainer.new()
-	_page.add_child(buttons)
-	_embark = Widgets.button("Embark")
-	_embark.custom_minimum_size.x = 120
-	_embark.pressed.connect(func() -> void:
-		ordered.emit({"type": "explore", "parties": _groups()})
-	)
-	buttons.add_child(_embark)
-	var close_button := Widgets.button("Close")
-	close_button.custom_minimum_size.x = 100
-	close_button.pressed.connect(func() -> void: closed.emit())
-	buttons.add_child(close_button)
-	_waiting = Widgets.small("The clock waits while you choose who goes.")
-	body.add_child(_waiting)
+	_make_plan()
 
 
-## A title, what is happening with it, its buttons, and room for advice.
+## A title, a button, and what is happening with it.
 func _add_quest(goal: Expedition.Goal) -> Dictionary:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 3)
@@ -97,24 +95,80 @@ func _add_quest(goal: Expedition.Goal) -> Dictionary:
 	title.add_theme_font_size_override("font_size", 17)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
-	var advice := Widgets.label()
-	advice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	advice.custom_minimum_size.x = WIDTH
-	advice.visible = false
-	var ask := Widgets.button("Advice", true)
-	ask.toggled.connect(func(on: bool) -> void: advice.visible = on)
-	line.add_child(ask)
-	var choose := Widgets.button("Select party")
-	choose.pressed.connect(_open_people.bind(goal))
+	var choose := Widgets.button("Send a party")
+	choose.pressed.connect(plan.bind(goal))
 	line.add_child(choose)
+	var show := Widgets.button("Show me")
+	show.pressed.connect(func() -> void:
+		var party := Exploring.party_to(_sim, goal)
+		if party != null:
+			party_shown.emit(_sim.workers_at(party.site())[0])
+	)
+	line.add_child(show)
 	var state := Widgets.label()
 	Widgets.tint(state, Widgets.INK_FADED)
 	column.add_child(state)
-	column.add_child(advice)
 	column.add_child(HSeparator.new())
-	return {
-		"row": column, "title": title, "advice": advice, "ask": ask, "choose": choose, "state": state,
-	}
+	return {"row": column, "title": title, "choose": choose, "show": show, "state": state}
+
+
+func _make_plan() -> void:
+	_plan.add_child(Widgets.section("Who goes"))
+	var row := HBoxContainer.new()
+	_plan.add_child(row)
+	for i in Expedition.PARTIES.size():
+		var button := Widgets.button("%s: %d" % [KINDS[i][0], Expedition.PARTIES[i]["people"]], true)
+		button.pressed.connect(func() -> void:
+			var days := Exploring.days_out(_sim, Exploring.pick(_sim, _kind), _food)
+			_kind = i
+			_food = maxi(1, Exploring.food_for(_sim, Exploring.pick(_sim, _kind), days))  # As far as before.
+			refresh()
+		)
+		row.add_child(button)
+		_kinds.append(button)
+	_about_kind = Widgets.paragraph(WIDTH)
+	_plan.add_child(_about_kind)
+
+	_plan.add_child(Widgets.section("Food to take"))
+	row = HBoxContainer.new()
+	_plan.add_child(row)
+	for step: Array in [["−5", -5], ["−1", -1], ["", 0], ["+1", 1], ["+5", 5]]:
+		if step[1] == 0:
+			_food_count = Widgets.label()
+			_food_count.custom_minimum_size.x = 90
+			_food_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			row.add_child(_food_count)
+			continue
+		var button := Widgets.button(step[0])
+		button.pressed.connect(func() -> void:
+			_food = clampi(_food + int(step[1]), 1, maxi(1, Exploring.food_to_pack(_sim)))
+			refresh()
+		)
+		row.add_child(button)
+	_reach = Widgets.paragraph(WIDTH)
+	_plan.add_child(_reach)
+	_advice = Widgets.paragraph(WIDTH)
+	_plan.add_child(_advice)
+	_problem = Widgets.paragraph(WIDTH)
+	Widgets.tint(_problem, Widgets.WAX)
+	_plan.add_child(_problem)
+
+	row = HBoxContainer.new()
+	_plan.add_child(row)
+	_embark = Widgets.button("Embark")
+	_embark.custom_minimum_size.x = 120
+	_embark.pressed.connect(func() -> void:
+		ordered.emit({"type": "explore", "goal": _goal, "party": _kind, "food": _food})
+	)
+	row.add_child(_embark)
+	var back := Widgets.button("Back")
+	back.custom_minimum_size.x = 80
+	back.pressed.connect(func() -> void: stop_planning())
+	row.add_child(back)
+	row.add_child(Widgets.gap())
+	_ask = Widgets.button("Advice", true)
+	row.add_child(_ask)
+	_plan.add_child(Widgets.small("The clock waits while you choose who goes."))
 
 
 func _make_neighbors() -> void:
@@ -147,43 +201,54 @@ func _make_reports() -> void:
 	_reports.add_child(_report_list)
 
 
-## Whether someone is being chosen to go, and the clock should wait.
+## Whether a party is being planned, and the clock should wait.
 func is_deciding() -> bool:
-	return visible and (_roster.visible or not _parties.is_empty())
+	return visible and _planning
 
 
 func open(sim: Colony) -> void:
 	_sim = sim
-	_parties.clear()
-	for goal in _quests:
-		_quests[goal]["ask"].button_pressed = false
-	_roster.visible = false
+	_planning = false
 	visible = true
 	refresh()
 
 
-## Goes back from the list of people. Returns false if it wasn't open.
-func close_people() -> bool:
-	if not _roster.visible:
-		return false
-	_roster.close()
-	return true
+## Opens the page for sending a party somewhere. It starts with what someone would pack
+## who doesn't know how far it is.
+func plan(goal: Expedition.Goal) -> void:
+	_planning = true
+	_goal = goal
+	_ask.button_pressed = false
+	_way = Exploring.days_along(_sim, Exploring.way_to(_sim, goal))
+	_food = maxi(1, Exploring.food_for(_sim, Exploring.pick(_sim, _kind), B.USUAL_DAYS_OUT))
+	refresh()
+
+
+## Returns false if nothing was being planned.
+func stop_planning() -> bool:
+	var was := _planning
+	_planning = false
+	refresh()
+	return was
 
 
 func refresh() -> void:
 	if not visible:
 		return
 	stay_on_screen()
-	_title.text = Widgets.goal_title(_sim.map, _choosing) if _roster.visible else "Explore"
-	_waiting.visible = is_deciding()
+	_title.text = Widgets.goal_title(_sim.map, _goal) if _planning else "Explore"
 	for tab in _tabs:
 		_tabs[tab].set_pressed_no_signal(tab == _tab)
-		_tabs[tab].visible = not _roster.visible
-	var is_met := Exploring.has_been(_sim, Expedition.Goal.TOWN)
-	_page.visible = not _roster.visible and _tab == Tab.EXPEDITIONS
-	_strangers.visible = not _roster.visible and _tab == Tab.NEIGHBORS and not is_met
-	_met.visible = not _roster.visible and _tab == Tab.NEIGHBORS and is_met
-	_reports.visible = not _roster.visible and _tab == Tab.REPORTS
+		_tabs[tab].visible = not _planning
+	var is_met := Exploring.has_explored(_sim, Expedition.Goal.TOWN)
+	_plan.visible = _planning
+	_page.visible = not _planning and _tab == Tab.EXPEDITIONS
+	_strangers.visible = not _planning and _tab == Tab.NEIGHBORS and not is_met
+	_met.visible = not _planning and _tab == Tab.NEIGHBORS and is_met
+	_reports.visible = not _planning and _tab == Tab.REPORTS
+	if _planning:
+		_show_plan()
+		return
 	if _met.visible:
 		_facts.show_rows(_about_neighbors())
 	elif _reports.visible:
@@ -241,70 +306,32 @@ func _show_quests() -> void:
 		var quest := _quests[goal]
 		var party := Exploring.party_to(_sim, goal)
 		quest["title"].text = Widgets.goal_title(_sim.map, goal)
-		quest["row"].visible = not Exploring.has_explored(_sim, goal)
+		quest["row"].visible = party != null or not Exploring.has_explored(_sim, goal)
 		left += int(quest["row"].visible)
-		quest["ask"].visible = party == null
 		quest["choose"].visible = party == null
-		quest["advice"].visible = party == null and quest["ask"].button_pressed
-		quest["advice"].text = Widgets.advice(_sim, goal)
+		quest["show"].visible = party != null
 		quest["state"].text = _state(goal, party)
 	_nowhere.visible = left == 0
-	var problem := Exploring.embark_problem(_sim, _groups())
-	_problem.text = problem
-	_problem.visible = problem != "" and not _parties.is_empty()
-	_embark.visible = left > 0
-	_embark.disabled = problem != ""
 
 
 func _state(goal: Expedition.Goal, party: Expedition) -> String:
-	var trip := "about %s there and back" % Widgets.days(Expedition.days(goal))
 	if party == null:
-		if not _parties.has(goal):
-			return Widgets.sentence(trip)
-		var count := _parties[goal].size()
-		return "%s with %s of food, %s" % [
-			Widgets.people(count), Widgets.barrels(Expedition.food_for(goal, count)), trip
-		]
-	if party.is_gone():
-		return "%s gone, back in %s" % [
-			Widgets.people(party.went), Widgets.days(ceili(party.ticks_left / float(B.TICKS_PER_DAY)))
-		]
-	return "%s setting out" % Widgets.people(_sim.workers_at(party.site()).size())
+		return "Some have been, and there is more to see" if Exploring.has_been(_sim, goal) else "Nobody has been yet"
+	return Widgets.sentence(Widgets.journey(_sim, party))
 
 
-func _groups() -> Array[Dictionary]:
-	var groups: Array[Dictionary] = []
-	for goal in _parties:
-		var people: Array[int] = []
-		people.assign(_parties[goal])
-		groups.append({"goal": goal, "people": people})
-	return groups
-
-
-## Opens with whoever was chosen before, or the fewest who can go.
-func _open_people(goal: Expedition.Goal) -> void:
-	_choosing = goal
-	var stand_in := Building.new()
-	stand_in.kind = Defs.PARTY
-	var taken: Array[int] = []
-	for other in _parties:
-		if other != goal:
-			taken.append_array(_parties[other])
-	var people: Array[int] = []
-	if _parties.has(goal):
-		people.assign(_parties[goal])
-	else:
-		for id in Crews.candidates(_sim, stand_in):
-			if people.size() < stand_in.workers_fewest() and not taken.has(id):
-				if Crews.is_free_for(_sim.settler_by_id(id), stand_in):
-					people.append(id)
-	_roster.open(_sim, stand_in, people, taken)
-
-
-func _on_people_chosen(people: Array[int], chosen: bool) -> void:
-	if not chosen:
-		return
-	if people.is_empty():
-		_parties.erase(_choosing)
-	else:
-		_parties[_choosing] = people.duplicate()
+func _show_plan() -> void:
+	var people := Exploring.pick(_sim, _kind)
+	for i in _kinds.size():
+		_kinds[i].set_pressed_no_signal(i == _kind)
+	_about_kind.text = "%s Idle people go, the fittest first. Anyone with a skill stays if they can." % KINDS[_kind][1]
+	_food_count.text = Widgets.barrels(_food)
+	var days := Exploring.days_out(_sim, people, _food)
+	_reach.text = "Enough to walk for about %s before they have to turn back. There are %s in store." % [
+		Widgets.days(int(days)), Widgets.barrels(Exploring.food_to_pack(_sim))
+	]
+	_advice.visible = _ask.button_pressed
+	_advice.text = Widgets.advice(_sim, _goal, _way, people)
+	_problem.text = Exploring.explore_problem(_sim, _goal, _kind, _food)
+	_problem.visible = _problem.text != ""
+	_embark.disabled = _problem.text != ""

@@ -80,10 +80,7 @@ static func get_well(sim: Colony, settler: Settler) -> void:
 static func mourn(sim: Colony, lost: Settler) -> void:
 	sim.deaths_lately = sim.deaths_lately.filter(func(when: int) -> bool: return sim.day() - when < B.DEATHS_REMEMBERED)
 	sim.deaths_lately.append(sim.day())
-	var everyone := sim.settlers.duplicate()
-	for party in sim.parties:
-		everyone.append_array(party.members)
-	for settler: Settler in everyone:
+	for settler in sim.settlers:
 		if settler.friends.has(lost.id):
 			settler.mourns = lost.name
 			settler.grief = B.GRIEVES_FOR

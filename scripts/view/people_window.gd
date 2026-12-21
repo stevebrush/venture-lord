@@ -303,7 +303,7 @@ func _fill_rows() -> void:
 		Housing.housed(_sim), _sim.dead.size(),
 	]
 	if away > 0:
-		_summary.text += " %d more away exploring." % away
+		_summary.text += " %d of them are out exploring." % away
 	var is_people := not _is_grouped() and _filter not in [Filter.JOBS, Filter.DEAD]
 	var who := _sim.settler_by_id(chosen) if is_people else null
 	_headings.modulate.a = 1.0 if is_people else 0.0  # Keeps its room.

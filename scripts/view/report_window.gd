@@ -38,15 +38,16 @@ func _init() -> void:
 
 
 func open(sim: Colony, report: Dictionary) -> void:
-	_title.text = "The explorers are back"
+	_title.text = "The explorers are back" if report["back"] > 0 else "Nobody has come back"
 	_text.text = what_happened(sim, report)
 	_remark.text = _remark_on(report["goal"], report)
 	_remark.visible = _remark.text != ""
-	if report["goal"] == Expedition.Goal.TOWN:
+	_next.text = "The country they saw is on your map."
+	if report["goal"] == Expedition.Goal.TOWN and report["end"]:
 		_next.text = "The neighbors are %s. You can now build a trading post." % (
 			Widgets.feeling(sim.neighbors.regard)
 		)
-	else:
+	elif report["fish"] > 0:
 		_next.text = "You can now build fishing stages there. Look for ripples in the water."
 	visible = true
 
@@ -55,15 +56,21 @@ func open(sim: Colony, report: Dictionary) -> void:
 static func what_happened(sim: Colony, report: Dictionary) -> String:
 	var goal: Expedition.Goal = report["goal"]
 	var lost: Array = report["lost"]
-	var back := Widgets.people(report["went"] - lost.size())
 	var went: int = report["went"]
 	var said: Array[String] = []
+	if report["back"] == 0:
+		return "You sent %s, and none of them came home." % Widgets.people(went)
 	if lost.is_empty():
-		said.append("All %s came home safe." % back)
+		said.append("%s came home after %s." % [Widgets.sentence(Widgets.people(report["back"])), Widgets.days(report["days"])])
 	else:
-		said.append("You sent %d, and %d came home. %s." % [went, went - lost.size(), _missing(lost)])
+		said.append("You sent %d, and %d came home after %s. %s." % [went, report["back"], Widgets.days(report["days"]), _missing(lost)])
 		said.append("There were too few of them to fight off whoever came in the night.")
-	if goal == Expedition.Goal.TOWN:
+	match int(report["turned"]):
+		Expedition.Turned.FOR_FOOD:
+			said.append("They turned back when half their food was gone, with more ahead of them.")
+		Expedition.Turned.HURT:
+			said.append("They turned for home at once.")
+	if goal == Expedition.Goal.TOWN and report["end"]:
 		said.append("The smoke came from a native town. A man called %s came out to meet them." % sim.neighbors.trader)
 		if report["regard"] < 0:
 			said.append("%d armed strangers put the whole town on edge, and it will be remembered." % went)
@@ -71,21 +78,23 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 			said.append("They were enough to be respected and too few to be feared, and were fed and made welcome.")
 		else:
 			said.append("Nobody there took so small a party very seriously.")
-	else:
-		said.append("They followed the shore and saw fish breaking the water in %s." % (
-			"1 place" if report["fish"] == 1 else "%d places" % report["fish"]
-		))
-		if report["more"]:
-			said.append("They turned back with more shore ahead of them than %d people could cover." % went)
-		else:
-			said.append("They saw all there is to see that way.")
+	elif goal == Expedition.Goal.TOWN:
+		said.append("They never reached the smoke.")
+	elif Expedition.is_shore(goal) and report["end"]:
+		said.append("They followed the shore as far as it goes.")
+	if report["fish"] > 0:
+		said.append("They saw fish breaking the water in %s." % ("1 place" if report["fish"] == 1 else "%d places" % report["fish"]))
+	elif Expedition.is_shore(goal):
+		said.append("They saw no fish that you didn't know of.")
 	return " ".join(said)
 
 
 ## What the governor might have done better, from someone who would know.
 func _remark_on(goal: Expedition.Goal, report: Dictionary) -> String:
 	var lost: int = report["lost"].size()
-	if goal == Expedition.Goal.TOWN:
+	if report["back"] == 0:
+		return "Captain Hale: “I'd not send so few again, sir.”"
+	if goal == Expedition.Goal.TOWN and report["end"]:
 		if report["regard"] < 0:
 			return "Captain Hale: “You don't call on a neighbor with an army at your back, sir. Fewer men would have got a warmer welcome.”"
 		if report["regard"] > 0:
@@ -99,9 +108,13 @@ func _remark_on(goal: Expedition.Goal, report: Dictionary) -> String:
 		)
 	if lost > 0:
 		return "Captain Hale: “Too few, sir. A bigger party would have been left alone.”"
-	if report["more"]:
-		return "Ned Pascoe: “You want more legs on a shore that long, sir. Send another lot and they'll find the rest.”"
-	return "Ned Pascoe: “That's the whole of it, sir. There's nothing past there worth the walk.”"
+	if int(report["turned"]) == Expedition.Turned.FOR_FOOD:
+		if Expedition.is_shore(goal):
+			return "Ned Pascoe: “An army marches on its stomach, they say, and so does a shore party. Send them with more, and they'll find the rest.”"
+		return "Captain Hale: “They wanted more food, sir. Another few days would have done it.”" if goal == Expedition.Goal.TOWN else ""
+	if Expedition.is_shore(goal):
+		return "Ned Pascoe: “That's the whole of it, sir. There's nothing past there worth the walk.”"
+	return ""
 
 
 ## "John Smith and 3 others did not".

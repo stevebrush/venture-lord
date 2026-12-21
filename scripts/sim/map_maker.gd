@@ -1,6 +1,6 @@
 extends RefCounted
-## Makes the land: where the sea is, then marsh and woods, hollows and dark earth, and
-## hills last.
+## Makes the land: where the sea is, then marsh and woods, hollows and dark earth, the
+## neighbors' town, and hills last.
 ##
 ## All of it is made as if the ships landed on an eastern shore, so in here x runs out
 ## to sea and y along the shore. The finished map is turned to face the right way.
@@ -39,13 +39,18 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 	_sink_islets()
 	_make_hollows(rng.seed)
 	_make_dark_earth(rng.seed)
+	_settle_town(rng.seed)
 	Hills.new().raise(_map, rng.seed, behind)
 	for cell: Vector2i in _map.trees.keys():
 		if _map.slope_at(cell) >= B.STEEP:
 			_map.trees.erase(cell)
 	for i in place.sea[0]:
 		_turn()
+	for house in _map.houses:
+		for cell in WorldMap.cells_in(house):
+			_map.solid[cell] = true
 	_map.rebuild_paths()
+	_open_town()
 
 
 ## How far behind the landing place somewhere is, or behind another shore if that is
@@ -243,6 +248,65 @@ func _make_dark_earth(seed_value: int) -> void:
 				_map.trees.erase(cell)
 
 
+## Finds the neighbors a level clearing some days' walk from the landing place, and puts
+## up their houses round the edge of it. Where there is no good place, it is the best there
+## is, drained.
+func _settle_town(seed_value: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 71 + 13
+	var best := Vector2i(-1, -1)
+	var least_spoiled := 1000
+	for attempt in 9000:
+		# On a small island they may have to live closer to the sea, or to the landing place.
+		if attempt == 4000 and least_spoiled < 100:  # Only marsh, which can be drained.
+			break
+		var slack := 0 if attempt < 4000 else attempt / 300
+		var middle := _somewhere(dice, B.TOWN_SIZE + 3, B.TOWN_AWAY.y + slack)
+		var gap := WorldMap.distance(middle, _map.landing)
+		if gap < B.TOWN_AWAY.x - slack / 2 or gap > B.TOWN_AWAY.y + slack:
+			continue
+		if behind(middle.x, middle.y) < B.TOWN_INLAND - slack / 2:
+			continue
+		if not _map.reachable(_map.start, middle):
+			continue
+		var spoiled := 0
+		for cell in WorldMap.cells_in(Rect2i(middle, Vector2i.ONE).grow(B.TOWN_SIZE + 1)):
+			if _map.hollows.has(cell) or _map.dark.has(cell):
+				spoiled += 100
+			spoiled += int(_map.terrain_at(cell) != WorldMap.Terrain.GRASS)
+		if spoiled < least_spoiled:
+			least_spoiled = spoiled
+			best = middle
+		if spoiled == 0:
+			break
+	_map.town = best
+	for cell in WorldMap.cells_in(Rect2i(best, Vector2i.ONE).grow(B.TOWN_SIZE + 1)):
+		if _map.in_town(cell):
+			_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.GRASS
+			_map.trees.erase(cell)
+			_map.hollows.erase(cell)
+			_map.dark.erase(cell)
+	_map.houses.clear()
+	for i in B.HOUSES_IN_TOWN:
+		var way := Vector2.from_angle(TAU * (i + dice.randf_range(-0.12, 0.12)) / B.HOUSES_IN_TOWN + 0.4)
+		# They lie across the way to the middle, so that a doorway end is never far.
+		var size := Vector2i(2, 3) if absf(way.x) > absf(way.y) else Vector2i(3, 2)
+		var house := Rect2i(best + Vector2i((way * (B.TOWN_SIZE - 1.9)).round()) - size / 2, size)
+		if not _map.houses.any(func(other: Rect2i) -> bool: return other.grow(1).intersects(house)):
+			_map.houses.append(house)
+
+
+## Takes away any house that shuts in a bit of ground, against a bluff or another house.
+func _open_town() -> void:
+	for cell in WorldMap.cells_in(Rect2i(_map.town, Vector2i.ONE).grow(B.TOWN_SIZE + 5)):
+		while _map.is_walkable(cell) and not _map.reachable(_map.start, cell) and not _map.houses.is_empty():
+			var closest := 0
+			for i in _map.houses.size():
+				if WorldMap.distance(cell, _map.houses[i].get_center()) < WorldMap.distance(cell, _map.houses[closest].get_center()):
+					closest = i
+			_map.unblock(_map.houses.pop_at(closest))
+
+
 ## Picks a cell no further than `reach` from the landing place, and with a margin round
 ## the edge of the map.
 func _somewhere(dice: RandomNumberGenerator, margin: int, reach: int) -> Vector2i:
@@ -273,6 +337,11 @@ func _turn() -> void:
 	# The corner of the landing place that was at the bottom left is now at the top left.
 	_map.landing = turned.call(_map.landing + Vector2i(0, LANDING_SIZE - 1))
 	_map.start = turned.call(_map.start)
+	_map.town = turned.call(_map.town)
+	for i in _map.houses.size():
+		var house := _map.houses[i]
+		var corner: Vector2i = turned.call(Vector2i(house.position.x, house.end.y - 1))
+		_map.houses[i] = Rect2i(corner, Vector2i(house.size.y, house.size.x))
 	_map.seaward = Vector2i(-_map.seaward.y, _map.seaward.x)
 
 

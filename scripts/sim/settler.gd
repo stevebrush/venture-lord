@@ -5,7 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, LEAVE }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, CAMP }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD }
 
@@ -15,8 +15,8 @@ const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for the
 var id := 0
 var name := ""
 var skill := B.Skill.NONE
-## The building they have been sent to, or 0 when idle. Less than 0 while setting
-## out to explore. See Expedition.site().
+## The building they have been sent to, or 0 when idle. Less than 0 while they are with
+## an exploring party. See Expedition.site().
 var site := 0
 
 ## Position in grid units. Whole numbers are the middle of a cell.
@@ -120,7 +120,7 @@ func has_work() -> bool:
 
 ## Hard work takes more food than the rest. So does the walk to it.
 func is_toiling() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM]
+	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM, Task.MARCH]
 
 
 ## One tick of getting hungrier, and better or worse for it.

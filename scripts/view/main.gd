@@ -139,6 +139,7 @@ func _ready() -> void:
 		if command(order):
 			_hud.explore.hide()
 	)
+	_hud.explore.party_shown.connect(_find_person.bind(_hud.explore))
 	_hud.restarted.connect(_start_over)
 	if _hud.dev != null:
 		_hud.dev.ordered.connect(command)
@@ -314,7 +315,7 @@ func _back_out() -> void:
 	if _hud.build.visible:
 		toggle_build()
 	elif _hud.explore.visible:
-		if not _hud.explore.close_people():
+		if not _hud.explore.stop_planning():
 			toggle_explore()
 	elif _tool != Hud.Tool.LOOK:
 		put_tool_away()
@@ -455,11 +456,13 @@ func _start_over(game := {}) -> void:
 	queue_free()
 
 
-## Shows the player where someone is, beside the window and not behind it.
-func _find_person(id: int) -> void:
+## Shows the player where someone is, beside the window that asked and not behind it.
+func _find_person(id: int, asked: Control = null) -> void:
+	if sim.settler_by_id(id) == null:
+		return
 	_map.pointed_at = id
 	var screen := get_viewport().get_visible_rect().size
-	var window := _hud.people.get_rect()
+	var window := (_hud.people if asked == null else asked).get_rect()
 	var aside := (window.end.x + screen.x) * 0.5
 	if window.position.x > screen.x - window.end.x:
 		aside = window.position.x * 0.5

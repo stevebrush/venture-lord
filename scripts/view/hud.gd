@@ -211,15 +211,9 @@ func _show_people(sim: Colony) -> void:
 
 
 func _show_exploring(sim: Colony) -> void:
-	var soonest := -1
-	for party in sim.parties:
-		if party.is_gone() and (soonest < 0 or party.ticks_left < soonest):
-			soonest = party.ticks_left
 	var note := "send a party"
-	if soonest >= 0:
-		note = "back in %s" % Widgets.days(ceili(soonest / float(B.TICKS_PER_DAY)))
-	elif not sim.parties.is_empty():
-		note = "setting out"
+	if not sim.parties.is_empty():
+		note = Widgets.journey(sim, sim.parties[0]) if sim.parties.size() == 1 else "%d parties are out" % sim.parties.size()
 	elif Expedition.Goal.values().all(func(goal: Expedition.Goal) -> bool: return Exploring.has_explored(sim, goal)):
 		note = "all explored"
 	elif not sim.reports.is_empty():
@@ -243,6 +237,9 @@ func _show_news(sim: Colony) -> void:
 			died.get_or_add(item["of"], []).append(item["name"])
 		elif item["kind"] == "sick":
 			lines.append("%s has fallen sick, and can't work." % item["name"])
+			bad = true
+		elif item["kind"] == "set_upon":
+			lines.append("The party on its way to explore was set upon, and %s died." % ("someone" if item["lost"] == 1 else "%d people" % item["lost"]))
 			bad = true
 		elif item["kind"] == "food_bad":
 			lines.append("Food has begun to go bad at the %s. The desk has a rule for what to do with it." % String(item["at"]).to_lower())

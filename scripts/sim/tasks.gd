@@ -79,8 +79,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Farming.farm(sim, settler)
 		Settler.Task.EAT:
 			Food.eat(sim, settler)
-		Settler.Task.LEAVE:
-			pass  # Waiting for the others.
+		Settler.Task.MARCH, Settler.Task.CAMP:
+			pass  # See exploring.gd.
 		_:
 			_look_for_work(sim, settler)
 
@@ -94,7 +94,7 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 	if settler.sick == 0 and Tools.see_to(sim, settler):
 		return
 	if settler.site < 0:
-		Exploring.set_out_walking(sim, settler)
+		Exploring.muster(sim, settler)
 		return
 	if settler.sick > 0:
 		_rest(sim, settler)
@@ -213,7 +213,9 @@ static func _cell_beside_building(sim: Colony, settler: Settler, id: int) -> Vec
 
 
 static func replan(sim: Colony, settler: Settler) -> void:
-	if settler.is_busy():
+	if settler.site < 0:
+		Exploring.replan(sim, settler)
+	elif settler.is_busy():
 		set_off(sim, settler)
 	else:
 		settler.clear_task()

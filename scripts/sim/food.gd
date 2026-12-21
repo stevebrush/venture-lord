@@ -51,7 +51,8 @@ static func days_of_meals(sim: Colony) -> float:
 static func _eaten_a_day(sim: Colony) -> float:
 	var daily := 0.0
 	for settler in sim.settlers:
-		daily += settler.effort() * B.TICKS_PER_DAY
+		if settler.site >= 0:  # Explorers eat what they took with them.
+			daily += settler.effort() * B.TICKS_PER_DAY
 	return daily * mini(100, B.RATIONS[sim.ration]) / 100.0
 
 
@@ -85,7 +86,7 @@ static func spread(building: Building) -> int:
 static func can_stop_to_eat(settler: Settler) -> bool:
 	if not settler.wants_meal() or settler.site < 0 or settler.carrying != B.Good.NONE:
 		return false
-	return settler.task not in [Settler.Task.EAT, Settler.Task.HAUL, Settler.Task.LEAVE]
+	return settler.task not in [Settler.Task.EAT, Settler.Task.HAUL]
 
 
 ## Sets off for the closest kitchen with a meal to spare, or else for cold food.

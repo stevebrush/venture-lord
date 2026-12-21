@@ -52,7 +52,6 @@ const STEPS_TO_SEE_FURTHER := 2  ## Steps up a hill for each cell more.
 const SEEN_ASHORE := 11  ## How far they saw round the landing place as they came in.
 const TREES_IN_SIGHT := 30  ## If there are fewer, they saw further.
 const SEEN_AT_SEA := Vector2i(28, 24)  ## How far out, and to the left, they first saw the coast.
-const SEEN_INLAND := 44  ## How far explorers go to find the neighbors' town.
 const COST_OPEN := 1.0
 const COST_MARSH := 1.5
 const COST_TREE := 1.0  ## Added to the ground's own cost.
@@ -247,25 +246,40 @@ const MOST_FISH := 40 * FISH  ## At one spot.
 const FISH_A_WEEK := 2 * FISH
 const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are left.
 
-## Exploring.
-const TOWN_TRIP_DAYS := 8  ## There and back, with the walk out.
-const SHORE_TRIP_DAYS := 5
-const LEAST_AWAY := TICKS_PER_DAY  ## However long they took to get out of sight.
-## The shore wants numbers: the more people, the more of it they cover and the safer
-## they are.
-const PEOPLE_PER_SPOT := 6  ## For each fishing spot found, the nearest first.
+## The neighbors' town.
+const TOWN_AWAY := Vector2i(38, 50)  ## Tiles from the landing place.
+const TOWN_INLAND := 24.0
+const TOWN_SIZE := 7  ## Tiles from the middle of the clearing to its edge.
+const HOUSES_IN_TOWN := 6
+const TOWN_KEEPS := 13  ## Nobody else can build this near the middle.
+
+## Exploring. People walk hard for as long as they are out, and stop to eat what they
+## took. They turn back when what is left will only just get them home.
+const CAMP_TICKS := 60  ## For a meal.
+const STAY_TICKS := TICKS_PER_DAY  ## In the town, or at the end of the way.
+const TURN_TICKS := 30  ## Before starting back from anywhere else.
+const ABREAST := 3
+const NEARLY_THERE := 10  ## Cells from the end, when nobody turns back for want of food.
+const KEEP_BACK := TICKS_PER_DAY  ## Of walking for each of them, for whatever goes wrong.
+const USUAL_DAYS_OUT := 5  ## What someone would pack for who doesn't know how far it is.
+const INLAND_TRIP := Vector2i(30, 75)  ## Tiles, for those who go to see what is there.
+const MOSTLY_EXPLORED := 90  ## Percent of the country, when there is nothing left to go for.
+## The chance of being set upon each day, out of a thousand, for each person short of
+## enough to be left alone.
 const SAFE_ON_SHORE := 30
-const SHORE_DANGER := 1  ## Chances in a hundred, for each person short of that.
-## The town wants judgment: too few are easy prey, and too many look like an attack.
+const SHORE_DANGER := 1
+const SAFE_INLAND := 30
+const INLAND_DANGER := 2
 const SAFE_IN_TOWN := 22
 const TOWN_DANGER := 3
-const HOSTILE_DANGER := 25  ## Added if the neighbors think badly of the colony.
+const HOSTILE_DANGER := 20  ## Added on the way to the town if they think badly of the colony.
 const HOSTILE_BELOW := 35
-const RESPECTED := Vector2i(16, 25)  ## A party of this size makes a good impression.
+const MOST_LOST := 3  ## One in this many, when a party comes to grief.
+## What the town makes of a party's size: too few aren't taken seriously, and too many
+## look like an attack.
+const RESPECTED := Vector2i(16, 25)
 const REGARD_RESPECT := 5
 const REGARD_CROWD := -15  ## The worst that too many can do. One less for each.
-const MOST_LOST := 3  ## One in this many, when a party comes to grief.
-const SHORE_WALK := 18  ## Rows along the shore before a party is out of sight.
 
 ## Food that goes bad in a day, out of every 10,000 barrels: in the open, in a
 ## storehouse on dry ground, and in one with marsh all round it. Rain doubles the
@@ -340,10 +354,11 @@ const COPPER_GLUT := 3000
 const AXE_GLUT := 800
 const GLUT_LASTS := 98  ## Percent left after a day.
 
-const FIRST_VISIT := Vector2i(4, 7)  ## Days after there is a trading post.
-const DAYS_BETWEEN_VISITS := Vector2i(12, 18)
+## Days before they set out: once there is a trading post, and after they are home again.
+## The walk takes them another three to six each way.
+const FIRST_VISIT := Vector2i(2, 4)
+const DAYS_BETWEEN_VISITS := Vector2i(9, 14)
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
-const COMES_FROM := Vector2i(14, 24)  ## Tiles inland of the trading post.
 
 ## What they think of the colony, out of 100.
 const REGARD := 50

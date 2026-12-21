@@ -176,7 +176,6 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	var explore := _main._hud.explore
 	check(explore.visible, "the key didn't open the window")
 	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
-	check(_button_named("Embark").disabled, "nobody can embark")
 
 	# The player isn't told what is out there, unless they ask.
 	var told_of := func(words: Array) -> bool:
@@ -189,52 +188,50 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(not told_of.call(secrets), "the window gives something away")
 	var town := explore._quests[0]
 	var north := explore._quests[1]
-	await _click(_middle(town["ask"]))
+	await _click(_middle(town["choose"]))
+	await _click(_button("Advice"))
 	check(told_of.call(["we know nothing of them"]), "no advice about the smoke")
 	sim.apply_command({"type": "dev_regard", "regard": 10})
 	await _frames(2)
 	check(told_of.call(["no love for us"]), "no warning about neighbors who are angry")
 	sim.apply_command({"type": "dev_regard", "regard": B.REGARD})
-	await _click(_middle(town["ask"]))
+	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen with advice in it")
+	await _click(_button("Advice"))
 	check(not told_of.call(secrets), "the advice is still there")
+	await _click(_button("Back"))
 
-	# Two parties, with nobody in both.
+	# Which party goes, and what they take. Each is packed for as long a walk as the last.
 	await _click(_middle(north["choose"]))
+	await _click(_button("Company: 30"))
+	var much := explore._food
+	await _click(_button("Scouts: 6"))
+	check(explore._food * 3 < much, "scouts take %d barrels, and a company %d" % [explore._food, much])
+	await _click(_button("Party: 18"))
+	for i in 3:
+		await _click(_button("−5"))
+	check(_button_named("Embark").disabled and explore._problem.visible, "they can go with one barrel")
 	await _click(_button("+5"))
 	await _click(_button("+5"))
-	await _click(_button("Use 20 people"))
-	check(not _button_named("Embark").disabled, "one party should be enough to embark")
-	await _click(_middle(town["choose"]))
-	for i in 7:
-		await _click(_button("+5"))
-	check(_shows_button("Use 40 people"), "more than forty can be chosen")
-	await _click(_button("−5"))
-	await _click(_button("+5"))
-	await _click(_button("Use 40 people"))
-	for id in explore._parties[0]:
-		check(not explore._parties[1].has(id), "someone is going two ways")
-	await _click(_middle(town["choose"]))  # On second thoughts, not there yet.
-	await _click(_button("Untick all"))
-	await _click(_button("Send nobody"))
-	check_eq(explore._parties.keys(), [1], "parties after standing one down")
+	await _click(_button("−1"))
+	check_eq(explore._food, 10, "barrels to take")
 	await _click(_button("Embark"))
 	check(not explore.visible, "the window stayed open")
-	check_eq(sim.idle_count(), 75, "people left behind")
+	check_eq(sim.idle_count(), 77, "people left behind")
 	await _click(_button("Explore"))
-	check(not north["choose"].is_visible_in_tree() and _button_named("Embark").disabled, "they can be sent twice")
+	check(not north["choose"].is_visible_in_tree() and north["show"].is_visible_in_tree(), "they can be sent twice")
+	await _click(_middle(north["show"]))
+	check(_main._map.pointed_at >= 0, "the player isn't shown where they are")
 	await _key(KEY_ESCAPE)
 	_main.set_speed(0)
-	for i in 4:
-		if sim.away_count() == 0:
-			_main.skip_days(1)
+	_main.skip_days(2)
 	await _frames(2)
-	check_eq(sim.away_count(), 20, "people away")
-	check(sim.settlers.size() == 80, "people still here")
-	_main.skip_days(10)
+	check_eq(sim.away_count(), 18, "people away")
+	check(_main._map.signs.has("party 1"), "nothing shows where they are")
+	_main.skip_days(30)
 	await _frames(2)
 	var report := _main._hud.report
 	check(report.visible and report._text.text.contains("fish"), "the report says '%s'" % report._text.text)
-	check(sim.day() < 8, "skipped past the report, to day %d" % sim.day())
+	check(sim.day() < 25, "skipped past the report, to day %d" % sim.day())
 	await _key(KEY_ESCAPE)
 	await _pick(Defs.STOREHOUSE)
 	check(report.visible and _main._tool == Hud.Tool.LOOK, "something worked behind the report")
@@ -250,7 +247,9 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Explore"))
 	check_eq(north["row"].visible, not Exploring.has_explored(sim, 1), "whether the coast is still listed")
 	await _click(_middle(town["choose"]))
-	await _click(_button("Use 10 people"))
+	await _click(_button("Company: 30"))
+	await _click(_button("+5"))
+	await _click(_button("+5"))
 	await _click(_button("Embark"))
 	sim.apply_command({"type": "dev_return"})
 	await _frames(3)
@@ -1030,7 +1029,9 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _frames(20)
 	check_eq(sim.tick_count, ticks, "time passed while choosing")
 	_main.set_speed(0)
-	await _click(_button("Use 10 people"))
+	await _click(_button("Company: 30"))
+	await _click(_button("+5"))
+	await _click(_button("+5"))
 	check(_main._is_stopped(), "the clock runs before they have been sent")
 	await _click(_button("Embark"))
 	check(not _main._is_stopped(), "the clock is still stopped")
@@ -1127,7 +1128,9 @@ func test_saving_and_loading() -> void:
 	# With a report that has been read, which shouldn't be shown again.
 	_stock_up(sim)
 	_main.skip_days(3)
-	sim.reports.append({"goal": 0, "went": 12, "lost": ["Tom Pike"], "fish": 0, "more": false, "regard": 5, "day": 2})
+	sim.reports.append({
+		"goal": 0, "went": 12, "back": 11, "lost": ["Tom Pike"], "fish": 0, "end": true, "turned": 0, "regard": 5, "day": 2, "days": 9, "seen": 500,
+	})
 	_main._reports_read = 1
 	await _click(_button("Menu"))
 	await _click(_button("Save"))

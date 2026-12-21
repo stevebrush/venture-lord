@@ -45,16 +45,18 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 13
+const SAVE_VERSION := 14
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
 
 var rng := RandomNumberGenerator.new()
-var parties: Array[Expedition] = []  ## Setting out, or gone. Those gone aren't in `settlers`.
-## What each party came back with, in order: its "goal", how many "went", the names
-## of those "lost", the fishing spots found as "fish" and whether there is "more"
-## shore to see, and how it changed what the neighbors think as "regard".
+var parties: Array[Expedition] = []  ## Out exploring, or about to be.
+## What each party came back with, in order: its "goal", how many "went" and came "back",
+## the names of those "lost", the fishing spots found as "fish", how many cells they were
+## the first to have "seen", whether they got to the "end" and why they "turned" (see
+## Expedition.Turned), how many "days" they took, and how they changed what the neighbors
+## think as "regard".
 var reports: Array[Dictionary] = []
 var tick_count := 0
 var map := WorldMap.new()
@@ -89,6 +91,7 @@ var last_rain := -100  ## The last day it rained.
 var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ## What has happened lately, for the player to be told. Each has a "kind":
 ##   "death" with a "name"
+##   "set_upon", an exploring party on its way to its "goal", with how many were "lost"
 ##   "food_bad", the first time any is, with where it is "at"
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "food" and "seed"
@@ -267,17 +270,13 @@ func total_food() -> int:
 	return total
 
 
-## How many people are away, out of sight.
+## How many people are out exploring, or about to be.
 func away_count() -> int:
-	var count := 0
-	for party in parties:
-		count += party.members.size()
-	return count
+	return settlers.filter(func(each: Settler) -> bool: return each.site < 0).size()
 
 
-## Whether there is nobody left, here or away.
 func is_lost() -> bool:
-	return settlers.is_empty() and away_count() == 0
+	return settlers.is_empty()
 
 
 # --- Commands ----------------------------------------------------------------
@@ -297,8 +296,8 @@ func is_lost() -> bool:
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "set_rations", "ration": B.Ration}
 ##   {"type": "keep_bad_food", "on": bool}  or have it thrown out every day
-##   {"type": "explore", "parties": Array[Dictionary]}  all together or not at all,
-##       each with a "goal" (Expedition.Goal) and "people": Array[int]
+##   {"type": "explore", "goal": Expedition.Goal, "party": int, "food": int}  which of
+##       Expedition.PARTIES, and the barrels they take
 ##   {"type": "choose_seed", "id": int, "extra": bool}  for a field with its harvest
 ##       in: whether to keep a barrel to plant another field with, or only its own
 ##   {"type": "eat_seed"}  once there is nothing else
@@ -333,7 +332,7 @@ func apply_command(command: Dictionary) -> String:
 			Food.throw_out_bad(self)
 			return ""
 		"explore":
-			return Exploring.explore(self, command["parties"])
+			return Exploring.explore(self, command["goal"], command["party"], command["food"])
 		"choose_seed":
 			return Farming.choose_seed(self, command["id"], command["extra"])
 		"eat_seed":

@@ -17,6 +17,8 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -59,7 +61,7 @@ func _play(seed_value: int, days: int) -> void:
 			_govern(sim)
 		sim.tick()
 		if tick % B.TICKS_PER_DAY == 0:
-			lived += sim.settlers.size() + sim.away_count()
+			lived += sim.settlers.size()
 		if first_year < 0 and sim.day() == 245:  # New Year.
 			first_year = sim.dead.size()
 	var causes := {}
@@ -107,10 +109,16 @@ func _govern(sim: Colony) -> void:
 
 
 func _explore(sim: Colony) -> void:
-	for party: Array in [[1, 24], [0, 20], [2, 24]]:
-		if sim.idle_count() >= party[1] and sim.day() < 200:
-			var parties: Array[Dictionary] = [{"goal": party[0], "people": sim.workers_at(0).slice(0, party[1])}]
-			sim.apply_command({"type": "explore", "parties": parties})
+	for goal: Expedition.Goal in [Expedition.Goal.LEFT, Expedition.Goal.TOWN, Expedition.Goal.RIGHT]:
+		if sim.idle_count() < 18 or sim.day() > 200 or Exploring.has_explored(sim, goal) or Exploring.party_to(sim, goal) != null:
+			continue
+		if goal != Expedition.Goal.TOWN and Exploring.has_been(sim, goal):
+			continue
+		var days := 3.0
+		if goal == Expedition.Goal.TOWN:
+			days = Exploring.days_along(sim, Exploring.way_to(sim, goal)) * 1.1 + 0.3
+		var food := Exploring.food_for(sim, Exploring.pick(sim, 1), days)
+		sim.apply_command({"type": "explore", "goal": goal, "party": 1, "food": food})
 
 
 func _trade(sim: Colony) -> void:
