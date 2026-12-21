@@ -16,6 +16,7 @@ const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
 ## Commands:
@@ -28,6 +29,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
+##   {"type": "dev_reveal"}  the whole country has been seen
 ##   {"type": "dev_return"}  explorers come back now
 ##   {"type": "dev_ripen"}  every field that has been sown
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
@@ -89,6 +91,9 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_unlock":
 			sim.unlock_all = command["on"]
+			return ""
+		"dev_reveal":
+			sim.map.explore(Vector2i.ONE * WorldMap.SIZE / 2, WorldMap.SIZE)
 			return ""
 		"dev_return":
 			return _return(sim)

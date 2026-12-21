@@ -90,6 +90,7 @@ func test_places_can_be_played_in() -> void:
 		check(sim.map.known_fish.size() >= 3, "%s: explorers found %d fishing spots" % [sea, sim.map.known_fish.size()])
 
 		sim.apply_command({"type": "dev_unlock", "on": true})
+		sim.apply_command({"type": "dev_reveal"})
 		var dock := _place_by_the_water(sim)
 		if dock != null:
 			sim.apply_command({"type": "dev_finish", "id": dock.id})

@@ -6,6 +6,9 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 // A card has UVs from 0 to 1. Anything solid, such as a trunk, has them below 0.
 uniform sampler2D picture : source_color, repeat_disable, filter_linear_mipmap;
 
+uniform sampler2D explored : repeat_disable, filter_linear;
+uniform float size = 160.0;
+
 varying vec3 out_of_crown;
 varying flat vec2 state;  // How far it has faded out, and how brightly it is marked.
 
@@ -14,6 +17,9 @@ void vertex() {
 	float sway = sin(TIME * 1.1 + place.x * 0.7 + place.z * 0.9) + 0.5 * sin(TIME * 2.3 + VERTEX.y * 3.0 + place.x);
 	VERTEX.x += sway * 0.010 * VERTEX.y * VERTEX.y;
 	state = INSTANCE_CUSTOM.xy;
+	if (textureLod(explored, (place.xz + 0.5) / size, 0.0).r < 0.72) {
+		VERTEX = vec3(0.0);  // Nobody has seen it yet.
+	}
 	out_of_crown = normalize((MODELVIEW_NORMAL_MATRIX * NORMAL));
 }
 

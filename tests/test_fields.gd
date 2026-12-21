@@ -221,6 +221,7 @@ func test_field_choosing_seed() -> void:
 ## Digs a second field and sees both of them growing the next spring.
 func _plant_both(sim: Colony, field: Building) -> void:
 	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_reveal"})
 	var next := _place(sim, field.cell - Vector2i(6, 0), Defs.FIELD)
 	sim.apply_command({"type": "dev_finish", "id": next.id})
 	_run_until(sim, func() -> bool: return Farming.can_plant(sim), 250)

@@ -30,6 +30,7 @@ const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Sight := preload("res://scripts/sim/sight.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -44,7 +45,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 11
+const SAVE_VERSION := 12
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -145,6 +146,8 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	next_settler_id = settlers.size()
 	Fishing.stock_the_shore(self)
 	ship.plan(seed_value, 0)
+	Sight.look_from_the_ship(self)
+	Sight.update(self)
 
 
 func tick() -> void:
@@ -162,6 +165,7 @@ func tick() -> void:
 	Supply.update_ship(self)
 	for settler in settlers:
 		Tasks.update(self, settler)
+	Sight.update(self)
 	if needs_off:
 		return
 	for building in buildings:

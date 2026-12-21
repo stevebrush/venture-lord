@@ -23,13 +23,14 @@ const WHOLE_MAP := Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)
 # --- Helpers -----------------------------------------------------------------
 
 
-## Everything can be built, and the ship left no lumber behind.
+## Everything can be built, the whole country is known, and the ship left no lumber.
 ## Unless asked for the real thing, it never rains and nobody needs to eat, so
 ## that those don't upset the timings.
 func _colony(seed_value := 1, real := false) -> Colony:
 	var sim := Colony.new()
 	sim.setup(seed_value)
 	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_reveal"})
 	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": -B.START_LUMBER})
 	if not real:
 		sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})

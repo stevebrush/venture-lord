@@ -31,6 +31,7 @@ func _everywhere(sim: Colony, good: int) -> int:
 func test_dismantle_each_kind() -> void:
 	var sim := _colony()
 	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_reveal"})
 	_lend_seed(sim, 3)
 	for kind: String in Defs.CAN_BUILD:
 		var near := sim.map.landing - Vector2i(9, 0)
@@ -79,6 +80,7 @@ func test_dismantle_homes_and_fields() -> void:
 
 	# Seed waiting in a field can be planted somewhere else.
 	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_reveal"})
 	_lend_seed(sim, 1)
 	var field := _finished(sim, Defs.FIELD, sim.map.landing - Vector2i(10, 0))
 	_lend_seed(sim, -10)
@@ -132,6 +134,7 @@ func test_dismantle_at_random() -> void:
 	for seed_value in 8:
 		var sim := _hungry_colony(seed_value)
 		sim.apply_command({"type": "dev_unlock", "on": true})
+		sim.apply_command({"type": "dev_reveal"})
 		sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 600})
 		_lend_seed(sim, 12)
 		var dice := RandomNumberGenerator.new()

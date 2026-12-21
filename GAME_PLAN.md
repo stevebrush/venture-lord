@@ -22,8 +22,7 @@
 |---|---|---|
 | Goal | None; ships keep coming | Three years, with enough reputation left at the end |
 | Judgment | Orders are checked when a ship comes, and set its cargo | The same, and a reputation, a written evaluation, and being recalled if it falls too low |
-| Ground | Stepped hills, 160×160, all of it in sight | The same, with fog of war |
-| Exploring | Parties of 10 to 40 leave the map and come back on a timer | Real journeys that lift the fog, with food packed by the player and a choice of three prepared parties |
+| Exploring | Parties of 10 to 40 leave the map, come back on a timer, and then lift the fog where they went | Real journeys that lift it as they go, with food packed by the player and a choice of three prepared parties |
 | Trade | At a trading post | No post. Visits begin after "Column of Smoke". Gifts to choose from, and trading expeditions |
 | Fishing stages | Locked until explorers find fish | Open from the start, but still beside a fishing hole. Need fish hooks |
 | Housing | Cottages, after the storehouse | Barracks from the start; family houses after the second ship |
@@ -46,7 +45,7 @@
    - *The sea on any side (done).* A map is made from a `Place`, which says which sides the sea is on: one for a coast, two for a cape, three for a peninsula, four for an island. Scenarios and the sandbox will each be a `Place`, with more in it.
    - *The 3D view (done).* The whole game is drawn in 3D, and the 2D drawing is gone. The map turns with Q and E, or the arrows on the small map, which turns too. Trees in front of buildings fade. Exploring moved from E to X.
    - *As measured* on an M2 Pro at 3456×1924: 4 to 15 ms a frame with 100 people, and 12 to 17 with 500.
-   - *Next:* fog of war.
+   - *Fog of war (done).* What nobody has seen lies under mist, and can't be built on or cut. What has been seen stays, but is dimmed when nobody is near. People see 7 cells, and one more for each 2 steps up a hill. At the start they know the landing place, the water they came by, and at least 30 trees. Explorers show the way they went when they are back, and the neighbors can only be seen coming once they are near someone. It costs about 1 ms a frame.
    - *Later, perhaps:* people could dig ground level. It is something that wants many hands and little lumber.
 4. **Food and tools.** The three states of food, and tools as things that are stored and fetched.
 5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach. Rivers come with this step, since crossing them and going by boat belong together. Wide tidal ones like the James, at the height of the sea, come first. They need fords or bridges, fresh water told from salt, and land that is cut off on purpose, which map-making and `would_cut_off()` don't allow for yet.

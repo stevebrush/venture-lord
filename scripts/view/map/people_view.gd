@@ -83,6 +83,7 @@ var _tools: Dictionary[String, ArrayMesh] = {}
 var _moves := AnimationLibrary.new()
 var _figures: Dictionary[int, Figure] = {}
 var visitors: Array[Figure] = []
+var show_visitors := false  ## Whether anyone can see them.
 
 
 func setup(land: LandView) -> void:
@@ -116,6 +117,14 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 			_figures[id].root.queue_free()
 			_figures.erase(id)
 	_show_visitors(sim.neighbors, between, delta, speed)
+
+
+## Where everyone is on the map, as drawn.
+func places() -> Array[Vector2]:
+	var all: Array[Vector2] = []
+	for figure: Figure in _figures.values():
+		all.append(Vector2(figure.root.position.x, figure.root.position.z))
+	return all
 
 
 func count() -> int:
@@ -214,7 +223,7 @@ func _show_visitors(neighbors: Neighbors, between: float, delta: float, speed: f
 		visitors.append(figure)
 	for i in visitors.size():
 		var figure := visitors[i]
-		figure.root.visible = neighbors.is_about()
+		figure.root.visible = show_visitors
 		if not figure.root.visible:
 			continue
 		# Arriving out of the woods is a jump, not a walk across the map.

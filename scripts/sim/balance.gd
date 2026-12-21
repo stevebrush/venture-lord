@@ -44,6 +44,12 @@ const ORDER_STORES := 100
 
 ## Movement, in tiles per tick on open ground. Costs divide the speed.
 const WALK_SPEED := 0.08
+const SIGHT := 7  ## How far people see, in cells.
+const STEPS_TO_SEE_FURTHER := 2  ## Steps up a hill for each cell more.
+const SEEN_ASHORE := 11  ## How far they saw round the landing place as they came in.
+const TREES_IN_SIGHT := 30  ## If there are fewer, they saw further.
+const SEEN_AT_SEA := Vector2i(28, 24)  ## How far out, and to the left, they first saw the coast.
+const SEEN_INLAND := 44  ## How far explorers go to find the neighbors' town.
 const COST_OPEN := 1.0
 const COST_MARSH := 1.5
 const COST_TREE := 1.0  ## Added to the ground's own cost.

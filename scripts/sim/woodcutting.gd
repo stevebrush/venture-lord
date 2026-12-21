@@ -41,11 +41,13 @@ static func has_lumber_camp(sim: Colony) -> bool:
 
 
 ## Trees in an area that a lumber camp could cut, leaving out those that another
-## camp has. Without a camp, all of them.
+## camp has or that nobody has seen. Without a camp, all of them.
 static func trees_for(sim: Colony, camp: Building, area: Rect2i) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
 	for cell in WorldMap.cells_in(area):
-		if sim.map.trees.has(cell) and (camp == null or sim.map.marked.get(cell, camp.id) == camp.id):
+		if not sim.map.trees.has(cell):
+			continue
+		if camp == null or (sim.map.marked.get(cell, camp.id) == camp.id and sim.map.is_explored(cell)):
 			found.append(cell)
 	return found
 
@@ -55,9 +57,11 @@ static func trees_problem(sim: Colony, camp: Building, area: Rect2i) -> String:
 	if not trees_for(sim, camp, area).is_empty():
 		return ""
 	for cell in WorldMap.cells_in(area):
-		if sim.map.trees.has(cell):
+		if sim.map.marked.has(cell):
 			var owner := sim.building_by_id(sim.map.marked[cell])
 			return "Those trees are already marked for the %s." % owner.title().to_lower()
+	if not WorldMap.cells_in(area).any(sim.map.is_explored):
+		return "Nobody has been there yet."
 	return "No trees there to mark."
 
 

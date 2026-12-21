@@ -146,6 +146,7 @@ func test_hills() -> void:
 func test_slopes_slow_people_and_stop_building() -> void:
 	var sim := Colony.new()
 	sim.setup(1)
+	sim.apply_command({"type": "dev_reveal"})
 	var map := sim.map
 	map.trees.clear()
 	map.terrain.fill(WorldMap.Terrain.GRASS)
@@ -172,6 +173,7 @@ func test_dark_earth() -> void:
 	for seed_value in 60:
 		var sim := Colony.new()
 		sim.setup(seed_value)
+		sim.apply_command({"type": "dev_reveal"})
 		var map := sim.map
 		var nearest := INF
 		var oaks := 0

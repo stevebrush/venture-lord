@@ -96,6 +96,7 @@ func _init() -> void:
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	var explorers := _row(column, "Explorers")
 	_add_button(explorers, "Bring back now", func() -> void: ordered.emit({"type": "dev_return"}))
+	_add_button(explorers, "Show the whole map", func() -> void: ordered.emit({"type": "dev_reveal"}))
 	_meals = _stock_row(column, "Meals", 50, func(count: int) -> void:
 		ordered.emit({"type": "dev_meals", "count": count})
 	)

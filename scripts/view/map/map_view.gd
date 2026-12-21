@@ -12,6 +12,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
+const FogView := preload("res://scripts/view/map/fog_view.gd")
 const ForestView := preload("res://scripts/view/map/forest_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
@@ -20,6 +21,7 @@ const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Sight := preload("res://scripts/sim/sight.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
 const SignsView := preload("res://scripts/view/map/signs_view.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -38,6 +40,7 @@ var forest := ForestView.new()
 var buildings := BuildingsView.new()
 var people := PeopleView.new()
 var sea := SeaView.new()
+var fog := FogView.new()
 var signs := SignsView.new()
 var cursor := Outline.new()  ## What is under the mouse.
 var selection := Outline.new()  ## The building the player has chosen.
@@ -64,12 +67,14 @@ func setup(sim: Colony) -> void:
 	people.setup(land)
 	sea.setup(models.wood)
 	eye.setup(land)
+	fog.setup(eye, noise)
+	forest.hide_unexplored(fog.explored)
 	cursor.setup(land)
 	selection.setup(land)
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.hide()
 	_light()
-	for part: Node in [land, forest, buildings, people, sea, _ghost, selection, cursor, eye, signs]:
+	for part: Node in [land, forest, buildings, people, sea, _ghost, selection, cursor, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -102,8 +107,12 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		_seen_side = eye.toward()
 		_see_past_trees(sim)
 	buildings.show_state(sim)
+	# Visitors come out of the mist only when someone is there to see them.
+	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
 	people.show_state(sim, between, delta, speed)
 	sea.show_state(sim)
+	var at_sea: Variant = Vector2(sea.ship.position.x, sea.ship.position.z) if sea.ship.visible else null
+	fog.show_state(sim, people.places(), at_sea)
 	_hang_signs(sim, camp_id)
 	land.ground.set_shader_parameter("grid", GRID if show_grid else 0.0)
 	_sun.directional_shadow_max_distance = eye.far
@@ -227,7 +236,7 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		for cell in sim.map.fish:
 			if Fishing.knows_fish(sim, cell):
 				signs.hang("fish %d %d" % [cell.x, cell.y], Signs.Kind.FISH, eye, sea.shoals[cell].position + Vector3.UP * 0.7)
-	if sim.neighbors.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
+	if people.show_visitors and sim.neighbors.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
 		signs.hang("trade", Signs.Kind.TRADE, eye, people.visitors[0].root.position + Vector3.UP * 1.2)
 	if sim.settler_by_id(pointed_at) != null:
 		signs.hang("pointer", Signs.Kind.POINTER, eye, people.middle_of(pointed_at) + Vector3.UP * 0.5)

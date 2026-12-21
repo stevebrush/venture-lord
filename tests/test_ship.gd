@@ -99,6 +99,7 @@ func test_ship_orders_decide_the_next_cargo() -> void:
 	check(Orders.current(sim).all(func(order: Orders.Order) -> bool: return not Orders.is_met(sim, order)), "something is done already")
 	for kind: String in [Defs.STOREHOUSE, Defs.FISHING_STAGE]:
 		sim.apply_command({"type": "dev_unlock", "on": true})
+		sim.apply_command({"type": "dev_reveal"})
 		var built := _place(sim, sim.map.landing - Vector2i(8 if kind == Defs.STOREHOUSE else 0, 0), kind)
 		check(not Orders.is_met(sim, Orders.Order.STOREHOUSE) or kind != Defs.STOREHOUSE, "a site counts as built")
 		sim.apply_command({"type": "dev_finish", "id": built.id})

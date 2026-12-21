@@ -97,9 +97,9 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	return unlock
 
 
-## Why a building can't go here, or "" if it can. `all_fish` counts fishing spots
-## that nobody has found yet.
-static func placement_problem(sim: Colony, kind: String, cell: Vector2i, all_fish := false) -> String:
+## Why a building can't go here, or "" if it can. With `if_all_known`, it is as if the
+## whole country had been explored, and every fishing spot found.
+static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_known := false) -> String:
 	if not Defs.CAN_BUILD.has(kind):
 		return "That can't be built."
 	var rect := Rect2i(cell, Defs.DEFS[kind]["size"])
@@ -114,6 +114,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, all_fis
 	for spot in WorldMap.cells_in(rect):
 		if not sim.map.in_bounds(spot):
 			return "That's off the edge of the map."
+		if not if_all_known and not sim.map.is_explored(spot):
+			return "Nobody has been there yet."
 		if sim.map.is_water(spot):
 			return "Can't build on water."
 		if kind == Defs.WELL and sim.map.terrain_at(spot) == WorldMap.Terrain.MARSH:
@@ -132,7 +134,7 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, all_fis
 	if kind == Defs.FISHING_STAGE:
 		if not Fishing.is_by_the_water(sim, rect):
 			return "It has to be at the water's edge."
-		if Fishing.spot_beside(sim, rect, all_fish) == Colony.NOWHERE:
+		if Fishing.spot_beside(sim, rect, if_all_known) == Colony.NOWHERE:
 			return "There are no fish here that you know of. Look for ripples in the water."
 	if not Defs.DEFS[kind].get("open", false) and sim.map.would_cut_off(Tasks.gathering_cell(sim), rect, planned):
 		return "That would block the way through."

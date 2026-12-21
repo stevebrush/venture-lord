@@ -116,6 +116,7 @@ func test_order_lumber_is_paid_up_front() -> void:
 	# The price never changes.
 	_lend(sim, 200)
 	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_reveal"})
 	for kind: String in [Defs.COOK_FIRE, Defs.LUMBER_CAMP, Defs.FISHING_STAGE]:
 		for i in 3:
 			var before := Construction.lumber_to_spare(sim)
@@ -159,6 +160,7 @@ func test_order_no_site_waits_for_lumber() -> void:
 	for seed_value in 4:
 		var sim := _fresh(seed_value)
 		sim.apply_command({"type": "dev_unlock", "on": true})
+		sim.apply_command({"type": "dev_reveal"})
 		_start(sim, Defs.LUMBER_CAMP)
 		_finish_all(sim)
 		_start(sim, Defs.COOK_FIRE)
@@ -181,6 +183,7 @@ func test_order_lumber_adds_up() -> void:
 		var sim := _fresh(seed_value)
 		sim.apply_command({"type": "dev_needs", "on": true})
 		sim.apply_command({"type": "dev_unlock", "on": true})
+		sim.apply_command({"type": "dev_reveal"})
 		var dice := RandomNumberGenerator.new()
 		dice.seed = seed_value + 50
 		var spent := 0

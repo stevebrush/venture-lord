@@ -17,6 +17,7 @@ const HIDES := [0.7, 1.4, 2.1, 2.8, 3.5]  ## Cells behind a tree that it can hid
 
 var _land: LandView
 var _leaves: ShaderMaterial
+var _materials: Array[ShaderMaterial] = []
 var _trees: Array[Array] = []  ## For each kind of tree, its variants.
 var _stump: ArrayMesh
 var _tufts: Dictionary[String, ArrayMesh] = {}
@@ -55,6 +56,14 @@ func setup(land: LandView) -> void:
 	_tufts["ferns"] = TreeModels.tuft(_leaves, 11, 0.26, Color(0.155, 0.31, 0.085))
 	for chunk in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE / CHUNK, WorldMap.SIZE / CHUNK)):
 		_draw_tufts(chunk)
+
+
+## Leaves out whatever grows where nobody has been. Otherwise treetops would stand out of
+## the mist. `explored` has a dot for each cell.
+func hide_unexplored(explored: Texture2D) -> void:
+	for material in _materials:
+		material.set_shader_parameter("explored", explored)
+		material.set_shader_parameter("size", float(WorldMap.SIZE))
 
 
 ## Draws again whichever parts have changed. `built_on` is every cell under a building,
@@ -213,4 +222,5 @@ func _material(picture: Texture2D) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://scripts/view/map/leaves.gdshader")
 	material.set_shader_parameter("picture", picture)
+	_materials.append(material)
 	return material

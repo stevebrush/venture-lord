@@ -21,6 +21,7 @@ var site := 0
 ## Position in grid units. Whole numbers are the middle of a cell.
 var pos := Vector2.ZERO
 var path: Array[Vector2i] = []
+var looked_from := Vector2i(-1, -1)  ## Where they last looked round. Not saved. See sight.gd.
 
 var task := Task.NONE
 var target := Vector2i.ZERO  ## The tree being cut, or the pile being fetched.

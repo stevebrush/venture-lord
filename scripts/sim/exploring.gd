@@ -11,6 +11,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Sight := preload("res://scripts/sim/sight.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -201,15 +202,20 @@ static func bring_back(sim: Colony, party: Expedition) -> void:
 		var before := sim.neighbors.regard
 		sim.neighbors.regard = clampi(before + Expedition.regard_change(party.went), 0, 100)
 		report["regard"] = sim.neighbors.regard - before
+		Sight.report(sim, party.goal, B.SEEN_INLAND)
 	else:
 		# Some days' walking goes better than others.
 		# People in low spirits don't go as far.
 		var eager := party.went * mini(100, 60 + spirits / 2) / 100
 		var reach := maxi(1, (eager + sim.rng.randi_range(0, B.PEOPLE_PER_SPOT / 2)) / B.PEOPLE_PER_SPOT)
+		var furthest := B.SHORE_WALK + B.SIGHT
 		for spot in _unseen_fish(sim, party.goal).slice(0, reach):
 			sim.map.known_fish[spot] = true
 			report["fish"] += 1
+			var aside: Vector2i = (spot - sim.map.landing) * sim.map.leftward()
+			furthest = maxi(furthest, absi(aside.x + aside.y))
 		report["more"] = not has_explored(sim, party.goal)
+		Sight.report(sim, party.goal, furthest)
 	sim.reports.append(report)
 	if lost.is_empty():
 		sim.last_safe_return = sim.day()

@@ -38,6 +38,8 @@ var start := Vector2i.ZERO  ## The cell just inland of it, where people set out 
 var hollows: Dictionary[Vector2i, bool] = {}
 ## Rich black soil under big oaks, the best there is for corn.
 var dark: Dictionary[Vector2i, bool] = {}
+var explored := PackedByteArray()  ## 1 for each cell that anyone has ever seen.
+var explored_count := 0  ## Goes up as more is, so a view can tell when to look again.
 var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
 var known_fish: Dictionary[Vector2i, bool] = {}  ## Those explorers have found.
 
@@ -50,6 +52,9 @@ var _region := PackedInt32Array()  ## Cells that can reach each other share a nu
 ## Makes new land. `place` says what sort.
 func generate(rng: RandomNumberGenerator, place := Place.new()) -> void:
 	MapMaker.new().make(self, rng, place)
+	explored.resize(SIZE * SIZE)
+	explored.fill(0)
+	explored_count = 0
 
 
 ## The way inland from the landing place.
@@ -76,6 +81,21 @@ func water_out_from(cell: Vector2i) -> Vector2i:
 	while in_bounds(cell) and not is_water(cell):
 		cell += seaward
 	return cell
+
+
+func is_explored(cell: Vector2i) -> bool:
+	return in_bounds(cell) and explored[index_of(cell)] == 1
+
+
+## Everything within `reach` of a cell has been seen.
+func explore(cell: Vector2i, reach: int) -> void:
+	for y in range(maxi(cell.y - reach, 0), mini(cell.y + reach + 1, SIZE)):
+		var across := int(sqrt(reach * reach - (y - cell.y) * (y - cell.y)))
+		var row := y * SIZE
+		for at in range(row + maxi(cell.x - across, 0), row + mini(cell.x + across + 1, SIZE)):
+			if explored[at] == 0:
+				explored[at] = 1
+				explored_count += 1
 
 
 ## How good the ground is for corn, as a percentage.
@@ -318,6 +338,7 @@ func to_dict() -> Dictionary:
 		"dark": _cell_list(dark.keys()),
 		"fish": _number_list(fish),
 		"known_fish": _cell_list(known_fish.keys()),
+		"explored": explored.hex_encode(),
 		"marked": _number_list(marked),
 		"stumps": _cell_list(stumps.keys()),
 		"solid": _cell_list(solid.keys()),
@@ -337,6 +358,8 @@ func from_dict(data: Dictionary) -> void:
 	_read_cells(data["dark"], dark)
 	_read_numbers(data["fish"], fish)
 	_read_cells(data["known_fish"], known_fish)
+	explored = String(data["explored"]).hex_decode()
+	explored_count = explored.count(1)
 	_read_cells(data["stumps"], stumps)
 	_read_cells(data["solid"], solid)
 	landing = Vector2i(int(data["landing"][0]), int(data["landing"][1]))

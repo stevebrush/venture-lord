@@ -8,6 +8,7 @@ signal turned(by: int)  ## Quarter turns clockwise.
 const Colony := preload("res://scripts/sim/colony.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
+const Sight := preload("res://scripts/sim/sight.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -28,6 +29,7 @@ const GROUND := {
 	WorldMap.Terrain.MARSH: Color(0.33, 0.37, 0.24),
 }
 const LIGHTER := 0.035  ## For each step up.
+const UNKNOWN := Color(0.40, 0.36, 0.28)  ## Bare parchment, a little dirty.
 const BLUFF := Color(0.55, 0.45, 0.32)
 
 var _sim: Colony
@@ -35,6 +37,8 @@ var _picture: Image
 var _texture: ImageTexture
 var _canvas: Control
 var _drawn_trees: Dictionary[Vector2i, bool] = {}
+var _drawn_explored := PackedByteArray()  ## What had been seen when it was last painted.
+var _drawn_count := 0
 var _scale := 1.0  ## Screen units here for each cell across the map.
 var _yaw := deg_to_rad(45.0)  ## How far round the view has turned.
 var _view := Rect2()  ## The part of the map the player is looking at, on the canvas.
@@ -73,8 +77,11 @@ func show_map(sim: Colony) -> void:
 	_scale = WIDTH / (WorldMap.SIZE * sqrt(2.0))
 	_canvas.custom_minimum_size = Vector2(WIDTH, WIDTH / 2.0)
 	_picture = Image.create_empty(WorldMap.SIZE, WorldMap.SIZE, false, Image.FORMAT_RGBA8)
+	_drawn_trees.clear()
 	for cell in WorldMap.cells_in(WorldMap.WHOLE):
 		_paint(cell)
+	_drawn_explored = sim.map.explored.duplicate()
+	_drawn_count = sim.map.explored_count
 	_texture = ImageTexture.create_from_image(_picture)
 
 
@@ -89,8 +96,14 @@ func refresh(eye: Eye, delta: float) -> void:
 	if _wait > 0.0:
 		return
 	_wait = REFRESH_SECONDS
-	if _drawn_trees.size() == _sim.map.trees.size():
+	if _drawn_trees.size() == _sim.map.trees.size() and _drawn_count == _sim.map.explored_count:
 		return
+	if _drawn_count != _sim.map.explored_count:
+		_drawn_count = _sim.map.explored_count
+		for i in _drawn_explored.size():
+			if _drawn_explored[i] != _sim.map.explored[i]:
+				_paint(Vector2i(i % WorldMap.SIZE, i / WorldMap.SIZE))
+		_drawn_explored = _sim.map.explored.duplicate()
 	for cell: Vector2i in _drawn_trees.keys():
 		if not _sim.map.trees.has(cell):
 			_drawn_trees.erase(cell)
@@ -103,6 +116,11 @@ func _paint(cell: Vector2i) -> void:
 	if _sim.map.trees.has(cell):
 		color = TREE
 		_drawn_trees[cell] = true
+	if not _sim.map.is_explored(cell):
+		_picture.set_pixelv(cell, UNKNOWN)
+		return
+	if _sim.map.trees.has(cell):
+		pass
 	elif _sim.map.slope_at(cell) >= 3:
 		color = BLUFF
 	_picture.set_pixelv(cell, color.lightened(_sim.map.step_at(cell) * LIGHTER))
@@ -131,7 +149,7 @@ func _draw_map() -> void:
 		_canvas.draw_circle(_to_canvas(cell), 1.8, FISH)
 	for settler in _sim.settlers:
 		_dot(settler.pos, 1.2, PERSON)
-	if _sim.neighbors.is_about():
+	if _sim.neighbors.is_about() and Sight.can_see(_sim, Vector2i(_sim.neighbors.pos.round())):
 		_dot(_sim.neighbors.pos, 4.2, VISITORS)
 	for building in _sim.buildings:
 		var middle := Vector2(building.rect().position) + Vector2(building.rect().size - Vector2i.ONE) * 0.5

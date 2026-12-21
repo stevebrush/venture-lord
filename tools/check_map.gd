@@ -98,6 +98,7 @@ func _save_sheet(parts: Array, title: String) -> void:
 ## Every kind of building, some of them half built, corn, visitors and a ship.
 func _one_of_everything(sim: Colony) -> void:
 	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_reveal"})
 	sim.apply_command({"type": "dev_weather", "hold": 1})
 	sim.apply_command({"type": "dev_needs", "on": false})
 	sim.apply_command({"type": "dev_axes", "count": 20})

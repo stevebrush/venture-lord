@@ -631,7 +631,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	if _tool == Hud.Tool.BUILD:
 		if _spot_problem != "":
 			# What is under the trees is worth knowing before they are cut.
-			var wooded := _kind == Defs.FIELD and sim.map.in_bounds(cell) and sim.map.dark.has(cell)
+			var wooded := _kind == Defs.FIELD and sim.map.is_explored(cell) and sim.map.dark.has(cell)
 			return "Dark earth, the best for corn. " + _spot_problem if wooded else _spot_problem
 		if _kind == Defs.STOREHOUSE:
 			var damp := Construction.plan_building(sim, _kind, _footprint(cell).position).damp
@@ -668,6 +668,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		return "A ship from England"
 	if not sim.map.in_bounds(cell):
 		return ""
+	if not sim.map.is_explored(cell):
+		return "Nobody has been there yet"
 	var building := _map.building_at(sim, mouse)
 	if building != null:
 		return Widgets.site_line(sim, building)

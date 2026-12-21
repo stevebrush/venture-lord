@@ -28,6 +28,7 @@ func setup(land: LandView) -> void:
 	material.vertex_color_is_srgb = true
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.render_priority = 60  # Over the mist, to show why nothing can be built there.
 	material_override = material
 
 

@@ -19,6 +19,7 @@ const Orders := preload("res://scripts/sim/orders.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Sight := preload("res://scripts/sim/sight.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -28,6 +29,7 @@ var _main: Main
 
 ## Lets a test build whatever it likes, with plenty to pay for it.
 func _stock_up(sim: Colony) -> void:
+	sim.apply_command({"type": "dev_reveal"})
 	sim.apply_command({"type": "dev_unlock", "on": true})
 	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 200})
 
@@ -133,6 +135,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _frames(3)
 	_hold_still()
 	var sim := _main.sim
+	sim.apply_command({"type": "dev_reveal"})
 	var rows := _main._hud.build.rows
 	await _click(_button("Build"))
 	var told := func(kind: String) -> String: return rows[kind]["cost"].text
@@ -308,6 +311,34 @@ func test_outlines_show_where_food_would_spoil() -> void:
 	await _frames(2)
 
 
+func test_the_unknown_country() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var far := sim.map.landing - Vector2i(45, 0)
+	_look(far)
+	await _move(_on_screen(far))
+	await _frames(2)
+	check_eq(_main._describe(far, _on_screen(far)), "Nobody has been there yet", "what is said of it")
+	await _pick(Defs.LUMBER_CAMP)
+	await _click(_on_screen(far))
+	check(_main._plan == null, "a camp was planned where nobody has been")
+	await _key(KEY_ESCAPE)
+	var texture := _main._map.fog.explored
+	check_eq(texture.get_width(), WorldMap.SIZE, "dots across the mist")
+	await _click(_button("Dev"))
+	await _click(_button("Show the whole map"))
+	check(sim.map.is_explored(far), "the button didn't show it")
+	await _click(_button("Dev"))
+	await _frames(2)
+	check(_main._describe(far, _on_screen(far)) != "Nobody has been there yet", "it is still unknown")
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_wells_and_the_sick() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -315,6 +346,7 @@ func test_wells_and_the_sick() -> void:
 	await _frames(3)
 	_hold_still()
 	var sim := _main.sim
+	sim.apply_command({"type": "dev_reveal"})
 	var hud := _main._hud
 	var ordinary := Vector2i(-1, -1)
 	var hollow := Vector2i(-1, -1)
@@ -451,6 +483,12 @@ func test_trading_with_the_neighbors() -> void:
 	check(not _main._hud.trade.visible, "the trade window is open with nobody here")
 	check(not _main._map.people.visitors[0].root.visible, "visitors are drawn before they come")
 	sim.apply_command({"type": "dev_visit"})
+	await _frames(2)
+	check(not _main._map.people.visitors[0].root.visible, "they can be seen before they are near anyone")
+	for i in 40:  # They walk out of the woods.
+		if not Sight.can_see(sim, Vector2i(sim.neighbors.pos.round())):
+			for tick in 20:
+				sim.tick()
 	await _frames(2)
 	check(_main._map.people.visitors[0].root.visible, "nobody can be seen coming")
 
