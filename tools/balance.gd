@@ -68,6 +68,7 @@ func _play(seed_value: int, days: int) -> void:
 	var causes := {}
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
+	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
 	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
 		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled,

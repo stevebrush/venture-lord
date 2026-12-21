@@ -5,7 +5,7 @@ extends "res://scripts/view/float_window.gd"
 signal rations_set(ration: B.Ration)
 signal bad_food_ruled(keep: bool)  ## Whether to keep what has gone bad.
 
-enum Tab { ORDERS, RULES, ADVICE }
+enum Tab { ORDERS, STANDING, RULES, ADVICE }
 
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -13,10 +13,13 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Judgment := preload("res://scripts/view/judgment.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Food := preload("res://scripts/sim/food.gd")
 
-const TABS := {Tab.ORDERS: "Orders", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
+const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
 const HEIGHT := 372.0
 const FIRST_LETTER := "To the governor, from the Council in London. We have sent you out with a hundred men and what provisions could be got. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and above all see to these things:"
@@ -41,6 +44,11 @@ var _ship: Label
 var _letter: Label
 var _orders: VBoxContainer
 var _shown := ""  ## What the list of orders was last made for.
+var _thinks: Label
+var _opinion: ProgressBar
+var _term: Label
+var _would_be: Label
+var _matters: Judgment
 var _meals: Label
 var _advice: Array[Label] = []
 
@@ -56,6 +64,7 @@ func _init() -> void:
 		body.add_child(page)
 		_pages[tab] = page
 	_write_letter(_pages[Tab.ORDERS])
+	_write_standing(_pages[Tab.STANDING])
 	_write_rules(_pages[Tab.RULES])
 	for i in Advice.MOST:
 		_advice.append(Widgets.paragraph(WIDTH))
@@ -72,6 +81,8 @@ func refresh(sim: Colony) -> void:
 	match _tab:
 		Tab.ORDERS:
 			_show_orders(sim)
+		Tab.STANDING:
+			_show_standing(sim)
 		Tab.RULES:
 			for ration in rations:
 				rations[ration].set_pressed_no_signal(ration == sim.ration)
@@ -127,6 +138,46 @@ func _ship_text(sim: Colony) -> String:
 			return "The ship has sailed for England."
 	var when := sim.ship.expected(sim.day())
 	return "The next ship is expected %s." % Widgets.between(when.x, when.y)
+
+
+## What London thought when it last wrote, and what it would weigh if it looked now.
+func _write_standing(page: VBoxContainer) -> void:
+	page.add_child(Widgets.section("What London thinks of you"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	page.add_child(row)
+	_thinks = Widgets.label()
+	_thinks.custom_minimum_size.x = 100
+	row.add_child(_thinks)
+	_opinion = Widgets.bar()
+	_opinion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opinion.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_opinion)
+	_term = _line("")
+	Widgets.tint(_term, Widgets.INK_FADED)
+	page.add_child(_term)
+	page.add_child(Widgets.section("If they judged you today"))
+	_matters = Judgment.new(WIDTH)
+	page.add_child(_matters)
+	_would_be = _line("")
+	page.add_child(_would_be)
+
+
+func _show_standing(sim: Colony) -> void:
+	_thinks.text = Judgment.word_for(sim.reputation)
+	Widgets.fill_bar(_opinion, sim.reputation / 100.0, Judgment.state_of(sim.reputation))
+	_matters.show_matters(Standing.weigh(sim))
+	var after := Standing.would_be(sim)
+	_would_be.text = "They would be %s." % Judgment.word_for(after).to_lower()
+	if Standing.standing_at(after) == Standing.Standing.RECALLED:
+		_would_be.text = "They would send for you, and put another in your place."
+	Widgets.tint(_would_be, Widgets.WAX if after < B.WARNED_BELOW else Widgets.INK)
+	if sim.ending == Standing.Ending.PLAYING:
+		_term.text = "Your term ends on %s, in %s. They judge you when a ship comes, and then." % [
+			Calendar.text(B.TERM_DAYS), Widgets.days(B.TERM_DAYS - sim.day())
+		]
+	else:
+		_term.text = "Your term is over. They still write with each ship."
 
 
 func _write_rules(page: VBoxContainer) -> void:

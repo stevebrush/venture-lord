@@ -889,10 +889,14 @@ func test_rations_and_the_people_window() -> void:
 	check(people._rows.is_empty(), "still a list of people")
 	check(root.get_visible_rect().encloses(people.get_global_rect()), "the people window runs off the screen")
 	_main.skip_days(14)
+	await _frames(2)
+	check(_main._hud.ending.visible, "the game didn't say the colony is lost")
+	await _click(_button("Look around"))
+	if not people.visible:
+		await _key(KEY_P)
 	await _click(_button("Died"))
 	check_eq(people._list.get_child_count(), 100, "people who died")
 	check_eq(_main._map.people.count(), 0, "people still drawn")
-	check(_main._hud._ending.visible, "the game didn't say the colony is lost")
 	await _key(KEY_P)
 	check(not people.visible, "P didn't close the people window")
 	check_eq(_main._map.pointed_at, -1, "someone is still pointed out")
@@ -1126,6 +1130,16 @@ func test_a_ship_comes_in() -> void:
 	# Everything stops for it, until its news has been read.
 	sim.ship.ticks_left = 1
 	await _frames(20)
+	var letter := hud.evaluation
+	check(letter.visible and not hud.ship.visible and _main._is_stopped(), "no letter came with it")
+	check(screen.encloses(letter.panel.get_global_rect()), "the letter runs off the screen")
+	var weighed := "\n".join(letter._matters.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
+	check(weighed.contains("4 of our orders not carried out") and weighed.contains("Nobody has died"), "it says '%s'" % weighed)
+	await _key(KEY_ESCAPE)
+	check(letter.visible, "Escape closed the letter")
+	await _click(_button("Very good"))
+	await _frames(2)
+	check(not letter.visible, "the letter stayed open")
 	check(hud.ship.visible and _main._is_stopped(), "nobody was told that it has landed")
 	check(screen.encloses(hud.ship.panel.get_global_rect()), "its window runs off the screen")
 	var told := "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
@@ -1142,6 +1156,69 @@ func test_a_ship_comes_in() -> void:
 	check(hud.desk._ship.text.contains("It sails in"), "the desk says '%s'" % hud.desk._ship.text)
 	check_eq(hud.desk._orders.get_child_count(), 4, "new orders on the desk")
 	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
+	_main.queue_free()
+	await _frames(2)
+
+
+func test_how_it_ends() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var hud := _main._hud
+	var screen := root.get_visible_rect()
+
+	# The desk says how things stand.
+	await _click(_button("Desk"))
+	await _click(_button("Standing"))
+	await _frames(2)
+	check_eq(hud.desk._thinks.text, "Undecided", "what London thinks on the first day")
+	check(hud.desk._term.text.contains("1 May 1610"), "the desk says '%s'" % hud.desk._term.text)
+	check(hud.desk._matters.get_child_count() >= 2, "nothing is weighed")
+	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
+	sim.apply_command({"type": "dev_reputation", "reputation": 21})
+	await _frames(2)
+	check(hud.desk._would_be.text.contains("send for you"), "the desk says '%s'" % hud.desk._would_be.text)
+
+	# Recalled: a letter, and then the end. Time stands still after that.
+	sim.apply_command({"type": "dev_ship"})
+	sim.tick()
+	sim.ship.ticks_left = 1
+	_main.set_speed(8)
+	await _frames(20)
+	check(hud.evaluation.visible and hud.evaluation._opening.text.contains("come home"), "the letter says '%s'" % hud.evaluation._opening.text)
+	await _click(_button("Very good"))
+	await _frames(2)
+	check(hud.ending.visible and hud.ending._title.text.contains("recalled"), "the game didn't say it is over")
+	check(screen.encloses(hud.ending.panel.get_global_rect()), "the ending runs off the screen")
+	await _click(_button("Look around"))
+	var ticks := sim.tick_count
+	await _frames(20)
+	check(not hud.ending.visible and sim.tick_count == ticks, "time goes on after being recalled")
+	_main.queue_free()
+	await _frames(2)
+
+	# The end of the term, and playing on.
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	sim = _main.sim
+	hud = _main._hud
+	sim.apply_command({"type": "dev_term"})
+	_main.skip_days(1)
+	await _frames(2)
+	check(hud.evaluation.visible and hud.evaluation._opening.text.begins_with("Your three years"), "no letter at the end of the term")
+	await _click(_button("Very good"))
+	await _frames(2)
+	check(hud.ending.visible and _shows_button("Play on"), "the player can't go on")
+	await _click(_button("Play on"))
+	ticks = sim.tick_count
+	_main.skip_days(1)
+	check(sim.tick_count > ticks and not hud.ending.visible, "the game can't go on")
 	_main.queue_free()
 	await _frames(2)
 

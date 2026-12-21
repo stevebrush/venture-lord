@@ -9,14 +9,6 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 
 const WIDTH := 500.0
-## What the Council makes of how many orders were carried out.
-const VERDICTS := [
-	"None of it has been done. London will not thank you, and the next ship will bring little.",
-	"Little of it has been done. The next ship won't bring much.",
-	"Half of it has been done. The next ship will bring a fair amount.",
-	"Most of it has been done. London will be pleased, and send well.",
-	"All of it has been done. London will be delighted, and send all it can.",
-]
 
 var _column: VBoxContainer
 
@@ -35,7 +27,6 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	_column.add_child(Widgets.section("Your orders"))
 	for order: int in landing["met"] + landing["missed"]:
 		_column.add_child(Widgets.order_row(order, landing["met"].has(order), "", WIDTH))
-	_say(VERDICTS[landing["met"].size()])
 	_column.add_child(Widgets.section("What it has brought"))
 	_say("%s of food, %d axes, %d sets of fish hooks, %d pieces of copper and %d new settlers." % [
 		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing["copper"], landing["people"]

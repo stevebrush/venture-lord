@@ -7,6 +7,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 
 
 ## Ships come in, lie at the landing place for a while and sail for home.
@@ -46,8 +47,8 @@ static func cargo_for(met: int) -> Dictionary:
 	return cargo
 
 
-## Puts everything ashore at the landing place, and sees how the orders stand. Its
-## cargo was decided by how the last ship found them.
+## Puts everything ashore at the landing place, and judges how things stand. Its cargo was
+## decided by how the last ship found them, and what London has thought since.
 static func _unload(sim: Colony) -> void:
 	var met: Array[int] = []
 	var missed: Array[int] = []
@@ -55,7 +56,8 @@ static func _unload(sim: Colony) -> void:
 		(met if Orders.is_met(sim, order) else missed).append(order)
 	var cargo: Dictionary = B.FIRST_CARGO
 	if not sim.ship.landings.is_empty():
-		cargo = cargo_for(sim.ship.landings.back()["met"].size())
+		cargo = cargo_for(int(sim.ship.landings.back()["met"].size()) + Standing.cargo_change(sim))
+	Standing.judge(sim)
 	sim.buildings[0].add(B.Good.FOOD, cargo["food"])
 	sim.buildings[0].add(B.Good.AXE, cargo["axes"])
 	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])

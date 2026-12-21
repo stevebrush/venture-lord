@@ -32,6 +32,7 @@ const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -46,7 +47,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 17
+const SAVE_VERSION := 18
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -62,6 +63,12 @@ var reports: Array[Dictionary] = []
 ## Each time explorers met a people for the first time: "who" (see peoples.gd), how many
 ## "went", how that changed what they think as "regard", and the "day".
 var meetings: Array[Dictionary] = []
+var reputation := B.REPUTATION  ## With London, out of 100. See standing.gd.
+## Each judgment, in order: the "day", the reputation "before" and "after", whether it was
+## the "last", and the "matters" that were weighed, as [Standing.Matter, change, number].
+var evaluations: Array[Dictionary] = []
+var last_look := {"dead": 0, "corn": 0}  ## What there had been when they last judged.
+var ending := Standing.Ending.PLAYING
 var tick_count := 0
 var map := WorldMap.new()
 var weather := Weather.new()
@@ -172,6 +179,7 @@ func tick() -> void:
 		neighbors.new_day(day(), weather.raining)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
+		Standing.new_day(self)
 		Food.throw_out_bad(self)
 	if weather.raining:
 		last_rain = day()
@@ -409,6 +417,10 @@ func to_dict() -> Dictionary:
 		"parties": parties.map(func(each: Expedition) -> Dictionary: return each.to_dict()),
 		"reports": reports.duplicate(true),
 		"meetings": meetings.duplicate(true),
+		"reputation": reputation,
+		"evaluations": evaluations.duplicate(true),
+		"last_look": last_look.duplicate(),
+		"ending": ending,
 		"unlock_all": unlock_all,
 		"copper": copper,
 		"neighbors": neighbors.to_dict(),
@@ -435,13 +447,20 @@ func to_dict() -> Dictionary:
 
 ## JSON turns every number into a decimal. These lists only hold whole ones.
 func _whole_numbers(list: Array) -> Array:
-	var fixed := []
-	for item: Dictionary in list:
+	return list.map(_whole)
+
+
+static func _whole(value: Variant) -> Variant:
+	if value is float:
+		return int(value)
+	if value is Array:
+		return value.map(_whole)
+	if value is Dictionary:
 		var copy := {}
-		for key: String in item:
-			copy[key] = int(item[key]) if item[key] is float else item[key]
-		fixed.append(copy)
-	return fixed
+		for key: String in value:
+			copy[key] = _whole(value[key])
+		return copy
+	return value
 
 
 func from_dict(data: Dictionary) -> void:
@@ -473,6 +492,10 @@ func from_dict(data: Dictionary) -> void:
 		parties.append(party)
 	reports.assign(_whole_numbers(data["reports"]))
 	meetings.assign(_whole_numbers(data["meetings"]))
+	reputation = int(data["reputation"])
+	evaluations.assign(_whole_numbers(data["evaluations"]))
+	last_look = _whole(data["last_look"])
+	ending = int(data["ending"]) as Standing.Ending
 	copper = int(data["copper"])
 	neighbors.from_dict(data["neighbors"])
 	ship.from_dict(data["ship"])

@@ -13,6 +13,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -28,6 +29,8 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_visit"}  the neighbors come to trade now
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
+##   {"type": "dev_term"}  the governor's three years are up
+##   {"type": "dev_reputation", "reputation": int}  what London thinks of the governor
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
 ##   {"type": "dev_reveal"}  the whole country has been seen
 ##   {"type": "dev_return"}  explorers come back now
@@ -51,6 +54,12 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_visit":
 			return _visit(sim)
+		"dev_term":
+			Standing.judge(sim, true)
+			return ""
+		"dev_reputation":
+			sim.reputation = clampi(command["reputation"], 0, 100)
+			return ""
 		"dev_regard":
 			sim.neighbors.regard = clampi(command["regard"], 0, 100)
 			return ""

@@ -20,8 +20,8 @@
 
 | | The prototype | The design |
 |---|---|---|
-| Goal | None; ships keep coming | Three years, with enough reputation left at the end |
-| Judgment | Orders are checked when a ship comes, and set its cargo | The same, and a reputation, a written evaluation, and being recalled if it falls too low |
+| Goal | Three years, with enough reputation left at the end (done) | The same |
+| Judgment | A reputation, a written evaluation with each ship, warnings, and being recalled (done). The orders are still the prototype's | The same, with the design's own objectives for each ship |
 | Exploring | Real journeys that lift the fog as they go, with food packed by the player and a choice of three prepared parties (done) | The same |
 | Trade | No post. Visits begin once the smoke has been reached, with gifts to choose from, and parties can go to trade (done) | The same |
 | Fishing stages | Locked until explorers find fish. Need fish hooks (done) | Open from the start, but still beside a fishing hole. Need fish hooks |
@@ -73,7 +73,15 @@
    - *As measured* on 42 maps: 147 days lived against 153, and 18 alive at the end against 21. That is about as much as chance would give, and it hasn't been traced.
    - *Boats (next, perhaps).* Going up the river and along the shore by boat, which is faster and carries more, and is how the English got about. They would make a farther people worth reaching.
    - *Bridges* aren't needed while there are fords. Rivers well above the sea would need the water to be drawn at more than one height.
-6. **Reputation.** The evaluation, the report that feeds it, recall, the three-year goal, and the design's objectives for each ship.
+6. **Reputation.**
+   - *Judgment (done).* London's opinion of the governor runs from 0 to 100, and starts at 50. With each ship comes a letter that weighs what has happened since the last: orders carried out and not, deaths past the 8% that are expected of a new colony, food in store, the neighbors, the settlers' spirits and the corn brought in. Four tenths of what they thought before fades each time, so praise has to be earned again and old faults can be lived down.
+   - *What it does (done).* Below 20 the governor is recalled, and the game is over, but never without a warning the time before. Below 35 the next ship brings less, and from 75 it brings more.
+   - *Three years (done).* On 1 May 1610 there is a last judgment. From 75 up it is a governor to remember, and otherwise a term served. The player can play on.
+   - *At the desk (done).* A page shows what London thinks, and what it would weigh if it looked today.
+   - *As measured* with `tools/balance.gd`: colonies that lived through all three years ended between 42 and 86, two of five praised. One that does nothing it is asked is recalled within five ships, even if nobody dies.
+   - *The report to England (next).* What the player tells, hides and asks for, which bends the evaluation, and a credibility that lies use up. See below.
+   - *The design's objectives for each ship:* church, kitchens, watch house, blacksmith and so on. They wait for those buildings (steps 7 and 8).
+   - *Desertion, theft and the Sabbath* are to be weighed too, once they are in the game (step 7).
 7. **Order and discipline.** Thoughts that lead to theft and desertion, the watch house, the chapel, burial, and the rules at the desk.
 8. **The rest of the buildings:** barracks, hunter's camp, smokehouse, kitchen, then the later ones.
 9. **Scenarios and playground,** each a description of a place (shores, rivers, hills, climate, neighbors, settlers and supplies) that Jamestown or Roanoke sets by hand and the playground picks at random, then real artwork and animation.

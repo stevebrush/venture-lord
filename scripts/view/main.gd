@@ -22,6 +22,7 @@ const Place := preload("res://scripts/sim/place.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -58,6 +59,8 @@ var _kind := ""  ## What the build tool places.
 var _plan: Plan
 var _selected := 0
 var _saved_at := -1  ## The tick when it was last saved, or -1.
+var _evaluations_read := 0  ## How many judgments the player has seen.
+var _knows_ending := false  ## Whether the player has been told how it ended.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
@@ -84,6 +87,8 @@ func _ready() -> void:
 		_reports_read = sim.reports.size()
 		_meetings_seen = sim.meetings.size()
 		_ships_met = sim.ship.landings.size()
+		_evaluations_read = sim.evaluations.size()
+		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED]
 		_hud.skip_news(sim)
 	_map.setup(sim)
 	_map.eye.look_at_place(sim.map.landing + sim.map.inland() * 3)
@@ -151,7 +156,16 @@ func _ready() -> void:
 			_hud.explore.hide()
 	)
 	_hud.explore.party_shown.connect(_find_person.bind(_hud.explore))
-	_hud.restarted.connect(_start_over)
+	_hud.ending.restarted.connect(_start_over)
+	_hud.ending.closed.connect(func() -> void:
+		_hud.ending.hide()
+		_map.eye.locked = false
+	)
+	_hud.evaluation.read.connect(func() -> void:
+		_hud.evaluation.hide()
+		_map.eye.locked = false
+		_stop_for_player()
+	)
 	if _hud.dev != null:
 		_hud.dev.ordered.connect(command)
 		_hud.dev.days_skipped.connect(skip_days)
@@ -195,7 +209,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") and not _hud.menu.go_back():
 			close_menu()
 		return
-	if _hud.trade.visible or _hud.welcome.visible or _hud.report.visible or _hud.ship.visible:
+	if _hud.is_telling():
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -257,8 +271,13 @@ func skip_days(count: int) -> void:
 func _is_stopped() -> bool:
 	return (
 		_plan != null or _hud.window.is_choosing_workers() or _hud.explore.is_deciding()
-		or _hud.trade.visible or _hud.welcome.visible or _hud.report.visible or _hud.ship.visible or _hud.menu.visible
+		or _hud.is_telling() or _hud.menu.visible
+		or sim.ending == Standing.Ending.RECALLED
 	)
+
+
+func _has_ended() -> bool:
+	return sim.is_lost() or sim.ending != Standing.Ending.PLAYING
 
 
 func _is_trading() -> bool:
@@ -266,7 +285,8 @@ func _is_trading() -> bool:
 
 
 ## Shows whatever the player must see to before the game goes on: a people met for the
-## first time, visitors, explorers who are back, or a ship. Returns false if there is nothing.
+## first time, visitors, explorers who are back, a letter from London, how it all ended, or
+## a ship. Returns false if there is nothing.
 func _stop_for_player() -> bool:
 	if sim.meetings.size() > _meetings_seen:
 		put_tool_away()
@@ -284,6 +304,18 @@ func _stop_for_player() -> bool:
 		_map.eye.locked = true
 		_hud.report.open(sim, sim.reports[_reports_read])
 		_reports_read += 1
+	elif sim.evaluations.size() > _evaluations_read:
+		put_tool_away()
+		_clock = 0.0
+		_map.eye.locked = true
+		_hud.evaluation.open(sim.evaluations[_evaluations_read])
+		_evaluations_read += 1
+	elif not _knows_ending and _has_ended():
+		put_tool_away()
+		_clock = 0.0
+		_map.eye.locked = true
+		_knows_ending = true
+		_hud.ending.open(sim)
 	elif sim.ship.landings.size() > _ships_met:
 		put_tool_away()
 		_clock = 0.0

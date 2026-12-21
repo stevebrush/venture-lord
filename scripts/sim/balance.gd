@@ -45,6 +45,33 @@ const ORDER_REGARD := 55  ## Friendly, or better.
 const ORDER_HARVEST := 200
 const ORDER_STORES := 100
 
+## What London thinks of the governor, out of 100. See standing.gd.
+const REPUTATION := 50
+const FADES := 40  ## Percent of the way back to that, from one judgment to the next.
+const RECALLED_BELOW := 20
+const WARNED_BELOW := 35
+const TRUSTED_FROM := 55
+const FAVORED_FROM := 75
+const TERM_DAYS := 1096  ## Three years, to 1 May 1610.
+const FOR_AN_ORDER := 3
+const AGAINST_AN_ORDER := -6
+const FOR_NO_DEATHS := 3
+const DEATHS_EXPECTED := 8  ## Percent of the colony between two ships.
+const DEATHS_FOR_ONE := 2  ## Percent more than that for each point.
+const MOST_AGAINST_DEATHS := 30
+const WELL_STORED := 60  ## Days of food.
+const POORLY_STORED := 14
+const FOR_STORES := 3
+const AGAINST_STORES := -4
+const FOR_NEIGHBORS := 4
+const AGAINST_NEIGHBORS := -5
+const GOOD_SPIRITS := 70
+const LOW_SPIRITS := 40
+const FOR_SPIRITS := 2
+const AGAINST_SPIRITS := -5
+const CORN_FOR_ONE := 50  ## Barrels brought in for each point.
+const MOST_FOR_CORN := 4
+
 ## Movement, in tiles per tick on open ground. Costs divide the speed.
 const WALK_SPEED := 0.08
 const SIGHT := 7  ## How far people see, in cells.

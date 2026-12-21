@@ -99,6 +99,12 @@ func _init() -> void:
 		)
 	var ship := _row(column, "Ship")
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
+	var london := _row(column, "London")
+	for thinks: Array in [["Delighted", 85], ["Ill content", 30]]:
+		_add_button(london, thinks[0], func() -> void:
+			ordered.emit({"type": "dev_reputation", "reputation": thinks[1]})
+		)
+	_add_button(london, "End the term", func() -> void: ordered.emit({"type": "dev_term"}))
 	var explorers := _row(column, "Explorers")
 	_add_button(explorers, "Bring back now", func() -> void: ordered.emit({"type": "dev_return"}))
 	_add_button(explorers, "Show the whole map", func() -> void: ordered.emit({"type": "dev_reveal"}))

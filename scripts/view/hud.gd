@@ -14,7 +14,6 @@ signal menu_opened
 signal people_toggled
 signal explore_toggled
 signal stores_toggled
-signal restarted
 
 enum Tool { LOOK, BUILD, MARK }
 
@@ -26,6 +25,8 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const OverviewMap := preload("res://scripts/view/overview_map.gd")
+const EndingWindow := preload("res://scripts/view/ending_window.gd")
+const EvaluationWindow := preload("res://scripts/view/evaluation_window.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
@@ -70,6 +71,8 @@ var people: PeopleWindow
 var overview: OverviewMap
 var trade: TradeWindow
 var welcome: WelcomeWindow
+var evaluation: EvaluationWindow
+var ending: EndingWindow
 var explore: ExploreWindow
 var report: ReportWindow
 var ship: ShipWindow
@@ -98,8 +101,6 @@ var _news: PanelContainer
 var _news_text: Label
 var _news_left := 0.0
 var _news_seen := 0
-var _ending: PanelContainer
-var _ending_text: Label
 
 var _tool := Tool.LOOK
 var _message_left := 0.0
@@ -145,11 +146,14 @@ func _ready() -> void:
 	root.add_child(trade)
 	welcome = WelcomeWindow.new()
 	root.add_child(welcome)
+	evaluation = EvaluationWindow.new()
+	root.add_child(evaluation)
+	ending = EndingWindow.new()
+	root.add_child(ending)
 	report = ReportWindow.new()
 	root.add_child(report)
 	ship = ShipWindow.new()
 	root.add_child(ship)
-	_make_ending(root)
 	menu = MenuWindow.new()
 	root.add_child(menu)
 	show_tool(Tool.LOOK)
@@ -206,11 +210,6 @@ func _show_people(sim: Colony) -> void:
 	_mood.text = Widgets.sentence(Widgets.mood(morale))
 	Widgets.fill_bar(_mood_bar, morale / 100.0, 0 if morale >= 55 else (1 if morale >= 30 else 2))
 	Widgets.tint(_people_button, Widgets.WAX if hungry + sick + _wanting > 0 else Widgets.INK)
-	_ending.visible = sim.is_lost()
-	if _ending.visible and not sim.dead.is_empty():
-		_ending_text.text = "The last of them, %s, died on %s." % [
-			sim.dead.back()["name"], Calendar.text(sim.dead.back()["day"])
-		]
 
 
 func _show_exploring(sim: Colony) -> void:
@@ -224,6 +223,11 @@ func _show_exploring(sim: Colony) -> void:
 	_explore_button.tooltip_text = "%s (X)" % Widgets.sentence(note).trim_suffix(".")
 	_explore_button.set_pressed_no_signal(explore.visible)
 	explore.refresh()
+
+
+## Whether a window is up that the player has to answer before anything else.
+func is_telling() -> bool:
+	return [trade, welcome, report, evaluation, ending, ship].any(func(each: Control) -> bool: return each.visible)
 
 
 ## Tells the player what has happened since the last time.
@@ -474,21 +478,3 @@ func _make_news(root: Control) -> void:
 	_news_text = Widgets.label()
 	_news_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_news.add_child(_news_text)
-
-
-func _make_ending(root: Control) -> void:
-	_ending = PanelContainer.new()
-	_ending.set_anchors_preset(Control.PRESET_CENTER)
-	_ending.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_ending.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_ending.visible = false
-	root.add_child(_ending)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	_ending.add_child(column)
-	column.add_child(Widgets.title("The colony is lost"))
-	_ending_text = Widgets.label()
-	column.add_child(_ending_text)
-	var again := Widgets.button("Start again")
-	again.pressed.connect(func() -> void: restarted.emit())
-	column.add_child(again)

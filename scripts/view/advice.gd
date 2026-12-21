@@ -14,6 +14,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -26,6 +27,7 @@ const MANY_BAD := 6
 const WELL_STOCKED := 30.0  ## Days of food.
 const NEARLY_OUT := 12.0
 const FEW_FISH := 0.25
+const SETTLED_BY := 120  ## Days before anyone expects much to have been done.
 const WINTER_NEARS := 9  ## The month from which being without a roof is urgent.
 
 
@@ -42,6 +44,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "Those barrels have turned, sir, and rot runs from one to the next. We've plenty. Heave them over the side, before they take the rest."])
 	elif not sim.keeps_bad_food and food_left < NEARLY_OUT:
 		said.append([Widgets.SAILOR, "I'd stop throwing the bad barrels out, sir. There's little left for them to spoil, and a starving man isn't particular."])
+	if Standing.would_be(sim) < B.WARNED_BELOW and sim.day() > SETTLED_BY:
+		said.append([Widgets.SOLDIER, "I know how councils think, sir. If a ship came today, that letter would be hard reading. Look to their orders, and keep men alive."])
 	var water := _water(sim)
 	if water != "":
 		said.append([Widgets.SOLDIER, water])
