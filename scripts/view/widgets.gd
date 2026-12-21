@@ -173,8 +173,6 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.SEED:
 			return ["no seed corn", "You have no corn to plant."]
-		Defs.Unlock.STOREHOUSE:
-			return ["storehouse first", "The storehouse comes before any private house."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -204,8 +202,8 @@ static func purpose(kind: String) -> String:
 			return "Corn, planted by %s, hoed all summer and picked before the frost. Good soil matters." % Calendar.day_text(B.PLANT_BY)
 		Defs.WELL:
 			return "Better water for your cooks than the shore. Where you dig matters."
-		Defs.COTTAGE:
-			return "A roof over the heads of %d people." % def["homes"]
+		Defs.BUNKHOUSE:
+			return "A roof over %d men, packed close. Sickness goes round in one." % def["homes"]
 	return ""
 
 

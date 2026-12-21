@@ -37,7 +37,7 @@ func def() -> Dictionary:
 	return Defs.DEFS[kind]
 
 
-## "Cottage", "Cottage 2" and so on.
+## "Bunkhouse", "Bunkhouse 2" and so on.
 func title() -> String:
 	return def()["name"] if number == 1 else "%s %d" % [def()["name"], number]
 

@@ -248,12 +248,42 @@ func _ground(sim: Colony, kind: String, boggy: bool) -> Vector2i:
 
 func test_water_marsh_can_be_built_on() -> void:
 	var sim := _colony()
-	for kind: String in [Defs.COTTAGE, Defs.STOREHOUSE, Defs.COOK_FIRE, Defs.FIELD, Defs.LUMBER_CAMP]:
+	for kind: String in [Defs.BUNKHOUSE, Defs.STOREHOUSE, Defs.COOK_FIRE, Defs.FIELD, Defs.LUMBER_CAMP]:
 		check(_ground(sim, kind, true) != Colony.NOWHERE, "a %s can't be built on marsh" % kind)
 	check_eq(_ground(sim, Defs.WELL, true), Colony.NOWHERE, "a well on marsh")
 	check(Construction.plan_building(sim, Defs.STOREHOUSE, _ground(sim, Defs.STOREHOUSE, true)).is_damp_store(), "food keeps well on marsh")
-	check(Construction.plan_building(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, true)).is_boggy_home(), "a cottage on marsh is healthy")
+	check(Construction.plan_building(sim, Defs.BUNKHOUSE, _ground(sim, Defs.BUNKHOUSE, true)).is_boggy_home(), "a bunkhouse on marsh is healthy")
 	check(not Construction.plan_building(sim, Defs.COOK_FIRE, _ground(sim, Defs.COOK_FIRE, true)).is_boggy_home(), "a cook fire is a home")
+
+
+## Those who sleep beside someone sick may catch it, and those who sleep outside don't.
+func test_water_sickness_goes_round() -> void:
+	var caught := {}
+	for housed: bool in [false, true]:
+		var sim := _colony()
+		var bunkhouse := _place_at(sim, Defs.BUNKHOUSE, _ground(sim, Defs.BUNKHOUSE, false))
+		sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
+		var sleepers := sim.settlers.slice(0, int(bunkhouse.def()["homes"]))
+		for settler in sleepers:
+			settler.home = bunkhouse.id if housed else 0
+			settler.tainted = 0
+		caught[housed] = 0
+		for night in 40:
+			for i in sleepers.size():
+				sleepers[i].sick = 15 if i < 5 else 0
+			for settler in sleepers.slice(5):
+				Health.update_health(sim, settler)
+				caught[housed] += int(settler.sick > 0)
+		if housed:  # Word of it, once someone catches it from one other.
+			for settler in sleepers:
+				settler.sick = 0
+			sleepers[0].sick = 15
+			for night in 3000:
+				Health.update_health(sim, sleepers[1])
+				if sleepers[1].sick > 0:
+					break
+			check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "going_round"), "nobody heard it was going round")
+	check(caught[false] == 0 and caught[true] >= 3 and caught[true] <= 30, "caught it outside, and in the bunkhouse: %s" % caught)
 
 
 func test_water_living_on_marsh() -> void:
@@ -261,10 +291,10 @@ func test_water_living_on_marsh() -> void:
 	for boggy: bool in [false, true]:
 		var sim := _hungry_colony()
 		sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 2000})
-		var cottage := _place_at(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, boggy))
-		sim.apply_command({"type": "dev_finish", "id": cottage.id})
+		var bunkhouse := _place_at(sim, Defs.BUNKHOUSE, _ground(sim, Defs.BUNKHOUSE, boggy))
+		sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 		for settler in sim.settlers:  # A tight squeeze, but it makes it plain.
-			settler.home = cottage.id
+			settler.home = bunkhouse.id
 		_cooks(sim)
 		_well(sim, sim.map.landing - Vector2i(9, 0)).sweet = true
 		fell[boggy] = 0
@@ -284,11 +314,11 @@ func test_water_living_on_marsh() -> void:
 ## People leave the marsh by themselves when there is somewhere better.
 func test_water_moving_off_the_marsh() -> void:
 	var sim := _colony()
-	var low := _place_at(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, true))
-	var high := _place_at(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, false))
+	var low := _place_at(sim, Defs.BUNKHOUSE, _ground(sim, Defs.BUNKHOUSE, true))
+	var high := _place_at(sim, Defs.BUNKHOUSE, _ground(sim, Defs.BUNKHOUSE, false))
 	sim.apply_command({"type": "dev_finish", "id": low.id})
 	_run(sim, 1)
-	check_eq(Housing.housed(sim), 10, "housed in the first")
+	check_eq(Housing.housed(sim), int(Defs.DEFS[Defs.BUNKHOUSE]["homes"]), "housed in the first")
 	# Nobody else wants the next one.
 	sim.settlers = sim.settlers.filter(func(each: Settler) -> bool: return each.home == low.id)
 	sim.apply_command({"type": "dev_finish", "id": high.id})

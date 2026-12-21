@@ -87,7 +87,7 @@ func test_morale_outside_gets_worse_towards_winter() -> void:
 	check(Morale.complaints(sim, settler)[B.Complaint.OUTSIDE] > winter / 2, "the hardy mind as much as anyone")
 
 
-func test_morale_rain_and_cottages() -> void:
+func test_morale_rain_and_bunkhouses() -> void:
 	var sim := _colony()
 	var settler := _plain(sim)
 	check(not _has(sim, settler, B.Complaint.RAIN), "complaining of rain on a dry day")
@@ -99,17 +99,17 @@ func test_morale_rain_and_cottages() -> void:
 	for each in sim.settlers:
 		each.morale = 60 + each.id % 30
 	settler.morale = 5
-	var cottage := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.COTTAGE)
-	sim.apply_command({"type": "dev_finish", "id": cottage.id})
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 	_run(sim, 1)
-	check_eq(Housing.housed(sim), int(cottage.def()["homes"]), "people housed")
-	check_eq(settler.home, cottage.id, "where the unhappiest lives")
+	check_eq(Housing.housed(sim), int(bunkhouse.def()["homes"]), "people housed")
+	check_eq(settler.home, bunkhouse.id, "where the unhappiest lives")
 	check(not _has(sim, settler, B.Complaint.RAIN) and not _has(sim, settler, B.Complaint.OUTSIDE), "complaining with a roof over them")
 
 	# A place that falls empty is filled.
 	Health.die(sim, settler, "hunger")
 	_run(sim, 1)
-	check_eq(Housing.housed(sim), int(cottage.def()["homes"]), "people housed after a death")
+	check_eq(Housing.housed(sim), int(bunkhouse.def()["homes"]), "people housed after a death")
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 	_run(sim, B.WET_FOR + 1)
 	check(not sim.settlers.any(func(each: Settler) -> bool: return _has(sim, each, B.Complaint.RAIN)), "still wet")
@@ -184,14 +184,14 @@ func test_morale_good_things_get_said() -> void:
 	var sim := _hungry_colony()
 	check(Widgets.all_pleasures(sim).is_empty(), "good thoughts on the first day")
 	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 900)
-	var cottage := _place(sim, sim.map.landing - Vector2i(12, 0), Defs.COTTAGE)
-	sim.apply_command({"type": "dev_finish", "id": cottage.id})
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(12, 0), Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 	_run(sim, 11)
 	var said := {}
 	for group in Widgets.all_pleasures(sim):
 		said[group[1]] = group[0]
 	check(said.get(Widgets.PLEASURES[B.Pleasure.HOT_MEAL], 0) > 10, "nobody liked their dinner: %s" % said)
-	check_eq(said.get(Widgets.PLEASURES[B.Pleasure.ROOF], 0), 10, "people glad of a roof")
+	check_eq(said.get(Widgets.PLEASURES[B.Pleasure.ROOF], 0), int(Defs.DEFS[Defs.BUNKHOUSE]["homes"]), "people glad of a roof")
 	_run(sim, B.ROOF_IS_NEW)
 	var tenant := sim.settlers.filter(func(each: Settler) -> bool: return each.home != 0)[0] as Settler
 	check(not Morale.pleasures(sim, tenant).has(B.Pleasure.ROOF), "still going on about the roof on a dry day in May")
@@ -271,8 +271,8 @@ func test_morale_at_the_end_of_their_tether_they_refuse_to_work() -> void:
 
 func test_morale_saves() -> void:
 	var sim := _colony(4, true)
-	var cottage := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.COTTAGE)
-	sim.apply_command({"type": "dev_finish", "id": cottage.id})
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 	_run(sim, 12)
 	Health.die(sim, sim.settlers[3], "hunger")
 	_run(sim, 2)

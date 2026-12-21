@@ -694,7 +694,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		if _kind == Defs.STOREHOUSE:
 			var damp := Construction.plan_building(sim, _kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
-		if _kind == Defs.COTTAGE:
+		if _kind == Defs.BUNKHOUSE:
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:
 			if Construction.plan_building(sim, _kind, _footprint(cell).position).sweet:

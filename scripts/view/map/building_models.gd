@@ -62,8 +62,12 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			for stack in goods:  # Barrels outside, to show how full it is.
 				for i in 4:
 					barrel(maker, Vector3(stack * 0.92 - 1.20 + (1 if i == 3 else i) * 0.28, 0.30 if i == 3 else 0.0, size.y / 2.0 - 0.02))
-		Defs.COTTAGE:
-			_house(maker, thatch, size, 0.58, 1.22, DAUB, stage, false)
+		Defs.BUNKHOUSE:
+			_house(maker, thatch, size, 0.62, 1.34, DAUB, stage, false)
+			if stage == STAGES:  # A fire at each end.
+				var half := size / 2.0 - Vector2(INSET, INSET)
+				maker.box(Vector3(half.x * 0.45, 1.36, 0.0), Vector3(0.22, 0.5, 0.22), Color(0.33, 0.27, 0.215))
+				maker.box(Vector3(half.x * 0.45, 1.61, 0.0), Vector3(0.14, 0.02, 0.14), BAND)
 		Defs.LANDING:
 			_awning(maker, goods)
 		Defs.COOK_FIRE:

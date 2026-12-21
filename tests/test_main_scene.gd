@@ -141,15 +141,14 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Build"))
 	var told := func(kind: String) -> String: return rows[kind]["cost"].text
 	check(_main._hud._stores.text.contains("Lumber 45"), "the top bar says '%s'" % _main._hud._stores.text)
-	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.WELL: "no lumber"}
+	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.BUNKHOUSE: "45 lumber", Defs.WELL: "no lumber"}
 	for kind in rows:
 		check_eq(rows[kind]["button"].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
 			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
 	check_eq(told.call(Defs.FISHING_STAGE), "explore first", "what the fishing stage waits for")
 	check(not rows[Defs.FIELD]["button"].visible, "corn fields are given away")
-	check_eq(told.call(Defs.COTTAGE), "storehouse first", "what the cottage waits for")
-	await _pick(Defs.COTTAGE)
+	await _pick(Defs.FISHING_STAGE)
 	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
 
 	# A camp and a storehouse use up what the ship left.
@@ -835,12 +834,12 @@ func test_rations_and_the_people_window() -> void:
 	# Nobody with a job can be given another, until they are made idle.
 	var cook := sim.settler_by_id(found)
 	_main.open_building(sim.buildings[1].id)
-	await _plan_at(Defs.COTTAGE)
+	await _plan_at(Defs.BUNKHOUSE)
 	await _click(_button("Change people"))
 	var list := _main._hud.window._roster
-	check(list._rows[cook.id]["button"].disabled, "a cook can be ticked for a cottage")
+	check(list._rows[cook.id]["button"].disabled, "a cook can be ticked for a bunkhouse")
 	list._toggle(cook.id)
-	check(not list._picked.has(cook.id), "a cook was picked for a cottage")
+	check(not list._picked.has(cook.id), "a cook was picked for a bunkhouse")
 	await _click(_button("Back"))
 	await _click(_button("Cancel"))
 	_main.open_building(fire.id)
@@ -1432,7 +1431,7 @@ func _play(map_seed: int) -> void:
 	await _key(KEY_SPACE)
 	await _frames(10)
 	await _click(_on_screen(sim.map.landing))
-	await _click(_on_screen(_free_spot(Defs.COTTAGE)))
+	await _click(_on_screen(_free_spot(Defs.BUNKHOUSE)))
 	check(_main._plan != null, "a stray click lost the plan")
 	check(sim.to_json() == before, "the colony changed while planning")
 	await _key(KEY_SPACE)

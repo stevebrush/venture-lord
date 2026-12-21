@@ -263,16 +263,16 @@ func test_sending_people_to_a_site() -> void:
 	check(sim.settler_by_id(fewer[0]).site == store.id, "the new one isn't there")
 
 	# Nobody is taken off one job for another. They have to be freed first.
-	var cottage := _place(sim, sim.map.landing - Vector2i(6, 6), Defs.COTTAGE)
-	check(_send(sim, cottage, fewer.slice(0, 3)).contains("already has a job at the storehouse"), "it should say where they work")
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(6, 6), Defs.BUNKHOUSE)
+	check(_send(sim, bunkhouse, fewer.slice(0, 3)).contains("already has a job at the storehouse"), "it should say where they work")
 	check_eq(sim.workers_at(store.id).size(), 30, "people at the storehouse after that")
-	check_eq(sim.workers_at(cottage.id).size(), 0, "people at the cottage after that")
+	check_eq(sim.workers_at(bunkhouse.id).size(), 0, "people at the bunkhouse after that")
 	check_eq(_free(sim, fewer.slice(0, 3)), "", "freeing three")
 	check_eq(sim.idle_count(), 73, "idle after freeing three")
 	check(_free(sim, fewer.slice(0, 3)) != "", "freeing people who are idle")
-	check_eq(_send(sim, cottage, fewer.slice(0, 3)), "", "sending them once they are free")
+	check_eq(_send(sim, bunkhouse, fewer.slice(0, 3)), "", "sending them once they are free")
 	check_eq(sim.workers_at(store.id).size(), 27, "people left at the storehouse")
-	check_eq(sim.workers_at(cottage.id).size(), 3, "people at the cottage")
+	check_eq(sim.workers_at(bunkhouse.id).size(), 3, "people at the bunkhouse")
 	check_eq(_send(sim, store, []), "", "sending everyone home")
 	check_eq(sim.idle_count(), 97, "idle afterwards")
 	check(_send(sim, sim.buildings[0], fewer) != "", "the landing place has no work")
@@ -361,16 +361,16 @@ func test_carpenters_build_faster() -> void:
 	var took: Array[float] = []
 	for skilled: bool in [false, true]:
 		var sim := _colony()
-		var cottage := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.COTTAGE)
-		_supply(sim, cottage)
+		var bunkhouse := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.BUNKHOUSE)
+		_supply(sim, bunkhouse)
 		if skilled:
-			_send(sim, cottage, Crews.suggest_workers(sim, cottage))
+			_send(sim, bunkhouse, Crews.suggest_workers(sim, bunkhouse))
 		else:
-			_staff(sim, cottage, 5)
-		var guess := Construction.days_to_build(sim, cottage, sim.workers_at(cottage.id))
+			_staff(sim, bunkhouse, 5)
+		var guess := Construction.days_to_build(sim, bunkhouse, sim.workers_at(bunkhouse.id))
 		if not skilled:
-			check_eq(guess, Construction.days_for(cottage, 5), "two ways to work out the same thing")
-		_run_until(sim, func() -> bool: return cottage.done, 40)
+			check_eq(guess, Construction.days_for(bunkhouse, 5), "two ways to work out the same thing")
+		_run_until(sim, func() -> bool: return bunkhouse.done, 40)
 		took.append(sim.tick_count / float(B.TICKS_PER_DAY))
 		check(absf(took.back() - guess) < 3.0, "guessed %.1f days, took %.1f" % [guess, took.back()])
 	check(took[1] < took[0] * 0.75, "carpenters %.1f days, others %.1f" % [took[1], took[0]])
@@ -573,10 +573,10 @@ func test_nothing_is_built_on_trees() -> void:
 	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(15, 8), Vector2i(12, 16))):
 		var here := Rect2i(cell, Vector2i(2, 2))
 		if rect.size == Vector2i.ZERO and Woodcutting.trees_for(sim, null, here).size() == 2:
-			if Construction.placement_problem(sim, Defs.COTTAGE, cell).contains("trees in the way"):
+			if Construction.placement_problem(sim, Defs.BUNKHOUSE, cell).contains("trees in the way"):
 				rect = here
 	check(rect.size != Vector2i.ZERO, "no wooded spot to test with")
-	check(Construction.placement_problem(sim, Defs.COTTAGE, rect.position).begins_with("2 trees in the way"), "what it says")
+	check(Construction.placement_problem(sim, Defs.BUNKHOUSE, rect.position).begins_with("2 trees in the way"), "what it says")
 	for kind in Defs.CAN_BUILD:
 		for cell in sim.map.trees.keys().slice(0, 200):
 			check(Construction.placement_problem(sim, kind, cell) != "", "a %s on a tree at %s" % [kind, cell])
@@ -586,11 +586,11 @@ func test_nothing_is_built_on_trees() -> void:
 	_mark(sim, camp, rect)
 	_send(sim, camp, Crews.suggest_workers(sim, camp))
 	_run_until(sim, func() -> bool: return Woodcutting.marked_count(sim, camp.id) == 0, 60)
-	check_eq(Construction.placement_problem(sim, Defs.COTTAGE, rect.position), "", "building there once it is clear")
-	var cottage := _place_at(sim, Defs.COTTAGE, rect.position)
+	check_eq(Construction.placement_problem(sim, Defs.BUNKHOUSE, rect.position), "", "building there once it is clear")
+	var bunkhouse := _place_at(sim, Defs.BUNKHOUSE, rect.position)
 	check_eq(sim.loads_cut, 2 * B.TIMBER_PER_TREE, "loads from the trees")
 	for key in sim.piles:
-		check(not cottage.rect().has_point(Vector2i(key.x, key.y)), "logs left under the cottage")
+		check(not bunkhouse.rect().has_point(Vector2i(key.x, key.y)), "logs left under the bunkhouse")
 
 
 func test_fetching_never_brings_too_much() -> void:
@@ -843,8 +843,8 @@ func test_buildings_are_numbered() -> void:
 	var near := sim.map.landing - Vector2i(8, 0)
 	var titles: Array[String] = []
 	for i in 3:
-		titles.append(_place(sim, near, Defs.COTTAGE).title())
-	check_eq(titles, ["Cottage", "Cottage 2", "Cottage 3"] as Array[String], "titles")
+		titles.append(_place(sim, near, Defs.BUNKHOUSE).title())
+	check_eq(titles, ["Bunkhouse", "Bunkhouse 2", "Bunkhouse 3"] as Array[String], "titles")
 
 
 # --- Food --------------------------------------------------------------------
@@ -1472,7 +1472,7 @@ func _busy_colony(seed_value: int) -> Colony:
 	_send(sim, camp, Crews.suggest_workers(sim, camp))
 	_mark(sim, camp, Rect2i(sim.map.landing - Vector2i(32, 8), Vector2i(16, 16)))
 	for spot: Vector2i in [Vector2i(6, 0), Vector2i(10, 4), Vector2i(10, 8)]:
-		var kind := Defs.STOREHOUSE if spot.y == 0 else Defs.COTTAGE
+		var kind: String = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.WELL][spot.y / 4]
 		var site := _place(sim, sim.map.landing - spot, kind)
 		_send(sim, site, Crews.suggest_workers(sim, site))
 	var fire := _place(sim, sim.map.landing - Vector2i(4, 5), Defs.COOK_FIRE)
@@ -1485,7 +1485,7 @@ func test_same_seed_and_orders_give_the_same_result() -> void:
 	var second := _busy_colony(5)
 	_run(first, 50)
 	_run(second, 50)
-	check(Housing.homes(first) > 0, "nothing was finished, so this tests too little")
+	check(first.buildings.filter(func(each: Building) -> bool: return each.done).size() >= 4, "nothing was finished, so this tests too little")
 	check(first.weather.ticks_left > 0, "the weather never changes")
 	check(_fed_lately(first, 25) > 20, "nobody ate, so this tests too little")
 	check(first.to_json() == second.to_json(), "two identical runs came apart")

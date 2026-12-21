@@ -260,6 +260,10 @@ const SICKENS_AT := 800
 const SICK_ODDS := 2
 const SICK_OUTSIDE := 150  ## Percent of that for anyone with no home, and
 const SICK_HUNGRY := 150  ## for anyone hungry.
+## Sleeping beside someone who is sick: each day has this many chances in 100,000 for
+## each of them, and SICK_HUNGRY of that for anyone hungry. Thirty to a bunkhouse, it
+## goes round about once for each who has it.
+const CATCH_ODDS := 200
 const SICK_DAYS := Vector2i(10, 20)
 ## Chances in a hundred of dying of it, and how much more without a home or food.
 const SICK_DIES := 15

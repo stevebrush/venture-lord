@@ -52,8 +52,8 @@ func _give_orders(main: Main) -> void:
 	main.command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 60})
 	_place(main, Defs.LUMBER_CAMP, 11)
 	var store := _place(main, Defs.STOREHOUSE, 6)
-	_place(main, Defs.COTTAGE, 5)
-	var empty := _place(main, Defs.COTTAGE, 5)  # To show a site waiting for people.
+	_place(main, Defs.BUNKHOUSE, 5)
+	var empty := _place(main, Defs.BUNKHOUSE, 5)  # To show a site waiting for people.
 	main.command({"type": "send_workers", "id": empty.id, "workers": [] as Array[int]})
 	main.open_building(store.id)
 

@@ -1,11 +1,11 @@
 extends RefCounted
-## Who lives in which cottage.
+## Who lives in which bunkhouse.
 
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
 
-## How many people the finished cottages can house.
+## How many people the finished bunkhouses can house.
 static func homes(sim: Colony) -> int:
 	var total := 0
 	for building in sim.buildings:
@@ -14,7 +14,7 @@ static func homes(sim: Colony) -> int:
 	return total
 
 
-## Fills the cottages, the healthiest first, with whoever is unhappiest. People move
+## Fills the bunkhouses, the healthiest first, with whoever is unhappiest. People move
 ## in by themselves and stay, unless they can get off the marsh.
 static func house_people(sim: Colony) -> void:
 	var room: Dictionary[int, int] = {}

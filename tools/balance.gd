@@ -8,7 +8,7 @@ extends SceneTree
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
 ## The governor explores, builds a storehouse, camps, fires, a fishing stage, a well and
-## cottages, trades for seed, plants, and keeps places staffed. It is no genius, so what
+## bunkhouses, trades for seed, plants, and keeps places staffed. It is no genius, so what
 ## matters is how one version of the game compares with another. Colonies live or die by
 ## a hair, so go by the days people lived, on average, over twenty maps or more.
 
@@ -32,8 +32,8 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## comes first, then somewhere dry to keep it and to sleep.
 const WANTED := [
 	[Defs.LUMBER_CAMP, 1], [Defs.STOREHOUSE, 1], [Defs.COOK_FIRE, 1], [Defs.LUMBER_CAMP, 2],
-	[Defs.FISHING_STAGE, 2], [Defs.COOK_FIRE, 2], [Defs.FIELD, 3], [Defs.FISHING_STAGE, 4], [Defs.WELL, 1], [Defs.COTTAGE, 10],
-	[Defs.FIELD, 6], [Defs.COTTAGE, 14],
+	[Defs.FISHING_STAGE, 2], [Defs.COOK_FIRE, 2], [Defs.FIELD, 3], [Defs.FISHING_STAGE, 4], [Defs.WELL, 1], [Defs.BUNKHOUSE, 3],
+	[Defs.FIELD, 6], [Defs.BUNKHOUSE, 4],
 ]
 ## Builders eat twice as much, so houses wait until the corn is nearly in.
 const HOUSES_FROM := 115
@@ -101,7 +101,7 @@ func _govern(sim: Colony) -> void:
 		if Woodcutting.needs_trees(sim, building):
 			_mark_trees(sim, building)
 	for wanted: Array in WANTED:
-		if wanted[0] == Defs.COTTAGE and sim.day() < HOUSES_FROM:
+		if wanted[0] == Defs.BUNKHOUSE and sim.day() < HOUSES_FROM:
 			continue
 		var have := sim.buildings.filter(func(each: Building) -> bool: return each.kind == wanted[0]).size()
 		if have < wanted[1]:

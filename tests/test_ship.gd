@@ -127,9 +127,9 @@ func test_ship_orders_decide_the_next_cargo() -> void:
 
 func test_ship_orders_can_be_followed() -> void:
 	var sim := _colony()
-	var cottage := _place(sim, sim.map.landing - Vector2i(8, 0), Defs.COTTAGE)
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(8, 0), Defs.BUNKHOUSE)
 	sim.settlers = sim.settlers.slice(0, 10)
-	sim.apply_command({"type": "dev_finish", "id": cottage.id})
+	sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 	_run(sim, 1)
 	check_eq(Orders.progress(sim, Orders.Order.HOUSES), Vector2i(10, 10), "housed")
 	sim.apply_command({"type": "dev_regard", "regard": B.ORDER_REGARD - 1})

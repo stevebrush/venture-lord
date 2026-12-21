@@ -25,8 +25,9 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 	mourn(sim, settler)
 
 
-## One day of getting sick, or over it. Bad water does it, after a while, and being
-## hungry or without a home makes it likelier and deadlier.
+## One day of getting sick, or over it. Bad water does it, after a while, and so does
+## sleeping beside someone who has it. Being hungry or without a home makes it likelier
+## and deadlier.
 static func update_health(sim: Colony, settler: Settler) -> void:
 	settler.tainted = settler.tainted * B.TAINT_LASTS / 100
 	var home := sim.building_by_id(settler.home)
@@ -44,13 +45,34 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		else:
 			get_well(sim, settler)
 		return
-	if settler.site < 0 or settler.tainted <= B.SICKENS_AT:
+	if settler.site < 0:
+		return
+	var sick_beside := sick_at_home(sim, settler)
+	if sick_beside > 0:
+		var catching := sick_beside * B.CATCH_ODDS
+		catching = catching * B.SICK_HUNGRY / 100 if is_hungry else catching
+		if sim.rng.randi_range(1, 100000) <= catching:
+			fall_sick(sim, settler)
+			if sick_beside == 1:  # Once for each time it starts to go round.
+				sim.tell({"kind": "going_round", "name": settler.name, "home": sim.building_by_id(settler.home).title()})
+			return
+	if settler.tainted <= B.SICKENS_AT:
 		return
 	var odds := (settler.tainted - B.SICKENS_AT) * B.SICK_ODDS
 	odds = odds * B.SICK_OUTSIDE / 100 if settler.home == 0 else odds
 	odds = odds * B.SICK_HUNGRY / 100 if is_hungry else odds
 	if sim.rng.randi_range(1, 100000) <= odds:
 		fall_sick(sim, settler)
+
+
+## How many of those someone sleeps beside are sick.
+static func sick_at_home(sim: Colony, settler: Settler) -> int:
+	if settler.home == 0:
+		return 0
+	var count := 0
+	for other in sim.settlers:
+		count += int(other.home == settler.home and other.sick > 0 and other != settler)
+	return count
 
 
 static func fall_sick(sim: Colony, settler: Settler) -> void:

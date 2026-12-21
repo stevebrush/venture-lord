@@ -288,6 +288,6 @@ func test_explore_every_map_has_a_town() -> void:
 				check(sim.map.is_level(house), "%s: a house on a slope" % where)
 				check(WorldMap.cells_in(house).all(func(cell: Vector2i) -> bool: return not sim.map.is_walkable(cell)), "%s: people can walk through a house" % where)
 			sim.apply_command({"type": "dev_reveal"})
-			check(Construction.placement_problem(sim, Defs.COTTAGE, sim.map.town).contains("neighbors"), "%s: a cottage in the town" % where)
+			check(Construction.placement_problem(sim, Defs.BUNKHOUSE, sim.map.town).contains("neighbors"), "%s: a bunkhouse in the town" % where)
 			for goal: Goal in Goal.values():
 				check(not Exploring.way_to(sim, goal).is_empty() or goal == Goal.INLAND or Exploring.has_explored(sim, goal), "%s: no way to %d" % [where, goal])

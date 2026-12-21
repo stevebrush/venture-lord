@@ -60,7 +60,7 @@ func test_order_what_unlocks_what() -> void:
 	for kind: String in after:
 		check_eq(Construction.waits_for(sim, kind), after[kind], "what a %s waits for" % kind)
 		check(_start(sim, kind) != "", "a %s was started at the landing" % kind)
-	for kind: String in [Defs.FIELD, Defs.COTTAGE]:
+	for kind: String in [Defs.FIELD]:
 		check(_start(sim, kind).contains("yet"), "a %s was started at the landing" % kind)
 	check_eq(_start(sim, Defs.COOK_FIRE), "", "a cook fire at the landing")
 	check_eq(_start(sim, Defs.LUMBER_CAMP), "", "a camp at the landing")
@@ -87,7 +87,7 @@ func test_order_what_unlocks_what() -> void:
 	check_eq(_news(sim, "unlocked").back()["by"], Defs.Unlock.SEED, "the news after buying corn")
 	check_eq(_start(sim, Defs.FIELD), "", "a field once corn has been bought")
 	_finish_all(sim)
-	check_eq(_start(sim, Defs.COTTAGE), "", "a cottage after the storehouse")
+	check_eq(_start(sim, Defs.BUNKHOUSE), "", "a bunkhouse after the storehouse")
 
 
 func _lend_corn(sim: Colony, barrels: int) -> void:
@@ -164,8 +164,8 @@ func test_order_no_site_waits_for_lumber() -> void:
 		_start(sim, Defs.COOK_FIRE)
 		_finish_all(sim)
 		_staff(sim, sim.buildings.back(), 4)
-		_lend(sim, 60 - Construction.lumber_to_spare(sim))
-		for kind: String in [Defs.STOREHOUSE, Defs.COTTAGE]:
+		_lend(sim, 85 - Construction.lumber_to_spare(sim))
+		for kind: String in [Defs.STOREHOUSE, Defs.BUNKHOUSE]:
 			check_eq(_start(sim, kind), "", "map %d: starting a %s" % [seed_value, kind])
 			var site: Building = sim.buildings.back()
 			_send(sim, site, Crews.suggest_workers(sim, site))

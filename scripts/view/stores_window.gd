@@ -115,7 +115,7 @@ func _show_buildings(sim: Colony) -> void:
 func _state(sim: Colony, building: Building) -> String:
 	if building.done and building.kind == Defs.STOREHOUSE and not building.emptying:
 		return "%d of %d slots%s" % [building.slots_taken(), building.def()["slots"], _bad_text(building)]
-	if building.done and building.kind == Defs.COTTAGE:
+	if building.done and building.kind == Defs.BUNKHOUSE:
 		var living := sim.settlers.filter(func(each: Object) -> bool: return each.home == building.id).size()
 		return "%d of %d living here" % [living, building.def()["homes"]]
 	var doing := Widgets.doing(sim, building)

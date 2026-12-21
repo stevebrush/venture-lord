@@ -34,7 +34,7 @@ static func end_stint(settler: Settler, length: int) -> void:
 		settler.clear_task()
 
 
-## The sick keep to their own cottage, or to wherever the others are.
+## The sick keep to their own bunkhouse, or to wherever the others are.
 static func _rest(sim: Colony, settler: Settler) -> void:
 	var home := sim.building_by_id(settler.home)
 	var bed := home.cell if home != null else _gathering_place(sim, settler)

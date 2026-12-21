@@ -60,8 +60,8 @@ func test_dismantle_what_cant_be() -> void:
 	var sim := _colony()
 	check(_take_down(sim, sim.buildings[0]) != "", "the landing place was taken down")
 	check(sim.apply_command({"type": "dismantle", "id": 99}) != "", "nothing was taken down")
-	var site := _place(sim, sim.map.landing - Vector2i(8, 0), Defs.COTTAGE)
-	check(_take_down(sim, site).contains("Abandon"), "an unfinished cottage was taken down")
+	var site := _place(sim, sim.map.landing - Vector2i(8, 0), Defs.BUNKHOUSE)
+	check(_take_down(sim, site).contains("Abandon"), "an unfinished bunkhouse was taken down")
 	var store := _finished(sim, Defs.STOREHOUSE, sim.map.landing - Vector2i(8, 8))
 	store.add(B.Good.SEED, 1)
 	check(_take_down(sim, store).contains("Move everything out"), "a storehouse was taken down with seed in it")
@@ -71,11 +71,11 @@ func test_dismantle_what_cant_be() -> void:
 
 func test_dismantle_homes_and_fields() -> void:
 	var sim := _colony()
-	var cottage := _finished(sim, Defs.COTTAGE, sim.map.landing - Vector2i(8, 0))
+	var bunkhouse := _finished(sim, Defs.BUNKHOUSE, sim.map.landing - Vector2i(8, 0))
 	_run(sim, 1)
-	check_eq(Housing.housed(sim), 10, "housed")
-	_take_down(sim, cottage)
-	check_eq(Housing.housed(sim), 0, "housed with no cottage")
+	check_eq(Housing.housed(sim), int(Defs.DEFS[Defs.BUNKHOUSE]["homes"]), "housed")
+	_take_down(sim, bunkhouse)
+	check_eq(Housing.housed(sim), 0, "housed with no bunkhouse")
 	_run(sim, 1)
 
 	# Seed waiting in a field can be planted somewhere else.

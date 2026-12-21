@@ -10,11 +10,11 @@ const FISHING_STAGE := "fishing_stage"
 const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
-const COTTAGE := "cottage"
+const BUNKHOUSE := "bunkhouse"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, WELL, FISHING_STAGE, FIELD, COTTAGE,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, WELL, FISHING_STAGE, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
@@ -29,8 +29,8 @@ enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, explorers finding fish,
-## having seed corn, or a storehouse. LATER is for what has no use in the game yet.
-enum Unlock { NONE, FISH, SEED, STOREHOUSE, LATER }
+## or having seed corn. LATER is for what has no use in the game yet.
+enum Unlock { NONE, FISH, SEED, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -139,18 +139,18 @@ const DEFS := {
 		"homes": 0,
 		"open": true,
 	},
-	COTTAGE: {
-		"name": "Cottage",
-		"size": Vector2i(2, 2),
-		"timber": 20,
-		"work": 80 * B.TICKS_PER_DAY,
-		"workers": 8,
+	# Mud and stud, like the one dug up in James Fort: about 18 feet by 54, for 20 to 40 men.
+	BUNKHOUSE: {
+		"name": "Bunkhouse",
+		"size": Vector2i(4, 2),
+		"timber": 45,
+		"work": 200 * B.TICKS_PER_DAY,
+		"workers": 12,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [],
 		"slots": 0,
 		"covered": true,
-		"unlock": Unlock.STOREHOUSE,
-		"homes": 10,
+		"homes": 30,
 	},
 }

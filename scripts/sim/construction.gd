@@ -86,10 +86,6 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.FISH and not sim.map.known_fish.is_empty():
 		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.STOREHOUSE and sim.buildings.any(func(each: Building) -> bool:
-		return each.done and each.kind == Defs.STOREHOUSE
-	):
-		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.SEED and sim.has_had_seed:
 		return Defs.Unlock.NONE
 	return unlock

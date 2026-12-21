@@ -77,10 +77,10 @@ func test_sight_limits_what_can_be_done() -> void:
 	sim.apply_command({"type": "dev_unlock", "on": true})
 	var hidden := Vector2i.ZERO
 	for cell in WorldMap.cells_in(WorldMap.WHOLE):
-		if Construction.placement_problem(sim, Defs.COTTAGE, cell, true) == "" and not sim.map.is_explored(cell):
+		if Construction.placement_problem(sim, Defs.BUNKHOUSE, cell, true) == "" and not sim.map.is_explored(cell):
 			hidden = cell
 			break
-	check_eq(Construction.placement_problem(sim, Defs.COTTAGE, hidden), "Nobody has been there yet.", "building in the unknown")
+	check_eq(Construction.placement_problem(sim, Defs.BUNKHOUSE, hidden), "Nobody has been there yet.", "building in the unknown")
 	var plan := Construction.plan_building(sim, Defs.LUMBER_CAMP, sim.map.start)
 	for cell in Woodcutting.trees_for(sim, plan, WorldMap.WHOLE):
 		if not sim.map.is_explored(cell):
@@ -89,7 +89,7 @@ func test_sight_limits_what_can_be_done() -> void:
 	check_eq(Woodcutting.trees_problem(sim, plan, unknown), "Nobody has been there yet.", "marking trees there")
 	sim.apply_command({"type": "dev_reveal"})
 	check_eq(sim.map.explored_count, WorldMap.SIZE * WorldMap.SIZE, "cells known once it is all revealed")
-	check_eq(Construction.placement_problem(sim, Defs.COTTAGE, hidden), "", "building there now")
+	check_eq(Construction.placement_problem(sim, Defs.BUNKHOUSE, hidden), "", "building there now")
 
 
 ## They know a little more than they can see from where they are.

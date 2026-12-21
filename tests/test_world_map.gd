@@ -110,12 +110,12 @@ func test_nothing_can_be_walled_in() -> void:
 	fire.done = true
 	sim.map.block(fire.rect())
 	var said := ""
-	for cell: Vector2i in [Vector2i(48, 50), Vector2i(52, 50), Vector2i(50, 48), Vector2i(50, 52)]:
-		said = Construction.placement_problem(sim, Defs.COTTAGE, cell)
+	for cell: Vector2i in [Vector2i(46, 50), Vector2i(52, 50), Vector2i(50, 48), Vector2i(50, 52)]:
+		said = Construction.placement_problem(sim, Defs.BUNKHOUSE, cell)
 		if said == "":
-			var cottage := Construction.add_building(sim, Defs.COTTAGE, cell)
-			cottage.done = true
-			sim.map.block(cottage.rect())
+			var bunkhouse := Construction.add_building(sim, Defs.BUNKHOUSE, cell)
+			bunkhouse.done = true
+			sim.map.block(bunkhouse.rect())
 	check_eq(said, "That would wall in the cook fire.", "building on its last open side")
 	check(not sim.map.cells_beside(fire.rect()).is_empty(), "there is no way to it")
 
