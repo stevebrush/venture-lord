@@ -64,10 +64,20 @@ static func count_hungry(sim: Colony) -> int:
 
 ## Fresh food that goes bad here in a day, out of every 10,000 barrels.
 static func spoil_rate(sim: Colony, building: Building) -> int:
+	return place_rate(sim, building) * spread(building) / 100
+
+
+## The same if none of it were bad already: only the place and the weather count.
+static func place_rate(sim: Colony, building: Building) -> int:
 	var rate := B.SPOIL_OPEN * (2 if sim.weather.raining else 1)
 	if building.def()["covered"]:
 		rate = B.SPOIL_STORED + (B.SPOIL_DAMP - B.SPOIL_STORED) * building.damp / B.DAMPEST
-	return rate * (100 + B.SPOIL_SPREADS * building.amount(B.Good.BAD) / maxi(1, building.food())) / 100
+	return rate
+
+
+## How fast the bad barrels make the others turn, as a percentage: 100 without any.
+static func spread(building: Building) -> int:
+	return 100 + B.SPOIL_SPREADS * building.amount(B.Good.BAD) / maxi(1, building.food())
 
 
 ## Whether someone could stop for a meal now. Whoever is carrying something, or on

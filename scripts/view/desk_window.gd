@@ -27,8 +27,8 @@ const RATIONS := {
 	B.Ration.STARVATION: ["Starvation", "Food lasts longest. People lose heart, and in the end die of it."],
 }
 const BAD_FOOD := {
-	true: ["Keep it", "Something to eat if there is nothing else. It makes people ill, less so if it is cooked, and turns the barrels beside it."],
-	false: ["Throw it out", "It is gone by the end of the day, and the rest keeps longer."],
+	true: ["Keep it", "Something to eat when little else is left. It makes people ill, less so if it is cooked, and soon turns the barrels beside it."],
+	false: ["Throw it out", "It is gone by the end of the day, before it can turn the rest."],
 }
 
 var rations: Dictionary[int, Button] = {}

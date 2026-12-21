@@ -40,6 +40,7 @@ const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen"}
 const WIDTH := 440.0
 const FAR_FOR_WATER := 12.0  ## Tiles.
+const SPREAD_TELLS := 120  ## Percent, before bad barrels are worth a word.
 const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
 
 var _sim: Colony
@@ -335,9 +336,12 @@ func _weekly_catch(count: int) -> float:
 	return count * 7.0 * B.TICKS_PER_DAY / B.FISH_TICKS
 
 
-## How food keeps here against a storehouse on dry ground.
+## How food keeps here against a storehouse on dry ground, bad barrels aside.
 func _times_as_fast() -> String:
-	var times := Food.spoil_rate(_sim, _building) / float(B.SPOIL_STORED)
+	return _times(Food.place_rate(_sim, _building) / float(B.SPOIL_STORED))
+
+
+func _times(times: float) -> String:
 	return "%s times as fast" % (str(roundi(times)) if times >= 2.0 else "%.1f" % times)
 
 
@@ -687,12 +691,16 @@ func _fishing_advice(count: int) -> String:
 
 
 func _spoiling_text() -> String:
+	var text := "Slow, on dry ground"
 	if not _building.def()["covered"]:
 		var why := "in the open, in the rain" if _sim.weather.raining else "in the open"
-		return "%s as in a dry storehouse,\n%s" % [Widgets.sentence(_times_as_fast()), why]
-	if _building.damp > 0:
-		return "%s as on dry ground,\nwith marsh nearby" % Widgets.sentence(_times_as_fast())
-	return "Slow, on dry ground"
+		text = "%s as in a dry storehouse,\n%s" % [Widgets.sentence(_times_as_fast()), why]
+	elif _building.damp > 0:
+		text = "%s as on dry ground,\nwith marsh nearby" % Widgets.sentence(_times_as_fast())
+	var spread := Food.spread(_building)
+	if spread >= SPREAD_TELLS and _building.fresh() > 0:
+		text += "\nThe bad barrels make it %s again" % _times(spread / 100.0)
+	return text
 
 
 func _workers_row() -> Dictionary:

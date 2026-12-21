@@ -174,6 +174,22 @@ func test_bad_food_comes_before_none() -> void:
 	check(complaining > 30, "only %d complain" % complaining)
 
 
+func test_bad_food_keeps_people_alive_longer() -> void:
+	var lived := {}
+	for keeps: bool in [true, false]:
+		var sim := _colony()
+		sim.apply_command({"type": "dev_needs", "on": true})
+		_empty_the_stores(sim)
+		sim.buildings[0].add(B.Good.FOOD, 20)
+		sim.buildings[0].add(B.Good.BAD, 15)
+		sim.apply_command({"type": "keep_bad_food", "on": keeps})
+		lived[keeps] = 0
+		for i in 60 * B.TICKS_PER_DAY:
+			sim.tick()
+			lived[keeps] += sim.settlers.size()
+	check(lived[true] > lived[false] + 200 * B.TICKS_PER_DAY, "ticks lived: %s" % lived)
+
+
 func _taint(sim: Colony) -> int:
 	var total := 0
 	for settler in sim.settlers:
@@ -204,12 +220,12 @@ func test_bad_food_spreads_until_it_is_thrown_out() -> void:
 		sim.apply_command({"type": "keep_bad_food", "on": keeps})
 		for settler in sim.settlers:  # Only the food is to be watched.
 			settler.site = 0
-		for i in 60 * B.TICKS_PER_DAY:
+		for i in 40 * B.TICKS_PER_DAY:
 			sim.tick()
 			for settler in sim.settlers:
 				settler.burned = 0
 				settler.hunger = 0
 		left[keeps] = sim.buildings[0].amount(B.Good.FOOD)
 		check(keeps or sim.buildings[0].amount(B.Good.BAD) <= 3, "%d bad barrels kept" % sim.buildings[0].amount(B.Good.BAD))
-	print("fresh left after 60 days, by whether bad food is kept: %s" % left)
-	check(left[false] > left[true] + 4, "fresh barrels left: %s" % left)
+	print("fresh left after 40 days, by whether bad food is kept: %s" % left)
+	check(left[false] > left[true] + 25, "fresh barrels left: %s" % left)

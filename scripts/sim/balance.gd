@@ -270,15 +270,15 @@ const SHORE_WALK := 18  ## Rows along the shore before a party is out of sight.
 ## Food that goes bad in a day, out of every 10,000 barrels: in the open, in a
 ## storehouse on dry ground, and in one with marsh all round it. Rain doubles the
 ## first.
-const SPOIL_OPEN := 70
-const SPOIL_STORED := 7
-const SPOIL_DAMP := 42
+const SPOIL_OPEN := 45
+const SPOIL_STORED := 6
+const SPOIL_DAMP := 30
 const SPOIL_OUT_OF := 10000
 ## That is how much goes bad. This much of what is bad already is lost for good.
-const SPOIL_BAD := 500
+const SPOIL_BAD := 400
 ## Bad barrels turn the ones beside them: with nothing but bad ones round it, a barrel
 ## goes this many percent faster.
-const SPOIL_SPREADS := 150
+const SPOIL_SPREADS := 1500
 const DAMP_REACH := 2  ## Marsh this near makes the ground damp.
 const DAMPEST := 8  ## Tiles of it that are as bad as it gets.
 

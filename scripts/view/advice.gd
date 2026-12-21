@@ -23,6 +23,8 @@ const FAR_WELL := 12.0  ## Tiles.
 const LITTLE_FOOD := 30  ## Days of it.
 const MANY_IDLE := 30
 const MANY_BAD := 6
+const WELL_STOCKED := 30.0  ## Days of food.
+const NEARLY_OUT := 12.0
 const FEW_FISH := 0.25
 const WINTER_NEARS := 9  ## The month from which being without a roof is urgent.
 
@@ -35,8 +37,11 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	elif Food.days_of_food(sim) < LITTLE_FOOD:
 		said.append([Widgets.SAILOR, "I've seen the bottom of a barrel before, sir, and it comes up quick. Find more food, or make this last."])
 	var bad := sim.total_stored(B.Good.BAD)
-	if bad > sim.total_food() / 5 and bad >= MANY_BAD and sim.keeps_bad_food:
-		said.append([Widgets.SAILOR, "Those barrels have turned, sir, and a bad one spoils its neighbors. Heave them over the side, unless you think we'll be hungry enough to want them."])
+	var food_left := Food.days_of_food(sim)
+	if sim.keeps_bad_food and bad >= MANY_BAD and food_left >= WELL_STOCKED:
+		said.append([Widgets.SAILOR, "Those barrels have turned, sir, and rot runs from one to the next. We've plenty. Heave them over the side, before they take the rest."])
+	elif not sim.keeps_bad_food and food_left < NEARLY_OUT:
+		said.append([Widgets.SAILOR, "I'd stop throwing the bad barrels out, sir. There's little left for them to spoil, and a starving man isn't particular."])
 	var water := _water(sim)
 	if water != "":
 		said.append([Widgets.SOLDIER, water])

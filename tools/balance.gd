@@ -3,6 +3,8 @@ extends SceneTree
 ##
 ##   Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=8 --days=365
 ##
+## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
+##
 ## The governor explores, builds a storehouse, camps, fires, a fishing stage, a well and
 ## cottages, trades for seed, plants, and keeps places staffed. It is no genius, so what
 ## matters is how one version of the game compares with another. Colonies live or die by
@@ -31,6 +33,7 @@ const WANTED := [
 const HOUSES_FROM := 115
 ## Cuts the rations when there are fewer days of food than this.
 const WORRIED := 25.0
+const WELL_STOCKED := 30.0  ## Days of food. With more, what has gone bad is thrown out.
 const DESPERATE := 6.0
 
 var _options := {"from": "0", "to": "8", "days": "365"}
@@ -73,6 +76,11 @@ func _govern(sim: Colony) -> void:
 	var ration := B.Ration.STARVATION if left < DESPERATE else (B.Ration.SHORT if left < WORRIED else B.Ration.FULL)
 	if ration != sim.ration:
 		sim.apply_command({"type": "set_rations", "ration": ration})
+	var keeps := left < WELL_STOCKED
+	if _options.get("bad", "") != "":
+		keeps = _options["bad"] == "keep"
+	if keeps != sim.keeps_bad_food:
+		sim.apply_command({"type": "keep_bad_food", "on": keeps})
 	_explore(sim)
 	_trade(sim)
 	for building in sim.buildings:
