@@ -4,8 +4,8 @@
 
 ## Game Design Document
 
-**Pitch**  
-Can you succeed in building a thriving colony where history failed?  
+**Pitch**
+Can you succeed in building a thriving colony where history failed?
 A historically grounded simulator of early English colony building on the North American east coast (primarily the Jamestown era, 1607–1610+), with two modes:
 
 - **Historical Scenarios**: Specific, documented colonies and events (Jamestown focus, with room for Roanoke-inspired or other early attempts).
@@ -22,10 +22,10 @@ Players experience the precarious, high-stakes reality of early 17th-century col
 
 ## Game Loop
 
-**Overall Goal**  
+**Overall Goal**
 Survive and thrive for three years while maintaining sufficient reputation with the Company and Crown.
 
-**Supply Ships**  
+**Supply Ships**
 Each arriving supply ship brings:
 - New colonists (sometimes specialists, later women/families)
 - Limited copper
@@ -42,8 +42,8 @@ Each arriving supply ship brings:
 | Second supply                 | Family housing, watch/jail, blacksmith     |
 | Third supply                  | Guardhouse, powder magazine, palisade      |
 
-**Reputation & Evaluation System**  
-After each supply ship (and at key milestones), the player receives a written evaluation from the Virginia Company / Crown.  
+**Reputation & Evaluation System**
+After each supply ship (and at key milestones), the player receives a written evaluation from the Virginia Company / Crown.
 Reputation is influenced by:
 - Population survival and growth
 - Completion of company objectives
@@ -54,7 +54,7 @@ Reputation is influenced by:
 
 If reputation falls too low, the player is **recalled/fired** (game over or demotion to a harder scenario). High reputation unlocks better supplies, more autonomy, and prestige endings.
 
-**Desertion**  
+**Desertion**
 Poorly managed colonists (low morale, hunger, disease, harsh rules without justification, high death rate among friends) may desert. Desertion reduces population, damages reputation, and can trigger negative events.
 
 ---
@@ -80,7 +80,7 @@ Poorly managed colonists (low morale, hunger, disease, harsh rules without justi
 Strongly inspired by the original *RollerCoaster Tycoon*.
 
 ### Top Bar
-Buttons: **Build**, **Colonists**, **Explore**, **Desk**, **Time Controls**, **Menu** (settings, save/load), **Map**, **Dev**  
+Buttons: **Build**, **Colonists**, **Explore**, **Desk**, **Time Controls**, **Menu** (settings, save/load), **Map**, **Dev**
 Always-visible resource counts: Lumber, Copper, Colonists (and later Food barrels summary).
 
 ### Bottom Bar
@@ -103,7 +103,7 @@ Windows open for detailed data (Colonist list, individual colonist panels, inven
 
 Food stored in the open or near swamps has higher contamination/spoilage rates. Spoiled food is removed. Contaminated food causes sickness.
 
-**Theft**  
+**Theft**
 Individual colonists may steal food under stress. When they do, they are briefly dressed as classic bandits (black mask, striped clothing) as a gameplay easter egg. Until a Watch/Jail and patrol are established, thieves usually go unpunished.
 
 ---
@@ -142,20 +142,20 @@ Each colonist has:
 - Friends (death of friends hurts morale)
 - Thoughts (multiple simultaneous)
 
-**Colonists window** shows a list view of these attributes.  
+**Colonists window** shows a list view of these attributes.
 Clicking a colonist in the world opens a detailed individual panel.
 
-Disease prevalence varies by month and scenario.  
+Disease prevalence varies by month and scenario.
 Colonists can get sick and die. Dead bodies left in place spread disease and grief until buried.
 
-**Professions / Roles** (expandable):  
-Laborer, Hunter, Fisher, Carpenter, Soldier/Patrol, Chaplain, Baker, etc.  
+**Professions / Roles** (expandable):
+Laborer, Hunter, Fisher, Carpenter, Soldier/Patrol, Chaplain, Baker, etc.
 Assignment system allows the player to prioritize work.
 
 ---
 
 ## Advice System
-Named advisors with professions deliver advice.  
+Named advisors with professions deliver advice.
 New advice appears as a toast with the advisor’s thumbnail. Clicking opens a modal with the full advice and an “OK” button.
 
 Advice also appears on the Desk.
@@ -194,85 +194,85 @@ Additional trade and diplomatic expeditions become available later.
 
 Build window is RCT-style: category tabs, thumbnails, description + cost, “Build” button (greyed out if requirements unmet). Selecting a building and confirming closes the window and shows a placement grid.
 
-**Dismantling**  
+**Dismantling**
 Takes time. Recovered materials (percentage of original cost) are carried by colonists to the nearest Storehouse or Landing Place. Some structures (Landing Place, Graveyard) cannot be dismantled.
 
 ### Starting / Early Buildings
 
-**Landing Place**  
-- Exists at game start. Cannot be built or removed.  
-- Ships deposit goods here.  
+**Landing Place**
+- Exists at game start. Cannot be built or removed.
+- Ships deposit goods here.
 - High spoilage and theft risk.
 
-**Storehouse**  
-- Unlocked from start.  
-- Visual barrel stacks outside indicate fill level (1/3, 2/3, full).  
-- Better preservation and lower theft than Landing Place.  
-- Inventory grid view (Resident Evil 4 style).  
-- Tools must be stored here; workers collect axes/rifles before relevant jobs.  
+**Storehouse**
+- Unlocked from start.
+- Visual barrel stacks outside indicate fill level (1/3, 2/3, full).
+- Better preservation and lower theft than Landing Place.
+- Inventory grid view (Resident Evil 4 style).
+- Tools must be stored here; workers collect axes/rifles before relevant jobs.
 *Historical note*: Posthole evidence of a substantial early storehouse near the center of James Fort (~40 × 16 ft).
 
-**Mud-and-Stud Barracks (Bunkhouse)**  
-- Unlocked from start.  
-- Houses many men with minimal comfort.  
-- High disease spread risk.  
+**Mud-and-Stud Barracks (Bunkhouse)**
+- Unlocked from start.
+- Houses many men with minimal comfort.
+- High disease spread risk.
 *Historical note*: Large (~18 × 54 ft) mud-and-stud structure, possibly two stories, housing 20–40 men, abandoned ~1610.
 
-**Cook Fire**  
-- Unlocked from start.  
-- Slightly better food quality than raw stores.  
+**Cook Fire**
+- Unlocked from start.
+- Slightly better food quality than raw stores.
 - Requires firewood + water. Limited throughput.
 
-**Well**  
-- Unlocked from start.  
-- Provides clean water; quality depends on placement. Can silt or become contaminated over time.  
+**Well**
+- Unlocked from start.
+- Provides clean water; quality depends on placement. Can silt or become contaminated over time.
 *Historical note*: Early square oak-plank wells, some later used as refuse pits.
 
-**Chapel**  
-- Available early (requires Storehouse).  
-- Radius of effect: improves morale, softens death/disease impact.  
-- Unlocks “Keep the Sabbath.”  
-- Assigning a trained Chaplain boosts effects.  
+**Chapel**
+- Unlocked from start.
+- Radius of effect: improves morale, softens death/disease impact.
+- Unlocks “Keep the Sabbath.”
+- Assigning a trained Chaplain boosts effects.
 *Historical note*: Early crude church (“like a barne”), replaced by a more substantial 60 × 24 ft chapel in 1608; site of Pocahontas–Rolfe marriage in 1614.
 
 **Fishing Stage**
-- Unlocked from start
+- Unlocked from start.
 - Simple wooden platform structure placed along the water near fishing holes
 - Output is fresh fish that spoils relatively quickly unless smoked or cooked promptly
 - Fish population diminishes if fished too aggressivly and recover seasonally
 - Requires fish hooks
 
-**Hunter’s Camp**  
-- Unlocked from start.  
-- Rough lean-to with fire pit and drying racks.  
+**Hunter’s Camp**
+- Unlocked from start.
+- Rough lean-to with fire pit and drying racks.
 - Hunters work a radius; prey populations diminish and recover seasonally. Requires rifles.
 
-**Smokehouse**  
-- Requires Hunter’s Camp.  
+**Smokehouse**
+- Requires Hunter’s Camp.
 - Produces smoked food that resists spoilage and contamination longer.
 
-**Corn Field**  
-- Unlocked by obtaining Seed Corn via trade.  
+**Corn Field**
+- Unlocked by obtaining Seed Corn via trade.
 - Benefits strongly from Native techniques (girdling, improved cultivation).
 
-**Kitchen**  
-- Unlocked after first Well.  
-- Higher quality and efficiency than Cook Fires.  
-- Must be placed within range of a Well.  
-- Baker profession improves output.  
+**Kitchen**
+- Unlocked after first Well.
+- Higher quality and efficiency than Cook Fires.
+- Must be placed within range of a Well.
+- Baker profession improves output.
 *Historical note*: L-shaped cellar with bread ovens near the first well, likely the “stove” referenced in 1608 accounts.
 
-**Graveyard**  
-- Unlocks after first death.  
-- Bodies left in place spread disease and grief and can contaminate nearby food production.  
-- Assign workers to collect and bury the dead.  
+**Graveyard**
+- Unlocks after first death.
+- Bodies left in place spread disease and grief and can contaminate nearby food production.
+- Assign workers to collect and bury the dead.
 *Historical note*: Early burials inside the fort to conceal the death toll from Natives, per Virginia Company instructions.
 
-**Watch House / Jail**  
-- Helps suppress theft.  
-- Requires rifles.  
-- Assigned patrolmen circle storehouses and key areas.  
-- Unlocks the “He Who Does Not Work…” rule.  
+**Watch House / Jail**
+- Helps suppress theft.
+- Requires rifles.
+- Assigned patrolmen circle storehouses and key areas.
+- Unlocks the “He Who Does Not Work…” rule.
 (Early version is more “watch post” than full jail; later upgrades possible.)
 
 ### Future / Later Buildings
@@ -287,7 +287,7 @@ Takes time. Recovered materials (percentage of original cost) are carried by col
 ---
 
 ## Governor Evaluation & Endings
-At each supply ship and at the three-year mark the player receives a formal written assessment.  
+At each supply ship and at the three-year mark the player receives a formal written assessment.
 Possible outcomes:
 - Continued trust / increased autonomy
 - Warnings and reduced support
@@ -313,5 +313,5 @@ Many building descriptions and dimensions draw directly from Jamestown Rediscove
 
 ---
 
-*Document status: Consolidated final draft incorporating original design, historical review, and systems expansions (copper scarcity, governor reputation/evaluation, desertion).*  
+*Document status: Consolidated final draft incorporating original design, historical review, and systems expansions (copper scarcity, governor reputation/evaluation, desertion).*
 *Ready for implementation prioritization and playtesting.*
