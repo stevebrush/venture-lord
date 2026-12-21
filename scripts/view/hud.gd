@@ -32,6 +32,7 @@ const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
+const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const DeskWindow := preload("res://scripts/view/desk_window.gd")
@@ -68,6 +69,7 @@ var menu: MenuWindow
 var people: PeopleWindow
 var overview: OverviewMap
 var trade: TradeWindow
+var welcome: WelcomeWindow
 var explore: ExploreWindow
 var report: ReportWindow
 var ship: ShipWindow
@@ -141,6 +143,8 @@ func _ready() -> void:
 	_make_news(root)
 	trade = TradeWindow.new()
 	root.add_child(trade)
+	welcome = WelcomeWindow.new()
+	root.add_child(welcome)
 	report = ReportWindow.new()
 	root.add_child(report)
 	ship = ShipWindow.new()

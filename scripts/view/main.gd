@@ -29,6 +29,7 @@ const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SECONDS_PER_DAY := 8.0
+const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
 const MAX_TICKS_PER_FRAME := 40
 const FASTEST_SHOWN := 3  ## However fast the game runs, people don't move their legs faster than this.
 
@@ -57,6 +58,7 @@ var _plan: Plan
 var _selected := 0
 var _saved_at := -1  ## The tick when it was last saved, or -1.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
+var _meetings_seen := 0  ## How many peoples the player has been introduced to.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
@@ -79,6 +81,7 @@ func _ready() -> void:
 		saved = {}
 		_saved_at = sim.tick_count
 		_reports_read = sim.reports.size()
+		_meetings_seen = sim.meetings.size()
 		_ships_met = sim.ship.landings.size()
 		_hud.skip_news(sim)
 	_map.setup(sim)
@@ -127,6 +130,12 @@ func _ready() -> void:
 	_hud.ship.read.connect(func() -> void:
 		_hud.ship.hide()
 		_map.eye.locked = false
+		_stop_for_player()
+	)
+	_hud.welcome.closed.connect(func() -> void:
+		_hud.welcome.hide()
+		_map.eye.locked = false
+		_map.eye.leave()
 		_stop_for_player()
 	)
 	_hud.report.read.connect(func() -> void:
@@ -185,7 +194,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") and not _hud.menu.go_back():
 			close_menu()
 		return
-	if _hud.trade.visible or _hud.report.visible or _hud.ship.visible:
+	if _hud.trade.visible or _hud.welcome.visible or _hud.report.visible or _hud.ship.visible:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -247,7 +256,7 @@ func skip_days(count: int) -> void:
 func _is_stopped() -> bool:
 	return (
 		_plan != null or _hud.window.is_choosing_workers() or _hud.explore.is_deciding()
-		or _hud.trade.visible or _hud.report.visible or _hud.ship.visible or _hud.menu.visible
+		or _hud.trade.visible or _hud.welcome.visible or _hud.report.visible or _hud.ship.visible or _hud.menu.visible
 	)
 
 
@@ -255,10 +264,18 @@ func _is_trading() -> bool:
 	return sim.neighbors.visit == Neighbors.Visit.HERE or Trading.party_in_town(sim) != null
 
 
-## Shows whatever the player must see to before the game goes on: visitors,
-## explorers who are back, or a ship. Returns false if there is nothing.
+## Shows whatever the player must see to before the game goes on: a people met for the
+## first time, visitors, explorers who are back, or a ship. Returns false if there is nothing.
 func _stop_for_player() -> bool:
-	if _is_trading():
+	if sim.meetings.size() > _meetings_seen:
+		put_tool_away()
+		_clock = 0.0
+		_map.eye.locked = true
+		var screen := get_viewport().get_visible_rect().size
+		_map.eye.visit(Vector2(sim.map.town), TOWN_ZOOM, screen.x * (_hud.welcome.FROM - 1.0) / 2.0)
+		_hud.welcome.open(sim, sim.meetings[_meetings_seen])
+		_meetings_seen += 1
+	elif _is_trading():
 		_start_trading()
 	elif sim.reports.size() > _reports_read:
 		put_tool_away()

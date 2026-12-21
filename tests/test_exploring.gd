@@ -194,6 +194,12 @@ func test_explore_the_town_wants_the_right_number() -> void:
 			if sim.reports[0]["lost"].is_empty():
 				check_eq(sim.reports[0]["regard"], 5 if party == PARTY else -5, "what the town made of them")
 				check(sim.neighbors.is_met, "they haven't met the neighbors")
+				check_eq(sim.meetings.size(), 1, "meetings")
+				check_eq([sim.meetings[0]["went"], sim.meetings[0]["regard"]], [sim.reports[0]["went"], sim.reports[0]["regard"]], "who was met, and what they made of it")
+				_explore(sim, Goal.TOWN, party, _enough(sim, Goal.TOWN, party))
+				sim.apply_command({"type": "dev_return"})
+				check_eq(sim.meetings.size(), 1, "meetings after going back")
+				check(sim.reports.size() == 2 and sim.reports[1]["traded"] and not sim.reports[0]["traded"], "which trip was to trade")
 				regard.append(sim.reports[0]["regard"])
 				break
 	check_eq(regard, [5, -5], "a party and a company")

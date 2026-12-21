@@ -46,7 +46,7 @@ func open(sim: Colony, report: Dictionary) -> void:
 	if report["goal"] == Expedition.Goal.TOWN and report["end"]:
 		_next.text = "The %s are %s." % [sim.neighbors.people()["name"], Widgets.feeling(sim.neighbors.regard)]
 		if not report["traded"]:
-			_next.text += " They know where you are now, and some of them will come to trade. You can send people to their town to trade, too."
+			_next.text += " Expect some of them to come and trade."
 	elif report["fish"] > 0:
 		_next.text = "You can now build fishing stages there. Look for ripples in the water."
 	visible = true
@@ -84,13 +84,7 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 			said.append("%d armed strangers put the whole town on edge, and it will be remembered." % went)
 	elif goal == Expedition.Goal.TOWN and report["end"]:
 		var people := sim.neighbors.people()
-		said.append("The smoke came from a town of the %s. Their weroance, %s, received them." % [people["name"], people["leader"]])
-		if report["regard"] < 0:
-			said.append("%d armed strangers put the whole town on edge, and it will be remembered." % went)
-		elif report["regard"] > 0:
-			said.append("They were enough to be respected and too few to be feared, and were fed and made welcome.")
-		else:
-			said.append("Nobody there took so small a party very seriously.")
+		said.append("They have been to the smoke, and met the %s." % people["name"])
 	elif goal == Expedition.Goal.TOWN:
 		said.append("They never reached the smoke.")
 	elif Expedition.is_shore(goal) and report["end"]:

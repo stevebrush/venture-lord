@@ -249,9 +249,24 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("+5"))
 	await _click(_button("+5"))
 	await _click(_button("Embark"))
+	var looking := _main._map.eye.focus
+	var zoom: float = _main._map.eye.size
 	sim.apply_command({"type": "dev_return"})
 	await _frames(3)
-	check(report.visible and report._next.text.contains("come to trade"), "a report while paused: '%s'" % report._next.text)
+	var welcome := _main._hud.welcome
+	check(welcome.visible and not report.visible, "nobody introduced the neighbors")
+	check(welcome._title.text == "The Paspahegh" and welcome._reaction.text.contains("30 armed strangers"), "it says '%s'" % welcome._reaction.text)
+	check(root.get_visible_rect().encloses(welcome.panel.get_global_rect()), "the welcome runs off the screen")
+	await _wait_for(func() -> bool: return is_equal_approx(_main._map.eye.size, _main._map.eye.SIZES[_main.TOWN_ZOOM]))
+	var town_at := _main._map.screen_at(Vector2(sim.map.town))
+	check(town_at.x > 0 and town_at.x < welcome.panel.get_global_rect().position.x, "the town is at %s, and not beside the window" % town_at)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_SPACE)
+	check(welcome.visible, "a key closed the welcome")
+	await _click(_button("Well met"))
+	await _wait_for(func() -> bool: return is_equal_approx(_main._map.eye.size, zoom))
+	check(not welcome.visible and _main._map.eye.focus.distance_to(looking) < 0.1, "it didn't go back to where the player was looking")
+	check(report.visible and report._next.text.contains("come and trade"), "a report while paused: '%s'" % report._next.text)
 	await _click(_button("Very good"))
 	await _click(_button("Explore"))
 	await _frames(2)
@@ -584,6 +599,14 @@ func test_trading_with_the_neighbors() -> void:
 	check(not window.visible and sim.neighbors.visit == 3, "turning them away didn't work")
 	_main.queue_free()
 	await _frames(2)
+
+
+## Waits for something that takes a moment, but not for ever.
+func _wait_for(is_done: Callable) -> void:
+	for i in 300:
+		if is_done.call():
+			return
+		await process_frame
 
 
 func _middle(control: Control) -> Vector2:
@@ -1056,6 +1079,8 @@ func test_the_desk_and_the_neighbors() -> void:
 	# Once someone has been there, both tabs have something to show.
 	sim.apply_command({"type": "dev_return"})
 	await _frames(3)
+	await _click(_button("Well met"))
+	await _frames(2)
 	await _click(_button("Very good"))
 	await _frames(2)
 	await _click(_button("Orders"))
@@ -1065,7 +1090,7 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _click(_button("Reports"))
 	await _frames(2)
 	check_eq(explore._report_list.get_child_count(), 2, "lines for one report")
-	check(explore._report_list.get_child(1).text.contains("town of the Paspahegh"), "the report is '%s'" % explore._report_list.get_child(1).text)
+	check(explore._report_list.get_child(1).text.contains("met the Paspahegh"), "the report is '%s'" % explore._report_list.get_child(1).text)
 	await _click(_button("Neighbors"))
 	await _frames(2)
 	check(explore._met.is_visible_in_tree(), "the neighbors aren't shown")

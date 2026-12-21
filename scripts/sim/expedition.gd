@@ -44,6 +44,7 @@ var owed := 0  ## What they were hungry for when they left.
 var copper := 0
 var axes := 0
 var offered := Vector2i.ZERO
+var is_first := false  ## Whether they were the first to meet the neighbors.
 var is_bargaining := false  ## Whether the town is waiting to hear what they want.
 var seed := 0
 var bought := 0
@@ -110,7 +111,7 @@ func to_dict() -> Dictionary:
 		"ticks": ticks, "route": _numbers(route), "leg": _numbers(leg), "gone": gone, "front": front,
 		"stop": stop, "is_stopped": is_stopped, "packed": packed, "eaten": eaten, "owed": owed,
 		"turned": turned, "lost": lost.duplicate(), "fish": fish, "regard": regard, "knew": knew,
-		"copper": copper, "axes": axes, "offered": [offered.x, offered.y], "is_bargaining": is_bargaining,
+		"copper": copper, "axes": axes, "offered": [offered.x, offered.y], "is_bargaining": is_bargaining, "is_first": is_first,
 		"seed": seed, "bought": bought,
 	}
 
@@ -142,6 +143,7 @@ func from_dict(data: Dictionary) -> void:
 	axes = int(data["axes"])
 	offered = Vector2i(int(data["offered"][0]), int(data["offered"][1]))
 	is_bargaining = data["is_bargaining"]
+	is_first = data["is_first"]
 	seed = int(data["seed"])
 	bought = int(data["bought"])
 

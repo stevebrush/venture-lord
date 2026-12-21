@@ -48,6 +48,8 @@ static func has_been(sim: Colony, goal: Expedition.Goal) -> bool:
 ## Whether there is nothing more to find that way: the end of the shore, the town, or
 ## most of the country has been seen.
 static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
+	if goal == Expedition.Goal.TOWN:
+		return sim.neighbors.is_met
 	if goal == Expedition.Goal.INLAND:
 		return sim.map.explored_count * 100 >= B.MOSTLY_EXPLORED * WorldMap.SIZE * WorldMap.SIZE
 	return sim.reports.any(func(report: Dictionary) -> bool: return report["goal"] == goal and report["end"])
@@ -439,6 +441,12 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 			party.is_bargaining = party.copper + party.axes > 0
 		sim.neighbors.regard = clampi(before + change, 0, 100)
 		party.regard = sim.neighbors.regard - before
+		if not sim.neighbors.is_met:
+			party.is_first = true
+			sim.meetings.append({
+				"who": sim.neighbors.who, "went": people.size(), "regard": party.regard, "day": sim.day(),
+			})
+			Trading.meet(sim)
 	_turn(sim, party, people, Expedition.Turned.AT_THE_END, B.STAY_TICKS)
 
 
@@ -550,10 +558,8 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		"fish": party.fish, "end": party.turned == Expedition.Turned.AT_THE_END and not people.is_empty(),
 		"turned": party.turned, "regard": party.regard, "day": sim.day(),
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew,
-		"traded": sim.neighbors.is_met and party.goal == Expedition.Goal.TOWN, "seed": party.seed, "food": party.bought,
+		"traded": sim.neighbors.is_met and party.goal == Expedition.Goal.TOWN and not party.is_first, "seed": party.seed, "food": party.bought,
 	})
-	if party.goal == Expedition.Goal.TOWN and has_explored(sim, party.goal):
-		Trading.meet(sim)
 	if party.lost.is_empty() and not people.is_empty():
 		sim.last_safe_return = sim.day()
 	sim.revision += 1

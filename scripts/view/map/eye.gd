@@ -11,6 +11,7 @@ const FAR_OFF := 80.0
 const PAN_SPEED := 0.95  ## Screens a second.
 const TURN_TIME := 0.40
 const ZOOM_TIME := 0.12
+const VISIT_TIME := 0.9
 const EDGE := 6.0
 const TRACKPAD_PAN := 0.022
 const PINCH_STEP := 1.2
@@ -24,6 +25,7 @@ var _zoom := 4
 var _side := 0  ## Quarter turns, counted on past four so that it turns the short way.
 var _yaw := 45.0
 var _pinch := 1.0
+var _left := {}  ## Where it was looking before visit().
 
 
 func setup(land: LandView) -> void:
@@ -111,6 +113,28 @@ func change_zoom(by: int, about: Vector2) -> void:
 func look_at_place(at: Vector2, aside := 0.0) -> void:
 	focus = _land.place(at) - basis.x * aside * size / get_viewport().get_visible_rect().size.y
 	_settle()
+
+
+## Glides to a place to show it to the player, `aside` of the middle by so many points.
+## leave() goes back.
+func visit(at: Vector2, zoom_step: int, aside := 0.0) -> void:
+	_left = {"focus": focus, "zoom": _zoom}
+	_zoom = zoom_step
+	_glide(_land.place(at) - basis.x * aside * SIZES[zoom_step] / get_viewport().get_visible_rect().size.y)
+
+
+func leave() -> void:
+	if _left.is_empty():
+		return
+	_zoom = _left["zoom"]
+	_glide(_left["focus"])
+	_left = {}
+
+
+func _glide(to: Vector3) -> void:
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(self, "size", SIZES[_zoom], VISIT_TIME)
+	tween.tween_property(self, "focus", to, VISIT_TIME)
 
 
 ## Where the middle of the screen would be if there were no hills.

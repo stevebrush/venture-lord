@@ -353,9 +353,9 @@ const COPPER_GLUT := 3000
 const AXE_GLUT := 800
 const GLUT_LASTS := 98  ## Percent left after a day.
 
-## Days before they set out: once explorers are back from their town, and after they are home again.
+## Days before they set out: once explorers have reached their town, and after they are home again.
 ## The walk takes them another three to six each way.
-const FIRST_VISIT := Vector2i(1, 3)
+const FIRST_VISIT := Vector2i(6, 9)
 const DAYS_BETWEEN_VISITS := Vector2i(9, 14)
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
 

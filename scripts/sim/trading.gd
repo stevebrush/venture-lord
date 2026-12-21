@@ -158,7 +158,7 @@ static func choose_gift(sim: Colony, gift: int) -> String:
 # --- Visits ------------------------------------------------------------------
 
 
-## Explorers have been to their town, so now they know where to find the colony.
+## Explorers have reached their town, so now they know where to find the colony.
 static func meet(sim: Colony) -> void:
 	if not sim.neighbors.is_met:
 		sim.neighbors.is_met = true

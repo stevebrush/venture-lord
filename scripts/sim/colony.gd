@@ -46,7 +46,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 15
+const SAVE_VERSION := 16
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -59,6 +59,9 @@ var parties: Array[Expedition] = []  ## Out exploring, or about to be.
 ## Expedition.Turned), how many "days" they took, and how they changed what the neighbors
 ## think as "regard".
 var reports: Array[Dictionary] = []
+## Each time explorers met a people for the first time: "who" (see peoples.gd), how many
+## "went", how that changed what they think as "regard", and the "day".
+var meetings: Array[Dictionary] = []
 var tick_count := 0
 var map := WorldMap.new()
 var weather := Weather.new()
@@ -405,6 +408,7 @@ func to_dict() -> Dictionary:
 		"last_season_corn": last_season_corn,
 		"parties": parties.map(func(each: Expedition) -> Dictionary: return each.to_dict()),
 		"reports": reports.duplicate(true),
+		"meetings": meetings.duplicate(true),
 		"unlock_all": unlock_all,
 		"copper": copper,
 		"neighbors": neighbors.to_dict(),
@@ -468,6 +472,7 @@ func from_dict(data: Dictionary) -> void:
 		party.from_dict(entry)
 		parties.append(party)
 	reports.assign(_whole_numbers(data["reports"]))
+	meetings.assign(_whole_numbers(data["meetings"]))
 	copper = int(data["copper"])
 	neighbors.from_dict(data["neighbors"])
 	ship.from_dict(data["ship"])
