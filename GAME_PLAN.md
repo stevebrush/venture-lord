@@ -7,7 +7,7 @@
 ## Decisions beyond the design
 
 - **Refactor, don't restart.** The simulation is kept and changed a system at a time. The tests pass after every step.
-- **3D with a fixed, angled camera** instead of 2D sprites, so that it still looks isometric. It makes elevation, turning the map, animation and fog easier. To be confirmed by the 3D test scene (step 2 below). If that fails on looks or speed, we go back to 2D.
+- **3D with a fixed, angled camera** instead of 2D sprites, so that it still looks isometric. It makes elevation, turning the map, animation and fog easier. The 3D test scene (step 2 below) bore this out on looks, speed and clicking.
 - **The player still writes a report to England.** The design has London evaluate the governor. The report feeds that evaluation: when a ship comes, the player chooses what to tell, what to hide and what to ask for, and the Governor's Evaluation answers it. See "The Report to England" below.
 - **Lumber camps stay.** The design doesn't say how woodcutting is organized. A camp is where woodcutters are sent and where logs are stacked.
 - **Ships come within a window, not on a date.** Waiting for one is part of the tension.
@@ -38,7 +38,7 @@
 ## Roadmap
 
 1. **Split `colony.gd` by system (done).** It was 3,300 lines and is now the state, the clock, the commands and saving, with a file for each system beside it. Ten recorded games of 500 days played out exactly the same before and after.
-2. **The 3D test scene.** Stepped hills, a forest, one building and 100 people walking about, with turning the map and clicking on hills. It answers three questions: does it look right, is it fast enough, and is it pleasant to control? It stands apart from the game and can be thrown away.
+2. **The 3D test scene (done).** It is in `prototypes/view_3d/`, apart from the game, and runs the real sim with hills laid over the map. See "What the 3D test showed" below.
 3. **The new ground.** Whole-number heights and a bigger map in the simulation, with what slopes do to walking and building. Then the 3D view replaces the 2D one. Then fog of war.
 4. **Food and tools.** The three states of food, and tools as things that are stored and fetched.
 5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach.
@@ -48,6 +48,23 @@
 9. **Scenarios and playground,** then real artwork and animation.
 
 Steps can be played as they land. A balance runner in `tools/`, which plays many seeds headless, is worth building by step 6, since the old numbers won't hold after steps 3 to 5.
+
+## What the 3D test showed
+
+- **It looks right.** Seen from a fixed angle, with a low sun and plain shapes made by code, it already has the feel the design is after.
+- **It is fast enough, but not with the renderer the game uses now.** Measured on an M2 Pro at 3456×1924 with 100 animated people and 3,771 trees:
+
+  | Renderer | A frame, at the usual zoom |
+  |---|---|
+  | Compatibility (now) | 64 ms, 55 of them for the people's skeletons |
+  | Mobile | 4 ms, and 11 zoomed right out |
+  | Forward+ | about 10 ms |
+
+  Compatibility is the only one that can run in a web browser, and it runs on older machines.
+- **Clicking on hills works.** Of 10,600 tiles tried from all four sides, every one that could be seen was found.
+- **Slopes can't be much steeper.** The camera looks down at 30°. Ground that falls away from it at that angle is only a line on the screen, and can't be clicked until the map is turned. One step of height is 0.4 of a tile, which is about the most that works.
+- **Woods hide things.** A building among trees is hard to see from any side. Trees in front of a building, or of whatever is being placed, will need to fade.
+- **Heights belong to the corners of tiles,** as whole steps, so that a tile is level, a slope or a bluff. Buildings need level ground.
 
 ## Questions the design leaves open
 

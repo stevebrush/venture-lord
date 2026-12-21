@@ -1,0 +1,36 @@
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx;
+
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+uniform sampler2D beds : repeat_disable, filter_linear;
+uniform float size = 96.0;
+
+varying vec2 at;
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+}
+
+void fragment() {
+	float deep = texture(beds, (at + 1.0) / (size + 1.0)).r;
+	vec2 slow = vec2(TIME * 0.012, TIME * 0.007);
+	float a = texture(noise, at * 0.16 + slow).r;
+	float b = texture(noise, at * 0.27 - slow * 1.4).r;
+	float waves = a + b - 1.0;
+	float glint = smoothstep(0.20, 0.36, texture(noise, at * vec2(0.5, 0.95) + slow * 3.0).r - 0.5 + waves * 0.35);
+
+	vec3 color = mix(vec3(0.155, 0.30, 0.30), vec3(0.035, 0.115, 0.165), smoothstep(0.1, 0.95, deep));
+	color += waves * 0.045 + glint * 0.07;
+
+	// Surf runs up the beach and back.
+	float beat = sin(TIME * 0.9 + a * 5.0) * 0.022;
+	float surf = 1.0 - smoothstep(0.0, 0.07, abs(deep - 0.155 - beat) - b * 0.02);
+	surf *= smoothstep(0.42, 0.6, texture(noise, at * 0.35 + slow * 2.0).r + 0.1);
+	color = mix(color, vec3(0.80, 0.86, 0.84), surf * 0.5);
+
+	ALBEDO = color;
+	ALPHA = clamp(0.45 + deep * 1.1 + surf * 0.4, 0.0, 0.97);
+	ROUGHNESS = 0.32;
+	SPECULAR = 0.35;
+	NORMAL_MAP = vec3(0.5 + (a - 0.5) * 0.35, 0.5 + (b - 0.5) * 0.35, 1.0);
+}

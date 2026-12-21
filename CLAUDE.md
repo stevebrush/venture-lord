@@ -28,6 +28,8 @@ Milestone 1, step 1 is built (a wild map, the calendar, woodcutting, lumber camp
 - Run all tests: `for t in tests/test_*.gd; do [ $t = tests/test_case.gd ] || /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://$t || echo "FAILED $t"; done`
 - Check that scripts parse: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit` and read stderr for errors.
 - Take screenshots: `/Applications/Godot.app/Contents/MacOS/Godot --path . --script res://tools/screenshot.gd -- --seed=1 --out=/tmp/shots --days=0,6,20 --zoom=0` (plays a simple opening; opens a window)
+- Run the 3D test scene: `/Applications/Godot.app/Contents/MacOS/Godot --path . --rendering-method mobile res://prototypes/view_3d/view_3d.tscn` (add `-- --seed=2` for another map)
+- Check the 3D test scene: `/Applications/Godot.app/Contents/MacOS/Godot --path . --rendering-method mobile --script res://prototypes/view_3d/check.gd -- --do=shots,controls,clicks,speed --out=/tmp/shots`
 - After adding a script, run with `--headless --import` once so Godot writes its `.uid` file. Commit those files.
 
 Always run the tests after changing simulation logic. After changing how something looks, take screenshots and look at them.
@@ -48,7 +50,7 @@ This lets tests and balance runs simulate whole supply cycles headless, e.g. "ru
 
 ## Rendering: moving from 2D to 3D
 
-The game is moving to 3D with a fixed, angled camera, so that it still looks isometric. A test scene comes first, to confirm the look and the speed (GAME_PLAN.md, roadmap step 2). Until the 3D view replaces it, the 2D view is what runs: keep it working, but don't build new things on it that 3D would throw away.
+The game is moving to 3D with a fixed, angled camera, so that it still looks isometric. A test scene in `prototypes/view_3d/` has confirmed the look and the speed (GAME_PLAN.md, "What the 3D test showed"). Learn from it, and take what is good, but the game never loads anything from `prototypes/`. Until the 3D view replaces it, the 2D view is what runs: keep it working, but don't build new things on it that 3D would throw away.
 
 **Always true**
 - **The logical grid is square.** The sim works in grid coordinates (`Vector2i`), with a whole-number height for each cell once there are hills. It knows nothing about the camera or the 3D world.
@@ -99,6 +101,7 @@ Inspired by **Age of Empires II**: a detailed, naturalistic look rather than pix
 - `tests/`: headless tests extending `test_case.gd`; each exits 0 on pass, 1 on failure. `test_main_scene.gd` plays the real game through mouse and keyboard events.
 - `tools/`: `screenshot.gd`; later, balance runners and asset scripts (e.g. exporting from Blender).
 
+- `prototypes/`: things built to answer a question, apart from the game. Can be thrown away.
 - `docs/`: the design.
 
 Planned: `assets/` (art, audio, fonts).
