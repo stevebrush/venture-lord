@@ -1,16 +1,20 @@
 # Venture Lord
 
-A 2D isometric colony survival sim set in early English North America (1580s–1620s). The player leads a new colony of about 100 colonists and must keep it alive until the next supply ship arrives. When the ship comes, the player writes a report to England, and that report decides what the next ship brings.
+A historically grounded sim of early English colony building on the North American east coast, mostly the Jamestown era (1607–1610). The player is the governor, and has three years to keep the colony alive and stay in favor with the Virginia Company and the Crown. Each supply ship brings people, goods, new objectives and an evaluation.
 
-Full design: **GAME_PLAN.md**. Read it before working on gameplay.
+- **docs/game-mechanics-and-overview.md** is the design: what the game is. Read it before working on gameplay.
+- **GAME_PLAN.md** is how we get there: decisions beyond the design, the roadmap, and what the prototype does and taught us. Read its first half before starting anything new.
+- Where they disagree, the design wins, except for GAME_PLAN.md's "Decisions beyond the design". Don't edit the design doc unless asked.
 
 ## Status
 
-Milestone 1, step 1 is built (a wild map, the calendar, woodcutting, lumber camps), and so is the first part of step 2 (a roster of named people with skills, sent to building sites and lumber camps). There are no standing jobs: people belong to a building site until its work is done, or to a lumber camp, cook fire or fishing stage until they are moved, and do everything it needs, carrying included. A building is planned in its window first, with the best people picked already (each kind takes a set number), and reaches the sim only when the player presses Build. Its lumber must all be there by then, and is set aside for it. Exploring parties find the fish and the neighbors' town, which unlocks the fishing stage and the trading post, and buying seed corn unlocks fields. Rain stops building. A corn field keeps its people until the harvest is in. People get hungry, go to a cook fire by themselves or eat cold food from the stores, which wastes it, and can starve; the player sets the rations at the governor's desk; morale is full unless someone has a complaint, each of which the player can put right, and sets how fast they work; food comes from the ship's stores and from fishing spots that can be fished out, and it spoils. Cook fires burn timber and need water, which cooks fetch from the shore or from a well. The beach is backed by marsh, which can be built on but is unhealthy to live on. Bad water makes people sick after a while; wells in green hollows are always sweet, and others go foul in high summer. The neighbors come to a trading post with seed corn and food, for copper and axes. Seed corn is never eaten or spoiled. Corn can be planted too: fields take seed corn, are hoed all summer and picked before the frost. Finished buildings can be dismantled for half their lumber, storehouses only once they are empty. Cottages open up after the storehouse, and people complain of sleeping outside. Once a field's harvest is in, the player chooses whether to keep seed for another field. Corn does best on dark earth, in patches inland under oaks. Ships come from England about three times a year with food, axes, copper and settlers, check which of the Council's orders have been carried out, and bring more next time for each one. See GAME_PLAN.md for what is next. All art is drawn by code as a placeholder.
+The code is a playable prototype that came before the design. It is being refactored toward the design a step at a time, not restarted. See the roadmap in GAME_PLAN.md for what is next. What follows is what the code does today, not what the game should do.
+
+Milestone 1, step 1 is built (a wild map, the calendar, woodcutting, lumber camps), and so is the first part of step 2 (a roster of named people with skills, sent to building sites and lumber camps). There are no standing jobs: people belong to a building site until its work is done, or to a lumber camp, cook fire or fishing stage until they are moved, and do everything it needs, carrying included. A building is planned in its window first, with the best people picked already (each kind takes a set number), and reaches the sim only when the player presses Build. Its lumber must all be there by then, and is set aside for it. Exploring parties find the fish and the neighbors' town, which unlocks the fishing stage and the trading post, and buying seed corn unlocks fields. Rain stops building. A corn field keeps its people until the harvest is in. People get hungry, go to a cook fire by themselves or eat cold food from the stores, which wastes it, and can starve; the player sets the rations at the governor's desk; morale is full unless someone has a complaint, each of which the player can put right, and sets how fast they work; food comes from the ship's stores and from fishing spots that can be fished out, and it spoils. Cook fires burn timber and need water, which cooks fetch from the shore or from a well. The beach is backed by marsh, which can be built on but is unhealthy to live on. Bad water makes people sick after a while; wells in green hollows are always sweet, and others go foul in high summer. The neighbors come to a trading post with seed corn and food, for copper and axes. Seed corn is never eaten or spoiled. Corn can be planted too: fields take seed corn, are hoed all summer and picked before the frost. Finished buildings can be dismantled for half their lumber, storehouses only once they are empty. Cottages open up after the storehouse, and people complain of sleeping outside. Once a field's harvest is in, the player chooses whether to keep seed for another field. Corn does best on dark earth, in patches inland under oaks. Ships come from England about three times a year with food, axes, copper and settlers, check which of the Council's orders have been carried out, and bring more next time for each one. All art is drawn by code as a placeholder.
 
 ## Engine
 
-- **Godot 4.8**, **GL Compatibility** renderer (2D game; keeps hardware requirements low and web export possible).
+- **Godot 4.8**, **GL Compatibility** renderer (keeps hardware requirements low and web export possible; it draws 3D too).
 - **Godot 4 APIs only. Never write Godot 3 code.** Use `CharacterBody2D` not `KinematicBody2D`, `TileMapLayer` not the deprecated `TileMap`, `@export`/`@onready` annotations, `await` not `yield`, `signal.connect(callable)`, `super()`, `deg_to_rad`.
 - **GDScript**, statically typed (`var x := ...`, typed params and returns). Indent with **tabs**.
 - Load scripts with `preload()` constants rather than `class_name`, so headless runs work without an editor import.
@@ -42,24 +46,36 @@ This is the most important rule in the project.
 
 This lets tests and balance runs simulate whole supply cycles headless, e.g. "run 200 seeds of the Jamestown 1607 scenario and report how many colonies starve before the ship arrives."
 
-## Isometric rendering
+## Rendering: moving from 2D to 3D
 
-- **Logical grid is square.** The sim works in grid coordinates (`Vector2i`) and knows nothing about isometric projection. Pathfinding uses `AStarGrid2D` on that square grid.
-- **Projection happens only in the view**, through a `TileMapLayer` whose `TileSet` uses `tile_shape = TILE_SHAPE_ISOMETRIC` and `tile_layout = TILE_LAYOUT_DIAMOND_DOWN` (the default layout staggers rows and won't match the square grid), with a 2:1 tile size (placeholder 64×32). Convert with `map_to_local()` / `local_to_map()`; never hand-roll the math in more than one place.
-- **Depth sorting:** enable `y_sort_enabled` on the world node. Sprite origins sit at the feet / ground contact point. Multi-tile buildings sort by their front-most (bottom) corner.
-- **Colonists** use 8-direction sprite sheets. About 100 on screen is fine as individual nodes; switch to batched drawing only if profiling says so.
-- **Camera:** `Camera2D` with edge/WASD pan and stepped zoom.
+The game is moving to 3D with a fixed, angled camera, so that it still looks isometric. A test scene comes first, to confirm the look and the speed (GAME_PLAN.md, roadmap step 2). Until the 3D view replaces it, the 2D view is what runs: keep it working, but don't build new things on it that 3D would throw away.
+
+**Always true**
+- **The logical grid is square.** The sim works in grid coordinates (`Vector2i`), with a whole-number height for each cell once there are hills. It knows nothing about the camera or the 3D world.
+- **Converting between grid and world happens in one place** in the view. Never hand-roll it anywhere else.
+
+**The 3D view (to build)**
+- An orthographic `Camera3D` at a fixed angle, with edge/WASD pan, stepped zoom and quarter turns.
+- The ground is a mesh built from the sim's heights, in chunks, with clear steps in height as in RollerCoaster Tycoon.
+- Clicking casts a ray at the ground to find the cell.
+- Trees and other things there are many of are drawn with `MultiMeshInstance3D`, not a node each.
+- Colonists share one skeleton and one set of animations. Clothes and tools are attached to it.
+- Fog of war comes from sim state and is only drawn by the view.
+
+**The 2D view (today)**
+- A `TileMapLayer` with `TILE_SHAPE_ISOMETRIC` and `TILE_LAYOUT_DIAMOND_DOWN`, 64×32 tiles. `iso.gd` does all the converting.
+- `y_sort_enabled` on the world node. Sprite origins sit at the feet, and buildings sort by their front corner.
 
 ## Art direction
 
-Inspired by **Age of Empires II**: a detailed, pre-rendered look rather than pixel art.
+Inspired by **Age of Empires II**: a detailed, naturalistic look rather than pixel art, now with 3D models lit and shaded to feel like it.
 
 - Naturalistic but rich colors: lush grass, dense forests, sandy shores, muddy marsh.
 - Small units with strong, readable silhouettes; class readable at a glance (gentleman, laborer, soldier, specialist).
 - Buildings that grow visibly in detail as the colony develops.
 - UI framed like period documents: parchment, wood, iron, serif lettering. The report to England looks like a letter.
 - **All art is original.** Take inspiration from the style; never copy or trace Age of Empires assets.
-- Likely pipeline: model in Blender and render 8 directions to sprite sheets with a Python script (how AoE II–era games made their sprites). Until then, use generated placeholder shapes.
+- Likely pipeline: model and animate in Blender, and bring it in as glTF. Until then, use generated placeholder shapes.
 
 ## Layout
 
@@ -75,14 +91,16 @@ Inspired by **Age of Empires II**: a detailed, pre-rendered look rather than pix
   - `iso.gd`: the only place that converts between grid and screen. `placeholder_art.gd`, `field_art.gd`, `pen.gd`: code-drawn art.
 - `scenes/`: `.tscn` files.
 - `tests/`: headless tests extending `test_case.gd`; each exits 0 on pass, 1 on failure. `test_main_scene.gd` plays the real game through mouse and keyboard events.
-- `tools/`: `screenshot.gd`; later, balance runners and asset scripts (e.g. Blender sprite rendering).
+- `tools/`: `screenshot.gd`; later, balance runners and asset scripts (e.g. exporting from Blender).
 
-Planned: `assets/` (art, audio, fonts) and `docs/` (design notes beyond GAME_PLAN.md).
+- `docs/`: the design.
+
+Planned: `assets/` (art, audio, fonts).
 
 ## Design pillars
 
 - **Uncertainty:** the ship arrives within a window, not on a date.
 - **Hard trade-offs:** every choice costs something.
 - **Delayed consequences:** reports and relationships come back months later.
-- **The report to England** is the signature mechanic: the player decides what to tell, hide and request.
+- **The report to England** is the signature mechanic: the player decides what to tell, hide and request, and the Governor's Evaluation answers it.
 - **Native peoples are actors with their own leaders, needs and memory**, never a single hostility meter.

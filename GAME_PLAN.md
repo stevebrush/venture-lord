@@ -1,27 +1,65 @@
 # Venture Lord — Game Plan
 
-> Working title. Other candidates: *A True Relation*, *The Next Supply*, *The Starving Time*.
+**The design is [docs/game-mechanics-and-overview.md](docs/game-mechanics-and-overview.md).** It says what the game is. This file says how we get there from the prototype: what was decided beyond the design, what comes next, and what the prototype does and taught us. Where the two disagree, the design wins, except for what is listed under "Decisions beyond the design".
 
-## Concept
+**Fun comes first.** Anything accurate but tedious gets cut. Every choice should cost something, and some should come back months later.
 
-A colony survival sim set in early English North America (1580s–1620s). You are the leader of a new colony: 100 colonists, a store of supplies, a plot of land, and orders from investors back in England. Your job is to keep the colony alive until the next supply ship arrives.
+## Decisions beyond the design
 
-When the ship arrives, you write a report to England. That report decides what comes on the next ship: more colonists, supplies, investment, or a replacement for you.
+- **Refactor, don't restart.** The simulation is kept and changed a system at a time. The tests pass after every step.
+- **3D with a fixed, angled camera** instead of 2D sprites, so that it still looks isometric. It makes elevation, turning the map, animation and fog easier. To be confirmed by the 3D test scene (step 2 below). If that fails on looks or speed, we go back to 2D.
+- **The player still writes a report to England.** The design has London evaluate the governor. The report feeds that evaluation: when a ship comes, the player chooses what to tell, what to hide and what to ask for, and the Governor's Evaluation answers it. See "The Report to England" below.
+- **Lumber camps stay.** The design doesn't say how woodcutting is organized. A camp is where woodcutters are sent and where logs are stacked.
+- **Ships come within a window, not on a date.** Waiting for one is part of the tension.
+- **Rations are on or off for now,** as in the design. The prototype's three levels go when the desk's rules are built.
+- **100 colonists at the start.** To be tuned later toward the numbers history gives.
+- **Normal speed should feel real.** How long a day takes, and so how long three years take (about two and a half hours at today's 8 seconds a day), is to be settled by playing.
 
-**Pillars**
-- **Uncertainty:** you never know exactly when the ship will come.
-- **Hard trade-offs:** every choice costs something (food vs. morale, safety vs. profit, honesty vs. support).
-- **Delayed consequences:** what you report and how you treat your neighbors comes back months later.
+## From the prototype to the design
 
-**Fun comes first.** The game models how a colony of the period worked, but it isn't about any one real colony. The town and its leader can be invented. Anything accurate but tedious gets cut.
+| | The prototype | The design |
+|---|---|---|
+| Goal | None; ships keep coming | Three years, with enough reputation left at the end |
+| Judgment | Orders are checked when a ship comes, and set its cargo | The same, and a reputation, a written evaluation, and being recalled if it falls too low |
+| Ground | Flat, 96×96, all of it in sight | Stepped hills, a bigger map, fog of war |
+| Exploring | Parties of 10 to 40 leave the map and come back on a timer | Real journeys that lift the fog, with food packed by the player and a choice of three prepared parties |
+| Trade | At a trading post | No post. Visits begin after "Column of Smoke". Gifts to choose from, and trading expeditions |
+| Fishing stages | Locked until explorers find fish | Open from the start, but still beside a fishing hole. Need fish hooks |
+| Housing | Cottages, after the storehouse | Barracks from the start; family houses after the second ship |
+| Kitchens | Cook fires | Cook fires, then kitchens near a well, with bakers |
+| Food | Barrels, all alike, that spoil | Barrels that are fine, contaminated or spoiled |
+| Tools | One number for the axes of the whole colony | Axes, guns and fish hooks kept in a store and fetched before work |
+| Discipline | None | Theft, desertion, the watch house, and rules from the desk |
+| The dead | Gone at once | Bodies that spread disease and grief until they are buried |
+| Health | Hunger, bad water and sickness | The same, shown for each person, with disease that varies by month |
+| Rations | Full, short or starvation | On or off, once there is a storehouse |
+| Starting a game | A random map | Historical scenarios, and a playground with random conditions |
 
-## Core Loop
+## Roadmap
 
-1. **Arrive.** The land is wild. You have people, stores on the beach and nothing built. You decide what gets done first, what to build and where.
-2. **Survive the cycle.** Assign labor, set policies, manage food, handle events, deal with neighbors and threats.
-3. **Ship arrives.** Write the report to England (what to emphasize, what to hide, what to request).
-4. **England responds.** The next ship's cargo, colonists, orders and your title change based on the report and your backers' satisfaction.
-5. Repeat. Each supply cycle is a chapter.
+1. **Split `colony.gd` by system** (exploring, trade, farming, eating, health, hauling and so on), changing nothing about how the game plays. The same seed must give the same game before and after.
+2. **The 3D test scene.** Stepped hills, a forest, one building and 100 people walking about, with turning the map and clicking on hills. It answers three questions: does it look right, is it fast enough, and is it pleasant to control? It stands apart from the game and can be thrown away.
+3. **The new ground.** Whole-number heights and a bigger map in the simulation, with what slopes do to walking and building. Then the 3D view replaces the 2D one. Then fog of war.
+4. **Food and tools.** The three states of food, and tools as things that are stored and fetched.
+5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach.
+6. **Reputation.** The evaluation, the report that feeds it, recall, the three-year goal, and the design's objectives for each ship.
+7. **Order and discipline.** Thoughts that lead to theft and desertion, the watch house, the chapel, burial, and the rules at the desk.
+8. **The rest of the buildings:** barracks, hunter's camp, smokehouse, kitchen, then the later ones.
+9. **Scenarios and playground,** then real artwork and animation.
+
+Steps can be played as they land. A balance runner in `tools/`, which plays many seeds headless, is worth building by step 6, since the old numbers won't hold after steps 3 to 5.
+
+## Questions the design leaves open
+
+- **Where do fish hooks come from?** Presumably the ship, like axes.
+- **Which Native peoples and leaders to portray, and how.** To settle before step 5.
+- **Final title.** Candidates: *God, Gold, and Glory*, *A True Relation*, *The Next Supply*, *The Starving Time*.
+
+---
+
+# The prototype, and what it taught us
+
+Everything from here on describes the game as it is in the code today, with older ideas for later. "Built" means it is in the code, not that it stays: the table above says what changes. The measurements were taken on the old flat map. Ideas marked "later" that aren't in the design are only ideas.
 
 ## Time
 Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with real dates and seasons, while people move at a speed that's fun to watch. The two are deliberately not to scale.
@@ -57,7 +95,7 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
 - **Growing the lumber trade:** a camp stays at five people, so producing more means another camp, and a choice of where. Twenty axes allow four full camps, until a ship brings more or some are traded away. A lumber mill, later, is the reward that lets one camp do the work of several.
 - **Eating (built).** Cooks fetch provisions and turn them into meals ahead of time. People go to the closest kitchen by themselves when they need to: after about ten days of rest, or five of hard work. They finish what they are carrying first, and go back to work after. If no meals are ready they eat cold food; see below. There was a dinner bell, which called everyone at once, but it stopped the whole colony and left those who missed out hungry for a week.
 - **Cold food (built).** With no cook fire, or one whose cooks can't keep up, people eat straight from the barrels at the nearest storehouse or the landing place. Nobody starves beside full stores, but a barrel feeds 5 that way and 7 when cooked. Nobody touches seed corn. The game doesn't warn about it: the days of food in the top bar tell the story, and an adviser should (see below).
-- **Rations (built):** full, short or starvation, for everyone. Full lets people catch up after going hungry. Short saves a fifth of the food, and can be lived with for about two months. Starvation saves half, and people start to die after about six weeks. The toolbar says how many days the meals that are ready will last, in red when it is fewer than two.
+- **Rations (built; the design has one switch):** full, short or starvation, for everyone. Full lets people catch up after going hungry. Short saves a fifth of the food, and can be lived with for about two months. Starvation saves half, and people start to die after about six weeks. The toolbar says how many days the meals that are ready will last, in red when it is fewer than two.
 - **A kitchen close to the work** saves long walks, and one kitchen can't hold meals for everyone (120), so a colony of 100 wants two. The first is only a cook fire. A proper cookhouse may come later.
 - **Hard work takes food (built).** Building, felling and carrying use twice what resting does, and the building window says what a job will cost. At rest, 100 people get through about 2 barrels a day.
 - **Hunger (built).** Two weeks without food (one if working hard) makes someone hungry, and twice that starving. The starving work at half speed, and after about 40 days without food people die, by name.
@@ -68,7 +106,7 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
   - **Friends:** everyone has two or three. A death hits them hard, and everyone else only if there are several.
   - **What it does:** sets how fast people work, from 100% down to 60%, but not how fast they walk, which would count twice. Low spirits make exploring more dangerous and find less. Good news, a harvest or explorers safely back, only cheers people up faster. Below 10 they refuse to work until it is back to 20.
   - Left out on purpose: being worn out by hard work, since it would mean moving crews about by hand.
-- **Cottages (built)** open up once there is a storehouse, since public buildings come before private ones. Each houses ten, and the unhappiest move in first, by themselves. Sleeping outside hardly matters in spring and matters most in midwinter, so autumn is the time to have them done.
+- **Cottages (built; the design has barracks first)** open up once there is a storehouse, since public buildings come before private ones. Each houses ten, and the unhappiest move in first, by themselves. Sleeping outside hardly matters in spring and matters most in midwinter, so autumn is the time to have them done.
 - **Gentlemen (after cottages).** About a third of the first 100. Poor at hard labor, which lowers their morale, but good at leading: a party with one does better at the native town. They have friends in England, so how they are treated reaches the investors.
 - **Fishing (built).** Up to four spots within reach of the landing place and four more further along the shore, shown by ripples, and a stage has to stand beside one. Fish breed fastest when a spot is half full, about 2 barrels a week, and hardly at all once it is nearly empty. Two people can fish a spot for ever; six fish it out in about three months. The spots within reach give about half of the 15 barrels a week the colony eats, so fish buys time and can't be the answer. The catch goes to the closest storehouse with room, or else to the landing place. In winter the fish should leave.
 - **Firewood (built).** A cook fire burns a load of timber for every 14 meals, so eating depends on axes, woodcutters and a forest that keeps moving further away. Cooks fetch it from whatever lumber isn't set aside for building, so spending it all can leave the kitchens cold. In winter, people should need fires for warmth too.
@@ -84,10 +122,9 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
 - **Later crops:** tobacco, worth a lot to England, which nobody can eat and which wants the same land and hands.
 - **Spoilage (built):** food in the open loses about 1% a day, twice that in the rain. A storehouse on dry ground loses a tenth of that, and one beside marsh up to six times as much as on dry ground (its outline turns yellow there). Timber is stacked in the open at the lumber camps; storehouses hold only food. Until there is a harvest to keep, a storehouse saves only about 10 barrels in the first cycle, so it needs another look when balancing.
 - **Shelter:** cottages keep people alive. Anyone without a home sleeps rough, so they fall sick more often and recover more slowly. The risk is small in spring and deadly by winter, so cottages are easy to put off and painful to have skipped. Housing everyone takes 10 cottages (800 person-days and 200 loads of timber), more than the colony can spare at first, so the player decides how many to shelter before the cold. A cottage beside marsh is less healthy than one on dry ground. The sick are housed first automatically; the player never assigns beds.
-- **Tools:** axes and hoes come only from England, and limit how many people can work at lumber camps or farm. Later, axes can also be traded to the native neighbors (see section 6).
-- **Exports:** a saw pit turns timber into boards for the investors. That work feeds nobody, but sending too little gets you fired.
+- **Tools:** axes and hoes come only from England, and limit how many people can work at lumber camps or farm. Later, axes can also be traded to the native neighbors (see "Native Neighbors").
+- **Exports (not in the design):** a saw pit turns timber into boards for the investors. That work feeds nobody, but sending too little gets you fired.
 - **Tar (later):** a tar kiln burns pine stumps and waste wood slowly under earth to make tar, which England wants for its ships. It gives the player a reason to go back over cut land, and competes with food for the same workers. Period-correct: Jamestown sent trial samples of pitch and tar home in 1608.
-- **First buildings:** lumber camp, cook fire, fishing stage, storehouse, cottage, well, field, saw pit.
 - **The people window (built)** lists everyone with their trade, what they are doing, hunger and morale, in the spirit of RollerCoaster Tycoon's guest list. It can be sorted and filtered, shows who has died, and finds anyone on the map.
 
 ## Systems
@@ -110,6 +147,7 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
   - *Ships that are late,* with signs of it beforehand.
 
 ### 2. The Report to England (signature mechanic)
+Not built yet. It feeds the Governor's Evaluation, and is kept alongside it (see "Decisions beyond the design").
 - **The letter of instructions (a first one is on the governor's desk, with four orders and no dates; the rest comes with the ship).** The game opens with a letter from the investors, and its orders are the mission's objectives. Each is plain and has a date: "Have a storehouse and 5 barrels of grain by 1 October 1607." The player can read them again at any time and see how each is going. Meeting them pleases the investors when the ship comes; missing them costs support and cargo. They pull against survival: a storehouse first is poor for food but good for favor.
   - Modeled on the real instructions of 1606: build the storehouse before any private house, plant and fortify, explore, trade for corn early, avoid thick woods and wet ground, send a full report, and let nobody write anything discouraging.
   - Later letters, after each report, set new orders: sturgeon, tar, iron, boards. Some should be worth refusing, such as the order of 1609 to take Powhatan prisoner or make him pay tribute.
@@ -151,12 +189,14 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
   - **A river (much later)** would be the most authentic, with deep water at the door far from the sea, but means reworking the map.
 
 ### 4. Laws and Policies (toggles with costs)
+Only rations are built. The design's "Rules from the Desk" replaces this list.
 - **Rations:** full, short or starvation — food vs. morale and hunger.
 - **Common store vs. private plots:** productivity vs. equal feeding and cohesion.
 - **Discipline:** lenient vs. martial law (modeled on Jamestown's 1610 code) — order and output vs. resentment and desertion.
 - **"He that will not work shall not eat":** forces gentlemen to labor; costs their support.
 
 ### 5. Leader Authority
+Not built, and not in the design, which has one reputation with the Company and the Crown. Only ideas.
 - **Legitimacy stat.** Falls with deaths, unpopular rulings and broken promises. Low enough and the council deposes you (Jamestown's first president lasted months).
 - **Your time is a resource.** Lead an expedition, negotiate with neighbors, or stay to keep order — one at a time. Things go wrong when you're away.
 - **Councillors with agendas.** They advise, plot or quietly do good work. One may report to a rival backer.
@@ -170,7 +210,7 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
 ### 6. Native Neighbors
 Each neighboring people has its own leader, needs and seasonal food stores — not a single hostility meter. They are actors with their own goals, not a threat to be managed.
 - **Trade depends on their surplus.** In drought they have no corn to spare at any price. (Tree-ring records show severe droughts during both Roanoke and early Jamestown.)
-- **The trading post (built).** The neighbors send a party every couple of weeks with seed corn and food to trade for copper and axes. The seed says when to plant it. It is dear in planting season and cheap for the rest of the year, for anyone who can wait. When they arrive the game stops and a trade window covers everything, so a visit can't be missed: it shows who has come, what they have brought and what they want, and the player strikes one bargain or sends them home. Either way they then leave. People who work at the post carry the corn in. Copper is finite until a ship brings more, and every axe traded is one less person who can work at a lumber camp.
+- **The trading post (built; the design does without one).** The neighbors send a party every couple of weeks with seed corn and food to trade for copper and axes. The seed says when to plant it. It is dear in planting season and cheap for the rest of the year, for anyone who can wait. When they arrive the game stops and a trade window covers everything, so a visit can't be missed: it shows who has come, what they have brought and what they want, and the player strikes one bargain or sends them home. Either way they then leave. People who work at the post carry the corn in. Copper is finite until a ship brings more, and every axe traded is one less person who can work at a lumber camp.
 - **They are people, not a shop (built).** One named person leads the traders and comes back each time. They want copper more on some visits and axes on others; the more they have had of either lately, the less it buys. Corn is dear in spring and cheap after their harvest, which depends on the summer's rain. They remember being traded with, given gifts or turned away, and it changes what they bring, what they ask, and whether they come at all.
 - **The trader's name** is a placeholder (`TRADER` in `balance.gd`): Namontack was a real envoy between the Powhatan and the English. Decide whether to keep a real name, and who these people are, before going further.
 - **Interpreters as key characters.** Figures like Manteo, or exchanged boys at Jamestown, unlock diplomacy; losing one shuts it down.
@@ -178,18 +218,19 @@ Each neighboring people has its own leader, needs and seasonal food stores — n
 - **Diplomatic actions:** gifts, envoys, exchanging people to learn languages, alliances against a rival people.
 
 ### 7. The Spanish Threat
+Not built, and not in the design. Only ideas.
 - **Spanish Attention meter.** Rises with privateering, visible coastal forts, and boastful reports. High attention brings a ship looking for you.
 - **Fight or hide.** Lookouts at the inlet, fortifications, relocating inland, dousing fires and going quiet.
 - **Privateering** as high risk / high reward. A captured prize thrills investors and draws Spain.
 
 ### 8. Exploration
-- **Exploring parties (built).** Nothing is known at first but the landing place. The player picks a direction and 10 to 40 people, who pack food, walk out of sight and are gone for days. It needs no lumber or axes, so it is work for idle people from the first day, as the orders of 1606 had it. The game stops for their report when they are back.
+- **Exploring parties (built; to become real journeys).** Nothing is known at first but the landing place. The player picks a direction and 10 to 40 people, who pack food, walk out of sight and are gone for days. It needs no lumber or axes, so it is work for idle people from the first day, as the orders of 1606 had it. The game stops for their report when they are back.
 - **Quests (built).** The Explore window lists what can be seen from the landing place, as the governor sees it: "A column of smoke", "Along the coast". Each shows only the days and food it takes. Advice is there for those who ask: Captain Hale, an old soldier, and Ned Pascoe, a ship's master (both made up), hint at what a quest wants without ever giving a number. They have a word to say about the report too. The player selects a party for any of them, and Embark sends them all together. There is no calling them back.
 - **Advice for everything (built, and will grow).** A page of the governor's desk for general advice and tips, from the same two men, at most three things at once and the worst first: Captain Hale on people, danger and neighbors, and Ned Pascoe on ships, fish and weather. Others could join them, such as someone who knows farming, or cooking: the first thing for a cook to say is that people are eating cold food, and that a cook fire, more cooks or more firewood would make it go further.
 - **What happened comes out in the report:** what was found, who was lost, and how the number sent mattered.
 - **The shore, north and south (5 days each).** Finds fishing spots on that side.
 - **Inland, toward the smoke (8 days).** Finds the neighbors' town. The smoke is always in sight, so luck can't cost the player the corn season.
-- **How many to send (built).** Each quest wants something different. The coast wants numbers: about one fishing spot for every 6 people, the nearest first, so 10 find one or two and 30 find them all; a party can go back for the rest. The town wants judgment: 16 to 25 are respected, fewer aren't taken seriously and may be attacked, and more look like an attack. A party in trouble can lose a third of its people. Going to neighbors who hate the colony is dangerous however many go.
+- **How many to send (built; to become a choice of three parties).** Each quest wants something different. The coast wants numbers: about one fishing spot for every 6 people, the nearest first, so 10 find one or two and 30 find them all; a party can go back for the rest. The town wants judgment: 16 to 25 are respected, fewer aren't taken seriously and may be attacked, and more look like an attack. A party in trouble can lose a third of its people. Going to neighbors who hate the colony is dangerous however many go.
 - **Later:** the hills, for ore and sassafras, once there are investors to please; a wreck to salvage; a passage to the Pacific; a boat landing for longer trips. Event cards: great finds, disasters, or nobody comes back.
 
 ### 9. Weather
@@ -198,62 +239,9 @@ Each neighboring people has its own leader, needs and seasonal food stores — n
 - **Rain should cut both ways (with food and sickness).** It spoils food left on the beach faster and makes people without homes ill, but crops need it, so a dry spell is a worry too.
 - **Later:** snow, storms, and more rain in some seasons than others.
 
-## Win / Lose States
-**The game ends when:**
-- Everyone is dead or gone.
-- England or the investors dismiss you.
-- The player quits.
-
-Mutiny, desertion and a passing fleet offering a ride home cost you people; they don't end the game by themselves. If everyone leaves, the colony has vanished: the arriving ship finds only what they carved on a post.
-
-**Wins:**
-- Self-sufficiency — no longer dependent on supply ships.
-- A profitable commodity (e.g. tobacco).
-
-## Structure and Replayability
-- **Starting conditions as difficulty presets,** each loosely based on a real colony:
-  - *Roanoke 1585* — soldiers only, military colony.
-  - *Roanoke 1587* — families, dropped at the wrong site.
-  - *Jamestown 1607* — too many gentlemen, swampy ground.
-  - *Plymouth 1620* — arriving in winter.
-- **Each supply cycle is a chapter**; the report is the pivot between chapters.
-
-## Prototype Plan
-1. Food, rations and the ship arrival window. Is waiting for the ship tense on its own?
-2. The report and England's response (cargo, colonists, title).
-3. Colonist classes and labor assignment.
-4. Policies and legitimacy.
-5. Native neighbors and trade.
-6. Spanish threat and exploration events.
-
-## Milestone 1: First Playable Slice
-**Goal:** one full supply cycle where what you build, where you build it and who does what decide how it turns out. Is it fun, and is waiting for the ship tense?
-
-**Step 1: land and timber (done).** A wild 96×96 map with a coast, forest, open glades and marsh, and an overview of it in the corner that jumps to wherever it is clicked. The calendar, with pause and speeds. Laying out a lumber camp, marking trees for it, and placing a storehouse that gets supplied and built. Axes limit the camps.
-
-**Step 2: food and shelter.**
-- *People and sites (done).* A named roster with two skills, people sent to sites and lumber camps, and cottages that house ten people each.
-- *Rain (done).* It stops building and nothing else so far.
-- *Food, part 1 (done).* Hunger and death, cook fires and rations, hard work costing food, fishing, spoilage, and the people window.
-- *Food, part 2 (done).* Fishing spots that can be fished out, and firewood.
-- *Trade (done).* A trading post, copper, and corn.
-- *Corn fields (done).* Dug, planted, hoed and picked, with seed kept back.
-- The interface (built; see Interface).
-- Wells, water for the cook fires, and sickness (built).
-- A marshy shore, and dark earth for corn (built).
-- Supply ships, with orders as a checklist (built, the simple version).
-- *Next:* to be decided. See "To add to it later" under the supply ship.
-- *To balance later:* the neighbors come too often.
-
-**Step 3: the ship.** An arrival window that narrows as time passes and can slip. Boards for export. The investors' verdict when it lands, standing in for the report. Then balancing, with a runner in `tools/` that plays many seeds headless.
-
-**Difficulty target:** a passive strategy brings the colony to the ship about 60% of the time and good play about 90%. Even good runs usually lose 10–30 people.
-
-**Left for later:** a wall (nobody would build one until there is something to fear), events, snow and storms, social classes, policies beyond rations, diplomacy and the Spanish.
-
-**Done when:** a supply cycle plays end to end in about 12–19 minutes at normal speed, and the balance runner meets the difficulty target.
-
 ## Interface
+
+As built. The design keeps this layout, with goals added to the bottom bar and copper and colonists to the top one.
 
 Laid out like RollerCoaster Tycoon: two slim bars, and everything else in windows that the player opens, so the map stays clear.
 
@@ -275,25 +263,20 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 
 ## Technical Direction
 - **Engine:** Godot 4.8, GDScript, GL Compatibility renderer. Chosen for agent-friendliness: text scene files, headless CLI for tests, and shared conventions with other Godot projects.
-- **View:** 2D isometric (2:1 tiles), y-sorted, `Camera2D` with pan and stepped zoom.
+- **View:** 3D, with a fixed, angled orthographic `Camera3D` that pans, zooms in steps and turns by quarter turns. Until step 3 of the roadmap, the game still draws 2D isometric tiles.
 - **Simulation separate from presentation:** the colony sim is plain, deterministic, seeded data advanced by fixed ticks and changed only by player commands. Scenes only read it and draw it. This allows headless tests, automated balance runs across many seeds, and simple save/load.
-- **Square logical grid** in the sim; isometric projection only in the view (`TileMapLayer.map_to_local()`). Pathfinding with `AStarGrid2D`.
+- **Square logical grid** in the sim, with a whole-number height for each cell. Only the view turns cells into places in the 3D world. Pathfinding with `AStarGrid2D`, if it can be made to respect slopes and cliffs, and otherwise `AStar2D`.
 - See **CLAUDE.md** for coding rules and project layout.
 
 ## Art Direction
-- **Inspired by Age of Empires II:** a detailed, pre-rendered isometric look rather than pixel art.
+- **Inspired by Age of Empires II:** a detailed, naturalistic look seen from a fixed angle, now with 3D models lit and shaded to feel like it, rather than pixel art.
 - Rich, naturalistic terrain (grass, forest, shoreline, marsh); small units with readable silhouettes and class visible at a glance; buildings that grow in detail as the colony develops.
 - UI styled like period documents: parchment, wood, iron, serif lettering. The report to England looks like a letter.
 - All art original; the style is the inspiration, not the assets.
-- Likely pipeline: Blender models rendered to 8-direction sprite sheets by script. Placeholder shapes until then.
+- Likely pipeline: Blender models brought in as glTF, with one skeleton and one set of animations shared by everyone. Clothes and tools are swapped on it. Placeholder shapes until then.
 - **The ground changes with the seasons (later, with the real artwork),** so that the time of year is plain without reading the date, and winter can be seen coming:
   - *Spring:* fresh green, with blossom and bare earth where fields are dug.
   - *Summer:* deep green, going dry and yellow in a drought. The shallows look murkier as the water gets worse.
   - *Autumn:* the broadleaf trees and oaks turn and drop their leaves, the pines stay green, and corn stands gold.
   - *Winter:* dull brown grass, bare branches, frost, and snow on the ground and roofs at times.
   - Green hollows, dark earth and marsh must still be easy to tell apart in every season.
-
-## Open Questions
-- The council can depose you for low legitimacy (section 5), but that isn't one of the three endings. What happens instead?
-- Which Native peoples and leaders to portray, and how. To settle before building diplomacy.
-- Final title.
