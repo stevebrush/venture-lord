@@ -56,8 +56,9 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 				return Colony.Stage.TEND
 			Defs.Job.MOVE:
 				if building.emptying:
-					return Colony.Stage.MOVE if Hauling.barrels_inside(building) + Hauling.tools_inside(building) > 0 else Colony.Stage.DONE
-				return Colony.Stage.MOVE if Hauling.barrels_to_move(sim) >= B.LOAD[B.Good.FOOD] else Colony.Stage.DONE
+					return Colony.Stage.MOVE if building.slots_taken() > 0 else Colony.Stage.DONE
+				# Tools can go too, but they keep on a beach, so nobody is asked for them.
+				return Colony.Stage.MOVE if Hauling.to_move(sim).x >= B.LOAD[B.Good.FOOD] else Colony.Stage.DONE
 			Defs.Job.FARM:
 				var busy := building.crop.state != Crop.State.NONE or building.food() > 0
 				busy = busy or (Farming.lacks_seed(sim, building) and Farming.seed_in_store(sim) > 0) or Farming.extra_seed(building) > 0
@@ -182,7 +183,7 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	if not workers.is_empty():
 		var problem := workers_problem(sim, building, workers)
 		var is_done := stage(sim, building) == Colony.Stage.DONE
-		var is_moved := is_done and (building.emptying or Hauling.barrels_to_move(sim) == 0)
+		var is_moved := is_done and (building.emptying or Hauling.to_move(sim) == Vector2i.ZERO)
 		if problem == "" and building.job() == Defs.Job.MOVE and is_moved:
 			problem = "There's nothing to move, or no storehouse with room for it."
 		if problem == "" and building.job() == Defs.Job.FARM and is_done:

@@ -43,7 +43,7 @@ enum Unlock { NONE, FISH, TOWN, SEED, STOREHOUSE, LATER }
 ## likes.
 ## tool: what each person needs to work here once it is built, if anything.
 ## job: what people do here once it is built. skill: who is best sent here.
-## keeps: goods stored here. food_capacity: barrels it holds, or -1 for no
+## keeps: goods stored here. slots: how many barrels and tools it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
 ## still walk across it once it is done. unlock: what it waits for.
 const DEFS := {
@@ -57,7 +57,7 @@ const DEFS := {
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS],
-		"food_capacity": -1,
+		"slots": -1,
 		"covered": false,
 		"homes": 0,
 	},
@@ -71,7 +71,7 @@ const DEFS := {
 		"tool": B.Good.AXE,
 		"skill": B.Skill.WOODSMAN,
 		"keeps": [B.Good.TIMBER],
-		"food_capacity": 0,
+		"slots": 0,
 		"covered": false,
 		"homes": 0,
 	},
@@ -84,7 +84,7 @@ const DEFS := {
 		"job": Job.COOK,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.BAD],
-		"food_capacity": 12,
+		"slots": 12,
 		"covered": false,
 		"homes": 0,
 	},
@@ -98,7 +98,7 @@ const DEFS := {
 		"tool": B.Good.HOOKS,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD],
-		"food_capacity": 9,
+		"slots": 9,
 		"covered": false,
 		"unlock": Unlock.FISH,
 		"homes": 0,
@@ -112,7 +112,7 @@ const DEFS := {
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS],
-		"food_capacity": 200,
+		"slots": 200,
 		"covered": true,
 		"homes": 0,
 	},
@@ -125,7 +125,7 @@ const DEFS := {
 		"job": Job.NONE,
 		"skill": B.Skill.NONE,
 		"keeps": [],
-		"food_capacity": 0,
+		"slots": 0,
 		"covered": false,
 		"homes": 0,
 	},
@@ -138,7 +138,7 @@ const DEFS := {
 		"job": Job.TRADE,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD, B.Good.SEED],
-		"food_capacity": -1,
+		"slots": -1,
 		"covered": true,
 		"unlock": Unlock.TOWN,
 		"homes": 0,
@@ -152,7 +152,7 @@ const DEFS := {
 		"job": Job.FARM,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.CORN, B.Good.SEED],
-		"food_capacity": -1,
+		"slots": -1,
 		"covered": false,
 		"unlock": Unlock.SEED,
 		"homes": 0,
@@ -167,7 +167,7 @@ const DEFS := {
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [],
-		"food_capacity": 0,
+		"slots": 0,
 		"covered": true,
 		"unlock": Unlock.STOREHOUSE,
 		"homes": 10,
@@ -182,7 +182,7 @@ const DEFS := {
 		"job": Job.NONE,
 		"skill": B.Skill.NONE,
 		"keeps": [],
-		"food_capacity": 0,
+		"slots": 0,
 		"covered": false,
 		"homes": 0,
 	},

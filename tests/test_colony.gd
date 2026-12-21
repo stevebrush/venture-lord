@@ -680,7 +680,7 @@ func test_moving_barrels_to_a_storehouse() -> void:
 	check(not Crews.needs_people(sim, beach), "the landing place wants people with no storehouse")
 	check(_staff(sim, beach, 5) != "", "sent people to move barrels nowhere")
 	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(6, 0))
-	check_eq(Hauling.barrels_to_move(sim), B.START_FOOD, "barrels to move")
+	check_eq(Hauling.to_move(sim), Vector2i(B.START_FOOD, 200 - B.START_FOOD), "barrels and tools to move")
 	check(Crews.needs_people(sim, beach), "nothing says there are barrels to move")
 	_run(sim, 5)
 	check_eq(store.amount(B.Good.FOOD), 0, "barrels that moved themselves")
@@ -692,9 +692,10 @@ func test_moving_barrels_to_a_storehouse() -> void:
 	check_eq(sim.idle_count(), 100, "idle once it is done")
 	check_eq(beach.amount(B.Good.FOOD), 0, "barrels left behind")
 	check_eq(store.amount(B.Good.FOOD), B.START_FOOD, "barrels in the storehouse")
-	check_eq(Hauling.barrels_to_move(sim), 0, "barrels to move afterwards")
+	check_eq(Hauling.to_move(sim), Vector2i.ZERO, "goods to move afterwards")
 
-	# Anything that comes later waits to be moved too.
+	# Anything that comes later waits to be moved too, if there is a slot for it.
+	store.add(B.Good.FOOD, -20)
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 12})
 	_run(sim, 4)
 	check_eq(beach.amount(B.Good.FOOD), 12, "barrels waiting at the landing place")
@@ -1126,7 +1127,7 @@ func test_fishing() -> void:
 	sim.apply_command({"type": "dev_finish", "id": store.id})
 	_run(sim, 10)
 	check(store.amount(B.Good.FOOD) >= 3, "only %d barrels in the storehouse" % store.amount(B.Good.FOOD))
-	store.add(B.Good.FOOD, store.food_room())
+	store.add(B.Good.FOOD, store.room())
 	var beach := sim.buildings[0].amount(B.Good.FOOD)
 	_run(sim, 10)
 	check_eq(store.amount(B.Good.FOOD), 200, "barrels in a full storehouse")

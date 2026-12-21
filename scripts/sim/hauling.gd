@@ -16,25 +16,18 @@ const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
-## Everything in a storehouse, seed corn included.
-static func barrels_inside(store: Building) -> int:
-	return store.food() + store.amount(B.Good.SEED)
-
-
-static func tools_inside(store: Building) -> int:
-	var total := 0
-	for tool in B.TOOLS:
-		total += store.amount(tool)
-	return total
-
-
-## Barrels of fresh food at the landing place that there is room for in a storehouse.
-static func barrels_to_move(sim: Colony) -> int:
+## The barrels of fresh food (x) and the tools (y) at the landing place that there is room
+## for in a storehouse. Barrels go first.
+static func to_move(sim: Colony) -> Vector2i:
 	var room := 0
 	for building in sim.buildings:
 		if building.job() == Defs.Job.NONE and building.is_food_store():
-			room += building.food_room()
-	return mini(room, sim.buildings[0].fresh())
+			room += maxi(0, building.room())
+	var barrels := mini(room, sim.buildings[0].fresh())
+	var tools := 0
+	for tool in B.TOOLS:
+		tools += sim.buildings[0].amount(tool)
+	return Vector2i(barrels, mini(room - barrels, tools))
 
 
 static func empty_store(sim: Colony, id: int, on: bool) -> String:
@@ -48,10 +41,10 @@ static func empty_store(sim: Colony, id: int, on: bool) -> String:
 	return ""
 
 
-## Barrels of anything to eat that people are bringing to a building.
-static func food_coming(building: Building, claims: Claims) -> int:
+## Barrels and tools that people are bringing to a building.
+static func goods_coming(building: Building, claims: Claims) -> int:
 	var total := 0
-	for good in B.FOODS:
+	for good in B.SLOTTED:
 		total += claims.inbound.get(Vector2i(building.id, good), 0)
 	return total
 
@@ -87,14 +80,13 @@ static func fetch(
 	)
 
 
-## The closest storehouse to a building with room for at least this many more
-## barrels, or null.
+## The closest storehouse to a building with at least this many slots free, or null.
 static func closest_storehouse(sim: Colony, from: Building, claims: Claims, least: int) -> Building:
 	var best: Building = null
 	for store in sim.buildings:
 		if store.job() != Defs.Job.NONE or not store.is_food_store():
 			continue
-		if store.food_room() - food_coming(store, claims) < least:
+		if store.room() - goods_coming(store, claims) < least:
 			continue
 		var gap := WorldMap.distance(store.cell, from.cell)
 		if best == null or gap < WorldMap.distance(best.cell, from.cell):
@@ -164,15 +156,13 @@ static func find_moving_work(sim: Colony, settler: Settler, claims: Claims, from
 		if count <= 0:
 			good = each
 			count = from.amount(each) - int(claims.stock.get(Vector2i(from.id, each), 0))
-	var takes_room := good in B.FOODS
-	var store := closest_storehouse(sim, from, claims, int(takes_room))
+	var store := closest_storehouse(sim, from, claims, 1)
 	if store == null and from.emptying:
 		store = sim.buildings[0]
 	if count <= 0 or store == null:
 		Crews.send_home(settler)
 		return false
-	if takes_room:
-		count = mini(count, store.food_room() - food_coming(store, claims))
+	count = mini(count, store.room() - goods_coming(store, claims))
 	return start_haul(sim, settler, good, count, from.cell, from.id, store.id)
 
 

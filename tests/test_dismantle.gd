@@ -113,7 +113,7 @@ func test_dismantle_emptying_a_storehouse() -> void:
 		check_eq(_staff(sim, store, 6), "", "sending six")
 		check(_take_down(sim, store) != "", "it was taken down too soon")
 		_run_until(sim, func() -> bool: return sim.workers_at(store.id).is_empty(), 60)
-		check_eq(Hauling.barrels_inside(store), 0, "barrels left inside, %s" % told)
+		check_eq(store.slots_taken(), 0, "barrels left inside, %s" % told)
 		check_eq(other.food() - had + sim.barrels_spoiled, 40, "food moved, %s" % told)
 		check_eq(sim.total_food() + sim.barrels_gone_bad, all, "food lost or made, %s" % told)
 		check_eq(other.amount(B.Good.SEED), 3, "seed moved, %s" % told)

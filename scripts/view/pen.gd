@@ -9,11 +9,14 @@ const SMOOTHING := 3.0  ## Drawn this much larger, then shrunk.
 
 var _image: Image
 var _anchor: Vector2
-var _scale := DETAIL * SMOOTHING
+var _detail: float
+var _scale: float
 
 
-func _init(size: Vector2i, anchor: Vector2) -> void:
+func _init(size: Vector2i, anchor: Vector2, detail := DETAIL) -> void:
 	_anchor = anchor
+	_detail = detail
+	_scale = detail * SMOOTHING
 	_image = Image.create_empty(
 		int(size.x * _scale), int(size.y * _scale), false, Image.FORMAT_RGBA8
 	)
@@ -60,7 +63,7 @@ func finish() -> Dictionary:
 		int(_image.get_width() / SMOOTHING), int(_image.get_height() / SMOOTHING),
 		Image.INTERPOLATE_LANCZOS
 	)
-	return {"texture": ImageTexture.create_from_image(_image), "offset": -_anchor * DETAIL}
+	return {"texture": ImageTexture.create_from_image(_image), "offset": -_anchor * _detail}
 
 
 func _span(row: int, from: float, to: float, color: Color) -> void:

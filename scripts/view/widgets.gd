@@ -97,11 +97,11 @@ static func _doing(sim: Colony, site: Building) -> String:
 			return "the water is %s" % WATERS[Water.well_water(sim, site)]
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
 	if site.emptying:
-		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d barrels to move out" % Hauling.barrels_inside(site)
+		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d things to move out" % site.slots_taken()
 	if site.job() == Defs.Job.MOVE:
 		if sim.workers_at(site.id).is_empty():
-			return "%d barrels to move" % Hauling.barrels_to_move(sim)
-		return "moving barrels to a storehouse"
+			return "%s to move" % goods(Hauling.to_move(sim))
+		return "moving goods to a storehouse"
 	if site.job() == Defs.Job.FARM:
 		return _farming(sim, site)
 	if sim.workers_at(site.id).is_empty():
@@ -203,7 +203,7 @@ static func purpose(kind: String) -> String:
 		Defs.FISHING_STAGE:
 			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone."
 		Defs.STOREHOUSE:
-			return "Keeps %d barrels of food, which spoils fast on the beach and slowly in here." % def["food_capacity"]
+			return "Has %d slots, one for each barrel or tool. Food spoils fast on the beach and slowly in here." % def["slots"]
 		Defs.TRADING_POST:
 			return "Somewhere for your neighbors to come and trade, every couple of weeks."
 		Defs.FIELD:
@@ -332,6 +332,14 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		Settler.Task.FARM:
 			return "%s, %s" % [Farming.farm_work(site), place]
 	return "waiting, %s" % place
+
+
+## "12 barrels and 3 tools", or only one or the other. See Hauling.to_move().
+static func goods(count: Vector2i) -> String:
+	var tools_text := "1 tool" if count.y == 1 else "%d tools" % count.y
+	if count.y == 0:
+		return barrels(count.x)
+	return tools_text if count.x == 0 else "%s and %s" % [barrels(count.x), tools_text]
 
 
 ## "an axe", "5 axes", "a set of fish hooks" and so on.

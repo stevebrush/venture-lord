@@ -200,7 +200,7 @@ static func find_farm_work(sim: Colony, settler: Settler, claims: Claims, field:
 	if state == Crop.State.NONE:
 		var spare := extra_seed(field) - int(claims.stock.get(Vector2i(field.id, B.Good.SEED), 0))
 		if spare > 0:
-			var store := Hauling.closest_storehouse(sim, field, claims, 0)
+			var store := Hauling.closest_storehouse(sim, field, claims, mini(spare, B.LOAD[B.Good.SEED]))
 			if store == null:
 				store = sim.buildings[0]
 			return Hauling.start_haul(sim, settler, B.Good.SEED, spare, field.cell, field.id, store.id)

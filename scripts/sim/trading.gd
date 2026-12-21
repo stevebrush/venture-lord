@@ -138,8 +138,7 @@ static func find_trading_work(sim: Colony, settler: Settler, claims: Claims, pos
 		count -= claims.stock.get(Vector2i(post.id, good), 0)
 		if count <= 0:
 			continue
-		var room := mini(count, B.LOAD[good]) if B.FOODS.has(good) else 0
-		var store := Hauling.closest_storehouse(sim, post, claims, room)
+		var store := Hauling.closest_storehouse(sim, post, claims, mini(count, B.LOAD[good]))
 		if store == null:
 			store = sim.buildings[0]
 		return Hauling.start_haul(sim, settler, good, count, post.cell, post.id, store.id)

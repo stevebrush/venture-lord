@@ -133,14 +133,14 @@ static func find_fishing_work(sim: Colony, settler: Settler, claims: Claims, doc
 		if store == null:
 			store = sim.buildings[0]
 		return Hauling.start_haul(sim, settler, B.Good.FOOD, caught, dock.cell, dock.id, store.id)
-	if can_fish and dock.food_room() > 0:
+	if can_fish and dock.room() > 0:
 		return Tasks.start_at(sim, settler, Settler.Task.FISH, dock.id)
 	return false
 
 
 static func fish(sim: Colony, settler: Settler) -> void:
 	var dock := sim.building_by_id(settler.to_id)
-	if dock.food_room() <= 0 or sim.map.fish.get(dock.spot, 0) < B.FISH:
+	if dock.room() <= 0 or sim.map.fish.get(dock.spot, 0) < B.FISH:
 		settler.clear_task()
 		return
 	dock.making += 1

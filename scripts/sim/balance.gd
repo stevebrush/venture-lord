@@ -78,6 +78,8 @@ const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WA
 const FOODS: Array[Good] = [Good.FOOD, Good.CORN, Good.BAD]
 const FRESH: Array[Good] = [Good.FOOD, Good.CORN]
 const TOOLS: Array[Good] = [Good.AXE, Good.HOOKS]
+## What takes up slots: one for each barrel or tool.
+const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.FOOD, Good.CORN, Good.SEED, Good.BAD]
 
 ## Weather, in days: the shortest and longest spells. It rains about one day in
 ## six. The sky gives a day's warning.

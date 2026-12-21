@@ -114,7 +114,7 @@ func _show_buildings(sim: Colony) -> void:
 ## How a place is getting on, with something to say even if nobody works there.
 func _state(sim: Colony, building: Building) -> String:
 	if building.done and building.kind == Defs.STOREHOUSE and not building.emptying:
-		return "%d of %d barrels%s" % [building.food(), building.def()["food_capacity"], _bad_text(building)]
+		return "%d of %d slots%s" % [building.slots_taken(), building.def()["slots"], _bad_text(building)]
 	if building.done and building.kind == Defs.COTTAGE:
 		var living := sim.settlers.filter(func(each: Object) -> bool: return each.home == building.id).size()
 		return "%d of %d living here" % [living, building.def()["homes"]]
@@ -126,4 +126,4 @@ func _state(sim: Colony, building: Building) -> String:
 
 func _bad_text(building: Building) -> String:
 	var bad := building.amount(B.Good.BAD)
-	return ", %d of them bad" % bad if bad > 0 else ""
+	return ", %d bad" % bad if bad > 0 else ""

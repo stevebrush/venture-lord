@@ -433,6 +433,27 @@ func test_taking_buildings_down() -> void:
 	await _frames(2)
 	check(_button_named("Dismantle").disabled, "a storehouse with food in it can be dismantled")
 
+	# What is inside is laid out in slots, tools before barrels and bad ones last.
+	store.add(B.Good.BAD, 2)
+	store.add(B.Good.AXE, 3)
+	await _frames(2)
+	var case := window._inventory.slots
+	check(case.is_visible_in_tree(), "the storehouse doesn't show what is in it")
+	check_eq(case.count, 200, "slots in a storehouse")
+	check_eq(case.inside.size(), 25, "slots filled")
+	check_eq([case.inside[0], case.inside[2], case.inside[3], case.inside[23]], [B.Good.AXE, B.Good.AXE, B.Good.FOOD, B.Good.BAD], "the order they are in")
+	check_eq(case._get_tooltip(Vector2(4.5, 0.5) * window._inventory.SLOT), "Barrel of food", "what the fifth slot says")
+	check_eq(case._get_tooltip(Vector2(4.5, 1.5) * window._inventory.SLOT), "Barrel gone bad", "what the 25th slot says")
+	check_eq(case._get_tooltip(Vector2(4.5, 5.5) * window._inventory.SLOT), "", "what an empty slot says")
+	store.add(B.Good.BAD, -2)
+	store.add(B.Good.AXE, -3)
+	_main.open_building(sim.buildings[0].id)
+	await _frames(2)
+	check_eq(case.inside.size(), sim.buildings[0].slots_taken(), "slots filled at the landing place")
+	check(root.get_visible_rect().encloses(window.get_global_rect()), "the window runs off the screen")
+	_main._go_to(store.id)
+	await _frames(2)
+
 	# Backing out of choosing people leaves it in use.
 	await _click(_button("Move everything out"))
 	check(store.emptying and window.is_choosing_workers(), "it didn't ask who should go")
@@ -444,7 +465,7 @@ func test_taking_buildings_down() -> void:
 	check(window._status.text.begins_with("Moving everything out"), "the window says '%s'" % window._status.text)
 	_main.skip_days(12)
 	await _frames(2)
-	check_eq(Hauling.barrels_inside(store), 0, "barrels left inside")
+	check_eq(store.slots_taken(), 0, "barrels left inside")
 	check(_shows_button("Use it again"), "it can't be taken back into use")
 
 	# It asks first, and says what it will cost.
@@ -849,6 +870,7 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	var sim := _main.sim
 	_stock_up(sim)
 	var beach := sim.buildings[0]
+	beach.add(B.Good.FOOD, -50)  # So that there is a slot for everything.
 	_look(sim.map.landing - Vector2i(3, 0))
 	await _frames(2)
 	await _click(_on_screen(beach.cell + Vector2i(1, 1)))
@@ -863,7 +885,7 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	})
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(3)
-	check(_main._hud._news_text.text.contains("%d barrels are still" % B.START_FOOD), "said '%s'" % _main._hud._news_text.text)
+	check(_main._hud._news_text.text.contains("%d barrels are still" % (B.START_FOOD - 50)), "said '%s'" % _main._hud._news_text.text)
 	check(_main._map.signs.has("people %d" % beach.id), "no sign over the landing place")
 	await _click(_button("Move to storehouse"))
 	await _click(_button("Use 10 people"))

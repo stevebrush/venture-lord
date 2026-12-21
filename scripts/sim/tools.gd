@@ -76,15 +76,18 @@ static func drop(sim: Colony, settler: Settler) -> void:
 
 
 static func _put_away(sim: Colony, settler: Settler) -> bool:
-	var store := sim.buildings[0]
+	settler.clear_task()
+	var claims := Claims.of(sim)
+	var store := sim.buildings[0]  # Unless a storehouse has a slot free.
 	var is_inside := false
 	for each in sim.buildings:
-		if each.kind == Defs.STOREHOUSE and each.done and not each.emptying:
+		if each.kind != Defs.STOREHOUSE or not each.done or each.emptying:
+			continue
+		if each.room() > Hauling.goods_coming(each, claims):
 			var is_closer := WorldMap.distance(settler.cell(), each.cell) < WorldMap.distance(settler.cell(), store.cell)
 			if not is_inside or is_closer:
 				store = each
 				is_inside = true
-	settler.clear_task()
 	settler.task = Settler.Task.HAUL
 	settler.good = settler.tool
 	settler.carrying = settler.tool

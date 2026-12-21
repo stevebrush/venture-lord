@@ -172,7 +172,7 @@ func _goods(building: Building) -> int:
 		Defs.LANDING:
 			return clampi(ceili(building.food() / float(BARRELS_SHOWN)), 0, 24)
 		Defs.STOREHOUSE:  # A third full, two thirds, or full.
-			return ceili(3.0 * building.food() / building.def()["food_capacity"]) if building.done else 0
+			return mini(3, ceili(3.0 * building.slots_taken() / building.def()["slots"])) if building.done else 0
 		Defs.LUMBER_CAMP:
 			return clampi(ceili(building.amount(B.Good.TIMBER) / LOADS_PER_LOG), 0, 18)
 		Defs.COOK_FIRE:

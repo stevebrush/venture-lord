@@ -223,7 +223,7 @@ func test_trade_corn_is_eaten_last() -> void:
 	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(12, 5))
 	store.add(B.Good.CORN, 14)
 	check_eq(store.amount(B.Good.CORN), 14, "corn in the storehouse")
-	check_eq(store.food_room(), 200 - 14, "room left in the storehouse")
+	check_eq(store.room(), 200 - 14, "room left in the storehouse")
 	check_eq(sim.total_food(), B.START_FOOD + 14, "food altogether")
 
 	# Cooks leave it until everything else is gone.

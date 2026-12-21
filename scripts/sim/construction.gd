@@ -244,7 +244,7 @@ static func dismantle_problem(sim: Colony, building: Building) -> String:
 		return "The ships need somewhere to land."
 	if not building.done:
 		return "It isn't finished. Abandon it instead."
-	if building.kind == Defs.STOREHOUSE and Hauling.barrels_inside(building) + Hauling.tools_inside(building) > 0:
+	if building.kind == Defs.STOREHOUSE and building.slots_taken() > 0:
 		return "Move everything out first."
 	if building.kind == Defs.TRADING_POST and sim.neighbors.is_about():
 		return "Not while the neighbors are about."

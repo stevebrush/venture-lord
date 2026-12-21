@@ -35,8 +35,8 @@ static func lacks_food(sim: Colony, kitchen: Building) -> bool:
 static func find_kitchen_work(sim: Colony, settler: Settler, claims: Claims, kitchen: Building) -> bool:
 	var load_size: int = B.LOAD[B.Good.FOOD]
 	var raw := kitchen.food()
-	var coming := Hauling.food_coming(kitchen, claims)
-	var room := kitchen.food_room() - coming
+	var coming := Hauling.goods_coming(kitchen, claims)
+	var room := kitchen.room() - coming
 	var wood: int = kitchen.amount(B.Good.TIMBER)
 	wood += claims.inbound.get(Vector2i(kitchen.id, B.Good.TIMBER), 0)
 	if wood < B.LOW_FIREWOOD and _fetch_wood(sim, settler, claims, kitchen):

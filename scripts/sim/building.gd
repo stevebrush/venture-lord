@@ -54,10 +54,18 @@ func is_food_store() -> bool:
 	return keeps(B.Good.FOOD) and job() in [Defs.Job.NONE, Defs.Job.MOVE]
 
 
-## Room for more food. Places without a limit always have some.
-func food_room() -> int:
-	var most: int = def()["food_capacity"]
-	return 1000000 if most < 0 else most - food()
+## How many slots are free. Places without a limit always have some.
+func room() -> int:
+	var most: int = def()["slots"]
+	return 1000000 if most < 0 else most - slots_taken()
+
+
+## Everything inside that takes a slot: barrels of any kind, and tools.
+func slots_taken() -> int:
+	var total := 0
+	for good in B.SLOTTED:
+		total += amount(good)
+	return total
 
 
 ## Barrels of anything that can be eaten and hasn't gone bad.

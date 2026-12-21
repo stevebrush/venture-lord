@@ -28,6 +28,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const InventoryView := preload("res://scripts/view/inventory_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Roster := preload("res://scripts/view/roster.gd")
@@ -53,6 +54,7 @@ var _requirements: VBoxContainer
 var _needs: RowGrid
 var _drawback: Label
 var _rows: RowGrid
+var _inventory: InventoryView
 var _marking: HBoxContainer
 var _reset: Button
 var _cost: Label
@@ -130,6 +132,7 @@ func refresh(marking: bool) -> void:
 		_question.visible = false
 		_actions.visible = true
 		_dismantle.visible = false
+		_inventory.visible = false
 		_show_plan_state()
 	else:
 		_show_building_state()
@@ -183,7 +186,7 @@ func _about_text() -> String:
 				Calendar.day_text(B.PLANT_BY), B.GROW_DAYS
 			]
 		Defs.STOREHOUSE:
-			return "Room for %d barrels of provisions, which spoil fast on the beach and slowly in here, and for tools. People come here for an axe or fish hooks before they start work." % def["food_capacity"]
+			return "It has %d slots, one for each barrel or tool. Food spoils fast on the beach and slowly in here. People come here for an axe or fish hooks before they start work." % def["slots"]
 		Defs.WELL:
 			return "Cooks fetch water for every meal. Bad water makes people sick, and the shore is at its worst in high summer."
 		Defs.COTTAGE:
@@ -398,6 +401,9 @@ func _show_building_state() -> void:
 	_problem.visible = false
 	_cost.visible = false
 	_rows.show_rows(_finished_rows() if _building.done else _site_rows())
+	_inventory.visible = _building.is_food_store()
+	if _inventory.visible:
+		_inventory.show_stock(_building)
 	_stop.visible = not _building.done
 	_free.visible = not _sim.workers_at(_building.id).is_empty()
 	var why_not := Construction.dismantle_problem(_sim, _building)
@@ -452,8 +458,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append_array(_field_rows())
 	if _building.keeps(B.Good.FOOD) and _building.job() != Defs.Job.TRADE:
 		var food := "%d barrels" % _building.food()
-		if int(def["food_capacity"]) >= 0:
-			food = "%d of %d barrels" % [_building.food(), def["food_capacity"]]
+		if int(def["slots"]) >= 0:
+			food = "%d of %d barrels" % [_building.food(), def["slots"]]
 		if _building.amount(B.Good.CORN) > 0:
 			food += ", %d of them corn" % _building.amount(B.Good.CORN)
 		if _building.amount(B.Good.BAD) > 0:
@@ -483,24 +489,10 @@ func _finished_rows() -> Array[Dictionary]:
 					Widgets.sentence(Widgets.fish_state(Fishing.fish_left(_sim, _building))), _fishing_advice(count)
 				]})
 			_:
-				var waiting := _sim.buildings[0].fresh()
-				if _building.job() == Defs.Job.NONE and waiting > 0:
-					food += "\n%s more at the landing place" % Widgets.barrels(waiting)
-				var stores := {"heading": "Provisions", "text": food}
-				if _building.kind == Defs.STOREHOUSE and not _building.emptying and Hauling.barrels_inside(_building) + Hauling.tools_inside(_building) > 0:
-					stores["button"] = "Move everything out"
-					stores["action"] = _start_emptying
-				rows.append(stores)
+				rows.append(_slots_row())
 				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
-				var tools: Array[String] = []
-				for tool in B.TOOLS:
-					if _building.amount(tool) > 0:
-						tools.append(Widgets.tools(tool, _building.amount(tool)))
-				if not tools.is_empty():
-					rows.append({"heading": "Tools", "text": Widgets.sentence("\n".join(tools))})
 				if _building.amount(B.Good.SEED) > 0:
-					rows.append({"heading": "Seed corn", "text": "%s\nPlant from %s to %s" % [
-						Widgets.barrels(_building.amount(B.Good.SEED)),
+					rows.append({"heading": "Seed corn", "text": "Plant from %s to %s" % [
 						Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY),
 					]})
 	if _building.kind == Defs.WELL:
@@ -510,6 +502,24 @@ func _finished_rows() -> Array[Dictionary]:
 		if _building.boggy:
 			rows.append({"heading": "Ground", "text": "Marsh, which makes them sick more often"})
 	return rows
+
+
+## How full a store is. What is in it shows in the case below.
+func _slots_row() -> Dictionary:
+	var taken := _building.slots_taken()
+	var most: int = _building.def()["slots"]
+	if most < 0:
+		return {"heading": "Slots", "text": "%d taken. There is always room for more" % taken}
+	var row := {"heading": "Slots", "text": "%d of %d taken" % [taken, most]}
+	if taken >= most:
+		row["text"] += ". It is full"
+	var waiting := _sim.buildings[0].fresh()
+	if waiting > 0 and not _building.emptying:
+		row["text"] += "\n%s more at the landing place" % Widgets.barrels(waiting)
+	if taken > 0 and not _building.emptying:
+		row["button"] = "Move everything out"
+		row["action"] = _start_emptying
+	return row
 
 
 ## How the corn is doing, and what it is likely to come to.
@@ -650,10 +660,10 @@ func _start_emptying() -> void:
 func _moving_row() -> Dictionary:
 	if not _sim.workers_at(_building.id).is_empty():
 		return _workers_row()
-	var count := Hauling.barrels_to_move(_sim)
-	if count > 0:
+	var count := Hauling.to_move(_sim)
+	if count != Vector2i.ZERO:
 		return {
-			"heading": "To move", "text": "%s to a storehouse" % Widgets.barrels(count),
+			"heading": "To move", "text": "%s to a storehouse" % Widgets.goods(count),
 			"button": "Move to storehouse", "action": _open_workers,
 		}
 	var why := "Nothing"
@@ -748,6 +758,8 @@ func _make_overview() -> void:
 
 	_rows = RowGrid.new()
 	_overview.add_child(_rows)
+	_inventory = InventoryView.new()
+	_overview.add_child(_inventory)
 	_marking = HBoxContainer.new()
 	_overview.add_child(_marking)
 	_marking.add_child(Widgets.label("Drag across trees on the map."))

@@ -88,12 +88,68 @@ func test_tools_go_with_the_barrels() -> void:
 	var sim := _colony()
 	var store := _place(sim, sim.map.landing - Vector2i(7, 0))
 	sim.apply_command({"type": "dev_finish", "id": store.id})
+	sim.buildings[0].add(B.Good.FOOD, -50)  # So that there is a slot for everything.
 	_staff(sim, sim.buildings[0], 10)
 	_run_until(sim, func() -> bool: return sim.workers_at(sim.buildings[0].id).is_empty(), 12)
 	check_eq(sim.buildings[0].food(), 0, "barrels left on the beach")
 	check_eq(store.amount(B.Good.AXE), B.START_AXES, "axes in the storehouse")
 	check_eq(store.amount(B.Good.HOOKS), B.START_HOOKS, "fish hooks in the storehouse")
 	check(sim.apply_command({"type": "dismantle", "id": store.id}) != "", "it was taken down with everything in it")
+
+
+func test_tools_take_slots_like_barrels() -> void:
+	var sim := _colony()
+	var beach := sim.buildings[0]
+	var store := _place(sim, sim.map.landing - Vector2i(7, 0))
+	sim.apply_command({"type": "dev_finish", "id": store.id})
+	store.add(B.Good.FOOD, 100)
+	store.add(B.Good.SEED, 10)
+	store.add(B.Good.BAD, 5)
+	store.add(B.Good.AXE, 7)
+	check_eq(store.room(), 200 - 122, "slots left")
+	check(beach.room() > 100000, "the landing place has a limit")
+	check_eq(Hauling.to_move(sim), Vector2i(78, 0), "what there is room for, barrels first")
+	store.add(B.Good.FOOD, -100)
+	check_eq(Hauling.to_move(sim), Vector2i(178, 0), "what there is room for with less in there")
+
+	# Movers never put in more than fits, whatever else is on its way.
+	_staff(sim, beach, 10)
+	for i in 12 * B.TICKS_PER_DAY:
+		sim.tick()
+		if store.room() < 0:
+			check(false, "%d slots too many are taken" % -store.room())
+			break
+	check(store.room() <= B.LOAD[B.Good.FOOD], "%d slots were left empty" % store.room())
+	check(beach.amount(B.Good.AXE) > 0, "every axe went in, with no room for them")
+	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES + 7, "axes in all")
+
+
+func test_tools_left_on_the_beach_can_be_moved_alone() -> void:
+	var sim := _colony()
+	var beach := sim.buildings[0]
+	beach.add(B.Good.FOOD, -beach.amount(B.Good.FOOD))
+	var store := _place(sim, sim.map.landing - Vector2i(7, 0))
+	sim.apply_command({"type": "dev_finish", "id": store.id})
+	check_eq(Hauling.to_move(sim), Vector2i(0, B.START_AXES + B.START_HOOKS), "tools to move")
+	check(not Crews.needs_people(sim, beach), "it asks for people, though tools keep")
+	check_eq(_staff(sim, beach, 5), "", "sending people for them")
+	_run_until(sim, func() -> bool: return sim.workers_at(beach.id).is_empty(), 12)
+	check_eq(store.slots_taken(), B.START_AXES + B.START_HOOKS, "tools in the storehouse")
+
+
+func test_tools_go_back_to_the_beach_when_the_store_is_full() -> void:
+	var sim := _colony()
+	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0))
+	_mark(sim, camp)
+	_staff(sim, camp, 5)
+	_run_until(sim, func() -> bool: return _holding(sim, B.Good.AXE) == 5, 4)
+	var store := _place(sim, sim.map.landing - Vector2i(9, 4))
+	sim.apply_command({"type": "dev_finish", "id": store.id})
+	store.add(B.Good.SEED, 198)  # Nobody eats that.
+	_free(sim, sim.workers_at(camp.id))
+	_run_until(sim, func() -> bool: return sim.buildings[0].amount(B.Good.AXE) + store.amount(B.Good.AXE) == B.START_AXES, 6)
+	check_eq(store.amount(B.Good.AXE), 2, "axes in the last two slots")
+	check_eq(sim.buildings[0].amount(B.Good.AXE), B.START_AXES - 2, "axes at the landing place")
 
 
 func test_bad_food_comes_before_none() -> void:
