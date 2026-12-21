@@ -138,7 +138,7 @@ func test_places_jamestown() -> void:
 	# On the north bank, with a river and the town to the west, and room between them.
 	check_eq(first.seaward, Vector2i.DOWN, "which way the James is")
 	check(first.town.x < first.landing.x - 20 and first.course[0].x < first.town.x, "the town at %s, the mouth at %s" % [first.town, first.course[0]])
-	check(first.landing.y - first.town.y < 24, "the town is a long way from the James")
+	check(WorldMap.distance(first.landing, first.town) > 50 and WorldMap.distance(first.landing, first.town) < 75, "the town is %.0f from the fort" % WorldMap.distance(first.landing, first.town))
 	check(Place.new().map_seed < 0, "other places are always the same")
 	# Nearly an island: the only way off without a boat is the neck, which is wading.
 	var island := {first.landing: true}
@@ -157,9 +157,22 @@ func test_places_jamestown() -> void:
 	check(marsh * 100 > island.size() * 40, "only %d of %d cells of the island are marsh" % [marsh, island.size()])
 	check(first.springs.all(func(cell: Vector2i) -> bool: return not island.has(cell)), "a spring on the island")
 	check(first.fish.keys().all(func(cell: Vector2i) -> bool: return not first.creek.has(cell)), "fish in the creek")
-	var fords := first.creek.keys().filter(func(cell: Vector2i) -> bool: return first.terrain_at(cell) == WorldMap.Terrain.FORD)
-	check(fords.size() >= 3, "no neck")
-	check(WorldMap.distance(fords[0], first.town) < WorldMap.distance(fords[0], first.landing) + 25, "the neck is on the far side from the town")
+	var neck := first.creek.keys().filter(func(cell: Vector2i) -> bool:
+		return first.terrain_at(cell) == WorldMap.Terrain.FORD and WorldMap.ORTHOGONAL.any(func(step: Vector2i) -> bool: return island.has(cell + step)))
+	check(neck.size() >= 3, "no neck")
+	check(neck.all(func(cell: Vector2i) -> bool: return WorldMap.distance(cell, first.landing) < 10), "the neck isn't by the fort")
+	# Across the James is land that nobody can get to, a little of which they saw coming in.
+	var far := Vector2i(first.landing.x, WorldMap.SIZE - 1)
+	check(first.is_walkable(far) and not first.reachable(first.start, far), "the far bank at %s" % far)
+	var seen := WorldMap.cells_in(WorldMap.WHOLE).filter(func(cell: Vector2i) -> bool:
+		return cell.y > first.landing.y + 20 and WorldMap.cells_in(Rect2i(cell, Defs.DEFS[Defs.WELL]["size"])).all(func(spot: Vector2i) -> bool:
+			return first.in_bounds(spot) and first.terrain_at(spot) == WorldMap.Terrain.GRASS and first.is_explored(spot)))
+	check(not seen.is_empty(), "they didn't see the far bank")
+	check_eq(Construction.placement_problem(games[0], Defs.WELL, seen[0]), "Nobody can get there.", "building across the James")
+	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, first.landing.y + 10)):
+		if first.is_walkable(cell) and not first.reachable(first.start, cell):
+			check(false, "%s can't be got to" % cell)
+			break
 	var loaded := WorldMap.new()
 	loaded.from_dict(first.to_dict())
 	check(loaded.creek == first.creek, "the creek is lost on loading")

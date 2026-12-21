@@ -25,8 +25,8 @@ static func reach_of(sim: Colony, settler: Settler) -> int:
 	return reach_from(sim.map, settler.cell()) + (party.sees() if party != null else 0)
 
 
-## What they saw on the way in: the landing place, with enough trees to start on, and the
-## water the ship came by.
+## What they saw on the way in: the landing place, with enough trees to start on, the
+## water the ship came by, and the far bank of it, if it has one.
 static func look_from_the_ship(sim: Colony) -> void:
 	var map := sim.map
 	var reach := B.SEEN_ROUND
@@ -37,6 +37,14 @@ static func look_from_the_ship(sim: Colony) -> void:
 	for far in range(0, B.SEEN_AT_SEA.x, STRIDE):
 		var aside := far * B.SEEN_AT_SEA.y / B.SEEN_AT_SEA.x
 		map.explore(map.landing + map.seaward * far + map.leftward() * aside, B.SEEN_ASHORE)
+	# And the far bank, where the water they came up is a river.
+	var across := map.landing
+	while map.in_bounds(across) and not map.is_sea(across):
+		across += map.seaward
+	while map.in_bounds(across) and map.is_water(across):
+		across += map.seaward
+	if map.in_bounds(across):
+		map.explore(across + map.seaward * B.SEEN_ASHORE / 2, B.SEEN_ASHORE)
 
 
 ## Everyone who has moved looks round.

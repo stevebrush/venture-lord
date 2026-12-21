@@ -20,6 +20,7 @@ const NONE := -1
 
 var _map: WorldMap
 var _behind: Callable  ## See MapMaker.behind().
+var _matters: Callable  ## Whether a cell has to be reachable. Not across a river, say.
 var _steps := PackedInt32Array()
 var _patch_of := PackedInt32Array()  ## The level patch each corner is in, or NONE.
 var _patches: Array[PackedInt32Array] = []  ## The corners of each.
@@ -27,9 +28,10 @@ var _may_be_steep := PackedByteArray()
 
 
 ## Has its own dice, so that the rest of a map doesn't depend on it.
-func raise(map: WorldMap, seed_value: int, behind: Callable) -> void:
+func raise(map: WorldMap, seed_value: int, behind: Callable, matters: Callable) -> void:
 	_map = map
 	_behind = behind
+	_matters = matters
 	_shape(seed_value)
 	_find_level_patches()
 	_add_bluffs(seed_value)
@@ -155,7 +157,7 @@ func _open_ways() -> bool:
 	var from := _map.start
 	var is_changed := false
 	for cell in WorldMap.cells_in(WorldMap.WHOLE):
-		if not _map.is_walkable(cell) or _map.reachable(from, cell):
+		if not _map.is_walkable(cell) or _map.reachable(from, cell) or not _matters.call(cell):
 			continue
 		for y in range(maxi(cell.y - 2, 0), mini(cell.y + 4, CORNERS)):
 			for x in range(maxi(cell.x - 2, 0), mini(cell.x + 4, CORNERS)):

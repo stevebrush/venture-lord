@@ -155,20 +155,36 @@ func _mark_trees(sim: Colony, camp: Building) -> void:
 func _build(sim: Colony, kind: String) -> bool:
 	if Construction.lumber_problem(sim, kind) != "":
 		return false
+	for cell in _places_to_try(sim, kind):
+		if Construction.placement_problem(sim, kind, cell) != "":
+			continue
+		var plan := Construction.plan_building(sim, kind, cell)
+		if plan.is_boggy_home() or (plan.is_field() and plan.crop.soil < 60):
+			continue
+		var trees: Array[Vector2i] = []
+		if kind == Defs.LUMBER_CAMP:
+			trees = Woodcutting.trees_for(sim, plan, plan.rect().grow(6))
+			if trees.size() < 8:
+				continue
+		return sim.apply_command({
+			"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": trees,
+		}) == ""
+	return false
+
+
+## Inland of the landing place and along the shore, which is a straight one on made-up
+## land. On the scenario's it isn't, so there it is all round, nearest first.
+func _places_to_try(sim: Colony, kind: String) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if _options.has("james"):
+		var reach := 33
+		cells = WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(reach)).filter(func(cell: Vector2i) -> bool:
+			return sim.map.in_bounds(cell) and WorldMap.distance(cell, sim.map.landing) >= (1.0 if kind == Defs.FISHING_STAGE else 3.0)
+		)
+		cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return (a - sim.map.landing).length_squared() < (b - sim.map.landing).length_squared())
+		return cells
 	for away in range(1 if kind == Defs.FISHING_STAGE else 4, 34):
 		for along in range(-away, away + 1):
-			var cell := sim.map.landing + sim.map.inland() * (away if kind != Defs.FISHING_STAGE else away % 8) + sim.map.leftward() * along
-			if Construction.placement_problem(sim, kind, cell) != "":
-				continue
-			var plan := Construction.plan_building(sim, kind, cell)
-			if plan.is_boggy_home() or (plan.is_field() and plan.crop.soil < 60):
-				continue
-			var trees: Array[Vector2i] = []
-			if kind == Defs.LUMBER_CAMP:
-				trees = Woodcutting.trees_for(sim, plan, plan.rect().grow(6))
-				if trees.size() < 8:
-					continue
-			return sim.apply_command({
-				"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": trees,
-			}) == ""
-	return false
+			cells.append(sim.map.landing + sim.map.inland() * (away if kind != Defs.FISHING_STAGE else away % 8) + sim.map.leftward() * along)
+	return cells

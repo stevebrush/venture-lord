@@ -300,16 +300,10 @@ const FORD_WIDE := 4
 const RIVER_NEEDS := 24.0  ## Room it leaves between it and any other shore.
 const RIVER_SPOTS := 4  ## Fishing spots, besides those along the shore.
 
-## A near-island, such as Jamestown. Points of the creek behind it are in tiles from the
-## landing place, inland and along the shore towards the neck, which is at the far end.
-const CREEK: Array[Vector2] = [
-	Vector2(-1, -27), Vector2(5, -28), Vector2(13, -26), Vector2(19, -20), Vector2(22, -11), Vector2(23, -1),
-	Vector2(21, 7), Vector2(16, 11), Vector2(10, 12), Vector2(5, 11),
-]
-const CREEK_WIDE := Vector2(2.4, 1.3)  ## From the middle to either bank, at the mouth and the end.
-const NECK_WIDE := 2  ## Cells to either side of the middle.
-const ISLAND_MARSH := 62  ## Percent of the island, more or less.
-const ISLAND_HOLLOW := Vector2i(24, 34)  ## The closest hollow then, off the island.
+## On land that is drawn, how far from any water hollows and dark earth have to be. Creeks
+## count, so it is less than on made-up land.
+const DRAWN_INLAND := 8
+const ISLAND_HOLLOW := Vector2i(24, 50)  ## The closest hollow, from a landing place on an island.
 
 ## The neighbors' town.
 const TOWN_AWAY := Vector2i(38, 50)  ## Tiles from the landing place.

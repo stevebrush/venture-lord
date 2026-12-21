@@ -134,6 +134,10 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "It has to be at the water's edge."
 		if Fishing.spot_beside(sim, rect, if_all_known) == Colony.NOWHERE:
 			return "There are no fish here that you know of. Look for ripples in the water."
+	# Such as across a river, from where they live.
+	var from := Tasks.gathering_cell(sim)
+	if WorldMap.cells_in(rect).all(func(spot: Vector2i) -> bool: return not sim.map.reachable(from, spot)):
+		return "Nobody can get there."
 	if not Defs.DEFS[kind].get("open", false) and sim.map.would_cut_off(Tasks.gathering_cell(sim), rect, planned):
 		return "That would block the way through."
 	if not Defs.DEFS[kind].get("open", false):
