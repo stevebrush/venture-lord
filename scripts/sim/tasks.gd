@@ -250,9 +250,14 @@ static func _gathering_place(sim: Colony, settler: Settler) -> Vector2i:
 	return rect.position + rect.size / 2
 
 
-## A spot by the landing place that is always open ground.
+## A spot of open ground by the landing place: the one inland of it, or another
+## beside it once that is built on.
 static func gathering_cell(sim: Colony) -> Vector2i:
-	return sim.map.landing + Vector2i(-1, 0)
+	var usual := sim.map.landing + Vector2i(-1, 0)
+	if sim.map.is_walkable(usual):
+		return usual
+	var beside := sim.map.cells_beside(sim.buildings[0].rect())
+	return beside[0] if not beside.is_empty() else usual
 
 
 static func cells_around(sim: Colony, rect: Rect2i, count: int) -> Array[Vector2i]:

@@ -66,13 +66,14 @@ static func water_near(sim: Colony, store: Building) -> B.Water:
 ## The land doesn't change, so it only has to be worked out again if it is built on.
 static func _shore_by(sim: Colony, building: Building) -> Vector2i:
 	var known: Vector2i = sim.shores.get(building.cell, Colony.NOWHERE)
-	if known != Colony.NOWHERE and sim.map.is_walkable(known):
+	var from := Tasks.gathering_cell(sim)
+	if known != Colony.NOWHERE and sim.map.reachable(from, known):
 		return known
 	var best := Colony.NOWHERE
 	var best_gap := INF
 	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)):
 		var gap := WorldMap.distance(building.cell, cell)
-		if gap >= best_gap or not sim.map.is_walkable(cell) or not sim.map.reachable(Tasks.gathering_cell(sim), cell):
+		if gap >= best_gap or not sim.map.is_walkable(cell) or not sim.map.reachable(from, cell):
 			continue
 		for step in WorldMap.ORTHOGONAL:
 			if sim.map.in_bounds(cell + step) and sim.map.is_water(cell + step):

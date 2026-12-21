@@ -4,6 +4,7 @@ extends "res://tests/test_colony.gd"
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
 
@@ -197,6 +198,22 @@ func test_water_being_sick() -> void:
 			Health.update_health(sim, settler)
 		lost[housed] = sim.dead.size()
 	check(lost[false] > lost[true] and lost[true] > 0, "died without homes, and with: %s" % lost)
+
+
+## The spot people set out from can be built on like any other.
+func test_water_with_the_landing_place_built_up() -> void:
+	var sim := _colony()
+	var fire := _place(sim, sim.map.landing - Vector2i(9, 0), Defs.COOK_FIRE)
+	var usual := Tasks.gathering_cell(sim)
+	var camp := _place_at(sim, Defs.LUMBER_CAMP, usual - Vector2i(1, 0))
+	sim.apply_command({"type": "dev_finish", "id": camp.id})
+	check(not sim.map.is_walkable(usual), "the usual spot is still open")
+	check(sim.map.is_walkable(Tasks.gathering_cell(sim)), "nowhere left to set out from")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(not Water.water_for(sim, fire).is_empty(), "no water to be had")
+	check_eq(Water.water_for(loaded, fire), Water.water_for(sim, fire), "water after loading")
+	_place(sim, sim.map.landing - Vector2i(14, 0), Defs.STOREHOUSE)  # Fails if there is no room.
 
 
 func test_water_saves() -> void:
