@@ -141,7 +141,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Build"))
 	var told := func(kind: String) -> String: return rows[kind]["cost"].text
 	check(_main._hud._stores.text.contains("Lumber 45"), "the top bar says '%s'" % _main._hud._stores.text)
-	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.BUNKHOUSE: "45 lumber", Defs.WELL: "no lumber"}
+	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.BUNKHOUSE: "45 lumber", Defs.CHAPEL: "30 lumber", Defs.WELL: "no lumber"}
 	for kind in rows:
 		check_eq(rows[kind]["button"].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):

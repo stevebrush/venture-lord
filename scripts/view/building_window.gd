@@ -36,7 +36,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
-const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen"}
+const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains"}
 const WIDTH := 440.0
 const FAR_FOR_WATER := 12.0  ## Tiles.
 const SPREAD_TELLS := 120  ## Percent, before bad barrels are worth a word.
@@ -189,6 +189,8 @@ func _about_text() -> String:
 			return "Cooks fetch water for every meal. Bad water makes people sick, and the shore is at its worst in high summer."
 		Defs.BUNKHOUSE:
 			return "Bunks for %d men, and little else. When one falls sick, those who sleep beside him may catch it." % def["homes"]
+		Defs.CHAPEL:
+			return "Within %d paces of it, grief, mourning and sickness weigh less on people, and less still while the chaplain is free to serve it. Once it stands, the Sabbath can be kept, from the desk." % int(B.CHAPEL_REACH)
 	return ""
 
 

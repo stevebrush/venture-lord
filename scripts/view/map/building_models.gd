@@ -62,6 +62,18 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			for stack in goods:  # Barrels outside, to show how full it is.
 				for i in 4:
 					barrel(maker, Vector3(stack * 0.92 - 1.20 + (1 if i == 3 else i) * 0.28, 0.30 if i == 3 else 0.0, size.y / 2.0 - 0.02))
+		Defs.CHAPEL:
+			_house(maker, thatch, size, 0.72, 1.62, BOARDS, stage, true)
+			if stage == STAGES:  # A bell in a frame on the ridge, and a cross on the gable.
+				var half := size / 2.0 - Vector2(INSET, INSET)
+				var bell := Vector3(half.x * 0.62, 1.62, 0.0)
+				for side: float in [-1.0, 1.0]:
+					maker.box(bell + Vector3(0, 0.2, side * 0.11), Vector3(0.05, 0.4, 0.05), TIMBER_DARK)
+				maker.box(bell + Vector3(0, 0.42, 0), Vector3(0.08, 0.05, 0.3), TIMBER_DARK)
+				maker.box(bell + Vector3(0, 0.27, 0), Vector3(0.11, 0.13, 0.11), Color(0.42, 0.33, 0.18))
+				var gable := Vector3(-half.x - 0.03, 1.62, 0.0)
+				maker.box(gable + Vector3(0, 0.22, 0), Vector3(0.05, 0.44, 0.05), TIMBER_DARK)
+				maker.box(gable + Vector3(0, 0.3, 0), Vector3(0.05, 0.05, 0.24), TIMBER_DARK)
 		Defs.BUNKHOUSE:
 			_house(maker, thatch, size, 0.62, 1.34, DAUB, stage, false)
 			if stage == STAGES:  # A fire at each end.

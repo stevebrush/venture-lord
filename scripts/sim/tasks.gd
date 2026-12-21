@@ -21,6 +21,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 
@@ -99,10 +100,11 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		_rest(sim, settler)
 		return
 	var site := sim.building_by_id(settler.site)
-	if site != null and not settler.refuses and _find_work_at(sim, settler, site):
+	var rests := site != null and Worship.rests_from(sim, site)
+	if site != null and not settler.refuses and not rests and _find_work_at(sim, settler, site):
 		return
 	settler.clear_task()
-	if site == null:
+	if site == null or rests:
 		settler.wait = sim.rng.randi_range(80, 400)
 		_stroll(sim, settler, _gathering_place(sim, settler), 5)
 	else:
@@ -229,8 +231,12 @@ static func give_up(sim: Colony, settler: Settler) -> void:
 
 
 ## Where someone idle passes the time: around a storehouse, with as many people at
-## each, or at the landing place until there is one.
+## each, or at the landing place until there is one. On the Sabbath it is the chapel,
+## and the chaplain is always there when he has nothing else to do.
 static func _gathering_place(sim: Colony, settler: Settler) -> Vector2i:
+	var chapel := Worship.gathers_at(sim, settler)
+	if chapel != Colony.NOWHERE:
+		return chapel
 	var counts: Dictionary[int, int] = {}
 	for building in sim.buildings:
 		if building.done and building.kind == Defs.STOREHOUSE:

@@ -6,15 +6,23 @@ const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
+
+
+## What a chapel nearby makes easier to bear.
+const EASED_AT_CHAPEL: Array[B.Complaint] = [B.Complaint.GRIEF, B.Complaint.DEATHS, B.Complaint.SICK]
 
 
 ## Everything someone has to complain about, as a Complaint and the points it costs
 ## them. Each is something the player can put right.
 static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint, int]:
 	var found: Dictionary[B.Complaint, int] = {}
+	var eased := Worship.eased_to(sim, settler)
 	var add := func(complaint: B.Complaint, points: int) -> void:
 		var minds: Dictionary = B.MINDS[settler.demeanor]
 		points = points * int(minds.get(complaint, 100)) / 100
+		if complaint in EASED_AT_CHAPEL:
+			points = points * eased / 100
 		if points < 0:
 			found[complaint] = points
 	match settler.hunger_state():
@@ -53,6 +61,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	var deaths := sim.deaths_lately.filter(func(when: int) -> bool: return sim.day() - when < B.DEATHS_REMEMBERED).size()
 	if deaths > 1:
 		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
+	if Worship.is_slighted(sim):
+		add.call(B.Complaint.NO_SABBATH, B.COMPLAINTS[B.Complaint.NO_SABBATH])
 	return found
 
 
@@ -75,6 +85,10 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 		found.append(B.Pleasure.HARVEST)
 	if sim.day() - sim.last_safe_return < B.NEWS_REMEMBERED:
 		found.append(B.Pleasure.EXPLORERS)
+	if Worship.eased_to(sim, settler) < 100 and (settler.grief > 0 or settler.sick > 0):
+		found.append(B.Pleasure.PRAYERS)
+	if Worship.is_rest_day(sim):
+		found.append(B.Pleasure.SABBATH)
 	return found
 
 
@@ -106,6 +120,8 @@ static func update_morale(sim: Colony, settler: Settler) -> void:
 	var regains := B.REGAINS_A_DAY + (B.MEAL_CHEERS if is_fed_well else 0)
 	if sim.day() - maxi(sim.last_harvest, sim.last_safe_return) < B.NEWS_REMEMBERED:
 		regains += B.NEWS_CHEERS
+	if Worship.is_rest_day(sim):
+		regains += B.SABBATH_CHEERS
 	var change := morale_ahead(sim, settler) - settler.morale
 	settler.morale += clampi(change, -B.LOSES_A_DAY, regains)
 	if settler.morale < B.REFUSES_AT:

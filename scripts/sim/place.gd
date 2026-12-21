@@ -31,6 +31,7 @@ var is_deep_ashore := false  ## Whether ships can lie right at the landing place
 ## The shape of the land, such as jamestown_land.gd, for a place that is drawn and not made up.
 var land: Script = null
 var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
+var chaplain := ""  ## His name, if it is known.
 
 
 ## A place with the sea on these sides, such as "south,west". Leaves out any word it
@@ -56,4 +57,5 @@ static func jamestown() -> RefCounted:
 	place.sea = [Coast.SOUTH] as Array[Coast]
 	place.map_seed = JAMESTOWN_SEED
 	place.land = JamestownLand
+	place.chaplain = "Robert Hunt"  ## Vicar of Reculver, in Kent, who died at Jamestown in 1608.
 	return place

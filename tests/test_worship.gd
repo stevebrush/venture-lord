@@ -1,0 +1,93 @@
+extends "res://tests/test_colony.gd"
+## The chapel, the chaplain and the Sabbath. Shares the helpers of the other colony
+## tests, but only runs its own.
+
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Place := preload("res://scripts/sim/place.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
+
+
+func _runs(method_name: String) -> bool:
+	return method_name.begins_with("test_worship_")
+
+
+## A colony with a finished chapel near the landing place.
+func _with_chapel(sim: Colony) -> Building:
+	var chapel := _place(sim, sim.map.landing - Vector2i(8, 0), Defs.CHAPEL)
+	sim.apply_command({"type": "dev_finish", "id": chapel.id})
+	return chapel
+
+
+## Runs on to the start of the next day that is or isn't a Sunday.
+func _run_to(sim: Colony, sunday: bool) -> void:
+	_run(sim, 1)
+	while Worship.is_sabbath(sim) != sunday or sim.tick_count % B.TICKS_PER_DAY != 0:
+		sim.tick()
+
+
+func test_worship_one_chaplain() -> void:
+	var jamestown := Colony.new()
+	jamestown.setup(4, Place.jamestown())
+	var priest := Worship.chaplain(jamestown)
+	check(priest != null and priest.name == "Robert Hunt", "the chaplain at Jamestown")
+	check_eq(priest.demeanor, B.Demeanor.STEADY, "what he is like")
+	var sim := _colony()
+	check_eq(sim.settlers.filter(func(each: Settler) -> bool: return each.skill == B.Skill.CHAPLAIN).size(), 1, "chaplains")
+	for skill: B.Skill in B.START_SKILLS:
+		check_eq(sim.settlers.filter(func(each: Settler) -> bool: return each.skill == skill).size(), B.START_SKILLS[skill], "how many of skill %d" % skill)
+	check_eq(Calendar.weekday(0), 5, "1 May 1607 was a Friday")
+	check_eq(Calendar.weekday(2), Calendar.SUNDAY, "and 3 May a Sunday")
+
+
+func test_worship_the_chapel_eases_grief() -> void:
+	var sim := _colony()
+	var mourner := sim.settlers[0]
+	mourner.demeanor = B.Demeanor.STEADY
+	mourner.grief = B.GRIEVES_FOR
+	mourner.pos = Vector2(sim.map.landing - Vector2i(3, 0))
+	var alone: int = Morale.complaints(sim, mourner)[B.Complaint.GRIEF]
+	var chapel := _with_chapel(sim)
+	var priest := Worship.chaplain(sim)
+	check(Worship.is_served(sim), "the chaplain isn't serving, with nothing else to do")
+	check_eq(Morale.complaints(sim, mourner)[B.Complaint.GRIEF], alone * B.CHAPLAIN_EASES / 100, "grief with the chaplain serving")
+	check(Morale.pleasures(sim, mourner).has(B.Pleasure.PRAYERS), "they don't find it a comfort")
+	var camp := _place(sim, sim.map.landing - Vector2i(20, 0), Defs.LUMBER_CAMP)
+	_send(sim, camp, [priest.id])
+	check(not Worship.is_served(sim), "he serves while felling trees")
+	check_eq(Morale.complaints(sim, mourner)[B.Complaint.GRIEF], alone * B.CHAPEL_EASES / 100, "grief at the chapel alone")
+	mourner.pos = Vector2(chapel.cell + Vector2i(int(B.CHAPEL_REACH) + 4, 0))
+	check_eq(Morale.complaints(sim, mourner)[B.Complaint.GRIEF], alone, "grief out of reach of it")
+	check(not Morale.pleasures(sim, mourner).has(B.Pleasure.PRAYERS), "a comfort out of reach")
+
+
+func test_worship_keeping_the_sabbath() -> void:
+	var sim := _colony()
+	sim.needs_off = false
+	check(sim.apply_command({"type": "keep_sabbath", "on": true}) != "", "kept with no chapel")
+	check(not Morale.complaints(sim, sim.settlers[0]).has(B.Complaint.NO_SABBATH), "a grievance with no chapel")
+	var chapel := _with_chapel(sim)
+	check(Morale.complaints(sim, sim.settlers[0]).has(B.Complaint.NO_SABBATH), "no grievance at working through it")
+	var camp := _place(sim, sim.map.landing - Vector2i(20, 0), Defs.LUMBER_CAMP)
+	_staff(sim, camp, 5)
+	_mark(sim, camp, Rect2i(camp.cell, Vector2i.ONE).grow(12))
+	var fire := _place(sim, sim.map.landing - Vector2i(4, 6), Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	check_eq(sim.apply_command({"type": "keep_sabbath", "on": true}), "", "keeping it")
+	check(not Morale.complaints(sim, sim.settlers[0]).has(B.Complaint.NO_SABBATH), "a grievance once it is kept")
+
+	# On Sunday the camp rests and people go to the chapel. Cooks don't rest.
+	_run_to(sim, true)
+	check(Worship.rests_from(sim, camp) and not Worship.rests_from(sim, fire), "who rests")
+	_run(sim, 0.5)
+	var crew := sim.workers_at(camp.id).map(sim.settler_by_id)
+	check(crew.all(func(each: Settler) -> bool: return each.task != Settler.Task.CHOP), "felling on the Sabbath")
+	var near := sim.settlers.filter(func(each: Settler) -> bool: return WorldMap.distance(each.cell(), chapel.cell) < 10).size()
+	check(near > 50, "only %d at the chapel" % near)
+	check(Morale.pleasures(sim, sim.settlers[0]).has(B.Pleasure.SABBATH), "nobody is glad of the rest")
+	_run_to(sim, false)
+	_run(sim, 0.5)
+	check(crew.any(func(each: Settler) -> bool: return each.task == Settler.Task.CHOP), "nobody fells on Monday")
+
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.keeps_sabbath, "the rule is lost on loading")

@@ -1,0 +1,94 @@
+extends RefCounted
+## The chapel, the chaplain, and keeping the Sabbath.
+##
+## A chapel eases grief, mourning and the misery of sickness for whoever is near it,
+## and more while the chaplain has no other work and can serve it. Once one stands,
+## the colony can keep the Sabbath: nobody works on Sundays but the cooks, and
+## everyone gathers at the chapel. Not keeping it, with a chapel there, is a grievance.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+
+static func chapels(sim: Colony) -> Array[Building]:
+	var found: Array[Building] = []
+	for building in sim.buildings:
+		if building.done and building.kind == Defs.CHAPEL:
+			found.append(building)
+	return found
+
+
+## The closest finished chapel, or null.
+static func closest_chapel(sim: Colony, cell: Vector2i) -> Building:
+	var best: Building = null
+	for chapel in chapels(sim):
+		if best == null or WorldMap.distance(chapel.cell, cell) < WorldMap.distance(best.cell, cell):
+			best = chapel
+	return best
+
+
+## Whoever is the colony's chaplain, alive, whether or not he is serving.
+static func chaplain(sim: Colony) -> Settler:
+	for settler in sim.settlers:
+		if settler.skill == B.Skill.CHAPLAIN:
+			return settler
+	return null
+
+
+## Whether the chaplain is free to serve the chapel: there is one, and he has no other
+## work, isn't sick and isn't away.
+static func is_served(sim: Colony) -> bool:
+	var priest := chaplain(sim)
+	return priest != null and priest.is_idle() and not chapels(sim).is_empty()
+
+
+## How much of their grief, mourning and sickness weighs on someone, as a percentage.
+static func eased_to(sim: Colony, settler: Settler) -> int:
+	if settler.site < 0:
+		return 100
+	var chapel := closest_chapel(sim, settler.cell())
+	if chapel == null or WorldMap.distance(chapel.cell, settler.cell()) > B.CHAPEL_REACH:
+		return 100
+	return B.CHAPLAIN_EASES if is_served(sim) else B.CHAPEL_EASES
+
+
+static func is_sabbath(sim: Colony) -> bool:
+	return Calendar.weekday(sim.day()) == Calendar.SUNDAY
+
+
+## Whether today is a day of rest.
+static func is_rest_day(sim: Colony) -> bool:
+	return sim.keeps_sabbath and is_sabbath(sim) and not chapels(sim).is_empty()
+
+
+## Whether people stop work at a place today. Cooks never do: everyone has to eat.
+static func rests_from(sim: Colony, site: Building) -> bool:
+	return is_rest_day(sim) and site.job() != Defs.Job.COOK
+
+
+## Whether people hold it against the governor that the Sabbath isn't kept.
+static func is_slighted(sim: Colony) -> bool:
+	return not sim.keeps_sabbath and not chapels(sim).is_empty()
+
+
+static func keep_sabbath(sim: Colony, on: bool) -> String:
+	if on and chapels(sim).is_empty():
+		return "Build a chapel first."
+	sim.keeps_sabbath = on
+	return ""
+
+
+## Where people gather on the Sabbath, and where the chaplain stays when he has
+## nothing else to do. NOWHERE when there is no chapel, or no reason to go.
+static func gathers_at(sim: Colony, settler: Settler) -> Vector2i:
+	if not is_rest_day(sim) and settler.skill != B.Skill.CHAPLAIN:
+		return Colony.NOWHERE
+	var chapel := closest_chapel(sim, settler.cell())
+	if chapel == null:
+		return Colony.NOWHERE
+	return chapel.rect().position + chapel.rect().size / 2

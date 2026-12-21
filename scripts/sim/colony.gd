@@ -39,6 +39,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 ## What a building needs next. A site moves between TIMBER and WORK as loads
 ## arrive and are used up. FELL is a lumber camp with trees still to cut. TEND is
@@ -47,7 +48,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 22
+const SAVE_VERSION := 23
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -97,6 +98,7 @@ var loads_burned := 0
 
 var ration := B.Ration.FULL
 var keeps_bad_food := true  ## Or it is thrown out every day.
+var keeps_sabbath := false  ## Nobody works on Sundays but the cooks. See worship.gd.
 var deaths_lately: Array[int] = []  ## The days of them.
 var last_harvest := -100  ## The day of it.
 var last_safe_return := -100  ## The same, of explorers who lost nobody.
@@ -165,6 +167,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 		settler.burned = settler.hunger
 		settler.since_meal = settler.hunger
 	Newcomers.make_characters(self, settlers)
+	_ordain(place)
 	next_settler_id = settlers.size()
 	var dice := rng
 	if place.map_seed >= 0:
@@ -205,6 +208,19 @@ func tick() -> void:
 		elif (tick_count + settler.id) % B.TICKS_PER_DAY == 0:
 			Morale.update_morale(self, settler)
 			Health.update_health(self, settler)
+
+
+## One of the first comes as the colony's chaplain: a steady man, who minds no work.
+func _ordain(place: Place) -> void:
+	for i in range(settlers.size() - 1, -1, -1):
+		var settler := settlers[i]
+		if settler.skill == B.Skill.NONE:
+			settler.skill = B.Skill.CHAPLAIN
+			settler.demeanor = B.Demeanor.STEADY
+			settler.hates = Defs.Work.NONE
+			if place.chaplain != "":
+				settler.name = place.chaplain
+			return
 
 
 # --- Reading the state -------------------------------------------------------
@@ -316,6 +332,7 @@ func is_lost() -> bool:
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "set_rations", "ration": B.Ration}
 ##   {"type": "keep_bad_food", "on": bool}  or have it thrown out every day
+##   {"type": "keep_sabbath", "on": bool}  once there is a chapel
 ##   {"type": "explore", "goal": Expedition.Goal, "party": int, "food": int}  which of
 ##       Expedition.PARTIES, and the barrels they take. To trade in the neighbors' town,
 ##       also "copper": int and "axes": int
@@ -353,6 +370,8 @@ func apply_command(command: Dictionary) -> String:
 			keeps_bad_food = command["on"]
 			Food.throw_out_bad(self)
 			return ""
+		"keep_sabbath":
+			return Worship.keep_sabbath(self, command["on"])
 		"explore":
 			return Exploring.explore(
 				self, command["goal"], command["party"], command["food"], command.get("copper", 0), command.get("axes", 0)
@@ -412,6 +431,7 @@ func to_dict() -> Dictionary:
 		"barrels_gone_bad": barrels_gone_bad,
 		"barrels_spoiled": barrels_spoiled,
 		"keeps_bad_food": keeps_bad_food,
+		"keeps_sabbath": keeps_sabbath,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
 		"has_had_seed": has_had_seed,
@@ -480,6 +500,7 @@ func from_dict(data: Dictionary) -> void:
 	barrels_gone_bad = int(data["barrels_gone_bad"])
 	barrels_spoiled = int(data["barrels_spoiled"])
 	keeps_bad_food = data["keeps_bad_food"]
+	keeps_sabbath = data["keeps_sabbath"]
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
 	has_had_seed = data["has_had_seed"]

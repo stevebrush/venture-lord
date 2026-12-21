@@ -4,6 +4,7 @@ extends "res://scripts/view/float_window.gd"
 
 signal rations_set(ration: B.Ration)
 signal bad_food_ruled(keep: bool)  ## Whether to keep what has gone bad.
+signal sabbath_ruled(keep: bool)
 
 enum Tab { ORDERS, STANDING, RULES, ADVICE }
 
@@ -18,6 +19,7 @@ const Judgment := preload("res://scripts/view/judgment.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
@@ -29,6 +31,10 @@ const RATIONS := {
 	B.Ration.SHORT: ["Short", "Food lasts longer. People grumble, and slowly grow hungry."],
 	B.Ration.STARVATION: ["Starvation", "Food lasts longest. People lose heart, and in the end die of it."],
 }
+const SABBATH := {
+	true: ["Keep it", "Nobody works on Sundays but the cooks. Everyone goes to the chapel, and is the better for it."],
+	false: ["Work", "A seventh more work gets done. With a chapel standing, people hold it against you."],
+}
 const BAD_FOOD := {
 	true: ["Keep it", "Something to eat when little else is left. It makes people ill, less so if it is cooked, and soon turns the barrels beside it."],
 	false: ["Throw it out", "It is gone by the end of the day, before it can turn the rest."],
@@ -36,6 +42,8 @@ const BAD_FOOD := {
 
 var rations: Dictionary[int, Button] = {}
 var bad_food: Dictionary[bool, Button] = {}
+var sabbath: Dictionary[bool, Button] = {}
+var _sabbath_note: Label
 
 var _tab := Tab.ORDERS
 var _tabs: Dictionary[int, Button] = {}
@@ -89,6 +97,11 @@ func refresh(sim: Colony) -> void:
 			_meals.text = _meals_text(sim)
 			for keep in bad_food:
 				bad_food[keep].set_pressed_no_signal(keep == sim.keeps_bad_food)
+			var has_chapel := not Worship.chapels(sim).is_empty()
+			for keep in sabbath:
+				sabbath[keep].set_pressed_no_signal(keep == sim.keeps_sabbath)
+				sabbath[keep].disabled = not has_chapel
+			_sabbath_note.visible = not has_chapel
 		Tab.ADVICE:
 			var said := Advice.for_colony(sim)
 			for i in _advice.size():
@@ -190,6 +203,12 @@ func _write_rules(page: VBoxContainer) -> void:
 	page.add_child(Widgets.section("Food that has gone bad"))
 	for keep: bool in BAD_FOOD:
 		bad_food[keep] = _add_rule(page, BAD_FOOD[keep], func() -> void: bad_food_ruled.emit(keep))
+	page.add_child(Widgets.section("The Sabbath"))
+	_sabbath_note = _line("Once there is a chapel.")
+	Widgets.tint(_sabbath_note, Widgets.INK_FADED)
+	page.add_child(_sabbath_note)
+	for keep: bool in SABBATH:
+		sabbath[keep] = _add_rule(page, SABBATH[keep], func() -> void: sabbath_ruled.emit(keep))
 
 
 ## A button with what it means beside it.

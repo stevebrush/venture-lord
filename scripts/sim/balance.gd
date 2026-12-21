@@ -4,7 +4,7 @@ extends RefCounted
 ## BAD is food that has gone bad, whatever it was. HOOKS are what one person needs to
 ## fish with.
 enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS }
-enum Skill { NONE, CARPENTER, WOODSMAN }
+enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
 ## move at a pace that is pleasant to watch while the days go by.
@@ -150,14 +150,14 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
 	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
-	Complaint.BAD_FOOD: -18,
+	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -8,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -177,7 +177,14 @@ const NEWS_REMEMBERED := 10
 ## to say so.
 const SPEAKS_UP := 8
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH }
+
+## The chapel. Within so many tiles of one, grief, mourning and sickness weigh this
+## much, as a percentage, or less while the chaplain serves it.
+const CHAPEL_REACH := 24.0
+const CHAPEL_EASES := 60
+const CHAPLAIN_EASES := 35
+const SABBATH_CHEERS := 6  ## Morale regained on a Sabbath that is kept, on top of the rest.
 const MEAL_ENJOYED := 3 * TICKS_PER_DAY
 const ROOF_IS_NEW := 15  ## Days.
 

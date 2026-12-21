@@ -11,10 +11,11 @@ const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const BUNKHOUSE := "bunkhouse"
+const CHAPEL := "chapel"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, WELL, FISHING_STAGE, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, CHAPEL, WELL, FISHING_STAGE, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
@@ -152,5 +153,20 @@ const DEFS := {
 		"slots": 0,
 		"covered": true,
 		"homes": 30,
+	},
+	# The first was a sail hung from trees. Then one "like a barn", rebuilt in 1608 at
+	# 60 feet by 24. See worship.gd.
+	CHAPEL: {
+		"name": "Chapel",
+		"size": Vector2i(4, 2),
+		"timber": 30,
+		"work": 120 * B.TICKS_PER_DAY,
+		"workers": 10,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
 	},
 }

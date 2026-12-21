@@ -4,6 +4,8 @@ extends SceneTree
 ##   Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=8 --days=365
 ##
 ## Add --james=0 to play the Jamestown scenario, or another number for land like it.
+## Add --chapel=keep to build a chapel after the first well and keep the Sabbath, or
+## --chapel=work to build one and work through it.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
@@ -93,6 +95,12 @@ func _govern(sim: Colony) -> void:
 		keeps = _options["bad"] == "keep"
 	if keeps != sim.keeps_bad_food:
 		sim.apply_command({"type": "keep_bad_food", "on": keeps})
+	if _options.has("chapel"):  # Builds one after the well, and keeps the Sabbath or not.
+		if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WELL) and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.CHAPEL):
+			_build(sim, Defs.CHAPEL)
+		var keep: bool = _options["chapel"] == "keep"
+		if keep != sim.keeps_sabbath:
+			sim.apply_command({"type": "keep_sabbath", "on": keep})
 	_explore(sim)
 	_trade(sim)
 	for building in sim.buildings:

@@ -9,6 +9,7 @@ signal building_chosen(kind: String)
 signal building_opened(id: int)
 signal rations_set(ration: B.Ration)
 signal bad_food_ruled(keep: bool)
+signal sabbath_ruled(keep: bool)
 signal desk_toggled
 signal menu_opened
 signal people_toggled
@@ -125,6 +126,7 @@ func _ready() -> void:
 	desk = DeskWindow.new()
 	desk.rations_set.connect(func(ration: B.Ration) -> void: rations_set.emit(ration))
 	desk.bad_food_ruled.connect(func(keep: bool) -> void: bad_food_ruled.emit(keep))
+	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
 	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)

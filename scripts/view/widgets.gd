@@ -22,6 +22,7 @@ const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 const PARCHMENT := Color(0.91, 0.85, 0.70)
 const PARCHMENT_DARK := Color(0.81, 0.72, 0.54)
@@ -37,6 +38,7 @@ const SKILLS := {
 	B.Skill.NONE: "",
 	B.Skill.CARPENTER: "carpenter",
 	B.Skill.WOODSMAN: "woodsman",
+	B.Skill.CHAPLAIN: "chaplain",
 }
 
 
@@ -204,6 +206,8 @@ static func purpose(kind: String) -> String:
 			return "Better water for your cooks than the shore. Where you dig matters."
 		Defs.BUNKHOUSE:
 			return "A roof over %d men, packed close. Sickness goes round in one." % def["homes"]
+		Defs.CHAPEL:
+			return "Grief and sickness are easier to bear near it, and more so while the chaplain serves it. Then the Sabbath can be kept."
 	return ""
 
 
@@ -405,6 +409,18 @@ static func rainfall(percent: int) -> String:
 	return "less than the corn needs" if percent >= 55 else "far too little"
 
 
+## Whether the chapel has its chaplain.
+static func chaplain_text(sim: Colony) -> String:
+	var priest := Worship.chaplain(sim)
+	if priest == null:
+		return "No chaplain"
+	if Worship.is_served(sim):
+		return "%s serves it" % priest.name
+	if priest.site < 0:
+		return "%s is away" % priest.name
+	return "%s is %s" % [priest.name, "sick" if priest.sick > 0 else "at other work"]
+
+
 ## What people complain of. Everyone puts it the same way, so that it is plain how
 ## many there are with the same complaint.
 const COMPLAINTS := {
@@ -422,6 +438,7 @@ const COMPLAINTS := {
 	B.Complaint.SICK: "I feel dreadful",
 	B.Complaint.MARSH_AIR: "The air is bad on this marsh",
 	B.Complaint.BAD_FOOD: "This food has gone bad",
+	B.Complaint.NO_SABBATH: "We work even on the Sabbath",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",
@@ -429,6 +446,8 @@ const PLEASURES := {
 	B.Pleasure.GOOD_AT_IT: "This is the work I was made for",
 	B.Pleasure.HARVEST: "The harvest is in",
 	B.Pleasure.EXPLORERS: "The explorers came home safe",
+	B.Pleasure.PRAYERS: "The prayers are a comfort",
+	B.Pleasure.SABBATH: "A day of rest, thank God",
 }
 const HATED := {
 	Defs.Work.FELLING: "I hate chopping trees", Defs.Work.BUILDING: "I hate building",

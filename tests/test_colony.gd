@@ -313,8 +313,9 @@ func test_the_likeliest_people_come_first() -> void:
 		var expected := B.Skill.NONE
 		if i < carpenters:
 			expected = B.Skill.CARPENTER
-		elif i >= order.size() - woodsmen:
-			expected = B.Skill.WOODSMAN
+		elif i >= order.size() - woodsmen - 1:  # And the chaplain, skilled at something else too.
+			check(sim.settler_by_id(order[i]).skill in [B.Skill.WOODSMAN, B.Skill.CHAPLAIN], "skill of number %d" % i)
+			continue
 		check_eq(sim.settler_by_id(order[i]).skill, expected, "skill of number %d" % i)
 	check_eq(sim.settler_by_id(Crews.candidates(sim, camp)[0]).skill, B.Skill.WOODSMAN, "first for a camp")
 

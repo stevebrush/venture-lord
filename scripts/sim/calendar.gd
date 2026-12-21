@@ -17,6 +17,15 @@ static func days_in_month(month: int, year: int) -> int:
 	return MONTH_DAYS[month - 1]
 
 
+const SUNDAY := 0
+const FIRST_WEEKDAY := 5  ## The first day of the game, 1 May 1607, was a Friday.
+
+
+## The day of the week, from SUNDAY to 6 for Saturday.
+static func weekday(days_since_start: int) -> int:
+	return (FIRST_WEEKDAY + days_since_start) % 7
+
+
 ## Returns {"day", "month", "year"}, with months counted from 1.
 static func date(days_since_start: int) -> Dictionary:
 	var day := B.START_DAY + days_since_start
