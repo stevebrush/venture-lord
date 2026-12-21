@@ -6,6 +6,7 @@ signal building_chosen(kind: String)
 
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
 const PICTURE := Vector2(78, 52)
@@ -44,7 +45,7 @@ func refresh(sim: Colony) -> void:
 		return
 	for kind in rows:
 		var row := rows[kind]
-		var unlock := sim.waits_for(kind)
+		var unlock := Construction.waits_for(sim, kind)
 		var waits := Widgets.waits_for(unlock)
 		var is_locked := waits[0] != ""
 		# Fields stay a surprise until there is something to plant in them.
@@ -54,7 +55,7 @@ func refresh(sim: Colony) -> void:
 		row["text"].text = waits[1] if is_locked else Widgets.purpose(kind)
 		row["cost"].text = waits[0] if is_locked else cost(kind)
 		row["crew"].text = "" if is_locked else Widgets.people(Defs.DEFS[kind]["workers"])
-		var can_pay := sim.lumber_problem(kind) == ""
+		var can_pay := Construction.lumber_problem(sim, kind) == ""
 		var can_staff: bool = sim.idle_count() >= int(Defs.DEFS[kind]["workers"])
 		Widgets.tint(row["crew"], Widgets.INK if can_staff else Widgets.WAX)
 		Widgets.tint(row["name"], Widgets.INK_FADED if is_locked else Widgets.INK)

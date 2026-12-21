@@ -10,6 +10,8 @@ signal finish_chosen(all: bool)
 
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Food := preload("res://scripts/sim/food.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
@@ -150,13 +152,13 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_forecast.text = ""
 	if sim.weather.hold == Weather.Hold.NONE:
 		_forecast.text = ("dry in %.1f days" if sim.weather.raining else "rain in %.1f days") % days
-	_lumber.text = str(sim.lumber_to_spare())
+	_lumber.text = str(Construction.lumber_to_spare(sim))
 	_food.text = str(sim.total_stored(B.Good.FOOD))
 	_axes.text = str(sim.axes)
 	_corn.text = str(sim.total_stored(B.Good.CORN))
 	_seed.text = str(sim.total_stored(B.Good.SEED))
 	_copper.text = str(sim.copper)
-	_meals.text = str(sim.meals_ready())
+	_meals.text = str(Food.meals_ready(sim))
 	_needs.set_pressed_no_signal(sim.needs_off)
 	_finish_one.disabled = not can_finish
 	_unlock.set_pressed_no_signal(sim.unlock_all)

@@ -14,6 +14,10 @@ const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 
 const FILTERS := {
 	Filter.EVERYONE: "Everyone", Filter.IDLE: "Idle", Filter.WORKING: "Working",
@@ -152,7 +156,7 @@ func show_jobs() -> void:
 ## Everywhere that has people or wants some, those with something wrong first.
 static func places_with_work(sim: Colony) -> Array[Building]:
 	var found := sim.buildings.filter(func(each: Building) -> bool:
-		return sim.needs_people(each) or each.choosing_seed or not sim.workers_at(each.id).is_empty()
+		return Crews.needs_people(sim, each) or each.choosing_seed or not sim.workers_at(each.id).is_empty()
 	)
 	var wanting := found.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each))
 	for place: Building in found:
@@ -294,9 +298,9 @@ func _fill_rows() -> void:
 	var away := _sim.away_count()
 	_summary.text = "%s: %d idle, %d at work, %d sick. %d hungry, %d unhappy, %d housed. %d died." % [
 		Widgets.people(_sim.settlers.size()), _sim.idle_count(),
-		_sim.settlers.size() - _sim.idle_count() - _sim.count_sick(), _sim.count_sick(),
-		_sim.count_hungry(), unhappy,
-		_sim.housed(), _sim.dead.size(),
+		_sim.settlers.size() - _sim.idle_count() - Health.count_sick(_sim), Health.count_sick(_sim),
+		Food.count_hungry(_sim), unhappy,
+		Housing.housed(_sim), _sim.dead.size(),
 	]
 	if away > 0:
 		_summary.text += " %d more away exploring." % away

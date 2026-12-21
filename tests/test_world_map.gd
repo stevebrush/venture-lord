@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -137,7 +138,7 @@ func test_dark_earth() -> void:
 		var open := false
 		for cell: Vector2i in map.dark:
 			open = open or (
-				sim.placement_problem(Defs.FIELD, cell) == ""
-				and sim.plan_building(Defs.FIELD, cell).crop.soil >= B.GOOD_SOIL
+				Construction.placement_problem(sim, Defs.FIELD, cell) == ""
+				and Construction.plan_building(sim, Defs.FIELD, cell).crop.soil >= B.GOOD_SOIL
 			)
 		check(open, "seed %d: nowhere to start a field on dark earth" % seed_value)

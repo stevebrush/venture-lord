@@ -3,6 +3,8 @@ extends "res://tests/test_colony.gd"
 ## helpers of the other colony tests, but only runs its own.
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Water := preload("res://scripts/sim/water.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -57,7 +59,7 @@ func test_water_where_wells_can_go() -> void:
 	var told := {}
 	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE - 2, WorldMap.SIZE - 2)):
 		var kind := sim.map.terrain_at(cell)
-		var problem := sim.placement_problem(Defs.WELL, cell) if kind in [WorldMap.Terrain.SAND, WorldMap.Terrain.MARSH] else ""
+		var problem := Construction.placement_problem(sim, Defs.WELL, cell) if kind in [WorldMap.Terrain.SAND, WorldMap.Terrain.MARSH] else ""
 		if kind in [WorldMap.Terrain.SAND, WorldMap.Terrain.MARSH]:
 			told[kind] = told.get(kind, 0) + 1
 			if problem == "":
@@ -79,36 +81,36 @@ func test_water_where_wells_can_go() -> void:
 	# An ordinary one goes foul in the heat. The shore is always worse.
 	for month in range(5, 13):
 		_skip_to(sim, month)
-		check_eq(sim.well_water(sweet), B.Water.SWEET, "a hollow's water in month %d" % month)
+		check_eq(Water.well_water(sim, sweet), B.Water.SWEET, "a hollow's water in month %d" % month)
 		var expected := B.Water.FOUL if month in [7, 8] else B.Water.SWEET
-		check_eq(sim.well_water(ordinary), expected, "ordinary water in month %d" % month)
-		check(sim.shore_water() > sim.well_water(ordinary), "the shore is as good in month %d" % month)
+		check_eq(Water.well_water(sim, ordinary), expected, "ordinary water in month %d" % month)
+		check(Water.shore_water(sim) > Water.well_water(sim, ordinary), "the shore is as good in month %d" % month)
 
 
 func test_water_cooks_go_further_for_it_as_the_shore_gets_worse() -> void:
 	var sim := _colony()
 	var fire := _cooks(sim)
-	check(sim.water_for(fire)["well"] == null, "water comes from a well that isn't there")
+	check(Water.water_for(sim, fire)["well"] == null, "water comes from a well that isn't there")
 	var other := Vector2i.ZERO  # The closest hollow that is a long way off.
 	for cell in sim.map.hollows:
 		if WorldMap.distance(cell, fire.cell) > 25.0 and WorldMap.distance(cell, fire.cell) < WorldMap.distance(other, fire.cell):
 			other = cell
 	var far := _well(sim, other)
-	check(sim.water_for(fire)["well"] == null, "cooks go %.0f tiles for water in May" % WorldMap.distance(fire.cell, far.cell))
+	check(Water.water_for(sim, fire)["well"] == null, "cooks go %.0f tiles for water in May" % WorldMap.distance(fire.cell, far.cell))
 	_skip_to(sim, 7)
-	check_eq(sim.water_for(fire)["well"], far, "where they go in July")
+	check_eq(Water.water_for(sim, fire)["well"], far, "where they go in July")
 
 	# One close by is always worth it, but a sweet one further off beats a foul one.
 	sim = _colony()
 	fire = _cooks(sim)
 	var near := _well(sim, fire.cell - Vector2i(4, 0))
-	check_eq(sim.water_for(fire)["well"], near, "where they go in May with a well close by")
+	check_eq(Water.water_for(sim, fire)["well"], near, "where they go in May with a well close by")
 	_run(sim, 3)
 	check(sim.barrels_cooked > 0, "nothing was cooked")
 	check_eq(fire.taint, 0, "taint in meals made with sweet water")
 	far = _well(sim, _first_hollow(sim))
 	_skip_to(sim, 7)
-	check_eq(sim.water_for(fire)["well"], far, "where they go when the near one is foul")
+	check_eq(Water.water_for(sim, fire)["well"], far, "where they go when the near one is foul")
 
 
 func test_water_never_stops_a_kitchen() -> void:
@@ -132,7 +134,7 @@ func test_water_bad_enough_makes_people_sick() -> void:
 			_well(sim, _first_hollow(sim))
 			_well(sim, sim.map.landing - Vector2i(9, 0)).sweet = true
 		_run(sim, 31)
-		check_eq(sim.count_sick(), 0, "sick in May, %s" % ("with a well" if dug else "without"))
+		check_eq(Health.count_sick(sim), 0, "sick in May, %s" % ("with a well" if dug else "without"))
 		var ever := {}
 		for day in 100:
 			_run(sim, 1)
@@ -152,10 +154,10 @@ func test_water_they_complain_before_they_fall_sick() -> void:
 	_cooks(sim)
 	_run(sim, 45)
 	var complaining := sim.settlers.filter(func(each: Settler) -> bool:
-		return sim.complaints(each).has(B.Complaint.FOUL_WATER)
+		return Morale.complaints(sim, each).has(B.Complaint.FOUL_WATER)
 	).size()
 	check(complaining > 50, "only %d complain of the water in mid-June" % complaining)
-	check(sim.count_sick() < 5, "%d are sick already" % sim.count_sick())
+	check(Health.count_sick(sim) < 5, "%d are sick already" % Health.count_sick(sim))
 
 
 func test_water_being_sick() -> void:
@@ -163,11 +165,11 @@ func test_water_being_sick() -> void:
 	var fire := _cooks(sim)
 	_run(sim, 1)
 	var cook := sim.settler_by_id(sim.workers_at(fire.id)[0])
-	sim._fall_sick(cook)
+	Health.fall_sick(sim, cook)
 	check_eq(sim.workers_at(fire.id).size(), 3, "cooks with one sick")
 	check_eq(sim.idle_count(), 96, "idle with a cook sick")
-	check(sim.needs_people(fire), "the fire doesn't ask for another cook")
-	check(not sim.suggest_workers(fire).has(cook.id), "someone sick was suggested")
+	check(Crews.needs_people(sim, fire), "the fire doesn't ask for another cook")
+	check(not Crews.suggest_workers(sim, fire).has(cook.id), "someone sick was suggested")
 	var team := sim.workers_at(fire.id)
 	team.append(cook.id)
 	check(_send(sim, fire, team).contains("is sick"), "someone sick was sent to work")
@@ -178,8 +180,8 @@ func test_water_being_sick() -> void:
 	# They go back to where they were, unless someone has taken their place.
 	sim.apply_command({"type": "dev_sick", "count": 0})
 	check_eq(cook.site, fire.id, "where they go once they are well")
-	sim._fall_sick(cook)
-	_send(sim, fire, sim.suggest_workers(fire))
+	Health.fall_sick(sim, cook)
+	_send(sim, fire, Crews.suggest_workers(sim, fire))
 	sim.apply_command({"type": "dev_sick", "count": 0})
 	check(cook.is_idle(), "they took a place that was filled")
 
@@ -192,7 +194,7 @@ func test_water_being_sick() -> void:
 		for settler: Settler in sim.settlers.duplicate():
 			settler.home = 5 if housed else 0
 			settler.sick = 1
-			sim._update_health(settler)
+			Health.update_health(sim, settler)
 		lost[housed] = sim.dead.size()
 	check(lost[false] > lost[true] and lost[true] > 0, "died without homes, and with: %s" % lost)
 
@@ -216,8 +218,8 @@ func test_water_saves() -> void:
 func _ground(sim: Colony, kind: String, boggy: bool) -> Vector2i:
 	for reach in WorldMap.SIZE:
 		for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(6, 0), Vector2i.ONE).grow(reach)):
-			if sim.map.in_bounds(cell) and sim.placement_problem(kind, cell) == "":
-				var plan := sim.plan_building(kind, cell)
+			if sim.map.in_bounds(cell) and Construction.placement_problem(sim, kind, cell) == "":
+				var plan := Construction.plan_building(sim, kind, cell)
 				if plan.boggy == boggy and (boggy or plan.damp == 0):
 					return cell
 	return Colony.NOWHERE
@@ -228,9 +230,9 @@ func test_water_marsh_can_be_built_on() -> void:
 	for kind: String in [Defs.COTTAGE, Defs.STOREHOUSE, Defs.COOK_FIRE, Defs.FIELD, Defs.LUMBER_CAMP]:
 		check(_ground(sim, kind, true) != Colony.NOWHERE, "a %s can't be built on marsh" % kind)
 	check_eq(_ground(sim, Defs.WELL, true), Colony.NOWHERE, "a well on marsh")
-	check(sim.plan_building(Defs.STOREHOUSE, _ground(sim, Defs.STOREHOUSE, true)).is_damp_store(), "food keeps well on marsh")
-	check(sim.plan_building(Defs.COTTAGE, _ground(sim, Defs.COTTAGE, true)).is_boggy_home(), "a cottage on marsh is healthy")
-	check(not sim.plan_building(Defs.COOK_FIRE, _ground(sim, Defs.COOK_FIRE, true)).is_boggy_home(), "a cook fire is a home")
+	check(Construction.plan_building(sim, Defs.STOREHOUSE, _ground(sim, Defs.STOREHOUSE, true)).is_damp_store(), "food keeps well on marsh")
+	check(Construction.plan_building(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, true)).is_boggy_home(), "a cottage on marsh is healthy")
+	check(not Construction.plan_building(sim, Defs.COOK_FIRE, _ground(sim, Defs.COOK_FIRE, true)).is_boggy_home(), "a cook fire is a home")
 
 
 func test_water_living_on_marsh() -> void:
@@ -252,8 +254,8 @@ func test_water_living_on_marsh() -> void:
 				fell[boggy] += int(settler.sick > 0 and not was.get(settler.id, false))
 				was[settler.id] = settler.sick > 0
 			if day == 5:
-				check_eq(sim.housed(), 100, "housed")
-				var grumbling := sim.complaints(sim.settlers[0]).has(B.Complaint.MARSH_AIR)
+				check_eq(Housing.housed(sim), 100, "housed")
+				var grumbling := Morale.complaints(sim, sim.settlers[0]).has(B.Complaint.MARSH_AIR)
 				check_eq(grumbling, boggy, "whether they complain of the air")
 	check(fell[true] > fell[false] + 20, "fell sick off the marsh and on it: %s" % fell)
 
@@ -265,7 +267,7 @@ func test_water_moving_off_the_marsh() -> void:
 	var high := _place_at(sim, Defs.COTTAGE, _ground(sim, Defs.COTTAGE, false))
 	sim.apply_command({"type": "dev_finish", "id": low.id})
 	_run(sim, 1)
-	check_eq(sim.housed(), 10, "housed in the first")
+	check_eq(Housing.housed(sim), 10, "housed in the first")
 	# Nobody else wants the next one.
 	sim.settlers = sim.settlers.filter(func(each: Settler) -> bool: return each.home == low.id)
 	sim.apply_command({"type": "dev_finish", "id": high.id})

@@ -23,7 +23,7 @@ func _fresh(seed_value := 1) -> Colony:
 func _spot(sim: Colony, kind: String) -> Vector2i:
 	for reach in WorldMap.SIZE:
 		for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(8, 0), Vector2i.ONE).grow(reach)):
-			if sim.map.in_bounds(cell) and sim.placement_problem(kind, cell) == "":
+			if sim.map.in_bounds(cell) and Construction.placement_problem(sim, kind, cell) == "":
 				return cell
 	return Colony.NOWHERE
 
@@ -62,7 +62,7 @@ func test_order_what_unlocks_what() -> void:
 	_lend_corn(sim, 10)
 	var after := {Defs.FISHING_STAGE: Defs.Unlock.FISH, Defs.TRADING_POST: Defs.Unlock.TOWN}
 	for kind: String in after:
-		check_eq(sim.waits_for(kind), after[kind], "what a %s waits for" % kind)
+		check_eq(Construction.waits_for(sim, kind), after[kind], "what a %s waits for" % kind)
 		check(_start(sim, kind) != "", "a %s was started at the landing" % kind)
 	for kind: String in [Defs.FIELD, Defs.COTTAGE]:
 		check(_start(sim, kind).contains("yet"), "a %s was started at the landing" % kind)
@@ -99,15 +99,15 @@ func _lend_corn(sim: Colony, barrels: int) -> void:
 
 func test_order_lumber_is_paid_up_front() -> void:
 	var sim := _fresh()
-	check_eq(sim.lumber_to_spare(), B.START_LUMBER, "lumber from the ship")
+	check_eq(Construction.lumber_to_spare(sim), B.START_LUMBER, "lumber from the ship")
 	check_eq(_start(sim, Defs.LUMBER_CAMP), "", "the first camp")
 	var left := B.START_LUMBER - _cost(Defs.LUMBER_CAMP)
-	check_eq(sim.lumber_to_spare(), left, "lumber as soon as the camp is started")
+	check_eq(Construction.lumber_to_spare(sim), left, "lumber as soon as the camp is started")
 	_finish_all(sim)
-	check_eq(sim.lumber_to_spare(), left, "lumber once it is finished")
+	check_eq(Construction.lumber_to_spare(sim), left, "lumber once it is finished")
 	check_eq(_start(sim, Defs.STOREHOUSE), "", "a storehouse, with what the ship left")
 	left -= _cost(Defs.STOREHOUSE)
-	check_eq(sim.lumber_to_spare(), left, "lumber after the storehouse")
+	check_eq(Construction.lumber_to_spare(sim), left, "lumber after the storehouse")
 
 	# It is still lying at the landing place, but it is spoken for.
 	check(sim.total_stored(B.Good.TIMBER) > left, "the lumber left the landing place too soon")
@@ -118,9 +118,9 @@ func test_order_lumber_is_paid_up_front() -> void:
 	sim.apply_command({"type": "dev_unlock", "on": true})
 	for kind: String in [Defs.COOK_FIRE, Defs.LUMBER_CAMP, Defs.FISHING_STAGE]:
 		for i in 3:
-			var before := sim.lumber_to_spare()
+			var before := Construction.lumber_to_spare(sim)
 			check_eq(_start(sim, kind), "", "starting %s number %d" % [kind, i + 1])
-			check_eq(before - sim.lumber_to_spare(), _cost(kind), "the price of %s number %d" % [kind, i + 1])
+			check_eq(before - Construction.lumber_to_spare(sim), _cost(kind), "the price of %s number %d" % [kind, i + 1])
 			_finish_all(sim)
 
 
@@ -131,14 +131,14 @@ func test_order_there_is_always_a_way_to_get_lumber() -> void:
 	while _start(sim, Defs.COOK_FIRE) == "":
 		fires += 1
 	check_eq(fires, B.START_LUMBER / _cost(Defs.COOK_FIRE), "cook fires")
-	check(sim.lumber_problem(Defs.COOK_FIRE).begins_with("You need 10 lumber"), "why there can't be another")
+	check(Construction.lumber_problem(sim, Defs.COOK_FIRE).begins_with("You need 10 lumber"), "why there can't be another")
 	_finish_all(sim)
 	for building in sim.buildings:
 		if building.kind == Defs.COOK_FIRE:
 			_staff(sim, building, 4)
-	_lend(sim, -sim.lumber_to_spare())
+	_lend(sim, -Construction.lumber_to_spare(sim))
 	_run(sim, 12)
-	check_eq(sim.lumber_to_spare(), 0, "lumber left")
+	check_eq(Construction.lumber_to_spare(sim), 0, "lumber left")
 	for i in 4:
 		check_eq(_start(sim, Defs.LUMBER_CAMP), "", "camp number %d, with no lumber at all" % (i + 1))
 	_run(sim, 25)
@@ -148,8 +148,8 @@ func test_order_there_is_always_a_way_to_get_lumber() -> void:
 func test_order_lumber_lying_about_can_be_used() -> void:
 	var sim := _fresh()
 	_lend(sim, -B.START_LUMBER)
-	sim._add_pile(sim.map.landing - Vector2i(3, 2), B.Good.TIMBER, _cost(Defs.COOK_FIRE))
-	check_eq(sim.lumber_to_spare(), _cost(Defs.COOK_FIRE), "lumber on the ground")
+	Hauling.add_pile(sim, sim.map.landing - Vector2i(3, 2), B.Good.TIMBER, _cost(Defs.COOK_FIRE))
+	check_eq(Construction.lumber_to_spare(sim), _cost(Defs.COOK_FIRE), "lumber on the ground")
 	check_eq(_start(sim, Defs.COOK_FIRE), "", "a cook fire paid for with it")
 	_run(sim, 12)
 	check(sim.buildings.back().done, "nobody fetched it")
@@ -164,11 +164,11 @@ func test_order_no_site_waits_for_lumber() -> void:
 		_start(sim, Defs.COOK_FIRE)
 		_finish_all(sim)
 		_staff(sim, sim.buildings.back(), 4)
-		_lend(sim, 60 - sim.lumber_to_spare())
+		_lend(sim, 60 - Construction.lumber_to_spare(sim))
 		for kind: String in [Defs.STOREHOUSE, Defs.TRADING_POST]:
 			check_eq(_start(sim, kind), "", "map %d: starting a %s" % [seed_value, kind])
 			var site: Building = sim.buildings.back()
-			_send(sim, site, sim.suggest_workers(site))
+			_send(sim, site, Crews.suggest_workers(sim, site))
 		# Nobody cuts any more, and the kitchen wants all it can get.
 		_free(sim, sim.workers_at(sim.buildings[1].id))
 		_run(sim, 45)
@@ -187,7 +187,7 @@ func test_order_lumber_adds_up() -> void:
 		for i in 120:
 			if dice.randf() < 0.25:
 				var kind: String = Defs.CAN_BUILD[dice.randi_range(0, 4)]
-				if sim.waits_for(kind) == Defs.Unlock.NONE and _spot(sim, kind) != Colony.NOWHERE:
+				if Construction.waits_for(sim, kind) == Defs.Unlock.NONE and _spot(sim, kind) != Colony.NOWHERE:
 					spent += _cost(kind) if _start(sim, kind) == "" else 0
 			elif dice.randf() < 0.1:
 				var site: Building = sim.buildings[dice.randi_range(0, sim.buildings.size() - 1)]
@@ -204,7 +204,7 @@ func test_order_lumber_adds_up() -> void:
 				var to := sim.building_by_id(settler.to_id)
 				if settler.good == B.Good.TIMBER and to != null and to.job() == Defs.Job.COOK:
 					firewood += settler.load
-			var spare := sim.lumber_to_spare()
+			var spare := Construction.lumber_to_spare(sim)
 			check(spare >= 0, "map %d: more lumber set aside than there is, by %d" % [seed_value, -spare])
 			check_eq(spare, B.START_LUMBER + sim.loads_cut - spent - firewood, "map %d, step %d: lumber to spare" % [seed_value, i])
 
@@ -217,7 +217,7 @@ func test_order_saves() -> void:
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check(loaded.to_json() == sim.to_json(), "differs on loading")
-	check_eq(loaded.lumber_to_spare(), sim.lumber_to_spare(), "lumber to spare after loading")
+	check_eq(Construction.lumber_to_spare(loaded), Construction.lumber_to_spare(sim), "lumber to spare after loading")
 	_run(sim, 10)
 	_run(loaded, 10)
 	check(loaded.to_json() == sim.to_json(), "drifts after loading")

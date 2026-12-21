@@ -1,0 +1,184 @@
+extends RefCounted
+## Orders for testing, from the dev panel.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Claims := preload("res://scripts/sim/claims.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
+
+
+## Commands:
+##   {"type": "dev_weather", "hold": Weather.Hold}
+##   {"type": "dev_bring_rain"}  it comes in a day
+##   {"type": "dev_stock", "good": B.Good, "count": int}  less than 0 takes away
+##   {"type": "dev_axes", "count": int}  the same
+##   {"type": "dev_copper", "count": int}  the same
+##   {"type": "dev_visit"}  the neighbors come to trade now
+##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
+##   {"type": "dev_regard", "regard": int}  what they think of the colony
+##   {"type": "dev_unlock", "on": bool}  everything that can be built
+##   {"type": "dev_return"}  explorers come back now
+##   {"type": "dev_ripen"}  every field that has been sown
+##   {"type": "dev_finish", "id": int}  or 0 for every site
+##   {"type": "dev_meals", "count": int}  ready at the first kitchen
+##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
+##   {"type": "dev_morale", "percent": int}  for everyone, for now
+##   {"type": "dev_sick", "count": int}  this many more, or 0 to make everyone well
+##   {"type": "dev_fish", "percent": int}  left at every spot
+##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
+static func apply(sim: Colony, command: Dictionary) -> String:
+	match command["type"]:
+		"dev_copper":
+			sim.copper = maxi(0, sim.copper + int(command["count"]))
+			return ""
+		"dev_ship":
+			sim.ship.ticks_left = 0
+			if not sim.ship.is_about():
+				sim.ship.due = sim.day()
+			return ""
+		"dev_visit":
+			return _visit(sim)
+		"dev_regard":
+			sim.neighbors.regard = clampi(command["regard"], 0, 100)
+			return ""
+		"dev_weather":
+			sim.weather.set_hold(command["hold"], sim.rng)
+			return ""
+		"dev_bring_rain":
+			sim.weather.bring_rain()
+			return ""
+		"dev_stock":
+			return _stock(sim, command["good"], command["count"])
+		"dev_axes":
+			sim.axes = maxi(sim.axes - Crews.axes_free(sim), sim.axes + int(command["count"]))
+			return ""
+		"dev_finish":
+			return _finish(sim, command["id"])
+		"dev_meals":
+			for building in sim.buildings:
+				if building.job() == Defs.Job.COOK:
+					building.cooked = maxi(0, building.cooked + int(command["count"]) * B.MEAL)
+					return ""
+			return "Build a cook fire first."
+		"dev_hunger":
+			for settler in sim.settlers:
+				settler.hunger = int(command["days"]) * B.TICKS_PER_DAY
+				settler.burned = settler.hunger
+				settler.since_meal = settler.hunger
+			return ""
+		"dev_morale":
+			for settler in sim.settlers:
+				settler.morale = clampi(command["percent"], 0, 100)
+			return ""
+		"dev_sick":
+			return _sick(sim, command["count"])
+		"dev_fish":
+			for spot in sim.map.fish:
+				sim.map.fish[spot] = B.MOST_FISH * int(command["percent"]) / 100
+			return ""
+		"dev_unlock":
+			sim.unlock_all = command["on"]
+			return ""
+		"dev_return":
+			return _return(sim)
+		"dev_ripen":
+			return _ripen(sim)
+		"dev_needs":
+			sim.needs_off = not command["on"]
+			return ""
+	return "Unknown command."
+
+
+## Adds to the first building that keeps these goods, or takes away from any
+## that has some nobody is on their way to fetch.
+static func _stock(sim: Colony, good: B.Good, count: int) -> String:
+	var claims := Claims.of(sim)
+	for building in sim.buildings:
+		if not building.keeps(good):
+			continue
+		if count >= 0:
+			building.add(good, count)
+			return ""
+		var spare: int = building.amount(good) - claims.stock.get(Vector2i(building.id, good), 0)
+		var taken := mini(spare, -count)
+		building.add(good, -taken)
+		count += taken
+		if count == 0:
+			return ""
+	return ""
+
+
+static func _finish(sim: Colony, id: int) -> String:
+	var sites := sim.buildings.filter(func(site: Building) -> bool:
+		return not site.done and (id == 0 or site.id == id)
+	)
+	if sites.is_empty():
+		return "There's nothing to finish."
+	for site: Building in sites:
+		for settler in sim.settlers:  # They may be bringing timber it no longer needs.
+			if settler.to_id == site.id and settler.task == Settler.Task.HAUL:
+				Tasks.give_up(sim, settler)
+		_stock(sim, B.Good.TIMBER, -site.timber_missing())  # What was set aside for it.
+		site.delivered = int(site.def()["timber"])
+		site.work = int(site.def()["work"])
+		Construction.finish(sim, site)
+	return ""
+
+
+static func _sick(sim: Colony, count: int) -> String:
+	for settler: Settler in sim.settlers.duplicate():
+		if count == 0:
+			settler.tainted = 0
+			if settler.sick > 0:
+				Health.get_well(sim, settler)
+		elif count > 0 and settler.sick == 0 and settler.site >= 0:
+			Health.fall_sick(sim, settler)
+			count -= 1
+			if count == 0:
+				return ""
+	return ""
+
+
+static func _return(sim: Colony) -> String:
+	if sim.parties.is_empty():
+		return "Nobody is out exploring."
+	for party: Expedition in sim.parties.duplicate():
+		if not party.is_gone():
+			var group := sim.settlers.filter(func(each: Settler) -> bool: return each.site == party.site())
+			for settler: Settler in group:
+				if settler.carrying != B.Good.NONE:
+					Tasks.give_up(sim, settler)
+			Exploring.set_out(sim, party, group)
+		Exploring.bring_back(sim, party)
+	return ""
+
+
+static func _visit(sim: Colony) -> String:
+	if Trading.trading_post(sim) == null:
+		return "Build a trading post first."
+	if sim.neighbors.is_about():
+		return "They're on their way, or here already."
+	Trading.invite(sim, Trading.trading_post(sim))
+	return ""
+
+
+static func _ripen(sim: Colony) -> String:
+	var ripened := 0
+	for field in sim.buildings:
+		if field.crop.state in [Crop.State.SOWING, Crop.State.GROWING]:
+			Farming.stop_farming(sim, field)
+			field.crop.ripen()
+			ripened += 1
+			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size})
+	return "" if ripened > 0 else "No field has been sown."

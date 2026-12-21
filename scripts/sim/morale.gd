@@ -1,0 +1,114 @@
+extends RefCounted
+## How people feel, and how fast that makes them work. complaints() says what is
+## wrong, if anything.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+
+
+## Everything someone has to complain about, as a Complaint and the points it costs
+## them. Each is something the player can put right.
+static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint, int]:
+	var found: Dictionary[B.Complaint, int] = {}
+	var add := func(complaint: B.Complaint, points: int) -> void:
+		var minds: Dictionary = B.MINDS[settler.demeanor]
+		points = points * int(minds.get(complaint, 100)) / 100
+		if points < 0:
+			found[complaint] = points
+	match settler.hunger_state():
+		Settler.Hunger.HUNGRY:
+			add.call(B.Complaint.HUNGRY, B.COMPLAINTS[B.Complaint.HUNGRY])
+		Settler.Hunger.STARVING:
+			add.call(B.Complaint.STARVING, B.COMPLAINTS[B.Complaint.STARVING])
+	match sim.ration:
+		B.Ration.SHORT:
+			add.call(B.Complaint.SHORT_RATIONS, B.COMPLAINTS[B.Complaint.SHORT_RATIONS])
+		B.Ration.STARVATION:
+			add.call(B.Complaint.STARVATION_RATIONS, B.COMPLAINTS[B.Complaint.STARVATION_RATIONS])
+	if settler.last_meal == Settler.Meal.COLD and settler.since_meal < B.MEAL_REMEMBERED:
+		add.call(B.Complaint.COLD_FOOD, B.COMPLAINTS[B.Complaint.COLD_FOOD])
+	if settler.drank >= B.TASTES_FOUL and settler.since_meal < B.MEAL_REMEMBERED:
+		add.call(B.Complaint.FOUL_WATER, B.COMPLAINTS[B.Complaint.FOUL_WATER])
+	if settler.sick > 0:
+		add.call(B.Complaint.SICK, B.COMPLAINTS[B.Complaint.SICK])
+	var home := sim.building_by_id(settler.home)
+	if home != null and home.is_boggy_home():
+		add.call(B.Complaint.MARSH_AIR, B.COMPLAINTS[B.Complaint.MARSH_AIR])
+	if settler.home == 0:
+		add.call(B.Complaint.OUTSIDE, B.OUTSIDE[int(Calendar.date(sim.day())["month"]) - 1])
+		if sim.day() - sim.last_rain < B.WET_FOR:
+			add.call(B.Complaint.RAIN, B.COMPLAINTS[B.Complaint.RAIN])
+	var site := sim.building_by_id(settler.site)
+	if site != null and settler.dislikes(site.work_kind()):
+		var hated := B.Complaint.HATED_JOB
+		if settler.hates != site.work_kind():
+			hated = B.Complaint.HARD_LABOR
+		add.call(hated, B.COMPLAINTS[hated])
+	if settler.grief > 0:
+		add.call(B.Complaint.GRIEF, B.COMPLAINTS[B.Complaint.GRIEF] * settler.grief / B.GRIEVES_FOR)
+	var deaths := sim.deaths_lately.filter(func(when: int) -> bool: return sim.day() - when < B.DEATHS_REMEMBERED).size()
+	if deaths > 1:
+		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
+	return found
+
+
+## The good things someone has to say just now. They are worth nothing in
+## themselves, but show that what the player did has worked.
+static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
+	var found: Array[B.Pleasure] = []
+	if settler.last_meal == Settler.Meal.HOT and settler.since_meal < B.MEAL_ENJOYED:
+		found.append(B.Pleasure.HOT_MEAL)
+	if settler.home != 0:
+		# When it is new, or when they would be miserable without it.
+		var month: int = Calendar.date(sim.day())["month"]
+		var is_bad_out := sim.weather.raining or -B.OUTSIDE[month - 1] >= B.SPEAKS_UP
+		if is_bad_out or sim.day() - settler.moved_in < B.ROOF_IS_NEW:
+			found.append(B.Pleasure.ROOF)
+	var site := sim.building_by_id(settler.site)
+	if site != null and settler.is_good_at(site.work_kind()):
+		found.append(B.Pleasure.GOOD_AT_IT)
+	if sim.day() - sim.last_harvest < B.NEWS_REMEMBERED:
+		found.append(B.Pleasure.HARVEST)
+	if sim.day() - sim.last_safe_return < B.NEWS_REMEMBERED:
+		found.append(B.Pleasure.EXPLORERS)
+	return found
+
+
+## What someone's morale is heading for.
+static func morale_ahead(sim: Colony, settler: Settler) -> int:
+	var total := 100
+	var found := complaints(sim, settler)
+	for complaint in found:
+		total += found[complaint]
+	return clampi(total, 0, 100)
+
+
+static func average_morale(sim: Colony) -> int:
+	var total := 0
+	for settler in sim.settlers:
+		total += settler.morale
+	return total / maxi(1, sim.settlers.size())
+
+
+## How fast someone works, as a percentage.
+static func pace(sim: Colony, settler: Settler) -> int:
+	return 100 if sim.needs_off else settler.pace()
+
+
+## One day's change of heart. Those at the end of their tether down tools.
+static func update_morale(sim: Colony, settler: Settler) -> void:
+	var is_fed_well := settler.last_meal == Settler.Meal.HOT and settler.since_meal < B.MEAL_REMEMBERED
+	settler.grief = maxi(0, settler.grief - (2 if is_fed_well else 1))
+	var regains := B.REGAINS_A_DAY + (B.MEAL_CHEERS if is_fed_well else 0)
+	if sim.day() - maxi(sim.last_harvest, sim.last_safe_return) < B.NEWS_REMEMBERED:
+		regains += B.NEWS_CHEERS
+	var change := morale_ahead(sim, settler) - settler.morale
+	settler.morale += clampi(change, -B.LOSES_A_DAY, regains)
+	if settler.morale < B.REFUSES_AT:
+		settler.refuses = true
+		if settler.has_work():
+			settler.clear_task()
+	elif settler.morale >= B.WORKS_AGAIN_AT:
+		settler.refuses = false

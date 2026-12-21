@@ -3,6 +3,7 @@ extends "res://tests/test_colony.gd"
 ## only runs its own.
 
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 
 
@@ -55,27 +56,27 @@ func test_explore_there_and_back() -> void:
 func test_explore_finds_fish() -> void:
 	for seed_value in 12:
 		var sim := _fresh(seed_value)
-		check(not sim.map.fish.keys().any(sim.knows_fish), "fish known from the start")
-		check_eq(sim.waits_for(Defs.FISHING_STAGE), Defs.Unlock.FISH, "what a fishing stage waits for")
+		check(not sim.map.fish.keys().any(func(spot: Vector2i) -> bool: return Fishing.knows_fish(sim, spot)), "fish known from the start")
+		check_eq(Construction.waits_for(sim, Defs.FISHING_STAGE), Defs.Unlock.FISH, "what a fishing stage waits for")
 		_explore(sim, Expedition.Goal.NORTH)
 		sim.apply_command({"type": "dev_return"})
 		var found := sim.map.known_fish.size()
 		check_eq(found, 3, "map %d: spots found by twenty" % seed_value)
 		check_eq(sim.reports[0]["fish"], found, "the report")
-		check_eq(sim.waits_for(Defs.FISHING_STAGE), Defs.Unlock.NONE, "fishing stages once fish are found")
+		check_eq(Construction.waits_for(sim, Defs.FISHING_STAGE), Defs.Unlock.NONE, "fishing stages once fish are found")
 		for spot in sim.map.known_fish:
 			check(spot.y < sim.map.landing.y, "found fish to the south")
 		# The nearest are found first, and others can go back for the rest.
 		for spot in sim.map.fish:
 			if spot.y < sim.map.landing.y and not sim.map.known_fish.has(spot):
 				check(sim.map.known_fish.keys().all(func(each: Vector2i) -> bool: return each.y > spot.y), "a nearer spot was missed")
-		check_eq(sim.reports[0]["more"], not sim.has_explored(Expedition.Goal.NORTH), "whether there is more")
+		check_eq(sim.reports[0]["more"], not Exploring.has_explored(sim, Expedition.Goal.NORTH), "whether there is more")
 		if sim.reports[0]["more"]:
 			check_eq(_explore(sim, Expedition.Goal.NORTH, 10), "", "going back")
 			sim.apply_command({"type": "dev_return"})
 		check_eq(_explore(sim, Expedition.Goal.SOUTH, 40), "", "going south")
 		sim.apply_command({"type": "dev_return"})
-		check(sim.has_explored(Expedition.Goal.SOUTH), "map %d: forty missed some" % seed_value)
+		check(Exploring.has_explored(sim, Expedition.Goal.SOUTH), "map %d: forty missed some" % seed_value)
 		check(_explore(sim, Expedition.Goal.SOUTH) != "", "sent to look at nothing")
 
 
@@ -100,9 +101,9 @@ func test_explore_hidden_fish_cannot_be_used() -> void:
 	var refused := 0
 	for y in WorldMap.SIZE:
 		for x in WorldMap.SIZE:
-			if sim.placement_problem(Defs.FISHING_STAGE, Vector2i(x, y)) == "":
-				check(sim.map.known_fish.has(sim.plan_building(Defs.FISHING_STAGE, Vector2i(x, y)).spot), "a stage at fish nobody has found")
-			elif sim.placement_problem(Defs.FISHING_STAGE, Vector2i(x, y), true) == "":
+			if Construction.placement_problem(sim, Defs.FISHING_STAGE, Vector2i(x, y)) == "":
+				check(sim.map.known_fish.has(Construction.plan_building(sim, Defs.FISHING_STAGE, Vector2i(x, y)).spot), "a stage at fish nobody has found")
+			elif Construction.placement_problem(sim, Defs.FISHING_STAGE, Vector2i(x, y), true) == "":
 				refused += 1
 	check(refused > 0, "nowhere was held back")
 
@@ -187,7 +188,7 @@ func test_explore_the_town_wants_the_right_number() -> void:
 		sim.apply_command({"type": "dev_return"})
 		regard.append(sim.reports[0]["regard"])
 		check_eq(sim.neighbors.regard, B.REGARD + regard.back(), "what they think afterwards")
-		check_eq(sim.waits_for(Defs.TRADING_POST), Defs.Unlock.NONE, "the trading post")
+		check_eq(Construction.waits_for(sim, Defs.TRADING_POST), Defs.Unlock.NONE, "the trading post")
 	check_eq(regard, [0, 0, 5, 5, 5, -5, -15], "what they make of it")
 	check(
 		Expedition.danger(Expedition.Goal.TOWN, 30, 10) > Expedition.danger(Expedition.Goal.TOWN, 30, B.REGARD),

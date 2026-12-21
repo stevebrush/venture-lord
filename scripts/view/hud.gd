@@ -23,6 +23,7 @@ const BuildWindow := preload("res://scripts/view/build_window.gd")
 const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const OverviewMap := preload("res://scripts/view/overview_map.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -36,6 +37,11 @@ const DeskWindow := preload("res://scripts/view/desk_window.gd")
 const MenuWindow := preload("res://scripts/view/menu_window.gd")
 const DevPanel := preload("res://scripts/view/dev_panel.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 
 const SPEEDS := {0: "Pause", 1: "1×", 3: "3×", 8: "8×"}
 const TOOL_HINTS := {
@@ -163,7 +169,7 @@ func show_state(sim: Colony) -> void:
 		now = "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
 	_stores.text = "Lumber %d     Food for %s     %d idle" % [
-		maxi(0, sim.lumber_to_spare()), Widgets.days(int(sim.days_of_food())), sim.idle_count(),
+		maxi(0, Construction.lumber_to_spare(sim)), Widgets.days(int(Food.days_of_food(sim))), sim.idle_count(),
 	]
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
@@ -179,19 +185,19 @@ func show_state(sim: Colony) -> void:
 
 ## How people are, and whether anything needs seeing to.
 func _show_people(sim: Colony) -> void:
-	var hungry := sim.count_hungry()
+	var hungry := Food.count_hungry(sim)
 	# Red when something needs seeing to, and then it opens on the list of jobs.
 	_wanting = sim.buildings.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each)).size()
 	_people_button.text = "People" if _wanting == 0 else "People (%d)" % _wanting
 	_people_button.tooltip_text = "Everyone, what they think and where they work (P)"
 	if _wanting > 0:
 		_people_button.tooltip_text += "\n%s" % ("1 place needs something" if _wanting == 1 else "%d places need something" % _wanting)
-	var sick := sim.count_sick()
+	var sick := Health.count_sick(sim)
 	if hungry > 0:
 		_people_button.text = "People: %d hungry" % hungry
 	elif sick > 0:
 		_people_button.text = "People: %d sick" % sick
-	var morale := sim.average_morale()
+	var morale := Morale.average_morale(sim)
 	_mood.text = Widgets.sentence(Widgets.mood(morale))
 	Widgets.fill_bar(_mood_bar, morale / 100.0, 0 if morale >= 55 else (1 if morale >= 30 else 2))
 	Widgets.tint(_people_button, Widgets.WAX if hungry + sick + _wanting > 0 else Widgets.INK)
@@ -212,7 +218,7 @@ func _show_exploring(sim: Colony) -> void:
 		note = "back in %s" % Widgets.days(ceili(soonest / float(B.TICKS_PER_DAY)))
 	elif not sim.parties.is_empty():
 		note = "setting out"
-	elif Expedition.Goal.values().all(sim.has_explored):
+	elif Expedition.Goal.values().all(func(goal: Expedition.Goal) -> bool: return Exploring.has_explored(sim, goal)):
 		note = "all explored"
 	elif not sim.reports.is_empty():
 		note = "more to find"
@@ -245,7 +251,7 @@ func _show_news(sim: Colony) -> void:
 			if item["food"] > 0:
 				bought.append("%s of food" % Widgets.barrels(item["food"]))
 			var line := "%s at the trading post." % Widgets.sentence(" and ".join(bought))
-			var post := sim.trading_post()
+			var post := Trading.trading_post(sim)
 			if post != null and sim.workers_at(post.id).is_empty():
 				line += " Send someone there to carry it in."
 			lines.append(line)

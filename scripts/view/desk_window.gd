@@ -13,6 +13,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Food := preload("res://scripts/sim/food.gd")
 
 const TABS := {Tab.ORDERS: "Orders", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
@@ -140,10 +141,10 @@ func _write_rules(page: VBoxContainer) -> void:
 
 ## How long food lasts on these rations, and the meals that are ready.
 func _meals_text(sim: Colony) -> String:
-	var text := "There is food for %s at this rate" % Widgets.days(int(sim.days_of_food()))
+	var text := "There is food for %s at this rate" % Widgets.days(int(Food.days_of_food(sim)))
 	if not sim.buildings.any(func(each: Building) -> bool: return each.job() == Defs.Job.COOK):
 		return text + ", and no cook fire."
-	var days := int(sim.days_of_meals())
+	var days := int(Food.days_of_meals(sim))
 	return text + (", with meals ready for %s." % Widgets.days(days) if days > 0 else ", and no meals to spare.")
 
 

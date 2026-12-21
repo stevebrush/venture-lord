@@ -1,0 +1,67 @@
+extends RefCounted
+## Ships coming in from England, and what they land.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Newcomers := preload("res://scripts/sim/newcomers.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
+
+
+## Ships come in, lie at the landing place for a while and sail for home.
+static func update_ship(sim: Colony) -> void:
+	if sim.ship.at == Ship.At.SEA:
+		if sim.tick_count % B.TICKS_PER_DAY == 0 and Calendar.date(sim.day())["day"] == 1:
+			var soon := sim.ship.expected(sim.day())
+			if soon.x - sim.day() < B.SHIP_NEWS and sim.ship.due > sim.day():
+				sim.tell({"kind": "ship_due", "from": soon.x, "to": soon.y})
+		# With nobody left to find, it doesn't matter when.
+		if sim.day() >= sim.ship.due and not sim.is_lost():
+			sim.ship.at = Ship.At.SIGHTED
+			sim.ship.ticks_left = B.TICKS_PER_DAY
+			sim.tell({"kind": "sail"})
+		return
+	sim.ship.ticks_left -= 1
+	if sim.ship.ticks_left > 0:
+		return
+	match sim.ship.at:
+		Ship.At.SIGHTED:
+			sim.ship.at = Ship.At.HERE
+			sim.ship.ticks_left = B.SHIP_STAYS * B.TICKS_PER_DAY
+			_unload(sim)
+		Ship.At.HERE:
+			sim.ship.at = Ship.At.LEAVING
+			sim.ship.ticks_left = B.TICKS_PER_DAY
+			sim.tell({"kind": "ship_left"})
+		Ship.At.LEAVING:
+			sim.ship.plan(sim.rng.seed, sim.day())
+
+
+## What the next ship will bring, if this many of its orders have been carried out.
+static func cargo_for(met: int) -> Dictionary:
+	var cargo := {}
+	for what: String in B.CARGO:
+		cargo[what] = B.CARGO[what][clampi(met, 0, B.CARGO[what].size() - 1)]
+	return cargo
+
+
+## Puts everything ashore at the landing place, and sees how the orders stand. Its
+## cargo was decided by how the last ship found them.
+static func _unload(sim: Colony) -> void:
+	var met: Array[int] = []
+	var missed: Array[int] = []
+	for order in Orders.current(sim):
+		(met if Orders.is_met(sim, order) else missed).append(order)
+	var cargo: Dictionary = B.FIRST_CARGO
+	if not sim.ship.landings.is_empty():
+		cargo = cargo_for(sim.ship.landings.back()["met"].size())
+	sim.buildings[0].add(B.Good.FOOD, cargo["food"])
+	sim.axes += int(cargo["axes"])
+	sim.copper += int(cargo["copper"])
+	Newcomers.bring_settlers(sim, cargo["people"])
+	sim.ship.landings.append({
+		"day": sim.day(), "met": met, "missed": missed, "food": cargo["food"], "axes": cargo["axes"],
+		"copper": cargo["copper"], "people": cargo["people"],
+	})
+	sim.revision += 1

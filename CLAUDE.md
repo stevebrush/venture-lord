@@ -80,7 +80,13 @@ Inspired by **Age of Empires II**: a detailed, naturalistic look rather than pix
 ## Layout
 
 - `scripts/sim/`: pure-data simulation. Unit-tested.
-  - `colony.gd`: the whole state, `tick()`, `apply_command()`, how settlers choose and do work, saving.
+  - `colony.gd`: the whole state, `tick()`, `apply_command()`, looking up people, buildings and goods, and saving.
+  - One file for each system, as static functions given the colony (`Farming.can_plant(sim)`). They change its state and keep none of their own. A new system gets its own file; don't grow `colony.gd`. The view may call the ones that only ask something, and never the ones that change anything.
+    - *People:* `tasks.gd`: what each settler does from tick to tick, and walking. `crews.gd`: who works where. `morale.gd`, `health.gd`, `housing.gd`. `newcomers.gd`: people who join.
+    - *Work:* `construction.gd`: placing, building and dismantling. `woodcutting.gd`, `farming.gd`, `fishing.gd`, `kitchens.gd`. `hauling.gd`: carrying, and piles on the ground. `claims.gd`: who is already fetching what.
+    - *Food and water:* `food.gd`: eating and spoiling. `water.gd`.
+    - *Beyond the colony:* `exploring.gd`, `trading.gd`, `supply.gd`: ships landing.
+    - `dev.gd`: the `dev_` commands.
   - `world_map.gd`: terrain generation, trees, what blocks the way, path-finding.
   - `weather.gd`: dry spells and rain. `neighbors.gd`: the people who live here, their traders, prices and regard.
   - `settler.gd`, `building.gd`: data for one of each. `building_defs.gd`: what each kind of building is and costs. `crop.gd`: the corn in one field. `expedition.gd`: a party gone exploring.

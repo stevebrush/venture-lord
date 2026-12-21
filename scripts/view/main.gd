@@ -8,7 +8,11 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
 const GameCamera := preload("res://scripts/view/game_camera.gd")
 const GroundView := preload("res://scripts/view/ground_view.gd")
 const Hud := preload("res://scripts/view/hud.gd")
@@ -19,8 +23,10 @@ const OverlayView := preload("res://scripts/view/overlay_view.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SECONDS_PER_DAY := 8.0
@@ -487,16 +493,16 @@ func close_window() -> void:
 ## building keeps the people and trees already chosen. Otherwise the best people are
 ## picked, and the player can change them.
 func _start_plan(kind: String, cell: Vector2i) -> void:
-	var problem := sim.placement_problem(kind, cell)
+	var problem := Construction.placement_problem(sim, kind, cell)
 	if problem != "":
 		_hud.show_problem(problem)
 		return
-	var plan := Plan.new(sim.plan_building(kind, cell))
+	var plan := Plan.new(Construction.plan_building(sim, kind, cell))
 	if _plan != null and _plan.building.kind == kind:
 		plan.workers = _plan.workers
 		plan.trees = _plan.trees
 	else:
-		plan.workers = sim.suggest_workers(plan.building)
+		plan.workers = Crews.suggest_workers(sim, plan.building)
 	_selected = 0
 	_hud.build.hide()
 	_set_plan(plan)
@@ -533,10 +539,10 @@ func _choose_trees(area: Rect2i) -> void:
 	if _plan == null:
 		command({"type": "mark_trees", "camp": _selected, "rect": area, "marked": true})
 		return
-	var problem := sim.trees_problem(_plan.building, area)
+	var problem := Woodcutting.trees_problem(sim, _plan.building, area)
 	if problem != "":
 		_hud.show_problem(problem)
-	_plan.add_trees(sim.trees_for(_plan.building, area))
+	_plan.add_trees(Woodcutting.trees_for(sim, _plan.building, area))
 	_objects.show_plan(_plan)
 
 
@@ -577,7 +583,7 @@ func _press(cell: Vector2i, world: Vector2) -> void:
 		_:
 			var building := _building_at(cell, world)
 			if _objects.is_visitor_near(sim, world):
-				open_building(sim.trading_post().id)
+				open_building(Trading.trading_post(sim).id)
 			elif building != null:
 				open_building(building.id)
 			elif _plan == null and not _hud.window.is_choosing_workers():
@@ -607,8 +613,8 @@ func _show_mouse() -> void:
 		if rect.position != _checked_cell or sim.revision != _checked_revision:
 			_checked_cell = rect.position
 			_checked_revision = sim.revision
-			_spot_problem = sim.placement_problem(_kind, rect.position)
-			_spot_color = _color_for(sim.plan_building(_kind, rect.position))
+			_spot_problem = Construction.placement_problem(sim, _kind, rect.position)
+			_spot_color = _color_for(Construction.plan_building(sim, _kind, rect.position))
 		_overlay.show_area(rect, _spot_color if _spot_problem == "" else OverlayView.BAD)
 	elif _tool == Hud.Tool.MARK:
 		_overlay.show_area(Rect2i(cell, Vector2i.ONE), OverlayView.AREA)
@@ -636,7 +642,7 @@ func _color_for(plan: Building) -> Color:
 ## food would spoil, or corn would do badly or not grow this year.
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
-		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not sim.grows_this_year(plan))
+		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not Farming.grows_this_year(sim, plan))
 	)
 
 
@@ -647,27 +653,27 @@ func _describe(cell: Vector2i) -> String:
 			var wooded := _kind == Defs.FIELD and sim.map.in_bounds(cell) and sim.map.dark.has(cell)
 			return "Dark earth, the best for corn. " + _spot_problem if wooded else _spot_problem
 		if _kind == Defs.STOREHOUSE:
-			var damp := sim.plan_building(_kind, _footprint(cell).position).damp
+			var damp := Construction.plan_building(sim, _kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
 		if _kind == Defs.COTTAGE:
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == OverlayView.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:
-			if sim.plan_building(_kind, _footprint(cell).position).sweet:
+			if Construction.plan_building(sim, _kind, _footprint(cell).position).sweet:
 				return "A green hollow: sweet water all the year round"
 			return "Ordinary ground: the water will go foul in high summer"
 		if _kind == Defs.FISHING_STAGE:
-			var dock := sim.plan_building(_kind, _footprint(cell).position)
-			return "Here: %s" % Widgets.fish_state(sim.fish_left(dock))
+			var dock := Construction.plan_building(sim, _kind, _footprint(cell).position)
+			return "Here: %s" % Widgets.fish_state(Fishing.fish_left(sim, dock))
 		if _kind == Defs.FIELD and _spot_color == OverlayView.GOOD:
 			return "Dark earth, the best for corn"
 		if _kind == Defs.FIELD:
-			var field := sim.plan_building(_kind, _footprint(cell).position)
-			if not sim.can_plant():
+			var field := Construction.plan_building(sim, _kind, _footprint(cell).position)
+			if not Farming.can_plant(sim):
 				return "Corn won't grow here until next year"
-			if not sim.grows_this_year(field):
+			if not Farming.grows_this_year(sim, field):
 				return "It may be too late to plant here this year"
 			return "Thin soil, corn will do poorly" if Widgets.soil(field.crop.soil) == "ordinary" else "Marsh, corn will do badly"
-	for spot in sim.map.fish.keys().filter(sim.knows_fish):
+	for spot in sim.map.fish.keys().filter(func(spot: Vector2i) -> bool: return Fishing.knows_fish(sim, spot)):
 		if WorldMap.distance(spot, cell) < 2.0 and _tool != Hud.Tool.BUILD:
 			return "Fishing spot: %s" % Widgets.fish_state(sim.map.fish[spot] / float(B.MOST_FISH))
 	var settler := _objects.settler_near(sim, get_global_mouse_position())

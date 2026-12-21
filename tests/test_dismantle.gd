@@ -2,7 +2,9 @@ extends "res://tests/test_colony.gd"
 ## Taking buildings down, and emptying storehouses first. Shares the helpers of the
 ## other colony tests, but only runs its own.
 
+const Claims := preload("res://scripts/sim/claims.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -45,7 +47,7 @@ func test_dismantle_each_kind() -> void:
 		check(sim.map.is_walkable(cell), "nobody can walk where the %s was" % kind)
 		check(sim.map.reachable(sim.map.landing - Vector2i(1, 0), cell), "no way to where the %s was" % kind)
 		if kind != Defs.FISHING_STAGE:
-			check(sim.placement_problem(kind, cell) == "", "another %s can't go there: %s" % [kind, sim.placement_problem(kind, cell)])
+			check(Construction.placement_problem(sim, kind, cell) == "", "another %s can't go there: %s" % [kind, Construction.placement_problem(sim, kind, cell)])
 		_run(sim, 2)
 
 
@@ -70,9 +72,9 @@ func test_dismantle_homes_and_fields() -> void:
 	var sim := _colony()
 	var cottage := _finished(sim, Defs.COTTAGE, sim.map.landing - Vector2i(8, 0))
 	_run(sim, 1)
-	check_eq(sim.housed(), 10, "housed")
+	check_eq(Housing.housed(sim), 10, "housed")
 	_take_down(sim, cottage)
-	check_eq(sim.housed(), 0, "housed with no cottage")
+	check_eq(Housing.housed(sim), 0, "housed with no cottage")
 	_run(sim, 1)
 
 	# Seed waiting in a field can be planted somewhere else.
@@ -81,9 +83,9 @@ func test_dismantle_homes_and_fields() -> void:
 	var field := _finished(sim, Defs.FIELD, sim.map.landing - Vector2i(10, 0))
 	_lend_seed(sim, -10)
 	field.add(B.Good.SEED, 1)
-	check_eq(sim.seed_to_spare(), 0, "seed to spare while it is in the field")
+	check_eq(Farming.seed_to_spare(sim), 0, "seed to spare while it is in the field")
 	_take_down(sim, field)
-	check_eq(sim.seed_to_spare(), 1, "seed to spare once the field is given up")
+	check_eq(Farming.seed_to_spare(sim), 1, "seed to spare once the field is given up")
 	var next := _finished(sim, Defs.FIELD, sim.map.landing - Vector2i(14, 8))
 	_staff(sim, next, 5)
 	_run(sim, 15)
@@ -104,20 +106,20 @@ func test_dismantle_emptying_a_storehouse() -> void:
 		store.add(B.Good.SEED, 3)
 		var all := sim.total_food()
 		check_eq(sim.apply_command({"type": "empty_store", "id": store.id, "on": true}), "", "emptying it, %s" % told)
-		check(sim.needs_people(store), "it doesn't ask for anyone to empty it")
+		check(Crews.needs_people(sim, store), "it doesn't ask for anyone to empty it")
 		check(_staff(sim, store, 11) != "", "more than ten can be sent")
 		check_eq(_staff(sim, store, 6), "", "sending six")
 		check(_take_down(sim, store) != "", "it was taken down too soon")
 		_run_until(sim, func() -> bool: return sim.workers_at(store.id).is_empty(), 60)
-		check_eq(sim.barrels_inside(store), 0, "barrels left inside, %s" % told)
+		check_eq(Hauling.barrels_inside(store), 0, "barrels left inside, %s" % told)
 		check_eq(other.food() - had + sim.barrels_spoiled, 40, "food moved, %s" % told)
 		check_eq(sim.total_food() + sim.barrels_spoiled, all, "food lost or made, %s" % told)
 		check_eq(other.amount(B.Good.SEED), 3, "seed moved, %s" % told)
 		check_eq(sim.idle_count(), 100, "idle once it is empty, %s" % told)
-		check(not sim.needs_people(store), "it still asks for people")
+		check(not Crews.needs_people(sim, store), "it still asks for people")
 
 		# Nobody fills it again, unless it is taken back into use.
-		check(sim._closest_storehouse(sim.buildings[0], sim._claims(), 1) != store, "food is still sent to it")
+		check(Hauling.closest_storehouse(sim, sim.buildings[0], Claims.of(sim), 1) != store, "food is still sent to it")
 		sim.apply_command({"type": "empty_store", "id": store.id, "on": false})
 		check(store.job() == Defs.Job.NONE and store.workers_full() == 40, "it isn't a storehouse again")
 		check_eq(_take_down(sim, store), "", "taking it down, %s" % told)
@@ -141,7 +143,7 @@ func test_dismantle_at_random() -> void:
 				var near := sim.map.landing - Vector2i(dice.randi_range(0, 16), dice.randi_range(-14, 14))
 				for reach in 10:
 					var cell := near + Vector2i(dice.randi_range(-reach, reach), dice.randi_range(-reach, reach))
-					if sim.map.in_bounds(cell) and sim.placement_problem(kind, cell) == "":
+					if sim.map.in_bounds(cell) and Construction.placement_problem(sim, kind, cell) == "":
 						_start_unpaid(sim, _order(sim, kind, cell))
 						break
 			elif roll < 0.5:
@@ -159,7 +161,7 @@ func test_dismantle_at_random() -> void:
 					interrupted += busy
 			else:
 				var building: Building = sim.buildings[dice.randi_range(0, sim.buildings.size() - 1)]
-				_send(sim, building, sim.suggest_workers(building))
+				_send(sim, building, Crews.suggest_workers(sim, building))
 			_run(sim, dice.randf_range(0.05, 1.2))
 			for settler in sim.settlers:
 				check(sim.map.is_walkable(settler.cell()), "map %d: %s is stuck in something" % [seed_value, settler.name])

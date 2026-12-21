@@ -7,9 +7,12 @@ extends SceneTree
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Main := preload("res://scripts/view/main.gd")
 const Plan := preload("res://scripts/view/plan.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
 var _options := {"out": "/tmp/venture-lord", "days": "0,3,6,12", "zoom": "0"}
 
@@ -63,12 +66,12 @@ func _place(main: Main, kind: String, nearest: int) -> Building:
 			for other in sim.buildings:
 				if other.rect().grow(1).intersects(Rect2i(cell, Vector2i(3, 2))):
 					clear = false
-			if clear and sim.placement_problem(kind, cell) == "":
-				var plan := Plan.new(sim.plan_building(kind, cell))
-				plan.workers = sim.suggest_workers(plan.building)
+			if clear and Construction.placement_problem(sim, kind, cell) == "":
+				var plan := Plan.new(Construction.plan_building(sim, kind, cell))
+				plan.workers = Crews.suggest_workers(sim, plan.building)
 				if plan.is_camp():
 					var woods := Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(16, 16))
-					plan.trees = sim.trees_for(plan.building, woods)
+					plan.trees = Woodcutting.trees_for(sim, plan.building, woods)
 				main.command(plan.to_command())
 				return sim.buildings.back()
 	return null

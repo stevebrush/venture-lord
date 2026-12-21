@@ -10,7 +10,10 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Food := preload("res://scripts/sim/food.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 
 const TABS := {Tab.GOODS: "Goods", Tab.BUILDINGS: "Buildings"}
@@ -58,7 +61,7 @@ func refresh(sim: Colony) -> void:
 
 
 func _goods_rows(sim: Colony) -> Array[Dictionary]:
-	var spare := maxi(0, sim.lumber_to_spare())
+	var spare := maxi(0, Construction.lumber_to_spare(sim))
 	var set_aside := 0
 	for site in sim.buildings:
 		set_aside += 0 if site.done else site.timber_missing()
@@ -66,7 +69,7 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	if set_aside > 0:
 		lumber += "\n%d more set aside for building" % set_aside
 	var food := "%s, enough for %s" % [
-		Widgets.barrels(sim.total_food()), Widgets.days(int(sim.days_of_food()))
+		Widgets.barrels(sim.total_food()), Widgets.days(int(Food.days_of_food(sim)))
 	]
 	var beach := sim.buildings[0].food()
 	if beach > 0:
@@ -78,14 +81,14 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	var corn := sim.total_stored(B.Good.CORN)
 	if corn > 0:
 		rows.append({"heading": "Corn", "text": "%s of the food is corn" % Widgets.barrels(corn)})
-	rows.append({"heading": "Meals", "text": "%d cooked and ready" % sim.meals_ready()})
+	rows.append({"heading": "Meals", "text": "%d cooked and ready" % Food.meals_ready(sim)})
 	var seed := sim.total_stored(B.Good.SEED)
 	if seed > 0 or sim.seed_bought > 0:
 		rows.append({"heading": "Seed corn", "text": "%s\nPlant from %s to %s" % [
 			Widgets.barrels(seed), Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY)
 		]})
 	rows.append({"heading": "Axes", "text": "%d, of which %d free\nOne for each person at a lumber camp" % [
-		sim.axes, sim.axes_free()
+		sim.axes, Crews.axes_free(sim)
 	]})
 	rows.append({"heading": "Copper", "text": "%d pieces" % sim.copper})
 	return rows

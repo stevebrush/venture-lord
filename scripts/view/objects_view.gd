@@ -15,6 +15,9 @@ const Plan := preload("res://scripts/view/plan.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
 
 const TIMBER_PER_LOG := 4.0  ## How much each log drawn at a lumber camp stands for.
 const BADGE_HEIGHT := 46.0
@@ -257,10 +260,10 @@ func _show_buildings(sim: Colony) -> void:
 					front = Vector2(building.rect().position.x + 0.3, building.rect().end.y)
 				_site_timber[building.id] = _add_sprite({}, _iso.to_world(front))
 			Art.apply(_site_timber[building.id], _art.pile(B.Good.TIMBER, lumber))
-		if sim.needs_people(building):
+		if Crews.needs_people(sim, building):
 			needy[building.id] = true
 			_show_badge(_badges, building, _art.needs_people())
-		elif sim.needs_trees(building):
+		elif Woodcutting.needs_trees(sim, building):
 			out_of_trees[building.id] = true
 			_show_badge(_tree_badges, building, _art.needs_trees())
 		elif building.choosing_seed:
@@ -309,8 +312,8 @@ func _show_fish(sim: Colony) -> void:
 		var fish := ceili(sim.map.fish[cell] * FISH_SHOWN / float(B.MOST_FISH) - 0.3)
 		Art.apply(_ripples[cell], _art.ripples(phase, fish))
 		_ripples[cell].modulate.a = 0.3 if fish == 0 else 0.9
-		_ripples[cell].visible = sim.knows_fish(cell)
-		_fish_signs[cell].visible = show_fishing and sim.knows_fish(cell)
+		_ripples[cell].visible = Fishing.knows_fish(sim, cell)
+		_fish_signs[cell].visible = show_fishing and Fishing.knows_fish(sim, cell)
 		var bob := sin(Time.get_ticks_msec() * 0.004) * 3.0
 		_fish_signs[cell].position = _iso.to_world(cell) - Vector2(0, 26 + bob)
 

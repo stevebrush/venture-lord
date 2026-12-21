@@ -10,6 +10,9 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 
 ## What to do before each ship. The last list is for every one after it too.
 const LISTS: Array[Array] = [
@@ -37,11 +40,11 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.STOREHOUSE:
 			return Vector2i(_count(sim, Defs.STOREHOUSE), 1)
 		Order.COUNTRY:
-			return Vector2i(int(sim.has_been(Expedition.Goal.TOWN)), 1)
+			return Vector2i(int(Exploring.has_been(sim, Expedition.Goal.TOWN)), 1)
 		Order.FISHERY:
 			return Vector2i(_count(sim, Defs.FISHING_STAGE), 1)
 		Order.HOUSES:
-			return Vector2i(sim.housed(), maxi(1, sim.settlers.size()))
+			return Vector2i(Housing.housed(sim), maxi(1, sim.settlers.size()))
 		Order.WELL:
 			return Vector2i(_count(sim, Defs.WELL), 1)
 		Order.FIELDS:
@@ -49,7 +52,7 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.FRIENDS:
 			return Vector2i(int(sim.neighbors.regard >= B.ORDER_REGARD), 1)
 		Order.HARVEST:
-			return Vector2i(sim.season_corn(), B.ORDER_HARVEST)
+			return Vector2i(Farming.season_corn(sim), B.ORDER_HARVEST)
 		Order.STORES:
 			return Vector2i(sim.total_food(), B.ORDER_STORES)
 	return Vector2i(0, 1)

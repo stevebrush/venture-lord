@@ -4,6 +4,8 @@ extends "res://tests/test_colony.gd"
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -95,7 +97,7 @@ func test_trade_axes_for_corn() -> void:
 	var barrels := near.axe_price(sim.day())
 	check(barrels >= 3 and barrels < 7, "an axe buys %d" % barrels)
 	check_eq(near.quote(sim.day(), 0, 0, 2)["food"], 7, "two axes buy no more than they have")
-	check(sim.trade_problem(0, 0, 3, false).contains("that much food"), "a third axe for nothing")
+	check(Trading.trade_problem(sim, 0, 0, 3, false).contains("that much food"), "a third axe for nothing")
 
 	# Nobody's axe is taken out of their hands.
 	var camp := _place(sim, sim.map.landing - Vector2i(12, 4), Defs.LUMBER_CAMP)
@@ -111,7 +113,7 @@ func test_trade_axes_for_corn() -> void:
 func test_trade_corn_waits_for_someone_to_carry_it() -> void:
 	var sim := _colony()
 	var post := _post(sim, 0)
-	check(sim.needs_people(post), "an empty post should ask for people")
+	check(Crews.needs_people(sim, post), "an empty post should ask for people")
 	_wait_for_traders(sim)
 	check_eq(_trade(sim, 2), "", "trading with nobody working at the post")
 	_run(sim, 4)
@@ -232,7 +234,7 @@ func test_trade_corn_is_eaten_last() -> void:
 	check_eq(sim.total_stored(B.Good.CORN), 14, "corn after cooking from the ship's stores")
 	for settler in sim.settlers:  # Including what was on its way.
 		if settler.task == Settler.Task.HAUL:
-			sim._give_up(settler)
+			Tasks.give_up(sim, settler)
 	sim.piles.clear()
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
 	for building in sim.buildings:
@@ -250,7 +252,7 @@ func test_trade_only_one_post() -> void:
 	var sim := _colony()
 	_post(sim)
 	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(12, 6), Vector2i(8, 12))):
-		check(sim.placement_problem(Defs.TRADING_POST, cell) != "", "a second post at %s" % cell)
+		check(Construction.placement_problem(sim, Defs.TRADING_POST, cell) != "", "a second post at %s" % cell)
 
 
 func test_trade_saves_and_stays_the_same() -> void:

@@ -20,6 +20,9 @@ const Portrait := preload("res://scripts/view/portrait.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 
 const WIDTH := 440.0
 const REPORTS_HEIGHT := 300.0
@@ -176,7 +179,7 @@ func refresh() -> void:
 	for tab in _tabs:
 		_tabs[tab].set_pressed_no_signal(tab == _tab)
 		_tabs[tab].visible = not _roster.visible
-	var is_met := _sim.has_been(Expedition.Goal.TOWN)
+	var is_met := Exploring.has_been(_sim, Expedition.Goal.TOWN)
 	_page.visible = not _roster.visible and _tab == Tab.EXPEDITIONS
 	_strangers.visible = not _roster.visible and _tab == Tab.NEIGHBORS and not is_met
 	_met.visible = not _roster.visible and _tab == Tab.NEIGHBORS and is_met
@@ -193,7 +196,7 @@ func refresh() -> void:
 func _about_neighbors() -> Array[Dictionary]:
 	var them := _sim.neighbors
 	var visits := "None without a trading post"
-	if _sim.trading_post() != null:
+	if Trading.trading_post(_sim) != null:
 		visits = "They come every couple of weeks"
 		match them.visit:
 			Neighbors.Visit.COMING:
@@ -236,8 +239,8 @@ func _show_quests() -> void:
 	var left := 0
 	for goal: Expedition.Goal in _quests:
 		var quest := _quests[goal]
-		var party := _sim.party_to(goal)
-		quest["row"].visible = not _sim.has_explored(goal)
+		var party := Exploring.party_to(_sim, goal)
+		quest["row"].visible = not Exploring.has_explored(_sim, goal)
 		left += int(quest["row"].visible)
 		quest["ask"].visible = party == null
 		quest["choose"].visible = party == null
@@ -245,7 +248,7 @@ func _show_quests() -> void:
 		quest["advice"].text = Widgets.advice(_sim, goal)
 		quest["state"].text = _state(goal, party)
 	_nowhere.visible = left == 0
-	var problem := _sim.embark_problem(_groups())
+	var problem := Exploring.embark_problem(_sim, _groups())
 	_problem.text = problem
 	_problem.visible = problem != "" and not _parties.is_empty()
 	_embark.visible = left > 0
@@ -290,9 +293,9 @@ func _open_people(goal: Expedition.Goal) -> void:
 	if _parties.has(goal):
 		people.assign(_parties[goal])
 	else:
-		for id in _sim.candidates(stand_in):
+		for id in Crews.candidates(_sim, stand_in):
 			if people.size() < stand_in.workers_fewest() and not taken.has(id):
-				if _sim.is_free_for(_sim.settler_by_id(id), stand_in):
+				if Crews.is_free_for(_sim.settler_by_id(id), stand_in):
 					people.append(id)
 	_roster.open(_sim, stand_in, people, taken)
 

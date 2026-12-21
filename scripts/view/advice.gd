@@ -8,7 +8,13 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Water := preload("res://scripts/sim/water.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -23,9 +29,9 @@ const WINTER_NEARS := 9  ## The month from which being without a roof is urgent.
 ## What they have to say, the most pressing first: [who, what].
 static func for_colony(sim: Colony) -> Array[Array]:
 	var said: Array[Array] = []
-	if sim.count_hungry() > 0:
+	if Food.count_hungry(sim) > 0:
 		said.append([Widgets.SOLDIER, "Men are going hungry, sir. Nothing else matters until that's put right."])
-	elif sim.days_of_food() < LITTLE_FOOD:
+	elif Food.days_of_food(sim) < LITTLE_FOOD:
 		said.append([Widgets.SAILOR, "I've seen the bottom of a barrel before, sir, and it comes up quick. Find more food, or make this last."])
 	var water := _water(sim)
 	if water != "":
@@ -43,7 +49,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir. Every damp night spoils a little more. I'd want a roof over them."])
 		elif sim.workers_at(sim.buildings[0].id).is_empty():
 			said.append([Widgets.SAILOR, "You've a good storehouse, and barrels still sitting on the sand. Somebody ought to carry them in."])
-	if sim.housed() < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0:
+	if Housing.housed(sim) < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0:
 		var month: int = Calendar.date(sim.day())["month"]
 		if month >= WINTER_NEARS or month <= 3:
 			said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign, sir. It breaks men. They need walls before anything else you've a mind to build."])
@@ -51,16 +57,16 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SOLDIER, "Sleeping out is no hardship in summer. It won't be summer for ever."])
 	if sim.buildings.any(func(each: Building) -> bool: return each.is_boggy_home()):
 		said.append([Widgets.SOLDIER, "We've got men living on a marsh, sir. No army camps in one twice. Build on firm ground and they'll move there without being told."])
-	if sim.has_been(Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
+	if Exploring.has_been(sim, Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
 		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
-	if not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return sim.has_been(goal) or sim.party_to(goal) != null):
+	if not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.has_been(sim, goal) or Exploring.party_to(sim, goal) != null):
 		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])
 	if sim.seed_bought > 0 and not sim.buildings.any(func(each: Building) -> bool:
 		return each.is_field() and each.crop.soil >= B.GOOD_SOIL
 	):
 		said.append([Widgets.SOLDIER, "My father farmed, sir. He'd look for the biggest oaks, clear them, and plant where they'd stood. Black earth, that's what you want for corn."])
 	for dock in sim.buildings:
-		if dock.done and dock.kind == Defs.FISHING_STAGE and sim.fish_left(dock) < FEW_FISH:
+		if dock.done and dock.kind == Defs.FISHING_STAGE and Fishing.fish_left(sim, dock) < FEW_FISH:
 			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water a good while, and the fish will come back."])
 			break
 	if sim.idle_count() > MANY_IDLE:
@@ -72,13 +78,13 @@ static func for_colony(sim: Colony) -> Array[Array]:
 
 ## Captain Hale has seen what bad water does to an army.
 static func _water(sim: Colony) -> String:
-	var wells := sim.wells()
+	var wells := Water.wells(sim)
 	var far := sim.buildings.any(func(each: Building) -> bool:
-		var well: Building = sim.water_for(each).get("well") if each.job() == Defs.Job.COOK else null
+		var well: Building = Water.water_for(sim, each).get("well") if each.job() == Defs.Job.COOK else null
 		return well != null and WorldMap.distance(each.cell, well.cell) > FAR_WELL
 	)
 	if wells.is_empty():
-		if sim.count_sick() > 0:
+		if Health.count_sick(sim) > 0:
 			return "It's the water, sir. I've seen it empty a camp faster than any enemy. Dig a well, and don't drink from that shore."
 		var month: int = Calendar.date(sim.day())["month"]
 		if month >= 5 and month <= 8:
@@ -86,7 +92,7 @@ static func _water(sim: Colony) -> String:
 		return ""
 	if far:
 		return "The cooks are walking half the day for water. Put a fire near the well, sir, and the men will go where the food is."
-	if sim.count_sick() > 0 and not wells.any(func(well: Building) -> bool: return well.sweet):
+	if Health.count_sick(sim) > 0 and not wells.any(func(well: Building) -> bool: return well.sweet):
 		return "Even the well's turned bad in this heat. Look for low green ground with ferns in it, sir. That's where a spring lies close."
 	return ""
 

@@ -37,7 +37,7 @@
 
 ## Roadmap
 
-1. **Split `colony.gd` by system** (exploring, trade, farming, eating, health, hauling and so on), changing nothing about how the game plays. The same seed must give the same game before and after.
+1. **Split `colony.gd` by system (done).** It was 3,300 lines and is now the state, the clock, the commands and saving, with a file for each system beside it. Ten recorded games of 500 days played out exactly the same before and after.
 2. **The 3D test scene.** Stepped hills, a forest, one building and 100 people walking about, with turning the map and clicking on hills. It answers three questions: does it look right, is it fast enough, and is it pleasant to control? It stands apart from the game and can be thrown away.
 3. **The new ground.** Whole-number heights and a bigger map in the simulation, with what slopes do to walking and building. Then the 3D view replaces the 2D one. Then fog of war.
 4. **Food and tools.** The three states of food, and tools as things that are stored and fetched.

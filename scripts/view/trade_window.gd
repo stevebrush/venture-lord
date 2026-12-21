@@ -9,7 +9,9 @@ signal declined
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 
 const PORTRAIT_SIZE := Vector2(165, 198)
 const WIDTH := 470.0
@@ -166,18 +168,18 @@ func _refresh() -> void:
 	_fill(_seed_row, _seeds, (
 		"%d copper for the next" % next_seed if _seeds < near.seed else "they have no more"
 	), left)
-	_seed_row["more"].disabled = _sim.trade_problem(_seeds + 1, _barrels, _axes, _gift) != ""
+	_seed_row["more"].disabled = Trading.trade_problem(_sim, _seeds + 1, _barrels, _axes, _gift) != ""
 	var next: int = near.quote(day, _seeds, _barrels + 1, 0)["copper"] - bargain["copper"]
 	_fill(_copper_row, _barrels, (
 		"%d copper for the next" % next if _barrels + bargain["food"] < near.food else "they have no more"
 	), left)
-	_copper_row["more"].disabled = _sim.trade_problem(_seeds, _barrels + 1, _axes, _gift) != ""
+	_copper_row["more"].disabled = Trading.trade_problem(_sim, _seeds, _barrels + 1, _axes, _gift) != ""
 	var another: int = near.quote(day, _seeds, _barrels, _axes + 1)["food"] - bargain["food"]
 	var buys := "they have no more"
 	if another > 0:
 		buys = "%s for the next" % Widgets.barrels(another)
-	_fill(_axe_row, _axes, buys, "%d axes free" % (_sim.axes_free() - _axes))
-	_axe_row["more"].disabled = _sim.trade_problem(_seeds, _barrels, _axes + 1, _gift) != ""
+	_fill(_axe_row, _axes, buys, "%d axes free" % (Crews.axes_free(_sim) - _axes))
+	_axe_row["more"].disabled = Trading.trade_problem(_sim, _seeds, _barrels, _axes + 1, _gift) != ""
 	_gift_box.texture = Widgets.icon("box_ticked" if _gift else "box")
 	_gift_button.set_pressed_no_signal(_gift)
 	_gift_button.disabled = not _gift and _sim.copper < paid + B.GIFT
@@ -197,7 +199,7 @@ func _refresh() -> void:
 		_sum.text = "You give %s.\nYou get %s." % [
 			" and ".join(giving), "their thanks" if getting.is_empty() else " and ".join(getting)
 		]
-	_trade.disabled = _sim.trade_problem(_seeds, _barrels, _axes, _gift) != ""
+	_trade.disabled = Trading.trade_problem(_sim, _seeds, _barrels, _axes, _gift) != ""
 
 
 func _fill(row: Dictionary, count: int, price: String, have: String) -> void:

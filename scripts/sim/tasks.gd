@@ -1,0 +1,271 @@
+extends RefCounted
+## What each settler does from one tick to the next: choosing something to do, walking
+## there, and passing the time when there is nothing. The work itself is in the file
+## for that kind of work.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Claims := preload("res://scripts/sim/claims.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const WAITING_REACH := 6.0  ## How far from their site people will stand about.
+
+
+## Has someone in a field move along to another part of it every so often.
+static func end_stint(settler: Settler, length: int) -> void:
+	if settler.wait == 0:
+		settler.wait = length
+	settler.wait -= 1
+	if settler.wait == 0:
+		settler.clear_task()
+
+
+## The sick keep to their own cottage, or to wherever the others are.
+static func _rest(sim: Colony, settler: Settler) -> void:
+	var home := sim.building_by_id(settler.home)
+	var bed := home.cell if home != null else _gathering_place(sim, settler)
+	settler.clear_task()
+	settler.wait = B.RETRY_TICKS * 2
+	if WorldMap.distance(settler.cell(), bed) > 5.0 or _is_crowded(sim, settler):
+		_stroll(sim, settler, bed, 3)
+
+
+static func update(sim: Colony, settler: Settler) -> void:
+	if (sim.tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and Food.can_stop_to_eat(settler):
+		if Food.go_to_eat(sim, settler):
+			return
+	if not settler.path.is_empty():
+		settler.pos = sim.map.walk(settler.pos, settler.path)
+		return
+	if not settler.is_working():
+		_act(sim, settler)
+		return
+	settler.work_owed += Morale.pace(sim, settler)
+	while settler.work_owed >= 100:
+		settler.work_owed -= 100
+		if settler.is_working():
+			_act(sim, settler)
+
+
+## One tick of whatever someone is doing, now that they have got there.
+static func _act(sim: Colony, settler: Settler) -> void:
+	match settler.task:
+		Settler.Task.CHOP:
+			Woodcutting.chop(sim, settler)
+		Settler.Task.HAUL:
+			Hauling.haul(sim, settler)
+		Settler.Task.BUILD:
+			Construction.build(sim, settler)
+		Settler.Task.COOK:
+			Kitchens.cook(sim, settler)
+		Settler.Task.FISH:
+			Fishing.fish(sim, settler)
+		Settler.Task.FARM:
+			Farming.farm(sim, settler)
+		Settler.Task.EAT:
+			Food.eat(sim, settler)
+		Settler.Task.LEAVE:
+			pass  # Waiting for the others.
+		_:
+			_look_for_work(sim, settler)
+
+
+static func _look_for_work(sim: Colony, settler: Settler) -> void:
+	if settler.wait > 0:
+		settler.wait -= 1
+		return
+	if Food.can_stop_to_eat(settler) and Food.go_to_eat(sim, settler):
+		return
+	if settler.site < 0:
+		Exploring.set_out_walking(sim, settler)
+		return
+	if settler.sick > 0:
+		_rest(sim, settler)
+		return
+	var site := sim.building_by_id(settler.site)
+	if site != null and not settler.refuses and _find_work_at(sim, settler, site):
+		return
+	settler.clear_task()
+	if site == null:
+		settler.wait = sim.rng.randi_range(80, 400)
+		_stroll(sim, settler, _gathering_place(sim, settler), 5)
+	else:
+		settler.wait = B.RETRY_TICKS
+		# Those with nothing to do for now wait by their own site.
+		if _is_crowded(sim, settler) or WorldMap.distance(settler.cell(), site.cell) > WAITING_REACH:
+			_stroll(sim, settler, site.cell, 3)
+
+
+static func _is_crowded(sim: Colony, settler: Settler) -> bool:
+	for other in sim.settlers:
+		if other != settler and other.pos == settler.pos:
+			return true
+	return false
+
+
+static func _stroll(sim: Colony, settler: Settler, around: Vector2i, reach: int) -> void:
+	var offset := Vector2i(sim.rng.randi_range(-reach, reach), sim.rng.randi_range(-reach, reach))
+	var spot := around + offset
+	var there := sim.building_at(spot)
+	if there != null and there.is_field() and there.id != settler.site:
+		return  # Nobody stands about in the corn.
+	if sim.map.is_walkable(spot) and sim.map.reachable(settler.cell(), spot):
+		settler.task = Settler.Task.WANDER
+		settler.path = sim.map.find_path(settler.cell(), spot)
+
+
+static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool:
+	var claims := Claims.of(sim)
+	match site.job():
+		Defs.Job.FELL:
+			return Woodcutting.find_camp_work(sim, settler, claims, site)
+		Defs.Job.COOK:
+			return Kitchens.find_kitchen_work(sim, settler, claims, site)
+		Defs.Job.FISH:
+			return Fishing.find_fishing_work(sim, settler, claims, site)
+		Defs.Job.MOVE:
+			return Hauling.find_moving_work(sim, settler, claims, site)
+		Defs.Job.TRADE:
+			return Trading.find_trading_work(sim, settler, claims, site)
+		Defs.Job.FARM:
+			return Farming.find_farm_work(sim, settler, claims, site)
+	match Crews.stage(sim, site):
+		Colony.Stage.WORK:
+			if not sim.weather.stops_building():
+				return start_at(sim, settler, Settler.Task.BUILD, site.id)
+	return Construction.find_timber_for(sim, settler, claims, site)
+
+
+## Sends someone to do a job that is done beside a building.
+static func start_at(sim: Colony, settler: Settler, task: Settler.Task, id: int) -> bool:
+	settler.clear_task()
+	settler.task = task
+	settler.to_id = id
+	return set_off(sim, settler)
+
+
+## Plans the walk for the current part of a task. Drops the task if there is no
+## way there.
+static func set_off(sim: Colony, settler: Settler) -> bool:
+	var here := settler.cell()
+	var goal := settler.target
+	match settler.task:
+		Settler.Task.HAUL:
+			if settler.carrying != B.Good.NONE:
+				goal = _cell_beside_building(sim, settler, settler.to_id)
+			elif settler.from_id != Settler.FROM_GROUND:
+				goal = _cell_beside_building(sim, settler, settler.from_id)
+		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM:
+			var place := sim.building_by_id(settler.to_id)
+			if place.is_field():
+				goal = Farming.cell_in_field(sim, settler, place)
+			else:
+				goal = _cell_beside_building(sim, settler, settler.to_id)
+		Settler.Task.EAT:
+			goal = Food.seat(sim, settler, settler.to_id)
+	if not sim.map.is_walkable(goal) or not sim.map.reachable(here, goal):
+		give_up(sim, settler)
+		return false
+	settler.path = sim.map.find_path(here, goal)
+	if settler.task == Settler.Task.CHOP and not settler.path.is_empty():
+		settler.path.pop_back()  # Stand beside the tree, not under it.
+	return true
+
+
+## Where to stand to use a building. Builders spread out around it.
+static func _cell_beside_building(sim: Colony, settler: Settler, id: int) -> Vector2i:
+	var here := settler.cell()
+	var spots: Array[Vector2i] = []
+	for spot in sim.map.cells_beside(sim.building_by_id(id).rect()):
+		if sim.map.reachable(here, spot):
+			spots.append(spot)
+	if spots.is_empty():
+		return Colony.NOWHERE
+	if settler.task == Settler.Task.BUILD:  # A big crew needs more room than that.
+		var crew := sim.workers_at(id)
+		if crew.size() > spots.size():
+			spots = cells_around(sim, sim.building_by_id(id).rect(), crew.size())
+		return spots[maxi(0, crew.find(settler.id)) % spots.size()]
+	if settler.task != Settler.Task.HAUL:
+		return spots[settler.id % spots.size()]
+	var best := spots[0]
+	for spot in spots:
+		if WorldMap.distance(here, spot) < WorldMap.distance(here, best):
+			best = spot
+	return best
+
+
+static func replan(sim: Colony, settler: Settler) -> void:
+	if settler.is_busy():
+		set_off(sim, settler)
+	else:
+		settler.clear_task()
+
+
+## Drops the task, and puts down whatever was being carried.
+static func give_up(sim: Colony, settler: Settler) -> void:
+	if settler.carrying != B.Good.NONE:
+		if settler.carrying != B.Good.WATER:  # That just runs away.
+			Hauling.add_pile(sim, settler.cell(), settler.carrying, settler.load)
+		settler.carrying = B.Good.NONE
+	settler.clear_task()
+	settler.wait = B.RETRY_TICKS
+
+
+## Where someone idle passes the time: around a storehouse, with as many people at
+## each, or at the landing place until there is one.
+static func _gathering_place(sim: Colony, settler: Settler) -> Vector2i:
+	var counts: Dictionary[int, int] = {}
+	for building in sim.buildings:
+		if building.done and building.kind == Defs.STOREHOUSE:
+			counts[building.id] = 0
+	if counts.is_empty():
+		settler.gathers_at = 0
+		return gathering_cell(sim)
+	for other in sim.settlers:
+		if other.site == 0 and counts.has(other.gathers_at):
+			counts[other.gathers_at] += 1
+	var quietest: int = counts.keys()[0]
+	for id in counts:
+		if counts[id] < counts[quietest]:
+			quietest = id
+	# People only change places to even things out, so they don't mill about.
+	if counts.get(settler.gathers_at, counts[quietest] + 2) > counts[quietest] + 1:
+		settler.gathers_at = quietest
+	var rect := sim.building_by_id(settler.gathers_at).rect()
+	return rect.position + rect.size / 2
+
+
+## A spot by the landing place that is always open ground.
+static func gathering_cell(sim: Colony) -> Vector2i:
+	return sim.map.landing + Vector2i(-1, 0)
+
+
+static func cells_around(sim: Colony, rect: Rect2i, count: int) -> Array[Vector2i]:
+	var queue := sim.map.cells_beside(rect)
+	var seen: Dictionary[Vector2i, bool] = {}
+	for cell in queue:
+		seen[cell] = true
+	var next := 0
+	while queue.size() < count and next < queue.size():
+		for step in WorldMap.ORTHOGONAL:
+			var beside := queue[next] + step
+			if not seen.has(beside) and sim.map.is_walkable(beside):
+				seen[beside] = true
+				queue.append(beside)
+		next += 1
+	return queue

@@ -7,6 +7,7 @@ const Art := preload("res://scripts/view/placeholder_art.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
 const Iso := preload("res://scripts/view/iso.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -101,7 +102,7 @@ func _draw_map() -> void:
 	if _sim == null:
 		return
 	_canvas.draw_texture_rect(_texture, Rect2(Vector2.ZERO, _canvas.size), false)
-	for cell in _sim.map.fish.keys().filter(_sim.knows_fish):
+	for cell in _sim.map.fish.keys().filter(func(spot: Vector2i) -> bool: return Fishing.knows_fish(_sim, spot)):
 		_canvas.draw_circle(_to_canvas(_iso.to_world(cell)), 1.8, FISH)
 	for settler in _sim.settlers:
 		_dot(_iso.to_world(settler.pos), 1.2, PERSON)

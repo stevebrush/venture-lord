@@ -12,6 +12,15 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Water := preload("res://scripts/sim/water.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 
 const PARCHMENT := Color(0.91, 0.85, 0.70)
 const PARCHMENT_DARK := Color(0.81, 0.72, 0.54)
@@ -60,16 +69,16 @@ static var _icons: Dictionary[String, Texture2D] = {}
 ## is short of people.
 static func doing(sim: Colony, site: Building) -> String:
 	var now := _doing(sim, site)
-	var short := sim.people_short(site)
+	var short := Crews.people_short(sim, site)
 	if now == "" or short == 0 or sim.workers_at(site.id).is_empty():
 		return now
 	return "%s, %s short" % [now, people(short)]
 
 
 static func _doing(sim: Colony, site: Building) -> String:
-	if sim.needs_trees(site):
+	if Woodcutting.needs_trees(sim, site):
 		return "needs trees to cut"
-	var stage := sim.stage(site)
+	var stage := Crews.stage(sim, site)
 	if stage == Colony.Stage.DONE:
 		if site.choosing_seed:
 			return "harvested, with its seed for you to decide"
@@ -80,13 +89,13 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if site.emptying:
 			return "empty, and not in use"
 		if site.kind == Defs.WELL:
-			return "the water is %s" % WATERS[sim.well_water(site)]
+			return "the water is %s" % WATERS[Water.well_water(sim, site)]
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
 	if site.emptying:
-		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d barrels to move out" % sim.barrels_inside(site)
+		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d barrels to move out" % Hauling.barrels_inside(site)
 	if site.job() == Defs.Job.MOVE:
 		if sim.workers_at(site.id).is_empty():
-			return "%d barrels to move" % sim.barrels_to_move()
+			return "%d barrels to move" % Hauling.barrels_to_move(sim)
 		return "moving barrels to a storehouse"
 	if site.job() == Defs.Job.FARM:
 		return _farming(sim, site)
@@ -95,9 +104,9 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.COOK:
 		if site.cooked >= B.MOST_MEALS * B.MEAL:
 			return "all the meals it can hold are ready"
-		if sim.lacks_wood(site):
-			return "needs firewood" if sim.has_lumber_camp() else "needs a lumber camp for firewood"
-		if sim.lacks_food(site):
+		if Kitchens.lacks_wood(sim, site):
+			return "needs firewood" if Woodcutting.has_lumber_camp(sim) else "needs a lumber camp for firewood"
+		if Kitchens.lacks_food(sim, site):
 			return "has no provisions to cook"
 		if site.amount(B.Good.WATER) == 0:
 			return "waiting for water"
@@ -110,7 +119,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 				return "%s is here to trade" % sim.neighbors.trader
 		return "waiting for the neighbors"
 	if site.job() == Defs.Job.FISH:
-		return "waiting for more fish" if sim.fish_left(site) * B.MOST_FISH < B.FISH else "fishing"
+		return "waiting for more fish" if Fishing.fish_left(sim, site) * B.MOST_FISH < B.FISH else "fishing"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -135,22 +144,22 @@ static func _farming(sim: Colony, field: Building) -> String:
 				return "needs people to pick the corn"
 			return "picking corn, %s left" % barrels(field.crop.left)
 		Crop.State.NONE:
-			if field.food() > 0 or sim.extra_seed(field) > 0:
+			if field.food() > 0 or Farming.extra_seed(field) > 0:
 				return "carrying in the corn" if not empty else "needs people to carry in the corn"
-			if sim.awaits_choice(field):
+			if Farming.awaits_choice(sim, field):
 				return "harvested, with its seed for you to decide"
 			if is_short_of_seed(sim, field):
 				return "needs seed corn"
-			if sim.lacks_seed(field):
+			if Farming.lacks_seed(sim, field):
 				return "fetching seed corn" if not empty else "needs people to bring the seed"
-			if not sim.can_plant():
+			if not Farming.can_plant(sim):
 				return "waiting until %s" % Calendar.day_text(B.PLANT_FROM)
 	return "needs people to plant it" if empty else "planting"
 
 
 ## Whether a field can't be planted because there isn't enough corn for it.
 static func is_short_of_seed(sim: Colony, field: Building) -> bool:
-	return sim.lacks_seed(field) and sim.seed_to_spare() < 0
+	return Farming.lacks_seed(sim, field) and Farming.seed_to_spare(sim) < 0
 
 
 ## What a kind of building is waiting for: shortly, for its button, and in full.
@@ -173,8 +182,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 ## Whether something is wrong that the player should see to.
 static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
-		sim.needs_people(site) or sim.needs_trees(site) or site.choosing_seed
-		or sim.lacks_wood(site) or sim.lacks_food(site) or is_short_of_seed(sim, site)
+		Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site) or site.choosing_seed
+		or Kitchens.lacks_wood(sim, site) or Kitchens.lacks_food(sim, site) or is_short_of_seed(sim, site)
 	)
 
 
@@ -210,7 +219,7 @@ const SAILOR := "Ned Pascoe, ship's master"
 ## wants, and never put a number on it.
 static func advice(sim: Colony, goal: Expedition.Goal) -> String:
 	if Expedition.is_shore(goal):
-		if sim.has_been(goal):
+		if Exploring.has_been(sim, goal):
 			return says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager.")
 		return says(SAILOR, "A shore like that has fish off it, if you know where to look. But it's a long stretch, sir. A few men will see the near end and no more. Send plenty of eyes.")
 	match regard(sim.neighbors.regard):
@@ -240,9 +249,9 @@ static func soil(percent: int) -> String:
 
 ## How good the shore's water is, and whether that is about to change.
 static func shore(sim: Colony) -> String:
-	var change := sim.shore_water_change()
+	var change := Water.shore_water_change(sim)
 	var ahead := "" if change == 0 else (", and getting worse" if change > 0 else ", but getting better")
-	return "the water is %s%s" % [WATERS[sim.shore_water()], ahead]
+	return "the water is %s%s" % [WATERS[Water.shore_water(sim)], ahead]
 
 
 ## When the next ship is expected, as "between mid-December and late February".
@@ -314,7 +323,7 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		Settler.Task.FISH:
 			return "fishing"
 		Settler.Task.FARM:
-			return "%s, %s" % [sim.farm_work(site), place]
+			return "%s, %s" % [Farming.farm_work(site), place]
 	return "waiting, %s" % place
 
 
@@ -384,14 +393,14 @@ static func mood(morale: int) -> String:
 ## what they are glad of.
 static func thoughts(sim: Colony, settler: Settler) -> Array[String]:
 	var lines := complaints(sim, settler)
-	for pleasure in sim.pleasures(settler):
+	for pleasure in Morale.pleasures(sim, settler):
 		lines.append(PLEASURES[pleasure])
 	return lines
 
 
 ## Everything someone minds enough to complain of, the worst first.
 static func complaints(sim: Colony, settler: Settler) -> Array[String]:
-	var found := sim.complaints(settler)
+	var found := Morale.complaints(sim, settler)
 	var order := found.keys().filter(func(each: B.Complaint) -> bool: return -found[each] >= B.SPEAKS_UP)
 	order.sort_custom(func(a: B.Complaint, b: B.Complaint) -> bool: return found[a] < found[b])
 	var lines: Array[String] = []
@@ -406,7 +415,7 @@ static func all_complaints(sim: Colony) -> Array[Array]:
 	var counts: Dictionary[String, int] = {}
 	var costs: Dictionary[String, int] = {}
 	for settler in sim.settlers:
-		var found := sim.complaints(settler)
+		var found := Morale.complaints(sim, settler)
 		for complaint in found:
 			if -found[complaint] < B.SPEAKS_UP:
 				continue
@@ -424,7 +433,7 @@ static func all_complaints(sim: Colony) -> Array[Array]:
 static func all_pleasures(sim: Colony) -> Array[Array]:
 	var counts: Dictionary[String, int] = {}
 	for settler in sim.settlers:
-		for pleasure in sim.pleasures(settler):
+		for pleasure in Morale.pleasures(sim, settler):
 			counts[PLEASURES[pleasure]] = counts.get(PLEASURES[pleasure], 0) + 1
 	var list: Array[Array] = []
 	for line in counts:
