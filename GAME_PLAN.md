@@ -9,6 +9,7 @@
 - **Refactor, don't restart.** The simulation is kept and changed a system at a time. The tests pass after every step.
 - **3D with a fixed, angled camera** instead of 2D sprites, so that it still looks isometric. It makes elevation, turning the map, animation and fog easier. The 3D test scene (step 2 below) bore this out on looks, speed and clicking.
 - **The player still writes a report to England.** The design has London evaluate the governor. The report feeds that evaluation: when a ship comes, the player chooses what to tell, what to hide and what to ask for, and the Governor's Evaluation answers it. See "The Report to England" below.
+- **The Mobile renderer,** not Compatibility, which was about 15 times slower at animating people. The price is that the game can't run in a web browser.
 - **Lumber camps stay.** The design doesn't say how woodcutting is organized. A camp is where woodcutters are sent and where logs are stacked.
 - **Ships come within a window, not on a date.** Waiting for one is part of the tension.
 - **Rations are on or off for now,** as in the design. The prototype's three levels go when the desk's rules are built.
@@ -52,15 +53,16 @@ Steps can be played as they land. A balance runner in `tools/`, which plays many
 ## What the 3D test showed
 
 - **It looks right.** Seen from a fixed angle, with a low sun and plain shapes made by code, it already has the feel the design is after.
-- **It is fast enough, but not with the renderer the game uses now.** Measured on an M2 Pro at 3456×1924 with 100 animated people and 3,771 trees:
+- **It is fast enough, but not with the renderer the game used then.** Measured on an M2 Pro at 3456×1924 with 100 animated people and 3,771 trees:
 
   | Renderer | A frame, at the usual zoom |
   |---|---|
-  | Compatibility (now) | 64 ms, 55 of them for the people's skeletons |
-  | Mobile | 4 ms, and 11 zoomed right out |
+  | Compatibility (then) | 64 ms, 55 of them for the people's skeletons |
+  | Mobile (now) | 4 ms, and 11 zoomed right out |
   | Forward+ | about 10 ms |
 
   Compatibility is the only one that can run in a web browser, and it runs on older machines.
+- **500 people are fine, and 1,000 are too many for now.** Drawing takes about 9 ms a frame with 500 and 20 with 1,000, and the sim 2.2 and 5.7 ms a tick. If it is ever needed: animate people less when they are far off, and work out who is fetching what once a tick, not once for each person who looks for work (`claims.gd`). Measure 500 again after every big step.
 - **Clicking on hills works.** Of 10,600 tiles tried from all four sides, every one that could be seen was found.
 - **Slopes can't be much steeper.** The camera looks down at 30°. Ground that falls away from it at that angle is only a line on the screen, and can't be clicked until the map is turned. One step of height is 0.4 of a tile, which is about the most that works.
 - **Woods hide things.** A building among trees is hard to see from any side. Trees in front of a building, or of whatever is being placed, will need to fade.
@@ -279,7 +281,7 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 3. **(Done.)** The desk, the tabs in Explore, and saving. There is one saved game, and an autosave at the start of each month. The orders have no dates, and nothing hangs on them, until there is a ship. Rumors have nothing in them yet, so that tab is only Reports.
 
 ## Technical Direction
-- **Engine:** Godot 4.8, GDScript, GL Compatibility renderer. Chosen for agent-friendliness: text scene files, headless CLI for tests, and shared conventions with other Godot projects.
+- **Engine:** Godot 4.8, GDScript, Mobile renderer. Chosen for agent-friendliness: text scene files, headless CLI for tests, and shared conventions with other Godot projects.
 - **View:** 3D, with a fixed, angled orthographic `Camera3D` that pans, zooms in steps and turns by quarter turns. Until step 3 of the roadmap, the game still draws 2D isometric tiles.
 - **Simulation separate from presentation:** the colony sim is plain, deterministic, seeded data advanced by fixed ticks and changed only by player commands. Scenes only read it and draw it. This allows headless tests, automated balance runs across many seeds, and simple save/load.
 - **Square logical grid** in the sim, with a whole-number height for each cell. Only the view turns cells into places in the 3D world. Pathfinding with `AStarGrid2D`, if it can be made to respect slopes and cliffs, and otherwise `AStar2D`.

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks the 3D test scene. Opens a window, since it has to draw.
 ##
-##   Godot --path . --rendering-method mobile --script res://prototypes/view_3d/check.gd -- --do=shots,controls,clicks,speed,costs --out=/tmp/shots
+##   Godot --path . --script res://prototypes/view_3d/check.gd -- --do=shots,controls,clicks,speed,costs --out=/tmp/shots
 
 const Eye := preload("eye.gd")
 const Main := preload("main.gd")

@@ -3,7 +3,7 @@ extends Node3D
 ## it pleasant to control? Runs the real sim on a real map, with hills laid over it
 ## that the sim knows nothing about. Not part of the game.
 ##
-##   Godot --path . --rendering-method mobile res://prototypes/view_3d/view_3d.tscn -- --seed=1
+##   Godot --path . res://prototypes/view_3d/view_3d.tscn -- --seed=1
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")

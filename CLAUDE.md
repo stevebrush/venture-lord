@@ -14,7 +14,7 @@ Milestone 1, step 1 is built (a wild map, the calendar, woodcutting, lumber camp
 
 ## Engine
 
-- **Godot 4.8**, **GL Compatibility** renderer (keeps hardware requirements low and web export possible; it draws 3D too).
+- **Godot 4.8**, **Mobile** renderer (which is for desktops too). Compatibility was about 15 times slower at animating people, so the game can't be exported to the web.
 - **Godot 4 APIs only. Never write Godot 3 code.** Use `CharacterBody2D` not `KinematicBody2D`, `TileMapLayer` not the deprecated `TileMap`, `@export`/`@onready` annotations, `await` not `yield`, `signal.connect(callable)`, `super()`, `deg_to_rad`.
 - **GDScript**, statically typed (`var x := ...`, typed params and returns). Indent with **tabs**.
 - Load scripts with `preload()` constants rather than `class_name`, so headless runs work without an editor import.
@@ -28,8 +28,8 @@ Milestone 1, step 1 is built (a wild map, the calendar, woodcutting, lumber camp
 - Run all tests: `for t in tests/test_*.gd; do [ $t = tests/test_case.gd ] || /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://$t || echo "FAILED $t"; done`
 - Check that scripts parse: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --quit` and read stderr for errors.
 - Take screenshots: `/Applications/Godot.app/Contents/MacOS/Godot --path . --script res://tools/screenshot.gd -- --seed=1 --out=/tmp/shots --days=0,6,20 --zoom=0` (plays a simple opening; opens a window)
-- Run the 3D test scene: `/Applications/Godot.app/Contents/MacOS/Godot --path . --rendering-method mobile res://prototypes/view_3d/view_3d.tscn` (add `-- --seed=2` for another map)
-- Check the 3D test scene: `/Applications/Godot.app/Contents/MacOS/Godot --path . --rendering-method mobile --script res://prototypes/view_3d/check.gd -- --do=shots,controls,clicks,speed --out=/tmp/shots`
+- Run the 3D test scene: `/Applications/Godot.app/Contents/MacOS/Godot --path . res://prototypes/view_3d/view_3d.tscn` (add `-- --seed=2` for another map)
+- Check the 3D test scene: `/Applications/Godot.app/Contents/MacOS/Godot --path . --script res://prototypes/view_3d/check.gd -- --do=shots,controls,clicks,speed --out=/tmp/shots`
 - After adding a script, run with `--headless --import` once so Godot writes its `.uid` file. Commit those files.
 
 Always run the tests after changing simulation logic. After changing how something looks, take screenshots and look at them.
