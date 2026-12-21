@@ -16,7 +16,7 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
-const OverlayView := preload("res://scripts/view/overlay_view.gd")
+const Outline := preload("res://scripts/view/map/outline.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -42,7 +42,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	var panel := _main._hud.dev
 	check(not panel.visible, "the dev panel is open from the start")
@@ -63,7 +63,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 	check_eq(sim.total_stored(B.Good.FOOD), B.START_FOOD, "food after taking it away")
 
 	# Finish a camp, then start a storehouse and rain on it.
-	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(12, 0))
+	_look(sim.map.landing - Vector2i(12, 0))
 	await _frames(2)
 	var kinds := {Defs.LUMBER_CAMP: "Lumber camp", Defs.STOREHOUSE: "Storehouse"}
 	for kind: String in kinds:
@@ -131,7 +131,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	var rows := _main._hud.build.rows
 	await _click(_button("Build"))
@@ -166,9 +166,9 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 50})
 
 	# Nothing is known of any fish. Explorers find them.
-	var objects := _main._objects
-	check(objects._ripples.values().all(func(each: Sprite2D) -> bool: return not each.visible), "fish are shown before they are found")
-	await _key(KEY_E)
+	var shoals := _main._map.sea.shoals
+	check(shoals.values().all(func(each: Node3D) -> bool: return not each.visible), "fish are shown before they are found")
+	await _key(KEY_X)
 	var explore := _main._hud.explore
 	check(explore.visible, "the key didn't open the window")
 	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
@@ -235,11 +235,11 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _pick(Defs.STOREHOUSE)
 	check(report.visible and _main._tool == Hud.Tool.LOOK, "something worked behind the report")
 	await _click(_button("Very good"))
-	check(not report.visible and not _main._camera.locked, "the report stayed open")
+	check(not report.visible and not _main._map.eye.locked, "the report stayed open")
 	await _click(_button("Build"))
 	await _frames(2)
 	check(not rows[Defs.FISHING_STAGE]["button"].disabled, "fishing stages are still locked")
-	check(objects._ripples.values().any(func(each: Sprite2D) -> bool: return each.visible), "the fish aren't shown")
+	check(shoals.values().any(func(each: Node3D) -> bool: return each.visible), "the fish aren't shown")
 	check(rows[Defs.TRADING_POST]["button"].disabled, "the trading post opened up too soon")
 
 	# The smoke takes another party.
@@ -280,7 +280,7 @@ func test_outlines_show_where_food_would_spoil() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	_stock_up(sim)
 	var dry := Vector2i(-1, -1)
@@ -293,14 +293,14 @@ func test_outlines_show_where_food_would_spoil() -> void:
 				dry = cell
 	check(dry.x >= 0 and damp.x >= 0, "no spots to test with")
 	for spot: Vector2i in [dry, damp]:
-		var expected := OverlayView.POOR if spot == damp else OverlayView.GOOD
-		_main._camera.position = _main._iso.to_world(spot)
+		var expected := Outline.POOR if spot == damp else Outline.GOOD
+		_look(spot)
 		await _frames(2)
 		await _pick(Defs.STOREHOUSE)
 		check_eq(_main._color_for(Construction.plan_building(sim, Defs.STOREHOUSE, spot)), expected, "outline while placing")
 		_main._start_plan(Defs.STOREHOUSE, spot)
 		await _frames(2)
-		check_eq(_main._selection._color, expected, "outline of the plan at %s" % spot)
+		check_eq(_main._map.selection.color, expected, "outline of the plan at %s" % spot)
 		check_eq(_main._hud.window._drawback.visible, spot == damp, "the warning about marsh")
 		check(not _button_named("Start building").disabled, "it can't be started with everything chosen")
 		await _click(_button("Cancel"))
@@ -313,7 +313,7 @@ func test_wells_and_the_sick() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	var hud := _main._hud
 	var ordinary := Vector2i(-1, -1)
@@ -324,18 +324,17 @@ func test_wells_and_the_sick() -> void:
 				hollow = cell
 			else:
 				ordinary = cell
-	check_eq(_main._objects._ferns.size(), sim.map.hollows.size(), "ferns in the hollows")
 
 	# Yellow on ordinary ground and green in a hollow, with the reason.
 	for spot: Vector2i in [ordinary, hollow]:
-		var expected := OverlayView.POOR if spot == ordinary else OverlayView.GOOD
-		_main._camera.position = _main._iso.to_world(spot)
+		var expected := Outline.POOR if spot == ordinary else Outline.GOOD
+		_look(spot)
 		await _frames(2)
 		await _pick(Defs.WELL)
 		check_eq(_main._color_for(Construction.plan_building(sim, Defs.WELL, spot)), expected, "outline while placing")
 		_main._start_plan(Defs.WELL, spot)
 		await _frames(2)
-		check_eq(_main._selection._color, expected, "outline of a well at %s" % spot)
+		check_eq(_main._map.selection.color, expected, "outline of a well at %s" % spot)
 		check_eq(hud.window._drawback.visible, spot == ordinary, "the warning about July")
 		if spot == ordinary:
 			await _click(_button("Cancel"))
@@ -353,7 +352,7 @@ func test_wells_and_the_sick() -> void:
 	var began := sim.tick_count
 	for wanted: Array in [[0, "poor, and getting worse"], [31, "foul, and getting worse"], [61, "barely fit to drink"], [92, "barely fit to drink, but getting better"], [184, "poor"]]:
 		sim.tick_count = wanted[0] * B.TICKS_PER_DAY
-		check_eq(_main._describe(sea), "Shallows: the water is %s" % wanted[1], "the sea on day %d" % wanted[0])
+		check_eq(_main._describe(sea, _on_screen(sea)), "Shallows: the water is %s" % wanted[1], "the sea on day %d" % wanted[0])
 		check_eq(Widgets.site_line(sim, well), "Well: the water is sweet", "the well on day %d" % wanted[0])
 	well.sweet = false
 	sim.tick_count = 61 * B.TICKS_PER_DAY
@@ -383,7 +382,7 @@ func test_taking_buildings_down() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	_stock_up(sim)
 	sim.apply_command({"type": "dev_needs", "on": false})
@@ -430,7 +429,7 @@ func test_taking_buildings_down() -> void:
 	await _frames(3)
 	check(sim.building_by_id(store.id) == null, "the storehouse is still there")
 	check(not window.visible and _main._selected == 0, "its window is still open")
-	check(not _main._objects._buildings.has(store.id), "it is still drawn")
+	check(not _main._map.buildings.drawn.has(store.id), "it is still drawn")
 	_main.queue_free()
 	await _frames(2)
 
@@ -440,7 +439,7 @@ func test_trading_with_the_neighbors() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	_stock_up(sim)
 	var bar := _main._hud._tools
@@ -450,13 +449,13 @@ func test_trading_with_the_neighbors() -> void:
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	var post: Building = sim.buildings.back()
 	check(not _main._hud.trade.visible, "the trade window is open with nobody here")
-	check(not _main._objects._visitors[0].visible, "visitors are drawn before they come")
+	check(not _main._map.people.visitors[0].root.visible, "visitors are drawn before they come")
 	sim.apply_command({"type": "dev_visit"})
 	await _frames(2)
-	check(_main._objects._visitors[0].visible, "nobody can be seen coming")
+	check(_main._map.people.visitors[0].root.visible, "nobody can be seen coming")
 
 	# Keep the post in view below the window, to see that it can't be clicked.
-	_main._camera.position = _main._iso.to_world(post.cell) - Vector2(0, 200)
+	_look(post.cell - Vector2i(4, 4))
 
 	# Skipping ahead stops for them, and so does everything else.
 	_main.skip_days(30)
@@ -468,7 +467,7 @@ func test_trading_with_the_neighbors() -> void:
 	_main.set_speed(8)
 	await _frames(40)
 	check_eq(sim.tick_count, ticks, "time passed while trading")
-	var view := _main._camera.position
+	var view := _main._map.eye.focus
 	await _pick(Defs.STOREHOUSE)
 	check_eq(_main._tool, Hud.Tool.LOOK, "a button behind the window worked")
 	var behind := _on_screen(post.cell + Vector2i(1, 1))
@@ -479,7 +478,7 @@ func test_trading_with_the_neighbors() -> void:
 		await _key(key)
 	check(window.visible, "a key closed the window")
 	check(_main._speed == 8 and not _main._hud.people.visible, "a key worked behind the window")
-	check_eq(_main._camera.position, view, "the map moved behind the window")
+	check_eq(_main._map.eye.focus, view, "the map moved behind the window")
 
 	# Choose, see what it comes to, and agree.
 	check(_button_named("Trade").disabled, "nothing can be traded")
@@ -496,7 +495,7 @@ func test_trading_with_the_neighbors() -> void:
 	check_eq(sim.copper, B.START_COPPER - price - B.GIFT, "copper after trading")
 	check_eq(post.amount(B.Good.FOOD), 1, "food after trading")
 	check_eq(sim.neighbors.visit, 3, "the visitors should be going home")
-	check(not _main._camera.locked, "the map is still stuck")
+	check(not _main._map.eye.locked, "the map is still stuck")
 
 	# Turning them away closes it too.
 	for i in 6000:
@@ -520,7 +519,7 @@ func test_growing_corn() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	_stock_up(sim)
 	sim.apply_command({"type": "dev_needs", "on": false})
@@ -533,12 +532,12 @@ func test_growing_corn() -> void:
 	check(not window._drawback.text.contains("year"), "a warning in May: %s" % window._drawback.text)
 	var is_good: bool = _main._plan.building.crop.soil >= B.GOOD_SOIL
 	check_eq(window._drawback.visible, not is_good, "the warning about the soil")
-	check_eq(_main._selection._color, OverlayView.GOOD if is_good else OverlayView.POOR, "the outline in May")
+	check_eq(_main._map.selection.color, Outline.GOOD if is_good else Outline.POOR, "the outline in May")
 	var rich := Vector2i(-1, -1)
 	for cell: Vector2i in sim.map.dark:
 		if Construction.placement_problem(sim, Defs.FIELD, cell) == "" and Construction.plan_building(sim, Defs.FIELD, cell).crop.soil >= B.GOOD_SOIL:
 			rich = cell
-	check_eq(_main._color_for(Construction.plan_building(sim, Defs.FIELD, rich)), OverlayView.GOOD, "the outline on dark earth")
+	check_eq(_main._color_for(Construction.plan_building(sim, Defs.FIELD, rich)), Outline.GOOD, "the outline on dark earth")
 	await _click(_button("Start digging"))
 	var field: Building = sim.buildings.back()
 	check_eq(field.kind, Defs.FIELD, "what was started")
@@ -548,13 +547,13 @@ func test_growing_corn() -> void:
 	_main.skip_days(16)
 	await _frames(2)
 	check_eq(field.crop.state, Crop.State.GROWING, "the field after 16 days")
-	check_eq(_main._objects._corn[field.id].size(), 16, "tiles of corn")
-	var young: Texture2D = _main._objects._corn[field.id][5].texture
+	check_eq(_main._map.buildings.drawn[field.id].corn.size(), 16, "tiles of corn")
+	var young: Mesh = _main._map.buildings.drawn[field.id].corn[5].mesh
 	_main.skip_days(30)
 	_main.skip_days(30)
 	await _frames(2)
-	check(_main._objects._corn[field.id][5].texture != young, "the corn doesn't look any older")
-	_main._camera.position = _main._iso.to_world(field.cell) + Vector2(150, 60)
+	check(_main._map.buildings.drawn[field.id].corn[5].mesh != young, "the corn doesn't look any older")
+	_look(field.cell + Vector2i(3, 0))
 	await _frames(2)
 	await _click(_on_screen(field.cell + Vector2i(2, 2)))
 	check_eq(_main._selected, field.id, "what clicking the corn opened")
@@ -573,7 +572,7 @@ func test_growing_corn() -> void:
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed kept for next year")
 
 	# An icon hangs over it until the player says what to do about seed.
-	check(_main._objects._seed_badges.has(field.id), "no icon over the field")
+	check(_main._map.signs.has("seed %d" % field.id), "no icon over the field")
 	check_eq(_main._hud._people_button.text, "People (1)", "the People button")
 	check(_shows_button("Replant") and _shows_button("Replant and keep seed"), "the window offers no choice")
 	check(window.size.x < 560 and root.get_visible_rect().encloses(window.get_global_rect()), "the window doesn't fit")
@@ -581,7 +580,7 @@ func test_growing_corn() -> void:
 	await _click(_button("Replant and keep seed"))
 	await _frames(2)
 	check_eq(Farming.seed_to_spare(sim), spare + 1, "seed to spare after keeping some")
-	check(not _main._objects._seed_badges.has(field.id), "the icon is still there")
+	check(not _main._map.signs.has("seed %d" % field.id), "the icon is still there")
 	check(not _shows_button("Replant"), "it still asks")
 	check(window._status.text.begins_with("Seeded"), "the window says '%s'" % window._status.text)
 	await _key(KEY_ESCAPE)
@@ -589,24 +588,25 @@ func test_growing_corn() -> void:
 	# It is too late in the year for another, but it can be dug for next spring.
 	await _plan_at(Defs.FIELD)
 	check(window._drawback.text.contains("1 April"), "the warning says '%s'" % window._drawback.text)
-	check_eq(_main._selection._color, OverlayView.POOR, "the outline of a field that won't grow this year")
+	check_eq(_main._map.selection.color, Outline.POOR, "the outline of a field that won't grow this year")
 	await _click(_button("Cancel"))
 
 	# Scrolling a list to its end leaves the map behind it alone.
 	_main.toggle_people()
 	await _frames(3)
 	var list := _main._hud.people.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer
-	var zoom := _main._camera.zoom
+	var zoom := _main._map.eye.size
 	for i in 80:
 		await _wheel(_middle(list), MOUSE_BUTTON_WHEEL_DOWN)
 	check(list.scroll_vertical > 500, "the list didn't scroll")
 	for i in 80:
 		await _wheel(_middle(list), MOUSE_BUTTON_WHEEL_UP)
 	check_eq(list.scroll_vertical, 0, "where the list is")
-	check_eq(_main._camera.zoom, zoom, "the map moved behind the list")
+	check_eq(_main._map.eye.size, zoom, "the map moved behind the list")
 	_main.toggle_people()
 	await _wheel(_on_screen(_open_ground()), MOUSE_BUTTON_WHEEL_UP)
-	check(_main._camera.zoom != zoom, "the wheel doesn't work over the map")
+	await create_timer(0.3).timeout
+	check(_main._map.eye.size != zoom, "the wheel doesn't work over the map")
 	_main.queue_free()
 	await _frames(2)
 
@@ -616,17 +616,18 @@ func test_fishing_spots() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	_stock_up(sim)
-	var objects := _main._objects
-	check_eq(objects._ripples.size(), sim.map.fish.size(), "spots with ripples")
+	check_eq(_main._map.sea.shoals.size(), sim.map.fish.size(), "spots with ripples")
 	var spot: Vector2i = sim.map.fish.keys()[0]
-	_main._camera.position = _main._iso.to_world(spot - Vector2i(5, 0))
+	_look(spot - Vector2i(5, 0))
 	await _frames(2)
-	check(not objects._fish_signs[spot].visible, "signs over the fish while looking about")
+	var fish_sign := "fish %d %d" % [spot.x, spot.y]
+	check(not _main._map.signs.has(fish_sign), "signs over the fish while looking about")
 	await _pick(Defs.FISHING_STAGE)
-	check(objects._fish_signs[spot].visible, "no signs over the fish while placing a stage")
+	await _frames(2)
+	check(_main._map.signs.has(fish_sign), "no signs over the fish while placing a stage")
 
 	# Clicking the beach away from any fish only explains why not.
 	var away := spot
@@ -640,7 +641,7 @@ func test_fishing_spots() -> void:
 			dock_at = cell
 	await _click(_on_screen(dock_at + Vector2i(1, 1)))
 	check(_main._plan != null, "no stage was planned beside the fish")
-	check(not objects._fish_signs[spot].visible, "the signs are still up")
+	check(not _main._map.signs.has(fish_sign), "the signs are still up")
 	await _click(_button("Start building"))
 	var dock: Building = sim.buildings.back()
 	_main.open_building(dock.id)
@@ -662,10 +663,10 @@ func test_rations_and_the_people_window() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	var people := _main._hud.people
-	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(8, 0))
+	_look(sim.map.landing - Vector2i(8, 0))
 	await _frames(2)
 	var desk := _main._hud.desk
 	await _click(_button("Desk"))
@@ -716,9 +717,10 @@ func test_rations_and_the_people_window() -> void:
 	check_eq(people._rows.size(), 4, "people working")
 	var row: Button = people._list.get_child(1)
 	await _click(row.get_global_rect().get_center())
-	var found := _main._objects.pointed_at
+	var found := _main._map.pointed_at
 	check_eq(sim.settler_by_id(found).site, fire.id, "who was pointed out")
-	var at: Vector2 = root.canvas_transform * _main._iso.to_world(sim.settler_by_id(found).pos)
+	await _frames(2)
+	var at := _main._map.screen_at(sim.settler_by_id(found).pos)
 	check(at.x > people.get_global_rect().end.x, "they aren't beside the window")
 	check(root.get_visible_rect().has_point(at), "they are off the screen")
 
@@ -779,11 +781,11 @@ func test_rations_and_the_people_window() -> void:
 	_main.skip_days(14)
 	await _click(_button("Died"))
 	check_eq(people._list.get_child_count(), 100, "people who died")
-	check_eq(_main._objects._settlers.size(), 0, "people still drawn")
+	check_eq(_main._map.people.count(), 0, "people still drawn")
 	check(_main._hud._ending.visible, "the game didn't say the colony is lost")
 	await _key(KEY_P)
 	check(not people.visible, "P didn't close the people window")
-	check_eq(_main._objects.pointed_at, -1, "someone is still pointed out")
+	check_eq(_main._map.pointed_at, -1, "someone is still pointed out")
 	_main.queue_free()
 	await _frames(2)
 
@@ -793,11 +795,11 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	_stock_up(sim)
 	var beach := sim.buildings[0]
-	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(3, 0))
+	_look(sim.map.landing - Vector2i(3, 0))
 	await _frames(2)
 	await _click(_on_screen(beach.cell + Vector2i(1, 1)))
 	check_eq(_main._selected, beach.id, "shown after clicking the landing place")
@@ -812,12 +814,12 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(3)
 	check(_main._hud._news_text.text.contains("180 barrels are still"), "said '%s'" % _main._hud._news_text.text)
-	check(_main._objects._badges.has(beach.id), "no sign over the landing place")
+	check(_main._map.signs.has("people %d" % beach.id), "no sign over the landing place")
 	await _click(_button("Move to storehouse"))
 	await _click(_button("Use 10 people"))
 	check_eq(sim.workers_at(beach.id).size(), 10, "people moving barrels")
 	await _frames(2)
-	check(not _main._objects._badges.has(beach.id), "the sign is still up")
+	check(not _main._map.signs.has("people %d" % beach.id), "the sign is still up")
 	_main.skip_days(6)
 	await _frames(2)
 	check_eq(beach.amount(B.Good.FOOD), 0, "barrels left at the landing place")
@@ -855,7 +857,7 @@ func test_stores_and_jobs() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	var hud := _main._hud
 	var screen := root.get_visible_rect()
@@ -893,11 +895,11 @@ func test_stores_and_jobs() -> void:
 	await _click(_button("Buildings"))
 	await _frames(2)
 	check_eq(hud.stores.buildings.size(), sim.buildings.size(), "buildings listed")
-	_main._camera.position = Vector2.ZERO
+	_look(Vector2i(20, 20))
 	await _click(_middle(hud.stores.buildings[fire.id]["button"]))
 	await _frames(2)
 	check_eq(_main._selected, fire.id, "what clicking a building opened")
-	check(_main._camera.position.distance_to(_main._iso.to_world(fire.cell)) < 1.0, "it didn't go to the building")
+	check(_main._map.screen_at(fire.cell).distance_to(root.get_visible_rect().size / 2.0) < 3.0, "it didn't go to the building")
 	check(hud.window.visible and not hud.window.get_global_rect().intersects(hud.stores.get_global_rect()), "its window covers the list")
 
 	# People now opens on the job that needs someone.
@@ -917,7 +919,7 @@ func test_the_desk_and_the_neighbors() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	var desk := _main._hud.desk
 	var explore := _main._hud.explore
@@ -991,19 +993,19 @@ func test_a_ship_comes_in() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	var hud := _main._hud
 	var screen := root.get_visible_rect()
 	await _key(KEY_O)
 	await _frames(2)
 	check(hud.desk._ship.text.contains("expected between"), "the desk says '%s'" % hud.desk._ship.text)
-	check(not _main._objects._ship.visible, "a ship is there from the start")
+	check(not _main._map.sea.ship.visible, "a ship is there from the start")
 	_main.set_speed(1)
 	sim.apply_command({"type": "dev_ship"})
 	sim.tick()
 	await _frames(3)
-	check(_main._objects._ship.visible, "the ship isn't drawn")
+	check(_main._map.sea.ship.visible, "the ship isn't drawn")
 	check(hud._news_text.text.contains("A sail!"), "the news is '%s'" % hud._news_text.text)
 
 	# Everything stops for it, until its news has been read.
@@ -1017,11 +1019,11 @@ func test_a_ship_comes_in() -> void:
 	await _key(KEY_ESCAPE)
 	check(hud.ship.visible and not hud.menu.visible, "Escape closed it")
 	await _click(_button("Very good"))
-	check(not hud.ship.visible and not _main._camera.locked, "the window stayed open")
+	check(not hud.ship.visible and not _main._map.eye.locked, "the window stayed open")
 	_main.set_speed(0)
 	await _frames(3)
 	check(not hud.ship.visible, "it was told twice")
-	check_eq(_main._objects._settlers.size(), 120, "people drawn")
+	check_eq(_main._map.people.count(), 120, "people drawn")
 	check(hud.desk._ship.text.contains("It sails in"), "the desk says '%s'" % hud.desk._ship.text)
 	check_eq(hud.desk._orders.get_child_count(), 4, "new orders on the desk")
 	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
@@ -1075,7 +1077,7 @@ func test_saving_and_loading() -> void:
 	check(_main.sim != sim, "the old game is still running")
 	check(_main.sim.to_json() == kept, "the loaded game isn't the one that was saved")
 	check(not _main._hud.report.visible and not _main._hud._news.visible, "old news is told again")
-	check_eq(_main._objects._settlers.size(), 100, "people drawn after loading")
+	check_eq(_main._map.people.count(), 100, "people drawn after loading")
 	_main.skip_days(2)
 	await _frames(2)
 	check_eq(_main.sim.day(), 5, "the day after going on")
@@ -1123,7 +1125,7 @@ func _swapped() -> void:
 	for child in root.get_children():
 		if child is Main and not child.is_queued_for_deletion():
 			_main = child
-	_main._camera.set_process(false)
+	_hold_still()
 
 
 func test_the_overview_map() -> void:
@@ -1131,17 +1133,27 @@ func test_the_overview_map() -> void:
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_main._camera.set_process(false)
+	_hold_still()
 	var overview := _main._hud.overview
 	var canvas := overview._canvas
 	check(root.get_visible_rect().encloses(overview.get_global_rect()), "the overview runs off the screen")
 	for cell: Vector2i in [_main.sim.map.landing, Vector2i(20, 60), Vector2i(50, 12)]:
-		var world := _main._iso.to_world(cell)
-		await _click(canvas.get_global_rect().position + overview._to_canvas(world))
+		await _click(canvas.get_global_rect().position + overview._to_canvas(cell))
 		await _frames(2)
-		var gap := _main._camera.position.distance_to(world)
-		check(gap < 64.0, "clicking %s looked %.0f away from it" % [cell, gap])
-		check(overview._view.has_point(world), "the frame on the overview doesn't cover %s" % cell)
+		var gap := _main._map.eye.at_sea_level().distance_to(cell)
+		check(gap < 8.0, "clicking %s looked %.0f away from it" % [cell, gap])
+		check(overview._view.has_point(overview._to_canvas(cell)), "the frame on the overview doesn't cover %s" % cell)
+	# It turns with the view, and the buttons on it turn both.
+	var before: Vector2 = overview._to_canvas(Vector2i(20, 60))
+	await _click(_button("↺"))
+	await create_timer(0.6).timeout
+	check(overview._to_canvas(Vector2i(20, 60)).distance_to(before) > 20.0, "the overview didn't turn")
+	await _click(canvas.get_global_rect().position + overview._to_canvas(Vector2i(50, 60)))
+	await _frames(2)
+	check(_main._map.eye.at_sea_level().distance_to(Vector2(50, 60)) < 8.0, "clicking it when turned looks somewhere else")
+	await _key(KEY_Q)
+	await create_timer(0.6).timeout
+	check(overview._to_canvas(Vector2i(20, 60)).distance_to(before) < 1.0, "the key didn't turn it back")
 	# Felled trees disappear from it.
 	var tree: Vector2i = _main.sim.map.trees.keys()[0]
 	var count := overview._drawn_trees.size()
@@ -1159,8 +1171,7 @@ func _play(map_seed: int) -> void:
 	_main.map_seed = map_seed
 	root.add_child(_main)
 	await _frames(3)
-	# With no real mouse, it seems to sit in the corner and scroll the map.
-	_main._camera.set_process(false)
+	_hold_still()
 	var sim := _main.sim
 	_stock_up(sim)
 
@@ -1175,7 +1186,7 @@ func _play(map_seed: int) -> void:
 	check_eq(sim.tick_count, stopped, "ticks after pausing again")
 
 	# Plan a lumber camp. Nothing is placed yet, and no trees are chosen.
-	_main._camera.position = _main._iso.to_world(sim.map.landing - Vector2i(12, 0))
+	_look(sim.map.landing - Vector2i(12, 0))
 	await _frames(2)
 	var before := sim.to_json()
 	var spot := await _plan("Lumber camp", Defs.LUMBER_CAMP)
@@ -1264,19 +1275,19 @@ func _play(map_seed: int) -> void:
 	check(Woodcutting.marked_count(sim, camp.id) > 0, "the camp got no trees after a reset")
 
 	# Its trees are only marked while it is being looked at.
-	var marks := _main._objects._marks
+	var forest := _main._map.forest
 	await _frames(2)
-	check_eq(marks.size(), Woodcutting.marked_count(sim, camp.id), "marks with the camp selected")
+	check_eq(forest.marked.size(), Woodcutting.marked_count(sim, camp.id), "marks with the camp selected")
 	_main.open_building(0)
 	await _frames(2)
-	check_eq(marks.size(), 0, "marks with nothing selected")
+	check_eq(forest.marked.size(), 0, "marks with nothing selected")
 
 	# A second camp can't have those trees.
 	await _plan("Lumber camp", Defs.LUMBER_CAMP)
 	await _click(_button("Choose trees"))
 	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
 	check(_main._plan.trees.is_empty(), "a second camp took the first one's trees")
-	check(marks.size() > 0 and marks.values()[0].modulate.a < 0.5, "no sign that those trees are taken")
+	check(forest.marked.size() > 0 and forest.marked.values()[0] < 0.5, "no sign that those trees are taken")
 	await _click(_button("×"))
 	check(_main._plan == null, "closing the window should drop the plan")
 
@@ -1309,15 +1320,15 @@ func _play(map_seed: int) -> void:
 	check(_main._hud.window.visible, "the window didn't open")
 	_main.open_building(0)
 	store.done = true
-	var roof := _main._iso.front_corner(store.rect()) - Vector2(16, 85)
-	var view := _main._camera.position
-	_main._camera.position = roof
+	var view := _main._map.eye.focus
+	_look(store.cell)
 	await _frames(3)
-	check(sim.building_at(_main._iso.to_cell(roof)) != store, "the roof point is over its own ground")
-	await _click(root.canvas_transform * roof)
+	var roof := _main._map.eye.unproject_position(_main._map.buildings.middle_of(store.rect()) + Vector3.UP * 1.4)
+	check(sim.building_at(_main._map.cell_at(roof)) != store, "the roof point is over its own ground")
+	await _click(roof)
 	check_eq(_main._selected, store.id, "shown after clicking the roof")
 	store.done = false
-	_main._camera.position = view
+	_main._map.eye.focus = view
 	await _frames(3)
 
 	# Change who is there, then back out without changing anything.
@@ -1426,11 +1437,13 @@ func _free_spot(kind: String, avoid := Vector2i(-1, -1)) -> Vector2i:
 	var screen := root.get_visible_rect().size
 	var open := Rect2(Vector2(290, 80), screen - Vector2(290 + 530, 80 + 80))
 	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)):
-		if open.has_point(_on_screen(cell + Vector2i(1, 1))):
+		var middle := cell + Vector2i(1, 1)
+		if open.has_point(_on_screen(middle)) and _main._map.cell_at(_on_screen(middle)) == middle:
 			if cell != avoid and Construction.placement_problem(_main.sim, kind, cell) == "":
 				return cell
-	check(false, "no room on screen for a %s" % kind)
-	return Vector2i.ZERO
+	var elsewhere := _spot_for(kind)
+	_look(elsewhere)
+	return elsewhere
 
 
 ## The first corner of an area on screen with some trees in it.
@@ -1502,4 +1515,16 @@ func _row(index: int) -> Vector2:
 
 
 func _on_screen(cell: Vector2i) -> Vector2:
-	return root.canvas_transform * _main._iso.to_world(cell)
+	return _main._map.screen_at(cell)
+
+
+## Puts a place in the middle of the screen.
+func _look(cell: Vector2i) -> void:
+	_main._map.eye.look_at_place(cell)
+
+
+## With no real mouse, it seems to sit in the corner and scroll the map. Also draws back
+## a little, to have room to build.
+func _hold_still() -> void:
+	_main._map.eye.edge_pans = false
+	_main._map.eye.look(_main._map.eye.focus, 3, 0)

@@ -3,7 +3,9 @@ extends SceneTree
 ## along the way. Opens a window, since headless runs can't draw.
 ##
 ##   Godot --path . --script res://tools/screenshot.gd -- --seed=1 \
-##       --out=/tmp/shots --days=0,3,12 --zoom=1
+##       --out=/tmp/shots --days=0,3,12 --zoom=1 --side=1
+##
+## zoom goes from -4, far off, to 2, close up. side is quarter turns of the map.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -14,7 +16,7 @@ const Main := preload("res://scripts/view/main.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
-var _options := {"out": "/tmp/venture-lord", "days": "0,3,6,12", "zoom": "0"}
+var _options := {"out": "/tmp/venture-lord", "days": "0,3,6,12", "zoom": "0", "side": "0"}
 
 
 func _initialize() -> void:
@@ -31,11 +33,11 @@ func _play() -> void:
 	root.add_child(main)
 	await process_frame
 	_give_orders(main)
-	main.get_node("Camera").change_zoom(int(_options["zoom"]))
-	main.get_node("Camera").position = main._iso.to_world(main.sim.map.landing + main.sim.map.inland() * 6 + main.sim.map.leftward())
+	main._map.eye.edge_pans = false
+	main._map.eye.look(main._map.land.place(main.sim.map.landing + main.sim.map.inland() * 6), 4 + int(_options["zoom"]), int(_options["side"]))
 	for day in String(_options["days"]).split(","):
 		while main.sim.tick_count < day.to_float() * B.TICKS_PER_DAY:
-			main._objects.remember_positions(main.sim)
+			main._map.remember_positions(main.sim)
 			main.sim.tick()
 		for i in 3:
 			await process_frame

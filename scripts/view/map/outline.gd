@@ -1,0 +1,81 @@
+extends MeshInstance3D
+## Outlines an area of ground, lying along it: what is being dragged over, where a
+## building would go, or the building that is selected.
+
+const LandView := preload("res://scripts/view/map/land_view.gd")
+
+const AREA := Color(0.98, 0.83, 0.42)
+const GOOD := Color(0.66, 0.90, 0.46)
+const POOR := Color(1.0, 0.80, 0.20)  ## It can go here, but there is a drawback.
+const BAD := Color(0.93, 0.32, 0.22)
+const SELECTED := Color(1.0, 0.96, 0.82)
+const FILL := 0.22
+const MOST_FILLED := 1600  ## Cells. A bigger area is only outlined.
+
+var color := AREA
+var rect := Rect2i()
+
+var _land: LandView
+var _wide := 0.0
+
+
+func setup(land: LandView) -> void:
+	_land = land
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material_override = material
+
+
+## `wide` is how thick the line should be, in cells.
+func show_area(area: Rect2i, shade: Color, wide := 0.05) -> void:
+	if area == rect and shade == color and is_equal_approx(wide, _wide):
+		return
+	rect = area
+	color = shade
+	_wide = wide
+	visible = area.has_area()
+	if visible:
+		_draw()
+
+
+func clear_area() -> void:
+	show_area(Rect2i(), AREA)
+
+
+func _draw() -> void:
+	var on_map := rect.intersection(LandView.WorldMap.WHOLE)
+	if not on_map.has_area():
+		visible = false
+		return
+	var lines := ImmediateMesh.new()
+	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	if on_map.get_area() <= MOST_FILLED:
+		lines.surface_set_color(Color(color, FILL))
+		for cell in LandView.WorldMap.cells_in(on_map):
+			var at := [_above(cell), _above(cell + Vector2i(1, 0)), _above(cell + Vector2i(1, 1)), _above(cell + Vector2i(0, 1))]
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				lines.surface_add_vertex(at[i])
+	lines.surface_set_color(Color(color, 0.95))
+	var corners := [on_map.position, Vector2i(on_map.end.x, on_map.position.y), on_map.end, Vector2i(on_map.position.x, on_map.end.y)]
+	for i in 4:
+		var from: Vector2i = corners[i]
+		var to: Vector2i = corners[(i + 1) % 4]
+		var step := (to - from).sign()
+		var inward := Vector3(-step.y, 0.0, step.x) * _wide
+		while from != to:
+			var a := _above(from) + Vector3.UP * 0.01
+			var b := _above(from + step) + Vector3.UP * 0.01
+			for point: Vector3 in [a, b, b + inward, a, b + inward, a + inward]:
+				lines.surface_add_vertex(point)
+			from += step
+	lines.surface_end()
+	mesh = lines
+
+
+func _above(corner: Vector2i) -> Vector3:
+	return Vector3(corner.x - 0.5, maxf(_land.corner(corner.x, corner.y), LandView.SEA_LEVEL) + 0.03, corner.y - 0.5)

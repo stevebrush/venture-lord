@@ -39,12 +39,14 @@
 ## Roadmap
 
 1. **Split `colony.gd` by system (done).** It was 3,300 lines and is now the state, the clock, the commands and saving, with a file for each system beside it. Ten recorded games of 500 days played out exactly the same before and after.
-2. **The 3D test scene (done).** It is in `prototypes/view_3d/`, apart from the game, and runs the real sim. See "What the 3D test showed" below.
+2. **The 3D test scene (done).** It has served its purpose and is gone. See "What the 3D test showed" below.
 3. **The new ground.**
    - *In the simulation (done).* The map is 160×160, up from 96×96. Hills rise inland to 9 steps, kept for the corners of cells. Each step of slope slows walking by half as much again. Buildings and fields need level ground. A bluff, 3 steps or more in one cell, can't be climbed, but none cuts off any land. Marshes, hollows and dark earth lie level, and the coast is low.
    - *As measured* on 24 maps: hills take away about a fifth of the places for a building near the landing place, and a third of those for a field. The start is no more cramped than it was.
    - *The sea on any side (done).* A map is made from a `Place`, which says which sides the sea is on: one for a coast, two for a cape, three for a peninsula, four for an island. Scenarios and the sandbox will each be a `Place`, with more in it.
-   - *Next:* the 3D view replaces the 2D one, which can only shade slopes. Then fog of war.
+   - *The 3D view (done).* The whole game is drawn in 3D, and the 2D drawing is gone. The map turns with Q and E, or the arrows on the small map, which turns too. Trees in front of buildings fade. Exploring moved from E to X.
+   - *As measured* on an M2 Pro at 3456×1924: 4 to 15 ms a frame with 100 people, and 12 to 17 with 500.
+   - *Next:* fog of war.
    - *Later, perhaps:* people could dig ground level. It is something that wants many hands and little lumber.
 4. **Food and tools.** The three states of food, and tools as things that are stored and fetched.
 5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach. Rivers come with this step, since crossing them and going by boat belong together. Wide tidal ones like the James, at the height of the sea, come first. They need fords or bridges, fresh water told from salt, and land that is cut off on purpose, which map-making and `would_cut_off()` don't allow for yet.
@@ -70,7 +72,7 @@ Steps can be played as they land. A balance runner in `tools/`, which plays many
 - **500 people are fine, and 1,000 are too many for now.** Drawing takes about 9 ms a frame with 500 and 20 with 1,000, and the sim 2.2 and 5.7 ms a tick. If it is ever needed: animate people less when they are far off, and work out who is fetching what once a tick, not once for each person who looks for work (`claims.gd`). Measure 500 again after every big step.
 - **Clicking on hills works.** Of 10,600 tiles tried from all four sides, every one that could be seen was found.
 - **Slopes can't be much steeper.** The camera looks down at 30°. Ground that falls away from it at that angle is only a line on the screen, and can't be clicked until the map is turned. One step of height is 0.4 of a tile, which is about the most that works.
-- **Woods hide things.** A building among trees is hard to see from any side. Trees in front of a building, or of whatever is being placed, will need to fade.
+- **Woods hide things.** A building among trees is hard to see from any side. So trees in front of a building fade.
 - **Heights belong to the corners of tiles,** as whole steps, so that a tile is level, a slope or a bluff. Buildings need level ground.
 
 ## Questions the design leaves open
@@ -287,7 +289,7 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 
 ## Technical Direction
 - **Engine:** Godot 4.8, GDScript, Mobile renderer. Chosen for agent-friendliness: text scene files, headless CLI for tests, and shared conventions with other Godot projects.
-- **View:** 3D, with a fixed, angled orthographic `Camera3D` that pans, zooms in steps and turns by quarter turns. Until step 3 of the roadmap, the game still draws 2D isometric tiles.
+- **View:** 3D, with a fixed, angled orthographic `Camera3D` that pans, zooms in steps and turns by quarter turns.
 - **Simulation separate from presentation:** the colony sim is plain, deterministic, seeded data advanced by fixed ticks and changed only by player commands. Scenes only read it and draw it. This allows headless tests, automated balance runs across many seeds, and simple save/load.
 - **Square logical grid** in the sim, with a whole-number height for each cell. Only the view turns cells into places in the 3D world. Pathfinding with `AStarGrid2D`, if it can be made to respect slopes and cliffs, and otherwise `AStar2D`.
 - See **CLAUDE.md** for coding rules and project layout.

@@ -1,0 +1,253 @@
+extends Node3D
+## Every building, the goods lying about, and the corn in the fields.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const BuildingModels := preload("res://scripts/view/map/building_models.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const CornLook := preload("res://scripts/view/map/corn_look.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const LandView := preload("res://scripts/view/map/land_view.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const BARRELS_SHOWN := 8  ## How many barrels each one drawn at the landing place stands for.
+const LOADS_PER_LOG := 4.0
+const CORN_VARIANTS := 4
+const DRY_ENOUGH_TO_SHOW := 60  ## Percent of the rain it needs.
+const FLAT: Array[String] = [Defs.FIELD, Defs.LUMBER_CAMP]  ## Nothing to click on but the ground.
+
+
+## One building as drawn.
+class Drawn:
+	var root := Node3D.new()
+	var body := MeshInstance3D.new()
+	var lumber := MeshInstance3D.new()  ## Waiting to be built in, or landed.
+	var fire: Node3D
+	var corn: Array[MeshInstance3D] = []  ## One for each tile of a field.
+	var look := ""
+	var logs := 0
+
+
+var drawn: Dictionary[int, Drawn] = {}
+
+var _land: LandView
+var _models: BuildingModels
+var _noise: Texture2D
+var _piles: Dictionary[Vector3i, MeshInstance3D] = {}
+var _corn: Dictionary[String, ArrayMesh] = {}
+var _bodies: Dictionary[String, ArrayMesh] = {}
+
+
+func setup(land: LandView, models: BuildingModels, noise: Texture2D) -> void:
+	_land = land
+	_models = models
+	_noise = noise
+
+
+func show_state(sim: Colony) -> void:
+	var there: Dictionary[int, bool] = {}
+	for building in sim.buildings:
+		there[building.id] = true
+		if not drawn.has(building.id):
+			drawn[building.id] = _raise(building)
+		_show(sim, building, drawn[building.id])
+	for id: int in drawn.keys():
+		if not there.has(id):
+			drawn[id].root.queue_free()
+			drawn.erase(id)
+
+
+func show_piles(sim: Colony) -> void:
+	for key: Vector3i in _piles.keys():
+		if not sim.piles.has(key):
+			_piles[key].queue_free()
+			_piles.erase(key)
+	for key in sim.piles:
+		if not _piles.has(key):
+			_piles[key] = MeshInstance3D.new()
+			_piles[key].position = _land.place(Vector2(key.x, key.y))
+			_piles[key].rotation.y = absi(hash(key)) % 4 * 0.4
+			add_child(_piles[key])
+		_piles[key].mesh = _pile(key.z, sim.piles[key])
+
+
+## Where the middle of an area is, on the ground.
+func middle_of(rect: Rect2i) -> Vector3:
+	return _land.place(Vector2(rect.position) + Vector2(rect.size - Vector2i.ONE) / 2.0)
+
+
+## The building this line from the camera meets first, and how far along it that is, or
+## an empty dictionary. The flat ones are left out.
+func hit_by(sim: Colony, from: Vector3, along: Vector3) -> Dictionary:
+	var best := {}
+	for building in sim.buildings:
+		if building.kind in FLAT or not drawn.has(building.id) or building.progress() < 0.3 and not building.done:
+			continue
+		var body := drawn[building.id].body
+		var turned := body.global_transform.affine_inverse()
+		var start := turned * from
+		var hit: Variant = body.get_aabb().grow(-0.12).intersects_ray(start, turned.basis * along)
+		if hit != null:
+			var far: float = start.distance_to(hit)
+			if best.is_empty() or far < best["far"]:
+				best = {"building": building, "far": far}
+	return best
+
+
+## A model of a kind of building, finished.
+func finished(kind: String) -> ArrayMesh:
+	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8}.get(kind, 0))
+
+
+## The way a building faces, in radians. A fishing stage reaches out to its spot.
+func facing(building: Building) -> float:
+	if building.kind != Defs.FISHING_STAGE:
+		return 0.0
+	var middle := Vector2(building.rect().position) + Vector2(building.rect().size - Vector2i.ONE) / 2.0
+	var out := Vector2(building.spot) - middle
+	if absf(out.x) >= absf(out.y):
+		return 0.0 if out.x > 0.0 else PI
+	return -PI / 2.0 if out.y > 0.0 else PI / 2.0
+
+
+func _raise(building: Building) -> Drawn:
+	var made := Drawn.new()
+	made.root.position = middle_of(building.rect())
+	made.body.rotation.y = facing(building)
+	made.root.add_child(made.body)
+	made.root.add_child(made.lumber)
+	var size := Vector2(building.rect().size)
+	made.lumber.position = Vector3(size.x / 2.0 - 0.3, 0, size.y / 2.0 + 0.15)
+	if building.kind == Defs.LANDING:  # Beside the tent, clear of the barrels.
+		made.lumber.position = Vector3(-0.55, 0, size.y / 2.0 + 0.45)
+	if building.kind == Defs.COOK_FIRE:
+		made.fire = _fire()
+		made.root.add_child(made.fire)
+	if building.is_field():
+		for cell in WorldMap.cells_in(building.rect()):
+			var tile := MeshInstance3D.new()
+			tile.position = _land.place(Vector2(cell)) - made.root.position
+			made.root.add_child(tile)
+			made.corn.append(tile)
+	add_child(made.root)
+	return made
+
+
+func _show(sim: Colony, building: Building, made: Drawn) -> void:
+	var stage := BuildingModels.STAGES if building.done else int(building.progress() * BuildingModels.STAGES)
+	if building.is_field():
+		stage = 16 if building.done else int(building.progress() * 16)
+	var look := "%s %d %d" % [building.kind, stage, _goods(building)]
+	if look != made.look:
+		made.look = look
+		made.body.mesh = _body(building.kind, stage, _goods(building))
+	var loads := building.amount(B.Good.TIMBER) if building.kind == Defs.LANDING else building.timber_unused()
+	var logs := mini(ceili(loads / LOADS_PER_LOG), 9)
+	if logs != made.logs:
+		made.logs = logs
+		made.lumber.mesh = _models.pile(true, false, logs) if logs > 0 else null
+	if made.fire != null:
+		made.fire.visible = building.done and (building.cooked > 0 or not sim.workers_at(building.id).is_empty())
+	if building.is_field() and building.done:
+		_show_corn(building, made)
+
+
+func _show_corn(field: Building, made: Drawn) -> void:
+	var looks := CornLook.looks(field)
+	var is_weedy := CornLook.is_weedy(field)
+	var is_parched := field.crop.state == Crop.State.GROWING and field.crop.days > 20
+	is_parched = is_parched and field.crop.rain() < DRY_ENOUGH_TO_SHOW
+	for i in looks.size():
+		var variant := i * 7 % CORN_VARIANTS
+		var key := "%d %s %s %d" % [looks[i], is_weedy, is_parched, variant]
+		if not _corn.has(key):
+			_corn[key] = _models.corn(looks[i], is_weedy, is_parched, variant)
+		made.corn[i].mesh = _corn[key]
+
+
+## How many barrels, baskets or logs to show with a building.
+func _goods(building: Building) -> int:
+	match building.kind:
+		Defs.LANDING:
+			return clampi(ceili(building.food() / float(BARRELS_SHOWN)), 0, 24)
+		Defs.LUMBER_CAMP:
+			return clampi(ceili(building.amount(B.Good.TIMBER) / LOADS_PER_LOG), 0, 18)
+		Defs.COOK_FIRE:
+			return clampi(ceili(building.food() / 3.0), 0, 4)
+		Defs.FISHING_STAGE:
+			return clampi(ceili(building.food() / 2.0), 0, 6)
+		Defs.TRADING_POST:
+			return clampi(building.food() + building.amount(B.Good.SEED), 0, 6)
+	return 0
+
+
+func _body(kind: String, stage: int, goods: int) -> ArrayMesh:
+	var key := "%s %d %d" % [kind, stage, goods]
+	if not _bodies.has(key):
+		_bodies[key] = _models.building(kind, stage, goods)
+	return _bodies[key]
+
+
+func _pile(good: int, count: int) -> ArrayMesh:
+	var is_timber := good == B.Good.TIMBER
+	return _models.pile(is_timber, good in [B.Good.CORN, B.Good.SEED], mini(count if is_timber else ceili(count / 2.0), 9 if is_timber else 4))
+
+
+## Flames, and smoke drifting off them.
+func _fire() -> Node3D:
+	var fire := Node3D.new()
+	var flame := MeshInstance3D.new()
+	var card := QuadMesh.new()
+	card.size = Vector2(0.46, 0.50)
+	flame.mesh = card
+	flame.position.y = 0.27
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hot := ShaderMaterial.new()
+	hot.shader = preload("res://scripts/view/map/flame.gdshader")
+	hot.set_shader_parameter("noise", _noise)
+	flame.material_override = hot
+	fire.add_child(flame)
+	var smoke := CPUParticles3D.new()
+	var puff := QuadMesh.new()
+	puff.size = Vector2(0.42, 0.42)
+	var haze := StandardMaterial3D.new()
+	haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	haze.vertex_color_use_as_albedo = true
+	haze.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	haze.albedo_texture = _soft_spot()
+	puff.material = haze
+	smoke.mesh = puff
+	smoke.position.y = 0.6
+	smoke.amount = 14
+	smoke.lifetime = 4.5
+	smoke.direction = Vector3(0.35, 1.0, 0.1)
+	smoke.spread = 9.0
+	smoke.gravity = Vector3.ZERO
+	smoke.initial_velocity_min = 0.42
+	smoke.initial_velocity_max = 0.60
+	var growing := Curve.new()
+	growing.max_value = 3.0
+	growing.add_point(Vector2(0.0, 0.5))
+	growing.add_point(Vector2(1.0, 2.6))
+	smoke.scale_amount_curve = growing
+	var fading := Gradient.new()
+	fading.set_color(0, Color(0.55, 0.55, 0.55, 0.34))
+	fading.set_color(1, Color(0.75, 0.76, 0.78, 0.0))
+	smoke.color_ramp = fading
+	fire.add_child(smoke)
+	return fire
+
+
+func _soft_spot() -> GradientTexture2D:
+	var spot := GradientTexture2D.new()
+	spot.width = 32
+	spot.height = 32
+	spot.fill = GradientTexture2D.FILL_RADIAL
+	spot.fill_from = Vector2(0.5, 0.5)
+	spot.fill_to = Vector2(0.5, 0.0)
+	spot.gradient = Gradient.new()
+	spot.gradient.set_color(0, Color.WHITE)
+	spot.gradient.set_color(1, Color(1, 1, 1, 0))
+	return spot

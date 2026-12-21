@@ -222,7 +222,7 @@ func _show_exploring(sim: Colony) -> void:
 		note = "all explored"
 	elif not sim.reports.is_empty():
 		note = "more to find"
-	_explore_button.tooltip_text = Widgets.sentence(note)
+	_explore_button.tooltip_text = "%s (X)" % Widgets.sentence(note).trim_suffix(".")
 	_explore_button.set_pressed_no_signal(explore.visible)
 	explore.refresh()
 

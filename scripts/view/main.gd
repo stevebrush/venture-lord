@@ -1,4 +1,4 @@
-extends Node2D
+extends Node3D
 ## Runs the game: moves the sim's clock, turns input into commands, and tells
 ## the views what to show.
 ##
@@ -14,13 +14,10 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
-const GameCamera := preload("res://scripts/view/game_camera.gd")
-const GroundView := preload("res://scripts/view/ground_view.gd")
 const Hud := preload("res://scripts/view/hud.gd")
-const Iso := preload("res://scripts/view/iso.gd")
+const MapView := preload("res://scripts/view/map/map_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
-const ObjectsView := preload("res://scripts/view/objects_view.gd")
-const OverlayView := preload("res://scripts/view/overlay_view.gd")
+const Outline := preload("res://scripts/view/map/outline.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Saves := preload("res://scripts/view/saves.gd")
@@ -33,7 +30,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SECONDS_PER_DAY := 8.0
 const MAX_TICKS_PER_FRAME := 40
-const WHOLE_MAP := Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)
+const FASTEST_SHOWN := 3  ## However fast the game runs, people don't move their legs faster than this.
 
 const TERRAIN_NAMES := {
 	WorldMap.Terrain.DEEP: "Deep water",
@@ -49,7 +46,6 @@ var map_seed := -1
 ## A saved game to go on with, from Saves.read(). Set before adding to the tree.
 var saved := {}
 
-var _iso: Iso
 var _speed := 0
 var _last_speed := 1
 var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
@@ -68,13 +64,9 @@ var _drag_from := Vector2i.ZERO
 var _checked_cell := Vector2i(-1, -1)
 var _checked_revision := -1
 var _spot_problem := ""
-var _spot_color := OverlayView.GOOD
+var _spot_color := Outline.GOOD
 
-@onready var _ground: GroundView = $Ground
-@onready var _objects: ObjectsView = $Objects
-@onready var _overlay: OverlayView = $Overlay
-@onready var _selection: OverlayView = $Selection
-@onready var _camera: GameCamera = $Camera
+@onready var _map: MapView = $Map
 @onready var _weather: WeatherView = $Weather
 @onready var _hud: Hud = $Hud
 
@@ -89,20 +81,13 @@ func _ready() -> void:
 		_reports_read = sim.reports.size()
 		_ships_met = sim.ship.landings.size()
 		_hud.skip_news(sim)
-	_iso = Iso.new(_ground)
-	_ground.show_map(sim.map)
-	_objects.setup(_iso)
-	_overlay.setup(_iso)
-	_selection.setup(_iso)
-
-	var corners := _iso.outline(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE))
-	_camera.limits = Rect2(corners[3].x, corners[0].y, corners[1].x - corners[3].x, corners[2].y - corners[0].y)
-	_camera.position = _iso.to_world(sim.map.landing + sim.map.inland() * 3)
+	_map.setup(sim)
+	_map.eye.look_at_place(sim.map.landing + sim.map.inland() * 3)
 
 	_hud.speed_chosen.connect(set_speed)
 	_hud.build_toggled.connect(toggle_build)
 	_hud.build.closed.connect(toggle_build)
-	_hud.build.set_pictures(_objects.picture_of)
+	_hud.build.set_pictures(_map.picture_of)
 	_hud.building_chosen.connect(func(kind: String) -> void:
 		_hud.build.hide()
 		set_tool(Hud.Tool.BUILD, kind)
@@ -130,20 +115,21 @@ func _ready() -> void:
 	_hud.people_toggled.connect(toggle_people)
 	_hud.people.closed.connect(toggle_people)
 	_hud.people.person_chosen.connect(_find_person)
-	_hud.overview.show_map(sim, _iso)
-	_hud.overview.place_chosen.connect(func(world: Vector2) -> void: _camera.position = world)
+	_hud.overview.show_map(sim)
+	_hud.overview.place_chosen.connect(func(cell: Vector2) -> void: _map.eye.look_at_place(cell))
+	_hud.overview.turned.connect(_map.eye.turn)
 	_hud.trade.agreed.connect(func(seeds: int, barrels: int, for_axes: int, gift: bool) -> void:
 		_stop_trading({"type": "trade", "seeds": seeds, "barrels": barrels, "axes": for_axes, "gift": gift})
 	)
 	_hud.trade.declined.connect(func() -> void: _stop_trading({"type": "end_visit"}))
 	_hud.ship.read.connect(func() -> void:
 		_hud.ship.hide()
-		_camera.locked = false
+		_map.eye.locked = false
 		_stop_for_player()
 	)
 	_hud.report.read.connect(func() -> void:
 		_hud.report.hide()
-		_camera.locked = false
+		_map.eye.locked = false
 		_stop_for_player()
 	)
 	_hud.explore_toggled.connect(toggle_explore)
@@ -169,22 +155,23 @@ func _process(delta: float) -> void:
 	ticks = mini(ticks, MAX_TICKS_PER_FRAME)  # Slow down rather than freeze.
 	for i in ticks:
 		if i == ticks - 1:
-			_objects.remember_positions(sim)
+			_map.remember_positions(sim)
 		sim.tick()
 		_autosave()
 		if _stop_for_player():
 			break
-	var animation_delta := delta * mini(_speed, 3)
+	var shown_speed := 0 if _is_stopped() else mini(_speed, FASTEST_SHOWN)
+	var animation_delta := delta * mini(_speed, FASTEST_SHOWN)
 	var is_choosing := _tool == Hud.Tool.MARK or (_plan != null and _plan.is_camp())
-	_objects.show_state(sim, _clock, animation_delta, _camp_in_view(), is_choosing)
-	_objects.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
+	_map.show_grid = _tool != Hud.Tool.LOOK
+	_map.show_state(sim, _clock, delta, shown_speed, _camp_in_view(), is_choosing)
+	_map.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
 	_weather.show_state(sim.weather, delta, animation_delta)
 	if _plan == null and sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
 	_hud.window.visible = _tool != Hud.Tool.BUILD and not _hud.build.visible and (_plan != null or _selected != 0)
 	_hud.show_state(sim)
-	var screen := get_viewport_rect().size / _camera.zoom
-	_hud.overview.refresh(Rect2(_camera.get_screen_center_position() - screen * 0.5, screen), delta)
+	_hud.overview.refresh(_map.eye, delta)
 	var shown := sim.building_by_id(_selected)
 	_hud.show_dev(sim, shown != null and not shown.done)
 	_show_mouse()
@@ -200,12 +187,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			# Use where the click happened. The mouse may have moved on since.
-			var world: Vector2 = get_canvas_transform().affine_inverse() * event.position
-			var cell := _cell_at(world)
 			if event.pressed:
-				_press(cell, world)
+				_press(event.position)
 			else:
-				_release(cell)
+				_release(_map.cell_at(event.position))
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			put_tool_away()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -226,7 +211,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_stores()
 			KEY_O:
 				toggle_desk()
-			KEY_E:
+			KEY_X:
 				toggle_explore()
 			KEY_QUOTELEFT:
 				_hud.toggle_dev()
@@ -252,7 +237,7 @@ func skip_days(count: int) -> void:
 			sim.tick()
 			if _stop_for_player():
 				break
-		_objects.remember_positions(sim)
+		_map.remember_positions(sim)
 
 
 ## Whether the clock waits for the player to decide something.
@@ -275,14 +260,14 @@ func _stop_for_player() -> bool:
 	elif sim.reports.size() > _reports_read:
 		put_tool_away()
 		_clock = 0.0
-		_camera.locked = true
+		_map.eye.locked = true
 		_hud.report.open(sim, sim.reports[_reports_read])
 		_reports_read += 1
 	elif sim.ship.landings.size() > _ships_met:
 		put_tool_away()
 		_clock = 0.0
-		_camera.locked = true
-		_camera.position = _iso.to_world(sim.map.landing)
+		_map.eye.locked = true
+		_map.eye.look_at_place(sim.map.landing)
 		_hud.ship.open(sim, sim.ship.landings[_ships_met])
 		_ships_met += 1
 	else:
@@ -294,14 +279,14 @@ func _stop_for_player() -> bool:
 func _start_trading() -> void:
 	put_tool_away()
 	_clock = 0.0
-	_camera.locked = true
+	_map.eye.locked = true
 	_hud.trade.open(sim)
 
 
 func _stop_trading(order: Dictionary) -> void:
 	if command(order):
 		_hud.trade.hide()
-		_camera.locked = false
+		_map.eye.locked = false
 		_stop_for_player()
 
 
@@ -311,7 +296,7 @@ func set_tool(tool: Hud.Tool, kind := "") -> void:
 	_kind = kind
 	_checked_revision = -1
 	_dragging = false
-	_overlay.clear_area()
+	_map.cursor.clear_area()
 	if tool == Hud.Tool.BUILD:
 		_hud.window.show_overview()
 		_hud.explore.hide()
@@ -383,14 +368,14 @@ func _toggle_on_left(window: Control) -> void:
 func _go_to(id: int) -> void:
 	open_building(id)
 	if _plan == null:
-		_camera.position = _iso.to_world(sim.building_by_id(id).cell)
+		_map.eye.look_at_place(sim.building_by_id(id).cell)
 
 
 func toggle_people() -> void:
 	_hud.toggle_people(sim)
 	if not _hud.people.visible:
 		_hud.people.chosen = -1
-		_objects.pointed_at = -1
+		_map.pointed_at = -1
 
 
 ## Opens or closes the list of what can be built. It doesn't stop the clock.
@@ -418,13 +403,13 @@ func toggle_explore() -> void:
 
 func open_menu() -> void:
 	put_tool_away()
-	_camera.locked = true
+	_map.eye.locked = true
 	_hud.menu.open(str(sim.rng.seed), _saved_at == sim.tick_count, not sim.is_lost())
 
 
 func close_menu() -> void:
 	_hud.menu.hide()
-	_camera.locked = false
+	_map.eye.locked = false
 
 
 func _save_game() -> void:
@@ -471,14 +456,13 @@ func _start_over(game := {}) -> void:
 
 ## Shows the player where someone is, beside the window and not behind it.
 func _find_person(id: int) -> void:
-	_objects.pointed_at = id
-	var screen := get_viewport_rect().size
+	_map.pointed_at = id
+	var screen := get_viewport().get_visible_rect().size
 	var window := _hud.people.get_rect()
 	var aside := (window.end.x + screen.x) * 0.5
 	if window.position.x > screen.x - window.end.x:
 		aside = window.position.x * 0.5
-	_camera.position = _iso.to_world(sim.settler_by_id(id).pos)
-	_camera.position.x -= (aside - screen.x * 0.5) / _camera.zoom.x
+	_map.eye.look_at_place(sim.settler_by_id(id).pos, aside - screen.x * 0.5)
 
 
 func _ask_to_settle_plan() -> void:
@@ -515,7 +499,7 @@ func _start_plan(kind: String, cell: Vector2i) -> void:
 func _set_plan(plan: Plan) -> void:
 	_plan = plan
 	_hud.planning = plan != null
-	_objects.show_plan(plan, plan != null and _has_drawback(plan.building))
+	_map.show_plan(plan, plan != null and _has_drawback(plan.building))
 
 
 func _build_plan() -> void:
@@ -545,16 +529,16 @@ func _choose_trees(area: Rect2i) -> void:
 	if problem != "":
 		_hud.show_problem(problem)
 	_plan.add_trees(Woodcutting.trees_for(sim, _plan.building, area))
-	_objects.show_plan(_plan)
+	_map.show_plan(_plan)
 
 
 ## Drops every tree chosen for the camp, to start again.
 func _reset_trees() -> void:
 	if _plan == null:
-		command({"type": "mark_trees", "camp": _selected, "rect": WHOLE_MAP, "marked": false})
+		command({"type": "mark_trees", "camp": _selected, "rect": WorldMap.WHOLE, "marked": false})
 		return
 	_plan.trees.clear()
-	_objects.show_plan(_plan)
+	_map.show_plan(_plan)
 
 
 ## The camp whose trees should stand out, or 0.
@@ -572,7 +556,8 @@ func command(order: Dictionary) -> bool:
 	return problem == ""
 
 
-func _press(cell: Vector2i, world: Vector2) -> void:
+func _press(at: Vector2) -> void:
+	var cell := _map.cell_at(at)
 	match _tool:
 		Hud.Tool.MARK:
 			_dragging = true
@@ -583,20 +568,13 @@ func _press(cell: Vector2i, world: Vector2) -> void:
 			else:
 				_start_plan(_kind, _footprint(cell).position)
 		_:
-			var building := _building_at(cell, world)
-			if _objects.is_visitor_near(sim, world):
+			var building := _map.building_at(sim, at)
+			if _map.are_visitors_at(at):
 				open_building(Trading.trading_post(sim).id)
 			elif building != null:
 				open_building(building.id)
 			elif _plan == null and not _hud.window.is_choosing_workers():
 				open_building(0)
-
-
-## The building someone means by clicking here: the one they see, or else the
-## one whose ground this is.
-func _building_at(cell: Vector2i, world: Vector2) -> Building:
-	var seen := _objects.building_near(sim, world)
-	return seen if seen != null else sim.building_at(cell)
 
 
 func _release(cell: Vector2i) -> void:
@@ -607,9 +585,10 @@ func _release(cell: Vector2i) -> void:
 
 
 func _show_mouse() -> void:
-	var cell := _cell_at(get_global_mouse_position())
+	var mouse := get_viewport().get_mouse_position()
+	var cell := _map.cell_at(mouse)
 	if _dragging:
-		_overlay.show_area(_span(_drag_from, cell), OverlayView.AREA)
+		_map.outline(_map.cursor, _span(_drag_from, cell), Outline.AREA)
 	elif _tool == Hud.Tool.BUILD:
 		var rect := _footprint(cell)
 		if rect.position != _checked_cell or sim.revision != _checked_revision:
@@ -617,27 +596,27 @@ func _show_mouse() -> void:
 			_checked_revision = sim.revision
 			_spot_problem = Construction.placement_problem(sim, _kind, rect.position)
 			_spot_color = _color_for(Construction.plan_building(sim, _kind, rect.position))
-		_overlay.show_area(rect, _spot_color if _spot_problem == "" else OverlayView.BAD)
+		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
 	elif _tool == Hud.Tool.MARK:
-		_overlay.show_area(Rect2i(cell, Vector2i.ONE), OverlayView.AREA)
+		_map.outline(_map.cursor, Rect2i(cell, Vector2i.ONE), Outline.AREA)
 	else:
-		_overlay.clear_area()
-	_hud.show_under_mouse(_describe(cell))
+		_map.cursor.clear_area()
+	_hud.show_under_mouse(_describe(cell, mouse))
 
 	var selected := sim.building_by_id(_selected)
 	if _tool == Hud.Tool.BUILD:
-		_selection.clear_area()
+		_map.selection.clear_area()
 	elif _plan != null:
-		_selection.show_area(_plan.building.rect(), _color_for(_plan.building))
+		_map.outline(_map.selection, _plan.building.rect(), _color_for(_plan.building))
 	elif selected != null:
-		_selection.show_area(selected.rect(), OverlayView.SELECTED)
+		_map.outline(_map.selection, selected.rect(), Outline.SELECTED)
 	else:
-		_selection.clear_area()
+		_map.selection.clear_area()
 
 
 ## The outline for a building that could go where it is.
 func _color_for(plan: Building) -> Color:
-	return OverlayView.POOR if _has_drawback(plan) else OverlayView.GOOD
+	return Outline.POOR if _has_drawback(plan) else Outline.GOOD
 
 
 ## Whether a building could go where it is, but wouldn't do as well as it might:
@@ -648,7 +627,7 @@ func _has_drawback(plan: Building) -> bool:
 	)
 
 
-func _describe(cell: Vector2i) -> String:
+func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	if _tool == Hud.Tool.BUILD:
 		if _spot_problem != "":
 			# What is under the trees is worth knowing before they are cut.
@@ -658,7 +637,7 @@ func _describe(cell: Vector2i) -> String:
 			var damp := Construction.plan_building(sim, _kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
 		if _kind == Defs.COTTAGE:
-			return "Marsh: whoever lives here will fall sick more often" if _spot_color == OverlayView.POOR else "Dry ground, healthy to live on"
+			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:
 			if Construction.plan_building(sim, _kind, _footprint(cell).position).sweet:
 				return "A green hollow: sweet water all the year round"
@@ -666,7 +645,7 @@ func _describe(cell: Vector2i) -> String:
 		if _kind == Defs.FISHING_STAGE:
 			var dock := Construction.plan_building(sim, _kind, _footprint(cell).position)
 			return "Here: %s" % Widgets.fish_state(Fishing.fish_left(sim, dock))
-		if _kind == Defs.FIELD and _spot_color == OverlayView.GOOD:
+		if _kind == Defs.FIELD and _spot_color == Outline.GOOD:
 			return "Dark earth, the best for corn"
 		if _kind == Defs.FIELD:
 			var field := Construction.plan_building(sim, _kind, _footprint(cell).position)
@@ -678,18 +657,18 @@ func _describe(cell: Vector2i) -> String:
 	for spot in sim.map.fish.keys().filter(func(spot: Vector2i) -> bool: return Fishing.knows_fish(sim, spot)):
 		if WorldMap.distance(spot, cell) < 2.0 and _tool != Hud.Tool.BUILD:
 			return "Fishing spot: %s" % Widgets.fish_state(sim.map.fish[spot] / float(B.MOST_FISH))
-	var settler := _objects.settler_near(sim, get_global_mouse_position())
+	var settler := _map.settler_at(sim, mouse)
 	if settler != null:
 		return _describe_settler(settler)
-	if _objects.is_visitor_near(sim, get_global_mouse_position()):
+	if _map.are_visitors_at(mouse):
 		return "%s and others from the neighboring town, %s" % [
 			sim.neighbors.trader, Widgets.regard(sim.neighbors.regard)
 		]
-	if _objects.is_ship_near(sim, get_global_mouse_position()):
+	if _map.is_ship_at(mouse):
 		return "A ship from England"
 	if not sim.map.in_bounds(cell):
 		return ""
-	var building := _building_at(cell, get_global_mouse_position())
+	var building := _map.building_at(sim, mouse)
 	if building != null:
 		return Widgets.site_line(sim, building)
 	if sim.map.marked.has(cell):
@@ -703,6 +682,10 @@ func _describe(cell: Vector2i) -> String:
 		return "Green hollow, with ferns and rushes"
 	if sim.map.is_water(cell):
 		return "%s: %s" % [TERRAIN_NAMES[sim.map.terrain_at(cell)], Widgets.shore(sim)]
+	if sim.map.slope_at(cell) >= B.STEEP:
+		return "A bluff, too steep to climb"
+	if sim.map.slope_at(cell) > 0:
+		return "A slope, slow to walk up"
 	return TERRAIN_NAMES[sim.map.terrain_at(cell)]
 
 
@@ -728,11 +711,7 @@ func _footprint(cell: Vector2i) -> Rect2i:
 func _span(a: Vector2i, b: Vector2i) -> Rect2i:
 	var low := a.min(b)
 	var rect := Rect2i(low, a.max(b) - low + Vector2i.ONE)
-	return rect.intersection(WHOLE_MAP)
-
-
-func _cell_at(world: Vector2) -> Vector2i:
-	return _iso.to_cell(_ground.to_local(world))
+	return rect.intersection(WorldMap.WHOLE)
 
 
 ## Where the sea is, for trying other sorts of land. See Place.by_the_sea().

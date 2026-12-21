@@ -1,0 +1,120 @@
+extends RefCounted
+## The small signs that hang over things on the map. Drawn by code, as stand-ins for
+## real artwork.
+
+const Pen := preload("res://scripts/view/pen.gd")
+
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH }
+
+const WOOD_DARK := Color(0.33, 0.23, 0.14)
+
+static var _made: Dictionary[Kind, Dictionary] = {}
+
+
+## A "texture", and the "offset" that puts its middle, or a pointer's tip, at zero.
+static func of(kind: Kind) -> Dictionary:
+	if not _made.has(kind):
+		match kind:
+			Kind.MARK:
+				_made[kind] = _mark()
+			Kind.NEEDS_PEOPLE:
+				_made[kind] = _needs_people()
+			Kind.POINTER:
+				_made[kind] = _pointer()
+			Kind.TRADE:
+				_made[kind] = _trade_sign()
+			Kind.NEEDS_TREES:
+				_made[kind] = _needs_trees()
+			Kind.CHOOSE_SEED:
+				_made[kind] = _choose_seed()
+			Kind.FISH:
+				_made[kind] = _fish_sign()
+	return _made[kind]
+
+
+## The blaze cut on a tree that is to be felled.
+static func _mark() -> Dictionary:
+	var pen := Pen.new(Vector2i(20, 20), Vector2(10, 10))
+	pen.ellipse(Vector2.ZERO, Vector2(8, 8), Color(0.25, 0.10, 0.06))
+	pen.ellipse(Vector2.ZERO, Vector2(7, 7), Color(0.93, 0.85, 0.66))
+	pen.line(Vector2(-3, 5), Vector2(1.5, -4), 1.8, WOOD_DARK)
+	pen.poly(
+		[Vector2(-1, -4.5), Vector2(4.5, -3.5), Vector2(4, 0.8), Vector2(0.4, -1.4)],
+		Color(0.62, 0.17, 0.11)
+	)
+	return pen.finish()
+
+
+## Hangs over a site that has work and not enough people.
+static func _needs_people() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	var ink := Color(0.58, 0.16, 0.11)
+	pen.ellipse(Vector2(0, -3.4), Vector2(2.9, 3.2), ink)
+	pen.ellipse(Vector2(0, -5.6), Vector2(5.4, 1.3), ink)
+	pen.poly([Vector2(-5.5, 7.5), Vector2(-4, 0.8), Vector2(4, 0.8), Vector2(5.5, 7.5)], ink)
+	return pen.finish()
+
+
+## Hangs over someone the player has picked out.
+static func _pointer() -> Dictionary:
+	var pen := Pen.new(Vector2i(20, 20), Vector2(10, 19))
+	pen.poly([Vector2(-8, -15), Vector2(8, -15), Vector2(0, -1)], Color(0.40, 0.09, 0.06))
+	pen.poly([Vector2(-5.6, -13.6), Vector2(5.6, -13.6), Vector2(0, -3.8)], Color(0.98, 0.83, 0.42))
+	return pen.finish()
+
+
+## Hangs over visitors who have come to trade.
+static func _trade_sign() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.22, 0.30, 0.12))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	var leaf := Color(0.33, 0.46, 0.20)
+	pen.ellipse(Vector2(0, -1.5), Vector2(3.6, 7.2), Color(0.91, 0.70, 0.20))
+	for row in 5:
+		pen.line(Vector2(-3.2, -5.6 + row * 2.2), Vector2(3.2, -5.6 + row * 2.2), 0.6, Color(0.70, 0.48, 0.12))
+	pen.poly([Vector2(0, 8.5), Vector2(-6.4, -1.0), Vector2(-2.2, 2.0)], leaf)
+	pen.poly([Vector2(0, 8.5), Vector2(6.4, -1.0), Vector2(2.2, 2.0)], leaf.darkened(0.15))
+	return pen.finish()
+
+
+## Hangs over a lumber camp whose people have nothing left to cut.
+static func _needs_trees() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	var ink := Color(0.58, 0.16, 0.11)
+	pen.line(Vector2(0, 3), Vector2(0, 8), 2.4, ink)
+	for tier: Array in [[-8.5, 3.6], [-5.0, 5.0], [-1.0, 6.2]]:
+		var top: float = tier[0]
+		var wide: float = tier[1]
+		pen.poly([Vector2(0, top), Vector2(wide, top + 5.5), Vector2(-wide, top + 5.5)], ink)
+	return pen.finish()
+
+
+## Hangs over a field whose harvest is in, until the player has chosen about seed.
+static func _choose_seed() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.25, 0.36, 0.12))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	var husk := Color(0.36, 0.50, 0.18)
+	pen.ellipse(Vector2(0, -1.5), Vector2(3.6, 7.2), Color(0.80, 0.58, 0.14))
+	for row in 5:
+		for side: float in [-1.6, 0.0, 1.6]:
+			pen.ellipse(Vector2(side, -6.0 + row * 2.2), Vector2(0.9, 0.9), Color(0.97, 0.82, 0.36))
+	pen.poly([Vector2(0, 9), Vector2(-6.5, 0), Vector2(-2.2, 2.5)], husk)
+	pen.poly([Vector2(0, 9), Vector2(6.5, 0), Vector2(2.2, 2.5)], husk.darkened(0.15))
+	return pen.finish()
+
+
+## Hangs over a fishing spot while the player is placing a stage.
+static func _fish_sign() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.12, 0.27, 0.34))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	var ink := Color(0.14, 0.34, 0.42)
+	pen.ellipse(Vector2(-1.5, 0), Vector2(6.4, 3.6), ink)
+	pen.poly([Vector2(3.5, 0), Vector2(9, -4), Vector2(9, 4)], ink)
+	pen.ellipse(Vector2(-5, -0.8), Vector2(0.9, 0.9), Color(0.95, 0.88, 0.71))
+	return pen.finish()
