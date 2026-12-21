@@ -48,8 +48,8 @@ func test_trade_visits_come_and_go() -> void:
 		_run_until(sim, func() -> bool: return not sim.neighbors.is_about(), 20)
 		check(not sim.neighbors.is_about(), "map %d: they never got home" % seed_value)
 		var left := sim.day()
-		_wait_for_traders(sim, 60)
-		check(sim.day() - left >= 12 and sim.day() - left < 34, "map %d: back after %d days" % [seed_value, sim.day() - left])
+		_wait_for_traders(sim, 90)
+		check(sim.day() - left >= 28 and sim.day() - left < 62, "map %d: back after %d days" % [seed_value, sim.day() - left])
 
 
 func test_trade_copper_for_corn() -> void:
@@ -64,7 +64,9 @@ func test_trade_copper_for_corn() -> void:
 	check(price >= 2 and price <= 5, "a barrel costs %d copper in spring" % price)
 	var cost: int = near.quote(sim.day(), 0, 3, 0, near.food)["copper"]
 	check(cost >= price * 3, "three barrels for %d, at %d each" % [cost, price])
+	sim.copper = 1000
 	check(_trade(sim, brought + 1).contains("that much food"), "bought more than they have")
+	sim.copper = copper
 	check(_trade(sim, 0) != "", "an empty bargain was struck")
 	sim.copper = cost - 1
 	check(_trade(sim, 3).contains("enough copper"), "bought without enough copper")
@@ -123,7 +125,7 @@ func test_trade_where_they_come_to() -> void:
 	# The storehouse closest to their town, and what it has no room for goes to the beach.
 	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(7, 0))
 	check_eq(Trading.meeting_place(sim), store, "where they come with a storehouse")
-	_wait_for_traders(sim, 60)
+	_wait_for_traders(sim, 90)
 	check(WorldMap.distance(Vector2i(sim.neighbors.pos.round()), store.cell) < 4.0, "they aren't at the storehouse")
 	store.add(B.Good.SEED, store.room() - 1)
 	food = sim.buildings[0].amount(B.Good.FOOD)
@@ -269,15 +271,15 @@ func test_trade_gifts() -> void:
 	check(Gifts.knows(sim, lesson) and near.gifts.is_empty(), "nothing was learned, or there is more to take")
 	check(sim.apply_command({"type": "choose_gift", "gift": lesson}) != "", "took two")
 
-	# Giving nothing back is remembered. They don't bring gifts every time, nor teach the same twice.
+	# Giving nothing back is remembered. They never teach the same thing twice.
 	var regard := near.regard
 	sim.apply_command({"type": "end_visit"})
 	check_eq(near.regard, regard + B.REGARD_TOOK, "what they think of that")
 	near.regard = 80
 	near.go_home(sim.rng)
 	for turn in 2:
-		_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 60)
-		check_eq(near.gifts.is_empty(), turn == 0, "gifts on visit %d" % (turn + 2))
+		_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 90)
+		check_eq(near.gifts.is_empty(), false, "no gifts on visit %d" % (turn + 2))
 		check(not near.gifts.has(lesson), "they teach the same thing again")
 		if turn == 0:
 			sim.apply_command({"type": "end_visit"})
@@ -295,7 +297,6 @@ func test_trade_gifts() -> void:
 	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.NONE, "what a field waits for with seed")
 
 	near.regard = 30
-	near.gave_last = false
 	near.visit = Neighbors.Visit.COMING
 	near.path.clear()
 	Trading.update_neighbors(sim)

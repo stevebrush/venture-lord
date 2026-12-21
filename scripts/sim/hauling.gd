@@ -14,19 +14,34 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
+## What people move from one store to another, in the order they take it. Where there isn't
+## room for everything, it is the barrels that have gone bad that stay behind.
+const MOVED: Array[B.Good] = [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.AXE, B.Good.HOOKS, B.Good.BAD]
 
-## The barrels of fresh food (x) and the tools (y) at the landing place that there is room
-## for in a storehouse. Barrels go first.
+
+## The barrels (x) and the tools (y) at the landing place that there is room for in a
+## storehouse.
 static func to_move(sim: Colony) -> Vector2i:
+	var room := _room_in_storehouses(sim)
+	var count := Vector2i.ZERO
+	for good in MOVED:
+		var fits := mini(room, sim.buildings[0].amount(good))
+		room -= fits
+		count += Vector2i(0, fits) if good in B.TOOLS else Vector2i(fits, 0)
+	return count
+
+
+## How many of those barrels are fresh food, which won't keep where it is.
+static func fresh_to_move(sim: Colony) -> int:
+	return mini(_room_in_storehouses(sim), sim.buildings[0].fresh())
+
+
+static func _room_in_storehouses(sim: Colony) -> int:
 	var room := 0
 	for building in sim.buildings:
 		if building.job() == Defs.Job.NONE and building.is_food_store():
 			room += maxi(0, building.room())
-	var barrels := mini(room, sim.buildings[0].fresh())
-	var tools := 0
-	for tool in B.TOOLS:
-		tools += sim.buildings[0].amount(tool)
-	return Vector2i(barrels, mini(room - barrels, tools))
+	return room
 
 
 static func empty_store(sim: Colony, id: int, on: bool) -> String:
@@ -140,17 +155,14 @@ static func fetch_timber(sim: Colony, settler: Settler, claims: Claims, to: Buil
 	)
 
 
-## Takes barrels from the landing place, or from a storehouse that is being emptied,
+## Takes everything from the landing place, or from a storehouse that is being emptied,
 ## to the closest storehouse with room. What there is no room for goes from a
-## storehouse to the landing place. Tools go the same way, after the food. Bad food is
-## left on the beach. Once there is nothing left that someone isn't already seeing to,
-## they are done.
+## storehouse to the landing place. Once there is nothing left that someone isn't already
+## seeing to, they are done.
 static func find_moving_work(sim: Colony, settler: Settler, claims: Claims, from: Building) -> bool:
 	var good := B.Good.FOOD
 	var count := 0
-	var goods := B.FOODS + [B.Good.SEED] if from.emptying else B.FRESH.duplicate()
-	goods.append_array(B.TOOLS)
-	for each: B.Good in goods:
+	for each in MOVED:
 		if count <= 0:
 			good = each
 			count = from.amount(each) - int(claims.stock.get(Vector2i(from.id, each), 0))

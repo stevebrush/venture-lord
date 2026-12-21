@@ -77,7 +77,7 @@ func open(sim: Colony, meeting: Dictionary) -> void:
 	_reaction.text = _what_they_made_of(meeting["went"], meeting["regard"])
 	_feeling.text = Widgets.sentence(Widgets.feeling(sim.neighbors.regard))
 	Widgets.fill_bar(_bar, sim.neighbors.regard / 100.0, 0 if sim.neighbors.regard >= 50 else (1 if sim.neighbors.regard >= 30 else 2))
-	_next[0].text = "%s and others will come to you every few weeks to trade seed corn and food for copper and axes." % people["speaker"]
+	_next[0].text = "%s and others will come to you every couple of months to trade seed corn and food for copper and axes." % people["speaker"]
 	_next[1].text = "While they think well of you, they will bring gifts, and teach you things they know."
 	_next[2].text = "You can send people here to trade as well. Look in Explore."
 	visible = true

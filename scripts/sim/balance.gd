@@ -389,10 +389,10 @@ const WET_DAYS_WANTED := 15  ## While it grows.
 ## harvest. Seed corn is dear while it can be planted, and cheap for the rest of
 ## the year, for anyone who can wait.
 const FOOD_WORTH: Array[int] = [100, 110, 130, 140, 140, 130, 120, 100, 70, 70, 75, 90]
-const FOOD_TO_SPARE: Array[int] = [12, 10, 8, 8, 8, 10, 10, 12, 20, 22, 18, 14]
+const FOOD_TO_SPARE: Array[int] = [20, 16, 14, 14, 14, 16, 18, 22, 34, 38, 30, 24]
 const SEED_IN_SEASON := 320  ## Percent of what a barrel of food is worth.
 const SEED_OUT_OF_SEASON := 120
-const SEED_TO_SPARE := Vector2i(2, 4)
+const SEED_TO_SPARE := Vector2i(4, 6)
 const COPPER_WORTH := 50
 const AXE_WORTH := 600
 const WANTED := 130  ## Percent, for whichever they want more this time.
@@ -404,7 +404,7 @@ const GLUT_LASTS := 98  ## Percent left after a day.
 ## Days before they set out: once explorers have reached their town, and after they are home again.
 ## The walk takes them another three to six each way.
 const FIRST_VISIT := Vector2i(6, 9)
-const DAYS_BETWEEN_VISITS := Vector2i(9, 14)
+const DAYS_BETWEEN_VISITS := Vector2i(34, 50)
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
 
 ## What they think of the colony, out of 100.
@@ -415,12 +415,12 @@ const REGARD_GIFT := 6
 const GIFT := 5  ## Pieces of copper.
 const REGARD_GIFT_AT_HOME := 12  ## For one taken to them. It says more.
 const REGARD_TOOK := -6  ## For taking what they gave, and giving nothing back.
-const REGARD_GIVES := 50  ## From here on they bring gifts, every other time they come.
+const REGARD_GIVES := 50  ## From here on they bring gifts.
 const GOOD_FRIENDS := 65  ## From here on they have more to teach.
 const REGARD_REFUSES := 20  ## Below this they won't trade, but may take a gift.
 ## What their town has to trade, against what a few people can carry to the colony.
-const TOWN_FOOD := 250  ## Percent.
-const TOWN_SEED := Vector2i(3, 6)
+const TOWN_FOOD := 150  ## Percent.
+const TOWN_SEED := Vector2i(4, 7)
 const GAVE_GLUT := 3000  ## Having parted with this much lately halves what they can spare, in hundredths.
 
 ## What they teach.
@@ -430,7 +430,7 @@ const BEANS_HARVEST := 120  ## Percent.
 const BEANS_HOEING := 70  ## Percent. Beans shade out the weeds.
 const GUIDED_DANGER := 30  ## Percent, for those who go inland with someone who knows the way.
 const REGARD_STAYS_AWAY := 15  ## Below this they don't come for a while.
-const STAYS_AWAY_DAYS := 60
+const STAYS_AWAY_DAYS := 120
 const REGARD_TRIES_AGAIN := 25
 
 ## Their harvest depends on the rain from May to August.

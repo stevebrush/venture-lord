@@ -309,7 +309,7 @@ func refresh() -> void:
 func _about_neighbors() -> Array[Dictionary]:
 	var them := _sim.neighbors
 	var people := them.people()
-	var visits := "They have not come yet" if them.last_visit < 0 else "They come every few weeks"
+	var visits := "They have not come yet" if them.last_visit < 0 else "They come every couple of months"
 	match them.visit:
 		Neighbors.Visit.COMING:
 			visits = "They are on their way"
@@ -318,7 +318,7 @@ func _about_neighbors() -> Array[Dictionary]:
 		Neighbors.Visit.GOING:
 			visits = "They are on their way home"
 		_:
-			if them.ticks_left > (B.DAYS_BETWEEN_VISITS.y + 6) * B.TICKS_PER_DAY:
+			if them.ticks_left > (B.DAYS_BETWEEN_VISITS.y + 15) * B.TICKS_PER_DAY:
 				visits = "They are staying away for now"
 	var rows: Array[Dictionary] = [
 		{"heading": "People", "text": "The %s" % people["name"]},

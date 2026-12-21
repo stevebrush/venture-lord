@@ -89,9 +89,12 @@ func test_tools_go_with_the_barrels() -> void:
 	var store := _place(sim, sim.map.landing - Vector2i(7, 0))
 	sim.apply_command({"type": "dev_finish", "id": store.id})
 	sim.buildings[0].add(B.Good.FOOD, -50)  # So that there is a slot for everything.
+	sim.buildings[0].add(B.Good.SEED, 5)
+	sim.buildings[0].add(B.Good.BAD, 4)
 	_staff(sim, sim.buildings[0], 10)
 	_run_until(sim, func() -> bool: return sim.workers_at(sim.buildings[0].id).is_empty(), 12)
-	check_eq(sim.buildings[0].food(), 0, "barrels left on the beach")
+	check_eq(sim.buildings[0].slots_taken(), 0, "things left on the beach")
+	check_eq([store.amount(B.Good.SEED), store.amount(B.Good.BAD)], [5, 4], "seed corn and bad barrels in the storehouse")
 	check_eq(store.amount(B.Good.AXE), B.START_AXES, "axes in the storehouse")
 	check_eq(store.amount(B.Good.HOOKS), B.START_HOOKS, "fish hooks in the storehouse")
 	check(sim.apply_command({"type": "dismantle", "id": store.id}) != "", "it was taken down with everything in it")
@@ -121,6 +124,7 @@ func test_tools_take_slots_like_barrels() -> void:
 			break
 	check(store.room() <= B.LOAD[B.Good.FOOD], "%d slots were left empty" % store.room())
 	check(beach.amount(B.Good.AXE) > 0, "every axe went in, with no room for them")
+	check_eq(store.amount(B.Good.BAD), 5, "bad barrels taken in before the tools")
 	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES + 7, "axes in all")
 
 

@@ -31,7 +31,7 @@ const GROUND := {
 	WorldMap.Terrain.MARSH: Color(0.33, 0.37, 0.24),
 }
 const LIGHTER := 0.035  ## For each step up.
-const UNKNOWN := Color(0.40, 0.36, 0.28)  ## Bare parchment, a little dirty.
+const UNKNOWN := Color(0.12, 0.115, 0.11)  ## As dark as the mist.
 const BLUFF := Color(0.55, 0.45, 0.32)
 
 var _sim: Colony

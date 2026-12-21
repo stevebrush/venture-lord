@@ -178,9 +178,8 @@ static func update_neighbors(sim: Colony) -> void:
 				invite(sim)
 		Neighbors.Visit.COMING:
 			sim.neighbors.arrive(sim.day())
-			if sim.neighbors.regard >= B.REGARD_GIVES and not sim.neighbors.gave_last:
+			if sim.neighbors.regard >= B.REGARD_GIVES:
 				sim.neighbors.gifts = Gifts.choose_offers(sim)
-			sim.neighbors.gave_last = not sim.neighbors.gifts.is_empty()
 		Neighbors.Visit.HERE:
 			sim.neighbors.ticks_left -= 1
 			if sim.neighbors.ticks_left <= 0:

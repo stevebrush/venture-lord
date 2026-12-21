@@ -588,7 +588,7 @@ func test_trading_with_the_neighbors() -> void:
 	check(not _main._map.eye.locked, "the map is still stuck")
 
 	# Turning them away closes it too.
-	for i in 6000:
+	for i in 14000:
 		if sim.neighbors.visit == 2:
 			break
 		sim.tick()

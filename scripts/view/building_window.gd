@@ -637,7 +637,7 @@ func _moving_row() -> Dictionary:
 			"button": "Move to storehouse", "action": _open_workers,
 		}
 	var why := "Nothing"
-	if _building.food() > 0:
+	if _building.slots_taken() > 0:
 		why = "These will keep better in a storehouse"
 		for other in _sim.buildings:
 			if other.kind == Defs.STOREHOUSE and other.done:

@@ -39,7 +39,6 @@ var wants_axes := false  ## More than copper. Otherwise the other way round.
 var pleased := false  ## They got something out of coming.
 var gifts: Array[int] = []  ## To choose from, until the player has. See gifts.gd.
 var gave := false  ## The player took one of them.
-var gave_last := false  ## They brought gifts the time before.
 
 
 ## Their people's "name", its "leader", and the "speaker" who comes to the colony.
@@ -164,9 +163,9 @@ func go_home(rng: RandomNumberGenerator) -> bool:
 		return false
 	plan_visit(B.DAYS_BETWEEN_VISITS, rng)
 	if regard < 30:
-		ticks_left += 6 * B.TICKS_PER_DAY
+		ticks_left += 15 * B.TICKS_PER_DAY
 	elif regard > 70:
-		ticks_left -= 3 * B.TICKS_PER_DAY
+		ticks_left -= 8 * B.TICKS_PER_DAY
 	return true
 
 
@@ -184,7 +183,6 @@ func to_dict() -> Dictionary:
 		"food_gone": food_gone,
 		"gifts": gifts.duplicate(),
 		"gave": gave,
-		"gave_last": gave_last,
 		"regard": regard,
 		"harvest": harvest,
 		"wet_days": wet_days,
@@ -214,7 +212,6 @@ func from_dict(data: Dictionary) -> void:
 	for gift: Variant in data["gifts"]:
 		gifts.append(int(gift))
 	gave = data["gave"]
-	gave_last = data["gave_last"]
 	regard = int(data["regard"])
 	harvest = int(data["harvest"])
 	wet_days = int(data["wet_days"])

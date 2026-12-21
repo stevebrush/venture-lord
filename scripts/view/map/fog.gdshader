@@ -34,8 +34,8 @@ void fragment() {
 	float hidden = 1.0 - smoothstep(0.30, 0.78, known + (texture(noise, place.xz * 0.085).r - 0.5) * 0.55);
 	float unwatched = 1.0 - smoothstep(0.15, 0.75, texture(in_sight, at).r);
 
-	vec3 mist = mix(vec3(0.105, 0.125, 0.138), vec3(0.190, 0.215, 0.230), smoothstep(0.22, 0.80, broad * 0.62 + fine * 0.38));
-	vec3 dusk = vec3(0.060, 0.080, 0.105);
+	vec3 mist = mix(vec3(0.0075, 0.0090, 0.0115), vec3(0.0210, 0.0240, 0.0290), smoothstep(0.22, 0.80, broad * 0.62 + fine * 0.38));
+	vec3 dusk = vec3(0.020, 0.028, 0.040);
 	ALBEDO = mix(dusk, mist, hidden);
 	ALPHA = depth <= 0.0 ? 0.0 : mix(unwatched * 0.42, 1.0, hidden);  // Nothing is drawn past the edge.
 }
