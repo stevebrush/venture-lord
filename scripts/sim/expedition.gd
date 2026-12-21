@@ -5,8 +5,8 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 
 ## Where a party can go: to the smoke, which is the neighbors' town, either way along the
-## shore, as seen looking out to sea, or overland, to see what is there.
-enum Goal { TOWN, LEFT, RIGHT, INLAND }
+## shore, as seen looking out to sea, overland, to see what is there, or up the river.
+enum Goal { TOWN, LEFT, RIGHT, INLAND, RIVER }
 ## Gathering to leave, on the way out, stopping at the far end, and on the way back.
 enum Phase { MUSTER, OUT, THERE, BACK }
 enum Turned { AT_THE_END, FOR_FOOD, HURT }  ## Why they came back from where they did.
@@ -87,7 +87,7 @@ func room(people: int) -> int:
 ## the neighbors think of the colony. People in good heart look out for each other.
 static func danger(where: Goal, people: int, regard: int, morale := B.USUAL_MORALE) -> int:
 	var risk := maxi(0, B.SAFE_IN_TOWN - people) * B.TOWN_DANGER
-	if is_shore(where):
+	if is_shore(where) or where == Goal.RIVER:
 		risk = maxi(0, B.SAFE_ON_SHORE - people) * B.SHORE_DANGER
 	elif where == Goal.INLAND:
 		risk = maxi(0, B.SAFE_INLAND - people) * B.INLAND_DANGER

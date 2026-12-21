@@ -89,6 +89,10 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 		said.append("They never reached the smoke.")
 	elif Expedition.is_shore(goal) and report["end"]:
 		said.append("They followed the shore as far as it goes.")
+	elif goal == Expedition.Goal.RIVER:
+		if report["end"]:
+			said.append("They followed the river as far up as it goes.")
+		said.append("Far enough up, the salt goes out of it, and it is good to drink." if report["fresh"] else "It was still salt from the tide where they stopped.")
 	if report["fish"] > 0:
 		said.append("They saw fish breaking the water in %s." % ("1 place" if report["fish"] == 1 else "%d places" % report["fish"]))
 	elif Expedition.is_shore(goal):

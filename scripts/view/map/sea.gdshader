@@ -12,7 +12,9 @@ void vertex() {
 }
 
 void fragment() {
-	float deep = texture(beds, (at + 1.0) / (size + 1.0)).r;
+	vec2 bed = texture(beds, (at + 1.0) / (size + 1.0)).rg;
+	float deep = bed.r;
+	float river = smoothstep(0.0, 0.5, bed.g);
 	vec2 slow = vec2(TIME * 0.012, TIME * 0.007);
 	float a = texture(noise, at * 0.16 + slow).r;
 	float b = texture(noise, at * 0.27 - slow * 1.4).r;
@@ -20,12 +22,14 @@ void fragment() {
 	float glint = smoothstep(0.20, 0.36, texture(noise, at * vec2(0.5, 0.95) + slow * 3.0).r - 0.5 + waves * 0.35);
 
 	vec3 color = mix(vec3(0.155, 0.30, 0.30), vec3(0.035, 0.115, 0.165), smoothstep(0.1, 0.95, deep));
+	color = mix(color, color * vec3(1.02, 0.92, 0.72), river * 0.75);  // Brown with silt.
 	color += waves * 0.045 + glint * 0.07;
 
 	// Surf runs up the beach and back.
 	float beat = sin(TIME * 0.9 + a * 5.0) * 0.022;
 	float surf = 1.0 - smoothstep(0.0, 0.07, abs(deep - 0.155 - beat) - b * 0.02);
 	surf *= smoothstep(0.42, 0.6, texture(noise, at * 0.35 + slow * 2.0).r + 0.1);
+	surf *= 1.0 - river * 0.72;
 	color = mix(color, vec3(0.80, 0.86, 0.84), surf * 0.5);
 
 	ALBEDO = color;

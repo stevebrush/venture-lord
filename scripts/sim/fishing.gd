@@ -66,25 +66,31 @@ static func _beside(rect: Rect2i, way: Vector2i, deep: int, wider: int) -> Rect2
 	return Rect2i(across.position.x, rect.position.y - deep, across.size.x, deep)
 
 
-## Puts fishing spots along the shore, well apart, each where a stage could reach
-## it.
+## Puts fishing spots along the shore, and some up the river, well apart, each where a
+## stage could reach it.
 static func stock_the_shore(sim: Colony) -> void:
 	var near := 0
+	var up_river := 0
 	var far: Dictionary[bool, int] = {}
 	for cell in _likely_spots(sim):
 		var gap := WorldMap.distance(cell, sim.map.landing)
 		var is_near := gap <= B.NEAR_SHORE
+		var is_river := sim.map.river.has(cell)
+		if is_river and (is_near or up_river >= B.RIVER_SPOTS):
+			continue
 		if near >= B.NEAR_SPOTS and is_near:
 			continue
 		# Half of the far ones are each way, so that both are worth exploring.
 		var is_left := sim.map.is_left(cell)
-		if not is_near and int(far.get(is_left, 0)) >= B.FAR_SPOTS / 2:
+		if not is_near and not is_river and int(far.get(is_left, 0)) >= B.FAR_SPOTS / 2:
 			continue
 		if sim.map.fish.keys().any(func(other: Vector2i) -> bool: return WorldMap.distance(cell, other) < B.SPOTS_APART):
 			continue
 		sim.map.fish[cell] = B.MOST_FISH
 		if not _can_be_reached(sim, cell):
 			sim.map.fish.erase(cell)
+		elif is_river:
+			up_river += 1
 		elif is_near:
 			near += 1
 		else:
@@ -96,7 +102,7 @@ static func stock_the_shore(sim: Colony) -> void:
 static func _likely_spots(sim: Colony) -> Array[Vector2i]:
 	var spots: Array[Vector2i] = []
 	for cell in WorldMap.cells_in(WorldMap.WHOLE):
-		if sim.map.is_water(cell) and WorldMap.ORTHOGONAL.any(func(way: Vector2i) -> bool:
+		if sim.map.is_water(cell) and not sim.map.is_walkable(cell) and WorldMap.ORTHOGONAL.any(func(way: Vector2i) -> bool:
 			var shore := cell + way * 2
 			return sim.map.in_bounds(shore) and not sim.map.is_water(shore) and sim.map.is_water(cell + way)
 		):

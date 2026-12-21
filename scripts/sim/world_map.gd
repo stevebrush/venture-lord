@@ -9,7 +9,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const MapMaker := preload("res://scripts/sim/map_maker.gd")
 const Place := preload("res://scripts/sim/place.gd")
 
-enum Terrain { DEEP, SHALLOW, SAND, GRASS, MARSH }
+enum Terrain { DEEP, SHALLOW, FORD, SAND, GRASS, MARSH }
 
 const SIZE := 160
 const WHOLE := Rect2i(0, 0, SIZE, SIZE)
@@ -38,6 +38,10 @@ var start := Vector2i.ZERO  ## The cell just inland of it, where people set out 
 var hollows: Dictionary[Vector2i, bool] = {}
 ## Rich black soil under big oaks, the best there is for corn.
 var dark: Dictionary[Vector2i, bool] = {}
+## Water that is part of a river and not the sea, and whether it is fresh: above the reach
+## of the tide. The course is down the middle of it, from the mouth to as far up as it goes.
+var river: Dictionary[Vector2i, bool] = {}
+var course: Array[Vector2i] = []
 ## The neighbors' town: its middle, which is open ground, and what each house covers.
 var town := Vector2i(-1, -1)
 var houses: Array[Rect2i] = []
@@ -76,12 +80,12 @@ func is_left(cell: Vector2i) -> bool:
 	return way.x + way.y > 0
 
 
-## The first water straight out to sea from somewhere, or back towards land from
-## somewhere that is out at sea already.
+## The first of the sea straight out from somewhere, or back towards land from somewhere
+## that is out at sea already. Rivers don't count.
 func water_out_from(cell: Vector2i) -> Vector2i:
-	while in_bounds(cell) and is_water(cell):
+	while in_bounds(cell) and is_sea(cell):
 		cell += inland()
-	while in_bounds(cell) and not is_water(cell):
+	while in_bounds(cell) and not is_sea(cell):
 		cell += seaward
 	return cell
 
@@ -132,8 +136,13 @@ func terrain_at(cell: Vector2i) -> Terrain:
 	return terrain[index_of(cell)] as Terrain
 
 
+## Fords count, though people can wade them.
 func is_water(cell: Vector2i) -> bool:
-	return terrain_at(cell) <= Terrain.SHALLOW
+	return terrain_at(cell) <= Terrain.FORD
+
+
+func is_sea(cell: Vector2i) -> bool:
+	return is_water(cell) and not river.has(cell)
 
 
 ## How high a corner of a cell is, in steps. The first of a cell's corners has the
@@ -190,7 +199,8 @@ func is_walkable(cell: Vector2i) -> bool:
 
 
 func move_cost(cell: Vector2i) -> float:
-	var cost := B.COST_MARSH if terrain_at(cell) == Terrain.MARSH else B.COST_OPEN
+	var kind := terrain_at(cell)
+	var cost := B.COST_MARSH if kind == Terrain.MARSH else (B.COST_FORD if kind == Terrain.FORD else B.COST_OPEN)
 	if trees.has(cell):
 		cost += B.COST_TREE
 	return cost + _slopes[index_of(cell)] * B.COST_SLOPE
@@ -217,7 +227,7 @@ func block(rect: Rect2i) -> void:
 func unblock(rect: Rect2i) -> void:
 	for cell in cells_in(rect):
 		solid.erase(cell)
-		_open[index_of(cell)] = int(not is_water(cell) and slope_at(cell) < B.STEEP)
+		_open[index_of(cell)] = int(terrain_at(cell) > Terrain.SHALLOW and slope_at(cell) < B.STEEP)
 		_astar.set_point_solid(cell, not is_walkable(cell))
 		_astar.set_point_weight_scale(cell, move_cost(cell))
 	_region = _label_regions()
@@ -356,6 +366,8 @@ func to_dict() -> Dictionary:
 		"landing": [landing.x, landing.y],
 		"seaward": [seaward.x, seaward.y],
 		"start": [start.x, start.y],
+		"river": _number_list(_as_numbers(river)),
+		"course": course.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y]),
 		"town": [town.x, town.y],
 		"houses": houses.map(func(each: Rect2i) -> Array:
 			return [each.position.x, each.position.y, each.size.x, each.size.y]),
@@ -379,6 +391,12 @@ func from_dict(data: Dictionary) -> void:
 	landing = Vector2i(int(data["landing"][0]), int(data["landing"][1]))
 	seaward = Vector2i(int(data["seaward"][0]), int(data["seaward"][1]))
 	start = Vector2i(int(data["start"][0]), int(data["start"][1]))
+	river.clear()
+	for entry: Array in data["river"]:
+		river[Vector2i(int(entry[0]), int(entry[1]))] = int(entry[2]) == 1
+	course.clear()
+	for entry: Array in data["course"]:
+		course.append(Vector2i(int(entry[0]), int(entry[1])))
 	town = Vector2i(int(data["town"][0]), int(data["town"][1]))
 	houses.clear()
 	for each: Array in data["houses"]:
@@ -404,6 +422,13 @@ func _read_cells(list: Array, into: Dictionary[Vector2i, bool]) -> void:
 	into.clear()
 	for entry: Array in list:
 		into[Vector2i(int(entry[0]), int(entry[1]))] = true
+
+
+static func _as_numbers(flags: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, int]:
+	var numbers: Dictionary[Vector2i, int] = {}
+	for cell in flags:
+		numbers[cell] = int(flags[cell])
+	return numbers
 
 
 func _number_list(numbers: Dictionary[Vector2i, int]) -> Array:

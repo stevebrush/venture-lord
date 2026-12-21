@@ -183,7 +183,7 @@ static func haul(sim: Colony, settler: Settler) -> void:
 	if settler.carrying == B.Good.NONE:
 		if settler.good == B.Good.WATER:  # There is always more where it came from.
 			var well := sim.building_by_id(settler.from_id)
-			settler.water = Water.well_water(sim, well) if well != null else Water.shore_water(sim)
+			settler.water = Water.well_water(sim, well) if well != null else Water.water_at(sim, settler.cell())
 		elif settler.from_id == Settler.FROM_GROUND:
 			_take_from_pile(sim, Vector3i(settler.target.x, settler.target.y, settler.good), settler.load)
 		else:

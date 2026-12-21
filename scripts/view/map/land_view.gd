@@ -13,6 +13,7 @@ const CORNERS := WorldMap.SIZE + 1
 const CHUNK := 16  ## Tiles along the side of each piece of ground.
 const SEA_LEVEL := -0.13
 const SHALLOW_BED := -0.35
+const FORD_BED := -0.20
 const DEEP_BED := -1.1
 const EDGE_DEPTH := -2.2  ## How far down the cut edge of the map goes.
 const MARCH := 0.06  ## Tiles between looks along the line under the mouse.
@@ -119,11 +120,13 @@ func _set_tops() -> void:
 		for x in CORNERS:
 			var deep := 0
 			var shallow := 0
+			var ford := 0
 			for cell in WorldMap.cells_in(Rect2i(x - 1, y - 1, 2, 2)):
 				var at := cell.clampi(0, WorldMap.SIZE - 1)
 				deep += int(map.terrain_at(at) == WorldMap.Terrain.DEEP)
 				shallow += int(map.terrain_at(at) == WorldMap.Terrain.SHALLOW)
-			var bed := (deep * DEEP_BED + shallow * SHALLOW_BED) / 4.0
+				ford += int(map.terrain_at(at) == WorldMap.Terrain.FORD)
+			var bed := (deep * DEEP_BED + shallow * SHALLOW_BED + ford * FORD_BED) / 4.0
 			_tops[y * CORNERS + x] = step_at(x, y) * STEP + bed
 
 
@@ -217,12 +220,16 @@ func _picture_of_kinds() -> ImageTexture:
 	return ImageTexture.create_from_image(picture)
 
 
-## How deep the sea is, from 0 at the shore.
+## How deep the water is, from 0 at the shore, and in the second color how much of a corner
+## is river, where there is no surf.
 func _picture_of_beds() -> ImageTexture:
-	var picture := Image.create_empty(CORNERS, CORNERS, false, Image.FORMAT_RF)
+	var picture := Image.create_empty(CORNERS, CORNERS, false, Image.FORMAT_RGF)
 	for y in CORNERS:
 		for x in CORNERS:
-			picture.set_pixel(x, y, Color(clampf(corner(x, y) / DEEP_BED, 0.0, 1.0), 0, 0))
+			var river := 0
+			for cell in WorldMap.cells_in(Rect2i(x - 1, y - 1, 2, 2)):
+				river += int(map.river.has(cell))
+			picture.set_pixel(x, y, Color(clampf(corner(x, y) / DEEP_BED, 0.0, 1.0), river / 4.0, 0))
 	return ImageTexture.create_from_image(picture)
 
 

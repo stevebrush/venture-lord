@@ -27,7 +27,7 @@ const VIEW := Color(1.0, 1.0, 1.0, 0.95)
 
 const GROUND := {
 	WorldMap.Terrain.DEEP: Color(0.15, 0.29, 0.37), WorldMap.Terrain.SHALLOW: Color(0.25, 0.43, 0.47),
-	WorldMap.Terrain.SAND: Color(0.77, 0.68, 0.48), WorldMap.Terrain.GRASS: Color(0.37, 0.48, 0.23),
+	WorldMap.Terrain.FORD: Color(0.45, 0.60, 0.60), WorldMap.Terrain.SAND: Color(0.77, 0.68, 0.48), WorldMap.Terrain.GRASS: Color(0.37, 0.48, 0.23),
 	WorldMap.Terrain.MARSH: Color(0.33, 0.37, 0.24),
 }
 const LIGHTER := 0.035  ## For each step up.

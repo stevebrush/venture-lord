@@ -268,7 +268,7 @@ static func dismantle(sim: Colony, id: int) -> String:
 	sim.buildings.erase(building)
 	if not building.is_open():
 		sim.map.unblock(building.rect())
-	sim.shores.clear()  # There may be a shorter way to the water now.
+	sim.banks.clear()  # There may be a shorter way to the water now.
 	for cell: Vector2i in sim.map.marked.keys():
 		if sim.map.marked[cell] == id:
 			sim.map.marked.erase(cell)

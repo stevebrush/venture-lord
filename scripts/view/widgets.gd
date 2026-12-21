@@ -70,6 +70,8 @@ static func goal_title(sim: Colony, where: Expedition.Goal) -> String:
 		return "To trade with the %s" % sim.neighbors.people()["name"] if sim.neighbors.is_met else "A column of smoke"
 	if where == Expedition.Goal.INLAND:
 		return "Overland, into the country"
+	if where == Expedition.Goal.RIVER:
+		return "Up the river"
 	return "Along the coast, %s" % COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
 
 
@@ -220,6 +222,8 @@ static func advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array
 		if Exploring.has_been(sim, goal):
 			return says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager. Pack more this time. %s gets that many people five days along it." % sentence(food))
 		return says(SAILOR, "A shore like that has fish off it, if you know where to look. It's easy walking too. %s would take that many people five days along it, and home again. The more they carry, the more they'll find." % sentence(food))
+	if goal == Expedition.Goal.RIVER:
+		return says(SAILOR, "You saw the mouth of it as we came in, sir. The tide pushes salt a good way up a river, but not for ever. Go far enough and it's fit to drink. And look out for where a man can wade it. That's worth knowing before you need it.")
 	if goal == Expedition.Goal.INLAND:
 		return says(SOLDIER, "I couldn't tell you what's out there, sir, which is the reason to go. It's slow in the woods, half the pace of the beach, and that's where a few men get cut off. Send them strong, or send them well fed.")
 	var words := "I make it about %s to %s. For that many people I'd pack %s." % [
@@ -275,6 +279,14 @@ static func soil(percent: int) -> String:
 	if percent >= B.GOOD_SOIL:
 		return "dark earth"
 	return "ordinary" if percent >= (B.SOIL_ORDINARY + B.SOIL_MARSH) / 2 else "marsh"
+
+
+## How good the water is in a cell, for someone pointing at it.
+static func water_here(sim: Colony, cell: Vector2i) -> String:
+	if not sim.map.river.has(cell):
+		return shore(sim)
+	var is_fresh: bool = sim.map.river[cell]
+	return "%s, the water is %s" % ["above the tide" if is_fresh else "salt from the tide", WATERS[Water.water_at(sim, cell) if is_fresh else Water.shore_water(sim)]]
 
 
 ## How good the shore's water is, and whether that is about to change.

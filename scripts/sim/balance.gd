@@ -54,6 +54,7 @@ const TREES_IN_SIGHT := 30  ## If there are fewer, they saw further.
 const SEEN_AT_SEA := Vector2i(28, 24)  ## How far out, and to the left, they first saw the coast.
 const COST_OPEN := 1.0
 const COST_MARSH := 1.5
+const COST_FORD := 3.0
 const COST_TREE := 1.0  ## Added to the ground's own cost.
 const COST_SLOPE := 0.5  ## The same, for each step from the bottom of a slope to the top.
 const STEEP := 3  ## Steps in one cell that nobody can climb.
@@ -200,8 +201,14 @@ const WELL_WATER: Array[Water] = [
 	Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
 	Water.FOUL, Water.FOUL, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
 ]
+## In a river, above the reach of the tide. It runs low in high summer.
+const RIVER_WATER: Array[Water] = [
+	Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
+	Water.POOR, Water.POOR, Water.POOR, Water.SWEET, Water.SWEET, Water.SWEET,
+]
 ## How many tiles further cooks will go for sweet water than for each of these.
 const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
+const RIVER_REACH := 24.0  ## Tiles. Nobody carries a bucket further than this from the river.
 const LOW_WATER := 4  ## With less than this, cooks see to it before they cook.
 const MOST_WATER := 12
 const WELL_REACH := 12  ## People eating cold food drink from a well this near.
@@ -245,6 +252,20 @@ const FISH := 1000  ## A barrel of them.
 const MOST_FISH := 40 * FISH  ## At one spot.
 const FISH_A_WEEK := 2 * FISH
 const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are left.
+
+## Rivers. All of these are in tiles, and how far up is from the mouth.
+const MOUTH_AWAY := Vector2i(27, 42)  ## Along the shore from the landing place.
+const RIVER_KEEPS_OFF := 18  ## How close it can come to there while it is near the shore.
+const RIVER_WIDE := Vector2(4.4, 1.6)  ## From the middle to either bank: at the mouth, and far up.
+const RIVER_MOUTH := 3.5  ## More than that right at the mouth.
+const RIVER_NARROWS := 34.0  ## How far up before most of that has gone.
+const RIVER_BENDS := 13.0
+const TIDE_REACHES := 36  ## Above this it is fresh.
+const FIRST_FORD := Vector2i(20, 27)
+const FORDS_APART := Vector2i(24, 32)
+const FORD_WIDE := 4
+const RIVER_NEEDS := 24.0  ## Room it leaves between it and any other shore.
+const RIVER_SPOTS := 4  ## Fishing spots, besides those along the shore.
 
 ## The neighbors' town.
 const TOWN_AWAY := Vector2i(38, 50)  ## Tiles from the landing place.

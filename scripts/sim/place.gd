@@ -12,6 +12,7 @@ const NAMES := {"east": Coast.EAST, "south": Coast.SOUTH, "west": Coast.WEST, "n
 ## Where the sea is. Ships land on the first. One is a coast, two a cape or a strip
 ## between two seas, three a peninsula, and four an island.
 var sea: Array[Coast] = [Coast.EAST]
+var has_river := true  ## If there is room for one.
 var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
 
 

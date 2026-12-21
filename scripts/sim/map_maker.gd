@@ -1,6 +1,6 @@
 extends RefCounted
-## Makes the land: where the sea is, then marsh and woods, hollows and dark earth, the
-## neighbors' town, and hills last.
+## Makes the land: where the sea is, then marsh and woods, a river, hollows and dark earth,
+## the neighbors' town, and hills last.
 ##
 ## All of it is made as if the ships landed on an eastern shore, so in here x runs out
 ## to sea and y along the shore. The finished map is turned to face the right way.
@@ -35,6 +35,10 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 	_lay_out(rng, place)
 	_choose_landing()
 	_make_dry_way(rng.seed)
+	_map.river.clear()
+	_map.course.clear()
+	if place.has_river:
+		_carve_river(rng.seed)
 	_map.rebuild_paths()
 	_sink_islets()
 	_make_hollows(rng.seed)
@@ -153,6 +157,80 @@ func _make_dry_way(seed_value: int) -> void:
 				_map.terrain[WorldMap.index_of(Vector2i(x, y))] = WorldMap.Terrain.GRASS
 
 
+## Cuts a river from the shore up into the country, wide and salt at the mouth, and narrow
+## and fresh further up. It is at the height of the sea all the way, and the hills come down
+## to it. People can wade it at the fords, so it cuts nothing off.
+func _carve_river(seed_value: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 97 + 29
+	var side := 1 if dice.randf() < 0.5 else -1
+	var row := _map.landing.y + side * dice.randi_range(B.MOUTH_AWAY.x, B.MOUTH_AWAY.y)
+	if _from_other_shores(_map.landing.x - 30, row) < B.RIVER_NEEDS:
+		side = -side
+		row = 2 * _map.landing.y - row
+		if _from_other_shores(_map.landing.x - 30, row) < B.RIVER_NEEDS:
+			return
+	var bends := FastNoiseLite.new()
+	bends.seed = dice.randi() & 0x7fffffff
+	bends.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	bends.frequency = 0.017
+	var fords_at := dice.randi_range(B.FIRST_FORD.x, B.FIRST_FORD.y)
+	var mouth := int(_shores[0][row]) + 1
+	var before := float(row)
+	for up in mouth + 1:
+		var x := mouth - up
+		var drift := (bends.get_noise_1d(up) - bends.get_noise_1d(0)) * B.RIVER_BENDS * 2.0 * smoothstep(0.0, 30.0, up)
+		var middle := row + drift
+		var off := maxf(B.RIVER_KEEPS_OFF, (middle - _map.landing.y) * side)
+		if up < 45:
+			middle = _map.landing.y + side * off
+		middle = clampf(middle, 4.0, WorldMap.SIZE - 5.0)
+		middle = clampf(middle, before - 1.4, before + 1.4)
+		var lean := middle - before
+		before = middle
+		var room := _from_other_shores(x, middle)
+		if room < B.RIVER_NEEDS - 8.0:  # It rises here, short of the next shore.
+			break
+		var half := lerpf(B.RIVER_WIDE.y, B.RIVER_WIDE.x, exp(-up / B.RIVER_NARROWS)) + bends.get_noise_2d(up * 3.0, 70.0) * 0.5
+		half += B.RIVER_MOUTH * exp(-up / 5.0)
+		half *= clampf((room - B.RIVER_NEEDS + 9.0) / 9.0, 0.45, 1.0)
+		half *= sqrt(1.0 + lean * lean)
+		var is_ford := up >= fords_at and up < fords_at + B.FORD_WIDE
+		if up == fords_at + B.FORD_WIDE:
+			fords_at = up + dice.randi_range(B.FORDS_APART.x, B.FORDS_APART.y)
+		_map.course.append(Vector2i(x, roundi(middle)))
+		var banks := int(half) + 4
+		for y in range(maxi(0, roundi(middle) - banks), mini(WorldMap.SIZE, roundi(middle) + banks + 1)):
+			var cell := Vector2i(x, y)
+			var out := absf(y - middle)
+			if out <= half:
+				if _map.is_water(cell) and not _map.river.has(cell):
+					if out < half - 1.3:  # The channel runs on through the shallows of the sea.
+						_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.DEEP
+					continue
+				var kind := WorldMap.Terrain.DEEP if out < half - 1.3 and half > 2.0 else WorldMap.Terrain.SHALLOW
+				_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.FORD if is_ford else kind
+				_map.river[cell] = up >= B.TIDE_REACHES
+				_map.trees.erase(cell)
+			elif up < B.TIDE_REACHES and not is_ford and _map.terrain_at(cell) == WorldMap.Terrain.GRASS:
+				if out < half + 1.6 + bends.get_noise_2d(up * 4.0, y * 4.0) * 2.2:
+					_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.MARSH
+	for x in range(mouth, mini(mouth + 6, WorldMap.SIZE)):
+		for y in range(row - 4, row + 5):
+			if _map.is_sea(Vector2i(x, y)):
+				_map.terrain[WorldMap.index_of(Vector2i(x, y))] = WorldMap.Terrain.DEEP
+	_map.rebuild_paths()
+
+
+## How far in from the closest shore that ships don't land on.
+func _from_other_shores(x: float, y: float) -> float:
+	var least := INF
+	for side in _shores:
+		if side > 0:
+			least = minf(least, _inland(side, x, clampf(y, 0.0, WorldMap.SIZE - 1.0)))
+	return least
+
+
 ## Where two shores meet, bits of land can be left out at sea.
 func _sink_islets() -> void:
 	var is_changed := false
@@ -160,6 +238,9 @@ func _sink_islets() -> void:
 		if _map.is_walkable(cell) and not _map.reachable(_map.start, cell):
 			_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.SHALLOW
 			_map.trees.erase(cell)
+			for step in WorldMap.ORTHOGONAL:  # Or in a bend of the river.
+				if _map.river.has(cell + step):
+					_map.river[cell] = _map.river[cell + step]
 			is_changed = true
 	if is_changed:
 		_map.rebuild_paths()
@@ -267,7 +348,7 @@ func _settle_town(seed_value: int) -> void:
 			continue
 		if behind(middle.x, middle.y) < B.TOWN_INLAND - slack / 2:
 			continue
-		if not _map.reachable(_map.start, middle):
+		if not _map.reachable(_map.start, middle) or _is_across_river(middle):
 			continue
 		var spoiled := 0
 		for cell in WorldMap.cells_in(Rect2i(middle, Vector2i.ONE).grow(B.TOWN_SIZE + 1)):
@@ -294,6 +375,15 @@ func _settle_town(seed_value: int) -> void:
 		var house := Rect2i(best + Vector2i((way * (B.TOWN_SIZE - 1.9)).round()) - size / 2, size)
 		if not _map.houses.any(func(other: Rect2i) -> bool: return other.grow(1).intersects(house)):
 			_map.houses.append(house)
+
+
+## Whether the river lies between somewhere and the landing place. Its course has one cell
+## for each step inland.
+func _is_across_river(cell: Vector2i) -> bool:
+	if _map.course.is_empty():
+		return false
+	var beside := _map.course[clampi(_map.course[0].x - cell.x, 0, _map.course.size() - 1)]
+	return signi(cell.y - beside.y) == signi(_map.course[0].y - _map.landing.y)
 
 
 ## Takes away any house that shuts in a bit of ground, against a bluff or another house.
@@ -329,7 +419,7 @@ func _turn() -> void:
 	for y in CORNERS:
 		for x in CORNERS:
 			_map.steps[x * CORNERS + CORNERS - 1 - y] = steps[y * CORNERS + x]
-	for cells: Dictionary in [_map.trees, _map.hollows, _map.dark]:
+	for cells: Dictionary in [_map.trees, _map.hollows, _map.dark, _map.river]:
 		var before := cells.duplicate()
 		cells.clear()
 		for cell: Vector2i in before:
@@ -337,6 +427,8 @@ func _turn() -> void:
 	# The corner of the landing place that was at the bottom left is now at the top left.
 	_map.landing = turned.call(_map.landing + Vector2i(0, LANDING_SIZE - 1))
 	_map.start = turned.call(_map.start)
+	for i in _map.course.size():
+		_map.course[i] = turned.call(_map.course[i])
 	_map.town = turned.call(_map.town)
 	for i in _map.houses.size():
 		var house := _map.houses[i]

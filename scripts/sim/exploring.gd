@@ -21,6 +21,8 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const ALONG_SHORE := 6  ## Cells between the places a party makes for on its way along one.
+const UP_FROM_MOUTH := 4  ## The same up a river, from here.
+const BANK_REACH := 8
 const LOOKS_EVERY := 8  ## Ticks between looking out to sea for fish.
 const FALL_IN := 14  ## How far along a leg people may start from.
 const FAR_ENOUGH := 100000  ## Ticks, for a party that is hurried home.
@@ -50,9 +52,16 @@ static func has_been(sim: Colony, goal: Expedition.Goal) -> bool:
 static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 	if goal == Expedition.Goal.TOWN:
 		return sim.neighbors.is_met
+	if goal == Expedition.Goal.RIVER and sim.map.course.is_empty():
+		return true  # There is none.
 	if goal == Expedition.Goal.INLAND:
 		return sim.map.explored_count * 100 >= B.MOSTLY_EXPLORED * WorldMap.SIZE * WorldMap.SIZE
 	return sim.reports.any(func(report: Dictionary) -> bool: return report["goal"] == goal and report["end"])
+
+
+## Whether anyone has been far enough up the river to find it fresh.
+static func knows_fresh_water(sim: Colony) -> bool:
+	return sim.map.course.any(func(cell: Vector2i) -> bool: return sim.map.river.get(cell, false) and sim.map.is_explored(cell))
 
 
 ## The whole way out to where a party would go, if it had the food. Empty if there is
@@ -66,7 +75,35 @@ static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 			var to := _least_known(sim, from)
 			var way: Array[Vector2i] = []
 			return way if to == Colony.NOWHERE else sim.map.find_path(from, to)
+		Expedition.Goal.RIVER:
+			return _way_up_river(sim, from)
 	return _way_along_shore(sim, from, goal)
+
+
+## Along whichever bank is closer, from the mouth.
+static func _way_up_river(sim: Colony, from: Vector2i) -> Array[Vector2i]:
+	var route: Array[Vector2i] = []
+	var at := from
+	for i in range(UP_FROM_MOUTH, sim.map.course.size(), ALONG_SHORE):
+		var bank := _bank_beside(sim, sim.map.course[i], at)
+		if bank != Colony.NOWHERE and bank != at:
+			route.append_array(sim.map.find_path(at, bank))
+			at = bank
+	return route
+
+
+## The best dry ground near a cell of the river for someone who is at `from`.
+static func _bank_beside(sim: Colony, middle: Vector2i, from: Vector2i) -> Vector2i:
+	var best := Colony.NOWHERE
+	var best_score := INF
+	for cell in WorldMap.cells_in(Rect2i(middle, Vector2i.ONE).grow(BANK_REACH)):
+		if not sim.map.is_walkable(cell) or sim.map.is_water(cell) or not sim.map.reachable(from, cell):
+			continue
+		var score := WorldMap.distance(cell, middle) * 2.0 + WorldMap.distance(cell, from) + sim.map.move_cost(cell)
+		if score < best_score:
+			best = cell
+			best_score = score
+	return best
 
 
 static func _way_along_shore(sim: Colony, from: Vector2i, goal: Expedition.Goal) -> Array[Vector2i]:
@@ -558,6 +595,7 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		"fish": party.fish, "end": party.turned == Expedition.Turned.AT_THE_END and not people.is_empty(),
 		"turned": party.turned, "regard": party.regard, "day": sim.day(),
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew,
+		"fresh": knows_fresh_water(sim),
 		"traded": sim.neighbors.is_met and party.goal == Expedition.Goal.TOWN and not party.is_first, "seed": party.seed, "food": party.bought,
 	})
 	if party.lost.is_empty() and not people.is_empty():

@@ -36,6 +36,7 @@ const FASTEST_SHOWN := 3  ## However fast the game runs, people don't move their
 const TERRAIN_NAMES := {
 	WorldMap.Terrain.DEEP: "Deep water",
 	WorldMap.Terrain.SHALLOW: "Shallows",
+	WorldMap.Terrain.FORD: "A ford, shallow enough to wade",
 	WorldMap.Terrain.SAND: "Beach",
 	WorldMap.Terrain.GRASS: "Open ground",
 	WorldMap.Terrain.MARSH: "Marsh, slow going and no place to live",
@@ -706,7 +707,9 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	if sim.map.hollows.has(cell):
 		return "Green hollow, with ferns and rushes"
 	if sim.map.is_water(cell):
-		return "%s: %s" % [TERRAIN_NAMES[sim.map.terrain_at(cell)], Widgets.shore(sim)]
+		var kind := sim.map.terrain_at(cell)
+		var what: String = "River" if sim.map.river.has(cell) and kind != WorldMap.Terrain.FORD else TERRAIN_NAMES[kind]
+		return "%s: %s" % [what, Widgets.water_here(sim, cell)]
 	if sim.map.slope_at(cell) >= B.STEEP:
 		return "A bluff, too steep to climb"
 	if sim.map.slope_at(cell) > 0:

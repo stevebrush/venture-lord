@@ -290,4 +290,4 @@ func test_explore_every_map_has_a_town() -> void:
 			sim.apply_command({"type": "dev_reveal"})
 			check(Construction.placement_problem(sim, Defs.COTTAGE, sim.map.town).contains("neighbors"), "%s: a cottage in the town" % where)
 			for goal: Goal in Goal.values():
-				check(not Exploring.way_to(sim, goal).is_empty() or goal == Goal.INLAND, "%s: no way to %d" % [where, goal])
+				check(not Exploring.way_to(sim, goal).is_empty() or goal == Goal.INLAND or Exploring.has_explored(sim, goal), "%s: no way to %d" % [where, goal])

@@ -1,5 +1,6 @@
 extends RefCounted
-## How good the water is at the shore and in the wells, and where people get it.
+## How good the water is at the shore, in the river and in the wells, and where people get
+## it. As far up as the tide reaches, the river is as bad as the shore.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -25,6 +26,16 @@ static func shore_water_change(sim: Colony) -> int:
 	return B.SHORE_WATER[(_month(sim) + 1) % 12] - shore_water(sim)
 
 
+## The same in the river, above the tide.
+static func river_water(sim: Colony) -> B.Water:
+	return B.RIVER_WATER[_month(sim)]
+
+
+## How good the water is that someone standing here can reach, or that is here.
+static func water_at(sim: Colony, cell: Vector2i) -> B.Water:
+	return river_water(sim) if _is_by_fresh(sim, cell) else shore_water(sim)
+
+
 static func well_water(sim: Colony, well: Building) -> B.Water:
 	return B.Water.SWEET if well.sweet else B.WELL_WATER[_month(sim)]
 
@@ -33,51 +44,75 @@ static func wells(sim: Colony) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool: return each.done and each.kind == Defs.WELL)
 
 
-## Where a kitchen's water comes from now: the "well", or null for the shore, with
-## its "cell", how "far" that is and how good the "water" is. The worse the closest
-## water is, the further cooks will go for better.
+## Where a kitchen's water comes from now: the "well", or null for the shore or the river,
+## with its "cell", how "far" that is, how good the "water" is, and whether it "is_river".
+## The worse the closest water is, the further cooks will go for better.
 static func water_for(sim: Colony, kitchen: Building) -> Dictionary:
-	var shore := _shore_by(sim, kitchen)
 	var best := {}
 	var best_score := INF
-	if shore != Colony.NOWHERE:
-		best = {"well": null, "cell": shore, "water": shore_water(sim)}
-		best["far"] = WorldMap.distance(kitchen.cell, shore)
-		best_score = best["far"] + B.WATER_MINDED[shore_water(sim)]
+	for is_river: bool in [false, true]:
+		var bank := _bank_by(sim, kitchen, is_river)
+		if bank == Colony.NOWHERE:
+			continue
+		var water := river_water(sim) if is_river else shore_water(sim)
+		var far := WorldMap.distance(kitchen.cell, bank)
+		if is_river and far > B.RIVER_REACH:
+			continue
+		if far + B.WATER_MINDED[water] < best_score:
+			best = {"well": null, "cell": bank, "water": water, "far": far, "is_river": is_river}
+			best_score = far + B.WATER_MINDED[water]
 	for well in wells(sim):
 		var far := WorldMap.distance(kitchen.cell, well.cell)
 		var score := far + B.WATER_MINDED[well_water(sim, well)]
 		if score <= best_score:
-			best = {"well": well, "cell": well.cell, "water": well_water(sim, well), "far": far}
+			best = {"well": well, "cell": well.cell, "water": well_water(sim, well), "far": far, "is_river": false}
 			best_score = score
 	return best
 
 
-## What people drink with cold food: a well if there is one close by, or the shore.
+## What people drink with cold food: from a well or the river if either is close by, or
+## the shore.
 static func water_near(sim: Colony, store: Building) -> B.Water:
 	var best := shore_water(sim)
+	var bank := _bank_by(sim, store, true)
+	if bank != Colony.NOWHERE and WorldMap.distance(store.cell, bank) <= B.WELL_REACH:
+		best = mini(best, river_water(sim)) as B.Water
 	for well in wells(sim):
 		if WorldMap.distance(store.cell, well.cell) <= B.WELL_REACH:
 			best = mini(best, well_water(sim, well)) as B.Water
 	return best
 
 
-## The closest place to a building where someone can fill a bucket from the shore.
-## The land doesn't change, so it only has to be worked out again if it is built on.
-static func _shore_by(sim: Colony, building: Building) -> Vector2i:
-	var known: Vector2i = sim.shores.get(building.cell, Colony.NOWHERE)
+## The closest place to a building where someone can fill a bucket from the shore, or from
+## the river above the tide. The land doesn't change, so it only has to be worked out again
+## if it is built on.
+static func _bank_by(sim: Colony, building: Building, is_river: bool) -> Vector2i:
+	var key := Vector3i(building.cell.x, building.cell.y, int(is_river))
+	var known: Vector2i = sim.banks.get(key, Colony.NOWHERE)
 	var from := Tasks.gathering_cell(sim)
 	if known != Colony.NOWHERE and sim.map.reachable(from, known):
 		return known
+	if sim.banks.has(key) and known == Colony.NOWHERE:
+		return known  # There is none.
 	var best := Colony.NOWHERE
 	var best_gap := INF
-	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)):
-		var gap := WorldMap.distance(building.cell, cell)
-		if gap >= best_gap or not sim.map.is_walkable(cell) or not sim.map.reachable(from, cell):
+	for water: Vector2i in sim.map.river if is_river else WorldMap.cells_in(WorldMap.WHOLE):
+		if WorldMap.distance(building.cell, water) >= best_gap + 2.0 or not sim.map.is_water(water):
+			continue
+		if sim.map.river.get(water, false) != is_river:
 			continue
 		for step in WorldMap.ORTHOGONAL:
-			if sim.map.in_bounds(cell + step) and sim.map.is_water(cell + step):
+			var cell := water + step
+			var gap := WorldMap.distance(building.cell, cell)
+			if gap < best_gap and sim.map.is_walkable(cell) and sim.map.reachable(from, cell):
 				best = cell
 				best_gap = gap
-	sim.shores[building.cell] = best
+	sim.banks[key] = best
 	return best
+
+
+## Whether a cell is, or is beside, water that is fresh.
+static func _is_by_fresh(sim: Colony, cell: Vector2i) -> bool:
+	return sim.map.river.get(cell, false) or WorldMap.ORTHOGONAL.any(func(step: Vector2i) -> bool:
+		return sim.map.river.get(cell + step, false)
+	)

@@ -46,7 +46,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 16
+const SAVE_VERSION := 17
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -55,7 +55,7 @@ var rng := RandomNumberGenerator.new()
 var parties: Array[Expedition] = []  ## Out exploring, or about to be.
 ## What each party came back with, in order: its "goal", how many "went" and came "back",
 ## the names of those "lost", the fishing spots found as "fish", how many cells they were
-## the first to have "seen", whether they got to the "end" and why they "turned" (see
+## the first to have "seen", whether anyone knows by now where the river is "fresh", whether they got to the "end" and why they "turned" (see
 ## Expedition.Turned), how many "days" they took, and how they changed what the neighbors
 ## think as "regard".
 var reports: Array[Dictionary] = []
@@ -119,7 +119,7 @@ var revision := 0
 
 var next_building_id := 1
 var next_settler_id := 0
-var shores: Dictionary[Vector2i, Vector2i] = {}  ## See Water._shore_by(). Not saved.
+var banks: Dictionary[Vector3i, Vector2i] = {}  ## See Water._bank_by(). Not saved.
 
 
 func setup(seed_value: int, place := Place.new()) -> void:

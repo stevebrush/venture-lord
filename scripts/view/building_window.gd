@@ -265,7 +265,7 @@ func _source_text() -> String:
 	var well: Building = source["well"]
 	var text := "%s, from %s" % [
 		Widgets.sentence(Widgets.WATERS[source["water"]]),
-		"the shore" if well == null else "the %s" % well.title().to_lower(),
+		("the river" if source["is_river"] else "the shore") if well == null else "the %s" % well.title().to_lower(),
 	]
 	if source["far"] > FAR_FOR_WATER:
 		text += "\nA long walk, which keeps cooks from cooking"
