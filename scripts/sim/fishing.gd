@@ -75,6 +75,8 @@ static func stock_the_shore(sim: Colony, dice: RandomNumberGenerator) -> void:
 	for cell in _likely_spots(sim, dice):
 		var gap := WorldMap.distance(cell, sim.map.landing)
 		var is_near := gap <= B.NEAR_SHORE
+		if sim.map.creek.has(cell):
+			continue
 		var is_river := sim.map.river.has(cell)
 		if is_river and (is_near or up_river >= B.RIVER_SPOTS):
 			continue

@@ -27,6 +27,9 @@ var town_side := 0
 var town_away := B.TOWN_AWAY
 var town_inland := B.TOWN_INLAND
 var is_deep_ashore := false  ## Whether ships can lie right at the landing place.
+## Whether the landing place is on what is all but an island, joined to the land by a neck
+## that is under water at high tide.
+var is_near_island := false
 var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
 
 
@@ -46,7 +49,8 @@ static func by_the_sea(words: String) -> RefCounted:
 ## Jamestown Island and the country round it, as near as this kind of map comes to it. It
 ## lay on the north bank of the James, far up from the sea, so what is the sea on other maps
 ## is the river here: wide, and salt from the tide. Ships could lie close in. Up the river to
-## the west was the town of the Paspahegh, by the mouth of the Chickahominy.
+## the west was the town of the Paspahegh, by the mouth of the Chickahominy. The island
+## itself was mostly marsh, with a creek behind it, and a narrow neck at the western end.
 static func jamestown() -> RefCounted:
 	var place := new()
 	place.sea = [Coast.SOUTH] as Array[Coast]
@@ -57,4 +61,5 @@ static func jamestown() -> RefCounted:
 	place.town_away = Vector2i(38, 48)
 	place.town_inland = 9.0
 	place.is_deep_ashore = true
+	place.is_near_island = true
 	return place

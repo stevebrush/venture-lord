@@ -42,6 +42,9 @@ var dark: Dictionary[Vector2i, bool] = {}
 ## of the tide. The course is down the middle of it, from the mouth to as far up as it goes.
 var river: Dictionary[Vector2i, bool] = {}
 var course: Array[Vector2i] = []
+## A salt creek that cuts the land behind the landing place off, but for a neck. It is
+## counted as river too, but nobody fishes it or goes up it.
+var creek: Dictionary[Vector2i, bool] = {}
 ## The neighbors' town: its middle, which is open ground, and what each house covers.
 var town := Vector2i(-1, -1)
 var houses: Array[Rect2i] = []
@@ -382,6 +385,7 @@ func to_dict() -> Dictionary:
 		"start": [start.x, start.y],
 		"river": _number_list(_as_numbers(river)),
 		"course": course.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y]),
+		"creek": _cell_list(creek.keys()),
 		"fields": _as_pairs(fields),
 		"springs": _as_pairs(springs),
 		"told": _cell_list(told.keys()),
@@ -414,6 +418,7 @@ func from_dict(data: Dictionary) -> void:
 	course.clear()
 	for entry: Array in data["course"]:
 		course.append(Vector2i(int(entry[0]), int(entry[1])))
+	_read_cells(data["creek"], creek)
 	_read_pairs(data["fields"], fields)
 	_read_pairs(data["springs"], springs)
 	_read_cells(data["told"], told)

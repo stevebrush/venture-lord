@@ -28,6 +28,8 @@ var _map: WorldMap
 ## For each shore, how far out it is at each point along it. The first is the one that
 ## ships land on, and the others follow it round clockwise.
 var _shores: Dictionary[int, PackedFloat64Array] = {}
+var _island: Dictionary[Vector2i, bool] = {}  ## The ground of a near-island, if there is one.
+var _neck_side := 1.0  ## Which way along the shore the neck is from the landing place.
 
 
 func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
@@ -35,14 +37,21 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 	_lay_out(rng, place)
 	_choose_landing(place)
 	_make_dry_way(rng.seed)
-	_open_glade(rng.seed)
 	_map.river.clear()
 	_map.course.clear()
+	_island.clear()
+	_map.creek.clear()
+	if place.is_near_island:
+		_cut_off_island(rng.seed, place)
+	_open_glade(rng.seed)
+	if place.is_near_island:
+		_drown_island(rng.seed)
 	if place.has_river:
 		_carve_river(rng.seed, place)
 	_map.rebuild_paths()
+	_ford_where_cut_off()
 	_sink_islets()
-	_make_hollows(rng.seed)
+	_make_hollows(rng.seed, B.ISLAND_HOLLOW if place.is_near_island else B.FIRST_HOLLOW)
 	_make_dark_earth(rng.seed)
 	_settle_town(rng.seed, place)
 	Hills.new().raise(_map, rng.seed, behind)
@@ -162,6 +171,78 @@ func _make_dry_way(seed_value: int) -> void:
 				_map.terrain[WorldMap.index_of(Vector2i(x, y))] = WorldMap.Terrain.GRASS
 
 
+## Cuts a creek round behind the landing place, from the shore on one side to just short
+## of it on the other. What is left between its end and the shore is the neck, which people
+## can wade, slowly. It is salt, as the tide comes up it.
+func _cut_off_island(seed_value: int, place: Place) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 131 + 17
+	var toward := float(place.mouth_side if place.mouth_side != 0 else 1)
+	_neck_side = toward
+	var points: Array[Vector2] = []
+	for point in B.CREEK:
+		var jitter := Vector2(dice.randf_range(-1.0, 1.0), dice.randf_range(-1.0, 1.0)) * 0.8
+		points.append(Vector2(_map.landing) + Vector2(-point.x, point.y * toward) + jitter)
+	points[0].x = _shores[0][clampi(int(points[0].y), 0, WorldMap.SIZE)] + 1.0  # Out at sea.
+	var creek: Dictionary[Vector2i, bool] = {}
+	for i in points.size() - 1:
+		var length := points[i].distance_to(points[i + 1])
+		for step in int(length * 4.0) + 1:
+			var part := step / maxf(1.0, length * 4.0)
+			var along := (i + part) / (points.size() - 1)
+			var at := points[i].lerp(points[i + 1], part)
+			var half := lerpf(B.CREEK_WIDE.x, B.CREEK_WIDE.y, along)
+			for cell in WorldMap.cells_in(Rect2i(Vector2i(at.round()), Vector2i.ONE).grow(ceili(half) + 1)):
+				if _map.in_bounds(cell) and Vector2(cell).distance_to(at) <= half and not (_map.is_water(cell) and not _map.river.has(cell)):
+					creek[cell] = Vector2(cell).distance_to(at) < half - 1.0 and half > 2.0
+	for cell in creek:
+		_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.DEEP if creek[cell] else WorldMap.Terrain.SHALLOW
+		_map.river[cell] = false
+		_map.creek[cell] = true
+		_map.trees.erase(cell)
+	# From the end of the creek straight out to the river.
+	var end := Vector2i(points.back().round())
+	var neck: Dictionary[Vector2i, bool] = {}
+	for across in range(-B.NECK_WIDE, B.NECK_WIDE + 1):
+		var cell := end + Vector2i(0, across)
+		while _map.in_bounds(cell) and not (_map.is_water(cell) and not _map.river.has(cell)):
+			if not creek.has(cell):
+				neck[cell] = true
+			cell.x += 1
+	for cell in neck:
+		_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.FORD
+		_map.river[cell] = false
+		_map.creek[cell] = true
+		_map.trees.erase(cell)
+	# The island is whatever can be reached from the landing place without crossing.
+	var queue: Array[Vector2i] = [_map.landing]
+	_island[_map.landing] = true
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_back()
+		for step in WorldMap.ORTHOGONAL:
+			var next := cell + step
+			if _map.in_bounds(next) and not _island.has(next) and not _map.is_water(next):
+				_island[next] = true
+				queue.append(next)
+
+
+## More than half of it is marsh, most of all away from the neck, where the ground is
+## higher. The open ground behind the landing place stays dry.
+func _drown_island(seed_value: int) -> void:
+	var wet := _noise_seeded(seed_value * 137 + 3, 0.09)
+	var far_end := 0.0
+	for cell in _island:
+		far_end = maxf(far_end, absf(cell.y - _map.landing.y))
+	for cell in _island:
+		if _map.in_glade(cell) or _map.terrain_at(cell) != WorldMap.Terrain.GRASS:
+			continue
+		# Further from the neck is wetter. The neck is the other way from the creek's mouth.
+		var toward_neck := (cell.y - _map.landing.y) * _neck_side
+		var lean := clampf(-toward_neck / maxf(1.0, far_end), -1.0, 1.0)
+		if wet.get_noise_2d(cell.x, cell.y) + lean * 0.55 > 0.42 - B.ISLAND_MARSH / 100.0 * 0.9:
+			_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.MARSH
+
+
 ## Leaves some level, open ground behind the landing place, so that there is somewhere to
 ## begin building before any trees are cut.
 func _open_glade(seed_value: int) -> void:
@@ -256,6 +337,34 @@ func _carve_river(seed_value: int, place: Place) -> void:
 	_map.rebuild_paths()
 
 
+## Wherever the river leaves land on the far side with no way to it, there is another ford,
+## at the first place up from the mouth where it would make a way.
+func _ford_where_cut_off() -> void:
+	for attempt in 6:
+		var stranded := WorldMap.cells_in(WorldMap.WHOLE).filter(func(cell: Vector2i) -> bool:
+			return _map.is_walkable(cell) and not _map.reachable(_map.start, cell)
+		)
+		if stranded.size() < 40 or _map.course.is_empty():
+			return
+		for i in range(B.FIRST_FORD.x, _map.course.size()):
+			var x := _map.course[i].x
+			var column := range(WorldMap.SIZE).map(func(y: int) -> Vector2i: return Vector2i(x, y)).filter(func(cell: Vector2i) -> bool:
+				return _map.river.has(cell) and absi(cell.y - _map.course[i].y) < 8
+			)
+			if column.is_empty():
+				continue
+			var low: Vector2i = column.min() + Vector2i.UP
+			var high: Vector2i = column.max() + Vector2i.DOWN
+			if _map.is_walkable(low) and _map.is_walkable(high) and _map.reachable(_map.start, low) != _map.reachable(_map.start, high):
+				for cell: Vector2i in column:
+					for wide in B.FORD_WIDE:
+						var at := cell + Vector2i(-wide, 0)
+						if _map.river.has(at):
+							_map.terrain[WorldMap.index_of(at)] = WorldMap.Terrain.FORD
+				_map.rebuild_paths()
+				break
+
+
 ## How far in from the closest shore that ships don't land on.
 func _from_other_shores(x: float, y: float) -> float:
 	var least := INF
@@ -283,7 +392,7 @@ func _sink_islets() -> void:
 ## Scatters the green hollows inland, the first of them not too far from the
 ## landing place. They have their own dice, so the rest of a map doesn't depend on
 ## them. Nothing but ferns grows in one.
-func _make_hollows(seed_value: int) -> void:
+func _make_hollows(seed_value: int, first: Vector2i) -> void:
 	_map.hollows.clear()
 	_map.springs.clear()
 	var dice := RandomNumberGenerator.new()
@@ -292,14 +401,14 @@ func _make_hollows(seed_value: int) -> void:
 	for attempt in 4000:
 		if middles.size() >= B.HOLLOWS:
 			break
-		var middle := _somewhere(dice, 3, B.FIRST_HOLLOW.y if middles.is_empty() else WorldMap.SIZE)
+		var middle := _somewhere(dice, 3, first.y if middles.is_empty() else WorldMap.SIZE)
 		var inland := behind(middle.x, middle.y)
 		if inland < B.HOLLOW_INLAND.x or inland > B.HOLLOW_INLAND.y:
 			continue
 		var gap := WorldMap.distance(middle, _map.landing)
-		if middles.is_empty() and (gap < B.FIRST_HOLLOW.x or gap > B.FIRST_HOLLOW.y):
+		if middles.is_empty() and (gap < first.x or gap > first.y):
 			continue
-		if gap < B.FIRST_HOLLOW.x or not _map.reachable(_map.landing - Vector2i(1, 0), middle):
+		if _island.has(middle) or gap < B.FIRST_HOLLOW.x or not _map.reachable(_map.landing - Vector2i(1, 0), middle):
 			continue
 		if middles.any(func(other: Vector2i) -> bool: return WorldMap.distance(middle, other) < B.HOLLOWS_APART):
 			continue
@@ -339,6 +448,8 @@ func _make_dark_earth(seed_value: int) -> void:
 			continue
 		var gap := WorldMap.distance(middle, spring)
 		var off := WorldMap.distance(middle, _map.landing)
+		if _island.has(middle):
+			continue
 		if WorldMap.distance(middle, _map.glade) < B.GLADE + B.DARK_SIZE - 1.0:  # Oaks grow on it.
 			continue
 		# Where there is no room for it there, the first goes wherever it fits.
@@ -461,7 +572,7 @@ func _turn() -> void:
 	for y in CORNERS:
 		for x in CORNERS:
 			_map.steps[x * CORNERS + CORNERS - 1 - y] = steps[y * CORNERS + x]
-	for cells: Dictionary in [_map.trees, _map.hollows, _map.dark, _map.river]:
+	for cells: Dictionary in [_map.trees, _map.hollows, _map.dark, _map.river, _map.creek]:
 		var before := cells.duplicate()
 		cells.clear()
 		for cell: Vector2i in before:
@@ -483,6 +594,14 @@ func _turn() -> void:
 func _noise(rng: RandomNumberGenerator, frequency: float) -> FastNoiseLite:
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi() & 0x7fffffff
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = frequency
+	return noise
+
+
+static func _noise_seeded(seed_value: int, frequency: float) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value & 0x7fffffff
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.frequency = frequency
 	return noise

@@ -140,6 +140,29 @@ func test_places_jamestown() -> void:
 	check(first.town.x < first.landing.x - 20 and first.course[0].x < first.town.x, "the town at %s, the mouth at %s" % [first.town, first.course[0]])
 	check(first.landing.y - first.town.y < 24, "the town is a long way from the James")
 	check(Place.new().map_seed < 0, "other places are always the same")
+	# Nearly an island: the only way off without a boat is the neck, which is wading.
+	var island := {first.landing: true}
+	var queue: Array[Vector2i] = [first.landing]
+	var marsh := 0
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_back()
+		marsh += int(first.terrain_at(cell) == WorldMap.Terrain.MARSH)
+		for step in WorldMap.ORTHOGONAL:
+			var next: Vector2i = cell + step
+			if first.in_bounds(next) and not island.has(next) and not first.is_water(next):
+				island[next] = true
+				queue.append(next)
+	check(island.size() > 400 and island.size() < 2000, "an island of %d cells" % island.size())
+	check(not island.has(first.town) and first.reachable(first.start, first.town), "the town is on the island, or can't be reached")
+	check(marsh * 100 > island.size() * 40, "only %d of %d cells of the island are marsh" % [marsh, island.size()])
+	check(first.springs.all(func(cell: Vector2i) -> bool: return not island.has(cell)), "a spring on the island")
+	check(first.fish.keys().all(func(cell: Vector2i) -> bool: return not first.creek.has(cell)), "fish in the creek")
+	var fords := first.creek.keys().filter(func(cell: Vector2i) -> bool: return first.terrain_at(cell) == WorldMap.Terrain.FORD)
+	check(fords.size() >= 3, "no neck")
+	check(WorldMap.distance(fords[0], first.town) < WorldMap.distance(fords[0], first.landing) + 25, "the neck is on the far side from the town")
+	var loaded := WorldMap.new()
+	loaded.from_dict(first.to_dict())
+	check(loaded.creek == first.creek, "the creek is lost on loading")
 	var deep := 0
 	for out in range(1, 6):
 		deep += int(first.terrain_at(first.landing + first.seaward * out) == WorldMap.Terrain.DEEP)
