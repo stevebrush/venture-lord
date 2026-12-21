@@ -3,6 +3,7 @@ extends Node2D
 ## the views what to show.
 ##
 ## Start on a chosen map with:  Godot --path . -- --seed=42
+## and the sea on other sides with:  --sea=west  or, for a cape,  --sea=south,east
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -20,6 +21,7 @@ const Iso := preload("res://scripts/view/iso.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const ObjectsView := preload("res://scripts/view/objects_view.gd")
 const OverlayView := preload("res://scripts/view/overlay_view.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -79,7 +81,7 @@ var _spot_color := OverlayView.GOOD
 
 func _ready() -> void:
 	if saved.is_empty():
-		sim.setup(_chosen_seed())
+		sim.setup(_chosen_seed(), _chosen_place())
 	else:
 		sim.from_dict(saved)
 		saved = {}
@@ -95,7 +97,7 @@ func _ready() -> void:
 
 	var corners := _iso.outline(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE))
 	_camera.limits = Rect2(corners[3].x, corners[0].y, corners[1].x - corners[3].x, corners[2].y - corners[0].y)
-	_camera.position = _iso.to_world(Vector2(sim.map.landing) - Vector2(3, 0))
+	_camera.position = _iso.to_world(sim.map.landing + sim.map.inland() * 3)
 
 	_hud.speed_chosen.connect(set_speed)
 	_hud.build_toggled.connect(toggle_build)
@@ -731,6 +733,14 @@ func _span(a: Vector2i, b: Vector2i) -> Rect2i:
 
 func _cell_at(world: Vector2) -> Vector2i:
 	return _iso.to_cell(_ground.to_local(world))
+
+
+## Where the sea is, for trying other sorts of land. See Place.by_the_sea().
+func _chosen_place() -> Place:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--sea="):
+			return Place.by_the_sea(argument.trim_prefix("--sea="))
+	return Place.new()
 
 
 func _chosen_seed() -> int:

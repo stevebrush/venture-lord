@@ -21,7 +21,7 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 
 const TIMBER_PER_LOG := 4.0  ## How much each log drawn at a lumber camp stands for.
 const BADGE_HEIGHT := 46.0
-const SAILS_FROM := Vector2i(14, -16)  ## From where it lies, in tiles.
+const SAILS_FROM := Vector2i(14, 16)  ## From where it lies, in tiles out to sea and to the left.
 const RIPPLE_SPEED := 4.0  ## Pictures a second.
 const FISH_SHOWN := 6.0  ## Drawn at a spot that is full.
 const MARKED_TINT := Color(1.0, 0.86, 0.66)
@@ -434,9 +434,10 @@ func _show_ship(sim: Colony) -> void:
 		return
 	var berth := sim.map.landing
 	while sim.map.terrain_at(berth) != WorldMap.Terrain.DEEP:
-		berth.x += 1
+		berth += sim.map.seaward
 	var near := sim.ship.how_near()
-	var at := Vector2(berth + Vector2i(2, 2)).lerp(Vector2(berth + SAILS_FROM), pow(1.0 - near, 1.4))
+	var from := berth + sim.map.seaward * SAILS_FROM.x + sim.map.leftward() * SAILS_FROM.y
+	var at := Vector2(berth + sim.map.seaward * 2 - sim.map.leftward() * 2).lerp(Vector2(from), pow(1.0 - near, 1.4))
 	Art.apply(_ship, _art.ship(sim.ship.at != Ship.At.HERE))
 	_ship.flip_h = sim.ship.at == Ship.At.LEAVING
 	if _ship.flip_h:

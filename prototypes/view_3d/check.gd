@@ -47,7 +47,7 @@ func _take_shots() -> void:
 	for i in 700:
 		_main.people.remember_positions(_main.sim)
 		_main.sim.tick()
-	var town := Vector2(_main.sim.map.landing) - Vector2(7, 1)
+	var town := Vector2(_main.sim.map.landing + _main.sim.map.inland() * 7)
 	var hills := _highest()
 	for shot: Array in [
 		["town", town, 4, 0], ["town_close", town + Vector2(1, 0), 6, 0], ["town_turned", town, 4, 1], ["town_behind", town, 4, 2],
@@ -72,7 +72,7 @@ func _highest() -> Vector2:
 ## Plays with the mouse and keyboard, as a person would.
 func _try_controls() -> void:
 	_main.set_speed(0)
-	_main.eye.look(_main.land.place(Vector2(_main.sim.map.landing) - Vector2(9, 0)), 3, 0)
+	_main.eye.look(_main.land.place(Vector2(_main.sim.map.landing + _main.sim.map.inland() * 9)), 3, 0)
 	await process_frame
 	var middle := root.get_visible_rect().size / 2.0
 	var ahead: Vector3 = _main.land.under(_main.eye.position, -_main.eye.basis.z)
@@ -183,7 +183,7 @@ func _facing(cell: Vector2i) -> float:
 ## What each part of the drawing costs, by leaving it out.
 func _find_costs() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	_main.eye.look(_main.land.place(Vector2(_main.sim.map.landing) - Vector2(9, 0)), 4, 0)
+	_main.eye.look(_main.land.place(Vector2(_main.sim.map.landing + _main.sim.map.inland() * 9)), 4, 0)
 	print("window %s, picture %s, scale %s" % [root.size, root.get_texture().get_image().get_size(), root.scaling_3d_scale])
 	var sun: DirectionalLight3D = _main.sun
 	var parts := {
@@ -213,7 +213,7 @@ func _find_costs() -> void:
 func _measure() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	var town := _main.land.place(Vector2(_main.sim.map.landing) - Vector2(9, 0))
+	var town := _main.land.place(Vector2(_main.sim.map.landing + _main.sim.map.inland() * 9))
 	print("drawing at ", root.get_texture().get_size())
 	for speed: int in [1, 8]:
 		_main.set_speed(speed)

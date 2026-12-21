@@ -1084,17 +1084,17 @@ func test_there_are_fishing_spots_on_every_shore() -> void:
 		var sim := _colony(seed_value)
 		var spots := sim.map.fish.keys()
 		check(spots.size() >= 4, "map %d has %d spots" % [seed_value, spots.size()])
-		var near := spots.any(func(cell: Vector2i) -> bool: return absi(cell.y - sim.map.landing.y) <= 6)
+		var near := spots.any(func(cell: Vector2i) -> bool: return WorldMap.distance(cell, sim.map.landing) <= B.FIRST_SPOT.y)
 		check(near, "map %d has no spot near the landing place" % seed_value)
 		var close := spots.filter(func(cell: Vector2i) -> bool:
-			return absi(cell.y - sim.map.landing.y) <= B.NEAR_SHORE
+			return WorldMap.distance(cell, sim.map.landing) <= B.NEAR_SHORE
 		).size()
 		check(close >= 3 and close <= B.NEAR_SPOTS, "map %d has %d spots within reach" % [seed_value, close])
 		check(spots.size() - close >= 3, "map %d has %d spots further off" % [seed_value, spots.size() - close])
 		for cell: Vector2i in spots:
 			check(sim.map.is_water(cell), "map %d: a spot on land" % seed_value)
 			for other: Vector2i in spots:
-				check(cell == other or absi(cell.y - other.y) >= B.SPOTS_APART, "map %d: spots too close" % seed_value)
+				check(cell == other or WorldMap.distance(cell, other) >= B.SPOTS_APART, "map %d: spots too close" % seed_value)
 		for cell in WorldMap.cells_in(WHOLE_MAP):
 			if Construction.placement_problem(sim, Defs.FISHING_STAGE, cell) == "":
 				var spot := Construction.plan_building(sim, Defs.FISHING_STAGE, cell).spot

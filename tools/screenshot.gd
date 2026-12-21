@@ -32,7 +32,7 @@ func _play() -> void:
 	await process_frame
 	_give_orders(main)
 	main.get_node("Camera").change_zoom(int(_options["zoom"]))
-	main.get_node("Camera").position = main._iso.to_world(main.sim.map.landing - Vector2i(6, 1))
+	main.get_node("Camera").position = main._iso.to_world(main.sim.map.landing + main.sim.map.inland() * 6 + main.sim.map.leftward())
 	for day in String(_options["days"]).split(","):
 		while main.sim.tick_count < day.to_float() * B.TICKS_PER_DAY:
 			main._objects.remember_positions(main.sim)
@@ -61,7 +61,7 @@ func _place(main: Main, kind: String, nearest: int) -> Building:
 	var sim := main.sim
 	for away in range(nearest, 24):
 		for along: int in [0, -4, 4, -8, 8]:
-			var cell := sim.map.landing - Vector2i(away, along)
+			var cell := sim.map.landing + sim.map.inland() * away + sim.map.leftward() * along
 			var clear := true
 			for other in sim.buildings:
 				if other.rect().grow(1).intersects(Rect2i(cell, Vector2i(3, 2))):
@@ -70,7 +70,7 @@ func _place(main: Main, kind: String, nearest: int) -> Building:
 				var plan := Plan.new(Construction.plan_building(sim, kind, cell))
 				plan.workers = Crews.suggest_workers(sim, plan.building)
 				if plan.is_camp():
-					var woods := Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(16, 16))
+					var woods := Rect2i(sim.map.landing + sim.map.inland() * 10 - Vector2i(8, 8), Vector2i(16, 16))
 					plan.trees = Woodcutting.trees_for(sim, plan.building, woods)
 				main.command(plan.to_command())
 				return sim.buildings.back()

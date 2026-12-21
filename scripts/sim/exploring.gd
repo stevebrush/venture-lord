@@ -12,6 +12,7 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
 static func party_to(sim: Colony, goal: Expedition.Goal) -> Expedition:
@@ -37,11 +38,11 @@ static func has_been(sim: Colony, goal: Expedition.Goal) -> bool:
 static func _unseen_fish(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 	var unseen: Array[Vector2i] = []
 	for spot in sim.map.fish:
-		if (spot.y < sim.map.landing.y) == (goal == Expedition.Goal.NORTH):
+		if sim.map.is_left(spot) == (goal == Expedition.Goal.LEFT):
 			if not sim.map.known_fish.has(spot):
 				unseen.append(spot)
 	unseen.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		return absi(a.y - sim.map.landing.y) < absi(b.y - sim.map.landing.y)
+		return WorldMap.distance(a, sim.map.landing) < WorldMap.distance(b, sim.map.landing)
 	)
 	return unseen
 
@@ -133,16 +134,12 @@ static func _send_party_out(sim: Colony, goal: Expedition.Goal, people: Array[in
 static func _way_out(sim: Colony, goal: Expedition.Goal) -> Vector2i:
 	var from := Tasks.gathering_cell(sim)
 	for attempt in 80:
-		var to := from + Vector2i(
-			-sim.rng.randi_range(B.COMES_FROM.x, B.COMES_FROM.y), sim.rng.randi_range(-10, 10)
-		)
+		var to := from + sim.map.inland() * sim.rng.randi_range(B.COMES_FROM.x, B.COMES_FROM.y)
+		to -= sim.map.leftward() * sim.rng.randi_range(-10, 10)
 		if Expedition.is_shore(goal):
-			var row := B.SHORE_WALK + sim.rng.randi_range(-4, 4) - attempt / 10
-			to.y = sim.map.landing.y + (-row if goal == Expedition.Goal.NORTH else row)
-			to.x = 0
-			while sim.map.in_bounds(to) and not sim.map.is_water(to):
-				to.x += 1
-			to.x -= sim.rng.randi_range(2, 5)
+			var far := B.SHORE_WALK + sim.rng.randi_range(-4, 4) - attempt / 10
+			to = sim.map.landing + sim.map.leftward() * (far if goal == Expedition.Goal.LEFT else -far)
+			to = sim.map.water_out_from(to) + sim.map.inland() * sim.rng.randi_range(2, 5)
 		if sim.map.is_walkable(to) and sim.map.reachable(from, to):
 			return to
 	return from

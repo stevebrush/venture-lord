@@ -9,7 +9,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const CORNERS := WorldMap.SIZE + 1
 const HIGHEST := 9
-const HILLS_FROM := 8.0  ## Cells inland of the landing place.
+const HILLS_FROM := 8.0  ## Cells behind the landing place.
 const FULL_HEIGHT_AFTER := 34.0  ## Further cells before hills are as high as they get.
 const BLUFFS_FROM := 20.0
 const BLUFF := 3  ## Steps up a bluff, over one cell.
@@ -18,6 +18,7 @@ const TRIES := 12  ## At finding a way up everywhere.
 const NONE := -1
 
 var _map: WorldMap
+var _behind: Callable  ## See MapMaker.behind().
 var _steps := PackedInt32Array()
 var _patch_of := PackedInt32Array()  ## The level patch each corner is in, or NONE.
 var _patches: Array[PackedInt32Array] = []  ## The corners of each.
@@ -25,8 +26,9 @@ var _may_be_steep := PackedByteArray()
 
 
 ## Has its own dice, so that the rest of a map doesn't depend on it.
-func raise(map: WorldMap, seed_value: int) -> void:
+func raise(map: WorldMap, seed_value: int, behind: Callable) -> void:
 	_map = map
+	_behind = behind
 	_shape(seed_value)
 	_find_level_patches()
 	_add_bluffs(seed_value)
@@ -45,7 +47,7 @@ func _shape(seed_value: int) -> void:
 	_steps.resize(CORNERS * CORNERS)
 	for y in CORNERS:
 		for x in CORNERS:
-			var rise := clampf((_map.landing.x - x - HILLS_FROM) / FULL_HEIGHT_AFTER, 0.0, 1.0)
+			var rise := clampf((float(_behind.call(x, y)) - HILLS_FROM) / FULL_HEIGHT_AFTER, 0.0, 1.0)
 			var high := (broad.get_noise_2d(x, y) * 0.75 + 0.42) * HIGHEST + small.get_noise_2d(x, y) * 1.3
 			_steps[y * CORNERS + x] = clampi(roundi(high * rise), 0, HIGHEST - BLUFF)
 
@@ -91,7 +93,7 @@ func _lies_level(cell: Vector2i) -> bool:
 ## The sea and the beach, and the marsh just behind them.
 func _is_shore(cell: Vector2i) -> bool:
 	var kind := _map.terrain_at(cell)
-	return kind <= WorldMap.Terrain.SAND or (kind == WorldMap.Terrain.MARSH and _map.landing.x - cell.x < HILLS_FROM)
+	return kind <= WorldMap.Terrain.SAND or (kind == WorldMap.Terrain.MARSH and _behind.call(cell.x, cell.y) < HILLS_FROM)
 
 
 func _add_bluffs(seed_value: int) -> void:
@@ -102,7 +104,7 @@ func _add_bluffs(seed_value: int) -> void:
 	for y in CORNERS:
 		for x in CORNERS:
 			var at := y * CORNERS + x
-			var is_inland := _map.landing.x - x > BLUFFS_FROM
+			var is_inland: bool = _behind.call(x, y) > BLUFFS_FROM
 			# The other sides of the high ground slope, so that there are ways up.
 			_may_be_steep[at] = int(is_inland and steep.get_noise_2d(x, y) > -0.05)
 			if is_inland and high.get_noise_2d(x, y) > BLUFF_ABOVE and _patch_of[at] == NONE:
@@ -149,7 +151,7 @@ func _settle() -> void:
 ## Lets the ground slope wherever a bluff has cut some off. Returns false once there
 ## is a way to everywhere.
 func _open_ways() -> bool:
-	var from := _map.landing + Vector2i(-1, 0)
+	var from := _map.start
 	var is_changed := false
 	for cell in WorldMap.cells_in(WorldMap.WHOLE):
 		if not _map.is_walkable(cell) or _map.reachable(from, cell):

@@ -32,7 +32,7 @@ func _embark(sim: Colony, parties: Array[Dictionary]) -> String:
 func test_explore_there_and_back() -> void:
 	for seed_value in 8:
 		var sim := _fresh(seed_value)
-		for goal: Expedition.Goal in [Expedition.Goal.TOWN, Expedition.Goal.NORTH]:
+		for goal: Expedition.Goal in [Expedition.Goal.TOWN, Expedition.Goal.LEFT]:
 			var began := sim.tick_count
 			var food := sim.total_stored(B.Good.FOOD)
 			var people := _idle(sim, 40)
@@ -58,7 +58,7 @@ func test_explore_finds_fish() -> void:
 		var sim := _fresh(seed_value)
 		check(not sim.map.fish.keys().any(func(spot: Vector2i) -> bool: return Fishing.knows_fish(sim, spot)), "fish known from the start")
 		check_eq(Construction.waits_for(sim, Defs.FISHING_STAGE), Defs.Unlock.FISH, "what a fishing stage waits for")
-		_explore(sim, Expedition.Goal.NORTH)
+		_explore(sim, Expedition.Goal.LEFT)
 		sim.apply_command({"type": "dev_return"})
 		var found := sim.map.known_fish.size()
 		check_eq(found, 3, "map %d: spots found by twenty" % seed_value)
@@ -70,14 +70,14 @@ func test_explore_finds_fish() -> void:
 		for spot in sim.map.fish:
 			if spot.y < sim.map.landing.y and not sim.map.known_fish.has(spot):
 				check(sim.map.known_fish.keys().all(func(each: Vector2i) -> bool: return each.y > spot.y), "a nearer spot was missed")
-		check_eq(sim.reports[0]["more"], not Exploring.has_explored(sim, Expedition.Goal.NORTH), "whether there is more")
+		check_eq(sim.reports[0]["more"], not Exploring.has_explored(sim, Expedition.Goal.LEFT), "whether there is more")
 		if sim.reports[0]["more"]:
-			check_eq(_explore(sim, Expedition.Goal.NORTH, 10), "", "going back")
+			check_eq(_explore(sim, Expedition.Goal.LEFT, 10), "", "going back")
 			sim.apply_command({"type": "dev_return"})
-		check_eq(_explore(sim, Expedition.Goal.SOUTH, 40), "", "going south")
+		check_eq(_explore(sim, Expedition.Goal.RIGHT, 40), "", "going south")
 		sim.apply_command({"type": "dev_return"})
-		check(Exploring.has_explored(sim, Expedition.Goal.SOUTH), "map %d: forty missed some" % seed_value)
-		check(_explore(sim, Expedition.Goal.SOUTH) != "", "sent to look at nothing")
+		check(Exploring.has_explored(sim, Expedition.Goal.RIGHT), "map %d: forty missed some" % seed_value)
+		check(_explore(sim, Expedition.Goal.RIGHT) != "", "sent to look at nothing")
 
 
 func test_explore_more_people_see_more_shore() -> void:
@@ -85,7 +85,7 @@ func test_explore_more_people_see_more_shore() -> void:
 	for count: int in seen:
 		for seed_value in 20:
 			var sim := _fresh(seed_value)
-			_explore(sim, Expedition.Goal.NORTH, count)
+			_explore(sim, Expedition.Goal.LEFT, count)
 			sim.apply_command({"type": "dev_return"})
 			seen[count] += sim.map.known_fish.size()
 			check(sim.map.known_fish.size() >= 1, "%d people found nothing" % count)
@@ -96,7 +96,7 @@ func test_explore_more_people_see_more_shore() -> void:
 
 func test_explore_hidden_fish_cannot_be_used() -> void:
 	var sim := _fresh()
-	_explore(sim, Expedition.Goal.SOUTH)
+	_explore(sim, Expedition.Goal.RIGHT)
 	sim.apply_command({"type": "dev_return"})
 	var refused := 0
 	for y in WorldMap.SIZE:
@@ -122,19 +122,19 @@ func test_explore_what_stops_it() -> void:
 	sim.apply_command({"type": "dev_return"})
 	check(_explore(sim, Expedition.Goal.TOWN) != "", "they went there again")
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
-	check(_explore(sim, Expedition.Goal.NORTH).contains("food"), "they went with nothing to eat")
+	check(_explore(sim, Expedition.Goal.LEFT).contains("food"), "they went with nothing to eat")
 
 
 func test_explore_several_parties_at_once() -> void:
 	var sim := _fresh()
 	var before := sim.to_json()
 	var all := _idle(sim, 60)
-	var north := {"goal": Expedition.Goal.NORTH, "people": all.slice(0, 20)}
-	var south := {"goal": Expedition.Goal.SOUTH, "people": all.slice(20, 40)}
+	var north := {"goal": Expedition.Goal.LEFT, "people": all.slice(0, 20)}
+	var south := {"goal": Expedition.Goal.RIGHT, "people": all.slice(20, 40)}
 	var town := {"goal": Expedition.Goal.TOWN, "people": all.slice(40, 60)}
-	var small := {"goal": Expedition.Goal.SOUTH, "people": all.slice(20, 25)}
-	var same := {"goal": Expedition.Goal.SOUTH, "people": all.slice(10, 30)}
-	var again := {"goal": Expedition.Goal.NORTH, "people": all.slice(20, 40)}
+	var small := {"goal": Expedition.Goal.RIGHT, "people": all.slice(20, 25)}
+	var same := {"goal": Expedition.Goal.RIGHT, "people": all.slice(10, 30)}
+	var again := {"goal": Expedition.Goal.LEFT, "people": all.slice(20, 40)}
 	check(_embark(sim, []) != "", "nobody at all set out")
 	for other: Dictionary in [small, same, again]:
 		check(_embark(sim, [north, other]) != "", "set out with %s" % [other])
@@ -146,7 +146,7 @@ func test_explore_several_parties_at_once() -> void:
 
 	# There may be food enough for each, but not for all.
 	sim = _fresh()
-	var least := Expedition.food_for(Expedition.Goal.NORTH, 20)
+	var least := Expedition.food_for(Expedition.Goal.LEFT, 20)
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": least + 1 - B.START_FOOD})
 	check(_embark(sim, [north, south]).contains("food"), "both set out on the same food")
 	check_eq(sim.parties.size(), 0, "parties after that")
@@ -161,7 +161,7 @@ func test_explore_there_is_no_turning_back() -> void:
 
 
 func test_explore_small_parties_are_risky() -> void:
-	for goal: Expedition.Goal in [Expedition.Goal.TOWN, Expedition.Goal.NORTH]:
+	for goal: Expedition.Goal in [Expedition.Goal.TOWN, Expedition.Goal.LEFT]:
 		var losses := {10: 0, 18: 0, 30: 0}
 		var worst := 0
 		for count: int in losses:
@@ -218,7 +218,7 @@ func test_explore_saves_and_stays_the_same() -> void:
 		for i in 2:
 			var sim := _colony(4, true)
 			_explore(sim, Expedition.Goal.TOWN, 12)
-			_explore(sim, Expedition.Goal.SOUTH, 15)
+			_explore(sim, Expedition.Goal.RIGHT, 15)
 			_run(sim, days)
 			runs.append(sim)
 		check(runs[0].to_json() == runs[1].to_json(), "two identical runs came apart after %.1f days" % days)

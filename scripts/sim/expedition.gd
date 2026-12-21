@@ -5,8 +5,9 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
-## Where a party can go: to the neighbors' town, or either way along the shore.
-enum Goal { TOWN, NORTH, SOUTH }
+## Where a party can go: to the neighbors' town, or either way along the shore, as
+## seen looking out to sea.
+enum Goal { TOWN, LEFT, RIGHT }
 
 const FIRST_SITE := -10  ## Below every building's id, and Building.PLANNED.
 

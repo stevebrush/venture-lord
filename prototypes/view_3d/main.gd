@@ -2,7 +2,7 @@ extends Node3D
 ## A test of drawing the game in 3D: does it look right, is it fast enough, and is
 ## it pleasant to control? Runs the real sim on a real map. Not part of the game.
 ##
-##   Godot --path . res://prototypes/view_3d/view_3d.tscn -- --seed=1
+##   Godot --path . res://prototypes/view_3d/view_3d.tscn -- --seed=1 --sea=south,east
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -15,6 +15,7 @@ const Forest := preload("forest.gd")
 const Houses := preload("houses.gd")
 const Land := preload("land.gd")
 const People := preload("people.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -52,10 +53,13 @@ var _numbers := Label.new()
 
 func _ready() -> void:
 	var seed_value := 1
+	var place := Place.new()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--seed="):
 			seed_value = argument.trim_prefix("--seed=").to_int()
-	sim.setup(seed_value)
+		elif argument.begins_with("--sea="):
+			place = Place.by_the_sea(argument.trim_prefix("--sea="))
+	sim.setup(seed_value, place)
 	var noise := _noise_picture()
 	land.setup(sim.map, noise)
 	add_child(land)
@@ -69,7 +73,7 @@ func _ready() -> void:
 	_light()
 	add_child(eye)
 	eye.setup(land)
-	eye.focus = land.place(Vector2(sim.map.landing) - Vector2(7, 1))
+	eye.focus = land.place(Vector2(sim.map.landing + sim.map.inland() * 7))
 	_ghost.mesh = houses.make(Defs.STOREHOUSE)
 	_ghost.transparency = 0.45
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -234,7 +238,7 @@ func _start_colony() -> void:
 func _open(kind: String, nearest: int) -> void:
 	for away in range(nearest, 30):
 		for along: int in [0, -4, 4, -7, 7]:
-			var cell := sim.map.landing - Vector2i(away, along)
+			var cell := sim.map.landing + sim.map.inland() * away + sim.map.leftward() * along
 			var rect := Rect2i(cell, Defs.DEFS[kind]["size"])
 			var is_clear := not sim.buildings.any(func(other: Building) -> bool: return other.rect().grow(1).intersects(rect))
 			if is_clear and Construction.placement_problem(sim, kind, cell) == "":

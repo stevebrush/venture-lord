@@ -22,7 +22,7 @@ The map has hills: slopes slow people down, buildings need level ground, and nob
 
 ## Commands (run from the project root)
 
-- Run the game: `/Applications/Godot.app/Contents/MacOS/Godot --path .` (add `-- --seed=42` to pick the map)
+- Run the game: `/Applications/Godot.app/Contents/MacOS/Godot --path .` (add `-- --seed=42` to pick the map, and `--sea=west` or, for a cape, `--sea=south,east` to say where the sea is)
 - Test by hand: press `` ` `` or the Dev button in the game to change the weather, stores and axes, skip days or finish buildings. These go through `apply_command()` like any order (the `dev_` commands). When adding a system, add its controls here.
 - Run a test: `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://tests/<test_name>.gd`
 - Run all tests: `for t in tests/test_*.gd; do [ $t = tests/test_case.gd ] || /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --script res://$t || echo "FAILED $t"; done`
@@ -53,6 +53,7 @@ This lets tests and balance runs simulate whole supply cycles headless, e.g. "ru
 The game is moving to 3D with a fixed, angled camera, so that it still looks isometric. A test scene in `prototypes/view_3d/` has confirmed the look and the speed (GAME_PLAN.md, "What the 3D test showed"). Learn from it, and take what is good, but the game never loads anything from `prototypes/`. Until the 3D view replaces it, the 2D view is what runs: keep it working, but don't build new things on it that 3D would throw away.
 
 **Always true**
+- **No side of the map is special.** The sea can be on any side, or several. Outside `map_maker.gd`, never take it to be in the east, or inland to be west: ask `map.seaward`, `map.inland()`, `map.leftward()` or `map.is_water()`. `test_places.gd` plays with the sea all round. Run it after touching anything to do with the shore.
 - **The logical grid is square.** The sim works in grid coordinates (`Vector2i`), with a whole-number height for each corner of a cell (`map.step_at()`, `map.slope_at()`). It knows nothing about the camera or the 3D world.
 - **Converting between grid and world happens in one place** in the view. Never hand-roll it anywhere else.
 
@@ -89,7 +90,7 @@ Inspired by **Age of Empires II**: a detailed, naturalistic look rather than pix
     - *Food and water:* `food.gd`: eating and spoiling. `water.gd`.
     - *Beyond the colony:* `exploring.gd`, `trading.gd`, `supply.gd`: ships landing.
     - `dev.gd`: the `dev_` commands.
-  - `world_map.gd`: terrain generation, heights, trees, what blocks the way, path-finding. `hills.gd`: making the hills.
+  - `world_map.gd`: what a map is: terrain, heights, trees, what blocks the way, path-finding. `map_maker.gd` and `hills.gd`: making one. `place.gd`: what sort of place to make, such as where the sea is.
   - `weather.gd`: dry spells and rain. `neighbors.gd`: the people who live here, their traders, prices and regard.
   - `settler.gd`, `building.gd`: data for one of each. `building_defs.gd`: what each kind of building is and costs. `crop.gd`: the corn in one field. `expedition.gd`: a party gone exploring.
   - `ship.gd`: when ships are due, and what each found and brought. `orders.gd`: what London wants done. `balance.gd`: every tunable number. `calendar.gd`, `names.gd`: dates and names.

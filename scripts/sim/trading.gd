@@ -69,9 +69,8 @@ static func update_neighbors(sim: Colony) -> void:
 static func invite(sim: Colony, post: Building) -> void:
 	var to := _counter(sim, post)
 	for attempt in 60:
-		var from := post.cell + Vector2i(
-			-sim.rng.randi_range(B.COMES_FROM.x, B.COMES_FROM.y), sim.rng.randi_range(-10, 10)
-		)
+		var from := post.cell + sim.map.inland() * sim.rng.randi_range(B.COMES_FROM.x, B.COMES_FROM.y)
+		from -= sim.map.leftward() * sim.rng.randi_range(-10, 10)
 		if sim.map.is_walkable(from) and sim.map.reachable(from, to):
 			sim.neighbors.set_out(sim.day(), from, sim.rng)
 			send_party(sim, to)

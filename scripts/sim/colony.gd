@@ -27,6 +27,7 @@ const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
@@ -43,7 +44,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 10
+const SAVE_VERSION := 11
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -109,9 +110,9 @@ var next_settler_id := 0
 var shores: Dictionary[Vector2i, Vector2i] = {}  ## See Water._shore_by(). Not saved.
 
 
-func setup(seed_value: int) -> void:
+func setup(seed_value: int, place := Place.new()) -> void:
 	rng.seed = seed_value
-	map.generate(rng)
+	map.generate(rng, place)
 
 	var landing := Construction.add_building(self, Defs.LANDING, map.landing)
 	landing.done = true

@@ -43,14 +43,15 @@
 3. **The new ground.**
    - *In the simulation (done).* The map is 160×160, up from 96×96. Hills rise inland to 9 steps, kept for the corners of cells. Each step of slope slows walking by half as much again. Buildings and fields need level ground. A bluff, 3 steps or more in one cell, can't be climbed, but none cuts off any land. Marshes, hollows and dark earth lie level, and the coast is low.
    - *As measured* on 24 maps: hills take away about a fifth of the places for a building near the landing place, and a third of those for a field. The start is no more cramped than it was.
+   - *The sea on any side (done).* A map is made from a `Place`, which says which sides the sea is on: one for a coast, two for a cape, three for a peninsula, four for an island. Scenarios and the sandbox will each be a `Place`, with more in it.
    - *Next:* the 3D view replaces the 2D one, which can only shade slopes. Then fog of war.
    - *Later, perhaps:* people could dig ground level. It is something that wants many hands and little lumber.
 4. **Food and tools.** The three states of food, and tools as things that are stored and fetched.
-5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach.
+5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach. Rivers come with this step, since crossing them and going by boat belong together. Wide tidal ones like the James, at the height of the sea, come first. They need fords or bridges, fresh water told from salt, and land that is cut off on purpose, which map-making and `would_cut_off()` don't allow for yet.
 6. **Reputation.** The evaluation, the report that feeds it, recall, the three-year goal, and the design's objectives for each ship.
 7. **Order and discipline.** Thoughts that lead to theft and desertion, the watch house, the chapel, burial, and the rules at the desk.
 8. **The rest of the buildings:** barracks, hunter's camp, smokehouse, kitchen, then the later ones.
-9. **Scenarios and playground,** then real artwork and animation.
+9. **Scenarios and playground,** each a description of a place (shores, rivers, hills, climate, neighbors, settlers and supplies) that Jamestown or Roanoke sets by hand and the playground picks at random, then real artwork and animation.
 
 Steps can be played as they land. A balance runner in `tools/`, which plays many seeds headless, is worth building by step 6, since the old numbers won't hold after steps 3 to 5.
 

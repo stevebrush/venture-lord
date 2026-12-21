@@ -63,7 +63,7 @@ func _init() -> void:
 	_make_neighbors()
 	_make_reports()
 
-	for goal: Expedition.Goal in Widgets.GOALS:
+	for goal: Expedition.Goal in Expedition.Goal.values():
 		_quests[goal] = _add_quest(goal)
 	_nowhere = Widgets.label("There is nowhere left to explore.")
 	_page.add_child(_nowhere)
@@ -93,7 +93,7 @@ func _add_quest(goal: Expedition.Goal) -> Dictionary:
 	_page.add_child(column)
 	var line := HBoxContainer.new()
 	column.add_child(line)
-	var title := Widgets.label(Widgets.GOALS[goal])
+	var title := Widgets.label("")
 	title.add_theme_font_size_override("font_size", 17)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
@@ -113,7 +113,7 @@ func _add_quest(goal: Expedition.Goal) -> Dictionary:
 	column.add_child(advice)
 	column.add_child(HSeparator.new())
 	return {
-		"row": column, "advice": advice, "ask": ask, "choose": choose, "state": state,
+		"row": column, "title": title, "advice": advice, "ask": ask, "choose": choose, "state": state,
 	}
 
 
@@ -174,7 +174,7 @@ func refresh() -> void:
 	if not visible:
 		return
 	stay_on_screen()
-	_title.text = Widgets.GOALS[_choosing] if _roster.visible else "Explore"
+	_title.text = Widgets.goal_title(_sim.map, _choosing) if _roster.visible else "Explore"
 	_waiting.visible = is_deciding()
 	for tab in _tabs:
 		_tabs[tab].set_pressed_no_signal(tab == _tab)
@@ -227,7 +227,7 @@ func _show_reports() -> void:
 	Widgets.clear(_report_list)
 	for i in range(_sim.reports.size() - 1, -1, -1):
 		var report := _sim.reports[i]
-		_report_list.add_child(Widgets.small("%s  ·  %s" % [Widgets.GOALS[int(report["goal"])], Calendar.text(report["day"])]))
+		_report_list.add_child(Widgets.small("%s  ·  %s" % [Widgets.goal_title(_sim.map, int(report["goal"])), Calendar.text(report["day"])]))
 		var text := Widgets.paragraph(WIDTH)
 		text.text = ReportWindow.what_happened(_sim, report)
 		_report_list.add_child(text)
@@ -240,6 +240,7 @@ func _show_quests() -> void:
 	for goal: Expedition.Goal in _quests:
 		var quest := _quests[goal]
 		var party := Exploring.party_to(_sim, goal)
+		quest["title"].text = Widgets.goal_title(_sim.map, goal)
 		quest["row"].visible = not Exploring.has_explored(_sim, goal)
 		left += int(quest["row"].visible)
 		quest["ask"].visible = party == null

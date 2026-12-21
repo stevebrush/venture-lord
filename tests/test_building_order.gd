@@ -73,7 +73,7 @@ func test_order_what_unlocks_what() -> void:
 	_finish_all(sim)
 	for kind: String in after:
 		check(_start(sim, kind) != "", "a %s with only a camp" % kind)
-	_explore(sim, Expedition.Goal.NORTH)
+	_explore(sim, Expedition.Goal.LEFT)
 	check_eq(_start(sim, Defs.FISHING_STAGE), "", "a fishing stage once fish are found")
 	check(_start(sim, Defs.TRADING_POST).contains("yet"), "a trading post before the town is found")
 	_explore(sim, Expedition.Goal.TOWN)

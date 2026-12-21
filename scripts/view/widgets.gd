@@ -19,6 +19,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 
@@ -39,11 +40,8 @@ const SKILLS := {
 }
 
 
-## What the player can see from the landing place, for each way to explore.
-const GOALS := {
-	Expedition.Goal.TOWN: "A column of smoke",
-	Expedition.Goal.NORTH: "Along the coast, northward",
-	Expedition.Goal.SOUTH: "Along the coast, southward",
+const COMPASS := {
+	Vector2i.RIGHT: "eastward", Vector2i.DOWN: "southward", Vector2i.LEFT: "westward", Vector2i.UP: "northward",
 }
 
 ## The Council's orders, as it puts them.
@@ -63,6 +61,13 @@ static var _icons: Dictionary[String, Texture2D] = {}
 
 
 # --- Wording -----------------------------------------------------------------
+
+
+## What the player can see from the landing place, for each way to explore.
+static func goal_title(map: WorldMap, where: Expedition.Goal) -> String:
+	if where == Expedition.Goal.TOWN:
+		return "A column of smoke"
+	return "Along the coast, %s" % COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
 
 
 ## What is going on at a building, in a few words, or "" if nothing is. Says if it

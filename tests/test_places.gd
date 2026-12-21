@@ -1,0 +1,120 @@
+extends "res://tests/test_colony.gd"
+## The sea on any side, or several: the land is as good, and everything that depends
+## on the shore still works. Shares the helpers of the other colony tests, but only
+## runs its own.
+
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Place := preload("res://scripts/sim/place.gd")
+
+const PLACES: Array[String] = ["south", "west", "north", "east,south", "north,south", "west,north,east", "south,west,north,east"]
+
+
+func _runs(method_name: String) -> bool:
+	return method_name.begins_with("test_places_")
+
+
+func _at(sea: String, seed_value: int) -> Colony:
+	var sim := Colony.new()
+	sim.setup(seed_value, Place.by_the_sea(sea))
+	return sim
+
+
+func test_places_are_what_was_asked_for() -> void:
+	check_eq(Place.by_the_sea("west,nonsense,west,north").sea, [Place.Coast.WEST, Place.Coast.NORTH], "where the sea is")
+	check_eq(Place.by_the_sea("").sea, Place.new().sea, "the sea if nothing is said")
+	var middle := WorldMap.SIZE / 2
+	var last := WorldMap.SIZE - 1
+	var edges := {"east": Vector2i(last, middle), "south": Vector2i(middle, last), "west": Vector2i(0, middle), "north": Vector2i(middle, 0)}
+	for sea in PLACES:
+		var map := _at(sea, 3).map
+		for side: String in edges:
+			check_eq(map.is_water(edges[side]), sea.contains(side), "%s: water in the %s" % [sea, side])
+
+
+## With one coast, it is the same land whichever way it faces.
+func test_places_can_face_any_way() -> void:
+	for seed_value in 3:
+		var turned := _at("east", seed_value).map
+		for sea: String in ["south", "west", "north"]:
+			var before := turned
+			turned = _at(sea, seed_value).map
+			var last := WorldMap.SIZE - 1
+			var wrong := 0
+			for cell in WorldMap.cells_in(WorldMap.WHOLE):
+				var to := Vector2i(last - cell.y, cell.x)
+				var is_same := before.terrain_at(cell) == turned.terrain_at(to) and before.slope_at(cell) == turned.slope_at(to)
+				is_same = is_same and before.trees.get(cell, -1) == turned.trees.get(to, -1)
+				is_same = is_same and before.hollows.has(cell) == turned.hollows.has(to) and before.dark.has(cell) == turned.dark.has(to)
+				wrong += int(not is_same)
+			check_eq(wrong, 0, "map %d, cells that differ with the sea in the %s" % [seed_value, sea])
+
+
+func test_places_are_fit_to_live_in() -> void:
+	for sea in PLACES:
+		for seed_value in 6:
+			var sim := _at(sea, seed_value)
+			var map := sim.map
+			var where := "%s, map %d" % [sea, seed_value]
+			check(map.is_walkable(map.start) and WorldMap.distance(map.start, map.landing) < 3.0, "%s: no way ashore" % where)
+			check(map.is_water(map.water_out_from(map.landing)), "%s: no sea to sail in from" % where)
+			var trees := 0
+			for cell in map.trees:
+				trees += int(WorldMap.distance(cell, map.landing) < 20.0 and map.reachable(map.start, cell))
+			check(trees >= 30, "%s: only %d trees nearby" % [where, trees])
+			check(not map.hollows.is_empty() and not map.dark.is_empty(), "%s: no hollow or dark earth" % where)
+			for cell in WorldMap.cells_in(WorldMap.WHOLE):
+				if map.is_walkable(cell) and not map.reachable(map.start, cell):
+					check(false, "%s: no way to %s" % [where, cell])
+					break
+			var near := map.fish.keys().filter(func(spot: Vector2i) -> bool: return WorldMap.distance(spot, map.landing) <= B.NEAR_SHORE).size()
+			check(near >= 2 and map.fish.size() >= 5, "%s: %d fishing spots, %d of them near" % [where, map.fish.size(), near])
+
+
+## Fishing, exploring both ways, visitors and the ship, in each sort of place.
+func test_places_can_be_played_in() -> void:
+	for sea in PLACES:
+		var sim := _at(sea, 4)
+		sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
+		sim.apply_command({"type": "dev_needs", "on": false})
+		_lend(sim, 300)
+		for goal: Expedition.Goal in [Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.TOWN]:
+			var parties: Array[Dictionary] = [{"goal": goal, "people": sim.workers_at(0).slice(0, 25)}]
+			check_eq(sim.apply_command({"type": "explore", "parties": parties}), "", "%s: exploring" % sea)
+			var exit := sim.parties[0].exit
+			check(WorldMap.distance(exit, sim.map.landing) > 8.0, "%s: explorers only go to %s" % [sea, exit])
+			if Expedition.is_shore(goal):
+				check_eq(sim.map.is_left(exit), goal == Expedition.Goal.LEFT, "%s: which way they went" % sea)
+			_run_until(sim, func() -> bool: return sim.parties.is_empty(), 12)
+			check(sim.parties.is_empty(), "%s: explorers never came back" % sea)
+		check(sim.map.known_fish.size() >= 3, "%s: explorers found %d fishing spots" % [sea, sim.map.known_fish.size()])
+
+		sim.apply_command({"type": "dev_unlock", "on": true})
+		var dock := _place_by_the_water(sim)
+		if dock != null:
+			sim.apply_command({"type": "dev_finish", "id": dock.id})
+			_staff(sim, dock, 6)
+			_run(sim, 12)
+			check(sim.barrels_caught > 0, "%s: nothing was caught" % sea)
+
+		var post := _place(sim, sim.map.landing + sim.map.inland() * 7, Defs.TRADING_POST)
+		sim.apply_command({"type": "dev_finish", "id": post.id})
+		check_eq(sim.apply_command({"type": "dev_visit"}), "", "%s: a visit" % sea)
+		check(WorldMap.distance(Vector2i(sim.neighbors.pos), post.cell) > 8.0, "%s: visitors come from nowhere" % sea)
+		_run_until(sim, func() -> bool: return sim.neighbors.visit == 2, 12)
+		check_eq(sim.neighbors.visit, 2, "%s: visitors arriving" % sea)
+
+		var loaded := Colony.new()
+		loaded.from_dict(JSON.parse_string(sim.to_json()))
+		check(loaded.map.seaward == sim.map.seaward and loaded.to_json() == sim.to_json(), "%s: differs on loading" % sea)
+		_run(loaded, 2)
+		_run(sim, 2)
+		check(loaded.to_json() == sim.to_json(), "%s: drifts after loading" % sea)
+
+
+func _place_by_the_water(sim: Colony) -> Building:
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(24, 24), Vector2i(48, 48))):
+		if Construction.placement_problem(sim, Defs.FISHING_STAGE, cell) == "":
+			return _place_at(sim, Defs.FISHING_STAGE, cell)
+	check(false, "nowhere for a fishing stage")
+	return null

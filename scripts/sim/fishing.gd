@@ -22,66 +22,103 @@ static func fish_left(sim: Colony, dock: Building) -> float:
 	return sim.map.fish.get(dock.spot, 0) / float(B.MOST_FISH)
 
 
-## The fishing spot a stage would use if it stood here, or NOWHERE.
+## The fishing spot a stage would use if it stood here, or NOWHERE. It reaches out over
+## the water from any side that is beside it.
 ## Only counts those that have been found, unless told to count them `all`.
 static func spot_beside(sim: Colony, rect: Rect2i, all := false) -> Vector2i:
-	var reach := Rect2i(rect.end.x, rect.position.y - 1, 3, rect.size.y + 2)
-	var middle := Vector2i(rect.end.x, rect.position.y)
 	var best := Colony.NOWHERE
-	for cell in sim.map.fish:
-		if reach.has_point(cell) and (all or knows_fish(sim, cell)):
-			if best == Colony.NOWHERE or WorldMap.distance(cell, middle) < WorldMap.distance(best, middle):
-				best = cell
+	var best_gap := INF
+	for way in WorldMap.ORTHOGONAL:
+		if not _has_water_beside(sim, rect, way):
+			continue
+		var reach := _beside(rect, way, B.STAGE_REACH, 1)
+		for cell in sim.map.fish:
+			if reach.has_point(cell) and (all or knows_fish(sim, cell)):
+				var gap := WorldMap.distance(cell, cell.clamp(rect.position, rect.end - Vector2i.ONE))
+				if gap < best_gap:
+					best = cell
+					best_gap = gap
 	return best
+
+
+static func is_by_the_water(sim: Colony, rect: Rect2i) -> bool:
+	return WorldMap.ORTHOGONAL.any(func(way: Vector2i) -> bool: return _has_water_beside(sim, rect, way))
+
+
+static func _has_water_beside(sim: Colony, rect: Rect2i, way: Vector2i) -> bool:
+	return WorldMap.cells_in(_beside(rect, way, 1, 0)).any(func(cell: Vector2i) -> bool:
+		return sim.map.in_bounds(cell) and sim.map.is_water(cell)
+	)
+
+
+## The cells along one side of an area, `deep` cells out from it, and `wider` than it at
+## each end.
+static func _beside(rect: Rect2i, way: Vector2i, deep: int, wider: int) -> Rect2i:
+	var across := rect.grow_individual(0, wider, 0, wider) if way.x != 0 else rect.grow_individual(wider, 0, wider, 0)
+	match way:
+		Vector2i.RIGHT:
+			return Rect2i(rect.end.x, across.position.y, deep, across.size.y)
+		Vector2i.LEFT:
+			return Rect2i(rect.position.x - deep, across.position.y, deep, across.size.y)
+		Vector2i.DOWN:
+			return Rect2i(across.position.x, rect.end.y, across.size.x, deep)
+	return Rect2i(across.position.x, rect.position.y - deep, across.size.x, deep)
 
 
 ## Puts fishing spots along the shore, well apart, each where a stage could reach
 ## it.
 static func stock_the_shore(sim: Colony) -> void:
-	var size: Vector2i = Defs.DEFS[Defs.FISHING_STAGE]["size"]
-	var rows: Array[int] = []
-	for y in range(1, WorldMap.SIZE - 2):
-		rows.insert(sim.rng.randi_range(0, rows.size()), y)
-	# The first is always in easy reach of the landing place.
-	rows.push_front(sim.map.landing.y + (6 if sim.rng.randf() < 0.5 else -6))
 	var near := 0
 	var far: Dictionary[bool, int] = {}
-	for y in rows:
-		var is_near := absi(y - sim.map.landing.y) <= B.NEAR_SHORE
+	for cell in _likely_spots(sim):
+		var gap := WorldMap.distance(cell, sim.map.landing)
+		var is_near := gap <= B.NEAR_SHORE
 		if near >= B.NEAR_SPOTS and is_near:
 			continue
 		# Half of the far ones are each way, so that both are worth exploring.
-		var is_north := y < sim.map.landing.y
-		if not is_near and int(far.get(is_north, 0)) >= B.FAR_SPOTS / 2:
+		var is_left := sim.map.is_left(cell)
+		if not is_near and int(far.get(is_left, 0)) >= B.FAR_SPOTS / 2:
 			continue
-		if sim.map.fish.keys().any(func(cell: Vector2i) -> bool: return absi(cell.y - y) < B.SPOTS_APART):
-			continue
-		var shore := 0
-		while shore < WorldMap.SIZE and not sim.map.is_water(Vector2i(shore, y)):
-			shore += 1
-		var cell := Vector2i(shore + 1, y)
-		if not sim.map.in_bounds(cell) or not sim.map.is_water(cell):
+		if sim.map.fish.keys().any(func(other: Vector2i) -> bool: return WorldMap.distance(cell, other) < B.SPOTS_APART):
 			continue
 		sim.map.fish[cell] = B.MOST_FISH
-		var reached := false
-		for x in range(cell.x - size.x - 2, cell.x):
-			for top in range(y - size.y, y + 2):
-				if Construction.placement_problem(sim, Defs.FISHING_STAGE, Vector2i(x, top), true) == "":
-					reached = true
-		if not reached:
+		if not _can_be_reached(sim, cell):
 			sim.map.fish.erase(cell)
 		elif is_near:
 			near += 1
 		else:
-			far[is_north] = far.get(is_north, 0) + 1
+			far[is_left] = far.get(is_left, 0) + 1
 
 
-static func is_by_the_water(sim: Colony, rect: Rect2i) -> bool:
-	for y in range(rect.position.y, rect.end.y):
-		var beside := Vector2i(rect.end.x, y)
-		if sim.map.in_bounds(beside) and sim.map.is_water(beside):
-			return true
-	return false
+## Water a step out from the shore, in any order, but starting with somewhere in easy
+## reach of the landing place.
+static func _likely_spots(sim: Colony) -> Array[Vector2i]:
+	var spots: Array[Vector2i] = []
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		if sim.map.is_water(cell) and WorldMap.ORTHOGONAL.any(func(way: Vector2i) -> bool:
+			var shore := cell + way * 2
+			return sim.map.in_bounds(shore) and not sim.map.is_water(shore) and sim.map.is_water(cell + way)
+		):
+			spots.append(cell)
+	for i in range(spots.size() - 1, 0, -1):
+		var other := sim.rng.randi_range(0, i)
+		var kept := spots[i]
+		spots[i] = spots[other]
+		spots[other] = kept
+	for i in spots.size():
+		var gap := WorldMap.distance(spots[i], sim.map.landing)
+		if gap >= B.FIRST_SPOT.x and gap <= B.FIRST_SPOT.y:
+			spots.push_front(spots[i])
+			break
+	return spots
+
+
+static func _can_be_reached(sim: Colony, spot: Vector2i) -> bool:
+	var size: Vector2i = Defs.DEFS[Defs.FISHING_STAGE]["size"]
+	var around := Rect2i(spot, Vector2i.ONE).grow_individual(size.x + 2, size.y + 2, 2, 2)
+	return WorldMap.cells_in(around).any(func(cell: Vector2i) -> bool:
+		return Construction.placement_problem(sim, Defs.FISHING_STAGE, cell, true) == ""
+	)
 
 
 ## Fishers carry their catch to a store once there is a load of it, or once there

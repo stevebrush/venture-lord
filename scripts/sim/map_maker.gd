@@ -1,0 +1,284 @@
+extends RefCounted
+## Makes the land: where the sea is, then marsh and woods, hollows and dark earth, and
+## hills last.
+##
+## All of it is made as if the ships landed on an eastern shore, so in here x runs out
+## to sea and y along the shore. The finished map is turned to face the right way.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Hills := preload("res://scripts/sim/hills.gd")
+const Place := preload("res://scripts/sim/place.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const SEA := 18.0  ## About how wide the sea is, along the far edge.
+const BAY := 9.0  ## How far the shore can wander either way.
+const BEACH := 2.5  ## Tiles of sand.
+## Behind that is marsh, about this deep, with fingers of dry ground running through
+## it. The higher DRY_WAYS, up to 1, the fewer of them.
+const MARSH_DEPTH := 4.5
+const MARSH_WANDERS := 2.0
+const DRY_WAYS := 0.24
+const NEAREST_WAY := Vector2i(6, 11)  ## Rows from the landing place to one there always is.
+const THICKEST_AT := 30.0  ## Woods stop getting thicker this far inland.
+const LANDING_SIZE := 2
+const BEHIND_SHORE := 3.0  ## How far inland the landing place is.
+const APART := 1000.0  ## Between the parts of the noise that each shore uses.
+
+var _map: WorldMap
+## For each shore, how far out it is at each point along it. The first is the one that
+## ships land on, and the others follow it round clockwise.
+var _shores: Dictionary[int, PackedFloat64Array] = {}
+
+
+func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
+	_map = map
+	_lay_out(rng, place)
+	_choose_landing()
+	_make_dry_way(rng.seed)
+	_map.rebuild_paths()
+	_sink_islets()
+	_make_hollows(rng.seed)
+	_make_dark_earth(rng.seed)
+	Hills.new().raise(_map, rng.seed, behind)
+	for cell: Vector2i in _map.trees.keys():
+		if _map.slope_at(cell) >= B.STEEP:
+			_map.trees.erase(cell)
+	for i in place.sea[0]:
+		_turn()
+	_map.rebuild_paths()
+
+
+## How far behind the landing place somewhere is, or behind another shore if that is
+## closer.
+func behind(x: float, y: float) -> float:
+	var least := _map.landing.x - x
+	for side in _shores:
+		if side > 0:
+			least = minf(least, _inland(side, x, y) - BEHIND_SHORE)
+	return least
+
+
+## How far in from a shore somewhere is. Less than 0 is out at sea.
+func _inland(side: int, x: float, y: float) -> float:
+	match side:
+		Place.Coast.EAST:
+			return _shores[side][int(y)] - x
+		Place.Coast.SOUTH:
+			return _shores[side][int(x)] - y
+		Place.Coast.WEST:
+			return _shores[side][int(y)] - (WorldMap.SIZE - 1 - x)
+	return _shores[side][int(x)] - (WorldMap.SIZE - 1 - y)
+
+
+func _lay_out(rng: RandomNumberGenerator, place: Place) -> void:
+	var coast := _noise(rng, 0.05)
+	var forest := _noise(rng, 0.09)
+	var wet := _noise(rng, 0.07)
+	var glades := _noise(rng, 0.028)  # Deep woods and open country, on a large scale.
+	_map.terrain.resize(WorldMap.SIZE * WorldMap.SIZE)
+	_map.trees.clear()
+	for each in place.sea:
+		var side := posmod(each - place.sea[0], Place.Coast.size())
+		_shores[side] = PackedFloat64Array()
+		for along in WorldMap.SIZE + 1:
+			_shores[side].append(WorldMap.SIZE - SEA + coast.get_noise_1d(along + side * APART) * BAY)
+
+	for y in WorldMap.SIZE:
+		for x in WorldMap.SIZE:
+			var cell := Vector2i(x, y)
+			var inland := INF
+			var along := 0.0  # The closest shore.
+			for side in _shores:
+				var far := _inland(side, x, y)
+				if far < inland:
+					inland = far
+					along = (y if side % 2 == 0 else x) + side * APART
+			var kind := WorldMap.Terrain.GRASS
+			if inland < -3.0:
+				kind = WorldMap.Terrain.DEEP
+			elif inland < 0.0:
+				kind = WorldMap.Terrain.SHALLOW
+			elif inland < BEACH:
+				kind = WorldMap.Terrain.SAND
+			elif inland < BEACH + MARSH_DEPTH + forest.get_noise_2d(along, 900.0) * MARSH_WANDERS:
+				# Stretched towards the land, so that what is dry runs right across.
+				if wet.get_noise_2d(along, 500.0 + inland * 0.4) < DRY_WAYS:
+					kind = WorldMap.Terrain.MARSH
+			elif wet.get_noise_2d(x, y) > 0.34:
+				kind = WorldMap.Terrain.MARSH
+			_map.terrain[WorldMap.index_of(cell)] = kind
+
+			# Woods thicken inland, with clearings where the noise is low.
+			var density := clampf(0.3 + minf(inland, THICKEST_AT) * 0.015 + (
+				forest.get_noise_2d(x, y) * 0.8 + glades.get_noise_2d(x, y) * 1.5
+			), 0.0, 0.92)
+			if inland < 5.0:
+				density *= 0.3
+			var roll := rng.randf()
+			var tree_kind := rng.randi_range(0, WorldMap.TREE_KINDS - 1)
+			if kind == WorldMap.Terrain.GRASS and roll < density:
+				_map.trees[cell] = tree_kind
+			elif kind == WorldMap.Terrain.MARSH and roll < density * 0.25:
+				_map.trees[cell] = tree_kind
+
+
+## The ships put in halfway along the shore, on a strip of open beach.
+func _choose_landing() -> void:
+	var middle := WorldMap.SIZE / 2
+	_map.landing = Vector2i(int(_shores[0][middle] - BEHIND_SHORE), middle - 1)
+	_map.start = _map.landing + Vector2i.LEFT
+	_map.seaward = Vector2i.RIGHT
+	for y in range(-3, 5):
+		for x in range(-3, 5):
+			var cell := _map.landing + Vector2i(x, y)
+			_map.trees.erase(cell)
+			if Rect2i(-1, -1, 4, 4).has_point(Vector2i(x, y)):
+				_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.SAND
+
+
+## Makes sure there is one way through the marsh close to the landing place.
+func _make_dry_way(seed_value: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 17 + 3
+	var row := _map.landing.y + dice.randi_range(NEAREST_WAY.x, NEAREST_WAY.y) * (1 if dice.randf() < 0.5 else -1)
+	for x in range(_map.landing.x - int(MARSH_DEPTH + MARSH_WANDERS) - 6, WorldMap.SIZE):
+		row += dice.randi_range(-1, 1) if x % 3 == 0 else 0
+		for y in range(row - 1, row + 2):
+			if _map.terrain_at(Vector2i(x, y)) == WorldMap.Terrain.MARSH:
+				_map.terrain[WorldMap.index_of(Vector2i(x, y))] = WorldMap.Terrain.GRASS
+
+
+## Where two shores meet, bits of land can be left out at sea.
+func _sink_islets() -> void:
+	var is_changed := false
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		if _map.is_walkable(cell) and not _map.reachable(_map.start, cell):
+			_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.SHALLOW
+			_map.trees.erase(cell)
+			is_changed = true
+	if is_changed:
+		_map.rebuild_paths()
+
+
+## Scatters the green hollows inland, the first of them not too far from the
+## landing place. They have their own dice, so the rest of a map doesn't depend on
+## them. Nothing but ferns grows in one.
+func _make_hollows(seed_value: int) -> void:
+	_map.hollows.clear()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 31 + 7
+	var middles: Array[Vector2i] = []
+	for attempt in 4000:
+		if middles.size() >= B.HOLLOWS:
+			break
+		var middle := _somewhere(dice, 3, B.FIRST_HOLLOW.y if middles.is_empty() else WorldMap.SIZE)
+		var inland := behind(middle.x, middle.y)
+		if inland < B.HOLLOW_INLAND.x or inland > B.HOLLOW_INLAND.y:
+			continue
+		var gap := WorldMap.distance(middle, _map.landing)
+		if middles.is_empty() and (gap < B.FIRST_HOLLOW.x or gap > B.FIRST_HOLLOW.y):
+			continue
+		if gap < B.FIRST_HOLLOW.x or not _map.reachable(_map.landing - Vector2i(1, 0), middle):
+			continue
+		if middles.any(func(other: Vector2i) -> bool: return WorldMap.distance(middle, other) < B.HOLLOWS_APART):
+			continue
+		var cells: Array[Vector2i] = []
+		for cell in WorldMap.cells_in(Rect2i(middle - Vector2i(3, 3), Vector2i(7, 7))):
+			var edge := B.HOLLOW_SIZE + dice.randf_range(-0.3, 0.3)
+			if Vector2(cell - middle).length() <= edge:
+				cells.append(cell)
+		if cells.any(func(cell: Vector2i) -> bool: return _map.terrain_at(cell) != WorldMap.Terrain.GRASS):
+			continue
+		middles.append(middle)
+		for cell in cells:
+			_map.hollows[cell] = true
+			_map.trees.erase(cell)
+
+
+## Scatters the patches of dark earth inland, the first of them near the closest
+## hollow, so that every map has a good place for a town. Someone has farmed each
+## of them before, and left the middle of it open.
+func _make_dark_earth(seed_value: int) -> void:
+	_map.dark.clear()
+	if _map.hollows.is_empty():
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 53 + 11
+	var spring: Vector2i = _map.hollows.keys()[0]  # The first made is the closest.
+	var middles: Array[Vector2i] = []
+	for attempt in 8000:
+		if middles.size() >= B.DARK_PATCHES:
+			break
+		var reach := B.FIRST_DARK.y if attempt < 4000 else B.FIRST_DARK.y * 2
+		var middle := _somewhere(dice, 6, reach if middles.is_empty() else WorldMap.SIZE)
+		var inland := behind(middle.x, middle.y)
+		if inland < B.DARK_INLAND.x or inland > B.DARK_INLAND.y:
+			continue
+		var gap := WorldMap.distance(middle, spring)
+		var off := WorldMap.distance(middle, _map.landing)
+		# Where there is no room for it there, the first goes wherever it fits.
+		var is_fussy := middles.is_empty() and attempt < 4000
+		if off < B.FIRST_DARK.x or (is_fussy and (off > B.FIRST_DARK.y or gap > B.DARK_BY_HOLLOW)):
+			continue
+		if middles.any(func(other: Vector2i) -> bool: return WorldMap.distance(middle, other) < B.DARK_APART):
+			continue
+		var cells: Array[Vector2i] = []
+		var spoiled := 0
+		for cell in WorldMap.cells_in(Rect2i(middle - Vector2i(6, 6), Vector2i(13, 13))):
+			if Vector2(cell - middle).length() > B.DARK_SIZE + dice.randf_range(-0.4, 0.4):
+				continue
+			if not _map.in_bounds(cell) or _map.terrain_at(cell) != WorldMap.Terrain.GRASS or _map.hollows.has(cell):
+				spoiled += 1
+			else:
+				cells.append(cell)
+		if spoiled > 8 or not _map.reachable(_map.landing - Vector2i(1, 0), middle):
+			continue
+		middles.append(middle)
+		var old_field := Rect2i(middle - B.OLD_FIELD / 2, B.OLD_FIELD)
+		for cell in cells:
+			_map.dark[cell] = true
+			if dice.randi_range(0, 99) < B.OAKS and not old_field.has_point(cell):
+				_map.trees[cell] = WorldMap.OAK
+			else:
+				_map.trees.erase(cell)
+
+
+## Picks a cell no further than `reach` from the landing place, and with a margin round
+## the edge of the map.
+func _somewhere(dice: RandomNumberGenerator, margin: int, reach: int) -> Vector2i:
+	var last := WorldMap.SIZE - 1 - margin
+	return Vector2i(
+		dice.randi_range(maxi(margin, _map.landing.x - reach), last),
+		dice.randi_range(maxi(margin, _map.landing.y - reach), mini(last, _map.landing.y + reach))
+	)
+
+
+## Turns the whole map a quarter, clockwise.
+func _turn() -> void:
+	const LAST := WorldMap.SIZE - 1
+	var turned := func(cell: Vector2i) -> Vector2i: return Vector2i(LAST - cell.y, cell.x)
+	var terrain := _map.terrain.duplicate()
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		_map.terrain[WorldMap.index_of(turned.call(cell))] = terrain[WorldMap.index_of(cell)]
+	const CORNERS := WorldMap.SIZE + 1
+	var steps := _map.steps.duplicate()
+	for y in CORNERS:
+		for x in CORNERS:
+			_map.steps[x * CORNERS + CORNERS - 1 - y] = steps[y * CORNERS + x]
+	for cells: Dictionary in [_map.trees, _map.hollows, _map.dark]:
+		var before := cells.duplicate()
+		cells.clear()
+		for cell: Vector2i in before:
+			cells[turned.call(cell)] = before[cell]
+	# The corner of the landing place that was at the bottom left is now at the top left.
+	_map.landing = turned.call(_map.landing + Vector2i(0, LANDING_SIZE - 1))
+	_map.start = turned.call(_map.start)
+	_map.seaward = Vector2i(-_map.seaward.y, _map.seaward.x)
+
+
+func _noise(rng: RandomNumberGenerator, frequency: float) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.randi() & 0x7fffffff
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = frequency
+	return noise
