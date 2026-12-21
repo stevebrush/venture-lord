@@ -3,6 +3,7 @@ extends "res://scripts/view/float_window.gd"
 ## and what the advisers think.
 
 signal rations_set(ration: B.Ration)
+signal bad_food_ruled(keep: bool)  ## Whether to keep what has gone bad.
 
 enum Tab { ORDERS, RULES, ADVICE }
 
@@ -17,7 +18,7 @@ const Food := preload("res://scripts/sim/food.gd")
 
 const TABS := {Tab.ORDERS: "Orders", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
-const HEIGHT := 316.0
+const HEIGHT := 372.0
 const FIRST_LETTER := "To the governor, from the Council in London. We have sent you out with a hundred men and what provisions could be got. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and above all see to these things:"
 const LATER_LETTER := "To the governor, from the Council in London. We have sent you more men and what provisions could be got. Before our next ship comes, see to these things:"
 const RATIONS := {
@@ -25,8 +26,13 @@ const RATIONS := {
 	B.Ration.SHORT: ["Short", "Food lasts longer. People grumble, and slowly grow hungry."],
 	B.Ration.STARVATION: ["Starvation", "Food lasts longest. People lose heart, and in the end die of it."],
 }
+const BAD_FOOD := {
+	true: ["Keep it", "Something to eat if there is nothing else. It makes people ill, less so if it is cooked, and turns the barrels beside it."],
+	false: ["Throw it out", "It is gone by the end of the day, and the rest keeps longer."],
+}
 
 var rations: Dictionary[int, Button] = {}
+var bad_food: Dictionary[bool, Button] = {}
 
 var _tab := Tab.ORDERS
 var _tabs: Dictionary[int, Button] = {}
@@ -70,6 +76,8 @@ func refresh(sim: Colony) -> void:
 			for ration in rations:
 				rations[ration].set_pressed_no_signal(ration == sim.ration)
 			_meals.text = _meals_text(sim)
+			for keep in bad_food:
+				bad_food[keep].set_pressed_no_signal(keep == sim.keeps_bad_food)
 		Tab.ADVICE:
 			var said := Advice.for_colony(sim)
 			for i in _advice.size():
@@ -124,19 +132,27 @@ func _ship_text(sim: Colony) -> String:
 func _write_rules(page: VBoxContainer) -> void:
 	page.add_child(Widgets.section("Rations"))
 	for ration: int in RATIONS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		page.add_child(row)
-		var button := Widgets.button(RATIONS[ration][0], true)
-		button.custom_minimum_size.x = 100
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		button.pressed.connect(func() -> void: rations_set.emit(ration as B.Ration))
-		row.add_child(button)
-		rations[ration] = button
-		row.add_child(_line(RATIONS[ration][1], WIDTH - 112.0))
+		rations[ration] = _add_rule(page, RATIONS[ration], func() -> void: rations_set.emit(ration as B.Ration))
 	_meals = _line("")
 	Widgets.tint(_meals, Widgets.INK_FADED)
 	page.add_child(_meals)
+	page.add_child(Widgets.section("Food that has gone bad"))
+	for keep: bool in BAD_FOOD:
+		bad_food[keep] = _add_rule(page, BAD_FOOD[keep], func() -> void: bad_food_ruled.emit(keep))
+
+
+## A button with what it means beside it.
+func _add_rule(page: VBoxContainer, words: Array, action: Callable) -> Button:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	page.add_child(row)
+	var button := Widgets.button(words[0], true)
+	button.custom_minimum_size.x = 100
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.pressed.connect(action)
+	row.add_child(button)
+	row.add_child(_line(words[1], WIDTH - 112.0))
+	return button
 
 
 ## How long food lasts on these rations, and the meals that are ready.

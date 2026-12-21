@@ -32,6 +32,7 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
@@ -182,7 +183,7 @@ func _about_text() -> String:
 				Calendar.day_text(B.PLANT_BY), B.GROW_DAYS
 			]
 		Defs.STOREHOUSE:
-			return "Room for %d barrels of provisions, which spoil fast on the beach and slowly in here." % def["food_capacity"]
+			return "Room for %d barrels of provisions, which spoil fast on the beach and slowly in here, and for tools. People come here for an axe or fish hooks before they start work." % def["food_capacity"]
 		Defs.WELL:
 			return "Cooks fetch water for every meal. Bad water makes people sick, and the shore is at its worst in high summer."
 		Defs.COTTAGE:
@@ -212,11 +213,12 @@ func _needs_rows() -> Array[Dictionary]:
 			"text": Widgets.barrels(B.SEED_PER_FIELD), "side": "%d to spare" % spare,
 		})
 
-	if _plan.is_camp():
-		var free := maxi(0, Crews.axes_free(_sim, _building))
+	var tool := Tools.needed_at(_building)
+	if tool != B.Good.NONE:
+		var spare := maxi(0, Tools.spare(_sim, tool, _building))
 		rows.append({
-			"mark": "tick" if free >= crew else "cross", "heading": "Axes",
-			"text": "%d, one for each person" % crew, "side": "%d free" % free,
+			"mark": "tick" if spare >= crew else "cross", "heading": "Axes" if tool == B.Good.AXE else "Fish hooks",
+			"text": "%d, one for each person" % crew, "side": "%d to spare" % spare,
 		})
 
 	var idle := _sim.idle_count()
@@ -374,8 +376,7 @@ func _cost_text() -> String:
 		Widgets.people(count), Widgets.about(Construction.days_to_build(_sim, _building, _plan.workers))
 	]
 	if _plan.is_camp():
-		var axes := "1 axe" if count == 1 else "%d axes" % count
-		text = "%s and %s will stay here until you free them" % [Widgets.people(count), axes]
+		text = "%s and %s will stay here until you free them" % [Widgets.people(count), Widgets.tools(B.Good.AXE, count)]
 	elif _building.is_field():
 		text = "%s will stay here until the harvest is in" % Widgets.people(count)
 	elif int(_building.def()["timber"]) > 0:
@@ -455,6 +456,8 @@ func _finished_rows() -> Array[Dictionary]:
 			food = "%d of %d barrels" % [_building.food(), def["food_capacity"]]
 		if _building.amount(B.Good.CORN) > 0:
 			food += ", %d of them corn" % _building.amount(B.Good.CORN)
+		if _building.amount(B.Good.BAD) > 0:
+			food += "\n%d of them bad" % _building.amount(B.Good.BAD)
 		match _building.job():
 			Defs.Job.COOK:
 				rows.append({"heading": "Meals", "text": "%d ready\nEnough for everyone for %s" % [
@@ -480,15 +483,21 @@ func _finished_rows() -> Array[Dictionary]:
 					Widgets.sentence(Widgets.fish_state(Fishing.fish_left(_sim, _building))), _fishing_advice(count)
 				]})
 			_:
-				var waiting := _sim.buildings[0].food()
+				var waiting := _sim.buildings[0].fresh()
 				if _building.job() == Defs.Job.NONE and waiting > 0:
 					food += "\n%s more at the landing place" % Widgets.barrels(waiting)
 				var stores := {"heading": "Provisions", "text": food}
-				if _building.kind == Defs.STOREHOUSE and not _building.emptying and Hauling.barrels_inside(_building) > 0:
+				if _building.kind == Defs.STOREHOUSE and not _building.emptying and Hauling.barrels_inside(_building) + Hauling.tools_inside(_building) > 0:
 					stores["button"] = "Move everything out"
 					stores["action"] = _start_emptying
 				rows.append(stores)
 				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
+				var tools: Array[String] = []
+				for tool in B.TOOLS:
+					if _building.amount(tool) > 0:
+						tools.append(Widgets.tools(tool, _building.amount(tool)))
+				if not tools.is_empty():
+					rows.append({"heading": "Tools", "text": Widgets.sentence("\n".join(tools))})
 				if _building.amount(B.Good.SEED) > 0:
 					rows.append({"heading": "Seed corn", "text": "%s\nPlant from %s to %s" % [
 						Widgets.barrels(_building.amount(B.Good.SEED)),
@@ -575,7 +584,7 @@ func _trading_rows() -> Array[Dictionary]:
 	return [
 		{"heading": "Neighbors", "text": Widgets.sentence(Widgets.feeling(_sim.neighbors.regard))},
 		{"heading": "Visit", "text": _next_visit()},
-		{"heading": "To trade", "text": "%d copper and %d spare axes" % [_sim.copper, Crews.axes_free(_sim)]},
+		{"heading": "To trade", "text": "%d copper and %d spare axes" % [_sim.copper, Tools.to_give(_sim, B.Good.AXE)]},
 		{"heading": "Bought", "text": bought},
 	]
 
@@ -681,8 +690,8 @@ func _workers_row() -> Dictionary:
 	var lines: Array[String] = ["%d of %d" % [ids.size(), _building.workers_full()]]
 	if ids.is_empty():
 		lines = ["Nobody"]
-	elif _building.kind == Defs.LUMBER_CAMP:
-		lines[0] += ", with an axe each"
+	elif Tools.needed_at(_building) != B.Good.NONE:
+		lines[0] += ", with %s each" % Widgets.tools(Tools.needed_at(_building), 1)
 	var under_way := Crews.work_under_way(_sim, _building)
 	for doing: String in under_way:
 		if under_way[doing] > 0:

@@ -5,11 +5,11 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
 
@@ -31,8 +31,8 @@ static func trade_problem(sim: Colony, seeds: int, barrels: int, for_axes: int, 
 	var bargain := sim.neighbors.quote(sim.day(), seeds, barrels, for_axes)
 	if sim.copper < bargain["copper"] + (B.GIFT if gift else 0):
 		return "You don't have enough copper."
-	if for_axes > Crews.axes_free(sim):
-		return "Every other axe is in use at a lumber camp."
+	if for_axes > Tools.to_give(sim, B.Good.AXE):
+		return "Every other axe is in use."
 	if seeds > sim.neighbors.seed:
 		return "They don't have that much seed corn."
 	# The last axe may buy less than it is worth, but it has to buy something.
@@ -103,7 +103,7 @@ static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bo
 	var paid: int = bargain["copper"] + (B.GIFT if gift else 0)
 	var bought: int = barrels + bargain["food"]
 	sim.copper -= paid
-	sim.axes -= for_axes
+	Tools.hand_over(sim, B.Good.AXE, for_axes)
 	sim.neighbors.copper_had += paid * 100
 	sim.neighbors.axes_had += for_axes * 100
 	if gift:

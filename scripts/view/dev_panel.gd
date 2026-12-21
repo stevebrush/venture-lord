@@ -12,6 +12,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
@@ -27,6 +28,7 @@ var _hold_buttons: Dictionary[int, Button] = {}
 var _lumber: Label
 var _food: Label
 var _axes: Label
+var _hooks: Label
 var _corn: Label
 var _seed: Label
 var _copper: Label
@@ -73,6 +75,9 @@ func _init() -> void:
 	)
 	_axes = _stock_row(column, "Axes", 5, func(count: int) -> void:
 		ordered.emit({"type": "dev_axes", "count": count})
+	)
+	_hooks = _stock_row(column, "Fish hooks", 6, func(count: int) -> void:
+		ordered.emit({"type": "dev_stock", "good": B.Good.HOOKS, "count": count})
 	)
 
 	_corn = _stock_row(column, "Corn", 10, func(count: int) -> void:
@@ -155,7 +160,8 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 		_forecast.text = ("dry in %.1f days" if sim.weather.raining else "rain in %.1f days") % days
 	_lumber.text = str(Construction.lumber_to_spare(sim))
 	_food.text = str(sim.total_stored(B.Good.FOOD))
-	_axes.text = str(sim.axes)
+	_axes.text = str(Tools.total(sim, B.Good.AXE))
+	_hooks.text = str(Tools.total(sim, B.Good.HOOKS))
 	_corn.text = str(sim.total_stored(B.Good.CORN))
 	_seed.text = str(sim.total_stored(B.Good.SEED))
 	_copper.text = str(sim.copper)

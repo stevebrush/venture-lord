@@ -94,6 +94,32 @@ func test_spots_that_cut_off_land_are_noticed() -> void:
 	check(not map.would_cut_off(Vector2i(0, 5), Rect2i(8, 5, 2, 1), none), "the end is fine")
 
 
+## People have to be able to get to every building.
+func test_nothing_can_be_walled_in() -> void:
+	var sim := Colony.new()
+	sim.setup(1)
+	sim.apply_command({"type": "dev_reveal"})
+	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.map.trees.clear()
+	sim.map.terrain.fill(WorldMap.Terrain.GRASS)
+	var level := PackedInt32Array()
+	level.resize((WorldMap.SIZE + 1) * (WorldMap.SIZE + 1))
+	sim.map.set_steps(level)
+	sim.map.rebuild_paths()
+	var fire := Construction.add_building(sim, Defs.COOK_FIRE, Vector2i(50, 50))
+	fire.done = true
+	sim.map.block(fire.rect())
+	var said := ""
+	for cell: Vector2i in [Vector2i(48, 50), Vector2i(52, 50), Vector2i(50, 48), Vector2i(50, 52)]:
+		said = Construction.placement_problem(sim, Defs.COTTAGE, cell)
+		if said == "":
+			var cottage := Construction.add_building(sim, Defs.COTTAGE, cell)
+			cottage.done = true
+			sim.map.block(cottage.rect())
+	check_eq(said, "That would wall in the cook fire.", "building on its last open side")
+	check(not sim.map.cells_beside(fire.rect()).is_empty(), "there is no way to it")
+
+
 ## Beach, then marsh, then firm ground, with a dry way through near the landing.
 func test_the_shore() -> void:
 	for seed_value in 60:

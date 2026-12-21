@@ -62,11 +62,12 @@ static func count_hungry(sim: Colony) -> int:
 	return count
 
 
-## Food that spoils here in a day, out of every 10,000 barrels.
+## Fresh food that goes bad here in a day, out of every 10,000 barrels.
 static func spoil_rate(sim: Colony, building: Building) -> int:
+	var rate := B.SPOIL_OPEN * (2 if sim.weather.raining else 1)
 	if building.def()["covered"]:
-		return B.SPOIL_STORED + (B.SPOIL_DAMP - B.SPOIL_STORED) * building.damp / B.DAMPEST
-	return B.SPOIL_OPEN * (2 if sim.weather.raining else 1)
+		rate = B.SPOIL_STORED + (B.SPOIL_DAMP - B.SPOIL_STORED) * building.damp / B.DAMPEST
+	return rate * (100 + B.SPOIL_SPREADS * building.amount(B.Good.BAD) / maxi(1, building.food())) / 100
 
 
 ## Whether someone could stop for a meal now. Whoever is carrying something, or on
@@ -114,23 +115,27 @@ static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 
 
 ## The closest store with something to eat as it comes, or null. Nobody settles for
-## that while cooks are at work, unless they are really hungry.
+## that while cooks are at work, unless they are really hungry, nor for what has gone bad
+## while there is anything else.
 static func _cold_store_for(sim: Colony, settler: Settler) -> Building:
 	if settler.hunger < B.HUNGRY_AT and sim.buildings.any(func(each: Building) -> bool:
 		return each.job() == Defs.Job.COOK and not sim.workers_at(each.id).is_empty() and Kitchens.can_cook(each)
 	):
 		return null
 	var claims := Claims.of(sim)
-	var best: Building = null
-	var best_gap := INF
-	for store in sim.buildings:
-		if not store.is_food_store() or (store.opened == 0 and _cold_food(store, claims) == B.Good.NONE):
-			continue
-		var gap := WorldMap.distance(settler.cell(), store.cell)
-		if gap < best_gap and sim.map.reachable(settler.cell(), seat(sim, settler, store.id)):
-			best = store
-			best_gap = gap
-	return best
+	for foods: Array[B.Good] in [B.FRESH, B.FOODS]:
+		var best: Building = null
+		var best_gap := INF
+		for store in sim.buildings:
+			if not store.is_food_store() or (store.opened == 0 and _cold_food(store, claims) not in foods):
+				continue
+			var gap := WorldMap.distance(settler.cell(), store.cell)
+			if gap < best_gap and sim.map.reachable(settler.cell(), seat(sim, settler, store.id)):
+				best = store
+				best_gap = gap
+		if best != null:
+			return best
+	return null
 
 
 ## What there is to open here that nobody is on their way to fetch, or NONE.
@@ -149,14 +154,21 @@ static func _open_barrels(sim: Colony, store: Building, wanted: int) -> void:
 		if good == B.Good.NONE:
 			return
 		store.add(good, -1)
+		mix_in(store, B.BAD_COLD if good == B.Good.BAD else 0, store.opened, B.COLD_BARREL)
 		store.opened += B.COLD_BARREL
 		sim.barrels_eaten_cold += 1
 
 
-## Where someone sits down to eat. Diners spread out around the kitchen.
+## Works out how bad the food is once a barrel has been added to what there was.
+static func mix_in(building: Building, badness: int, there_was: int, more: int) -> void:
+	building.rancid = (building.rancid * there_was + badness * more) / (there_was + more)
+
+
+## Where someone sits down to eat, or NOWHERE if there is no way to it. Diners spread out
+## around the kitchen.
 static func seat(sim: Colony, settler: Settler, kitchen_id: int) -> Vector2i:
 	var seats := Tasks.cells_around(sim, sim.building_by_id(kitchen_id).rect(), SEATS)
-	return seats[settler.id % seats.size()]
+	return seats[settler.id % seats.size()] if not seats.is_empty() else Colony.NOWHERE
 
 
 static func eat(sim: Colony, settler: Settler) -> void:
@@ -172,7 +184,8 @@ static func eat(sim: Colony, settler: Settler) -> void:
 			return
 		settler.last_meal = Settler.Meal.COLD if is_cold else Settler.Meal.HOT
 		settler.drank = Water.water_near(sim, kitchen) * 100 if is_cold else kitchen.taint
-		settler.tainted += settler.drank * served / B.MEAL
+		settler.ate = kitchen.rancid
+		settler.tainted += (settler.drank + settler.ate) * served / B.MEAL
 		if is_cold:
 			kitchen.opened -= served
 		else:
@@ -186,19 +199,47 @@ static func eat(sim: Colony, settler: Settler) -> void:
 
 ## Whichever food a building has that is used up first.
 static func first_food(building: Building) -> B.Good:
-	return B.Good.FOOD if building.amount(B.Good.FOOD) > 0 else B.Good.CORN
+	for good in B.FOODS:
+		if building.amount(good) > 0:
+			return good
+	return B.Good.NONE
 
 
-## Food goes off a little at a time, but never what someone is on their way for.
+## Fresh food goes bad a little at a time, and bad food is lost in the end. What someone
+## is on their way for is left alone.
 static func spoil(sim: Colony, building: Building) -> void:
-	var food := building.food()
-	if food == 0:
+	if building.food() == 0:
 		return
-	building.rot += food * spoil_rate(sim, building)
-	if building.rot < B.SPOIL_OUT_OF * B.TICKS_PER_DAY:
+	var a_barrel := B.SPOIL_OUT_OF * B.TICKS_PER_DAY
+	building.rot += building.fresh() * spoil_rate(sim, building)
+	building.ruin += building.amount(B.Good.BAD) * B.SPOIL_BAD
+	if building.rot >= a_barrel:
+		building.rot -= a_barrel
+		var good := first_food(building)
+		if good != B.Good.BAD and _is_unclaimed(sim, building, good):
+			building.add(good, -1)
+			building.add(B.Good.BAD, 1)
+			sim.barrels_gone_bad += 1
+			if sim.barrels_gone_bad == 1:
+				sim.tell({"kind": "food_bad", "at": building.title()})
+	if building.ruin >= a_barrel:
+		building.ruin -= a_barrel
+		if _is_unclaimed(sim, building, B.Good.BAD):
+			building.add(B.Good.BAD, -1)
+			sim.barrels_spoiled += 1
+
+
+## Once a day, if those are the governor's orders, whatever has gone bad is thrown out.
+static func throw_out_bad(sim: Colony) -> void:
+	if sim.keeps_bad_food:
 		return
-	building.rot -= B.SPOIL_OUT_OF * B.TICKS_PER_DAY
-	var good := first_food(building)
-	if building.amount(good) > Claims.of(sim).stock.get(Vector2i(building.id, good), 0):
-		building.add(good, -1)
-		sim.barrels_spoiled += 1
+	var claims := Claims.of(sim)
+	for building in sim.buildings:
+		var count := building.amount(B.Good.BAD) - int(claims.stock.get(Vector2i(building.id, B.Good.BAD), 0))
+		if count > 0:
+			building.add(B.Good.BAD, -count)
+			sim.barrels_spoiled += count
+
+
+static func _is_unclaimed(sim: Colony, building: Building, good: B.Good) -> bool:
+	return building.amount(good) > Claims.of(sim).stock.get(Vector2i(building.id, good), 0)

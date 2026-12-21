@@ -37,8 +37,8 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		_column.add_child(Widgets.order_row(order, landing["met"].has(order), "", WIDTH))
 	_say(VERDICTS[landing["met"].size()])
 	_column.add_child(Widgets.section("What it has brought"))
-	_say("%s of food, %d axes, %d pieces of copper and %d new settlers." % [
-		Widgets.barrels(landing["food"]), landing["axes"], landing["copper"], landing["people"]
+	_say("%s of food, %d axes, %d sets of fish hooks, %d pieces of copper and %d new settlers." % [
+		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing["copper"], landing["people"]
 	])
 	_say("It is all at the landing place, and won't keep there. The settlers have nowhere to live yet.")
 	_column.add_child(Widgets.section("New orders from the Council"))

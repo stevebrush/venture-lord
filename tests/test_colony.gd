@@ -13,6 +13,7 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -346,7 +347,7 @@ func test_suggestions_leave_busy_people_alone() -> void:
 	for settler in sim.settlers:
 		if settler.site == 0 and sim.idle_count() > 4:
 			settler.site = store.id
-	sim.axes = 100
+	sim.apply_command({"type": "dev_axes", "count": 100 - B.START_AXES})
 	check_eq(Crews.suggest_workers(sim, camps[4]).size(), 4, "people suggested with four idle")
 
 
@@ -505,10 +506,10 @@ func test_axes_limit_the_camps() -> void:
 	_free(sim, team)
 	check_eq(_send(sim, camps[4], team), "", "moving a whole camp")
 	check_eq(Crews.workers_max(sim, camps[0]), 0, "room at the camp they left")
-	check_eq(Crews.axes_free(sim), 0, "axes free")
-	check_eq(Crews.axes_free(sim, camps[4]), 5, "axes a camp holds itself")
+	check_eq(Tools.spare(sim, B.Good.AXE), 0, "axes free")
+	check_eq(Tools.spare(sim, B.Good.AXE, camps[4]), 5, "axes a camp holds itself")
 	_send(sim, camps[1], [])
-	check_eq(Crews.axes_free(sim), 5, "axes free once five come home")
+	check_eq(Tools.spare(sim, B.Good.AXE), 5, "axes free once five come home")
 
 
 func test_chopping_is_not_lost_when_someone_leaves() -> void:
@@ -712,7 +713,7 @@ func test_moving_stops_when_the_storehouses_are_full() -> void:
 	_run_until(sim, func() -> bool: return sim.idle_count() == 100, 200)
 	check_eq(near.amount(B.Good.FOOD), 200, "barrels in the near one")
 	check_eq(far.amount(B.Good.FOOD), 200, "barrels in the far one")
-	check_eq(beach.amount(B.Good.FOOD), 30, "barrels there was no room for")
+	check_eq(beach.amount(B.Good.FOOD), B.START_FOOD + 250 - 400, "barrels there was no room for")
 	check(not Crews.needs_people(sim, beach), "it asks for people when there is no room")
 	check_eq(sim.total_on_ground(B.Good.FOOD), 0, "barrels dropped on the way")
 
@@ -757,7 +758,8 @@ func test_timber_already_on_a_site_is_used_there() -> void:
 	_staff(sim, camp, 5)
 	for i in 30:
 		sim.tick()
-	check_eq(Crews.work_under_way(sim, camp)["carrying"], 5, "people off to fetch the logs")
+	var doing := Crews.work_under_way(sim, camp)  # They want an axe first.
+	check_eq(doing["carrying"] + doing["fetching tools"], 5, "people off to fetch axes and logs")
 	var store := _place_at(sim, Defs.STOREHOUSE, spot)
 	check_eq(store.delivered, 40, "timber used where it lay")
 	for key in sim.piles:
@@ -861,7 +863,8 @@ func _kitchen(sim: Colony, near: Vector2i, meals := 0, wood := 500) -> Building:
 func _empty_the_stores(sim: Colony) -> void:
 	for building in sim.buildings:
 		if building.is_food_store():
-			building.add(B.Good.FOOD, -building.amount(B.Good.FOOD))
+			for good in B.FOODS:
+				building.add(good, -building.amount(good))
 
 
 ## How many people have eaten in the last so many days.
@@ -873,7 +876,7 @@ func _fed_lately(sim: Colony, days: float) -> int:
 
 ## Every barrel there has been, whatever became of it.
 func _barrels(sim: Colony) -> int:
-	return _everywhere(sim, B.Good.FOOD) + sim.barrels_cooked + sim.barrels_spoiled + sim.barrels_eaten_cold
+	return _everywhere(sim, B.Good.FOOD) + sim.barrels_cooked + sim.barrels_gone_bad + sim.barrels_eaten_cold
 
 
 func test_hard_work_takes_twice_the_food() -> void:
@@ -1230,8 +1233,8 @@ func test_food_spoils() -> void:
 			sim.buildings.append(store)
 			food = store
 		_run(sim, 30)
-		lost.append(sim.barrels_spoiled)
-		check_eq(food.amount(B.Good.FOOD) + sim.barrels_spoiled, B.START_FOOD, "barrels, %s" % place)
+		lost.append(sim.barrels_gone_bad)
+		check_eq(food.amount(B.Good.FOOD) + sim.barrels_gone_bad, B.START_FOOD, "barrels, %s" % place)
 	check(lost[1] > lost[0] * 1.5, "rain spoiled %d, dry weather %d" % [lost[1], lost[0]])
 	check(lost[2] < lost[0] / 6, "a storehouse lost %d, the beach %d" % [lost[2], lost[0]])
 	check(lost[3] > lost[2] * 4, "damp ground lost %d, dry ground %d" % [lost[3], lost[2]])
@@ -1421,11 +1424,11 @@ func test_adding_and_taking_away_stores() -> void:
 	check_eq(sim.total_stored(B.Good.TIMBER), 0, "timber left")
 
 	sim.apply_command({"type": "dev_axes", "count": 5})
-	check_eq(sim.axes, B.START_AXES + 5, "axes after adding five")
+	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES + 5, "axes after adding five")
 	_mark(sim, camp)
 	_staff(sim, camp, 5)
 	sim.apply_command({"type": "dev_axes", "count": -100})
-	check_eq(sim.axes, 5, "axes left once only those in use remain")
+	check_eq(Tools.total(sim, B.Good.AXE), 5, "axes left once only those in use remain")
 
 
 func test_finishing_sites_at_once() -> void:

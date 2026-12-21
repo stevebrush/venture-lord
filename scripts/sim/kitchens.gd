@@ -85,8 +85,8 @@ static func _fetch_wood(sim: Colony, settler: Settler, claims: Claims, kitchen: 
 	return spare > 0 and Hauling.fetch_timber(sim, settler, claims, kitchen, mini(spare, B.LOAD[B.Good.TIMBER]))
 
 
-## Food for a kitchen: the ship's provisions and fish while there are any, and
-## corn after that.
+## Food for a kitchen: the ship's provisions and fish while there are any, corn after
+## that, and what has gone bad only when there is nothing else.
 static func _fetch_food(sim: Colony, settler: Settler, claims: Claims, kitchen: Building, room: int) -> bool:
 	for good in B.FOODS:
 		if Hauling.fetch(sim, settler, claims, kitchen, good, room):
@@ -102,7 +102,9 @@ static func cook(sim: Colony, settler: Settler) -> void:
 	kitchen.making += 1
 	if kitchen.making >= B.COOK_TICKS:
 		kitchen.making = 0
-		kitchen.add(Food.first_food(kitchen), -1)
+		var food := Food.first_food(kitchen)
+		kitchen.add(food, -1)
+		Food.mix_in(kitchen, B.BAD_COOKED if food == B.Good.BAD else 0, kitchen.cooked, B.BARREL)
 		kitchen.burned += 1
 		if kitchen.burned >= B.BARRELS_PER_LOAD:
 			kitchen.burned = 0

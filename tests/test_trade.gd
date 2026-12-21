@@ -102,11 +102,11 @@ func test_trade_axes_for_corn() -> void:
 	# Nobody's axe is taken out of their hands.
 	var camp := _place(sim, sim.map.landing - Vector2i(12, 4), Defs.LUMBER_CAMP)
 	_staff(sim, camp, 5)
-	sim.axes = 5
+	sim.apply_command({"type": "dev_axes", "count": 5 - B.START_AXES})
 	check(_trade(sim, 0, 1).contains("in use"), "traded away an axe in use")
-	sim.axes = 6
+	sim.apply_command({"type": "dev_axes", "count": 1})
 	check_eq(_trade(sim, 1, 1), "", "trading an axe and some copper together")
-	check_eq(sim.axes, 5, "axes left")
+	check_eq(Tools.total(sim, B.Good.AXE), 5, "axes left")
 	check_eq(post.amount(B.Good.FOOD), barrels + 1, "corn for an axe and a little copper")
 
 

@@ -11,14 +11,17 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+
+const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks"}
 
 
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
 		"building": 0, "digging": 0, "felling trees": 0, "cooking": 0, "fishing": 0,
-		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "eating": 0,
+		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"waiting": 0, "refusing to work": 0,
 	}
 	for settler in sim.settlers:
@@ -36,7 +39,7 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 			Settler.Task.FARM:
 				counts[Farming.farm_work(building)] += 1
 			Settler.Task.HAUL:
-				counts["carrying"] += 1
+				counts["fetching tools" if settler.to_id == Settler.TO_HAND else "carrying"] += 1
 			Settler.Task.EAT:
 				counts["eating"] += 1
 			_:
@@ -53,7 +56,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 				return Colony.Stage.TEND
 			Defs.Job.MOVE:
 				if building.emptying:
-					return Colony.Stage.MOVE if Hauling.barrels_inside(building) > 0 else Colony.Stage.DONE
+					return Colony.Stage.MOVE if Hauling.barrels_inside(building) + Hauling.tools_inside(building) > 0 else Colony.Stage.DONE
 				return Colony.Stage.MOVE if Hauling.barrels_to_move(sim) >= B.LOAD[B.Good.FOOD] else Colony.Stage.DONE
 			Defs.Job.FARM:
 				var busy := building.crop.state != Crop.State.NONE or building.food() > 0
@@ -63,22 +66,11 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 	return Colony.Stage.WORK if building.work < building.work_allowed() else Colony.Stage.TIMBER
 
 
-## The most people that can be sent to a building now. Everyone at a lumber camp
-## needs an axe.
+## The most people that can be sent to a building now. Some places need a tool for each.
 static func workers_max(sim: Colony, building: Building) -> int:
 	var most := building.workers_full()
-	if building.kind != Defs.LUMBER_CAMP:
-		return most
-	return clampi(axes_free(sim, building), 0, most)
-
-
-## Axes that aren't held at a lumber camp. Those held at `camp` count as free.
-static func axes_free(sim: Colony, camp: Building = null) -> int:
-	var free := sim.axes
-	for other in sim.buildings:
-		if other.kind == Defs.LUMBER_CAMP and other != camp:
-			free -= sim.workers_at(other.id).size()
-	return free
+	var tool := Tools.needed_at(building)
+	return most if tool == B.Good.NONE else clampi(Tools.spare(sim, tool, building), 0, most)
 
 
 ## Whether someone can be given a job at a building. Nobody is taken off one job
@@ -149,8 +141,11 @@ static func suggest_workers(sim: Colony, building: Building) -> Array[int]:
 static func workers_problem(sim: Colony, building: Building, workers: Array[int]) -> String:
 	# What has been started goes on with whoever there is.
 	var fewest := building.workers_fewest() if sim.building_by_id(building.id) == null else 1
-	if building.kind == Defs.LUMBER_CAMP and axes_free(sim, building) < fewest:
-		return "You need %d axes for this, and have %d free." % [fewest, maxi(0, axes_free(sim, building))]
+	var tool := Tools.needed_at(building)
+	if tool != B.Good.NONE and Tools.spare(sim, tool, building) < fewest:
+		return "You need %d %s for this, and have %d free." % [
+			fewest, TOOL_NAMES[tool], maxi(0, Tools.spare(sim, tool, building))
+		]
 	if workers.size() < fewest:
 		var idle := sim.idle_count()
 		if idle + sim.workers_at(building.id).size() < fewest:
@@ -175,7 +170,7 @@ static func workers_problem(sim: Colony, building: Building, workers: Array[int]
 	if workers.size() > building.workers_full():
 		return "There's only room for %d people." % building.workers_full()
 	if workers.size() > workers_max(sim, building):
-		return "There aren't enough axes for everyone."
+		return "There aren't enough %s for everyone." % TOOL_NAMES[tool]
 	return ""
 
 

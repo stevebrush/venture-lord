@@ -10,6 +10,7 @@ enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD }
 
 const FROM_GROUND := -1
+const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for themselves.
 
 var id := 0
 var name := ""
@@ -30,6 +31,7 @@ var to_id := 0  ## Building being supplied, built, worked at or eaten at.
 var good := B.Good.NONE  ## What this haul is for.
 var carrying := B.Good.NONE
 var load := 0  ## How much they are carrying, or going to fetch.
+var tool := B.Good.NONE  ## What they have for their work. See tools.gd.
 var wait := 0  ## Ticks before doing anything else. When farming, left of a stint.
 var gathers_at := 0  ## The storehouse they idle around, or 0 for the landing place.
 
@@ -44,7 +46,8 @@ var morale := 100
 var refuses := false  ## Morale is so low that they won't work.
 var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
-var tainted := 0  ## What all the bad water so far has done to them.
+var ate := 0  ## How bad the food was, the same way.
+var tainted := 0  ## What all the bad water and food so far has done to them.
 var sick := 0  ## Days of it left. They can't work, and aren't idle either.
 var was_at := 0  ## Where they worked before that.
 var water := B.Water.SWEET  ## What sort they are carrying.
@@ -190,6 +193,7 @@ func to_dict() -> Dictionary:
 		"good": good,
 		"carrying": carrying,
 		"load": load,
+		"tool": tool,
 		"wait": wait,
 		"gathers_at": gathers_at,
 		"demeanor": demeanor,
@@ -203,6 +207,7 @@ func to_dict() -> Dictionary:
 		"refuses": refuses,
 		"last_meal": last_meal,
 		"drank": drank,
+		"ate": ate,
 		"tainted": tainted,
 		"sick": sick,
 		"was_at": was_at,
@@ -231,6 +236,7 @@ func from_dict(data: Dictionary) -> void:
 	good = int(data["good"]) as B.Good
 	carrying = int(data["carrying"]) as B.Good
 	load = int(data["load"])
+	tool = int(data["tool"]) as B.Good
 	wait = int(data["wait"])
 	gathers_at = int(data["gathers_at"])
 	demeanor = int(data["demeanor"]) as B.Demeanor
@@ -246,6 +252,7 @@ func from_dict(data: Dictionary) -> void:
 	refuses = data["refuses"]
 	last_meal = int(data["last_meal"]) as Meal
 	drank = int(data["drank"])
+	ate = int(data["ate"])
 	tainted = int(data["tainted"])
 	sick = int(data["sick"])
 	was_at = int(data["was_at"])

@@ -24,11 +24,11 @@
 | Judgment | Orders are checked when a ship comes, and set its cargo | The same, and a reputation, a written evaluation, and being recalled if it falls too low |
 | Exploring | Parties of 10 to 40 leave the map, come back on a timer, and then lift the fog where they went | Real journeys that lift it as they go, with food packed by the player and a choice of three prepared parties |
 | Trade | At a trading post | No post. Visits begin after "Column of Smoke". Gifts to choose from, and trading expeditions |
-| Fishing stages | Locked until explorers find fish | Open from the start, but still beside a fishing hole. Need fish hooks |
+| Fishing stages | Locked until explorers find fish. Need fish hooks (done) | Open from the start, but still beside a fishing hole. Need fish hooks |
 | Housing | Cottages, after the storehouse | Barracks from the start; family houses after the second ship |
 | Kitchens | Cook fires | Cook fires, then kitchens near a well, with bakers |
-| Food | Barrels, all alike, that spoil | Barrels that are fine, contaminated or spoiled |
-| Tools | One number for the axes of the whole colony | Axes, guns and fish hooks kept in a store and fetched before work |
+| Food | Barrels that are fresh or bad, and rot away in the end (done) | Barrels that are fine, contaminated or spoiled |
+| Tools | Axes and fish hooks, kept in a store and fetched before work (done). No guns yet | Axes, guns and fish hooks kept in a store and fetched before work |
 | Discipline | None | Theft, desertion, the watch house, and rules from the desk |
 | The dead | Gone at once | Bodies that spread disease and grief until they are buried |
 | Health | Hunger, bad water and sickness | The same, shown for each person, with disease that varies by month |
@@ -47,14 +47,21 @@
    - *As measured* on an M2 Pro at 3456×1924: 4 to 15 ms a frame with 100 people, and 12 to 17 with 500.
    - *Fog of war (done).* What nobody has seen lies under mist, and can't be built on or cut. What has been seen stays, but is dimmed when nobody is near. People see 7 cells, and one more for each 2 steps up a hill. At the start they know the landing place, the water they came by, and at least 30 trees. Explorers show the way they went when they are back, and the neighbors can only be seen coming once they are near someone. It costs about 1 ms a frame.
    - *Later, perhaps:* people could dig ground level. It is something that wants many hands and little lumber.
-4. **Food and tools.** The three states of food, and tools as things that are stored and fetched.
+4. **Food and tools (done, but for guns).**
+   - *Food* goes from fresh to bad, and then rots away. Bad food turns the barrels beside it faster, and makes people ill: less if it is cooked. People and cooks take fresh food first. A rule at the desk says whether to keep it or throw it out. The days of food in the top bar count only what is fresh.
+   - *Tools* lie at the landing place or in a storehouse. People sent to a lumber camp fetch an axe first, and people sent to a fishing stage a set of hooks, and take them back when they are done. Someone who falls sick or dies drops theirs where they are. Only tools nobody needs can be traded away. Hooks come with the first settlers (24 sets) and on every ship.
+   - *Guns* wait for the hunter's camp and the watch house, since nobody would use one yet.
+   - *Barrels stacked outside* a storehouse show whether it is up to a third full, two thirds, or more.
+   - *Nothing can be walled in.* A building can't be placed where nobody could reach it, or where it would cut another off. Before, a cook fire with no way in could stop the game.
+   - *As measured* with `tools/balance.gd` on 21 maps over 230 days: people lived 138 days on average before this step, and 140 after it, with spoiling slowed by a third and 190 barrels at the start instead of 180. Fewer were alive at the end, 7 of a hundred against 14. Before those two changes it was 131 days. Keeping bad food did better than throwing it out, 131 days against 125.
+   - *Not to be trusted too far:* the tool's governor plays badly, and loses most colonies under the old rules and the new. It did so on the flat map too, so the hills are not to blame. It compares versions. It doesn't say how hard the game is for a person.
 5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach. Rivers come with this step, since crossing them and going by boat belong together. Wide tidal ones like the James, at the height of the sea, come first. They need fords or bridges, fresh water told from salt, and land that is cut off on purpose, which map-making and `would_cut_off()` don't allow for yet.
 6. **Reputation.** The evaluation, the report that feeds it, recall, the three-year goal, and the design's objectives for each ship.
 7. **Order and discipline.** Thoughts that lead to theft and desertion, the watch house, the chapel, burial, and the rules at the desk.
 8. **The rest of the buildings:** barracks, hunter's camp, smokehouse, kitchen, then the later ones.
 9. **Scenarios and playground,** each a description of a place (shores, rivers, hills, climate, neighbors, settlers and supplies) that Jamestown or Roanoke sets by hand and the playground picks at random, then real artwork and animation.
 
-Steps can be played as they land. A balance runner in `tools/`, which plays many seeds headless, is worth building by step 6, since the old numbers won't hold after steps 3 to 5.
+Steps can be played as they land. The balance runner, `tools/balance.gd`, needs a better governor by step 6, since the old numbers don't hold after steps 3 to 5.
 
 ## What the 3D test showed
 
@@ -76,7 +83,7 @@ Steps can be played as they land. A balance runner in `tools/`, which plays many
 
 ## Questions the design leaves open
 
-- **Where do fish hooks come from?** Presumably the ship, like axes.
+- **How much should bad food matter?** Today throwing it out saves about 7 barrels in 60 days, so keeping it is nearly always right. If it is to be a hard choice, it should spread faster or make people sicker. To settle by playing.
 - **Which Native peoples and leaders to portray, and how.** To settle before step 5.
 - **Final title.** Candidates: *God, Gold, and Glory*, *A True Relation*, *The Next Supply*, *The Starving Time*.
 
@@ -145,9 +152,9 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
   - **Private plots (later).** A rule for the desk: people who farm for themselves work harder, but less reaches the common store. Both Virginia and Plymouth grew more once they did it.
 - **What the trading post is for, as time goes on.** In the first year it keeps people alive, with seed and food. In the second it is a safety net. After that the trade turns round (with the ship): the neighbors are short of food every spring, and pay for corn with furs and deerskins, which England wants.
 - **Later crops:** tobacco, worth a lot to England, which nobody can eat and which wants the same land and hands.
-- **Spoilage (built):** food in the open loses about 1% a day, twice that in the rain. A storehouse on dry ground loses a tenth of that, and one beside marsh up to six times as much as on dry ground (its outline turns yellow there). Timber is stacked in the open at the lumber camps; storehouses hold only food. Until there is a harvest to keep, a storehouse saves only about 10 barrels in the first cycle, so it needs another look when balancing.
+- **Spoilage (built):** food in the open goes bad at about 0.7% a day, twice that in the rain. A storehouse on dry ground loses a tenth of that, and one beside marsh up to six times as much as on dry ground (its outline turns yellow there). Timber is stacked in the open at the lumber camps; storehouses hold only food. Until there is a harvest to keep, a storehouse saves only about 10 barrels in the first cycle, so it needs another look when balancing.
 - **Shelter:** cottages keep people alive. Anyone without a home sleeps rough, so they fall sick more often and recover more slowly. The risk is small in spring and deadly by winter, so cottages are easy to put off and painful to have skipped. Housing everyone takes 10 cottages (800 person-days and 200 loads of timber), more than the colony can spare at first, so the player decides how many to shelter before the cold. A cottage beside marsh is less healthy than one on dry ground. The sick are housed first automatically; the player never assigns beds.
-- **Tools:** axes and hoes come only from England, and limit how many people can work at lumber camps or farm. Later, axes can also be traded to the native neighbors (see "Native Neighbors").
+- **Tools (axes and fish hooks built):** axes and hoes come only from England, and limit how many people can work at lumber camps or farm. Later, axes can also be traded to the native neighbors (see "Native Neighbors").
 - **Exports (not in the design):** a saw pit turns timber into boards for the investors. That work feeds nobody, but sending too little gets you fired.
 - **Tar (later):** a tar kiln burns pine stumps and waste wood slowly under earth to make tar, which England wants for its ships. It gives the player a reason to go back over cut land, and competes with food for the same workers. Period-correct: Jamestown sent trial samples of pitch and tar home in 1608.
 - **The people window (built)** lists everyone with their trade, what they are doing, hunger and morale, in the spirit of RollerCoaster Tycoon's guest list. It can be sorted and filtered, shows who has died, and finds anyone on the map.

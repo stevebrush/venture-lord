@@ -316,6 +316,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
 	var place := site.title().to_lower()
+	if settler.task == Settler.Task.HAUL and settler.to_id == Settler.TO_HAND:
+		return "fetching %s, %s" % [tools(settler.good, 1), place]
 	match settler.task:
 		Settler.Task.BUILD:
 			return "%s the %s" % ["digging" if site.is_field() else "building", place]
@@ -330,6 +332,13 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		Settler.Task.FARM:
 			return "%s, %s" % [Farming.farm_work(site), place]
 	return "waiting, %s" % place
+
+
+## "an axe", "5 axes", "a set of fish hooks" and so on.
+static func tools(tool: B.Good, count: int) -> String:
+	if tool == B.Good.AXE:
+		return "an axe" if count == 1 else "%d axes" % count
+	return "a set of fish hooks" if count == 1 else "%d sets of fish hooks" % count
 
 
 ## How far the weeds have got, for how well a field has been hoed out of 100.
@@ -366,6 +375,7 @@ const COMPLAINTS := {
 	B.Complaint.FOUL_WATER: "This water tastes foul",
 	B.Complaint.SICK: "I feel dreadful",
 	B.Complaint.MARSH_AIR: "The air is bad on this marsh",
+	B.Complaint.BAD_FOOD: "This food has gone bad",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",

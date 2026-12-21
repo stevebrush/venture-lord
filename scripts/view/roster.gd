@@ -14,6 +14,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const FILTERS := {
@@ -222,7 +223,7 @@ func _refresh() -> void:
 	if count >= most:
 		_needs.text += " Untick someone to choose another."
 	elif count >= Crews.workers_max(_sim, _building):
-		_needs.text += " There are no axes left for more."
+		_needs.text += " There are no %s left for more." % Crews.TOOL_NAMES.get(Tools.needed_at(_building), "tools")
 	elif not _rows.keys().any(func(id: int) -> bool: return not _picked.has(id) and _can_add(id)):
 		_needs.text += " Nobody else is idle."
 

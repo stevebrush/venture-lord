@@ -51,7 +51,7 @@ func test_ship_comes_in_unloads_and_goes() -> void:
 	var sim := _colony(3)
 	var names := {}
 	sim.tick_count = (sim.ship.due - 1) * B.TICKS_PER_DAY
-	var before := [sim.buildings[0].food(), sim.axes, sim.copper]
+	var before := [sim.buildings[0].food(), Tools.total(sim, B.Good.AXE), sim.copper]
 	_run_until(sim, func() -> bool: return sim.ship.is_about(), 3)
 	check_eq(sim.day(), sim.ship.due, "the day it is seen")
 	check_eq(_kinds(sim).back(), "sail", "the news")
@@ -60,7 +60,7 @@ func test_ship_comes_in_unloads_and_goes() -> void:
 	check_eq(sim.ship.at, Ship.At.HERE, "where it is a day later")
 	var cargo := B.FIRST_CARGO
 	check_eq(sim.buildings[0].food() - before[0], cargo["food"], "food landed")
-	check_eq(sim.axes - before[1], cargo["axes"], "axes landed")
+	check_eq(Tools.total(sim, B.Good.AXE) - before[1], cargo["axes"], "axes landed")
 	check_eq(sim.copper - before[2], cargo["copper"], "copper landed")
 	check_eq(sim.settlers.size(), 100 + cargo["people"], "people after it lands")
 	var ids := {}

@@ -114,6 +114,7 @@ func test_order_lumber_is_paid_up_front() -> void:
 	check(_start(sim, Defs.STOREHOUSE).contains("need 40 lumber, and have %d" % left), "the same lumber was spent twice")
 
 	# The price never changes.
+	sim.apply_command({"type": "dev_stock", "good": B.Good.HOOKS, "count": 50})
 	_lend(sim, 200)
 	sim.apply_command({"type": "dev_unlock", "on": true})
 	sim.apply_command({"type": "dev_reveal"})

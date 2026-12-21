@@ -6,7 +6,6 @@ const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
-const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -15,6 +14,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -63,8 +63,7 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		"dev_stock":
 			return _stock(sim, command["good"], command["count"])
 		"dev_axes":
-			sim.axes = maxi(sim.axes - Crews.axes_free(sim), sim.axes + int(command["count"]))
-			return ""
+			return _stock(sim, B.Good.AXE, maxi(-Tools.to_give(sim, B.Good.AXE), int(command["count"])))
 		"dev_finish":
 			return _finish(sim, command["id"])
 		"dev_meals":

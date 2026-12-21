@@ -170,6 +170,9 @@ static func set_out(sim: Colony, party: Expedition, group: Array[Settler]) -> vo
 	party.ticks_left = maxi(B.LEAST_AWAY, due - sim.tick_count)
 	for settler in group:
 		settler.clear_task()
+		if settler.tool != B.Good.NONE:  # They left it behind.
+			sim.buildings[0].add(settler.tool, 1)
+			settler.tool = B.Good.NONE
 		party.members.append(settler)
 		sim.settlers.erase(settler)
 	sim.revision += 1

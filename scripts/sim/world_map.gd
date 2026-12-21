@@ -215,6 +215,8 @@ func unblock(rect: Rect2i) -> void:
 
 
 func reachable(from: Vector2i, to: Vector2i) -> bool:
+	if not in_bounds(to):
+		return false
 	var region := _region[index_of(from)]
 	return region != CUT_OFF and region == _region[index_of(to)]
 

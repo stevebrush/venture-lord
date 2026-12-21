@@ -16,9 +16,11 @@ var delivered := 0  ## Timber brought to the site.
 var work := 0  ## Person-ticks spent on it.
 var stock: Dictionary[int, int] = {}
 var damp := 0  ## Tiles of marsh nearby, up to Balance.DAMPEST. Food spoils faster.
-var rot := 0  ## Spoiling since the last whole barrel was lost.
+var rot := 0  ## Spoiling since the last whole barrel went bad.
+var ruin := 0  ## The same for bad ones, since the last was lost.
 var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
 var opened := 0  ## Left in a barrel people are eating from, counted the same way.
+var rancid := 0  ## How bad the food in either is: up to Balance.BAD_COOKED or BAD_COLD.
 var making := 0  ## Work done on the next barrel cooked, or caught.
 var burned := 0  ## Barrels cooked over the load of firewood that is burning now.
 var spot := Vector2i(-1, -1)  ## Where a fishing stage fishes.
@@ -58,7 +60,15 @@ func food_room() -> int:
 	return 1000000 if most < 0 else most - food()
 
 
-## Barrels of anything that can be eaten.
+## Barrels of anything that can be eaten and hasn't gone bad.
+func fresh() -> int:
+	var total := 0
+	for good in B.FRESH:
+		total += amount(good)
+	return total
+
+
+## Barrels of anything that can be eaten at all.
 func food() -> int:
 	var total := 0
 	for good in B.FOODS:
@@ -185,6 +195,8 @@ func to_dict() -> Dictionary:
 		"rot": rot,
 		"cooked": cooked,
 		"opened": opened,
+		"rancid": rancid,
+		"ruin": ruin,
 		"making": making,
 		"burned": burned,
 		"spot": [spot.x, spot.y],
@@ -210,6 +222,8 @@ func from_dict(data: Dictionary) -> void:
 	rot = int(data["rot"])
 	cooked = int(data["cooked"])
 	opened = int(data["opened"])
+	rancid = int(data["rancid"])
+	ruin = int(data["ruin"])
 	making = int(data["making"])
 	burned = int(data["burned"])
 	spot = Vector2i(int(data["spot"][0]), int(data["spot"][1]))

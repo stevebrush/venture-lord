@@ -57,11 +57,13 @@ static func _unload(sim: Colony) -> void:
 	if not sim.ship.landings.is_empty():
 		cargo = cargo_for(sim.ship.landings.back()["met"].size())
 	sim.buildings[0].add(B.Good.FOOD, cargo["food"])
-	sim.axes += int(cargo["axes"])
+	sim.buildings[0].add(B.Good.AXE, cargo["axes"])
+	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])
 	sim.copper += int(cargo["copper"])
 	Newcomers.bring_settlers(sim, cargo["people"])
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": cargo["food"], "axes": cargo["axes"],
+		"hooks": cargo["hooks"],
 		"copper": cargo["copper"], "people": cargo["people"],
 	})
 	sim.revision += 1

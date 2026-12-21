@@ -18,6 +18,7 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -89,6 +90,8 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		settler.wait -= 1
 		return
 	if Food.can_stop_to_eat(settler) and Food.go_to_eat(sim, settler):
+		return
+	if settler.sick == 0 and Tools.see_to(sim, settler):
 		return
 	if settler.site < 0:
 		Exploring.set_out_walking(sim, settler)

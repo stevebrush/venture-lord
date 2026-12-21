@@ -138,7 +138,21 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "There are no fish here that you know of. Look for ripples in the water."
 	if not Defs.DEFS[kind].get("open", false) and sim.map.would_cut_off(Tasks.gathering_cell(sim), rect, planned):
 		return "That would block the way through."
+	if not Defs.DEFS[kind].get("open", false):
+		planned.append(rect)
+		if _is_walled_in(sim, rect, planned):
+			return "There would be no way to it."
+		for building in sim.buildings:
+			if building.rect().grow(1).intersects(rect) and _is_walled_in(sim, building.rect(), planned):
+				return "That would wall in the %s." % building.title().to_lower()
 	return ""
+
+
+## Whether nobody could stand beside an area once all of these have been built.
+static func _is_walled_in(sim: Colony, rect: Rect2i, planned: Array[Rect2i]) -> bool:
+	return sim.map.cells_beside(rect).all(func(cell: Vector2i) -> bool:
+		return planned.any(func(other: Rect2i) -> bool: return other.has_point(cell))
+	)
 
 
 ## A building as it would be if it were placed here. It isn't in the colony yet.
@@ -230,7 +244,7 @@ static func dismantle_problem(sim: Colony, building: Building) -> String:
 		return "The ships need somewhere to land."
 	if not building.done:
 		return "It isn't finished. Abandon it instead."
-	if building.kind == Defs.STOREHOUSE and Hauling.barrels_inside(building) > 0:
+	if building.kind == Defs.STOREHOUSE and Hauling.barrels_inside(building) + Hauling.tools_inside(building) > 0:
 		return "Move everything out first."
 	if building.kind == Defs.TRADING_POST and sim.neighbors.is_about():
 		return "Not while the neighbors are about."
@@ -311,7 +325,7 @@ static func finish(sim: Colony, site: Building) -> void:
 		sim.neighbors.plan_visit(B.FIRST_VISIT, sim.rng)
 	if site.kind == Defs.STOREHOUSE:
 		sim.tell({
-			"kind": "storehouse", "name": site.title(), "barrels": sim.buildings[0].food(),
+			"kind": "storehouse", "name": site.title(), "barrels": sim.buildings[0].fresh(),
 		})
 	if site.kind == Defs.WELL:
 		sim.tell({"kind": "well", "sweet": site.sweet})

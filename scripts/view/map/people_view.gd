@@ -189,7 +189,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		tool = WORK[settler.task][1]
 	var site := sim.building_by_id(settler.site)
 	var job := site.job() if site != null else Defs.Job.NONE
-	if job == Defs.Job.FELL and not is_loaded:  # They keep their axes by them.
+	if tool == "" and settler.tool == B.Good.AXE and not is_loaded:  # They keep it by them.
 		tool = "axe"
 	_move(figure, move, rate if speed > 0.0 else 0.0)
 
@@ -417,6 +417,17 @@ func _make_tools() -> void:
 	BuildingModels.barrel(maker, Vector3(0, -0.17, 0.22))
 	maker.finish(barrel, _painted())
 	_loads[B.Good.FOOD] = barrel
+	_loads[B.Good.BAD] = barrel
+	var bundle := ArrayMesh.new()
+	for i in 3:  # Axes, tied together.
+		maker.box(Vector3((i - 1) * 0.05, -0.10, 0.20), Vector3(0.022, 0.024, 0.46), BuildingModels.CUT_WOOD * 0.7)
+		maker.box(Vector3((i - 1) * 0.05, -0.14, 0.40), Vector3(0.018, 0.11, 0.07), IRON)
+	maker.finish(bundle, _painted())
+	_loads[B.Good.AXE] = bundle
+	var box := ArrayMesh.new()
+	maker.box(Vector3(0, -0.10, 0.20), Vector3(0.22, 0.12, 0.16), BuildingModels.BOARDS)
+	maker.finish(box, _painted())
+	_loads[B.Good.HOOKS] = box
 
 
 func _keep_tool(tool: String, maker: Maker) -> void:

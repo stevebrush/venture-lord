@@ -22,6 +22,7 @@ const MOST := 3  ## Things said at once, so that the worst stands out.
 const FAR_WELL := 12.0  ## Tiles.
 const LITTLE_FOOD := 30  ## Days of it.
 const MANY_IDLE := 30
+const MANY_BAD := 6
 const FEW_FISH := 0.25
 const WINTER_NEARS := 9  ## The month from which being without a roof is urgent.
 
@@ -33,6 +34,9 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "Men are going hungry, sir. Nothing else matters until that's put right."])
 	elif Food.days_of_food(sim) < LITTLE_FOOD:
 		said.append([Widgets.SAILOR, "I've seen the bottom of a barrel before, sir, and it comes up quick. Find more food, or make this last."])
+	var bad := sim.total_stored(B.Good.BAD)
+	if bad > sim.total_food() / 5 and bad >= MANY_BAD and sim.keeps_bad_food:
+		said.append([Widgets.SAILOR, "Those barrels have turned, sir, and a bad one spoils its neighbors. Heave them over the side, unless you think we'll be hungry enough to want them."])
 	var water := _water(sim)
 	if water != "":
 		said.append([Widgets.SOLDIER, water])
@@ -44,7 +48,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SAILOR, "They're eating out of the barrels, sir, and wasting a good part of it. Give a cook a pot and a fire, and it'd go a good deal further."])
 		else:
 			said.append([Widgets.SAILOR, "There's still men eating cold out of the barrels. More cooks, or more firewood, or another fire. One of them will cure it."])
-	if sim.buildings[0].food() > 0:
+	if sim.buildings[0].fresh() > 0:
 		if _count(sim, Defs.STOREHOUSE) == 0:
 			said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir. Every damp night spoils a little more. I'd want a roof over them."])
 		elif sim.workers_at(sim.buildings[0].id).is_empty():

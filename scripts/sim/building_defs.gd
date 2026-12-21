@@ -41,6 +41,7 @@ enum Unlock { NONE, FISH, TOWN, SEED, STOREHOUSE, LATER }
 ## workers: how many people it takes to start it. If it loses some later, the rest
 ## carry on. workers_fewest: only for what can be done with fewer, if the player
 ## likes.
+## tool: what each person needs to work here once it is built, if anything.
 ## job: what people do here once it is built. skill: who is best sent here.
 ## keeps: goods stored here. food_capacity: barrels it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
@@ -55,7 +56,7 @@ const DEFS := {
 		"workers_fewest": 1,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED],
+		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS],
 		"food_capacity": -1,
 		"covered": false,
 		"homes": 0,
@@ -67,6 +68,7 @@ const DEFS := {
 		"work": B.TICKS_PER_DAY / 4,
 		"workers": 5,
 		"job": Job.FELL,
+		"tool": B.Good.AXE,
 		"skill": B.Skill.WOODSMAN,
 		"keeps": [B.Good.TIMBER],
 		"food_capacity": 0,
@@ -81,7 +83,7 @@ const DEFS := {
 		"workers": 4,
 		"job": Job.COOK,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD, B.Good.CORN],
+		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.BAD],
 		"food_capacity": 12,
 		"covered": false,
 		"homes": 0,
@@ -93,6 +95,7 @@ const DEFS := {
 		"work": 20 * B.TICKS_PER_DAY,
 		"workers": 6,
 		"job": Job.FISH,
+		"tool": B.Good.HOOKS,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD],
 		"food_capacity": 9,
@@ -108,7 +111,7 @@ const DEFS := {
 		"workers": 40,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
-		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED],
+		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS],
 		"food_capacity": 200,
 		"covered": true,
 		"homes": 0,

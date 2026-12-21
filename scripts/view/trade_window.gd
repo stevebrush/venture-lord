@@ -9,8 +9,8 @@ signal declined
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Crews := preload("res://scripts/sim/crews.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 
 const PORTRAIT_SIZE := Vector2(165, 198)
@@ -178,7 +178,7 @@ func _refresh() -> void:
 	var buys := "they have no more"
 	if another > 0:
 		buys = "%s for the next" % Widgets.barrels(another)
-	_fill(_axe_row, _axes, buys, "%d axes free" % (Crews.axes_free(_sim) - _axes))
+	_fill(_axe_row, _axes, buys, "%d axes to spare" % (Tools.to_give(_sim, B.Good.AXE) - _axes))
 	_axe_row["more"].disabled = Trading.trade_problem(_sim, _seeds, _barrels, _axes + 1, _gift) != ""
 	_gift_box.texture = Widgets.icon("box_ticked" if _gift else "box")
 	_gift_button.set_pressed_no_signal(_gift)

@@ -1,0 +1,144 @@
+extends SceneTree
+## Plays many colonies with a sensible governor and says how they did. Needs no window.
+##
+##   Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=8 --days=365
+##
+## The governor explores, builds a storehouse, camps, fires, a fishing stage, a well and
+## cottages, trades for seed, plants, and keeps places staffed. It is no genius, so what
+## matters is how one version of the game compares with another. Colonies live or die by
+## a hair, so go by the days people lived, on average, over twenty maps or more.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+## What to have, in the order it is wanted: how many of each by when it comes up. Food
+## comes first, then somewhere dry to keep it and to sleep.
+const WANTED := [
+	[Defs.LUMBER_CAMP, 1], [Defs.STOREHOUSE, 1], [Defs.COOK_FIRE, 1], [Defs.LUMBER_CAMP, 2], [Defs.TRADING_POST, 1],
+	[Defs.FISHING_STAGE, 2], [Defs.COOK_FIRE, 2], [Defs.FIELD, 3], [Defs.FISHING_STAGE, 4], [Defs.WELL, 1], [Defs.COTTAGE, 10],
+	[Defs.FIELD, 6], [Defs.COTTAGE, 14],
+]
+## Builders eat twice as much, so houses wait until the corn is nearly in.
+const HOUSES_FROM := 115
+## Cuts the rations when there are fewer days of food than this.
+const WORRIED := 25.0
+const DESPERATE := 6.0
+
+var _options := {"from": "0", "to": "8", "days": "365"}
+
+
+func _initialize() -> void:
+	for argument in OS.get_cmdline_user_args():
+		var parts := argument.trim_prefix("--").split("=")
+		if parts.size() == 2:
+			_options[parts[0]] = parts[1]
+	for seed_value in range(int(_options["from"]), int(_options["to"])):
+		_play(seed_value, int(_options["days"]))
+	quit()
+
+
+func _play(seed_value: int, days: int) -> void:
+	var sim := Colony.new()
+	sim.setup(seed_value)
+	var first_year := -1
+	var lived := 0  ## Days, by everyone together.
+	for tick in days * B.TICKS_PER_DAY:
+		if tick % (B.TICKS_PER_DAY / 2) == 0:
+			_govern(sim)
+		sim.tick()
+		if tick % B.TICKS_PER_DAY == 0:
+			lived += sim.settlers.size() + sim.away_count()
+		if first_year < 0 and sim.day() == 245:  # New Year.
+			first_year = sim.dead.size()
+	var causes := {}
+	for each in sim.dead:
+		causes[each["of"]] = causes.get(each["of"], 0) + 1
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost" % [
+		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
+		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled,
+	])
+
+
+func _govern(sim: Colony) -> void:
+	var left := Food.days_of_food(sim)
+	var ration := B.Ration.STARVATION if left < DESPERATE else (B.Ration.SHORT if left < WORRIED else B.Ration.FULL)
+	if ration != sim.ration:
+		sim.apply_command({"type": "set_rations", "ration": ration})
+	_explore(sim)
+	_trade(sim)
+	for building in sim.buildings:
+		if building.choosing_seed:
+			sim.apply_command({"type": "choose_seed", "id": building.id, "extra": true})
+		if Woodcutting.needs_trees(sim, building):
+			_mark_trees(sim, building)
+	for wanted: Array in WANTED:
+		if wanted[0] == Defs.COTTAGE and sim.day() < HOUSES_FROM:
+			continue
+		var have := sim.buildings.filter(func(each: Building) -> bool: return each.kind == wanted[0]).size()
+		if have < wanted[1]:
+			if Construction.waits_for(sim, wanted[0]) == Defs.Unlock.NONE and _build(sim, wanted[0]):
+				break
+			if Construction.lumber_problem(sim, wanted[0]) != "" and Construction.waits_for(sim, wanted[0]) == Defs.Unlock.NONE:
+				break  # Save up for it.
+	for building in sim.buildings:
+		if Crews.needs_people(sim, building):
+			var crew := Crews.suggest_workers(sim, building)
+			if building.crew_varies():
+				crew = crew.slice(0, 10)
+			if not crew.is_empty():
+				sim.apply_command({"type": "send_workers", "id": building.id, "workers": crew})
+
+
+func _explore(sim: Colony) -> void:
+	for party: Array in [[1, 24], [0, 20], [2, 24]]:
+		if sim.idle_count() >= party[1] and sim.day() < 200:
+			var parties: Array[Dictionary] = [{"goal": party[0], "people": sim.workers_at(0).slice(0, party[1])}]
+			sim.apply_command({"type": "explore", "parties": parties})
+
+
+func _trade(sim: Colony) -> void:
+	if sim.neighbors.visit != 2:
+		return
+	var wants_seed := sim.day() < 55 or sim.day() > 300
+	for deal: Array in [[3, 0, 1], [3, 0, 0], [2, 0, 1], [2, 0, 0], [1, 0, 1], [1, 0, 0]] if wants_seed else [[0, 4, 3], [0, 0, 3], [0, 4, 2], [0, 0, 2], [0, 4, 1], [0, 0, 1], [0, 3, 0], [0, 1, 0]]:
+		if Trading.trade_problem(sim, deal[0], deal[1], deal[2], false) == "":
+			sim.apply_command({"type": "trade", "seeds": deal[0], "barrels": deal[1], "axes": deal[2], "gift": false})
+			return
+	sim.apply_command({"type": "end_visit"})
+
+
+func _mark_trees(sim: Colony, camp: Building) -> void:
+	for reach: int in [5, 9, 14, 20]:
+		if sim.apply_command({"type": "mark_trees", "camp": camp.id, "rect": Rect2i(camp.cell, Vector2i.ONE).grow(reach), "marked": true}) == "":
+			return
+
+
+func _build(sim: Colony, kind: String) -> bool:
+	if Construction.lumber_problem(sim, kind) != "":
+		return false
+	for away in range(1 if kind == Defs.FISHING_STAGE else 4, 34):
+		for along in range(-away, away + 1):
+			var cell := sim.map.landing + sim.map.inland() * (away if kind != Defs.FISHING_STAGE else away % 8) + sim.map.leftward() * along
+			if Construction.placement_problem(sim, kind, cell) != "":
+				continue
+			var plan := Construction.plan_building(sim, kind, cell)
+			if plan.is_boggy_home() or (plan.is_field() and plan.crop.soil < 60):
+				continue
+			var trees: Array[Vector2i] = []
+			if kind == Defs.LUMBER_CAMP:
+				trees = Woodcutting.trees_for(sim, plan, plan.rect().grow(6))
+				if trees.size() < 8:
+					continue
+			return sim.apply_command({
+				"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": trees,
+			}) == ""
+	return false

@@ -8,6 +8,7 @@ signal building_chosen(kind: String)
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
 signal rations_set(ration: B.Ration)
+signal bad_food_ruled(keep: bool)
 signal desk_toggled
 signal menu_opened
 signal people_toggled
@@ -121,6 +122,7 @@ func _ready() -> void:
 	root.add_child(stores)
 	desk = DeskWindow.new()
 	desk.rations_set.connect(func(ration: B.Ration) -> void: rations_set.emit(ration))
+	desk.bad_food_ruled.connect(func(keep: bool) -> void: bad_food_ruled.emit(keep))
 	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)
@@ -241,6 +243,9 @@ func _show_news(sim: Colony) -> void:
 			died.get_or_add(item["of"], []).append(item["name"])
 		elif item["kind"] == "sick":
 			lines.append("%s has fallen sick, and can't work." % item["name"])
+			bad = true
+		elif item["kind"] == "food_bad":
+			lines.append("Food has begun to go bad at the %s. The desk has a rule for what to do with it." % String(item["at"]).to_lower())
 			bad = true
 		elif item["kind"] == "well":
 			lines.append("The well is dug. %s" % ("The water will stay sweet." if item["sweet"] else "The water won't stay sweet in high summer."))

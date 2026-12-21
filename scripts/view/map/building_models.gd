@@ -59,6 +59,9 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 	match kind:
 		Defs.STOREHOUSE:
 			_house(maker, thatch, size, 0.74, 1.46, BOARDS, stage, true)
+			for stack in goods:  # Barrels outside, to show how full it is.
+				for i in 4:
+					barrel(maker, Vector3(stack * 0.92 - 1.20 + (1 if i == 3 else i) * 0.28, 0.30 if i == 3 else 0.0, size.y / 2.0 - 0.02))
 		Defs.COTTAGE:
 			_house(maker, thatch, size, 0.58, 1.22, DAUB, stage, false)
 		Defs.LANDING:
@@ -94,6 +97,19 @@ func pile(is_timber: bool, is_basket: bool, count: int) -> ArrayMesh:
 			_basket(maker, Vector3((i % 2 - 0.5) * 0.3, 0, (i / 2 - 0.5) * 0.3))
 		else:
 			barrel(maker, Vector3((i % 2 - 0.5) * 0.3, 0, (i / 2 - 0.5) * 0.3))
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, wood)
+	return mesh
+
+
+## An axe, or a box of fish hooks, lying where someone left it.
+func dropped_tool(is_axe: bool) -> ArrayMesh:
+	var maker := Maker.new()
+	if is_axe:
+		maker.box(Vector3(0, 0.03, 0), Vector3(0.42, 0.03, 0.03), CUT_WOOD * 0.7)
+		maker.box(Vector3(0.18, 0.03, 0.05), Vector3(0.07, 0.025, 0.12), IRON)
+	else:
+		maker.box(Vector3(0, 0.05, 0), Vector3(0.20, 0.10, 0.15), BOARDS)
 	var mesh := ArrayMesh.new()
 	maker.finish(mesh, wood)
 	return mesh

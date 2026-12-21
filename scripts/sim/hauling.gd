@@ -21,13 +21,20 @@ static func barrels_inside(store: Building) -> int:
 	return store.food() + store.amount(B.Good.SEED)
 
 
-## Barrels at the landing place that there is room for in a storehouse.
+static func tools_inside(store: Building) -> int:
+	var total := 0
+	for tool in B.TOOLS:
+		total += store.amount(tool)
+	return total
+
+
+## Barrels of fresh food at the landing place that there is room for in a storehouse.
 static func barrels_to_move(sim: Colony) -> int:
 	var room := 0
 	for building in sim.buildings:
 		if building.job() == Defs.Job.NONE and building.is_food_store():
 			room += building.food_room()
-	return mini(room, sim.buildings[0].food())
+	return mini(room, sim.buildings[0].fresh())
 
 
 static func empty_store(sim: Colony, id: int, on: bool) -> String:
@@ -145,25 +152,26 @@ static func fetch_timber(sim: Colony, settler: Settler, claims: Claims, to: Buil
 
 ## Takes barrels from the landing place, or from a storehouse that is being emptied,
 ## to the closest storehouse with room. What there is no room for goes from a
-## storehouse to the landing place. Once there are none left that someone isn't
-## already seeing to, they are done.
+## storehouse to the landing place. Tools go the same way, after the food. Bad food is
+## left on the beach. Once there is nothing left that someone isn't already seeing to,
+## they are done.
 static func find_moving_work(sim: Colony, settler: Settler, claims: Claims, from: Building) -> bool:
 	var good := B.Good.FOOD
 	var count := 0
-	var goods := B.FOODS.duplicate()
-	if from.emptying:
-		goods.append(B.Good.SEED)
+	var goods := B.FOODS + [B.Good.SEED] if from.emptying else B.FRESH.duplicate()
+	goods.append_array(B.TOOLS)
 	for each: B.Good in goods:
 		if count <= 0:
 			good = each
 			count = from.amount(each) - int(claims.stock.get(Vector2i(from.id, each), 0))
-	var store := closest_storehouse(sim, from, claims, 0 if good == B.Good.SEED else 1)
+	var takes_room := good in B.FOODS
+	var store := closest_storehouse(sim, from, claims, int(takes_room))
 	if store == null and from.emptying:
 		store = sim.buildings[0]
 	if count <= 0 or store == null:
 		Crews.send_home(settler)
 		return false
-	if good != B.Good.SEED:
+	if takes_room:
 		count = mini(count, store.food_room() - food_coming(store, claims))
 	return start_haul(sim, settler, good, count, from.cell, from.id, store.id)
 
@@ -192,6 +200,10 @@ static func haul(sim: Colony, settler: Settler) -> void:
 			_take_from_pile(sim, Vector3i(settler.target.x, settler.target.y, settler.good), settler.load)
 		else:
 			sim.building_by_id(settler.from_id).add(settler.good, -settler.load)
+		if settler.to_id == Settler.TO_HAND:
+			settler.tool = settler.good
+			settler.clear_task()
+			return
 		settler.carrying = settler.good
 		Tasks.set_off(sim, settler)
 		return

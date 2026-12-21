@@ -6,6 +6,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 
 
 static func count_sick(sim: Colony) -> int:
@@ -17,6 +18,7 @@ static func count_sick(sim: Colony) -> int:
 
 static func die(sim: Colony, settler: Settler, cause: String) -> void:
 	Tasks.give_up(sim, settler)  # Puts down whatever they had.
+	Tools.drop(sim, settler)
 	sim.settlers.erase(settler)
 	sim.dead.append({"name": settler.name, "day": sim.day(), "of": cause})
 	sim.tell({"kind": "death", "name": settler.name, "of": cause})
@@ -55,6 +57,7 @@ static func fall_sick(sim: Colony, settler: Settler) -> void:
 	if count_sick(sim) == 0:
 		sim.tell({"kind": "sick", "name": settler.name})
 	Tasks.give_up(sim, settler)
+	Tools.drop(sim, settler)  # For whoever takes their place.
 	settler.was_at = settler.site
 	settler.site = 0
 	settler.sick = sim.rng.randi_range(B.SICK_DAYS.x, B.SICK_DAYS.y)

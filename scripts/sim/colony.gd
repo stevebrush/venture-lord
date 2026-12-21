@@ -45,7 +45,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 12
+const SAVE_VERSION := 13
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -65,14 +65,14 @@ var settlers: Array[Settler] = []
 var buildings: Array[Building] = []
 ## Goods lying on the ground. The key is (x, y, good).
 var piles: Dictionary[Vector3i, int] = {}
-var axes := B.START_AXES
 var copper := B.START_COPPER
 var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
 var barrels_cooked := 0
 var barrels_eaten_cold := 0
-var barrels_spoiled := 0
+var barrels_gone_bad := 0
+var barrels_spoiled := 0  ## Bad ones that were lost, or thrown out.
 var food_bought := 0
 var seed_bought := 0
 var corn_grown := 0
@@ -81,6 +81,7 @@ var last_season_corn := 0
 var loads_burned := 0
 
 var ration := B.Ration.FULL
+var keeps_bad_food := true  ## Or it is thrown out every day.
 var deaths_lately: Array[int] = []  ## The days of them.
 var last_harvest := -100  ## The day of it.
 var last_safe_return := -100  ## The same, of explorers who lost nobody.
@@ -88,6 +89,7 @@ var last_rain := -100  ## The last day it rained.
 var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ## What has happened lately, for the player to be told. Each has a "kind":
 ##   "death" with a "name"
+##   "food_bad", the first time any is, with where it is "at"
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "food" and "seed"
 ##   "unlocked", more to build, and "by" what (Defs.Unlock)
@@ -119,6 +121,8 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	landing.done = true
 	landing.add(B.Good.FOOD, B.START_FOOD)
 	landing.add(B.Good.TIMBER, B.START_LUMBER)
+	landing.add(B.Good.AXE, B.START_AXES)
+	landing.add(B.Good.HOOKS, B.START_HOOKS)
 	map.block(landing.rect())
 
 	var spots := Tasks.cells_around(self, landing.rect(), 45)
@@ -158,6 +162,7 @@ func tick() -> void:
 		neighbors.new_day(day(), weather.raining)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
+		Food.throw_out_bad(self)
 	if weather.raining:
 		last_rain = day()
 	Trading.update_neighbors(self)
@@ -254,10 +259,10 @@ func building_at(cell: Vector2i) -> Building:
 	return null
 
 
-## Barrels of everything that can be eaten, in store or being carried.
+## Barrels of everything that can be eaten and hasn't gone bad, in store or being carried.
 func total_food() -> int:
 	var total := 0
-	for good in B.FOODS:
+	for good in B.FRESH:
 		total += total_stored(good) + total_carried(good)
 	return total
 
@@ -291,6 +296,7 @@ func is_lost() -> bool:
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "set_rations", "ration": B.Ration}
+##   {"type": "keep_bad_food", "on": bool}  or have it thrown out every day
 ##   {"type": "explore", "parties": Array[Dictionary]}  all together or not at all,
 ##       each with a "goal" (Expedition.Goal) and "people": Array[int]
 ##   {"type": "choose_seed", "id": int, "extra": bool}  for a field with its harvest
@@ -321,6 +327,10 @@ func apply_command(command: Dictionary) -> String:
 			return Woodcutting.mark_trees(self, command["camp"], command["rect"], command["marked"])
 		"set_rations":
 			ration = command["ration"]
+			return ""
+		"keep_bad_food":
+			keeps_bad_food = command["on"]
+			Food.throw_out_bad(self)
 			return ""
 		"explore":
 			return Exploring.explore(self, command["parties"])
@@ -369,13 +379,14 @@ func to_dict() -> Dictionary:
 		"rng_seed": str(rng.seed),
 		"rng_state": str(rng.state),
 		"tick_count": tick_count,
-		"axes": axes,
 		"trees_felled": trees_felled,
 		"loads_cut": loads_cut,
 		"barrels_caught": barrels_caught,
 		"barrels_cooked": barrels_cooked,
 		"barrels_eaten_cold": barrels_eaten_cold,
+		"barrels_gone_bad": barrels_gone_bad,
 		"barrels_spoiled": barrels_spoiled,
+		"keeps_bad_food": keeps_bad_food,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
 		"corn_grown": corn_grown,
@@ -422,13 +433,14 @@ func from_dict(data: Dictionary) -> void:
 	rng.seed = String(data["rng_seed"]).to_int()
 	rng.state = String(data["rng_state"]).to_int()
 	tick_count = int(data["tick_count"])
-	axes = int(data["axes"])
 	trees_felled = int(data["trees_felled"])
 	loads_cut = int(data["loads_cut"])
 	barrels_caught = int(data["barrels_caught"])
 	barrels_cooked = int(data["barrels_cooked"])
 	barrels_eaten_cold = int(data["barrels_eaten_cold"])
+	barrels_gone_bad = int(data["barrels_gone_bad"])
 	barrels_spoiled = int(data["barrels_spoiled"])
+	keeps_bad_food = data["keeps_bad_food"]
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
 	corn_grown = int(data["corn_grown"])

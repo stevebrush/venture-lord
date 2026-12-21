@@ -171,6 +171,8 @@ func _goods(building: Building) -> int:
 	match building.kind:
 		Defs.LANDING:
 			return clampi(ceili(building.food() / float(BARRELS_SHOWN)), 0, 24)
+		Defs.STOREHOUSE:  # A third full, two thirds, or full.
+			return ceili(3.0 * building.food() / building.def()["food_capacity"]) if building.done else 0
 		Defs.LUMBER_CAMP:
 			return clampi(ceili(building.amount(B.Good.TIMBER) / LOADS_PER_LOG), 0, 18)
 		Defs.COOK_FIRE:
@@ -191,6 +193,8 @@ func _body(kind: String, stage: int, goods: int) -> ArrayMesh:
 
 func _pile(good: int, count: int) -> ArrayMesh:
 	var is_timber := good == B.Good.TIMBER
+	if good in B.TOOLS:
+		return _models.dropped_tool(good == B.Good.AXE)
 	return _models.pile(is_timber, good in [B.Good.CORN, B.Good.SEED], mini(count if is_timber else ceili(count / 2.0), 9 if is_timber else 4))
 
 

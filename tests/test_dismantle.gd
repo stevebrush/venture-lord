@@ -115,7 +115,7 @@ func test_dismantle_emptying_a_storehouse() -> void:
 		_run_until(sim, func() -> bool: return sim.workers_at(store.id).is_empty(), 60)
 		check_eq(Hauling.barrels_inside(store), 0, "barrels left inside, %s" % told)
 		check_eq(other.food() - had + sim.barrels_spoiled, 40, "food moved, %s" % told)
-		check_eq(sim.total_food() + sim.barrels_spoiled, all, "food lost or made, %s" % told)
+		check_eq(sim.total_food() + sim.barrels_gone_bad, all, "food lost or made, %s" % told)
 		check_eq(other.amount(B.Good.SEED), 3, "seed moved, %s" % told)
 		check_eq(sim.idle_count(), 100, "idle once it is empty, %s" % told)
 		check(not Crews.needs_people(sim, store), "it still asks for people")
@@ -170,7 +170,7 @@ func test_dismantle_at_random() -> void:
 				check(sim.map.is_walkable(settler.cell()), "map %d: %s is stuck in something" % [seed_value, settler.name])
 				check(settler.site <= 0 or sim.building_by_id(settler.site) != null, "map %d: works nowhere" % seed_value)
 				check(settler.home == 0 or sim.building_by_id(settler.home) != null, "map %d: lives nowhere" % seed_value)
-				if settler.is_busy() and settler.task != Settler.Task.CHOP:
+				if settler.is_busy() and settler.task != Settler.Task.CHOP and settler.to_id != Settler.TO_HAND:
 					check(sim.building_by_id(settler.to_id) != null, "map %d: going to what isn't there" % seed_value)
 			for building in sim.buildings:
 				for good: int in building.stock:

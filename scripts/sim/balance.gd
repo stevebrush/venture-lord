@@ -1,7 +1,9 @@
 extends RefCounted
 ## Every tunable number in the simulation, in one place.
 
-enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER }
+## BAD is food that has gone bad, whatever it was. HOOKS are what one person needs to
+## fish with.
+enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS }
 enum Skill { NONE, CARPENTER, WOODSMAN }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -13,12 +15,13 @@ const START_DAY := 1
 
 ## Starting party and stores.
 const START_SETTLERS := 100
-const START_FOOD := 180  ## Barrels.
+const START_FOOD := 190  ## Barrels.
 ## Loads, from the ship. Enough for a storehouse, but not for a cook fire as well.
 const START_LUMBER := 45
 const DISMANTLE_RETURNS := 50  ## Percent of a building's lumber.
 const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
+const START_HOOKS := 24  ## The same, for people at fishing stages. Enough for four of those.
 const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
 
 ## Ships from England. Days until the first comes, which is from 20 December to 15
@@ -30,9 +33,9 @@ const SHIP_NEWS := 60  ## Days beforehand that people begin to talk of it.
 const SHIP_STAYS := 10  ## Days.
 ## What the first brings, and then what each brings for having carried out none of the
 ## orders, 1, 2, 3 or all 4.
-const FIRST_CARGO := {"food": 400, "axes": 10, "copper": 40, "people": 20}
+const FIRST_CARGO := {"food": 400, "axes": 10, "hooks": 6, "copper": 40, "people": 20}
 const CARGO := {
-	"food": [150, 225, 300, 375, 450], "axes": [0, 5, 5, 10, 10],
+	"food": [150, 225, 300, 375, 450], "axes": [0, 5, 5, 10, 10], "hooks": [0, 3, 6, 6, 12],
 	"copper": [10, 20, 30, 40, 60], "people": [5, 8, 12, 16, 20],
 }
 const CARPENTERS_SENT := 12  ## One newcomer in this many.
@@ -68,11 +71,13 @@ const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10}
 
 ## What people can eat, in the order cooks use it. Seed corn isn't food, and keeps
-## until it is planted.
-const FOODS: Array[Good] = [Good.FOOD, Good.CORN]
+## until it is planted. Nobody touches what has gone bad while there is any FRESH.
+const FOODS: Array[Good] = [Good.FOOD, Good.CORN, Good.BAD]
+const FRESH: Array[Good] = [Good.FOOD, Good.CORN]
+const TOOLS: Array[Good] = [Good.AXE, Good.HOOKS]
 
 ## Weather, in days: the shortest and longest spells. It rains about one day in
 ## six. The sky gives a day's warning.
@@ -110,13 +115,14 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
 	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
+	Complaint.BAD_FOOD: -18,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -220,6 +226,10 @@ const SICK_DIES_OUTSIDE := 10
 const SICK_DIES_HUNGRY := 20
 const TAINT_AFTER := 50  ## Percent left in someone who gets over it.
 const TASTES_FOUL := 120  ## From here on they complain of it.
+## The same for a meal of food that has gone bad, on top of the water that goes with it.
+const BAD_COOKED := 150
+const BAD_COLD := 400
+const TASTES_BAD := 100
 
 ## Fishing spots along the shore. Fish are counted in thousandths of a barrel.
 ## They breed fastest when a spot is half full, giving FISH_A_WEEK, and only
@@ -255,13 +265,18 @@ const REGARD_CROWD := -15  ## The worst that too many can do. One less for each.
 const MOST_LOST := 3  ## One in this many, when a party comes to grief.
 const SHORE_WALK := 18  ## Rows along the shore before a party is out of sight.
 
-## Food that spoils in a day, out of every 10,000 barrels: in the open, in a
+## Food that goes bad in a day, out of every 10,000 barrels: in the open, in a
 ## storehouse on dry ground, and in one with marsh all round it. Rain doubles the
 ## first.
-const SPOIL_OPEN := 100
-const SPOIL_STORED := 10
-const SPOIL_DAMP := 60
+const SPOIL_OPEN := 70
+const SPOIL_STORED := 7
+const SPOIL_DAMP := 42
 const SPOIL_OUT_OF := 10000
+## That is how much goes bad. This much of what is bad already is lost for good.
+const SPOIL_BAD := 500
+## Bad barrels turn the ones beside them: with nothing but bad ones round it, a barrel
+## goes this many percent faster.
+const SPOIL_SPREADS := 150
 const DAMP_REACH := 2  ## Marsh this near makes the ground damp.
 const DAMPEST := 8  ## Tiles of it that are as bad as it gets.
 
