@@ -2,10 +2,12 @@ extends RefCounted
 ## The land: terrain, trees, what blocks the way, and finding a path across it.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Hills := preload("res://scripts/sim/hills.gd")
 
 enum Terrain { DEEP, SHALLOW, SAND, GRASS, MARSH }
 
-const SIZE := 96
+const SIZE := 160
+const WHOLE := Rect2i(0, 0, SIZE, SIZE)
 const SEA := 18.0  ## About how wide the sea is, along the far edge.
 const BAY := 9.0  ## How far the shore can wander either way.
 const BEACH := 2.5  ## Tiles of sand.
@@ -25,6 +27,9 @@ const ORTHOGONAL: Array[Vector2i] = [
 const CUT_OFF := -1
 
 var terrain := PackedByteArray()
+## How high the ground is, in steps, at each corner of a cell. There is one more of
+## them each way than there are cells.
+var steps := PackedByteArray()
 var trees: Dictionary[Vector2i, int] = {}  ## Cell to kind of tree.
 ## Trees to be cut, and the id of the lumber camp whose people are to do it.
 var marked: Dictionary[Vector2i, int] = {}
@@ -40,6 +45,8 @@ var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
 var known_fish: Dictionary[Vector2i, bool] = {}  ## Those explorers have found.
 
 var _astar := AStarGrid2D.new()
+var _slopes := PackedByteArray()  ## See slope_at().
+var _open := PackedByteArray()  ## 1 for each cell that can be walked on.
 var _region := PackedInt32Array()  ## Cells that can reach each other share a number.
 
 
@@ -99,6 +106,11 @@ func generate(rng: RandomNumberGenerator) -> void:
 	rebuild_paths()
 	_make_hollows(rng.seed)
 	_make_dark_earth(rng.seed)
+	Hills.new().raise(self, rng.seed)
+	for cell: Vector2i in trees.keys():
+		if slope_at(cell) >= B.STEEP:
+			trees.erase(cell)
+	rebuild_paths()
 
 
 ## Makes sure there is one way through the marsh close to the landing place.
@@ -124,7 +136,7 @@ func _make_hollows(seed_value: int) -> void:
 	for attempt in 4000:
 		if middles.size() >= B.HOLLOWS:
 			break
-		var middle := Vector2i(dice.randi_range(3, SIZE - 4), dice.randi_range(3, SIZE - 4))
+		var middle := _somewhere(dice, 3, B.FIRST_HOLLOW.y if middles.is_empty() else SIZE)
 		var inland := landing.x - middle.x
 		if inland < B.HOLLOW_INLAND.x or inland > B.HOLLOW_INLAND.y:
 			continue
@@ -163,7 +175,8 @@ func _make_dark_earth(seed_value: int) -> void:
 	for attempt in 8000:
 		if middles.size() >= B.DARK_PATCHES:
 			break
-		var middle := Vector2i(dice.randi_range(6, SIZE - 7), dice.randi_range(6, SIZE - 7))
+		var reach := B.FIRST_DARK.y if attempt < 4000 else B.FIRST_DARK.y * 2
+		var middle := _somewhere(dice, 6, reach if middles.is_empty() else SIZE)
 		var inland := landing.x - middle.x
 		if inland < B.DARK_INLAND.x or inland > B.DARK_INLAND.y:
 			continue
@@ -197,6 +210,16 @@ func _make_dark_earth(seed_value: int) -> void:
 			_astar.set_point_weight_scale(cell, move_cost(cell))
 
 
+## Picks a cell no further than `reach` from the landing place, and with a margin round
+## the edge of the map.
+func _somewhere(dice: RandomNumberGenerator, margin: int, reach: int) -> Vector2i:
+	var last := SIZE - 1 - margin
+	return Vector2i(
+		dice.randi_range(maxi(margin, landing.x - reach), last),
+		dice.randi_range(maxi(margin, landing.y - reach), mini(last, landing.y + reach))
+	)
+
+
 ## How good the ground is for corn, as a percentage.
 func soil_at(cell: Vector2i) -> int:
 	if dark.has(cell):
@@ -226,15 +249,64 @@ func is_water(cell: Vector2i) -> bool:
 	return terrain_at(cell) <= Terrain.SHALLOW
 
 
+## How high a corner of a cell is, in steps. The first of a cell's corners has the
+## same numbers as the cell.
+func step_at(corner: Vector2i) -> int:
+	return steps[corner.y * (SIZE + 1) + corner.x]
+
+
+## Steps from the lowest corner of a cell to the highest.
+func slope_at(cell: Vector2i) -> int:
+	return _slopes[_index(cell)]
+
+
+## Whether all of an area is level, and at one height.
+func is_level(rect: Rect2i) -> bool:
+	var high := step_at(rect.position)
+	return cells_in(rect).all(func(cell: Vector2i) -> bool: return slope_at(cell) == 0 and step_at(cell) == high)
+
+
+## Sets the height of every corner, and works out what follows from it.
+func set_steps(heights: PackedInt32Array) -> void:
+	steps.resize(heights.size())
+	for i in heights.size():
+		steps[i] = heights[i]
+	_find_slopes()
+	_find_open()
+	_region = _label_regions()
+
+
+func _find_slopes() -> void:
+	_slopes.resize(SIZE * SIZE)
+	if steps.is_empty():  # All of it is level.
+		steps.resize((SIZE + 1) * (SIZE + 1))
+	for y in SIZE:
+		for x in SIZE:
+			var at := y * (SIZE + 1) + x
+			var a := steps[at]
+			var b := steps[at + 1]
+			var c := steps[at + SIZE + 1]
+			var d := steps[at + SIZE + 2]
+			_slopes[y * SIZE + x] = maxi(maxi(a, b), maxi(c, d)) - mini(mini(a, b), mini(c, d))
+
+
+func _find_open() -> void:
+	_open.resize(SIZE * SIZE)
+	for at in SIZE * SIZE:
+		_open[at] = int(terrain[at] > Terrain.SHALLOW and _slopes[at] < B.STEEP)
+	for cell in solid:
+		_open[_index(cell)] = 0
+
+
 func is_walkable(cell: Vector2i) -> bool:
-	return in_bounds(cell) and not is_water(cell) and not solid.has(cell)
+	return in_bounds(cell) and _open[_index(cell)] == 1
 
 
 func move_cost(cell: Vector2i) -> float:
 	var cost := B.COST_MARSH if terrain_at(cell) == Terrain.MARSH else B.COST_OPEN
 	if trees.has(cell):
 		cost += B.COST_TREE
-	return cost
+	return cost + _slopes[_index(cell)] * B.COST_SLOPE
 
 
 func fell_tree(cell: Vector2i) -> void:
@@ -248,6 +320,7 @@ func fell_tree(cell: Vector2i) -> void:
 func block(rect: Rect2i) -> void:
 	for cell in cells_in(rect):
 		solid[cell] = true
+		_open[_index(cell)] = 0
 		stumps.erase(cell)
 		_astar.set_point_solid(cell, true)
 	_region = _label_regions()
@@ -257,6 +330,7 @@ func block(rect: Rect2i) -> void:
 func unblock(rect: Rect2i) -> void:
 	for cell in cells_in(rect):
 		solid.erase(cell)
+		_open[_index(cell)] = int(not is_water(cell) and slope_at(cell) < B.STEEP)
 		_astar.set_point_solid(cell, not is_walkable(cell))
 		_astar.set_point_weight_scale(cell, move_cost(cell))
 	_region = _label_regions()
@@ -359,20 +433,25 @@ static func distance(a: Vector2i, b: Vector2i) -> float:
 
 ## Prepares path-finding from the current terrain, trees and buildings.
 func rebuild_paths() -> void:
+	_find_slopes()
+	_find_open()
 	_astar.region = Rect2i(0, 0, SIZE, SIZE)
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.update()
 	for cell in cells_in(_astar.region):
-		_astar.set_point_solid(cell, not is_walkable(cell))
-		_astar.set_point_weight_scale(cell, move_cost(cell))
+		if is_walkable(cell):
+			_astar.set_point_weight_scale(cell, move_cost(cell))
+		else:
+			_astar.set_point_solid(cell, true)
 	_region = _label_regions()
 
 
 func to_dict() -> Dictionary:
 	return {
 		"terrain": terrain.hex_encode(),
+		"steps": steps.hex_encode(),
 		"trees": _number_list(trees),
 		"cuts": _number_list(cuts),
 		"hollows": _cell_list(hollows.keys()),
@@ -388,6 +467,7 @@ func to_dict() -> Dictionary:
 
 func from_dict(data: Dictionary) -> void:
 	terrain = String(data["terrain"]).hex_decode()
+	steps = String(data["steps"]).hex_decode()
 	_read_numbers(data["trees"], trees)
 	_read_numbers(data["cuts"], cuts)
 	_read_numbers(data["marked"], marked)
@@ -446,37 +526,52 @@ func _noise(rng: RandomNumberGenerator, frequency: float) -> FastNoiseLite:
 	return noise
 
 
+## Gives each area of land that can be walked across a number of its own. Works on
+## plain numbers, as it is done over the whole map whenever a building goes up.
 func _label_regions() -> PackedInt32Array:
 	var labels := PackedInt32Array()
 	labels.resize(SIZE * SIZE)
 	labels.fill(CUT_OFF)
 	var next := 0
-	for start in cells_in(Rect2i(0, 0, SIZE, SIZE)):
-		if labels[_index(start)] != CUT_OFF or not is_walkable(start):
-			continue
-		labels[_index(start)] = next
-		var queue: Array[Vector2i] = [start]
-		while not queue.is_empty():
-			var cell: Vector2i = queue.pop_back()
-			for step in ORTHOGONAL:
-				var beside := cell + step
-				if is_walkable(beside) and labels[_index(beside)] == CUT_OFF:
-					labels[_index(beside)] = next
-					queue.append(beside)
-		next += 1
+	for start in SIZE * SIZE:
+		if _open[start] == 1 and labels[start] == CUT_OFF:
+			_spread(start, next, labels, _open)
+			next += 1
 	return labels
 
 
 func _count_reachable(from: Vector2i, blocked: Dictionary[Vector2i, bool]) -> int:
-	if blocked.has(from) or not is_walkable(from):
+	var open := _open.duplicate()
+	for cell in blocked:
+		if in_bounds(cell):
+			open[_index(cell)] = 0
+	if open[_index(from)] == 0:
 		return 0
-	var seen: Dictionary[Vector2i, bool] = {from: true}
-	var queue: Array[Vector2i] = [from]
-	while not queue.is_empty():
-		var cell: Vector2i = queue.pop_back()
-		for step in ORTHOGONAL:
-			var beside := cell + step
-			if not seen.has(beside) and not blocked.has(beside) and is_walkable(beside):
-				seen[beside] = true
-				queue.append(beside)
-	return seen.size()
+	var labels := PackedInt32Array()
+	labels.resize(SIZE * SIZE)
+	labels.fill(CUT_OFF)
+	return _spread(_index(from), 0, labels, open)
+
+
+## Puts a label on every cell that can be reached from one. Returns how many.
+static func _spread(start: int, label: int, labels: PackedInt32Array, open: PackedByteArray) -> int:
+	var queue := PackedInt32Array([start])
+	labels[start] = label
+	var next := 0
+	while next < queue.size():
+		var at := queue[next]
+		next += 1
+		var x := at % SIZE
+		if x > 0 and open[at - 1] == 1 and labels[at - 1] == CUT_OFF:
+			labels[at - 1] = label
+			queue.append(at - 1)
+		if x < SIZE - 1 and open[at + 1] == 1 and labels[at + 1] == CUT_OFF:
+			labels[at + 1] = label
+			queue.append(at + 1)
+		if at >= SIZE and open[at - SIZE] == 1 and labels[at - SIZE] == CUT_OFF:
+			labels[at - SIZE] = label
+			queue.append(at - SIZE)
+		if at < SIZE * (SIZE - 1) and open[at + SIZE] == 1 and labels[at + SIZE] == CUT_OFF:
+			labels[at + SIZE] = label
+			queue.append(at + SIZE)
+	return queue.size()

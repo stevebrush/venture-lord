@@ -32,7 +32,7 @@ func test_every_map_is_playable() -> void:
 		for cell in sim.map.trees:
 			if sim.map.reachable(start[0], cell) and WorldMap.distance(start[0], cell) < 20.0:
 				near += 1
-		check(near >= 40, "seed %d: only %d trees nearby" % [seed_value, near])
+		check(near >= 30, "seed %d: only %d trees nearby" % [seed_value, near])
 		for settler in sim.settlers:
 			if not sim.map.is_walkable(settler.cell()):
 				check(false, "seed %d: %s starts in the water" % [seed_value, settler.name])
@@ -115,6 +115,56 @@ func test_the_shore() -> void:
 		var rows := WorldMap.SIZE - 10
 		check(marshy > rows / 2, "seed %d: marsh behind only %d rows of beach out of %d" % [seed_value, marshy, rows])
 		check(closest <= 16, "seed %d: the closest dry way is %d rows off" % [seed_value, closest])
+
+
+## Hills rise inland. Whatever lies level does, and there is a way to everywhere.
+func test_hills() -> void:
+	for seed_value in 30:
+		var map := _map(seed_value)
+		var from := map.landing + Vector2i(-1, 0)
+		var highest := 0
+		var bluffs := 0
+		for cell in WorldMap.cells_in(WorldMap.WHOLE):
+			highest = maxi(highest, map.step_at(cell))
+			var slope := map.slope_at(cell)
+			bluffs += int(slope >= B.STEEP)
+			if map.is_water(cell) or map.terrain_at(cell) == WorldMap.Terrain.SAND:
+				if slope > 0 or map.step_at(cell) > 0:
+					check(false, "seed %d: the shore is raised at %s" % [seed_value, cell])
+			elif map.terrain_at(cell) == WorldMap.Terrain.MARSH or map.hollows.has(cell) or map.dark.has(cell):
+				if slope > 0:
+					check(false, "seed %d: %s should be level" % [seed_value, cell])
+			if map.is_walkable(cell) and not map.reachable(from, cell):
+				check(false, "seed %d: no way to %s" % [seed_value, cell])
+			if slope >= B.STEEP and (map.is_walkable(cell) or map.trees.has(cell)):
+				check(false, "seed %d: people or trees on the bluff at %s" % [seed_value, cell])
+		check(highest >= 6 and highest <= 9, "seed %d: the highest hill is %d up" % [seed_value, highest])
+		check(bluffs > 50, "seed %d: only %d cells of bluff" % [seed_value, bluffs])
+
+
+## A ridge across bare ground, to see what heights do.
+func test_slopes_slow_people_and_stop_building() -> void:
+	var sim := Colony.new()
+	sim.setup(1)
+	var map := sim.map
+	map.trees.clear()
+	map.terrain.fill(WorldMap.Terrain.GRASS)
+	for height: int in [0, 1, 3]:
+		var heights := PackedInt32Array()
+		for i in (WorldMap.SIZE + 1) * (WorldMap.SIZE + 1):
+			heights.append(height if i % (WorldMap.SIZE + 1) >= 40 else 0)
+		map.set_steps(heights)
+		map.rebuild_paths()
+		var ridge := Vector2i(39, 50)
+		check_eq(map.slope_at(ridge), height, "the slope")
+		check_eq(map.move_cost(ridge), 1.0 + height * B.COST_SLOPE, "the cost of walking up it")
+		check_eq(map.is_walkable(ridge), height < B.STEEP, "whether it can be climbed %d steps" % height)
+		var said := Construction.placement_problem(sim, Defs.STOREHOUSE, ridge - Vector2i(1, 0))
+		check_eq(said, "" if height == 0 else "The ground isn't level.", "building across it")
+		check_eq(Construction.placement_problem(sim, Defs.STOREHOUSE, ridge + Vector2i(1, 0)), "", "building on top")
+	var loaded := WorldMap.new()
+	loaded.from_dict(JSON.parse_string(JSON.stringify(map.to_dict())))
+	check(loaded.steps == map.steps and not loaded.is_walkable(Vector2i(39, 50)), "the heights weren't saved")
 
 
 ## Dark earth is inland under oaks, with one open spot in it for a field.

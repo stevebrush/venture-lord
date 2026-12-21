@@ -196,7 +196,7 @@ func test_a_building_needs_its_people_before_it_is_placed() -> void:
 	var sim := _colony()
 	_lend(sim, 50)
 	var before := sim.to_json()
-	var cell := sim.map.landing - Vector2i(6, 0)
+	var cell := _place(_colony(), sim.map.landing - Vector2i(6, 0)).cell
 	var order := _order(sim, Defs.STOREHOUSE, cell)
 	var team: Array[int] = order["workers"]
 	check_eq(team.size(), 40, "people in the order")
@@ -904,7 +904,7 @@ func test_hard_work_takes_twice_the_food() -> void:
 
 
 func test_people_eat_when_they_are_hungry() -> void:
-	var sim := _hungry_colony()
+	var sim := _hungry_colony(5)
 	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 600)
 	var camp := _camp(sim, sim.map.landing - Vector2i(14, 0))
 	_mark(sim, camp)

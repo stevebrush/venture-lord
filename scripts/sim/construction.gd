@@ -122,6 +122,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, all_fis
 			return "Corn won't grow in sand."
 		if kind == Defs.WELL and sim.map.terrain_at(spot) == WorldMap.Terrain.SAND:
 			return "There is only salt water under the beach."
+	if not sim.map.is_level(rect):
+		return "The ground isn't level."
 	var trees := Woodcutting.trees_for(sim, null, rect).size()
 	if trees > 0:
 		return "%s in the way. Have a lumber camp cut %s down first." % (

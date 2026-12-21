@@ -337,7 +337,7 @@ func test_field_planted_too_late() -> void:
 
 
 func test_field_sown_late_is_finished_anyway() -> void:
-	var sim := _colony()
+	var sim := _colony(5)  # Where there is room for one close by.
 	_run(sim, _last_day() - 0.5)
 	var field := _field(sim, 5)
 	_run_to(sim, field, Crop.State.SOWING, 2)

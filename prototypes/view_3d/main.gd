@@ -1,7 +1,6 @@
 extends Node3D
 ## A test of drawing the game in 3D: does it look right, is it fast enough, and is
-## it pleasant to control? Runs the real sim on a real map, with hills laid over it
-## that the sim knows nothing about. Not part of the game.
+## it pleasant to control? Runs the real sim on a real map. Not part of the game.
 ##
 ##   Godot --path . res://prototypes/view_3d/view_3d.tscn -- --seed=1
 
@@ -58,7 +57,7 @@ func _ready() -> void:
 			seed_value = argument.trim_prefix("--seed=").to_int()
 	sim.setup(seed_value)
 	var noise := _noise_picture()
-	land.setup(sim.map, seed_value, noise)
+	land.setup(sim.map, noise)
 	add_child(land)
 	_start_colony()
 	forest.setup(land)
@@ -183,7 +182,7 @@ func _describe(tile: Vector2i) -> String:
 	if sim.map.trees.has(tile):
 		words = "Woods"
 	var high := land.step_at(tile.x, tile.y)
-	if not land.is_flat(Rect2i(tile, Vector2i.ONE)):
+	if sim.map.slope_at(tile) > 0:
 		words += ", on a slope"
 	return words + (", %d up" % high if high > 0 else "")
 
@@ -195,8 +194,6 @@ func _footprint(tile: Vector2i) -> Rect2i:
 func _problem(rect: Rect2i) -> String:
 	if not Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE).encloses(rect):
 		return "That's off the edge of the map."
-	if not land.is_flat(rect):
-		return "The ground has to be level."
 	return Construction.placement_problem(sim, Defs.STOREHOUSE, rect.position)
 
 
@@ -240,7 +237,7 @@ func _open(kind: String, nearest: int) -> void:
 			var cell := sim.map.landing - Vector2i(away, along)
 			var rect := Rect2i(cell, Defs.DEFS[kind]["size"])
 			var is_clear := not sim.buildings.any(func(other: Building) -> bool: return other.rect().grow(1).intersects(rect))
-			if is_clear and land.is_flat(rect) and Construction.placement_problem(sim, kind, cell) == "":
+			if is_clear and Construction.placement_problem(sim, kind, cell) == "":
 				var problem := _order(kind, cell)
 				if problem != "":
 					push_warning(problem)

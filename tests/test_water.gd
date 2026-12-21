@@ -66,8 +66,12 @@ func test_water_where_wells_can_go() -> void:
 			if problem == "":
 				check(false, "a well can be dug at %s" % cell)
 	check(told.size() == 2, "there was no beach or marsh to try")
-	var ordinary := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.WELL)
-	check(not ordinary.sweet, "a well by the landing place is in a hollow")
+	var near := Vector2i.ZERO  # The closest place that isn't in a hollow.
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(20, 20), Vector2i(20, 40))):
+		if WorldMap.distance(cell, sim.map.landing) < WorldMap.distance(near, sim.map.landing):
+			if Construction.placement_problem(sim, Defs.WELL, cell) == "" and not Construction.plan_building(sim, Defs.WELL, cell).sweet:
+				near = cell
+	var ordinary := _place_at(sim, Defs.WELL, near)
 	var sweet := _place(sim, _first_hollow(sim), Defs.WELL)
 	check(sweet.sweet, "a well in a hollow is ordinary")
 	check_eq(ordinary.def()["timber"], 0, "lumber for a well")
@@ -106,7 +110,7 @@ func test_water_cooks_go_further_for_it_as_the_shore_gets_worse() -> void:
 	fire = _cooks(sim)
 	var near := _well(sim, fire.cell - Vector2i(4, 0))
 	check_eq(Water.water_for(sim, fire)["well"], near, "where they go in May with a well close by")
-	_run(sim, 3)
+	_run(sim, 6)
 	check(sim.barrels_cooked > 0, "nothing was cooked")
 	check_eq(fire.taint, 0, "taint in meals made with sweet water")
 	far = _well(sim, _first_hollow(sim))

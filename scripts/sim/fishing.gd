@@ -45,9 +45,14 @@ static func stock_the_shore(sim: Colony) -> void:
 	# The first is always in easy reach of the landing place.
 	rows.push_front(sim.map.landing.y + (6 if sim.rng.randf() < 0.5 else -6))
 	var near := 0
+	var far: Dictionary[bool, int] = {}
 	for y in rows:
 		var is_near := absi(y - sim.map.landing.y) <= B.NEAR_SHORE
-		if (near if is_near else sim.map.fish.size() - near) >= (B.NEAR_SPOTS if is_near else B.FAR_SPOTS):
+		if near >= B.NEAR_SPOTS and is_near:
+			continue
+		# Half of the far ones are each way, so that both are worth exploring.
+		var is_north := y < sim.map.landing.y
+		if not is_near and int(far.get(is_north, 0)) >= B.FAR_SPOTS / 2:
 			continue
 		if sim.map.fish.keys().any(func(cell: Vector2i) -> bool: return absi(cell.y - y) < B.SPOTS_APART):
 			continue
@@ -67,6 +72,8 @@ static func stock_the_shore(sim: Colony) -> void:
 			sim.map.fish.erase(cell)
 		elif is_near:
 			near += 1
+		else:
+			far[is_north] = far.get(is_north, 0) + 1
 
 
 static func is_by_the_water(sim: Colony, rect: Rect2i) -> bool:

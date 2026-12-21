@@ -22,7 +22,7 @@
 |---|---|---|
 | Goal | None; ships keep coming | Three years, with enough reputation left at the end |
 | Judgment | Orders are checked when a ship comes, and set its cargo | The same, and a reputation, a written evaluation, and being recalled if it falls too low |
-| Ground | Flat, 96×96, all of it in sight | Stepped hills, a bigger map, fog of war |
+| Ground | Stepped hills, 160×160, all of it in sight | The same, with fog of war |
 | Exploring | Parties of 10 to 40 leave the map and come back on a timer | Real journeys that lift the fog, with food packed by the player and a choice of three prepared parties |
 | Trade | At a trading post | No post. Visits begin after "Column of Smoke". Gifts to choose from, and trading expeditions |
 | Fishing stages | Locked until explorers find fish | Open from the start, but still beside a fishing hole. Need fish hooks |
@@ -39,8 +39,12 @@
 ## Roadmap
 
 1. **Split `colony.gd` by system (done).** It was 3,300 lines and is now the state, the clock, the commands and saving, with a file for each system beside it. Ten recorded games of 500 days played out exactly the same before and after.
-2. **The 3D test scene (done).** It is in `prototypes/view_3d/`, apart from the game, and runs the real sim with hills laid over the map. See "What the 3D test showed" below.
-3. **The new ground.** Whole-number heights and a bigger map in the simulation, with what slopes do to walking and building. Then the 3D view replaces the 2D one. Then fog of war.
+2. **The 3D test scene (done).** It is in `prototypes/view_3d/`, apart from the game, and runs the real sim. See "What the 3D test showed" below.
+3. **The new ground.**
+   - *In the simulation (done).* The map is 160×160, up from 96×96. Hills rise inland to 9 steps, kept for the corners of cells. Each step of slope slows walking by half as much again. Buildings and fields need level ground. A bluff, 3 steps or more in one cell, can't be climbed, but none cuts off any land. Marshes, hollows and dark earth lie level, and the coast is low.
+   - *As measured* on 24 maps: hills take away about a fifth of the places for a building near the landing place, and a third of those for a field. The start is no more cramped than it was.
+   - *Next:* the 3D view replaces the 2D one, which can only shade slopes. Then fog of war.
+   - *Later, perhaps:* people could dig ground level. It is something that wants many hands and little lumber.
 4. **Food and tools.** The three states of food, and tools as things that are stored and fetched.
 5. **Expeditions and trade.** Real journeys through the fog, the three prepared parties, visits without a trading post, gifts and what they teach.
 6. **Reputation.** The evaluation, the report that feeds it, recall, the three-year goal, and the design's objectives for each ship.

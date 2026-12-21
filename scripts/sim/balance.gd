@@ -47,6 +47,8 @@ const WALK_SPEED := 0.08
 const COST_OPEN := 1.0
 const COST_MARSH := 1.5
 const COST_TREE := 1.0  ## Added to the ground's own cost.
+const COST_SLOPE := 0.5  ## The same, for each step from the bottom of a slope to the top.
+const STEEP := 3  ## Steps in one cell that nobody can climb.
 
 ## Skilled people do their own kind of work this many times as fast: carpenters
 ## at building, woodsmen at felling trees.
@@ -190,9 +192,9 @@ const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
 const LOW_WATER := 4  ## With less than this, cooks see to it before they cook.
 const MOST_WATER := 12
 const WELL_REACH := 12  ## People eating cold food drink from a well this near.
-const HOLLOWS := 6
+const HOLLOWS := 18
 const HOLLOW_SIZE := 2.6  ## Tiles from the middle to the edge, more or less.
-const HOLLOW_INLAND := Vector2i(13, 50)  ## Tiles from the shore.
+const HOLLOW_INLAND := Vector2i(13, 115)  ## Tiles from the shore.
 const FIRST_HOLLOW := Vector2i(15, 20)  ## The closest one, from the landing place.
 const HOLLOWS_APART := 14
 
@@ -285,9 +287,9 @@ const SOIL_DARK := 130
 const SOIL_ORDINARY := 70
 const SOIL_MARSH := 40
 const GOOD_SOIL := 110
-const DARK_PATCHES := 4
+const DARK_PATCHES := 12
 const DARK_SIZE := 5.6  ## Tiles from the middle to the edge, more or less.
-const DARK_INLAND := Vector2i(14, 50)  ## Tiles from the shore.
+const DARK_INLAND := Vector2i(14, 115)  ## Tiles from the shore.
 const FIRST_DARK := Vector2i(16, 22)  ## The closest one, from the landing place, and
 const DARK_BY_HOLLOW := 16  ## no further than this from the closest hollow.
 const OLD_FIELD := Vector2i(5, 5)  ## The open ground in the middle of each.

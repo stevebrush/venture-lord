@@ -545,9 +545,9 @@ func test_growing_corn() -> void:
 	check_eq(sim.workers_at(field.id).size(), 5, "people digging")
 
 	# It is dug, sown and hoed, and the corn can be seen growing.
-	_main.skip_days(12)
+	_main.skip_days(16)
 	await _frames(2)
-	check_eq(field.crop.state, Crop.State.GROWING, "the field after 12 days")
+	check_eq(field.crop.state, Crop.State.GROWING, "the field after 16 days")
 	check_eq(_main._objects._corn[field.id].size(), 16, "tiles of corn")
 	var young: Texture2D = _main._objects._corn[field.id][5].texture
 	_main.skip_days(30)
@@ -564,7 +564,7 @@ func test_growing_corn() -> void:
 
 	# Once the harvest is in, its people are free and the seed is kept back.
 	sim.apply_command({"type": "dev_ripen"})
-	_main.skip_days(25)
+	_main.skip_days(35)
 	await _frames(2)
 	check_eq(field.crop.state, Crop.State.NONE, "the field after the harvest")
 	check(_main._hud._news_text.text.contains("The harvest is in"), "the news is '%s'" % _main._hud._news_text.text)
@@ -676,10 +676,7 @@ func test_rations_and_the_people_window() -> void:
 	check(not desk.visible, "the button didn't close the desk")
 
 	# A cook fire needs people and nothing else.
-	for away in range(4, 12):
-		if _main._plan == null and Construction.placement_problem(sim, Defs.COOK_FIRE, sim.map.landing - Vector2i(away, 0)) == "":
-			_main._start_plan(Defs.COOK_FIRE, sim.map.landing - Vector2i(away, 0))
-	await _frames(2)
+	await _plan_at(Defs.COOK_FIRE)
 	await _click(_button("Start building"))
 	var fire: Building = sim.buildings.back()
 	check_eq(fire.kind, Defs.COOK_FIRE, "what was built")
@@ -762,6 +759,7 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("Hungry"))
 	check_eq(people._rows.size(), 0, "people hungry")
 	fire.cooked = 0
+	sim.buildings[0].opened = 0  # There may be something left in an open barrel.
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
 	sim.apply_command({"type": "dev_hunger", "days": 30})
 	sim.apply_command({"type": "dev_morale", "percent": 5})
@@ -778,7 +776,7 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("‹ All thoughts"))
 	check(people._rows.is_empty(), "still a list of people")
 	check(root.get_visible_rect().encloses(people.get_global_rect()), "the people window runs off the screen")
-	_main.skip_days(12)
+	_main.skip_days(14)
 	await _click(_button("Died"))
 	check_eq(people._list.get_child_count(), 100, "people who died")
 	check_eq(_main._objects._settlers.size(), 0, "people still drawn")
@@ -806,10 +804,7 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	check(not _shows_button("Move to storehouse"), "a button to move barrels nowhere")
 
 	# Once there is a storehouse, the player is told, and shown where to click.
-	var spot := Vector2i(-1, -1)
-	for away in range(5, 14):
-		if spot.x < 0 and Construction.placement_problem(sim, Defs.STOREHOUSE, sim.map.landing - Vector2i(away, 0)) == "":
-			spot = sim.map.landing - Vector2i(away, 0)
+	var spot := _spot_for(Defs.STOREHOUSE)
 	sim.apply_command({
 		"type": "place_building", "kind": Defs.STOREHOUSE, "cell": spot, "trees": [] as Array[Vector2i],
 		"workers": Crews.suggest_workers(sim, Construction.plan_building(sim, Defs.STOREHOUSE, spot)),
@@ -834,12 +829,18 @@ func test_moving_barrels_from_the_landing_place() -> void:
 
 ## Plans a building on the first good spot near the landing place.
 func _plan_at(kind: String) -> void:
+	_main._start_plan(kind, _spot_for(kind))
+	await _frames(2)
+
+
+func _spot_for(kind: String) -> Vector2i:
 	for away in range(4, 30):
 		for along: int in [0, 4, -4, 8, -8] if away < 20 else range(-15, 16):
 			var cell := _main.sim.map.landing - Vector2i(away, along)
-			if _main._plan == null and Construction.placement_problem(_main.sim, kind, cell) == "":
-				_main._start_plan(kind, cell)
-	await _frames(2)
+			if Construction.placement_problem(_main.sim, kind, cell) == "":
+				return cell
+	check(false, "no room for a %s" % kind)
+	return Vector2i.ZERO
 
 
 func _shows_button(text: String) -> bool:
@@ -1137,6 +1138,7 @@ func test_the_overview_map() -> void:
 	for cell: Vector2i in [_main.sim.map.landing, Vector2i(20, 60), Vector2i(50, 12)]:
 		var world := _main._iso.to_world(cell)
 		await _click(canvas.get_global_rect().position + overview._to_canvas(world))
+		await _frames(2)
 		var gap := _main._camera.position.distance_to(world)
 		check(gap < 64.0, "clicking %s looked %.0f away from it" % [cell, gap])
 		check(overview._view.has_point(world), "the frame on the overview doesn't cover %s" % cell)
@@ -1183,7 +1185,7 @@ func _play(map_seed: int) -> void:
 	check_eq(_main._tool, Hud.Tool.LOOK, "tool after placing a camp")
 	check_eq(_main._plan.workers.size(), 5, "people picked for the player")
 	check(_button_named("Start building").disabled, "Build is open with nothing chosen")
-	var corner := sim.map.landing - Vector2i(14, 2)
+	var corner := _woods(Vector2i(6, 5))
 	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
 	check(_main._plan.trees.is_empty(), "dragging chose trees without asking to")
 	# The best people are picked already, and the player can change them.
@@ -1428,6 +1430,18 @@ func _free_spot(kind: String, avoid := Vector2i(-1, -1)) -> Vector2i:
 			if cell != avoid and Construction.placement_problem(_main.sim, kind, cell) == "":
 				return cell
 	check(false, "no room on screen for a %s" % kind)
+	return Vector2i.ZERO
+
+
+## The first corner of an area on screen with some trees in it.
+func _woods(size: Vector2i) -> Vector2i:
+	var screen := root.get_visible_rect().size
+	var open := Rect2(Vector2(290, 80), screen - Vector2(290 + 530, 80 + 80))
+	for cell in WorldMap.cells_in(Rect2i(_main.sim.map.landing - Vector2i(30, 20), Vector2i(30, 40))):
+		if open.has_point(_on_screen(cell)) and open.has_point(_on_screen(cell + size - Vector2i.ONE)):
+			if Woodcutting.trees_for(_main.sim, null, Rect2i(cell, size)).size() >= 5:
+				return cell
+	check(false, "no woods on screen")
 	return Vector2i.ZERO
 
 

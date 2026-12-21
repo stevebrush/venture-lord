@@ -51,7 +51,7 @@ func _take_shots() -> void:
 	var hills := _highest()
 	for shot: Array in [
 		["town", town, 4, 0], ["town_close", town + Vector2(1, 0), 6, 0], ["town_turned", town, 4, 1], ["town_behind", town, 4, 2],
-		["hills", hills, 3, 0], ["hills_turned", hills, 3, 2], ["far", Vector2(60, 48), 0, 0], ["middle", town - Vector2(8, 0), 2, 0],
+		["hills", hills, 3, 0], ["hills_turned", hills, 3, 2], ["far", town - Vector2(12, 0), 0, 0], ["middle", town - Vector2(8, 0), 2, 0],
 	]:
 		_main.eye.look(_main.land.place(shot[1]), shot[2], shot[3])
 		for i in 12:
@@ -62,8 +62,8 @@ func _take_shots() -> void:
 
 func _highest() -> Vector2:
 	var best := Vector2i(40, 40)
-	for y in range(12, 84):
-		for x in range(12, 84):
+	for y in range(12, WorldMap.SIZE - 12):
+		for x in range(12, WorldMap.SIZE - 12):
 			if _main.land.step_at(x, y) > _main.land.step_at(best.x, best.y):
 				best = Vector2i(x, y)
 	return Vector2(best)
@@ -99,7 +99,7 @@ func _try_controls() -> void:
 
 	# The first place with room for a storehouse, up on a hill.
 	var before := _main.sim.buildings.size()
-	for tile in WorldMap.cells_in(Rect2i(20, 15, 45, 66)):
+	for tile in WorldMap.cells_in(Rect2i(20, 15, WorldMap.SIZE - 60, WorldMap.SIZE - 30)):
 		if _main.land.step_at(tile.x, tile.y) >= 2 and _main._problem(_main._footprint(tile)) == "":
 			_main.eye.look(_main.land.place(Vector2(tile)), 4, 2)
 			await process_frame
@@ -142,7 +142,7 @@ func _check_clicks() -> void:
 	var edge_on := 0
 	for side in 4:
 		for step: int in [1, 4]:
-			for middle in [Vector2(70, 48), Vector2(45, 30), _highest(), Vector2(25, 70)]:
+			for middle in [Vector2(WorldMap.SIZE - 26, 48), Vector2(45, 30), _highest(), Vector2(25, WorldMap.SIZE - 26)]:
 				_main.eye.look(_main.land.place(middle), step, side)
 				await process_frame
 				var screen := root.get_visible_rect()
