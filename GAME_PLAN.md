@@ -8,7 +8,7 @@
 
 - **Refactor, don't restart.** The simulation is kept and changed a system at a time. The tests pass after every step.
 - **3D with a fixed, angled camera** instead of 2D sprites, so that it still looks isometric. It makes elevation, turning the map, animation and fog easier. The 3D test scene (step 2 below) bore this out on looks, speed and clicking.
-- **The player still writes a report to England.** The design has London evaluate the governor. The report feeds that evaluation: when a ship comes, the player chooses what to tell, what to hide and what to ask for, and the Governor's Evaluation answers it. See "The Report to England" below.
+- **The report to England is on hold.** The idea was that the player chooses what to tell London, what to hide and what to ask for, and the next evaluation answers it. The evaluation works without it, as in the design, and judges things as they are. See "The Report to England" below for the idea, if it is wanted after all.
 - **The Mobile renderer,** not Compatibility, which was about 15 times slower at animating people. The price is that the game can't run in a web browser.
 - **Lumber camps stay.** The design doesn't say how woodcutting is organized. A camp is where woodcutters are sent and where logs are stacked.
 - **Ships come within a window, not on a date.** Waiting for one is part of the tension.
@@ -79,7 +79,7 @@
    - *Three years (done).* On 1 May 1610 there is a last judgment. From 75 up it is a governor to remember, and otherwise a term served. The player can play on.
    - *At the desk (done).* A page shows what London thinks, and what it would weigh if it looked today.
    - *As measured* with `tools/balance.gd`: colonies that lived through all three years ended between 42 and 86, two of five praised. One that does nothing it is asked is recalled within five ships, even if nobody dies.
-   - *The report to England (next).* What the player tells, hides and asks for, which bends the evaluation, and a credibility that lies use up. See below.
+   - *The report to England* is on hold. See "Decisions beyond the design".
    - *The design's objectives for each ship:* church, kitchens, watch house, blacksmith and so on. They wait for those buildings (steps 7 and 8).
    - *Desertion, theft and the Sabbath* are to be weighed too, once they are in the game (step 7).
 7. **Order and discipline.** Thoughts that lead to theft and desertion, the watch house, the chapel, burial, and the rules at the desk.
@@ -206,8 +206,8 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
   - *What London thinks:* pleased, patient, doubtful or angry, and a new governor if they stay angry for two ships running.
   - *Ships that are late,* with signs of it beforehand.
 
-### 2. The Report to England (signature mechanic)
-Not built yet. It feeds the Governor's Evaluation, and is kept alongside it (see "Decisions beyond the design").
+### 2. The Report to England (on hold)
+On hold, and not built (see "Decisions beyond the design"). Kept here as an idea.
 - **The letter of instructions (a first one is on the governor's desk, with four orders and no dates; the rest comes with the ship).** The game opens with a letter from the investors, and its orders are the mission's objectives. Each is plain and has a date: "Have a storehouse and 5 barrels of grain by 1 October 1607." The player can read them again at any time and see how each is going. Meeting them pleases the investors when the ship comes; missing them costs support and cargo. They pull against survival: a storehouse first is poor for food but good for favor.
   - Modeled on the real instructions of 1606: build the storehouse before any private house, plant and fortify, explore, trade for corn early, avoid thick woods and wet ground, send a full report, and let nobody write anything discouraging.
   - Later letters, after each report, set new orders: sturgeon, tar, iron, boards. Some should be worth refusing, such as the order of 1609 to take Powhatan prisoner or make him pay tribute.
@@ -337,7 +337,7 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 ## Art Direction
 - **Inspired by Age of Empires II:** a detailed, naturalistic look seen from a fixed angle, now with 3D models lit and shaded to feel like it, rather than pixel art.
 - Rich, naturalistic terrain (grass, forest, shoreline, marsh); small units with readable silhouettes and class visible at a glance; buildings that grow in detail as the colony develops.
-- UI styled like period documents: parchment, wood, iron, serif lettering. The report to England looks like a letter.
+- UI styled like period documents: parchment, wood, iron, serif lettering. What London writes looks like a letter.
 - All art original; the style is the inspiration, not the assets.
 - Likely pipeline: Blender models brought in as glTF, with one skeleton and one set of animations shared by everyone. Clothes and tools are swapped on it. Placeholder shapes until then.
 - **The ground changes with the seasons (later, with the real artwork),** so that the time of year is plain without reading the date, and winter can be seen coming:

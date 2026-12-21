@@ -70,7 +70,7 @@ Inspired by **Age of Empires II**: a detailed, naturalistic look rather than pix
 - Naturalistic but rich colors: lush grass, dense forests, sandy shores, muddy marsh.
 - Small units with strong, readable silhouettes; class readable at a glance (gentleman, laborer, soldier, specialist).
 - Buildings that grow visibly in detail as the colony develops.
-- UI framed like period documents: parchment, wood, iron, serif lettering. The report to England looks like a letter.
+- UI framed like period documents: parchment, wood, iron, serif lettering. What London writes looks like a letter.
 - **All art is original.** Take inspiration from the style; never copy or trace Age of Empires assets.
 - Likely pipeline: model and animate in Blender, and bring it in as glTF. Until then, use generated placeholder shapes.
 
@@ -105,5 +105,5 @@ Planned: `assets/` (art, audio, fonts).
 - **Uncertainty:** the ship arrives within a window, not on a date.
 - **Hard trade-offs:** every choice costs something.
 - **Delayed consequences:** reports and relationships come back months later.
-- **The report to England** is the signature mechanic: the player decides what to tell, hide and request, and the Governor's Evaluation answers it.
+- **London is always watching:** each ship brings the Governor's Evaluation. (A report that the player writes back is on hold: don't build it unless asked.)
 - **Native peoples are actors with their own leaders, needs and memory**, never a single hostility meter.
