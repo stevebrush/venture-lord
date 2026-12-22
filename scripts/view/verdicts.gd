@@ -1,0 +1,97 @@
+extends RefCounted
+## How the player reads what Effectiveness says of a building.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+
+const Verdict := Effectiveness.Verdict
+const Why := Effectiveness.Why
+
+const NAMES := {Verdict.NONE: "", Verdict.WELL: "Working well", Verdict.BETTER: "Could be better", Verdict.STRUGGLING: "Struggling"}
+const COLORS := {Verdict.NONE: Widgets.INK, Verdict.WELL: Widgets.LEAF, Verdict.BETTER: Widgets.AMBER, Verdict.STRUGGLING: Widgets.WAX}
+
+
+## One reason, and what putting it right would bring.
+static func text(building: Building, reason: Dictionary) -> String:
+	var count: int = reason.get("count", 0)
+	var far: int = reason.get("far", 0)
+	var is_fire := building.kind == Defs.COOK_FIRE
+	match reason["why"]:
+		Why.SHORT:
+			return "%s short. %s" % [Widgets.people(count), _gain(building, reason, "With them,")]
+		Why.NO_TOOLS:
+			return "There are no axes for %d more people. %s" % [count, _gain(building, reason, "With them,")]
+		Why.SICK:
+			return "%s sick, and slow. %s" % [_are(count), _gain(building, reason, "Once well,")]
+		Why.GLOOMY:
+			return "%s unhappy, and slow. %s" % [_are(count), _gain(building, reason, "In good heart,")]
+		Why.NO_SKILL:
+			return "You have %s idle, who would cut twice as fast." % ("a woodsman" if count == 1 else "%d woodsmen" % count)
+		Why.FAR_FOOD:
+			return "Food is %d paces away. %s" % [far, _gain(building, reason, "With a storehouse beside it,")]
+		Why.FAR_WATER:
+			return "Water is %d paces away. %s" % [far, _gain(building, reason, "With a well beside it,")]
+		Why.FAR_WOOD:
+			return "Lumber is %d paces away. %s" % [far, _gain(building, reason, "With a lumber camp close by,")]
+		Why.FOUL_WATER:
+			return "The water makes people sick. %s" % ("It will be better after the summer." if reason["well"] else "A well nearby would be better.")
+		Why.ATE_FAR:
+			return "%s ate cold, as they are too far away. They need a cook fire of their own." % Widgets.people(count)
+		Why.ATE_COLD:
+			return "%s nearby last ate cold, and no meals are ready." % Widgets.people(count)
+		Why.NOT_ENOUGH:
+			return "%s about %d more people than your cooks can feed. Build another %s." % ["There are" if reason["is_only"] else "That would leave", near(count), "cook fire, or a kitchen" if is_fire else "kitchen or cook fire"]
+		Why.NOT_NEEDED:
+			return "Send its cooks home, and people will finish its food before the kitchen's."
+		Why.ONLY_NEAR:
+			return "%s here %s too far from any other cooks." % [Widgets.people(count), "is" if count == 1 else "are"]
+		Why.FAR_TREES:
+			return "The trees are %d paces away. %s" % [far, _gain(building, reason, "A new camp beside them would do better:")]
+		Why.FEW_TREES:
+			return "Only %s left to cut." % ("1 tree is" if count == 1 else "%d trees are" % count)
+		Why.NO_TREES_NEAR:
+			return "%s close by. Its people would walk a long way for each load." % ("No trees" if count == 0 else "Only 1 tree" if count == 1 else "Only %d trees" % count)
+		Why.SOIL:
+			var ground := "Marsh, where corn does badly." if Widgets.soil(reason["soil"]) == "marsh" else "Thin soil."
+			return "%s Dark earth would give about %s more in a good year." % [ground, Widgets.barrels(reason["gain"])]
+		Why.WEEDS:
+			return "Weeds got ahead of the hoeing. That has cost about %s." % Widgets.barrels(reason["gain"])
+		Why.DROUGHT:
+			return "Too little rain. That has cost about %s." % Widgets.barrels(reason["gain"])
+		Why.FROST:
+			return "The frost will take about %s before they are picked. More hands would save some." % Widgets.barrels(reason["gain"])
+		Why.MARSH:
+			return "It stands on marsh, so those who live here fall sick more often."
+		Why.SICK_BEDS:
+			return "%d of the %d here %s sick, and sickness goes round." % [count, reason["living"], "is" if count == 1 else "are"]
+	return ""
+
+
+## The ways a place itself would hold a building back, for one that isn't built yet.
+static func of_spot(building: Building, reasons: Array[Dictionary]) -> String:
+	var lines: Array[String] = []
+	for reason in reasons:
+		lines.append(text(building, reason))
+	return "\n".join(lines)
+
+
+## People to the nearest ten, as the numbers are only about right.
+static func near(count: int) -> int:
+	return maxi(10, roundi(count / 10.0) * 10)
+
+
+static func _are(count: int) -> String:
+	return "1 person is" if count == 1 else "%d people are" % count
+
+
+static func _gain(building: Building, reason: Dictionary, how: String) -> String:
+	var gain: int = reason["gain"]
+	match building.kind:
+		Defs.LUMBER_CAMP:
+			return "%s about %d more %s a week." % [how, gain, "load" if gain == 1 else "loads"]
+		Defs.FIELD:
+			return "%s about %s more." % [how, Widgets.barrels(gain)]
+	return "%s it would feed about %d more." % [how, near(gain)]

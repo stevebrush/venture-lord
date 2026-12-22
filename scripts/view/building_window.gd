@@ -22,6 +22,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -32,12 +33,12 @@ const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const Verdicts := preload("res://scripts/view/verdicts.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers"}
 const WIDTH := 440.0
-const FAR_FOR_WATER := 12.0  ## Tiles.
 const SPREAD_TELLS := 120  ## Percent, before bad barrels are worth a word.
 const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
 
@@ -46,6 +47,9 @@ var _building: Building
 
 var _overview: VBoxContainer
 var _status: Label
+var _verdict: Label  ## How well it works, at the end of the same line.
+var _verdict_gap: Control
+var _reasons: Array[Label] = []  ## What would make it work better.
 var _progress: ProgressBar
 var _drawback: Label
 var _rows: RowGrid
@@ -130,8 +134,6 @@ func _source_text() -> String:
 		Widgets.sentence(Widgets.WATERS[source["water"]]),
 		("the river" if source["is_river"] else "the shore") if well == null else "the %s" % well.title().to_lower(),
 	]
-	if source["far"] > FAR_FOR_WATER:
-		text += "\nA long walk, which keeps cooks from cooking"
 	return text
 
 
@@ -152,6 +154,8 @@ func _drawback_text() -> String:
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
 	if _building.is_boggy_home():
 		return "This is marsh: whoever lives here will fall sick more often."
+	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP]:
+		return Verdicts.of_spot(_building, Effectiveness.of_spot(_sim, _building))
 	if _building.kind == Defs.WELL and not _building.sweet:
 		return "This water will go foul in the heat of July and August, though the shore's will be worse."
 	if not _building.is_field():
@@ -201,6 +205,7 @@ func _show_building_state() -> void:
 		_status.text = Widgets.sentence(doing)
 		var wanting := Widgets.is_wanting(_sim, _building)
 		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
+	_show_verdict()
 	_progress.value = floorf(_building.progress() * 100.0)
 	_drawback.text = _drawback_text() if not _building.done else ""
 	_drawback.visible = _drawback.text != ""
@@ -219,6 +224,20 @@ func _show_building_state() -> void:
 	_actions.visible = not _asking
 	if _asking:
 		_question_text.text = _dismantling_text()
+
+
+## How well it works, and what would make it work better.
+func _show_verdict() -> void:
+	var found := Effectiveness.of(_sim, _building)
+	_verdict.text = Verdicts.NAMES[found["verdict"]]
+	_verdict.visible = _verdict.text != ""
+	_verdict_gap.visible = _status.visible
+	Widgets.tint(_verdict, Verdicts.COLORS[found["verdict"]])
+	var reasons: Array[Dictionary] = found["reasons"]
+	for i in _reasons.size():
+		_reasons[i].visible = i < reasons.size()
+		if _reasons[i].visible:
+			_reasons[i].text = Verdicts.text(_building, reasons[i])
 
 
 func _site_rows() -> Array[Dictionary]:
@@ -260,7 +279,10 @@ func _finished_rows() -> Array[Dictionary]:
 	if _building.kind == Defs.LUMBER_CAMP:
 		rows.append(_trees_row(Woodcutting.marked_count(_sim, _building.id), "None left to cut", "%d to cut"))
 	if _building.kind == Defs.LUMBER_CAMP or _building.amount(B.Good.TIMBER) > 0 and _building.keeps(B.Good.TIMBER):
-		rows.append({"heading": "Lumber", "text": "%d loads" % _building.amount(B.Good.TIMBER)})
+		var lumber := "%d loads" % _building.amount(B.Good.TIMBER)
+		if _building.kind == Defs.LUMBER_CAMP and Woodcutting.trees_off(_sim, _building) > 0.0 and not _sim.workers_at(_building.id).is_empty():
+			lumber += "\nAbout %d more a week" % Woodcutting.loads_a_week(_sim, _building, Woodcutting.trees_off(_sim, _building))
+		rows.append({"heading": "Lumber", "text": lumber})
 	if _building.job() == Defs.Job.FARM:
 		rows.append_array(_field_rows())
 	if _building.keeps(B.Good.FOOD):
@@ -277,16 +299,8 @@ func _finished_rows() -> Array[Dictionary]:
 				if not Kitchens.is_unmanned(_sim, _building):
 					meals += "\nEnough for everyone for %s" % Widgets.days(int(Food.days_of_meals(_sim)))
 				rows.append({"heading": "Meals", "text": meals})
-				if Kitchens.is_redundant(_sim, _building):
-					rows.append({"heading": "Needed", "text": "No, it can be taken down" if Kitchens.is_unmanned(_sim, _building) else
-						"No. Send its cooks home, and people\nwill finish its food before the kitchen's"})
-				elif _has_cooks_near() and Kitchens.only_near(_sim, _building) > 0:
-					rows.append({"heading": "Needed", "text": "Yes, by %s too far\nfrom any other cooks" % Widgets.people(Kitchens.only_near(_sim, _building))})
 				if not _sim.workers_at(_building.id).is_empty():
 					rows.append({"heading": "Feeds", "text": _feeds_text()})
-				var cold := _cold_text()
-				if cold != "":
-					rows.append({"heading": "Cold food", "text": cold})
 				rows.append({"heading": "To cook", "text": food})
 				if _building.kind == Defs.KITCHEN:
 					rows.append({"heading": "Ovens", "text": _ovens_text()})
@@ -318,9 +332,8 @@ func _finished_rows() -> Array[Dictionary]:
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
 	if int(def["homes"]) > 0:
-		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
-		if _building.boggy:
-			rows.append({"heading": "Ground", "text": "Marsh, which makes them sick more often"})
+		var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id).size()
+		rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})
 	return rows
 
 
@@ -487,7 +500,7 @@ func _has_cooks_near() -> bool:
 ## How many people can eat from here, and whether that is everyone.
 func _feeds_text() -> String:
 	var cooks := _sim.workers_at(_building.id).size()
-	var text := "About %d people, with %s" % [_round(Kitchens.feeds(_sim, _building)), "1 cook" if cooks == 1 else "%d cooks" % cooks]
+	var text := "About %d people, with %s" % [Verdicts.near(Kitchens.feeds(_sim, _building)), "1 cook" if cooks == 1 else "%d cooks" % cooks]
 	var there := _sim.settlers.size() - _sim.away_count()
 	var total := 0
 	var places := 0
@@ -496,30 +509,8 @@ func _feeds_text() -> String:
 			total += Kitchens.feeds(_sim, each)
 			places += 1
 	if places > 1:
-		text += "\nAll your cooks together, about %d" % _round(total)
+		text += "\nAll your cooks together, about %d" % Verdicts.near(total)
 	return text + "\nThere are %d to feed" % there
-
-
-static func _round(count: int) -> int:
-	return maxi(10, roundi(count / 10.0) * 10)
-
-
-## Why people who would eat here don't, or "".
-func _cold_text() -> String:
-	if Kitchens.is_unmanned(_sim, _building):
-		return ""
-	var cold := Kitchens.ate_cold(_sim, _building)
-	var lines: Array[String] = []
-	if cold["far"] > 0:
-		lines.append("%s ate cold: too far away" % Widgets.people(cold["far"]))
-	if cold["near"] > 0:
-		var why := "not enough cooked"
-		if Kitchens.lacks_wood(_sim, _building):
-			why = "no firewood"
-		elif _sim.workers_at(_building.id).size() < _building.workers_full():
-			why = "it needs more cooks"
-		lines.append("%s ate cold: %s" % [Widgets.people(cold["near"]), why])
-	return "\n".join(lines)
 
 
 ## What the ovens make of a barrel, and whether anyone here knows how to use them.
@@ -599,8 +590,17 @@ func _open_workers() -> void:
 
 
 func _make_overview() -> void:
+	var top := HBoxContainer.new()
+	_overview.add_child(top)
 	_status = Widgets.label()
-	_overview.add_child(_status)
+	top.add_child(_status)
+	_verdict_gap = Widgets.gap()
+	top.add_child(_verdict_gap)
+	_verdict = Widgets.label()
+	top.add_child(_verdict)
+	for i in Effectiveness.MOST:
+		_reasons.append(_paragraph())
+		_overview.add_child(_reasons[i])
 	_progress = ProgressBar.new()
 	_overview.add_child(_progress)
 

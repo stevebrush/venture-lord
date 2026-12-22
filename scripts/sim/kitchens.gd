@@ -148,21 +148,37 @@ static func are_close(place: Building, other: Building) -> bool:
 ## About how many people one place can feed, with the cooks it has now. It allows for how
 ## far they have to go for food, water and wood.
 static func feeds(sim: Colony, place: Building) -> int:
+	return 0 if is_unmanned(sim, place) else could_feed(place, workings(sim, place))
+
+
+## What that depends on: how much work its "cooks" do, as a number of people who are well,
+## how far it is to "food", "water" and "wood", the "meals" from a barrel, and how many
+## "people" there are and what they eat "daily".
+static func workings(sim: Colony, place: Building) -> Dictionary:
 	var cooks := 0.0
 	for settler in sim.settlers:
-		if settler.site == place.id and not settler.refuses:
+		if place.id > 0 and settler.site == place.id and not settler.refuses:
 			cooks += Morale.pace(sim, settler) / 100.0
-	var daily := Food.eaten_a_day(sim)
-	if cooks == 0.0 or daily <= 0.0:
+	return {
+		"cooks": cooks,
+		"food": _far_to(sim, place, [B.Good.FOOD, B.Good.CORN]),
+		"water": float(Water.water_for(sim, place).get("far", 0.0)),
+		"wood": _far_to(sim, place, [B.Good.TIMBER]),
+		"meals": barrel_meals(sim, place),
+		"people": sim.settlers.size() - sim.away_count(),
+		"daily": Food.eaten_a_day(sim),
+	}
+
+
+static func could_feed(place: Building, workings: Dictionary) -> int:
+	if workings["cooks"] <= 0.0 or workings["daily"] <= 0.0:
 		return 0
-	var water := Water.water_for(sim, place)
-	var walks: float = float(water.get("far", 0.0)) / B.LOAD[B.Good.WATER]
-	walks += _far_to(sim, place, [B.Good.FOOD, B.Good.CORN]) / B.LOAD[B.Good.FOOD]
-	walks += _far_to(sim, place, [B.Good.TIMBER]) / (B.LOAD[B.Good.TIMBER] * int(place.def()["load_barrels"]))
+	var walks: float = workings["water"] / B.LOAD[B.Good.WATER]
+	walks += workings["food"] / B.LOAD[B.Good.FOOD]
+	walks += workings["wood"] / (B.LOAD[B.Good.TIMBER] * int(place.def()["load_barrels"]))
 	var labor: float = int(place.def()["cook_ticks"]) + walks * 2.0 / B.WALK_SPEED
-	var barrels := cooks * B.TICKS_PER_DAY / labor
-	var people := sim.settlers.size() - sim.away_count()
-	return roundi(barrels * barrel_meals(sim, place) * B.MEAL * people / daily * B.COOKS_REACH_ALL / 100.0)
+	var barrels: float = workings["cooks"] * B.TICKS_PER_DAY / labor
+	return roundi(barrels * workings["meals"] * B.MEAL * workings["people"] / workings["daily"] * B.COOKS_REACH_ALL / 100.0)
 
 
 ## Those who last ate cold, though this is the closest place that cooks to where they work
@@ -206,7 +222,7 @@ static func middle(rect: Rect2i) -> Vector2:
 ## Whether a baker works here, and is well enough to. Only ovens are any use to one.
 static func has_baker(sim: Colony, kitchen: Building) -> bool:
 	return kitchen.kind == Defs.KITCHEN and sim.settlers.any(func(each: Settler) -> bool:
-		return each.site == kitchen.id and each.skill == B.Skill.BAKER and each.sick == 0 and not each.refuses
+		return kitchen.id > 0 and each.site == kitchen.id and each.skill == B.Skill.BAKER and each.sick == 0 and not each.refuses
 	)
 
 

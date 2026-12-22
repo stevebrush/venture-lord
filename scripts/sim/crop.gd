@@ -92,6 +92,15 @@ func forecast(people: int) -> int:
 	) * soil / 100
 
 
+## What it would come to with every hand it takes from now on, had it had all the rain or
+## all the hoeing it wants until now. The other is as it is.
+func at_best(all_rain: bool, all_hoeing: bool) -> int:
+	var days_left := B.GROW_DAYS - days
+	var pace := mini(_hoeing_a_day(), B.FIELD_HANDS * B.TICKS_PER_DAY)
+	var wet := B.WET_DAYS_WANTED if all_rain else wet_days + roundi(days_left * B.WET_DAYS_WANTED / float(B.GROW_DAYS))
+	return harvest_for((days if all_hoeing else 0) * _hoeing_a_day() + (0 if all_hoeing else hoed) + days_left * pace, wet) * soil / 100
+
+
 ## Barrels from this much hoeing and rain over the whole summer, on good ground.
 func harvest_for(hoeing: int, rainy_days: int) -> int:
 	var cared := mini(100, hoeing * 100 / (B.GROW_DAYS * _hoeing_a_day()))

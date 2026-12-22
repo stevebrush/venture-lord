@@ -13,8 +13,10 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
 ## What there is to do in a field now.
@@ -132,6 +134,21 @@ static func eat_seed_problem(sim: Colony) -> String:
 ## Barrels a field will come to if its people go on as they are.
 static func harvest_forecast(sim: Colony, field: Building) -> int:
 	return field.crop.forecast(sim.workers_at(field.id).size())
+
+
+## About how many barrels its people can pick and carry in before the frost.
+static func picked_by_frost(sim: Colony, field: Building) -> int:
+	var far := INF
+	for store in sim.buildings:
+		if store.is_food_store() and store.room() > 0:
+			far = minf(far, WorldMap.distance(store.cell, field.cell))
+	var labor: float = B.PICK_TICKS + far * 2.0 / (B.WALK_SPEED * B.LOAD[B.Good.CORN])
+	var days := maxi(0, Calendar.days_until(sim.day(), B.FROST))
+	var hands := 0.0
+	for settler in sim.settlers:
+		if settler.site == field.id and not settler.refuses:
+			hands += Morale.pace(sim, settler) / 100.0
+	return mini(field.crop.left, int(hands * days * B.TICKS_PER_DAY * B.PICKING_PACE / (100.0 * labor)))
 
 
 ## The extra barrel comes out of the corn in the field, or else what is in store.

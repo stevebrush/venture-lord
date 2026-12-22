@@ -517,6 +517,7 @@ const SEED_CHOICE_DAYS := 30  ## How long a field waits to be told, if it could 
 const GROW_DAYS := 100
 const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer, on soil of 100.
 const PICK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
+const PICKING_PACE := 85  ## Percent of the time they spend on picking and carrying it in. As measured.
 ## Hoeing that keeps the weeds down, in people who never stop. With the walking
 ## and the meals, one person manages HOEING_PACE percent of that.
 const FIELD_HANDS := 3

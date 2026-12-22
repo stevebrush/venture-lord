@@ -7,6 +7,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -23,6 +24,30 @@ static func marked_count(sim: Colony, building_id: int) -> int:
 		if sim.map.marked[cell] == building_id:
 			count += 1
 	return count
+
+
+## How far off the trees are that a camp's people will cut next, or 0 if there are none.
+static func trees_off(sim: Colony, camp: Building) -> float:
+	var gaps: Array[float] = []
+	for cell in sim.map.marked:
+		if sim.map.marked[cell] == camp.id:
+			gaps.append(WorldMap.distance(camp.cell, cell))
+	if gaps.is_empty():
+		return 0.0
+	gaps.sort()
+	var next := gaps.slice(0, camp.workers_full())
+	return next.reduce(func(sum: float, gap: float) -> float: return sum + gap, 0.0) / next.size()
+
+
+## About how many loads of lumber a camp's people bring in, with trees this far off. They
+## carry each load in before they cut another.
+static func loads_a_week(sim: Colony, camp: Building, far: float) -> int:
+	var total := 0.0
+	for settler in sim.settlers:
+		if settler.site == camp.id and not settler.refuses:
+			var labor := B.CUT_TICKS / float(settler.chop_rate()) + far * 2.0 / B.WALK_SPEED
+			total += Morale.pace(sim, settler) / 100.0 * 7 * B.TICKS_PER_DAY / labor
+	return roundi(total)
 
 
 ## Whether people are standing about at a lumber camp with nothing to cut.

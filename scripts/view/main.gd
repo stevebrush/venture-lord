@@ -13,6 +13,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
@@ -22,12 +23,14 @@ const Hud := preload("res://scripts/view/hud.gd")
 const MapView := preload("res://scripts/view/map/map_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Verdicts := preload("res://scripts/view/verdicts.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -39,6 +42,7 @@ const REACHES := {
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN,
 }
 
+const POOR_SPOT := 25  ## Percent a place has to cost a building, to be worth marking.
 const COOKING: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN]
 const WATCH_SHIP := 1.6  ## Seconds the camera rests on the ship, at the start, before going ashore.
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
@@ -749,7 +753,9 @@ func _color_for(plan: Building) -> Color:
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not Farming.grows_this_year(sim, plan))
-	)
+	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP] and Effectiveness.of_spot(sim, plan).any(
+		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
+	))
 
 
 func _describe(cell: Vector2i, mouse: Vector2) -> String:
@@ -770,11 +776,16 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 				return "A green hollow: sweet water all the year round"
 			return "Ordinary ground: sweet most of the year, and foul in July and August, but still better than the shore"
 		if _kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
-			var source := Water.water_for(sim, Construction.plan_building(sim, _kind, _footprint(cell).position))
+			var plan := Construction.plan_building(sim, _kind, _footprint(cell).position)
+			var source := Water.water_for(sim, plan)
 			if source.is_empty():
 				return "No water to be had near here"
-			var from: String = "a well" if source["well"] != null else ("the river" if source["is_river"] else "the shore")
-			return "Cooks would fetch water from %s, %d paces off. It is %s" % [from, roundi(source["far"]), Widgets.WATERS[source["water"]]]
+			var workings := Effectiveness.spot_workings(sim, plan)
+			return "Would feed about %d: food %d paces off, water %d and %s" % [
+				Verdicts.near(Kitchens.could_feed(plan, workings)), roundi(workings["food"]), roundi(source["far"]), Widgets.WATERS[source["water"]]
+			]
+		if _kind == Defs.LUMBER_CAMP:
+			return "%d trees close by" % Effectiveness.trees_near(sim, Construction.plan_building(sim, _kind, _footprint(cell).position))
 		if _kind == Defs.HUNTING_CAMP:
 			var camp := Construction.plan_building(sim, _kind, _footprint(cell).position)
 			var sharing := Hunting.camps_sharing(sim, camp)
