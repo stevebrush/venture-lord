@@ -11,17 +11,12 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SAILS_FROM := Vector2(22, 20)  ## From where it lies, in cells out to sea and to the left.
 const LIES := Vector2(3.0, -1.5)  ## From the first deep water, the same way.
-const SAILS_OFF := 16.0  ## Seconds that the ship which brought them takes to go out of sight.
 
 var ship := MeshInstance3D.new()
 var shoals: Dictionary[Vector2i, MeshInstance3D] = {}
 
 var _at_sea: ArrayMesh
 var _at_anchor: ArrayMesh
-## The ship that brought the colony, at the start of a game: it lies at anchor until
-## sail_away(), then goes. This is only for show; the sim has no ship about.
-var _brought := false
-var _sailed := -1.0  ## When it set sail, in seconds.
 
 
 func setup(wood: Material) -> void:
@@ -55,15 +50,6 @@ func _show_shoals(sim: Colony) -> void:
 		shoals[cell].material_override.set_shader_parameter("fish", sim.map.fish[cell] / float(B.MOST_FISH))
 
 
-## Has the ship that brought the colony lie at the landing place, until sail_away().
-func hold_ship() -> void:
-	_brought = true
-
-
-func sail_away() -> void:
-	_sailed = Time.get_ticks_msec() * 0.001
-
-
 ## Where a ship lies off the landing place.
 static func berth(sim: Colony) -> Vector2:
 	var deep := sim.map.landing
@@ -76,14 +62,6 @@ static func berth(sim: Colony) -> Vector2:
 func _show_ship(sim: Colony) -> void:
 	var at_state := sim.ship.at
 	var near := sim.ship.how_near()
-	if _brought and not sim.ship.is_about():
-		at_state = Ship.At.HERE
-		near = 1.0
-		if _sailed >= 0.0:
-			at_state = Ship.At.LEAVING
-			near = 1.0 - (Time.get_ticks_msec() * 0.001 - _sailed) / SAILS_OFF
-			if near <= 0.0:
-				_brought = false
 	ship.visible = at_state != Ship.At.SEA
 	if not ship.visible:
 		return

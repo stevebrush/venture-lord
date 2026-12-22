@@ -32,6 +32,10 @@ var is_deep_ashore := false  ## Whether ships can lie right at the landing place
 var land: Script = null
 var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
 var chaplain := ""  ## His name, if it is known.
+## Days that the ship which brought them lies at the landing place before it sails for
+## home, or 0 if it has gone already. Newport's left Jamestown on 22 June 1607.
+var ship_stays := 0
+const NEWPORT_SAILED := 52  ## 22 June, from 1 May.
 ## What the colony starts with.
 var settlers := B.START_SETTLERS
 var food := B.START_FOOD
@@ -66,6 +70,7 @@ static func survival(seed_value: int) -> RefCounted:
 	var place := by_the_sea(",".join(seas[dice.randi_range(0, seas.size() - 1)]))
 	place.map_seed = seed_value & 0x7fffffff
 	place.has_river = dice.randi_range(1, 100) <= 80
+	place.ship_stays = NEWPORT_SAILED  # As at Jamestown.
 	if not place.has_river:
 		place.qualities.append("no river")
 	# Each is usual more often than not, and otherwise more or less.
@@ -101,4 +106,5 @@ static func jamestown() -> RefCounted:
 	place.map_seed = JAMESTOWN_SEED
 	place.land = JamestownLand
 	place.chaplain = "Robert Hunt"  ## Vicar of Reculver, in Kent, who died at Jamestown in 1608.
+	place.ship_stays = NEWPORT_SAILED
 	return place

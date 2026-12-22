@@ -195,6 +195,9 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	Fishing.know_the_near(self)
 	Hunting.stock_the_woods(self)
 	ship.plan(seed_value, 0)
+	if place.ship_stays > 0:  # The ship that brought them lies at the landing place a while.
+		ship.at = Ship.At.HERE
+		ship.ticks_left = place.ship_stays * B.TICKS_PER_DAY
 	Sight.look_from_the_ship(self)
 	Sight.update(self)
 

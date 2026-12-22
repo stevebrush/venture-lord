@@ -192,3 +192,23 @@ func test_ship_no_river() -> void:
 	sim.setup(3, place)
 	check(not Orders.current(sim).has(Orders.Order.RIVER) and Orders.current(sim).has(Orders.Order.COUNTRY), "the orders without a river: %s" % [Orders.current(sim)])
 
+
+## At Jamestown the ship that brought them lies at the landing place until 22 June, as
+## Newport's did, and the first ship from England comes when it would have anyway.
+func test_ship_newport_sails() -> void:
+	var place: Place = Place.jamestown()
+	var sim := Colony.new()
+	sim.setup(5, place)
+	var plain := Colony.new()
+	plain.setup(5, Place.new())
+	check_eq(sim.ship.at, Ship.At.HERE, "the ship at the start")
+	check(not plain.ship.is_about(), "a ship at the start without one")
+	var due := sim.ship.due
+	sim.apply_command({"type": "dev_needs", "on": false})
+	_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, 60)
+	check_eq(Calendar.text(sim.day()), "22 June 1607", "the day it sails")
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "ship_left"), "no word of it")
+	_run_until(sim, func() -> bool: return not sim.ship.is_about(), 3)
+	check_eq(sim.ship.due, due, "when the next is due")
+	check(sim.ship.landings.is_empty(), "it landed something")
+

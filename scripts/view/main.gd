@@ -8,6 +8,7 @@ extends Node3D
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -33,7 +34,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const REACHES := {Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH}
 
 const SECONDS_PER_DAY := 8.0
-const WATCH_SHIP := 3.5  ## Seconds the camera watches the ship go, at the start.
+const WATCH_SHIP := 1.6  ## Seconds the camera rests on the ship, at the start, before going ashore.
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
 const MAX_TICKS_PER_FRAME := 40
 const FASTEST_SHOWN := 3  ## However fast the game runs, people don't move their legs faster than this.
@@ -53,7 +54,8 @@ var map_seed := -1
 var place: Place = null  ## Given by the start screen, or else from the command line.
 var game_seed := -1  ## The same.
 ## A new game from the start screen opens on London's orders, with the ship that
-## brought the colony at anchor. Closing them sets the clock going and sends it home.
+## brought the colony at anchor beside them. Closing them sets the clock going, and the
+## camera goes from the ship to the shore.
 var opening := false
 ## A saved game to go on with, from Saves.read(). Set before adding to the tree.
 var saved := {}
@@ -103,7 +105,6 @@ func _ready() -> void:
 	_map.setup(sim)
 	_map.eye.look_at_place(sim.map.landing + sim.map.inland() * 3)
 	if opening:
-		_map.sea.hold_ship()
 		_open_on_orders.call_deferred()
 
 	_hud.speed_chosen.connect(set_speed)
@@ -539,17 +540,19 @@ func _open_on_orders() -> void:
 	_map.eye.look_at_place(between, (_hud.desk.get_rect().end.x + screen.x) * 0.5 - screen.x * 0.5)
 
 
-## Once the orders are read: the clock starts, and the ship that brought them sails for
-## home while the camera watches it go, then comes back to the landing place.
+## Once the orders are read the clock starts, and the camera goes from the ship to the
+## men on the shore.
 func _set_off() -> void:
 	opening = false
 	set_speed(1)
-	_map.sea.sail_away()
-	var offshore := SeaView.berth(sim) + Vector2(sim.map.seaward) * 4.0
-	_map.eye.visit(offshore, 3)
+	_map.eye.glide_to(SeaView.berth(sim), 4)
 	await get_tree().create_timer(WATCH_SHIP).timeout
 	_map.eye.glide_to(sim.map.landing + sim.map.inland() * 3, 4)
-	_hud.show_note("The ship sails for England, and leaves you ashore. The colony is yours to govern.")
+	var note := "The men are ashore. The colony is yours to govern."
+	if sim.ship.at == Ship.At.HERE:
+		var sails := (sim.tick_count + sim.ship.ticks_left) / B.TICKS_PER_DAY
+		note = "The men are ashore. The ship sails for England on %s." % Calendar.text(sails).trim_suffix(" 1607")
+	_hud.show_note(note)
 
 
 ## Back to the start screen.

@@ -36,7 +36,7 @@ func test_start_screen() -> void:
 	await _frames(4)
 	check(not game._hud.desk.visible, "the orders didn't close")
 	check_eq(game._speed, 1, "the speed once the orders are read")
-	check(game._map.sea.ship.visible, "the ship isn't sailing off")
+	check(game._map.sea.ship.visible, "the ship sailed at once")
 	check(not game.opening, "it is still opening")
 
 	# Back to the start screen from the game's menu.

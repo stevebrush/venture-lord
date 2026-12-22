@@ -36,7 +36,10 @@ static func update_ship(sim: Colony) -> void:
 			sim.ship.ticks_left = B.TICKS_PER_DAY
 			sim.tell({"kind": "ship_left"})
 		Ship.At.LEAVING:
-			sim.ship.plan(sim.rng.seed, sim.day())
+			if sim.ship.landings.is_empty():  # The one that brought them. The next is planned.
+				sim.ship.at = Ship.At.SEA
+			else:
+				sim.ship.plan(sim.rng.seed, sim.day())
 
 
 ## The lumber London asked for goes aboard, from the landing place first.
