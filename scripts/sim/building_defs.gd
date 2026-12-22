@@ -40,7 +40,7 @@ enum Unlock { NONE, SEED, DEATH, LATER }
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
 ## carry on. workers_fewest: only for what can be done with fewer, if the player
-## likes.
+## likes or has no more. The work is the same, so it takes them longer.
 ## tool: what each person needs to work here once it is built, if anything.
 ## job: what people do here once it is built. skill: who is best sent here.
 ## keeps: goods stored here. slots: how many barrels and tools it holds, or -1 for no
@@ -108,6 +108,7 @@ const DEFS := {
 		"timber": 40,
 		"work": 250 * B.TICKS_PER_DAY,
 		"workers": 40,
+		"workers_fewest": 10,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],

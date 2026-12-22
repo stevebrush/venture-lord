@@ -206,11 +206,11 @@ func _refresh() -> void:
 	var count := _picked.size()
 	var most := _building.workers_full()
 	var varies := _building.crew_varies()
-	var fewest := _building.workers_fewest() if varies else maxi(1, Crews.crew_to_choose(_sim, _building))
+	var fewest := mini(_building.workers_fewest(), maxi(1, Crews.crew_to_choose(_sim, _building)))
 	if not varies:
 		_needs.text = "Takes %s." % Widgets.people(most)
-	elif fewest > 1:
-		_needs.text = "Takes %d–%d people." % [fewest, most]
+	elif _building.workers_fewest() > 1:
+		_needs.text = "Takes %d–%d people." % [_building.workers_fewest(), most]
 	else:
 		_needs.text = "Takes up to %d people." % most
 	if count >= most:

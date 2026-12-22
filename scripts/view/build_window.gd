@@ -156,10 +156,15 @@ func _rows_for(plan: Building) -> Array[Dictionary]:
 		rows.append(_row("Food", B.OUTPOST_FOOD, Outposts.food_in_store(_sim), "barrels in store"))
 	var fewest := plan.workers_fewest()
 	rows.append(_row("People", plan.workers_full(), _sim.idle_count(), "idle", fewest))
+	var going := clampi(_sim.idle_count(), fewest, plan.workers_full())
 	var tool := Tools.needed_at(plan)
 	if tool != B.Good.NONE:
 		rows.append(_row(TOOL_HEADINGS[tool], plan.workers_full(), maxi(0, Tools.spare(_sim, tool, plan)), "to spare", fewest))
-	rows.append({"mark": "dot", "heading": "Time", "text": Widgets.sentence(Widgets.about(Construction.days_for(plan, plan.workers_full())))})
+	var time := Widgets.sentence(Widgets.about(Construction.days_for(plan, going)))
+	if plan.crew_varies():
+		rows[-1]["text"] = "%d to %d" % [fewest, plan.workers_full()]
+		time += " with %d" % going
+	rows.append({"mark": "dot", "heading": "Time", "text": time})
 	return rows
 
 

@@ -80,11 +80,13 @@ static func is_free_for(settler: Settler, building: Building) -> bool:
 	return settler.is_idle() or settler.site == building.id
 
 
-## How many people are missing from somewhere that should have a set number.
+## How many people are missing from somewhere that should have a set number, or from the
+## fewest it takes.
 static func people_short(sim: Colony, building: Building) -> int:
-	if building.crew_varies() or not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE:
+	if not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE:
 		return 0
-	return maxi(0, workers_max(sim, building) - sim.workers_at(building.id).size())
+	var wanted := mini(workers_max(sim, building), building.workers_fewest())
+	return maxi(0, wanted - sim.workers_at(building.id).size())
 
 
 ## How many people the player is to choose for a building: all it takes to start

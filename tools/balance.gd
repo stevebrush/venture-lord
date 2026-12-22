@@ -140,7 +140,7 @@ func _govern(sim: Colony) -> void:
 	for building: Building in order:
 		if Crews.needs_people(sim, building):
 			var crew := Crews.suggest_workers(sim, building)
-			if building.crew_varies():
+			if building.done and building.crew_varies():
 				crew = crew.slice(0, 10)
 			if not crew.is_empty():
 				sim.apply_command({"type": "send_workers", "id": building.id, "workers": crew})
