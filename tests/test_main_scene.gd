@@ -257,19 +257,17 @@ func test_the_dev_panel_and_the_rain() -> void:
 	check(_main._hud._date.text.contains("Rain coming"), "no warning in the top bar")
 	await _click(_button("Always rain"))
 	check(_main._hud._date.text.contains("Raining"), "the top bar doesn't say it's raining")
-	check(_main._hud.window._status.text.contains("rain"), "the window doesn't say why work has stopped")
+	check(_main._hud.window._status.text.contains("rain"), "the window doesn't say why work is slow")
 	await create_timer(1.5).timeout
 	check(_main._weather._wet > 0.9, "no rain is drawn")
 	var before := store.work
 	await _click(_button("1 day"))
-	check_eq(store.work, before, "work done in the rain")
+	check(store.work > before and not store.done, "%d work done in the rain, from %d" % [store.work, before])
 	await _click(_button("Natural"))
 	check(_button_named("Natural").button_pressed, "the panel should show the weather is natural")
 	await _click(_button("Always dry"))
 	await create_timer(1.5).timeout
 	check(not _main._weather._rain.visible, "rain is still drawn after it stopped")
-	await _click(_button("1 day"))
-	check(store.work > before, "work didn't start again")
 	await _click(_button("Every site"))
 	check(store.done, "the storehouse isn't finished")
 
@@ -322,6 +320,14 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_middle(build.build_button))
 	check(_main._tool == Hud.Tool.LOOK and build.visible, "a locked button did something")
 	await _key(KEY_ESCAPE)
+
+	# Opened again, it starts from the first tab.
+	await _describe(Defs.CHAPEL)
+	_main.toggle_build()
+	_main.toggle_build()
+	await _frames(2)
+	check_eq(build.tab, build.TABS.keys()[0], "the tab it opens at")
+	check_eq(build.chosen, Defs.LUMBER_CAMP, "what is described when it opens")
 
 	# A camp and a storehouse use up what the ship left.
 	await _place_at(Defs.LUMBER_CAMP)

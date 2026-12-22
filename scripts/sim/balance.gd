@@ -125,6 +125,7 @@ const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET, Good.FOOD, Good
 const RAIN_DAYS := Vector2i(1, 3)
 const DRY_DAYS := Vector2i(4, 16)
 const RAIN_WARNING := TICKS_PER_DAY
+const RAIN_BUILDS := 50  ## How fast building goes in it, as a percentage.
 
 ## Food. Hunger is counted in ticks of rest: a tick of rest adds one, and a tick
 ## of hard work adds TOIL. A meal is what a week of rest takes. At rest, 100 people

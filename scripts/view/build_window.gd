@@ -101,6 +101,12 @@ func choose(kind: String) -> void:
 	refresh(_sim)
 
 
+## Opens at the first tab, whatever was last looked at.
+func open() -> void:
+	show()
+	_turn_to(TABS.keys()[0])
+
+
 func _turn_to(wanted: Tab) -> void:
 	for kind in Defs.CAN_BUILD:  # The first there.
 		if TAB_OF[kind] == wanted and _is_offered(kind):

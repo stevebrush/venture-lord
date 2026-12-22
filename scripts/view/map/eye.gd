@@ -5,8 +5,8 @@ extends Camera3D
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const SIZES: Array[float] = [44.0, 30.0, 21.0, 15.0, 10.5, 7.0, 4.5]  ## Tiles from top to bottom of the screen.
-const START := 2  ## Which of those a game opens at.
+const SIZES: Array[float] = [44.0, 32.0, 24.0, 18.0, 13.0, 9.0, 6.5, 4.5]  ## Tiles from top to bottom of the screen.
+const START := 3  ## Which of those a game opens at.
 const PITCH := 30.0  ## Degrees down from level. At 30 a tile is twice as wide as it is high.
 const FAR_OFF := 80.0
 const PAN_SPEED := 0.95  ## Screens a second.

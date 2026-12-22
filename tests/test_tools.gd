@@ -45,6 +45,27 @@ func test_tools_are_fetched_and_brought_back() -> void:
 	check_eq(Tools.spare(sim, B.Good.AXE), B.START_AXES, "axes to spare again")
 
 
+## The way to the landing place and back is long, so they take what they need the first time.
+func test_tools_are_fetched_before_building() -> void:
+	var sim := _colony()
+	var camp := _place(sim, sim.map.landing + sim.map.inland() * 14, Defs.LUMBER_CAMP)
+	_staff(sim, camp, 5)
+	_run_until(sim, func() -> bool: return camp.work > 0, 10)
+	check(camp.work > 0 and not camp.done, "the camp isn't being built")
+	for id in sim.workers_at(camp.id):
+		var who := sim.settler_by_id(id)
+		check(who.tool == B.Good.AXE or who.task != Settler.Task.BUILD, "%s builds without an axe" % who.name)
+	_run_until(sim, func() -> bool: return camp.done, 20)
+	check_eq(_holding(sim, B.Good.AXE), 5, "people with an axe when the camp is done")
+
+	# Without enough to go round, the place still gets built.
+	var other := _place(sim, sim.map.landing + sim.map.inland() * 8, Defs.LUMBER_CAMP)
+	_staff(sim, other, 5)
+	sim.buildings[0].stock[B.Good.AXE] = 0
+	_run_until(sim, func() -> bool: return other.done, 20)
+	check(other.done, "nobody builds a camp once there are no axes")
+
+
 func test_tools_limit_who_can_work() -> void:
 	var sim := _colony()
 	_lend(sim, 100)

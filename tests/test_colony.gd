@@ -1424,36 +1424,42 @@ func test_it_rains_about_one_day_in_six() -> void:
 	check(share > 0.12 and share < 0.21, "it rained %.2f of the time" % share)
 
 
-func test_rain_stops_building_and_nothing_else() -> void:
+func test_rain_slows_building_and_nothing_else() -> void:
+	var done := {}
+	for hold: Weather.Hold in [Weather.Hold.DRY, Weather.Hold.RAIN]:
+		var sim := _colony()
+		sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
+		var camp := _camp(sim, sim.map.landing - Vector2i(12, 0), 20)
+		_mark(sim, camp, Rect2i(camp.cell - Vector2i(5, 5), Vector2i(11, 11)))
+		_staff(sim, camp, 5)
+		var store := _place(sim, sim.map.landing - Vector2i(6, 0))
+		_staff(sim, store, 30)
+		_supply(sim, store)
+		_run_until(sim, func() -> bool: return Crews.work_under_way(sim, store)["building"] > 20, 10)
+		_run(sim, 1)
+		sim.apply_command({"type": "dev_weather", "hold": hold})
+		var before := store.work
+		var cut := sim.loads_cut
+		_run(sim, 3)
+		check(Crews.work_under_way(sim, store)["building"] > 20, "they stopped building")
+		done[hold] = [store.work - before, sim.loads_cut - cut]
+	var share: float = 100.0 * done[Weather.Hold.RAIN][0] / done[Weather.Hold.DRY][0]
+	check(absf(share - B.RAIN_BUILDS) < 3.0, "%.0f%% as much was built in the rain" % share)
+	check_eq(done[Weather.Hold.RAIN][1], done[Weather.Hold.DRY][1], "loads cut in the rain")
+
+
+func test_lumber_is_all_brought_before_building() -> void:
 	var sim := _colony()
-	var camp := _camp(sim, sim.map.landing - Vector2i(12, 0), 20)
-	_mark(sim, camp, Rect2i(camp.cell - Vector2i(5, 5), Vector2i(11, 11)))
-	_staff(sim, camp, 5)
-	var store := _place(sim, sim.map.landing - Vector2i(6, 0))
-	_staff(sim, store, 30)
-	var team := sim.workers_at(store.id)
-	_run_until(sim, func() -> bool: return store.work > 0, 10)
-	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.RAIN})
-	var before := store.work
-	var delivered := store.delivered
-	var cut := sim.loads_cut
-	_run(sim, 6)
-	check_eq(store.work, before, "work done in the rain")
-	check_eq(Crews.work_under_way(sim, store)["building"], 0, "people building in the rain")
-	check_eq(sim.workers_at(store.id), team, "people who stayed at the site")
-	check(store.delivered > delivered, "nobody fetched timber in the rain")
-	check(sim.loads_cut > cut, "nobody cut trees in the rain")
-
-	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
-	_run(sim, 2)
-	check(store.work > before, "they didn't go back to building")
-
-	# A camp waits for dry weather too.
-	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.RAIN})
-	var other := _place(sim, sim.map.landing - Vector2i(8, 8), Defs.LUMBER_CAMP)
-	_staff(sim, other, 5)
-	_run(sim, 4)
-	check_eq(other.work, 0, "work done on a camp in the rain")
+	sim.buildings[0].add(B.Good.TIMBER, 40)
+	var store := _place(sim, sim.map.landing + sim.map.inland() * 14)
+	_staff(sim, store, 10)
+	var coming := func() -> int: return store.delivered + sim.on_the_way(store, B.Good.TIMBER)
+	for i in 20 * B.TICKS_PER_DAY:
+		sim.tick()
+		if store.work > 0:
+			break
+	check(store.work > 0, "nothing was built")
+	check_eq(coming.call(), 40, "lumber there or on the way when building starts")
 
 
 func test_holding_the_weather() -> void:

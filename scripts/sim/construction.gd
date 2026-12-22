@@ -313,7 +313,7 @@ static func find_timber_for(sim: Colony, settler: Settler, claims: Claims, site:
 
 static func build(sim: Colony, settler: Settler) -> void:
 	var site := sim.building_by_id(settler.to_id)
-	if site.work >= site.work_allowed() or sim.weather.stops_building():
+	if site.work >= site.work_allowed():
 		settler.clear_task()
 		return
 	site.work = mini(site.work + settler.build_rate(), site.work_allowed())

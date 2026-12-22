@@ -1,7 +1,7 @@
 extends RefCounted
 ## Axes, fish hooks and muskets. They are kept in storehouses, or at the landing place, and there
-## is one for each person whose work needs it. People fetch theirs before they begin,
-## keep it by them while they have the job, and take it back when they leave.
+## is one for each person whose work needs it. People fetch theirs before they begin, even
+## before they build the place, so that they needn't go back for it. They keep it by them while they have the job, and take it back when they leave.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -61,11 +61,17 @@ static func hand_over(sim: Colony, tool: B.Good, count: int) -> void:
 static func see_to(sim: Colony, settler: Settler) -> bool:
 	var site := sim.building_by_id(settler.site)
 	var wanted := needed_at(site) if site != null else B.Good.NONE
-	if settler.tool == wanted or (wanted != B.Good.NONE and not site.done and settler.tool == B.Good.NONE):
+	if settler.tool == wanted:
 		return false
 	if settler.tool != B.Good.NONE:
 		return _put_away(sim, settler)
-	return _fetch(sim, settler, wanted)
+	if _fetch(sim, settler, wanted):
+		return true
+	if not site.done:
+		return false  # They can build it without.
+	settler.clear_task()
+	settler.wait = B.RETRY_TICKS
+	return true
 
 
 ## Leaves whatever someone is holding where they stand.
@@ -97,7 +103,7 @@ static func _put_away(sim: Colony, settler: Settler) -> bool:
 	return Tasks.set_off(sim, settler)
 
 
-## Goes for the closest one there is. Without one they can't work, so they wait.
+## Goes for the closest one there is, or returns false if there is none to be had.
 static func _fetch(sim: Colony, settler: Settler, tool: B.Good) -> bool:
 	var claims := Claims.of(sim)
 	var pile := Hauling.nearest_pile(sim, settler, claims, tool)
@@ -111,9 +117,7 @@ static func _fetch(sim: Colony, settler: Settler, tool: B.Good) -> bool:
 			return Hauling.start_haul(sim, settler, tool, 1, pile, Settler.FROM_GROUND, Settler.TO_HAND)
 	if best != null:
 		return Hauling.start_haul(sim, settler, tool, 1, best.cell, best.id, Settler.TO_HAND)
-	settler.clear_task()
-	settler.wait = B.RETRY_TICKS
-	return true
+	return false
 
 
 static func _unclaimed(store: Building, tool: B.Good, claims: Claims) -> int:

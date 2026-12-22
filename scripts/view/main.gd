@@ -475,7 +475,7 @@ func toggle_build() -> void:
 		_hud.build.hide()
 		return
 	_close_windows()
-	_hud.build.show()
+	_hud.build.open()
 
 
 ## Opens or closes the window for sending people to explore.

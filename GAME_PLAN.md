@@ -349,8 +349,8 @@ Not built, and not in the design. Only ideas.
 - **Later:** the hills, for ore and sassafras, once there are investors to please; a wreck to salvage; a passage to the Pacific; a boat landing for longer trips. Event cards: great finds, disasters, or nobody comes back.
 
 ### 9. Weather
-- **Rain (done).** It rains about one day in six, for one to three days, after a day's warning. Players never need to react: builders wait at their sites and start again by themselves.
-- **Bad weather halts all building projects.** While it rains, or later while there is snow or a storm, no work is done on any site until it passes. Felling and carrying go on, so it is a chance to stock up. (Rain and frost cost Plymouth's builders many working days in the winter of 1620–21.)
+- **Rain (done).** It rains about one day in six, for one to three days, after a day's warning. Players never need to react: builders go on at half speed.
+- **Bad weather slows building.** In the rain it goes at half speed, and people eat as much as for a full day's work. It used to stop altogether, which only meant waiting. Felling and carrying go on as usual. Snow or a storm, later, may still stop it. (Rain and frost cost Plymouth's builders many working days in the winter of 1620–21.)
 - **Rain should cut both ways (with food and sickness).** It spoils food left on the beach faster and makes people without homes ill, but crops need it, so a dry spell is a worry too.
 - **Later:** snow, storms, and more rain in some seasons than others.
 

@@ -64,7 +64,10 @@ static func update(sim: Colony, settler: Settler) -> void:
 	if settler.task in LABOR and settler.carrying == B.Good.NONE and _rests_today(sim, settler):
 		give_up(sim, settler)
 		return
-	settler.work_owed += Morale.pace(sim, settler)
+	var pace := Morale.pace(sim, settler)
+	if settler.task == Settler.Task.BUILD and sim.weather.raining:
+		pace = pace * B.RAIN_BUILDS / 100
+	settler.work_owed += pace
 	while settler.work_owed >= 100:
 		settler.work_owed -= 100
 		if settler.is_working():
@@ -190,11 +193,10 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 		Defs.Job.PATROL:
 			if site.done:
 				return Discipline.find_patrol_work(sim, settler, site)
-	match Crews.stage(sim, site):
-		Colony.Stage.WORK:
-			if not sim.weather.stops_building():
-				return start_at(sim, settler, Settler.Task.BUILD, site.id)
-	return Construction.find_timber_for(sim, settler, claims, site)
+	# All the lumber is carried there first, so that nobody walks over empty-handed and back.
+	if Construction.find_timber_for(sim, settler, claims, site):
+		return true
+	return Crews.stage(sim, site) == Colony.Stage.WORK and start_at(sim, settler, Settler.Task.BUILD, site.id)
 
 
 ## Sends someone to do a job that is done beside a building.

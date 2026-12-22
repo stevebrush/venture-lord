@@ -145,11 +145,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 			return "felling trees"
 		Colony.Stage.TIMBER:
 			return "fetching lumber"
-	if sim.weather.stops_building():
-		return "stopped by rain"
-	if site.is_field():
-		return "digging"
-	return "laying it out" if site.kind == Defs.LUMBER_CAMP else "building"
+	var doing := "digging" if site.is_field() else ("laying it out" if site.kind == Defs.LUMBER_CAMP else "building")
+	return doing + (", slowly in the rain" if sim.weather.raining else "")
 
 
 static func _farming(sim: Colony, field: Building) -> String:
@@ -558,12 +555,12 @@ static func days(count: int) -> String:
 	return "1 day" if count == 1 else "%d days" % count
 
 
-## How long building will take, which only counts days without rain: "less than a
-## day", "about 1 dry day", "about 12 dry days".
+## How long building will take, if it doesn't rain: "less than a day", "about 1 day",
+## "about 12 days".
 static func about(length: float) -> String:
 	if length < 0.95:
 		return "less than a day"
-	return "about 1 dry day" if roundi(length) == 1 else "about %d dry days" % roundi(length)
+	return "about 1 day" if roundi(length) == 1 else "about %d days" % roundi(length)
 
 
 static func trees(count: int) -> String:

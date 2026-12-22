@@ -1,5 +1,5 @@
 extends RefCounted
-## The weather: dry spells broken by rain. Nothing can be built in the rain.
+## The weather: dry spells broken by rain. Building goes slower in the rain.
 
 const B := preload("res://scripts/sim/balance.gd")
 
@@ -26,10 +26,6 @@ func tick(rng: RandomNumberGenerator) -> void:
 ## Whether the sky is warning of rain.
 func rain_coming() -> bool:
 	return not raining and hold == Hold.NONE and ticks_left <= B.RAIN_WARNING
-
-
-func stops_building() -> bool:
-	return raining
 
 
 ## Letting go of the weather starts a fresh spell of whatever it is now.
