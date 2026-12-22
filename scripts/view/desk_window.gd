@@ -33,7 +33,7 @@ const RATIONS := {
 }
 const SABBATH := {
 	true: ["Keep it", "Nobody works on Sundays but the cooks. Everyone goes to the chapel, and is the better for it."],
-	false: ["Work", "A seventh more work gets done. With a chapel standing, people hold it against you."],
+	false: ["Work", "A seventh more work gets done. With a chapel standing, people grumble on Sundays."],
 }
 const BAD_FOOD := {
 	true: ["Keep it", "Something to eat when little else is left. It makes people ill, less so if it is cooked, and soon turns the barrels beside it."],

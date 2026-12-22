@@ -157,7 +157,7 @@ const COMPLAINTS := {
 	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
-	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -8,
+	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]

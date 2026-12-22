@@ -24,6 +24,9 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
+## What is put down when the Sabbath begins, unless they have something in their hands
+## to take where it is going.
+const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM]
 
 
 ## Has someone in a field move along to another part of it every so often.
@@ -54,6 +57,9 @@ static func update(sim: Colony, settler: Settler) -> void:
 		return
 	if not settler.is_working():
 		_act(sim, settler)
+		return
+	if settler.task in LABOR and settler.carrying == B.Good.NONE and _rests_today(sim, settler):
+		give_up(sim, settler)
 		return
 	settler.work_owed += Morale.pace(sim, settler)
 	while settler.work_owed >= 100:
@@ -221,6 +227,14 @@ static func replan(sim: Colony, settler: Settler) -> void:
 
 
 ## Drops the task, and puts down whatever was being carried.
+## Whether someone stops what they are doing because the Sabbath has begun.
+static func _rests_today(sim: Colony, settler: Settler) -> bool:
+	if not sim.keeps_sabbath or not Worship.is_sabbath(sim):
+		return false
+	var site := sim.building_by_id(settler.site)
+	return site != null and Worship.rests_from(sim, site)
+
+
 static func give_up(sim: Colony, settler: Settler) -> void:
 	if settler.carrying != B.Good.NONE:
 		if settler.carrying != B.Good.WATER:  # That just runs away.

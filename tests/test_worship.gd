@@ -66,6 +66,8 @@ func test_worship_keeping_the_sabbath() -> void:
 	check(sim.apply_command({"type": "keep_sabbath", "on": true}) != "", "kept with no chapel")
 	check(not Morale.complaints(sim, sim.settlers[0]).has(B.Complaint.NO_SABBATH), "a grievance with no chapel")
 	var chapel := _with_chapel(sim)
+	check(not Morale.complaints(sim, sim.settlers[0]).has(B.Complaint.NO_SABBATH), "a grievance on a Friday")
+	_run_to(sim, true)
 	check(Morale.complaints(sim, sim.settlers[0]).has(B.Complaint.NO_SABBATH), "no grievance at working through it")
 	var camp := _place(sim, sim.map.landing - Vector2i(20, 0), Defs.LUMBER_CAMP)
 	_staff(sim, camp, 5)

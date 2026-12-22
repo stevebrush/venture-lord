@@ -4,7 +4,8 @@ extends RefCounted
 ## A chapel eases grief, mourning and the misery of sickness for whoever is near it,
 ## and more while the chaplain has no other work and can serve it. Once one stands,
 ## the colony can keep the Sabbath: nobody works on Sundays but the cooks, and
-## everyone gathers at the chapel. Not keeping it, with a chapel there, is a grievance.
+## everyone gathers at the chapel. Not keeping it, with a chapel there, is a grumble on
+## the day.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -71,9 +72,9 @@ static func rests_from(sim: Colony, site: Building) -> bool:
 	return is_rest_day(sim) and site.job() != Defs.Job.COOK
 
 
-## Whether people hold it against the governor that the Sabbath isn't kept.
+## Whether people grumble that today is the Sabbath and they are working through it.
 static func is_slighted(sim: Colony) -> bool:
-	return not sim.keeps_sabbath and not chapels(sim).is_empty()
+	return is_sabbath(sim) and not sim.keeps_sabbath and not chapels(sim).is_empty()
 
 
 static func keep_sabbath(sim: Colony, on: bool) -> String:
