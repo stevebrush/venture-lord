@@ -5,6 +5,7 @@ extends RefCounted
 ## Wherever a function takes a `party`, it is the one that has gone to them, or null for
 ## when they have come to the colony.
 
+const Burial := preload("res://scripts/sim/burial.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -180,6 +181,10 @@ static func update_neighbors(sim: Colony) -> void:
 				invite(sim)
 		Neighbors.Visit.COMING:
 			sim.neighbors.arrive(sim.day())
+			# They see how many have died, and that the colony is weak.
+			if Burial.lying_near(sim, meeting_place(sim).rect().get_center(), B.BODY_SEEN) > 0:
+				sim.neighbors.regard = maxi(0, sim.neighbors.regard - B.BODIES_SEEN)
+				sim.tell({"kind": "saw_dead", "name": sim.neighbors.people()["name"]})
 			if sim.neighbors.regard >= B.REGARD_GIVES:
 				sim.neighbors.gifts = Gifts.choose_offers(sim)
 		Neighbors.Visit.HERE:

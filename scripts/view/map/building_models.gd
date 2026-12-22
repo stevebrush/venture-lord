@@ -19,6 +19,7 @@ const CUT_WOOD := Color(0.62, 0.44, 0.235)
 const CANVAS := Color(0.56, 0.49, 0.37)
 const BAND := Color(0.075, 0.07, 0.065)
 const BELL := Color(0.15, 0.10, 0.04)  ## Bronze.
+const LINEN := Color(0.52, 0.48, 0.40)  ## A shroud.
 const IRON := Color(0.13, 0.13, 0.135)
 const STONE := Color(0.30, 0.285, 0.26)
 const EARTH := Color(0.20, 0.140, 0.080)
@@ -83,6 +84,11 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_fishing_stage(maker, stage, goods)
 		Defs.WELL:
 			_well(maker, thatch, stage)
+		Defs.GRAVEYARD:
+			var earth := Maker.new()
+			_graveyard(maker, earth, size, stage, goods)
+			if not earth.points.is_empty():
+				earth.finish(mesh, _leaf)
 		Defs.FIELD:
 			_field(maker, stage)
 		_:
@@ -109,6 +115,23 @@ func pile(is_timber: bool, is_basket: bool, count: int) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	maker.finish(mesh, wood)
 	return mesh
+
+
+## Someone dead, sewn in a shroud, lying on the ground or carried in someone's arms.
+func shroud(carried: bool) -> ArrayMesh:
+	var maker := Maker.new()
+	shroud_shape(maker, carried)
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, _leaf)
+	return mesh
+
+
+static func shroud_shape(maker: Maker, carried: bool) -> void:
+	var at := Vector3(0, -0.06, 0.24) if carried else Vector3(0, 0.075, 0)
+	# Lying along x, the head at the +x end, tied at the neck and the ankles.
+	var rings := [[-0.29, 0.02, 0.02], [-0.26, 0.055, 0.05], [-0.18, 0.045, 0.04], [-0.1, 0.07, 0.065],
+		[0.1, 0.085, 0.07], [0.17, 0.06, 0.055], [0.2, 0.065, 0.06], [0.27, 0.05, 0.045], [0.3, 0.015, 0.015]]
+	maker.tube(rings, 8, LINEN, Basis(Vector3.BACK, -PI / 2.0), at)
 
 
 ## An axe, or a box of fish hooks, lying where someone left it.
@@ -499,6 +522,32 @@ static func _log(maker: Maker, at: Vector3, long: float, thick: float, turned :=
 	maker.tube([[-long / 2.0, thick, thick], [long / 2.0, thick * 0.92, thick * 0.92]], 8, TIMBER, turn, at)
 	for end: float in [-1.0, 1.0]:
 		maker.tube([[end * long / 2.0 - 0.003, thick * 0.84, thick * 0.84], [end * long / 2.0 + 0.004, thick * 0.84, thick * 0.84]], 8, CUT_WOOD, turn, at)
+
+
+## A low paling round it, with a mound for each grave, in rows. They put no names up.
+func _graveyard(maker: Maker, earth: Maker, size: Vector2, stage: int, graves: int) -> void:
+	if stage == 0:
+		_stakes(maker, size)
+		return
+	var half := size / 2.0 - Vector2(0.08, 0.08)
+	var posts := 9
+	for side: float in [-1.0, 1.0]:
+		for i in posts:
+			var along := lerpf(-1.0, 1.0, float(i) / (posts - 1))
+			maker.box(Vector3(along * half.x, 0.13, side * half.y), Vector3(0.04, 0.26, 0.04), TIMBER)
+			maker.box(Vector3(side * half.x, 0.13, along * half.y), Vector3(0.04, 0.26, 0.04), TIMBER)
+		maker.box(Vector3(0, 0.2, side * half.y), Vector3(half.x * 2.0, 0.03, 0.03), TIMBER_DARK)
+		# A gap in the middle of one side to walk in by.
+		for part: float in [-1.0, 1.0]:
+			maker.box(Vector3(side * half.x, 0.2, part * half.y * 0.62), Vector3(0.03, 0.03, half.y * 0.76), TIMBER_DARK)
+	var cells := Vector2i(size)
+	for grave in mini(graves, cells.x * cells.y * 4):
+		var cell := grave % (cells.x * cells.y)
+		var row := grave / (cells.x * cells.y)
+		var at := Vector3(cell % cells.x - (cells.x - 1) / 2.0, 0.0, cell / cells.x - (cells.y - 1) / 2.0)
+		at += Vector3(-0.2 + (row % 2) * 0.4, 0.0, -0.18 + (row / 2) * 0.36)
+		earth.box(at + Vector3(0, 0.03, 0), Vector3(0.32, 0.06, 0.16), EARTH * 0.8)
+		earth.box(at + Vector3(0, 0.07, 0), Vector3(0.24, 0.03, 0.1), EARTH)
 
 
 func _stakes(maker: Maker, size: Vector2) -> void:

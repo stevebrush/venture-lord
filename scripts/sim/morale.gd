@@ -7,10 +7,11 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 
 
 ## What a chapel nearby makes easier to bear.
-const EASED_AT_CHAPEL: Array[B.Complaint] = [B.Complaint.GRIEF, B.Complaint.DEATHS, B.Complaint.SICK]
+const EASED_AT_CHAPEL: Array[B.Complaint] = [B.Complaint.GRIEF, B.Complaint.DEATHS, B.Complaint.SICK, B.Complaint.UNBURIED]
 
 
 ## Everything someone has to complain about, as a Complaint and the points it costs
@@ -61,6 +62,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	var deaths := sim.deaths_lately.filter(func(when: int) -> bool: return sim.day() - when < B.DEATHS_REMEMBERED).size()
 	if deaths > 1:
 		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
+	if not sim.bodies.is_empty() and settler.site >= 0 and Burial.lying_near(sim, settler.cell(), B.BODY_SEEN) > 0:
+		add.call(B.Complaint.UNBURIED, B.COMPLAINTS[B.Complaint.UNBURIED])
 	if Worship.is_slighted(sim):
 		add.call(B.Complaint.NO_SABBATH, B.COMPLAINTS[B.Complaint.NO_SABBATH])
 	return found

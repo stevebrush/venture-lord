@@ -191,6 +191,8 @@ func _about_text() -> String:
 			return "Bunks for %d men, and little else. When one falls sick, those who sleep beside him may catch it." % def["homes"]
 		Defs.CHAPEL:
 			return "Within %d paces of it, grief, mourning and sickness weigh less on people, and less still while the chaplain is free to serve it. Once it stands, the Sabbath can be kept, from the desk." % int(B.CHAPEL_REACH)
+		Defs.GRAVEYARD:
+			return "Room for %d graves. Its crew fetch the dead and bury them. Until then the dead make those nearby sick, grieve all who see them, and spoil food within %d paces. If the neighbors see them, they will think you weak. It can never be taken down." % [B.GRAVES_IN_YARD, int(B.BODY_FOULS)]
 	return ""
 
 

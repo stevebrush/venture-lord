@@ -138,6 +138,7 @@ func _init() -> void:
 		_add_button(health, sick[0], func() -> void:
 			ordered.emit({"type": "dev_sick", "count": sick[1]})
 		)
+	_add_button(health, "1 dies", func() -> void: ordered.emit({"type": "dev_kill", "count": 1}))
 
 	var time := _row(column, "Skip")
 	for count: int in [1, 10, 30]:

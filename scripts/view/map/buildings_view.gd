@@ -37,6 +37,8 @@ var _noise: Texture2D
 var _piles: Dictionary[Vector3i, MeshInstance3D] = {}
 var _corn: Dictionary[String, ArrayMesh] = {}
 var _bodies: Dictionary[String, ArrayMesh] = {}
+var _dead: Dictionary[int, MeshInstance3D] = {}  ## The bodies lying unburied, by their ids.
+var _shroud: ArrayMesh
 
 
 func setup(land: LandView, models: BuildingModels, noise: Texture2D) -> void:
@@ -56,6 +58,28 @@ func show_state(sim: Colony) -> void:
 		if not there.has(id):
 			drawn[id].root.queue_free()
 			drawn.erase(id)
+
+
+## The dead lying where they fell. Whoever is carrying one is drawn with it.
+func show_dead(sim: Colony) -> void:
+	var lying: Dictionary[int, Vector2i] = {}
+	for body in sim.bodies:
+		var carrier := sim.settler_by_id(body.carrier)
+		if carrier == null or carrier.carrying != B.Good.BODY:
+			lying[body.id] = body.cell
+	for id: int in _dead.keys():
+		if not lying.has(id):
+			_dead[id].queue_free()
+			_dead.erase(id)
+	if _shroud == null:
+		_shroud = _models.shroud(false)
+	for id in lying:
+		if not _dead.has(id):
+			_dead[id] = MeshInstance3D.new()
+			_dead[id].mesh = _shroud
+			_dead[id].rotation.y = absi(hash(id)) % 6 * 0.5
+			add_child(_dead[id])
+		_dead[id].position = _land.place(Vector2(lying[id]))
 
 
 func show_piles(sim: Colony) -> void:
@@ -179,6 +203,8 @@ func _goods(building: Building) -> int:
 			return clampi(ceili(building.food() / 3.0), 0, 4)
 		Defs.FISHING_STAGE:
 			return clampi(ceili(building.food() / 2.0), 0, 6)
+		Defs.GRAVEYARD:
+			return building.graves
 	return 0
 
 

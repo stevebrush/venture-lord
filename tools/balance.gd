@@ -3,6 +3,7 @@ extends SceneTree
 ##
 ##   Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=8 --days=365
 ##
+## It builds a graveyard once someone has died.
 ## Add --james=0 to play the Jamestown scenario, or another number for land like it.
 ## Add --chapel=keep to build a chapel after the first well and keep the Sabbath, or
 ## --chapel=work to build one and work through it, or --chapel=wise to keep it while
@@ -96,6 +97,9 @@ func _govern(sim: Colony) -> void:
 		keeps = _options["bad"] == "keep"
 	if keeps != sim.keeps_bad_food:
 		sim.apply_command({"type": "keep_bad_food", "on": keeps})
+	# The dead are buried, by two people, once anyone has died.
+	if not sim.dead.is_empty() and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD):
+		_build(sim, Defs.GRAVEYARD)
 	if _options.has("chapel"):  # Builds one after the well, and keeps the Sabbath or not.
 		if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WELL) and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.CHAPEL):
 			_build(sim, Defs.CHAPEL)
@@ -118,7 +122,21 @@ func _govern(sim: Colony) -> void:
 				break
 			if Construction.lumber_problem(sim, wanted[0]) != "" and Construction.waits_for(sim, wanted[0]) == Defs.Unlock.NONE:
 				break  # Save up for it.
-	for building in sim.buildings:
+	# Once the dead pile up, two are taken off felling or building to bury them.
+	for yard: Building in sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD and each.done):
+		if sim.bodies.size() >= 3 and sim.workers_at(yard.id).size() < 2 and sim.idle_count() == 0:
+			var spare: Array[int] = []
+			for settler in sim.settlers:
+				var site := sim.building_by_id(settler.site)
+				if spare.size() < 2 and settler.sick == 0 and site != null and (site.kind == Defs.LUMBER_CAMP or not site.done):
+					spare.append(settler.id)
+			if not spare.is_empty():
+				sim.apply_command({"type": "free_people", "people": spare})
+				sim.apply_command({"type": "send_workers", "id": yard.id, "workers": sim.workers_at(yard.id) + spare})
+	# The graveyard first: the dead do harm.
+	var order := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD)
+	order.append_array(sim.buildings.filter(func(each: Building) -> bool: return each.kind != Defs.GRAVEYARD))
+	for building: Building in order:
 		if Crews.needs_people(sim, building):
 			var crew := Crews.suggest_workers(sim, building)
 			if building.crew_varies():

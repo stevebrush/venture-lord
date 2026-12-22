@@ -7,6 +7,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 
 
 static func count_sick(sim: Colony) -> int:
@@ -20,6 +21,7 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 	Tasks.give_up(sim, settler)  # Puts down whatever they had.
 	Tools.drop(sim, settler)
 	sim.settlers.erase(settler)
+	Burial.lay_out(sim, settler)
 	sim.dead.append({"name": settler.name, "day": sim.day(), "of": cause})
 	sim.tell({"kind": "death", "name": settler.name, "of": cause})
 	mourn(sim, settler)
@@ -33,6 +35,8 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home():
 		settler.tainted += B.MARSH_AIR
+	if settler.site >= 0:
+		settler.tainted += B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH))
 	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
 	if settler.sick > 0:
 		settler.sick -= 1

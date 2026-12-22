@@ -247,6 +247,9 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "sick":
 			lines.append("%s has fallen sick, and can't work." % item["name"])
 			bad = true
+		elif item["kind"] == "saw_dead":
+			lines.append("The %s saw your dead lying unburied, and think you the weaker for it." % item["name"])
+			bad = true
 		elif item["kind"] == "going_round":
 			lines.append("%s has caught it from the sick in the %s. It is going round." % [item["name"], item["home"].to_lower()])
 			bad = true
@@ -298,6 +301,8 @@ func _show_news(sim: Colony) -> void:
 			lines.append("%s has died of %s." % [died[cause][0], cause])
 		else:
 			lines.append("%s and %d more have died of %s." % [died[cause][0], died[cause].size() - 1, cause])
+	if not died.is_empty() and not sim.bodies.is_empty():
+		lines.append("The dead lie where they fell until they are buried." if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD) else "The dead lie where they fell. A graveyard can be built now.")
 	_news_text.text = "\n".join(lines)
 	Widgets.tint(_news_text, Widgets.WAX if bad or not died.is_empty() else Widgets.INK)
 	_news_left = NEWS_SECONDS

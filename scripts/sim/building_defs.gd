@@ -12,17 +12,18 @@ const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const BUNKHOUSE := "bunkhouse"
 const CHAPEL := "chapel"
+const GRAVEYARD := "graveyard"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, CHAPEL, WELL, FISHING_STAGE, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, CHAPEL, GRAVEYARD, WELL, FISHING_STAGE, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -30,8 +31,8 @@ enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, explorers finding fish,
-## or having seed corn. LATER is for what has no use in the game yet.
-enum Unlock { NONE, FISH, SEED, LATER }
+## having seed corn, or someone dying. LATER is for what has no use in the game yet.
+enum Unlock { NONE, FISH, SEED, DEATH, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -169,5 +170,23 @@ const DEFS := {
 		"slots": 0,
 		"covered": true,
 		"homes": 0,
+	},
+	# Inside the fort, as the Company wanted, so that the neighbors would not see how
+	# many had died. See burial.gd.
+	GRAVEYARD: {
+		"name": "Graveyard",
+		"size": Vector2i(3, 3),
+		"timber": 5,
+		"work": 2 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"job": Job.BURY,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.DEATH,
+		"open": true,
 	},
 }

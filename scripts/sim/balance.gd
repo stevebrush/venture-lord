@@ -3,7 +3,7 @@ extends RefCounted
 
 ## BAD is food that has gone bad, whatever it was. HOOKS are what one person needs to
 ## fish with.
-enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS }
+enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY }
 enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -150,14 +150,14 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
 	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
-	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5,
+	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -205,6 +205,20 @@ const GLAD := {
 const GLOOM_SICKENS := 50
 const GLOOM_KILLS := 10
 const SPIRITS_GUARD := 3
+
+## The dead. Within BODY_REACH tiles of one lying unburied, people take in BODY_TAINT a day
+## towards falling sick (see SICKENS_AT), for up to MOST_BODIES of them, and within
+## BODY_SEEN they complain of it. Food within BODY_FOULS of one goes off BODY_SPOILS
+## percent as fast.
+const BODY_REACH := 5.0
+const BODY_TAINT := 30
+const MOST_BODIES := 2
+const BODY_SEEN := 14.0
+const BODY_FOULS := 4.0
+const BODY_SPOILS := 200
+const DIG_TICKS := TICKS_PER_DAY / 3  ## For one person to dig a grave.
+const GRAVES_IN_YARD := 36
+const BODIES_SEEN := 4  ## Regard the neighbors lose, on a visit, if the dead lie about.
 const MEAL_ENJOYED := 3 * TICKS_PER_DAY
 const ROOF_IS_NEW := 15  ## Days.
 

@@ -31,6 +31,7 @@ var choosing_seed := false  ## Whether the player is to say how much of a harves
 var emptying := false  ## A storehouse that people are to take everything out of.
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
+var graves := 0  ## Dug in a graveyard.
 
 
 func def() -> Dictionary:
@@ -214,6 +215,7 @@ func to_dict() -> Dictionary:
 		"choosing_seed": choosing_seed,
 		"emptying": emptying,
 		"sweet": sweet,
+		"graves": graves,
 		"crop": crop.to_dict(),
 	}
 
@@ -241,6 +243,7 @@ func from_dict(data: Dictionary) -> void:
 	choosing_seed = data["choosing_seed"]
 	emptying = data["emptying"]
 	sweet = data["sweet"]
+	graves = int(data["graves"])
 	crop.from_dict(data["crop"])
 	stock.clear()
 	for entry: Array in data["stock"]:

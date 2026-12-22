@@ -176,6 +176,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.SEED:
 			return ["no seed corn", "You have no corn to plant."]
+		Defs.Unlock.DEATH:
+			return ["nobody has died", "God be thanked, there is nobody to bury yet."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -209,6 +211,8 @@ static func purpose(kind: String) -> String:
 			return "A roof over %d men, packed close. Sickness goes round in one." % def["homes"]
 		Defs.CHAPEL:
 			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so while the chaplain serves it, and the Sabbath can be kept."
+		Defs.GRAVEYARD:
+			return "Its crew carry the dead here and bury them. Until then the dead spread sickness, grieve all who see them and spoil food nearby."
 	return ""
 
 
@@ -440,6 +444,7 @@ const COMPLAINTS := {
 	B.Complaint.MARSH_AIR: "The air is bad on this marsh",
 	B.Complaint.BAD_FOOD: "This food has gone bad",
 	B.Complaint.NO_SABBATH: "We work even on the Sabbath",
+	B.Complaint.UNBURIED: "The dead lie unburied",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",

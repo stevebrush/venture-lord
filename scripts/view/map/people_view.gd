@@ -37,6 +37,7 @@ const CLOTHES := {
 	Defs.Job.NONE: Color(0.46, 0.265, 0.060), Defs.Job.MOVE: Color(0.46, 0.265, 0.060),
 	Defs.Job.FELL: Color(0.33, 0.062, 0.040), Defs.Job.COOK: Color(0.70, 0.67, 0.60),
 	Defs.Job.FISH: Color(0.060, 0.165, 0.250), Defs.Job.FARM: Color(0.215, 0.110, 0.200),
+	Defs.Job.BURY: Color(0.035, 0.032, 0.03),  # Mourning black.
 }
 const SICK := Color(0.55, 0.55, 0.42)
 const VISITOR_SKIN := Color(0.40, 0.205, 0.110)
@@ -46,7 +47,7 @@ const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-0.62, 0.30), Vector2(0.35
 ## What people do with their hands at each task, and what they hold.
 const WORK := {
 	Settler.Task.CHOP: ["chop", "axe"], Settler.Task.BUILD: ["hammer", "hammer"], Settler.Task.COOK: ["stir", ""],
-	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"],
+	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
 }
 
 ## Each bone, what it hangs from and where it is when standing. Left is +X, and
@@ -487,6 +488,10 @@ func _make_tools() -> void:
 	maker.finish(barrel, _painted())
 	_loads[B.Good.FOOD] = barrel
 	_loads[B.Good.BAD] = barrel
+	var shroud := ArrayMesh.new()
+	BuildingModels.shroud_shape(maker, true)
+	maker.finish(shroud, _painted())
+	_loads[B.Good.BODY] = shroud
 	# A canvas pack, with a rolled blanket on top and straps over the shoulders.
 	const CANVAS := Color(0.36, 0.285, 0.165)
 	const BLANKET := Color(0.27, 0.080, 0.055)

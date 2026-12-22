@@ -109,6 +109,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		forest.refresh(built_on)
 		_mark_trees(sim, camp_id, is_choosing)
 		buildings.show_piles(sim)
+		buildings.show_dead(sim)
 	if not eye.is_turning() and eye.toward().distance_to(_seen_side) > 0.1:
 		_seen_side = eye.toward()
 		_see_past_trees(sim)

@@ -36,6 +36,9 @@ func test_dismantle_each_kind() -> void:
 	for kind: String in Defs.CAN_BUILD:
 		var near := sim.map.landing - Vector2i(9, 0)
 		var building := _finished(sim, kind, near if kind != Defs.FISHING_STAGE else sim.map.landing)
+		if kind == Defs.GRAVEYARD:
+			check_eq(_take_down(sim, building), "The dead lie there.", "taking down a graveyard")
+			continue
 		var cell := building.cell
 		if building.takes_workers():
 			_staff(sim, building, 2)
@@ -182,6 +185,6 @@ func test_dismantle_at_random() -> void:
 		_run(sim, 5)
 		_run(loaded, 5)
 		check(loaded.to_json() == sim.to_json(), "map %d: drifts after loading" % seed_value)
-	check_eq(gone.size(), Defs.CAN_BUILD.size(), "kinds taken down: %s" % gone)
+	check_eq(gone.size(), Defs.CAN_BUILD.size() - 1, "kinds taken down, all but the graveyard: %s" % gone)
 	check(interrupted > 100, "only %d people were in the middle of something" % interrupted)
 	print("taken down ", gone, ", interrupting ", interrupted)

@@ -88,6 +88,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.SEED and sim.has_had_seed:
 		return Defs.Unlock.NONE
+	if unlock == Defs.Unlock.DEATH and not sim.dead.is_empty():
+		return Defs.Unlock.NONE
 	return unlock
 
 
@@ -244,6 +246,8 @@ static func cancel_building(sim: Colony, id: int) -> String:
 static func dismantle_problem(sim: Colony, building: Building) -> String:
 	if building.kind == Defs.LANDING:
 		return "The ships need somewhere to land."
+	if building.kind == Defs.GRAVEYARD:
+		return "The dead lie there."
 	if not building.done:
 		return "It isn't finished. Abandon it instead."
 	if building.kind == Defs.STOREHOUSE and building.slots_taken() > 0:

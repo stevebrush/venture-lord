@@ -14,6 +14,7 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SEATS := 40  ## Places to eat around a kitchen.
@@ -65,7 +66,10 @@ static func count_hungry(sim: Colony) -> int:
 
 ## Fresh food that goes bad here in a day, out of every 10,000 barrels.
 static func spoil_rate(sim: Colony, building: Building) -> int:
-	return place_rate(sim, building) * spread(building) / 100
+	var rate := place_rate(sim, building) * spread(building) / 100
+	if not sim.bodies.is_empty() and Burial.lying_near(sim, building.rect().get_center(), B.BODY_FOULS) > 0:
+		rate = rate * B.BODY_SPOILS / 100
+	return rate
 
 
 ## The same if none of it were bad already: only the place and the weather count.

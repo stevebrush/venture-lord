@@ -40,6 +40,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
 ##   {"type": "dev_morale", "percent": int}  for everyone, for now
 ##   {"type": "dev_sick", "count": int}  this many more, or 0 to make everyone well
+##   {"type": "dev_kill", "count": int}  this many die where they stand
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
@@ -93,6 +94,10 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_sick":
 			return _sick(sim, command["count"])
+		"dev_kill":
+			for i in mini(int(command["count"]), sim.settlers.size()):
+				Health.die(sim, sim.settlers[sim.settlers.size() - 1], "sickness")
+			return ""
 		"dev_fish":
 			for spot in sim.map.fish:
 				sim.map.fish[spot] = B.MOST_FISH * int(command["percent"]) / 100

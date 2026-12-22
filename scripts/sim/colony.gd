@@ -39,6 +39,8 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Body := preload("res://scripts/sim/body.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 ## What a building needs next. A site moves between TIMBER and WORK as loads
@@ -48,7 +50,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 26
+const SAVE_VERSION := 27
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -100,6 +102,9 @@ var ration := B.Ration.FULL
 var keeps_bad_food := true  ## Or it is thrown out every day.
 var keeps_sabbath := false  ## Nobody works on Sundays but the cooks. See worship.gd.
 var rested_on := -100  ## The last day the Sabbath was kept.
+var bodies: Array[Body] = []  ## The dead who lie unburied. See burial.gd.
+var next_body_id := 0
+var buried := 0
 var deaths_lately: Array[int] = []  ## The days of them.
 var last_harvest := -100  ## The day of it.
 var last_safe_return := -100  ## The same, of explorers who lost nobody.
@@ -188,6 +193,7 @@ func tick() -> void:
 		neighbors.new_day(day(), weather.raining)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
+		Burial.tidy(self)
 		if Worship.is_rest_day(self):
 			rested_on = day()
 		Standing.new_day(self)
@@ -436,6 +442,9 @@ func to_dict() -> Dictionary:
 		"keeps_bad_food": keeps_bad_food,
 		"keeps_sabbath": keeps_sabbath,
 		"rested_on": rested_on,
+		"bodies": bodies.map(func(body: Body) -> Dictionary: return body.to_dict()),
+		"next_body_id": next_body_id,
+		"buried": buried,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
 		"has_had_seed": has_had_seed,
@@ -506,6 +515,13 @@ func from_dict(data: Dictionary) -> void:
 	keeps_bad_food = data["keeps_bad_food"]
 	keeps_sabbath = data["keeps_sabbath"]
 	rested_on = data["rested_on"]
+	bodies.clear()
+	for each: Dictionary in data["bodies"]:
+		var body := Body.new()
+		body.from_dict(each)
+		bodies.append(body)
+	next_body_id = int(data["next_body_id"])
+	buried = int(data["buried"])
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
 	has_had_seed = data["has_had_seed"]
