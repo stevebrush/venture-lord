@@ -1,0 +1,147 @@
+extends RefCounted
+## Theft, and the watch house that keeps it down.
+##
+## Someone hungry and unhappy enough may steal a barrel of food: from the landing place
+## sooner than a storehouse, and sooner from a store nobody guards. They go and take it,
+## carry it off somewhere quiet and eat their fill, dressed for the while as a bandit (a
+## joke the design asks for). A watch house's patrolmen guard the stores near it, which
+## puts thieves off, and catch most of those who try. Those caught are whipped, which
+## puts the rest off for a while. Keeping the Sabbath makes all of it rarer.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
+
+
+## The chance, in 10,000, that someone sets out to steal today.
+static func theft_odds(sim: Colony, settler: Settler) -> int:
+	if settler.site < 0 or settler.sick > 0 or settler.morale >= B.STEALS_BELOW or settler.skill == B.Skill.CHAPLAIN:
+		return 0
+	var odds := B.THEFT_ODDS * (B.STEALS_BELOW - settler.morale) / B.STEALS_BELOW
+	if settler.hunger_state() != Settler.Hunger.FED:
+		odds = odds * B.HUNGRY_STEALS / 100
+	if sim.keeps_sabbath and not Worship.chapels(sim).is_empty():
+		odds = odds * B.SABBATH_STEADIES / 100
+	if sim.day() < sim.deterred_until:
+		odds = odds * B.DETERRED / 100
+	return odds
+
+
+## A staffed watch house close enough to a store to guard it, or null.
+static func guard_of(sim: Colony, store: Building) -> Building:
+	for house in sim.buildings:
+		if house.kind != Defs.WATCH_HOUSE or not house.done:
+			continue
+		var on_watch := sim.settlers.any(func(each: Settler) -> bool: return each.site == house.id and each.sick == 0)
+		if on_watch and WorldMap.distance(house.rect().get_center(), store.rect().get_center()) <= B.WATCH_REACH:
+			return house
+	return null
+
+
+## The store a thief would go for: one with food, unguarded if there is one, the landing
+## place sooner than a storehouse, the closest of those.
+static func _store_to_rob(sim: Colony, settler: Settler) -> Building:
+	var best: Building = null
+	var best_score := INF
+	for store in sim.buildings:
+		if not store.is_food_store() or store.food() == 0 or not sim.map.reachable(settler.cell(), Food.seat(sim, settler, store.id)):
+			continue
+		var score := WorldMap.distance(settler.cell(), store.cell)
+		if store.kind == Defs.LANDING:
+			score /= 2.0
+		if guard_of(sim, store) != null:
+			score += 1000.0
+		if score < best_score:
+			best = store
+			best_score = score
+	return best
+
+
+## Once a day for each person: whether they set out to steal.
+static func update(sim: Colony, settler: Settler) -> void:
+	var odds := theft_odds(sim, settler)
+	if odds == 0 or settler.carrying != B.Good.NONE:
+		return
+	var store := _store_to_rob(sim, settler)
+	if store == null:
+		return
+	if guard_of(sim, store) != null:
+		odds = odds * B.GUARDED_ODDS / 100
+	if sim.rng.randi_range(1, 10000) > odds:
+		return
+	settler.clear_task()
+	settler.task = Settler.Task.STEAL
+	settler.to_id = store.id
+	settler.path = sim.map.find_path(settler.cell(), Food.seat(sim, settler, store.id))
+
+
+## Once they get there: caught, or away with a barrel; and once they are somewhere quiet,
+## they eat their fill of it, and leave the rest.
+static func steal(sim: Colony, settler: Settler) -> void:
+	var store := sim.building_by_id(settler.to_id)
+	if settler.carrying == B.Good.FOOD:
+		settler.carrying = B.Good.NONE
+		settler.hunger = 0
+		settler.burned = 0
+		settler.since_meal = 0
+		settler.last_meal = Settler.Meal.COLD
+		settler.clear_task()
+		return
+	if store == null or store.food() == 0:
+		settler.clear_task()
+		return
+	var guard := guard_of(sim, store)
+	if guard != null and sim.rng.randi_range(1, 100) <= B.CAUGHT:
+		settler.clear_task()
+		settler.punished_until = sim.day() + B.PUNISHED_DAYS
+		sim.deterred_until = sim.day() + B.DETERRED_DAYS
+		sim.thieves_caught += 1
+		sim.tell({"kind": "caught", "name": settler.name, "store": store.title()})
+		return
+	store.add(Food.first_food(store), -1)
+	sim.thefts += 1
+	sim.tell({"kind": "theft", "store": store.title()})
+	settler.carrying = B.Good.FOOD
+	settler.load = 1
+	settler.bandit_until = sim.tick_count + B.BANDIT_TICKS
+	settler.path = sim.map.find_path(settler.cell(), _hideout(sim, settler, store))
+
+
+## Somewhere a little way off from the store, out of the way.
+static func _hideout(sim: Colony, settler: Settler, store: Building) -> Vector2i:
+	for attempt in 20:
+		var way := Vector2.from_angle(sim.rng.randf() * TAU) * B.HIDEOUT
+		var cell := store.rect().get_center() + Vector2i(way.round())
+		if sim.map.in_bounds(cell) and sim.map.is_walkable(cell) and sim.map.reachable(settler.cell(), cell):
+			return cell
+	return settler.cell()
+
+
+## Patrolmen walk round the stores their watch house guards, stopping at each a while.
+static func find_patrol_work(sim: Colony, settler: Settler, house: Building) -> bool:
+	var rounds: Array[Building] = []
+	for store in sim.buildings:
+		if store.is_food_store() and WorldMap.distance(house.rect().get_center(), store.rect().get_center()) <= B.WATCH_REACH:
+			rounds.append(store)
+	var at := house if rounds.is_empty() else rounds[sim.rng.randi_range(0, rounds.size() - 1)]
+	var around := at.rect().grow(1)
+	for attempt in 8:
+		var cell := around.position + Vector2i(sim.rng.randi_range(0, around.size.x - 1), sim.rng.randi_range(0, around.size.y - 1))
+		if sim.map.is_walkable(cell) and sim.map.reachable(settler.cell(), cell):
+			settler.task = Settler.Task.PATROL
+			settler.to_id = house.id
+			settler.target = cell
+			settler.path = sim.map.find_path(settler.cell(), cell)
+			return true
+	return false
+
+
+static func patrol(sim: Colony, settler: Settler) -> void:
+	settler.load += 1
+	if settler.load >= B.PATROL_STINT:
+		settler.clear_task()

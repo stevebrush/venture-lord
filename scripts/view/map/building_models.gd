@@ -88,6 +88,13 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_well(maker, thatch, stage)
 		Defs.HUNTING_CAMP:
 			_hunting_camp(maker, thatch, stage, goods)
+		Defs.WATCH_HOUSE:
+			_house(maker, thatch, Vector2(size.x, size.y * 0.7), 0.6, 1.2, BOARDS, stage, true)
+			if stage == STAGES:  # The stocks before it.
+				for x: float in [-0.3, 0.3]:
+					maker.box(Vector3(x, 0.17, size.y / 2.0 - 0.1), Vector3(0.06, 0.34, 0.06), TIMBER_DARK)
+				maker.box(Vector3(0, 0.3, size.y / 2.0 - 0.1), Vector3(0.72, 0.1, 0.05), TIMBER)
+				maker.box(Vector3(0, 0.08, size.y / 2.0 - 0.32), Vector3(0.6, 0.1, 0.16), BOARDS)
 		Defs.GRAVEYARD:
 			var earth := Maker.new()
 			_graveyard(maker, earth, size, stage, goods)

@@ -211,6 +211,8 @@ static func purpose(kind: String) -> String:
 			return "A roof over %d men, packed close. Sickness goes round in one." % def["homes"]
 		Defs.CHAPEL:
 			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so while the chaplain serves it, and the Sabbath can be kept."
+		Defs.WATCH_HOUSE:
+			return "Its watch, with muskets, walk round the stores near it. Fewer try to steal from those, and most who do are caught and whipped."
 		Defs.HUNTING_CAMP:
 			return "Hunters with muskets bring in venison from the woods about it. The deer get fewer, and come back each June."
 		Defs.GRAVEYARD:
@@ -447,6 +449,7 @@ const COMPLAINTS := {
 	B.Complaint.BAD_FOOD: "This food has gone bad",
 	B.Complaint.NO_SABBATH: "We work even on the Sabbath",
 	B.Complaint.UNBURIED: "The dead lie unburied",
+	B.Complaint.WHIPPED: "I was whipped",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",

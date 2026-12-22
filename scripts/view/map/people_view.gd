@@ -39,8 +39,10 @@ const CLOTHES := {
 	Defs.Job.FISH: Color(0.060, 0.165, 0.250), Defs.Job.FARM: Color(0.215, 0.110, 0.200),
 	Defs.Job.BURY: Color(0.035, 0.032, 0.03),  # Mourning black.
 	Defs.Job.HUNT: Color(0.085, 0.12, 0.035),  # Green, for the woods.
+	Defs.Job.PATROL: Color(0.30, 0.035, 0.025),  # A soldier's red.
 }
 const SICK := Color(0.55, 0.55, 0.42)
+const BANDIT := Color(0.02, 0.02, 0.025)  ## Black, as a thief in a story.
 const VISITOR_SKIN := Color(0.40, 0.205, 0.110)
 const DEERSKIN := Color(0.42, 0.275, 0.150)
 const HAIR := Color(0.018, 0.014, 0.012)
@@ -49,7 +51,7 @@ const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-0.62, 0.30), Vector2(0.35
 const WORK := {
 	Settler.Task.CHOP: ["chop", "axe"], Settler.Task.BUILD: ["hammer", "hammer"], Settler.Task.COOK: ["stir", ""],
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
-	Settler.Task.HUNT: ["stand", "musket"],
+	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"],
 }
 
 ## Each bone, what it hangs from and where it is when standing. Left is +X, and
@@ -78,6 +80,7 @@ class Figure:
 	var load: MeshInstance3D
 	var pack: MeshInstance3D  ## On the backs of explorers.
 	var muffler: MeshInstance3D  ## Over the faces of those who bury the dead.
+	var mask: MeshInstance3D  ## Over the eyes of a thief, for a while.
 	var cloth := StandardMaterial3D.new()
 	var before := Vector2.ZERO
 	var good := -1
@@ -98,6 +101,7 @@ var _body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
 var _pack := ArrayMesh.new()
 var _muffler := ArrayMesh.new()
+var _mask := ArrayMesh.new()
 var _visitor_body := ArrayMesh.new()
 var _tools: Dictionary[String, ArrayMesh] = {}
 var _moves := AnimationLibrary.new()
@@ -221,7 +225,9 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	_move(figure, move, rate if speed > 0.0 else 0.0)
 
 	var color: Color = IDLE[settler.id % IDLE.size()]
-	if settler.sick > 0:
+	if sim.tick_count < settler.bandit_until:
+		color = BANDIT
+	elif settler.sick > 0:
 		color = SICK
 	elif site != null:
 		color = CLOTHES[job]
@@ -230,6 +236,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		figure.tools[each].visible = each == tool
 	figure.pack.visible = settler.site < 0
 	figure.muffler.visible = job == Defs.Job.BURY
+	figure.mask.visible = sim.tick_count < settler.bandit_until
 	if figure.good != settler.carrying:
 		figure.good = settler.carrying
 		figure.load.visible = is_loaded
@@ -344,6 +351,8 @@ func _new_figure(id: int, body: ArrayMesh) -> Figure:
 	figure.pack = _hold(skeleton, _pack, "Spine", Vector3.ZERO)
 	figure.muffler = _hold(skeleton, _muffler, "Head", Vector3.ZERO)
 	figure.muffler.visible = false
+	figure.mask = _hold(skeleton, _mask, "Head", Vector3.ZERO)
+	figure.mask.visible = false
 	figure.root.add_child(figure.player)
 	figure.player.add_animation_library("", _moves)
 	add_child(figure.root)
@@ -519,6 +528,9 @@ func _make_tools() -> void:
 	# A linen cloth tied over the nose and mouth.
 	maker.tube([[0.022, 0.061, 0.07, 0, 0.008], [0.05, 0.067, 0.08, 0, 0.01], [0.078, 0.064, 0.074, 0, 0.006]], 11, Color(0.58, 0.55, 0.48))
 	maker.finish(_muffler, _painted())
+	# A bandit's black mask, over the eyes.
+	maker.tube([[0.085, 0.062, 0.071, 0, 0.006], [0.11, 0.063, 0.072, 0, 0.006]], 11, Color(0.01, 0.01, 0.01))
+	maker.finish(_mask, _painted())
 	var bundle := ArrayMesh.new()
 	for i in 3:  # Axes, tied together.
 		maker.box(Vector3((i - 1) * 0.05, -0.10, 0.20), Vector3(0.022, 0.024, 0.46), BuildingModels.CUT_WOOD * 0.7)

@@ -141,7 +141,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Build"))
 	var told := func(kind: String) -> String: return rows[kind]["cost"].text
 	check(_main._hud._stores.text.contains("Lumber 45"), "the top bar says '%s'" % _main._hud._stores.text)
-	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.BUNKHOUSE: "45 lumber", Defs.CHAPEL: "40 lumber", Defs.HUNTING_CAMP: "8 lumber", Defs.WELL: "no lumber"}
+	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.BUNKHOUSE: "45 lumber", Defs.CHAPEL: "40 lumber", Defs.HUNTING_CAMP: "8 lumber", Defs.WATCH_HOUSE: "15 lumber", Defs.WELL: "no lumber"}
 	for kind in rows:
 		check_eq(rows[kind]["button"].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
@@ -1673,7 +1673,10 @@ func _open_ground() -> Vector2i:
 func _pick(kind: String) -> void:
 	if not _main._hud.build.visible:
 		await _click(_button("Build"))
-	await _click(_middle(_main._hud.build.rows[kind]["button"]))
+	var button: Control = _main._hud.build.rows[kind]["button"]
+	_main._hud.build._scroll.ensure_control_visible(button)  # The list scrolls.
+	await _frames(2)
+	await _click(_middle(button))
 
 
 ## Picks a building from the list and puts an outline of it on screen,

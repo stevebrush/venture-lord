@@ -151,14 +151,14 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
 	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
-	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15,
+	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -220,6 +220,25 @@ const BODY_SPOILS := 200
 const DIG_TICKS := TICKS_PER_DAY / 3  ## For one person to dig a grave.
 const GRAVES_IN_YARD := 36
 const BODIES_SEEN := 4  ## Regard the neighbors lose, on a visit, if the dead lie about.
+
+## Theft. Anyone with morale below STEALS_BELOW may set out to steal a barrel of food:
+## each day THEFT_ODDS chances in 10,000 at morale 0, fewer as it rises. Hungry, it is
+## HUNGRY_STEALS percent of that; with the Sabbath kept, SABBATH_STEADIES percent; for
+## DETERRED_DAYS after someone is caught, DETERRED percent; and if every store with food
+## is guarded, GUARDED_ODDS percent. A guarded thief is CAUGHT percent of the time.
+const STEALS_BELOW := 45
+const THEFT_ODDS := 300
+const HUNGRY_STEALS := 200
+const SABBATH_STEADIES := 50
+const DETERRED := 50
+const DETERRED_DAYS := 20
+const GUARDED_ODDS := 30
+const CAUGHT := 80
+const PUNISHED_DAYS := 10  ## That someone who was whipped holds it against you.
+const BANDIT_TICKS := TICKS_PER_DAY / 2  ## Dressed as a bandit, after taking a barrel.
+const HIDEOUT := 7.0  ## Tiles from the store, where they eat it.
+const WATCH_REACH := 18.0  ## Tiles from a watch house to the stores it guards.
+const PATROL_STINT := TICKS_PER_DAY / 4  ## Standing by a store on the rounds.
 const MEAL_ENJOYED := 3 * TICKS_PER_DAY
 const ROOF_IS_NEW := 15  ## Days.
 

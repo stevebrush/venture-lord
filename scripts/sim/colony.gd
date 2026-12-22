@@ -42,6 +42,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Body := preload("res://scripts/sim/body.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Discipline := preload("res://scripts/sim/discipline.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 ## What a building needs next. A site moves between TIMBER and WORK as loads
@@ -51,7 +52,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 29
+const SAVE_VERSION := 30
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -87,6 +88,9 @@ var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
 var deer_taken := 0
+var thefts := 0
+var thieves_caught := 0
+var deterred_until := 0  ## The day until which thieves think twice. See discipline.gd.
 var barrels_cooked := 0
 var barrels_eaten_cold := 0
 var barrels_gone_bad := 0
@@ -223,6 +227,7 @@ func tick() -> void:
 			Health.die(self, settler, "hunger")
 		elif (tick_count + settler.id) % B.TICKS_PER_DAY == 0:
 			Morale.update_morale(self, settler)
+			Discipline.update(self, settler)
 			Health.update_health(self, settler)
 
 
@@ -443,6 +448,9 @@ func to_dict() -> Dictionary:
 		"loads_cut": loads_cut,
 		"barrels_caught": barrels_caught,
 		"deer_taken": deer_taken,
+		"thefts": thefts,
+		"thieves_caught": thieves_caught,
+		"deterred_until": deterred_until,
 		"barrels_cooked": barrels_cooked,
 		"barrels_eaten_cold": barrels_eaten_cold,
 		"barrels_gone_bad": barrels_gone_bad,
@@ -517,6 +525,9 @@ func from_dict(data: Dictionary) -> void:
 	loads_cut = int(data["loads_cut"])
 	barrels_caught = int(data["barrels_caught"])
 	deer_taken = int(data["deer_taken"])
+	thefts = int(data["thefts"])
+	thieves_caught = int(data["thieves_caught"])
+	deterred_until = int(data["deterred_until"])
 	barrels_cooked = int(data["barrels_cooked"])
 	barrels_eaten_cold = int(data["barrels_eaten_cold"])
 	barrels_gone_bad = int(data["barrels_gone_bad"])

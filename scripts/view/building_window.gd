@@ -180,6 +180,8 @@ func _about_text() -> String:
 			return "%d people catch about %s a week, and take it to a storehouse or the landing place. They will empty this spot in time. The fish come back if they are left alone." % [
 				def["workers"], Widgets.barrels(_weekly_catch(def["workers"]))
 			]
+		Defs.WATCH_HOUSE:
+			return "Its watch take muskets and walk round the stores within %d paces. Hungry, unhappy people may steal food, from the landing place most of all. They are far less likely to try where the watch goes, and most who do are caught and whipped, which puts the rest off for a while, though the one whipped holds it against you." % int(B.WATCH_REACH)
 		Defs.HUNTING_CAMP:
 			var near := Hunting.deer_near(_sim, _building) / B.DEER
 			return "Its hunters each take a musket into the woods within %d paces, where the deer are thickest, and bring in a barrel of venison for each deer. It keeps no better than anything else in the open. There are %s about here now; the more there are, the sooner they get one. They come back each June, and keep away from buildings." % [

@@ -5,6 +5,7 @@ extends SceneTree
 ##
 ## It builds a graveyard once someone has died.
 ## Add --james=0 to play the Jamestown scenario, or another number for land like it.
+## Add --watch=yes to build a watch house after the first well.
 ## Add --chapel=keep to build a chapel after the first well and keep the Sabbath, or
 ## --chapel=work to build one and work through it, or --chapel=wise to keep it while
 ## there is plenty of food.
@@ -82,9 +83,10 @@ func _play(seed_value: int, days: int) -> void:
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
-	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer" % [
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d stolen, %d caught" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
 		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken,
+		sim.thefts, sim.thieves_caught,
 	])
 
 
@@ -101,6 +103,9 @@ func _govern(sim: Colony) -> void:
 	# The dead are buried, by two people, once anyone has died.
 	if not sim.dead.is_empty() and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD):
 		_build(sim, Defs.GRAVEYARD)
+	if _options.get("watch", "") == "yes" and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
+		if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WELL):
+			_build(sim, Defs.WATCH_HOUSE)
 	if _options.has("chapel"):  # Builds one after the well, and keeps the Sabbath or not.
 		if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WELL) and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.CHAPEL):
 			_build(sim, Defs.CHAPEL)

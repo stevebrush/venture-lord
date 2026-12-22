@@ -14,17 +14,18 @@ const BUNKHOUSE := "bunkhouse"
 const CHAPEL := "chapel"
 const GRAVEYARD := "graveyard"
 const HUNTING_CAMP := "hunting_camp"
+const WATCH_HOUSE := "watch_house"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, CHAPEL, GRAVEYARD, WELL, FISHING_STAGE, HUNTING_CAMP, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, FISHING_STAGE, HUNTING_CAMP, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -203,6 +204,21 @@ const DEFS := {
 		"keeps": [B.Good.FOOD],
 		"slots": 6,
 		"covered": false,
+		"homes": 0,
+	},
+	# A small house for the watch, with the stocks before it. See discipline.gd.
+	WATCH_HOUSE: {
+		"name": "Watch house",
+		"size": Vector2i(2, 2),
+		"timber": 15,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 3,
+		"job": Job.PATROL,
+		"tool": B.Good.MUSKET,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
 		"homes": 0,
 	},
 }

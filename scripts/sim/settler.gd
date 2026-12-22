@@ -5,7 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, CAMP, BURY, HUNT }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, CAMP, BURY, HUNT, STEAL, PATROL }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD }
 
@@ -45,6 +45,8 @@ var moved_in := 0  ## The day they did.
 var morale := 100
 var spirits := 0  ## Good spirits on top of that. See Balance.GLAD.
 var refuses := false  ## Morale is so low that they won't work.
+var bandit_until := 0  ## The tick until which they look like a bandit, having stolen.
+var punished_until := 0  ## The day until which they hold their whipping against you.
 var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
 var ate := 0  ## How bad the food was, the same way.
@@ -116,7 +118,7 @@ func is_working() -> bool:
 
 ## True when at work, or on the way to it.
 func has_work() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT]
+	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.
@@ -207,6 +209,8 @@ func to_dict() -> Dictionary:
 		"morale": morale,
 		"spirits": spirits,
 		"refuses": refuses,
+		"bandit_until": bandit_until,
+		"punished_until": punished_until,
 		"last_meal": last_meal,
 		"drank": drank,
 		"ate": ate,
@@ -253,6 +257,8 @@ func from_dict(data: Dictionary) -> void:
 	morale = int(data["morale"])
 	spirits = int(data["spirits"])
 	refuses = data["refuses"]
+	bandit_until = int(data["bandit_until"])
+	punished_until = int(data["punished_until"])
 	last_meal = int(data["last_meal"]) as Meal
 	drank = int(data["drank"])
 	ate = int(data["ate"])

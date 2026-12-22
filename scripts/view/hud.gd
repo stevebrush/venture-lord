@@ -247,6 +247,11 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "sick":
 			lines.append("%s has fallen sick, and can't work." % item["name"])
 			bad = true
+		elif item["kind"] == "theft":
+			lines.append("A barrel of food has gone from the %s. Nobody saw who took it." % item["store"].to_lower())
+			bad = true
+		elif item["kind"] == "caught":
+			lines.append("The watch caught %s stealing from the %s, and he has been whipped." % [item["name"], item["store"].to_lower()])
 		elif item["kind"] == "fished_out":
 			lines.append("The fish at the %s are gone, and its people are idle. They will come back in time." % item["name"].to_lower())
 			bad = true

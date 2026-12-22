@@ -103,7 +103,7 @@ func _one_of_everything(sim: Colony) -> void:
 	sim.apply_command({"type": "dev_needs", "on": false})
 	sim.apply_command({"type": "dev_axes", "count": 20})
 	Newcomers.bring_settlers(sim, 60)
-	for kind: String in [Defs.STOREHOUSE, Defs.COOK_FIRE, Defs.LUMBER_CAMP, Defs.WELL, Defs.BUNKHOUSE, Defs.CHAPEL, Defs.GRAVEYARD, Defs.HUNTING_CAMP, Defs.FIELD, Defs.FISHING_STAGE]:
+	for kind: String in [Defs.STOREHOUSE, Defs.COOK_FIRE, Defs.LUMBER_CAMP, Defs.WELL, Defs.BUNKHOUSE, Defs.CHAPEL, Defs.GRAVEYARD, Defs.HUNTING_CAMP, Defs.WATCH_HOUSE, Defs.FIELD, Defs.FISHING_STAGE]:
 		_place(sim, kind)
 		sim.apply_command({"type": "dev_finish", "id": 0})
 	for kind: String in [Defs.BUNKHOUSE, Defs.STOREHOUSE, Defs.LUMBER_CAMP]:
