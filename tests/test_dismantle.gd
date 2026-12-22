@@ -161,7 +161,7 @@ func test_dismantle_at_random() -> void:
 				sim.apply_command({"type": "dev_finish", "id": 0})
 			elif roll < 0.75:
 				var building: Building = sim.buildings[dice.randi_range(0, sim.buildings.size() - 1)]
-				if building.kind in [Defs.STOREHOUSE, Defs.OUTPOST] and building.done:
+				if building.kind == Defs.STOREHOUSE and building.done:
 					sim.apply_command({"type": "empty_store", "id": building.id, "on": dice.randf() < 0.8})
 					_staff(sim, building, dice.randi_range(1, 10))
 				var busy := sim.settlers.filter(func(each: Settler) -> bool:
@@ -177,7 +177,6 @@ func test_dismantle_at_random() -> void:
 			for settler in sim.settlers:
 				check(sim.map.is_walkable(settler.cell()), "map %d: %s is stuck in something" % [seed_value, settler.name])
 				check(settler.site <= 0 or sim.building_by_id(settler.site) != null, "map %d: works nowhere" % seed_value)
-				check(settler.post == 0 or sim.building_by_id(settler.post) != null, "map %d: belongs nowhere" % seed_value)
 				check(settler.home == 0 or sim.building_by_id(settler.home) != null, "map %d: lives nowhere" % seed_value)
 				if settler.is_busy() and settler.task != Settler.Task.CHOP and settler.to_id != Settler.TO_HAND:
 					check(sim.building_by_id(settler.to_id) != null, "map %d: going to what isn't there" % seed_value)

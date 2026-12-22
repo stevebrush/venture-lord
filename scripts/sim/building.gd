@@ -32,8 +32,7 @@ var emptying := false  ## A storehouse that people are to take everything out of
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 var graves := 0  ## Dug in a graveyard.
-var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now, or an outpost with no food.
-var scouted := 0  ## How far round an outpost its people have looked.
+var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
 
 
 func def() -> Dictionary:
@@ -157,9 +156,9 @@ func is_boggy_home() -> bool:
 	return boggy and int(def()["homes"]) > 0
 
 
-## Whether this is a storehouse on ground where food goes off sooner.
+## Whether this is a storehouse or an outpost on ground where food goes off sooner.
 func is_damp_store() -> bool:
-	return kind == Defs.STOREHOUSE and damp > 0
+	return kind in [Defs.STOREHOUSE, Defs.OUTPOST] and damp > 0
 
 
 func add(good: int, count: int) -> void:
@@ -222,7 +221,6 @@ func to_dict() -> Dictionary:
 		"sweet": sweet,
 		"graves": graves,
 		"spent": spent,
-		"scouted": scouted,
 		"crop": crop.to_dict(),
 	}
 
@@ -252,7 +250,6 @@ func from_dict(data: Dictionary) -> void:
 	sweet = data["sweet"]
 	graves = int(data["graves"])
 	spent = data["spent"]
-	scouted = int(data["scouted"])
 	crop.from_dict(data["crop"])
 	stock.clear()
 	for entry: Array in data["stock"]:

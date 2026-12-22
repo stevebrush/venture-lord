@@ -50,8 +50,6 @@ static func _store_to_rob(sim: Colony, settler: Settler) -> Building:
 	var best: Building = null
 	var best_score := INF
 	for store in sim.buildings:
-		if store.kind == Defs.OUTPOST and store.id != settler.post:
-			continue
 		if not store.is_food_store() or store.food() == 0 or not sim.map.reachable(settler.cell(), Food.seat(sim, settler, store.id)):
 			continue
 		var score := WorldMap.distance(settler.cell(), store.cell)

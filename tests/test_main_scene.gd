@@ -122,7 +122,7 @@ func test_going_in_the_shallop() -> void:
 	await _frames(2)
 
 
-## An outpost: placed like anything else, and its people called home again.
+## An outpost: placed like anything else, and emptied into a storehouse.
 func test_an_outpost() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -143,15 +143,12 @@ func test_an_outpost() -> void:
 	await _click(_on_screen(spot + Vector2i(1, 1)))
 	var post: Building = sim.buildings.back()
 	check_eq([post.kind, post.cell], [Defs.OUTPOST, spot], "what was started")
-	check_eq(_count("food"), B.START_FOOD - B.OUTPOST_FOOD, "food in the top bar")
-	check(_main._hud._counts["food"].get_parent().tooltip_text.contains("24 barrels more at outposts"), "of the food it says '%s'" % _main._hud._counts["food"].get_parent().tooltip_text)
+	check_eq(_count("food"), B.START_FOOD, "food in the top bar")
 	sim.apply_command({"type": "dev_finish", "id": post.id})
 	_main.open_building(post.id)
 	await _frames(2)
-	var row: Dictionary = _main._hud.window._rows._rows[0]
-	check(row["text"].text.contains("12 of 12, 12 of them idle"), "of its people it says '%s'" % row["text"].text)
 	check(root.get_visible_rect().encloses(_main._hud.window.get_global_rect()), "its window runs off the screen")
-	# What is there can go to a storehouse, but for what they live on.
+	# What is there can go to a storehouse.
 	check(not _shows_button("Move to storehouse"), "it can be moved with no storehouse to go to")
 	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 100})
 	sim.apply_command({"type": "dev_reveal"})
@@ -165,15 +162,12 @@ func test_an_outpost() -> void:
 	check_eq(sim.buildings.back().kind, Defs.STOREHOUSE, "what was built beside it")
 	sim.apply_command({"type": "dev_finish", "id": sim.buildings.back().id})
 	await _frames(2)
-	check(not _shows_button("Move everything out"), "it can be shut while people live there")
+	check(not _shows_button("Move everything out"), "it has two buttons for the same thing")
 	await _click(_button("Move to storehouse"))
 	await _frames(2)
 	await _click(_main._hud.window._roster._use.get_global_rect().get_center())
 	check(sim.workers_at(post.id).size() > 0, "nobody was sent to move it")
 	check(not post.emptying, "it is out of use")
-	await _click(_button("Call them home"))
-	check(row["text"].text.contains("Nobody"), "after calling them home it says '%s'" % row["text"].text)
-	check(not _shows_button("Call them home"), "they can be called home twice")
 	_main.queue_free()
 	await _frames(2)
 

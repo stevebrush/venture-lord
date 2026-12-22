@@ -1,9 +1,7 @@
 extends RefCounted
-## Who lives in which bunkhouse. The people of an outpost sleep there.
+## Who lives in which bunkhouse.
 
 const Colony := preload("res://scripts/sim/colony.gd")
-const Defs := preload("res://scripts/sim/building_defs.gd")
-const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
 
@@ -21,15 +19,11 @@ static func homes(sim: Colony) -> int:
 static func house_people(sim: Colony) -> void:
 	var room: Dictionary[int, int] = {}
 	for building in sim.buildings:
-		if building.done and int(building.def()["homes"]) > 0 and building.kind != Defs.OUTPOST:
+		if building.done and int(building.def()["homes"]) > 0:
 			room[building.id] = building.def()["homes"]
 	var without: Array[Settler] = []
 	for settler in sim.settlers:
-		var post := Outposts.of(sim, settler)
-		if post != null and post.done:
-			if settler.home != post.id:
-				_move_in(sim, settler, post.id)
-		elif room.has(settler.home):
+		if room.has(settler.home):
 			room[settler.home] -= 1
 		else:
 			settler.home = 0

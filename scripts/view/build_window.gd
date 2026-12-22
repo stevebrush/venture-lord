@@ -153,7 +153,7 @@ func _rows_for(plan: Building) -> Array[Dictionary]:
 	if plan.is_field():
 		rows.append(_row("Seed corn", B.SEED_PER_FIELD, maxi(0, Farming.seed_to_spare(_sim)), "to spare"))
 	if chosen == Defs.OUTPOST:
-		rows.append(_row("Food", B.OUTPOST_FOOD, Outposts.food_at_home(_sim), "barrels in store"))
+		rows.append(_row("Food", B.OUTPOST_FOOD, Outposts.food_in_store(_sim), "barrels in store"))
 	var fewest := plan.workers_fewest()
 	rows.append(_row("People", plan.workers_full(), _sim.idle_count(), "idle", fewest))
 	var tool := Tools.needed_at(plan)

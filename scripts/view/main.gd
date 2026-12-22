@@ -33,7 +33,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## How far each kind of building reaches, for the ring drawn round it.
-const REACHES := {Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES.y}
+const REACHES := {Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES}
 
 const WATCH_SHIP := 1.6  ## Seconds the camera rests on the ship, at the start, before going ashore.
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
@@ -749,10 +749,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var damp := Construction.plan_building(sim, _kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
 		if _kind == Defs.OUTPOST:
-			if _spot_color == Outline.POOR:
-				return "Marsh: whoever lives here will fall sick more often"
-			var water := Water.water_near(sim, Construction.plan_building(sim, _kind, _footprint(cell).position))
-			return "They would get to know all inside the ring. The water here is %s" % Widgets.WATERS[water]
+			var marsh := ". Marsh nearby, though, and food will spoil faster" if _spot_color == Outline.POOR else ""
+			return "You would see all inside the ring" + marsh
 		if _kind == Defs.BUNKHOUSE:
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:

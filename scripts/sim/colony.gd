@@ -28,7 +28,6 @@ const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
-const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
@@ -55,7 +54,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 40
+const SAVE_VERSION := 41
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -133,8 +132,7 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "set_upon", an exploring party on its way to its "goal", with how many were "lost"
 ##   "told" by the neighbors of places, with how many "fields" and "springs"
 ##   "food_bad", once a few barrels are, with where it is "at"
-##   "outpost", finished, "outpost_done" looking round, "outpost_hungry" when its food has
-##       run out, all with its "name", and "outpost_fish" with a "count" of spots found
+##   "outpost", finished, with its "name" and how many "fish" spots were seen from it
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "food" and "seed"
 ##   "unlocked", more to build, and "by" what (Defs.Unlock)
@@ -219,7 +217,6 @@ func tick() -> void:
 		map.breed_fish(B.WEIR_BREEDS if Gifts.knows(self, Gifts.Gift.WEIRS) else 100)
 		neighbors.new_day(day(), weather.raining)
 		Farming.new_farm_day(self)
-		Outposts.new_day(self)
 		Housing.house_people(self)
 		Burial.tidy(self)
 		Hunting.new_day(self)
@@ -344,13 +341,13 @@ func building_at(cell: Vector2i) -> Building:
 
 
 ## Barrels of everything that can be eaten and hasn't gone bad, in store or being carried.
-## What is at an outpost is for the people there, and doesn't count.
+## What an outpost's builders have with them counts too.
 func total_food() -> int:
 	var total := 0
 	for good in B.FRESH:
 		total += total_carried(good)
 		for building in buildings:
-			if building.keeps(good) and building.kind != Defs.OUTPOST:
+			if building.keeps(good) or building.kind == Defs.OUTPOST:
 				total += building.amount(good)
 	return total
 
@@ -375,7 +372,6 @@ func is_lost() -> bool:
 ##   {"type": "empty_store", "id": int, "on": bool}  stops using a storehouse, so that
 ##       people sent there carry everything out of it, or takes it back into use
 ##   {"type": "dismantle", "id": int}  one that is finished
-##   {"type": "call_home", "id": int}  the people of an outpost
 ##   {"type": "send_workers", "id": int, "workers": Array[int]}  everyone there,
 ##       out of those who are there already and the idle
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
@@ -407,8 +403,6 @@ func apply_command(command: Dictionary) -> String:
 			return Hauling.empty_store(self, command["id"], command["on"])
 		"dismantle":
 			return Construction.dismantle(self, command["id"])
-		"call_home":
-			return Outposts.call_home(self, command["id"])
 		"send_workers":
 			return Crews.send_workers(self, command["id"], command["workers"])
 		"free_people":

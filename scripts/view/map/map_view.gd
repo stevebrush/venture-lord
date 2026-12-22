@@ -258,7 +258,7 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("people %d" % building.id, Signs.Kind.NEEDS_PEOPLE, eye, over)
 		elif Woodcutting.needs_trees(sim, building):
 			signs.hang("trees %d" % building.id, Signs.Kind.NEEDS_TREES, eye, over)
-		elif building.done and building.spent and building.kind != Defs.OUTPOST:
+		elif building.done and building.spent:
 			var is_camp := building.kind == Defs.HUNTING_CAMP
 			signs.hang("resting %d" % building.id, Signs.Kind.DEER_RESTING if is_camp else Signs.Kind.FISH_RESTING, eye, over)
 		elif building.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):

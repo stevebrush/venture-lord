@@ -465,15 +465,15 @@ const COST_DRAG := 4.0  ## Over a ford, for the open water's 1.
 const COST_CLOSE := 1.0  ## Added, when choosing a way, for water right beside the land.
 
 ## Outposts. Each goes at least OUTPOST_APART cells from the landing place and from any
-## other, with this much food. Its people see the first of OUTPOST_SEES once it is up,
-## OUTPOST_SCOUTS more each day, and the second in the end. Work within OUTPOST_REACH is
-## for them.
+## other, with this much food. OUTPOST_SEES cells round it are known once it is up, and
+## what is caught or grown within OUTPOST_REACH is brought to it.
 const OUTPOST_APART := 18
 const OUTPOST_FOOD := 24
-const OUTPOST_SEES := Vector2i(10, 24)
-const OUTPOST_SCOUTS := 2
+const OUTPOST_SEES := 24
 const OUTPOST_REACH := 15
-const OUTPOST_KEEPS := 1  ## Barrels for each person there that stay when the rest is moved out.
+
+## People would sooner eat cold food this close to them than walk farther to a cook fire.
+const EATS_WITHIN := 15.0
 
 ## The food they landed with keeps this many days before any of it goes bad: about as long
 ## as a storehouse takes to build.

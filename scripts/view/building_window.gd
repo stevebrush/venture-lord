@@ -32,7 +32,6 @@ const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
-const Outposts := preload("res://scripts/sim/outposts.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains"}
 const WIDTH := 440.0
@@ -250,8 +249,6 @@ func _site_rows() -> Array[Dictionary]:
 func _finished_rows() -> Array[Dictionary]:
 	var def := _building.def()
 	var rows: Array[Dictionary] = []
-	if _building.kind == Defs.OUTPOST:
-		rows.append_array(_outpost_rows())
 	if _building.emptying:
 		rows.append(_emptying_row())
 	elif _building.job() == Defs.Job.MOVE:
@@ -305,34 +302,10 @@ func _finished_rows() -> Array[Dictionary]:
 					]})
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
-	if int(def["homes"]) > 0 and _building.kind != Defs.OUTPOST:
+	if int(def["homes"]) > 0:
 		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
 		if _building.boggy:
 			rows.append({"heading": "Ground", "text": "Marsh, which makes them sick more often"})
-	return rows
-
-
-## Who lives at an outpost, how long their food will last, and what they have seen.
-func _outpost_rows() -> Array[Dictionary]:
-	var id := _building.id
-	var living := Outposts.members(_sim, id)
-	var idle := living.filter(func(each: Object) -> bool: return each.is_idle()).size()
-	var row := {"heading": "People", "text": "Nobody. Send some to work near here,\nand they will live here"}
-	if not living.is_empty():
-		row["text"] = "%d of %d, %d of them idle" % [living.size(), _building.def()["homes"], idle]
-		row["button"] = "Call them home"
-		row["action"] = func() -> void: ordered.emit({"type": "call_home", "id": id})
-	var rows: Array[Dictionary] = [row]
-	if not living.is_empty():
-		var lasts := "About %s, if none is brought in" % Widgets.days(int(Outposts.days_left(_sim, _building)))
-		if Outposts.is_out_of_food(_building):
-			lasts = "None here. They live on the storehouse nearby"
-		rows.append({"heading": "Food for", "text": lasts})
-	var water := Water.water_near(_sim, _building)
-	var advice := "" if water == B.Water.SWEET else ". A well close by would help"
-	rows.append({"heading": "Water", "text": Widgets.sentence(Widgets.WATERS[water]) + advice})
-	var left := ceili((B.OUTPOST_SEES.y - _building.scouted) / float(B.OUTPOST_SCOUTS))
-	rows.append({"heading": "Country", "text": "They know it all round here" if left <= 0 else "%s more to look round it" % Widgets.days(left)})
 	return rows
 
 
@@ -348,7 +321,7 @@ func _slots_row() -> Dictionary:
 	var waiting := _sim.buildings[0].fresh()
 	if waiting > 0 and not _building.emptying and _building.kind != Defs.OUTPOST:
 		row["text"] += "\n%s more at the landing place" % Widgets.barrels(waiting)
-	if taken > 0 and not _building.emptying and not Outposts.is_lived_in(_sim, _building):
+	if taken > 0 and not _building.emptying and _building.kind != Defs.OUTPOST:
 		row["button"] = "Move everything out"
 		row["action"] = _start_emptying
 	return row
@@ -456,22 +429,18 @@ func _start_emptying() -> void:
 	_open_workers()
 
 
-## The landing place: what could be moved, and the people to do it.
+## The landing place, or an outpost: what could be moved, and the people to do it.
 func _moving_row() -> Dictionary:
 	if not _sim.workers_at(_building.id).is_empty():
 		return _workers_row()
 	var count := Hauling.to_move(_sim, _building)
-	var kept := mini(_building.fresh(), Outposts.kept(_sim, _building))
-	var staying := "\n%s stay for its people" % Widgets.barrels(kept) if kept > 0 else ""
 	if count != Vector2i.ZERO:
 		return {
-			"heading": "To move", "text": "%s to a storehouse%s" % [Widgets.goods(count), staying],
+			"heading": "To move", "text": "%s to a storehouse" % Widgets.goods(count),
 			"button": "Move to storehouse", "action": _open_workers,
 		}
 	var why := "Nothing"
-	if kept > 0 and Outposts.fresh_to_spare(_sim, _building) == 0:
-		why = "Nothing. What is here is for its people"
-	elif _building.slots_taken() > 0:
+	if _building.slots_taken() > 0:
 		why = "These will keep better in a storehouse" if _building.kind == Defs.LANDING else "There is no storehouse to take it to"
 		for other in _sim.buildings:
 			if other.kind == Defs.STOREHOUSE and other.done:

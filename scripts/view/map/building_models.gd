@@ -30,7 +30,6 @@ const BASKET := Color(0.45, 0.315, 0.16)
 const CORN := Color(0.66, 0.42, 0.06)
 const WATER := Color(0.05, 0.10, 0.12)
 const OUTPOST_HUT := -0.5  ## How far to the side of an outpost its hut is.
-const OUTPOST_FIRE := Vector3(0.95, 0, 0.1)
 const STAGES := 5  ## How many steps of building there are to see.
 const HILLS: Array[Vector2] = [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)]
 
@@ -270,25 +269,20 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 		barrel(maker, Vector3(-0.72, 0, -0.62 + i * 0.32))
 
 
-## A hut for a dozen, with the fire they cook on beside it, their barrels against the
-## wall, and the flag up so that it can be found.
+## A hut for the stores, with barrels against the wall, two tents beside it for whoever
+## stops there, and the flag up so that it can be found.
 func _outpost(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 	if stage == 0:
 		_stakes(maker, Vector2(3, 2))
 		return
 	_house(maker, thatch, Vector2(2.0, 1.75), 0.56, 1.16, BOARDS, stage, true)
-	for part: Maker in [maker, thatch]:  # Over to one side, to leave room for the fire.
+	for part: Maker in [maker, thatch]:  # Over to one side, to leave room for the tents.
 		for i in part.points.size():
 			part.points[i] += Vector3(OUTPOST_HUT, 0, 0)
 	if stage < STAGES:
 		return
-	for i in 8:
-		var angle := TAU * i / 8.0
-		maker.box(OUTPOST_FIRE + Vector3(cos(angle) * 0.24, 0.04, sin(angle) * 0.24), Vector3(0.12, 0.09, 0.12), STONE * (0.85 + i % 4 * 0.1), Basis(Vector3.UP, angle))
-	for i in 3:
-		var angle := TAU * i / 3.0 + 0.5
-		_beam(maker, OUTPOST_FIRE + Vector3(cos(angle) * 0.3, 0, sin(angle) * 0.3), OUTPOST_FIRE + Vector3(0, 0.66, 0), 0.026, TIMBER)
-	_log(maker, OUTPOST_FIRE + Vector3(-0.05, 0.07, 0.5), 0.7, 0.07)  # To sit on.
+	_tent(maker, Vector3(0.98, 0, -0.45), 0.2)
+	_tent(maker, Vector3(1.0, 0, 0.5), -0.15)
 	for i in mini(goods, 5):
 		barrel(maker, Vector3(-1.05 + i * 0.29, 0, 0.82))
 	const POLE := Vector3(0.28, 0, -0.78)
@@ -296,6 +290,29 @@ func _outpost(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.5, 0.32, 0.012), Color(0.72, 0.69, 0.62))
 	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.5, 0.065, 0.02), Color(0.45, 0.03, 0.02))
 	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.065, 0.32, 0.02), Color(0.45, 0.03, 0.02))
+
+
+## Canvas over a pole on two sticks, open at the front.
+func _tent(maker: Maker, at: Vector3, turn: float) -> void:
+	const HALF := Vector3(0.36, 0.56, 0.3)  # Length, height and width.
+	var basis := Basis(Vector3.UP, turn)
+	var put := func(point: Vector3) -> Vector3: return at + basis * point
+	for side: float in [-1.0, 1.0]:
+		var corners := [
+			Vector3(-HALF.x, HALF.y, 0), Vector3(HALF.x, HALF.y, 0),
+			Vector3(HALF.x + 0.04, 0, side * HALF.z), Vector3(-HALF.x, 0, side * HALF.z),
+		]
+		var uv := corners.map(func(point: Vector3) -> Vector2: return Vector2(point.y * 0.15, point.x * 0.9))
+		var out: Vector3 = basis * Vector3(0, HALF.z, side * HALF.y).normalized()
+		maker.quad(corners.map(put), out, CANVAS, uv)
+		maker.quad(corners.map(put), -out, CANVAS * 0.45, uv)
+	var back := [Vector3(-HALF.x, HALF.y, 0), Vector3(-HALF.x, HALF.y, 0), Vector3(-HALF.x, 0, HALF.z), Vector3(-HALF.x, 0, -HALF.z)]
+	for face: float in [-1.0, 1.0]:
+		var corner := back.map(put)
+		for i: int in ([0, 2, 3] if face < 0.0 else [0, 3, 2]):
+			maker.corner(corner[i], basis * Vector3(face, 0, 0), CANVAS * (0.85 if face < 0.0 else 0.4))
+	_beam(maker, put.call(Vector3(-HALF.x - 0.03, HALF.y, 0)), put.call(Vector3(HALF.x + 0.09, HALF.y, 0)), 0.016, TIMBER_DARK)
+	_beam(maker, put.call(Vector3(HALF.x + 0.04, 0, 0)), put.call(Vector3(HALF.x + 0.04, HALF.y + 0.05, 0)), 0.018, TIMBER_DARK)
 
 
 ## A small lock-up with a barred window, a lookout on posts beside it for the sentry,

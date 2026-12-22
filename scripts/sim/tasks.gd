@@ -17,7 +17,6 @@ const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
-const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -273,12 +272,9 @@ static func give_up(sim: Colony, settler: Settler) -> void:
 
 
 ## Where someone idle passes the time: around a storehouse, with as many people at
-## each, or at the landing place until there is one, or their own outpost. On the Sabbath it is the chapel,
+## each, or at the landing place until there is one. On the Sabbath it is the chapel,
 ## and the chaplain is always there when he has nothing else to do.
 static func _gathering_place(sim: Colony, settler: Settler) -> Vector2i:
-	var post := Outposts.of(sim, settler)
-	if post != null:
-		return post.rect().get_center()
 	var chapel := Worship.gathers_at(sim, settler)
 	if chapel != Colony.NOWHERE:
 		return chapel

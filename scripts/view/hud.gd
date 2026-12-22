@@ -48,7 +48,6 @@ const Food := preload("res://scripts/sim/food.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
-const Outposts := preload("res://scripts/sim/outposts.gd")
 
 const SPEEDS := {0: "Pause", 1: "1×", 3: "3×", 8: "8×"}
 const SPEED_KEYS := {0: "Stop the clock, or start it again (~ or Space)", 1: "Normal speed (1)", 3: "Faster (2)", 8: "Fastest (3)"}
@@ -206,9 +205,8 @@ func _show_counts(sim: Colony) -> void:
 	var left := int(Food.days_of_food(sim))
 	var bad := sim.total_stored(B.Good.BAD)
 	_count("lumber", maxi(0, Construction.lumber_to_spare(sim)), "Lumber to spare, in loads", false)
-	var out := Outposts.food_out(sim)
-	_count("food", sim.total_food(), "Barrels of food, enough for about %s%s%s" % [
-		Widgets.days(left), "" if out == 0 else "\n%s more at outposts, for the people there" % Widgets.barrels(out), "" if bad == 0 else "\nAnother %s gone bad" % ("1 has" if bad == 1 else "%d have" % bad)
+	_count("food", sim.total_food(), "Barrels of food, enough for about %s%s" % [
+		Widgets.days(left), "" if bad == 0 else "\nAnother %s gone bad" % ("1 has" if bad == 1 else "%d have" % bad)
 	], left < B.WARN_FOOD)
 	_count("idle", sim.idle_count(), "People with no work", false)
 
@@ -332,14 +330,10 @@ func _show_news(sim: Colony) -> void:
 			lines.append("%s and the others will not be coming for a while." % item["name"])
 			bad = true
 		elif item["kind"] == "outpost":
-			lines.append("The %s is up, with the flag over it. Its people will look round the country, and work on whatever is built near them." % item["name"].to_lower())
-		elif item["kind"] == "outpost_fish":
-			lines.append("The people of the %s have found %s." % [item["name"].to_lower(), "a fishing spot" if item["count"] == 1 else "%d fishing spots" % item["count"]])
-		elif item["kind"] == "outpost_done":
-			lines.append("The people of the %s know the country round them now. Another could go farther out." % item["name"].to_lower())
-		elif item["kind"] == "outpost_hungry":
-			lines.append("The food has run out at the %s, and its people are coming home." % item["name"].to_lower())
-			bad = true
+			var line := "The %s is up, and the country round it is known." % item["name"].to_lower()
+			if item["fish"] > 0:
+				line += " There is %s." % ("a fishing spot" if item["fish"] == 1 else "good fishing at %d spots" % item["fish"])
+			lines.append(line)
 		elif item["kind"] == "storehouse":
 			var line := "The %s is ready." % item["name"].to_lower()
 			if item["barrels"] > 0:

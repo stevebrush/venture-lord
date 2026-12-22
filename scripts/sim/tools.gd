@@ -81,8 +81,7 @@ static func _put_away(sim: Colony, settler: Settler) -> bool:
 	var store := sim.buildings[0]  # Unless a storehouse has a slot free.
 	var is_inside := false
 	for each in sim.buildings:
-		var is_theirs := each.kind == Defs.OUTPOST and each.id == settler.post
-		if not (each.kind == Defs.STOREHOUSE or is_theirs) or not each.done or each.emptying:
+		if each.kind != Defs.STOREHOUSE or not each.done or each.emptying:
 			continue
 		if each.room() > Hauling.goods_coming(each, claims):
 			var is_closer := WorldMap.distance(settler.cell(), each.cell) < WorldMap.distance(settler.cell(), store.cell)

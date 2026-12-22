@@ -164,7 +164,7 @@ static func _has_new_fish(sim: Colony, route: Array[Vector2i]) -> bool:
 static func pick(sim: Colony, wanted: int) -> Array[int]:
 	var order := []
 	for settler in sim.settlers:
-		if settler.is_idle() and settler.post == 0 and not settler.is_starving():
+		if settler.is_idle() and not settler.is_starving():
 			order.append([int(settler.skill != B.Skill.NONE), -settler.morale, settler.burned, settler.id])
 	order.sort()
 	var ids: Array[int] = []
@@ -197,7 +197,7 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 	var fit := pick(sim, trip["people"]).size()
 	if fit < trip["people"]:
 		return "Only %d %s idle and fit to go." % [fit, "person is" if fit == 1 else "people are"]
-	if trip["food"] > Outposts.food_at_home(sim):
+	if trip["food"] > Outposts.food_in_store(sim):
 		return "There isn't that much food in store."
 	return ""
 

@@ -246,7 +246,6 @@ static func cancel_building(sim: Colony, id: int) -> String:
 			Tasks.give_up(sim, settler)
 	Crews.release(sim, building)
 	if building.kind == Defs.OUTPOST:
-		Outposts.call_home(sim, id)
 		Outposts.bring_back(sim, building)
 	return ""
 
@@ -299,7 +298,6 @@ static func dismantle(sim: Colony, id: int) -> String:
 		if settler.home == id:
 			settler.home = 0
 	Crews.release(sim, building)
-	Outposts.call_home(sim, id)
 	sim.revision += 1
 	return ""
 
@@ -340,8 +338,7 @@ static func finish(sim: Colony, site: Building) -> void:
 			"kind": "storehouse", "name": site.title(), "barrels": sim.buildings[0].fresh(),
 		})
 	if site.kind == Defs.OUTPOST:
-		sim.tell({"kind": "outpost", "name": site.title()})
-		Outposts.look_round(sim, site, B.OUTPOST_SEES.x)
+		Outposts.look_round(sim, site)
 	if site.kind == Defs.WELL:
 		sim.tell({"kind": "well", "sweet": site.sweet})
 	Hauling.move_piles_off(sim, site)

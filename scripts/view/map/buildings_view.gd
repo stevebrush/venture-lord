@@ -10,7 +10,6 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
-const Outposts := preload("res://scripts/sim/outposts.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const BARRELS_SHOWN := 8  ## How many barrels each one drawn at the landing place stands for.
@@ -178,10 +177,6 @@ func _raise(building: Building) -> Drawn:
 	if building.kind == Defs.COOK_FIRE:
 		made.fire = fire()
 		made.root.add_child(made.fire)
-	if building.kind == Defs.OUTPOST:
-		made.fire = fire()
-		made.fire.position = BuildingModels.OUTPOST_FIRE
-		made.root.add_child(made.fire)
 	if building.is_field():
 		for cell in WorldMap.cells_in(building.rect()):
 			var tile := MeshInstance3D.new()
@@ -207,8 +202,6 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		made.lumber.mesh = _models.pile(true, false, logs) if logs > 0 else null
 	if made.fire != null:
 		var is_tended := building.cooked > 0 or not sim.workers_at(building.id).is_empty()
-		if building.kind == Defs.OUTPOST:
-			is_tended = not Outposts.members(sim, building.id).is_empty()
 		made.fire.visible = building.done and is_tended
 	if building.is_field() and building.done:
 		_show_corn(building, made)

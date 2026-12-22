@@ -10,7 +10,6 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
-const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -101,19 +100,17 @@ static func crew_to_choose(sim: Colony, building: Building) -> int:
 static func needs_people(sim: Colony, building: Building) -> bool:
 	if not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE or building.spent:
 		return false
-	if building.done and building.kind == Defs.OUTPOST and not building.emptying:
+	if building.done and building.kind == Defs.OUTPOST:
 		return false  # What is there can stay there.
 	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
 
 
 ## Everyone, with those the player is likeliest to want for a building first:
-## the people there now, then the idle, then those busy elsewhere. Of the idle, those of
-## an outpost close by come first, and those of any other last. Within each, the right skill
-## comes first, then people skilled at something else, then anyone who can't stand this kind
-## of work, and anyone starving.
+## the people there now, then the idle, then those busy elsewhere. Within each,
+## the right skill comes first, then people skilled at something else, then
+## anyone who can't stand this kind of work, and anyone starving.
 static func candidates(sim: Colony, building: Building) -> Array[int]:
 	var right: B.Skill = building.def()["skill"]
-	var post := Outposts.near(sim, building)
 	var order := []
 	for settler in sim.settlers:
 		var place := 1 if settler.is_idle() else 2
@@ -126,11 +123,11 @@ static func candidates(sim: Colony, building: Building) -> Array[int]:
 			fit += 3
 		if settler.is_starving():
 			fit += 6
-		order.append([place, Outposts.how_far(settler, post) if place == 1 else 0, fit, settler.name, settler.id])
+		order.append([place, fit, settler.name, settler.id])
 	order.sort()
 	var ids: Array[int] = []
 	for entry: Array in order:
-		ids.append(entry[4])
+		ids.append(entry[3])
 	return ids
 
 
@@ -202,8 +199,6 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 		elif settler.site != id and wanted:
 			send_home(settler)
 			settler.site = id
-			if not (building.done and building.kind == Defs.OUTPOST):  # To carry things away.
-				Outposts.settle(sim, settler, building)
 	sim.revision += 1
 	return ""
 
