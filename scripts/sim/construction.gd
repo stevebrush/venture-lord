@@ -17,11 +17,13 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -90,6 +92,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.DEATH and not sim.dead.is_empty():
 		return Defs.Unlock.NONE
+	if unlock == Defs.Unlock.WELL and not Water.wells(sim).is_empty():
+		return Defs.Unlock.NONE
 	return unlock
 
 
@@ -127,6 +131,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 		return "%s in the way. Have a lumber camp cut %s down first." % (
 			["1 tree", "it"] if trees == 1 else ["%d trees" % trees, "them"]
 		)
+	if kind == Defs.KITCHEN and not Kitchens.is_by_a_well(sim, rect):
+		return "It has to be within %d paces of a well." % B.KITCHEN_REACH
 	if kind == Defs.FISHING_STAGE:
 		if not Fishing.is_by_the_water(sim, rect):
 			return "It has to be at the water's edge."
@@ -336,7 +342,7 @@ static func finish(sim: Colony, site: Building) -> void:
 	if site.kind == Defs.OUTPOST:
 		Outposts.look_round(sim, site)
 	if site.kind == Defs.WELL:
-		sim.tell({"kind": "well", "sweet": site.sweet})
+		sim.tell({"kind": "well", "sweet": site.sweet, "is_first": Water.wells(sim).size() == 1})
 	Hauling.move_piles_off(sim, site)
 
 	if sim.neighbors.path.any(func(step: Vector2i) -> bool: return not sim.map.is_walkable(step)):

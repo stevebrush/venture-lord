@@ -24,8 +24,7 @@ const LIVE_OFF_THE_LAND: Array[Defs.Job] = [Defs.Job.HUNT, Defs.Job.FISH]  ## Se
 ## How many more days the colony's food would last if everyone went on as they
 ## are and nothing spoiled.
 static func days_of_food(sim: Colony) -> float:
-	var cooks := sim.buildings.any(func(each: Building) -> bool: return each.job() == Defs.Job.COOK)
-	var food := sim.total_food() * (B.BARREL if cooks else B.COLD_BARREL)
+	var food := sim.total_food() * Kitchens.barrel_lasts(sim)
 	for building in sim.buildings:
 		food += building.cooked + building.opened
 	var daily := _eaten_a_day(sim)
@@ -237,6 +236,8 @@ static func eat(sim: Colony, settler: Settler) -> void:
 			settler.clear_task()  # All gone. They go back to work for now.
 			return
 		settler.last_meal = Settler.Meal.COLD if is_cold and not roasts else Settler.Meal.HOT
+		if kitchen.kind == Defs.KITCHEN:
+			settler.last_meal = Settler.Meal.BAKED
 		settler.drank = Water.water_near(sim, kitchen) * 100 if is_cold else kitchen.taint
 		settler.ate = kitchen.rancid
 		settler.tainted += (settler.drank + settler.ate) * served / B.MEAL

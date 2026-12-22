@@ -13,6 +13,7 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
@@ -56,10 +57,15 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if sim.ration == B.Ration.STARVATION:
 		said.append([Widgets.SOLDIER, "You can hold men to rations like these for a little while. Not for long, and they'll hate you for it."])
 	var cold := sim.settlers.filter(func(each: Settler) -> bool: return each.last_meal == Settler.Meal.COLD).size()
-	if _count(sim, Defs.COOK_FIRE) == 0:
+	var kitchens := _count(sim, Defs.KITCHEN)
+	if _count(sim, Defs.COOK_FIRE) + kitchens == 0:
 		said.append([Widgets.SAILOR, "They're eating out of the barrels, sir, and wasting a good part of it. Give a cook a pot and a fire, and it'd go a good deal further."])
 	elif cold > sim.settlers.size() / 4:
 		said.append([Widgets.SAILOR, "There's still men eating cold out of the barrels. More cooks, or more firewood, or another fire. One of them will cure it."])
+	if kitchens == 0 and not Water.wells(sim).is_empty() and _count(sim, Defs.STOREHOUSE) > 0:
+		said.append([Widgets.SAILOR, "There's a well, sir, so there could be a proper kitchen. A cellar beside it, with ovens in the walls. Bread goes further than broth, and men will do a deal for it."])
+	if _wastes_at_a_fire(sim):
+		said.append([Widgets.SAILOR, "The kitchen could feed us all now, sir. Every barrel that goes to the old cook fires makes fewer meals. I'd send those cooks to other work."])
 	if sim.buildings[0].fresh() > 0:
 		if _count(sim, Defs.STOREHOUSE) == 0:
 			if not said.any(func(each: Array) -> bool: return each[1].begins_with("Barrels don't keep")):
@@ -150,6 +156,18 @@ static func _water(sim: Colony) -> String:
 	if Health.count_sick(sim) > 0 and not wells.any(func(well: Building) -> bool: return well.sweet):
 		return "Even the well's turned bad in this heat. Look for low green ground with ferns in it, sir. That's where a spring lies close."
 	return ""
+
+
+## Whether people cook over a fire near a kitchen that has meals to spare.
+static func _wastes_at_a_fire(sim: Colony) -> bool:
+	return sim.buildings.any(func(kitchen: Building) -> bool:
+		return kitchen.kind == Defs.KITCHEN and Kitchens.is_nearly_full(kitchen) and sim.buildings.any(func(fire: Building) -> bool:
+			return (
+				fire.kind == Defs.COOK_FIRE and not sim.workers_at(fire.id).is_empty()
+				and WorldMap.distance(fire.cell, kitchen.cell) <= B.EATS_WITHIN
+			)
+		)
+	)
 
 
 static func _count(sim: Colony, kind: String) -> int:

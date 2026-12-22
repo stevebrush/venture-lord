@@ -59,7 +59,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.ROT:
 			return sim.barrels_gone_bad >= B.WARN_ROT
 		Kind.NO_FIRE:
-			return sim.day() >= B.WARN_NO_FIRE and not has(sim, Defs.COOK_FIRE, true)
+			return sim.day() >= B.WARN_NO_FIRE and not has(sim, Defs.COOK_FIRE, true) and not has(sim, Defs.KITCHEN, true)
 		Kind.THEFT:
 			return sim.thefts > sim.thieves_caught and not has(sim, Defs.WATCH_HOUSE, true)
 		Kind.GLOOM:
@@ -82,5 +82,5 @@ static func _drinks_from_the_shore(sim: Colony) -> bool:
 	if has(sim, Defs.WELL, true):
 		return false
 	return not sim.buildings.any(func(each: Building) -> bool:
-		return each.done and each.kind == Defs.COOK_FIRE and Water.water_for(sim, each).get("is_river", false)
+		return each.job() == Defs.Job.COOK and Water.water_for(sim, each).get("is_river", false)
 	)

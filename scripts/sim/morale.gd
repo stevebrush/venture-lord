@@ -78,8 +78,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 ## has worked, and for someone content they add up to good spirits.
 static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 	var found: Array[B.Pleasure] = []
-	if settler.last_meal == Settler.Meal.HOT and settler.since_meal < B.MEAL_ENJOYED:
-		found.append(B.Pleasure.HOT_MEAL)
+	if settler.ate_hot() and settler.since_meal < B.MEAL_ENJOYED:
+		found.append(B.Pleasure.BREAD if settler.last_meal == Settler.Meal.BAKED else B.Pleasure.HOT_MEAL)
 	if settler.home != 0:
 		# When it is new, or when they would be miserable without it.
 		var month: int = Calendar.date(sim.day())["month"]
@@ -129,7 +129,7 @@ static func pace(sim: Colony, settler: Settler) -> int:
 
 ## One day's change of heart. Those at the end of their tether down tools.
 static func update_morale(sim: Colony, settler: Settler) -> void:
-	var is_fed_well := settler.last_meal == Settler.Meal.HOT and settler.since_meal < B.MEAL_REMEMBERED
+	var is_fed_well := settler.ate_hot() and settler.since_meal < B.MEAL_REMEMBERED
 	settler.grief = maxi(0, settler.grief - (2 if is_fed_well else 1))
 	var regains := B.REGAINS_A_DAY + (B.MEAL_CHEERS if is_fed_well else 0)
 	if sim.day() - maxi(sim.last_harvest, sim.last_safe_return) < B.NEWS_REMEMBERED:

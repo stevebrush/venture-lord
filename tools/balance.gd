@@ -11,6 +11,7 @@ extends SceneTree
 ## there is plenty of food.
 ## Add --outpost=yes to build an outpost after the first cook fire, and a hunter's camp
 ## near it, or --outpost=well to dig a well there first.
+## Add --kitchen=yes to build a kitchen once there is a well, and let the cook fires go.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
@@ -31,6 +32,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -87,10 +89,10 @@ func _play(seed_value: int, days: int) -> void:
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
-	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d stolen, %d caught, %d ran off" % [
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d stolen, %d caught, %d ran off; %d barrels left" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
 		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken,
-		sim.thefts, sim.thieves_caught, sim.deserted.size(),
+		sim.thefts, sim.thieves_caught, sim.deserted.size(), sim.total_food(),
 	])
 
 
@@ -125,8 +127,19 @@ func _govern(sim: Colony) -> void:
 			sim.apply_command({"type": "choose_seed", "id": building.id, "extra": true})
 		if Woodcutting.needs_trees(sim, building):
 			_mark_trees(sim, building)
+	if _options.get("kitchen", "") == "yes" and Construction.waits_for(sim, Defs.KITCHEN) == Defs.Unlock.NONE:
+		var kitchens := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.KITCHEN)
+		if kitchens.is_empty():
+			_build(sim, Defs.KITCHEN)
+		elif kitchens[0].done:
+			for fire in sim.buildings:
+				if fire.kind == Defs.COOK_FIRE and fire.done and Kitchens.is_nearly_full(kitchens[0]):
+					sim.apply_command({"type": "dismantle", "id": fire.id})
+					break
 	for wanted: Array in WANTED:
 		if wanted[0] == Defs.BUNKHOUSE and sim.day() < HOUSES_FROM:
+			continue
+		if wanted[0] == Defs.COOK_FIRE and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.KITCHEN and each.done):
 			continue
 		var have := sim.buildings.filter(func(each: Building) -> bool: return each.kind == wanted[0]).size()
 		if have < wanted[1]:

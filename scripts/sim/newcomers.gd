@@ -37,6 +37,8 @@ static func make_characters(sim: Colony, group: Array[Settler]) -> void:
 				skilled = Defs.Work.FELLING
 			elif settler.skill == B.Skill.CARPENTER:
 				skilled = Defs.Work.BUILDING
+			elif settler.skill == B.Skill.BAKER:
+				skilled = Defs.Work.COOKING
 			if settler.hates == skilled:  # Nobody hates what they are good at.
 				settler.hates = Defs.Work.NONE
 
@@ -64,6 +66,8 @@ static func bring_settlers(sim: Colony, count: int) -> void:
 			settler.skill = B.Skill.CARPENTER
 		elif i % B.WOODSMEN_SENT == 1:
 			settler.skill = B.Skill.WOODSMAN
+		elif i % B.BAKERS_SENT == 2:
+			settler.skill = B.Skill.BAKER
 		group.append(settler)
 	make_characters(sim, group)
 	sim.settlers.append_array(group)

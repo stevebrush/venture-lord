@@ -24,6 +24,8 @@ const LINEN := Color(0.52, 0.48, 0.40)  ## A shroud.
 const VENISON := Color(0.17, 0.045, 0.03)
 const IRON := Color(0.13, 0.13, 0.135)
 const STONE := Color(0.30, 0.285, 0.26)
+const BRICK := Color(0.25, 0.095, 0.058)
+const CRUST := Color(0.36, 0.17, 0.05)
 const EARTH := Color(0.20, 0.140, 0.080)
 const MOUND := Color(0.29, 0.205, 0.125)
 const BASKET := Color(0.45, 0.315, 0.16)
@@ -83,6 +85,11 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_awning(maker, goods)
 		Defs.COOK_FIRE:
 			_cook_fire(maker, stage, goods)
+		Defs.KITCHEN:
+			var brick := Maker.new()
+			_kitchen(maker, thatch, brick, stage, goods)
+			if not brick.points.is_empty():
+				brick.finish(mesh, _leaf)
 		Defs.FISHING_STAGE:
 			_fishing_stage(maker, stage, goods)
 		Defs.WELL:
@@ -267,6 +274,53 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 		maker.box(Vector3(x, 0.13, 0.74), Vector3(0.05, 0.26, 0.2), TIMBER_DARK)
 	for i in mini(goods, 4):
 		barrel(maker, Vector3(-0.72, 0, -0.62 + i * 0.32))
+
+
+## A low roof over a cellar, with the earth out of it banked against the walls, and a brick
+## oven built into the end, its mouth to the front.
+func _kitchen(maker: Maker, thatch: Maker, brick: Maker, stage: int, goods: int) -> void:
+	if stage == 0:
+		_stakes(maker, Vector2(3, 2))
+		return
+	var size := Vector2(2.35, 1.95)
+	_house(maker, thatch, size, 0.44, 1.12, DAUB, stage, false, -1.0)
+	var half := size / 2.0 - Vector2(INSET, INSET)
+	for side: float in [-1.0, 1.0]:
+		var bank := Basis(Vector3.BACK, PI / 2.0)
+		maker.tube([[-half.x, 0.05 + stage * 0.02, 0.10], [half.x * 0.9, 0.05 + stage * 0.02, 0.10]], 8, MOUND, bank, Vector3(0, 0.02, side * (half.y + 0.05)))
+	if stage < 3:
+		return
+	var oven := Vector3(half.x + 0.24, 0, 0.18)
+	var courses := 8
+	for i in courses:  # A dome, a course of bricks at a time.
+		var low := sqrt(1.0 - pow(maxf(0.0, i / float(courses) - 0.25) / 0.78, 2.0))
+		var high := sqrt(1.0 - pow(maxf(0.0, (i + 1) / float(courses) - 0.25) / 0.78, 2.0))
+		brick.tube([[i * 0.069, 0.38 * low, 0.43 * low], [(i + 1) * 0.069, 0.38 * high, 0.43 * high]], 14, BRICK * _course(i), Basis(), oven)
+	if stage < 4:
+		return
+	for i in 5:
+		brick.box(oven + Vector3(0, 0.038 + i * 0.076, 0.36), Vector3(0.40, 0.076, 0.16), BRICK * _course(i + 1))
+	maker.box(oven + Vector3(0, 0.17, 0.442), Vector3(0.24, 0.22, 0.01), Color(0.02, 0.014, 0.01))
+	maker.box(oven + Vector3(0, 0.045, 0.52), Vector3(0.44, 0.05, 0.18), STONE)
+	if stage < STAGES:
+		return
+	for i in 19:
+		brick.box(Vector3(half.x + 0.14, 0.038 + i * 0.076, -0.34), Vector3(0.30, 0.076, 0.30), BRICK * _course(i))
+	brick.box(Vector3(half.x + 0.14, 1.46, -0.34), Vector3(0.36, 0.07, 0.36), BRICK * 0.75)
+	maker.box(Vector3(half.x + 0.14, 1.50, -0.34), Vector3(0.18, 0.02, 0.18), BAND)
+	# A table for the loaves, before the wall.
+	maker.box(Vector3(0.18, 0.27, half.y + 0.30), Vector3(0.80, 0.045, 0.24), BOARDS)
+	for x: float in [-0.14, 0.50]:
+		maker.box(Vector3(x, 0.13, half.y + 0.30), Vector3(0.05, 0.26, 0.2), TIMBER_DARK)
+	for i in 5:
+		brick.tube([[0.0, 0.055, 0.065], [0.045, 0.062, 0.075], [0.085, 0.03, 0.04]], 8, CRUST, Basis(), Vector3(-0.12 + i * 0.15, 0.292, half.y + 0.30))
+	for i in mini(goods, 4):
+		barrel(maker, Vector3(-0.42 - i * 0.28, 0, half.y + 0.28))
+
+
+## How light a course of bricks is, so that they can be told apart.
+static func _course(i: int) -> float:
+	return (0.80 if i % 2 == 0 else 1.08) + hash(i) % 100 * 0.0016
 
 
 ## Barrels stacked in the open, with a ring of tents round them that face in, and the flag

@@ -308,6 +308,8 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "well":
 			lines.append("The well is dug. %s" % ("The water will stay sweet." if item["sweet"] else "The water won't stay sweet in high summer."))
+			if item["is_first"]:
+				lines.append("You can build a kitchen near it now.")
 		elif item["kind"] == "traded":
 			var bought: Array[String] = []
 			if item["seed"] > 0:

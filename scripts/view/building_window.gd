@@ -27,13 +27,15 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
-const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains"}
+const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers"}
 const WIDTH := 440.0
 const FAR_FOR_WATER := 12.0  ## Tiles.
 const SPREAD_TELLS := 120  ## Percent, before bad barrels are worth a word.
@@ -241,7 +243,7 @@ func _site_rows() -> Array[Dictionary]:
 	if _building.is_field():
 		rows.append({"heading": "Planting", "text": _planting_text()})
 		rows.append({"heading": "Harvest", "text": "About %s, in a good year" % Widgets.barrels(B.FIELD_HARVEST * _building.crop.soil / 100)})
-	elif _building.kind == Defs.COOK_FIRE:
+	elif _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
 		rows.append({"heading": "Water", "text": _source_text()})
 	return rows
 
@@ -275,6 +277,8 @@ func _finished_rows() -> Array[Dictionary]:
 					_building.cooked / B.MEAL, Widgets.days(int(Food.days_of_meals(_sim)))
 				]})
 				rows.append({"heading": "To cook", "text": food})
+				if _building.kind == Defs.KITCHEN:
+					rows.append({"heading": "Ovens", "text": _ovens_text()})
 				if Farming.eat_seed_problem(_sim) == "":
 					rows.append({
 						"heading": "Seed corn", "text": "There is nothing else to eat",
@@ -458,9 +462,20 @@ func _moving_row() -> Dictionary:
 	return {"heading": "To move", "text": why}
 
 
+## What the ovens make of a barrel, and whether anyone here knows how to use them.
+func _ovens_text() -> String:
+	var text := "%d meals from each barrel" % Kitchens.barrel_meals(_sim, _building)
+	if Kitchens.has_baker(_sim, _building):
+		return text + ", with a baker"
+	return text + "\nA baker would make %d. %s" % [
+		int(_building.def()["barrel_meals"]) + B.BAKER_MEALS,
+		"You have one" if _sim.settlers.any(func(each: Settler) -> bool: return each.skill == B.Skill.BAKER) else "One may come with a ship",
+	]
+
+
 func _meals_of_wood() -> int:
-	var barrels := _building.amount(B.Good.TIMBER) * B.BARRELS_PER_LOAD - _building.burned
-	return maxi(0, barrels) * B.MEALS_PER_BARREL
+	var barrels := _building.amount(B.Good.TIMBER) * int(_building.def()["load_barrels"]) - _building.burned
+	return maxi(0, barrels) * Kitchens.barrel_meals(_sim, _building)
 
 
 func _fishing_advice(count: int) -> String:

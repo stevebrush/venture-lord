@@ -39,6 +39,7 @@ const SKILLS := {
 	B.Skill.CARPENTER: "carpenter",
 	B.Skill.WOODSMAN: "woodsman",
 	B.Skill.CHAPLAIN: "chaplain",
+	B.Skill.BAKER: "baker",
 }
 
 
@@ -128,7 +129,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if sim.workers_at(site.id).is_empty():
 		return "needs people"
 	if site.job() == Defs.Job.COOK:
-		if site.cooked >= B.MOST_MEALS * B.MEAL:
+		if Kitchens.is_full(site):
 			return "all the meals it can hold are ready"
 		if Kitchens.lacks_wood(sim, site):
 			return "needs firewood" if Woodcutting.has_lumber_camp(sim) else "needs a lumber camp for firewood"
@@ -189,6 +190,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no seed corn", "You have no corn to plant."]
 		Defs.Unlock.DEATH:
 			return ["nobody has died", "God be thanked, there is nobody to bury yet."]
+		Defs.Unlock.WELL:
+			return ["no well", "You need a well first."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -210,6 +213,8 @@ static func purpose(kind: String) -> String:
 			return "Its people fell the trees you choose and stack the lumber here."
 		Defs.COOK_FIRE:
 			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel. One fire feeds about 70 people."
+		Defs.KITCHEN:
+			return "Bread ovens in a cellar near a well. One feeds the whole colony, makes more of each barrel and burns less wood. People like its bread, and a baker makes it go further still."
 		Defs.FISHING_STAGE:
 			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone."
 		Defs.STOREHOUSE:
@@ -427,6 +432,7 @@ const COMPLAINTS := {
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",
+	B.Pleasure.BREAD: "Fresh bread, as good as at home",
 	B.Pleasure.ROOF: "It's good to have a roof over my head",
 	B.Pleasure.GOOD_AT_IT: "This is the work I was made for",
 	B.Pleasure.HARVEST: "The harvest is in",

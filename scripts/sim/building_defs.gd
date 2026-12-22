@@ -6,6 +6,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const LANDING := "landing"
 const LUMBER_CAMP := "lumber_camp"
 const COOK_FIRE := "cook_fire"
+const KITCHEN := "kitchen"
 const FISHING_STAGE := "fishing_stage"
 const WELL := "well"
 const FIELD := "field"
@@ -19,7 +20,7 @@ const OUTPOST := "outpost"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, FISHING_STAGE, HUNTING_CAMP, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
@@ -33,9 +34,9 @@ enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL }
 enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING, HUNTING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
-## What has to happen before something can be built: nothing, having seed corn, or
-## someone dying. LATER is for what has no use in the game yet.
-enum Unlock { NONE, SEED, DEATH, LATER }
+## What has to happen before something can be built: nothing, having seed corn,
+## someone dying, or a well. LATER is for what has no use in the game yet.
+enum Unlock { NONE, SEED, DEATH, WELL, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -46,6 +47,8 @@ enum Unlock { NONE, SEED, DEATH, LATER }
 ## keeps: goods stored here. slots: how many barrels and tools it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
 ## still walk across it once it is done. unlock: what it waits for.
+## Where people cook, cook_ticks: work for each barrel. barrel_meals: what it makes of one.
+## most_meals: how many it can have ready. load_barrels: what it cooks over a load of wood.
 const DEFS := {
 	LANDING: {
 		"name": "Landing place",
@@ -87,6 +90,30 @@ const DEFS := {
 		"slots": 12,
 		"covered": false,
 		"homes": 0,
+		"cook_ticks": B.COOK_TICKS,
+		"barrel_meals": B.MEALS_PER_BARREL,
+		"most_meals": B.MOST_MEALS,
+		"load_barrels": B.BARRELS_PER_LOAD,
+	},
+	# A cellar with bread ovens in its walls, by the well. See kitchens.gd.
+	KITCHEN: {
+		"name": "Kitchen",
+		"size": Vector2i(3, 2),
+		"timber": 35,
+		"work": 100 * B.TICKS_PER_DAY,
+		"workers": 6,
+		"workers_fewest": 4,
+		"job": Job.COOK,
+		"skill": B.Skill.BAKER,
+		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.BAD],
+		"slots": 24,
+		"covered": true,
+		"homes": 0,
+		"unlock": Unlock.WELL,
+		"cook_ticks": B.OVEN_TICKS,
+		"barrel_meals": B.OVEN_MEALS,
+		"most_meals": B.MOST_OVEN_MEALS,
+		"load_barrels": B.OVEN_BARRELS_PER_LOAD,
 	},
 	FISHING_STAGE: {
 		"name": "Fishing stage",

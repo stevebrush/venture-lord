@@ -315,7 +315,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 			continue
 		await _describe(kind)
 		check_eq(build._name.text, Defs.DEFS[kind]["name"], "what is described")
-		check_eq(build.build_button.disabled, kind == Defs.GRAVEYARD, "whether a %s is locked at the start: '%s'" % [kind, build.problem.text])
+		check_eq(build.build_button.disabled, kind in [Defs.GRAVEYARD, Defs.KITCHEN], "whether a %s is locked at the start: '%s'" % [kind, build.problem.text])
 		check_eq(build.size, size, "the size of the window for a %s" % kind)
 	await _describe(Defs.GRAVEYARD)
 	check(build.problem.text.contains("nobody to bury"), "of the graveyard it says '%s'" % build.problem.text)

@@ -712,6 +712,11 @@ func _show_reach(cell: Vector2i) -> void:
 	elif selected != null:
 		kind = selected.kind
 		rect = selected.rect()
+	if _tool == Hud.Tool.BUILD and kind == Defs.KITCHEN:  # Round the wells: it has to be in one of these.
+		_map.guarded.clear()
+		_map.reach.hide_ring()
+		_map.show_other_reaches(Array(Water.wells(sim).map(func(each: Building) -> Vector2: return _middle_of(each.rect())), TYPE_VECTOR2, "", null), B.KITCHEN_REACH)
+		return
 	var radius: float = REACHES.get(kind, 0.0)
 	_map.guarded.clear()
 	if radius <= 0.0:
@@ -761,7 +766,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			if Construction.plan_building(sim, _kind, _footprint(cell).position).sweet:
 				return "A green hollow: sweet water all the year round"
 			return "Ordinary ground: sweet most of the year, and foul in July and August, but still better than the shore"
-		if _kind == Defs.COOK_FIRE:
+		if _kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
 			var source := Water.water_for(sim, Construction.plan_building(sim, _kind, _footprint(cell).position))
 			if source.is_empty():
 				return "No water to be had near here"

@@ -7,7 +7,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 
 enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS }
 enum Hunger { FED, HUNGRY, STARVING }
-enum Meal { NONE, HOT, COLD }
+enum Meal { NONE, HOT, COLD, BAKED }  ## BAKED is from a kitchen, and hot too.
 
 const FROM_GROUND := -1
 const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for themselves.
@@ -86,7 +86,13 @@ func is_good_at(work: Defs.Work) -> bool:
 	return (
 		(skill == B.Skill.WOODSMAN and work == Defs.Work.FELLING)
 		or (skill == B.Skill.CARPENTER and work == Defs.Work.BUILDING)
+		or (skill == B.Skill.BAKER and work == Defs.Work.COOKING)
 	)
+
+
+## Whether the last thing they ate was cooked.
+func ate_hot() -> bool:
+	return last_meal in [Meal.HOT, Meal.BAKED]
 
 
 ## Whether a kind of work makes them miserable.

@@ -63,8 +63,56 @@ static func can_cook(kitchen: Building) -> bool:
 		kitchen.food() > 0
 		and kitchen.amount(B.Good.TIMBER) > 0
 		and kitchen.amount(B.Good.WATER) > 0
-		and kitchen.cooked < B.MOST_MEALS * B.MEAL
+		and not is_full(kitchen)
 	)
+
+
+## Whether it has all the meals ready that it can hold.
+static func is_full(kitchen: Building) -> bool:
+	return kitchen.cooked >= int(kitchen.def()["most_meals"]) * B.MEAL
+
+
+## Whether it cooks more than people come for.
+static func is_nearly_full(kitchen: Building) -> bool:
+	return kitchen.cooked >= int(kitchen.def()["most_meals"]) * B.MEAL * 3 / 4
+
+
+## Whether there is a well close enough for a kitchen here.
+static func is_by_a_well(sim: Colony, rect: Rect2i) -> bool:
+	return Water.wells(sim).any(func(well: Building) -> bool: return middle(rect).distance_to(middle(well.rect())) <= B.KITCHEN_REACH)
+
+
+static func middle(rect: Rect2i) -> Vector2:
+	return Vector2(rect.position) + Vector2(rect.size - Vector2i.ONE) / 2.0
+
+
+## Whether a baker works here, and is well enough to. Only ovens are any use to one.
+static func has_baker(sim: Colony, kitchen: Building) -> bool:
+	return kitchen.kind == Defs.KITCHEN and sim.settlers.any(func(each: Settler) -> bool:
+		return each.site == kitchen.id and each.skill == B.Skill.BAKER and each.sick == 0 and not each.refuses
+	)
+
+
+## How many meals a barrel makes here.
+static func barrel_meals(sim: Colony, kitchen: Building) -> int:
+	return int(kitchen.def()["barrel_meals"]) + (B.BAKER_MEALS if has_baker(sim, kitchen) else 0)
+
+
+## How far a barrel goes in the colony: as far as where the cooks are makes it, or, with
+## several places, about the middle of those.
+static func barrel_lasts(sim: Colony) -> int:
+	var total := 0
+	var count := 0
+	var has_place := false
+	for each in sim.buildings:
+		if each.job() == Defs.Job.COOK:
+			has_place = true
+			if not sim.workers_at(each.id).is_empty():
+				total += barrel_meals(sim, each) * B.MEAL
+				count += 1
+	if count > 0:
+		return total / count
+	return B.BARREL if has_place else B.COLD_BARREL
 
 
 ## Sends a cook for water. There is always the shore, so they never go without.
@@ -100,13 +148,14 @@ static func cook(sim: Colony, settler: Settler) -> void:
 		settler.clear_task()
 		return
 	kitchen.making += 1
-	if kitchen.making >= B.COOK_TICKS:
+	if kitchen.making >= int(kitchen.def()["cook_ticks"]):
 		kitchen.making = 0
 		var food := Food.first_food(kitchen)
+		var made := barrel_meals(sim, kitchen) * B.MEAL
 		kitchen.add(food, -1)
-		Food.mix_in(kitchen, B.BAD_COOKED if food == B.Good.BAD else 0, kitchen.cooked, B.BARREL)
+		Food.mix_in(kitchen, B.BAD_COOKED if food == B.Good.BAD else 0, kitchen.cooked, made)
 		kitchen.burned += 1
-		if kitchen.burned >= B.BARRELS_PER_LOAD:
+		if kitchen.burned >= int(kitchen.def()["load_barrels"]):
 			kitchen.burned = 0
 			kitchen.add(B.Good.TIMBER, -1)
 			sim.loads_burned += 1
@@ -116,7 +165,7 @@ static func cook(sim: Colony, settler: Settler) -> void:
 		kitchen.add(B.Good.WATER, -1)
 		if kitchen.amount(B.Good.WATER) == 0:
 			kitchen.foul = 0
-		kitchen.taint = (kitchen.taint * kitchen.cooked + bad * 100 * B.BARREL) / (kitchen.cooked + B.BARREL)
-		kitchen.cooked += B.BARREL
+		kitchen.taint = (kitchen.taint * kitchen.cooked + bad * 100 * made) / (kitchen.cooked + made)
+		kitchen.cooked += made
 		sim.barrels_cooked += 1
 		settler.clear_task()

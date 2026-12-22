@@ -4,7 +4,7 @@ extends RefCounted
 ## BAD is food that has gone bad, whatever it was. HOOKS are what one person needs to
 ## fish with.
 enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET }
-enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN }
+enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
 ## move at a pace that is pleasant to watch while the days go by.
@@ -44,6 +44,7 @@ const CARGO := {
 }
 const CARPENTERS_SENT := 12  ## One newcomer in this many.
 const WOODSMEN_SENT := 10
+const BAKERS_SENT := 20  ## So one with each ship. None came with the first settlers.
 const ORDER_FIELDS := 4
 const ORDER_REGARD := 55  ## Friendly, or better.
 const ORDER_HARVEST := 200
@@ -192,7 +193,7 @@ const WARN_WINTER := 10  ## The month from which they talk of roofs.
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD }
 
 ## The chapel. Within so many tiles of one, grief, mourning and sickness weigh this
 ## much, as a percentage, or less while the chaplain serves it.
@@ -211,7 +212,7 @@ const SABBATH_FADES := 8
 const SPIRITS_FROM := 90  ## Only for someone with morale this high.
 const SPIRITS_MOST := 10
 const GLAD := {
-	Pleasure.HOT_MEAL: 3, Pleasure.ROOF: 2, Pleasure.GOOD_AT_IT: 3, Pleasure.HARVEST: 4,
+	Pleasure.HOT_MEAL: 3, Pleasure.BREAD: 5, Pleasure.ROOF: 2, Pleasure.GOOD_AT_IT: 3, Pleasure.HARVEST: 4,
 	Pleasure.EXPLORERS: 2, Pleasure.PRAYERS: 3, Pleasure.SABBATH: 6, Pleasure.RESTED: 4,
 }
 ## Low spirits bring on sickness and kill: at morale 0, the odds of falling sick are
@@ -304,10 +305,17 @@ const WORKS_AGAIN_AT := 20  ## this.
 ## Cooking and fishing, in ticks for one person.
 const COOK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
 const MOST_MEALS := 120  ## That one kitchen can have ready.
+## The same for a kitchen's ovens, which are quicker for each cook, waste less and burn less.
+const OVEN_TICKS := TICKS_PER_DAY / 3
+const OVEN_MEALS := 8  ## From a barrel.
+const BAKER_MEALS := 1  ## More from each, while there is a baker.
+const MOST_OVEN_MEALS := 240
+const KITCHEN_REACH := 10.0  ## Tiles. It has to be this near a well.
 const FISH_TICKS := 8 * TICKS_PER_DAY  ## For a barrel.
 
 ## Firewood. A kitchen starts with some deadwood from clearing the ground.
 const BARRELS_PER_LOAD := 2  ## Cooked over each load of timber.
+const OVEN_BARRELS_PER_LOAD := 3
 const START_FIREWOOD := 3
 const MOST_FIREWOOD := 6
 const LOW_FIREWOOD := 4  ## With less than this, cooks see to it before anything else.

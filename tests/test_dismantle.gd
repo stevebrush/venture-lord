@@ -35,6 +35,8 @@ func test_dismantle_each_kind() -> void:
 	_lend_seed(sim, 3)
 	for kind: String in Defs.CAN_BUILD:
 		var near := sim.map.landing - Vector2i(9, 0)
+		if kind == Defs.KITCHEN:  # It has to have a well by it.
+			_finished(sim, Defs.WELL, near)
 		var building := _finished(sim, kind, near if kind != Defs.FISHING_STAGE else sim.map.landing)
 		if kind == Defs.GRAVEYARD:
 			check_eq(_take_down(sim, building), "The dead lie there.", "taking down a graveyard")

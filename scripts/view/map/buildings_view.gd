@@ -177,6 +177,9 @@ func _raise(building: Building) -> Drawn:
 	if building.kind == Defs.COOK_FIRE:
 		made.fire = fire()
 		made.root.add_child(made.fire)
+	if building.kind == Defs.KITCHEN:  # In the oven's mouth, and out of its chimney.
+		made.fire = fire(Vector3(1.20, 0.17, 0.68), 0.42, Vector3(1.10, 1.6, -0.34))
+		made.root.add_child(made.fire)
 	if building.is_field():
 		for cell in WorldMap.cells_in(building.rect()):
 			var tile := MeshInstance3D.new()
@@ -231,6 +234,8 @@ func _goods(building: Building) -> int:
 			return clampi(ceili(building.amount(B.Good.TIMBER) / LOADS_PER_LOG), 0, 18)
 		Defs.COOK_FIRE:
 			return clampi(ceili(building.food() / 3.0), 0, 4)
+		Defs.KITCHEN:
+			return clampi(ceili(building.food() / 6.0), 0, 4) if building.done else 0
 		Defs.FISHING_STAGE:
 			return clampi(ceili(building.food() / 2.0), 0, 6)
 		Defs.OUTPOST:
@@ -257,13 +262,13 @@ func _pile(good: int, count: int) -> ArrayMesh:
 
 
 ## Flames, and smoke drifting off them.
-func fire() -> Node3D:
+func fire(at := Vector3(0, 0.27, 0), scale_by := 1.0, smoke_at := Vector3(0, 0.6, 0)) -> Node3D:
 	var made := Node3D.new()
 	var flame := MeshInstance3D.new()
 	var card := QuadMesh.new()
-	card.size = Vector2(0.46, 0.50)
+	card.size = Vector2(0.46, 0.50) * scale_by
 	flame.mesh = card
-	flame.position.y = 0.27
+	flame.position = at
 	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var hot := ShaderMaterial.new()
 	hot.shader = preload("res://scripts/view/map/flame.gdshader")
@@ -281,7 +286,7 @@ func fire() -> Node3D:
 	haze.albedo_texture = soft_spot()
 	puff.material = haze
 	smoke.mesh = puff
-	smoke.position.y = 0.6
+	smoke.position = smoke_at
 	smoke.amount = 14
 	smoke.lifetime = 4.5
 	smoke.preprocess = 4.5  # Puffs that haven't begun to rise are black.
