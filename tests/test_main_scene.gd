@@ -1001,6 +1001,13 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("Hungry"))
 	check_eq(people._rows.size(), 0, "people hungry")
 	fire.cooked = 0
+	# They would eat what its cooks left, cold, or were still bringing.
+	for good in B.FOODS:
+		fire.stock[good] = 0
+	for settler in sim.settlers:
+		if settler.carrying in B.FOODS:
+			settler.carrying = B.Good.NONE
+			settler.clear_task()
 	sim.buildings[0].opened = 0  # There may be something left in an open barrel.
 	for building in sim.buildings:
 		building.add(B.Good.BAD, -building.amount(B.Good.BAD))

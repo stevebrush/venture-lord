@@ -9,23 +9,26 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
-## Whether a kitchen has run out of firewood, and nobody is bringing more.
+## Whether a kitchen that is in use has run out of firewood, and nobody is bringing more.
 static func lacks_wood(sim: Colony, kitchen: Building) -> bool:
 	return (
 		kitchen.job() == Defs.Job.COOK
 		and kitchen.amount(B.Good.TIMBER) == 0
 		and sim.on_the_way(kitchen, B.Good.TIMBER) == 0
+		and not is_spare(sim, kitchen)
 	)
 
 
 ## The same for anything to cook.
 static func lacks_food(sim: Colony, kitchen: Building) -> bool:
-	if kitchen.job() != Defs.Job.COOK or kitchen.food() > 0:
+	if kitchen.job() != Defs.Job.COOK or kitchen.food() > 0 or is_spare(sim, kitchen):
 		return false
 	return not B.FOODS.any(func(good: B.Good) -> bool: return sim.on_the_way(kitchen, good) > 0)
 
@@ -75,6 +78,97 @@ static func is_full(kitchen: Building) -> bool:
 ## Whether it cooks more than people come for.
 static func is_nearly_full(kitchen: Building) -> bool:
 	return kitchen.cooked >= int(kitchen.def()["most_meals"]) * B.MEAL * 3 / 4
+
+
+## Whether this is a place to cook that nobody works at.
+static func is_unmanned(sim: Colony, place: Building) -> bool:
+	return place.job() == Defs.Job.COOK and sim.workers_at(place.id).is_empty()
+
+
+## Whether it isn't needed, because cooks are at work close by. What is there is used up:
+## people eat its meals before any others, and those cooks take its barrels.
+static func is_spare(sim: Colony, place: Building) -> bool:
+	return is_unmanned(sim, place) and sim.buildings.any(func(other: Building) -> bool:
+		return other != place and are_close(place, other) and other.job() == Defs.Job.COOK and not is_unmanned(sim, other)
+	)
+
+
+## Whether a cook fire has nothing left to do that a kitchen close by won't, and the player
+## should see to it: send its cooks elsewhere or, once it is used up, take it down.
+static func is_redundant(sim: Colony, fire: Building) -> bool:
+	if fire.kind != Defs.COOK_FIRE or not fire.done:
+		return false
+	if is_unmanned(sim, fire):
+		return fire.cooked < B.MEAL and fire.food() == 0 and is_spare(sim, fire)
+	var kitchens := sim.buildings.filter(func(each: Building) -> bool:
+		return each.kind == Defs.KITCHEN and each.done and are_close(each, fire) and not is_unmanned(sim, each)
+	)
+	# One that has only just opened needs time to fill.
+	if not kitchens.any(func(each: Building) -> bool: return each.cooked >= int(each.def()["most_meals"]) * B.MEAL / 2):
+		return false
+	# Some may work where only the fire is close enough.
+	for site in sim.buildings:
+		if site != fire and are_close(site, fire) and not kitchens.any(func(each: Building) -> bool: return are_close(site, each)):
+			if not sim.workers_at(site.id).is_empty():
+				return false
+	var fed := 0
+	for each: Building in kitchens:
+		fed += feeds(sim, each)
+	return fed >= sim.settlers.size() - sim.away_count()
+
+
+## Whether people at one place will go to the other to eat.
+static func are_close(place: Building, other: Building) -> bool:
+	return middle(place.rect()).distance_to(middle(other.rect())) <= B.EATS_WITHIN
+
+
+## About how many people one place can feed, with the cooks it has now. It allows for how
+## far they have to go for food, water and wood.
+static func feeds(sim: Colony, place: Building) -> int:
+	var cooks := 0.0
+	for settler in sim.settlers:
+		if settler.site == place.id and not settler.refuses:
+			cooks += Morale.pace(sim, settler) / 100.0
+	var daily := Food.eaten_a_day(sim)
+	if cooks == 0.0 or daily <= 0.0:
+		return 0
+	var water := Water.water_for(sim, place)
+	var walks: float = float(water.get("far", 0.0)) / B.LOAD[B.Good.WATER]
+	walks += _far_to(sim, place, [B.Good.FOOD, B.Good.CORN]) / B.LOAD[B.Good.FOOD]
+	walks += _far_to(sim, place, [B.Good.TIMBER]) / (B.LOAD[B.Good.TIMBER] * int(place.def()["load_barrels"]))
+	var labor: float = int(place.def()["cook_ticks"]) + walks * 2.0 / B.WALK_SPEED
+	var barrels := cooks * B.TICKS_PER_DAY / labor
+	var people := sim.settlers.size() - sim.away_count()
+	return roundi(barrels * barrel_meals(sim, place) * B.MEAL * people / daily * B.COOKS_REACH_ALL / 100.0)
+
+
+## Those who last ate cold, though this is the closest place that cooks to where they work
+## (or are, if they have no work): how many work "far" from it, and how many "near". It
+## isn't its cooks' fault if there are meals to spare now.
+static func ate_cold(sim: Colony, place: Building) -> Dictionary:
+	var counts := {"far": 0, "near": 0}
+	var cooking := sim.buildings.filter(func(each: Building) -> bool: return each.job() == Defs.Job.COOK and not is_unmanned(sim, each))
+	for settler in sim.settlers:
+		if settler.site < 0 or settler.last_meal != Settler.Meal.COLD or settler.since_meal > B.MEAL_REMEMBERED:
+			continue
+		var site := sim.building_by_id(settler.site)
+		var at := middle(site.rect()) if site != null and site != place else Vector2(settler.cell())
+		var gap := at.distance_to(middle(place.rect()))
+		if cooking.any(func(each: Building) -> bool: return each != place and at.distance_to(middle(each.rect())) < gap):
+			continue
+		counts["far" if gap > B.EATS_WITHIN else "near"] += 1
+	if is_nearly_full(place):
+		counts["near"] = 0
+	return counts
+
+
+## How far it is to the closest place with any of these, or 0 if there is none.
+static func _far_to(sim: Colony, place: Building, goods: Array) -> float:
+	var best := INF
+	for source in sim.buildings:
+		if source != place and source.job() != Defs.Job.COOK and goods.any(func(good: B.Good) -> bool: return source.keeps(good) and source.amount(good) > 0):
+			best = minf(best, WorldMap.distance(source.cell, place.cell))
+	return best if best < INF else 0.0
 
 
 ## Whether there is a well close enough for a kitchen here.

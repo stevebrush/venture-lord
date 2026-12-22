@@ -12,6 +12,7 @@ const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
@@ -55,6 +56,7 @@ var cursor := Outline.new()  ## What is under the mouse.
 var selection := Outline.new()  ## The building the player has chosen.
 var reach := ReachView.new()  ## How far the chosen building, or one being placed, reaches.
 var other_reaches: Array[ReachView] = []  ## The same for others of its kind.
+var well_reaches: Array[ReachView] = []
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
 var show_earth := false  ## The same of dark earth, for placing a field, and
@@ -223,17 +225,26 @@ func show_reach(middle: Vector2, radius: float) -> void:
 
 ## Fainter rings, as big, round others of the same kind.
 func show_other_reaches(middles: Array[Vector2], radius: float) -> void:
-	while other_reaches.size() < middles.size():
+	_show_rings(other_reaches, middles, radius, ReachView.OTHERS)
+
+
+## Rings round the wells, for what has to stand near one.
+func show_wells(middles: Array[Vector2], radius: float) -> void:
+	_show_rings(well_reaches, middles, radius, ReachView.WATER)
+
+
+func _show_rings(rings: Array[ReachView], middles: Array[Vector2], radius: float, color: Color) -> void:
+	while rings.size() < middles.size():
 		var ring := ReachView.new()
 		add_child(ring)
 		ring.setup(land)
-		ring.color = ReachView.OTHERS
-		other_reaches.append(ring)
-	for i in other_reaches.size():
+		ring.color = color
+		rings.append(ring)
+	for i in rings.size():
 		if i < middles.size():
-			other_reaches[i].show_ring(middles[i], radius, maxf(ReachView.WIDE, eye.size * LINE))
+			rings[i].show_ring(middles[i], radius, maxf(ReachView.WIDE, eye.size * LINE))
 		else:
-			other_reaches[i].hide_ring()
+			rings[i].hide_ring()
 
 
 func outline(which: Outline, rect: Rect2i, color: Color) -> void:
@@ -269,6 +280,8 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("resting %d" % building.id, Signs.Kind.DEER_RESTING if is_camp else Signs.Kind.FISH_RESTING, eye, over)
 		elif building.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):
 			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over)
+		elif Kitchens.is_redundant(sim, building):
+			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over)
 		elif building.choosing_seed:
 			signs.hang("seed %d" % building.id, Signs.Kind.CHOOSE_SEED, eye, over)
 	for cell in forest.marked:

@@ -34,8 +34,12 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## How far each kind of building reaches, for the ring drawn round it.
-const REACHES := {Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES}
+const REACHES := {
+	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
+	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN,
+}
 
+const COOKING: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN]
 const WATCH_SHIP := 1.6  ## Seconds the camera rests on the ship, at the start, before going ashore.
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
 const MAX_TICKS_PER_FRAME := 40
@@ -712,13 +716,9 @@ func _show_reach(cell: Vector2i) -> void:
 	elif selected != null:
 		kind = selected.kind
 		rect = selected.rect()
-	if _tool == Hud.Tool.BUILD and kind == Defs.KITCHEN:  # Round the wells: it has to be in one of these.
-		_map.guarded.clear()
-		_map.reach.hide_ring()
-		_map.show_other_reaches(Array(Water.wells(sim).map(func(each: Building) -> Vector2: return _middle_of(each.rect())), TYPE_VECTOR2, "", null), B.KITCHEN_REACH)
-		return
 	var radius: float = REACHES.get(kind, 0.0)
 	_map.guarded.clear()
+	_map.show_wells([], 0.0)
 	if radius <= 0.0:
 		_map.reach.hide_ring()
 		_map.show_other_reaches([], 0.0)
@@ -727,9 +727,12 @@ func _show_reach(cell: Vector2i) -> void:
 	_map.show_reach(middle, radius)
 	var others: Array[Vector2] = []
 	for other in sim.buildings:
-		if other.kind == kind and other.rect() != rect:
+		if (other.kind == kind or (other.kind in COOKING and kind in COOKING)) and other.rect() != rect:
 			others.append(_middle_of(other.rect()))
 	_map.show_other_reaches(others, radius)
+	if _tool == Hud.Tool.BUILD and kind == Defs.KITCHEN:  # It has to be inside one of these.
+		var wells := Water.wells(sim).map(func(each: Building) -> Vector2: return _middle_of(each.rect()))
+		_map.show_wells(Array(wells, TYPE_VECTOR2, "", null), B.KITCHEN_REACH)
 	if kind == Defs.WATCH_HOUSE:
 		for store in sim.buildings:
 			if store.is_food_store() and Vector2(store.rect().get_center()).distance_to(Vector2(rect.get_center())) <= radius:

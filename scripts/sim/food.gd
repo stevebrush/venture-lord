@@ -27,7 +27,7 @@ static func days_of_food(sim: Colony) -> float:
 	var food := sim.total_food() * Kitchens.barrel_lasts(sim)
 	for building in sim.buildings:
 		food += building.cooked + building.opened
-	var daily := _eaten_a_day(sim)
+	var daily := eaten_a_day(sim)
 	return food / daily if daily > 0.0 else 0.0
 
 
@@ -44,12 +44,12 @@ static func days_of_meals(sim: Colony) -> float:
 	var cooked := 0
 	for building in sim.buildings:
 		cooked += building.cooked
-	var daily := _eaten_a_day(sim)
+	var daily := eaten_a_day(sim)
 	return cooked / daily if daily > 0.0 else 0.0
 
 
 ## What everyone eats in a day on these rations, if they go on as they are.
-static func _eaten_a_day(sim: Colony) -> float:
+static func eaten_a_day(sim: Colony) -> float:
 	var daily := 0.0
 	for settler in sim.settlers:
 		if settler.site >= 0:  # Explorers eat what they took with them.
@@ -135,7 +135,7 @@ static func _own_catch(sim: Colony, settler: Settler) -> Building:
 
 
 ## The closest kitchen with enough for this one after feeding all those already on
-## their way there.
+## their way there. What is left at one that isn't used any more goes first.
 static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 	var promised: Dictionary[int, int] = {}
 	for other in sim.settlers:
@@ -149,7 +149,9 @@ static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 			continue
 		if kitchen.cooked - promised.get(kitchen.id, 0) < maxi(1, least):
 			continue
-		var gap := WorldMap.distance(settler.cell(), kitchen.cell)
+		var gap := _gap(settler, kitchen)
+		if gap <= B.EATS_WITHIN and Kitchens.is_spare(sim, kitchen):
+			gap -= B.EATS_WITHIN
 		if gap < best_gap and sim.map.reachable(settler.cell(), seat(sim, settler, kitchen.id)):
 			best = kitchen
 			best_gap = gap
@@ -157,7 +159,11 @@ static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 
 
 static func _is_far(settler: Settler, place: Building) -> bool:
-	return WorldMap.distance(settler.cell(), place.cell) > B.EATS_WITHIN
+	return _gap(settler, place) > B.EATS_WITHIN
+
+
+static func _gap(settler: Settler, place: Building) -> float:
+	return Kitchens.middle(place.rect()).distance_to(Vector2(settler.cell()))
 
 
 ## The closest store with something to eat as it comes, or null. Nobody settles for
@@ -177,7 +183,7 @@ static func _cold_store_for(sim: Colony, settler: Settler) -> Building:
 		var best: Building = null
 		var best_gap := INF
 		for store in sim.buildings:
-			if not store.is_food_store() or (store.opened == 0 and _cold_food(store, claims) not in foods):
+			if not (store.is_food_store() or Kitchens.is_unmanned(sim, store)) or (store.opened == 0 and _cold_food(store, claims) not in foods):
 				continue
 			var gap := WorldMap.distance(settler.cell(), store.cell)
 			if gap < best_gap and sim.map.reachable(settler.cell(), seat(sim, settler, store.id)):
@@ -227,7 +233,7 @@ static func eat(sim: Colony, settler: Settler) -> void:
 	if settler.meal == 0:
 		var kitchen := sim.building_by_id(settler.to_id)
 		var wanted := settler.portion(ration_for(sim, settler))
-		var is_cold := kitchen.job() != Defs.Job.COOK
+		var is_cold := kitchen.job() != Defs.Job.COOK or (kitchen.cooked == 0 and Kitchens.is_unmanned(sim, kitchen))
 		var roasts := kitchen.job() in LIVE_OFF_THE_LAND
 		if is_cold:
 			_open_barrels(sim, kitchen, wanted)
@@ -236,7 +242,7 @@ static func eat(sim: Colony, settler: Settler) -> void:
 			settler.clear_task()  # All gone. They go back to work for now.
 			return
 		settler.last_meal = Settler.Meal.COLD if is_cold and not roasts else Settler.Meal.HOT
-		if kitchen.kind == Defs.KITCHEN:
+		if kitchen.kind == Defs.KITCHEN and not is_cold:
 			settler.last_meal = Settler.Meal.BAKED
 		settler.drank = Water.water_near(sim, kitchen) * 100 if is_cold else kitchen.taint
 		settler.ate = kitchen.rancid

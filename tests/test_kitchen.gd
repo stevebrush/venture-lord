@@ -3,6 +3,7 @@ extends "res://tests/test_colony.gd"
 
 const Advice := preload("res://scripts/view/advice.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 
 
 ## Only its own tests: the rest are run with the script this extends.
@@ -123,6 +124,103 @@ func test_the_adviser_sees_a_fire_that_wastes_food() -> void:
 	_staff(sim, fire, 4)
 	check(not Advice._wastes_at_a_fire(sim), "they say it before the kitchen has cooked anything")
 	kitchen.cooked = B.MOST_OVEN_MEALS * B.MEAL
-	check(Advice._wastes_at_a_fire(sim), "nobody says that the fire wastes food")
+	check(Advice._wastes_at_a_fire(sim) and Kitchens.is_redundant(sim, fire), "nobody says that the fire wastes food")
+	check(not Kitchens.is_redundant(sim, kitchen), "the kitchen is said to be unnecessary")
+	check(Widgets.doing(sim, fire).contains("not needed"), "its window says '%s'" % Widgets.doing(sim, fire))
+	# One cook can't feed everyone, so the fire is still wanted.
+	_send(sim, kitchen, [sim.workers_at(kitchen.id)[0]])
+	check(not Kitchens.is_redundant(sim, fire), "the fire is said to be unnecessary with one cook in the kitchen")
+	_staff(sim, kitchen, 6)
+	# So it is by people who work where only the fire is close.
+	var away := (Kitchens.middle(fire.rect()) - Kitchens.middle(kitchen.rect())).normalized() * (B.EATS_WITHIN - 2.0)
+	var camp := _place(sim, Vector2i(Kitchens.middle(fire.rect()) + away), Defs.LUMBER_CAMP)
+	if Kitchens.are_close(camp, fire) and not Kitchens.are_close(camp, kitchen):
+		_staff(sim, camp, 5)
+		check(not Kitchens.is_redundant(sim, fire), "the fire is said to be unnecessary to a camp only it is near")
+	else:
+		check(false, "the camp is in the wrong place for this test")
+	_send(sim, camp, [])
 	_send(sim, fire, [])
+	fire.cooked = 5 * B.MEAL
+	check(not Kitchens.is_redundant(sim, fire), "an old fire has a sign while people are using it up")
+	fire.cooked = 0
+	for good in B.FOODS:
+		fire.stock[good] = 0
+	check(Kitchens.is_redundant(sim, fire), "an old fire with nothing left has no sign")
 	check(not Advice._wastes_at_a_fire(sim), "they still say it with nobody at the fire")
+
+
+## A kitchen with its cooks, and a full cook fire close by whose cooks have been sent home.
+func _with_a_spare_fire(sim: Colony) -> Array[Building]:
+	var kitchen := _ovens(sim)
+	var fire := _place(sim, kitchen.cell, Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	sim.buildings[0].add(B.Good.TIMBER, 200)
+	_staff(sim, kitchen, 6)
+	kitchen.cooked = B.MOST_OVEN_MEALS * B.MEAL
+	fire.cooked = B.MOST_MEALS * B.MEAL
+	fire.add(B.Good.FOOD, 10)
+	return [kitchen, fire]
+
+
+func test_an_old_fire_is_used_up() -> void:
+	var sim := _hungry_colony()
+	var fire := _with_a_spare_fire(sim)[1]
+	check(Kitchens.is_spare(sim, fire), "it isn't spare")
+	check(not Crews.needs_people(sim, fire), "it asks for people")
+	check(Widgets.doing(sim, fire).contains("120 meals left"), "its window says '%s'" % Widgets.doing(sim, fire))
+	_run(sim, 14)
+	check(fire.cooked < 10 * B.MEAL, "%d meals are left after two weeks" % (fire.cooked / B.MEAL))
+	check_eq(fire.food(), 0, "barrels left there")
+	_run_until(sim, func() -> bool: return fire.cooked < B.MEAL, 10)
+	check(Widgets.doing(sim, fire).contains("can be taken down"), "its window says '%s'" % Widgets.doing(sim, fire))
+
+
+func test_a_fire_far_off_is_not_spare() -> void:
+	var sim := _colony()
+	var fire := _place(sim, sim.map.landing, Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	check(not Kitchens.is_spare(sim, fire) and Crews.needs_people(sim, fire), "the only fire is said to be spare")
+	var well := _place(sim, sim.map.landing + sim.map.inland() * 30, Defs.WELL)
+	sim.apply_command({"type": "dev_finish", "id": well.id})
+	var kitchen := _place(sim, well.cell, Defs.KITCHEN)
+	sim.apply_command({"type": "dev_finish", "id": kitchen.id})
+	_staff(sim, kitchen, 6)
+	check(not Kitchens.are_close(fire, kitchen), "they are too close for this test")
+	check(not Kitchens.is_spare(sim, fire), "a fire far from the kitchen is said to be spare")
+
+
+func test_nobody_starves_beside_an_unmanned_fire() -> void:
+	var sim := _hungry_colony()
+	var fire := _place(sim, sim.map.landing + sim.map.inland() * 6, Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	sim.buildings[0].stock[B.Good.FOOD] = 0
+	fire.add(B.Good.FOOD, 12)
+	_run(sim, 12)
+	check(fire.food() < 6, "%d barrels lie there and nobody eats them" % fire.food())
+
+
+func test_how_many_it_feeds() -> void:
+	var sim := _hungry_colony()
+	var kitchen := _ovens(sim)
+	check_eq(Kitchens.feeds(sim, kitchen), 0, "people fed without cooks")
+	_staff(sim, kitchen, 3)
+	var three := Kitchens.feeds(sim, kitchen)
+	_staff(sim, kitchen, 6)
+	var six := Kitchens.feeds(sim, kitchen)
+	check(three > 40 and absi(six - three * 2) <= 2, "3 cooks feed %d, and 6 feed %d" % [three, six])
+
+
+func test_why_people_eat_cold() -> void:
+	var sim := _colony()
+	var kitchen := _ovens(sim)
+	_staff(sim, kitchen, 6)
+	var site := _place(sim, sim.map.landing + sim.map.inland() * 34)
+	_staff(sim, site, 10)
+	check_eq(Kitchens.ate_cold(sim, kitchen), {"far": 0, "near": 0}, "who ate cold before anyone ate")
+	for settler in sim.settlers:
+		if settler.site == site.id or settler.site == kitchen.id:
+			settler.last_meal = Settler.Meal.COLD
+	check_eq(Kitchens.ate_cold(sim, kitchen), {"far": 10, "near": 6}, "who ate cold")
+	kitchen.cooked = B.MOST_OVEN_MEALS * B.MEAL
+	check_eq(Kitchens.ate_cold(sim, kitchen), {"far": 10, "near": 0}, "who ate cold, with meals to spare")

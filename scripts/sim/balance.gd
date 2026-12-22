@@ -481,6 +481,9 @@ const OUTPOST_REACH := 15
 
 ## People would sooner eat cold food this close to them than walk farther to a cook fire.
 const EATS_WITHIN := 15.0
+## What cooks could turn out feeds only this many in a hundred of the people it might, as
+## they don't come to eat evenly. Only for telling the player how many a kitchen feeds.
+const COOKS_REACH_ALL := 85
 
 ## The food they landed with keeps this many days before any of it goes bad: about as long
 ## as a storehouse takes to build.

@@ -126,9 +126,15 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "moving goods to a storehouse"
 	if site.job() == Defs.Job.FARM:
 		return _farming(sim, site)
+	if site.job() == Defs.Job.COOK and Kitchens.is_spare(sim, site):
+		if site.cooked >= B.MEAL:
+			return "being used up, %s left" % meals(site.cooked / B.MEAL)
+		return "being used up, %s left" % barrels(site.food()) if site.food() > 0 else "used up, and can be taken down"
 	if sim.workers_at(site.id).is_empty():
 		return "needs people"
 	if site.job() == Defs.Job.COOK:
+		if Kitchens.is_redundant(sim, site):
+			return "not needed now that the kitchen feeds everyone"
 		if Kitchens.is_full(site):
 			return "all the meals it can hold are ready"
 		if Kitchens.lacks_wood(sim, site):
@@ -209,7 +215,7 @@ static func purpose(kind: String) -> String:
 		Defs.LUMBER_CAMP:
 			return "Its people fell the trees you choose and stack the lumber here."
 		Defs.COOK_FIRE:
-			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel. One fire feeds about 70 people."
+			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel. One fire feeds about 80 people."
 		Defs.KITCHEN:
 			return "Bread ovens in a cellar near a well. One feeds the whole colony, makes more of each barrel and burns less wood. People like its bread, and a baker makes it go further still."
 		Defs.FISHING_STAGE:
@@ -549,6 +555,10 @@ static func site_line(sim: Colony, site: Building) -> String:
 	if not site.done and site.work > 0:
 		line += ", %d%% %s" % [int(site.progress() * 100.0), "dug" if site.is_field() else "built"]
 	return line
+
+
+static func meals(count: int) -> String:
+	return "1 meal" if count == 1 else "%d meals" % count
 
 
 static func days(count: int) -> String:

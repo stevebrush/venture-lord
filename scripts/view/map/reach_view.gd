@@ -1,12 +1,13 @@
 extends MeshInstance3D
 ## A ring on the ground showing how far a building reaches: the stores a watch house
-## guards, where a chapel comforts, the woods a hunter's camp hunts. It lies along the
+## guards, where a chapel comforts, the woods a hunter's camp hunts, how far people come to a kitchen. It lies along the
 ## hills, a little dashed, so the ground shows through.
 
 const LandView := preload("res://scripts/view/map/land_view.gd")
 
 const COLOR := Color(1.0, 0.93, 0.70, 0.85)
 const OTHERS := Color(0.98, 0.62, 0.30, 0.75)  ## For others of the same kind.
+const WATER := Color(0.45, 0.78, 1.0, 0.85)  ## Round a well.
 const SEGMENTS := 120
 const WIDE := 0.09  ## Cells.
 

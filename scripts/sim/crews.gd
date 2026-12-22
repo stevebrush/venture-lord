@@ -10,6 +10,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -104,6 +105,8 @@ static func needs_people(sim: Colony, building: Building) -> bool:
 		return false
 	if building.done and building.kind == Defs.OUTPOST:
 		return false  # What is there can stay there.
+	if building.job() == Defs.Job.COOK and Kitchens.is_spare(sim, building):
+		return false
 	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
 
 

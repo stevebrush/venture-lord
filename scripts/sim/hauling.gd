@@ -9,6 +9,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -103,7 +104,8 @@ static func goods_coming(building: Building, claims: Claims) -> int:
 
 
 ## Something to eat for a kitchen, or seed for a field: any that was dropped, or
-## else from the closest storehouse or the landing place.
+## else from the closest storehouse or the landing place. What is left at a kitchen that
+## isn't used any more goes before that.
 static func fetch(
 	sim: Colony, settler: Settler, claims: Claims, to: Building, good: B.Good, room: int
 ) -> bool:
@@ -113,17 +115,20 @@ static func fetch(
 		var count := mini(room, sim.piles[key] - claims.piles.get(key, 0))
 		return start_haul(sim, settler, good, count, pile, Settler.FROM_GROUND, to.id)
 	var best: Building = null
+	var best_gap := INF
 	var best_count := 0
 	for source in sim.buildings:
-		if not source.is_food_store():
+		var is_spare := source != to and Kitchens.is_spare(sim, source)
+		if not source.is_food_store() and not is_spare:
 			continue
 		var claimed: int = claims.stock.get(Vector2i(source.id, good), 0)
 		var count := source.amount(good) - claimed
 		if count <= 0:
 			continue
-		var gap := WorldMap.distance(source.cell, to.cell)
-		if best == null or gap < WorldMap.distance(best.cell, to.cell):
+		var gap := -1.0 if is_spare else WorldMap.distance(source.cell, to.cell)
+		if gap < best_gap:
 			best = source
+			best_gap = gap
 			best_count = count
 	if best == null:
 		return false
