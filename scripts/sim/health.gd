@@ -35,7 +35,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home():
 		settler.tainted += B.MARSH_AIR
-	if settler.site >= 0:
+	if settler.site >= 0 and not Burial.tends_graves(sim, settler):
 		settler.tainted += B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH))
 	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
 	if settler.sick > 0:

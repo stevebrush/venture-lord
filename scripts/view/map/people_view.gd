@@ -75,6 +75,7 @@ class Figure:
 	var tools: Dictionary[String, Node3D] = {}
 	var load: MeshInstance3D
 	var pack: MeshInstance3D  ## On the backs of explorers.
+	var muffler: MeshInstance3D  ## Over the faces of those who bury the dead.
 	var cloth := StandardMaterial3D.new()
 	var before := Vector2.ZERO
 	var good := -1
@@ -94,6 +95,7 @@ var _land: LandView
 var _body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
 var _pack := ArrayMesh.new()
+var _muffler := ArrayMesh.new()
 var _visitor_body := ArrayMesh.new()
 var _tools: Dictionary[String, ArrayMesh] = {}
 var _moves := AnimationLibrary.new()
@@ -225,6 +227,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	for each in figure.tools:
 		figure.tools[each].visible = each == tool
 	figure.pack.visible = settler.site < 0
+	figure.muffler.visible = job == Defs.Job.BURY
 	if figure.good != settler.carrying:
 		figure.good = settler.carrying
 		figure.load.visible = is_loaded
@@ -337,6 +340,8 @@ func _new_figure(id: int, body: ArrayMesh) -> Figure:
 		figure.tools[tool] = _hold(skeleton, _tools[tool], "ForeR", Vector3(-0.005, -0.155, 0.02))
 	figure.load = _hold(skeleton, null, "Spine", Vector3(0, 0.20, 0.0))
 	figure.pack = _hold(skeleton, _pack, "Spine", Vector3.ZERO)
+	figure.muffler = _hold(skeleton, _muffler, "Head", Vector3.ZERO)
+	figure.muffler.visible = false
 	figure.root.add_child(figure.player)
 	figure.player.add_animation_library("", _moves)
 	add_child(figure.root)
@@ -503,6 +508,9 @@ func _make_tools() -> void:
 		maker.box(Vector3(0.082 * side, 0.170, 0.082), Vector3(0.026, 0.225, 0.014), LEATHER * 2.4)
 		maker.box(Vector3(0.082 * side, 0.283, -0.010), Vector3(0.026, 0.014, 0.190), LEATHER * 2.4)
 	maker.finish(_pack, _painted())
+	# A linen cloth tied over the nose and mouth.
+	maker.tube([[0.022, 0.061, 0.07, 0, 0.008], [0.05, 0.067, 0.08, 0, 0.01], [0.078, 0.064, 0.074, 0, 0.006]], 11, Color(0.58, 0.55, 0.48))
+	maker.finish(_muffler, _painted())
 	var bundle := ArrayMesh.new()
 	for i in 3:  # Axes, tied together.
 		maker.box(Vector3((i - 1) * 0.05, -0.10, 0.20), Vector3(0.022, 0.024, 0.46), BuildingModels.CUT_WOOD * 0.7)

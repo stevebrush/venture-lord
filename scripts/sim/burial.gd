@@ -4,7 +4,7 @@ extends RefCounted
 ## Whoever dies at the colony lies where they fell. Until they are buried they spread
 ## sickness to those nearby, grieve everyone who can see them and make food nearby go
 ## off. A graveyard, which can be built once someone has died, has a crew who carry
-## the dead to it and dig their graves. Those who die out exploring are buried where
+## the dead to it and dig their graves, and who come to no harm by it. Those who die out exploring are buried where
 ## they fell by the rest of the party.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -56,6 +56,13 @@ static func lying_near(sim: Colony, cell: Vector2i, reach: float) -> int:
 		if (carrier == null or carrier.carrying != B.Good.BODY) and WorldMap.distance(body.cell, cell) <= reach:
 			count += 1
 	return count
+
+
+## Whether someone tends a graveyard. They wear a cloth over their faces, and the dead
+## do them no harm.
+static func tends_graves(sim: Colony, settler: Settler) -> bool:
+	var site := sim.building_by_id(settler.site)
+	return site != null and site.kind == Defs.GRAVEYARD
 
 
 static func unburied(sim: Colony) -> int:

@@ -122,17 +122,6 @@ func _govern(sim: Colony) -> void:
 				break
 			if Construction.lumber_problem(sim, wanted[0]) != "" and Construction.waits_for(sim, wanted[0]) == Defs.Unlock.NONE:
 				break  # Save up for it.
-	# Once the dead pile up, two are taken off felling or building to bury them.
-	for yard: Building in sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD and each.done):
-		if sim.bodies.size() >= 3 and sim.workers_at(yard.id).size() < 2 and sim.idle_count() == 0:
-			var spare: Array[int] = []
-			for settler in sim.settlers:
-				var site := sim.building_by_id(settler.site)
-				if spare.size() < 2 and settler.sick == 0 and site != null and (site.kind == Defs.LUMBER_CAMP or not site.done):
-					spare.append(settler.id)
-			if not spare.is_empty():
-				sim.apply_command({"type": "free_people", "people": spare})
-				sim.apply_command({"type": "send_workers", "id": yard.id, "workers": sim.workers_at(yard.id) + spare})
 	# The graveyard first: the dead do harm.
 	var order := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD)
 	order.append_array(sim.buildings.filter(func(each: Building) -> bool: return each.kind != Defs.GRAVEYARD))

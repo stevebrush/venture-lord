@@ -54,6 +54,15 @@ func test_burial_the_dead_do_harm() -> void:
 	check_eq(near.tainted, B.BODY_TAINT, "what being beside them does")
 	near.pos = Vector2(sim.bodies[0].cell + Vector2i(int(B.BODY_SEEN) + 3, 0))
 	check(not Morale.complaints(sim, near).has(B.Complaint.UNBURIED), "a complaint out of sight of them")
+	# Those who bury the dead come to no harm by it.
+	var yard := _place(sim, sim.map.landing - Vector2i(14, 8), Defs.GRAVEYARD)
+	sim.apply_command({"type": "dev_finish", "id": yard.id})
+	_send(sim, yard, [near.id])
+	near.pos = Vector2(sim.bodies[0].cell + Vector2i(1, 0))
+	near.tainted = 0
+	Health.update_health(sim, near)
+	check_eq(near.tainted, 0, "what being beside them does to a gravedigger")
+	check(not Morale.complaints(sim, near).has(B.Complaint.UNBURIED), "a gravedigger minds the dead lying there")
 
 
 func test_burial_the_graveyard_crew() -> void:

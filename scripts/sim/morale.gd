@@ -62,7 +62,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	var deaths := sim.deaths_lately.filter(func(when: int) -> bool: return sim.day() - when < B.DEATHS_REMEMBERED).size()
 	if deaths > 1:
 		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
-	if not sim.bodies.is_empty() and settler.site >= 0 and Burial.lying_near(sim, settler.cell(), B.BODY_SEEN) > 0:
+	if not sim.bodies.is_empty() and settler.site >= 0 and not Burial.tends_graves(sim, settler) and Burial.lying_near(sim, settler.cell(), B.BODY_SEEN) > 0:
 		add.call(B.Complaint.UNBURIED, B.COMPLAINTS[B.Complaint.UNBURIED])
 	if Worship.is_slighted(sim):
 		add.call(B.Complaint.NO_SABBATH, B.COMPLAINTS[B.Complaint.NO_SABBATH])
