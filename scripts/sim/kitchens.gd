@@ -98,6 +98,8 @@ static func is_spare(sim: Colony, place: Building) -> bool:
 static func is_redundant(sim: Colony, fire: Building) -> bool:
 	if fire.kind != Defs.COOK_FIRE or not fire.done:
 		return false
+	if only_near(sim, fire) > 0:
+		return false
 	if is_unmanned(sim, fire):
 		return fire.cooked < B.MEAL and fire.food() == 0 and is_spare(sim, fire)
 	var kitchens := sim.buildings.filter(func(each: Building) -> bool:
@@ -106,15 +108,36 @@ static func is_redundant(sim: Colony, fire: Building) -> bool:
 	# One that has only just opened needs time to fill.
 	if not kitchens.any(func(each: Building) -> bool: return each.cooked >= int(each.def()["most_meals"]) * B.MEAL / 2):
 		return false
-	# Some may work where only the fire is close enough.
-	for site in sim.buildings:
-		if site != fire and are_close(site, fire) and not kitchens.any(func(each: Building) -> bool: return are_close(site, each)):
-			if not sim.workers_at(site.id).is_empty():
-				return false
 	var fed := 0
 	for each: Building in kitchens:
 		fed += feeds(sim, each)
 	return fed >= sim.settlers.size() - sim.away_count()
+
+
+## How many people are close enough to eat at one place, and too far from all others with
+## cooks: those who work there, or cut trees there, or are there with nothing to do.
+static func only_near(sim: Colony, place: Building) -> int:
+	var here := middle(place.rect())
+	var others: Array[Vector2] = []
+	for each in sim.buildings:
+		if each != place and each.job() == Defs.Job.COOK and not is_unmanned(sim, each):
+			others.append(middle(each.rect()))
+	var is_only := func(at: Vector2) -> bool:
+		return at.distance_to(here) <= B.EATS_WITHIN and not others.any(func(other: Vector2) -> bool: return at.distance_to(other) <= B.EATS_WITHIN)
+	var sites: Dictionary[int, bool] = {}  # By id, those whose people count.
+	for site in sim.buildings:
+		if site != place and is_only.call(middle(site.rect())):
+			sites[site.id] = true
+	for cell in sim.map.marked:
+		if not sites.has(sim.map.marked[cell]) and is_only.call(Vector2(cell)):
+			sites[sim.map.marked[cell]] = true
+	var count := 0
+	for settler in sim.settlers:
+		if settler.site > 0:
+			count += int(sites.has(settler.site))
+		elif settler.site == 0 and settler.task == Settler.Task.NONE:
+			count += int(is_only.call(Vector2(settler.cell())))
+	return count
 
 
 ## Whether people at one place will go to the other to eat.

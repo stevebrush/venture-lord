@@ -280,6 +280,8 @@ func _finished_rows() -> Array[Dictionary]:
 				if Kitchens.is_redundant(_sim, _building):
 					rows.append({"heading": "Needed", "text": "No, it can be taken down" if Kitchens.is_unmanned(_sim, _building) else
 						"No. Send its cooks home, and people\nwill finish its food before the kitchen's"})
+				elif _has_cooks_near() and Kitchens.only_near(_sim, _building) > 0:
+					rows.append({"heading": "Needed", "text": "Yes, by %s too far\nfrom any other cooks" % Widgets.people(Kitchens.only_near(_sim, _building))})
 				if not _sim.workers_at(_building.id).is_empty():
 					rows.append({"heading": "Feeds", "text": _feeds_text()})
 				var cold := _cold_text()
@@ -423,9 +425,7 @@ func _dismantling_text() -> String:
 		lines.append("The %s that are ready would be wasted." % Widgets.meals(_building.cooked / B.MEAL))
 		if Kitchens.is_spare(_sim, _building):
 			lines.append("Wait, and people will finish them.")
-		elif _sim.buildings.any(func(each: Building) -> bool:
-			return each != _building and each.job() == Defs.Job.COOK and not Kitchens.is_unmanned(_sim, each) and Kitchens.are_close(each, _building)
-		):
+		elif _has_cooks_near():
 			lines.append("Send its cooks home first, and people will finish them.")
 	return " ".join(lines)
 
@@ -475,6 +475,13 @@ func _moving_row() -> Dictionary:
 			if other.kind == Defs.STOREHOUSE and other.done:
 				why = "The storehouses are full"
 	return {"heading": "To move", "text": why}
+
+
+## Whether there are cooks at work somewhere else close by.
+func _has_cooks_near() -> bool:
+	return _sim.buildings.any(func(each: Building) -> bool:
+		return each != _building and each.job() == Defs.Job.COOK and not Kitchens.is_unmanned(_sim, each) and Kitchens.are_close(each, _building)
+	)
 
 
 ## How many people can eat from here, and whether that is everyone.

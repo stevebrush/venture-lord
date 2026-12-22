@@ -136,7 +136,20 @@ func test_the_adviser_sees_a_fire_that_wastes_food() -> void:
 	var camp := _place(sim, Vector2i(Kitchens.middle(fire.rect()) + away), Defs.LUMBER_CAMP)
 	if Kitchens.are_close(camp, fire) and not Kitchens.are_close(camp, kitchen):
 		_staff(sim, camp, 5)
+		check_eq(Kitchens.only_near(sim, fire), 5, "people only the fire is near")
 		check(not Kitchens.is_redundant(sim, fire), "the fire is said to be unnecessary to a camp only it is near")
+		# It is no less so once its own cooks have gone, and it is empty.
+		var cooks := sim.workers_at(fire.id)
+		_send(sim, fire, [])
+		var held := [fire.cooked, fire.stock.duplicate()]
+		fire.cooked = 0
+		for good in B.FOODS:
+			fire.stock[good] = 0
+		check(not Kitchens.is_redundant(sim, fire) and Crews.needs_people(sim, fire), "an empty fire that a camp needs is to be taken down")
+		check(Widgets.doing(sim, fire).contains("needs people"), "its window says '%s'" % Widgets.doing(sim, fire))
+		fire.cooked = held[0]
+		fire.stock.assign(held[1])
+		_send(sim, fire, cooks)
 	else:
 		check(false, "the camp is in the wrong place for this test")
 	_send(sim, camp, [])
@@ -224,3 +237,19 @@ func test_why_people_eat_cold() -> void:
 	check_eq(Kitchens.ate_cold(sim, kitchen), {"far": 10, "near": 6}, "who ate cold")
 	kitchen.cooked = B.MOST_OVEN_MEALS * B.MEAL
 	check_eq(Kitchens.ate_cold(sim, kitchen), {"far": 10, "near": 0}, "who ate cold, with meals to spare")
+
+
+func test_loggers_far_from_the_kitchen_need_the_fire() -> void:
+	var sim := _colony()
+	var both := _with_a_spare_fire(sim)
+	var kitchen := Kitchens.middle(both[0].rect())
+	var fire := both[1]
+	var camp := _place(sim, fire.cell, Defs.LUMBER_CAMP)
+	_staff(sim, camp, 5)
+	check(Kitchens.are_close(camp, both[0]), "the camp is too far for this test")
+	check_eq(Kitchens.only_near(sim, fire), 0, "people only the fire is near, with the camp by the kitchen")
+	var here := Kitchens.middle(fire.rect())
+	var tree := Vector2i(here + (here - kitchen).normalized() * (B.EATS_WITHIN - 1.0))
+	check(Vector2(tree).distance_to(kitchen) > B.EATS_WITHIN, "the tree is too close for this test")
+	sim.map.marked[tree] = camp.id
+	check_eq(Kitchens.only_near(sim, fire), 5, "people only the fire is near, with trees farther out")

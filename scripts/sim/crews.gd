@@ -105,7 +105,7 @@ static func needs_people(sim: Colony, building: Building) -> bool:
 		return false
 	if building.done and building.kind == Defs.OUTPOST:
 		return false  # What is there can stay there.
-	if building.job() == Defs.Job.COOK and Kitchens.is_spare(sim, building):
+	if building.job() == Defs.Job.COOK and Kitchens.is_spare(sim, building) and Kitchens.only_near(sim, building) == 0:
 		return false
 	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
 
