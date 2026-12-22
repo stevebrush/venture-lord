@@ -6,6 +6,7 @@ extends RefCounted
 ## nobody else can use it. What can be built grows with what the colony has done.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -336,6 +337,8 @@ static func finish(sim: Colony, site: Building) -> void:
 
 	var beside := sim.map.cells_beside(site.rect())
 	for settler in sim.settlers:
+		if Boats.is_afloat(sim, settler):
+			continue
 		if not sim.map.is_walkable(settler.cell()):
 			var here := settler.cell()
 			var out := beside[0]

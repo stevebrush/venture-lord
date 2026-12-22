@@ -7,6 +7,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
+const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -46,6 +47,7 @@ var people := PeopleView.new()
 var birds := BirdsView.new()  ## Vultures over the dead.
 var journeys := JourneysView.new()
 var sea := SeaView.new()
+var boats := BoatsView.new()
 var fog := FogView.new()
 var signs := SignsView.new()
 var cursor := Outline.new()  ## What is under the mouse.
@@ -77,10 +79,12 @@ func setup(sim: Colony) -> void:
 	forest.setup(land)
 	buildings.setup(land, models, noise)
 	people.setup(land)
+	people.boats = boats
 	birds.setup(land)
 	people.settle_town(sim.map)
 	journeys.setup(sim.map, land, buildings, models.wood)
 	sea.setup(models.wood)
+	boats.setup(models.wood)
 	eye.setup(land)
 	fog.setup(eye, noise)
 	forest.hide_unexplored(fog.explored)
@@ -91,7 +95,7 @@ func setup(sim: Colony) -> void:
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_light()
-	for part: Node in [land, forest, buildings, people, birds, journeys, sea, _ghost, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, people, birds, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -101,6 +105,7 @@ func setup(sim: Colony) -> void:
 ## Call just before the last tick of a frame, so movement can be smoothed.
 func remember_positions(sim: Colony) -> void:
 	people.remember_positions(sim)
+	boats.remember_positions(sim)
 
 
 ## `between` is how far the clock is from the last tick to the next, 0 to 1, and `speed`
@@ -129,6 +134,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	# Visitors come out of the mist only when someone is there to see them.
 	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
 	people.show_town = Sight.can_see(sim, sim.map.town)
+	boats.show_state(sim, between, delta, speed)  # Before those who sit in it.
 	people.show_state(sim, between, delta, speed)
 	birds.show_state(sim, delta, speed)
 	journeys.show_state(sim)

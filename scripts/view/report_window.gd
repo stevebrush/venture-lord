@@ -60,9 +60,9 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 	var went: int = report["went"]
 	var said: Array[String] = []
 	if report["back"] == 0:
-		return "You sent %s, and none of them came home." % Widgets.people(went)
+		return "You sent %s, and none of them came home.%s" % [Widgets.people(went), " The shallop is lost with them. The next ship will bring another." if report["boat"] else ""]
 	if lost.is_empty():
-		said.append("%s came home after %s." % [Widgets.sentence(Widgets.people(report["back"])), Widgets.days(report["days"])])
+		said.append("%s came home%s after %s." % [Widgets.sentence(Widgets.people(report["back"])), " in the shallop" if report["boat"] else "", Widgets.days(report["days"])])
 	else:
 		said.append("You sent %d, and %d came home after %s. %s." % [went, report["back"], Widgets.days(report["days"]), _missing(lost)])
 		said.append("There were too few of them to fight off whoever came in the night.")
@@ -130,8 +130,8 @@ func _remark_on(sim: Colony, goal: Expedition.Goal, report: Dictionary) -> Strin
 		return "Captain Hale: “They wanted more food, sir. Another few days would have done it.”" if goal == Expedition.Goal.TOWN else ""
 	if Expedition.is_shore(goal):
 		if Exploring.is_upstream(sim, goal):
-			return "Ned Pascoe: “You can tell London their river is discovered, sir, or as much of it as a man can walk.”"
-		return "Ned Pascoe: “That's the whole of it, sir. There's nothing past there worth the walk.”"
+			return "Ned Pascoe: “You can tell London their river is discovered, sir, or as much of it as anyone's likely to thank us for.”"
+		return "Ned Pascoe: “That's the whole of it, sir. There's nothing past there worth the trouble.”"
 	return ""
 
 

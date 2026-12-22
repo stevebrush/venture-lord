@@ -9,7 +9,7 @@ enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN }
 ## Time. The calendar and walking speed are deliberately not to scale: people
 ## move at a pace that is pleasant to watch while the days go by.
 const TICKS_PER_DAY := 160
-const SECONDS_PER_DAY := 12.0  ## At normal speed. The sim itself doesn't use it.
+const SECONDS_PER_DAY := 13.5  ## At normal speed. The sim itself doesn't use it.
 const START_YEAR := 1607
 const START_MONTH := 5
 const START_DAY := 1
@@ -445,6 +445,14 @@ const TURN_TICKS := 30  ## Before starting back from anywhere else.
 const ABREAST := 3
 const NEARLY_THERE := 10  ## Cells from the end, when nobody turns back for want of food.
 const KEEP_BACK := TICKS_PER_DAY  ## Of walking for each of them, for whatever goes wrong.
+## The shallop, in cells a tick, where people walk WALK_SPEED. Newport's took two days to
+## get to the falls of the James. The Park Service says it took two days to put one together too.
+const BOAT_SPEED := 0.2
+const BOAT_HOLDS := 18  ## People. Smith's was crowded with 15, and Newport took 23.
+const BOAT_BUILT := 2  ## Days after it is landed, in pieces, until it is ready.
+const COST_DRAG := 4.0  ## Over a ford, for the open water's 1.
+const COST_CLOSE := 1.0  ## Added, when choosing a way, for water right beside the land.
+const BOAT_DANGER := 50  ## Percent of the danger there would be on foot.
 const USUAL_DAYS_OUT := 5  ## What someone would pack for who doesn't know how far it is.
 const INLAND_TRIP := Vector2i(30, 75)  ## Tiles, for those who go to see what is there.
 const MOSTLY_EXPLORED := 90  ## Percent of the country, when there is nothing left to go for.

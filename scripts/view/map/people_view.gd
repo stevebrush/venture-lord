@@ -4,6 +4,7 @@ extends Node3D
 ## carry is put on it.
 
 const B := preload("res://scripts/sim/balance.gd")
+const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
@@ -106,6 +107,7 @@ class Townsperson:
 	var is_loaded := false
 
 
+var boats: BoatsView  ## For those who are out in one.
 var _land: LandView
 var _body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
@@ -253,11 +255,19 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		facing = atan2(middle.x - at.x, middle.y - at.y)
 	figure.root.rotation.y = lerp_angle(figure.root.rotation.y, facing, clampf(delta * TURNS * maxf(speed, 1.0), 0.0, 1.0))
 
+	var seat: Variant = boats.seat_of(sim, settler) if boats != null else null
+	if seat != null:
+		figure.root.position = seat
+		figure.root.rotation.y = boats.facing()
+		is_walking = false
+
 	var is_loaded := settler.carrying != B.Good.NONE
 	var move := "stand"
 	var tool := ""
 	var rate := 0.8 + settler.id % 7 * 0.07
-	if settler.sick > 0 and not is_walking and settler.meal == 0 and not settler.is_working():
+	if seat != null:
+		move = "sit"
+	elif settler.sick > 0 and not is_walking and settler.meal == 0 and not settler.is_working():
 		move = "lie"
 	elif is_walking:
 		move = "carry" if is_loaded else "walk"
@@ -298,7 +308,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	figure.cloth.albedo_color = color.linear_to_srgb()  # Unlike those in the body, which are linear.
 	for each in figure.tools:
 		figure.tools[each].visible = each == tool
-	figure.pack.visible = settler.site < 0
+	figure.pack.visible = settler.site < 0 and seat == null  # Stowed under the benches.
 	figure.muffler.visible = job == Defs.Job.BURY
 	figure.mask.visible = sim.tick_count < settler.bandit_until
 	if figure.good != settler.carrying:

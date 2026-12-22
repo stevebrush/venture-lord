@@ -83,6 +83,50 @@ func test_an_adviser_stops_the_game() -> void:
 	await _frames(2)
 
 
+## A party takes the shallop whenever it can, and is told why when it can't.
+func test_going_in_the_shallop() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var explore := _main._hud.explore
+	check(not _main._map.boats.shallop.visible, "the shallop is there before it is put together")
+	await _click(_button("Explore"))
+	await _click(_middle(explore._quests[1]["choose"]))
+	check(explore._means.text.contains("put together") and explore._means.text.contains("on foot"), "on the first day it says '%s'" % explore._means.text)
+	await _click(_button("Back"))
+	await _key(KEY_X)
+	_main.skip_days(2)
+	await _frames(3)
+	check(_main._map.boats.shallop.visible, "nobody can see the shallop")
+	await _click(_button("Explore"))
+	await _click(_middle(explore._quests[1]["choose"]))
+	await _click(_button("Company: 30"))
+	check(explore._means.text.contains("only holds"), "with thirty it says '%s'" % explore._means.text)
+	var walk := explore._way
+	await _click(_button("Party: 18"))
+	check(explore._means.text.contains("take the shallop") and explore._way < walk * 0.7, "with eighteen it says '%s', %.1f days" % [explore._means.text, explore._way])
+	await _click(_button("Advice"))
+	await _frames(2)
+	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
+	await _click(_button("Embark"))
+	check(sim.parties[0].by_boat, "they walked")
+	_main.skip_days(2)
+	await _frames(3)
+	var one := sim.settler_by_id(sim.parties[0].members[5])
+	check(_main._map.people.place_of(one).distance_to(one.pos) < 1.5, "he isn't sitting in it")
+	await _click(_button("Explore"))
+	await _click(_middle(explore._quests[2]["choose"]))
+	check(explore._means.text.contains("Another party"), "for the next party it says '%s'" % explore._means.text)
+	await _click(_button("Back"))
+	await _click(_middle(explore._quests[3]["choose"]))
+	check(not explore._means.visible, "it talks of boats for going overland")
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_the_dev_panel_and_the_rain() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1

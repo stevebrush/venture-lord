@@ -33,6 +33,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_reputation", "reputation": int}  what London thinks of the governor
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
 ##   {"type": "dev_reveal"}  the whole country has been seen
+##   {"type": "dev_boat"}  a shallop, ready to go
 ##   {"type": "dev_return"}  explorers come back now
 ##   {"type": "dev_ripen"}  every field that has been sown
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
@@ -91,6 +92,9 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		"dev_morale":
 			for settler in sim.settlers:
 				settler.morale = clampi(command["percent"], 0, 100)
+			return ""
+		"dev_boat":
+			sim.boat_from = sim.day()
 			return ""
 		"dev_sick":
 			return _sick(sim, command["count"])

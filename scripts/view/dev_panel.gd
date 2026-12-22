@@ -111,6 +111,7 @@ func _init() -> void:
 	_add_button(london, "End the term", func() -> void: ordered.emit({"type": "dev_term"}))
 	var explorers := _row(column, "Explorers")
 	_add_button(explorers, "Bring back now", func() -> void: ordered.emit({"type": "dev_return"}))
+	_add_button(explorers, "Shallop", func() -> void: ordered.emit({"type": "dev_boat"})).tooltip_text = "One that is ready to go"
 	_add_button(explorers, "Show the whole map", func() -> void: ordered.emit({"type": "dev_reveal"}))
 	_meals = _stock_row(column, "Meals", 50, func(count: int) -> void:
 		ordered.emit({"type": "dev_meals", "count": count})

@@ -40,6 +40,7 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
 const Body := preload("res://scripts/sim/body.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
@@ -53,7 +54,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 36
+const SAVE_VERSION := 37
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -80,6 +81,8 @@ var last_look := {"dead": 0, "corn": 0, "deserted": 0}  ## What there had been w
 var deserted: Array[Dictionary] = []  ## {"name", "day", "took"}, of those who ran off.
 var ending := Standing.Ending.PLAYING
 var tick_count := 0
+## The day from which the shallop is ready, or less than 0 if it is lost. See boats.gd.
+var boat_from := B.BOAT_BUILT
 var map := WorldMap.new()
 var weather := Weather.new()
 var neighbors := Neighbors.new()
@@ -220,6 +223,7 @@ func tick() -> void:
 		Fishing.dismiss_if_fished_out(self)
 		if Worship.is_rest_day(self):
 			rested_on = day()
+		Boats.new_day(self)
 		Standing.new_day(self)
 		Warnings.new_day(self)
 		Food.throw_out_bad(self)
@@ -372,7 +376,7 @@ func is_lost() -> bool:
 ##   {"type": "no_work_no_food", "on": bool}  once there is a watch house
 ##   {"type": "explore", "goal": Expedition.Goal, "party": int, "food": int}  which of
 ##       Expedition.PARTIES, and the barrels they take. To trade in the neighbors' town,
-##       also "copper": int and "axes": int
+##       also "copper": int and "axes": int. With "boat": true they take the shallop
 ##   {"type": "choose_seed", "id": int, "extra": bool}  for a field with its harvest
 ##       in: whether to keep a barrel to plant another field with, or only its own
 ##   {"type": "eat_seed"}  once there is nothing else
@@ -413,7 +417,8 @@ func apply_command(command: Dictionary) -> String:
 			return Discipline.rule_idle(self, command["on"])
 		"explore":
 			return Exploring.explore(
-				self, command["goal"], command["party"], command["food"], command.get("copper", 0), command.get("axes", 0)
+				self, command["goal"], command["party"], command["food"], command.get("copper", 0), command.get("axes", 0),
+				command.get("boat", false)
 			)
 		"choose_seed":
 			return Farming.choose_seed(self, command["id"], command["extra"])
@@ -489,6 +494,7 @@ func to_dict() -> Dictionary:
 		"corn_grown": corn_grown,
 		"corn_before_season": corn_before_season,
 		"last_season_corn": last_season_corn,
+		"boat_from": boat_from,
 		"parties": parties.map(func(each: Expedition) -> Dictionary: return each.to_dict()),
 		"reports": reports.duplicate(true),
 		"meetings": meetings.duplicate(true),
@@ -579,6 +585,7 @@ func from_dict(data: Dictionary) -> void:
 	corn_before_season = int(data["corn_before_season"])
 	last_season_corn = int(data["last_season_corn"])
 	unlock_all = data["unlock_all"]
+	boat_from = int(data["boat_from"])
 	parties.clear()
 	for entry: Dictionary in data["parties"]:
 		var party := Expedition.new()

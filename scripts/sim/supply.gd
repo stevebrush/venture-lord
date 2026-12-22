@@ -2,6 +2,7 @@ extends RefCounted
 ## Ships coming in from England, and what they land.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
@@ -78,6 +79,7 @@ static func _unload(sim: Colony) -> void:
 	sim.buildings[0].add(B.Good.MUSKET, cargo["muskets"])
 	sim.copper += int(cargo["copper"])
 	Newcomers.bring_settlers(sim, cargo["people"])
+	Boats.replace(sim)
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": cargo["food"], "axes": cargo["axes"],
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],

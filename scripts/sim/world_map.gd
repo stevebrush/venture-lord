@@ -67,6 +67,7 @@ var upstream := Vector2i.ZERO
 var river_name := ""
 
 var _astar := AStarGrid2D.new()
+var _water: AStarGrid2D = null  ## The same for a boat. Made when it is first wanted.
 var _slopes := PackedByteArray()  ## See slope_at().
 var _open := PackedByteArray()  ## 1 for each cell that can be walked on.
 var _region := PackedInt32Array()  ## Cells that can reach each other share a number.
@@ -295,6 +296,41 @@ func walk(pos: Vector2, path: Array[Vector2i], pace := 100) -> Vector2:
 	return pos
 
 
+## How hard it is to get a boat across a cell of water. At a ford they have to get out and
+## drag it.
+func row_cost(cell: Vector2i) -> float:
+	return B.COST_DRAG if terrain_at(cell) == Terrain.FORD else B.COST_OPEN
+
+
+## The same as find_path(), by water. It keeps off the land where there is room to.
+func find_water_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	if _water == null:
+		_make_water()
+	if from == to or not in_bounds(from) or not in_bounds(to) or not is_water(from) or not is_water(to):
+		return path
+	path = _water.get_id_path(from, to)
+	if not path.is_empty():
+		path.remove_at(0)
+	return path
+
+
+## The water never changes, so this is only done once.
+func _make_water() -> void:
+	_water = AStarGrid2D.new()
+	_water.region = WHOLE
+	_water.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_water.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_water.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_water.update()
+	for cell in cells_in(WHOLE):
+		if not is_water(cell):
+			_water.set_point_solid(cell, true)
+			continue
+		var is_close := ORTHOGONAL.any(func(step: Vector2i) -> bool: return in_bounds(cell + step) and not is_water(cell + step))
+		_water.set_point_weight_scale(cell, row_cost(cell) + (B.COST_CLOSE if is_close else 0.0))
+
+
 ## True if building on these cells would leave any land cut off from the rest.
 ## `planned` are other footprints that will also block the way once built.
 func would_cut_off(from: Vector2i, rect: Rect2i, planned: Array[Rect2i]) -> bool:
@@ -360,6 +396,7 @@ static func distance(a: Vector2i, b: Vector2i) -> float:
 
 ## Prepares path-finding from the current terrain, trees and buildings.
 func rebuild_paths() -> void:
+	_water = null
 	_find_slopes()
 	_find_open()
 	_astar.region = Rect2i(0, 0, SIZE, SIZE)

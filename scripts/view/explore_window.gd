@@ -13,6 +13,7 @@ signal party_shown(id: int)
 enum Tab { EXPEDITIONS, NEIGHBORS, REPORTS }
 
 const B := preload("res://scripts/sim/balance.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -51,6 +52,8 @@ var _copper := 0  ## To trade with, for a party going to the neighbors.
 var _axes := 0
 var _way := 0.0  ## Days to the end of the way. Only the advisers let on.
 var _kinds: Array[Button] = []
+var _by_boat := false  ## They take the shallop whenever they can.
+var _means: Label  ## How they go, or why it isn't in the shallop.
 var _about_kind: Label
 var _food_count: Label
 var _reach: Label
@@ -130,6 +133,7 @@ func _make_plan() -> void:
 		button.pressed.connect(func() -> void:
 			var days := Exploring.days_out(_sim, Exploring.pick(_sim, _kind), _food)
 			_kind = i
+			_find_way()
 			_food = maxi(1, Exploring.food_for(_sim, Exploring.pick(_sim, _kind), days))  # As far as before.
 			refresh()
 		)
@@ -137,6 +141,8 @@ func _make_plan() -> void:
 		_kinds.append(button)
 	_about_kind = Widgets.paragraph(WIDTH)
 	_plan.add_child(_about_kind)
+	_means = Widgets.paragraph(WIDTH)
+	_plan.add_child(_means)
 
 	_plan.add_child(Widgets.section("Food to take"))
 	row = HBoxContainer.new()
@@ -171,7 +177,7 @@ func _make_plan() -> void:
 	_embark.custom_minimum_size.x = 120
 	_embark.pressed.connect(func() -> void:
 		ordered.emit({
-			"type": "explore", "goal": _goal, "party": _kind, "food": _food, "copper": _copper, "axes": _axes,
+			"type": "explore", "goal": _goal, "party": _kind, "food": _food, "copper": _copper, "axes": _axes, "boat": _by_boat,
 		})
 	)
 	row.add_child(_embark)
@@ -263,12 +269,17 @@ func plan(goal: Expedition.Goal) -> void:
 	_ask.button_pressed = false
 	_copper = 0
 	_axes = 0
-	_way = Exploring.days_along(_sim, Exploring.way_to(_sim, goal))
+	_find_way()
 	var days := float(B.USUAL_DAYS_OUT)
 	if goal == Expedition.Goal.TOWN and _sim.neighbors.is_met:  # They know the way by now.
 		days = _way * 1.1 + 0.3
 	_food = maxi(1, Exploring.food_for(_sim, Exploring.pick(_sim, _kind), days))
 	refresh()
+
+
+func _find_way() -> void:
+	_by_boat = Boats.problem(_sim, _goal, Expedition.PARTIES[_kind]["people"]) == ""
+	_way = Boats.days_along(_sim, Boats.way_to(_sim, _goal)) if _by_boat else Exploring.days_along(_sim, Exploring.way_to(_sim, _goal))
 
 
 ## Returns false if nothing was being planned.
@@ -395,14 +406,18 @@ func _show_plan() -> void:
 	_about_kind.text = "%s Idle people go, the fittest first. Anyone with a skill stays if they can." % KINDS[_kind][1]
 	_food_count.text = Widgets.barrels(_food)
 	var days := Exploring.days_out(_sim, people, _food)
-	_reach.text = "Enough to walk for about %s before they have to turn back. There are %s in store." % [
-		Widgets.days(int(days)), Widgets.barrels(Exploring.food_to_pack(_sim))
+	_means.visible = _goal in Boats.GOALS
+	_means.text = "They will take the shallop, which is faster than walking, and safer. Nobody else can have it until they are back."
+	if not _by_boat:
+		_means.text = "%s They will go on foot." % Boats.problem(_sim, _goal, Expedition.PARTIES[_kind]["people"])
+	_reach.text = "Enough to %s for about %s before they have to turn back. There are %s in store." % [
+		"be on the water" if _by_boat else "walk", Widgets.days(int(days)), Widgets.barrels(Exploring.food_to_pack(_sim))
 	]
 	_goods.visible = _goal == Expedition.Goal.TOWN and _sim.neighbors.is_met
 	_copper_count.text = "%d copper" % _copper
 	_axe_count.text = "1 axe" if _axes == 1 else "%d axes" % _axes
 	_advice.visible = _ask.button_pressed
-	_advice.text = Widgets.advice(_sim, _goal, _way, people)
-	_problem.text = Exploring.explore_problem(_sim, _goal, _kind, _food, _copper, _axes)
+	_advice.text = Widgets.advice(_sim, _goal, _way, people, _by_boat)
+	_problem.text = Exploring.explore_problem(_sim, _goal, _kind, _food, _copper, _axes, _by_boat)
 	_problem.visible = _problem.text != ""
 	_embark.disabled = _problem.text != ""

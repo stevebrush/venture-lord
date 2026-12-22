@@ -22,6 +22,7 @@ const FIRST_SITE := -10  ## Below every building's id, and Building.PLANNED.
 
 var goal := Goal.TOWN
 var kind := 0  ## Which of PARTIES.
+var by_boat := false  ## In the shallop, and not on foot. See boats.gd.
 var phase := Phase.MUSTER
 var members: Array[int] = []  ## Their ids, in the order they walk.
 var went := 0  ## How many, at the start.
@@ -107,7 +108,7 @@ static func regard_change(people: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {
-		"goal": goal, "kind": kind, "phase": phase, "members": members.duplicate(), "went": went,
+		"goal": goal, "kind": kind, "by_boat": by_boat, "phase": phase, "members": members.duplicate(), "went": went,
 		"ticks": ticks, "route": _numbers(route), "leg": _numbers(leg), "gone": gone, "front": front,
 		"stop": stop, "is_stopped": is_stopped, "packed": packed, "eaten": eaten, "owed": owed,
 		"turned": turned, "lost": lost.duplicate(), "fish": fish, "regard": regard, "knew": knew,
@@ -119,6 +120,7 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	goal = int(data["goal"]) as Goal
 	kind = int(data["kind"])
+	by_boat = data["by_boat"]
 	phase = int(data["phase"]) as Phase
 	members.clear()
 	for id: Variant in data["members"]:

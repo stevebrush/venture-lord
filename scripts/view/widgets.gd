@@ -237,7 +237,9 @@ const SAILOR := "Ned Pascoe, ship's master"
 
 ## What someone who knows about such things makes of it. They hint at what it wants. The
 ## smoke can be seen, so they can say how far off it is: `way` is that in days.
-static func advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array[int]) -> String:
+static func advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array[int], by_boat := false) -> String:
+	if by_boat:
+		return _boat_advice(sim, goal, way, people)
 	if Exploring.is_upstream(sim, goal):
 		return says(SAILOR, "That's the river London means, sir. It's broad enough to be the way to the other sea, and it may be. I make it %s or so to walk up to the next great water that comes into it, and %s would feed that many there and back. Tell them to look for fish as they go." % [days(maxi(1, roundi(way))), barrels(Exploring.food_for(sim, people, way * 1.1 + 0.3))])
 	if Expedition.is_shore(goal):
@@ -267,6 +269,16 @@ static func advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array
 	return says(SOLDIER, words)
 
 
+static func _boat_advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array[int]) -> String:
+	var there := "%s or so" % days(maxi(1, roundi(way)))
+	var food := barrels(Exploring.food_for(sim, people, way * 1.1 + 0.3))
+	if Exploring.is_upstream(sim, goal):
+		return says(SAILOR, "Now that's how to discover a river, sir. She's broad and deep all the way. I make it %s to where the next great water comes in, and %s would feed them there and back." % [there, food])
+	if goal == Expedition.Goal.RIVER:
+		return says(SAILOR, "She draws next to nothing, sir. Where it shoals they'll have to get out and drag her over, and that's slow. I make it %s to the head of it, and %s would feed them there and back." % [there, food])
+	return says(SAILOR, "Let them keep in close and look for fish breaking. It's %s to the end of that shore, and %s would feed them there and back. Mind, while they have the boat, nobody else does." % [there, food])
+
+
 ## What a party is doing, as "18 people on the way out, with food for 4 days".
 static func journey(sim: Colony, party: Expedition) -> String:
 	var who := people(sim.workers_at(party.site()).size())
@@ -280,6 +292,8 @@ static func journey(sim: Colony, party: Expedition) -> String:
 				now = "%s in the native town" % who if party.goal == Expedition.Goal.TOWN else "%s at the end of the way" % who
 		Expedition.Phase.BACK:
 			now = "%s on the way home" % who
+	if party.by_boat:
+		now += ", in the shallop"
 	if party.is_stopped and party.phase in [Expedition.Phase.OUT, Expedition.Phase.BACK]:
 		now += ", stopping to eat"
 	if party.is_out():

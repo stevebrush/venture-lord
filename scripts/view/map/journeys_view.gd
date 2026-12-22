@@ -47,7 +47,7 @@ func setup(map: WorldMap, land: LandView, buildings: BuildingsView, material: Ma
 func show_state(sim: Colony) -> void:
 	var there: Dictionary[int, bool] = {}
 	for party in sim.parties:
-		if not party.is_stopped:
+		if not party.is_stopped or party.by_boat:
 			continue
 		var group := sim.workers_at(party.site())
 		if group.is_empty():

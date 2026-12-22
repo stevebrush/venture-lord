@@ -7,6 +7,7 @@ extends RefCounted
 ## the march, a settler's `to_id` is the next cell of the party's leg they are to walk to.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -247,7 +248,7 @@ static func food_to_pack(sim: Colony) -> int:
 
 ## Why this party can't be sent, or "" if it can.
 static func explore_problem(
-	sim: Colony, goal: Expedition.Goal, kind: int, food: int, copper := 0, axes := 0
+	sim: Colony, goal: Expedition.Goal, kind: int, food: int, copper := 0, axes := 0, by_boat := false
 ) -> String:
 	if has_explored(sim, goal) and goal != Expedition.Goal.TOWN:  # They can always go there to trade.
 		return "That way has been explored already."
@@ -264,6 +265,9 @@ static func explore_problem(
 		return "A party has already gone that way."
 	var people := pick(sim, kind)
 	var wanted: int = Expedition.PARTIES[kind]["people"]
+	var no_boat := Boats.problem(sim, goal, wanted) if by_boat else ""
+	if no_boat != "":
+		return no_boat
 	if people.size() < wanted:
 		return "Only %d %s fit to go and idle, and this takes %d." % [
 			people.size(), "person is" if people.size() == 1 else "people are", wanted
@@ -275,13 +279,14 @@ static func explore_problem(
 	return ""
 
 
-static func explore(sim: Colony, goal: Expedition.Goal, kind: int, food: int, copper := 0, axes := 0) -> String:
-	var problem := explore_problem(sim, goal, kind, food, copper, axes)
+static func explore(sim: Colony, goal: Expedition.Goal, kind: int, food: int, copper := 0, axes := 0, by_boat := false) -> String:
+	var problem := explore_problem(sim, goal, kind, food, copper, axes, by_boat)
 	if problem != "":
 		return problem
 	var party := Expedition.new()
 	party.goal = goal
 	party.kind = kind
+	party.by_boat = by_boat
 	party.members = pick(sim, kind)
 	party.went = party.members.size()
 	party.packed = food * B.BARREL
@@ -346,6 +351,8 @@ static func _update(sim: Colony, party: Expedition) -> void:
 		var risk := Expedition.danger(party.goal, people.size(), sim.neighbors.regard, spirits / people.size())
 		if Gifts.knows(sim, Gifts.Gift.GUIDE) and not Expedition.is_shore(party.goal):
 			risk = risk * B.GUIDED_DANGER / 100
+		if party.by_boat:
+			risk = risk * B.BOAT_DANGER / 100
 		if sim.rng.randi_range(1, 1000) <= risk:
 			_come_to_grief(sim, party, people)
 			return
@@ -368,22 +375,29 @@ static func muster(sim: Colony, settler: Settler) -> void:
 	settler.task = Settler.Task.MARCH
 	if party.is_out():
 		return
-	var spots := Tasks.cells_around(sim, Rect2i(Tasks.gathering_cell(sim), Vector2i.ONE), party.members.size())
+	var from := Boats.bank(sim) if party.by_boat else Tasks.gathering_cell(sim)
+	var spots := Tasks.cells_around(sim, Rect2i(from, Vector2i.ONE), party.members.size())
 	settler.path = sim.map.find_path(settler.cell(), spots[party.members.find(settler.id) % spots.size()])
 
 
 static func _set_out(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
 	party.phase = Expedition.Phase.OUT
-	party.route = way_to(sim, party.goal)
+	party.route = Boats.way_to(sim, party.goal) if party.by_boat else way_to(sim, party.goal)
 	party.leg = party.route.duplicate()
 	party.owed = _hunger_of(sim, party.members)
 	for settler in people:
 		settler.to_id = 0
+	if party.by_boat:
+		Boats.board(sim, people)
 	sim.revision += 1
 
 
 ## Whoever leads goes a cell at a time, and the rest follow a few abreast.
 static func _march(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
+	if party.by_boat:
+		if Boats.row(sim, party, people):
+			_arrive(sim, party, people)
+		return
 	var leader := people[0]
 	var is_last := party.front >= party.leg.size() - 1
 	if is_last and leader.path.is_empty() and (leader.to_id > party.front or party.leg.is_empty()):
@@ -522,11 +536,14 @@ static func _turn(sim: Colony, party: Expedition, people: Array[Settler], why: E
 	party.stop = ticks
 	party.gone += party.front
 	party.phase = Expedition.Phase.THERE
-	var spots := Tasks.cells_around(sim, Rect2i(people[0].cell(), Vector2i.ONE), people.size())
+	var spots: Array[Vector2i] = []
+	if not party.by_boat:
+		spots = Tasks.cells_around(sim, Rect2i(people[0].cell(), Vector2i.ONE), people.size())
 	for i in people.size():
 		people[i].clear_task()
 		people[i].task = Settler.Task.CAMP
-		people[i].path = sim.map.find_path(people[i].cell(), spots[i % spots.size()])
+		if not party.by_boat:  # They stay in it, lying in close to the bank.
+			people[i].path = sim.map.find_path(people[i].cell(), spots[i % spots.size()])
 	_light_fire(people, people[0].cell())
 
 
@@ -535,7 +552,7 @@ static func _start_back(sim: Colony, party: Expedition) -> void:
 	party.phase = Expedition.Phase.BACK
 	party.leg = party.route.slice(0, party.gone + 1)
 	party.leg.reverse()
-	party.leg.append(Tasks.gathering_cell(sim))
+	party.leg.append(Boats.mooring(sim) if party.by_boat else Tasks.gathering_cell(sim))
 	party.front = 0
 	for settler in _people(sim, party):
 		settler.to_id = 0
@@ -544,7 +561,7 @@ static func _start_back(sim: Colony, party: Expedition) -> void:
 
 ## Finds another way on if something stands in this one.
 static func _mend(sim: Colony, party: Expedition) -> void:
-	if party.leg.slice(party.front).all(sim.map.is_walkable):
+	if party.by_boat or party.leg.slice(party.front).all(sim.map.is_walkable):
 		return
 	var from := Colony.NOWHERE
 	for settler in _people(sim, party):
@@ -575,6 +592,8 @@ static func replan(sim: Colony, settler: Settler) -> void:
 	var party := party_of(sim, settler)
 	if party == null or not party.is_out():
 		settler.clear_task()
+		return
+	if party.by_boat:
 		return
 	var to := party.leg[clampi(settler.to_id - 1, 0, party.leg.size() - 1)] if not party.leg.is_empty() else settler.cell()
 	settler.path = sim.map.find_path(settler.cell(), to)
@@ -607,6 +626,11 @@ static func _come_to_grief(sim: Colony, party: Expedition, people: Array[Settler
 
 static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
 	sim.parties.erase(party)
+	if party.by_boat and party.is_out():
+		if people.is_empty():
+			sim.boat_from = -1  # Nobody was left to bring it home.
+		else:
+			Boats.go_ashore(sim, people)
 	for settler in people:
 		settler.clear_task()
 		settler.site = 0
@@ -619,7 +643,7 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 	if not party.is_out():  # They died before they could leave.
 		return
 	sim.reports.append({
-		"goal": party.goal, "went": party.went, "back": people.size(), "lost": party.lost.duplicate(),
+		"goal": party.goal, "boat": party.by_boat, "went": party.went, "back": people.size(), "lost": party.lost.duplicate(),
 		"fish": party.fish, "end": party.turned == Expedition.Turned.AT_THE_END and not people.is_empty(),
 		"turned": party.turned, "regard": party.regard, "day": sim.day(),
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew,
