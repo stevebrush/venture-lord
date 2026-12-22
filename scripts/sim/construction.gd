@@ -84,8 +84,6 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	var unlock: Defs.Unlock = Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE)
 	if sim.unlock_all:
 		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.FISH and not sim.map.known_fish.is_empty():
-		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.SEED and sim.has_had_seed:
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.DEATH and not sim.dead.is_empty():

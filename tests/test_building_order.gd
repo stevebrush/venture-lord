@@ -56,7 +56,7 @@ func test_order_what_unlocks_what() -> void:
 	var sim := _fresh()
 	_lend(sim, 500)
 	_lend_corn(sim, 10)
-	var after := {Defs.FISHING_STAGE: Defs.Unlock.FISH}
+	var after := {Defs.GRAVEYARD: Defs.Unlock.DEATH}
 	for kind: String in after:
 		check_eq(Construction.waits_for(sim, kind), after[kind], "what a %s waits for" % kind)
 		check(_start(sim, kind) != "", "a %s was started at the landing" % kind)
@@ -70,7 +70,7 @@ func test_order_what_unlocks_what() -> void:
 	for kind: String in after:
 		check(_start(sim, kind) != "", "a %s with only a camp" % kind)
 	_explore(sim, Expedition.Goal.LEFT)
-	check_eq(_start(sim, Defs.FISHING_STAGE), "", "a fishing stage once fish are found")
+	check_eq(_start(sim, Defs.FISHING_STAGE), "", "a fishing stage by the fish near the landing place")
 	check(not sim.neighbors.is_met, "they know the neighbors before the town is found")
 	_explore(sim, Expedition.Goal.TOWN)
 	check(sim.neighbors.is_met, "they don't know the neighbors once the town is found")

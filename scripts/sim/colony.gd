@@ -189,6 +189,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 		dice = RandomNumberGenerator.new()
 		dice.seed = place.map_seed
 	Fishing.stock_the_shore(self, dice)
+	Fishing.know_the_near(self)
 	Hunting.stock_the_woods(self)
 	ship.plan(seed_value, 0)
 	Sight.look_from_the_ship(self)

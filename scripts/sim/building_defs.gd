@@ -32,9 +32,9 @@ enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL }
 enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING, HUNTING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
-## What has to happen before something can be built: nothing, explorers finding fish,
-## having seed corn, or someone dying. LATER is for what has no use in the game yet.
-enum Unlock { NONE, FISH, SEED, DEATH, LATER }
+## What has to happen before something can be built: nothing, having seed corn, or
+## someone dying. LATER is for what has no use in the game yet.
+enum Unlock { NONE, SEED, DEATH, LATER }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -99,7 +99,6 @@ const DEFS := {
 		"keeps": [B.Good.FOOD],
 		"slots": 9,
 		"covered": false,
-		"unlock": Unlock.FISH,
 		"homes": 0,
 	},
 	STOREHOUSE: {

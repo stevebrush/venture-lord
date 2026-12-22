@@ -149,14 +149,14 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 				check_eq(rows[kind]["button"].visible, build.TAB_OF[kind] == tab, "whether a %s shows on tab %d" % [kind, tab])
 		check(root.get_visible_rect().encloses(build.get_global_rect()), "tab %d runs off the screen" % tab)
 	check(_main._hud._stores.text.contains("Lumber 45"), "the top bar says '%s'" % _main._hud._stores.text)
-	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.BUNKHOUSE: "45 lumber", Defs.CHAPEL: "40 lumber", Defs.HUNTING_CAMP: "8 lumber", Defs.WATCH_HOUSE: "15 lumber", Defs.WELL: "no lumber"}
+	var open := {Defs.LUMBER_CAMP: "no lumber", Defs.COOK_FIRE: "10 lumber", Defs.STOREHOUSE: "40 lumber", Defs.BUNKHOUSE: "45 lumber", Defs.CHAPEL: "40 lumber", Defs.HUNTING_CAMP: "8 lumber", Defs.WATCH_HOUSE: "15 lumber", Defs.WELL: "no lumber", Defs.FISHING_STAGE: "15 lumber"}
 	for kind in rows:
 		check_eq(rows[kind]["button"].disabled, not open.has(kind), "whether a %s is locked at the start" % kind)
 		if open.has(kind):
 			check_eq(told.call(kind), open[kind], "the price of a %s" % kind)
-	check_eq(told.call(Defs.FISHING_STAGE), "explore first", "what the fishing stage waits for")
+	check_eq(told.call(Defs.GRAVEYARD), "nobody has died", "what the graveyard waits for")
 	check(not rows[Defs.FIELD]["button"].visible, "corn fields are given away")
-	await _pick(Defs.FISHING_STAGE)
+	await _pick(Defs.GRAVEYARD)
 	check_eq(_main._tool, Hud.Tool.LOOK, "a locked button did something")
 
 	# A camp and a storehouse use up what the ship left.
@@ -175,9 +175,10 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 50})
 
-	# Nothing is known of any fish. Explorers find them.
+	# Only the fish near the landing place are known. Explorers find the rest.
 	var shoals := _main._map.sea.shoals
-	check(shoals.values().all(func(each: Node3D) -> bool: return not each.visible), "fish are shown before they are found")
+	check(shoals.keys().all(func(spot: Vector2i) -> bool: return shoals[spot].visible == Fishing.knows_fish(sim, spot)), "fish are shown before they are found")
+	check(shoals.values().any(func(each: Node3D) -> bool: return each.visible), "no fish known near the landing place")
 	await _key(KEY_X)
 	var explore := _main._hud.explore
 	check(explore.visible, "the key didn't open the window")
@@ -302,6 +303,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Trade"))
 	await _frames(2)
 	await _click(_button("Build"))
+	await _click(_middle(_main._hud.build.tabs[_main._hud.build.TAB_OF[Defs.FIELD]]))
 	await _frames(2)
 	check(root.get_visible_rect().encloses(_main._hud.build.get_global_rect()), "the list runs off the screen")
 	check(rows[Defs.FIELD]["button"].visible and not rows[Defs.FIELD]["button"].disabled, "fields are still locked")

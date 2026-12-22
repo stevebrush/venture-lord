@@ -172,8 +172,6 @@ static func is_short_of_seed(sim: Colony, field: Building) -> bool:
 ## Both are "" for one that can be built.
 static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 	match unlock:
-		Defs.Unlock.FISH:
-			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.SEED:
 			return ["no seed corn", "You have no corn to plant."]
 		Defs.Unlock.DEATH:

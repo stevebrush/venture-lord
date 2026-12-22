@@ -110,14 +110,14 @@ func test_explore_finds_fish() -> void:
 	var found := 0
 	for seed_value in 5:
 		var sim := _fresh(seed_value)
-		check(not sim.map.fish.keys().any(func(spot: Vector2i) -> bool: return Fishing.knows_fish(sim, spot)), "fish known from the start")
-		check_eq(Construction.waits_for(sim, Defs.FISHING_STAGE), Defs.Unlock.FISH, "what a fishing stage waits for")
+		for spot: Vector2i in sim.map.fish:  # Only those near the landing place are known from the start.
+			check_eq(Fishing.knows_fish(sim, spot), WorldMap.distance(spot, sim.map.landing) <= B.NEAR_SHORE, "map %d: whether %s is known" % [seed_value, spot])
+		check_eq(Construction.waits_for(sim, Defs.FISHING_STAGE), Defs.Unlock.NONE, "what a fishing stage waits for")
+		var known := sim.map.known_fish.size()
 		_explore(sim, Goal.LEFT)
 		sim.apply_command({"type": "dev_return"})
-		found += sim.map.known_fish.size()
-		check_eq(sim.reports[0]["fish"], sim.map.known_fish.size(), "map %d: the report" % seed_value)
-		if not sim.map.known_fish.is_empty():
-			check_eq(Construction.waits_for(sim, Defs.FISHING_STAGE), Defs.Unlock.NONE, "fishing stages once fish are found")
+		found += sim.map.known_fish.size() - known
+		check_eq(sim.reports[0]["fish"], sim.map.known_fish.size() - known, "map %d: the report" % seed_value)
 		for spot in sim.map.known_fish:
 			check(sim.map.is_explored(spot), "map %d: fish found where nobody has looked" % seed_value)
 	check(found >= 7, "fishing spots found on 5 maps: %d" % found)

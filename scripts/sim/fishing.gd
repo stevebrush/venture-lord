@@ -15,6 +15,14 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
+## Those near the landing place are known from the start: the shore was the first thing
+## anyone saw. Exploring finds the rest.
+static func know_the_near(sim: Colony) -> void:
+	for spot in sim.map.fish:
+		if WorldMap.distance(spot, sim.map.landing) <= B.NEAR_SHORE:
+			sim.map.known_fish[spot] = true
+
+
 static func knows_fish(sim: Colony, spot: Vector2i) -> bool:
 	return sim.unlock_all or sim.map.known_fish.has(spot)
 
