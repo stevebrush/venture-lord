@@ -1146,12 +1146,14 @@ func test_fishing_too_hard_empties_a_spot() -> void:
 		_run(sim, 200)
 		left.append(Fishing.fish_left(sim, dock))
 		caught.append(sim.barrels_caught)
+		var told := sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "fished_out")
+		check_eq(told, count == 6, "whether %d people fished it out, and were sent home" % count)
 		# Leaving a spot alone lets it recover.
 		_send(sim, dock, [])
 		_run(sim, 250)
 		check(Fishing.fish_left(sim, dock) > 0.9, "only %.2f back after a rest" % Fishing.fish_left(sim, dock))
 	check(left[0] > 0.4, "two people left %.2f" % left[0])
-	check(left[1] < 0.1, "six people left %.2f" % left[1])
+	check(left[1] < left[0], "six people left %.2f, and two %.2f" % [left[1], left[0]])
 	check(caught[1] < caught[0] * 2, "six people caught %d, two caught %d" % [caught[1], caught[0]])
 
 

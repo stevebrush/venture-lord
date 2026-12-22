@@ -74,3 +74,35 @@ func test_hunting_needs_muskets() -> void:
 	var cell := sim.map.landing - Vector2i(22, 0)
 	var plan := Construction.plan_building(sim, Defs.HUNTING_CAMP, cell)
 	check(Construction.start_problem(sim, plan, Crews.suggest_workers(sim, plan), []).contains("musket"), "a camp started with no muskets")
+
+
+## Fishers and hunters eat what they catch where they catch it, and come home once there
+## is nothing left to catch.
+func test_hunting_living_off_the_catch() -> void:
+	var sim := _colony()
+	sim.needs_off = false
+	var dock := _dock(sim)
+	_staff(sim, dock, 2)
+	var fisher := sim.settler_by_id(sim.workers_at(dock.id)[0])
+	dock.add(B.Good.FOOD, 1)
+	fisher.hunger = B.MEAL * 2
+	fisher.clear_task()
+	check(Food.go_to_eat(sim, fisher) and fisher.to_id == dock.id, "the fisher went elsewhere to eat")
+	var camp := _hunters(sim, 2)
+	var hunter := sim.settler_by_id(sim.workers_at(camp.id)[0])
+	check(not Food.go_to_eat(sim, hunter) or hunter.to_id != camp.id, "eating at a camp with nothing there")
+	# The fish are gone, and so are the fishers, once their catch is carried in.
+	dock.add(B.Good.FOOD, -dock.food())
+	sim.map.fish[dock.spot] = B.FISH - 1
+	for tick in B.TICKS_PER_DAY + 1:
+		sim.tick()
+	check(sim.workers_at(dock.id).is_empty(), "fishers kept at an empty spot")
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "fished_out"), "no word of it")
+	# And the deer.
+	for block in sim.map.deer.keys():
+		sim.map.deer[block] = 0
+	camp.add(B.Good.FOOD, -camp.food())
+	for tick in B.TICKS_PER_DAY + 1:
+		sim.tick()
+	check(sim.workers_at(camp.id).is_empty(), "hunters kept where there are no deer")
+

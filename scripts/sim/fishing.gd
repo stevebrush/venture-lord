@@ -6,6 +6,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -135,7 +136,9 @@ static func _can_be_reached(sim: Colony, spot: Vector2i) -> bool:
 static func find_fishing_work(sim: Colony, settler: Settler, claims: Claims, dock: Building) -> bool:
 	var claimed: int = claims.stock.get(Vector2i(dock.id, B.Good.FOOD), 0)
 	var caught := dock.amount(B.Good.FOOD) - claimed
-	var can_fish: bool = sim.map.fish.get(dock.spot, 0) >= B.FISH
+	var can_fish: bool = sim.map.fish.get(dock.spot, 0) >= B.FISHED_OUT
+	if can_fish:
+		caught -= B.KEPT_AT_CAMP  # Something to eat there.
 	if caught >= B.LOAD[B.Good.FOOD] or (caught > 0 and not can_fish):
 		# To the closest storehouse with room, or else the landing place.
 		var store := Hauling.closest_storehouse(sim, dock, claims, B.LOAD[B.Good.FOOD])
@@ -154,7 +157,7 @@ static func ticks_for_a_barrel(sim: Colony) -> int:
 
 static func fish(sim: Colony, settler: Settler) -> void:
 	var dock := sim.building_by_id(settler.to_id)
-	if dock.room() <= 0 or sim.map.fish.get(dock.spot, 0) < B.FISH:
+	if dock.room() <= 0 or sim.map.fish.get(dock.spot, 0) < B.FISHED_OUT:
 		settler.clear_task()
 		return
 	dock.making += 1
@@ -164,3 +167,20 @@ static func fish(sim: Colony, settler: Settler) -> void:
 		dock.add(B.Good.FOOD, 1)
 		sim.barrels_caught += 1
 		settler.clear_task()
+
+
+## Once a day: a stage whose fish are gone sends its people home, once they have carried
+## away what they caught, and doesn't ask for any until there are fish worth going after.
+static func dismiss_if_fished_out(sim: Colony) -> void:
+	for dock in sim.buildings:
+		if dock.kind != Defs.FISHING_STAGE or not dock.done:
+			continue
+		var fish: int = sim.map.fish.get(dock.spot, 0)
+		if dock.spent and fish >= B.FISH_BACK:
+			dock.spent = false
+		if dock.food() > 0 or fish >= B.FISHED_OUT:
+			continue
+		dock.spent = true
+		if not sim.workers_at(dock.id).is_empty():
+			Crews.free_people(sim, sim.workers_at(dock.id))
+			sim.tell({"kind": "fished_out", "name": dock.title()})

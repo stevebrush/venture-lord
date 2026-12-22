@@ -98,7 +98,7 @@ static func crew_to_choose(sim: Colony, building: Building) -> int:
 ## Whether there is work here and nobody to do it, or some are missing and there
 ## are idle people who could take their place.
 static func needs_people(sim: Colony, building: Building) -> bool:
-	if not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE:
+	if not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE or building.spent:
 		return false
 	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
 

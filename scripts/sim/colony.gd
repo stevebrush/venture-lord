@@ -51,7 +51,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 28
+const SAVE_VERSION := 29
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -199,6 +199,8 @@ func tick() -> void:
 		Housing.house_people(self)
 		Burial.tidy(self)
 		Hunting.new_day(self)
+		Hunting.dismiss_if_hunted_out(self)
+		Fishing.dismiss_if_fished_out(self)
 		if Worship.is_rest_day(self):
 			rested_on = day()
 		Standing.new_day(self)

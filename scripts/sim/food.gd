@@ -18,6 +18,7 @@ const Burial := preload("res://scripts/sim/burial.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SEATS := 40  ## Places to eat around a kitchen.
+const LIVE_OFF_THE_LAND: Array[Defs.Job] = [Defs.Job.HUNT, Defs.Job.FISH]  ## See _own_catch().
 
 
 ## How many more days the colony's food would last if everyone went on as they
@@ -98,7 +99,7 @@ static func can_stop_to_eat(settler: Settler) -> bool:
 ## Sets off for the closest kitchen with a meal to spare, or else for cold food.
 ## Returns false if there is neither, and then they go on with whatever they were doing.
 static func go_to_eat(sim: Colony, settler: Settler) -> bool:
-	var kitchen := _hunters_camp(sim, settler)
+	var kitchen := _own_catch(sim, settler)
 	if kitchen == null:
 		kitchen = _kitchen_for(sim, settler)
 	if kitchen == null:
@@ -111,12 +112,13 @@ static func go_to_eat(sim: Colony, settler: Settler) -> bool:
 	return Tasks.set_off(sim, settler)
 
 
-## Hunters eat at their camp when there is venison there, roasted at its fire.
-static func _hunters_camp(sim: Colony, settler: Settler) -> Building:
-	var camp := sim.building_by_id(settler.site)
-	if camp == null or camp.job() != Defs.Job.HUNT or not camp.done:
+## Hunters and fishers live off what they catch: they eat at their camp or stage when
+## there is something there, cooked over a fire, and only go home when there isn't.
+static func _own_catch(sim: Colony, settler: Settler) -> Building:
+	var post := sim.building_by_id(settler.site)
+	if post == null or not post.done or post.job() not in LIVE_OFF_THE_LAND:
 		return null
-	return camp if camp.opened > 0 or _cold_food(camp, Claims.of(sim)) != B.Good.NONE else null
+	return post if post.opened > 0 or _cold_food(post, Claims.of(sim)) != B.Good.NONE else null
 
 
 ## The closest kitchen with enough for this one after feeding all those already on
@@ -176,13 +178,15 @@ static func _cold_food(store: Building, claims: Claims) -> B.Good:
 ## Opens barrels until there is enough for someone, or no more to open.
 static func _open_barrels(sim: Colony, store: Building, wanted: int) -> void:
 	var claims := Claims.of(sim)
+	# Cooked over a fire where they catch it, it goes as far as at a kitchen.
+	var lasts := B.BARREL if store.job() in LIVE_OFF_THE_LAND else B.COLD_BARREL
 	while store.opened < wanted:
 		var good := _cold_food(store, claims)
 		if good == B.Good.NONE:
 			return
 		store.add(good, -1)
-		mix_in(store, B.BAD_COLD if good == B.Good.BAD else 0, store.opened, B.COLD_BARREL)
-		store.opened += B.COLD_BARREL
+		mix_in(store, B.BAD_COLD if good == B.Good.BAD else 0, store.opened, lasts)
+		store.opened += lasts
 		sim.barrels_eaten_cold += 1
 
 
@@ -203,7 +207,7 @@ static func eat(sim: Colony, settler: Settler) -> void:
 		var kitchen := sim.building_by_id(settler.to_id)
 		var wanted := settler.portion(sim.ration)
 		var is_cold := kitchen.job() != Defs.Job.COOK
-		var roasts := kitchen.job() == Defs.Job.HUNT
+		var roasts := kitchen.job() in LIVE_OFF_THE_LAND
 		if is_cold:
 			_open_barrels(sim, kitchen, wanted)
 		var served := mini(wanted, kitchen.opened if is_cold else kitchen.cooked)

@@ -13,6 +13,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -118,8 +119,10 @@ static func ticks_for_a_deer(sim: Colony, camp: Building) -> int:
 ## no more deer to go after, and otherwise go out to where the deer are.
 static func find_hunting_work(sim: Colony, settler: Settler, claims: Claims, camp: Building) -> bool:
 	var claimed: int = claims.stock.get(Vector2i(camp.id, B.Good.FOOD), 0)
-	var taken := camp.amount(B.Good.FOOD) - claimed - B.KEPT_AT_CAMP  # Something to eat there.
+	var taken := camp.amount(B.Good.FOOD) - claimed
 	var block := best_block(sim, camp)
+	if block != Colony.NOWHERE:
+		taken -= B.KEPT_AT_CAMP  # Something to eat there.
 	if taken >= B.LOAD[B.Good.FOOD] or (taken > 0 and block == Colony.NOWHERE):
 		var store := Hauling.closest_storehouse(sim, camp, claims, B.LOAD[B.Good.FOOD])
 		if store == null:
@@ -168,3 +171,20 @@ static func hunt(sim: Colony, settler: Settler) -> void:
 		settler.clear_task()
 	elif settler.load >= B.HUNT_STINT:
 		settler.clear_task()
+
+
+## Once a day: a camp with no deer left within reach sends its hunters home, once they
+## have carried away what they took, and doesn't ask for any until the deer come back.
+static func dismiss_if_hunted_out(sim: Colony) -> void:
+	for camp in sim.buildings:
+		if camp.kind != Defs.HUNTING_CAMP or not camp.done:
+			continue
+		var has_deer := best_block(sim, camp) != Colony.NOWHERE
+		if camp.spent and has_deer:
+			camp.spent = false
+		if camp.food() > 0 or has_deer:
+			continue
+		camp.spent = true
+		if not sim.workers_at(camp.id).is_empty():
+			Crews.free_people(sim, sim.workers_at(camp.id))
+			sim.tell({"kind": "hunted_out", "name": camp.title()})
