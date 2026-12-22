@@ -26,7 +26,7 @@ const Discipline := preload("res://scripts/sim/discipline.gd")
 const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.FOOD: "Food", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
 const HEIGHT := 372.0
-const FIRST_LETTER := "To the governor, from the Council in London. The ships have set you down with what men and provisions could be got, and will sail for home when they are unladen. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and as our instructions direct, see to these things:"
+const FIRST_LETTER := "To the governor, from the Council in London. The ships have set you down with what men and provisions could be got, and will sail for home once you are settled and they have their lading. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and as our instructions direct, see to these things:"
 const LATER_LETTER := "To the governor, from the Council in London. We have sent you more men and what provisions could be got. Before our next ship comes, see to these things:"
 const RATIONS := {
 	B.Ration.FULL: ["Full", "Everyone eats as much as they need."],
