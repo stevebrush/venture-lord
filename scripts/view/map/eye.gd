@@ -123,6 +123,13 @@ func visit(at: Vector2, zoom_step: int, aside := 0.0) -> void:
 	_glide(_land.place(at) - basis.x * aside * SIZES[zoom_step] / get_viewport().get_visible_rect().size.y)
 
 
+## Glides somewhere for good, with nothing to go back to.
+func glide_to(at: Vector2, zoom_step: int) -> void:
+	_left = {}
+	_zoom = zoom_step
+	_glide(_land.place(at))
+
+
 func leave() -> void:
 	if _left.is_empty():
 		return

@@ -1098,7 +1098,7 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _frames(2)
 	await _click(_button("Orders"))
 	await _frames(2)
-	check_eq(ticked.call(), [1], "orders met after finding the town")
+	check_eq(ticked.call(), [Orders.Order.COUNTRY] if Orders.current(sim).has(Orders.Order.COUNTRY) else [], "orders met after finding the town")
 	await _click(_button("Explore"))
 	await _click(_button("Reports"))
 	await _frames(2)
@@ -1152,7 +1152,7 @@ func test_a_ship_comes_in() -> void:
 	check(hud.ship.visible and _main._is_stopped(), "nobody was told that it has landed")
 	check(screen.encloses(hud.ship.panel.get_global_rect()), "its window runs off the screen")
 	var told := "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
-	for wanted: String in ["400 barrels of food", "20 new settlers", "Raise a storehouse", "Dig a well"]:
+	for wanted: String in ["400 barrels of food", "20 new settlers", "Raise a storehouse", "Send us home clapboard"]:
 		check(told.contains(wanted), "the window doesn't mention '%s'" % wanted)
 	await _key(KEY_ESCAPE)
 	check(hud.ship.visible and not hud.menu.visible, "Escape closed it")

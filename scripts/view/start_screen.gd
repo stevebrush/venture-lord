@@ -131,6 +131,7 @@ func _show_survival(seed_value: int) -> void:
 		_launch(func(game: Node) -> void:
 			game.place = Place.survival(_run_seed)
 			game.game_seed = _run_seed
+			game.opening = true
 		)
 	)
 	_button("Roll again", func() -> void: _show_survival(randi()))
@@ -144,7 +145,10 @@ func _show_scenarios() -> void:
 		_page.add_child(Widgets.section(scenario["name"]))
 		_say(scenario["about"])
 		_button("Begin", func() -> void:
-			_launch(func(game: Node) -> void: game.place = Place.jamestown())
+			_launch(func(game: Node) -> void:
+				game.place = Place.jamestown()
+				game.opening = true
+			)
 		)
 	_button("Back", _show_title)
 

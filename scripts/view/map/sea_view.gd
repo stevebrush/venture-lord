@@ -11,12 +11,17 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SAILS_FROM := Vector2(22, 20)  ## From where it lies, in cells out to sea and to the left.
 const LIES := Vector2(3.0, -1.5)  ## From the first deep water, the same way.
+const SAILS_OFF := 16.0  ## Seconds that the ship which brought them takes to go out of sight.
 
 var ship := MeshInstance3D.new()
 var shoals: Dictionary[Vector2i, MeshInstance3D] = {}
 
 var _at_sea: ArrayMesh
 var _at_anchor: ArrayMesh
+## The ship that brought the colony, at the start of a game: it lies at anchor until
+## sail_away(), then goes. This is only for show; the sim has no ship about.
+var _brought := false
+var _sailed := -1.0  ## When it set sail, in seconds.
 
 
 func setup(wood: Material) -> void:
@@ -50,26 +55,49 @@ func _show_shoals(sim: Colony) -> void:
 		shoals[cell].material_override.set_shader_parameter("fish", sim.map.fish[cell] / float(B.MOST_FISH))
 
 
+## Has the ship that brought the colony lie at the landing place, until sail_away().
+func hold_ship() -> void:
+	_brought = true
+
+
+func sail_away() -> void:
+	_sailed = Time.get_ticks_msec() * 0.001
+
+
+## Where a ship lies off the landing place.
+static func berth(sim: Colony) -> Vector2:
+	var deep := sim.map.landing
+	while sim.map.in_bounds(deep) and sim.map.terrain_at(deep) != WorldMap.Terrain.DEEP:
+		deep += sim.map.seaward
+	return Vector2(deep) + Vector2(sim.map.seaward) * LIES.x + Vector2(sim.map.leftward()) * LIES.y
+
+
 ## Comes in from the open sea, lies off the landing place, and goes the same way.
 func _show_ship(sim: Colony) -> void:
-	ship.visible = sim.ship.is_about()
+	var at_state := sim.ship.at
+	var near := sim.ship.how_near()
+	if _brought and not sim.ship.is_about():
+		at_state = Ship.At.HERE
+		near = 1.0
+		if _sailed >= 0.0:
+			at_state = Ship.At.LEAVING
+			near = 1.0 - (Time.get_ticks_msec() * 0.001 - _sailed) / SAILS_OFF
+			if near <= 0.0:
+				_brought = false
+	ship.visible = at_state != Ship.At.SEA
 	if not ship.visible:
 		return
 	var out := Vector2(sim.map.seaward)
 	var left := Vector2(sim.map.leftward())
-	var deep := sim.map.landing
-	while sim.map.in_bounds(deep) and sim.map.terrain_at(deep) != WorldMap.Terrain.DEEP:
-		deep += sim.map.seaward
-	var berth := Vector2(deep) + out * LIES.x + left * LIES.y
+	var berth := berth(sim)
 	var from := berth + out * SAILS_FROM.x + left * SAILS_FROM.y
-	var near := sim.ship.how_near()
 	var at := berth.lerp(from, pow(1.0 - near, 1.4))
-	ship.mesh = _at_anchor if sim.ship.at == Ship.At.HERE else _at_sea
+	ship.mesh = _at_anchor if at_state == Ship.At.HERE else _at_sea
 	# At anchor it lies along the shore.
 	var way := (berth - from).normalized()
-	if sim.ship.at == Ship.At.LEAVING:
+	if at_state == Ship.At.LEAVING:
 		way = -way
-	elif sim.ship.at == Ship.At.HERE:
+	elif at_state == Ship.At.HERE:
 		way = -left
 	var time := Time.get_ticks_msec() * 0.001
 	ship.position = Vector3(at.x, LandView.SEA_LEVEL + sin(time * 0.9) * 0.03, at.y)

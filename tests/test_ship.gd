@@ -4,6 +4,7 @@ extends "res://tests/test_colony.gd"
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 
 
@@ -97,14 +98,14 @@ func test_ship_orders_decide_the_next_cargo() -> void:
 	var sim := _colony()
 	check_eq(Orders.current(sim), Orders.LISTS[0], "the first orders")
 	check(Orders.current(sim).all(func(order: Orders.Order) -> bool: return not Orders.is_met(sim, order)), "something is done already")
-	for kind: String in [Defs.STOREHOUSE, Defs.FISHING_STAGE]:
+	for kind: String in [Defs.STOREHOUSE, Defs.WATCH_HOUSE]:
 		sim.apply_command({"type": "dev_unlock", "on": true})
 		sim.apply_command({"type": "dev_reveal"})
 		var built := _place(sim, sim.map.landing - Vector2i(8 if kind == Defs.STOREHOUSE else 0, 0), kind)
 		check(not Orders.is_met(sim, Orders.Order.STOREHOUSE) or kind != Defs.STOREHOUSE, "a site counts as built")
 		sim.apply_command({"type": "dev_finish", "id": built.id})
 	var first := _land(sim)
-	check_eq(first["met"], [Orders.Order.STOREHOUSE, Orders.Order.FISHERY] as Array[int], "orders carried out")
+	check_eq(first["met"], [Orders.Order.STOREHOUSE, Orders.Order.WATCH] as Array[int], "orders carried out")
 	check_eq(first["missed"].size(), 2, "orders not carried out")
 	check_eq(first["food"], B.FIRST_CARGO["food"], "the first cargo, whatever was done")
 
@@ -166,3 +167,28 @@ func test_ship_saves() -> void:
 		_run(loaded, 2)
 		check(loaded.to_json() == sim.to_json(), "drifts after loading at step %d" % step)
 	check(sim.ship.landings.size() >= 2, "only %d ships came" % sim.ship.landings.size())
+
+
+## London's freight goes aboard the second ship, if there is lumber to spare for it.
+func test_ship_freight() -> void:
+	var sim := _colony()
+	_land(sim)
+	check(Orders.current(sim).has(Orders.Order.FREIGHT), "no freight asked for")
+	check(not Orders.is_met(sim, Orders.Order.FREIGHT), "the freight is there already")
+	_see_off(sim)
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": B.ORDER_FREIGHT + 20})
+	var lumber := sim.total_stored(B.Good.TIMBER)
+	check(Orders.is_met(sim, Orders.Order.FREIGHT), "the freight isn't counted")
+	_land(sim)
+	check(sim.ship.landings.back()["met"].has(Orders.Order.FREIGHT), "the freight wasn't counted when the ship came")
+	check_eq(sim.total_stored(B.Good.TIMBER), lumber - B.ORDER_FREIGHT, "lumber after the ship took its freight")
+
+
+## Where there is no river, they are told to learn the country instead.
+func test_ship_no_river() -> void:
+	var place := Place.new()
+	place.has_river = false
+	var sim := Colony.new()
+	sim.setup(3, place)
+	check(not Orders.current(sim).has(Orders.Order.RIVER) and Orders.current(sim).has(Orders.Order.COUNTRY), "the orders without a river: %s" % [Orders.current(sim)])
+

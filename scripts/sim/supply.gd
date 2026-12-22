@@ -39,6 +39,15 @@ static func update_ship(sim: Colony) -> void:
 			sim.ship.plan(sim.rng.seed, sim.day())
 
 
+## The lumber London asked for goes aboard, from the landing place first.
+static func _take_freight(sim: Colony) -> void:
+	var left := B.ORDER_FREIGHT
+	for store in sim.buildings:
+		var taken := mini(left, store.amount(B.Good.TIMBER)) if store.keeps(B.Good.TIMBER) else 0
+		store.add(B.Good.TIMBER, -taken)
+		left -= taken
+
+
 ## What the next ship will bring, if this many of its orders have been carried out.
 static func cargo_for(met: int) -> Dictionary:
 	var cargo := {}
@@ -58,6 +67,8 @@ static func _unload(sim: Colony) -> void:
 	if not sim.ship.landings.is_empty():
 		cargo = cargo_for(int(sim.ship.landings.back()["met"].size()) + Standing.cargo_change(sim))
 	Standing.judge(sim)
+	if met.has(Orders.Order.FREIGHT):
+		_take_freight(sim)
 	sim.buildings[0].add(B.Good.FOOD, cargo["food"])
 	sim.buildings[0].add(B.Good.AXE, cargo["axes"])
 	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])

@@ -21,6 +21,7 @@ const Outline := preload("res://scripts/view/map/outline.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const Saves := preload("res://scripts/view/saves.gd")
+const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -32,6 +33,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const REACHES := {Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH}
 
 const SECONDS_PER_DAY := 8.0
+const WATCH_SHIP := 3.5  ## Seconds the camera watches the ship go, at the start.
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
 const MAX_TICKS_PER_FRAME := 40
 const FASTEST_SHOWN := 3  ## However fast the game runs, people don't move their legs faster than this.
@@ -50,11 +52,15 @@ var sim := Colony.new()
 var map_seed := -1
 var place: Place = null  ## Given by the start screen, or else from the command line.
 var game_seed := -1  ## The same.
+## A new game from the start screen opens on London's orders, with the ship that
+## brought the colony at anchor. Closing them sets the clock going and sends it home.
+var opening := false
 ## A saved game to go on with, from Saves.read(). Set before adding to the tree.
 var saved := {}
 
 var _speed := 0
 var _last_speed := 1
+var _desk_was_shown := false
 var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
 var _tool := Hud.Tool.LOOK
 var _kind := ""  ## What the build tool places.
@@ -96,6 +102,9 @@ func _ready() -> void:
 		_hud.skip_news(sim)
 	_map.setup(sim)
 	_map.eye.look_at_place(sim.map.landing + sim.map.inland() * 3)
+	if opening:
+		_map.sea.hold_ship()
+		_open_on_orders.call_deferred()
 
 	_hud.speed_chosen.connect(set_speed)
 	_hud.build_toggled.connect(toggle_build)
@@ -182,6 +191,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if opening and _desk_was_shown and not _hud.desk.visible:
+		_set_off()
+	_desk_was_shown = _desk_was_shown or _hud.desk.visible
 	if not _is_stopped() and not _stop_for_player():
 		_clock += delta * _speed * B.TICKS_PER_DAY / SECONDS_PER_DAY
 	var ticks := int(_clock)
@@ -516,6 +528,28 @@ func _start_over(game := {}) -> void:
 	if was_current:
 		tree.set_deferred("current_scene", next)
 	queue_free()
+
+
+## The orders on the left, and beside them the landing place, with the ship at anchor.
+func _open_on_orders() -> void:
+	toggle_desk()
+	await get_tree().process_frame
+	var screen := get_viewport().get_visible_rect().size
+	var between := (Vector2(sim.map.landing) + SeaView.berth(sim)) / 2.0
+	_map.eye.look_at_place(between, (_hud.desk.get_rect().end.x + screen.x) * 0.5 - screen.x * 0.5)
+
+
+## Once the orders are read: the clock starts, and the ship that brought them sails for
+## home while the camera watches it go, then comes back to the landing place.
+func _set_off() -> void:
+	opening = false
+	set_speed(1)
+	_map.sea.sail_away()
+	var offshore := SeaView.berth(sim) + Vector2(sim.map.seaward) * 4.0
+	_map.eye.visit(offshore, 3)
+	await get_tree().create_timer(WATCH_SHIP).timeout
+	_map.eye.glide_to(sim.map.landing + sim.map.inland() * 3, 4)
+	_hud.show_note("The ship sails for England, and leaves you ashore. The colony is yours to govern.")
 
 
 ## Back to the start screen.

@@ -26,6 +26,19 @@ func test_start_screen() -> void:
 	check_eq(game.name, "Main", "the scene after Begin")
 	check(not game.sim.map.creek.is_empty(), "that isn't Jamestown")
 
+	# It opens on London's orders, with the clock stopped and the ship at anchor.
+	check(game._hud.desk.visible, "the orders aren't shown")
+	check_eq(game._speed, 0, "the speed with the orders open")
+	await _frames(10)
+	check_eq(game.sim.tick_count, 0, "ticks with the orders open")
+	check(game._map.sea.ship.visible and game._map.sea.ship.transparency < 0.01, "the ship isn't at anchor")
+	await _press_button("Desk")
+	await _frames(4)
+	check(not game._hud.desk.visible, "the orders didn't close")
+	check_eq(game._speed, 1, "the speed once the orders are read")
+	check(game._map.sea.ship.visible, "the ship isn't sailing off")
+	check(not game.opening, "it is still opening")
+
 	# Back to the start screen from the game's menu.
 	await _press_button("Menu")
 	await _press_button("Main menu")

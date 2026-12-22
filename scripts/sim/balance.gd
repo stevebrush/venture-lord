@@ -45,6 +45,7 @@ const ORDER_FIELDS := 4
 const ORDER_REGARD := 55  ## Friendly, or better.
 const ORDER_HARVEST := 200
 const ORDER_STORES := 100
+const ORDER_FREIGHT := 50  ## Loads of lumber, as clapboard and wainscot to sell in England.
 
 ## What London thinks of the governor, out of 100. See standing.gd.
 const REPUTATION := 50
