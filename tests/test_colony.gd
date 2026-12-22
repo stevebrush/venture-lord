@@ -660,6 +660,26 @@ func test_ten_can_build_a_storehouse() -> void:
 	check(store.done and sim.day() >= 20, "ten built it by day %d" % sim.day())
 
 
+func test_four_can_start_the_middling_buildings() -> void:
+	for kind: String in [Defs.WELL, Defs.BUNKHOUSE, Defs.CHAPEL, Defs.OUTPOST]:
+		var sim := _colony()
+		sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 60})
+		var order := _order(sim, kind, Vector2i.ZERO)
+		for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(14)):
+			if Construction.placement_problem(sim, kind, cell) == "":
+				order["cell"] = cell
+		var four: Array[int] = order["workers"]
+		check_eq(four.size(), 4, "the fewest a %s takes" % kind)
+		order["workers"] = four.slice(0, 3)
+		check(sim.apply_command(order) != "", "three could start a %s" % kind)
+		order["workers"] = four
+		check_eq(sim.apply_command(order), "", "four starting a %s" % kind)
+		var site: Building = sim.buildings.back()
+		check(not Crews.needs_people(sim, site), "the %s asks for more than four" % kind)
+		_run_until(sim, func() -> bool: return site.done, 75)
+		check(site.done, "four never finished the %s" % kind)
+
+
 func test_building_goes_on_with_whoever_is_left() -> void:
 	var sim := _colony()
 	var store := _place(sim, sim.map.landing - Vector2i(6, 0))
