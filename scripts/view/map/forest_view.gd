@@ -9,6 +9,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const CHUNK := 16  ## Cells along the side of each square.
 const VARIANTS := 3
 const TUFTS := 5  ## For each cell of open grass, at most.
+const CLAIMED := 0.8  ## The same while a new camp is being placed, when there are no others to tell them from.
 const TAKEN := 0.35  ## How strongly trees that another camp has are marked.
 
 var _land: LandView

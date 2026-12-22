@@ -68,6 +68,21 @@ static func _room_in_storehouses(sim: Colony) -> int:
 	return room
 
 
+## How many things more people could move from a place, besides what is seen to already.
+static func left_to_fetch(sim: Colony, from: Building) -> int:
+	var claims := Claims.of(sim)
+	var left := from.slots_taken()
+	for good in MOVED:
+		left -= int(claims.stock.get(Vector2i(from.id, good), 0))
+	if not from.emptying:  # What there is no room for stays.
+		var room := 0
+		for building in sim.buildings:
+			if building.job() == Defs.Job.NONE and building.is_food_store():
+				room += maxi(0, building.room() - goods_coming(building, claims))
+		left = mini(left, room)
+	return maxi(0, left)
+
+
 static func empty_store(sim: Colony, id: int, on: bool) -> String:
 	var store := sim.building_by_id(id)
 	if store == null or not store.done or store.kind != Defs.STOREHOUSE:

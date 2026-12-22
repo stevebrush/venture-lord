@@ -388,8 +388,6 @@ func toggle_people(sim: Colony) -> void:
 	if people.visible:
 		people.hide()
 	else:
-		stores.hide()
-		desk.hide()
 		if _wanting > 0:
 			people.show_jobs()
 		people.open(sim)

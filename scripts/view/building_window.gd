@@ -323,7 +323,7 @@ func _slots_row() -> Dictionary:
 		row["text"] += "\n%s more at the landing place" % Widgets.barrels(waiting)
 	if taken > 0 and not _building.emptying and _building.kind != Defs.OUTPOST:
 		row["button"] = "Move everything out"
-		row["action"] = _start_emptying
+		row["action"] = _move_goods
 	return row
 
 
@@ -414,7 +414,7 @@ func _dismantling_text() -> String:
 ## What is in a storehouse, and the people to carry it out.
 func _emptying_row() -> Dictionary:
 	if not _sim.workers_at(_building.id).is_empty():
-		return _workers_row()
+		return _carriers_row()
 	var id := _building.id
 	return {
 		"heading": "Emptying", "text": "Nothing new is put in here",
@@ -423,21 +423,31 @@ func _emptying_row() -> Dictionary:
 	}
 
 
-## Stops using a storehouse, and chooses who is to empty it.
-func _start_emptying() -> void:
-	ordered.emit({"type": "empty_store", "id": _building.id, "on": true})
-	_open_workers()
+## Sends everyone who is idle to carry what is here to a storehouse. It takes no skill,
+## and it can't wait, so there is nobody to choose.
+func _move_goods() -> void:
+	ordered.emit({"type": "move_goods", "id": _building.id})
+
+
+## Who is moving what is here, and a way to send whoever else is idle by now.
+func _carriers_row() -> Dictionary:
+	var row := {"heading": "Moving", "text": "%s at it" % Widgets.people(_sim.workers_at(_building.id).size())}
+	var able := Crews.able_to_carry(_sim).size()
+	if able > 0 and Hauling.left_to_fetch(_sim, _building) > 0:
+		row["button"] = "Send %d more" % able
+		row["action"] = _move_goods
+	return row
 
 
 ## The landing place, or an outpost: what could be moved, and the people to do it.
 func _moving_row() -> Dictionary:
 	if not _sim.workers_at(_building.id).is_empty():
-		return _workers_row()
+		return _carriers_row()
 	var count := Hauling.to_move(_sim, _building)
 	if count != Vector2i.ZERO:
 		return {
 			"heading": "To move", "text": "%s to a storehouse" % Widgets.goods(count),
-			"button": "Move to storehouse", "action": _open_workers,
+			"button": "Move to storehouse", "action": _move_goods,
 		}
 	var why := "Nothing"
 	if _building.slots_taken() > 0:

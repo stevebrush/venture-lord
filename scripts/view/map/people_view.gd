@@ -8,6 +8,7 @@ const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
+const Camp := preload("res://scripts/sim/camp.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
@@ -21,6 +22,8 @@ const HIDES := 5.0  ## Cells behind something that it can hide someone.
 const TALL := 0.74  ## In tiles. The body below is made one unit tall.
 const BLEND := 0.18  ## Seconds to go from one movement to another.
 const TURNS := 9.0  ## How quickly they face a new way.
+const AT_THE_WALL := 0.3  ## How near builders stand to what they are building, from the middle of their cell.
+const STEPS_ASIDE := 5.0  ## How quickly someone moves within their cell.
 const STROLL := 0.8  ## Tiles a second, for people in the neighbors' town.
 const TOWNSPEOPLE := 16
 const SICK_RATE := 0.4  ## How fast the sick go about their work.
@@ -93,6 +96,7 @@ class Figure:
 	var cloth := StandardMaterial3D.new()
 	var before := Vector2.ZERO
 	var good := -1
+	var aside := Vector2.ZERO  ## How far from the middle of their cell they are drawn.
 	var looked_from := Vector2i.MAX  ## Where they were when it was last worked out what hides them.
 
 
@@ -106,8 +110,10 @@ class Townsperson:
 	var is_loaded := false
 
 
+var tents: Dictionary[Vector2i, Array] = {}  ## Who sleeps in each, by its cell.
 var boats: BoatsView  ## For those who are out in one.
 var _land: LandView
+var _builders: Dictionary[Vector2i, Array] = {}  ## Those at work on a building, by the cell they stand in.
 var _body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
 var _pack := ArrayMesh.new()
@@ -182,6 +188,7 @@ func _may_be_hidden(at: Vector2) -> bool:
 ## game.
 func show_state(sim: Colony, between: float, delta: float, speed: float) -> void:
 	var there: Dictionary[int, bool] = {}
+	_find_builders(sim)
 	for settler in sim.settlers:
 		there[settler.id] = true
 		if not _figures.has(settler.id):
@@ -213,7 +220,7 @@ func count() -> int:
 func near(sim: Colony, camera: Camera3D, at: Vector2, reach: float) -> Settler:
 	var best: Settler = null
 	for settler in sim.settlers:
-		if not _figures.has(settler.id):
+		if not _figures.has(settler.id) or not _figures[settler.id].root.visible:
 			continue
 		var gap := at.distance_to(camera.unproject_position(middle_of(settler.id)))
 		if gap < reach:
@@ -235,8 +242,21 @@ func are_visitors_near(camera: Camera3D, at: Vector2, reach: float) -> bool:
 
 
 func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta: float, speed: float) -> void:
+	# The idle are in their tent or bunkhouse, but for a few whose trouble should be seen.
+	var in_despair := settler.morale < B.DESERTS_BELOW and settler.sick == 0
+	figure.root.visible = in_despair or sim.tick_count < settler.bandit_until or not Camp.is_inside(sim, settler, tents)
 	var at := figure.before.lerp(settler.pos, between)
-	at += Vector2(settler.id * 7 % 15 - 7, settler.id * 5 % 13 - 6) * 0.018  # So that a crowd doesn't stack up.
+	var line := _builders.get(settler.cell(), []) as Array
+	var aside := Vector2(settler.id * 7 % 15 - 7, settler.id * 5 % 13 - 6) * 0.018  # So that a crowd doesn't stack up.
+	var site_ahead := Vector2.ZERO
+	if line.has(settler.id):
+		site_ahead = _toward_site(sim, settler)
+		var along := (line.find(settler.id) + 0.5) / line.size() - 0.5
+		aside = site_ahead * AT_THE_WALL + site_ahead.orthogonal() * along
+	elif in_despair and tents.has(settler.cell()):
+		aside += Vector2(0.55, 0.45)  # In front of their tent, not in it.
+	figure.aside = figure.aside.lerp(aside, clampf(delta * maxf(speed, 1.0) * STEPS_ASIDE, 0.0, 1.0))
+	at += figure.aside
 	var way := settler.pos - figure.before
 	var is_walking := way.length() > 0.001 and speed > 0.0
 	figure.root.position = _land.place(at)
@@ -249,6 +269,8 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		if settler.task != Settler.Task.CHOP and place != null:
 			middle = Vector2(place.rect().position) + Vector2(place.rect().size - Vector2i.ONE) / 2.0
 		facing = atan2(middle.x - at.x, middle.y - at.y)
+		if site_ahead != Vector2.ZERO:
+			facing = atan2(site_ahead.x, site_ahead.y)
 	figure.root.rotation.y = lerp_angle(figure.root.rotation.y, facing, clampf(delta * TURNS * maxf(speed, 1.0), 0.0, 1.0))
 
 	var seat: Variant = boats.seat_of(sim, settler) if boats != null else null
@@ -312,6 +334,23 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		figure.load.visible = is_loaded
 		if is_loaded:
 			figure.load.mesh = _loads[settler.carrying]
+
+
+## Finds who is at work on a building, so that those who share a cell can stand in line.
+func _find_builders(sim: Colony) -> void:
+	_builders.clear()
+	for settler in sim.settlers:
+		if settler.task != Settler.Task.BUILD or not settler.path.is_empty() or sim.building_by_id(settler.to_id).is_field():
+			continue
+		if not _builders.has(settler.cell()):
+			_builders[settler.cell()] = []
+		_builders[settler.cell()].append(settler.id)
+
+
+## Which way the wall is from a builder: straight along x or y.
+func _toward_site(sim: Colony, settler: Settler) -> Vector2:
+	var rect := sim.building_by_id(settler.to_id).rect()
+	return Vector2(settler.cell().clamp(rect.position, rect.end - Vector2i.ONE) - settler.cell())
 
 
 func _move(figure: Figure, move: String, rate: float) -> void:

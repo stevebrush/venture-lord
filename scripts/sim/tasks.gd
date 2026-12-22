@@ -5,6 +5,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Camp := preload("res://scripts/sim/camp.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -41,14 +42,11 @@ static func end_stint(settler: Settler, length: int) -> void:
 		settler.clear_task()
 
 
-## The sick with no work keep to their own bunkhouse, or to wherever the others are.
+## The sick with no work keep to their bunkhouse or tent.
 static func _rest(sim: Colony, settler: Settler) -> void:
-	var home := sim.building_by_id(settler.home)
-	var bed := home.cell if home != null else _gathering_place(sim, settler)
 	settler.clear_task()
 	settler.wait = B.RETRY_TICKS * 2
-	if WorldMap.distance(settler.cell(), bed) > 5.0 or _is_crowded(sim, settler):
-		_stroll(sim, settler, bed, 3)
+	_retire(sim, settler)
 
 
 static func update(sim: Colony, settler: Settler) -> void:
@@ -129,12 +127,27 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 	settler.clear_task()
 	if site == null or rests:
 		settler.wait = sim.rng.randi_range(80, 400)
-		_stroll(sim, settler, _gathering_place(sim, settler), 5)
+		var chapel := Worship.gathers_at(sim, settler)
+		if chapel != Colony.NOWHERE:
+			_stroll(sim, settler, chapel, 5)
+		else:
+			_retire(sim, settler)
 	else:
 		settler.wait = B.RETRY_TICKS
 		# Those with nothing to do for now wait by their own site.
 		if _is_crowded(sim, settler) or WorldMap.distance(settler.cell(), site.cell) > WAITING_REACH:
 			_stroll(sim, settler, site.cell, 3)
+
+
+## Sends someone with nothing to do to their tent or bunkhouse.
+static func _retire(sim: Colony, settler: Settler) -> void:
+	var around := _gathering_place(sim, settler)
+	var bed := Camp.bed(sim, settler)
+	if bed == Colony.NOWHERE or not sim.map.reachable(settler.cell(), bed):
+		_stroll(sim, settler, around, 5)
+	elif settler.cell() != bed:
+		settler.task = Settler.Task.WANDER
+		settler.path = sim.map.find_path(settler.cell(), bed)
 
 
 static func _is_crowded(sim: Colony, settler: Settler) -> bool:
@@ -220,7 +233,8 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 	return true
 
 
-## Where to stand to use a building. Builders spread out around it.
+## Where to stand to use a building. Builders line its border, spaced evenly, several to
+## a cell if there are many.
 static func _cell_beside_building(sim: Colony, settler: Settler, id: int) -> Vector2i:
 	var here := settler.cell()
 	var spots: Array[Vector2i] = []
@@ -229,11 +243,14 @@ static func _cell_beside_building(sim: Colony, settler: Settler, id: int) -> Vec
 			spots.append(spot)
 	if spots.is_empty():
 		return Colony.NOWHERE
-	if settler.task == Settler.Task.BUILD:  # A big crew needs more room than that.
+	if settler.task == Settler.Task.BUILD:
+		var rect := sim.building_by_id(id).rect()
+		var middle := Vector2(rect.position) + Vector2(rect.size - Vector2i.ONE) / 2.0
+		spots.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return (Vector2(a) - middle).angle() < (Vector2(b) - middle).angle()
+		)
 		var crew := sim.workers_at(id)
-		if crew.size() > spots.size():
-			spots = cells_around(sim, sim.building_by_id(id).rect(), crew.size())
-		return spots[maxi(0, crew.find(settler.id)) % spots.size()]
+		return spots[maxi(0, crew.find(settler.id)) * spots.size() / maxi(1, crew.size())]
 	if settler.task != Settler.Task.HAUL:
 		return spots[settler.id % spots.size()]
 	var best := spots[0]
@@ -271,13 +288,9 @@ static func give_up(sim: Colony, settler: Settler) -> void:
 	settler.wait = B.RETRY_TICKS
 
 
-## Where someone idle passes the time: around a storehouse, with as many people at
-## each, or at the landing place until there is one. On the Sabbath it is the chapel,
-## and the chaplain is always there when he has nothing else to do.
+## Where someone idle has their tent: around a storehouse, with as many people at each,
+## or at the landing place until there is one.
 static func _gathering_place(sim: Colony, settler: Settler) -> Vector2i:
-	var chapel := Worship.gathers_at(sim, settler)
-	if chapel != Colony.NOWHERE:
-		return chapel
 	var counts: Dictionary[int, int] = {}
 	for building in sim.buildings:
 		if building.done and building.kind == Defs.STOREHOUSE:
@@ -286,7 +299,7 @@ static func _gathering_place(sim: Colony, settler: Settler) -> Vector2i:
 		settler.gathers_at = 0
 		return gathering_cell(sim)
 	for other in sim.settlers:
-		if other.site == 0 and counts.has(other.gathers_at):
+		if other.site == 0 and other.home == 0 and counts.has(other.gathers_at):
 			counts[other.gathers_at] += 1
 	var quietest: int = counts.keys()[0]
 	for id in counts:

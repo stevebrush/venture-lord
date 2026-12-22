@@ -69,8 +69,9 @@ func test_discipline_a_theft() -> void:
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check(loaded.to_json() == sim.to_json(), "differs on loading")
-	_run(sim, B.WRECK_DAYS + 1)
-	check(sim.wrecks.is_empty(), "the barrel was never cleared away")
+	var first := sim.wrecks[0]
+	_run(sim, B.WRECK_DAYS + 1)  # They may well steal again meanwhile.
+	check(not sim.wrecks.has(first), "the barrel was never cleared away")
 
 
 func test_discipline_the_watch() -> void:

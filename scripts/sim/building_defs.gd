@@ -52,7 +52,7 @@ const DEFS := {
 		"size": Vector2i(2, 2),
 		"timber": 0,
 		"work": 0,
-		"workers": 10,
+		"workers": 1000,  # Everyone there is.
 		"workers_fewest": 1,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,

@@ -160,8 +160,9 @@ func test_morale_grief_is_for_friends() -> void:
 	var half := 0
 	for day in 60:
 		_run(sim, 1)
-		if friend.grief > 0:
-			half = day
+		if friend.grief == 0 or friend.mourns != lost.name:  # Another friend may die later.
+			break
+		half = day
 	check(half >= 18 and half < 38, "grieved for %d days on hot meals" % half)
 
 

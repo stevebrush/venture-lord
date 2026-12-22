@@ -371,6 +371,9 @@ func is_lost() -> bool:
 ##   {"type": "cancel_building", "id": int}  one that isn't finished
 ##   {"type": "empty_store", "id": int, "on": bool}  stops using a storehouse, so that
 ##       people sent there carry everything out of it, or takes it back into use
+##   {"type": "move_goods", "id": int}  sends everyone idle to carry what is at the
+##       landing place, an outpost or a storehouse to the storehouses. A storehouse goes
+##       out of use
 ##   {"type": "dismantle", "id": int}  one that is finished
 ##   {"type": "send_workers", "id": int, "workers": Array[int]}  everyone there,
 ##       out of those who are there already and the idle
@@ -401,6 +404,8 @@ func apply_command(command: Dictionary) -> String:
 			return Construction.cancel_building(self, command["id"])
 		"empty_store":
 			return Hauling.empty_store(self, command["id"], command["on"])
+		"move_goods":
+			return Crews.move_goods(self, command["id"])
 		"dismantle":
 			return Construction.dismantle(self, command["id"])
 		"send_workers":

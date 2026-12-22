@@ -209,7 +209,7 @@ static func purpose(kind: String) -> String:
 		Defs.LUMBER_CAMP:
 			return "Its people fell the trees you choose and stack the lumber here."
 		Defs.COOK_FIRE:
-			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel."
+			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel. One fire feeds about 70 people."
 		Defs.FISHING_STAGE:
 			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone."
 		Defs.STOREHOUSE:

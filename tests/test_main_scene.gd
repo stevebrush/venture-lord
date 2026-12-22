@@ -123,6 +123,34 @@ func test_going_in_the_shallop() -> void:
 
 
 ## An outpost: placed like anything else, and emptied into a storehouse.
+func test_only_one_window_is_open() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var hud := _main._hud
+	_main.sim.apply_command({"type": "dev_unlock", "on": true})
+	var windows: Array[Control] = [hud.build, hud.people, hud.stores, hud.explore, hud.desk, hud.window]
+	var open := func() -> int: return windows.filter(func(each: Control) -> bool: return each.visible).size()
+	var openers: Array[Callable] = [
+		_main.toggle_build, _main.toggle_people, _main.toggle_stores, _main.toggle_explore, _main.toggle_desk,
+		_main.open_building.bind(_main.sim.buildings[0].id),
+	]
+	_main.open_building(0)
+	for first in openers.size():
+		for second in openers.size():
+			if first == second:
+				continue
+			for each: Callable in [openers[first], openers[second]]:
+				if not windows[openers.find(each)].visible:
+					each.call()
+				await _frames(1)
+				check(windows[openers.find(each)].visible and open.call() == 1, "%d windows are open, %d after %d" % [open.call(), second, first])
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_an_outpost() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -165,8 +193,8 @@ func test_an_outpost() -> void:
 	check(not _shows_button("Move everything out"), "it has two buttons for the same thing")
 	await _click(_button("Move to storehouse"))
 	await _frames(2)
-	await _click(_main._hud.window._roster._use.get_global_rect().get_center())
-	check(sim.workers_at(post.id).size() > 0, "nobody was sent to move it")
+	check(not _main._hud.window.is_choosing_workers(), "it asks who should go")
+	check(sim.workers_at(post.id).size() > 0 and sim.idle_count() == 0, "%d people were left idle" % sim.idle_count())
 	check(not post.emptying, "it is out of use")
 	_main.queue_free()
 	await _frames(2)
@@ -584,13 +612,9 @@ func test_taking_buildings_down() -> void:
 	_main._go_to(store.id)
 	await _frames(2)
 
-	# Backing out of choosing people leaves it in use.
+	# Everyone goes at once.
 	await _click(_button("Move everything out"))
-	check(store.emptying and window.is_choosing_workers(), "it didn't ask who should go")
-	await _click(_button("Back"))
-	check(not store.emptying, "it is out of use though nobody was sent")
-	await _click(_button("Move everything out"))
-	await _click(_button("Use 10 people"))
+	check(store.emptying and not window.is_choosing_workers() and sim.idle_count() == 0, "not everyone was sent")
 	await _frames(2)
 	check(window._status.text.begins_with("Moving everything out"), "the window says '%s'" % window._status.text)
 	_main.skip_days(12)
@@ -964,7 +988,8 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("Send everyone home"))
 	check_eq(sim.workers_at(fire.id).size(), 0, "cooks after sending them home")
 	check(not _shows_button("Send everyone home"), "the button is there with nobody to send")
-	_main.open_building(0)
+	await _click(_button("People (1)"))
+	await _click(_button("Everyone"))
 
 	# Hungry people show up as they get hungry, and the dead are remembered.
 	await _click(_button("Hungry"))
@@ -1032,8 +1057,7 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	check(_main._hud._news_text.text.contains("140 barrels are still"), "said '%s'" % _main._hud._news_text.text)
 	check(_main._map.signs.has("people %d" % beach.id), "no sign over the landing place")
 	await _click(_button("Move to storehouse"))
-	await _click(_button("Use 10 people"))
-	check_eq(sim.workers_at(beach.id).size(), 10, "people moving barrels")
+	check_eq(sim.workers_at(beach.id).size(), 100, "people moving barrels")
 	await _frames(2)
 	check(not _main._map.signs.has("people %d" % beach.id), "the sign is still up")
 	_main.skip_days(6)
@@ -1122,7 +1146,7 @@ func test_stores_and_jobs() -> void:
 	await _frames(2)
 	check_eq(_main._selected, fire.id, "what clicking a building opened")
 	check(_main._map.screen_at(fire.cell).distance_to(root.get_visible_rect().size / 2.0) < 3.0, "it didn't go to the building")
-	check(hud.window.visible and not hud.window.get_global_rect().intersects(hud.stores.get_global_rect()), "its window covers the list")
+	check(hud.window.visible and not hud.stores.visible, "two windows are open at once")
 
 	# People now opens on the job that needs someone.
 	await _click(_button("People (1)"))
@@ -1183,9 +1207,11 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _frames(2)
 	await _click(_button("Very good"))
 	await _frames(2)
+	await _click(_button("Desk"))
 	await _click(_button("Orders"))
 	await _frames(2)
 	check_eq(ticked.call(), [Orders.Order.COUNTRY] if Orders.current(sim).has(Orders.Order.COUNTRY) else [], "orders met after finding the town")
+	await _click(_button("Explore"))
 	await _click(_button("Reports"))
 	await _frames(2)
 	check_eq(explore._report_list.get_child_count(), 2, "lines for one report")

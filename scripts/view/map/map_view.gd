@@ -9,6 +9,7 @@ const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const BirdsView := preload("res://scripts/view/map/birds_view.gd")
+const CampView := preload("res://scripts/view/map/camp_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -44,6 +45,7 @@ var forest := ForestView.new()
 var buildings := BuildingsView.new()
 var people := PeopleView.new()
 var birds := BirdsView.new()  ## Vultures over the dead.
+var camp := CampView.new()
 var journeys := JourneysView.new()
 var sea := SeaView.new()
 var boats := BoatsView.new()
@@ -79,6 +81,7 @@ func setup(sim: Colony) -> void:
 	people.setup(land)
 	people.boats = boats
 	birds.setup(land)
+	camp.setup(land, models)
 	people.settle_town(sim.map)
 	journeys.setup(sim.map, land, buildings, models.wood)
 	sea.setup(models.wood)
@@ -93,7 +96,7 @@ func setup(sim: Colony) -> void:
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_light()
-	for part: Node in [land, forest, buildings, people, birds, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, people, birds, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -109,7 +112,7 @@ func remember_positions(sim: Colony) -> void:
 ## `between` is how far the clock is from the last tick to the next, 0 to 1, and `speed`
 ## how fast things should seem to move.
 ## Trees are marked for the camp `camp_id` and no other, or for none if it is 0.
-## With `is_choosing`, those that other camps have are marked too, but faintly.
+## With `is_choosing`, those that other camps have are marked too, but more faintly.
 func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id: int, is_choosing: bool) -> void:
 	if sim.revision != _seen_revision or camp_id != _seen_camp or is_choosing != _seen_choosing:
 		_seen_revision = sim.revision
@@ -133,6 +136,8 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
 	people.show_town = Sight.can_see(sim, sim.map.town)
 	boats.show_state(sim, between, delta, speed)  # Before those who sit in it.
+	camp.show_state(sim)
+	people.tents = camp.tents
 	people.show_state(sim, between, delta, speed)
 	birds.show_state(sim, delta, speed)
 	sea.show_state(sim)
@@ -245,9 +250,10 @@ func _points(cells: float) -> float:
 
 func _mark_trees(sim: Colony, camp_id: int, is_choosing: bool) -> void:
 	var marked: Dictionary[Vector2i, float] = {}
+	var others := ForestView.CLAIMED if camp_id == 0 else ForestView.TAKEN
 	for cell in sim.map.marked:
 		if is_choosing or sim.map.marked[cell] == camp_id:
-			marked[cell] = 1.0 if sim.map.marked[cell] == camp_id else ForestView.TAKEN
+			marked[cell] = 1.0 if sim.map.marked[cell] == camp_id else others
 	forest.mark(marked)
 
 

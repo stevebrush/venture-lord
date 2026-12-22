@@ -292,6 +292,15 @@ func _outpost(maker: Maker, stage: int, goods: int) -> void:
 
 
 ## Canvas over a pole on two sticks, open at the front.
+## One of the tents that people without a roof live in, with its way in at +X.
+func tent() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var maker := Maker.new()
+	_tent(maker, Vector3.ZERO, 0.0)
+	maker.finish(mesh, wood)
+	return mesh
+
+
 func _tent(maker: Maker, at: Vector3, turn: float) -> void:
 	const HALF := Vector3(0.36, 0.56, 0.3)  # Length, height and width.
 	var basis := Basis(Vector3.UP, turn)

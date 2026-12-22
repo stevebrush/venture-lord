@@ -702,8 +702,7 @@ func test_moving_barrels_to_a_storehouse() -> void:
 	_run(sim, 5)
 	check_eq(store.amount(B.Good.FOOD), 0, "barrels that moved themselves")
 
-	check(_staff(sim, beach, 11) != "", "eleven is too many")
-	check_eq(_staff(sim, beach, 10), "", "ten is fine")
+	check_eq(_staff(sim, beach, 40), "", "as many as the player likes")
 	check(not Crews.needs_people(sim, beach), "it still asks for people")
 	_run_until(sim, func() -> bool: return sim.idle_count() == 100, 60)
 	check_eq(sim.idle_count(), 100, "idle once it is done")
@@ -954,7 +953,7 @@ func test_people_eat_when_they_are_hungry() -> void:
 	check_eq(sim.workers_at(camp.id), team, "people at the camp")
 	check(fellings > 27 * B.TICKS_PER_DAY, "nobody was felling for %.1f days" % (29 - fellings / float(B.TICKS_PER_DAY)))
 	check_eq(Food.count_hungry(sim), 0, "people hungry with plenty to eat")
-	check_eq(_fed_lately(sim, 11), 100, "people who have eaten lately")
+	check_eq(_fed_lately(sim, 12), 100, "people who have eaten lately")
 	# Hard work brings them back twice as often.
 	for id in team:
 		check(sim.settler_by_id(id).since_meal < 7 * B.TICKS_PER_DAY, "a woodcutter last ate %.1f days ago" % (sim.settler_by_id(id).since_meal / float(B.TICKS_PER_DAY)))

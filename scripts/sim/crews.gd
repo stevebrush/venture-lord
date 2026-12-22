@@ -203,6 +203,33 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	return ""
 
 
+## Everyone who could drop what they are doing to carry things: the idle, but for those
+## who refuse to work.
+static func able_to_carry(sim: Colony) -> Array[int]:
+	var ids: Array[int] = []
+	for settler in sim.settlers:
+		if settler.is_idle() and not settler.refuses:
+			ids.append(settler.id)
+	return ids
+
+
+## Sends everyone who can carry to empty a place, on top of whoever is at it already.
+static func move_goods(sim: Colony, id: int) -> String:
+	var place := sim.building_by_id(id)
+	if place == null or not place.done or place.kind not in [Defs.LANDING, Defs.OUTPOST, Defs.STOREHOUSE]:
+		return "There's nothing to move there."
+	var able := able_to_carry(sim)
+	if able.is_empty():
+		return "Nobody is idle to move it."
+	var was_emptying := place.emptying
+	if place.kind == Defs.STOREHOUSE:
+		place.emptying = true
+	var problem := send_workers(sim, id, sim.workers_at(id) + able)
+	if problem != "":
+		place.emptying = was_emptying
+	return problem
+
+
 ## How many of the people at a building are sick. They stay, and get little done.
 static func sick_at(sim: Colony, building: Building) -> int:
 	return sim.settlers.filter(func(each: Settler) -> bool: return each.sick > 0 and each.site == building.id).size()

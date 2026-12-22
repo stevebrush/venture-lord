@@ -115,7 +115,6 @@ func test_dismantle_emptying_a_storehouse() -> void:
 		var all := sim.total_food()
 		check_eq(sim.apply_command({"type": "empty_store", "id": store.id, "on": true}), "", "emptying it, %s" % told)
 		check(Crews.needs_people(sim, store), "it doesn't ask for anyone to empty it")
-		check(_staff(sim, store, 11) != "", "more than ten can be sent")
 		check_eq(_staff(sim, store, 6), "", "sending six")
 		check(_take_down(sim, store) != "", "it was taken down too soon")
 		_run_until(sim, func() -> bool: return sim.workers_at(store.id).is_empty(), 60)

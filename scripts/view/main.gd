@@ -17,6 +17,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const MapView := preload("res://scripts/view/map/map_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
@@ -215,7 +216,7 @@ func _process(delta: float) -> void:
 			break
 	var shown_speed := 0 if _is_stopped() else mini(_speed, FASTEST_SHOWN)
 	var animation_delta := delta * mini(_speed, FASTEST_SHOWN)
-	var is_choosing := _tool == Hud.Tool.MARK
+	var is_choosing := _tool == Hud.Tool.MARK or (_tool == Hud.Tool.BUILD and _kind == Defs.LUMBER_CAMP)
 	_map.show_grid = _tool != Hud.Tool.LOOK
 	_map.show_state(sim, _clock, delta, shown_speed, _camp_in_view(), is_choosing)
 	_map.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
@@ -405,11 +406,11 @@ func _back_out() -> void:
 		put_tool_away()
 	elif _hud.window.is_choosing_workers():
 		_hud.window.close_workers()
-	elif _hud.desk.visible and not _hud.window.visible:
+	elif _hud.desk.visible:
 		toggle_desk()
-	elif _hud.stores.visible and not _hud.window.visible:
+	elif _hud.stores.visible:
 		toggle_stores()
-	elif _hud.people.visible and not _hud.window.visible:
+	elif _hud.people.visible:
 		toggle_people()
 	elif _hud.window.visible:
 		close_window()
@@ -417,8 +418,19 @@ func _back_out() -> void:
 		open_menu()
 
 
+## Closes whichever window is open. Only one ever is, so each calls this before it opens.
+func _close_windows() -> void:
+	open_building(0)
+	_hud.stores.hide()
+	_hud.desk.hide()
+	if _hud.people.visible:
+		toggle_people()
+
+
 ## Opens the window for a building in the colony. Use 0 to close it.
 func open_building(id: int) -> void:
+	if id != 0:
+		_close_windows()
 	put_tool_away()
 	_hud.explore.hide()
 	_hud.build.hide()
@@ -429,20 +441,16 @@ func open_building(id: int) -> void:
 
 
 func toggle_stores() -> void:
-	_toggle_on_left(_hud.stores)
+	_toggle(_hud.stores)
 
 
 func toggle_desk() -> void:
-	_toggle_on_left(_hud.desk)
+	_toggle(_hud.desk)
 
 
-## People, Stores and the desk share the left side, so only one is open at a time.
-func _toggle_on_left(window: Control) -> void:
+func _toggle(window: Control) -> void:
 	var was_open := window.visible
-	if _hud.people.visible:
-		toggle_people()
-	_hud.stores.hide()
-	_hud.desk.hide()
+	_close_windows()
 	window.visible = not was_open
 
 
@@ -453,6 +461,8 @@ func _go_to(id: int) -> void:
 
 
 func toggle_people() -> void:
+	if not _hud.people.visible:
+		_close_windows()
 	_hud.toggle_people(sim)
 	if not _hud.people.visible:
 		_hud.people.chosen = -1
@@ -464,7 +474,7 @@ func toggle_build() -> void:
 	if _hud.build.visible:
 		_hud.build.hide()
 		return
-	open_building(0)
+	_close_windows()
 	_hud.build.show()
 
 
@@ -473,7 +483,7 @@ func toggle_explore() -> void:
 	if _hud.explore.visible:
 		_hud.explore.hide()
 	else:
-		open_building(0)
+		_close_windows()
 		_hud.explore.open(sim)
 
 
@@ -598,13 +608,8 @@ func _place(kind: String, cell: Vector2i) -> void:
 
 
 func _on_workers_finished(workers: Array[int], chosen: bool) -> void:
-	if not chosen:
-		# Nobody was sent to empty it after all, so it stays in use.
-		var store := sim.building_by_id(_selected)
-		if store != null and store.emptying and sim.workers_at(store.id).is_empty():
-			command({"type": "empty_store", "id": store.id, "on": false})
-		return
-	command({"type": "send_workers", "id": _selected, "workers": workers})
+	if chosen:
+		command({"type": "send_workers", "id": _selected, "workers": workers})
 
 
 ## Chooses trees for the camp in the window.
@@ -791,6 +796,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		]
 	if _map.is_ship_at(mouse):
 		return "A ship from England"
+	if _map.camp.has_tent(cell):
+		return _describe_camp()
 	if not sim.map.in_bounds(cell):
 		return ""
 	if not sim.map.is_explored(cell):
@@ -816,6 +823,13 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	if sim.map.slope_at(cell) > 0:
 		return "A slope, slow to walk up"
 	return TERRAIN_NAMES[sim.map.terrain_at(cell)]
+
+
+func _describe_camp() -> String:
+	var idle := sim.idle_count()
+	return "Tents: %s with no roof, and %s idle in the colony" % [
+		Widgets.people(sim.settlers.size() - Housing.housed(sim)), Widgets.people(idle) if idle > 0 else "nobody"
+	]
 
 
 func _describe_settler(settler: Settler) -> String:
