@@ -98,6 +98,8 @@ func work_kind() -> Defs.Work:
 			return Defs.Work.COOKING
 		Defs.Job.FISH:
 			return Defs.Work.FISHING
+		Defs.Job.HUNT:
+			return Defs.Work.HUNTING
 	return Defs.Work.NONE
 
 

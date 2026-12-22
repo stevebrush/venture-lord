@@ -26,6 +26,7 @@ const CORN := Color(0.93, 0.74, 0.22)
 const KINDS := {
 	B.Good.AXE: ["axe", "axes"],
 	B.Good.HOOKS: ["set of fish hooks", "sets of fish hooks"],
+	B.Good.MUSKET: ["musket", "muskets"],
 	B.Good.FOOD: ["barrel of food", "barrels of food"],
 	B.Good.CORN: ["barrel of corn", "barrels of corn"],
 	B.Good.SEED: ["barrel of seed corn", "barrels of seed corn"],
@@ -91,6 +92,8 @@ static func picture(good: int) -> Texture2D:
 				_draw_axe(pen)
 			B.Good.HOOKS:
 				_draw_hook(pen)
+			B.Good.MUSKET:
+				_draw_musket(pen)
 			B.Good.CORN:
 				_draw_barrel(pen, Color(0.62, 0.43, 0.25))
 				for x: float in [-4.2, 0.0, 4.2]:
@@ -134,6 +137,13 @@ static func _draw_axe(pen: Pen) -> void:
 	pen.line(Vector2(-7.3, 8.4), Vector2(4.6, -7.6), 1.2, Color(0.72, 0.52, 0.32))
 	pen.poly([Vector2(1.4, -8.6), Vector2(5.6, -5.2), Vector2(8.6, 2.6), Vector2(10.6, -2.2), Vector2(10, -7), Vector2(6.8, -10)], STEEL)
 	pen.poly([Vector2(8.6, 2.6), Vector2(10.6, -2.2), Vector2(10, -7), Vector2(9.0, -6.4), Vector2(9.2, -2.4)], SHINE)
+
+
+static func _draw_musket(pen: Pen) -> void:
+	pen.line(Vector2(-10, 7), Vector2(10, -8), 1.6, STEEL)  # The barrel.
+	pen.poly([Vector2(-11, 5.4), Vector2(-3, -0.6), Vector2(-1.2, 1.8), Vector2(-7.4, 9.6), Vector2(-10.6, 9.4)], Color(0.40, 0.26, 0.14))
+	pen.line(Vector2(-3.6, 0.8), Vector2(5, -5.6), 1.6, Color(0.50, 0.33, 0.18))
+	pen.ellipse(Vector2(-3.2, 2.6), Vector2(1.3, 1.3), STEEL)
 
 
 static func _draw_hook(pen: Pen) -> void:

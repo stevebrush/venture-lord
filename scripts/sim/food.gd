@@ -90,13 +90,17 @@ static func spread(building: Building) -> int:
 static func can_stop_to_eat(settler: Settler) -> bool:
 	if not settler.wants_meal() or settler.site < 0 or settler.carrying != B.Good.NONE:
 		return false
+	if settler.task == Settler.Task.HUNT and not settler.is_starving():  # They finish the day's hunting first.
+		return false
 	return settler.task not in [Settler.Task.EAT, Settler.Task.HAUL]
 
 
 ## Sets off for the closest kitchen with a meal to spare, or else for cold food.
 ## Returns false if there is neither, and then they go on with whatever they were doing.
 static func go_to_eat(sim: Colony, settler: Settler) -> bool:
-	var kitchen := _kitchen_for(sim, settler)
+	var kitchen := _hunters_camp(sim, settler)
+	if kitchen == null:
+		kitchen = _kitchen_for(sim, settler)
 	if kitchen == null:
 		kitchen = _cold_store_for(sim, settler)
 	if kitchen == null:
@@ -105,6 +109,14 @@ static func go_to_eat(sim: Colony, settler: Settler) -> bool:
 	settler.task = Settler.Task.EAT
 	settler.to_id = kitchen.id
 	return Tasks.set_off(sim, settler)
+
+
+## Hunters eat at their camp when there is venison there, roasted at its fire.
+static func _hunters_camp(sim: Colony, settler: Settler) -> Building:
+	var camp := sim.building_by_id(settler.site)
+	if camp == null or camp.job() != Defs.Job.HUNT or not camp.done:
+		return null
+	return camp if camp.opened > 0 or _cold_food(camp, Claims.of(sim)) != B.Good.NONE else null
 
 
 ## The closest kitchen with enough for this one after feeding all those already on
@@ -191,13 +203,14 @@ static func eat(sim: Colony, settler: Settler) -> void:
 		var kitchen := sim.building_by_id(settler.to_id)
 		var wanted := settler.portion(sim.ration)
 		var is_cold := kitchen.job() != Defs.Job.COOK
+		var roasts := kitchen.job() == Defs.Job.HUNT
 		if is_cold:
 			_open_barrels(sim, kitchen, wanted)
 		var served := mini(wanted, kitchen.opened if is_cold else kitchen.cooked)
 		if served <= 0:
 			settler.clear_task()  # All gone. They go back to work for now.
 			return
-		settler.last_meal = Settler.Meal.COLD if is_cold else Settler.Meal.HOT
+		settler.last_meal = Settler.Meal.COLD if is_cold and not roasts else Settler.Meal.HOT
 		settler.drank = Water.water_near(sim, kitchen) * 100 if is_cold else kitchen.taint
 		settler.ate = kitchen.rancid
 		settler.tainted += (settler.drank + settler.ate) * served / B.MEAL

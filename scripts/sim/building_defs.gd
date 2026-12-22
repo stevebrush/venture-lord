@@ -13,21 +13,22 @@ const STOREHOUSE := "storehouse"
 const BUNKHOUSE := "bunkhouse"
 const CHAPEL := "chapel"
 const GRAVEYARD := "graveyard"
+const HUNTING_CAMP := "hunting_camp"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, CHAPEL, GRAVEYARD, WELL, FISHING_STAGE, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, CHAPEL, GRAVEYARD, WELL, FISHING_STAGE, HUNTING_CAMP, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
-enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING }
+enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING, HUNTING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, explorers finding fish,
@@ -53,7 +54,7 @@ const DEFS := {
 		"workers_fewest": 1,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS],
+		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
 		"slots": -1,
 		"covered": false,
 		"homes": 0,
@@ -108,7 +109,7 @@ const DEFS := {
 		"workers": 40,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
-		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS],
+		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
 		"slots": 200,
 		"covered": true,
 		"homes": 0,
@@ -188,5 +189,20 @@ const DEFS := {
 		"homes": 0,
 		"unlock": Unlock.DEATH,
 		"open": true,
+	},
+	# A lean-to with a fire and racks for the meat. See hunting.gd.
+	HUNTING_CAMP: {
+		"name": "Hunter's camp",
+		"size": Vector2i(2, 2),
+		"timber": 8,
+		"work": 3 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"job": Job.HUNT,
+		"tool": B.Good.MUSKET,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.FOOD],
+		"slots": 6,
+		"covered": false,
+		"homes": 0,
 	},
 }

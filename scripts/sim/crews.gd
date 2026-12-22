@@ -14,7 +14,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
-const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks"}
+const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSKET: "muskets"}
 
 
 ## How many of the people at a building are doing what.

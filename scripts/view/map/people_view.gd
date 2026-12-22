@@ -38,6 +38,7 @@ const CLOTHES := {
 	Defs.Job.FELL: Color(0.33, 0.062, 0.040), Defs.Job.COOK: Color(0.70, 0.67, 0.60),
 	Defs.Job.FISH: Color(0.060, 0.165, 0.250), Defs.Job.FARM: Color(0.215, 0.110, 0.200),
 	Defs.Job.BURY: Color(0.035, 0.032, 0.03),  # Mourning black.
+	Defs.Job.HUNT: Color(0.085, 0.12, 0.035),  # Green, for the woods.
 }
 const SICK := Color(0.55, 0.55, 0.42)
 const VISITOR_SKIN := Color(0.40, 0.205, 0.110)
@@ -48,6 +49,7 @@ const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-0.62, 0.30), Vector2(0.35
 const WORK := {
 	Settler.Task.CHOP: ["chop", "axe"], Settler.Task.BUILD: ["hammer", "hammer"], Settler.Task.COOK: ["stir", ""],
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
+	Settler.Task.HUNT: ["stand", "musket"],
 }
 
 ## Each bone, what it hangs from and where it is when standing. Left is +X, and
@@ -214,8 +216,8 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		tool = WORK[settler.task][1]
 	var site := sim.building_by_id(settler.site)
 	var job := site.job() if site != null else Defs.Job.NONE
-	if tool == "" and settler.tool == B.Good.AXE and not is_loaded:  # They keep it by them.
-		tool = "axe"
+	if tool == "" and settler.tool in [B.Good.AXE, B.Good.MUSKET] and not is_loaded:  # They keep it by them.
+		tool = "axe" if settler.tool == B.Good.AXE else "musket"
 	_move(figure, move, rate if speed > 0.0 else 0.0)
 
 	var color: Color = IDLE[settler.id % IDLE.size()]
@@ -462,6 +464,12 @@ func _make_tools() -> void:
 	maker.box(Vector3(0, 0, 0.62), Vector3(0.014, 0.014, 1.35), shaft)
 	maker.box(Vector3(0, -0.42, 1.29), Vector3(0.004, 0.84, 0.004), LINEN)
 	_keep_tool("rod", maker)
+	# A musket: the stock, the barrel and its iron lock.
+	maker.box(Vector3(0, -0.02, -0.06), Vector3(0.03, 0.06, 0.24), shaft)
+	maker.box(Vector3(0, 0, 0.36), Vector3(0.02, 0.025, 0.62), BuildingModels.CUT_WOOD * 0.55)
+	maker.box(Vector3(0, 0.012, 0.42), Vector3(0.014, 0.014, 0.82), IRON * 0.6)
+	maker.box(Vector3(0.016, 0.01, 0.06), Vector3(0.012, 0.03, 0.07), IRON)
+	_keep_tool("musket", maker)
 	var log := ArrayMesh.new()
 	BuildingModels._log(maker, Vector3(0.0, 0.10, 0.0), 1.15, 0.065)
 	for i in maker.points.size():  # On the shoulder, pointing the way they go.
@@ -521,6 +529,12 @@ func _make_tools() -> void:
 	maker.box(Vector3(0, -0.10, 0.20), Vector3(0.22, 0.12, 0.16), BuildingModels.BOARDS)
 	maker.finish(box, _painted())
 	_loads[B.Good.HOOKS] = box
+	var muskets := ArrayMesh.new()
+	for i in 2:  # Two, on the shoulder.
+		maker.box(Vector3((i - 0.5) * 0.06, -0.08, 0.26), Vector3(0.024, 0.03, 0.9), BuildingModels.CUT_WOOD * 0.55)
+		maker.box(Vector3((i - 0.5) * 0.06, -0.065, 0.32), Vector3(0.012, 0.012, 0.92), IRON * 0.6)
+	maker.finish(muskets, _painted())
+	_loads[B.Good.MUSKET] = muskets
 
 
 func _keep_tool(tool: String, maker: Maker) -> void:

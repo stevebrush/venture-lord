@@ -205,6 +205,8 @@ func _goods(building: Building) -> int:
 			return clampi(ceili(building.food() / 2.0), 0, 6)
 		Defs.GRAVEYARD:
 			return building.graves
+		Defs.HUNTING_CAMP:
+			return clampi(building.food(), 0, 6)
 	return 0
 
 
@@ -218,7 +220,7 @@ func _body(kind: String, stage: int, goods: int) -> ArrayMesh:
 func _pile(good: int, count: int) -> ArrayMesh:
 	var is_timber := good == B.Good.TIMBER
 	if good in B.TOOLS:
-		return _models.dropped_tool(good == B.Good.AXE)
+		return _models.dropped_tool(good)
 	return _models.pile(is_timber, good in [B.Good.CORN, B.Good.SEED], mini(count if is_timber else ceili(count / 2.0), 9 if is_timber else 4))
 
 

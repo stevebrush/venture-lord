@@ -23,11 +23,12 @@ const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
 
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 ## What is put down when the Sabbath begins, unless they have something in their hands
 ## to take where it is going.
-const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY]
+const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT]
 
 
 ## Has someone in a field move along to another part of it every so often.
@@ -86,6 +87,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Farming.farm(sim, settler)
 		Settler.Task.BURY:
 			Burial.bury(sim, settler)
+		Settler.Task.HUNT:
+			Hunting.hunt(sim, settler)
 		Settler.Task.EAT:
 			Food.eat(sim, settler)
 		Settler.Task.MARCH, Settler.Task.CAMP:
@@ -157,6 +160,9 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 		Defs.Job.BURY:
 			if site.done:
 				return Burial.find_work(sim, settler, site)
+		Defs.Job.HUNT:
+			if site.done:
+				return Hunting.find_hunting_work(sim, settler, claims, site)
 	match Crews.stage(sim, site):
 		Colony.Stage.WORK:
 			if not sim.weather.stops_building():

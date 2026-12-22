@@ -61,11 +61,12 @@ static func _unload(sim: Colony) -> void:
 	sim.buildings[0].add(B.Good.FOOD, cargo["food"])
 	sim.buildings[0].add(B.Good.AXE, cargo["axes"])
 	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])
+	sim.buildings[0].add(B.Good.MUSKET, cargo["muskets"])
 	sim.copper += int(cargo["copper"])
 	Newcomers.bring_settlers(sim, cargo["people"])
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": cargo["food"], "axes": cargo["axes"],
-		"hooks": cargo["hooks"],
+		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
 		"copper": cargo["copper"], "people": cargo["people"],
 	})
 	sim.revision += 1

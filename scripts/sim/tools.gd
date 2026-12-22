@@ -1,5 +1,5 @@
 extends RefCounted
-## Axes and fish hooks. They are kept in storehouses, or at the landing place, and there
+## Axes, fish hooks and muskets. They are kept in storehouses, or at the landing place, and there
 ## is one for each person whose work needs it. People fetch theirs before they begin,
 ## keep it by them while they have the job, and take it back when they leave.
 

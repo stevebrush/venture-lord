@@ -16,7 +16,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 ## What people move from one store to another, in the order they take it. Where there isn't
 ## room for everything, it is the barrels that have gone bad that stay behind.
-const MOVED: Array[B.Good] = [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.AXE, B.Good.HOOKS, B.Good.BAD]
+const MOVED: Array[B.Good] = [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET, B.Good.BAD]
 
 
 ## The barrels (x) and the tools (y) at the landing place that there is room for in a

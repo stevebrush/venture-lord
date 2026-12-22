@@ -29,6 +29,7 @@ var _lumber: Label
 var _food: Label
 var _axes: Label
 var _hooks: Label
+var _muskets: Label
 var _corn: Label
 var _seed: Label
 var _copper: Label
@@ -78,6 +79,9 @@ func _init() -> void:
 	)
 	_hooks = _stock_row(column, "Fish hooks", 6, func(count: int) -> void:
 		ordered.emit({"type": "dev_stock", "good": B.Good.HOOKS, "count": count})
+	)
+	_muskets = _stock_row(column, "Muskets", 4, func(count: int) -> void:
+		ordered.emit({"type": "dev_stock", "good": B.Good.MUSKET, "count": count})
 	)
 
 	_corn = _stock_row(column, "Corn", 10, func(count: int) -> void:
@@ -169,6 +173,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_food.text = str(sim.total_stored(B.Good.FOOD))
 	_axes.text = str(Tools.total(sim, B.Good.AXE))
 	_hooks.text = str(Tools.total(sim, B.Good.HOOKS))
+	_muskets.text = str(Tools.total(sim, B.Good.MUSKET))
 	_corn.text = str(sim.total_stored(B.Good.CORN))
 	_seed.text = str(sim.total_stored(B.Good.SEED))
 	_copper.text = str(sim.copper)

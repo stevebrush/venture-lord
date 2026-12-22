@@ -88,7 +88,7 @@ func test_tools_go_with_the_barrels() -> void:
 	var sim := _colony()
 	var store := _place(sim, sim.map.landing - Vector2i(7, 0))
 	sim.apply_command({"type": "dev_finish", "id": store.id})
-	sim.buildings[0].add(B.Good.FOOD, -50)  # So that there is a slot for everything.
+	sim.buildings[0].add(B.Good.FOOD, -50 - B.START_MUSKETS)  # So that there is a slot for everything.
 	sim.buildings[0].add(B.Good.SEED, 5)
 	sim.buildings[0].add(B.Good.BAD, 4)
 	_staff(sim, sim.buildings[0], 10)
@@ -97,6 +97,7 @@ func test_tools_go_with_the_barrels() -> void:
 	check_eq([store.amount(B.Good.SEED), store.amount(B.Good.BAD)], [5, 4], "seed corn and bad barrels in the storehouse")
 	check_eq(store.amount(B.Good.AXE), B.START_AXES, "axes in the storehouse")
 	check_eq(store.amount(B.Good.HOOKS), B.START_HOOKS, "fish hooks in the storehouse")
+	check_eq(store.amount(B.Good.MUSKET), B.START_MUSKETS, "muskets in the storehouse")
 	check(sim.apply_command({"type": "dismantle", "id": store.id}) != "", "it was taken down with everything in it")
 
 
@@ -134,11 +135,11 @@ func test_tools_left_on_the_beach_can_be_moved_alone() -> void:
 	beach.add(B.Good.FOOD, -beach.amount(B.Good.FOOD))
 	var store := _place(sim, sim.map.landing - Vector2i(7, 0))
 	sim.apply_command({"type": "dev_finish", "id": store.id})
-	check_eq(Hauling.to_move(sim), Vector2i(0, B.START_AXES + B.START_HOOKS), "tools to move")
+	check_eq(Hauling.to_move(sim), Vector2i(0, B.START_AXES + B.START_HOOKS + B.START_MUSKETS), "tools to move")
 	check(not Crews.needs_people(sim, beach), "it asks for people, though tools keep")
 	check_eq(_staff(sim, beach, 5), "", "sending people for them")
 	_run_until(sim, func() -> bool: return sim.workers_at(beach.id).is_empty(), 12)
-	check_eq(store.slots_taken(), B.START_AXES + B.START_HOOKS, "tools in the storehouse")
+	check_eq(store.slots_taken(), B.START_AXES + B.START_HOOKS + B.START_MUSKETS, "tools in the storehouse")
 
 
 func test_tools_go_back_to_the_beach_when_the_store_is_full() -> void:

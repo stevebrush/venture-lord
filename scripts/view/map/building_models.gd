@@ -4,6 +4,7 @@ extends RefCounted
 ## Each stands on level ground with its middle at zero. One that faces some way, such as
 ## a fishing stage, faces +X.
 
+const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const CornLook := preload("res://scripts/view/map/corn_look.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -20,6 +21,7 @@ const CANVAS := Color(0.56, 0.49, 0.37)
 const BAND := Color(0.075, 0.07, 0.065)
 const BELL := Color(0.15, 0.10, 0.04)  ## Bronze.
 const LINEN := Color(0.52, 0.48, 0.40)  ## A shroud.
+const VENISON := Color(0.17, 0.045, 0.03)
 const IRON := Color(0.13, 0.13, 0.135)
 const STONE := Color(0.30, 0.285, 0.26)
 const EARTH := Color(0.20, 0.140, 0.080)
@@ -84,6 +86,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_fishing_stage(maker, stage, goods)
 		Defs.WELL:
 			_well(maker, thatch, stage)
+		Defs.HUNTING_CAMP:
+			_hunting_camp(maker, thatch, stage, goods)
 		Defs.GRAVEYARD:
 			var earth := Maker.new()
 			_graveyard(maker, earth, size, stage, goods)
@@ -135,11 +139,14 @@ static func shroud_shape(maker: Maker, carried: bool) -> void:
 
 
 ## An axe, or a box of fish hooks, lying where someone left it.
-func dropped_tool(is_axe: bool) -> ArrayMesh:
+func dropped_tool(good: int) -> ArrayMesh:
 	var maker := Maker.new()
-	if is_axe:
+	if good == B.Good.AXE:
 		maker.box(Vector3(0, 0.03, 0), Vector3(0.42, 0.03, 0.03), CUT_WOOD * 0.7)
 		maker.box(Vector3(0.18, 0.03, 0.05), Vector3(0.07, 0.025, 0.12), IRON)
+	elif good == B.Good.MUSKET:
+		maker.box(Vector3(0, 0.025, 0), Vector3(0.9, 0.03, 0.035), CUT_WOOD * 0.55)
+		maker.box(Vector3(-0.36, 0.03, 0), Vector3(0.22, 0.05, 0.045), CUT_WOOD * 0.7)
 	else:
 		maker.box(Vector3(0, 0.05, 0), Vector3(0.20, 0.10, 0.15), BOARDS)
 	var mesh := ArrayMesh.new()
@@ -234,6 +241,36 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 		maker.box(Vector3(x, 0.13, 0.74), Vector3(0.05, 0.26, 0.2), TIMBER_DARK)
 	for i in mini(goods, 4):
 		barrel(maker, Vector3(-0.72, 0, -0.62 + i * 0.32))
+
+
+## A lean-to of poles roofed with brush, a fire before it, and a rack with the meat
+## hung up to dry, a side of venison for each barrel there.
+func _hunting_camp(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
+	if stage < 2:
+		_stakes(maker, Vector2(2, 2))
+		return
+	const BACK := -0.55
+	for x: float in [-0.55, 0.0, 0.55]:
+		_beam(maker, Vector3(x, 0, BACK - 0.25), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
+		_beam(maker, Vector3(x, 0, BACK + 0.35), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
+	_beam(maker, Vector3(-0.62, 0.9, BACK + 0.35), Vector3(0.62, 0.9, BACK + 0.35), 0.03, TIMBER_DARK)
+	if stage >= 4:  # The brush laid over it.
+		var slope := Vector2(0.6, 0.9)
+		thatch.box(Vector3(0, 0.45, BACK + 0.05), Vector3(1.3, 0.05, slope.length()), THATCH, Basis(Vector3.RIGHT, -slope.angle_to(Vector2.RIGHT)))
+	if stage < STAGES:
+		return
+	for i in 7:  # The fire, ringed with stones.
+		var angle := TAU * i / 7.0
+		maker.box(Vector3(0.1 + cos(angle) * 0.2, 0.04, 0.35 + sin(angle) * 0.2), Vector3(0.09, 0.08, 0.09), STONE, Basis(Vector3.UP, angle))
+	for i in 3:
+		_log(maker, Vector3(0.1, 0.05, 0.35), 0.28, 0.03, Basis(Vector3.UP, i * 1.1))
+	for x: float in [0.45, 0.85]:  # The rack.
+		_beam(maker, Vector3(x, 0, -0.05), Vector3(x, 0.75, -0.05), 0.025, TIMBER)
+		_beam(maker, Vector3(x, 0, 0.75), Vector3(x, 0.75, 0.75), 0.025, TIMBER)
+		_beam(maker, Vector3(x, 0.72, -0.05), Vector3(x, 0.72, 0.75), 0.02, TIMBER_DARK)
+	for i in mini(goods, 6):
+		var at := Vector3(0.45 + i % 2 * 0.4, 0.52, 0.05 + i / 2 * 0.25)
+		maker.box(at, Vector3(0.06, 0.3, 0.12), VENISON)
 
 
 ## A boarded platform on posts, reaching out over the water.

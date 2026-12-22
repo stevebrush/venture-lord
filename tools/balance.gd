@@ -27,6 +27,7 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -36,7 +37,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## comes first, then somewhere dry to keep it and to sleep.
 const WANTED := [
 	[Defs.LUMBER_CAMP, 1], [Defs.STOREHOUSE, 1], [Defs.COOK_FIRE, 1], [Defs.LUMBER_CAMP, 2],
-	[Defs.FISHING_STAGE, 2], [Defs.COOK_FIRE, 2], [Defs.FIELD, 3], [Defs.FISHING_STAGE, 4], [Defs.WELL, 1], [Defs.BUNKHOUSE, 3],
+	[Defs.FISHING_STAGE, 2], [Defs.HUNTING_CAMP, 1], [Defs.COOK_FIRE, 2], [Defs.FIELD, 3], [Defs.FISHING_STAGE, 4], [Defs.WELL, 1], [Defs.BUNKHOUSE, 3],
 	[Defs.FIELD, 6], [Defs.BUNKHOUSE, 4],
 ]
 ## Builders eat twice as much, so houses wait until the corn is nearly in.
@@ -81,9 +82,9 @@ func _play(seed_value: int, days: int) -> void:
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
-	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost" % [
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
-		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled,
+		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken,
 	])
 
 
@@ -171,7 +172,10 @@ func _mark_trees(sim: Colony, camp: Building) -> void:
 func _build(sim: Colony, kind: String) -> bool:
 	if Construction.lumber_problem(sim, kind) != "":
 		return false
-	for cell in _places_to_try(sim, kind):
+	var places := _places_to_try(sim, kind)
+	if kind == Defs.HUNTING_CAMP:  # Out where the deer are, as the window shows.
+		places = _among_deer(sim, places)
+	for cell in places:
 		if Construction.placement_problem(sim, kind, cell) != "":
 			continue
 		var plan := Construction.plan_building(sim, kind, cell)
@@ -186,6 +190,27 @@ func _build(sim: Colony, kind: String) -> bool:
 			"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": trees,
 		}) == ""
 	return false
+
+
+## Of the first places a camp could go, the one with the most deer about it.
+func _among_deer(sim: Colony, places: Array[Vector2i]) -> Array[Vector2i]:
+	var best := Vector2i(-1, -1)
+	var most := 0
+	var tried := 0
+	for cell in places:
+		if tried >= 300:
+			break
+		if Construction.placement_problem(sim, Defs.HUNTING_CAMP, cell) != "":
+			continue
+		tried += 1
+		var deer := Hunting.deer_near(sim, Construction.plan_building(sim, Defs.HUNTING_CAMP, cell))
+		if deer > most:
+			best = cell
+			most = deer
+	var found: Array[Vector2i] = []
+	if best.x >= 0:
+		found.append(best)
+	return found
 
 
 ## Inland of the landing place and along the shore, which is a straight one on made-up

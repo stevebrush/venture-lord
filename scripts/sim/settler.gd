@@ -5,7 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, CAMP, BURY }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, CAMP, BURY, HUNT }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD }
 
@@ -116,12 +116,12 @@ func is_working() -> bool:
 
 ## True when at work, or on the way to it.
 func has_work() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY]
+	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.
 func is_toiling() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM, Task.MARCH, Task.BURY]
+	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM, Task.MARCH, Task.BURY, Task.HUNT]
 
 
 ## One tick of getting hungrier, and better or worse for it.

@@ -58,6 +58,7 @@ var explored := PackedByteArray()  ## 1 for each cell that anyone has ever seen.
 var explored_count := 0  ## Goes up as more is, so a view can tell when to look again.
 var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
 var known_fish: Dictionary[Vector2i, bool] = {}  ## Those explorers have found.
+var deer: Dictionary[Vector2i, int] = {}  ## In each square of the map. See hunting.gd.
 
 var _astar := AStarGrid2D.new()
 var _slopes := PackedByteArray()  ## See slope_at().
@@ -376,6 +377,7 @@ func to_dict() -> Dictionary:
 		"dark": _cell_list(dark.keys()),
 		"fish": _number_list(fish),
 		"known_fish": _cell_list(known_fish.keys()),
+		"deer": _number_list(deer),
 		"explored": explored.hex_encode(),
 		"marked": _number_list(marked),
 		"stumps": _cell_list(stumps.keys()),
@@ -405,6 +407,7 @@ func from_dict(data: Dictionary) -> void:
 	_read_cells(data["dark"], dark)
 	_read_numbers(data["fish"], fish)
 	_read_cells(data["known_fish"], known_fish)
+	_read_numbers(data["deer"], deer)
 	explored = String(data["explored"]).hex_decode()
 	explored_count = explored.count(1)
 	_read_cells(data["stumps"], stumps)

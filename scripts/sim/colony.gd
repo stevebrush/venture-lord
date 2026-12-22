@@ -41,6 +41,7 @@ const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Body := preload("res://scripts/sim/body.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 ## What a building needs next. A site moves between TIMBER and WORK as loads
@@ -50,7 +51,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 27
+const SAVE_VERSION := 28
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -85,6 +86,7 @@ var copper := B.START_COPPER
 var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
+var deer_taken := 0
 var barrels_cooked := 0
 var barrels_eaten_cold := 0
 var barrels_gone_bad := 0
@@ -149,6 +151,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	landing.add(B.Good.TIMBER, B.START_LUMBER)
 	landing.add(B.Good.AXE, B.START_AXES)
 	landing.add(B.Good.HOOKS, B.START_HOOKS)
+	landing.add(B.Good.MUSKET, B.START_MUSKETS)
 	map.block(landing.rect())
 
 	var spots := Tasks.cells_around(self, landing.rect(), 45)
@@ -180,6 +183,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 		dice = RandomNumberGenerator.new()
 		dice.seed = place.map_seed
 	Fishing.stock_the_shore(self, dice)
+	Hunting.stock_the_woods(self)
 	ship.plan(seed_value, 0)
 	Sight.look_from_the_ship(self)
 	Sight.update(self)
@@ -194,6 +198,7 @@ func tick() -> void:
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
 		Burial.tidy(self)
+		Hunting.new_day(self)
 		if Worship.is_rest_day(self):
 			rested_on = day()
 		Standing.new_day(self)
@@ -435,6 +440,7 @@ func to_dict() -> Dictionary:
 		"trees_felled": trees_felled,
 		"loads_cut": loads_cut,
 		"barrels_caught": barrels_caught,
+		"deer_taken": deer_taken,
 		"barrels_cooked": barrels_cooked,
 		"barrels_eaten_cold": barrels_eaten_cold,
 		"barrels_gone_bad": barrels_gone_bad,
@@ -508,6 +514,7 @@ func from_dict(data: Dictionary) -> void:
 	trees_felled = int(data["trees_felled"])
 	loads_cut = int(data["loads_cut"])
 	barrels_caught = int(data["barrels_caught"])
+	deer_taken = int(data["deer_taken"])
 	barrels_cooked = int(data["barrels_cooked"])
 	barrels_eaten_cold = int(data["barrels_eaten_cold"])
 	barrels_gone_bad = int(data["barrels_gone_bad"])

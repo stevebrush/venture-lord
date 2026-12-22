@@ -16,6 +16,7 @@ signal workers_finished(workers: Array[int], chosen: bool)
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
 
+const Hunting := preload("res://scripts/sim/hunting.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -178,6 +179,11 @@ func _about_text() -> String:
 		Defs.FISHING_STAGE:
 			return "%d people catch about %s a week, and take it to a storehouse or the landing place. They will empty this spot in time. The fish come back if they are left alone." % [
 				def["workers"], Widgets.barrels(_weekly_catch(def["workers"]))
+			]
+		Defs.HUNTING_CAMP:
+			var near := Hunting.deer_near(_sim, _building) / B.DEER
+			return "Its hunters each take a musket into the woods within %d paces, where the deer are thickest, and bring in a barrel of venison for each deer. It keeps no better than anything else in the open. There are %s about here now; the more there are, the sooner they get one. They come back each June, and keep away from buildings." % [
+				int(B.HUNT_REACH), "no deer" if near == 0 else ("a deer" if near == 1 else "%d deer" % near)
 			]
 		Defs.FIELD:
 			return "Corn is planted by %s, hoed all summer, and picked after %d days. How much it gives depends on the soil, the hoeing and the rain." % [

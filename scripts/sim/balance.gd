@@ -3,7 +3,7 @@ extends RefCounted
 
 ## BAD is food that has gone bad, whatever it was. HOOKS are what one person needs to
 ## fish with.
-enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY }
+enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET }
 enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -22,6 +22,7 @@ const DISMANTLE_RETURNS := 50  ## Percent of a building's lumber.
 const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
 const START_HOOKS := 24  ## The same, for people at fishing stages. Enough for four of those.
+const START_MUSKETS := 12  ## For hunters. Most were for war, and are not counted.
 const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
 
 ## Ships from England. Days until the first comes, which is from 20 December to 15
@@ -33,9 +34,9 @@ const SHIP_NEWS := 60  ## Days beforehand that people begin to talk of it.
 const SHIP_STAYS := 10  ## Days.
 ## What the first brings, and then what each brings for having carried out none of the
 ## orders, 1, 2, 3 or all 4.
-const FIRST_CARGO := {"food": 400, "axes": 10, "hooks": 6, "copper": 40, "people": 20}
+const FIRST_CARGO := {"food": 400, "axes": 10, "hooks": 6, "muskets": 6, "copper": 40, "people": 20}
 const CARGO := {
-	"food": [150, 225, 300, 375, 450], "axes": [0, 5, 5, 10, 10], "hooks": [0, 3, 6, 6, 12],
+	"food": [150, 225, 300, 375, 450], "axes": [0, 5, 5, 10, 10], "hooks": [0, 3, 6, 6, 12], "muskets": [0, 2, 4, 4, 8],
 	"copper": [10, 20, 30, 40, 60], "people": [5, 8, 12, 16, 20],
 }
 const CARPENTERS_SENT := 12  ## One newcomer in this many.
@@ -104,15 +105,15 @@ const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4}
 
 ## What people can eat, in the order cooks use it. Seed corn isn't food, and keeps
 ## until it is planted. Nobody touches what has gone bad while there is any FRESH.
 const FOODS: Array[Good] = [Good.FOOD, Good.CORN, Good.BAD]
 const FRESH: Array[Good] = [Good.FOOD, Good.CORN]
-const TOOLS: Array[Good] = [Good.AXE, Good.HOOKS]
+const TOOLS: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET]
 ## What takes up slots: one for each barrel or tool.
-const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.FOOD, Good.CORN, Good.SEED, Good.BAD]
+const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET, Good.FOOD, Good.CORN, Good.SEED, Good.BAD]
 
 ## Weather, in days: the shortest and longest spells. It rains about one day in
 ## six. The sky gives a day's warning.
@@ -326,6 +327,29 @@ const NEAR_SHORE := 20
 const SPOTS_APART := 7
 const FIRST_SPOT := Vector2i(5, 9)  ## Cells to the closest one, from the landing place.
 const STAGE_REACH := 3  ## Cells out from a fishing stage that a spot can be.
+
+## Deer, counted in DEER to one, by squares of the map DEER_BLOCK cells across. A square
+## of woods holds up to DEER_MOST, fewer where it is open, and none within DEER_SHY
+## tiles of a building. Fawns are born on FAWN_DAY, which adds up to FAWNS percent, less
+## as the woods fill up.
+const DEER := 100
+const DEER_BLOCK := 10
+const DEER_MOST := 6 * DEER
+const DEER_SHY := 10.0
+const FAWN_DAY := Vector2i(6, 1)
+const FAWNS := 45
+const DEER_LEAVE := 10  ## Percent a day of any more than the woods now hold, moving off.
+## Hunters. Each goes out to the woods within HUNT_REACH of the camp where the deer are
+## thickest, for HUNT_STINT ticks at a time. With the woods full of deer, one of them
+## takes a deer, a barrel of venison, in HUNT_TICKS; with fewer, longer. The English
+## were poor hunters, and with a guide from the neighbors they do GUIDE_HUNTS percent
+## as well.
+const HUNT_REACH := 16.0
+const HUNT_STINT := TICKS_PER_DAY
+const HUNT_TICKS := 2 * TICKS_PER_DAY
+const GUIDE_HUNTS := 150
+const THINNEST := 25  ## Percent: however few deer are left, it takes no longer than at this.
+const KEPT_AT_CAMP := 1  ## Barrels of venison the hunters keep back, to eat there.
 const FISH := 1000  ## A barrel of them.
 const MOST_FISH := 40 * FISH  ## At one spot.
 const FISH_A_WEEK := 2 * FISH
