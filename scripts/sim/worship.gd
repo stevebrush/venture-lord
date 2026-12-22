@@ -30,7 +30,7 @@ static func chapels(sim: Colony) -> Array[Building]:
 static func closest_chapel(sim: Colony, cell: Vector2i) -> Building:
 	var best: Building = null
 	for chapel in chapels(sim):
-		if best == null or WorldMap.distance(chapel.cell, cell) < WorldMap.distance(best.cell, cell):
+		if best == null or WorldMap.distance(chapel.rect().get_center(), cell) < WorldMap.distance(best.rect().get_center(), cell):
 			best = chapel
 	return best
 
@@ -55,7 +55,7 @@ static func eased_to(sim: Colony, settler: Settler) -> int:
 	if settler.site < 0:
 		return 100
 	var chapel := closest_chapel(sim, settler.cell())
-	if chapel == null or WorldMap.distance(chapel.cell, settler.cell()) > B.CHAPEL_REACH:
+	if chapel == null or WorldMap.distance(chapel.rect().get_center(), settler.cell()) > B.CHAPEL_REACH:
 		return 100
 	return B.CHAPLAIN_EASES if is_served(sim) else B.CHAPEL_EASES
 

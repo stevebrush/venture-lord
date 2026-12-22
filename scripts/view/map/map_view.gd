@@ -18,6 +18,7 @@ const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
+const ReachView := preload("res://scripts/view/map/reach_view.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const Plan := preload("res://scripts/view/plan.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
@@ -46,10 +47,12 @@ var fog := FogView.new()
 var signs := SignsView.new()
 var cursor := Outline.new()  ## What is under the mouse.
 var selection := Outline.new()  ## The building the player has chosen.
+var reach := ReachView.new()  ## How far the chosen building, or one being placed, reaches.
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
 var show_earth := false  ## The same of dark earth, for placing a field, and
 var show_springs := false  ## of green hollows, for placing a well.
+var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var show_grid := false
 
 var _sun := DirectionalLight3D.new()
@@ -77,10 +80,11 @@ func setup(sim: Colony) -> void:
 	forest.hide_unexplored(fog.explored)
 	cursor.setup(land)
 	selection.setup(land)
+	reach.setup(land)
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.hide()
 	_light()
-	for part: Node in [land, forest, buildings, people, journeys, sea, _ghost, selection, cursor, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, people, journeys, sea, _ghost, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -198,6 +202,11 @@ func building_at(sim: Colony, screen: Vector2) -> Building:
 	return sim.building_at(cell_at(screen))
 
 
+## A ring round a building, as far as it reaches. Thicker from further off.
+func show_reach(middle: Vector2, radius: float) -> void:
+	reach.show_ring(middle, radius, maxf(ReachView.WIDE, eye.size * LINE * 1.5))
+
+
 func outline(which: Outline, rect: Rect2i, color: Color) -> void:
 	which.show_area(rect, color, maxf(0.012, eye.size * LINE))
 
@@ -247,6 +256,10 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 	for spot in sim.map.springs:
 		if sim.map.told.has(spot) or (show_springs and sim.map.is_explored(spot)):
 			signs.hang("spring %d %d" % [spot.x, spot.y], Signs.Kind.SPRING, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
+	for id in guarded:
+		var store := sim.building_by_id(id)
+		if store != null:
+			signs.hang("guarded %d" % id, Signs.Kind.GUARDED, eye, buildings.middle_of(store.rect()) + Vector3.UP * 1.6)
 	if show_fishing:
 		for cell in sim.map.fish:
 			if Fishing.knows_fish(sim, cell):

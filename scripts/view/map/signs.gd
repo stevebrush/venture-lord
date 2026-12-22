@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH, PARTY, SPRING }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH, PARTY, SPRING, GUARDED }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -31,6 +31,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _fish_sign()
 			Kind.SPRING:
 				_made[kind] = _spring_sign()
+			Kind.GUARDED:
+				_made[kind] = _lantern_sign()
 			Kind.PARTY:
 				_made[kind] = _banner()
 	return _made[kind]
@@ -45,6 +47,20 @@ static func _spring_sign() -> Dictionary:
 	pen.ellipse(Vector2(0, 2.4), Vector2(5.2, 5.2), water)
 	pen.poly([Vector2(0, -8.5), Vector2(4.9, 0.8), Vector2(-4.9, 0.8)], water)
 	pen.ellipse(Vector2(-1.9, 3.2), Vector2(1.2, 1.9), water.lightened(0.45))
+	return pen.finish()
+
+
+## Hangs over a store the watch guards: a lantern.
+static func _lantern_sign() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.45, 0.08, 0.05))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	const IRON := Color(0.16, 0.14, 0.12)
+	pen.line(Vector2(0, -9), Vector2(0, -6.5), 1.6, IRON)
+	pen.poly([Vector2(-4.5, -6.5), Vector2(4.5, -6.5), Vector2(3.6, 6.5), Vector2(-3.6, 6.5)], IRON)
+	pen.poly([Vector2(-3, -5), Vector2(3, -5), Vector2(2.4, 5), Vector2(-2.4, 5)], Color(1.0, 0.78, 0.30))
+	pen.ellipse(Vector2(0, 0.5), Vector2(1.4, 2.4), Color(1.0, 0.95, 0.75))
+	pen.line(Vector2(-5, 7.5), Vector2(5, 7.5), 1.8, IRON)
 	return pen.finish()
 
 

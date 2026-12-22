@@ -89,12 +89,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 		Defs.HUNTING_CAMP:
 			_hunting_camp(maker, thatch, stage, goods)
 		Defs.WATCH_HOUSE:
-			_house(maker, thatch, Vector2(size.x, size.y * 0.7), 0.6, 1.2, BOARDS, stage, true)
-			if stage == STAGES:  # The stocks before it.
-				for x: float in [-0.3, 0.3]:
-					maker.box(Vector3(x, 0.17, size.y / 2.0 - 0.1), Vector3(0.06, 0.34, 0.06), TIMBER_DARK)
-				maker.box(Vector3(0, 0.3, size.y / 2.0 - 0.1), Vector3(0.72, 0.1, 0.05), TIMBER)
-				maker.box(Vector3(0, 0.08, size.y / 2.0 - 0.32), Vector3(0.6, 0.1, 0.16), BOARDS)
+			_watch_house(maker, thatch, stage)
 		Defs.GRAVEYARD:
 			var earth := Maker.new()
 			_graveyard(maker, earth, size, stage, goods)
@@ -248,6 +243,54 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 		maker.box(Vector3(x, 0.13, 0.74), Vector3(0.05, 0.26, 0.2), TIMBER_DARK)
 	for i in mini(goods, 4):
 		barrel(maker, Vector3(-0.72, 0, -0.62 + i * 0.32))
+
+
+## A small lock-up with a barred window, a lookout on posts beside it for the sentry,
+## a lantern at the door, a rack for the muskets, and the stocks and whipping post before it.
+func _watch_house(maker: Maker, thatch: Maker, stage: int) -> void:
+	_house(maker, thatch, Vector2(1.3, 1.25), 0.58, 1.12, BOARDS, stage, true)
+	if stage < 3:
+		return
+	# The lookout: four posts, braced, with a railed platform at the top and a ladder.
+	const LOOK := Vector2(-0.74, -0.42)
+	const TOP := 1.75
+	for corner: Vector2 in [Vector2(-0.2, -0.2), Vector2(0.2, -0.2), Vector2(-0.2, 0.2), Vector2(0.2, 0.2)]:
+		var at := LOOK + corner
+		_beam(maker, Vector3(at.x, 0, at.y), Vector3(at.x, TOP + 0.3, at.y), 0.03, TIMBER)
+	for side: float in [-0.2, 0.2]:
+		_beam(maker, Vector3(LOOK.x - 0.2, 0.2, LOOK.y + side), Vector3(LOOK.x + 0.2, TOP - 0.1, LOOK.y + side), 0.018, TIMBER_DARK)
+	maker.box(Vector3(LOOK.x, TOP, LOOK.y), Vector3(0.5, 0.05, 0.5), BOARDS)
+	for side: float in [-1.0, 1.0]:
+		maker.box(Vector3(LOOK.x, TOP + 0.22, LOOK.y + side * 0.23), Vector3(0.5, 0.03, 0.03), TIMBER_DARK)
+		maker.box(Vector3(LOOK.x + side * 0.23, TOP + 0.22, LOOK.y), Vector3(0.03, 0.03, 0.5), TIMBER_DARK)
+	for rail in 2:  # The ladder, up the front of it.
+		var x := LOOK.x - 0.09 + rail * 0.18
+		_beam(maker, Vector3(x, 0, LOOK.y + 0.42), Vector3(x, TOP, LOOK.y + 0.22), 0.015, TIMBER_DARK)
+	for rung in 7:
+		var up := (rung + 0.5) / 7.0
+		maker.box(Vector3(LOOK.x, TOP * up, LOOK.y + 0.42 - 0.2 * up), Vector3(0.18, 0.015, 0.02), TIMBER_DARK)
+	if stage < STAGES:
+		return
+	# A small barred window in the side.
+	maker.box(Vector3(0, 0.36, 0.63), Vector3(0.16, 0.12, 0.02), Color(0.02, 0.015, 0.01))
+	for bar in 3:
+		maker.box(Vector3(-0.05 + bar * 0.05, 0.36, 0.645), Vector3(0.012, 0.13, 0.012), IRON)
+	# The lantern on its post, by the door.
+	_beam(maker, Vector3(0.82, 0, 0.42), Vector3(0.82, 0.92, 0.42), 0.025, TIMBER_DARK)
+	maker.box(Vector3(0.82, 0.9, 0.42), Vector3(0.11, 0.14, 0.11), IRON)
+	maker.box(Vector3(0.82, 0.9, 0.42), Vector3(0.08, 0.1, 0.12), Color(1.0, 0.62, 0.18))
+	# Muskets standing in a rack against the back wall.
+	maker.box(Vector3(0.1, 0.42, -0.7), Vector3(0.5, 0.04, 0.05), TIMBER_DARK)
+	for i in 4:
+		var x := -0.08 + i * 0.12
+		_beam(maker, Vector3(x, 0, -0.74), Vector3(x + 0.03, 0.62, -0.67), 0.012, IRON * 0.7)
+	# The stocks, and the whipping post.
+	for x: float in [-0.25, 0.15]:
+		maker.box(Vector3(x, 0.17, 0.86), Vector3(0.06, 0.34, 0.06), TIMBER_DARK)
+	maker.box(Vector3(-0.05, 0.3, 0.86), Vector3(0.6, 0.1, 0.05), TIMBER)
+	maker.box(Vector3(-0.05, 0.08, 0.68), Vector3(0.5, 0.1, 0.16), BOARDS)
+	_beam(maker, Vector3(0.62, 0, 0.84), Vector3(0.62, 0.72, 0.84), 0.035, TIMBER_DARK)
+	maker.box(Vector3(0.62, 0.6, 0.84), Vector3(0.09, 0.03, 0.09), IRON)
 
 
 ## A lean-to of poles roofed with brush, a fire before it, and a rack with the meat

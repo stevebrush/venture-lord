@@ -28,6 +28,8 @@ const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+## How far each kind of building reaches, for the ring drawn round it.
+const REACHES := {Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH}
 
 const SECONDS_PER_DAY := 8.0
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
@@ -663,6 +665,7 @@ func _show_mouse() -> void:
 		_map.cursor.clear_area()
 	_hud.show_under_mouse(_describe(cell, mouse))
 
+	_show_reach(cell)
 	var selected := sim.building_by_id(_selected)
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
@@ -672,6 +675,34 @@ func _show_mouse() -> void:
 		_map.outline(_map.selection, selected.rect(), Outline.SELECTED)
 	else:
 		_map.selection.clear_area()
+
+
+## A ring for how far a building reaches, while one is being placed or is chosen, and
+## for a watch house, which stores it would guard.
+func _show_reach(cell: Vector2i) -> void:
+	var kind := ""
+	var rect := Rect2i()
+	var selected := sim.building_by_id(_selected)
+	if _tool == Hud.Tool.BUILD:
+		kind = _kind
+		rect = _footprint(cell)
+	elif _plan != null:
+		kind = _plan.building.kind
+		rect = _plan.building.rect()
+	elif selected != null:
+		kind = selected.kind
+		rect = selected.rect()
+	var radius: float = REACHES.get(kind, 0.0)
+	_map.guarded.clear()
+	if radius <= 0.0:
+		_map.reach.hide_ring()
+		return
+	var middle := Vector2(rect.position) + Vector2(rect.size - Vector2i.ONE) / 2.0
+	_map.show_reach(middle, radius)
+	if kind == Defs.WATCH_HOUSE:
+		for store in sim.buildings:
+			if store.is_food_store() and Vector2(store.rect().get_center()).distance_to(Vector2(rect.get_center())) <= radius:
+				_map.guarded.append(store.id)
 
 
 ## The outline for a building that could go where it is.
