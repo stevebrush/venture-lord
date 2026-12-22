@@ -270,8 +270,8 @@ static func lumber_back(building: Building) -> int:
 	return int(building.def()["timber"]) * B.DISMANTLE_RETURNS / 100
 
 
-## Takes down a building there and then. What it gives back, and any goods in it,
-## are left where it stood.
+## Takes down a building there and then. What it gives back, and any goods in it, are left
+## where it stood. Meals that are ready go back into barrels.
 static func dismantle(sim: Colony, id: int) -> String:
 	var building := sim.building_by_id(id)
 	if building == null:
@@ -288,6 +288,8 @@ static func dismantle(sim: Colony, id: int) -> String:
 			sim.map.marked.erase(cell)
 	var left := building.stock.duplicate()
 	left[B.Good.TIMBER] = left.get(B.Good.TIMBER, 0) + lumber_back(building)
+	var meals_in := Kitchens.good_back(building)
+	left[meals_in] = left.get(meals_in, 0) + Kitchens.barrels_back(sim, building)
 	var spots := WorldMap.cells_in(building.rect())
 	var next := 0
 	for good: int in left:

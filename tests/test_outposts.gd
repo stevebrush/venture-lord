@@ -159,11 +159,12 @@ func _beside_it(sim: Colony, place: Building) -> Vector2i:
 
 
 ## Puts someone hungry somewhere, and says where they go to eat.
-func _eats_at(sim: Colony, cell: Vector2i, hunger: int) -> Building:
+func _eats_at(sim: Colony, cell: Vector2i, hunger: int, site := 0) -> Building:
 	var settler := sim.settlers[0]
 	settler.clear_task()
 	settler.pos = Vector2(cell)
 	settler.hunger = hunger
+	settler.site = site
 	return sim.building_by_id(settler.to_id) if Food.go_to_eat(sim, settler) else null
 
 
@@ -178,7 +179,9 @@ func test_people_eat_close_to_their_work() -> void:
 	var out := _beside_it(sim, post)
 	var home := sim.map.cells_beside(fire.rect())[0]
 	check(WorldMap.distance(fire.cell, out) > B.EATS_WITHIN, "the fire is too close for this test")
-	check_eq(_eats_at(sim, out, B.MEAL), post, "where someone eats out there")
+	check_eq(_eats_at(sim, out, B.MEAL), fire, "where someone eats who is out there with no work")
+	check_eq(_eats_at(sim, out, B.HUNGRY_AT), post, "where they eat if they are hungry")
+	check_eq(_eats_at(sim, out, B.MEAL, post.id), post, "where someone who works out there eats")
 	check_eq(_eats_at(sim, home, B.MEAL), fire, "where someone eats at home")
 	post.stock.clear()
 	check_eq(_eats_at(sim, out, B.MEAL), fire, "where they eat with nothing out there")

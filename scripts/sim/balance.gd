@@ -481,6 +481,7 @@ const OUTPOST_REACH := 15
 
 ## People would sooner eat cold food this close to them than walk farther to a cook fire.
 const EATS_WITHIN := 15.0
+const IDLE_EATS_WITHIN := 30.0  ## The same for those with no work, who have the time.
 ## What cooks could turn out feeds only this many in a hundred of the people it might, as
 ## they don't come to eat evenly. Only for telling the player how many a kitchen feeds.
 const COOKS_REACH_ALL := 85

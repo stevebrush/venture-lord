@@ -135,7 +135,7 @@ static func _own_catch(sim: Colony, settler: Settler) -> Building:
 
 
 ## The closest kitchen with enough for this one after feeding all those already on
-## their way there. What is left at one that isn't used any more goes first.
+## their way there.
 static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 	var promised: Dictionary[int, int] = {}
 	for other in sim.settlers:
@@ -150,8 +150,6 @@ static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 		if kitchen.cooked - promised.get(kitchen.id, 0) < maxi(1, least):
 			continue
 		var gap := _gap(settler, kitchen)
-		if gap <= B.EATS_WITHIN and Kitchens.is_spare(sim, kitchen):
-			gap -= B.EATS_WITHIN
 		if gap < best_gap and sim.map.reachable(settler.cell(), seat(sim, settler, kitchen.id)):
 			best = kitchen
 			best_gap = gap
@@ -159,7 +157,13 @@ static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 
 
 static func _is_far(settler: Settler, place: Building) -> bool:
-	return _gap(settler, place) > B.EATS_WITHIN
+	return _gap(settler, place) > (goes_to_eat(settler) if settler.hunger < B.HUNGRY_AT else B.EATS_WITHIN)
+
+
+## How far someone will walk to a hot meal, sooner than eat cold food that is closer. The
+## hungry don't go so far out of their way.
+static func goes_to_eat(settler: Settler) -> float:
+	return B.IDLE_EATS_WITHIN if settler.site == 0 else B.EATS_WITHIN
 
 
 static func _gap(settler: Settler, place: Building) -> float:

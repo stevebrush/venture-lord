@@ -126,17 +126,11 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "moving goods to a storehouse"
 	if site.job() == Defs.Job.FARM:
 		return _farming(sim, site)
-	if site.job() == Defs.Job.COOK and Kitchens.is_spare(sim, site):
-		if site.cooked >= B.MEAL:
-			return "being used up, %s left" % meals(site.cooked / B.MEAL)
-		if site.food() > 0:
-			return "being used up, %s left" % barrels(site.food())
-		return "used up, and can be taken down" if Kitchens.is_redundant(sim, site) else "used up, and needs people"
+	if Kitchens.is_redundant(sim, site):
+		return "not needed now that the kitchen feeds everyone"
 	if sim.workers_at(site.id).is_empty():
 		return "needs people"
 	if site.job() == Defs.Job.COOK:
-		if Kitchens.is_redundant(sim, site):
-			return "not needed now that the kitchen feeds everyone"
 		if Kitchens.is_full(site):
 			return "all the meals it can hold are ready"
 		if Kitchens.lacks_wood(sim, site):

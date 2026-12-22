@@ -435,11 +435,13 @@ func _dismantling_text() -> String:
 	).size() == 1:
 		lines.append("It is your only storehouse.")
 	if _building.cooked >= B.MEAL:
-		lines.append("The %s that are ready would be wasted." % Widgets.meals(_building.cooked / B.MEAL))
-		if Kitchens.is_spare(_sim, _building):
-			lines.append("Wait, and people will finish them.")
-		elif _has_cooks_near():
-			lines.append("Send its cooks home first, and people will finish them.")
+		var back := Kitchens.barrels_back(_sim, _building)
+		var ready := Widgets.meals(_building.cooked / B.MEAL)
+		if back > 0:
+			var what := "%s of food" if Kitchens.good_back(_building) == B.Good.FOOD else "%s of bad food"
+			lines.append("Its %s would go back into %s." % [ready, what % Widgets.barrels(back)])
+		else:
+			lines.append("Its %s would be lost, as there are too few to fill a barrel." % ready)
 	return " ".join(lines)
 
 
@@ -488,13 +490,6 @@ func _moving_row() -> Dictionary:
 			if other.kind == Defs.STOREHOUSE and other.done:
 				why = "The storehouses are full"
 	return {"heading": "To move", "text": why}
-
-
-## Whether there are cooks at work somewhere else close by.
-func _has_cooks_near() -> bool:
-	return _sim.buildings.any(func(each: Building) -> bool:
-		return each != _building and each.job() == Defs.Job.COOK and not Kitchens.is_unmanned(_sim, each) and Kitchens.are_close(each, _building)
-	)
 
 
 ## How many people can eat from here, and whether that is everyone.

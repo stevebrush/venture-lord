@@ -65,7 +65,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if kitchens == 0 and not Water.wells(sim).is_empty() and _count(sim, Defs.STOREHOUSE) > 0:
 		said.append([Widgets.SAILOR, "There's a well, sir, so there could be a proper kitchen. A cellar beside it, with ovens in the walls. Bread goes further than broth, and men will do a deal for it."])
 	if _wastes_at_a_fire(sim):
-		said.append([Widgets.SAILOR, "The kitchen could feed us all now, sir. Every barrel that goes to the old cook fires makes fewer meals. I'd send those cooks to other work, and let the men finish what's in the pots."])
+		said.append([Widgets.SAILOR, "The kitchen could feed us all now, sir. Every barrel that goes to the old cook fires makes fewer meals. I'd send those cooks to other work and pull that fire down."])
 	if sim.buildings[0].fresh() > 0:
 		if _count(sim, Defs.STOREHOUSE) == 0:
 			if not said.any(func(each: Array) -> bool: return each[1].begins_with("Barrels don't keep")):

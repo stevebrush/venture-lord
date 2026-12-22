@@ -47,9 +47,9 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 		Defs.COOK_FIRE, Defs.KITCHEN:
 			if is_empty or Kitchens.is_redundant(sim, building):
 				verdict = Verdict.NONE
-				if not is_empty:
+				if Kitchens.is_redundant(sim, building):
 					reasons.append({"why": Why.NOT_NEEDED, "cost": 0})
-				elif Kitchens.is_spare(sim, building) and Kitchens.only_near(sim, building) > 0:
+				elif Kitchens.has_cooks_near(sim, building) and Kitchens.only_near(sim, building) > 0:
 					reasons.append({"why": Why.ONLY_NEAR, "cost": 0, "count": Kitchens.only_near(sim, building)})
 			else:
 				reasons = _cooking(sim, building)

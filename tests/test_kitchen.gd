@@ -138,33 +138,22 @@ func test_the_adviser_sees_a_fire_that_wastes_food() -> void:
 		_staff(sim, camp, 5)
 		check_eq(Kitchens.only_near(sim, fire), 5, "people only the fire is near")
 		check(not Kitchens.is_redundant(sim, fire), "the fire is said to be unnecessary to a camp only it is near")
-		# It is no less so once its own cooks have gone, and it is empty.
+		# It is no less so once its own cooks have gone.
 		var cooks := sim.workers_at(fire.id)
 		_send(sim, fire, [])
-		var held := [fire.cooked, fire.stock.duplicate()]
-		fire.cooked = 0
-		for good in B.FOODS:
-			fire.stock[good] = 0
-		check(not Kitchens.is_redundant(sim, fire) and Crews.needs_people(sim, fire), "an empty fire that a camp needs is to be taken down")
+		check(not Kitchens.is_redundant(sim, fire) and Crews.needs_people(sim, fire), "a fire that a camp needs is to be taken down")
 		check(Widgets.doing(sim, fire).contains("needs people"), "its window says '%s'" % Widgets.doing(sim, fire))
-		fire.cooked = held[0]
-		fire.stock.assign(held[1])
 		_send(sim, fire, cooks)
 	else:
 		check(false, "the camp is in the wrong place for this test")
 	_send(sim, camp, [])
 	_send(sim, fire, [])
-	fire.cooked = 5 * B.MEAL
-	check(not Kitchens.is_redundant(sim, fire), "an old fire has a sign while people are using it up")
-	fire.cooked = 0
-	for good in B.FOODS:
-		fire.stock[good] = 0
-	check(Kitchens.is_redundant(sim, fire), "an old fire with nothing left has no sign")
+	check(Kitchens.is_redundant(sim, fire) and not Crews.needs_people(sim, fire), "a fire without cooks isn't said to be unnecessary")
 	check(not Advice._wastes_at_a_fire(sim), "they still say it with nobody at the fire")
 
 
-## A kitchen with its cooks, and a full cook fire close by whose cooks have been sent home.
-func _with_a_spare_fire(sim: Colony) -> Array[Building]:
+## A kitchen with its cooks, and a full cook fire close by with nobody there.
+func _with_an_old_fire(sim: Colony) -> Array[Building]:
 	var kitchen := _ovens(sim)
 	var fire := _place(sim, kitchen.cell, Defs.COOK_FIRE)
 	sim.apply_command({"type": "dev_finish", "id": fire.id})
@@ -176,31 +165,40 @@ func _with_a_spare_fire(sim: Colony) -> Array[Building]:
 	return [kitchen, fire]
 
 
-func test_an_old_fire_is_used_up() -> void:
-	var sim := _hungry_colony()
-	var fire := _with_a_spare_fire(sim)[1]
-	check(Kitchens.is_spare(sim, fire), "it isn't spare")
-	check(not Crews.needs_people(sim, fire), "it asks for people")
-	check(Widgets.doing(sim, fire).contains("120 meals left"), "its window says '%s'" % Widgets.doing(sim, fire))
-	_run(sim, 14)
-	check(fire.cooked < 10 * B.MEAL, "%d meals are left after two weeks" % (fire.cooked / B.MEAL))
-	check_eq(fire.food(), 0, "barrels left there")
-	_run_until(sim, func() -> bool: return fire.cooked < B.MEAL, 10)
-	check(Widgets.doing(sim, fire).contains("can be taken down"), "its window says '%s'" % Widgets.doing(sim, fire))
+func test_meals_go_back_into_barrels() -> void:
+	var sim := _colony()
+	var fire := _with_an_old_fire(sim)[1]
+	var each := int(fire.def()["barrel_meals"])
+	check_eq(Kitchens.barrels_back(sim, fire), B.MOST_MEALS / each, "barrels for a full fire")
+	var before := sim.total_on_ground(B.Good.FOOD)
+	check_eq(sim.apply_command({"type": "dismantle", "id": fire.id}), "", "why it can't be dismantled")
+	check_eq(sim.total_on_ground(B.Good.FOOD) - before, 10 + B.MOST_MEALS / each, "barrels where it stood")
+	# They don't lie there for long.
+	_run(sim, 10)
+	check(sim.total_on_ground(B.Good.FOOD) < 5, "%d barrels still lie there" % sim.total_on_ground(B.Good.FOOD))
 
 
-func test_a_fire_far_off_is_not_spare() -> void:
+func test_meals_of_bad_food_go_back_as_that() -> void:
+	var sim := _colony()
+	var kitchen := _ovens(sim)
+	kitchen.cooked = 80 * B.MEAL
+	kitchen.rancid = B.BAD_COOKED
+	sim.apply_command({"type": "dismantle", "id": kitchen.id})
+	check_eq([sim.total_on_ground(B.Good.BAD), sim.total_on_ground(B.Good.FOOD)], [80 / int(Defs.DEFS[Defs.KITCHEN]["barrel_meals"]), 0], "bad barrels, and good ones")
+
+
+func test_a_fire_far_off_is_needed() -> void:
 	var sim := _colony()
 	var fire := _place(sim, sim.map.landing, Defs.COOK_FIRE)
 	sim.apply_command({"type": "dev_finish", "id": fire.id})
-	check(not Kitchens.is_spare(sim, fire) and Crews.needs_people(sim, fire), "the only fire is said to be spare")
+	check(not Kitchens.is_redundant(sim, fire) and Crews.needs_people(sim, fire), "the only fire is said to be unnecessary")
 	var well := _place(sim, sim.map.landing + sim.map.inland() * 30, Defs.WELL)
 	sim.apply_command({"type": "dev_finish", "id": well.id})
 	var kitchen := _place(sim, well.cell, Defs.KITCHEN)
 	sim.apply_command({"type": "dev_finish", "id": kitchen.id})
 	_staff(sim, kitchen, 6)
 	check(not Kitchens.are_close(fire, kitchen), "they are too close for this test")
-	check(not Kitchens.is_spare(sim, fire), "a fire far from the kitchen is said to be spare")
+	check(not Kitchens.is_redundant(sim, fire), "a fire far from the kitchen is said to be unnecessary")
 
 
 func test_nobody_starves_beside_an_unmanned_fire() -> void:
@@ -241,7 +239,7 @@ func test_why_people_eat_cold() -> void:
 
 func test_loggers_far_from_the_kitchen_need_the_fire() -> void:
 	var sim := _colony()
-	var both := _with_a_spare_fire(sim)
+	var both := _with_an_old_fire(sim)
 	var kitchen := Kitchens.middle(both[0].rect())
 	var fire := both[1]
 	var camp := _place(sim, fire.cell, Defs.LUMBER_CAMP)
@@ -253,3 +251,29 @@ func test_loggers_far_from_the_kitchen_need_the_fire() -> void:
 	check(Vector2(tree).distance_to(kitchen) > B.EATS_WITHIN, "the tree is too close for this test")
 	sim.map.marked[tree] = camp.id
 	check_eq(Kitchens.only_near(sim, fire), 5, "people only the fire is near, with trees farther out")
+
+
+func test_idle_people_walk_farther_for_a_hot_meal() -> void:
+	var sim := _hungry_colony()
+	var kitchen := _ovens(sim)
+	_staff(sim, kitchen, 6)
+	kitchen.cooked = B.MOST_OVEN_MEALS * B.MEAL
+	var idle := sim.settlers.filter(func(each: Settler) -> bool: return each.site == 0)
+	var settler: Settler = idle[0]
+	var worker: Settler = idle[1]
+	worker.site = kitchen.id
+	var here := Kitchens.middle(kitchen.rect())
+	var found := false
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		var gap := Vector2(cell).distance_to(here)
+		if gap > B.EATS_WITHIN + 1.0 and gap < B.EATS_WITHIN + 6.0 and WorldMap.distance(cell, sim.map.landing) < B.EATS_WITHIN - 1.0 and sim.map.reachable(kitchen.cell + Vector2i(-1, 0), cell):
+			settler.pos = Vector2(cell)
+			worker.pos = Vector2(cell)
+			found = true
+			break
+	check(found, "no place to stand for this test")
+	for each: Settler in [settler, worker]:
+		each.clear_task()
+		check(Food.go_to_eat(sim, each), "there is nothing to eat")
+	check_eq(settler.to_id, kitchen.id, "where the idle one goes")
+	check_eq(worker.to_id, sim.buildings[0].id, "where the one with work goes")

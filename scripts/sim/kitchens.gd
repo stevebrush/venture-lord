@@ -22,13 +22,13 @@ static func lacks_wood(sim: Colony, kitchen: Building) -> bool:
 		kitchen.job() == Defs.Job.COOK
 		and kitchen.amount(B.Good.TIMBER) == 0
 		and sim.on_the_way(kitchen, B.Good.TIMBER) == 0
-		and not is_spare(sim, kitchen)
+		and not is_unmanned(sim, kitchen)
 	)
 
 
 ## The same for anything to cook.
 static func lacks_food(sim: Colony, kitchen: Building) -> bool:
-	if kitchen.job() != Defs.Job.COOK or kitchen.food() > 0 or is_spare(sim, kitchen):
+	if kitchen.job() != Defs.Job.COOK or kitchen.food() > 0 or is_unmanned(sim, kitchen):
 		return false
 	return not B.FOODS.any(func(good: B.Good) -> bool: return sim.on_the_way(kitchen, good) > 0)
 
@@ -85,33 +85,40 @@ static func is_unmanned(sim: Colony, place: Building) -> bool:
 	return place.job() == Defs.Job.COOK and sim.workers_at(place.id).is_empty()
 
 
-## Whether it isn't needed, because cooks are at work close by. What is there is used up:
-## people eat its meals before any others, and those cooks take its barrels.
-static func is_spare(sim: Colony, place: Building) -> bool:
-	return is_unmanned(sim, place) and sim.buildings.any(func(other: Building) -> bool:
+## Whether there are cooks at work somewhere else close by.
+static func has_cooks_near(sim: Colony, place: Building) -> bool:
+	return sim.buildings.any(func(other: Building) -> bool:
 		return other != place and are_close(place, other) and other.job() == Defs.Job.COOK and not is_unmanned(sim, other)
 	)
 
 
-## Whether a cook fire has nothing left to do that a kitchen close by won't, and the player
-## should see to it: send its cooks elsewhere or, once it is used up, take it down.
+## Whether a cook fire does nothing that a kitchen close by won't, so that the player could
+## take it down.
 static func is_redundant(sim: Colony, fire: Building) -> bool:
-	if fire.kind != Defs.COOK_FIRE or not fire.done:
+	if fire.kind != Defs.COOK_FIRE or not fire.done or only_near(sim, fire) > 0:
 		return false
-	if only_near(sim, fire) > 0:
-		return false
-	if is_unmanned(sim, fire):
-		return fire.cooked < B.MEAL and fire.food() == 0 and is_spare(sim, fire)
 	var kitchens := sim.buildings.filter(func(each: Building) -> bool:
 		return each.kind == Defs.KITCHEN and each.done and are_close(each, fire) and not is_unmanned(sim, each)
 	)
-	# One that has only just opened needs time to fill.
-	if not kitchens.any(func(each: Building) -> bool: return each.cooked >= int(each.def()["most_meals"]) * B.MEAL / 2):
+	# One that has only just opened needs time to fill, while the fire still cooks.
+	if not is_unmanned(sim, fire) and not kitchens.any(func(each: Building) -> bool:
+		return each.cooked >= int(each.def()["most_meals"]) * B.MEAL / 2
+	):
 		return false
 	var fed := 0
 	for each: Building in kitchens:
 		fed += feeds(sim, each)
-	return fed >= sim.settlers.size() - sim.away_count()
+	return not kitchens.is_empty() and fed >= sim.settlers.size() - sim.away_count()
+
+
+## Barrels that the meals ready at a place go back into, if it is taken down.
+static func barrels_back(sim: Colony, place: Building) -> int:
+	return place.cooked / (barrel_meals(sim, place) * B.MEAL) if place.job() == Defs.Job.COOK else 0
+
+
+## What those are: meals of bad food don't get any better.
+static func good_back(place: Building) -> B.Good:
+	return B.Good.BAD if place.rancid >= B.TASTES_BAD else B.Good.FOOD
 
 
 ## How many people are close enough to eat at one place, and too far from all others with
@@ -122,8 +129,8 @@ static func only_near(sim: Colony, place: Building) -> int:
 	for each in sim.buildings:
 		if each != place and each.job() == Defs.Job.COOK and not is_unmanned(sim, each):
 			others.append(middle(each.rect()))
-	var is_only := func(at: Vector2) -> bool:
-		return at.distance_to(here) <= B.EATS_WITHIN and not others.any(func(other: Vector2) -> bool: return at.distance_to(other) <= B.EATS_WITHIN)
+	var is_only := func(at: Vector2, reach := B.EATS_WITHIN) -> bool:
+		return at.distance_to(here) <= reach and not others.any(func(other: Vector2) -> bool: return at.distance_to(other) <= reach)
 	var sites: Dictionary[int, bool] = {}  # By id, those whose people count.
 	for site in sim.buildings:
 		if site != place and is_only.call(middle(site.rect())):
@@ -136,7 +143,7 @@ static func only_near(sim: Colony, place: Building) -> int:
 		if settler.site > 0:
 			count += int(sites.has(settler.site))
 		elif settler.site == 0 and settler.task == Settler.Task.NONE:
-			count += int(is_only.call(Vector2(settler.cell())))
+			count += int(is_only.call(Vector2(settler.cell()), Food.goes_to_eat(settler)))
 	return count
 
 
@@ -195,7 +202,7 @@ static func ate_cold(sim: Colony, place: Building) -> Dictionary:
 		var gap := at.distance_to(middle(place.rect()))
 		if cooking.any(func(each: Building) -> bool: return each != place and at.distance_to(middle(each.rect())) < gap):
 			continue
-		counts["far" if gap > B.EATS_WITHIN else "near"] += 1
+		counts["far" if gap > Food.goes_to_eat(settler) else "near"] += 1
 	if is_nearly_full(place):
 		counts["near"] = 0
 	return counts
