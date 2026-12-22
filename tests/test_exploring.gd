@@ -5,7 +5,6 @@ extends "res://tests/test_colony.gd"
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
-const Gifts := preload("res://scripts/sim/gifts.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Goal := Expedition.Goal
@@ -45,7 +44,7 @@ func _party(sim: Colony, goal: Goal) -> Array:
 ## and nobody has to do without for it.
 func test_explore_there_and_back() -> void:
 	for seed_value in 3:
-		for goal: Goal in [Goal.TOWN, Goal.INLAND, Goal.LEFT]:
+		for goal: Goal in [Goal.TOWN, Goal.LEFT]:
 			var sim := _fresh(seed_value)
 			var where := "map %d, goal %d" % [seed_value, goal]
 			var stored := sim.total_stored(B.Good.FOOD)
@@ -91,7 +90,6 @@ func test_explore_keeps_its_promises() -> void:
 		sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 2000})
 		sim.apply_command({"type": "dev_needs", "on": false})
 		var trips := 0
-		var far := 0
 		while trips < 30:
 			var goals := Goal.values().filter(func(each: Goal) -> bool:
 				return not Exploring.offer(sim, each).is_empty() and not (each == Goal.TOWN and sim.neighbors.is_met)
@@ -103,10 +101,7 @@ func test_explore_keeps_its_promises() -> void:
 			var trip := Exploring.offer(sim, goal)
 			var where := "map %d, goal %d, stage %d" % [number, goal, trip["stage"]]
 			check(not trip["gains"].is_empty(), "%s: there is nothing in it" % where)
-			check(trip["people"] <= B.BOAT_HOLDS and trip["risk"] <= B.MOST_RISK, "%s: %s" % [where, trip["people"]])
-			if goal == Goal.INLAND:
-				check(trip["days"] >= far - 6, "%s: it is much closer than the last" % where)
-				far = trip["days"]
+			check(trip["people"] <= B.BOAT_HOLDS and trip["risk"] == 0, "%s: %s" % [where, trip["people"]])
 			_explore_safely(sim, goal)
 			if sim.parties.size() > 0 or sim.reports.is_empty():
 				return
@@ -117,13 +112,11 @@ func test_explore_keeps_its_promises() -> void:
 						check(sim.neighbors.is_met, "%s: they met nobody" % where)
 					Gain.FISH:
 						check(report["fish"] > 0, "%s: they found no fish" % where)
-					Gain.SOIL:
-						check(report["fields"] > 0, "%s: they found no soil" % where)
 					Gain.FRESH_WATER:
 						check(Exploring.knows_fresh_water(sim), "%s: they found no fresh water" % where)
 					Gain.RIVER:
 						check(Exploring.has_explored(sim, Exploring.river_goal(sim)), "%s: the river isn't discovered" % where)
-		check(trips >= 10 and trips < 30, "map %d: %d trips to be had" % [number, trips])
+		check(trips >= 4 and trips <= 6, "map %d: %d trips to be had" % [number, trips])
 		for goal: Goal in Goal.values():
 			check(Exploring.has_explored(sim, goal), "map %d: %d is never done" % [number, goal])
 
@@ -135,7 +128,7 @@ func test_explore_farther_costs_more() -> void:
 	_explore_safely(sim, Goal.LEFT)
 	check(not Exploring.has_explored(sim, Goal.LEFT), "the whole shore was seen at once")
 	var far := Exploring.offer(sim, Goal.LEFT)
-	for what: String in ["stage", "people", "days", "food", "risk"]:
+	for what: String in ["stage", "people", "days", "food"]:
 		check(far[what] > near[what], "%s: %s and then %s" % [what, near[what], far[what]])
 	_explore_safely(sim, Goal.LEFT)
 	check(Exploring.has_explored(sim, Goal.LEFT) and Exploring.offer(sim, Goal.LEFT).is_empty(), "there is more shore than there is")
@@ -191,51 +184,43 @@ func test_explore_what_stops_it() -> void:
 	var worker := Exploring.pick(sim, 1)
 	check_eq(_explore(sim, Goal.LEFT), "", "setting out")
 	check(_explore(sim, Goal.LEFT).contains("already gone"), "two parties went the same way")
-	check(_explore(sim, Goal.RIGHT).contains("Another party"), "two parties have the shallop")
+	check(_explore(sim, Goal.RIGHT).contains("out with another party"), "two parties have the shallop")
 	check_eq(_explore(sim, Goal.TOWN), "", "another party, another way")
 	check_eq(sim.away_count(), B.FEW_GO + B.MANY_GO, "people in two parties")
-	var busy := sim.workers_at(0).slice(0, 65)
+	var busy := sim.workers_at(0).slice(0, 65)  # Of 70.
 	for id in busy:
 		sim.settler_by_id(id).site = sim.buildings[0].id
-	check(_explore(sim, Goal.INLAND).contains("Only 5 people"), "they went with only %d people idle" % sim.idle_count())
+	check(Exploring.pick(sim, B.FEW_GO).size() == 5, "people fit to go")
 	for id in busy:
 		sim.settler_by_id(id).site = 0
-	var stock: Dictionary = {}
+	var other := _fresh()
+	for settler in other.settlers.slice(0, 85):
+		settler.site = other.buildings[0].id
+	check(_explore(other, Goal.TOWN).contains("Only 15 people"), "they went with only %d people idle" % other.idle_count())
+	for settler in other.settlers:
+		settler.site = 0
 	for good in B.FRESH:
-		stock[good] = sim.buildings[0].amount(good)
-		sim.buildings[0].add(good, -stock[good])
-	check(_explore(sim, Goal.INLAND).contains("in store"), "they went with nothing to eat")
-	for good: B.Good in stock:
-		sim.buildings[0].add(good, stock[good])
-	sim.apply_command({"type": "dev_reveal"})
-	check(_explore(sim, Goal.INLAND).contains("already"), "they went where there is nothing left to see")
+		other.buildings[0].add(good, -other.buildings[0].amount(good))
+	check(_explore(other, Goal.TOWN).contains("in store"), "they went with nothing to eat")
+	other = _fresh()
+	for i in Exploring.SHORE_TRIPS:
+		_explore_safely(other, Goal.LEFT)
+	check(_explore(other, Goal.LEFT).contains("already"), "they went where there is nothing left to see")
 	var fire := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.COOK_FIRE)
 	check(_send(sim, fire, worker).contains("exploring"), "someone was sent to work while leaving")
 	check(_free(sim, sim.workers_at(Expedition.site_for(Goal.TOWN))) != "", "made idle on the way out")
 
 
-## The risk is what the card says, and comes of nothing else.
+## Nobody is at risk for now. If that is switched on again, it is as the card says.
 func test_explore_the_risk_is_as_told() -> void:
 	var sim := _fresh()
-	check_eq(Exploring.offer(sim, Goal.TOWN)["risk"], 0, "the risk of meeting the neighbors")
-	var armed := Exploring.offer(sim, Goal.INLAND)
-	check_eq(armed["muskets"], B.MUSKETS_TAKEN, "muskets they would take")
-	_explore(sim, Goal.INLAND)
-	check_eq(Tools.total(sim, B.Good.MUSKET), B.START_MUSKETS - B.MUSKETS_TAKEN, "muskets left at home")
-	sim.parties[0].risk = 0
-	sim.apply_command({"type": "dev_return"})
-	check_eq(Tools.total(sim, B.Good.MUSKET), B.START_MUSKETS, "muskets once they are back")
-	sim = _fresh()
-	sim.learned.append(Gifts.Gift.GUIDE)
-	check(Exploring.offer(sim, Goal.INLAND)["risk"] < armed["risk"] / 2, "a guide doesn't help")
-	sim.learned.clear()
-	Tools.hand_over(sim, B.Good.MUSKET, B.START_MUSKETS)
-	var bare := Exploring.offer(sim, Goal.INLAND)
-	check(bare["muskets"] == 0 and bare["risk"] > armed["risk"], "it is as safe without muskets")
+	check_eq(B.EXPLORING_RISK, 0, "how much of the risk there is")
+	check_eq([Exploring.offer(sim, Goal.LEFT)["risk"], Exploring.offer(sim, Goal.LEFT)["muskets"]], [0, 0], "the risk along the shore, and muskets they take")
+	check_eq(Exploring._risk(sim, Goal.TOWN, 0), 0, "the risk there would be in meeting the neighbors")
+	check(Exploring._risk(sim, Goal.LEFT, 1) > Exploring._risk(sim, Goal.LEFT, 0), "farther would be no riskier")
 	Trading.meet(sim)
-	check_eq(Exploring.offer(sim, Goal.TOWN)["risk"], 0, "the risk of trading with people who think fairly well of them")
 	sim.neighbors.regard = B.HOSTILE_BELOW - 1
-	check(Exploring.offer(sim, Goal.TOWN)["risk"] > 0, "it is safe to visit people who hate you")
+	check(Exploring._risk(sim, Goal.TOWN, 1) > 0 and Exploring.offer(sim, Goal.TOWN)["risk"] == 0, "the risk of visiting people who hate you")
 
 	var hurt := 0
 	var most := 0
@@ -349,6 +334,6 @@ func test_explore_every_map_has_a_town() -> void:
 				check(sim.map.is_level(house), "%s: a house on a slope" % where)
 				check(WorldMap.cells_in(house).all(func(cell: Vector2i) -> bool: return not sim.map.is_walkable(cell)), "%s: people can walk through a house" % where)
 			for goal: Goal in Goal.values():
-				check(not Exploring.way_to(sim, goal).is_empty() or goal == Goal.INLAND or Exploring.has_explored(sim, goal), "%s: no way to %d" % [where, goal])
+				check(not Exploring.way_to(sim, goal).is_empty() or Exploring.has_explored(sim, goal), "%s: no way to %d" % [where, goal])
 			sim.apply_command({"type": "dev_reveal"})
 			check(Construction.placement_problem(sim, Defs.BUNKHOUSE, sim.map.town).contains("neighbors"), "%s: a bunkhouse in the town" % where)

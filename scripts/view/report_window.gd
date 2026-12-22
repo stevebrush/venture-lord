@@ -98,8 +98,6 @@ func _what_next(sim: Colony, report: Dictionary) -> String:
 		if report["traded"]:
 			return "The %s are %s." % [sim.neighbors.people()["name"], Widgets.feeling(sim.neighbors.regard)]
 		return "Expect some of the %s to come and trade." % sim.neighbors.people()["name"]
-	if report["fields"] > 0 and report["goal"] == Expedition.Goal.INLAND:
-		return "Corn does best there. The country they saw is on your map."
 	if report["fish"] > 0:
 		return "You can now build fishing stages there. Look for ripples in the water."
 	return "The country they saw is on your map."

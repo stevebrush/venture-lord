@@ -1,18 +1,31 @@
 extends "res://scripts/view/float_window.gd"
-## Everything that can be built: a picture, what it is for and what it costs, in tabs by
-## what it is for. Choosing one closes this, to put it somewhere on the map.
+## Everything that can be built, as pictures, in tabs by what it is for. Choosing one says
+## what it does and what it takes, and the Build button closes this, to put it somewhere on
+## the map. The button is shut, and says why, while the colony can't start one.
 
+## The player has pressed Build.
 signal building_chosen(kind: String)
 
 const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
+const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 
-const PICTURE := Vector2(78, 52)
-const TEXT_WIDTH := 330.0
-const COST_WIDTH := 96.0
-const MOST_HEIGHT := 560.0
+const COLUMNS := 3
+const PICTURE := Vector2(126, 76)
+const TILE := Vector2(140, 108)
+const GAP := 6
+const WIDTH := TILE.x * COLUMNS + GAP * (COLUMNS - 1)
+const LINES := 3  ## Of what it is for, so that the window stays the same size.
+const LINE_HEIGHT := 21.0
+const DETAILS_HEIGHT := 122.0  ## Room for as many rows as any building needs.
+const LOCKED := Color(0.35, 0.30, 0.25, 0.45)
+const TOOL_HEADINGS := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.MUSKET: "Muskets"}
 
 enum Tab { SHELTER, FOOD, ORDER }
 
@@ -24,43 +37,78 @@ const TAB_OF := {
 	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
 }
 
-var rows: Dictionary[String, Dictionary] = {}  ## Kind to its controls.
+var tiles: Dictionary[String, Dictionary] = {}  ## Kind to its "button", "picture" and "name".
 var tabs: Dictionary[int, Button] = {}
 var tab := Tab.SHELTER
+var chosen := Defs.LUMBER_CAMP  ## The kind that is described.
+var build_button: Button
+var problem: Label  ## Why it can't be built.
+var needs: RowGrid
+var _name: Label
+var _text: Label
 var _sim: Colony
-
-var _list: VBoxContainer
-var _scroll: ScrollContainer
 
 
 func _init() -> void:
 	super(true, Vector2(-SIDE, TOP))
 	_title.text = "Build"
-	tabs = Widgets.tabs(body, TABS, func(chosen: int) -> void:
-		tab = chosen as Tab
-		refresh(_sim)
-	)
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(_scroll)
-	_list = VBoxContainer.new()
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 4)
-	_scroll.add_child(_list)
+	tabs = Widgets.tabs(body, TABS, func(wanted: int) -> void: _turn_to(wanted as Tab))
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", GAP)
+	grid.add_theme_constant_override("v_separation", GAP)
+	grid.custom_minimum_size = Vector2(WIDTH, TILE.y * 2 + GAP)
+	body.add_child(grid)
 	for kind in Defs.CAN_BUILD:
-		rows[kind] = _add_row(kind)
+		tiles[kind] = _add_tile(grid, kind)
+	body.add_child(HSeparator.new())
+	_name = Widgets.label()
+	_name.add_theme_font_size_override("font_size", 19)
+	body.add_child(_name)
+	_text = Widgets.paragraph(WIDTH)
+	_text.custom_minimum_size.y = LINES * LINE_HEIGHT
+	body.add_child(_text)
+	needs = RowGrid.new()
+	var room := VBoxContainer.new()
+	room.custom_minimum_size.y = DETAILS_HEIGHT
+	room.add_child(needs)
+	body.add_child(room)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 12)
+	body.add_child(line)
+	build_button = Widgets.button("Build")
+	build_button.custom_minimum_size.x = 110
+	build_button.pressed.connect(func() -> void: building_chosen.emit(chosen))
+	line.add_child(build_button)
+	problem = Widgets.paragraph(WIDTH - 122.0)
+	problem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Widgets.tint(problem, Widgets.WAX)
+	line.add_child(problem)
 
 
 ## `picture_of` takes a kind of building and gives its texture.
 func set_pictures(picture_of: Callable) -> void:
-	for kind in rows:
-		rows[kind]["picture"].texture = picture_of.call(kind)
+	for kind in tiles:
+		tiles[kind]["picture"].texture = picture_of.call(kind)
 
 
-## Turns to the tab a kind of building is in.
-func show_tab_of(kind: String) -> void:
-	tab = TAB_OF.get(kind, Tab.SHELTER)
+## Describes a kind of building, and turns to its tab.
+func choose(kind: String) -> void:
+	chosen = kind
+	tab = TAB_OF[kind]
 	refresh(_sim)
+
+
+func _turn_to(wanted: Tab) -> void:
+	for kind in Defs.CAN_BUILD:  # The first there.
+		if TAB_OF[kind] == wanted and _is_offered(kind):
+			choose(kind)
+			return
+
+
+## Fields stay a surprise until there is something to plant in them.
+func _is_offered(kind: String) -> bool:
+	return Construction.waits_for(_sim, kind) not in [Defs.Unlock.LATER, Defs.Unlock.SEED]
 
 
 func refresh(sim: Colony) -> void:
@@ -69,75 +117,74 @@ func refresh(sim: Colony) -> void:
 		return
 	for each in tabs:
 		tabs[each].set_pressed_no_signal(each == tab)
-	for kind in rows:
-		var row := rows[kind]
-		var unlock := Construction.waits_for(sim, kind)
-		var waits := Widgets.waits_for(unlock)
-		var is_locked := waits[0] != ""
-		# Fields stay a surprise until there is something to plant in them.
-		row["button"].visible = unlock != Defs.Unlock.LATER and unlock != Defs.Unlock.SEED and TAB_OF.get(kind, Tab.SHELTER) == tab
-		row["button"].disabled = is_locked
-		row["picture"].modulate = Color(0.35, 0.30, 0.25, 0.45) if is_locked else Color.WHITE
-		row["text"].text = waits[1] if is_locked else Widgets.purpose(kind)
-		row["cost"].text = waits[0] if is_locked else cost(kind)
-		row["crew"].text = "" if is_locked else Widgets.people(Defs.DEFS[kind]["workers"])
-		var can_pay := Construction.lumber_problem(sim, kind) == ""
-		var can_staff: bool = sim.idle_count() >= int(Defs.DEFS[kind]["workers"])
-		Widgets.tint(row["crew"], Widgets.INK if can_staff else Widgets.WAX)
-		Widgets.tint(row["name"], Widgets.INK_FADED if is_locked else Widgets.INK)
-		# Red is for what stops it being started.
-		Widgets.tint(row["cost"], Widgets.INK_FADED if is_locked else (Widgets.INK if can_pay else Widgets.WAX))
-	_scroll.custom_minimum_size = Vector2(
-		_list.get_combined_minimum_size().x + 14.0, minf(_list.get_combined_minimum_size().y, MOST_HEIGHT)
-	)
+	for kind in tiles:
+		var tile := tiles[kind]
+		var is_locked := Construction.waits_for(sim, kind) != Defs.Unlock.NONE
+		tile["button"].visible = TAB_OF[kind] == tab and _is_offered(kind)
+		tile["button"].set_pressed_no_signal(kind == chosen)
+		tile["picture"].modulate = LOCKED if is_locked else Color.WHITE
+		Widgets.tint(tile["name"], Widgets.INK_FADED if is_locked else Widgets.INK)
+	_describe()
 	stay_on_screen()
 
 
-static func cost(kind: String) -> String:
-	if kind == Defs.FIELD:
-		return "%d seed corn" % B.SEED_PER_FIELD
-	var lumber: int = Defs.DEFS[kind]["timber"]
-	return "%d lumber" % lumber if lumber > 0 else "no lumber"
+func _describe() -> void:
+	var plan := Building.new()  # Not anywhere yet.
+	plan.kind = chosen
+	var why_not := Widgets.waits_for(Construction.waits_for(_sim, chosen))[1]
+	if why_not == "":
+		var trees: Array[Vector2i] = []
+		why_not = Construction.start_problem(_sim, plan, Crews.suggest_workers(_sim, plan), trees)
+	_name.text = Defs.DEFS[chosen]["name"]
+	_text.text = Widgets.purpose(chosen)
+	needs.show_rows(_rows_for(plan))
+	problem.text = why_not
+	build_button.disabled = why_not != ""
 
 
-func _add_row(kind: String) -> Dictionary:
-	var def: Dictionary = Defs.DEFS[kind]
-	var button := Widgets.button("")
+## What it takes, and what the colony has. A cross is for what stops it being started.
+func _rows_for(plan: Building) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var lumber: int = plan.def()["timber"]
+	if lumber > 0:
+		rows.append(_row("Lumber", lumber, maxi(0, Construction.lumber_to_spare(_sim)), "to spare"))
+	if plan.is_field():
+		rows.append(_row("Seed corn", B.SEED_PER_FIELD, maxi(0, Farming.seed_to_spare(_sim)), "to spare"))
+	var fewest := plan.workers_fewest()
+	rows.append(_row("People", plan.workers_full(), _sim.idle_count(), "idle", fewest))
+	var tool := Tools.needed_at(plan)
+	if tool != B.Good.NONE:
+		rows.append(_row(TOOL_HEADINGS[tool], plan.workers_full(), maxi(0, Tools.spare(_sim, tool, plan)), "to spare", fewest))
+	rows.append({"mark": "dot", "heading": "Time", "text": Widgets.sentence(Widgets.about(Construction.days_for(plan, plan.workers_full())))})
+	return rows
+
+
+static func _row(heading: String, wanted: int, there: int, word: String, fewest := wanted) -> Dictionary:
+	return {
+		"mark": "tick" if there >= fewest else "cross", "heading": heading, "text": str(wanted),
+		"side": "%d %s" % [there, word],
+	}
+
+
+func _add_tile(grid: Container, kind: String) -> Dictionary:
+	var button := Widgets.button("", true)
 	button.theme_type_variation = "RowButton"
-	button.custom_minimum_size = Vector2(PICTURE.x + TEXT_WIDTH + COST_WIDTH + 44.0, PICTURE.y + 14.0)
-	button.pressed.connect(func() -> void: building_chosen.emit(kind))
-	_list.add_child(button)
-	var line := HBoxContainer.new()
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-	line.add_theme_constant_override("separation", 12)
-	button.add_child(line)
+	button.custom_minimum_size = TILE
+	button.pressed.connect(func() -> void: choose(kind))
+	grid.add_child(button)
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 1)
+	button.add_child(column)
 	var picture := TextureRect.new()
 	picture.custom_minimum_size = PICTURE
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	line.add_child(picture)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 1)
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_child(column)
-	var name_label := Widgets.label(def["name"])
-	name_label.add_theme_font_size_override("font_size", 17)
+	column.add_child(picture)
+	var name_label := Widgets.label(Defs.DEFS[kind]["name"])
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(name_label)
-	var text := Widgets.small()
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = TEXT_WIDTH
-	column.add_child(text)
-	var price := Widgets.label()
-	price.custom_minimum_size.x = COST_WIDTH
-	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var crew := Widgets.label()
-	crew.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var takes := VBoxContainer.new()
-	takes.add_theme_constant_override("separation", 1)
-	takes.alignment = BoxContainer.ALIGNMENT_CENTER
-	takes.add_child(price)
-	takes.add_child(crew)
-	line.add_child(takes)
-	for part: Control in [line, picture, column, name_label, text, takes, price, crew]:
+	for part: Control in [column, picture, name_label]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return {"button": button, "picture": picture, "name": name_label, "text": text, "cost": price, "crew": crew}
+	return {"button": button, "picture": picture, "name": name_label}

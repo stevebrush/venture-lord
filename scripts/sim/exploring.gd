@@ -1,8 +1,8 @@
 extends RefCounted
 ## Parties sent out to explore. There is one trip to be had each way at a time, with a set
 ## price in people, days and food, which is paid when they leave. They go to the end of it
-## and back by the same way, and see the country as they go. All that can go wrong is that
-## they are set upon on the way home, and the chance of that is known beforehand.
+## and back by the same way, and see the country as they go. They can be set upon on the way
+## home, at a chance that is known beforehand, but not for now: see B.EXPLORING_RISK.
 ##
 ## They stay in the colony's `settlers` all the while, with a `site` of less than 0. On
 ## the march, a settler's `to_id` is the next cell of the party's leg they are to walk to.
@@ -13,7 +13,6 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
-const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -24,7 +23,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 ## What a trip is sure to bring, but for PERHAPS_RIVER.
-enum Gain { MEETING, TRADE, FISH, PERHAPS_RIVER, RIVER, FRESH_WATER, SOIL }
+enum Gain { MEETING, TRADE, FISH, PERHAPS_RIVER, RIVER, FRESH_WATER }
 
 const SHORE_TRIPS := 2  ## The near half of a shore, and then all of it.
 const LOOKS_EVERY := 8  ## Ticks between looking out to sea for fish.
@@ -56,8 +55,6 @@ static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 	match goal:
 		Expedition.Goal.TOWN:
 			return sim.neighbors.is_met
-		Expedition.Goal.INLAND:
-			return _next_soil(sim) == Colony.NOWHERE
 		Expedition.Goal.RIVER:
 			return sim.map.course.is_empty() or trips_done(sim, goal) > 0
 	return trips_done(sim, goal) >= (1 if is_upstream(sim, goal) else SHORE_TRIPS)
@@ -88,23 +85,11 @@ static func knows_fresh_water(sim: Colony) -> bool:
 	return sim.map.course.any(func(cell: Vector2i) -> bool: return sim.map.river.get(cell, false) and sim.map.is_explored(cell))
 
 
-## The closest patch of good soil that nobody has seen, or NOWHERE.
-static func _next_soil(sim: Colony) -> Vector2i:
-	for middle in Gifts.unseen(sim, sim.map.fields):
-		if sim.map.is_walkable(middle) and sim.map.reachable(sim.map.start, middle):
-			return middle
-	return Colony.NOWHERE
-
-
 ## The whole way out for the next party to go there. Empty if there is nowhere to go.
 static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 	var from := Tasks.gathering_cell(sim)
 	if goal == Expedition.Goal.TOWN:
 		return sim.map.find_path(from, sim.map.town)
-	if goal == Expedition.Goal.INLAND:
-		var to := _next_soil(sim)
-		var nowhere: Array[Vector2i] = []
-		return nowhere if to == Colony.NOWHERE else sim.map.find_path(from, to)
 	var way := Boats.way_to(sim, goal)
 	if Expedition.is_shore(goal) and not is_upstream(sim, goal):
 		way = way.slice(0, way.size() * mini(trips_done(sim, goal) + 1, SHORE_TRIPS) / SHORE_TRIPS)
@@ -126,9 +111,9 @@ static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 	var way := Boats.days_along(sim, route) if by_boat else days_along(sim, route)
 	var stage := trips_done(sim, goal)
 	var is_near := Expedition.is_shore(goal) and not is_upstream(sim, goal) and stage == 0
-	var people := B.FEW_GO if is_trade or is_near or goal == Expedition.Goal.INLAND else B.MANY_GO
+	var people := B.FEW_GO if is_trade or is_near else B.MANY_GO
 	var days := maxi(1, ceili(way * 2.0 + B.TURN_TICKS / float(B.TICKS_PER_DAY)))
-	var risk := _risk(sim, goal, stage, way)
+	var risk := _risk(sim, goal, stage) * B.EXPLORING_RISK / 100
 	var muskets := B.MUSKETS_TAKEN if risk > 0 and Tools.to_give(sim, B.Good.MUSKET) >= B.MUSKETS_TAKEN else 0
 	return {
 		"goal": goal, "stage": stage, "people": people, "days": days, "boat": by_boat, "route": route,
@@ -138,14 +123,11 @@ static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 	}
 
 
-static func _risk(sim: Colony, goal: Expedition.Goal, stage: int, way: float) -> int:
+static func _risk(sim: Colony, goal: Expedition.Goal, stage: int) -> int:
 	if goal == Expedition.Goal.TOWN:  # Nobody harms those who come for the first time.
 		return B.HOSTILE_RISK if sim.neighbors.is_met and sim.neighbors.regard < B.HOSTILE_BELOW else 0
 	if goal == Expedition.Goal.RIVER:
 		return B.RIVER_RISK
-	if goal == Expedition.Goal.INLAND:
-		var risk := mini(B.MOST_RISK, B.INLAND_RISK + roundi(way * B.INLAND_RISK_A_DAY))
-		return risk * B.GUIDED_RISK / 100 if Gifts.knows(sim, Gifts.Gift.GUIDE) else risk
 	return B.UPSTREAM_RISK if is_upstream(sim, goal) else B.SHORE_RISK[mini(stage, SHORE_TRIPS - 1)]
 
 
@@ -153,8 +135,6 @@ static func _gains(sim: Colony, goal: Expedition.Goal, route: Array[Vector2i]) -
 	var gains: Array[Gain] = []
 	if goal == Expedition.Goal.TOWN:
 		gains.append(Gain.TRADE if sim.neighbors.is_met else Gain.MEETING)
-	elif goal == Expedition.Goal.INLAND:
-		gains.append(Gain.SOIL)
 	else:
 		if goal == river_goal(sim):
 			gains.append(Gain.RIVER)

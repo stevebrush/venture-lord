@@ -57,7 +57,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.WATER:
 			return Water.shore_water(sim) > B.Water.POOR and _drinks_from_the_shore(sim)
 		Kind.ROT:
-			return sim.barrels_gone_bad > 0
+			return sim.barrels_gone_bad >= B.WARN_ROT
 		Kind.NO_FIRE:
 			return sim.day() >= B.WARN_NO_FIRE and not has(sim, Defs.COOK_FIRE, true)
 		Kind.THEFT:

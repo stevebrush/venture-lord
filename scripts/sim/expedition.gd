@@ -5,8 +5,9 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 
 ## Where a party can go: to the smoke, which is the neighbors' town, either way along the
-## shore, as seen looking out to sea, overland to good soil, or up the river.
-enum Goal { TOWN, LEFT, RIGHT, INLAND, RIVER }
+## shore, as seen looking out to sea, or up the river. Outposts are for seeing the rest of
+## the country.
+enum Goal { TOWN, LEFT, RIGHT, RIVER }
 ## Gathering to leave, on the way out, stopping at the far end, and on the way back.
 enum Phase { MUSTER, OUT, THERE, BACK }
 

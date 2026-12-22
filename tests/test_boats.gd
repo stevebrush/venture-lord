@@ -110,9 +110,9 @@ func test_boats_what_stops_it() -> void:
 	while sim.day() < B.BOAT_BUILT:
 		sim.tick()
 	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "boat"), "nobody said that it was ready")
-	check(not Exploring.offer(sim, Goal.TOWN)["boat"] and not Exploring.offer(sim, Goal.INLAND)["boat"], "they go overland in a boat")
+	check(not Exploring.offer(sim, Goal.TOWN)["boat"], "they go to the smoke in a boat")
 	check_eq(_go(sim, Goal.LEFT), "", "setting out")
-	check(_go(sim, Goal.RIGHT).contains("Another party"), "two parties have it")
+	check(_go(sim, Goal.RIGHT).contains("out with another"), "two parties have it")
 
 
 ## With nobody left to bring it back it is lost, until a ship brings another.

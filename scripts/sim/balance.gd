@@ -185,6 +185,7 @@ const SPEAKS_UP := 8
 const WARN_HUNGRY := 10  ## Percent of everyone.
 const WARN_FOOD := 25.0  ## Days of it left.
 const WARN_SICK := 6  ## People.
+const WARN_ROT := 5  ## Barrels gone bad.
 const WARN_NO_FIRE := 6  ## Days after landing.
 const WARN_MORALE := 40  ## On average.
 const WARN_WINTER := 10  ## The month from which they talk of roofs.
@@ -443,13 +444,13 @@ const ABREAST := 3
 const PARTY_SEES := 2  ## Cells further than one person alone, as they spread out.
 const FEW_GO := 12
 const MANY_GO := 18
+## Whether explorers can come to harm: how much of the chances below there is, in percent.
+## Nobody does for now, so that what a trip costs is its people's time and their food.
+const EXPLORING_RISK := 0
 ## The chance, in percent, of being set upon on the way home, once for each trip.
 const SHORE_RISK: Array[int] = [10, 15]  ## The near part of it, and the rest.
 const UPSTREAM_RISK := 15
 const RIVER_RISK := 25
-const INLAND_RISK := 10
-const INLAND_RISK_A_DAY := 3  ## More for each day's walk from home.
-const MOST_RISK := 45
 const HOSTILE_RISK := 30  ## From the neighbors' town, if they think badly of the colony.
 const HOSTILE_BELOW := 35
 const MUSKETS_TAKEN := 6  ## If there are so many to spare. They bring them back.
@@ -463,6 +464,9 @@ const BOAT_BUILT := 2  ## Days after it is landed, in pieces, until it is ready.
 const COST_DRAG := 4.0  ## Over a ford, for the open water's 1.
 const COST_CLOSE := 1.0  ## Added, when choosing a way, for water right beside the land.
 
+## The food they landed with keeps this many days before any of it goes bad: about as long
+## as a storehouse takes to build.
+const SPOIL_FROM := 5
 ## Food that goes bad in a day, out of every 10,000 barrels: in the open, in a
 ## storehouse on dry ground, and in one with marsh all round it. Rain doubles the
 ## first.
@@ -562,7 +566,6 @@ const WEIR_BREEDS := 140  ## Percent. A weir lets the small ones through.
 const BEANS_HARVEST := 120  ## Percent.
 const BEANS_HOEING := 70  ## Percent. Beans shade out the weeds.
 const TOLD_OF := 2  ## Patches of dark earth, and springs, that they tell of at a time.
-const GUIDED_RISK := 30  ## Percent of what it is without, for those who go inland with someone who knows the way.
 const REGARD_STAYS_AWAY := 15  ## Below this they don't come for a while.
 const STAYS_AWAY_DAYS := 120
 const REGARD_TRIES_AGAIN := 25

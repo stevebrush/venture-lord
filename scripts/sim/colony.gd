@@ -54,7 +54,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 38
+const SAVE_VERSION := 39
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -131,7 +131,7 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "death" with a "name"
 ##   "set_upon", an exploring party on its way to its "goal", with how many were "lost"
 ##   "told" by the neighbors of places, with how many "fields" and "springs"
-##   "food_bad", the first time any is, with where it is "at"
+##   "food_bad", once a few barrels are, with where it is "at"
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "food" and "seed"
 ##   "unlocked", more to build, and "by" what (Defs.Unlock)

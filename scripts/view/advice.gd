@@ -116,7 +116,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			var what := "Barrels don't keep in the open, so put up a storehouse and get them under its roof." if not given["had_store"] else "Get whatever is still on the beach into the storehouse."
 			if given["kept_bad"]:
 				what += " And look at the Food page of your desk: keep the bad barrels to eat, or have them thrown out before they turn the rest."
-			return _says("Food has begun to rot", Widgets.SAILOR, "There's a barrel gone bad, sir, and rot runs from one to the next. %s" % what)
+			return _says("Food has begun to rot", Widgets.SAILOR, "There's barrels gone bad, sir, and rot runs from one to the next. %s" % what)
 		Warnings.Kind.NO_FIRE:
 			return _says("Nobody is cooking", Widgets.SAILOR, "They're eating out of the barrels, sir, cold, and wasting near a third of it. Build a cook fire and put cooks to it. We'll eat the better, and a good deal longer.")
 		Warnings.Kind.THEFT:

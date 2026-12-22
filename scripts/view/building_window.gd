@@ -1,10 +1,7 @@
 extends "res://scripts/view/float_window.gd"
-## The window for one building. While it is being planned, it lists what the
-## building takes and what the player has chosen for it, and it can be started once
-## they have chosen enough. Later it shows how the building is getting on. Drag
-## it by its title.
+## The window for one building, from when it is placed: how it is getting on, who works
+## there and what is in it. Drag it by its title.
 
-signal build_pressed
 ## The player wants to choose trees for this camp, to drop all those chosen, or
 ## has finished choosing.
 signal marking_started
@@ -30,7 +27,6 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
-const Plan := preload("res://scripts/view/plan.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -45,31 +41,22 @@ const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
 
 var _sim: Colony
 var _building: Building
-var _plan: Plan  ## Null once the building is in the colony.
 
 var _overview: VBoxContainer
-var _about: Label
 var _status: Label
 var _progress: ProgressBar
-var _requirements: VBoxContainer
-var _needs: RowGrid
 var _drawback: Label
 var _rows: RowGrid
 var _inventory: InventoryView
 var _marking: HBoxContainer
 var _reset: Button
-var _cost: Label
-var _problem: Label
 var _actions: HBoxContainer
-var _build: Button
-var _cancel: Button
 var _stop: Button
 var _free: Button
 var _dismantle: Button
 var _question: VBoxContainer  ## Whether to take it down, in place of the buttons.
 var _question_text: Label
 var _asking := false
-var _note: Label
 var _roster: Roster
 
 
@@ -88,12 +75,11 @@ func _init() -> void:
 	_make_overview()
 
 
-func show_plan(sim: Colony, plan: Plan) -> void:
-	_show(sim, plan.building, plan)
-
-
 func show_building(sim: Colony, building: Building) -> void:
-	_show(sim, building, null)
+	_sim = sim
+	_building = building
+	_asking = false
+	show_overview()
 
 
 func is_choosing_workers() -> bool:
@@ -123,146 +109,9 @@ func refresh(marking: bool) -> void:
 	var is_camp := _building.kind == Defs.LUMBER_CAMP
 	_marking.visible = marking and is_camp
 
-	_about.visible = _plan != null
-	_requirements.visible = _plan != null
-	_build.visible = _plan != null
-	_cancel.visible = _plan != null
-	_note.visible = _plan != null
-	_progress.visible = _plan == null and not _building.done
-	if _plan != null:
-		_question.visible = false
-		_actions.visible = true
-		_dismantle.visible = false
-		_inventory.visible = false
-		_show_plan_state()
-	else:
-		_show_building_state()
+	_progress.visible = not _building.done
+	_show_building_state()
 	stay_on_screen()
-
-
-func _show(sim: Colony, building: Building, plan: Plan) -> void:
-	_sim = sim
-	_building = building
-	_plan = plan
-	_asking = false
-	show_overview()
-
-
-# --- Before it is built ------------------------------------------------------
-
-
-func _show_plan_state() -> void:
-	_about.text = _about_text()
-	_status.visible = false
-	_stop.visible = false
-	_free.visible = false
-	_needs.show_rows(_needs_rows())
-	_drawback.text = _drawback_text()
-	_drawback.visible = _drawback.text != ""
-	_rows.show_rows(_choice_rows())
-	_cost.text = _cost_text()
-	_cost.visible = _cost.text != ""
-	var problem := Construction.start_problem(_sim, _building, _plan.workers, _plan.trees)
-	_problem.visible = problem != ""
-	_problem.text = problem
-	_build.text = "Start digging" if _building.is_field() else "Start building"
-	_build.disabled = problem != ""
-
-
-func _about_text() -> String:
-	var def := _building.def()
-	match _building.kind:
-		Defs.LUMBER_CAMP:
-			return "Its people fell the trees you choose and stack the lumber here."
-		Defs.COOK_FIRE:
-			return "Cooks turn provisions into meals, and people come when they are hungry. They can eat straight from the barrels instead, but cooked food goes a good deal further."
-		Defs.FISHING_STAGE:
-			return "%d people catch about %s a week, and take it to a storehouse or the landing place. They will empty this spot in time. The fish come back if they are left alone." % [
-				def["workers"], Widgets.barrels(_weekly_catch(def["workers"]))
-			]
-		Defs.WATCH_HOUSE:
-			return "Its watch take muskets and walk round the stores within %d paces. Hungry, unhappy people may steal food, from the landing place most of all. They are far less likely to try where the watch goes, and most who do are caught and whipped, which puts the rest off for a while, though the one whipped holds it against you." % int(B.WATCH_REACH)
-		Defs.HUNTING_CAMP:
-			var near := Hunting.deer_near(_sim, _building) / B.DEER
-			return "Its hunters each take a musket into the woods within %d paces, where the deer are thickest, and bring in a barrel of venison for each deer. It keeps no better than anything else in the open. There are %s about here now; the more there are, the sooner they get one. They come back each June, and keep away from buildings." % [
-				int(B.HUNT_REACH), "no deer" if near == 0 else ("a deer" if near == 1 else "%d deer" % near)
-			]
-		Defs.FIELD:
-			return "Corn is planted by %s, hoed all summer, and picked after %d days. How much it gives depends on the soil, the hoeing and the rain." % [
-				Calendar.day_text(B.PLANT_BY), B.GROW_DAYS
-			]
-		Defs.STOREHOUSE:
-			return "It has %d slots, one for each barrel or tool. Food spoils fast on the beach and slowly in here. People come here for an axe or fish hooks before they start work." % def["slots"]
-		Defs.WELL:
-			return "Cooks fetch water for every meal. Bad water makes people sick, and the shore is at its worst in high summer."
-		Defs.BUNKHOUSE:
-			return "Bunks for %d men, and little else. When one falls sick, those who sleep beside him may catch it." % def["homes"]
-		Defs.CHAPEL:
-			return "Within %d paces of it, grief, mourning and sickness weigh less on people, and less still while the chaplain is free to serve it. Once it stands, the Sabbath can be kept, from the desk." % int(B.CHAPEL_REACH)
-		Defs.GRAVEYARD:
-			return "Room for %d graves. Its crew fetch the dead and bury them. Until then the dead make those nearby sick, grieve all who see them, and spoil food within %d paces. If the neighbors see them, they will think you weak. It can never be taken down." % [B.GRAVES_IN_YARD, int(B.BODY_FOULS)]
-	return ""
-
-
-## What the building takes, and for most things what the colony has. Only lists
-## what it really needs. A cross is for something that stops it being started.
-func _needs_rows() -> Array[Dictionary]:
-	var def := _building.def()
-	var crew := _building.workers_full()
-	var rows: Array[Dictionary] = []
-
-	var lumber: int = def["timber"]
-	if lumber > 0:
-		rows.append({
-			"mark": "tick" if Construction.lumber_problem(_sim, _building.kind) == "" else "cross",
-			"heading": "Lumber", "text": "%d loads" % lumber,
-			"side": "%d to spare" % maxi(0, Construction.lumber_to_spare(_sim)),
-		})
-
-	if _building.is_field():
-		var spare := maxi(0, Farming.seed_to_spare(_sim))
-		rows.append({
-			"mark": "tick" if spare >= B.SEED_PER_FIELD else "cross", "heading": "Seed corn",
-			"text": Widgets.barrels(B.SEED_PER_FIELD), "side": "%d to spare" % spare,
-		})
-
-	var tool := Tools.needed_at(_building)
-	if tool != B.Good.NONE:
-		var spare := maxi(0, Tools.spare(_sim, tool, _building))
-		rows.append({
-			"mark": "tick" if spare >= crew else "cross", "heading": "Axes" if tool == B.Good.AXE else "Fish hooks",
-			"text": "%d, one for each person" % crew, "side": "%d to spare" % spare,
-		})
-
-	var idle := _sim.idle_count()
-	rows.append({
-		"mark": "tick" if idle >= crew else "cross", "heading": "People",
-		"text": str(crew), "side": "%d idle" % idle,
-	})
-
-	var days := Construction.days_to_build(_sim, _building, _plan.workers)
-	if days < 0:
-		days = Construction.days_for(_building, crew)
-	rows.append({"mark": "dot", "heading": "Days", "text": Widgets.sentence(Widgets.about(days))})
-	if _building.kind == Defs.COOK_FIRE:
-		rows.append({
-			"mark": "tick" if Woodcutting.has_lumber_camp(_sim) else "dot", "heading": "Firewood",
-			"text": "1 load for every %d meals" % (B.BARRELS_PER_LOAD * B.MEALS_PER_BARREL),
-		})
-	if _building.kind == Defs.WELL:
-		rows.append({"mark": "tick" if _building.sweet else "dot", "heading": "Water", "text": _well_text()})
-	if _building.kind == Defs.COOK_FIRE:
-		rows.append({"mark": "dot", "heading": "Water", "text": _source_text()})
-	if _building.is_field():
-		rows.append({"mark": "dot", "heading": "Planting", "text": _planting_text()})
-		rows.append({
-			"mark": "tick" if _building.crop.soil >= B.GOOD_SOIL else "dot", "heading": "Harvest",
-			"text": "About %s, in a good year" % Widgets.barrels(B.FIELD_HARVEST * _building.crop.soil / 100),
-		})
-	var food := _extra_food()
-	if food != "":
-		rows.append({"mark": "dot", "heading": "Food", "text": food})
-	return rows
 
 
 func _well_text() -> String:
@@ -295,7 +144,7 @@ func _days_to_plant() -> int:
 	return Calendar.days_until(_sim.day(), B.PLANT_BY) + 1
 
 
-## Something the player should know before building here, though it stops nothing.
+## Something the player should know about the place, while they can still abandon it.
 func _drawback_text() -> String:
 	if _building.is_damp_store():
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
@@ -307,36 +156,19 @@ func _drawback_text() -> String:
 		return ""
 	var spring := Calendar.day_text(B.PLANT_FROM)
 	var lines: Array[String] = []
-	var trees := Woodcutting.trees_for(_sim, null, _building.rect()).size()
-	if trees > 0:
-		lines.append("%s will be girdled, and the wood lost." % Widgets.sentence(Widgets.trees(trees)))
 	match Widgets.soil(_building.crop.soil):
 		"ordinary":
 			lines.append("Thin soil. Corn would do far better on dark earth.")
 		"marsh":
 			lines.append("Marsh: corn does badly with wet feet.")
-	var days := Construction.days_to_build(_sim, _building, _plan.workers)
+	var days := Construction.days_to_build(_sim, _building, _sim.workers_at(_building.id))
 	if days < 0:
 		days = Construction.days_for(_building, _building.workers_full())
 	if not Farming.can_plant(_sim):
-		lines.append("Nothing will grow here until next year. You can still dig it, and the seed will wait in the ground until %s." % spring)
+		lines.append("Nothing will grow here until next year. The seed will wait in the ground until %s." % spring)
 	elif days > _days_to_plant() - 1:
 		lines.append("It may not be dug in time to plant this year. The seed would wait until %s." % spring)
 	return "\n".join(lines)
-
-
-## What the hard work will take, on top of what the same people eat at rest.
-func _extra_food() -> String:
-	if _plan.is_camp():  # The felling never ends, so this is for as long as it goes on.
-		var count := _plan.workers.size()
-		if count == 0:
-			count = _building.workers_full()
-		var days := B.BARREL / float(count * B.TICKS_PER_DAY * (B.TOIL - 1))
-		return "1 extra barrel every %d days for %s" % [roundi(days), Widgets.people(count)]
-	var barrels := Construction.food_to_build(_sim, _building, _plan.workers)
-	if barrels < 0.5:
-		return ""
-	return "About %s extra for the hard work" % Widgets.barrels(barrels)
 
 
 ## The most people who can go on fishing a spot for ever.
@@ -357,54 +189,7 @@ func _times(times: float) -> String:
 	return "%s times as fast" % (str(roundi(times)) if times >= 2.0 else "%.1f" % times)
 
 
-func _choice_rows() -> Array[Dictionary]:
-	var count := _plan.workers.size()
-	var rows: Array[Dictionary] = [{
-		"mark": "tick" if count == _building.workers_full() else "cross",
-		"heading": "Workers",
-		"text": _chosen_text(),
-		"button": "Change people",
-		"action": _open_workers,
-	}]
-	if _plan.is_camp():
-		rows.append(_trees_row(_plan.trees.size(), "None chosen", "%d chosen"))
-		rows[-1]["mark"] = "cross" if _plan.trees.is_empty() else "tick"
-	return rows
-
-
-## How many people are to go, and how many of them know the work.
-func _chosen_text() -> String:
-	var count := _plan.workers.size()
-	if count == 0:
-		return "Nobody is idle" if Crews.suggest_workers(_sim, _building).is_empty() else "None chosen"
-	var right: B.Skill = _building.def()["skill"]
-	var able := 0
-	for id in _plan.workers:
-		var settler := _sim.settler_by_id(id)
-		able += int(settler != null and right != B.Skill.NONE and settler.skill == right)
-	if able == 0:
-		return "%d chosen" % count
-	return "%d chosen, with %d %s" % [count, able, Widgets.SKILLS[right] if able == 1 else SKILLED[right]]
-
-
-## What the choices so far will cost the rest of the colony.
-func _cost_text() -> String:
-	var count := _plan.workers.size()
-	if Crews.workers_problem(_sim, _building, _plan.workers) != "":
-		return ""
-	var text := "%s will be busy here for %s" % [
-		Widgets.people(count), Widgets.about(Construction.days_to_build(_sim, _building, _plan.workers))
-	]
-	if _plan.is_camp():
-		text = "%s and %s will stay here until you free them" % [Widgets.people(count), Widgets.tools(B.Good.AXE, count)]
-	elif _building.is_field():
-		text = "%s will stay here until the harvest is in" % Widgets.people(count)
-	elif int(_building.def()["timber"]) > 0:
-		text += ", plus carrying the lumber"
-	return text + ". That leaves %d idle." % (_sim.idle_count() - count)
-
-
-# --- Once it is in the colony ------------------------------------------------
+# --- How it is ---------------------------------------------------------------
 
 
 func _show_building_state() -> void:
@@ -415,8 +200,8 @@ func _show_building_state() -> void:
 		var wanting := Widgets.is_wanting(_sim, _building)
 		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
 	_progress.value = floorf(_building.progress() * 100.0)
-	_problem.visible = false
-	_cost.visible = false
+	_drawback.text = _drawback_text() if not _building.done else ""
+	_drawback.visible = _drawback.text != ""
 	_rows.show_rows(_finished_rows() if _building.done else _site_rows())
 	_inventory.visible = _building.is_food_store()
 	if _inventory.visible:
@@ -438,7 +223,7 @@ func _site_rows() -> Array[Dictionary]:
 	var def := _building.def()
 	var rows: Array[Dictionary] = [_workers_row()]
 	if _building.kind == Defs.LUMBER_CAMP:
-		rows.append(_trees_row(Woodcutting.marked_count(_sim, _building.id), "None left to cut", "%d to cut"))
+		rows.append(_trees_row(Woodcutting.marked_count(_sim, _building.id), "None chosen yet", "%d to cut"))
 	if int(def["timber"]) > 0:
 		var timber := "%d of %d loads here" % [_building.delivered, def["timber"]]
 		var coming := _sim.on_the_way(_building, B.Good.TIMBER)
@@ -453,6 +238,11 @@ func _site_rows() -> Array[Dictionary]:
 		if _building.timber_missing() > 0:
 			left += ", plus carrying the lumber"
 		rows.append({"heading": "Time left", "text": left})
+	if _building.is_field():
+		rows.append({"heading": "Planting", "text": _planting_text()})
+		rows.append({"heading": "Harvest", "text": "About %s, in a good year" % Widgets.barrels(B.FIELD_HARVEST * _building.crop.soil / 100)})
+	elif _building.kind == Defs.COOK_FIRE:
+		rows.append({"heading": "Water", "text": _source_text()})
 	return rows
 
 
@@ -712,7 +502,7 @@ func _trees_row(count: int, none: String, some: String) -> Dictionary:
 ## The list opens with whoever has been chosen so far, or the best people if that
 ## is nobody. Changes only count once the player confirms them.
 func _open_workers() -> void:
-	var workers := _plan.workers if _plan != null else _sim.workers_at(_building.id)
+	var workers := _sim.workers_at(_building.id)
 	if workers.is_empty() or workers.size() < _building.workers_full() and not _building.crew_varies():
 		workers = Crews.suggest_workers(_sim, _building)  # Those there now, and the best to join them.
 	_overview.visible = false
@@ -724,25 +514,14 @@ func _open_workers() -> void:
 
 
 func _make_overview() -> void:
-	_about = _paragraph()
-	Widgets.tint(_about, Widgets.INK_FADED)
-	_overview.add_child(_about)
 	_status = Widgets.label()
 	_overview.add_child(_status)
 	_progress = ProgressBar.new()
 	_overview.add_child(_progress)
 
-	_requirements = VBoxContainer.new()
-	_requirements.add_theme_constant_override("separation", 6)
-	_overview.add_child(_requirements)
-	_requirements.add_child(Widgets.section("Requirements"))
-	_needs = RowGrid.new()
-	_requirements.add_child(_needs)
 	_drawback = _paragraph()
 	Widgets.tint(_drawback, Widgets.AMBER)
-	_requirements.add_child(_drawback)
-	_requirements.add_child(Widgets.section("Your choices"))
-
+	_overview.add_child(_drawback)
 	_rows = RowGrid.new()
 	_overview.add_child(_rows)
 	_inventory = InventoryView.new()
@@ -758,21 +537,8 @@ func _make_overview() -> void:
 	done.pressed.connect(func() -> void: marking_done.emit())
 	_marking.add_child(done)
 
-	_cost = _paragraph()
-	_overview.add_child(_cost)
-	_problem = Widgets.label()
-	Widgets.tint(_problem, Widgets.WAX)
-	_overview.add_child(_problem)
 	_actions = HBoxContainer.new()
 	_overview.add_child(_actions)
-	_build = Widgets.button("Start building")
-	_build.custom_minimum_size.x = 120
-	_build.pressed.connect(func() -> void: build_pressed.emit())
-	_actions.add_child(_build)
-	_cancel = Widgets.button("Cancel")
-	_cancel.custom_minimum_size.x = 100
-	_cancel.pressed.connect(func() -> void: closed.emit())
-	_actions.add_child(_cancel)
 	_free = Widgets.button("Send everyone home")
 	_free.tooltip_text = "Makes everyone who works here idle"
 	_free.pressed.connect(func() -> void:
@@ -801,8 +567,6 @@ func _make_overview() -> void:
 	var no := Widgets.button("Keep it")
 	no.pressed.connect(func() -> void: _asking = false)
 	answers.add_child(no)
-	_note = Widgets.small("The clock is stopped until you start or cancel.")
-	_overview.add_child(_note)
 
 
 ## A label that wraps to the width of the window.

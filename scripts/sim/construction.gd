@@ -184,7 +184,7 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i) -> Building
 
 
 ## Why a planned building can't be started with these people and, for a lumber
-## camp, these trees. Returns "" if it can. Doesn't check the ground it is on.
+## camp, these trees, which can also be chosen later. Returns "" if it can. Doesn't check the ground it is on.
 static func start_problem(sim: Colony, plan: Building, workers: Array[int], trees: Array[Vector2i]) -> String:
 	var problem := lumber_problem(sim, plan.kind)
 	if problem == "":
@@ -193,8 +193,6 @@ static func start_problem(sim: Colony, plan: Building, workers: Array[int], tree
 		problem = "You need seed corn to plant here."
 	if problem != "" or plan.kind != Defs.LUMBER_CAMP:
 		return problem
-	if trees.is_empty():
-		return "Choose some trees for this camp to cut."
 	for cell in trees:
 		if Woodcutting.trees_for(sim, plan, Rect2i(cell, Vector2i.ONE)).is_empty():
 			return "Some of those trees can't be cut."

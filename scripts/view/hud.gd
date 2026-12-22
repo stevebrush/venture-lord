@@ -45,6 +45,7 @@ const DevPanel := preload("res://scripts/view/dev_panel.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const InventoryView := preload("res://scripts/view/inventory_view.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 
@@ -63,6 +64,7 @@ const FIELD_NEWS := {
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
+const COUNT_PICTURE := 26.0
 const SIDE_WIDTH := 230.0  ## Of each end of the bottom bar.
 const DEV_POSITION := Vector2(12, 52)
 
@@ -82,11 +84,10 @@ var explore: ExploreWindow
 var report: ReportWindow
 var ship: ShipWindow
 var dev: DevPanel  ## Null in builds for players.
-## Whether a building is waiting to be built or cancelled.
-var planning := false
 
 var _date: Label
-var _stores: Label
+var _stores: HBoxContainer
+var _counts: Dictionary[String, Label] = {}  ## For each thing counted in the top bar.
 var _speed_buttons: Dictionary[int, Button] = {}
 var _build_button: Button
 var _map_button: Button
@@ -186,9 +187,7 @@ func show_state(sim: Colony) -> void:
 	elif sim.weather.rain_coming():
 		now = "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
-	_stores.text = "Lumber %d     Food for %s     %d idle" % [
-		maxi(0, Construction.lumber_to_spare(sim)), Widgets.days(int(Food.days_of_food(sim))), sim.idle_count(),
-	]
+	_show_counts(sim)
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
 	desk.refresh(sim)
@@ -199,6 +198,23 @@ func show_state(sim: Colony) -> void:
 	_show_exploring(sim)
 	_show_news(sim)
 	window.refresh(_tool == Tool.MARK)
+
+
+## Lumber, food and idle people, by their pictures.
+func _show_counts(sim: Colony) -> void:
+	var left := int(Food.days_of_food(sim))
+	var bad := sim.total_stored(B.Good.BAD)
+	_count("lumber", maxi(0, Construction.lumber_to_spare(sim)), "Lumber to spare, in loads", false)
+	_count("food", sim.total_food(), "Barrels of food, enough for about %s%s" % [
+		Widgets.days(left), "" if bad == 0 else "\nAnother %s gone bad" % ("1 has" if bad == 1 else "%d have" % bad)
+	], left < B.WARN_FOOD)
+	_count("idle", sim.idle_count(), "People with no work", false)
+
+
+func _count(what: String, number: int, meaning: String, is_low: bool) -> void:
+	_counts[what].text = str(number)
+	_counts[what].get_parent().tooltip_text = meaning
+	Widgets.tint(_counts[what], Widgets.WAX if is_low else Widgets.INK)
 
 
 ## How people are, and whether anything needs seeing to.
@@ -410,15 +426,13 @@ func skip_news(sim: Colony) -> void:
 ## Only while there is nothing more important to say.
 func show_under_mouse(text: String) -> void:
 	_under_mouse.text = text
-	var is_busy := _message_left > 0.0 or _tool != Tool.LOOK or planning
+	var is_busy := _message_left > 0.0 or _tool != Tool.LOOK
 	_hint.visible = is_busy
 	_under_mouse.visible = not is_busy or _tool == Tool.BUILD
 
 
 func _show_tool_hint() -> void:
 	var text: String = TOOL_HINTS[_tool]
-	if _tool == Tool.LOOK and planning:
-		text = "See what it needs, then start building."
 	_show_hint(text, Widgets.INK)
 
 
@@ -454,8 +468,20 @@ func _make_top_bar(root: Control) -> void:
 	_desk_button = _add_tool("Desk", func() -> void: desk_toggled.emit())
 	_desk_button.tooltip_text = "Orders, rules and advice (O)"
 	row.add_child(Widgets.gap())
-	_stores = Widgets.label()
+	_stores = HBoxContainer.new()
+	_stores.add_theme_constant_override("separation", 22)
 	row.add_child(_stores)
+	for what: String in ["lumber", "food", "idle"]:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 6)
+		_stores.add_child(pair)
+		var image := Widgets.picture()
+		image.custom_minimum_size = Vector2.ONE * COUNT_PICTURE
+		image.texture = InventoryView.picture(B.Good.FOOD) if what == "food" else Widgets.icon(what)
+		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_child(image)
+		_counts[what] = Widgets.label()
+		pair.add_child(_counts[what])
 	row.add_child(Widgets.gap())
 	_map_button = _add_tool("Map", func() -> void: overview.visible = _map_button.button_pressed)
 	_map_button.set_pressed_no_signal(true)

@@ -1,6 +1,6 @@
 extends "res://scripts/view/float_window.gd"
 ## Everything past the colony. Each trip there is to be had is on a card that says what it
-## costs, what it brings and what the risk is, with one button to send people on it. Then
+## costs, what it brings and the risk, if there is any, with one button to send people. Then
 ## there are the neighbors, once they have been met, and what explorers have reported.
 
 ## Something for the sim to do. See Colony.apply_command().
@@ -11,6 +11,7 @@ signal party_shown(id: int)
 enum Tab { EXPEDITIONS, NEIGHBORS, REPORTS }
 
 const B := preload("res://scripts/sim/balance.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -28,6 +29,7 @@ const REPORTS_HEIGHT := 300.0
 const PORTRAIT_SIZE := Vector2(100, 120)
 const LOW := 10  ## Percent.
 const FAIR := 20
+const OUT_OF_REACH := Color(1, 1, 1, 0.45)  ## For a card whose trip needs the shallop, while it is out.
 const TABS := {Tab.EXPEDITIONS: "Expeditions", Tab.NEIGHBORS: "Neighbors", Tab.REPORTS: "Reports"}
 
 var _sim: Colony
@@ -98,6 +100,7 @@ func _add_quest(goal: Expedition.Goal) -> Dictionary:
 		Widgets.tint(heading, Widgets.INK_FADED)
 		terms.add_child(heading)
 		quest[part] = Widgets.paragraph(WIDTH - HEADING - 10.0)
+		quest[part + " heading"] = heading
 		terms.add_child(quest[part])
 	quest["state"] = Widgets.paragraph(WIDTH)
 	column.add_child(quest["state"])
@@ -245,6 +248,7 @@ func _show_quests() -> void:
 		quest["show"].visible = party != null
 		quest["terms"].visible = party == null and not is_hidden
 		quest["state"].text = ""
+		quest["title"].modulate = Color.WHITE
 		if party != null:
 			quest["state"].text = Widgets.sentence(Widgets.journey(_sim, party))
 			Widgets.tint(quest["state"], Widgets.INK_FADED)
@@ -255,10 +259,15 @@ func _show_quests() -> void:
 			var problem := Exploring.explore_problem(_sim, goal, trip)
 			quest["send"].disabled = problem != ""
 			quest["state"].text = problem
-			Widgets.tint(quest["state"], Widgets.WAX)
+			var is_taken: bool = trip["boat"] and Boats.party_in_it(_sim) != null
+			Widgets.tint(quest["state"], Widgets.INK if is_taken else Widgets.WAX)
+			for part: String in ["title", "terms"]:
+				quest[part].modulate = OUT_OF_REACH if is_taken else Color.WHITE
 			quest["Cost"].text = "%s for about %s, and %s of food" % [Widgets.people(trip["people"]), Widgets.days(trip["days"]), Widgets.barrels(trip["food"])]
 			quest["Gain"].text = _gains(trip)
 			quest["Risk"].text = _risk(trip)
+			for part: String in ["Risk", "Risk heading"]:
+				quest[part].visible = trip["risk"] > 0
 		quest["state"].visible = quest["state"].text != ""
 	_nowhere.visible = left == 0
 
@@ -279,8 +288,6 @@ func _gains(trip: Dictionary) -> String:
 				said.append("perhaps the river London wants")
 			Exploring.Gain.FRESH_WATER:
 				said.append("fresh water")
-			Exploring.Gain.SOIL:
-				said.append("good soil for corn")
 	return Widgets.sentence(", ".join(said)).trim_suffix(".")
 
 

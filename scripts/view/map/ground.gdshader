@@ -53,8 +53,9 @@ void fragment() {
 	color = mix(color, bank, steep);
 
 	vec2 to_edge = abs(fract(p + 0.5) - 0.5);
-	float line = smoothstep(0.468, 0.488, max(to_edge.x, to_edge.y));
-	color = mix(color, color * 0.55, line * grid);
+	float wide = max(0.018, length(fwidth(p)) * 0.6);  // At least a pixel, however far off.
+	float line = 1.0 - smoothstep(wide * 0.7, wide * 1.4, 0.5 - max(to_edge.x, to_edge.y));
+	color = mix(color, color * 0.4, line * grid);
 
 	ALBEDO = color;
 	ROUGHNESS = mix(1.0, 0.35, pools * kind.g);

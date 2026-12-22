@@ -74,8 +74,6 @@ static func goal_title(sim: Colony, where: Expedition.Goal, stage := 0) -> Strin
 	var map := sim.map
 	if where == Expedition.Goal.TOWN:
 		return "To trade with the %s" % sim.neighbors.people()["name"] if sim.neighbors.is_met else "A column of smoke"
-	if where == Expedition.Goal.INLAND:
-		return "Overland, into the country" if stage == 0 else "Overland, farther into the country"
 	if where == Expedition.Goal.RIVER:
 		return "Up the %s" % (map.river_name if map.river_name != "" else "river")
 	var way: String = COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
@@ -667,7 +665,8 @@ static func fill_bar(made: ProgressBar, part: float, state: int) -> void:
 	made.theme_type_variation = ["GoodBar", "PoorBar", "BadBar"][state]
 
 
-## "box", "box_ticked", "tick", "cross" or "dot".
+## "box", "box_ticked", "tick", "cross" or "dot", or for what is counted in the top bar,
+## "lumber" and "idle".
 static func icon(kind: String) -> Texture2D:
 	if not _icons.has(kind):
 		var pen := Pen.new(Vector2i(20, 20), Vector2(10, 10))
@@ -682,6 +681,17 @@ static func icon(kind: String) -> Texture2D:
 			_stroke(pen, [Vector2(4.5, -4.5), Vector2(-4.5, 4.5)], WAX)
 		elif kind == "dot":
 			pen.ellipse(Vector2.ZERO, Vector2(2.4, 2.4), INK_FADED)
+		elif kind == "lumber":  # Logs in a stack, seen from the end.
+			for at: Vector2 in [Vector2(-5, 4.6), Vector2(5, 4.6), Vector2(0, -3.6)]:
+				pen.ellipse(at, Vector2.ONE * 4.9, Color(0.30, 0.19, 0.11))
+				pen.ellipse(at, Vector2.ONE * 3.7, Color(0.80, 0.60, 0.36))
+				pen.ellipse(at, Vector2.ONE * 2.2, Color(0.62, 0.42, 0.23))
+				pen.ellipse(at, Vector2.ONE * 1.2, Color(0.80, 0.60, 0.36))
+		elif kind == "idle":
+			pen.ellipse(Vector2(0, 9.0), Vector2(7.0, 8.4), Color(0.33, 0.27, 0.23))
+			pen.ellipse(Vector2(0, -2.6), Vector2(3.7, 4.2), Color(0.85, 0.66, 0.50))
+			pen.poly([Vector2(-7.4, -4.4), Vector2(7.4, -4.4), Vector2(7.4, -5.9), Vector2(-7.4, -5.9)], Color(0.20, 0.15, 0.12))
+			pen.poly([Vector2(-3.9, -5), Vector2(-3.1, -9.8), Vector2(3.1, -9.8), Vector2(3.9, -5)], Color(0.20, 0.15, 0.12))
 		_icons[kind] = pen.finish()["texture"]
 	return _icons[kind]
 

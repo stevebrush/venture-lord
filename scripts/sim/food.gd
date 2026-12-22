@@ -251,7 +251,7 @@ static func first_food(building: Building) -> B.Good:
 ## Fresh food goes bad a little at a time, and bad food is lost in the end. What someone
 ## is on their way for is left alone.
 static func spoil(sim: Colony, building: Building) -> void:
-	if building.food() == 0:
+	if building.food() == 0 or sim.day() < B.SPOIL_FROM:
 		return
 	var a_barrel := B.SPOIL_OUT_OF * B.TICKS_PER_DAY
 	building.rot += building.fresh() * spoil_rate(sim, building)
@@ -263,7 +263,7 @@ static func spoil(sim: Colony, building: Building) -> void:
 			building.add(good, -1)
 			building.add(B.Good.BAD, 1)
 			sim.barrels_gone_bad += 1
-			if sim.barrels_gone_bad == 1:
+			if sim.barrels_gone_bad == B.WARN_ROT:
 				sim.tell({"kind": "food_bad", "at": building.title()})
 	if building.ruin >= a_barrel:
 		building.ruin -= a_barrel

@@ -42,7 +42,7 @@ func test_warnings_to_a_colony_that_does_nothing() -> void:
 		days[given["kind"]] = given["day"]
 	for kind: Warnings.Kind in [Warnings.Kind.ROT, Warnings.Kind.NO_FIRE, Warnings.Kind.WATER, Warnings.Kind.LOW_FOOD]:
 		check(days.has(kind), "nobody said anything about %s: %s" % [Warnings.Kind.keys()[kind], days])
-	check(days[Warnings.Kind.ROT] <= 5 and days[Warnings.Kind.NO_FIRE] == B.WARN_NO_FIRE, "the first came on %s" % days)
+	check(days[Warnings.Kind.ROT] > B.SPOIL_FROM and days[Warnings.Kind.ROT] <= 14 and days[Warnings.Kind.NO_FIRE] == B.WARN_NO_FIRE, "the first came on %s" % days)
 	check(days[Warnings.Kind.WATER] >= 31 and days[Warnings.Kind.WATER] <= 34, "the water on day %d" % days[Warnings.Kind.WATER])
 	if days.has(Warnings.Kind.HUNGRY):
 		check(days[Warnings.Kind.HUNGRY] > days[Warnings.Kind.LOW_FOOD] + 7, "too late to do anything: %s" % days)

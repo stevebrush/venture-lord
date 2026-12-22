@@ -50,7 +50,7 @@ static func problem(sim: Colony) -> String:
 	if not is_ready(sim):
 		return "The shallop is still being put together."
 	if party_in_it(sim) != null:
-		return "Another party has the shallop."
+		return "The shallop is out with another party."
 	return ""
 
 

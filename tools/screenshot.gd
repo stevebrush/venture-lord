@@ -13,7 +13,6 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Main := preload("res://scripts/view/main.gd")
-const Plan := preload("res://scripts/view/plan.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
 var _options := {"out": "/tmp/venture-lord", "days": "0,3,6,12", "zoom": "0", "side": "0"}
@@ -70,11 +69,11 @@ func _place(main: Main, kind: String, nearest: int) -> Building:
 				if other.rect().grow(1).intersects(Rect2i(cell, Vector2i(3, 2))):
 					clear = false
 			if clear and Construction.placement_problem(sim, kind, cell) == "":
-				var plan := Plan.new(Construction.plan_building(sim, kind, cell))
-				plan.workers = Crews.suggest_workers(sim, plan.building)
-				if plan.is_camp():
+				var plan := Construction.plan_building(sim, kind, cell)
+				var trees: Array[Vector2i] = []
+				if kind == Defs.LUMBER_CAMP:
 					var woods := Rect2i(sim.map.landing + sim.map.inland() * 10 - Vector2i(8, 8), Vector2i(16, 16))
-					plan.trees = Woodcutting.trees_for(sim, plan.building, woods)
-				main.command(plan.to_command())
+					trees = Woodcutting.trees_for(sim, plan, woods)
+				main.command({"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": trees})
 				return sim.buildings.back()
 	return null

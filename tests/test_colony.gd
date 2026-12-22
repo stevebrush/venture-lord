@@ -212,7 +212,7 @@ func test_a_building_needs_its_people_before_it_is_placed() -> void:
 	check_eq(sim.workers_at(sim.building_at(cell).id), team, "people at the new site")
 
 
-func test_a_camp_needs_trees_people_and_axes_before_it_is_placed() -> void:
+func test_a_camp_needs_people_and_axes_before_it_is_placed() -> void:
 	var sim := _colony()
 	_lend(sim, 10)
 	var before := sim.to_json()
@@ -222,7 +222,7 @@ func test_a_camp_needs_trees_people_and_axes_before_it_is_placed() -> void:
 	var trees := Woodcutting.trees_for(sim, plan, Rect2i(cell - Vector2i(4, 4), Vector2i(9, 9)))
 	check(trees.size() > 5, "too few trees to test with")
 	var order := _order(sim, Defs.LUMBER_CAMP, cell)
-	for missing: Array in [[team, []], [[], trees], [[], []], [team, [cell]]]:
+	for missing: Array in [[[], trees], [[], []], [team, [cell]]]:
 		order["workers"] = Array(missing[0], TYPE_INT, "", null)
 		order["trees"] = Array(missing[1], TYPE_VECTOR2I, "", null)
 		check(sim.apply_command(order) != "", "a camp was started with %s" % [missing])
@@ -238,6 +238,19 @@ func test_a_camp_needs_trees_people_and_axes_before_it_is_placed() -> void:
 	_run_until(sim, func() -> bool: return sim.trees_felled > 0, 20)
 	check(camp.done and sim.trees_felled > 0, "no tree was felled")
 	check_eq(sim.workers_at(camp.id), team, "people at the camp once they are cutting")
+
+	# The trees can be chosen later too. Its people lay it out and wait for them.
+	var other := _colony()
+	order["trees"] = Array([], TYPE_VECTOR2I, "", null)
+	order["workers"] = Crews.suggest_workers(other, plan)
+	check_eq(other.apply_command(order), "", "placing one with no trees")
+	camp = other.building_at(cell)
+	check(Woodcutting.needs_trees(other, camp), "nothing says it needs trees")
+	_run_until(other, func() -> bool: return camp.done, 20)
+	check(camp.done and other.loads_cut == 0, "what they did with no trees chosen")
+	check_eq(other.apply_command({"type": "mark_trees", "camp": camp.id, "rect": Rect2i(cell - Vector2i(4, 4), Vector2i(9, 9)), "marked": true}), "", "choosing them afterwards")
+	_run_until(other, func() -> bool: return other.loads_cut > 0, 10)
+	check(other.loads_cut > 0, "nobody cut the trees chosen afterwards")
 
 
 func test_sending_people_to_a_site() -> void:
@@ -1248,6 +1261,8 @@ func test_food_spoils() -> void:
 			food.stock.clear()
 			sim.buildings.append(store)
 			food = store
+		_run(sim, B.SPOIL_FROM - 0.1)
+		check_eq(sim.barrels_gone_bad, 0, "barrels gone bad in the first days, %s" % place)
 		_run(sim, 30)
 		lost.append(sim.barrels_gone_bad)
 		check_eq(food.amount(B.Good.FOOD) + sim.barrels_gone_bad, B.START_FOOD, "barrels, %s" % place)

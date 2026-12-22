@@ -23,7 +23,6 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const ReachView := preload("res://scripts/view/map/reach_view.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
-const Plan := preload("res://scripts/view/plan.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
@@ -37,7 +36,7 @@ const POOR_PLAN_TINT := Color(0.88, 0.72, 0.32, 0.70)
 const PERSON_REACH := 0.35  ## How close to someone the mouse has to be, in cells.
 const LINE := 0.0045  ## How thick outlines are, as a part of the height of the screen.
 const PICTURE := Vector2i(256, 192)
-const GRID := 0.30
+const GRID := 0.65
 
 var eye := Eye.new()
 var land := LandView.new()
@@ -62,7 +61,6 @@ var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var show_grid := false
 
 var _sun := DirectionalLight3D.new()
-var _plan: Plan
 var _ghost := MeshInstance3D.new()
 var _seen_revision := -1
 var _seen_camp := 0
@@ -145,17 +143,14 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	_sun.directional_shadow_max_distance = eye.far
 
 
-## Shows a building that is being planned, and the trees chosen for it. Call it
-## again whenever the plan changes, or with null when there is none.
-func show_plan(plan: Plan, has_drawback := false) -> void:
-	_plan = plan
-	_seen_revision = -1
-	_ghost.visible = plan != null
-	if plan == null:
+## Shows a building as it would stand where the player is pointing, or null for none.
+func show_ghost(building: Building, has_drawback := false) -> void:
+	_ghost.visible = building != null
+	if building == null:
 		return
-	_ghost.mesh = buildings.finished(plan.building.kind)
-	_ghost.position = buildings.middle_of(plan.building.rect())
-	_ghost.rotation.y = buildings.facing(plan.building)
+	_ghost.mesh = buildings.finished(building.kind)
+	_ghost.position = buildings.middle_of(building.rect())
+	_ghost.rotation.y = buildings.facing(building)
 	var tint := StandardMaterial3D.new()
 	tint.albedo_color = POOR_PLAN_TINT if has_drawback else PLAN_TINT
 	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -253,9 +248,6 @@ func _mark_trees(sim: Colony, camp_id: int, is_choosing: bool) -> void:
 	for cell in sim.map.marked:
 		if is_choosing or sim.map.marked[cell] == camp_id:
 			marked[cell] = 1.0 if sim.map.marked[cell] == camp_id else ForestView.TAKEN
-	if _plan != null:
-		for cell in _plan.trees:
-			marked[cell] = 1.0
 	forest.mark(marked)
 
 
