@@ -82,6 +82,13 @@ func test_worship_keeping_the_sabbath() -> void:
 	# On Sunday the camp rests and people go to the chapel. Cooks don't rest.
 	_run_to(sim, true)
 	check(Worship.rests_from(sim, camp) and not Worship.rests_from(sim, fire), "who rests")
+	var stage := Building.new()
+	stage.kind = Defs.FISHING_STAGE
+	stage.done = true
+	var hunters := Building.new()
+	hunters.kind = Defs.HUNTING_CAMP
+	hunters.done = true
+	check(not Worship.rests_from(sim, stage) and not Worship.rests_from(sim, hunters), "fishers and hunters rest")
 	_run(sim, 0.5)
 	var crew := sim.workers_at(camp.id).map(sim.settler_by_id)
 	check(crew.all(func(each: Settler) -> bool: return each.task != Settler.Task.CHOP), "felling on the Sabbath")

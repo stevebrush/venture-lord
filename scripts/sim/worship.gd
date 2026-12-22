@@ -3,8 +3,8 @@ extends RefCounted
 ##
 ## A chapel eases grief, mourning and the misery of sickness for whoever is near it,
 ## and more while the chaplain has no other work and can serve it. Once one stands,
-## the colony can keep the Sabbath: nobody works on Sundays but the cooks, and
-## everyone gathers at the chapel, and they work all the faster in the week that follows.
+## the colony can keep the Sabbath: nobody works on Sundays but the cooks, fishers and
+## hunters, and everyone else gathers at the chapel, and they work all the faster in the week that follows.
 ## Not keeping it, with a chapel there, is a grumble on the day.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -14,6 +14,8 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const KEEP_WORKING: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT]  ## On the Sabbath.
 
 
 static func chapels(sim: Colony) -> Array[Building]:
@@ -67,9 +69,10 @@ static func is_rest_day(sim: Colony) -> bool:
 	return sim.keeps_sabbath and is_sabbath(sim) and not chapels(sim).is_empty()
 
 
-## Whether people stop work at a place today. Cooks never do: everyone has to eat.
+## Whether people stop work at a place today. Cooks never do: everyone has to eat. Nor do
+## fishers and hunters, who are out at their posts, living off what they catch.
 static func rests_from(sim: Colony, site: Building) -> bool:
-	return is_rest_day(sim) and site.job() != Defs.Job.COOK
+	return is_rest_day(sim) and site.job() not in KEEP_WORKING
 
 
 ## Whether people grumble that today is the Sabbath and they are working through it.
