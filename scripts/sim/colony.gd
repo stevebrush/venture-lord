@@ -48,7 +48,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 24
+const SAVE_VERSION := 25
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -99,6 +99,7 @@ var loads_burned := 0
 var ration := B.Ration.FULL
 var keeps_bad_food := true  ## Or it is thrown out every day.
 var keeps_sabbath := false  ## Nobody works on Sundays but the cooks. See worship.gd.
+var rested_on := -100  ## The last day the Sabbath was kept.
 var deaths_lately: Array[int] = []  ## The days of them.
 var last_harvest := -100  ## The day of it.
 var last_safe_return := -100  ## The same, of explorers who lost nobody.
@@ -187,6 +188,8 @@ func tick() -> void:
 		neighbors.new_day(day(), weather.raining)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
+		if Worship.is_rest_day(self):
+			rested_on = day()
 		Standing.new_day(self)
 		Food.throw_out_bad(self)
 	if weather.raining:
@@ -432,6 +435,7 @@ func to_dict() -> Dictionary:
 		"barrels_spoiled": barrels_spoiled,
 		"keeps_bad_food": keeps_bad_food,
 		"keeps_sabbath": keeps_sabbath,
+		"rested_on": rested_on,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
 		"has_had_seed": has_had_seed,
@@ -501,6 +505,7 @@ func from_dict(data: Dictionary) -> void:
 	barrels_spoiled = int(data["barrels_spoiled"])
 	keeps_bad_food = data["keeps_bad_food"]
 	keeps_sabbath = data["keeps_sabbath"]
+	rested_on = data["rested_on"]
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
 	has_had_seed = data["has_had_seed"]

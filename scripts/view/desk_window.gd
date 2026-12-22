@@ -32,7 +32,7 @@ const RATIONS := {
 	B.Ration.STARVATION: ["Starvation", "Food lasts longest. People lose heart, and in the end die of it."],
 }
 const SABBATH := {
-	true: ["Keep it", "Nobody works on Sundays but the cooks. Everyone goes to the chapel, and is the better for it."],
+	true: ["Keep it", "Nobody works on Sundays but the cooks. Everyone goes to the chapel, and works the harder for it in the week after."],
 	false: ["Work", "A seventh more work gets done. With a chapel standing, people grumble on Sundays."],
 }
 const BAD_FOOD := {

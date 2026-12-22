@@ -448,6 +448,7 @@ const PLEASURES := {
 	B.Pleasure.EXPLORERS: "The explorers came home safe",
 	B.Pleasure.PRAYERS: "The prayers are a comfort",
 	B.Pleasure.SABBATH: "A day of rest, thank God",
+	B.Pleasure.RESTED: "I'm the better for Sunday's rest",
 }
 const HATED := {
 	Defs.Work.FELLING: "I hate chopping trees", Defs.Work.BUILDING: "I hate building",

@@ -89,6 +89,8 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 		found.append(B.Pleasure.PRAYERS)
 	if Worship.is_rest_day(sim):
 		found.append(B.Pleasure.SABBATH)
+	elif Worship.rested_boost(sim) > 0 and settler.site >= 0:
+		found.append(B.Pleasure.RESTED)
 	return found
 
 
@@ -109,8 +111,12 @@ static func average_morale(sim: Colony) -> int:
 
 
 ## How fast someone works, as a percentage.
+## Those away exploring didn't rest at the chapel.
 static func pace(sim: Colony, settler: Settler) -> int:
-	return 100 if sim.needs_off else settler.pace()
+	if sim.needs_off:
+		return 100
+	var rested := Worship.rested_boost(sim) if settler.site >= 0 else 0
+	return settler.pace() * (100 + rested) / 100
 
 
 ## One day's change of heart. Those at the end of their tether down tools.

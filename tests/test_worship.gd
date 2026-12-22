@@ -89,6 +89,18 @@ func test_worship_keeping_the_sabbath() -> void:
 	_run_to(sim, false)
 	_run(sim, 0.5)
 	check(crew.any(func(each: Settler) -> bool: return each.task == Settler.Task.CHOP), "nobody fells on Monday")
+	# And they work the faster for it, less so as the week goes on.
+	var worker: Settler = crew[0]
+	var since := sim.day() - sim.rested_on
+	check(since >= 1 and since <= 2 and Calendar.weekday(sim.rested_on) == Calendar.SUNDAY, "rested %d days ago" % since)
+	var boost := B.SABBATH_BOOST - (since - 1) * B.SABBATH_FADES
+	check_eq(Worship.rested_boost(sim), boost, "how much faster, %d days on" % since)
+	check_eq(Morale.pace(sim, worker), worker.pace() * (100 + boost) / 100, "their pace")
+	check(Morale.pleasures(sim, worker).has(B.Pleasure.RESTED), "nobody feels rested")
+	_run(sim, 1)
+	check_eq(Worship.rested_boost(sim), boost - B.SABBATH_FADES, "how much faster a day later")
+	_run_to(sim, true)
+	check_eq(Worship.rested_boost(sim), 0, "faster on the Sabbath itself")
 
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))

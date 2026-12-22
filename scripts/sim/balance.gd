@@ -177,7 +177,7 @@ const NEWS_REMEMBERED := 10
 ## to say so.
 const SPEAKS_UP := 8
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED }
 
 ## The chapel. Within so many tiles of one, grief, mourning and sickness weigh this
 ## much, as a percentage, or less while the chaplain serves it.
@@ -185,6 +185,11 @@ const CHAPEL_REACH := 24.0
 const CHAPEL_EASES := 60
 const CHAPLAIN_EASES := 35
 const SABBATH_CHEERS := 6  ## Morale regained on a Sabbath that is kept, on top of the rest.
+## After it, everyone works this much faster, as a percentage, on the Monday, and less by
+## SABBATH_FADES each day after. A seventh of the week is lost, and this nearly makes it
+## up: only the work itself goes faster, and not the walking to it.
+const SABBATH_BOOST := 50
+const SABBATH_FADES := 8
 const MEAL_ENJOYED := 3 * TICKS_PER_DAY
 const ROOF_IS_NEW := 15  ## Days.
 

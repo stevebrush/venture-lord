@@ -5,7 +5,8 @@ extends SceneTree
 ##
 ## Add --james=0 to play the Jamestown scenario, or another number for land like it.
 ## Add --chapel=keep to build a chapel after the first well and keep the Sabbath, or
-## --chapel=work to build one and work through it.
+## --chapel=work to build one and work through it, or --chapel=wise to keep it while
+## there is plenty of food.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
@@ -98,7 +99,7 @@ func _govern(sim: Colony) -> void:
 	if _options.has("chapel"):  # Builds one after the well, and keeps the Sabbath or not.
 		if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WELL) and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.CHAPEL):
 			_build(sim, Defs.CHAPEL)
-		var keep: bool = _options["chapel"] == "keep"
+		var keep: bool = _options["chapel"] == "keep" or (_options["chapel"] == "wise" and left > WORRIED)
 		if keep != sim.keeps_sabbath:
 			sim.apply_command({"type": "keep_sabbath", "on": keep})
 	_explore(sim)
