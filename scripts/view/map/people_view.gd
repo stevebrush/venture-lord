@@ -10,7 +10,6 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
-const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
@@ -244,9 +243,6 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	var facing := figure.root.rotation.y
 	if is_walking:
 		facing = atan2(way.x, way.y)
-	elif settler.task == Settler.Task.CAMP:
-		var fire := JourneysView.fire_at(settler)
-		facing = atan2(fire.x - at.x, fire.y - at.y)
 	elif settler.is_working() or settler.meal > 0:
 		var place := sim.building_by_id(settler.to_id)
 		var middle := Vector2(settler.target)

@@ -49,7 +49,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 	elif way.length() > 0.001:
 		facing = atan2(-way.y, way.x)
 	_heading = lerp_angle(_heading, facing, clampf(delta * TURNS * maxf(speed, 1.0), 0.0, 1.0)) if party != null else facing
-	shallop.mesh = _under_way if party != null and not party.is_stopped else _moored
+	shallop.mesh = _under_way if party != null and party.phase != Expedition.Phase.THERE else _moored
 	var at := _before.lerp(now, between)
 	var time := Time.get_ticks_msec() * 0.001
 	shallop.position = Vector3(at.x, LandView.SEA_LEVEL + 0.02 + sin(time * 1.3) * 0.015, at.y)

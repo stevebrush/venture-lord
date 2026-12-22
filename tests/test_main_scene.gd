@@ -83,7 +83,7 @@ func test_an_adviser_stops_the_game() -> void:
 	await _frames(2)
 
 
-## A party takes the shallop whenever it can, and is told why when it can't.
+## The coast has to wait for the shallop, and only one party can have it.
 func test_going_in_the_shallop() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -92,37 +92,30 @@ func test_going_in_the_shallop() -> void:
 	_hold_still()
 	var sim := _main.sim
 	var explore := _main._hud.explore
+	var west := explore._quests[1]
 	check(not _main._map.boats.shallop.visible, "the shallop is there before it is put together")
 	await _click(_button("Explore"))
-	await _click(_middle(explore._quests[1]["choose"]))
-	check(explore._means.text.contains("put together") and explore._means.text.contains("on foot"), "on the first day it says '%s'" % explore._means.text)
-	await _click(_button("Back"))
+	var river := explore._quests[4]
+	check(river["row"].visible and not river["send"].visible and river["state"].text.contains("Find its mouth"), "of a river nobody has seen it says '%s'" % river["state"].text)
+	check(west["Gain"].text.contains("perhaps the river"), "along the coast: '%s'" % west["Gain"].text)
+	check(west["send"].disabled and west["state"].text.contains("put together"), "on the first day it says '%s'" % west["state"].text)
 	await _key(KEY_X)
 	_main.skip_days(2)
 	await _frames(3)
 	check(_main._map.boats.shallop.visible, "nobody can see the shallop")
 	await _click(_button("Explore"))
-	await _click(_middle(explore._quests[1]["choose"]))
-	await _click(_button("Company: 30"))
-	check(explore._means.text.contains("only holds"), "with thirty it says '%s'" % explore._means.text)
-	var walk := explore._way
-	await _click(_button("Party: 18"))
-	check(explore._means.text.contains("take the shallop") and explore._way < walk * 0.7, "with eighteen it says '%s', %.1f days" % [explore._means.text, explore._way])
-	await _click(_button("Advice"))
+	check(not west["send"].disabled and not west["state"].visible, "they still can't go: '%s'" % west["state"].text)
+	await _click(_middle(west["send"]))
 	await _frames(2)
-	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
-	await _click(_button("Embark"))
 	check(sim.parties[0].by_boat, "they walked")
-	_main.skip_days(2)
+	check(explore.visible and west["show"].visible and west["state"].text.contains("gathering"), "the card says '%s'" % west["state"].text)
+	check(explore._quests[2]["send"].disabled and explore._quests[2]["state"].text.contains("Another party"), "for the next party it says '%s'" % explore._quests[2]["state"].text)
+	check(not explore._quests[3]["send"].disabled, "nobody can go overland")
+	_main.skip_days(1)
 	await _frames(3)
 	var one := sim.settler_by_id(sim.parties[0].members[5])
 	check(_main._map.people.place_of(one).distance_to(one.pos) < 1.5, "he isn't sitting in it")
-	await _click(_button("Explore"))
-	await _click(_middle(explore._quests[2]["choose"]))
-	check(explore._means.text.contains("Another party"), "for the next party it says '%s'" % explore._means.text)
-	await _click(_button("Back"))
-	await _click(_middle(explore._quests[3]["choose"]))
-	check(not explore._means.visible, "it talks of boats for going overland")
+	check(west["state"].text.contains("back in about"), "the card says '%s'" % west["state"].text)
 	_main.queue_free()
 	await _frames(2)
 
@@ -271,55 +264,29 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(explore.visible, "the key didn't open the window")
 	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
 
-	# The player isn't told what is out there, unless they ask.
-	var told_of := func(words: Array) -> bool:
-		return explore.find_children("*", "Label", true, false).any(func(label: Label) -> bool:
-			return label.is_visible_in_tree() and words.any(func(word: String) -> bool:
-				return label.text.to_lower().contains(word)
-			)
-		)
-	var secrets := ["fish", "town", "settlement", "trad", "danger", "alarm"]
-	check(not told_of.call(secrets), "the window gives something away")
+	# Each card says what the trip costs, what it brings and what the risk is.
 	var town := explore._quests[0]
 	var north := explore._quests[1]
-	await _click(_middle(town["choose"]))
-	await _click(_button("Advice"))
-	check(told_of.call(["we know nothing of them"]), "no advice about the smoke")
-	sim.apply_command({"type": "dev_regard", "regard": 10})
+	check(town["Gain"].text.contains("Meet the people") and town["Risk"].text == "None", "the smoke: '%s', '%s'" % [town["Gain"].text, town["Risk"].text])
+	check(north["Cost"].text.contains("12 people for about") and north["Cost"].text.contains("barrels of food"), "the coast costs '%s'" % north["Cost"].text)
+	check(north["Gain"].text.begins_with("New fishing spots") and north["Risk"].text.begins_with("Low"), "the coast: '%s', '%s'" % [north["Gain"].text, north["Risk"].text])
+	check(not explore._quests[3]["row"].visible, "there is soil to find on a map that has been seen")
+	sim.apply_command({"type": "dev_boat"})
 	await _frames(2)
-	check(told_of.call(["no love for us"]), "no warning about neighbors who are angry")
-	sim.apply_command({"type": "dev_regard", "regard": B.REGARD})
-	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen with advice in it")
-	await _click(_button("Advice"))
-	check(not told_of.call(secrets), "the advice is still there")
-	await _click(_button("Back"))
-
-	# Which party goes, and what they take. Each is packed for as long a walk as the last.
-	await _click(_middle(north["choose"]))
-	await _click(_button("Company: 30"))
-	var much := explore._food
-	await _click(_button("Scouts: 6"))
-	check(explore._food * 3 < much, "scouts take %d barrels, and a company %d" % [explore._food, much])
-	await _click(_button("Party: 18"))
-	for i in 3:
-		await _click(_button("−5"))
-	check(_button_named("Embark").disabled and explore._problem.visible, "they can go with one barrel")
-	await _click(_button("+5"))
-	await _click(_button("+5"))
-	await _click(_button("−1"))
-	check_eq(explore._food, 10, "barrels to take")
-	await _click(_button("Embark"))
-	check(not explore.visible, "the window stayed open")
-	check_eq(sim.idle_count(), 77, "people left behind")
-	await _click(_button("Explore"))
-	check(not north["choose"].is_visible_in_tree() and north["show"].is_visible_in_tree(), "they can be sent twice")
+	var stored := sim.total_food()
+	var idle := sim.idle_count()
+	var food: int = explore._trips[1]["food"]
+	await _click(_middle(north["send"]))
+	check_eq([idle - sim.idle_count(), stored - sim.total_food()], [12, food], "people and food it took")
+	await _frames(2)
+	check(not north["send"].is_visible_in_tree() and north["show"].is_visible_in_tree(), "they can be sent twice")
 	await _click(_middle(north["show"]))
 	check(_main._map.pointed_at >= 0, "the player isn't shown where they are")
 	await _key(KEY_ESCAPE)
 	_main.set_speed(0)
 	_main.skip_days(2)
 	await _frames(2)
-	check_eq(sim.away_count(), 18, "people away")
+	check_eq(sim.away_count(), 12, "people away")
 	check(_main._map.signs.has("party 1"), "nothing shows where they are")
 	_main.skip_days(30)
 	await _frames(2)
@@ -338,19 +305,16 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 
 	# The smoke takes another party.
 	await _click(_button("Explore"))
-	check_eq(north["row"].visible, not Exploring.has_explored(sim, 1), "whether the coast is still listed")
-	await _click(_middle(town["choose"]))
-	await _click(_button("Company: 30"))
-	await _click(_button("+5"))
-	await _click(_button("+5"))
-	await _click(_button("Embark"))
+	await _frames(2)
+	check(north["title"].text.begins_with("Farther along the coast"), "the rest of the coast is '%s'" % north["title"].text)
+	await _click(_middle(town["send"]))
 	var looking := _main._map.eye.focus
 	var zoom: float = _main._map.eye.size
 	sim.apply_command({"type": "dev_return"})
 	await _frames(3)
 	var welcome := _main._hud.welcome
 	check(welcome.visible and not report.visible, "nobody introduced the neighbors")
-	check(welcome._title.text == "The Paspahegh" and welcome._reaction.text.contains("30 armed strangers"), "it says '%s'" % welcome._reaction.text)
+	check(welcome._title.text == "The Paspahegh" and welcome._reaction.text.contains("wary") and sim.neighbors.regard == B.REGARD, "it says '%s'" % welcome._reaction.text)
 	check(root.get_visible_rect().encloses(welcome.panel.get_global_rect()), "the welcome runs off the screen")
 	await _wait_for(func() -> bool: return is_equal_approx(_main._map.eye.size, _main._map.eye.SIZES[_main.TOWN_ZOOM]))
 	var town_at := _main._map.screen_at(Vector2(sim.map.town))
@@ -363,14 +327,10 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(not welcome.visible and _main._map.eye.focus.distance_to(looking) < 0.1, "it didn't go back to where the player was looking")
 	check(report.visible and report._next.text.contains("come and trade"), "a report while paused: '%s'" % report._next.text)
 	await _click(_button("Very good"))
-	await _click(_button("Explore"))
 	await _frames(2)
 	check_eq(town["title"].text, "To trade with the Paspahegh", "what the smoke is called now")
-	await _click(_middle(town["choose"]))
-	await _frames(2)
-	check(explore._goods.is_visible_in_tree(), "they can't take anything to trade")
-	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen with goods in it")
-	await _key(KEY_ESCAPE)
+	check(town["Gain"].text.contains("Trade") and town["Cost"].text.contains("12 people"), "going back: '%s', '%s'" % [town["Gain"].text, town["Cost"].text])
+	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
 	await _key(KEY_ESCAPE)
 
 	# Corn from the neighbors opens up fields.
@@ -1152,7 +1112,7 @@ func test_the_desk_and_the_neighbors() -> void:
 	check(advice.contains("beach") and advice.contains("Pascoe"), "they say '%s'" % advice)
 	check(not advice.contains("neighbors"), "they know of the neighbors already")
 
-	# Looking around in Explore doesn't stop the clock. Choosing people does.
+	# Looking around in Explore doesn't stop the clock.
 	await _click(_button("Explore"))
 	check(explore.visible and not _main._is_stopped(), "the clock stops for looking")
 	await _click(_button("Neighbors"))
@@ -1162,19 +1122,8 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _frames(2)
 	check_eq(explore._report_list.get_child_count(), 1, "reports before anyone has gone")
 	await _click(_button("Expeditions"))
-	await _click(_middle(explore._quests[0]["choose"]))
-	check(_main._is_stopped(), "the clock runs while choosing")
-	var ticks := sim.tick_count
-	_main.set_speed(3)
-	await _frames(20)
-	check_eq(sim.tick_count, ticks, "time passed while choosing")
-	_main.set_speed(0)
-	await _click(_button("Company: 30"))
-	await _click(_button("+5"))
-	await _click(_button("+5"))
-	check(_main._is_stopped(), "the clock runs before they have been sent")
-	await _click(_button("Embark"))
-	check(not _main._is_stopped(), "the clock is still stopped")
+	await _click(_middle(explore._quests[0]["send"]))
+	check(sim.parties.size() == 1 and not _main._is_stopped(), "nobody was sent, or the clock is stopped")
 
 	# Once someone has been there, both tabs have something to show.
 	sim.apply_command({"type": "dev_return"})
@@ -1186,7 +1135,6 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _click(_button("Orders"))
 	await _frames(2)
 	check_eq(ticked.call(), [Orders.Order.COUNTRY] if Orders.current(sim).has(Orders.Order.COUNTRY) else [], "orders met after finding the town")
-	await _click(_button("Explore"))
 	await _click(_button("Reports"))
 	await _frames(2)
 	check_eq(explore._report_list.get_child_count(), 2, "lines for one report")
@@ -1194,10 +1142,10 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _click(_button("Neighbors"))
 	await _frames(2)
 	check(explore._met.is_visible_in_tree(), "the neighbors aren't shown")
-	check_eq(explore._about_neighbors().size(), 5, "facts before they have come to trade")
+	check_eq(explore._about_neighbors().size(), 6, "facts before they have come to trade")
 	sim.neighbors.arrive(sim.day())
 	sim.neighbors.visit = 0
-	check_eq(explore._about_neighbors().size(), 8, "facts after they have")
+	check_eq(explore._about_neighbors().size(), 9, "facts after they have")
 	check(screen.encloses(explore.get_global_rect()), "the window runs off the screen")
 	_main.queue_free()
 	await _frames(2)

@@ -79,12 +79,13 @@ func test_places_can_be_played_in() -> void:
 		sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 		sim.apply_command({"type": "dev_needs", "on": false})
 		_lend(sim, 300)
+		sim.apply_command({"type": "dev_boat"})
 		for goal: Expedition.Goal in [Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.TOWN]:
 			var way := Exploring.way_to(sim, goal)
 			check(way.size() > 25, "%s: explorers would only go %d cells" % [sea, way.size()])
 			if Expedition.is_shore(goal):
 				check_eq(sim.map.is_left(way[20]), goal == Expedition.Goal.LEFT, "%s: which way they would go" % sea)
-			check_eq(sim.apply_command({"type": "explore", "goal": goal, "party": 2, "food": 20}), "", "%s: exploring" % sea)
+			check_eq(sim.apply_command({"type": "explore", "goal": goal}), "", "%s: exploring" % sea)
 			sim.apply_command({"type": "dev_return"})
 			check(sim.parties.is_empty(), "%s: explorers never came back" % sea)
 		check(sim.map.known_fish.size() >= 3, "%s: explorers found %d fishing spots" % [sea, sim.map.known_fish.size()])

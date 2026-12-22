@@ -1,7 +1,7 @@
 extends "res://scripts/view/modal.gd"
 ## Opens when the neighbors come to the colony, or when a party has reached their town to
 ## trade, and covers everything else until the player has struck a bargain or ended it. If
-## the visitors have brought gifts, the player chooses one first.
+## the visitors have brought gifts, in return for one, the player chooses one first.
 
 ## `gift` is whether to give them some copper as well.
 signal agreed(seeds: int, barrels: int, axes: int, gift: bool)
@@ -14,6 +14,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 
 const PORTRAIT_SIZE := Vector2(165, 198)
@@ -47,6 +48,7 @@ var _copper_row: Dictionary
 var _axe_row: Dictionary
 var _gift_button: Button
 var _gift_box: TextureRect
+var _gift_text: Label
 var _sum: Label
 var _trade: Button
 
@@ -203,7 +205,8 @@ func _add_gift(column: VBoxContainer) -> void:
 	_gift_box = Widgets.picture()
 	_gift_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(_gift_box)
-	line.add_child(Widgets.label("Give %d copper as a gift, to be better friends" % B.GIFT))
+	_gift_text = Widgets.label()
+	line.add_child(_gift_text)
 
 
 func _refresh() -> void:
@@ -215,7 +218,7 @@ func _refresh() -> void:
 	_bargain.visible = not is_choosing
 	_mood.text = "The %s are %s." % [people["name"], Widgets.feeling(near.regard)]
 	if is_choosing:
-		_title.text = "%s has come with gifts" % people["speaker"]
+		_title.text = "%s has brought a gift in return" % people["speaker"]
 		_offer.text = "You sit, share a pipe and eat before anyone speaks. Then %s offers you a choice of three things, in the name of %s, the weroance of the %s." % [
 			people["speaker"], people["leader"], people["name"]
 		]
@@ -224,16 +227,14 @@ func _refresh() -> void:
 	if _party == null:
 		_title.text = "%s has come to trade" % people["speaker"]
 		_offer.text = "They have brought %s, and want %s most this time." % [goods, "axes" if near.wants_axes else "copper"]
-		if near.gave:
-			_offer.text += " They have given you something, and will remember what you give them."
 	else:
 		_title.text = "Your party is in the town"
 		_offer.text = "%s receives them. The town can spare %s." % [people["leader"], goods]
 	if near.regard < B.REGARD_REFUSES:
 		_offer.text = "They won't trade with you. They might take a gift."
 	var bargain := Trading.quote(_sim, _party, _seeds, _barrels, _axes)
-	var paid: int = bargain["copper"] + (B.GIFT if _gift else 0)
-	var left := "%d copper left" % (Trading.copper_to_give(_sim, _party) - paid)
+	var paid: int = bargain["copper"] + (Gifts.price(_sim) if _gift else 0)
+	var left := "%d copper left" % (_sim.copper - paid)
 	var next_seed: int = Trading.quote(_sim, _party, _seeds + 1, _barrels, 0)["copper"] - bargain["copper"]
 	_fill(_seed_row, _seeds, (
 		"%d copper for the next" % next_seed if _seeds < there.x else "they have no more"
@@ -248,17 +249,20 @@ func _refresh() -> void:
 	var buys := "they have no more"
 	if another > 0:
 		buys = "%s for the next" % Widgets.barrels(another)
-	_fill(_axe_row, _axes, buys, "%d axes to spare" % (Trading.axes_to_give(_sim, _party) - _axes))
+	_fill(_axe_row, _axes, buys, "%d axes to spare" % (Tools.to_give(_sim, B.Good.AXE) - _axes))
 	_axe_row["more"].disabled = _problem(_seeds, _barrels, _axes + 1) != ""
+	_gift_text.text = "Give %d copper as a gift. They will bring you one next time" % Gifts.price(_sim)
 	_gift_box.texture = Widgets.icon("box_ticked" if _gift else "box")
 	_gift_button.set_pressed_no_signal(_gift)
-	_gift_button.disabled = not _gift and Trading.copper_to_give(_sim, _party) < paid + B.GIFT
+	_gift_button.disabled = not _gift and _sim.copper < paid + Gifts.price(_sim)
 
 	var getting: Array[String] = []
 	if _seeds > 0:
 		getting.append("%s of seed corn" % Widgets.barrels(_seeds))
 	if _barrels + bargain["food"] > 0:
 		getting.append("%s of food" % Widgets.barrels(_barrels + bargain["food"]))
+	if _gift:
+		getting.append("a gift when they next come")
 	var giving: Array[String] = []
 	if paid > 0:
 		giving.append("%d copper" % paid)
@@ -267,7 +271,7 @@ func _refresh() -> void:
 	_sum.text = "Choose what to trade."
 	if not giving.is_empty():
 		_sum.text = "You give %s.\nYou get %s." % [
-			" and ".join(giving), "their thanks" if getting.is_empty() else " and ".join(getting)
+			" and ".join(giving), " and ".join(getting)
 		]
 	_trade.disabled = _problem(_seeds, _barrels, _axes) != ""
 

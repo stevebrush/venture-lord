@@ -1,6 +1,6 @@
 extends "res://scripts/view/modal.gd"
 ## Opens when explorers first reach the town of a people the colony hasn't met. It says who
-## they are, what they made of the party, and what is possible now. It keeps to the right,
+## they are, how they feel, and what is possible now. It keeps to the right,
 ## so that the town can be seen beside it.
 
 signal closed
@@ -47,7 +47,7 @@ func _init() -> void:
 	_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_bar)
 	var why := Widgets.paragraph(WIDTH)
-	why.text = "Fair trade and gifts make them better friends. Taking what they give and offering nothing back does the opposite."
+	why.text = "Fair trade and gifts make them better friends. Sending them home with nothing does the opposite."
 	Widgets.tint(why, Widgets.INK_FADED)
 	column.add_child(why)
 
@@ -74,18 +74,10 @@ func open(sim: Colony, meeting: Dictionary) -> void:
 	var people: Dictionary = Peoples.PEOPLES[meeting["who"]]
 	_title.text = "The %s" % people["name"]
 	_welcome.text = "The smoke rose from their town. %s, their weroance, or leader, receives your party. They are seated in silence, share a pipe and are given food. Only then does anyone ask why they have come." % people["leader"]
-	_reaction.text = _what_they_made_of(meeting["went"], meeting["regard"])
+	_reaction.text = "They are polite, and wary. They neither want you here nor mean you harm, and will wait to see what sort of neighbors you are."
 	_feeling.text = Widgets.sentence(Widgets.feeling(sim.neighbors.regard))
 	Widgets.fill_bar(_bar, sim.neighbors.regard / 100.0, 0 if sim.neighbors.regard >= 50 else (1 if sim.neighbors.regard >= 30 else 2))
 	_next[0].text = "%s and others will come to you every couple of months to trade seed corn and food for copper and axes." % people["speaker"]
-	_next[1].text = "While they think well of you, they will bring gifts, and teach you things they know."
+	_next[1].text = "Give them a gift when they come, and they will bring you one on their next visit. Some of theirs teach you things."
 	_next[2].text = "You can send people here to trade as well. Look in Explore."
 	visible = true
-
-
-func _what_they_made_of(went: int, change: int) -> String:
-	if change < 0:
-		return "%d armed strangers have put the whole town on edge. People watch from their doorways with bows in their hands, and it will be remembered." % went
-	if change > 0:
-		return "%d of you is enough to be respected and too few to be feared. The town makes you welcome." % went
-	return "They are polite, but nobody takes so small a party very seriously."

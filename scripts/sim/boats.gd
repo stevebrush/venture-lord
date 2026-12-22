@@ -1,7 +1,7 @@
 extends RefCounted
 ## The shallop: an open boat with oars and a sail, brought from England in pieces and put
-## together on the shore. There is one, and a party can take it along the shore or up the
-## river. It is far faster than walking, but it only holds so many.
+## together on the shore. There is one, and it is the only way along the shore or up the
+## river, so only one party can be out that way at a time.
 ##
 ## On the water a party has no paths of its own to walk. Everyone is where the boat is, and
 ## Expedition.front is the next cell of the leg that it is making for.
@@ -43,18 +43,14 @@ static func is_afloat(sim: Colony, settler: Settler) -> bool:
 	return party != null and party.is_out() and party.site() == settler.site
 
 
-## Why this many people can't take it there, or "" if they can.
-static func problem(sim: Colony, goal: Expedition.Goal, people: int) -> String:
-	if goal not in GOALS:
-		return "There's no way there by water."
+## Why nobody can take it now, or "" if they can.
+static func problem(sim: Colony) -> String:
 	if sim.boat_from < 0:
 		return "The shallop is lost. The next ship from England will bring another."
 	if not is_ready(sim):
 		return "The shallop is still being put together."
 	if party_in_it(sim) != null:
 		return "Another party has the shallop."
-	if people > B.BOAT_HOLDS:
-		return "The shallop only holds %d." % B.BOAT_HOLDS
 	return ""
 
 

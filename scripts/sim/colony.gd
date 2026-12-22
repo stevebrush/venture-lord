@@ -54,21 +54,21 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 37
+const SAVE_VERSION := 38
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
 
 var rng := RandomNumberGenerator.new()
 var parties: Array[Expedition] = []  ## Out exploring, or about to be.
-## What each party came back with, in order: its "goal", how many "went" and came "back",
-## the names of those "lost", the fishing spots found as "fish", how many cells they were
-## the first to have "seen", whether anyone knows by now where the river is "fresh", whether they got to the "end" and why they "turned" (see
-## Expedition.Turned), how many "days" they took, and how they changed what the neighbors
-## think as "regard".
+## What each party came back with, in order: its "goal" and which "stage" of it, how many
+## "went" and came "back", the names of those "lost", whether anyone got to the "end" and
+## home, how many "days" they took, how many cells they were the first to have "seen", and
+## the fishing spots found as "fish", patches of good soil as "fields", and "springs". Also
+## whether they "traded", and the barrels of "seed" and "food" they carried home.
 var reports: Array[Dictionary] = []
 ## Each time explorers met a people for the first time: "who" (see peoples.gd), how many
-## "went", how that changed what they think as "regard", and the "day".
+## "went", and the "day".
 var meetings: Array[Dictionary] = []
 ## What the advisers have stopped the governor to say: which "kind", on which "day". See
 ## warnings.gd.
@@ -241,7 +241,8 @@ func tick() -> void:
 	for building in buildings:
 		Food.spoil(self, building)
 	for settler: Settler in settlers.duplicate():
-		settler.live()
+		if not Exploring.is_away(self, settler):
+			settler.live()
 		if settler.is_dead():
 			Health.die(self, settler, "hunger")
 		elif (tick_count + settler.id) % B.TICKS_PER_DAY == 0:
@@ -374,9 +375,8 @@ func is_lost() -> bool:
 ##   {"type": "keep_bad_food", "on": bool}  or have it thrown out every day
 ##   {"type": "keep_sabbath", "on": bool}  once there is a chapel
 ##   {"type": "no_work_no_food", "on": bool}  once there is a watch house
-##   {"type": "explore", "goal": Expedition.Goal, "party": int, "food": int}  which of
-##       Expedition.PARTIES, and the barrels they take. To trade in the neighbors' town,
-##       also "copper": int and "axes": int. With "boat": true they take the shallop
+##   {"type": "explore", "goal": Expedition.Goal}  sends a party on the one trip there is
+##       that way now, for the price of it. See Exploring.offer()
 ##   {"type": "choose_seed", "id": int, "extra": bool}  for a field with its harvest
 ##       in: whether to keep a barrel to plant another field with, or only its own
 ##   {"type": "eat_seed"}  once there is nothing else
@@ -416,10 +416,7 @@ func apply_command(command: Dictionary) -> String:
 		"no_work_no_food":
 			return Discipline.rule_idle(self, command["on"])
 		"explore":
-			return Exploring.explore(
-				self, command["goal"], command["party"], command["food"], command.get("copper", 0), command.get("axes", 0),
-				command.get("boat", false)
-			)
+			return Exploring.explore(self, command["goal"])
 		"choose_seed":
 			return Farming.choose_seed(self, command["id"], command["extra"])
 		"eat_seed":

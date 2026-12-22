@@ -180,8 +180,7 @@ func _ready() -> void:
 	_hud.explore_toggled.connect(toggle_explore)
 	_hud.explore.closed.connect(toggle_explore)
 	_hud.explore.ordered.connect(func(order: Dictionary) -> void:
-		if command(order):
-			_hud.explore.hide()
+		command(order)
 	)
 	_hud.explore.party_shown.connect(_find_person.bind(_hud.explore))
 	_hud.ending.restarted.connect(_start_over)
@@ -303,7 +302,7 @@ func skip_days(count: int) -> void:
 ## Whether the clock waits for the player to decide something.
 func _is_stopped() -> bool:
 	return (
-		_plan != null or _hud.window.is_choosing_workers() or _hud.explore.is_deciding()
+		_plan != null or _hud.window.is_choosing_workers()
 		or _hud.is_telling() or _hud.menu.visible
 		or sim.ending == Standing.Ending.RECALLED
 	)
@@ -406,8 +405,7 @@ func _back_out() -> void:
 	if _hud.build.visible:
 		toggle_build()
 	elif _hud.explore.visible:
-		if not _hud.explore.stop_planning():
-			toggle_explore()
+		toggle_explore()
 	elif _tool != Hud.Tool.LOOK:
 		put_tool_away()
 	elif _hud.window.is_choosing_workers():

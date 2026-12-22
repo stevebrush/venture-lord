@@ -11,9 +11,6 @@ const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Goal := Expedition.Goal
-const SCOUTS := 0
-const PARTY := 1
-const COMPANY := 2
 
 
 func _landed(number: int) -> Colony:
@@ -24,12 +21,12 @@ func _landed(number: int) -> Colony:
 	return sim
 
 
-func _go(sim: Colony, goal: Goal, party := PARTY, food := 20) -> String:
-	return sim.apply_command({"type": "explore", "goal": goal, "party": party, "food": food, "boat": true})
+func _go(sim: Colony, goal: Goal) -> String:
+	return sim.apply_command({"type": "explore", "goal": goal})
 
 
 ## On every sort of land it can lie at the landing place and go both ways along the shore,
-## and up the river if there is one, always on the water, and much faster than on foot.
+## and up the river if there is one, always on the water.
 func test_boats_have_a_way_on_every_map() -> void:
 	var rivers := 0
 	for number in 14:
@@ -53,11 +50,6 @@ func test_boats_have_a_way_on_every_map() -> void:
 			if goal == Goal.RIVER:
 				rivers += 1
 				check(way.back() == map.course.back(), "map %d: it stops short of the head of the river" % number)
-			var on_foot := Exploring.way_to(sim, goal)
-			if on_foot.size() < way.size() / 2:  # There is far less of it to walk.
-				continue
-			var days := [Boats.days_along(sim, way), Exploring.days_along(sim, on_foot)]
-			check(days[0] < days[1] * 0.7, "map %d, goal %d: %.1f days by water and %.1f on foot" % [number, goal, days[0], days[1]])
 	check(rivers >= 6, "only %d rivers were tried" % rivers)
 
 
@@ -67,8 +59,9 @@ func test_boats_go_there_and_back() -> void:
 		var goal: Goal = each[1]
 		if goal == Goal.RIVER:
 			sim.map.explore(sim.map.course[0], 5)
-		var way := Boats.days_along(sim, Boats.way_to(sim, goal))
+		var way := Boats.days_along(sim, Exploring.way_to(sim, goal))
 		check_eq(_go(sim, goal), "", "map %d: setting out" % each[0])
+		sim.parties[0].risk = 0
 		check(not Boats.is_free(sim), "the boat is still free")
 		var party := sim.parties[0]
 		var people := sim.workers_at(party.site())
@@ -94,13 +87,12 @@ func test_boats_go_there_and_back() -> void:
 		for id in people:
 			var one := sim.settler_by_id(id)
 			check(one == null or sim.map.is_walkable(one.cell()), "map %d: someone was left in the water" % each[0])
-		if report["lost"].is_empty():
-			check(report["end"], "map %d: they didn't get to the end" % each[0])
-			check(wet < (way * 2.0 + 4.0) * B.TICKS_PER_DAY, "map %d: %d ticks for %.1f days each way" % [each[0], wet, way])
-			check(sim.settlers.all(func(one: Settler) -> bool: return one.hunger < B.HUNGRY_AT), "map %d: they came home hungry" % each[0])
+		check(report["end"], "map %d: they didn't get to the end" % each[0])
+		check(wet < (way * 2.0 + 1.0) * B.TICKS_PER_DAY, "map %d: %d ticks for %.1f days each way" % [each[0], wet, way])
+		check(sim.settlers.all(func(one: Settler) -> bool: return one.hunger < B.HUNGRY_AT), "map %d: they came home hungry" % each[0])
 
 
-## At Jamestown it settles London's order in days, where walking takes weeks.
+## At Jamestown it settles London's order in days.
 func test_boats_up_the_james() -> void:
 	var sim := _landed(0)
 	var goal := Exploring.river_goal(sim)
@@ -118,18 +110,15 @@ func test_boats_what_stops_it() -> void:
 	while sim.day() < B.BOAT_BUILT:
 		sim.tick()
 	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "boat"), "nobody said that it was ready")
-	check(_go(sim, Goal.TOWN).contains("by water"), "they went overland in a boat")
-	check(_go(sim, Goal.INLAND).contains("by water"), "they went inland in a boat")
-	check(_go(sim, Goal.LEFT, COMPANY, 30).contains("only holds"), "thirty got into it")
-	check_eq(_go(sim, Goal.LEFT, SCOUTS, 8), "", "setting out")
-	check(_go(sim, Goal.RIGHT, SCOUTS, 8).contains("Another party"), "two parties have it")
-	check_eq(sim.apply_command({"type": "explore", "goal": Goal.RIGHT, "party": SCOUTS, "food": 8}), "", "others going on foot")
+	check(not Exploring.offer(sim, Goal.TOWN)["boat"] and not Exploring.offer(sim, Goal.INLAND)["boat"], "they go overland in a boat")
+	check_eq(_go(sim, Goal.LEFT), "", "setting out")
+	check(_go(sim, Goal.RIGHT).contains("Another party"), "two parties have it")
 
 
 ## With nobody left to bring it back it is lost, until a ship brings another.
 func test_boats_can_be_lost() -> void:
 	var sim := _landed(1)
-	_go(sim, Goal.LEFT, SCOUTS)
+	_go(sim, Goal.LEFT)
 	while not sim.parties[0].is_out():
 		sim.tick()
 	for i in 200:

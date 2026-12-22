@@ -206,9 +206,9 @@ func test_ship_the_river_at_jamestown() -> void:
 	check_eq(Widgets.goal_title(sim, Expedition.Goal.LEFT), "Down the James, eastward", "and the other")
 	check(not Exploring.knows_river(sim), "they know of the Chickahominy already")
 	var way := Exploring.way_to(sim, up)
-	var days := Exploring.days_along(sim, way)
-	check(days > 4.0 and days < 11.0, "%.1f days to walk up it" % days)
-	check(WorldMap.distance(way.back(), sim.map.course[0]) < 14.0, "they stop at %s, and the Chickahominy is at %s" % [way.back(), sim.map.course[0]])
+	var days: int = Exploring.offer(sim, up)["days"]
+	check(days >= 4 and days <= 9, "%d days up it and back" % days)
+	check(WorldMap.distance(way.back(), sim.map.course[0]) < 30.0, "they stop at %s, and the Chickahominy is at %s" % [way.back(), sim.map.course[0]])
 	check(not Orders.is_met(sim, Orders.Order.RIVER), "it is discovered already")
 	sim.reports.append({"goal": up, "end": true})
 	check(Orders.is_met(sim, Orders.Order.RIVER), "going up the James doesn't count")

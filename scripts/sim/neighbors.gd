@@ -39,7 +39,9 @@ var seed := 0
 var wants_axes := false  ## More than copper. Otherwise the other way round.
 var pleased := false  ## They got something out of coming.
 var gifts: Array[int] = []  ## To choose from, until the player has. See gifts.gd.
-var gave := false  ## The player took one of them.
+
+var gifts_had := 0  ## How many the colony has given them.
+var owes_gift := false  ## They have been given one, and will bring one when they next come.
 
 
 ## Their people's "name", its "leader", and the "speaker" who comes to the colony.
@@ -123,7 +125,6 @@ func set_out(day: int, from: Vector2i, rng: RandomNumberGenerator) -> void:
 	seed = rng.randi_range(B.SEED_TO_SPARE.x, B.SEED_TO_SPARE.y)
 	wants_axes = rng.randf() < 0.5
 	pleased = false
-	gave = false
 	gifts.clear()
 
 
@@ -151,8 +152,10 @@ func leave() -> void:
 	visit = Visit.GOING
 	food = 0
 	seed = 0
+	if not gifts.is_empty():  # Nobody chose. They bring them again.
+		owes_gift = true
 	gifts.clear()
-	var change := B.REGARD_TRADED if pleased else (B.REGARD_TOOK if gave else B.REGARD_NO_TRADE)
+	var change := B.REGARD_TRADED if pleased else B.REGARD_NO_TRADE
 	regard = clampi(regard + change, 0, 100)
 
 
@@ -184,7 +187,8 @@ func to_dict() -> Dictionary:
 		"is_met": is_met,
 		"food_gone": food_gone,
 		"gifts": gifts.duplicate(),
-		"gave": gave,
+		"gifts_had": gifts_had,
+		"owes_gift": owes_gift,
 		"regard": regard,
 		"harvest": harvest,
 		"wet_days": wet_days,
@@ -214,7 +218,8 @@ func from_dict(data: Dictionary) -> void:
 	gifts.clear()
 	for gift: Variant in data["gifts"]:
 		gifts.append(int(gift))
-	gave = data["gave"]
+	gifts_had = int(data["gifts_had"])
+	owes_gift = data["owes_gift"]
 	regard = int(data["regard"])
 	harvest = int(data["harvest"])
 	wet_days = int(data["wet_days"])

@@ -137,7 +137,6 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	boats.show_state(sim, between, delta, speed)  # Before those who sit in it.
 	people.show_state(sim, between, delta, speed)
 	birds.show_state(sim, delta, speed)
-	journeys.show_state(sim)
 	sea.show_state(sim)
 	var at_sea: Variant = Vector2(sea.ship.position.x, sea.ship.position.z) if sea.ship.visible else null
 	fog.show_state(sim, people, at_sea)

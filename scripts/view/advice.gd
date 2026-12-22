@@ -67,7 +67,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		elif sim.workers_at(sim.buildings[0].id).is_empty():
 			said.append([Widgets.SAILOR, "You've a good storehouse, and barrels still sitting on the sand. Somebody ought to carry them in."])
 	if not Exploring.has_explored(sim, Exploring.river_goal(sim)) and Exploring.party_to(sim, Exploring.river_goal(sim)) == null:
-		said.append([Widgets.SOLDIER, "London wants to know where that river goes, sir, and so do I. Send a party up it, well fed, and in the shallop if she's to be had, before somebody comes down it to look at us."])
+		said.append([Widgets.SOLDIER, "London wants to know where that river goes, sir, and so do I. Send the shallop up it, before somebody comes down it to look at us."])
 	if Housing.housed(sim) < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0:
 		var month: int = Calendar.date(sim.day())["month"]
 		if month >= WINTER_NEARS or month <= 3:
@@ -82,7 +82,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "We've got men living on a marsh, sir. No army camps in one twice. Build on firm ground and they'll move there without being told."])
 	if Exploring.has_explored(sim, Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
 		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
-	if sim.map.course.is_empty() and not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.has_been(sim, goal) or Exploring.party_to(sim, goal) != null):
+	if sim.map.course.is_empty() and not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null):
 		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])
 	if sim.seed_bought > 0 and not sim.buildings.any(func(each: Building) -> bool:
 		return each.is_field() and each.crop.soil >= B.GOOD_SOIL

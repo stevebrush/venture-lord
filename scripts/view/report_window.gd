@@ -12,7 +12,6 @@ const WIDTH := 440.0
 
 var _title: Label
 var _text: Label
-var _remark: Label  ## What an expert thinks of how many were sent.
 var _next: Label
 
 
@@ -25,9 +24,6 @@ func _init() -> void:
 	column.add_child(_title)
 	_text = Widgets.paragraph(WIDTH)
 	column.add_child(_text)
-	_remark = Widgets.paragraph(WIDTH)
-	Widgets.tint(_remark, Widgets.INK_FADED)
-	column.add_child(_remark)
 	column.add_child(HSeparator.new())
 	_next = Widgets.paragraph(WIDTH)
 	column.add_child(_next)
@@ -41,98 +37,72 @@ func _init() -> void:
 func open(sim: Colony, report: Dictionary) -> void:
 	_title.text = "The explorers are back" if report["back"] > 0 else "Nobody has come back"
 	_text.text = what_happened(sim, report)
-	_remark.text = _remark_on(sim, report["goal"], report)
-	_remark.visible = _remark.text != ""
-	_next.text = "The country they saw is on your map."
-	if report["goal"] == Expedition.Goal.TOWN and report["end"]:
-		_next.text = "The %s are %s." % [sim.neighbors.people()["name"], Widgets.feeling(sim.neighbors.regard)]
-		if not report["traded"]:
-			_next.text += " Expect some of them to come and trade."
-	elif report["fish"] > 0:
-		_next.text = "You can now build fishing stages there. Look for ripples in the water."
+	_next.text = _what_next(sim, report)
 	visible = true
+
+
+## What to call the trip that a report is of.
+static func title(sim: Colony, report: Dictionary) -> String:
+	if report["goal"] == Expedition.Goal.TOWN and not report["traded"]:
+		return "A column of smoke"
+	return Widgets.goal_title(sim, report["goal"], report["stage"])
 
 
 ## What the explorers had to say.
 static func what_happened(sim: Colony, report: Dictionary) -> String:
 	var goal: Expedition.Goal = report["goal"]
 	var lost: Array = report["lost"]
-	var went: int = report["went"]
 	var said: Array[String] = []
 	if report["back"] == 0:
-		return "You sent %s, and none of them came home.%s" % [Widgets.people(went), " The shallop is lost with them. The next ship will bring another." if report["boat"] else ""]
+		return "You sent %s, and none of them came home.%s" % [Widgets.people(report["went"]), " The shallop is lost with them. The next ship will bring another." if report["boat"] else ""]
 	if lost.is_empty():
-		said.append("%s came home%s after %s." % [Widgets.sentence(Widgets.people(report["back"])), " in the shallop" if report["boat"] else "", Widgets.days(report["days"])])
+		said.append("%s came home safe after %s." % [Widgets.sentence(Widgets.people(report["back"])).trim_suffix("."), Widgets.days(report["days"])])
 	else:
-		said.append("You sent %d, and %d came home after %s. %s." % [went, report["back"], Widgets.days(report["days"]), _missing(lost)])
-		said.append("There were too few of them to fight off whoever came in the night.")
-	match int(report["turned"]):
-		Expedition.Turned.FOR_FOOD:
-			said.append("They turned back when half their food was gone, with more ahead of them.")
-		Expedition.Turned.HURT:
-			said.append("They turned for home at once.")
+		said.append("They were attacked on the way home. You sent %d, and %d came back after %s. %s." % [report["went"], report["back"], Widgets.days(report["days"]), _missing(lost)])
 	if report["traded"]:
 		var carried: Array[String] = []
 		if report["seed"] > 0:
 			carried.append("%s of seed corn" % Widgets.barrels(report["seed"]))
 		if report["food"] > 0:
 			carried.append("%s of food" % Widgets.barrels(report["food"]))
-		if report["end"]:
-			said.append("They carried home %s." % " and ".join(carried) if not carried.is_empty() else "They brought nothing home from the town.")
-		else:
-			said.append("They never reached the town.")
-		if report["regard"] < 0:
-			said.append("%d armed strangers put the whole town on edge, and it will be remembered." % went)
-	elif goal == Expedition.Goal.TOWN and report["end"]:
-		var people := sim.neighbors.people()
-		said.append("They have been to the smoke, and met the %s." % people["name"])
+		said.append("They carried home %s." % " and ".join(carried) if not carried.is_empty() else "They brought nothing home from the town.")
 	elif goal == Expedition.Goal.TOWN:
-		said.append("They never reached the smoke.")
-	elif Exploring.is_upstream(sim, goal) and report["end"]:
+		said.append("They have been to the smoke, and met the %s." % sim.neighbors.people()["name"])
+	elif Exploring.is_upstream(sim, goal):
 		said.append("They followed the %s up to where the %s comes into it. It goes on, as broad as ever, and nobody has seen another sea." % [sim.map.water, sim.map.river_name])
-	elif Expedition.is_shore(goal) and report["end"]:
-		said.append("They followed the shore as far as it goes.")
 	elif goal == Expedition.Goal.RIVER:
-		if report["end"]:
-			said.append("They followed the river as far up as it goes.")
-		said.append("Far enough up, the salt goes out of it, and it is good to drink." if report["fresh"] else "It was still salt from the tide where they stopped.")
+		said.append("They followed the river as far up as it goes. Far enough up, the salt goes out of it, and it is good to drink.")
+	elif Expedition.is_shore(goal) and report["stage"] > 0:
+		said.append("They followed the shore as far as it goes.")
+	var found: Array[String] = []
 	if report["fish"] > 0:
-		said.append("They saw fish breaking the water in %s." % ("1 place" if report["fish"] == 1 else "%d places" % report["fish"]))
-	elif Expedition.is_shore(goal):
-		said.append("They saw no fish that you didn't know of.")
+		found.append("fish breaking the water in %s" % _places(report["fish"]))
+	if report["fields"] > 0:
+		found.append("black earth, good for corn, in %s" % _places(report["fields"]))
+	if report["springs"] > 0:
+		found.append("green hollows, where a well is always sweet, in %s" % _places(report["springs"]))
+	if not found.is_empty():
+		said.append("They found %s." % "; ".join(found))
 	return " ".join(said)
 
 
-## What the governor might have done better, from someone who would know.
-func _remark_on(sim: Colony, goal: Expedition.Goal, report: Dictionary) -> String:
-	var lost: int = report["lost"].size()
+static func _places(count: int) -> String:
+	return "1 place" if count == 1 else "%d places" % count
+
+
+## What the player can do now that they couldn't before.
+func _what_next(sim: Colony, report: Dictionary) -> String:
 	if report["back"] == 0:
-		return "Captain Hale: “I'd not send so few again, sir.”"
-	if report["traded"] and lost == 0 and report["regard"] >= 0:
-		return ""
-	if goal == Expedition.Goal.TOWN and report["end"]:
-		if report["regard"] < 0:
-			return "Captain Hale: “You don't call on a neighbor with an army at your back, sir. Fewer men would have got a warmer welcome.”"
-		if report["regard"] > 0:
-			return "Captain Hale: “%s”" % (
-				"About the right number, sir, and bad luck. It's never quite safe." if lost > 0
-				else "You judged that well, sir. Just enough of them."
-			)
-		return "Captain Hale: “%s”" % (
-			"So few of them, sir? It was asking for trouble. I'd have sent a good few more." if lost > 0
-			else "They were lucky, sir. So few would have been easy to make away with."
-		)
-	if lost > 0:
-		return "Captain Hale: “Too few, sir. A bigger party would have been left alone.”"
-	if int(report["turned"]) == Expedition.Turned.FOR_FOOD:
-		if Expedition.is_shore(goal):
-			return "Ned Pascoe: “An army marches on its stomach, they say, and so does a shore party. Send them with more, and they'll find the rest.”"
-		return "Captain Hale: “They wanted more food, sir. Another few days would have done it.”" if goal == Expedition.Goal.TOWN else ""
-	if Expedition.is_shore(goal):
-		if Exploring.is_upstream(sim, goal):
-			return "Ned Pascoe: “You can tell London their river is discovered, sir, or as much of it as anyone's likely to thank us for.”"
-		return "Ned Pascoe: “That's the whole of it, sir. There's nothing past there worth the trouble.”"
-	return ""
+		return "Whatever they saw is on your map."
+	if report["goal"] == Expedition.Goal.TOWN:
+		if report["traded"]:
+			return "The %s are %s." % [sim.neighbors.people()["name"], Widgets.feeling(sim.neighbors.regard)]
+		return "Expect some of the %s to come and trade." % sim.neighbors.people()["name"]
+	if report["fields"] > 0 and report["goal"] == Expedition.Goal.INLAND:
+		return "Corn does best there. The country they saw is on your map."
+	if report["fish"] > 0:
+		return "You can now build fishing stages there. Look for ripples in the water."
+	return "The country they saw is on your map."
 
 
 ## "John Smith and 3 others did not".

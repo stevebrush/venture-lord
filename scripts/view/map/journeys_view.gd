@@ -1,13 +1,11 @@
 extends Node3D
-## What there is past the colony: the neighbors' town, the smoke that shows where it is
-## from far off, and the fires of parties that have stopped to eat.
+## What there is past the colony: the neighbors' town, and the smoke that shows where it is
+## from far off.
 
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
-const Colony := preload("res://scripts/sim/colony.gd")
 const FogView := preload("res://scripts/view/map/fog_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
-const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const MATS: Array[Color] = [Color(0.36, 0.27, 0.155), Color(0.31, 0.225, 0.125), Color(0.40, 0.31, 0.185)]
@@ -20,13 +18,10 @@ const SMOKE_LASTS := 13.0  ## Seconds.
 
 var smoke: CPUParticles3D
 var houses: Array[MeshInstance3D] = []
-var _land: LandView
 var _buildings: BuildingsView
-var _fires: Dictionary[int, Node3D] = {}  ## For each party, by its goal.
 
 
 func setup(map: WorldMap, land: LandView, buildings: BuildingsView, material: Material) -> void:
-	_land = land
 	_buildings = buildings
 	for i in map.houses.size():
 		var rect := map.houses[i]
@@ -42,30 +37,6 @@ func setup(map: WorldMap, land: LandView, buildings: BuildingsView, material: Ma
 	smoke = _column()
 	smoke.position = land.place(Vector2(map.town)) + Vector3.UP * 0.8
 	add_child(smoke)
-
-
-func show_state(sim: Colony) -> void:
-	var there: Dictionary[int, bool] = {}
-	for party in sim.parties:
-		if not party.is_stopped or party.by_boat:
-			continue
-		var group := sim.workers_at(party.site())
-		if group.is_empty():
-			continue
-		there[party.goal] = true
-		if not _fires.has(party.goal):
-			_fires[party.goal] = _buildings.fire()
-			add_child(_fires[party.goal])
-		_fires[party.goal].position = _land.place(fire_at(sim.settler_by_id(group[0])))
-	for goal: int in _fires.keys():
-		if not there.has(goal):
-			_fires[goal].queue_free()
-			_fires.erase(goal)
-
-
-## Where the fire is that someone is sitting by.
-static func fire_at(settler: Settler) -> Vector2:
-	return Vector2(settler.target) + Vector2(0.42, 0.36)
 
 
 ## A frame of bent poles covered in mats, with a door at each end.

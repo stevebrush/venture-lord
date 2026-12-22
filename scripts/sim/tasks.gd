@@ -102,7 +102,7 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Discipline.desert(sim, settler)
 		Settler.Task.EAT:
 			Food.eat(sim, settler)
-		Settler.Task.MARCH, Settler.Task.CAMP:
+		Settler.Task.MARCH:
 			pass  # See exploring.gd.
 		_:
 			_look_for_work(sim, settler)

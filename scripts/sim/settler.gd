@@ -5,7 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, CAMP, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD }
 

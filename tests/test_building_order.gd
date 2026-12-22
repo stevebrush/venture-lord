@@ -33,10 +33,11 @@ func _start(sim: Colony, kind: String) -> String:
 	return sim.apply_command(_order(sim, kind, _spot(sim, kind)))
 
 
-## Sends a company to explore, with plenty to eat, and has them back at once.
+## Sends people to explore, with plenty to eat, and has them back at once.
 func _explore(sim: Colony, goal: Expedition.Goal) -> void:
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 30})
-	check_eq(sim.apply_command({"type": "explore", "goal": goal, "party": 2, "food": 30}), "", "exploring")
+	sim.apply_command({"type": "dev_boat"})
+	check_eq(sim.apply_command({"type": "explore", "goal": goal}), "", "exploring")
 	sim.apply_command({"type": "dev_return"})
 
 

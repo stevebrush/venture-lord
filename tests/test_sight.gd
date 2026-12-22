@@ -110,13 +110,14 @@ func test_sight_of_explorers() -> void:
 	for sea: String in ["east", "west"]:
 		for goal: Expedition.Goal in Expedition.Goal.values():
 			var sim := _landed(3, sea)
+			sim.apply_command({"type": "dev_boat"})
 			var before := sim.map.explored_count
 			if goal == Expedition.Goal.RIVER:
 				sim.map.explore(sim.map.course[0], 8)
 			before = sim.map.explored_count
-			check_eq(sim.apply_command({"type": "explore", "goal": goal, "party": 2, "food": 25}), "", "sending them")
+			check_eq(sim.apply_command({"type": "explore", "goal": goal}), "", "sending them")
 			sim.apply_command({"type": "dev_return"})
-			check(sim.map.explored_count > before + 200, "%s: a party to %d saw only %d cells" % [sea, goal, sim.map.explored_count - before])
+			check(sim.map.explored_count > before + 150, "%s: a party to %d saw only %d cells" % [sea, goal, sim.map.explored_count - before])
 			for spot in sim.map.known_fish:
 				check(sim.map.is_explored(spot), "%s: fish at %s that can't be seen" % [sea, spot])
 			if goal == Expedition.Goal.TOWN:

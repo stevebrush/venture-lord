@@ -299,7 +299,6 @@ const HATES_A_JOB := 20  ## People in a hundred who can't stand one kind of work
 const SLOWEST := 60
 const REFUSES_AT := 10  ## Below this people won't work, until they are back to
 const WORKS_AGAIN_AT := 20  ## this.
-const USUAL_MORALE := 80  ## What the odds of exploring are worked out for.
 
 ## Cooking and fishing, in ticks for one person.
 const COOK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
@@ -437,41 +436,32 @@ const TOWN_SIZE := 7  ## Tiles from the middle of the clearing to its edge.
 const HOUSES_IN_TOWN := 6
 const TOWN_KEEPS := 13  ## Nobody else can build this near the middle.
 
-## Exploring. People walk hard for as long as they are out, and stop to eat what they
-## took. They turn back when what is left will only just get them home.
-const CAMP_TICKS := 60  ## For a meal.
-const STAY_TICKS := TICKS_PER_DAY  ## In the town, or at the end of the way.
-const TURN_TICKS := 30  ## Before starting back from anywhere else.
+## Exploring. Each trip has a price that is paid when they leave: so many people, and food
+## for as long as it takes. They neither eat nor stop on the way.
+const TURN_TICKS := 30  ## At the far end, before starting back.
 const ABREAST := 3
-const NEARLY_THERE := 10  ## Cells from the end, when nobody turns back for want of food.
-const KEEP_BACK := TICKS_PER_DAY  ## Of walking for each of them, for whatever goes wrong.
+const PARTY_SEES := 2  ## Cells further than one person alone, as they spread out.
+const FEW_GO := 12
+const MANY_GO := 18
+## The chance, in percent, of being set upon on the way home, once for each trip.
+const SHORE_RISK: Array[int] = [10, 15]  ## The near part of it, and the rest.
+const UPSTREAM_RISK := 15
+const RIVER_RISK := 25
+const INLAND_RISK := 10
+const INLAND_RISK_A_DAY := 3  ## More for each day's walk from home.
+const MOST_RISK := 45
+const HOSTILE_RISK := 30  ## From the neighbors' town, if they think badly of the colony.
+const HOSTILE_BELOW := 35
+const MUSKETS_TAKEN := 6  ## If there are so many to spare. They bring them back.
+const ARMED_RISK := 60  ## Percent of what it is without.
+const MOST_LOST := 3  ## People, when a party is set upon.
 ## The shallop, in cells a tick, where people walk WALK_SPEED. Newport's took two days to
 ## get to the falls of the James. The Park Service says it took two days to put one together too.
 const BOAT_SPEED := 0.2
-const BOAT_HOLDS := 18  ## People. Smith's was crowded with 15, and Newport took 23.
+const BOAT_HOLDS := MANY_GO  ## People. Smith's was crowded with 15, and Newport took 23.
 const BOAT_BUILT := 2  ## Days after it is landed, in pieces, until it is ready.
 const COST_DRAG := 4.0  ## Over a ford, for the open water's 1.
 const COST_CLOSE := 1.0  ## Added, when choosing a way, for water right beside the land.
-const BOAT_DANGER := 50  ## Percent of the danger there would be on foot.
-const USUAL_DAYS_OUT := 5  ## What someone would pack for who doesn't know how far it is.
-const INLAND_TRIP := Vector2i(30, 75)  ## Tiles, for those who go to see what is there.
-const MOSTLY_EXPLORED := 90  ## Percent of the country, when there is nothing left to go for.
-## The chance of being set upon each day, out of a thousand, for each person short of
-## enough to be left alone.
-const SAFE_ON_SHORE := 30
-const SHORE_DANGER := 1
-const SAFE_INLAND := 30
-const INLAND_DANGER := 2
-const SAFE_IN_TOWN := 22
-const TOWN_DANGER := 3
-const HOSTILE_DANGER := 20  ## Added on the way to the town if they think badly of the colony.
-const HOSTILE_BELOW := 35
-const MOST_LOST := 3  ## One in this many, when a party comes to grief.
-## What the town makes of a party's size: too few aren't taken seriously, and too many
-## look like an attack.
-const RESPECTED := Vector2i(16, 25)
-const REGARD_RESPECT := 5
-const REGARD_CROWD := -15  ## The worst that too many can do. One less for each.
 
 ## Food that goes bad in a day, out of every 10,000 barrels: in the open, in a
 ## storehouse on dry ground, and in one with marsh all round it. Rain doubles the
@@ -556,10 +546,9 @@ const REGARD := 50
 const REGARD_TRADED := 4
 const REGARD_NO_TRADE := -2
 const REGARD_GIFT := 6
-const GIFT := 5  ## Pieces of copper.
+const GIFT := 5  ## Pieces of copper, for the first.
+const GIFT_MORE := 3  ## Each one after costs this much more than the last.
 const REGARD_GIFT_AT_HOME := 12  ## For one taken to them. It says more.
-const REGARD_TOOK := -6  ## For taking what they gave, and giving nothing back.
-const REGARD_GIVES := 50  ## From here on they bring gifts.
 const GOOD_FRIENDS := 65  ## From here on they have more to teach.
 const REGARD_REFUSES := 20  ## Below this they won't trade, but may take a gift.
 ## What their town has to trade, against what a few people can carry to the colony.
@@ -573,7 +562,7 @@ const WEIR_BREEDS := 140  ## Percent. A weir lets the small ones through.
 const BEANS_HARVEST := 120  ## Percent.
 const BEANS_HOEING := 70  ## Percent. Beans shade out the weeds.
 const TOLD_OF := 2  ## Patches of dark earth, and springs, that they tell of at a time.
-const GUIDED_DANGER := 30  ## Percent, for those who go inland with someone who knows the way.
+const GUIDED_RISK := 30  ## Percent of what it is without, for those who go inland with someone who knows the way.
 const REGARD_STAYS_AWAY := 15  ## Below this they don't come for a while.
 const STAYS_AWAY_DAYS := 120
 const REGARD_TRIES_AGAIN := 25

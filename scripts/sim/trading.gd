@@ -1,6 +1,7 @@
 extends RefCounted
 ## The neighbors' visits to the colony, and the bargains struck there or, by a party that
 ## has gone to trade, in their own town. What is bought in the town, the party carries home.
+## Either way it is paid for out of what the colony has.
 ##
 ## Wherever a function takes a `party`, it is the one that has gone to them, or null for
 ## when they have come to the colony.
@@ -35,14 +36,6 @@ static func on_offer(sim: Colony, party: Expedition) -> Vector2i:
 	return Vector2i(sim.neighbors.seed, sim.neighbors.food) if party == null else party.offered
 
 
-static func copper_to_give(sim: Colony, party: Expedition) -> int:
-	return sim.copper if party == null else party.copper
-
-
-static func axes_to_give(sim: Colony, party: Expedition) -> int:
-	return Tools.to_give(sim, B.Good.AXE) if party == null else party.axes
-
-
 ## See Neighbors.quote().
 static func quote(sim: Colony, party: Expedition, seeds: int, barrels: int, axes: int) -> Dictionary:
 	return sim.neighbors.quote(sim.day(), seeds, barrels, axes, on_offer(sim, party).y)
@@ -58,10 +51,10 @@ static func trade_problem(sim: Colony, party: Expedition, seeds: int, barrels: i
 	if sim.neighbors.regard < B.REGARD_REFUSES and seeds + barrels + for_axes > 0:
 		return "They won't trade with you. They might take a gift."
 	var bargain := quote(sim, party, seeds, barrels, for_axes)
-	if copper_to_give(sim, party) < bargain["copper"] + (B.GIFT if gift else 0):
+	if sim.copper < bargain["copper"] + (Gifts.price(sim) if gift else 0):
 		return "You don't have enough copper."
-	if for_axes > axes_to_give(sim, party):
-		return "Every other axe is in use." if party == null else "They brought no more axes."
+	if for_axes > Tools.to_give(sim, B.Good.AXE):
+		return "Every other axe is in use."
 	var there := on_offer(sim, party)
 	if seeds > there.x:
 		return "They don't have that much seed corn."
@@ -82,26 +75,26 @@ static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bo
 	if problem != "":
 		return problem
 	var bargain := quote(sim, party, seeds, barrels, for_axes)
-	var paid: int = bargain["copper"] + (B.GIFT if gift else 0)
+	var paid: int = bargain["copper"] + (Gifts.price(sim) if gift else 0)
 	var bought: int = barrels + bargain["food"]
 	sim.neighbors.copper_had += paid * 100
 	sim.neighbors.axes_had += for_axes * 100
 	sim.neighbors.food_gone += bought * 100
+	sim.copper -= paid
+	Tools.hand_over(sim, B.Good.AXE, for_axes)
 	if gift:
+		sim.neighbors.gifts_had += 1
+		sim.neighbors.owes_gift = true
 		var pleases := B.REGARD_GIFT if party == null else B.REGARD_GIFT_AT_HOME
 		sim.neighbors.regard = mini(100, sim.neighbors.regard + pleases)
 	sim.seed_bought += seeds
 	sim.food_bought += bought
 	if party != null:
-		party.copper -= paid
-		party.axes -= for_axes
 		party.seed += seeds
 		party.bought += bought
 		if seeds + barrels + for_axes > 0:
 			sim.neighbors.regard = mini(100, sim.neighbors.regard + B.REGARD_TRADED)
 		return end_visit(sim)
-	sim.copper -= paid
-	Tools.hand_over(sim, B.Good.AXE, for_axes)
 	sim.neighbors.pleased = true
 	bring_in(sim, B.Good.SEED, seeds)
 	bring_in(sim, B.Good.FOOD, bought)
@@ -130,7 +123,7 @@ static func end_visit(sim: Colony) -> String:
 	var party := _whose_turn(sim)
 	if party != null:
 		party.is_bargaining = false
-		party.stop = mini(party.stop, B.TURN_TICKS)
+		party.stop = 0
 		return ""
 	if sim.neighbors.visit != Neighbors.Visit.HERE:
 		return "Nobody is here to trade."
@@ -144,7 +137,6 @@ static func choose_gift(sim: Colony, gift: int) -> String:
 	if not sim.neighbors.gifts.has(gift):
 		return "They haven't offered that."
 	sim.neighbors.gifts.clear()
-	sim.neighbors.gave = true
 	if Gifts.GOODS.has(gift):
 		for good: B.Good in Gifts.GOODS[gift]:
 			bring_in(sim, good, Gifts.GOODS[gift][good])
@@ -183,7 +175,8 @@ static func update_neighbors(sim: Colony) -> void:
 			if Burial.lying_near(sim, meeting_place(sim).rect().get_center(), B.BODY_SEEN) > 0:
 				sim.neighbors.regard = maxi(0, sim.neighbors.regard - B.BODIES_SEEN)
 				sim.tell({"kind": "saw_dead", "name": sim.neighbors.people()["name"]})
-			if sim.neighbors.regard >= B.REGARD_GIVES:
+			if sim.neighbors.owes_gift:  # One for the one they were given.
+				sim.neighbors.owes_gift = false
 				sim.neighbors.gifts = Gifts.choose_offers(sim)
 		Neighbors.Visit.HERE:
 			sim.neighbors.ticks_left -= 1

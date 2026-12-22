@@ -256,34 +256,49 @@ func test_trade_corn_is_eaten_last() -> void:
 	check_eq(all + sim.barrels_cooked - cooked, 14, "corn lost or made")
 
 
+## They bring a gift for each one they are given, on the visit after, and never otherwise.
 func test_trade_gifts() -> void:
 	var sim := _colony()
 	_post(sim)
-	_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 40)
 	var near := sim.neighbors
+	near.regard = 90
+	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.HERE, 40)
+	check(near.gifts.is_empty(), "good friends brought a gift, having had none")
+	sim.apply_command({"type": "end_visit"})
+	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.HERE, 90)
+	check(near.gifts.is_empty(), "they brought a gift the second time, having had none")
+	near.regard = 50
+	var copper := sim.copper
+	check_eq(Gifts.price(sim), B.GIFT, "the price of the first gift")
+	check_eq(sim.apply_command({"type": "trade", "seeds": 0, "barrels": 0, "axes": 0, "gift": true}), "", "giving them something")
+	check_eq([copper - sim.copper, near.regard], [B.GIFT, 50 + B.REGARD_GIFT + B.REGARD_TRADED], "copper given, and what they think of it")
+	check_eq(Gifts.price(sim), B.GIFT + B.GIFT_MORE, "the price of the next")
+	check(near.owes_gift and near.gifts.is_empty(), "they gave something back at once")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.neighbors.owes_gift and loaded.neighbors.gifts_had == 1, "it is forgotten on loading")
+
+	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.HERE, 90)
 	check_eq(near.gifts.size(), 3, "gifts to choose from")
-	check(near.gifts[0] in Gifts.LESSONS, "none of them teaches anything: %s" % [near.gifts])
 	check(near.gifts.all(func(gift: int) -> bool: return near.gifts.count(gift) == 1), "the same gift twice: %s" % [near.gifts])
 	var other := Gifts.Gift.values().filter(func(gift: int) -> bool: return not near.gifts.has(gift))
 	check(sim.apply_command({"type": "choose_gift", "gift": other[0]}) != "", "took what wasn't offered")
-	var lesson := near.gifts[0]
-	check_eq(sim.apply_command({"type": "choose_gift", "gift": lesson}), "", "taking a gift")
-	check(Gifts.knows(sim, lesson) and near.gifts.is_empty(), "nothing was learned, or there is more to take")
-	check(sim.apply_command({"type": "choose_gift", "gift": lesson}) != "", "took two")
-
-	# Giving nothing back is remembered. They never teach the same thing twice.
-	var regard := near.regard
+	# If nobody chooses, they bring them again.
 	sim.apply_command({"type": "end_visit"})
-	check_eq(near.regard, regard + B.REGARD_TOOK, "what they think of that")
-	near.regard = 80
-	near.go_home(sim.rng)
-	for turn in 2:
-		_run_until(sim, func() -> bool: return sim.neighbors.visit == Neighbors.Visit.HERE, 90)
-		check_eq(near.gifts.is_empty(), false, "no gifts on visit %d" % (turn + 2))
-		check(not near.gifts.has(lesson), "they teach the same thing again")
-		if turn == 0:
-			sim.apply_command({"type": "end_visit"})
-	check_eq(near.gifts.filter(func(gift: int) -> bool: return gift in Gifts.LESSONS).size(), 2, "lessons from good friends")
+	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.HERE, 90)
+	check_eq(near.gifts.size(), 3, "gifts to choose from the time after")
+	near.gifts[0] = Gifts.Gift.WEIRS
+	check_eq(sim.apply_command({"type": "choose_gift", "gift": Gifts.Gift.WEIRS}), "", "taking a gift")
+	check(Gifts.knows(sim, Gifts.Gift.WEIRS) and near.gifts.is_empty() and not near.owes_gift, "nothing was learned, or there is more to take")
+	check(sim.apply_command({"type": "choose_gift", "gift": Gifts.Gift.WEIRS}) != "", "took two")
+
+	# They never teach the same thing twice, and teach their friends more.
+	for regard: int in [50, 80]:
+		near.regard = regard
+		for i in 12:
+			var offers := Gifts.choose_offers(sim)
+			check(not offers.has(Gifts.Gift.WEIRS), "they teach the same thing again")
+			check_eq(offers.filter(func(gift: int) -> bool: return not Gifts.GOODS.has(gift)).size(), 2 if regard >= B.GOOD_FRIENDS else 1, "lessons at %d" % regard)
 
 	# Each of the goods is what it says, and seed corn opens up fields.
 	sim.apply_command({"type": "dev_unlock", "on": false})
@@ -296,18 +311,12 @@ func test_trade_gifts() -> void:
 			check_eq(sim.total_stored(good) - before, Gifts.GOODS[gift][good], "barrels given")
 	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.NONE, "what a field waits for with seed")
 
-	near.regard = 30
-	near.visit = Neighbors.Visit.COMING
-	near.path.clear()
-	Trading.update_neighbors(sim)
-	check(near.gifts.is_empty(), "gifts for people they don't care for")
-
 
 func test_trade_where_the_good_land_is() -> void:
 	var sim := Colony.new()
 	sim.setup(3)
-	sim.neighbors.visits = 1
-	check(Gifts.choose_offers(sim).has(Gifts.Gift.PLACES), "they don't offer it on the first visit")
+	sim.neighbors.gifts_had = 1
+	check(Gifts.choose_offers(sim).has(Gifts.Gift.PLACES), "they don't offer it for the first gift")
 	var closest := [Gifts.unseen(sim, sim.map.fields)[0], Gifts.unseen(sim, sim.map.springs)[0]]
 	sim.neighbors.visit = Neighbors.Visit.HERE
 	sim.neighbors.gifts.assign([Gifts.Gift.PLACES])
@@ -377,32 +386,27 @@ func test_trade_in_their_town() -> void:
 	var sim := _colony()
 	sim.apply_command({"type": "dev_needs", "on": true})
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 200})
-	var go := {"type": "explore", "goal": Expedition.Goal.TOWN, "party": 1, "food": 16, "copper": 25, "axes": 3}
-	check(sim.apply_command(go).contains("nobody to trade"), "went to trade with people nobody has met")
 	Trading.meet(sim)
-	check(sim.apply_command(go.merged({"copper": 1000}, true)).contains("copper"), "took copper they don't have")
-	check(sim.apply_command(go.merged({"axes": 1000}, true)).contains("axe"), "took axes they don't have")
 	sim.neighbors.ticks_left = 100000  # No visits meanwhile.
-	sim.learned.append(Gifts.Gift.GUIDE)
-	check_eq(sim.apply_command(go), "", "setting out to trade")
-	check_eq([sim.copper, Tools.total(sim, B.Good.AXE)], [B.START_COPPER - 25, B.START_AXES - 3], "copper and axes left at home")
+	check_eq(sim.apply_command({"type": "explore", "goal": Expedition.Goal.TOWN}), "", "setting out to trade")
+	check_eq([sim.copper, Tools.total(sim, B.Good.AXE)], [B.START_COPPER, B.START_AXES], "copper and axes, before any bargain")
 	var party := sim.parties[0]
 	_run_until(sim, func() -> bool: return Trading.party_in_town(sim) != null or sim.parties.is_empty(), 20)
 	check_eq(Trading.party_in_town(sim), party, "the party in the town")
 	check(party.offered.y > 8, "the town only has %s to offer" % party.offered)
 	var regard := sim.neighbors.regard
-	check(Trading.trade_problem(sim, party, 0, 0, 4, false).contains("no more axes"), "traded axes they didn't bring")
+	check(Trading.trade_problem(sim, party, 0, 0, 1000, false).contains("in use"), "traded axes that people are using")
 	var food := sim.total_food()
+	var paid: int = Trading.quote(sim, party, 1, 2, 1)["copper"] + B.GIFT
 	check_eq(sim.apply_command({"type": "trade", "seeds": 1, "barrels": 2, "axes": 1, "gift": true}), "", "trading in the town")
 	check_eq(sim.neighbors.regard, mini(100, regard + B.REGARD_GIFT_AT_HOME + B.REGARD_TRADED), "what they think of a gift brought to them")
-	check(party.seed == 1 and party.bought > 2 and party.axes == 2 and party.copper < 20, "what they are carrying: %s" % [party.to_dict()])
+	check(sim.neighbors.owes_gift, "a gift taken to them gets nothing back")
+	check(party.seed == 1 and party.bought > 2, "what they are carrying: %s" % [party.to_dict()])
+	check_eq([sim.copper, Tools.total(sim, B.Good.AXE)], [B.START_COPPER - paid, B.START_AXES - 1], "copper and axes after it")
 	check_eq(Trading.party_in_town(sim), null, "still waiting to trade")
 	check(sim.total_food() <= food, "the food is home before they are")
-	var left := party.copper
 	var bought := party.bought
 	_run_until(sim, func() -> bool: return sim.parties.is_empty(), 20)
-	check_eq(sim.copper, B.START_COPPER - 25 + left, "copper brought back")
-	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES - 1, "axes in the end")
 	check_eq(sim.total_stored(B.Good.SEED), 1, "seed corn brought home")
 	check_eq([sim.reports.back()["food"], sim.reports.back()["traded"]], [bought, true], "the report")
 
@@ -417,7 +421,7 @@ func test_trade_in_their_town() -> void:
 		totals[1] += tired.food_to_spare(10, dice)
 	check(totals[1] < totals[0] * 0.65, "they have as much to spare as ever: %s" % [totals])
 	party.is_bargaining = true
-	party.copper = 20
+	sim.copper = 20
 	sim.neighbors.regard = 10
 	check(Trading.trade_problem(sim, party, 0, 1, 0, false).contains("won't trade"), "they trade with people they hate")
 	check_eq(Trading.trade_problem(sim, party, 0, 0, 0, true), "", "a gift to make up")

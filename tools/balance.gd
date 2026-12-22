@@ -142,15 +142,9 @@ func _govern(sim: Colony) -> void:
 
 func _explore(sim: Colony) -> void:
 	for goal: Expedition.Goal in [Expedition.Goal.LEFT, Expedition.Goal.TOWN, Expedition.Goal.RIGHT]:
-		if sim.idle_count() < 18 or sim.day() > 200 or Exploring.has_explored(sim, goal) or Exploring.party_to(sim, goal) != null:
+		if sim.idle_count() < B.MANY_GO or sim.day() > 200 or Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null:
 			continue
-		if goal != Expedition.Goal.TOWN and Exploring.has_been(sim, goal):
-			continue
-		var days := 3.0
-		if goal == Expedition.Goal.TOWN:
-			days = Exploring.days_along(sim, Exploring.way_to(sim, goal)) * 1.1 + 0.3
-		var food := Exploring.food_for(sim, Exploring.pick(sim, 1), days)
-		sim.apply_command({"type": "explore", "goal": goal, "party": 1, "food": food})
+		sim.apply_command({"type": "explore", "goal": goal})
 
 
 func _trade(sim: Colony) -> void:
@@ -162,9 +156,10 @@ func _trade(sim: Colony) -> void:
 			break
 	var wants_seed := sim.day() < 55 or sim.day() > 300
 	for deal: Array in [[3, 0, 1], [3, 0, 0], [2, 0, 1], [2, 0, 0], [1, 0, 1], [1, 0, 0]] if wants_seed else [[0, 4, 3], [0, 0, 3], [0, 4, 2], [0, 0, 2], [0, 4, 1], [0, 0, 1], [0, 3, 0], [0, 1, 0]]:
-		if Trading.trade_problem(sim, null, deal[0], deal[1], deal[2], false) == "":
-			sim.apply_command({"type": "trade", "seeds": deal[0], "barrels": deal[1], "axes": deal[2], "gift": false})
-			return
+		for gift: bool in [true, false]:  # They bring one back.
+			if Trading.trade_problem(sim, null, deal[0], deal[1], deal[2], gift) == "":
+				sim.apply_command({"type": "trade", "seeds": deal[0], "barrels": deal[1], "axes": deal[2], "gift": gift})
+				return
 	sim.apply_command({"type": "end_visit"})
 
 

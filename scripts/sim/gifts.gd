@@ -1,6 +1,6 @@
 extends RefCounted
-## What the neighbors give when they think well of the colony. Of three, the player takes
-## one. Some can be eaten or planted, and some teach the colony something for good.
+## What the neighbors give in return for a gift, on their next visit. Of three, the player
+## takes one. Some can be eaten or planted, and some teach the colony something for good.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -22,6 +22,11 @@ static func knows(sim: Colony, lesson: Gift) -> bool:
 	return sim.learned.has(lesson)
 
 
+## Copper for the next gift to them. Each costs more than the last.
+static func price(sim: Colony) -> int:
+	return B.GIFT + B.GIFT_MORE * sim.neighbors.gifts_had
+
+
 ## Three to choose from. Better friends have more to teach.
 static func choose_offers(sim: Colony) -> Array[int]:
 	var lessons: Array[int] = []
@@ -35,7 +40,7 @@ static func choose_offers(sim: Colony) -> Array[int]:
 	goods.assign(GOODS.keys())
 	_shuffle(sim, lessons)
 	_shuffle(sim, goods)
-	if has_places and sim.neighbors.visits == 1:  # What anyone would ask first.
+	if has_places and sim.neighbors.gifts_had <= 1:  # What anyone would ask first.
 		lessons.erase(Gift.PLACES)
 		lessons.push_front(Gift.PLACES)
 	var offers := lessons.slice(0, 2 if sim.neighbors.regard >= B.GOOD_FRIENDS else 1)
