@@ -39,6 +39,8 @@ var _corn: Dictionary[String, ArrayMesh] = {}
 var _bodies: Dictionary[String, ArrayMesh] = {}
 var _dead: Dictionary[int, MeshInstance3D] = {}  ## The bodies lying unburied, by their ids.
 var _shroud: ArrayMesh
+var _wrecks: Dictionary[Vector3i, MeshInstance3D] = {}  ## Broken barrels, by what the sim calls them.
+var _wreck: ArrayMesh
 
 
 func setup(land: LandView, models: BuildingModels, noise: Texture2D) -> void:
@@ -80,6 +82,23 @@ func show_dead(sim: Colony) -> void:
 			_dead[id].rotation.y = absi(hash(id)) % 6 * 0.5
 			add_child(_dead[id])
 		_dead[id].position = _land.place(Vector2(lying[id]))
+
+
+## The barrels thieves broke open, where they ate.
+func show_wrecks(sim: Colony) -> void:
+	for key: Vector3i in _wrecks.keys():
+		if not sim.wrecks.has(key):
+			_wrecks[key].queue_free()
+			_wrecks.erase(key)
+	if _wreck == null:
+		_wreck = _models.broken_barrel()
+	for key in sim.wrecks:
+		if not _wrecks.has(key):
+			_wrecks[key] = MeshInstance3D.new()
+			_wrecks[key].mesh = _wreck
+			_wrecks[key].position = _land.place(Vector2(key.x, key.y)) + Vector3(0.2, 0, -0.15)
+			_wrecks[key].rotation.y = absi(hash(key)) % 7 * 0.9
+			add_child(_wrecks[key])
 
 
 func show_piles(sim: Colony) -> void:

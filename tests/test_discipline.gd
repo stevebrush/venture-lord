@@ -63,6 +63,14 @@ func test_discipline_a_theft() -> void:
 	check(beach.food() < food, "nothing was taken")
 	check_eq(thief.hunger_state(), Settler.Hunger.FED, "the thief is still hungry")
 	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "theft"), "no word of it")
+	# The broken barrel lies where they ate, for a while.
+	check_eq(sim.wrecks.size(), 1, "broken barrels")
+	check_eq(Vector2i(sim.wrecks[0].x, sim.wrecks[0].y), thief.cell(), "where the barrel lies")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.to_json() == sim.to_json(), "differs on loading")
+	_run(sim, B.WRECK_DAYS + 1)
+	check(sim.wrecks.is_empty(), "the barrel was never cleared away")
 
 
 func test_discipline_the_watch() -> void:
@@ -83,6 +91,21 @@ func test_discipline_the_watch() -> void:
 		Discipline.steal(sim, thief)
 		caught += int(sim.day() < thief.punished_until)
 	check(caught >= 10 and caught < 20, "%d of 20 caught" % caught)
+	# They are led to the stocks, held there half a day, and let go.
+	var held := sim.settlers.slice(40, 60).filter(func(each: Settler) -> bool: return sim.day() < each.punished_until)
+	check(held.all(func(each: Settler) -> bool: return each.task == Settler.Task.STOCKS and each.to_id == house.id), "the caught aren't taken to the stocks")
+	var longest := 0
+	var was_held := {}
+	for tick in B.TICKS_PER_DAY * 2:
+		sim.tick()
+		for each: Settler in held:
+			if Discipline.in_stocks(each):
+				was_held[each.id] = int(was_held.get(each.id, 0)) + 1
+				longest = maxi(longest, was_held[each.id])
+				check(WorldMap.distance(each.cell(), house.rect().get_center()) < 3.0, "held far from the watch house")
+	check_eq(was_held.size(), held.size(), "how many were held")
+	check(longest >= B.STOCKS_TICKS - 1 and longest <= B.STOCKS_TICKS + 1, "held %d ticks" % longest)
+	check(held.all(func(each: Settler) -> bool: return each.task != Settler.Task.STOCKS), "still in the stocks")
 	check(sim.deterred_until > sim.day(), "nobody is put off")
 	var whipped: Settler = sim.settlers.filter(func(each: Settler) -> bool: return sim.day() < each.punished_until)[0]
 	whipped.demeanor = B.Demeanor.STEADY

@@ -93,7 +93,7 @@ static func can_stop_to_eat(settler: Settler) -> bool:
 		return false
 	if settler.task == Settler.Task.HUNT and not settler.is_starving():  # They finish the day's hunting first.
 		return false
-	if settler.task in [Settler.Task.DESERT, Settler.Task.STEAL]:
+	if settler.task in [Settler.Task.DESERT, Settler.Task.STEAL, Settler.Task.STOCKS]:
 		return false
 	return settler.task not in [Settler.Task.EAT, Settler.Task.HAUL]
 

@@ -52,7 +52,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 32
+const SAVE_VERSION := 33
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -92,6 +92,8 @@ var deer_taken := 0
 var thefts := 0
 var thieves_caught := 0
 var deterred_until := 0  ## The day until which thieves think twice. See discipline.gd.
+## The broken barrels left where thieves ate, each the cell and the day it is gone.
+var wrecks: Array[Vector3i] = []
 var barrels_cooked := 0
 var barrels_eaten_cold := 0
 var barrels_gone_bad := 0
@@ -213,6 +215,7 @@ func tick() -> void:
 			rested_on = day()
 		Standing.new_day(self)
 		Food.throw_out_bad(self)
+		Discipline.new_day(self)
 	if weather.raining:
 		last_rain = day()
 	Trading.update_neighbors(self)
@@ -456,6 +459,7 @@ func to_dict() -> Dictionary:
 		"barrels_caught": barrels_caught,
 		"deer_taken": deer_taken,
 		"thefts": thefts,
+		"wrecks": wrecks.map(func(wreck: Vector3i) -> Array: return [wreck.x, wreck.y, wreck.z]),
 		"deserted": deserted.duplicate(true),
 		"thieves_caught": thieves_caught,
 		"deterred_until": deterred_until,
@@ -535,6 +539,9 @@ func from_dict(data: Dictionary) -> void:
 	barrels_caught = int(data["barrels_caught"])
 	deer_taken = int(data["deer_taken"])
 	thefts = int(data["thefts"])
+	wrecks.clear()
+	for entry: Array in data["wrecks"]:
+		wrecks.append(Vector3i(int(entry[0]), int(entry[1]), int(entry[2])))
 	deserted.assign(data["deserted"].map(func(each: Dictionary) -> Dictionary: return _whole(each)))
 	thieves_caught = int(data["thieves_caught"])
 	deterred_until = int(data["deterred_until"])

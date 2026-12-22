@@ -6,6 +6,7 @@ extends Node3D
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Discipline := preload("res://scripts/sim/discipline.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
@@ -46,6 +47,10 @@ const BANDIT := Color(0.02, 0.02, 0.025)  ## Black, as a thief in a story.
 const VISITOR_SKIN := Color(0.40, 0.205, 0.110)
 const DEERSKIN := Color(0.42, 0.275, 0.150)
 const HAIR := Color(0.018, 0.014, 0.012)
+## Where a thief is held at a watch house, from its middle, and on which side: on the
+## bench with their feet in the stocks, or tied to the whipping post. See _watch_house().
+const STOCKS := Vector2(-0.05, 0.66)
+const POST := Vector2(0.62, 0.64)
 const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-0.62, 0.30), Vector2(0.35, 0.62)]  ## How visitors stand.
 ## What people do with their hands at each task, and what they hold.
 const WORK := {
@@ -218,6 +223,19 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	elif settler.is_working():
 		move = WORK[settler.task][0]
 		tool = WORK[settler.task][1]
+	elif Discipline.in_stocks(settler):
+		var house := sim.building_by_id(settler.to_id)
+		var at_post := settler.id % 2 == 1
+		var middle := Vector2(house.rect().position) + Vector2(house.rect().size - Vector2i.ONE) / 2.0
+		figure.root.position = _land.place(middle + (POST if at_post else STOCKS))
+		figure.root.rotation.y = 0.0  # Facing out from the house, as they are.
+		move = "post" if at_post else "stocks"
+	elif settler.task in [Settler.Task.NONE, Settler.Task.WANDER] and (settler.site == 0 or settler.refuses) and not sim.map.is_water(settler.cell()):
+		# The idle sit about, all but a few; those in despair sit with their heads in their hands.
+		if settler.refuses or settler.morale < B.DESERTS_BELOW:
+			move = "slump"
+		elif settler.id % 4 != 0:
+			move = "sit"
 	var site := sim.building_by_id(settler.site)
 	var job := site.job() if site != null else Defs.Job.NONE
 	if tool == "" and settler.tool in [B.Good.AXE, B.Good.MUSKET] and not is_loaded:  # They keep it by them.
@@ -611,6 +629,34 @@ func _make_moves() -> void:
 		"ArmR": [-0.55, -0.95, -0.95, -0.55], "ForeR": [-1.1, -1.95, -1.95, -1.1], "ArmL": [-0.55, -0.55, -0.55, -0.55],
 		"ForeL": [-1.25, -1.25, -1.25, -1.25], "Head": [0.15, 0.02, 0.02, 0.15], "Spine": [0.06, 0.06, 0.06, 0.06],
 	}, [0.0, 0.0, 0.0, 0.0])
+	# On the ground, knees up.
+	var sitting := {
+		"LegL": [-2.0, -2.0, -2.0], "LegR": [-1.85, -1.85, -1.85], "ShinL": [2.0, 2.0, 2.0], "ShinR": [1.95, 1.95, 1.95],
+	}
+	var sit := sitting.duplicate()
+	sit.merge({
+		"Spine": [0.22, 0.26, 0.22], "Head": [0.05, 0.12, 0.05], "ArmL": [-0.75, -0.75, -0.75], "ArmR": [-0.65, -0.65, -0.65],
+		"ForeL": [-0.55, -0.55, -0.55], "ForeR": [-0.70, -0.70, -0.70],
+	})
+	_add_move("sit", 5.0, sit, [-0.40, -0.40, -0.40])
+	var slump := sitting.duplicate()  # The head in the hands.
+	slump.merge({
+		"Spine": [0.62, 0.66, 0.62], "Head": [0.40, 0.45, 0.40], "ArmL": [-1.05, -1.05, -1.05], "ArmR": [-1.0, -1.0, -1.0],
+		"ForeL": [-1.75, -1.75, -1.75], "ForeR": [-1.8, -1.8, -1.8],
+	})
+	_add_move("slump", 6.0, slump, [-0.40, -0.40, -0.40])
+	# On the bench, the feet held in the stocks before them, the head hung.
+	_add_move("stocks", 6.0, {
+		"LegL": [-1.45, -1.45, -1.45], "LegR": [-1.45, -1.45, -1.45], "ShinL": [0.05, 0.05, 0.05], "ShinR": [0.05, 0.05, 0.05],
+		"Spine": [-0.06, -0.02, -0.06], "Head": [0.35, 0.45, 0.35], "ArmL": [-0.15, -0.15, -0.15], "ArmR": [-0.15, -0.15, -0.15],
+		"ForeL": [-0.5, -0.5, -0.5], "ForeR": [-0.5, -0.5, -0.5],
+	}, [-0.31, -0.31, -0.31])
+	# Arms round the post, flinching now and then.
+	_add_move("post", 2.4, {
+		"ArmL": [-2.35, -2.35, -2.45, -2.35], "ArmR": [-2.35, -2.35, -2.45, -2.35], "ForeL": [-0.35, -0.35, -0.2, -0.35],
+		"ForeR": [-0.35, -0.35, -0.2, -0.35], "Spine": [0.12, 0.12, -0.12, 0.12], "Head": [0.25, 0.25, -0.1, 0.25],
+		"LegL": [0.05, 0.05, -0.1, 0.05], "LegR": [-0.05, -0.05, 0.1, -0.05], "ShinL": [0.05, 0.05, 0.1, 0.05], "ShinR": [0.05, 0.05, 0.0, 0.05],
+	}, [0.0, 0.0, 0.02, 0.0], [0.0, 1.9, 2.05, 2.4])
 	_add_move("lie", 4.0, {"Hips": [-1.5, -1.5], "ArmL": [0.0, 0.0], "ArmR": [-0.6, -0.6], "ForeR": [-1.4, -1.4]}, [-0.42, -0.42])
 
 

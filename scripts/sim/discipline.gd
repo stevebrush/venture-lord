@@ -95,6 +95,8 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		settler.since_meal = 0
 		settler.last_meal = Settler.Meal.COLD
 		settler.clear_task()
+		sim.wrecks.append(Vector3i(settler.cell().x, settler.cell().y, sim.day() + B.WRECK_DAYS))
+		sim.revision += 1
 		return
 	if store == null or store.food() == 0:
 		settler.clear_task()
@@ -106,6 +108,7 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		sim.deterred_until = sim.day() + B.DETERRED_DAYS
 		sim.thieves_caught += 1
 		sim.tell({"kind": "caught", "name": settler.name, "store": store.title()})
+		_lead_to_stocks(sim, settler, guard)
 		return
 	store.add(Food.first_food(store), -1)
 	sim.thefts += 1
@@ -114,6 +117,47 @@ static func steal(sim: Colony, settler: Settler) -> void:
 	settler.load = 1
 	settler.bandit_until = sim.tick_count + B.BANDIT_TICKS
 	settler.path = sim.map.find_path(settler.cell(), _hideout(sim, settler, store))
+
+
+## The watch house takes the thief to its stocks, or its whipping post, to be seen there.
+static func _lead_to_stocks(sim: Colony, settler: Settler, house: Building) -> void:
+	# The stocks stand before it, on the side away from the lookout.
+	var front := Vector2(house.rect().position.x + 0.5, house.rect().end.y)
+	var beside := Colony.NOWHERE
+	for cell in sim.map.cells_beside(house.rect()):
+		if sim.map.is_walkable(cell) and sim.map.reachable(settler.cell(), cell):
+			if beside == Colony.NOWHERE or Vector2(cell).distance_to(front) < Vector2(beside).distance_to(front):
+				beside = cell
+	if beside == Colony.NOWHERE:
+		return
+	settler.task = Settler.Task.STOCKS
+	settler.to_id = house.id
+	settler.held_until = 0
+	settler.path = sim.map.find_path(settler.cell(), beside)
+
+
+static func sit_in_stocks(sim: Colony, settler: Settler) -> void:
+	if sim.building_by_id(settler.to_id) == null:
+		settler.held_until = 0
+		settler.clear_task()
+	elif settler.held_until == 0:
+		settler.held_until = sim.tick_count + B.STOCKS_TICKS
+	elif sim.tick_count >= settler.held_until:
+		settler.held_until = 0
+		settler.clear_task()
+
+
+## Whether someone is held in the stocks now, and not still on the way.
+static func in_stocks(settler: Settler) -> bool:
+	return settler.task == Settler.Task.STOCKS and settler.path.is_empty() and settler.held_until > 0
+
+
+## Clears away the broken barrels that have lain long enough.
+static func new_day(sim: Colony) -> void:
+	var before := sim.wrecks.size()
+	sim.wrecks.assign(sim.wrecks.filter(func(wreck: Vector3i) -> bool: return wreck.z > sim.day()))
+	if sim.wrecks.size() != before:
+		sim.revision += 1
 
 
 ## Somewhere a little way off from the store, out of the way.

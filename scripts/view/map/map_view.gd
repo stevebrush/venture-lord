@@ -7,6 +7,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
+const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -41,6 +42,7 @@ var land := LandView.new()
 var forest := ForestView.new()
 var buildings := BuildingsView.new()
 var people := PeopleView.new()
+var birds := BirdsView.new()  ## Vultures over the dead.
 var journeys := JourneysView.new()
 var sea := SeaView.new()
 var fog := FogView.new()
@@ -72,6 +74,7 @@ func setup(sim: Colony) -> void:
 	forest.setup(land)
 	buildings.setup(land, models, noise)
 	people.setup(land)
+	birds.setup(land)
 	people.settle_town(sim.map)
 	journeys.setup(sim.map, land, buildings, models.wood)
 	sea.setup(models.wood)
@@ -84,7 +87,7 @@ func setup(sim: Colony) -> void:
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.hide()
 	_light()
-	for part: Node in [land, forest, buildings, people, journeys, sea, _ghost, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, people, birds, journeys, sea, _ghost, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -114,6 +117,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		_mark_trees(sim, camp_id, is_choosing)
 		buildings.show_piles(sim)
 		buildings.show_dead(sim)
+		buildings.show_wrecks(sim)
 	if not eye.is_turning() and eye.toward().distance_to(_seen_side) > 0.1:
 		_seen_side = eye.toward()
 		_see_past_trees(sim)
@@ -122,6 +126,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
 	people.show_town = Sight.can_see(sim, sim.map.town)
 	people.show_state(sim, between, delta, speed)
+	birds.show_state(sim, delta, speed)
 	journeys.show_state(sim)
 	sea.show_state(sim)
 	var at_sea: Variant = Vector2(sea.ship.position.x, sea.ship.position.z) if sea.ship.visible else null

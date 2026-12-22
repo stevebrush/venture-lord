@@ -94,6 +94,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Hunting.hunt(sim, settler)
 		Settler.Task.STEAL:
 			Discipline.steal(sim, settler)
+		Settler.Task.STOCKS:
+			Discipline.sit_in_stocks(sim, settler)
 		Settler.Task.PATROL:
 			Discipline.patrol(sim, settler)
 		Settler.Task.DESERT:

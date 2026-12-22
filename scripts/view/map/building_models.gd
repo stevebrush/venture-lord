@@ -140,6 +140,27 @@ static func shroud_shape(maker: Maker, carried: bool) -> void:
 	maker.tube(rings, 8, LINEN, Basis(Vector3.BACK, -PI / 2.0), at)
 
 
+## A barrel broken open where a thief ate: its staves sprung, a hoop off, the lid
+## thrown aside.
+func broken_barrel() -> ArrayMesh:
+	var maker := Maker.new()
+	# What is left of it, on its side.
+	maker.tube([[-0.13, 0.10, 0.10], [0.0, 0.125, 0.125], [0.08, 0.12, 0.12]], 9, TIMBER * 1.15, Basis(Vector3.BACK, PI / 2.0), Vector3(0, 0.10, 0))
+	maker.tube([[-0.07, 0.115, 0.115], [-0.05, 0.13, 0.13]], 9, BAND, Basis(Vector3.BACK, PI / 2.0), Vector3(0, 0.10, 0))
+	maker.tube([[0.081, 0.105, 0.105], [0.083, 0.105, 0.105]], 9, Color(0.05, 0.035, 0.02), Basis(Vector3.BACK, PI / 2.0), Vector3(0, 0.10, 0))
+	# Staves scattered about.
+	for i in 6:
+		var angle := 0.4 + i * 0.93
+		var out := Vector3(cos(angle), 0, sin(angle)) * (0.24 + i % 3 * 0.07)
+		maker.box(out + Vector3(0.12, 0.012, 0), Vector3(0.30, 0.018, 0.045), TIMBER * (1.05 + i % 2 * 0.15), Basis(Vector3.UP, angle * 1.7))
+	# A hoop lying flat, and the lid.
+	maker.tube([[0.0, 0.13, 0.13], [0.012, 0.13, 0.13]], 12, BAND, Basis(), Vector3(-0.30, 0, 0.18))
+	maker.tube([[0.0, 0.10, 0.10], [0.02, 0.10, 0.10]], 10, CUT_WOOD * 0.8, Basis(), Vector3(0.05, 0, -0.30))
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, wood)
+	return mesh
+
+
 ## An axe, or a box of fish hooks, lying where someone left it.
 func dropped_tool(good: int) -> ArrayMesh:
 	var maker := Maker.new()
