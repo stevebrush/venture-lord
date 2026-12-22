@@ -302,7 +302,7 @@ func _drawback_text() -> String:
 	if _building.is_boggy_home():
 		return "This is marsh: whoever lives here will fall sick more often."
 	if _building.kind == Defs.WELL and not _building.sweet:
-		return "This water will go foul in the heat of July and August."
+		return "This water will go foul in the heat of July and August, though the shore's will be worse."
 	if not _building.is_field():
 		return ""
 	var spring := Calendar.day_text(B.PLANT_FROM)

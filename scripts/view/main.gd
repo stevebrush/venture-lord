@@ -787,7 +787,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		if _kind == Defs.WELL:
 			if Construction.plan_building(sim, _kind, _footprint(cell).position).sweet:
 				return "A green hollow: sweet water all the year round"
-			return "Ordinary ground: the water will go foul in high summer"
+			return "Ordinary ground: sweet most of the year, and foul in July and August, but still better than the shore"
 		if _kind == Defs.FISHING_STAGE:
 			var dock := Construction.plan_building(sim, _kind, _footprint(cell).position)
 			return "Here: %s" % Widgets.fish_state(Fishing.fish_left(sim, dock))
