@@ -93,6 +93,8 @@ static func can_stop_to_eat(settler: Settler) -> bool:
 		return false
 	if settler.task == Settler.Task.HUNT and not settler.is_starving():  # They finish the day's hunting first.
 		return false
+	if settler.task in [Settler.Task.DESERT, Settler.Task.STEAL]:
+		return false
 	return settler.task not in [Settler.Task.EAT, Settler.Task.HAUL]
 
 
@@ -112,6 +114,15 @@ static func go_to_eat(sim: Colony, settler: Settler) -> bool:
 	return Tasks.set_off(sim, settler)
 
 
+## What someone is given: the colony's rations, or starvation rations for anyone with
+## no work, or who won't do it, once the governor has said he who does not work shall
+## not eat.
+static func ration_for(sim: Colony, settler: Settler) -> B.Ration:
+	if sim.no_work_no_food and settler.site >= 0 and settler.sick == 0 and (settler.site == 0 or settler.refuses):
+		return B.Ration.STARVATION
+	return sim.ration
+
+
 ## Hunters and fishers live off what they catch: they eat at their camp or stage when
 ## there is something there, cooked over a fire, and only go home when there isn't.
 static func _own_catch(sim: Colony, settler: Settler) -> Building:
@@ -127,8 +138,8 @@ static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 	var promised: Dictionary[int, int] = {}
 	for other in sim.settlers:
 		if other.task == Settler.Task.EAT and other.meal == 0:
-			promised[other.to_id] = promised.get(other.to_id, 0) + other.portion(sim.ration)
-	var least := mini(settler.portion(sim.ration), B.MEAL)
+			promised[other.to_id] = promised.get(other.to_id, 0) + other.portion(ration_for(sim, other))
+	var least := mini(settler.portion(ration_for(sim, settler)), B.MEAL)
 	var best: Building = null
 	var best_gap := INF
 	for kitchen in sim.buildings:
@@ -205,7 +216,7 @@ static func seat(sim: Colony, settler: Settler, kitchen_id: int) -> Vector2i:
 static func eat(sim: Colony, settler: Settler) -> void:
 	if settler.meal == 0:
 		var kitchen := sim.building_by_id(settler.to_id)
-		var wanted := settler.portion(sim.ration)
+		var wanted := settler.portion(ration_for(sim, settler))
 		var is_cold := kitchen.job() != Defs.Job.COOK
 		var roasts := kitchen.job() in LIVE_OFF_THE_LAND
 		if is_cold:

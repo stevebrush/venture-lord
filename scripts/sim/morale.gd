@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
+const Food := preload("res://scripts/sim/food.gd")
 
 
 ## What a chapel nearby makes easier to bear.
@@ -31,6 +32,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 			add.call(B.Complaint.HUNGRY, B.COMPLAINTS[B.Complaint.HUNGRY])
 		Settler.Hunger.STARVING:
 			add.call(B.Complaint.STARVING, B.COMPLAINTS[B.Complaint.STARVING])
+	if Food.ration_for(sim, settler) != sim.ration:
+		add.call(B.Complaint.NO_WORK_NO_FOOD, B.COMPLAINTS[B.Complaint.NO_WORK_NO_FOOD])
 	match sim.ration:
 		B.Ration.SHORT:
 			add.call(B.Complaint.SHORT_RATIONS, B.COMPLAINTS[B.Complaint.SHORT_RATIONS])

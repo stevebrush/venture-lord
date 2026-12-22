@@ -11,7 +11,7 @@ const Orders := preload("res://scripts/sim/orders.gd")
 
 ## What is weighed. Each goes with a number, for the letter to quote.
 ## MEMORY is that what was praised last time is expected this time, and old faults fade.
-enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN }
+enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED }
 ## How the governor stands with them.
 enum Standing { RECALLED, WARNED, DOUBTED, TRUSTED, FAVORED }
 ## How a game can end. PLAYING until it has.
@@ -46,6 +46,8 @@ static func weigh(sim: Colony) -> Array[Array]:
 	add.call(Matter.NEIGHBORS, _for_neighbors(sim), sim.neighbors.regard)
 	var spirits := Morale.average_morale(sim)
 	add.call(Matter.SPIRITS, B.FOR_SPIRITS if spirits >= B.GOOD_SPIRITS else (B.AGAINST_SPIRITS if spirits < B.LOW_SPIRITS else 0), spirits)
+	var ran := sim.deserted.size() - int(sim.last_look.get("deserted", 0))
+	add.call(Matter.DESERTED, maxi(B.MOST_AGAINST_DESERTERS, ran * B.AGAINST_A_DESERTER), ran)
 	var corn := sim.corn_grown - int(sim.last_look["corn"])
 	add.call(Matter.CORN, mini(B.MOST_FOR_CORN, corn / B.CORN_FOR_ONE), corn)
 	return matters
@@ -93,7 +95,7 @@ static func judge(sim: Colony, is_last := false) -> void:
 	sim.evaluations.append({
 		"day": sim.day(), "before": before, "after": sim.reputation, "matters": matters, "last": is_last,
 	})
-	sim.last_look = {"dead": sim.dead.size(), "corn": sim.corn_grown}
+	sim.last_look = {"dead": sim.dead.size(), "corn": sim.corn_grown, "deserted": sim.deserted.size()}
 	if sim.ending != Ending.PLAYING:  # The term is over, and they only play on.
 		return
 	if standing_at(sim.reputation) == Standing.RECALLED:

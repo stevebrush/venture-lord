@@ -3,6 +3,7 @@ extends "res://tests/test_colony.gd"
 ## the other colony tests, but only runs its own.
 
 const Discipline := preload("res://scripts/sim/discipline.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -89,3 +90,47 @@ func test_discipline_the_watch() -> void:
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check(loaded.to_json() == sim.to_json(), "differs on loading")
+
+
+func test_discipline_desertion() -> void:
+	var sim := _colony()
+	var man := sim.settlers[3]
+	man.morale = 0
+	man.low_days = B.LOW_DAYS
+	check_eq(Discipline.desert_odds(sim, man), 0, "running off to neighbors nobody has met")
+	sim.neighbors.is_met = true
+	check_eq(Discipline.desert_odds(sim, man), B.DESERT_ODDS, "the odds")
+	var house := _watch(sim, sim.map.landing - Vector2i(6, 0))
+	check_eq(Discipline.desert_odds(sim, man), B.DESERT_ODDS * B.WATCH_KEEPS / 100, "the odds with a watch")
+	house.done = false
+	man.tool = B.Good.AXE
+	var regard := sim.neighbors.regard
+	var people := sim.settlers.size()
+	for day in 400:
+		man.low_days = B.LOW_DAYS
+		Discipline.update(sim, man)
+		if man.task == Settler.Task.DESERT:
+			break
+	check_eq(man.task, Settler.Task.DESERT, "nobody ran off in four hundred days")
+	_run(sim, 6)
+	check_eq(sim.settlers.size(), people - 1, "people left")
+	check(sim.deserted.size() == 1 and sim.deserted[0]["took"] == B.Good.AXE, "what was taken: %s" % [sim.deserted])
+	check_eq(sim.neighbors.regard, regard - B.DESERTER_TELLS, "what the neighbors think")
+	check(Standing.weigh(sim).any(func(each: Array) -> bool: return each[0] == Standing.Matter.DESERTED and each[1] == B.AGAINST_A_DESERTER), "London doesn't count it")
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "deserted"), "no word of it")
+
+
+func test_discipline_no_work_no_food() -> void:
+	var sim := _colony()
+	check(sim.apply_command({"type": "no_work_no_food", "on": true}) != "", "the rule with no watch house")
+	_watch(sim, sim.map.landing - Vector2i(6, 0))
+	check_eq(sim.apply_command({"type": "no_work_no_food", "on": true}), "", "the rule with one")
+	var idle: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.is_idle())[0]
+	var working := sim.settler_by_id(sim.workers_at(sim.buildings.back().id)[0])
+	check_eq(Food.ration_for(sim, idle), B.Ration.STARVATION, "what the idle get")
+	check_eq(Food.ration_for(sim, working), sim.ration, "what those at work get")
+	idle.demeanor = B.Demeanor.STEADY
+	check(Morale.complaints(sim, idle).has(B.Complaint.NO_WORK_NO_FOOD), "the idle don't mind")
+	working.refuses = true
+	check_eq(Food.ration_for(sim, working), B.Ration.STARVATION, "what those who won't work get")
+

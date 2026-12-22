@@ -57,6 +57,8 @@ static func update(sim: Colony, settler: Settler) -> void:
 			return
 	if not settler.path.is_empty():
 		settler.pos = sim.map.walk(settler.pos, settler.path)
+		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
+			Discipline.desert(sim, settler)
 		return
 	if not settler.is_working():
 		_act(sim, settler)
@@ -94,6 +96,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Discipline.steal(sim, settler)
 		Settler.Task.PATROL:
 			Discipline.patrol(sim, settler)
+		Settler.Task.DESERT:
+			Discipline.desert(sim, settler)
 		Settler.Task.EAT:
 			Food.eat(sim, settler)
 		Settler.Task.MARCH, Settler.Task.CAMP:

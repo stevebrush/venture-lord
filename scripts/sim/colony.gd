@@ -52,7 +52,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 30
+const SAVE_VERSION := 32
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -72,7 +72,8 @@ var reputation := B.REPUTATION  ## With London, out of 100. See standing.gd.
 ## Each judgment, in order: the "day", the reputation "before" and "after", whether it was
 ## the "last", and the "matters" that were weighed, as [Standing.Matter, change, number].
 var evaluations: Array[Dictionary] = []
-var last_look := {"dead": 0, "corn": 0}  ## What there had been when they last judged.
+var last_look := {"dead": 0, "corn": 0, "deserted": 0}  ## What there had been when they last judged.
+var deserted: Array[Dictionary] = []  ## {"name", "day", "took"}, of those who ran off.
 var ending := Standing.Ending.PLAYING
 var tick_count := 0
 var map := WorldMap.new()
@@ -107,6 +108,7 @@ var loads_burned := 0
 var ration := B.Ration.FULL
 var keeps_bad_food := true  ## Or it is thrown out every day.
 var keeps_sabbath := false  ## Nobody works on Sundays but the cooks. See worship.gd.
+var no_work_no_food := false  ## Those without work, or who won't, get starvation rations.
 var rested_on := -100  ## The last day the Sabbath was kept.
 var bodies: Array[Body] = []  ## The dead who lie unburied. See burial.gd.
 var next_body_id := 0
@@ -214,7 +216,7 @@ func tick() -> void:
 	Trading.update_neighbors(self)
 	Exploring.update_parties(self)
 	Supply.update_ship(self)
-	for settler in settlers:
+	for settler: Settler in settlers.duplicate():  # Someone may run off.
 		Tasks.update(self, settler)
 	Sight.update(self)
 	if needs_off:
@@ -354,6 +356,7 @@ func is_lost() -> bool:
 ##   {"type": "set_rations", "ration": B.Ration}
 ##   {"type": "keep_bad_food", "on": bool}  or have it thrown out every day
 ##   {"type": "keep_sabbath", "on": bool}  once there is a chapel
+##   {"type": "no_work_no_food", "on": bool}  once there is a watch house
 ##   {"type": "explore", "goal": Expedition.Goal, "party": int, "food": int}  which of
 ##       Expedition.PARTIES, and the barrels they take. To trade in the neighbors' town,
 ##       also "copper": int and "axes": int
@@ -393,6 +396,8 @@ func apply_command(command: Dictionary) -> String:
 			return ""
 		"keep_sabbath":
 			return Worship.keep_sabbath(self, command["on"])
+		"no_work_no_food":
+			return Discipline.rule_idle(self, command["on"])
 		"explore":
 			return Exploring.explore(
 				self, command["goal"], command["party"], command["food"], command.get("copper", 0), command.get("axes", 0)
@@ -449,6 +454,7 @@ func to_dict() -> Dictionary:
 		"barrels_caught": barrels_caught,
 		"deer_taken": deer_taken,
 		"thefts": thefts,
+		"deserted": deserted.duplicate(true),
 		"thieves_caught": thieves_caught,
 		"deterred_until": deterred_until,
 		"barrels_cooked": barrels_cooked,
@@ -457,6 +463,7 @@ func to_dict() -> Dictionary:
 		"barrels_spoiled": barrels_spoiled,
 		"keeps_bad_food": keeps_bad_food,
 		"keeps_sabbath": keeps_sabbath,
+		"no_work_no_food": no_work_no_food,
 		"rested_on": rested_on,
 		"bodies": bodies.map(func(body: Body) -> Dictionary: return body.to_dict()),
 		"next_body_id": next_body_id,
@@ -526,6 +533,7 @@ func from_dict(data: Dictionary) -> void:
 	barrels_caught = int(data["barrels_caught"])
 	deer_taken = int(data["deer_taken"])
 	thefts = int(data["thefts"])
+	deserted.assign(data["deserted"].map(func(each: Dictionary) -> Dictionary: return _whole(each)))
 	thieves_caught = int(data["thieves_caught"])
 	deterred_until = int(data["deterred_until"])
 	barrels_cooked = int(data["barrels_cooked"])
@@ -534,6 +542,7 @@ func from_dict(data: Dictionary) -> void:
 	barrels_spoiled = int(data["barrels_spoiled"])
 	keeps_bad_food = data["keeps_bad_food"]
 	keeps_sabbath = data["keeps_sabbath"]
+	no_work_no_food = data["no_work_no_food"]
 	rested_on = data["rested_on"]
 	bodies.clear()
 	for each: Dictionary in data["bodies"]:

@@ -123,6 +123,7 @@ func _ready() -> void:
 	_hud.rations_set.connect(func(ration: B.Ration) -> void: command({"type": "set_rations", "ration": ration}))
 	_hud.bad_food_ruled.connect(func(keep: bool) -> void: command({"type": "keep_bad_food", "on": keep}))
 	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
+	_hud.idle_ruled.connect(func(on: bool) -> void: command({"type": "no_work_no_food", "on": on}))
 	_hud.people_toggled.connect(toggle_people)
 	_hud.people.closed.connect(toggle_people)
 	_hud.people.person_chosen.connect(_find_person)

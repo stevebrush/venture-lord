@@ -10,6 +10,7 @@ signal building_opened(id: int)
 signal rations_set(ration: B.Ration)
 signal bad_food_ruled(keep: bool)
 signal sabbath_ruled(keep: bool)
+signal idle_ruled(on: bool)
 signal desk_toggled
 signal menu_opened
 signal people_toggled
@@ -127,6 +128,7 @@ func _ready() -> void:
 	desk.rations_set.connect(func(ration: B.Ration) -> void: rations_set.emit(ration))
 	desk.bad_food_ruled.connect(func(keep: bool) -> void: bad_food_ruled.emit(keep))
 	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
+	desk.idle_ruled.connect(func(on: bool) -> void: idle_ruled.emit(on))
 	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)
@@ -252,6 +254,10 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "caught":
 			lines.append("The watch caught %s stealing from the %s, and he has been whipped." % [item["name"], item["store"].to_lower()])
+		elif item["kind"] == "deserted":
+			var took: String = {B.Good.AXE: ", taking an axe", B.Good.MUSKET: ", taking a musket", B.Good.HOOKS: ", taking fish hooks"}.get(item["took"], "")
+			lines.append("%s has run off to the %s%s. They will hear how things are with us." % [item["name"], item["to"], took])
+			bad = true
 		elif item["kind"] == "fished_out":
 			lines.append("The fish at the %s are gone, and its people are idle. They will come back in time." % item["name"].to_lower())
 			bad = true

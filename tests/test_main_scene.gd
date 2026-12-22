@@ -768,7 +768,7 @@ func test_rations_and_the_people_window() -> void:
 	await _frames(2)
 	var desk := _main._hud.desk
 	await _click(_button("Desk"))
-	await _click(_button("Rules"))
+	await _click(_button("Food"))
 	await _frames(2)
 	check(desk._meals.text.contains("no cook fire"), "it says '%s'" % desk._meals.text)
 	check(desk.bad_food[true].button_pressed, "bad food isn't kept to begin with")
@@ -1047,7 +1047,7 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _click(_button("Desk"))
 	await _frames(2)
 	check_eq(ticked.call(), [], "orders met on the first day")
-	for tab: String in ["Orders", "Rules", "Advice"]:
+	for tab: String in ["Orders", "Food", "Rules", "Advice"]:
 		await _click(_button(tab))
 		await _frames(2)
 		check(screen.encloses(desk.get_global_rect()), "%s runs off the screen" % tab)

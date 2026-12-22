@@ -450,6 +450,7 @@ const COMPLAINTS := {
 	B.Complaint.NO_SABBATH: "We work even on the Sabbath",
 	B.Complaint.UNBURIED: "The dead lie unburied",
 	B.Complaint.WHIPPED: "I was whipped",
+	B.Complaint.NO_WORK_NO_FOOD: "No work, so no food",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",

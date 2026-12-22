@@ -5,8 +5,9 @@ extends "res://scripts/view/float_window.gd"
 signal rations_set(ration: B.Ration)
 signal bad_food_ruled(keep: bool)  ## Whether to keep what has gone bad.
 signal sabbath_ruled(keep: bool)
+signal idle_ruled(on: bool)
 
-enum Tab { ORDERS, STANDING, RULES, ADVICE }
+enum Tab { ORDERS, STANDING, FOOD, RULES, ADVICE }
 
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -20,8 +21,9 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
+const Discipline := preload("res://scripts/sim/discipline.gd")
 
-const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
+const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.FOOD: "Food", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
 const HEIGHT := 372.0
 const FIRST_LETTER := "To the governor, from the Council in London. We have sent you out with a hundred men and what provisions could be got. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and above all see to these things:"
@@ -35,6 +37,10 @@ const SABBATH := {
 	true: ["Keep it", "Nobody works on Sundays but the cooks, and the fishers and hunters out at their posts. Everyone else goes to the chapel, and works the harder for it in the week after."],
 	false: ["Work", "A seventh more work gets done. With a chapel standing, people grumble on Sundays."],
 }
+const IDLE := {
+	true: ["Starve them", "Those with no work, or who won't do it, get starvation rations. Food goes further, and they hate it."],
+	false: ["Feed all", "Everyone eats alike, working or not."],
+}
 const BAD_FOOD := {
 	true: ["Keep it", "Something to eat when little else is left. It makes people ill, less so if it is cooked, and soon turns the barrels beside it."],
 	false: ["Throw it out", "It is gone by the end of the day, before it can turn the rest."],
@@ -44,6 +50,8 @@ var rations: Dictionary[int, Button] = {}
 var bad_food: Dictionary[bool, Button] = {}
 var sabbath: Dictionary[bool, Button] = {}
 var _sabbath_note: Label
+var idle: Dictionary[bool, Button] = {}
+var _idle_note: Label
 
 var _tab := Tab.ORDERS
 var _tabs: Dictionary[int, Button] = {}
@@ -73,6 +81,7 @@ func _init() -> void:
 		_pages[tab] = page
 	_write_letter(_pages[Tab.ORDERS])
 	_write_standing(_pages[Tab.STANDING])
+	_write_food(_pages[Tab.FOOD])
 	_write_rules(_pages[Tab.RULES])
 	for i in Advice.MOST:
 		_advice.append(Widgets.paragraph(WIDTH))
@@ -91,17 +100,23 @@ func refresh(sim: Colony) -> void:
 			_show_orders(sim)
 		Tab.STANDING:
 			_show_standing(sim)
-		Tab.RULES:
+		Tab.FOOD:
 			for ration in rations:
 				rations[ration].set_pressed_no_signal(ration == sim.ration)
 			_meals.text = _meals_text(sim)
 			for keep in bad_food:
 				bad_food[keep].set_pressed_no_signal(keep == sim.keeps_bad_food)
+		Tab.RULES:
 			var has_chapel := not Worship.chapels(sim).is_empty()
 			for keep in sabbath:
 				sabbath[keep].set_pressed_no_signal(keep == sim.keeps_sabbath)
 				sabbath[keep].disabled = not has_chapel
 			_sabbath_note.visible = not has_chapel
+			var has_watch := Discipline.has_watch(sim)
+			for on in idle:
+				idle[on].set_pressed_no_signal(on == sim.no_work_no_food)
+				idle[on].disabled = not has_watch
+			_idle_note.visible = not has_watch
 		Tab.ADVICE:
 			var said := Advice.for_colony(sim)
 			for i in _advice.size():
@@ -193,7 +208,7 @@ func _show_standing(sim: Colony) -> void:
 		_term.text = "Your term is over. They still write with each ship."
 
 
-func _write_rules(page: VBoxContainer) -> void:
+func _write_food(page: VBoxContainer) -> void:
 	page.add_child(Widgets.section("Rations"))
 	for ration: int in RATIONS:
 		rations[ration] = _add_rule(page, RATIONS[ration], func() -> void: rations_set.emit(ration as B.Ration))
@@ -203,12 +218,21 @@ func _write_rules(page: VBoxContainer) -> void:
 	page.add_child(Widgets.section("Food that has gone bad"))
 	for keep: bool in BAD_FOOD:
 		bad_food[keep] = _add_rule(page, BAD_FOOD[keep], func() -> void: bad_food_ruled.emit(keep))
+
+
+func _write_rules(page: VBoxContainer) -> void:
 	page.add_child(Widgets.section("The Sabbath"))
 	_sabbath_note = _line("Once there is a chapel.")
 	Widgets.tint(_sabbath_note, Widgets.INK_FADED)
 	page.add_child(_sabbath_note)
 	for keep: bool in SABBATH:
 		sabbath[keep] = _add_rule(page, SABBATH[keep], func() -> void: sabbath_ruled.emit(keep))
+	page.add_child(Widgets.section("He who does not work shall not eat"))
+	_idle_note = _line("Once there is a watch house to see it kept.")
+	Widgets.tint(_idle_note, Widgets.INK_FADED)
+	page.add_child(_idle_note)
+	for on: bool in IDLE:
+		idle[on] = _add_rule(page, IDLE[on], func() -> void: idle_ruled.emit(on))
 
 
 ## A button with what it means beside it.

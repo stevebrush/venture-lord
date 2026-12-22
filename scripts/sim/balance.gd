@@ -151,14 +151,14 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
 	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
-	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30,
+	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -239,6 +239,20 @@ const BANDIT_TICKS := TICKS_PER_DAY / 2  ## Dressed as a bandit, after taking a 
 const HIDEOUT := 7.0  ## Tiles from the store, where they eat it.
 const WATCH_REACH := 18.0  ## Tiles from a watch house to the stores it guards.
 const PATROL_STINT := TICKS_PER_DAY / 4  ## Standing by a store on the rounds.
+
+## Desertion. Someone whose morale has been below DESERTS_BELOW for LOW_DAYS days in a row,
+## once the neighbors are known, may run off to them: each day DESERT_ODDS chances in
+## 10,000, SABBATH_STEADIES percent of that with the Sabbath kept, and WATCH_KEEPS percent
+## with a watch on duty. They take whatever tool they have, and the neighbors think the
+## less of a colony men run from. London counts each against the governor.
+const DESERTS_BELOW := 20
+const LOW_DAYS := 5
+const DESERT_ODDS := 400
+const WATCH_KEEPS := 50
+const DESERTER_TELLS := 3  ## Regard the neighbors lose for each.
+const GONE_AT := 25.0  ## Tiles from the landing place where a deserter is lost to sight.
+const AGAINST_A_DESERTER := -2
+const MOST_AGAINST_DESERTERS := -14
 const MEAL_ENJOYED := 3 * TICKS_PER_DAY
 const ROOF_IS_NEW := 15  ## Days.
 

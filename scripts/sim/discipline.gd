@@ -1,5 +1,5 @@
 extends RefCounted
-## Theft, and the watch house that keeps it down.
+## Theft, desertion, and the watch house that keeps them down.
 ##
 ## Someone hungry and unhappy enough may steal a barrel of food: from the landing place
 ## sooner than a storehouse, and sooner from a store nobody guards. They go and take it,
@@ -14,6 +14,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
@@ -62,8 +63,11 @@ static func _store_to_rob(sim: Colony, settler: Settler) -> Building:
 	return best
 
 
-## Once a day for each person: whether they set out to steal.
+## Once a day for each person: whether they set out to steal, or run off.
 static func update(sim: Colony, settler: Settler) -> void:
+	settler.low_days = settler.low_days + 1 if settler.morale < B.DESERTS_BELOW else 0
+	if _may_desert(sim, settler):
+		return
 	var odds := theft_odds(sim, settler)
 	if odds == 0 or settler.carrying != B.Good.NONE:
 		return
@@ -145,3 +149,55 @@ static func patrol(sim: Colony, settler: Settler) -> void:
 	settler.load += 1
 	if settler.load >= B.PATROL_STINT:
 		settler.clear_task()
+
+
+## The chance, in 10,000, that someone runs off today.
+static func desert_odds(sim: Colony, settler: Settler) -> int:
+	if settler.site < 0 or settler.low_days < B.LOW_DAYS or not sim.neighbors.is_met or settler.skill == B.Skill.CHAPLAIN:
+		return 0
+	var odds := B.DESERT_ODDS
+	if sim.keeps_sabbath and not Worship.chapels(sim).is_empty():
+		odds = odds * B.SABBATH_STEADIES / 100
+	if sim.buildings.any(func(house: Building) -> bool: return house.kind == Defs.WATCH_HOUSE and house.done and not sim.workers_at(house.id).is_empty()):
+		odds = odds * B.WATCH_KEEPS / 100
+	return odds
+
+
+static func _may_desert(sim: Colony, settler: Settler) -> bool:
+	if settler.task == Settler.Task.DESERT:
+		return true
+	var odds := desert_odds(sim, settler)
+	if odds == 0 or sim.rng.randi_range(1, 10000) > odds:
+		return false
+	var to := sim.map.town
+	if not sim.map.reachable(settler.cell(), to):
+		return false
+	Tasks.give_up(sim, settler)
+	settler.site = 0
+	settler.task = Settler.Task.DESERT
+	settler.path = sim.map.find_path(settler.cell(), to)
+	return true
+
+
+## On the way: once out of sight of the colony, they are gone, with whatever they took.
+static func desert(sim: Colony, settler: Settler) -> void:
+	if WorldMap.distance(settler.cell(), sim.map.landing) < B.GONE_AT and not settler.path.is_empty():
+		return
+	sim.settlers.erase(settler)
+	sim.deserted.append({"name": settler.name, "day": sim.day(), "took": settler.tool})
+	sim.neighbors.regard = maxi(0, sim.neighbors.regard - B.DESERTER_TELLS)
+	sim.tell({"kind": "deserted", "name": settler.name, "took": settler.tool, "to": sim.neighbors.people()["name"]})
+	sim.revision += 1
+
+
+static func has_watch(sim: Colony) -> bool:
+	return sim.buildings.any(func(house: Building) -> bool: return house.kind == Defs.WATCH_HOUSE and house.done)
+
+
+## John Smith's rule, which needs a watch to see it kept.
+static func rule_idle(sim: Colony, on: bool) -> String:
+	if on and not has_watch(sim):
+		return "Build a watch house first, to see it kept."
+	sim.no_work_no_food = on
+	return ""
+
