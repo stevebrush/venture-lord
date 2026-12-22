@@ -192,3 +192,23 @@ func test_places_have_room_to_begin() -> void:
 			for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(20)):
 				spots += int(Construction.placement_problem(sim, Defs.STOREHOUSE, cell) == "")
 			check(spots >= 90, "%s, map %d: only %d places for a storehouse" % [sea, seed_value, spots])
+
+
+## A run of Survival is the same for the same seed, and starts with what it says.
+func test_places_survival() -> void:
+	var first: Place = Place.survival(42)
+	var again: Place = Place.survival(42)
+	check(first.sea == again.sea and first.qualities == again.qualities and first.food == again.food, "the same seed gave another run")
+	var kinds := {}
+	for seed_value in 60:
+		var run: Place = Place.survival(seed_value)
+		kinds[str(run.sea)] = true
+		for quality in run.qualities:
+			kinds[quality] = true
+		if run.settlers != B.START_SETTLERS and run.food != B.START_FOOD:
+			var sim := Colony.new()
+			sim.setup(seed_value, run)
+			check_eq(sim.settlers.size(), run.settlers, "settlers")
+			check_eq(sim.total_food(), run.food, "food")
+	check(kinds.size() >= 12, "only %d kinds of run in sixty: %s" % [kinds.size(), kinds.keys()])
+

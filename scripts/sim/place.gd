@@ -32,6 +32,16 @@ var is_deep_ashore := false  ## Whether ships can lie right at the landing place
 var land: Script = null
 var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
 var chaplain := ""  ## His name, if it is known.
+## What the colony starts with.
+var settlers := B.START_SETTLERS
+var food := B.START_FOOD
+var axes := B.START_AXES
+var hooks := B.START_HOOKS
+var muskets := B.START_MUSKETS
+var copper := B.START_COPPER
+## For a run of Survival: how it differs from the usual, such as "lean" or "many", for the
+## start screen to put into words. See survival().
+var qualities: Array[String] = []
 
 
 ## A place with the sea on these sides, such as "south,west". Leaves out any word it
@@ -44,6 +54,39 @@ static func by_the_sea(words: String) -> RefCounted:
 			found.append(NAMES[word])
 	if not found.is_empty():
 		place.sea = found
+	return place
+
+
+## A random run of Survival, the same for the same seed: the lie of the land, and more
+## or less of what the colony starts with.
+static func survival(seed_value: int) -> RefCounted:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value
+	var seas: Array = [["east"], ["south"], ["west"], ["north"], ["east", "south"], ["north", "west"], ["south", "west", "north"]]
+	var place := by_the_sea(",".join(seas[dice.randi_range(0, seas.size() - 1)]))
+	place.map_seed = seed_value & 0x7fffffff
+	place.has_river = dice.randi_range(1, 100) <= 80
+	if not place.has_river:
+		place.qualities.append("no river")
+	# Each is usual more often than not, and otherwise more or less.
+	for what: String in ["settlers", "food", "tools", "copper"]:
+		var roll := dice.randi_range(1, 100)
+		var more := roll > 80
+		if roll > 20 and not more:
+			continue
+		var scale := 130 if more else 70
+		match what:
+			"settlers":
+				place.settlers = B.START_SETTLERS * (120 if more else 80) / 100
+			"food":
+				place.food = B.START_FOOD * scale / 100
+			"tools":
+				place.axes = B.START_AXES * scale / 100
+				place.hooks = B.START_HOOKS * scale / 100
+				place.muskets = B.START_MUSKETS * scale / 100
+			"copper":
+				place.copper = B.START_COPPER * scale / 100
+		place.qualities.append(("more " if more else "less ") + what)
 	return place
 
 

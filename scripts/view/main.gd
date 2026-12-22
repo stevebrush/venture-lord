@@ -48,6 +48,8 @@ const TERRAIN_NAMES := {
 var sim := Colony.new()
 ## Which map to play. Set before adding to the tree; -1 picks one.
 var map_seed := -1
+var place: Place = null  ## Given by the start screen, or else from the command line.
+var game_seed := -1  ## The same.
 ## A saved game to go on with, from Saves.read(). Set before adding to the tree.
 var saved := {}
 
@@ -114,6 +116,7 @@ func _ready() -> void:
 	_hud.menu.load_chosen.connect(_load_game)
 	_hud.menu.restart_chosen.connect(_start_over)
 	_hud.menu.quit_chosen.connect(func() -> void: get_tree().quit())
+	_hud.menu.title_chosen.connect(_to_title)
 	_hud.window.build_pressed.connect(_build_plan)
 	_hud.window.closed.connect(close_window)
 	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
@@ -506,11 +509,22 @@ func _start_over(game := {}) -> void:
 	var was_current := tree.current_scene == self
 	var next := (load(scene_file_path) as PackedScene).instantiate()
 	next.saved = game
+	next.place = place  # The same sort of game again, with other people and weather.
 	var parent := get_parent()
 	parent.remove_child.call_deferred(self)
 	parent.add_child.call_deferred(next)
 	if was_current:
 		tree.set_deferred("current_scene", next)
+	queue_free()
+
+
+## Back to the start screen.
+func _to_title() -> void:
+	var tree := get_tree()
+	var title: Node = load("res://scenes/start.tscn").instantiate()
+	tree.root.add_child.call_deferred(title)
+	tree.set_deferred("current_scene", title)
+	get_parent().remove_child.call_deferred(self)
 	queue_free()
 
 
@@ -812,6 +826,8 @@ func _span(a: Vector2i, b: Vector2i) -> Rect2i:
 ## Jamestown, unless other land has been asked for: with "--sea" to say where the sea is, or
 ## with a seed for the map.
 func _chosen_place() -> Place:
+	if place != null:
+		return place
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--sea="):
 			return Place.by_the_sea(argument.trim_prefix("--sea="))
@@ -822,6 +838,8 @@ func _chosen_place() -> Place:
 
 
 func _chosen_seed() -> int:
+	if game_seed >= 0:
+		return game_seed
 	if map_seed >= 0:
 		return map_seed
 	for argument in OS.get_cmdline_user_args():

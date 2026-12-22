@@ -153,16 +153,17 @@ func setup(seed_value: int, place := Place.new()) -> void:
 
 	var landing := Construction.add_building(self, Defs.LANDING, map.landing)
 	landing.done = true
-	landing.add(B.Good.FOOD, B.START_FOOD)
+	landing.add(B.Good.FOOD, place.food)
 	landing.add(B.Good.TIMBER, B.START_LUMBER)
-	landing.add(B.Good.AXE, B.START_AXES)
-	landing.add(B.Good.HOOKS, B.START_HOOKS)
-	landing.add(B.Good.MUSKET, B.START_MUSKETS)
+	landing.add(B.Good.AXE, place.axes)
+	landing.add(B.Good.HOOKS, place.hooks)
+	landing.add(B.Good.MUSKET, place.muskets)
+	copper = place.copper
 	map.block(landing.rect())
 
 	var spots := Tasks.cells_around(self, landing.rect(), 45)
-	var names := Names.pick(rng, B.START_SETTLERS)
-	for i in B.START_SETTLERS:
+	var names := Names.pick(rng, place.settlers)
+	for i in place.settlers:
 		var settler := Settler.new()
 		settler.id = i
 		settler.name = names[i]
