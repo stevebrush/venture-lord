@@ -123,6 +123,19 @@ func test_explore_finds_fish() -> void:
 	check(found >= 7, "fishing spots found on 5 maps: %d" % found)
 
 
+## Even a short way along either shore there is something to find.
+func test_explore_fish_close_by() -> void:
+	var found := 0
+	for seed_value in 8:
+		var map := _fresh(seed_value).map
+		for is_left: bool in [false, true]:
+			found += map.fish.keys().filter(func(spot: Vector2i) -> bool:
+				var gap := WorldMap.distance(spot, map.landing)
+				return gap > B.NEAR_SHORE and gap < B.NEAR_SHORE * 2 and map.is_left(spot) == is_left and not map.river.has(spot)
+			).size()
+	check(found >= 24, "only %d spots just past those they know, in 16 walks" % found)
+
+
 func test_explore_hidden_fish_cannot_be_used() -> void:
 	var sim := _fresh()
 	_explore(sim, Goal.RIGHT)

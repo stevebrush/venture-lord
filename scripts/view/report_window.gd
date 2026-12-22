@@ -5,6 +5,7 @@ extends "res://scripts/view/modal.gd"
 signal read
 
 const Colony := preload("res://scripts/sim/colony.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 
 const WIDTH := 440.0
@@ -40,7 +41,7 @@ func _init() -> void:
 func open(sim: Colony, report: Dictionary) -> void:
 	_title.text = "The explorers are back" if report["back"] > 0 else "Nobody has come back"
 	_text.text = what_happened(sim, report)
-	_remark.text = _remark_on(report["goal"], report)
+	_remark.text = _remark_on(sim, report["goal"], report)
 	_remark.visible = _remark.text != ""
 	_next.text = "The country they saw is on your map."
 	if report["goal"] == Expedition.Goal.TOWN and report["end"]:
@@ -87,6 +88,8 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 		said.append("They have been to the smoke, and met the %s." % people["name"])
 	elif goal == Expedition.Goal.TOWN:
 		said.append("They never reached the smoke.")
+	elif Exploring.is_upstream(sim, goal) and report["end"]:
+		said.append("They followed the %s up to where the %s comes into it. It goes on, as broad as ever, and nobody has seen another sea." % [sim.map.water, sim.map.river_name])
 	elif Expedition.is_shore(goal) and report["end"]:
 		said.append("They followed the shore as far as it goes.")
 	elif goal == Expedition.Goal.RIVER:
@@ -101,7 +104,7 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 
 
 ## What the governor might have done better, from someone who would know.
-func _remark_on(goal: Expedition.Goal, report: Dictionary) -> String:
+func _remark_on(sim: Colony, goal: Expedition.Goal, report: Dictionary) -> String:
 	var lost: int = report["lost"].size()
 	if report["back"] == 0:
 		return "Captain Hale: “I'd not send so few again, sir.”"
@@ -126,6 +129,8 @@ func _remark_on(goal: Expedition.Goal, report: Dictionary) -> String:
 			return "Ned Pascoe: “An army marches on its stomach, they say, and so does a shore party. Send them with more, and they'll find the rest.”"
 		return "Captain Hale: “They wanted more food, sir. Another few days would have done it.”" if goal == Expedition.Goal.TOWN else ""
 	if Expedition.is_shore(goal):
+		if Exploring.is_upstream(sim, goal):
+			return "Ned Pascoe: “You can tell London their river is discovered, sir, or as much of it as a man can walk.”"
 		return "Ned Pascoe: “That's the whole of it, sir. There's nothing past there worth the walk.”"
 	return ""
 

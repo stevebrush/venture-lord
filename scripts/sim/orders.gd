@@ -32,7 +32,7 @@ static func current(sim: Colony) -> Array[Order]:
 	var list: Array[Order] = []
 	list.assign(LISTS[mini(sim.ship.landings.size(), LISTS.size() - 1)])
 	var river := list.find(Order.RIVER)
-	if river >= 0 and sim.map.course.is_empty():  # There is none to discover, so the country instead.
+	if river >= 0 and sim.map.course.is_empty() and sim.map.upstream == Vector2i.ZERO:  # There is none to discover, so the country instead.
 		list[river] = Order.COUNTRY
 	return list
 
@@ -64,7 +64,7 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.WATCH:
 			return Vector2i(_count(sim, Defs.WATCH_HOUSE), 1)
 		Order.RIVER:
-			return Vector2i(int(Exploring.has_explored(sim, Expedition.Goal.RIVER)), 1)
+			return Vector2i(int(Exploring.has_explored(sim, Exploring.river_goal(sim))), 1)
 		Order.FREIGHT:  # Lumber to spare, for the ship to take home.
 			return Vector2i(maxi(0, Construction.lumber_to_spare(sim)), B.ORDER_FREIGHT)
 		Order.SABBATH:  # A church built, and the Sabbath kept.

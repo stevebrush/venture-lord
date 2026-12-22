@@ -76,8 +76,11 @@ static func goal_title(sim: Colony, where: Expedition.Goal) -> String:
 	if where == Expedition.Goal.INLAND:
 		return "Overland, into the country"
 	if where == Expedition.Goal.RIVER:
-		return "Up the river"
-	return "Along the coast, %s" % COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
+		return "Up the %s" % (map.river_name if map.river_name != "" else "river")
+	var way: String = COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
+	if map.water != "":
+		return "%s the %s, %s" % ["Up" if Exploring.is_upstream(sim, where) else "Down", map.water, way]
+	return "Along the coast, %s" % way
 
 
 ## What is going on at a building, in a few words, or "" if nothing is. Says if it
@@ -87,14 +90,21 @@ static func doing(sim: Colony, site: Building) -> String:
 	var short := Crews.people_short(sim, site)
 	if now == "" or short == 0 or sim.workers_at(site.id).is_empty():
 		return now
-	return "%s, %s short" % [now, people(short)]
+	var sick := Crews.sick_from(sim, site)
+	return "%s, %s short%s" % [now, people(short), ", with %d sick" % sick if sick > 0 else ""]
 
 
 static func _doing(sim: Colony, site: Building) -> String:
 	if Woodcutting.needs_trees(sim, site):
 		return "needs trees to cut"
+	if site.done and site.spent:
+		if site.job() == Defs.Job.HUNT:
+			return "no deer left, and resting until they come back"
+		return "fished out, and resting until there are more"
 	var stage := Crews.stage(sim, site)
 	if stage == Colony.Stage.DONE:
+		if site.job() == Defs.Job.MOVE and not site.emptying and Hauling.needs_a_storehouse(sim):
+			return "food in the open, and no storehouse with room for it"
 		if site.choosing_seed:
 			return "harvested, with its seed for you to decide"
 		if site.is_field():
@@ -228,6 +238,8 @@ const SAILOR := "Ned Pascoe, ship's master"
 ## What someone who knows about such things makes of it. They hint at what it wants. The
 ## smoke can be seen, so they can say how far off it is: `way` is that in days.
 static func advice(sim: Colony, goal: Expedition.Goal, way: float, people: Array[int]) -> String:
+	if Exploring.is_upstream(sim, goal):
+		return says(SAILOR, "That's the river London means, sir. It's broad enough to be the way to the other sea, and it may be. I make it %s or so to walk up to the next great water that comes into it, and %s would feed that many there and back. Tell them to look for fish as they go." % [days(maxi(1, roundi(way))), barrels(Exploring.food_for(sim, people, way * 1.1 + 0.3))])
 	if Expedition.is_shore(goal):
 		var food := barrels(Exploring.food_for(sim, people, B.USUAL_DAYS_OUT))
 		if Exploring.has_been(sim, goal):

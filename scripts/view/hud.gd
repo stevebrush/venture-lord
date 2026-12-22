@@ -48,6 +48,7 @@ const Health := preload("res://scripts/sim/health.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 
 const SPEEDS := {0: "Pause", 1: "1×", 3: "3×", 8: "8×"}
+const SPEED_KEYS := {0: "Stop the clock, or start it again (~ or Space)", 1: "Normal speed (1)", 3: "Faster (2)", 8: "Fastest (3)"}
 const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
 	Tool.BUILD: "Click where it should go. Right-click to stop.",
@@ -142,7 +143,7 @@ func _ready() -> void:
 		dev.position = DEV_POSITION
 		root.add_child(dev)
 		_dev_button = Widgets.button("Dev", true)
-		_dev_button.tooltip_text = "Testing controls (`)"
+		_dev_button.tooltip_text = "Testing controls (\\)"
 		_dev_button.pressed.connect(toggle_dev)
 		_tools.add_child(_dev_button)
 	_make_news(root)
@@ -435,6 +436,7 @@ func _make_top_bar(root: Control) -> void:
 		var button := Widgets.button(SPEEDS[speed], true)
 		button.pressed.connect(func() -> void: speed_chosen.emit(speed))
 		row.add_child(button)
+		button.tooltip_text = SPEED_KEYS[speed]
 		_speed_buttons[speed] = button
 	row.add_child(VSeparator.new())
 	_build_button = _add_tool("Build", func() -> void: build_toggled.emit())

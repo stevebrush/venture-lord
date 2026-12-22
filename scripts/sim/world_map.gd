@@ -60,6 +60,12 @@ var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
 var known_fish: Dictionary[Vector2i, bool] = {}  ## Those explorers have found.
 var deer: Dictionary[Vector2i, int] = {}  ## In each square of the map. See hunting.gd.
 
+## Names, for the water off the shore if it is a great river, and the river that runs into
+## it, or "". See Place.
+var water := ""
+var upstream := Vector2i.ZERO
+var river_name := ""
+
 var _astar := AStarGrid2D.new()
 var _slopes := PackedByteArray()  ## See slope_at().
 var _open := PackedByteArray()  ## 1 for each cell that can be walked on.
@@ -73,6 +79,9 @@ func generate(rng: RandomNumberGenerator, place := Place.new()) -> void:
 		dice = RandomNumberGenerator.new()
 		dice.seed = place.map_seed
 	MapMaker.new().make(self, dice, place)
+	water = place.water
+	upstream = place.upstream
+	river_name = place.river_name
 	explored.resize(SIZE * SIZE)
 	explored.fill(0)
 	explored_count = 0
@@ -388,6 +397,9 @@ func to_dict() -> Dictionary:
 		"river": _number_list(_as_numbers(river)),
 		"course": course.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y]),
 		"creek": _cell_list(creek.keys()),
+		"water": water,
+		"upstream": [upstream.x, upstream.y],
+		"river_name": river_name,
 		"fields": _as_pairs(fields),
 		"springs": _as_pairs(springs),
 		"told": _cell_list(told.keys()),
@@ -422,6 +434,9 @@ func from_dict(data: Dictionary) -> void:
 	for entry: Array in data["course"]:
 		course.append(Vector2i(int(entry[0]), int(entry[1])))
 	_read_cells(data["creek"], creek)
+	water = data["water"]
+	upstream = Vector2i(int(data["upstream"][0]), int(data["upstream"][1]))
+	river_name = data["river_name"]
 	_read_pairs(data["fields"], fields)
 	_read_pairs(data["springs"], springs)
 	_read_cells(data["told"], told)

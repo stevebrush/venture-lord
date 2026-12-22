@@ -49,7 +49,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 	var sim := _main.sim
 	var panel := _main._hud.dev
 	check(not panel.visible, "the dev panel is open from the start")
-	await _key(KEY_QUOTELEFT)
+	await _key(KEY_BACKSLASH)
 	check(panel.visible, "the key didn't open the dev panel")
 	await _click(_button("Dev"))
 	check(not panel.visible, "the button didn't close the dev panel")
@@ -1570,6 +1570,11 @@ func _play(map_seed: int) -> void:
 	await _frames(40)
 	check(sim.tick_count > stopped, "the clock is stuck")
 	await _key(KEY_SPACE)
+	check_eq(_main._speed, 0, "the speed once stopped with Space")
+	await _key(KEY_QUOTELEFT)
+	check(_main._speed > 0, "~ didn't start the clock")
+	await _key(KEY_QUOTELEFT)
+	check_eq(_main._speed, 0, "the speed once stopped with ~")
 
 	# The window can be dragged, but not off the screen.
 	_main.open_building(store.id)

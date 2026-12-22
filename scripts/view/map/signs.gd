@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH, PARTY, SPRING, GUARDED }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH, PARTY, SPRING, GUARDED, FISH_RESTING, DEER_RESTING, NEEDS_STORE }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -33,6 +33,12 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _spring_sign()
 			Kind.GUARDED:
 				_made[kind] = _lantern_sign()
+			Kind.FISH_RESTING:
+				_made[kind] = _resting(true)
+			Kind.DEER_RESTING:
+				_made[kind] = _resting(false)
+			Kind.NEEDS_STORE:
+				_made[kind] = _needs_store()
 			Kind.PARTY:
 				_made[kind] = _banner()
 	return _made[kind]
@@ -47,6 +53,44 @@ static func _spring_sign() -> Dictionary:
 	pen.ellipse(Vector2(0, 2.4), Vector2(5.2, 5.2), water)
 	pen.poly([Vector2(0, -8.5), Vector2(4.9, 0.8), Vector2(-4.9, 0.8)], water)
 	pen.ellipse(Vector2(-1.9, 3.2), Vector2(1.2, 1.9), water.lightened(0.45))
+	return pen.finish()
+
+
+## Hangs over a fishing stage or a hunter's camp whose fish or deer are gone, while they
+## come back: one of them, small, with an arrow going round it. Nobody is needed.
+static func _resting(is_fish: bool) -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.12, 0.27, 0.34))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.83, 0.87, 0.82))
+	var ink := Color(0.14, 0.34, 0.42)
+	for i in 16:  # Most of the way round.
+		pen.line(Vector2.from_angle(TAU * (i + 1) / 20) * 9.0, Vector2.from_angle(TAU * (i + 2) / 20) * 9.0, 1.7, ink)
+	var tip := Vector2.from_angle(TAU * 18.6 / 20) * 9.0
+	var back := Vector2.from_angle(TAU * 16.6 / 20) * 9.0
+	var side := (tip - back).normalized().orthogonal() * 3.4
+	pen.poly([tip, back + side, back - side], ink)
+	if is_fish:
+		pen.ellipse(Vector2(-1, 0), Vector2(4.0, 2.4), ink)
+		pen.poly([Vector2(2, 0), Vector2(5.6, -2.8), Vector2(5.6, 2.8)], ink)
+	else:
+		pen.poly([Vector2(-2.4, -0.6), Vector2(2.4, -0.6), Vector2(0.9, 5.4), Vector2(-0.9, 5.4)], ink)
+		for way: float in [-1.0, 1.0]:
+			pen.line(Vector2(way * 1.2, -0.6), Vector2(way * 3.6, -5.2), 1.2, ink)
+			pen.line(Vector2(way * 2.4, -2.8), Vector2(way * 5.0, -3.0), 1.1, ink)
+	return pen.finish()
+
+
+## Hangs over the landing place while food lies there with no storehouse to take it to: a
+## barrel under a roof.
+static func _needs_store() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	var ink := Color(0.58, 0.16, 0.11)
+	pen.poly([Vector2(0, -9), Vector2(8.6, -2.4), Vector2(6.6, -0.8), Vector2(0, -5.8), Vector2(-6.6, -0.8), Vector2(-8.6, -2.4)], ink)
+	pen.poly([Vector2(-2.6, -1.6), Vector2(2.6, -1.6), Vector2(3.8, 2.8), Vector2(2.6, 7.6), Vector2(-2.6, 7.6), Vector2(-3.8, 2.8)], ink)
+	for row: float in [0.8, 5.0]:
+		pen.line(Vector2(-3.4, row), Vector2(3.4, row), 0.9, Color(0.95, 0.88, 0.71))
 	return pen.finish()
 
 

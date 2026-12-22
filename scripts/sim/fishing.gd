@@ -80,7 +80,7 @@ static func _beside(rect: Rect2i, way: Vector2i, deep: int, wider: int) -> Rect2
 static func stock_the_shore(sim: Colony, dice: RandomNumberGenerator) -> void:
 	var near := 0
 	var up_river := 0
-	var far: Dictionary[bool, int] = {}
+	var far: Dictionary[Vector2i, int] = {}  ## How many each way, and how many times NEAR_SHORE off.
 	for cell in _likely_spots(sim, dice):
 		var gap := WorldMap.distance(cell, sim.map.landing)
 		var is_near := gap <= B.NEAR_SHORE
@@ -91,9 +91,11 @@ static func stock_the_shore(sim: Colony, dice: RandomNumberGenerator) -> void:
 			continue
 		if near >= B.NEAR_SPOTS and is_near:
 			continue
-		# Half of the far ones are each way, so that both are worth exploring.
-		var is_left := sim.map.is_left(cell)
-		if not is_near and not is_river and int(far.get(is_left, 0)) >= B.FAR_SPOTS / 2:
+		# As many each way, so that both are worth exploring, and some of them close.
+		var stretch := int(gap / B.NEAR_SHORE)
+		var part := Vector2i(int(sim.map.is_left(cell)), stretch)
+		var most := B.FAR_SPOTS[clampi(stretch - 1, 0, B.FAR_SPOTS.size() - 1)]
+		if not is_near and not is_river and int(far.get(part, 0)) >= most:
 			continue
 		if sim.map.fish.keys().any(func(other: Vector2i) -> bool: return WorldMap.distance(cell, other) < B.SPOTS_APART):
 			continue
@@ -105,7 +107,7 @@ static func stock_the_shore(sim: Colony, dice: RandomNumberGenerator) -> void:
 		elif is_near:
 			near += 1
 		else:
-			far[is_left] = far.get(is_left, 0) + 1
+			far[part] = far.get(part, 0) + 1
 
 
 ## Water a step out from the shore, in any order, but starting with somewhere in easy

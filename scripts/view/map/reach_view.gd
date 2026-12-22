@@ -6,8 +6,11 @@ extends MeshInstance3D
 const LandView := preload("res://scripts/view/map/land_view.gd")
 
 const COLOR := Color(1.0, 0.93, 0.70, 0.85)
+const OTHERS := Color(0.98, 0.62, 0.30, 0.75)  ## For others of the same kind.
 const SEGMENTS := 120
 const WIDE := 0.09  ## Cells.
+
+var color := COLOR
 
 var _land: LandView
 var _shown := Vector3(-1, -1, -1)  ## The middle and radius it was last drawn for.
@@ -39,7 +42,7 @@ func show_ring(middle: Vector2, radius: float, wide := WIDE) -> void:
 	_wide = wide
 	var lines := ImmediateMesh.new()
 	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	lines.surface_set_color(COLOR)
+	lines.surface_set_color(color)
 	for i in SEGMENTS:
 		if i % 4 == 3:  # A gap now and then.
 			continue

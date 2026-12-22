@@ -91,6 +91,14 @@ static func deer_near(sim: Colony, camp: Building) -> int:
 	return count
 
 
+## How many other camps hunt some of the same woods. Between them they take the same deer.
+static func camps_sharing(sim: Colony, camp: Building) -> int:
+	var woods := _in_reach(camp)
+	return sim.buildings.filter(func(other: Building) -> bool:
+		return other.kind == Defs.HUNTING_CAMP and other.cell != camp.cell and _in_reach(other).any(func(block: Vector2i) -> bool: return woods.has(block))
+	).size()
+
+
 ## Where the deer are thick and the walk is short, within reach, or NOWHERE if there are
 ## none worth going for.
 static func best_block(sim: Colony, camp: Building) -> Vector2i:

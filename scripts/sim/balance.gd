@@ -9,6 +9,7 @@ enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN }
 ## Time. The calendar and walking speed are deliberately not to scale: people
 ## move at a pace that is pleasant to watch while the days go by.
 const TICKS_PER_DAY := 160
+const SECONDS_PER_DAY := 12.0  ## At normal speed. The sim itself doesn't use it.
 const START_YEAR := 1607
 const START_MONTH := 5
 const START_DAY := 1
@@ -358,7 +359,9 @@ const TASTES_BAD := 100
 ## They breed fastest when a spot is half full, giving FISH_A_WEEK, and only
 ## slowly when there are hardly any left.
 const NEAR_SPOTS := 4  ## Within NEAR_SHORE rows of the landing place.
-const FAR_SPOTS := 4  ## Further off than that.
+## The most each way along the shore for every further NEAR_SHORE tiles, the closest first,
+## and then the last of these for every one after that. Even a short trip finds some.
+const FAR_SPOTS: Array[int] = [3, 2]
 const NEAR_SHORE := 20
 const SPOTS_APART := 7
 const FIRST_SPOT := Vector2i(5, 9)  ## Cells to the closest one, from the landing place.

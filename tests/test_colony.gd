@@ -701,6 +701,17 @@ func test_moving_barrels_to_a_storehouse() -> void:
 	_run(sim, 4)
 	check_eq(beach.amount(B.Good.FOOD), 12, "barrels waiting at the landing place")
 	check(Crews.needs_people(sim, beach), "nothing says there are more to move")
+	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -11})
+	check(Crews.needs_people(sim, beach), "nothing says there is one barrel to move")
+	check(not Hauling.needs_a_storehouse(sim), "it wants another storehouse, with room in this one")
+
+	# What a party or a trader brings goes where there is room.
+	store.add(B.Good.FOOD, 200 - store.slots_taken() - 5)
+	var there := beach.amount(B.Good.FOOD)
+	Hauling.take_in(sim, B.Good.FOOD, 8, sim.map.landing)
+	check_eq(store.room(), 0, "slots left in the storehouse")
+	check_eq(beach.amount(B.Good.FOOD), there + 3, "what there was no room for")
+	check(Hauling.needs_a_storehouse(sim), "nothing says that a storehouse is wanted")
 
 
 func test_moving_stops_when_the_storehouses_are_full() -> void:

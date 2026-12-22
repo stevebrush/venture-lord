@@ -18,9 +18,11 @@ static func count_sick(sim: Colony) -> int:
 
 
 static func die(sim: Colony, settler: Settler, cause: String) -> void:
+	var place := sim.building_by_id(settler.site)
 	Tasks.give_up(sim, settler)  # Puts down whatever they had.
 	Tools.drop(sim, settler)
 	sim.settlers.erase(settler)
+	Crews.fill_in(sim, place, 1)
 	Burial.lay_out(sim, settler)
 	sim.dead.append({"name": settler.name, "day": sim.day(), "of": cause})
 	sim.tell({"kind": "death", "name": settler.name, "of": cause})
@@ -95,6 +97,7 @@ static func fall_sick(sim: Colony, settler: Settler) -> void:
 	settler.was_at = settler.site
 	settler.site = 0
 	settler.sick = sim.rng.randi_range(B.SICK_DAYS.x, B.SICK_DAYS.y)
+	Crews.fill_in(sim, sim.building_by_id(settler.was_at), 1)
 	sim.revision += 1
 
 

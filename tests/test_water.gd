@@ -171,10 +171,13 @@ func test_water_being_sick() -> void:
 	_run(sim, 1)
 	var cook := sim.settler_by_id(sim.workers_at(fire.id)[0])
 	Health.fall_sick(sim, cook)
-	check_eq(sim.workers_at(fire.id).size(), 3, "cooks with one sick")
-	check_eq(sim.idle_count(), 96, "idle with a cook sick")
-	check(Crews.needs_people(sim, fire), "the fire doesn't ask for another cook")
+	check(not sim.workers_at(fire.id).has(cook.id), "someone sick is still at work")
+	check_eq(sim.workers_at(fire.id).size(), 4, "cooks with one sick, and someone idle in their place")
+	check_eq(sim.idle_count(), 95, "idle with a cook sick")
+	check(not Crews.needs_people(sim, fire), "the fire asks for a cook, with somebody in their place")
 	check(not Crews.suggest_workers(sim, fire).has(cook.id), "someone sick was suggested")
+	var stand_in: int = sim.workers_at(fire.id).back()
+	Crews.free_people(sim, [stand_in] as Array[int])
 	var team := sim.workers_at(fire.id)
 	team.append(cook.id)
 	check(_send(sim, fire, team).contains("is sick"), "someone sick was sent to work")
@@ -183,10 +186,13 @@ func test_water_being_sick() -> void:
 	check(not cook.is_busy(), "they are working, sick")
 
 	# They go back to where they were, unless someone has taken their place.
+	check_eq(sim.workers_at(fire.id).size(), 4, "cooks a day later, with somebody sent again")
+	stand_in = sim.workers_at(fire.id).back()
+	Crews.free_people(sim, [stand_in] as Array[int])
 	sim.apply_command({"type": "dev_sick", "count": 0})
 	check_eq(cook.site, fire.id, "where they go once they are well")
 	Health.fall_sick(sim, cook)
-	_send(sim, fire, Crews.suggest_workers(sim, fire))
+	check_eq(sim.workers_at(fire.id).size(), 4, "cooks once somebody has taken their place")
 	sim.apply_command({"type": "dev_sick", "count": 0})
 	check(cook.is_idle(), "they took a place that was filled")
 
@@ -202,6 +208,34 @@ func test_water_being_sick() -> void:
 			Health.update_health(sim, settler)
 		lost[housed] = sim.dead.size()
 	check(lost[false] > lost[true] and lost[true] > 0, "died without homes, and with: %s" % lost)
+
+
+## Nobody idle, nobody to take a place: then the first to be free goes the next day. And
+## nobody is made to do work they can't stand.
+func test_water_who_covers_for_the_sick() -> void:
+	var sim := _colony()
+	var fire := _cooks(sim)
+	var others := sim.settlers.filter(func(each: Settler) -> bool: return each.site == 0)
+	for settler: Settler in others:
+		settler.site = 999
+	var cook := sim.settler_by_id(sim.workers_at(fire.id)[0])
+	Health.fall_sick(sim, cook)
+	cook.sick = 9
+	check_eq(sim.workers_at(fire.id).size(), 3, "cooks with nobody idle")
+	check_eq(Crews.sick_from(sim, fire), 1, "who is away sick")
+	others[0].site = 0
+	others[0].hates = Defs.Work.COOKING
+	Crews.cover_for_the_sick(sim)
+	check_eq(sim.workers_at(fire.id).size(), 3, "cooks, with only someone who hates it idle")
+	check(Crews.needs_people(sim, fire), "it doesn't ask the player, who could still send them")
+	others[1].site = 0
+	others[1].hates = Defs.Work.NONE
+	Crews.cover_for_the_sick(sim)
+	check(sim.workers_at(fire.id).has(others[1].id), "the first to be free didn't go")
+	Crews.free_people(sim, [others[1].id] as Array[int])
+	sim.apply_command({"type": "dev_sick", "count": 0})
+	Crews.cover_for_the_sick(sim)
+	check(not sim.workers_at(fire.id).has(others[1].id), "someone the player took away was sent back")
 
 
 ## The spot people set out from can be built on like any other.

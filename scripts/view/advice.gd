@@ -61,7 +61,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir. Every damp night spoils a little more. I'd want a roof over them."])
 		elif sim.workers_at(sim.buildings[0].id).is_empty():
 			said.append([Widgets.SAILOR, "You've a good storehouse, and barrels still sitting on the sand. Somebody ought to carry them in."])
-	if not Exploring.has_explored(sim, Expedition.Goal.RIVER) and Exploring.party_to(sim, Expedition.Goal.RIVER) == null:
+	if not Exploring.has_explored(sim, Exploring.river_goal(sim)) and Exploring.party_to(sim, Exploring.river_goal(sim)) == null:
 		said.append([Widgets.SOLDIER, "London wants to know where that river goes, sir, and so do I. Send a party up it, well fed, before somebody comes down it to look at us."])
 	if Housing.housed(sim) < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0:
 		var month: int = Calendar.date(sim.day())["month"]

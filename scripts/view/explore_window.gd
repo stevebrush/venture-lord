@@ -22,6 +22,7 @@ const ReportWindow := preload("res://scripts/view/report_window.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 
@@ -364,10 +365,11 @@ func _show_quests() -> void:
 		quest["title"].text = Widgets.goal_title(_sim, goal)
 		var is_trade := goal == Expedition.Goal.TOWN and _sim.neighbors.is_met
 		quest["row"].visible = party != null or is_trade or not Exploring.has_explored(_sim, goal)
-		if goal == Expedition.Goal.RIVER and not Exploring.knows_river(_sim):
+		var is_hidden := goal == Expedition.Goal.RIVER and not Exploring.knows_river(_sim)
+		if is_hidden and Exploring.river_goal(_sim) != goal:  # London means another.
 			quest["row"].visible = false
 		left += int(quest["row"].visible)
-		quest["choose"].visible = party == null
+		quest["choose"].visible = party == null and not is_hidden
 		quest["show"].visible = party != null
 		quest["state"].text = _state(goal, party)
 	_nowhere.visible = left == 0
@@ -376,7 +378,12 @@ func _show_quests() -> void:
 func _state(goal: Expedition.Goal, party: Expedition) -> String:
 	if party == null and goal == Expedition.Goal.TOWN and _sim.neighbors.is_met:
 		return "With copper and axes to trade, or a gift"
+	if party == null and goal == Expedition.Goal.RIVER and not Exploring.knows_river(_sim):
+		return "London wants it explored. Its mouth is somewhere along the coast: find that first"
 	if party == null:
+		var is_ordered := goal == Exploring.river_goal(_sim) and Orders.current(_sim).has(Orders.Order.RIVER)
+		if is_ordered and not Exploring.has_been(_sim, goal):
+			return "The river London has ordered you to discover"
 		return "Some have been, and there is more to see" if Exploring.has_been(_sim, goal) else "Nobody has been yet"
 	return Widgets.sentence(Widgets.journey(_sim, party))
 

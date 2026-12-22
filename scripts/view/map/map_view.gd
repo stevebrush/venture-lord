@@ -10,6 +10,7 @@ const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
@@ -50,6 +51,7 @@ var signs := SignsView.new()
 var cursor := Outline.new()  ## What is under the mouse.
 var selection := Outline.new()  ## The building the player has chosen.
 var reach := ReachView.new()  ## How far the chosen building, or one being placed, reaches.
+var other_reaches: Array[ReachView] = []  ## The same for others of its kind.
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
 var show_earth := false  ## The same of dark earth, for placing a field, and
@@ -214,6 +216,21 @@ func show_reach(middle: Vector2, radius: float) -> void:
 	reach.show_ring(middle, radius, maxf(ReachView.WIDE, eye.size * LINE * 1.5))
 
 
+## Fainter rings, as big, round others of the same kind.
+func show_other_reaches(middles: Array[Vector2], radius: float) -> void:
+	while other_reaches.size() < middles.size():
+		var ring := ReachView.new()
+		add_child(ring)
+		ring.setup(land)
+		ring.color = ReachView.OTHERS
+		other_reaches.append(ring)
+	for i in other_reaches.size():
+		if i < middles.size():
+			other_reaches[i].show_ring(middles[i], radius, maxf(ReachView.WIDE, eye.size * LINE))
+		else:
+			other_reaches[i].hide_ring()
+
+
 func outline(which: Outline, rect: Rect2i, color: Color) -> void:
 	which.show_area(rect, color, maxf(0.012, eye.size * LINE))
 
@@ -244,6 +261,11 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("people %d" % building.id, Signs.Kind.NEEDS_PEOPLE, eye, over)
 		elif Woodcutting.needs_trees(sim, building):
 			signs.hang("trees %d" % building.id, Signs.Kind.NEEDS_TREES, eye, over)
+		elif building.done and building.spent:
+			var is_camp := building.kind == Defs.HUNTING_CAMP
+			signs.hang("resting %d" % building.id, Signs.Kind.DEER_RESTING if is_camp else Signs.Kind.FISH_RESTING, eye, over)
+		elif building.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):
+			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over)
 		elif building.choosing_seed:
 			signs.hang("seed %d" % building.id, Signs.Kind.CHOOSE_SEED, eye, over)
 	for cell in forest.marked:

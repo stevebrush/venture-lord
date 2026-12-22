@@ -106,3 +106,16 @@ func test_hunting_living_off_the_catch() -> void:
 		sim.tick()
 	check(sim.workers_at(camp.id).is_empty(), "hunters kept where there are no deer")
 
+
+
+## Two camps in the same woods take the same deer.
+func test_hunting_sharing_the_woods() -> void:
+	var sim := _colony()
+	var camp := _hunters(sim, 4)
+	check_eq(Hunting.camps_sharing(sim, camp), 0, "camps sharing with the only one")
+	var near := Building.new()
+	near.kind = Defs.HUNTING_CAMP
+	near.cell = camp.cell + Vector2i(0, 12)
+	check_eq(Hunting.camps_sharing(sim, near), 1, "camps sharing with one close by")
+	near.cell = camp.cell + Vector2i(0, 60)
+	check_eq(Hunting.camps_sharing(sim, near), 0, "camps sharing with one far off")

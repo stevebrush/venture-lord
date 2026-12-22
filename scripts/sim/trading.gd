@@ -12,6 +12,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -118,10 +119,7 @@ static func _whose_turn(sim: Colony) -> Expedition:
 static func bring_in(sim: Colony, good: B.Good, count: int) -> void:
 	if count <= 0:
 		return
-	var place := meeting_place(sim)
-	if place.room() < count:
-		place = sim.buildings[0]
-	place.add(good, count)
+	Hauling.take_in(sim, good, count, meeting_place(sim).cell)
 	if good == B.Good.SEED and not sim.has_had_seed:
 		sim.has_had_seed = true
 		if not sim.unlock_all:

@@ -36,6 +36,29 @@ static func fresh_to_move(sim: Colony) -> int:
 	return mini(_room_in_storehouses(sim), sim.buildings[0].fresh())
 
 
+## Whether food is lying at the landing place with no storehouse to take it to.
+static func needs_a_storehouse(sim: Colony) -> bool:
+	return sim.buildings[0].fresh() >= B.LOAD[B.Good.FOOD] and _room_in_storehouses(sim) == 0
+
+
+## Puts away what a party or a trader brought: in the storehouses with room, the closest
+## to a place first, and only what doesn't fit at the landing place.
+static func take_in(sim: Colony, good: B.Good, count: int, near: Vector2i) -> void:
+	var stores := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done and not each.emptying)
+	stores.sort_custom(func(a: Building, b: Building) -> bool:
+		var gaps := [WorldMap.distance(a.cell, near), WorldMap.distance(b.cell, near)]
+		return gaps[0] < gaps[1] or (gaps[0] == gaps[1] and a.id < b.id)
+	)
+	var claims := Claims.of(sim)
+	for store: Building in stores:
+		var fits := clampi(store.room() - goods_coming(store, claims), 0, maxi(0, count))
+		if fits > 0:
+			store.add(good, fits)
+			count -= fits
+	if count > 0:
+		sim.buildings[0].add(good, count)
+
+
 static func _room_in_storehouses(sim: Colony) -> int:
 	var room := 0
 	for building in sim.buildings:

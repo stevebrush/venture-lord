@@ -2,6 +2,9 @@ extends "res://tests/test_colony.gd"
 ## Ships from England: when they come, what they bring, and how the orders decide
 ## it. Shares the helpers of the other colony tests, but only runs its own.
 
+const Widgets := preload("res://scripts/view/widgets.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -191,6 +194,28 @@ func test_ship_no_river() -> void:
 	var sim := Colony.new()
 	sim.setup(3, place)
 	check(not Orders.current(sim).has(Orders.Order.RIVER) and Orders.current(sim).has(Orders.Order.COUNTRY), "the orders without a river: %s" % [Orders.current(sim)])
+
+
+## At Jamestown the river above them is the James, and going up it is what London asked.
+func test_ship_the_river_at_jamestown() -> void:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	var up := Exploring.river_goal(sim)
+	check(Orders.current(sim).has(Orders.Order.RIVER), "they aren't told to discover the river")
+	check_eq(Widgets.goal_title(sim, up), "Up the James, westward", "what the way is called")
+	check_eq(Widgets.goal_title(sim, Expedition.Goal.LEFT), "Down the James, eastward", "and the other")
+	check(not Exploring.knows_river(sim), "they know of the Chickahominy already")
+	var way := Exploring.way_to(sim, up)
+	var days := Exploring.days_along(sim, way)
+	check(days > 4.0 and days < 11.0, "%.1f days to walk up it" % days)
+	check(WorldMap.distance(way.back(), sim.map.course[0]) < 14.0, "they stop at %s, and the Chickahominy is at %s" % [way.back(), sim.map.course[0]])
+	check(not Orders.is_met(sim, Orders.Order.RIVER), "it is discovered already")
+	sim.reports.append({"goal": up, "end": true})
+	check(Orders.is_met(sim, Orders.Order.RIVER), "going up the James doesn't count")
+	check(Exploring.knows_river(sim), "they don't know of the Chickahominy, having been to its mouth")
+	var loaded := Colony.new()
+	loaded.from_dict(sim.to_dict())
+	check_eq(Widgets.goal_title(loaded, up), "Up the James, westward", "what it is called once loaded")
 
 
 ## At Jamestown the ship that brought them lies at the landing place until 22 June, as

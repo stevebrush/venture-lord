@@ -12,6 +12,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
@@ -21,6 +22,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const ALONG_SHORE := 6  ## Cells between the places a party makes for on its way along one.
+const MOUTH_BARS := 40  ## Cells of going round to get past the mouth of a river.
 const UP_FROM_MOUTH := 4  ## The same up a river, from here.
 const BANK_REACH := 8
 const LOOKS_EVERY := 8  ## Ticks between looking out to sea for fish.
@@ -59,8 +61,23 @@ static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 	return sim.reports.any(func(report: Dictionary) -> bool: return report["goal"] == goal and report["end"])
 
 
-## Whether anyone has seen any of the river yet.
+## Which way London means by the river above the colony: up the great river it lies on, as
+## the James is, or else up the one that comes out along the shore.
+static func river_goal(sim: Colony) -> Expedition.Goal:
+	if sim.map.upstream == Vector2i.ZERO:
+		return Expedition.Goal.RIVER
+	return Expedition.Goal.LEFT if sim.map.upstream == sim.map.leftward() else Expedition.Goal.RIGHT
+
+
+## Whether that way is up a great river, and not along the sea.
+static func is_upstream(sim: Colony, goal: Expedition.Goal) -> bool:
+	return sim.map.upstream != Vector2i.ZERO and goal == river_goal(sim)
+
+
+## Whether anyone has seen any of the river yet, or been up the great one to its mouth.
 static func knows_river(sim: Colony) -> bool:
+	if sim.map.upstream != Vector2i.ZERO and has_explored(sim, river_goal(sim)):
+		return true
 	return sim.map.course.any(sim.map.is_explored)
 
 
@@ -129,7 +146,11 @@ static func _way_along_shore(sim: Colony, from: Vector2i, goal: Expedition.Goal)
 			spot += map.inland()
 		if not map.is_walkable(spot) or not map.reachable(from, spot) or spot == at:
 			continue
-		route.append_array(map.find_path(at, spot))
+		var next := map.find_path(at, spot)
+		# Up a great river, they go as far as where another comes in and bars the way.
+		if is_upstream(sim, goal) and next.size() > MOUTH_BARS:
+			break
+		route.append_array(next)
 		at = spot
 	return route
 
@@ -590,11 +611,11 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		settler.clear_task()
 		settler.site = 0
 	if not people.is_empty():
-		sim.buildings[0].add(B.Good.FOOD, maxi(0, party.packed - party.eaten) / B.BARREL)
+		Hauling.take_in(sim, B.Good.FOOD, maxi(0, party.packed - party.eaten) / B.BARREL, sim.map.landing)
 		Trading.bring_in(sim, B.Good.FOOD, party.bought)
 		Trading.bring_in(sim, B.Good.SEED, party.seed)
 		sim.copper += party.copper
-		sim.buildings[0].add(B.Good.AXE, party.axes)
+		Hauling.take_in(sim, B.Good.AXE, party.axes, sim.map.landing)
 	if not party.is_out():  # They died before they could leave.
 		return
 	sim.reports.append({

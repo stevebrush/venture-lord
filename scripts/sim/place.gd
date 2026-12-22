@@ -27,6 +27,12 @@ var mouth_away := B.MOUTH_AWAY
 var town_side := 0
 var town_away := B.TOWN_AWAY
 var town_inland := B.TOWN_INLAND
+## If what lies off the shore is a river too wide to see up, and not the sea: its `water`
+## name, and which way along the shore is `upstream`, as a step on the map. Then the name of
+## the smaller river that runs into it.
+var water := ""
+var upstream := Vector2i.ZERO
+var river_name := ""
 var is_deep_ashore := false  ## Whether ships can lie right at the landing place.
 ## The shape of the land, such as jamestown_land.gd, for a place that is drawn and not made up.
 var land: Script = null
@@ -104,6 +110,9 @@ static func jamestown() -> RefCounted:
 	var place := new()
 	place.sea = [Coast.SOUTH] as Array[Coast]
 	place.map_seed = JAMESTOWN_SEED
+	place.water = "James"
+	place.upstream = Vector2i.LEFT
+	place.river_name = "Chickahominy"
 	place.land = JamestownLand
 	place.chaplain = "Robert Hunt"  ## Vicar of Reculver, in Kent, who died at Jamestown in 1608.
 	place.ship_stays = NEWPORT_SAILED

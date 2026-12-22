@@ -130,7 +130,7 @@ func test_trade_where_they_come_to() -> void:
 	store.add(B.Good.SEED, store.room() - 1)
 	food = sim.buildings[0].amount(B.Good.FOOD)
 	check_eq(_trade(sim, 2), "", "trading with the storehouse full")
-	check_eq(sim.buildings[0].amount(B.Good.FOOD), food + 2, "what there was no room for")
+	check_eq(sim.buildings[0].amount(B.Good.FOOD), food + 1, "what there was no room for")
 	check(store.room() >= 0, "the storehouse is too full")
 
 
