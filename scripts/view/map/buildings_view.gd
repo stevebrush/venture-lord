@@ -150,7 +150,7 @@ func point_out(ids: Array[int]) -> void:
 
 ## A model of a kind of building, finished.
 func finished(kind: String) -> ArrayMesh:
-	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8}.get(kind, 0))
+	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16}.get(kind, 0))
 
 
 ## The way a building faces, in radians. A fishing stage reaches out to its spot.
@@ -234,7 +234,7 @@ func _goods(building: Building) -> int:
 		Defs.FISHING_STAGE:
 			return clampi(ceili(building.food() / 2.0), 0, 6)
 		Defs.OUTPOST:
-			return clampi(ceili(building.food() / 5.0), 0, 5) if building.done else 0
+			return clampi(ceili(building.food() / 3.0), 0, 20)
 		Defs.GRAVEYARD:
 			return building.graves
 		Defs.HUNTING_CAMP:

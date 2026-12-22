@@ -156,9 +156,9 @@ func is_boggy_home() -> bool:
 	return boggy and int(def()["homes"]) > 0
 
 
-## Whether this is a storehouse or an outpost on ground where food goes off sooner.
+## Whether this is a storehouse on ground where food goes off sooner.
 func is_damp_store() -> bool:
-	return kind in [Defs.STOREHOUSE, Defs.OUTPOST] and damp > 0
+	return kind == Defs.STOREHOUSE and damp > 0
 
 
 func add(good: int, count: int) -> void:

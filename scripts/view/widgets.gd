@@ -221,7 +221,7 @@ static func purpose(kind: String) -> String:
 		Defs.BUNKHOUSE:
 			return "A roof over %d men, packed close. Sickness goes round in one." % def["homes"]
 		Defs.OUTPOST:
-			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. Replace it with a storehouse in time." % B.OUTPOST_FOOD
+			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. They lie in the open and spoil, so put a storehouse there in time." % B.OUTPOST_FOOD
 		Defs.CHAPEL:
 			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so while the chaplain serves it, and the Sabbath can be kept."
 		Defs.WATCH_HOUSE:

@@ -29,7 +29,7 @@ const MOUND := Color(0.29, 0.205, 0.125)
 const BASKET := Color(0.45, 0.315, 0.16)
 const CORN := Color(0.66, 0.42, 0.06)
 const WATER := Color(0.05, 0.10, 0.12)
-const OUTPOST_HUT := -0.5  ## How far to the side of an outpost its hut is.
+const TENTS: Array[float] = [90.0, 35.0, 145.0, -35.0, 215.0]  ## Which way each tent of an outpost is from its middle, in degrees. The front is open.
 const STAGES := 5  ## How many steps of building there are to see.
 const HILLS: Array[Vector2] = [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)]
 
@@ -90,7 +90,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 		Defs.HUNTING_CAMP:
 			_hunting_camp(maker, thatch, stage, goods)
 		Defs.OUTPOST:
-			_outpost(maker, thatch, stage, goods)
+			_outpost(maker, stage, goods)
 		Defs.WATCH_HOUSE:
 			_watch_house(maker, thatch, stage)
 		Defs.GRAVEYARD:
@@ -269,27 +269,26 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 		barrel(maker, Vector3(-0.72, 0, -0.62 + i * 0.32))
 
 
-## A hut for the stores, with barrels against the wall, two tents beside it for whoever
-## stops there, and the flag up so that it can be found.
-func _outpost(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
-	if stage == 0:
+## Barrels stacked in the open, with a ring of tents round them that face in, and the flag
+## up so that it can be found. The barrels are there before the tents are.
+func _outpost(maker: Maker, stage: int, goods: int) -> void:
+	if stage < STAGES:
 		_stakes(maker, Vector2(3, 2))
-		return
-	_house(maker, thatch, Vector2(2.0, 1.75), 0.56, 1.16, BOARDS, stage, true)
-	for part: Maker in [maker, thatch]:  # Over to one side, to leave room for the tents.
-		for i in part.points.size():
-			part.points[i] += Vector3(OUTPOST_HUT, 0, 0)
+	for i in TENTS.size() * stage / STAGES:
+		var angle := deg_to_rad(TENTS[i])
+		_tent(maker, Vector3(cos(angle) * 1.02, 0, -sin(angle) * 0.7), angle + PI)
+	for i in goods:  # Four by three, and the rest on top of those.
+		var is_on_top := i >= 12
+		var along := (i % 4 - 1.5) * 0.27
+		var across := (i / 4 % 3 - 1) * 0.27 + 0.14 + (0.13 if is_on_top else 0.0)
+		barrel(maker, Vector3(along, 0.30 if is_on_top else 0.0, across))
 	if stage < STAGES:
 		return
-	_tent(maker, Vector3(0.98, 0, -0.45), 0.2)
-	_tent(maker, Vector3(1.0, 0, 0.5), -0.15)
-	for i in mini(goods, 5):
-		barrel(maker, Vector3(-1.05 + i * 0.29, 0, 0.82))
-	const POLE := Vector3(0.28, 0, -0.78)
-	_beam(maker, POLE, POLE + Vector3(0, 2.0, 0), 0.03, TIMBER_DARK)
-	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.5, 0.32, 0.012), Color(0.72, 0.69, 0.62))
-	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.5, 0.065, 0.02), Color(0.45, 0.03, 0.02))
-	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.065, 0.32, 0.02), Color(0.45, 0.03, 0.02))
+	const POLE := Vector3(0.52, 0, -0.82)
+	_beam(maker, POLE, POLE + Vector3(0, 1.7, 0), 0.03, TIMBER_DARK)
+	maker.box(POLE + Vector3(0.27, 1.5, 0), Vector3(0.5, 0.32, 0.012), Color(0.72, 0.69, 0.62))
+	maker.box(POLE + Vector3(0.27, 1.5, 0), Vector3(0.5, 0.065, 0.02), Color(0.45, 0.03, 0.02))
+	maker.box(POLE + Vector3(0.27, 1.5, 0), Vector3(0.065, 0.32, 0.02), Color(0.45, 0.03, 0.02))
 
 
 ## Canvas over a pole on two sticks, open at the front.

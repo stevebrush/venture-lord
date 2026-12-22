@@ -1,6 +1,7 @@
 extends RefCounted
 ## Outposts: a small store of food in the wilderness. Putting one up shows the country
-## round it, and people who work near it can eat there and not walk home. Nobody lives
+## round it, and people who work near it can eat there and not walk home. The
+## barrels lie in the open and spoil as they do at the landing place, and nobody lives
 ## there. Once there is a storehouse near it, it has done its work.
 
 const B := preload("res://scripts/sim/balance.gd")

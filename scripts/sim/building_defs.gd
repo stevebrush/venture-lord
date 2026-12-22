@@ -206,8 +206,8 @@ const DEFS := {
 		"covered": false,
 		"homes": 0,
 	},
-	# A hut for the stores, with a few tents by it. In 1609 the colony lived in parties
-	# sent out like this, down the river and at the falls. See outposts.gd.
+	# Barrels in the open, inside a ring of tents. In 1609 the colony lived in parties sent
+	# out like this, down the river and at the falls. See outposts.gd.
 	OUTPOST: {
 		"name": "Outpost",
 		"size": Vector2i(3, 2),
@@ -218,7 +218,7 @@ const DEFS := {
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD],
 		"slots": 60,
-		"covered": true,
+		"covered": false,
 		"homes": 0,
 	},
 	# A small house for the watch, with the stocks before it. See discipline.gd.

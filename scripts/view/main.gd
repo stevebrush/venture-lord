@@ -749,8 +749,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var damp := Construction.plan_building(sim, _kind, _footprint(cell).position).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
 		if _kind == Defs.OUTPOST:
-			var marsh := ". Marsh nearby, though, and food will spoil faster" if _spot_color == Outline.POOR else ""
-			return "You would see all inside the ring" + marsh
+			return "You would see all inside the ring. Food lies in the open here, and spoils"
 		if _kind == Defs.BUNKHOUSE:
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:

@@ -113,6 +113,14 @@ func test_giving_up_a_site_brings_the_food_back() -> void:
 	_run(sim, 1)
 
 
+func test_its_food_spoils_as_on_the_beach() -> void:
+	var sim := _colony()
+	var post := _outpost(sim)
+	check_eq(Food.place_rate(sim, post), Food.place_rate(sim, sim.buildings[0]), "how fast food goes bad there")
+	var store := _beside(sim, post, Defs.STOREHOUSE)
+	check(Food.place_rate(sim, store) < Food.place_rate(sim, post), "a storehouse there keeps it no better")
+
+
 ## A finished building near an outpost, with nobody at it.
 func _beside(sim: Colony, post: Building, kind: String) -> Building:
 	sim.apply_command({"type": "dev_unlock", "on": true})
