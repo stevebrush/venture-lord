@@ -141,12 +141,52 @@ static func _leave(settler: Settler) -> void:
 		settler.clear_task()
 
 
+# --- What is kept there ------------------------------------------------------
+
+
+static func is_lived_in(sim: Colony, post: Building) -> bool:
+	return post.kind == Defs.OUTPOST and not post.emptying and not members(sim, post.id).is_empty()
+
+
+## The barrels that stay at one for its people when the rest is moved to a storehouse.
+static func kept(sim: Colony, post: Building) -> int:
+	return members(sim, post.id).size() * B.OUTPOST_KEEPS if is_lived_in(sim, post) else 0
+
+
+## The fresh food that could be moved out of the landing place, a storehouse or an outpost.
+static func fresh_to_spare(sim: Colony, from: Building) -> int:
+	return maxi(0, from.fresh() - kept(sim, from))
+
+
+## Whether its people have less food than they should, counting what is on the way.
+static func is_short(sim: Colony, post: Building, claims: Claims) -> bool:
+	var food := post.fresh()
+	for good in B.FRESH:
+		food += claims.inbound.get(Vector2i(post.id, good), 0)
+	return food < kept(sim, post)
+
+
+## A storehouse near one with food in it, which its people can live on, or null.
+static func larder(sim: Colony, post: Building) -> Building:
+	for store in sim.buildings:
+		if store.kind == Defs.STOREHOUSE and store.done and store.food() > 0 and near(sim, store) == post:
+			return store
+	return null
+
+
 # --- Living there ------------------------------------------------------------
 
 
-## Whether someone has to go home to eat, because there is nothing left where they live.
-static func is_out_of_food(sim: Colony, post: Building) -> bool:
+## Whether nothing is left to eat where its people live. They go home, unless there is a
+## larder.
+static func is_out_of_food(post: Building) -> bool:
 	return post.food() == 0 and post.opened == 0
+
+
+## Whether someone eats from what the colony has in common, and not at an outpost.
+static func eats_in_common(sim: Colony, settler: Settler) -> bool:
+	var post := of(sim, settler)
+	return post == null or is_out_of_food(post)
 
 
 ## Nobody can live on an empty outpost. The first to go is news.

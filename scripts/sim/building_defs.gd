@@ -215,7 +215,7 @@ const DEFS := {
 		"timber": 20,
 		"work": 24 * B.TICKS_PER_DAY,
 		"workers": 12,
-		"job": Job.NONE,
+		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
 		"slots": 60,

@@ -20,21 +20,28 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const MOVED: Array[B.Good] = [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET, B.Good.BAD]
 
 
-## The barrels (x) and the tools (y) at the landing place that there is room for in a
-## storehouse.
-static func to_move(sim: Colony) -> Vector2i:
+## The barrels (x) and the tools (y) at the landing place, or at an outpost, that there is
+## room for in a storehouse.
+static func to_move(sim: Colony, from: Building = sim.buildings[0]) -> Vector2i:
 	var room := _room_in_storehouses(sim)
 	var count := Vector2i.ZERO
+	var fresh := Outposts.fresh_to_spare(sim, from)
 	for good in MOVED:
-		var fits := mini(room, sim.buildings[0].amount(good))
+		var spare := from.amount(good)
+		if good in B.FRESH:
+			spare = mini(spare, fresh)
+			fresh -= spare
+		elif good in B.TOOLS and Outposts.is_lived_in(sim, from):
+			spare = 0  # They use those.
+		var fits := mini(room, spare)
 		room -= fits
 		count += Vector2i(0, fits) if good in B.TOOLS else Vector2i(fits, 0)
 	return count
 
 
 ## How many of those barrels are fresh food, which won't keep where it is.
-static func fresh_to_move(sim: Colony) -> int:
-	return mini(_room_in_storehouses(sim), sim.buildings[0].fresh())
+static func fresh_to_move(sim: Colony, from: Building = sim.buildings[0]) -> int:
+	return mini(_room_in_storehouses(sim), Outposts.fresh_to_spare(sim, from))
 
 
 ## Whether food is lying at the landing place with no storehouse to take it to.
@@ -117,18 +124,26 @@ static func fetch(
 	)
 
 
-## The closest storehouse to a building with at least this many slots free, or null.
+## The closest storehouse to a building with at least this many slots free, or null. An
+## outpost near the building will do as well, but only gets what its people need to live on
+## once there is a storehouse near it.
 static func closest_storehouse(sim: Colony, from: Building, claims: Claims, least: int) -> Building:
 	var best: Building = null
 	for store in sim.buildings:
-		if store.job() != Defs.Job.NONE or not store.is_food_store() or not Outposts.shares(sim, store, from):
+		if store.kind != Defs.STOREHOUSE or not store.done or store.emptying or store == from:
 			continue
 		if store.room() - goods_coming(store, claims) < least:
 			continue
 		var gap := WorldMap.distance(store.cell, from.cell)
 		if best == null or gap < WorldMap.distance(best.cell, from.cell):
 			best = store
-	return best
+	var post := Outposts.near(sim, from)
+	if post == null or post == from or not post.done or post.emptying or post.room() - goods_coming(post, claims) < least:
+		return best
+	if best == null or Outposts.is_short(sim, post, claims):
+		return post
+	var is_closer := WorldMap.distance(best.cell, from.cell) <= WorldMap.distance(post.cell, from.cell)
+	return best if is_closer or Outposts.near(sim, best) == post else post
 
 
 ## The closest pile of something that nobody is fetching yet.
@@ -179,17 +194,21 @@ static func fetch_timber(sim: Colony, settler: Settler, claims: Claims, to: Buil
 	)
 
 
-## Takes everything from the landing place, or from a storehouse that is being emptied,
-## to the closest storehouse with room. What there is no room for goes from a
+## Takes everything from the landing place, from a storehouse that is being emptied, or from
+## an outpost but for what its people live on, to the closest storehouse with room. What there is no room for goes from a
 ## storehouse to the landing place. Once there is nothing left that someone isn't already
 ## seeing to, they are done.
 static func find_moving_work(sim: Colony, settler: Settler, claims: Claims, from: Building) -> bool:
 	var good := B.Good.FOOD
 	var count := 0
+	var fresh := Outposts.fresh_to_spare(sim, from)
+	for each in B.FRESH:
+		fresh -= int(claims.stock.get(Vector2i(from.id, each), 0))
 	for each in MOVED:
-		if count <= 0:
+		if count <= 0 and not (each in B.TOOLS and Outposts.is_lived_in(sim, from)):
 			good = each
 			count = from.amount(each) - int(claims.stock.get(Vector2i(from.id, each), 0))
+			count = mini(count, fresh) if each in B.FRESH else count
 	var store := closest_storehouse(sim, from, claims, 1)
 	if store == null and from.emptying:
 		store = sim.buildings[0]

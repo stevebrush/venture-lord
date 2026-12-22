@@ -55,7 +55,7 @@ static func days_of_meals(sim: Colony) -> float:
 static func _eaten_a_day(sim: Colony) -> float:
 	var daily := 0.0
 	for settler in sim.settlers:
-		if settler.site >= 0 and settler.post == 0:  # Explorers eat what they took with them.
+		if settler.site >= 0 and Outposts.eats_in_common(sim, settler):  # Explorers eat what they took with them.
 			daily += settler.effort() * B.TICKS_PER_DAY
 	return daily * mini(100, B.RATIONS[sim.ration]) / 100.0
 
@@ -136,15 +136,16 @@ static func _own_catch(sim: Colony, settler: Settler) -> Building:
 	return post if post.opened > 0 or _cold_food(post, Claims.of(sim)) != B.Good.NONE else null
 
 
-## The people of an outpost eat there, over its fire. Without anything left, they don't
-## belong to it any more, and eat with everyone else.
+## The people of an outpost eat there, over its fire. Without anything left, they eat with
+## everyone else, and don't belong to it any more unless there is a storehouse near it to
+## live on.
 static func _own_outpost(sim: Colony, settler: Settler) -> Building:
 	var post := Outposts.of(sim, settler)
 	if post == null:
 		return null
 	if post.opened > 0 or _cold_food(post, Claims.of(sim)) != B.Good.NONE:
 		return post
-	if Outposts.is_out_of_food(sim, post):
+	if Outposts.is_out_of_food(post) and Outposts.larder(sim, post) == null:
 		Outposts.give_up_on(sim, settler, post)
 	return null
 

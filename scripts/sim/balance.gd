@@ -473,6 +473,7 @@ const OUTPOST_FOOD := 24
 const OUTPOST_SEES := Vector2i(10, 24)
 const OUTPOST_SCOUTS := 2
 const OUTPOST_REACH := 15
+const OUTPOST_KEEPS := 1  ## Barrels for each person there that stay when the rest is moved out.
 
 ## The food they landed with keeps this many days before any of it goes bad: about as long
 ## as a storehouse takes to build.

@@ -59,7 +59,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 				if building.emptying:
 					return Colony.Stage.MOVE if building.slots_taken() > 0 else Colony.Stage.DONE
 				# Everything else can go too, but only fresh food is worth asking people for.
-				return Colony.Stage.MOVE if Hauling.fresh_to_move(sim) > 0 else Colony.Stage.DONE
+				return Colony.Stage.MOVE if Hauling.fresh_to_move(sim, building) > 0 else Colony.Stage.DONE
 			Defs.Job.FARM:
 				var busy := building.crop.state != Crop.State.NONE or building.food() > 0
 				busy = busy or (Farming.lacks_seed(sim, building) and Farming.seed_in_store(sim) > 0) or Farming.extra_seed(building) > 0
@@ -101,13 +101,16 @@ static func crew_to_choose(sim: Colony, building: Building) -> int:
 static func needs_people(sim: Colony, building: Building) -> bool:
 	if not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE or building.spent:
 		return false
+	if building.done and building.kind == Defs.OUTPOST and not building.emptying:
+		return false  # What is there can stay there.
 	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
 
 
 ## Everyone, with those the player is likeliest to want for a building first:
 ## the people there now, then the idle, then those busy elsewhere. Of the idle, those of
-## an outpost close by come first, and those of any other last. Within each, the right skill comes first, then people skilled at something else, then
-## anyone who can't stand this kind of work, and anyone starving.
+## an outpost close by come first, and those of any other last. Within each, the right skill
+## comes first, then people skilled at something else, then anyone who can't stand this kind
+## of work, and anyone starving.
 static func candidates(sim: Colony, building: Building) -> Array[int]:
 	var right: B.Skill = building.def()["skill"]
 	var post := Outposts.near(sim, building)
@@ -185,7 +188,7 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	if not workers.is_empty():
 		var problem := workers_problem(sim, building, workers)
 		var is_done := stage(sim, building) == Colony.Stage.DONE
-		var is_moved := is_done and (building.emptying or Hauling.to_move(sim) == Vector2i.ZERO)
+		var is_moved := is_done and (building.emptying or Hauling.to_move(sim, building) == Vector2i.ZERO)
 		if problem == "" and building.job() == Defs.Job.MOVE and is_moved:
 			problem = "There's nothing to move, or no storehouse with room for it."
 		if problem == "" and building.job() == Defs.Job.FARM and is_done:
@@ -199,7 +202,8 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 		elif settler.site != id and wanted:
 			send_home(settler)
 			settler.site = id
-			Outposts.settle(sim, settler, building)
+			if not (building.done and building.kind == Defs.OUTPOST):  # To carry things away.
+				Outposts.settle(sim, settler, building)
 	sim.revision += 1
 	return ""
 

@@ -138,9 +138,10 @@ func workers_fewest() -> int:
 	return _crew().get("workers_fewest", workers_full())
 
 
-## Emptying a storehouse takes the same people as emptying the landing place.
+## Emptying a storehouse takes the same people as emptying the landing place, and so does
+## moving what is at an outpost.
 func _crew() -> Dictionary:
-	return Defs.DEFS[Defs.LANDING] if emptying else def()
+	return Defs.DEFS[Defs.LANDING] if emptying or (done and kind == Defs.OUTPOST) else def()
 
 
 func keeps(good: int) -> bool:

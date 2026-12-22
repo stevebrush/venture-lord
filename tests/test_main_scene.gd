@@ -151,6 +151,26 @@ func test_an_outpost() -> void:
 	var row: Dictionary = _main._hud.window._rows._rows[0]
 	check(row["text"].text.contains("12 of 12, 12 of them idle"), "of its people it says '%s'" % row["text"].text)
 	check(root.get_visible_rect().encloses(_main._hud.window.get_global_rect()), "its window runs off the screen")
+	# What is there can go to a storehouse, but for what they live on.
+	check(not _shows_button("Move to storehouse"), "it can be moved with no storehouse to go to")
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 100})
+	sim.apply_command({"type": "dev_reveal"})
+	for cell in WorldMap.cells_in(Rect2i(post.cell, Vector2i.ONE).grow(12)):
+		if sim.buildings.back() == post and Construction.placement_problem(sim, Defs.STOREHOUSE, cell) == "":
+			sim.apply_command({
+				"type": "place_building", "kind": Defs.STOREHOUSE, "cell": cell,
+				"workers": Crews.suggest_workers(sim, Construction.plan_building(sim, Defs.STOREHOUSE, cell)),
+				"trees": Array([], TYPE_VECTOR2I, "", null),
+			})
+	check_eq(sim.buildings.back().kind, Defs.STOREHOUSE, "what was built beside it")
+	sim.apply_command({"type": "dev_finish", "id": sim.buildings.back().id})
+	await _frames(2)
+	check(not _shows_button("Move everything out"), "it can be shut while people live there")
+	await _click(_button("Move to storehouse"))
+	await _frames(2)
+	await _click(_main._hud.window._roster._use.get_global_rect().get_center())
+	check(sim.workers_at(post.id).size() > 0, "nobody was sent to move it")
+	check(not post.emptying, "it is out of use")
 	await _click(_button("Call them home"))
 	check(row["text"].text.contains("Nobody"), "after calling them home it says '%s'" % row["text"].text)
 	check(not _shows_button("Call them home"), "they can be called home twice")

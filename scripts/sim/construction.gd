@@ -333,7 +333,7 @@ static func finish(sim: Colony, site: Building) -> void:
 			settler.clear_task()
 	if site.job() == Defs.Job.COOK:
 		site.add(B.Good.TIMBER, B.START_FIREWOOD)
-	if site.job() == Defs.Job.NONE:
+	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST:
 		Crews.release(sim, site)
 	if site.kind == Defs.STOREHOUSE:
 		sim.tell({

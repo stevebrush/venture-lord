@@ -105,7 +105,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "nobody there, and no food" if site.kind == Defs.OUTPOST else "fished out, and resting until there are more"
 	var stage := Crews.stage(sim, site)
 	if stage == Colony.Stage.DONE:
-		if site.job() == Defs.Job.MOVE and not site.emptying and Hauling.needs_a_storehouse(sim):
+		if site.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):
 			return "food in the open, and no storehouse with room for it"
 		if site.choosing_seed:
 			return "harvested, with its seed for you to decide"
@@ -123,6 +123,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.emptying:
 		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d things to move out" % site.slots_taken()
 	if site.job() == Defs.Job.MOVE:
+		if site.kind == Defs.OUTPOST and sim.workers_at(site.id).is_empty():
+			return outpost_state(sim, site)
 		if sim.workers_at(site.id).is_empty():
 			return "%s to move" % goods(Hauling.to_move(sim))
 		return "moving goods to a storehouse"
@@ -243,6 +245,8 @@ static func outpost_state(sim: Colony, post: Building) -> String:
 		return "nobody there"
 	if post.scouted < B.OUTPOST_SEES.y:
 		return "%s, looking round the country" % people(living)
+	if Outposts.is_out_of_food(post):
+		return "%s, living on the storehouse there" % people(living)
 	return "%s, with food for %s" % [people(living), days(int(Outposts.days_left(sim, post)))]
 
 
