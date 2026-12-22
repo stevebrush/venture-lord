@@ -3,7 +3,7 @@ extends RefCounted
 ## done. Each ship brings a new list, and is told how the last one went. The more
 ## of it was done, the more the next ship brings.
 
-enum Order { STOREHOUSE, COUNTRY, FISHERY, HOUSES, WELL, FIELDS, FRIENDS, HARVEST, STORES }
+enum Order { STOREHOUSE, COUNTRY, FISHERY, HOUSES, WELL, FIELDS, FRIENDS, HARVEST, STORES, SABBATH }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -17,8 +17,8 @@ const Housing := preload("res://scripts/sim/housing.gd")
 ## What to do before each ship. The last list is for every one after it too.
 const LISTS: Array[Array] = [
 	[Order.STOREHOUSE, Order.COUNTRY, Order.FISHERY, Order.HOUSES],
-	[Order.HOUSES, Order.WELL, Order.FIELDS, Order.FRIENDS],
-	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS],
+	[Order.HOUSES, Order.WELL, Order.FIELDS, Order.FRIENDS, Order.SABBATH],
+	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.SABBATH],
 ]
 
 
@@ -55,6 +55,8 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 			return Vector2i(Farming.season_corn(sim), B.ORDER_HARVEST)
 		Order.STORES:
 			return Vector2i(sim.total_food(), B.ORDER_STORES)
+		Order.SABBATH:  # A church built, and the Sabbath kept.
+			return Vector2i(int(_count(sim, Defs.CHAPEL) > 0) + int(sim.keeps_sabbath), 2)
 	return Vector2i(0, 1)
 
 

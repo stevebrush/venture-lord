@@ -1153,7 +1153,7 @@ func test_a_ship_comes_in() -> void:
 	check(not hud.ship.visible, "it was told twice")
 	check_eq(_main._map.people.count(), 120, "people drawn")
 	check(hud.desk._ship.text.contains("It sails in"), "the desk says '%s'" % hud.desk._ship.text)
-	check_eq(hud.desk._orders.get_child_count(), 4, "new orders on the desk")
+	check_eq(hud.desk._orders.get_child_count(), Orders.LISTS[1].size(), "new orders on the desk")
 	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
 	_main.queue_free()
 	await _frames(2)

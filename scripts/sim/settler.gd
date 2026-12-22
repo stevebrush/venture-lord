@@ -43,6 +43,7 @@ var grief := 0  ## Days of it left.
 var home := 0  ## The bunkhouse they live in, or 0 for none.
 var moved_in := 0  ## The day they did.
 var morale := 100
+var spirits := 0  ## Good spirits on top of that. See Balance.GLAD.
 var refuses := false  ## Morale is so low that they won't work.
 var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
@@ -147,7 +148,7 @@ func is_dead() -> bool:
 
 ## How fast they work, as a percentage.
 func pace() -> int:
-	var percent := B.SLOWEST + (100 - B.SLOWEST) * morale / 100
+	var percent := B.SLOWEST + (100 - B.SLOWEST) * morale / 100 + spirits
 	return percent / 2 if is_starving() else percent
 
 
@@ -204,6 +205,7 @@ func to_dict() -> Dictionary:
 		"home": home,
 		"moved_in": moved_in,
 		"morale": morale,
+		"spirits": spirits,
 		"refuses": refuses,
 		"last_meal": last_meal,
 		"drank": drank,
@@ -249,6 +251,7 @@ func from_dict(data: Dictionary) -> void:
 	home = int(data["home"])
 	moved_in = int(data["moved_in"])
 	morale = int(data["morale"])
+	spirits = int(data["spirits"])
 	refuses = data["refuses"]
 	last_meal = int(data["last_meal"]) as Meal
 	drank = int(data["drank"])

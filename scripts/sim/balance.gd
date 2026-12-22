@@ -190,6 +190,21 @@ const SABBATH_CHEERS := 6  ## Morale regained on a Sabbath that is kept, on top 
 ## up: only the work itself goes faster, and not the walking to it.
 const SABBATH_BOOST := 50
 const SABBATH_FADES := 8
+
+## Good spirits, on top of being content: what each thing people are glad of is worth,
+## and the most it can come to. Each point is a point of work speed over 100.
+const SPIRITS_FROM := 90  ## Only for someone with morale this high.
+const SPIRITS_MOST := 10
+const GLAD := {
+	Pleasure.HOT_MEAL: 3, Pleasure.ROOF: 2, Pleasure.GOOD_AT_IT: 3, Pleasure.HARVEST: 4,
+	Pleasure.EXPLORERS: 2, Pleasure.PRAYERS: 3, Pleasure.SABBATH: 6, Pleasure.RESTED: 4,
+}
+## Low spirits bring on sickness and kill: at morale 0, the odds of falling sick are
+## GLOOM_SICKENS percent higher, and of dying of it GLOOM_KILLS points higher. Each point
+## of good spirits takes SPIRITS_GUARD percent off the first, and a point off the second.
+const GLOOM_SICKENS := 50
+const GLOOM_KILLS := 10
+const SPIRITS_GUARD := 3
 const MEAL_ENJOYED := 3 * TICKS_PER_DAY
 const ROOF_IS_NEW := 15  ## Days.
 

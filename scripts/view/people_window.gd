@@ -325,7 +325,7 @@ func _fill_rows() -> void:
 				line = "I miss %s" % who.mourns
 			says.append("“%s.”" % line)
 		_mood.text = "%s by nature, and %s. %s" % [
-			Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale), " ".join(says)
+			Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale, who.spirits), " ".join(says)
 		]
 	for id in _rows:
 		var settler := _sim.settler_by_id(id)

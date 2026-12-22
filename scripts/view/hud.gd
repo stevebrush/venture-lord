@@ -209,7 +209,7 @@ func _show_people(sim: Colony) -> void:
 	elif sick > 0:
 		_people_button.text = "People: %d sick" % sick
 	var morale := Morale.average_morale(sim)
-	_mood.text = Widgets.sentence(Widgets.mood(morale))
+	_mood.text = Widgets.sentence(Widgets.mood(morale, Morale.average_spirits(sim)))
 	Widgets.fill_bar(_mood_bar, morale / 100.0, 0 if morale >= 55 else (1 if morale >= 30 else 2))
 	Widgets.tint(_people_button, Widgets.WAX if hungry + sick + _wanting > 0 else Widgets.INK)
 

@@ -57,6 +57,7 @@ const ORDERS := {
 	Orders.Order.FRIENDS: "Win the friendship of the people of the country.",
 	Orders.Order.HARVEST: "Bring in two hundred barrels of corn.",
 	Orders.Order.STORES: "Have a hundred barrels of food in store when our next ship comes.",
+	Orders.Order.SABBATH: "Build a church, that God be duly served, and keep the Sabbath.",
 }
 
 static var _icons: Dictionary[String, Texture2D] = {}
@@ -461,8 +462,13 @@ const DEMEANORS := {
 }
 
 
+const GOOD_SPIRITS := 5  ## For "in high spirits".
+
+
 ## What morale comes to, in a word.
-static func mood(morale: int) -> String:
+static func mood(morale: int, spirits := 0) -> String:
+	if spirits >= GOOD_SPIRITS:
+		return "in high spirits"
 	if morale >= 75:
 		return "cheerful"
 	if morale >= 55:

@@ -26,8 +26,8 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 
 
 ## One day of getting sick, or over it. Bad water does it, after a while, and so does
-## sleeping beside someone who has it. Being hungry or without a home makes it likelier
-## and deadlier.
+## sleeping beside someone who has it. Being hungry, low in spirits or without a home
+## makes it likelier and deadlier, and good spirits keep it off.
 static func update_health(sim: Colony, settler: Settler) -> void:
 	settler.tainted = settler.tainted * B.TAINT_LASTS / 100
 	var home := sim.building_by_id(settler.home)
@@ -40,6 +40,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 			return
 		var danger := B.SICK_DIES + (B.SICK_DIES_OUTSIDE if settler.home == 0 else 0)
 		danger += B.SICK_DIES_HUNGRY if is_hungry else 0
+		danger += B.GLOOM_KILLS * (100 - settler.morale) / 100 - settler.spirits
 		if sim.rng.randi_range(1, 100) <= danger:
 			die(sim, settler, "sickness")
 		else:
@@ -51,6 +52,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	if sick_beside > 0:
 		var catching := sick_beside * B.CATCH_ODDS
 		catching = catching * B.SICK_HUNGRY / 100 if is_hungry else catching
+		catching = catching * in_spirits(settler) / 100
 		if sim.rng.randi_range(1, 100000) <= catching:
 			fall_sick(sim, settler)
 			if sick_beside == 1:  # Once for each time it starts to go round.
@@ -61,8 +63,14 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	var odds := (settler.tainted - B.SICKENS_AT) * B.SICK_ODDS
 	odds = odds * B.SICK_OUTSIDE / 100 if settler.home == 0 else odds
 	odds = odds * B.SICK_HUNGRY / 100 if is_hungry else odds
+	odds = odds * in_spirits(settler) / 100
 	if sim.rng.randi_range(1, 100000) <= odds:
 		fall_sick(sim, settler)
+
+
+## How likely someone is to fall sick, as a percentage of the usual, for how they feel.
+static func in_spirits(settler: Settler) -> int:
+	return maxi(10, 100 + B.GLOOM_SICKENS * (100 - settler.morale) / 100 - B.SPIRITS_GUARD * settler.spirits)
 
 
 ## How many of those someone sleeps beside are sick.

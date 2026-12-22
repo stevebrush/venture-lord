@@ -66,8 +66,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	return found
 
 
-## The good things someone has to say just now. They are worth nothing in
-## themselves, but show that what the player did has worked.
+## The good things someone has to say just now. They show that what the player did
+## has worked, and for someone content they add up to good spirits.
 static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 	var found: Array[B.Pleasure] = []
 	if settler.last_meal == Settler.Meal.HOT and settler.since_meal < B.MEAL_ENJOYED:
@@ -136,3 +136,21 @@ static func update_morale(sim: Colony, settler: Settler) -> void:
 			settler.clear_task()
 	elif settler.morale >= B.WORKS_AGAIN_AT:
 		settler.refuses = false
+	settler.spirits = good_spirits(sim, settler)
+
+
+## What someone's good spirits come to, from what they are glad of, if they are content.
+static func good_spirits(sim: Colony, settler: Settler) -> int:
+	if settler.morale < B.SPIRITS_FROM:
+		return 0
+	var total := 0
+	for pleasure in pleasures(sim, settler):
+		total += int(B.GLAD.get(pleasure, 0))
+	return mini(total, B.SPIRITS_MOST)
+
+
+static func average_spirits(sim: Colony) -> int:
+	var total := 0
+	for settler in sim.settlers:
+		total += settler.spirits
+	return total / maxi(1, sim.settlers.size())

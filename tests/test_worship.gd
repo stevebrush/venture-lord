@@ -5,6 +5,8 @@ extends "res://tests/test_colony.gd"
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -105,3 +107,37 @@ func test_worship_keeping_the_sabbath() -> void:
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check(loaded.keeps_sabbath, "the rule is lost on loading")
+
+
+## Being glad of things adds up to good spirits, for someone content, which makes them
+## work faster and keeps sickness off. Low spirits bring it on.
+func test_worship_good_spirits() -> void:
+	var sim := _colony()
+	sim.needs_off = false
+	var settler := sim.settlers[0]
+	settler.demeanor = B.Demeanor.STEADY
+	settler.last_meal = Settler.Meal.HOT
+	settler.since_meal = 0
+	settler.morale = 100
+	check_eq(Morale.good_spirits(sim, settler), B.GLAD[B.Pleasure.HOT_MEAL], "spirits after a hot meal")
+	settler.spirits = Morale.good_spirits(sim, settler)
+	check_eq(Morale.pace(sim, settler), 100 + settler.spirits, "pace in good spirits")
+	check(Health.in_spirits(settler) < 100, "good spirits don't keep sickness off")
+	settler.morale = B.SPIRITS_FROM - 1
+	check_eq(Morale.good_spirits(sim, settler), 0, "spirits with something to complain of")
+	settler.spirits = 0
+	settler.morale = 0
+	check_eq(Health.in_spirits(settler), 100 + B.GLOOM_SICKENS, "the odds of sickness for the miserable")
+	settler.morale = 100
+	check_eq(Health.in_spirits(settler), 100, "the odds of sickness for the content")
+
+
+func test_worship_london_wants_it() -> void:
+	var sim := _colony()
+	check(Orders.LISTS[1].has(Orders.Order.SABBATH), "London doesn't ask for it")
+	check_eq(Orders.progress(sim, Orders.Order.SABBATH), Vector2i(0, 2), "with no church")
+	_with_chapel(sim)
+	check_eq(Orders.progress(sim, Orders.Order.SABBATH), Vector2i(1, 2), "with a church")
+	sim.apply_command({"type": "keep_sabbath", "on": true})
+	check(Orders.is_met(sim, Orders.Order.SABBATH), "a church, and the Sabbath kept")
+

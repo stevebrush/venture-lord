@@ -760,7 +760,7 @@ func _describe_settler(settler: Settler) -> String:
 	if Widgets.person_state(settler) != "":
 		parts.append(Widgets.person_state(settler))
 	else:
-		parts.append(Widgets.mood(settler.morale))
+		parts.append(Widgets.mood(settler.morale, settler.spirits))
 	return ", ".join(parts)
 
 
