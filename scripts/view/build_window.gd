@@ -1,6 +1,6 @@
 extends "res://scripts/view/float_window.gd"
-## Everything that can be built: a picture, what it is for and what it costs.
-## Choosing one closes this, to put it somewhere on the map.
+## Everything that can be built: a picture, what it is for and what it costs, in tabs by
+## what it is for. Choosing one closes this, to put it somewhere on the map.
 
 signal building_chosen(kind: String)
 
@@ -14,7 +14,20 @@ const TEXT_WIDTH := 330.0
 const COST_WIDTH := 96.0
 const MOST_HEIGHT := 560.0
 
+enum Tab { SHELTER, FOOD, ORDER }
+
+const TABS := {Tab.SHELTER: "Shelter", Tab.FOOD: "Food", Tab.ORDER: "Order"}
+const TAB_OF := {
+	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER,
+	Defs.COOK_FIRE: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
+	Defs.FIELD: Tab.FOOD,
+	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
+}
+
 var rows: Dictionary[String, Dictionary] = {}  ## Kind to its controls.
+var tabs: Dictionary[int, Button] = {}
+var tab := Tab.SHELTER
+var _sim: Colony
 
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -23,6 +36,10 @@ var _scroll: ScrollContainer
 func _init() -> void:
 	super(true, Vector2(-SIDE, TOP))
 	_title.text = "Build"
+	tabs = Widgets.tabs(body, TABS, func(chosen: int) -> void:
+		tab = chosen as Tab
+		refresh(_sim)
+	)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(_scroll)
@@ -40,16 +57,25 @@ func set_pictures(picture_of: Callable) -> void:
 		rows[kind]["picture"].texture = picture_of.call(kind)
 
 
+## Turns to the tab a kind of building is in.
+func show_tab_of(kind: String) -> void:
+	tab = TAB_OF.get(kind, Tab.SHELTER)
+	refresh(_sim)
+
+
 func refresh(sim: Colony) -> void:
-	if not visible:
+	_sim = sim
+	if not visible or sim == null:
 		return
+	for each in tabs:
+		tabs[each].set_pressed_no_signal(each == tab)
 	for kind in rows:
 		var row := rows[kind]
 		var unlock := Construction.waits_for(sim, kind)
 		var waits := Widgets.waits_for(unlock)
 		var is_locked := waits[0] != ""
 		# Fields stay a surprise until there is something to plant in them.
-		row["button"].visible = unlock != Defs.Unlock.LATER and unlock != Defs.Unlock.SEED
+		row["button"].visible = unlock != Defs.Unlock.LATER and unlock != Defs.Unlock.SEED and TAB_OF.get(kind, Tab.SHELTER) == tab
 		row["button"].disabled = is_locked
 		row["picture"].modulate = Color(0.35, 0.30, 0.25, 0.45) if is_locked else Color.WHITE
 		row["text"].text = waits[1] if is_locked else Widgets.purpose(kind)
