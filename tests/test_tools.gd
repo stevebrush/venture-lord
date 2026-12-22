@@ -69,8 +69,8 @@ func test_tools_are_left_where_someone_falls() -> void:
 	var team := sim.workers_at(camp.id)
 	Health.die(sim, sim.settler_by_id(team[0]), "a test")
 	Health.fall_sick(sim, sim.settler_by_id(team[1]))
-	check_eq(_holding(sim, B.Good.AXE), 3, "axes still in hand")
-	check_eq(sim.total_on_ground(B.Good.AXE), 2, "axes on the ground")
+	check_eq(_holding(sim, B.Good.AXE), 4, "axes still in hand, one of them in a sick man's")
+	check_eq(sim.total_on_ground(B.Good.AXE), 1, "axes on the ground")
 	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES, "axes in all")
 	# Whoever takes their place picks up the closest.
 	_send(sim, camp, Crews.suggest_workers(sim, camp))
@@ -88,7 +88,7 @@ func test_tools_go_with_the_barrels() -> void:
 	var sim := _colony()
 	var store := _place(sim, sim.map.landing - Vector2i(7, 0))
 	sim.apply_command({"type": "dev_finish", "id": store.id})
-	sim.buildings[0].add(B.Good.FOOD, -50 - B.START_MUSKETS)  # So that there is a slot for everything.
+	sim.buildings[0].add(B.Good.FOOD, 128 - B.START_FOOD)  # So that there is a slot for everything.
 	sim.buildings[0].add(B.Good.SEED, 5)
 	sim.buildings[0].add(B.Good.BAD, 4)
 	_staff(sim, sim.buildings[0], 10)

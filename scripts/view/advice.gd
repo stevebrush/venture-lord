@@ -15,6 +15,7 @@ const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -41,7 +42,10 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	var bad := sim.total_stored(B.Good.BAD)
 	var food_left := Food.days_of_food(sim)
 	if sim.keeps_bad_food and bad >= MANY_BAD and food_left >= WELL_STOCKED:
-		said.append([Widgets.SAILOR, "Those barrels have turned, sir, and rot runs from one to the next. We've plenty. Heave them over the side, before they take the rest."])
+		if _count(sim, Defs.STOREHOUSE) == 0:
+			said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir, and rot runs from one to the next. Heave the bad ones over the side, and get a roof over the rest."])
+		else:
+			said.append([Widgets.SAILOR, "Those barrels have turned, sir, and rot runs from one to the next. We've plenty. Heave them over the side, before they take the rest."])
 	elif not sim.keeps_bad_food and food_left < NEARLY_OUT:
 		said.append([Widgets.SAILOR, "I'd stop throwing the bad barrels out, sir. There's little left for them to spoil, and a starving man isn't particular."])
 	if Standing.would_be(sim) < B.WARNED_BELOW and sim.day() > SETTLED_BY:
@@ -58,7 +62,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "There's still men eating cold out of the barrels. More cooks, or more firewood, or another fire. One of them will cure it."])
 	if sim.buildings[0].fresh() > 0:
 		if _count(sim, Defs.STOREHOUSE) == 0:
-			said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir. Every damp night spoils a little more. I'd want a roof over them."])
+			if not said.any(func(each: Array) -> bool: return each[1].begins_with("Barrels don't keep")):
+				said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir. Every damp night spoils a little more. I'd want a roof over them."])
 		elif sim.workers_at(sim.buildings[0].id).is_empty():
 			said.append([Widgets.SAILOR, "You've a good storehouse, and barrels still sitting on the sand. Somebody ought to carry them in."])
 	if not Exploring.has_explored(sim, Exploring.river_goal(sim)) and Exploring.party_to(sim, Exploring.river_goal(sim)) == null:
@@ -92,6 +97,39 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if said.is_empty():
 		said.append([Widgets.SAILOR, "Nothing to trouble you with today, sir. I'd enjoy it while it lasts."])
 	return said.slice(0, MOST)
+
+
+## For one of Colony.warnings: the "title", "who" says it and what they "say".
+static func warning(sim: Colony, given: Dictionary) -> Dictionary:
+	match int(given["kind"]):
+		Warnings.Kind.HUNGRY:
+			return _says("Men are going hungry", Widgets.SOLDIER, "Hungry men work slowly, sir, then not at all, and after that you bury them. Put every idle hand to fishing or hunting, and see that there's a fire lit and cooks at it. If the neighbors will trade, this is the time to ask.")
+		Warnings.Kind.LOW_FOOD:
+			return _says("The food is running out", Widgets.SAILOR, "I can see the bottom of the stores from here, sir. There's not a month left in them, and no ship I'd swear to. Get more men fishing and hunting while they've strength for it. Short rations, from the desk, would stretch what we have.")
+		Warnings.Kind.DEAD:
+			return _says("The dead lie unburied", Widgets.SOLDIER, "We can't leave him lying there, sir. A body sickens the men who pass it, and takes the heart out of them. Mark out a graveyard and give it a crew, before there are more.")
+		Warnings.Kind.SICK:
+			return _says("Sickness is spreading", Widgets.SOLDIER, "This is how camps die, sir, and it's nearly always the water. The sick will stay at their work, but don't look for much from them. Dig a well, in a green hollow if you can find one, get them under a roof, and keep them fed.")
+		Warnings.Kind.WATER:
+			return _says("The water is turning foul", Widgets.SOLDIER, "Taste that, sir. Salt and slime, and it will be worse by July. Men who drink from this shore all summer won't see the autumn. Dig a well close to the cook fire. Any ground will do better than this.")
+		Warnings.Kind.ROT:
+			var what := "Barrels don't keep in the open, so put up a storehouse and get them under its roof." if not given["had_store"] else "Get whatever is still on the beach into the storehouse."
+			if given["kept_bad"]:
+				what += " And look at the Food page of your desk: keep the bad barrels to eat, or have them thrown out before they turn the rest."
+			return _says("Food has begun to rot", Widgets.SAILOR, "There's a barrel gone bad, sir, and rot runs from one to the next. %s" % what)
+		Warnings.Kind.NO_FIRE:
+			return _says("Nobody is cooking", Widgets.SAILOR, "They're eating out of the barrels, sir, cold, and wasting near a third of it. Build a cook fire and put cooks to it. We'll eat the better, and a good deal longer.")
+		Warnings.Kind.THEFT:
+			return _says("Somebody is stealing food", Widgets.SOLDIER, "There's a barrel broken open in the woods, sir, and nobody will say who did it. It won't be the last. Build a watch house near the stores and put men with muskets in it. And ask what has made them so hungry, or so sour.")
+		Warnings.Kind.GLOOM:
+			return _says("The men are losing heart", Widgets.SOLDIER, "I don't like the quiet, sir. Men this low steal, and refuse their work, and in the end they walk off into the trees. Look at what they complain of, under People. Every one of those things can be put right.")
+		Warnings.Kind.WINTER:
+			return _says("Winter is coming", Widgets.SOLDIER, "There'll be frost within the month, sir, and too many of us sleeping on the ground. I've seen what that does. Build bunkhouses now, while men can still work outdoors.")
+	return _says("London will not be pleased", Widgets.SOLDIER, "If a ship came in today, sir, I'd not care to carry that letter to you. They can send for you, and put another man at this desk. Look at their orders again, and at what they'd weigh, under Standing.")
+
+
+static func _says(title: String, who: String, words: String) -> Dictionary:
+	return {"title": title, "who": who, "say": words}
 
 
 ## Captain Hale has seen what bad water does to an army.

@@ -67,6 +67,8 @@ var _would_be: Label
 var _matters: Judgment
 var _meals: Label
 var _advice: Array[Label] = []
+var _warned: VBoxContainer
+var _warned_shown := -1
 
 
 func _init() -> void:
@@ -86,6 +88,15 @@ func _init() -> void:
 	for i in Advice.MOST:
 		_advice.append(Widgets.paragraph(WIDTH))
 		_pages[Tab.ADVICE].add_child(_advice[i])
+	_pages[Tab.ADVICE].add_child(HSeparator.new())
+	_pages[Tab.ADVICE].add_child(Widgets.section("What they have warned you of"))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pages[Tab.ADVICE].add_child(scroll)
+	_warned = VBoxContainer.new()
+	_warned.add_theme_constant_override("separation", 6)
+	scroll.add_child(_warned)
 
 
 func refresh(sim: Colony) -> void:
@@ -123,6 +134,23 @@ func refresh(sim: Colony) -> void:
 				_advice[i].visible = i < said.size()
 				if i < said.size():
 					_advice[i].text = Widgets.says(said[i][0], said[i][1])
+			_show_warnings(sim)
+
+
+## The newest first. Only made again when there is another.
+func _show_warnings(sim: Colony) -> void:
+	if _warned_shown == sim.warnings.size():
+		return
+	_warned_shown = sim.warnings.size()
+	Widgets.clear(_warned)
+	for i in range(sim.warnings.size() - 1, -1, -1):
+		var said := Advice.warning(sim, sim.warnings[i])
+		_warned.add_child(Widgets.small("%s  ·  %s" % [said["title"], Calendar.text(sim.warnings[i]["day"])]))
+		var words := Widgets.paragraph(WIDTH - 14.0)
+		words.text = Widgets.says(said["who"], said["say"])
+		_warned.add_child(words)
+	if sim.warnings.is_empty():
+		_warned.add_child(Widgets.label("Nothing yet."))
 
 
 func _write_letter(page: VBoxContainer) -> void:

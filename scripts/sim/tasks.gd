@@ -41,7 +41,7 @@ static func end_stint(settler: Settler, length: int) -> void:
 		settler.clear_task()
 
 
-## The sick keep to their own bunkhouse, or to wherever the others are.
+## The sick with no work keep to their own bunkhouse, or to wherever the others are.
 static func _rest(sim: Colony, settler: Settler) -> void:
 	var home := sim.building_by_id(settler.home)
 	var bed := home.cell if home != null else _gathering_place(sim, settler)
@@ -56,7 +56,7 @@ static func update(sim: Colony, settler: Settler) -> void:
 		if Food.go_to_eat(sim, settler):
 			return
 	if not settler.path.is_empty():
-		settler.pos = sim.map.walk(settler.pos, settler.path)
+		settler.pos = sim.map.walk(settler.pos, settler.path, B.SICK_WALKS if settler.sick > 0 else 100)
 		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
 			Discipline.desert(sim, settler)
 		return
@@ -114,12 +114,12 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		return
 	if Food.can_stop_to_eat(settler) and Food.go_to_eat(sim, settler):
 		return
-	if settler.sick == 0 and Tools.see_to(sim, settler):
+	if (settler.sick == 0 or settler.site > 0) and Tools.see_to(sim, settler):
 		return
 	if settler.site < 0:
 		Exploring.muster(sim, settler)
 		return
-	if settler.sick > 0:
+	if settler.sick > 0 and settler.site == 0:
 		_rest(sim, settler)
 		return
 	var site := sim.building_by_id(settler.site)

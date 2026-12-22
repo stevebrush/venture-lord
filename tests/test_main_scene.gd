@@ -28,6 +28,11 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 var _main: Main
 
 
+## The advisers only stop the game in the test of that.
+func _init() -> void:
+	Main.is_quiet = true
+
+
 ## Lets a test build whatever it likes, with plenty to pay for it.
 func _stock_up(sim: Colony) -> void:
 	sim.apply_command({"type": "dev_reveal"})
@@ -38,6 +43,44 @@ func _stock_up(sim: Colony) -> void:
 func test_playing_with_mouse_and_keyboard() -> void:
 	for map_seed in 4:
 		await _play(map_seed)
+
+
+func test_an_adviser_stops_the_game() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	Main.is_quiet = false
+	var sim := _main.sim
+	var window := _main._hud.warning
+	sim.barrels_gone_bad = 1
+	_main.skip_days(4)
+	await _frames(2)
+	check(window.visible, "nobody spoke up about the rot")
+	check_eq(sim.day(), 1, "the day it stopped on")
+	check(window._words.text.contains("storehouse"), "he says '%s'" % window._words.text)
+	check(window._portrait.texture != null, "there is no likeness of him")
+	check(root.get_visible_rect().encloses(window.panel.get_global_rect()), "it runs off the screen")
+	_main.set_speed(3)
+	var ticks := sim.tick_count
+	await _frames(30)
+	check_eq(sim.tick_count, ticks, "the clock while he speaks")
+	await _click(_button("Okay"))
+	check(not window.visible, "it stayed open")
+	await _frames(30)
+	check(sim.tick_count > ticks, "the clock didn't go on")
+	_main.set_speed(0)
+	await _click(_button("Desk"))
+	await _click(_button("Advice"))
+	await _frames(2)
+	var kept := _main._hud.desk._warned
+	check_eq(kept.get_child_count(), 2, "lines about what they have warned of")
+	check((kept.get_child(0) as Label).text.contains("Food has begun to rot"), "the desk kept '%s'" % (kept.get_child(0) as Label).text)
+	check(root.get_visible_rect().encloses(_main._hud.desk.get_global_rect()), "the desk runs off the screen")
+	Main.is_quiet = true
+	_main.queue_free()
+	await _frames(2)
 
 
 func test_the_dev_panel_and_the_rain() -> void:
@@ -922,7 +965,7 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	var sim := _main.sim
 	_stock_up(sim)
 	var beach := sim.buildings[0]
-	beach.add(B.Good.FOOD, -50)  # So that there is a slot for everything.
+	beach.add(B.Good.FOOD, 140 - B.START_FOOD)  # So that there is a slot for everything.
 	_look(sim.map.landing - Vector2i(3, 0))
 	await _frames(2)
 	await _click(_on_screen(beach.cell + Vector2i(1, 1)))
@@ -937,7 +980,7 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	})
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(3)
-	check(_main._hud._news_text.text.contains("%d barrels are still" % (B.START_FOOD - 50)), "said '%s'" % _main._hud._news_text.text)
+	check(_main._hud._news_text.text.contains("140 barrels are still"), "said '%s'" % _main._hud._news_text.text)
 	check(_main._map.signs.has("people %d" % beach.id), "no sign over the landing place")
 	await _click(_button("Move to storehouse"))
 	await _click(_button("Use 10 people"))

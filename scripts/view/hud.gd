@@ -35,6 +35,7 @@ const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
+const WarningWindow := preload("res://scripts/view/warning_window.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -74,6 +75,7 @@ var people: PeopleWindow
 var overview: OverviewMap
 var trade: TradeWindow
 var welcome: WelcomeWindow
+var warning: WarningWindow
 var evaluation: EvaluationWindow
 var ending: EndingWindow
 var explore: ExploreWindow
@@ -159,6 +161,8 @@ func _ready() -> void:
 	root.add_child(report)
 	ship = ShipWindow.new()
 	root.add_child(ship)
+	warning = WarningWindow.new()
+	root.add_child(warning)
 	menu = MenuWindow.new()
 	root.add_child(menu)
 	show_tool(Tool.LOOK)
@@ -232,7 +236,7 @@ func _show_exploring(sim: Colony) -> void:
 
 ## Whether a window is up that the player has to answer before anything else.
 func is_telling() -> bool:
-	return [trade, welcome, report, evaluation, ending, ship].any(func(each: Control) -> bool: return each.visible)
+	return [trade, welcome, report, evaluation, ending, ship, warning].any(func(each: Control) -> bool: return each.visible)
 
 
 ## Tells the player what has happened since the last time.
@@ -248,7 +252,7 @@ func _show_news(sim: Colony) -> void:
 		if item["kind"] == "death":
 			died.get_or_add(item["of"], []).append(item["name"])
 		elif item["kind"] == "sick":
-			lines.append("%s has fallen sick, and can't work." % item["name"])
+			lines.append("%s has fallen sick. The sick get little done." % item["name"])
 			bad = true
 		elif item["kind"] == "theft":
 			lines.append("A barrel of food has gone from the %s. Nobody saw who took it." % item["store"].to_lower())

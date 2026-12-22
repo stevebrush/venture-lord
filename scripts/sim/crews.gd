@@ -162,7 +162,7 @@ static func workers_problem(sim: Colony, building: Building, workers: Array[int]
 		var settler := sim.settler_by_id(id)
 		if settler == null or settler.site < 0:
 			return "Some of those people are off exploring."
-		if settler.sick > 0:
+		if settler.sick > 0 and settler.site != building.id:
 			return "%s is sick." % settler.name
 		if not is_free_for(settler, building):
 			return "%s already has a job at the %s." % [
@@ -201,39 +201,9 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	return ""
 
 
-## Sends up to `count` idle people to take the places of some who have fallen sick or
-## died, the likeliest first, so that the player needn't. Nobody is made to do what they
-## can't stand, and nobody starving goes: those the player has to choose.
-static func fill_in(sim: Colony, building: Building, count: int) -> void:
-	if building == null or building.spent or building.emptying or not building.takes_workers():
-		return
-	if stage(sim, building) == Colony.Stage.DONE:
-		return
-	count = mini(count, workers_max(sim, building) - sim.workers_at(building.id).size())
-	if count <= 0 or sim.idle_count() == 0:
-		return
-	for id in candidates(sim, building):
-		var settler := sim.settler_by_id(id)
-		if count <= 0:
-			break
-		if settler.is_idle() and not settler.is_starving() and not settler.dislikes(building.work_kind()):
-			send_home(settler)
-			settler.site = building.id
-			count -= 1
-	sim.revision += 1
-
-
-## How many who worked at a building are away from it sick.
-static func sick_from(sim: Colony, building: Building) -> int:
-	return sim.settlers.filter(func(each: Settler) -> bool: return each.sick > 0 and each.was_at == building.id).size()
-
-
-## Once a day: anyone who has become idle takes the place of someone who is still sick.
-static func cover_for_the_sick(sim: Colony) -> void:
-	for building in sim.buildings:
-		var away := sick_from(sim, building)
-		if away > 0:
-			fill_in(sim, building, mini(away, people_short(sim, building)))
+## How many of the people at a building are sick. They stay, and get little done.
+static func sick_at(sim: Colony, building: Building) -> int:
+	return sim.settlers.filter(func(each: Settler) -> bool: return each.sick > 0 and each.site == building.id).size()
 
 
 static func free_people(sim: Colony, people: Array[int]) -> String:

@@ -16,7 +16,9 @@ const START_DAY := 1
 
 ## Starting party and stores.
 const START_SETTLERS := 100
-const START_FOOD := 190  ## Barrels.
+## Barrels. When Newport sailed there was enough for thirteen weeks and a half, wrote
+## Wingfield, the first president. This lasts about as long, with what they catch.
+const START_FOOD := 260
 ## Loads, from the ship. Enough for a storehouse, but not for a cook fire as well.
 const START_LUMBER := 45
 const DISMANTLE_RETURNS := 50  ## Percent of a building's lumber.
@@ -179,6 +181,15 @@ const NEWS_REMEMBERED := 10
 ## A complaint that costs someone less than this still counts, but they don't bother
 ## to say so.
 const SPEAKS_UP := 8
+## When the advisers stop the game to say something. See warnings.gd.
+const WARN_HUNGRY := 10  ## Percent of everyone.
+const WARN_FOOD := 25.0  ## Days of it left.
+const WARN_SICK := 6  ## People.
+const WARN_NO_FIRE := 6  ## Days after landing.
+const WARN_MORALE := 40  ## On average.
+const WARN_WINTER := 10  ## The month from which they talk of roofs.
+const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
+
 ## Good things that people say. They only tell the player what is going well.
 enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED }
 
@@ -344,6 +355,10 @@ const SICK_HUNGRY := 150  ## for anyone hungry.
 ## goes round about once for each who has it.
 const CATCH_ODDS := 200
 const SICK_DAYS := Vector2i(10, 20)
+## Those with work stay at it while they are sick, with this percent of their usual work
+## and walking.
+const SICK_WORKS := 25
+const SICK_WALKS := 50
 ## Chances in a hundred of dying of it, and how much more without a home or food.
 const SICK_DIES := 15
 const SICK_DIES_OUTSIDE := 10

@@ -681,7 +681,8 @@ func test_moving_barrels_to_a_storehouse() -> void:
 	check(not Crews.needs_people(sim, beach), "the landing place wants people with no storehouse")
 	check(_staff(sim, beach, 5) != "", "sent people to move barrels nowhere")
 	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(6, 0))
-	check_eq(Hauling.to_move(sim), Vector2i(B.START_FOOD, 200 - B.START_FOOD), "barrels and tools to move")
+	beach.add(B.Good.FOOD, 190 - B.START_FOOD)  # So that there is a slot for them all.
+	check_eq(Hauling.to_move(sim), Vector2i(190, 10), "barrels and tools to move")
 	check(Crews.needs_people(sim, beach), "nothing says there are barrels to move")
 	_run(sim, 5)
 	check_eq(store.amount(B.Good.FOOD), 0, "barrels that moved themselves")
@@ -692,7 +693,7 @@ func test_moving_barrels_to_a_storehouse() -> void:
 	_run_until(sim, func() -> bool: return sim.idle_count() == 100, 60)
 	check_eq(sim.idle_count(), 100, "idle once it is done")
 	check_eq(beach.amount(B.Good.FOOD), 0, "barrels left behind")
-	check_eq(store.amount(B.Good.FOOD), B.START_FOOD, "barrels in the storehouse")
+	check_eq(store.amount(B.Good.FOOD), 190, "barrels in the storehouse")
 	check_eq(Hauling.to_move(sim), Vector2i.ZERO, "goods to move afterwards")
 
 	# Anything that comes later waits to be moved too, if there is a slot for it.

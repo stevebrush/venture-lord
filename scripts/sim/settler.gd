@@ -53,8 +53,7 @@ var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
 var ate := 0  ## How bad the food was, the same way.
 var tainted := 0  ## What all the bad water and food so far has done to them.
-var sick := 0  ## Days of it left. They can't work, and aren't idle either.
-var was_at := 0  ## Where they worked before that.
+var sick := 0  ## Days of it left. They get little done, and aren't idle either.
 var water := B.Water.SWEET  ## What sort they are carrying.
 var work_owed := 0  ## Part of a tick's work, in hundredths.
 var hunger := 0  ## Since they were last full. See Balance.MEAL.
@@ -153,6 +152,8 @@ func is_dead() -> bool:
 ## How fast they work, as a percentage.
 func pace() -> int:
 	var percent := B.SLOWEST + (100 - B.SLOWEST) * morale / 100 + spirits
+	if sick > 0:
+		percent = percent * B.SICK_WORKS / 100
 	return percent / 2 if is_starving() else percent
 
 
@@ -220,7 +221,6 @@ func to_dict() -> Dictionary:
 		"ate": ate,
 		"tainted": tainted,
 		"sick": sick,
-		"was_at": was_at,
 		"water": water,
 		"work_owed": work_owed,
 		"hunger": hunger,
@@ -270,7 +270,6 @@ func from_dict(data: Dictionary) -> void:
 	ate = int(data["ate"])
 	tainted = int(data["tainted"])
 	sick = int(data["sick"])
-	was_at = int(data["was_at"])
 	water = int(data["water"]) as B.Water
 	work_owed = int(data["work_owed"])
 	hunger = int(data["hunger"])

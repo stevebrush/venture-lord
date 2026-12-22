@@ -36,6 +36,7 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -52,7 +53,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 35
+const SAVE_VERSION := 36
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -68,6 +69,9 @@ var reports: Array[Dictionary] = []
 ## Each time explorers met a people for the first time: "who" (see peoples.gd), how many
 ## "went", how that changed what they think as "regard", and the "day".
 var meetings: Array[Dictionary] = []
+## What the advisers have stopped the governor to say: which "kind", on which "day". See
+## warnings.gd.
+var warnings: Array[Dictionary] = []
 var reputation := B.REPUTATION  ## With London, out of 100. See standing.gd.
 ## Each judgment, in order: the "day", the reputation "before" and "after", whether it was
 ## the "last", and the "matters" that were weighed, as [Standing.Matter, change, number].
@@ -210,7 +214,6 @@ func tick() -> void:
 		neighbors.new_day(day(), weather.raining)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
-		Crews.cover_for_the_sick(self)
 		Burial.tidy(self)
 		Hunting.new_day(self)
 		Hunting.dismiss_if_hunted_out(self)
@@ -218,6 +221,7 @@ func tick() -> void:
 		if Worship.is_rest_day(self):
 			rested_on = day()
 		Standing.new_day(self)
+		Warnings.new_day(self)
 		Food.throw_out_bad(self)
 		Discipline.new_day(self)
 	if weather.raining:
@@ -488,6 +492,7 @@ func to_dict() -> Dictionary:
 		"parties": parties.map(func(each: Expedition) -> Dictionary: return each.to_dict()),
 		"reports": reports.duplicate(true),
 		"meetings": meetings.duplicate(true),
+		"warnings": warnings.duplicate(true),
 		"reputation": reputation,
 		"evaluations": evaluations.duplicate(true),
 		"last_look": last_look.duplicate(),
@@ -581,6 +586,7 @@ func from_dict(data: Dictionary) -> void:
 		parties.append(party)
 	reports.assign(_whole_numbers(data["reports"]))
 	meetings.assign(_whole_numbers(data["meetings"]))
+	warnings.assign(_whole_numbers(data["warnings"]))
 	reputation = int(data["reputation"])
 	evaluations.assign(_whole_numbers(data["evaluations"]))
 	last_look = _whole(data["last_look"])

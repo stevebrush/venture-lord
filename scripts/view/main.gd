@@ -49,6 +49,9 @@ const TERRAIN_NAMES := {
 	WorldMap.Terrain.MARSH: "Marsh, slow going and no place to live",
 }
 
+## Whether the advisers never stop the game, for tests and tools that play by themselves.
+static var is_quiet := false
+
 var sim := Colony.new()
 ## Which map to play. Set before adding to the tree; -1 picks one.
 var map_seed := -1
@@ -76,6 +79,7 @@ var _evaluations_read := 0  ## How many judgments the player has seen.
 var _knows_ending := false  ## Whether the player has been told how it ended.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
+var _warnings_heard := 0  ## How many times the advisers have stopped the game to say something.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
@@ -99,6 +103,7 @@ func _ready() -> void:
 		_saved_at = sim.tick_count
 		_reports_read = sim.reports.size()
 		_meetings_seen = sim.meetings.size()
+		_warnings_heard = sim.warnings.size()
 		_ships_met = sim.ship.landings.size()
 		_evaluations_read = sim.evaluations.size()
 		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED]
@@ -164,6 +169,11 @@ func _ready() -> void:
 	)
 	_hud.report.read.connect(func() -> void:
 		_hud.report.hide()
+		_map.eye.locked = false
+		_stop_for_player()
+	)
+	_hud.warning.read.connect(func() -> void:
+		_hud.warning.hide()
 		_map.eye.locked = false
 		_stop_for_player()
 	)
@@ -346,6 +356,12 @@ func _stop_for_player() -> bool:
 		_map.eye.look_at_place(sim.map.landing)
 		_hud.ship.open(sim, sim.ship.landings[_ships_met])
 		_ships_met += 1
+	elif sim.warnings.size() > _warnings_heard and not is_quiet:
+		put_tool_away()
+		_clock = 0.0
+		_map.eye.locked = true
+		_hud.warning.open(sim, sim.warnings[_warnings_heard])
+		_warnings_heard += 1
 	else:
 		return false
 	return true

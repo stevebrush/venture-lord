@@ -3,7 +3,6 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Crews := preload("res://scripts/sim/crews.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -18,11 +17,9 @@ static func count_sick(sim: Colony) -> int:
 
 
 static func die(sim: Colony, settler: Settler, cause: String) -> void:
-	var place := sim.building_by_id(settler.site)
 	Tasks.give_up(sim, settler)  # Puts down whatever they had.
 	Tools.drop(sim, settler)
 	sim.settlers.erase(settler)
-	Crews.fill_in(sim, place, 1)
 	Burial.lay_out(sim, settler)
 	sim.dead.append({"name": settler.name, "day": sim.day(), "of": cause})
 	sim.tell({"kind": "death", "name": settler.name, "of": cause})
@@ -89,27 +86,21 @@ static func sick_at_home(sim: Colony, settler: Settler) -> int:
 	return count
 
 
+## Those with work stay at it, and get little done. Everyone else lies down.
 static func fall_sick(sim: Colony, settler: Settler) -> void:
 	if count_sick(sim) == 0:
 		sim.tell({"kind": "sick", "name": settler.name})
-	Tasks.give_up(sim, settler)
-	Tools.drop(sim, settler)  # For whoever takes their place.
-	settler.was_at = settler.site
-	settler.site = 0
+	if settler.site == 0 or settler.task in [Settler.Task.STEAL, Settler.Task.STOCKS, Settler.Task.DESERT]:
+		Tasks.give_up(sim, settler)
 	settler.sick = sim.rng.randi_range(B.SICK_DAYS.x, B.SICK_DAYS.y)
-	Crews.fill_in(sim, sim.building_by_id(settler.was_at), 1)
 	sim.revision += 1
 
 
-## Goes back to where they worked, if nobody has taken their place.
 static func get_well(sim: Colony, settler: Settler) -> void:
 	settler.sick = 0
 	settler.tainted = settler.tainted * B.TAINT_AFTER / 100
-	var place := sim.building_by_id(settler.was_at)
-	if place != null and Crews.people_short(sim, place) > 0:
-		settler.site = place.id
-	settler.was_at = 0
-	settler.clear_task()
+	if settler.site == 0:
+		settler.clear_task()
 	sim.revision += 1
 
 

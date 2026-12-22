@@ -87,11 +87,11 @@ static func goal_title(sim: Colony, where: Expedition.Goal) -> String:
 ## is short of people.
 static func doing(sim: Colony, site: Building) -> String:
 	var now := _doing(sim, site)
-	var short := Crews.people_short(sim, site)
-	if now == "" or short == 0 or sim.workers_at(site.id).is_empty():
+	if now == "" or sim.workers_at(site.id).is_empty():
 		return now
-	var sick := Crews.sick_from(sim, site)
-	return "%s, %s short%s" % [now, people(short), ", with %d sick" % sick if sick > 0 else ""]
+	var short := Crews.people_short(sim, site)
+	var sick := Crews.sick_at(sim, site)
+	return now + (", %s short" % people(short) if short > 0 else "") + (", %d sick and slow" % sick if sick > 0 else "")
 
 
 static func _doing(sim: Colony, site: Building) -> String:
@@ -371,11 +371,9 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		if settler.task == Settler.Task.CAMP:
 			return "resting, out exploring"
 		return "exploring" if party.is_out() else "setting out to explore"
-	if settler.sick > 0:
-		return "sick"
 	var site := sim.building_by_id(settler.site)
 	if site == null:
-		return "idle"
+		return "sick" if settler.sick > 0 else "idle"
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
 	var place := site.title().to_lower()

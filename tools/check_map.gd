@@ -36,6 +36,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var began := Time.get_ticks_msec()
+	Main.is_quiet = true
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = int(_options["seed"])
 	root.add_child(_main)

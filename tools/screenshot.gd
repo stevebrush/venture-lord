@@ -29,6 +29,7 @@ func _initialize() -> void:
 
 
 func _play() -> void:
+	Main.is_quiet = true
 	var main: Main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

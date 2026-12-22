@@ -280,8 +280,9 @@ func find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 
 ## Walks for one tick, taking steps off the path as they are reached. Returns the
 ## new position.
-func walk(pos: Vector2, path: Array[Vector2i]) -> Vector2:
-	var effort := B.WALK_SPEED
+## `pace` is how fast, as a percentage of the usual.
+func walk(pos: Vector2, path: Array[Vector2i], pace := 100) -> Vector2:
+	var effort := B.WALK_SPEED * pace / 100.0
 	while effort > 0.0 and not path.is_empty():
 		var next := Vector2(path[0])
 		var cost := move_cost(path[0])

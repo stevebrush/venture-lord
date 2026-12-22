@@ -23,6 +23,7 @@ const BLEND := 0.18  ## Seconds to go from one movement to another.
 const TURNS := 9.0  ## How quickly they face a new way.
 const STROLL := 0.8  ## Tiles a second, for people in the neighbors' town.
 const TOWNSPEOPLE := 16
+const SICK_RATE := 0.4  ## How fast the sick go about their work.
 const STRIDES := 1.55  ## Steps of the walk for each tile, so feet don't slide.
 
 const SKIN := Color(0.62, 0.37, 0.235)
@@ -256,7 +257,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	var move := "stand"
 	var tool := ""
 	var rate := 0.8 + settler.id % 7 * 0.07
-	if settler.sick > 0 and not is_walking and settler.meal == 0:
+	if settler.sick > 0 and not is_walking and settler.meal == 0 and not settler.is_working():
 		move = "lie"
 	elif is_walking:
 		move = "carry" if is_loaded else "walk"
@@ -266,6 +267,8 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	elif settler.is_working():
 		move = WORK[settler.task][0]
 		tool = WORK[settler.task][1]
+		if settler.sick > 0:
+			rate *= SICK_RATE
 	elif Discipline.in_stocks(settler):
 		var house := sim.building_by_id(settler.to_id)
 		var at_post := settler.id % 2 == 1
