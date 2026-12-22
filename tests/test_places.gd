@@ -166,8 +166,9 @@ func test_places_jamestown() -> void:
 	check(first.is_walkable(far) and not first.reachable(first.start, far), "the far bank at %s" % far)
 	var seen := WorldMap.cells_in(WorldMap.WHOLE).filter(func(cell: Vector2i) -> bool:
 		return cell.y > first.landing.y + 20 and WorldMap.cells_in(Rect2i(cell, Defs.DEFS[Defs.WELL]["size"])).all(func(spot: Vector2i) -> bool:
-			return first.in_bounds(spot) and first.terrain_at(spot) == WorldMap.Terrain.GRASS and first.is_explored(spot)))
+			return first.in_bounds(spot) and first.terrain_at(spot) == WorldMap.Terrain.GRASS and not first.trees.has(spot) and first.is_explored(spot)))
 	check(not seen.is_empty(), "they didn't see the far bank")
+	check(range(first.landing.y, seen[0].y).all(func(y: int) -> bool: return first.is_explored(Vector2i(first.landing.x, y))), "the far bank is cut off by mist")
 	check_eq(Construction.placement_problem(games[0], Defs.WELL, seen[0]), "Nobody can get there.", "building across the James")
 	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, first.landing.y + 10)):
 		if first.is_walkable(cell) and not first.reachable(first.start, cell):

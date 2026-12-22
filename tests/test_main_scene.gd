@@ -1530,6 +1530,25 @@ func _play(map_seed: int) -> void:
 	check(sim.building_at(_main._map.cell_at(roof)) != store, "the roof point is over its own ground")
 	await _click(roof)
 	check_eq(_main._selected, store.id, "shown after clicking the roof")
+
+	# Trees in the way don't stop a click. The building shows through them, and so does
+	# anyone behind them.
+	_main.open_building(0)
+	var real := sim.map.trees.duplicate()
+	for cell in WorldMap.cells_in(store.rect().grow(4)):
+		if not store.rect().has_point(cell):
+			sim.map.trees[cell] = 0
+	sim.revision += 1
+	await _frames(2)
+	await _click(roof)
+	check_eq(_main._selected, store.id, "shown after clicking through trees")
+	await _frames(2)
+	var view_of := _main._map.buildings
+	check(view_of.drawn[store.id].body.material_overlay == view_of.hidden, "the building doesn't show through the trees")
+	var people := _main._map.people
+	check(people._may_be_hidden(Vector2(store.cell)), "nothing hides someone in the woods")
+	sim.map.trees = real
+	sim.revision += 1
 	store.done = false
 	_main._map.eye.focus = view
 	await _frames(3)

@@ -6,6 +6,7 @@ const LandView := preload("res://scripts/view/map/land_view.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SIZES: Array[float] = [44.0, 30.0, 21.0, 15.0, 10.5, 7.0, 4.5]  ## Tiles from top to bottom of the screen.
+const START := 2  ## Which of those a game opens at.
 const PITCH := 30.0  ## Degrees down from level. At 30 a tile is twice as wide as it is high.
 const FAR_OFF := 80.0
 const PAN_SPEED := 0.95  ## Screens a second.
@@ -21,7 +22,7 @@ var edge_pans := true
 var locked := false  ## Stays where it is, whatever the player does.
 
 var _land: LandView
-var _zoom := 4
+var _zoom := START
 var _side := 0  ## Quarter turns, counted on past four so that it turns the short way.
 var _yaw := 45.0
 var _pinch := 1.0

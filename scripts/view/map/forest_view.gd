@@ -1,8 +1,6 @@
 extends Node3D
 ## The trees, stumps and grass: a few models, repeated many times over. Each square of
 ## the map is drawn in one go for each kind of tree, so thousands cost little.
-##
-## Trees that stand in front of something the player needs to see are faded.
 
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const TreeModels := preload("res://scripts/view/map/tree_models.gd")
@@ -11,9 +9,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const CHUNK := 16  ## Cells along the side of each square.
 const VARIANTS := 3
 const TUFTS := 5  ## For each cell of open grass, at most.
-const FADED := 0.72  ## How much of a tree is left out when it is in the way.
 const TAKEN := 0.35  ## How strongly trees that another camp has are marked.
-const HIDES := [0.7, 1.4, 2.1, 2.8, 3.5]  ## Cells behind a tree that it can hide.
 
 var _land: LandView
 var _leaves: ShaderMaterial
@@ -27,7 +23,6 @@ var _places: Dictionary[Vector2i, Array] = {}  ## Where a tree is: its MultiMesh
 var _shown: Dictionary[Vector2i, int] = {}  ## The trees drawn now.
 var _stumps: Dictionary[Vector2i, bool] = {}
 var _built_on: Dictionary[Vector2i, bool] = {}
-var _faded: Dictionary[Vector2i, bool] = {}
 var marked: Dictionary[Vector2i, float] = {}  ## How strongly, from 0 to 1.
 
 
@@ -84,26 +79,6 @@ func refresh(built_on: Dictionary[Vector2i, bool]) -> void:
 		_draw_tufts(chunk)
 
 
-## Fades every tree that comes between the camera and one of these areas. `toward` is
-## the way along the ground to the camera.
-func see_past(areas: Array[Rect2i], toward: Vector2) -> void:
-	var fading: Dictionary[Vector2i, bool] = {}
-	for area in areas:
-		var clear := Rect2(Vector2(area.position) - Vector2(0.9, 0.9), Vector2(area.size) + Vector2(0.8, 0.8))
-		for cell in WorldMap.cells_in(area.grow(5)):
-			if _shown.has(cell) and not fading.has(cell):
-				if HIDES.any(func(far: float) -> bool: return clear.has_point(Vector2(cell) - toward * far)):
-					fading[cell] = true
-	var before := _faded
-	_faded = fading
-	for cell in before:
-		if not fading.has(cell):
-			_show_state(cell)
-	for cell in fading:
-		if not before.has(cell):
-			_show_state(cell)
-
-
 ## Marks these trees, and no others.
 func mark(cells: Dictionary[Vector2i, float]) -> void:
 	var before := marked
@@ -135,7 +110,7 @@ func _show_state(cell: Vector2i) -> void:
 
 
 func _state_of(cell: Vector2i) -> Color:
-	return Color(FADED if _faded.has(cell) else 0.0, marked.get(cell, 0.0), 0.0, 0.0)
+	return Color(marked.get(cell, 0.0), 0.0, 0.0, 0.0)
 
 
 func _draw_chunk(chunk: Vector2i) -> void:

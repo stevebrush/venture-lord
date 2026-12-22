@@ -14,6 +14,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const MapView := preload("res://scripts/view/map/map_view.gd")
@@ -545,9 +546,9 @@ func _open_on_orders() -> void:
 func _set_off() -> void:
 	opening = false
 	set_speed(1)
-	_map.eye.glide_to(SeaView.berth(sim), 4)
+	_map.eye.glide_to(SeaView.berth(sim), Eye.START)
 	await get_tree().create_timer(WATCH_SHIP).timeout
-	_map.eye.glide_to(sim.map.landing + sim.map.inland() * 3, 4)
+	_map.eye.glide_to(sim.map.landing + sim.map.inland() * 3, Eye.START)
 	var note := "The men are ashore. The colony is yours to govern."
 	if sim.ship.at == Ship.At.HERE:
 		var sails := (sim.tick_count + sim.ship.ticks_left) / B.TICKS_PER_DAY
@@ -718,6 +719,9 @@ func _show_mouse() -> void:
 
 	_show_reach(cell)
 	var selected := sim.building_by_id(_selected)
+	var is_over_map := _tool == Hud.Tool.LOOK and get_viewport().gui_get_hovered_control() == null
+	var pointed := _map.building_at(sim, mouse) if is_over_map else null
+	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0])
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
 	elif _plan != null:

@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const CornLook := preload("res://scripts/view/map/corn_look.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -29,7 +30,10 @@ class Drawn:
 	var logs := 0
 
 
+const POINTED_OUT := Color(1.0, 0.96, 0.82, 0.9)
+
 var drawn: Dictionary[int, Drawn] = {}
+var hidden := HiddenLook.over(HiddenLook.BUILDING, POINTED_OUT)
 
 var _land: LandView
 var _models: BuildingModels
@@ -136,6 +140,12 @@ func hit_by(sim: Colony, from: Vector3, along: Vector3) -> Dictionary:
 			if best.is_empty() or far < best["far"]:
 				best = {"building": building, "far": far}
 	return best
+
+
+## Draws a line round these buildings wherever trees hide them, and round no others.
+func point_out(ids: Array[int]) -> void:
+	for id: int in drawn:
+		drawn[id].body.material_overlay = hidden if id in ids else null
 
 
 ## A model of a kind of building, finished.

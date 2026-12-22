@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
+const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
@@ -15,6 +16,8 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
+const HIDDEN := Color(0.98, 0.90, 0.62, 0.9)  ## The line round anyone behind a tree or a building.
+const HIDES := 5.0  ## Cells behind something that it can hide someone.
 const TALL := 0.74  ## In tiles. The body below is made one unit tall.
 const BLEND := 0.18  ## Seconds to go from one movement to another.
 const TURNS := 9.0  ## How quickly they face a new way.
@@ -89,6 +92,7 @@ class Figure:
 	var cloth := StandardMaterial3D.new()
 	var before := Vector2.ZERO
 	var good := -1
+	var looked_from := Vector2i.MAX  ## Where they were when it was last worked out what hides them.
 
 
 ## Someone in the neighbors' town. They are only for show, and the sim knows nothing of
@@ -111,6 +115,10 @@ var _visitor_body := ArrayMesh.new()
 var _tools: Dictionary[String, ArrayMesh] = {}
 var _moves := AnimationLibrary.new()
 var _figures: Dictionary[int, Figure] = {}
+var _hidden := HiddenLook.over(HiddenLook.PERSON, HIDDEN)
+var _in_the_open := HiddenLook.mask(HiddenLook.PERSON)
+var _hiders: Array[Dictionary] = []  ## By cell: what can stand in front of someone.
+var _toward := Vector2.ZERO  ## The way along the ground to the camera.
 var visitors: Array[Figure] = []
 var show_visitors := false  ## Whether anyone can see them.
 var show_town := false  ## The same of the people in the neighbors' town.
@@ -134,6 +142,40 @@ func remember_positions(sim: Colony) -> void:
 		figure.before = sim.neighbors.pos
 
 
+## Call when trees or buildings have changed, or the camera has turned.
+func set_hiders(trees: Dictionary, built_on: Dictionary, toward: Vector2) -> void:
+	_hiders = [trees, built_on]
+	_toward = toward
+	var everyone: Array[Figure] = _figures.values() + visitors
+	for person in townspeople:
+		everyone.append(person.figure)
+	for figure in everyone:
+		figure.looked_from = Vector2i.MAX
+
+
+## Gives someone an outline if there may be something in front of them. It only shows
+## where there is.
+func _look_for_hiders(figure: Figure) -> void:
+	var at := Vector2(figure.root.position.x, figure.root.position.z)
+	var spot := Vector2i((at * 2.0).round())
+	if spot == figure.looked_from:
+		return
+	figure.looked_from = spot
+	figure.body.material_overlay = _hidden if _may_be_hidden(at) else _in_the_open
+
+
+func _may_be_hidden(at: Vector2) -> bool:
+	var far := 0.5
+	while far <= HIDES:
+		for aside: float in [-0.8, 0.0, 0.8]:
+			var cell := Vector2i((at + _toward * far + _toward.orthogonal() * aside).round())
+			for hiders in _hiders:
+				if hiders.has(cell):
+					return true
+		far += 0.7
+	return false
+
+
 ## `between` is how far it is from the last tick to the next. `speed` is that of the
 ## game.
 func show_state(sim: Colony, between: float, delta: float, speed: float) -> void:
@@ -144,6 +186,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 			_figures[settler.id] = _new_figure(settler.id, _body)
 			_figures[settler.id].before = settler.pos
 		_show(sim, settler, _figures[settler.id], between, delta, speed)
+		_look_for_hiders(_figures[settler.id])
 	for id: int in _figures.keys():
 		if not there.has(id):
 			_figures[id].root.queue_free()
@@ -285,6 +328,7 @@ func _show_visitors(neighbors: Neighbors, between: float, delta: float, speed: f
 		var way := neighbors.pos - from
 		var is_walking := way.length() > 0.001 and speed > 0.0
 		figure.root.position = _land.place(from.lerp(neighbors.pos, between) + PARTY[i])
+		_look_for_hiders(figure)
 		if is_walking:
 			var facing := atan2(way.x, way.y)
 			figure.root.rotation.y = lerp_angle(figure.root.rotation.y, facing, clampf(delta * TURNS * maxf(speed, 1.0), 0.0, 1.0))
@@ -333,6 +377,7 @@ func _show_town(delta: float, speed: float) -> void:
 				person.to = _town_spots.pick_random() + Vector2(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4))
 				person.is_loaded = randf() < 0.3
 		figure.root.position = _land.place(person.at)
+		_look_for_hiders(figure)
 		figure.load.visible = person.is_loaded and is_walking
 		var move := ("carry" if figure.load.visible else "walk") if is_walking else "stand"
 		_move(figure, move, 0.0 if speed <= 0.0 else (STROLL * STRIDES * minf(speed, 3.0) if is_walking else 0.9))

@@ -52,16 +52,17 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if sim.ration == B.Ration.STARVATION:
 		said.append([Widgets.SOLDIER, "You can hold men to rations like these for a little while. Not for long, and they'll hate you for it."])
 	var cold := sim.settlers.filter(func(each: Settler) -> bool: return each.last_meal == Settler.Meal.COLD).size()
-	if cold > sim.settlers.size() / 4:
-		if _count(sim, Defs.COOK_FIRE) == 0:
-			said.append([Widgets.SAILOR, "They're eating out of the barrels, sir, and wasting a good part of it. Give a cook a pot and a fire, and it'd go a good deal further."])
-		else:
-			said.append([Widgets.SAILOR, "There's still men eating cold out of the barrels. More cooks, or more firewood, or another fire. One of them will cure it."])
+	if _count(sim, Defs.COOK_FIRE) == 0:
+		said.append([Widgets.SAILOR, "They're eating out of the barrels, sir, and wasting a good part of it. Give a cook a pot and a fire, and it'd go a good deal further."])
+	elif cold > sim.settlers.size() / 4:
+		said.append([Widgets.SAILOR, "There's still men eating cold out of the barrels. More cooks, or more firewood, or another fire. One of them will cure it."])
 	if sim.buildings[0].fresh() > 0:
 		if _count(sim, Defs.STOREHOUSE) == 0:
 			said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir. Every damp night spoils a little more. I'd want a roof over them."])
 		elif sim.workers_at(sim.buildings[0].id).is_empty():
 			said.append([Widgets.SAILOR, "You've a good storehouse, and barrels still sitting on the sand. Somebody ought to carry them in."])
+	if not Exploring.has_explored(sim, Expedition.Goal.RIVER) and Exploring.party_to(sim, Expedition.Goal.RIVER) == null:
+		said.append([Widgets.SOLDIER, "London wants to know where that river goes, sir, and so do I. Send a party up it, well fed, before somebody comes down it to look at us."])
 	if Housing.housed(sim) < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0:
 		var month: int = Calendar.date(sim.day())["month"]
 		if month >= WINTER_NEARS or month <= 3:
@@ -76,7 +77,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "We've got men living on a marsh, sir. No army camps in one twice. Build on firm ground and they'll move there without being told."])
 	if Exploring.has_explored(sim, Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
 		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
-	if not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.has_been(sim, goal) or Exploring.party_to(sim, goal) != null):
+	if sim.map.course.is_empty() and not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.has_been(sim, goal) or Exploring.party_to(sim, goal) != null):
 		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])
 	if sim.seed_bought > 0 and not sim.buildings.any(func(each: Building) -> bool:
 		return each.is_field() and each.crop.soil >= B.GOOD_SOIL
@@ -103,9 +104,8 @@ static func _water(sim: Colony) -> String:
 	if wells.is_empty():
 		if Health.count_sick(sim) > 0:
 			return "It's the water, sir. I've seen it empty a camp faster than any enemy. Dig a well, and don't drink from that shore."
-		var month: int = Calendar.date(sim.day())["month"]
-		if month >= 5 and month <= 8:
-			return "That water by the shore has salt in it, and it'll be worse when the heat comes. I'd have men digging for better before midsummer."
+		if Water.shore_water(sim) > B.Water.POOR:
+			return "The water by the shore is turning brackish, sir. You can taste the salt, and it gets worse with the heat. I'd have men digging a well now."
 		return ""
 	if far:
 		return "The cooks are walking half the day for water. Put a fire near the well, sir, and the men will go where the food is."

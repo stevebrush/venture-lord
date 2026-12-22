@@ -37,14 +37,18 @@ static func look_from_the_ship(sim: Colony) -> void:
 	for far in range(0, B.SEEN_AT_SEA.x, STRIDE):
 		var aside := far * B.SEEN_AT_SEA.y / B.SEEN_AT_SEA.x
 		map.explore(map.landing + map.seaward * far + map.leftward() * aside, B.SEEN_ASHORE)
-	# And the far bank, where the water they came up is a river.
-	var across := map.landing
-	while map.in_bounds(across) and not map.is_sea(across):
-		across += map.seaward
+	# And right across to the far bank, where the water they came up is a river.
+	var shore := map.landing
+	while map.in_bounds(shore) and not map.is_sea(shore):
+		shore += map.seaward
+	var across := shore
 	while map.in_bounds(across) and map.is_water(across):
 		across += map.seaward
 	if map.in_bounds(across):
-		map.explore(across + map.seaward * B.SEEN_ASHORE / 2, B.SEEN_ASHORE)
+		across += map.seaward * B.SEEN_ASHORE / 2
+		for far in range(0, roundi(WorldMap.distance(shore, across)), STRIDE):
+			map.explore(shore + map.seaward * far, B.SEEN_ASHORE)
+		map.explore(across, B.SEEN_ASHORE)
 
 
 ## Everyone who has moved looks round.

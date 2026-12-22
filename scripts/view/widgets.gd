@@ -50,7 +50,7 @@ const COMPASS := {
 const ORDERS := {
 	Orders.Order.STOREHOUSE: "Raise a storehouse for the common stores, before any man builds for himself.",
 	Orders.Order.COUNTRY: "Learn what people live in that country, and give them no cause to be your enemies.",
-	Orders.Order.HOUSES: "Set your houses even and by a line, and see every man under a roof.",
+	Orders.Order.HOUSES: "Build bunkhouses, set even and by a line, and see every man under a roof.",
 	Orders.Order.WATCH: "Keep watch and ward, and build a watch house, that the people of the country never find you unguarded.",
 	Orders.Order.RIVER: "Send men to discover the river above you, whether it leads to the other sea, and what the country yields.",
 	Orders.Order.WELL: "Dig a well, for we hear the river water has killed many.",
@@ -59,7 +59,7 @@ const ORDERS := {
 	Orders.Order.FREIGHT: "Send us home clapboard and wainscot, that the voyage may pay: fifty loads of lumber to spare when our ship comes.",
 	Orders.Order.HARVEST: "Bring in two hundred barrels of corn.",
 	Orders.Order.STORES: "Have a hundred barrels of food in store when our next ship comes.",
-	Orders.Order.SABBATH: "Build a church, that God be duly served, and keep the Sabbath.",
+	Orders.Order.SABBATH: "Build a chapel, that God be duly served, and keep the Sabbath.",
 }
 
 static var _icons: Dictionary[String, Texture2D] = {}
@@ -794,6 +794,8 @@ static func make_theme() -> Theme:
 	theme.default_font_size = 15
 	theme.set_color("font_color", "Label", INK)
 	theme.set_stylebox("panel", "PanelContainer", box(PARCHMENT, 2, 10))
+	theme.set_stylebox("panel", "TooltipPanel", box(PARCHMENT.lightened(0.3), 1, 10))
+	theme.set_color("font_color", "TooltipLabel", INK)
 	var rule := StyleBoxLine.new()
 	rule.color = Color(INK_FADED, 0.6)
 	theme.set_stylebox("separator", "HSeparator", rule)

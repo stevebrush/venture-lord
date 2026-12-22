@@ -64,6 +64,7 @@ var _seen_revision := -1
 var _seen_camp := 0
 var _seen_choosing := false
 var _seen_side := Vector2.ZERO
+var _built_on: Dictionary[Vector2i, bool] = {}
 var _pictures: Dictionary[String, SubViewport] = {}
 
 
@@ -85,6 +86,7 @@ func setup(sim: Colony) -> void:
 	selection.setup(land)
 	reach.setup(land)
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_light()
 	for part: Node in [land, forest, buildings, people, birds, journeys, sea, _ghost, selection, cursor, reach, eye, fog, signs]:
@@ -109,18 +111,18 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		_seen_camp = camp_id
 		_seen_choosing = is_choosing
 		_seen_side = Vector2.ZERO
-		var built_on: Dictionary[Vector2i, bool] = {}
+		_built_on = {}
 		for building in sim.buildings:
 			for cell in WorldMap.cells_in(building.rect()):
-				built_on[cell] = true
-		forest.refresh(built_on)
+				_built_on[cell] = true
+		forest.refresh(_built_on)
 		_mark_trees(sim, camp_id, is_choosing)
 		buildings.show_piles(sim)
 		buildings.show_dead(sim)
 		buildings.show_wrecks(sim)
 	if not eye.is_turning() and eye.toward().distance_to(_seen_side) > 0.1:
 		_seen_side = eye.toward()
-		_see_past_trees(sim)
+		people.set_hiders(sim.map.trees, _built_on, _seen_side)
 	buildings.show_state(sim)
 	# Visitors come out of the mist only when someone is there to see them.
 	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
@@ -195,8 +197,8 @@ func is_ship_at(screen: Vector2) -> bool:
 	return hit != null
 
 
-## The building someone means by pointing here: the one they see, or else the one whose
-## ground this is.
+## The building someone means by pointing here, whatever trees are in front of it: the
+## one they would see, or else the one whose ground this is.
 func building_at(sim: Colony, screen: Vector2) -> Building:
 	var from := eye.project_ray_origin(screen)
 	var along := eye.project_ray_normal(screen)
@@ -233,15 +235,6 @@ func _mark_trees(sim: Colony, camp_id: int, is_choosing: bool) -> void:
 		for cell in _plan.trees:
 			marked[cell] = 1.0
 	forest.mark(marked)
-
-
-func _see_past_trees(sim: Colony) -> void:
-	var areas: Array[Rect2i] = []
-	for building in sim.buildings:
-		areas.append(building.rect())
-	if _plan != null:
-		areas.append(_plan.building.rect())
-	forest.see_past(areas, eye.toward())
 
 
 func _hang_signs(sim: Colony, camp_id: int) -> void:
