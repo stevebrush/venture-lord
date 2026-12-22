@@ -15,6 +15,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 
 const FILTERS := {
 	Filter.EVERYONE: "Everyone",
@@ -148,6 +149,9 @@ func _add_row(settler: Settler) -> void:
 	skill.custom_minimum_size.x = 90
 	var site := _sim.building_by_id(settler.site)
 	var where := "Idle" if site == null else site.title()
+	var post := Outposts.of(_sim, settler)
+	if site == null and post != null:
+		where = "Idle, %s" % post.title()
 	if settler.site < 0:
 		where = "Exploring"
 	var state := Widgets.person_state(settler)

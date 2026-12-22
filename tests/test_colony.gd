@@ -592,6 +592,8 @@ func test_nothing_is_built_on_trees() -> void:
 	check(rect.size != Vector2i.ZERO, "no wooded spot to test with")
 	check(Construction.placement_problem(sim, Defs.BUNKHOUSE, rect.position).begins_with("2 trees in the way"), "what it says")
 	for kind in Defs.CAN_BUILD:
+		if kind == Defs.OUTPOST:  # Its people clear the ground themselves.
+			continue
 		for cell in sim.map.trees.keys().slice(0, 200):
 			check(Construction.placement_problem(sim, kind, cell) != "", "a %s on a tree at %s" % [kind, cell])
 

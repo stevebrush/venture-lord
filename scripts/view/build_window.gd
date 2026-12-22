@@ -13,6 +13,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 
@@ -32,6 +33,7 @@ enum Tab { SHELTER, FOOD, ORDER }
 const TABS := {Tab.SHELTER: "Shelter", Tab.FOOD: "Food", Tab.ORDER: "Order"}
 const TAB_OF := {
 	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER,
+	Defs.OUTPOST: Tab.SHELTER,
 	Defs.COOK_FIRE: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
 	Defs.FIELD: Tab.FOOD,
 	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
@@ -150,6 +152,8 @@ func _rows_for(plan: Building) -> Array[Dictionary]:
 		rows.append(_row("Lumber", lumber, maxi(0, Construction.lumber_to_spare(_sim)), "to spare"))
 	if plan.is_field():
 		rows.append(_row("Seed corn", B.SEED_PER_FIELD, maxi(0, Farming.seed_to_spare(_sim)), "to spare"))
+	if chosen == Defs.OUTPOST:
+		rows.append(_row("Food", B.OUTPOST_FOOD, Outposts.food_at_home(_sim), "barrels in store"))
 	var fewest := plan.workers_fewest()
 	rows.append(_row("People", plan.workers_full(), _sim.idle_count(), "idle", fewest))
 	var tool := Tools.needed_at(plan)

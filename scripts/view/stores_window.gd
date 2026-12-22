@@ -118,6 +118,8 @@ func _show_buildings(sim: Colony) -> void:
 func _state(sim: Colony, building: Building) -> String:
 	if building.done and building.kind == Defs.STOREHOUSE and not building.emptying:
 		return "%d of %d slots%s" % [building.slots_taken(), building.def()["slots"], _bad_text(building)]
+	if building.done and building.kind == Defs.OUTPOST and not building.emptying:
+		return "%s, %d barrels%s" % [Widgets.outpost_state(sim, building), building.food(), _bad_text(building)]
 	if building.done and building.spent:
 		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "No deer near, for now"
 	if building.done and building.kind == Defs.WATCH_HOUSE:

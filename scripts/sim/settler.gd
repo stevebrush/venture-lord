@@ -40,6 +40,7 @@ var hates := Defs.Work.NONE  ## The one kind of work they can't stand, if any.
 var friends: Array[int] = []
 var mourns := ""  ## The friend they lost last.
 var grief := 0  ## Days of it left.
+var post := 0  ## The outpost they belong to, or 0. See outposts.gd.
 var home := 0  ## The bunkhouse they live in, or 0 for none.
 var moved_in := 0  ## The day they did.
 var morale := 100
@@ -207,6 +208,7 @@ func to_dict() -> Dictionary:
 		"friends": friends.duplicate(),
 		"mourns": mourns,
 		"grief": grief,
+		"post": post,
 		"home": home,
 		"moved_in": moved_in,
 		"morale": morale,
@@ -256,6 +258,7 @@ func from_dict(data: Dictionary) -> void:
 		friends.append(int(id))
 	mourns = data["mourns"]
 	grief = int(data["grief"])
+	post = int(data["post"])
 	home = int(data["home"])
 	moved_in = int(data["moved_in"])
 	morale = int(data["morale"])

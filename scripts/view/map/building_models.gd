@@ -29,6 +29,8 @@ const MOUND := Color(0.29, 0.205, 0.125)
 const BASKET := Color(0.45, 0.315, 0.16)
 const CORN := Color(0.66, 0.42, 0.06)
 const WATER := Color(0.05, 0.10, 0.12)
+const OUTPOST_HUT := -0.5  ## How far to the side of an outpost its hut is.
+const OUTPOST_FIRE := Vector3(0.95, 0, 0.1)
 const STAGES := 5  ## How many steps of building there are to see.
 const HILLS: Array[Vector2] = [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)]
 
@@ -88,6 +90,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_well(maker, thatch, stage)
 		Defs.HUNTING_CAMP:
 			_hunting_camp(maker, thatch, stage, goods)
+		Defs.OUTPOST:
+			_outpost(maker, thatch, stage, goods)
 		Defs.WATCH_HOUSE:
 			_watch_house(maker, thatch, stage)
 		Defs.GRAVEYARD:
@@ -264,6 +268,34 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 		maker.box(Vector3(x, 0.13, 0.74), Vector3(0.05, 0.26, 0.2), TIMBER_DARK)
 	for i in mini(goods, 4):
 		barrel(maker, Vector3(-0.72, 0, -0.62 + i * 0.32))
+
+
+## A hut for a dozen, with the fire they cook on beside it, their barrels against the
+## wall, and the flag up so that it can be found.
+func _outpost(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
+	if stage == 0:
+		_stakes(maker, Vector2(3, 2))
+		return
+	_house(maker, thatch, Vector2(2.0, 1.75), 0.56, 1.16, BOARDS, stage, true)
+	for part: Maker in [maker, thatch]:  # Over to one side, to leave room for the fire.
+		for i in part.points.size():
+			part.points[i] += Vector3(OUTPOST_HUT, 0, 0)
+	if stage < STAGES:
+		return
+	for i in 8:
+		var angle := TAU * i / 8.0
+		maker.box(OUTPOST_FIRE + Vector3(cos(angle) * 0.24, 0.04, sin(angle) * 0.24), Vector3(0.12, 0.09, 0.12), STONE * (0.85 + i % 4 * 0.1), Basis(Vector3.UP, angle))
+	for i in 3:
+		var angle := TAU * i / 3.0 + 0.5
+		_beam(maker, OUTPOST_FIRE + Vector3(cos(angle) * 0.3, 0, sin(angle) * 0.3), OUTPOST_FIRE + Vector3(0, 0.66, 0), 0.026, TIMBER)
+	_log(maker, OUTPOST_FIRE + Vector3(-0.05, 0.07, 0.5), 0.7, 0.07)  # To sit on.
+	for i in mini(goods, 5):
+		barrel(maker, Vector3(-1.05 + i * 0.29, 0, 0.82))
+	const POLE := Vector3(0.28, 0, -0.78)
+	_beam(maker, POLE, POLE + Vector3(0, 2.0, 0), 0.03, TIMBER_DARK)
+	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.5, 0.32, 0.012), Color(0.72, 0.69, 0.62))
+	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.5, 0.065, 0.02), Color(0.45, 0.03, 0.02))
+	maker.box(POLE + Vector3(0.27, 1.8, 0), Vector3(0.065, 0.32, 0.02), Color(0.45, 0.03, 0.02))
 
 
 ## A small lock-up with a barred window, a lookout on posts beside it for the sentry,

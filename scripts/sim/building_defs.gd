@@ -15,10 +15,11 @@ const CHAPEL := "chapel"
 const GRAVEYARD := "graveyard"
 const HUNTING_CAMP := "hunting_camp"
 const WATCH_HOUSE := "watch_house"
+const OUTPOST := "outpost"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, FISHING_STAGE, HUNTING_CAMP, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, FISHING_STAGE, HUNTING_CAMP, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
@@ -204,6 +205,22 @@ const DEFS := {
 		"slots": 6,
 		"covered": false,
 		"homes": 0,
+	},
+	# A hut for a dozen, with a fire before it and their stores inside. In 1609 the
+	# colony lived in parties like this one, down the river and at the falls. See
+	# outposts.gd.
+	OUTPOST: {
+		"name": "Outpost",
+		"size": Vector2i(3, 2),
+		"timber": 20,
+		"work": 24 * B.TICKS_PER_DAY,
+		"workers": 12,
+		"job": Job.NONE,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
+		"slots": 60,
+		"covered": true,
+		"homes": 12,
 	},
 	# A small house for the watch, with the stocks before it. See discipline.gd.
 	WATCH_HOUSE: {

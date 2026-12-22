@@ -9,12 +9,12 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
-const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -164,7 +164,7 @@ static func _has_new_fish(sim: Colony, route: Array[Vector2i]) -> bool:
 static func pick(sim: Colony, wanted: int) -> Array[int]:
 	var order := []
 	for settler in sim.settlers:
-		if settler.is_idle() and not settler.is_starving():
+		if settler.is_idle() and settler.post == 0 and not settler.is_starving():
 			order.append([int(settler.skill != B.Skill.NONE), -settler.morale, settler.burned, settler.id])
 	order.sort()
 	var ids: Array[int] = []
@@ -183,17 +183,6 @@ static func days_along(sim: Colony, route: Array[Vector2i]) -> float:
 	return effort / B.WALK_SPEED / B.TICKS_PER_DAY
 
 
-## Provisions in store that nobody is on their way to fetch.
-static func food_to_pack(sim: Colony) -> int:
-	var claims := Claims.of(sim)
-	var total := 0
-	for store in sim.buildings:
-		if store.is_food_store():
-			for good in B.FRESH:
-				total += store.amount(good) - int(claims.stock.get(Vector2i(store.id, good), 0))
-	return total
-
-
 ## Why nobody can be sent on a trip that offer() gave, or "" if they can.
 static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary) -> String:
 	if party_to(sim, goal) != null:
@@ -208,7 +197,7 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 	var fit := pick(sim, trip["people"]).size()
 	if fit < trip["people"]:
 		return "Only %d %s idle and fit to go." % [fit, "person is" if fit == 1 else "people are"]
-	if trip["food"] > food_to_pack(sim):
+	if trip["food"] > Outposts.food_at_home(sim):
 		return "There isn't that much food in store."
 	return ""
 
@@ -231,7 +220,7 @@ static func explore(sim: Colony, goal: Expedition.Goal) -> String:
 	party.knew = sim.map.explored_count
 	party.knew_fields = _seen_of(sim, sim.map.fields)
 	party.knew_springs = _seen_of(sim, sim.map.springs)
-	_pack(sim, trip["food"])
+	Outposts.take_food(sim, trip["food"])
 	Tools.hand_over(sim, B.Good.MUSKET, party.muskets)
 	sim.parties.append(party)
 	for settler in _people(sim, party):
@@ -243,17 +232,6 @@ static func explore(sim: Colony, goal: Expedition.Goal) -> String:
 
 static func _seen_of(sim: Colony, middles: Array[Vector2i]) -> int:
 	return middles.filter(sim.map.is_explored).size()
-
-
-static func _pack(sim: Colony, food: int) -> void:
-	var claims := Claims.of(sim)
-	for good in B.FRESH:
-		for store in sim.buildings:
-			if store.is_food_store():
-				var there := store.amount(good) - int(claims.stock.get(Vector2i(store.id, good), 0))
-				var taken := clampi(there, 0, food)
-				store.add(good, -taken)
-				food -= taken
 
 
 # --- On the way --------------------------------------------------------------

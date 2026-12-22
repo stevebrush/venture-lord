@@ -23,6 +23,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 
 const PARCHMENT := Color(0.91, 0.85, 0.70)
 const PARCHMENT_DARK := Color(0.81, 0.72, 0.54)
@@ -101,7 +102,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.done and site.spent:
 		if site.job() == Defs.Job.HUNT:
 			return "no deer left, and resting until they come back"
-		return "fished out, and resting until there are more"
+		return "nobody there, and no food" if site.kind == Defs.OUTPOST else "fished out, and resting until there are more"
 	var stage := Crews.stage(sim, site)
 	if stage == Colony.Stage.DONE:
 		if site.job() == Defs.Job.MOVE and not site.emptying and Hauling.needs_a_storehouse(sim):
@@ -116,6 +117,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 			return "empty, and not in use"
 		if site.kind == Defs.WELL:
 			return "the water is %s" % WATERS[Water.well_water(sim, site)]
+		if site.kind == Defs.OUTPOST:
+			return outpost_state(sim, site)
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
 	if site.emptying:
 		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d things to move out" % site.slots_taken()
@@ -220,6 +223,8 @@ static func purpose(kind: String) -> String:
 			return "Better water for your cooks than the shore. Where you dig matters."
 		Defs.BUNKHOUSE:
 			return "A roof over %d men, packed close. Sickness goes round in one." % def["homes"]
+		Defs.OUTPOST:
+			return "A dozen people live out here on food they bring, and look round the country, farther each day. Build near it, and they are at hand for the work."
 		Defs.CHAPEL:
 			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so while the chaplain serves it, and the Sabbath can be kept."
 		Defs.WATCH_HOUSE:
@@ -229,6 +234,16 @@ static func purpose(kind: String) -> String:
 		Defs.GRAVEYARD:
 			return "Its crew carry the dead here and bury them. Until then the dead spread sickness, grieve all who see them and spoil food nearby."
 	return ""
+
+
+## How things are at an outpost, in a few words.
+static func outpost_state(sim: Colony, post: Building) -> String:
+	var living := Outposts.members(sim, post.id).size()
+	if living == 0:
+		return "nobody there"
+	if post.scouted < B.OUTPOST_SEES.y:
+		return "%s, looking round the country" % people(living)
+	return "%s, with food for %s" % [people(living), days(int(Outposts.days_left(sim, post)))]
 
 
 ## Those the governor can ask. Both are made up.
@@ -334,7 +349,9 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "exploring" if party.is_out() else "setting out to explore"
 	var site := sim.building_by_id(settler.site)
 	if site == null:
-		return "sick" if settler.sick > 0 else "idle"
+		var post := Outposts.of(sim, settler)
+		var where := "" if post == null else ", at the %s" % post.title().to_lower()
+		return ("sick" if settler.sick > 0 else "idle") + where
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
 	var place := site.title().to_lower()

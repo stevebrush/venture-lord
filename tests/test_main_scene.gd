@@ -122,6 +122,42 @@ func test_going_in_the_shallop() -> void:
 	await _frames(2)
 
 
+## An outpost: placed like anything else, and its people called home again.
+func test_an_outpost() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	await _pick(Defs.OUTPOST)
+	check(_main._hud._hint.text.contains("Click where"), "the hint says '%s'" % _main._hud._hint.text)
+	var spot := Vector2i(-1, -1)
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(24)):
+		if spot.x < 0 and Construction.placement_problem(sim, Defs.OUTPOST, cell) == "":
+			spot = cell
+	_look(spot)
+	await _frames(2)
+	await _move(_on_screen(spot + Vector2i(1, 1)))
+	check(_main._map.reach.visible, "no ring shows what they would see")
+	await _click(_on_screen(spot + Vector2i(1, 1)))
+	var post: Building = sim.buildings.back()
+	check_eq([post.kind, post.cell], [Defs.OUTPOST, spot], "what was started")
+	check_eq(_count("food"), B.START_FOOD - B.OUTPOST_FOOD, "food in the top bar")
+	check(_main._hud._counts["food"].get_parent().tooltip_text.contains("24 barrels more at outposts"), "of the food it says '%s'" % _main._hud._counts["food"].get_parent().tooltip_text)
+	sim.apply_command({"type": "dev_finish", "id": post.id})
+	_main.open_building(post.id)
+	await _frames(2)
+	var row: Dictionary = _main._hud.window._rows._rows[0]
+	check(row["text"].text.contains("12 of 12, 12 of them idle"), "of its people it says '%s'" % row["text"].text)
+	check(root.get_visible_rect().encloses(_main._hud.window.get_global_rect()), "its window runs off the screen")
+	await _click(_button("Call them home"))
+	check(row["text"].text.contains("Nobody"), "after calling them home it says '%s'" % row["text"].text)
+	check(not _shows_button("Call them home"), "they can be called home twice")
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_the_dev_panel_and_the_rain() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1

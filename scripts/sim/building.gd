@@ -32,7 +32,8 @@ var emptying := false  ## A storehouse that people are to take everything out of
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 var graves := 0  ## Dug in a graveyard.
-var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
+var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now, or an outpost with no food.
+var scouted := 0  ## How far round an outpost its people have looked.
 
 
 func def() -> Dictionary:
@@ -220,6 +221,7 @@ func to_dict() -> Dictionary:
 		"sweet": sweet,
 		"graves": graves,
 		"spent": spent,
+		"scouted": scouted,
 		"crop": crop.to_dict(),
 	}
 
@@ -249,6 +251,7 @@ func from_dict(data: Dictionary) -> void:
 	sweet = data["sweet"]
 	graves = int(data["graves"])
 	spent = data["spent"]
+	scouted = int(data["scouted"])
 	crop.from_dict(data["crop"])
 	stock.clear()
 	for entry: Array in data["stock"]:

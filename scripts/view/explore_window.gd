@@ -61,8 +61,12 @@ func _init() -> void:
 	_make_reports()
 	for goal: Expedition.Goal in Expedition.Goal.values():
 		_quests[goal] = _add_quest(goal)
-	_nowhere = Widgets.label("There is nowhere left to explore.")
+	_nowhere = Widgets.label("There are no expeditions left to send.")
 	_page.add_child(_nowhere)
+	var by_land := Widgets.paragraph(WIDTH)
+	by_land.text = "To see the country inland, build an outpost."
+	Widgets.tint(by_land, Widgets.INK_FADED)
+	_page.add_child(by_land)
 
 
 ## A title, a button, and what the trip costs, brings and risks. While people are out, or

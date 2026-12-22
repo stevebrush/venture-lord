@@ -9,6 +9,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -62,15 +63,15 @@ static func take_in(sim: Colony, good: B.Good, count: int, near: Vector2i) -> vo
 static func _room_in_storehouses(sim: Colony) -> int:
 	var room := 0
 	for building in sim.buildings:
-		if building.job() == Defs.Job.NONE and building.is_food_store():
+		if building.job() == Defs.Job.NONE and building.is_food_store() and building.kind != Defs.OUTPOST:
 			room += maxi(0, building.room())
 	return room
 
 
 static func empty_store(sim: Colony, id: int, on: bool) -> String:
 	var store := sim.building_by_id(id)
-	if store == null or not store.done or store.kind != Defs.STOREHOUSE:
-		return "Only storehouses can be emptied."
+	if store == null or not store.done or store.kind not in [Defs.STOREHOUSE, Defs.OUTPOST]:
+		return "Only storehouses and outposts can be emptied."
 	if not on:
 		Crews.release(sim, store)
 	store.emptying = on
@@ -99,7 +100,7 @@ static func fetch(
 	var best: Building = null
 	var best_count := 0
 	for source in sim.buildings:
-		if not source.is_food_store():
+		if not source.is_food_store() or (good != B.Good.SEED and not Outposts.shares(sim, source, to)):
 			continue
 		var claimed: int = claims.stock.get(Vector2i(source.id, good), 0)
 		var count := source.amount(good) - claimed
@@ -120,7 +121,7 @@ static func fetch(
 static func closest_storehouse(sim: Colony, from: Building, claims: Claims, least: int) -> Building:
 	var best: Building = null
 	for store in sim.buildings:
-		if store.job() != Defs.Job.NONE or not store.is_food_store():
+		if store.job() != Defs.Job.NONE or not store.is_food_store() or not Outposts.shares(sim, store, from):
 			continue
 		if store.room() - goods_coming(store, claims) < least:
 			continue

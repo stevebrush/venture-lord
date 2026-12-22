@@ -32,6 +32,7 @@ const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains"}
 const WIDTH := 440.0
@@ -249,6 +250,8 @@ func _site_rows() -> Array[Dictionary]:
 func _finished_rows() -> Array[Dictionary]:
 	var def := _building.def()
 	var rows: Array[Dictionary] = []
+	if _building.kind == Defs.OUTPOST:
+		rows.append_array(_outpost_rows())
 	if _building.emptying:
 		rows.append(_emptying_row())
 	elif _building.job() == Defs.Job.MOVE:
@@ -302,10 +305,31 @@ func _finished_rows() -> Array[Dictionary]:
 					]})
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
-	if int(def["homes"]) > 0:
+	if int(def["homes"]) > 0 and _building.kind != Defs.OUTPOST:
 		rows.append({"heading": "Houses", "text": "%d people" % def["homes"]})
 		if _building.boggy:
 			rows.append({"heading": "Ground", "text": "Marsh, which makes them sick more often"})
+	return rows
+
+
+## Who lives at an outpost, how long their food will last, and what they have seen.
+func _outpost_rows() -> Array[Dictionary]:
+	var id := _building.id
+	var living := Outposts.members(_sim, id)
+	var idle := living.filter(func(each: Object) -> bool: return each.is_idle()).size()
+	var row := {"heading": "People", "text": "Nobody. Send some to work near here,\nand they will live here"}
+	if not living.is_empty():
+		row["text"] = "%d of %d, %d of them idle" % [living.size(), _building.def()["homes"], idle]
+		row["button"] = "Call them home"
+		row["action"] = func() -> void: ordered.emit({"type": "call_home", "id": id})
+	var rows: Array[Dictionary] = [row]
+	if not living.is_empty():
+		rows.append({"heading": "Food for", "text": "About %s, if none is brought in" % Widgets.days(int(Outposts.days_left(_sim, _building)))})
+	var water := Water.water_near(_sim, _building)
+	var advice := "" if water == B.Water.SWEET else ". A well close by would help"
+	rows.append({"heading": "Water", "text": Widgets.sentence(Widgets.WATERS[water]) + advice})
+	var left := ceili((B.OUTPOST_SEES.y - _building.scouted) / float(B.OUTPOST_SCOUTS))
+	rows.append({"heading": "Country", "text": "They know it all round here" if left <= 0 else "%s more to look round it" % Widgets.days(left)})
 	return rows
 
 
@@ -319,7 +343,7 @@ func _slots_row() -> Dictionary:
 	if taken >= most:
 		row["text"] += ". It is full"
 	var waiting := _sim.buildings[0].fresh()
-	if waiting > 0 and not _building.emptying:
+	if waiting > 0 and not _building.emptying and _building.kind != Defs.OUTPOST:
 		row["text"] += "\n%s more at the landing place" % Widgets.barrels(waiting)
 	if taken > 0 and not _building.emptying:
 		row["button"] = "Move everything out"

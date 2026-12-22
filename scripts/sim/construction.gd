@@ -18,6 +18,7 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -121,8 +122,12 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 		return "This is your neighbors' land."
 	if not sim.map.is_level(rect):
 		return "The ground isn't level."
+	if kind == Defs.OUTPOST:
+		var too_close := Outposts.distance_problem(sim, rect)
+		if too_close != "":
+			return too_close
 	var trees := Woodcutting.trees_for(sim, null, rect).size()
-	if trees > 0 and not (kind == Defs.FIELD and Gifts.knows(sim, Gifts.Gift.GIRDLING)):
+	if trees > 0 and kind != Defs.OUTPOST and not (kind == Defs.FIELD and Gifts.knows(sim, Gifts.Gift.GIRDLING)):
 		return "%s in the way. Have a lumber camp cut %s down first." % (
 			["1 tree", "it"] if trees == 1 else ["%d trees" % trees, "them"]
 		)
@@ -191,6 +196,8 @@ static func start_problem(sim: Colony, plan: Building, workers: Array[int], tree
 		problem = Crews.workers_problem(sim, plan, workers)
 	if problem == "" and plan.is_field() and Farming.seed_to_spare(sim) < B.SEED_PER_FIELD:
 		problem = "You need seed corn to plant here."
+	if problem == "" and plan.kind == Defs.OUTPOST:
+		problem = Outposts.food_problem(sim)
 	if problem != "" or plan.kind != Defs.LUMBER_CAMP:
 		return problem
 	for cell in trees:
@@ -217,6 +224,8 @@ static func place_building(
 		for spot in WorldMap.cells_in(building.rect()):
 			if sim.map.trees.has(spot):
 				sim.map.fell_tree(spot)
+	if kind == Defs.OUTPOST:
+		Outposts.found(sim, building)
 	_use_timber_on_site(sim, building)
 	return Crews.send_workers(sim, building.id, workers)
 
@@ -236,6 +245,9 @@ static func cancel_building(sim: Colony, id: int) -> String:
 		if settler.to_id == id and settler.is_busy():
 			Tasks.give_up(sim, settler)
 	Crews.release(sim, building)
+	if building.kind == Defs.OUTPOST:
+		Outposts.call_home(sim, id)
+		Outposts.bring_back(sim, building)
 	return ""
 
 
@@ -247,7 +259,7 @@ static func dismantle_problem(sim: Colony, building: Building) -> String:
 		return "The dead lie there."
 	if not building.done:
 		return "It isn't finished. Abandon it instead."
-	if building.kind == Defs.STOREHOUSE and building.slots_taken() > 0:
+	if building.kind in [Defs.STOREHOUSE, Defs.OUTPOST] and building.slots_taken() > 0:
 		return "Move everything out first."
 	return ""
 
@@ -287,6 +299,7 @@ static func dismantle(sim: Colony, id: int) -> String:
 		if settler.home == id:
 			settler.home = 0
 	Crews.release(sim, building)
+	Outposts.call_home(sim, id)
 	sim.revision += 1
 	return ""
 
@@ -326,6 +339,9 @@ static func finish(sim: Colony, site: Building) -> void:
 		sim.tell({
 			"kind": "storehouse", "name": site.title(), "barrels": sim.buildings[0].fresh(),
 		})
+	if site.kind == Defs.OUTPOST:
+		sim.tell({"kind": "outpost", "name": site.title()})
+		Outposts.look_round(sim, site, B.OUTPOST_SEES.x)
 	if site.kind == Defs.WELL:
 		sim.tell({"kind": "well", "sweet": site.sweet})
 	Hauling.move_piles_off(sim, site)

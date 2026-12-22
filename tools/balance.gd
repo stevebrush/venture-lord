@@ -9,6 +9,8 @@ extends SceneTree
 ## Add --chapel=keep to build a chapel after the first well and keep the Sabbath, or
 ## --chapel=work to build one and work through it, or --chapel=wise to keep it while
 ## there is plenty of food.
+## Add --outpost=yes to build an outpost after the first cook fire, and a hunter's camp
+## near it, or --outpost=well to dig a well there first.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
@@ -29,8 +31,10 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -112,6 +116,8 @@ func _govern(sim: Colony) -> void:
 		var keep: bool = _options["chapel"] == "keep" or (_options["chapel"] == "wise" and left > WORRIED)
 		if keep != sim.keeps_sabbath:
 			sim.apply_command({"type": "keep_sabbath", "on": keep})
+	if _options.has("outpost") and _options["outpost"] != "no":
+		_send_out(sim)
 	_explore(sim)
 	_trade(sim)
 	for building in sim.buildings:
@@ -138,6 +144,33 @@ func _govern(sim: Colony) -> void:
 				crew = crew.slice(0, 10)
 			if not crew.is_empty():
 				sim.apply_command({"type": "send_workers", "id": building.id, "workers": crew})
+
+
+func _send_out(sim: Colony) -> void:
+	var kind := Defs.HUNTING_CAMP
+	var near := sim.map.landing
+	var posts := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.OUTPOST)
+	if posts.is_empty():
+		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.COOK_FIRE):
+			return
+		kind = Defs.OUTPOST
+	else:
+		near = posts[0].cell
+		if _options["outpost"] == "well" and Water.wells(sim).all(func(each: Building) -> bool: return Outposts.near(sim, each) == null):
+			kind = Defs.WELL
+		if not posts[0].done or sim.buildings.any(func(each: Building) -> bool: return each.kind == kind and Outposts.near(sim, each) != null):
+			return
+	if Construction.lumber_problem(sim, kind) != "":
+		return
+	var cells := WorldMap.cells_in(Rect2i(near, Vector2i.ONE).grow(30))
+	cells = cells.filter(func(cell: Vector2i) -> bool: return sim.map.in_bounds(cell) and sim.map.is_explored(cell))
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - near).length_squared() < (b - near).length_squared())
+	for cell in cells:
+		if Construction.placement_problem(sim, kind, cell) == "":
+			var plan := Construction.plan_building(sim, kind, cell)
+			if not plan.boggy:
+				sim.apply_command({"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": Array([], TYPE_VECTOR2I, "", null)})
+				return
 
 
 func _explore(sim: Colony) -> void:

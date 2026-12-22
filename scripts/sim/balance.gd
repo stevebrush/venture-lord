@@ -464,6 +464,16 @@ const BOAT_BUILT := 2  ## Days after it is landed, in pieces, until it is ready.
 const COST_DRAG := 4.0  ## Over a ford, for the open water's 1.
 const COST_CLOSE := 1.0  ## Added, when choosing a way, for water right beside the land.
 
+## Outposts. Each goes at least OUTPOST_APART cells from the landing place and from any
+## other, with this much food. Its people see the first of OUTPOST_SEES once it is up,
+## OUTPOST_SCOUTS more each day, and the second in the end. Work within OUTPOST_REACH is
+## for them.
+const OUTPOST_APART := 18
+const OUTPOST_FOOD := 24
+const OUTPOST_SEES := Vector2i(10, 24)
+const OUTPOST_SCOUTS := 2
+const OUTPOST_REACH := 15
+
 ## The food they landed with keeps this many days before any of it goes bad: about as long
 ## as a storehouse takes to build.
 const SPOIL_FROM := 5
