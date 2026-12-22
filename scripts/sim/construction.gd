@@ -122,10 +122,6 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 		return "This is your neighbors' land."
 	if not sim.map.is_level(rect):
 		return "The ground isn't level."
-	if kind == Defs.OUTPOST:
-		var too_close := Outposts.distance_problem(sim, rect)
-		if too_close != "":
-			return too_close
 	var trees := Woodcutting.trees_for(sim, null, rect).size()
 	if trees > 0 and kind != Defs.OUTPOST and not (kind == Defs.FIELD and Gifts.knows(sim, Gifts.Gift.GIRDLING)):
 		return "%s in the way. Have a lumber camp cut %s down first." % (

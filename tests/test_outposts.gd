@@ -25,8 +25,12 @@ func _colony(place: Place = Place.jamestown(), seed_value := 1) -> Colony:
 	return sim
 
 
-## The closest spot to a cell where a kind of building can go.
-func _spot(sim: Colony, kind: String, near: Vector2i, within := 40.0) -> Vector2i:
+const FAR := 18.0  ## About as far from the landing place as can be seen from the ship.
+
+
+## The closest spot to a cell, but at least so far `away` from it, where a kind of building
+## can go.
+func _spot(sim: Colony, kind: String, near: Vector2i, away := 0.0, within := 40.0) -> Vector2i:
 	var cells := WorldMap.cells_in(WorldMap.WHOLE)
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		var gaps := [(a - near).length_squared(), (b - near).length_squared()]
@@ -35,7 +39,7 @@ func _spot(sim: Colony, kind: String, near: Vector2i, within := 40.0) -> Vector2
 	for cell in cells:
 		if WorldMap.distance(cell, near) > within:
 			break
-		if Construction.placement_problem(sim, kind, cell) == "":
+		if WorldMap.distance(cell, near) >= away and Construction.placement_problem(sim, kind, cell) == "":
 			return cell
 	return Colony.NOWHERE
 
@@ -48,9 +52,9 @@ func _start(sim: Colony, kind: String, cell: Vector2i) -> String:
 	})
 
 
-## An outpost, started or finished.
+## An outpost far from home, started or finished.
 func _outpost(sim: Colony, up := true) -> Building:
-	check_eq(_start(sim, Defs.OUTPOST, _spot(sim, Defs.OUTPOST, sim.map.landing)), "", "starting an outpost")
+	check_eq(_start(sim, Defs.OUTPOST, _spot(sim, Defs.OUTPOST, sim.map.landing, FAR)), "", "starting an outpost")
 	var post: Building = sim.buildings.back()
 	if up:
 		sim.apply_command({"type": "dev_finish", "id": post.id})
@@ -66,22 +70,19 @@ func test_there_is_room_for_one_from_the_start() -> void:
 	for i in 5:
 		var sim := _colony(Place.jamestown() if i == 0 else Place.new(), i)
 		var where := "Jamestown" if i == 0 else "map %d" % i
-		var spot := _spot(sim, Defs.OUTPOST, sim.map.landing)
+		var spot := _spot(sim, Defs.OUTPOST, sim.map.landing, FAR)
 		check(spot != Colony.NOWHERE, "%s: nowhere to put one" % where)
 		if spot == Colony.NOWHERE:
 			continue
 		var seen := sim.map.explored_count
 		var post := _outpost(sim)
 		check(sim.map.explored_count > seen + 250, "%s: they saw %d more cells" % [where, sim.map.explored_count - seen])
-		check(_spot(sim, Defs.OUTPOST, post.cell) != Colony.NOWHERE, "%s: nowhere for the next" % where)
+		check(_spot(sim, Defs.OUTPOST, post.cell, FAR) != Colony.NOWHERE, "%s: nowhere for the next" % where)
 
 
 func test_what_one_takes() -> void:
 	var sim := _colony()
-	var spot := _spot(sim, Defs.OUTPOST, sim.map.landing)
-	var gap := WorldMap.distance(Rect2i(spot, Vector2i(3, 2)).get_center(), sim.map.landing)
-	check(gap >= B.OUTPOST_APART, "it can go %.1f from home" % gap)
-	check(Construction.placement_problem(sim, Defs.OUTPOST, sim.map.landing + sim.map.inland() * 5) != "", "one can go beside the landing place")
+	var spot := _spot(sim, Defs.OUTPOST, sim.map.landing, FAR)
 	var food := sim.total_food()
 	var lumber := Construction.lumber_to_spare(sim)
 	check_eq(_start(sim, Defs.OUTPOST, spot), "", "starting it")
@@ -89,7 +90,6 @@ func test_what_one_takes() -> void:
 	check_eq(sim.total_food(), food, "food the colony has, there and at home")
 	check_eq(post.food(), B.OUTPOST_FOOD, "food they took")
 	check_eq(Construction.lumber_to_spare(sim), lumber - 20, "lumber left at home")
-	check(Construction.placement_problem(sim, Defs.OUTPOST, spot + Vector2i(4, 0)) != "", "another can go right beside it")
 
 	# They carry the lumber out, put it up and are free again.
 	_run(sim, 12)
@@ -103,6 +103,23 @@ func test_what_one_takes() -> void:
 	other.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 20 - B.START_FOOD})
 	check(_start(other, Defs.OUTPOST, spot).contains("24 barrels"), "it was started with 20 barrels")
 	check_eq(other.buildings.size(), 1, "buildings after that")
+
+
+## Anywhere that has been seen will do, however close to home or to another.
+func test_where_one_can_go() -> void:
+	var sim := _colony()
+	var close := _spot(sim, Defs.OUTPOST, sim.map.landing)
+	check(WorldMap.distance(close, sim.map.landing) < 6.0, "the closest is %.1f from home" % WorldMap.distance(close, sim.map.landing))
+	check_eq(_start(sim, Defs.OUTPOST, close), "", "starting it")
+	var next := _spot(sim, Defs.OUTPOST, close)
+	check(WorldMap.distance(close, next) < 6.0, "the next is %.1f from it" % WorldMap.distance(close, next))
+	check_eq(_start(sim, Defs.OUTPOST, next), "", "starting another")
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		if not sim.map.is_explored(cell):
+			check_eq(Construction.placement_problem(sim, Defs.OUTPOST, cell), "Nobody has been there yet.", "in the mist")
+			break
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	_run(sim, 5)
 
 
 func test_giving_up_a_site_brings_the_food_back() -> void:
@@ -134,6 +151,13 @@ func _beside(sim: Colony, post: Building, kind: String) -> Building:
 	return place
 
 
+## Somewhere to stand by a building.
+func _beside_it(sim: Colony, place: Building) -> Vector2i:
+	return sim.map.cells_beside(place.rect()).filter(func(cell: Vector2i) -> bool:
+		return sim.map.is_walkable(cell) and sim.map.reachable(cell, sim.settlers[1].cell())
+	)[0]
+
+
 ## Puts someone hungry somewhere, and says where they go to eat.
 func _eats_at(sim: Colony, cell: Vector2i, hunger: int) -> Building:
 	var settler := sim.settlers[0]
@@ -151,7 +175,7 @@ func test_people_eat_close_to_their_work() -> void:
 	var fire: Building = sim.buildings.back()
 	sim.apply_command({"type": "dev_finish", "id": fire.id})
 	fire.cooked = 40 * B.MEAL
-	var out := post.cell + Vector2i(-1, 0)
+	var out := _beside_it(sim, post)
 	var home := sim.map.cells_beside(fire.rect())[0]
 	check(WorldMap.distance(fire.cell, out) > B.EATS_WITHIN, "the fire is too close for this test")
 	check_eq(_eats_at(sim, out, B.MEAL), post, "where someone eats out there")
@@ -164,7 +188,7 @@ func test_people_eat_close_to_their_work() -> void:
 	var near := _beside(sim, post, Defs.COOK_FIRE)
 	sim.apply_command({"type": "send_workers", "id": near.id, "workers": Crews.suggest_workers(sim, near).slice(1)})
 	near.add(B.Good.FOOD, 5)
-	out = sim.map.cells_beside(post.rect()).filter(func(cell: Vector2i) -> bool: return sim.map.is_walkable(cell))[0]
+	out = _beside_it(sim, post)
 	check_eq(_eats_at(sim, out, B.HUNGRY_AT), post, "where the hungry eat while it is being cooked")
 	near.cooked = 10 * B.MEAL
 	check_eq(_eats_at(sim, out, B.MEAL), near, "where they eat once it is cooked")

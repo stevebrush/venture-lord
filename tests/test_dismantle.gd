@@ -34,7 +34,7 @@ func test_dismantle_each_kind() -> void:
 	sim.apply_command({"type": "dev_reveal"})
 	_lend_seed(sim, 3)
 	for kind: String in Defs.CAN_BUILD:
-		var near := sim.map.landing - Vector2i(9 if kind != Defs.OUTPOST else 22, 0)
+		var near := sim.map.landing - Vector2i(9, 0)
 		var building := _finished(sim, kind, near if kind != Defs.FISHING_STAGE else sim.map.landing)
 		if kind == Defs.GRAVEYARD:
 			check_eq(_take_down(sim, building), "The dead lie there.", "taking down a graveyard")

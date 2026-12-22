@@ -146,6 +146,9 @@ func _govern(sim: Colony) -> void:
 				sim.apply_command({"type": "send_workers", "id": building.id, "workers": crew})
 
 
+const OUTPOST_FROM_HOME := 18.0  ## Any closer, and it would show nothing new.
+
+
 func _send_out(sim: Colony) -> void:
 	var kind := Defs.HUNTING_CAMP
 	var near := sim.map.landing
@@ -168,7 +171,7 @@ func _send_out(sim: Colony) -> void:
 	for cell in cells:
 		if Construction.placement_problem(sim, kind, cell) == "":
 			var plan := Construction.plan_building(sim, kind, cell)
-			if not plan.boggy:
+			if not plan.boggy and (kind != Defs.OUTPOST or (cell - near).length() >= OUTPOST_FROM_HOME):
 				sim.apply_command({"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": Array([], TYPE_VECTOR2I, "", null)})
 				return
 

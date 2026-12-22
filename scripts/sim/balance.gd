@@ -464,10 +464,8 @@ const BOAT_BUILT := 2  ## Days after it is landed, in pieces, until it is ready.
 const COST_DRAG := 4.0  ## Over a ford, for the open water's 1.
 const COST_CLOSE := 1.0  ## Added, when choosing a way, for water right beside the land.
 
-## Outposts. Each goes at least OUTPOST_APART cells from the landing place and from any
-## other, with this much food. OUTPOST_SEES cells round it are known once it is up, and
-## what is caught or grown within OUTPOST_REACH is brought to it.
-const OUTPOST_APART := 18
+## Outposts. Each is started with this much food. OUTPOST_SEES cells round it are known
+## once it is up, and what is caught or grown within OUTPOST_REACH is brought to it.
 const OUTPOST_FOOD := 24
 const OUTPOST_SEES := 24
 const OUTPOST_REACH := 15

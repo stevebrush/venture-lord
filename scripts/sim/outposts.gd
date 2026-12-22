@@ -28,16 +28,6 @@ static func near(sim: Colony, place: Building) -> Building:
 	return best
 
 
-## Why one can't go here, or "" if it can, as far as other places go.
-static func distance_problem(sim: Colony, rect: Rect2i) -> String:
-	if WorldMap.distance(rect.get_center(), sim.map.landing) < B.OUTPOST_APART:
-		return "Too close to home. An outpost is for the country farther out."
-	for other in sim.buildings:
-		if other.kind == Defs.OUTPOST and WorldMap.distance(rect.get_center(), other.rect().get_center()) < B.OUTPOST_APART:
-			return "Too close to another outpost."
-	return ""
-
-
 # --- Its food ----------------------------------------------------------------
 
 
