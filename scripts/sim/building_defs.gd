@@ -24,6 +24,10 @@ const CAN_BUILD: Array[String] = [
 	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, FIELD,
 ]
 
+## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
+## field has no front, and the landing place is there already.
+const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE]
+
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
@@ -286,3 +290,13 @@ const DEFS := {
 		"homes": 0,
 	},
 }
+
+
+## The cells a kind of building covers, turned this many quarters of the way round.
+static func size_of(kind: String, facing := 0) -> Vector2i:
+	var size: Vector2i = DEFS[kind]["size"]
+	return Vector2i(size.y, size.x) if facing % 2 == 1 and can_turn(kind) else size
+
+
+static func can_turn(kind: String) -> bool:
+	return kind not in STAY_PUT

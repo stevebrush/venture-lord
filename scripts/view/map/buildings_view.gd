@@ -154,12 +154,11 @@ func finished(kind: String) -> ArrayMesh:
 	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6}.get(kind, 0))
 
 
-## The way a building faces, in radians. A fishing stage reaches out to its spot.
+## The way a building faces, in radians, which the player chose. A fishing stage reaches out to its spot.
 func facing(building: Building) -> float:
 	if building.kind != Defs.FISHING_STAGE:
-		return 0.0
-	var middle := Vector2(building.rect().position) + Vector2(building.rect().size - Vector2i.ONE) / 2.0
-	var out := Vector2(building.spot) - middle
+		return building.facing * PI / 2.0
+	var out := Vector2(building.spot) - building.middle()
 	if absf(out.x) >= absf(out.y):
 		return 0.0 if out.x > 0.0 else PI
 	return -PI / 2.0 if out.y > 0.0 else PI / 2.0
@@ -177,16 +176,16 @@ func _raise(building: Building) -> Drawn:
 		made.lumber.position = Vector3(-0.55, 0, size.y / 2.0 + 0.45)
 	if building.kind == Defs.COOK_FIRE:
 		made.fire = fire()
-		made.root.add_child(made.fire)
+		made.body.add_child(made.fire)
 	if building.kind == Defs.KITCHEN:  # In the oven's mouth, and out of its chimney.
 		made.fire = fire(Vector3(1.20, 0.17, 0.68), 0.42, Vector3(1.10, 1.6, -0.34))
-		made.root.add_child(made.fire)
+		made.body.add_child(made.fire)
 	if building.kind == Defs.SMOKEHOUSE:  # Out of the sight of anyone, but for the smoke.
 		made.fire = fire(Vector3(0, 0.10, 0), 0.3, Vector3(0, 1.5, 0))
 		var smoke: CPUParticles3D = made.fire.get_child(1)
 		smoke.amount = 26
 		smoke.color_ramp.set_color(0, Color(0.42, 0.42, 0.43, 0.55))
-		made.root.add_child(made.fire)
+		made.body.add_child(made.fire)
 	if building.is_field():
 		for cell in WorldMap.cells_in(building.rect()):
 			var tile := MeshInstance3D.new()

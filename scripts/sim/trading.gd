@@ -213,7 +213,7 @@ static func _where_to_stand(sim: Colony, place: Building) -> Vector2i:
 	var best := Colony.NOWHERE
 	var best_score := -100
 	for cell in sim.map.cells_beside(place.rect()):
-		var score := 3 if cell.y == place.rect().end.y else (1 if cell.x == place.rect().end.x else 0)
+		var score := 3 if place.is_beyond(cell, Vector2(0, 1)) else (1 if place.is_beyond(cell, Vector2(1, 0)) else 0)
 		score -= Woodcutting.trees_for(sim, null, Rect2i(cell, Vector2i(2, 2))).size()
 		if score > best_score:
 			best = cell

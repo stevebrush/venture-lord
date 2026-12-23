@@ -269,7 +269,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		var place := sim.building_by_id(settler.to_id)
 		var middle := Vector2(settler.target)
 		if settler.task != Settler.Task.CHOP and place != null:
-			middle = Vector2(place.rect().position) + Vector2(place.rect().size - Vector2i.ONE) / 2.0
+			middle = place.middle()
 		facing = atan2(middle.x - at.x, middle.y - at.y)
 		if site_ahead != Vector2.ZERO:
 			facing = atan2(site_ahead.x, site_ahead.y)
@@ -302,9 +302,8 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	elif Discipline.in_stocks(settler):
 		var house := sim.building_by_id(settler.to_id)
 		var at_post := settler.id % 2 == 1
-		var middle := Vector2(house.rect().position) + Vector2(house.rect().size - Vector2i.ONE) / 2.0
-		figure.root.position = _land.place(middle + (POST if at_post else STOCKS))
-		figure.root.rotation.y = 0.0  # Facing out from the house, as they are.
+		figure.root.position = _land.place(house.middle() + house.turned_round(POST if at_post else STOCKS))
+		figure.root.rotation.y = house.facing * PI / 2.0  # Facing out from the house, as they are.
 		move = "post" if at_post else "stocks"
 	elif settler.task in [Settler.Task.NONE, Settler.Task.WANDER] and (settler.site == 0 or settler.refuses) and not sim.map.is_water(settler.cell()):
 		# The idle sit about, all but a few; those in despair sit with their heads in their hands.

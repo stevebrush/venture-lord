@@ -122,7 +122,7 @@ static func steal(sim: Colony, settler: Settler) -> void:
 ## The watch house takes the thief to its stocks, or its whipping post, to be seen there.
 static func _lead_to_stocks(sim: Colony, settler: Settler, house: Building) -> void:
 	# The stocks stand before it, on the side away from the lookout.
-	var front := Vector2(house.rect().position.x + 0.5, house.rect().end.y)
+	var front := house.middle() + house.turned_round(Vector2(0, 1.5))
 	var beside := Colony.NOWHERE
 	for cell in sim.map.cells_beside(house.rect()):
 		if sim.map.is_walkable(cell) and sim.map.reachable(settler.cell(), cell):

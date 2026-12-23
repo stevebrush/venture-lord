@@ -11,6 +11,7 @@ var id := PLANNED
 var kind := ""
 var cell := Vector2i.ZERO  ## The footprint's lowest x and y.
 var number := 1  ## Which one of its kind this is.
+var facing := 0  ## Quarters of the way round that it is turned, against the clock.
 var done := false
 var delivered := 0  ## Timber brought to the site.
 var work := 0  ## Person-ticks spent on it.
@@ -116,7 +117,31 @@ func is_open() -> bool:
 
 
 func rect() -> Rect2i:
-	return Rect2i(cell, def()["size"])
+	return Rect2i(cell, Defs.size_of(kind, facing))
+
+
+## Its middle, in cells, which may be on the line between two.
+func middle() -> Vector2:
+	return Vector2(cell) + Vector2(rect().size - Vector2i.ONE) / 2.0
+
+
+## What is this far from its middle before it is turned, with its front toward y, is
+## this far once it has been.
+func turned_round(from_middle: Vector2) -> Vector2:
+	match facing:
+		1:
+			return Vector2(from_middle.y, -from_middle.x)
+		2:
+			return -from_middle
+		3:
+			return Vector2(-from_middle.y, from_middle.x)
+	return from_middle
+
+
+## Whether a cell is out beyond the side of it that was toward `side` before it was turned.
+func is_beyond(spot: Vector2i, side: Vector2) -> bool:
+	var size := Vector2(Defs.size_of(kind))
+	return (Vector2(spot) - middle()).dot(turned_round(side)) > absf(size.dot(side)) / 2.0
 
 
 ## Whether there is, or could be, anything here for people to do.
@@ -202,6 +227,7 @@ func to_dict() -> Dictionary:
 		"kind": kind,
 		"cell": [cell.x, cell.y],
 		"number": number,
+		"facing": facing,
 		"done": done,
 		"delivered": delivered,
 		"work": work,
@@ -234,6 +260,7 @@ func from_dict(data: Dictionary) -> void:
 	kind = data["kind"]
 	cell = Vector2i(int(data["cell"][0]), int(data["cell"][1]))
 	number = int(data["number"])
+	facing = int(data["facing"])
 	done = data["done"]
 	delivered = int(data["delivered"])
 	work = int(data["work"])

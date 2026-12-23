@@ -5,6 +5,7 @@ extends CanvasLayer
 signal speed_chosen(speed: int)
 signal build_toggled
 signal building_chosen(kind: String)
+signal building_turned
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
 signal rations_set(ration: B.Ration)
@@ -94,6 +95,7 @@ var _map_button: Button
 var _mood: Label
 var _mood_bar: ProgressBar
 var _hint: Label
+var _turn_button: Button
 var _under_mouse: Label
 var _tools: HBoxContainer
 var _dev_button: Button
@@ -424,8 +426,10 @@ func show_speed(speed: int) -> void:
 		_speed_buttons[each].set_pressed_no_signal(each == speed)
 
 
-func show_tool(tool: Tool) -> void:
+## `can_turn` is whether what is being placed can be turned round.
+func show_tool(tool: Tool, can_turn := false) -> void:
 	_tool = tool
+	_turn_button.visible = can_turn
 	_message_left = 0.0
 	_show_tool_hint()
 
@@ -557,15 +561,25 @@ func _make_bottom_bar(root: Control) -> void:
 
 
 func _make_news(root: Control) -> void:
+	var low := VBoxContainer.new()  # With the button to turn a building under any news.
+	low.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	low.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	low.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	low.offset_top = NEWS_BOTTOM
+	low.offset_bottom = NEWS_BOTTOM
+	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(low)
 	_news = PanelContainer.new()
-	_news.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_news.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_news.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_news.offset_top = NEWS_BOTTOM
-	_news.offset_bottom = NEWS_BOTTOM
+	_news.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_news.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_news.visible = false
-	root.add_child(_news)
+	low.add_child(_news)
+	_turn_button = Widgets.button("Turn it round (R)")
+	_turn_button.tooltip_text = "Turn the building a quarter of the way round"
+	_turn_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_turn_button.pressed.connect(func() -> void: building_turned.emit())
+	_turn_button.hide()
+	low.add_child(_turn_button)
 	_news_text = Widgets.label()
 	_news_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_news.add_child(_news_text)

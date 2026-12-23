@@ -575,6 +575,48 @@ func test_wells_and_the_sick() -> void:
 	await _frames(2)
 
 
+func test_turning_a_building_round() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(_main)
+	await _hold_still()
+	var sim := _main.sim
+	_stock_up(sim)
+	await _frames(2)
+	await _pick(Defs.CHAPEL)
+	check_eq(_main._footprint(Vector2i(50, 50)).size, Vector2i(5, 2), "how a chapel starts")
+	await _key(KEY_R)
+	check_eq(_main._footprint(Vector2i(50, 50)).size, Vector2i(2, 5), "after pressing R")
+	await _click(_button("Turn it round (R)"))
+	check(_main._facing == 2 and _main._tool == Hud.Tool.BUILD, "the button didn't turn it, or put it down")
+	await _key(KEY_R)
+	var spot := Vector2i(-1, -1)
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(25)):
+		if sim.map.in_bounds(cell) and Construction.placement_problem(sim, Defs.CHAPEL, cell, false, 3) == "":
+			spot = cell
+			break
+	_look(spot + Vector2i(1, 2))
+	await _frames(3)
+	_main._show_mouse(_on_screen(spot + Vector2i(1, 2)))
+	check(_main._map._ghost.visible and is_equal_approx(_main._map._ghost.rotation.y, 3 * PI / 2.0), "the picture of it isn't turned")
+	await _click(_on_screen(spot + Vector2i(1, 2)))
+	var chapel: Building = sim.buildings.back()
+	check(chapel.kind == Defs.CHAPEL and chapel.facing == 3 and chapel.rect() == Rect2i(spot, Vector2i(2, 5)), "what was placed: a %s, turned %d, at %s" % [chapel.kind, chapel.facing, chapel.rect()])
+	await _frames(2)
+	check(is_equal_approx(_main._map.buildings.drawn[chapel.id].body.rotation.y, 3 * PI / 2.0), "it isn't drawn turned")
+	# The next one starts the same way, and what has no front can't be turned.
+	await _key(KEY_ESCAPE)
+	await _pick(Defs.BUNKHOUSE)
+	check_eq(_main._footprint(Vector2i(50, 50)).size, Vector2i(2, 4), "how the next one starts")
+	await _key(KEY_ESCAPE)
+	await _frames(2)
+	check(not _main._hud._turn_button.visible, "the button is still there with nothing to turn")
+	await _pick(Defs.FISHING_STAGE)
+	await _key(KEY_R)
+	check(_main._facing == 3 and not _main._hud._turn_button.visible, "a fishing stage can be turned")
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_taking_buildings_down() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1

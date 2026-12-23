@@ -158,8 +158,10 @@ func test_dismantle_at_random() -> void:
 						near = well.cell if well.kind == Defs.WELL and well.done else near
 				for reach in 10:
 					var cell := near + Vector2i(dice.randi_range(-reach, reach), dice.randi_range(-reach, reach))
-					if sim.map.in_bounds(cell) and Construction.placement_problem(sim, kind, cell) == "":
-						_start_unpaid(sim, _order(sim, kind, cell))
+					if sim.map.in_bounds(cell) and Construction.placement_problem(sim, kind, cell, false, i % 4) == "":
+						var order := _order(sim, kind, cell)
+						order["facing"] = i % 4
+						_start_unpaid(sim, order)
 						break
 			elif roll < 0.5:
 				sim.apply_command({"type": "dev_finish", "id": 0})

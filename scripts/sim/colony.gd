@@ -54,7 +54,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 43
+const SAVE_VERSION := 44
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -403,7 +403,8 @@ func apply_command(command: Dictionary) -> String:
 	match command["type"]:
 		"place_building":
 			return Construction.place_building(
-				self, command["kind"], command["cell"], command["workers"], command["trees"]
+				self, command["kind"], command["cell"], command["workers"], command["trees"],
+				command.get("facing", 0)
 			)
 		"cancel_building":
 			return Construction.cancel_building(self, command["id"])

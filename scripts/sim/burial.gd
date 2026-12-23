@@ -128,9 +128,10 @@ static func _carried_by(sim: Colony, settler: Settler) -> Body:
 
 ## The spot in a graveyard where the next grave goes.
 static func _grave_for(graveyard: Building) -> Vector2i:
-	var rect := graveyard.rect()
-	var row := graveyard.graves % (rect.size.x * rect.size.y)
-	return rect.position + Vector2i(row % rect.size.x, row / rect.size.x)
+	var size := Defs.size_of(graveyard.kind)
+	var next := graveyard.graves % (size.x * size.y)
+	var from_middle := Vector2(next % size.x, next / size.x) - Vector2(size - Vector2i.ONE) / 2.0
+	return Vector2i((graveyard.middle() + graveyard.turned_round(from_middle)).round())
 
 
 ## Lays down whatever body someone has, where they stand, and lets go of any they

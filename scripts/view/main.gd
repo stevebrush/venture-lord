@@ -80,6 +80,7 @@ var _desk_was_shown := false
 var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
 var _tool := Hud.Tool.LOOK
 var _kind := ""  ## What the build tool places.
+var _facing := 0  ## The way round it goes, in quarters. The next one starts the same way.
 var _selected := 0  ## The id of the building in the window, or 0.
 var _saved_at := -1  ## The tick when it was last saved, or -1.
 var _evaluations_read := 0  ## How many judgments the player has seen.
@@ -155,6 +156,7 @@ func _ready() -> void:
 	_hud.people.closed.connect(toggle_people)
 	_hud.people.person_chosen.connect(_find_person)
 	_hud.overview.show_map(sim)
+	_hud.building_turned.connect(turn_building)
 	_hud.overview.place_chosen.connect(func(cell: Vector2) -> void: _map.eye.look_at_place(cell))
 	_hud.overview.turned.connect(_map.eye.turn)
 	_hud.trade.agreed.connect(func(seeds: int, barrels: int, for_axes: int, gift: bool) -> void:
@@ -278,6 +280,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_desk()
 			KEY_X:
 				toggle_explore()
+			KEY_R:
+				turn_building()
 			KEY_BACKSLASH:
 				_hud.toggle_dev()
 			KEY_ESCAPE:
@@ -397,7 +401,7 @@ func set_tool(tool: Hud.Tool, kind := "") -> void:
 	if tool == Hud.Tool.BUILD:
 		_hud.window.show_overview()
 		_hud.explore.hide()
-	_hud.show_tool(tool)
+	_hud.show_tool(tool, tool == Hud.Tool.BUILD and Defs.can_turn(kind))
 
 
 ## Goes back to looking.
@@ -608,7 +612,7 @@ func _place(kind: String, cell: Vector2i) -> void:
 	var trees: Array[Vector2i] = []
 	if not command({
 		"type": "place_building", "kind": kind, "cell": cell, "trees": trees,
-		"workers": Crews.suggest_workers(sim, Construction.plan_building(sim, kind, cell)),
+		"facing": _facing, "workers": Crews.suggest_workers(sim, Construction.plan_building(sim, kind, cell, _facing)),
 	}):
 		return
 	open_building(sim.buildings.back().id)
@@ -681,8 +685,8 @@ func _show_mouse(mouse: Vector2) -> void:
 		if rect.position != _checked_cell or sim.revision != _checked_revision:
 			_checked_cell = rect.position
 			_checked_revision = sim.revision
-			_spot_problem = Construction.placement_problem(sim, _kind, rect.position)
-			var plan := Construction.plan_building(sim, _kind, rect.position)
+			_spot_problem = Construction.placement_problem(sim, _kind, rect.position, false, _facing)
+			var plan := Construction.plan_building(sim, _kind, rect.position, _facing)
 			_spot_color = _color_for(plan)
 			_map.show_ghost(plan if _spot_problem == "" else null, _has_drawback(plan))
 		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
@@ -766,18 +770,18 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var wooded := _kind == Defs.FIELD and sim.map.is_explored(cell) and sim.map.dark.has(cell)
 			return "Dark earth, the best for corn. " + _spot_problem if wooded else _spot_problem
 		if _kind == Defs.STOREHOUSE:
-			var damp := Construction.plan_building(sim, _kind, _footprint(cell).position).damp
+			var damp := _plan_at(cell).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
 		if _kind == Defs.OUTPOST:
 			return "You would see all inside the ring. Food lies in the open here, and spoils"
 		if _kind == Defs.BUNKHOUSE:
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:
-			if Construction.plan_building(sim, _kind, _footprint(cell).position).sweet:
+			if _plan_at(cell).sweet:
 				return "A green hollow: sweet water all the year round"
 			return "Ordinary ground: sweet most of the year, and foul in July and August, but still better than the shore"
 		if _kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
-			var plan := Construction.plan_building(sim, _kind, _footprint(cell).position)
+			var plan := _plan_at(cell)
 			var source := Water.water_for(sim, plan)
 			if source.is_empty():
 				return "No water to be had near here"
@@ -786,22 +790,22 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 				Verdicts.near(Kitchens.could_feed(plan, workings)), roundi(workings["food"]), roundi(source["far"]), Widgets.WATERS[source["water"]]
 			]
 		if _kind == Defs.LUMBER_CAMP:
-			return "%d trees close by" % Effectiveness.trees_near(sim, Construction.plan_building(sim, _kind, _footprint(cell).position))
+			return "%d trees close by" % Effectiveness.trees_near(sim, _plan_at(cell))
 		if _kind == Defs.HUNTING_CAMP:
-			var camp := Construction.plan_building(sim, _kind, _footprint(cell).position)
+			var camp := _plan_at(cell)
 			var sharing := Hunting.camps_sharing(sim, camp)
 			var deer := "About %d deer within reach, and %s" % [Hunting.deer_near(sim, camp) / B.DEER, Widgets.fowl_state(camp.wet)]
 			return deer if sharing == 0 else "%s. Shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
 		if _kind == Defs.SMOKEHOUSE:
-			var workings := Smoking.workings(sim, Construction.plan_building(sim, _kind, _footprint(cell).position))
+			var workings := Smoking.workings(sim, _plan_at(cell))
 			return "The nearest store is %d paces off, and lumber %d" % [roundi(workings["catch"]), roundi(workings["wood"])]
 		if _kind == Defs.FISHING_STAGE:
-			var dock := Construction.plan_building(sim, _kind, _footprint(cell).position)
+			var dock := _plan_at(cell)
 			return "Here: %s" % Widgets.spot_state(sim, Fishing.fish_left(sim, dock))
 		if _kind == Defs.FIELD and _spot_color == Outline.GOOD:
 			return "Dark earth, the best for corn"
 		if _kind == Defs.FIELD:
-			var field := Construction.plan_building(sim, _kind, _footprint(cell).position)
+			var field := _plan_at(cell)
 			if not Farming.can_plant(sim):
 				return "Corn won't grow here until next year"
 			if not Farming.grows_this_year(sim, field):
@@ -869,8 +873,20 @@ func _describe_settler(settler: Settler) -> String:
 
 ## The cells the building would cover, centred on the mouse.
 func _footprint(cell: Vector2i) -> Rect2i:
-	var size: Vector2i = Defs.DEFS[_kind]["size"]
+	var size := Defs.size_of(_kind, _facing)
 	return Rect2i(cell - size / 2, size)
+
+
+## What is being placed, as it would be with the mouse here.
+func _plan_at(cell: Vector2i) -> Building:
+	return Construction.plan_building(sim, _kind, _footprint(cell).position, _facing)
+
+
+## Turns what is being placed a quarter of the way round.
+func turn_building() -> void:
+	if _tool == Hud.Tool.BUILD and Defs.can_turn(_kind):
+		_facing = (_facing + 1) % 4
+		_checked_revision = -1
 
 
 ## The part of the map between two cells, whichever way it was dragged.

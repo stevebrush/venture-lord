@@ -102,10 +102,10 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 
 ## Why a building can't go here, or "" if it can. With `if_all_known`, it is as if the
 ## whole country had been explored, and every fishing spot found.
-static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_known := false) -> String:
+static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_known := false, facing := 0) -> String:
 	if not Defs.CAN_BUILD.has(kind):
 		return "That can't be built."
-	var rect := Rect2i(cell, Defs.DEFS[kind]["size"])
+	var rect := Rect2i(cell, Defs.size_of(kind, facing))
 	var planned: Array[Rect2i] = []
 	for building in sim.buildings:
 		if building.rect().intersects(rect):
@@ -165,10 +165,11 @@ static func _is_walled_in(sim: Colony, rect: Rect2i, planned: Array[Rect2i]) -> 
 
 
 ## A building as it would be if it were placed here. It isn't in the colony yet.
-static func plan_building(sim: Colony, kind: String, cell: Vector2i) -> Building:
+static func plan_building(sim: Colony, kind: String, cell: Vector2i, facing := 0) -> Building:
 	var building := Building.new()
 	building.kind = kind
 	building.cell = cell
+	building.facing = posmod(facing, 4) if Defs.can_turn(kind) else 0
 	var marsh := 0
 	for spot in WorldMap.cells_in(building.rect().grow(B.DAMP_REACH)):
 		if sim.map.in_bounds(spot) and sim.map.terrain_at(spot) == WorldMap.Terrain.MARSH:
@@ -214,16 +215,17 @@ static func start_problem(sim: Colony, plan: Building, workers: Array[int], tree
 
 
 static func place_building(
-	sim: Colony, kind: String, cell: Vector2i, workers: Array[int], trees: Array[Vector2i]
+	sim: Colony, kind: String, cell: Vector2i, workers: Array[int], trees: Array[Vector2i],
+	facing := 0
 ) -> String:
-	var problem := placement_problem(sim, kind, cell)
+	var problem := placement_problem(sim, kind, cell, false, facing)
 	if problem == "" and waits_for(sim, kind) != Defs.Unlock.NONE:
 		problem = "That can't be built yet."
 	if problem == "":
-		problem = start_problem(sim, plan_building(sim, kind, cell), workers, trees)
+		problem = start_problem(sim, plan_building(sim, kind, cell, facing), workers, trees)
 	if problem != "":
 		return problem
-	var building := add_building(sim, kind, cell)
+	var building := add_building(sim, kind, cell, facing)
 	if kind == Defs.LUMBER_CAMP:
 		for spot in trees:
 			sim.map.marked[spot] = building.id
@@ -375,8 +377,8 @@ static func finish(sim: Colony, site: Building) -> void:
 	Exploring.mend_ways(sim)
 
 
-static func add_building(sim: Colony, kind: String, cell: Vector2i) -> Building:
-	var building := plan_building(sim, kind, cell)
+static func add_building(sim: Colony, kind: String, cell: Vector2i, facing := 0) -> Building:
+	var building := plan_building(sim, kind, cell, facing)
 	building.id = sim.next_building_id
 	sim.next_building_id += 1
 	sim.buildings.append(building)
