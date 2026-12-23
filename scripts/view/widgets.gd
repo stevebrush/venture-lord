@@ -288,6 +288,11 @@ static func journey(sim: Colony, party: Expedition) -> String:
 	return "%s, back in about %s" % [now, days(maxi(1, party.days - party.ticks / B.TICKS_PER_DAY))]
 
 
+## A distance in cells as the player reads it.
+static func feet(cells: float) -> String:
+	return "about %d feet" % maxi(10, roundi(cells * B.FEET / 10.0) * 10)
+
+
 static func says(who: String, words: String) -> String:
 	return "“%s”\n— %s" % [words, who]
 
@@ -734,7 +739,7 @@ static func tabs(list: Container, names: Dictionary, chosen: Callable) -> Dictio
 
 
 ## A red dot on the corner of a button, for something new behind it. Hidden to begin with.
-static func dot(on: Button) -> Control:
+static func dot(on: Control) -> Control:
 	var made := Control.new()
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	made.set_anchors_preset(Control.PRESET_TOP_RIGHT)

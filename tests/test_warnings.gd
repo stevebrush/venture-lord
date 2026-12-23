@@ -106,5 +106,5 @@ func test_warnings_have_words() -> void:
 		check(words.contains(Advice.SICKNESS[cause]), "of cause %d he says '%s'" % [cause, words])
 	var bare: String = Advice.warning(sim, {"kind": Warnings.Kind.ROT, "day": 3, "had_store": 0, "kept_bad": 1})["say"]
 	var stored: String = Advice.warning(sim, {"kind": Warnings.Kind.ROT, "day": 3, "had_store": 1, "kept_bad": 0})["say"]
-	check(bare.contains("put up a storehouse") and bare.contains("Food page"), "with no storehouse he says '%s'" % bare)
-	check(not stored.contains("put up a storehouse") and not stored.contains("Food page"), "with one he says '%s'" % stored)
+	check(bare.contains("put up a storehouse") and bare.contains("rules on your desk"), "with no storehouse he says '%s'" % bare)
+	check(not stored.contains("put up a storehouse") and not stored.contains("rules on your desk"), "with one he says '%s'" % stored)

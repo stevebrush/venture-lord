@@ -5,6 +5,8 @@ const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -67,6 +69,44 @@ func test_advice_names_the_cause() -> void:
 		check(Advice._sickness(sim).contains(words[cause]), "for cause %d they say '%s'" % [cause, Advice._sickness(sim)])
 		check(Widgets.sick_counts(sim).contains(Widgets.CAUSES[cause]), "it says '%s'" % Widgets.sick_counts(sim))
 		check(Advice.SICKNESS.has(cause), "no warning for cause %d" % cause)
+
+
+## The geese are news before they come, whether or not there is a camp already.
+func test_advice_about_the_geese_comes_early() -> void:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	while Calendar.date(sim.day())["month"] != 9 or Calendar.date(sim.day())["day"] < 12:
+		sim.tick_count += B.TICKS_PER_DAY
+	check(_all_said(sim).contains("geese come down in November"), "in September they say '%s'" % _all_said(sim))
+	var camp := Construction.add_building(sim, Defs.HUNTING_CAMP, sim.map.landing - Vector2i(20, 0))
+	camp.done = true
+	camp.wet = 0
+	check(Advice._geese(sim).contains("too far from any marsh"), "with a dry camp they say '%s'" % Advice._geese(sim))
+	camp.wet = B.DRIEST
+	check(Advice._geese(sim).contains("nobody at the hunter's camp"), "with an empty one they say '%s'" % Advice._geese(sim))
+	sim.settlers[0].site = camp.id
+	check_eq(Advice._geese(sim), "", "with hunters by the water")
+
+
+## Food on the sand is worth a word once there is a roof for it, and bad water is laid at
+## the door of the places too far from a well.
+func test_advice_says_where() -> void:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	check_eq(Advice._left_out(sim), "", "with no storehouse")
+	var store := Construction.add_building(sim, Defs.STOREHOUSE, sim.map.landing - Vector2i(8, 0))
+	store.done = true
+	check(_all_said(sim).contains("Click on the landing place"), "with one they say '%s'" % _all_said(sim))
+	store.add(B.Good.FOOD, store.room())
+	check(Advice._left_out(sim).contains("full"), "with it full they say '%s'" % Advice._left_out(sim))
+
+	var well := Construction.add_building(sim, Defs.WELL, sim.map.landing - Vector2i(12, 6))
+	well.done = true
+	var stage := Construction.add_building(sim, Defs.FISHING_STAGE, sim.map.landing + Vector2i(0, 40))
+	stage.done = true
+	check_eq(Advice._far_from_a_well(sim), "", "with nobody at the stage")
+	sim.settlers[0].site = stage.id
+	check(Advice._far_from_a_well(sim).contains("the fishing stage"), "it names '%s'" % Advice._far_from_a_well(sim))
 
 
 func _all_said(sim: Colony) -> String:

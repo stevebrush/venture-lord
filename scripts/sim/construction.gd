@@ -142,7 +142,7 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			["1 tree", "it"] if trees == 1 else ["%d trees" % trees, "them"]
 		)
 	if kind == Defs.KITCHEN and not Kitchens.is_by_a_well(sim, rect):
-		return "It has to be within %d paces of a well." % B.KITCHEN_REACH
+		return "It has to be within %d feet of a well." % (B.KITCHEN_REACH * B.FEET)
 	if kind == Defs.FISHING_STAGE:
 		if not Fishing.is_by_the_water(sim, rect):
 			return "It has to be at the water's edge."

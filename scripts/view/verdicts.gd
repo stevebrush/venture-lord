@@ -31,13 +31,13 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.NO_SKILL:
 			return "You have %s idle, who would cut twice as fast." % ("a woodsman" if count == 1 else "%d woodsmen" % count)
 		Why.FAR_FOOD:
-			return "Food is %d paces away. %s" % [far, _gain(building, reason, "With a storehouse beside it,")]
+			return "Food is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "With a storehouse beside it,")]
 		Why.FAR_WATER:
-			return "Water is %d paces away. %s" % [far, _gain(building, reason, "With a well beside it,")]
+			return "Water is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "With a well beside it,")]
 		Why.FAR_WOOD:
-			return "Lumber is %d paces away. %s" % [far, _gain(building, reason, "With a lumber camp close by,")]
+			return "Lumber is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "With a lumber camp close by,")]
 		Why.FAR_STORE:
-			return "The store is %d paces away. %s" % [far, _gain(building, reason, "Beside it,")]
+			return "The store is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "Beside it,")]
 		Why.FOUL_WATER:
 			return "The water makes people sick. %s" % ("It will be better after the summer." if reason["well"] else "A well nearby would be better.")
 		Why.ATE_FAR:
@@ -51,7 +51,7 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.ONLY_NEAR:
 			return "%s here %s too far from any other cooks." % [Widgets.people(count), "is" if count == 1 else "are"]
 		Why.FAR_TREES:
-			return "The trees are %d paces away. %s" % [far, _gain(building, reason, "A new camp beside them would do better:")]
+			return "The trees are %s away. %s" % [Widgets.feet(far), _gain(building, reason, "A new camp beside them would do better:")]
 		Why.FEW_TREES:
 			return "Only %s left to cut." % ("1 tree is" if count == 1 else "%d trees are" % count)
 		Why.NO_TREES_NEAR:

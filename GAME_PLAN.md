@@ -188,6 +188,36 @@ Steps can be played as they land. The balance runner, `tools/balance.gd`, needs 
 - **Woods hide things.** A building among trees is hard to see from any side. Fading the trees in front of one made the woods look unreal, and the trees hard to make out. So trees stay solid, as in Age of Empires II: people behind a tree or a building get a line round them, and so does the building that is chosen or pointed at. Clicks go through trees, and the player can turn the map.
 - **Heights belong to the corners of tiles,** as whole steps, so that a tile is level, a slope or a bluff. Buildings need level ground.
 
+## Notes from playing Survival (December 2026)
+
+What the player ran into, in their first long game on random land. "Done" means built; the rest is being worked through.
+
+1. One Rules page on the desk, with Food in it (done).
+2. Stumps go when something is built over them.
+3. Taking down a lumber camp mustn't look as if its wood is lost.
+4. The advisers' faces beside their advice, with a red dot on what is new (done).
+5. A site is marked out with pegs and a ghost, and only started when Build is pressed in its window, for buildings where the place matters. Closing the window drops it, and nothing is spent.
+6. Distances in feet and not "paces" (done: a cell is 12 feet, from the real size of the bunkhouse and the chapel).
+7. Advice when food is left on the beach although there is a storehouse (done).
+8. Only advice about how things are now; what the advisers warned of before isn't kept (done).
+9. How well a hunter's camp does, and what felling near it costs.
+10. Seasons that can be seen: snow and blizzards.
+11. Say where people drink from the shore, and show how far a well serves (done).
+12. Signs that ask for something stay on the screen when their building is out of sight.
+13. People say what work they would sooner do.
+14. How well each building works, in Stores.
+15. With "He who does not work shall not eat", the idle fill empty places by themselves.
+16. Hunters who are sent home stop looking like hunters.
+17. Work for idle hands in the first autumn, from history.
+18. The chapel has workers, and a chaplain makes it better.
+19. Dismantling takes people and time, runs the building backwards, and leaves nothing lying about.
+20. Word of the geese before they come (done).
+21. Girdled trees lose their leaves and stand in the corn, and can still be felled.
+22. No choosing people for a camp or stage that is resting, and no sign over it.
+23. Survival is far too easy: 539 lumber, 252 barrels, 61 idle and 11 dead in the first winter.
+24. Advice that houses help against rats (done).
+25. Corn on gentle slopes.
+
 ## Set aside, to try if playing calls for it
 
 The worry is that players forget what is only in a menu, such as the rules and exploring. Ideas talked over and not chosen for now: setting each rule at the building it belongs to, a governor's tent that is improved instead of built twice, exploring camps that parties set out from, so that where one stands matters, and a trading post after all. Signs on the map and advisers who speak up help whatever is chosen.

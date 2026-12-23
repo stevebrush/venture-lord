@@ -43,7 +43,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## How far each kind of building reaches, for the ring drawn round it.
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
-	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN,
+	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
 }
 
 const POOR_SPOT := 25  ## Percent a place has to cost a building, to be worth marking.
@@ -797,8 +797,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			if source.is_empty():
 				return "No water to be had near here"
 			var workings := Effectiveness.spot_workings(sim, plan)
-			return "Would feed about %d: food %d paces off, water %d and %s" % [
-				Verdicts.near(Kitchens.could_feed(plan, workings)), roundi(workings["food"]), roundi(source["far"]), Widgets.WATERS[source["water"]]
+			return "Would feed about %d: food %s away, and %s water %s" % [
+				Verdicts.near(Kitchens.could_feed(plan, workings)), Widgets.feet(workings["food"]), Widgets.WATERS[source["water"]], Widgets.feet(source["far"])
 			]
 		if _kind == Defs.LUMBER_CAMP:
 			return "%d trees close by" % Effectiveness.trees_near(sim, _plan_at(cell))
@@ -809,7 +809,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return deer if sharing == 0 else "%s. Shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
 		if _kind == Defs.SMOKEHOUSE:
 			var workings := Smoking.workings(sim, _plan_at(cell))
-			return "The nearest store is %d paces off, and lumber %d" % [roundi(workings["catch"]), roundi(workings["wood"])]
+			return "The nearest store is %s away, and lumber %s" % [Widgets.feet(workings["catch"]), Widgets.feet(workings["wood"])]
 		if _kind == Defs.FISHING_STAGE:
 			var dock := _plan_at(cell)
 			return "Here: %s" % Widgets.spot_state(sim, Fishing.fish_left(sim, dock))

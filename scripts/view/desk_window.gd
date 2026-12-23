@@ -7,11 +7,12 @@ signal bad_food_ruled(keep: bool)  ## Whether to keep what has gone bad.
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
 
-enum Tab { ORDERS, STANDING, FOOD, RULES, ADVICE }
+enum Tab { ORDERS, STANDING, RULES, ADVICE }
 
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
@@ -23,10 +24,12 @@ const Food := preload("res://scripts/sim/food.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 
-const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.FOOD: "Food", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
+const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
 const ADVICE_FADES := 30  ## Days until something said before is news again.
 const HEIGHT := 372.0
+const BAR := 20.0  ## Room for the scroll bar.
+const FACE := Vector2(60, 72)
 const FIRST_LETTER := "To the governor, from the Council in London. The ships have set you down with what men and provisions could be got, and will sail for home once you are settled and they have their lading. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and as our instructions direct, see to these things:"
 const LATER_LETTER := "To the governor, from the Council in London. We have sent you more men and what provisions could be got. Before our next ship comes, see to these things:"
 const RATIONS := {  ## Whether they are cut.
@@ -68,12 +71,12 @@ var _would_be: Label
 var _matters: Judgment
 var _meals: Label
 var _advice: Array[Label] = []
+var _advisers: Array[Dictionary] = []  ## The "row" for each of those, the "face" and its "dot".
+var _advice_fresh: Dictionary[String, bool] = {}  ## What was new when the page was opened.
 var _advice_read: Dictionary[String, int] = {}  ## What has been read, and the last day it was still so.
 var _advice_now: Array[Array] = []
 var _advice_day := -1
 var _advice_dot: Control
-var _warned: VBoxContainer
-var _warned_shown := -1
 
 
 func _init() -> void:
@@ -89,20 +92,45 @@ func _init() -> void:
 		_pages[tab] = page
 	_write_letter(_pages[Tab.ORDERS])
 	_write_standing(_pages[Tab.STANDING])
-	_write_food(_pages[Tab.FOOD])
-	_write_rules(_pages[Tab.RULES])
+	var rules := _scrolling(_pages[Tab.RULES])
+	_write_food_rules(rules)
+	_write_rules(rules)
+	var advice := _scrolling(_pages[Tab.ADVICE])
 	for i in Advice.MOST:
-		_advice.append(Widgets.paragraph(WIDTH))
-		_pages[Tab.ADVICE].add_child(_advice[i])
-	_pages[Tab.ADVICE].add_child(HSeparator.new())
-	_pages[Tab.ADVICE].add_child(Widgets.section("What they have warned you of"))
+		_add_adviser(advice)
+
+
+## A list that can be longer than the page.
+func _scrolling(page: VBoxContainer) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_pages[Tab.ADVICE].add_child(scroll)
-	_warned = VBoxContainer.new()
-	_warned.add_theme_constant_override("separation", 6)
-	scroll.add_child(_warned)
+	page.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 10)
+	scroll.add_child(list)
+	return list
+
+
+## Room for one of them, to the left of what they say.
+func _add_adviser(list: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	list.add_child(row)
+	var edge := MarginContainer.new()  # So that the dot isn't cut off.
+	edge.add_theme_constant_override("margin_top", 4)
+	row.add_child(edge)
+	var face := TextureRect.new()
+	face.custom_minimum_size = FACE
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	edge.add_child(face)
+	_advice.append(Widgets.paragraph(WIDTH - FACE.x - 12.0 - BAR))
+	_advice.back().size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_advice.back())
+	_advisers.append({"row": row, "face": face, "dot": Widgets.dot(face)})
 
 
 func refresh(sim: Colony) -> void:
@@ -117,7 +145,7 @@ func refresh(sim: Colony) -> void:
 			_show_orders(sim)
 		Tab.STANDING:
 			_show_standing(sim)
-		Tab.FOOD:
+		Tab.RULES:
 			var can_cut := Food.can_cut_rations(sim)
 			for cut in rations:
 				rations[cut].set_pressed_no_signal(cut == (sim.ration == B.Ration.SHORT))
@@ -126,7 +154,6 @@ func refresh(sim: Colony) -> void:
 			_meals.text = _meals_text(sim)
 			for keep in bad_food:
 				bad_food[keep].set_pressed_no_signal(keep == sim.keeps_bad_food)
-		Tab.RULES:
 			var has_chapel := not Worship.chapels(sim).is_empty()
 			for keep in sabbath:
 				sabbath[keep].set_pressed_no_signal(keep == sim.keeps_sabbath)
@@ -140,10 +167,11 @@ func refresh(sim: Colony) -> void:
 		Tab.ADVICE:
 			var said := Advice.for_colony(sim)
 			for i in _advice.size():
-				_advice[i].visible = i < said.size()
+				_advisers[i]["row"].visible = i < said.size()
 				if i < said.size():
 					_advice[i].text = Widgets.says(said[i][0], said[i][1])
-			_show_warnings(sim)
+					_advisers[i]["face"].texture = Portrait.sailor() if said[i][0] == Widgets.SAILOR else Portrait.soldier()
+					_advisers[i]["dot"].visible = _advice_fresh.has(said[i][1])
 
 
 ## Whether the advisers have something to say that the player hasn't read. They are asked
@@ -153,31 +181,20 @@ func has_new_advice(sim: Colony) -> bool:
 	if is_reading or _advice_day != sim.day():
 		_advice_day = sim.day()
 		_advice_now = Advice.for_colony(sim)
+	if not is_reading:
+		_advice_fresh.clear()
 	var is_new := false
 	for each in _advice_now:
 		var words: String = each[1]
-		if is_reading or (_advice_read.has(words) and sim.day() - _advice_read[words] <= ADVICE_FADES):
+		var is_known: bool = _advice_read.has(words) and sim.day() - _advice_read[words] <= ADVICE_FADES
+		if is_reading and not is_known and words != Advice.NOTHING:
+			_advice_fresh[words] = true
+		if is_reading or is_known:
 			_advice_read[words] = sim.day()
 		elif words != Advice.NOTHING:
 			is_new = true
 	_advice_dot.visible = is_new
 	return is_new
-
-
-## The newest first. Only made again when there is another.
-func _show_warnings(sim: Colony) -> void:
-	if _warned_shown == sim.warnings.size():
-		return
-	_warned_shown = sim.warnings.size()
-	Widgets.clear(_warned)
-	for i in range(sim.warnings.size() - 1, -1, -1):
-		var said := Advice.warning(sim, sim.warnings[i])
-		_warned.add_child(Widgets.small("%s  ·  %s" % [said["title"], Calendar.text(sim.warnings[i]["day"])]))
-		var words := Widgets.paragraph(WIDTH - 14.0)
-		words.text = Widgets.says(said["who"], said["say"])
-		_warned.add_child(words)
-	if sim.warnings.is_empty():
-		_warned.add_child(Widgets.label("Nothing yet."))
 
 
 func _write_letter(page: VBoxContainer) -> void:
@@ -263,14 +280,14 @@ func _show_standing(sim: Colony) -> void:
 		_term.text = "Your term is over. They still write with each ship."
 
 
-func _write_food(page: VBoxContainer) -> void:
+func _write_food_rules(page: VBoxContainer) -> void:
 	page.add_child(Widgets.section("Rations"))
-	_rations_note = _line("They can be cut once there is a storehouse to give them out from.")
+	_rations_note = _line("They can be cut once there is a storehouse to give them out from.", WIDTH - BAR)
 	Widgets.tint(_rations_note, Widgets.INK_FADED)
 	page.add_child(_rations_note)
 	for cut: bool in RATIONS:
 		rations[cut] = _add_rule(page, RATIONS[cut], func() -> void: rations_cut.emit(cut))
-	_meals = _line("")
+	_meals = _line("", WIDTH - BAR)
 	Widgets.tint(_meals, Widgets.INK_FADED)
 	page.add_child(_meals)
 	page.add_child(Widgets.section("Food that has gone bad"))
@@ -303,7 +320,7 @@ func _add_rule(page: VBoxContainer, words: Array, action: Callable) -> Button:
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(action)
 	row.add_child(button)
-	row.add_child(_line(words[1], WIDTH - 112.0))
+	row.add_child(_line(words[1], WIDTH - 112.0 - BAR))
 	return button
 
 

@@ -7,6 +7,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -73,6 +74,23 @@ static func water_for(sim: Colony, kitchen: Building) -> Dictionary:
 ## What people drink at home, or with cold food.
 static func water_near(sim: Colony, store: Building) -> B.Water:
 	return drunk_at(sim, store)["water"]
+
+
+## Whether people at a place drink from the shore, for want of a well or a river near it: those
+## who cook there, eat what they catch there, or live there.
+static func serves_from_the_shore(sim: Colony, place: Building) -> bool:
+	if not place.done:
+		return false
+	var source := {}
+	if place.job() == Defs.Job.COOK and not sim.workers_at(place.id).is_empty():
+		source = water_for(sim, place)
+	elif place.job() in [Defs.Job.FISH, Defs.Job.HUNT] and not sim.workers_at(place.id).is_empty():
+		source = drunk_at(sim, place)
+	elif place.kind == Defs.HOUSE and sim.settlers.any(func(each: Settler) -> bool: return each.home == place.id):
+		source = drunk_at(sim, place)
+	else:
+		return false
+	return source.get("well") == null and not source.get("is_river", false)
 
 
 ## Where that comes from: the "well" or null, whether it "is_river", and how good the "water"

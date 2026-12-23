@@ -83,6 +83,7 @@ const CORN_FOR_ONE := 50  ## Barrels brought in for each point.
 const MOST_FOR_CORN := 4
 
 ## Movement, in tiles per tick on open ground. Costs divide the speed.
+const FEET := 12  ## Across one cell, going by the real size of the bunkhouse and the chapel.
 const WALK_SPEED := 0.08
 const SIGHT := 7  ## How far people see, in cells.
 const STEPS_TO_SEE_FURTHER := 2  ## Steps up a hill for each cell more.

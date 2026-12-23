@@ -74,9 +74,13 @@ func test_an_adviser_stops_the_game() -> void:
 	await _click(_button("Desk"))
 	await _click(_button("Advice"))
 	await _frames(2)
-	var kept := _main._hud.desk._warned
-	check_eq(kept.get_child_count(), 2, "lines about what they have warned of")
-	check((kept.get_child(0) as Label).text.contains("Food has begun to rot"), "the desk kept '%s'" % (kept.get_child(0) as Label).text)
+	var kept := _main._hud.desk._advisers
+	check(kept[0]["row"].is_visible_in_tree() and kept[0]["face"].texture != null, "nobody is shown beside the advice")
+	check(kept[0]["dot"].visible, "no dot by advice that is new")
+	await _click(_button("Orders"))
+	await _click(_button("Advice"))
+	await _frames(2)
+	check(not kept[0]["dot"].visible, "the dot stays by advice that has been read")
 	check(root.get_visible_rect().encloses(_main._hud.desk.get_global_rect()), "the desk runs off the screen")
 	Main.is_quiet = true
 	_main.queue_free()
@@ -948,13 +952,13 @@ func test_rations_and_the_people_window() -> void:
 	await _frames(2)
 	var desk := _main._hud.desk
 	await _click(_button("Desk"))
-	await _click(_button("Food"))
+	await _click(_button("Rules"))
 	await _frames(2)
 	check(_main._hud._desk_dot.visible, "nothing shows that there is new advice")
 	await _click(_button("Advice"))
 	await _frames(2)
 	check(not _main._hud._desk_dot.visible and not desk._advice_dot.visible, "the dot stays once the advice is read")
-	await _click(_button("Food"))
+	await _click(_button("Rules"))
 	await _frames(2)
 	check(desk._meals.text.contains("no cook fire"), "it says '%s'" % desk._meals.text)
 	check(desk.bad_food[true].button_pressed, "bad food isn't kept to begin with")
@@ -1254,11 +1258,11 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _click(_button("Desk"))
 	await _frames(2)
 	check_eq(ticked.call(), [], "orders met on the first day")
-	for tab: String in ["Orders", "Food", "Rules", "Advice"]:
+	for tab: String in ["Orders", "Standing", "Rules", "Advice"]:
 		await _click(_button(tab))
 		await _frames(2)
 		check(screen.encloses(desk.get_global_rect()), "%s runs off the screen" % tab)
-	var advice := "".join(desk._advice.map(func(each: Label) -> String: return each.text if each.visible else ""))
+	var advice := "".join(desk._advice.map(func(each: Label) -> String: return each.text if each.is_visible_in_tree() else ""))
 	check(advice.contains("beach") and advice.contains("Pascoe"), "they say '%s'" % advice)
 	check(not advice.contains("neighbors"), "they know of the neighbors already")
 
