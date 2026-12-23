@@ -314,6 +314,22 @@ Not checked yet: when a surgeon and a smith really came.
 - *The wood running out in winter.* Only more lumber camps. A sawpit, getting more lumber from each tree, could be the answer.
 - *People hating their work* is put right by moving them. *Drought* can't be put right, and needn't be.
 
+## What the real ships asked for and brought
+
+Steve asked for this, to decide which buildings ships unlock. The game's ships come at close to the real times.
+
+| Ship | In the game | What London wanted | Who came with it |
+|---|---|---|---|
+| The landing, May 1607 | May 1607 | Goods to pay for the voyage. Newport took home clapboard, and ore that proved worthless | 2 surgeons, a blacksmith, carpenters, a mason and bricklayers |
+| First supply, January 1608 | January or February 1608 | The same. It took home masts, cedar, walnut, clapboard and more worthless ore | A cooper, a blacksmith, a surgeon, 2 apothecaries, 4 refiners, a jeweler, a pipe maker |
+| *Phoenix,* of the same supply, April 1608 | April to June 1608 | Not found | No list found |
+| Second supply, about October 1608 | September or October 1608 | Goods to pay for the voyage, gold, a way to the South Sea, a survivor of Roanoke, and Powhatan crowned. It took home trials of pitch, tar, glass and soap ashes, with clapboard and wainscot | "Eight Dutchmen and Poles" to make them, and the first two women |
+| Gates's orders, May 1609 | 1609 | Pitch, tar, soap ashes, iron, steel, pipestaves, sturgeon, wine and silk grass; forts, a church and a storehouse in each town, a common store of corn, and night sentries | |
+
+- *Sources:* the [lists of colonists](https://en.wikipedia.org/wiki/List_of_Jamestown_colonists), the [supply missions](https://en.wikipedia.org/wiki/Jamestown_supply_missions), [the colony's industries](https://www.gutenberg.org/files/40080/40080-h/40080-h.htm) and [Gates's instructions](https://gutenberg.org/cache/epub/36181/pg36181-images.html).
+- *London didn't ask for a well,* in anything found. That order is ours.
+- *Proposed, not agreed:* what London asks for and the means to make it come by the same ship. The first brings a cooper and asks for barrel staves (cooperage). The third asks for tar and glass and brings those who can make them (tar kiln, glasshouse). In 1609 it asks for forts (guardhouse, palisade), once the neighbors can attack. Buildings for problems stay as they are. The watch house would move from the first orders to the first ship's. The reminder after 90 days and the reward for orders done would both go, as this does the work of both.
+
 ## Set aside, to try if playing calls for it
 
 The worry is that players forget what is only in a menu, such as the rules and exploring. Ideas talked over and not chosen for now: setting each rule at the building it belongs to, a governor's tent that is improved instead of built twice, exploring camps that parties set out from, so that where one stands matters, and a trading post after all. Signs on the map and advisers who speak up help whatever is chosen.

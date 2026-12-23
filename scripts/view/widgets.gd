@@ -67,7 +67,7 @@ const ORDERS := {
 	Orders.Order.FIELDS: "Clear ground and sow corn: have four fields, that you may come to feed yourselves.",
 	Orders.Order.FRIENDS: "Trade with the people of the country for corn, and win their friendship.",
 	Orders.Order.FREIGHT: "Send us home clapboard and wainscot, that the voyage may pay: fifty loads of lumber to spare when our ship comes.",
-	Orders.Order.HARVEST: "Bring in two hundred barrels of corn.",
+	Orders.Order.HARVEST: "Bring in %d barrels of corn." % B.ORDER_HARVEST,
 	Orders.Order.STORES: "Have a hundred barrels of food in store when our next ship comes.",
 	Orders.Order.SABBATH: "Build a chapel, that God be duly served, and keep the Sabbath.",
 }
