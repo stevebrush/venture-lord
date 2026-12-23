@@ -79,6 +79,8 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "They catch fish faster than more come. With %s, they would never run out." % Widgets.people(count)
 		Why.RATS:
 			return "Rats from the stores nearby run about it at night, and nobody likes that."
+		Why.NO_HEARTH:
+			return "There is no wood for the fire, so it is as cold as a tent. %s" % ("You have no lumber to spare." if reason["none_left"] else "They are fetching some.")
 		Why.SICK_BEDS:
 			return "%d of the %d here %s sick, and sickness goes round." % [count, reason["living"], "is" if count == 1 else "are"]
 	return ""

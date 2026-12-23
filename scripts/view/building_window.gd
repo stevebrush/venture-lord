@@ -45,6 +45,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers"}
@@ -434,6 +435,8 @@ func _finished_rows() -> Array[Dictionary]:
 	if int(def["homes"]) > 0:
 		var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id).size()
 		rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})
+	if def.has("hearth"):
+		rows.append({"heading": "Fire", "text": _hearth_text()})
 	if _building.kind == Defs.HOUSE:
 		var near := _sim.settlers.filter(func(each: Settler) -> bool:
 			return each.home == _building.id and Housing.work_near(_sim, each, _building)
@@ -443,6 +446,26 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Corn loft", "text": _loft_text()})
 		rows.append({"heading": "Water", "text": _source_text()})
 	return rows
+
+
+## The wood people have at home, how long it will last, and what they burn.
+func _hearth_text() -> String:
+	var a_winter := 0
+	for month: int in [11, 12, 1, 2, 3]:
+		a_winter += B.HEARTH[month - 1] * Calendar.MONTH_DAYS[month - 1]
+	a_winter = a_winter * int(_building.def()["hearth"]) / 10000
+	if not Winter.is_season(_sim):
+		return "Burns about %d loads of lumber a winter,\nfrom November to March" % a_winter
+	var here := "%d loads of wood here" % _building.amount(B.Good.TIMBER)
+	if _building.is_cold:
+		return "Out, with no wood to burn" if _building.amount(B.Good.TIMBER) == 0 else "%s, to be lit tonight" % here
+	var burns := Winter.burns(_building, _sim.day(), Winter.is_frost(_sim))
+	if burns == 0:
+		return "%s, for the cold to come" % here
+	return "%s, enough for %s\n%s" % [
+		here, Widgets.days(Winter.days_left(_sim, _building)),
+		"The frost makes them burn twice as much" if Winter.is_frost(_sim) else "They fetch it from your lumber themselves",
+	]
 
 
 ## Who keeps the house, or why nobody does, and what comes of it.

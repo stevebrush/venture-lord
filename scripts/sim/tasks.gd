@@ -22,6 +22,7 @@ const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
@@ -52,12 +53,18 @@ static func _rest(sim: Colony, settler: Settler) -> void:
 	_retire(sim, settler)
 
 
+## How fast someone walks, as a percentage: sick people are slow, and so is everyone in snow.
+static func _walks(sim: Colony, settler: Settler) -> int:
+	var pace := B.SICK_WALKS if settler.sick > 0 else 100
+	return pace * B.SNOW_WALKS / 100 if Winter.is_deep(sim) else pace
+
+
 static func update(sim: Colony, settler: Settler) -> void:
 	if (sim.tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and Food.can_stop_to_eat(settler):
 		if Food.go_to_eat(sim, settler):
 			return
 	if not settler.path.is_empty():
-		settler.pos = sim.map.walk(settler.pos, settler.path, B.SICK_WALKS if settler.sick > 0 else 100)
+		settler.pos = sim.map.walk(settler.pos, settler.path, _walks(sim, settler))
 		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
 			Discipline.desert(sim, settler)
 		return
@@ -128,7 +135,7 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 	if settler.sick > 0 and settler.site == 0:
 		_rest(sim, settler)
 		return
-	if Households.fill_loft(sim, settler):
+	if Winter.fetch_wood(sim, settler) or Households.fill_loft(sim, settler):
 		return
 	var site := sim.building_by_id(settler.site)
 	var rests := site != null and Worship.rests_from(sim, site)

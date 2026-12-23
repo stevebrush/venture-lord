@@ -19,7 +19,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const HEADING_WIDTH := 84.0
 const AMOUNT_WIDTH := 46.0
 const HOLDS := {
-	Weather.Hold.NONE: "Natural", Weather.Hold.DRY: "Always dry", Weather.Hold.RAIN: "Always rain",
+	Weather.Hold.NONE: "Natural", Weather.Hold.DRY: "Always dry", Weather.Hold.RAIN: "Always rain", Weather.Hold.FROST: "Hard frost",
 }
 
 var _map: Label

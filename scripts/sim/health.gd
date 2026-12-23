@@ -8,6 +8,7 @@ const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 
 
@@ -29,7 +30,7 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 
 
 ## One day of getting sick, or over it. Bad water does it, after a while, and so do winter
-## nights without a roof and sleeping beside someone who has it. Being hungry, low in
+## nights without a roof or a fire, and sleeping beside someone who has it. Being hungry, low in
 ## spirits or without a home makes it likelier and deadlier, and good spirits and a house
 ## that is kept keep it off.
 static func update_health(sim: Colony, settler: Settler) -> void:
@@ -37,7 +38,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home():
 		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)
-	if home == null and settler.site >= 0:
+	if (home == null or home.is_cold) and settler.site >= 0:
 		taint(settler, Settler.Cause.COLD, cold(sim))
 	if settler.site >= 0 and not Burial.tends_graves(sim, settler):
 		taint(settler, Settler.Cause.BODIES, B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH)))
@@ -119,9 +120,10 @@ static func main_cause(sim: Colony) -> Settler.Cause:
 	return Settler.Cause.CAUGHT
 
 
-## What a night out in the open does to someone at this time of year.
+## What a night without a fire or a roof does to someone at this time of year.
 static func cold(sim: Colony) -> int:
-	return B.COLD[int(Calendar.date(sim.day())["month"]) - 1]
+	var bites: int = B.COLD[int(Calendar.date(sim.day())["month"]) - 1]
+	return bites * B.FROST_BITES / 100 if Winter.is_frost(sim) else bites
 
 
 ## How likely someone is to fall sick, as a percentage of the usual, for how they feel.

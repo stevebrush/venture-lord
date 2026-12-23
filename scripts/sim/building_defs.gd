@@ -52,6 +52,7 @@ enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS }
 ## job: what people do here once it is built. skill: who is best sent here.
 ## staff: how many can work here once it is built, where that is fewer than it takes to build,
 ## and staff_skill: who is best then. One is enough.
+## hearth: how much wood it burns in winter to keep warm, as a percentage of a bunkhouse.
 ## keeps: goods stored here. slots: how many barrels and tools it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
 ## still walk across it once it is done. unlock: what it waits for.
@@ -194,6 +195,7 @@ const DEFS := {
 		"slots": 0,
 		"covered": true,
 		"homes": 30,
+		"hearth": 100,
 	},
 	# Framed timber with a corn loft under the roof, like the two rows Hamor described, which
 	# were built in 1611. What is in the loft is the household's, so it keeps nothing for the
@@ -211,6 +213,7 @@ const DEFS := {
 		"slots": 0,
 		"covered": true,
 		"homes": 6,
+		"hearth": 40,
 	},
 	# The "pretty chapel" of 1608, which Strachey saw in 1610: 64 feet by 24 as dug up,
 	# with cedar pews, broad windows that shut, and two bells at the west end. See

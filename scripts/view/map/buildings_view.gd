@@ -11,12 +11,14 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const BARRELS_SHOWN := 8  ## How many barrels each one drawn at the landing place stands for.
 const LOADS_PER_LOG := 4.0
 const CORN_VARIANTS := 4
 const DRY_ENOUGH_TO_SHOW := 60  ## Percent of the rain it needs.
+const CHIMNEYS := {Defs.BUNKHOUSE: Vector3(0.75, 1.75, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0)}  ## Where smoke leaves a home in winter.
 const FLAT: Array[String] = [Defs.FIELD, Defs.LUMBER_CAMP]  ## Nothing to click on but the ground.
 
 
@@ -204,6 +206,10 @@ func _raise(building: Building) -> Drawn:
 		smoke.amount = 26
 		smoke.color_ramp.set_color(0, Color(0.42, 0.42, 0.43, 0.55))
 		made.body.add_child(made.fire)
+	if CHIMNEYS.has(building.kind):  # Only the smoke. See Winter.
+		made.fire = fire(Vector3.ZERO, 0.0, CHIMNEYS[building.kind])
+		made.fire.get_child(0).hide()
+		made.body.add_child(made.fire)
 	if building.is_field():
 		for cell in WorldMap.cells_in(building.rect()):
 			var tile := MeshInstance3D.new()
@@ -235,6 +241,8 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		var is_tended := building.cooked > 0 or not sim.workers_at(building.id).is_empty()
 		if building.kind == Defs.SMOKEHOUSE:
 			is_tended = Smoking.can_smoke(building)
+		if CHIMNEYS.has(building.kind):
+			is_tended = not building.is_cold and Winter.burns(building, sim.day()) > 0 and Winter.is_lived_in(sim, building)
 		made.fire.visible = building.done and is_tended
 	if building.is_field() and building.done:
 		_show_corn(building, made)

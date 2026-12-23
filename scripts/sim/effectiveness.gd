@@ -18,6 +18,7 @@ const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -27,7 +28,7 @@ enum Why {
 	FAR_FOOD, FAR_WATER, FAR_WOOD, FOUL_WATER, ATE_FAR, ATE_COLD, NOT_ENOUGH, NOT_NEEDED, ONLY_NEAR,  # Cooking.
 	FAR_TREES, FEW_TREES, NO_TREES_NEAR,  # Lumber camps.
 	SOIL, WEEDS, DROUGHT, FROST,  # Fields.
-	MARSH, SICK_BEDS, RATS,  # Bunkhouses and houses.
+	MARSH, SICK_BEDS, RATS, NO_HEARTH,  # Bunkhouses and houses.
 	FAR_STORE,  # Smokehouses.
 	FELLED, BUILT_NEAR, THINNED, SHARED,  # Hunting.
 	FISHED_DOWN,  # Fishing.
@@ -236,6 +237,8 @@ static func _housing(sim: Colony, house: Building) -> Array[Dictionary]:
 	var reasons: Array[Dictionary] = []
 	var living := sim.settlers.filter(func(each: Settler) -> bool: return each.home == house.id)
 	var sick := living.filter(func(each: Settler) -> bool: return each.sick > 0).size()
+	if house.is_cold:
+		reasons.append({"why": Why.NO_HEARTH, "cost": 60, "none_left": Winter.needs_wood(sim, house)})
 	_add_marsh(reasons, house)
 	_add_rats(reasons, sim, house)
 	if house.kind == Defs.HOUSE and Households.eating_at(sim, house) > 0:

@@ -52,6 +52,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		add.call(B.Complaint.MARSH_AIR, B.COMPLAINTS[B.Complaint.MARSH_AIR])
 	if home != null and home.kind == Defs.BUNKHOUSE and Rats.bother(sim, home):
 		add.call(B.Complaint.RATS, B.COMPLAINTS[B.Complaint.RATS])
+	if home != null and home.is_cold:
+		add.call(B.Complaint.NO_HEARTH, B.COMPLAINTS[B.Complaint.NO_HEARTH])
 	if settler.home == 0:
 		add.call(B.Complaint.OUTSIDE, B.OUTSIDE[int(Calendar.date(sim.day())["month"]) - 1])
 		if sim.day() - sim.last_rain < B.WET_FOR:
@@ -84,7 +86,7 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 		found.append(B.Pleasure.BREAD if settler.last_meal == Settler.Meal.BAKED else B.Pleasure.HOT_MEAL)
 	if Households.house_of(sim, settler) != null:
 		found.append(B.Pleasure.OWN_HOME)
-	elif settler.home != 0:
+	elif settler.home != 0 and not sim.building_by_id(settler.home).is_cold:
 		# When it is new, or when they would be miserable without it.
 		var month: int = Calendar.date(sim.day())["month"]
 		var is_bad_out := sim.weather.raining or -B.OUTSIDE[month - 1] >= B.SPEAKS_UP

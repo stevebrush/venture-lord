@@ -27,6 +27,7 @@ const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 const PARCHMENT := Color(0.91, 0.85, 0.70)
@@ -175,7 +176,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 		Colony.Stage.TIMBER:
 			return "fetching lumber"
 	var doing := "digging" if site.is_field() else ("laying it out" if site.kind == Defs.LUMBER_CAMP else "building")
-	return doing + (", slowly in the rain" if sim.weather.raining else "")
+	return doing + (", slowly in the %s" % ("snow" if Winter.is_snowing(sim) else "rain") if sim.weather.raining else "")
 
 
 ## There may be lumber lying about that nobody will burn.
@@ -514,6 +515,7 @@ const COMPLAINTS := {
 	B.Complaint.COLD_FOOD: "I don't like cold biscuits",
 	B.Complaint.OUTSIDE: "I don't like sleeping outside",
 	B.Complaint.RAIN: "I hate sleeping in the rain",
+	B.Complaint.NO_HEARTH: "There's no fire at home, and I'm freezing",
 	B.Complaint.HARD_LABOR: "This work is beneath me",
 	B.Complaint.GRIEF: "I miss a friend",
 	B.Complaint.DEATHS: "Too many of us are dying",

@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -39,6 +39,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _not_needed()
 			Kind.NEEDS_WELL:
 				_made[kind] = _needs_well()
+			Kind.NEEDS_WOOD:
+				_made[kind] = _needs_wood()
 			Kind.PARTY:
 				_made[kind] = _banner()
 	return _made[kind]
@@ -97,6 +99,24 @@ static func _needs_well() -> Dictionary:
 	pen.poly([Vector2(0, -8.8), Vector2(5.1, 0.8), Vector2(-5.1, 0.8)], mud)
 	pen.line(Vector2(-7.4, 7.4), Vector2(7.4, -7.4), 4.0, Color(0.95, 0.88, 0.71))
 	pen.line(Vector2(-7.8, 7.8), Vector2(7.8, -7.8), 2.2, Color(0.66, 0.16, 0.10))
+	return pen.finish()
+
+
+## Hangs over a home with nothing to burn: crossed logs, with no flame.
+static func _needs_wood() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	const LOG := Color(0.45, 0.28, 0.14)
+	const END := Color(0.80, 0.62, 0.38)
+	pen.line(Vector2(-7, 6.5), Vector2(6, 1.5), 3.2, LOG)
+	pen.line(Vector2(7, 6.5), Vector2(-6, 1.5), 3.2, LOG.lightened(0.1))
+	pen.ellipse(Vector2(-7, 6.5), Vector2(1.7, 1.7), END)
+	pen.ellipse(Vector2(7, 6.5), Vector2(1.7, 1.7), END)
+	const ICE := Color(0.25, 0.48, 0.66)
+	for i in 3:  # A snowflake over them.
+		var arm := Vector2.from_angle(PI * i / 3.0 + PI / 6.0) * 4.6
+		pen.line(Vector2(0, -4) - arm, Vector2(0, -4) + arm, 1.4, ICE)
 	return pen.finish()
 
 

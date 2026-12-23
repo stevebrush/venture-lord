@@ -39,6 +39,8 @@ var dismantling := false  ## Being taken down: not `done`, with `work` running b
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 var graves := 0  ## Dug in a graveyard.
+var embers := 0  ## Left of the load that is burning at a home, in hundredths.
+var is_cold := false  ## A home that had no wood to burn today.
 var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
 
 
@@ -267,6 +269,8 @@ func to_dict() -> Dictionary:
 		"boggy": boggy,
 		"fewer": fewer,
 		"closed": closed,
+		"embers": embers,
+		"is_cold": is_cold,
 		"emptying": emptying,
 		"dismantling": dismantling,
 		"sweet": sweet,
@@ -303,6 +307,8 @@ func from_dict(data: Dictionary) -> void:
 	boggy = data["boggy"]
 	fewer = int(data["fewer"])
 	closed = data["closed"]
+	embers = int(data["embers"])
+	is_cold = data["is_cold"]
 	emptying = data["emptying"]
 	dismantling = data["dismantling"]
 	sweet = data["sweet"]

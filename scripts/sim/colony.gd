@@ -47,6 +47,7 @@ const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 ## What a building needs next. A site moves between TIMBER and WORK as loads
@@ -56,7 +57,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 49
+const SAVE_VERSION := 50
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -222,6 +223,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 func tick() -> void:
 	tick_count += 1
 	weather.tick(rng)
+	Winter.update(self)
 	if tick_count % B.TICKS_PER_DAY == 0:
 		map.breed_fish(B.WEIR_BREEDS if Gifts.knows(self, Gifts.Gift.WEIRS) else 100)
 		neighbors.new_day(day(), weather.raining)
@@ -243,7 +245,7 @@ func tick() -> void:
 		Dismantling.new_day(self)
 		Crews.fill_places(self)
 		Discipline.new_day(self)
-	if weather.raining:
+	if weather.raining and not Winter.is_snowing(self):
 		last_rain = day()
 	Trading.update_neighbors(self)
 	Exploring.update_parties(self)

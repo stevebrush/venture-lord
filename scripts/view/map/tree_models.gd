@@ -32,6 +32,35 @@ static func leaf_picture(needles: bool) -> ImageTexture:
 	return ImageTexture.create_from_image(picture)
 
 
+## Bare twigs, for the same cards once the leaves have fallen.
+static func twig_picture() -> ImageTexture:
+	const SIZE := 128
+	var picture := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	picture.fill(Color(1, 1, 1, 0))
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	for i in 11:
+		var angle := TAU * i / 11.0 + dice.randf_range(-0.2, 0.2)
+		_twig(picture, dice, Vector2(SIZE, SIZE) / 2.0, angle, SIZE * dice.randf_range(0.26, 0.36), 3)
+	picture.fix_alpha_edges()
+	picture.generate_mipmaps()
+	return ImageTexture.create_from_image(picture)
+
+
+static func _twig(picture: Image, dice: RandomNumberGenerator, from: Vector2, angle: float, long: float, forks: int) -> void:
+	var at := from
+	for step in int(long):
+		at += Vector2.from_angle(angle)
+		angle += dice.randf_range(-0.05, 0.05)
+		for part: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN] if forks > 0 else [Vector2.ZERO, Vector2.RIGHT]:
+			var dot := Vector2i(at + part)
+			if Rect2i(1, 1, picture.get_width() - 2, picture.get_height() - 2).has_point(dot):
+				picture.set_pixelv(dot, Color(1, 1, 1, 1))
+	if forks > 0:
+		for side: float in [-1.0, 1.0]:
+			_twig(picture, dice, from.lerp(at, dice.randf_range(0.45, 0.95)), angle + side * dice.randf_range(0.35, 0.8), long * 0.62, forks - 1)
+
+
 ## An oak or something like it: a trunk, and a crown of a few round masses.
 static func broadleaf(dice: RandomNumberGenerator, leaves: Material, size: float, color: Color) -> ArrayMesh:
 	var maker := Maker.new()
@@ -51,6 +80,11 @@ static func broadleaf(dice: RandomNumberGenerator, leaves: Material, size: float
 		var up := (dice.randf_range(-0.12, 0.10) if i % 2 == 0 else dice.randf_range(0.18, 0.40)) * size
 		masses.append([Vector3(0, high + up, 0) + out, dice.randf_range(0.22, 0.36) * size])
 	var middle := Vector3(0, high + 0.2 * size, 0)
+	for mass: Array in masses.slice(1):  # Limbs, which show when the leaves are down.
+		var foot := Vector3(0, high * dice.randf_range(0.62, 0.98), 0)
+		var limb: Vector3 = mass[0] - foot
+		var side := Vector3.UP.cross(limb).normalized()
+		maker.tube([[0.0, 0.034 * size, 0.034 * size], [limb.length(), 0.010 * size, 0.010 * size]], 4, BARK, Basis(side, Vector3.UP.angle_to(limb)), foot)
 	for mass: Array in masses:
 		_crown(maker, dice, mass[0], mass[1], middle, high - 0.35 * size, high + 0.95 * size, color)
 	var mesh := ArrayMesh.new()
@@ -64,7 +98,7 @@ static func _crown(
 	low: float, top: float, color: Color
 ) -> void:
 	var core := color.darkened(0.55)
-	core.a = 1.0
+	core.a = 0.5  # So that the shader can tell it from the trunk.
 	maker.tube([
 		[-radius * 0.62, 0.01, 0.01], [-radius * 0.4, radius * 0.52, radius * 0.52], [radius * 0.1, radius * 0.66, radius * 0.66],
 		[radius * 0.5, radius * 0.42, radius * 0.42], [radius * 0.66, 0.01, 0.01],

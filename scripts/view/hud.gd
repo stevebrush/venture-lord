@@ -43,6 +43,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const DeskWindow := preload("res://scripts/view/desk_window.gd")
 const MenuWindow := preload("res://scripts/view/menu_window.gd")
 const DevPanel := preload("res://scripts/view/dev_panel.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -186,9 +187,11 @@ func _process(delta: float) -> void:
 func show_state(sim: Colony) -> void:
 	var now := Calendar.season(sim.day())
 	if sim.weather.raining:
-		now = "Raining"
+		now = "Snowing" if Winter.is_snowing(sim) else "Raining"
+	elif Winter.is_frost(sim):
+		now = "Hard frost"
 	elif sim.weather.rain_coming():
-		now = "Rain coming"
+		now = "Snow coming" if Winter.is_season(sim) and Calendar.season(sim.day()) == "Winter" else "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
 	_show_counts(sim)
 	build.refresh(sim)
@@ -289,6 +292,8 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "fished_out":
 			lines.append("The fish at the %s are gone, and its people are idle. They will come back in time." % item["name"].to_lower())
 			bad = true
+		elif item["kind"] == "frost":
+			lines.append("A hard frost has set in, with snow. Homes burn twice the wood until it breaks, and nobody walks fast.")
 		elif item["kind"] == "run_near":
 			lines.append("Big fish are showing in the river. The sturgeon run from %s, and there will be more than you can eat." % Calendar.day_text(B.RUN_FROM))
 		elif item["kind"] == "run_begins":

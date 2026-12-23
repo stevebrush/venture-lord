@@ -1,14 +1,15 @@
 extends RefCounted
-## The weather: dry spells broken by rain. Building goes slower in the rain.
+## The weather: dry spells broken by rain, or by snow in the depth of winter. Building goes slower in the rain.
 
 const B := preload("res://scripts/sim/balance.gd")
 
 ## Keeps the weather as it is, for testing.
-enum Hold { NONE, DRY, RAIN }
+enum Hold { NONE, DRY, RAIN, FROST }
 
 var raining := false
 var ticks_left := 0  ## Until the weather changes, unless it is being held.
 var hold := Hold.NONE
+var snow := 0  ## How deep it lies, up to Balance.SNOW_DEEP. See winter.gd.
 ## Percent of the usual rain that falls here: dry spells last longer where it is less.
 var rainfall := 100
 
@@ -38,7 +39,7 @@ func set_hold(wanted: Hold, rng: RandomNumberGenerator) -> void:
 			_start(raining, rng)
 		Hold.DRY:
 			raining = false
-		Hold.RAIN:
+		Hold.RAIN, Hold.FROST:  # What falls in a frost is snow.
 			raining = true
 
 
@@ -58,7 +59,7 @@ func _start(rain: bool, rng: RandomNumberGenerator) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"raining": raining, "ticks_left": ticks_left, "hold": hold, "rainfall": rainfall}
+	return {"raining": raining, "ticks_left": ticks_left, "hold": hold, "rainfall": rainfall, "snow": snow}
 
 
 func from_dict(data: Dictionary) -> void:
@@ -66,3 +67,4 @@ func from_dict(data: Dictionary) -> void:
 	ticks_left = int(data["ticks_left"])
 	hold = int(data["hold"]) as Hold
 	rainfall = int(data["rainfall"])
+	snow = int(data["snow"])

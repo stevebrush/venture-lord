@@ -5,6 +5,8 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D beds : repeat_disable, filter_linear;
 uniform float size = 96.0;
 
+global uniform float season_ice;
+
 varying vec2 at;
 
 void vertex() {
@@ -32,9 +34,16 @@ void fragment() {
 	surf *= 1.0 - river * 0.72;
 	color = mix(color, vec3(0.80, 0.86, 0.84), surf * 0.5);
 
+	// In a hard frost it freezes along the shore, and well out from the banks of a river.
+	float reach = mix(0.26, 0.52, river) * season_ice;
+	float ice = 1.0 - smoothstep(reach * 0.75, reach + 0.02, deep + (texture(noise, at * 0.31).r - 0.5) * 0.30);
+	ice *= smoothstep(0.0, 0.25, season_ice);
+	float cracks = smoothstep(0.03, 0.0, abs(texture(noise, at * 0.6).r - 0.5));
+	color = mix(color, vec3(0.56, 0.67, 0.74) - cracks * 0.18, ice * 0.88);
+
 	ALBEDO = color;
-	ALPHA = clamp(0.45 + deep * 1.1 + surf * 0.4, 0.0, 0.97);
-	ROUGHNESS = 0.32;
+	ALPHA = clamp(0.45 + deep * 1.1 + surf * 0.4 + ice * 0.5, 0.0, 0.97);
+	ROUGHNESS = mix(0.32, 0.6, ice);
 	SPECULAR = 0.35;
 	NORMAL_MAP = vec3(0.5 + (a - 0.5) * 0.35, 0.5 + (b - 0.5) * 0.35, 1.0);
 }

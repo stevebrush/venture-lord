@@ -40,6 +40,7 @@ const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 ## How far each kind of building reaches, for the ring drawn round it.
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
@@ -250,7 +251,7 @@ func _process(delta: float) -> void:
 	_map.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
 	_map.show_earth = _tool == Hud.Tool.BUILD and _kind == Defs.FIELD
 	_map.show_springs = _tool == Hud.Tool.BUILD and _kind == Defs.WELL
-	_weather.show_state(sim.weather, delta, animation_delta)
+	_weather.show_state(sim.weather, Winter.is_snowing(sim), delta, animation_delta)
 	if sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
 	_hud.window.visible = _tool != Hud.Tool.BUILD and not _hud.build.visible and (_selected != 0 or _plan != null)

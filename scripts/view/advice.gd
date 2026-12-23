@@ -21,6 +21,7 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const MOST := 6  ## Things said at once, the worst first.
@@ -44,7 +45,7 @@ const SICKNESS := {
 	Settler.Cause.WATER: "It's the water. Dig a well, in a green hollow if you can find one, and near where they eat.",
 	Settler.Cause.FOOD: "It's the bad barrels they've been eating. Have them thrown out, from the desk, if there's anything else to eat.",
 	Settler.Cause.MARSH: "It's the air on that marsh. Build on firm ground, and they'll move there.",
-	Settler.Cause.COLD: "It's the cold. Too many of us sleep out in it. Build bunkhouses, before anything else.",
+	Settler.Cause.COLD: "It's the cold. Men are sleeping without a roof, or without a fire. Bunkhouses first, and then wood to heat them.",
 	Settler.Cause.BODIES: "It's the dead lying about. Mark out a graveyard, give it a crew, and get them buried.",
 	Settler.Cause.CAUGHT: "They catch it from each other, thirty to a roof. It burns out in time.",
 }
@@ -59,6 +60,11 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "I've seen the bottom of a barrel before, sir, and it comes up quick. Find more food, or make this last."])
 	if not sim.bodies.is_empty():
 		said.append([Widgets.SOLDIER, "Get the dead into the ground, sir, and quickly. They sicken the living. And bury them inside, where the neighbors can't count them."])
+	var is_cold_home := sim.buildings.any(func(each: Building) -> bool: return Winter.needs_wood(sim, each))
+	if is_cold_home:
+		said.append([Widgets.SOLDIER, "There are hearths gone out, sir, with people lying round them, and not a stick to spare. Fell trees before you build another thing."])
+	elif Winter.is_short(sim):
+		said.append([Widgets.SAILOR, "There's not wood enough laid in, sir. Every roof burns it from November to March, and twice as fast in a hard frost. Send more men to the lumber camps, and keep some back from building."])
 	var sickness := _sickness(sim)
 	if sickness != "":
 		said.append([Widgets.SOLDIER, sickness])
@@ -173,6 +179,8 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("The men are losing heart", Widgets.SOLDIER, "I don't like the quiet, sir. Men this low steal, and refuse their work, and in the end they walk off into the trees. Look at what they complain of, under People. Every one of those things can be put right.")
 		Warnings.Kind.WINTER:
 			return _says("Winter is coming", Widgets.SOLDIER, "The frosts come in November, sir, and too many of us sleep on the ground. The cold will sicken them, and kill one in five before spring. Build bunkhouses now: roofs for a hundred take weeks.")
+		Warnings.Kind.FIREWOOD:
+			return _says("There is too little wood for winter", Widgets.SAILOR, "Come November every bunkhouse and house will want a fire, sir, and there's not the wood for it. They'll fetch it themselves, if it's there to fetch. Set more men to felling, and don't build with the last of it. Without a fire, a bunkhouse is no warmer than a tent.")
 	return _says("London will not be pleased", Widgets.SOLDIER, "If a ship came in today, sir, I'd not care to carry that letter to you. They can send for you, and put another man at this desk. Look at their orders again, and at what they'd weigh, under Standing.")
 
 
@@ -200,7 +208,9 @@ static func _sickness(sim: Colony) -> String:
 		Settler.Cause.MARSH:
 			return "It's the marsh that sickened them, sir. The air's bad there. Build on firm ground, and take down what stands on the wet."
 		Settler.Cause.COLD:
-			return "It's the cold, sir, not the water. Men are sleeping out in it. Bunkhouses will do more for them than any well."
+			if Housing.housed(sim) < sim.settlers.size():
+				return "It's the cold, sir, not the water. Men are sleeping out in it. Bunkhouses will do more for them than any well."
+			return "It's the cold, sir, not the water. They've roofs, but there's been no fire under them. Keep them in wood."
 		Settler.Cause.BODIES:
 			if not sim.bodies.is_empty():
 				return ""  # That is said already.

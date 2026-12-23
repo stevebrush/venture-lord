@@ -23,6 +23,8 @@ extends SceneTree
 ## Add --without=field,bunkhouse to never build those.
 ## Add --months=yes to print how things stood at the end of each month, as JSON.
 ##
+## It builds more lumber camps when there is too little wood for the winter, or not with --wood=no.
+##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
 ## The governor explores, builds a storehouse, camps, fires, a fishing stage, a well and
@@ -51,6 +53,7 @@ const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -132,6 +135,7 @@ func _note_month(sim: Colony, seed_value: int) -> void:
 		"fish": sim.barrels_caught, "corn": sim.corn_grown, "deer": sim.deer_taken, "fowl": sim.fowl_taken,
 		"cooked": sim.barrels_cooked, "cold": sim.barrels_eaten_cold, "lost": sim.barrels_spoiled, "smoked": sim.barrels_smoked, "gnawed": sim.barrels_gnawed,
 		"lumber": Construction.lumber_to_spare(sim), "roof": Housing.housed(sim),
+		"cold_homes": sim.buildings.filter(func(each: Building) -> bool: return each.is_cold).size(), "to_burn": Winter.until_spring(sim),
 	}))
 	_idle = 0
 	_days = 0
@@ -199,6 +203,11 @@ func _govern(sim: Colony) -> void:
 	elif _options.has("houses") and can_house:
 		if sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOUSE).size() < int(_options["houses"]):
 			_build(sim, Defs.HOUSE)
+	if Winter.is_short(sim) and _options.get("wood", "yes") == "yes":  # Firewood before any more building.
+		if sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.LUMBER_CAMP).size() < MOST_CAMPS:
+			_build(sim, Defs.LUMBER_CAMP)
+		_staff_everything(sim)
+		return
 	for wanted: Array in WANTED:
 		if _does_without(wanted[0]):
 			continue
@@ -212,6 +221,10 @@ func _govern(sim: Colony) -> void:
 				break
 			if Construction.lumber_problem(sim, wanted[0]) != "" and Construction.waits_for(sim, wanted[0]) == Defs.Unlock.NONE:
 				break  # Save up for it.
+	_staff_everything(sim)
+
+
+func _staff_everything(sim: Colony) -> void:
 	# The graveyard first: the dead do harm.
 	var order := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD)
 	order.append_array(sim.buildings.filter(func(each: Building) -> bool: return each.kind != Defs.GRAVEYARD))
@@ -224,6 +237,7 @@ func _govern(sim: Colony) -> void:
 				sim.apply_command({"type": "send_workers", "id": building.id, "workers": crew})
 
 
+const MOST_CAMPS := 4  ## Of lumber camps, when there is too little wood for the winter.
 const GEESE_FROM := Vector2i(10, 1)
 const OUTPOST_FROM_HOME := 18.0  ## Any closer, and it would show nothing new.
 

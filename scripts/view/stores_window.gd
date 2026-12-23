@@ -20,6 +20,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 
 const TABS := {Tab.GOODS: "Goods", Tab.BUILDINGS: "Buildings"}
 const WIDTH := 560.0
@@ -75,6 +76,9 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	var lumber := "%d loads to spare" % spare
 	if set_aside > 0:
 		lumber += "\n%d more set aside for building" % set_aside
+	var to_burn := Winter.until_spring(sim)
+	if to_burn > 0:
+		lumber += "\nHomes will burn about %d by the end of March" % to_burn
 	var food := "%s, enough for %s" % [
 		Widgets.barrels(sim.total_food()), Widgets.days(int(Food.days_of_food(sim)))
 	]

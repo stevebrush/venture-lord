@@ -201,7 +201,7 @@ What the player ran into, in their first long game on random land. "Done" means 
 7. Advice when food is left on the beach although there is a storehouse (done).
 8. Only advice about how things are now; what the advisers warned of before isn't kept (done).
 9. How well a hunter's camp does, and what felling near it costs (done).
-10. Seasons that can be seen: snow and blizzards.
+10. Seasons that can be seen: snow and blizzards (done, as snow and hard frosts).
 11. Say where people drink from the shore, and show how far a well serves (done).
 12. Signs that ask for something stay on the screen when their building is out of sight (done).
 13. People say what work they would sooner do (done).
@@ -225,9 +225,10 @@ What the player ran into, in their first long game on random land. "Done" means 
 - *Lumber has no use after building,* except under the cook fires.
 - *A fifth to a third of all the food rotted,* and on most maps it wasn't missed.
 
-**Proposed, not agreed yet:**
+**Proposed. Only the first is agreed:**
 
-1. *Winter fuel, with snow (10, 17 and 23 together).* From November to March every bunkhouse and house burns wood. One without is as cold as a tent. Cold snaps, with snow lying and the river freezing at its edges, double it for some days, and stop fishing by the shore. On the night of the great frost the river froze almost across at the fort (Francis Perkins, 1608).
+1. *Winter fuel, with snow (built).* From November to March every bunkhouse and house burns wood, which the people who live there fetch from the lumber themselves, never touching what is set aside for a building. A bunkhouse takes about 100 loads a winter and a house about 40. One without is as cold as a tent: people complain, it sickens them as sleeping out does, and a sign hangs over it. Two to four hard frosts come between December and February, five to ten days each. They bring snow, double what the fires burn and what the cold does to those without one, and people walk slower in the snow. The rivers freeze along their banks, but only for looks: there are no fish from 15 November anyway. An adviser warns from the middle of September if there won't be enough, and Stores says how much the homes will burn.
+   - *As measured,* on five maps (0, 1, 3, 5 and 7) for 340 days: with about 75 people under roofs in October, the homes need some 270 loads by the end of March. Even a governor who builds more lumber camps for it has none to spare at the end of January. One who doesn't still has none at the end of March, and cooks less for want of wood: 334 barrels eaten cold by then and not 223. Deaths were much the same (21 and 19 a map), and seldom was more than one home cold, so for now it costs work and lumber more than lives. Five maps are too few to say more.
 2. *Work for idle hands (17):* clapboard, pitch and tar, and soap ashes, made to send home. Tar kilns burn pine stumps, and so clear them. Newport took trials of all of them, and glass, in 1608. The more goes home, the more the next ship brings.
 3. *Orders that aren't done already (23).* London asks only for what the colony hasn't got, and more of it: freight as above, a palisade, stores for the next arrivals.
 4. *Fire (23):* rarely, and never without a warning first. On 7 January 1608 it left three houses standing.
@@ -494,9 +495,10 @@ Not built, and not in the design. Only ideas.
 
 ### 9. Weather
 - **Rain (done).** It rains about one day in six, for one to three days, after a day's warning. Players never need to react: builders go on at half speed.
-- **Bad weather slows building.** In the rain it goes at half speed, and people eat as much as for a full day's work. It used to stop altogether, which only meant waiting. Felling and carrying go on as usual. Snow or a storm, later, may still stop it. (Rain and frost cost Plymouth's builders many working days in the winter of 1620–21.)
+- **Bad weather slows building.** In the rain it goes at half speed, and people eat as much as for a full day's work. It used to stop altogether, which only meant waiting. Felling and carrying go on as usual. Snow does the same. A storm, later, may still stop it. (Rain and frost cost Plymouth's builders many working days in the winter of 1620–21.)
 - **Rain should cut both ways (with food and sickness).** It spoils food left on the beach faster and makes people without homes ill, but crops need it, so a dry spell is a worry too.
-- **Later:** snow, storms, and more rain in some seasons than others.
+- **Snow and hard frosts (built).** See "Winter fuel" in the notes from playing Survival. When the frosts come is worked out from the seed, so nothing about them is saved but the snow that lies.
+- **Later:** storms, and more rain in some seasons than others.
 
 ## Interface
 
@@ -533,9 +535,9 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 - UI styled like period documents: parchment, wood, iron, serif lettering. What London writes looks like a letter.
 - All art original; the style is the inspiration, not the assets.
 - Likely pipeline: Blender models brought in as glTF, with one skeleton and one set of animations shared by everyone. Clothes and tools are swapped on it. Placeholder shapes until then.
-- **The ground changes with the seasons (later, with the real artwork),** so that the time of year is plain without reading the date, and winter can be seen coming:
+- **The ground changes with the seasons (built, but for blossom, corn and murky shallows),** so that the time of year is plain without reading the date, and winter can be seen coming:
   - *Spring:* fresh green, with blossom and bare earth where fields are dug.
   - *Summer:* deep green, going dry and yellow in a drought. The shallows look murkier as the water gets worse.
   - *Autumn:* the broadleaf trees and oaks turn and drop their leaves, the pines stay green, and corn stands gold.
   - *Winter:* dull brown grass, bare branches, frost, and snow on the ground and roofs at times.
-  - Green hollows, dark earth and marsh must still be easy to tell apart in every season.
+  - Green hollows, dark earth and marsh must still be easy to tell apart in every season. Snow lies thinner on them for that reason.

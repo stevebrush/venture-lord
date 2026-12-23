@@ -32,7 +32,9 @@ const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
+const SeasonView := preload("res://scripts/view/map/season_view.gd")
 const SignsView := preload("res://scripts/view/map/signs_view.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const YardsView := preload("res://scripts/view/map/yards_view.gd")
@@ -52,6 +54,7 @@ var buildings := BuildingsView.new()
 var people := PeopleView.new()
 var rats := RatsView.new()  ## About the stores.
 var birds := BirdsView.new()  ## Vultures over the dead.
+var season := SeasonView.new()
 var wildfowl := WildfowlView.new()  ## Geese, in winter.
 var camp := CampView.new()
 var yards := YardsView.new()  ## Paths, and what lies about by buildings.
@@ -149,6 +152,8 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	if not eye.is_turning() and eye.toward().distance_to(_seen_side) > 0.1:
 		_seen_side = eye.toward()
 		people.set_hiders(sim.map.trees, _built_on, _seen_side)
+	season.show_state(sim, delta)
+	_light_season()
 	buildings.show_state(sim)
 	yards.show_state(sim)
 	# Visitors come out of the mist only when someone is there to see them.
@@ -315,6 +320,8 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over, 1.0, true)
 		elif Kitchens.is_redundant(sim, building):
 			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over, 1.0, true)
+		elif Winter.needs_wood(sim, building):
+			signs.hang("wood %d" % building.id, Signs.Kind.NEEDS_WOOD, eye, over, 1.0, true)
 		elif Households.needs_a_well(sim, building):
 			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over, 1.0, true)
 	for cell in forest.marked:
@@ -358,6 +365,12 @@ func _light() -> void:
 	var around := WorldEnvironment.new()
 	around.environment = _air(Color(0.035, 0.05, 0.06))
 	add_child(around)
+
+
+## The sun is paler and weaker in winter. Snow throws so much of it back that it needs less.
+func _light_season() -> void:
+	_sun.light_color = Color(1.0, 0.93, 0.80).lerp(Color(0.96, 0.95, 0.93), season.faded * 0.7)
+	_sun.light_energy = 1.85 - 0.20 * season.faded - 0.25 * season.snow
 
 
 func _air(background: Color) -> Environment:

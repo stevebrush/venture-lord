@@ -170,7 +170,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -178,7 +178,7 @@ const COMPLAINTS := {
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
-	Complaint.RATS: -8,
+	Complaint.RATS: -8, Complaint.NO_HEARTH: -20,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -377,6 +377,24 @@ const MARSH_AIR := 35  ## Added each day for anyone living on marsh.
 ## The same for the cold, for anyone with no home, by month from January. A winter of it
 ## brings about one in five of them to their graves.
 const COLD: Array[int] = [24, 22, 10, 0, 0, 0, 0, 0, 0, 4, 14, 22]
+## Winter, in winter.gd. A bunkhouse burns this much wood a day to keep warm, in hundredths
+## of a load, by month from January, and FROST_BURNS percent of it in a hard frost.
+const HEARTH: Array[int] = [100, 80, 40, 0, 0, 0, 0, 0, 0, 0, 40, 80]
+const FROST_BURNS := 200
+const FROST_BITES := 200  ## The same for COLD.
+const HEARTH_TOLD := Vector2i(9, 15)  ## When to begin laying in wood, as (month, day).
+const HEARTH_FROM := Vector2i(10, 20)  ## People begin to fetch it home.
+const HEARTH_UNTIL := Vector2i(4, 1)
+const HEARTH_AHEAD := 75  ## Days of it that it is wise to have.
+const HEARTH_LOW := 3  ## With wood for fewer days of frost than this, anyone who lives there goes.
+const WOODPILE := 12  ## Loads kept at a bunkhouse, at most.
+const SNOWS_IN: Array[int] = [12, 1, 2]  ## Months when it snows and doesn't rain.
+const FROST_DAYS := Vector2i(5, 10)  ## The shortest and longest.
+const FROST_GAP := Vector2i(16, 34)  ## Days between two.
+const FROST_SNOWS := 2  ## Days of snow that each begins with.
+const SNOW_FALLS := 4  ## In a tick, where it thaws by 1.
+const SNOW_DEEP := 5 * TICKS_PER_DAY  ## So it takes this long to thaw.
+const SNOW_WALKS := 75  ## Percent of the usual pace, while it lies.
 const TAINT_LASTS := 98  ## Percent left after a day.
 const SICKENS_AT := 800
 const SICK_ODDS := 2

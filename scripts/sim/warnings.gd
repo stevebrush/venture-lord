@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## They look once a day, and bring up one thing at a time, the most pressing first.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, GLOOM, WINTER, LONDON }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, GLOOM, WINTER, FIREWOOD, LONDON }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -17,9 +17,10 @@ const Housing := preload("res://scripts/sim/housing.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 
 ## The kinds that are worth saying again, this many days later. The rest are said once.
-const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300}
+const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300, Kind.FIREWOOD: 300}
 
 
 static func new_day(sim: Colony) -> void:
@@ -73,6 +74,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			var month: int = Calendar.date(sim.day())["month"]
 			var is_near := month >= B.WARN_WINTER or month <= 2
 			return is_near and Housing.homes(sim) < sim.settlers.size() * 3 / 4
+		Kind.FIREWOOD:
+			return Winter.is_short(sim)
 		Kind.LONDON:
 			return sim.ending == Standing.Ending.PLAYING and sim.day() >= B.WARN_LONDON and Standing.would_be(sim) < B.WARNED_BELOW
 	return false

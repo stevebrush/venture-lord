@@ -18,6 +18,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SEATS := 40  ## Places to eat around a kitchen.
@@ -79,7 +80,7 @@ static func spoil_rate(sim: Colony, building: Building) -> int:
 
 ## The same if none of it were bad already: only the place and the weather count.
 static func place_rate(sim: Colony, building: Building) -> int:
-	var rate := B.SPOIL_OPEN * (2 if sim.weather.raining else 1)
+	var rate := B.SPOIL_OPEN * (2 if sim.weather.raining and not Winter.is_snowing(sim) else 1)
 	if building.def()["covered"]:
 		rate = B.SPOIL_STORED + (B.SPOIL_DAMP - B.SPOIL_STORED) * building.damp / B.DAMPEST
 	return rate

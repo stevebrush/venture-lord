@@ -15,6 +15,7 @@ const TAKEN := 0.35  ## How strongly trees that another camp has are marked.
 
 var _land: LandView
 var _leaves: ShaderMaterial
+var _grass: ShaderMaterial
 var _materials: Array[ShaderMaterial] = []
 var _trees: Array[Array] = []  ## For each kind of tree, its variants.
 var _stump: ArrayMesh
@@ -32,7 +33,11 @@ var marked: Dictionary[Vector2i, float] = {}  ## How strongly, from 0 to 1.
 func setup(land: LandView) -> void:
 	_land = land
 	_leaves = _material(TreeModels.leaf_picture(false))
+	_leaves.set_shader_parameter("twigs", TreeModels.twig_picture())
+	_grass = _material(null)
+	_grass.set_shader_parameter("is_grass", true)
 	var needles := _material(TreeModels.leaf_picture(true))
+	needles.set_shader_parameter("is_evergreen", true)
 	for kind in BARE + 1:
 		var variants := []
 		for i in VARIANTS:
@@ -51,9 +56,9 @@ func setup(land: LandView) -> void:
 					variants.append(TreeModels.broadleaf(dice, _leaves, 1.4, Color(0.215, 0.300, 0.105)))
 		_trees.append(variants)
 	_stump = TreeModels.stump(_leaves)
-	_tufts["grass"] = TreeModels.tuft(_leaves, 7, 0.17, Color(0.27, 0.31, 0.115))
-	_tufts["reeds"] = TreeModels.tuft(_leaves, 9, 0.38, Color(0.33, 0.32, 0.15))
-	_tufts["ferns"] = TreeModels.tuft(_leaves, 11, 0.26, Color(0.155, 0.31, 0.085))
+	_tufts["grass"] = TreeModels.tuft(_grass, 7, 0.17, Color(0.27, 0.31, 0.115))
+	_tufts["reeds"] = TreeModels.tuft(_grass, 9, 0.38, Color(0.33, 0.32, 0.15))
+	_tufts["ferns"] = TreeModels.tuft(_grass, 11, 0.26, Color(0.155, 0.31, 0.085))
 	for chunk in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE / CHUNK, WorldMap.SIZE / CHUNK)):
 		_draw_tufts(chunk)
 
