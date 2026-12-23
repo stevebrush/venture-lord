@@ -16,6 +16,8 @@ extends SceneTree
 ## Add --racks=yes to take the lesson in smoking whenever it is offered.
 ## Add --well=hollow to dig a well in a green hollow as soon as there is a storehouse and a
 ## fire, and put the fires by it, as a careful player would.
+## Add --shipfood=0 to have the ships from England bring that percentage of their usual food,
+## --barrels=130 to begin with that many, or --trade=no to buy nothing.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
 ## Add --houses=5 to build that many houses, or --houses=all for enough for everyone, by
@@ -53,6 +55,7 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -73,6 +76,8 @@ const WORRIED := 25.0
 const WELL_STOCKED := 30.0  ## Days of food. With more, what has gone bad is thrown out.
 const DESPERATE := 6.0
 
+var _fell: Dictionary[String, int] = {}  ## How many have fallen sick of each cause.
+var _was_sick: Dictionary[int, bool] = {}
 var _idle := 0  ## People with nothing to do, each day of the month so far.
 var _days := 0
 var _options := {"from": "0", "to": "8", "days": "365"}
@@ -96,6 +101,12 @@ func _play(seed_value: int, days: int) -> void:
 		sim.setup(seed_value, place)
 	else:
 		sim.setup(seed_value)
+	if _options.has("shipfood"):
+		sim.ship.food_sent = int(_options["shipfood"])
+	if _options.has("barrels"):
+		sim.buildings[0].add(B.Good.FOOD, int(_options["barrels"]) - sim.buildings[0].amount(B.Good.FOOD))
+	_fell.clear()
+	_was_sick.clear()
 	var first_year := -1
 	var lived := 0  ## Days, by everyone together.
 	for tick in days * B.TICKS_PER_DAY:
@@ -104,10 +115,12 @@ func _play(seed_value: int, days: int) -> void:
 		sim.tick()
 		if tick % B.TICKS_PER_DAY == 0:
 			lived += sim.settlers.size()
+			_note_sick(sim)
 			if _options.get("months", "") == "yes":
 				_note_month(sim, seed_value)
 		if first_year < 0 and sim.day() == 245:  # New Year.
 			first_year = sim.dead.size()
+	_note_wells(sim)
 	var causes := {}
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
@@ -136,11 +149,31 @@ func _note_month(sim: Colony, seed_value: int) -> void:
 		"morale": Morale.average_morale(sim), "ration": sim.ration, "food": sim.total_food(), "days_of_food": snappedf(Food.days_of_food(sim), 0.1),
 		"fish": sim.barrels_caught, "corn": sim.corn_grown, "deer": sim.deer_taken, "fowl": sim.fowl_taken,
 		"cooked": sim.barrels_cooked, "cold": sim.barrels_eaten_cold, "lost": sim.barrels_spoiled, "smoked": sim.barrels_smoked, "gnawed": sim.barrels_gnawed,
+		"ship": sim.ship.landings.reduce(func(total: int, each: Dictionary) -> int: return total + int(each["food"]), 0), "bought": sim.food_bought, "stolen": sim.thefts, "fell": _fell,
 		"lumber": Construction.lumber_to_spare(sim), "roof": Housing.housed(sim),
 		"cold_homes": sim.buildings.filter(func(each: Building) -> bool: return each.is_cold).size(), "to_burn": Winter.until_spring(sim),
 	}))
 	_idle = 0
 	_days = 0
+
+
+## Counts everyone who has fallen sick since yesterday, by what of.
+func _note_sick(sim: Colony) -> void:
+	for settler in sim.settlers:
+		if settler.sick > 0 and not _was_sick.get(settler.id, false):
+			var cause: String = Settler.Cause.keys()[settler.sick_of].to_lower()
+			_fell[cause] = _fell.get(cause, 0) + 1
+		_was_sick[settler.id] = settler.sick > 0
+
+
+## Where the wells are, for finding out why they help or don't.
+func _note_wells(sim: Colony) -> void:
+	for well in Water.wells(sim):
+		var fires := sim.buildings.filter(func(each: Building) -> bool: return each.done and each.job() == Defs.Job.COOK)
+		print("  well %d, %s, %d cells from the landing place; from the fires: %s" % [
+			well.id, "sweet" if well.sweet else "ordinary", WorldMap.distance(well.cell, sim.map.landing),
+			fires.map(func(each: Building) -> String: return "%d%s" % [WorldMap.distance(each.cell, well.cell), "" if Water.water_for(sim, each).get("well") == well else " (uses another)"]),
+		])
 
 
 func _count(sim: Colony, kind: String) -> int:
@@ -284,6 +317,9 @@ func _explore(sim: Colony) -> void:
 
 func _trade(sim: Colony) -> void:
 	if sim.neighbors.visit != 2:
+		return
+	if _options.get("trade", "") == "no":
+		sim.apply_command({"type": "end_visit"})
 		return
 	var first: Array = [Gifts.Gift.SMOKING] if _options.get("racks", "") == "yes" else []
 	for gift: int in first + [Gifts.Gift.SEED, Gifts.Gift.BEANS, Gifts.Gift.CORN, Gifts.Gift.WEIRS, Gifts.Gift.DEER, Gifts.Gift.GIRDLING, Gifts.Gift.GUIDE, Gifts.Gift.SMOKING]:

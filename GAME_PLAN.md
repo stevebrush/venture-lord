@@ -239,8 +239,22 @@ What the player ran into, in their first long game on random land. "Done" means 
 | Digs in a hollow at once, builds no roofs | 12 | 27 | 84 |
 | Never digs a well (measured to October) | 53 | | |
 
-  These are maps 0, 1, 5 and 7; the last row is maps 0, 1 and 5. Of the 30 dead under the most careful governor, most were on map 0, where it ran out of firewood in January with some 45 people idle, and lost 47 after the New Year. On the other three it lost 15 to 21 in all. On the Jamestown map (3 games) 26 had died by the New Year with a late well and 29 with an early one, so that a hollow helps less there: its river is salt, and we have not looked into why. Four maps are few, and its governor plays badly.
-- *Still to look at:* food. A fifth to a third of it still rots, and is not missed.
+  These are maps 0, 1, 5 and 7; the last row is maps 0, 1 and 5. Of the 30 dead under the most careful governor, most were on map 0, where it ran out of firewood in January with some 45 people idle, and lost 47 after the New Year. On the other three it lost 15 to 21 in all. On the Jamestown map (3 games) 26 had died by the New Year with a late well and 29 with an early one, as the island has no hollow. The closest is some 41 cells off on the mainland, so every well there goes foul in July and August. Four maps are few, and its governor plays badly.
+- *Food, as measured* on maps 1, 3, 5 and 7 for 340 days, with a well in a hollow and one thing changed at a time. By the New Year 260 barrels came with the colony, 100 by ship, 68 from the neighbors, 388 from fishing, 211 from corn and 46 from hunting. 634 were eaten and 278 rotted, 172 of those by the end of July.
+
+| Changed | Starved by the end of March |
+|---|---|
+| Nothing | 0 |
+| Half the food to begin with | 0 |
+| 15% less from each fisher and field | 6 |
+| 30% less from each fisher and field | 19, none before the New Year |
+| No hunting | 22, all on one map |
+| No corn | 80 |
+| No trade, and so no seed either | 82 |
+| No food from the ships | 83 |
+| No fishing | 87 |
+
+  So there is too much food in the first summer, when what rots hides any cut, and just enough after the New Year, when the colony lives on the ships. This governor never builds more stages when food is short, though some 55 people are idle by November. A player can.
 
 **Proposed. Only the first is agreed:**
 
