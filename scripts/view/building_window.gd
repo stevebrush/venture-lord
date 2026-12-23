@@ -40,6 +40,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers"}
 const WIDTH := 440.0
@@ -345,6 +346,9 @@ func _finished_rows() -> Array[Dictionary]:
 					]})
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
+	if _building.kind == Defs.CHAPEL:
+		var how := "Grief and sickness are far easier to bear near it" if Worship.is_served(_sim) else "Grief and sickness are easier to bear near it, but would\nbe more so with a chaplain who has no other work"
+		rows.append({"heading": "Chaplain", "text": "%s\n%s" % [Widgets.chaplain_text(_sim), how]})
 	if int(def["homes"]) > 0:
 		var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id).size()
 		rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})
@@ -359,7 +363,6 @@ func _finished_rows() -> Array[Dictionary]:
 	return rows
 
 
-## What a household has of its own, and what they are doing with it.
 ## Who keeps the house, or why nobody does, and what comes of it.
 func _keeper_text() -> String:
 	var keeper := Households.keeper_of(_sim, _building)
@@ -371,6 +374,7 @@ func _keeper_text() -> String:
 	]
 
 
+## What a household has of its own, and what they are doing with it.
 func _loft_text() -> String:
 	var text := "%d of %d barrels, their own" % [_building.food(), B.LOFT]
 	if _sim.settlers.all(func(each: Settler) -> bool: return each.home != _building.id):
@@ -415,8 +419,6 @@ func _field_rows() -> Array[Dictionary]:
 		Crop.State.NONE:
 			if crop.last >= 0:
 				rows.append({"heading": "Last harvest", "text": Widgets.barrels(crop.last)})
-			if _building.choosing_seed:
-				rows.append_array(_seed_rows())
 			if Farming.can_plant(_sim):
 				rows.append({"heading": "Planting", "text": _planting_text()})
 		Crop.State.SOWING:
@@ -445,25 +447,6 @@ func _field_rows() -> Array[Dictionary]:
 	return rows
 
 
-## What to do with the harvest: plant this field again, or that and another.
-func _seed_rows() -> Array[Dictionary]:
-	var id := _building.id
-	var choose := func(extra: bool) -> void:
-		ordered.emit({"type": "choose_seed", "id": id, "extra": extra})
-	var rows: Array[Dictionary] = [{
-		"heading": "Next year", "text": "Plant this field again",
-		"button": "Replant", "action": choose.bind(false),
-	}]
-	if Farming.can_save_seed(_sim, _building):
-		rows.append({
-			"heading": "", "text": "The same, and keep %s of seed\nto start another field" % Widgets.barrels(B.SEED_PER_FIELD),
-			"button": "Replant and keep seed", "action": choose.bind(true),
-		})
-	else:
-		rows.append({"heading": "", "text": "There's no corn left to keep for another"})
-	return rows
-
-
 ## What taking it down would give and cost.
 func _dismantling_text() -> String:
 	var lines: Array[String] = []
@@ -477,8 +460,6 @@ func _dismantling_text() -> String:
 			lines = ["The corn here would be lost, and its seed with it."]
 		elif _building.amount(B.Good.SEED) > 0:
 			lines = ["%s of seed corn can be planted somewhere else." % Widgets.barrels(_building.amount(B.Good.SEED))]
-		if _building.choosing_seed and Farming.can_save_seed(_sim, _building):
-			lines.append("You haven't chosen whether to keep more seed from its harvest.")
 	var living := _sim.settlers.filter(func(each: Object) -> bool: return each.home == _building.id).size()
 	if living > 0:
 		lines.append("%s would have to sleep outside, unless there are beds elsewhere." % Widgets.people(living))
@@ -599,8 +580,8 @@ func _fishing_advice(count: int) -> String:
 		Fishing.Season.NONE:
 			return "Those who fished here can do other work"
 	if count > _steady_fishers():
-		return "They will run out in time. Left alone, they come back"
-	return "Not enough people here to empty it"
+		return "They will run out in time, and then come back.\nWith %s here, they never would" % Widgets.people(_steady_fishers())
+	return "So few people will never fish it out"
 
 
 func _rats_text() -> String:
@@ -655,7 +636,7 @@ func _trees_row(count: int, none: String, some: String) -> Dictionary:
 ## is nobody. Changes only count once the player confirms them.
 func _open_workers() -> void:
 	var workers := _sim.workers_at(_building.id)
-	if workers.is_empty() or workers.size() < _building.workers_full() and not _building.crew_varies():
+	if workers.is_empty() or Crews.people_short(_sim, _building) > 0 and not _building.crew_varies():
 		workers = Crews.suggest_workers(_sim, _building)  # Those there now, and the best to join them.
 	_overview.visible = false
 	_roster.open(_sim, _building, workers)

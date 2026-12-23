@@ -297,13 +297,11 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over)
 		elif Households.needs_a_well(sim, building):
 			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over)
-		elif building.choosing_seed:
-			signs.hang("seed %d" % building.id, Signs.Kind.CHOOSE_SEED, eye, over)
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
 	for spot in sim.map.fields:
 		if sim.map.told.has(spot) or (show_earth and sim.map.dark.has(spot) and sim.map.is_explored(spot)):
-			signs.hang("earth %d %d" % [spot.x, spot.y], Signs.Kind.CHOOSE_SEED, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
+			signs.hang("earth %d %d" % [spot.x, spot.y], Signs.Kind.DARK_EARTH, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
 	for spot in sim.map.springs:
 		if sim.map.told.has(spot) or (show_springs and sim.map.is_explored(spot)):
 			signs.hang("spring %d %d" % [spot.x, spot.y], Signs.Kind.SPRING, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)

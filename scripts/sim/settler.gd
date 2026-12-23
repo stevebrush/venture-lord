@@ -8,6 +8,8 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD, BAKED }  ## BAKED is from a kitchen, and hot too.
+## What makes people sick. CAUGHT is from someone they live with.
+enum Cause { WATER, FOOD, MARSH, COLD, BODIES, CAUGHT }
 
 const FROM_GROUND := -1
 const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for themselves.
@@ -55,6 +57,9 @@ var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
 var ate := 0  ## How bad the food was, the same way.
 var tainted := 0  ## What all the bad water and food so far has done to them.
+var taints: Array[int] = [0, 0, 0, 0, 0]  ## How much of that each Cause has done, but for CAUGHT.
+var sick_of := Cause.WATER  ## What made them sick, the last time they were.
+var idle_days := 0  ## In a row with nothing to do. See Discipline.goes_without().
 var sick := 0  ## Days of it left. They get little done, and aren't idle either.
 var water := B.Water.SWEET  ## What sort they are carrying.
 var work_owed := 0  ## Part of a tick's work, in hundredths.
@@ -230,6 +235,9 @@ func to_dict() -> Dictionary:
 		"drank": drank,
 		"ate": ate,
 		"tainted": tainted,
+		"taints": taints.duplicate(),
+		"sick_of": sick_of,
+		"idle_days": idle_days,
 		"sick": sick,
 		"water": water,
 		"work_owed": work_owed,
@@ -281,6 +289,10 @@ func from_dict(data: Dictionary) -> void:
 	drank = int(data["drank"])
 	ate = int(data["ate"])
 	tainted = int(data["tainted"])
+	for i in taints.size():
+		taints[i] = int(data["taints"][i])
+	sick_of = int(data["sick_of"]) as Cause
+	idle_days = int(data["idle_days"])
 	sick = int(data["sick"])
 	water = int(data["water"]) as B.Water
 	work_owed = int(data["work_owed"])

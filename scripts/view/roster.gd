@@ -12,7 +12,6 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
-const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -206,16 +205,17 @@ func _refresh() -> void:
 
 	var count := _picked.size()
 	var most := _building.workers_full()
-	var varies := _building.crew_varies()
-	var fewest := mini(_building.workers_fewest(), maxi(1, Crews.crew_to_choose(_sim, _building)))
+	# Once it has been started, it goes on with as few as the player likes.
+	var fewest := _building.workers_fewest() if _sim.building_by_id(_building.id) == null else 1
+	var varies := fewest < most
 	if not varies:
 		_needs.text = "Takes %s." % Widgets.people(most)
-	elif _building.workers_fewest() > 1:
-		_needs.text = "Takes %d–%d people." % [_building.workers_fewest(), most]
+	elif fewest > 1:
+		_needs.text = "Takes %d–%d people." % [fewest, most]
 	else:
 		_needs.text = "Takes up to %d people." % most
 	if count >= most:
-		_needs.text += " Untick someone to choose another."
+		_needs.text += " Untick someone to choose another%s." % (", or do with fewer" if varies else "")
 	elif count >= Crews.workers_max(_sim, _building):
 		_needs.text += " There are no %s left for more." % Crews.TOOL_NAMES.get(Tools.needed_at(_building), "tools")
 	elif not _rows.keys().any(func(id: int) -> bool: return not _picked.has(id) and _can_add(id)):
@@ -239,7 +239,7 @@ func _refresh() -> void:
 func _passes(settler: Settler) -> bool:
 	match _filter:
 		Filter.IDLE:
-			return settler.is_idle() and not Households.keeps_house(_sim, settler)
+			return settler.is_idle() and not Crews.has_own_work(_sim, settler)
 		Filter.CARPENTERS:
 			return settler.skill == B.Skill.CARPENTER
 		Filter.WOODSMEN:

@@ -6,6 +6,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
@@ -37,6 +38,15 @@ const NEARLY_OUT := 12.0
 const FEW_FISH := 0.25
 const SETTLED_BY := 120  ## Days before anyone expects much to have been done.
 const WINTER_NEARS := 9  ## The month from which being without a roof is urgent.
+## What stops each cause of sickness, when it has begun to spread.
+const SICKNESS := {
+	Settler.Cause.WATER: "It's the water. Dig a well, in a green hollow if you can find one, and near where they eat.",
+	Settler.Cause.FOOD: "It's the bad barrels they've been eating. Have them thrown out, from the desk, if there's anything else to eat.",
+	Settler.Cause.MARSH: "It's the air on that marsh. Build on firm ground, and they'll move there.",
+	Settler.Cause.COLD: "It's the cold. Too many of us sleep out in it. Build bunkhouses, before anything else.",
+	Settler.Cause.BODIES: "It's the dead lying about. Mark out a graveyard, give it a crew, and get them buried.",
+	Settler.Cause.CAUGHT: "They catch it from each other, thirty to a roof. It burns out in time.",
+}
 
 
 ## What they have to say, the most pressing first: [who, what].
@@ -46,6 +56,21 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "Men are going hungry, sir. Nothing else matters until that's put right."])
 	elif Food.days_of_food(sim) < LITTLE_FOOD:
 		said.append([Widgets.SAILOR, "I've seen the bottom of a barrel before, sir, and it comes up quick. Find more food, or make this last."])
+	if not sim.bodies.is_empty():
+		said.append([Widgets.SOLDIER, "Get the dead into the ground, sir, and quickly. They sicken the living. And bury them inside, where the neighbors can't count them."])
+	var sickness := _sickness(sim)
+	if sickness != "":
+		said.append([Widgets.SOLDIER, sickness])
+	var water := _water(sim)
+	if water != "":
+		said.append([Widgets.SOLDIER, water])
+	var month: int = Calendar.date(sim.day())["month"]
+	var is_roofless := Housing.housed(sim) < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0
+	var is_cold := month >= WINTER_NEARS or month <= 3
+	if is_roofless and is_cold and not sickness.contains("the cold"):
+		said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign, sir. It sickens men, and then it buries them. They need walls before anything else you've a mind to build."])
+	if sim.thefts > sim.thieves_caught and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
+		said.append([Widgets.SOLDIER, "Food is going missing, sir. Hungry men will steal, and nobody is watching the stores. Set a watch, and let them see a thief whipped."])
 	var bad := sim.total_stored(B.Good.BAD)
 	var food_left := Food.days_of_food(sim)
 	if sim.keeps_bad_food and bad >= MANY_BAD and food_left >= WELL_STOCKED:
@@ -55,68 +80,62 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SAILOR, "Those barrels have turned, sir, and rot runs from one to the next. We've plenty. Heave them over the side, before they take the rest."])
 	elif not sim.keeps_bad_food and food_left < NEARLY_OUT:
 		said.append([Widgets.SAILOR, "I'd stop throwing the bad barrels out, sir. There's little left for them to spoil, and a starving man isn't particular."])
-	if Standing.would_be(sim) < B.WARNED_BELOW and sim.day() > SETTLED_BY:
-		said.append([Widgets.SOLDIER, "I know how councils think, sir. If a ship came today, that letter would be hard reading. Look to their orders, and keep men alive."])
-	var water := _water(sim)
-	if water != "":
-		said.append([Widgets.SOLDIER, water])
-	if sim.ration == B.Ration.STARVATION:
-		said.append([Widgets.SOLDIER, "You can hold men to rations like these for a little while. Not for long, and they'll hate you for it."])
+	if sim.buildings.any(func(each: Building) -> bool: return Kitchens.lacks_wood(sim, each)) and Construction.is_all_set_aside(sim):
+		said.append([Widgets.SAILOR, "The cooks have no wood, sir, with lumber lying in plain sight. It's all spoken for, for building. Fell more, or give up one of the sites."])
+	if not Warnings.has(sim, Defs.LUMBER_CAMP, true):
+		said.append([Widgets.SAILOR, "Every roof takes lumber, sir, and we've nobody felling trees. Set a lumber camp in the woods before anything else. It costs us no lumber, only axes and backs."])
 	var cold := sim.settlers.filter(func(each: Settler) -> bool: return each.last_meal == Settler.Meal.COLD).size()
 	var kitchens := _count(sim, Defs.KITCHEN)
 	if _count(sim, Defs.COOK_FIRE) + kitchens == 0:
 		said.append([Widgets.SAILOR, "They're eating out of the barrels, sir, and wasting a good part of it. Give a cook a pot and a fire, and it'd go a good deal further."])
 	elif cold > sim.settlers.size() / 4:
 		said.append([Widgets.SAILOR, "There's still men eating cold out of the barrels. More cooks, or more firewood, or another fire. One of them will cure it."])
-	if kitchens == 0 and not Water.wells(sim).is_empty() and _count(sim, Defs.STOREHOUSE) > 0:
-		said.append([Widgets.SAILOR, "There's a well, sir, so there could be a proper kitchen. A cellar beside it, with ovens in the walls. Bread goes further than broth, and men will do a deal for it."])
-	if _wastes_at_a_fire(sim):
-		said.append([Widgets.SAILOR, "The kitchen could feed us all now, sir. Every barrel that goes to the old cook fires makes fewer meals. I'd send those cooks to other work and pull that fire down."])
+	if Standing.would_be(sim) < B.WARNED_BELOW and sim.day() > SETTLED_BY:
+		said.append([Widgets.SOLDIER, "I know how councils think, sir. If a ship came today, that letter would be hard reading. Look to their orders, and keep men alive."])
 	if sim.buildings[0].fresh() > 0:
 		if _count(sim, Defs.STOREHOUSE) == 0:
 			if not said.any(func(each: Array) -> bool: return each[1].begins_with("Barrels don't keep")):
 				said.append([Widgets.SAILOR, "Barrels don't keep on a beach, sir. Every damp night spoils a little more. I'd want a roof over them."])
 		elif sim.workers_at(sim.buildings[0].id).is_empty():
 			said.append([Widgets.SAILOR, "You've a good storehouse, and barrels still sitting on the sand. Somebody ought to carry them in."])
-	if not Exploring.has_explored(sim, Exploring.river_goal(sim)) and Exploring.party_to(sim, Exploring.river_goal(sim)) == null:
-		said.append([Widgets.SOLDIER, "London wants to know where that river goes, sir, and so do I. Send the shallop up it, before somebody comes down it to look at us."])
-	if Housing.housed(sim) < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0:
-		var month: int = Calendar.date(sim.day())["month"]
-		if month >= WINTER_NEARS or month <= 3:
-			said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign, sir. It sickens men, and then it buries them. They need walls before anything else you've a mind to build."])
-		else:
-			said.append([Widgets.SOLDIER, "Sleeping out is no hardship in summer. It won't be summer for ever."])
-	if _count(sim, Defs.HOUSE) == 0 and sim.settlers.any(func(each: Settler) -> bool: return each.is_woman):
-		said.append([Widgets.SAILOR, "There are wives come out now, sir. Put a house out by the farthest field or lumber camp, with a well near, and whoever works there will live in it and feed themselves. Mind, what's in the loft is theirs, and not yours."])
-	if sim.thefts > sim.thieves_caught and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
-		said.append([Widgets.SOLDIER, "Food is going missing, sir. Hungry men will steal, and nobody is watching the stores. Set a watch, and let them see a thief whipped."])
-	if not sim.bodies.is_empty():
-		said.append([Widgets.SOLDIER, "Get the dead into the ground, sir, and quickly. They sicken the living. And bury them inside, where the neighbors can't count them."])
 	if sim.buildings.any(func(each: Building) -> bool: return each.is_boggy_home()):
 		said.append([Widgets.SOLDIER, "We've got men living on a marsh, sir. No army camps in one twice. Build on firm ground and they'll move there without being told."])
-	if Exploring.has_explored(sim, Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
-		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
-	if sim.map.course.is_empty() and not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null):
-		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])
-	if sim.seed_bought > 0 and not sim.buildings.any(func(each: Building) -> bool:
-		return each.is_field() and each.crop.soil >= B.GOOD_SOIL
-	):
-		said.append([Widgets.SOLDIER, "My father farmed, sir. He'd look for the biggest oaks, clear them, and plant where they'd stood. Black earth, that's what you want for corn."])
+	if sim.ration == B.Ration.SHORT and food_left >= WELL_STOCKED:
+		said.append([Widgets.SOLDIER, "There's food enough again, sir. Put them back on full rations, before they learn to hate you for it."])
+	if sim.buildings.any(func(each: Building) -> bool: return each.rats >= MANY_RATS):
+		said.append([Widgets.SAILOR, "You can hear the rats at night, sir. Spread the barrels between two storehouses and there'll be fewer of them in both."])
 	for dock in sim.buildings:
 		if dock.done and Fishing.season(sim) == Fishing.Season.USUAL and dock.kind == Defs.FISHING_STAGE and Fishing.fish_left(sim, dock) < FEW_FISH:
 			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water a good while, and the fish will come back."])
 			break
-	if _is_drought(sim):
-		said.append([Widgets.SOLDIER, "I've never seen ground so dry, sir. Whatever corn we plant will come up thin, and the neighbors' will be no better. They'll have little to sell, and ask more for it. Look to the river for our food."])
-	if sim.buildings.any(func(each: Building) -> bool: return each.rats >= MANY_RATS):
-		said.append([Widgets.SAILOR, "You can hear the rats at night, sir. Spread the barrels between two storehouses and there'll be fewer of them in both."])
 	var is_smoking := _count(sim, Defs.SMOKEHOUSE) > 0
+	var can_smoke := Construction.waits_for(sim, Defs.SMOKEHOUSE) == Defs.Unlock.NONE
 	if Calendar.is_in_season(sim.day(), B.RUN_TOLD, B.RUN_FROM):
-		said.append([Widgets.SAILOR, "There's sturgeon showing, sir, as long as two men. By the middle of June the river will be thick with them. I'd have every stage ready%s." % ("" if is_smoking else ", and a smokehouse, or the half of it will rot")])
+		said.append([Widgets.SAILOR, "There's sturgeon showing, sir, as long as two men. By the middle of June the river will be thick with them. I'd have every stage ready%s." % _to_smoke_it(sim)])
 	elif Fishing.season(sim) == Fishing.Season.RUN and not is_smoking:
-		said.append([Widgets.SAILOR, "More sturgeon than dog and man could eat, sir, and it stinks by the third day. Smoke it, and it's winter's meat."])
+		said.append([Widgets.SAILOR, "More sturgeon than dog and man could eat, sir, and it stinks by the third day. %s" % ("Smoke it, and it's winter's meat." if can_smoke else "Build a hunter's camp, and they'll show us how to smoke it.")])
 	if Calendar.is_in_season(sim.day(), GEESE_NEAR, B.FOWL_LEAVE) and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.wet >= B.DRIEST):
 		said.append([Widgets.SOLDIER, "%s, sir, and there's no fishing in winter. A hunter's camp by the marsh would keep us in meat." % ("The water's covered with geese" if Hunting.is_fowl_season(sim) else "The geese will be down by November")])
+	if _wastes_at_a_fire(sim):
+		said.append([Widgets.SAILOR, "The kitchen could feed us all now, sir. Every barrel that goes to the old cook fires makes fewer meals. I'd send those cooks to other work and pull that fire down."])
+	if Exploring.has_explored(sim, Expedition.Goal.TOWN) and Widgets.regard(sim.neighbors.regard) in ["cold", "angry"]:
+		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
+	if not Exploring.has_explored(sim, Exploring.river_goal(sim)) and Exploring.party_to(sim, Exploring.river_goal(sim)) == null:
+		said.append([Widgets.SOLDIER, "London wants to know where that river goes, sir, and so do I. Send the shallop up it, before somebody comes down it to look at us."])
+	if sim.map.course.is_empty() and not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null):
+		said.append([Widgets.SOLDIER, "We know nothing past those trees, sir. I'd sooner go and look than wait for it to come and look at us."])
+	if kitchens == 0 and not Water.wells(sim).is_empty() and _count(sim, Defs.STOREHOUSE) > 0:
+		said.append([Widgets.SAILOR, "There's a well, sir, so there could be a proper kitchen. A cellar beside it, with ovens in the walls. Bread goes further than broth, and men will do a deal for it."])
+	if _count(sim, Defs.HOUSE) == 0 and sim.settlers.any(func(each: Settler) -> bool: return each.is_woman):
+		said.append([Widgets.SAILOR, "There are wives come out now, sir. Put a house out by the farthest field or lumber camp, with a well near, and whoever works there will live in it and feed themselves. Mind, what's in the loft is theirs, and not yours."])
+	if sim.seed_bought > 0 and not sim.buildings.any(func(each: Building) -> bool:
+		return each.is_field() and each.crop.soil >= B.GOOD_SOIL
+	):
+		said.append([Widgets.SOLDIER, "My father farmed, sir. He'd look for the biggest oaks, clear them, and plant where they'd stood. Black earth, that's what you want for corn."])
+	if _is_drought(sim):
+		said.append([Widgets.SOLDIER, "I've never seen ground so dry, sir. Whatever corn we plant will come up thin, and the neighbors' will be no better. They'll have little to sell, and ask more for it. Look to the river for our food."])
+	if is_roofless and not is_cold:
+		said.append([Widgets.SOLDIER, "Sleeping out is no hardship in summer. It won't be summer for ever."])
 	if sim.idle_count() > MANY_IDLE:
 		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do, sir. They eat the same as the ones who work."])
 	if said.is_empty():
@@ -130,11 +149,11 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.HUNGRY:
 			return _says("Men are going hungry", Widgets.SOLDIER, "Hungry men work slowly, sir, then not at all, and after that you bury them. Put every idle hand to fishing or hunting, and see that there's a fire lit and cooks at it. If the neighbors will trade, this is the time to ask.")
 		Warnings.Kind.LOW_FOOD:
-			return _says("The food is running out", Widgets.SAILOR, "I can see the bottom of the stores from here, sir. There's not a month left in them, and no ship I'd swear to. Get more men fishing and hunting while they've strength for it. Short rations, from the desk, would stretch what we have.")
+			return _says("The food is running out", Widgets.SAILOR, "I can see the bottom of the stores from here, sir. There's not a month left in them, and no ship I'd swear to. Get more men fishing and hunting while they've strength for it. %s" % ("Short rations, from the desk, would stretch what we have." if given["had_store"] else "With a storehouse, we could cut the rations and stretch what we have."))
 		Warnings.Kind.DEAD:
 			return _says("The dead lie unburied", Widgets.SOLDIER, "We can't leave him lying there, sir. A body sickens the men who pass it, and takes the heart out of them. Mark out a graveyard and give it a crew, before there are more.")
 		Warnings.Kind.SICK:
-			return _says("Sickness is spreading", Widgets.SOLDIER, "This is how camps die, sir, and it's nearly always the water. The sick will stay at their work, but don't look for much from them. Dig a well, in a green hollow if you can find one, get them under a roof, and keep them fed.")
+			return _says("Sickness is spreading", Widgets.SOLDIER, "This is how camps die, sir. %s The sick will stay at their work, but don't look for much from them. Keep them fed, and under a roof." % SICKNESS[int(given["sick_of"])])
 		Warnings.Kind.WATER:
 			return _says("The water is turning foul", Widgets.SOLDIER, "Taste that, sir. Salt and slime, and it will be worse by July. Men who drink from this shore all summer won't see the autumn. Dig a well close to the cook fire. Any ground will do better than this.")
 		Warnings.Kind.ROT:
@@ -159,6 +178,39 @@ static func _says(title: String, who: String, words: String) -> Dictionary:
 	return {"title": title, "who": who, "say": words}
 
 
+## What is making people sick, and what would stop it.
+static func _sickness(sim: Colony) -> String:
+	if Health.count_sick(sim) == 0:
+		return ""
+	match Health.main_cause(sim):
+		Settler.Cause.WATER:
+			var wells := Water.wells(sim)
+			if wells.is_empty():
+				return "It's the water, sir. I've seen it empty a camp faster than any enemy. Dig a well, and don't drink from that shore."
+			if wells.any(func(well: Building) -> bool: return Water.well_water(sim, well) >= B.Water.FOUL):
+				return "It's the water, sir. Even the well's turned bad in this heat. Look for low green ground with ferns in it. That's where a spring lies close."
+			return "It was bad water did this, sir. The well's good, so see that everyone eats and lives near enough to drink from one."
+		Settler.Cause.FOOD:
+			return "It's the food that sickened them, sir. Bad barrels do that, and worse if they're eaten cold. Have them thrown out, if we've anything else."
+		Settler.Cause.MARSH:
+			return "It's the marsh that sickened them, sir. The air's bad there. Build on firm ground, and take down what stands on the wet."
+		Settler.Cause.COLD:
+			return "It's the cold, sir, not the water. Men are sleeping out in it. Bunkhouses will do more for them than any well."
+		Settler.Cause.BODIES:
+			if not sim.bodies.is_empty():
+				return ""  # That is said already.
+			return "It was the dead that sickened them, sir, lying where they fell. Keep a crew at the graveyard, so that none lie long."
+	return "They're catching it from each other, sir, bed to bed. Keep them fed and in good heart, and it burns itself out."
+
+
+static func _to_smoke_it(sim: Colony) -> String:
+	if _count(sim, Defs.SMOKEHOUSE) > 0:
+		return ""
+	if Construction.waits_for(sim, Defs.SMOKEHOUSE) == Defs.Unlock.NONE:
+		return ", and a smokehouse, or the half of it will rot"
+	return ", and a hunter's camp and then a smokehouse, or the half of it will rot"
+
+
 ## Captain Hale has seen what bad water does to an army.
 static func _water(sim: Colony) -> String:
 	var wells := Water.wells(sim)
@@ -167,15 +219,11 @@ static func _water(sim: Colony) -> String:
 		return well != null and WorldMap.distance(each.cell, well.cell) > FAR_WELL
 	)
 	if wells.is_empty():
-		if Health.count_sick(sim) > 0:
-			return "It's the water, sir. I've seen it empty a camp faster than any enemy. Dig a well, and don't drink from that shore."
 		if Water.shore_water(sim) > B.Water.POOR:
 			return "The water by the shore is turning brackish, sir. You can taste the salt, and it gets worse with the heat. I'd have men digging a well now."
 		return ""
 	if far:
 		return "The cooks are walking half the day for water. Put a fire near the well, sir, and the men will go where the food is."
-	if Health.count_sick(sim) > 0 and not wells.any(func(well: Building) -> bool: return well.sweet):
-		return "Even the well's turned bad in this heat. Look for low green ground with ferns in it, sir. That's where a spring lies close."
 	return ""
 
 

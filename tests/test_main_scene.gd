@@ -843,18 +843,8 @@ func test_growing_corn() -> void:
 	check_eq(sim.workers_at(field.id).size(), 0, "people still there")
 	check(not _shows_button("Choose workers"), "it offers work when there is none")
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed kept for next year")
-
-	# An icon hangs over it until the player says what to do about seed.
-	check(_main._map.signs.has("seed %d" % field.id), "no icon over the field")
-	check_eq(_main._hud._people_button.text, "People (1)", "the People button")
-	check(_shows_button("Replant") and _shows_button("Replant and keep seed"), "the window offers no choice")
-	check(window.size.x < 560 and root.get_visible_rect().encloses(window.get_global_rect()), "the window doesn't fit")
-	var spare := Farming.seed_to_spare(sim)
-	await _click(_button("Replant and keep seed"))
-	await _frames(2)
-	check_eq(Farming.seed_to_spare(sim), spare + 1, "seed to spare after keeping some")
-	check(not _main._map.signs.has("seed %d" % field.id), "the icon is still there")
-	check(not _shows_button("Replant"), "it still asks")
+	check(Farming.seed_to_spare(sim) > 0, "no seed kept for another field")
+	check_eq(_main._hud._people_button.text, "People", "the People button, with nothing asked")
 	check(window._status.text.begins_with("Seeded"), "the window says '%s'" % window._status.text)
 	await _key(KEY_ESCAPE)
 
@@ -976,23 +966,27 @@ func test_rations_and_the_people_window() -> void:
 	await _key(KEY_O)
 	await _frames(2)
 	check(desk._meals.text.contains("meals ready for"), "it says '%s'" % desk._meals.text)
-	check(desk.rations[B.Ration.FULL].button_pressed, "full rations aren't marked")
+	check(desk.rations[false].button_pressed, "full rations aren't marked")
+	check_eq(desk.rations[true].disabled, not Food.can_cut_rations(sim), "whether rations can be cut")
+	_give_storehouse(sim)
+	await _frames(2)
 	var before := Food.days_of_meals(sim)
-	for wanted: B.Ration in [B.Ration.SHORT, B.Ration.STARVATION, B.Ration.FULL]:
+	for wanted: bool in [true, false]:
 		await _click(_middle(desk.rations[wanted]))
 		await _frames(2)
-		check_eq(sim.ration, wanted, "the rations")
-		for ration in desk.rations:
-			check_eq(desk.rations[ration].button_pressed, ration == wanted, "whether rations %d are marked" % ration)
-		check(sim.ration == B.Ration.FULL or Food.days_of_meals(sim) > before, "meals last no longer on rations %d" % wanted)
+		check_eq(sim.ration, B.Ration.SHORT if wanted else B.Ration.FULL, "the rations")
+		for cut in desk.rations:
+			check_eq(desk.rations[cut].button_pressed, cut == wanted, "whether '%s' is marked" % desk.rations[cut].text)
+		check(not wanted or Food.days_of_meals(sim) > before, "meals last no longer when rations are cut")
 	_main.skip_days(6)
 	await _frames(2)
 	check(sim.settlers.any(func(each: Settler) -> bool: return each.since_meal < 6 * B.TICKS_PER_DAY), "nobody has eaten")
 
 	# Everyone is in the people window, and can be found from there.
 	_main.open_building(0)
-	await _click(_button("People"))
+	await _click(_middle(_main._hud._people_button))
 	check(people.visible, "the people window didn't open")
+	await _click(_button("Everyone"))
 	check_eq(people._rows.size(), 100, "people listed")
 	await _click(_button("Working"))
 	check_eq(people._rows.size(), 4, "people working")
@@ -1020,7 +1014,12 @@ func test_rations_and_the_people_window() -> void:
 	await _frames(2)
 	await _click(_button("Choose workers"))
 	list._toggle(cook.id)
-	check(_button_named("Use 3 people").disabled, "a fire can be left a cook short")
+	# With one fewer, by choice, it goes on without asking for another.
+	await _click(_button("Use 3 people"))
+	check_eq(sim.workers_at(fire.id).size(), 3, "cooks once one is left out")
+	check_eq(Crews.people_short(sim, fire), 0, "how many it is short of what was chosen")
+	await _click(_button("Choose workers"))
+	check_eq(list._picked.size(), 3, "people ticked for a crew of three")
 	list._toggle(sim.workers_at(0)[0])
 	await _click(_button("Use 4 people"))
 	check_eq(cook.site, 0, "where the cook works once taken off the job")
@@ -1036,7 +1035,7 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("Send everyone home"))
 	check_eq(sim.workers_at(fire.id).size(), 0, "cooks after sending them home")
 	check(not _shows_button("Send everyone home"), "the button is there with nobody to send")
-	await _click(_button("People (1)"))
+	await _click(_middle(_main._hud._people_button))
 	await _click(_button("Everyone"))
 
 	# Hungry people show up as they get hungry, and the dead are remembered.
@@ -1592,7 +1591,7 @@ func _play(map_seed: int) -> void:
 	check_eq(sim.workers_at(camp.id).size(), 5, "people after backing out")
 	await _click(_button("Choose workers"))
 	await _click(_row(0))
-	check(_button_named("Use 4 people").disabled, "a camp can be left one short")
+	check(not _button_named("Use 4 people").disabled, "a camp can't be left one short by choice")
 	await _click(_row(5))
 	await _click(_button("Use 5 people"))
 	var swapped := sim.workers_at(camp.id)
@@ -1893,3 +1892,12 @@ func _look(cell: Vector2i) -> void:
 func _hold_still() -> void:
 	_main._map.eye.edge_pans = false
 	_main._map.eye.look(_main._map.eye.focus, 3, 0)
+
+
+## A storehouse, near enough to the landing place, without waiting for one.
+func _give_storehouse(sim: Colony) -> void:
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(24)):
+		if Construction.placement_problem(sim, Defs.STOREHOUSE, cell) == "":
+			sim.apply_command({"type": "dev_finish", "id": Construction.add_building(sim, Defs.STOREHOUSE, cell).id})
+			return
+	check(false, "there is no room for a storehouse")

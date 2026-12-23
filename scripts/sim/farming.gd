@@ -86,28 +86,6 @@ static func seed_in_store(sim: Colony) -> int:
 	return total
 
 
-## Where another field's seed could come from, or null if the corn is all eaten.
-static func _corn_for_seed(sim: Colony, field: Building) -> Building:
-	var claims := Claims.of(sim)
-	var places: Array[Building] = [field]
-	places.append_array(sim.buildings.filter(func(each: Building) -> bool: return each.is_food_store()))
-	for place in places:
-		if place.amount(B.Good.CORN) - int(claims.stock.get(Vector2i(place.id, B.Good.CORN), 0)) >= B.SEED_PER_FIELD:
-			return place
-	return null
-
-
-## Whether a field holds off planting because its harvest has only just come in, and
-## the player hasn't said what to do about seed.
-static func awaits_choice(sim: Colony, field: Building) -> bool:
-	return field.choosing_seed and sim.day() - sim.last_harvest < B.SEED_CHOICE_DAYS
-
-
-## Whether the player could keep another barrel of seed from this harvest.
-static func can_save_seed(sim: Colony, field: Building) -> bool:
-	return field.choosing_seed and _corn_for_seed(sim, field) != null
-
-
 ## Seed saved from a harvest over what the field needs itself, waiting to be taken
 ## to a store.
 static func extra_seed(field: Building) -> int:
@@ -152,22 +130,6 @@ static func picked_by_frost(sim: Colony, field: Building) -> int:
 	return mini(field.crop.left, int(hands * days * B.TICKS_PER_DAY * B.PICKING_PACE / (100.0 * labor)))
 
 
-## The extra barrel comes out of the corn in the field, or else what is in store.
-static func choose_seed(sim: Colony, id: int, extra: bool) -> String:
-	var field := sim.building_by_id(id)
-	if field == null or not field.choosing_seed:
-		return "There's no harvest in that field to choose from."
-	if extra:
-		var source := _corn_for_seed(sim, field)
-		if source == null:
-			return "There's no corn left to keep."
-		source.add(B.Good.CORN, -B.SEED_PER_FIELD)
-		source.add(B.Good.SEED, B.SEED_PER_FIELD)
-	field.choosing_seed = false
-	sim.revision += 1
-	return ""
-
-
 ## The corn grows, ripens and dies by the day.
 static func new_farm_day(sim: Colony) -> void:
 	if Calendar.is_on(sim.day(), B.PLANT_FROM):
@@ -200,7 +162,6 @@ static func _freeze_fields(sim: Colony) -> void:
 		if field.crop.state == Crop.State.NONE:
 			continue
 		sim.tell({"kind": "frost", "name": field.title(), "corn": field.crop.freeze()})
-		field.choosing_seed = field.crop.last > 0
 		stop_farming(sim, field)
 
 
@@ -226,10 +187,6 @@ static func find_farm_work(sim: Colony, settler: Settler, claims: Claims, field:
 				store = sim.buildings[0]
 			return Hauling.start_haul(sim, settler, B.Good.SEED, spare, field.cell, field.id, store.id)
 		var seed := field.amount(B.Good.SEED)
-		if awaits_choice(sim, field):
-			if not can_plant(sim):
-				Crews.send_home(settler)
-			return false
 		if seed >= B.SEED_PER_FIELD and can_plant(sim):
 			return Tasks.start_at(sim, settler, Settler.Task.FARM, field.id)
 		var short := B.SEED_PER_FIELD - seed
@@ -258,7 +215,6 @@ static func farm(sim: Colony, settler: Settler) -> void:
 				return
 			field.add(B.Good.SEED, -B.SEED_PER_FIELD)
 			field.making = 0
-			field.choosing_seed = false  # It's too late to ask.
 			crop.sow(Gifts.knows(sim, Gifts.Gift.BEANS))
 		Crop.State.SOWING:
 			field.making += 1
@@ -276,13 +232,12 @@ static func farm(sim: Colony, settler: Settler) -> void:
 			field.making += 1
 			if field.making >= B.PICK_TICKS:
 				field.making = 0
-				# The first of it is kept in the field, to plant next year.
-				var kept := field.amount(B.Good.SEED) < B.SEED_PER_FIELD
+				# The first of it is kept for seed, to plant this field next year and another.
+				var kept := field.amount(B.Good.SEED) < B.SEED_KEPT
 				field.add(B.Good.SEED if kept else B.Good.CORN, 1)
 				sim.corn_grown += 1
 				if crop.pick():
 					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last})
-					field.choosing_seed = true
 					sim.last_harvest = sim.day()
 					stop_farming(sim, field)
 				settler.clear_task()

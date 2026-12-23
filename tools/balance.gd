@@ -147,9 +147,9 @@ func _does_without(kind: String) -> bool:
 
 func _govern(sim: Colony) -> void:
 	var left := Food.days_of_food(sim)
-	var ration := B.Ration.STARVATION if left < DESPERATE else (B.Ration.SHORT if left < WORRIED else B.Ration.FULL)
-	if ration != sim.ration:
-		sim.apply_command({"type": "set_rations", "ration": ration})
+	var cuts := left < WORRIED and Food.can_cut_rations(sim)
+	if cuts != (sim.ration == B.Ration.SHORT):
+		sim.apply_command({"type": "cut_rations", "on": cuts})
 	var keeps := left < WELL_STOCKED
 	if _options.get("bad", "") != "":
 		keeps = _options["bad"] == "keep"
@@ -172,8 +172,6 @@ func _govern(sim: Colony) -> void:
 	_explore(sim)
 	_trade(sim)
 	for building in sim.buildings:
-		if building.choosing_seed:
-			sim.apply_command({"type": "choose_seed", "id": building.id, "extra": true})
 		if Woodcutting.needs_trees(sim, building):
 			_mark_trees(sim, building)
 	if _options.get("kitchen", "") == "yes" and Construction.waits_for(sim, Defs.KITCHEN) == Defs.Unlock.NONE:

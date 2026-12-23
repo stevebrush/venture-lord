@@ -89,7 +89,7 @@ func test_tools_are_left_where_someone_falls() -> void:
 	_run_until(sim, func() -> bool: return _holding(sim, B.Good.AXE) == 5, 4)
 	var team := sim.workers_at(camp.id)
 	Health.die(sim, sim.settler_by_id(team[0]), "a test")
-	Health.fall_sick(sim, sim.settler_by_id(team[1]))
+	Health.fall_sick(sim, sim.settler_by_id(team[1]), Settler.Cause.WATER)
 	check_eq(_holding(sim, B.Good.AXE), 4, "axes still in hand, one of them in a sick man's")
 	check_eq(sim.total_on_ground(B.Good.AXE), 1, "axes on the ground")
 	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES, "axes in all")

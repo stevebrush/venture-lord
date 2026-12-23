@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH, PARTY, SPRING, GUARDED, FISH_RESTING, DEER_RESTING, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, FISH_RESTING, DEER_RESTING, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -25,8 +25,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _trade_sign()
 			Kind.NEEDS_TREES:
 				_made[kind] = _needs_trees()
-			Kind.CHOOSE_SEED:
-				_made[kind] = _choose_seed()
+			Kind.DARK_EARTH:
+				_made[kind] = _dark_earth()
 			Kind.FISH:
 				_made[kind] = _fish_sign()
 			Kind.SPRING:
@@ -215,8 +215,8 @@ static func _needs_trees() -> Dictionary:
 	return pen.finish()
 
 
-## Hangs over a field whose harvest is in, until the player has chosen about seed.
-static func _choose_seed() -> Dictionary:
+## Marks earth that corn does well in, while a field is being placed.
+static func _dark_earth() -> Dictionary:
 	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
 	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.25, 0.36, 0.12))
 	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))

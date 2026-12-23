@@ -10,6 +10,8 @@ const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Discipline := preload("res://scripts/sim/discipline.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -142,11 +144,23 @@ static func _waits_for_cooks(sim: Colony, settler: Settler) -> bool:
 	)
 
 
+## Rations are cut or they aren't, once there is a storehouse to give them out from.
+static func cut_rations(sim: Colony, on: bool) -> String:
+	if on and not can_cut_rations(sim):
+		return "Build a storehouse first, to give them out from."
+	sim.ration = B.Ration.SHORT if on else B.Ration.FULL
+	return ""
+
+
+static func can_cut_rations(sim: Colony) -> bool:
+	return sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done)
+
+
 ## What someone is given: the colony's rations, or starvation rations for anyone with
-## no work (keeping house is work), or who won't do it, once the governor has said he who does not work shall
-## not eat.
+## no work, or who won't do it, once the governor has said he who does not work shall not
+## eat.
 static func ration_for(sim: Colony, settler: Settler) -> B.Ration:
-	if sim.no_work_no_food and settler.site >= 0 and settler.sick == 0 and ((settler.site == 0 and not Households.keeps_house(sim, settler)) or settler.refuses):
+	if Discipline.goes_without(sim, settler):
 		return B.Ration.STARVATION
 	return sim.ration
 
@@ -285,7 +299,10 @@ static func eat(sim: Colony, settler: Settler) -> void:
 			settler.last_meal = Settler.Meal.BAKED
 		settler.drank = Water.water_near(sim, kitchen) * 100 if is_cold else kitchen.taint
 		settler.ate = kitchen.rancid
-		settler.tainted += (settler.drank + settler.ate) * served / B.MEAL
+		var harm := (settler.drank + settler.ate) * served / B.MEAL
+		var from_food := settler.ate * served / B.MEAL
+		Health.taint(settler, Settler.Cause.WATER, harm - from_food)
+		Health.taint(settler, Settler.Cause.FOOD, from_food)
 		if is_cold:
 			kitchen.opened -= served
 		else:

@@ -23,7 +23,6 @@ const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Health := preload("res://scripts/sim/health.gd")
-const Households := preload("res://scripts/sim/households.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
@@ -56,7 +55,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 47
+const SAVE_VERSION := 48
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -320,20 +319,20 @@ func idle_count() -> int:
 	return workers_at(0).size()
 
 
-## Those and whoever keeps house: everyone who could be sent somewhere now.
+## Those and whoever has work of their own: everyone who could be sent somewhere now.
 func free_count() -> int:
 	return settlers.filter(func(each: Settler) -> bool: return each.is_idle()).size()
 
 
-## The ids of everyone sent to a building. Use 0 for the idle, which those who keep house
-## are not.
+## The ids of everyone sent to a building. Use 0 for the idle, which those with work of
+## their own are not.
 func workers_at(building_id: int) -> Array[int]:
 	var ids: Array[int] = []
-	var keepers: Dictionary[int, int] = {}
+	var busy: Dictionary[int, bool] = {}
 	if building_id == 0:
-		keepers = Households.keepers(self)
+		busy = Crews.own_work(self)
 	for settler in settlers:
-		if settler.site == building_id and (building_id != 0 or (settler.is_idle() and not keepers.has(settler.id))):
+		if settler.site == building_id and (building_id != 0 or (settler.is_idle() and not busy.has(settler.id))):
 			ids.append(settler.id)
 	return ids
 
@@ -401,14 +400,12 @@ func is_lost() -> bool:
 ##       out of those who are there already and the idle
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
-##   {"type": "set_rations", "ration": B.Ration}
+##   {"type": "cut_rations", "on": bool}
 ##   {"type": "keep_bad_food", "on": bool}  or have it thrown out every day
 ##   {"type": "keep_sabbath", "on": bool}  once there is a chapel
 ##   {"type": "no_work_no_food", "on": bool}  once there is a watch house
 ##   {"type": "explore", "goal": Expedition.Goal}  sends a party on the one trip there is
 ##       that way now, for the price of it. See Exploring.offer()
-##   {"type": "choose_seed", "id": int, "extra": bool}  for a field with its harvest
-##       in: whether to keep a barrel to plant another field with, or only its own
 ##   {"type": "eat_seed"}  once there is nothing else
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
 ##       with visitors, or for a party in the neighbors' town: seed corn and food for
@@ -437,9 +434,8 @@ func apply_command(command: Dictionary) -> String:
 			return Crews.free_people(self, command["people"])
 		"mark_trees":
 			return Woodcutting.mark_trees(self, command["camp"], command["rect"], command["marked"])
-		"set_rations":
-			ration = command["ration"]
-			return ""
+		"cut_rations":
+			return Food.cut_rations(self, command["on"])
 		"keep_bad_food":
 			keeps_bad_food = command["on"]
 			Food.throw_out_bad(self)
@@ -450,8 +446,6 @@ func apply_command(command: Dictionary) -> String:
 			return Discipline.rule_idle(self, command["on"])
 		"explore":
 			return Exploring.explore(self, command["goal"])
-		"choose_seed":
-			return Farming.choose_seed(self, command["id"], command["extra"])
 		"eat_seed":
 			return Farming.eat_seed(self)
 		"trade":

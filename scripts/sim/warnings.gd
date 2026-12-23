@@ -27,7 +27,7 @@ static func new_day(sim: Colony) -> void:
 		return
 	for kind: Kind in Kind.values():
 		if _may_say(sim, kind) and is_so(sim, kind):
-			sim.warnings.append({"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "kept_bad": int(sim.keeps_bad_food)})
+			sim.warnings.append({"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "kept_bad": int(sim.keeps_bad_food), "sick_of": Health.main_cause(sim)})
 			return
 
 

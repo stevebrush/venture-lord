@@ -151,7 +151,7 @@ func _ready() -> void:
 	_hud.window.workers_opened.connect(put_tool_away)
 	_hud.window.workers_finished.connect(_on_workers_finished)
 	_hud.window.ordered.connect(command)
-	_hud.rations_set.connect(func(ration: B.Ration) -> void: command({"type": "set_rations", "ration": ration}))
+	_hud.rations_cut.connect(func(on: bool) -> void: command({"type": "cut_rations", "on": on}))
 	_hud.bad_food_ruled.connect(func(keep: bool) -> void: command({"type": "keep_bad_food", "on": keep}))
 	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
 	_hud.idle_ruled.connect(func(on: bool) -> void: command({"type": "no_work_no_food", "on": on}))

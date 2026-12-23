@@ -75,6 +75,12 @@ static func lumber_to_spare(sim: Colony) -> int:
 	return spare
 
 
+## Whether there is lumber, but none of it for burning, as it is all for sites already
+## started.
+static func is_all_set_aside(sim: Colony) -> bool:
+	return lumber_to_spare(sim) <= 0 and sim.total_stored(B.Good.TIMBER) + sim.total_on_ground(B.Good.TIMBER) > 0
+
+
 ## Why the colony can't pay for a kind of building, or "" if it can.
 static func lumber_problem(sim: Colony, kind: String) -> String:
 	var cost: int = Defs.DEFS[kind]["timber"]

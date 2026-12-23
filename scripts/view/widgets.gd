@@ -5,9 +5,11 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
@@ -112,8 +114,6 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if stage == Colony.Stage.DONE:
 		if site.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):
 			return "food in the open, and no storehouse with room for it"
-		if site.choosing_seed:
-			return "harvested, with its seed for you to decide"
 		if site.is_field():
 			if site.amount(B.Good.SEED) >= B.SEED_PER_FIELD:
 				return "seeded, and waiting until %s" % Calendar.day_text(B.PLANT_FROM)
@@ -141,7 +141,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if Kitchens.is_full(site):
 			return "all the meals it can hold are ready"
 		if Kitchens.lacks_wood(sim, site):
-			return "needs firewood" if Woodcutting.has_lumber_camp(sim) else "needs a lumber camp for firewood"
+			return _no_firewood(sim)
 		if Kitchens.lacks_food(sim, site):
 			return "has no provisions to cook"
 		if site.amount(B.Good.WATER) == 0:
@@ -157,7 +157,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "guarding the stores"
 	if site.job() == Defs.Job.SMOKE:
 		if Smoking.lacks_wood(sim, site):
-			return "needs firewood" if Woodcutting.has_lumber_camp(sim) else "needs a lumber camp for firewood"
+			return _no_firewood(sim)
 		return "nothing to smoke, as the cooks use all the catch" if Smoking.has_nothing(sim, site) else "smoking"
 	match stage:
 		Colony.Stage.FELL:
@@ -166,6 +166,13 @@ static func _doing(sim: Colony, site: Building) -> String:
 			return "fetching lumber"
 	var doing := "digging" if site.is_field() else ("laying it out" if site.kind == Defs.LUMBER_CAMP else "building")
 	return doing + (", slowly in the rain" if sim.weather.raining else "")
+
+
+## There may be lumber lying about that nobody will burn.
+static func _no_firewood(sim: Colony) -> String:
+	if Construction.is_all_set_aside(sim):
+		return "needs firewood, but all the lumber is set aside for building"
+	return "needs firewood" if Woodcutting.has_lumber_camp(sim) else "needs a lumber camp for firewood"
 
 
 static func _farming(sim: Colony, field: Building) -> String:
@@ -182,8 +189,6 @@ static func _farming(sim: Colony, field: Building) -> String:
 		Crop.State.NONE:
 			if field.food() > 0 or Farming.extra_seed(field) > 0:
 				return "carrying in the corn" if not empty else "needs people to carry in the corn"
-			if Farming.awaits_choice(sim, field):
-				return "harvested, with its seed for you to decide"
 			if is_short_of_seed(sim, field):
 				return "needs seed corn"
 			if Farming.lacks_seed(sim, field):
@@ -220,7 +225,7 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 ## Whether something is wrong that the player should see to.
 static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
-		Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site) or site.choosing_seed
+		Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site)
 		or Kitchens.lacks_wood(sim, site) or Kitchens.lacks_food(sim, site) or is_short_of_seed(sim, site)
 		or Smoking.lacks_wood(sim, site)
 	)
@@ -251,7 +256,7 @@ static func purpose(kind: String) -> String:
 		Defs.OUTPOST:
 			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. They lie in the open and spoil, so put a storehouse there in time." % B.OUTPOST_FOOD
 		Defs.CHAPEL:
-			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so while the chaplain serves it, and the Sabbath can be kept."
+			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so if the chaplain has no other work, and the Sabbath can be kept."
 		Defs.WATCH_HOUSE:
 			return "Its watch, with muskets, walk round the stores near it. Fewer try to steal from those, and most who do are caught and whipped."
 		Defs.HUNTING_CAMP:
@@ -395,7 +400,9 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	var site := sim.building_by_id(settler.site)
 	if site == null:
 		if settler.sick > 0:
-			return "sick"
+			return sick_from(settler)
+		if Worship.serves(sim, settler):
+			return "serving the chapel"
 		return "keeping house" if Households.keeps_house(sim, settler) else "idle"
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
@@ -418,6 +425,26 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		Settler.Task.FARM:
 			return "%s, %s" % [Farming.farm_work(site), place]
 	return "waiting, %s" % place
+
+
+## What made someone sick, for after "from".
+const CAUSES := {
+	Settler.Cause.WATER: "foul water", Settler.Cause.FOOD: "bad food", Settler.Cause.MARSH: "the marsh air",
+	Settler.Cause.COLD: "the cold", Settler.Cause.BODIES: "the unburied dead", Settler.Cause.CAUGHT: "someone they live with",
+}
+
+
+static func sick_from(settler: Settler) -> String:
+	return "sick from %s" % CAUSES[settler.sick_of]
+
+
+## What made everyone who is sick so, as "8 sick from foul water, 2 from the cold".
+static func sick_counts(sim: Colony) -> String:
+	var parts: Array[String] = []
+	var counts := Health.causes(sim)
+	for cause in counts:
+		parts.append("%d %sfrom %s" % [counts[cause], "sick " if parts.is_empty() else "", CAUSES[cause]])
+	return ", ".join(parts)
 
 
 ## "12 barrels and 3 tools", or only one or the other. See Hauling.to_move().
@@ -473,7 +500,6 @@ const COMPLAINTS := {
 	B.Complaint.HUNGRY: "I'm hungry",
 	B.Complaint.STARVING: "I'm starving",
 	B.Complaint.SHORT_RATIONS: "I never get enough to eat",
-	B.Complaint.STARVATION_RATIONS: "These rations will kill us",
 	B.Complaint.COLD_FOOD: "I don't like cold biscuits",
 	B.Complaint.OUTSIDE: "I don't like sleeping outside",
 	B.Complaint.RAIN: "I hate sleeping in the rain",

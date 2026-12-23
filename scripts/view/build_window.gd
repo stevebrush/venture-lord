@@ -24,6 +24,7 @@ const GAP := 6
 const WIDTH := TILE.x * COLUMNS + GAP * (COLUMNS - 1)
 const LINES := 3  ## Of what it is for, so that the window stays the same size.
 const LINE_HEIGHT := 21.0
+const LITTLE_WOOD := 5  ## Loads.
 const DETAILS_HEIGHT := 122.0  ## Room for as many rows as any building needs.
 const LOCKED := Color(0.35, 0.30, 0.25, 0.45)
 const TOOL_HEADINGS := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.MUSKET: "Muskets"}
@@ -147,8 +148,18 @@ func _describe() -> void:
 	_name.text = Defs.DEFS[chosen]["name"]
 	_text.text = Widgets.purpose(chosen)
 	needs.show_rows(_rows_for(plan))
-	problem.text = why_not
+	problem.text = why_not if why_not != "" else _firewood_note(plan)
+	Widgets.tint(problem, Widgets.WAX if why_not != "" else Widgets.AMBER)
 	build_button.disabled = why_not != ""
+
+
+## What paying for it would leave to burn, if that is little and there are fires to keep.
+func _firewood_note(plan: Building) -> String:
+	var cost: int = plan.def()["timber"]
+	var left := Construction.lumber_to_spare(_sim) - cost
+	if cost == 0 or left > LITTLE_WOOD or not _sim.buildings.any(func(each: Building) -> bool: return each.done and each.job() == Defs.Job.COOK):
+		return ""
+	return "This leaves %s to burn at your cook fires." % ("no lumber" if left <= 0 else "only %d lumber" % left)
 
 
 ## What it takes, and what the colony has. A cross is for what stops it being started.
@@ -163,9 +174,9 @@ func _rows_for(plan: Building) -> Array[Dictionary]:
 		rows.append(_row("Food", B.OUTPOST_FOOD, Outposts.food_in_store(_sim), "barrels in store"))
 	var fewest := plan.workers_fewest()
 	rows.append(_row("People", plan.workers_full(), _sim.free_count(), "idle", fewest))
-	var keepers := _sim.free_count() - _sim.idle_count()
-	if keepers > 0 and _sim.idle_count() < plan.workers_full():
-		rows[-1]["side"] = "%d idle, %d keeping house" % [_sim.idle_count(), keepers]
+	var busy := _sim.free_count() - _sim.idle_count()
+	if busy > 0 and _sim.idle_count() < plan.workers_full():
+		rows[-1]["side"] = "%d idle, %d with duties of their own" % [_sim.idle_count(), busy]
 	var going := clampi(_sim.free_count(), fewest, plan.workers_full())
 	var tool := Tools.needed_at(plan)
 	if tool != B.Good.NONE:

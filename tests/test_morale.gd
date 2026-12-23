@@ -176,9 +176,10 @@ func test_morale_small_things_go_unsaid() -> void:
 	check(Widgets.thoughts(sim, settler).has(outside), "saying nothing about sleeping outside in October")
 	settler.demeanor = B.Demeanor.HARDY
 	check(not Widgets.thoughts(sim, settler).has(outside), "the hardy complain as soon as anyone")
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.STARVATION})
+	for each in sim.settlers:
+		each.hunger = B.HUNGRY_AT
 	var list := Widgets.all_complaints(sim)
-	check_eq(list[0], [100, Widgets.COMPLAINTS[B.Complaint.STARVATION_RATIONS]], "what comes first")
+	check_eq(list[0], [100, Widgets.COMPLAINTS[B.Complaint.HUNGRY]], "what comes first")
 
 
 func test_morale_good_things_get_said() -> void:
@@ -212,11 +213,13 @@ func test_morale_good_things_get_said() -> void:
 
 func test_morale_moves_a_little_at_a_time() -> void:
 	var sim := _hungry_colony()
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.STARVATION})
+	for settler in sim.settlers:
+		settler.hunger = B.STARVING_AT
 	_run(sim, 1)
 	for settler in sim.settlers:
 		check_eq(settler.morale, 100 - B.LOSES_A_DAY, "morale after a day")
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.FULL})
+	for settler in sim.settlers:
+		settler.hunger = 0
 	sim.apply_command({"type": "dev_morale", "percent": 50})
 	_run(sim, 1)
 	check_eq(Morale.average_morale(sim), 50 + B.REGAINS_A_DAY, "morale after a day of getting better")

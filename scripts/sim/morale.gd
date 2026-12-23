@@ -37,11 +37,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 			add.call(B.Complaint.STARVING, B.COMPLAINTS[B.Complaint.STARVING])
 	if Food.ration_for(sim, settler) != sim.ration:
 		add.call(B.Complaint.NO_WORK_NO_FOOD, B.COMPLAINTS[B.Complaint.NO_WORK_NO_FOOD])
-	match B.Ration.FULL if Households.eats_at_home(sim, settler) else sim.ration:
-		B.Ration.SHORT:
-			add.call(B.Complaint.SHORT_RATIONS, B.COMPLAINTS[B.Complaint.SHORT_RATIONS])
-		B.Ration.STARVATION:
-			add.call(B.Complaint.STARVATION_RATIONS, B.COMPLAINTS[B.Complaint.STARVATION_RATIONS])
+	if sim.ration == B.Ration.SHORT and not Households.eats_at_home(sim, settler):
+		add.call(B.Complaint.SHORT_RATIONS, B.COMPLAINTS[B.Complaint.SHORT_RATIONS])
 	if settler.last_meal == Settler.Meal.COLD and settler.since_meal < B.MEAL_REMEMBERED:
 		add.call(B.Complaint.COLD_FOOD, B.COMPLAINTS[B.Complaint.COLD_FOOD])
 	if settler.drank >= B.TASTES_FOUL and settler.since_meal < B.MEAL_REMEMBERED:

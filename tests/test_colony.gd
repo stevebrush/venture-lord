@@ -714,6 +714,36 @@ func test_building_goes_on_with_whoever_is_left() -> void:
 	check(store.done, "half the crew never finished it")
 
 
+## The player can leave people out of a crew once a place is started, and isn't nagged.
+func test_smaller_crews() -> void:
+	var sim := _colony()
+	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0))
+	_staff(sim, fire, 4)
+	var team := sim.workers_at(fire.id)
+	check_eq(_send(sim, fire, team.slice(0, 2)), "", "leaving two cooks")
+	check_eq([sim.workers_at(fire.id).size(), fire.fewer], [2, 2], "cooks, and how many were chosen")
+	check(Crews.people_short(sim, fire) == 0 and not Crews.needs_people(sim, fire), "it still asks for more")
+	check_eq(Crews.suggest_workers(sim, fire).size(), 2, "how many it suggests")
+	var again := Colony.new()
+	again.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(again.building_by_id(fire.id).fewer, 2, "how many were chosen, once saved")
+	_free(sim, [team[0]] as Array[int])
+	check_eq(Crews.people_short(sim, fire), 1, "how many it is short of those chosen")
+	_send(sim, fire, team)
+	check_eq(fire.fewer, 0, "what is remembered once the crew is full")
+	_send(sim, fire, team.slice(0, 1))
+	_send(sim, fire, [] as Array[int])
+	check(fire.fewer == 0 and Crews.people_short(sim, fire) == 4, "sending everyone home left a crew of %d" % fire.fewer)
+	# Those who couldn't be found aren't left out on purpose.
+	for settler in sim.settlers:
+		if settler.site == 0 and not team.has(settler.id):
+			settler.site = 999
+	for id in team.slice(3):
+		sim.settler_by_id(id).site = 999
+	_send(sim, fire, team.slice(0, 3))
+	check_eq(fire.fewer, 0, "what is remembered when there were only three")
+
+
 func test_a_camp_is_quick_to_lay_out() -> void:
 	for count: int in [1, 5]:
 		var sim := _colony()
@@ -1077,10 +1107,13 @@ func test_rations_make_food_last() -> void:
 	var eaten: Array[float] = []
 	var hungry: Array[int] = []
 	var morale: Array[int] = []
-	for ration: B.Ration in [B.Ration.FULL, B.Ration.SHORT, B.Ration.STARVATION]:
+	for cut: bool in [false, true]:
 		var sim := _hungry_colony()
 		var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0), 2000)
-		check_eq(sim.apply_command({"type": "set_rations", "ration": ration}), "", "setting rations")
+		if cut:
+			check(sim.apply_command({"type": "cut_rations", "on": true}).contains("storehouse"), "rations were cut with no storehouse")
+		_finished_storehouse(sim, sim.map.landing - Vector2i(14, 0))
+		check_eq(sim.apply_command({"type": "cut_rations", "on": cut}), "", "setting rations")
 		var lasts := Food.days_of_meals(sim)
 		_run(sim, 45)
 		eaten.append(2000 - fire.cooked / float(B.MEAL))
@@ -1088,10 +1121,10 @@ func test_rations_make_food_last() -> void:
 		morale.append(_average(sim))
 		var guess := 2000.0 / lasts * 45
 		check(absf(guess - eaten.back()) < guess * 0.25, "said they would eat %.0f, and ate %.0f" % [guess, eaten.back()])
-	check(eaten[1] < eaten[0] * 0.9 and eaten[2] < eaten[0] * 0.65, "ate %s" % [eaten])
+	check(eaten[1] < eaten[0] * 0.9, "ate %s" % [eaten])
 	check_eq(hungry[0], 0, "hungry on full rations")
-	check(hungry[1] > 30 and hungry[2] > 80, "hungry on each ration: %s" % [hungry])
-	check(morale[0] > morale[1] + 5 and morale[1] > morale[2] + 8, "morale on each ration: %s" % [morale])
+	check(hungry[1] > 30, "hungry on each ration: %s" % [hungry])
+	check(morale[0] > morale[1] + 5, "morale on each ration: %s" % [morale])
 
 
 func test_idle_people_gather_at_the_storehouses() -> void:
@@ -1269,6 +1302,7 @@ func test_cooks_only_burn_what_is_not_set_aside() -> void:
 	check_eq(Construction.lumber_to_spare(sim), 0, "lumber to spare")
 	check_eq(camp.amount(B.Good.TIMBER), 40, "lumber the cooks left alone")
 	check(Kitchens.lacks_wood(sim, fire), "the kitchen should say it has no wood")
+	check(Construction.is_all_set_aside(sim), "it doesn't know why")
 	_staff(sim, store, 40)
 	_run_until(sim, func() -> bool: return store.delivered == 40, 30)
 	check_eq(store.delivered, 40, "lumber the builders got")

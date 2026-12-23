@@ -32,7 +32,7 @@ var spot := Vector2i(-1, -1)  ## Where a fishing stage fishes.
 var foul := 0  ## How bad the water at a kitchen is: the Balance.Water of each measure, added up.
 var taint := 0  ## The same for the meals that are ready, as a hundred times the average.
 var boggy := false  ## Whether any of it stands on marsh.
-var choosing_seed := false  ## Whether the player is to say how much of a harvest to plant.
+var fewer := 0  ## How many people the player wants here, if not as many as it takes.
 var emptying := false  ## A storehouse that people are to take everything out of.
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
@@ -250,7 +250,7 @@ func to_dict() -> Dictionary:
 		"foul": foul,
 		"taint": taint,
 		"boggy": boggy,
-		"choosing_seed": choosing_seed,
+		"fewer": fewer,
 		"emptying": emptying,
 		"sweet": sweet,
 		"graves": graves,
@@ -284,7 +284,7 @@ func from_dict(data: Dictionary) -> void:
 	foul = int(data["foul"])
 	taint = int(data["taint"])
 	boggy = data["boggy"]
-	choosing_seed = data["choosing_seed"]
+	fewer = int(data["fewer"])
 	emptying = data["emptying"]
 	sweet = data["sweet"]
 	graves = int(data["graves"])

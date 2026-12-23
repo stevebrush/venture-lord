@@ -166,12 +166,46 @@ func test_water_they_complain_before_they_fall_sick() -> void:
 	check(Health.count_sick(sim) < 5, "%d are sick already" % Health.count_sick(sim))
 
 
+## Whatever harms people is remembered apart, so that the game can say what made them sick.
+func test_water_sickness_has_a_cause() -> void:
+	var sim := _hungry_colony()
+	_cooks(sim)
+	_run(sim, 45)
+	var someone := sim.settlers[0]
+	check(someone.taints[Settler.Cause.WATER] > 0, "the shore did nothing to them")
+	check_eq(someone.taints[Settler.Cause.COLD], 0, "harm from the cold, in June")
+	check_eq(Health._worst_taint(someone), Settler.Cause.WATER, "what would make them sick")
+	var total := 0
+	for amount in someone.taints:
+		total += amount
+	check(absi(total - someone.tainted) <= 30, "the causes come to %d, and it is %d in all" % [total, someone.tainted])
+
+	# In January, with sweet water, it is having no roof.
+	for settler in sim.settlers:
+		settler.tainted = 0
+		settler.taints.fill(0)
+	_skip_to(sim, 1)
+	for settler in sim.settlers:
+		Health.update_health(sim, settler)
+	var cold := sim.settlers.filter(func(each: Settler) -> bool: return Health._worst_taint(each) == Settler.Cause.COLD).size()
+	check(cold > 90, "only %d would be sick from the cold" % cold)
+	sim.news.clear()
+	for settler in sim.settlers:
+		settler.sick = 0
+	Health.fall_sick(sim, someone, Settler.Cause.COLD)
+	Health.fall_sick(sim, sim.settlers[1], Settler.Cause.COLD)
+	check_eq(sim.news.filter(func(each: Dictionary) -> bool: return each["kind"] == "sick").size(), 1, "news of two sick from one cause")
+	Health.fall_sick(sim, sim.settlers[2], Settler.Cause.WATER)
+	check_eq(sim.news.filter(func(each: Dictionary) -> bool: return each["kind"] == "sick").size(), 2, "news once there is another cause")
+	check_eq(Widgets.sick_counts(sim), "2 sick from the cold, 1 from foul water", "what it says of them")
+
+
 func test_water_being_sick() -> void:
 	var sim := _colony()
 	var fire := _cooks(sim)
 	_run(sim, 1)
 	var cook := sim.settler_by_id(sim.workers_at(fire.id)[0])
-	Health.fall_sick(sim, cook)
+	Health.fall_sick(sim, cook, Settler.Cause.WATER)
 	cook.sick = 9
 	check(sim.workers_at(fire.id).has(cook.id), "a sick cook was taken off the fire")
 	check_eq(Crews.sick_at(sim, fire), 1, "cooks who are sick")
@@ -194,7 +228,7 @@ func test_water_being_sick() -> void:
 	# given new work, and those with none lie down.
 	Health.get_well(sim, cook)
 	check_eq(cook.site, fire.id, "where they are once they are well")
-	Health.fall_sick(sim, cook)
+	Health.fall_sick(sim, cook, Settler.Cause.WATER)
 	cook.sick = 9
 	Crews.free_people(sim, [cook.id] as Array[int])
 	check(Crews.needs_people(sim, fire), "the fire doesn't ask for another cook")

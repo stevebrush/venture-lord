@@ -100,10 +100,10 @@ func test_households_draw_people_from_bunkhouses() -> void:
 func test_households_fill_the_loft_in_plenty() -> void:
 	var sim := _hungry_colony()
 	var house := _family(sim, 0, 200)
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.SHORT})
+	sim.ration = B.Ration.SHORT
 	_run(sim, 6)
 	check_eq(house.food(), 0, "barrels in the loft on short rations")
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.FULL})
+	sim.ration = B.Ration.FULL
 	sim.buildings[0].stock.erase(B.Good.FOOD)
 	sim.buildings[0].add(B.Good.FOOD, 30)
 	_run(sim, 3)
@@ -136,7 +136,7 @@ func test_households_ignore_short_rations() -> void:
 	var house := _family(sim, B.LOFT, 300)
 	var wife := _women(sim)[0]
 	check(not Households.lives_off_loft(sim, wife), "they live off the loft in plenty")
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.SHORT})
+	sim.ration = B.Ration.SHORT
 	check(Households.lives_off_loft(sim, wife), "they don't live off the loft on short rations")
 	check(not Morale.complaints(sim, wife).has(B.Complaint.SHORT_RATIONS), "they complain of rations they don't live on")
 	house.stock.clear()
@@ -270,7 +270,7 @@ func test_households_eat_where_it_is_close() -> void:
 	check_eq(Households.eating_at(sim, house), 0, "people who eat at home with a cook fire near")
 	worker.clear_task()
 	check(Food.go_to_eat(sim, worker) and worker.to_id == fire.id, "a lumberjack passes by a cook fire")
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.SHORT})
+	sim.ration = B.Ration.SHORT
 	worker.clear_task()
 	check(Food.go_to_eat(sim, worker) and worker.to_id == house.id, "a lumberjack doesn't go home on short rations")
 
@@ -338,6 +338,7 @@ func test_households_are_kept() -> void:
 	sim.apply_command({"type": "no_work_no_food", "on": true})
 	check_eq(Food.ration_for(sim, keeper), sim.ration, "what she is given")
 	var other: Settler = women.filter(func(each: Settler) -> bool: return each != keeper)[0]
+	other.idle_days = B.IDLE_FED
 	check_eq(Food.ration_for(sim, other), B.Ration.STARVATION, "what the idle are given")
 
 	house.opened = 0

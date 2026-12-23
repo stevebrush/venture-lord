@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
@@ -96,10 +97,13 @@ func test_warnings_have_words() -> void:
 	var sim := _colony()
 	var titles := {}
 	for kind: int in Warnings.Kind.values():
-		var said := Advice.warning(sim, {"kind": kind, "day": 3, "had_store": 0, "kept_bad": 1})
+		var said := Advice.warning(sim, {"kind": kind, "day": 3, "had_store": 0, "kept_bad": 1, "sick_of": Settler.Cause.COLD})
 		titles[said["title"]] = true
 		check(said["who"] in [Widgets.SOLDIER, Widgets.SAILOR] and said["say"].length() > 60, "%s: %s" % [Warnings.Kind.keys()[kind], said])
 	check_eq(titles.size(), Warnings.Kind.size(), "different titles")
+	for cause: int in Settler.Cause.values():
+		var words: String = Advice.warning(sim, {"kind": Warnings.Kind.SICK, "day": 3, "sick_of": cause})["say"]
+		check(words.contains(Advice.SICKNESS[cause]), "of cause %d he says '%s'" % [cause, words])
 	var bare: String = Advice.warning(sim, {"kind": Warnings.Kind.ROT, "day": 3, "had_store": 0, "kept_bad": 1})["say"]
 	var stored: String = Advice.warning(sim, {"kind": Warnings.Kind.ROT, "day": 3, "had_store": 1, "kept_bad": 0})["say"]
 	check(bare.contains("put up a storehouse") and bare.contains("Food page"), "with no storehouse he says '%s'" % bare)

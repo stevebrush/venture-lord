@@ -2,7 +2,7 @@ extends "res://scripts/view/float_window.gd"
 ## The governor's desk: the orders from London, the rules the colony lives by,
 ## and what the advisers think.
 
-signal rations_set(ration: B.Ration)
+signal rations_cut(on: bool)
 signal bad_food_ruled(keep: bool)  ## Whether to keep what has gone bad.
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
@@ -28,17 +28,16 @@ const WIDTH := 460.0
 const HEIGHT := 372.0
 const FIRST_LETTER := "To the governor, from the Council in London. The ships have set you down with what men and provisions could be got, and will sail for home once you are settled and they have their lading. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and as our instructions direct, see to these things:"
 const LATER_LETTER := "To the governor, from the Council in London. We have sent you more men and what provisions could be got. Before our next ship comes, see to these things:"
-const RATIONS := {
-	B.Ration.FULL: ["Full", "Everyone eats as much as they need."],
-	B.Ration.SHORT: ["Short", "Food lasts longer. People grumble, and slowly grow hungry."],
-	B.Ration.STARVATION: ["Starvation", "Food lasts longest. People lose heart, and in the end die of it."],
+const RATIONS := {  ## Whether they are cut.
+	false: ["Full", "Everyone eats as much as they need."],
+	true: ["Short", "Food lasts a quarter longer. People grumble, and slowly grow hungry."],
 }
 const SABBATH := {
-	true: ["Keep it", "Nobody works on Sundays but the cooks, and the fishers and hunters out at their posts. Everyone else goes to the chapel, and works the harder for it in the week after."],
-	false: ["Work", "A seventh more work gets done. With a chapel standing, people grumble on Sundays."],
+	true: ["Keep it", "Nobody works on Sundays but the cooks, and the fishers and hunters out at their posts. Everyone works faster in the week after, which nearly makes up for it. Fewer steal or run off."],
+	false: ["Work", "People work on Sundays too, at their usual pace all week. With a chapel standing, they grumble at it."],
 }
 const IDLE := {
-	true: ["Starve them", "Those with no work, or who won't do it, get starvation rations. Food goes further, and they hate it."],
+	true: ["Starve them", "Whoever won't work, or has had no work for a week, gets half of what they need, and hates it. Not the sick, women keeping house, or the chaplain at his chapel."],
 	false: ["Feed all", "Everyone eats alike, working or not."],
 }
 const BAD_FOOD := {
@@ -46,7 +45,8 @@ const BAD_FOOD := {
 	false: ["Throw it out", "It is gone by the end of the day, before it can turn the rest."],
 }
 
-var rations: Dictionary[int, Button] = {}
+var rations: Dictionary[bool, Button] = {}
+var _rations_note: Label
 var bad_food: Dictionary[bool, Button] = {}
 var sabbath: Dictionary[bool, Button] = {}
 var _sabbath_note: Label
@@ -112,8 +112,11 @@ func refresh(sim: Colony) -> void:
 		Tab.STANDING:
 			_show_standing(sim)
 		Tab.FOOD:
-			for ration in rations:
-				rations[ration].set_pressed_no_signal(ration == sim.ration)
+			var can_cut := Food.can_cut_rations(sim)
+			for cut in rations:
+				rations[cut].set_pressed_no_signal(cut == (sim.ration == B.Ration.SHORT))
+			rations[true].disabled = not can_cut
+			_rations_note.visible = not can_cut
 			_meals.text = _meals_text(sim)
 			for keep in bad_food:
 				bad_food[keep].set_pressed_no_signal(keep == sim.keeps_bad_food)
@@ -238,8 +241,11 @@ func _show_standing(sim: Colony) -> void:
 
 func _write_food(page: VBoxContainer) -> void:
 	page.add_child(Widgets.section("Rations"))
-	for ration: int in RATIONS:
-		rations[ration] = _add_rule(page, RATIONS[ration], func() -> void: rations_set.emit(ration as B.Ration))
+	_rations_note = _line("They can be cut once there is a storehouse to give them out from.")
+	Widgets.tint(_rations_note, Widgets.INK_FADED)
+	page.add_child(_rations_note)
+	for cut: bool in RATIONS:
+		rations[cut] = _add_rule(page, RATIONS[cut], func() -> void: rations_cut.emit(cut))
 	_meals = _line("")
 	Widgets.tint(_meals, Widgets.INK_FADED)
 	page.add_child(_meals)

@@ -43,6 +43,11 @@ static func chaplain(sim: Colony) -> Settler:
 	return null
 
 
+## Whether someone is the chaplain, serving the chapel. That is work of his own.
+static func serves(sim: Colony, settler: Settler) -> bool:
+	return settler.skill == B.Skill.CHAPLAIN and settler.is_idle() and not chapels(sim).is_empty()
+
+
 ## Whether the chaplain is free to serve the chapel: there is one, and he has no other
 ## work, isn't sick and isn't away.
 static func is_served(sim: Colony) -> bool:

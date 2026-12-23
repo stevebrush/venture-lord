@@ -150,7 +150,8 @@ const EAT_AFTER := 10 * TICKS_PER_DAY
 const THINKS_OF_FOOD := 20  ## Ticks between looking for a meal, once they want one.
 
 ## What a ration gives back, as a percentage of what someone has used up. On full
-## rations they can eat more than that, to catch up.
+## rations they can eat more than that, to catch up. STARVATION is only for those who
+## don't work, once the governor has ruled so.
 enum Ration { FULL, SHORT, STARVATION }
 const RATIONS := {Ration.FULL: 150, Ration.SHORT: 80, Ration.STARVATION: 50}
 
@@ -164,12 +165,12 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## everything they complain about can be put right. It moves towards what the
 ## complaints leave by a few points a day.
 enum Complaint {
-	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
+	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
 	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
-	Complaint.STARVATION_RATIONS: -25, Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
+	Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
@@ -266,6 +267,7 @@ const BANDIT_TICKS := TICKS_PER_DAY / 2  ## Dressed as a bandit, after taking a 
 const STOCKS_TICKS := TICKS_PER_DAY / 2  ## That a thief who was caught is held at the watch house, for all to see.
 const WRECK_DAYS := 5  ## That the broken barrel lies where a thief ate.
 const HIDEOUT := 7.0  ## Tiles from the store, where they eat it.
+const IDLE_FED := 7  ## Days without work before "he who does not work" goes for someone.
 const WATCH_REACH := 18.0  ## Tiles from a watch house to the stores it guards.
 const PATROL_STINT := TICKS_PER_DAY / 4  ## Standing by a store on the rounds.
 
@@ -579,7 +581,7 @@ const FROST_REMINDER := Vector2i(10, 18)
 const FROST := Vector2i(11, 1)  ## Kills whatever is still standing.
 const SEED_PER_FIELD := 1  ## Barrels of corn to sow a field.
 const SOW_TICKS := 6 * TICKS_PER_DAY  ## For one person to sow it.
-const SEED_CHOICE_DAYS := 30  ## How long a field waits to be told, if it could be sown.
+const SEED_KEPT := 2  ## Barrels of each harvest: to sow the field again, and another.
 const GROW_DAYS := 100
 const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer, on soil of 100.
 const PICK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.

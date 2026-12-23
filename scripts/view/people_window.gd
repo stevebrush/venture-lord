@@ -13,7 +13,6 @@ const Building := preload("res://scripts/sim/building.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -157,7 +156,7 @@ func show_jobs() -> void:
 ## Everywhere that has people or wants some, those with something wrong first.
 static func places_with_work(sim: Colony) -> Array[Building]:
 	var found := sim.buildings.filter(func(each: Building) -> bool:
-		return Crews.needs_people(sim, each) or each.choosing_seed or not sim.workers_at(each.id).is_empty()
+		return Crews.needs_people(sim, each) or not sim.workers_at(each.id).is_empty()
 	)
 	var wanting := found.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each))
 	for place: Building in found:
@@ -174,9 +173,9 @@ func _is_grouped() -> bool:
 func _passes(settler: Settler) -> bool:
 	match _filter:
 		Filter.IDLE:
-			return settler.is_idle() and not Households.keeps_house(_sim, settler)
+			return settler.is_idle() and not Crews.has_own_work(_sim, settler)
 		Filter.WORKING:
-			return settler.site != 0 or Households.keeps_house(_sim, settler)
+			return settler.site != 0 or Crews.has_own_work(_sim, settler)
 		Filter.HUNGRY:
 			return settler.hunger_state() != Settler.Hunger.FED
 		Filter.SICK:
@@ -317,9 +316,13 @@ func _fill_rows() -> void:
 		_chosen_line.text = "Whatever needs something comes first. Click one to go there."
 	elif _is_grouped():
 		_chosen_line.text = "Complaints come first, the worst for morale at the top. Click one to see who says it."
+	elif _filter == Filter.SICK and Health.count_sick(_sim) > 0:
+		_chosen_line.text = Widgets.sentence(Widgets.sick_counts(_sim)) + "."
 	_mood.text = ""
 	if who != null:
 		_chosen_line.text = "%s: %s" % [who.name, Widgets.person_doing(_sim, who)]
+		if who.sick > 0 and who.site != 0:
+			_chosen_line.text += ", and %s" % Widgets.sick_from(who)
 		var says: Array[String] = []
 		for line in Widgets.thoughts(_sim, who):
 			if line == Widgets.COMPLAINTS[B.Complaint.GRIEF]:
@@ -335,7 +338,7 @@ func _fill_rows() -> void:
 		parts["button"].set_pressed_no_signal(id == chosen)
 		parts[Order.NAME].text = settler.name
 		parts[Order.TRADE].text = Widgets.SKILLS[settler.skill].capitalize()
-		parts[Order.DOING].text = Widgets.sentence(Widgets.person_doing(_sim, settler))
+		parts[Order.DOING].text = Widgets.sentence(Widgets.sick_from(settler) if _filter == Filter.SICK else Widgets.person_doing(_sim, settler))
 		var full := 1.0 - settler.hunger / float(B.DEAD_AT)
 		Widgets.fill_bar(parts[Order.FOOD], full, settler.hunger_state())
 		Widgets.fill_bar(parts[Order.MORALE], settler.morale / 100.0, (

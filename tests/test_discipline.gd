@@ -4,6 +4,8 @@ extends "res://tests/test_colony.gd"
 
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -144,6 +146,30 @@ func test_discipline_desertion() -> void:
 	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "deserted"), "no word of it")
 
 
+## It takes a week without work, and never touches the chaplain at his chapel.
+func test_discipline_the_rule_is_fair() -> void:
+	var sim := _colony()
+	_watch(sim, sim.map.landing - Vector2i(6, 0))
+	sim.apply_command({"type": "no_work_no_food", "on": true})
+	var chapel := _place(sim, sim.map.landing - Vector2i(14, 0), Defs.CHAPEL)
+	sim.apply_command({"type": "dev_finish", "id": chapel.id})
+	var priest := Worship.chaplain(sim)
+	var man: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.is_idle() and each != priest)[0]
+	check(Worship.serves(sim, priest) and not sim.workers_at(0).has(priest.id), "the chaplain at his chapel counts as idle")
+	check(not Crews.able_to_carry(sim).has(priest.id), "he'd be sent to carry barrels")
+	check_eq(Widgets.person_doing(sim, priest), "serving the chapel", "what he is doing")
+	sim.apply_command({"type": "dev_needs", "on": true})
+	_run(sim, B.IDLE_FED - 2)
+	check(not Discipline.goes_without(sim, man), "someone goes without after %d days" % man.idle_days)
+	_run(sim, 3)
+	check(Discipline.goes_without(sim, man), "nobody goes without after %d days" % man.idle_days)
+	check(not Discipline.goes_without(sim, priest), "the chaplain goes without")
+	man.site = chapel.id
+	_run(sim, 1)
+	man.site = 0
+	check(not Discipline.goes_without(sim, man), "it is held against someone who has worked since")
+
+
 func test_discipline_no_work_no_food() -> void:
 	var sim := _colony()
 	check(sim.apply_command({"type": "no_work_no_food", "on": true}) != "", "the rule with no watch house")
@@ -151,6 +177,8 @@ func test_discipline_no_work_no_food() -> void:
 	check_eq(sim.apply_command({"type": "no_work_no_food", "on": true}), "", "the rule with one")
 	var idle: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.is_idle())[0]
 	var working := sim.settler_by_id(sim.workers_at(sim.buildings.back().id)[0])
+	check_eq(Food.ration_for(sim, idle), sim.ration, "what those who have only just run out of work get")
+	idle.idle_days = B.IDLE_FED
 	check_eq(Food.ration_for(sim, idle), B.Ration.STARVATION, "what the idle get")
 	check_eq(Food.ration_for(sim, working), sim.ration, "what those at work get")
 	idle.demeanor = B.Demeanor.STEADY

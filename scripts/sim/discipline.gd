@@ -11,6 +11,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -65,6 +66,7 @@ static func _store_to_rob(sim: Colony, settler: Settler) -> Building:
 
 ## Once a day for each person: whether they set out to steal, or run off.
 static func update(sim: Colony, settler: Settler) -> void:
+	settler.idle_days = settler.idle_days + 1 if settler.is_idle() and not Crews.has_own_work(sim, settler) else 0
 	settler.low_days = settler.low_days + 1 if settler.morale < B.DESERTS_BELOW else 0
 	if _may_desert(sim, settler):
 		return
@@ -236,6 +238,15 @@ static func desert(sim: Colony, settler: Settler) -> void:
 
 static func has_watch(sim: Colony) -> bool:
 	return sim.buildings.any(func(house: Building) -> bool: return house.kind == Defs.WATCH_HOUSE and house.done)
+
+
+## Whether someone is on starvation rations under that rule: they won't work, or have had
+## nothing to do for so long that it can't be put down to the governor, who has a while
+## to find other work for people whose building is finished or whose fish are gone.
+static func goes_without(sim: Colony, settler: Settler) -> bool:
+	if not sim.no_work_no_food or settler.site < 0 or settler.sick > 0:
+		return false
+	return settler.refuses or (settler.is_idle() and settler.idle_days >= B.IDLE_FED and not Crews.has_own_work(sim, settler))
 
 
 ## John Smith's rule, which needs a watch to see it kept.

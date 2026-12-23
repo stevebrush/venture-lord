@@ -8,7 +8,7 @@ signal building_chosen(kind: String)
 signal building_turned
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
-signal rations_set(ration: B.Ration)
+signal rations_cut(on: bool)
 signal bad_food_ruled(keep: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
@@ -131,7 +131,7 @@ func _ready() -> void:
 	stores.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
 	root.add_child(stores)
 	desk = DeskWindow.new()
-	desk.rations_set.connect(func(ration: B.Ration) -> void: rations_set.emit(ration))
+	desk.rations_cut.connect(func(on: bool) -> void: rations_cut.emit(on))
 	desk.bad_food_ruled.connect(func(keep: bool) -> void: bad_food_ruled.emit(keep))
 	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
 	desk.idle_ruled.connect(func(on: bool) -> void: idle_ruled.emit(on))
@@ -270,7 +270,7 @@ func _show_news(sim: Colony) -> void:
 		if item["kind"] == "death":
 			died.get_or_add(item["of"], []).append(item["name"])
 		elif item["kind"] == "sick":
-			lines.append("%s has fallen sick. The sick get little done." % item["name"])
+			lines.append("%s has fallen sick from %s. The sick get little done." % [item["name"], Widgets.CAUSES[item["of"]]])
 			bad = true
 		elif item["kind"] == "boat":
 			lines.append("The shallop is put together, and lies by the landing place. It can go along the shore, or up a river.")
@@ -394,7 +394,7 @@ func _field_news(item: Dictionary) -> String:
 		"ripe":
 			return "The %s is ripe, with %s to pick." % [field, Widgets.barrels(item["corn"])]
 		"harvest":
-			return "The harvest is in: %s from the %s. Click the field to say how much seed to keep." % [
+			return "The harvest is in: %s from the %s, with seed kept to plant it again, and another field." % [
 				Widgets.barrels(item["corn"]), field
 			]
 	if item["corn"] == 0:
@@ -547,7 +547,7 @@ func _make_bottom_bar(root: Control) -> void:
 	_mood_bar = Widgets.bar()
 	_mood_bar.custom_minimum_size.x = 110
 	_mood_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_mood_bar.tooltip_text = "How happy people are, all together"
+	_mood_bar.tooltip_text = "How happy people are, all together. In high spirits, they work up to %d%% faster and fall sick less" % B.SPIRITS_MOST
 	left.add_child(_mood_bar)
 	_hint = Widgets.label()
 	_under_mouse = Widgets.label()

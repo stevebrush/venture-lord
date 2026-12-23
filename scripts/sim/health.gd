@@ -29,17 +29,18 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 
 
 ## One day of getting sick, or over it. Bad water does it, after a while, and so do winter
-## nights without a roof and sleeping beside someone who has it. Being hungry, low in spirits or without a home
-## makes it likelier and deadlier, and good spirits and a house that is kept keep it off.
+## nights without a roof and sleeping beside someone who has it. Being hungry, low in
+## spirits or without a home makes it likelier and deadlier, and good spirits and a house
+## that is kept keep it off.
 static func update_health(sim: Colony, settler: Settler) -> void:
-	settler.tainted = settler.tainted * B.TAINT_LASTS / 100
+	_fade(settler, B.TAINT_LASTS)
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home():
-		settler.tainted += B.MARSH_AIR
+		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)
 	if home == null and settler.site >= 0:
-		settler.tainted += cold(sim)
+		taint(settler, Settler.Cause.COLD, cold(sim))
 	if settler.site >= 0 and not Burial.tends_graves(sim, settler):
-		settler.tainted += B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH))
+		taint(settler, Settler.Cause.BODIES, B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH)))
 	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
 	if settler.sick > 0:
 		settler.sick -= 1
@@ -64,7 +65,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		catching = catching * B.SICK_HUNGRY / 100 if is_hungry else catching
 		catching = catching * in_spirits(settler) / 100 * kept / 100
 		if sim.rng.randi_range(1, 100000) <= catching:
-			fall_sick(sim, settler)
+			fall_sick(sim, settler, Settler.Cause.CAUGHT)
 			if sick_beside == 1:  # Once for each time it starts to go round.
 				sim.tell({"kind": "going_round", "name": settler.name, "home": sim.building_by_id(settler.home).title()})
 			return
@@ -75,7 +76,47 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	odds = odds * B.SICK_HUNGRY / 100 if is_hungry else odds
 	odds = odds * in_spirits(settler) / 100 * kept / 100
 	if sim.rng.randi_range(1, 100000) <= odds:
-		fall_sick(sim, settler)
+		fall_sick(sim, settler, _worst_taint(settler))
+
+
+## Something bad for someone, which may make them sick in time.
+static func taint(settler: Settler, cause: Settler.Cause, amount: int) -> void:
+	settler.tainted += amount
+	settler.taints[cause] += amount
+
+
+## `kept` is the percentage of it that stays.
+static func _fade(settler: Settler, kept: int) -> void:
+	settler.tainted = settler.tainted * kept / 100
+	for i in settler.taints.size():
+		settler.taints[i] = settler.taints[i] * kept / 100
+
+
+static func _worst_taint(settler: Settler) -> Settler.Cause:
+	return settler.taints.find(settler.taints.max()) as Settler.Cause
+
+
+## How many of the sick each Cause has, the commonest first.
+static func causes(sim: Colony) -> Dictionary[Settler.Cause, int]:
+	var counts: Dictionary[Settler.Cause, int] = {}
+	for settler in sim.settlers:
+		if settler.sick > 0:
+			counts[settler.sick_of] = counts.get(settler.sick_of, 0) + 1
+	var order := counts.keys()
+	order.sort_custom(func(a: Settler.Cause, b: Settler.Cause) -> bool: return counts[a] > counts[b] or counts[a] == counts[b] and a < b)
+	var sorted: Dictionary[Settler.Cause, int] = {}
+	for cause: Settler.Cause in order:
+		sorted[cause] = counts[cause]
+	return sorted
+
+
+## What to put right first: what made most of the sick so. Those who caught it caught it
+## from someone, so that only counts if it is all there is.
+static func main_cause(sim: Colony) -> Settler.Cause:
+	for cause in causes(sim):
+		if cause != Settler.Cause.CAUGHT:
+			return cause
+	return Settler.Cause.CAUGHT
 
 
 ## What a night out in the open does to someone at this time of year.
@@ -98,10 +139,12 @@ static func sick_at_home(sim: Colony, settler: Settler) -> int:
 	return count
 
 
-## Those with work stay at it, and get little done. Everyone else lies down.
-static func fall_sick(sim: Colony, settler: Settler) -> void:
-	if count_sick(sim) == 0:
-		sim.tell({"kind": "sick", "name": settler.name})
+## Those with work stay at it, and get little done. Everyone else lies down. It is news
+## when nobody else has it from the same cause.
+static func fall_sick(sim: Colony, settler: Settler, cause: Settler.Cause) -> void:
+	if cause != Settler.Cause.CAUGHT and not causes(sim).has(cause):
+		sim.tell({"kind": "sick", "name": settler.name, "of": cause})
+	settler.sick_of = cause
 	if settler.site == 0 or settler.task in [Settler.Task.STEAL, Settler.Task.STOCKS, Settler.Task.DESERT]:
 		Tasks.give_up(sim, settler)
 	settler.sick = sim.rng.randi_range(B.SICK_DAYS.x, B.SICK_DAYS.y)
@@ -110,7 +153,7 @@ static func fall_sick(sim: Colony, settler: Settler) -> void:
 
 static func get_well(sim: Colony, settler: Settler) -> void:
 	settler.sick = 0
-	settler.tainted = settler.tainted * B.TAINT_AFTER / 100
+	_fade(settler, B.TAINT_AFTER)
 	if settler.site == 0:
 		settler.clear_task()
 	sim.revision += 1
