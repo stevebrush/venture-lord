@@ -489,10 +489,30 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		_main._show_mouse(_on_screen(spot + Vector2i(1, 1)))
 		check_eq(_main._map.cursor.color, expected, "outline under the mouse at %s" % spot)
 		check(_main._map._ghost.visible, "nothing shows how it would look")
+		# It is only marked out until the player says so, and nothing is spent.
+		var before := [sim.buildings.size(), sim.idle_count(), Construction.lumber_to_spare(sim)]
 		_main._place(Defs.STOREHOUSE, spot)
 		await _frames(2)
-		check(not _main._map._ghost.visible, "it is still following the mouse")
+		check(_main._map._pegs.visible and _main._map._ghost.visible, "the site isn't marked out")
+		check_eq(_main._map.selection.color, expected, "the outline of what is marked out")
 		check_eq(_main._hud.window._drawback.visible, spot == damp, "the warning about marsh")
+		check_eq([sim.buildings.size(), sim.idle_count(), Construction.lumber_to_spare(sim)], before, "buildings, idle and lumber with a site marked out")
+		await _click(_button("Move it"))
+		check(_main._tool == Hud.Tool.BUILD and _main._kind == Defs.STOREHOUSE and not _main._map._pegs.visible, "it can't be put somewhere else")
+		_main._place(Defs.STOREHOUSE, spot)
+		await _frames(2)
+		await _key(KEY_ESCAPE)
+		check(_main._plan == null and not _main._hud.window.visible and not _main._map._pegs.visible, "it is still marked out")
+		_main._place(Defs.STOREHOUSE, spot)
+		await _frames(2)
+		var team := _main._hud.window.crew.duplicate()
+		await _click(_button("Choose workers"))
+		await _click(_row(0))
+		await _click(_button("Use %d people" % (team.size() - 1)))
+		check_eq(_main._hud.window.crew.size(), team.size() - 1, "people chosen for it")
+		await _click(_button("Build here"))
+		check_eq(sim.workers_at(sim.buildings.back().id).size(), team.size() - 1, "people who started it")
+		check(not _main._map._pegs.visible and not _main._map._ghost.visible, "the pegs are still there")
 		await _click(_button("Abandon this site"))
 	_main.queue_free()
 	await _frames(2)
@@ -553,6 +573,7 @@ func test_wells_and_the_sick() -> void:
 		check_eq(_main._color_for(Construction.plan_building(sim, Defs.WELL, spot)), expected, "outline while placing")
 		_main._place(Defs.WELL, spot)
 		await _frames(2)
+		await _click(_button("Build here"))
 		check_eq(hud.window._drawback.visible, spot == ordinary, "the warning about July")
 		if spot == ordinary:
 			await _click(_button("Abandon this site"))
@@ -924,6 +945,7 @@ func test_fishing_spots() -> void:
 	await _click(_on_screen(dock_at + Vector2i(1, 1)))
 	await _frames(2)
 	check(not _main._map.signs.has(fish_sign), "the signs are still up")
+	await _click(_button("Build here"))
 	var dock: Building = sim.buildings.back()
 	check_eq(dock.kind, Defs.FISHING_STAGE, "what was started beside the fish")
 	_main.open_building(dock.id)
@@ -1163,6 +1185,9 @@ func test_moving_barrels_from_the_landing_place() -> void:
 ## Starts a building on the first good spot near the landing place.
 func _place_at(kind: String) -> void:
 	_main._place(kind, _spot_for(kind))
+	await _frames(2)
+	if _main._plan != null:
+		await _click(_button("Build here"))
 	check_eq(_main.sim.buildings.back().kind, kind, "what was started")
 	await _frames(2)
 
@@ -1888,6 +1913,9 @@ func _build(kind: String) -> Vector2i:
 	await _pick(kind)
 	var spot := _free_spot(kind)
 	await _click(_on_screen(spot + Vector2i(1, 1)))
+	await _frames(2)
+	if _main._plan != null:
+		await _click(_button("Build here"))
 	check_eq(_main.sim.buildings.back().kind, kind, "what was started")
 	return spot
 

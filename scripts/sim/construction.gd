@@ -134,7 +134,10 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "There is only salt water under the beach."
 	if WorldMap.distance(sim.map.town, rect.get_center()) < B.TOWN_KEEPS:
 		return "This is your neighbors' land."
-	if not sim.map.is_level(rect):
+	if kind == Defs.FIELD:
+		if not sim.map.is_gentle(rect, B.FIELD_SLOPE):
+			return "It's too steep here for corn."
+	elif not sim.map.is_level(rect):
 		return "The ground isn't level."
 	var trees := Woodcutting.trees_for(sim, null, rect).size()
 	if trees > 0 and kind != Defs.OUTPOST and not (kind == Defs.FIELD and Gifts.knows(sim, Gifts.Gift.GIRDLING)):
@@ -236,10 +239,11 @@ static func place_building(
 	if kind == Defs.LUMBER_CAMP:
 		for spot in trees:
 			sim.map.marked[spot] = building.id
+	sim.map.clear_stumps(building.rect())
 	if building.is_field():  # Any trees are girdled, and die where they stand.
 		for spot in WorldMap.cells_in(building.rect()):
 			if sim.map.trees.has(spot):
-				sim.map.fell_tree(spot)
+				sim.map.girdled[spot] = true
 	if kind == Defs.OUTPOST:
 		Outposts.found(sim, building)
 	_use_timber_on_site(sim, building)

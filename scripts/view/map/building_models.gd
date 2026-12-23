@@ -122,6 +122,36 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 	return mesh
 
 
+## A field on ground that isn't level. `lift` says how much higher than its middle the land
+## is at a point.
+func field_on(lift: Callable, dug: int) -> ArrayMesh:
+	var size := Vector2(Defs.DEFS[Defs.FIELD]["size"])
+	var mesh := ArrayMesh.new()
+	var maker := Maker.new()
+	for x in int(size.x):
+		for z in int(size.y):
+			_fan(maker, Vector2(x, z) - size / 2.0, 0.012, Color.WHITE, Vector2(x, z) / size, Vector2.ONE / size)
+	_raise_by(maker, lift)
+	maker.finish(mesh, bare)
+	_field(maker, dug)
+	_raise_by(maker, lift)
+	maker.finish(mesh, wood)
+	return mesh
+
+
+static func _raise_by(maker: Maker, lift: Callable) -> void:
+	for i in maker.points.size():
+		maker.points[i].y += lift.call(maker.points[i].x, maker.points[i].z)
+
+
+## A square of ground in four triangles, so that it can bend whichever way the land does.
+static func _fan(maker: Maker, from: Vector2, high: float, color: Color, uv: Vector2, uv_size: Vector2) -> void:
+	var round_it := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	for i in 4:
+		for part: Vector2 in [Vector2(0.5, 0.5), round_it[i], round_it[(i + 1) % 4]]:
+			maker.corner(Vector3(from.x + part.x, high, from.y + part.y), Vector3.UP, color, uv + part * uv_size)
+
+
 ## Things lying in a heap: logs, barrels or baskets.
 func pile(is_timber: bool, is_basket: bool, count: int) -> ArrayMesh:
 	var maker := Maker.new()
@@ -584,10 +614,7 @@ func _field(maker: Maker, dug: int) -> void:
 			break
 		var x := i % SIDE - 1.5
 		var z := i / SIDE - 1.5
-		maker.quad(
-			[Vector3(x - 0.5, 0.02, z - 0.5), Vector3(x + 0.5, 0.02, z - 0.5), Vector3(x + 0.5, 0.02, z + 0.5), Vector3(x - 0.5, 0.02, z + 0.5)],
-			Vector3.UP, EARTH, [Vector2(x, z), Vector2(x + 1, z), Vector2(x + 1, z + 1), Vector2(x, z + 1)]
-		)
+		_fan(maker, Vector2(x - 0.5, z - 0.5), 0.02, EARTH, Vector2(x, z), Vector2.ONE)
 		for hill in HILLS:
 			maker.tube([[0.0, 0.19, 0.19], [0.055, 0.12, 0.12], [0.075, 0.02, 0.02]], 7, MOUND * (0.9 + (i * 5 + int(hill.x * 4)) % 4 * 0.06), Basis(), Vector3(x + hill.x, 0.01, z + hill.y))
 	if dug < SIDE * SIDE:
@@ -839,6 +866,28 @@ func _stakes(maker: Maker, size: Vector2) -> void:
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			maker.box(Vector3(x * (size.x / 2.0 - 0.1), 0.13, z * (size.y / 2.0 - 0.1)), Vector3(0.05, 0.26, 0.05), CUT_WOOD)
+
+
+## The pegs that mark out where a building will go, with a line round them. `lift` is as
+## for field_on().
+func pegs(size: Vector2, lift: Callable) -> ArrayMesh:
+	const ROPE := Color(0.55, 0.47, 0.33)
+	var maker := Maker.new()
+	_stakes(maker, size)
+	var half := size / 2.0 - Vector2(0.1, 0.1)
+	var corners := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]
+	_raise_by(maker, lift)
+	for i in 4:
+		var from: Vector2 = corners[i]
+		var to: Vector2 = corners[(i + 1) % 4]
+		var parts := maxi(1, roundi(from.distance_to(to)))
+		for part in parts:
+			var a := from.lerp(to, float(part) / parts)
+			var b := from.lerp(to, float(part + 1) / parts)
+			beam(maker, Vector3(a.x, 0.2 + lift.call(a.x, a.y), a.y), Vector3(b.x, 0.2 + lift.call(b.x, b.y), b.y), 0.022, ROPE)
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, wood)
+	return mesh
 
 
 ## Trodden earth under a building.

@@ -8,6 +8,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const CHUNK := 16  ## Cells along the side of each square.
 const VARIANTS := 3
+const BARE := WorldMap.TREE_KINDS + 1  ## Those that were girdled, after all the kinds of tree.
 const TUFTS := 5  ## For each cell of open grass, at most.
 const CLAIMED := 0.8  ## The same while a new camp is being placed, when there are no others to tell them from.
 const TAKEN := 0.35  ## How strongly trees that another camp has are marked.
@@ -23,6 +24,7 @@ var _tuft_chunks: Dictionary[Vector2i, Array] = {}
 var _places: Dictionary[Vector2i, Array] = {}  ## Where a tree is: its MultiMesh, and which in it.
 var _shown: Dictionary[Vector2i, int] = {}  ## The trees drawn now.
 var _stumps: Dictionary[Vector2i, bool] = {}
+var _girdled: Dictionary[Vector2i, bool] = {}
 var _built_on: Dictionary[Vector2i, bool] = {}
 var marked: Dictionary[Vector2i, float] = {}  ## How strongly, from 0 to 1.
 
@@ -31,7 +33,7 @@ func setup(land: LandView) -> void:
 	_land = land
 	_leaves = _material(TreeModels.leaf_picture(false))
 	var needles := _material(TreeModels.leaf_picture(true))
-	for kind in WorldMap.TREE_KINDS + 1:
+	for kind in BARE + 1:
 		var variants := []
 		for i in VARIANTS:
 			var dice := RandomNumberGenerator.new()
@@ -41,6 +43,8 @@ func setup(land: LandView) -> void:
 					variants.append(TreeModels.broadleaf(dice, _leaves, 1.0, Color(0.255, 0.345, 0.115)))
 				1:
 					variants.append(TreeModels.pine(dice, needles))
+				BARE:
+					variants.append(TreeModels.bare(dice, _leaves))
 				2:
 					variants.append(TreeModels.broadleaf(dice, _leaves, 0.88, Color(0.355, 0.405, 0.145)))
 				_:
@@ -69,8 +73,10 @@ func refresh(built_on: Dictionary[Vector2i, bool]) -> void:
 	var stale: Dictionary[Vector2i, bool] = {}
 	_find_changes(map.trees, _shown, stale)
 	_find_changes(map.stumps, _stumps, stale)
+	_find_changes(map.girdled, _girdled, stale)
 	_shown = map.trees.duplicate()
 	_stumps = map.stumps.duplicate()
+	_girdled = map.girdled.duplicate()
 	for chunk in stale:
 		_draw_chunk(chunk)
 	stale.clear()
@@ -125,7 +131,7 @@ func _draw_chunk(chunk: Vector2i) -> void:
 		if _stumps.has(cell):
 			stumps.append(Transform3D(Basis(Vector3.UP, absi(hash(cell)) % 628 * 0.01), _land.place(Vector2(cell))))
 		if _shown.has(cell):
-			var which := Vector2i(_shown[cell], absi(hash(cell)) % VARIANTS)
+			var which := Vector2i(BARE if _girdled.has(cell) else _shown[cell], absi(hash(cell)) % VARIANTS)
 			if not cells.has(which):
 				cells[which] = []
 			cells[which].append(cell)

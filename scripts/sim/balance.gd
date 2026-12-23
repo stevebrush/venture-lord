@@ -101,6 +101,7 @@ const COST_MARSH := 1.5
 const COST_FORD := 3.0
 const COST_TREE := 1.0  ## Added to the ground's own cost.
 const COST_SLOPE := 0.5  ## The same, for each step from the bottom of a slope to the top.
+const FIELD_SLOPE := 1  ## Steps in one cell that corn can still be planted on.
 const STEEP := 3  ## Steps in one cell that nobody can climb.
 
 ## Skilled people do their own kind of work this many times as fast: carpenters

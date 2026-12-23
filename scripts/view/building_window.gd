@@ -8,6 +8,9 @@ signal marking_started
 signal trees_reset
 signal marking_done
 signal workers_opened
+## For a building that is only marked out: go ahead, or put it somewhere else.
+signal plan_agreed
+signal plan_moved
 ## The list of people has closed. `chosen` is false if they backed out.
 signal workers_finished(workers: Array[int], chosen: bool)
 ## Something for the sim to do. See Colony.apply_command().
@@ -49,6 +52,8 @@ const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
 
 var _sim: Colony
 var _building: Building
+var crew: Array[int] = []  ## Who would build it, while it is only marked out.
+var problem := ""  ## Why it can't be started yet.
 
 var _overview: VBoxContainer
 var _status: Label
@@ -69,6 +74,9 @@ var _question: VBoxContainer  ## Whether to take it down, in place of the button
 var _question_text: Label
 var _asking := false
 var _roster: Roster
+var _planning: HBoxContainer
+var _build: Button
+var _problem: Label
 
 
 func _init() -> void:
@@ -91,6 +99,20 @@ func show_building(sim: Colony, building: Building) -> void:
 	_building = building
 	_asking = false
 	show_overview()
+
+
+## Opens on a building that isn't started yet, with the people picked for it.
+func show_plan(sim: Colony, plan: Building, workers: Array[int]) -> void:
+	show_building(sim, plan)
+	crew = workers
+
+
+func _is_plan() -> bool:
+	return _building.id == Building.PLANNED
+
+
+func _workers() -> Array[int]:
+	return crew if _is_plan() else _sim.workers_at(_building.id)
 
 
 func is_choosing_workers() -> bool:
@@ -120,7 +142,7 @@ func refresh(marking: bool) -> void:
 	var is_camp := _building.kind == Defs.LUMBER_CAMP
 	_marking.visible = marking and is_camp
 
-	_progress.visible = not _building.done
+	_progress.visible = not _building.done and not _is_plan()
 	_show_building_state()
 	stay_on_screen()
 
@@ -172,7 +194,7 @@ func _drawback_text() -> String:
 			lines.append("Thin soil. Corn would do far better on dark earth.")
 		"marsh":
 			lines.append("Marsh: corn does badly with wet feet.")
-	var days := Construction.days_to_build(_sim, _building, _sim.workers_at(_building.id))
+	var days := Construction.days_to_build(_sim, _building, _workers())
 	if days < 0:
 		days = Construction.days_for(_building, _building.workers_full())
 	if not Farming.can_plant(_sim):
@@ -188,6 +210,8 @@ func _times_as_fast() -> String:
 
 
 func _times(times: float) -> String:
+	if roundi(times) == 2 and times >= 2.0:
+		return "twice as fast"
 	return "%s times as fast" % (str(roundi(times)) if times >= 2.0 else "%.1f" % times)
 
 
@@ -195,21 +219,25 @@ func _times(times: float) -> String:
 
 
 func _show_building_state() -> void:
-	var doing := Widgets.doing(_sim, _building)
+	var doing := Widgets.doing(_sim, _building) if not _is_plan() else "marked out, and not started"
 	_status.visible = doing != ""
 	if doing != "":
 		_status.text = Widgets.sentence(doing)
-		var wanting := Widgets.is_wanting(_sim, _building)
+		var wanting := not _is_plan() and Widgets.is_wanting(_sim, _building)
 		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
 	_show_verdict()
 	_progress.value = floorf(_building.progress() * 100.0)
 	_drawback.text = _drawback_text() if not _building.done else ""
 	_drawback.visible = _drawback.text != ""
-	_rows.show_rows(_finished_rows() if _building.done else _site_rows())
-	_inventory.visible = _building.is_food_store()
+	_rows.show_rows(_plan_rows() if _is_plan() else (_finished_rows() if _building.done else _site_rows()))
+	_planning.visible = _is_plan()
+	_problem.visible = _is_plan() and problem != ""
+	_problem.text = problem
+	_build.disabled = problem != ""
+	_inventory.visible = _building.is_food_store() and not _is_plan()
 	if _inventory.visible:
 		_inventory.show_stock(_building)
-	_stop.visible = not _building.done
+	_stop.visible = not _building.done and not _is_plan()
 	_free.visible = not _sim.workers_at(_building.id).is_empty()
 	var why_not := Construction.dismantle_problem(_sim, _building)
 	_dismantle.visible = _building.done and _building.kind != Defs.LANDING
@@ -236,6 +264,49 @@ func _show_verdict() -> void:
 			_reasons[i].text = Verdicts.text(_building, reasons[i])
 
 
+## What it would take, and what the place is like. Nothing is spent until the player agrees.
+func _plan_rows() -> Array[Dictionary]:
+	var def := _building.def()
+	var count := crew.size()
+	var row := {"heading": "Workers", "text": "%s chosen" % Widgets.people(count) if count > 0 else "Nobody chosen", "button": "Choose workers", "action": _open_workers}
+	var rows: Array[Dictionary] = [row]
+	if int(def["timber"]) > 0:
+		rows.append({"heading": "Lumber", "text": "%d, of the %d you have to spare" % [def["timber"], maxi(0, Construction.lumber_to_spare(_sim))]})
+	var days := Construction.days_to_build(_sim, _building, crew)
+	if days >= 0:
+		rows.append({"heading": "Time", "text": Widgets.sentence(Widgets.about(days)) + (", plus carrying the lumber" if int(def["timber"]) > 0 else "")})
+	rows.append_array(_place_rows())
+	if _building.kind == Defs.HOUSE:
+		rows.append({"heading": "Water", "text": _source_text()})
+	elif _building.kind == Defs.WELL:
+		rows.append({"heading": "Water", "text": _well_text()})
+	elif _building.kind == Defs.HUNTING_CAMP:
+		rows.append_array(_game_rows())
+	elif _building.kind == Defs.FISHING_STAGE:
+		rows.append({"heading": "Fish", "text": Widgets.sentence(Widgets.spot_state(_sim, Fishing.fish_left(_sim, _building)))})
+	return rows
+
+
+## What a hunter's camp has to hunt.
+func _game_rows() -> Array[Dictionary]:
+	return [
+		{"heading": "Deer", "text": "About %d within reach. Felling trees near them,\nor building there, drives them off" % (Hunting.deer_near(_sim, _building) / B.DEER)},
+		{"heading": "Wildfowl", "text": Widgets.sentence(Widgets.fowl_state(_building.wet)) + (",\nfrom %s to %s" % [Calendar.day_text(B.FOWL_COME), Calendar.day_text(B.FOWL_LEAVE)] if _building.wet >= B.DRIEST else "")},
+	]
+
+
+## What a field or a cooking place would have to do with where it stands.
+func _place_rows() -> Array[Dictionary]:
+	if _building.is_field():
+		return [
+			{"heading": "Planting", "text": _planting_text()},
+			{"heading": "Harvest", "text": "About %s, in a good year" % Widgets.barrels(B.FIELD_HARVEST * _building.crop.soil / 100)},
+		]
+	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
+		return [{"heading": "Water", "text": _source_text()}]
+	return []
+
+
 func _site_rows() -> Array[Dictionary]:
 	var def := _building.def()
 	var rows: Array[Dictionary] = [_workers_row()]
@@ -255,11 +326,7 @@ func _site_rows() -> Array[Dictionary]:
 		if _building.timber_missing() > 0:
 			left += ", plus carrying the lumber"
 		rows.append({"heading": "Time left", "text": left})
-	if _building.is_field():
-		rows.append({"heading": "Planting", "text": _planting_text()})
-		rows.append({"heading": "Harvest", "text": "About %s, in a good year" % Widgets.barrels(B.FIELD_HARVEST * _building.crop.soil / 100)})
-	elif _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
-		rows.append({"heading": "Water", "text": _source_text()})
+	rows.append_array(_place_rows())
 	return rows
 
 
@@ -323,8 +390,7 @@ func _finished_rows() -> Array[Dictionary]:
 				rows.append({"heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
 					Widgets.barrels(Hunting.a_week(_sim, _building, hunters)), Widgets.barrels(_building.amount(B.Good.CATCH))
 				]})
-				rows.append({"heading": "Deer", "text": "About %d within reach. Felling trees near them,\nor building there, drives them off" % (Hunting.deer_near(_sim, _building) / B.DEER)})
-				rows.append({"heading": "Wildfowl", "text": Widgets.sentence(Widgets.fowl_state(_building.wet)) + (",\nfrom %s to %s" % [Calendar.day_text(B.FOWL_COME), Calendar.day_text(B.FOWL_LEAVE)] if _building.wet >= B.DRIEST else "")})
+				rows.append_array(_game_rows())
 			Defs.Job.SMOKE:
 				rows.append_array(_smoking_rows())
 			_:
@@ -629,8 +695,11 @@ func _trees_row(count: int, none: String, some: String) -> Dictionary:
 ## The list opens with whoever has been chosen so far, or the best people if that
 ## is nobody. Changes only count once the player confirms them.
 func _open_workers() -> void:
-	var workers := _sim.workers_at(_building.id)
-	if workers.is_empty() or Crews.people_short(_sim, _building) > 0 and not _building.crew_varies():
+	var workers := _workers()
+	if _is_plan():
+		if workers.is_empty():
+			workers = Crews.suggest_workers(_sim, _building)
+	elif workers.is_empty() or Crews.people_short(_sim, _building) > 0 and not _building.crew_varies():
 		workers = Crews.suggest_workers(_sim, _building)  # Those there now, and the best to join them.
 	_overview.visible = false
 	_roster.open(_sim, _building, workers)
@@ -672,6 +741,21 @@ func _make_overview() -> void:
 	var done := Widgets.button("Done")
 	done.pressed.connect(func() -> void: marking_done.emit())
 	_marking.add_child(done)
+
+	_problem = _paragraph()
+	Widgets.tint(_problem, Widgets.WAX)
+	_overview.add_child(_problem)
+	_planning = HBoxContainer.new()
+	_overview.add_child(_planning)
+	_build = Widgets.button("Build here")
+	_build.pressed.connect(func() -> void: plan_agreed.emit())
+	_planning.add_child(_build)
+	var move := Widgets.button("Move it")
+	move.pressed.connect(func() -> void: plan_moved.emit())
+	_planning.add_child(move)
+	var drop := Widgets.button("Cancel")
+	drop.pressed.connect(func() -> void: closed.emit())
+	_planning.add_child(drop)
 
 	_actions = HBoxContainer.new()
 	_overview.add_child(_actions)

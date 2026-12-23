@@ -413,3 +413,34 @@ func _farming_colony() -> Colony:
 	_field(sim, 4)
 	_field(sim, 2)
 	return sim
+
+
+## Corn grows on a gentle slope, where nothing else can stand, but not on a steep one.
+func test_field_on_a_slope() -> void:
+	var sim := _colony()
+	var found := {}
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(50, 50), Vector2i(100, 100))):
+		var rect := Rect2i(cell, Defs.size_of(Defs.FIELD, 0))
+		if found.size() == 2:
+			break
+		if not WorldMap.WHOLE.encloses(rect) or not Woodcutting.trees_for(sim, null, rect).is_empty():
+			continue
+		var is_gentle := sim.map.is_gentle(rect, B.FIELD_SLOPE)
+		if not found.has("gentle") and is_gentle and not sim.map.is_level(rect) and Construction.placement_problem(sim, Defs.FIELD, cell) == "":
+			found["gentle"] = cell
+		elif not found.has("steep") and not is_gentle and Construction.placement_problem(sim, Defs.FIELD, cell).contains("steep"):
+			found["steep"] = cell
+	check(found.has("gentle") and found.has("steep"), "nowhere to try it: %s" % found)
+	if not found.has("gentle"):
+		return
+	# Stumps go when the ground is dug.
+	sim.map.stumps[found["gentle"]] = true
+	sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": 3})
+	var plan := Construction.plan_building(sim, Defs.FIELD, found["gentle"])
+	check_eq(sim.apply_command({
+		"type": "place_building", "kind": Defs.FIELD, "cell": found["gentle"],
+		"workers": Crews.suggest_workers(sim, plan), "trees": [] as Array[Vector2i],
+	}), "", "digging a field on a slope")
+	check(not sim.map.stumps.has(found["gentle"]), "a stump is left in the field")
+	_run_until(sim, func() -> bool: return sim.buildings[-1].done, 20)
+	check(sim.buildings[-1].done, "the field on a slope was never dug, by %s" % Crews.work_under_way(sim, sim.buildings[-1]))

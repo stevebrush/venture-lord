@@ -24,7 +24,7 @@ const LOOKS := {
 	Gifts.Gift.DEER: ["A deer", "Killed this morning. 6 barrels of meat."],
 	Gifts.Gift.CORN: ["Corn from their stores", "8 barrels, ready to cook."],
 	Gifts.Gift.SEED: ["Seed corn", "2 barrels, enough to plant 2 fields."],
-	Gifts.Gift.GIRDLING: ["How to kill a tree", "Cut a ring round the bark and plant beneath it when it dies. You can dig fields among trees, but their wood is lost."],
+	Gifts.Gift.GIRDLING: ["How to kill a tree", "Cut a ring round the bark and plant beneath it when it dies. You can dig fields among trees, and still fell them later."],
 	Gifts.Gift.WEIRS: ["How to build a weir", "A fence of reeds that fish swim into and can't leave. Fishing stages catch half as much again, and small fish slip through to breed."],
 	Gifts.Gift.BEANS: ["Beans among the corn", "They climb the stalks and shade out the weeds. Fields sown from now on give a fifth more, and need less hoeing."],
 	Gifts.Gift.PLACES: ["Where the good land is", "They draw it for you in the dirt: black earth for corn, and hollows where a well is always sweet. The closest that you haven't seen are marked on your map."],

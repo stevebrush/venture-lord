@@ -127,6 +127,23 @@ static func pine(dice: RandomNumberGenerator, needles: Material) -> ArrayMesh:
 	return mesh
 
 
+## A tree that was girdled: its trunk, and what is left of a few limbs.
+static func bare(dice: RandomNumberGenerator, material: Material) -> ArrayMesh:
+	const GRAY := Color(0.235, 0.205, 0.170)
+	var maker := Maker.new()
+	maker.is_plain = true
+	var high := dice.randf_range(1.15, 1.45)
+	maker.tube([[0.0, 0.13, 0.13], [0.12, 0.085, 0.085], [high, 0.022, 0.022, dice.randf_range(-0.08, 0.08), dice.randf_range(-0.08, 0.08)]], 7, GRAY)
+	var limbs := dice.randi_range(3, 5)
+	for i in limbs:
+		var around := Basis(Vector3.UP, TAU * i / limbs + dice.randf_range(-0.4, 0.4))
+		var out := around * Basis(Vector3.RIGHT, dice.randf_range(0.7, 1.1))
+		maker.tube([[0.0, 0.032, 0.032], [dice.randf_range(0.22, 0.48), 0.009, 0.009]], 5, GRAY.darkened(0.15), out, Vector3(0, high * lerpf(0.45, 0.88, float(i) / limbs), 0))
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, material)
+	return mesh
+
+
 static func stump(material: Material) -> ArrayMesh:
 	var maker := Maker.new()
 	maker.is_plain = true

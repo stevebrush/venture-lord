@@ -82,9 +82,17 @@ var _last_speed := 1
 var _desk_was_shown := false
 var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
 var _tool := Hud.Tool.LOOK
+## Buildings that do as well in one place as in another, and are started as soon as they are placed.
+## The rest are only marked out, so that the player can see what the place would cost first.
+const STARTED_AT_ONCE: Array[String] = [Defs.CHAPEL, Defs.GRAVEYARD, Defs.WATCH_HOUSE, Defs.OUTPOST]
+
 var _kind := ""  ## What the build tool places.
 var _facing := 0  ## The way round it goes, in quarters. The next one starts the same way.
 var _selected := 0  ## The id of the building in the window, or 0.
+var _plan: Building = null  ## What is marked out and not started yet, or null. It is in the window.
+var _plan_problem := ""  ## Why it can't stand there any more.
+var _plan_revision := -1
+var _plan_is_poor := false
 var _saved_at := -1  ## The tick when it was last saved, or -1.
 var _evaluations_read := 0  ## How many judgments the player has seen.
 var _knows_ending := false  ## Whether the player has been told how it ended.
@@ -145,6 +153,12 @@ func _ready() -> void:
 	_hud.menu.quit_chosen.connect(func() -> void: get_tree().quit())
 	_hud.menu.title_chosen.connect(_to_title)
 	_hud.window.closed.connect(close_window)
+	_hud.window.plan_agreed.connect(_start_plan)
+	_hud.window.plan_moved.connect(func() -> void:
+		var kind := _plan.kind
+		close_window()
+		set_tool(Hud.Tool.BUILD, kind)
+	)
 	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
 	_hud.window.trees_reset.connect(_reset_trees)
 	_hud.window.marking_done.connect(put_tool_away)
@@ -239,7 +253,8 @@ func _process(delta: float) -> void:
 	_weather.show_state(sim.weather, delta, animation_delta)
 	if sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
-	_hud.window.visible = _tool != Hud.Tool.BUILD and not _hud.build.visible and _selected != 0
+	_hud.window.visible = _tool != Hud.Tool.BUILD and not _hud.build.visible and (_selected != 0 or _plan != null)
+	_check_plan()
 	_hud.show_state(sim)
 	_hud.overview.refresh(_map.eye, delta)
 	var shown := sim.building_by_id(_selected)
@@ -451,6 +466,7 @@ func open_building(id: int) -> void:
 	_hud.explore.hide()
 	_hud.build.hide()
 	_selected = id
+	_plan = null
 	_hud.window.show_overview()
 	if id != 0:
 		_hud.window.show_building(sim, sim.building_by_id(id))
@@ -608,23 +624,62 @@ func close_window() -> void:
 	open_building(0)
 
 
-## Starts a building here with the best people for it, and opens its window, where the
-## player can choose others. A lumber camp needs to be told which trees to cut, so that
-## comes next.
+## Marks out a building here, with the best people for it, and opens its window. It says what
+## the place would cost, and there the player can choose other people, start it or drop it.
 func _place(kind: String, cell: Vector2i) -> void:
+	var problem := Construction.placement_problem(sim, kind, cell, false, _facing)
+	if problem != "":
+		_hud.show_problem(problem)
+		return
+	var plan := Construction.plan_building(sim, kind, cell, _facing)
+	var workers := Crews.suggest_workers(sim, plan)
+	if kind in STARTED_AT_ONCE:
+		_start(plan, workers)
+		return
+	open_building(0)
+	_plan = plan
+	_plan_revision = -1
+	_hud.window.show_plan(sim, plan, workers)
+	_check_plan()
+
+
+## Starts a building, and opens its window. A lumber camp needs to be told which trees to
+## cut, so that comes next.
+func _start(plan: Building, workers: Array[int]) -> void:
 	var trees: Array[Vector2i] = []
 	if not command({
-		"type": "place_building", "kind": kind, "cell": cell, "trees": trees,
-		"facing": _facing, "workers": Crews.suggest_workers(sim, Construction.plan_building(sim, kind, cell, _facing)),
+		"type": "place_building", "kind": plan.kind, "cell": plan.cell, "trees": trees,
+		"facing": plan.facing, "workers": workers,
 	}):
 		return
 	open_building(sim.buildings.back().id)
-	if kind == Defs.LUMBER_CAMP:
+	if plan.kind == Defs.LUMBER_CAMP:
 		set_tool(Hud.Tool.MARK)
 
 
+func _start_plan() -> void:
+	if _plan != null:
+		_start(_plan, _hud.window.crew)
+
+
+## Whether what is marked out can still be started: people die, lumber is used, and others
+## build. Leaves out whoever has been sent elsewhere since.
+func _check_plan() -> void:
+	if _plan == null:
+		return
+	if sim.revision != _plan_revision:
+		_plan_revision = sim.revision
+		_plan_problem = Construction.placement_problem(sim, _plan.kind, _plan.cell, false, _plan.facing)
+		_plan_is_poor = _has_drawback(_plan)
+	_hud.window.crew.assign(_hud.window.crew.filter(func(id: int) -> bool: return sim.settler_by_id(id) != null))
+	var none: Array[Vector2i] = []
+	_hud.window.problem = _plan_problem if _plan_problem != "" else Construction.start_problem(sim, _plan, _hud.window.crew, none)
+
+
 func _on_workers_finished(workers: Array[int], chosen: bool) -> void:
-	if chosen:
+	if chosen and _plan != null:
+		_hud.window.crew = workers.duplicate()
+	elif chosen:
 		command({"type": "send_workers", "id": _selected, "workers": workers})
 
 
@@ -710,6 +765,9 @@ func _show_mouse(mouse: Vector2) -> void:
 	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0])
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
+	elif _plan != null:
+		_map.show_marked_out(_plan, _plan_is_poor, get_process_delta_time())
+		_map.outline(_map.selection, _plan.rect(), Outline.POOR if _plan_is_poor else Outline.GOOD)
 	elif selected != null:
 		_map.outline(_map.selection, selected.rect(), Outline.SELECTED)
 	else:
@@ -729,6 +787,9 @@ func _show_reach(cell: Vector2i) -> void:
 	if _tool == Hud.Tool.BUILD:
 		kind = _kind
 		rect = _footprint(cell)
+	elif _plan != null:
+		kind = _plan.kind
+		rect = _plan.rect()
 	elif selected != null:
 		kind = selected.kind
 		rect = selected.rect()
@@ -746,7 +807,7 @@ func _show_reach(cell: Vector2i) -> void:
 		if kind != Defs.HOUSE and (other.kind == kind or (other.kind in COOKING and kind in COOKING)) and other.rect() != rect:
 			others.append(_middle_of(other.rect()))
 	_map.show_other_reaches(others, radius)
-	if _tool == Hud.Tool.BUILD and kind in [Defs.KITCHEN, Defs.HOUSE]:  # A kitchen has to be inside one of these, and a house had better be.
+	if (_tool == Hud.Tool.BUILD or _plan != null) and kind in [Defs.KITCHEN, Defs.HOUSE]:  # A kitchen has to be inside one of these, and a house had better be.
 		var wells := Water.wells(sim).map(func(each: Building) -> Vector2: return _middle_of(each.rect()))
 		_map.show_wells(Array(wells, TYPE_VECTOR2, "", null), B.KITCHEN_REACH if kind == Defs.KITCHEN else float(B.WELL_REACH))
 	if kind == Defs.WATCH_HOUSE:

@@ -37,6 +37,7 @@ const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const YardsView := preload("res://scripts/view/map/yards_view.gd")
 
+const PULSE := 1.6  ## Seconds for a planned building to fade and come back.
 const PLAN_TINT := Color(0.62, 0.78, 0.45, 0.70)
 const POOR_PLAN_TINT := Color(0.88, 0.72, 0.32, 0.70)
 const PERSON_REACH := 0.35  ## How close to someone the mouse has to be, in cells.
@@ -73,6 +74,9 @@ var show_grid := false
 
 var _sun := DirectionalLight3D.new()
 var _ghost := MeshInstance3D.new()
+var _tint := StandardMaterial3D.new()
+var _pegs := MeshInstance3D.new()  ## Round a site that is only marked out.
+var _pulse := 0.0
 var _seen_revision := -1
 var _seen_camp := 0
 var _seen_choosing := false
@@ -107,8 +111,10 @@ func setup(sim: Colony) -> void:
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
+	_pegs.hide()
+	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, rats, birds, wildfowl, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, rats, birds, wildfowl, journeys, sea, boats, _ghost, _pegs, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -166,20 +172,32 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 ## Shows a building as it would stand where the player is pointing, or null for none.
 func show_ghost(building: Building, has_drawback := false) -> void:
 	_ghost.visible = building != null
+	_pegs.hide()
 	if building == null:
 		return
-	_ghost.mesh = buildings.finished(building.kind)
+	_ghost.mesh = buildings.field_at(building.rect(), 16) if building.is_field() else buildings.finished(building.kind)
 	_ghost.position = buildings.middle_of(building.rect())
 	_ghost.rotation.y = buildings.facing(building)
-	var tint := StandardMaterial3D.new()
-	tint.albedo_color = POOR_PLAN_TINT if has_drawback else PLAN_TINT
-	tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_tint.albedo_color = POOR_PLAN_TINT if has_drawback else PLAN_TINT
 	for i in _ghost.mesh.get_surface_count():
-		_ghost.set_surface_override_material(i, tint)
+		_ghost.set_surface_override_material(i, _tint)
 	if _ghost.mesh.get_surface_count() > 1:  # Leave out the ground under it. The outline shows that.
-		var nothing := tint.duplicate()
+		var nothing := _tint.duplicate()
 		nothing.albedo_color.a = 0.0
 		_ghost.set_surface_override_material(0, nothing)
+
+
+## A building that is marked out with pegs and waiting for the player's word: what it would
+## look like comes and goes. Call each frame.
+func show_marked_out(plan: Building, has_drawback: bool, delta: float) -> void:
+	if not _pegs.visible:
+		show_ghost(plan, has_drawback)
+		_pegs.mesh = buildings.pegs(plan.rect())
+		_pegs.position = buildings.middle_of(plan.rect())
+		_pegs.show()
+		_pulse = 0.0
+	_pulse += delta
+	_tint.albedo_color.a = PLAN_TINT.a * (0.55 + 0.45 * cos(_pulse * TAU / PULSE))
 
 
 ## A picture of a kind of building, for the list of what can be built.

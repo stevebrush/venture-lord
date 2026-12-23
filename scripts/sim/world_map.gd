@@ -26,6 +26,7 @@ var terrain := PackedByteArray()
 ## them each way than there are cells.
 var steps := PackedByteArray()
 var trees: Dictionary[Vector2i, int] = {}  ## Cell to kind of tree.
+var girdled: Dictionary[Vector2i, bool] = {}  ## Those that are dead on their feet. They can still be felled.
 ## Trees to be cut, and the id of the lumber camp whose people are to do it.
 var marked: Dictionary[Vector2i, int] = {}
 var cuts: Dictionary[Vector2i, int] = {}  ## Ticks of chopping done on a tree.
@@ -190,6 +191,11 @@ func is_level(rect: Rect2i) -> bool:
 	return cells_in(rect).all(func(cell: Vector2i) -> bool: return slope_at(cell) == 0 and step_at(cell) == high)
 
 
+## Whether no cell of an area has more than this many steps from top to bottom.
+func is_gentle(rect: Rect2i, most: int) -> bool:
+	return cells_in(rect).all(func(cell: Vector2i) -> bool: return slope_at(cell) <= most)
+
+
 ## Sets the height of every corner, and works out what follows from it.
 func set_steps(heights: PackedInt32Array) -> void:
 	steps.resize(heights.size())
@@ -238,8 +244,14 @@ func fell_tree(cell: Vector2i) -> void:
 	trees.erase(cell)
 	marked.erase(cell)
 	cuts.erase(cell)
+	girdled.erase(cell)
 	stumps[cell] = true
 	_astar.set_point_weight_scale(cell, move_cost(cell))
+
+
+func clear_stumps(rect: Rect2i) -> void:
+	for cell in cells_in(rect):
+		stumps.erase(cell)
 
 
 func block(rect: Rect2i) -> void:
@@ -428,6 +440,7 @@ func to_dict() -> Dictionary:
 		"explored": explored.hex_encode(),
 		"marked": _number_list(marked),
 		"stumps": _cell_list(stumps.keys()),
+		"girdled": _cell_list(girdled.keys()),
 		"solid": _cell_list(solid.keys()),
 		"landing": [landing.x, landing.y],
 		"seaward": [seaward.x, seaward.y],
@@ -461,6 +474,7 @@ func from_dict(data: Dictionary) -> void:
 	explored = String(data["explored"]).hex_decode()
 	explored_count = explored.count(1)
 	_read_cells(data["stumps"], stumps)
+	_read_cells(data["girdled"], girdled)
 	_read_cells(data["solid"], solid)
 	landing = Vector2i(int(data["landing"][0]), int(data["landing"][1]))
 	seaward = Vector2i(int(data["seaward"][0]), int(data["seaward"][1]))

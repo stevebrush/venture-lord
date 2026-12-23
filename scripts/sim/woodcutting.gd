@@ -181,6 +181,8 @@ static func chop(sim: Colony, settler: Settler) -> void:
 		return
 	if cuts >= B.CHOP_TICKS:
 		sim.map.fell_tree(settler.target)
+		if sim.building_at(settler.target) != null:  # In a field, or among the tents of an outpost.
+			sim.map.stumps.erase(settler.target)
 		sim.trees_felled += 1
 	Hauling.add_pile(sim, settler.target, B.Good.TIMBER, loads)
 	sim.loads_cut += loads

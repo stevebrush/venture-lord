@@ -149,6 +149,24 @@ func point_out(ids: Array[int]) -> void:
 		drawn[id].body.material_overlay = hidden if id in ids else null
 
 
+## A field as it lies on the land, dug as far as `dug`.
+func field_at(rect: Rect2i, dug: int) -> ArrayMesh:
+	if _land.map.is_level(rect):
+		return _body(Defs.FIELD, dug, 0)
+	return _models.field_on(_lift(rect), dug)
+
+
+## The pegs round where a building will go.
+func pegs(rect: Rect2i) -> ArrayMesh:
+	return _models.pegs(Vector2(rect.size), _lift(rect))
+
+
+## How much higher the land is at a point of an area than in its middle.
+func _lift(rect: Rect2i) -> Callable:
+	var middle := middle_of(rect)
+	return func(x: float, z: float) -> float: return _land.height_at(Vector2(middle.x + x, middle.z + z)) - middle.y
+
+
 ## A model of a kind of building, finished.
 func finished(kind: String) -> ArrayMesh:
 	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6}.get(kind, 0))
@@ -190,6 +208,10 @@ func _raise(building: Building) -> Drawn:
 		for cell in WorldMap.cells_in(building.rect()):
 			var tile := MeshInstance3D.new()
 			tile.position = _land.place(Vector2(cell)) - made.root.position
+			var rise := Vector2.ZERO  # It leans with the land, but the stalks stay upright.
+			for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+				rise += way * (_land.height_at(Vector2(cell) + way * 0.4) - _land.height_at(Vector2(cell) - way * 0.4)) / 0.8
+			tile.basis = Basis(Vector3(1, rise.x, 0), Vector3.UP, Vector3(0, rise.y, 1))
 			made.root.add_child(tile)
 			made.corn.append(tile)
 	add_child(made.root)
@@ -203,7 +225,7 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 	var look := "%s %d %d" % [building.kind, stage, _goods(building)]
 	if look != made.look:
 		made.look = look
-		made.body.mesh = _body(building.kind, stage, _goods(building))
+		made.body.mesh = field_at(building.rect(), stage) if building.is_field() else _body(building.kind, stage, _goods(building))
 	var loads := building.amount(B.Good.TIMBER) if building.kind == Defs.LANDING else building.timber_unused()
 	var logs := mini(ceili(loads / LOADS_PER_LOG), 9)
 	if logs != made.logs:

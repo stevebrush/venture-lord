@@ -101,7 +101,7 @@ static func woods(sim: Colony, camp: Building) -> Dictionary:
 		var trees := 0
 		var stumps := 0
 		for cell in WorldMap.cells_in(square(block)):
-			trees += int(sim.map.trees.has(cell))
+			trees += int(sim.map.trees.has(cell) and not sim.map.girdled.has(cell))
 			stumps += int(sim.map.stumps.has(cell))
 		var could := _room_with(trees + stumps)
 		var middle := block * B.DEER_BLOCK + Vector2i.ONE * (B.DEER_BLOCK / 2)

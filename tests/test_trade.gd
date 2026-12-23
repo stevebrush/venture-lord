@@ -375,7 +375,15 @@ func test_trade_what_they_teach() -> void:
 	check_eq(sim.apply_command({
 		"type": "place_building", "kind": Defs.FIELD, "cell": wooded, "workers": Crews.suggest_workers(sim, plan), "trees": none,
 	}), "", "digging among %d trees" % trees)
-	check(trees > 0 and Woodcutting.trees_for(sim, null, plan.rect()).is_empty(), "the trees still stand")
+	# They stand dead in the corn, and can still be felled, leaving no stumps in it.
+	check(trees > 0 and Woodcutting.trees_for(sim, null, plan.rect()).size() == trees, "the trees are gone")
+	check_eq(sim.map.girdled.size(), trees, "trees that are girdled")
+	var tree: Vector2i = sim.map.girdled.keys()[0]
+	var feller := sim.settlers[0]
+	feller.target = tree
+	while sim.map.trees.has(tree):
+		Woodcutting.chop(sim, feller)
+	check(not sim.map.girdled.has(tree) and not sim.map.stumps.has(tree), "felling one leaves something behind")
 
 
 func _lend_seed(sim: Colony) -> void:
