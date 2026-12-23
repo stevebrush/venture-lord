@@ -16,6 +16,9 @@ extends SceneTree
 ## Add --racks=yes to take the lesson in smoking whenever it is offered.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
+## Add --without=field,bunkhouse to never build those.
+## Add --months=yes to print how things stood at the end of each month, as JSON.
+##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
 ## The governor explores, builds a storehouse, camps, fires, a fishing stage, a well and
@@ -35,7 +38,9 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -57,6 +62,8 @@ const WORRIED := 25.0
 const WELL_STOCKED := 30.0  ## Days of food. With more, what has gone bad is thrown out.
 const DESPERATE := 6.0
 
+var _idle := 0  ## People with nothing to do, each day of the month so far.
+var _days := 0
 var _options := {"from": "0", "to": "8", "days": "365"}
 
 
@@ -86,6 +93,8 @@ func _play(seed_value: int, days: int) -> void:
 		sim.tick()
 		if tick % B.TICKS_PER_DAY == 0:
 			lived += sim.settlers.size()
+			if _options.get("months", "") == "yes":
+				_note_month(sim, seed_value)
 		if first_year < 0 and sim.day() == 245:  # New Year.
 			first_year = sim.dead.size()
 	var causes := {}
@@ -98,6 +107,32 @@ func _play(seed_value: int, days: int) -> void:
 		sim.thefts, sim.thieves_caught, sim.deserted.size(), sim.total_food(),
 		sim.catch_gone_bad, sim.barrels_smoked,
 	])
+
+
+## Counts are from the start of the game, but for those who are sick, hungry or idle.
+func _note_month(sim: Colony, seed_value: int) -> void:
+	_idle += sim.idle_count()
+	_days += 1
+	if Calendar.date(sim.day())["month"] == Calendar.date(sim.day() + 1)["month"]:
+		return
+	var causes := {}
+	for each in sim.dead:
+		causes[each["of"]] = causes.get(each["of"], 0) + 1
+	print("month ", JSON.stringify({
+		"map": seed_value, "day": sim.day(), "month": Calendar.date(sim.day())["month"], "alive": sim.settlers.size(), "dead": causes,
+		"sick": Health.count_sick(sim), "hungry": Food.count_hungry(sim), "idle": _idle / _days,
+		"morale": Morale.average_morale(sim), "ration": sim.ration, "food": sim.total_food(), "days_of_food": snappedf(Food.days_of_food(sim), 0.1),
+		"fish": sim.barrels_caught, "corn": sim.corn_grown, "deer": sim.deer_taken, "fowl": sim.fowl_taken,
+		"cooked": sim.barrels_cooked, "cold": sim.barrels_eaten_cold, "lost": sim.barrels_spoiled, "smoked": sim.barrels_smoked,
+		"lumber": Construction.lumber_to_spare(sim),
+	}))
+	_idle = 0
+	_days = 0
+
+
+## Whether it was told to do without a kind of building.
+func _does_without(kind: String) -> bool:
+	return kind in _options.get("without", "").split(",")
 
 
 func _govern(sim: Colony) -> void:
@@ -147,6 +182,8 @@ func _govern(sim: Colony) -> void:
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.wet >= B.WETTEST * 7 / 10):
 			_build(sim, Defs.HUNTING_CAMP)
 	for wanted: Array in WANTED:
+		if _does_without(wanted[0]):
+			continue
 		if wanted[0] == Defs.BUNKHOUSE and sim.day() < HOUSES_FROM:
 			continue
 		if wanted[0] == Defs.COOK_FIRE and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.KITCHEN and each.done):
@@ -231,7 +268,7 @@ func _mark_trees(sim: Colony, camp: Building) -> void:
 
 
 func _build(sim: Colony, kind: String) -> bool:
-	if Construction.lumber_problem(sim, kind) != "":
+	if _does_without(kind) or Construction.lumber_problem(sim, kind) != "":
 		return false
 	var places := _places_to_try(sim, kind)
 	if kind == Defs.HUNTING_CAMP:  # Out where the deer are, as the window shows.

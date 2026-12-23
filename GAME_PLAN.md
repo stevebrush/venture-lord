@@ -133,6 +133,26 @@
 
 Steps can be played as they land. The balance runner, `tools/balance.gd`, needs a better governor by step 6, since the old numbers don't hold after steps 3 to 5.
 
+## The first full year, measured (December 2026)
+
+204 games of 460 days, to early August 1608, with different kinds of governor. The first table is the game as it is, eight games each, on average. "Prepared" has corn, bunkhouses, a kitchen, a smokehouse and a goose camp.
+
+| Jamestown | Deaths Aug to Nov | Deaths Dec to Mar | Food at the end |
+|---|---|---|---|
+| Prepared | 20 | 2 | 853 |
+| Without corn | 15 | 1 | 584 |
+| Without bunkhouses | 21 | 3 | 832 |
+| Without a kitchen, smokehouse or goose camp | 15 | 2 | 740 |
+| Without fishing | 92 | 3 | 111 |
+| Without a well, corn, hunters or bunkhouses | 42 | 36 | 280 |
+
+- **Late summer kills, and winter doesn't.** It is sickness from bad water, as in 1607. Cold only lowers spirits.
+- **Roofs hardly matter for staying alive,** and at Jamestown neither does corn. Even without it, more than 500 barrels are left the next summer.
+- **Survival is tighter:** a prepared colony gets down to 142 barrels on average, and 6 at worst.
+- **Tried, and not in the game:** cold that taints anyone without a roof, as bad water does (24 a day in January). At Jamestown 34 died from December to July without bunkhouses, where it was 7, and 2 with them. On Survival land it was 21 against 10, and prepared colonies came out much the same. At 30 a day it was 61, which is too many.
+- **Halving the ships' food** starved nobody at Jamestown, but on Survival land a governor with no kitchen or smokehouse lost 29 to hunger, not 14. A sturgeon run of 200% and not 300% made little difference on top of it.
+- *Not to be trusted too far:* maps differ by ten deaths or more, the tool's governor leaves 35 to 50 people idle, and nothing was played past the second July.
+
 ## What the 3D test showed
 
 - **It looks right.** Seen from a fixed angle, with a low sun and plain shapes made by code, it already has the feel the design is after.
