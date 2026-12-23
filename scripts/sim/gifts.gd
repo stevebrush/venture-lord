@@ -6,9 +6,9 @@ const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 
 ## PLACES can be given again and again, while there is anywhere the colony hasn't seen.
-enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES }
+enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES, SMOKING }
 
-const LESSONS: Array[Gift] = [Gift.GIRDLING, Gift.WEIRS, Gift.BEANS, Gift.GUIDE]
+const LESSONS: Array[Gift] = [Gift.GIRDLING, Gift.WEIRS, Gift.BEANS, Gift.GUIDE, Gift.SMOKING]
 ## Barrels of each good.
 const GOODS := {
 	Gift.DEER: {B.Good.CATCH: 6},

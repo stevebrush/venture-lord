@@ -9,6 +9,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
@@ -48,6 +49,25 @@ static func lacks_wood(sim: Colony, house: Building) -> bool:
 	)
 
 
+## How many times as much is done once the neighbors have shown how.
+static func _racks(sim: Colony) -> int:
+	return B.RACKS if Gifts.knows(sim, Gifts.Gift.SMOKING) else 1
+
+
+## Barrels smoked over each load of timber.
+static func per_load(sim: Colony) -> int:
+	return B.SMOKED_PER_LOAD * _racks(sim)
+
+
+## The most of a good that someone can carry at once. Smokers can be taught to carry more.
+static func load_size(sim: Colony, settler: Settler, good: int) -> int:
+	if good in [B.Good.CATCH, B.Good.FOOD]:
+		var site := sim.building_by_id(settler.site)
+		if site != null and site.job() == Defs.Job.SMOKE:
+			return B.LOAD[good] * _racks(sim)
+	return B.LOAD[good]
+
+
 static func can_smoke(house: Building) -> bool:
 	return house.amount(B.Good.CATCH) > 0 and house.amount(B.Good.TIMBER) > 0
 
@@ -55,9 +75,9 @@ static func can_smoke(house: Building) -> bool:
 ## Smokers carry out what is ready once there is a load of it, see to the fire, and fetch
 ## and smoke what there is to spare.
 static func find_work(sim: Colony, settler: Settler, claims: Claims, house: Building) -> bool:
-	var load_size: int = B.LOAD[B.Good.CATCH]
+	var most := load_size(sim, settler, B.Good.CATCH)
 	var ready := house.amount(B.Good.FOOD) - int(claims.stock.get(Vector2i(house.id, B.Good.FOOD), 0))
-	if ready >= load_size:
+	if ready >= most:
 		return _carry_out(sim, settler, claims, house, ready)
 	var spare := to_spare(sim)
 	var coming := Hauling.goods_coming(house, claims)
@@ -66,7 +86,7 @@ static func find_work(sim: Colony, settler: Settler, claims: Claims, house: Buil
 	if wood < B.LOW_FIREWOOD and raw + coming + spare > 0 and Kitchens.fetch_wood(sim, settler, claims, house):
 		return true
 	var fits := mini(spare, house.room() - coming)
-	if fits >= load_size and raw + coming < load_size * 2 and Hauling.fetch(sim, settler, claims, house, B.Good.CATCH, fits):
+	if fits >= most and raw + coming < most * 2 and Hauling.fetch(sim, settler, claims, house, B.Good.CATCH, fits):
 		return true
 	if can_smoke(house):
 		return Tasks.start_at(sim, settler, Settler.Task.SMOKE, house.id)
@@ -91,13 +111,13 @@ static func smoke(sim: Colony, settler: Settler) -> void:
 		settler.clear_task()
 		return
 	house.making += 1
-	if house.making < B.SMOKE_TICKS:
+	if house.making < B.SMOKE_TICKS / _racks(sim):
 		return
 	house.making = 0
 	house.add(B.Good.CATCH, -1)
 	house.add(B.Good.FOOD, 1)
 	house.burned += 1
-	if house.burned >= B.SMOKED_PER_LOAD:
+	if house.burned >= per_load(sim):
 		house.burned = 0
 		house.add(B.Good.TIMBER, -1)
 		sim.loads_burned += 1
@@ -105,7 +125,8 @@ static func smoke(sim: Colony, settler: Settler) -> void:
 	settler.clear_task()
 
 
-## What the work here depends on: its "hands", as a number of people who are well, and how
+## What the work here depends on: its "hands", as a number of people who are well, the
+## "racks" that do as much as so many times the fire and the loads, and how
 ## far it is to the stores the "catch" comes from and goes back to, and to "wood".
 static func workings(sim: Colony, house: Building) -> Dictionary:
 	var hands := 0.0
@@ -114,13 +135,14 @@ static func workings(sim: Colony, house: Building) -> Dictionary:
 			hands += Morale.pace(sim, settler) / 100.0
 	var store := _store_for(sim, house, Claims.of(sim))
 	return {
-		"hands": hands, "catch": WorldMap.distance(store.cell, house.cell),
+		"hands": hands, "racks": _racks(sim), "catch": WorldMap.distance(store.cell, house.cell),
 		"wood": Kitchens.far_to(sim, house, [B.Good.TIMBER]),
 	}
 
 
 ## About how many barrels it could smoke in a week.
 static func a_week(workings: Dictionary) -> int:
+	var racks: int = workings["racks"]
 	var walks: float = workings["catch"] * 2.0 / B.LOAD[B.Good.CATCH]
 	walks += workings["wood"] / (B.LOAD[B.Good.TIMBER] * B.SMOKED_PER_LOAD)
-	return roundi(workings["hands"] * 7 * B.TICKS_PER_DAY / (B.SMOKE_TICKS + walks * 2.0 / B.WALK_SPEED))
+	return roundi(workings["hands"] * 7 * B.TICKS_PER_DAY / ((B.SMOKE_TICKS + walks * 2.0 / B.WALK_SPEED) / racks))

@@ -542,7 +542,7 @@ func _smoking_rows() -> Array[Dictionary]:
 		Widgets.barrels(_building.amount(B.Good.CATCH)), Widgets.barrels(Smoking.to_spare(_sim)),
 	]})
 	rows.append({"heading": "Smoked", "text": "%s so far" % Widgets.barrels(_sim.barrels_smoked)})
-	var wood := maxi(0, _building.amount(B.Good.TIMBER) * B.SMOKED_PER_LOAD - _building.burned)
+	var wood := maxi(0, _building.amount(B.Good.TIMBER) * Smoking.per_load(_sim) - _building.burned)
 	rows.append({"heading": "Firewood", "text": "%d loads, enough for %s" % [_building.amount(B.Good.TIMBER), Widgets.barrels(wood)]})
 	return rows
 

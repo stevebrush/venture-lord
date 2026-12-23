@@ -615,6 +615,9 @@ const WEIR_CATCH := 150  ## Percent.
 const WEIR_BREEDS := 140  ## Percent. A weir lets the small ones through.
 const BEANS_HARVEST := 120  ## Percent.
 const BEANS_HOEING := 70  ## Percent. Beans shade out the weeds.
+## Smoking over racks, with the fish carried on poles: people smoke, carry and get out of the
+## wood this many times as much.
+const RACKS := 2
 const TOLD_OF := 2  ## Patches of dark earth, and springs, that they tell of at a time.
 const REGARD_STAYS_AWAY := 15  ## Below this they don't come for a while.
 const STAYS_AWAY_DAYS := 120

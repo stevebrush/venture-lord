@@ -11,6 +11,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -231,7 +232,7 @@ static func start_haul(
 	settler.clear_task()
 	settler.task = Settler.Task.HAUL
 	settler.good = good as B.Good
-	settler.load = mini(count, B.LOAD[good])
+	settler.load = mini(count, Smoking.load_size(sim, settler, good))
 	settler.target = from
 	settler.from_id = from_id
 	settler.to_id = to_id

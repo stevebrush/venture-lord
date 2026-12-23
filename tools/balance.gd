@@ -13,6 +13,7 @@ extends SceneTree
 ## near it, or --outpost=well to dig a well there first.
 ## Add --kitchen=yes to build a kitchen once there is a well, and let the cook fires go.
 ## Add --smoke=yes to build a smokehouse once there is a hunter's camp.
+## Add --racks=yes to take the lesson in smoking whenever it is offered.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
@@ -209,7 +210,8 @@ func _explore(sim: Colony) -> void:
 func _trade(sim: Colony) -> void:
 	if sim.neighbors.visit != 2:
 		return
-	for gift: int in [Gifts.Gift.SEED, Gifts.Gift.BEANS, Gifts.Gift.CORN, Gifts.Gift.WEIRS, Gifts.Gift.DEER, Gifts.Gift.GIRDLING, Gifts.Gift.GUIDE]:
+	var first: Array = [Gifts.Gift.SMOKING] if _options.get("racks", "") == "yes" else []
+	for gift: int in first + [Gifts.Gift.SEED, Gifts.Gift.BEANS, Gifts.Gift.CORN, Gifts.Gift.WEIRS, Gifts.Gift.DEER, Gifts.Gift.GIRDLING, Gifts.Gift.GUIDE, Gifts.Gift.SMOKING]:
 		if sim.neighbors.gifts.has(gift):
 			sim.apply_command({"type": "choose_gift", "gift": gift})
 			break

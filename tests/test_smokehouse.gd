@@ -4,6 +4,7 @@ extends "res://tests/test_colony.gd"
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
@@ -91,6 +92,29 @@ func test_smoke_takes_what_the_cooks_leave() -> void:
 	_run(busy, 14)
 	check(absf(busy.barrels_smoked / 2.0 - weekly) <= weekly * 0.25, "%d smoked in two weeks, and it said %d a week" % [busy.barrels_smoked, weekly])
 	check(other.slots_taken() <= 12, "more in it than it holds")
+
+
+## What the neighbors teach: twice as much, for half the wood.
+func test_smoke_lesson_from_the_neighbors() -> void:
+	var smoked: Array[int] = []
+	var burned: Array[int] = []
+	for is_taught: bool in [false, true]:
+		var sim := _colony()
+		var house := _smokers(sim)
+		if is_taught:
+			sim.learned.append(Gifts.Gift.SMOKING)
+		sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 200})
+		sim.buildings[0].add(B.Good.CATCH, 600)
+		var weekly := Smoking.a_week(Smoking.workings(sim, house))
+		var before := _everywhere(sim, B.Good.CATCH) + _everywhere(sim, B.Good.FOOD) + sim.catch_gone_bad + sim.barrels_gone_bad
+		_run(sim, 14)
+		check_eq(_everywhere(sim, B.Good.CATCH) + _everywhere(sim, B.Good.FOOD) + sim.catch_gone_bad + sim.barrels_gone_bad, before, "barrels in all")
+		check(house.slots_taken() <= 12, "more in it than it holds")
+		check(absf(sim.barrels_smoked / 2.0 - weekly) <= weekly * 0.25, "%d smoked in two weeks, and it said %d a week" % [sim.barrels_smoked, weekly])
+		smoked.append(sim.barrels_smoked)
+		burned.append(sim.loads_burned)
+	check(smoked[1] * 100 / smoked[0] in range(170, 231), "%d smoked once taught, and %d before" % [smoked[1], smoked[0]])
+	check(absi(burned[1] - burned[0]) <= burned[0] / 5 + 1, "%d loads burned for twice as much, and %d before" % [burned[1], burned[0]])
 
 
 func test_smoke_unlocks_with_hunters() -> void:
