@@ -141,6 +141,56 @@ func test_research_what_london_orders() -> void:
 		check(Warnings.Orders.LISTS.any(func(list: Array) -> bool: return list.has(order)), "nobody orders %d" % order)
 
 
+## A ship brings the first thing nobody has thought of, if nearly all its orders are done.
+func test_research_a_ship_brings_a_reward() -> void:
+	var sim := _new_colony()
+	Research.reward(sim, B.REWARD_MISSES + 1)
+	check(sim.warnings.is_empty(), "a reward for a governor who did too little")
+	_suggest(sim, Research.REWARDS[0])
+	Research.reward(sim, B.REWARD_MISSES)
+	var brought: String = Research.REWARDS[1]
+	check_eq([sim.warnings.back()["kind"], sim.warnings.back()["building"]], [Warnings.Kind.REWARD, brought], "what it brought")
+	check(Research.can_study(sim, brought), "the engineer can't be asked for it")
+	# Nobody suggests it again when the trouble does come.
+	sim.apply_command({"type": "dev_needs", "on": true})
+	for settler in sim.settlers:
+		settler.last_meal = Settler.Meal.COLD
+	_add(sim, Defs.COOK_FIRE)
+	_add(sim, Defs.WELL)
+	check(brought == Defs.KITCHEN and Warnings.is_so(sim, Warnings.Kind.COLD_MEALS), "there is no cause for it")
+	var said := sim.warnings.size()
+	Warnings.new_day(sim)
+	check(sim.warnings.size() == said, "it was suggested twice")
+	for i in Research.KINDS.size():
+		Research.reward(sim, 0)
+	for kind in Research.KINDS:
+		check(Research.can_study(sim, kind), "no ship ever brings a %s" % kind)
+		check(Advice.REWARDS.has(kind), "nothing is said of a ship that brings a %s" % kind)
+	said = sim.warnings.size()
+	Research.reward(sim, 0)
+	check_eq(sim.warnings.size(), said, "what was said once there was nothing left to bring")
+
+
+## The ship itself does it, by the orders it finds carried out.
+func test_research_the_ship_lands_with_it() -> void:
+	for is_good: bool in [false, true]:
+		var sim := _new_colony()
+		if is_good:
+			_add(sim, Defs.WATCH_HOUSE)
+			_add(sim, Defs.STOREHOUSE)
+			for i in 4:
+				_add(sim, Defs.BUNKHOUSE)
+			Housing.house_people(sim)
+		for part in 12:
+			if not sim.ship.landings.is_empty():
+				break
+			sim.apply_command({"type": "dev_ship"})
+			_run(sim, 1)
+		check_eq(sim.ship.landings.size(), 1, "ships that landed")
+		var rewards := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.REWARD)
+		check_eq(rewards.size(), int(is_good), "rewards, with %d orders missed" % sim.ship.landings[0]["missed"].size())
+
+
 func test_research_is_kept_in_a_save() -> void:
 	var sim := _new_colony()
 	_suggest(sim, Defs.HOUSE)

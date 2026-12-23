@@ -9,6 +9,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Research := preload("res://scripts/sim/research.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
@@ -96,4 +97,5 @@ static func _unload(sim: Colony) -> void:
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
 		"copper": cargo["copper"], "people": cargo["people"], "wives": wives,
 	})
+	Research.reward(sim, missed.size())
 	sim.revision += 1

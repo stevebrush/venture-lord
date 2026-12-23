@@ -3,10 +3,12 @@ extends RefCounted
 ## stone, clay and lumber there is for them, and who can be taught to do it.
 ##
 ## Nobody thinks of a building until the colony suffers for want of it. Then an adviser
-## stops the game to suggest it (see BUILDS in warnings.gd), and from then on the player can
+## stops the game to suggest it (see BUILDS in warnings.gd), or a ship brings the makings of
+## it, as a reward for orders carried out. From then on the player can
 ## ask the engineer to work it out. He takes one at a time, and does nothing unasked. How
 ## many days each needs is in building_defs.gd, as "study".
 
+const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -14,6 +16,10 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 
 ## All that there is for him to work out.
 const KINDS: Array[String] = [Defs.WELL, Defs.WATCH_HOUSE, Defs.SMOKEHOUSE, Defs.CHAPEL, Defs.KITCHEN, Defs.HOUSE]
+
+
+## The same, in the order that ships bring them.
+const REWARDS: Array[String] = [Defs.HOUSE, Defs.KITCHEN, Defs.CHAPEL, Defs.SMOKEHOUSE, Defs.WATCH_HOUSE, Defs.WELL]
 
 
 ## Whether this can be built as far as he is concerned.
@@ -56,6 +62,17 @@ static func study(sim: Colony, kind: String) -> String:
 		return "The engineer can't work on that now."
 	sim.studying = kind
 	return ""
+
+
+## What a ship brings to a governor who has carried out nearly all its orders: something the
+## colony hasn't thought of yet, or nothing if there is no more.
+static func reward(sim: Colony, missed: int) -> void:
+	if missed > B.REWARD_MISSES:
+		return
+	for kind in REWARDS:
+		if Construction.waits_for(sim, kind) == Defs.Unlock.TROUBLE:
+			sim.warnings.append({"kind": Warnings.Kind.REWARD, "day": sim.day(), "building": kind})
+			return
 
 
 static func new_day(sim: Colony) -> void:

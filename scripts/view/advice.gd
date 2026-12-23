@@ -45,6 +45,15 @@ const ORDERED := {
 	Defs.WATCH_HOUSE: ["London has asked for a watch house", "The Council's orders are to keep a watch, sir, and build a house for it. Nobody has troubled us yet, but they'll look for it when the next ship comes. Ask our engineer to work one out."],
 	Defs.CHAPEL: ["London has asked for a chapel", "The Council's orders are that God be duly served here, sir, and we've no chapel to do it in. They'll look for one when the next ship comes. Ask our engineer to work one out."],
 }
+## What a ship brought that makes each possible, and what to ask for.
+const REWARDS := {
+	Defs.HOUSE: ["There's a chest of hinges and locks, and drawings of how they frame a house in Kent.", "one for us"],
+	Defs.KITCHEN: ["There's a crate of brick molds, and an oven door from a London baker.", "a proper kitchen"],
+	Defs.CHAPEL: ["There's a bell, sir, and a Bible for the pulpit, and we've no pulpit.", "a chapel"],
+	Defs.SMOKEHOUSE: ["There's salt, and hooks, and a letter on how they smoke herring at Yarmouth.", "a smokehouse"],
+	Defs.WATCH_HOUSE: ["There's a pair of irons and a great lantern, with the Council's thoughts on keeping a watch.", "a watch house"],
+	Defs.WELL: ["There's rope and a windlass, and rods for finding water.", "a well"],
+}
 ## What the engineer says when he has worked out how to build each.
 const PLANS := {
 	Defs.WELL: ["We can dig a well", "I've sunk rods all about, sir, and I know now where the water lies, and how to line a shaft so it won't fall in. Look for low green ground: it stays sweet there. Anywhere else, it may turn in high summer."],
@@ -207,6 +216,8 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Too many have died", Widgets.SOLDIER, "That's too many in the ground too fast, sir, and the living have nowhere to take it. An old sail slung between trees is no church. Ask our engineer to work out a chapel. Grief sits lighter near one, and sickness too.")
 		Warnings.Kind.HOMES:
 			return _says("People need homes of their own", Widgets.SAILOR, "They lie thirty to a room, sir, and what one man has on Monday they all have by Sunday. It's no place to put a family, either. Ask our engineer to work out a house: six to a roof, with a door they can shut.")
+		Warnings.Kind.REWARD:
+			return _says("London is pleased", Widgets.SAILOR, "They've sent you something besides barrels, sir, for having done as they asked. %s Ask our engineer to work out %s." % REWARDS[given["building"]])
 		Warnings.Kind.PLANS:
 			var told: Array = PLANS[given["building"]]
 			return _says(told[0], Widgets.ENGINEER, told[1])

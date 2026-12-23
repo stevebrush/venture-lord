@@ -5,9 +5,9 @@ extends RefCounted
 ## They look once a day, and bring up one thing at a time, the most pressing first. Some
 ## suggest a "building", which is the first that the player hears of it, and from then on the
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
-## that "building". See research.gd.
+## that "building". See research.gd. A ship can also bring word of one, as a REWARD.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, REWARD }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -19,6 +19,7 @@ const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -44,6 +45,9 @@ static func new_day(sim: Colony) -> void:
 			continue
 		var is_trouble := is_so(sim, kind)
 		if not is_trouble and not _is_ordered(sim, kind):
+			continue
+		# If a ship has brought word of it, that is enough, but for what may kill or rob them.
+		if BUILDS.has(kind) and Research.is_suggested(sim, BUILDS[kind]) and not (is_trouble and kind in [Kind.WATER, Kind.THEFT]):
 			continue
 		var given := {"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "kept_bad": int(sim.keeps_bad_food), "sick_of": Health.main_cause(sim)}
 		if BUILDS.has(kind):

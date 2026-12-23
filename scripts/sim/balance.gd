@@ -209,6 +209,7 @@ const WARN_WINTER := 9  ## The month from which they talk of roofs.
 const WARN_DEATHS := 4  ## In a short time, before they talk of a chapel.
 const WARN_CAUGHT := 5  ## People sick from each other at once, before they talk of houses.
 const WARN_COLD := 25  ## Percent of everyone who still eat cold, before they talk of a kitchen.
+const REWARD_MISSES := 1  ## How many orders may be left undone for a ship to bring plans too.
 const WARN_ORDERS := 90  ## Days before they bring up a building that London has ordered.
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
