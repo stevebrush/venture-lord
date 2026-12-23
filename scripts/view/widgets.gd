@@ -226,6 +226,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no well", "You need a well first."]
 		Defs.Unlock.HUNTERS:
 			return ["no hunters", "You need a hunter's camp first."]
+		Defs.Unlock.PLANS:
+			return ["no plans", "The engineer hasn't worked out how to build one yet."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -277,9 +279,10 @@ static func purpose(kind: String) -> String:
 	return ""
 
 
-## Those the governor can ask. Both are made up.
+## Those the governor can ask. All are made up.
 const SOLDIER := "Captain Hale, an old soldier"
 const SAILOR := "Ned Pascoe, ship's master"
+const ENGINEER := "Tobias Reeve, engineer"
 
 
 ## What a party is doing, as "18 people on the way out, home in about 5 days".

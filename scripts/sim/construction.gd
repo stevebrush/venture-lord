@@ -23,6 +23,7 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
+const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -98,14 +99,20 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	var unlock: Defs.Unlock = Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE)
 	if sim.unlock_all:
 		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.SEED and sim.has_had_seed:
-		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.DEATH and not sim.dead.is_empty():
-		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.WELL and not Water.wells(sim).is_empty():
-		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.HUNTERS and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done):
-		return Defs.Unlock.NONE
+	var has_happened := true
+	match unlock:
+		Defs.Unlock.SEED:
+			has_happened = sim.has_had_seed
+		Defs.Unlock.DEATH:
+			has_happened = not sim.dead.is_empty()
+		Defs.Unlock.WELL:
+			has_happened = not Water.wells(sim).is_empty()
+		Defs.Unlock.HUNTERS:
+			has_happened = sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done)
+		Defs.Unlock.LATER:
+			has_happened = false
+	if has_happened:
+		return Defs.Unlock.NONE if Research.is_known(sim, kind) else Defs.Unlock.PLANS
 	return unlock
 
 

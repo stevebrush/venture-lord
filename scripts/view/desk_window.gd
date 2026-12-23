@@ -170,7 +170,7 @@ func refresh(sim: Colony) -> void:
 				_advisers[i]["row"].visible = i < said.size()
 				if i < said.size():
 					_advice[i].text = Widgets.says(said[i][0], said[i][1])
-					_advisers[i]["face"].texture = Portrait.sailor() if said[i][0] == Widgets.SAILOR else Portrait.soldier()
+					_advisers[i]["face"].texture = Portrait.of(said[i][0])
 					_advisers[i]["dot"].visible = _advice_fresh.has(said[i][1])
 
 

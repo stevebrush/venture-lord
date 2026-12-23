@@ -119,6 +119,11 @@ static func causes(sim: Colony) -> Dictionary[Settler.Cause, int]:
 	return sorted
 
 
+## How many deaths people still have on their minds.
+static func deaths_lately(sim: Colony) -> int:
+	return sim.deaths_lately.filter(func(when: int) -> bool: return sim.day() - when < B.DEATHS_REMEMBERED).size()
+
+
 ## What to put right first: what made most of the sick so. Those who caught it caught it
 ## from someone, so that only counts if it is all there is.
 static func main_cause(sim: Colony) -> Settler.Cause:

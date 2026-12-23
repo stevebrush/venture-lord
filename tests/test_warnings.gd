@@ -40,6 +40,8 @@ func test_warnings_to_a_colony_that_does_nothing() -> void:
 			sim.tick()
 		check(sim.warnings.size() <= before + 1, "two at once on day %d" % sim.day())
 	for given in sim.warnings:
+		if given["kind"] == Warnings.Kind.PLANS:  # Once for each building.
+			continue
 		check(not days.has(given["kind"]), "%s was said twice" % Warnings.Kind.keys()[given["kind"]])
 		days[given["kind"]] = given["day"]
 	for kind: Warnings.Kind in [Warnings.Kind.ROT, Warnings.Kind.NO_FIRE, Warnings.Kind.WATER, Warnings.Kind.LOW_FOOD]:
@@ -97,9 +99,10 @@ func test_warnings_have_words() -> void:
 	var sim := _colony()
 	var titles := {}
 	for kind: int in Warnings.Kind.values():
-		var said := Advice.warning(sim, {"kind": kind, "day": 3, "had_store": 0, "kept_bad": 1, "sick_of": Settler.Cause.COLD})
+		var said := Advice.warning(sim, {"kind": kind, "day": 3, "had_store": 0, "kept_bad": 1, "sick_of": Settler.Cause.COLD, "building": Defs.WELL})
 		titles[said["title"]] = true
-		check(said["who"] in [Widgets.SOLDIER, Widgets.SAILOR] and said["say"].length() > 60, "%s: %s" % [Warnings.Kind.keys()[kind], said])
+		var who := [Widgets.ENGINEER] if kind in [Warnings.Kind.ENGINEER, Warnings.Kind.PLANS] else [Widgets.SOLDIER, Widgets.SAILOR]
+		check(said["who"] in who and said["say"].length() > 60, "%s: %s" % [Warnings.Kind.keys()[kind], said])
 	check_eq(titles.size(), Warnings.Kind.size(), "different titles")
 	for cause: int in Settler.Cause.values():
 		var words: String = Advice.warning(sim, {"kind": Warnings.Kind.SICK, "day": 3, "sick_of": cause})["say"]

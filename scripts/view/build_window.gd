@@ -7,6 +7,8 @@ extends "res://scripts/view/float_window.gd"
 
 ## The player has pressed Build.
 signal building_chosen(kind: String)
+## The player wants the engineer to work out how to build this.
+signal study_chosen(kind: String)
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -16,6 +18,8 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
+const Portrait := preload("res://scripts/view/adviser_portrait.gd")
+const Research := preload("res://scripts/sim/research.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 
@@ -29,8 +33,19 @@ const LINES := 3  ## Of what it is for, so that the window stays the same size.
 const LINE_HEIGHT := 21.0
 const LITTLE_WOOD := 5  ## Loads.
 const DETAILS_HEIGHT := 122.0  ## Room for as many rows as any building needs.
+const FACE := Vector2(45, 54)
 const LOCKED := Color(0.35, 0.30, 0.25, 0.45)
 const TOOL_HEADINGS := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.MUSKET: "Muskets"}
+
+## What the engineer works out, and why he hurries when it is pressing.
+const STUDIED := {
+	Defs.WELL: ["a well", "the water is making people sick"],
+	Defs.KITCHEN: ["a kitchen", "so many are eating cold"],
+	Defs.SMOKEHOUSE: ["a smokehouse", "the catch is going bad"],
+	Defs.HOUSE: ["a house", "people want homes of their own"],
+	Defs.CHAPEL: ["a chapel", "so many have died"],
+	Defs.WATCH_HOUSE: ["a watch house", "food is being stolen"],
+}
 
 enum Tab { SHELTER, FOOD, ORDER }
 
@@ -51,6 +66,8 @@ var chosen := Defs.LUMBER_CAMP  ## The kind that is described.
 var build_button: Button
 var problem: Label  ## Why it can't be built.
 var needs: RowGrid
+var engineer: Label  ## What he is working on.
+var _done: ProgressBar  ## And how far he has got.
 var _name: Label
 var _text: Label
 var _strip: ScrollContainer
@@ -61,6 +78,7 @@ func _init() -> void:
 	super(true, Vector2(-SIDE, TOP))
 	_title.text = "Build"
 	tabs = Widgets.tabs(body, TABS, func(wanted: int) -> void: _turn_to(wanted as Tab))
+	_add_engineer()
 	_strip = ScrollContainer.new()
 	_strip.custom_minimum_size = Vector2(WIDTH, STRIP_HEIGHT)
 	_strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -96,7 +114,12 @@ func _init() -> void:
 	build_button = Widgets.button("Build")
 	build_button.theme_type_variation = "GoButton"
 	build_button.custom_minimum_size = BUTTON
-	build_button.pressed.connect(func() -> void: building_chosen.emit(chosen))
+	build_button.pressed.connect(func() -> void:
+		if Research.can_study(_sim, chosen):
+			study_chosen.emit(chosen)
+		else:
+			building_chosen.emit(chosen)
+	)
 	corner.add_child(build_button)
 
 
@@ -123,10 +146,13 @@ func _scroll_to_chosen() -> void:
 	_strip.ensure_control_visible(tiles[chosen]["button"])
 
 
-## Opens at the first tab, whatever was last looked at.
-func open() -> void:
+## Opens at the first tab, whatever was last looked at, or at a kind of building.
+func open(at := "") -> void:
 	show()
-	_turn_to(TABS.keys()[0])
+	if at == "":
+		_turn_to(TABS.keys()[0])
+	else:
+		choose(at)
 
 
 func _turn_to(wanted: Tab) -> void:
@@ -154,8 +180,59 @@ func refresh(sim: Colony) -> void:
 		tile["button"].set_pressed_no_signal(kind == chosen)
 		tile["picture"].modulate = LOCKED if is_locked else Color.WHITE
 		Widgets.tint(tile["name"], Widgets.INK_FADED if is_locked else Widgets.INK)
+		var got := Research.progress(sim, kind)
+		tile["name"].text = Defs.DEFS[kind]["name"] + (" (%d%%)" % got if is_locked and got > 0 and got < 100 else "")
+	_show_engineer()
 	_describe()
 	stay_on_screen()
+
+
+## What he is at, whichever building is being looked at. He leaves the window once he has
+## worked out everything there is.
+func _show_engineer() -> void:
+	var kind := _sim.studying
+	var row := engineer.get_parent().get_parent() as Control
+	row.visible = not _sim.unlock_all and Research.ORDER.any(func(each: String) -> bool: return not Research.is_known(_sim, each))
+	_done.visible = kind != ""
+	var who := Widgets.ENGINEER.replace(", ", ", our ")
+	if kind == "":
+		var waits := Research.ORDER.any(func(each: String) -> bool: return Research.can_study(_sim, each))
+		engineer.text = "%s, will start in the morning." % who if waits else "%s, has nothing to work on for now." % who
+		return
+	var why := ", twice as fast, as %s" % STUDIED[kind][1] if Research.is_pressing(_sim, kind) else ""
+	engineer.text = "%s, is working out how to build %s%s. Ready in about %s." % [who, STUDIED[kind][0], why, Widgets.days(Research.days_left(_sim, kind))]
+	Widgets.fill_bar(_done, Research.progress(_sim, kind) / 100.0, 0)
+
+
+func _add_engineer() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var face := TextureRect.new()
+	face.custom_minimum_size = FACE
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	face.texture = Portrait.of(Widgets.ENGINEER)
+	row.add_child(face)
+	var beside := VBoxContainer.new()
+	beside.alignment = BoxContainer.ALIGNMENT_CENTER
+	beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(beside)
+	engineer = Widgets.paragraph(WIDTH - FACE.x - 12.0)
+	engineer.custom_minimum_size.y = 2 * LINE_HEIGHT  # So that the window stays the same size.
+	beside.add_child(engineer)
+	_done = Widgets.bar()
+	beside.add_child(_done)
+
+
+## The corner for something he hasn't worked out yet: the button puts him to it.
+func _offer_study() -> void:
+	var is_at_it := _sim.studying == chosen
+	var time := Widgets.days(Research.days_left(_sim, chosen))
+	problem.text = "The engineer is working this out." if is_at_it else "The engineer could work this out in about %s." % time
+	Widgets.tint(problem, Widgets.INK_FADED)
+	build_button.disabled = is_at_it
+	build_button.text = "Being worked out" if is_at_it else "Work on this now"
 
 
 func _describe() -> void:
@@ -168,6 +245,9 @@ func _describe() -> void:
 	_name.text = Defs.DEFS[chosen]["name"]
 	_text.text = Widgets.purpose(chosen)
 	needs.show_rows(_rows_for(plan))
+	if Research.can_study(_sim, chosen):
+		_offer_study()
+		return
 	problem.text = why_not if why_not != "" else _firewood_note(plan)
 	Widgets.tint(problem, Widgets.WAX if why_not != "" else Widgets.AMBER)
 	build_button.disabled = why_not != ""

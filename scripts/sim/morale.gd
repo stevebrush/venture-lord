@@ -5,6 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
@@ -66,7 +67,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		add.call(hated, B.COMPLAINTS[hated])
 	if settler.grief > 0:
 		add.call(B.Complaint.GRIEF, B.COMPLAINTS[B.Complaint.GRIEF] * settler.grief / B.GRIEVES_FOR)
-	var deaths := sim.deaths_lately.filter(func(when: int) -> bool: return sim.day() - when < B.DEATHS_REMEMBERED).size()
+	var deaths := Health.deaths_lately(sim)
 	if deaths > 1:
 		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
 	if not sim.bodies.is_empty() and settler.site >= 0 and not Burial.tends_graves(sim, settler) and Burial.lying_near(sim, settler.cell(), B.BODY_SEEN) > 0:

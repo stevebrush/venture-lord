@@ -32,6 +32,7 @@ const Place := preload("res://scripts/sim/place.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Research := preload("res://scripts/sim/research.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
@@ -57,7 +58,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 50
+const SAVE_VERSION := 51
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -76,6 +77,11 @@ var meetings: Array[Dictionary] = []
 ## What the advisers have stopped the governor to say: which "kind", on which "day". See
 ## warnings.gd.
 var warnings: Array[Dictionary] = []
+## What the engineer is working out how to build, or "" for nothing, whether the governor
+## told him to, and how many days' work he has done on each kind. See research.gd.
+var studying := ""
+var study_ordered := false
+var studied: Dictionary[String, int] = {}
 var reputation := B.REPUTATION  ## With London, out of 100. See standing.gd.
 ## Each judgment, in order: the "day", the reputation "before" and "after", whether it was
 ## the "last", and the "matters" that were weighed, as [Standing.Matter, change, number].
@@ -240,6 +246,7 @@ func tick() -> void:
 			rested_on = day()
 		Boats.new_day(self)
 		Standing.new_day(self)
+		Research.new_day(self)
 		Warnings.new_day(self)
 		Food.throw_out_bad(self)
 		Rats.new_day(self)
@@ -450,6 +457,8 @@ func apply_command(command: Dictionary) -> String:
 			return Worship.keep_sabbath(self, command["on"])
 		"no_work_no_food":
 			return Discipline.rule_idle(self, command["on"])
+		"study":
+			return Research.study(self, command["kind"])
 		"explore":
 			return Exploring.explore(self, command["goal"])
 		"eat_seed":
@@ -534,6 +543,9 @@ func to_dict() -> Dictionary:
 		"reports": reports.duplicate(true),
 		"meetings": meetings.duplicate(true),
 		"warnings": warnings.duplicate(true),
+		"studying": studying,
+		"study_ordered": study_ordered,
+		"studied": studied.duplicate(),
 		"reputation": reputation,
 		"evaluations": evaluations.duplicate(true),
 		"last_look": last_look.duplicate(),
@@ -634,6 +646,11 @@ func from_dict(data: Dictionary) -> void:
 	reports.assign(_whole_numbers(data["reports"]))
 	meetings.assign(_whole_numbers(data["meetings"]))
 	warnings.assign(_whole_numbers(data["warnings"]))
+	studying = data["studying"]
+	study_ordered = data["study_ordered"]
+	studied.clear()
+	for kind: String in data["studied"]:
+		studied[kind] = int(data["studied"][kind])
 	reputation = int(data["reputation"])
 	evaluations.assign(_whole_numbers(data["evaluations"]))
 	last_look = _whole(data["last_look"])

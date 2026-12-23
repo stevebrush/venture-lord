@@ -42,7 +42,6 @@ func test_households_wives_come_with_the_second_ship() -> void:
 	var sim := _colony()
 	sim.apply_command({"type": "dev_unlock", "on": false})
 	for ship in 2:
-		check(Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE, "houses can't be built before ship %d" % (ship + 1))
 		check(_women(sim).is_empty(), "there are women before ship %d" % (ship + 1))
 		for part in 12:
 			if sim.ship.landings.size() > ship and not sim.ship.is_about():

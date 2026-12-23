@@ -55,6 +55,9 @@ func test_advice_names_the_cause() -> void:
 	var sim := Colony.new()
 	sim.setup(1, Place.jamestown())
 	check_eq(Advice._sickness(sim), "", "with nobody sick")
+	Health.fall_sick(sim, sim.settlers[0], Settler.Cause.WATER)
+	check(Advice._sickness(sim).contains("engineer"), "before anyone can dig a well: '%s'" % Advice._sickness(sim))
+	sim.studied[Defs.WELL] = int(Defs.DEFS[Defs.WELL]["study"])
 	var words := {
 		Settler.Cause.WATER: "Dig a well", Settler.Cause.FOOD: "Bad barrels", Settler.Cause.MARSH: "marsh",
 		Settler.Cause.COLD: "Bunkhouses", Settler.Cause.BODIES: "graveyard", Settler.Cause.CAUGHT: "each other",

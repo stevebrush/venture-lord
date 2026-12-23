@@ -206,6 +206,10 @@ const WARN_RATS := 5  ## Barrels eaten by them.
 const WARN_NO_FIRE := 6  ## Days after landing.
 const WARN_MORALE := 40  ## On average.
 const WARN_WINTER := 9  ## The month from which they talk of roofs.
+const STUDY_HURRY := 2  ## How many days' work the engineer does in one, on what is pressing.
+const STUDY_DEATHS := 4  ## In a short time, for a chapel to be.
+const STUDY_CAUGHT := 5  ## People sick from each other at once, for houses to be.
+const WARN_ENGINEER := 1  ## The day he introduces himself.
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.

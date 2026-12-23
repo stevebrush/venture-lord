@@ -141,6 +141,7 @@ func _ready() -> void:
 		_hud.build.hide()
 		set_tool(Hud.Tool.BUILD, kind)
 	)
+	_hud.study_chosen.connect(func(kind: String) -> void: command({"type": "study", "kind": kind}))
 	_hud.building_opened.connect(_go_to)
 	_hud.stores_toggled.connect(toggle_stores)
 	_hud.stores.closed.connect(toggle_stores)
@@ -202,6 +203,13 @@ func _ready() -> void:
 		_hud.warning.hide()
 		_map.eye.locked = false
 		_stop_for_player()
+	)
+	_hud.warning.build_wanted.connect(func(kind: String) -> void:
+		_hud.warning.hide()
+		_map.eye.locked = false
+		if not _stop_for_player():
+			_close_windows()
+			_hud.build.open(kind)
 	)
 	_hud.explore_toggled.connect(toggle_explore)
 	_hud.explore.closed.connect(toggle_explore)

@@ -41,8 +41,8 @@ enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING, HUNTING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, having seed corn,
-## someone dying, a well, a hunter's camp, or a woman in the colony. LATER is for what has no use in the game yet.
-enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS }
+## someone dying, a well, a hunter's camp, or the engineer's plans. LATER is for what has no use in the game yet.
+enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS, PLANS }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -56,6 +56,7 @@ enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS }
 ## keeps: goods stored here. slots: how many barrels and tools it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
 ## still walk across it once it is done. unlock: what it waits for.
+## study: how many days the engineer needs to work out how to make one. See research.gd.
 ## Where people cook, cook_ticks: work for each barrel. barrel_meals: what it makes of one.
 ## most_meals: how many it can have ready. load_barrels: what it cooks over a load of wood.
 const DEFS := {
@@ -107,6 +108,7 @@ const DEFS := {
 	# A cellar with bread ovens in its walls, by the well. See kitchens.gd.
 	KITCHEN: {
 		"name": "Kitchen",
+		"study": 36,
 		"size": Vector2i(3, 2),
 		"timber": 35,
 		"work": 100 * B.TICKS_PER_DAY,
@@ -154,6 +156,7 @@ const DEFS := {
 	},
 	WELL: {
 		"name": "Well",
+		"study": 21,
 		"size": Vector2i(2, 2),
 		"timber": 0,
 		"work": 40 * B.TICKS_PER_DAY,
@@ -202,6 +205,7 @@ const DEFS := {
 	# colony. See households.gd.
 	HOUSE: {
 		"name": "House",
+		"study": 45,
 		"size": Vector2i(2, 2),
 		"timber": 30,
 		"work": 80 * B.TICKS_PER_DAY,
@@ -220,6 +224,7 @@ const DEFS := {
 	# worship.gd.
 	CHAPEL: {
 		"name": "Chapel",
+		"study": 36,
 		"size": Vector2i(5, 2),
 		"timber": 40,
 		"work": 160 * B.TICKS_PER_DAY,
@@ -271,6 +276,7 @@ const DEFS := {
 	# See smoking.gd.
 	SMOKEHOUSE: {
 		"name": "Smokehouse",
+		"study": 24,
 		"size": Vector2i(2, 2),
 		"timber": 20,
 		"work": 15 * B.TICKS_PER_DAY,
@@ -302,6 +308,7 @@ const DEFS := {
 	# A small house for the watch, with the stocks before it. See discipline.gd.
 	WATCH_HOUSE: {
 		"name": "Watch house",
+		"study": 30,
 		"size": Vector2i(2, 2),
 		"timber": 15,
 		"work": 4 * B.TICKS_PER_DAY,

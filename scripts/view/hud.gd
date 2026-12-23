@@ -6,6 +6,8 @@ signal speed_chosen(speed: int)
 signal build_toggled
 signal building_chosen(kind: String)
 signal building_turned
+## The engineer is to work out how to build this.
+signal study_chosen(kind: String)
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
 signal rations_cut(on: bool)
@@ -32,6 +34,7 @@ const EndingWindow := preload("res://scripts/view/ending_window.gd")
 const EvaluationWindow := preload("res://scripts/view/evaluation_window.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Research := preload("res://scripts/sim/research.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
@@ -142,6 +145,7 @@ func _ready() -> void:
 	root.add_child(window)
 	build = BuildWindow.new()
 	build.building_chosen.connect(func(kind: String) -> void: building_chosen.emit(kind))
+	build.study_chosen.connect(func(kind: String) -> void: study_chosen.emit(kind))
 	root.add_child(build)
 	explore = ExploreWindow.new()
 	root.add_child(explore)
@@ -313,7 +317,7 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "fowl_leave":
 			lines.append("The geese are flying north, and the marshes are quiet.")
 		elif item["kind"] == "catch_bad":
-			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else "A smokehouse would keep it."))
+			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else ("A smokehouse would keep it." if Research.is_known(sim, Defs.SMOKEHOUSE) else "The engineer could work out a smokehouse, to keep it.")))
 			bad = true
 		elif item["kind"] == "hunted_out":
 			lines.append("There are no deer left near the %s, and its hunters are idle. More come each June." % item["name"].to_lower())
@@ -340,7 +344,7 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "well":
 			lines.append("The well is dug. %s" % ("The water will stay sweet." if item["sweet"] else "The water won't stay sweet in high summer."))
 			if item["is_first"]:
-				lines.append("You can build a kitchen near it now.")
+				lines.append("You can build a kitchen near it now." if Research.is_known(sim, Defs.KITCHEN) else "The engineer can work out how to build a kitchen now.")
 		elif item["kind"] == "traded":
 			var bought: Array[String] = []
 			if item["seed"] > 0:

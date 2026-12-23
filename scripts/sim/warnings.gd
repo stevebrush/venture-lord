@@ -2,9 +2,11 @@ extends RefCounted
 ## What will end in disaster if the governor does nothing: the advisers stop the game to
 ## say so, once for each, and it is kept with their advice. What they say is in the view.
 ##
-## They look once a day, and bring up one thing at a time, the most pressing first.
+## They look once a day, and bring up one thing at a time, the most pressing first. The
+## engineer does it too, to say that he is there, and each time that he has worked out how
+## to make something: PLANS, with which "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, GLOOM, WINTER, FIREWOOD, LONDON }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, GLOOM, WINTER, FIREWOOD, LONDON, ENGINEER, PLANS }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -76,6 +78,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return is_near and Housing.homes(sim) < sim.settlers.size() * 3 / 4
 		Kind.FIREWOOD:
 			return Winter.is_short(sim)
+		Kind.ENGINEER:
+			return sim.day() >= B.WARN_ENGINEER and sim.studying != ""
 		Kind.LONDON:
 			return sim.ending == Standing.Ending.PLAYING and sim.day() >= B.WARN_LONDON and Standing.would_be(sim) < B.WARNED_BELOW
 	return false

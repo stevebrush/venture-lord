@@ -3,6 +3,8 @@ extends "res://scripts/view/modal.gd"
 ## about it: a likeness of them, and what they say. It is kept on the desk's Advice page.
 
 signal read
+## The player wants the Build window, at this kind of building.
+signal build_wanted(kind: String)
 
 const Advice := preload("res://scripts/view/advice.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -16,6 +18,8 @@ var _title: Label
 var _portrait: TextureRect
 var _words: Label
 var _who: Label
+var go_button: Button  ## To the Build window, for what the engineer says.
+var _kind := ""
 
 
 func _init() -> void:
@@ -43,11 +47,18 @@ func _init() -> void:
 	_who = Widgets.paragraph(WIDTH)
 	Widgets.tint(_who, Widgets.INK_FADED)
 	beside.add_child(_who)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	buttons.add_theme_constant_override("separation", 10)
+	column.add_child(buttons)
+	go_button = Widgets.button("")
+	go_button.custom_minimum_size.x = 130
+	go_button.pressed.connect(func() -> void: build_wanted.emit(_kind))
+	buttons.add_child(go_button)
 	var done := Widgets.button("Okay")
 	done.custom_minimum_size.x = 130
-	done.size_flags_horizontal = Control.SIZE_SHRINK_END
 	done.pressed.connect(func() -> void: read.emit())
-	column.add_child(done)
+	buttons.add_child(done)
 
 
 ## `given` is one of Colony.warnings.
@@ -56,5 +67,8 @@ func open(sim: Colony, given: Dictionary) -> void:
 	_title.text = said["title"]
 	_words.text = "“%s”" % said["say"]
 	_who.text = "— %s" % said["who"]
-	_portrait.texture = Portrait.sailor() if said["who"] == Widgets.SAILOR else Portrait.soldier()
+	_portrait.texture = Portrait.of(said["who"])
+	go_button.visible = said["who"] == Widgets.ENGINEER
+	_kind = given.get("building", sim.studying)
+	go_button.text = "Choose for him" if not given.has("building") else "Build it"
 	visible = true

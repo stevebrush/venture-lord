@@ -125,7 +125,7 @@ func test_smoke_unlocks_with_hunters() -> void:
 	var camp := _place(sim, sim.map.landing - Vector2i(22, 0), Defs.HUNTING_CAMP)
 	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.HUNTERS, "with a camp only begun")
 	sim.apply_command({"type": "dev_finish", "id": camp.id})
-	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.NONE, "with a camp")
+	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.PLANS, "with a camp")
 
 
 func test_smoke_fish_have_seasons() -> void:

@@ -1,13 +1,24 @@
 extends RefCounted
-## Likenesses of the governor's two advisers, for when they stop the game to say something.
-## Placeholder art, drawn by code like the rest. Both men are made up.
+## Likenesses of the governor's advisers and engineer, for when they stop the game to say
+## something. Placeholder art, drawn by code like the rest. All of them are made up.
 
 const Pen := preload("res://scripts/view/pen.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 
 const SIZE := Vector2i(150, 180)
 const INK := Color(0.16, 0.11, 0.09)
 
 static var _made: Dictionary[String, Texture2D] = {}
+
+
+## The likeness of Widgets.SOLDIER, SAILOR or ENGINEER.
+static func of(who: String) -> Texture2D:
+	match who:
+		Widgets.SAILOR:
+			return sailor()
+		Widgets.ENGINEER:
+			return engineer()
+	return soldier()
 
 
 ## Captain Hale: an old soldier in a morion and a steel gorget, gray, with a scar.
@@ -98,7 +109,50 @@ static func sailor() -> Texture2D:
 	return _made["sailor"]
 
 
-## What both have: a head seen from the front, lit from the left.
+## Tobias Reeve: bareheaded and bald on top, with a ruff, a square and a roll of plans, and
+## the frame of a house going up behind him.
+static func engineer() -> Texture2D:
+	if not _made.has("engineer"):
+		var pen := Pen.new(SIZE, Vector2(SIZE) * 0.5)
+		const SKIN := Color(0.84, 0.65, 0.53)
+		const HAIR := Color(0.24, 0.18, 0.14)
+		const COAT := Color(0.27, 0.33, 0.24)
+		const LINEN := Color(0.91, 0.88, 0.80)
+		const PAPER := Color(0.87, 0.79, 0.61)
+		_frame(pen)
+		pen.poly([Vector2(-14, 14), Vector2(14, 14), Vector2(17, 44), Vector2(-17, 44)], SKIN.darkened(0.2))
+		pen.poly([Vector2(-18, 36), Vector2(18, 36), Vector2(46, 48), Vector2(58, 66), Vector2(62, 92), Vector2(-62, 92), Vector2(-58, 66), Vector2(-46, 48)], COAT)
+		pen.poly([Vector2(18, 36), Vector2(46, 48), Vector2(58, 66), Vector2(62, 92), Vector2(38, 92), Vector2(33, 60)], COAT.darkened(0.25))
+		pen.line(Vector2(0, 46), Vector2(0, 92), 1.5, COAT.darkened(0.4))
+		for i in 4:
+			pen.ellipse(Vector2(4, 56 + i * 9), Vector2(1.8, 1.8), Color(0.72, 0.62, 0.38))
+		for side: float in [-1.0, 1.0]:  # Hair round the back of the head.
+			pen.poly([Vector2(21 * side, -40), Vector2(29 * side, -32), Vector2(31 * side, -4), Vector2(26 * side, 14), Vector2(18 * side, 14)], HAIR.darkened(0.1))
+		pen.ellipse(Vector2(0, 33), Vector2(32, 10), LINEN.darkened(0.14))  # The ruff.
+		pen.ellipse(Vector2(0, 31), Vector2(31, 8.5), LINEN)
+		for i in 13:
+			var x := -28.0 + i * 4.7
+			pen.line(Vector2(x * 0.6, 27), Vector2(x, 38 - absf(x) * 0.2), 1.0, LINEN.darkened(0.22))
+		pen.ellipse(Vector2(0, -38), Vector2(24, 23), SKIN)  # A bald crown, and the light on it.
+		pen.ellipse(Vector2(-8, -48), Vector2(8, 5), SKIN.lightened(0.16))
+		_face(pen, SKIN, HAIR)
+		pen.line(Vector2(-12, -30), Vector2(12, -30), 1.0, SKIN.darkened(0.2))
+		pen.line(Vector2(-10, -35), Vector2(10, -35), 1.0, SKIN.darkened(0.16))
+		pen.poly([Vector2(-9, 17), Vector2(9, 17), Vector2(6, 30), Vector2(0, 39), Vector2(-6, 30)], HAIR)  # A pointed beard.
+		pen.poly([Vector2(0, 17), Vector2(9, 17), Vector2(6, 30), Vector2(0, 39)], HAIR.darkened(0.15))
+		_mouth(pen, HAIR.lightened(0.08))
+		# Plans, rolled up under one arm, and a carpenter's square.
+		pen.poly([Vector2(-70, 60), Vector2(-24, 78), Vector2(-28, 92), Vector2(-75, 76)], PAPER)
+		pen.poly([Vector2(-73, 70), Vector2(-26, 87), Vector2(-28, 92), Vector2(-75, 76)], PAPER.darkened(0.2))
+		pen.ellipse(Vector2(-26, 85), Vector2(4, 7.5), PAPER.lightened(0.2))
+		pen.ellipse(Vector2(-26, 85), Vector2(2, 4.5), PAPER.darkened(0.35))
+		pen.line(Vector2(34, 92), Vector2(44, 56), 5.0, Color(0.62, 0.46, 0.27))
+		pen.line(Vector2(43, 57), Vector2(66, 64), 5.0, Color(0.62, 0.46, 0.27))
+		_made["engineer"] = pen.finish()["texture"]
+	return _made["engineer"]
+
+
+## What they all have: a head seen from the front, lit from the left.
 static func _face(pen: Pen, skin: Color, hair: Color) -> void:
 	for side: float in [-1.0, 1.0]:
 		pen.ellipse(Vector2(25.5 * side, -11), Vector2(4.2, 7), skin.darkened(0.16))
@@ -126,6 +180,20 @@ static func _mouth(pen: Pen, hair: Color) -> void:
 	pen.ellipse(Vector2(0, 14.4), Vector2(6.5, 2.4), Color(0.62, 0.33, 0.28))
 	pen.line(Vector2(-6.5, 13.6), Vector2(6.5, 13.6), 1.2, Color(0.30, 0.14, 0.11))
 	pen.poly([Vector2(0, 6), Vector2(8, 8), Vector2(16, 14), Vector2(6, 12.6), Vector2(0, 11), Vector2(-6, 12.6), Vector2(-16, 14), Vector2(-8, 8)], hair)
+
+
+static func _frame(pen: Pen) -> void:
+	pen.poly([Vector2(-75, -90), Vector2(75, -90), Vector2(75, 90), Vector2(-75, 90)], Color(0.78, 0.83, 0.82))
+	pen.poly([Vector2(-75, 26), Vector2(75, 14), Vector2(75, 90), Vector2(-75, 90)], Color(0.45, 0.53, 0.33))
+	const OAK := Color(0.57, 0.42, 0.26)
+	for x: float in [-62.0, -34.0, 38.0, 64.0]:
+		pen.line(Vector2(x, -34), Vector2(x, 60), 6.0, OAK)
+	pen.line(Vector2(-70, -34), Vector2(72, -34), 6.0, OAK.darkened(0.12))
+	pen.line(Vector2(-70, 14), Vector2(72, 14), 5.0, OAK.darkened(0.12))
+	pen.line(Vector2(-62, 12), Vector2(-36, -32), 4.0, OAK.darkened(0.2))
+	pen.line(Vector2(64, 12), Vector2(40, -32), 4.0, OAK.darkened(0.2))
+	pen.line(Vector2(-72, -32), Vector2(0, -86), 6.0, OAK)
+	pen.line(Vector2(72, -32), Vector2(0, -86), 6.0, OAK)
 
 
 static func _palisade(pen: Pen) -> void:

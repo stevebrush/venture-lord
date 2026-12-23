@@ -161,6 +161,7 @@ func _init() -> void:
 	var sites := _row(column, "Finish")
 	_finish_one = _add_button(sites, "This building", func() -> void: finish_chosen.emit(false))
 	_add_button(sites, "Every site", func() -> void: finish_chosen.emit(true))
+	_add_button(sites, "The plans", func() -> void: ordered.emit({"type": "dev_plans"})).tooltip_text = "The engineer is ready tomorrow with what he is working on"
 	_unlock = Widgets.button("Unlock all", true)
 	_unlock.tooltip_text = "Everything can be built, though it still has to be paid for"
 	_unlock.pressed.connect(func() -> void:

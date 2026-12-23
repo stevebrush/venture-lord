@@ -124,6 +124,11 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		"dev_unlock":
 			sim.unlock_all = command["on"]
 			return ""
+		"dev_plans":  # The engineer finishes what he is at, at the end of the day.
+			if sim.studying == "":
+				return "The engineer has nothing to do."
+			sim.studied[sim.studying] = int(Defs.DEFS[sim.studying]["study"])
+			return ""
 		"dev_reveal":
 			sim.map.explore(Vector2i.ONE * WorldMap.SIZE / 2, WorldMap.SIZE)
 			return ""

@@ -20,6 +20,8 @@ extends SceneTree
 ## --barrels=130 to begin with that many, or --trade=no to buy nothing.
 ## Add --react=yes to build more fishing stages and hunter's camps when food runs short, as a
 ## player would, while there are idle people for them.
+## Add --plans=all to have the engineer know how to build everything from the start, or
+## --plans=well,chapel to put him to those first, in that order. He chooses for himself otherwise.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
 ## Add --houses=5 to build that many houses, or --houses=all for enough for everyone, by
@@ -57,6 +59,7 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -188,6 +191,7 @@ func _does_without(kind: String) -> bool:
 
 
 func _govern(sim: Colony) -> void:
+	_put_to_study(sim)
 	var left := Food.days_of_food(sim)
 	var cuts := left < WORRIED and Food.can_cut_rations(sim)
 	if cuts != (sim.ration == B.Ration.SHORT):
@@ -363,8 +367,22 @@ func _mark_trees(sim: Colony, camp: Building) -> void:
 			return
 
 
+func _put_to_study(sim: Colony) -> void:
+	if not _options.has("plans"):
+		return
+	if _options["plans"] == "all":
+		for kind in Research.ORDER:
+			sim.studied[kind] = int(Defs.DEFS[kind]["study"])
+		return
+	for kind: String in _options["plans"].split(","):
+		if Research.can_study(sim, kind):
+			if sim.studying != kind:
+				sim.apply_command({"type": "study", "kind": kind})
+			return
+
+
 func _build(sim: Colony, kind: String) -> bool:
-	if _does_without(kind) or Construction.lumber_problem(sim, kind) != "":
+	if _does_without(kind) or Construction.waits_for(sim, kind) != Defs.Unlock.NONE or Construction.lumber_problem(sim, kind) != "":
 		return false
 	var places := _places_to_try(sim, kind)
 	if kind == Defs.WELL and _options.get("well", "") == "hollow":  # Nearest first.

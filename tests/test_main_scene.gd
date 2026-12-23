@@ -17,10 +17,12 @@ const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
+const Research := preload("res://scripts/sim/research.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -317,12 +319,19 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 			continue
 		await _describe(kind)
 		check_eq(build._name.text, Defs.DEFS[kind]["name"], "what is described")
+		check_eq(build.build_button.text == "Work on this now", kind in [Defs.WELL, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE], "whether the engineer can work on a %s" % kind)
 		check_eq(build.build_button.disabled, kind in [Defs.GRAVEYARD, Defs.KITCHEN, Defs.SMOKEHOUSE], "whether a %s is locked at the start: '%s'" % [kind, build.problem.text])
 		check_eq(build.size, size, "the size of the window for a %s" % kind)
 	await _describe(Defs.GRAVEYARD)
 	check(build.problem.text.contains("nobody to bury"), "of the graveyard it says '%s'" % build.problem.text)
 	await _click(_middle(build.build_button))
 	check(_main._tool == Hud.Tool.LOOK and build.visible, "a locked button did something")
+	await _describe(Defs.CHAPEL)
+	await _click(_middle(build.build_button))
+	await _frames(2)
+	check(_main._tool == Hud.Tool.LOOK and build.visible, "putting the engineer to work closed the window")
+	check(sim.studying == Defs.CHAPEL and build.build_button.disabled, "the engineer wasn't put to a chapel")
+	check(build.engineer.text.contains("a chapel"), "of the engineer it says '%s'" % build.engineer.text)
 	await _key(KEY_ESCAPE)
 
 	# There are more than fit, and the wheel scrolls to them. The button is always in reach.
@@ -334,7 +343,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(build._strip.scroll_horizontal > 100, "the wheel doesn't scroll it")
 	sim.apply_command({"type": "dev_unlock", "on": true})
 	await _describe(Defs.FIELD)
-	check_eq(build.size, size, "the size of the window with every building in it")
+	check(build.size.x == size.x and build.size.y < size.y, "the window is %s, with no engineer in it, and was %s" % [build.size, size])
 	check(root.get_visible_rect().encloses(build.build_button.get_global_rect()), "the Build button is off the screen")
 	sim.apply_command({"type": "dev_unlock", "on": false})
 	await _key(KEY_ESCAPE)
@@ -546,6 +555,37 @@ func test_the_unknown_country() -> void:
 	await _frames(2)
 
 
+## He stops the game when he is done, and his button goes straight to the building.
+func test_the_engineer_says_when_he_is_done() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var hud := _main._hud
+	sim.warnings.append({"kind": Warnings.Kind.PLANS, "day": sim.day(), "building": Defs.CHAPEL})
+	sim.studied[Defs.CHAPEL] = int(Defs.DEFS[Defs.CHAPEL]["study"])
+	Main.is_quiet = false
+	_main._stop_for_player()
+	Main.is_quiet = true
+	await _frames(2)
+	check(hud.warning.visible and hud.warning.go_button.visible, "he doesn't stop the game")
+	await _click(_middle(hud.warning.go_button))
+	await _frames(2)
+	check(not hud.warning.visible and hud.build.visible and not _main._map.eye.locked, "the button doesn't go to the Build window")
+	check_eq(hud.build.chosen, Defs.CHAPEL, "what it shows")
+	check(hud.build.build_button.text.begins_with("Build"), "the button says '%s'" % hud.build.build_button.text)
+	_main.queue_free()
+	await _frames(2)
+
+
+## The engineer has worked out everything that he can.
+func _know_everything(sim: Colony) -> void:
+	for kind in Research.ORDER:
+		sim.studied[kind] = int(Defs.DEFS[kind]["study"])
+
+
 func test_wells_and_the_sick() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -553,6 +593,7 @@ func test_wells_and_the_sick() -> void:
 	await _frames(3)
 	_hold_still()
 	var sim := _main.sim
+	_know_everything(sim)
 	sim.apply_command({"type": "dev_reveal"})
 	var hud := _main._hud
 	var ordinary := Vector2i(-1, -1)
@@ -994,6 +1035,7 @@ func test_rations_and_the_people_window() -> void:
 	await _frames(3)
 	_hold_still()
 	var sim := _main.sim
+	_know_everything(sim)
 	var people := _main._hud.people
 	_look(sim.map.landing - Vector2i(8, 0))
 	await _frames(2)

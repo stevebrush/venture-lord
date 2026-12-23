@@ -269,7 +269,7 @@ What the player ran into, in their first long game on random land. "Done" means 
 3. *Orders that aren't done already (23).* London asks only for what the colony hasn't got, and more of it: freight as above, a palisade, stores for the next arrivals.
 4. *Fire (23):* rarely, and never without a warning first. On 7 January 1608 it left three houses standing.
 
-Not proposed: keeping buildings back until the second year, which takes choices away in the very months that have too few of them; and slower building, which is only more waiting. The whole fort went up in about a month.
+Not proposed: keeping buildings back until the second year, which takes choices away in the very months that have too few of them (the engineer does it in another way: see below); and slower building, which is only more waiting. The whole fort went up in about a month.
 
 ## Specialized buildings, for later
 
@@ -286,7 +286,15 @@ Steve likes these, and they are for later. Each is unlocked by a person who arri
 
 Not checked yet: when a surgeon and a smith really came.
 
-**Under discussion: a harder start, with a builder among the advisers.** Some of the buildings there are now would be shut at first, and a master carpenter would work out how to make them as problems come up, one at a time, with the player choosing which. The first well in the fort was only dug in about 1609 ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/james-forts-first-well/)), and the first to land lived in tents before there were houses.
+**The engineer (built).** Steve wanted the first months to feel more rudimentary and brutal, and the finer buildings to be worked out as problems come up, as research is in RollerCoaster Tycoon. So Tobias Reeve, who is made up, works out how to build them, one at a time (`research.gd`).
+
+- *From the start:* lumber camp, cook fire, storehouse, bunkhouse, fishing stage, hunter's camp and outpost. The graveyard still waits for a death, and corn fields for seed.
+- *His to work out,* in days: well 21, smokehouse 24 (after a hunter's camp), watch house 30, chapel 36, kitchen 36 (after a well), house 45.
+- *Who chooses:* he does, unless told. He goes to whatever people are suffering from, and gets on with that twice as fast: bad water for the well, thieves for the watch house, four deaths in a short time for the chapel, the first families or five who caught it from each other for houses, a quarter of the colony eating cold for the kitchen, and rotting catch for the smokehouse. The player can put him to anything, under Build, and nothing he has done is lost. He never sits idle, so there is nothing to nag about.
+- *Why this and not a date:* shutting buildings away for months would only take choices from the player. What to work out first is a choice, and a hard one.
+- *As measured,* on maps 0, 1, 3, 5 and 7, with a governor who digs in a hollow and reacts to hunger. Dead by 1 October: 10 with everything known from the start, 15 with the engineer choosing (he takes the well first). By the end of March, 29 and 35. With the well left until last, 45 by October, when it was measured with waits a third shorter than now. Nearly half of the real colony were dead by that September.
+- *History:* the first well in the fort was only dug in about 1609 ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/james-forts-first-well/)), and the first to land lived in tents before there were houses. A player can do much better, as they should be able to.
+- *Later:* the specialized buildings above can join his list, some only once the right person has come by ship.
 
 ## Set aside, to try if playing calls for it
 
