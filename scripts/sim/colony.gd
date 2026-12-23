@@ -23,6 +23,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
@@ -319,11 +320,20 @@ func idle_count() -> int:
 	return workers_at(0).size()
 
 
-## The ids of everyone sent to a building. Use 0 for the idle.
+## Those and whoever keeps house: everyone who could be sent somewhere now.
+func free_count() -> int:
+	return settlers.filter(func(each: Settler) -> bool: return each.is_idle()).size()
+
+
+## The ids of everyone sent to a building. Use 0 for the idle, which those who keep house
+## are not.
 func workers_at(building_id: int) -> Array[int]:
 	var ids: Array[int] = []
+	var keepers: Dictionary[int, int] = {}
+	if building_id == 0:
+		keepers = Households.keepers(self)
 	for settler in settlers:
-		if settler.site == building_id and (building_id != 0 or settler.is_idle()):
+		if settler.site == building_id and (building_id != 0 or (settler.is_idle() and not keepers.has(settler.id))):
 			ids.append(settler.id)
 	return ids
 

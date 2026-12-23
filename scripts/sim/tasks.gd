@@ -139,6 +139,8 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		var chapel := Worship.gathers_at(sim, settler)
 		if chapel != Colony.NOWHERE:
 			_stroll(sim, settler, chapel, 5)
+		elif Households.keeps_house(sim, settler):
+			_go_about_the_house(sim, settler)
 		else:
 			_retire(sim, settler)
 	else:
@@ -146,6 +148,16 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		# Those with nothing to do for now wait by their own site.
 		if _is_crowded(sim, settler) or WorldMap.distance(settler.cell(), site.cell) > WAITING_REACH:
 			_stroll(sim, settler, site.cell, 3)
+
+
+## Whoever keeps house goes from one thing by its walls to the next.
+static func _go_about_the_house(sim: Colony, settler: Settler) -> void:
+	settler.wait = sim.rng.randi_range(15, 50)
+	var beside := sim.map.cells_beside(sim.building_by_id(settler.home).rect())
+	var spot: Vector2i = beside[sim.rng.randi_range(0, beside.size() - 1)] if not beside.is_empty() else settler.cell()
+	if spot != settler.cell() and sim.map.reachable(settler.cell(), spot):
+		settler.task = Settler.Task.WANDER
+		settler.path = sim.map.find_path(settler.cell(), spot)
 
 
 ## Sends someone with nothing to do to their tent or home.

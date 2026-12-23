@@ -394,7 +394,9 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "carrying food home"
 	var site := sim.building_by_id(settler.site)
 	if site == null:
-		return "sick" if settler.sick > 0 else "idle"
+		if settler.sick > 0:
+			return "sick"
+		return "keeping house" if Households.keeps_house(sim, settler) else "idle"
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
 	var place := site.title().to_lower()

@@ -13,6 +13,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -173,9 +174,9 @@ func _is_grouped() -> bool:
 func _passes(settler: Settler) -> bool:
 	match _filter:
 		Filter.IDLE:
-			return settler.is_idle()
+			return settler.is_idle() and not Households.keeps_house(_sim, settler)
 		Filter.WORKING:
-			return settler.site != 0
+			return settler.site != 0 or Households.keeps_house(_sim, settler)
 		Filter.HUNGRY:
 			return settler.hunger_state() != Settler.Hunger.FED
 		Filter.SICK:

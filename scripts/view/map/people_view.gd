@@ -11,6 +11,7 @@ const Discipline := preload("res://scripts/sim/discipline.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
@@ -116,6 +117,7 @@ var tents: Dictionary[Vector2i, Array] = {}  ## Who sleeps in each, by its cell.
 var boats: BoatsView  ## For those who are out in one.
 var _land: LandView
 var _builders: Dictionary[Vector2i, Array] = {}  ## Those at work on a building, by the cell they stand in.
+var _keepers: Dictionary[int, int] = {}  ## Who keeps house. See Households.keepers().
 var _body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
 var _pack := ArrayMesh.new()
@@ -193,6 +195,7 @@ func _may_be_hidden(at: Vector2) -> bool:
 func show_state(sim: Colony, between: float, delta: float, speed: float) -> void:
 	var there: Dictionary[int, bool] = {}
 	_find_builders(sim)
+	_keepers = Households.keepers(sim)
 	for settler in sim.settlers:
 		there[settler.id] = true
 		if not _figures.has(settler.id):
@@ -248,7 +251,7 @@ func are_visitors_near(camera: Camera3D, at: Vector2, reach: float) -> bool:
 func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta: float, speed: float) -> void:
 	# The idle are in their tent or bunkhouse, but for a few whose trouble should be seen.
 	var in_despair := settler.morale < B.DESERTS_BELOW and settler.sick == 0
-	figure.root.visible = in_despair or sim.tick_count < settler.bandit_until or not Camp.is_inside(sim, settler, tents)
+	figure.root.visible = in_despair or sim.tick_count < settler.bandit_until or _keepers.has(settler.id) or not Camp.is_inside(sim, settler, tents)
 	var at := figure.before.lerp(settler.pos, between)
 	var line := _builders.get(settler.cell(), []) as Array
 	var aside := Vector2(settler.id * 7 % 15 - 7, settler.id * 5 % 13 - 6) * 0.018  # So that a crowd doesn't stack up.
@@ -311,6 +314,9 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		# The idle sit about, all but a few; those in despair sit with their heads in their hands.
 		if settler.refuses or settler.morale < B.DESERTS_BELOW:
 			move = "slump"
+		elif _keepers.has(settler.id):
+			move = "sweep"
+			tool = "broom"
 		elif settler.id % 4 != 0:
 			move = "sit"
 	var site := sim.building_by_id(settler.site)
@@ -593,6 +599,12 @@ func _make_tools() -> void:
 	maker.box(Vector3(0, 0, 0.16), Vector3(0.022, 0.024, 0.82), shaft)
 	maker.box(Vector3(0, -0.06, 0.56), Vector3(0.12, 0.12, 0.018), IRON)
 	_keep_tool("hoe", maker)
+	# The broom points at the ground when the arms are held out before her.
+	var down := Basis(Vector3.RIGHT, 1.95)
+	maker.box(down * Vector3(0, 0, 0.10), Vector3(0.020, 0.020, 0.72), shaft, down)
+	maker.box(down * Vector3(0, 0, 0.43), Vector3(0.050, 0.050, 0.03), LEATHER, down)
+	maker.box(down * Vector3(0, 0, 0.53), Vector3(0.105, 0.045, 0.19), BuildingModels.CUT_WOOD * 0.95, down)
+	_keep_tool("broom", maker)
 	maker.box(Vector3(0, 0, 0.62), Vector3(0.014, 0.014, 1.35), shaft)
 	maker.box(Vector3(0, -0.42, 1.29), Vector3(0.004, 0.84, 0.004), LINEN)
 	_keep_tool("rod", maker)
@@ -723,6 +735,10 @@ func _make_moves() -> void:
 		"ForeR": [-0.55, -0.80, -0.35, -0.55], "Spine": [0.42, 0.22, 0.52, 0.42], "Head": [-0.1, 0.0, -0.15, -0.1],
 		"LegL": [-0.25, -0.20, -0.28, -0.25], "LegR": [0.28, 0.24, 0.30, 0.28], "ShinL": [0.25, 0.18, 0.30, 0.25], "ShinR": [0.08, 0.05, 0.08, 0.08],
 	}, [-0.01, 0.0, -0.02, -0.01], [0.0, 0.55, 0.85, 1.3])
+	_add_move("sweep", 1.5, {
+		"ArmL": [-0.55, -0.80, -0.55], "ArmR": [-0.60, -0.90, -0.60], "ForeL": [-0.75, -0.50, -0.75],
+		"ForeR": [-0.35, -0.20, -0.35], "Spine": [0.18, 0.28, 0.18], "Head": [0.10, 0.05, 0.10],
+	}, [0.0, -0.005, 0.0])
 	_add_move("stir", 1.8, {
 		"ArmR": [-0.95, -1.15, -0.95, -0.80, -0.95], "ForeR": [-0.55, -0.35, -0.55, -0.70, -0.55], "ArmL": [-0.35, -0.35, -0.35, -0.35, -0.35],
 		"ForeL": [-0.9, -0.9, -0.9, -0.9, -0.9], "Spine": [0.24, 0.28, 0.24, 0.20, 0.24], "Head": [0.15, 0.15, 0.15, 0.15, 0.15],
@@ -779,6 +795,11 @@ func _add_move(title: String, length: float, bends: Dictionary, lift: Array, mom
 		for i in bends[bone].size():
 			var when: float = moments[i] if moments else length * i / (bends[bone].size() - 1)
 			move.rotation_track_insert_key(track, when, Quaternion(Vector3.RIGHT, bends[bone][i]))
+	for bone: String in BONES:  # Or it would stay as the last move left it.
+		if not bends.has(bone):
+			var still := move.add_track(Animation.TYPE_ROTATION_3D)
+			move.track_set_path(still, NodePath("Skeleton:" + bone))
+			move.rotation_track_insert_key(still, 0.0, Quaternion.IDENTITY)
 	var hips := move.add_track(Animation.TYPE_POSITION_3D)
 	move.track_set_path(hips, NodePath("Skeleton:Hips"))
 	for i in lift.size():

@@ -10,11 +10,14 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+
+const MENS_WORK: Array[Defs.Work] = [Defs.Work.FELLING, Defs.Work.HUNTING]  ## Nothing says that women did these.
 
 const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSKET: "muskets"}
 
@@ -102,7 +105,7 @@ static func people_short(sim: Colony, building: Building) -> int:
 static func crew_to_choose(sim: Colony, building: Building) -> int:
 	if sim.building_by_id(building.id) == null:
 		return building.workers_full()
-	return mini(workers_max(sim, building), sim.workers_at(building.id).size() + sim.idle_count())
+	return mini(workers_max(sim, building), sim.workers_at(building.id).size() + sim.free_count())
 
 
 ## Whether there is work here and nobody to do it, or some are missing and there
@@ -120,14 +123,19 @@ static func needs_people(sim: Colony, building: Building) -> bool:
 
 
 ## Everyone, with those the player is likeliest to want for a building first:
-## the people there now, then the idle, then those busy elsewhere. Within each,
+## the people there now, then the idle, then those who keep house, then those busy
+## elsewhere. Women are the last of the idle to be sent to fell trees or hunt. Within each,
 ## the right skill comes first, then people skilled at something else, then
 ## anyone who can't stand this kind of work, and anyone starving.
 static func candidates(sim: Colony, building: Building) -> Array[int]:
 	var right: B.Skill = building.def()["skill"]
 	var order := []
+	var keepers := Households.keepers(sim)
+	var is_mens := building.work_kind() in MENS_WORK
 	for settler in sim.settlers:
-		var place := 1 if settler.is_idle() else 2
+		var place := 4
+		if settler.is_idle():
+			place = 3 if keepers.has(settler.id) else (2 if settler.is_woman and is_mens else 1)
 		if settler.site == building.id:
 			place = 0
 		var fit := 1 if settler.skill == B.Skill.NONE else 2
@@ -164,7 +172,7 @@ static func workers_problem(sim: Colony, building: Building, workers: Array[int]
 			fewest, TOOL_NAMES[tool], maxi(0, Tools.spare(sim, tool, building))
 		]
 	if workers.size() < fewest:
-		var idle := sim.idle_count()
+		var idle := sim.free_count()
 		if idle + sim.workers_at(building.id).size() < fewest:
 			return "Only %d %s idle, and this takes %d. Free some up first." % [
 				idle, "person is" if idle == 1 else "people are", fewest
@@ -218,11 +226,12 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 
 
 ## Everyone who could drop what they are doing to carry things: the idle, but for those
-## who refuse to work.
+## who refuse to work. Houses are still kept.
 static func able_to_carry(sim: Colony) -> Array[int]:
 	var ids: Array[int] = []
+	var keepers := Households.keepers(sim)
 	for settler in sim.settlers:
-		if settler.is_idle() and not settler.refuses:
+		if settler.is_idle() and not settler.refuses and not keepers.has(settler.id):
 			ids.append(settler.id)
 	return ids
 

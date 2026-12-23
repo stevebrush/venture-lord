@@ -141,6 +141,7 @@ const MEAL := 7 * TICKS_PER_DAY
 const MEALS_PER_BARREL := 7
 const BARREL := MEAL * MEALS_PER_BARREL
 const HOME_BARREL := MEAL * 6  ## Cooked at home. Households find their own sticks to burn.
+const KEPT_BARREL := MEAL * 7  ## The same, where someone keeps house.
 const COLD_BARREL := MEAL * 5  ## Eaten as it comes, it doesn't go as far.
 const EAT_TICKS := 20
 ## People go to eat when they have used up this much since they last did: ten days
@@ -563,6 +564,7 @@ const RATS_BOTHER := 50
 ## more than that. Those at work see to it if they are this close to home.
 const LOFT := 12
 const LOFT_OPENS := 20.0
+const KEPT_SICKENS := 67  ## Percent as likely to fall sick, for those in a house that is kept.
 const LOFT_WALK := 20.0
 const DAMP_REACH := 2  ## Marsh this near makes the ground damp.
 const DAMPEST := 8  ## Tiles of it that are as bad as it gets.

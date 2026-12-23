@@ -14,6 +14,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
@@ -160,16 +161,17 @@ static func _has_new_fish(sim: Colony, route: Array[Vector2i]) -> bool:
 
 
 ## The people who would go, as many as are wanted: idle, with no trade that is wanted at home, and the most
-## cheerful and best fed of those.
+## cheerful and best fed of those. Women go last, and last of all those who keep house.
 static func pick(sim: Colony, wanted: int) -> Array[int]:
 	var order := []
+	var keepers := Households.keepers(sim)
 	for settler in sim.settlers:
 		if settler.is_idle() and not settler.is_starving():
-			order.append([int(settler.skill != B.Skill.NONE), -settler.morale, settler.burned, settler.id])
+			order.append([int(keepers.has(settler.id)), int(settler.is_woman), int(settler.skill != B.Skill.NONE), -settler.morale, settler.burned, settler.id])
 	order.sort()
 	var ids: Array[int] = []
 	for entry: Array in order.slice(0, wanted):
-		ids.append(entry[3])
+		ids.append(entry[-1])
 	return ids
 
 

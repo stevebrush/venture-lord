@@ -143,10 +143,10 @@ static func _waits_for_cooks(sim: Colony, settler: Settler) -> bool:
 
 
 ## What someone is given: the colony's rations, or starvation rations for anyone with
-## no work, or who won't do it, once the governor has said he who does not work shall
+## no work (keeping house is work), or who won't do it, once the governor has said he who does not work shall
 ## not eat.
 static func ration_for(sim: Colony, settler: Settler) -> B.Ration:
-	if sim.no_work_no_food and settler.site >= 0 and settler.sick == 0 and (settler.site == 0 or settler.refuses):
+	if sim.no_work_no_food and settler.site >= 0 and settler.sick == 0 and ((settler.site == 0 and not Households.keeps_house(sim, settler)) or settler.refuses):
 		return B.Ration.STARVATION
 	return sim.ration
 
@@ -237,7 +237,7 @@ static func _open_barrels(sim: Colony, store: Building, wanted: int) -> void:
 	var claims := Claims.of(sim)
 	var lasts := B.COLD_BARREL
 	if store.kind == Defs.HOUSE:
-		lasts = B.HOME_BARREL
+		lasts = B.HOME_BARREL if Households.keeper_of(sim, store) == null else B.KEPT_BARREL
 	elif _has_a_fire(store):  # Where they catch it, it goes as far as at a cook fire.
 		lasts = B.BARREL
 	while store.opened < wanted:

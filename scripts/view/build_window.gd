@@ -162,8 +162,11 @@ func _rows_for(plan: Building) -> Array[Dictionary]:
 	if chosen == Defs.OUTPOST:
 		rows.append(_row("Food", B.OUTPOST_FOOD, Outposts.food_in_store(_sim), "barrels in store"))
 	var fewest := plan.workers_fewest()
-	rows.append(_row("People", plan.workers_full(), _sim.idle_count(), "idle", fewest))
-	var going := clampi(_sim.idle_count(), fewest, plan.workers_full())
+	rows.append(_row("People", plan.workers_full(), _sim.free_count(), "idle", fewest))
+	var keepers := _sim.free_count() - _sim.idle_count()
+	if keepers > 0 and _sim.idle_count() < plan.workers_full():
+		rows[-1]["side"] = "%d idle, %d keeping house" % [_sim.idle_count(), keepers]
+	var going := clampi(_sim.free_count(), fewest, plan.workers_full())
 	var tool := Tools.needed_at(plan)
 	if tool != B.Good.NONE:
 		rows.append(_row(TOOL_HEADINGS[tool], plan.workers_full(), maxi(0, Tools.spare(_sim, tool, plan)), "to spare", fewest))

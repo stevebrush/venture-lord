@@ -2,6 +2,8 @@ extends "res://tests/test_colony.gd"
 ## Families, the houses they live in, and the corn they keep there.
 
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -311,3 +313,100 @@ func test_households_need_water() -> void:
 	well.sweet = true
 	check_eq(Water.drunk_at(sim, house)["well"], well, "where they drink")
 	check(not Households.needs_a_well(sim, house) and not told.call(), "it still complains of the water")
+
+
+## A woman with no other work keeps her house, one to a house, and can be sent anywhere.
+func test_households_are_kept() -> void:
+	var sim := _colony()
+	check(Households.keepers(sim).is_empty(), "somebody keeps house with no houses")
+	sim.apply_command({"type": "dev_families", "count": 3})
+	check(Households.keepers(sim).is_empty(), "somebody keeps house in a tent")
+	var idle := sim.idle_count()
+	var house := _finished(sim, Defs.HOUSE)
+	Housing.house_people(sim)
+	var women := _women(sim).filter(func(each: Settler) -> bool: return each.home == house.id)
+	check_eq(women.size(), 3, "women in the house")
+	check_eq(Households.keepers(sim).size(), 1, "those who keep it")
+	var keeper := Households.keeper_of(sim, house)
+	check(keeper != null and keeper.is_woman and keeper.home == house.id, "nobody keeps the house")
+	check_eq([sim.idle_count(), sim.free_count()], [idle - 1, idle], "the idle, and those who are free")
+	check(not sim.workers_at(0).has(keeper.id), "she counts as idle")
+	check(not Crews.able_to_carry(sim).has(keeper.id), "she'd be sent to carry barrels")
+
+	# No work, no food: hers is work.
+	_finished(sim, Defs.WATCH_HOUSE)
+	sim.apply_command({"type": "no_work_no_food", "on": true})
+	check_eq(Food.ration_for(sim, keeper), sim.ration, "what she is given")
+	var other: Settler = women.filter(func(each: Settler) -> bool: return each != keeper)[0]
+	check_eq(Food.ration_for(sim, other), B.Ration.STARVATION, "what the idle are given")
+
+	house.opened = 0
+	house.add(B.Good.CORN, 2)
+	Food._open_barrels(sim, house, 1)
+	check_eq(house.opened, B.KEPT_BARREL, "meals in a barrel at a house that is kept")
+
+	# Sick, or sent away, she stops, and another woman there takes over.
+	keeper.sick = 5
+	check_eq(Households.keeper_of(sim, house) in women, true, "nobody takes over from someone sick")
+	keeper.sick = 0
+	for woman: Settler in women:
+		woman.sick = 5
+	check(Households.keeper_of(sim, house) == null, "the sick keep house")
+	house.opened = 0
+	Food._open_barrels(sim, house, 1)
+	check_eq(house.opened, B.HOME_BARREL, "meals in a barrel at a house nobody keeps")
+
+
+## She is chosen after the idle, and women after men for felling, hunting and exploring.
+func test_households_keepers_go_last() -> void:
+	var sim := _colony()
+	sim.apply_command({"type": "dev_reveal"})
+	sim.apply_command({"type": "dev_families", "count": 2})
+	var house := _finished(sim, Defs.HOUSE)
+	Housing.house_people(sim)
+	var keeper := Households.keeper_of(sim, house)
+	var women := _women(sim).map(func(each: Settler) -> int: return each.id)
+	var free := sim.free_count()
+	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE]:
+		var plan := Construction.plan_building(sim, kind, sim.map.landing + sim.map.inland() * 14)
+		var order := Crews.candidates(sim, plan)
+		check_eq(order.find(keeper.id), free - 1, "her place in the list for a %s" % kind)
+	var camp := Construction.plan_building(sim, Defs.LUMBER_CAMP, sim.map.landing + sim.map.inland() * 14)
+	var last := Crews.candidates(sim, camp).slice(free - 2, free)
+	check(last.all(func(id: int) -> bool: return women.has(id)), "women are sent to fell trees before men")
+	var party := Exploring.pick(sim, free - 2)
+	check(not party.any(func(id: int) -> bool: return women.has(id)), "women are sent exploring before men")
+	check_eq(Exploring.pick(sim, 1000)[-1], keeper.id, "the last to go exploring")
+
+	var fire := _place(sim, sim.map.landing + sim.map.inland() * 10, Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	check_eq(sim.apply_command({"type": "send_workers", "id": fire.id, "workers": [keeper.id] as Array[int]}), "", "sending her to cook")
+	check_eq(keeper.site, fire.id, "where she works")
+	check(not Households.keeps_house(sim, keeper), "she still keeps house")
+	sim.apply_command({"type": "free_people", "people": [keeper.id] as Array[int]})
+	check(Households.keeper_of(sim, house) != null, "nobody keeps the house once she is back")
+
+
+## People in a house that is kept fall sick less often.
+func test_households_kept_are_healthier() -> void:
+	var fell: Array[int] = []
+	for is_kept: bool in [true, false]:
+		var sim := _colony()
+		sim.apply_command({"type": "dev_families", "count": 3})
+		var house := _finished(sim, Defs.HOUSE)
+		Housing.house_people(sim)
+		var man: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.home == house.id and not each.is_woman)[0]
+		if not is_kept:
+			for woman in _women(sim):
+				woman.refuses = true
+		check_eq(Households.keeper_of(sim, house) != null, is_kept, "whether the house is kept")
+		var count := 0
+		for i in 6000:
+			man.sick = 0
+			man.tainted = B.SICKENS_AT * 3
+			Health.update_health(sim, man)
+			count += int(man.sick > 0)
+		fell.append(count)
+	var share := 100 * fell[0] / maxi(1, fell[1])
+	check(fell[1] > 100, "too few fell sick to tell: %s" % [fell])
+	check(absi(share - B.KEPT_SICKENS) < 15, "fell sick in a kept house, and in another: %s" % [fell])

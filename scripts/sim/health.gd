@@ -4,6 +4,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -29,7 +30,7 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 
 ## One day of getting sick, or over it. Bad water does it, after a while, and so do winter
 ## nights without a roof and sleeping beside someone who has it. Being hungry, low in spirits or without a home
-## makes it likelier and deadlier, and good spirits keep it off.
+## makes it likelier and deadlier, and good spirits and a house that is kept keep it off.
 static func update_health(sim: Colony, settler: Settler) -> void:
 	settler.tainted = settler.tainted * B.TAINT_LASTS / 100
 	var home := sim.building_by_id(settler.home)
@@ -54,11 +55,14 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		return
 	if settler.site < 0:
 		return
+	# Clean linen, and somebody to see to things.
+	var house := Households.house_of(sim, settler)
+	var kept := B.KEPT_SICKENS if house != null and Households.keeper_of(sim, house) != null else 100
 	var sick_beside := sick_at_home(sim, settler)
 	if sick_beside > 0:
 		var catching := sick_beside * B.CATCH_ODDS
 		catching = catching * B.SICK_HUNGRY / 100 if is_hungry else catching
-		catching = catching * in_spirits(settler) / 100
+		catching = catching * in_spirits(settler) / 100 * kept / 100
 		if sim.rng.randi_range(1, 100000) <= catching:
 			fall_sick(sim, settler)
 			if sick_beside == 1:  # Once for each time it starts to go round.
@@ -69,7 +73,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	var odds := (settler.tainted - B.SICKENS_AT) * B.SICK_ODDS
 	odds = odds * B.SICK_OUTSIDE / 100 if settler.home == 0 else odds
 	odds = odds * B.SICK_HUNGRY / 100 if is_hungry else odds
-	odds = odds * in_spirits(settler) / 100
+	odds = odds * in_spirits(settler) / 100 * kept / 100
 	if sim.rng.randi_range(1, 100000) <= odds:
 		fall_sick(sim, settler)
 

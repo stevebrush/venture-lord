@@ -26,6 +26,34 @@ static func have_come(sim: Colony) -> bool:
 	)
 
 
+## The women who keep house, by id: one for each house, who starts when she has no other
+## work, and stops when she is given some. She can be sent anywhere, like the idle.
+static func keepers(sim: Colony) -> Dictionary[int, int]:
+	var found: Dictionary[int, int] = {}
+	var seen: Dictionary[int, bool] = {}
+	for settler in sim.settlers:
+		if not settler.is_woman or settler.home == 0 or not settler.is_idle() or settler.refuses or seen.has(settler.home):
+			continue
+		var home := sim.building_by_id(settler.home)
+		if home != null and home.done and home.kind == Defs.HOUSE:
+			seen[settler.home] = true
+			found[settler.id] = settler.home
+	return found
+
+
+static func keeps_house(sim: Colony, settler: Settler) -> bool:
+	return settler.is_woman and settler.is_idle() and keepers(sim).has(settler.id)
+
+
+## Whoever keeps a house, or null.
+static func keeper_of(sim: Colony, house: Building) -> Settler:
+	for id: int in keepers(sim):
+		var keeper := sim.settler_by_id(id)
+		if keeper.home == house.id:
+			return keeper
+	return null
+
+
 ## The family house someone lives in, or null.
 static func house_of(sim: Colony, settler: Settler) -> Building:
 	if settler.home == 0:

@@ -12,6 +12,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -238,7 +239,7 @@ func _refresh() -> void:
 func _passes(settler: Settler) -> bool:
 	match _filter:
 		Filter.IDLE:
-			return settler.is_idle()
+			return settler.is_idle() and not Households.keeps_house(_sim, settler)
 		Filter.CARPENTERS:
 			return settler.skill == B.Skill.CARPENTER
 		Filter.WOODSMEN:

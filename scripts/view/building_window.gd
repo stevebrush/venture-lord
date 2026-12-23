@@ -353,12 +353,24 @@ func _finished_rows() -> Array[Dictionary]:
 			return each.home == _building.id and Housing.work_near(_sim, each, _building)
 		).size()
 		rows.append({"heading": "Work", "text": "%s of them %s close by" % ["None" if near == 0 else str(near), "works" if near == 1 else "work"]})
+		rows.append({"heading": "Kept by", "text": _keeper_text()})
 		rows.append({"heading": "Corn loft", "text": _loft_text()})
 		rows.append({"heading": "Water", "text": _source_text()})
 	return rows
 
 
 ## What a household has of its own, and what they are doing with it.
+## Who keeps the house, or why nobody does, and what comes of it.
+func _keeper_text() -> String:
+	var keeper := Households.keeper_of(_sim, _building)
+	if keeper != null:
+		return "%s\nA barrel makes %d meals, not %d, and fewer fall sick" % [keeper.name, B.KEPT_BARREL / B.MEAL, B.HOME_BARREL / B.MEAL]
+	var has_women := _sim.settlers.any(func(each: Settler) -> bool: return each.is_woman and each.home == _building.id)
+	return "Nobody, as %s\nIf kept, a barrel would make %d meals, not %d,\nand fewer would fall sick" % [
+		"its women are at work or sick" if has_women else "no women live here", B.KEPT_BARREL / B.MEAL, B.HOME_BARREL / B.MEAL,
+	]
+
+
 func _loft_text() -> String:
 	var text := "%d of %d barrels, their own" % [_building.food(), B.LOFT]
 	if _sim.settlers.all(func(each: Settler) -> bool: return each.home != _building.id):
