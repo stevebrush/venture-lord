@@ -21,6 +21,9 @@ const IRON := Color(0.27, 0.28, 0.30)
 const STEEL := Color(0.52, 0.55, 0.58)
 const SHINE := Color(0.82, 0.84, 0.86)
 const CORN := Color(0.93, 0.74, 0.22)
+const FUR := Color(0.36, 0.29, 0.24)
+const TAIL := Color(0.78, 0.55, 0.50)
+const RATS_A_PICTURE := 14  ## Rats for each that is drawn among the barrels.
 const FISH := Color(0.62, 0.72, 0.76)
 
 ## Every kind of thing, in the order they are shown, with what to call one and many.
@@ -35,6 +38,7 @@ const KINDS := {
 	B.Good.BAD: ["barrel gone bad", "barrels gone bad"],
 }
 
+static var _rat: Texture2D
 static var _pictures: Dictionary[int, Texture2D] = {}
 
 var slots: Case
@@ -78,6 +82,7 @@ func show_stock(building: Building) -> void:
 		for i in count:
 			inside.append(good)
 	slots.fill(inside, int(building.def()["slots"]))
+	slots.show_rats(building.rats)
 	_scroll.custom_minimum_size.y = minf(slots.custom_minimum_size.y, ROWS * SLOT)
 
 
@@ -115,6 +120,25 @@ static func picture(good: int) -> Texture2D:
 				_draw_barrel(pen, Color(0.68, 0.47, 0.28))
 		_pictures[good] = pen.finish()["texture"]
 	return _pictures[good]
+
+
+static func rat_picture() -> Texture2D:
+	if _rat == null:
+		var pen := Pen.new(Vector2i(24, 24), Vector2(12, 12), DETAIL)
+		for look: Array in [[0.9, Color(0.10, 0.07, 0.05)], [0.0, FUR]]:  # The outline, then the rat.
+			var edge: float = look[0]
+			var color: Color = look[1]
+			var tail: Color = color if edge > 0.0 else TAIL
+			pen.line(Vector2(-6, 8), Vector2(-10, 6.4), 1.3 + edge, tail)
+			pen.line(Vector2(-10, 6.4), Vector2(-10.6, 2.6), 1.1 + edge, tail)
+			pen.ellipse(Vector2(-1.4, 6.0), Vector2(5.6, 4.2) + Vector2.ONE * edge, color)
+			pen.ellipse(Vector2(5.0, 6.0), Vector2(3.6, 2.7) + Vector2.ONE * edge, color)
+			pen.ellipse(Vector2(3.4, 3.0), Vector2(1.7, 1.7) + Vector2.ONE * edge, color)
+		pen.ellipse(Vector2(3.4, 3.0), Vector2(1.0, 1.0), TAIL)
+		pen.ellipse(Vector2(6.2, 5.2), Vector2(0.7, 0.7), Color(0.05, 0.04, 0.03))
+		pen.ellipse(Vector2(8.7, 6.4), Vector2(0.7, 0.7), TAIL)
+		_rat = pen.finish()["texture"]
+	return _rat
 
 
 static func _draw_barrel(pen: Pen, wood: Color) -> void:
@@ -184,6 +208,7 @@ static func _draw_sack(pen: Pen) -> void:
 class Case extends Control:
 	var inside: Array[int] = []  ## What is in each, from the first.
 	var count := 0  ## How many there are, filled or not.
+	var rats := 0  ## How many are drawn.
 
 	func _init() -> void:
 		custom_minimum_size.x = COLUMNS * SLOT
@@ -199,6 +224,12 @@ class Case extends Control:
 		count = needed
 		custom_minimum_size.y = ceili(count / float(COLUMNS)) * SLOT
 		queue_redraw()
+
+	func show_rats(living: int) -> void:
+		var wanted := ceili(living / float(RATS_A_PICTURE))
+		if wanted != rats:
+			rats = wanted
+			queue_redraw()
 
 	## The good in the slot at a point, or NONE.
 	func good_at(at: Vector2) -> int:
@@ -221,3 +252,10 @@ class Case extends Control:
 			draw_rect(slot.grow(-0.75), color)
 			if good != B.Good.NONE:
 				draw_texture_rect(InventoryView.picture(good), slot.grow(-0.5), false)
+		var food: Array[int] = []
+		for i in inside.size():
+			if inside[i] in B.FOODS:
+				food.append(i)
+		for i in mini(rats, food.size()):  # Spread evenly among the barrels.
+			var at := food[i * food.size() / rats if rats <= food.size() else i]
+			draw_texture_rect(InventoryView.rat_picture(), Rect2(Vector2(at % COLUMNS, at / COLUMNS) * SLOT, Vector2.ONE * SLOT), false)

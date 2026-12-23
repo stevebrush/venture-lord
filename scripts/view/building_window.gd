@@ -32,6 +32,7 @@ const InventoryView := preload("res://scripts/view/inventory_view.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
@@ -334,6 +335,8 @@ func _finished_rows() -> Array[Dictionary]:
 				if _building.amount(B.Good.CATCH) > 0:
 					rows.append({"heading": "Fresh catch", "text": "%s, which will go bad in days" % Widgets.barrels(_building.amount(B.Good.CATCH))})
 				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
+				if _building.rats > 0:
+					rows.append({"heading": "Rats", "text": _rats_text()})
 				if _building.amount(B.Good.SEED) > 0:
 					rows.append({"heading": "Seed corn", "text": "Plant from %s to %s" % [
 						Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY),
@@ -556,6 +559,14 @@ func _fishing_advice(count: int) -> String:
 	if count > _steady_fishers():
 		return "They will run out in time. Left alone, they come back"
 	return "Not enough people here to empty it"
+
+
+func _rats_text() -> String:
+	var text := "About %d, eating %s" % [_building.rats, Widgets.weekly(Rats.weekly(_building))]
+	var most := Rats.most(_building)
+	if most > _building.rats + B.RATS_COME:
+		return text + "\nWith so much food here, there will be %d" % most
+	return text + "\nThe less is kept in one place, the fewer they are"
 
 
 func _spoiling_text() -> String:

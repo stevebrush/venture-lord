@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## They look once a day, and bring up one thing at a time, the most pressing first.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, NO_FIRE, THEFT, GLOOM, WINTER, LONDON }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, GLOOM, WINTER, LONDON }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -58,6 +58,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return Water.shore_water(sim) > B.Water.POOR and _drinks_from_the_shore(sim)
 		Kind.ROT:
 			return sim.barrels_gone_bad >= B.WARN_ROT
+		Kind.RATS:
+			return sim.barrels_gnawed >= B.WARN_RATS
 		Kind.NO_FIRE:
 			return sim.day() >= B.WARN_NO_FIRE and not has(sim, Defs.COOK_FIRE, true) and not has(sim, Defs.KITCHEN, true)
 		Kind.THEFT:

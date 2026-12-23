@@ -101,11 +101,11 @@ func _play(seed_value: int, days: int) -> void:
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
-	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked" % [
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
 		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken, sim.fowl_taken,
 		sim.thefts, sim.thieves_caught, sim.deserted.size(), sim.total_food(),
-		sim.catch_gone_bad, sim.barrels_smoked,
+		sim.catch_gone_bad, sim.barrels_smoked, sim.barrels_gnawed,
 	])
 
 
@@ -123,7 +123,7 @@ func _note_month(sim: Colony, seed_value: int) -> void:
 		"sick": Health.count_sick(sim), "hungry": Food.count_hungry(sim), "idle": _idle / _days,
 		"morale": Morale.average_morale(sim), "ration": sim.ration, "food": sim.total_food(), "days_of_food": snappedf(Food.days_of_food(sim), 0.1),
 		"fish": sim.barrels_caught, "corn": sim.corn_grown, "deer": sim.deer_taken, "fowl": sim.fowl_taken,
-		"cooked": sim.barrels_cooked, "cold": sim.barrels_eaten_cold, "lost": sim.barrels_spoiled, "smoked": sim.barrels_smoked,
+		"cooked": sim.barrels_cooked, "cold": sim.barrels_eaten_cold, "lost": sim.barrels_spoiled, "smoked": sim.barrels_smoked, "gnawed": sim.barrels_gnawed,
 		"lumber": Construction.lumber_to_spare(sim),
 	}))
 	_idle = 0

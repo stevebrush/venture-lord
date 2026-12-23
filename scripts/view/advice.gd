@@ -27,6 +27,10 @@ const FAR_WELL := 12.0  ## Tiles.
 const LITTLE_FOOD := 30  ## Days of it.
 const MANY_IDLE := 30
 const MANY_BAD := 6
+const MANY_RATS := 60  ## In one store.
+const DRY_COUNTRY := 80  ## Percent of the usual rain.
+const DROUGHT_TELLS := Vector2i(6, 10)  ## When the ground shows it, until the harvest.
+const DROUGHT_ENDS := Vector2i(9, 1)
 const GEESE_NEAR := Vector2i(10, 1)  ## When to think of a camp for them.
 const WELL_STOCKED := 30.0  ## Days of food.
 const NEARLY_OUT := 12.0
@@ -100,6 +104,10 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		if dock.done and Fishing.season(sim) == Fishing.Season.USUAL and dock.kind == Defs.FISHING_STAGE and Fishing.fish_left(sim, dock) < FEW_FISH:
 			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water a good while, and the fish will come back."])
 			break
+	if _is_drought(sim):
+		said.append([Widgets.SOLDIER, "I've never seen ground so dry, sir. Whatever corn we plant will come up thin, and the neighbors' will be no better. They'll have little to sell, and ask more for it. Look to the river for our food."])
+	if sim.buildings.any(func(each: Building) -> bool: return each.rats >= MANY_RATS):
+		said.append([Widgets.SAILOR, "You can hear the rats at night, sir. Spread the barrels between two storehouses and there'll be fewer of them in both."])
 	var is_smoking := _count(sim, Defs.SMOKEHOUSE) > 0
 	if Calendar.is_in_season(sim.day(), B.RUN_TOLD, B.RUN_FROM):
 		said.append([Widgets.SAILOR, "There's sturgeon showing, sir, as long as two men. By the middle of June the river will be thick with them. I'd have every stage ready%s." % ("" if is_smoking else ", and a smokehouse, or the half of it will rot")])
@@ -132,6 +140,8 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			if given["kept_bad"]:
 				what += " And look at the Food page of your desk: keep the bad barrels to eat, or have them thrown out before they turn the rest."
 			return _says("Food has begun to rot", Widgets.SAILOR, "There's barrels gone bad, sir, and rot runs from one to the next. %s" % what)
+		Warnings.Kind.RATS:
+			return _says("Rats are in the stores", Widgets.SAILOR, "They came off the ship, sir, same as us, and they're eating better. The more there is in one place, the more of them it breeds. Two storehouses half full lose far less than one that's packed to the door. And don't hoard what we could eat or trade.")
 		Warnings.Kind.NO_FIRE:
 			return _says("Nobody is cooking", Widgets.SAILOR, "They're eating out of the barrels, sir, cold, and wasting near a third of it. Build a cook fire and put cooks to it. We'll eat the better, and a good deal longer.")
 		Warnings.Kind.THEFT:
@@ -165,6 +175,11 @@ static func _water(sim: Colony) -> String:
 	if Health.count_sick(sim) > 0 and not wells.any(func(well: Building) -> bool: return well.sweet):
 		return "Even the well's turned bad in this heat. Look for low green ground with ferns in it, sir. That's where a spring lies close."
 	return ""
+
+
+## Whether it is a summer in a country where little rain falls.
+static func _is_drought(sim: Colony) -> bool:
+	return sim.weather.rainfall < DRY_COUNTRY and Calendar.is_in_season(sim.day(), DROUGHT_TELLS, DROUGHT_ENDS)
 
 
 ## Whether people cook over a fire that a kitchen has made unnecessary.

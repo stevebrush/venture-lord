@@ -190,6 +190,7 @@ const WARN_HUNGRY := 10  ## Percent of everyone.
 const WARN_FOOD := 25.0  ## Days of it left.
 const WARN_SICK := 6  ## People.
 const WARN_ROT := 5  ## Barrels gone bad.
+const WARN_RATS := 5  ## Barrels eaten by them.
 const WARN_NO_FIRE := 6  ## Days after landing.
 const WARN_MORALE := 40  ## On average.
 const WARN_WINTER := 9  ## The month from which they talk of roofs.
@@ -531,6 +532,20 @@ const SPOIL_BAD := 400
 ## Bad barrels turn the ones beside them: with nothing but bad ones round it, a barrel
 ## goes this many percent faster.
 const SPOIL_SPREADS := 1500
+
+## Rats, from the first ship on. A store holds as many as it has barrels of food, if it has
+## this many barrels or more, and fewer for each barrel if it has less: 200 barrels keep 200
+## rats, and 100 keep 50.
+const RATS_CROWD := 200
+const RATS_COME := 3  ## Find their way to each store in a day.
+const RATS_BREED := 3  ## Percent more in a day.
+const RATS_LEAVE := 15  ## Percent, in a day, of those there is no food for.
+## Barrels that ten thousand of them eat or foul in a day.
+const RATS_EAT := 60
+const RATS_EAT_OUT_OF := 10000
+## Once there are rats, a storehouse with this many barrels more counts as a cell farther
+## off, so that people share food out among those that are near.
+const RATS_SHUN := 10
 const DAMP_REACH := 2  ## Marsh this near makes the ground damp.
 const DAMPEST := 8  ## Tiles of it that are as bad as it gets.
 

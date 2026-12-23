@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 
 
@@ -81,6 +82,7 @@ static func _unload(sim: Colony) -> void:
 	sim.copper += int(cargo["copper"])
 	Newcomers.bring_settlers(sim, cargo["people"])
 	Boats.replace(sim)
+	Rats.come_ashore(sim)
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": cargo["axes"],
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],

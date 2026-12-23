@@ -718,6 +718,11 @@ static func fill_bar(made: ProgressBar, part: float, state: int) -> void:
 	made.theme_type_variation = ["GoodBar", "PoorBar", "BadBar"][state]
 
 
+## Barrels a week, given ten times as many: "less than a barrel a week", "about 8 barrels a week".
+static func weekly(tenths: int) -> String:
+	return "less than a barrel a week" if tenths < 10 else "about %s a week" % barrels(roundi(tenths / 10.0))
+
+
 ## "box", "box_ticked", "tick", "cross" or "dot", or for what is counted in the top bar,
 ## "lumber" and "idle".
 static func icon(kind: String) -> Texture2D:

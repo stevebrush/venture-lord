@@ -29,6 +29,7 @@ const Names := preload("res://scripts/sim/names.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
@@ -54,7 +55,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 45
+const SAVE_VERSION := 46
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -107,6 +108,8 @@ var barrels_cooked := 0
 var barrels_eaten_cold := 0
 var barrels_gone_bad := 0  ## Not counting the fresh catch.
 var catch_gone_bad := 0
+var rats_from := -1  ## The day that rats came ashore, or less than 0.
+var barrels_gnawed := 0  ## Eaten by them.
 var barrels_spoiled := 0  ## Bad ones that were lost, or thrown out.
 var food_bought := 0
 var seed_bought := 0
@@ -191,6 +194,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 			if settler.skill == B.Skill.NONE:
 				settler.skill = skill as B.Skill
 				left -= 1
+	weather.rainfall = place.rainfall
 	weather.setup(rng)
 	for settler in settlers:  # Their last meals were on different days.
 		settler.hunger = rng.randi_range(0, B.MEAL)
@@ -234,6 +238,7 @@ func tick() -> void:
 		Standing.new_day(self)
 		Warnings.new_day(self)
 		Food.throw_out_bad(self)
+		Rats.new_day(self)
 		Discipline.new_day(self)
 	if weather.raining:
 		last_rain = day()
@@ -496,6 +501,8 @@ func to_dict() -> Dictionary:
 		"barrels_eaten_cold": barrels_eaten_cold,
 		"barrels_gone_bad": barrels_gone_bad,
 		"catch_gone_bad": catch_gone_bad,
+		"rats_from": rats_from,
+		"barrels_gnawed": barrels_gnawed,
 		"barrels_spoiled": barrels_spoiled,
 		"keeps_bad_food": keeps_bad_food,
 		"keeps_sabbath": keeps_sabbath,
@@ -583,6 +590,8 @@ func from_dict(data: Dictionary) -> void:
 	barrels_eaten_cold = int(data["barrels_eaten_cold"])
 	barrels_gone_bad = int(data["barrels_gone_bad"])
 	catch_gone_bad = int(data["catch_gone_bad"])
+	rats_from = int(data["rats_from"])
+	barrels_gnawed = int(data["barrels_gnawed"])
 	barrels_spoiled = int(data["barrels_spoiled"])
 	keeps_bad_food = data["keeps_bad_food"]
 	keeps_sabbath = data["keeps_sabbath"]

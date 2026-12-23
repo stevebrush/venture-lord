@@ -10,6 +10,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -48,7 +49,7 @@ static func needs_a_storehouse(sim: Colony) -> bool:
 static func take_in(sim: Colony, good: B.Good, count: int, near: Vector2i) -> void:
 	var stores := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done and not each.emptying)
 	stores.sort_custom(func(a: Building, b: Building) -> bool:
-		var gaps := [WorldMap.distance(a.cell, near), WorldMap.distance(b.cell, near)]
+		var gaps := [_how_far(sim, a, near), _how_far(sim, b, near)]
 		return gaps[0] < gaps[1] or (gaps[0] == gaps[1] and a.id < b.id)
 	)
 	var claims := Claims.of(sim)
@@ -59,6 +60,11 @@ static func take_in(sim: Colony, good: B.Good, count: int, near: Vector2i) -> vo
 			count -= fits
 	if count > 0:
 		sim.buildings[0].add(good, count)
+
+
+## How far a store is to take something. With rats about, fuller ones count as farther off.
+static func _how_far(sim: Colony, store: Building, from: Vector2i) -> float:
+	return WorldMap.distance(store.cell, from) + (store.food() / B.RATS_SHUN if Rats.are_ashore(sim) else 0)
 
 
 static func _room_in_storehouses(sim: Colony) -> int:
@@ -144,8 +150,7 @@ static func closest_storehouse(sim: Colony, from: Building, claims: Claims, leas
 			continue
 		if store.room() - goods_coming(store, claims) < least:
 			continue
-		var gap := WorldMap.distance(store.cell, from.cell)
-		if best == null or gap < WorldMap.distance(best.cell, from.cell):
+		if best == null or _how_far(sim, store, from.cell) < _how_far(sim, best, from.cell):
 			best = store
 	var post := Outposts.near(sim, from)
 	if from.job() == Defs.Job.MOVE or post == null or not post.done or post.room() - goods_coming(post, claims) < least:

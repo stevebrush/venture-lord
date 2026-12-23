@@ -151,7 +151,8 @@ Steps can be played as they land. The balance runner, `tools/balance.gd`, needs 
 - **Survival is tighter:** a prepared colony gets down to 142 barrels on average, and 6 at worst.
 - **Cold (built because of this).** From October to March it taints anyone without a roof, as bad water does: 24 a day in January. In the trials 34 died at Jamestown from December to July without bunkhouses, where it had been 7, and 2 with them. On Survival land it was 21 against 10, and prepared colonies came out much the same. At 30 a day it was 61, which is too many. An adviser warns of it in September, while there is time to build.
 - **Half the ships' food at Jamestown (built because of this).** Nobody starved there for it. On Survival land it isn't halved: a governor with no kitchen or smokehouse lost 29 to hunger, not 14. A sturgeon run of 200% and not 300% made little difference on top of it.
-- **Still to do:** a prepared colony at Jamestown should still have several hundred barrels too many. See "What ate the food" below.
+- **Rats and drought (built because of this).** Four games each way with a prepared colony at Jamestown, before and after: the least food from December to June fell from about 250 barrels to 150 (91 in the worst game), and what was left at the end of July from 700 to 515. Rats ate about 150 barrels by then, and the first harvest fell from 208 to 158. One person starved in the four games. On Survival land, which has rats but no drought, four prepared colonies had 130 at the least, and nobody starved. The deaths are within what maps differ by.
+- **Still to do:** the second summer's sturgeon and corn still leave a prepared colony with half a year's food or more. It isn't known yet what the second winter makes of it.
 - *Not to be trusted too far:* maps differ by ten deaths or more, the tool's governor leaves 35 to 50 people idle, and nothing was played past the second July.
 
 ## What the 3D test showed
@@ -198,12 +199,12 @@ The player should be able to read what really happened, in a page of the desk or
 
 What this file says elsewhere of the kitchen, the chapel, the wells, the neighbors and the island belongs there too, with its sources.
 
-**What ate the food** (none of this is in the game yet)
+**What ate the food** (the drought and the rats are in the game, the rest is not)
 
 The real colony never built up a store like the game's. It lived from ship to ship, and on what the Powhatan gave, sold or had taken from them ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/jamestown-settlement-early/)).
 
-- *Drought.* 1606 to 1612 was the driest seven years in 770, by the rings of bald cypresses, and worst in the Tidewater ([Stahle and others](https://cypress.uark.edu/?p=665)). The neighbors were short of corn too. In the game each summer's rain is chance, about one day in six, and dry spells cut the harvest to 40% at worst. Jamestown is no drier than anywhere else. Idea: make it so, for its corn and the neighbors'.
-- *Rats.* They came with the ships. In 1609 Smith found the casked corn "halfe rotten", and the rest eaten by thousands of them ([Historic Jamestowne](https://historicjamestowne.org/collections/artifacts/rat-bones/)). Idea: they come ashore with the first supply and take more the more is stored in one place, so that a surplus costs something, and a second storehouse, or eating the corn in time, is worth it.
+- *Drought.* 1606 to 1612 was the driest seven years in 770, by the rings of bald cypresses, and worst in the Tidewater ([Stahle and others](https://cypress.uark.edu/?p=665)). The neighbors were short of corn too. *Built:* Jamestown gets three fifths of the usual rain, by longer dry spells (`Place.rainfall`), for its corn and the neighbors'. It isn't built that wells and the river get worse for it, though the river was saltier. Less rain also means faster building and fewer barrels spoiled on the beach.
+- *Rats.* They came with the ships. In 1609 Smith found the casked corn "halfe rotten", and the rest eaten by thousands of them ([Historic Jamestowne](https://historicjamestowne.org/collections/artifacts/rat-bones/)). *Built:* they come ashore with the first supply, everywhere and not only at Jamestown. A place keeps as many as the square of its food, up to 200 barrels, so two storehouses half full lose half as much as one that is full. People share food out among storehouses near each other once there are rats. Idea: cats, from a later ship.
 - *Fire.* On 7 January 1608, days after the first supply landed, the fort burned with its storehouse and most of its provisions ([timeline](https://historicjamestowne.org/history/jamestown-timeline/)). Idea: rarely, and never without a warning. It would be harsh as pure chance.
 - *Bad grain.* Smith wrote that the first wheat and barley had lain 26 weeks in the hold, and had as many worms as grains. A man got half a pint of each a day.
 - *Poor fishermen.* The settlers showed little will or skill to hunt, fish or farm ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/starving-time-the/)). Fishing brings the game's colony about 500 barrels before its first winter, more than anything else does.

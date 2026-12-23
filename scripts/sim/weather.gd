@@ -9,6 +9,8 @@ enum Hold { NONE, DRY, RAIN }
 var raining := false
 var ticks_left := 0  ## Until the weather changes, unless it is being held.
 var hold := Hold.NONE
+## Percent of the usual rain that falls here: dry spells last longer where it is less.
+var rainfall := 100
 
 
 func setup(rng: RandomNumberGenerator) -> void:
@@ -51,13 +53,16 @@ func _start(rain: bool, rng: RandomNumberGenerator) -> void:
 	raining = rain
 	var days := B.RAIN_DAYS if rain else B.DRY_DAYS
 	ticks_left = rng.randi_range(days.x * B.TICKS_PER_DAY, days.y * B.TICKS_PER_DAY)
+	if not rain:
+		ticks_left = ticks_left * 100 / rainfall
 
 
 func to_dict() -> Dictionary:
-	return {"raining": raining, "ticks_left": ticks_left, "hold": hold}
+	return {"raining": raining, "ticks_left": ticks_left, "hold": hold, "rainfall": rainfall}
 
 
 func from_dict(data: Dictionary) -> void:
 	raining = data["raining"]
 	ticks_left = int(data["ticks_left"])
 	hold = int(data["hold"]) as Hold
+	rainfall = int(data["rainfall"])

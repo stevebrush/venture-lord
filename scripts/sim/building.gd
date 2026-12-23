@@ -21,6 +21,8 @@ var damp := 0  ## Tiles of marsh nearby, up to Balance.DAMPEST. Food spoils fast
 var rot := 0  ## Spoiling since the last whole barrel went bad.
 var turned := 0  ## The same for the fresh catch, which has its own pace.
 var ruin := 0  ## The same for bad ones, since the last was lost.
+var rats := 0  ## Living on the food here.
+var gnawed := 0  ## What they have eaten since the last whole barrel.
 var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
 var opened := 0  ## Left in a barrel people are eating from, counted the same way.
 var rancid := 0  ## How bad the food in either is: up to Balance.BAD_COOKED or BAD_COLD.
@@ -240,6 +242,8 @@ func to_dict() -> Dictionary:
 		"opened": opened,
 		"rancid": rancid,
 		"ruin": ruin,
+		"rats": rats,
+		"gnawed": gnawed,
 		"making": making,
 		"burned": burned,
 		"spot": [spot.x, spot.y],
@@ -272,6 +276,8 @@ func from_dict(data: Dictionary) -> void:
 	opened = int(data["opened"])
 	rancid = int(data["rancid"])
 	ruin = int(data["ruin"])
+	rats = int(data["rats"])
+	gnawed = int(data["gnawed"])
 	making = int(data["making"])
 	burned = int(data["burned"])
 	spot = Vector2i(int(data["spot"][0]), int(data["spot"][1]))

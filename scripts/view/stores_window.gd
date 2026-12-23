@@ -14,6 +14,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 
@@ -85,6 +86,11 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	var catch := sim.total_stored(B.Good.CATCH)
 	if catch > 0:
 		rows.append({"heading": "Fresh catch", "text": "%s of the food is fresh fish and meat,\nwhich goes bad in days unless it is smoked" % Widgets.barrels(catch)})
+	var eaten := 0
+	for building in sim.buildings:
+		eaten += Rats.weekly(building)
+	if eaten > 0:
+		rows.append({"heading": "Rats", "text": "They eat %s" % Widgets.weekly(eaten)})
 	var corn := sim.total_stored(B.Good.CORN)
 	if corn > 0:
 		rows.append({"heading": "Corn", "text": "%s of the food is corn" % Widgets.barrels(corn)})

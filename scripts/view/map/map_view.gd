@@ -8,6 +8,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
+const RatsView := preload("res://scripts/view/map/rats_view.gd")
 const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
@@ -47,6 +48,7 @@ var land := LandView.new()
 var forest := ForestView.new()
 var buildings := BuildingsView.new()
 var people := PeopleView.new()
+var rats := RatsView.new()  ## About the stores.
 var birds := BirdsView.new()  ## Vultures over the dead.
 var wildfowl := WildfowlView.new()  ## Geese, in winter.
 var camp := CampView.new()
@@ -87,6 +89,7 @@ func setup(sim: Colony) -> void:
 	people.setup(land)
 	people.boats = boats
 	birds.setup(land)
+	rats.setup(land)
 	wildfowl.setup(sim.map)
 	camp.setup(land, models)
 	yards.setup(land, models)
@@ -104,7 +107,7 @@ func setup(sim: Colony) -> void:
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, birds, wildfowl, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, rats, birds, wildfowl, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -148,6 +151,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	camp.show_state(sim)
 	people.tents = camp.tents
 	people.show_state(sim, between, delta, speed)
+	rats.show_state(sim, delta, speed)
 	birds.show_state(sim, delta, speed)
 	wildfowl.show_state(sim, delta, speed)
 	sea.show_state(sim)

@@ -12,6 +12,7 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -42,6 +43,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_morale", "percent": int}  for everyone, for now
 ##   {"type": "dev_sick", "count": int}  this many more, or 0 to make everyone well
 ##   {"type": "dev_kill", "count": int}  this many die where they stand
+##   {"type": "dev_rats", "count": int}  in every store with food, brought ashore if need be
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
@@ -101,6 +103,12 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		"dev_kill":
 			for i in mini(int(command["count"]), sim.settlers.size()):
 				Health.die(sim, sim.settlers[sim.settlers.size() - 1], "sickness")
+			return ""
+		"dev_rats":
+			Rats.come_ashore(sim)
+			for building in sim.buildings:
+				if Rats.can_live_in(building) and building.food() > 0:
+					building.rats = command["count"]
 			return ""
 		"dev_fish":
 			for spot in sim.map.fish:

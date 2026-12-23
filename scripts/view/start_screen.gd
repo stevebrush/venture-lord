@@ -14,7 +14,7 @@ const GAME := "res://scenes/main.tscn"
 const SCENARIOS := [
 	{
 		"name": "Jamestown, 1607",
-		"about": "A hundred men on a marshy island far up the James, among the Paspahegh, with a supply ship expected before the winter. The land is as it was, and the same every time.",
+		"about": "A hundred men on a marshy island far up the James, among the Paspahegh, with a supply ship expected before the winter. The land is as it was, and so is the drought, the worst in centuries.",
 		"place": "jamestown",
 	},
 ]

@@ -125,6 +125,11 @@ func _init() -> void:
 		_add_button(fish, "%d%%" % percent, func() -> void:
 			ordered.emit({"type": "dev_fish", "percent": percent})
 		)
+	var rats := _row(column, "Rats")
+	for count: int in [0, 60, 200]:
+		_add_button(rats, str(count), func() -> void:
+			ordered.emit({"type": "dev_rats", "count": count})
+		).tooltip_text = "In every store with food"
 	var people := _row(column, "Hunger")
 	for days: Array in [["Fed", 0], ["Hungry", 16], ["Starving", 30]]:
 		_add_button(people, days[0], func() -> void:
