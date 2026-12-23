@@ -33,6 +33,7 @@ const Signs := preload("res://scripts/view/map/signs.gd")
 const SignsView := preload("res://scripts/view/map/signs_view.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const YardsView := preload("res://scripts/view/map/yards_view.gd")
 
 const PLAN_TINT := Color(0.62, 0.78, 0.45, 0.70)
 const POOR_PLAN_TINT := Color(0.88, 0.72, 0.32, 0.70)
@@ -49,6 +50,7 @@ var people := PeopleView.new()
 var birds := BirdsView.new()  ## Vultures over the dead.
 var wildfowl := WildfowlView.new()  ## Geese, in winter.
 var camp := CampView.new()
+var yards := YardsView.new()  ## Paths, and what lies about by buildings.
 var journeys := JourneysView.new()
 var sea := SeaView.new()
 var boats := BoatsView.new()
@@ -87,6 +89,7 @@ func setup(sim: Colony) -> void:
 	birds.setup(land)
 	wildfowl.setup(sim.map)
 	camp.setup(land, models)
+	yards.setup(land, models)
 	people.settle_town(sim.map)
 	journeys.setup(sim.map, land, buildings, models.wood)
 	sea.setup(models.wood)
@@ -101,7 +104,7 @@ func setup(sim: Colony) -> void:
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_light()
-	for part: Node in [land, forest, buildings, camp, people, birds, wildfowl, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, birds, wildfowl, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -137,6 +140,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		_seen_side = eye.toward()
 		people.set_hiders(sim.map.trees, _built_on, _seen_side)
 	buildings.show_state(sim)
+	yards.show_state(sim)
 	# Visitors come out of the mist only when someone is there to see them.
 	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
 	people.show_town = Sight.can_see(sim, sim.map.town)

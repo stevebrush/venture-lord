@@ -37,7 +37,7 @@ const HILLS: Array[Vector2] = [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vect
 
 var wood := ShaderMaterial.new()  ## Grained wood, for anything else made of it.
 var _thatch := ShaderMaterial.new()
-var _bare := ShaderMaterial.new()
+var bare := ShaderMaterial.new()
 var _leaf := StandardMaterial3D.new()
 
 
@@ -47,8 +47,8 @@ func _init(noise: Texture2D) -> void:
 		material.set_shader_parameter("noise", noise)
 	_thatch.set_shader_parameter("streak", Vector2(0.55, 7.0))
 	_thatch.set_shader_parameter("strength", 0.95)
-	_bare.shader = preload("res://scripts/view/map/bare.gdshader")
-	_bare.set_shader_parameter("noise", noise)
+	bare.shader = preload("res://scripts/view/map/bare.gdshader")
+	bare.set_shader_parameter("noise", noise)
 	_leaf.vertex_color_use_as_albedo = true
 	_leaf.roughness = 1.0
 	_leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -60,8 +60,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 	var size := Vector2(Defs.DEFS[kind]["size"])
 	var mesh := ArrayMesh.new()
 	var maker := Maker.new()
-	_patch(maker, size)
-	maker.finish(mesh, _bare)
+	patch(maker, size)
+	maker.finish(mesh, bare)
 	var thatch := Maker.new()
 	match kind:
 		Defs.STOREHOUSE:
@@ -125,7 +125,7 @@ func pile(is_timber: bool, is_basket: bool, count: int) -> ArrayMesh:
 	var maker := Maker.new()
 	for i in count:
 		if is_timber:
-			_log(maker, Vector3(0, 0.07 + i / 3 * 0.12, (i % 3 - 1) * 0.15 + i / 3 * 0.075), 0.85, 0.07)
+			trunk(maker, Vector3(0, 0.07 + i / 3 * 0.12, (i % 3 - 1) * 0.15 + i / 3 * 0.075), 0.85, 0.07)
 		elif is_basket:
 			_basket(maker, Vector3((i % 2 - 0.5) * 0.3, 0, (i / 2 - 0.5) * 0.3))
 		else:
@@ -263,12 +263,12 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 		_stakes(maker, Vector2(2, 2))
 		return
 	for i in 4:
-		_log(maker, Vector3(0, 0.05 + i % 2 * 0.04, 0), 0.42, 0.035, Basis(Vector3.UP, i * 0.8))
+		trunk(maker, Vector3(0, 0.05 + i % 2 * 0.04, 0), 0.42, 0.035, Basis(Vector3.UP, i * 0.8))
 	for i in 3:
 		var angle := TAU * i / 3.0 + 0.5
 		var foot := Vector3(cos(angle) * 0.36, 0, sin(angle) * 0.36)
-		_beam(maker, foot, Vector3(0, 0.78, 0), 0.032, TIMBER)
-	_beam(maker, Vector3(0, 0.76, 0), Vector3(0, 0.42, 0), 0.012, BAND)
+		beam(maker, foot, Vector3(0, 0.78, 0), 0.032, TIMBER)
+	beam(maker, Vector3(0, 0.76, 0), Vector3(0, 0.42, 0), 0.012, BAND)
 	maker.tube([[0.27, 0.05, 0.05], [0.31, 0.105, 0.105], [0.39, 0.110, 0.110], [0.42, 0.120, 0.120]], 10, IRON)
 	maker.tube([[0.419, 0.095, 0.095], [0.423, 0.095, 0.095]], 10, Color(0.30, 0.165, 0.060))
 	maker.box(Vector3(-0.05, 0.27, 0.74), Vector3(0.95, 0.045, 0.24), BOARDS)
@@ -341,7 +341,7 @@ func _outpost(maker: Maker, stage: int, goods: int) -> void:
 	if stage < STAGES:
 		return
 	const POLE := Vector3(0.52, 0, -0.82)
-	_beam(maker, POLE, POLE + Vector3(0, 1.7, 0), 0.03, TIMBER_DARK)
+	beam(maker, POLE, POLE + Vector3(0, 1.7, 0), 0.03, TIMBER_DARK)
 	maker.box(POLE + Vector3(0.27, 1.5, 0), Vector3(0.5, 0.32, 0.012), Color(0.72, 0.69, 0.62))
 	maker.box(POLE + Vector3(0.27, 1.5, 0), Vector3(0.5, 0.065, 0.02), Color(0.45, 0.03, 0.02))
 	maker.box(POLE + Vector3(0.27, 1.5, 0), Vector3(0.065, 0.32, 0.02), Color(0.45, 0.03, 0.02))
@@ -375,8 +375,8 @@ func _tent(maker: Maker, at: Vector3, turn: float) -> void:
 		var corner := back.map(put)
 		for i: int in ([0, 2, 3] if face < 0.0 else [0, 3, 2]):
 			maker.corner(corner[i], basis * Vector3(face, 0, 0), CANVAS * (0.85 if face < 0.0 else 0.4))
-	_beam(maker, put.call(Vector3(-HALF.x - 0.03, HALF.y, 0)), put.call(Vector3(HALF.x + 0.09, HALF.y, 0)), 0.016, TIMBER_DARK)
-	_beam(maker, put.call(Vector3(HALF.x + 0.04, 0, 0)), put.call(Vector3(HALF.x + 0.04, HALF.y + 0.05, 0)), 0.018, TIMBER_DARK)
+	beam(maker, put.call(Vector3(-HALF.x - 0.03, HALF.y, 0)), put.call(Vector3(HALF.x + 0.09, HALF.y, 0)), 0.016, TIMBER_DARK)
+	beam(maker, put.call(Vector3(HALF.x + 0.04, 0, 0)), put.call(Vector3(HALF.x + 0.04, HALF.y + 0.05, 0)), 0.018, TIMBER_DARK)
 
 
 ## A small lock-up with a barred window, a lookout on posts beside it for the sentry,
@@ -390,16 +390,16 @@ func _watch_house(maker: Maker, thatch: Maker, stage: int) -> void:
 	const TOP := 1.75
 	for corner: Vector2 in [Vector2(-0.2, -0.2), Vector2(0.2, -0.2), Vector2(-0.2, 0.2), Vector2(0.2, 0.2)]:
 		var at := LOOK + corner
-		_beam(maker, Vector3(at.x, 0, at.y), Vector3(at.x, TOP + 0.3, at.y), 0.03, TIMBER)
+		beam(maker, Vector3(at.x, 0, at.y), Vector3(at.x, TOP + 0.3, at.y), 0.03, TIMBER)
 	for side: float in [-0.2, 0.2]:
-		_beam(maker, Vector3(LOOK.x - 0.2, 0.2, LOOK.y + side), Vector3(LOOK.x + 0.2, TOP - 0.1, LOOK.y + side), 0.018, TIMBER_DARK)
+		beam(maker, Vector3(LOOK.x - 0.2, 0.2, LOOK.y + side), Vector3(LOOK.x + 0.2, TOP - 0.1, LOOK.y + side), 0.018, TIMBER_DARK)
 	maker.box(Vector3(LOOK.x, TOP, LOOK.y), Vector3(0.5, 0.05, 0.5), BOARDS)
 	for side: float in [-1.0, 1.0]:
 		maker.box(Vector3(LOOK.x, TOP + 0.22, LOOK.y + side * 0.23), Vector3(0.5, 0.03, 0.03), TIMBER_DARK)
 		maker.box(Vector3(LOOK.x + side * 0.23, TOP + 0.22, LOOK.y), Vector3(0.03, 0.03, 0.5), TIMBER_DARK)
 	for rail in 2:  # The ladder, up the front of it.
 		var x := LOOK.x - 0.09 + rail * 0.18
-		_beam(maker, Vector3(x, 0, LOOK.y + 0.42), Vector3(x, TOP, LOOK.y + 0.22), 0.015, TIMBER_DARK)
+		beam(maker, Vector3(x, 0, LOOK.y + 0.42), Vector3(x, TOP, LOOK.y + 0.22), 0.015, TIMBER_DARK)
 	for rung in 7:
 		var up := (rung + 0.5) / 7.0
 		maker.box(Vector3(LOOK.x, TOP * up, LOOK.y + 0.42 - 0.2 * up), Vector3(0.18, 0.015, 0.02), TIMBER_DARK)
@@ -410,20 +410,20 @@ func _watch_house(maker: Maker, thatch: Maker, stage: int) -> void:
 	for bar in 3:
 		maker.box(Vector3(-0.05 + bar * 0.05, 0.36, 0.645), Vector3(0.012, 0.13, 0.012), IRON)
 	# The lantern on its post, by the door.
-	_beam(maker, Vector3(0.82, 0, 0.42), Vector3(0.82, 0.92, 0.42), 0.025, TIMBER_DARK)
+	beam(maker, Vector3(0.82, 0, 0.42), Vector3(0.82, 0.92, 0.42), 0.025, TIMBER_DARK)
 	maker.box(Vector3(0.82, 0.9, 0.42), Vector3(0.11, 0.14, 0.11), IRON)
 	maker.box(Vector3(0.82, 0.9, 0.42), Vector3(0.08, 0.1, 0.12), Color(1.0, 0.62, 0.18))
 	# Muskets standing in a rack against the back wall.
 	maker.box(Vector3(0.1, 0.42, -0.7), Vector3(0.5, 0.04, 0.05), TIMBER_DARK)
 	for i in 4:
 		var x := -0.08 + i * 0.12
-		_beam(maker, Vector3(x, 0, -0.74), Vector3(x + 0.03, 0.62, -0.67), 0.012, IRON * 0.7)
+		beam(maker, Vector3(x, 0, -0.74), Vector3(x + 0.03, 0.62, -0.67), 0.012, IRON * 0.7)
 	# The stocks, and the whipping post.
 	for x: float in [-0.25, 0.15]:
 		maker.box(Vector3(x, 0.17, 0.86), Vector3(0.06, 0.34, 0.06), TIMBER_DARK)
 	maker.box(Vector3(-0.05, 0.3, 0.86), Vector3(0.6, 0.1, 0.05), TIMBER)
 	maker.box(Vector3(-0.05, 0.08, 0.68), Vector3(0.5, 0.1, 0.16), BOARDS)
-	_beam(maker, Vector3(0.62, 0, 0.84), Vector3(0.62, 0.72, 0.84), 0.035, TIMBER_DARK)
+	beam(maker, Vector3(0.62, 0, 0.84), Vector3(0.62, 0.72, 0.84), 0.035, TIMBER_DARK)
 	maker.box(Vector3(0.62, 0.6, 0.84), Vector3(0.09, 0.03, 0.09), IRON)
 
 
@@ -435,9 +435,9 @@ func _hunting_camp(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 		return
 	const BACK := -0.55
 	for x: float in [-0.55, 0.0, 0.55]:
-		_beam(maker, Vector3(x, 0, BACK - 0.25), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
-		_beam(maker, Vector3(x, 0, BACK + 0.35), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
-	_beam(maker, Vector3(-0.62, 0.9, BACK + 0.35), Vector3(0.62, 0.9, BACK + 0.35), 0.03, TIMBER_DARK)
+		beam(maker, Vector3(x, 0, BACK - 0.25), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
+		beam(maker, Vector3(x, 0, BACK + 0.35), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
+	beam(maker, Vector3(-0.62, 0.9, BACK + 0.35), Vector3(0.62, 0.9, BACK + 0.35), 0.03, TIMBER_DARK)
 	if stage >= 4:  # The brush laid over it.
 		var slope := Vector2(0.6, 0.9)
 		thatch.box(Vector3(0, 0.45, BACK + 0.05), Vector3(1.3, 0.05, slope.length()), THATCH, Basis(Vector3.RIGHT, -slope.angle_to(Vector2.RIGHT)))
@@ -447,11 +447,11 @@ func _hunting_camp(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 		var angle := TAU * i / 7.0
 		maker.box(Vector3(0.1 + cos(angle) * 0.2, 0.04, 0.35 + sin(angle) * 0.2), Vector3(0.09, 0.08, 0.09), STONE, Basis(Vector3.UP, angle))
 	for i in 3:
-		_log(maker, Vector3(0.1, 0.05, 0.35), 0.28, 0.03, Basis(Vector3.UP, i * 1.1))
+		trunk(maker, Vector3(0.1, 0.05, 0.35), 0.28, 0.03, Basis(Vector3.UP, i * 1.1))
 	for x: float in [0.45, 0.85]:  # The rack.
-		_beam(maker, Vector3(x, 0, -0.05), Vector3(x, 0.75, -0.05), 0.025, TIMBER)
-		_beam(maker, Vector3(x, 0, 0.75), Vector3(x, 0.75, 0.75), 0.025, TIMBER)
-		_beam(maker, Vector3(x, 0.72, -0.05), Vector3(x, 0.72, 0.75), 0.02, TIMBER_DARK)
+		beam(maker, Vector3(x, 0, -0.05), Vector3(x, 0.75, -0.05), 0.025, TIMBER)
+		beam(maker, Vector3(x, 0, 0.75), Vector3(x, 0.75, 0.75), 0.025, TIMBER)
+		beam(maker, Vector3(x, 0.72, -0.05), Vector3(x, 0.72, 0.75), 0.02, TIMBER_DARK)
 	for i in mini(goods, 6):
 		var at := Vector3(0.45 + i % 2 * 0.4, 0.52, 0.05 + i / 2 * 0.25)
 		maker.box(at, Vector3(0.06, 0.3, 0.12), VENISON)
@@ -471,10 +471,10 @@ func _smokehouse(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 	for side: float in [-1.0, 1.0]:  # Black where the smoke comes out.
 		maker.box(Vector3(side * (half.x + 0.045), 1.16, 0), Vector3(0.02, 0.10, 0.22), Color(0.012, 0.010, 0.009))
 	for i in 9:  # The wood.
-		_log(maker, Vector3(-half.x - 0.20, 0.07 + i / 3 * 0.12, (i % 3 - 1) * 0.15), 0.34, 0.06)
+		trunk(maker, Vector3(-half.x - 0.20, 0.07 + i / 3 * 0.12, (i % 3 - 1) * 0.15), 0.34, 0.06)
 	for x: float in [-0.52, 0.52]:  # The rack.
-		_beam(maker, Vector3(x, 0, 0.80), Vector3(x, 0.66, 0.80), 0.03, TIMBER)
-	_beam(maker, Vector3(-0.60, 0.64, 0.80), Vector3(0.60, 0.64, 0.80), 0.028, TIMBER_DARK)
+		beam(maker, Vector3(x, 0, 0.80), Vector3(x, 0.66, 0.80), 0.03, TIMBER)
+	beam(maker, Vector3(-0.60, 0.64, 0.80), Vector3(0.60, 0.64, 0.80), 0.028, TIMBER_DARK)
 	for i in mini(goods, 6):
 		var at := Vector3(-0.42 + i * 0.168, 0.0, 0.80)
 		if i % 3 == 2:
@@ -506,8 +506,8 @@ func _fishing_stage(maker: Maker, stage: int, goods: int) -> void:
 		return
 	# A rack for drying, a net hung on it, and the catch.
 	for z: float in [-0.5, 0.5]:
-		_beam(maker, Vector3(-0.15, HIGH, z), Vector3(-0.15, 0.85, z), 0.045, TIMBER)
-	_beam(maker, Vector3(-0.15, 0.83, -0.58), Vector3(-0.15, 0.83, 0.58), 0.04, TIMBER)
+		beam(maker, Vector3(-0.15, HIGH, z), Vector3(-0.15, 0.85, z), 0.045, TIMBER)
+	beam(maker, Vector3(-0.15, 0.83, -0.58), Vector3(-0.15, 0.83, 0.58), 0.04, TIMBER)
 	for i in 7:
 		maker.tube([[0.0, 0.006, 0.012], [0.07, 0.020, 0.034], [0.17, 0.010, 0.016]], 5, Color(0.33, 0.35, 0.34), Basis(), Vector3(-0.15, 0.63, -0.42 + i * 0.14))
 	for i in mini(goods, 6):
@@ -532,8 +532,8 @@ func _well(maker: Maker, thatch: Maker, stage: int) -> void:
 	for side: float in [-1.0, 1.0]:
 		maker.box(Vector3(side * 0.42, 0.52, 0), Vector3(0.06, 1.04, 0.06), TIMBER_DARK)
 	maker.tube([[-0.44, 0.045, 0.045], [0.52, 0.045, 0.045]], 8, TIMBER, Basis(Vector3.BACK, PI / 2.0), Vector3(0, 0.70, 0))
-	_beam(maker, Vector3(-0.52, 0.70, 0), Vector3(-0.52, 0.52, 0), 0.025, BAND)
-	_beam(maker, Vector3(0, 0.70, 0), Vector3(0, 0.44, 0), 0.010, CANVAS)
+	beam(maker, Vector3(-0.52, 0.70, 0), Vector3(-0.52, 0.52, 0), 0.025, BAND)
+	beam(maker, Vector3(0, 0.70, 0), Vector3(0, 0.44, 0), 0.010, CANVAS)
 	maker.tube([[0.33, 0.055, 0.055], [0.45, 0.070, 0.070]], 9, CUT_WOOD * 0.7)
 	_roof(thatch, Vector2(0.44, 0.24), 0.98, 1.24, 0.08)
 
@@ -562,11 +562,11 @@ func _stacked_log(maker: Maker, i: int) -> void:
 	var in_row: int = [0, 1, 2, 0, 1, 0][i % 6]
 	var row: int = [0, 0, 0, 1, 1, 2][i % 6]
 	var across := (in_row - 1) * 0.17 + row * 0.085
-	_log(maker, Vector3(-0.25 + stack * 0.04, 0.085 + row * 0.148, -0.55 + stack * 0.55 + across), 1.15, 0.082)
+	trunk(maker, Vector3(-0.25 + stack * 0.04, 0.085 + row * 0.148, -0.55 + stack * 0.55 + across), 1.15, 0.082)
 
 
 ## A straight piece of wood between two points.
-static func _beam(maker: Maker, from: Vector3, to: Vector3, thick: float, color: Color) -> void:
+static func beam(maker: Maker, from: Vector3, to: Vector3, thick: float, color: Color) -> void:
 	var along := (to - from).normalized()
 	var side := along.cross(Vector3.RIGHT if absf(along.x) < 0.9 else Vector3.UP).normalized()
 	maker.box((from + to) / 2.0, Vector3(thick, from.distance_to(to), thick), color, Basis(side.cross(along) * -1.0, along, side))
@@ -764,7 +764,7 @@ static func barrel(maker: Maker, at: Vector3) -> void:
 		maker.tube([[y, 0.125, 0.125], [y + 0.025, 0.130, 0.130]], 10, BAND, Basis(), at)
 
 
-static func _log(maker: Maker, at: Vector3, long: float, thick: float, turned := Basis()) -> void:
+static func trunk(maker: Maker, at: Vector3, long: float, thick: float, turned := Basis()) -> void:
 	var turn := turned * Basis(Vector3.BACK, PI / 2.0)
 	maker.tube([[-long / 2.0, thick, thick], [long / 2.0, thick * 0.92, thick * 0.92]], 8, TIMBER, turn, at)
 	for end: float in [-1.0, 1.0]:
@@ -804,7 +804,7 @@ func _stakes(maker: Maker, size: Vector2) -> void:
 
 
 ## Trodden earth under a building.
-func _patch(maker: Maker, size: Vector2) -> void:
+func patch(maker: Maker, size: Vector2) -> void:
 	var half := size / 2.0 + Vector2(0.18, 0.18)
 	maker.quad(
 		[Vector3(-half.x, 0.012, -half.y), Vector3(half.x, 0.012, -half.y), Vector3(half.x, 0.012, half.y), Vector3(-half.x, 0.012, half.y)],

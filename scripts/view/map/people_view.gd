@@ -592,7 +592,7 @@ func _make_tools() -> void:
 	maker.box(Vector3(0.016, 0.01, 0.06), Vector3(0.012, 0.03, 0.07), IRON)
 	_keep_tool("musket", maker)
 	var log := ArrayMesh.new()
-	BuildingModels._log(maker, Vector3(0.0, 0.10, 0.0), 1.15, 0.065)
+	BuildingModels.trunk(maker, Vector3(0.0, 0.10, 0.0), 1.15, 0.065)
 	for i in maker.points.size():  # On the shoulder, pointing the way they go.
 		var point := maker.points[i]
 		maker.points[i] = Vector3(0.125 + point.z, point.y + 0.03, point.x)
