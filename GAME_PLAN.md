@@ -95,7 +95,7 @@
 7. **Order and discipline.** Thoughts that lead to theft and desertion (done), the watch house (done), the chapel (done), burial (done), and the rules at the desk (done). Refusing orders is only the refusing to work there was already.
    - *Theft and the watch house (built).* Anyone with morale under 45 may set out to steal a barrel of food, at most 3 times in 100 a day at morale 0, twice that if hungry, half that with the Sabbath kept, and half for 20 days after a thief is whipped. They go for the landing place sooner than a storehouse, and a store no watch guards sooner than one it does. They carry the barrel somewhere quiet, eat their fill and leave the rest, dressed meanwhile in black with a mask, as the design's joke has it. Word comes that food has gone, and not who took it. A **watch house** (15 lumber, 3 men with muskets, in a soldier's red) has its watch walk round the stores within 18 tiles, stopping at each a while; with any of them on duty, those stores are guarded: a thief is put off seven times in ten, and caught eight times in ten, whipped, and holds it against you for ten days. It looks like an English lock-up with the court of guard Strachey saw in James Fort: a small plank house with a barred window, a sentry's lookout on posts beside it, a lantern at the door, muskets in a rack, and the stocks and a whipping post before it. The watch keeps on through the Sabbath. *As measured* on Jamestown, twelve games: no watch house, 0 to 19 barrels stolen and 57 alive; with one, mostly none stolen, a few caught, 62 alive (before theft, 67).
    - *Desertion (built).* Anyone whose morale has been under 20 for five days running may run off to the neighbors once they are known: 4 in 100 a day, half with the Sabbath kept, half with a watch on duty. They give up what they were doing, keep whatever tool they have, and walk off toward the neighbors' town; out of sight of the colony, 25 tiles off, they are gone. The neighbors think 3 the less of the colony for each, and London counts each against the governor, 2 apiece and at most 14. *As measured* on Jamestown, twelve games: 0 to 6 ran off in each without a watch house; with one, mostly fewer, though in two games of failing colonies 9 and 17.
-   - *He who does not work shall not eat (built).* John Smith's rule, at the desk once there is a watch house to see it kept. Those who refuse work, and those who have had none for a week, get starvation rations, and complain of it. The week is there because the game itself sends people home when a building is done or the fish are gone. The chaplain serving his chapel, and women keeping house, are at work. The desk now has a Food page (rations, bad food) and a Rules page (the Sabbath, and this).
+   - *He who does not work shall not eat (built).* John Smith's rule, at the desk once there is a watch house to see it kept. Those who refuse work, and those who have had none for a week, get starvation rations, and complain of it. The week is there because the game itself sends people home when a building is done or the fish are gone. Women keeping house are at work. It has a good side too: once a day the idle go wherever people are missing, cooks first and then where food is had, but never to work they hate or a place the player sent everyone home from. The desk has one Rules page for rations, bad food, the Sabbath and this.
    - *Reach on the map (built).* While a watch house, chapel or hunter's camp is being placed, or one is chosen, a dashed ring on the ground shows how far it reaches, over the trees and thicker from further off; for a watch house, a lantern hangs over each store it would guard.
    - *The build list (built)* is in tabs, as the design has it: Shelter (lumber camp, storehouse, bunkhouse), Food (cook fire, well, fishing stage, hunter's camp, corn field) and Order (chapel, graveyard, watch house). It opens at the first tab. The pictures are in one strip that scrolls sideways, as in RollerCoaster Tycoon, with the price on a big button: three rows of them had pushed the button off the screen.
    - *What low morale should lead to:* theft from the stores, worst from the landing place (as the design has it), by whoever is hungriest and unhappiest; desertion, men slipping away to the Powhatan, as some did, taking an axe or a musket with them and telling the neighbors how weak the colony is; and refusing orders, a crew that won't go where it is sent. Each starts from thoughts people have, so the player sees it coming.
@@ -193,30 +193,46 @@ Steps can be played as they land. The balance runner, `tools/balance.gd`, needs 
 What the player ran into, in their first long game on random land. "Done" means built; the rest is being worked through.
 
 1. One Rules page on the desk, with Food in it (done).
-2. Stumps go when something is built over them.
-3. Taking down a lumber camp mustn't look as if its wood is lost.
+2. Stumps go when something is built over them (done).
+3. Taking down a lumber camp mustn't look as if its wood is lost (done).
 4. The advisers' faces beside their advice, with a red dot on what is new (done).
-5. A site is marked out with pegs and a ghost, and only started when Build is pressed in its window, for buildings where the place matters. Closing the window drops it, and nothing is spent.
+5. A site is marked out with pegs and a ghost, and only started when Build is pressed in its window, for buildings where the place matters. Closing the window drops it, and nothing is spent (done).
 6. Distances in feet and not "paces" (done: a cell is 12 feet, from the real size of the bunkhouse and the chapel).
 7. Advice when food is left on the beach although there is a storehouse (done).
 8. Only advice about how things are now; what the advisers warned of before isn't kept (done).
-9. How well a hunter's camp does, and what felling near it costs.
+9. How well a hunter's camp does, and what felling near it costs (done).
 10. Seasons that can be seen: snow and blizzards.
 11. Say where people drink from the shore, and show how far a well serves (done).
-12. Signs that ask for something stay on the screen when their building is out of sight.
-13. People say what work they would sooner do.
-14. How well each building works, in Stores.
-15. With "He who does not work shall not eat", the idle fill empty places by themselves.
-16. Hunters who are sent home stop looking like hunters.
+12. Signs that ask for something stay on the screen when their building is out of sight (done).
+13. People say what work they would sooner do (done).
+14. How well each building works, in Stores (done).
+15. With "He who does not work shall not eat", the idle fill empty places by themselves (done).
+16. Hunters who are sent home stop looking like hunters (done).
 17. Work for idle hands in the first autumn, from history.
-18. The chapel has workers, and a chaplain makes it better.
-19. Dismantling takes people and time, runs the building backwards, and leaves nothing lying about.
+18. The chapel has workers, and a chaplain makes it better (done).
+19. Dismantling takes people and time, runs the building backwards, and leaves nothing lying about (done).
 20. Word of the geese before they come (done).
-21. Girdled trees lose their leaves and stand in the corn, and can still be felled.
-22. No choosing people for a camp or stage that is resting, and no sign over it.
+21. Girdled trees lose their leaves and stand in the corn, and can still be felled (done).
+22. No choosing people for a camp or stage that is resting, and no sign over it (done).
 23. Survival is far too easy: 539 lumber, 252 barrels, 61 idle and 11 dead in the first winter.
 24. Advice that houses help against rats (done).
-25. Corn on gentle slopes.
+25. Corn on gentle slopes (done).
+
+**How easy it is, as measured** (`tools/balance.gd`, Survival on maps 0 to 7, 275 days, with a watch house). On one map its governor caught no fish and everyone starved by New Year. On the other seven, 75 to 93 of the first 100 lived to New Year, 83 on average. On map 2 fifty more then starved in January. The real colony had 38 of 104 left in January 1608. So it is the game that is easy, and not only the player who is good:
+
+- *Hands to spare:* in June and July about 40 of 100 were idle, although it always had something on its list to build. Food, water and wood take about half the colony.
+- *Winter does nothing once people have roofs:* in December fewer than one person a map died on those seven. Only running out of food kills then, as on map 2.
+- *Lumber has no use after building,* except under the cook fires.
+- *A fifth to a third of all the food rotted,* and on most maps it wasn't missed.
+
+**Proposed, not agreed yet:**
+
+1. *Winter fuel, with snow (10, 17 and 23 together).* From November to March every bunkhouse and house burns wood. One without is as cold as a tent. Cold snaps, with snow lying and the river freezing at its edges, double it for some days, and stop fishing by the shore. On the night of the great frost the river froze almost across at the fort (Francis Perkins, 1608).
+2. *Work for idle hands (17):* clapboard, pitch and tar, and soap ashes, made to send home. Tar kilns burn pine stumps, and so clear them. Newport took trials of all of them, and glass, in 1608. The more goes home, the more the next ship brings.
+3. *Orders that aren't done already (23).* London asks only for what the colony hasn't got, and more of it: freight as above, a palisade, stores for the next arrivals.
+4. *Fire (23):* rarely, and never without a warning first. On 7 January 1608 it left three houses standing.
+
+Not proposed: keeping buildings back until the second year, which takes choices away in the very months that have too few of them; and slower building, which is only more waiting. The whole fort went up in about a month.
 
 ## Set aside, to try if playing calls for it
 
@@ -291,7 +307,10 @@ Modeled on the first RollerCoaster Tycoon. The calendar runs continuously, with 
 - **Turning buildings (built).** R, or a button, turns what is being placed a quarter of the way round, and the next building starts the same way, so that a row is quick to lay. Only the chapel, bunkhouse, kitchen, storehouse and outpost cover other cells when turned. The rest can be turned for looks, but for fields and fishing stages.
   - *Why not square sites, with yards inside them:* clear, level ground is scarce. Within 25 cells of the landing place at Jamestown there are 216 places for a chapel lying long and 198 turned, but 57 for a square one; 276, 259 and 123 for a bunkhouse. The player makes the yards, by how the buildings are arranged.
 - **Yards (built).** Finished buildings look lived in. A path is worn from each door to the nearest older building, along the way people would walk, and firewood, benches, washing, barrels, a chopping block or a drying hide lie by the walls, where there is room. It is only for looks: the simulation knows nothing of it, people walk through it, and it goes when something is built or put down there. A new kind of building gets its things in `THINGS` in `yards_view.gd`.
-- **Dismantling (built).** Any finished building but the landing place can be taken down from its window, at once, after a question that says what it gives and costs. It gives back half the lumber, left in a pile where it stood; a field gives back its seed unless corn is growing. Abandoning an unfinished site still gives back everything. This is how a colony moves inland: the first bunkhouses and fields can be given up for better ones.
+- **Dismantling (built).** Any finished building but the landing place can be taken down from its window, after a question that says what it gives and costs. It gives back half the lumber, and a field gives back its seed unless corn is growing. This is how a colony moves inland: the first bunkhouses and fields can be given up for better ones.
+  - *It takes people and time.* The idle are sent, one for every four loads there will be to carry, and it goes four times as fast as building. They first carry what is inside to the nearest storehouse or the landing place, then take it down, stage by stage backwards, and carry its lumber to the nearest lumber camp or the landing place. The wood in a lumber camp goes too. Nothing is left lying about.
+  - *A site that is abandoned* gives back everything, and is cleared the same way.
+- **Marking out a site (built).** What is placed is pegged out first, and its window says what is good and bad about the spot before anything is spent. It isn't done for a chapel, graveyard, watch house or outpost, where little depends on the place.
   - A storehouse has to be emptied first. "Move everything out" sends everyone idle, as at the landing place and an outpost, to carry it all to the closest storehouse with room, or else to the landing place, and nothing new is put in meanwhile.
 - **Build order, as measured.** In scripted games on three maps, opening with a storehouse, a second camp, fishing or a trading post all held up, and which did best varied (0 to 21 dead by New Year). A storehouse first saves about 10 barrels from spoiling. It only works because the ship leaves enough lumber for it and it takes a big crew; with 30 lumber and 15 people it was the worst opening every time.
 - **Building is a commitment.** A storehouse takes about 250 person-days and a bunkhouse about 200, so every building means something else isn't getting done. The cost in people and days is shown before you place it. A half-built storehouse protects nothing.

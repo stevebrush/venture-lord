@@ -696,7 +696,8 @@ func _spoiling_text() -> String:
 
 func _workers_row() -> Dictionary:
 	var ids := _sim.workers_at(_building.id)
-	var lines: Array[String] = ["%d of %d" % [ids.size(), _building.workers_full()]]
+	var takes_anyone := _building.workers_full() >= int(Defs.DEFS[Defs.LANDING]["workers"])
+	var lines: Array[String] = [str(ids.size()) if takes_anyone else "%d of %d" % [ids.size(), _building.workers_full()]]
 	if ids.is_empty():
 		lines = ["Nobody"]
 	elif Tools.needed_at(_building) != B.Good.NONE:
