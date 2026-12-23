@@ -301,4 +301,5 @@ static func dismiss_if_hunted_out(sim: Colony) -> void:
 		camp.spent = true
 		if not sim.workers_at(camp.id).is_empty():
 			Crews.free_people(sim, sim.workers_at(camp.id))
+			camp.closed = false  # It was not the player who sent them home.
 			sim.tell({"kind": "hunted_out", "name": camp.title()})

@@ -161,6 +161,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "fishing" if Fishing.can_catch(sim, site) else "waiting for more fish"
 	if site.job() == Defs.Job.HUNT:
 		return "hunting geese and ducks" if Hunting.prey(sim, site) == Hunting.Prey.FOWL else "hunting deer"
+	if site.job() == Defs.Job.SERVE:
+		return "prayers are read here"
 	if site.job() == Defs.Job.PATROL:
 		return "guarding the stores"
 	if site.job() == Defs.Job.SMOKE:
@@ -262,7 +264,7 @@ static func purpose(kind: String) -> String:
 		Defs.OUTPOST:
 			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. They lie in the open and spoil, so put a storehouse there in time." % B.OUTPOST_FOOD
 		Defs.CHAPEL:
-			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so if the chaplain has no other work, and the Sabbath can be kept."
+			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so if someone works there to read the prayers, and most if that is a chaplain. It also lets you keep the Sabbath."
 		Defs.WATCH_HOUSE:
 			return "Its watch, with muskets, walk round the stores near it. Fewer try to steal from those, and most who do are caught and whipped."
 		Defs.HUNTING_CAMP:
@@ -412,14 +414,14 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	if site == null:
 		if settler.sick > 0:
 			return sick_from(settler)
-		if Worship.serves(sim, settler):
-			return "serving the chapel"
 		return "keeping house" if Households.keeps_house(sim, settler) else "idle"
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
 	var place := site.title().to_lower()
 	if settler.task == Settler.Task.HAUL and settler.to_id == Settler.TO_HAND:
 		return "fetching %s, %s" % [tools(settler.good, 1), place]
+	if Worship.serves(sim, settler) and not settler.is_working():
+		return "serving the chapel"
 	match settler.task:
 		Settler.Task.BUILD:
 			return "%s the %s" % ["taking down" if site.dismantling else "digging" if site.is_field() else "building", place]
@@ -493,16 +495,14 @@ static func rainfall(percent: int) -> String:
 	return "less than the corn needs" if percent >= 55 else "far too little"
 
 
-## Whether the chapel has its chaplain.
-static func chaplain_text(sim: Colony) -> String:
-	var priest := Worship.chaplain(sim)
-	if priest == null:
-		return "No chaplain"
-	if Worship.is_served(sim):
-		return "%s serves it" % priest.name
-	if priest.site < 0:
-		return "%s is away" % priest.name
-	return "%s is %s" % [priest.name, "sick" if priest.sick > 0 else "at other work"]
+## Who reads the prayers at a chapel, and what comes of it.
+static func prayers_text(sim: Colony, chapel: Building) -> String:
+	match Worship.eases_to(sim, chapel):
+		B.CHAPLAIN_EASES:
+			return "%s, the chaplain, serves it" % Worship.chaplain(sim).name
+		B.CHAPEL_EASES:
+			return "No chaplain serves it, but the prayers are read"
+	return "Nobody reads the prayers"
 
 
 ## What people complain of. Everyone puts it the same way, so that it is plain how

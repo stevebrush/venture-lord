@@ -16,7 +16,6 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
-const Worship := preload("res://scripts/sim/worship.gd")
 
 const MENS_WORK: Array[Defs.Work] = [Defs.Work.FELLING, Defs.Work.HUNTING]  ## Nothing says that women did these.
 
@@ -26,7 +25,7 @@ const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSK
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "fishing": 0, "hunting": 0, "on watch": 0,
+		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "fishing": 0, "hunting": 0, "on watch": 0, "reading prayers": 0,
 		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"waiting": 0, "refusing to work": 0,
 	}
@@ -55,7 +54,8 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 			Settler.Task.EAT:
 				counts["eating"] += 1
 			_:
-				counts["refusing to work" if settler.refuses else "waiting"] += 1
+				var is_at_prayers := building.job() == Defs.Job.SERVE
+				counts["refusing to work" if settler.refuses else ("reading prayers" if is_at_prayers else "waiting")] += 1
 	return counts
 
 
@@ -66,7 +66,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 		match building.job():
 			Defs.Job.FELL:
 				return Colony.Stage.FELL if Woodcutting.marked_count(sim, building.id) > 0 else Colony.Stage.DONE
-			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.PATROL:
+			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.PATROL, Defs.Job.SERVE:
 				return Colony.Stage.TEND
 			Defs.Job.MOVE:
 				if building.emptying:
@@ -94,20 +94,17 @@ static func is_free_for(settler: Settler, building: Building) -> bool:
 	return settler.is_idle() or settler.site == building.id
 
 
-## Those with work that nobody sends them to: women who keep house, and the chaplain while
-## he serves the chapel. They aren't idle, but can be sent anywhere, like the idle.
+## Those with work that nobody sends them to: women who keep house. They aren't idle, but can
+## be sent anywhere, like the idle.
 static func own_work(sim: Colony) -> Dictionary[int, bool]:
 	var found: Dictionary[int, bool] = {}
 	for id in Households.keepers(sim):
 		found[id] = true
-	var priest := Worship.chaplain(sim)
-	if priest != null and Worship.serves(sim, priest):
-		found[priest.id] = true
 	return found
 
 
 static func has_own_work(sim: Colony, settler: Settler) -> bool:
-	return Worship.serves(sim, settler) or Households.keeps_house(sim, settler)
+	return Households.keeps_house(sim, settler)
 
 
 ## How many people are missing from somewhere that should have a set number, from the
@@ -134,15 +131,43 @@ static func crew_to_choose(sim: Colony, building: Building) -> int:
 ## Whether there is work here and nobody to do it, or some are missing and there
 ## are idle people who could take their place.
 static func needs_people(sim: Colony, building: Building) -> bool:
+	if not _has_use_for_people(sim, building):
+		return false
+	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
+
+
+## Once a day, while whoever does not work shall not eat: the idle go wherever people are
+## missing, the cooks' places first and then where food is had. They leave alone what the
+## player has sent people home from, and work they can't stand.
+static func fill_places(sim: Colony) -> void:
+	if not sim.no_work_no_food:
+		return
+	const FIRST: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FARM, Defs.Job.FISH, Defs.Job.HUNT]
+	var places := sim.buildings.filter(func(each: Building) -> bool: return not each.closed and each.job() != Defs.Job.MOVE and _has_use_for_people(sim, each))
+	places.sort_custom(func(a: Building, b: Building) -> bool:
+		var ranks := [FIRST.find(a.job()), FIRST.find(b.job())].map(func(at: int) -> int: return at if at >= 0 else FIRST.size())
+		return ranks[0] < ranks[1] or (ranks[0] == ranks[1] and a.id < b.id)
+	)
+	for place: Building in places:
+		var short := people_short(sim, place)
+		var able := able_to_carry(sim)
+		var found := candidates(sim, place).filter(func(id: int) -> bool:
+			var settler := sim.settler_by_id(id)
+			return able.has(id) and settler.sick == 0 and not settler.dislikes(place.work_kind())
+		).slice(0, short)
+		if not found.is_empty():
+			send_workers(sim, place.id, sim.workers_at(place.id) + found)
+
+
+## Whether there is anything for people to do somewhere that is worth asking them for.
+static func _has_use_for_people(sim: Colony, building: Building) -> bool:
 	if not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE or building.spent:
 		return false
 	if building.done and building.kind == Defs.OUTPOST:
 		return false  # What is there can stay there.
 	if Kitchens.is_redundant(sim, building):
 		return false
-	if building.job() == Defs.Job.SMOKE and Smoking.has_nothing(sim, building):
-		return false
-	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
+	return building.job() != Defs.Job.SMOKE or not Smoking.has_nothing(sim, building)
 
 
 ## Everyone, with those the player is likeliest to want for a building first:
@@ -151,7 +176,7 @@ static func needs_people(sim: Colony, building: Building) -> bool:
 ## Within each, the right skill comes first, then those who would like it, then people skilled at something else, then
 ## anyone who can't stand this kind of work, and anyone starving.
 static func candidates(sim: Colony, building: Building) -> Array[int]:
-	var right: B.Skill = building.def()["skill"] if not building.dismantling else B.Skill.CARPENTER
+	var right: B.Skill = building.skill()
 	var order := []
 	var busy := own_work(sim)
 	var is_mens := building.work_kind() in MENS_WORK
@@ -245,6 +270,7 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	# Fewer than it takes, when there were more to be had, is how the player wants it.
 	var is_fewer := not workers.is_empty() and workers.size() < mini(building.workers_fewest(), crew_to_choose(sim, building))
 	building.fewer = workers.size() if is_fewer else 0
+	building.closed = workers.is_empty()
 	for settler in sim.settlers:
 		var wanted := workers.has(settler.id)
 		if settler.site == id and not wanted:
@@ -291,10 +317,14 @@ static func sick_at(sim: Colony, building: Building) -> int:
 
 static func free_people(sim: Colony, people: Array[int]) -> String:
 	var freed := 0
+	var left: Dictionary[int, bool] = {}
 	for settler in sim.settlers:
 		if settler.site > 0 and people.has(settler.id):
+			left[settler.site] = true
 			send_home(settler)
 			freed += 1
+	for id in left:
+		sim.building_by_id(id).closed = sim.workers_at(id).is_empty()
 	sim.revision += 1
 	return "" if freed > 0 else "They're idle already, or off exploring."
 

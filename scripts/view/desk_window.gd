@@ -41,7 +41,7 @@ const SABBATH := {
 	false: ["Work", "People work on Sundays too, at their usual pace all week. With a chapel standing, they grumble at it."],
 }
 const IDLE := {
-	true: ["Starve them", "Whoever won't work, or has had no work for a week, gets half of what they need, and hates it. Not the sick, women keeping house, or the chaplain at his chapel."],
+	true: ["Starve them", "Whoever won't work, or has had no work for a week, gets half of what they need, and hates it. Not the sick, or women keeping house. The idle go by themselves wherever people are missing, unless you sent people home from there."],
 	false: ["Feed all", "Everyone eats alike, working or not."],
 }
 const BAD_FOOD := {

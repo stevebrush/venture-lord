@@ -215,6 +215,7 @@ enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH
 ## much, as a percentage, or less while the chaplain serves it.
 const CHAPEL_REACH := 24.0
 const CHAPEL_EASES := 60
+const EMPTY_CHAPEL_EASES := 85  ## With nobody working there.
 const CHAPLAIN_EASES := 35
 const SABBATH_CHEERS := 6  ## Morale regained on a Sabbath that is kept, on top of the rest.
 ## After it, everyone works this much faster, as a percentage, on the Monday, and less by

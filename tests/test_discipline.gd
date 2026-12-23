@@ -146,7 +146,7 @@ func test_discipline_desertion() -> void:
 	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "deserted"), "no word of it")
 
 
-## It takes a week without work, and never touches the chaplain at his chapel.
+## It takes a week without work. The chaplain has his at the chapel.
 func test_discipline_the_rule_is_fair() -> void:
 	var sim := _colony()
 	_watch(sim, sim.map.landing - Vector2i(6, 0))
@@ -186,3 +186,31 @@ func test_discipline_no_work_no_food() -> void:
 	working.refuses = true
 	check_eq(Food.ration_for(sim, working), B.Ration.STARVATION, "what those who won't work get")
 
+
+
+## Under the rule, the idle go where people are missing, but not where the player sent them
+## home from, nor to what they can't stand.
+func test_discipline_the_idle_fill_places() -> void:
+	var sim := _colony()
+	_watch(sim, sim.map.landing - Vector2i(6, 0))
+	var fire := _place(sim, sim.map.landing - Vector2i(14, 0), Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	var camp := _place(sim, sim.map.landing - Vector2i(20, 0), Defs.LUMBER_CAMP)
+	_send(sim, fire, Crews.suggest_workers(sim, fire).slice(0, 1))
+	fire.fewer = 0
+	_send(sim, camp, Crews.suggest_workers(sim, camp))
+	_send(sim, camp, [])
+	_run(sim, 2)
+	check_eq(sim.workers_at(fire.id).size(), 1, "cooks before there is a rule")
+	sim.apply_command({"type": "no_work_no_food", "on": true})
+	_run(sim, 1.1)
+	check_eq(sim.workers_at(fire.id).size(), fire.workers_fewest(), "cooks once there is")
+	check(sim.workers_at(fire.id).all(func(id: int) -> bool: return not sim.settler_by_id(id).dislikes(Defs.Work.COOKING)), "sent to work they hate")
+	check(sim.workers_at(camp.id).is_empty(), "they went to a camp the player had closed")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.building_by_id(camp.id).closed, "a closed camp isn't saved")
+	# As few as the player chose is enough.
+	_send(sim, fire, sim.workers_at(fire.id).slice(0, 2))
+	_run(sim, 1.1)
+	check_eq(sim.workers_at(fire.id).size(), 2, "cooks where the player chose two")

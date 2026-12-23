@@ -33,6 +33,7 @@ var foul := 0  ## How bad the water at a kitchen is: the Balance.Water of each m
 var taint := 0  ## The same for the meals that are ready, as a hundred times the average.
 var boggy := false  ## Whether any of it stands on marsh.
 var fewer := 0  ## How many people the player wants here, if not as many as it takes.
+var closed := false  ## The player sent its people home, so nobody else goes there unasked.
 var emptying := false  ## A storehouse that people are to take everything out of.
 var dismantling := false  ## Being taken down: not `done`, with `work` running back to nothing. See dismantling.gd.
 var sweet := false  ## Whether a well is in a green hollow.
@@ -159,6 +160,13 @@ func workers_full() -> int:
 	return _crew()["workers"]
 
 
+## Who is best sent here, as it is now.
+func skill() -> B.Skill:
+	if dismantling:
+		return B.Skill.CARPENTER
+	return def()["staff_skill"] if done and def().has("staff_skill") else def()["skill"]
+
+
 ## Whether the player decides how many go, and not only who.
 func crew_varies() -> bool:
 	return _crew().has("workers_fewest")
@@ -172,6 +180,8 @@ func workers_fewest() -> int:
 ## Emptying a storehouse takes the same people as emptying the landing place, and so does
 ## moving what is at an outpost, or taking anything down.
 func _crew() -> Dictionary:
+	if done and def().has("staff"):
+		return {"workers": def()["staff"], "workers_fewest": 1}
 	return Defs.DEFS[Defs.LANDING] if emptying or dismantling or (done and kind == Defs.OUTPOST) else def()
 
 
@@ -256,6 +266,7 @@ func to_dict() -> Dictionary:
 		"taint": taint,
 		"boggy": boggy,
 		"fewer": fewer,
+		"closed": closed,
 		"emptying": emptying,
 		"dismantling": dismantling,
 		"sweet": sweet,
@@ -291,6 +302,7 @@ func from_dict(data: Dictionary) -> void:
 	taint = int(data["taint"])
 	boggy = data["boggy"]
 	fewer = int(data["fewer"])
+	closed = data["closed"]
 	emptying = data["emptying"]
 	dismantling = data["dismantling"]
 	sweet = data["sweet"]

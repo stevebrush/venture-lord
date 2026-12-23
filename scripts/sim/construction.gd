@@ -29,6 +29,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 
 ## Days of building left if this many people without the skill did it.
@@ -283,8 +284,10 @@ static func finish(sim: Colony, site: Building) -> void:
 			settler.clear_task()
 	if site.job() in [Defs.Job.COOK, Defs.Job.SMOKE]:
 		site.add(B.Good.TIMBER, B.START_FIREWOOD)
-	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST:
+	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST or site.def().has("staff"):
 		Crews.release(sim, site)
+	if site.kind == Defs.CHAPEL:
+		Worship.open(sim, site)
 	if site.kind == Defs.STOREHOUSE:
 		sim.tell({
 			"kind": "storehouse", "name": site.title(), "barrels": sim.buildings[0].fresh(),

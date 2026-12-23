@@ -240,5 +240,6 @@ static func dismiss_if_fished_out(sim: Colony) -> void:
 		dock.spent = true
 		if not sim.workers_at(dock.id).is_empty():
 			Crews.free_people(sim, sim.workers_at(dock.id))
+			dock.closed = false  # It was not the player who sent them home.
 			if now == Season.USUAL:  # Everyone knows that there are none in winter.
 				sim.tell({"kind": "fished_out", "name": dock.title()})

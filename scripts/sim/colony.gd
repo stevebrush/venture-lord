@@ -241,6 +241,7 @@ func tick() -> void:
 		Food.throw_out_bad(self)
 		Rats.new_day(self)
 		Dismantling.new_day(self)
+		Crews.fill_places(self)
 		Discipline.new_day(self)
 	if weather.raining:
 		last_rain = day()

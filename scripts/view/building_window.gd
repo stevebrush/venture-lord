@@ -424,8 +424,13 @@ func _finished_rows() -> Array[Dictionary]:
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
 	if _building.kind == Defs.CHAPEL:
-		var how := "Grief and sickness are far easier to bear near it" if Worship.is_served(_sim) else "Grief and sickness are easier to bear near it, but would\nbe more so with a chaplain who has no other work"
-		rows.append({"heading": "Chaplain", "text": "%s\n%s" % [Widgets.chaplain_text(_sim), how]})
+		var how := "Grief and sickness are a little easier to bear near it.\nIf someone read the prayers it would help more, a chaplain most"
+		match Worship.eases_to(_sim, _building):
+			B.CHAPLAIN_EASES:
+				how = "Grief and sickness are far easier to bear near it"
+			B.CHAPEL_EASES:
+				how = "Grief and sickness are easier to bear near it, and\nwould be more so with a chaplain here"
+		rows.append({"heading": "Prayers", "text": "%s\n%s" % [Widgets.prayers_text(_sim, _building), how]})
 	if int(def["homes"]) > 0:
 		var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id).size()
 		rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})

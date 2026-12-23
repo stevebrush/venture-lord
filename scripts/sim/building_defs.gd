@@ -33,7 +33,7 @@ const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE]
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -50,6 +50,8 @@ enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS }
 ## likes or has no more. The work is the same, so it takes them longer.
 ## tool: what each person needs to work here once it is built, if anything.
 ## job: what people do here once it is built. skill: who is best sent here.
+## staff: how many can work here once it is built, where that is fewer than it takes to build,
+## and staff_skill: who is best then. One is enough.
 ## keeps: goods stored here. slots: how many barrels and tools it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
 ## still walk across it once it is done. unlock: what it waits for.
@@ -220,7 +222,9 @@ const DEFS := {
 		"work": 160 * B.TICKS_PER_DAY,
 		"workers": 12,
 		"workers_fewest": 4,
-		"job": Job.NONE,
+		"staff": 2,
+		"staff_skill": B.Skill.CHAPLAIN,
+		"job": Job.SERVE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [],
 		"slots": 0,
