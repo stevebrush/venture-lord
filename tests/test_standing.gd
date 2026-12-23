@@ -42,7 +42,7 @@ func _land(sim: Colony) -> void:
 func test_standing_what_is_weighed() -> void:
 	var sim := _colony()
 	check_eq(sim.reputation, B.REPUTATION, "what they think to begin with")
-	check_eq(_weight(sim, Matter.ORDERS_MISSED), 4 * B.AGAINST_AN_ORDER, "four orders missed")
+	check_eq(_weight(sim, Matter.ORDERS_MISSED), 3 * B.AGAINST_AN_ORDER, "three orders missed")
 	check_eq(_weight(sim, Matter.ORDERS_DONE), 0, "no orders done")
 	check_eq(_weight(sim, Matter.MEMORY), 0, "nothing to forget")
 	check_eq(_weight(sim, Matter.DEATHS), B.FOR_NO_DEATHS, "nobody dead")
@@ -121,8 +121,10 @@ func test_standing_they_warn_before_they_recall() -> void:
 func test_standing_orders_cannot_be_ignored() -> void:
 	# Everyone alive and well fed, but not one order carried out.
 	var sim := _colony()
-	for ship in 6:
-		Standing.judge(sim)
+	for ship in 6:  # Each brings more orders than the colony landed with.
+		if sim.ending == Ending.PLAYING:
+			_land(sim)
+			_run(sim, B.SHIP_STAYS + 2)
 	check_eq(sim.ending, Ending.RECALLED, "after six ships of doing nothing they asked")
 	check(sim.evaluations.size() >= 2 and sim.evaluations.size() <= 5, "it took %d letters" % sim.evaluations.size())
 

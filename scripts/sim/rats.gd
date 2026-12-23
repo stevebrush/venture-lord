@@ -8,6 +8,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
 ## What they go for first. Seed corn is kept out of their reach.
@@ -35,9 +36,16 @@ static func most(building: Building) -> int:
 	return food * mini(food, B.RATS_CROWD) / B.RATS_CROWD
 
 
-## Barrels a week that they eat or foul in one place, times ten.
-static func weekly(building: Building) -> int:
-	return building.rats * B.RATS_EAT * 70 / B.RATS_EAT_OUT_OF
+## How much they eat or foul in one place in a day, out of B.RATS_EAT_OUT_OF barrels. They
+## get at less of what is in tight casks.
+static func _eaten(sim: Colony, building: Building) -> int:
+	var eaten := building.rats * B.RATS_EAT
+	return eaten * B.TIGHT_GNAWED / 100 if eaten > 0 and Coopering.keeps_tight(sim, building) else eaten
+
+
+## The same in barrels a week, times ten.
+static func weekly(sim: Colony, building: Building) -> int:
+	return _eaten(sim, building) * 70 / B.RATS_EAT_OUT_OF
 
 
 ## Whether there are enough of them in a store near here to run about it at night.
@@ -58,7 +66,7 @@ static func new_day(sim: Colony) -> void:
 			building.rats = mini(room, building.rats + B.RATS_COME + building.rats * B.RATS_BREED / 100)
 		else:
 			building.rats -= ceili((building.rats - room) * B.RATS_LEAVE / 100.0)
-		building.gnawed += building.rats * B.RATS_EAT
+		building.gnawed += _eaten(sim, building)
 		while building.gnawed >= B.RATS_EAT_OUT_OF:
 			building.gnawed -= B.RATS_EAT_OUT_OF
 			_eat_one(sim, building)

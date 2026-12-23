@@ -41,6 +41,7 @@ const TOOL_HEADINGS := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.M
 const STUDIED := {
 	Defs.WELL: "a well", Defs.KITCHEN: "a kitchen", Defs.SMOKEHOUSE: "a smokehouse",
 	Defs.HOUSE: "a house", Defs.CHAPEL: "a chapel", Defs.WATCH_HOUSE: "a watch house",
+	Defs.COOPERAGE: "a cooperage",
 }
 
 enum Tab { SHELTER, FOOD, ORDER }
@@ -50,7 +51,7 @@ const TAB_OF := {
 	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER,
 	Defs.OUTPOST: Tab.SHELTER, Defs.HOUSE: Tab.SHELTER,
 	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
-	Defs.SMOKEHOUSE: Tab.FOOD,
+	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD,
 	Defs.FIELD: Tab.FOOD,
 	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
 }

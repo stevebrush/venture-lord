@@ -6,6 +6,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -49,8 +50,8 @@ const SKILLS := {
 	B.Skill.WOODSMAN: "woodsman",
 	B.Skill.CHAPLAIN: "chaplain",
 	B.Skill.BAKER: "baker",
+	B.Skill.COOPER: "cooper",
 }
-
 
 const COMPASS := {
 	Vector2i.RIGHT: "eastward", Vector2i.DOWN: "southward", Vector2i.LEFT: "westward", Vector2i.UP: "northward",
@@ -63,10 +64,9 @@ const ORDERS := {
 	Orders.Order.HOUSES: "Build bunkhouses and houses, set even and by a line, and see every man under a roof.",
 	Orders.Order.WATCH: "Keep watch and ward, and build a watch house, that the people of the country never find you unguarded.",
 	Orders.Order.RIVER: "Send men to discover the river above you, whether it leads to the other sea, and what the country yields.",
-	Orders.Order.WELL: "Dig a well, for we hear the river water has killed many.",
 	Orders.Order.FIELDS: "Clear ground and sow corn: have four fields, that you may come to feed yourselves.",
 	Orders.Order.FRIENDS: "Trade with the people of the country for corn, and win their friendship.",
-	Orders.Order.FREIGHT: "Send us home clapboard and wainscot, that the voyage may pay: fifty loads of lumber to spare when our ship comes.",
+	Orders.Order.STAVES: "Send us home barrel staves, that the voyage may pay: have %d bundles made when our ship comes." % B.ORDER_STAVES,
 	Orders.Order.HARVEST: "Bring in %d barrels of corn." % B.ORDER_HARVEST,
 	Orders.Order.STORES: "Have a hundred barrels of food in store when our next ship comes.",
 	Orders.Order.SABBATH: "Build a chapel, that God be duly served, and keep the Sabbath.",
@@ -170,6 +170,10 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if Smoking.lacks_wood(sim, site):
 			return _no_firewood(sim)
 		return "nothing to smoke, as the cooks use all the catch" if Smoking.has_nothing(sim, site) else "smoking"
+	if site.job() == Defs.Job.COOPER:
+		if not Coopering.wants_staves(sim):
+			return "mending casks"
+		return "mending casks, with no lumber to spare for staves" if Coopering.lacks_wood(sim, site) else "making staves and mending casks"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -270,6 +274,8 @@ static func purpose(kind: String) -> String:
 			return "Its watch, with muskets, walk round the stores near it. Fewer try to steal from those, and most who do are caught and whipped."
 		Defs.HUNTING_CAMP:
 			return "Hunters with muskets shoot deer in the woods about it, which get fewer and come back each June, and geese in winter if there is marsh or water near."
+		Defs.COOPERAGE:
+			return "Coopers keep the casks tight in the stores near it, so that half as much rots there and rats get half as much. They also split lumber into the staves that London asks for."
 		Defs.SMOKEHOUSE:
 			return "Fresh fish and venison go bad in days. What your cooks can't use in time is hung in the smoke here, and then keeps as long as anything from England."
 		Defs.GRAVEYARD:
@@ -435,6 +441,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "cooking"
 		Settler.Task.SMOKE:
 			return "smoking fish and meat"
+		Settler.Task.COOPER:
+			return "making staves" if Coopering.wants_staves(sim) and site.amount(B.Good.TIMBER) > 0 else "mending casks"
 		Settler.Task.FISH:
 			return "fishing"
 		Settler.Task.FARM:
@@ -641,6 +649,11 @@ static func person_state(settler: Settler) -> String:
 	if settler.hunger_state() == Settler.Hunger.HUNGRY:
 		return "hungry"
 	return "miserable" if mood(settler.morale) == "miserable" else ""
+
+
+## "a", "a and b", or "a, b and c".
+static func listed(things: Array[String]) -> String:
+	return things[0] if things.size() == 1 else "%s and %s" % [", ".join(things.slice(0, -1)), things[-1]]
 
 
 ## "1 barrel", or "2.5 barrels" while there are only a few.

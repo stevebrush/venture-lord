@@ -5,6 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -32,9 +33,10 @@ enum Why {
 	FAR_STORE,  # Smokehouses.
 	FELLED, BUILT_NEAR, THINNED, SHARED,  # Hunting.
 	FISHED_DOWN,  # Fishing.
+	NO_STORES,  # Cooperages.
 }
 
-const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE]
+const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE]
 const MOST := 3  ## Reasons given at once.
 const TELLS := 10  ## Percent it has to cost, to be worth a word.
 const STRUGGLES := 40  ## Percent from which it is more than that it could be better.
@@ -93,6 +95,11 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 				verdict = Verdict.NONE
 			else:
 				reasons = _fishing(sim, building)
+		Defs.COOPERAGE:
+			if is_empty:
+				verdict = Verdict.NONE
+			else:
+				_add_stores(reasons, sim, building)
 	var worst: int = reasons.reduce(func(most: int, each: Dictionary) -> int: return maxi(most, each["cost"]), 0)
 	reasons.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a["why"] == Why.NOT_ENOUGH) != (b["why"] == Why.NOT_ENOUGH):
@@ -129,6 +136,8 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			_add_walks(reasons, workings)
 		Defs.HUNTING_CAMP:
 			_add_woods(reasons, sim, plan)
+		Defs.COOPERAGE:
+			_add_stores(reasons, sim, plan)
 	return reasons
 
 
@@ -297,6 +306,12 @@ static func _smoked_with(workings: Dictionary, what: String, value: float) -> in
 	var changed := workings.duplicate()
 	changed[what] = value
 	return Smoking.a_week(changed)
+
+
+## A cooper is little use with no casks to see to.
+static func _add_stores(reasons: Array[Dictionary], sim: Colony, house: Building) -> void:
+	if Coopering.stores_near(sim, house.rect()).is_empty():
+		reasons.append({"why": Why.NO_STORES, "cost": 60})
 
 
 ## Measured against the least that is called good.

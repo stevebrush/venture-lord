@@ -81,6 +81,8 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "Rats from the stores nearby run about it at night, and nobody likes that."
 		Why.NO_HEARTH:
 			return "There is no wood for the fire, so it is as cold as a tent. %s" % ("You have no lumber to spare." if reason["none_left"] else "They are fetching some.")
+		Why.NO_STORES:
+			return "No stores are close enough for a cooper to keep their casks tight."
 		Why.SICK_BEDS:
 			return "%d of the %d here %s sick, and sickness goes round." % [count, reason["living"], "is" if count == 1 else "are"]
 	return ""

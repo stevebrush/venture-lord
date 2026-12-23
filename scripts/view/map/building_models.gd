@@ -111,6 +111,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_hunting_camp(maker, thatch, stage, goods)
 		Defs.SMOKEHOUSE:
 			_smokehouse(maker, thatch, stage, goods)
+		Defs.COOPERAGE:
+			_cooperage(maker, thatch, stage, goods)
 		Defs.OUTPOST:
 			_outpost(maker, stage, goods)
 		Defs.WATCH_HOUSE:
@@ -602,6 +604,40 @@ func _smokehouse(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 			maker.box(at + Vector3(0, 0.46, 0), Vector3(0.10, 0.28, 0.06), VENISON)
 		else:  # A fish by its tail.
 			maker.tube([[0.24, 0.008, 0.012], [0.36, 0.030, 0.048], [0.52, 0.020, 0.030], [0.58, 0.006, 0.010], [0.63, 0.012, 0.040]], 6, Color(0.30, 0.31, 0.29), Basis(), at)
+
+
+## A roof on posts, boarded only at the back, with the cooper's work before it: a bench, a
+## cask with its staves still spread, finished casks, and stacks of staves for London.
+func _cooperage(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
+	const EAVE := 0.70
+	const RIDGE := 1.18
+	var size := Vector2(1.95, 1.45)
+	_house(maker, thatch, size, EAVE, RIDGE, BOARDS, mini(stage, 3), true)
+	if stage < 4:
+		return
+	var half := size / 2.0 - Vector2(INSET, INSET)
+	for row in 7:
+		maker.box(Vector3(0, 0.05 + row * 0.1, -half.y - 0.02), Vector3(half.x * 2.0, 0.092, 0.03), BOARDS * (0.82 + row * 3 % 5 * 0.07))
+	if stage < STAGES:
+		return
+	_roof(thatch, half, EAVE, RIDGE)
+	maker.box(Vector3(-0.38, 0.27, 0.62), Vector3(0.56, 0.05, 0.20), CUT_WOOD * 0.8)  # The bench.
+	for x: float in [-0.60, -0.16]:
+		for z: float in [0.55, 0.69]:
+			maker.box(Vector3(x, 0.13, z), Vector3(0.035, 0.26, 0.035), TIMBER_DARK)
+	maker.box(Vector3(-0.46, 0.31, 0.62), Vector3(0.30, 0.02, 0.05), CUT_WOOD)
+	const STAVES := 12
+	for i in STAVES:  # Held at the foot by one hoop, and leaning out above it.
+		var round_it := Basis(Vector3.UP, TAU * i / STAVES)
+		maker.box(Vector3(0.24, 0, 0.72) + round_it * Vector3(0, 0.17, 0.145), Vector3(0.062, 0.34, 0.016), CUT_WOOD * (0.78 + i % 3 * 0.1), round_it * Basis(Vector3.RIGHT, 0.22))
+	maker.tube([[0.07, 0.128, 0.128], [0.10, 0.134, 0.134]], 12, BAND, Basis(), Vector3(0.24, 0, 0.72))
+	for at: Vector3 in [Vector3(-0.42, 0, -0.18), Vector3(-0.10, 0, -0.24), Vector3(0.22, 0, -0.20)]:  # Under the roof.
+		barrel(maker, at)
+	for i in mini(goods, 6):  # Each stack is laid across the one below.
+		var at := Vector3(0.72, 0.035 + i % 3 * 0.075, 0.66 - i / 3 * 0.62)
+		for j in 5:
+			var along := (j - 2) * 0.062
+			maker.box(at + (Vector3(along, 0, 0) if i % 2 == 0 else Vector3(0, 0, along)), Vector3(0.05, 0.06, 0.34) if i % 2 == 0 else Vector3(0.34, 0.06, 0.05), CUT_WOOD * (0.85 + j % 2 * 0.12))
 
 
 ## A boarded platform on posts, reaching out over the water.

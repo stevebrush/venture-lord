@@ -5,14 +5,13 @@ extends RefCounted
 ##
 ## The first year's follow the Company's instructions of 1606: a storehouse and houses
 ## set in order, a watch kept and the river above discovered; then corn sown, trade with
-## the people of the country, and freight sent home to pay for it all.
+## the people of the country, and barrel staves sent home to pay for it all.
 
-enum Order { STOREHOUSE, COUNTRY, HOUSES, WELL, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, FREIGHT }
+enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
@@ -21,10 +20,35 @@ const Housing := preload("res://scripts/sim/housing.gd")
 
 ## What to do before each ship. The last list is for every one after it too.
 const LISTS: Array[Array] = [
-	[Order.STOREHOUSE, Order.HOUSES, Order.WATCH, Order.RIVER],
-	[Order.HOUSES, Order.FIELDS, Order.FRIENDS, Order.FREIGHT, Order.SABBATH],
-	[Order.HOUSES, Order.WELL, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.SABBATH],
+	[Order.STOREHOUSE, Order.HOUSES, Order.RIVER],
+	[Order.HOUSES, Order.WATCH, Order.FIELDS, Order.FRIENDS, Order.STAVES, Order.SABBATH],
+	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.STAVES, Order.SABBATH],
 ]
+
+
+## The building that each of these takes. The ship that brings the order brings the means to
+## make it too, so that the engineer can be asked to work it out. See research.gd.
+const TAKES := {Order.WATCH: Defs.WATCH_HOUSE, Order.STAVES: Defs.COOPERAGE, Order.SABBATH: Defs.CHAPEL}
+
+
+## Every building that London has ordered so far.
+static func asked_for(sim: Colony) -> Array[String]:
+	var kinds: Array[String] = []
+	for i in mini(sim.ship.landings.size() + 1, LISTS.size()):
+		for order: Order in LISTS[i]:
+			if TAKES.has(order) and not kinds.has(TAKES[order]):
+				kinds.append(TAKES[order])
+	return kinds
+
+
+## Those that the last ship was the first to ask for.
+static func newly_asked(sim: Colony) -> Array[String]:
+	var kinds: Array[String] = []
+	var now := mini(sim.ship.landings.size(), LISTS.size() - 1)
+	for order: Order in TAKES:
+		if LISTS[now].has(order) and not LISTS.slice(0, now).any(func(list: Array) -> bool: return list.has(order)):
+			kinds.append(TAKES[order])
+	return kinds
 
 
 ## The orders to be carried out before the next ship.
@@ -51,8 +75,6 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 			return Vector2i(int(Exploring.has_explored(sim, Expedition.Goal.TOWN)), 1)
 		Order.HOUSES:
 			return Vector2i(Housing.housed(sim), maxi(1, sim.settlers.size()))
-		Order.WELL:
-			return Vector2i(_count(sim, Defs.WELL), 1)
 		Order.FIELDS:
 			return Vector2i(_count(sim, Defs.FIELD), B.ORDER_FIELDS)
 		Order.FRIENDS:
@@ -65,8 +87,8 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 			return Vector2i(_count(sim, Defs.WATCH_HOUSE), 1)
 		Order.RIVER:
 			return Vector2i(int(Exploring.has_explored(sim, Exploring.river_goal(sim))), 1)
-		Order.FREIGHT:  # Lumber to spare, for the ship to take home.
-			return Vector2i(maxi(0, Construction.lumber_to_spare(sim)), B.ORDER_FREIGHT)
+		Order.STAVES:  # For the ship to take home.
+			return Vector2i(sim.staves, B.ORDER_STAVES)
 		Order.SABBATH:  # A church built, and the Sabbath kept.
 			return Vector2i(int(_count(sim, Defs.CHAPEL) > 0) + int(sim.keeps_sabbath), 2)
 	return Vector2i(0, 1)

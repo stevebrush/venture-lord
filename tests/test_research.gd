@@ -4,7 +4,9 @@ extends "res://tests/test_colony.gd"
 
 const Advice := preload("res://scripts/view/advice.gd")
 const BuildWindow := preload("res://scripts/view/build_window.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
 const Research := preload("res://scripts/sim/research.gd")
+const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 
 
@@ -24,7 +26,7 @@ func _days_for(kind: String) -> int:
 
 
 func _suggest(sim: Colony, kind: String) -> void:
-	sim.warnings.append({"kind": Warnings.BUILDS.find_key(kind), "day": sim.day(), "building": kind, "ordered": 0})
+	sim.warnings.append({"kind": Warnings.BUILDS.find_key(kind), "day": sim.day(), "building": kind})
 
 
 func _plans_told(sim: Colony) -> Array:
@@ -48,7 +50,7 @@ func test_research_what_is_ready_at_the_landing() -> void:
 	for kind in Research.KINDS:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
 		check(sim.apply_command({"type": "study", "kind": kind}) != "", "he can be asked for a %s before anyone thought of it" % kind)
-		check(Warnings.BUILDS.values().has(kind), "nothing makes anyone think of a %s" % kind)
+		check(Warnings.BUILDS.values().has(kind) or Orders.TAKES.values().has(kind), "nothing makes anyone think of a %s" % kind)
 	for kind: String in Defs.DEFS:
 		check_eq(Defs.DEFS[kind].has("study"), Research.KINDS.has(kind), "whether he works out a %s" % kind)
 
@@ -122,73 +124,38 @@ func test_research_the_advisers_bring_it_up() -> void:
 	sim.catch_gone_bad = B.WARN_ROT
 	_run(sim, 1)
 	var said: Dictionary = sim.warnings.back()
-	check_eq([said["kind"], said["building"], said["ordered"]], [Warnings.Kind.CATCH, Defs.SMOKEHOUSE, 0], "what they said")
+	check_eq([said["kind"], said["building"]], [Warnings.Kind.CATCH, Defs.SMOKEHOUSE], "what they said")
 	check(Research.can_study(sim, Defs.SMOKEHOUSE) and not Research.can_study(sim, Defs.WELL), "what he can be asked for")
 
 
-## London orders a watch house, whether or not anyone steals.
+## What London asks for, and the means to make it, come by the same ship.
 func test_research_what_london_orders() -> void:
-	for is_built: bool in [false, true]:
-		var sim := _new_colony()
-		if is_built:
-			_add(sim, Defs.WATCH_HOUSE)
-		sim.tick_count = (B.WARN_ORDERS - 1) * B.TICKS_PER_DAY
-		check(not Warnings._is_ordered(sim, Warnings.Kind.THEFT), "they bring up the orders too soon")
-		sim.tick_count = B.WARN_ORDERS * B.TICKS_PER_DAY
-		check_eq(Warnings._is_ordered(sim, Warnings.Kind.THEFT), not is_built, "whether they bring up the orders")
-		check(not Warnings._is_ordered(sim, Warnings.Kind.WATER), "a well isn't ordered yet")
-	for order: int in Warnings.ORDERED.values():
-		check(Warnings.Orders.LISTS.any(func(list: Array) -> bool: return list.has(order)), "nobody orders %d" % order)
-
-
-## A ship brings the first thing nobody has thought of, if nearly all its orders are done.
-func test_research_a_ship_brings_a_reward() -> void:
 	var sim := _new_colony()
-	Research.reward(sim, B.REWARD_MISSES + 1)
-	check(sim.warnings.is_empty(), "a reward for a governor who did too little")
-	_suggest(sim, Research.REWARDS[0])
-	Research.reward(sim, B.REWARD_MISSES)
-	var brought: String = Research.REWARDS[1]
-	check_eq([sim.warnings.back()["kind"], sim.warnings.back()["building"]], [Warnings.Kind.REWARD, brought], "what it brought")
-	check(Research.can_study(sim, brought), "the engineer can't be asked for it")
-	# Nobody suggests it again when the trouble does come.
+	check_eq(Orders.asked_for(sim), [] as Array[String], "what the first orders take")
+	_run_until(sim, func() -> bool:
+		sim.apply_command({"type": "dev_ship"})
+		return not sim.ship.landings.is_empty(), 12)
+	check_eq(sim.ship.landings.size(), 1, "ships that landed")
+	check_eq(Orders.newly_asked(sim), [Defs.WATCH_HOUSE, Defs.COOPERAGE, Defs.CHAPEL] as Array[String], "what it brought")
+	for kind in Orders.newly_asked(sim):
+		check(Research.can_study(sim, kind), "he can't be asked for a %s" % kind)
+		check(ShipWindow.BROUGHT.has(kind), "the ship's window says nothing of a %s" % kind)
+	check(Research.is_idle(sim), "he isn't waiting to be asked")
+	check(not Research.can_study(sim, Defs.HOUSE), "it brought more than that")
+	# Nobody suggests a chapel when the trouble does come, but a thief is news.
 	sim.apply_command({"type": "dev_needs", "on": true})
-	for settler in sim.settlers:
-		settler.last_meal = Settler.Meal.COLD
-	_add(sim, Defs.COOK_FIRE)
-	_add(sim, Defs.WELL)
-	check(brought == Defs.KITCHEN and Warnings.is_so(sim, Warnings.Kind.COLD_MEALS), "there is no cause for it")
-	var said := sim.warnings.size()
-	Warnings.new_day(sim)
-	check(sim.warnings.size() == said, "it was suggested twice")
-	for i in Research.KINDS.size():
-		Research.reward(sim, 0)
-	for kind in Research.KINDS:
-		check(Research.can_study(sim, kind), "no ship ever brings a %s" % kind)
-		check(Advice.REWARDS.has(kind), "nothing is said of a ship that brings a %s" % kind)
-	said = sim.warnings.size()
-	Research.reward(sim, 0)
-	check_eq(sim.warnings.size(), said, "what was said once there was nothing left to bring")
-
-
-## The ship itself does it, by the orders it finds carried out.
-func test_research_the_ship_lands_with_it() -> void:
-	for is_good: bool in [false, true]:
-		var sim := _new_colony()
-		if is_good:
-			_add(sim, Defs.WATCH_HOUSE)
-			_add(sim, Defs.STOREHOUSE)
-			for i in 4:
-				_add(sim, Defs.BUNKHOUSE)
-			Housing.house_people(sim)
-		for part in 12:
-			if not sim.ship.landings.is_empty():
-				break
-			sim.apply_command({"type": "dev_ship"})
-			_run(sim, 1)
-		check_eq(sim.ship.landings.size(), 1, "ships that landed")
-		var rewards := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.REWARD)
-		check_eq(rewards.size(), int(is_good), "rewards, with %d orders missed" % sim.ship.landings[0]["missed"].size())
+	sim.warnings.clear()
+	for i in B.WARN_DEATHS:
+		sim.deaths_lately.append(sim.day())
+	sim.thefts = 1
+	for i in 4:
+		Warnings.new_day(sim)
+	var said := sim.warnings.map(func(given: Dictionary) -> int: return given["kind"])
+	check(Warnings.is_so(sim, Warnings.Kind.GRIEF) and not said.has(Warnings.Kind.GRIEF), "it was suggested twice")
+	check(said.has(Warnings.Kind.THEFT), "nobody speaks of the thief")
+	sim.ship.landings.append(sim.ship.landings[0])
+	check_eq(Orders.newly_asked(sim), [] as Array[String], "what the next ship brought")
+	check(Research.can_study(sim, Defs.COOPERAGE), "he forgot the cooperage")
 
 
 func test_research_is_kept_in_a_save() -> void:
@@ -212,8 +179,5 @@ func test_research_has_words() -> void:
 		var said := Advice.warning(sim, {"kind": Warnings.Kind.PLANS, "day": 0, "building": kind})
 		check(said["title"] != "" and said["say"].length() > 40, "of a %s he says '%s'" % [kind, said["say"]])
 	for kind: Warnings.Kind in Warnings.BUILDS:
-		var given := {"kind": kind, "day": 0, "building": Warnings.BUILDS[kind], "ordered": 0}
+		var given := {"kind": kind, "day": 0, "building": Warnings.BUILDS[kind]}
 		check(Advice.warning(sim, given)["say"].contains("our engineer"), "nobody speaks of the engineer: '%s'" % Advice.warning(sim, given)["say"])
-		if Warnings.ORDERED.has(kind):
-			given["ordered"] = 1
-			check(Advice.warning(sim, given)["title"].begins_with("London"), "of an order they say '%s'" % Advice.warning(sim, given)["title"])

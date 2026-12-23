@@ -9,6 +9,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const Health := preload("res://scripts/sim/health.gd")
@@ -75,7 +76,7 @@ static func spoil_rate(sim: Colony, building: Building) -> int:
 	var rate := place_rate(sim, building) * spread(building) / 100
 	if not sim.bodies.is_empty() and Burial.lying_near(sim, building.rect().get_center(), B.BODY_FOULS) > 0:
 		rate = rate * B.BODY_SPOILS / 100
-	return rate
+	return rate * B.TIGHT_SPOILS / 100 if Coopering.keeps_tight(sim, building) else rate
 
 
 ## The same if none of it were bad already: only the place and the weather count.

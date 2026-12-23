@@ -58,7 +58,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 52
+const SAVE_VERSION := 53
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -100,6 +100,7 @@ var buildings: Array[Building] = []
 ## Goods lying on the ground. The key is (x, y, good).
 var piles: Dictionary[Vector3i, int] = {}
 var copper := B.START_COPPER
+var staves := 0  ## Bundles of them made, and waiting for a ship.
 var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
@@ -550,6 +551,7 @@ func to_dict() -> Dictionary:
 		"ending": ending,
 		"unlock_all": unlock_all,
 		"copper": copper,
+		"staves": staves,
 		"neighbors": neighbors.to_dict(),
 		"ship": ship.to_dict(),
 		"next_settler_id": next_settler_id,
@@ -653,6 +655,7 @@ func from_dict(data: Dictionary) -> void:
 	last_look = _whole(data["last_look"])
 	ending = int(data["ending"]) as Standing.Ending
 	copper = int(data["copper"])
+	staves = int(data["staves"])
 	neighbors.from_dict(data["neighbors"])
 	ship.from_dict(data["ship"])
 	next_settler_id = int(data["next_settler_id"])

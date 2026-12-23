@@ -16,6 +16,7 @@ signal workers_finished(workers: Array[int], chosen: bool)
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
 
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Households := preload("res://scripts/sim/households.gd")
@@ -48,7 +49,7 @@ const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
-const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers"}
+const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers", B.Skill.COOPER: "coopers"}
 const WIDTH := 440.0
 const SPREAD_TELLS := 120  ## Percent, before bad barrels are worth a word.
 const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
@@ -366,6 +367,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Lumber", "text": lumber})
 	if _building.job() == Defs.Job.FARM:
 		rows.append_array(_field_rows())
+	if _building.job() == Defs.Job.COOPER:
+		rows.append_array(_cooper_rows())
 	if _building.keeps(B.Good.CATCH):
 		var food := "%d barrels" % _building.food()
 		if int(def["slots"]) >= 0:
@@ -685,6 +688,27 @@ func _smoking_rows() -> Array[Dictionary]:
 	return rows
 
 
+## Whose casks are seen to here, and what is ready for London.
+func _cooper_rows() -> Array[Dictionary]:
+	var near := Coopering.stores_near(_sim, _building.rect())
+	var casks := "No stores are close enough"
+	if not near.is_empty():
+		casks = "%s in %s nearby.\n%s" % [
+			Widgets.sentence(Widgets.barrels(Coopering.barrels_near(_sim, _building.rect()))), "1 store" if near.size() == 1 else "%d stores" % near.size(),
+			"Half as much rots there, and rats get half as much" if Coopering.is_kept(_sim, _building) else "Nobody well is here to see to them",
+		]
+	var rows: Array[Dictionary] = [{"heading": "Casks", "text": casks}]
+	var staves := "%d bundles ready to go home" % _sim.staves
+	if Coopering.wants_staves(_sim):
+		staves = "%d of the %d bundles London asked for" % [_sim.staves, B.ORDER_STAVES]
+		if Coopering.lacks_wood(_sim, _building):
+			staves += "\nThere is no lumber to spare for more%s" % (" until spring" if Winter.until_spring(_sim) > 0 else "")
+		else:
+			staves += "\nUp to %d a week, each from a load of lumber" % Coopering.a_week(_sim, _building)
+	rows.append({"heading": "Staves", "text": staves})
+	return rows
+
+
 func _fishing_advice(count: int) -> String:
 	match Fishing.season(_sim):
 		Fishing.Season.RUN:
@@ -697,7 +721,7 @@ func _fishing_advice(count: int) -> String:
 
 
 func _rats_text() -> String:
-	var text := "About %d, eating %s" % [_building.rats, Widgets.weekly(Rats.weekly(_building))]
+	var text := "About %d, eating %s" % [_building.rats, Widgets.weekly(Rats.weekly(_sim, _building))]
 	var most := Rats.most(_building)
 	if most > _building.rats + B.RATS_COME:
 		return text + "\nWith so much food here, there will be %d" % most
@@ -714,6 +738,8 @@ func _spoiling_text() -> String:
 	var spread := Food.spread(_building)
 	if spread >= SPREAD_TELLS and _building.fresh() > 0:
 		text += "\nThe bad barrels make it %s again" % _times(spread / 100.0)
+	if Coopering.keeps_tight(_sim, _building):
+		text += "\nHalf of that, as a cooper keeps the casks tight"
 	return text
 
 

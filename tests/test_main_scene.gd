@@ -292,7 +292,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 
 ## What the Build window doesn't show at the landing.
 const LATER: Array[String] = [
-	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE,
+	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.COOPERAGE,
 ]
 
 
@@ -326,7 +326,7 @@ func test_building_what_an_adviser_suggests() -> void:
 	check(not build.engineer.is_visible_in_tree() and not hud._build_dot.visible, "the engineer is there with nothing to do")
 	await _key(KEY_ESCAPE)
 
-	sim.warnings.append({"kind": Warnings.Kind.WATER, "day": 0, "had_store": 0, "kept_bad": 1, "sick_of": 0, "building": Defs.WELL, "ordered": 0})
+	sim.warnings.append({"kind": Warnings.Kind.WATER, "day": 0, "had_store": 0, "kept_bad": 1, "sick_of": 0, "building": Defs.WELL})
 	Main.is_quiet = false
 	_main._stop_for_player()
 	Main.is_quiet = true
@@ -1487,7 +1487,7 @@ func test_a_ship_comes_in() -> void:
 	check(letter.visible and not hud.ship.visible and _main._is_stopped(), "no letter came with it")
 	check(screen.encloses(letter.panel.get_global_rect()), "the letter runs off the screen")
 	var weighed := "\n".join(letter._matters.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
-	check(weighed.contains("4 of our orders not carried out") and weighed.contains("Nobody has died"), "it says '%s'" % weighed)
+	check(weighed.contains("3 of our orders not carried out") and weighed.contains("Nobody has died"), "it says '%s'" % weighed)
 	await _key(KEY_ESCAPE)
 	check(letter.visible, "Escape closed the letter")
 	await _click(_button("Very good"))
@@ -1496,7 +1496,7 @@ func test_a_ship_comes_in() -> void:
 	check(hud.ship.visible and _main._is_stopped(), "nobody was told that it has landed")
 	check(screen.encloses(hud.ship.panel.get_global_rect()), "its window runs off the screen")
 	var told := "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
-	for wanted: String in ["400 barrels of food", "20 new settlers", "Raise a storehouse", "Send us home clapboard"]:
+	for wanted: String in ["400 barrels of food", "20 new settlers", "Raise a storehouse", "Send us home barrel staves", "a cooper with his tools"]:
 		check(told.contains(wanted), "the window doesn't mention '%s'" % wanted)
 	await _key(KEY_ESCAPE)
 	check(hud.ship.visible and not hud.menu.visible, "Escape closed it")
@@ -1509,6 +1509,30 @@ func test_a_ship_comes_in() -> void:
 	check(hud.desk._ship.text.contains("It sails in"), "the desk says '%s'" % hud.desk._ship.text)
 	check_eq(hud.desk._orders.get_child_count(), Orders.LISTS[1].size(), "new orders on the desk")
 	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
+	_main.queue_free()
+	await _frames(2)
+
+
+func test_the_cooperage_window() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_reveal"})
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(10)):
+		if Construction.placement_problem(sim, Defs.COOPERAGE, cell) == "":
+			sim.apply_command({"type": "place_building", "kind": Defs.COOPERAGE, "cell": cell, "workers": [0, 1, 2] as Array[int], "trees": [] as Array[Vector2i]})
+			break
+	var house: Building = sim.buildings.back()
+	sim.apply_command({"type": "dev_finish", "id": house.id})
+	_main.open_building(house.id)
+	await _frames(3)
+	var said := "\n".join(_main._hud.window.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
+	for wanted: String in ["Cooperage", "in 1 store nearby", "0 bundles ready"]:
+		check(said.contains(wanted), "the window doesn't mention '%s'" % wanted)
 	_main.queue_free()
 	await _frames(2)
 
@@ -1531,7 +1555,7 @@ func test_how_it_ends() -> void:
 	check(hud.desk._term.text.contains("1 May 1610"), "the desk says '%s'" % hud.desk._term.text)
 	check(hud.desk._matters.get_child_count() >= 2, "nothing is weighed")
 	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
-	sim.apply_command({"type": "dev_reputation", "reputation": 21})
+	sim.apply_command({"type": "dev_reputation", "reputation": 5})
 	await _frames(2)
 	check(hud.desk._would_be.text.contains("send for you"), "the desk says '%s'" % hud.desk._would_be.text)
 

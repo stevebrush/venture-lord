@@ -43,8 +43,8 @@ static func make_characters(sim: Colony, group: Array[Settler]) -> void:
 				settler.hates = Defs.Work.NONE
 
 
-## Of `count` people, so many are women, each with her husband.
-static func bring_settlers(sim: Colony, count: int, wives := 0) -> void:
+## Of `count` people, so many are women, each with her husband. A ship brings a cooper too.
+static func bring_settlers(sim: Colony, count: int, wives := 0, has_cooper := false) -> void:
 	var taken: Array[String] = []
 	for settler in sim.settlers:
 		taken.append(settler.name)
@@ -69,6 +69,8 @@ static func bring_settlers(sim: Colony, count: int, wives := 0) -> void:
 			settler.skill = B.Skill.WOODSMAN
 		elif i % B.BAKERS_SENT == 2:
 			settler.skill = B.Skill.BAKER
+		elif i == 3 and has_cooper:
+			settler.skill = B.Skill.COOPER
 		group.append(settler)
 	make_characters(sim, group)
 	for i in mini(wives, count / 2):

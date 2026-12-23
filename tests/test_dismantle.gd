@@ -154,7 +154,7 @@ func test_dismantle_at_random() -> void:
 			var roll := dice.randf()
 			if roll < 0.35:
 				var kinds: Array = Defs.CAN_BUILD
-				if i % 3 == 0:  # One that hasn't been taken down yet, so that all of them are.
+				if i % 2 == 0:  # One that hasn't been taken down yet, so that all of them are.
 					var left := kinds.filter(func(each: String) -> bool: return not gone.has(each))
 					kinds = kinds if left.is_empty() else left
 				var kind: String = kinds[dice.randi_range(0, kinds.size() - 1)]

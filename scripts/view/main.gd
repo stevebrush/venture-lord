@@ -8,6 +8,7 @@ extends Node3D
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -43,7 +44,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 ## How far each kind of building reaches, for the ring drawn round it.
 const REACHES := {
-	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
+	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
 }
 
@@ -835,7 +836,7 @@ func _color_for(plan: Building) -> Color:
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not Farming.grows_this_year(sim, plan))
-	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE] and Effectiveness.of_spot(sim, plan).any(
+	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
 	))
 
@@ -881,6 +882,11 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var sharing := Hunting.camps_sharing(sim, camp)
 			var deer := "About %d deer within reach, and %s" % [Hunting.deer_near(sim, camp) / B.DEER, Widgets.fowl_state(camp.wet)]
 			return deer if sharing == 0 else "%s. Shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
+		if _kind == Defs.COOPERAGE:
+			var near := Coopering.stores_near(sim, _plan_at(cell).rect())
+			if near.is_empty():
+				return "No stores are close enough for a cooper to see to"
+			return "%s close enough to see to, with %s of food" % ["1 store" if near.size() == 1 else "%d stores" % near.size(), Widgets.barrels(Coopering.barrels_near(sim, _plan_at(cell).rect()))]
 		if _kind == Defs.SMOKEHOUSE:
 			var workings := Smoking.workings(sim, _plan_at(cell))
 			return "The nearest store is %s away, and lumber %s" % [Widgets.feet(workings["catch"]), Widgets.feet(workings["wood"])]

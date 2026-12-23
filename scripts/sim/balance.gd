@@ -4,7 +4,7 @@ extends RefCounted
 ## BAD is food that has gone bad, whatever it was. HOOKS are what one person needs to
 ## fish with.
 enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH }
-enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER }
+enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER, COOPER }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
 ## move at a pace that is pleasant to watch while the days go by.
@@ -55,7 +55,7 @@ const ORDER_FIELDS := 4
 const ORDER_REGARD := 55  ## Friendly, or better.
 const ORDER_HARVEST := 140
 const ORDER_STORES := 100
-const ORDER_FREIGHT := 50  ## Loads of lumber, as clapboard and wainscot to sell in England.
+const ORDER_STAVES := 30  ## Bundles of barrel staves, to sell in England. Each takes a load of lumber.
 
 ## What London thinks of the governor, out of 100. See standing.gd.
 const REPUTATION := 50
@@ -209,8 +209,6 @@ const WARN_WINTER := 9  ## The month from which they talk of roofs.
 const WARN_DEATHS := 4  ## In a short time, before they talk of a chapel.
 const WARN_CAUGHT := 5  ## People sick from each other at once, before they talk of houses.
 const WARN_COLD := 25  ## Percent of everyone who still eat cold, before they talk of a kitchen.
-const REWARD_MISSES := 1  ## How many orders may be left undone for a ship to bring plans too.
-const WARN_ORDERS := 90  ## Days before they bring up a building that London has ordered.
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.
@@ -576,6 +574,14 @@ const SPOIL_BAD := 400
 ## Bad barrels turn the ones beside them: with nothing but bad ones round it, a barrel
 ## goes this many percent faster.
 const SPOIL_SPREADS := 1500
+
+## A cooperage: how long one person takes over a bundle of staves, how far off the stores can
+## be whose casks it sees to, and what is still lost there to rot and to rats, in percent.
+const STAVE_TICKS := TICKS_PER_DAY
+const COOPER_REACH := 15.0
+const COOPER_STINT := 40
+const TIGHT_SPOILS := 50
+const TIGHT_GNAWED := 50
 
 ## Rats, from the first ship on. A store holds as many as it has barrels of food, if it has
 ## this many barrels or more, and fewer for each barrel if it has less: 200 barrels keep 200

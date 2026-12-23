@@ -9,6 +9,7 @@ enum Tab { GOODS, BUILDINGS }
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -97,7 +98,7 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 		rows.append({"heading": "Fresh catch", "text": "%s of the food is fresh fish and meat,\nwhich goes bad in days unless it is smoked" % Widgets.barrels(catch)})
 	var eaten := 0
 	for building in sim.buildings:
-		eaten += Rats.weekly(building)
+		eaten += Rats.weekly(sim, building)
 	if eaten > 0:
 		rows.append({"heading": "Rats", "text": "They eat %s" % Widgets.weekly(eaten)})
 	var corn := sim.total_stored(B.Good.CORN)
@@ -154,6 +155,8 @@ func _state(sim: Colony, building: Building) -> String:
 		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "Nothing to hunt, for now"
 	if building.done and building.kind == Defs.WATCH_HOUSE:
 		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]
+	if building.done and building.kind == Defs.COOPERAGE and Coopering.wants_staves(sim):
+		return "%s, %d of %d bundles" % [Widgets.doing(sim, building), sim.staves, B.ORDER_STAVES]
 	if building.done and building.kind == Defs.GRAVEYARD:
 		var waiting := "full" if building.graves >= B.GRAVES_IN_YARD else "%d unburied" % sim.bodies.size()
 		return "%d buried, %s" % [building.graves, waiting]

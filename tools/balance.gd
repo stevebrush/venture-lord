@@ -45,6 +45,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -62,6 +63,7 @@ const Place := preload("res://scripts/sim/place.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -129,7 +131,7 @@ func _play(seed_value: int, days: int) -> void:
 	var causes := {}
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
-	print("  suggested and worked out ", sim.warnings.filter(func(given: Dictionary) -> bool: return given.has("building")).map(func(given: Dictionary) -> String: return "%s%s %d" % [given["building"], " (ordered)" if given.get("ordered", 0) == 1 else ("" if given.has("ordered") else " ready"), given["day"]]))
+	print("  suggested and worked out ", sim.warnings.filter(func(given: Dictionary) -> bool: return given.has("building")).map(func(given: Dictionary) -> String: return "%s%s %d" % [given["building"], " ready" if given["kind"] == Warnings.Kind.PLANS else "", given["day"]]), "; %d rotted, not counting the catch, and %d staves" % [sim.barrels_gone_bad, sim.staves])
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
 	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d; %d in lofts, %d houses, %d bunkhouses, %d with a roof" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
@@ -233,6 +235,9 @@ func _govern(sim: Colony) -> void:
 	if _options.get("smoke", "") == "yes" and Construction.waits_for(sim, Defs.SMOKEHOUSE) == Defs.Unlock.NONE:
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE):
 			_build(sim, Defs.SMOKEHOUSE)
+	if _options.get("cooper", "") == "yes" and Construction.waits_for(sim, Defs.COOPERAGE) == Defs.Unlock.NONE:
+		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.COOPERAGE):
+			_build(sim, Defs.COOPERAGE)
 	if _options.get("geese", "") == "yes" and Calendar.is_in_season(sim.day(), GEESE_FROM, B.FOWL_LEAVE):
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.wet >= B.WETTEST * 7 / 10):
 			_build(sim, Defs.HUNTING_CAMP)
@@ -395,6 +400,8 @@ func _build(sim: Colony, kind: String) -> bool:
 		if Construction.placement_problem(sim, kind, cell) != "":
 			continue
 		var plan := Construction.plan_building(sim, kind, cell)
+		if kind == Defs.COOPERAGE and not Coopering.stores_near(sim, plan.rect()).any(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE):
+			continue
 		if plan.is_boggy_home() or (plan.is_field() and plan.crop.soil < 60):
 			continue
 		var trees: Array[Vector2i] = []

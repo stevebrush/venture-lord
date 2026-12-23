@@ -9,7 +9,6 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
-const Research := preload("res://scripts/sim/research.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
@@ -47,15 +46,6 @@ static func update_ship(sim: Colony) -> void:
 				sim.ship.plan(sim.rng.seed, sim.day())
 
 
-## The lumber London asked for goes aboard, from the landing place first.
-static func _take_freight(sim: Colony) -> void:
-	var left := B.ORDER_FREIGHT
-	for store in sim.buildings:
-		var taken := mini(left, store.amount(B.Good.TIMBER)) if store.keeps(B.Good.TIMBER) else 0
-		store.add(B.Good.TIMBER, -taken)
-		left -= taken
-
-
 ## What the next ship will bring, if this many of its orders have been carried out.
 static func cargo_for(met: int) -> Dictionary:
 	var cargo := {}
@@ -76,8 +66,8 @@ static func _unload(sim: Colony) -> void:
 		cargo = cargo_for(int(sim.ship.landings.back()["met"].size()) + Standing.cargo_change(sim))
 	var food: int = cargo["food"] * sim.ship.food_sent / 100
 	Standing.judge(sim)
-	if met.has(Orders.Order.FREIGHT):
-		_take_freight(sim)
+	if met.has(Orders.Order.STAVES):  # They go aboard.
+		sim.staves -= B.ORDER_STAVES
 	sim.buildings[0].add(B.Good.FOOD, food)
 	sim.buildings[0].add(B.Good.AXE, cargo["axes"])
 	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])
@@ -87,7 +77,7 @@ static func _unload(sim: Colony) -> void:
 	if sim.ship.landings.size() + 1 >= B.FAMILIES_FROM:
 		wives = ceili(cargo["people"] / float(B.WIVES_SENT))
 	var is_first := wives > 0 and not Households.have_come(sim)
-	Newcomers.bring_settlers(sim, cargo["people"], wives)
+	Newcomers.bring_settlers(sim, cargo["people"], wives, true)
 	if is_first:
 		sim.tell({"kind": "families"})
 	Boats.replace(sim)
@@ -97,5 +87,4 @@ static func _unload(sim: Colony) -> void:
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
 		"copper": cargo["copper"], "people": cargo["people"], "wives": wives,
 	})
-	Research.reward(sim, missed.size())
 	sim.revision += 1

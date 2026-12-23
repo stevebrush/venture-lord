@@ -5,7 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD, BAKED }  ## BAKED is from a kitchen, and hot too.
 ## What makes people sick. CAUGHT is from someone they live with.
@@ -88,6 +88,11 @@ func chop_rate() -> int:
 	return B.SKILL_RATE if skill == B.Skill.WOODSMAN else 1
 
 
+## The same for making staves.
+func cooper_rate() -> int:
+	return B.SKILL_RATE if skill == B.Skill.COOPER else 1
+
+
 ## Whether a kind of work is their trade.
 func is_good_at(work: Defs.Work) -> bool:
 	return (
@@ -144,7 +149,7 @@ func is_working() -> bool:
 
 ## True when at work, or on the way to it.
 func has_work() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE]
+	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE, Task.COOPER]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.

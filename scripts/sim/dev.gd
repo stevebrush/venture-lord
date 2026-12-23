@@ -30,6 +30,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_axes", "count": int}  the same
 ##   {"type": "dev_copper", "count": int}  the same
 ##   {"type": "dev_visit"}  the neighbors come to trade now
+##   {"type": "dev_staves", "count": int}  and again
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
 ##   {"type": "dev_term"}  the governor's three years are up
@@ -53,6 +54,9 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 	match command["type"]:
 		"dev_copper":
 			sim.copper = maxi(0, sim.copper + int(command["count"]))
+			return ""
+		"dev_staves":
+			sim.staves = maxi(0, sim.staves + int(command["count"]))
 			return ""
 		"dev_ship":
 			sim.ship.ticks_left = 0

@@ -277,14 +277,13 @@ Steve likes these, and they are for later. Each is unlocked by a person who arri
 
 | Building | Unlocked by | What it does | What it costs |
 |---|---|---|---|
-| Tar kiln | The first ship, when London asks for pitch and tar | Burns pine stumps into tar to send home, and clears the land | People, and firewood wanted for winter |
+| Tar kiln | The third ship, when London asks for pitch and tar | Burns pine stumps into tar to send home, and clears the land | People, and firewood wanted for winter |
 | Infirmary | The first bad outbreak, or a surgeon | Takes the sick out of the bunkhouses, so that less goes round and more get well | Lumber, and healthy people to nurse |
-| Cooperage | A cooper on the first ship | Tighter barrels, so that less rots, and staves to send home | Lumber, all year |
 | Blacksmith | A smith on the second ship | Mends axes and hooks | Tools have to wear out first |
-| Glasshouse | Glassmakers on a later ship, if London thinks well of the governor | A dear thing to send home, which wins favor | A great deal of firewood, for little at first |
+| Glasshouse | The same ship or the next, when London asks for glass | A dear thing to send home, which wins favor | A great deal of firewood, for little at first |
 | Palisade, guardhouse and powder magazine | The first attack | Guard people and stores | A great deal of lumber. Pointless until the neighbors can attack |
 
-Not checked yet: when a surgeon and a smith really came.
+When the real ones came is under "What the real ships asked for and brought", below.
 
 **The engineer (built, then simplified).** Steve wanted the first months to feel more rudimentary and brutal, and the finer buildings to come as answers to problems. So a problem comes up, an adviser stops the game and suggests a building for it, and only then does it show in the Build window, grayed out. The player asks Tobias Reeve, the engineer, who is made up, to work it out (`research.gd`). He takes one at a time, does nothing unasked, and stops the game when he is done. Nothing else is ever grayed out.
 
@@ -298,18 +297,23 @@ Not checked yet: when a surgeon and a smith really came.
 | House | Five sick at once from each other, or the first families | 20 |
 
 - *From the start:* lumber camp, cook fire, storehouse, bunkhouse, fishing stage, hunter's camp and outpost. The graveyard shows, ready to build, with the first death, and corn fields with the first seed.
-- *London's orders:* they ask for a watch house, a chapel and a well whether or not there is trouble. So 90 days after the orders come, an adviser brings up any that hasn't been, for London's sake.
-- *A ship can bring one as a reward.* If no more than one of the orders it checks was missed, it brings the makings of a building nobody has thought of yet, and Ned Pascoe says so. The engineer still has to be asked. In eight games to December 1608, with a governor who plays badly, four first ships found enough done and three of them had something left to bring: a house or a kitchen. After that nothing was left. So it wants the specialized buildings above, some of which could come only this way.
-- *What makes one available is the adviser having said it* (`BUILDS` in `warnings.gd`). There is no other list to keep.
-- *When they come up,* in eight games: the well on 1 June, the smokehouse in the middle of June, the chapel in July or August, the watch house at the end of July (for London; nobody had stolen by then), houses from the end of September and the kitchen in winter.
+- *Two rules, and no more (Steve agreed).* Problems bring up what keeps people alive, as in the table: `BUILDS` in `warnings.gd`. Ships bring what London wants: when a ship brings an order that takes a building, it brings the means to make it too (`TAKES` in `orders.gd`), and its window says so. The first ship brings a cooper (cooperage), irons and a lantern (watch house) and a bell (chapel), unless trouble has brought those up already. The engineer still has to be asked. A reminder of orders after 90 days, and a building as a reward for orders done, were both built and then taken out, as this does the work of both.
+- *The orders changed with it.* The watch house moved from the first orders to the first ship's. London no longer asks for a well, which nothing in the records says it did. Barrel staves took the place of lumber as what it wants sent home.
+- *When they come up,* in eight games: the well on 1 June, the smokehouse in the middle of June, the chapel in July or August, the watch house with the first theft or the first ship, houses from the end of September and the kitchen in winter.
 - *As measured* on maps 0, 1, 3, 5 and 7, with a governor who asks for each as soon as it comes up, digs in a hollow and reacts to hunger: 19 dead by 1 October and 47 by the end of March, against 10 and 29 with everything known from the start. At Jamestown (3 games), 29 and 66. Nearly half of the real colony were dead by that September.
 - *Tried first:* an engineer who chose for himself, with every building grayed out from the start. It left the player nothing to notice, and too much to read.
 - *History:* the first well in the fort was only dug in about 1609 ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/james-forts-first-well/)), and the first to land lived in tents before there were houses.
 
+**The cooperage (built).** While someone is at work in one, half as much of the dry food rots in the stores within 15 cells, and rats get half as much there (`coopering.gd`). It does nothing for the fresh catch. Its three people also split lumber into staves, a load to a bundle, for London's order of 30, and make no more than that. They leave whatever wood the homes will need until spring. The cooper, one with each ship, makes them twice as fast.
+
+- *As measured* on maps 0, 1, 3, 5 and 7, to December 1608, against the same games without one: 463 barrels of dry food rotted and not 584, rats ate 187 and not 212, and 367 were left in store and not 200. It saved no lives: that food is lost in the second year, when there is enough.
+- *The order is a test of winter lumber.* The governor who plays badly has none to spare until March, with 40 people idle, and so has no staves for the second ship. It was 40 bundles when that was measured.
+- *With the new rules,* and no cooperage, 18 were dead by 1 October and 44 by the end of March.
+
 **Problems with no building to answer them.** The rest are answered by a building, by what is there from the start, or by the desk (rations, bad food, the Sabbath). These are left:
 
 - *Sickness going round.* Houses help, slowly. An infirmary would be the answer.
-- *Rot in dry stores, and rats.* A second storehouse helps. A cooperage would be the answer.
+- *Rot in dry stores, and rats.* A second storehouse helps. The cooperage is the answer, from the first ship on.
 - *Idle hands, and little to send London.* A tar kiln would be the answer.
 - *The wood running out in winter.* Only more lumber camps. A sawpit, getting more lumber from each tree, could be the answer.
 - *People hating their work* is put right by moving them. *Drought* can't be put right, and needn't be.
@@ -328,7 +332,7 @@ Steve asked for this, to decide which buildings ships unlock. The game's ships c
 
 - *Sources:* the [lists of colonists](https://en.wikipedia.org/wiki/List_of_Jamestown_colonists), the [supply missions](https://en.wikipedia.org/wiki/Jamestown_supply_missions), [the colony's industries](https://www.gutenberg.org/files/40080/40080-h/40080-h.htm) and [Gates's instructions](https://gutenberg.org/cache/epub/36181/pg36181-images.html).
 - *London didn't ask for a well,* in anything found. That order is ours.
-- *Proposed, not agreed:* what London asks for and the means to make it come by the same ship. The first brings a cooper and asks for barrel staves (cooperage). The third asks for tar and glass and brings those who can make them (tar kiln, glasshouse). In 1609 it asks for forts (guardhouse, palisade), once the neighbors can attack. Buildings for problems stay as they are. The watch house would move from the first orders to the first ship's. The reminder after 90 days and the reward for orders done would both go, as this does the work of both.
+- *What is built:* the first ship's part (see the two rules, above). *Next:* the third asks for tar and glass and brings those who can make them (tar kiln, glasshouse). In 1609 London asks for forts (guardhouse, palisade), once the neighbors can attack.
 
 ## Set aside, to try if playing calls for it
 

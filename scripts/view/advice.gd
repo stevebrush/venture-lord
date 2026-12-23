@@ -39,21 +39,6 @@ const WELL_STOCKED := 30.0  ## Days of food.
 const NEARLY_OUT := 12.0
 const FEW_FISH := 0.25
 const SETTLED_BY := 120  ## Days before anyone expects much to have been done.
-## Of what London has ordered, before the colony has had any trouble for want of it.
-const ORDERED := {
-	Defs.WELL: ["London has asked for a well", "The Council's orders ask for a well, sir, and we've dug none. They'll look for it when the next ship comes. Ask our engineer to work out how it's to be done here."],
-	Defs.WATCH_HOUSE: ["London has asked for a watch house", "The Council's orders are to keep a watch, sir, and build a house for it. Nobody has troubled us yet, but they'll look for it when the next ship comes. Ask our engineer to work one out."],
-	Defs.CHAPEL: ["London has asked for a chapel", "The Council's orders are that God be duly served here, sir, and we've no chapel to do it in. They'll look for one when the next ship comes. Ask our engineer to work one out."],
-}
-## What a ship brought that makes each possible, and what to ask for.
-const REWARDS := {
-	Defs.HOUSE: ["There's a chest of hinges and locks, and drawings of how they frame a house in Kent.", "one for us"],
-	Defs.KITCHEN: ["There's a crate of brick molds, and an oven door from a London baker.", "a proper kitchen"],
-	Defs.CHAPEL: ["There's a bell, sir, and a Bible for the pulpit, and we've no pulpit.", "a chapel"],
-	Defs.SMOKEHOUSE: ["There's salt, and hooks, and a letter on how they smoke herring at Yarmouth.", "a smokehouse"],
-	Defs.WATCH_HOUSE: ["There's a pair of irons and a great lantern, with the Council's thoughts on keeping a watch.", "a watch house"],
-	Defs.WELL: ["There's rope and a windlass, and rods for finding water.", "a well"],
-}
 ## What the engineer says when he has worked out how to build each.
 const PLANS := {
 	Defs.WELL: ["We can dig a well", "I've sunk rods all about, sir, and I know now where the water lies, and how to line a shaft so it won't fall in. Look for low green ground: it stays sweet there. Anywhere else, it may turn in high summer."],
@@ -61,6 +46,7 @@ const PLANS := {
 	Defs.SMOKEHOUSE: ["We can build a smokehouse", "I've cured a side of venison in a bark hut, sir, and it kept. Give me lumber and I'll build it properly. It will burn wood every day, so think of that before winter."],
 	Defs.CHAPEL: ["We can build a chapel", "I can give them a chapel, sir, with a proper roof, and not an old sail slung between trees. It's slow work. But men bear a good deal more when there's somewhere to take it."],
 	Defs.KITCHEN: ["We can build a kitchen", "I've found clay that will bake, sir, so we can have bread ovens, in a cellar out of the wet. It has to be close to a well. One would feed everyone, and burn less wood than those fires."],
+	Defs.COOPERAGE: ["We can build a cooperage", "The cooper and I have found oak that splits clean, sir. Put his shop close to the stores, so he can go over the casks: he'll halve what the rot and the rats take. When he isn't at that he'll make staves for London, and he'll want lumber for them."],
 	Defs.HOUSE: ["We can build houses", "I can frame a house for six now, sir, walled with mud and stud, with a loft over it. Ten bunkhouse beds would cost you less lumber. But people live better in one, and a good way from here, if you wish it."],
 }
 const NOTHING := "Nothing to trouble you with today, sir. I'd enjoy it while it lasts."
@@ -144,7 +130,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if sim.ration == B.Ration.SHORT and food_left >= WELL_STOCKED:
 		said.append([Widgets.SOLDIER, "There's food enough again, sir. Put them back on full rations, before they learn to hate you for it."])
 	if sim.buildings.any(func(each: Building) -> bool: return each.rats >= MANY_RATS):
-		said.append([Widgets.SAILOR, "You can hear the rats at night, sir. Spread the barrels between two storehouses and there'll be fewer of them in both.%s" % (" Or put up houses: a family keeps its barrels up in the loft, and no rat has got at those yet." if Research.is_heard_of(sim, Defs.HOUSE) else "")])
+		said.append([Widgets.SAILOR, "You can hear the rats at night, sir. Spread the barrels between two storehouses and there'll be fewer of them in both.%s" % ((" Or put up houses: a family keeps its barrels up in the loft, and no rat has got at those yet." if Research.is_heard_of(sim, Defs.HOUSE) else "") + _cooper(sim))])
 	for dock in sim.buildings:
 		if dock.done and Fishing.season(sim) == Fishing.Season.USUAL and dock.kind == Defs.FISHING_STAGE and Fishing.fish_left(sim, dock) < FEW_FISH:
 			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water a good while, and the fish will come back."])
@@ -178,8 +164,6 @@ static func for_colony(sim: Colony) -> Array[Array]:
 
 ## For one of Colony.warnings: the "title", "who" says it and what they "say".
 static func warning(sim: Colony, given: Dictionary) -> Dictionary:
-	if given.get("ordered", 0) == 1:
-		return _says(ORDERED[given["building"]][0], Widgets.SOLDIER, ORDERED[given["building"]][1])
 	match int(given["kind"]):
 		Warnings.Kind.HUNGRY:
 			return _says("Men are going hungry", Widgets.SOLDIER, "Hungry men work slowly, sir, then not at all, and after that you bury them. Put every idle hand to fishing or hunting, and see that there's a fire lit and cooks at it. If the neighbors will trade, this is the time to ask.")
@@ -216,8 +200,6 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Too many have died", Widgets.SOLDIER, "That's too many in the ground too fast, sir, and the living have nowhere to take it. An old sail slung between trees is no church. Ask our engineer to work out a chapel. Grief sits lighter near one, and sickness too.")
 		Warnings.Kind.HOMES:
 			return _says("People need homes of their own", Widgets.SAILOR, "They lie thirty to a room, sir, and what one man has on Monday they all have by Sunday. It's no place to put a family, either. Ask our engineer to work out a house: six to a roof, with a door they can shut.")
-		Warnings.Kind.REWARD:
-			return _says("London is pleased", Widgets.SAILOR, "They've sent you something besides barrels, sir, for having done as they asked. %s Ask our engineer to work out %s." % REWARDS[given["building"]])
 		Warnings.Kind.PLANS:
 			var told: Array = PLANS[given["building"]]
 			return _says(told[0], Widgets.ENGINEER, told[1])
@@ -231,6 +213,13 @@ static func _says(title: String, who: String, words: String) -> Dictionary:
 ## One thing to say if the engineer has worked out how to build this, and another if not.
 static func _plans(sim: Colony, kind: String, ready: String, not_ready: String) -> String:
 	return ready if Research.is_known(sim, kind) or sim.unlock_all else not_ready
+
+
+## What a cooper could do about rats, once there is one to be had and nobody has asked him.
+static func _cooper(sim: Colony) -> String:
+	if not Research.is_heard_of(sim, Defs.COOPERAGE) or _count(sim, Defs.COOPERAGE) > 0:
+		return ""
+	return " A cooper by the stores would halve what they get."
 
 
 ## What is making people sick, and what would stop it.
