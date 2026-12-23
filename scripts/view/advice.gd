@@ -86,6 +86,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign, sir. It sickens men, and then it buries them. They need walls before anything else you've a mind to build."])
 		else:
 			said.append([Widgets.SOLDIER, "Sleeping out is no hardship in summer. It won't be summer for ever."])
+	if _count(sim, Defs.HOUSE) == 0 and sim.settlers.any(func(each: Settler) -> bool: return each.is_woman):
+		said.append([Widgets.SAILOR, "There are wives come out now, sir. Give a family a house of its own and they'll put corn by in the loft, for when the stores are bare. Mind, what's in the loft is theirs, and not yours."])
 	if sim.thefts > sim.thieves_caught and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
 		said.append([Widgets.SOLDIER, "Food is going missing, sir. Hungry men will steal, and nobody is watching the stores. Set a watch, and let them see a thief whipped."])
 	if not sim.bodies.is_empty():

@@ -55,7 +55,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 46
+const SAVE_VERSION := 47
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -352,7 +352,8 @@ func building_at(cell: Vector2i) -> Building:
 
 
 ## Barrels of everything that can be eaten and hasn't gone bad, in store or being carried.
-## What an outpost's builders have with them counts too.
+## What an outpost's builders have with them counts too. What is in people's lofts doesn't, as
+## that is their own.
 func total_food() -> int:
 	var total := 0
 	for good in B.FRESH:

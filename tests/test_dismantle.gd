@@ -149,7 +149,11 @@ func test_dismantle_at_random() -> void:
 		for i in 90:
 			var roll := dice.randf()
 			if roll < 0.35:
-				var kind: String = Defs.CAN_BUILD[dice.randi_range(0, Defs.CAN_BUILD.size() - 1)]
+				var kinds: Array = Defs.CAN_BUILD
+				if i % 3 == 0:  # One that hasn't been taken down yet, so that all of them are.
+					var left := kinds.filter(func(each: String) -> bool: return not gone.has(each))
+					kinds = kinds if left.is_empty() else left
+				var kind: String = kinds[dice.randi_range(0, kinds.size() - 1)]
 				var near := sim.map.landing - Vector2i(dice.randi_range(0, 16), dice.randi_range(-14, 14))
 				if kind == Defs.FISHING_STAGE:  # There are only a few places for one.
 					near = sim.map.fish.keys()[dice.randi_range(0, sim.map.fish.size() - 1)]

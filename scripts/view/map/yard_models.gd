@@ -6,7 +6,7 @@ extends RefCounted
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 
-enum Thing { WOODPILE, BLOCK, BENCH, TABLE, BARRELS, CHESTS, WASHING, TROUGH, HIDE, SAWHORSE }
+enum Thing { WOODPILE, BLOCK, BENCH, TABLE, BARRELS, CHESTS, WASHING, TROUGH, HIDE, SAWHORSE, CAT }
 
 const HIDE_COLOR := Color(0.30, 0.19, 0.105)
 
@@ -57,6 +57,8 @@ func _make(thing: Thing) -> ArrayMesh:
 			_hide(maker)
 		Thing.SAWHORSE:
 			_sawhorse(maker)
+		Thing.CAT:
+			_cat(maker)
 	maker.finish(mesh, _models.wood)
 	return mesh
 
@@ -144,3 +146,21 @@ func _sawhorse(maker: Maker) -> void:
 			BuildingModels.beam(maker, Vector3(x, 0, side * 0.16), Vector3(x, 0.42, side * -0.09), 0.035, BuildingModels.TIMBER_DARK)
 	BuildingModels.trunk(maker, Vector3(0, 0.36, 0), 0.84, 0.07)
 	maker.tube([[0.0, 0.16, 0.12], [0.03, 0.03, 0.03]], 9, BuildingModels.CUT_WOOD, Basis(), Vector3(0.04, 0.01, 0.02))
+
+
+## A cat sitting on an upturned basket, watching for rats. A little bigger than life, like
+## the rats.
+func _cat(maker: Maker) -> void:
+	const FUR := Color(0.055, 0.052, 0.05)
+	const PALE := Color(0.62, 0.58, 0.52)
+	maker.tube([[0.0, 0.17, 0.15], [0.13, 0.13, 0.115]], 12, BuildingModels.BASKET)
+	maker.tube([[0.13, 0.085, 0.10], [0.20, 0.082, 0.095, 0, -0.01], [0.29, 0.055, 0.06, 0, 0.015], [0.33, 0.034, 0.036, 0, 0.03]], 9, FUR)
+	maker.tube([[0.14, 0.03, 0.02, 0, 0.09], [0.29, 0.032, 0.02, 0, 0.06]], 7, PALE)
+	maker.tube([[0.31, 0.030, 0.030, 0, 0.045], [0.345, 0.056, 0.052, 0, 0.05], [0.385, 0.050, 0.045, 0, 0.045], [0.41, 0.022, 0.022, 0, 0.04]], 9, FUR)
+	maker.box(Vector3(0, 0.343, 0.10), Vector3(0.036, 0.026, 0.022), PALE)
+	for side: float in [-1.0, 1.0]:
+		maker.tube([[0.385, 0.018, 0.012, side * 0.032, 0.04], [0.44, 0.003, 0.003, side * 0.038, 0.04]], 5, FUR)
+		maker.box(Vector3(side * 0.02, 0.365, 0.096), Vector3(0.012, 0.012, 0.008), Color(0.45, 0.42, 0.05))
+		maker.tube([[0.13, 0.018, 0.022, side * 0.03, 0.10], [0.24, 0.016, 0.018, side * 0.03, 0.075]], 6, FUR)
+	BuildingModels.beam(maker, Vector3(0.07, 0.15, -0.07), Vector3(0.17, 0.10, 0.05), 0.024, FUR)
+	BuildingModels.beam(maker, Vector3(0.17, 0.10, 0.05), Vector3(0.16, 0.05, 0.13), 0.020, FUR)

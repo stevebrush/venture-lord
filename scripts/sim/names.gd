@@ -1,5 +1,5 @@
 extends RefCounted
-## Names for invented settlers: men's names in use in England around 1600.
+## Names for invented settlers: names in use in England around 1600.
 
 ## First names with how often each should come up. A handful of names really did
 ## cover most men of the time.
@@ -14,6 +14,10 @@ const FIRST := {
 	"Martin": 1, "Bartholomew": 1, "Cuthbert": 1, "Barnaby": 1, "Tobias": 1,
 	"Jeremy": 1, "Josias": 1, "Marmaduke": 1, "Valentine": 1,
 }
+const WOMEN: Array[String] = [
+	"Elizabeth", "Anne", "Joan", "Margaret", "Alice", "Mary", "Agnes", "Katherine", "Jane", "Dorothy",
+	"Isabel", "Ellen", "Susan", "Frances", "Bridget", "Temperance", "Cicely", "Martha",
+]
 const LAST: Array[String] = [
 	"Adams", "Allen", "Andrews", "Archer", "Atkinson", "Baker", "Barlow",
 	"Barnes", "Bennett", "Bishop", "Brooke", "Browne", "Burton", "Butler",
@@ -54,3 +58,14 @@ static func pick(rng: RandomNumberGenerator, count: int, taken: Array[String] = 
 		if not names.has(full) and not AVOID.has(full) and not taken.has(full):
 			names.append(full)
 	return names
+
+
+## A name for the wife of someone with this one.
+static func wife_of(rng: RandomNumberGenerator, husband: String, taken: Array[String]) -> String:
+	var last := husband.get_slice(" ", 1)
+	var from := rng.randi_range(0, WOMEN.size() - 1)
+	for i in WOMEN.size():
+		var full := "%s %s" % [WOMEN[(from + i) % WOMEN.size()], last]
+		if not taken.has(full):
+			return full
+	return "%s %s" % [WOMEN[from], last]

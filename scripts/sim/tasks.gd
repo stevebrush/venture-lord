@@ -16,6 +16,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -126,6 +127,8 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 	if settler.sick > 0 and settler.site == 0:
 		_rest(sim, settler)
 		return
+	if Households.fill_loft(sim, settler):
+		return
 	var site := sim.building_by_id(settler.site)
 	var rests := site != null and Worship.rests_from(sim, site)
 	if site != null and not settler.refuses and not rests and _find_work_at(sim, settler, site):
@@ -145,7 +148,7 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 			_stroll(sim, settler, site.cell, 3)
 
 
-## Sends someone with nothing to do to their tent or bunkhouse.
+## Sends someone with nothing to do to their tent or home.
 static func _retire(sim: Colony, settler: Settler) -> void:
 	var around := _gathering_place(sim, settler)
 	var bed := Camp.bed(sim, settler)

@@ -20,7 +20,7 @@ static func make_characters(sim: Colony, group: Array[Settler]) -> void:
 		order[other] = kept
 	for i in order.size():
 		var settler := group[order[i]]
-		var first := mini(i / 3, order.size() / 3 - 1) * 3  # Threes, and maybe a four.
+		var first := mini(i / 3, maxi(1, order.size() / 3) - 1) * 3  # Threes, and maybe a four.
 		for j in range(first, mini(first + 3, order.size()) if first + 6 <= order.size() else order.size()):
 			if j != i:
 				settler.friends.append(group[order[j]].id)
@@ -43,7 +43,8 @@ static func make_characters(sim: Colony, group: Array[Settler]) -> void:
 				settler.hates = Defs.Work.NONE
 
 
-static func bring_settlers(sim: Colony, count: int) -> void:
+## Of `count` people, so many are women, each with her husband.
+static func bring_settlers(sim: Colony, count: int, wives := 0) -> void:
 	var taken: Array[String] = []
 	for settler in sim.settlers:
 		taken.append(settler.name)
@@ -70,4 +71,17 @@ static func bring_settlers(sim: Colony, count: int) -> void:
 			settler.skill = B.Skill.BAKER
 		group.append(settler)
 	make_characters(sim, group)
+	for i in mini(wives, count / 2):
+		_marry(sim, group[count - 2 - i * 2], group[count - 1 - i * 2], taken)
 	sim.settlers.append_array(group)
+
+
+static func _marry(sim: Colony, husband: Settler, wife: Settler, taken: Array[String]) -> void:
+	wife.is_woman = true
+	wife.skill = B.Skill.NONE
+	wife.name = Names.wife_of(sim.rng, husband.name, taken)
+	taken.append(wife.name)
+	for each: Array in [[husband, wife], [wife, husband]]:
+		each[0].spouse = each[1].id
+		if not each[0].friends.has(each[1].id):
+			each[0].friends.append(each[1].id)

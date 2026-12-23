@@ -67,6 +67,8 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "The frost will take about %s before they are picked. More hands would save some." % Widgets.barrels(reason["gain"])
 		Why.MARSH:
 			return "It stands on marsh, so those who live here fall sick more often."
+		Why.RATS:
+			return "Rats from the stores nearby run about it at night, and nobody likes that."
 		Why.SICK_BEDS:
 			return "%d of the %d here %s sick, and sickness goes round." % [count, reason["living"], "is" if count == 1 else "are"]
 	return ""

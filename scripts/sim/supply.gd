@@ -5,6 +5,8 @@ const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
@@ -80,12 +82,18 @@ static func _unload(sim: Colony) -> void:
 	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])
 	sim.buildings[0].add(B.Good.MUSKET, cargo["muskets"])
 	sim.copper += int(cargo["copper"])
-	Newcomers.bring_settlers(sim, cargo["people"])
+	var wives := 0
+	if sim.ship.landings.size() + 1 >= B.FAMILIES_FROM:
+		wives = ceili(cargo["people"] / float(B.WIVES_SENT))
+	var is_first := wives > 0 and not Households.have_come(sim)
+	Newcomers.bring_settlers(sim, cargo["people"], wives)
+	if is_first:
+		sim.tell({"kind": "unlocked", "by": Defs.Unlock.FAMILIES})
 	Boats.replace(sim)
 	Rats.come_ashore(sim)
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": cargo["axes"],
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
-		"copper": cargo["copper"], "people": cargo["people"],
+		"copper": cargo["copper"], "people": cargo["people"], "wives": wives,
 	})
 	sim.revision += 1

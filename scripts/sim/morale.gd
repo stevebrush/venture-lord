@@ -9,6 +9,9 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Households := preload("res://scripts/sim/households.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 
 
 ## What a chapel nearby makes easier to bear.
@@ -34,7 +37,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 			add.call(B.Complaint.STARVING, B.COMPLAINTS[B.Complaint.STARVING])
 	if Food.ration_for(sim, settler) != sim.ration:
 		add.call(B.Complaint.NO_WORK_NO_FOOD, B.COMPLAINTS[B.Complaint.NO_WORK_NO_FOOD])
-	match sim.ration:
+	match B.Ration.FULL if Households.loft_feeds(sim, settler) else sim.ration:
 		B.Ration.SHORT:
 			add.call(B.Complaint.SHORT_RATIONS, B.COMPLAINTS[B.Complaint.SHORT_RATIONS])
 		B.Ration.STARVATION:
@@ -50,6 +53,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home():
 		add.call(B.Complaint.MARSH_AIR, B.COMPLAINTS[B.Complaint.MARSH_AIR])
+	if home != null and home.kind == Defs.BUNKHOUSE and Rats.bother(sim, home):
+		add.call(B.Complaint.RATS, B.COMPLAINTS[B.Complaint.RATS])
 	if settler.home == 0:
 		add.call(B.Complaint.OUTSIDE, B.OUTSIDE[int(Calendar.date(sim.day())["month"]) - 1])
 		if sim.day() - sim.last_rain < B.WET_FOR:
@@ -80,7 +85,9 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 	var found: Array[B.Pleasure] = []
 	if settler.ate_hot() and settler.since_meal < B.MEAL_ENJOYED:
 		found.append(B.Pleasure.BREAD if settler.last_meal == Settler.Meal.BAKED else B.Pleasure.HOT_MEAL)
-	if settler.home != 0:
+	if Households.house_of(sim, settler) != null:
+		found.append(B.Pleasure.OWN_HOME)
+	elif settler.home != 0:
 		# When it is new, or when they would be miserable without it.
 		var month: int = Calendar.date(sim.day())["month"]
 		var is_bad_out := sim.weather.raining or -B.OUTSIDE[month - 1] >= B.SPEAKS_UP

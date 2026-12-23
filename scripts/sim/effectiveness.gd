@@ -11,6 +11,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -23,11 +24,11 @@ enum Why {
 	FAR_FOOD, FAR_WATER, FAR_WOOD, FOUL_WATER, ATE_FAR, ATE_COLD, NOT_ENOUGH, NOT_NEEDED, ONLY_NEAR,  # Cooking.
 	FAR_TREES, FEW_TREES, NO_TREES_NEAR,  # Lumber camps.
 	SOIL, WEEDS, DROUGHT, FROST,  # Fields.
-	MARSH, SICK_BEDS,  # Bunkhouses.
+	MARSH, SICK_BEDS, RATS,  # Bunkhouses and houses.
 	FAR_STORE,  # Smokehouses.
 }
 
-const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.SMOKEHOUSE]
+const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE]
 const MOST := 3  ## Reasons given at once.
 const TELLS := 10  ## Percent it has to cost, to be worth a word.
 const STRUGGLES := 40  ## Percent from which it is more than that it could be better.
@@ -67,7 +68,7 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 				reasons = _felling(sim, building)
 		Defs.FIELD:
 			reasons = _farming(sim, building)
-		Defs.BUNKHOUSE:
+		Defs.BUNKHOUSE, Defs.HOUSE:
 			reasons = _housing(sim, building)
 		Defs.SMOKEHOUSE:
 			if is_empty or Smoking.has_nothing(sim, building):
@@ -101,8 +102,9 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 				reasons.append({"why": Why.NO_TREES_NEAR, "cost": 50, "count": count})
 		Defs.FIELD:
 			_add_soil(reasons, plan)
-		Defs.BUNKHOUSE:
+		Defs.BUNKHOUSE, Defs.HOUSE:
 			_add_marsh(reasons, plan)
+			_add_rats(reasons, sim, plan)
 		Defs.SMOKEHOUSE:
 			var workings := Smoking.workings(sim, plan)
 			workings["hands"] = float(plan.workers_full())
@@ -216,6 +218,7 @@ static func _housing(sim: Colony, house: Building) -> Array[Dictionary]:
 	var living := sim.settlers.filter(func(each: Settler) -> bool: return each.home == house.id)
 	var sick := living.filter(func(each: Settler) -> bool: return each.sick > 0).size()
 	_add_marsh(reasons, house)
+	_add_rats(reasons, sim, house)
 	_add(reasons, Why.SICK_BEDS, sick * 100 / maxi(1, living.size()), {"count": sick, "living": living.size()})
 	return reasons
 
@@ -253,6 +256,12 @@ static func _add_soil(reasons: Array[Dictionary], field: Building) -> void:
 static func _add_marsh(reasons: Array[Dictionary], house: Building) -> void:
 	if house.is_boggy_home():
 		reasons.append({"why": Why.MARSH, "cost": 30})
+
+
+## They leave houses alone, as each has little to eat in it.
+static func _add_rats(reasons: Array[Dictionary], sim: Colony, house: Building) -> void:
+	if house.kind == Defs.BUNKHOUSE and Rats.bother(sim, house):
+		reasons.append({"why": Why.RATS, "cost": 15})
 
 
 # --- Shared -------------------------------------------------------------------

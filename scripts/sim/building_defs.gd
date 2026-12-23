@@ -12,6 +12,7 @@ const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const BUNKHOUSE := "bunkhouse"
+const HOUSE := "house"
 const CHAPEL := "chapel"
 const GRAVEYARD := "graveyard"
 const HUNTING_CAMP := "hunting_camp"
@@ -21,7 +22,7 @@ const OUTPOST := "outpost"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, FIELD,
 ]
 
 ## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
@@ -40,8 +41,8 @@ enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING, HUNTING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, having seed corn,
-## someone dying, a well, or a hunter's camp. LATER is for what has no use in the game yet.
-enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS }
+## someone dying, a well, a hunter's camp, or a woman in the colony. LATER is for what has no use in the game yet.
+enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS, FAMILIES }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -191,6 +192,24 @@ const DEFS := {
 		"slots": 0,
 		"covered": true,
 		"homes": 30,
+	},
+	# Framed timber with a corn loft under the roof, like the two rows Hamor described, which
+	# were built in 1611. What is in the loft is the household's, so it keeps nothing for the
+	# colony. See households.gd.
+	HOUSE: {
+		"name": "Family house",
+		"size": Vector2i(2, 2),
+		"timber": 20,
+		"work": 60 * B.TICKS_PER_DAY,
+		"workers": 6,
+		"workers_fewest": 2,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 6,
+		"unlock": Unlock.FAMILIES,
 	},
 	# The "pretty chapel" of 1608, which Strachey saw in 1610: 64 feet by 24 as dug up,
 	# with cedar pews, broad windows that shut, and two bells at the west end. See

@@ -31,6 +31,9 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	_say("%s of food, %d axes, %d sets of fish hooks, %d muskets, %d pieces of copper and %d new settlers." % [
 		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing.get("muskets", 0), landing["copper"], landing["people"]
 	])
+	var wives: int = landing["wives"]
+	if wives > 0:
+		_say("Among them are %s." % ("a woman and her husband" if wives == 1 else "%d women and their husbands" % wives))
 	_say("It is all at the landing place, and won't keep there. The settlers have nowhere to live yet.")
 	_column.add_child(Widgets.section("New orders from the Council"))
 	for order in Orders.current(sim):

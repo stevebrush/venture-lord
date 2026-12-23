@@ -15,6 +15,8 @@ const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for the
 var id := 0
 var name := ""
 var skill := B.Skill.NONE
+var is_woman := false
+var spouse := -1  ## The id of the husband or wife who came with them, or less than 0.
 ## The building they have been sent to, or 0 when idle. Less than 0 while they are with
 ## an exploring party. See Expedition.site().
 var site := 0
@@ -40,7 +42,7 @@ var hates := Defs.Work.NONE  ## The one kind of work they can't stand, if any.
 var friends: Array[int] = []
 var mourns := ""  ## The friend they lost last.
 var grief := 0  ## Days of it left.
-var home := 0  ## The bunkhouse they live in, or 0 for none.
+var home := 0  ## The bunkhouse or house they live in, or 0 for none.
 var moved_in := 0  ## The day they did.
 var morale := 100
 var spirits := 0  ## Good spirits on top of that. See Balance.GLAD.
@@ -195,6 +197,8 @@ func to_dict() -> Dictionary:
 		"id": id,
 		"name": name,
 		"skill": skill,
+		"is_woman": is_woman,
+		"spouse": spouse,
 		"site": site,
 		"pos": [pos.x, pos.y],
 		"path": steps,
@@ -240,6 +244,8 @@ func from_dict(data: Dictionary) -> void:
 	id = int(data["id"])
 	name = data["name"]
 	skill = int(data["skill"]) as B.Skill
+	is_woman = data["is_woman"]
+	spouse = int(data["spouse"])
 	site = int(data["site"])
 	pos = Vector2(data["pos"][0], data["pos"][1])
 	path.clear()

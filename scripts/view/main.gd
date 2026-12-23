@@ -25,6 +25,7 @@ const Hud := preload("res://scripts/view/hud.gd")
 const MapView := preload("res://scripts/view/map/map_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Saves := preload("res://scripts/view/saves.gd")
@@ -775,7 +776,9 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
 		if _kind == Defs.OUTPOST:
 			return "You would see all inside the ring. Food lies in the open here, and spoils"
-		if _kind == Defs.BUNKHOUSE:
+		if _kind in [Defs.BUNKHOUSE, Defs.HOUSE]:
+			if _spot_color != Outline.POOR and _kind == Defs.BUNKHOUSE and Rats.bother(sim, _plan_at(cell)):
+				return "Dry ground, but close enough to the stores for their rats to run about it"
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:
 			if _plan_at(cell).sweet:

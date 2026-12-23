@@ -16,6 +16,7 @@ extends SceneTree
 ## Add --racks=yes to take the lesson in smoking whenever it is offered.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
+## Add --houses=5 to build that many family houses once there are families.
 ## Add --without=field,bunkhouse to never build those.
 ## Add --months=yes to print how things stood at the end of each month, as JSON.
 ##
@@ -39,6 +40,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
@@ -101,11 +103,11 @@ func _play(seed_value: int, days: int) -> void:
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
-	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d" % [
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d; %d in lofts" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
 		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken, sim.fowl_taken,
 		sim.thefts, sim.thieves_caught, sim.deserted.size(), sim.total_food(),
-		sim.catch_gone_bad, sim.barrels_smoked, sim.barrels_gnawed,
+		sim.catch_gone_bad, sim.barrels_smoked, sim.barrels_gnawed, Households.in_lofts(sim),
 	])
 
 
@@ -181,6 +183,9 @@ func _govern(sim: Colony) -> void:
 	if _options.get("geese", "") == "yes" and Calendar.is_in_season(sim.day(), GEESE_FROM, B.FOWL_LEAVE):
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.wet >= B.WETTEST * 7 / 10):
 			_build(sim, Defs.HUNTING_CAMP)
+	if _options.has("houses") and Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE:
+		if sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOUSE).size() < int(_options["houses"]):
+			_build(sim, Defs.HOUSE)
 	for wanted: Array in WANTED:
 		if _does_without(wanted[0]):
 			continue

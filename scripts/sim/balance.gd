@@ -42,6 +42,10 @@ const CARGO := {
 	"food": [150, 225, 300, 375, 450], "axes": [0, 5, 5, 10, 10], "hooks": [0, 3, 6, 6, 12], "muskets": [0, 2, 4, 4, 8],
 	"copper": [10, 20, 30, 40, 60], "people": [5, 8, 12, 16, 20],
 }
+## Families come from this ship on: one newcomer in so many is a woman, with her husband.
+## The first two came to Jamestown with the second supply, in 1608.
+const FAMILIES_FROM := 2
+const WIVES_SENT := 5
 const CARPENTERS_SENT := 12  ## One newcomer in this many.
 const WOODSMEN_SENT := 10
 const BAKERS_SENT := 20  ## So one with each ship. None came with the first settlers.
@@ -159,7 +163,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, STARVATION_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -167,6 +171,7 @@ const COMPLAINTS := {
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
+	Complaint.RATS: -8,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -197,7 +202,7 @@ const WARN_WINTER := 9  ## The month from which they talk of roofs.
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME }
 
 ## The chapel. Within so many tiles of one, grief, mourning and sickness weigh this
 ## much, as a percentage, or less while the chaplain serves it.
@@ -218,6 +223,7 @@ const SPIRITS_MOST := 10
 const GLAD := {
 	Pleasure.HOT_MEAL: 3, Pleasure.BREAD: 5, Pleasure.ROOF: 2, Pleasure.GOOD_AT_IT: 3, Pleasure.HARVEST: 4,
 	Pleasure.EXPLORERS: 2, Pleasure.PRAYERS: 3, Pleasure.SABBATH: 6, Pleasure.RESTED: 4,
+	Pleasure.OWN_HOME: 5,
 }
 ## Low spirits bring on sickness and kill: at morale 0, the odds of falling sick are
 ## GLOOM_SICKENS percent higher, and of dying of it GLOOM_KILLS points higher. Each point
@@ -546,6 +552,18 @@ const RATS_EAT_OUT_OF := 10000
 ## Once there are rats, a storehouse with this many barrels more counts as a cell farther
 ## off, so that people share food out among those that are near.
 const RATS_SHUN := 10
+## Rats trouble the sleep of those in a bunkhouse this close to a store with this many.
+const RATS_ROAM := 8.0
+const RATS_BOTHER := 50
+
+## Family houses. The loft of each holds so many barrels, which are the household's own.
+## They fill it while the colony has food for LOFT_FILLS days, and live off it once there
+## is less than LOFT_OPENS, or when rations are cut. Those at work see to it if they are
+## this close to home.
+const LOFT := 12
+const LOFT_FILLS := 60.0
+const LOFT_OPENS := 20.0
+const LOFT_WALK := 20.0
 const DAMP_REACH := 2  ## Marsh this near makes the ground damp.
 const DAMPEST := 8  ## Tiles of it that are as bad as it gets.
 

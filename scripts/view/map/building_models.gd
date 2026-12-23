@@ -81,6 +81,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				var half := size / 2.0 - Vector2(INSET, INSET)
 				maker.box(Vector3(half.x * 0.45, 1.36, 0.0), Vector3(0.22, 0.5, 0.22), Color(0.33, 0.27, 0.215))
 				maker.box(Vector3(half.x * 0.45, 1.61, 0.0), Vector3(0.14, 0.02, 0.14), BAND)
+		Defs.HOUSE:
+			_family_house(maker, thatch, size, stage)
 		Defs.LANDING:
 			_awning(maker, goods)
 		Defs.COOK_FIRE:
@@ -323,6 +325,42 @@ func _kitchen(maker: Maker, thatch: Maker, brick: Maker, stage: int, goods: int)
 ## How light a course of bricks is, so that they can be told apart.
 static func _course(i: int) -> float:
 	return (0.80 if i % 2 == 0 else 1.08) + hash(i) % 100 * 0.0016
+
+
+## Two stories of framed timber, with a door to the corn loft in its gable, and a brick
+## chimney at the back.
+func _family_house(maker: Maker, thatch: Maker, size: Vector2, stage: int) -> void:
+	const EAVE := 1.02
+	const RIDGE := 1.78
+	var half := size / 2.0 - Vector2(INSET, INSET)
+	_house(maker, thatch, size, EAVE, RIDGE, DAUB, mini(stage, STAGES - 1), false)
+	if stage < 3:
+		return
+	for side: float in [-1.0, 1.0]:  # The floor of the upper story.
+		maker.box(Vector3(0, EAVE * 0.52, side * (half.y + 0.015)), Vector3(half.x * 2.0 + 0.1, 0.07, 0.06), TIMBER_DARK)
+		maker.box(Vector3(side * (half.x + 0.015), EAVE * 0.52, 0), Vector3(0.06, 0.07, half.y * 2.0 + 0.1), TIMBER_DARK)
+	if stage < 4:
+		return
+	for side: float in [-1.0, 1.0]:  # Windows, with their shutters open.
+		for x: float in [-0.36, 0.36]:
+			for y: float in [0.28, 0.76]:
+				maker.box(Vector3(x, y, side * (half.y + 0.02)), Vector3(0.17, 0.17, 0.03), Color(0.03, 0.024, 0.02))
+				for shutter: float in [-1.0, 1.0]:
+					maker.box(Vector3(x + shutter * 0.13, y, side * (half.y + 0.03)), Vector3(0.075, 0.19, 0.02), BOARDS)
+	var front := half.x + 0.03
+	maker.box(Vector3(front, 1.26, 0), Vector3(0.03, 0.27, 0.25), Color(0.022, 0.016, 0.012))
+	for side: float in [-1.0, 1.0]:
+		maker.box(Vector3(front + 0.012, 1.26, side * 0.13), Vector3(0.04, 0.30, 0.035), TIMBER)
+	if stage < STAGES:
+		return
+	_roof(thatch, half, EAVE, RIDGE)
+	beam(maker, Vector3(half.x - 0.1, 1.56, 0), Vector3(half.x + 0.42, 1.56, 0), 0.032, TIMBER_DARK)
+	beam(maker, Vector3(half.x + 0.36, 1.56, 0), Vector3(half.x + 0.36, 1.12, 0), 0.010, CANVAS)
+	_basket(maker, Vector3(half.x + 0.36, 0.92, 0))
+	for i in 27:
+		maker.box(Vector3(-half.x - 0.06, 0.038 + i * 0.076, 0), Vector3(0.26, 0.076, 0.36 if i < 14 else 0.26), BRICK * _course(i))
+	maker.box(Vector3(-half.x - 0.06, 2.07, 0), Vector3(0.31, 0.05, 0.31), BRICK * 0.75)
+	maker.box(Vector3(-half.x - 0.06, 2.10, 0), Vector3(0.17, 0.02, 0.17), BAND)
 
 
 ## Barrels stacked in the open, with a ring of tents round them that face in, and the flag
@@ -664,14 +702,14 @@ func _walls(maker: Maker, half: Vector2, eave: float, ridge: float, wall: Color,
 	if not boards:  # The triangle over the wall, and braces across the daub.
 		for side: float in [-1.0, 1.0]:
 			_gable_board(maker, half, eave, ridge, eave, ridge, side, wall, false)
-			for end: float in [-1.0, 1.0]:
+			for end: float in [-1.0, 1.0] if eave < 0.9 else []:  # Upstairs has windows there.
 				maker.box(
 					Vector3(half.x * 0.62 * end, eave * 0.5, side * (half.y + 0.012)), Vector3(eave * 0.95, 0.05, 0.03),
 					TIMBER_DARK, Basis(Vector3.BACK, 0.95 * end)
 				)
 			maker.box(Vector3(side * (half.x + 0.012), eave * 0.55, 0), Vector3(0.03, 0.05, half.y * 1.9), TIMBER_DARK)
 	# A big door in the front gable, and a small one round the back.
-	var tall := eave * (0.92 if boards else 0.80)
+	var tall := eave * 0.92 if boards else minf(eave * 0.80, 0.50)
 	var wide := 0.50 if boards else 0.27
 	for side: float in [front, -front]:
 		var x := side * (half.x + 0.03)

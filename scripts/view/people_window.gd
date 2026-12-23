@@ -324,8 +324,9 @@ func _fill_rows() -> void:
 			if line == Widgets.COMPLAINTS[B.Complaint.GRIEF]:
 				line = "I miss %s" % who.mourns
 			says.append("“%s.”" % line)
-		_mood.text = "%s by nature, and %s. %s" % [
-			Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale, who.spirits), " ".join(says)
+		var spouse := _sim.settler_by_id(who.spouse)
+		_mood.text = "%s%s by nature, and %s. %s" % [
+			"Married to %s. " % spouse.name if spouse != null else "", Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale, who.spirits), " ".join(says)
 		]
 	for id in _rows:
 		var settler := _sim.settler_by_id(id)

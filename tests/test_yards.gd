@@ -87,12 +87,13 @@ func test_yards_stay_out_of_the_way() -> void:
 
 ## A yard goes when its building does.
 func test_yards_go_with_their_building() -> void:
-	var sim := _colony()
-	var yards := _yards(sim)
-	var house := _turned(sim, Defs.BUNKHOUSE, 1)
-	yards.show_state(sim)
-	check(not yards.things.is_empty() and not yards.trodden.is_empty(), "a bunkhouse has no yard")
-	check_eq(sim.apply_command({"type": "dismantle", "id": house.id}), "", "dismantling it")
-	yards.show_state(sim)
-	check(sim.building_by_id(house.id) == null, "it is still there")
-	check(yards.things.is_empty() and yards.trodden.is_empty(), "its yard is still there")
+	for kind: String in [Defs.BUNKHOUSE, Defs.HOUSE]:
+		var sim := _colony()
+		var yards := _yards(sim)
+		var house := _turned(sim, kind, 1)
+		yards.show_state(sim)
+		check(yards.things.size() >= 3 and not yards.trodden.is_empty(), "a %s has no yard" % kind)
+		check_eq(sim.apply_command({"type": "dismantle", "id": house.id}), "", "dismantling the %s" % kind)
+		yards.show_state(sim)
+		check(sim.building_by_id(house.id) == null, "the %s is still there" % kind)
+		check(yards.things.is_empty() and yards.trodden.is_empty(), "the %s's yard is still there" % kind)

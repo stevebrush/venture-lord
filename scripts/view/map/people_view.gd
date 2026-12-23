@@ -121,6 +121,7 @@ var _loads: Dictionary[int, ArrayMesh] = {}
 var _pack := ArrayMesh.new()
 var _muffler := ArrayMesh.new()
 var _mask := ArrayMesh.new()
+var _woman_body := ArrayMesh.new()
 var _visitor_body := ArrayMesh.new()
 var _tools: Dictionary[String, ArrayMesh] = {}
 var _moves := AnimationLibrary.new()
@@ -138,7 +139,8 @@ var _town_spots: Array[Vector2] = []  ## Doorways, and places round the fire.
 
 func setup(land: LandView) -> void:
 	_land = land
-	_make_body()
+	_make_body(_body, false)
+	_make_body(_woman_body, true)
 	_make_visitor_body()
 	_make_tools()
 	_make_moves()
@@ -194,7 +196,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 	for settler in sim.settlers:
 		there[settler.id] = true
 		if not _figures.has(settler.id):
-			_figures[settler.id] = _new_figure(settler.id, _body)
+			_figures[settler.id] = _new_figure(settler.id, _woman_body if settler.is_woman else _body)
 			_figures[settler.id].before = settler.pos
 		_show(sim, settler, _figures[settler.id], between, delta, speed)
 		_look_for_hiders(_figures[settler.id])
@@ -452,7 +454,7 @@ func _new_figure(id: int, body: ArrayMesh) -> Figure:
 	figure.body.mesh = body
 	figure.body.skin = skeleton.create_skin_from_rest_transforms()
 	figure.cloth.roughness = 1.0
-	if body == _body:
+	if body in [_body, _woman_body]:
 		figure.body.set_surface_override_material(0, figure.cloth)
 	skeleton.add_child(figure.body)
 	figure.body.skeleton = NodePath("..")
@@ -488,7 +490,7 @@ func _hold(skeleton: Skeleton3D, mesh: Mesh, bone: String, at: Vector3) -> MeshI
 # --- The body ----------------------------------------------------------------
 
 
-func _make_body() -> void:
+func _make_body(body: ArrayMesh, is_woman: bool) -> void:
 	var names := BONES.keys()
 	var cloth := Maker.new()
 	var rest := Maker.new()
@@ -515,18 +517,27 @@ func _make_body() -> void:
 		], 8, BREECHES)
 		on.call(rest, "Shin" + side).tube([[0.04, 0.028, 0.030, 0.068 * x], [0.17, 0.040, 0.043, 0.067 * x, -0.006], [0.27, 0.038, 0.040, 0.066 * x]], 7, HOSE)
 		rest.box(Vector3(0.069 * x, 0.024, 0.026), Vector3(0.066, 0.048, 0.138), LEATHER)
+	if is_woman:  # A gown to the ankles, in a piece for each part of the leg so that it moves, and an apron.
+		for side: String in ["L", "R"]:
+			var x := 0.045 if side == "L" else -0.045
+			on.call(cloth, "Leg" + side).tube([[0.24, 0.112, 0.128, x], [0.36, 0.102, 0.115, x], [0.50, 0.075, 0.088, x]], 10, Color.WHITE)
+			on.call(cloth, "Shin" + side).tube([[0.045, 0.125, 0.145, x], [0.15, 0.118, 0.135, x], [0.28, 0.108, 0.122, x]], 10, Color.WHITE)
+		on.call(rest, "Hips").tube([[0.40, 0.085, 0.030, 0, 0.098], [0.55, 0.070, 0.024, 0, 0.066]], 8, LINEN)
 	on.call(rest, "Head").tube([
 		[0.80, 0.036, 0.036], [0.835, 0.044, 0.050, 0, 0.004], [0.875, 0.058, 0.064, 0, 0.004], [0.925, 0.060, 0.066], [0.965, 0.040, 0.045],
 	], 9, SKIN)
 	rest.tube([[0.835, 0.052, 0.040, 0, -0.026], [0.90, 0.066, 0.056, 0, -0.018], [0.95, 0.064, 0.064, 0, -0.008]], 9, Color(0.10, 0.058, 0.030))
 	rest.box(Vector3(0, 0.880, 0.070), Vector3(0.016, 0.026, 0.022), SKIN * 0.95)
-	rest.tube([[0.838, 0.030, 0.022, 0, 0.046], [0.862, 0.040, 0.028, 0, 0.046]], 7, Color(0.13, 0.075, 0.038))  # A beard.
-	rest.tube([[0.932, 0.122, 0.130], [0.945, 0.126, 0.134]], 14, FELT)
-	rest.tube([[0.944, 0.074, 0.080], [1.045, 0.056, 0.060], [1.055, 0.040, 0.044]], 11, FELT)
-	rest.tube([[0.946, 0.077, 0.083], [0.966, 0.074, 0.079]], 11, Color(0.17, 0.115, 0.06))
+	if is_woman:  # A linen coif.
+		rest.tube([[0.838, 0.050, 0.036, 0, -0.030], [0.88, 0.070, 0.058, 0, -0.022], [0.94, 0.071, 0.070, 0, -0.012], [0.985, 0.045, 0.046, 0, -0.014]], 11, LINEN)
+	else:
+		rest.tube([[0.838, 0.030, 0.022, 0, 0.046], [0.862, 0.040, 0.028, 0, 0.046]], 7, Color(0.13, 0.075, 0.038))  # A beard.
+		rest.tube([[0.932, 0.122, 0.130], [0.945, 0.126, 0.134]], 14, FELT)
+		rest.tube([[0.944, 0.074, 0.080], [1.045, 0.056, 0.060], [1.055, 0.040, 0.044]], 11, FELT)
+		rest.tube([[0.946, 0.077, 0.083], [0.966, 0.074, 0.079]], 11, Color(0.17, 0.115, 0.06))
 
-	cloth.finish(_body, StandardMaterial3D.new())
-	rest.finish(_body, _painted())
+	cloth.finish(body, StandardMaterial3D.new())
+	rest.finish(body, _painted())
 
 
 func _painted() -> StandardMaterial3D:

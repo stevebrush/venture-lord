@@ -14,6 +14,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
@@ -94,6 +95,9 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	var corn := sim.total_stored(B.Good.CORN)
 	if corn > 0:
 		rows.append({"heading": "Corn", "text": "%s of the food is corn" % Widgets.barrels(corn)})
+	var lofts := Households.in_lofts(sim)
+	if lofts > 0:
+		rows.append({"heading": "Lofts", "text": "%s more in people's own houses" % Widgets.barrels(lofts)})
 	rows.append({"heading": "Meals", "text": "%d cooked and ready" % Food.meals_ready(sim)})
 	var seed := sim.total_stored(B.Good.SEED)
 	if seed > 0 or sim.seed_bought > 0:
@@ -139,7 +143,7 @@ func _state(sim: Colony, building: Building) -> String:
 		return "%d buried, %s" % [building.graves, waiting]
 	if building.done and building.kind == Defs.CHAPEL:
 		return Widgets.chaplain_text(sim)
-	if building.done and building.kind == Defs.BUNKHOUSE:
+	if building.done and building.kind in [Defs.BUNKHOUSE, Defs.HOUSE]:
 		var living := sim.settlers.filter(func(each: Object) -> bool: return each.home == building.id).size()
 		return "%d of %d living here" % [living, building.def()["homes"]]
 	var doing := Widgets.doing(sim, building)

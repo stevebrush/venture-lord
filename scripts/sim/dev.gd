@@ -12,6 +12,7 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
@@ -44,6 +45,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_sick", "count": int}  this many more, or 0 to make everyone well
 ##   {"type": "dev_kill", "count": int}  this many die where they stand
 ##   {"type": "dev_rats", "count": int}  in every store with food, brought ashore if need be
+##   {"type": "dev_families", "count": int}  this many couples come ashore
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
@@ -109,6 +111,10 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			for building in sim.buildings:
 				if Rats.can_live_in(building) and building.food() > 0:
 					building.rats = command["count"]
+			return ""
+		"dev_families":
+			Newcomers.bring_settlers(sim, int(command["count"]) * 2, command["count"])
+			sim.revision += 1
 			return ""
 		"dev_fish":
 			for spot in sim.map.fish:

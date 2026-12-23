@@ -10,6 +10,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -104,12 +105,18 @@ static func can_stop_to_eat(settler: Settler) -> bool:
 ## Returns false if there is neither, and then they go on with whatever they were doing.
 static func go_to_eat(sim: Colony, settler: Settler) -> bool:
 	var kitchen := _own_catch(sim, settler)
+	if kitchen == null and Households.lives_off_loft(sim, settler):
+		var home := Households.house_of(sim, settler)
+		if not _is_far(settler, home) and sim.map.reachable(settler.cell(), seat(sim, settler, home.id)):
+			kitchen = home
 	if kitchen == null:
 		kitchen = _kitchen_for(sim, settler)
 	if kitchen == null or _is_far(settler, kitchen):
 		var store := _cold_store_for(sim, settler)
 		if store != null and (kitchen == null or not _is_far(settler, store)):
 			kitchen = store
+	if kitchen == null and Households.loft_feeds(sim, settler):
+		kitchen = Households.house_of(sim, settler)
 	if kitchen == null:
 		return false
 	settler.clear_task()
@@ -212,7 +219,7 @@ static func _cold_food(store: Building, claims: Claims) -> B.Good:
 static func _open_barrels(sim: Colony, store: Building, wanted: int) -> void:
 	var claims := Claims.of(sim)
 	# Cooked over a fire where they catch it, it goes as far as at a kitchen.
-	var lasts := B.BARREL if store.job() in LIVE_OFF_THE_LAND else B.COLD_BARREL
+	var lasts := B.BARREL if _has_a_fire(store) else B.COLD_BARREL
 	while store.opened < wanted:
 		var good := _cold_food(store, claims)
 		if good == B.Good.NONE:
@@ -221,6 +228,11 @@ static func _open_barrels(sim: Colony, store: Building, wanted: int) -> void:
 		mix_in(store, B.BAD_COLD if good == B.Good.BAD else 0, store.opened, lasts)
 		store.opened += lasts
 		sim.barrels_eaten_cold += 1
+
+
+## Whether people cook for themselves here: over a fire where they catch it, or at home.
+static func _has_a_fire(place: Building) -> bool:
+	return place.job() in LIVE_OFF_THE_LAND or place.kind == Defs.HOUSE
 
 
 ## Works out how bad the food is once a barrel has been added to what there was.
@@ -238,9 +250,10 @@ static func seat(sim: Colony, settler: Settler, kitchen_id: int) -> Vector2i:
 static func eat(sim: Colony, settler: Settler) -> void:
 	if settler.meal == 0:
 		var kitchen := sim.building_by_id(settler.to_id)
-		var wanted := settler.portion(ration_for(sim, settler))
+		# At their own table they eat what they like.
+		var wanted := settler.portion(B.Ration.FULL if kitchen.kind == Defs.HOUSE else ration_for(sim, settler))
 		var is_cold := kitchen.job() != Defs.Job.COOK or (kitchen.cooked == 0 and Kitchens.is_unmanned(sim, kitchen))
-		var roasts := kitchen.job() in LIVE_OFF_THE_LAND
+		var roasts := _has_a_fire(kitchen)
 		if is_cold:
 			_open_barrels(sim, kitchen, wanted)
 		var served := mini(wanted, kitchen.opened if is_cold else kitchen.cooked)

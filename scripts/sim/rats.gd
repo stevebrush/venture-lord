@@ -1,7 +1,8 @@
 extends RefCounted
 ## Rats, which come ashore with the first ship from England and live where food is stored.
 ## They breed until there are as many as the food there can keep, which is far more in one
-## full store than in two that are half full, and leave when it is gone.
+## full store than in two that are half full, and leave when it is gone. The loft of a house
+## holds too little to keep any.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -37,6 +38,13 @@ static func most(building: Building) -> int:
 ## Barrels a week that they eat or foul in one place, times ten.
 static func weekly(building: Building) -> int:
 	return building.rats * B.RATS_EAT * 70 / B.RATS_EAT_OUT_OF
+
+
+## Whether there are enough of them in a store near here to run about it at night.
+static func bother(sim: Colony, place: Building) -> bool:
+	return sim.buildings.any(func(store: Building) -> bool:
+		return store.rats >= B.RATS_BOTHER and store.middle().distance_to(place.middle()) <= B.RATS_ROAM
+	)
 
 
 static func new_day(sim: Colony) -> void:

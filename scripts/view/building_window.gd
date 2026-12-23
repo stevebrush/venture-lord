@@ -14,6 +14,7 @@ signal workers_finished(workers: Array[int], chosen: bool)
 signal ordered(command: Dictionary)
 
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -346,7 +347,24 @@ func _finished_rows() -> Array[Dictionary]:
 	if int(def["homes"]) > 0:
 		var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id).size()
 		rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})
+	if _building.kind == Defs.HOUSE:
+		rows.append({"heading": "Corn loft", "text": _loft_text()})
 	return rows
+
+
+## What a household has of its own, and what they are doing with it.
+func _loft_text() -> String:
+	var text := "%d of %d barrels, their own" % [_building.food(), B.LOFT]
+	var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id)
+	if living.is_empty():
+		return text
+	if living.any(func(each: Settler) -> bool: return Households.lives_off_loft(_sim, each)):
+		return text + "\nThey are living off it"
+	if _building.food() > B.LOFT - B.LOAD[B.Good.CORN]:
+		return text
+	if Food.days_of_food(_sim) < B.LOFT_FILLS:
+		return text + "\nThey fill it when the stores hold %d days of food" % int(B.LOFT_FILLS)
+	return text + "\nThey are filling it"
 
 
 ## How full a store is. What is in it shows in the case below.
@@ -442,6 +460,8 @@ func _dismantling_text() -> String:
 	var living := _sim.settlers.filter(func(each: Object) -> bool: return each.home == _building.id).size()
 	if living > 0:
 		lines.append("%s would have to sleep outside, unless there are beds elsewhere." % Widgets.people(living))
+	if _building.kind == Defs.HOUSE and _building.food() > 0:
+		lines.append("The %s in its loft would be left on the ground." % Widgets.barrels(_building.food()))
 	if _building.kind == Defs.STOREHOUSE and _sim.buildings.filter(func(each: Building) -> bool:
 		return each.done and each.kind == Defs.STOREHOUSE
 	).size() == 1:

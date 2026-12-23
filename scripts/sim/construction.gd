@@ -16,6 +16,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
@@ -96,6 +97,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	if unlock == Defs.Unlock.WELL and not Water.wells(sim).is_empty():
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.HUNTERS and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done):
+		return Defs.Unlock.NONE
+	if unlock == Defs.Unlock.FAMILIES and Households.have_come(sim):
 		return Defs.Unlock.NONE
 	return unlock
 

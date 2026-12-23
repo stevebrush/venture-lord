@@ -19,6 +19,7 @@ const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -209,6 +210,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no well", "You need a well first."]
 		Defs.Unlock.HUNTERS:
 			return ["no hunters", "You need a hunter's camp first."]
+		Defs.Unlock.FAMILIES:
+			return ["no families", "No families have come from England yet."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -243,6 +246,8 @@ static func purpose(kind: String) -> String:
 			return "Better water for your cooks than the shore. Where you dig matters."
 		Defs.BUNKHOUSE:
 			return "A roof over %d men, packed close. Sickness goes round in one, but the cold of winter kills those without." % def["homes"]
+		Defs.HOUSE:
+			return "A home for a family and their lodgers, %d in all. They keep up to %d barrels of their own in its corn loft, out of the way of rats and thieves, but you can't ration or trade those." % [def["homes"], B.LOFT]
 		Defs.OUTPOST:
 			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. They lie in the open and spoil, so put a storehouse there in time." % B.OUTPOST_FOOD
 		Defs.CHAPEL:
@@ -376,6 +381,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	if settler.site < 0:
 		var party := Exploring.party_of(sim, settler)
 		return "exploring" if party.is_out() else "setting out to explore"
+	if settler.task == Settler.Task.HAUL and settler.to_id == settler.home and Households.house_of(sim, settler) != null and Households.house_of(sim, settler).done:
+		return "carrying food home"
 	var site := sim.building_by_id(settler.site)
 	if site == null:
 		return "sick" if settler.sick > 0 else "idle"
@@ -470,6 +477,7 @@ const COMPLAINTS := {
 	B.Complaint.UNBURIED: "The dead lie unburied",
 	B.Complaint.WHIPPED: "I was whipped",
 	B.Complaint.NO_WORK_NO_FOOD: "No work, so no food",
+	B.Complaint.RATS: "Rats ran over me in the night",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",
@@ -481,6 +489,7 @@ const PLEASURES := {
 	B.Pleasure.PRAYERS: "The prayers are a comfort",
 	B.Pleasure.SABBATH: "A day of rest, thank God",
 	B.Pleasure.RESTED: "I'm the better for Sunday's rest",
+	B.Pleasure.OWN_HOME: "It's good to have a home, and corn in the loft",
 }
 const HATED := {
 	Defs.Work.FELLING: "I hate chopping trees", Defs.Work.BUILDING: "I hate building",

@@ -278,7 +278,7 @@ func _show_news(sim: Colony) -> void:
 			lines.append("A barrel of food has gone from the %s. Nobody saw who took it." % item["store"].to_lower())
 			bad = true
 		elif item["kind"] == "caught":
-			lines.append("The watch caught %s stealing from the %s, and he has been whipped." % [item["name"], item["store"].to_lower()])
+			lines.append("The watch caught %s stealing from the %s, and had the thief whipped." % [item["name"], item["store"].to_lower()])
 		elif item["kind"] == "deserted":
 			var took: String = {B.Good.AXE: ", taking an axe", B.Good.MUSKET: ", taking a musket", B.Good.HOOKS: ", taking fish hooks"}.get(item["took"], "")
 			lines.append("%s has run off to the %s%s. They will hear how things are with us." % [item["name"], item["to"], took])
@@ -338,7 +338,10 @@ func _show_news(sim: Colony) -> void:
 				bought.append("%s of food" % Widgets.barrels(item["food"]))
 			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
 		elif item["kind"] == "unlocked":
-			lines.append("You have seed corn. Now you can dig corn fields and plant it.")
+			if item["by"] == Defs.Unlock.FAMILIES:
+				lines.append("The first families are here. You can build houses for them now.")
+			else:
+				lines.append("You have seed corn. Now you can dig corn fields and plant it.")
 		elif FIELD_NEWS.has(item["kind"]):
 			lines.append(_field_news(item))
 			bad = bad or FIELD_NEWS[item["kind"]]
