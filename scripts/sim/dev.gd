@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
@@ -162,6 +163,9 @@ static func _finish(sim: Colony, id: int) -> String:
 	if sites.is_empty():
 		return "There's nothing to finish."
 	for site: Building in sites:
+		if site.dismantling:
+			Dismantling.finish_now(sim, site)
+			continue
 		for settler in sim.settlers:  # They may be bringing timber it no longer needs.
 			if settler.to_id == site.id and settler.task == Settler.Task.HAUL:
 				Tasks.give_up(sim, settler)

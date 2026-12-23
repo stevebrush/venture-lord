@@ -22,6 +22,8 @@ const START_FOOD := 260
 ## Loads, from the ship. Enough for a storehouse, but not for a cook fire as well.
 const START_LUMBER := 45
 const DISMANTLE_RETURNS := 50  ## Percent of a building's lumber.
+const LOADS_EACH := 4  ## How much there is to carry off for each person sent to take a building down.
+const TEARS_DOWN := 4  ## Times as fast as the same people would build it.
 const START_COPPER := 60  ## Pieces, for trading. Only England can send more.
 const START_AXES := 20  ## Only England can send more. One per person at a camp.
 const START_HOOKS := 24  ## The same, for people at fishing stages. Enough for four of those.

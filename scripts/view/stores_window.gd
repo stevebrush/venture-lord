@@ -161,7 +161,7 @@ func _state(sim: Colony, building: Building) -> String:
 	var doing := Widgets.doing(sim, building)
 	if doing == "" and building.kind == Defs.LANDING:
 		return "%d barrels of food%s" % [building.food(), _bad_text(building)]
-	return doing if building.done else "%s, %d%% done" % [doing, int(building.progress() * 100.0)]
+	return doing if building.done or building.dismantling else "%s, %d%% done" % [doing, int(building.progress() * 100.0)]
 
 
 func _bad_text(building: Building) -> String:

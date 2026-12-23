@@ -119,7 +119,6 @@ func test_tools_go_with_the_barrels() -> void:
 	check_eq(store.amount(B.Good.AXE), B.START_AXES, "axes in the storehouse")
 	check_eq(store.amount(B.Good.HOOKS), B.START_HOOKS, "fish hooks in the storehouse")
 	check_eq(store.amount(B.Good.MUSKET), B.START_MUSKETS, "muskets in the storehouse")
-	check(sim.apply_command({"type": "dismantle", "id": store.id}) != "", "it was taken down with everything in it")
 
 
 func test_tools_take_slots_like_barrels() -> void:

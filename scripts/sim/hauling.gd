@@ -9,6 +9,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -247,19 +248,23 @@ static func start_haul(
 ## Called on reaching either end of a haul.
 static func haul(sim: Colony, settler: Settler) -> void:
 	if settler.carrying == B.Good.NONE:
+		var source: Building = null
 		if settler.good == B.Good.WATER:  # There is always more where it came from.
 			var well := sim.building_by_id(settler.from_id)
 			settler.water = Water.well_water(sim, well) if well != null else Water.water_at(sim, settler.cell())
 		elif settler.from_id == Settler.FROM_GROUND:
 			_take_from_pile(sim, Vector3i(settler.target.x, settler.target.y, settler.good), settler.load)
 		else:
-			sim.building_by_id(settler.from_id).add(settler.good, -settler.load)
+			source = sim.building_by_id(settler.from_id)
+			source.add(settler.good, -settler.load)
 		if settler.to_id == Settler.TO_HAND:
 			settler.tool = settler.good
 			settler.clear_task()
-			return
-		settler.carrying = settler.good
-		Tasks.set_off(sim, settler)
+		else:
+			settler.carrying = settler.good
+			Tasks.set_off(sim, settler)
+		if source != null and source.dismantling:
+			Dismantling.remove_if_clear(sim, source)
 		return
 	var building := sim.building_by_id(settler.to_id)
 	if settler.carrying == B.Good.WATER:

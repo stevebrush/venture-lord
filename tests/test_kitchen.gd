@@ -170,12 +170,10 @@ func test_meals_go_back_into_barrels() -> void:
 	var fire := _with_an_old_fire(sim)[1]
 	var each := int(fire.def()["barrel_meals"])
 	check_eq(Kitchens.barrels_back(sim, fire), B.MOST_MEALS / each, "barrels for a full fire")
-	var before := sim.total_on_ground(B.Good.FOOD)
 	check_eq(sim.apply_command({"type": "dismantle", "id": fire.id}), "", "why it can't be dismantled")
-	check_eq(sim.total_on_ground(B.Good.FOOD) - before, 10 + B.MOST_MEALS / each, "barrels where it stood")
-	# They don't lie there for long.
-	_run(sim, 10)
-	check(sim.total_on_ground(B.Good.FOOD) < 5, "%d barrels still lie there" % sim.total_on_ground(B.Good.FOOD))
+	check_eq(fire.amount(B.Good.FOOD), 10 + B.MOST_MEALS / each, "barrels to carry off")
+	_run_until(sim, func() -> bool: return sim.building_by_id(fire.id) == null, 10)
+	check(sim.building_by_id(fire.id) == null and sim.total_on_ground(B.Good.FOOD) == 0, "it isn't cleared away")
 
 
 func test_meals_of_bad_food_go_back_as_that() -> void:
@@ -184,7 +182,7 @@ func test_meals_of_bad_food_go_back_as_that() -> void:
 	kitchen.cooked = 80 * B.MEAL
 	kitchen.rancid = B.BAD_COOKED
 	sim.apply_command({"type": "dismantle", "id": kitchen.id})
-	check_eq([sim.total_on_ground(B.Good.BAD), sim.total_on_ground(B.Good.FOOD)], [80 / int(Defs.DEFS[Defs.KITCHEN]["barrel_meals"]), 0], "bad barrels, and good ones")
+	check_eq([kitchen.amount(B.Good.BAD), kitchen.amount(B.Good.FOOD)], [80 / int(Defs.DEFS[Defs.KITCHEN]["barrel_meals"]), 0], "bad barrels, and good ones")
 
 
 func test_a_fire_far_off_is_needed() -> void:

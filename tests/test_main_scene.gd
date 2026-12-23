@@ -677,7 +677,7 @@ func test_taking_buildings_down() -> void:
 	store.add(B.Good.FOOD, 20)
 	_main._go_to(store.id)
 	await _frames(2)
-	check(_button_named("Dismantle").disabled, "a storehouse with food in it can be dismantled")
+	check(not _button_named("Dismantle").disabled, "a storehouse with food in it can't be dismantled")
 
 	# What is inside is laid out in slots, tools before barrels and bad ones last.
 	store.add(B.Good.BAD, 2)
@@ -713,7 +713,7 @@ func test_taking_buildings_down() -> void:
 	# It asks first, and says what it will cost.
 	await _click(_button("Dismantle"))
 	await _frames(2)
-	check(window._question_text.text.contains("20 of its 40 lumber"), "it asks '%s'" % window._question_text.text)
+	check(window._question_text.text.contains("20 of the 40 lumber"), "it asks '%s'" % window._question_text.text)
 	check(window._question_text.text.contains("only storehouse"), "it asks '%s'" % window._question_text.text)
 	check(root.get_visible_rect().encloses(window.get_global_rect()), "the window runs off the screen")
 	await _click(_button("Keep it"))
@@ -722,6 +722,10 @@ func test_taking_buildings_down() -> void:
 	await _click(_button("Dismantle"))
 	await _frames(2)
 	await _click(_button("Take it down"))
+	await _frames(3)
+	check(window.visible and window._status.text.contains("taken down") and not _shows_button("Dismantle"), "the window says '%s'" % window._status.text)
+	check(_main._map.buildings.drawn[store.id].look.contains(" 5 "), "it is drawn as '%s'" % _main._map.buildings.drawn[store.id].look)
+	_main.skip_days(6)
 	await _frames(3)
 	check(sim.building_by_id(store.id) == null, "the storehouse is still there")
 	check(not window.visible and _main._selected == 0, "its window is still open")

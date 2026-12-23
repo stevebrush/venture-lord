@@ -69,7 +69,7 @@ func test_burial_the_graveyard_crew() -> void:
 	var sim := _colony()
 	var yard := _place(sim, sim.map.landing - Vector2i(8, 6), Defs.GRAVEYARD)
 	sim.apply_command({"type": "dev_finish", "id": yard.id})
-	check(Construction.dismantle_problem(sim, yard) != "", "a graveyard can be taken down")
+	check(sim.apply_command({"type": "dismantle", "id": yard.id}) != "", "a graveyard can be taken down")
 	for i in 3:
 		_death_at(sim, sim.map.landing - Vector2i(3 + i * 2, -2 + i))
 	_staff(sim, yard, 2)

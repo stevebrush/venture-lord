@@ -28,6 +28,7 @@ const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
 
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 ## What is put down when the Sabbath begins, unless they have something in their hands
@@ -191,6 +192,8 @@ static func _stroll(sim: Colony, settler: Settler, around: Vector2i, reach: int)
 
 static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool:
 	var claims := Claims.of(sim)
+	if site.dismantling:
+		return Dismantling.find_work(sim, settler, claims, site)
 	match site.job():
 		Defs.Job.FELL:
 			return Woodcutting.find_camp_work(sim, settler, claims, site)

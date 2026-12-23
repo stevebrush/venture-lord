@@ -885,14 +885,13 @@ func test_cancelling_a_site() -> void:
 	_run_until(sim, func() -> bool: return store.delivered >= 10, 40)
 	check(store.delivered >= 10, "no timber reached the site")
 	check_eq(sim.apply_command({"type": "cancel_building", "id": store.id}), "", "cancelling")
+	# Its people carry the lumber off before they go.
+	check(not sim.workers_at(store.id).is_empty(), "nobody is left to clear it")
+	_run_until(sim, func() -> bool: return sim.buildings.size() == 2, 10)
+	_run(sim, 1)
 	check_eq(sim.buildings.size(), 2, "buildings left")
 	check_eq(sim.idle_count(), 100, "idle afterwards")
-	check_eq(_everywhere(sim, B.Good.TIMBER), 30, "timber lost or made")
-	# There is nothing to cut, but a camp can still be sent to collect it.
-	check_eq(_staff(sim, camp, 5), "", "sending people to collect the timber")
-	_run(sim, 25)
-	check_eq(camp.amount(B.Good.TIMBER), 30, "timber back at the camp")
-	check_eq(sim.workers_at(camp.id).size(), 5, "people at the camp once it is collected")
+	check_eq(camp.amount(B.Good.TIMBER) + sim.buildings[0].amount(B.Good.TIMBER), 30, "timber lost or made")
 	check(
 		sim.apply_command({"type": "cancel_building", "id": sim.buildings[0].id}) != "",
 		"the landing place can't be cancelled"

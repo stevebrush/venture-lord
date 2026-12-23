@@ -94,6 +94,7 @@ func test_yards_go_with_their_building() -> void:
 		yards.show_state(sim)
 		check(yards.things.size() >= 3 and not yards.trodden.is_empty(), "a %s has no yard" % kind)
 		check_eq(sim.apply_command({"type": "dismantle", "id": house.id}), "", "dismantling the %s" % kind)
+		sim.apply_command({"type": "dev_finish", "id": house.id})
 		yards.show_state(sim)
 		check(sim.building_by_id(house.id) == null, "the %s is still there" % kind)
 		check(yards.things.is_empty() and yards.trodden.is_empty(), "the %s's yard is still there" % kind)

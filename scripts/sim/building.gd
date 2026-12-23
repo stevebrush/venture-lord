@@ -34,6 +34,7 @@ var taint := 0  ## The same for the meals that are ready, as a hundred times the
 var boggy := false  ## Whether any of it stands on marsh.
 var fewer := 0  ## How many people the player wants here, if not as many as it takes.
 var emptying := false  ## A storehouse that people are to take everything out of.
+var dismantling := false  ## Being taken down: not `done`, with `work` running back to nothing. See dismantling.gd.
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 var graves := 0  ## Dug in a graveyard.
@@ -51,7 +52,7 @@ func title() -> String:
 
 ## What people do here now that it is built, or NONE before then.
 func job() -> Defs.Job:
-	if emptying:
+	if emptying or dismantling:
 		return Defs.Job.MOVE
 	return def()["job"] if done else Defs.Job.NONE
 
@@ -93,6 +94,8 @@ func food() -> int:
 
 ## The kind of work there is here, for those who can't stand one of them.
 func work_kind() -> Defs.Work:
+	if dismantling:
+		return Defs.Work.BUILDING
 	if kind == Defs.LUMBER_CAMP:
 		return Defs.Work.FELLING
 	if is_field():
@@ -167,12 +170,14 @@ func workers_fewest() -> int:
 
 
 ## Emptying a storehouse takes the same people as emptying the landing place, and so does
-## moving what is at an outpost.
+## moving what is at an outpost, or taking anything down.
 func _crew() -> Dictionary:
-	return Defs.DEFS[Defs.LANDING] if emptying or (done and kind == Defs.OUTPOST) else def()
+	return Defs.DEFS[Defs.LANDING] if emptying or dismantling or (done and kind == Defs.OUTPOST) else def()
 
 
 func keeps(good: int) -> bool:
+	if dismantling:  # Only what hasn't been carried out yet.
+		return amount(good) > 0
 	return done and good in def()["keeps"]
 
 
@@ -195,7 +200,7 @@ func add(good: int, count: int) -> void:
 
 
 func timber_missing() -> int:
-	return int(def()["timber"]) - delivered
+	return 0 if dismantling else int(def()["timber"]) - delivered
 
 
 ## How far the timber delivered so far lets the work go. Each load allows its
@@ -209,7 +214,7 @@ func work_allowed() -> int:
 ## Loads on the site that haven't been built into it yet.
 func timber_unused() -> int:
 	var used := ceili(float(work) * int(def()["timber"]) / maxi(1, int(def()["work"])))
-	return 0 if done else delivered - used
+	return 0 if done or dismantling else delivered - used
 
 
 func progress() -> float:
@@ -252,6 +257,7 @@ func to_dict() -> Dictionary:
 		"boggy": boggy,
 		"fewer": fewer,
 		"emptying": emptying,
+		"dismantling": dismantling,
 		"sweet": sweet,
 		"graves": graves,
 		"spent": spent,
@@ -286,6 +292,7 @@ func from_dict(data: Dictionary) -> void:
 	boggy = data["boggy"]
 	fewer = int(data["fewer"])
 	emptying = data["emptying"]
+	dismantling = data["dismantling"]
 	sweet = data["sweet"]
 	graves = int(data["graves"])
 	spent = data["spent"]

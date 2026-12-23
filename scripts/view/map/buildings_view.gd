@@ -226,7 +226,7 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 	if look != made.look:
 		made.look = look
 		made.body.mesh = field_at(building.rect(), stage) if building.is_field() else _body(building.kind, stage, _goods(building))
-	var loads := building.amount(B.Good.TIMBER) if building.kind == Defs.LANDING else building.timber_unused()
+	var loads := building.amount(B.Good.TIMBER) if building.kind == Defs.LANDING or building.dismantling and building.kind != Defs.LUMBER_CAMP else building.timber_unused()
 	var logs := mini(ceili(loads / LOADS_PER_LOG), 9)
 	if logs != made.logs:
 		made.logs = logs
@@ -238,6 +238,9 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		made.fire.visible = building.done and is_tended
 	if building.is_field() and building.done:
 		_show_corn(building, made)
+	elif building.dismantling:
+		for tile in made.corn:
+			tile.mesh = null
 
 
 func _show_corn(field: Building, made: Drawn) -> void:
@@ -259,7 +262,7 @@ func _goods(building: Building) -> int:
 		Defs.LANDING:
 			return clampi(ceili(building.food() / float(BARRELS_SHOWN)), 0, 24)
 		Defs.STOREHOUSE:  # A third full, two thirds, or full.
-			return mini(3, ceili(3.0 * building.slots_taken() / building.def()["slots"])) if building.done else 0
+			return mini(3, ceili(3.0 * building.slots_taken() / building.def()["slots"])) if building.done or building.dismantling else 0
 		Defs.LUMBER_CAMP:
 			return clampi(ceili(building.amount(B.Good.TIMBER) / LOADS_PER_LOG), 0, 18)
 		Defs.COOK_FIRE:

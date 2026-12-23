@@ -105,6 +105,11 @@ static func doing(sim: Colony, site: Building) -> String:
 
 
 static func _doing(sim: Colony, site: Building) -> String:
+	if site.dismantling:
+		var is_full := Hauling.MOVED.any(func(good: B.Good) -> bool: return site.amount(good) > 0)
+		if sim.workers_at(site.id).is_empty():
+			return "needs people to clear it" if is_full or site.work == 0 else "needs people to take it down"
+		return "carrying out what is inside" if is_full else ("being taken down" if site.work > 0 else "carrying off the lumber")
 	if Woodcutting.needs_trees(sim, site):
 		return "needs trees to cut"
 	if site.done and site.spent:
@@ -417,7 +422,7 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "fetching %s, %s" % [tools(settler.good, 1), place]
 	match settler.task:
 		Settler.Task.BUILD:
-			return "%s the %s" % ["digging" if site.is_field() else "building", place]
+			return "%s the %s" % ["taking down" if site.dismantling else "digging" if site.is_field() else "building", place]
 		Settler.Task.CHOP:
 			return "felling trees, %s" % place
 		Settler.Task.HAUL:
@@ -648,7 +653,7 @@ static func site_line(sim: Colony, site: Building) -> String:
 	if now == "":
 		return site.title()
 	var line := "%s: %s" % [site.title(), now]
-	if not site.done and site.work > 0:
+	if not site.done and site.work > 0 and not site.dismantling:
 		line += ", %d%% %s" % [int(site.progress() * 100.0), "dug" if site.is_field() else "built"]
 	return line
 

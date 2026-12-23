@@ -227,7 +227,6 @@ func test_a_storehouse_takes_its_place() -> void:
 	var unload := func() -> String:
 		return sim.apply_command({"type": "send_workers", "id": post.id, "workers": Crews.suggest_workers(sim, post)})
 	check(unload.call() != "", "they were sent with no storehouse to go to")
-	check(sim.apply_command({"type": "dismantle", "id": post.id}) != "", "it was taken down full")
 	var store := _beside(sim, post, Defs.STOREHOUSE)
 	sim.apply_command({"type": "dev_needs", "on": false})
 	post.stock.clear()

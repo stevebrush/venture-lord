@@ -155,7 +155,7 @@ func test_households_keep_what_they_have() -> void:
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check_eq(loaded.to_json(), sim.to_json(), "a saved game with a family")
 	check_eq(sim.apply_command({"type": "dismantle", "id": house.id}), "", "taking the house down")
-	check_eq(sim.total_on_ground(B.Good.CORN), B.LOFT, "barrels left where it stood")
+	check_eq(house.amount(B.Good.CORN), B.LOFT, "barrels to carry off")
 
 
 func test_households_bunks_near_rats() -> void:

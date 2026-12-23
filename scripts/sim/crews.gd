@@ -26,7 +26,7 @@ const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSK
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "fishing": 0, "hunting": 0, "on watch": 0,
+		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "fishing": 0, "hunting": 0, "on watch": 0,
 		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"waiting": 0, "refusing to work": 0,
 	}
@@ -35,7 +35,7 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 			continue
 		match settler.task:
 			Settler.Task.BUILD:
-				counts["digging" if building.is_field() else "building"] += 1
+				counts["taking it down" if building.dismantling else ("digging" if building.is_field() else "building")] += 1
 			Settler.Task.CHOP:
 				counts["felling trees"] += 1
 			Settler.Task.COOK:
@@ -60,6 +60,8 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 
 
 static func stage(sim: Colony, building: Building) -> Colony.Stage:
+	if building.dismantling:
+		return Colony.Stage.MOVE
 	if building.done:
 		match building.job():
 			Defs.Job.FELL:
@@ -113,6 +115,8 @@ static func has_own_work(sim: Colony, settler: Settler) -> bool:
 static func people_short(sim: Colony, building: Building) -> int:
 	if not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE:
 		return 0
+	if building.dismantling:  # However many there are can do it.
+		return 0 if not sim.workers_at(building.id).is_empty() else 1
 	var wanted := mini(workers_max(sim, building), building.workers_fewest())
 	if building.fewer > 0:
 		wanted = mini(wanted, building.fewer)
@@ -147,7 +151,7 @@ static func needs_people(sim: Colony, building: Building) -> bool:
 ## Within each, the right skill comes first, then those who would like it, then people skilled at something else, then
 ## anyone who can't stand this kind of work, and anyone starving.
 static func candidates(sim: Colony, building: Building) -> Array[int]:
-	var right: B.Skill = building.def()["skill"]
+	var right: B.Skill = building.def()["skill"] if not building.dismantling else B.Skill.CARPENTER
 	var order := []
 	var busy := own_work(sim)
 	var is_mens := building.work_kind() in MENS_WORK

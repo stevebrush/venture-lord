@@ -228,7 +228,7 @@ func _refresh() -> void:
 	var days := Construction.days_to_build(_sim, _building, _picked)
 	if count > 0 and count < fewest:
 		_summary.text += ", %d more needed" % (fewest - count)
-	elif days > 0 and not _building.done:
+	elif days > 0 and not _building.done and not _building.dismantling:
 		_summary.text += ", %s of building" % Widgets.about(days)
 	Widgets.tint(_summary, Widgets.WAX if count < fewest else Widgets.INK)
 

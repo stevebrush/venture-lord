@@ -47,7 +47,7 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.NOT_ENOUGH:
 			return "%s about %d more people than your cooks can feed. Build another %s." % ["There are" if reason["is_only"] else "That would leave", near(count), "cook fire, or a kitchen" if is_fire else "kitchen or cook fire"]
 		Why.NOT_NEEDED:
-			return "You can dismantle it. Its meals and provisions would be left in barrels for people to collect."
+			return "You can dismantle it. Its meals and provisions would be carried to your stores."
 		Why.ONLY_NEAR:
 			return "%s here %s too far from any other cooks." % [Widgets.people(count), "is" if count == 1 else "are"]
 		Why.FAR_TREES:

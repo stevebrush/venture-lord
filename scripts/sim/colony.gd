@@ -46,6 +46,7 @@ const Body := preload("res://scripts/sim/body.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 ## What a building needs next. A site moves between TIMBER and WORK as loads
@@ -239,6 +240,7 @@ func tick() -> void:
 		Warnings.new_day(self)
 		Food.throw_out_bad(self)
 		Rats.new_day(self)
+		Dismantling.new_day(self)
 		Discipline.new_day(self)
 	if weather.raining:
 		last_rain = day()
@@ -421,13 +423,13 @@ func apply_command(command: Dictionary) -> String:
 				command.get("facing", 0)
 			)
 		"cancel_building":
-			return Construction.cancel_building(self, command["id"])
+			return Dismantling.abandon(self, command["id"])
 		"empty_store":
 			return Hauling.empty_store(self, command["id"], command["on"])
 		"move_goods":
 			return Crews.move_goods(self, command["id"])
 		"dismantle":
-			return Construction.dismantle(self, command["id"])
+			return Dismantling.start(self, command["id"])
 		"send_workers":
 			return Crews.send_workers(self, command["id"], command["workers"])
 		"free_people":

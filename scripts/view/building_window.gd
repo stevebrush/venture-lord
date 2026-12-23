@@ -28,6 +28,8 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Claims := preload("res://scripts/sim/claims.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
@@ -226,10 +228,10 @@ func _show_building_state() -> void:
 		var wanting := not _is_plan() and Widgets.is_wanting(_sim, _building)
 		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
 	_show_verdict()
-	_progress.value = floorf(_building.progress() * 100.0)
-	_drawback.text = _drawback_text() if not _building.done else ""
+	_progress.value = floorf((1.0 - _building.progress() if _building.dismantling else _building.progress()) * 100.0)
+	_drawback.text = _drawback_text() if not _building.done and not _building.dismantling else ""
 	_drawback.visible = _drawback.text != ""
-	_rows.show_rows(_plan_rows() if _is_plan() else (_finished_rows() if _building.done else _site_rows()))
+	_rows.show_rows(_plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else (_finished_rows() if _building.done else _site_rows()))
 	_planning.visible = _is_plan()
 	_problem.visible = _is_plan() and problem != ""
 	_problem.text = problem
@@ -237,9 +239,9 @@ func _show_building_state() -> void:
 	_inventory.visible = _building.is_food_store() and not _is_plan()
 	if _inventory.visible:
 		_inventory.show_stock(_building)
-	_stop.visible = not _building.done and not _is_plan()
+	_stop.visible = not _building.done and not _is_plan() and not _building.dismantling
 	_free.visible = not _sim.workers_at(_building.id).is_empty()
-	var why_not := Construction.dismantle_problem(_sim, _building)
+	var why_not := Dismantling.problem(_building)
 	_dismantle.visible = _building.done and _building.kind != Defs.LANDING
 	_dismantle.disabled = why_not != ""
 	_dismantle.tooltip_text = why_not
@@ -284,6 +286,21 @@ func _plan_rows() -> Array[Dictionary]:
 		rows.append_array(_game_rows())
 	elif _building.kind == Defs.FISHING_STAGE:
 		rows.append({"heading": "Fish", "text": Widgets.sentence(Widgets.spot_state(_sim, Fishing.fish_left(_sim, _building)))})
+	return rows
+
+
+## While it is taken down: who is at it, and what they still have to carry off.
+func _clearing_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = [_workers_row()]
+	var claims := Claims.of(_sim)
+	var things := _building.slots_taken()
+	if things > 0:
+		var to := Dismantling.place_for(_sim, _building, B.Good.FOOD, claims)
+		rows.append({"heading": "Inside", "text": "%d barrels and tools to carry to the %s" % [things, to.title().to_lower()]})
+	var lumber := _building.amount(B.Good.TIMBER)
+	if lumber > 0:
+		var to := Dismantling.place_for(_sim, _building, B.Good.TIMBER, claims)
+		rows.append({"heading": "Lumber", "text": "%d to carry to the %s" % [lumber, to.title().to_lower()]})
 	return rows
 
 
@@ -510,11 +527,18 @@ func _field_rows() -> Array[Dictionary]:
 ## What taking it down would give and cost.
 func _dismantling_text() -> String:
 	var lines: Array[String] = []
-	var lumber := Construction.lumber_back(_building)
+	var lumber := Dismantling.lumber_back(_building)
 	if lumber > 0:
-		lines.append("Taking it down gives back %d of its %d lumber." % [lumber, _building.def()["timber"]])
+		lines.append("The people here, and some who are idle, would take it down and carry off %d of the %d lumber it is built of." % [lumber, _building.def()["timber"]])
 	else:
-		lines.append("Taking it down gives nothing back.")
+		lines.append("The people here, and some who are idle, would take it down.")
+	var claims := Claims.of(_sim)
+	if _building.kind == Defs.LUMBER_CAMP and _building.amount(B.Good.TIMBER) > 0:
+		lines.append("All %d loads kept here would go to the %s. None are lost." % [
+			_building.amount(B.Good.TIMBER), Dismantling.place_for(_sim, _building, B.Good.TIMBER, claims).title().to_lower()
+		])
+	if _building.kind in [Defs.STOREHOUSE, Defs.OUTPOST] and _building.slots_taken() > 0:
+		lines.append("Everything in it would be carried to the %s first." % Dismantling.place_for(_sim, _building, B.Good.FOOD, claims).title().to_lower())
 	if _building.is_field():
 		if _building.crop.state != Crop.State.NONE:
 			lines = ["The corn here would be lost, and its seed with it."]
@@ -524,7 +548,7 @@ func _dismantling_text() -> String:
 	if living > 0:
 		lines.append("%s would have to sleep outside, unless there are beds elsewhere." % Widgets.people(living))
 	if _building.kind == Defs.HOUSE and _building.food() > 0:
-		lines.append("The %s in its loft would be left on the ground." % Widgets.barrels(_building.food()))
+		lines.append("The %s in its loft would be carried to your stores." % Widgets.barrels(_building.food()))
 	if _building.kind == Defs.STOREHOUSE and _sim.buildings.filter(func(each: Building) -> bool:
 		return each.done and each.kind == Defs.STOREHOUSE
 	).size() == 1:

@@ -1,6 +1,6 @@
 extends RefCounted
-## Putting buildings up and taking them down: where they can go, what they cost, and
-## the work of building them.
+## Putting buildings up: where they can go, what they cost, and the work of building them.
+## See dismantling.gd for taking them down.
 ##
 ## A building is paid for when it is started: the lumber it costs is set aside, and
 ## nobody else can use it. What can be built grows with what the colony has done.
@@ -11,6 +11,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
@@ -250,80 +251,6 @@ static func place_building(
 	return Crews.send_workers(sim, building.id, workers)
 
 
-static func cancel_building(sim: Colony, id: int) -> String:
-	var building := sim.building_by_id(id)
-	if building == null or building.done:
-		return "Only unfinished buildings can be cancelled."
-	sim.buildings.erase(building)
-	for cell: Vector2i in sim.map.marked.keys():
-		if sim.map.marked[cell] == id:
-			sim.map.marked.erase(cell)
-	if building.delivered > 0:
-		Hauling.add_pile(sim, building.cell, B.Good.TIMBER, building.delivered)
-	sim.revision += 1
-	for settler in sim.settlers:
-		if settler.to_id == id and settler.is_busy():
-			Tasks.give_up(sim, settler)
-	Crews.release(sim, building)
-	if building.kind == Defs.OUTPOST:
-		Outposts.bring_back(sim, building)
-	return ""
-
-
-## Why a building can't be taken down now, or "" if it can.
-static func dismantle_problem(sim: Colony, building: Building) -> String:
-	if building.kind == Defs.LANDING:
-		return "The ships need somewhere to land."
-	if building.kind == Defs.GRAVEYARD:
-		return "The dead lie there."
-	if not building.done:
-		return "It isn't finished. Abandon it instead."
-	if building.kind in [Defs.STOREHOUSE, Defs.OUTPOST] and building.slots_taken() > 0:
-		return "Move everything out first."
-	return ""
-
-
-## Lumber that comes of taking a building down.
-static func lumber_back(building: Building) -> int:
-	return int(building.def()["timber"]) * B.DISMANTLE_RETURNS / 100
-
-
-## Takes down a building there and then. What it gives back, and any goods in it, are left
-## where it stood. Meals that are ready go back into barrels.
-static func dismantle(sim: Colony, id: int) -> String:
-	var building := sim.building_by_id(id)
-	if building == null:
-		return "There's nothing there."
-	var problem := dismantle_problem(sim, building)
-	if problem != "":
-		return problem
-	sim.buildings.erase(building)
-	if not building.is_open():
-		sim.map.unblock(building.rect())
-	sim.banks.clear()  # There may be a shorter way to the water now.
-	for cell: Vector2i in sim.map.marked.keys():
-		if sim.map.marked[cell] == id:
-			sim.map.marked.erase(cell)
-	var left := building.stock.duplicate()
-	left[B.Good.TIMBER] = left.get(B.Good.TIMBER, 0) + lumber_back(building)
-	var meals_in := Kitchens.good_back(building)
-	left[meals_in] = left.get(meals_in, 0) + Kitchens.barrels_back(sim, building)
-	var spots := WorldMap.cells_in(building.rect())
-	var next := 0
-	for good: int in left:
-		if left[good] > 0 and good != B.Good.WATER:
-			Hauling.add_pile(sim, spots[next % spots.size()], good, left[good])
-			next += 1
-	for settler in sim.settlers:
-		if settler.is_busy() and id in [settler.to_id, settler.from_id]:
-			Tasks.give_up(sim, settler)
-		if settler.home == id:
-			settler.home = 0
-	Crews.release(sim, building)
-	sim.revision += 1
-	return ""
-
-
 ## Timber for a building site, out of what was set aside for it.
 static func find_timber_for(sim: Colony, settler: Settler, claims: Claims, site: Building) -> bool:
 	var expected: int = claims.inbound.get(Vector2i(site.id, B.Good.TIMBER), 0)
@@ -333,6 +260,9 @@ static func find_timber_for(sim: Colony, settler: Settler, claims: Claims, site:
 
 static func build(sim: Colony, settler: Settler) -> void:
 	var site := sim.building_by_id(settler.to_id)
+	if site.dismantling:
+		Dismantling.tear_down(sim, settler, site)
+		return
 	if site.work >= site.work_allowed():
 		settler.clear_task()
 		return

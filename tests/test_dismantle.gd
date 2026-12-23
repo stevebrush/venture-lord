@@ -4,6 +4,7 @@ extends "res://tests/test_colony.gd"
 
 const Claims := preload("res://scripts/sim/claims.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 
 
@@ -19,6 +20,13 @@ func _finished(sim: Colony, kind: String, near: Vector2i) -> Building:
 
 func _take_down(sim: Colony, building: Building) -> String:
 	return sim.apply_command({"type": "dismantle", "id": building.id})
+
+
+## Takes it down, and waits until it is gone.
+func _clear_away(sim: Colony, building: Building, days := 12) -> void:
+	check_eq(_take_down(sim, building), "", "taking down the %s" % building.title())
+	_run_until(sim, func() -> bool: return sim.building_by_id(building.id) == null, days)
+	check(sim.building_by_id(building.id) == null, "the %s is still there: %s, %d%%, %s" % [building.title(), Crews.work_under_way(sim, building), building.progress() * 100, building.stock])
 
 
 func _everywhere(sim: Colony, good: int) -> int:
@@ -45,13 +53,12 @@ func test_dismantle_each_kind() -> void:
 		if building.takes_workers():
 			_staff(sim, building, 2)
 			_run(sim, 1)
-		if kind == Defs.OUTPOST:
-			check_eq(_take_down(sim, building), "Move everything out first.", "taking down a full outpost")
-			building.stock.clear()
 		var before := _everywhere(sim, B.Good.TIMBER)
-		check_eq(_take_down(sim, building), "", "taking down a %s" % kind)
-		check(sim.building_by_id(building.id) == null, "the %s is still there" % kind)
-		check_eq(_everywhere(sim, B.Good.TIMBER) - before, int(Defs.DEFS[kind]["timber"]) / 2, "lumber from a %s" % kind)
+		_clear_away(sim, building)
+		var burned := 0 if kind not in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.SMOKEHOUSE] else 6
+		check(absi(_everywhere(sim, B.Good.TIMBER) - before - Dismantling.lumber_back(building)) <= burned, "lumber from a %s" % kind)
+		_run(sim, 1)
+		check(sim.piles.is_empty(), "a %s left things lying about: %s" % [kind, sim.piles])
 		check_eq(sim.idle_count(), 100, "idle once the %s is gone" % kind)
 		check(sim.map.is_walkable(cell), "nobody can walk where the %s was" % kind)
 		check(sim.map.reachable(sim.map.landing - Vector2i(1, 0), cell), "no way to where the %s was" % kind)
@@ -72,9 +79,8 @@ func test_dismantle_what_cant_be() -> void:
 	check(_take_down(sim, site).contains("Abandon"), "an unfinished bunkhouse was taken down")
 	var store := _finished(sim, Defs.STOREHOUSE, sim.map.landing - Vector2i(8, 8))
 	store.add(B.Good.SEED, 1)
-	check(_take_down(sim, store).contains("Move everything out"), "a storehouse was taken down with seed in it")
-	store.add(B.Good.SEED, -1)
-	check_eq(_take_down(sim, store), "", "taking down an empty one")
+	check_eq(_take_down(sim, store), "", "taking it down with seed in it")
+	check(_take_down(sim, store).contains("already"), "it can be taken down twice")
 
 
 func test_dismantle_homes_and_fields() -> void:
@@ -82,9 +88,8 @@ func test_dismantle_homes_and_fields() -> void:
 	var bunkhouse := _finished(sim, Defs.BUNKHOUSE, sim.map.landing - Vector2i(8, 0))
 	_run(sim, 1)
 	check_eq(Housing.housed(sim), int(Defs.DEFS[Defs.BUNKHOUSE]["homes"]), "housed")
-	_take_down(sim, bunkhouse)
+	_clear_away(sim, bunkhouse)
 	check_eq(Housing.housed(sim), 0, "housed with no bunkhouse")
-	_run(sim, 1)
 
 	# Seed waiting in a field can be planted somewhere else.
 	sim.apply_command({"type": "dev_unlock", "on": true})
@@ -94,7 +99,7 @@ func test_dismantle_homes_and_fields() -> void:
 	_lend_seed(sim, -10)
 	field.add(B.Good.SEED, 1)
 	check_eq(Farming.seed_to_spare(sim), 0, "seed to spare while it is in the field")
-	_take_down(sim, field)
+	_clear_away(sim, field, 3)
 	check_eq(Farming.seed_to_spare(sim), 1, "seed to spare once the field is given up")
 	var next := _finished(sim, Defs.FIELD, sim.map.landing - Vector2i(14, 8))
 	_staff(sim, next, 5)
@@ -118,7 +123,6 @@ func test_dismantle_emptying_a_storehouse() -> void:
 		check_eq(sim.apply_command({"type": "empty_store", "id": store.id, "on": true}), "", "emptying it, %s" % told)
 		check(Crews.needs_people(sim, store), "it doesn't ask for anyone to empty it")
 		check_eq(_staff(sim, store, 6), "", "sending six")
-		check(_take_down(sim, store) != "", "it was taken down too soon")
 		_run_until(sim, func() -> bool: return sim.workers_at(store.id).is_empty(), 60)
 		check_eq(store.slots_taken(), 0, "barrels left inside, %s" % told)
 		check_eq(other.food() - had + sim.barrels_spoiled, 40, "food moved, %s" % told)
@@ -198,7 +202,54 @@ func test_dismantle_at_random() -> void:
 		_run(sim, 5)
 		_run(loaded, 5)
 		check(loaded.to_json() == sim.to_json(), "map %d: drifts after loading" % seed_value)
-	for kind in Defs.CAN_BUILD:  # An outpost has to be emptied first, which takes a while.
-		check(gone.has(kind) or kind in [Defs.GRAVEYARD, Defs.OUTPOST], "no %s was taken down: %s" % [kind, gone])
+	for kind in Defs.CAN_BUILD:
+		check(gone.has(kind) or kind == Defs.GRAVEYARD, "no %s was taken down: %s" % [kind, gone])
 	check(interrupted > 100, "only %d people were in the middle of something" % interrupted)
 	print("taken down ", gone, ", interrupting ", interrupted)
+
+
+## It is cleared out first, and comes down a step at a time, with the lumber carried off.
+func test_dismantle_takes_people_and_time() -> void:
+	var sim := _colony()
+	var camp := _finished(sim, Defs.LUMBER_CAMP, sim.map.landing - Vector2i(18, 0))
+	var store := _finished(sim, Defs.STOREHOUSE, sim.map.landing - Vector2i(12, 0))
+	store.add(B.Good.FOOD, 30)
+	store.add(B.Good.AXE, 5)
+	var food := sim.total_food()
+	var beach := sim.buildings[0].food()
+	check_eq(_take_down(sim, store), "", "taking down a full storehouse")
+	check(not sim.workers_at(store.id).is_empty() and store.dismantling, "nobody was sent to do it")
+	check_eq(sim.total_food(), food, "food counted while it is cleared")
+	_run_until(sim, func() -> bool: return store.slots_taken() == 0, 5)
+	check_eq(store.progress(), 1.0, "it came down with things in it")
+	_run_until(sim, func() -> bool: return store.progress() < 0.6, 10)
+	check(store.progress() > 0.1 and store.progress() < 0.6, "it went all at once")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.to_json() == sim.to_json(), "it isn't saved half down")
+	_run_until(sim, func() -> bool: return sim.building_by_id(store.id) == null, 10)
+	_run(sim, 1)
+	check_eq(sim.buildings[0].food() - beach, 30, "barrels taken to the landing place")
+	check_eq(camp.amount(B.Good.TIMBER) + sim.buildings[0].amount(B.Good.TIMBER), Dismantling.lumber_back(store), "lumber carried off")
+	check_eq(sim.idle_count(), 100, "idle once it is gone")
+	# The wood at a lumber camp goes to the next place that keeps it.
+	camp.add(B.Good.TIMBER, 40)
+	var lumber := sim.total_stored(B.Good.TIMBER)
+	_clear_away(sim, camp)
+	_run(sim, 1)
+	check_eq(sim.buildings[0].amount(B.Good.TIMBER), lumber + Dismantling.lumber_back(camp), "wood from the camp")
+
+
+## It waits for people if there are none, and asks for some.
+func test_dismantle_with_nobody_idle() -> void:
+	var sim := _colony()
+	var hut := _finished(sim, Defs.BUNKHOUSE, sim.map.landing - Vector2i(12, 0))
+	var store := _place(sim, sim.map.landing - Vector2i(6, 8))
+	for settler in sim.settlers:
+		settler.site = store.id
+	check_eq(_take_down(sim, hut), "", "taking it down with everyone busy")
+	check(sim.workers_at(hut.id).is_empty() and Crews.needs_people(sim, hut), "it doesn't ask for people")
+	Crews.free_people(sim, sim.workers_at(store.id))
+	check_eq(_staff(sim, hut, 3), "", "sending three")
+	_run_until(sim, func() -> bool: return sim.building_by_id(hut.id) == null, 30)
+	check(sim.building_by_id(hut.id) == null, "three people never got it down: %d%%, %s" % [hut.progress() * 100, hut.stock])
