@@ -147,6 +147,7 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "told" by the neighbors of places, with how many "fields" and "springs"
 ##   "food_bad", once a few barrels are, with where it is "at"
 ##   "outpost", finished, with its "name" and how many "fish" spots were seen from it
+##   "first_hunters", a hunter's camp finished when there was no other
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "food" and "seed"
 ##   "unlocked", more to build, and "by" what (Defs.Unlock)

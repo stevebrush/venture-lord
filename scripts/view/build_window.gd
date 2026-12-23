@@ -156,15 +156,28 @@ func open(at := "") -> void:
 
 
 func _turn_to(wanted: Tab) -> void:
-	for kind in Defs.CAN_BUILD:  # The first there.
+	for kind in _in_order():  # The first there.
 		if TAB_OF[kind] == wanted and _is_offered(kind):
 			choose(kind)
 			return
 
 
-## Fields stay a surprise until there is something to plant in them.
+## What isn't shown at all yet. Fields stay a surprise until there is something to plant in
+## them, and a kitchen and a smokehouse until there is a well or a hunter's camp.
+const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.WELL, Defs.Unlock.HUNTERS]
+
+
 func _is_offered(kind: String) -> bool:
-	return Construction.waits_for(_sim, kind) not in [Defs.Unlock.LATER, Defs.Unlock.SEED]
+	return Construction.waits_for(_sim, kind) not in HIDDEN
+
+
+## Every kind of building, with those that can be built now before the rest.
+func _in_order() -> Array[String]:
+	var ready: Array[String] = []
+	var locked: Array[String] = []
+	for kind in Defs.CAN_BUILD:
+		(ready if Construction.waits_for(_sim, kind) == Defs.Unlock.NONE else locked).append(kind)
+	return ready + locked
 
 
 func refresh(sim: Colony) -> void:
@@ -173,6 +186,11 @@ func refresh(sim: Colony) -> void:
 		return
 	for each in tabs:
 		tabs[each].set_pressed_no_signal(each == tab)
+	var order := _in_order()
+	for i in order.size():
+		var button: Button = tiles[order[i]]["button"]
+		if button.get_index() != i:
+			button.get_parent().move_child(button, i)
 	for kind in tiles:
 		var tile := tiles[kind]
 		var is_locked := Construction.waits_for(sim, kind) != Defs.Unlock.NONE

@@ -303,6 +303,8 @@ static func finish(sim: Colony, site: Building) -> void:
 		Outposts.look_round(sim, site)
 	if site.kind == Defs.WELL:
 		sim.tell({"kind": "well", "sweet": site.sweet, "is_first": Water.wells(sim).size() == 1})
+	if site.kind == Defs.HUNTING_CAMP and sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done).size() == 1:
+		sim.tell({"kind": "first_hunters"})
 	Hauling.move_piles_off(sim, site)
 
 	if sim.neighbors.path.any(func(step: Vector2i) -> bool: return not sim.map.is_walkable(step)):
