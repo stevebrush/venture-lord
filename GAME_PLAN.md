@@ -149,8 +149,9 @@ Steps can be played as they land. The balance runner, `tools/balance.gd`, needs 
 - **Late summer kills, and winter doesn't.** It is sickness from bad water, as in 1607. Cold only lowers spirits.
 - **Roofs hardly matter for staying alive,** and at Jamestown neither does corn. Even without it, more than 500 barrels are left the next summer.
 - **Survival is tighter:** a prepared colony gets down to 142 barrels on average, and 6 at worst.
-- **Tried, and not in the game:** cold that taints anyone without a roof, as bad water does (24 a day in January). At Jamestown 34 died from December to July without bunkhouses, where it was 7, and 2 with them. On Survival land it was 21 against 10, and prepared colonies came out much the same. At 30 a day it was 61, which is too many.
-- **Halving the ships' food** starved nobody at Jamestown, but on Survival land a governor with no kitchen or smokehouse lost 29 to hunger, not 14. A sturgeon run of 200% and not 300% made little difference on top of it.
+- **Cold (built because of this).** From October to March it taints anyone without a roof, as bad water does: 24 a day in January. In the trials 34 died at Jamestown from December to July without bunkhouses, where it had been 7, and 2 with them. On Survival land it was 21 against 10, and prepared colonies came out much the same. At 30 a day it was 61, which is too many. An adviser warns of it in September, while there is time to build.
+- **Half the ships' food at Jamestown (built because of this).** Nobody starved there for it. On Survival land it isn't halved: a governor with no kitchen or smokehouse lost 29 to hunger, not 14. A sturgeon run of 200% and not 300% made little difference on top of it.
+- **Still to do:** a prepared colony at Jamestown should still have several hundred barrels too many. See "What ate the food" below.
 - *Not to be trusted too far:* maps differ by ten deaths or more, the tool's governor leaves 35 to 50 people idle, and nothing was played past the second July.
 
 ## What the 3D test showed
@@ -196,6 +197,16 @@ The player should be able to read what really happened, in a page of the desk or
 - *Smoking.* Smith: "Powhatan their great King, and some others that are provident, rost their fish and flesh upon hurdles as before is expressed, and keepe it till scarce times" (*The Generall Historie*, on [Project Gutenberg](https://www.gutenberg.org/ebooks/56347)). The households of leaders smoked meat to have some for guests in the lean months, and the English called it "barbecuting" ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/cooking-in-early-virginia-indian-society/)). These are about the Powhatan peoples; nothing we have found says so of the Paspahegh by name. The Powhatan prepared and stored meat for the end of winter, and smoked oysters were traded up the James ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/diet-in-early-virginia-indian-society/)). We know of no smokehouse in the fort: that is the design's.
 
 What this file says elsewhere of the kitchen, the chapel, the wells, the neighbors and the island belongs there too, with its sources.
+
+**What ate the food** (none of this is in the game yet)
+
+The real colony never built up a store like the game's. It lived from ship to ship, and on what the Powhatan gave, sold or had taken from them ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/jamestown-settlement-early/)).
+
+- *Drought.* 1606 to 1612 was the driest seven years in 770, by the rings of bald cypresses, and worst in the Tidewater ([Stahle and others](https://cypress.uark.edu/?p=665)). The neighbors were short of corn too. In the game each summer's rain is chance, about one day in six, and dry spells cut the harvest to 40% at worst. Jamestown is no drier than anywhere else. Idea: make it so, for its corn and the neighbors'.
+- *Rats.* They came with the ships. In 1609 Smith found the casked corn "halfe rotten", and the rest eaten by thousands of them ([Historic Jamestowne](https://historicjamestowne.org/collections/artifacts/rat-bones/)). Idea: they come ashore with the first supply and take more the more is stored in one place, so that a surplus costs something, and a second storehouse, or eating the corn in time, is worth it.
+- *Fire.* On 7 January 1608, days after the first supply landed, the fort burned with its storehouse and most of its provisions ([timeline](https://historicjamestowne.org/history/jamestown-timeline/)). Idea: rarely, and never without a warning. It would be harsh as pure chance.
+- *Bad grain.* Smith wrote that the first wheat and barley had lain 26 weeks in the hold, and had as many worms as grains. A man got half a pint of each a day.
+- *Poor fishermen.* The settlers showed little will or skill to hunt, fish or farm ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/starving-time-the/)). Fishing brings the game's colony about 500 barrels before its first winter, more than anything else does.
 
 **Only the game's:** the Paspahegh teaching the English to smoke fish; the sturgeon run is a peak of about six weeks, not the whole summer; fish leave altogether in winter; the days the geese come and go are chosen, as our sources say only "winter"; deer have no season, though winter was the time for them.
 

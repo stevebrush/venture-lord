@@ -54,7 +54,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 44
+const SAVE_VERSION := 45
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -172,6 +172,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	landing.add(B.Good.HOOKS, place.hooks)
 	landing.add(B.Good.MUSKET, place.muskets)
 	copper = place.copper
+	ship.food_sent = place.ship_food
 	map.block(landing.rect())
 
 	var spots := Tasks.cells_around(self, landing.rect(), 45)

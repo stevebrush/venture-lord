@@ -192,7 +192,7 @@ const WARN_SICK := 6  ## People.
 const WARN_ROT := 5  ## Barrels gone bad.
 const WARN_NO_FIRE := 6  ## Days after landing.
 const WARN_MORALE := 40  ## On average.
-const WARN_WINTER := 10  ## The month from which they talk of roofs.
+const WARN_WINTER := 9  ## The month from which they talk of roofs.
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.
@@ -358,6 +358,9 @@ const HOLLOWS_APART := 14
 ## of poor water, 200 of foul and 300 of unbearable. It wears off slowly. Above
 ## SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
 const MARSH_AIR := 35  ## Added each day for anyone living on marsh.
+## The same for the cold, for anyone with no home, by month from January. A winter of it
+## brings about one in five of them to their graves.
+const COLD: Array[int] = [24, 22, 10, 0, 0, 0, 0, 0, 0, 4, 14, 22]
 const TAINT_LASTS := 98  ## Percent left after a day.
 const SICKENS_AT := 800
 const SICK_ODDS := 2

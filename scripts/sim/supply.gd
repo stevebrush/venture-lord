@@ -70,10 +70,11 @@ static func _unload(sim: Colony) -> void:
 	var cargo: Dictionary = B.FIRST_CARGO
 	if not sim.ship.landings.is_empty():
 		cargo = cargo_for(int(sim.ship.landings.back()["met"].size()) + Standing.cargo_change(sim))
+	var food: int = cargo["food"] * sim.ship.food_sent / 100
 	Standing.judge(sim)
 	if met.has(Orders.Order.FREIGHT):
 		_take_freight(sim)
-	sim.buildings[0].add(B.Good.FOOD, cargo["food"])
+	sim.buildings[0].add(B.Good.FOOD, food)
 	sim.buildings[0].add(B.Good.AXE, cargo["axes"])
 	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])
 	sim.buildings[0].add(B.Good.MUSKET, cargo["muskets"])
@@ -81,7 +82,7 @@ static func _unload(sim: Colony) -> void:
 	Newcomers.bring_settlers(sim, cargo["people"])
 	Boats.replace(sim)
 	sim.ship.landings.append({
-		"day": sim.day(), "met": met, "missed": missed, "food": cargo["food"], "axes": cargo["axes"],
+		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": cargo["axes"],
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
 		"copper": cargo["copper"], "people": cargo["people"],
 	})

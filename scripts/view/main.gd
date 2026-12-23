@@ -19,6 +19,7 @@ const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const MapView := preload("res://scripts/view/map/map_view.gd")
@@ -854,8 +855,9 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 
 func _describe_camp() -> String:
 	var idle := sim.idle_count()
-	return "Tents: %s with no roof, and %s idle in the colony" % [
-		Widgets.people(sim.settlers.size() - Housing.housed(sim)), Widgets.people(idle) if idle > 0 else "nobody"
+	return "Tents: %s with no roof%s, and %s idle in the colony" % [
+		Widgets.people(sim.settlers.size() - Housing.housed(sim)),
+		", out in the cold" if Health.cold(sim) > 0 else "", Widgets.people(idle) if idle > 0 else "nobody"
 	]
 
 

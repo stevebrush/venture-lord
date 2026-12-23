@@ -13,6 +13,7 @@ var at := At.SEA
 var due := 0  ## The day it comes into sight.
 var lean := 0  ## How far off the middle of what is expected that is, in hundredths.
 var ticks_left := 0  ## Of coming in, lying at the landing place, or going.
+var food_sent := 100  ## Percent of the usual food that they bring here.
 ## What each one found and brought, the first one first: "day", "met" and "missed"
 ## (Orders.Order), "food", "axes", "copper" and "people".
 var landings: Array[Dictionary] = []
@@ -57,7 +58,7 @@ func how_near() -> float:
 
 func to_dict() -> Dictionary:
 	return {
-		"at": at, "due": due, "lean": lean, "ticks_left": ticks_left,
+		"at": at, "due": due, "lean": lean, "ticks_left": ticks_left, "food_sent": food_sent,
 		"landings": landings.duplicate(true),
 	}
 
@@ -65,6 +66,7 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	at = int(data["at"]) as At
 	due = int(data["due"])
+	food_sent = int(data["food_sent"])
 	lean = int(data["lean"])
 	ticks_left = int(data["ticks_left"])
 	landings.clear()

@@ -41,6 +41,8 @@ var chaplain := ""  ## His name, if it is known.
 ## Days that the ship which brought them lies at the landing place before it sails for
 ## home, or 0 if it has gone already. Newport's left Jamestown on 22 June 1607.
 var ship_stays := 0
+## Percent of the usual food that ships from England bring.
+var ship_food := 100
 const NEWPORT_SAILED := 52  ## 22 June, from 1 May.
 ## What the colony starts with.
 var settlers := B.START_SETTLERS
@@ -116,4 +118,5 @@ static func jamestown() -> RefCounted:
 	place.land = JamestownLand
 	place.chaplain = "Robert Hunt"  ## Vicar of Reculver, in Kent, who died at Jamestown in 1608.
 	place.ship_stays = NEWPORT_SAILED
+	place.ship_food = 50  ## The ships brought more mouths than food, and there are fish enough.
 	return place

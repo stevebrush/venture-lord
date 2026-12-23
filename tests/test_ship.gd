@@ -97,6 +97,22 @@ func _kinds(sim: Colony) -> Array:
 	return sim.news.map(func(item: Dictionary) -> String: return item["kind"])
 
 
+## The ships that came to Jamestown brought more mouths than food.
+func test_ship_food_for_jamestown() -> void:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	for each: Colony in [sim, loaded]:
+		each.apply_command({"type": "dev_needs", "on": false})
+		_run(each, 54)  # Until the one that brought them has sailed.
+		var food := each.buildings[0].food()
+		var landing := _land(each)
+		check_eq(landing["food"], B.FIRST_CARGO["food"] / 2, "food from the first ship")
+		check_eq(landing["people"], B.FIRST_CARGO["people"], "people from it")
+		check(each.buildings[0].food() - food <= landing["food"], "more was landed than it says")
+
+
 func test_ship_orders_decide_the_next_cargo() -> void:
 	var sim := _colony()
 	check_eq(Orders.current(sim), Orders.LISTS[0], "the first orders")

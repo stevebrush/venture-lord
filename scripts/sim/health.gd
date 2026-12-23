@@ -2,6 +2,7 @@ extends RefCounted
 ## Sickness and death.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -26,14 +27,16 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 	mourn(sim, settler)
 
 
-## One day of getting sick, or over it. Bad water does it, after a while, and so does
-## sleeping beside someone who has it. Being hungry, low in spirits or without a home
+## One day of getting sick, or over it. Bad water does it, after a while, and so do winter
+## nights without a roof and sleeping beside someone who has it. Being hungry, low in spirits or without a home
 ## makes it likelier and deadlier, and good spirits keep it off.
 static func update_health(sim: Colony, settler: Settler) -> void:
 	settler.tainted = settler.tainted * B.TAINT_LASTS / 100
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home():
 		settler.tainted += B.MARSH_AIR
+	if home == null and settler.site >= 0:
+		settler.tainted += cold(sim)
 	if settler.site >= 0 and not Burial.tends_graves(sim, settler):
 		settler.tainted += B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH))
 	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
@@ -69,6 +72,11 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	odds = odds * in_spirits(settler) / 100
 	if sim.rng.randi_range(1, 100000) <= odds:
 		fall_sick(sim, settler)
+
+
+## What a night out in the open does to someone at this time of year.
+static func cold(sim: Colony) -> int:
+	return B.COLD[int(Calendar.date(sim.day())["month"]) - 1]
 
 
 ## How likely someone is to fall sick, as a percentage of the usual, for how they feel.

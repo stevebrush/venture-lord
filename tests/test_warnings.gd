@@ -6,6 +6,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -65,8 +66,9 @@ func test_warnings_only_if_nothing_is_done() -> void:
 	sim.thieves_caught = 1
 	check(not Warnings.is_so(sim, Warnings.Kind.THEFT), "a warning of a thief who was caught")
 	check(not Warnings.is_so(sim, Warnings.Kind.WINTER), "a warning of winter in June")
-	sim.tick_count = 155 * B.TICKS_PER_DAY  # October.
-	check(Warnings.is_so(sim, Warnings.Kind.WINTER), "nothing about winter in October")
+	sim.tick_count = 130 * B.TICKS_PER_DAY  # September, weeks before it is cold.
+	check(Warnings.is_so(sim, Warnings.Kind.WINTER), "nothing about winter in September")
+	check_eq(Health.cold(sim), 0, "how cold it is when they say so")
 	for i in 3:
 		_add(sim, Defs.BUNKHOUSE)
 	check(not Warnings.is_so(sim, Warnings.Kind.WINTER), "a warning of winter with roofs over ninety")

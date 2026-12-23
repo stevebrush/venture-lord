@@ -79,7 +79,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if Housing.housed(sim) < sim.settlers.size() and _count(sim, Defs.STOREHOUSE) > 0:
 		var month: int = Calendar.date(sim.day())["month"]
 		if month >= WINTER_NEARS or month <= 3:
-			said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign, sir. It breaks men. They need walls before anything else you've a mind to build."])
+			said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign, sir. It sickens men, and then it buries them. They need walls before anything else you've a mind to build."])
 		else:
 			said.append([Widgets.SOLDIER, "Sleeping out is no hardship in summer. It won't be summer for ever."])
 	if sim.thefts > sim.thieves_caught and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
@@ -139,7 +139,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.GLOOM:
 			return _says("The men are losing heart", Widgets.SOLDIER, "I don't like the quiet, sir. Men this low steal, and refuse their work, and in the end they walk off into the trees. Look at what they complain of, under People. Every one of those things can be put right.")
 		Warnings.Kind.WINTER:
-			return _says("Winter is coming", Widgets.SOLDIER, "There'll be frost within the month, sir, and too many of us sleeping on the ground. I've seen what that does. Build bunkhouses now, while men can still work outdoors.")
+			return _says("Winter is coming", Widgets.SOLDIER, "The frosts come in November, sir, and too many of us sleep on the ground. The cold will sicken them, and kill one in five before spring. Build bunkhouses now: roofs for a hundred take weeks.")
 	return _says("London will not be pleased", Widgets.SOLDIER, "If a ship came in today, sir, I'd not care to carry that letter to you. They can send for you, and put another man at this desk. Look at their orders again, and at what they'd weigh, under Standing.")
 
 

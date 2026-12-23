@@ -2,6 +2,7 @@ extends "res://tests/test_colony.gd"
 ## Tents for those without a roof, builders in line, and moving goods with everyone.
 
 const Camp := preload("res://scripts/sim/camp.gd")
+const Health := preload("res://scripts/sim/health.gd")
 
 
 ## Only its own tests: the rest are run with the script this extends.
@@ -53,6 +54,32 @@ func test_builders_line_the_border() -> void:
 	for cell: Vector2i in by_cell:
 		check(border.has(cell), "someone builds from %s, away from the wall" % cell)
 		check(by_cell[cell] <= ceili(40.0 / border.size()), "%d are crowded into one cell" % by_cell[cell])
+
+
+## Winter nights sicken whoever has no roof, and nobody else. Summer ones do no harm.
+func test_sleeping_out_in_the_cold() -> void:
+	var sim := _colony()
+	var out := sim.settlers[0]
+	var housed := sim.settlers[1]
+	var away := sim.settlers[2]
+	var house := _place(sim, sim.map.landing + sim.map.inland() * 12, Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": house.id})
+	for when: Array in [["July", 75, 0], ["January", 260, B.COLD[0]]]:
+		sim.tick_count = when[1] * B.TICKS_PER_DAY
+		for settler in [out, housed, away]:
+			settler.tainted = 0
+			settler.home = 0
+		housed.home = house.id
+		away.site = -1  # Exploring: their food and care are paid for.
+		for settler in [out, housed, away]:
+			Health.update_health(sim, settler)
+		check_eq(out.tainted, when[2], "what a night outside in %s does" % when[0])
+		check_eq([housed.tainted, away.tainted], [0, 0], "what it does to those with a roof, or away, in %s" % when[0])
+	# Night after night, it is enough to make them sick.
+	var tainted := 0
+	for night in 60:
+		tainted = tainted * B.TAINT_LASTS / 100 + B.COLD[0]
+	check(tainted > B.SICKENS_AT, "two months of January come to %d" % tainted)
 
 
 func test_everyone_idle_moves_the_food() -> void:

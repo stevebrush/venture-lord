@@ -242,7 +242,7 @@ static func purpose(kind: String) -> String:
 		Defs.WELL:
 			return "Better water for your cooks than the shore. Where you dig matters."
 		Defs.BUNKHOUSE:
-			return "A roof over %d men, packed close. Sickness goes round in one." % def["homes"]
+			return "A roof over %d men, packed close. Sickness goes round in one, but the cold of winter kills those without." % def["homes"]
 		Defs.OUTPOST:
 			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. They lie in the open and spoil, so put a storehouse there in time." % B.OUTPOST_FOOD
 		Defs.CHAPEL:
