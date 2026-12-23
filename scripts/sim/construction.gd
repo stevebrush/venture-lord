@@ -16,6 +16,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
@@ -184,6 +185,8 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i) -> Building
 	if kind == Defs.WELL:
 		var inside := WorldMap.cells_in(building.rect()).filter(func(spot: Vector2i) -> bool: return sim.map.hollows.has(spot))
 		building.sweet = inside.size() * 2 >= building.rect().get_area()
+	if kind == Defs.HUNTING_CAMP:
+		building.wet = Hunting.how_wet(sim, building)
 	if kind == Defs.FISHING_STAGE:
 		building.spot = Fishing.spot_beside(sim, building.rect())
 	for other in sim.buildings:

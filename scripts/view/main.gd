@@ -790,8 +790,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		if _kind == Defs.HUNTING_CAMP:
 			var camp := Construction.plan_building(sim, _kind, _footprint(cell).position)
 			var sharing := Hunting.camps_sharing(sim, camp)
-			var deer := "About %d deer within reach" % (Hunting.deer_near(sim, camp) / B.DEER)
-			return deer if sharing == 0 else "%s, shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
+			var deer := "About %d deer within reach, and %s" % [Hunting.deer_near(sim, camp) / B.DEER, Widgets.fowl_state(camp.wet)]
+			return deer if sharing == 0 else "%s. Shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
 		if _kind == Defs.SMOKEHOUSE:
 			var workings := Smoking.workings(sim, Construction.plan_building(sim, _kind, _footprint(cell).position))
 			return "The nearest store is %d paces off, and lumber %d" % [roundi(workings["catch"]), roundi(workings["wood"])]

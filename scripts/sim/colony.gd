@@ -54,7 +54,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 42
+const SAVE_VERSION := 43
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -96,6 +96,7 @@ var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
 var deer_taken := 0
+var fowl_taken := 0  ## Barrels of geese and ducks.
 var barrels_smoked := 0
 var thefts := 0
 var thieves_caught := 0
@@ -224,6 +225,7 @@ func tick() -> void:
 		Hunting.new_day(self)
 		Hunting.dismiss_if_hunted_out(self)
 		Fishing.tell_season(self)
+		Hunting.tell_season(self)
 		Fishing.dismiss_if_fished_out(self)
 		if Worship.is_rest_day(self):
 			rested_on = day()
@@ -481,6 +483,7 @@ func to_dict() -> Dictionary:
 		"loads_cut": loads_cut,
 		"barrels_caught": barrels_caught,
 		"deer_taken": deer_taken,
+		"fowl_taken": fowl_taken,
 		"barrels_smoked": barrels_smoked,
 		"thefts": thefts,
 		"wrecks": wrecks.map(func(wreck: Vector3i) -> Array: return [wreck.x, wreck.y, wreck.z]),
@@ -565,6 +568,7 @@ func from_dict(data: Dictionary) -> void:
 	loads_cut = int(data["loads_cut"])
 	barrels_caught = int(data["barrels_caught"])
 	deer_taken = int(data["deer_taken"])
+	fowl_taken = int(data["fowl_taken"])
 	barrels_smoked = int(data["barrels_smoked"])
 	thefts = int(data["thefts"])
 	wrecks.clear()

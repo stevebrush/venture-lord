@@ -15,6 +15,7 @@ var done := false
 var delivered := 0  ## Timber brought to the site.
 var work := 0  ## Person-ticks spent on it.
 var stock: Dictionary[int, int] = {}
+var wet := 0  ## Percent of the country about a hunter's camp that is marsh or water.
 var damp := 0  ## Tiles of marsh nearby, up to Balance.DAMPEST. Food spoils faster.
 var rot := 0  ## Spoiling since the last whole barrel went bad.
 var turned := 0  ## The same for the fresh catch, which has its own pace.
@@ -205,6 +206,7 @@ func to_dict() -> Dictionary:
 		"delivered": delivered,
 		"work": work,
 		"stock": goods,
+		"wet": wet,
 		"damp": damp,
 		"rot": rot,
 		"turned": turned,
@@ -235,6 +237,7 @@ func from_dict(data: Dictionary) -> void:
 	done = data["done"]
 	delivered = int(data["delivered"])
 	work = int(data["work"])
+	wet = int(data["wet"])
 	damp = int(data["damp"])
 	rot = int(data["rot"])
 	turned = int(data["turned"])

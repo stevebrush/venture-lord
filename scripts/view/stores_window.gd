@@ -125,7 +125,7 @@ func _state(sim: Colony, building: Building) -> String:
 	if building.done and building.spent:
 		if building.kind == Defs.FISHING_STAGE and Fishing.season(sim) == Fishing.Season.NONE:
 			return "No fish until %s" % Calendar.day_text(B.FISH_RETURN)
-		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "No deer near, for now"
+		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "Nothing to hunt, for now"
 	if building.done and building.kind == Defs.WATCH_HOUSE:
 		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]
 	if building.done and building.kind == Defs.GRAVEYARD:

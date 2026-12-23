@@ -22,7 +22,7 @@ const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSK
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "fishing": 0,
+		"building": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "fishing": 0, "hunting": 0, "on watch": 0,
 		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"waiting": 0, "refusing to work": 0,
 	}
@@ -40,6 +40,10 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 				counts["smoking"] += 1
 			Settler.Task.FISH:
 				counts["fishing"] += 1
+			Settler.Task.HUNT:
+				counts["hunting"] += 1
+			Settler.Task.PATROL:
+				counts["on watch"] += 1
 			Settler.Task.FARM:
 				counts[Farming.farm_work(building)] += 1
 			Settler.Task.HAUL:
@@ -56,7 +60,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 		match building.job():
 			Defs.Job.FELL:
 				return Colony.Stage.FELL if Woodcutting.marked_count(sim, building.id) > 0 else Colony.Stage.DONE
-			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.SMOKE:
+			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.PATROL:
 				return Colony.Stage.TEND
 			Defs.Job.MOVE:
 				if building.emptying:

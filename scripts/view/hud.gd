@@ -293,6 +293,12 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "fish_return":
 			lines.append("The fish are back. Your fishing stages can be worked again.")
+		elif item["kind"] == "fowl_come":
+			lines.append("Geese and ducks have come to the marshes and creeks for the winter, until %s. %s" % [
+				Calendar.day_text(B.FOWL_LEAVE), "Your hunters near water will go after them." if item["has_camp"] else "A hunter's camp by the water could live off them."
+			])
+		elif item["kind"] == "fowl_leave":
+			lines.append("The geese are flying north, and the marshes are quiet.")
 		elif item["kind"] == "catch_bad":
 			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else "A smokehouse would keep it."))
 			bad = true

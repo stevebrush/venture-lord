@@ -9,6 +9,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
@@ -26,6 +27,7 @@ const FAR_WELL := 12.0  ## Tiles.
 const LITTLE_FOOD := 30  ## Days of it.
 const MANY_IDLE := 30
 const MANY_BAD := 6
+const GEESE_NEAR := Vector2i(10, 1)  ## When to think of a camp for them.
 const WELL_STOCKED := 30.0  ## Days of food.
 const NEARLY_OUT := 12.0
 const FEW_FISH := 0.25
@@ -103,6 +105,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "There's sturgeon showing, sir, as long as two men. By the middle of June the river will be thick with them. I'd have every stage ready%s." % ("" if is_smoking else ", and a smokehouse, or the half of it will rot")])
 	elif Fishing.season(sim) == Fishing.Season.RUN and not is_smoking:
 		said.append([Widgets.SAILOR, "More sturgeon than dog and man could eat, sir, and it stinks by the third day. Smoke it, and it's winter's meat."])
+	if Calendar.is_in_season(sim.day(), GEESE_NEAR, B.FOWL_LEAVE) and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.wet >= B.DRIEST):
+		said.append([Widgets.SOLDIER, "%s, sir, and there's no fishing in winter. A hunter's camp by the marsh would keep us in meat." % ("The water's covered with geese" if Hunting.is_fowl_season(sim) else "The geese will be down by November")])
 	if sim.idle_count() > MANY_IDLE:
 		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do, sir. They eat the same as the ones who work."])
 	if said.is_empty():

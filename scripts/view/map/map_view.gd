@@ -9,6 +9,7 @@ const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const BirdsView := preload("res://scripts/view/map/birds_view.gd")
+const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -46,6 +47,7 @@ var forest := ForestView.new()
 var buildings := BuildingsView.new()
 var people := PeopleView.new()
 var birds := BirdsView.new()  ## Vultures over the dead.
+var wildfowl := WildfowlView.new()  ## Geese, in winter.
 var camp := CampView.new()
 var journeys := JourneysView.new()
 var sea := SeaView.new()
@@ -83,6 +85,7 @@ func setup(sim: Colony) -> void:
 	people.setup(land)
 	people.boats = boats
 	birds.setup(land)
+	wildfowl.setup(sim.map)
 	camp.setup(land, models)
 	people.settle_town(sim.map)
 	journeys.setup(sim.map, land, buildings, models.wood)
@@ -98,7 +101,7 @@ func setup(sim: Colony) -> void:
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_light()
-	for part: Node in [land, forest, buildings, camp, people, birds, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, people, birds, wildfowl, journeys, sea, boats, _ghost, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD:
 		_pictures[kind] = _take_picture(kind)
@@ -142,6 +145,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	people.tents = camp.tents
 	people.show_state(sim, between, delta, speed)
 	birds.show_state(sim, delta, speed)
+	wildfowl.show_state(sim, delta, speed)
 	sea.show_state(sim)
 	var at_sea: Variant = Vector2(sea.ship.position.x, sea.ship.position.z) if sea.ship.visible else null
 	fog.show_state(sim, people, at_sea)

@@ -1,5 +1,5 @@
 extends RefCounted
-## The deer in the woods, and the hunters who go after them.
+## The deer in the woods, the geese of winter, and the hunters who go after them.
 ##
 ## Deer are counted by squares of the map. Woods hold more than open country, and none
 ## graze close to a building, though a hunter's camp doesn't trouble them. They are thinned by hunting and by felling the trees, and
@@ -7,6 +7,9 @@ extends RefCounted
 ## thickest within reach of their camp, and bring in a barrel of venison for each deer.
 ## They eat at the camp, roasting some
 ## of it at the fire, so as not to walk home for every meal.
+##
+## In winter geese and ducks cover the marshes and creeks. A camp near enough to water goes
+## after them when it is quicker than hunting deer. They can't be thinned out: more fly in.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -19,6 +22,8 @@ const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+enum Prey { NONE, DEER, FOWL }
 
 const SQUARES := WorldMap.SIZE / B.DEER_BLOCK
 
@@ -123,22 +128,67 @@ static func ticks_for_a_deer(sim: Colony, camp: Building) -> int:
 	return ticks * 100 / (B.GUIDE_HUNTS if Gifts.knows(sim, Gifts.Gift.GUIDE) else 100)
 
 
+static func is_fowl_season(sim: Colony) -> bool:
+	return Calendar.is_in_season(sim.day(), B.FOWL_COME, B.FOWL_LEAVE)
+
+
+## Percent of the country about a camp that is marsh or water, where fowl settle.
+static func how_wet(sim: Colony, camp: Building) -> int:
+	var cells := WorldMap.cells_in(camp.rect().grow(B.FOWL_REACH))
+	var wet := cells.filter(func(cell: Vector2i) -> bool: return _is_wet(sim, cell))
+	return wet.size() * 100 / cells.size()
+
+
+static func _is_wet(sim: Colony, cell: Vector2i) -> bool:
+	return sim.map.in_bounds(cell) and (sim.map.is_water(cell) or sim.map.terrain_at(cell) == WorldMap.Terrain.MARSH)
+
+
+## How long one hunter takes over a barrel of fowl in the season. Camps whose hunters would be
+## on the same water get in each other's way.
+static func ticks_for_fowl(sim: Colony, camp: Building) -> int:
+	var others := sim.buildings.filter(func(other: Building) -> bool:
+		return (
+			other.kind == Defs.HUNTING_CAMP and other.cell != camp.cell and other.wet >= B.DRIEST
+			and WorldMap.distance(other.cell, camp.cell) < B.FOWL_REACH and not sim.workers_at(other.id).is_empty()
+		)
+	).size()
+	var ticks := B.FOWL_TICKS * B.WETTEST / clampi(camp.wet, B.DRIEST, B.WETTEST) * (1 + others)
+	return ticks * 100 / (B.GUIDE_HUNTS if Gifts.knows(sim, Gifts.Gift.GUIDE) else 100)
+
+
+## What a camp's hunters go after today: whichever they take more quickly.
+static func prey(sim: Colony, camp: Building) -> Prey:
+	var has_deer := best_block(sim, camp) != Colony.NOWHERE
+	if is_fowl_season(sim) and camp.wet >= B.DRIEST and (not has_deer or ticks_for_fowl(sim, camp) < ticks_for_a_deer(sim, camp)):
+		return Prey.FOWL
+	return Prey.DEER if has_deer else Prey.NONE
+
+
+## Once a day: word of the fowl as they come and go.
+static func tell_season(sim: Colony) -> void:
+	var camps := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done)
+	if Calendar.is_on(sim.day(), B.FOWL_COME):
+		sim.tell({"kind": "fowl_come", "has_camp": camps.any(func(camp: Building) -> bool: return camp.wet >= B.DRIEST)})
+	elif Calendar.is_on(sim.day(), B.FOWL_LEAVE) and camps.any(func(camp: Building) -> bool: return camp.wet >= B.DRIEST):
+		sim.tell({"kind": "fowl_leave"})
+
+
 ## Hunters carry their venison to a store once there is a load of it, or once there are
 ## no more deer to go after, and otherwise go out to where the deer are.
 static func find_hunting_work(sim: Colony, settler: Settler, claims: Claims, camp: Building) -> bool:
 	var claimed: int = claims.stock.get(Vector2i(camp.id, B.Good.CATCH), 0)
 	var taken := camp.amount(B.Good.CATCH) - claimed
-	var block := best_block(sim, camp)
-	if block != Colony.NOWHERE:
+	var game := prey(sim, camp)
+	if game != Prey.NONE:
 		taken -= B.KEPT_AT_CAMP  # Something to eat there.
-	if taken >= B.LOAD[B.Good.CATCH] or (taken > 0 and block == Colony.NOWHERE):
+	if taken >= B.LOAD[B.Good.CATCH] or (taken > 0 and game == Prey.NONE):
 		var store := Hauling.closest_storehouse(sim, camp, claims, B.LOAD[B.Good.CATCH])
 		if store == null:
 			store = sim.buildings[0]
 		return Hauling.start_haul(sim, settler, B.Good.CATCH, taken, camp.cell, camp.id, store.id)
-	if block == Colony.NOWHERE or camp.room() <= 0:
+	if game == Prey.NONE or camp.room() <= 0:
 		return false
-	var spot := _stand_in(sim, settler, block)
+	var spot := _by_the_water(sim, settler, camp) if game == Prey.FOWL else _stand_in(sim, settler, best_block(sim, camp))
 	if spot == Colony.NOWHERE:
 		return false
 	settler.task = Settler.Task.HUNT
@@ -146,6 +196,18 @@ static func find_hunting_work(sim: Colony, settler: Settler, claims: Claims, cam
 	settler.target = spot
 	settler.path = sim.map.find_path(settler.cell(), spot)
 	return true
+
+
+## Somewhere in the marsh or at the edge of the water that a hunter can get to.
+static func _by_the_water(sim: Colony, settler: Settler, camp: Building) -> Vector2i:
+	var area := camp.rect().grow(B.FOWL_REACH)
+	for attempt in 60:
+		var cell := area.position + Vector2i(sim.rng.randi_range(0, area.size.x - 1), sim.rng.randi_range(0, area.size.y - 1))
+		if not sim.map.is_walkable(cell) or not WorldMap.cells_in(Rect2i(cell, Vector2i.ONE).grow(1)).any(func(near: Vector2i) -> bool: return _is_wet(sim, near)):
+			continue
+		if sim.map.reachable(settler.cell(), cell):
+			return cell
+	return Colony.NOWHERE
 
 
 ## Somewhere in the woods of a square that a hunter can get to: close by, if they are
@@ -165,32 +227,35 @@ static func _stand_in(sim: Colony, settler: Settler, block: Vector2i) -> Vector2
 ## enough time, and whoever takes it goes back. Otherwise they move on after a while.
 static func hunt(sim: Colony, settler: Settler) -> void:
 	var camp := sim.building_by_id(settler.to_id)
-	var block := best_block(sim, camp) if camp != null else Colony.NOWHERE
-	if camp == null or block == Colony.NOWHERE or camp.room() <= 0:
+	var game := prey(sim, camp) if camp != null else Prey.NONE
+	if game == Prey.NONE or camp.room() <= 0:
 		settler.clear_task()
 		return
 	camp.making += 1
 	settler.load += 1
-	if camp.making >= ticks_for_a_deer(sim, camp):
+	if camp.making >= (ticks_for_fowl(sim, camp) if game == Prey.FOWL else ticks_for_a_deer(sim, camp)):
 		camp.making = 0
-		sim.map.deer[block] -= B.DEER
 		camp.add(B.Good.CATCH, 1)
-		sim.deer_taken += 1
+		if game == Prey.FOWL:
+			sim.fowl_taken += 1
+		else:
+			sim.map.deer[best_block(sim, camp)] -= B.DEER
+			sim.deer_taken += 1
 		settler.clear_task()
 	elif settler.load >= B.HUNT_STINT:
 		settler.clear_task()
 
 
-## Once a day: a camp with no deer left within reach sends its hunters home, once they
-## have carried away what they took, and doesn't ask for any until the deer come back.
+## Once a day: a camp with nothing left to hunt within reach sends its hunters home, once they
+## have carried away what they took, and doesn't ask for any until there is.
 static func dismiss_if_hunted_out(sim: Colony) -> void:
 	for camp in sim.buildings:
 		if camp.kind != Defs.HUNTING_CAMP or not camp.done:
 			continue
-		var has_deer := best_block(sim, camp) != Colony.NOWHERE
-		if camp.spent and has_deer:
+		var has_game := prey(sim, camp) != Prey.NONE
+		if camp.spent and has_game:
 			camp.spent = false
-		if camp.food() > 0 or has_deer:
+		if camp.food() > 0 or has_game:
 			continue
 		camp.spent = true
 		if not sim.workers_at(camp.id).is_empty():

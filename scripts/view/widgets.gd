@@ -12,6 +12,7 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -102,7 +103,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "needs trees to cut"
 	if site.done and site.spent:
 		if site.job() == Defs.Job.HUNT:
-			return "no deer left, and resting until they come back"
+			return "nothing left to hunt, and resting until the deer come back"
 		if Fishing.season(sim) == Fishing.Season.NONE:
 			return "no fish in winter, and resting until %s" % Calendar.day_text(B.FISH_RETURN)
 		return "fished out, and resting until there are more"
@@ -149,6 +150,10 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if Fishing.season(sim) == Fishing.Season.RUN:
 			return "fishing, while the sturgeon run"
 		return "fishing" if Fishing.can_catch(sim, site) else "waiting for more fish"
+	if site.job() == Defs.Job.HUNT:
+		return "hunting geese and ducks" if Hunting.prey(sim, site) == Hunting.Prey.FOWL else "hunting deer"
+	if site.job() == Defs.Job.PATROL:
+		return "guarding the stores"
 	if site.job() == Defs.Job.SMOKE:
 		if Smoking.lacks_wood(sim, site):
 			return "needs firewood" if Woodcutting.has_lumber_camp(sim) else "needs a lumber camp for firewood"
@@ -245,7 +250,7 @@ static func purpose(kind: String) -> String:
 		Defs.WATCH_HOUSE:
 			return "Its watch, with muskets, walk round the stores near it. Fewer try to steal from those, and most who do are caught and whipped."
 		Defs.HUNTING_CAMP:
-			return "Hunters with muskets bring in venison from the woods about it. The deer get fewer, and come back each June."
+			return "Hunters with muskets shoot deer in the woods about it, which get fewer and come back each June, and geese in winter if there is marsh or water near."
 		Defs.SMOKEHOUSE:
 			return "Fresh fish and venison go bad in days. What your cooks can't use in time is hung in the smoke here, and then keeps as long as anything from England."
 		Defs.GRAVEYARD:
@@ -347,6 +352,13 @@ static func spot_state(sim: Colony, left: float) -> String:
 	return fish_state(left)
 
 
+## How good a place is for wildfowl in winter.
+static func fowl_state(wet: int) -> String:
+	if wet < B.DRIEST:
+		return "no geese in winter"
+	return "many geese in winter" if wet >= B.WETTEST * 7 / 10 else ("some geese in winter" if wet >= B.WETTEST * 4 / 10 else "a few geese in winter")
+
+
 static func fish_state(left: float) -> String:
 	if left >= 0.6:
 		return "plenty of fish"
@@ -402,6 +414,8 @@ static func goods(count: Vector2i) -> String:
 static func tools(tool: B.Good, count: int) -> String:
 	if tool == B.Good.AXE:
 		return "an axe" if count == 1 else "%d axes" % count
+	if tool == B.Good.MUSKET:
+		return "a musket" if count == 1 else "%d muskets" % count
 	return "a set of fish hooks" if count == 1 else "%d sets of fish hooks" % count
 
 

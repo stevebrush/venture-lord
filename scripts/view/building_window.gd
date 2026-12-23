@@ -326,6 +326,7 @@ func _finished_rows() -> Array[Dictionary]:
 			Defs.Job.HUNT:
 				rows.append({"heading": "Catch", "text": "%s waiting to be carried" % Widgets.barrels(_building.amount(B.Good.CATCH))})
 				rows.append({"heading": "Deer", "text": "About %d within reach" % (Hunting.deer_near(_sim, _building) / B.DEER)})
+				rows.append({"heading": "Wildfowl", "text": Widgets.sentence(Widgets.fowl_state(_building.wet)) + (",\nfrom %s to %s" % [Calendar.day_text(B.FOWL_COME), Calendar.day_text(B.FOWL_LEAVE)] if _building.wet >= B.DRIEST else "")})
 			Defs.Job.SMOKE:
 				rows.append_array(_smoking_rows())
 			_:

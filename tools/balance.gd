@@ -13,6 +13,7 @@ extends SceneTree
 ## near it, or --outpost=well to dig a well there first.
 ## Add --kitchen=yes to build a kitchen once there is a well, and let the cook fires go.
 ## Add --smoke=yes to build a smokehouse once there is a hunter's camp.
+## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
@@ -90,9 +91,9 @@ func _play(seed_value: int, days: int) -> void:
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
-	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked" % [
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
-		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken,
+		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken, sim.fowl_taken,
 		sim.thefts, sim.thieves_caught, sim.deserted.size(), sim.total_food(),
 		sim.catch_gone_bad, sim.barrels_smoked,
 	])
@@ -141,6 +142,9 @@ func _govern(sim: Colony) -> void:
 	if _options.get("smoke", "") == "yes" and Construction.waits_for(sim, Defs.SMOKEHOUSE) == Defs.Unlock.NONE:
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE):
 			_build(sim, Defs.SMOKEHOUSE)
+	if _options.get("geese", "") == "yes" and Calendar.is_in_season(sim.day(), GEESE_FROM, B.FOWL_LEAVE):
+		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.wet >= B.WETTEST * 7 / 10):
+			_build(sim, Defs.HUNTING_CAMP)
 	for wanted: Array in WANTED:
 		if wanted[0] == Defs.BUNKHOUSE and sim.day() < HOUSES_FROM:
 			continue
@@ -164,6 +168,7 @@ func _govern(sim: Colony) -> void:
 				sim.apply_command({"type": "send_workers", "id": building.id, "workers": crew})
 
 
+const GEESE_FROM := Vector2i(10, 1)
 const OUTPOST_FROM_HOME := 18.0  ## Any closer, and it would show nothing new.
 
 
@@ -257,7 +262,10 @@ func _among_deer(sim: Colony, places: Array[Vector2i]) -> Array[Vector2i]:
 		if Construction.placement_problem(sim, Defs.HUNTING_CAMP, cell) != "":
 			continue
 		tried += 1
-		var deer := Hunting.deer_near(sim, Construction.plan_building(sim, Defs.HUNTING_CAMP, cell))
+		var plan := Construction.plan_building(sim, Defs.HUNTING_CAMP, cell)
+		var deer := Hunting.deer_near(sim, plan)
+		if _options.get("geese", "") == "yes" and Calendar.is_in_season(sim.day(), GEESE_FROM, B.FOWL_LEAVE):
+			deer = plan.wet
 		if deer > most:
 			best = cell
 			most = deer

@@ -416,6 +416,17 @@ const HUNT_STINT := TICKS_PER_DAY
 const HUNT_TICKS := 2 * TICKS_PER_DAY
 const GUIDE_HUNTS := 150
 const THINNEST := 25  ## Percent: however few deer are left, it takes no longer than at this.
+## Geese and ducks spend the winter on the water, from FOWL_COME to FOWL_LEAVE, given as
+## (month, day). Hunters go after them within FOWL_REACH of the camp when that is quicker
+## than deer. Where WETTEST percent of the country about it is marsh or water, one hunter
+## takes FOWL_TICKS over a barrel, and about twice as long again walking after them. With
+## less water it is slower, and under DRIEST percent there are none to speak of.
+const FOWL_COME := Vector2i(11, 1)
+const FOWL_LEAVE := Vector2i(2, 15)
+const FOWL_REACH := 12
+const FOWL_TICKS := 3 * TICKS_PER_DAY / 2
+const WETTEST := 60
+const DRIEST := 10
 const KEPT_AT_CAMP := 1  ## Barrels hunters and fishers keep back, to eat there.
 const FISH := 1000  ## A barrel of them.
 const FISHED_OUT := 2 * FISH  ## With fewer at a spot, its stage sends its people home,

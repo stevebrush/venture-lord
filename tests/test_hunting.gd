@@ -5,6 +5,7 @@ extends "res://tests/test_colony.gd"
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -106,6 +107,58 @@ func test_hunting_living_off_the_catch() -> void:
 		sim.tick()
 	check(sim.workers_at(camp.id).is_empty(), "hunters kept where there are no deer")
 
+
+
+## In winter there are geese for a camp by the water, and not for one that is far from any.
+func test_hunting_geese_in_winter() -> void:
+	var sim := _colony()
+	var camp := _hunters(sim, 4)
+	camp.wet = B.WETTEST
+	check_eq(Hunting.prey(sim, camp), Hunting.Prey.DEER, "what they hunt in May")
+	for block in sim.map.deer.keys():
+		sim.map.deer[block] = 0
+	check_eq(Hunting.prey(sim, camp), Hunting.Prey.NONE, "with the deer gone, in May")
+	_run(sim, 1.1)
+	check(camp.spent, "hunters kept with nothing to hunt")
+	sim.tick_count = (Calendar.days_until(0, B.FOWL_COME) + 1) * B.TICKS_PER_DAY
+	check_eq(Hunting.prey(sim, camp), Hunting.Prey.FOWL, "in November")
+	_run(sim, 1.1)
+	check(Crews.needs_people(sim, camp), "the camp doesn't ask for people when the geese are here")
+	_staff(sim, camp, 4)
+	check(Widgets.doing(sim, camp).begins_with("hunting geese"), "it says '%s'" % Widgets.doing(sim, camp))
+	_run(sim, 2)
+	check(not Crews.work_under_way(sim, camp).get("waiting", 0), "hunters waiting: %s" % Crews.work_under_way(sim, camp))
+	_run(sim, 13)
+	check(sim.fowl_taken in range(6, 22), "%d barrels of fowl in fifteen days" % sim.fowl_taken)
+	check_eq(sim.deer_taken, 0, "deer taken where there are none")
+	# Less water is slower, and so is another camp on the same water.
+	var best := Hunting.ticks_for_fowl(sim, camp)
+	camp.wet = B.WETTEST / 2
+	check_eq(Hunting.ticks_for_fowl(sim, camp), best * 2, "with half the water")
+	camp.wet = B.DRIEST - 1
+	check_eq(Hunting.prey(sim, camp), Hunting.Prey.NONE, "far from water")
+	camp.wet = B.WETTEST
+	var other := _place(sim, camp.cell + Vector2i(0, 8), Defs.HUNTING_CAMP)
+	sim.apply_command({"type": "dev_finish", "id": other.id})
+	other.wet = B.WETTEST
+	check_eq(Hunting.ticks_for_fowl(sim, camp), best, "with an empty camp on the same water")
+	_staff(sim, other, 2)
+	check_eq(Hunting.ticks_for_fowl(sim, camp), best * 2, "with another camp on the same water")
+	# Deer are quicker where they are thick, and the geese go in February.
+	for block in Hunting.room_for_deer(sim):
+		sim.map.deer[block] = B.DEER_MOST
+	check_eq(Hunting.prey(sim, camp), Hunting.Prey.DEER, "with the woods full of deer")
+	sim.map.deer.clear()
+	sim.tick_count += Calendar.days_until(sim.day(), B.FOWL_LEAVE) * B.TICKS_PER_DAY
+	check_eq(Hunting.prey(sim, camp), Hunting.Prey.NONE, "once the geese have gone")
+
+
+func test_hunting_wet_country() -> void:
+	var sim := _colony()
+	var shore := Construction.plan_building(sim, Defs.HUNTING_CAMP, sim.map.landing)
+	var inland := Construction.plan_building(sim, Defs.HUNTING_CAMP, sim.map.landing + sim.map.inland() * 60)
+	check(shore.wet > inland.wet, "%d wet at the shore, and %d inland" % [shore.wet, inland.wet])
+	check(shore.wet <= 100, "%d percent" % shore.wet)
 
 
 ## Two camps in the same woods take the same deer.
