@@ -27,6 +27,7 @@ var _forecast: Label
 var _hold_buttons: Dictionary[int, Button] = {}
 var _lumber: Label
 var _food: Label
+var _catch: Label
 var _axes: Label
 var _hooks: Label
 var _muskets: Label
@@ -73,6 +74,9 @@ func _init() -> void:
 	)
 	_food = _stock_row(column, "Provisions", 50, func(count: int) -> void:
 		ordered.emit({"type": "dev_stock", "good": B.Good.FOOD, "count": count})
+	)
+	_catch = _stock_row(column, "Fresh catch", 10, func(count: int) -> void:
+		ordered.emit({"type": "dev_stock", "good": B.Good.CATCH, "count": count})
 	)
 	_axes = _stock_row(column, "Axes", 5, func(count: int) -> void:
 		ordered.emit({"type": "dev_axes", "count": count})
@@ -172,6 +176,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 		_forecast.text = ("dry in %.1f days" if sim.weather.raining else "rain in %.1f days") % days
 	_lumber.text = str(Construction.lumber_to_spare(sim))
 	_food.text = str(sim.total_stored(B.Good.FOOD))
+	_catch.text = str(sim.total_stored(B.Good.CATCH))
 	_axes.text = str(Tools.total(sim, B.Good.AXE))
 	_hooks.text = str(Tools.total(sim, B.Good.HOOKS))
 	_muskets.text = str(Tools.total(sim, B.Good.MUSKET))

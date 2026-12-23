@@ -21,12 +21,14 @@ const IRON := Color(0.27, 0.28, 0.30)
 const STEEL := Color(0.52, 0.55, 0.58)
 const SHINE := Color(0.82, 0.84, 0.86)
 const CORN := Color(0.93, 0.74, 0.22)
+const FISH := Color(0.62, 0.72, 0.76)
 
 ## Every kind of thing, in the order they are shown, with what to call one and many.
 const KINDS := {
 	B.Good.AXE: ["axe", "axes"],
 	B.Good.HOOKS: ["set of fish hooks", "sets of fish hooks"],
 	B.Good.MUSKET: ["musket", "muskets"],
+	B.Good.CATCH: ["barrel of fresh fish and meat", "barrels of fresh fish and meat"],
 	B.Good.FOOD: ["barrel of food", "barrels of food"],
 	B.Good.CORN: ["barrel of corn", "barrels of corn"],
 	B.Good.SEED: ["barrel of seed corn", "barrels of seed corn"],
@@ -98,6 +100,11 @@ static func picture(good: int) -> Texture2D:
 				_draw_barrel(pen, Color(0.62, 0.43, 0.25))
 				for x: float in [-4.2, 0.0, 4.2]:
 					pen.ellipse(Vector2(x, -8.6), Vector2(2.2, 3.0), CORN)
+			B.Good.CATCH:  # A tail and a head over the edge.
+				_draw_barrel(pen, Color(0.68, 0.47, 0.28))
+				pen.poly([Vector2(-5.2, -8.4), Vector2(-3.6, -8.4), Vector2(-3.2, -10), Vector2(-1.4, -11.8), Vector2(-4.4, -11.0), Vector2(-7.4, -11.8), Vector2(-5.6, -10)], FISH)
+				pen.ellipse(Vector2(3.4, -9.4), Vector2(2.6, 2.6), FISH)
+				pen.ellipse(Vector2(4.2, -10.0), Vector2(0.7, 0.7), IRON)
 			B.Good.SEED:
 				_draw_sack(pen)
 			B.Good.BAD:

@@ -15,19 +15,20 @@ const BUNKHOUSE := "bunkhouse"
 const CHAPEL := "chapel"
 const GRAVEYARD := "graveyard"
 const HUNTING_CAMP := "hunting_camp"
+const SMOKEHOUSE := "smokehouse"
 const WATCH_HOUSE := "watch_house"
 const OUTPOST := "outpost"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, FIELD,
 ]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -35,8 +36,8 @@ enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING, HUNTING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, having seed corn,
-## someone dying, or a well. LATER is for what has no use in the game yet.
-enum Unlock { NONE, SEED, DEATH, WELL, LATER }
+## someone dying, a well, or a hunter's camp. LATER is for what has no use in the game yet.
+enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -59,7 +60,7 @@ const DEFS := {
 		"workers_fewest": 1,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
+		"keeps": [B.Good.TIMBER, B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
 		"slots": -1,
 		"covered": false,
 		"homes": 0,
@@ -86,7 +87,7 @@ const DEFS := {
 		"workers": 4,
 		"job": Job.COOK,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.BAD],
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.BAD],
 		"slots": 12,
 		"covered": false,
 		"homes": 0,
@@ -105,7 +106,7 @@ const DEFS := {
 		"workers_fewest": 4,
 		"job": Job.COOK,
 		"skill": B.Skill.BAKER,
-		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.BAD],
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.BAD],
 		"slots": 24,
 		"covered": true,
 		"homes": 0,
@@ -124,7 +125,7 @@ const DEFS := {
 		"job": Job.FISH,
 		"tool": B.Good.HOOKS,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD],
+		"keeps": [B.Good.CATCH],
 		"slots": 9,
 		"covered": false,
 		"homes": 0,
@@ -138,7 +139,7 @@ const DEFS := {
 		"workers_fewest": 10,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
-		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
 		"slots": 200,
 		"covered": true,
 		"homes": 0,
@@ -232,10 +233,26 @@ const DEFS := {
 		"job": Job.HUNT,
 		"tool": B.Good.MUSKET,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD],
+		"keeps": [B.Good.CATCH],
 		"slots": 6,
 		"covered": false,
 		"homes": 0,
+	},
+	# A tight little house with a slow fire on its floor, and the catch hung in the smoke.
+	# See smoking.gd.
+	SMOKEHOUSE: {
+		"name": "Smokehouse",
+		"size": Vector2i(2, 2),
+		"timber": 20,
+		"work": 15 * B.TICKS_PER_DAY,
+		"workers": 3,
+		"job": Job.SMOKE,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.CATCH, B.Good.FOOD],
+		"slots": 12,
+		"covered": true,
+		"homes": 0,
+		"unlock": Unlock.HUNTERS,
 	},
 	# Barrels in the open, inside a ring of tents. In 1609 the colony lived in parties sent
 	# out like this, down the river and at the falls. See outposts.gd.
@@ -248,7 +265,7 @@ const DEFS := {
 		"workers_fewest": 4,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD],
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD],
 		"slots": 60,
 		"covered": false,
 		"homes": 0,

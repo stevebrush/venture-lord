@@ -25,6 +25,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
@@ -93,6 +94,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Burial.bury(sim, settler)
 		Settler.Task.HUNT:
 			Hunting.hunt(sim, settler)
+		Settler.Task.SMOKE:
+			Smoking.smoke(sim, settler)
 		Settler.Task.STEAL:
 			Discipline.steal(sim, settler)
 		Settler.Task.STOCKS:
@@ -190,6 +193,8 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 		Defs.Job.HUNT:
 			if site.done:
 				return Hunting.find_hunting_work(sim, settler, claims, site)
+		Defs.Job.SMOKE:
+			return Smoking.find_work(sim, settler, claims, site)
 		Defs.Job.PATROL:
 			if site.done:
 				return Discipline.find_patrol_work(sim, settler, site)
@@ -218,7 +223,7 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 				goal = _cell_beside_building(sim, settler, settler.to_id)
 			elif settler.from_id != Settler.FROM_GROUND:
 				goal = _cell_beside_building(sim, settler, settler.from_id)
-		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM:
+		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE:
 			var place := sim.building_by_id(settler.to_id)
 			if place.is_field():
 				goal = Farming.cell_in_field(sim, settler, place)

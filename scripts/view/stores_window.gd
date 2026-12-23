@@ -9,6 +9,7 @@ enum Tab { GOODS, BUILDINGS }
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -81,6 +82,9 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	var bad := sim.total_stored(B.Good.BAD)
 	if bad > 0:
 		rows.append({"heading": "Gone bad", "text": "%s, which will make people ill\nand turns the barrels beside it" % Widgets.barrels(bad)})
+	var catch := sim.total_stored(B.Good.CATCH)
+	if catch > 0:
+		rows.append({"heading": "Fresh catch", "text": "%s of the food is fresh fish and meat,\nwhich goes bad in days unless it is smoked" % Widgets.barrels(catch)})
 	var corn := sim.total_stored(B.Good.CORN)
 	if corn > 0:
 		rows.append({"heading": "Corn", "text": "%s of the food is corn" % Widgets.barrels(corn)})
@@ -119,6 +123,8 @@ func _state(sim: Colony, building: Building) -> String:
 	if building.done and building.kind in [Defs.STOREHOUSE, Defs.OUTPOST] and not building.emptying:
 		return "%d of %d slots%s" % [building.slots_taken(), building.def()["slots"], _bad_text(building)]
 	if building.done and building.spent:
+		if building.kind == Defs.FISHING_STAGE and Fishing.season(sim) == Fishing.Season.NONE:
+			return "No fish until %s" % Calendar.day_text(B.FISH_RETURN)
 		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "No deer near, for now"
 	if building.done and building.kind == Defs.WATCH_HOUSE:
 		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]

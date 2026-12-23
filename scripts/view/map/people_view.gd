@@ -47,6 +47,7 @@ const CLOTHES := {
 	Defs.Job.FISH: Color(0.060, 0.165, 0.250), Defs.Job.FARM: Color(0.215, 0.110, 0.200),
 	Defs.Job.BURY: Color(0.035, 0.032, 0.03),  # Mourning black.
 	Defs.Job.HUNT: Color(0.085, 0.12, 0.035),  # Green, for the woods.
+	Defs.Job.SMOKE: Color(0.21, 0.175, 0.145),  # Sooty.
 	Defs.Job.PATROL: Color(0.30, 0.035, 0.025),  # A soldier's red.
 }
 const SICK := Color(0.55, 0.55, 0.42)
@@ -64,6 +65,7 @@ const WORK := {
 	Settler.Task.CHOP: ["chop", "axe"], Settler.Task.BUILD: ["hammer", "hammer"], Settler.Task.COOK: ["stir", ""],
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
 	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"],
+	Settler.Task.SMOKE: ["stir", ""],
 }
 
 ## Each bone, what it hangs from and where it is when standing. Left is +X, and
@@ -621,6 +623,7 @@ func _make_tools() -> void:
 	maker.finish(barrel, _painted())
 	_loads[B.Good.FOOD] = barrel
 	_loads[B.Good.BAD] = barrel
+	_loads[B.Good.CATCH] = barrel
 	var shroud := ArrayMesh.new()
 	BuildingModels.shroud_shape(maker, true)
 	maker.finish(shroud, _painted())

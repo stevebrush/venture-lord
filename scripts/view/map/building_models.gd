@@ -96,6 +96,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_well(maker, thatch, stage)
 		Defs.HUNTING_CAMP:
 			_hunting_camp(maker, thatch, stage, goods)
+		Defs.SMOKEHOUSE:
+			_smokehouse(maker, thatch, stage, goods)
 		Defs.OUTPOST:
 			_outpost(maker, stage, goods)
 		Defs.WATCH_HOUSE:
@@ -453,6 +455,32 @@ func _hunting_camp(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 	for i in mini(goods, 6):
 		var at := Vector3(0.45 + i % 2 * 0.4, 0.52, 0.05 + i / 2 * 0.25)
 		maker.box(at, Vector3(0.06, 0.3, 0.12), VENISON)
+
+
+## A tall, narrow house of sooty boards, with no windows and gaps under the ridge for the
+## smoke, split wood against one side, and what is waiting to be hung on a rack before it.
+func _smokehouse(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
+	if stage == 0:
+		_stakes(maker, Vector2(2, 2))
+		return
+	var size := Vector2(1.45, 1.35)
+	_house(maker, thatch, size, 0.86, 1.52, BOARDS * 0.62, stage, true)
+	if stage < STAGES:
+		return
+	var half := size / 2.0 - Vector2(INSET, INSET)
+	for side: float in [-1.0, 1.0]:  # Black where the smoke comes out.
+		maker.box(Vector3(side * (half.x + 0.045), 1.16, 0), Vector3(0.02, 0.10, 0.22), Color(0.012, 0.010, 0.009))
+	for i in 9:  # The wood.
+		_log(maker, Vector3(-half.x - 0.20, 0.07 + i / 3 * 0.12, (i % 3 - 1) * 0.15), 0.34, 0.06)
+	for x: float in [-0.52, 0.52]:  # The rack.
+		_beam(maker, Vector3(x, 0, 0.80), Vector3(x, 0.66, 0.80), 0.03, TIMBER)
+	_beam(maker, Vector3(-0.60, 0.64, 0.80), Vector3(0.60, 0.64, 0.80), 0.028, TIMBER_DARK)
+	for i in mini(goods, 6):
+		var at := Vector3(-0.42 + i * 0.168, 0.0, 0.80)
+		if i % 3 == 2:
+			maker.box(at + Vector3(0, 0.46, 0), Vector3(0.10, 0.28, 0.06), VENISON)
+		else:  # A fish by its tail.
+			maker.tube([[0.24, 0.008, 0.012], [0.36, 0.030, 0.048], [0.52, 0.020, 0.030], [0.58, 0.006, 0.010], [0.63, 0.012, 0.040]], 6, Color(0.30, 0.31, 0.29), Basis(), at)
 
 
 ## A boarded platform on posts, reaching out over the water.

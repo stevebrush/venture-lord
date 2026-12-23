@@ -95,9 +95,14 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	):
 		said.append([Widgets.SOLDIER, "My father farmed, sir. He'd look for the biggest oaks, clear them, and plant where they'd stood. Black earth, that's what you want for corn."])
 	for dock in sim.buildings:
-		if dock.done and dock.kind == Defs.FISHING_STAGE and Fishing.fish_left(sim, dock) < FEW_FISH:
+		if dock.done and Fishing.season(sim) == Fishing.Season.USUAL and dock.kind == Defs.FISHING_STAGE and Fishing.fish_left(sim, dock) < FEW_FISH:
 			said.append([Widgets.SAILOR, "The nets are coming up light. Rest that water a good while, and the fish will come back."])
 			break
+	var is_smoking := _count(sim, Defs.SMOKEHOUSE) > 0
+	if Calendar.is_in_season(sim.day(), B.RUN_TOLD, B.RUN_FROM):
+		said.append([Widgets.SAILOR, "There's sturgeon showing, sir, as long as two men. By the middle of June the river will be thick with them. I'd have every stage ready%s." % ("" if is_smoking else ", and a smokehouse, or the half of it will rot")])
+	elif Fishing.season(sim) == Fishing.Season.RUN and not is_smoking:
+		said.append([Widgets.SAILOR, "More sturgeon than dog and man could eat, sir, and it stinks by the third day. Smoke it, and it's winter's meat."])
 	if sim.idle_count() > MANY_IDLE:
 		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do, sir. They eat the same as the ones who work."])
 	if said.is_empty():

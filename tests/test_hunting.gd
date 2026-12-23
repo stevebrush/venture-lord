@@ -59,7 +59,7 @@ func test_hunting_bringing_in_venison() -> void:
 	_run(sim, 18)
 	check(sim.deer_taken >= 4, "only %d deer in twenty days" % sim.deer_taken)
 	check_eq(Hunting.deer_near(sim, camp), deer - sim.deer_taken * B.DEER, "deer left")
-	check(sim.total_stored(B.Good.FOOD) > 0, "no venison")
+	check(sim.total_stored(B.Good.CATCH) > 0, "no venison")
 	# With a guide it goes faster.
 	var slow := Hunting.ticks_for_a_deer(sim, camp)
 	sim.learned.append(Gifts.Gift.GUIDE)
@@ -84,7 +84,7 @@ func test_hunting_living_off_the_catch() -> void:
 	var dock := _dock(sim)
 	_staff(sim, dock, 2)
 	var fisher := sim.settler_by_id(sim.workers_at(dock.id)[0])
-	dock.add(B.Good.FOOD, 1)
+	dock.add(B.Good.CATCH, 1)
 	fisher.hunger = B.MEAL * 2
 	fisher.clear_task()
 	check(Food.go_to_eat(sim, fisher) and fisher.to_id == dock.id, "the fisher went elsewhere to eat")
@@ -92,7 +92,7 @@ func test_hunting_living_off_the_catch() -> void:
 	var hunter := sim.settler_by_id(sim.workers_at(camp.id)[0])
 	check(not Food.go_to_eat(sim, hunter) or hunter.to_id != camp.id, "eating at a camp with nothing there")
 	# The fish are gone, and so are the fishers, once their catch is carried in.
-	dock.add(B.Good.FOOD, -dock.food())
+	dock.add(B.Good.CATCH, -dock.food())
 	sim.map.fish[dock.spot] = B.FISH - 1
 	for tick in B.TICKS_PER_DAY + 1:
 		sim.tick()
@@ -101,7 +101,7 @@ func test_hunting_living_off_the_catch() -> void:
 	# And the deer.
 	for block in sim.map.deer.keys():
 		sim.map.deer[block] = 0
-	camp.add(B.Good.FOOD, -camp.food())
+	camp.add(B.Good.CATCH, -camp.food())
 	for tick in B.TICKS_PER_DAY + 1:
 		sim.tick()
 	check(sim.workers_at(camp.id).is_empty(), "hunters kept where there are no deer")

@@ -42,7 +42,7 @@ static func find_kitchen_work(sim: Colony, settler: Settler, claims: Claims, kit
 	var room := kitchen.room() - coming
 	var wood: int = kitchen.amount(B.Good.TIMBER)
 	wood += claims.inbound.get(Vector2i(kitchen.id, B.Good.TIMBER), 0)
-	if wood < B.LOW_FIREWOOD and _fetch_wood(sim, settler, claims, kitchen):
+	if wood < B.LOW_FIREWOOD and fetch_wood(sim, settler, claims, kitchen):
 		return true
 	var water: int = kitchen.amount(B.Good.WATER)
 	water += claims.inbound.get(Vector2i(kitchen.id, B.Good.WATER), 0)
@@ -56,7 +56,7 @@ static func find_kitchen_work(sim: Colony, settler: Settler, claims: Claims, kit
 	# Nothing to do at the fire, so lay in more of everything.
 	if water < B.MOST_WATER and _fetch_water(sim, settler, kitchen):
 		return true
-	if wood < B.MOST_FIREWOOD and _fetch_wood(sim, settler, claims, kitchen):
+	if wood < B.MOST_FIREWOOD and fetch_wood(sim, settler, claims, kitchen):
 		return true
 	return room >= load_size and _fetch_food(sim, settler, claims, kitchen, room)
 
@@ -168,9 +168,9 @@ static func workings(sim: Colony, place: Building) -> Dictionary:
 			cooks += Morale.pace(sim, settler) / 100.0
 	return {
 		"cooks": cooks,
-		"food": _far_to(sim, place, [B.Good.FOOD, B.Good.CORN]),
+		"food": far_to(sim, place, B.FRESH),
 		"water": float(Water.water_for(sim, place).get("far", 0.0)),
-		"wood": _far_to(sim, place, [B.Good.TIMBER]),
+		"wood": far_to(sim, place, [B.Good.TIMBER]),
 		"meals": barrel_meals(sim, place),
 		"people": sim.settlers.size() - sim.away_count(),
 		"daily": Food.eaten_a_day(sim),
@@ -209,7 +209,7 @@ static func ate_cold(sim: Colony, place: Building) -> Dictionary:
 
 
 ## How far it is to the closest place with any of these, or 0 if there is none.
-static func _far_to(sim: Colony, place: Building, goods: Array) -> float:
+static func far_to(sim: Colony, place: Building, goods: Array) -> float:
 	var best := INF
 	for source in sim.buildings:
 		if source != place and source.job() != Defs.Job.COOK and goods.any(func(good: B.Good) -> bool: return source.keeps(good) and source.amount(good) > 0):
@@ -268,13 +268,12 @@ static func _fetch_water(sim: Colony, settler: Settler, kitchen: Building) -> bo
 
 
 ## Firewood for a kitchen, if there is any that isn't set aside for building.
-static func _fetch_wood(sim: Colony, settler: Settler, claims: Claims, kitchen: Building) -> bool:
+static func fetch_wood(sim: Colony, settler: Settler, claims: Claims, kitchen: Building) -> bool:
 	var spare := Construction.lumber_to_spare(sim)
 	return spare > 0 and Hauling.fetch_timber(sim, settler, claims, kitchen, mini(spare, B.LOAD[B.Good.TIMBER]))
 
 
-## Food for a kitchen: the ship's provisions and fish while there are any, corn after
-## that, and what has gone bad only when there is nothing else.
+## Food for a kitchen: the fresh catch, then the ship's provisions, corn after that, and what has gone bad only when there is nothing else.
 static func _fetch_food(sim: Colony, settler: Settler, claims: Claims, kitchen: Building, room: int) -> bool:
 	for good in B.FOODS:
 		if Hauling.fetch(sim, settler, claims, kitchen, good, room):

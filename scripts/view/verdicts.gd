@@ -36,6 +36,8 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "Water is %d paces away. %s" % [far, _gain(building, reason, "With a well beside it,")]
 		Why.FAR_WOOD:
 			return "Lumber is %d paces away. %s" % [far, _gain(building, reason, "With a lumber camp close by,")]
+		Why.FAR_STORE:
+			return "The store is %d paces away. %s" % [far, _gain(building, reason, "Beside it,")]
 		Why.FOUL_WATER:
 			return "The water makes people sick. %s" % ("It will be better after the summer." if reason["well"] else "A well nearby would be better.")
 		Why.ATE_FAR:
@@ -92,6 +94,8 @@ static func _gain(building: Building, reason: Dictionary, how: String) -> String
 	match building.kind:
 		Defs.LUMBER_CAMP:
 			return "%s about %d more %s a week." % [how, gain, "load" if gain == 1 else "loads"]
+		Defs.SMOKEHOUSE:
+			return "%s about %s more a week." % [how, Widgets.barrels(gain)]
 		Defs.FIELD:
 			return "%s about %s more." % [how, Widgets.barrels(gain)]
 	return "%s it would feed about %d more." % [how, near(gain)]

@@ -94,6 +94,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.WELL and not Water.wells(sim).is_empty():
 		return Defs.Unlock.NONE
+	if unlock == Defs.Unlock.HUNTERS and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done):
+		return Defs.Unlock.NONE
 	return unlock
 
 
@@ -333,7 +335,7 @@ static func finish(sim: Colony, site: Building) -> void:
 	for settler in sim.settlers:
 		if settler.task == Settler.Task.BUILD and settler.to_id == site.id:
 			settler.clear_task()
-	if site.job() == Defs.Job.COOK:
+	if site.job() in [Defs.Job.COOK, Defs.Job.SMOKE]:
 		site.add(B.Good.TIMBER, B.START_FIREWOOD)
 	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST:
 		Crews.release(sim, site)

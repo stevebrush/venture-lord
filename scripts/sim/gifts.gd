@@ -11,7 +11,7 @@ enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES }
 const LESSONS: Array[Gift] = [Gift.GIRDLING, Gift.WEIRS, Gift.BEANS, Gift.GUIDE]
 ## Barrels of each good.
 const GOODS := {
-	Gift.DEER: {B.Good.FOOD: 6},
+	Gift.DEER: {B.Good.CATCH: 6},
 	Gift.CORN: {B.Good.CORN: 8},
 	Gift.SEED: {B.Good.SEED: 2},
 }

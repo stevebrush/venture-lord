@@ -3,6 +3,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -25,6 +26,39 @@ static func know_the_near(sim: Colony) -> void:
 
 static func knows_fish(sim: Colony, spot: Vector2i) -> bool:
 	return sim.unlock_all or sim.map.known_fish.has(spot)
+
+
+enum Season { USUAL, RUN, NONE }
+
+
+## Whether the sturgeon are running, or there are no fish for the winter.
+static func season(sim: Colony) -> Season:
+	if Calendar.is_between(sim.day(), B.RUN_FROM, B.RUN_TO):
+		return Season.RUN
+	return Season.NONE if Calendar.is_in_season(sim.day(), B.FISH_LEAVE, B.FISH_RETURN) else Season.USUAL
+
+
+## Whether there is anything to catch at a stage's spot now.
+static func can_catch(sim: Colony, dock: Building) -> bool:
+	match season(sim):
+		Season.RUN:
+			return true
+		Season.NONE:
+			return false
+	return sim.map.fish.get(dock.spot, 0) >= B.FISHED_OUT
+
+
+## Once a day: word of the seasons as they come round.
+static func tell_season(sim: Colony) -> void:
+	var has_stage := sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.FISHING_STAGE and each.done)
+	if Calendar.is_on(sim.day(), B.RUN_TOLD):
+		sim.tell({"kind": "run_near"})
+	elif Calendar.is_on(sim.day(), B.RUN_FROM):
+		sim.tell({"kind": "run_begins", "has_stage": has_stage})
+	elif has_stage and Calendar.is_on(sim.day(), B.FISH_LEAVE):
+		sim.tell({"kind": "fish_leave"})
+	elif has_stage and Calendar.is_on(sim.day(), B.FISH_RETURN):
+		sim.tell({"kind": "fish_return"})
 
 
 ## How full a fishing stage's spot is, from 0 to 1.
@@ -144,17 +178,17 @@ static func _can_be_reached(sim: Colony, spot: Vector2i) -> bool:
 ## Fishers carry their catch to a store once there is a load of it, or once there
 ## are no more fish to wait for, and otherwise fish.
 static func find_fishing_work(sim: Colony, settler: Settler, claims: Claims, dock: Building) -> bool:
-	var claimed: int = claims.stock.get(Vector2i(dock.id, B.Good.FOOD), 0)
-	var caught := dock.amount(B.Good.FOOD) - claimed
-	var can_fish: bool = sim.map.fish.get(dock.spot, 0) >= B.FISHED_OUT
+	var claimed: int = claims.stock.get(Vector2i(dock.id, B.Good.CATCH), 0)
+	var caught := dock.amount(B.Good.CATCH) - claimed
+	var can_fish := can_catch(sim, dock)
 	if can_fish:
 		caught -= B.KEPT_AT_CAMP  # Something to eat there.
-	if caught >= B.LOAD[B.Good.FOOD] or (caught > 0 and not can_fish):
+	if caught >= B.LOAD[B.Good.CATCH] or (caught > 0 and not can_fish):
 		# To the closest storehouse with room, or else the landing place.
-		var store := Hauling.closest_storehouse(sim, dock, claims, B.LOAD[B.Good.FOOD])
+		var store := Hauling.closest_storehouse(sim, dock, claims, B.LOAD[B.Good.CATCH])
 		if store == null:
 			store = sim.buildings[0]
-		return Hauling.start_haul(sim, settler, B.Good.FOOD, caught, dock.cell, dock.id, store.id)
+		return Hauling.start_haul(sim, settler, B.Good.CATCH, caught, dock.cell, dock.id, store.id)
 	if can_fish and dock.room() > 0:
 		return Tasks.start_at(sim, settler, Settler.Task.FISH, dock.id)
 	return false
@@ -162,19 +196,21 @@ static func find_fishing_work(sim: Colony, settler: Settler, claims: Claims, doc
 
 ## How long one person takes over a barrel.
 static func ticks_for_a_barrel(sim: Colony) -> int:
-	return B.FISH_TICKS * 100 / (B.WEIR_CATCH if Gifts.knows(sim, Gifts.Gift.WEIRS) else 100)
+	var ticks := B.FISH_TICKS * 100 / (B.WEIR_CATCH if Gifts.knows(sim, Gifts.Gift.WEIRS) else 100)
+	return ticks * 100 / B.RUN_CATCH if season(sim) == Season.RUN else ticks
 
 
 static func fish(sim: Colony, settler: Settler) -> void:
 	var dock := sim.building_by_id(settler.to_id)
-	if dock.room() <= 0 or sim.map.fish.get(dock.spot, 0) < B.FISHED_OUT:
+	if dock.room() <= 0 or not can_catch(sim, dock):
 		settler.clear_task()
 		return
 	dock.making += 1
 	if dock.making >= ticks_for_a_barrel(sim):
 		dock.making = 0
-		sim.map.fish[dock.spot] -= B.FISH
-		dock.add(B.Good.FOOD, 1)
+		if season(sim) != Season.RUN:
+			sim.map.fish[dock.spot] -= B.FISH
+		dock.add(B.Good.CATCH, 1)
 		sim.barrels_caught += 1
 		settler.clear_task()
 
@@ -182,15 +218,17 @@ static func fish(sim: Colony, settler: Settler) -> void:
 ## Once a day: a stage whose fish are gone sends its people home, once they have carried
 ## away what they caught, and doesn't ask for any until there are fish worth going after.
 static func dismiss_if_fished_out(sim: Colony) -> void:
+	var now := season(sim)
 	for dock in sim.buildings:
 		if dock.kind != Defs.FISHING_STAGE or not dock.done:
 			continue
 		var fish: int = sim.map.fish.get(dock.spot, 0)
-		if dock.spent and fish >= B.FISH_BACK:
+		if dock.spent and (now == Season.RUN or now == Season.USUAL and fish >= B.FISH_BACK):
 			dock.spent = false
-		if dock.food() > 0 or fish >= B.FISHED_OUT:
+		if dock.food() > 0 or can_catch(sim, dock):
 			continue
 		dock.spent = true
 		if not sim.workers_at(dock.id).is_empty():
 			Crews.free_people(sim, sim.workers_at(dock.id))
-			sim.tell({"kind": "fished_out", "name": dock.title()})
+			if now == Season.USUAL:  # Everyone knows that there are none in winter.
+				sim.tell({"kind": "fished_out", "name": dock.title()})

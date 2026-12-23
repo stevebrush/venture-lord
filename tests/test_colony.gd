@@ -946,7 +946,7 @@ func _fed_lately(sim: Colony, days: float) -> int:
 
 ## Every barrel there has been, whatever became of it.
 func _barrels(sim: Colony) -> int:
-	return _everywhere(sim, B.Good.FOOD) + sim.barrels_cooked + sim.barrels_gone_bad + sim.barrels_eaten_cold
+	return _everywhere(sim, B.Good.FOOD) + _everywhere(sim, B.Good.CATCH) + sim.barrels_cooked + sim.barrels_gone_bad + sim.catch_gone_bad + sim.barrels_eaten_cold
 
 
 func test_hard_work_takes_twice_the_food() -> void:
@@ -1188,19 +1188,19 @@ func test_fishing() -> void:
 	check_eq(_barrels(sim), B.START_FOOD + caught, "barrels")
 
 	# With nowhere better, the catch goes to the landing place.
-	check(sim.buildings[0].amount(B.Good.FOOD) > B.START_FOOD + caught - 7, "the catch isn't at the landing place")
-	check(dock.amount(B.Good.FOOD) < 6, "the catch is piling up on the stage")
+	check(sim.buildings[0].amount(B.Good.CATCH) + sim.catch_gone_bad > caught - 7, "the catch isn't at the landing place")
+	check(dock.amount(B.Good.CATCH) < 6, "the catch is piling up on the stage")
 
 	# With a storehouse, it goes there instead, until that is full.
 	var store := _place(sim, sim.map.landing - Vector2i(5, 0))
 	sim.apply_command({"type": "dev_finish", "id": store.id})
 	_run(sim, 10)
-	check(store.amount(B.Good.FOOD) >= 3, "only %d barrels in the storehouse" % store.amount(B.Good.FOOD))
+	check(store.food() >= 3, "only %d barrels in the storehouse" % store.food())
 	store.add(B.Good.FOOD, store.room())
-	var beach := sim.buildings[0].amount(B.Good.FOOD)
+	var beach := sim.buildings[0].food()
 	_run(sim, 10)
-	check_eq(store.amount(B.Good.FOOD), 200, "barrels in a full storehouse")
-	check(sim.buildings[0].amount(B.Good.FOOD) > beach, "a full storehouse stopped the fishing")
+	check_eq(store.slots_taken(), 200, "barrels in a full storehouse")
+	check(sim.buildings[0].food() > beach, "a full storehouse stopped the fishing")
 
 
 func test_fishing_too_hard_empties_a_spot() -> void:
@@ -1208,10 +1208,11 @@ func test_fishing_too_hard_empties_a_spot() -> void:
 	var caught: Array[int] = []
 	for count: int in [2, 6]:
 		var sim := _colony()
+		sim.tick_count = 92 * B.TICKS_PER_DAY  # 1 August, when the sturgeon have gone.
 		var dock := _dock(sim)
 		_staff(sim, dock, count)
 		check_eq(Fishing.fish_left(sim, dock), 1.0, "fish at first")
-		_run(sim, 200)
+		_run(sim, 100)
 		left.append(Fishing.fish_left(sim, dock))
 		caught.append(sim.barrels_caught)
 		var told := sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "fished_out")
@@ -1222,7 +1223,7 @@ func test_fishing_too_hard_empties_a_spot() -> void:
 		check(Fishing.fish_left(sim, dock) > 0.9, "only %.2f back after a rest" % Fishing.fish_left(sim, dock))
 	check(left[0] > 0.4, "two people left %.2f" % left[0])
 	check(left[1] < left[0], "six people left %.2f, and two %.2f" % [left[1], left[0]])
-	check(caught[1] < caught[0] * 2, "six people caught %d, two caught %d" % [caught[1], caught[0]])
+	check(caught[1] < caught[0] * 5 / 2, "six people caught %d, two caught %d" % [caught[1], caught[0]])
 
 
 func test_fish_breed_best_when_half_full() -> void:
@@ -1281,10 +1282,10 @@ func test_cooks_only_use_stores() -> void:
 	var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0))
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
 	var dock := _dock(sim)
-	dock.add(B.Good.FOOD, 9)
+	dock.add(B.Good.CATCH, 9)
 	_staff(sim, fire, 4)
 	_run(sim, 4)
-	check_eq(dock.amount(B.Good.FOOD), 9, "barrels left on the stage")
+	check_eq(dock.amount(B.Good.CATCH), 9, "barrels left on the stage")
 	check(Kitchens.lacks_food(sim, fire), "the kitchen should say it has no food")
 
 

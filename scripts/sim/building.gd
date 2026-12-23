@@ -17,6 +17,7 @@ var work := 0  ## Person-ticks spent on it.
 var stock: Dictionary[int, int] = {}
 var damp := 0  ## Tiles of marsh nearby, up to Balance.DAMPEST. Food spoils faster.
 var rot := 0  ## Spoiling since the last whole barrel went bad.
+var turned := 0  ## The same for the fresh catch, which has its own pace.
 var ruin := 0  ## The same for bad ones, since the last was lost.
 var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
 var opened := 0  ## Left in a barrel people are eating from, counted the same way.
@@ -95,7 +96,7 @@ func work_kind() -> Defs.Work:
 	if not done:
 		return Defs.Work.BUILDING
 	match job():
-		Defs.Job.COOK:
+		Defs.Job.COOK, Defs.Job.SMOKE:
 			return Defs.Work.COOKING
 		Defs.Job.FISH:
 			return Defs.Work.FISHING
@@ -206,6 +207,7 @@ func to_dict() -> Dictionary:
 		"stock": goods,
 		"damp": damp,
 		"rot": rot,
+		"turned": turned,
 		"cooked": cooked,
 		"opened": opened,
 		"rancid": rancid,
@@ -235,6 +237,7 @@ func from_dict(data: Dictionary) -> void:
 	work = int(data["work"])
 	damp = int(data["damp"])
 	rot = int(data["rot"])
+	turned = int(data["turned"])
 	cooked = int(data["cooked"])
 	opened = int(data["opened"])
 	rancid = int(data["rancid"])

@@ -35,7 +35,7 @@ func test_dismantle_each_kind() -> void:
 	_lend_seed(sim, 3)
 	for kind: String in Defs.CAN_BUILD:
 		var near := sim.map.landing - Vector2i(9, 0)
-		if kind == Defs.KITCHEN:  # It has to have a well by it.
+		if kind == Defs.KITCHEN:
 			_finished(sim, Defs.WELL, near)
 		var building := _finished(sim, kind, near if kind != Defs.FISHING_STAGE else sim.map.landing)
 		if kind == Defs.GRAVEYARD:
@@ -153,6 +153,9 @@ func test_dismantle_at_random() -> void:
 				var near := sim.map.landing - Vector2i(dice.randi_range(0, 16), dice.randi_range(-14, 14))
 				if kind == Defs.FISHING_STAGE:  # There are only a few places for one.
 					near = sim.map.fish.keys()[dice.randi_range(0, sim.map.fish.size() - 1)]
+				if kind == Defs.KITCHEN:  # It has to have a well by it.
+					for well in sim.buildings:
+						near = well.cell if well.kind == Defs.WELL and well.done else near
 				for reach in 10:
 					var cell := near + Vector2i(dice.randi_range(-reach, reach), dice.randi_range(-reach, reach))
 					if sim.map.in_bounds(cell) and Construction.placement_problem(sim, kind, cell) == "":

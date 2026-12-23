@@ -12,6 +12,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -23,9 +24,10 @@ enum Why {
 	FAR_TREES, FEW_TREES, NO_TREES_NEAR,  # Lumber camps.
 	SOIL, WEEDS, DROUGHT, FROST,  # Fields.
 	MARSH, SICK_BEDS,  # Bunkhouses.
+	FAR_STORE,  # Smokehouses.
 }
 
-const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE]
+const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.SMOKEHOUSE]
 const MOST := 3  ## Reasons given at once.
 const TELLS := 10  ## Percent it has to cost, to be worth a word.
 const STRUGGLES := 40  ## Percent from which it is more than that it could be better.
@@ -33,6 +35,7 @@ const CLOSE := 5.0  ## Cells. As near as anything can be expected to be.
 const DAYS_TO_JUDGE_RAIN := 12
 const TREES_NEAR := 8  ## Cells round a lumber camp.
 const FEW_NEAR := 10  ## Trees within that.
+const BEHIND := 6  ## Barrels to spare, from which a smokehouse isn't keeping up.
 
 
 ## The "verdict", and the "reasons" for it: each with "why", what it "cost"s in percent,
@@ -66,6 +69,13 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 			reasons = _farming(sim, building)
 		Defs.BUNKHOUSE:
 			reasons = _housing(sim, building)
+		Defs.SMOKEHOUSE:
+			if is_empty or Smoking.has_nothing(sim, building):
+				verdict = Verdict.NONE
+			elif Smoking.lacks_wood(sim, building):
+				verdict = Verdict.STRUGGLING
+			else:
+				reasons = _smoking(sim, building)
 	var worst: int = reasons.reduce(func(most: int, each: Dictionary) -> int: return maxi(most, each["cost"]), 0)
 	reasons.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a["why"] == Why.NOT_ENOUGH) != (b["why"] == Why.NOT_ENOUGH):
@@ -93,6 +103,10 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			_add_soil(reasons, plan)
 		Defs.BUNKHOUSE:
 			_add_marsh(reasons, plan)
+		Defs.SMOKEHOUSE:
+			var workings := Smoking.workings(sim, plan)
+			workings["hands"] = float(plan.workers_full())
+			_add_walks(reasons, workings)
 	return reasons
 
 
@@ -204,6 +218,29 @@ static func _housing(sim: Colony, house: Building) -> Array[Dictionary]:
 	_add_marsh(reasons, house)
 	_add(reasons, Why.SICK_BEDS, sick * 100 / maxi(1, living.size()), {"count": sick, "living": living.size()})
 	return reasons
+
+
+## Nothing is wrong with one that keeps up with the catch.
+static func _smoking(sim: Colony, house: Building) -> Array[Dictionary]:
+	var reasons: Array[Dictionary] = []
+	if Smoking.to_spare(sim) < BEHIND:
+		return reasons
+	var workings := Smoking.workings(sim, house)
+	_add_crew(reasons, sim, house, func(hands: float) -> int: return _smoked_with(workings, "hands", hands))
+	_add_walks(reasons, workings)
+	return reasons
+
+
+static func _add_walks(reasons: Array[Dictionary], workings: Dictionary) -> void:
+	for each: Array in [[Why.FAR_STORE, "catch"], [Why.FAR_WOOD, "wood"]]:
+		if workings[each[1]] > CLOSE:
+			_add_gain(reasons, each[0], Smoking.a_week(workings), _smoked_with(workings, each[1], CLOSE), {"far": roundi(workings[each[1]])})
+
+
+static func _smoked_with(workings: Dictionary, what: String, value: float) -> int:
+	var changed := workings.duplicate()
+	changed[what] = value
+	return Smoking.a_week(changed)
 
 
 ## Measured against the least that is called good.

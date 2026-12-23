@@ -14,6 +14,7 @@ signal workers_finished(workers: Array[int], chosen: bool)
 signal ordered(command: Dictionary)
 
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -285,7 +286,7 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Lumber", "text": lumber})
 	if _building.job() == Defs.Job.FARM:
 		rows.append_array(_field_rows())
-	if _building.keeps(B.Good.FOOD):
+	if _building.keeps(B.Good.CATCH):
 		var food := "%d barrels" % _building.food()
 		if int(def["slots"]) >= 0:
 			food = "%d of %d barrels" % [_building.food(), def["slots"]]
@@ -317,13 +318,20 @@ func _finished_rows() -> Array[Dictionary]:
 			Defs.Job.FISH:
 				var count := _sim.workers_at(_building.id).size()
 				rows.append({"heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
-					Widgets.barrels(_weekly_catch(count)), Widgets.barrels(_building.amount(B.Good.FOOD))
+					Widgets.barrels(_weekly_catch(count)), Widgets.barrels(_building.amount(B.Good.CATCH))
 				]})
 				rows.append({"heading": "Fish", "text": "%s\n%s" % [
-					Widgets.sentence(Widgets.fish_state(Fishing.fish_left(_sim, _building))), _fishing_advice(count)
+					Widgets.sentence(Widgets.spot_state(_sim, Fishing.fish_left(_sim, _building))), _fishing_advice(count)
 				]})
+			Defs.Job.HUNT:
+				rows.append({"heading": "Catch", "text": "%s waiting to be carried" % Widgets.barrels(_building.amount(B.Good.CATCH))})
+				rows.append({"heading": "Deer", "text": "About %d within reach" % (Hunting.deer_near(_sim, _building) / B.DEER)})
+			Defs.Job.SMOKE:
+				rows.append_array(_smoking_rows())
 			_:
 				rows.append(_slots_row())
+				if _building.amount(B.Good.CATCH) > 0:
+					rows.append({"heading": "Fresh catch", "text": "%s, which will go bad in days" % Widgets.barrels(_building.amount(B.Good.CATCH))})
 				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
 				if _building.amount(B.Good.SEED) > 0:
 					rows.append({"heading": "Seed corn", "text": "Plant from %s to %s" % [
@@ -524,7 +532,26 @@ func _meals_of_wood() -> int:
 	return maxi(0, barrels) * Kitchens.barrel_meals(_sim, _building)
 
 
+## What the smokehouse has to do, and what it has done.
+func _smoking_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if not _sim.workers_at(_building.id).is_empty():
+		rows.append({"heading": "Smokes", "text": "Up to %s a week" % Widgets.barrels(Smoking.a_week(Smoking.workings(_sim, _building)))})
+	rows.append({"heading": "Catch", "text": "%s hanging here\n%s more to spare in the stores\nThe cooks are left enough for a day" % [
+		Widgets.barrels(_building.amount(B.Good.CATCH)), Widgets.barrels(Smoking.to_spare(_sim)),
+	]})
+	rows.append({"heading": "Smoked", "text": "%s so far" % Widgets.barrels(_sim.barrels_smoked)})
+	var wood := maxi(0, _building.amount(B.Good.TIMBER) * B.SMOKED_PER_LOAD - _building.burned)
+	rows.append({"heading": "Firewood", "text": "%d loads, enough for %s" % [_building.amount(B.Good.TIMBER), Widgets.barrels(wood)]})
+	return rows
+
+
 func _fishing_advice(count: int) -> String:
+	match Fishing.season(_sim):
+		Fishing.Season.RUN:
+			return "Until %s. They won't run out" % Calendar.day_text(B.RUN_TO)
+		Fishing.Season.NONE:
+			return "Those who fished here can do other work"
 	if count > _steady_fishers():
 		return "They will run out in time. Left alone, they come back"
 	return "Not enough people here to empty it"

@@ -5,7 +5,7 @@ extends RefCounted
 ## graze close to a building, though a hunter's camp doesn't trouble them. They are thinned by hunting and by felling the trees, and
 ## come back in the fawning season. Hunters fetch a musket, go out to where the deer are
 ## thickest within reach of their camp, and bring in a barrel of venison for each deer.
-## It goes off as fast as anything left in the open. They eat at the camp, roasting some
+## They eat at the camp, roasting some
 ## of it at the fire, so as not to walk home for every meal.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -126,16 +126,16 @@ static func ticks_for_a_deer(sim: Colony, camp: Building) -> int:
 ## Hunters carry their venison to a store once there is a load of it, or once there are
 ## no more deer to go after, and otherwise go out to where the deer are.
 static func find_hunting_work(sim: Colony, settler: Settler, claims: Claims, camp: Building) -> bool:
-	var claimed: int = claims.stock.get(Vector2i(camp.id, B.Good.FOOD), 0)
-	var taken := camp.amount(B.Good.FOOD) - claimed
+	var claimed: int = claims.stock.get(Vector2i(camp.id, B.Good.CATCH), 0)
+	var taken := camp.amount(B.Good.CATCH) - claimed
 	var block := best_block(sim, camp)
 	if block != Colony.NOWHERE:
 		taken -= B.KEPT_AT_CAMP  # Something to eat there.
-	if taken >= B.LOAD[B.Good.FOOD] or (taken > 0 and block == Colony.NOWHERE):
-		var store := Hauling.closest_storehouse(sim, camp, claims, B.LOAD[B.Good.FOOD])
+	if taken >= B.LOAD[B.Good.CATCH] or (taken > 0 and block == Colony.NOWHERE):
+		var store := Hauling.closest_storehouse(sim, camp, claims, B.LOAD[B.Good.CATCH])
 		if store == null:
 			store = sim.buildings[0]
-		return Hauling.start_haul(sim, settler, B.Good.FOOD, taken, camp.cell, camp.id, store.id)
+		return Hauling.start_haul(sim, settler, B.Good.CATCH, taken, camp.cell, camp.id, store.id)
 	if block == Colony.NOWHERE or camp.room() <= 0:
 		return false
 	var spot := _stand_in(sim, settler, block)
@@ -174,7 +174,7 @@ static func hunt(sim: Colony, settler: Settler) -> void:
 	if camp.making >= ticks_for_a_deer(sim, camp):
 		camp.making = 0
 		sim.map.deer[block] -= B.DEER
-		camp.add(B.Good.FOOD, 1)
+		camp.add(B.Good.CATCH, 1)
 		sim.deer_taken += 1
 		settler.clear_task()
 	elif settler.load >= B.HUNT_STINT:

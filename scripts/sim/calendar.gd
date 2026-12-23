@@ -47,6 +47,13 @@ static func is_between(days_since_start: int, from: Vector2i, to: Vector2i) -> b
 	return today >= from and today <= to
 
 
+## The same for a season that may go on past the end of the year. The last day doesn't count.
+static func is_in_season(days_since_start: int, from: Vector2i, until: Vector2i) -> bool:
+	var now := date(days_since_start)
+	var today := Vector2i(now["month"], now["day"])
+	return today >= from and today < until if from < until else today >= from or today < until
+
+
 static func is_on(days_since_start: int, when: Vector2i) -> bool:
 	return is_between(days_since_start, when, when)
 

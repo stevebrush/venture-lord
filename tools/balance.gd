@@ -12,6 +12,7 @@ extends SceneTree
 ## Add --outpost=yes to build an outpost after the first cook fire, and a hunter's camp
 ## near it, or --outpost=well to dig a well there first.
 ## Add --kitchen=yes to build a kitchen once there is a well, and let the cook fires go.
+## Add --smoke=yes to build a smokehouse once there is a hunter's camp.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
@@ -89,10 +90,11 @@ func _play(seed_value: int, days: int) -> void:
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
-	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d stolen, %d caught, %d ran off; %d barrels left" % [
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
 		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken,
 		sim.thefts, sim.thieves_caught, sim.deserted.size(), sim.total_food(),
+		sim.catch_gone_bad, sim.barrels_smoked,
 	])
 
 
@@ -136,6 +138,9 @@ func _govern(sim: Colony) -> void:
 				if fire.kind == Defs.COOK_FIRE and fire.done and Kitchens.is_nearly_full(kitchens[0]):
 					sim.apply_command({"type": "dismantle", "id": fire.id})
 					break
+	if _options.get("smoke", "") == "yes" and Construction.waits_for(sim, Defs.SMOKEHOUSE) == Defs.Unlock.NONE:
+		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE):
+			_build(sim, Defs.SMOKEHOUSE)
 	for wanted: Array in WANTED:
 		if wanted[0] == Defs.BUNKHOUSE and sim.day() < HOUSES_FROM:
 			continue

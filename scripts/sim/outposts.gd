@@ -48,7 +48,7 @@ static func take_food(sim: Colony, count: int) -> Dictionary[B.Good, int]:
 	var claims := Claims.of(sim)
 	var taken: Dictionary[B.Good, int] = {}
 	for is_outpost: bool in [false, true]:
-		for good in B.FRESH:
+		for good in B.FOR_THE_ROAD:
 			for store in sim.buildings:
 				if store.is_food_store() and (store.kind == Defs.OUTPOST) == is_outpost:
 					var there := store.amount(good) - int(claims.stock.get(Vector2i(store.id, good), 0))

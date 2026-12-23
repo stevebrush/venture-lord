@@ -18,6 +18,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const MapView := preload("res://scripts/view/map/map_view.gd")
@@ -753,7 +754,7 @@ func _color_for(plan: Building) -> Color:
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not Farming.grows_this_year(sim, plan))
-	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP] and Effectiveness.of_spot(sim, plan).any(
+	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
 	))
 
@@ -791,9 +792,12 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var sharing := Hunting.camps_sharing(sim, camp)
 			var deer := "About %d deer within reach" % (Hunting.deer_near(sim, camp) / B.DEER)
 			return deer if sharing == 0 else "%s, shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
+		if _kind == Defs.SMOKEHOUSE:
+			var workings := Smoking.workings(sim, Construction.plan_building(sim, _kind, _footprint(cell).position))
+			return "The nearest store is %d paces off, and lumber %d" % [roundi(workings["catch"]), roundi(workings["wood"])]
 		if _kind == Defs.FISHING_STAGE:
 			var dock := Construction.plan_building(sim, _kind, _footprint(cell).position)
-			return "Here: %s" % Widgets.fish_state(Fishing.fish_left(sim, dock))
+			return "Here: %s" % Widgets.spot_state(sim, Fishing.fish_left(sim, dock))
 		if _kind == Defs.FIELD and _spot_color == Outline.GOOD:
 			return "Dark earth, the best for corn"
 		if _kind == Defs.FIELD:
@@ -805,7 +809,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return "Thin soil, corn will do poorly" if Widgets.soil(field.crop.soil) == "ordinary" else "Marsh, corn will do badly"
 	for spot in sim.map.fish.keys().filter(func(spot: Vector2i) -> bool: return Fishing.knows_fish(sim, spot)):
 		if WorldMap.distance(spot, cell) < 2.0 and _tool != Hud.Tool.BUILD:
-			return "Fishing spot: %s" % Widgets.fish_state(sim.map.fish[spot] / float(B.MOST_FISH))
+			return "Fishing spot: %s" % Widgets.spot_state(sim, sim.map.fish[spot] / float(B.MOST_FISH))
 	var settler := _map.settler_at(sim, mouse)
 	if settler != null:
 		return _describe_settler(settler)

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## BAD is food that has gone bad, whatever it was. HOOKS are what one person needs to
 ## fish with.
-enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET }
+enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH }
 enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -110,15 +110,17 @@ const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4, Good.CATCH: 3}
 
 ## What people can eat, in the order cooks use it. Seed corn isn't food, and keeps
 ## until it is planted. Nobody touches what has gone bad while there is any FRESH.
-const FOODS: Array[Good] = [Good.FOOD, Good.CORN, Good.BAD]
-const FRESH: Array[Good] = [Good.FOOD, Good.CORN]
+## The fresh CATCH, fish and venison, goes first, as it won't keep.
+const FOODS: Array[Good] = [Good.CATCH, Good.FOOD, Good.CORN, Good.BAD]
+const FRESH: Array[Good] = [Good.CATCH, Good.FOOD, Good.CORN]
+const FOR_THE_ROAD: Array[Good] = [Good.FOOD, Good.CORN, Good.CATCH]  ## What parties take, the best to travel with first.
 const TOOLS: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET]
 ## What takes up slots: one for each barrel or tool.
-const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET, Good.FOOD, Good.CORN, Good.SEED, Good.BAD]
+const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET, Good.CATCH, Good.FOOD, Good.CORN, Good.SEED, Good.BAD]
 
 ## Weather, in days: the shortest and longest spells. It rains about one day in
 ## six. The sky gives a day's warning.
@@ -313,6 +315,8 @@ const BAKER_MEALS := 1  ## More from each, while there is a baker.
 const MOST_OVEN_MEALS := 240
 const KITCHEN_REACH := 10.0  ## Tiles. It has to be this near a well.
 const FISH_TICKS := 8 * TICKS_PER_DAY  ## For a barrel.
+const SMOKE_TICKS := TICKS_PER_DAY / 3  ## The same, at a smokehouse.
+const SMOKED_PER_LOAD := 2  ## Barrels smoked over each load of timber.
 
 ## Firewood. A kitchen starts with some deadwood from clearing the ground.
 const BARRELS_PER_LOAD := 2  ## Cooked over each load of timber.
@@ -419,6 +423,15 @@ const FISH_BACK := 8 * FISH  ## and asks for them again with this many.
 const MOST_FISH := 40 * FISH  ## At one spot.
 const FISH_A_WEEK := 2 * FISH
 const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are left.
+## The seasons for fish, as (month, day). While the sturgeon run, people catch RUN_CATCH
+## percent, and it takes nothing from what a spot has, as more keep coming in. Everyone hears of it
+## from RUN_TOLD, in time to get ready. In winter there are none at all.
+const RUN_TOLD := Vector2i(5, 25)
+const RUN_FROM := Vector2i(6, 15)
+const RUN_TO := Vector2i(7, 31)
+const RUN_CATCH := 300
+const FISH_LEAVE := Vector2i(11, 15)
+const FISH_RETURN := Vector2i(3, 1)
 
 ## Rivers. All of these are in tiles, and how far up is from the mouth.
 const MOUTH_AWAY := Vector2i(27, 42)  ## Along the shore from the landing place.
@@ -496,6 +509,9 @@ const SPOIL_OPEN := 45
 const SPOIL_STORED := 6
 const SPOIL_DAMP := 30
 const SPOIL_OUT_OF := 10000
+## The same for fish and venison that nobody has smoked, wherever they are kept: half of it
+## within five days.
+const SPOIL_CATCH := 1500
 ## That is how much goes bad. This much of what is bad already is lost for good.
 const SPOIL_BAD := 400
 ## Bad barrels turn the ones beside them: with nothing but bad ones round it, a barrel

@@ -284,6 +284,18 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "fished_out":
 			lines.append("The fish at the %s are gone, and its people are idle. They will come back in time." % item["name"].to_lower())
 			bad = true
+		elif item["kind"] == "run_near":
+			lines.append("Big fish are showing in the river. The sturgeon run from %s, and there will be more than you can eat." % Calendar.day_text(B.RUN_FROM))
+		elif item["kind"] == "run_begins":
+			lines.append("The sturgeon are running, until %s. %s" % [Calendar.day_text(B.RUN_TO), "Fishing stages bring in three times as much." if item["has_stage"] else "A fishing stage would bring in three times as much."])
+		elif item["kind"] == "fish_leave":
+			lines.append("The fish have left for the winter, and your fishers are idle. They come back on %s." % Calendar.day_text(B.FISH_RETURN))
+			bad = true
+		elif item["kind"] == "fish_return":
+			lines.append("The fish are back. Your fishing stages can be worked again.")
+		elif item["kind"] == "catch_bad":
+			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else "A smokehouse would keep it."))
+			bad = true
 		elif item["kind"] == "hunted_out":
 			lines.append("There are no deer left near the %s, and its hunters are idle. More come each June." % item["name"].to_lower())
 			bad = true

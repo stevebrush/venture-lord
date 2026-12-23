@@ -12,6 +12,7 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -102,6 +103,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.done and site.spent:
 		if site.job() == Defs.Job.HUNT:
 			return "no deer left, and resting until they come back"
+		if Fishing.season(sim) == Fishing.Season.NONE:
+			return "no fish in winter, and resting until %s" % Calendar.day_text(B.FISH_RETURN)
 		return "fished out, and resting until there are more"
 	var stage := Crews.stage(sim, site)
 	if stage == Colony.Stage.DONE:
@@ -129,6 +132,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if Kitchens.is_redundant(sim, site):
 		return "not needed now that the kitchen feeds everyone"
 	if sim.workers_at(site.id).is_empty():
+		if site.job() == Defs.Job.SMOKE and Smoking.has_nothing(sim, site):
+			return "nothing to smoke, and nobody there"
 		return "needs people"
 	if site.job() == Defs.Job.COOK:
 		if Kitchens.is_full(site):
@@ -141,7 +146,13 @@ static func _doing(sim: Colony, site: Building) -> String:
 			return "waiting for water"
 		return "cooking"
 	if site.job() == Defs.Job.FISH:
-		return "waiting for more fish" if Fishing.fish_left(sim, site) * B.MOST_FISH < B.FISH else "fishing"
+		if Fishing.season(sim) == Fishing.Season.RUN:
+			return "fishing, while the sturgeon run"
+		return "fishing" if Fishing.can_catch(sim, site) else "waiting for more fish"
+	if site.job() == Defs.Job.SMOKE:
+		if Smoking.lacks_wood(sim, site):
+			return "needs firewood" if Woodcutting.has_lumber_camp(sim) else "needs a lumber camp for firewood"
+		return "nothing to smoke, as the cooks use all the catch" if Smoking.has_nothing(sim, site) else "smoking"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -191,6 +202,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["nobody has died", "God be thanked, there is nobody to bury yet."]
 		Defs.Unlock.WELL:
 			return ["no well", "You need a well first."]
+		Defs.Unlock.HUNTERS:
+			return ["no hunters", "You need a hunter's camp first."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -201,6 +214,7 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
 		Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site) or site.choosing_seed
 		or Kitchens.lacks_wood(sim, site) or Kitchens.lacks_food(sim, site) or is_short_of_seed(sim, site)
+		or Smoking.lacks_wood(sim, site)
 	)
 
 
@@ -215,7 +229,7 @@ static func purpose(kind: String) -> String:
 		Defs.KITCHEN:
 			return "Bread ovens in a cellar near a well. One feeds the whole colony, makes more of each barrel and burns less wood. People like its bread, and a baker makes it go further still."
 		Defs.FISHING_STAGE:
-			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone."
+			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone. The sturgeon run from %s to %s." % [Calendar.day_text(B.RUN_FROM), Calendar.day_text(B.RUN_TO)]
 		Defs.STOREHOUSE:
 			return "Has %d slots, one for each barrel or tool. Food spoils fast on the beach and slowly in here." % def["slots"]
 		Defs.FIELD:
@@ -232,6 +246,8 @@ static func purpose(kind: String) -> String:
 			return "Its watch, with muskets, walk round the stores near it. Fewer try to steal from those, and most who do are caught and whipped."
 		Defs.HUNTING_CAMP:
 			return "Hunters with muskets bring in venison from the woods about it. The deer get fewer, and come back each June."
+		Defs.SMOKEHOUSE:
+			return "Fresh fish and venison go bad in days. What your cooks can't use in time is hung in the smoke here, and then keeps as long as anything from England."
 		Defs.GRAVEYARD:
 			return "Its crew carry the dead here and bury them. Until then the dead spread sickness, grieve all who see them and spoil food nearby."
 	return ""
@@ -321,6 +337,16 @@ static func regard(value: int) -> String:
 
 
 ## How many fish there are, from 0 to 1, in words.
+## How things are at a fishing spot today, whether the season is in it or how many are left.
+static func spot_state(sim: Colony, left: float) -> String:
+	match Fishing.season(sim):
+		Fishing.Season.RUN:
+			return "the sturgeon are running"
+		Fishing.Season.NONE:
+			return "none in winter, until %s" % Calendar.day_text(B.FISH_RETURN)
+	return fish_state(left)
+
+
 static func fish_state(left: float) -> String:
 	if left >= 0.6:
 		return "plenty of fish"
@@ -355,6 +381,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "carrying, %s" % place
 		Settler.Task.COOK:
 			return "cooking"
+		Settler.Task.SMOKE:
+			return "smoking fish and meat"
 		Settler.Task.FISH:
 			return "fishing"
 		Settler.Task.FARM:

@@ -18,6 +18,8 @@ const Burial := preload("res://scripts/sim/burial.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SEATS := 40  ## Places to eat around a kitchen.
+## Where the catch is as fresh as when it came in: at the stage or camp, and in the smoke.
+const KEEP_IT_FRESH: Array[Defs.Job] = [Defs.Job.HUNT, Defs.Job.FISH, Defs.Job.SMOKE]
 const LIVE_OFF_THE_LAND: Array[Defs.Job] = [Defs.Job.HUNT, Defs.Job.FISH]  ## See _own_catch().
 
 
@@ -273,15 +275,16 @@ static func first_food(building: Building) -> B.Good:
 ## Fresh food goes bad a little at a time, and bad food is lost in the end. What someone
 ## is on their way for is left alone.
 static func spoil(sim: Colony, building: Building) -> void:
-	if building.food() == 0 or sim.day() < B.SPOIL_FROM:
+	if building.food() == 0 or sim.day() < B.SPOIL_FROM or building.job() in KEEP_IT_FRESH:
 		return
 	var a_barrel := B.SPOIL_OUT_OF * B.TICKS_PER_DAY
-	building.rot += building.fresh() * spoil_rate(sim, building)
+	_turn_catch(sim, building, a_barrel)
+	building.rot += (building.fresh() - building.amount(B.Good.CATCH)) * spoil_rate(sim, building)
 	building.ruin += building.amount(B.Good.BAD) * B.SPOIL_BAD
 	if building.rot >= a_barrel:
 		building.rot -= a_barrel
-		var good := first_food(building)
-		if good != B.Good.BAD and _is_unclaimed(sim, building, good):
+		var good := B.Good.FOOD if building.amount(B.Good.FOOD) > 0 else B.Good.CORN
+		if _is_unclaimed(sim, building, good):
 			building.add(good, -1)
 			building.add(B.Good.BAD, 1)
 			sim.barrels_gone_bad += 1
@@ -292,6 +295,20 @@ static func spoil(sim: Colony, building: Building) -> void:
 		if _is_unclaimed(sim, building, B.Good.BAD):
 			building.add(B.Good.BAD, -1)
 			sim.barrels_spoiled += 1
+
+
+## Fish and venison go bad in days, whatever roof they are under.
+static func _turn_catch(sim: Colony, building: Building, a_barrel: int) -> void:
+	building.turned += building.amount(B.Good.CATCH) * B.SPOIL_CATCH
+	if building.turned < a_barrel:
+		return
+	building.turned -= a_barrel
+	if _is_unclaimed(sim, building, B.Good.CATCH):
+		building.add(B.Good.CATCH, -1)
+		building.add(B.Good.BAD, 1)
+		sim.catch_gone_bad += 1
+		if sim.catch_gone_bad == B.WARN_ROT:
+			sim.tell({"kind": "catch_bad", "has_smokehouse": sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE)})
 
 
 ## Once a day, if those are the governor's orders, whatever has gone bad is thrown out.

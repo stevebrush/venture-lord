@@ -9,6 +9,7 @@ const CornLook := preload("res://scripts/view/map/corn_look.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -150,7 +151,7 @@ func point_out(ids: Array[int]) -> void:
 
 ## A model of a kind of building, finished.
 func finished(kind: String) -> ArrayMesh:
-	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16}.get(kind, 0))
+	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6}.get(kind, 0))
 
 
 ## The way a building faces, in radians. A fishing stage reaches out to its spot.
@@ -180,6 +181,12 @@ func _raise(building: Building) -> Drawn:
 	if building.kind == Defs.KITCHEN:  # In the oven's mouth, and out of its chimney.
 		made.fire = fire(Vector3(1.20, 0.17, 0.68), 0.42, Vector3(1.10, 1.6, -0.34))
 		made.root.add_child(made.fire)
+	if building.kind == Defs.SMOKEHOUSE:  # Out of the sight of anyone, but for the smoke.
+		made.fire = fire(Vector3(0, 0.10, 0), 0.3, Vector3(0, 1.5, 0))
+		var smoke: CPUParticles3D = made.fire.get_child(1)
+		smoke.amount = 26
+		smoke.color_ramp.set_color(0, Color(0.42, 0.42, 0.43, 0.55))
+		made.root.add_child(made.fire)
 	if building.is_field():
 		for cell in WorldMap.cells_in(building.rect()):
 			var tile := MeshInstance3D.new()
@@ -205,6 +212,8 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		made.lumber.mesh = _models.pile(true, false, logs) if logs > 0 else null
 	if made.fire != null:
 		var is_tended := building.cooked > 0 or not sim.workers_at(building.id).is_empty()
+		if building.kind == Defs.SMOKEHOUSE:
+			is_tended = Smoking.can_smoke(building)
 		made.fire.visible = building.done and is_tended
 	if building.is_field() and building.done:
 		_show_corn(building, made)
@@ -244,6 +253,8 @@ func _goods(building: Building) -> int:
 			return building.graves
 		Defs.HUNTING_CAMP:
 			return clampi(building.food(), 0, 6)
+		Defs.SMOKEHOUSE:
+			return clampi(building.food(), 0, 6) if building.done else 0
 	return 0
 
 
@@ -273,6 +284,7 @@ func fire(at := Vector3(0, 0.27, 0), scale_by := 1.0, smoke_at := Vector3(0, 0.6
 	var hot := ShaderMaterial.new()
 	hot.shader = preload("res://scripts/view/map/flame.gdshader")
 	hot.set_shader_parameter("noise", _noise)
+	hot.render_priority = 1
 	flame.material_override = hot
 	made.add_child(flame)
 	var smoke := CPUParticles3D.new()
@@ -282,6 +294,7 @@ func fire(at := Vector3(0, 0.27, 0), scale_by := 1.0, smoke_at := Vector3(0, 0.6
 	haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	haze.vertex_color_use_as_albedo = true
+	haze.render_priority = 1  # After the sea, which would be drawn over it.
 	haze.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	haze.albedo_texture = soft_spot()
 	puff.material = haze

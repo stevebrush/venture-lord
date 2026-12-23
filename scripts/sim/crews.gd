@@ -12,6 +12,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
@@ -21,7 +22,7 @@ const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSK
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "digging": 0, "felling trees": 0, "cooking": 0, "fishing": 0,
+		"building": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "fishing": 0,
 		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"waiting": 0, "refusing to work": 0,
 	}
@@ -35,6 +36,8 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 				counts["felling trees"] += 1
 			Settler.Task.COOK:
 				counts["cooking"] += 1
+			Settler.Task.SMOKE:
+				counts["smoking"] += 1
 			Settler.Task.FISH:
 				counts["fishing"] += 1
 			Settler.Task.FARM:
@@ -53,7 +56,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 		match building.job():
 			Defs.Job.FELL:
 				return Colony.Stage.FELL if Woodcutting.marked_count(sim, building.id) > 0 else Colony.Stage.DONE
-			Defs.Job.COOK, Defs.Job.FISH:
+			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.SMOKE:
 				return Colony.Stage.TEND
 			Defs.Job.MOVE:
 				if building.emptying:
@@ -106,6 +109,8 @@ static func needs_people(sim: Colony, building: Building) -> bool:
 	if building.done and building.kind == Defs.OUTPOST:
 		return false  # What is there can stay there.
 	if Kitchens.is_redundant(sim, building):
+		return false
+	if building.job() == Defs.Job.SMOKE and Smoking.has_nothing(sim, building):
 		return false
 	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
 

@@ -54,7 +54,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 41
+const SAVE_VERSION := 42
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -96,6 +96,7 @@ var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
 var deer_taken := 0
+var barrels_smoked := 0
 var thefts := 0
 var thieves_caught := 0
 var deterred_until := 0  ## The day until which thieves think twice. See discipline.gd.
@@ -103,7 +104,8 @@ var deterred_until := 0  ## The day until which thieves think twice. See discipl
 var wrecks: Array[Vector3i] = []
 var barrels_cooked := 0
 var barrels_eaten_cold := 0
-var barrels_gone_bad := 0
+var barrels_gone_bad := 0  ## Not counting the fresh catch.
+var catch_gone_bad := 0
 var barrels_spoiled := 0  ## Bad ones that were lost, or thrown out.
 var food_bought := 0
 var seed_bought := 0
@@ -221,6 +223,7 @@ func tick() -> void:
 		Burial.tidy(self)
 		Hunting.new_day(self)
 		Hunting.dismiss_if_hunted_out(self)
+		Fishing.tell_season(self)
 		Fishing.dismiss_if_fished_out(self)
 		if Worship.is_rest_day(self):
 			rested_on = day()
@@ -478,6 +481,7 @@ func to_dict() -> Dictionary:
 		"loads_cut": loads_cut,
 		"barrels_caught": barrels_caught,
 		"deer_taken": deer_taken,
+		"barrels_smoked": barrels_smoked,
 		"thefts": thefts,
 		"wrecks": wrecks.map(func(wreck: Vector3i) -> Array: return [wreck.x, wreck.y, wreck.z]),
 		"deserted": deserted.duplicate(true),
@@ -486,6 +490,7 @@ func to_dict() -> Dictionary:
 		"barrels_cooked": barrels_cooked,
 		"barrels_eaten_cold": barrels_eaten_cold,
 		"barrels_gone_bad": barrels_gone_bad,
+		"catch_gone_bad": catch_gone_bad,
 		"barrels_spoiled": barrels_spoiled,
 		"keeps_bad_food": keeps_bad_food,
 		"keeps_sabbath": keeps_sabbath,
@@ -560,6 +565,7 @@ func from_dict(data: Dictionary) -> void:
 	loads_cut = int(data["loads_cut"])
 	barrels_caught = int(data["barrels_caught"])
 	deer_taken = int(data["deer_taken"])
+	barrels_smoked = int(data["barrels_smoked"])
 	thefts = int(data["thefts"])
 	wrecks.clear()
 	for entry: Array in data["wrecks"]:
@@ -570,6 +576,7 @@ func from_dict(data: Dictionary) -> void:
 	barrels_cooked = int(data["barrels_cooked"])
 	barrels_eaten_cold = int(data["barrels_eaten_cold"])
 	barrels_gone_bad = int(data["barrels_gone_bad"])
+	catch_gone_bad = int(data["catch_gone_bad"])
 	barrels_spoiled = int(data["barrels_spoiled"])
 	keeps_bad_food = data["keeps_bad_food"]
 	keeps_sabbath = data["keeps_sabbath"]
