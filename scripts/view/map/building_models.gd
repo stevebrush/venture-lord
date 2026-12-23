@@ -32,6 +32,9 @@ const BASKET := Color(0.45, 0.315, 0.16)
 const CORN := Color(0.66, 0.42, 0.06)
 const WATER := Color(0.05, 0.10, 0.12)
 const TENTS: Array[float] = [90.0, 35.0, 145.0, -35.0, 215.0]  ## Which way each tent of an outpost is from its middle, in degrees. The front is open.
+const HOUSE_WINDOWS: Array[Vector2] = [Vector2(-0.36, 0.28), Vector2(-0.36, 0.76), Vector2(0.36, 0.28), Vector2(0.36, 0.76)]  ## Along each side, and up it.
+const BUNK_WINDOWS: Array[Vector2] = [Vector2(-0.45, 0.36), Vector2(0.45, 0.36)]
+const WINDOW := 0.17  ## How wide and high a small one is.
 const STAGES := 5  ## How many steps of building there are to see.
 const HILLS: Array[Vector2] = [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)]
 
@@ -39,6 +42,7 @@ var wood := ShaderMaterial.new()  ## Grained wood, for anything else made of it.
 var _thatch := ShaderMaterial.new()
 var bare := ShaderMaterial.new()
 var _leaf := StandardMaterial3D.new()
+var _hearth := ShaderMaterial.new()
 
 
 func _init(noise: Texture2D) -> void:
@@ -49,6 +53,9 @@ func _init(noise: Texture2D) -> void:
 	_thatch.set_shader_parameter("strength", 0.95)
 	bare.shader = preload("res://scripts/view/map/bare.gdshader")
 	bare.set_shader_parameter("noise", noise)
+	_hearth.shader = preload("res://scripts/view/map/hearth_light.gdshader")
+	_hearth.set_shader_parameter("noise", noise)
+	_hearth.render_priority = 1
 	_leaf.vertex_color_use_as_albedo = true
 	_leaf.roughness = 1.0
 	_leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -77,6 +84,10 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				_bells(maker, Vector3(-(size.x / 2.0 - INSET) + 0.12, 1.62, 0.0))
 		Defs.BUNKHOUSE:
 			_house(maker, thatch, size, 0.62, 1.34, DAUB, stage, false)
+			if stage >= 4:
+				for side: float in [-1.0, 1.0]:
+					for at in BUNK_WINDOWS:
+						_window(maker, Vector3(at.x, at.y, side * (size.y / 2.0 - INSET)), side)
 			if stage == STAGES:  # A fire at each end.
 				var half := size / 2.0 - Vector2(INSET, INSET)
 				maker.box(Vector3(half.x * 0.45, 1.36, 0.0), Vector3(0.22, 0.5, 0.22), Color(0.33, 0.27, 0.215))
@@ -372,11 +383,8 @@ func _family_house(maker: Maker, thatch: Maker, size: Vector2, stage: int) -> vo
 	if stage < 4:
 		return
 	for side: float in [-1.0, 1.0]:  # Windows, with their shutters open.
-		for x: float in [-0.36, 0.36]:
-			for y: float in [0.28, 0.76]:
-				maker.box(Vector3(x, y, side * (half.y + 0.02)), Vector3(0.17, 0.17, 0.03), Color(0.03, 0.024, 0.02))
-				for shutter: float in [-1.0, 1.0]:
-					maker.box(Vector3(x + shutter * 0.13, y, side * (half.y + 0.03)), Vector3(0.075, 0.19, 0.02), BOARDS)
+		for at in HOUSE_WINDOWS:
+			_window(maker, Vector3(at.x, at.y, side * half.y), side)
 	var front := half.x + 0.03
 	maker.box(Vector3(front, 1.26, 0), Vector3(0.03, 0.27, 0.25), Color(0.022, 0.016, 0.012))
 	for side: float in [-1.0, 1.0]:
@@ -391,6 +399,51 @@ func _family_house(maker: Maker, thatch: Maker, size: Vector2, stage: int) -> vo
 		maker.box(Vector3(-half.x - 0.06, 0.038 + i * 0.076, 0), Vector3(0.26, 0.076, 0.36 if i < 14 else 0.26), BRICK * _course(i))
 	maker.box(Vector3(-half.x - 0.06, 2.07, 0), Vector3(0.31, 0.05, 0.31), BRICK * 0.75)
 	maker.box(Vector3(-half.x - 0.06, 2.10, 0), Vector3(0.17, 0.02, 0.17), BAND)
+
+
+## A small window in a wall of daub, with its shutters open.
+func _window(maker: Maker, at: Vector3, side: float) -> void:
+	maker.box(at + Vector3(0, 0, side * 0.02), Vector3(WINDOW, WINDOW, 0.03), Color(0.03, 0.024, 0.02))
+	for shutter: float in [-1.0, 1.0]:
+		maker.box(at + Vector3(shutter * 0.13, 0, side * 0.03), Vector3(0.075, 0.19, 0.02), BOARDS)
+
+
+## The firelight in the windows and the front door of a home, and what falls outside them.
+func hearth_light(kind: String) -> ArrayMesh:
+	const HALO := 0.62
+	const SPILL := Vector2(0.62, 0.80)
+	var half := Vector2(Defs.DEFS[kind]["size"]) / 2.0 - Vector2(INSET, INSET)
+	var maker := Maker.new()
+	var number := 0
+	for side: float in [-1.0, 1.0]:
+		var out := Vector3(0, 0, side)
+		for window: Vector2 in HOUSE_WINDOWS if kind == Defs.HOUSE else BUNK_WINDOWS:
+			var at := Vector3(window.x, window.y, side * (half.y + 0.040))
+			number += 1
+			_lit(maker, at, Vector2(WINDOW, WINDOW), out, Color(number / 16.0, 0, 1.0, 1.0))
+			_lit(maker, at + out * 0.012, Vector2(HALO, HALO), out, Color(number / 16.0, 0, 0.42, 0.0))
+			if window.y < 0.5:
+				_lit(maker, Vector3(window.x, 0.035, side * (half.y + SPILL.y * 0.42)), SPILL, Vector3.UP, Color(number / 16.0, 0, 0.30, 0.0))
+	const DOOR := Vector2(0.23, 0.46)
+	var door := Vector3(half.x + 0.052, DOOR.y / 2.0, 0)
+	_lit(maker, door, DOOR, Vector3.RIGHT, Color((number + 1) / 16.0, 0, 0.55, 1.0))
+	_lit(maker, door + Vector3(0.02, 0, 0), Vector2(HALO, HALO), Vector3.RIGHT, Color((number + 1) / 16.0, 0, 0.30, 0.0))
+	_lit(maker, Vector3(half.x + SPILL.y * 0.42, 0.035, 0), Vector2(SPILL.y, SPILL.x), Vector3.UP, Color((number + 1) / 16.0, 0, 0.34, 0.0))
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, _hearth)
+	return mesh
+
+
+## A flat patch of light that faces `out`. See hearth_light.gdshader for its color.
+func _lit(maker: Maker, at: Vector3, size: Vector2, out: Vector3, color: Color) -> void:
+	var across := Vector3.RIGHT if out != Vector3.RIGHT else Vector3.BACK
+	var up := Vector3.UP if out != Vector3.UP else Vector3.BACK
+	across *= size.x / 2.0
+	up *= size.y / 2.0
+	maker.quad(
+		[at - across + up, at + across + up, at + across - up, at - across - up], out, color,
+		[Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	)
 
 
 ## Barrels stacked in the open, with a ring of tents round them that face in, and the flag

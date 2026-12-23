@@ -206,9 +206,13 @@ func _raise(building: Building) -> Drawn:
 		smoke.amount = 26
 		smoke.color_ramp.set_color(0, Color(0.42, 0.42, 0.43, 0.55))
 		made.body.add_child(made.fire)
-	if CHIMNEYS.has(building.kind):  # Only the smoke. See Winter.
+	if CHIMNEYS.has(building.kind):  # Its smoke, and its light in the windows. See Winter.
 		made.fire = fire(Vector3.ZERO, 0.0, CHIMNEYS[building.kind])
 		made.fire.get_child(0).hide()
+		var light := MeshInstance3D.new()
+		light.mesh = _models.hearth_light(building.kind)
+		light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		made.fire.add_child(light)
 		made.body.add_child(made.fire)
 	if building.is_field():
 		for cell in WorldMap.cells_in(building.rect()):
