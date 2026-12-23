@@ -271,6 +271,23 @@ What the player ran into, in their first long game on random land. "Done" means 
 
 Not proposed: keeping buildings back until the second year, which takes choices away in the very months that have too few of them; and slower building, which is only more waiting. The whole fort went up in about a month.
 
+## Specialized buildings, for later
+
+Steve likes these, and they are for later. Each is unlocked by a person who arrives or a problem that comes up, not by a number of days. They would also give the second year something to spend its idle hands and spare food on. In the order proposed:
+
+| Building | Unlocked by | What it does | What it costs |
+|---|---|---|---|
+| Tar kiln | The first ship, when London asks for pitch and tar | Burns pine stumps into tar to send home, and clears the land | People, and firewood wanted for winter |
+| Infirmary | The first bad outbreak, or a surgeon | Takes the sick out of the bunkhouses, so that less goes round and more get well | Lumber, and healthy people to nurse |
+| Cooperage | A cooper on the first ship | Tighter barrels, so that less rots, and staves to send home | Lumber, all year |
+| Blacksmith | A smith on the second ship | Mends axes and hooks | Tools have to wear out first |
+| Glasshouse | Glassmakers on a later ship, if London thinks well of the governor | A dear thing to send home, which wins favor | A great deal of firewood, for little at first |
+| Palisade, guardhouse and powder magazine | The first attack | Guard people and stores | A great deal of lumber. Pointless until the neighbors can attack |
+
+Not checked yet: when a surgeon and a smith really came.
+
+**Under discussion: a harder start, with a builder among the advisers.** Some of the buildings there are now would be shut at first, and a master carpenter would work out how to make them as problems come up, one at a time, with the player choosing which. The first well in the fort was only dug in about 1609 ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/james-forts-first-well/)), and the first to land lived in tents before there were houses.
+
 ## Set aside, to try if playing calls for it
 
 The worry is that players forget what is only in a menu, such as the rules and exploring. Ideas talked over and not chosen for now: setting each rule at the building it belongs to, a governor's tent that is improved instead of built twice, exploring camps that parties set out from, so that where one stands matters, and a trading post after all. Signs on the map and advisers who speak up help whatever is chosen.
