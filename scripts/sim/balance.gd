@@ -140,6 +140,7 @@ const TOIL := 2
 const MEAL := 7 * TICKS_PER_DAY
 const MEALS_PER_BARREL := 7
 const BARREL := MEAL * MEALS_PER_BARREL
+const HOME_BARREL := MEAL * 6  ## Cooked at home. Households find their own sticks to burn.
 const COLD_BARREL := MEAL * 5  ## Eaten as it comes, it doesn't go as far.
 const EAT_TICKS := 20
 ## People go to eat when they have used up this much since they last did: ten days
@@ -354,7 +355,7 @@ const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
 const RIVER_REACH := 24.0  ## Tiles. Nobody carries a bucket further than this from the river.
 const LOW_WATER := 4  ## With less than this, cooks see to it before they cook.
 const MOST_WATER := 12
-const WELL_REACH := 12  ## People eating cold food drink from a well this near.
+const WELL_REACH := 12  ## People eating at home, or cold food, drink from a well this near.
 const HOLLOWS := 18
 const HOLLOW_SIZE := 2.6  ## Tiles from the middle to the edge, more or less.
 const HOLLOW_INLAND := Vector2i(13, 115)  ## Tiles from the shore.
@@ -557,11 +558,10 @@ const RATS_ROAM := 8.0
 const RATS_BOTHER := 50
 
 ## Family houses. The loft of each holds so many barrels, which are the household's own.
-## They fill it while the colony has food for LOFT_FILLS days, and live off it once there
-## is less than LOFT_OPENS, or when rations are cut. Those at work see to it if they are
-## this close to home.
+## They eat from it when no kitchen or cook fire is close, or when rations are cut, or once
+## the stores hold food for less than LOFT_OPENS days. They fill it while the stores hold
+## more than that. Those at work see to it if they are this close to home.
 const LOFT := 12
-const LOFT_FILLS := 60.0
 const LOFT_OPENS := 20.0
 const LOFT_WALK := 20.0
 const DAMP_REACH := 2  ## Marsh this near makes the ground damp.

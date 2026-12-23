@@ -4,7 +4,7 @@ extends "res://tests/test_colony.gd"
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
-const Trading := preload("res://scripts/sim/trading.gd")
+const Water := preload("res://scripts/sim/water.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -97,8 +97,14 @@ func test_households_draw_people_from_bunkhouses() -> void:
 
 func test_households_fill_the_loft_in_plenty() -> void:
 	var sim := _hungry_colony()
-	var house := _family(sim, 0, 100)
+	var house := _family(sim, 0, 200)
+	sim.apply_command({"type": "set_rations", "ration": B.Ration.SHORT})
 	_run(sim, 6)
+	check_eq(house.food(), 0, "barrels in the loft on short rations")
+	sim.apply_command({"type": "set_rations", "ration": B.Ration.FULL})
+	sim.buildings[0].stock.erase(B.Good.FOOD)
+	sim.buildings[0].add(B.Good.FOOD, 30)
+	_run(sim, 3)
 	check_eq(house.food(), 0, "barrels in the loft with little in the stores")
 	sim.buildings[0].add(B.Good.FOOD, 400)
 	sim.buildings[0].add(B.Good.CORN, 40)
@@ -110,7 +116,7 @@ func test_households_fill_the_loft_in_plenty() -> void:
 	check_eq(Households.in_lofts(sim), house.food(), "barrels in lofts")
 
 
-## Nobody else gets any, and it goes as far as at a cook fire.
+## Nobody else gets any, and it goes further than eaten cold.
 func test_households_live_off_the_loft() -> void:
 	var sim := _hungry_colony()
 	var house := _family(sim, B.LOFT, 0)
@@ -165,3 +171,143 @@ func test_households_bunks_near_rats() -> void:
 		var reasons: Array = Effectiveness.of(sim, bunkhouse)["reasons"]
 		check_eq(reasons.any(func(each: Dictionary) -> bool: return each["why"] == Effectiveness.Why.RATS), count > 0, "whether the bunkhouse's window says so")
 	check(sleeper.home == bunkhouse.id, "")
+
+
+## The first place for a building at least this far inland, along the land from the landing place.
+func _far_out(sim: Colony, kind: String, far: int) -> Building:
+	return _place(sim, sim.map.landing + sim.map.inland() * far, kind)
+
+
+## A lumber camp far from the landing place, with five people at it, and nothing to do there.
+func _far_camp(sim: Colony, far := 26) -> Building:
+	var camp := _far_out(sim, Defs.LUMBER_CAMP, far)
+	sim.apply_command({"type": "dev_finish", "id": camp.id})
+	_staff(sim, camp, 5)
+	return camp
+
+
+func _house_by(sim: Colony, near: Building) -> Building:
+	var house := _place(sim, near.cell + sim.map.leftward() * 4, Defs.HOUSE)
+	sim.apply_command({"type": "dev_finish", "id": house.id})
+	check(Kitchens.middle(house.rect()).distance_to(Kitchens.middle(near.rect())) <= B.EATS_WITHIN, "the house went up too far off")
+	return house
+
+
+func _living(sim: Colony, house: Building) -> Array:
+	return sim.settlers.filter(func(each: Settler) -> bool: return each.home == house.id)
+
+
+func test_households_live_near_their_work() -> void:
+	var sim := _colony()
+	sim.apply_command({"type": "dev_reveal"})
+	var town := _finished(sim, Defs.HOUSE)
+	Housing.house_people(sim)
+	check_eq(_living(sim, town).size(), 6, "lodgers in town")
+	var camp := _far_camp(sim)
+	var house := _house_by(sim, camp)
+	Housing.house_people(sim)
+	var crew := sim.workers_at(camp.id)
+	check(crew.size() == 5 and crew.all(func(id: int) -> bool: return sim.settler_by_id(id).home == house.id), "the lumberjacks don't live by their camp")
+	check_eq(Housing.workers_near(sim, house), 5, "people with work near the house")
+
+	# Someone idle has the last bed, and makes way for a family that works there.
+	check_eq(_living(sim, house).size(), 6, "people in it")
+	sim.apply_command({"type": "dev_families", "count": 1})
+	var wife := _women(sim)[0]
+	Housing.house_people(sim)
+	check(wife.home == town.id and sim.settler_by_id(wife.spouse).home == town.id, "a family with no work there took a lumberjack's bed")
+	var other := _far_camp(sim, 32)
+	sim.apply_command({"type": "send_workers", "id": other.id, "workers": [wife.id, wife.spouse] as Array[int]})
+	var second := _house_by(sim, other)
+	Housing.house_people(sim)
+	check(wife.home in [house.id, second.id] and sim.settler_by_id(wife.spouse).home == wife.home, "a family doesn't follow its work")
+
+	# Families with no work there make way for a crew that has.
+	for settler in sim.settlers:
+		settler.home = 0
+	sim.apply_command({"type": "dev_families", "count": 5})
+	for idle in _women(sim).filter(func(each: Settler) -> bool: return each.site == 0).slice(0, 3):
+		idle.home = house.id
+		sim.settler_by_id(idle.spouse).home = house.id
+	Housing.house_people(sim)
+	check(crew.all(func(id: int) -> bool: return sim.settler_by_id(id).home == house.id), "idle families keep a crew out of the house by its work")
+	check(sim.settlers.all(func(each: Settler) -> bool: return each.spouse < 0 or sim.settler_by_id(each.spouse).home == each.home), "a couple was parted")
+	for each: Building in [town, house, second]:
+		check(_living(sim, each).size() <= 6, "%d people in one house" % _living(sim, each).size())
+
+	# It settles down.
+	var before := sim.settlers.map(func(each: Settler) -> int: return each.home)
+	for i in 3:
+		Housing.house_people(sim)
+	check_eq(sim.settlers.map(func(each: Settler) -> int: return each.home), before, "homes, three days later")
+
+
+## With cooks close by they eat there, and without any, at home.
+func test_households_eat_where_it_is_close() -> void:
+	var sim := _hungry_colony()
+	sim.apply_command({"type": "dev_reveal"})
+	sim.buildings[0].add(B.Good.FOOD, 500)
+	var camp := _far_camp(sim)
+	var house := _house_by(sim, camp)
+	Housing.house_people(sim)
+	house.add(B.Good.CORN, B.LOFT)
+	check_eq(Households.eating_at(sim, house), _living(sim, house).size(), "people who eat at home")
+	var worker: Settler = sim.settler_by_id(sim.workers_at(camp.id)[0])
+	worker.pos = Vector2(house.cell + Vector2i(0, 2))
+	worker.burned = B.EAT_AFTER
+	check(Food.go_to_eat(sim, worker) and worker.to_id == house.id, "a lumberjack doesn't go home to eat")
+	house.opened = 0
+	var barrels := house.food()
+	Food._open_barrels(sim, house, 1)
+	check_eq([house.food(), house.opened], [barrels - 1, B.HOME_BARREL], "a barrel at home")
+
+	var fire := _place(sim, camp.cell - sim.map.leftward() * 4, Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": fire.id})
+	_staff(sim, fire, 2)
+	fire.cooked = 20 * B.MEAL
+	check_eq(Households.eating_at(sim, house), 0, "people who eat at home with a cook fire near")
+	worker.clear_task()
+	check(Food.go_to_eat(sim, worker) and worker.to_id == fire.id, "a lumberjack passes by a cook fire")
+	sim.apply_command({"type": "set_rations", "ration": B.Ration.SHORT})
+	worker.clear_task()
+	check(Food.go_to_eat(sim, worker) and worker.to_id == house.id, "a lumberjack doesn't go home on short rations")
+
+
+func test_households_keep_their_harvest() -> void:
+	var sim := _colony()
+	sim.apply_command({"type": "dev_reveal"})
+	sim.buildings[0].add(B.Good.SEED, 20)
+	var field := _far_out(sim, Defs.FIELD, 16)
+	sim.apply_command({"type": "dev_finish", "id": field.id})
+	var house := _place(sim, field.cell + sim.map.leftward() * 8, Defs.HOUSE)
+	sim.apply_command({"type": "dev_finish", "id": house.id})
+	_staff(sim, field, 5)
+	Housing.house_people(sim)
+	var farmer: Settler = sim.settler_by_id(sim.workers_at(field.id)[0])
+	check_eq(farmer.home, house.id, "where a farmer lives")
+	field.add(B.Good.CORN, 30)
+	_run(sim, 6)
+	check_eq(house.amount(B.Good.CORN), B.LOFT, "corn in the loft")
+	check_eq(sim.buildings[0].amount(B.Good.CORN), 18, "corn at the landing place")
+
+
+func test_households_need_water() -> void:
+	var sim := _hungry_colony()
+	sim.apply_command({"type": "dev_reveal"})
+	var camp := _far_camp(sim)
+	var house := _house_by(sim, camp)
+	Housing.house_people(sim)
+	house.add(B.Good.CORN, B.LOFT)
+	sim.buildings[0].add(B.Good.FOOD, 900)
+	sim.tick_count = 75 * B.TICKS_PER_DAY  # July, when the shore is at its worst.
+	var source := Water.drunk_at(sim, house)
+	check(source["well"] == null and source["water"] == B.Water.UNBEARABLE, "they don't drink from the shore: %s" % source)
+	check(Households.needs_a_well(sim, house), "no sign over it")
+	var told := func() -> bool: return Effectiveness.of(sim, house)["reasons"].any(func(each: Dictionary) -> bool: return each["why"] == Effectiveness.Why.FOUL_WATER)
+	check(told.call(), "its window says nothing of the water")
+	check(Effectiveness.of_spot(sim, house).any(func(each: Dictionary) -> bool: return each["why"] == Effectiveness.Why.FOUL_WATER), "nothing is said while placing one")
+	var well := _place(sim, house.cell + sim.map.leftward() * 3, Defs.WELL)
+	sim.apply_command({"type": "dev_finish", "id": well.id})
+	well.sweet = true
+	check_eq(Water.drunk_at(sim, house)["well"], well, "where they drink")
+	check(not Households.needs_a_well(sim, house) and not told.call(), "it still complains of the water")

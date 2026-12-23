@@ -37,7 +37,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 			add.call(B.Complaint.STARVING, B.COMPLAINTS[B.Complaint.STARVING])
 	if Food.ration_for(sim, settler) != sim.ration:
 		add.call(B.Complaint.NO_WORK_NO_FOOD, B.COMPLAINTS[B.Complaint.NO_WORK_NO_FOOD])
-	match B.Ration.FULL if Households.loft_feeds(sim, settler) else sim.ration:
+	match B.Ration.FULL if Households.eats_at_home(sim, settler) else sim.ration:
 		B.Ration.SHORT:
 			add.call(B.Complaint.SHORT_RATIONS, B.COMPLAINTS[B.Complaint.SHORT_RATIONS])
 		B.Ration.STARVATION:

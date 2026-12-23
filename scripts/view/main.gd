@@ -26,6 +26,7 @@ const MapView := preload("res://scripts/view/map/map_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Saves := preload("res://scripts/view/saves.gd")
@@ -42,7 +43,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## How far each kind of building reaches, for the ring drawn round it.
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
-	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN,
+	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN,
 }
 
 const POOR_SPOT := 25  ## Percent a place has to cost a building, to be worth marking.
@@ -738,12 +739,12 @@ func _show_reach(cell: Vector2i) -> void:
 	_map.show_reach(middle, radius)
 	var others: Array[Vector2] = []
 	for other in sim.buildings:
-		if (other.kind == kind or (other.kind in COOKING and kind in COOKING)) and other.rect() != rect:
+		if kind != Defs.HOUSE and (other.kind == kind or (other.kind in COOKING and kind in COOKING)) and other.rect() != rect:
 			others.append(_middle_of(other.rect()))
 	_map.show_other_reaches(others, radius)
-	if _tool == Hud.Tool.BUILD and kind == Defs.KITCHEN:  # It has to be inside one of these.
+	if _tool == Hud.Tool.BUILD and kind in [Defs.KITCHEN, Defs.HOUSE]:  # A kitchen has to be inside one of these, and a house had better be.
 		var wells := Water.wells(sim).map(func(each: Building) -> Vector2: return _middle_of(each.rect()))
-		_map.show_wells(Array(wells, TYPE_VECTOR2, "", null), B.KITCHEN_REACH)
+		_map.show_wells(Array(wells, TYPE_VECTOR2, "", null), B.KITCHEN_REACH if kind == Defs.KITCHEN else float(B.WELL_REACH))
 	if kind == Defs.WATCH_HOUSE:
 		for store in sim.buildings:
 			if store.is_food_store() and Vector2(store.rect().get_center()).distance_to(Vector2(rect.get_center())) <= radius:
@@ -760,7 +761,7 @@ func _color_for(plan: Building) -> Color:
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not Farming.grows_this_year(sim, plan))
-	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE] and Effectiveness.of_spot(sim, plan).any(
+	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
 	))
 
@@ -776,8 +777,14 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
 		if _kind == Defs.OUTPOST:
 			return "You would see all inside the ring. Food lies in the open here, and spoils"
-		if _kind in [Defs.BUNKHOUSE, Defs.HOUSE]:
-			if _spot_color != Outline.POOR and _kind == Defs.BUNKHOUSE and Rats.bother(sim, _plan_at(cell)):
+		if _kind == Defs.HOUSE:
+			var house := _plan_at(cell)
+			var ground := "Marsh, and unhealthy" if house.is_boggy_home() else "Dry ground"
+			var table := "They'd eat with your cooks" if Households.has_cooks_near(sim, _middle_of(house.rect())) else "They'd eat at home, with %s" % Widgets.home_water(sim, house)
+			var near := Housing.workers_near(sim, house)
+			return "%s. %s close by. %s" % [ground, "Nobody works" if near == 0 else ("1 person works" if near == 1 else "%d people work" % near), table]
+		if _kind == Defs.BUNKHOUSE:
+			if _spot_color != Outline.POOR and Rats.bother(sim, _plan_at(cell)):
 				return "Dry ground, but close enough to the stores for their rats to run about it"
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 		if _kind == Defs.WELL:

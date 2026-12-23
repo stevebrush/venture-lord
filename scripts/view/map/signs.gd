@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH, PARTY, SPRING, GUARDED, FISH_RESTING, DEER_RESTING, NEEDS_STORE, NOT_NEEDED }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, CHOOSE_SEED, FISH, PARTY, SPRING, GUARDED, FISH_RESTING, DEER_RESTING, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -41,6 +41,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _needs_store()
 			Kind.NOT_NEEDED:
 				_made[kind] = _not_needed()
+			Kind.NEEDS_WELL:
+				_made[kind] = _needs_well()
 			Kind.PARTY:
 				_made[kind] = _banner()
 	return _made[kind]
@@ -107,6 +109,20 @@ static func _not_needed() -> Dictionary:
 	pen.poly([Vector2(-6.6, -5.4), Vector2(6.6, -5.4), Vector2(5.6, -2.6), Vector2(-5.6, -2.6)], ink)
 	for x: float in [-3.6, 0.0, 3.6]:
 		pen.poly([Vector2(x, 3.2 if x == 0.0 else 4.0), Vector2(x + 1.8, 8.4), Vector2(x - 1.8, 8.4)], Color(0.85, 0.45, 0.10))
+	pen.line(Vector2(-7.4, 7.4), Vector2(7.4, -7.4), 4.0, Color(0.95, 0.88, 0.71))
+	pen.line(Vector2(-7.8, 7.8), Vector2(7.8, -7.8), 2.2, Color(0.66, 0.16, 0.10))
+	return pen.finish()
+
+
+## Hangs over a house whose people drink foul water with their meals: a muddy drop, crossed
+## out.
+static func _needs_well() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	var mud := Color(0.36, 0.36, 0.16)
+	pen.ellipse(Vector2(0, 2.4), Vector2(5.4, 5.4), mud)
+	pen.poly([Vector2(0, -8.8), Vector2(5.1, 0.8), Vector2(-5.1, 0.8)], mud)
 	pen.line(Vector2(-7.4, 7.4), Vector2(7.4, -7.4), 4.0, Color(0.95, 0.88, 0.71))
 	pen.line(Vector2(-7.8, 7.8), Vector2(7.8, -7.8), 2.2, Color(0.66, 0.16, 0.10))
 	return pen.finish()

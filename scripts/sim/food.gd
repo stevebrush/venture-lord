@@ -105,12 +105,14 @@ static func can_stop_to_eat(settler: Settler) -> bool:
 ## Returns false if there is neither, and then they go on with whatever they were doing.
 static func go_to_eat(sim: Colony, settler: Settler) -> bool:
 	var kitchen := _own_catch(sim, settler)
-	if kitchen == null and Households.lives_off_loft(sim, settler):
-		var home := Households.house_of(sim, settler)
-		if not _is_far(settler, home) and sim.map.reachable(settler.cell(), seat(sim, settler, home.id)):
-			kitchen = home
+	var home := _own_table(sim, settler)
+	if kitchen == null and home != null and Households.lives_off_loft(sim, settler):
+		kitchen = home
 	if kitchen == null:
 		kitchen = _kitchen_for(sim, settler)
+		# A hot meal at home is better than a long walk to another.
+		if home != null and (kitchen == null or _gap(settler, kitchen) > B.EATS_WITHIN) and not _waits_for_cooks(sim, settler):
+			kitchen = home
 	if kitchen == null or _is_far(settler, kitchen):
 		var store := _cold_store_for(sim, settler)
 		if store != null and (kitchen == null or not _is_far(settler, store)):
@@ -123,6 +125,21 @@ static func go_to_eat(sim: Colony, settler: Settler) -> bool:
 	settler.task = Settler.Task.EAT
 	settler.to_id = kitchen.id
 	return Tasks.set_off(sim, settler)
+
+
+## Someone's house, if they have food there and are close enough to go home for it, or null.
+static func _own_table(sim: Colony, settler: Settler) -> Building:
+	if not Households.loft_feeds(sim, settler):
+		return null
+	var home := Households.house_of(sim, settler)
+	return home if not _is_far(settler, home) and sim.map.reachable(settler.cell(), seat(sim, settler, home.id)) else null
+
+
+## Whether cooks close by will soon have a meal for someone who isn't really hungry yet.
+static func _waits_for_cooks(sim: Colony, settler: Settler) -> bool:
+	return settler.hunger < B.HUNGRY_AT and sim.buildings.any(func(each: Building) -> bool:
+		return each.job() == Defs.Job.COOK and not sim.workers_at(each.id).is_empty() and Kitchens.can_cook(each) and _gap(settler, each) <= B.EATS_WITHIN
+	)
 
 
 ## What someone is given: the colony's rations, or starvation rations for anyone with
@@ -218,8 +235,11 @@ static func _cold_food(store: Building, claims: Claims) -> B.Good:
 ## Opens barrels until there is enough for someone, or no more to open.
 static func _open_barrels(sim: Colony, store: Building, wanted: int) -> void:
 	var claims := Claims.of(sim)
-	# Cooked over a fire where they catch it, it goes as far as at a kitchen.
-	var lasts := B.BARREL if _has_a_fire(store) else B.COLD_BARREL
+	var lasts := B.COLD_BARREL
+	if store.kind == Defs.HOUSE:
+		lasts = B.HOME_BARREL
+	elif _has_a_fire(store):  # Where they catch it, it goes as far as at a cook fire.
+		lasts = B.BARREL
 	while store.opened < wanted:
 		var good := _cold_food(store, claims)
 		if good == B.Good.NONE:

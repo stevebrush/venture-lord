@@ -14,6 +14,7 @@ signal workers_finished(workers: Array[int], chosen: bool)
 signal ordered(command: Dictionary)
 
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -127,9 +128,9 @@ func _well_text() -> String:
 	return "Sweet all the year round" if _building.sweet else "Sweet for most of the year"
 
 
-## Where a kitchen's water comes from, how good it is and how far off.
+## Where the water for a kitchen or a house comes from, and how good it is.
 func _source_text() -> String:
-	var source := Water.water_for(_sim, _building)
+	var source := Water.drunk_at(_sim, _building) if _building.kind == Defs.HOUSE else Water.water_for(_sim, _building)
 	if source.is_empty():
 		return "None to be had"
 	var well: Building = source["well"]
@@ -348,22 +349,31 @@ func _finished_rows() -> Array[Dictionary]:
 		var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id).size()
 		rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})
 	if _building.kind == Defs.HOUSE:
+		var near := _sim.settlers.filter(func(each: Settler) -> bool:
+			return each.home == _building.id and Housing.work_near(_sim, each, _building)
+		).size()
+		rows.append({"heading": "Work", "text": "%s of them %s close by" % ["None" if near == 0 else str(near), "works" if near == 1 else "work"]})
 		rows.append({"heading": "Corn loft", "text": _loft_text()})
+		rows.append({"heading": "Water", "text": _source_text()})
 	return rows
 
 
 ## What a household has of its own, and what they are doing with it.
 func _loft_text() -> String:
 	var text := "%d of %d barrels, their own" % [_building.food(), B.LOFT]
-	var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id)
-	if living.is_empty():
+	if _sim.settlers.all(func(each: Settler) -> bool: return each.home != _building.id):
 		return text
-	if living.any(func(each: Settler) -> bool: return Households.lives_off_loft(_sim, each)):
-		return text + "\nThey are living off it"
+	var eating := Households.eating_at(_sim, _building)
+	if eating > 0:
+		text += "\n%s here now" % ("1 person eats" if eating == 1 else "%d people eat" % eating)
+	elif _building.food() > 0:
+		text += "\nKept for when they need it"
 	if _building.food() > B.LOFT - B.LOAD[B.Good.CORN]:
 		return text
-	if Food.days_of_food(_sim) < B.LOFT_FILLS:
-		return text + "\nThey fill it when the stores hold %d days of food" % int(B.LOFT_FILLS)
+	if _sim.ration != B.Ration.FULL:
+		return text + "\nNot filled while rations are cut"
+	if Food.days_of_food(_sim) < B.LOFT_OPENS:
+		return text + "\nNot filled until the stores hold %d days of food" % int(B.LOFT_OPENS)
 	return text + "\nThey are filling it"
 
 

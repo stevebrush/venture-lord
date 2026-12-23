@@ -9,6 +9,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
@@ -105,6 +106,8 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 		Defs.BUNKHOUSE, Defs.HOUSE:
 			_add_marsh(reasons, plan)
 			_add_rats(reasons, sim, plan)
+			if plan.kind == Defs.HOUSE and not Households.has_cooks_near(sim, Kitchens.middle(plan.rect())):
+				_add_home_water(reasons, sim, plan)
 		Defs.SMOKEHOUSE:
 			var workings := Smoking.workings(sim, plan)
 			workings["hands"] = float(plan.workers_full())
@@ -219,6 +222,8 @@ static func _housing(sim: Colony, house: Building) -> Array[Dictionary]:
 	var sick := living.filter(func(each: Settler) -> bool: return each.sick > 0).size()
 	_add_marsh(reasons, house)
 	_add_rats(reasons, sim, house)
+	if house.kind == Defs.HOUSE and Households.eating_at(sim, house) > 0:
+		_add_home_water(reasons, sim, house)
 	_add(reasons, Why.SICK_BEDS, sick * 100 / maxi(1, living.size()), {"count": sick, "living": living.size()})
 	return reasons
 
@@ -256,6 +261,14 @@ static func _add_soil(reasons: Array[Dictionary], field: Building) -> void:
 static func _add_marsh(reasons: Array[Dictionary], house: Building) -> void:
 	if house.is_boggy_home():
 		reasons.append({"why": Why.MARSH, "cost": 30})
+
+
+## What people drink at home. The shore is bad enough at any time of year to be worth a well.
+static func _add_home_water(reasons: Array[Dictionary], sim: Colony, house: Building) -> void:
+	var source := Water.drunk_at(sim, house)
+	var is_shore: bool = source["well"] == null and not source["is_river"]
+	if is_shore or source["water"] >= B.Water.FOUL:
+		reasons.append({"why": Why.FOUL_WATER, "cost": [0, 25, 30, 60][source["water"]], "well": source["well"] != null})
 
 
 ## They leave houses alone, as each has little to eat in it.

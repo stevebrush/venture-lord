@@ -16,7 +16,9 @@ extends SceneTree
 ## Add --racks=yes to take the lesson in smoking whenever it is offered.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
-## Add --houses=5 to build that many family houses once there are families.
+## Add --houses=5 to build that many family houses once there are families, or --houses=all
+## for enough for everyone, by where they work, and no bunkhouses after that. With
+## --houses=given they cost nothing and stand at once, to see how a town of houses does.
 ## Add --without=field,bunkhouse to never build those.
 ## Add --months=yes to print how things stood at the end of each month, as JSON.
 ##
@@ -41,6 +43,7 @@ const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
@@ -103,11 +106,12 @@ func _play(seed_value: int, days: int) -> void:
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
-	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d; %d in lofts" % [
+	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d; %d in lofts, %d houses, %d bunkhouses, %d with a roof" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
 		sim.barrels_cooked, sim.barrels_eaten_cold, sim.barrels_caught, sim.corn_grown, sim.barrels_spoiled, sim.deer_taken, sim.fowl_taken,
 		sim.thefts, sim.thieves_caught, sim.deserted.size(), sim.total_food(),
 		sim.catch_gone_bad, sim.barrels_smoked, sim.barrels_gnawed, Households.in_lofts(sim),
+		_count(sim, Defs.HOUSE), _count(sim, Defs.BUNKHOUSE), Housing.housed(sim),
 	])
 
 
@@ -130,6 +134,10 @@ func _note_month(sim: Colony, seed_value: int) -> void:
 	}))
 	_idle = 0
 	_days = 0
+
+
+func _count(sim: Colony, kind: String) -> int:
+	return sim.buildings.filter(func(each: Building) -> bool: return each.kind == kind and each.done).size()
 
 
 ## Whether it was told to do without a kind of building.
@@ -183,13 +191,17 @@ func _govern(sim: Colony) -> void:
 	if _options.get("geese", "") == "yes" and Calendar.is_in_season(sim.day(), GEESE_FROM, B.FOWL_LEAVE):
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.wet >= B.WETTEST * 7 / 10):
 			_build(sim, Defs.HUNTING_CAMP)
-	if _options.has("houses") and Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE:
+	var only_houses: bool = _options.get("houses", "") in ["all", "given"] and Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE
+	if only_houses:
+		for i in 30 if _options["houses"] == "given" else 1:
+			_house_everyone(sim)
+	elif _options.has("houses") and Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE:
 		if sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOUSE).size() < int(_options["houses"]):
 			_build(sim, Defs.HOUSE)
 	for wanted: Array in WANTED:
 		if _does_without(wanted[0]):
 			continue
-		if wanted[0] == Defs.BUNKHOUSE and sim.day() < HOUSES_FROM:
+		if wanted[0] == Defs.BUNKHOUSE and (sim.day() < HOUSES_FROM or only_houses):
 			continue
 		if wanted[0] == Defs.COOK_FIRE and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.KITCHEN and each.done):
 			continue
@@ -293,6 +305,50 @@ func _build(sim: Colony, kind: String) -> bool:
 			"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": trees,
 		}) == ""
 	return false
+
+
+## Puts a house by the work of the most people who have no house near it, as long as there
+## are too few for everyone, and then takes down the bunkhouses, one at a time.
+func _house_everyone(sim: Colony) -> void:
+	var houses := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOUSE)
+	if houses.any(func(each: Building) -> bool: return not each.done):
+		return
+	if houses.size() * 6 >= sim.settlers.size():
+		for bunkhouse in sim.buildings:
+			if bunkhouse.kind == Defs.BUNKHOUSE and bunkhouse.done:
+				sim.apply_command({"type": "dismantle", "id": bunkhouse.id})
+				return
+		return
+	var is_given: bool = _options["houses"] == "given"
+	if Construction.lumber_problem(sim, Defs.HOUSE) != "" and not is_given:
+		return
+	var crews: Dictionary[int, int] = {}
+	for settler in sim.settlers:
+		var work := Housing.work_of(sim, settler)
+		var home := Households.house_of(sim, settler)
+		if work != null and (home == null or not Housing.work_near(sim, settler, home)):
+			crews[work.id] = crews.get(work.id, 0) + 1
+	var near := sim.map.landing
+	var most := 0
+	for id in crews:
+		if crews[id] > most:
+			most = crews[id]
+			near = sim.building_by_id(id).cell
+	var cells := WorldMap.cells_in(Rect2i(near, Vector2i.ONE).grow(30)).filter(sim.map.in_bounds)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - near).length_squared() < (b - near).length_squared())
+	for cell: Vector2i in cells:
+		if Construction.placement_problem(sim, Defs.HOUSE, cell) == "":
+			var plan := Construction.plan_building(sim, Defs.HOUSE, cell)
+			if not plan.is_boggy_home():
+				if is_given:
+					sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": int(Defs.DEFS[Defs.HOUSE]["timber"])})
+				var problem := sim.apply_command({"type": "place_building", "kind": Defs.HOUSE, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": Array([], TYPE_VECTOR2I, "", null)})
+				if is_given and problem != "":  # Nobody is idle. The lumber goes back.
+					sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": -int(Defs.DEFS[Defs.HOUSE]["timber"])})
+				elif is_given:
+					sim.apply_command({"type": "dev_finish", "id": sim.buildings[-1].id})
+					Housing.house_people(sim)
+				return
 
 
 ## Of the first places a camp could go, the one with the most deer about it.

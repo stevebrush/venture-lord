@@ -14,6 +14,7 @@ const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -294,6 +295,8 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over)
 		elif Kitchens.is_redundant(sim, building):
 			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over)
+		elif Households.needs_a_well(sim, building):
+			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over)
 		elif building.choosing_seed:
 			signs.hang("seed %d" % building.id, Signs.Kind.CHOOSE_SEED, eye, over)
 	for cell in forest.marked:

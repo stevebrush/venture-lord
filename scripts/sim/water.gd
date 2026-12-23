@@ -70,16 +70,23 @@ static func water_for(sim: Colony, kitchen: Building) -> Dictionary:
 	return best
 
 
-## What people drink with cold food: from a well or the river if either is close by, or
-## the shore.
+## What people drink at home, or with cold food.
 static func water_near(sim: Colony, store: Building) -> B.Water:
-	var best := shore_water(sim)
+	return drunk_at(sim, store)["water"]
+
+
+## Where that comes from: the "well" or null, whether it "is_river", and how good the "water"
+## is now. It is from a well or the river if either is close by, or the shore.
+static func drunk_at(sim: Colony, store: Building) -> Dictionary:
+	var best := {"well": null, "is_river": false, "water": shore_water(sim)}
 	var bank := _bank_by(sim, store, true)
 	if bank != Colony.NOWHERE and WorldMap.distance(store.cell, bank) <= B.WELL_REACH:
-		best = mini(best, river_water(sim)) as B.Water
+		best = {"well": null, "is_river": true, "water": river_water(sim)}
 	for well in wells(sim):
 		if WorldMap.distance(store.cell, well.cell) <= B.WELL_REACH:
-			best = mini(best, well_water(sim, well)) as B.Water
+			var water := well_water(sim, well)
+			if water < best["water"] or (water == best["water"] and not best["is_river"] and (best["well"] == null or well.sweet)):
+				best = {"well": well, "is_river": false, "water": water}
 	return best
 
 

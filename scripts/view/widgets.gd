@@ -247,7 +247,7 @@ static func purpose(kind: String) -> String:
 		Defs.BUNKHOUSE:
 			return "A roof over %d men, packed close. Sickness goes round in one, but the cold of winter kills those without." % def["homes"]
 		Defs.HOUSE:
-			return "A home for a family and their lodgers, %d in all. They keep up to %d barrels of their own in its corn loft, out of the way of rats and thieves, but you can't ration or trade those." % [def["homes"], B.LOFT]
+			return "A home for %d, a family and lodgers, near their work. When no kitchen is close they eat from their own loft of %d barrels, which you can't ration or trade." % [def["homes"], B.LOFT]
 		Defs.OUTPOST:
 			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. They lie in the open and spoil, so put a storehouse there in time." % B.OUTPOST_FOOD
 		Defs.CHAPEL:
@@ -284,6 +284,15 @@ static func journey(sim: Colony, party: Expedition) -> String:
 
 static func says(who: String, words: String) -> String:
 	return "“%s”\n— %s" % [words, who]
+
+
+## What people living in a house would drink with their meals there.
+static func home_water(sim: Colony, house: Building) -> String:
+	var source := Water.drunk_at(sim, house)
+	var well: Building = source["well"]
+	if well != null:
+		return "sweet water from a well" if well.sweet else "water from a well, foul in July and August"
+	return "fresh water from the river" if source["is_river"] else "no well near, only the shore, which will make them sick"
 
 
 const WATERS := {

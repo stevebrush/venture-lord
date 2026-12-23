@@ -13,6 +13,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -211,7 +212,9 @@ static func find_farm_work(sim: Colony, settler: Settler, claims: Claims, field:
 	var corn := field.amount(B.Good.CORN)
 	corn -= claims.stock.get(Vector2i(field.id, B.Good.CORN), 0)
 	if corn >= B.LOAD[B.Good.CORN] or (corn > 0 and state == Crop.State.NONE):
-		var store := Hauling.closest_storehouse(sim, field, claims, mini(corn, B.LOAD[B.Good.CORN]))
+		var store := Households.harvest_home(sim, settler, claims, field)
+		if store == null:
+			store = Hauling.closest_storehouse(sim, field, claims, mini(corn, B.LOAD[B.Good.CORN]))
 		if store == null:
 			store = sim.buildings[0]
 		return Hauling.start_haul(sim, settler, B.Good.CORN, corn, field.cell, field.id, store.id)
