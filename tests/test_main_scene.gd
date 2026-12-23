@@ -313,7 +313,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 			continue
 		await _describe(kind)
 		check_eq(build._name.text, Defs.DEFS[kind]["name"], "what is described")
-		check_eq(build.build_button.disabled, kind in [Defs.GRAVEYARD, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE], "whether a %s is locked at the start: '%s'" % [kind, build.problem.text])
+		check_eq(build.build_button.disabled, kind in [Defs.GRAVEYARD, Defs.KITCHEN, Defs.SMOKEHOUSE], "whether a %s is locked at the start: '%s'" % [kind, build.problem.text])
 		check_eq(build.size, size, "the size of the window for a %s" % kind)
 	await _describe(Defs.GRAVEYARD)
 	check(build.problem.text.contains("nobody to bury"), "of the graveyard it says '%s'" % build.problem.text)
@@ -321,7 +321,22 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(_main._tool == Hud.Tool.LOOK and build.visible, "a locked button did something")
 	await _key(KEY_ESCAPE)
 
+	# There are more than fit, and the wheel scrolls to them. The button is always in reach.
+	await _click(_button("Build"))
+	await _describe(Defs.COOK_FIRE)
+	check_eq(build._strip.scroll_horizontal, 0, "how far it is scrolled for the first")
+	for i in 20:
+		await _wheel(_middle(build._strip), MOUSE_BUTTON_WHEEL_DOWN)
+	check(build._strip.scroll_horizontal > 100, "the wheel doesn't scroll it")
+	sim.apply_command({"type": "dev_unlock", "on": true})
+	await _describe(Defs.FIELD)
+	check_eq(build.size, size, "the size of the window with every building in it")
+	check(root.get_visible_rect().encloses(build.build_button.get_global_rect()), "the Build button is off the screen")
+	sim.apply_command({"type": "dev_unlock", "on": false})
+	await _key(KEY_ESCAPE)
+
 	# Opened again, it starts from the first tab.
+	await _click(_button("Build"))
 	await _describe(Defs.CHAPEL)
 	_main.toggle_build()
 	_main.toggle_build()
@@ -933,6 +948,12 @@ func test_rations_and_the_people_window() -> void:
 	await _frames(2)
 	var desk := _main._hud.desk
 	await _click(_button("Desk"))
+	await _click(_button("Food"))
+	await _frames(2)
+	check(_main._hud._desk_dot.visible, "nothing shows that there is new advice")
+	await _click(_button("Advice"))
+	await _frames(2)
+	check(not _main._hud._desk_dot.visible and not desk._advice_dot.visible, "the dot stays once the advice is read")
 	await _click(_button("Food"))
 	await _frames(2)
 	check(desk._meals.text.contains("no cook fire"), "it says '%s'" % desk._meals.text)
@@ -1830,8 +1851,11 @@ func _describe(kind: String) -> void:
 	var build := _main._hud.build
 	await _click(_middle(build.tabs[build.TAB_OF[kind]]))  # Its tab first.
 	await _frames(2)
+	build._strip.ensure_control_visible(build.tiles[kind]["button"])  # Scrolled to, like a player would.
+	await _frames(2)
 	await _click(_middle(build.tiles[kind]["button"]))
 	await _frames(2)
+	check(build._strip.get_global_rect().encloses(build.tiles[kind]["button"].get_global_rect()), "a %s is only partly in sight once chosen" % kind)
 
 
 ## Opens the Build window, chooses a kind of building and presses Build.

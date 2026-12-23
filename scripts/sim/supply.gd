@@ -88,7 +88,7 @@ static func _unload(sim: Colony) -> void:
 	var is_first := wives > 0 and not Households.have_come(sim)
 	Newcomers.bring_settlers(sim, cargo["people"], wives)
 	if is_first:
-		sim.tell({"kind": "unlocked", "by": Defs.Unlock.FAMILIES})
+		sim.tell({"kind": "families"})
 	Boats.replace(sim)
 	Rats.come_ashore(sim)
 	sim.ship.landings.append({

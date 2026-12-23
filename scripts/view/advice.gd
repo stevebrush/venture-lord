@@ -37,6 +37,7 @@ const WELL_STOCKED := 30.0  ## Days of food.
 const NEARLY_OUT := 12.0
 const FEW_FISH := 0.25
 const SETTLED_BY := 120  ## Days before anyone expects much to have been done.
+const NOTHING := "Nothing to trouble you with today, sir. I'd enjoy it while it lasts."
 const WINTER_NEARS := 9  ## The month from which being without a roof is urgent.
 ## What stops each cause of sickness, when it has begun to spread.
 const SICKNESS := {
@@ -139,7 +140,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if sim.idle_count() > MANY_IDLE:
 		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do, sir. They eat the same as the ones who work."])
 	if said.is_empty():
-		said.append([Widgets.SAILOR, "Nothing to trouble you with today, sir. I'd enjoy it while it lasts."])
+		said.append([Widgets.SAILOR, NOTHING])
 	return said.slice(0, MOST)
 
 

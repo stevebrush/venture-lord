@@ -102,6 +102,7 @@ var _dev_button: Button
 
 var _stores_button: Button
 var _desk_button: Button
+var _desk_dot: Control  ## Shown while the advisers have something new to say.
 var _people_button: Button
 var _wanting := 0  ## Places that need something from the player.
 var _explore_button: Button
@@ -194,6 +195,8 @@ func show_state(sim: Colony) -> void:
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
 	desk.refresh(sim)
 	_desk_button.set_pressed_no_signal(desk.visible)
+	_desk_dot.visible = desk.has_new_advice(sim)
+	_desk_button.tooltip_text = "Orders, rules and advice (O)%s" % ("\nYour advisers have something new to say" if _desk_dot.visible else "")
 	stores.refresh(sim)
 	_stores_button.set_pressed_no_signal(stores.visible)
 	_show_people(sim)
@@ -338,10 +341,9 @@ func _show_news(sim: Colony) -> void:
 				bought.append("%s of food" % Widgets.barrels(item["food"]))
 			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
 		elif item["kind"] == "unlocked":
-			if item["by"] == Defs.Unlock.FAMILIES:
-				lines.append("The first families are here. You can build houses for them now.")
-			else:
-				lines.append("You have seed corn. Now you can dig corn fields and plant it.")
+			lines.append("You have seed corn. Now you can dig corn fields and plant it.")
+		elif item["kind"] == "families":
+			lines.append("The first families are here. A woman with no other work keeps the house she lives in, and those in it are the healthier for it.")
 		elif FIELD_NEWS.has(item["kind"]):
 			lines.append(_field_news(item))
 			bad = bad or FIELD_NEWS[item["kind"]]
@@ -496,7 +498,7 @@ func _make_top_bar(root: Control) -> void:
 	_stores_button.tooltip_text = "Goods, and everything that is built (G)"
 	_explore_button = _add_tool("Explore", func() -> void: explore_toggled.emit())
 	_desk_button = _add_tool("Desk", func() -> void: desk_toggled.emit())
-	_desk_button.tooltip_text = "Orders, rules and advice (O)"
+	_desk_dot = Widgets.dot(_desk_button)
 	row.add_child(Widgets.gap())
 	_stores = HBoxContainer.new()
 	_stores.add_theme_constant_override("separation", 22)

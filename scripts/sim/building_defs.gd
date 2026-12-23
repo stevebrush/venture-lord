@@ -42,7 +42,7 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, having seed corn,
 ## someone dying, a well, a hunter's camp, or a woman in the colony. LATER is for what has no use in the game yet.
-enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS, FAMILIES }
+enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -197,10 +197,10 @@ const DEFS := {
 	# were built in 1611. What is in the loft is the household's, so it keeps nothing for the
 	# colony. See households.gd.
 	HOUSE: {
-		"name": "Family house",
+		"name": "House",
 		"size": Vector2i(2, 2),
-		"timber": 20,
-		"work": 60 * B.TICKS_PER_DAY,
+		"timber": 30,
+		"work": 80 * B.TICKS_PER_DAY,
 		"workers": 6,
 		"workers_fewest": 2,
 		"job": Job.NONE,
@@ -209,7 +209,6 @@ const DEFS := {
 		"slots": 0,
 		"covered": true,
 		"homes": 6,
-		"unlock": Unlock.FAMILIES,
 	},
 	# The "pretty chapel" of 1608, which Strachey saw in 1610: 64 feet by 24 as dug up,
 	# with cedar pews, broad windows that shut, and two bells at the west end. See

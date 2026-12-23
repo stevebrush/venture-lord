@@ -130,7 +130,7 @@ func _init() -> void:
 		_add_button(rats, str(count), func() -> void:
 			ordered.emit({"type": "dev_rats", "count": count})
 		).tooltip_text = "In every store with food"
-	_add_button(rats, "Bring a family", func() -> void: ordered.emit({"type": "dev_families", "count": 1})).tooltip_text = "A couple, which unlocks family houses"
+	_add_button(rats, "Bring a family", func() -> void: ordered.emit({"type": "dev_families", "count": 1})).tooltip_text = "A couple, sent from England"
 	var people := _row(column, "Hunger")
 	for days: Array in [["Fed", 0], ["Hungry", 16], ["Starving", 30]]:
 		_add_button(people, days[0], func() -> void:

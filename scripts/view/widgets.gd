@@ -33,6 +33,9 @@ const PARCHMENT := Color(0.91, 0.85, 0.70)
 const PARCHMENT_DARK := Color(0.81, 0.72, 0.54)
 const INK := Color(0.20, 0.14, 0.09)
 const INK_FADED := Color(0.43, 0.33, 0.22)
+const GOLD := Color(0.86, 0.64, 0.16)
+const GO := Color(0.60, 0.68, 0.34)
+const DOT := Color(0.80, 0.13, 0.08)
 const WAX := Color(0.58, 0.16, 0.11)  ## For anything the player has to see to.
 const AMBER := Color(0.63, 0.38, 0.04)  ## For a drawback that stops nothing.
 const LEAF := Color(0.29, 0.42, 0.16)  ## For anything that is ready.
@@ -56,7 +59,7 @@ const COMPASS := {
 const ORDERS := {
 	Orders.Order.STOREHOUSE: "Raise a storehouse for the common stores, before any man builds for himself.",
 	Orders.Order.COUNTRY: "Learn what people live in that country, and give them no cause to be your enemies.",
-	Orders.Order.HOUSES: "Build bunkhouses, set even and by a line, and see every man under a roof.",
+	Orders.Order.HOUSES: "Build bunkhouses and houses, set even and by a line, and see every man under a roof.",
 	Orders.Order.WATCH: "Keep watch and ward, and build a watch house, that the people of the country never find you unguarded.",
 	Orders.Order.RIVER: "Send men to discover the river above you, whether it leads to the other sea, and what the country yields.",
 	Orders.Order.WELL: "Dig a well, for we hear the river water has killed many.",
@@ -215,8 +218,6 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no well", "You need a well first."]
 		Defs.Unlock.HUNTERS:
 			return ["no hunters", "You need a hunter's camp first."]
-		Defs.Unlock.FAMILIES:
-			return ["no families", "No families have come from England yet."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -250,9 +251,9 @@ static func purpose(kind: String) -> String:
 		Defs.WELL:
 			return "Better water for your cooks than the shore. Where you dig matters."
 		Defs.BUNKHOUSE:
-			return "A roof over %d men, packed close. Sickness goes round in one, but the cold of winter kills those without." % def["homes"]
+			return "The cheapest roof there is, over %d men packed close. Sickness goes round in one, but the cold of winter kills those without." % def["homes"]
 		Defs.HOUSE:
-			return "A home for %d, a family and lodgers, near their work. When no kitchen is close they eat from their own loft of %d barrels, which you can't ration or trade." % [def["homes"], B.LOFT]
+			return "A home of their own for %d, near their work. It lifts their spirits, and sickness goes round less than in a bunkhouse. But a bed here takes three times the lumber, and they fill their own loft with %d barrels from your stores, to eat when no kitchen is close." % [def["homes"], B.LOFT]
 		Defs.OUTPOST:
 			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. They lie in the open and spoil, so put a storehouse there in time." % B.OUTPOST_FOOD
 		Defs.CHAPEL:
@@ -732,6 +733,20 @@ static func tabs(list: Container, names: Dictionary, chosen: Callable) -> Dictio
 	return made
 
 
+## A red dot on the corner of a button, for something new behind it. Hidden to begin with.
+static func dot(on: Button) -> Control:
+	var made := Control.new()
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	made.draw.connect(func() -> void:
+		made.draw_circle(Vector2(-4, 4), 6.5, PARCHMENT, true, -1.0, true)
+		made.draw_circle(Vector2(-4, 4), 5.0, DOT, true, -1.0, true)
+	)
+	made.hide()
+	on.add_child(made)
+	return made
+
+
 ## Empty space that pushes whatever comes after it to the far side.
 static func gap() -> Control:
 	var made := Control.new()
@@ -913,6 +928,19 @@ static func make_theme() -> Theme:
 	theme.set_stylebox("hover_pressed", "RowButton", _row(PARCHMENT_DARK))
 	theme.set_color("font_pressed_color", "RowButton", INK)
 	theme.set_color("font_hover_pressed_color", "RowButton", INK)
+	# Pictures to choose from: gold round the one that is chosen.
+	theme.set_type_variation("TileButton", "Button")
+	theme.set_stylebox("normal", "TileButton", box(PARCHMENT_DARK.lightened(0.12), 1, 4))
+	theme.set_stylebox("hover", "TileButton", box(PARCHMENT_DARK.lightened(0.25), 1, 4))
+	for state: String in ["pressed", "hover_pressed"]:
+		var chosen := box(PARCHMENT_DARK.lightened(0.25), 4, 4)
+		chosen.border_color = GOLD
+		theme.set_stylebox(state, "TileButton", chosen)
+	# The one that sets something going.
+	theme.set_type_variation("GoButton", "Button")
+	theme.set_stylebox("normal", "GoButton", box(GO, 1, 8))
+	theme.set_stylebox("hover", "GoButton", box(GO.lightened(0.15), 1, 8))
+	theme.set_stylebox("pressed", "GoButton", box(GO.darkened(0.12), 1, 8))
 	return theme
 
 

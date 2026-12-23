@@ -38,11 +38,11 @@ func _family(sim: Colony, loft: int, stores: int) -> Building:
 	return house
 
 
-func test_households_come_with_the_second_ship() -> void:
+func test_households_wives_come_with_the_second_ship() -> void:
 	var sim := _colony()
 	sim.apply_command({"type": "dev_unlock", "on": false})
 	for ship in 2:
-		check(Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.FAMILIES, "houses can be built before ship %d" % (ship + 1))
+		check(Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE, "houses can't be built before ship %d" % (ship + 1))
 		check(_women(sim).is_empty(), "there are women before ship %d" % (ship + 1))
 		for part in 12:
 			if sim.ship.landings.size() > ship and not sim.ship.is_about():
@@ -50,7 +50,6 @@ func test_households_come_with_the_second_ship() -> void:
 			sim.apply_command({"type": "dev_ship"})
 			_run(sim, 0.1)
 	check_eq(sim.ship.landings.size(), 2, "ships")
-	check(Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE, "houses can't be built once families have come")
 	check_eq(_women(sim).size(), sim.ship.landings[1]["wives"], "women, and those the ship's list has")
 	check(_women(sim).size() > 0, "no women came")
 	for wife in _women(sim):
@@ -58,7 +57,7 @@ func test_households_come_with_the_second_ship() -> void:
 		check(husband != null and husband.spouse == wife.id and not husband.is_woman, "%s has no husband" % wife.name)
 		check_eq(wife.name.get_slice(" ", 1), husband.name.get_slice(" ", 1), "their last names")
 		check(husband.friends.has(wife.id) and wife.friends.has(husband.id), "they wouldn't miss each other")
-	check(sim.news.any(func(each: Dictionary) -> bool: return each["kind"] == "unlocked" and each["by"] == Defs.Unlock.FAMILIES), "nobody was told")
+	check(sim.news.any(func(each: Dictionary) -> bool: return each["kind"] == "families"), "nobody was told")
 
 
 ## A family goes before lodgers, who make way for one, and lodgers come in from bunkhouses.

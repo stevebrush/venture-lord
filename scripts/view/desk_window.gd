@@ -25,6 +25,7 @@ const Discipline := preload("res://scripts/sim/discipline.gd")
 
 const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.FOOD: "Food", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
 const WIDTH := 460.0
+const ADVICE_FADES := 30  ## Days until something said before is news again.
 const HEIGHT := 372.0
 const FIRST_LETTER := "To the governor, from the Council in London. The ships have set you down with what men and provisions could be got, and will sail for home once you are settled and they have their lading. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and as our instructions direct, see to these things:"
 const LATER_LETTER := "To the governor, from the Council in London. We have sent you more men and what provisions could be got. Before our next ship comes, see to these things:"
@@ -67,6 +68,10 @@ var _would_be: Label
 var _matters: Judgment
 var _meals: Label
 var _advice: Array[Label] = []
+var _advice_read: Dictionary[String, int] = {}  ## What has been read, and the last day it was still so.
+var _advice_now: Array[Array] = []
+var _advice_day := -1
+var _advice_dot: Control
 var _warned: VBoxContainer
 var _warned_shown := -1
 
@@ -75,6 +80,7 @@ func _init() -> void:
 	super(false, Vector2(SIDE, TOP))
 	_title.text = "Governor's desk"
 	_tabs = Widgets.tabs(body, TABS, func(tab: int) -> void: _tab = tab as Tab)
+	_advice_dot = Widgets.dot(_tabs[Tab.ADVICE])
 	for tab: int in TABS:
 		var page := VBoxContainer.new()
 		page.custom_minimum_size = Vector2(WIDTH, HEIGHT)
@@ -138,6 +144,24 @@ func refresh(sim: Colony) -> void:
 				if i < said.size():
 					_advice[i].text = Widgets.says(said[i][0], said[i][1])
 			_show_warnings(sim)
+
+
+## Whether the advisers have something to say that the player hasn't read. They are asked
+## once a day, or all the while their page is open.
+func has_new_advice(sim: Colony) -> bool:
+	var is_reading := visible and _tab == Tab.ADVICE
+	if is_reading or _advice_day != sim.day():
+		_advice_day = sim.day()
+		_advice_now = Advice.for_colony(sim)
+	var is_new := false
+	for each in _advice_now:
+		var words: String = each[1]
+		if is_reading or (_advice_read.has(words) and sim.day() - _advice_read[words] <= ADVICE_FADES):
+			_advice_read[words] = sim.day()
+		elif words != Advice.NOTHING:
+			is_new = true
+	_advice_dot.visible = is_new
+	return is_new
 
 
 ## The newest first. Only made again when there is another.

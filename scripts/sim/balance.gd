@@ -560,7 +560,7 @@ const RATS_SHUN := 10
 const RATS_ROAM := 8.0
 const RATS_BOTHER := 50
 
-## Family houses. The loft of each holds so many barrels, which are the household's own.
+## Houses. The loft of each holds so many barrels, which are the household's own.
 ## They eat from it when no kitchen or cook fire is close, or when rations are cut, or once
 ## the stores hold food for less than LOFT_OPENS days. They fill it while the stores hold
 ## more than that. Those at work see to it if they are this close to home.

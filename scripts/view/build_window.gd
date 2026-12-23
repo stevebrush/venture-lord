@@ -1,7 +1,9 @@
 extends "res://scripts/view/float_window.gd"
-## Everything that can be built, as pictures, in tabs by what it is for. Choosing one says
-## what it does and what it takes, and the Build button closes this, to put it somewhere on
-## the map. The button is shut, and says why, while the colony can't start one.
+## Everything that can be built, as a strip of pictures, in tabs by what it is for. The strip
+## scrolls sideways, as in RollerCoaster Tycoon, so that the window stays the same size
+## however many there are. Choosing one says what it does and what it takes, and the Build
+## button closes this, to put it somewhere on the map. The button is shut, and says why,
+## while the colony can't start one.
 
 ## The player has pressed Build.
 signal building_chosen(kind: String)
@@ -17,11 +19,12 @@ const Outposts := preload("res://scripts/sim/outposts.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 
-const COLUMNS := 3
 const PICTURE := Vector2(126, 76)
 const TILE := Vector2(140, 108)
 const GAP := 6
-const WIDTH := TILE.x * COLUMNS + GAP * (COLUMNS - 1)
+const WIDTH := 640.0  ## The strip shows four, and part of the next.
+const STRIP_HEIGHT := TILE.y + 18.0  ## With its scroll bar.
+const BUTTON := Vector2(220, 44)
 const LINES := 3  ## Of what it is for, so that the window stays the same size.
 const LINE_HEIGHT := 21.0
 const LITTLE_WOOD := 5  ## Loads.
@@ -50,6 +53,7 @@ var problem: Label  ## Why it can't be built.
 var needs: RowGrid
 var _name: Label
 var _text: Label
+var _strip: ScrollContainer
 var _sim: Colony
 
 
@@ -57,37 +61,43 @@ func _init() -> void:
 	super(true, Vector2(-SIDE, TOP))
 	_title.text = "Build"
 	tabs = Widgets.tabs(body, TABS, func(wanted: int) -> void: _turn_to(wanted as Tab))
-	var grid := GridContainer.new()
-	grid.columns = COLUMNS
-	grid.add_theme_constant_override("h_separation", GAP)
-	grid.add_theme_constant_override("v_separation", GAP)
-	grid.custom_minimum_size = Vector2(WIDTH, TILE.y * 2 + GAP)
-	body.add_child(grid)
+	_strip = ScrollContainer.new()
+	_strip.custom_minimum_size = Vector2(WIDTH, STRIP_HEIGHT)
+	_strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_strip.scroll_horizontal_by_default = true  # With the wheel.
+	body.add_child(_strip)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", GAP)
+	_strip.add_child(line)
 	for kind in Defs.CAN_BUILD:
-		tiles[kind] = _add_tile(grid, kind)
-	body.add_child(HSeparator.new())
+		tiles[kind] = _add_tile(line, kind)
 	_name = Widgets.label()
 	_name.add_theme_font_size_override("font_size", 19)
 	body.add_child(_name)
 	_text = Widgets.paragraph(WIDTH)
 	_text.custom_minimum_size.y = LINES * LINE_HEIGHT
 	body.add_child(_text)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 16)
+	bottom.custom_minimum_size.y = DETAILS_HEIGHT
+	body.add_child(bottom)
 	needs = RowGrid.new()
 	var room := VBoxContainer.new()
-	room.custom_minimum_size.y = DETAILS_HEIGHT
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	room.add_child(needs)
-	body.add_child(room)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 12)
-	body.add_child(line)
-	build_button = Widgets.button("Build")
-	build_button.custom_minimum_size.x = 110
-	build_button.pressed.connect(func() -> void: building_chosen.emit(chosen))
-	line.add_child(build_button)
-	problem = Widgets.paragraph(WIDTH - 122.0)
-	problem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bottom.add_child(room)
+	var corner := VBoxContainer.new()
+	corner.alignment = BoxContainer.ALIGNMENT_END
+	corner.add_theme_constant_override("separation", 6)
+	bottom.add_child(corner)
+	problem = Widgets.paragraph(BUTTON.x)
 	Widgets.tint(problem, Widgets.WAX)
-	line.add_child(problem)
+	corner.add_child(problem)
+	build_button = Widgets.button("Build")
+	build_button.theme_type_variation = "GoButton"
+	build_button.custom_minimum_size = BUTTON
+	build_button.pressed.connect(func() -> void: building_chosen.emit(chosen))
+	corner.add_child(build_button)
 
 
 ## `picture_of` takes a kind of building and gives its texture.
@@ -101,6 +111,16 @@ func choose(kind: String) -> void:
 	chosen = kind
 	tab = TAB_OF[kind]
 	refresh(_sim)
+	_scroll_to_chosen()
+
+
+## The pictures of another tab have to be laid out first.
+func _scroll_to_chosen() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_strip.ensure_control_visible(tiles[chosen]["button"])
 
 
 ## Opens at the first tab, whatever was last looked at.
@@ -151,6 +171,8 @@ func _describe() -> void:
 	problem.text = why_not if why_not != "" else _firewood_note(plan)
 	Widgets.tint(problem, Widgets.WAX if why_not != "" else Widgets.AMBER)
 	build_button.disabled = why_not != ""
+	var lumber: int = plan.def()["timber"]
+	build_button.text = "Build" if lumber == 0 else "Build:  %d lumber" % lumber
 
 
 ## What paying for it would leave to burn, if that is little and there are fires to keep.
@@ -196,12 +218,12 @@ static func _row(heading: String, wanted: int, there: int, word: String, fewest 
 	}
 
 
-func _add_tile(grid: Container, kind: String) -> Dictionary:
+func _add_tile(line: Container, kind: String) -> Dictionary:
 	var button := Widgets.button("", true)
-	button.theme_type_variation = "RowButton"
+	button.theme_type_variation = "TileButton"
 	button.custom_minimum_size = TILE
 	button.pressed.connect(func() -> void: choose(kind))
-	grid.add_child(button)
+	line.add_child(button)
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER

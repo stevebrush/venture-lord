@@ -10,8 +10,13 @@ const Ship := preload("res://scripts/sim/ship.gd")
 const ShipModel := preload("res://scripts/view/map/ship_model.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const LEAPS_EVERY := 5.0  ## Seconds, at each spot.
+const LEAPERS := 3  ## At each spot.
+const LEAPS_EVERY := 3.6  ## Seconds, for each of them.
 const LEAP := 0.9
+const HUGE := 1.25  ## They are drawn larger than life, or nobody would see them.
+const BOILS := 1.7  ## How much wider the water is stirred while they run.
+const SPLASH := 0.55  ## Seconds.
+const DROPS := 30
 const BACK := Color(0.21, 0.225, 0.20)
 const SCUTES := Color(0.52, 0.50, 0.42)
 const BELLY := Color(0.50, 0.48, 0.42)
@@ -21,9 +26,10 @@ const LIES := Vector2(3.0, -1.5)  ## From the first deep water, the same way.
 
 var ship := MeshInstance3D.new()
 var shoals: Dictionary[Vector2i, MeshInstance3D] = {}
-var sturgeon: Dictionary[Vector2i, MeshInstance3D] = {}  ## One that leaps at each spot, while they run.
+var sturgeon: Dictionary[Vector2i, Array] = {}  ## Those that leap at each spot while they run, as [fish, splash].
 
 var _fish := ArrayMesh.new()
+var _splash := ArrayMesh.new()
 var _at_sea: ArrayMesh
 var _at_anchor: ArrayMesh
 
@@ -43,6 +49,19 @@ func setup(wood: Material) -> void:
 	skin.vertex_color_use_as_albedo = true
 	skin.roughness = 0.35
 	maker.finish(_fish, skin)
+	var spray := Maker.new()
+	for i in DROPS:
+		# Thrown up and out, the highest closest to the middle.
+		var turn := i * 2.4
+		var out := 0.08 + 0.30 * i / DROPS
+		var high := (0.62 - out) * (0.55 + 0.45 * absf(sin(i * 2.7)))
+		spray.box(Vector3(cos(turn) * out, high, sin(turn) * out), Vector3.ONE * (0.045 + 0.03 * absf(sin(i * 1.3))), Color.WHITE, Basis(Vector3.UP, turn))
+	spray.box(Vector3(0, 0.05, 0), Vector3(0.26, 0.10, 0.26), Color.WHITE, Basis(Vector3.UP, 0.4))
+	spray.box(Vector3(0, 0.12, 0), Vector3(0.16, 0.16, 0.16), Color.WHITE, Basis(Vector3.UP, 1.1))
+	var foam := StandardMaterial3D.new()
+	foam.albedo_color = Color(0.95, 0.98, 1.0)
+	foam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spray.finish(_splash, foam)
 
 
 func show_state(sim: Colony) -> void:
@@ -70,28 +89,52 @@ func _show_shoals(sim: Colony) -> void:
 		var fish := sim.map.fish[cell] / float(B.MOST_FISH)
 		if season != Fishing.Season.USUAL:
 			fish = 1.6 if season == Fishing.Season.RUN else 0.0
+		var is_running := season == Fishing.Season.RUN
 		shoals[cell].material_override.set_shader_parameter("fish", fish)
-		_show_leaping(cell, Vector2(cell) + Vector2(sim.map.seaward) * LEAPS_OFF, shoals[cell].visible and season == Fishing.Season.RUN)
+		shoals[cell].material_override.set_shader_parameter("run", float(is_running))
+		shoals[cell].scale = Vector3.ONE * (BOILS if is_running else 1.0)
+		_show_leaping(cell, Vector2(cell) + Vector2(sim.map.seaward) * LEAPS_OFF, shoals[cell].visible and is_running)
 
 
-## A sturgeon throws itself clear of the water now and then, as they do.
+## Sturgeon throw themselves clear of the water, as they do, and fall back with a splash.
 func _show_leaping(cell: Vector2i, at: Vector2, is_running: bool) -> void:
 	if not sturgeon.has(cell):
 		if not is_running:
 			return
-		var fish := MeshInstance3D.new()
-		fish.mesh = _fish
-		add_child(fish)
-		sturgeon[cell] = fish
-	var time := Time.get_ticks_msec() * 0.001 + (cell.x * 7 + cell.y * 3) % 50 * 0.1
-	var part := fmod(time, LEAPS_EVERY) / LEAP
-	sturgeon[cell].visible = is_running and part < 1.0
-	if not sturgeon[cell].visible:
-		return
-	var turn := Basis(Vector3.UP, floorf(time / LEAPS_EVERY) * 2.4 + cell.x)
-	var over := Vector3(0, sin(part * PI) * 0.95 - 0.15, (part - 0.5) * 1.3)
-	sturgeon[cell].position = Vector3(at.x, LandView.SEA_LEVEL, at.y) + turn * over
-	sturgeon[cell].basis = turn * Basis(Vector3.RIGHT, -cos(part * PI) * 1.0)
+		sturgeon[cell] = []
+		for i in LEAPERS:
+			var pair: Array[MeshInstance3D] = []
+			for mesh: ArrayMesh in [_fish, _splash]:
+				var part := MeshInstance3D.new()
+				part.mesh = mesh
+				add_child(part)
+				pair.append(part)
+			pair[1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sturgeon[cell].append(pair)
+	for i in LEAPERS:
+		var time := Time.get_ticks_msec() * 0.001 + (cell.x * 7 + cell.y * 3) % 50 * 0.1 + i * LEAPS_EVERY / LEAPERS
+		var since := fmod(time, LEAPS_EVERY)
+		var leap := floorf(time / LEAPS_EVERY) + i * 5
+		var turn := Basis(Vector3.UP, leap * 2.4 + cell.x)
+		var from := Vector3(at.x, LandView.SEA_LEVEL, at.y) + turn * Vector3(0.75 * i, 0, 0)
+		_show_leap(sturgeon[cell][i][0], sturgeon[cell][i][1], from, turn, since, is_running)
+
+
+## One leap, `since` seconds after it began.
+func _show_leap(fish: MeshInstance3D, splash: MeshInstance3D, from: Vector3, turn: Basis, since: float, is_running: bool) -> void:
+	var part := since / LEAP
+	fish.visible = is_running and part < 1.0
+	if fish.visible:
+		fish.position = from + turn * Vector3(0, sin(part * PI) * 1.15 - 0.15, (part - 0.5) * 1.5)
+		fish.basis = (turn * Basis(Vector3.RIGHT, -cos(part * PI) * 1.0)).scaled(Vector3.ONE * HUGE)
+	# A small splash as it comes out, and a big one as it falls back.
+	var is_down := since > LEAP * 0.88
+	var gone := (since - (LEAP * 0.88 if is_down else 0.0)) / SPLASH
+	splash.visible = is_running and gone < 1.0
+	if splash.visible:
+		var size := (1.7 if is_down else 0.9) * (0.4 + gone)
+		splash.position = from + turn * Vector3(0, -0.05, 0.75 if is_down else -0.75)
+		splash.basis = Basis.IDENTITY.scaled(Vector3(size, maxf(0.05, sin(minf(1.0, gone + 0.15) * PI)) * size, size))
 
 
 ## Where a ship lies off the landing place.

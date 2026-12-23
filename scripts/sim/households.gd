@@ -1,5 +1,5 @@
 extends RefCounted
-## Families, and the houses they share with a few lodgers. Each house has a loft for corn,
+## Houses, and those who share one: families once they come, and lodgers. Each house has a loft for corn,
 ## which is the household's own: the governor can't ration it, trade it or send it anywhere.
 ## They eat at home when no kitchen is close, and everyone does when rations are cut or the
 ## stores run low.
@@ -18,7 +18,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 
-## Whether any woman has ever come to the colony, and with her a family to build for.
+## Whether any woman has ever come to the colony, and with her a family.
 static func have_come(sim: Colony) -> bool:
 	return (
 		sim.settlers.any(func(each: Settler) -> bool: return each.is_woman)
@@ -54,7 +54,7 @@ static func keeper_of(sim: Colony, house: Building) -> Settler:
 	return null
 
 
-## The family house someone lives in, or null.
+## The house someone lives in, or null.
 static func house_of(sim: Colony, settler: Settler) -> Building:
 	if settler.home == 0:
 		return null

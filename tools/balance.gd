@@ -16,9 +16,10 @@ extends SceneTree
 ## Add --racks=yes to take the lesson in smoking whenever it is offered.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
-## Add --houses=5 to build that many family houses once there are families, or --houses=all
-## for enough for everyone, by where they work, and no bunkhouses after that. With
-## --houses=given they cost nothing and stand at once, to see how a town of houses does.
+## Add --houses=5 to build that many houses, or --houses=all for enough for everyone, by
+## where they work, and no bunkhouses after that. With --houses=given they cost nothing and
+## stand at once, to see how a town of houses does. They wait for a storehouse.
+## Add --start=40 to begin on bunkhouses or houses on day 40, and not once the corn is in.
 ## Add --without=field,bunkhouse to never build those.
 ## Add --months=yes to print how things stood at the end of each month, as JSON.
 ##
@@ -130,7 +131,7 @@ func _note_month(sim: Colony, seed_value: int) -> void:
 		"morale": Morale.average_morale(sim), "ration": sim.ration, "food": sim.total_food(), "days_of_food": snappedf(Food.days_of_food(sim), 0.1),
 		"fish": sim.barrels_caught, "corn": sim.corn_grown, "deer": sim.deer_taken, "fowl": sim.fowl_taken,
 		"cooked": sim.barrels_cooked, "cold": sim.barrels_eaten_cold, "lost": sim.barrels_spoiled, "smoked": sim.barrels_smoked, "gnawed": sim.barrels_gnawed,
-		"lumber": Construction.lumber_to_spare(sim),
+		"lumber": Construction.lumber_to_spare(sim), "roof": Housing.housed(sim),
 	}))
 	_idle = 0
 	_days = 0
@@ -189,17 +190,19 @@ func _govern(sim: Colony) -> void:
 	if _options.get("geese", "") == "yes" and Calendar.is_in_season(sim.day(), GEESE_FROM, B.FOWL_LEAVE):
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.wet >= B.WETTEST * 7 / 10):
 			_build(sim, Defs.HUNTING_CAMP)
-	var only_houses: bool = _options.get("houses", "") in ["all", "given"] and Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE
+	var is_time: bool = sim.day() >= int(_options.get("start", str(HOUSES_FROM)))
+	var can_house := is_time and _count(sim, Defs.STOREHOUSE) > 0
+	var only_houses: bool = _options.get("houses", "") in ["all", "given"] and can_house
 	if only_houses:
 		for i in 30 if _options["houses"] == "given" else 1:
 			_house_everyone(sim)
-	elif _options.has("houses") and Construction.waits_for(sim, Defs.HOUSE) == Defs.Unlock.NONE:
+	elif _options.has("houses") and can_house:
 		if sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOUSE).size() < int(_options["houses"]):
 			_build(sim, Defs.HOUSE)
 	for wanted: Array in WANTED:
 		if _does_without(wanted[0]):
 			continue
-		if wanted[0] == Defs.BUNKHOUSE and (sim.day() < HOUSES_FROM or only_houses):
+		if wanted[0] == Defs.BUNKHOUSE and (not is_time or only_houses):
 			continue
 		if wanted[0] == Defs.COOK_FIRE and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.KITCHEN and each.done):
 			continue

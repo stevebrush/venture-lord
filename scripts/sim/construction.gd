@@ -104,8 +104,6 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.NONE
 	if unlock == Defs.Unlock.HUNTERS and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done):
 		return Defs.Unlock.NONE
-	if unlock == Defs.Unlock.FAMILIES and Households.have_come(sim):
-		return Defs.Unlock.NONE
 	return unlock
 
 
