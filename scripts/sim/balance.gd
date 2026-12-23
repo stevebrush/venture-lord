@@ -358,6 +358,8 @@ const RIVER_WATER: Array[Water] = [
 	Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
 	Water.POOR, Water.POOR, Water.POOR, Water.SWEET, Water.SWEET, Water.SWEET,
 ]
+## What a meal's worth of each does to someone, towards falling sick (see SICKENS_AT).
+const WATER_HARMS: Array[int] = [0, 100, 250, 400]
 ## How many tiles further cooks will go for sweet water than for each of these.
 const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
 const RIVER_REACH := 24.0  ## Tiles. Nobody carries a bucket further than this from the river.
@@ -370,18 +372,22 @@ const HOLLOW_INLAND := Vector2i(13, 115)  ## Tiles from the shore.
 const FIRST_HOLLOW := Vector2i(15, 20)  ## The closest one, from the landing place.
 const HOLLOWS_APART := 14
 
-## Sickness comes from bad water, a little with each meal: 100 for a meal's worth
-## of poor water, 200 of foul and 300 of unbearable. It wears off slowly. Above
-## SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
+## Sickness comes from bad water, a little with each meal: see WATER_HARMS. It wears off
+## slowly. Above SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
 const MARSH_AIR := 35  ## Added each day for anyone living on marsh.
-## The same for the cold, for anyone with no home, by month from January. A winter of it
-## brings about one in five of them to their graves.
+## The same for the cold, for anyone with no roof or no fire at home, by month from January.
 const COLD: Array[int] = [24, 22, 10, 0, 0, 0, 0, 0, 0, 4, 14, 22]
 ## Winter, in winter.gd. A bunkhouse burns this much wood a day to keep warm, in hundredths
 ## of a load, by month from January, and FROST_BURNS percent of it in a hard frost.
 const HEARTH: Array[int] = [100, 80, 40, 0, 0, 0, 0, 0, 0, 0, 40, 80]
 const FROST_BURNS := 200
 const FROST_BITES := 200  ## The same for COLD.
+## Each night of a hard frost, anyone with no roof or no fire has this many chances in 100,000
+## of falling sick there and then, for FROST_SICK_DAYS. Sickness from the cold kills this much
+## more often, in a hundred, unless they have been got into the warm by the time it is over.
+const FROST_SICKENS := 2500
+const FROST_SICK_DAYS := Vector2i(3, 7)
+const COLD_KILLS := 25
 const HEARTH_TOLD := Vector2i(9, 15)  ## When to begin laying in wood, as (month, day).
 const HEARTH_FROM := Vector2i(10, 20)  ## People begin to fetch it home.
 const HEARTH_UNTIL := Vector2i(4, 1)
@@ -410,8 +416,8 @@ const SICK_DAYS := Vector2i(10, 20)
 const SICK_WORKS := 25
 const SICK_WALKS := 50
 ## Chances in a hundred of dying of it, and how much more without a home or food.
-const SICK_DIES := 15
-const SICK_DIES_OUTSIDE := 10
+const SICK_DIES := 20
+const SICK_DIES_OUTSIDE := 10  ## Or in a home with no fire in winter.
 const SICK_DIES_HUNGRY := 20
 const TAINT_AFTER := 50  ## Percent left in someone who gets over it.
 const TASTES_FOUL := 120  ## From here on they complain of it.

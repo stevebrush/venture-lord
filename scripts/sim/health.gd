@@ -38,7 +38,8 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home():
 		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)
-	if (home == null or home.is_cold) and settler.site >= 0:
+	var is_exposed := home == null or home.is_cold
+	if is_exposed and settler.site >= 0:
 		taint(settler, Settler.Cause.COLD, cold(sim))
 	if settler.site >= 0 and not Burial.tends_graves(sim, settler):
 		taint(settler, Settler.Cause.BODIES, B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH)))
@@ -47,7 +48,8 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		settler.sick -= 1
 		if settler.sick > 0:
 			return
-		var danger := B.SICK_DIES + (B.SICK_DIES_OUTSIDE if settler.home == 0 else 0)
+		var danger := B.SICK_DIES + (B.SICK_DIES_OUTSIDE if is_exposed else 0)
+		danger += B.COLD_KILLS if is_exposed and settler.sick_of == Settler.Cause.COLD and cold(sim) > 0 else 0
 		danger += B.SICK_DIES_HUNGRY if is_hungry else 0
 		danger += B.GLOOM_KILLS * (100 - settler.morale) / 100 - settler.spirits
 		if sim.rng.randi_range(1, 100) <= danger:
@@ -57,6 +59,12 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		return
 	if settler.site < 0:
 		return
+	if is_exposed and Winter.is_frost(sim):  # It doesn't wait to build up.
+		var bitten := B.FROST_SICKENS * in_spirits(settler) / 100
+		bitten = bitten * B.SICK_HUNGRY / 100 if is_hungry else bitten
+		if sim.rng.randi_range(1, 100000) <= bitten:
+			fall_sick(sim, settler, Settler.Cause.COLD, B.FROST_SICK_DAYS)
+			return
 	# Clean linen, and somebody to see to things.
 	var house := Households.house_of(sim, settler)
 	var kept := B.KEPT_SICKENS if house != null and Households.keeper_of(sim, house) != null else 100
@@ -143,13 +151,13 @@ static func sick_at_home(sim: Colony, settler: Settler) -> int:
 
 ## Those with work stay at it, and get little done. Everyone else lies down. It is news
 ## when nobody else has it from the same cause.
-static func fall_sick(sim: Colony, settler: Settler, cause: Settler.Cause) -> void:
+static func fall_sick(sim: Colony, settler: Settler, cause: Settler.Cause, lasts := B.SICK_DAYS) -> void:
 	if cause != Settler.Cause.CAUGHT and not causes(sim).has(cause):
 		sim.tell({"kind": "sick", "name": settler.name, "of": cause})
 	settler.sick_of = cause
 	if settler.site == 0 or settler.task in [Settler.Task.STEAL, Settler.Task.STOCKS, Settler.Task.DESERT]:
 		Tasks.give_up(sim, settler)
-	settler.sick = sim.rng.randi_range(B.SICK_DAYS.x, B.SICK_DAYS.y)
+	settler.sick = sim.rng.randi_range(lasts.x, lasts.y)
 	sim.revision += 1
 
 

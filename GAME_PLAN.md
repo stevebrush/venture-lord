@@ -225,10 +225,27 @@ What the player ran into, in their first long game on random land. "Done" means 
 - *Lumber has no use after building,* except under the cook fires.
 - *A fifth to a third of all the food rotted,* and on most maps it wasn't missed.
 
+**Harder winters and summers (built).** Steve asked for the difficulty to be balanced before anything else is added. Cold used to do nothing before the New Year, so roofs could wait, and only 10 had died by the end of September where the real colony lost about half.
+
+- *Hard frosts kill.* Each night of one, anyone with no roof, or in a home with no fire, may fall sick there and then (`FROST_SICKENS`), and that sickness is over in days and often kills, unless they are in the warm by then (`COLD_KILLS`). News of a frost says how many are in danger.
+- *Bad water does more harm* the worse it is (`WATER_HARMS`), and any sickness kills more often: 20 in 100 with a roof and food, up from 15 (`SICK_DIES`).
+- *The rule for both:* what kills can be seen coming and put right. The advisers warn in time, and a well in a green hollow, roofs and firewood save most people.
+- *As measured* on Survival maps, with `tools/balance.gd`, out of the first 100 and those who joined them:
+
+| Governor | Dead by 1 October | By New Year | By the end of March |
+|---|---|---|---|
+| Digs in a green hollow at once, builds roofs | 12 | 15 | 30 |
+| Digs an ordinary well, late, and builds roofs | 23 | 38 | 49 |
+| Digs in a hollow at once, builds no roofs | 12 | 27 | 84 |
+| Never digs a well (measured to October) | 53 | | |
+
+  These are maps 0, 1, 5 and 7; the last row is maps 0, 1 and 5. Of the 30 dead under the most careful governor, most were on map 0, where it ran out of firewood in January with some 45 people idle, and lost 47 after the New Year. On the other three it lost 15 to 21 in all. On the Jamestown map (3 games) 26 had died by the New Year with a late well and 29 with an early one, so that a hollow helps less there: its river is salt, and we have not looked into why. Four maps are few, and its governor plays badly.
+- *Still to look at:* food. A fifth to a third of it still rots, and is not missed.
+
 **Proposed. Only the first is agreed:**
 
-1. *Winter fuel, with snow (built).* From November to March every bunkhouse and house burns wood, which the people who live there fetch from the lumber themselves, never touching what is set aside for a building. A bunkhouse takes about 100 loads a winter and a house about 40. One without is as cold as a tent: people complain, it sickens them as sleeping out does, and a sign hangs over it. Two to four hard frosts come between December and February, five to ten days each. They bring snow, double what the fires burn and what the cold does to those without one, and people walk slower in the snow. The rivers freeze along their banks, but only for looks: there are no fish from 15 November anyway. An adviser warns from the middle of September if there won't be enough, and Stores says how much the homes will burn.
-   - *As measured,* on five maps (0, 1, 3, 5 and 7) for 340 days: with about 75 people under roofs in October, the homes need some 270 loads by the end of March. Even a governor who builds more lumber camps for it has none to spare at the end of January. One who doesn't still has none at the end of March, and cooks less for want of wood: 334 barrels eaten cold by then and not 223. Deaths were much the same (21 and 19 a map), and seldom was more than one home cold, so for now it costs work and lumber more than lives. Five maps are too few to say more.
+1. *Winter fuel, with snow (built).* From November to March every bunkhouse and house burns wood, which the people who live there fetch from the lumber themselves, never touching what is set aside for a building. A bunkhouse takes about 100 loads a winter and a house about 40. One without is as cold as a tent: people complain, it sickens and kills them as sleeping out does, and a sign hangs over it. Two to four hard frosts come between December and February, five to ten days each. They bring snow, double what the fires burn and what the cold does to those without one, and people walk slower in the snow. The rivers freeze along their banks, but only for looks: there are no fish from 15 November anyway. An adviser warns from the middle of September if there won't be enough, and Stores says how much the homes will burn.
+   - *As measured,* on five maps (0, 1, 3, 5 and 7) for 340 days: with about 75 people under roofs in October, the homes need some 270 loads by the end of March. Even a governor who builds more lumber camps for it has none to spare at the end of January. One who doesn't still has none at the end of March, and cooks less for want of wood: 334 barrels eaten cold by then and not 223. Deaths were much the same (21 and 19 a map), as frosts did not kill yet (see "Harder winters and summers"). Five maps are too few to say more.
 2. *Work for idle hands (17):* clapboard, pitch and tar, and soap ashes, made to send home. Tar kilns burn pine stumps, and so clear them. Newport took trials of all of them, and glass, in 1608. The more goes home, the more the next ship brings.
 3. *Orders that aren't done already (23).* London asks only for what the colony hasn't got, and more of it: freight as above, a palisade, stores for the next arrivals.
 4. *Fire (23):* rarely, and never without a warning first. On 7 January 1608 it left three houses standing.
@@ -419,7 +436,7 @@ On hold, and not built (see "Decisions beyond the design"). Kept here as an idea
     - *Ordinary ground* (yellow outline) gives sweet water, except in July and August, when it goes foul.
     - *Green hollows* (green outline) are sweet all year. There are about six on each map, drawn as lush ground with ferns and rushes, the first 16 to 24 tiles from the landing place.
   - **Sickness (built).** Bad water adds up with each meal and wears off slowly, so people complain of the taste from about 10 June and fall sick from about the middle of July. The sick get little done for 10 to 20 days, and some die. Hunger and having no home make both likelier. Those who get better go back to their place if it is still open.
-  - *As measured*, in scripted games on three maps to 1 October: without a well 11 to 23 died of sickness; with an ordinary well 0 to 4; with one in a hollow 0 or 1. A hollow's well far from the kitchen means more cold meals, and on a map short of food that can starve people.
+  - *As measured, before bad water was made worse (see "Harder winters and summers")*, in scripted games on three maps to 1 October: without a well 11 to 23 died of sickness; with an ordinary well 0 to 4; with one in a hollow 0 or 1. A hollow's well far from the kitchen means more cold meals, and on a map short of food that can starve people.
   - Left out on purpose: a thirst meter, doctors and medicine, and a limit on how many a well serves.
   - **A marshy shore (built).** A thin beach, then a band of marsh 3 to 6 tiles deep with dry ways through it, then firm ground. One dry way is always close to the landing place. Anything but a well can be built on marsh, with a yellow outline where it matters: homes there make people sick more often, food in a storehouse spoils faster, and corn does badly. People move off it by themselves when there is a bed on firm ground.
     - *As measured* to New Year, ten maps: homes in the marsh meant 45 fell sick and 7 died of it, against 22 and 5 with homes on firm ground.

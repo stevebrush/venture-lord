@@ -92,7 +92,7 @@ static func _new_day(sim: Colony) -> void:
 	if sim.weather.hold == Weather.Hold.NONE and is_now and not _is_in_a_frost(sim, sim.day() - 1):
 		sim.weather.raining = true
 		sim.weather.ticks_left = B.FROST_SNOWS * B.TICKS_PER_DAY
-		sim.tell({"kind": "frost"})
+		sim.tell({"kind": "hard_frost", "exposed": exposed(sim)})
 	if sim.needs_off:
 		return
 	for home in sim.buildings:
@@ -126,6 +126,16 @@ static func _burn(sim: Colony, home: Building, is_hard: bool) -> void:
 		home.is_cold = true
 		return
 	home.embers -= wanted
+
+
+## How many people sleep without a roof, or without a fire under it. A hard frost can sicken
+## any of them overnight, and most often kills those it does. See Health.
+static func exposed(sim: Colony) -> int:
+	var cold_homes := {0: true}
+	for home in sim.buildings:
+		if home.is_cold:
+			cold_homes[home.id] = true
+	return sim.settlers.filter(func(each: Settler) -> bool: return each.site >= 0 and cold_homes.has(each.home)).size()
 
 
 ## The most loads of wood that people keep by them at a home.

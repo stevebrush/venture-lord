@@ -615,6 +615,27 @@ func test_wells_and_the_sick() -> void:
 	await _frames(2)
 
 
+## Two sorts of frost: the first, which kills corn, and the hard ones in winter.
+func test_news_of_frost() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var hud := _main._hud
+	for told: Array in [
+		[{"kind": "frost", "name": "Corn field", "corn": 12}, "Frost has killed the last of the corn"],
+		[{"kind": "hard_frost", "exposed": 0}, "twice the wood"],
+		[{"kind": "hard_frost", "exposed": 1}, "One person is with no roof"],
+		[{"kind": "hard_frost", "exposed": 14}, "14 people are with no roof"],
+	]:
+		_main.sim.tell(told[0])
+		await _frames(3)
+		check(hud._news_text.text.contains(told[1]), "of %s, the news is '%s'" % [told[0], hud._news_text.text])
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_turning_a_building_round() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(_main)

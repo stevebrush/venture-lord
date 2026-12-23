@@ -14,6 +14,8 @@ extends SceneTree
 ## Add --kitchen=yes to build a kitchen once there is a well, and let the cook fires go.
 ## Add --smoke=yes to build a smokehouse once there is a hunter's camp.
 ## Add --racks=yes to take the lesson in smoking whenever it is offered.
+## Add --well=hollow to dig a well in a green hollow as soon as there is a storehouse and a
+## fire, and put the fires by it, as a careful player would.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
 ## Add --houses=5 to build that many houses, or --houses=all for enough for everyone, by
@@ -208,6 +210,10 @@ func _govern(sim: Colony) -> void:
 			_build(sim, Defs.LUMBER_CAMP)
 		_staff_everything(sim)
 		return
+	if _options.get("well", "") == "hollow" and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WELL):
+		if _count(sim, Defs.STOREHOUSE) > 0 and _build(sim, Defs.WELL):
+			_staff_everything(sim)
+			return
 	for wanted: Array in WANTED:
 		if _does_without(wanted[0]):
 			continue
@@ -303,6 +309,11 @@ func _build(sim: Colony, kind: String) -> bool:
 	if _does_without(kind) or Construction.lumber_problem(sim, kind) != "":
 		return false
 	var places := _places_to_try(sim, kind)
+	if kind == Defs.WELL and _options.get("well", "") == "hollow":  # Nearest first.
+		places = _in_hollows(sim, places)
+	var wells := Water.wells(sim)
+	if kind == Defs.COOK_FIRE and _options.get("well", "") == "hollow" and not wells.is_empty():
+		places.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return WorldMap.distance(a, wells[0].cell) < WorldMap.distance(b, wells[0].cell))
 	if kind == Defs.HUNTING_CAMP:  # Out where the deer are, as the window shows.
 		places = _among_deer(sim, places)
 	for cell in places:
@@ -364,6 +375,16 @@ func _house_everyone(sim: Colony) -> void:
 					sim.apply_command({"type": "dev_finish", "id": sim.buildings[-1].id})
 					Housing.house_people(sim)
 				return
+
+
+## The places where a well would be sweet all year, if any of these are, nearest first.
+func _in_hollows(sim: Colony, places: Array[Vector2i]) -> Array[Vector2i]:
+	var sweet: Array[Vector2i] = []
+	for cell in places:
+		if sim.map.hollows.has(cell) and Construction.placement_problem(sim, Defs.WELL, cell) == "" and Construction.plan_building(sim, Defs.WELL, cell).sweet:
+			sweet.append(cell)
+	sweet.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return WorldMap.distance(a, sim.map.landing) < WorldMap.distance(b, sim.map.landing))
+	return sweet if not sweet.is_empty() else places
 
 
 ## Of the first places a camp could go, the one with the most deer about it.

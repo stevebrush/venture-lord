@@ -248,10 +248,12 @@ func test_water_being_sick() -> void:
 	var lost := {}
 	for housed: bool in [false, true]:
 		sim = _colony()
+		var hut := _place_at(sim, Defs.BUNKHOUSE, _ground(sim, Defs.BUNKHOUSE, false))
+		sim.apply_command({"type": "dev_finish", "id": hut.id})
 		sim.needs_off = false
 		lost[housed] = 0
 		for settler: Settler in sim.settlers.duplicate():
-			settler.home = 5 if housed else 0
+			settler.home = hut.id if housed else 0
 			settler.sick = 1
 			Health.update_health(sim, settler)
 		lost[housed] = sim.dead.size()

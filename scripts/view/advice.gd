@@ -178,9 +178,9 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.GLOOM:
 			return _says("The men are losing heart", Widgets.SOLDIER, "I don't like the quiet, sir. Men this low steal, and refuse their work, and in the end they walk off into the trees. Look at what they complain of, under People. Every one of those things can be put right.")
 		Warnings.Kind.WINTER:
-			return _says("Winter is coming", Widgets.SOLDIER, "The frosts come in November, sir, and too many of us sleep on the ground. The cold will sicken them, and kill one in five before spring. Build bunkhouses now: roofs for a hundred take weeks.")
+			return _says("Winter is coming", Widgets.SOLDIER, "The frosts come in November, sir, and too many of us sleep on the ground. A hard frost will strike men down in a night, and half of those left out in it won't see the spring. Build bunkhouses now: roofs for a hundred take weeks.")
 		Warnings.Kind.FIREWOOD:
-			return _says("There is too little wood for winter", Widgets.SAILOR, "Come November every bunkhouse and house will want a fire, sir, and there's not the wood for it. They'll fetch it themselves, if it's there to fetch. Set more men to felling, and don't build with the last of it. Without a fire, a bunkhouse is no warmer than a tent.")
+			return _says("There is too little wood for winter", Widgets.SAILOR, "Come November every bunkhouse and house will want a fire, sir, and there's not the wood for it. They'll fetch it themselves, if it's there to fetch. Set more men to felling, and don't build with the last of it. Without a fire, a bunkhouse is no warmer than a tent, and a hard frost will kill men in it within the week.")
 	return _says("London will not be pleased", Widgets.SOLDIER, "If a ship came in today, sir, I'd not care to carry that letter to you. They can send for you, and put another man at this desk. Look at their orders again, and at what they'd weigh, under Standing.")
 
 

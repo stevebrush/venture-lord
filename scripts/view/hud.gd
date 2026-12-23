@@ -292,8 +292,11 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "fished_out":
 			lines.append("The fish at the %s are gone, and its people are idle. They will come back in time." % item["name"].to_lower())
 			bad = true
-		elif item["kind"] == "frost":
-			lines.append("A hard frost has set in, with snow. Homes burn twice the wood until it breaks, and nobody walks fast.")
+		elif item["kind"] == "hard_frost":
+			lines.append("A hard frost has set in, with snow. Homes burn twice the wood until it breaks.")
+			if item["exposed"] > 0:
+				lines[-1] += " %s with no roof or no fire tonight, and it will kill some of them." % ("One person is" if item["exposed"] == 1 else "%d people are" % item["exposed"])
+				bad = true
 		elif item["kind"] == "run_near":
 			lines.append("Big fish are showing in the river. The sturgeon run from %s, and there will be more than you can eat." % Calendar.day_text(B.RUN_FROM))
 		elif item["kind"] == "run_begins":

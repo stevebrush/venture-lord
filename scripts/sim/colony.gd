@@ -150,6 +150,7 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "frost_soon", with how many "fields" still have corn standing
 ##   "ripe", "harvest" when the last is picked, and "frost" when it kills what is
 ##       still standing, with the field's "name" and how much "corn"
+##   "hard_frost" sets in, with how many people are "exposed" to it
 var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
 ## For testing: nobody gets hungry and nothing spoils.

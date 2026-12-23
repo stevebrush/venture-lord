@@ -57,7 +57,7 @@ func test_winter_snow_falls_lies_and_thaws() -> void:
 	check(not Winter.is_frost(sim), "a frost before its day")
 	_run(sim, 1)
 	check(Winter.is_frost(sim) and Winter.is_snowing(sim) and Winter.is_deep(sim), "no snow with the frost")
-	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "frost"), "no word of it")
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "hard_frost"), "no word of it")
 	_run(sim, frost.y - frost.x - 1.5)
 	check(Winter.is_deep(sim), "it thawed in the frost")
 	sim.weather.raining = false
@@ -156,3 +156,56 @@ func test_winter_seasons_never_jump() -> void:
 		before = look
 	check_eq(SeasonView.at(Calendar.days_until(0, Vector2i(7, 1)))[1], 0.0, "leaves fallen in July")
 	check_eq(SeasonView.at(Calendar.days_until(0, Vector2i(1, 15)))[1], 1.0, "leaves on the trees in January")
+
+
+## A hard frost sickens people with no roof or no fire within days, and nobody else, and it
+## kills more of them than of those got into the warm in time.
+func test_winter_frost_strikes_those_outside() -> void:
+	var sick := {}
+	var lost := {}
+	for where: String in ["warm", "cold", "outside", "rescued"]:
+		var sim := _colony()
+		var hut := _bunkhouse(sim, 0)
+		_go_to(sim, 1, 5)
+		sim.weather.set_hold(Weather.Hold.FROST, sim.rng)
+		sick[where] = 0
+		lost[where] = 0
+		for night in 400:
+			var man := sim.settlers[night % sim.settlers.size()]
+			man.sick = 0
+			man.tainted = 0
+			man.morale = 100
+			man.hunger = 0
+			man.home = 0 if where == "outside" else hut.id
+			hut.is_cold = where != "warm"
+			for other in sim.settlers:
+				other.sick = 0
+			Health.update_health(sim, man)
+			sick[where] += int(man.sick > 0)
+			# And the last day of it, for someone who has it.
+			var before := sim.settlers.size()
+			man.sick = 1
+			man.sick_of = Settler.Cause.COLD
+			hut.is_cold = where not in ["warm", "rescued"]
+			Health.update_health(sim, man)
+			lost[where] += before - sim.settlers.size()
+			if sim.settlers.size() < 40:
+				sim = _colony()
+				hut = _bunkhouse(sim, 0)
+				_go_to(sim, 1, 5)
+				sim.weather.set_hold(Weather.Hold.FROST, sim.rng)
+	check_eq(sick["warm"], 0, "the frost got at someone by a fire")
+	check(sick["cold"] >= 3 and sick["outside"] >= 3, "nobody took sick in 400 nights: %s" % sick)
+	check(lost["outside"] > lost["rescued"] * 3 / 2, "being got into the warm did not help: %s" % lost)
+	check(lost["cold"] > lost["warm"] * 3 / 2, "no fire is no worse than one: %s" % lost)
+
+
+func test_winter_frost_says_who_is_in_danger() -> void:
+	var sim := _colony()
+	var hut := _bunkhouse(sim, 0)
+	var housed := sim.settlers.filter(func(each: Settler) -> bool: return each.home == hut.id).size()
+	check_eq(Winter.exposed(sim), sim.settlers.size() - housed, "those with no roof")
+	hut.is_cold = true
+	check_eq(Winter.exposed(sim), sim.settlers.size(), "those with no roof or no fire")
+	sim.settlers[0].site = -1
+	check_eq(Winter.exposed(sim), sim.settlers.size() - 1, "those away have what they need")
