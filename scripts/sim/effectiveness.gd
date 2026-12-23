@@ -9,6 +9,8 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
@@ -27,9 +29,11 @@ enum Why {
 	SOIL, WEEDS, DROUGHT, FROST,  # Fields.
 	MARSH, SICK_BEDS, RATS,  # Bunkhouses and houses.
 	FAR_STORE,  # Smokehouses.
+	FELLED, BUILT_NEAR, THINNED, SHARED,  # Hunting.
+	FISHED_DOWN,  # Fishing.
 }
 
-const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE]
+const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE]
 const MOST := 3  ## Reasons given at once.
 const TELLS := 10  ## Percent it has to cost, to be worth a word.
 const STRUGGLES := 40  ## Percent from which it is more than that it could be better.
@@ -78,6 +82,16 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 				verdict = Verdict.STRUGGLING
 			else:
 				reasons = _smoking(sim, building)
+		Defs.HUNTING_CAMP:
+			if building.spent or is_empty:
+				verdict = Verdict.NONE
+			else:
+				reasons = _hunting(sim, building)
+		Defs.FISHING_STAGE:
+			if building.spent or is_empty:
+				verdict = Verdict.NONE
+			else:
+				reasons = _fishing(sim, building)
 	var worst: int = reasons.reduce(func(most: int, each: Dictionary) -> int: return maxi(most, each["cost"]), 0)
 	reasons.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a["why"] == Why.NOT_ENOUGH) != (b["why"] == Why.NOT_ENOUGH):
@@ -112,6 +126,8 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			var workings := Smoking.workings(sim, plan)
 			workings["hands"] = float(plan.workers_full())
 			_add_walks(reasons, workings)
+		Defs.HUNTING_CAMP:
+			_add_woods(reasons, sim, plan)
 	return reasons
 
 
@@ -236,6 +252,35 @@ static func _smoking(sim: Colony, house: Building) -> Array[Dictionary]:
 	var workings := Smoking.workings(sim, house)
 	_add_crew(reasons, sim, house, func(hands: float) -> int: return _smoked_with(workings, "hands", hands))
 	_add_walks(reasons, workings)
+	return reasons
+
+
+## In winter it is the geese that matter, and there are always enough of those.
+static func _hunting(sim: Colony, camp: Building) -> Array[Dictionary]:
+	var reasons: Array[Dictionary] = []
+	_add_crew(reasons, sim, camp, func(hands: float) -> int: return Hunting.a_week(sim, camp, hands))
+	if Hunting.prey(sim, camp) == Hunting.Prey.DEER:
+		_add_woods(reasons, sim, camp)
+	return reasons
+
+
+## What felling, building, hunting and other camps have done to the deer round about.
+static func _add_woods(reasons: Array[Dictionary], sim: Colony, camp: Building) -> void:
+	var woods := Hunting.woods(sim, camp)
+	var most: int = maxi(1, woods["room"] + woods["felled"] + woods["near"])
+	_add(reasons, Why.FELLED, woods["felled"] * 100 / most, {"count": woods["felled"] / B.DEER})
+	_add(reasons, Why.BUILT_NEAR, woods["near"] * 100 / most, {"count": woods["near"] / B.DEER})
+	_add(reasons, Why.THINNED, (woods["room"] - woods["deer"]) * 100 / most, {"count": woods["deer"] / B.DEER, "most": woods["room"] / B.DEER})
+	var sharing := Hunting.camps_sharing(sim, camp)
+	_add(reasons, Why.SHARED, TELLS * sharing, {"count": sharing})
+
+
+static func _fishing(sim: Colony, dock: Building) -> Array[Dictionary]:
+	var reasons: Array[Dictionary] = []
+	_add_crew(reasons, sim, dock, func(hands: float) -> int: return roundi(Fishing.a_week(sim, hands)))
+	var steady := Fishing.steady(sim)
+	if Fishing.season(sim) == Fishing.Season.USUAL and sim.workers_at(dock.id).size() > steady:
+		_add(reasons, Why.FISHED_DOWN, 50 - roundi(Fishing.fish_left(sim, dock) * 50.0), {"count": steady})
 	return reasons
 
 

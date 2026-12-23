@@ -288,3 +288,25 @@ func test_morale_saves() -> void:
 	_run(sim, 12)
 	_run(loaded, 12)
 	check(loaded.to_json() == sim.to_json(), "drifts after loading")
+
+
+## Everyone would sooner do one kind of work than the rest: their trade, if they have one, and
+## never what they can't stand. It cheers them a little, and they are asked for it first.
+func test_morale_what_people_would_sooner_do() -> void:
+	var sim := _colony()
+	var wishes := {}
+	for settler in sim.settlers:
+		var wish := settler.prefers()
+		wishes[wish] = wishes.get(wish, 0) + 1
+		check(wish == Defs.Work.NONE or not settler.dislikes(wish) or settler.is_good_at(wish), "%s would sooner do what they hate" % settler.name)
+		check(settler.skill == B.Skill.WOODSMAN or not settler.is_woman or wish != Defs.Work.FELLING, "a woman would sooner fell trees")
+	check(wishes.size() >= 6, "people want %s" % wishes)
+	var fisher: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.prefers() == Defs.Work.FISHING)[0]
+	var dock := Building.new()
+	dock.kind = Defs.FISHING_STAGE
+	dock.done = true
+	dock.id = 77
+	sim.buildings.append(dock)
+	check_eq(sim.settler_by_id(Crews.candidates(sim, dock)[0]).prefers(), Defs.Work.FISHING, "the first choice for a fishing stage")
+	fisher.site = 77
+	check(Morale.pleasures(sim, fisher).has(B.Pleasure.LIKES_IT), "they don't like it")

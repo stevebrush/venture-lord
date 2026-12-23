@@ -93,6 +93,8 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 	var site := sim.building_by_id(settler.site)
 	if site != null and settler.is_good_at(site.work_kind()):
 		found.append(B.Pleasure.GOOD_AT_IT)
+	elif site != null and site.work_kind() != Defs.Work.NONE and settler.prefers() == site.work_kind():
+		found.append(B.Pleasure.LIKES_IT)
 	if sim.day() - sim.last_harvest < B.NEWS_REMEMBERED:
 		found.append(B.Pleasure.HARVEST)
 	if sim.day() - sim.last_safe_return < B.NEWS_REMEMBERED:

@@ -159,7 +159,7 @@ func _drawback_text() -> String:
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
 	if _building.is_boggy_home():
 		return "This is marsh: whoever lives here will fall sick more often."
-	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP]:
+	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP]:
 		return Verdicts.of_spot(_building, Effectiveness.of_spot(_sim, _building))
 	if _building.kind == Defs.WELL and not _building.sweet:
 		return "This water will go foul in the heat of July and August, though the shore's will be worse."
@@ -180,15 +180,6 @@ func _drawback_text() -> String:
 	elif days > _days_to_plant() - 1:
 		lines.append("It may not be dug in time to plant this year. The seed would wait until %s." % spring)
 	return "\n".join(lines)
-
-
-## The most people who can go on fishing a spot for ever.
-func _steady_fishers() -> int:
-	return int(B.FISH_A_WEEK / float(B.FISH) / _weekly_catch(1))
-
-
-func _weekly_catch(count: int) -> float:
-	return count * 7.0 * B.TICKS_PER_DAY / Fishing.ticks_for_a_barrel(_sim)
 
 
 ## How food keeps here against a storehouse on dry ground, bad barrels aside.
@@ -322,14 +313,17 @@ func _finished_rows() -> Array[Dictionary]:
 			Defs.Job.FISH:
 				var count := _sim.workers_at(_building.id).size()
 				rows.append({"heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
-					Widgets.barrels(_weekly_catch(count)), Widgets.barrels(_building.amount(B.Good.CATCH))
+					Widgets.barrels(Fishing.a_week(_sim, count)), Widgets.barrels(_building.amount(B.Good.CATCH))
 				]})
 				rows.append({"heading": "Fish", "text": "%s\n%s" % [
 					Widgets.sentence(Widgets.spot_state(_sim, Fishing.fish_left(_sim, _building))), _fishing_advice(count)
 				]})
 			Defs.Job.HUNT:
-				rows.append({"heading": "Catch", "text": "%s waiting to be carried" % Widgets.barrels(_building.amount(B.Good.CATCH))})
-				rows.append({"heading": "Deer", "text": "About %d within reach" % (Hunting.deer_near(_sim, _building) / B.DEER)})
+				var hunters := _sim.workers_at(_building.id).size()
+				rows.append({"heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
+					Widgets.barrels(Hunting.a_week(_sim, _building, hunters)), Widgets.barrels(_building.amount(B.Good.CATCH))
+				]})
+				rows.append({"heading": "Deer", "text": "About %d within reach. Felling trees near them,\nor building there, drives them off" % (Hunting.deer_near(_sim, _building) / B.DEER)})
 				rows.append({"heading": "Wildfowl", "text": Widgets.sentence(Widgets.fowl_state(_building.wet)) + (",\nfrom %s to %s" % [Calendar.day_text(B.FOWL_COME), Calendar.day_text(B.FOWL_LEAVE)] if _building.wet >= B.DRIEST else "")})
 			Defs.Job.SMOKE:
 				rows.append_array(_smoking_rows())
@@ -579,8 +573,8 @@ func _fishing_advice(count: int) -> String:
 			return "Until %s. They won't run out" % Calendar.day_text(B.RUN_TO)
 		Fishing.Season.NONE:
 			return "Those who fished here can do other work"
-	if count > _steady_fishers():
-		return "They will run out in time, and then come back.\nWith %s here, they never would" % Widgets.people(_steady_fishers())
+	if count > Fishing.steady(_sim):
+		return "They will run out in time, and then come back.\nWith %s here, they never would" % Widgets.people(Fishing.steady(_sim))
 	return "So few people will never fish it out"
 
 
@@ -617,7 +611,7 @@ func _workers_row() -> Dictionary:
 		if under_way[doing] > 0:
 			lines.append("%d %s" % [under_way[doing], doing])
 	var row := {"heading": "Workers", "text": "\n".join(lines)}
-	if not _building.is_field() or Crews.stage(_sim, _building) != Colony.Stage.DONE:
+	if not _building.spent and (not _building.is_field() or Crews.stage(_sim, _building) != Colony.Stage.DONE):
 		row["button"] = "Choose workers"
 		row["action"] = _open_workers
 	return row

@@ -46,11 +46,8 @@ static func room_for_deer(sim: Colony) -> Dictionary[Vector2i, int]:
 	var room: Dictionary[Vector2i, int] = {}
 	for block in trees:
 		var middle := block * B.DEER_BLOCK + Vector2i.ONE * (B.DEER_BLOCK / 2)
-		var is_near := sim.buildings.any(func(building: Building) -> bool:  # A hunter's camp doesn't count.
-			return building.kind != Defs.HUNTING_CAMP and WorldMap.distance(building.rect().get_center(), middle) < B.DEER_SHY
-		)
-		if not is_near:
-			room[block] = B.DEER_MOST * mini(trees[block], B.DEER_BLOCK * B.DEER_BLOCK / 2) / (B.DEER_BLOCK * B.DEER_BLOCK / 2)
+		if not _is_shunned(sim, middle):
+			room[block] = _room_with(trees[block])
 	return room
 
 
@@ -94,6 +91,50 @@ static func deer_near(sim: Colony, camp: Building) -> int:
 	for block in _in_reach(camp):
 		count += int(sim.map.deer.get(block, 0))
 	return count
+
+
+## What the woods within reach of a camp come to: the "deer" there are, the "room" there is
+## for them, and how many that has lost to trees "felled" and to buildings "near".
+static func woods(sim: Colony, camp: Building) -> Dictionary:
+	var found := {"deer": deer_near(sim, camp), "room": 0, "felled": 0, "near": 0}
+	for block in _in_reach(camp):
+		var trees := 0
+		var stumps := 0
+		for cell in WorldMap.cells_in(square(block)):
+			trees += int(sim.map.trees.has(cell))
+			stumps += int(sim.map.stumps.has(cell))
+		var could := _room_with(trees + stumps)
+		var middle := block * B.DEER_BLOCK + Vector2i.ONE * (B.DEER_BLOCK / 2)
+		if _is_shunned(sim, middle):
+			found["near"] += could
+		else:
+			found["room"] += _room_with(trees)
+			found["felled"] += could - _room_with(trees)
+	return found
+
+
+## The deer that so many trees in a square could feed.
+static func _room_with(trees: int) -> int:
+	const PLENTY := B.DEER_BLOCK * B.DEER_BLOCK / 2
+	return B.DEER_MOST * mini(trees, PLENTY) / PLENTY
+
+
+## Whether deer keep away from a place, as there is a building by it. A hunter's camp
+## doesn't count.
+static func _is_shunned(sim: Colony, middle: Vector2i) -> bool:
+	return sim.buildings.any(func(building: Building) -> bool:
+		return building.kind != Defs.HUNTING_CAMP and WorldMap.distance(building.rect().get_center(), middle) < B.DEER_SHY
+	)
+
+
+## About how many barrels so many hunters bring in, as things are, leaving out the walk home.
+static func a_week(sim: Colony, camp: Building, hands: float) -> int:
+	match prey(sim, camp):
+		Prey.FOWL:
+			return roundi(hands * 7 * B.TICKS_PER_DAY / ticks_for_fowl(sim, camp))
+		Prey.DEER:
+			return roundi(hands * 7 * B.TICKS_PER_DAY / ticks_for_a_deer(sim, camp))
+	return 0
 
 
 ## How many other camps hunt some of the same woods. Between them they take the same deer.

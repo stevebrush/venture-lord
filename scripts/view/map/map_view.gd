@@ -281,22 +281,24 @@ func _mark_trees(sim: Colony, camp_id: int, is_choosing: bool) -> void:
 	forest.mark(marked)
 
 
+## The building whose sign, at the edge of the screen, is here, or 0.
+func sign_clicked(screen: Vector2) -> int:
+	return signs.clicked(screen).get_slice(" ", 1).to_int()
+
+
 func _hang_signs(sim: Colony, camp_id: int) -> void:
 	for building in sim.buildings:
 		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
 		if Crews.needs_people(sim, building):
-			signs.hang("people %d" % building.id, Signs.Kind.NEEDS_PEOPLE, eye, over)
+			signs.hang("people %d" % building.id, Signs.Kind.NEEDS_PEOPLE, eye, over, 1.0, true)
 		elif Woodcutting.needs_trees(sim, building):
-			signs.hang("trees %d" % building.id, Signs.Kind.NEEDS_TREES, eye, over)
-		elif building.done and building.spent:
-			var is_camp := building.kind == Defs.HUNTING_CAMP
-			signs.hang("resting %d" % building.id, Signs.Kind.DEER_RESTING if is_camp else Signs.Kind.FISH_RESTING, eye, over)
+			signs.hang("trees %d" % building.id, Signs.Kind.NEEDS_TREES, eye, over, 1.0, true)
 		elif building.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):
-			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over)
+			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over, 1.0, true)
 		elif Kitchens.is_redundant(sim, building):
-			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over)
+			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over, 1.0, true)
 		elif Households.needs_a_well(sim, building):
-			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over)
+			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over, 1.0, true)
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
 	for spot in sim.map.fields:

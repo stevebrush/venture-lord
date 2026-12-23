@@ -12,6 +12,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -153,6 +154,8 @@ func _add_row(settler: Settler) -> void:
 	var state := Widgets.person_state(settler)
 	if state == "" and settler.dislikes(_building.work_kind()):
 		state = "would hate it"
+	elif state == "" and _building.work_kind() != Defs.Work.NONE and settler.prefers() == _building.work_kind():
+		state = "would like it"
 	var doing := Widgets.label(where if state == "" else "%s, %s" % [where, state])
 	for part: Label in [name_label, skill, doing]:
 		line.add_child(part)

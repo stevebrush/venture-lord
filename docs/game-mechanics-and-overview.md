@@ -88,6 +88,9 @@ Goals / current objectives, status messages, Date / Weather / Season.
 
 Windows open for detailed data (Colonist list, individual colonist panels, inventory, advice, evaluations, etc.).
 
+### Signs on the Map
+A sign hangs over something only when the player needs to do something about it, such as send people, choose trees, or build a storehouse. What will put itself right, such as fish or deer coming back, gets no sign. When what a sign hangs over is out of sight, the sign stays at the edge of the screen and points the way.
+
 ---
 
 ## Resources

@@ -38,7 +38,7 @@ const LEATHER := Color(0.055, 0.038, 0.026)
 const FELT := Color(0.040, 0.033, 0.030)
 const IRON := Color(0.30, 0.31, 0.33)
 const IDLE := [
-	Color(0.225, 0.155, 0.085), Color(0.160, 0.115, 0.075), Color(0.255, 0.205, 0.135), Color(0.120, 0.125, 0.105),
+	Color(0.225, 0.155, 0.085), Color(0.160, 0.115, 0.075), Color(0.255, 0.205, 0.135), Color(0.150, 0.130, 0.110),
 	Color(0.195, 0.095, 0.050), Color(0.300, 0.250, 0.175), Color(0.095, 0.105, 0.115),
 ]
 ## What people wear for each kind of work.
@@ -321,7 +321,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 			move = "sit"
 	var site := sim.building_by_id(settler.site)
 	var job := site.job() if site != null else Defs.Job.NONE
-	if tool == "" and settler.tool in [B.Good.AXE, B.Good.MUSKET] and not is_loaded:  # They keep it by them.
+	if tool == "" and site != null and settler.tool in [B.Good.AXE, B.Good.MUSKET] and not is_loaded:  # They keep it by them.
 		tool = "axe" if settler.tool == B.Good.AXE else "musket"
 	_move(figure, move, rate if speed > 0.0 else 0.0)
 

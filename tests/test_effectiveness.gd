@@ -3,6 +3,7 @@ extends "res://tests/test_colony.gd"
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
 
 const Why := Effectiveness.Why
@@ -169,3 +170,45 @@ func test_verdict_on_a_spot() -> void:
 	check(Why.FAR_FOOD in whys.call(far), "food is close to a fire 24 cells off")
 	check(Kitchens.could_feed(near, Effectiveness.spot_workings(sim, near)) > Kitchens.could_feed(far, Effectiveness.spot_workings(sim, far)) * 3 / 2, "the walk makes little difference")
 	check_eq(Effectiveness.of(sim, far)["verdict"], Verdict.NONE, "the verdict on something that isn't built")
+
+
+## Hunters do worse where trees are felled, where people build and where they hunt too much.
+func test_verdict_on_a_hunting_camp() -> void:
+	var sim := _colony()
+	sim.apply_command({"type": "dev_reveal"})
+	var camp := Construction.add_building(sim, Defs.HUNTING_CAMP, sim.map.landing + sim.map.inland() * 42)
+	camp.done = true
+	sim.apply_command({"type": "dev_stock", "good": B.Good.MUSKET, "count": 4})
+	check_eq(_verdict(sim, camp), Verdict.NONE, "the verdict with nobody there")
+	_staff(sim, camp, camp.workers_full())
+	Hunting.stock_the_woods(sim)
+	var why := _why(sim, camp)
+	check(not why.has(Why.FELLED) and not why.has(Why.THINNED), "woods that nobody has touched: %s" % why)
+	var before := Hunting.woods(sim, camp)
+	check(before["deer"] == before["room"] and before["felled"] == 0, "the woods to begin with: %s" % before)
+
+	for block in Hunting._in_reach(camp):
+		sim.map.deer[block] = sim.map.deer.get(block, 0) / 4
+	check(_why(sim, camp).has(Why.THINNED), "it doesn't say that the deer are few")
+	for cell: Vector2i in sim.map.trees.keys():
+		if WorldMap.distance(cell, camp.cell) < B.HUNT_REACH and cell.x % 3 != 0:
+			sim.map.fell_tree(cell)
+	why = _why(sim, camp)
+	check(why.has(Why.FELLED) and why[Why.FELLED]["count"] > 0, "it doesn't say what felling cost: %s" % why)
+	check(Hunting.woods(sim, camp)["room"] < before["room"], "felling left as much room for deer")
+	var hut := Construction.add_building(sim, Defs.BUNKHOUSE, camp.cell + Vector2i(0, 8))
+	hut.done = true
+	check(Hunting.woods(sim, camp)["near"] > before["near"], "deer don't mind a bunkhouse")
+
+
+func test_verdict_on_a_fishing_stage() -> void:
+	var sim := _colony()
+	var dock := _built(sim, Defs.FISHING_STAGE, 0)
+	_staff(sim, dock, dock.workers_full())
+	check_eq(_verdict(sim, dock), Verdict.WELL, "the verdict with fish enough")
+	sim.map.fish[dock.spot] = B.MOST_FISH / 4
+	check(_why(sim, dock).has(Why.FISHED_DOWN), "it doesn't say that the fish are going")
+	dock.spent = true
+	check_eq(_verdict(sim, dock), Verdict.NONE, "the verdict while it rests")
+	check(sim.apply_command({"type": "send_workers", "id": dock.id, "workers": sim.workers_at(dock.id)}) != "", "people can be sent to a stage that is resting")
+	check_eq(sim.apply_command({"type": "send_workers", "id": dock.id, "workers": [] as Array[int]}), "", "sending them home")

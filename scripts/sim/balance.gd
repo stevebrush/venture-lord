@@ -206,7 +206,7 @@ const WARN_WINTER := 9  ## The month from which they talk of roofs.
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME, LIKES_IT }
 
 ## The chapel. Within so many tiles of one, grief, mourning and sickness weigh this
 ## much, as a percentage, or less while the chaplain serves it.
@@ -227,7 +227,7 @@ const SPIRITS_MOST := 10
 const GLAD := {
 	Pleasure.HOT_MEAL: 3, Pleasure.BREAD: 5, Pleasure.ROOF: 2, Pleasure.GOOD_AT_IT: 3, Pleasure.HARVEST: 4,
 	Pleasure.EXPLORERS: 2, Pleasure.PRAYERS: 3, Pleasure.SABBATH: 6, Pleasure.RESTED: 4,
-	Pleasure.OWN_HOME: 5,
+	Pleasure.OWN_HOME: 5, Pleasure.LIKES_IT: 2,
 }
 ## Low spirits bring on sickness and kill: at morale 0, the odds of falling sick are
 ## GLOOM_SICKENS percent higher, and of dying of it GLOOM_KILLS points higher. Each point

@@ -67,6 +67,16 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "The frost will take about %s before they are picked. More hands would save some." % Widgets.barrels(reason["gain"])
 		Why.MARSH:
 			return "It stands on marsh, so those who live here fall sick more often."
+		Why.FELLED:
+			return "Felling the trees round here has driven off about %d deer." % count
+		Why.BUILT_NEAR:
+			return "Buildings too close to these woods keep off about %d deer." % count
+		Why.THINNED:
+			return "About %d deer are left, where %d could live. More are born each June." % [count, reason["most"]]
+		Why.SHARED:
+			return "%s in the same woods." % ("Another camp hunts" if count == 1 else "%d other camps hunt" % count)
+		Why.FISHED_DOWN:
+			return "They catch fish faster than more come. With %s, they would never run out." % Widgets.people(count)
 		Why.RATS:
 			return "Rats from the stores nearby run about it at night, and nobody likes that."
 		Why.SICK_BEDS:
@@ -96,7 +106,7 @@ static func _gain(building: Building, reason: Dictionary, how: String) -> String
 	match building.kind:
 		Defs.LUMBER_CAMP:
 			return "%s about %d more %s a week." % [how, gain, "load" if gain == 1 else "loads"]
-		Defs.SMOKEHOUSE:
+		Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE:
 			return "%s about %s more a week." % [how, Widgets.barrels(gain)]
 		Defs.FIELD:
 			return "%s about %s more." % [how, Widgets.barrels(gain)]

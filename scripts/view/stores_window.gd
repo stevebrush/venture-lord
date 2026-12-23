@@ -18,14 +18,18 @@ const Households := preload("res://scripts/sim/households.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
+const Verdicts := preload("res://scripts/view/verdicts.gd")
 
 const TABS := {Tab.GOODS: "Goods", Tab.BUILDINGS: "Buildings"}
-const WIDTH := 480.0
+const WIDTH := 560.0
+const JUDGE_EVERY := 500  ## Milliseconds.
 const HEIGHT := 300.0
 
 var buildings: Dictionary[int, Dictionary] = {}  ## Building id to its row.
 
 var _tab := Tab.GOODS
+var _judged_at := -JUDGE_EVERY
 var _tabs: Dictionary[int, Button] = {}
 var _goods: RowGrid
 var _scroll: ScrollContainer
@@ -122,10 +126,18 @@ func _show_buildings(sim: Colony) -> void:
 		if sim.building_by_id(id) == null:
 			buildings[id]["button"].queue_free()
 			buildings.erase(id)
+	var is_time := Time.get_ticks_msec() - _judged_at >= JUDGE_EVERY
+	if is_time:
+		_judged_at = Time.get_ticks_msec()
 	for building in sim.buildings:
+		is_time = is_time or not buildings.has(building.id)
 		if not buildings.has(building.id):
 			buildings[building.id] = Widgets.place_row(_list, func() -> void: building_chosen.emit(building.id))
 		Widgets.fill_place_row(buildings[building.id], sim, building, _state(sim, building))
+		if is_time:  # It takes some working out.
+			var verdict: Effectiveness.Verdict = Effectiveness.of(sim, building)["verdict"]
+			buildings[building.id]["verdict"].text = Verdicts.NAMES[verdict]
+			Widgets.tint(buildings[building.id]["verdict"], Verdicts.COLORS[verdict])
 
 
 ## How a place is getting on, with something to say even if nobody works there.

@@ -97,6 +97,18 @@ func is_good_at(work: Defs.Work) -> bool:
 	)
 
 
+## The work they would sooner do than any other: their trade, or for those without one,
+## something they don't mind.
+func prefers() -> Defs.Work:
+	var choices: Array[Defs.Work] = []
+	for work: Defs.Work in [Defs.Work.FISHING, Defs.Work.HUNTING, Defs.Work.COOKING, Defs.Work.FARMING, Defs.Work.BUILDING, Defs.Work.FELLING]:
+		if is_good_at(work):
+			return work
+		if not dislikes(work) and not (is_woman and work in [Defs.Work.HUNTING, Defs.Work.FELLING]):
+			choices.append(work)
+	return Defs.Work.NONE if skill != B.Skill.NONE or choices.is_empty() else choices[id * 7 % choices.size()]
+
+
 ## Whether the last thing they ate was cooked.
 func ate_hot() -> bool:
 	return last_meal in [Meal.HOT, Meal.BAKED]

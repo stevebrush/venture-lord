@@ -15,6 +15,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
@@ -328,6 +329,9 @@ func _fill_rows() -> void:
 			if line == Widgets.COMPLAINTS[B.Complaint.GRIEF]:
 				line = "I miss %s" % who.mourns
 			says.append("“%s.”" % line)
+		var site := _sim.building_by_id(who.site)
+		if who.prefers() != Defs.Work.NONE and (site == null or site.work_kind() != who.prefers()):
+			says.append("Would sooner be %s." % Widgets.WORKS[who.prefers()])
 		var spouse := _sim.settler_by_id(who.spouse)
 		_mood.text = "%s%s by nature, and %s. %s" % [
 			"Married to %s. " % spouse.name if spouse != null else "", Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale, who.spirits), " ".join(says)

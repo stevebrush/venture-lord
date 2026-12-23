@@ -1135,6 +1135,18 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	await _frames(3)
 	check(_main._hud._news_text.text.contains("140 barrels are still"), "said '%s'" % _main._hud._news_text.text)
 	check(_main._map.signs.has("people %d" % beach.id), "no sign over the landing place")
+	# It stays on the screen when the landing place isn't, and takes the player there.
+	var sign := "people %d" % beach.id
+	check(not _main._map.signs.is_pinned(sign), "the sign is at the edge with the landing place in view")
+	_look(beach.cell + sim.map.inland() * 60)
+	await _frames(3)
+	check(_main._map.signs.is_pinned(sign), "the sign went with the landing place")
+	var edge: Vector2 = _main._map.signs._pinned.get(sign, Vector2.ZERO)
+	check(root.get_visible_rect().grow(-20).has_point(edge), "it is at %s" % edge)
+	_main.open_building(0)
+	await _click(edge)
+	await _frames(3)
+	check(_main._selected == beach.id and not _main._map.signs.is_pinned(sign), "clicking it at %s did nothing: %s, %s, over %s" % [edge, _main._selected, _main._map.signs.is_pinned(sign), root.gui_get_hovered_control()])
 	await _click(_button("Move to storehouse"))
 	check_eq(sim.workers_at(beach.id).size(), 100, "people moving barrels")
 	await _frames(2)

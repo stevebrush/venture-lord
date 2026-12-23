@@ -653,6 +653,9 @@ func command(order: Dictionary) -> bool:
 
 func _press(at: Vector2) -> void:
 	var cell := _map.cell_at(at)
+	if _tool == Hud.Tool.LOOK and _map.sign_clicked(at) != 0:  # It is over something out of sight.
+		_go_to(_map.sign_clicked(at))
+		return
 	match _tool:
 		Hud.Tool.MARK:
 			_dragging = true
@@ -698,6 +701,7 @@ func _show_mouse(mouse: Vector2) -> void:
 	else:
 		_map.cursor.clear_area()
 	_hud.show_under_mouse(_describe(cell, mouse))
+	_map.signs.avoid = _hud.overview.get_global_rect() if _hud.overview.is_visible_in_tree() else Rect2()
 
 	_show_reach(cell)
 	var selected := sim.building_by_id(_selected)

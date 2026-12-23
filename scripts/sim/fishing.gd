@@ -200,6 +200,16 @@ static func ticks_for_a_barrel(sim: Colony) -> int:
 	return ticks * 100 / B.RUN_CATCH if season(sim) == Season.RUN else ticks
 
 
+## Barrels so many people catch in a week.
+static func a_week(sim: Colony, hands: float) -> float:
+	return hands * 7.0 * B.TICKS_PER_DAY / ticks_for_a_barrel(sim)
+
+
+## The most people who can go on fishing a spot for ever.
+static func steady(sim: Colony) -> int:
+	return int(B.FISH_A_WEEK / float(B.FISH) / a_week(sim, 1.0))
+
+
 static func fish(sim: Colony, settler: Settler) -> void:
 	var dock := sim.building_by_id(settler.to_id)
 	if dock.room() <= 0 or not can_catch(sim, dock):

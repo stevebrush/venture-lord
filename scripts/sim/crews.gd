@@ -144,7 +144,7 @@ static func needs_people(sim: Colony, building: Building) -> bool:
 ## Everyone, with those the player is likeliest to want for a building first:
 ## the people there now, then the idle, then those with work of their own, then those
 ## busy elsewhere. Women are the last of the idle to be sent to fell trees or hunt.
-## Within each, the right skill comes first, then people skilled at something else, then
+## Within each, the right skill comes first, then those who would like it, then people skilled at something else, then
 ## anyone who can't stand this kind of work, and anyone starving.
 static func candidates(sim: Colony, building: Building) -> Array[int]:
 	var right: B.Skill = building.def()["skill"]
@@ -157,13 +157,15 @@ static func candidates(sim: Colony, building: Building) -> Array[int]:
 			place = 3 if busy.has(settler.id) else (2 if settler.is_woman and is_mens else 1)
 		if settler.site == building.id:
 			place = 0
-		var fit := 1 if settler.skill == B.Skill.NONE else 2
-		if settler.skill == right:
+		var fit := 2 if settler.skill == B.Skill.NONE else 3
+		if building.work_kind() != Defs.Work.NONE and settler.prefers() == building.work_kind():
+			fit = 1
+		if settler.skill == right and right != B.Skill.NONE:
 			fit = 0
 		if settler.dislikes(building.work_kind()):
-			fit += 3
+			fit += 4
 		if settler.is_starving():
-			fit += 6
+			fit += 8
 		order.append([place, fit, settler.name, settler.id])
 	order.sort()
 	var ids: Array[int] = []
@@ -224,6 +226,8 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	var building := sim.building_by_id(id)
 	if building == null or not building.takes_workers():
 		return "There's no work to do there."
+	if building.spent and not workers.is_empty():
+		return "There's nothing to hunt there for now." if building.kind == Defs.HUNTING_CAMP else "There's nothing to catch there for now."
 	if not workers.is_empty():
 		var problem := workers_problem(sim, building, workers)
 		var is_done := stage(sim, building) == Colony.Stage.DONE

@@ -533,6 +533,12 @@ const PLEASURES := {
 	B.Pleasure.SABBATH: "A day of rest, thank God",
 	B.Pleasure.RESTED: "I'm the better for Sunday's rest",
 	B.Pleasure.OWN_HOME: "It's good to have a home, and corn in the loft",
+	B.Pleasure.LIKES_IT: "I like this work",
+}
+## What someone would be doing, if they could choose. See Settler.prefers().
+const WORKS := {
+	Defs.Work.NONE: "", Defs.Work.FELLING: "felling trees", Defs.Work.BUILDING: "building", Defs.Work.FARMING: "in the fields",
+	Defs.Work.COOKING: "cooking", Defs.Work.FISHING: "fishing", Defs.Work.HUNTING: "hunting",
 }
 const HATED := {
 	Defs.Work.FELLING: "I hate chopping trees", Defs.Work.BUILDING: "I hate building",
@@ -868,11 +874,12 @@ static func place_row(list: Container, action: Callable) -> Dictionary:
 	state.clip_text = true
 	var count := label()
 	tint(count, INK_FADED)
-	for part: Label in [name_label, state, count]:
+	var verdict := label()
+	for part: Label in [name_label, state, verdict, count]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(part)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return {"button": row, "name": name_label, "state": state, "count": count}
+	return {"button": row, "name": name_label, "state": state, "verdict": verdict, "count": count}
 
 
 static func fill_place_row(row: Dictionary, sim: Colony, place: Building, state: String) -> void:
