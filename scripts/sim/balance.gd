@@ -53,7 +53,7 @@ const WOODSMEN_SENT := 10
 const BAKERS_SENT := 20  ## So one with each ship. None came with the first settlers.
 const ORDER_FIELDS := 4
 const ORDER_REGARD := 55  ## Friendly, or better.
-const ORDER_HARVEST := 200
+const ORDER_HARVEST := 140
 const ORDER_STORES := 100
 const ORDER_FREIGHT := 50  ## Loads of lumber, as clapboard and wainscot to sell in England.
 
@@ -330,7 +330,7 @@ const OVEN_MEALS := 8  ## From a barrel.
 const BAKER_MEALS := 1  ## More from each, while there is a baker.
 const MOST_OVEN_MEALS := 240
 const KITCHEN_REACH := 10.0  ## Tiles. It has to be this near a well.
-const FISH_TICKS := 8 * TICKS_PER_DAY  ## For a barrel.
+const FISH_TICKS := 80 * TICKS_PER_DAY / 7  ## For a barrel.
 const SMOKE_TICKS := TICKS_PER_DAY / 3  ## The same, at a smokehouse.
 const SMOKED_PER_LOAD := 2  ## Barrels smoked over each load of timber.
 
@@ -474,8 +474,8 @@ const KEPT_AT_CAMP := 1  ## Barrels hunters and fishers keep back, to eat there.
 const FISH := 1000  ## A barrel of them.
 const FISHED_OUT := 2 * FISH  ## With fewer at a spot, its stage sends its people home,
 const FISH_BACK := 8 * FISH  ## and asks for them again with this many.
-const MOST_FISH := 40 * FISH  ## At one spot.
-const FISH_A_WEEK := 2 * FISH
+const MOST_FISH := 28 * FISH  ## At one spot.
+const FISH_A_WEEK := 7 * FISH / 5
 const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are left.
 ## The seasons for fish, as (month, day). While the sturgeon run, people catch RUN_CATCH
 ## percent, and it takes nothing from what a spot has, as more keep coming in. Everyone hears of it
@@ -612,7 +612,7 @@ const SEED_PER_FIELD := 1  ## Barrels of corn to sow a field.
 const SOW_TICKS := 6 * TICKS_PER_DAY  ## For one person to sow it.
 const SEED_KEPT := 2  ## Barrels of each harvest: to sow the field again, and another.
 const GROW_DAYS := 100
-const FIELD_HARVEST := 100  ## Barrels from a field well hoed, in a normal summer, on soil of 100.
+const FIELD_HARVEST := 70  ## Barrels from a field well hoed, in a normal summer, on soil of 100.
 const PICK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
 const PICKING_PACE := 85  ## Percent of the time they spend on picking and carrying it in. As measured.
 ## Hoeing that keeps the weeds down, in people who never stop. With the walking

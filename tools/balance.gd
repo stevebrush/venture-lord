@@ -18,6 +18,8 @@ extends SceneTree
 ## fire, and put the fires by it, as a careful player would.
 ## Add --shipfood=0 to have the ships from England bring that percentage of their usual food,
 ## --barrels=130 to begin with that many, or --trade=no to buy nothing.
+## Add --react=yes to build more fishing stages and hunter's camps when food runs short, as a
+## player would, while there are idle people for them.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
 ## Add --houses=5 to build that many houses, or --houses=all for enough for everyone, by
@@ -238,6 +240,10 @@ func _govern(sim: Colony) -> void:
 	elif _options.has("houses") and can_house:
 		if sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOUSE).size() < int(_options["houses"]):
 			_build(sim, Defs.HOUSE)
+	if _options.get("react", "") == "yes" and left < REACTS_AT and sim.idle_count() >= 12 and _count(sim, Defs.WELL) > 0:
+		if _add_food(sim):
+			_staff_everything(sim)
+			return
 	if Winter.is_short(sim) and _options.get("wood", "yes") == "yes":  # Firewood before any more building.
 		if sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.LUMBER_CAMP).size() < MOST_CAMPS:
 			_build(sim, Defs.LUMBER_CAMP)
@@ -274,6 +280,22 @@ func _staff_everything(sim: Colony) -> void:
 				crew = crew.slice(0, 10)
 			if not crew.is_empty():
 				sim.apply_command({"type": "send_workers", "id": building.id, "workers": crew})
+
+
+const REACTS_AT := 60.0  ## Days of food.
+const MOST_STAGES := 8
+
+
+## Another fishing stage, or else a hunter's camp, if one isn't being built already.
+func _add_food(sim: Colony) -> bool:
+	var fishes := not Calendar.is_in_season(sim.day(), Vector2i(10, 1), Vector2i(2, 1))
+	for kind: String in [Defs.FISHING_STAGE, Defs.HUNTING_CAMP] if fishes else [Defs.HUNTING_CAMP]:
+		var have := sim.buildings.filter(func(each: Building) -> bool: return each.kind == kind)
+		if have.any(func(each: Building) -> bool: return not each.done):
+			return false
+		if have.size() < (MOST_STAGES if kind == Defs.FISHING_STAGE else 4) and Construction.waits_for(sim, kind) == Defs.Unlock.NONE and _build(sim, kind):
+			return true
+	return false
 
 
 const MOST_CAMPS := 4  ## Of lumber camps, when there is too little wood for the winter.
@@ -350,6 +372,10 @@ func _build(sim: Colony, kind: String) -> bool:
 	var wells := Water.wells(sim)
 	if kind == Defs.COOK_FIRE and _options.get("well", "") == "hollow" and not wells.is_empty():
 		places.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return WorldMap.distance(a, wells[0].cell) < WorldMap.distance(b, wells[0].cell))
+	if kind == Defs.FISHING_STAGE and _options.get("react", "") == "yes":  # By any fish that have been found.
+		for spot in sim.map.known_fish:
+			places.append_array(WorldMap.cells_in(Rect2i(spot, Vector2i.ONE).grow(5)))
+		places.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return WorldMap.distance(a, sim.map.landing) < WorldMap.distance(b, sim.map.landing))
 	if kind == Defs.HUNTING_CAMP:  # Out where the deer are, as the window shows.
 		places = _among_deer(sim, places)
 	for cell in places:
