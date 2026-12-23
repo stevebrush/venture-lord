@@ -21,7 +21,7 @@ extends SceneTree
 ## Add --react=yes to build more fishing stages and hunter's camps when food runs short, as a
 ## player would, while there are idle people for them.
 ## Add --plans=all to have the engineer know how to build everything from the start, or
-## --plans=well,chapel to put him to those first, in that order. He chooses for himself otherwise.
+## --plans=none to never ask him for anything. Otherwise he is asked for whatever is suggested.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
 ##
 ## Add --houses=5 to build that many houses, or --houses=all for enough for everyone, by
@@ -129,6 +129,7 @@ func _play(seed_value: int, days: int) -> void:
 	var causes := {}
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
+	print("  suggested and worked out ", sim.warnings.filter(func(given: Dictionary) -> bool: return given.has("building")).map(func(given: Dictionary) -> String: return "%s%s %d" % [given["building"], " (ordered)" if given.get("ordered", 0) == 1 else ("" if given.has("ordered") else " ready"), given["day"]]))
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
 	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d; %d in lofts, %d houses, %d bunkhouses, %d with a roof" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
@@ -368,17 +369,11 @@ func _mark_trees(sim: Colony, camp: Building) -> void:
 
 
 func _put_to_study(sim: Colony) -> void:
-	if not _options.has("plans"):
-		return
-	if _options["plans"] == "all":
-		for kind in Research.ORDER:
+	for kind in Research.KINDS:
+		if _options.get("plans", "") == "all":
 			sim.studied[kind] = int(Defs.DEFS[kind]["study"])
-		return
-	for kind: String in _options["plans"].split(","):
-		if Research.can_study(sim, kind):
-			if sim.studying != kind:
-				sim.apply_command({"type": "study", "kind": kind})
-			return
+		elif _options.get("plans", "") != "none" and sim.studying == "" and Research.can_study(sim, kind):
+			sim.apply_command({"type": "study", "kind": kind})
 
 
 func _build(sim: Colony, kind: String) -> bool:

@@ -37,14 +37,10 @@ const FACE := Vector2(45, 54)
 const LOCKED := Color(0.35, 0.30, 0.25, 0.45)
 const TOOL_HEADINGS := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.MUSKET: "Muskets"}
 
-## What the engineer works out, and why he hurries when it is pressing.
+## What the engineer works out.
 const STUDIED := {
-	Defs.WELL: ["a well", "the water is making people sick"],
-	Defs.KITCHEN: ["a kitchen", "so many are eating cold"],
-	Defs.SMOKEHOUSE: ["a smokehouse", "the catch is going bad"],
-	Defs.HOUSE: ["a house", "people want homes of their own"],
-	Defs.CHAPEL: ["a chapel", "so many have died"],
-	Defs.WATCH_HOUSE: ["a watch house", "food is being stolen"],
+	Defs.WELL: "a well", Defs.KITCHEN: "a kitchen", Defs.SMOKEHOUSE: "a smokehouse",
+	Defs.HOUSE: "a house", Defs.CHAPEL: "a chapel", Defs.WATCH_HOUSE: "a watch house",
 }
 
 enum Tab { SHELTER, FOOD, ORDER }
@@ -162,9 +158,9 @@ func _turn_to(wanted: Tab) -> void:
 			return
 
 
-## What isn't shown at all yet. Fields stay a surprise until there is something to plant in
-## them, and a kitchen and a smokehouse until there is a well or a hunter's camp.
-const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.WELL, Defs.Unlock.HUNTERS]
+## What isn't shown at all yet: whatever there has been no cause to think of. So all that is
+## grayed out is for the engineer to work out.
+const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE]
 
 
 func _is_offered(kind: String) -> bool:
@@ -186,6 +182,7 @@ func refresh(sim: Colony) -> void:
 		return
 	for each in tabs:
 		tabs[each].set_pressed_no_signal(each == tab)
+		tabs[each].visible = Defs.CAN_BUILD.any(func(kind: String) -> bool: return TAB_OF[kind] == each and _is_offered(kind))
 	var order := _in_order()
 	for i in order.size():
 		var button: Button = tiles[order[i]]["button"]
@@ -205,20 +202,18 @@ func refresh(sim: Colony) -> void:
 	stay_on_screen()
 
 
-## What he is at, whichever building is being looked at. He leaves the window once he has
-## worked out everything there is.
+## What he is at, whichever building is being looked at. He is only there when there
+## is something for him to do.
 func _show_engineer() -> void:
 	var kind := _sim.studying
 	var row := engineer.get_parent().get_parent() as Control
-	row.visible = not _sim.unlock_all and Research.ORDER.any(func(each: String) -> bool: return not Research.is_known(_sim, each))
+	row.visible = kind != "" and not _sim.unlock_all or Research.is_idle(_sim)
 	_done.visible = kind != ""
 	var who := Widgets.ENGINEER.replace(", ", ", our ")
 	if kind == "":
-		var waits := Research.ORDER.any(func(each: String) -> bool: return Research.can_study(_sim, each))
-		engineer.text = "%s, will start in the morning." % who if waits else "%s, has nothing to work on for now." % who
+		engineer.text = "%s, is waiting to be asked. Choose something grayed out for him to work out." % who
 		return
-	var why := ", twice as fast, as %s" % STUDIED[kind][1] if Research.is_pressing(_sim, kind) else ""
-	engineer.text = "%s, is working out how to build %s%s. Ready in about %s." % [who, STUDIED[kind][0], why, Widgets.days(Research.days_left(_sim, kind))]
+	engineer.text = "%s, is working out how to build %s. Ready in %s." % [who, STUDIED[kind], Widgets.days(Research.days_left(_sim, kind))]
 	Widgets.fill_bar(_done, Research.progress(_sim, kind) / 100.0, 0)
 
 
@@ -247,10 +242,10 @@ func _add_engineer() -> void:
 func _offer_study() -> void:
 	var is_at_it := _sim.studying == chosen
 	var time := Widgets.days(Research.days_left(_sim, chosen))
-	problem.text = "The engineer is working this out." if is_at_it else "The engineer could work this out in about %s." % time
+	problem.text = "The engineer is working this out." if is_at_it else "The engineer could work this out in %s." % time
 	Widgets.tint(problem, Widgets.INK_FADED)
 	build_button.disabled = is_at_it
-	build_button.text = "Being worked out" if is_at_it else "Work on this now"
+	build_button.text = "Being worked out" if is_at_it else "Ask the engineer"
 
 
 func _describe() -> void:

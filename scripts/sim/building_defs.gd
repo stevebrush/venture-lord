@@ -40,9 +40,10 @@ enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE 
 enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING, HUNTING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
-## What has to happen before something can be built: nothing, having seed corn,
-## someone dying, a well, a hunter's camp, or the engineer's plans. LATER is for what has no use in the game yet.
-enum Unlock { NONE, SEED, DEATH, WELL, LATER, HUNTERS, PLANS }
+## What has to happen before something can be built: nothing, having seed corn, someone
+## dying, the colony being in TROUBLE for want of it, and then the engineer having PLANS for
+## it. LATER is for what has no use in the game yet.
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -108,7 +109,7 @@ const DEFS := {
 	# A cellar with bread ovens in its walls, by the well. See kitchens.gd.
 	KITCHEN: {
 		"name": "Kitchen",
-		"study": 36,
+		"study": 20,
 		"size": Vector2i(3, 2),
 		"timber": 35,
 		"work": 100 * B.TICKS_PER_DAY,
@@ -120,7 +121,6 @@ const DEFS := {
 		"slots": 24,
 		"covered": true,
 		"homes": 0,
-		"unlock": Unlock.WELL,
 		"cook_ticks": B.OVEN_TICKS,
 		"barrel_meals": B.OVEN_MEALS,
 		"most_meals": B.MOST_OVEN_MEALS,
@@ -156,7 +156,7 @@ const DEFS := {
 	},
 	WELL: {
 		"name": "Well",
-		"study": 21,
+		"study": 14,
 		"size": Vector2i(2, 2),
 		"timber": 0,
 		"work": 40 * B.TICKS_PER_DAY,
@@ -205,7 +205,7 @@ const DEFS := {
 	# colony. See households.gd.
 	HOUSE: {
 		"name": "House",
-		"study": 45,
+		"study": 20,
 		"size": Vector2i(2, 2),
 		"timber": 30,
 		"work": 80 * B.TICKS_PER_DAY,
@@ -224,7 +224,7 @@ const DEFS := {
 	# worship.gd.
 	CHAPEL: {
 		"name": "Chapel",
-		"study": 36,
+		"study": 20,
 		"size": Vector2i(5, 2),
 		"timber": 40,
 		"work": 160 * B.TICKS_PER_DAY,
@@ -276,7 +276,7 @@ const DEFS := {
 	# See smoking.gd.
 	SMOKEHOUSE: {
 		"name": "Smokehouse",
-		"study": 24,
+		"study": 10,
 		"size": Vector2i(2, 2),
 		"timber": 20,
 		"work": 15 * B.TICKS_PER_DAY,
@@ -287,7 +287,6 @@ const DEFS := {
 		"slots": 12,
 		"covered": true,
 		"homes": 0,
-		"unlock": Unlock.HUNTERS,
 	},
 	# Barrels in the open, inside a ring of tents. In 1609 the colony lived in parties sent
 	# out like this, down the river and at the falls. See outposts.gd.
@@ -308,7 +307,7 @@ const DEFS := {
 	# A small house for the watch, with the stocks before it. See discipline.gd.
 	WATCH_HOUSE: {
 		"name": "Watch house",
-		"study": 30,
+		"study": 14,
 		"size": Vector2i(2, 2),
 		"timber": 15,
 		"work": 4 * B.TICKS_PER_DAY,

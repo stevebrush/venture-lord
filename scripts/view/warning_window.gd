@@ -68,7 +68,7 @@ func open(sim: Colony, given: Dictionary) -> void:
 	_words.text = "“%s”" % said["say"]
 	_who.text = "— %s" % said["who"]
 	_portrait.texture = Portrait.of(said["who"])
-	go_button.visible = said["who"] == Widgets.ENGINEER
-	_kind = given.get("building", sim.studying)
-	go_button.text = "Choose for him" if not given.has("building") else "Build it"
+	go_button.visible = given.has("building")
+	_kind = given.get("building", "")
+	go_button.text = "Build it" if said["who"] == Widgets.ENGINEER else "See the engineer"
 	visible = true

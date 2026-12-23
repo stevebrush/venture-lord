@@ -291,40 +291,60 @@ func test_the_dev_panel_and_the_rain() -> void:
 
 
 ## What the Build window doesn't show at the landing.
-const LATER: Array[String] = [Defs.FIELD, Defs.KITCHEN, Defs.SMOKEHOUSE]
+const LATER: Array[String] = [
+	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE,
+]
 
 
 ## The kinds that show on a tab, from left to right.
-func _tiles_on(kind: String) -> Array[String]:
-	await _describe(kind)
+func _tiles_on(tab: int) -> Array[String]:
 	var build := _main._hud.build
+	await _click(_middle(build.tabs[tab]))
+	await _frames(2)
 	var shown: Array[String] = []
 	shown.assign(build.tiles.keys().filter(func(each: String) -> bool: return build.tiles[each]["button"].visible))
 	shown.sort_custom(func(a: String, b: String) -> bool: return build.tiles[a]["button"].global_position.x < build.tiles[b]["button"].global_position.x)
 	return shown
 
 
-## What can be built comes first, and what needs another building only shows once that stands.
-func test_building_tiles_in_order() -> void:
+## An adviser suggests something, and only then does it show, after what can be built. The
+## player asks the engineer for it, and it takes its place when he is done.
+func test_building_what_an_adviser_suggests() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
 	_hold_still()
 	var sim := _main.sim
-	sim.apply_command({"type": "dev_reveal"})
+	var hud := _main._hud
+	var build := hud.build
+	var tabs := build.TAB_OF
 	await _click(_button("Build"))
-	check_eq(await _tiles_on(Defs.COOK_FIRE), [Defs.COOK_FIRE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.WELL], "food at the landing")
+	var plain: Array[String] = [Defs.COOK_FIRE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP]
+	check_eq(await _tiles_on(tabs[Defs.WELL]), plain, "food at the landing")
+	check(not build.tabs[tabs[Defs.CHAPEL]].visible, "there is an empty tab")
+	check(not build.engineer.is_visible_in_tree() and not hud._build_dot.visible, "the engineer is there with nothing to do")
+	await _key(KEY_ESCAPE)
+
+	sim.warnings.append({"kind": Warnings.Kind.WATER, "day": 0, "had_store": 0, "kept_bad": 1, "sick_of": 0, "building": Defs.WELL, "ordered": 0})
+	Main.is_quiet = false
+	_main._stop_for_player()
+	Main.is_quiet = true
+	await _frames(2)
+	check(hud.warning.visible and hud.warning.go_button.visible, "nobody stops the game to suggest it")
+	await _click(_middle(hud.warning.go_button))
+	await _frames(2)
+	check(not hud.warning.visible and build.visible and build.chosen == Defs.WELL, "the button doesn't go to the well")
+	check(build.engineer.is_visible_in_tree() and hud._build_dot.visible, "nothing says that the engineer is waiting")
+	check_eq(await _tiles_on(tabs[Defs.WELL]), plain + ([Defs.WELL] as Array[String]), "food once a well is suggested")
+	await _describe(Defs.WELL)
+	check_eq([build.build_button.text, build.build_button.disabled], ["Ask the engineer", false], "the button")
+	await _click(_middle(build.build_button))
+	await _frames(2)
+	check(build.visible and sim.studying == Defs.WELL and build.build_button.disabled, "the engineer wasn't asked")
+	check(build.engineer.text.contains("a well") and not hud._build_dot.visible, "of the engineer it says '%s'" % build.engineer.text)
 	sim.studied[Defs.WELL] = int(Defs.DEFS[Defs.WELL]["study"])
-	check_eq(await _tiles_on(Defs.COOK_FIRE), [Defs.COOK_FIRE, Defs.WELL, Defs.FISHING_STAGE, Defs.HUNTING_CAMP], "food once a well can be dug")
-	for kind: String in [Defs.WELL, Defs.HUNTING_CAMP]:
-		for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(24)):
-			if Construction.placement_problem(sim, kind, cell) == "":
-				Construction.finish(sim, Construction.add_building(sim, kind, cell))
-				break
-	check_eq(await _tiles_on(Defs.COOK_FIRE), [Defs.COOK_FIRE, Defs.WELL, Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.KITCHEN, Defs.SMOKEHOUSE], "food with a well and hunters")
-	await _describe(Defs.SMOKEHOUSE)
-	check(_main._hud.build.build_button.text == "Work on this now" and not _main._hud.build.build_button.disabled, "the engineer can't be put to a smokehouse")
+	check_eq(await _tiles_on(tabs[Defs.WELL]), [Defs.COOK_FIRE, Defs.WELL, Defs.FISHING_STAGE, Defs.HUNTING_CAMP], "food once a well can be dug")
 	_main.queue_free()
 	await _frames(2)
 
@@ -339,7 +359,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	sim.apply_command({"type": "dev_reveal"})
 	var build := _main._hud.build
 	await _click(_button("Build"))
-	for tab: int in build.TABS:
+	for tab: int in [build.Tab.SHELTER, build.Tab.FOOD]:  # There is nothing under Order yet.
 		await _click(_middle(build.tabs[tab]))
 		await _frames(2)
 		check_eq(build.TAB_OF[build.chosen], tab, "what is described on tab %d" % tab)
@@ -359,19 +379,8 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 			continue
 		await _describe(kind)
 		check_eq(build._name.text, Defs.DEFS[kind]["name"], "what is described")
-		check_eq(build.build_button.text == "Work on this now", kind in [Defs.WELL, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE], "whether the engineer can work on a %s" % kind)
-		check_eq(build.build_button.disabled, kind == Defs.GRAVEYARD, "whether a %s is locked at the start: '%s'" % [kind, build.problem.text])
+		check(not build.build_button.disabled, "a %s is locked at the start: '%s'" % [kind, build.problem.text])
 		check_eq(build.size, size, "the size of the window for a %s" % kind)
-	await _describe(Defs.GRAVEYARD)
-	check(build.problem.text.contains("nobody to bury"), "of the graveyard it says '%s'" % build.problem.text)
-	await _click(_middle(build.build_button))
-	check(_main._tool == Hud.Tool.LOOK and build.visible, "a locked button did something")
-	await _describe(Defs.CHAPEL)
-	await _click(_middle(build.build_button))
-	await _frames(2)
-	check(_main._tool == Hud.Tool.LOOK and build.visible, "putting the engineer to work closed the window")
-	check(sim.studying == Defs.CHAPEL and build.build_button.disabled, "the engineer wasn't put to a chapel")
-	check(build.engineer.text.contains("a chapel"), "of the engineer it says '%s'" % build.engineer.text)
 	await _key(KEY_ESCAPE)
 
 	# There are more than fit, and the wheel scrolls to them. The button is always in reach.
@@ -383,14 +392,14 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 		await _wheel(_middle(build._strip), MOUSE_BUTTON_WHEEL_DOWN)
 	check(build._strip.scroll_horizontal > 100, "the wheel doesn't scroll it")
 	await _describe(Defs.FIELD)
-	check(build.size.x == size.x and build.size.y < size.y, "the window is %s, with no engineer in it, and was %s" % [build.size, size])
+	check_eq(build.size, size, "the size of the window with every building in it")
 	check(root.get_visible_rect().encloses(build.build_button.get_global_rect()), "the Build button is off the screen")
 	sim.apply_command({"type": "dev_unlock", "on": false})
 	await _key(KEY_ESCAPE)
 
 	# Opened again, it starts from the first tab.
 	await _click(_button("Build"))
-	await _describe(Defs.CHAPEL)
+	await _describe(Defs.COOK_FIRE)
 	_main.toggle_build()
 	_main.toggle_build()
 	await _frames(2)
@@ -622,7 +631,7 @@ func test_the_engineer_says_when_he_is_done() -> void:
 
 ## The engineer has worked out everything that he can.
 func _know_everything(sim: Colony) -> void:
-	for kind in Research.ORDER:
+	for kind in Research.KINDS:
 		sim.studied[kind] = int(Defs.DEFS[kind]["study"])
 
 

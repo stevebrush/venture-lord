@@ -58,7 +58,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 51
+const SAVE_VERSION := 52
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -77,10 +77,9 @@ var meetings: Array[Dictionary] = []
 ## What the advisers have stopped the governor to say: which "kind", on which "day". See
 ## warnings.gd.
 var warnings: Array[Dictionary] = []
-## What the engineer is working out how to build, or "" for nothing, whether the governor
-## told him to, and how many days' work he has done on each kind. See research.gd.
+## What the engineer is working out how to build, or "" for nothing, and how many
+## days' work he has done on each kind. See research.gd.
 var studying := ""
-var study_ordered := false
 var studied: Dictionary[String, int] = {}
 var reputation := B.REPUTATION  ## With London, out of 100. See standing.gd.
 ## Each judgment, in order: the "day", the reputation "before" and "after", whether it was
@@ -147,7 +146,6 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "told" by the neighbors of places, with how many "fields" and "springs"
 ##   "food_bad", once a few barrels are, with where it is "at"
 ##   "outpost", finished, with its "name" and how many "fish" spots were seen from it
-##   "first_hunters", a hunter's camp finished when there was no other
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
 ##   "traded", for how much "food" and "seed"
 ##   "unlocked", more to build, and "by" what (Defs.Unlock)
@@ -545,7 +543,6 @@ func to_dict() -> Dictionary:
 		"meetings": meetings.duplicate(true),
 		"warnings": warnings.duplicate(true),
 		"studying": studying,
-		"study_ordered": study_ordered,
 		"studied": studied.duplicate(),
 		"reputation": reputation,
 		"evaluations": evaluations.duplicate(true),
@@ -648,7 +645,6 @@ func from_dict(data: Dictionary) -> void:
 	meetings.assign(_whole_numbers(data["meetings"]))
 	warnings.assign(_whole_numbers(data["warnings"]))
 	studying = data["studying"]
-	study_ordered = data["study_ordered"]
 	studied.clear()
 	for kind: String in data["studied"]:
 		studied[kind] = int(data["studied"][kind])

@@ -20,15 +20,12 @@ func _ovens(sim: Colony) -> Building:
 	return kitchen
 
 
-func test_it_waits_for_a_well() -> void:
+func test_it_waits_for_trouble() -> void:
 	var sim := _colony()
 	sim.apply_command({"type": "dev_unlock", "on": false})
-	sim.studied[Defs.WELL] = int(Defs.DEFS[Defs.WELL]["study"])
-	check_eq(Construction.waits_for(sim, Defs.KITCHEN), Defs.Unlock.WELL, "what it waits for")
-	var well := _place(sim, sim.map.landing + sim.map.inland() * 8, Defs.WELL)
-	check_eq(Construction.waits_for(sim, Defs.KITCHEN), Defs.Unlock.WELL, "what it waits for while the well is dug")
-	sim.apply_command({"type": "dev_finish", "id": well.id})
-	check_eq(Construction.waits_for(sim, Defs.KITCHEN), Defs.Unlock.PLANS, "what it waits for once there is a well")
+	check_eq(Construction.waits_for(sim, Defs.KITCHEN), Defs.Unlock.TROUBLE, "what it waits for")
+	sim.studied[Defs.KITCHEN] = int(Defs.DEFS[Defs.KITCHEN]["study"])
+	check_eq(Construction.waits_for(sim, Defs.KITCHEN), Defs.Unlock.NONE, "what it waits for once it is worked out")
 
 
 func test_it_has_to_be_near_the_well() -> void:

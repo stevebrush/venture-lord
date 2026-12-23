@@ -1,5 +1,5 @@
 extends "res://tests/test_colony.gd"
-## The engineer: what he works out, in what order, how fast, and what may be built then.
+## The engineer: what is suggested and when, what he works out, and what may be built then.
 ## Shares the helpers of the other colony tests, but only runs its own.
 
 const Advice := preload("res://scripts/view/advice.gd")
@@ -23,100 +23,133 @@ func _days_for(kind: String) -> int:
 	return Defs.DEFS[kind]["study"]
 
 
+func _suggest(sim: Colony, kind: String) -> void:
+	sim.warnings.append({"kind": Warnings.BUILDS.find_key(kind), "day": sim.day(), "building": kind, "ordered": 0})
+
+
 func _plans_told(sim: Colony) -> Array:
 	return sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.PLANS).map(func(given: Dictionary) -> String: return given["building"])
+
+
+func _add(sim: Colony, kind: String, done := true) -> Building:
+	var building := Building.new()
+	building.id = 900 + sim.buildings.size()
+	building.kind = kind
+	building.cell = sim.map.landing
+	building.done = done
+	sim.buildings.append(building)
+	return building
 
 
 func test_research_what_is_ready_at_the_landing() -> void:
 	var sim := _new_colony()
 	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.OUTPOST]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for" % kind)
-	for kind: String in [Defs.WELL, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE]:
-		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.PLANS, "what a %s waits for" % kind)
-	check_eq(Construction.waits_for(sim, Defs.KITCHEN), Defs.Unlock.WELL, "what a kitchen waits for first")
-	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.HUNTERS, "what a smokehouse waits for first")
+	for kind in Research.KINDS:
+		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
+		check(sim.apply_command({"type": "study", "kind": kind}) != "", "he can be asked for a %s before anyone thought of it" % kind)
+		check(Warnings.BUILDS.values().has(kind), "nothing makes anyone think of a %s" % kind)
 	for kind: String in Defs.DEFS:
-		check_eq(Defs.DEFS[kind].has("study"), Research.ORDER.has(kind), "whether he works out a %s" % kind)
+		check_eq(Defs.DEFS[kind].has("study"), Research.KINDS.has(kind), "whether he works out a %s" % kind)
 
 
-func test_research_he_works_it_out() -> void:
+func test_research_he_waits_to_be_asked() -> void:
 	var sim := _new_colony()
-	var place := sim.map.landing + sim.map.inland() * 8
-	var order := {"type": "place_building", "kind": Defs.WELL, "cell": place, "workers": [] as Array[int], "trees": [] as Array[Vector2i]}
-	check(sim.apply_command(order).contains("yet"), "a well was dug before he knew how")
+	_run(sim, 2)
+	check(sim.studying == "" and not Research.is_idle(sim), "he has something to do at the landing")
+	_suggest(sim, Defs.WELL)
+	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.PLANS, "what a well waits for once it is suggested")
+	_run(sim, 3)
+	check(sim.studying == "" and sim.studied.is_empty() and Research.is_idle(sim), "he started without being asked")
+	check_eq(sim.apply_command({"type": "study", "kind": Defs.WELL}), "", "asking him for a well")
 	_run(sim, _days_for(Defs.WELL) - 1)
-	check_eq(sim.studying, Defs.WELL, "what he does first")
 	check(Construction.waits_for(sim, Defs.WELL) == Defs.Unlock.PLANS and _plans_told(sim).is_empty(), "he was done too soon")
 	check_eq(Research.days_left(sim, Defs.WELL), 1, "days left")
 	_run(sim, 1)
-	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.NONE, "what a well waits for then")
+	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.NONE, "what a well waits for when he is done")
 	check_eq(_plans_told(sim), [Defs.WELL], "what he has told the governor")
-	check(sim.studying != "" and sim.studying != Defs.WELL, "he stopped working")
-	check(sim.apply_command({"type": "study", "kind": Defs.WELL}) != "", "he can be put to it again")
+	check(sim.studying == "" and not Research.is_idle(sim), "he went on to something else")
+	check(sim.apply_command({"type": "study", "kind": Defs.WELL}) != "", "he can be asked for it again")
 
 
-func test_research_the_player_chooses() -> void:
+func test_research_he_keeps_what_he_has_done() -> void:
 	var sim := _new_colony()
+	_suggest(sim, Defs.WELL)
+	_suggest(sim, Defs.CHAPEL)
+	sim.apply_command({"type": "study", "kind": Defs.WELL})
 	_run(sim, 5)
-	var before: int = sim.studied[Defs.WELL]
-	check_eq(sim.apply_command({"type": "study", "kind": Defs.CHAPEL}), "", "putting him to a chapel")
+	sim.apply_command({"type": "study", "kind": Defs.CHAPEL})
 	_run(sim, 3)
-	check_eq([sim.studying, sim.studied[Defs.CHAPEL], sim.studied[Defs.WELL]], [Defs.CHAPEL, 3, before], "what he does, and what he has kept")
-	# He isn't called away by troubles from what he was told to do.
-	sim.thefts = 1
-	_run(sim, 1)
-	check_eq(sim.studying, Defs.CHAPEL, "what he does once there are thieves")
-	check(sim.apply_command({"type": "study", "kind": Defs.KITCHEN}) != "", "he was put to a kitchen with no well")
-	check(sim.apply_command({"type": "study", "kind": Defs.BUNKHOUSE}) != "", "he was put to a bunkhouse, which anyone can build")
-	sim.studied[Defs.CHAPEL] = _days_for(Defs.CHAPEL) - 1  # While the water is still good.
-	_run(sim, 1)
-	check_eq(_plans_told(sim)[0], Defs.CHAPEL, "what he finished first")
-	check_eq(sim.studying, Defs.WATCH_HOUSE, "what he turns to when he may choose, with thieves about")
+	check_eq([sim.studying, sim.studied], [Defs.CHAPEL, {Defs.WELL: 5, Defs.CHAPEL: 3}], "what he does, and what he has kept")
+	check(sim.apply_command({"type": "study", "kind": Defs.BUNKHOUSE}) != "", "he can be asked for a bunkhouse, which anyone can build")
 
 
-func test_research_troubles_hurry_him() -> void:
+## Each trouble makes an adviser suggest something, and none of them is there at the landing.
+func test_research_each_trouble_suggests_something() -> void:
 	var sim := _new_colony()
-	_run(sim, 2)
-	check_eq(sim.studying, Defs.WELL, "what he does with no troubles")
-	check(not Research.is_pressing(sim, Defs.WATCH_HOUSE), "a watch house is pressing with no thieves")
-	var usual := Research.days_left(sim, Defs.WATCH_HOUSE)
-	sim.thefts = 1
-	check_eq(Research.days_left(sim, Defs.WATCH_HOUSE), ceili(usual / float(B.STUDY_HURRY)), "days for a watch house with thieves about")
 	_run(sim, 1)
-	check_eq([sim.studying, sim.studied[Defs.WATCH_HOUSE]], [Defs.WATCH_HOUSE, B.STUDY_HURRY], "what he does then, and how much of it")
-	# Something else that is pressing doesn't call him away from this.
-	sim.catch_gone_bad = B.WARN_ROT
-	for i in B.STUDY_CAUGHT:
-		sim.settlers[i].sick = 9
-		sim.settlers[i].sick_of = Settler.Cause.WATER
-	check(Research.is_pressing(sim, Defs.WELL), "a well isn't pressing with people sick of the water")
-	_run(sim, 1)
-	check_eq(sim.studying, Defs.WATCH_HOUSE, "what he does with two troubles")
+	for kind: Warnings.Kind in Warnings.BUILDS:
+		check(not Warnings.is_so(sim, kind), "%s at the landing" % Warnings.Kind.keys()[kind])
+	var bring_on := {
+		Warnings.Kind.WATER: func() -> void:
+			sim.settlers[0].sick = 9
+			sim.settlers[0].sick_of = Settler.Cause.WATER,
+		Warnings.Kind.THEFT: func() -> void: sim.thefts = 1,
+		Warnings.Kind.CATCH: func() -> void: sim.catch_gone_bad = B.WARN_ROT,
+		Warnings.Kind.GRIEF: func() -> void:
+			for i in B.WARN_DEATHS:
+				sim.deaths_lately.append(sim.day()),
+		Warnings.Kind.HOMES: func() -> void: sim.settlers[1].is_woman = true,
+		Warnings.Kind.COLD_MEALS: func() -> void:
+			for settler in sim.settlers:
+				settler.last_meal = Settler.Meal.COLD
+			_add(sim, Defs.COOK_FIRE)
+			_add(sim, Defs.WELL),
+	}
+	check_eq(bring_on.size(), Warnings.BUILDS.size(), "troubles tried")
+	for kind: Warnings.Kind in bring_on:
+		bring_on[kind].call()
+		check(Warnings.is_so(sim, kind), "no cause for %s" % Warnings.Kind.keys()[kind])
+		var built := _add(sim, Warnings.BUILDS[kind], false)
+		check(not Warnings.is_so(sim, kind), "still %s with a %s being built" % [Warnings.Kind.keys()[kind], built.kind])
+		sim.buildings.erase(built)
 
 
-func test_research_each_can_be_pressing() -> void:
+## The advisers bring them up one a day, and that is when each can be asked for.
+func test_research_the_advisers_bring_it_up() -> void:
 	var sim := _new_colony()
-	for kind in Research.ORDER:
-		check(not Research.is_pressing(sim, kind), "a %s is pressing at the landing" % kind)
+	sim.apply_command({"type": "dev_needs", "on": true})
 	sim.catch_gone_bad = B.WARN_ROT
-	check(Research.is_pressing(sim, Defs.SMOKEHOUSE), "a smokehouse, with the catch gone bad")
-	for i in B.STUDY_DEATHS:
-		sim.deaths_lately.append(sim.day())
-	check(Research.is_pressing(sim, Defs.CHAPEL), "a chapel, with so many dead")
-	for settler in sim.settlers:
-		settler.last_meal = Settler.Meal.COLD
-	check(Research.is_pressing(sim, Defs.KITCHEN), "a kitchen, with everyone eating cold")
-	sim.settlers[0].is_woman = true
-	check(Research.is_pressing(sim, Defs.HOUSE), "a house, with families here")
+	_run(sim, 1)
+	var said: Dictionary = sim.warnings.back()
+	check_eq([said["kind"], said["building"], said["ordered"]], [Warnings.Kind.CATCH, Defs.SMOKEHOUSE, 0], "what they said")
+	check(Research.can_study(sim, Defs.SMOKEHOUSE) and not Research.can_study(sim, Defs.WELL), "what he can be asked for")
+
+
+## London orders a watch house, whether or not anyone steals.
+func test_research_what_london_orders() -> void:
+	for is_built: bool in [false, true]:
+		var sim := _new_colony()
+		if is_built:
+			_add(sim, Defs.WATCH_HOUSE)
+		sim.tick_count = (B.WARN_ORDERS - 1) * B.TICKS_PER_DAY
+		check(not Warnings._is_ordered(sim, Warnings.Kind.THEFT), "they bring up the orders too soon")
+		sim.tick_count = B.WARN_ORDERS * B.TICKS_PER_DAY
+		check_eq(Warnings._is_ordered(sim, Warnings.Kind.THEFT), not is_built, "whether they bring up the orders")
+		check(not Warnings._is_ordered(sim, Warnings.Kind.WATER), "a well isn't ordered yet")
+	for order: int in Warnings.ORDERED.values():
+		check(Warnings.Orders.LISTS.any(func(list: Array) -> bool: return list.has(order)), "nobody orders %d" % order)
 
 
 func test_research_is_kept_in_a_save() -> void:
 	var sim := _new_colony()
+	_suggest(sim, Defs.HOUSE)
 	sim.apply_command({"type": "study", "kind": Defs.HOUSE})
 	_run(sim, 4)
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
-	check_eq([loaded.studying, loaded.study_ordered, loaded.studied], [sim.studying, true, sim.studied], "what he was at")
+	check_eq([loaded.studying, loaded.studied], [Defs.HOUSE, {Defs.HOUSE: 4}], "what he was at")
+	check_eq(Construction.waits_for(loaded, Defs.HOUSE), Defs.Unlock.PLANS, "what a house waits for")
 	for each: Colony in [sim, loaded]:
 		_run(each, 30)
 	check_eq(loaded.to_json(), sim.to_json(), "the two colonies a month later")
@@ -124,12 +157,13 @@ func test_research_is_kept_in_a_save() -> void:
 
 func test_research_has_words() -> void:
 	var sim := _new_colony()
-	for kind in Research.ORDER:
+	for kind in Research.KINDS:
 		check(BuildWindow.STUDIED.has(kind) and Advice.PLANS.has(kind), "nothing is said of a %s" % kind)
 		var said := Advice.warning(sim, {"kind": Warnings.Kind.PLANS, "day": 0, "building": kind})
 		check(said["title"] != "" and said["say"].length() > 40, "of a %s he says '%s'" % [kind, said["say"]])
-	# Nobody is told to dig a well before it can be done.
-	var foul := {"kind": Warnings.Kind.WATER, "day": 0}
-	check(Advice.warning(sim, foul)["say"].contains("engineer"), "of the water, with no plans")
-	sim.studied[Defs.WELL] = _days_for(Defs.WELL)
-	check(not Advice.warning(sim, foul)["say"].contains("engineer"), "of the water, with plans")
+	for kind: Warnings.Kind in Warnings.BUILDS:
+		var given := {"kind": kind, "day": 0, "building": Warnings.BUILDS[kind], "ordered": 0}
+		check(Advice.warning(sim, given)["say"].contains("our engineer"), "nobody speaks of the engineer: '%s'" % Advice.warning(sim, given)["say"])
+		if Warnings.ORDERED.has(kind):
+			given["ordered"] = 1
+			check(Advice.warning(sim, given)["title"].begins_with("London"), "of an order they say '%s'" % Advice.warning(sim, given)["title"])

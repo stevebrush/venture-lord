@@ -269,7 +269,7 @@ What the player ran into, in their first long game on random land. "Done" means 
 3. *Orders that aren't done already (23).* London asks only for what the colony hasn't got, and more of it: freight as above, a palisade, stores for the next arrivals.
 4. *Fire (23):* rarely, and never without a warning first. On 7 January 1608 it left three houses standing.
 
-Not proposed: keeping buildings back until the second year, which takes choices away in the very months that have too few of them (the engineer does it in another way: see below); and slower building, which is only more waiting. The whole fort went up in about a month.
+Not proposed: keeping buildings back until the second year, which takes choices away in the very months that have too few of them (problems bring them up instead: see below); and slower building, which is only more waiting. The whole fort went up in about a month.
 
 ## Specialized buildings, for later
 
@@ -286,16 +286,32 @@ Steve likes these, and they are for later. Each is unlocked by a person who arri
 
 Not checked yet: when a surgeon and a smith really came.
 
-**The engineer (built).** Steve wanted the first months to feel more rudimentary and brutal, and the finer buildings to be worked out as problems come up, as research is in RollerCoaster Tycoon. So Tobias Reeve, who is made up, works out how to build them, one at a time (`research.gd`).
+**The engineer (built, then simplified).** Steve wanted the first months to feel more rudimentary and brutal, and the finer buildings to come as answers to problems. So a problem comes up, an adviser stops the game and suggests a building for it, and only then does it show in the Build window, grayed out. The player asks Tobias Reeve, the engineer, who is made up, to work it out (`research.gd`). He takes one at a time, does nothing unasked, and stops the game when he is done. Nothing else is ever grayed out.
 
-- *From the start:* lumber camp, cook fire, storehouse, bunkhouse, fishing stage, hunter's camp and outpost. The graveyard still waits for a death, and corn fields for seed.
-- *His to work out,* in days: well 21, smokehouse 24 (after a hunter's camp), watch house 30, chapel 36, kitchen 36 (after a well), house 45.
-- *Who chooses:* he does, unless told. He goes to whatever people are suffering from, and gets on with that twice as fast: bad water for the well, thieves for the watch house, four deaths in a short time for the chapel, the first families or five who caught it from each other for houses, a quarter of the colony eating cold for the kitchen, and rotting catch for the smokehouse. The player can put him to anything, under Build, and nothing he has done is lost. He never sits idle, so there is nothing to nag about.
-- *What the Build window shows:* in each tab, what can be built comes first and the rest is grayed out after it. The kitchen and smokehouse don't show at all until there is a well or a hunter's camp, and the news says when he can start on them.
-- *Why this and not a date:* shutting buildings away for months would only take choices from the player. What to work out first is a choice, and a hard one.
-- *As measured,* on maps 0, 1, 3, 5 and 7, with a governor who digs in a hollow and reacts to hunger. Dead by 1 October: 10 with everything known from the start, 15 with the engineer choosing (he takes the well first). By the end of March, 29 and 35. With the well left until last, 45 by October, when it was measured with waits a third shorter than now. Nearly half of the real colony were dead by that September.
-- *History:* the first well in the fort was only dug in about 1609 ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/james-forts-first-well/)), and the first to land lived in tents before there were houses. A player can do much better, as they should be able to.
-- *Later:* the specialized buildings above can join his list, some only once the right person has come by ship.
+| Building | What brings it up | Days to work out |
+|---|---|---|
+| Well | The shore's water turning foul, or anyone sick of bad water | 14 |
+| Watch house | A theft | 14 |
+| Smokehouse | Five barrels of fresh catch gone bad | 10 |
+| Chapel | Four deaths in ten days | 20 |
+| Kitchen | A quarter of everyone still eating cold, or a cook fire with no wood, once there is a well for it to stand by | 20 |
+| House | Five sick at once from each other, or the first families | 20 |
+
+- *From the start:* lumber camp, cook fire, storehouse, bunkhouse, fishing stage, hunter's camp and outpost. The graveyard shows, ready to build, with the first death, and corn fields with the first seed.
+- *London's orders:* they ask for a watch house, a chapel and a well whether or not there is trouble. So 90 days after the orders come, an adviser brings up any that hasn't been, for London's sake.
+- *What makes one available is the adviser having said it* (`BUILDS` in `warnings.gd`). There is no other list to keep.
+- *When they come up,* in eight games: the well on 1 June, the smokehouse in the middle of June, the chapel in July or August, the watch house at the end of July (for London; nobody had stolen by then), houses from the end of September and the kitchen in winter.
+- *As measured* on maps 0, 1, 3, 5 and 7, with a governor who asks for each as soon as it comes up, digs in a hollow and reacts to hunger: 19 dead by 1 October and 47 by the end of March, against 10 and 29 with everything known from the start. At Jamestown (3 games), 29 and 66. Nearly half of the real colony were dead by that September.
+- *Tried first:* an engineer who chose for himself, with every building grayed out from the start. It left the player nothing to notice, and too much to read.
+- *History:* the first well in the fort was only dug in about 1609 ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/james-forts-first-well/)), and the first to land lived in tents before there were houses.
+
+**Problems with no building to answer them.** The rest are answered by a building, by what is there from the start, or by the desk (rations, bad food, the Sabbath). These are left:
+
+- *Sickness going round.* Houses help, slowly. An infirmary would be the answer.
+- *Rot in dry stores, and rats.* A second storehouse helps. A cooperage would be the answer.
+- *Idle hands, and little to send London.* A tar kiln would be the answer.
+- *The wood running out in winter.* Only more lumber camps. A sawpit, getting more lumber from each tree, could be the answer.
+- *People hating their work* is put right by moving them. *Drought* can't be put right, and needn't be.
 
 ## Set aside, to try if playing calls for it
 

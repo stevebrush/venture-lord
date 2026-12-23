@@ -106,6 +106,7 @@ var _dev_button: Button
 
 var _stores_button: Button
 var _desk_button: Button
+var _build_dot: Control  ## Shown while the engineer waits to be asked for something.
 var _desk_dot: Control  ## Shown while the advisers have something new to say.
 var _people_button: Button
 var _wanting := 0  ## Places that need something from the player.
@@ -203,6 +204,8 @@ func show_state(sim: Colony) -> void:
 	desk.refresh(sim)
 	_desk_button.set_pressed_no_signal(desk.visible)
 	_desk_dot.visible = desk.has_new_advice(sim)
+	_build_dot.visible = Research.is_idle(sim)
+	_build_button.tooltip_text = "See what can be built (B)%s" % ("\nThe engineer is waiting to be asked for something" if _build_dot.visible else "")
 	_desk_button.tooltip_text = "Orders, rules and advice (O)%s" % ("\nYour advisers have something new to say" if _desk_dot.visible else "")
 	stores.refresh(sim)
 	_stores_button.set_pressed_no_signal(stores.visible)
@@ -317,7 +320,7 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "fowl_leave":
 			lines.append("The geese are flying north, and the marshes are quiet.")
 		elif item["kind"] == "catch_bad":
-			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else ("A smokehouse would keep it." if Research.is_known(sim, Defs.SMOKEHOUSE) else "The engineer could work out a smokehouse, to keep it.")))
+			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else ("A smokehouse would keep it." if Research.is_known(sim, Defs.SMOKEHOUSE) else "")))
 			bad = true
 		elif item["kind"] == "hunted_out":
 			lines.append("There are no deer left near the %s, and its hunters are idle. More come each June." % item["name"].to_lower())
@@ -343,11 +346,8 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "well":
 			lines.append("The well is dug. %s" % ("The water will stay sweet." if item["sweet"] else "The water won't stay sweet in high summer."))
-			if item["is_first"]:
-				lines.append("You can build a kitchen near it now." if Research.is_known(sim, Defs.KITCHEN) else "The engineer can work out how to build a kitchen now.")
-		elif item["kind"] == "first_hunters":
-			if not Research.is_known(sim, Defs.SMOKEHOUSE):
-				lines.append("The hunters are at work. With their help, the engineer can work out how to build a smokehouse now.")
+			if item["is_first"] and Research.is_known(sim, Defs.KITCHEN):
+				lines.append("You can build a kitchen near it now.")
 		elif item["kind"] == "traded":
 			var bought: Array[String] = []
 			if item["seed"] > 0:
@@ -507,7 +507,7 @@ func _make_top_bar(root: Control) -> void:
 		_speed_buttons[speed] = button
 	row.add_child(VSeparator.new())
 	_build_button = _add_tool("Build", func() -> void: build_toggled.emit())
-	_build_button.tooltip_text = "See what can be built (B)"
+	_build_dot = Widgets.dot(_build_button)
 	_people_button = _add_tool("People", func() -> void: people_toggled.emit())
 	_stores_button = _add_tool("Stores", func() -> void: stores_toggled.emit())
 	_stores_button.tooltip_text = "Goods, and everything that is built (G)"

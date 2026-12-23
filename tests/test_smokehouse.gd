@@ -117,15 +117,16 @@ func test_smoke_lesson_from_the_neighbors() -> void:
 	check(absi(burned[1] - burned[0]) <= burned[0] / 5 + 1, "%d loads burned for twice as much, and %d before" % [burned[1], burned[0]])
 
 
-func test_smoke_unlocks_with_hunters() -> void:
+## With no hunter's camp either.
+func test_smoke_is_thought_of_when_the_catch_rots() -> void:
 	var sim := _colony()
 	sim.unlock_all = false
-	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.HUNTERS, "what it waits for")
-	check(Widgets.waits_for(Defs.Unlock.HUNTERS)[1] != "", "it doesn't say why")
-	var camp := _place(sim, sim.map.landing - Vector2i(22, 0), Defs.HUNTING_CAMP)
-	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.HUNTERS, "with a camp only begun")
-	sim.apply_command({"type": "dev_finish", "id": camp.id})
-	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.PLANS, "with a camp")
+	sim.apply_command({"type": "dev_needs", "on": true})
+	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.TROUBLE, "what it waits for")
+	check(Widgets.waits_for(Defs.Unlock.TROUBLE)[1] != "", "it doesn't say why")
+	sim.catch_gone_bad = B.WARN_ROT
+	_run(sim, 1)
+	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.PLANS, "once the catch has rotted")
 
 
 func test_smoke_fish_have_seasons() -> void:

@@ -222,10 +222,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no seed corn", "You have no corn to plant."]
 		Defs.Unlock.DEATH:
 			return ["nobody has died", "God be thanked, there is nobody to bury yet."]
-		Defs.Unlock.WELL:
-			return ["no well", "You need a well first."]
-		Defs.Unlock.HUNTERS:
-			return ["no hunters", "You need a hunter's camp first."]
+		Defs.Unlock.TROUBLE:
+			return ["not thought of", "Nobody has thought of building one yet."]
 		Defs.Unlock.PLANS:
 			return ["no plans", "The engineer hasn't worked out how to build one yet."]
 		Defs.Unlock.LATER:

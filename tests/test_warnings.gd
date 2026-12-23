@@ -101,7 +101,7 @@ func test_warnings_have_words() -> void:
 	for kind: int in Warnings.Kind.values():
 		var said := Advice.warning(sim, {"kind": kind, "day": 3, "had_store": 0, "kept_bad": 1, "sick_of": Settler.Cause.COLD, "building": Defs.WELL})
 		titles[said["title"]] = true
-		var who := [Widgets.ENGINEER] if kind in [Warnings.Kind.ENGINEER, Warnings.Kind.PLANS] else [Widgets.SOLDIER, Widgets.SAILOR]
+		var who := [Widgets.ENGINEER] if kind == Warnings.Kind.PLANS else [Widgets.SOLDIER, Widgets.SAILOR]
 		check(said["who"] in who and said["say"].length() > 60, "%s: %s" % [Warnings.Kind.keys()[kind], said])
 	check_eq(titles.size(), Warnings.Kind.size(), "different titles")
 	for cause: int in Settler.Cause.values():

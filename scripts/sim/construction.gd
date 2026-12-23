@@ -105,14 +105,12 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 			has_happened = sim.has_had_seed
 		Defs.Unlock.DEATH:
 			has_happened = not sim.dead.is_empty()
-		Defs.Unlock.WELL:
-			has_happened = not Water.wells(sim).is_empty()
-		Defs.Unlock.HUNTERS:
-			has_happened = sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done)
 		Defs.Unlock.LATER:
 			has_happened = false
 	if has_happened:
-		return Defs.Unlock.NONE if Research.is_known(sim, kind) else Defs.Unlock.PLANS
+		if Research.is_known(sim, kind):
+			return Defs.Unlock.NONE
+		return Defs.Unlock.PLANS if Research.is_suggested(sim, kind) else Defs.Unlock.TROUBLE
 	return unlock
 
 
@@ -303,8 +301,6 @@ static func finish(sim: Colony, site: Building) -> void:
 		Outposts.look_round(sim, site)
 	if site.kind == Defs.WELL:
 		sim.tell({"kind": "well", "sweet": site.sweet, "is_first": Water.wells(sim).size() == 1})
-	if site.kind == Defs.HUNTING_CAMP and sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done).size() == 1:
-		sim.tell({"kind": "first_hunters"})
 	Hauling.move_piles_off(sim, site)
 
 	if sim.neighbors.path.any(func(step: Vector2i) -> bool: return not sim.map.is_walkable(step)):
