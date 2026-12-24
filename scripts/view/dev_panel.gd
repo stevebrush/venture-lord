@@ -113,6 +113,7 @@ func _init() -> void:
 		_add_button(near, liked[0], func() -> void:
 			ordered.emit({"type": "dev_regard", "regard": liked[1]})
 		)
+	_add_button(near, "Meet the rest", func() -> void: ordered.emit({"type": "dev_meet"})).tooltip_text = "Those past the edge of the map"
 	var ship := _row(column, "Ship")
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	_add_button(ship, "Fire", func() -> void: ordered.emit({"type": "dev_fire"})).tooltip_text = "Sets the first home alight"

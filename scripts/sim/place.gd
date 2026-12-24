@@ -6,6 +6,7 @@ extends RefCounted
 enum Coast { EAST, SOUTH, WEST, NORTH }
 
 const B := preload("res://scripts/sim/balance.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const JamestownLand := preload("res://scripts/sim/jamestown_land.gd")
 const Peoples := preload("res://scripts/sim/peoples.gd")
 
@@ -37,6 +38,8 @@ var is_deep_ashore := false  ## Whether ships can lie right at the landing place
 ## The shape of the land, such as jamestown_land.gd, for a place that is drawn and not made up.
 var land: Script = null
 var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
+## Who lives farther off, past the edge of the map, and which Expedition.Goal is to go to them.
+var others: Dictionary[int, String] = {}
 var chaplain := ""  ## His name, if it is known.
 ## Days that the ship which brought them lies at the landing place before it sails for
 ## home, or 0 if it has gone already. Newport's left Jamestown on 22 June 1607.
@@ -127,6 +130,7 @@ static func jamestown() -> RefCounted:
 	place.water = "James"
 	place.upstream = Vector2i.LEFT
 	place.river_name = "Chickahominy"
+	place.others = {Expedition.Goal.MOUTH: Peoples.KECOUGHTAN, Expedition.Goal.UP_RIVER: Peoples.CHICKAHOMINY}
 	place.land = JamestownLand
 	place.chaplain = "Robert Hunt"  ## Vicar of Reculver, in Kent, who died at Jamestown in 1608.
 	place.ship_stays = NEWPORT_SAILED

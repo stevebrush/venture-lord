@@ -110,19 +110,19 @@ func test_jamestown_they_press_the_hungry() -> void:
 	var sim := _jamestown()
 	var near := sim.neighbors
 	Trading.meet(sim)
-	Trading.size_up(sim)
+	Trading.size_up(sim, sim.neighbors)
 	check_eq(near.presses, 100, "what they ask of a colony with food")
 	var fair := near.quote(sim.day(), 0, 5, 0, 20)["copper"] as int
 	var for_axe := near.axe_price(sim.day())
 	sim.buildings[0].add(B.Good.FOOD, 5 - sim.buildings[0].amount(B.Good.FOOD))
-	Trading.size_up(sim)
+	Trading.size_up(sim, sim.neighbors)
 	check_eq(near.presses, B.PRESSES_OUT, "what they ask of one with none")
 	var dear := near.quote(sim.day(), 0, 5, 0, 20)["copper"] as int
 	check(dear >= fair * 17 / 10 and dear <= fair * 23 / 10, "%d copper, and %d of the starving" % [fair, dear])
 	check(near.axe_price(sim.day()) < for_axe, "an axe buys the starving as much")
 	var elsewhere := _colony()
 	elsewhere.buildings[0].add(B.Good.FOOD, 5 - elsewhere.buildings[0].amount(B.Good.FOOD))
-	Trading.size_up(elsewhere)
+	Trading.size_up(elsewhere, elsewhere.neighbors)
 	check_eq(elsewhere.neighbors.presses, 100, "what others ask of the starving")
 
 

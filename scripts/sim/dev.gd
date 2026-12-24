@@ -35,7 +35,8 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_boards", "count": int}  of clapboard
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
 ##   {"type": "dev_fire"}  in the first home, or the first building with a roof
-##   {"type": "dev_regard", "regard": int}  what they think of the colony
+##   {"type": "dev_regard", "regard": int}  what they think of the colony, and those far off too
+##   {"type": "dev_meet"}  those who live past the edge of the map
 ##   {"type": "dev_term"}  the governor's three years are up
 ##   {"type": "dev_reputation", "reputation": int}  what London thinks of the governor
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
@@ -87,7 +88,13 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_regard":
 			sim.neighbors.regard = clampi(command["regard"], 0, 100)
+			for goal in sim.others:
+				sim.others[goal].regard = sim.neighbors.regard
 			return ""
+		"dev_meet":
+			for goal in sim.others:
+				sim.others[goal].is_met = true
+			return "" if not sim.others.is_empty() else "Nobody lives past the edge of this map."
 		"dev_weather":
 			sim.weather.set_hold(command["hold"], sim.rng)
 			return ""

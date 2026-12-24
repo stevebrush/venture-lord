@@ -33,7 +33,8 @@ func remember_positions(sim: Colony) -> void:
 
 
 func show_state(sim: Colony, between: float, delta: float, speed: float) -> void:
-	shallop.visible = Boats.is_ready(sim)
+	var out := Boats.party_in_it(sim)
+	shallop.visible = Boats.is_ready(sim) and (out == null or not out.is_beyond())
 	if not shallop.visible:
 		_before = Vector2.INF
 		return
@@ -63,6 +64,11 @@ func seat_of(sim: Colony, settler: Settler) -> Variant:
 	var place := Boats.party_in_it(sim).members.find(settler.id)
 	var bench := Vector3(FIRST_BENCH - (place / 2) * BENCHES, SEAT, ASIDE * (1.0 if place % 2 == 0 else -1.0))
 	return shallop.transform * bench
+
+
+## Whether someone has gone in it past the edge of the map.
+static func is_out_of_sight(sim: Colony, settler: Settler) -> bool:
+	return settler.site < 0 and Boats.is_afloat(sim, settler) and Boats.party_in_it(sim).is_beyond()
 
 
 ## The way they face, as a turn of their own.

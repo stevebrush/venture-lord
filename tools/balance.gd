@@ -18,7 +18,8 @@ extends SceneTree
 ## fire, and put the fires by it, as a careful player would.
 ## Add --shipfood=0 to have the ships from England bring that percentage of their usual food,
 ## --barrels=130 to begin with that many, or --trade=no to buy nothing. At Jamestown a party goes to buy
-## corn by boat every 25 days in the autumn, or not with --boat=no.
+## corn by boat every 25 days in the autumn, or not with --boat=no. Add --far=yes to look for the
+## Kecoughtan and the Chickahominy too, in the summer, and go round all three for corn.
 ## Add --react=yes to build more fishing stages and hunter's camps when food runs short, as a
 ## player would, while there are idle people for them.
 ## Add --plans=all to have the engineer know how to build everything from the start, or
@@ -44,6 +45,7 @@ extends SceneTree
 ## a hair, so go by the days people lived, on average, over twenty maps or more.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -90,6 +92,7 @@ var _fell: Dictionary[String, int] = {}  ## How many have fallen sick of each ca
 var _was_sick: Dictionary[int, bool] = {}
 var _idle := 0  ## People with nothing to do, each day of the month so far.
 var _days := 0
+var _gone_to := {}  ## The same for each people, by goal, with --far=yes.
 var _last_fetched := -1  ## The day that a party last left to buy corn.
 var _options := {"from": "0", "to": "8", "days": "365"}
 
@@ -117,6 +120,7 @@ func _play(seed_value: int, days: int) -> void:
 	if _options.has("barrels"):
 		sim.buildings[0].add(B.Good.FOOD, int(_options["barrels"]) - sim.buildings[0].amount(B.Good.FOOD))
 	_last_fetched = -1
+	_gone_to.clear()
 	_fell.clear()
 	_was_sick.clear()
 	var first_year := -1
@@ -387,6 +391,11 @@ func _explore(sim: Colony) -> void:
 		if goal == Expedition.Goal.TOWN and sim.neighbors.bargains_hard:
 			continue
 		sim.apply_command({"type": "explore", "goal": goal})
+	if _options.get("far", "") == "yes" and sim.day() > 60 and sim.day() < 200:
+		for far: int in sim.others:
+			var way := Exploring.way_past(sim, far as Expedition.Goal)
+			if not sim.others[far].is_met and sim.idle_count() >= B.MANY_GO:
+				sim.apply_command({"type": "explore", "goal": way})
 	_fetch_corn(sim)
 
 
@@ -394,11 +403,32 @@ func _explore(sim: Colony) -> void:
 func _fetch_corn(sim: Colony) -> void:
 	if not sim.neighbors.bargains_hard or _options.get("boat", "") == "no" or not Calendar.is_in_season(sim.day(), Vector2i(9, 20), Vector2i(12, 1)):
 		return
-	if sim.copper < 10 or (_last_fetched >= 0 and sim.day() - _last_fetched < 25):
+	if sim.copper < 10:
+		return
+	if _options.get("far", "") == "yes":
+		_go_round(sim)
+		return
+	if _last_fetched >= 0 and sim.day() - _last_fetched < 25:
 		return
 	_free_some(sim, B.TRADERS_GO)
 	if sim.apply_command({"type": "explore", "goal": Expedition.Goal.TOWN}) == "":
 		_last_fetched = sim.day()
+
+
+## To whichever people have been left alone the longest.
+func _go_round(sim: Colony) -> void:
+	if Boats.problem(sim) != "":
+		return
+	var best := -1
+	for goal: int in [Expedition.Goal.TOWN] + sim.others.keys():
+		if sim.day() - _gone_to.get(goal, -100) >= 25 and not Exploring.offer(sim, goal as Expedition.Goal).is_empty():
+			if best < 0 or _gone_to.get(goal, -100) < _gone_to.get(best, -100):
+				best = goal
+	if best < 0:
+		return
+	_free_some(sim, B.TRADERS_GO)
+	if sim.apply_command({"type": "explore", "goal": best}) == "":
+		_gone_to[best] = sim.day()
 
 
 func _trade_in_town(sim: Colony, party: Expedition) -> void:

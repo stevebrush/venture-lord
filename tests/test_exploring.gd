@@ -92,7 +92,7 @@ func test_explore_keeps_its_promises() -> void:
 		var trips := 0
 		while trips < 30:
 			var goals := Goal.values().filter(func(each: Goal) -> bool:
-				return not Exploring.offer(sim, each).is_empty() and not (each == Goal.TOWN and sim.neighbors.is_met)
+				return not Exploring.offer(sim, each).is_empty() and not (each == Goal.TOWN and sim.neighbors.is_met) and not Expedition.is_far(each)
 			)
 			if goals.is_empty():
 				break
@@ -110,6 +110,8 @@ func test_explore_keeps_its_promises() -> void:
 				match gain:
 					Gain.MEETING:
 						check(sim.neighbors.is_met, "%s: they met nobody" % where)
+					Gain.PEOPLE:
+						check(report["met"] != "", "%s: they met nobody new" % where)
 					Gain.FISH:
 						check(report["fish"] > 0, "%s: they found no fish" % where)
 					Gain.FRESH_WATER:

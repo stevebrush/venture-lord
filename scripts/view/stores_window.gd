@@ -94,12 +94,6 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	var beach := sim.buildings[0].fresh()
 	if beach > 0:
 		food += "\nWhat is at the landing place is spoiling"
-	var waiting := 0
-	for building in sim.buildings:
-		if building.job() in [Defs.Job.FISH, Defs.Job.HUNT]:
-			waiting += building.amount(B.Good.CATCH)
-	if waiting > 0:
-		food += "\n%s more waiting to be fetched from your stages and camps" % Widgets.barrels(waiting)
 	var rows: Array[Dictionary] = [
 		{"heading": "Lumber", "text": lumber},
 		{"heading": "Food", "text": food},

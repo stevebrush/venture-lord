@@ -556,6 +556,7 @@ const TOWN_KEEPS := 13  ## Nobody else can build this near the middle.
 ## Exploring. Each trip has a price that is paid when they leave: so many people, and food
 ## for as long as it takes. They neither eat nor stop on the way.
 const TURN_TICKS := 30  ## At the far end, before starting back.
+const BEYOND_TICKS := TICKS_PER_DAY  ## For those who go on to a town past the edge of the map, there and back.
 const ABREAST := 3
 const PARTY_SEES := 2  ## Cells further than one person alone, as they spread out.
 const FEW_GO := 12

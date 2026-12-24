@@ -9,6 +9,7 @@ signal closed
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Judgment := preload("res://scripts/view/judgment.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 
@@ -75,7 +76,11 @@ func open(sim: Colony) -> void:
 		{"heading": "Corn", "text": "%s grown" % Widgets.barrels(sim.corn_grown)},
 		{"heading": "London", "text": Judgment.word_for(sim.reputation)},
 	]
-	if sim.neighbors.is_met:
-		rows.append({"heading": "Neighbors", "text": "The %s are %s" % [sim.neighbors.people()["name"], Widgets.feeling(sim.neighbors.regard)]})
+	var known := [sim.neighbors] + sim.others.values()
+	known = known.filter(func(each: Neighbors) -> bool: return each.is_met)
+	if not known.is_empty():
+		rows.append({"heading": "Neighbors", "text": "\n".join(known.map(func(each: Neighbors) -> String:
+			return "The %s are %s" % [each.people()["name"], Widgets.feeling(each.regard)]
+		))})
 	_facts.show_rows(rows)
 	visible = true

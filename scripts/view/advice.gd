@@ -3,6 +3,7 @@ extends RefCounted
 ## at what is wrong and hint at what to do, and leave the numbers to the player.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -115,6 +116,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SAILOR, "That ship will lie here till she's full, with forty sailors eating from our stores. London wants gold in her. She'd go sooner with lumber."])
 	if _can_fetch_corn(sim):
 		said.append([Widgets.SOLDIER, "The %s have their harvest in, by the look of their fields. I'd not wait for them to come to us. Send men up to their town in the shallop, with copper." % sim.neighbors.people()["name"]])
+	elif _knows_nobody_else(sim):
+		said.append([Widgets.SAILOR, "The people at the river's mouth feasted us when we came in from the sea. They'll have corn by now too. I'd take the shallop down there and ask."])
 	if _sailors_will_trade(sim):
 		said.append([Widgets.SAILOR, "When a ship comes in, every sailor aboard trades on the sly. I've done it myself. If you've copper to spend, spend it before they do."])
 	if sim.thefts > sim.thieves_caught and not _has(sim, Defs.WATCH_HOUSE):
@@ -364,6 +367,13 @@ static func _can_fetch_corn(sim: Colony) -> bool:
 	return not sim.reports.any(func(report: Dictionary) -> bool:
 		return report["goal"] == Expedition.Goal.TOWN and Calendar.is_in_season(report["day"], CORN_IS_IN, SAILORS_TOLD) and sim.day() - report["day"] < SETTLED_BY
 	)
+
+
+## Whether the same goes for those past the edge of the map, whom nobody has been to look for.
+static func _knows_nobody_else(sim: Colony) -> bool:
+	if not _can_buy_corn(sim) or not Calendar.is_in_season(sim.day(), CORN_IS_IN, SAILORS_TOLD) or not Boats.is_free(sim):
+		return false
+	return sim.others.has(Expedition.Goal.MOUTH) and not sim.others[Expedition.Goal.MOUTH].is_met
 
 
 static func _can_buy_corn(sim: Colony) -> bool:

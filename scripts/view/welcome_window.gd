@@ -56,6 +56,12 @@ func open(sim: Colony, meeting: Dictionary) -> void:
 	_welcome.text = "The smoke was from their town. %s, their weroance, or leader, shares a pipe with your party and gives them food. Then he asks why they have come." % people["leader"]
 	if meeting["went"] == 0:
 		_welcome.text = "%s, their weroance, or leader, walks into your camp with a hundred armed men. You have landed on his country. He makes signs that you may have some of it, and that you should lay down your weapons." % people["leader"]
-	_feeling.text = Widgets.sentence(Widgets.feeling(sim.neighbors.regard))
-	Widgets.fill_bar(_bar, sim.neighbors.regard / 100.0, 0 if sim.neighbors.regard >= 50 else (1 if sim.neighbors.regard >= 30 else 2))
+	elif people.has("welcome"):
+		_welcome.text = people["welcome"]
+	var regard := sim.neighbors.regard
+	for goal in sim.others:
+		if sim.others[goal].who == meeting["who"]:
+			regard = sim.others[goal].regard
+	_feeling.text = Widgets.sentence(Widgets.feeling(regard))
+	Widgets.fill_bar(_bar, regard / 100.0, 0 if regard >= 50 else (1 if regard >= 30 else 2))
 	visible = true

@@ -32,6 +32,10 @@ const PORTRAIT_SIZE := Vector2(100, 120)
 const LOW := 10  ## Percent.
 const FAIR := 20
 const OUT_OF_REACH := Color(1, 1, 1, 0.45)  ## For a card whose trip needs the shallop, while it is out.
+const CARDS: Array[Expedition.Goal] = [  ## In this order: those to trade with, and then what there is to find.
+	Expedition.Goal.TOWN, Expedition.Goal.MOUTH, Expedition.Goal.UP_RIVER,
+	Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.RIVER,
+]
 const TABS := {Tab.EXPEDITIONS: "Expeditions", Tab.NEIGHBORS: "Neighbors", Tab.REPORTS: "Reports"}
 
 var _sim: Colony
@@ -46,7 +50,11 @@ var _tab := Tab.EXPEDITIONS
 var _tabs: Dictionary[int, Button] = {}
 var _strangers: Label  ## Instead of the neighbors, until they have been met.
 var _met: VBoxContainer
+var _peoples: HBoxContainer  ## A button for each people, once more than one has been met.
+var _peoples_shown: Array[int] = []
+var _whose := -1  ## Which of them is shown: a goal of Colony.others, or -1 for the closest.
 var _history: Label
+var _portrait: TextureRect  ## Of the Paspahegh's speaker, and nobody else.
 var _facts: RowGrid
 var _reports: ScrollContainer
 var _report_list: VBoxContainer
@@ -62,7 +70,7 @@ func _init() -> void:
 	body.add_child(_page)
 	_make_neighbors()
 	_make_reports()
-	for goal: Expedition.Goal in Expedition.Goal.values():
+	for goal in CARDS:
 		_quests[goal] = _add_quest(goal)
 	_nowhere = Widgets.label("There are no expeditions left to send.")
 	_page.add_child(_nowhere)
@@ -122,11 +130,14 @@ func _make_neighbors() -> void:
 	_met = VBoxContainer.new()
 	_met.add_theme_constant_override("separation", 10)
 	body.add_child(_met)
+	_peoples = HBoxContainer.new()
+	_met.add_child(_peoples)
 	var across := HBoxContainer.new()
 	across.custom_minimum_size.x = WIDTH
 	across.add_theme_constant_override("separation", 14)
 	_met.add_child(across)
-	var portrait := TextureRect.new()
+	_portrait = TextureRect.new()
+	var portrait := _portrait
 	portrait.texture = Portrait.trader()
 	portrait.custom_minimum_size = PORTRAIT_SIZE
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -154,6 +165,7 @@ func _make_reports() -> void:
 
 func _turn_to_first_tab() -> void:
 	_tab = Tab.EXPEDITIONS
+	_whose = -1
 
 
 func open(sim: Colony) -> void:
@@ -170,18 +182,66 @@ func refresh() -> void:
 	_title.text = "Explore"
 	for tab in _tabs:
 		_tabs[tab].set_pressed_no_signal(tab == _tab)
-	var is_met := _sim.neighbors.is_met
+	var known := _known()
+	var is_met := not known.is_empty()
 	_page.visible = _tab == Tab.EXPEDITIONS
 	_strangers.visible = _tab == Tab.NEIGHBORS and not is_met
 	_met.visible = _tab == Tab.NEIGHBORS and is_met
 	_reports.visible = _tab == Tab.REPORTS
 	if _met.visible:
-		_facts.show_rows(_about_neighbors())
-		_history.text = _sim.neighbors.people()["history"]
+		if not known.has(_whose):
+			_whose = known[0]
+		_show_peoples(known)
+		_portrait.visible = _whose < 0
+		_facts.show_rows(_about_neighbors() if _whose < 0 else _about_others(_sim.others[_whose]))
+		_history.text = (_sim.neighbors if _whose < 0 else _sim.others[_whose]).people()["history"]
 	elif _reports.visible:
 		_show_reports()
 	elif _page.visible:
 		_show_quests()
+
+
+## Everyone who has been met, as _whose has them, the closest first.
+func _known() -> Array[int]:
+	var known: Array[int] = []
+	if _sim.neighbors.is_met:
+		known.append(-1)
+	for goal in _sim.others:
+		if _sim.others[goal].is_met:
+			known.append(goal)
+	return known
+
+
+func _show_peoples(known: Array[int]) -> void:
+	_peoples.visible = known.size() > 1
+	if _peoples_shown != known:
+		_peoples_shown = known
+		Widgets.clear(_peoples)
+		for whose in known:
+			var named: String = (_sim.neighbors if whose < 0 else _sim.others[whose]).people()["name"]
+			var button := Widgets.button(named, true)
+			button.pressed.connect(func() -> void:
+				_whose = whose
+				refresh()
+			)
+			_peoples.add_child(button)
+	for i in known.size():
+		_peoples.get_child(i).set_pressed_no_signal(known[i] == _whose)
+
+
+## The same for people who have to be gone to.
+func _about_others(them: Neighbors) -> Array[Dictionary]:
+	var people := them.people()
+	var rows: Array[Dictionary] = [
+		{"heading": "People", "text": "The %s" % people["name"]},
+		{"heading": "Home", "text": people["home"]},
+		{"heading": "Led by", "text": people["led_by"]},
+		{"heading": "Feeling", "text": Widgets.sentence(Widgets.feeling(them.regard))},
+	]
+	if them.last_visit >= 0:
+		rows.append({"heading": "Last there", "text": Calendar.text(them.last_visit)})
+		rows.append({"heading": "Asked", "text": "%d copper for a barrel of food" % them.last_food})
+	return rows
 
 
 ## Who the neighbors are, how they feel, when they come, what they asked for last time and
@@ -271,7 +331,9 @@ func _show_quests() -> void:
 			Widgets.tint(quest["state"], Widgets.INK if is_taken else Widgets.WAX)
 			for part: String in ["title", "terms"]:
 				quest[part].modulate = OUT_OF_REACH if is_taken else Color.WHITE
-			quest["Cost"].text = "%s for about %s, and %s of food" % [Widgets.people(trip["people"]), Widgets.days(trip["days"]), Widgets.barrels(trip["food"])]
+			quest["Cost"].text = "%s for about %s" % [Widgets.people(trip["people"]), Widgets.days(trip["days"])]
+			if trip["food"] > 0:
+				quest["Cost"].text += ", and %s of food" % Widgets.barrels(trip["food"])
 			quest["Gain"].text = _gains(trip)
 			quest["Risk"].text = _risk(trip)
 			for part: String in ["Risk", "Risk heading"]:
@@ -289,6 +351,8 @@ func _gains(trip: Dictionary) -> String:
 				said.append("Meet the people who live there. They may come to trade")
 			Exploring.Gain.TRADE:
 				said.append("Trade for food%s, if they have any to sell" % (" and seed corn" if Trading.sells_seed(_sim) else ""))
+			Exploring.Gain.PEOPLE:
+				said.append("other people to trade with")
 			Exploring.Gain.FISH:
 				said.append("new fishing spots")
 			Exploring.Gain.RIVER:

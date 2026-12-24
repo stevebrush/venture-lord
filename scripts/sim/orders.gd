@@ -123,8 +123,7 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 			var up := int(Exploring.has_explored(sim, Exploring.river_goal(sim)))
 			if sim.map.upstream == Vector2i.ZERO:
 				return Vector2i(up, 1)
-			var down := Expedition.Goal.RIGHT if Exploring.river_goal(sim) == Expedition.Goal.LEFT else Expedition.Goal.LEFT
-			return Vector2i(up + int(Exploring.trips_done(sim, down) > 0), 2)
+			return Vector2i(up + int(Exploring.trips_done(sim, Exploring.down_goal(sim)) > 0), 2)
 		Order.SURVIVORS:
 			return Vector2i(sim.settlers.size(), survivors_wanted(sim))
 		Order.STAVES:  # For the ship to take home.

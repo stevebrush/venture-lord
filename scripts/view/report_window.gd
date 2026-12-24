@@ -7,6 +7,7 @@ signal read
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Peoples := preload("res://scripts/sim/peoples.gd")
 
 const WIDTH := 440.0
 
@@ -74,6 +75,8 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 		said.append("They followed the river as far up as it goes. Far enough up, the salt goes out of it, and it is good to drink.")
 	elif Expedition.is_shore(goal) and report["stage"] > 0:
 		said.append("They followed the shore as far as it goes.")
+	if report["met"] != "":
+		said.append("They met the %s, who will trade with you." % Peoples.PEOPLES[report["met"]]["name"])
 	var found: Array[String] = []
 	if report["fish"] > 0:
 		found.append("fish breaking the water in %s" % _places(report["fish"]))
@@ -94,10 +97,13 @@ static func _places(count: int) -> String:
 func _what_next(sim: Colony, report: Dictionary) -> String:
 	if report["back"] == 0:
 		return "Whatever they saw is on your map."
-	if report["goal"] == Expedition.Goal.TOWN:
+	if Expedition.is_town(report["goal"]):
 		if report["traded"]:
-			return "The %s are %s." % [sim.neighbors.people()["name"], Widgets.feeling(sim.neighbors.regard)]
+			var near := sim.others[int(report["goal"])] if Expedition.is_far(report["goal"]) else sim.neighbors
+			return "The %s are %s." % [near.people()["name"], Widgets.feeling(near.regard)]
 		return "Expect some of the %s to come and trade." % sim.neighbors.people()["name"]
+	if report["met"] != "":
+		return "A party can go back in the shallop to trade with them. They have most to sell in the autumn."
 	if report["fish"] > 0:
 		return "You can now build fishing stages there. Look for ripples in the water."
 	return "The country they saw is on your map."

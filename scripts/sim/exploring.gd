@@ -23,8 +23,8 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-## What a trip is sure to bring, but for PERHAPS_RIVER.
-enum Gain { MEETING, TRADE, FISH, PERHAPS_RIVER, RIVER, FRESH_WATER }
+## What a trip is sure to bring, but for PERHAPS_RIVER. PEOPLE are others to trade with.
+enum Gain { MEETING, TRADE, FISH, PERHAPS_RIVER, RIVER, FRESH_WATER, PEOPLE }
 
 const SHORE_TRIPS := 2  ## The near half of a shore, and then all of it.
 const LOOKS_EVERY := 8  ## Ticks between looking out to sea for fish.
@@ -56,6 +56,8 @@ static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 	match goal:
 		Expedition.Goal.TOWN:
 			return sim.neighbors.is_met
+		Expedition.Goal.MOUTH, Expedition.Goal.UP_RIVER:
+			return not sim.others.has(goal) or sim.others[goal].is_met
 		Expedition.Goal.RIVER:
 			return sim.map.course.is_empty() or trips_done(sim, goal) > 0
 	return trips_done(sim, goal) >= (1 if is_upstream(sim, goal) else SHORE_TRIPS)
@@ -67,6 +69,27 @@ static func river_goal(sim: Colony) -> Expedition.Goal:
 	if sim.map.upstream == Vector2i.ZERO:
 		return Expedition.Goal.RIVER
 	return Expedition.Goal.LEFT if sim.map.upstream == sim.map.leftward() else Expedition.Goal.RIGHT
+
+
+## The other way from that along the shore.
+static func down_goal(sim: Colony) -> Expedition.Goal:
+	return Expedition.Goal.RIGHT if river_goal(sim) == Expedition.Goal.LEFT else Expedition.Goal.LEFT
+
+
+## The way to explore that leads to people past the edge of the map.
+static func way_past(sim: Colony, far: Expedition.Goal) -> Expedition.Goal:
+	return Expedition.Goal.RIVER if far == Expedition.Goal.UP_RIVER else down_goal(sim)
+
+
+## The town past the end of a trip that nobody has been to yet, as the goal that is to go
+## there to trade, or -1 if there is none.
+static func strangers_past(sim: Colony, goal: Expedition.Goal, stage: int) -> int:
+	if Expedition.is_shore(goal) and stage < SHORE_TRIPS - 1:
+		return -1
+	for far: Expedition.Goal in sim.others:
+		if way_past(sim, far) == goal and not sim.others[far].is_met:
+			return far
+	return -1
 
 
 ## Whether that way is up a great river, and not along the sea.
@@ -88,6 +111,8 @@ static func knows_fresh_water(sim: Colony) -> bool:
 
 ## The whole way out for the next party to go there. Empty if there is nowhere to go.
 static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
+	if Expedition.is_far(goal):
+		return Boats.way_to(sim, way_past(sim, goal))
 	if not Boats.goes(sim, goal):
 		return sim.map.find_path(Tasks.gathering_cell(sim), sim.map.town)
 	var way := Boats.way_to(sim, goal)
@@ -101,7 +126,9 @@ static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 ## percent, and the "muskets" they take to lower it; whether it goes by "boat", its "route",
 ## and what it "gains" (see Gain). Empty if there is none.
 static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
-	var is_trade := goal == Expedition.Goal.TOWN and sim.neighbors.is_met
+	var is_trade := goal == Expedition.Goal.TOWN and sim.neighbors.is_met or sim.others.has(goal) and sim.others[goal].is_met
+	if Expedition.is_far(goal) and not is_trade:
+		return {}
 	if goal == Expedition.Goal.TOWN and Trading.comes_first(sim):
 		return {}
 	if (has_explored(sim, goal) and not is_trade) or (goal == Expedition.Goal.RIVER and not knows_river(sim)):
@@ -116,30 +143,39 @@ static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 	var people := B.FEW_GO if is_trade or is_near else B.MANY_GO
 	if is_trade and by_boat:
 		people = B.TRADERS_GO
-	var days := maxi(1, ceili(way * 2.0 + B.TURN_TICKS / float(B.TICKS_PER_DAY)))
+	var is_past := Expedition.is_far(goal) or strangers_past(sim, goal, stage) >= 0
+	var days := maxi(1, ceili(way * 2.0 + (B.BEYOND_TICKS if is_past else B.TURN_TICKS) / float(B.TICKS_PER_DAY)))
+	# Whoever they go to in the boat for corn feeds them, so that those with nothing left can go.
+	var food := 0 if is_trade and by_boat else ceili(float(people * days * B.TOIL * B.TICKS_PER_DAY) / B.COLD_BARREL)
 	var risk := _risk(sim, goal, stage) * B.EXPLORING_RISK / 100
 	var muskets := B.MUSKETS_TAKEN if risk > 0 and Tools.to_give(sim, B.Good.MUSKET) >= B.MUSKETS_TAKEN else 0
 	return {
 		"goal": goal, "stage": stage, "people": people, "days": days, "boat": by_boat, "route": route,
-		"food": ceili(float(people * days * B.TOIL * B.TICKS_PER_DAY) / B.COLD_BARREL),
+		"food": food,
 		"risk": risk * (B.ARMED_RISK if muskets > 0 else 100) / 100, "muskets": muskets,
-		"gains": _gains(sim, goal, route),
+		"gains": _gains(sim, goal, stage, route),
 	}
 
 
 static func _risk(sim: Colony, goal: Expedition.Goal, stage: int) -> int:
 	if goal == Expedition.Goal.TOWN:  # Nobody harms those who come for the first time.
 		return B.HOSTILE_RISK if sim.neighbors.is_met and sim.neighbors.regard < B.HOSTILE_BELOW else 0
+	if Expedition.is_far(goal):
+		return B.HOSTILE_RISK if sim.others[goal].regard < B.HOSTILE_BELOW else 0
 	if goal == Expedition.Goal.RIVER:
 		return B.RIVER_RISK
 	return B.UPSTREAM_RISK if is_upstream(sim, goal) else B.SHORE_RISK[mini(stage, SHORE_TRIPS - 1)]
 
 
-static func _gains(sim: Colony, goal: Expedition.Goal, route: Array[Vector2i]) -> Array[Gain]:
+static func _gains(sim: Colony, goal: Expedition.Goal, stage: int, route: Array[Vector2i]) -> Array[Gain]:
 	var gains: Array[Gain] = []
 	if goal == Expedition.Goal.TOWN:
 		gains.append(Gain.TRADE if sim.neighbors.is_met else Gain.MEETING)
+	elif Expedition.is_far(goal):
+		gains.append(Gain.TRADE)
 	else:
+		if strangers_past(sim, goal, stage) >= 0:
+			gains.append(Gain.PEOPLE)
 		if goal == river_goal(sim):
 			gains.append(Gain.RIVER)
 		if goal == Expedition.Goal.RIVER and not knows_fresh_water(sim):
@@ -197,6 +233,8 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 			return "Nobody knows of a river yet."
 		if goal == Expedition.Goal.TOWN and Trading.comes_first(sim):
 			return "Whoever lives there is on the way to you."
+		if Expedition.is_far(goal):
+			return "Nobody has been there yet."
 		return "That way has been explored already."
 	if goal == Expedition.Goal.TOWN and sim.neighbors.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
 		return "Some of them are on the way to you."
@@ -279,6 +317,8 @@ static func _update(sim: Colony, party: Expedition) -> void:
 		_look_for_fish(sim, party, people[0])
 	if party.phase == Expedition.Phase.THERE:
 		party.stop -= 1
+		if party.is_beyond() and party.stop == B.BEYOND_TICKS / 2:
+			_reach_the_far_town(sim, party, people)
 		if party.stop <= 0:
 			_start_back(sim, party, people)
 	else:
@@ -370,11 +410,8 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		return
 	if party.goal == Expedition.Goal.TOWN:
 		if sim.neighbors.is_met:
-			Trading.size_up(sim)
+			_bargain(sim, party)
 			Trading.give_relief(sim, party)
-			party.offered.x = sim.rng.randi_range(B.TOWN_SEED.x, B.TOWN_SEED.y)
-			party.offered.y = sim.neighbors.food_to_spare(sim.day(), sim.rng) * (B.TOWN_FOOD_BY_BOAT if party.by_boat else B.TOWN_FOOD) / 100
-			party.is_bargaining = true
 			if party.by_boat:  # They are taken up to the town from the bank.
 				sim.map.explore(sim.map.town, B.TOWN_SIZE + party.sees())
 		else:
@@ -384,6 +421,35 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 	party.gone += party.front
 	party.phase = Expedition.Phase.THERE
 	party.stop = B.TURN_TICKS
+	var strangers := strangers_past(sim, party.goal, party.stage)
+	if strangers >= 0:
+		party.met = sim.others[strangers].who
+	if party.is_beyond():
+		party.stop = B.BEYOND_TICKS
+
+
+## Out of sight, past the edge of the map. Those who find it only say who they are.
+static func _reach_the_far_town(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
+	if party.met == "":
+		_bargain(sim, party)
+		return
+	sim.others[strangers_past(sim, party.goal, party.stage)].is_met = true
+	sim.meetings.append({"who": party.met, "went": people.size(), "day": sim.day()})
+	sim.revision += 1
+
+
+## They say what they have to sell, and wait to hear what the party wants.
+static func _bargain(sim: Colony, party: Expedition) -> void:
+	var near := Trading.whose_town(sim, party)
+	Trading.size_up(sim, near)
+	party.offered.x = sim.rng.randi_range(B.TOWN_SEED.x, B.TOWN_SEED.y)
+	party.offered.y = near.food_to_spare(sim.day(), sim.rng) * (B.TOWN_FOOD_BY_BOAT if party.by_boat else B.TOWN_FOOD) / 100
+	party.offered.y = party.offered.y * int(near.people().get("spares", 100)) / 100
+	party.is_bargaining = true
+	if near != sim.neighbors:
+		near.last_visit = sim.day()
+		var asks := Trading.quote(sim, party, 0, 1, 0)
+		near.last_food = asks["copper"]
 
 
 ## Back the way they came, or round whatever has been built there since. This is where it
@@ -490,7 +556,7 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew, "fish": party.fish,
 		"fields": _seen_of(sim, sim.map.fields) - party.knew_fields,
 		"springs": _seen_of(sim, sim.map.springs) - party.knew_springs,
-		"traded": party.goal == Expedition.Goal.TOWN and not party.is_first, "seed": party.seed, "food": party.bought + party.given,
+		"traded": Expedition.is_town(party.goal) and not party.is_first, "met": party.met, "seed": party.seed, "food": party.bought + party.given,
 	})
 	if party.lost.is_empty() and not people.is_empty():
 		sim.last_safe_return = sim.day()

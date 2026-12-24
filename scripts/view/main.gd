@@ -374,6 +374,9 @@ func _stop_for_player() -> bool:
 		_map.eye.locked = true
 		var screen := get_viewport().get_visible_rect().size
 		var where := Vector2(sim.map.town) if sim.meetings[_meetings_seen]["went"] > 0 else Rect2(Trading.meeting_place(sim).rect()).get_center()
+		for party in sim.parties:
+			if party.met == sim.meetings[_meetings_seen]["who"]:  # Past the edge of the map.
+				where = Vector2(party.route.back())
 		_map.eye.visit(where, TOWN_ZOOM, screen.x * (_hud.welcome.FROM - 1.0) / 2.0)
 		_hud.welcome.open(sim, sim.meetings[_meetings_seen])
 		_meetings_seen += 1
@@ -430,7 +433,9 @@ func _start_trading() -> void:
 	put_tool_away()
 	_clock = 0.0
 	_map.eye.locked = true
-	_map.eye.look_at_place(sim.neighbors.pos if Trading.party_in_town(sim) == null else Vector2(sim.map.town))
+	var party := Trading.party_in_town(sim)
+	var where := sim.neighbors.pos if party == null else Vector2(sim.map.town)
+	_map.eye.look_at_place(Vector2(party.route.back()) if party != null and party.is_beyond() else where)
 	_hud.trade.open(sim)
 
 

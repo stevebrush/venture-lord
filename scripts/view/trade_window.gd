@@ -41,6 +41,7 @@ var _barrels := 0
 var _axes := 0
 var _gift := false
 
+var _portrait: PanelContainer  ## Of the Paspahegh's speaker, and nobody else.
 var _title: Label
 var _mood: Label
 var _offer: Label
@@ -64,7 +65,8 @@ func _init() -> void:
 	across.add_theme_constant_override("separation", 18)
 	panel.add_child(across)
 
-	var frame := PanelContainer.new()
+	_portrait = PanelContainer.new()
+	var frame := _portrait
 	frame.add_theme_stylebox_override("panel", Widgets.box(Widgets.INK_FADED, 2, 4))
 	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	across.add_child(frame)
@@ -232,14 +234,15 @@ func _add_gift(column: VBoxContainer) -> void:
 
 
 func _refresh() -> void:
-	var near := _sim.neighbors
+	var near := Trading.whose_town(_sim, _party)
 	var people := near.people()
 	var there := Trading.on_offer(_sim, _party)
 	var is_choosing := _party == null and not near.gifts.is_empty()
 	_gifts.visible = is_choosing
 	_bargain.visible = not is_choosing
 	_mood.text = "The %s are %s." % [people["name"], Widgets.feeling(near.regard)]
-	_title.text = "%s has come to trade" % people["speaker"]
+	_portrait.visible = people.has("speaker")
+	_title.text = "%s has come to trade" % people.get("speaker", "")
 	_offer.text = ""
 	if is_choosing:
 		_title.text = "%s has brought you a gift" % people["speaker"]
@@ -247,7 +250,7 @@ func _refresh() -> void:
 	elif near.regard < B.REGARD_REFUSES:
 		_offer.text = "They won't trade with you."
 	elif _party != null:
-		_title.text = "Your party is in the town"
+		_title.text = "Your party is with the %s" % people["name"]
 		if _party.given > 0:
 			_offer.text = "%s has heard how it goes with you. He gives them %s of corn and bread, and asks for nothing." % [people["leader"], Widgets.barrels(_party.given)]
 	elif near.given > 0:

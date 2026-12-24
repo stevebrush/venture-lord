@@ -14,7 +14,9 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const GOALS: Array[Expedition.Goal] = [Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.RIVER]
+const GOALS: Array[Expedition.Goal] = [
+	Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.RIVER, Expedition.Goal.MOUTH, Expedition.Goal.UP_RIVER,
+]
 const ALONG_SHORE := 6  ## Cells between the places it makes for on its way.
 const OFF_SHORE := 2  ## Cells it keeps out from the land.
 const MOORED_ASIDE: Array[int] = [3, 4, 5, -3, -4, -5, 2, -2, 0]  ## Along the shore from the landing place.

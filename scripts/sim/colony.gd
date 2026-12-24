@@ -63,7 +63,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 60
+const SAVE_VERSION := 61
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -99,6 +99,9 @@ var boat_from := B.BOAT_BUILT
 var map := WorldMap.new()
 var weather := Weather.new()
 var neighbors := Neighbors.new()
+## Those who live past the edge of the map, by the Expedition.Goal that is to go to them. They
+## never come to the colony.
+var others: Dictionary[int, Neighbors] = {}
 var ship := Ship.new()
 var settlers: Array[Settler] = []
 var buildings: Array[Building] = []
@@ -202,6 +205,10 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	is_tidal = place.is_tidal
 	neighbors.bargains_hard = place.bargains_hard
 	neighbors.relief_from = B.RELIEF_FROM if place.bargains_hard else -1
+	for goal in place.others:
+		others[goal] = Neighbors.new()
+		others[goal].who = place.others[goal]
+		others[goal].bargains_hard = place.bargains_hard
 
 	var landing := Construction.add_building(self, Defs.LANDING, map.landing)
 	landing.done = true
@@ -267,6 +274,8 @@ func tick() -> void:
 	if tick_count % B.TICKS_PER_DAY == 0:
 		map.breed_fish(B.WEIR_BREEDS if Gifts.knows(self, Gifts.Gift.WEIRS) else 100)
 		neighbors.new_day(day(), weather.raining)
+		for goal in others:
+			others[goal].new_day(day(), weather.raining)
 		Trading.new_day(self)
 		Water.tell_season(self)
 		Lading.new_day(self)
@@ -411,8 +420,8 @@ func building_at(cell: Vector2i) -> Building:
 	return null
 
 
-## Barrels of everything that can be eaten and hasn't gone bad, in store, with the cooks or being
-## carried. Nobody can eat what still waits at a fishing stage or a hunter's camp.
+## Barrels of everything that can be eaten and hasn't gone bad, wherever they are: in store, with
+## the cooks, being carried, or waiting at a fishing stage or a hunter's camp to be fetched.
 ## What an outpost's builders have with them counts too. What is in people's lofts doesn't, as
 ## that is their own.
 func total_food() -> int:
@@ -420,7 +429,7 @@ func total_food() -> int:
 	for good in B.FRESH:
 		total += total_carried(good)
 		for building in buildings:
-			if (building.keeps(good) or building.kind == Defs.OUTPOST) and building.job() not in [Defs.Job.FISH, Defs.Job.HUNT]:
+			if building.keeps(good) or building.kind == Defs.OUTPOST:
 				total += building.amount(good)
 	return total
 
@@ -610,6 +619,7 @@ func to_dict() -> Dictionary:
 		"staves": staves,
 		"clapboard": clapboard,
 		"neighbors": neighbors.to_dict(),
+		"others": others.keys().map(func(goal: int) -> Array: return [goal, others[goal].to_dict()]),
 		"ship": ship.to_dict(),
 		"next_settler_id": next_settler_id,
 		"loads_burned": loads_burned,
@@ -721,6 +731,10 @@ func from_dict(data: Dictionary) -> void:
 	staves = int(data["staves"])
 	clapboard = int(data["clapboard"])
 	neighbors.from_dict(data["neighbors"])
+	others.clear()
+	for each: Array in data["others"]:
+		others[int(each[0])] = Neighbors.new()
+		others[int(each[0])].from_dict(each[1])
 	ship.from_dict(data["ship"])
 	next_settler_id = int(data["next_settler_id"])
 	loads_burned = int(data["loads_burned"])
