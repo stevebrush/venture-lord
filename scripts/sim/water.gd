@@ -45,10 +45,36 @@ static func wells(sim: Colony) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool: return each.done and each.kind == Defs.WELL)
 
 
+static func _wells_with(sim: Colony, planned: Building) -> Array[Building]:
+	var all := wells(sim)
+	if planned != null and not all.has(planned):
+		all.append(planned)
+	return all
+
+
+## The cook fires, kitchens and houses that get their water from a well, or would if it were
+## there. Those who carry theirs aren't among them, as they do so from any well.
+static func served_by(sim: Colony, well: Building) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool:
+		if not each.done:
+			return false
+		if each.job() == Defs.Job.COOK:
+			return water_for(sim, each, well).get("well") == well
+		return each.kind == Defs.HOUSE and drunk_at(sim, each, well)["well"] == well
+	)
+
+
+## Whether the people who eat at a place bring their water with them, in bottles and casks,
+## from the best well there is, however far off.
+static func carries_water(place: Building) -> bool:
+	return place.kind in [Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.OUTPOST]
+
+
 ## Where a kitchen's water comes from now: the "well", or null for the shore or the river,
 ## with its "cell", how "far" that is, how good the "water" is, and whether it "is_river".
-## The worse the closest water is, the further cooks will go for better.
-static func water_for(sim: Colony, kitchen: Building) -> Dictionary:
+## The worse the closest water is, the further cooks will go for better. `planned` is a well
+## to count as if it were there.
+static func water_for(sim: Colony, kitchen: Building, planned: Building = null) -> Dictionary:
 	var best := {}
 	var best_score := INF
 	for is_river: bool in [false, true]:
@@ -62,7 +88,7 @@ static func water_for(sim: Colony, kitchen: Building) -> Dictionary:
 		if far + B.WATER_MINDED[water] < best_score:
 			best = {"well": null, "cell": bank, "water": water, "far": far, "is_river": is_river}
 			best_score = far + B.WATER_MINDED[water]
-	for well in wells(sim):
+	for well in _wells_with(sim, planned):
 		var far := WorldMap.distance(kitchen.cell, well.cell)
 		var score := far + B.WATER_MINDED[well_water(sim, well)]
 		if score <= best_score:
@@ -94,14 +120,15 @@ static func serves_from_the_shore(sim: Colony, place: Building) -> bool:
 
 
 ## Where that comes from: the "well" or null, whether it "is_river", and how good the "water"
-## is now. It is from a well or the river if either is close by, or the shore.
-static func drunk_at(sim: Colony, store: Building) -> Dictionary:
+## is now. It is from a well or the river if either is close by, or the shore. Some carry it
+## from a well further off. `planned` is as in water_for().
+static func drunk_at(sim: Colony, store: Building, planned: Building = null) -> Dictionary:
 	var best := {"well": null, "is_river": false, "water": shore_water(sim)}
 	var bank := _bank_by(sim, store, true)
 	if bank != Colony.NOWHERE and WorldMap.distance(store.cell, bank) <= B.WELL_REACH:
 		best = {"well": null, "is_river": true, "water": river_water(sim)}
-	for well in wells(sim):
-		if WorldMap.distance(store.cell, well.cell) <= B.WELL_REACH:
+	for well in _wells_with(sim, planned):
+		if carries_water(store) or WorldMap.distance(store.cell, well.cell) <= B.WELL_REACH:
 			var water := well_water(sim, well)
 			if water < best["water"] or (water == best["water"] and not best["is_river"] and (best["well"] == null or well.sweet)):
 				best = {"well": well, "is_river": false, "water": water}

@@ -1,6 +1,7 @@
 extends "res://tests/test_case.gd"
 ## What the governor's advisers say, and when.
 
+const Water := preload("res://scripts/sim/water.gd")
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -109,7 +110,13 @@ func test_advice_says_where() -> void:
 	stage.done = true
 	check_eq(Advice._far_from_a_well(sim), "", "with nobody at the stage")
 	sim.settlers[0].site = stage.id
-	check(Advice._far_from_a_well(sim).contains("the fishing stage"), "it names '%s'" % Advice._far_from_a_well(sim))
+	check_eq(Advice._far_from_a_well(sim), "", "with a crew there, who carry their water")
+	var fire := Construction.add_building(sim, Defs.COOK_FIRE, sim.map.landing + Vector2i(0, 30))
+	fire.done = true
+	sim.settlers[1].site = fire.id
+	well.sweet = true
+	var named := Advice._far_from_a_well(sim)
+	check_eq(named != "", Water.water_for(sim, fire)["well"] == null, "whether it names a fire that uses the shore, as '%s'" % named)
 
 
 func _all_said(sim: Colony) -> String:

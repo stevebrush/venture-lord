@@ -24,6 +24,7 @@ const Smoking := preload("res://scripts/sim/smoking.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -157,7 +158,7 @@ func _well_text() -> String:
 
 ## Where the water for a kitchen or a house comes from, and how good it is.
 func _source_text() -> String:
-	var source := Water.drunk_at(_sim, _building) if _building.kind == Defs.HOUSE else Water.water_for(_sim, _building)
+	var source := Water.drunk_at(_sim, _building) if _building.kind == Defs.HOUSE or Water.carries_water(_building) else Water.water_for(_sim, _building)
 	if source.is_empty():
 		return "None to be had"
 	var well: Building = source["well"]
@@ -165,7 +166,17 @@ func _source_text() -> String:
 		Widgets.sentence(Widgets.WATERS[source["water"]]),
 		("the river" if source["is_river"] else "the shore") if well == null else "the %s" % well.title().to_lower(),
 	]
-	return text
+	return text + (", carried here" if well != null and Water.carries_water(_building) else "")
+
+
+## Who sleeps here, for want of a bed near enough, or "" if nobody does.
+func _camped_text() -> String:
+	var count := _sim.workers_at(_building.id).filter(func(id: int) -> bool:
+		return Camp.sleeps_at(_sim, _sim.settler_by_id(id)) == _building.id
+	).size()
+	if count == 0:
+		return ""
+	return "%s in tents here, too far from a bed.\nSickness doesn't pass between them and the town" % Widgets.people(count)
 
 
 ## When a field can be planted.
@@ -425,6 +436,10 @@ func _finished_rows() -> Array[Dictionary]:
 					rows.append({"heading": "Seed corn", "text": "Plant from %s to %s" % [
 						Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY),
 					]})
+	if Water.carries_water(_building):
+		rows.append({"heading": "Water", "text": _source_text()})
+	if _camped_text() != "":
+		rows.append({"heading": "Sleep", "text": _camped_text()})
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
 	if _building.kind == Defs.CHAPEL:

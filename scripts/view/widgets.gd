@@ -261,7 +261,7 @@ static func purpose(kind: String) -> String:
 		Defs.FIELD:
 			return "Corn, planted by %s, hoed all summer and picked before the frost. Good soil matters." % Calendar.day_text(B.PLANT_BY)
 		Defs.WELL:
-			return "Better water for your cooks than the shore. Where you dig matters."
+			return "Better water than the shore, for cooks and houses near it. Crews at fishing stages, hunter's camps and outposts carry theirs from it, however far off. Where you dig matters."
 		Defs.BUNKHOUSE:
 			return "The cheapest roof there is, over %d men packed close. Sickness goes round in one, but the cold of winter kills those without." % def["homes"]
 		Defs.HOUSE:

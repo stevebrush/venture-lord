@@ -789,7 +789,8 @@ func _middle_of(rect: Rect2i) -> Vector2:
 
 
 ## A ring for how far a building reaches, while one is being placed or is chosen, and
-## for a watch house, which stores it would guard. Others of its kind have fainter ones.
+## for a watch house, which stores it would guard, and for a well, who gets water from it or
+## would. Others of its kind have fainter ones.
 func _show_reach(cell: Vector2i) -> void:
 	var kind := ""
 	var rect := Rect2i()
@@ -805,6 +806,7 @@ func _show_reach(cell: Vector2i) -> void:
 		rect = selected.rect()
 	var radius: float = REACHES.get(kind, 0.0)
 	_map.guarded.clear()
+	_map.watered.clear()
 	_map.show_wells([], 0.0)
 	if radius <= 0.0:
 		_map.reach.hide_ring()
@@ -820,6 +822,12 @@ func _show_reach(cell: Vector2i) -> void:
 	if (_tool == Hud.Tool.BUILD or _plan != null) and kind in [Defs.KITCHEN, Defs.HOUSE]:  # A kitchen has to be inside one of these, and a house had better be.
 		var wells := Water.wells(sim).map(func(each: Building) -> Vector2: return _middle_of(each.rect()))
 		_map.show_wells(Array(wells, TYPE_VECTOR2, "", null), B.KITCHEN_REACH if kind == Defs.KITCHEN else float(B.WELL_REACH))
+	if kind == Defs.WELL:
+		var well := _plan if _plan != null else selected
+		if _tool == Hud.Tool.BUILD:
+			well = _plan_at(cell)
+		if not well.dismantling:
+			_map.watered.assign(Water.served_by(sim, well).map(func(each: Building) -> int: return each.id))
 	if kind == Defs.WATCH_HOUSE:
 		for store in sim.buildings:
 			if store.is_food_store() and Vector2(store.rect().get_center()).distance_to(Vector2(rect.get_center())) <= radius:
@@ -865,7 +873,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		if _kind == Defs.WELL:
 			if _plan_at(cell).sweet:
 				return "A green hollow: sweet water all the year round"
-			return "Ordinary ground: sweet most of the year, and foul in July and August, but still better than the shore"
+			return "Ordinary ground: foul in July and August, but better than the shore"
 		if _kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
 			var plan := _plan_at(cell)
 			var source := Water.water_for(sim, plan)

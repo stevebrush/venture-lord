@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -33,6 +33,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _spring_sign()
 			Kind.GUARDED:
 				_made[kind] = _lantern_sign()
+			Kind.WATERED:
+				_made[kind] = _watered()
 			Kind.NEEDS_STORE:
 				_made[kind] = _needs_store()
 			Kind.NOT_NEEDED:
@@ -55,6 +57,19 @@ static func _spring_sign() -> Dictionary:
 	pen.ellipse(Vector2(0, 2.4), Vector2(5.2, 5.2), water)
 	pen.poly([Vector2(0, -8.5), Vector2(4.9, 0.8), Vector2(-4.9, 0.8)], water)
 	pen.ellipse(Vector2(-1.9, 3.2), Vector2(1.2, 1.9), water.lightened(0.45))
+	return pen.finish()
+
+
+## Hangs over a place that gets its water from the well that is chosen: a pale drop on blue,
+## so as not to be taken for a hollow.
+static func _watered() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.95, 0.88, 0.71))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.13, 0.36, 0.54))
+	var water := Color(0.86, 0.95, 1.0)
+	pen.ellipse(Vector2(0, 2.4), Vector2(5.2, 5.2), water)
+	pen.poly([Vector2(0, -8.5), Vector2(4.9, 0.8), Vector2(-4.9, 0.8)], water)
+	pen.ellipse(Vector2(-1.9, 3.2), Vector2(1.2, 1.9), Color(0.40, 0.66, 0.84))
 	return pen.finish()
 
 

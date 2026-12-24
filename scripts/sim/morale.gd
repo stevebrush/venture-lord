@@ -4,6 +4,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -49,9 +50,10 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	if settler.sick > 0:
 		add.call(B.Complaint.SICK, B.COMPLAINTS[B.Complaint.SICK])
 	var home := sim.building_by_id(settler.home)
-	if home != null and home.is_boggy_home():
+	var is_there := not Camp.sleeps_out(sim, settler)
+	if home != null and is_there and home.is_boggy_home():
 		add.call(B.Complaint.MARSH_AIR, B.COMPLAINTS[B.Complaint.MARSH_AIR])
-	if home != null and home.kind == Defs.BUNKHOUSE and Rats.bother(sim, home):
+	if home != null and is_there and home.kind == Defs.BUNKHOUSE and Rats.bother(sim, home):
 		add.call(B.Complaint.RATS, B.COMPLAINTS[B.Complaint.RATS])
 	if home != null and home.is_cold:
 		add.call(B.Complaint.NO_HEARTH, B.COMPLAINTS[B.Complaint.NO_HEARTH])

@@ -3,6 +3,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -36,7 +37,7 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 static func update_health(sim: Colony, settler: Settler) -> void:
 	_fade(settler, B.TAINT_LASTS)
 	var home := sim.building_by_id(settler.home)
-	if home != null and home.is_boggy_home():
+	if home != null and home.is_boggy_home() and not Camp.sleeps_out(sim, settler):
 		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)
 	var is_exposed := home == null or home.is_cold
 	if is_exposed and settler.site >= 0:
@@ -76,7 +77,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		if sim.rng.randi_range(1, 100000) <= catching:
 			fall_sick(sim, settler, Settler.Cause.CAUGHT)
 			if sick_beside == 1:  # Once for each time it starts to go round.
-				sim.tell({"kind": "going_round", "name": settler.name, "home": sim.building_by_id(settler.home).title()})
+				sim.tell({"kind": "going_round", "name": settler.name, "home": sim.building_by_id(Camp.sleeps_at(sim, settler)).title(), "is_out": Camp.sleeps_out(sim, settler)})
 			return
 	if settler.tainted <= B.SICKENS_AT:
 		return
@@ -144,13 +145,16 @@ static func in_spirits(settler: Settler) -> int:
 	return maxi(10, 100 + B.GLOOM_SICKENS * (100 - settler.morale) / 100 - B.SPIRITS_GUARD * settler.spirits)
 
 
-## How many of those someone sleeps beside are sick.
+## How many of those someone sleeps beside are sick. Those who sleep by their work have only
+## each other there, and nobody catches it among the tents in the middle of things.
 static func sick_at_home(sim: Colony, settler: Settler) -> int:
-	if settler.home == 0:
+	var place := Camp.sleeps_at(sim, settler)
+	if place == 0:
 		return 0
 	var count := 0
 	for other in sim.settlers:
-		count += int(other.home == settler.home and other.sick > 0 and other != settler)
+		if other.sick > 0 and other != settler and (other.home == place or other.site == place):
+			count += int(Camp.sleeps_at(sim, other) == place)
 	return count
 
 

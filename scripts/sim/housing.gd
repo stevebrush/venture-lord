@@ -57,6 +57,30 @@ static func house_people(sim: Colony) -> void:
 		var best := _best(better, func(id: int) -> Array: return [int(not is_house.call(id)), _far(sim, settler, id), id])
 		if best != 0:
 			_move_in(sim, settler, best, room)
+	_move_near_work(sim, houses, room)
+
+
+## Moves those whose bunkhouse is too far from their work to one that isn't, if there is
+## a bed there, or someone with no work near it to change places with. The sick stay put.
+static func _move_near_work(sim: Colony, houses: Array, room: Dictionary[int, int]) -> void:
+	var stays := func(each: Settler) -> bool: return each.sick > 0 or sim.settler_by_id(each.spouse) != null
+	for settler in sim.settlers:
+		if settler.home == 0 or houses.has(settler.home) or stays.call(settler) or not _is_too_far(sim, settler, settler.home):
+			continue
+		var near := room.keys().filter(func(id: int) -> bool:
+			return not houses.has(id) and not sim.building_by_id(id).boggy and not _is_too_far(sim, settler, id)
+		)
+		var best := _best(near, func(id: int) -> Array: return [int(room[id] <= 0), _far(sim, settler, id), id])
+		if best == 0:
+			continue
+		if room[best] <= 0:
+			var others := sim.settlers.filter(func(each: Settler) -> bool:
+				return each.home == best and not stays.call(each) and (work_of(sim, each) == null or _is_too_far(sim, each, best))
+			)
+			if others.is_empty():
+				continue
+			_move_in(sim, others.back(), settler.home, room)
+		_move_in(sim, settler, best, room)
 
 
 ## Puts those who work near a house into it, couples first, and then the other couples

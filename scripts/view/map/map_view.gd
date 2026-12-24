@@ -73,6 +73,7 @@ var show_fishing := false  ## Whether to point out the fishing spots, for placin
 var show_earth := false  ## The same of dark earth, for placing a field, and
 var show_springs := false  ## of green hollows, for placing a well.
 var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
+var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
 var show_grid := false
 
 var _sun := DirectionalLight3D.new()
@@ -322,7 +323,7 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over, 1.0, true)
 		elif Winter.needs_wood(sim, building):
 			signs.hang("wood %d" % building.id, Signs.Kind.NEEDS_WOOD, eye, over, 1.0, true)
-		elif Households.needs_a_well(sim, building):
+		elif Households.needs_a_well(sim, building) and not watered.has(building.id):
 			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over, 1.0, true)
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
@@ -336,6 +337,10 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		var store := sim.building_by_id(id)
 		if store != null:
 			signs.hang("guarded %d" % id, Signs.Kind.GUARDED, eye, buildings.middle_of(store.rect()) + Vector3.UP * 1.6)
+	for id in watered:
+		var place := sim.building_by_id(id)
+		if place != null:
+			signs.hang("watered %d" % id, Signs.Kind.WATERED, eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
 	if show_fishing:
 		for cell in sim.map.fish:
 			if Fishing.knows_fish(sim, cell):

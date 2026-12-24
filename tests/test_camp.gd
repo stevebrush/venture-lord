@@ -94,3 +94,62 @@ func test_everyone_idle_moves_the_food() -> void:
 	_run(sim, 2)
 	check(sim.buildings[0].fresh() < before / 4, "%d of %d barrels are still there" % [sim.buildings[0].fresh(), before])
 	check(sim.apply_command({"type": "move_goods", "id": -5}) != "", "somewhere that isn't there")
+
+
+## Two crews with beds in the same bunkhouse, one working beside it and one far off.
+func _two_crews(sim: Colony) -> Array[Building]:
+	var bunkhouse := _place(sim, sim.map.landing + sim.map.inland() * 10, Defs.BUNKHOUSE)
+	var near := _place(sim, bunkhouse.cell, Defs.COOK_FIRE)
+	var far := _place(sim, bunkhouse.cell + sim.map.leftward() * 24, Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	for i in 30:
+		sim.settlers[i].home = bunkhouse.id
+	for i in 4:
+		sim.settlers[i].site = near.id
+		sim.settlers[4 + i].site = far.id
+	return [bunkhouse, near, far]
+
+
+func test_far_crews_sleep_by_their_work() -> void:
+	var sim := _colony()
+	var places := _two_crews(sim)
+	var bunkhouse := places[0]
+	var far := places[2]
+	check(Kitchens.middle(far.rect()).distance_to(Kitchens.middle(bunkhouse.rect())) > B.EATS_WITHIN, "the far fire is too close for this test")
+	check_eq(Camp.sleeps_at(sim, sim.settlers[0]), bunkhouse.id, "where those who work beside it sleep")
+	check_eq(Camp.sleeps_at(sim, sim.settlers[4]), far.id, "where the far crew sleep")
+	var theirs := Camp.tents(sim).values().filter(func(ids: Array) -> bool: return ids.has(sim.settlers[4].id))
+	check(theirs.size() == 1 and theirs[0].size() == 4, "their tent holds %s" % [theirs])
+	# Sickness stays where it is.
+	sim.settlers[0].sick = 10
+	check_eq([Health.sick_at_home(sim, sim.settlers[1]), Health.sick_at_home(sim, sim.settlers[4])], [1, 0], "with someone sick in the bunkhouse")
+	sim.settlers[0].sick = 0
+	sim.settlers[5].sick = 10
+	check_eq([Health.sick_at_home(sim, sim.settlers[1]), Health.sick_at_home(sim, sim.settlers[4])], [0, 1], "with someone sick out at the far fire")
+	# Sent home, they bring it with them.
+	sim.settlers[5].site = 0
+	check_eq([Health.sick_at_home(sim, sim.settlers[1]), Health.sick_at_home(sim, sim.settlers[4])], [1, 0], "once they are sent home")
+	# The bad air of a bunkhouse on marsh doesn't follow anyone, either.
+	bunkhouse.boggy = true
+	for id: int in [1, 4]:
+		sim.settlers[id].taints.fill(0)
+		Health.update_health(sim, sim.settlers[id])
+	check(sim.settlers[1].taints[Settler.Cause.MARSH] > 0 and sim.settlers[4].taints[Settler.Cause.MARSH] == 0, "the marsh harms the wrong people")
+
+
+## A second bunkhouse by the far work is where that crew live, though it is full.
+func test_beds_go_to_those_who_work_near() -> void:
+	var sim := _colony()
+	var places := _two_crews(sim)
+	var second := _place(sim, places[2].cell, Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": second.id})
+	for i in 30:
+		sim.settlers[60 + i].home = second.id
+	Housing.house_people(sim)
+	var lives := {}
+	for settler in sim.settlers:
+		lives[settler.home] = lives.get(settler.home, 0) + 1
+	check_eq([lives[places[0].id], lives[second.id]], [30, 30], "people in each")
+	for i in 4:
+		check_eq(sim.settlers[4 + i].home, second.id, "where one of the far crew lives")
+		check_eq(sim.settlers[i].home, places[0].id, "where one of the near crew lives")

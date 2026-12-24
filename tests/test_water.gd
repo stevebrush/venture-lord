@@ -380,3 +380,35 @@ func test_water_moving_off_the_marsh() -> void:
 	sim.apply_command({"type": "dev_finish", "id": high.id})
 	_run(sim, 1)
 	check(sim.settlers.all(func(each: Settler) -> bool: return each.home == high.id), "some stayed on the marsh")
+
+
+## Crews out at the fishing, hunting or an outpost carry water from the best well there is.
+func test_water_is_carried_to_far_crews() -> void:
+	var sim := _colony()
+	_skip_to(sim, 7)
+	var far := sim.map.landing + sim.map.leftward() * 30
+	var stage := Construction.add_building(sim, Defs.FISHING_STAGE, far)
+	var house := Construction.add_building(sim, Defs.HOUSE, far + sim.map.inland() * 5)
+	stage.done = true
+	house.done = true
+	check_eq(Water.drunk_at(sim, stage)["well"], null, "where they drink with no well")
+	var well := _well(sim, _first_hollow(sim))
+	check(well.sweet, "the well isn't in a hollow")
+	check(WorldMap.distance(stage.cell, well.cell) > B.WELL_REACH, "the well is too close for this test")
+	check_eq(Water.drunk_at(sim, stage)["well"], well, "where the crew drink")
+	check_eq(Water.water_near(sim, stage), B.Water.SWEET, "how good that is")
+	check_eq(Water.drunk_at(sim, house)["well"], null, "where a house as far off drinks")
+
+
+## A well shows who gets water from it, and who would while it is being placed.
+func test_water_a_well_shows_who_it_serves() -> void:
+	var sim := _colony()
+	_skip_to(sim, 7)
+	var fire := _cooks(sim)
+	var spot := _ground(sim, Defs.WELL, false)
+	var planned := Construction.plan_building(sim, Defs.WELL, spot)
+	planned.sweet = true
+	check(Water.served_by(sim, planned).has(fire), "a well being placed wouldn't serve the cook fire")
+	check(Water.water_for(sim, fire)["well"] == null, "it is used before it is dug")
+	var well := _well(sim, spot)
+	check_eq(Water.served_by(sim, well), [fire] as Array[Building], "who it serves")

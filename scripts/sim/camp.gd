@@ -2,10 +2,15 @@ extends RefCounted
 ## The tents of everyone who has no roof, and where people go when they have nothing to
 ## do: into their tent, or their bunkhouse. Tents are pitched round the landing place or
 ## the storehouses, wherever their people gather, and take no room: anything can be built
-## there, and they are pitched somewhere else.
+## there, and they are pitched somewhere else. Those who work too far from their beds to
+## go home to them pitch theirs by their work.
 
+const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -15,12 +20,31 @@ const APART := 2  ## Cells from one tent to the next.
 const FARTHEST := 600  ## Cells looked at before giving up on finding room.
 
 
+## Where someone sleeps, by its id: at their bunkhouse or house, or by their work if that is
+## further off than they would come to eat. It is 0 for a tent in the middle of things.
+static func sleeps_at(sim: Colony, settler: Settler) -> int:
+	var work := Housing.work_of(sim, settler)
+	if work == null or work.job() == Defs.Job.MOVE or work.kind == Defs.LANDING:  # Only for a while.
+		return settler.home
+	var usual := sim.building_by_id(settler.home if settler.home != 0 else settler.gathers_at)
+	var from := Vector2(Tasks.gathering_cell(sim)) if usual == null else Kitchens.middle(usual.rect())
+	return work.id if Kitchens.middle(work.rect()).distance_to(from) > B.EATS_WITHIN else settler.home
+
+
+## Whether someone keeps a bed, or a place among the tents, and sleeps by their work instead.
+static func sleeps_out(sim: Colony, settler: Settler) -> bool:
+	return sleeps_at(sim, settler) != settler.home
+
+
 ## Who sleeps in each tent, by its cell.
 static func tents(sim: Colony) -> Dictionary[Vector2i, Array]:
 	var groups: Dictionary[int, Array] = {}  # By where they gather.
 	for settler in sim.settlers:
-		if settler.home == 0:
-			var place := settler.gathers_at if sim.building_by_id(settler.gathers_at) != null else 0
+		var sleeps := sleeps_at(sim, settler)
+		if settler.home == 0 or sleeps != settler.home:
+			var place := sleeps if sleeps != 0 else settler.gathers_at
+			if sim.building_by_id(place) == null:
+				place = 0
 			if not groups.has(place):
 				groups[place] = []
 			groups[place].append(settler.id)
