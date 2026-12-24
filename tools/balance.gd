@@ -163,7 +163,7 @@ func _note_month(sim: Colony, seed_value: int) -> void:
 		"fish": sim.barrels_caught, "corn": sim.corn_grown, "deer": sim.deer_taken, "fowl": sim.fowl_taken,
 		"cooked": sim.barrels_cooked, "cold": sim.barrels_eaten_cold, "lost": sim.barrels_spoiled, "smoked": sim.barrels_smoked, "gnawed": sim.barrels_gnawed,
 		"ship": sim.ship.landings.reduce(func(total: int, each: Dictionary) -> int: return total + int(each["food"]), 0), "bought": sim.food_bought, "stolen": sim.thefts, "fell": _fell,
-		"lumber": Construction.lumber_to_spare(sim), "roof": Housing.housed(sim),
+		"boards": sim.clapboard, "lumber": Construction.lumber_to_spare(sim), "roof": Housing.housed(sim),
 		"cold_homes": sim.buildings.filter(func(each: Building) -> bool: return each.is_cold).size(), "to_burn": Winter.until_spring(sim),
 	}))
 	_idle = 0
@@ -242,6 +242,12 @@ func _govern(sim: Colony) -> void:
 	if _options.get("smoke", "") == "yes" and Construction.waits_for(sim, Defs.SMOKEHOUSE) == Defs.Unlock.NONE:
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE):
 			_build(sim, Defs.SMOKEHOUSE)
+	if _options.has("clapboard"):  # From that day on, by whoever is idle, for as long as London would have it.
+		var yards := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.CLAPBOARD_YARD)
+		if yards.is_empty() and sim.day() >= int(_options["clapboard"]) and sim.idle_count() >= 6:
+			_build(sim, Defs.CLAPBOARD_YARD)
+		elif not yards.is_empty() and _has_boards(sim) and not sim.workers_at(yards[0].id).is_empty():
+			sim.apply_command({"type": "free_people", "people": sim.workers_at(yards[0].id)})
 	if _options.get("cooper", "") == "yes" and Construction.waits_for(sim, Defs.COOPERAGE) == Defs.Unlock.NONE:
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.COOPERAGE):
 			_build(sim, Defs.COOPERAGE)
@@ -286,11 +292,17 @@ func _govern(sim: Colony) -> void:
 	_staff_everything(sim)
 
 
+func _has_boards(sim: Colony) -> bool:
+	return sim.clapboard >= (B.BONUS_CLAPBOARD if sim.ship.landings.is_empty() else B.ORDER_CLAPBOARD)
+
+
 func _staff_everything(sim: Colony) -> void:
 	# The graveyard first: the dead do harm.
 	var order := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD)
 	order.append_array(sim.buildings.filter(func(each: Building) -> bool: return each.kind != Defs.GRAVEYARD))
 	for building: Building in order:
+		if building.kind == Defs.CLAPBOARD_YARD and building.done and _has_boards(sim):
+			continue
 		if Crews.needs_people(sim, building):
 			var crew := Crews.suggest_workers(sim, building)
 			if building.done and building.crew_varies():

@@ -11,6 +11,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -62,7 +63,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 58
+const SAVE_VERSION := 59
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -104,6 +105,7 @@ var buildings: Array[Building] = []
 ## Goods lying on the ground. The key is (x, y, good).
 var piles: Dictionary[Vector3i, int] = {}
 var copper := B.START_COPPER
+var clapboard := 0  ## Loads split, and not yet sent home or put on walls. See clapboard.gd.
 var staves := 0  ## Bundles of them made, and waiting for a ship.
 var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
@@ -452,6 +454,9 @@ func is_lost() -> bool:
 ##   {"type": "explore", "goal": Expedition.Goal}  sends a party on the one trip there is
 ##       that way now, for the price of it. See Exploring.offer()
 ##   {"type": "load_lumber", "count": int}  on a ship that waits to be filled
+##   {"type": "load_boards", "count": int}  the same, of clapboard
+##   {"type": "board_walls", "id": int, "on": bool}  puts clapboard on the walls of a
+##       bunkhouse, or stops, which gives it all back
 ##   {"type": "fight_fire", "saved": Array[int]}  which buildings to keep a fire from
 ##   {"type": "eat_seed"}  once there is nothing else
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
@@ -493,6 +498,10 @@ func apply_command(command: Dictionary) -> String:
 			return Research.study(self, command["kind"])
 		"explore":
 			return Exploring.explore(self, command["goal"])
+		"board_walls":
+			return Clapboard.board_walls(self, command["id"], command["on"])
+		"load_boards":
+			return Clapboard.load_boards(self, command["count"])
 		"load_lumber":
 			return Lading.load_lumber(self, command["count"])
 		"fight_fire":
@@ -593,6 +602,7 @@ func to_dict() -> Dictionary:
 		"unlock_all": unlock_all,
 		"copper": copper,
 		"staves": staves,
+		"clapboard": clapboard,
 		"neighbors": neighbors.to_dict(),
 		"ship": ship.to_dict(),
 		"next_settler_id": next_settler_id,
@@ -702,6 +712,7 @@ func from_dict(data: Dictionary) -> void:
 	ending = int(data["ending"]) as Standing.Ending
 	copper = int(data["copper"])
 	staves = int(data["staves"])
+	clapboard = int(data["clapboard"])
 	neighbors.from_dict(data["neighbors"])
 	ship.from_dict(data["ship"])
 	next_settler_id = int(data["next_settler_id"])

@@ -23,10 +23,11 @@ var sails_by := 0
 ## Loads sent home and not judged yet, and the barrels her sailors have eaten. See lading.gd.
 var ore := 0
 var lumber := 0
+var boards := 0  ## Of clapboard.
 var eaten := 0
 var food_sent := 100  ## Percent of the usual food that they bring here.
 ## What each one found and brought, the first one first: "day", "met" and "missed"
-## (Orders.Order), "food", "axes", "copper" and "people".
+## (Orders.Order), "food", "axes", "copper" and "people". "bonus" is the clapboard it took that nobody had ordered.
 var landings: Array[Dictionary] = []
 
 
@@ -97,7 +98,7 @@ func how_near() -> float:
 func to_dict() -> Dictionary:
 	return {
 		"at": at, "due": due, "lean": lean, "ticks_left": ticks_left, "food_sent": food_sent,
-		"is_real": is_real, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "eaten": eaten,
+		"is_real": is_real, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "boards": boards, "eaten": eaten,
 		"landings": landings.duplicate(true),
 	}
 
@@ -111,6 +112,7 @@ func from_dict(data: Dictionary) -> void:
 	sails_by = int(data["sails_by"])
 	ore = int(data["ore"])
 	lumber = int(data["lumber"])
+	boards = int(data["boards"])
 	eaten = int(data["eaten"])
 	lean = int(data["lean"])
 	ticks_left = int(data["ticks_left"])

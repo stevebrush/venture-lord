@@ -46,6 +46,7 @@ var _noise: Texture2D
 var _piles: Dictionary[Vector3i, MeshInstance3D] = {}
 var _corn: Dictionary[String, ArrayMesh] = {}
 var _bodies: Dictionary[String, ArrayMesh] = {}
+var _boards := 0  ## Loads of clapboard, the same.
 var _staves := 0  ## Made, and waiting for a ship.
 var _dead: Dictionary[int, MeshInstance3D] = {}  ## The bodies lying unburied, by their ids.
 var _shroud: ArrayMesh
@@ -216,7 +217,7 @@ func _lift(rect: Rect2i) -> Callable:
 
 ## A model of a kind of building, finished.
 func finished(kind: String) -> ArrayMesh:
-	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4, Defs.DIGGINGS: 3}.get(kind, 0))
+	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4, Defs.DIGGINGS: 3, Defs.CLAPBOARD_YARD: 5}.get(kind, 0))
 
 
 ## The way a building faces, in radians, which the player chose. A fishing stage reaches out to its spot.
@@ -275,6 +276,7 @@ func _raise(building: Building) -> Drawn:
 
 func _show(sim: Colony, building: Building, made: Drawn) -> void:
 	_staves = sim.staves
+	_boards = sim.clapboard
 	var stage := BuildingModels.STAGES if building.done else int(building.progress() * BuildingModels.STAGES)
 	if building.is_field():
 		stage = 16 if building.done else int(building.progress() * 16)
@@ -342,6 +344,10 @@ func _goods(sim: Colony, building: Building) -> int:
 			return clampi(building.food(), 0, 6) if building.done else 0
 		Defs.DIGGINGS:  # Heaps of ore.
 			return clampi(sim.ship.ore / 4, 0, 4) if building.done else 0
+		Defs.CLAPBOARD_YARD:  # Stacks of boards, the first as soon as there are any.
+			return clampi(ceili(_boards / 5.0), 0, 8) if building.done else 0
+		Defs.BUNKHOUSE:  # Whether its walls are boarded.
+			return int(building.boarded)
 		Defs.COOPERAGE:  # Stacks of staves.
 			return clampi(ceili(_staves / 7.0), 0, 6) if building.done else 0
 	return 0

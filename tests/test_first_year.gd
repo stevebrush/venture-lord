@@ -20,7 +20,7 @@ const Voyages := preload("res://scripts/sim/voyages.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 
 const AT_ONCE: Array[String] = [
-	Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP,
+	Defs.LUMBER_CAMP, Defs.CLAPBOARD_YARD, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP,
 ]
 
 

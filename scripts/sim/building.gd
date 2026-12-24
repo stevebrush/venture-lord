@@ -40,6 +40,8 @@ var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
 var graves := 0  ## Dug in a graveyard.
 var embers := 0  ## Left of the load that is burning at a home, in hundredths.
+var boarding := false  ## Its walls are being covered with clapboard, with `making` for how far.
+var boarded := false  ## They have been, and it burns less. See clapboard.gd.
 var is_cold := false  ## A home that had no wood to burn today.
 var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
 
@@ -57,6 +59,8 @@ func title() -> String:
 func job() -> Defs.Job:
 	if emptying or dismantling:
 		return Defs.Job.MOVE
+	if boarding:
+		return Defs.Job.BOARD
 	return def()["job"] if done else Defs.Job.NONE
 
 
@@ -103,7 +107,7 @@ func work_kind() -> Defs.Work:
 		return Defs.Work.FELLING
 	if is_field():
 		return Defs.Work.FARMING
-	if not done:
+	if not done or boarding:
 		return Defs.Work.BUILDING
 	match job():
 		Defs.Job.COOK, Defs.Job.SMOKE:
@@ -182,6 +186,8 @@ func workers_fewest() -> int:
 ## Emptying a storehouse takes the same people as emptying the landing place, and so does
 ## moving what is at an outpost, or taking anything down.
 func _crew() -> Dictionary:
+	if boarding:
+		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
 	if done and def().has("staff"):
 		return {"workers": def()["staff"], "workers_fewest": 1}
 	return Defs.DEFS[Defs.LANDING] if emptying or dismantling or (done and kind == Defs.OUTPOST) else def()
@@ -271,6 +277,8 @@ func to_dict() -> Dictionary:
 		"closed": closed,
 		"embers": embers,
 		"is_cold": is_cold,
+		"boarding": boarding,
+		"boarded": boarded,
 		"emptying": emptying,
 		"dismantling": dismantling,
 		"sweet": sweet,
@@ -309,6 +317,8 @@ func from_dict(data: Dictionary) -> void:
 	closed = data["closed"]
 	embers = int(data["embers"])
 	is_cold = data["is_cold"]
+	boarding = data["boarding"]
+	boarded = data["boarded"]
 	emptying = data["emptying"]
 	dismantling = data["dismantling"]
 	sweet = data["sweet"]

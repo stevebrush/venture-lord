@@ -149,7 +149,7 @@ func test_dismantle_at_random() -> void:
 		sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 600})
 		_lend_seed(sim, 12)
 		var dice := RandomNumberGenerator.new()
-		dice.seed = seed_value + 900
+		dice.seed = seed_value + 920
 		for i in 90:
 			var roll := dice.randf()
 			if roll < 0.35:

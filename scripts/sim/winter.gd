@@ -103,8 +103,11 @@ static func _new_day(sim: Colony) -> void:
 
 
 ## What a home burns in a day, in hundredths of a load, if anyone lives there.
+## Clapboard on its walls keeps the warmth in.
 static func burns(home: Building, day: int, is_hard := false) -> int:
 	var burned: int = B.HEARTH[_month(day) - 1] * int(home.def().get("hearth", 0)) / 100
+	if home.boarded:
+		burned = burned * B.BOARDED_BURNS / 100
 	return burned * B.FROST_BURNS / 100 if is_hard else burned
 
 

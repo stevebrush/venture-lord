@@ -2,7 +2,7 @@ extends RefCounted
 ## A ship that won't sail home empty. Newport lay fourteen weeks at Jamestown in the winter of
 ## 1608, waiting for what his men took for gold, while they ate the colony's food.
 ##
-## She goes when her hold is full, of ore from the diggings or of lumber, or else when it is
+## She goes when her hold is full, of ore from the diggings, lumber or clapboard, or else when it is
 ## too late in the year to wait. Until then her sailors eat from the stores every day.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -22,7 +22,7 @@ static func is_loading(sim: Colony) -> bool:
 
 ## Loads in her hold.
 static func aboard(sim: Colony) -> int:
-	return sim.ship.ore + sim.ship.lumber
+	return sim.ship.ore + sim.ship.lumber + sim.ship.boards
 
 
 static func room(sim: Colony) -> int:
@@ -48,17 +48,17 @@ static func load_lumber(sim: Colony, count: int) -> String:
 		return "The lumber has to be brought in first."
 	sim.ship.lumber += count - left
 	sim.revision += 1
-	_look_if_full(sim)
+	look_if_full(sim)
 	return ""
 
 
 ## Ore from the diggings goes straight aboard.
 static func load_ore(sim: Colony) -> void:
 	sim.ship.ore += 1
-	_look_if_full(sim)
+	look_if_full(sim)
 
 
-static func _look_if_full(sim: Colony) -> void:
+static func look_if_full(sim: Colony) -> void:
 	if aboard(sim) >= sim.ship.hold:
 		sim.tell({"kind": "ship_full"})
 		Mining.close(sim)

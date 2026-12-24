@@ -613,6 +613,22 @@ const SPOIL_BAD := 400
 ## goes this many percent faster.
 const SPOIL_SPREADS := 1500
 
+## Clapboard: how long one person takes to split a load of lumber into it, the wood kept at a
+## yard, and what it takes to cover a bunkhouse, which then burns this percentage of the wood.
+const SPLIT_TICKS := 10 * TICKS_PER_DAY
+const SPLIT_STINT := 40
+const YARD_WOOD := 6
+const WALL_BOARDS := 20
+const WALL_TICKS := 60 * TICKS_PER_DAY
+const WALL_HANDS := 8
+const BOARDED_BURNS := 67
+## Loads of it that would please London with the first ship, what that is worth, and what is
+## ordered after that.
+const BONUS_CLAPBOARD := 20
+const FOR_BONUS := 5
+const ORDER_CLAPBOARD := 40
+const BOARDS_ARE_WORTH := 2  ## Times as much as the lumber they were.
+
 ## A cooperage: how long one person takes over a bundle of staves, how far off the stores can
 ## be whose casks it sees to, and what is still lost there to rot and to rats, in percent.
 const STAVE_TICKS := TICKS_PER_DAY
@@ -736,6 +752,7 @@ const FIRST_SEEN_FROM := 14  ## Steps from the colony when somebody raises the a
 const RELIEF_FROM := 123  ## 1 September.
 const RELIEF_UNTIL := 200
 const RELIEF := 30  ## Barrels.
+const RELIEF_NEEDED := Vector2(30.0, 60.0)  ## Days of food with which they give all of it, and none.
 ## Percent they ask of a colony with food for less than so many days, or with so many hungry
 ## in a hundred.
 const PRESSES_LOW := 140

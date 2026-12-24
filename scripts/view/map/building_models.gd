@@ -83,7 +83,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			if stage == STAGES:
 				_bells(maker, Vector3(-(size.x / 2.0 - INSET) + 0.12, 1.62, 0.0))
 		Defs.BUNKHOUSE:
-			_house(maker, thatch, size, 0.62, 1.34, DAUB, stage, false)
+			_house(maker, thatch, size, 0.62, 1.34, DAUB if goods == 0 else BOARDS, stage, false, 1.0, goods > 0)
 			if stage >= 4:
 				for side: float in [-1.0, 1.0]:
 					for at in BUNK_WINDOWS:
@@ -122,6 +122,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_graveyard(maker, earth, size, stage, goods)
 			if not earth.points.is_empty():
 				earth.finish(mesh, _leaf)
+		Defs.CLAPBOARD_YARD:
+			_clapboard_yard(maker, size, stage, goods)
 		Defs.DIGGINGS:
 			var earth := Maker.new()
 			_diggings(maker, earth, size, stage, goods)
@@ -759,9 +761,10 @@ func _bells(maker: Maker, at: Vector3) -> void:
 		maker.box(at + Vector3(0, 0.52, side * 0.13), Vector3(0.16, 0.025, 0.3), BOARDS * 0.85, Basis(Vector3.RIGHT, side * 0.5))
 
 
+## `boards` makes it a barn of a place with a big door, and `clad` puts boards on the walls.
 ## `front` is 1 for the big door at the east end, or -1 for the west, as a church has it.
 func _house(
-	maker: Maker, thatch: Maker, size: Vector2, eave: float, ridge: float, wall: Color, stage: int, boards: bool, front := 1.0
+	maker: Maker, thatch: Maker, size: Vector2, eave: float, ridge: float, wall: Color, stage: int, boards: bool, front := 1.0, clad := boards
 ) -> void:
 	var half := size / 2.0 - Vector2(INSET, INSET)
 	if stage == 0:
@@ -788,7 +791,7 @@ func _house(
 	maker.box(Vector3(0, ridge, 0), Vector3(half.x * 2.0, 0.07, 0.07), TIMBER)
 	if stage < 4:
 		return
-	_walls(maker, half, eave, ridge, wall, boards, front)
+	_walls(maker, half, eave, ridge, wall, boards, front, clad)
 	if stage < STAGES:
 		return
 	_roof(thatch, half, eave, ridge)
@@ -797,29 +800,29 @@ func _house(
 		maker.box(Vector3(-half.x * 0.45, ridge + 0.27, 0.0), Vector3(0.14, 0.02, 0.14), BAND)
 
 
-func _walls(maker: Maker, half: Vector2, eave: float, ridge: float, wall: Color, boards: bool, front := 1.0) -> void:
+func _walls(maker: Maker, half: Vector2, eave: float, ridge: float, wall: Color, boards: bool, front := 1.0, clad := boards) -> void:
 	const BOARD := 0.092
-	var rows := ceili(ridge / BOARD) if boards else 1
+	var rows := ceili(ridge / BOARD) if clad else 1
 	for row in rows:
-		var low := row * BOARD if boards else 0.0
-		var high := low + BOARD if boards else eave
+		var low := row * BOARD if clad else 0.0
+		var high := low + BOARD if clad else eave
 		for side: float in [-1.0, 1.0]:
-			var shade := 0.82 + hash(Vector2(row, side)) % 100 * 0.0038 if boards else 1.0
+			var shade := 0.82 + hash(Vector2(row, side)) % 100 * 0.0038 if clad else 1.0
 			if low < eave:
 				var out := Vector3(0, 0, side)
-				var lip := 0.022 if boards else 0.0
+				var lip := 0.022 if clad else 0.0
 				var top := minf(high, eave)
 				maker.quad([
 					Vector3(-half.x, low, side * (half.y + lip)), Vector3(half.x, low, side * (half.y + lip)),
 					Vector3(half.x, top, side * half.y), Vector3(-half.x, top, side * half.y),
 				], out, wall * shade, [Vector2(-half.x, low), Vector2(half.x, low), Vector2(half.x, top), Vector2(-half.x, top)])
-				if boards:
+				if clad:
 					maker.quad([
 						Vector3(-half.x, low, side * (half.y + lip)), Vector3(half.x, low, side * (half.y + lip)),
 						Vector3(half.x, low, side * half.y), Vector3(-half.x, low, side * half.y),
 					], Vector3.DOWN, wall * 0.35)
-			_gable_board(maker, half, eave, ridge, low, high, side, wall * shade * 1.08, boards)
-	if not boards:  # The triangle over the wall, and braces across the daub.
+			_gable_board(maker, half, eave, ridge, low, high, side, wall * shade * 1.08, clad)
+	if not clad:  # The triangle over the wall, and braces across the daub.
 		for side: float in [-1.0, 1.0]:
 			_gable_board(maker, half, eave, ridge, eave, ridge, side, wall, false)
 			for end: float in [-1.0, 1.0] if eave < 0.9 else []:  # Upstairs has windows there.
@@ -1035,6 +1038,36 @@ func _diggings(maker: Maker, earth: Maker, size: Vector2, stage: int, heaps: int
 		maker.box(Vector3(-0.60, 0.30, 0.55), Vector3(0.34, 0.03, 0.26), CUT_WOOD * 0.8, Basis(Vector3.BACK, 0.45))
 		for side: float in [-1.0, 1.0]:
 			maker.box(Vector3(-0.50, 0.16, 0.55 + side * 0.11), Vector3(0.03, 0.34, 0.03), TIMBER)
+
+
+## An open patch with blocks to split on, bolts of oak set out by them, and boards stacked
+## crosswise to dry.
+func _clapboard_yard(maker: Maker, size: Vector2, stage: int, stacks: int) -> void:
+	if stage < STAGES:
+		_stakes(maker, size)
+	for i in mini(stage, 3):  # The blocks, each with a bolt on it that has a wedge in it.
+		var at := Vector3(-0.95 + i * 0.80, 0.0, 0.52 - i % 2 * 0.22)
+		maker.tube([[0.0, 0.17, 0.17], [0.20, 0.155, 0.155]], 10, TIMBER, Basis(), at)
+		maker.tube([[0.20, 0.09, 0.09], [0.46, 0.085, 0.085]], 8, CUT_WOOD * 0.85, Basis(Vector3.UP, i * 0.7), at)
+		maker.box(at + Vector3(0.01, 0.47, 0.0), Vector3(0.03, 0.09, 0.07), BAND, Basis(Vector3.UP, i * 0.7))
+		for j in 5:  # What has come off it.
+			var angle := i * 1.9 + j * 1.27
+			maker.box(at + Vector3(cos(angle) * 0.27, 0.012, sin(angle) * 0.24), Vector3(0.13, 0.014, 0.035), CUT_WOOD * (0.8 + j % 3 * 0.12), Basis(Vector3.UP, angle * 2.3))
+	if stage < STAGES:
+		return
+	for i in 7:  # Bolts waiting to be split.
+		trunk(maker, Vector3(1.05, 0.07 + i / 4 * 0.12, 0.62 - (i % 4 + i / 4 * 0.5) * 0.15), 0.42, 0.065)
+	for stack in stacks:
+		var at := Vector3(-1.10 + stack % 4 * 0.66, 0.0, -0.36 if stack < 4 else -0.76)
+		for course in 6:
+			var is_long := course % 2 == 0
+			for j in 4:
+				var off := (j - 1.5) * (0.085 if is_long else 0.15)
+				maker.box(
+					at + (Vector3(0, 0.03 + course * 0.045, off) if is_long else Vector3(off, 0.03 + course * 0.045, 0)),
+					Vector3(0.56, 0.022, 0.072) if is_long else Vector3(0.072, 0.022, 0.34),
+					CUT_WOOD * (0.84 + (j * 3 + course + stack) % 4 * 0.07)
+				)
 
 
 ## What a fire leaves: burned ground, stumps of posts, and a beam or two.

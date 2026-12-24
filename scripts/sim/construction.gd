@@ -8,6 +8,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -275,6 +276,9 @@ static func build(sim: Colony, settler: Settler) -> void:
 	var site := sim.building_by_id(settler.to_id)
 	if site.dismantling:
 		Dismantling.tear_down(sim, settler, site)
+		return
+	if site.boarding:
+		Clapboard.nail_up(sim, settler, site)
 		return
 	if site.work >= site.work_allowed():
 		settler.clear_task()

@@ -35,6 +35,7 @@ var _corn: Label
 var _seed: Label
 var _copper: Label
 var _staves: Label
+var _boards: Label
 var _meals: Label
 var _needs: Button
 var _finish_one: Button
@@ -102,6 +103,9 @@ func _init() -> void:
 	)
 	_staves = _stock_row(column, "Staves", 10, func(count: int) -> void:
 		ordered.emit({"type": "dev_staves", "count": count})
+	)
+	_boards = _stock_row(column, "Clapboard", 10, func(count: int) -> void:
+		ordered.emit({"type": "dev_boards", "count": count})
 	)
 	var near := _row(column, "Neighbors")
 	_add_button(near, "Visit now", func() -> void: ordered.emit({"type": "dev_visit"}))
@@ -196,6 +200,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_seed.text = str(sim.total_stored(B.Good.SEED))
 	_copper.text = str(sim.copper)
 	_staves.text = str(sim.staves)
+	_boards.text = str(sim.clapboard)
 	_meals.text = str(Food.meals_ready(sim))
 	_needs.set_pressed_no_signal(sim.needs_off)
 	_finish_one.disabled = not can_finish

@@ -78,8 +78,15 @@ func test_jamestown_corn_unasked() -> void:
 	check(Trading.has_relief(sim), "they have none to give")
 	check_eq(sim.neighbors.visit, Neighbors.Visit.AWAY, "they come with it themselves")
 	var party := Expedition.new()
+	var beach := sim.buildings[0]
+	beach.stock.clear()
+	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 200})
 	Trading.give_relief(sim, party)
-	check_eq(party.given, B.RELIEF, "barrels given")
+	check_eq(party.given, 0, "barrels given to those with plenty")
+	check(Trading.has_relief(sim), "none is left for them when they need it")
+	beach.stock.clear()
+	Trading.give_relief(sim, party)
+	check_eq(party.given, B.RELIEF, "barrels given to the hungry")
 	check(not Trading.has_relief(sim), "there is more for the next who come")
 	check(_reload(sim).to_json() == sim.to_json(), "differs on loading")
 

@@ -200,13 +200,16 @@ static func new_day(sim: Colony) -> void:
 
 ## Corn and bread they give to a party that comes to their town in the first autumn, once. "It
 ## pleased God, after a while, to send those people to relieve us with victuals," wrote George
-## Percy of September 1607.
+## Percy of September 1607. They can see how people are fed: all of it goes to those with nothing
+## in store, less to those with more, and none to a colony that is well provided for.
 static func give_relief(sim: Colony, party: Expedition) -> void:
 	var near := sim.neighbors
 	if not has_relief(sim):
 		return
-	near.relief_from = -1
-	party.given = B.RELIEF * (60 + near.regard * 4 / 5) / 100
+	var need := clampi(roundi((B.RELIEF_NEEDED.y - Food.days_of_food(sim)) * 100.0 / (B.RELIEF_NEEDED.y - B.RELIEF_NEEDED.x)), 0, 100)
+	party.given = B.RELIEF * (60 + near.regard * 4 / 5) / 100 * need / 100
+	if party.given > 0:
+		near.relief_from = -1
 
 
 static func has_relief(sim: Colony) -> bool:

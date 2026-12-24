@@ -4,6 +4,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Households := preload("res://scripts/sim/households.gd")
@@ -72,15 +73,19 @@ static func _unload(sim: Colony) -> void:
 	var cargo: Dictionary = B.FIRST_CARGO
 	var pleased := 0
 	if not sim.ship.landings.is_empty():
-		pleased = int(sim.ship.with_letters().back()["met"].size()) + Standing.cargo_change(sim)
+		var last: Dictionary = sim.ship.with_letters().back()
+		pleased = int(last["met"].size()) + int(int(last.get("bonus", 0)) > 0) + Standing.cargo_change(sim)
 		cargo = cargo_for(pleased)
 	var food: int = cargo["food"] * sim.ship.food_sent / 100
 	var voyage := sim.ship.voyage()
 	if not voyage.is_empty():
 		cargo = Voyages.cargo(voyage, Voyages.ALL_MET if sim.ship.landings.is_empty() or is_silent else pleased)
 		food = cargo["food"]
+	var given := 0
 	if not is_silent:
+		var sent := Clapboard.sent(sim)
 		Standing.judge(sim)
+		given = Clapboard.take_aboard(sim, met.has(Orders.Order.CLAPBOARD), sent)
 	if met.has(Orders.Order.STAVES):  # They go aboard.
 		sim.staves -= B.ORDER_STAVES
 	sim.buildings[0].add(B.Good.FOOD, food)
@@ -102,9 +107,10 @@ static func _unload(sim: Colony) -> void:
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": cargo["axes"],
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
-		"copper": cargo["copper"], "people": cargo["people"], "wives": wives,
+		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "bonus": given,
 	})
 	sim.ship.hold = voyage.get("hold", 0)
 	sim.ship.sails_by = voyage.get("sails_by", 0)
+	sim.ship.boards += given if sim.ship.hold > 0 else 0
 	sim.ship.eaten = 0
 	sim.revision += 1

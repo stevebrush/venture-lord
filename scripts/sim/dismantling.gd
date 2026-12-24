@@ -5,6 +5,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -85,6 +86,7 @@ static func abandon(sim: Colony, id: int) -> String:
 
 
 static func _begin(sim: Colony, building: Building) -> void:
+	Clapboard.give_up(sim, building)
 	building.done = false
 	building.dismantling = true
 	building.emptying = false

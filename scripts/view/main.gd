@@ -175,6 +175,7 @@ func _ready() -> void:
 	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
 	_hud.idle_ruled.connect(func(on: bool) -> void: command({"type": "no_work_no_food", "on": on}))
 	_hud.lumber_loaded.connect(func(count: int) -> void: command({"type": "load_lumber", "count": count}))
+	_hud.boards_loaded.connect(func(count: int) -> void: command({"type": "load_boards", "count": count}))
 	_hud.fire.fought.connect(func(rescued: Array) -> void:
 		if command({"type": "fight_fire", "saved": rescued}):
 			_hud.fire.hide()

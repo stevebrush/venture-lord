@@ -6,6 +6,7 @@ signal rations_cut(on: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
 signal lumber_loaded(count: int)  ## On the ship that waits.
+signal boards_loaded(count: int)  ## The same, of clapboard.
 
 enum Tab { ORDERS, STANDING, RULES, ADVICE }
 
@@ -33,6 +34,7 @@ const ADVICE_FADES := 30  ## Days until something said before is news again.
 const HEIGHT := 372.0
 const BAR := 20.0  ## Room for the scroll bar.
 const FACE := Vector2(60, 72)
+const BONUS := -1  ## In place of an order, for what London would be glad of.
 const LETTER := "From the Council in London. Before our next ship comes, see to these things:"
 
 ## For each rule there can be, once there is a way to keep it.
@@ -44,6 +46,7 @@ var _tabs: Dictionary[int, Button] = {}
 var _pages: Dictionary[int, VBoxContainer] = {}
 var _ship: Label
 var load_button: Button
+var load_boards_button: Button
 var _orders: VBoxContainer
 var _shown := ""  ## What the list of orders was last made for.
 var _thinks: Label
@@ -189,9 +192,14 @@ func _write_letter(page: VBoxContainer) -> void:
 	_ship = _line("")
 	page.add_child(_ship)
 	load_button = Widgets.button("Load %d lumber" % LUMBER_LOAD)
-	load_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	load_button.pressed.connect(func() -> void: lumber_loaded.emit(LUMBER_LOAD))
-	page.add_child(load_button)
+	load_boards_button = Widgets.button("Load %d clapboard" % LUMBER_LOAD)
+	load_boards_button.pressed.connect(func() -> void: boards_loaded.emit(LUMBER_LOAD))
+	var cargo := HBoxContainer.new()
+	cargo.add_theme_constant_override("separation", 10)
+	cargo.add_child(load_button)
+	cargo.add_child(load_boards_button)
+	page.add_child(cargo)
 	page.add_child(HSeparator.new())
 	page.add_child(_line(LETTER))
 	_orders = VBoxContainer.new()
@@ -206,6 +214,9 @@ func _show_orders(sim: Colony) -> void:
 	load_button.visible = Lading.is_loading(sim)
 	load_button.disabled = spare < mini(LUMBER_LOAD, Lading.room(sim))
 	load_button.tooltip_text = "You have %d to spare" % spare
+	load_boards_button.visible = Lading.is_loading(sim) and sim.clapboard > 0
+	load_boards_button.text = "Load %d clapboard" % mini(LUMBER_LOAD, sim.clapboard)
+	load_boards_button.tooltip_text = "You have %d. It sells for twice as much as lumber" % sim.clapboard
 	var list := []
 	for order in Orders.current(sim):
 		var count := Orders.progress(sim, order)
@@ -213,11 +224,18 @@ func _show_orders(sim: Colony) -> void:
 		if order == Orders.Order.SURVIVORS:
 			note = "%d alive" % count.x
 		list.append([order, count.x >= count.y and not Orders.waits_for_ship(order), note])
+	var bonus := Orders.bonus(sim)
+	if bonus.y > 0:
+		list.append([BONUS, bonus.x >= bonus.y, "%d of %d" % [mini(bonus.x, bonus.y), bonus.y]])
 	if str(list) == _shown:
 		return
 	_shown = str(list)
 	Widgets.clear(_orders)
 	for entry: Array in list:
+		if entry[0] == BONUS:
+			_orders.add_child(_line("And if you can, to please us further:"))
+			_orders.add_child(Widgets.ticked_row(Widgets.BONUS, entry[1], entry[2], WIDTH))
+			continue
 		_orders.add_child(Widgets.order_row(sim, entry[0], entry[1], entry[2], WIDTH))
 
 
@@ -227,7 +245,7 @@ func _ship_text(sim: Colony) -> String:
 			return "A ship is coming in now."
 		Ship.At.HERE:
 			if Lading.is_loading(sim):
-				return "The ship waits to be filled with gold ore or lumber, until %s. She has %d of %d loads. Her sailors have eaten %s of your food, and eat %s more every day." % [
+				return "The ship waits to be filled with gold ore, lumber or clapboard, until %s. She has %d of %d loads. Her sailors have eaten %s of your food, and eat %s more every day." % [
 					Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold, Widgets.barrels(sim.ship.eaten), Widgets.barrels(B.SAILORS_EAT)
 				]
 			return "A ship is at the landing place. It sails in %s." % (

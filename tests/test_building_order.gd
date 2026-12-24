@@ -188,7 +188,7 @@ func test_order_lumber_adds_up() -> void:
 		var spent := 0
 		for i in 120:
 			if dice.randf() < 0.25:
-				var kind: String = Defs.CAN_BUILD[dice.randi_range(0, 4)]
+				var kind: String = Defs.CAN_BUILD[dice.randi_range(0, 5)]
 				if Construction.waits_for(sim, kind) == Defs.Unlock.NONE and _spot(sim, kind) != Colony.NOWHERE:
 					spent += _cost(kind) if _start(sim, kind) == "" else 0
 			elif dice.randf() < 0.1:
@@ -198,13 +198,15 @@ func test_order_lumber_adds_up() -> void:
 			elif dice.randf() < 0.1:
 				_free(sim, [dice.randi_range(0, 99), dice.randi_range(0, 99)])
 			_run(sim, dice.randf_range(0.05, 0.6))
-			var firewood := sim.loads_burned
+			var firewood := sim.loads_burned + sim.clapboard
 			for building in sim.buildings:
 				if building.job() == Defs.Job.COOK:
 					firewood += building.amount(B.Good.TIMBER) - B.START_FIREWOOD
+				elif building.job() == Defs.Job.SPLIT:
+					firewood += building.amount(B.Good.TIMBER)
 			for settler in sim.settlers:
 				var to := sim.building_by_id(settler.to_id)
-				if settler.good == B.Good.TIMBER and to != null and to.job() == Defs.Job.COOK:
+				if settler.good == B.Good.TIMBER and to != null and to.job() in [Defs.Job.COOK, Defs.Job.SPLIT]:
 					firewood += settler.load
 			var spare := Construction.lumber_to_spare(sim)
 			check(spare >= 0, "map %d: more lumber set aside than there is, by %d" % [seed_value, -spare])

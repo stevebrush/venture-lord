@@ -14,6 +14,7 @@ signal rations_cut(on: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
 signal lumber_loaded(count: int)
+signal boards_loaded(count: int)
 signal desk_toggled
 signal menu_opened
 signal people_toggled
@@ -146,6 +147,7 @@ func _ready() -> void:
 	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
 	desk.idle_ruled.connect(func(on: bool) -> void: idle_ruled.emit(on))
 	desk.lumber_loaded.connect(func(count: int) -> void: lumber_loaded.emit(count))
+	desk.boards_loaded.connect(func(count: int) -> void: boards_loaded.emit(count))
 	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)

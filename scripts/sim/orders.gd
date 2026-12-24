@@ -5,12 +5,13 @@ extends RefCounted
 ##
 ## The first year's follow the Company's instructions of 1606: a storehouse and houses
 ## set in order, and the river discovered; then a watch kept, corn sown, trade with
-## the people of the country, and barrel staves sent home to pay for it all.
+## the people of the country, and clapboard and barrel staves sent home to pay for it all.
 
-enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD, SURVIVORS }
+enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD, SURVIVORS, CLAPBOARD }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -21,8 +22,8 @@ const Housing := preload("res://scripts/sim/housing.gd")
 ## What to do before each ship. The last list is for every one after it too.
 const LISTS: Array[Array] = [
 	[Order.STOREHOUSE, Order.HOUSES, Order.RIVER, Order.SURVIVORS],
-	[Order.HOUSES, Order.WATCH, Order.FIELDS, Order.FRIENDS, Order.STAVES, Order.SABBATH],
-	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.STAVES, Order.SABBATH],
+	[Order.HOUSES, Order.WATCH, Order.FIELDS, Order.FRIENDS, Order.CLAPBOARD, Order.STAVES, Order.SABBATH],
+	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.CLAPBOARD, Order.STAVES, Order.SABBATH],
 ]
 
 
@@ -30,8 +31,8 @@ const LISTS: Array[Array] = [
 ## gold, and its orders stand until the autumn, as the Phoenix brings none.
 const JAMESTOWN_LISTS: Array[Array] = [
 	[Order.STOREHOUSE, Order.HOUSES, Order.RIVER, Order.SURVIVORS],
-	[Order.GOLD, Order.HOUSES, Order.WATCH, Order.FIELDS, Order.STAVES, Order.SABBATH],
-	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.STAVES, Order.SABBATH],
+	[Order.GOLD, Order.HOUSES, Order.WATCH, Order.FIELDS, Order.CLAPBOARD, Order.STAVES, Order.SABBATH],
+	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.CLAPBOARD, Order.STAVES, Order.SABBATH],
 ]
 
 
@@ -75,6 +76,13 @@ static func current(sim: Colony) -> Array[Order]:
 	if river >= 0 and sim.map.course.is_empty() and sim.map.upstream == Vector2i.ZERO:  # There is none to discover, so the country instead.
 		list[river] = Order.COUNTRY
 	return list
+
+
+## Loads of clapboard ready for the first ship, out of what would please London. It isn't an
+## order, so nothing is lost by leaving it: but whoever sends it is thought better of, and the
+## next ship brings more, as for an order. (0, 0) when there is no such thing to be had.
+static func bonus(sim: Colony) -> Vector2i:
+	return Vector2i(sim.clapboard, B.BONUS_CLAPBOARD) if Clapboard.is_bonus(sim) else Vector2i.ZERO
 
 
 ## More than half of those who landed.
@@ -121,6 +129,8 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 			return Vector2i(sim.settlers.size(), survivors_wanted(sim))
 		Order.STAVES:  # For the ship to take home.
 			return Vector2i(sim.staves, B.ORDER_STAVES)
+		Order.CLAPBOARD:  # With what is aboard already, if a ship is waiting to be filled.
+			return Vector2i(sim.clapboard + Clapboard.sent(sim), B.ORDER_CLAPBOARD)
 		Order.GOLD:  # As far as anyone here can tell.
 			return Vector2i(sim.ship.ore, B.ORDER_ORE)
 		Order.SABBATH:  # A church built, and the Sabbath kept.

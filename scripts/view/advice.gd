@@ -7,6 +7,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -89,6 +90,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	var is_cold_home := sim.buildings.any(func(each: Building) -> bool: return Winter.needs_wood(sim, each))
 	if is_cold_home:
 		said.append([Widgets.SOLDIER, "There are hearths gone out, with people lying round them, and not a stick to spare. Fell trees before you build another thing."])
+	elif Winter.is_short(sim) and Clapboard.is_worked(sim):
+		said.append([Widgets.SAILOR, "Every board those men split is a log off somebody's hearth. There's not wood enough laid in for the winter as it is. Call them off, or cut a good deal more."])
 	elif Winter.is_short(sim):
 		said.append([Widgets.SAILOR, "There's not wood enough laid in. Every roof will want a fire when it turns cold. Send more men to the lumber camps, and keep some back from building."])
 	var sickness := _sickness(sim)

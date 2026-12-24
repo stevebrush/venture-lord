@@ -51,6 +51,7 @@ const CLOTHES := {
 	Defs.Job.SMOKE: Color(0.21, 0.175, 0.145),  # Sooty.
 	Defs.Job.COOPER: Color(0.29, 0.155, 0.070),  # A leather apron.
 	Defs.Job.DIG: Color(0.33, 0.23, 0.10),  # Mud.
+	Defs.Job.SPLIT: Color(0.40, 0.30, 0.16), Defs.Job.BOARD: Color(0.46, 0.265, 0.060),
 	Defs.Job.PATROL: Color(0.30, 0.035, 0.025),  # A soldier's red.
 	Defs.Job.SERVE: Color(0.055, 0.050, 0.055),  # A black gown.
 }
@@ -71,6 +72,7 @@ const WORK := {
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
 	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"],
 	Settler.Task.SMOKE: ["stir", ""], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
+	Settler.Task.SPLIT: ["hammer", "hammer"],
 }
 
 ## Each bone, what it hangs from and where it is when standing. Left is +X, and

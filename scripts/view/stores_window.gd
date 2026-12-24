@@ -84,6 +84,8 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	var to_burn := Winter.until_spring(sim)
 	if to_burn > 0:
 		lumber += "\nHomes will burn about %d more this winter" % to_burn
+	if sim.clapboard > 0:
+		lumber += "\n%d loads of clapboard, split and stacked" % sim.clapboard
 	var food := "%s, enough for %s" % [
 		Widgets.barrels(sim.total_food()), Widgets.days(int(Food.days_of_food(sim)))
 	]
@@ -161,11 +163,13 @@ func _state(sim: Colony, building: Building) -> String:
 		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]
 	if building.done and building.kind == Defs.COOPERAGE and Coopering.wants_staves(sim):
 		return "%s, %d of %d bundles" % [Widgets.doing(sim, building), sim.staves, B.ORDER_STAVES]
+	if building.done and building.kind == Defs.CLAPBOARD_YARD:
+		return "%s, %d loads ready" % [Widgets.doing(sim, building), sim.clapboard]
 	if building.done and building.kind == Defs.GRAVEYARD:
 		return "%d buried, %s" % [building.graves, Widgets.graves_left(building)]
 	if building.done and building.kind == Defs.CHAPEL:
 		return Widgets.prayers_text(sim, building)
-	if building.done and building.kind in [Defs.BUNKHOUSE, Defs.HOUSE]:
+	if building.done and building.kind in [Defs.BUNKHOUSE, Defs.HOUSE] and not building.boarding:
 		var living := sim.settlers.filter(func(each: Object) -> bool: return each.home == building.id).size()
 		return "%d of %d living here" % [living, building.def()["homes"]]
 	var doing := Widgets.doing(sim, building)

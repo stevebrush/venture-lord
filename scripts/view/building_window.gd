@@ -12,6 +12,7 @@ signal workers_finished(workers: Array[int], chosen: bool)
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
 
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
@@ -378,6 +379,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Graves", "text": "%d buried, %s" % [_building.graves, Widgets.graves_left(_building)]})
 	if _building.job() == Defs.Job.COOPER:
 		rows.append_array(_cooper_rows())
+	if _building.job() == Defs.Job.SPLIT:
+		rows.append_array(_yard_rows())
 	if _building.job() == Defs.Job.DIG:
 		var dug := "%d of the %d loads that London wants" % [_sim.ship.ore, B.ORDER_ORE]
 		if not _sim.workers_at(_building.id).is_empty():
@@ -465,6 +468,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})
 	if def.has("hearth"):
 		rows.append({"heading": "Fire", "text": _hearth_text()})
+	if _building.boarding or _building.boarded or Clapboard.may_board(_sim, _building):
+		rows.append(_walls_row())
 	if _building.kind == Defs.HOUSE:
 		var near := _sim.settlers.filter(func(each: Settler) -> bool:
 			return each.home == _building.id and Housing.work_near(_sim, each, _building)
@@ -476,12 +481,43 @@ func _finished_rows() -> Array[Dictionary]:
 	return rows
 
 
+## What has been split, and what there is to split. The homes burn the same lumber.
+func _yard_rows() -> Array[Dictionary]:
+	var made := "%d loads ready" % _sim.clapboard
+	if not _sim.workers_at(_building.id).is_empty():
+		made += "\nAbout %d more a week" % Clapboard.a_week(_sim, _building)
+	var left := "%d loads to spare" % maxi(0, Construction.lumber_to_spare(_sim))
+	var to_burn := Winter.until_spring(_sim)
+	if to_burn > 0:
+		left += "\nHomes will burn about %d more this winter" % to_burn
+	return [{"heading": "Clapboard", "text": made}, {"heading": "Lumber", "text": left}]
+
+
+## Clapboard on the walls of a bunkhouse, once people have thought of it.
+func _walls_row() -> Dictionary:
+	var id := _building.id
+	if _building.boarded:
+		return {"heading": "Walls", "text": "Clapboard, which keeps the warmth in"}
+	if _building.boarding:
+		return {
+			"heading": "Walls", "text": "%d%% boarded" % (_building.making * 100 / B.WALL_TICKS), "button": "Stop",
+			"action": func() -> void: ordered.emit({"type": "board_walls", "id": id, "on": false}),
+		}
+	var row := {"heading": "Walls", "text": "Mud, and drafty. %d loads of clapboard would\ncover them, and you have %d" % [B.WALL_BOARDS, _sim.clapboard]}
+	if Clapboard.walls_problem(_sim, _building) == "":
+		row["button"] = "Board the walls"
+		row["action"] = func() -> void: ordered.emit({"type": "board_walls", "id": id, "on": true})
+	return row
+
+
 ## The wood people have at home, how long it will last, and what they burn.
 func _hearth_text() -> String:
 	var a_winter := 0
 	for month: int in [11, 12, 1, 2, 3]:
 		a_winter += B.HEARTH[month - 1] * Calendar.MONTH_DAYS[month - 1]
 	a_winter = a_winter * int(_building.def()["hearth"]) / 10000
+	if _building.boarded:
+		a_winter = a_winter * B.BOARDED_BURNS / 100
 	if not Winter.is_season(_sim):
 		return "Burns about %d loads of lumber a winter" % a_winter
 	var here := "%d loads of wood here" % _building.amount(B.Good.TIMBER)

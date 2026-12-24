@@ -7,6 +7,7 @@ const Burial := preload("res://scripts/sim/burial.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -70,7 +71,8 @@ const ORDERS := {
 	Orders.Order.SURVIVORS: "Have more than %d men alive when the supply ship returns",
 	Orders.Order.FIELDS: "Have %d fields of corn" % B.ORDER_FIELDS,
 	Orders.Order.FRIENDS: "Win the friendship of the neighbors",
-	Orders.Order.STAVES: "Have %d bundles of barrel staves ready for our ship" % B.ORDER_STAVES,
+	Orders.Order.STAVES: "Have %d bundles of barrel staves ready for the supply ship" % B.ORDER_STAVES,
+	Orders.Order.CLAPBOARD: "Have %d loads of clapboard ready for the supply ship" % B.ORDER_CLAPBOARD,
 	Orders.Order.HARVEST: "Harvest %d barrels of corn" % B.ORDER_HARVEST,
 	Orders.Order.STORES: "Have %d barrels of food in store" % B.ORDER_STORES,
 	Orders.Order.GOLD: "Load the ship with %d loads of gold ore" % B.ORDER_ORE,
@@ -196,6 +198,10 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "mending casks, with no lumber to spare for staves" if Coopering.lacks_wood(sim, site) else "making staves and mending casks"
 	if site.job() == Defs.Job.DIG:
 		return "digging for gold"
+	if site.job() == Defs.Job.SPLIT:
+		return "no lumber to split" if Clapboard.lacks_wood(sim, site) else "splitting clapboard"
+	if site.job() == Defs.Job.BOARD:
+		return "clapboard is going on its walls"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -266,7 +272,7 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
 		Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site)
 		or Kitchens.lacks_wood(sim, site) or Kitchens.lacks_food(sim, site) or is_short_of_seed(sim, site)
-		or Smoking.lacks_wood(sim, site)
+		or Smoking.lacks_wood(sim, site) or Clapboard.lacks_wood(sim, site)
 	)
 
 
@@ -286,6 +292,7 @@ const PURPOSES := {
 	Defs.WATCH_HOUSE: "Armed men, to guard the stores near it.",
 	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
 	Defs.COOPERAGE: "Keeps the casks tight in stores near it, and makes barrel staves.",
+	Defs.CLAPBOARD_YARD: "Splits lumber into thin boards. London has a use for them.",
 	Defs.DIGGINGS: "Pits where the refiners think there is gold.",
 	Defs.SMOKEHOUSE: "Smokes fish and venison, so that they keep.",
 	Defs.GRAVEYARD: "Its crew bring in the dead, and bury them.",
@@ -446,6 +453,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "serving the chapel"
 	match settler.task:
 		Settler.Task.BUILD:
+			if site.boarding:
+				return "boarding the walls of the %s" % place
 			return "%s the %s" % ["taking down" if site.dismantling else "digging" if site.is_field() else "building", place]
 		Settler.Task.CHOP:
 			return "felling trees, %s" % place
@@ -459,6 +468,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "making staves" if Coopering.wants_staves(sim) and site.amount(B.Good.TIMBER) > 0 else "mending casks"
 		Settler.Task.DIG:
 			return "digging for gold"
+		Settler.Task.SPLIT:
+			return "splitting clapboard"
 		Settler.Task.FISH:
 			return "fishing"
 		Settler.Task.FARM:
@@ -901,8 +912,16 @@ static func order_text(sim: Colony, order: int) -> String:
 	return ORDERS[order]
 
 
+## What would please London before it is an order.
+const BONUS := "Have %d loads of clapboard ready for the supply ship" % B.BONUS_CLAPBOARD
+
+
 ## One of them, ticked if it is done, with a note of how far it is.
 static func order_row(sim: Colony, order: int, is_met: bool, note: String, width: float) -> HBoxContainer:
+	return ticked_row(order_text(sim, order), is_met, note, width)
+
+
+static func ticked_row(words: String, is_met: bool, note: String, width: float) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var mark := picture()
@@ -910,7 +929,7 @@ static func order_row(sim: Colony, order: int, is_met: bool, note: String, width
 	mark.texture = icon("box_ticked" if is_met else "box")
 	row.add_child(mark)
 	var text := paragraph(width - ICON_SIZE - 10.0 - (NOTE_WIDTH + 10.0 if note != "" else 0.0))
-	text.text = order_text(sim, order)
+	text.text = words
 	row.add_child(text)
 	if note != "":
 		var beside := label(note)

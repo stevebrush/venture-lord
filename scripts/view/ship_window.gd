@@ -68,6 +68,8 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		_column.add_child(Widgets.section("Your orders"))
 	for order: int in landing["met"] + landing["missed"]:
 		_column.add_child(Widgets.order_row(sim, order, landing["met"].has(order), "", WIDTH))
+	if int(landing.get("bonus", 0)) > 0:
+		_column.add_child(Widgets.ticked_row(Widgets.BONUS, true, "", WIDTH))
 	_column.add_child(Widgets.section("What it has brought"))
 	_say("%s of food, %d axes, %d sets of fish hooks, %d muskets, %d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
 		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing.get("muskets", 0), landing["copper"], landing["people"]
@@ -77,8 +79,9 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		_say("Among them are %s." % ("a woman and her husband" if wives == 1 else "%d women and their husbands" % wives))
 	if Lading.is_loading(sim):
 		_column.add_child(Widgets.section("She won't sail empty"))
-		_say("Newport waits until she has %d loads of gold ore or lumber aboard, or until %s. Till then his sailors eat %s of your food every day. Choose Diggings in the Build window to look for gold, or load lumber from your desk." % [
-			sim.ship.hold, Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT)
+		_say("Newport waits until she has %d loads of gold ore, lumber or clapboard aboard, or until %s. Till then his sailors eat %s of your food every day. %sChoose Diggings in the Build window to look for gold, or load wood from your desk." % [
+			sim.ship.hold, Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT),
+			"Your clapboard makes %d of them already. " % sim.ship.boards if sim.ship.boards > 0 else ""
 		])
 	var things: Array[String] = []
 	var kinds: Array[String] = []

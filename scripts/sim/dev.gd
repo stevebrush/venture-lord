@@ -32,6 +32,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_copper", "count": int}  the same
 ##   {"type": "dev_visit"}  the neighbors come to trade now
 ##   {"type": "dev_staves", "count": int}  and again
+##   {"type": "dev_boards", "count": int}  of clapboard
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
 ##   {"type": "dev_fire"}  in the first home, or the first building with a roof
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
@@ -59,6 +60,9 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_staves":
 			sim.staves = maxi(0, sim.staves + int(command["count"]))
+			return ""
+		"dev_boards":
+			sim.clapboard = maxi(0, sim.clapboard + int(command["count"]))
 			return ""
 		"dev_ship":
 			sim.ship.ticks_left = 0

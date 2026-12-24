@@ -8,6 +8,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -36,7 +37,7 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 ## What is put down when the Sabbath begins, unless they have something in their hands
 ## to take where it is going.
-const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT]
+const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT, Settler.Task.SPLIT]
 
 
 ## Has someone in a field move along to another part of it every so often.
@@ -111,6 +112,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Coopering.work(sim, settler)
 		Settler.Task.DIG:
 			Mining.dig(sim, settler)
+		Settler.Task.SPLIT:
+			Clapboard.split(sim, settler)
 		Settler.Task.STEAL:
 			Discipline.steal(sim, settler)
 		Settler.Task.STOCKS:
@@ -232,6 +235,10 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 			return Coopering.find_work(sim, settler, claims, site)
 		Defs.Job.DIG:
 			return Mining.find_work(sim, settler, site)
+		Defs.Job.SPLIT:
+			return Clapboard.find_work(sim, settler, claims, site)
+		Defs.Job.BOARD:
+			return start_at(sim, settler, Settler.Task.BUILD, site.id)
 		Defs.Job.PATROL:
 			if site.done:
 				return Discipline.find_patrol_work(sim, settler, site)
@@ -260,7 +267,7 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 				goal = _cell_beside_building(sim, settler, settler.to_id)
 			elif settler.from_id != Settler.FROM_GROUND:
 				goal = _cell_beside_building(sim, settler, settler.from_id)
-		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER, Settler.Task.DIG:
+		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER, Settler.Task.DIG, Settler.Task.SPLIT:
 			var place := sim.building_by_id(settler.to_id)
 			if place.is_field():
 				goal = Farming.cell_in_field(sim, settler, place)

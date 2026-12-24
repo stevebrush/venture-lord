@@ -21,10 +21,11 @@ const WATCH_HOUSE := "watch_house"
 const COOPERAGE := "cooperage"
 const OUTPOST := "outpost"
 const DIGGINGS := "diggings"
+const CLAPBOARD_YARD := "clapboard_yard"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, DIGGINGS, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD,
+	LUMBER_CAMP, CLAPBOARD_YARD, DIGGINGS, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD,
 ]
 
 ## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
@@ -34,8 +35,9 @@ const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE]
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
-## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG }
+## FARM is the same once the harvest is in, until it is time to plant again. BOARD is only
+## for as long as it takes to put clapboard on the walls.
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -323,6 +325,21 @@ const DEFS := {
 		"homes": 0,
 	},
 	# Pits by the water, where refiners look for gold. See mining.gd.
+	CLAPBOARD_YARD: {
+		"name": "Clapboard yard",
+		"size": Vector2i(3, 2),
+		"timber": 4,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 15,
+		"workers_fewest": 4,
+		"job": Job.SPLIT,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"open": true,
+	},
 	DIGGINGS: {
 		"name": "Diggings",
 		"size": Vector2i(2, 2),

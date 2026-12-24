@@ -4,6 +4,7 @@ extends RefCounted
 ## little of the governor, they send for someone else.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
@@ -11,7 +12,7 @@ const Orders := preload("res://scripts/sim/orders.gd")
 
 ## What is weighed. Each goes with a number, for the letter to quote.
 ## MEMORY is that what was praised last time is expected this time, and old faults fade.
-enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER }
+enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER, BONUS }
 ## How the governor stands with them.
 enum Standing { RECALLED, WARNED, DOUBTED, TRUSTED, FAVORED }
 ## How a game can end. PLAYING until it has.
@@ -41,6 +42,8 @@ static func weigh(sim: Colony, news_from_home := false) -> Array[Array]:
 	var done := orders.filter(func(order: Orders.Order) -> bool: return Orders.is_met(sim, order)).size()
 	add.call(Matter.ORDERS_DONE, done * B.FOR_AN_ORDER, done)
 	add.call(Matter.ORDERS_MISSED, (orders.size() - done) * B.AGAINST_AN_ORDER, orders.size() - done)
+	var bonus := Orders.bonus(sim)
+	add.call(Matter.BONUS, B.FOR_BONUS if bonus.y > 0 and bonus.x >= bonus.y else 0, bonus.y)
 	add.call(Matter.DEATHS, _for_deaths(sim), deaths_since(sim))
 	var days := int(Food.days_of_food(sim))
 	add.call(Matter.STORES, B.FOR_STORES if days >= B.WELL_STORED else (B.AGAINST_STORES if days < B.POORLY_STORED else 0), days)
@@ -53,14 +56,14 @@ static func weigh(sim: Colony, news_from_home := false) -> Array[Array]:
 	add.call(Matter.CORN, mini(B.MOST_FOR_CORN, corn / B.CORN_FOR_ONE), corn)
 	if news_from_home and has_news(sim):
 		add.call(Matter.DIRT, B.AGAINST_DIRT if sim.ship.ore > 0 else 0, sim.ship.ore)
-		add.call(Matter.LUMBER, mini(B.FOR_LUMBER, sim.ship.lumber / B.LUMBER_FOR_ONE), sim.ship.lumber)
+		add.call(Matter.LUMBER, mini(B.FOR_LUMBER, (sim.ship.lumber + Clapboard.sent(sim) * B.BOARDS_ARE_WORTH) / B.LUMBER_FOR_ONE), sim.ship.lumber + Clapboard.sent(sim))
 	return matters
 
 
 ## Whether word is back of what the first supply ship took home. The Phoenix had left
 ## England long before, so it comes with the ship after that.
 static func has_news(sim: Colony) -> bool:
-	return sim.ship.landings.size() >= 2 and sim.ship.ore + sim.ship.lumber > 0
+	return sim.ship.landings.size() >= 2 and sim.ship.ore + sim.ship.lumber + sim.ship.boards > 0
 
 
 static func deaths_since(sim: Colony) -> int:
@@ -106,6 +109,7 @@ static func judge(sim: Colony, is_last := false) -> void:
 	if has_news(sim) and not is_last:
 		sim.ship.ore = 0
 		sim.ship.lumber = 0
+		sim.ship.boards = 0
 	sim.evaluations.append({
 		"day": sim.day(), "before": before, "after": sim.reputation, "matters": matters, "last": is_last,
 	})
