@@ -371,6 +371,18 @@ The real colony never built up a store like the game's. It lived from ship to sh
 - *Bad grain.* Smith wrote that the first wheat and barley had lain 26 weeks in the hold, and had as many worms as grains. A man got half a pint of each a day.
 - *Poor fishermen.* The settlers showed little will or skill to hunt, fish or farm ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/starving-time-the/)). Fishing brings the game's colony about 500 barrels before its first winter, more than anything else does.
 
+**Corn from the neighbors** (from Smith's own books, *A True Relation* of 1608, on [Encyclopedia Virginia](https://encyclopediavirginia.org/primary-documents/a-true-relation-of-such-occurrences-and-accidents-of-note-as-hath-hapned-at-virginia-since-the-first-planting-of-that-collony-by-john-smith-1608/), and *The Generall Historie* of 1624, on [Project Gutenberg](https://www.gutenberg.org/files/56347/56347-h/56347-h.htm). He tells it his own way, and the second was written long after.)
+
+- *Given first.* In late summer 1607 the neighbors brought corn before it was half ripe, unasked. About 46 men were dead by 10 September. With twenty days of provisions left, they brought "great store both of Corne and bread ready made".
+- *Then bought.* That autumn, with less brought to him, Smith went out by boat: 16 bushels from Kecoughtan, nearly 30 from Warraskoyack, about 10 from the Paspahegh, and several bargeloads from the Chickahominy. Captain Martin went to the Paspahegh twice more, for 8 or 10 bushels each time.
+- *For copper and hatchets*, above all, and beads. At Kecoughtan a hatchet or a piece of copper was at first worth only a handful of beans and a little bread, as they could see he was starving.
+- *Blue glass beads.* Early in 1608 Newport gave Powhatan twelve great pieces of copper for as much corn as Smith had got elsewhere for one smaller one. Smith then made out that his few blue beads were very rare, and got 200 or 300 bushels for a pound or two of them.
+- *Copper lost its worth.* When the first supply came, the sailors were let trade as they liked, and soon what had cost an ounce of copper could not be had for a pound.
+- *Swords.* Newport gave Powhatan twenty for twenty turkeys. Smith refused him the same. In the next winter Powhatan asked forty swords for forty baskets of corn.
+- *Tribute.* In 1609 Smith proposed terms at the falls by which every house would pay a bushel of corn for an inch square of copper.
+
+**The least that keeps half of Jamestown alive, as tested** (December 2026, a copy of the game, 16 games, up to the first ship): one lumber camp, storehouse and cook fire, two fishing stages, and graveyards as they fill, with no well, field or bunkhouse. With river water up to three quarters more harmful from June to August, sweet from September to April, and three gifts of 30 barrels from the middle of September, 59 of 100 were alive on 10 September and 37 on 2 January. In truth it was 58 and 38 of about 104. A well at once made it 63 on 2 January. Without the gifts it was 36, but late ships then found far fewer. Not built.
+
 **Only the game's:** the Paspahegh teaching the English to smoke fish; the sturgeon run is a peak of about six weeks, not the whole summer; fish leave altogether in winter; the days the geese come and go are chosen, as our sources say only "winter"; deer have no season, though winter was the time for them.
 
 ## Questions the design leaves open
