@@ -39,7 +39,8 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home() and not Camp.sleeps_out(sim, settler):
 		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)
-	var is_exposed := home == null or home.is_cold
+	var is_roofless := home == null or camps_in_the_cold(sim, settler)
+	var is_exposed := is_roofless or home.is_cold
 	if is_exposed and settler.site >= 0:
 		taint(settler, Settler.Cause.COLD, cold(sim))
 	if settler.site >= 0 and not Burial.tends_graves(sim, settler):
@@ -82,7 +83,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	if settler.tainted <= B.SICKENS_AT:
 		return
 	var odds := (settler.tainted - B.SICKENS_AT) * B.SICK_ODDS
-	odds = odds * B.SICK_OUTSIDE / 100 if settler.home == 0 else odds
+	odds = odds * B.SICK_OUTSIDE / 100 if is_roofless else odds
 	odds = odds * B.SICK_HUNGRY / 100 if is_hungry else odds
 	odds = odds * in_spirits(settler) / 100 * kept / 100
 	if sim.rng.randi_range(1, 100000) <= odds:
@@ -138,6 +139,12 @@ static func main_cause(sim: Colony) -> Settler.Cause:
 static func cold(sim: Colony) -> int:
 	var bites: int = B.COLD[int(Calendar.date(sim.day())["month"]) - 1]
 	return bites * B.FROST_BITES / 100 if Winter.is_frost(sim) else bites
+
+
+## Whether someone with a bed sleeps in a tent by their work, too far from it, at a time of
+## year when that is as bad as having none.
+static func camps_in_the_cold(sim: Colony, settler: Settler) -> bool:
+	return settler.home != 0 and cold(sim) > 0 and Camp.sleeps_out(sim, settler)
 
 
 ## How likely someone is to fall sick, as a percentage of the usual, for how they feel.

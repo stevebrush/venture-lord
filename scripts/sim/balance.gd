@@ -379,6 +379,7 @@ const HOLLOWS_APART := 14
 ## slowly. Above SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
 const MARSH_AIR := 35  ## Added each day for anyone living on marsh.
 ## The same for the cold, for anyone with no roof or no fire at home, by month from January.
+## Those who sleep in a tent by their work count as having no roof while this is more than 0.
 const COLD: Array[int] = [24, 22, 10, 0, 0, 0, 0, 0, 0, 4, 14, 22]
 ## Winter, in winter.gd. A bunkhouse burns this much wood a day to keep warm, in hundredths
 ## of a load, by month from January, and FROST_BURNS percent of it in a hard frost.

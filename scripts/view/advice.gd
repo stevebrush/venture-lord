@@ -5,6 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -87,6 +88,9 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	var is_cold := month >= WINTER_NEARS or month <= 3
 	if is_roofless and is_cold and not sickness.contains("the cold"):
 		said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign, sir. It sickens men, and then it buries them. They need walls before anything else you've a mind to build."])
+	var camped := _camped_out(sim)
+	if camped != "" and is_cold and not sickness.contains("the cold"):
+		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, sir, too far from their beds. From October the cold will be at them. Bring them in before then, or build them a roof out there." % camped])
 	if sim.thefts > sim.thieves_caught and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
 		said.append([Widgets.SOLDIER, "Food is going missing, sir. Hungry men will steal, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch, and let them see a thief whipped.", "Have our engineer work out a watch house, and we'll put muskets in it.")])
 	var bad := sim.total_stored(B.Good.BAD)
@@ -244,12 +248,29 @@ static func _sickness(sim: Colony) -> String:
 		Settler.Cause.COLD:
 			if Housing.housed(sim) < sim.settlers.size():
 				return "It's the cold, sir, not the water. Men are sleeping out in it. Bunkhouses will do more for them than any well."
+			var out := _camped_out(sim)
+			if out != "":
+				return "It's the cold, sir, not the water. Those at %s sleep in tents, too far from their beds. Bring them in, or build them a roof out there." % out
 			return "It's the cold, sir, not the water. They've roofs, but there's been no fire under them. Keep them in wood."
 		Settler.Cause.BODIES:
 			if not sim.bodies.is_empty():
 				return ""  # That is said already.
 			return "It was the dead that sickened them, sir, lying where they fell. Keep a crew at the graveyard, so that none lie long."
 	return "They're catching it from each other, sir, bed to bed. Keep them fed and in good heart, and it burns itself out."
+
+
+## The places whose people have beds too far off to sleep in, such as "the hunter's camp",
+## or "" if there are none.
+static func _camped_out(sim: Colony) -> String:
+	var names: Array[String] = []
+	for settler in sim.settlers:
+		if settler.home != 0 and Camp.sleeps_out(sim, settler):
+			var name := "the " + sim.building_by_id(settler.site).title().to_lower()
+			if not names.has(name):
+				names.append(name)
+	if names.size() > 3:
+		return "%s, %s and %d other places" % [names[0], names[1], names.size() - 2]
+	return Widgets.listed(names) if not names.is_empty() else ""
 
 
 ## The places too far from any well for the people who eat there, such as "those at the

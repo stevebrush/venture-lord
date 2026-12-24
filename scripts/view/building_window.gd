@@ -38,6 +38,7 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
@@ -176,7 +177,8 @@ func _camped_text() -> String:
 	).size()
 	if count == 0:
 		return ""
-	return "%s in tents here, too far from a bed.\nSickness doesn't pass between them and the town" % Widgets.people(count)
+	var means := "The cold will make them sick" if Health.cold(_sim) > 0 else "Sickness doesn't pass between them and the town"
+	return "%s in tents here, too far from a bed.\n%s" % [Widgets.people(count), means]
 
 
 ## When a field can be planted.

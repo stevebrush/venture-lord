@@ -1,6 +1,7 @@
 extends "res://tests/test_colony.gd"
 ## Tents for those without a roof, builders in line, and moving goods with everyone.
 
+const Advice := preload("res://scripts/view/advice.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Health := preload("res://scripts/sim/health.gd")
 
@@ -153,3 +154,20 @@ func test_beds_go_to_those_who_work_near() -> void:
 	for i in 4:
 		check_eq(sim.settlers[4 + i].home, second.id, "where one of the far crew lives")
 		check_eq(sim.settlers[i].home, places[0].id, "where one of the near crew lives")
+
+
+## A tent by their work is as cold as any other in winter, though they have a bed.
+func test_far_crews_are_cold_in_winter() -> void:
+	var sim := _colony()
+	_two_crews(sim)
+	for when: Array in [[75, 0], [260, B.COLD[0]]]:  # July and January.
+		sim.tick_count = when[0] * B.TICKS_PER_DAY
+		for id: int in [0, 4]:
+			sim.settlers[id].tainted = 0
+			Health.update_health(sim, sim.settlers[id])
+		check_eq([sim.settlers[0].tainted, sim.settlers[4].tainted], [0, when[1]], "what a night does to the near and far crews on day %d" % when[0])
+		check(Advice._camped_out(sim).contains("cook fire"), "nobody is said to sleep out, but '%s'" % Advice._camped_out(sim))
+	check(Advice.for_colony(sim).any(func(each: Array) -> bool: return each[1].contains("tents")), "the advisers say nothing of it in winter")
+	for i in 4:
+		sim.settlers[4 + i].site = 0
+	check(not Health.camps_in_the_cold(sim, sim.settlers[4]) and Advice._camped_out(sim) == "", "they are cold once they are sent home")
