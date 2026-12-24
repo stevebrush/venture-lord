@@ -21,6 +21,8 @@ const ReportWindow := preload("res://scripts/view/report_window.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 
 const WIDTH := 440.0
@@ -36,6 +38,7 @@ var _sim: Colony
 var _page: VBoxContainer
 var _quests: Dictionary[int, Dictionary] = {}  ## Goal to its controls.
 var _nowhere: Label
+var _by_land: Label
 var _trips: Dictionary[int, Dictionary] = {}  ## What Exploring.offer() gave for each goal,
 var _trips_from := []  ## and when, as it takes a moment to work out.
 
@@ -63,10 +66,10 @@ func _init() -> void:
 		_quests[goal] = _add_quest(goal)
 	_nowhere = Widgets.label("There are no expeditions left to send.")
 	_page.add_child(_nowhere)
-	var by_land := Widgets.paragraph(WIDTH)
-	by_land.text = "To see the country inland, build an outpost."
-	Widgets.tint(by_land, Widgets.INK_FADED)
-	_page.add_child(by_land)
+	_by_land = Widgets.paragraph(WIDTH)
+	_by_land.text = "To see the country inland, build an outpost."
+	Widgets.tint(_by_land, Widgets.INK_FADED)
+	_page.add_child(_by_land)
 
 
 ## A title, a button, and what the trip costs, brings and risks. While people are out, or
@@ -203,9 +206,7 @@ func _about_neighbors() -> Array[Dictionary]:
 	]
 	if them.last_visit >= 0:
 		rows.append({"heading": "Last here", "text": Calendar.text(them.last_visit)})
-		rows.append({"heading": "Asked", "text": "%d copper for a barrel of seed corn\n%d copper for a barrel of food" % [
-			them.last_seed, them.last_food
-		]})
+		rows.append({"heading": "Asked", "text": ("%d copper for a barrel of seed corn\n" % them.last_seed if Trading.sells_seed(_sim) else "") + "%d copper for a barrel of food" % them.last_food})
 		rows.append({"heading": "Offered", "text": "%s of food for an axe" % Widgets.barrels(them.last_axe)})
 	if not _sim.learned.is_empty():
 		rows.append({"heading": "Taught you", "text": "\n".join(_sim.learned.map(func(lesson: int) -> String:
@@ -274,6 +275,7 @@ func _show_quests() -> void:
 				quest[part].visible = trip["risk"] > 0
 		quest["state"].visible = quest["state"].text != ""
 	_nowhere.visible = left == 0
+	_by_land.visible = _sim.unlock_all or not _sim.ship.keeps_waiting(Defs.OUTPOST)
 
 
 func _gains(trip: Dictionary) -> String:
@@ -283,7 +285,7 @@ func _gains(trip: Dictionary) -> String:
 			Exploring.Gain.MEETING:
 				said.append("Meet the people who live there. They may come to trade")
 			Exploring.Gain.TRADE:
-				said.append("Trade for food and seed corn, or take them a gift")
+				said.append("Trade for food%s, or take them a gift" % (" and seed corn" if Trading.sells_seed(_sim) else ""))
 			Exploring.Gain.FISH:
 				said.append("new fishing spots")
 			Exploring.Gain.RIVER:

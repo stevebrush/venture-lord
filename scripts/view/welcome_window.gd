@@ -6,6 +6,7 @@ extends "res://scripts/view/modal.gd"
 signal closed
 
 const Colony := preload("res://scripts/sim/colony.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 const Peoples := preload("res://scripts/sim/peoples.gd")
 
 const WIDTH := 430.0
@@ -77,7 +78,7 @@ func open(sim: Colony, meeting: Dictionary) -> void:
 	_reaction.text = "They are polite, and wary. They neither want you here nor mean you harm, and will wait to see what sort of neighbors you are."
 	_feeling.text = Widgets.sentence(Widgets.feeling(sim.neighbors.regard))
 	Widgets.fill_bar(_bar, sim.neighbors.regard / 100.0, 0 if sim.neighbors.regard >= 50 else (1 if sim.neighbors.regard >= 30 else 2))
-	_next[0].text = "%s and others will come to you every couple of months to trade seed corn and food for copper and axes." % people["speaker"]
+	_next[0].text = "%s and others will come to you every couple of months to trade %s for copper and axes." % [people["speaker"], "seed corn and food" if Trading.sells_seed(sim) else "food"]
 	_next[1].text = "Give them a gift when they come, and they will bring you one on their next visit. Some of theirs teach you things."
 	_next[2].text = "You can send people here to trade as well. Look in Explore."
 	visible = true

@@ -59,6 +59,11 @@ func with_letters() -> Array[Dictionary]:
 	return found
 
 
+## Whether this kind of building has to wait for a ship that hasn't come yet.
+func keeps_waiting(kind: String) -> bool:
+	return is_real and landings.size() < int(Voyages.OPENS.get(kind, 0))
+
+
 func is_silent(number: int) -> bool:
 	return is_real and Voyages.after(number).get("silent", false)
 

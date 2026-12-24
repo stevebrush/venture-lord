@@ -108,7 +108,8 @@ func test_research_each_trouble_suggests_something() -> void:
 			_add(sim, Defs.COOK_FIRE)
 			_add(sim, Defs.WELL),
 	}
-	check_eq(bring_on.size(), Warnings.BUILDS.size(), "troubles tried")
+	var for_him := Warnings.BUILDS.values().filter(func(kind: String) -> bool: return Research.KINDS.has(kind))
+	check_eq(bring_on.size(), for_him.size(), "troubles tried")
 	for kind: Warnings.Kind in bring_on:
 		bring_on[kind].call()
 		check(Warnings.is_so(sim, kind), "no cause for %s" % Warnings.Kind.keys()[kind])
@@ -179,5 +180,7 @@ func test_research_has_words() -> void:
 		var said := Advice.warning(sim, {"kind": Warnings.Kind.PLANS, "day": 0, "building": kind})
 		check(said["title"] != "" and said["say"].length() > 40, "of a %s he says '%s'" % [kind, said["say"]])
 	for kind: Warnings.Kind in Warnings.BUILDS:
+		if not Research.KINDS.has(Warnings.BUILDS[kind]):  # A hunter's camp can be built at once.
+			continue
 		var given := {"kind": kind, "day": 0, "building": Warnings.BUILDS[kind]}
 		check(Advice.warning(sim, given)["say"].contains("our engineer"), "nobody speaks of the engineer: '%s'" % Advice.warning(sim, given)["say"])

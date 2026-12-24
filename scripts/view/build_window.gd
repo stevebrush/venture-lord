@@ -160,12 +160,13 @@ func _turn_to(wanted: Tab) -> void:
 
 
 ## What isn't shown at all yet: whatever there has been no cause to think of. So all that is
-## grayed out is for the engineer to work out.
+## grayed out is for the engineer to work out, or has been spoken of and needs a ship.
 const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD]
 
 
 func _is_offered(kind: String) -> bool:
-	return Construction.waits_for(_sim, kind) not in HIDDEN
+	var waits := Construction.waits_for(_sim, kind)
+	return waits not in HIDDEN and (waits != Defs.Unlock.SHIP or Research.is_suggested(_sim, kind))
 
 
 ## Every kind of building, with those that can be built now before the rest.

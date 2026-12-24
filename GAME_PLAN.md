@@ -342,8 +342,8 @@ Steve asked how to bring in new buildings, gifts, features and natural events wi
 
 | Chapter | The question | Buildings | From the neighbors | New to do | Event |
 |---|---|---|---|---|---|
-| 1. The first summer, May to December 1607 (built) | Can you keep them alive? | Well, smokehouse, chapel | Good land and hollows; corn unasked | Exploring, trading | The salt river |
-| 2. First supply, January 1608 (built, but for the beads) | Gold for London, or food? | Watch house, cooperage | Blue beads win a great deal, while they are few | Send people to dig for gold. The ship stays until she is loaded, and her sailors eat from your stores | Fire in a hard frost |
+| 1. The first summer, May to December 1607 (built) | Can you keep them alive? | Only the rudest seven, listed below | Good land and hollows; corn unasked | Exploring, trading | The salt river |
+| 2. First supply, January 1608 (built, but for the beads) | Gold for London, or food? | Well, chapel, watch house, cooperage, smokehouse, kitchen, outpost, corn fields | Blue beads win a great deal, while they are few | Send people to dig for gold. The ship stays until she is loaded, and her sailors eat from your stores | Fire in a hard frost |
 | 3. The *Phoenix*, April 1608 | Can you feed yourselves? | Blacksmith, sawpit | Girdling, beans and weirs, in time for planting | Hatchets made to trade, once copper is cheap. Hogs and hens | Drought |
 | 4. Second supply, October 1608 | Goods for London, or wood for winter? | Tar kiln, glasshouse; houses, with the first wives | Powhatan asks for swords | Crown Powhatan as London orders, or refuse | A hard winter |
 | 5. The hungry spring, 1609, with no ship | Hold together, or scatter? | Blockhouse at the neck | Oysters and wild roots | Send parties away to live off the land | Rats and rot in the corn |
@@ -381,13 +381,22 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 
 *To settle when building it:* Gates can come as late as 5 June in `voyages.gd`, which leaves no time for the choice. De La Warr's day has to be uncertain, or whoever knows the history only has to wait.
 
+*Built: the limits of the first year (December 2026).* Steve asked that the player be limited before the first supply, "but only just", so that it plays much as it went. Survival isn't limited.
+
+- *Before a ship:* lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, and a graveyard at the first death. There are 10 axes, 18 sets of hooks and 4 muskets, enough for two lumber camps, three stages and one hunter's camp. So the tools are the limit, and not a number of buildings.
+- *With the first supply:* well, chapel, watch house, cooperage, smokehouse, kitchen, outpost and corn fields. The finer ones still go through the engineer. *With the second supply:* houses, as the first wives come then. The table is `OPENS` in `voyages.gd`. The neighbors neither sell nor give seed corn, or teach what is no use, until then.
+- *The advisers:* of the river, one says that nobody can dig a well yet, and that food, a dry bed and good heart are what bring the sick through. From 15 September another warns that the fish leave in November, and to build a hunter's camp. Without one, every colony tried was dead before the ship came.
+- *London expects the first summer:* in the first letter, only deaths past 40 of every 100 count against the governor, and not past 8. Without that, 6 of 10 governors were recalled over the second supply for deaths that they could not have prevented. With it, 1 of 10 was.
+- *Measured* with the balance tool's governor, who plays badly: about 34 of 100 are alive when the first supply lands, from 22 to 49 over ten games. It was about 55 before the limits, and in truth 38 of 104. With two stages and not three it was 18, and some colonies starved, so there are three. About 86 are alive in mid-September 1608, against 124 before.
+- *History:* a rough church was there in 1607, and the fort's first well was dug early in 1609. So the chapel comes late here and the well early, for the game's sake. The numbers of tools are the game's. The palisade of 1607 is missing until chapter 6.
+
 *Built: the calendar and chapter 2.*
 
 - *Five ships* (`voyages.gd`): the first supply between 20 December and 15 February with 60 people, the *Phoenix* in the spring with 40, the second supply in the autumn of 1608 with 70, the third in August 1609 with 200, and Gates after the governor's term. The people are history's and always come. The food is the game's, and the goods go from 60% to all of it by how many orders were carried out.
 - *The Phoenix brings no letter.* She left England beside Newport. When she did judge the governor, on orders 80 days old, it cost 24 points of London's opinion, and one governor in six was recalled for it. So the orders of the first supply stand until the autumn.
 - *The gold* counts as an order done (+3, against −6 for one missed), and costs 4 points when London learns that it was dirt. Lumber fills her as well, and earns up to 4. The sailors ate for 14 weeks in 1608; a barrel a day is the game's.
 - *The fire* comes once, 4 to 10 days after the first supply lands, at the first hard frost if there is one, and only where a hearth is lit in a home. Whoever leaves gaps wider than two cells loses one building. A site's window warns of roofs too close.
-- *Measured:* eight games with the balance tool's governor, who never loads the ship. 50 of 100 were alive before the first supply came. The two ships made them 150, and 126 were alive at the end of August 1608, so about 25 died, from 14 to 40 by the map. In truth about 28 of 158 did. Nobody was recalled.
+- *Measured:* eight games with the balance tool's governor, who never loads the ship. 50 of 100 were alive before the first supply came. The two ships made them 150, and 126 were alive at the end of August 1608, so about 25 died, from 14 to 40 by the map. In truth about 28 of 158 did. Nobody was recalled. (This was before the limits above.)
 - *Left:* blue beads. The history says that the fire took the palisade, arms and bedding too. In the game only buildings and what is in them burn.
 
 *In the order to build:* (1) the real ship calendar (built); (2) chapter 2, the fire, the gold and the ship that stays (built); (3) chapter 3, hatchets and hogs; (4) chapter 4, with Powhatan; (5) chapter 5; (6) chapters 6 and 7 together with the ending, as attacks on the colony are the largest piece. Each can be played as it lands. Survival keeps its ships every four months, and gets the buildings but not the story.

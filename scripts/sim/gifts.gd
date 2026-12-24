@@ -4,6 +4,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 
 ## PLACES can be given again and again, while there is anywhere the colony hasn't seen.
 enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES, SMOKING }
@@ -16,6 +17,10 @@ const GOODS := {
 	Gift.SEED: {B.Good.SEED: 2},
 }
 const OFFERED := 3
+## What is no use without a kind of building, and isn't given while that waits for a ship.
+const NEEDS := {
+	Gift.SEED: Defs.FIELD, Gift.GIRDLING: Defs.FIELD, Gift.BEANS: Defs.FIELD, Gift.SMOKING: Defs.SMOKEHOUSE,
+}
 
 
 static func knows(sim: Colony, lesson: Gift) -> bool:
@@ -27,17 +32,17 @@ static func price(sim: Colony) -> int:
 	return B.GIFT + B.GIFT_MORE * sim.neighbors.gifts_had
 
 
-## Three to choose from. Better friends have more to teach.
+## Three to choose from, or two if there is no use for more. Better friends have more to teach.
 static func choose_offers(sim: Colony) -> Array[int]:
 	var lessons: Array[int] = []
 	for lesson in LESSONS:
-		if not knows(sim, lesson):
+		if not knows(sim, lesson) and _is_of_use(sim, lesson):
 			lessons.append(lesson)
 	var has_places := not unseen(sim, sim.map.fields).is_empty() or not unseen(sim, sim.map.springs).is_empty()
 	if has_places:
 		lessons.append(Gift.PLACES)
 	var goods: Array[int] = []
-	goods.assign(GOODS.keys())
+	goods.assign(GOODS.keys().filter(func(gift: Gift) -> bool: return _is_of_use(sim, gift)))
 	_shuffle(sim, lessons)
 	_shuffle(sim, goods)
 	if has_places and sim.neighbors.gifts_had <= 1:  # What anyone would ask first.
@@ -46,6 +51,10 @@ static func choose_offers(sim: Colony) -> Array[int]:
 	var offers := lessons.slice(0, 2 if sim.neighbors.regard >= B.GOOD_FRIENDS else 1)
 	offers.append_array(goods.slice(0, OFFERED - offers.size()))
 	return offers
+
+
+static func _is_of_use(sim: Colony, gift: Gift) -> bool:
+	return sim.unlock_all or not NEEDS.has(gift) or not sim.ship.keeps_waiting(NEEDS[gift])
 
 
 ## The middles of patches, out of these, that nobody has seen, the closest first.

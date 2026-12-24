@@ -132,6 +132,11 @@ static func jamestown() -> RefCounted:
 	place.is_tidal = true
 	place.bargains_hard = true
 	place.keeps_history = true
+	# Enough for two lumber camps, three fishing stages and one hunter's camp, until a ship
+	# brings more. The numbers are the game's: with one stage less, some colonies starve.
+	place.axes = 10
+	place.hooks = 18
+	place.muskets = 4
 	place.rainfall = 60  ## 1606 to 1612 was the driest seven years in 770, by the tree rings.
 	place.ship_food = 50  ## The ships brought more mouths than food, and there are fish enough.
 	return place

@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -28,7 +28,11 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const BUILDS := {
 	Kind.WATER: Defs.WELL, Kind.THEFT: Defs.WATCH_HOUSE, Kind.CATCH: Defs.SMOKEHOUSE,
 	Kind.COLD_MEALS: Defs.KITCHEN, Kind.GRIEF: Defs.CHAPEL, Kind.HOMES: Defs.HOUSE,
+	Kind.FISH_LEAVE: Defs.HUNTING_CAMP,
 }
+## Those that are news even when what would help has to wait for a ship. The rest are kept
+## until it has come.
+const TOLD_ANYWAY: Array[Kind] = [Kind.WATER, Kind.THEFT]
 
 ## The kinds that are worth saying again, this many days later. The rest are said once.
 const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300, Kind.FIREWOOD: 300}
@@ -39,6 +43,8 @@ static func new_day(sim: Colony) -> void:
 		return
 	for kind: Kind in Kind.values():
 		if not _may_say(sim, kind):
+			continue
+		if BUILDS.has(kind) and sim.ship.keeps_waiting(BUILDS[kind]) and not TOLD_ANYWAY.has(kind):
 			continue
 		if not is_so(sim, kind):
 			continue
@@ -110,6 +116,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return is_near and Housing.homes(sim) < sim.settlers.size() * 3 / 4
 		Kind.FIREWOOD:
 			return Winter.is_short(sim)
+		Kind.FISH_LEAVE:  # At Jamestown, where there is little else to eat that winter.
+			return sim.ship.is_real and Calendar.is_in_season(sim.day(), B.WARN_FISH_LEAVE, B.FISH_RETURN) and not has(sim, Defs.HUNTING_CAMP, true)
 		Kind.LONDON:
 			return sim.ending == Standing.Ending.PLAYING and sim.day() >= B.WARN_LONDON and Standing.would_be(sim) < B.WARNED_BELOW
 	return false

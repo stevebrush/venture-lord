@@ -33,13 +33,13 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.FAR_FOOD:
 			return "Food is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "With a storehouse beside it,")]
 		Why.FAR_WATER:
-			return "Water is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "With a well beside it,")]
+			return "Water is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "With water beside it,")]
 		Why.FAR_WOOD:
 			return "Lumber is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "With a lumber camp close by,")]
 		Why.FAR_STORE:
 			return "The store is %s away. %s" % [Widgets.feet(far), _gain(building, reason, "Beside it,")]
 		Why.FOUL_WATER:
-			return "The water makes people sick. %s" % ("It will be better after the summer." if reason["well"] else "A well nearby would be better.")
+			return "The water makes people sick. %s" % ("It will be better after the summer." if reason["well"] else "Fresh water nearby would be better.")
 		Why.ATE_FAR:
 			return "%s ate cold, as they are too far away. They need a cook fire of their own." % Widgets.people(count)
 		Why.ATE_COLD:

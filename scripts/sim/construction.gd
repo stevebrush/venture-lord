@@ -100,6 +100,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	var unlock: Defs.Unlock = Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE)
 	if sim.unlock_all:
 		return Defs.Unlock.NONE
+	if sim.ship.keeps_waiting(kind):
+		return Defs.Unlock.SHIP
 	var has_happened := true
 	match unlock:
 		Defs.Unlock.SEED:

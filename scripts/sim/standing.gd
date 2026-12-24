@@ -73,7 +73,8 @@ static func _for_deaths(sim: Colony) -> int:
 	if dead == 0:
 		return B.FOR_NO_DEATHS
 	var percent := dead * 100 / maxi(1, sim.settlers.size() + dead)
-	return -clampi((percent - B.DEATHS_EXPECTED) / B.DEATHS_FOR_ONE, 0, B.MOST_AGAINST_DEATHS)
+	var expected := B.DEATHS_EXPECTED_AT_FIRST if sim.ship.is_real and sim.evaluations.is_empty() else B.DEATHS_EXPECTED
+	return -clampi((percent - expected) / B.DEATHS_FOR_ONE, 0, B.MOST_AGAINST_DEATHS)
 
 
 static func _for_neighbors(sim: Colony) -> int:

@@ -104,6 +104,7 @@ func test_warnings_have_words() -> void:
 		var who := [Widgets.ENGINEER] if kind == Warnings.Kind.PLANS else [Widgets.SOLDIER, Widgets.SAILOR]
 		check(said["who"] in who and said["say"].length() > 60, "%s: %s" % [Warnings.Kind.keys()[kind], said])
 	check_eq(titles.size(), Warnings.Kind.size(), "different titles")
+	sim.ship.landings.append({"day": 0, "met": [], "missed": []})  # Before it, there can't be a well.
 	for cause: int in Settler.Cause.values():
 		var words: String = Advice.warning(sim, {"kind": Warnings.Kind.SICK, "day": 3, "sick_of": cause})["say"]
 		check(words.contains(Advice.SICKNESS[cause]), "of cause %d he says '%s'" % [cause, words])

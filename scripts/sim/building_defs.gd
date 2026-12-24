@@ -45,7 +45,8 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## What has to happen before something can be built: nothing, having seed corn, someone
 ## dying, the colony being in TROUBLE for want of it or London ordering it, and then the
 ## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD }
+## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest

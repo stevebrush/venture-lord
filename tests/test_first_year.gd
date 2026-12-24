@@ -1,0 +1,182 @@
+extends "res://tests/test_case.gd"
+## What the first year at Jamestown is limited to, until the supply ships come: seven kinds of
+## building, few tools, and advisers who say so.
+
+const Advice := preload("res://scripts/view/advice.gd")
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Place := preload("res://scripts/sim/place.gd")
+const Research := preload("res://scripts/sim/research.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
+
+const AT_ONCE: Array[String] = [
+	Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP,
+]
+
+
+func _jamestown() -> Colony:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	return sim
+
+
+func _elsewhere() -> Colony:
+	var sim := Colony.new()
+	sim.setup(1)
+	return sim
+
+
+func _skip_to(sim: Colony, day: int) -> void:
+	sim.tick_count = day * B.TICKS_PER_DAY
+
+
+## As if this many ships had come.
+func _after(sim: Colony, ships: int) -> void:
+	while sim.ship.landings.size() < ships:
+		sim.ship.landings.append({"day": sim.day(), "met": [], "missed": [], "food": 0, "people": 0, "wives": 0})
+
+
+func _add(sim: Colony, kind: String) -> void:
+	var building := Building.new()
+	building.kind = kind
+	building.id = sim.next_building_id
+	sim.next_building_id += 1
+	building.done = true
+	sim.buildings.append(building)
+
+
+func test_what_can_be_built_before_a_ship() -> void:
+	var sim := _jamestown()
+	for kind in Defs.CAN_BUILD:
+		var waits := Construction.waits_for(sim, kind)
+		if kind in AT_ONCE:
+			check_eq(waits, Defs.Unlock.NONE, "what a %s waits for" % kind)
+		elif kind == Defs.GRAVEYARD:
+			check_eq(waits, Defs.Unlock.DEATH, "what a graveyard waits for")
+		elif kind == Defs.DIGGINGS:
+			check_eq(waits, Defs.Unlock.GOLD, "what digging waits for")
+		else:
+			check_eq(waits, Defs.Unlock.SHIP, "what a %s waits for" % kind)
+	# Nothing gets round it: neither trouble, nor plans, nor seed corn.
+	sim.has_had_seed = true
+	sim.studied[Defs.WELL] = 100
+	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.SHIP, "a field with seed in store")
+	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.SHIP, "a well he has worked out")
+	_after(sim, 1)
+	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.NONE, "a field after the first supply")
+	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.NONE, "a well after it")
+	check_eq(Construction.waits_for(sim, Defs.OUTPOST), Defs.Unlock.NONE, "an outpost after it")
+	check_eq(Construction.waits_for(sim, Defs.WATCH_HOUSE), Defs.Unlock.PLANS, "a watch house, which London ordered")
+	_after(sim, 2)
+	check_eq(Construction.waits_for(sim, Defs.HOUSE), Defs.Unlock.SHIP, "a house after the Phoenix")
+	_after(sim, 3)
+	check(Construction.waits_for(sim, Defs.HOUSE) != Defs.Unlock.SHIP, "a house still waits after the wives came")
+
+
+func test_survival_is_not_limited() -> void:
+	var sim := _elsewhere()
+	for kind: String in Voyages.OPENS:
+		check(Construction.waits_for(sim, kind) != Defs.Unlock.SHIP, "a %s waits for a ship" % kind)
+	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES, "axes")
+	check_eq(Tools.total(sim, B.Good.HOOKS), B.START_HOOKS, "fish hooks")
+	check_eq(Tools.total(sim, B.Good.MUSKET), B.START_MUSKETS, "muskets")
+	check(Trading.sells_seed(sim), "nobody sells seed corn")
+	_skip_to(sim, 145)
+	check(not Warnings.is_so(sim, Warnings.Kind.FISH_LEAVE), "the warning about the fish")
+
+
+## Enough for two lumber camps, three fishing stages and one hunter's camp.
+func test_few_tools() -> void:
+	var sim := _jamestown()
+	check_eq(Tools.total(sim, B.Good.AXE), 2 * int(Defs.DEFS[Defs.LUMBER_CAMP]["workers"]), "axes")
+	check_eq(Tools.total(sim, B.Good.HOOKS), 3 * int(Defs.DEFS[Defs.FISHING_STAGE]["workers"]), "fish hooks")
+	check_eq(Tools.total(sim, B.Good.MUSKET), int(Defs.DEFS[Defs.HUNTING_CAMP]["workers"]), "muskets")
+
+
+func test_the_river_with_no_well() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 60)
+	Health.fall_sick(sim, sim.settlers[0], Settler.Cause.WATER)
+	for i in 8:
+		Warnings.new_day(sim)
+	var told := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.WATER)
+	check_eq(told.size(), 1, "warnings of the river")
+	var said: String = Advice.warning(sim, told[0])["say"]
+	check(said.contains("until a ship") and said.contains("September") and not said.contains("engineer"), "they say '%s'" % said)
+	for given in sim.warnings:
+		check(not Advice.warning(sim, given)["say"].contains("engineer"), "told to ask the engineer: '%s'" % Advice.warning(sim, given)["say"])
+	for each in Advice.for_colony(sim):
+		check(not each[1].contains("engineer") and not each[1].contains("Dig a well"), "advised to do what can't be done: '%s'" % each[1])
+	check(not Research.can_study(sim, Defs.WELL), "the engineer can work on it")
+	# They remember it when the ship is in.
+	_after(sim, 1)
+	check(Research.can_study(sim, Defs.WELL), "the engineer can't be asked once she is in")
+	check(Advice.warning(sim, told[0])["say"].contains("engineer"), "and nobody says so")
+
+
+## What only suggests a building is kept until it can be thought of.
+func test_nothing_is_suggested_too_soon() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 60)
+	sim.catch_gone_bad = B.WARN_ROT
+	for i in 12:
+		Warnings.new_day(sim)
+	check(not sim.warnings.any(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.CATCH), "a smokehouse is suggested")
+	_after(sim, 1)
+	for i in 12:
+		Warnings.new_day(sim)
+	check(sim.warnings.any(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.CATCH), "and never is after the ship")
+
+
+func test_hunters_before_the_fish_go() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 130)
+	check(not Warnings.is_so(sim, Warnings.Kind.FISH_LEAVE), "too soon")
+	_skip_to(sim, 145)
+	check(Warnings.is_so(sim, Warnings.Kind.FISH_LEAVE), "nothing in the last week of September")
+	for i in 12:
+		Warnings.new_day(sim)
+	var told := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.FISH_LEAVE)
+	check_eq(told.size(), 1, "times they say it")
+	check(Advice.warning(sim, told[0])["say"].contains("hunter's camp"), "they say '%s'" % Advice.warning(sim, told[0])["say"])
+	_add(sim, Defs.HUNTING_CAMP)
+	check(not Warnings.is_so(sim, Warnings.Kind.FISH_LEAVE), "said though there is one")
+
+
+## London blames the governor less for the first summer, which he can do little about.
+func test_what_london_makes_of_the_first_summer() -> void:
+	var weights: Array[int] = []
+	for sim: Colony in [_jamestown(), _elsewhere()]:
+		while sim.dead.size() < 60:
+			Health.die(sim, sim.settlers[0], "sickness")
+		weights.append(Standing._for_deaths(sim))
+	check_eq(weights, [-(60 - B.DEATHS_EXPECTED_AT_FIRST) / B.DEATHS_FOR_ONE, -(60 - B.DEATHS_EXPECTED) / B.DEATHS_FOR_ONE] as Array[int], "for sixty dead of a hundred")
+	var sim := _jamestown()
+	Standing.judge(sim)
+	while sim.dead.size() < 60:
+		Health.die(sim, sim.settlers[0], "sickness")
+	check_eq(Standing._for_deaths(sim), weights[1], "for as many after the first letter")
+
+
+func test_no_seed_before_there_can_be_fields() -> void:
+	var sim := _jamestown()
+	sim.neighbors.seed = 3
+	sim.neighbors.food = 10
+	check_eq(Trading.on_offer(sim, null), Vector2i(0, 10), "what they offer")
+	for i in 40:
+		var gifts := Gifts.choose_offers(sim)
+		check(gifts.size() >= 2, "only %d gifts to choose from" % gifts.size())
+		for gift in gifts:
+			check(not Gifts.NEEDS.has(gift), "a gift that is no use: %s" % Gifts.Gift.keys()[gift])
+	_after(sim, 1)
+	check_eq(Trading.on_offer(sim, null), Vector2i(3, 10), "what they offer after the ship")

@@ -235,6 +235,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no plans", "The engineer hasn't worked out how to build one yet."]
 		Defs.Unlock.GOLD:
 			return ["no ship to load", "There is no ship waiting for gold."]
+		Defs.Unlock.SHIP:
+			return ["needs a ship", "Nobody here knows how to make one. A ship from England may bring someone who does."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]

@@ -87,6 +87,9 @@ const FOR_AN_ORDER := 3
 const AGAINST_AN_ORDER := -6
 const FOR_NO_DEATHS := 3
 const DEATHS_EXPECTED := 8  ## Percent of the colony between two ships.
+## The same in the first letter at Jamestown, where nothing can be done about the river until
+## that ship comes. About 60 of every 100 died there.
+const DEATHS_EXPECTED_AT_FIRST := 40
 const DEATHS_FOR_ONE := 2  ## Percent more than that for each point.
 const MOST_AGAINST_DEATHS := 30
 const WELL_STORED := 60  ## Days of food.
@@ -517,6 +520,7 @@ const RUN_TO := Vector2i(7, 31)
 const RUN_CATCH := 300
 const FISH_LEAVE := Vector2i(11, 15)
 const FISH_RETURN := Vector2i(3, 1)
+const WARN_FISH_LEAVE := Vector2i(9, 15)  ## When an adviser says to have hunters ready.
 
 ## Rivers. All of these are in tiles, and how far up is from the mouth.
 const MOUTH_AWAY := Vector2i(27, 42)  ## Along the shore from the landing place.

@@ -33,9 +33,15 @@ static func party_in_town(sim: Colony) -> Expedition:
 	return null
 
 
+## Whether there is any use for seed corn yet. If not, nobody offers it.
+static func sells_seed(sim: Colony) -> bool:
+	return sim.unlock_all or not sim.ship.keeps_waiting(Defs.FIELD)
+
+
 ## The barrels of seed corn (x) and food (y) the neighbors have to trade.
 static func on_offer(sim: Colony, party: Expedition) -> Vector2i:
-	return Vector2i(sim.neighbors.seed, sim.neighbors.food) if party == null else party.offered
+	var there := Vector2i(sim.neighbors.seed, sim.neighbors.food) if party == null else party.offered
+	return there if sells_seed(sim) else Vector2i(0, there.y)
 
 
 ## See Neighbors.quote().

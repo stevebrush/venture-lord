@@ -21,6 +21,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 func _colony(place: Place = Place.jamestown(), seed_value := 1) -> Colony:
 	var sim := Colony.new()
 	sim.setup(seed_value, place)
+	sim.apply_command({"type": "dev_unlock", "on": true})  # At Jamestown, outposts wait for a ship.
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 	return sim
 

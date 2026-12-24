@@ -358,8 +358,12 @@ func _trade(sim: Colony) -> void:
 		if sim.neighbors.gifts.has(gift):
 			sim.apply_command({"type": "choose_gift", "gift": gift})
 			break
-	var wants_seed := sim.day() < 55 or sim.day() > 300
-	for deal: Array in [[3, 0, 1], [3, 0, 0], [2, 0, 1], [2, 0, 0], [1, 0, 1], [1, 0, 0]] if wants_seed else [[0, 4, 3], [0, 0, 3], [0, 4, 2], [0, 0, 2], [0, 4, 1], [0, 0, 1], [0, 3, 0], [0, 1, 0]]:
+	var wants_seed := Trading.sells_seed(sim) and (sim.day() < 55 or sim.day() > 300)
+	if not Trading.sells_seed(sim) and sim.day() < 70:  # The copper buys food in the autumn, when it is needed.
+		if sim.apply_command({"type": "trade", "seeds": 0, "barrels": 0, "axes": 0, "gift": true}) != "":
+			sim.apply_command({"type": "end_visit"})
+		return
+	for deal: Array in [[3, 0, 1], [3, 0, 0], [2, 0, 1], [2, 0, 0], [1, 0, 1], [1, 0, 0]] if wants_seed else [[0, 4, 3], [0, 0, 3], [0, 4, 2], [0, 0, 2], [0, 4, 1], [0, 0, 1], [0, 16, 0], [0, 12, 0], [0, 9, 0], [0, 6, 0], [0, 3, 0], [0, 1, 0]]:
 		for gift: bool in [true, false]:  # They bring one back.
 			if Trading.trade_problem(sim, null, deal[0], deal[1], deal[2], gift) == "":
 				sim.apply_command({"type": "trade", "seeds": deal[0], "barrels": deal[1], "axes": deal[2], "gift": gift})

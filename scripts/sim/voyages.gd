@@ -9,6 +9,7 @@ extends RefCounted
 ## Gates reached them from Bermuda on 23 May 1610.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 
 ## The first and last day each can come into sight. What it brings, if the last orders were all
 ## carried out, and the people, who come whatever was done. "hold": loads that it waits for
@@ -37,6 +38,14 @@ const JAMESTOWN: Array[Dictionary] = [
 		"food": 300, "axes": 20, "hooks": 12, "muskets": 12, "copper": 60, "people": 120, "wives": 20,
 	},
 ]
+## How many of these have to come before each of these buildings can be thought of. Before the
+## first, people had a storehouse, rough lodgings, and what they caught. The fort's first well
+## was dug early in 1609, so it is early here, or a second summer would be as deadly.
+const OPENS := {
+	Defs.WELL: 1, Defs.CHAPEL: 1, Defs.WATCH_HOUSE: 1, Defs.COOPERAGE: 1, Defs.SMOKEHOUSE: 1, Defs.KITCHEN: 1,
+	Defs.OUTPOST: 1, Defs.FIELD: 1,
+	Defs.HOUSE: 3,  # The first wives come with the second supply, after the Phoenix.
+}
 const ALL_MET := 10  ## Orders, or more. The first voyage was fitted out before anyone could judge.
 const GOODS: Array[String] = ["food", "axes", "hooks", "muskets", "copper"]
 

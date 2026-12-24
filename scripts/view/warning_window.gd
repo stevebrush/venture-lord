@@ -8,6 +8,7 @@ signal build_wanted(kind: String)
 
 const Advice := preload("res://scripts/view/advice.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 
 const WIDTH := 360.0
@@ -68,7 +69,7 @@ func open(sim: Colony, given: Dictionary) -> void:
 	_words.text = "“%s”" % said["say"]
 	_who.text = "— %s" % said["who"]
 	_portrait.texture = Portrait.of(said["who"])
-	go_button.visible = given.has("building")
 	_kind = given.get("building", "")
-	go_button.text = "Build it" if said["who"] == Widgets.ENGINEER else "See the engineer"
+	go_button.visible = _kind != "" and not sim.ship.keeps_waiting(_kind)
+	go_button.text = "Build it" if said["who"] == Widgets.ENGINEER or _kind == Defs.HUNTING_CAMP else "See the engineer"
 	visible = true

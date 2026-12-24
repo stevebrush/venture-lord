@@ -11,6 +11,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
 
 const WIDTH := 640.0
 const HEIGHT := 610.0  ## The most of it that shows at once. The rest scrolls.
@@ -19,6 +20,7 @@ const BROUGHT := {
 	Defs.COOPERAGE: ["a cooper with his tools", "a cooperage"],
 	Defs.WATCH_HOUSE: ["irons and a great lantern", "a watch house"],
 	Defs.CHAPEL: ["a bell", "a chapel"],
+	Defs.WELL: ["men who can sink a shaft", "a well"],
 }
 
 ## The real ships, in the order they came. See Voyages.
@@ -80,12 +82,17 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		])
 	var things: Array[String] = []
 	var kinds: Array[String] = []
-	for kind in Orders.newly_asked(sim) if not is_silent else ([] as Array[String]):
+	var opened := Voyages.OPENS.keys().filter(func(kind: String) -> bool: return is_real and Voyages.OPENS[kind] == number + 1)
+	for kind: String in BROUGHT:
+		if is_silent or not (opened.has(kind) or Orders.newly_asked(sim).has(kind)):
+			continue
 		if Construction.waits_for(sim, kind) == Defs.Unlock.PLANS:
 			things.append(BROUGHT[kind][0])
 			kinds.append(BROUGHT[kind][1])
 	if not things.is_empty():
 		_say("It also brought %s. You can now ask the engineer to work out %s." % [Widgets.listed(things), Widgets.listed(kinds)])
+	if opened.has(Defs.FIELD):
+		_say("You can build outposts now too, and plant corn in the spring, if the %s will sell you seed." % sim.neighbors.people()["name"])
 	_column.add_child(Widgets.section("Orders that still stand" if is_silent else "New orders from the Council"))
 	for order in Orders.current(sim):
 		_column.add_child(Widgets.order_row(order, Orders.is_met(sim, order), "", WIDTH))

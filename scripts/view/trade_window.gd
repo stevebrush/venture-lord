@@ -46,6 +46,7 @@ var _offer: Label
 var _gifts: VBoxContainer  ## In place of the bargain, until one has been chosen.
 var _bargain: VBoxContainer
 var _seed_row: Dictionary
+var _seed_rules: Label
 var _copper_row: Dictionary
 var _axe_row: Dictionary
 var _gift_button: Button
@@ -93,10 +94,10 @@ func _init() -> void:
 	column = _bargain
 	_seed_row = _add_row(column, "Seed corn", func(by: int) -> void: _seeds += by)
 	# What it says on the sack.
-	var rules := Widgets.small("Plant from %s to %s. Ripe in %d days. Not for eating." % [
+	_seed_rules = Widgets.small("Plant from %s to %s. Ripe in %d days. Not for eating." % [
 		Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY), B.GROW_DAYS
 	])
-	column.add_child(rules)
+	column.add_child(_seed_rules)
 	_copper_row = _add_row(column, "Food for copper", func(by: int) -> void: _barrels += by)
 	_axe_row = _add_row(column, "Food for axes", func(by: int) -> void: _axes += by)
 	_add_gift(column)
@@ -187,7 +188,7 @@ func _add_row(column: VBoxContainer, text: String, change: Callable) -> Dictiona
 	var have := Widgets.label()
 	Widgets.tint(have, Widgets.INK_FADED)
 	line.add_child(have)
-	return {"fewer": fewer, "count": count, "more": more, "price": price, "have": have}
+	return {"line": line, "fewer": fewer, "count": count, "more": more, "price": price, "have": have}
 
 
 func _add_gift(column: VBoxContainer) -> void:
@@ -221,11 +222,15 @@ func _refresh() -> void:
 	_mood.text = "The %s are %s." % [people["name"], Widgets.feeling(near.regard)]
 	if is_choosing:
 		_title.text = "%s has brought a gift in return" % people["speaker"]
-		_offer.text = "You sit, share a pipe and eat before anyone speaks. Then %s offers you a choice of three things, in the name of %s, the weroance of the %s." % [
-			people["speaker"], people["leader"], people["name"]
+		_offer.text = "You sit, share a pipe and eat before anyone speaks. Then %s offers you a choice of %s things, in the name of %s, the weroance of the %s." % [
+			people["speaker"], "three" if near.gifts.size() > 2 else "two", people["leader"], people["name"]
 		]
 		return
-	var goods := "%s of seed corn and %s of food" % [Widgets.barrels(there.x), Widgets.barrels(there.y)]
+	var goods := "%s of food" % Widgets.barrels(there.y)
+	if Trading.sells_seed(_sim):
+		goods = "%s of seed corn and %s" % [Widgets.barrels(there.x), goods]
+	for part: CanvasItem in [_seed_row["line"], _seed_rules]:
+		part.visible = Trading.sells_seed(_sim)
 	if _party == null:
 		_title.text = "%s has come to trade" % people["speaker"]
 		_offer.text = "They have brought %s, and want %s most this time." % [goods, "axes" if near.wants_axes else "copper"]
