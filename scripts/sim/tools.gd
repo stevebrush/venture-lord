@@ -48,14 +48,19 @@ static func to_give(sim: Colony, tool: B.Good) -> int:
 	return clampi(spare(sim, tool), 0, count)
 
 
-## How many could be handed over if people had to leave their work for it: any in store, and
-## any in someone's hands at home.
+## How many could be handed over if people had to leave their work for it: every one but those
+## that parties have with them.
 static func at_hand(sim: Colony, tool: B.Good) -> int:
-	var claims := Claims.of(sim)
-	var count := 0
-	for store in sim.buildings:
-		count += _unclaimed(store, tool, claims)
-	return count + _holders(sim, tool).size()
+	var count := total(sim, tool)
+	for settler in sim.settlers:
+		if settler.site < 0:
+			count -= int(settler.tool == tool) + (settler.load if settler.carrying == tool else 0)
+	return count
+
+
+## How many could be handed over before anyone had to leave their work, wherever they are.
+static func can_spare(sim: Colony, tool: B.Good) -> int:
+	return clampi(spare(sim, tool), 0, at_hand(sim, tool))
 
 
 ## Everyone at home with one in their hands, those who don't need it first.
@@ -73,14 +78,18 @@ static func _needs(sim: Colony, settler: Settler, tool: B.Good) -> bool:
 	return site != null and needed_at(site) == tool
 
 
-## Takes this many out of the stores, and then out of people's hands. Whoever is left with
-## none to work with goes home.
+## Takes this many: out of the stores first, then those that nobody needs, wherever they are, and
+## then out of people's hands. Whoever is left with none to work with goes home.
 static func hand_over(sim: Colony, tool: B.Good, count: int) -> void:
-	var claims := Claims.of(sim)
-	for store in sim.buildings:
-		var taken := mini(count, _unclaimed(store, tool, claims))
-		store.add(tool, -taken)
-		count -= taken
+	count -= _take_stored(sim, tool, count)
+	for settler in _holders(sim, tool):
+		if count > 0 and not _needs(sim, settler, tool):
+			settler.tool = B.Good.NONE
+			count -= 1
+	if count > 0:
+		count -= _take_moving(sim, tool, count)
+		count -= _take_stored(sim, tool, count)
+		count -= _take_lying(sim, tool, count)
 	for settler: Settler in _holders(sim, tool).slice(0, count):
 		settler.tool = B.Good.NONE
 		if _needs(sim, settler, tool):
@@ -92,6 +101,48 @@ static func hand_over(sim: Colony, tool: B.Good, count: int) -> void:
 		)
 		Crews.send_home(sim, short[0])
 	sim.revision += 1
+
+
+static func _take_stored(sim: Colony, tool: B.Good, wanted: int) -> int:
+	var claims := Claims.of(sim)
+	var taken := 0
+	for store in sim.buildings:
+		var some := mini(wanted - taken, _unclaimed(store, tool, claims))
+		store.add(tool, -some)
+		taken += some
+	return taken
+
+
+## From whoever is carrying them to a store. Those still on their way to fetch some are stopped,
+## so that these can be had from where they lie.
+static func _take_moving(sim: Colony, tool: B.Good, wanted: int) -> int:
+	var taken := 0
+	for settler in sim.settlers:
+		if settler.task != Settler.Task.HAUL or settler.good != tool or settler.to_id == Settler.TO_HAND or settler.site < 0:
+			continue
+		if settler.carrying == tool:
+			var some := mini(wanted - taken, settler.load)
+			settler.load -= some
+			taken += some
+			if settler.load > 0:
+				continue
+			settler.carrying = B.Good.NONE
+		settler.clear_task()
+	return taken
+
+
+static func _take_lying(sim: Colony, tool: B.Good, wanted: int) -> int:
+	var claims := Claims.of(sim)
+	var taken := 0
+	for key: Vector3i in sim.piles.keys():
+		if key.z != tool:
+			continue
+		var some := clampi(sim.piles[key] - int(claims.piles.get(key, 0)), 0, wanted - taken)
+		taken += some
+		sim.piles[key] -= some
+		if sim.piles[key] == 0:
+			sim.piles.erase(key)
+	return taken
 
 
 ## Has someone put away a tool they don't need, or fetch the one they do. Returns false

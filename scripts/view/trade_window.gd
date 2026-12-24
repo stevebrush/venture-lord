@@ -21,6 +21,7 @@ const PORTRAIT_SIZE := Vector2(165, 198)
 const WIDTH := 470.0
 const COUNT_WIDTH := 28.0
 const ICON := 28.0
+const OUT_OF_REACH := Color(1, 1, 1, 0.45)  ## For a gift there isn't the copper for.
 const LOOKS := {
 	Gifts.Gift.DEER: ["A deer", "Killed this morning. 6 barrels of meat."],
 	Gifts.Gift.CORN: ["Corn from their stores", "8 barrels, ready to cook."],
@@ -51,6 +52,7 @@ var _seed_row: Dictionary
 var _copper_row: Dictionary
 var _axe_row: Dictionary
 var _gift_button: Button
+var _gift_line: HBoxContainer  ## What is on it.
 var _gift_box: TextureRect
 var _gift_text: Label
 var _warning: Label  ## That an axe would come out of someone's hands.
@@ -222,6 +224,7 @@ func _add_gift(column: VBoxContainer) -> void:
 	)
 	column.add_child(_gift_button)
 	var line := HBoxContainer.new()
+	_gift_line = line
 	line.set_anchors_preset(Control.PRESET_FULL_RECT)
 	line.add_theme_constant_override("separation", 10)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -271,13 +274,15 @@ func _refresh() -> void:
 	_totals["axes"].text = str(Tools.total(_sim, B.Good.AXE) - _axes)
 	_totals["seed"].text = str(there.x - _seeds)
 	_totals["food"].text = str(there.y - _barrels - bargain["food"])
-	var in_use := _axes - Tools.to_give(_sim, B.Good.AXE)
+	var in_use := _axes - Tools.can_spare(_sim, B.Good.AXE)
 	_warning.visible = in_use > 0
-	_warning.text = "This takes %s from people at work with them." % ("an axe" if in_use == 1 else "%d axes" % in_use)
+	_warning.text = "Every axe left is in use. %s will have to stop felling trees." % Widgets.sentence(Widgets.people(in_use)).trim_suffix(".")
 	_gift_text.text = "Give %d copper as a gift" % Gifts.price(_sim)
 	_gift_box.texture = Widgets.icon("box_ticked" if _gift else "box")
 	_gift_button.set_pressed_no_signal(_gift)
 	_gift_button.disabled = not _gift and _sim.copper < paid + Gifts.price(_sim)
+	_gift_line.modulate = OUT_OF_REACH if _gift_button.disabled else Color.WHITE
+	_gift_button.tooltip_text = "You don't have enough copper." if _gift_button.disabled else ""
 	_trade.disabled = _problem(_seeds, _barrels, _axes) != ""
 
 

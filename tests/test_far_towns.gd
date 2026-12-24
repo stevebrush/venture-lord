@@ -24,7 +24,8 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 
 const UP_RIVER := Expedition.Goal.UP_RIVER
 const DOWN := Expedition.Goal.LEFT  ## Along the shore, at Jamestown.
-const AUTUMN := B.FAR_SMOKE_FROM + 27  ## 28 September 1608.
+const AUTUMN := 516  ## 28 September 1608.
+const SHIP_CAME := 267  ## 23 January 1608.
 
 
 func _jamestown() -> Colony:
@@ -47,20 +48,22 @@ func _in_autumn() -> Colony:
 	sim.neighbors.ticks_left = 100000
 	sim.apply_command({"type": "dev_meet"})
 	sim.tick_count = AUTUMN * B.TICKS_PER_DAY
+	_note_ship(sim)
 	return sim
+
+
+## As if the first ship from England had been and gone.
+func _note_ship(sim: Colony) -> void:
+	sim.ship.landings.append({
+		"day": SHIP_CAME, "met": [], "missed": [], "food": 0, "axes": 0, "hooks": 0, "muskets": 0,
+		"copper": 0, "people": 0, "wives": 0, "bonus": 0,
+	})
 
 
 func _reload(sim: Colony) -> Colony:
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	return loaded
-
-
-## As it is once their smoke has been seen.
-func _second_year() -> Colony:
-	var sim := _jamestown()
-	sim.tick_count = B.FAR_SMOKE_FROM * B.TICKS_PER_DAY
-	return sim
 
 
 func _go(sim: Colony, goal: Expedition.Goal) -> void:
@@ -91,19 +94,30 @@ func test_who_lives_past_the_edge() -> void:
 	check(Exploring.has_explored(elsewhere, UP_RIVER), "there seems to be more to find")
 
 
-## In the first year the way that leads there finds nobody. In the second autumn there is smoke.
+## Until the first ship comes there are three ways to go, and no more. The day after, there is smoke.
 func test_finding_them() -> void:
 	var sim := _jamestown()
-	for goal: Expedition.Goal in [DOWN, DOWN, Expedition.Goal.RIVER]:
+	Trading.meet(sim)
+	sim.neighbors.ticks_left = 100000
+	sim.meetings.clear()
+	var ways := func() -> Array: return Expedition.Goal.values().filter(func(goal: Expedition.Goal) -> bool: return not Exploring.offer(sim, goal).is_empty())
+	check_eq(ways.call(), [Expedition.Goal.TOWN, Expedition.Goal.LEFT, Expedition.Goal.RIGHT], "trips in the first year")
+	check(sim.apply_command({"type": "explore", "goal": Expedition.Goal.RIVER}) != "", "a party goes up the smaller river")
+	for goal: Expedition.Goal in [DOWN, DOWN]:
 		_go(sim, goal)
 	check(sim.meetings.is_empty(), "somebody was met in the first year")
-	sim.tick_count = (B.FAR_SMOKE_FROM - 1) * B.TICKS_PER_DAY
-	check(Exploring.offer(sim, UP_RIVER).is_empty(), "there is a trip to them before there is smoke")
-	for i in B.TICKS_PER_DAY:
+	for i in 12 * B.TICKS_PER_DAY:
+		sim.apply_command({"type": "dev_ship"})
+		if not sim.ship.landings.is_empty():
+			break
 		sim.tick()
-	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "far_smoke"), "nobody says that there is smoke")
-	check_eq(Calendar.text(sim.day()), "1 September 1608", "when it is seen")
-	sim = _second_year()
+	check_eq(sim.ship.landings.size(), 1, "ships that came")
+	check(Exploring.offer(sim, UP_RIVER).is_empty(), "there is a trip to them before there is smoke")
+	sim.news.clear()
+	for i in 2 * B.TICKS_PER_DAY:
+		sim.tick()
+	check_eq(sim.news.filter(func(item: Dictionary) -> bool: return item["kind"] == "far_smoke").size(), 1, "times that anyone says there is smoke")
+	check_eq(ways.call(), [Expedition.Goal.TOWN, Expedition.Goal.RIGHT, UP_RIVER], "trips once the ship has come")
 	check_eq(Exploring.far_smoke(sim).size(), 1, "columns of smoke")
 	check_eq(Widgets.goal_title(sim, UP_RIVER), "Smoke up the Chickahominy", "what the trip is called")
 	var far := Exploring.offer(sim, UP_RIVER)

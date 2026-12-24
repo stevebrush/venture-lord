@@ -193,7 +193,7 @@ static func new_day(sim: Colony) -> void:
 	var near := sim.neighbors
 	if not near.bargains_hard:
 		return
-	if sim.day() == B.FAR_SMOKE_FROM and Exploring.knows_far_towns(sim):
+	if Exploring.knows_far_towns(sim) and sim.day() == int(sim.ship.landings[0]["day"]) + 1:
 		sim.tell({"kind": "far_smoke"})
 	if comes_first(sim) and near.visit == Neighbors.Visit.AWAY and sim.day() >= B.FIRST_COMES:
 		invite(sim)

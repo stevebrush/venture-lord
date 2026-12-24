@@ -19,7 +19,7 @@ extends SceneTree
 ## Add --shipfood=0 to have the ships from England bring that percentage of their usual food,
 ## --barrels=130 to begin with that many, or --trade=no to buy nothing. At Jamestown a party goes to buy
 ## corn by boat every 25 days in the autumn, or not with --boat=no. Add --far=yes to go to
-## the Chickahominy too, by turns, once their smoke is seen in the second autumn.
+## the Chickahominy too, by turns, once their smoke is seen after the first ship.
 ## Add --react=yes to build more fishing stages and hunter's camps when food runs short, as a
 ## player would, while there are idle people for them.
 ## Add --plans=all to have the engineer know how to build everything from the start, or

@@ -55,8 +55,8 @@ static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 			return sim.neighbors.is_met
 		Expedition.Goal.UP_RIVER:
 			return not sim.others.has(goal) or sim.others[goal].is_met or not knows_far_towns(sim)
-		Expedition.Goal.RIVER:
-			return sim.map.course.is_empty() or trips_done(sim, goal) > 0
+		Expedition.Goal.RIVER:  # Those who go to whoever lives up it see all of it on their way.
+			return sim.map.course.is_empty() or sim.others.has(Expedition.Goal.UP_RIVER) or trips_done(sim, goal) > 0
 	return trips_done(sim, goal) >= (1 if is_upstream(sim, goal) else SHORE_TRIPS)
 
 
@@ -73,10 +73,11 @@ static func down_goal(sim: Colony) -> Expedition.Goal:
 	return Expedition.Goal.RIGHT if river_goal(sim) == Expedition.Goal.LEFT else Expedition.Goal.LEFT
 
 
-## Whether anyone has seen the smoke of the towns past the edge of the map. That is only in the
-## second autumn, so that the closest neighbors have the first year to themselves.
+## Whether anyone has seen the smoke of the towns past the edge of the map. That is only from the
+## day after the first ship from England came in, so that until then there are only the closest
+## neighbors to deal with.
 static func knows_far_towns(sim: Colony) -> bool:
-	return not sim.others.is_empty() and sim.day() >= B.FAR_SMOKE_FROM
+	return not sim.others.is_empty() and not sim.ship.landings.is_empty() and sim.day() > int(sim.ship.landings[0]["day"])
 
 
 ## Where the way to each of those towns leaves the map, once anyone has seen their smoke.

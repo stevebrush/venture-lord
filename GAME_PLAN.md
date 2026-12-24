@@ -347,13 +347,13 @@ What history says, where a note asked:
 - *Rewards for exploring.* Fishing spots are no reward to a colony with few hooks, so there are other towns to buy corn from now: see below. Not built, from what Newport and Smith did in 1607: sassafras to dig and send home, and a chart of the river that pleases London.
 - *The food count* takes in every barrel again, with those waiting at stages and camps. Steve only wanted to know where they all were, which its tooltip and Stores say.
 
-**The Chickahominy (built, December 2026).** At Jamestown only, past the edge of the map (`sim.others`). On 1 September 1608 smoke is seen far up their river. It has a card, first to go and meet them, and then to trade.
+**The Chickahominy (built, December 2026).** At Jamestown only, past the edge of the map (`sim.others`). The day after the first ship from England comes in, smoke is seen far up their river. Until then the only trips are to the Paspahegh and up and down the James, as the smaller river had nobody to find. (It was 1 September 1608 before Steve's fourth playthrough.) It has a card, first to go and meet them, and then to trade.
 
-- *One close people, and one far one.* The Kecoughtan, at the mouth of the James, were built too, and taken out again. They had little corn and bargained as the Paspahegh do, so they added a trip and no new choice. Steve worried that three peoples would draw the player away from the one the game begins with. So the Paspahegh have the first year to themselves, and are the only ones who visit, take gifts and teach. The Chickahominy only sell corn. They are for a colony that the Paspahegh have no corn for, or won't deal with.
+- *One close people, and one far one.* The Kecoughtan, at the mouth of the James, were built too, and taken out again. They had little corn and bargained as the Paspahegh do, so they added a trip and no new choice. Steve worried that three peoples would draw the player away from the one the game begins with. So the Paspahegh have the months until that ship to themselves, and are the only ones who visit, take gifts and teach. The Chickahominy only sell corn. They are for a colony that the Paspahegh have no corn for, or won't deal with.
 - *Powhatan comes next* of the people here. The Paspahegh were under him and the Chickahominy were not, so he adds to the story there is, and should judge the governor by how he has treated them.
 - *The trade-off:* 11 days there and back against 5, and there is one shallop. They have more, and ask the same of the hungry. Whoever has lately sold corn for copper wants more for the next.
 - *Fed by their hosts.* A party that goes by boat to trade takes no food with it. It used to need a few barrels, and a colony with bare stores could not go for corn just when it had to.
-- *History.* Smith went to them in November 1607, and came home with boatloads. They had elders and no weroance. The numbers are the game's, and so is waiting for the second autumn.
+- *History.* Smith went to them in November 1607, and came home with boatloads. They had elders and no weroance. The numbers are the game's, and so is waiting for the first ship.
 - *Not built:* nothing that is done to one people is heard of by the other.
 
 **After a third playthrough of Jamestown (built, December 2026).**

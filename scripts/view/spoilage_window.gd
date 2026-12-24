@@ -71,6 +71,7 @@ static func remedies(sim: Colony) -> Array[Array]:
 		[B.Good.CATCH, "Don't catch more fish and meat than your cooks can use. They always take it first."],
 		[B.Good.FOOD, "Keep the rest in a storehouse on dry ground, away from marsh."],
 		[B.Good.BAD, "Remove bad barrels before the rot spreads."],
+		[B.Good.BAD_CATCH, "If there is nothing else to eat, have it cooked. Spoiled food makes people far more ill when it is eaten cold."],
 	]
 	if _can_have(sim, Defs.SMOKEHOUSE):
 		said.append([B.Good.CATCH, "Smoke the fish and meat that are left over, and they will keep."])

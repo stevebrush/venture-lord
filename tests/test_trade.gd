@@ -112,6 +112,38 @@ func test_trade_axes_for_corn() -> void:
 	check_eq(post.amount(B.Good.CORN), barrels + 1, "corn for an axe and a little copper")
 
 
+## One that nobody needs is sold sooner than one in use, wherever it is.
+func test_trade_takes_the_spare_axe() -> void:
+	for where: String in ["in a store", "on the ground", "on the way to a store", "about to be fetched", "in the hands of the idle"]:
+		var sim := _colony()
+		var post := _post(sim)
+		var camp := _place(sim, sim.map.landing - Vector2i(12, 4), Defs.LUMBER_CAMP)
+		_staff(sim, camp, 5)
+		_run_until(sim, func() -> bool: return sim.settlers.filter(func(each: Settler) -> bool: return each.tool == B.Good.AXE).size() == 5, 4)
+		sim.apply_command({"type": "dev_axes", "count": 6 - B.START_AXES})
+		_wait_for_traders(sim)
+		sim.neighbors.food = 20
+		var store: Building = sim.buildings.filter(func(each: Building) -> bool: return each.amount(B.Good.AXE) > 0)[0]
+		var idle: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.is_idle())[0]
+		idle.clear_task()
+		if where in ["on the ground", "in the hands of the idle"]:
+			store.add(B.Good.AXE, -1)
+		if where == "on the ground":
+			Hauling.add_pile(sim, idle.cell(), B.Good.AXE, 1)
+		elif where == "in the hands of the idle":
+			idle.tool = B.Good.AXE
+		elif where != "in a store":
+			check(Hauling.start_haul(sim, idle, B.Good.AXE, 1, store.cell, store.id, post.id), "nobody could fetch it")
+			if where == "on the way to a store":
+				store.add(B.Good.AXE, -1)
+				idle.carrying = B.Good.AXE
+		check_eq([Tools.total(sim, B.Good.AXE), Tools.can_spare(sim, B.Good.AXE)], [6, 1], "%s: axes, and those nobody needs" % where)
+		check_eq(_trade(sim, 0, 1), "", "%s: selling it" % where)
+		check_eq([Tools.total(sim, B.Good.AXE), Tools.can_spare(sim, B.Good.AXE), sim.workers_at(camp.id).size()], [5, 0, 5], "%s: axes left, and people at the camp" % where)
+		_run(sim, 1)
+		check_eq(Tools.total(sim, B.Good.AXE), 5, "%s: axes a day later" % where)
+
+
 func test_trade_where_they_come_to() -> void:
 	var sim := _colony()
 	Trading.meet(sim)
