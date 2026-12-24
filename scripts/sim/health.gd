@@ -35,7 +35,7 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 ## spirits or without a home makes it likelier and deadlier, and good spirits and a house
 ## that is kept keep it off.
 static func update_health(sim: Colony, settler: Settler) -> void:
-	_fade(settler, B.TAINT_LASTS)
+	_fade(settler, B.TIDAL_LASTS if sim.is_tidal else B.TAINT_LASTS)
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home() and not Camp.sleeps_out(sim, settler):
 		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)

@@ -39,6 +39,7 @@ const Supply := preload("res://scripts/sim/supply.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
+const Water := preload("res://scripts/sim/water.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -58,7 +59,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 53
+const SAVE_VERSION := 54
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -122,6 +123,7 @@ var barrels_spoiled := 0  ## Bad ones that were lost, or thrown out.
 var food_bought := 0
 var seed_bought := 0
 var has_had_seed := false
+var is_tidal := false  ## See Place. The shore is deadly in summer and fresh from autumn.
 var learned: Array[int] = []  ## What the neighbors have taught the colony. See gifts.gd.
 var corn_grown := 0
 var corn_before_season := 0  ## How much of that was before this planting season.
@@ -156,6 +158,9 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "frost_soon", with how many "fields" still have corn standing
 ##   "ripe", "harvest" when the last is picked, and "frost" when it kills what is
 ##       still standing, with the field's "name" and how much "corn"
+##   "relief", corn that the neighbors of that "name" gave unasked, and how much "food"
+##   "copper_falls" in worth, as a ship's sailors trade it
+##   "river_fresh" and "river_salt", as the time of year changes it
 ##   "hard_frost" sets in, with how many people are "exposed" to it
 var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
@@ -175,6 +180,9 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	rng.seed = seed_value
 	map.generate(rng, place)
 	neighbors.who = place.neighbors
+	is_tidal = place.is_tidal
+	neighbors.bargains_hard = place.bargains_hard
+	neighbors.relief_from = B.RELIEF_FROM if place.bargains_hard else -1
 
 	var landing := Construction.add_building(self, Defs.LANDING, map.landing)
 	landing.done = true
@@ -234,6 +242,8 @@ func tick() -> void:
 	if tick_count % B.TICKS_PER_DAY == 0:
 		map.breed_fish(B.WEIR_BREEDS if Gifts.knows(self, Gifts.Gift.WEIRS) else 100)
 		neighbors.new_day(day(), weather.raining)
+		Trading.new_day(self)
+		Water.tell_season(self)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
 		Burial.tidy(self)
@@ -534,6 +544,7 @@ func to_dict() -> Dictionary:
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
 		"has_had_seed": has_had_seed,
+		"is_tidal": is_tidal,
 		"learned": learned.duplicate(),
 		"corn_grown": corn_grown,
 		"corn_before_season": corn_before_season,
@@ -630,6 +641,7 @@ func from_dict(data: Dictionary) -> void:
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
 	has_had_seed = data["has_had_seed"]
+	is_tidal = data["is_tidal"]
 	learned.clear()
 	for lesson: Variant in data["learned"]:
 		learned.append(int(lesson))

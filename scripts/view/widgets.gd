@@ -339,7 +339,8 @@ static func water_here(sim: Colony, cell: Vector2i) -> String:
 	if not sim.map.river.has(cell):
 		return shore(sim)
 	var is_fresh: bool = sim.map.river[cell]
-	return "%s, the water is %s" % ["above the tide" if is_fresh else "salt from the tide", WATERS[Water.water_at(sim, cell) if is_fresh else Water.shore_water(sim)]]
+	var is_washed := not is_fresh and Water.shore_water(sim) == B.Water.SWEET
+	return "%s, the water is %s" % ["above the tide" if is_fresh else ("fresh until May" if is_washed else "salt from the tide"), WATERS[Water.water_at(sim, cell) if is_fresh else Water.shore_water(sim)]]
 
 
 ## How good the shore's water is, and whether that is about to change.

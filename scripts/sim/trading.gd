@@ -12,9 +12,11 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -158,6 +160,43 @@ static func meet(sim: Colony) -> void:
 		sim.neighbors.plan_visit(B.FIRST_VISIT, sim.rng)
 
 
+## Where they bargain hard: they set out with corn in the first autumn, unasked, even to a
+## colony they have only heard of, and copper is worth less for each day that sailors have
+## to trade it in.
+static func new_day(sim: Colony) -> void:
+	var near := sim.neighbors
+	if not near.bargains_hard:
+		return
+	if near.relief_from >= 0 and sim.day() >= near.relief_from:
+		if sim.day() > B.RELIEF_UNTIL:
+			near.relief_from = -1
+		elif near.regard >= B.REGARD_REFUSES:
+			if near.visit == Neighbors.Visit.AWAY:
+				invite(sim)
+			if near.visit == Neighbors.Visit.COMING:
+				near.is_met = true
+				near.relief_from = -1
+				near.relief = B.RELIEF * (60 + near.regard * 4 / 5) / 100
+	if sim.ship.at == Ship.At.HERE and not sim.ship.landings.is_empty() and near.copper_worth > B.COPPER_LEFT:
+		if near.copper_worth == 100 and near.is_met:
+			sim.tell({"kind": "copper_falls"})
+		near.copper_worth = maxi(B.COPPER_LEFT, near.copper_worth - B.COPPER_FALLS)
+
+
+## They see how much food there is, and ask what the hungry will pay. Not on the day they
+## came to give some away.
+static func size_up(sim: Colony) -> void:
+	var near := sim.neighbors
+	near.presses = 100
+	if not near.bargains_hard or near.relief > 0:
+		return
+	var left := Food.days_of_food(sim)
+	if left < B.OUT_AT or Food.count_hungry(sim) * 100 >= sim.settlers.size() * B.OUT_HUNGRY:
+		near.presses = B.PRESSES_OUT
+	elif left < B.LOW_AT:
+		near.presses = B.PRESSES_LOW
+
+
 static func update_neighbors(sim: Colony) -> void:
 	if not sim.neighbors.is_met:
 		return
@@ -170,7 +209,11 @@ static func update_neighbors(sim: Colony) -> void:
 			if sim.neighbors.ticks_left <= 0:
 				invite(sim)
 		Neighbors.Visit.COMING:
+			size_up(sim)
 			sim.neighbors.arrive(sim.day())
+			if sim.neighbors.relief > 0:
+				bring_in(sim, B.Good.FOOD, sim.neighbors.relief)
+				sim.tell({"kind": "relief", "name": sim.neighbors.people()["name"], "food": sim.neighbors.relief})
 			# They see how many have died, and that the colony is weak.
 			if Burial.lying_near(sim, meeting_place(sim).rect().get_center(), B.BODY_SEEN) > 0:
 				sim.neighbors.regard = maxi(0, sim.neighbors.regard - B.BODIES_SEEN)

@@ -20,6 +20,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const PORTRAIT_SIZE := Vector2(165, 198)
 const WIDTH := 470.0
 const COUNT_WIDTH := 28.0
+const MANY_DEAD := 10
 const LOOKS := {
 	Gifts.Gift.DEER: ["A deer", "Killed this morning. 6 barrels of meat."],
 	Gifts.Gift.CORN: ["Corn from their stores", "8 barrels, ready to cook."],
@@ -228,9 +229,18 @@ func _refresh() -> void:
 	if _party == null:
 		_title.text = "%s has come to trade" % people["speaker"]
 		_offer.text = "They have brought %s, and want %s most this time." % [goods, "axes" if near.wants_axes else "copper"]
+		if near.relief > 0:
+			_title.text = "The %s have brought you food" % people["name"]
+			_offer.text = "%s says that %s, their weroance, has heard that you %s. %s of corn and bread are yours, and they ask for nothing. They have %s more to trade." % [
+				people["speaker"], people["leader"], "bury your people every day" if _sim.dead.size() >= MANY_DEAD else "have no corn of your own", Widgets.sentence(Widgets.barrels(near.relief)), goods
+			]
 	else:
 		_title.text = "Your party is in the town"
 		_offer.text = "%s receives them. The town can spare %s." % [people["leader"], goods]
+	if near.presses > 100:
+		_offer.text += " They can see that you %s, and ask %s." % ["are starving" if near.presses >= B.PRESSES_OUT else "are short of food", "twice the price" if near.presses >= B.PRESSES_OUT else "more for it"]
+	if near.copper_worth < 100:
+		_offer.text += " Copper buys %s, since the sailors gave so much away." % ("half what it did" if near.copper_worth <= B.COPPER_LEFT else "less every day")
 	if near.regard < B.REGARD_REFUSES:
 		_offer.text = "They won't trade with you. They might take a gift."
 	var bargain := Trading.quote(_sim, _party, _seeds, _barrels, _axes)

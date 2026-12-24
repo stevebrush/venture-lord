@@ -362,6 +362,7 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		return
 	if party.goal == Expedition.Goal.TOWN:
 		if sim.neighbors.is_met:
+			Trading.size_up(sim)
 			party.offered.x = sim.rng.randi_range(B.TOWN_SEED.x, B.TOWN_SEED.y)
 			party.offered.y = sim.neighbors.food_to_spare(sim.day(), sim.rng) * B.TOWN_FOOD / 100
 			party.is_bargaining = true

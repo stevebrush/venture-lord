@@ -363,6 +363,15 @@ const RIVER_WATER: Array[Water] = [
 ]
 ## What a meal's worth of each does to someone, towards falling sick (see SICKENS_AT).
 const WATER_HARMS: Array[int] = [0, 100, 250, 400]
+## The same where the shore is a river that the tide turns salt in summer, as at Jamestown
+## (Place.is_tidal): far worse, but fresh again from September, and people get over it sooner.
+## With no well, it kills four in ten there by the middle of September, as it did in 1607.
+const TIDAL_WATER: Array[Water] = [
+	Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.POOR, Water.FOUL,
+	Water.UNBEARABLE, Water.UNBEARABLE, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
+]
+const TIDAL_HARMS: Array[int] = [0, 100, 400, 700]
+const TIDAL_LASTS := 97  ## For TAINT_LASTS.
 ## How many tiles further cooks will go for sweet water than for each of these.
 const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
 const RIVER_REACH := 24.0  ## Tiles. Nobody carries a bucket further than this from the river.
@@ -675,6 +684,23 @@ const GLUT_LASTS := 98  ## Percent left after a day.
 const FIRST_VISIT := Vector2i(6, 9)
 const DAYS_BETWEEN_VISITS := Vector2i(34, 50)
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
+
+## Where they bargain hard, as at Jamestown (Place.bargains_hard). In the first autumn they
+## set out with corn as a gift, for a colony they like as well as at first.
+const RELIEF_FROM := 132  ## 10 September.
+const RELIEF_UNTIL := 183  ## They wait this long for a colony they won't trade with.
+const RELIEF := 30  ## Barrels.
+## Percent they ask of a colony with food for less than so many days, or with so many hungry
+## in a hundred.
+const PRESSES_LOW := 140
+const PRESSES_OUT := 200
+const LOW_AT := 25.0
+const OUT_AT := 10.0
+const OUT_HUNGRY := 25
+## While a ship from England lies at the landing place, her sailors trade copper as they like,
+## and each day it is worth this much less, in percent, down to COPPER_LEFT. It stays so.
+const COPPER_FALLS := 5
+const COPPER_LEFT := 50
 
 ## What they think of the colony, out of 100.
 const REGARD := 50

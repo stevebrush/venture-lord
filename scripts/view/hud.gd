@@ -356,6 +356,16 @@ func _show_news(sim: Colony) -> void:
 			if item["food"] > 0:
 				bought.append("%s of food" % Widgets.barrels(item["food"]))
 			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
+		elif item["kind"] == "relief":
+			lines.append("The %s have brought you %s of corn and bread, and asked for nothing." % [item["name"], Widgets.barrels(item["food"])])
+		elif item["kind"] == "copper_falls":
+			lines.append("The sailors are trading copper with the %s as they please. By the time they sail, yours will buy half of what it did." % sim.neighbors.people()["name"])
+			bad = true
+		elif item["kind"] == "river_fresh":
+			lines.append("The river is running fresh again. Its water will be sweet until May.")
+		elif item["kind"] == "river_salt":
+			lines.append("The tide is turning the river salt. By July its water will kill people.")
+			bad = true
 		elif item["kind"] == "unlocked":
 			lines.append("You have seed corn. Now you can dig corn fields and plant it.")
 		elif item["kind"] == "families":

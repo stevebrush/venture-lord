@@ -304,7 +304,7 @@ static func cook(sim: Colony, settler: Settler) -> void:
 		kitchen.add(B.Good.WATER, -1)
 		if kitchen.amount(B.Good.WATER) == 0:
 			kitchen.foul = 0
-		kitchen.taint = (kitchen.taint * kitchen.cooked + B.WATER_HARMS[bad] * made) / (kitchen.cooked + made)
+		kitchen.taint = (kitchen.taint * kitchen.cooked + Water.harm(sim, bad) * made) / (kitchen.cooked + made)
 		kitchen.cooked += made
 		sim.barrels_cooked += 1
 		settler.clear_task()

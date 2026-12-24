@@ -37,6 +37,10 @@ const DROUGHT_TELLS := Vector2i(6, 10)  ## When the ground shows it, until the h
 const DROUGHT_ENDS := Vector2i(9, 1)
 const GEESE_NEAR := Vector2i(9, 10)  ## When to think of a camp for them.
 const WELL_STOCKED := 30.0  ## Days of food.
+## When to spend copper, ahead of the first ship. See Neighbors.copper_worth.
+const SAILORS_TOLD := Vector2i(9, 20)
+const SAILORS_GONE := Vector2i(3, 1)
+const SPARE_COPPER := 10
 const NEARLY_OUT := 12.0
 const FEW_FISH := 0.25
 const SETTLED_BY := 120  ## Days before anyone expects much to have been done.
@@ -91,6 +95,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	var camped := _camped_out(sim)
 	if camped != "" and is_cold and not sickness.contains("the cold"):
 		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, sir, too far from their beds. From October the cold will be at them. Bring them in before then, or build them a roof out there." % camped])
+	if _sailors_will_trade(sim):
+		said.append([Widgets.SAILOR, "I've traded on the sly myself, sir. The week a ship comes in, every sailor aboard will be at it, and copper will buy half of what it does now. If you want corn, buy it before she's here, and while our stores look full. They ask double of a starving man."])
 	if sim.thefts > sim.thieves_caught and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
 		said.append([Widgets.SOLDIER, "Food is going missing, sir. Hungry men will steal, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch, and let them see a thief whipped.", "Have our engineer work out a watch house, and we'll put muskets in it.")])
 	var bad := sim.total_stored(B.Good.BAD)
@@ -336,6 +342,12 @@ static func _water(sim: Colony) -> String:
 	if far:
 		return "The cooks are walking half the day for water. Put a fire near the well, sir, and the men will go where the food is."
 	return ""
+
+
+## Whether the first ship will soon spoil the price of copper, and there is some left to spend.
+static func _sailors_will_trade(sim: Colony) -> bool:
+	var near := sim.neighbors
+	return near.bargains_hard and near.is_met and near.regard >= B.REGARD_REFUSES and sim.ship.landings.is_empty() and Calendar.is_in_season(sim.day(), SAILORS_TOLD, SAILORS_GONE) and sim.copper >= SPARE_COPPER
 
 
 ## Whether it is a summer in a country where little rain falls.

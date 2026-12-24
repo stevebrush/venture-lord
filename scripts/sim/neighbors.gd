@@ -40,6 +40,13 @@ var wants_axes := false  ## More than copper. Otherwise the other way round.
 var pleased := false  ## They got something out of coming.
 var gifts: Array[int] = []  ## To choose from, until the player has. See gifts.gd.
 
+## Whether they bargain as those round Jamestown did. See Place.
+var bargains_hard := false
+var relief_from := -1  ## The day they set out with corn, unasked, or less than 0.
+var relief := 0  ## The barrels of it that they have with them, or gave when they came.
+var presses := 100  ## Percent of the usual that they ask, having seen how things are.
+var copper_worth := 100  ## Percent of what it was. Sailors trade it away.
+
 var gifts_had := 0  ## How many the colony has given them.
 var owes_gift := false  ## They have been given one, and will bring one when they next come.
 
@@ -71,7 +78,7 @@ func new_day(day: int, raining: bool) -> void:
 func barrel_worth(day: int) -> int:
 	var worth: int = B.FOOD_WORTH[int(Calendar.date(day)["month"]) - 1]
 	worth = worth * 100 / harvest
-	return maxi(1, worth * (120 - regard * 2 / 5) / 100)
+	return maxi(1, worth * (120 - regard * 2 / 5) / 100 * presses / 100)
 
 
 ## What a bargain comes to: the "copper" they want for this many barrels of seed
@@ -104,7 +111,7 @@ func seed_price(day: int, had := copper_had) -> int:
 
 
 func _in_copper(value: int, had: int) -> int:
-	var worth := B.COPPER_WORTH * (100 if wants_axes else B.WANTED) * B.COPPER_GLUT
+	var worth := B.COPPER_WORTH * (100 if wants_axes else B.WANTED) * B.COPPER_GLUT / 100 * copper_worth
 	worth /= B.COPPER_GLUT + had
 	return maxi(1, ceili(value * 100.0 / worth))
 
@@ -150,6 +157,7 @@ func arrive(day: int) -> void:
 ## Starts for home, and makes up their mind about how it went.
 func leave() -> void:
 	visit = Visit.GOING
+	relief = 0
 	food = 0
 	seed = 0
 	if not gifts.is_empty():  # Nobody chose. They bring them again.
@@ -186,6 +194,11 @@ func to_dict() -> Dictionary:
 		"who": who,
 		"is_met": is_met,
 		"food_gone": food_gone,
+		"bargains_hard": bargains_hard,
+		"relief_from": relief_from,
+		"relief": relief,
+		"presses": presses,
+		"copper_worth": copper_worth,
 		"gifts": gifts.duplicate(),
 		"gifts_had": gifts_had,
 		"owes_gift": owes_gift,
@@ -215,6 +228,11 @@ func from_dict(data: Dictionary) -> void:
 	who = data["who"]
 	is_met = data["is_met"]
 	food_gone = int(data["food_gone"])
+	bargains_hard = data["bargains_hard"]
+	relief_from = int(data["relief_from"])
+	relief = int(data["relief"])
+	presses = int(data["presses"])
+	copper_worth = int(data["copper_worth"])
 	gifts.clear()
 	for gift: Variant in data["gifts"]:
 		gifts.append(int(gift))

@@ -45,6 +45,12 @@ var ship_stays := 0
 var ship_food := 100
 ## Percent of the usual rain. See weather.gd.
 var rainfall := 100
+## Whether the shore is a river that the tide turns salt each summer, deadly to drink, and
+## the autumn makes fresh again. See TIDAL_WATER.
+var is_tidal := false
+## Whether the neighbors bargain as those round Jamestown did: they bring corn unasked in the
+## first autumn, ask more of the hungry, and copper is worth less once sailors trade it.
+var bargains_hard := false
 const NEWPORT_SAILED := 52  ## 22 June, from 1 May.
 ## What the colony starts with.
 var settlers := B.START_SETTLERS
@@ -120,6 +126,8 @@ static func jamestown() -> RefCounted:
 	place.land = JamestownLand
 	place.chaplain = "Robert Hunt"  ## Vicar of Reculver, in Kent, who died at Jamestown in 1608.
 	place.ship_stays = NEWPORT_SAILED
+	place.is_tidal = true
+	place.bargains_hard = true
 	place.rainfall = 60  ## 1606 to 1612 was the driest seven years in 770, by the tree rings.
 	place.ship_food = 50  ## The ships brought more mouths than food, and there are fish enough.
 	return place

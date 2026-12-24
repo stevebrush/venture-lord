@@ -299,7 +299,7 @@ static func eat(sim: Colony, settler: Settler) -> void:
 		settler.last_meal = Settler.Meal.COLD if is_cold and not roasts else Settler.Meal.HOT
 		if kitchen.kind == Defs.KITCHEN and not is_cold:
 			settler.last_meal = Settler.Meal.BAKED
-		settler.drank = B.WATER_HARMS[Water.water_near(sim, kitchen)] if is_cold else kitchen.taint
+		settler.drank = Water.harm(sim, Water.water_near(sim, kitchen)) if is_cold else kitchen.taint
 		settler.ate = kitchen.rancid
 		var harm := (settler.drank + settler.ate) * served / B.MEAL
 		var from_food := settler.ate * served / B.MEAL
