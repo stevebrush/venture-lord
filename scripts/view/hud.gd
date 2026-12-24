@@ -14,6 +14,7 @@ signal rations_cut(on: bool)
 signal bad_food_ruled(keep: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
+signal lumber_loaded(count: int)
 signal desk_toggled
 signal menu_opened
 signal people_toggled
@@ -34,6 +35,7 @@ const EndingWindow := preload("res://scripts/view/ending_window.gd")
 const EvaluationWindow := preload("res://scripts/view/evaluation_window.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const FireWindow := preload("res://scripts/view/fire_window.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
@@ -83,6 +85,7 @@ var overview: OverviewMap
 var trade: TradeWindow
 var welcome: WelcomeWindow
 var warning: WarningWindow
+var fire: FireWindow
 var evaluation: EvaluationWindow
 var ending: EndingWindow
 var explore: ExploreWindow
@@ -141,6 +144,7 @@ func _ready() -> void:
 	desk.bad_food_ruled.connect(func(keep: bool) -> void: bad_food_ruled.emit(keep))
 	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
 	desk.idle_ruled.connect(func(on: bool) -> void: idle_ruled.emit(on))
+	desk.lumber_loaded.connect(func(count: int) -> void: lumber_loaded.emit(count))
 	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)
@@ -171,6 +175,8 @@ func _ready() -> void:
 	root.add_child(report)
 	ship = ShipWindow.new()
 	root.add_child(ship)
+	fire = FireWindow.new()
+	root.add_child(fire)
 	warning = WarningWindow.new()
 	root.add_child(warning)
 	menu = MenuWindow.new()
@@ -267,7 +273,7 @@ func _show_exploring(sim: Colony) -> void:
 
 ## Whether a window is up that the player has to answer before anything else.
 func is_telling() -> bool:
-	return [trade, welcome, report, evaluation, ending, ship, warning].any(func(each: Control) -> bool: return each.visible)
+	return [trade, welcome, report, evaluation, ending, ship, warning, fire].any(func(each: Control) -> bool: return each.visible)
 
 
 ## Tells the player what has happened since the last time.
@@ -377,6 +383,16 @@ func _show_news(sim: Colony) -> void:
 			lines.append("There is talk of a ship. It might come %s." % Widgets.between(item["from"], item["to"]))
 		elif item["kind"] == "sail":
 			lines.append("A sail! A ship from England is coming in.")
+		elif item["kind"] == "ship_full":
+			lines.append("The ship's hold is full, and she will sail for home.")
+		elif item["kind"] == "burned":
+			var gone := "The fire has burned itself out. It took %s" % ("1 building" if item["lost"] == 1 else "%d buildings" % item["lost"])
+			if item["food"] > 0:
+				gone += ", with %s of food" % Widgets.barrels(item["food"])
+			lines.append(gone + ".")
+			if item["homeless"] > 0:
+				lines[-1] += " %s lost the roof over them." % Widgets.sentence(Widgets.people(item["homeless"])).trim_suffix(".")
+			bad = true
 		elif item["kind"] == "ship_left":
 			lines.append("The ship has sailed for England.")
 		elif item["kind"] == "trader_away":

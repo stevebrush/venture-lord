@@ -10,6 +10,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -17,6 +18,7 @@ const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -293,6 +295,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 ## What the Build window doesn't show at the landing.
 const LATER: Array[String] = [
 	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.COOPERAGE,
+	Defs.DIGGINGS,
 ]
 
 
@@ -1509,6 +1512,91 @@ func test_a_ship_comes_in() -> void:
 	check(hud.desk._ship.text.contains("It sails in"), "the desk says '%s'" % hud.desk._ship.text)
 	check_eq(hud.desk._orders.get_child_count(), Orders.LISTS[1].size(), "new orders on the desk")
 	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
+	_main.queue_free()
+	await _frames(2)
+
+
+func test_the_first_supply() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.place = Place.jamestown()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var hud := _main._hud
+	var screen := root.get_visible_rect()
+	_stock_up(sim)
+	sim.tick_count = 240 * B.TICKS_PER_DAY
+	while sim.ship.landings.is_empty():  # The one that brought them sails first.
+		sim.apply_command({"type": "dev_ship"})
+		sim.tick()
+	_main.set_speed(1)
+	await _frames(20)
+	_main.set_speed(0)
+	await _click(_button("Very good"))
+	await _frames(2)
+	var told := "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
+	for wanted: String in ["The first supply", "Captain Newport", "She won't sail empty", "Search for gold"]:
+		check(told.contains(wanted), "the window doesn't mention '%s'" % wanted)
+	check(screen.encloses(hud.ship.panel.get_global_rect()), "its window runs off the screen")
+	await _click(_button("Very good"))
+	await _key(KEY_O)
+	await _frames(3)
+	check(hud.desk._ship.text.contains("0 of 40 loads"), "the desk says '%s'" % hud.desk._ship.text)
+	await _click(_middle(hud.desk.load_button))
+	await _frames(3)
+	check_eq(sim.ship.lumber, 5, "loads of lumber aboard")
+	check(hud.desk._ship.text.contains("5 of 40 loads"), "then the desk says '%s'" % hud.desk._ship.text)
+	await _key(KEY_O)
+
+	# Three roofs close together. The first catches, and people can save one of the others.
+	var row: Array[Building] = []
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(14)):
+		var rect := Rect2i(cell, Defs.size_of(Defs.BUNKHOUSE))
+		if row.size() < 3 and Construction.placement_problem(sim, Defs.BUNKHOUSE, cell) == "":
+			if row.is_empty() or Fire.jumps(row[-1].rect(), rect):
+				row.append(Construction.add_building(sim, Defs.BUNKHOUSE, cell))
+				Construction.finish(sim, row[-1])
+	check_eq(row.size(), 3, "bunkhouses in a row")
+	for i in sim.settlers.size():
+		sim.settlers[i].sick = 0 if i < B.FIRE_HANDS + 5 else 100
+	Fire.start(sim, row[0])
+	_main.set_speed(1)
+	await _frames(20)
+	check(hud.fire.visible and _main._is_stopped(), "nobody was told of the fire")
+	check(screen.encloses(hud.fire.panel.get_global_rect()), "its window runs off the screen")
+	check_eq(hud.fire.boxes.size(), 2, "roofs it could reach")
+	await _key(KEY_ESCAPE)
+	check(hud.fire.visible, "Escape closed it")
+	var kept: int = hud.fire.chosen()[0]
+	var other: int = hud.fire.boxes.keys().filter(func(id: int) -> bool: return id != kept)[0]
+	check(hud.fire.boxes[other].disabled, "it lets them save more than they can")
+	await _click(_middle(hud.fire.boxes[kept]))
+	await _click(_middle(hud.fire.boxes[other]))
+	check_eq(hud.fire.chosen(), [other], "what is ticked")
+	await _click(_button("Fetch water"))
+	await _frames(2)
+	check(not hud.fire.visible and not _main._map.eye.locked, "it stayed open")
+	check_eq(sim.fire["saved"], [other], "what they save")
+	_main.set_speed(0)
+	for i in B.TICKS_PER_DAY * 3:
+		sim.tick()
+	await _frames(3)
+	check(sim.building_by_id(other) != null, "what was saved burned")
+	check(sim.building_by_id(row[0].id) == null, "the first still stands")
+	check_eq(_main._map.buildings._ashes.size(), sim.ashes.size(), "burned ground drawn")
+	check(hud._news_text.text.contains("burned itself out"), "the news is '%s'" % hud._news_text.text)
+
+	# The Phoenix brings no letter, and changes no orders.
+	while sim.ship.landings.size() < 2:
+		sim.apply_command({"type": "dev_ship"})
+		sim.tick()
+	_main.set_speed(1)
+	await _frames(20)
+	check(hud.ship.visible and not hud.evaluation.visible, "she brought a letter")
+	told = "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
+	check(told.contains("Captain Nelson") and told.contains("Orders that still stand") and not told.contains("Your orders"), "her window says '%s'" % told)
 	_main.queue_free()
 	await _frames(2)
 

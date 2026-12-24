@@ -15,6 +15,7 @@ const Hunting := preload("res://scripts/sim/hunting.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Research := preload("res://scripts/sim/research.gd")
@@ -95,6 +96,11 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	var camped := _camped_out(sim)
 	if camped != "" and is_cold and not sickness.contains("the cold"):
 		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, sir, too far from their beds. From October the cold will be at them. Bring them in before then, or build them a roof out there." % camped])
+	if Lading.is_loading(sim):
+		if sim.ship.ore > 0 and Lading.aboard(sim) * 2 < sim.ship.hold:
+			said.append([Widgets.SOLDIER, "No talk, no hope and no work but dig gold, sir. If it is gold. I've seen its like in the Low Countries, and it bought nothing. Fill her with lumber and be rid of her."])
+		else:
+			said.append([Widgets.SAILOR, "That ship will lie here till she's full, sir, and forty sailors eat a barrel a day between them. London wants gold in her. She'd go sooner with lumber."])
 	if _sailors_will_trade(sim):
 		said.append([Widgets.SAILOR, "I've traded on the sly myself, sir. The week a ship comes in, every sailor aboard will be at it, and copper will buy half of what it does now. If you want corn, buy it before she's here, and while our stores look full. They ask double of a starving man."])
 	if sim.thefts > sim.thieves_caught and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):

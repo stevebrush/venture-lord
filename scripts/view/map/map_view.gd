@@ -150,6 +150,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		buildings.show_piles(sim)
 		buildings.show_dead(sim)
 		buildings.show_wrecks(sim)
+		buildings.show_ashes(sim)
 	if not eye.is_turning() and eye.toward().distance_to(_seen_side) > 0.1:
 		_seen_side = eye.toward()
 		people.set_hiders(sim.map.trees, _built_on, _seen_side)

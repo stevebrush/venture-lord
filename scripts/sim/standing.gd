@@ -11,7 +11,7 @@ const Orders := preload("res://scripts/sim/orders.gd")
 
 ## What is weighed. Each goes with a number, for the letter to quote.
 ## MEMORY is that what was praised last time is expected this time, and old faults fade.
-enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED }
+enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER }
 ## How the governor stands with them.
 enum Standing { RECALLED, WARNED, DOUBTED, TRUSTED, FAVORED }
 ## How a game can end. PLAYING until it has.
@@ -29,8 +29,9 @@ static func standing_at(reputation: int) -> Standing:
 
 
 ## Everything that would be weighed if they looked now, as [Matter, change, number], leaving
-## out whatever would make no difference.
-static func weigh(sim: Colony) -> Array[Array]:
+## out whatever would make no difference. Only with `news_from_home` does it say what London
+## made of what was sent there, as nobody here can know that.
+static func weigh(sim: Colony, news_from_home := false) -> Array[Array]:
 	var matters: Array[Array] = []
 	var add := func(matter: Matter, change: int, number: int) -> void:
 		if change != 0:
@@ -50,7 +51,16 @@ static func weigh(sim: Colony) -> Array[Array]:
 	add.call(Matter.DESERTED, maxi(B.MOST_AGAINST_DESERTERS, ran * B.AGAINST_A_DESERTER), ran)
 	var corn := sim.corn_grown - int(sim.last_look["corn"])
 	add.call(Matter.CORN, mini(B.MOST_FOR_CORN, corn / B.CORN_FOR_ONE), corn)
+	if news_from_home and has_news(sim):
+		add.call(Matter.DIRT, B.AGAINST_DIRT if sim.ship.ore > 0 else 0, sim.ship.ore)
+		add.call(Matter.LUMBER, mini(B.FOR_LUMBER, sim.ship.lumber / B.LUMBER_FOR_ONE), sim.ship.lumber)
 	return matters
+
+
+## Whether word is back of what the first supply ship took home. The Phoenix had left
+## England long before, so it comes with the ship after that.
+static func has_news(sim: Colony) -> bool:
+	return sim.ship.landings.size() >= 2 and sim.ship.ore + sim.ship.lumber > 0
 
 
 static func deaths_since(sim: Colony) -> int:
@@ -78,9 +88,9 @@ static func _for_neighbors(sim: Colony) -> int:
 
 ## What the reputation would come to if they looked now. Nobody is recalled without having
 ## been warned the time before.
-static func would_be(sim: Colony) -> int:
+static func would_be(sim: Colony, news_from_home := false) -> int:
 	var total := sim.reputation
-	for matter in weigh(sim):
+	for matter in weigh(sim, news_from_home):
 		total += int(matter[1])
 	return clampi(total, 0 if sim.reputation < B.WARNED_BELOW else B.RECALLED_BELOW, 100)
 
@@ -90,8 +100,11 @@ static func judge(sim: Colony, is_last := false) -> void:
 	if sim.ending == Ending.RECALLED or sim.is_lost():
 		return
 	var before := sim.reputation
-	var matters := weigh(sim)
-	sim.reputation = would_be(sim)
+	var matters := weigh(sim, not is_last)
+	sim.reputation = would_be(sim, not is_last)
+	if has_news(sim) and not is_last:
+		sim.ship.ore = 0
+		sim.ship.lumber = 0
 	sim.evaluations.append({
 		"day": sim.day(), "before": before, "after": sim.reputation, "matters": matters, "last": is_last,
 	})

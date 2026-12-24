@@ -17,6 +17,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
@@ -28,6 +29,7 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Saves := preload("res://scripts/view/saves.gd")
@@ -101,6 +103,7 @@ var _knows_ending := false  ## Whether the player has been told how it ended.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
 var _warnings_heard := 0  ## How many times the advisers have stopped the game to say something.
+var _fires_seen := 0
 var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
@@ -126,6 +129,7 @@ func _ready() -> void:
 		_meetings_seen = sim.meetings.size()
 		_warnings_heard = sim.warnings.size()
 		_ships_met = sim.ship.landings.size()
+		_fires_seen = sim.fires
 		_evaluations_read = sim.evaluations.size()
 		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED]
 		_hud.skip_news(sim)
@@ -172,6 +176,13 @@ func _ready() -> void:
 	_hud.bad_food_ruled.connect(func(keep: bool) -> void: command({"type": "keep_bad_food", "on": keep}))
 	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
 	_hud.idle_ruled.connect(func(on: bool) -> void: command({"type": "no_work_no_food", "on": on}))
+	_hud.lumber_loaded.connect(func(count: int) -> void: command({"type": "load_lumber", "count": count}))
+	_hud.fire.fought.connect(func(rescued: Array) -> void:
+		if command({"type": "fight_fire", "saved": rescued}):
+			_hud.fire.hide()
+			_map.eye.locked = false
+			_stop_for_player()
+	)
 	_hud.people_toggled.connect(toggle_people)
 	_hud.people.closed.connect(toggle_people)
 	_hud.people.person_chosen.connect(_find_person)
@@ -364,6 +375,16 @@ func _stop_for_player() -> bool:
 		_map.eye.visit(Vector2(sim.map.town), TOWN_ZOOM, screen.x * (_hud.welcome.FROM - 1.0) / 2.0)
 		_hud.welcome.open(sim, sim.meetings[_meetings_seen])
 		_meetings_seen += 1
+	elif sim.fires > _fires_seen:
+		_fires_seen = sim.fires
+		if not Fire.can_choose(sim):
+			return false
+		put_tool_away()
+		_clock = 0.0
+		_map.eye.locked = true
+		var screen := get_viewport().get_visible_rect().size
+		_map.eye.look_at_place(sim.building_by_id(sim.fire["first"]).middle(), screen.x * (_hud.fire.FROM - 1.0) / 2.0)
+		_hud.fire.open(sim)
 	elif _is_trading():
 		_start_trading()
 	elif sim.reports.size() > _reports_read:
@@ -895,6 +916,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			if near.is_empty():
 				return "No stores are close enough for a cooper to see to"
 			return "%s close enough to see to, with %s of food" % ["1 store" if near.size() == 1 else "%d stores" % near.size(), Widgets.barrels(Coopering.barrels_near(sim, _plan_at(cell).rect()))]
+		if _kind == Defs.DIGGINGS:
+			return "The refiners see something shining here"
 		if _kind == Defs.SMOKEHOUSE:
 			var workings := Smoking.workings(sim, _plan_at(cell))
 			return "The nearest store is %s away, and lumber %s" % [Widgets.feet(workings["catch"]), Widgets.feet(workings["wood"])]
@@ -920,6 +943,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		return "%s and others of the %s, %s" % [
 			sim.neighbors.people()["speaker"], sim.neighbors.people()["name"], Widgets.regard(sim.neighbors.regard)
 		]
+	if _map.is_ship_at(mouse) and Lading.is_loading(sim):
+		return "A ship from England, waiting for a cargo: %d of %d loads" % [Lading.aboard(sim), sim.ship.hold]
 	if _map.is_ship_at(mouse):
 		return "A ship from England"
 	if _map.camp.has_tent(cell):

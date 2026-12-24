@@ -20,10 +20,11 @@ const SMOKEHOUSE := "smokehouse"
 const WATCH_HOUSE := "watch_house"
 const COOPERAGE := "cooperage"
 const OUTPOST := "outpost"
+const DIGGINGS := "diggings"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD,
+	LUMBER_CAMP, DIGGINGS, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD,
 ]
 
 ## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
@@ -34,7 +35,7 @@ const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE]
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -43,8 +44,8 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
 ## What has to happen before something can be built: nothing, having seed corn, someone
 ## dying, the colony being in TROUBLE for want of it or London ordering it, and then the
-## engineer having PLANS for it. LATER is for what has no use in the game yet.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS }
+## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -319,6 +320,23 @@ const DEFS := {
 		"slots": 60,
 		"covered": false,
 		"homes": 0,
+	},
+	# Pits by the water, where refiners look for gold. See mining.gd.
+	DIGGINGS: {
+		"name": "Diggings",
+		"size": Vector2i(2, 2),
+		"timber": 0,
+		"work": B.TICKS_PER_DAY / 4,
+		"workers": 15,
+		"workers_fewest": 4,
+		"job": Job.DIG,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.GOLD,
+		"open": true,
 	},
 	# A small house for the watch, with the stocks before it. See discipline.gd.
 	WATCH_HOUSE: {

@@ -9,6 +9,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -108,8 +109,8 @@ func test_ship_food_for_jamestown() -> void:
 		_run(each, 54)  # Until the one that brought them has sailed.
 		var food := each.buildings[0].food()
 		var landing := _land(each)
-		check_eq(landing["food"], B.FIRST_CARGO["food"] / 2, "food from the first ship")
-		check_eq(landing["people"], B.FIRST_CARGO["people"], "people from it")
+		check_eq(landing["food"], Voyages.JAMESTOWN[0]["food"], "food from the first ship")
+		check_eq(landing["people"], Voyages.JAMESTOWN[0]["people"], "people from it")
 		check(each.buildings[0].food() - food <= landing["food"], "more was landed than it says")
 
 

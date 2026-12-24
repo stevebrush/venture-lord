@@ -75,6 +75,10 @@ func _in_words(matter: int, change: int, number: int) -> String:
 			return "Good friends with the people of the country" if change > 0 else "On bad terms with the people of the country"
 		Matter.SPIRITS:
 			return "The settlers are in good heart" if change > 0 else "The settlers are wretched"
+		Matter.DIRT:
+			return "The gold you sent home was dirt"
+		Matter.LUMBER:
+			return "The lumber you sent home sold well"
 		Matter.DESERTED:
 			return "%s ran off to the people of the country" % Widgets.people(number)
 	return "%s of corn brought in" % Widgets.barrels(number)

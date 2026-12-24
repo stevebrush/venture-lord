@@ -1,0 +1,328 @@
+extends "res://tests/test_colony.gd"
+## The first supply ship at Jamestown and what comes of it: ships on the days the real ones
+## came, one that won't sail until she is loaded, digging for gold, and the fire. Shares the
+## helpers of the other colony tests, but only runs its own.
+
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
+const Mining := preload("res://scripts/sim/mining.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
+const Place := preload("res://scripts/sim/place.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
+
+
+func _runs(method_name: String) -> bool:
+	return method_name.begins_with("test_supply_")
+
+
+func _jamestown(is_hungry := false) -> Colony:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	sim.apply_command({"type": "dev_reveal"})
+	sim.apply_command({"type": "dev_needs", "on": is_hungry})
+	return sim
+
+
+func _skip_to(sim: Colony, day: int) -> void:
+	sim.tick_count += (day - sim.day()) * B.TICKS_PER_DAY
+
+
+## Lands the next ship today, with nobody in London cross enough to end the game.
+func _land(sim: Colony) -> void:
+	sim.apply_command({"type": "dev_reputation", "reputation": 60})
+	var before := sim.ship.landings.size()
+	sim.ship.at = Ship.At.SEA
+	sim.apply_command({"type": "dev_ship"})
+	_run_until(sim, func() -> bool: return sim.ship.landings.size() > before, 3)
+	check_eq(sim.ship.landings.size(), before + 1, "ships")
+
+
+func _reload(sim: Colony) -> Colony:
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	return loaded
+
+
+func _told(sim: Colony, kind: String) -> bool:
+	return sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == kind)
+
+
+func _pits(sim: Colony) -> Building:
+	var pits := _place(sim, sim.map.landing, Defs.DIGGINGS)
+	sim.apply_command({"type": "dev_finish", "id": pits.id})
+	return pits
+
+
+## A finished building that `suits`, close to somewhere.
+func _roof(sim: Colony, kind: String, near: Vector2i, suits := func(_rect: Rect2i) -> bool: return true) -> Building:
+	for reach in 30:
+		for cell in WorldMap.cells_in(Rect2i(near, Vector2i.ONE).grow(reach)):
+			if suits.call(Rect2i(cell, Defs.size_of(kind))) and Construction.placement_problem(sim, kind, cell) == "":
+				var made := _place_at(sim, kind, cell)
+				_supply(sim, made)
+				sim.apply_command({"type": "dev_finish", "id": made.id})
+				check(made.done, "%s not finished" % kind)
+				return made
+	check(false, "no room for a %s" % kind)
+	return null
+
+
+## Three in a row, each close enough to the next for a fire to jump, but not to the last.
+func _row(sim: Colony) -> Array[Building]:
+	var row: Array[Building] = [_roof(sim, Defs.BUNKHOUSE, sim.map.landing)]
+	row.append(_roof(sim, Defs.STOREHOUSE, row[0].cell, func(rect: Rect2i) -> bool: return Fire.jumps(row[0].rect(), rect)))
+	row.append(_roof(sim, Defs.WATCH_HOUSE, row[1].cell, func(rect: Rect2i) -> bool:
+		return Fire.jumps(row[1].rect(), rect) and not Fire.jumps(row[0].rect(), rect)
+	))
+	return row
+
+
+# --- When they come, and with what --------------------------------------------
+
+
+func test_supply_ships_keep_to_history() -> void:
+	for seed_value in 30:
+		var ship := Ship.new()
+		ship.is_real = true
+		var today := 0
+		var dates: Array[int] = []
+		for voyage in Voyages.JAMESTOWN:
+			ship.plan(seed_value, today)
+			check(ship.due >= voyage["from"] and ship.due <= voyage["until"], "seed %d: due on day %d" % [seed_value, ship.due])
+			dates.append(ship.due)
+			today = maxi(ship.due + B.SHIP_STAYS, voyage.get("sails_by", 0))
+			ship.landings.append({})
+		check(dates[1] > 345, "the Phoenix came while Newport was here")
+		ship.plan(seed_value, today)
+		check(ship.due - today >= B.NEXT_SHIP.x and ship.due - today <= B.NEXT_SHIP.y, "no more ships after those")
+	check_eq(Calendar.text(Voyages.JAMESTOWN[0]["sails_by"]), "10 April 1608", "when Newport sailed")
+	check_eq(Calendar.text(Voyages.JAMESTOWN[2]["from"]), "15 September 1608", "the second supply")
+	check_eq(Calendar.text(Voyages.JAMESTOWN[3]["until"]), "31 August 1609", "the third")
+	check(Voyages.JAMESTOWN[4]["from"] > B.TERM_DAYS, "Gates came before the end")
+	check(not _colony().ship.is_real, "they come like this everywhere")
+
+
+func test_supply_cargoes() -> void:
+	var sim := _jamestown()
+	var people := sim.settlers.size()
+	_land(sim)
+	var landed: Dictionary = sim.ship.landings[0]
+	check_eq(landed["food"], Voyages.JAMESTOWN[0]["food"], "food with the first, which nobody had judged")
+	check_eq(sim.settlers.size() - people, 60, "people with the first")
+	check_eq(landed["wives"], 0, "women with the first")
+	sim.ship.landings[0]["met"] = []
+	_land(sim)
+	check_eq(sim.ship.landings[1]["food"], Voyages.JAMESTOWN[1]["food"], "food on the Phoenix, laden beside the first")
+	_land(sim)
+	check_eq(sim.ship.landings[2]["food"], Voyages.JAMESTOWN[2]["food"] * B.VOYAGE_LEAST / 100, "food for someone who did nothing")
+	check_eq(sim.ship.landings[2]["people"], 70, "but everyone comes")
+	check_eq(sim.ship.landings[2]["wives"], 2, "women with the second supply")
+	var full := Voyages.cargo(Voyages.JAMESTOWN[1], Voyages.ALL_MET)
+	check_eq(full["food"], Voyages.JAMESTOWN[1]["food"], "food for someone who did it all")
+
+
+func test_supply_orders() -> void:
+	var sim := _jamestown()
+	check(not Orders.current(sim).has(Orders.Order.GOLD), "gold before the first ship")
+	_land(sim)
+	check(Orders.current(sim).has(Orders.Order.GOLD), "no gold asked for")
+	check(Orders.newly_asked(sim).has(Defs.COOPERAGE) and Orders.newly_asked(sim).has(Defs.WATCH_HOUSE), "what comes with the orders")
+	check(not Orders.is_met(sim, Orders.Order.GOLD), "met already")
+	sim.ship.ore = B.ORDER_ORE
+	check(Orders.is_met(sim, Orders.Order.GOLD), "not met")
+	var orders := Orders.current(sim)
+	_land(sim)
+	check_eq(sim.evaluations.size(), 1, "letters once the Phoenix is in, which left before she could know")
+	check(sim.ship.landings[1]["met"].is_empty() and sim.ship.landings[1]["missed"].is_empty(), "she judged them")
+	check_eq(Orders.current(sim), orders, "orders after her")
+	_land(sim)
+	check(sim.ship.landings[2]["met"].has(Orders.Order.GOLD), "it wasn't counted")
+	check(Orders.current(sim).has(Orders.Order.HARVEST) and not Orders.current(sim).has(Orders.Order.GOLD), "the orders in autumn")
+
+
+# --- The ship that waits -------------------------------------------------------
+
+
+func test_supply_ship_waits() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 245)
+	_land(sim)
+	check(Lading.is_loading(sim), "she isn't waiting")
+	_run(sim, B.SHIP_STAYS + 20)
+	check_eq(sim.ship.at, Ship.At.HERE, "where she is after a month")
+	check_eq(_reload(sim).ship.hold, 40, "her hold, on loading")
+	_skip_to(sim, 343)
+	_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, 10)
+	check_eq(sim.day(), 345, "the day she goes, empty")
+	_run(sim, 2)
+	check(not Lading.is_loading(sim) and sim.ship.at == Ship.At.SEA, "she is still about")
+	check(sim.ship.due >= 350, "the next is due on day %d" % sim.ship.due)
+	_land(sim)
+	check(not Lading.is_loading(sim), "the Phoenix waits too")
+	_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, B.SHIP_STAYS + 3)
+	check(sim.ship.at != Ship.At.HERE, "the Phoenix stays")
+
+
+func test_supply_lumber_fills_her() -> void:
+	var sim := _jamestown()
+	check(sim.apply_command({"type": "load_lumber", "count": 5}) != "", "loaded before there was a ship to load")
+	_skip_to(sim, 245)
+	_land(sim)
+	_lend(sim, -1000)
+	check(sim.apply_command({"type": "load_lumber", "count": 5}) != "", "loaded with none to spare")
+	_lend(sim, 100)
+	var before := Construction.lumber_to_spare(sim)
+	check_eq(sim.apply_command({"type": "load_lumber", "count": 5}), "", "loading some")
+	check_eq(before - Construction.lumber_to_spare(sim), 5, "lumber gone")
+	check_eq(Lading.aboard(sim), 5, "aboard")
+	for i in 7:
+		sim.apply_command({"type": "load_lumber", "count": 5})
+	check(not Lading.is_loading(sim), "she is full, and still loading")
+	check(_told(sim, "ship_full"), "no word that she is full")
+	check(sim.apply_command({"type": "load_lumber", "count": 5}) != "", "loaded when she was full")
+	_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, B.SHIP_STAYS + 3)
+	check(sim.ship.at != Ship.At.HERE, "she is full, and won't go")
+
+
+func test_supply_sailors_eat() -> void:
+	var sim := _jamestown(true)
+	_skip_to(sim, 245)
+	_land(sim)
+	_run(sim, 10)
+	check_eq(sim.ship.eaten, 10 * B.SAILORS_EAT, "barrels in ten days")
+	for building in sim.buildings:
+		building.stock.clear()
+	_run(sim, 3)
+	check(sim.ship.eaten <= 10 * B.SAILORS_EAT + 1, "they eat what isn't there")
+	check(sim.buildings.all(func(each: Building) -> bool: return each.food() >= 0), "less than nothing left")
+
+
+# --- Gold ------------------------------------------------------------------------
+
+
+func test_supply_digging() -> void:
+	var sim := _jamestown()
+	check(Construction.waits_for(sim, Defs.DIGGINGS) == Defs.Unlock.GOLD, "digging with no ship to load")
+	_skip_to(sim, 245)
+	_land(sim)
+	check_eq(Construction.waits_for(sim, Defs.DIGGINGS), Defs.Unlock.NONE, "what digging waits for")
+	var inland := sim.map.landing + sim.map.inland() * 12
+	check(Construction.placement_problem(sim, Defs.DIGGINGS, inland) != "", "they dig away from the water")
+	var pits := _pits(sim)
+	_staff(sim, pits, 15)
+	var said := Mining.a_week(sim, pits)
+	_run(sim, 7)
+	check(sim.ship.ore > 5 and absi(sim.ship.ore - said) <= 5, "dug %d in a week, and %d was said" % [sim.ship.ore, said])
+	check_eq(Lading.aboard(sim), sim.ship.ore, "aboard")
+	_run_until(sim, func() -> bool: return not Lading.is_loading(sim), 60)
+	check_eq(sim.ship.ore, sim.ship.hold, "ore when she is full")
+	check(sim.building_by_id(pits.id) == null, "the pits are still there")
+	check(sim.settlers.all(func(each: Settler) -> bool: return each.site != pits.id), "people still belong to them")
+
+
+func test_supply_digging_ends_when_she_sails() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 245)
+	_land(sim)
+	var pits := _pits(sim)
+	_staff(sim, pits, 4)
+	_run(sim, 3)
+	sim.apply_command({"type": "dev_ship"})
+	_run(sim, 1)
+	check(sim.ship.at != Ship.At.HERE, "she is still here")
+	check(sim.building_by_id(pits.id) == null, "the pits are still there")
+	_run(sim, 2)
+
+
+func test_supply_it_was_dirt() -> void:
+	var sim := _jamestown()
+	_land(sim)
+	sim.ship.ore = 25
+	sim.ship.lumber = 15
+	_land(sim)
+	var matters := func(at: int) -> Array: return sim.evaluations[at]["matters"].map(func(each: Array) -> int: return each[0])
+	check_eq(sim.evaluations.size(), 1, "letters before the ship was home")
+	check(not Standing.weigh(sim).any(func(each: Array) -> bool: return each[0] == Standing.Matter.DIRT), "the governor knows before London says so")
+	_land(sim)
+	check(matters.call(1).has(Standing.Matter.DIRT) and matters.call(1).has(Standing.Matter.LUMBER), "what London made of it: %s" % [matters.call(1)])
+	check_eq(sim.ship.ore + sim.ship.lumber, 0, "left to judge")
+	_land(sim)
+	check(not matters.call(2).has(Standing.Matter.DIRT), "judged twice")
+
+
+# --- The fire --------------------------------------------------------------------
+
+
+func test_supply_fire_spreads() -> void:
+	var sim := _colony()
+	sim.apply_command({"type": "dev_needs", "on": false})
+	var row := _row(sim)
+	for settler in sim.settlers:
+		settler.sick = 100  # So that nobody can help.
+	row[1].add(B.Good.FOOD, 50)
+	Fire.start(sim, row[0])
+	check_eq(Fire.at_risk(sim).size(), 2, "how many are at risk")
+	check_eq(Fire.can_save(sim), 0, "how many can be saved with everyone sick")
+	check(Fire.is_alight(sim, row[0]) and not Fire.is_alight(sim, row[1]), "what burns at first")
+	var there := row[2].cell
+	_run_until(sim, func() -> bool: return Fire.is_alight(sim, row[2]), 1)
+	check(Fire.is_alight(sim, row[2]), "it never got to the last")
+	var loaded := _reload(sim)
+	check(Fire.is_alight(loaded, loaded.building_by_id(row[2].id)), "out on loading")
+	_run(sim, 2)
+	_run(loaded, 2)
+	check_eq(loaded.to_json(), sim.to_json(), "the same fire after loading")
+	check(not Fire.is_burning(sim), "it burns on")
+	for each in row:
+		check(sim.building_by_id(each.id) == null, "the %s stands" % each.title())
+	check(sim.map.is_walkable(there), "nobody can walk where it stood")
+	check_eq(sim.ashes.size(), 3, "ashes")
+	var told: Dictionary = sim.news.filter(func(item: Dictionary) -> bool: return item["kind"] == "burned").back()
+	check_eq([told["lost"], told["food"]], [3, 50], "what was lost")
+	_run(sim, B.ASHES_LIE)
+	check(sim.ashes.is_empty(), "the ashes are never overgrown")
+
+
+func test_supply_fire_is_fought() -> void:
+	var sim := _colony()
+	var row := _row(sim)
+	row[1].add(B.Good.FOOD, 50)
+	for i in sim.settlers.size():
+		sim.settlers[i].sick = 0 if i < B.FIRE_HANDS + 5 else 100
+	Fire.start(sim, row[0])
+	check_eq(Fire.can_save(sim), 1, "how many can be saved")
+	check_eq(sim.fire["saved"], [row[1].id], "what they save by themselves")
+	check_eq(sim.fire["burning"].size(), 1, "it can't get past what is kept wet")
+	check(sim.apply_command({"type": "fight_fire", "saved": [row[1].id, row[2].id]}) != "", "saved more than there are hands for")
+	check(sim.apply_command({"type": "fight_fire", "saved": [sim.buildings[0].id]}) != "", "saved what wasn't in danger")
+	check_eq(sim.apply_command({"type": "fight_fire", "saved": [row[2].id]}), "", "saving the last")
+	check_eq(sim.fire["burning"].size(), 2, "what burns then")
+	_run(sim, 0.5)
+	check(sim.apply_command({"type": "fight_fire", "saved": [row[1].id]}) != "", "too late, and still allowed")
+	_run(sim, 2)
+	check(sim.building_by_id(row[2].id) != null, "what was saved is gone")
+	check(sim.building_by_id(row[0].id) == null and sim.building_by_id(row[1].id) == null, "the others stand")
+
+
+func test_supply_fire_comes_once() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 245)
+	_land(sim)
+	_run(sim, B.FIRE_AFTER.y + 1)
+	check_eq(sim.fires, 0, "a fire with no roof to burn")
+	var home := _roof(sim, Defs.BUNKHOUSE, sim.map.landing)
+	home.add(B.Good.TIMBER, 40)
+	sim.apply_command({"type": "dev_needs", "on": true})
+	_run_until(sim, func() -> bool: return sim.fires > 0, 4)
+	check_eq(sim.fires, 1, "fires, with a hearth lit")
+	_run(sim, 5)
+	check(sim.building_by_id(home.id) == null, "it still stands")
+	check(sim.settlers.all(func(each: Settler) -> bool: return each.home != home.id), "people live in the ashes")
+	home = _roof(sim, Defs.BUNKHOUSE, sim.map.landing)
+	home.add(B.Good.TIMBER, 40)
+	_run(sim, 10)
+	check_eq(sim.fires, 1, "fires in all")

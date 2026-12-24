@@ -122,6 +122,10 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_graveyard(maker, earth, size, stage, goods)
 			if not earth.points.is_empty():
 				earth.finish(mesh, _leaf)
+		Defs.DIGGINGS:
+			var earth := Maker.new()
+			_diggings(maker, earth, size, stage, goods)
+			earth.finish(mesh, _leaf)
 		Defs.FIELD:
 			_field(maker, stage)
 		_:
@@ -949,6 +953,48 @@ func _graveyard(maker: Maker, earth: Maker, size: Vector2, stage: int, graves: i
 		at += Vector3(-0.2 + (row % 2) * 0.4, 0.0, -0.18 + (row / 2) * 0.36)
 		earth.box(at + Vector3(0, 0.03, 0), Vector3(0.32, 0.06, 0.16), EARTH * 0.8)
 		earth.box(at + Vector3(0, 0.07, 0), Vector3(0.24, 0.03, 0.1), EARTH)
+
+
+## Two pits with spoil thrown up round them, a plank to walk out on, and heaps of yellow ore.
+func _diggings(maker: Maker, earth: Maker, size: Vector2, stage: int, heaps: int) -> void:
+	_stakes(maker, size)
+	for pit in 2 if stage == STAGES else 1:
+		var at := Vector3(-0.42 + pit * 0.86, 0.0, -0.30 + pit * 0.42)
+		earth.tube([[0.006, 0.34, 0.27], [0.012, 0.0, 0.0]], 11, Color(0.030, 0.021, 0.013), Basis(), at)
+		for i in 9:
+			var angle := i * TAU / 9.0 + pit
+			var out := Vector3(cos(angle) * 0.42, 0.04, sin(angle) * 0.34)
+			earth.box(at + out, Vector3(0.24, 0.10 + i % 3 * 0.03, 0.17), EARTH * (0.8 + i % 2 * 0.2), Basis(Vector3.UP, -angle + 0.4))
+		maker.box(at + Vector3(0.20, 0.05, 0.10), Vector3(0.56, 0.025, 0.09), CUT_WOOD, Basis(Vector3.UP, 0.7) * Basis(Vector3.BACK, 0.12))
+	for i in heaps:
+		var at := Vector3(0.58 - i % 2 * 0.30, 0.0, -0.66 + i / 2 * 0.28)
+		earth.tube([[0.0, 0.15, 0.13], [0.09, 0.09, 0.08], [0.14, 0.0, 0.0]], 8, Color(0.46, 0.31, 0.07), Basis(), at)
+	if stage == STAGES:  # A sieve, leaning on its legs.
+		maker.box(Vector3(-0.60, 0.30, 0.55), Vector3(0.34, 0.03, 0.26), CUT_WOOD * 0.8, Basis(Vector3.BACK, 0.45))
+		for side: float in [-1.0, 1.0]:
+			maker.box(Vector3(-0.50, 0.16, 0.55 + side * 0.11), Vector3(0.03, 0.34, 0.03), TIMBER)
+
+
+## What a fire leaves: burned ground, stumps of posts, and a beam or two.
+func ashes(size: Vector2) -> ArrayMesh:
+	var ground := Maker.new()
+	var maker := Maker.new()
+	var half := size / 2.0 - Vector2(0.18, 0.18)
+	var black := Color(0.022, 0.019, 0.017)
+	for i in int(size.x * size.y * 3.0):
+		var at := Vector3(sin(i * 12.9) * half.x, 0.008 + i % 5 * 0.002, sin(i * 78.2 + 1.0) * half.y)
+		ground.box(at, Vector3(0.62, 0.012, 0.50), black * (1.0 + i % 4 * 0.7), Basis(Vector3.UP, i * 1.3))
+	for side: float in [-1.0, 1.0]:
+		var posts := int(size.x) + 1
+		for i in posts:
+			var tall := 0.16 + absf(sin(i * 5.1 + side)) * 0.42
+			maker.box(Vector3(lerpf(-half.x, half.x, float(i) / (posts - 1)), tall / 2.0, side * half.y), Vector3(0.09, tall, 0.09), black)
+	for i in 3:
+		maker.box(Vector3(sin(i * 4.0) * half.x * 0.5, 0.09, (i - 1) * half.y * 0.5), Vector3(half.x * 1.3, 0.07, 0.08), black * 1.6, Basis(Vector3.UP, i * 0.9) * Basis(Vector3.BACK, 0.10))
+	var mesh := ArrayMesh.new()
+	ground.finish(mesh, _leaf)
+	maker.finish(mesh, wood)
+	return mesh
 
 
 func _stakes(maker: Maker, size: Vector2) -> void:

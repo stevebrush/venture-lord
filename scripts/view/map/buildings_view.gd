@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const CornLook := preload("res://scripts/view/map/corn_look.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
@@ -28,6 +29,7 @@ class Drawn:
 	var body := MeshInstance3D.new()
 	var lumber := MeshInstance3D.new()  ## Waiting to be built in, or landed.
 	var fire: Node3D
+	var blaze: Node3D  ## Its roof burning.
 	var corn: Array[MeshInstance3D] = []  ## One for each tile of a field.
 	var look := ""
 	var logs := 0
@@ -49,6 +51,7 @@ var _dead: Dictionary[int, MeshInstance3D] = {}  ## The bodies lying unburied, b
 var _shroud: ArrayMesh
 var _wrecks: Dictionary[Vector3i, MeshInstance3D] = {}  ## Broken barrels, by what the sim calls them.
 var _wreck: ArrayMesh
+var _ashes: Array[MeshInstance3D] = []
 
 
 func setup(land: LandView, models: BuildingModels, noise: Texture2D) -> void:
@@ -107,6 +110,47 @@ func show_wrecks(sim: Colony) -> void:
 			_wrecks[key].position = _land.place(Vector2(key.x, key.y)) + Vector3(0.2, 0, -0.15)
 			_wrecks[key].rotation.y = absi(hash(key)) % 7 * 0.9
 			add_child(_wrecks[key])
+
+
+## Black ground and charred posts, where a building burned and nothing stands yet.
+func show_ashes(sim: Colony) -> void:
+	for old in _ashes:
+		old.queue_free()
+	_ashes.clear()
+	for each in sim.ashes:
+		var rect := Rect2i(each[0], each[1], each[2], each[3])
+		if sim.buildings.any(func(other: Building) -> bool: return other.rect().intersects(rect)):
+			continue
+		var made := MeshInstance3D.new()
+		made.mesh = _models.ashes(Vector2(rect.size))
+		made.position = middle_of(rect)
+		add_child(made)
+		_ashes.append(made)
+
+
+## Flames all along the ridge, and a great deal of black smoke.
+func _set_alight(building: Building) -> Node3D:
+	var made := Node3D.new()
+	var size := Vector2(building.rect().size)
+	var is_long := size.x >= size.y
+	var most := maxf(size.x, size.y)
+	var count := int(most * 2.0)
+	for i in count:
+		var along := (i + 0.5) / count * most - most / 2.0
+		var aside := (0.35 if i % 2 == 0 else -0.35) * minf(size.x, size.y) * 0.6
+		var at := Vector3(along, 0.0, aside) if is_long else Vector3(aside, 0.0, along)
+		var flames := fire(at + Vector3.UP * (0.95 + i % 3 * 0.22), 2.2 + i % 3 * 0.5, at + Vector3.UP * 1.7)
+		var smoke: CPUParticles3D = flames.get_child(1)
+		smoke.color_ramp.set_color(0, Color(0.10, 0.09, 0.09, 0.55))
+		smoke.color_ramp.set_color(1, Color(0.25, 0.25, 0.26, 0.0))
+		made.add_child(flames)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.50, 0.16)
+	glow.light_energy = 3.0
+	glow.omni_range = most + 2.0
+	glow.position.y = 1.8
+	made.add_child(glow)
+	return made
 
 
 func show_piles(sim: Colony) -> void:
@@ -172,7 +216,7 @@ func _lift(rect: Rect2i) -> Callable:
 
 ## A model of a kind of building, finished.
 func finished(kind: String) -> ArrayMesh:
-	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4}.get(kind, 0))
+	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4, Defs.DIGGINGS: 3}.get(kind, 0))
 
 
 ## The way a building faces, in radians, which the player chose. A fishing stage reaches out to its spot.
@@ -234,10 +278,10 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 	var stage := BuildingModels.STAGES if building.done else int(building.progress() * BuildingModels.STAGES)
 	if building.is_field():
 		stage = 16 if building.done else int(building.progress() * 16)
-	var look := "%s %d %d" % [building.kind, stage, _goods(building)]
+	var look := "%s %d %d" % [building.kind, stage, _goods(sim, building)]
 	if look != made.look:
 		made.look = look
-		made.body.mesh = field_at(building.rect(), stage) if building.is_field() else _body(building.kind, stage, _goods(building))
+		made.body.mesh = field_at(building.rect(), stage) if building.is_field() else _body(building.kind, stage, _goods(sim, building))
 	var loads := building.amount(B.Good.TIMBER) if building.kind == Defs.LANDING or building.dismantling and building.kind != Defs.LUMBER_CAMP else building.timber_unused()
 	var logs := mini(ceili(loads / LOADS_PER_LOG), 9)
 	if logs != made.logs:
@@ -250,6 +294,9 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		if CHIMNEYS.has(building.kind):
 			is_tended = not building.is_cold and Winter.burns(building, sim.day()) > 0 and Winter.is_lived_in(sim, building)
 		made.fire.visible = building.done and is_tended
+	if Fire.is_alight(sim, building) and made.blaze == null:
+		made.blaze = _set_alight(building)
+		made.root.add_child(made.blaze)
 	if building.is_field() and building.done:
 		_show_corn(building, made)
 	elif building.dismantling:
@@ -271,7 +318,7 @@ func _show_corn(field: Building, made: Drawn) -> void:
 
 
 ## How many barrels, baskets or logs to show with a building.
-func _goods(building: Building) -> int:
+func _goods(sim: Colony, building: Building) -> int:
 	match building.kind:
 		Defs.LANDING:
 			return clampi(ceili(building.food() / float(BARRELS_SHOWN)), 0, 24)
@@ -293,6 +340,8 @@ func _goods(building: Building) -> int:
 			return clampi(building.food(), 0, 6)
 		Defs.SMOKEHOUSE:
 			return clampi(building.food(), 0, 6) if building.done else 0
+		Defs.DIGGINGS:  # Heaps of ore.
+			return clampi(sim.ship.ore / 4, 0, 4) if building.done else 0
 		Defs.COOPERAGE:  # Stacks of staves.
 			return clampi(ceili(_staves / 7.0), 0, 6) if building.done else 0
 	return 0

@@ -13,6 +13,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -26,7 +27,7 @@ const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSK
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "fishing": 0, "hunting": 0, "on watch": 0, "reading prayers": 0,
+		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "digging for gold": 0, "fishing": 0, "hunting": 0, "on watch": 0, "reading prayers": 0,
 		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"waiting": 0, "refusing to work": 0,
 	}
@@ -44,6 +45,8 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 				counts["smoking"] += 1
 			Settler.Task.COOPER:
 				counts["coopering"] += 1
+			Settler.Task.DIG:
+				counts["digging for gold"] += 1
 			Settler.Task.FISH:
 				counts["fishing"] += 1
 			Settler.Task.HUNT:
@@ -71,6 +74,8 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 				return Colony.Stage.FELL if Woodcutting.marked_count(sim, building.id) > 0 else Colony.Stage.DONE
 			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE:
 				return Colony.Stage.TEND
+			Defs.Job.DIG:
+				return Colony.Stage.TEND if Lading.is_loading(sim) else Colony.Stage.DONE
 			Defs.Job.MOVE:
 				if building.emptying:
 					return Colony.Stage.MOVE if building.slots_taken() > 0 else Colony.Stage.DONE

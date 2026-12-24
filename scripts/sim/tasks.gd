@@ -19,6 +19,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Mining := preload("res://scripts/sim/mining.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -108,6 +109,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Smoking.smoke(sim, settler)
 		Settler.Task.COOPER:
 			Coopering.work(sim, settler)
+		Settler.Task.DIG:
+			Mining.dig(sim, settler)
 		Settler.Task.STEAL:
 			Discipline.steal(sim, settler)
 		Settler.Task.STOCKS:
@@ -225,6 +228,8 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 			return Smoking.find_work(sim, settler, claims, site)
 		Defs.Job.COOPER:
 			return Coopering.find_work(sim, settler, claims, site)
+		Defs.Job.DIG:
+			return Mining.find_work(sim, settler, site)
 		Defs.Job.PATROL:
 			if site.done:
 				return Discipline.find_patrol_work(sim, settler, site)
@@ -253,7 +258,7 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 				goal = _cell_beside_building(sim, settler, settler.to_id)
 			elif settler.from_id != Settler.FROM_GROUND:
 				goal = _cell_beside_building(sim, settler, settler.from_id)
-		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER:
+		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER, Settler.Task.DIG:
 			var place := sim.building_by_id(settler.to_id)
 			if place.is_field():
 				goal = Farming.cell_in_field(sim, settler, place)

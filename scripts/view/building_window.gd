@@ -34,6 +34,9 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
+const Mining := preload("res://scripts/sim/mining.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -194,6 +197,17 @@ func _days_to_plant() -> int:
 
 ## Something the player should know about the place, while they can still abandon it.
 func _drawback_text() -> String:
+	var words := _ground_text()
+	if _is_plan() and _sim.ship.is_real and _sim.fires == 0 and _building.def()["covered"]:
+		var close: Array[String] = []
+		for other in Fire.near(_sim, _building.rect()):
+			close.append("the " + other.title().to_lower())
+		if not close.is_empty():
+			words += "%sClose enough for a fire to jump to it from %s." % ["" if words == "" else "\n", Widgets.listed(close)]
+	return words
+
+
+func _ground_text() -> String:
 	if _building.is_damp_store():
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
 	if _building.is_boggy_home():
@@ -382,6 +396,12 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append_array(_field_rows())
 	if _building.job() == Defs.Job.COOPER:
 		rows.append_array(_cooper_rows())
+	if _building.job() == Defs.Job.DIG:
+		var dug := "%d of the %d loads that London wants" % [_sim.ship.ore, B.ORDER_ORE]
+		if not _sim.workers_at(_building.id).is_empty():
+			dug += "\nAbout %d a week from these pits" % Mining.a_week(_sim, _building)
+		rows.append({"heading": "Ore", "text": dug})
+		rows.append({"heading": "The ship", "text": "%d of %d loads aboard" % [Lading.aboard(_sim), _sim.ship.hold]})
 	if _building.keeps(B.Good.CATCH):
 		var food := "%d barrels" % _building.food()
 		if int(def["slots"]) >= 0:

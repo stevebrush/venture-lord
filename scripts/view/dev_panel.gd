@@ -111,6 +111,7 @@ func _init() -> void:
 		)
 	var ship := _row(column, "Ship")
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
+	_add_button(ship, "Fire", func() -> void: ordered.emit({"type": "dev_fire"})).tooltip_text = "Sets the first home alight"
 	var london := _row(column, "London")
 	for thinks: Array in [["Delighted", 85], ["Ill content", 30]]:
 		_add_button(london, thinks[0], func() -> void:

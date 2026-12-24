@@ -86,11 +86,14 @@ static func is_inside(sim: Colony, settler: Settler, pitched: Dictionary[Vector2
 	return pitched.has(settler.cell())
 
 
-## Cells that are built on, or right beside something that is.
+## Cells that are built on, or right beside something that is, and burned ground.
 static func _kept_clear(sim: Colony) -> Dictionary[Vector2i, bool]:
 	var cells: Dictionary[Vector2i, bool] = {}
 	for building in sim.buildings:
 		for cell in WorldMap.cells_in(building.rect().grow(1)):
+			cells[cell] = true
+	for burned in sim.ashes:
+		for cell in WorldMap.cells_in(Rect2i(burned[0], burned[1], burned[2], burned[3])):
 			cells[cell] = true
 	return cells
 

@@ -5,14 +5,25 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
 
 ## SIGHTED is the day it takes to come in, and LEAVING the day to go out of sight.
+const SOONEST := 10  ## Days from one ship leaving to the next.
+
 enum At { SEA, SIGHTED, HERE, LEAVING }
 
 var at := At.SEA
 var due := 0  ## The day it comes into sight.
 var lean := 0  ## How far off the middle of what is expected that is, in hundredths.
 var ticks_left := 0  ## Of coming in, lying at the landing place, or going.
+var is_real := false  ## Whether the ships are those that came to Jamestown. See voyages.gd.
+## For a ship that waits to be filled: how many loads she takes, and the day she goes anyway.
+var hold := 0
+var sails_by := 0
+## Loads sent home and not judged yet, and the barrels her sailors have eaten. See lading.gd.
+var ore := 0
+var lumber := 0
+var eaten := 0
 var food_sent := 100  ## Percent of the usual food that they bring here.
 ## What each one found and brought, the first one first: "day", "met" and "missed"
 ## (Orders.Order), "food", "axes", "copper" and "people".
@@ -24,10 +35,32 @@ var landings: Array[Dictionary] = []
 func plan(seed_value: int, today: int) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_value * 71 + landings.size() * 13 + 5
-	var wait := B.FIRST_SHIP if landings.is_empty() else B.NEXT_SHIP
-	due = today + dice.randi_range(wait.x, wait.y)
+	var next := voyage()
+	if not next.is_empty():
+		due = maxi(today + SOONEST, dice.randi_range(next["from"], next["until"]))
+	else:
+		var wait := B.FIRST_SHIP if landings.is_empty() else B.NEXT_SHIP
+		due = today + dice.randi_range(wait.x, wait.y)
 	lean = dice.randi_range(-70, 70)
 	at = At.SEA
+
+
+## The next to land, out of history, or an empty dictionary.
+func voyage() -> Dictionary:
+	return Voyages.after(landings.size()) if is_real else {}
+
+
+## The landings that came with a letter from London, and new orders.
+func with_letters() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for i in landings.size():
+		if not is_silent(i):
+			found.append(landings[i])
+	return found
+
+
+func is_silent(number: int) -> bool:
+	return is_real and Voyages.after(number).get("silent", false)
 
 
 func is_about() -> bool:
@@ -59,6 +92,7 @@ func how_near() -> float:
 func to_dict() -> Dictionary:
 	return {
 		"at": at, "due": due, "lean": lean, "ticks_left": ticks_left, "food_sent": food_sent,
+		"is_real": is_real, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "eaten": eaten,
 		"landings": landings.duplicate(true),
 	}
 
@@ -67,6 +101,12 @@ func from_dict(data: Dictionary) -> void:
 	at = int(data["at"]) as At
 	due = int(data["due"])
 	food_sent = int(data["food_sent"])
+	is_real = data["is_real"]
+	hold = int(data["hold"])
+	sails_by = int(data["sails_by"])
+	ore = int(data["ore"])
+	lumber = int(data["lumber"])
+	eaten = int(data["eaten"])
 	lean = int(data["lean"])
 	ticks_left = int(data["ticks_left"])
 	landings.clear()

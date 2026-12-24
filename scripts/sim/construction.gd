@@ -21,6 +21,7 @@ const Households := preload("res://scripts/sim/households.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Research := preload("res://scripts/sim/research.gd")
@@ -105,6 +106,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 			has_happened = sim.has_had_seed
 		Defs.Unlock.DEATH:
 			has_happened = not sim.dead.is_empty()
+		Defs.Unlock.GOLD:
+			has_happened = Lading.is_loading(sim)
 		Defs.Unlock.LATER:
 			has_happened = false
 	if has_happened:
@@ -153,6 +156,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 		)
 	if kind == Defs.KITCHEN and not Kitchens.is_by_a_well(sim, rect):
 		return "It has to be within %d feet of a well." % (B.KITCHEN_REACH * B.FEET)
+	if kind == Defs.DIGGINGS and not Fishing.is_by_the_water(sim, rect):
+		return "The refiners want to dig at the water's edge."
 	if kind == Defs.FISHING_STAGE:
 		if not Fishing.is_by_the_water(sim, rect):
 			return "It has to be at the water's edge."

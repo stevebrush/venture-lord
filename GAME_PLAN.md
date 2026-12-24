@@ -334,7 +334,7 @@ Steve asked for this, to decide which buildings ships unlock. The game's ships c
 - *London didn't ask for a well,* in anything found. That order is ours.
 - *What is built:* the first ship's part (see the two rules, above). *Next:* the third asks for tar and glass and brings those who can make them (tar kiln, glasshouse). In 1609 London asks for forts (guardhouse, palisade), once the neighbors can attack.
 
-## Jamestown, ship by ship (proposed, not agreed)
+## Jamestown, ship by ship (chapters 1 and 2 built, the rest proposed)
 
 Steve asked how to bring in new buildings, gifts, features and natural events with the later ships and years. The proposal is that each stretch between ships is a chapter with **one question** the player has to answer. Each brings at most two buildings, one lesson from the neighbors, one new thing to do and one event, and all of them bear on that question. Nothing comes only because time has passed.
 
@@ -343,7 +343,7 @@ Steve asked how to bring in new buildings, gifts, features and natural events wi
 | Chapter | The question | Buildings | From the neighbors | New to do | Event |
 |---|---|---|---|---|---|
 | 1. The first summer, May to December 1607 (built) | Can you keep them alive? | Well, smokehouse, chapel | Good land and hollows; corn unasked | Exploring, trading | The salt river |
-| 2. First supply, January 1608 | Gold for London, or food? | Watch house, cooperage | Blue beads win a great deal, while they are few | Send people to dig for gold. The ship stays until she is loaded, and her sailors eat from your stores | Fire in a hard frost |
+| 2. First supply, January 1608 (built, but for the beads) | Gold for London, or food? | Watch house, cooperage | Blue beads win a great deal, while they are few | Send people to dig for gold. The ship stays until she is loaded, and her sailors eat from your stores | Fire in a hard frost |
 | 3. The *Phoenix*, April 1608 | Can you feed yourselves? | Blacksmith, sawpit | Girdling, beans and weirs, in time for planting | Hatchets made to trade, once copper is cheap. Hogs and hens | Drought |
 | 4. Second supply, October 1608 | Goods for London, or wood for winter? | Tar kiln, glasshouse; houses, with the first wives | Powhatan asks for swords | Crown Powhatan as London orders, or refuse | A hard winter |
 | 5. The hungry spring, 1609, with no ship | Hold together, or scatter? | Blockhouse at the neck | Oysters and wild roots | Send parties away to live off the land | Rats and rot in the corn |
@@ -367,7 +367,16 @@ Steve asked how to bring in new buildings, gifts, features and natural events wi
 
 *Still to look up:* what the *Phoenix* carried, whether smiths at the fort made hatchets to trade, and the new settlements of 1609 at the falls and Nansemond. *Only the game's:* the sawpit's place in it, that friends might bring corn in secret, and that a good governor can avoid the siege.
 
-*In the order to build:* (1) the real ship calendar, with what each ship brings and asks for as a table of its own for Jamestown; (2) chapter 2, the fire, the gold and the ship that stays; (3) chapter 3, hatchets and hogs; (4) chapter 4, with Powhatan; (5) chapter 5; (6) chapters 6 and 7 together, as attacks on the colony are the largest piece. Each can be played as it lands. Survival keeps its ships every four months, and gets the buildings but not the story.
+*Built: the calendar and chapter 2.*
+
+- *Five ships* (`voyages.gd`): the first supply between 20 December and 15 February with 60 people, the *Phoenix* in the spring with 40, the second supply in the autumn of 1608 with 70, the third in August 1609 with 200, and Gates after the governor's term. The people are history's and always come. The food is the game's, and the goods go from 60% to all of it by how many orders were carried out.
+- *The Phoenix brings no letter.* She left England beside Newport. When she did judge the governor, on orders 80 days old, it cost 24 points of London's opinion, and one governor in six was recalled for it. So the orders of the first supply stand until the autumn.
+- *The gold* counts as an order done (+3, against −6 for one missed), and costs 4 points when London learns that it was dirt. Lumber fills her as well, and earns up to 4. The sailors ate for 14 weeks in 1608; a barrel a day is the game's.
+- *The fire* comes once, 4 to 10 days after the first supply lands, at the first hard frost if there is one, and only where a hearth is lit in a home. Whoever leaves gaps wider than two cells loses one building. A site's window warns of roofs too close.
+- *Measured:* eight games with the balance tool's governor, who never loads the ship. 50 of 100 were alive before the first supply came. The two ships made them 150, and 126 were alive at the end of August 1608, so about 25 died, from 14 to 40 by the map. In truth about 28 of 158 did. Nobody was recalled.
+- *Left:* blue beads. The history says that the fire took the palisade, arms and bedding too. In the game only buildings and what is in them burn.
+
+*In the order to build:* (1) the real ship calendar (built); (2) chapter 2, the fire, the gold and the ship that stays (built); (3) chapter 3, hatchets and hogs; (4) chapter 4, with Powhatan; (5) chapter 5; (6) chapters 6 and 7 together, as attacks on the colony are the largest piece. Each can be played as it lands. Survival keeps its ships every four months, and gets the buildings but not the story.
 
 ## Set aside, to try if playing calls for it
 
@@ -402,7 +411,7 @@ The real colony never built up a store like the game's. It lived from ship to sh
 - *Drought.* 1606 to 1612 was the driest seven years in 770, by the rings of bald cypresses, and worst in the Tidewater ([Stahle and others](https://cypress.uark.edu/?p=665)). The neighbors were short of corn too. *Built:* Jamestown gets three fifths of the usual rain, by longer dry spells (`Place.rainfall`), for its corn and the neighbors'. It isn't built that wells and the river get worse for it, though the river was saltier. Less rain also means faster building and fewer barrels spoiled on the beach.
 - *Rats.* They came with the ships. In 1609 Smith found the casked corn "halfe rotten", and the rest eaten by thousands of them ([Historic Jamestowne](https://historicjamestowne.org/collections/artifacts/rat-bones/)). *Built:* they come ashore with the first supply, everywhere and not only at Jamestown. A place keeps as many as the square of its food, up to 200 barrels, so two storehouses half full lose half as much as one that is full. People share food out among storehouses near each other once there are rats. Cats come with the families, but only for looks.
 - *Casks.* The barrels in the game are coopers' casks already, and so was the corn that rotted and was eaten in 1609. So they are no cure. John Lewes, "a Cooper", is in Smith's list of the first supply, and staves were an early thing to send home ([a booklet on the colony's industries](https://www.gutenberg.org/files/40080/40080-h/40080-h.htm)). Idea: a cooper who comes by ship, as the baker does, and has a workshop: tight casks go bad more slowly, and staves are freight for London.
-- *Fire.* On 7 January 1608, days after the first supply landed, the fort burned with its storehouse and most of its provisions ([timeline](https://historicjamestowne.org/history/jamestown-timeline/)). Idea: rarely, and never without a warning. It would be harsh as pure chance.
+- *Fire.* On 7 January 1608, days after the first supply landed, the fort burned with its storehouse and most of its provisions ([timeline](https://historicjamestowne.org/history/jamestown-timeline/)). *Built* for Jamestown, once, a few days after the first supply: see "Jamestown, ship by ship".
 - *Bad grain.* Smith wrote that the first wheat and barley had lain 26 weeks in the hold, and had as many worms as grains. A man got half a pint of each a day.
 - *Poor fishermen.* The settlers showed little will or skill to hunt, fish or farm ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/starving-time-the/)). Fishing brings the game's colony about 500 barrels before its first winter, more than anything else does.
 

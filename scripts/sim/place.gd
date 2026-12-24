@@ -41,6 +41,9 @@ var chaplain := ""  ## His name, if it is known.
 ## Days that the ship which brought them lies at the landing place before it sails for
 ## home, or 0 if it has gone already. Newport's left Jamestown on 22 June 1607.
 var ship_stays := 0
+## Whether ships come when the real ones came to Jamestown, with what they brought, and the
+## town burns as it did. See voyages.gd and fire.gd.
+var keeps_history := false
 ## Percent of the usual food that ships from England bring.
 var ship_food := 100
 ## Percent of the usual rain. See weather.gd.
@@ -128,6 +131,7 @@ static func jamestown() -> RefCounted:
 	place.ship_stays = NEWPORT_SAILED
 	place.is_tidal = true
 	place.bargains_hard = true
+	place.keeps_history = true
 	place.rainfall = 60  ## 1606 to 1612 was the driest seven years in 770, by the tree rings.
 	place.ship_food = 50  ## The ships brought more mouths than food, and there are fish enough.
 	return place

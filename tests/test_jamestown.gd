@@ -139,7 +139,7 @@ func test_jamestown_sailors_spoil_the_price() -> void:
 	check_eq(near.copper_worth, 100, "while the ship that brought them is here")
 	var before := near.copper_price(0)
 	_skip_to(sim, 200)
-	check(Advice.for_colony(sim).any(func(each: Array) -> bool: return String(each[1]).contains("sailor")), "nobody warns of it")
+	check(Advice.for_colony(sim).any(func(each: Array) -> bool: return String(each[1]).contains("on the sly")), "nobody warns of it")
 	_skip_to(sim, 240)
 	near.copper_had = 0
 	sim.ship.at = sim.ship.At.SEA
@@ -153,4 +153,4 @@ func test_jamestown_sailors_spoil_the_price() -> void:
 	near.copper_had = 0
 	check(near.copper_price(0) >= before * 2 - 1, "a barrel costs %d, and cost %d" % [near.copper_price(0), before])
 	check_eq(_reload(sim).neighbors.copper_worth, B.COPPER_LEFT, "on loading")
-	check(not Advice.for_colony(sim).any(func(each: Array) -> bool: return String(each[1]).contains("sailor")), "they warn of it afterwards")
+	check(not Advice.for_colony(sim).any(func(each: Array) -> bool: return String(each[1]).contains("on the sly")), "they warn of it afterwards")

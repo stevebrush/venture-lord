@@ -55,6 +55,24 @@ const ORDER_FIELDS := 4
 const ORDER_REGARD := 55  ## Friendly, or better.
 const ORDER_HARVEST := 140
 const ORDER_STORES := 100
+const ORDER_ORE := 20  ## Loads of what might be gold.
+## At Jamestown, the percent of a voyage's goods that comes to a governor who carried out no
+## orders, and how much more for each that was. See voyages.gd.
+const VOYAGE_LEAST := 60
+const VOYAGE_FOR_AN_ORDER := 10
+const SAILORS_EAT := 1  ## Barrels a day, while a ship waits to be loaded. There were about forty.
+const ORE_TICKS := 8 * TICKS_PER_DAY  ## For one person to dig a load.
+const LUMBER_FOR_ONE := 10  ## Loads sent home for each point of London's good opinion.
+const FOR_LUMBER := 4  ## At most.
+const AGAINST_DIRT := -4  ## For sending home worthless ore.
+
+## The fire of the first winter. See fire.gd.
+const FIRE_AFTER := Vector2i(4, 10)  ## Days after the first ship, for the first hard frost or else at last.
+const FIRE_JUMPS := 2  ## Cells.
+const FIRE_CATCHES := TICKS_PER_DAY / 4  ## From one roof to the next.
+const FIRE_LASTS := TICKS_PER_DAY
+const FIRE_HANDS := 20  ## People to keep one roof wet.
+const ASHES_LIE := 40  ## Days.
 const ORDER_STAVES := 30  ## Bundles of barrel staves, to sell in England. Each takes a load of lumber.
 
 ## What London thinks of the governor, out of 100. See standing.gd.

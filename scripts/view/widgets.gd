@@ -69,6 +69,7 @@ const ORDERS := {
 	Orders.Order.STAVES: "Send us home barrel staves, that the voyage may pay: have %d bundles made when our ship comes." % B.ORDER_STAVES,
 	Orders.Order.HARVEST: "Bring in %d barrels of corn." % B.ORDER_HARVEST,
 	Orders.Order.STORES: "Have a hundred barrels of food in store when our next ship comes.",
+	Orders.Order.GOLD: "Search for gold, and lade the ship with %d loads of the ore. The refiners we send will know it." % B.ORDER_ORE,
 	Orders.Order.SABBATH: "Build a chapel, that God be duly served, and keep the Sabbath.",
 }
 
@@ -174,6 +175,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if not Coopering.wants_staves(sim):
 			return "mending casks"
 		return "mending casks, with no lumber to spare for staves" if Coopering.lacks_wood(sim, site) else "making staves and mending casks"
+	if site.job() == Defs.Job.DIG:
+		return "digging for gold"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -230,6 +233,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["not thought of", "Nobody has thought of building one yet."]
 		Defs.Unlock.PLANS:
 			return ["no plans", "The engineer hasn't worked out how to build one yet."]
+		Defs.Unlock.GOLD:
+			return ["no ship to load", "There is no ship waiting for gold."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -276,6 +281,8 @@ static func purpose(kind: String) -> String:
 			return "Hunters with muskets shoot deer in the woods about it, which get fewer and come back each June, and geese in winter if there is marsh or water near."
 		Defs.COOPERAGE:
 			return "Coopers keep the casks tight in the stores near it, so that half as much rots there and rats get half as much. They also split lumber into the staves that London asks for."
+		Defs.DIGGINGS:
+			return "Pits at the water's edge, where the refiners think there is gold. What people dig is loaded on the ship. She sails when she is full, and then there is nothing more to dig for."
 		Defs.SMOKEHOUSE:
 			return "Fresh fish and venison go bad in days. What your cooks can't use in time is hung in the smoke here, and then keeps as long as anything from England."
 		Defs.GRAVEYARD:
@@ -444,6 +451,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "smoking fish and meat"
 		Settler.Task.COOPER:
 			return "making staves" if Coopering.wants_staves(sim) and site.amount(B.Good.TIMBER) > 0 else "mending casks"
+		Settler.Task.DIG:
+			return "digging for gold"
 		Settler.Task.FISH:
 			return "fishing"
 		Settler.Task.FARM:

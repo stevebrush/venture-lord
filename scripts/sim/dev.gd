@@ -12,6 +12,7 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
@@ -32,6 +33,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_visit"}  the neighbors come to trade now
 ##   {"type": "dev_staves", "count": int}  and again
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
+##   {"type": "dev_fire"}  in the first home, or the first building with a roof
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony
 ##   {"type": "dev_term"}  the governor's three years are up
 ##   {"type": "dev_reputation", "reputation": int}  what London thinks of the governor
@@ -60,8 +62,16 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_ship":
 			sim.ship.ticks_left = 0
+			sim.ship.sails_by = 0  # Full or not.
 			if not sim.ship.is_about():
 				sim.ship.due = sim.day()
+			return ""
+		"dev_fire":
+			var roofs := sim.buildings.filter(Fire.can_burn)
+			roofs.sort_custom(func(a: Building, b: Building) -> bool: return a.def()["homes"] > b.def()["homes"])
+			if roofs.is_empty() or Fire.is_burning(sim):
+				return "There is nothing to burn."
+			Fire.start(sim, roofs[0])
 			return ""
 		"dev_visit":
 			return _visit(sim)

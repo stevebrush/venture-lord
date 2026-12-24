@@ -48,6 +48,8 @@ const Body := preload("res://scripts/sim/body.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
@@ -59,7 +61,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 54
+const SAVE_VERSION := 55
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -113,6 +115,13 @@ var thieves_caught := 0
 var deterred_until := 0  ## The day until which thieves think twice. See discipline.gd.
 ## The broken barrels left where thieves ate, each the cell and the day it is gone.
 var wrecks: Array[Vector3i] = []
+var fires := 0  ## How many there have been.
+## The one that is burning now: when it "began", in which building "first", the ids "saved"
+## from it, and what is "burning", as [id, jumps from the first]. Then what is gone so far:
+## "lost" buildings, the "food" in them and the "homeless". See fire.gd.
+var fire := {}
+## Where buildings burned, each as x, y, width, height and the day it is overgrown.
+var ashes: Array[Array] = []
 var barrels_cooked := 0
 var barrels_eaten_cold := 0
 var barrels_gone_bad := 0  ## Not counting the fresh catch.
@@ -161,6 +170,9 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "relief", corn that the neighbors of that "name" gave unasked, and how much "food"
 ##   "copper_falls" in worth, as a ship's sailors trade it
 ##   "river_fresh" and "river_salt", as the time of year changes it
+##   "ship_full", so that she sails
+##   "burned", when a fire is out: how many buildings were "lost" and "saved", with how much
+##       "food", and how many people it left "homeless"
 ##   "hard_frost" sets in, with how many people are "exposed" to it
 var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
@@ -193,6 +205,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	landing.add(B.Good.MUSKET, place.muskets)
 	copper = place.copper
 	ship.food_sent = place.ship_food
+	ship.is_real = place.keeps_history
 	map.block(landing.rect())
 
 	var spots := Tasks.cells_around(self, landing.rect(), 45)
@@ -244,6 +257,8 @@ func tick() -> void:
 		neighbors.new_day(day(), weather.raining)
 		Trading.new_day(self)
 		Water.tell_season(self)
+		Lading.new_day(self)
+		Fire.new_day(self)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
 		Burial.tidy(self)
@@ -268,6 +283,7 @@ func tick() -> void:
 	Trading.update_neighbors(self)
 	Exploring.update_parties(self)
 	Supply.update_ship(self)
+	Fire.update(self)
 	for settler: Settler in settlers.duplicate():  # Someone may run off.
 		Tasks.update(self, settler)
 	Sight.update(self)
@@ -429,6 +445,8 @@ func is_lost() -> bool:
 ##   {"type": "no_work_no_food", "on": bool}  once there is a watch house
 ##   {"type": "explore", "goal": Expedition.Goal}  sends a party on the one trip there is
 ##       that way now, for the price of it. See Exploring.offer()
+##   {"type": "load_lumber", "count": int}  on a ship that waits to be filled
+##   {"type": "fight_fire", "saved": Array[int]}  which buildings to keep a fire from
 ##   {"type": "eat_seed"}  once there is nothing else
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
 ##       with visitors, or for a party in the neighbors' town: seed corn and food for
@@ -471,6 +489,10 @@ func apply_command(command: Dictionary) -> String:
 			return Research.study(self, command["kind"])
 		"explore":
 			return Exploring.explore(self, command["goal"])
+		"load_lumber":
+			return Lading.load_lumber(self, command["count"])
+		"fight_fire":
+			return Fire.fight(self, command["saved"])
 		"eat_seed":
 			return Farming.eat_seed(self)
 		"trade":
@@ -524,6 +546,9 @@ func to_dict() -> Dictionary:
 		"barrels_smoked": barrels_smoked,
 		"thefts": thefts,
 		"wrecks": wrecks.map(func(wreck: Vector3i) -> Array: return [wreck.x, wreck.y, wreck.z]),
+		"fires": fires,
+		"fire": fire.duplicate(true),
+		"ashes": ashes.duplicate(true),
 		"deserted": deserted.duplicate(true),
 		"thieves_caught": thieves_caught,
 		"deterred_until": deterred_until,
@@ -617,6 +642,9 @@ func from_dict(data: Dictionary) -> void:
 	wrecks.clear()
 	for entry: Array in data["wrecks"]:
 		wrecks.append(Vector3i(int(entry[0]), int(entry[1]), int(entry[2])))
+	fires = int(data["fires"])
+	fire = _whole(data["fire"])
+	ashes.assign(_whole_numbers(data["ashes"]))
 	deserted.assign(data["deserted"].map(func(each: Dictionary) -> Dictionary: return _whole(each)))
 	thieves_caught = int(data["thieves_caught"])
 	deterred_until = int(data["deterred_until"])
