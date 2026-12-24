@@ -6,6 +6,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Names := preload("res://scripts/sim/names.gd")
+const Planters := preload("res://scripts/sim/planters.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 
@@ -44,8 +45,9 @@ static func make_characters(sim: Colony, group: Array[Settler]) -> void:
 
 
 ## Of `count` people, so many are women, each with her husband. A ship brings a cooper too.
-static func bring_settlers(sim: Colony, count: int, wives := 0, has_cooper := false) -> void:
-	var taken: Array[String] = []
+## `real` are those of them whose names are known. See planters.gd.
+static func bring_settlers(sim: Colony, count: int, wives := 0, has_cooper := false, real := {}) -> void:
+	var taken: Array[String] = Planters.names() if sim.ship.is_real else ([] as Array[String])
 	for settler in sim.settlers:
 		taken.append(settler.name)
 	for who in sim.dead:
@@ -73,6 +75,7 @@ static func bring_settlers(sim: Colony, count: int, wives := 0, has_cooper := fa
 			settler.skill = B.Skill.COOPER
 		group.append(settler)
 	make_characters(sim, group)
+	Planters.name_them(group, real)
 	for i in mini(wives, count / 2):
 		_marry(sim, group[count - 2 - i * 2], group[count - 1 - i * 2], taken)
 	sim.settlers.append_array(group)

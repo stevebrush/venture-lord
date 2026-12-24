@@ -29,6 +29,7 @@ const Names := preload("res://scripts/sim/names.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Planters := preload("res://scripts/sim/planters.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
@@ -61,7 +62,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 56
+const SAVE_VERSION := 57
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -209,7 +210,8 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	map.block(landing.rect())
 
 	var spots := Tasks.cells_around(self, landing.rect(), 45)
-	var names := Names.pick(rng, place.settlers)
+	var real: Array[String] = Planters.names() if place.keeps_history else ([] as Array[String])
+	var names := Names.pick(rng, place.settlers, real)
 	for i in place.settlers:
 		var settler := Settler.new()
 		settler.id = i
@@ -232,6 +234,8 @@ func setup(seed_value: int, place := Place.new()) -> void:
 		settler.since_meal = settler.hunger
 	Newcomers.make_characters(self, settlers)
 	_ordain(place)
+	if place.keeps_history:
+		Planters.name_them(settlers, Planters.LANDED)
 	next_settler_id = settlers.size()
 	var dice := rng
 	if place.map_seed >= 0:

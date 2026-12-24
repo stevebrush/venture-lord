@@ -11,6 +11,7 @@ const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Planters := preload("res://scripts/sim/planters.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
@@ -93,7 +94,7 @@ static func _unload(sim: Colony) -> void:
 	if not voyage.is_empty():
 		wives = voyage["wives"]
 	var is_first := wives > 0 and not Households.have_come(sim)
-	Newcomers.bring_settlers(sim, cargo["people"], wives, true)
+	Newcomers.bring_settlers(sim, cargo["people"], wives, true, Planters.aboard(sim.ship.landings.size()) if sim.ship.is_real else {})
 	if is_first:
 		sim.tell({"kind": "families"})
 	Boats.replace(sim)

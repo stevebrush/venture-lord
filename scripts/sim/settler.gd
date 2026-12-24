@@ -17,6 +17,7 @@ const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for the
 var id := 0
 var name := ""
 var skill := B.Skill.NONE
+var trade := ""  ## What a real person was, such as "gentleman", if it is known. See planters.gd.
 var is_woman := false
 var spouse := -1  ## The id of the husband or wife who came with them, or less than 0.
 ## The building they have been sent to, or 0 when idle. Less than 0 while they are with
@@ -219,6 +220,7 @@ func to_dict() -> Dictionary:
 		"id": id,
 		"name": name,
 		"skill": skill,
+		"trade": trade,
 		"is_woman": is_woman,
 		"spouse": spouse,
 		"site": site,
@@ -269,6 +271,7 @@ func from_dict(data: Dictionary) -> void:
 	id = int(data["id"])
 	name = data["name"]
 	skill = int(data["skill"]) as B.Skill
+	trade = data["trade"]
 	is_woman = data["is_woman"]
 	spouse = int(data["spouse"])
 	site = int(data["site"])

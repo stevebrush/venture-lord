@@ -52,6 +52,8 @@ const SKILLS := {
 	B.Skill.BAKER: "baker",
 	B.Skill.COOPER: "cooper",
 }
+## What a real person's trade is worth here, if their list gives one that doesn't say so.
+const GOOD_FOR := {B.Skill.CARPENTER: "who builds as well as any carpenter", B.Skill.WOODSMAN: "and a good woodsman"}
 
 const COMPASS := {
 	Vector2i.RIGHT: "eastward", Vector2i.DOWN: "southward", Vector2i.LEFT: "westward", Vector2i.UP: "northward",
@@ -77,6 +79,21 @@ static var _icons: Dictionary[String, Texture2D] = {}
 
 
 # --- Wording -----------------------------------------------------------------
+
+
+## What someone does for a living, as "woodsman" or "gentleman", or "" if nobody knows.
+static func trade(settler: Settler) -> String:
+	if settler.trade == "" or settler.skill in [B.Skill.WOODSMAN, B.Skill.CHAPLAIN]:
+		return SKILLS[settler.skill]
+	return settler.trade
+
+
+## The same in full, as "A bricklayer, who builds as well as any carpenter. ", if there is
+## more to say than that.
+static func trade_note(settler: Settler) -> String:
+	if settler.trade in ["", SKILLS[settler.skill]] or not GOOD_FOR.has(settler.skill):
+		return ""
+	return "A %s, %s. " % [settler.trade, GOOD_FOR[settler.skill]]
 
 
 ## What the player can see from the landing place, for each way to explore. `stage` is how

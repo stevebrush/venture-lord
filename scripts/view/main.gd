@@ -987,8 +987,8 @@ func _describe_camp() -> String:
 
 func _describe_settler(settler: Settler) -> String:
 	var parts: Array[String] = [settler.name]
-	if settler.skill != B.Skill.NONE:
-		parts.append(Widgets.SKILLS[settler.skill])
+	if Widgets.trade(settler) != "":
+		parts.append(Widgets.trade(settler))
 	parts.append(Widgets.person_doing(sim, settler))
 	if Widgets.person_state(settler) != "":
 		parts.append(Widgets.person_state(settler))

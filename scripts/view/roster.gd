@@ -145,7 +145,7 @@ func _add_row(settler: Settler) -> void:
 	line.add_child(box)
 	var name_label := Widgets.label(settler.name)
 	name_label.custom_minimum_size.x = 180
-	var skill := Widgets.label(Widgets.SKILLS[settler.skill].capitalize())
+	var skill := Widgets.label(Widgets.trade(settler).capitalize())
 	skill.custom_minimum_size.x = 90
 	var site := _sim.building_by_id(settler.site)
 	var where := "Idle" if site == null else site.title()

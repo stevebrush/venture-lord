@@ -399,6 +399,15 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 - *Measured* over ten games: 34 of 100 alive at the first supply, as before. The tool's governor makes one to three trips, and buys 16 barrels where it bought 12.
 - *History:* Wowinchopunck came on 18 May with a hundred armed men, and offered land by signs. It ended in anger over a hatchet ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/paspahegh/timeline.html)), and within weeks the fort was attacked. Both are left out until there is a palisade, in chapter 6. The other towns that Smith went to, Kecoughtan, Warraskoyack and the Chickahominy, aren't in the game. The prices, and what they can spare, are the game's.
 
+*Built: the real people (December 2026).* At Jamestown, 87 of the 100 who land, Robert Hunt included, and 70 of the 100 of the first supply, have the names and trades of men who were there (`planters.gd`). Whoever the lists leave out as "divers others" has a made-up name.
+
+- *It changes nothing in the balance.* Names go to people by what they are good at already. The lists have five carpenters, two bricklayers and a mason, which are the 8 builders the game starts with, and 14 laborers, of whom 10 are its woodsmen. The proud are gentlemen and captains.
+- *Trades with no use yet:* surgeons, apothecaries, James Read and Richard Dole the blacksmiths, refiners, tailors. Read is for the blacksmith's shop in chapter 3.
+- *Left out:* Edward Maria Wingfield, the first president, as the player has his place; Edward Brookes, who died on the way; and the second Anthony Gosnold and William Johnson, as two people can't share a name.
+- *Nobody knows* who of the first supply came in which ship. The refiners and the jeweler are put with Newport, as the gold was dug that winter, and the rest are parted by the game.
+- *For later:* the dates on which many of them died are known, mostly from George Percy, so the last page could tell what became of each. The second supply is listed too, and brought the first two women, Mistress Forest and her maid Anne Burras.
+- *Sources:* Smith's list of 1624 ([Encyclopedia Virginia](https://encyclopediavirginia.org/primary-documents/the-original-jamestown-settlers-an-excerpt-from-the-generall-historie-of-virginia-new-england-and-the-summer-isles-by-john-smith-1624/)), the [Park Service's list](https://www.nps.gov/jame/learn/historyculture/the-first-residents-of-jamestown.htm), and for the first supply [Wikipedia's](https://en.wikipedia.org/wiki/List_of_Jamestown_colonists), which hasn't been checked against Smith.
+
 *Built: the calendar and chapter 2.*
 
 - *Five ships* (`voyages.gd`): the first supply between 20 December and 15 February with 60 people, the *Phoenix* in the spring with 40, the second supply in the autumn of 1608 with 70, the third in August 1609 with 200, and Gates after the governor's term. The people are history's and always come. The food is the game's, and the goods go from 60% to all of it by how many orders were carried out.

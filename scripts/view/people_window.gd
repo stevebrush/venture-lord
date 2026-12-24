@@ -236,7 +236,7 @@ func _make_rows() -> void:
 func _rank(settler: Settler) -> Variant:
 	match _order:
 		Order.TRADE:
-			return -settler.skill
+			return "%d %s" % [9 - settler.skill, Widgets.trade(settler) if Widgets.trade(settler) != "" else "~"]  # The unskilled last.
 		Order.DOING:
 			return settler.site
 		Order.FOOD:
@@ -333,7 +333,8 @@ func _fill_rows() -> void:
 		if who.prefers() != Defs.Work.NONE and (site == null or site.work_kind() != who.prefers()):
 			says.append("Would sooner be %s." % Widgets.WORKS[who.prefers()])
 		var spouse := _sim.settler_by_id(who.spouse)
-		_mood.text = "%s%s by nature, and %s. %s" % [
+		_mood.text = "%s%s%s by nature, and %s. %s" % [
+			Widgets.trade_note(who),
 			"Married to %s. " % spouse.name if spouse != null else "", Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale, who.spirits), " ".join(says)
 		]
 	for id in _rows:
@@ -341,7 +342,7 @@ func _fill_rows() -> void:
 		var parts := _rows[id]
 		parts["button"].set_pressed_no_signal(id == chosen)
 		parts[Order.NAME].text = settler.name
-		parts[Order.TRADE].text = Widgets.SKILLS[settler.skill].capitalize()
+		parts[Order.TRADE].text = Widgets.trade(settler).capitalize()
 		parts[Order.DOING].text = Widgets.sentence(Widgets.sick_from(settler) if _filter == Filter.SICK else Widgets.person_doing(_sim, settler))
 		var full := 1.0 - settler.hunger / float(B.DEAD_AT)
 		Widgets.fill_bar(parts[Order.FOOD], full, settler.hunger_state())
