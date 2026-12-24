@@ -25,8 +25,11 @@ const CLAPBOARD_YARD := "clapboard_yard"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, CLAPBOARD_YARD, DIGGINGS, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, CLAPBOARD_YARD, DIGGINGS,
 ]
+
+## What stands at the water's edge. Everything else keeps back from it.
+const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
 
 ## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
 ## field has no front, and the landing place is there already.
@@ -47,8 +50,9 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## What has to happen before something can be built: nothing, having seed corn, someone
 ## dying, the colony being in TROUBLE for want of it or London ordering it, and then the
 ## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
+## SAILED is the ship that brought the colony, on her way home.
 ## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP }
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, SAILED }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -324,7 +328,7 @@ const DEFS := {
 		"covered": false,
 		"homes": 0,
 	},
-	# Pits by the water, where refiners look for gold. See mining.gd.
+	# Chopping blocks, where men split lumber into boards. See clapboard.gd.
 	CLAPBOARD_YARD: {
 		"name": "Clapboard yard",
 		"size": Vector2i(3, 2),
@@ -338,8 +342,10 @@ const DEFS := {
 		"slots": 0,
 		"covered": false,
 		"homes": 0,
+		"unlock": Unlock.SAILED,
 		"open": true,
 	},
+	# Pits by the water, where refiners look for gold. See mining.gd.
 	DIGGINGS: {
 		"name": "Diggings",
 		"size": Vector2i(2, 2),

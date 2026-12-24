@@ -128,6 +128,7 @@ func test_clapboard_fills_the_waiting_ship() -> void:
 	sim.setup(3, Place.jamestown())
 	sim.tick_count = 245 * B.TICKS_PER_DAY
 	sim.clapboard = B.BONUS_CLAPBOARD
+	sim.ship.at = Ship.At.SEA  # The one that brought them has gone home.
 	_land(sim)
 	sim.ship.at = Ship.At.HERE
 	check_eq([Lading.aboard(sim), sim.ship.hold], [B.BONUS_CLAPBOARD, 40], "loads in her hold")

@@ -5,11 +5,13 @@ extends "res://tests/test_case.gd"
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -18,9 +20,10 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 
 const AT_ONCE: Array[String] = [
-	Defs.LUMBER_CAMP, Defs.CLAPBOARD_YARD, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP,
+	Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP,
 ]
 
 
@@ -63,6 +66,8 @@ func test_what_can_be_built_before_a_ship() -> void:
 			check_eq(waits, Defs.Unlock.NONE, "what a %s waits for" % kind)
 		elif kind == Defs.GRAVEYARD:
 			check_eq(waits, Defs.Unlock.DEATH, "what a graveyard waits for")
+		elif kind == Defs.CLAPBOARD_YARD:
+			check_eq(waits, Defs.Unlock.SAILED, "what a clapboard yard waits for")
 		elif kind == Defs.DIGGINGS:
 			check_eq(waits, Defs.Unlock.GOLD, "what digging waits for")
 		else:
@@ -81,6 +86,58 @@ func test_what_can_be_built_before_a_ship() -> void:
 	check_eq(Construction.waits_for(sim, Defs.HOUSE), Defs.Unlock.SHIP, "a house after the Phoenix")
 	_after(sim, 3)
 	check(Construction.waits_for(sim, Defs.HOUSE) != Defs.Unlock.SHIP, "a house still waits after the wives came")
+
+
+## Newport asks for clapboard as he leaves, and it can be split from then on.
+func test_clapboard_once_the_ship_has_sailed() -> void:
+	var sim := _jamestown()
+	check(not Clapboard.is_bonus(sim), "London would be glad of it before the ship sails")
+	var opened := sim.opened.size()
+	_skip_to(sim, Place.NEWPORT_SAILED)
+	sim.ship.ticks_left = 1
+	for tick in B.TICKS_PER_DAY * 2:
+		sim.tick()
+	check(sim.ship.has_sailed(), "she is still there")
+	var said := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.FAREWELL)
+	check_eq(said.size(), 1, "farewells")
+	check_eq(Advice.warning(sim, said[0])["who"], Widgets.NEWPORT, "who says it")
+	check_eq(Construction.waits_for(sim, Defs.CLAPBOARD_YARD), Defs.Unlock.NONE, "what a yard waits for now")
+	check(Clapboard.is_bonus(sim), "London wouldn't be glad of it")
+	check(sim.opened.size() > opened and sim.opened.back() == Defs.CLAPBOARD_YARD, "the newest building: %s" % [sim.opened])
+
+
+## The neighbors bring food to a colony that starves in the first winter, but not to one
+## that they dislike, nor to one that has enough.
+func test_the_neighbors_bring_food_to_the_starving() -> void:
+	var sim := _jamestown()
+	sim.neighbors.is_met = true
+	sim.neighbors.regard = B.HELP_REGARD
+	sim.neighbors.visit = Neighbors.Visit.AWAY
+	_skip_to(sim, B.HELP_FROM - 1)
+	sim.buildings[0].stock.erase(B.Good.FOOD)
+	check(not Trading.would_help(sim), "they come before the winter")
+	_skip_to(sim, B.HELP_FROM)
+	check(Trading.would_help(sim), "they leave people to starve")
+	sim.neighbors.regard = B.HELP_REGARD - 1
+	check(not Trading.would_help(sim), "they help people they dislike")
+	sim.neighbors.regard = B.HELP_REGARD
+	sim.buildings[0].add(B.Good.FOOD, 1000)
+	check(not Trading.would_help(sim), "they help those who have enough")
+	sim.buildings[0].stock.erase(B.Good.FOOD)
+	Trading.new_day(sim)
+	check_eq([sim.neighbors.visit, sim.neighbors.given], [Neighbors.Visit.COMING, B.HELP], "who comes, and with what")
+	sim.neighbors.pos = Vector2(sim.neighbors.path[-1])
+	sim.neighbors.path.clear()
+	Trading.update_neighbors(sim)
+	check_eq(sim.total_stored(B.Good.FOOD), B.HELP, "barrels they brought")
+	check_eq(sim.neighbors.presses, 100, "what they ask for corn that day")
+	var saved := Colony.new()
+	saved.from_dict(JSON.parse_string(sim.to_json()))
+	check(saved.to_json() == sim.to_json(), "it isn't saved")
+	Trading.end_visit(sim)
+	sim.neighbors.leave()
+	sim.neighbors.visit = Neighbors.Visit.AWAY
+	check(not Trading.would_help(sim), "they come again at once")
 
 
 func test_survival_is_not_limited() -> void:

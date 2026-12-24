@@ -863,7 +863,7 @@ func _color_for(plan: Building) -> Color:
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not Farming.grows_this_year(sim, plan))
-	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE] and Effectiveness.of_spot(sim, plan).any(
+	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
 	))
 

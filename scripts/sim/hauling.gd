@@ -266,6 +266,10 @@ static func haul(sim: Colony, settler: Settler) -> void:
 			_take_from_pile(sim, Vector3i(settler.target.x, settler.target.y, settler.good), settler.load)
 		else:
 			source = sim.building_by_id(settler.from_id)
+			settler.load = mini(settler.load, source.amount(settler.good))  # A thief may have been there first.
+			if settler.load <= 0:
+				settler.clear_task()
+				return
 			source.add(settler.good, -settler.load)
 		if settler.to_id == Settler.TO_HAND:
 			settler.tool = settler.good

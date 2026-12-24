@@ -179,8 +179,6 @@ static func find_fishing_work(sim: Colony, settler: Settler, claims: Claims, doc
 	var claimed: int = claims.stock.get(Vector2i(dock.id, B.Good.CATCH), 0)
 	var caught := dock.amount(B.Good.CATCH) - claimed
 	var can_fish := can_catch(sim, dock)
-	if can_fish:
-		caught -= B.KEPT_AT_CAMP  # Something to eat there.
 	if caught >= B.LOAD[B.Good.CATCH] or (caught > 0 and not can_fish):
 		# To the closest storehouse with room, or else the landing place.
 		var store := Hauling.closest_storehouse(sim, dock, claims, B.LOAD[B.Good.CATCH])

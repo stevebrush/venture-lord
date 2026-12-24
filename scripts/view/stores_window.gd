@@ -89,16 +89,24 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	var food := "%s, enough for %s" % [
 		Widgets.barrels(sim.total_food()), Widgets.days(int(Food.days_of_food(sim)))
 	]
+	if sim.total_food() > 0:
+		food += "\n%s" % Widgets.whereabouts(sim, B.FRESH, sim.total_food())
 	var beach := sim.buildings[0].fresh()
 	if beach > 0:
-		food += "\n%s spoiling at the landing place" % Widgets.barrels(beach)
+		food += "\nWhat is at the landing place is spoiling"
+	var waiting := 0
+	for building in sim.buildings:
+		if building.job() in [Defs.Job.FISH, Defs.Job.HUNT]:
+			waiting += building.amount(B.Good.CATCH)
+	if waiting > 0:
+		food += "\n%s more waiting to be fetched from your stages and camps" % Widgets.barrels(waiting)
 	var rows: Array[Dictionary] = [
 		{"heading": "Lumber", "text": lumber},
 		{"heading": "Food", "text": food},
 	]
 	var bad := sim.total_stored(B.Good.BAD)
 	if bad > 0:
-		rows.append({"heading": "Gone bad", "text": "%s, which will make people ill\nand turns the barrels beside it" % Widgets.barrels(bad)})
+		rows.append({"heading": "Gone bad", "text": "%s\n%s\nIt makes people ill, and turns the barrels beside it" % [Widgets.barrels(bad), Widgets.whereabouts(sim, [B.Good.BAD], bad)]})
 	var catch := sim.total_stored(B.Good.CATCH)
 	if catch > 0:
 		rows.append({"heading": "Fresh catch", "text": "%s of the food is fresh fish and meat,\nwhich goes bad in days unless it is smoked" % Widgets.barrels(catch)})

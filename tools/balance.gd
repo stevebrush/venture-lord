@@ -24,6 +24,8 @@ extends SceneTree
 ## Add --plans=all to have the engineer know how to build everything from the start, or
 ## --plans=none to never ask him for anything. Otherwise he is asked for whatever is suggested.
 ## Add --geese=yes to build a hunter's camp by the water in October, for the geese.
+## A hunter's camp goes within reach of a cook fire, as hunters eat there, or farther out
+## with a fire of its own with --hunters=fire.
 ##
 ## Add --houses=5 to build that many houses, or --houses=all for enough for everyone, by
 ## where they work, and no bunkhouses after that. With --houses=given they cost nothing and
@@ -212,7 +214,8 @@ func _govern(sim: Colony) -> void:
 			if store.amount(B.Good.BAD) > 0:
 				sim.apply_command({"type": "clear_bad", "id": store.id})
 	# The dead are buried, by two people, once anyone has died.
-	if not sim.dead.is_empty() and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD):
+	if not sim.dead.is_empty() and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD and each.graves < B.GRAVES_IN_YARD - 4):
+		_free_some(sim)
 		_build(sim, Defs.GRAVEYARD)
 	if _options.get("watch", "") == "yes" and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
 		if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WELL):
@@ -227,6 +230,11 @@ func _govern(sim: Colony) -> void:
 		_send_out(sim)
 	_explore(sim)
 	_trade(sim)
+	if sim.bodies.size() >= 3:  # The dead can't wait.
+		for yard in sim.buildings:
+			if yard.kind == Defs.GRAVEYARD and yard.done and yard.graves < B.GRAVES_IN_YARD and sim.workers_at(yard.id).filter(func(id: int) -> bool: return sim.settler_by_id(id).sick == 0).size() < 2:
+				_free_some(sim)
+				sim.apply_command({"type": "send_workers", "id": yard.id, "workers": Crews.candidates(sim, yard).filter(func(id: int) -> bool: return sim.settler_by_id(id).sick == 0 and Crews.is_free_for(sim.settler_by_id(id), yard)).slice(0, 4)})
 	for building in sim.buildings:
 		if Woodcutting.needs_trees(sim, building):
 			_mark_trees(sim, building)
@@ -290,6 +298,19 @@ func _govern(sim: Colony) -> void:
 			if Construction.lumber_problem(sim, wanted[0]) != "" and Construction.waits_for(sim, wanted[0]) == Defs.Unlock.NONE:
 				break  # Save up for it.
 	_staff_everything(sim)
+
+
+## Takes people off their work until so many who are well are idle, for something that can't wait.
+func _free_some(sim: Colony, wanted := 4) -> void:
+	for kind: String in [Defs.LUMBER_CAMP, Defs.FISHING_STAGE, Defs.BUNKHOUSE]:
+		for place in sim.buildings:
+			var short := wanted - sim.settlers.filter(func(each: Settler) -> bool: return each.is_idle() and each.sick == 0).size()
+			if short <= 0:
+				return
+			if place.kind == kind:
+				var well := sim.workers_at(place.id).filter(func(id: int) -> bool: return sim.settler_by_id(id).sick == 0)
+				if not well.is_empty():
+					sim.apply_command({"type": "free_people", "people": well.slice(0, short)})
 
 
 func _has_boards(sim: Colony) -> bool:
@@ -375,6 +396,7 @@ func _fetch_corn(sim: Colony) -> void:
 		return
 	if sim.copper < 10 or (_last_fetched >= 0 and sim.day() - _last_fetched < 25):
 		return
+	_free_some(sim, B.TRADERS_GO)
 	if sim.apply_command({"type": "explore", "goal": Expedition.Goal.TOWN}) == "":
 		_last_fetched = sim.day()
 
@@ -448,6 +470,8 @@ func _build(sim: Colony, kind: String) -> bool:
 		places.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return WorldMap.distance(a, sim.map.landing) < WorldMap.distance(b, sim.map.landing))
 	if kind == Defs.HUNTING_CAMP:  # Out where the deer are, as the window shows.
 		places = _among_deer(sim, places)
+	if kind == Defs.COOK_FIRE and _options.get("hunters", "") == "fire":
+		places = _by_far_hunters(sim, places)
 	for cell in places:
 		if Construction.placement_problem(sim, kind, cell) != "":
 			continue
@@ -521,6 +545,14 @@ func _in_hollows(sim: Colony, places: Array[Vector2i]) -> Array[Vector2i]:
 	return sweet if not sweet.is_empty() else places
 
 
+## Nearest first to a hunter's camp that no fire is close enough to, if there is one.
+func _by_far_hunters(sim: Colony, places: Array[Vector2i]) -> Array[Vector2i]:
+	for camp in sim.buildings:
+		if camp.kind == Defs.HUNTING_CAMP and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.COOK_FIRE and WorldMap.distance(each.cell, camp.cell) <= B.EATS_WITHIN):
+			places.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return WorldMap.distance(a, camp.cell) < WorldMap.distance(b, camp.cell))
+	return places
+
+
 ## Of the first places a camp could go, the one with the most deer about it.
 func _among_deer(sim: Colony, places: Array[Vector2i]) -> Array[Vector2i]:
 	var best := Vector2i(-1, -1)
@@ -530,6 +562,8 @@ func _among_deer(sim: Colony, places: Array[Vector2i]) -> Array[Vector2i]:
 		if tried >= 300:
 			break
 		if Construction.placement_problem(sim, Defs.HUNTING_CAMP, cell) != "":
+			continue
+		if _options.get("hunters", "near") == "near" and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.COOK_FIRE and WorldMap.distance(each.cell, cell) <= B.EATS_WITHIN - 2):
 			continue
 		tried += 1
 		var plan := Construction.plan_building(sim, Defs.HUNTING_CAMP, cell)

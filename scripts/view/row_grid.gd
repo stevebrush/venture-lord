@@ -16,7 +16,7 @@ func _init() -> void:
 
 
 ## Each row has "heading", and may have "mark" (see Widgets.icon), "text",
-## "side", and "button" with an "action". Keeps the controls it has, so a button
+## "side", and "button" with an "action", and "dot" if that needs doing. Keeps the controls it has, so a button
 ## isn't replaced in the middle of a click.
 func show_rows(rows: Array[Dictionary]) -> void:
 	while _rows.size() < rows.size():
@@ -36,6 +36,7 @@ func show_rows(rows: Array[Dictionary]) -> void:
 		parts["side"].text = row.get("side", "")
 		parts["button"].visible = row.has("button")
 		parts["button"].text = row.get("button", "")
+		parts["dot"].visible = row.get("dot", false)
 		parts["action"] = row.get("action", Callable())
 
 
@@ -61,5 +62,5 @@ func _add_row(index: int) -> Dictionary:
 		cells.append(cell)
 	return {
 		"cells": cells, "mark": mark, "heading": heading, "text": text, "side": side,
-		"button": button,
+		"button": button, "dot": Widgets.dot(button),
 	}

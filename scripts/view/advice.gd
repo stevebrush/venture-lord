@@ -224,6 +224,8 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Sturgeon!", Widgets.SAILOR, "Come down to the water, quick! Fish as long as two men, leaping clear out of the river, more than I've seen in all my years at sea. The whole river's alive with them. Get every net we have in the water!")
 		Warnings.Kind.ENGINEER:
 			return _says("The engineer is ready for you", Widgets.ENGINEER, "I can work out how to build what this place needs, with what there is to be had here. One thing at a time, mind. Tell me what you want first, and I'll come to you when it's done.")
+		Warnings.Kind.FAREWELL:
+			return _says("The ship sails for England", Widgets.NEWPORT, "We go with the tide. I leave you what food can be spared, and I'll tell London that I left you in good heart. They'd be better pleased with something to sell. I have seen the oak you have here. Split it into clapboard, if you find the time, and the next ship can carry it home. God keep you all.")
 		Warnings.Kind.PLANS:
 			var told: Array = PLANS[given["building"]]
 			return _says(told[0], Widgets.ENGINEER, told[1])

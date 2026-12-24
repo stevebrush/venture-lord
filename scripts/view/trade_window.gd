@@ -250,6 +250,9 @@ func _refresh() -> void:
 		_title.text = "Your party is in the town"
 		if _party.given > 0:
 			_offer.text = "%s has heard how it goes with you. He gives them %s of corn and bread, and asks for nothing." % [people["leader"], Widgets.barrels(_party.given)]
+	elif near.given > 0:
+		_title.text = "%s has brought you food" % people["speaker"]
+		_offer.text = "They have heard that you are starving, and bring %s of corn and venison. They ask for nothing." % Widgets.barrels(near.given)
 	_offer.visible = _offer.text != ""
 	if is_choosing:
 		return

@@ -208,6 +208,21 @@ func test_dismantle_at_random() -> void:
 	print("taken down ", gone, ", interrupting ", interrupted)
 
 
+## Anyone can take a lumber camp or a fishing stage down, with no axe or fish hooks.
+func test_dismantle_without_tools() -> void:
+	var sim := _colony()
+	var camp := _finished(sim, Defs.LUMBER_CAMP, sim.map.landing - Vector2i(18, 0))
+	for good: int in B.TOOLS:
+		for building in sim.buildings:
+			building.stock.erase(good)
+	check_eq(Tools.needed_at(camp), B.Good.AXE, "what a lumber camp takes")
+	check_eq(_take_down(sim, camp), "", "taking it down")
+	check_eq(Tools.needed_at(camp), B.Good.NONE, "what taking it down takes")
+	check(not sim.workers_at(camp.id).is_empty(), "nobody was sent")
+	_run_until(sim, func() -> bool: return sim.building_by_id(camp.id) == null, 12)
+	check(sim.building_by_id(camp.id) == null, "it is still there")
+
+
 ## It is cleared out first, and comes down a step at a time, with the lumber carried off.
 func test_dismantle_takes_people_and_time() -> void:
 	var sim := _colony()
@@ -236,7 +251,7 @@ func test_dismantle_takes_people_and_time() -> void:
 	camp.add(B.Good.TIMBER, 40)
 	var lumber := sim.total_stored(B.Good.TIMBER)
 	_clear_away(sim, camp)
-	_run(sim, 1)
+	_run(sim, 2)
 	check_eq(sim.buildings[0].amount(B.Good.TIMBER), lumber + Dismantling.lumber_back(camp), "wood from the camp")
 
 

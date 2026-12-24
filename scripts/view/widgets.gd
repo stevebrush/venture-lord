@@ -307,6 +307,7 @@ static func purpose(kind: String) -> String:
 const SOLDIER := "Captain Hale, an old soldier"
 const SAILOR := "Ned Pascoe, ship's master"
 const ENGINEER := "Tobias Reeve, engineer"
+const NEWPORT := "Captain Christopher Newport"
 
 
 ## What a party is doing, as "18 people on the way out, home in about 5 days".
@@ -866,12 +867,14 @@ static func icon(kind: String) -> Texture2D:
 			_stroke(pen, [Vector2(4.5, -4.5), Vector2(-4.5, 4.5)], WAX)
 		elif kind == "dot":
 			pen.ellipse(Vector2.ZERO, Vector2(2.4, 2.4), INK_FADED)
-		elif kind == "lumber":  # Logs in a stack, seen from the end.
-			for at: Vector2 in [Vector2(-5, 4.6), Vector2(5, 4.6), Vector2(0, -3.6)]:
-				pen.ellipse(at, Vector2.ONE * 4.9, Color(0.30, 0.19, 0.11))
-				pen.ellipse(at, Vector2.ONE * 3.7, Color(0.80, 0.60, 0.36))
-				pen.ellipse(at, Vector2.ONE * 2.2, Color(0.62, 0.42, 0.23))
-				pen.ellipse(at, Vector2.ONE * 1.2, Color(0.80, 0.60, 0.36))
+		elif kind == "lumber":  # Three logs, seen from the side, so as not to look like copper beads.
+			var bark := Color(0.42, 0.28, 0.16)
+			for at: Vector2 in [Vector2(1.5, -4.8), Vector2(0, 0.4), Vector2(1.5, 5.6)]:
+				pen.line(at + Vector2(-8.4, 0), at + Vector2(5.4, 0), 5.6, bark.darkened(0.45))
+				pen.line(at + Vector2(-7.6, 0), at + Vector2(5.4, 0), 4.2, bark)
+				pen.line(at + Vector2(-7.0, -1.1), at + Vector2(4.4, -1.1), 0.9, bark.lightened(0.25))
+				pen.ellipse(at + Vector2(5.6, 0), Vector2(2.1, 2.8), bark.darkened(0.45))
+				pen.ellipse(at + Vector2(5.6, 0), Vector2(1.4, 2.1), Color(0.88, 0.71, 0.46))
 		elif kind == "idle":
 			pen.ellipse(Vector2(0, 9.0), Vector2(7.0, 8.4), Color(0.33, 0.27, 0.23))
 			pen.ellipse(Vector2(0, -2.6), Vector2(3.7, 4.2), Color(0.85, 0.66, 0.50))
@@ -900,6 +903,29 @@ static func _stroke(pen: Pen, points: Array[Vector2], color: Color) -> void:
 		pen.ellipse(points[i], Vector2.ONE * 1.4, color)
 		if i > 0:
 			pen.line(points[i - 1], points[i], 2.8, color)
+
+
+## Where goods of these kinds are, such as "12 in storehouses, 3 at the landing place", out of
+## `total` counted altogether.
+static func whereabouts(sim: Colony, kinds: Array, total: int) -> String:
+	var places: Array[String] = []
+	for each: Array in [
+		["in storehouses", func(at: Building) -> bool: return at.kind == Defs.STOREHOUSE],
+		["at the landing place", func(at: Building) -> bool: return at.kind == Defs.LANDING],
+		["at outposts", func(at: Building) -> bool: return at.kind == Defs.OUTPOST],
+		["with the cooks", func(at: Building) -> bool: return at.job() == Defs.Job.COOK],
+	]:
+		var count := 0
+		for building in sim.buildings:
+			if each[1].call(building):
+				for good: int in kinds:
+					count += building.amount(good)
+		if count > 0:
+			places.append("%d %s" % [count, each[0]])
+			total -= count
+	if total > 0:
+		places.append("%d elsewhere, or being carried" % total)
+	return ", ".join(places)
 
 
 ## What one of the Council's orders says.

@@ -16,8 +16,8 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 ## before it sails home, and "sails_by": the day it goes without them. "silent": it brings
 ## no letter and no orders.
 const JAMESTOWN: Array[Dictionary] = [
-	{  # Newport, from 20 December 1607 to 15 February. He sailed on 10 April.
-		"from": 233, "until": 290, "hold": 40, "sails_by": 345,
+	{  # Newport, from 20 December 1607 to 31 January. He sailed on 10 April.
+		"from": 233, "until": 275, "hold": 40, "sails_by": 345,
 		"food": 300, "axes": 10, "hooks": 6, "muskets": 6, "copper": 40, "people": 60, "wives": 0,
 	},
 	{  # The Phoenix, from 15 April 1608 to 10 May. She left England beside Newport, laden as he was,

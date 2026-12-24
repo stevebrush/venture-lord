@@ -76,6 +76,24 @@ func test_discipline_a_theft() -> void:
 	check(not sim.wrecks.has(first), "the barrel was never cleared away")
 
 
+## A thief takes the barrel that someone was on the way to fetch, who then goes without.
+func test_discipline_nothing_left_to_fetch() -> void:
+	var sim := _colony()
+	var beach := sim.buildings[0]
+	var store := _place(sim, sim.map.landing + sim.map.inland() * 8, Defs.STOREHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": store.id})
+	for good: int in B.FRESH:
+		beach.stock.erase(good)
+	beach.add(B.Good.FOOD, 1)
+	var carrier := sim.settlers[0]
+	Hauling.start_haul(sim, carrier, B.Good.FOOD, 1, beach.cell, beach.id, store.id)
+	beach.add(B.Good.FOOD, -1)
+	carrier.path.clear()
+	Hauling.haul(sim, carrier)
+	check_eq(beach.amount(B.Good.FOOD), 0, "barrels at the landing place")
+	check_eq(carrier.carrying, B.Good.NONE, "what they carry")
+
+
 ## Whoever is given work while they are making off with a barrel eats it first.
 func test_discipline_work_for_a_thief() -> void:
 	var sim := _colony()

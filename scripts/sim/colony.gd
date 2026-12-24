@@ -63,7 +63,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 59
+const SAVE_VERSION := 60
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -137,6 +137,8 @@ var seed_bought := 0
 var root_until := 0  ## The day that the root the neighbors gave for the sick runs out.
 var has_had_seed := false
 var is_tidal := false  ## See Place. The shore is deadly in summer and fresh from autumn.
+## Every kind of building that can be built, in the order that they could be.
+var opened: Array[String] = []
 var learned: Array[int] = []  ## What the neighbors have taught the colony. See gifts.gd.
 var corn_grown := 0
 var corn_before_season := 0  ## How much of that was before this planting season.
@@ -253,6 +255,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	if place.ship_stays > 0:  # The ship that brought them lies at the landing place a while.
 		ship.at = Ship.At.HERE
 		ship.ticks_left = place.ship_stays * B.TICKS_PER_DAY
+	Construction.note_opened(self)
 	Sight.look_from_the_ship(self)
 	Sight.update(self)
 
@@ -282,6 +285,7 @@ func tick() -> void:
 		Standing.new_day(self)
 		Research.new_day(self)
 		Warnings.new_day(self)
+		Construction.note_opened(self)
 		Rats.new_day(self)
 		Dismantling.new_day(self)
 		Crews.fill_places(self)
@@ -407,7 +411,8 @@ func building_at(cell: Vector2i) -> Building:
 	return null
 
 
-## Barrels of everything that can be eaten and hasn't gone bad, in store or being carried.
+## Barrels of everything that can be eaten and hasn't gone bad, in store, with the cooks or being
+## carried. Nobody can eat what still waits at a fishing stage or a hunter's camp.
 ## What an outpost's builders have with them counts too. What is in people's lofts doesn't, as
 ## that is their own.
 func total_food() -> int:
@@ -415,7 +420,7 @@ func total_food() -> int:
 	for good in B.FRESH:
 		total += total_carried(good)
 		for building in buildings:
-			if building.keeps(good) or building.kind == Defs.OUTPOST:
+			if (building.keeps(good) or building.kind == Defs.OUTPOST) and building.job() not in [Defs.Job.FISH, Defs.Job.HUNT]:
 				total += building.amount(good)
 	return total
 
@@ -584,6 +589,7 @@ func to_dict() -> Dictionary:
 		"root_until": root_until,
 		"has_had_seed": has_had_seed,
 		"is_tidal": is_tidal,
+		"opened": opened.duplicate(),
 		"learned": learned.duplicate(),
 		"corn_grown": corn_grown,
 		"corn_before_season": corn_before_season,
@@ -686,6 +692,7 @@ func from_dict(data: Dictionary) -> void:
 	root_until = int(data["root_until"])
 	has_had_seed = data["has_had_seed"]
 	is_tidal = data["is_tidal"]
+	opened.assign(data["opened"])
 	learned.clear()
 	for lesson: Variant in data["learned"]:
 		learned.append(int(lesson))

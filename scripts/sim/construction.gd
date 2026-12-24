@@ -111,6 +111,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 			has_happened = not sim.dead.is_empty()
 		Defs.Unlock.GOLD:
 			has_happened = Lading.is_loading(sim)
+		Defs.Unlock.SAILED:
+			has_happened = sim.ship.has_sailed()
 		Defs.Unlock.LATER:
 			has_happened = false
 	if has_happened:
@@ -118,6 +120,18 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 			return Defs.Unlock.NONE
 		return Defs.Unlock.PLANS if Research.is_suggested(sim, kind) else Defs.Unlock.TROUBLE
 	return unlock
+
+
+## Remembers when each kind of building could first be built, so that the newest come last.
+static func note_opened(sim: Colony) -> void:
+	for kind in Defs.CAN_BUILD:
+		if not sim.opened.has(kind) and waits_for(sim, kind) == Defs.Unlock.NONE:
+			sim.opened.append(kind)
+
+
+## Whether there is water right beside an area, at its corners too.
+static func _touches_water(sim: Colony, rect: Rect2i) -> bool:
+	return WorldMap.cells_in(rect.grow(1)).any(func(cell: Vector2i) -> bool: return sim.map.in_bounds(cell) and sim.map.is_water(cell))
 
 
 ## Why a building can't go here, or "" if it can. With `if_all_known`, it is as if the
@@ -147,6 +161,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "There is only salt water under the beach."
 	if WorldMap.distance(sim.map.town, rect.get_center()) < B.TOWN_KEEPS:
 		return "This is your neighbors' land."
+	if kind not in Defs.BY_THE_WATER and _touches_water(sim, rect):
+		return "Too close to the water."
 	if kind == Defs.FIELD:
 		if not sim.map.is_gentle(rect, B.FIELD_SLOPE):
 			return "It's too steep here for corn."

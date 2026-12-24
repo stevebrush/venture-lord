@@ -77,9 +77,9 @@ func test_hunting_needs_muskets() -> void:
 	check(Construction.start_problem(sim, plan, Crews.suggest_workers(sim, plan), []).contains("musket"), "a camp started with no muskets")
 
 
-## Fishers and hunters eat what they catch where they catch it, and come home once there
-## is nothing left to catch.
-func test_hunting_living_off_the_catch() -> void:
+## Fishers and hunters eat with everyone else, and come home once there is nothing left to
+## catch.
+func test_hunting_until_nothing_is_left() -> void:
 	var sim := _colony()
 	sim.needs_off = false
 	var dock := _dock(sim)
@@ -88,10 +88,11 @@ func test_hunting_living_off_the_catch() -> void:
 	dock.add(B.Good.CATCH, 1)
 	fisher.hunger = B.MEAL * 2
 	fisher.clear_task()
-	check(Food.go_to_eat(sim, fisher) and fisher.to_id == dock.id, "the fisher went elsewhere to eat")
+	check(not Food.go_to_eat(sim, fisher) or fisher.to_id != dock.id, "the fisher ate the raw catch")
+	fisher.clear_task()
 	var camp := _hunters(sim, 2)
 	var hunter := sim.settler_by_id(sim.workers_at(camp.id)[0])
-	check(not Food.go_to_eat(sim, hunter) or hunter.to_id != camp.id, "eating at a camp with nothing there")
+	check(not Food.go_to_eat(sim, hunter) or hunter.to_id != camp.id, "eating at the camp")
 	# The fish are gone, and so are the fishers, once their catch is carried in.
 	dock.add(B.Good.CATCH, -dock.food())
 	sim.map.fish[dock.spot] = B.FISH - 1

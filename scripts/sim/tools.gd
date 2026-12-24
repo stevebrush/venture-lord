@@ -15,9 +15,9 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
-## What each person needs to work at a building, or NONE.
+## What each person needs to work at a building, or NONE. Anyone can take one down.
 static func needed_at(building: Building) -> B.Good:
-	return building.def().get("tool", B.Good.NONE)
+	return B.Good.NONE if building.dismantling else building.def().get("tool", B.Good.NONE)
 
 
 ## Every one the colony has: in store, lying about, being carried or in someone's hands.

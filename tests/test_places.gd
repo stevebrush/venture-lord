@@ -170,7 +170,9 @@ func test_places_jamestown() -> void:
 			return first.in_bounds(spot) and first.terrain_at(spot) == WorldMap.Terrain.GRASS and not first.trees.has(spot) and first.is_explored(spot)))
 	check(not seen.is_empty(), "they didn't see the far bank")
 	check(range(first.landing.y, seen[0].y).all(func(y: int) -> bool: return first.is_explored(Vector2i(first.landing.x, y))), "the far bank is cut off by mist")
-	check_eq(Construction.placement_problem(games[0], Defs.WELL, seen[0]), "Nobody can get there.", "building across the James")
+	var dry := seen.filter(func(cell: Vector2i) -> bool:
+		return WorldMap.cells_in(Rect2i(cell, Defs.DEFS[Defs.WELL]["size"]).grow(1)).all(func(spot: Vector2i) -> bool: return first.in_bounds(spot) and not first.is_water(spot)))
+	check_eq(Construction.placement_problem(games[0], Defs.WELL, dry[0]), "Nobody can get there.", "building across the James")
 	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, first.landing.y + 10)):
 		if first.is_walkable(cell) and not first.reachable(first.start, cell):
 			check(false, "%s can't be got to" % cell)
@@ -194,6 +196,21 @@ func test_places_have_room_to_begin() -> void:
 			for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(20)):
 				spots += int(Construction.placement_problem(sim, Defs.STOREHOUSE, cell) == "")
 			check(spots >= 90, "%s, map %d: only %d places for a storehouse" % [sea, seed_value, spots])
+
+
+## Only a fishing stage or diggings can stand right at the edge of the water.
+func test_places_keep_off_the_water() -> void:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	sim.apply_command({"type": "dev_reveal"})
+	var close := 0
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(25)):
+		var rect := Rect2i(cell, Defs.size_of(Defs.STOREHOUSE, 0))
+		var is_close := WorldMap.cells_in(rect.grow(1)).any(func(each: Vector2i) -> bool: return sim.map.in_bounds(each) and sim.map.is_water(each))
+		if is_close:
+			close += 1
+			check(Construction.placement_problem(sim, Defs.STOREHOUSE, cell) != "", "a storehouse at the water's edge at %s" % cell)
+	check(close > 20, "only %d places by the water were tried" % close)
 
 
 ## A run of Survival is the same for the same seed, and starts with what it says.

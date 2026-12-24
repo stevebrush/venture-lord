@@ -70,7 +70,8 @@ const FIELD_NEWS := {
 	"frost_soon": true, "frost": true,
 }
 const MESSAGE_SECONDS := 4.0
-const NEWS_SECONDS := 8.0
+const NEWS_SECONDS := 8.0  ## Real ones, however fast the game goes.
+const NEWS_MOST := 5  ## Things told at once.
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
 const COUNT_PICTURE := 26.0
 const SIDE_WIDTH := 230.0  ## Of each end of the bottom bar.
@@ -117,8 +118,8 @@ var _people_button: Button
 var _wanting := 0  ## Places that need something from the player.
 var _explore_button: Button
 var _news: PanelContainer
-var _news_text: Label
-var _news_left := 0.0
+var _news_lines: VBoxContainer  ## A label for each thing told, with the oldest at the top.
+var _news_left: Array[float] = []  ## How long each of them stays.
 var _news_seen := 0
 
 var _tool := Tool.LOOK
@@ -195,8 +196,10 @@ func _process(delta: float) -> void:
 		_message_left -= delta
 		if _message_left <= 0.0:
 			_show_tool_hint()
-	_news_left -= delta
-	_news.visible = _news_left > 0.0
+	for i in range(_news_left.size() - 1, -1, -1):
+		_news_left[i] -= delta
+		if _news_left[i] <= 0.0:
+			_drop_news(i)
 	people.refresh(delta)
 
 
@@ -232,7 +235,8 @@ func _show_counts(sim: Colony) -> void:
 	var bad := sim.total_stored(B.Good.BAD)
 	_count("lumber", maxi(0, Construction.lumber_to_spare(sim)), "Lumber to spare, in loads", false)
 	_count("food", sim.total_food(), "Barrels of food, enough for about %s%s" % [
-		Widgets.days(left), "" if bad == 0 else "\nAnother %s gone bad" % ("1 has" if bad == 1 else "%d have" % bad)
+		Widgets.days(left) + "\n" + Widgets.whereabouts(sim, B.FRESH, sim.total_food()),
+		"" if bad == 0 else "\nAnother %s gone bad: %s" % ["1 has" if bad == 1 else "%d have" % bad, Widgets.whereabouts(sim, [B.Good.BAD], bad)]
 	], left < B.WARN_FOOD)
 	_count("idle", sim.idle_count(), "People with no work", false)
 
@@ -419,9 +423,30 @@ func _show_news(sim: Colony) -> void:
 			lines.append("%s has died of %s." % [died[cause][0], cause])
 		else:
 			lines.append("%s and %d more have died of %s." % [died[cause][0], died[cause].size() - 1, cause])
-	_news_text.text = "\n".join(lines)
-	Widgets.tint(_news_text, Widgets.WAX if bad or not died.is_empty() else Widgets.INK)
-	_news_left = NEWS_SECONDS
+	if lines.is_empty():
+		return
+	var said := Widgets.label("\n".join(lines))
+	said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Widgets.tint(said, Widgets.WAX if bad or not died.is_empty() else Widgets.INK)
+	_news_lines.add_child(said)
+	_news_left.append(NEWS_SECONDS)
+	if _news_left.size() > NEWS_MOST:
+		_drop_news(0)
+	_news.visible = true
+
+
+func _drop_news(at: int) -> void:
+	var gone := _news_lines.get_child(at)
+	_news_lines.remove_child(gone)
+	gone.queue_free()
+	_news_left.remove_at(at)
+	_news.visible = not _news_left.is_empty()
+	_news.reset_size()
+
+
+## All that the news at the bottom says now.
+func news_text() -> String:
+	return "\n".join(_news_lines.get_children().map(func(each: Label) -> String: return each.text))
 
 
 func _field_news(item: Dictionary) -> String:
@@ -628,6 +653,6 @@ func _make_news(root: Control) -> void:
 	_turn_button.pressed.connect(func() -> void: building_turned.emit())
 	_turn_button.hide()
 	low.add_child(_turn_button)
-	_news_text = Widgets.label()
-	_news_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_news.add_child(_news_text)
+	_news_lines = VBoxContainer.new()
+	_news_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_news.add_child(_news_lines)

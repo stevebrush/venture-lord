@@ -155,7 +155,7 @@ func _turn_to(wanted: Tab) -> void:
 
 ## What isn't shown at all yet: whatever there has been no cause to think of. So all that is
 ## grayed out is for the engineer to work out, or has been spoken of and needs a ship.
-const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD]
+const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.SAILED]
 
 
 func _is_offered(kind: String) -> bool:
@@ -163,12 +163,17 @@ func _is_offered(kind: String) -> bool:
 	return waits not in HIDDEN and (waits != Defs.Unlock.SHIP or Research.is_suggested(_sim, kind))
 
 
-## Every kind of building, with those that can be built now before the rest.
+## Every kind of building: those that can be built, with the newest last, and then the rest.
 func _in_order() -> Array[String]:
 	var ready: Array[String] = []
 	var locked: Array[String] = []
 	for kind in Defs.CAN_BUILD:
 		(ready if Construction.waits_for(_sim, kind) == Defs.Unlock.NONE else locked).append(kind)
+	var places: Dictionary[String, int] = {}
+	for i in Defs.CAN_BUILD.size():  # Whatever only the testing controls have opened comes after.
+		var opened := _sim.opened.find(Defs.CAN_BUILD[i])
+		places[Defs.CAN_BUILD[i]] = opened if opened >= 0 else _sim.opened.size() + i
+	ready.sort_custom(func(a: String, b: String) -> bool: return places[a] < places[b])
 	return ready + locked
 
 

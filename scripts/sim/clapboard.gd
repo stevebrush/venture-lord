@@ -73,7 +73,7 @@ static func a_week(sim: Colony, yard: Building) -> int:
 
 ## Whether London would be glad of some with the first ship, without having ordered it.
 static func is_bonus(sim: Colony) -> bool:
-	return sim.ship.with_letters().is_empty()
+	return sim.ship.with_letters().is_empty() and sim.ship.has_sailed()
 
 
 ## Loads gone home toward what the last letter ordered. What went as a gift doesn't count.

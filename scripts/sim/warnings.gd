@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, FAREWELL }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -60,6 +60,12 @@ static func new_day(sim: Colony) -> void:
 			given["building"] = _to_study(sim)
 		sim.warnings.append(given)
 		return
+
+
+## The captain who brought them sails for home, and says what London would be glad of.
+static func say_farewell(sim: Colony) -> void:
+	if not sim.settlers.is_empty():
+		sim.warnings.append({"kind": Kind.FAREWELL, "day": sim.day(), "building": Defs.CLAPBOARD_YARD})
 
 
 static func _may_say(sim: Colony, kind: Kind) -> bool:

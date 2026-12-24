@@ -192,6 +192,12 @@ static func new_day(sim: Colony) -> void:
 		if gone > 0:
 			near.pos = Vector2(near.path[gone - 1])
 			near.path = near.path.slice(gone)
+	if would_help(sim):
+		invite(sim)
+		if near.visit == Neighbors.Visit.COMING:
+			near.helped += 1
+			near.helped_on = sim.day()
+			near.given = B.HELP
 	if sim.ship.at == Ship.At.HERE and not sim.ship.landings.is_empty() and near.copper_worth > B.COPPER_LEFT:
 		if near.copper_worth == 100 and near.is_met:
 			sim.tell({"kind": "copper_falls"})
@@ -217,12 +223,25 @@ static func has_relief(sim: Colony) -> bool:
 	return near.relief_from >= 0 and sim.day() >= near.relief_from and sim.day() <= B.RELIEF_UNTIL and near.regard >= B.REGARD_REFUSES
 
 
+## Whether they would bring food to a colony that is starving in its first winter.
+static func would_help(sim: Colony) -> bool:
+	var near := sim.neighbors
+	if not near.bargains_hard or not near.is_met or near.visit != Neighbors.Visit.AWAY or not sim.ship.landings.is_empty():
+		return false
+	if sim.day() < B.HELP_FROM or near.regard < B.HELP_REGARD or near.helped >= B.HELPS or sim.settlers.is_empty():
+		return false
+	if near.helped_on >= 0 and sim.day() - near.helped_on < B.HELP_AGAIN:
+		return false
+	var is_starving := Food.count_hungry(sim) * 100 >= sim.settlers.size() * B.HELP_HUNGRY
+	return (is_starving or Food.days_of_food(sim) < B.HELP_AT) and _would_come(sim)
+
+
 ## They see how much food there is, and ask what the hungry will pay. Not on the day they
 ## give some away.
 static func size_up(sim: Colony) -> void:
 	var near := sim.neighbors
 	near.presses = 100
-	if not near.bargains_hard or has_relief(sim):
+	if not near.bargains_hard or has_relief(sim) or near.given > 0:
 		return
 	var left := Food.days_of_food(sim)
 	if left < B.OUT_AT or Food.count_hungry(sim) * 100 >= sim.settlers.size() * B.OUT_HUNGRY:
@@ -251,6 +270,7 @@ static func update_neighbors(sim: Colony) -> void:
 				sim.meetings.append({"who": sim.neighbors.who, "went": 0, "day": sim.day()})
 			size_up(sim)
 			sim.neighbors.arrive(sim.day())
+			bring_in(sim, B.Good.FOOD, sim.neighbors.given)
 			# They see how many have died, and that the colony is weak.
 			if Burial.lying_near(sim, meeting_place(sim).rect().get_center(), B.BODY_SEEN) > 0:
 				sim.neighbors.regard = maxi(0, sim.neighbors.regard - B.BODIES_SEEN)

@@ -433,7 +433,9 @@ static func mend_ways(sim: Colony) -> void:
 ## Someone whose path has been built on goes round it.
 static func replan(sim: Colony, settler: Settler) -> void:
 	var party := party_of(sim, settler)
-	if party == null or not party.is_out():
+	if settler.task == Settler.Task.HAUL:  # Putting something away before they leave.
+		Tasks.set_off(sim, settler)
+	elif party == null or not party.is_out():
 		settler.clear_task()
 		return
 	if party.by_boat:

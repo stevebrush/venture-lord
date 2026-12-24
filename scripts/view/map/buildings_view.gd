@@ -183,7 +183,9 @@ func hit_by(sim: Colony, from: Vector3, along: Vector3) -> Dictionary:
 		var body := drawn[building.id].body
 		var turned := body.global_transform.affine_inverse()
 		var start := turned * from
-		var hit: Variant = body.get_aabb().grow(-0.12).intersects_ray(start, turned.basis * along)
+		var box := body.get_aabb()
+		var less := (box.size * 0.4).min(Vector3.ONE * 0.12)  # A little inside it, however thin.
+		var hit: Variant = AABB(box.position + less, box.size - less * 2.0).intersects_ray(start, turned.basis * along)
 		if hit != null:
 			var far: float = start.distance_to(hit)
 			if best.is_empty() or far < best["far"]:

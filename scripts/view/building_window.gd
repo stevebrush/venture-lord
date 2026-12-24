@@ -20,6 +20,7 @@ const Households := preload("res://scripts/sim/households.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -404,6 +405,7 @@ func _finished_rows() -> Array[Dictionary]:
 				if not _sim.workers_at(_building.id).is_empty():
 					rows.append({"heading": "Feeds", "text": _feeds_text()})
 				rows.append({"heading": "To cook", "text": food})
+				rows.append_array(_spoiled_rows())
 				if _building.kind == Defs.KITCHEN:
 					rows.append({"heading": "Ovens", "text": _ovens_text()})
 				if Farming.eat_seed_problem(_sim) == "":
@@ -437,12 +439,7 @@ func _finished_rows() -> Array[Dictionary]:
 				if _building.amount(B.Good.CATCH) > 0:
 					rows.append({"heading": "Fresh catch", "text": "%s, which will go bad in days" % Widgets.barrels(_building.amount(B.Good.CATCH))})
 				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
-				var bad := Food.bad_to_clear(_sim, _building)
-				if bad > 0:
-					rows.append({
-						"heading": "Spoiled", "text": Widgets.barrels(bad), "button": "Remove spoiled food",
-						"action": func() -> void: ordered.emit({"type": "clear_bad", "id": _building.id}),
-					})
+				rows.append_array(_spoiled_rows())
 				if _building.rats > 0:
 					rows.append({"heading": "Rats", "text": _rats_text()})
 				if _building.amount(B.Good.SEED) > 0:
@@ -629,6 +626,8 @@ func _dismantling_text() -> String:
 		lines.append("All %d loads kept here would go to the %s. None are lost." % [
 			_building.amount(B.Good.TIMBER), Dismantling.place_for(_sim, _building, B.Good.TIMBER, claims).title().to_lower()
 		])
+	if _building.kind == Defs.CLAPBOARD_YARD and _sim.clapboard > 0:
+		lines.append("The clapboard already split is kept.")
 	if _building.kind in [Defs.STOREHOUSE, Defs.OUTPOST] and _building.slots_taken() > 0:
 		lines.append("Everything in it would be carried to the %s first." % Dismantling.place_for(_sim, _building, B.Good.FOOD, claims).title().to_lower())
 	if _building.is_field():
@@ -717,6 +716,16 @@ func _feeds_text() -> String:
 	if places > 1:
 		text += "\nAll your cooks together, about %d" % Verdicts.near(total)
 	return text + "\nThere are %d to feed" % there
+
+
+func _spoiled_rows() -> Array[Dictionary]:
+	var bad := Food.bad_to_clear(_sim, _building)
+	if bad == 0:
+		return []
+	return [{
+		"heading": "Spoiled", "text": Widgets.barrels(bad), "button": "Remove spoiled food",
+		"action": func() -> void: ordered.emit({"type": "clear_bad", "id": _building.id}),
+	}]
 
 
 ## What the ovens make of a barrel, and whether anyone here knows how to use them.
@@ -817,9 +826,10 @@ func _workers_row() -> Dictionary:
 		if under_way[doing] > 0:
 			lines.append("%d %s" % [under_way[doing], doing])
 	var row := {"heading": "Workers", "text": "\n".join(lines)}
-	if not _building.spent and (not _building.is_field() or Crews.stage(_sim, _building) != Colony.Stage.DONE):
+	if not _building.spent and not Burial.is_full(_building) and (not _building.is_field() or Crews.stage(_sim, _building) != Colony.Stage.DONE):
 		row["button"] = "Choose workers"
 		row["action"] = _open_workers
+		row["dot"] = not _is_plan() and Crews.needs_people(_sim, _building)
 	return row
 
 

@@ -382,21 +382,21 @@ func test_water_moving_off_the_marsh() -> void:
 	check(sim.settlers.all(func(each: Settler) -> bool: return each.home == high.id), "some stayed on the marsh")
 
 
-## Crews out at the fishing, hunting or an outpost carry water from the best well there is.
+## Crews out at an outpost carry water from the best well there is.
 func test_water_is_carried_to_far_crews() -> void:
 	var sim := _colony()
 	_skip_to(sim, 7)
 	var far := sim.map.landing + sim.map.leftward() * 30
-	var stage := Construction.add_building(sim, Defs.FISHING_STAGE, far)
+	var outpost := Construction.add_building(sim, Defs.OUTPOST, far)
 	var house := Construction.add_building(sim, Defs.HOUSE, far + sim.map.inland() * 5)
-	stage.done = true
+	outpost.done = true
 	house.done = true
-	check_eq(Water.drunk_at(sim, stage)["well"], null, "where they drink with no well")
+	check_eq(Water.drunk_at(sim, outpost)["well"], null, "where they drink with no well")
 	var well := _well(sim, _first_hollow(sim))
 	check(well.sweet, "the well isn't in a hollow")
-	check(WorldMap.distance(stage.cell, well.cell) > B.WELL_REACH, "the well is too close for this test")
-	check_eq(Water.drunk_at(sim, stage)["well"], well, "where the crew drink")
-	check_eq(Water.water_near(sim, stage), B.Water.SWEET, "how good that is")
+	check(WorldMap.distance(outpost.cell, well.cell) > B.WELL_REACH, "the well is too close for this test")
+	check_eq(Water.drunk_at(sim, outpost)["well"], well, "where the crew drink")
+	check_eq(Water.water_near(sim, outpost), B.Water.SWEET, "how good that is")
 	check_eq(Water.drunk_at(sim, house)["well"], null, "where a house as far off drinks")
 
 

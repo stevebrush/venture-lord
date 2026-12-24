@@ -399,7 +399,7 @@ const TIDAL_WATER: Array[Water] = [
 	Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.POOR, Water.FOUL,
 	Water.UNBEARABLE, Water.UNBEARABLE, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
 ]
-const TIDAL_HARMS: Array[int] = [0, 100, 400, 700]
+const TIDAL_HARMS: Array[int] = [0, 80, 320, 560]
 const TIDAL_LASTS := 97  ## For TAINT_LASTS.
 ## How many tiles further cooks will go for sweet water than for each of these.
 const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
@@ -512,7 +512,6 @@ const FOWL_REACH := 12
 const FOWL_TICKS := 3 * TICKS_PER_DAY / 2
 const WETTEST := 60
 const DRIEST := 10
-const KEPT_AT_CAMP := 1  ## Barrels hunters and fishers keep back, to eat there.
 const FISH := 1000  ## A barrel of them.
 const FISHED_OUT := 2 * FISH  ## With fewer at a spot, its stage sends its people home,
 const FISH_BACK := 8 * FISH  ## and asks for them again with this many.
@@ -753,6 +752,17 @@ const RELIEF_FROM := 123  ## 1 September.
 const RELIEF_UNTIL := 200
 const RELIEF := 30  ## Barrels.
 const RELIEF_NEEDED := Vector2(30.0, 60.0)  ## Days of food with which they give all of it, and none.
+## In the first winter, until a ship comes, they bring HELP barrels to a colony that is starving,
+## if they think well enough of it: when it has food for less than HELP_AT days, up to HELPS times,
+## and HELP_AGAIN days or more apart. Their women and children did so in the winter of 1608, which
+## "saved many of their lives, that else for all this had starved with hunger" (John Smith).
+const HELP_FROM := 199  ## 16 November, when the fish have gone.
+const HELP := 18
+const HELP_AT := 14.0
+const HELP_HUNGRY := 20  ## Or this many hungry in a hundred.
+const HELPS := 4
+const HELP_AGAIN := 18
+const HELP_REGARD := 45
 ## Percent they ask of a colony with food for less than so many days, or with so many hungry
 ## in a hundred.
 const PRESSES_LOW := 140

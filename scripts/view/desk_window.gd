@@ -233,7 +233,7 @@ func _show_orders(sim: Colony) -> void:
 	Widgets.clear(_orders)
 	for entry: Array in list:
 		if entry[0] == BONUS:
-			_orders.add_child(_line("And if you can, to please us further:"))
+			_orders.add_child(_line("If you really wish to please the Company, and have time:"))
 			_orders.add_child(Widgets.ticked_row(Widgets.BONUS, entry[1], entry[2], WIDTH))
 			continue
 		_orders.add_child(Widgets.order_row(sim, entry[0], entry[1], entry[2], WIDTH))

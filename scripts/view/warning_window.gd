@@ -13,7 +13,9 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 
 ## Those whose building needs nothing worked out first.
-const BUILT_AT_ONCE: Array[Warnings.Kind] = [Warnings.Kind.PLANS, Warnings.Kind.DEAD, Warnings.Kind.FISH_LEAVE]
+const BUILT_AT_ONCE: Array[Warnings.Kind] = [Warnings.Kind.PLANS, Warnings.Kind.DEAD, Warnings.Kind.FISH_LEAVE, Warnings.Kind.FAREWELL]
+## Those that open a building to be built.
+const UNLOCKS: Array[Warnings.Kind] = [Warnings.Kind.DEAD, Warnings.Kind.FAREWELL]
 const WIDTH := 360.0
 const PICTURE := Vector2(125, 150)
 const SHADE := 0.35
@@ -98,8 +100,8 @@ func open(sim: Colony, given: Dictionary) -> void:
 	go_button.visible = _kind != "" and not sim.ship.keeps_waiting(_kind)
 	var what: Warnings.Kind = given["kind"]
 	go_button.text = "Set me to work" if what == Warnings.Kind.ENGINEER else ("Build it" if what in BUILT_AT_ONCE else "See the engineer")
-	_unlocked.visible = what == Warnings.Kind.DEAD
-	_done.visible = not _unlocked.visible
+	_unlocked.visible = what in UNLOCKS
+	_done.visible = what != Warnings.Kind.DEAD  # That one can't wait.
 	if _unlocked.visible:
 		_building_picture.texture = picture_of.call(_kind) if picture_of.is_valid() else null
 		_purpose.text = "%s. %s" % [Defs.DEFS[_kind]["name"], Widgets.PURPOSES[_kind]]

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Likenesses of the governor's advisers and engineer, for when they stop the game to say
-## something. Placeholder art, drawn by code like the rest. All of them are made up.
+## something, and of the captain who brought them. Placeholder art, drawn by code like the
+## rest. All of the advisers are made up. Captain Newport was real.
 
 const Pen := preload("res://scripts/view/pen.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -11,13 +12,15 @@ const INK := Color(0.16, 0.11, 0.09)
 static var _made: Dictionary[String, Texture2D] = {}
 
 
-## The likeness of Widgets.SOLDIER, SAILOR or ENGINEER.
+## The likeness of Widgets.SOLDIER, SAILOR, ENGINEER or NEWPORT.
 static func of(who: String) -> Texture2D:
 	match who:
 		Widgets.SAILOR:
 			return sailor()
 		Widgets.ENGINEER:
 			return engineer()
+		Widgets.NEWPORT:
+			return captain()
 	return soldier()
 
 
@@ -107,6 +110,55 @@ static func sailor() -> Texture2D:
 		pen.ellipse(Vector2(3, -73), Vector2(4, 3.4), CAP.lightened(0.1))
 		_made["sailor"] = pen.finish()["texture"]
 	return _made["sailor"]
+
+
+## Captain Newport: past forty, in a ruff and a broad hat with a plume, with the sea behind him.
+## He had lost his right arm to the Spanish, so that sleeve is pinned up.
+static func captain() -> Texture2D:
+	if not _made.has("captain"):
+		var pen := Pen.new(SIZE, Vector2(SIZE) * 0.5)
+		const SKIN := Color(0.78, 0.57, 0.44)
+		const HAIR := Color(0.30, 0.23, 0.19)
+		const COAT := Color(0.36, 0.13, 0.13)
+		const LINEN := Color(0.92, 0.89, 0.82)
+		const HAT := Color(0.15, 0.13, 0.14)
+		const GOLD := Color(0.80, 0.65, 0.32)
+		_sea(pen)
+		pen.poly([Vector2(-14, 14), Vector2(14, 14), Vector2(17, 44), Vector2(-17, 44)], SKIN.darkened(0.2))
+		pen.poly([Vector2(-18, 36), Vector2(18, 36), Vector2(46, 48), Vector2(58, 66), Vector2(62, 92), Vector2(-44, 92), Vector2(-52, 78), Vector2(-46, 48)], COAT)
+		pen.poly([Vector2(18, 36), Vector2(46, 48), Vector2(58, 66), Vector2(62, 92), Vector2(38, 92), Vector2(33, 60)], COAT.darkened(0.25))
+		pen.poly([Vector2(-46, 48), Vector2(-52, 78), Vector2(-42, 82), Vector2(-32, 58)], COAT.lightened(0.10))  # The sleeve.
+		pen.line(Vector2(-51, 77), Vector2(-42, 81), 2.4, GOLD)
+		pen.line(Vector2(0, 46), Vector2(0, 92), 1.6, COAT.darkened(0.4))
+		for i in 5:
+			pen.ellipse(Vector2(4, 52 + i * 9), Vector2(1.9, 1.9), GOLD)
+		pen.line(Vector2(-30, 46), Vector2(26, 92), 6.0, GOLD.darkened(0.25))  # A sash.
+		pen.line(Vector2(-29, 45), Vector2(27, 91), 2.0, GOLD)
+		for side: float in [-1.0, 1.0]:
+			pen.poly([Vector2(20 * side, -38), Vector2(29 * side, -32), Vector2(31 * side, 2), Vector2(25 * side, 20), Vector2(17 * side, 20)], HAIR.darkened(0.1))
+		pen.ellipse(Vector2(0, 34), Vector2(33, 10), LINEN.darkened(0.15))
+		pen.ellipse(Vector2(0, 32), Vector2(32, 8.5), LINEN)
+		for i in 13:
+			var x := -29.0 + i * 4.8
+			pen.line(Vector2(x * 0.6, 28), Vector2(x, 39 - absf(x) * 0.2), 1.0, LINEN.darkened(0.22))
+		_face(pen, SKIN, HAIR)
+		# A pointed beard, going gray.
+		pen.poly([Vector2(-13, 9), Vector2(-7, 7), Vector2(7, 7), Vector2(13, 9), Vector2(10, 24), Vector2(0, 38), Vector2(-10, 24)], HAIR)
+		for i in 5:
+			pen.line(Vector2(-7 + i * 3.5, 16), Vector2(-3 + i * 1.6, 31), 1.0, HAIR.lightened(0.35))
+		_mouth(pen, HAIR.lightened(0.08))
+		for side: float in [-1.0, 1.0]:
+			pen.line(Vector2(17 * side, -13), Vector2(22 * side, -15), 1.0, SKIN.darkened(0.25))
+		# The hat, and its plume.
+		pen.poly([Vector2(-22, -38), Vector2(-20, -66), Vector2(-8, -73), Vector2(10, -72), Vector2(21, -64), Vector2(23, -38)], HAT)
+		pen.poly([Vector2(10, -72), Vector2(21, -64), Vector2(23, -38), Vector2(13, -38)], HAT.darkened(0.35))
+		pen.ellipse(Vector2(0, -37), Vector2(44, 7.5), HAT.darkened(0.2))
+		pen.ellipse(Vector2(0, -39), Vector2(43, 6.5), HAT.lightened(0.08))
+		pen.poly([Vector2(-22, -46), Vector2(23, -46), Vector2(23, -40), Vector2(-22, -40)], GOLD.darkened(0.2))
+		for i in 8:
+			pen.ellipse(Vector2(20 + i * 3.2, -50 - i * 2.6 + i * i * 0.42), Vector2(5.6 - i * 0.4, 4.6 - i * 0.3), LINEN.darkened(0.04 * (i % 2)))
+		_made["captain"] = pen.finish()["texture"]
+	return _made["captain"]
 
 
 ## Tobias Reeve: bareheaded and bald on top, with a ruff, a square and a roll of plans, and

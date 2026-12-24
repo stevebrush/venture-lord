@@ -90,7 +90,7 @@ static func served_by(sim: Colony, well: Building) -> Array[Building]:
 ## Whether the people who eat at a place bring their water with them, in bottles and casks,
 ## from the best well there is, however far off.
 static func carries_water(place: Building) -> bool:
-	return place.kind in [Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.OUTPOST]
+	return place.kind == Defs.OUTPOST
 
 
 ## Where a kitchen's water comes from now: the "well", or null for the shore or the river,
@@ -125,15 +125,13 @@ static func water_near(sim: Colony, store: Building) -> B.Water:
 	return drunk_at(sim, store)["water"]
 
 
-## Where the people who cook, eat what they catch, or live at a place get their water, as from
+## Where the people who cook or live at a place get their water, as from
 ## water_for() or drunk_at(). Empty if nobody does.
 static func used_at(sim: Colony, place: Building) -> Dictionary:
 	if not place.done:
 		return {}
 	if place.job() == Defs.Job.COOK and not sim.workers_at(place.id).is_empty():
 		return water_for(sim, place)
-	if place.job() in [Defs.Job.FISH, Defs.Job.HUNT] and not sim.workers_at(place.id).is_empty():
-		return drunk_at(sim, place)
 	if place.kind == Defs.HOUSE and sim.settlers.any(func(each: Settler) -> bool: return each.home == place.id):
 		return drunk_at(sim, place)
 	return {}

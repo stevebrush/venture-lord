@@ -44,6 +44,9 @@ var gifts: Array[int] = []  ## To choose from, until the player has. See gifts.g
 ## Whether they come first and bargain as those round Jamestown did. See Place.
 var bargains_hard := false
 var relief_from := -1  ## The day from which they give corn to whoever comes for it, or less than 0.
+var helped := 0  ## How many times they have brought food to the starving,
+var helped_on := -1  ## and the last day they set out to, or -1.
+var given := 0  ## Barrels they have brought this time, for nothing.
 var presses := 100  ## Percent of the usual that they ask, having seen how things are.
 var copper_worth := 100  ## Percent of what it was. Sailors trade it away.
 
@@ -185,6 +188,7 @@ func leave() -> void:
 	var snubbed := B.REGARD_NO_TRADE if food >= B.LITTLE_TO_SELL else 0
 	food = 0
 	seed = 0
+	given = 0
 	if not gifts.is_empty():  # Nobody chose. They bring them again.
 		owes_gift = true
 	gifts.clear()
@@ -225,6 +229,9 @@ func to_dict() -> Dictionary:
 		"food_gone": food_gone,
 		"bargains_hard": bargains_hard,
 		"relief_from": relief_from,
+		"helped": helped,
+		"helped_on": helped_on,
+		"given": given,
 		"presses": presses,
 		"copper_worth": copper_worth,
 		"gifts": gifts.duplicate(),
@@ -259,6 +266,9 @@ func from_dict(data: Dictionary) -> void:
 	food_gone = int(data["food_gone"])
 	bargains_hard = data["bargains_hard"]
 	relief_from = int(data["relief_from"])
+	helped = int(data["helped"])
+	helped_on = int(data["helped_on"])
+	given = int(data["given"])
 	presses = int(data["presses"])
 	copper_worth = int(data["copper_worth"])
 	gifts.clear()

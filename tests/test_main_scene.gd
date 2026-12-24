@@ -349,7 +349,7 @@ func test_building_what_an_adviser_suggests() -> void:
 	check(build.visible and sim.studying == Defs.WELL and build.build_button.disabled, "the engineer wasn't asked")
 	check(build.engineer.text.contains("a well") and not hud._build_dot.visible, "of the engineer it says '%s'" % build.engineer.text)
 	sim.studied[Defs.WELL] = int(Defs.DEFS[Defs.WELL]["study"])
-	check_eq(await _tiles_on(tabs[Defs.WELL]), [Defs.COOK_FIRE, Defs.WELL, Defs.FISHING_STAGE, Defs.HUNTING_CAMP], "food once a well can be dug")
+	check_eq(await _tiles_on(tabs[Defs.WELL]), [Defs.COOK_FIRE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.WELL], "food once a well can be dug, with the newest last")
 	_main.queue_free()
 	await _frames(2)
 
@@ -521,7 +521,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(build.tiles[Defs.FIELD]["button"].visible and not build.build_button.disabled, "fields are still locked")
 	check(root.get_visible_rect().encloses(_main._hud._tools.get_global_rect()), "the toolbar runs off the screen")
 	check(build.needs.get_child_count() > 0, "nothing says what a field takes")
-	check(_main._hud._news_text.text.contains("corn fields"), "the news is '%s'" % _main._hud._news_text.text)
+	check(_main._hud.news_text().contains("corn fields"), "the news is '%s'" % _main._hud.news_text())
 	_main.queue_free()
 	await _frames(2)
 
@@ -640,6 +640,33 @@ func _know_everything(sim: Colony) -> void:
 		sim.studied[kind] = int(Defs.DEFS[kind]["study"])
 
 
+## Whatever is told stays as long as ever, however soon something else is told after it.
+func test_news_stays_long_enough() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var hud := _main._hud
+	hud.skip_news(_main.sim)
+	_main.sim.tell({"kind": "ship_left"})
+	hud._show_news(_main.sim)
+	hud._process(hud.NEWS_SECONDS / 2.0)
+	_main.sim.tell({"kind": "fowl_leave"})
+	hud._show_news(_main.sim)
+	check(hud.news_text().contains("sailed") and hud.news_text().contains("geese"), "the news is '%s'" % hud.news_text())
+	hud._process(hud.NEWS_SECONDS * 0.6)
+	check(not hud.news_text().contains("sailed") and hud.news_text().contains("geese"), "then the news is '%s'" % hud.news_text())
+	hud._process(hud.NEWS_SECONDS)
+	check(not hud._news.visible, "it never goes")
+	for i in hud.NEWS_MOST + 3:
+		_main.sim.tell({"kind": "ship_left"})
+		hud._show_news(_main.sim)
+	check_eq(hud._news_lines.get_child_count(), hud.NEWS_MOST, "things told at once")
+	_main.queue_free()
+	await _frames(2)
+
+
 func test_wells_and_the_sick() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -675,7 +702,7 @@ func test_wells_and_the_sick() -> void:
 	check_eq(sim.buildings.back().kind, Defs.WELL, "what was started")
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(2)
-	check(hud._news_text.text.contains("The well is dug"), "the news is '%s'" % hud._news_text.text)
+	check(hud.news_text().contains("The well is dug"), "the news is '%s'" % hud.news_text())
 
 	# Pointing at the sea or a well says how good the water is, to compare them.
 	var well := sim.buildings.back() as Building
@@ -726,7 +753,7 @@ func test_news_of_frost() -> void:
 	]:
 		_main.sim.tell(told[0])
 		await _frames(3)
-		check(hud._news_text.text.contains(told[1]), "of %s, the news is '%s'" % [told[0], hud._news_text.text])
+		check(hud.news_text().contains(told[1]), "of %s, the news is '%s'" % [told[0], hud.news_text()])
 	_main.queue_free()
 	await _frames(2)
 
@@ -1049,7 +1076,7 @@ func test_growing_corn() -> void:
 	_main.skip_days(35)
 	await _frames(2)
 	check_eq(field.crop.state, Crop.State.NONE, "the field after the harvest")
-	check(_main._hud._news_text.text.contains("The harvest is in"), "the news is '%s'" % _main._hud._news_text.text)
+	check(_main._hud.news_text().contains("The harvest is in"), "the news is '%s'" % _main._hud.news_text())
 	check_eq(sim.workers_at(field.id).size(), 0, "people still there")
 	check(not _shows_button("Choose workers"), "it offers work when there is none")
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed kept for next year")
@@ -1331,7 +1358,7 @@ func test_moving_barrels_from_the_landing_place() -> void:
 	})
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(3)
-	check(_main._hud._news_text.text.contains("140 barrels are still"), "said '%s'" % _main._hud._news_text.text)
+	check(_main._hud.news_text().contains("140 barrels are still"), "said '%s'" % _main._hud.news_text())
 	check(_main._map.signs.has("people %d" % beach.id), "no sign over the landing place")
 	# It stays on the screen when the landing place isn't, and takes the player there.
 	var sign := "people %d" % beach.id
@@ -1541,7 +1568,7 @@ func test_a_ship_comes_in() -> void:
 	sim.tick()
 	await _frames(3)
 	check(_main._map.sea.ship.visible, "the ship isn't drawn")
-	check(hud._news_text.text.contains("A sail!"), "the news is '%s'" % hud._news_text.text)
+	check(hud.news_text().contains("A sail!"), "the news is '%s'" % hud.news_text())
 
 	# Everything stops for it, until its news has been read.
 	sim.ship.ticks_left = 1
@@ -1649,7 +1676,7 @@ func test_the_first_supply() -> void:
 	check(sim.building_by_id(other) != null, "what was saved burned")
 	check(sim.building_by_id(row[0].id) == null, "the first still stands")
 	check_eq(_main._map.buildings._ashes.size(), sim.ashes.size(), "burned ground drawn")
-	check(hud._news_text.text.contains("burned itself out"), "the news is '%s'" % hud._news_text.text)
+	check(hud.news_text().contains("burned itself out"), "the news is '%s'" % hud.news_text())
 
 	# The Phoenix brings no letter, and changes no orders.
 	while sim.ship.landings.size() < 2:

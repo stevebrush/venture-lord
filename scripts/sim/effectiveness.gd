@@ -34,6 +34,7 @@ enum Why {
 	FELLED, BUILT_NEAR, THINNED, SHARED,  # Hunting.
 	FISHED_DOWN,  # Fishing.
 	NO_STORES,  # Cooperages.
+	FAR_MEALS,  # Hunting and fishing.
 }
 
 const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE]
@@ -44,6 +45,7 @@ const CLOSE := 5.0  ## Cells. As near as anything can be expected to be.
 const DAYS_TO_JUDGE_RAIN := 12
 const TREES_NEAR := 8  ## Cells round a lumber camp.
 const FEW_NEAR := 10  ## Trees within that.
+const FAR_MEALS_COST := 40  ## Percent of the day that hunters lose to walking, about, as measured.
 const BEHIND := 6  ## Barrels to spare, from which a smokehouse isn't keeping up.
 
 
@@ -135,7 +137,10 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			workings["hands"] = float(plan.workers_full())
 			_add_walks(reasons, workings)
 		Defs.HUNTING_CAMP:
+			_add_meals(reasons, sim, plan)
 			_add_woods(reasons, sim, plan)
+		Defs.FISHING_STAGE:
+			_add_meals(reasons, sim, plan)
 		Defs.COOPERAGE:
 			_add_stores(reasons, sim, plan)
 	return reasons
@@ -271,9 +276,25 @@ static func _smoking(sim: Colony, house: Building) -> Array[Dictionary]:
 static func _hunting(sim: Colony, camp: Building) -> Array[Dictionary]:
 	var reasons: Array[Dictionary] = []
 	_add_crew(reasons, sim, camp, func(hands: float) -> int: return Hunting.a_week(sim, camp, hands))
+	_add_meals(reasons, sim, camp)
 	if Hunting.prey(sim, camp) == Hunting.Prey.DEER:
 		_add_woods(reasons, sim, camp)
 	return reasons
+
+
+## Whether its people have to walk a long way to eat, though someone is cooking somewhere.
+static func is_far_from_meals(sim: Colony, place: Building) -> bool:
+	var here := Kitchens.middle(place.rect())
+	return not Households.has_cooks_near(sim, here) and sim.buildings.any(func(each: Building) -> bool:
+		return each.job() == Defs.Job.COOK and not Kitchens.is_unmanned(sim, each)
+	) and not sim.buildings.any(func(each: Building) -> bool:
+		return each.is_food_store() and each.fresh() > 0 and Kitchens.middle(each.rect()).distance_to(here) <= B.EATS_WITHIN
+	)
+
+
+static func _add_meals(reasons: Array[Dictionary], sim: Colony, place: Building) -> void:
+	if is_far_from_meals(sim, place):
+		_add(reasons, Why.FAR_MEALS, FAR_MEALS_COST, {})
 
 
 ## What felling, building, hunting and other camps have done to the deer round about.
@@ -290,6 +311,7 @@ static func _add_woods(reasons: Array[Dictionary], sim: Colony, camp: Building) 
 static func _fishing(sim: Colony, dock: Building) -> Array[Dictionary]:
 	var reasons: Array[Dictionary] = []
 	_add_crew(reasons, sim, dock, func(hands: float) -> int: return roundi(Fishing.a_week(sim, hands)))
+	_add_meals(reasons, sim, dock)
 	var steady := Fishing.steady(sim)
 	if Fishing.season(sim) == Fishing.Season.USUAL and sim.workers_at(dock.id).size() > steady:
 		_add(reasons, Why.FISHED_DOWN, 50 - roundi(Fishing.fish_left(sim, dock) * 50.0), {"count": steady})

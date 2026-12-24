@@ -5,8 +5,7 @@ extends RefCounted
 ## graze close to a building, though a hunter's camp doesn't trouble them. They are thinned by hunting and by felling the trees, and
 ## come back in the fawning season. Hunters fetch a musket, go out to where the deer are
 ## thickest within reach of their camp, and bring in a barrel of venison for each deer.
-## They eat at the camp, roasting some
-## of it at the fire, so as not to walk home for every meal.
+## They eat at the cook fires like everyone else, so a camp far from one is hard work.
 ##
 ## In winter geese and ducks cover the marshes and creeks. A camp near enough to water goes
 ## after them when it is quicker than hunting deer. They can't be thinned out: more fly in.
@@ -220,8 +219,6 @@ static func find_hunting_work(sim: Colony, settler: Settler, claims: Claims, cam
 	var claimed: int = claims.stock.get(Vector2i(camp.id, B.Good.CATCH), 0)
 	var taken := camp.amount(B.Good.CATCH) - claimed
 	var game := prey(sim, camp)
-	if game != Prey.NONE:
-		taken -= B.KEPT_AT_CAMP  # Something to eat there.
 	if taken >= B.LOAD[B.Good.CATCH] or (taken > 0 and game == Prey.NONE):
 		var store := Hauling.closest_storehouse(sim, camp, claims, B.LOAD[B.Good.CATCH])
 		if store == null:

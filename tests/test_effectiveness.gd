@@ -201,6 +201,22 @@ func test_verdict_on_a_hunting_camp() -> void:
 	check(Hunting.woods(sim, camp)["near"] > before["near"], "deer don't mind a bunkhouse")
 
 
+## Hunters eat with everyone else, so a camp with nothing to eat near it is told of.
+func test_verdict_far_from_meals() -> void:
+	var sim := _colony()
+	sim.apply_command({"type": "dev_reveal"})
+	var far := Construction.plan_building(sim, Defs.HUNTING_CAMP, sim.map.landing + sim.map.inland() * 42)
+	var whys := func() -> Array: return Effectiveness.of_spot(sim, far).map(func(each: Dictionary) -> int: return each["why"])
+	check(Why.FAR_MEALS not in whys.call(), "it says so before anyone cooks")
+	var fire := _built(sim, Defs.COOK_FIRE, 4)
+	_staff(sim, fire, 2)
+	check(Why.FAR_MEALS in whys.call(), "it doesn't say that the cooks are far off")
+	var close := Construction.add_building(sim, Defs.COOK_FIRE, far.cell - sim.map.inland() * 6)
+	close.done = true
+	_staff(sim, close, 2)
+	check(Why.FAR_MEALS not in whys.call(), "it says so with a fire close by")
+
+
 func test_verdict_on_a_fishing_stage() -> void:
 	var sim := _colony()
 	var dock := _built(sim, Defs.FISHING_STAGE, 0)

@@ -85,8 +85,6 @@ static func eats_at_home(sim: Colony, settler: Settler) -> bool:
 	var here := Kitchens.middle(work.rect()) if work != null else home
 	if here.distance_to(home) > B.EATS_WITHIN:
 		return false
-	if work != null and work.done and work.job() in Food.LIVE_OFF_THE_LAND and work.food() > 0:
-		return false
 	return lives_off_loft(sim, settler) or not has_cooks_near(sim, here)
 
 

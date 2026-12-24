@@ -65,6 +65,11 @@ func keeps_waiting(kind: String) -> bool:
 	return is_real and landings.size() < int(Voyages.OPENS.get(kind, 0))
 
 
+## Whether the ship that brought the colony has gone home.
+func has_sailed() -> bool:
+	return at != At.HERE or not landings.is_empty()
+
+
 func is_silent(number: int) -> bool:
 	return is_real and Voyages.after(number).get("silent", false)
 
