@@ -31,7 +31,7 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const MOST := 6  ## Things said at once, the worst first.
-const DAYS_FOR_EACH := 4  ## At first they say one thing, and one more after each so many days.
+const DAYS_FOR_EACH := 4  ## Once they begin they say one thing, and one more after each so many days.
 const FAR_WELL := 12.0  ## Tiles.
 const LITTLE_FOOD := 30  ## Days of it.
 const MANY_IDLE := 30
@@ -75,10 +75,13 @@ const SICKNESS := {
 
 
 ## What they have to say, the most pressing first: [who, what]. Nothing is said of what is
-## being seen to already.
+## being seen to already. For the first days they leave the governor in peace.
 static func for_colony(sim: Colony) -> Array[Array]:
 	var said: Array[Array] = []
-	if not _has(sim, Defs.LUMBER_CAMP) and sim.day() < MOST * DAYS_FOR_EACH:  # Everything else waits for it.
+	var day := sim.day() - B.ADVISERS_FROM
+	if day < 0:
+		return [[Widgets.SAILOR, NOTHING]]
+	if not _has(sim, Defs.LUMBER_CAMP) and day < MOST * DAYS_FOR_EACH:  # Everything else waits for it.
 		said.append([Widgets.SAILOR, NO_LUMBER])
 	if Food.count_hungry(sim) > 0:
 		said.append([Widgets.SOLDIER, "Men are going hungry. Nothing else matters until that's put right."])
@@ -117,12 +120,12 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if _can_fetch_corn(sim):
 		said.append([Widgets.SOLDIER, "The %s have their harvest in, by the look of their fields. I'd not wait for them to come to us. Send men up to their town in the shallop, with copper." % sim.neighbors.people()["name"]])
 	elif _knows_nobody_else(sim):
-		said.append([Widgets.SAILOR, "The people at the river's mouth feasted us when we came in from the sea. They'll have corn by now too. I'd take the shallop down there and ask."])
+		said.append([Widgets.SAILOR, "That smoke at the river's mouth is a town. They feasted us there when we first came in from the sea. They'll have corn by now too. I'd take the shallop down and ask."])
 	if _sailors_will_trade(sim):
 		said.append([Widgets.SAILOR, "When a ship comes in, every sailor aboard trades on the sly. I've done it myself. If you've copper to spend, spend it before they do."])
 	if sim.thefts > sim.thieves_caught and not _has(sim, Defs.WATCH_HOUSE):
 		said.append([Widgets.SOLDIER, "Food is going missing, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch.", "Have our engineer work out a watch house.", "Hungry men will steal.")])
-	var bad := sim.total_stored(B.Good.BAD)
+	var bad := sim.total_bad()
 	if sim.buildings[0].fresh() > 0 and not _has(sim, Defs.STOREHOUSE):
 		said.append([Widgets.SAILOR, "Barrels don't keep on a beach. Every damp night spoils a little more. I'd want a roof over them."])
 	elif bad >= B.WARN_ROT and Food.days_of_food(sim) >= WELL_STOCKED:
@@ -181,7 +184,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do. They eat the same as the ones who work."])
 	if said.is_empty():
 		said.append([Widgets.SAILOR, NOTHING])
-	return said.slice(0, clampi(1 + sim.day() / DAYS_FOR_EACH, 1, MOST))
+	return said.slice(0, clampi(1 + day / DAYS_FOR_EACH, 1, MOST))
 
 
 ## For one of Colony.warnings: the "title", "who" says it and what they "say".
@@ -373,7 +376,7 @@ static func _can_fetch_corn(sim: Colony) -> bool:
 static func _knows_nobody_else(sim: Colony) -> bool:
 	if not _can_buy_corn(sim) or not Calendar.is_in_season(sim.day(), CORN_IS_IN, SAILORS_TOLD) or not Boats.is_free(sim):
 		return false
-	return sim.others.has(Expedition.Goal.MOUTH) and not sim.others[Expedition.Goal.MOUTH].is_met
+	return Exploring.knows_far_towns(sim) and not sim.others[Expedition.Goal.MOUTH].is_met
 
 
 static func _can_buy_corn(sim: Colony) -> bool:

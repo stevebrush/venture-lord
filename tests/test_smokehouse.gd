@@ -125,7 +125,8 @@ func test_smoke_is_thought_of_when_the_catch_rots() -> void:
 	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.TROUBLE, "what it waits for")
 	check(Widgets.waits_for(Defs.Unlock.TROUBLE)[1] != "", "it doesn't say why")
 	sim.catch_gone_bad = B.WARN_ROT
-	_run(sim, 1)
+	sim.tick_count = B.ADVISERS_FROM * B.TICKS_PER_DAY
+	_run(sim, 4)  # They say one thing a day.
 	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.PLANS, "once the catch has rotted")
 
 

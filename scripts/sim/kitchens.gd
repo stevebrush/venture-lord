@@ -292,7 +292,7 @@ static func cook(sim: Colony, settler: Settler) -> void:
 		var food := Food.first_food(kitchen)
 		var made := barrel_meals(sim, kitchen) * B.MEAL
 		kitchen.add(food, -1)
-		Food.mix_in(kitchen, B.BAD_COOKED if food == B.Good.BAD else 0, kitchen.cooked, made)
+		Food.mix_in(kitchen, B.BAD_COOKED if food not in B.FRESH else 0, kitchen.cooked, made)
 		kitchen.burned += 1
 		if kitchen.burned >= int(kitchen.def()["load_barrels"]):
 			kitchen.burned = 0

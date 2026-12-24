@@ -7,6 +7,7 @@ signal turned(by: int)  ## Quarter turns clockwise.
 
 const Colony := preload("res://scripts/sim/colony.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -26,6 +27,7 @@ const HOUSE := Color(0.42, 0.31, 0.17)
 const SPRING := Color(0.36, 0.72, 0.86)
 const EARTH := Color(0.95, 0.76, 0.26)
 const SMOKE := Color(0.86, 0.87, 0.88)
+const SMOKE_TALL := 13.0
 const NORTH := Vector2(0.5, -0.045)  ## Where its letter goes, as a part of the map across and down.
 const VIEW := Color(1.0, 1.0, 1.0, 0.95)
 
@@ -49,6 +51,7 @@ var _scale := 1.0  ## Screen units here for each cell across the map.
 var _yaw := deg_to_rad(45.0)  ## How far round the view has turned.
 var _view := Rect2()  ## The part of the map the player is looking at, on the canvas.
 var _wait := 0.0
+var _far_smoke: Array[Vector2i] = []  ## Where the towns past the edge of the map lie. See Exploring.
 
 
 func _init() -> void:
@@ -80,6 +83,7 @@ func _init() -> void:
 
 func show_map(sim: Colony) -> void:
 	_sim = sim
+	_far_smoke.clear()
 	_scale = WIDTH / (WorldMap.SIZE * sqrt(2.0))
 	_canvas.custom_minimum_size = Vector2(WIDTH, WIDTH / 2.0)
 	_picture = Image.create_empty(WorldMap.SIZE, WorldMap.SIZE, false, Image.FORMAT_RGBA8)
@@ -159,8 +163,13 @@ func _draw_map() -> void:
 	for spot in _sim.map.told:
 		_dot(spot, 5.4, Widgets.INK)
 		_dot(spot, 3.8, SPRING if _sim.map.springs.has(spot) else EARTH)
-	for i in 3:  # The smoke can be seen from anywhere.
-		_canvas.draw_circle(_to_canvas(_sim.map.town) - Vector2(-1.5 * i, 2.0 + 3.5 * i), 1.4 + 0.9 * i, Color(SMOKE, 0.75 - 0.2 * i))
+	if _far_smoke.is_empty() and Exploring.knows_far_towns(_sim):
+		_far_smoke = Exploring.far_smoke(_sim)
+	for town: Vector2i in [_sim.map.town] + _far_smoke:
+		var foot := _to_canvas(town)
+		foot.y = maxf(foot.y, SMOKE_TALL)  # Not over the top.
+		for i in 3:  # The smoke can be seen from anywhere.
+			_canvas.draw_circle(foot - Vector2(-1.5 * i, 2.0 + 3.5 * i), 1.4 + 0.9 * i, Color(SMOKE, 0.75 - 0.2 * i))
 	for settler in _sim.settlers:
 		_dot(settler.pos, 1.2, PERSON)
 	if _sim.neighbors.is_about() and Sight.can_see(_sim, Vector2i(_sim.neighbors.pos.round())):

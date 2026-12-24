@@ -669,7 +669,8 @@ func _make_tools() -> void:
 	BuildingModels.barrel(maker, Vector3(0, -0.17, 0.22))
 	maker.finish(barrel, _painted())
 	_loads[B.Good.FOOD] = barrel
-	_loads[B.Good.BAD] = barrel
+	for bad: B.Good in B.ROTTEN.values():
+		_loads[bad] = barrel
 	_loads[B.Good.CATCH] = barrel
 	var shroud := ArrayMesh.new()
 	BuildingModels.shroud_shape(maker, true)

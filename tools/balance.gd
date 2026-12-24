@@ -215,7 +215,7 @@ func _govern(sim: Colony) -> void:
 		keeps = _options["bad"] == "keep"
 	if not keeps:
 		for store in sim.buildings:
-			if store.amount(B.Good.BAD) > 0:
+			if store.bad() > 0:
 				sim.apply_command({"type": "clear_bad", "id": store.id})
 	# The dead are buried, by two people, once anyone has died.
 	if not sim.dead.is_empty() and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD and each.graves < B.GRAVES_IN_YARD - 4):

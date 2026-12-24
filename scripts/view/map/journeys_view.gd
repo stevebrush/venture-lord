@@ -1,8 +1,10 @@
 extends Node3D
 ## What there is past the colony: the neighbors' town, and the smoke that shows where it is
-## from far off.
+## from far off. The towns past the edge of the map show as smoke there, once it has been seen.
 
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const FogView := preload("res://scripts/view/map/fog_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
@@ -15,14 +17,18 @@ const ROOF := 9  ## Strips of matting from one side of a house to the other.
 const HIGH := 1.18
 const SMOKE_RISES := 11.0  ## Tiles.
 const SMOKE_LASTS := 13.0  ## Seconds.
+const PAST_THE_EDGE := 3.0  ## Tiles that the smoke of the farther towns stands beyond it.
 
 var smoke: CPUParticles3D
+var far: Array[CPUParticles3D] = []
 var houses: Array[MeshInstance3D] = []
 var _buildings: BuildingsView
+var _land: LandView
 
 
 func setup(map: WorldMap, land: LandView, buildings: BuildingsView, material: Material) -> void:
 	_buildings = buildings
+	_land = land
 	for i in map.houses.size():
 		var rect := map.houses[i]
 		var house := MeshInstance3D.new()
@@ -37,6 +43,27 @@ func setup(map: WorldMap, land: LandView, buildings: BuildingsView, material: Ma
 	smoke = _column()
 	smoke.position = land.place(Vector2(map.town)) + Vector3.UP * 0.8
 	add_child(smoke)
+
+
+func show_state(sim: Colony) -> void:
+	if not far.is_empty() or not Exploring.knows_far_towns(sim):
+		return
+	for cell in Exploring.far_smoke(sim):
+		var there := _column()
+		there.position = _land.place(Vector2(cell) + _outward(cell) * PAST_THE_EDGE)
+		add_child(there)
+		far.append(there)
+
+
+## The way to the closest edge of the map.
+static func _outward(cell: Vector2i) -> Vector2:
+	var best := Vector2.LEFT
+	var least := cell.x
+	for side: Array in [[Vector2.RIGHT, WorldMap.SIZE - cell.x], [Vector2.UP, cell.y], [Vector2.DOWN, WorldMap.SIZE - cell.y]]:
+		if side[1] < least:
+			best = side[0]
+			least = side[1]
+	return best
 
 
 ## A frame of bent poles covered in mats, with a door at each end.

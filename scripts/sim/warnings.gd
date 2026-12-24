@@ -41,7 +41,7 @@ const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300, Kind.FIR
 
 
 static func new_day(sim: Colony) -> void:
-	if sim.needs_off or sim.settlers.is_empty():
+	if sim.needs_off or sim.settlers.is_empty() or sim.day() < B.ADVISERS_FROM:
 		return
 	for kind: Kind in FIRST + Kind.values():
 		if not _may_say(sim, kind):

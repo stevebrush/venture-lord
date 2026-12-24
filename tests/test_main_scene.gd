@@ -61,10 +61,11 @@ func test_an_adviser_stops_the_game() -> void:
 	var sim := _main.sim
 	var window := _main._hud.warning
 	sim.barrels_gone_bad = B.WARN_ROT
+	sim.tick_count = (B.ADVISERS_FROM - 1) * B.TICKS_PER_DAY
 	_main.skip_days(4)
 	await _frames(2)
 	check(window.visible, "nobody spoke up about the rot")
-	check_eq(sim.day(), 1, "the day it stopped on")
+	check_eq(sim.day(), B.ADVISERS_FROM, "the day it stopped on")
 	check(window._words.text.contains("storehouse"), "he says '%s'" % window._words.text)
 	check(window._portrait.texture != null, "there is no likeness of him")
 	check(root.get_visible_rect().encloses(window.panel.get_global_rect()), "it runs off the screen")
@@ -107,7 +108,6 @@ func test_going_in_the_shallop() -> void:
 	await _click(_button("Explore"))
 	var river := explore._quests[3]
 	check(river["row"].visible and not river["send"].visible and river["state"].text.contains("Find its mouth"), "of a river nobody has seen it says '%s'" % river["state"].text)
-	check(west["Gain"].text.contains("perhaps the river"), "along the coast: '%s'" % west["Gain"].text)
 	check(west["send"].disabled and west["state"].text.contains("put together"), "on the first day it says '%s'" % west["state"].text)
 	await _key(KEY_X)
 	_main.skip_days(2)
@@ -434,12 +434,11 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(explore.visible, "the key didn't open the window")
 	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
 
-	# Each card says what the trip costs and what it brings. Nobody is at risk for now.
+	# Each card says what the trip costs, and not what it brings. Nobody is at risk for now.
 	var town := explore._quests[0]
 	var north := explore._quests[1]
-	check(town["Gain"].text.contains("Meet the people") and not town["Risk"].visible, "the smoke: '%s'" % town["Gain"].text)
+	check(not town.has("Gain") and not town["Risk"].visible and not north["Risk"].visible, "a card gives away more than the cost")
 	check(north["Cost"].text.contains("12 people for about") and north["Cost"].text.contains("barrels of food"), "the coast costs '%s'" % north["Cost"].text)
-	check(north["Gain"].text.begins_with("New fishing spots") and not north["Risk"].visible, "the coast: '%s'" % north["Gain"].text)
 	sim.apply_command({"type": "dev_boat"})
 	await _frames(2)
 	var stored := sim.total_food()
@@ -495,7 +494,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _click(_button("Very good"))
 	await _frames(2)
 	check_eq(town["title"].text, "To trade with the Paspahegh", "what the smoke is called now")
-	check(town["Gain"].text.contains("Trade") and town["Cost"].text.contains("12 people"), "going back: '%s', '%s'" % [town["Gain"].text, town["Cost"].text])
+	check(town["Cost"].text.contains("12 people"), "going back: '%s'" % town["Cost"].text)
 	check(root.get_visible_rect().encloses(explore.get_global_rect()), "the window runs off the screen")
 	await _key(KEY_ESCAPE)
 
@@ -832,7 +831,7 @@ func test_taking_buildings_down() -> void:
 	check_eq(case.inside.size(), 25, "slots filled")
 	check_eq([case.inside[0], case.inside[2], case.inside[3], case.inside[23]], [B.Good.AXE, B.Good.AXE, B.Good.FOOD, B.Good.BAD], "the order they are in")
 	check_eq(case._get_tooltip(Vector2(4.5, 0.5) * window._inventory.SLOT), "Barrel of food", "what the fifth slot says")
-	check_eq(case._get_tooltip(Vector2(4.5, 1.5) * window._inventory.SLOT), "Barrel gone bad", "what the 25th slot says")
+	check_eq(case._get_tooltip(Vector2(4.5, 1.5) * window._inventory.SLOT), "Barrel of rotten food", "what the 25th slot says")
 	check_eq(case._get_tooltip(Vector2(4.5, 5.5) * window._inventory.SLOT), "", "what an empty slot says")
 	store.add(B.Good.BAD, -2)
 	store.add(B.Good.AXE, -3)
@@ -1173,6 +1172,9 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("Desk"))
 	await _click(_button("Rules"))
 	await _frames(2)
+	check(not _main._hud._desk_dot.visible, "there is advice from the start")
+	sim.tick_count += B.ADVISERS_FROM * B.TICKS_PER_DAY
+	await _frames(2)
 	check(_main._hud._desk_dot.visible, "nothing shows that there is new advice")
 	await _click(_button("Advice"))
 	await _frames(2)
@@ -1185,13 +1187,23 @@ func test_rations_and_the_people_window() -> void:
 	check(not desk.visible, "the button didn't close the desk")
 
 	# What has gone bad is cleared out where it lies.
-	sim.buildings[0].add(B.Good.BAD, 9)
+	sim.buildings[0].add(B.Good.BAD, 5)
+	sim.buildings[0].add(B.Good.BAD_CATCH, 4)
 	await _frames(3)
 	check(_main._map.signs.has("bad 1"), "no sign over it")
 	_main.open_building(sim.buildings[0].id)
 	await _frames(2)
+	var spoilage := _main._hud.spoilage
+	await _click(_button("i"))
+	check(spoilage.visible and _main._is_stopped(), "nothing explains why it goes bad")
+	check(root.get_visible_rect().encloses(spoilage.panel.get_global_rect()), "that window runs off the screen")
+	await _key(KEY_ESCAPE)
+	check(not spoilage.visible and _main._hud.window.visible, "Escape closes more or less than that window")
+	await _click(_button("i"))
+	await _click(_button("Okay"))
+	check(not spoilage.visible and not _main._map.eye.locked, "it stays open")
 	await _click(_button("Remove spoiled food"))
-	check_eq(sim.buildings[0].amount(B.Good.BAD), 0, "bad barrels once it was cleared")
+	check_eq(sim.buildings[0].bad(), 0, "bad barrels once it was cleared")
 	_main.open_building(0)
 
 	# A cook fire needs people and nothing else.
@@ -1272,11 +1284,13 @@ func test_rations_and_the_people_window() -> void:
 	check_eq(cook.site, 0, "where the cook works once taken off the job")
 	check_eq(sim.workers_at(fire.id).size(), 4, "cooks after swapping one")
 
-	# When one is gone, the window says so, and offers the best to replace them.
+	# When one is gone, the window says so, and it is for the player to pick another.
 	sim.settler_by_id(sim.workers_at(fire.id)[0]).site = 0
 	await _frames(2)
 	check(_main._hud.window._status.text.contains("1 person short"), "it says '%s'" % _main._hud.window._status.text)
 	await _click(_button("Choose workers"))
+	check_eq(list._picked.size(), 3, "people ticked, with one missing")
+	list._toggle(sim.workers_at(0)[0])
 	await _click(_button("Use 4 people"))
 	check_eq(sim.workers_at(fire.id).size(), 4, "cooks after filling the gap")
 	await _click(_button("Send everyone home"))
@@ -1497,7 +1511,7 @@ func test_the_desk_and_the_neighbors() -> void:
 			return desk._orders.get_child(Orders.current(sim).find(order)).get_child(0).texture == Widgets.icon("box_ticked")
 		)
 
-	# Nothing has been done yet, and the advisers have noticed.
+	# Nothing has been done yet, and the advisers leave the player in peace.
 	await _click(_button("Desk"))
 	await _frames(2)
 	check_eq(ticked.call(), [], "orders met on the first day")
@@ -1506,7 +1520,7 @@ func test_the_desk_and_the_neighbors() -> void:
 		await _frames(2)
 		check(screen.encloses(desk.get_global_rect()), "%s runs off the screen" % tab)
 	var advice := "".join(desk._advice.map(func(each: Label) -> String: return each.text if each.is_visible_in_tree() else ""))
-	check(advice.contains("felling trees") and advice.contains("Pascoe"), "they say '%s'" % advice)
+	check(advice.contains("Nothing to trouble you") and advice.contains("Pascoe"), "they say '%s'" % advice)
 	check(not advice.contains("neighbors"), "they know of the neighbors already")
 
 	# Looking around in Explore doesn't stop the clock.

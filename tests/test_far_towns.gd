@@ -55,6 +55,13 @@ func _reload(sim: Colony) -> Colony:
 	return loaded
 
 
+## As it is once the first ship has come, and told of their smoke.
+func _second_year() -> Colony:
+	var sim := _jamestown()
+	sim.ship.landings.append({"day": sim.day()})
+	return sim
+
+
 func _go(sim: Colony, goal: Expedition.Goal) -> void:
 	check_eq(sim.apply_command({"type": "explore", "goal": goal}), "", "sending a party, goal %d" % goal)
 	Exploring.hurry_home(sim, Exploring.party_to(sim, goal))
@@ -74,8 +81,9 @@ func test_who_lives_past_the_edge() -> void:
 	var sim := _jamestown()
 	check_eq([sim.others[MOUTH].who, sim.others[UP_RIVER].who], [Peoples.KECOUGHTAN, Peoples.CHICKAHOMINY], "who")
 	for goal: Expedition.Goal in [MOUTH, UP_RIVER]:
-		check(Exploring.offer(sim, goal).is_empty(), "there is a trip to people nobody has met")
-		check(sim.apply_command({"type": "explore", "goal": goal}) != "", "a party goes to people nobody has met")
+		check(Exploring.offer(sim, goal).is_empty(), "there is a trip to people nobody has seen")
+		check(sim.apply_command({"type": "explore", "goal": goal}) != "", "a party goes to people nobody has seen")
+	check(Exploring.far_smoke(sim).is_empty(), "their smoke shows in the first year")
 	var elsewhere := Colony.new()
 	elsewhere.setup(1)
 	check(elsewhere.others.is_empty(), "they live in Survival too")
@@ -83,22 +91,25 @@ func test_who_lives_past_the_edge() -> void:
 	check(Exploring.has_explored(elsewhere, MOUTH), "there seems to be more to find")
 
 
+## In the first year the ways that lead there find nobody. Then there is a trip to each.
 func test_finding_them() -> void:
 	var sim := _jamestown()
-	check(not Exploring.offer(sim, DOWN)["gains"].has(Exploring.Gain.PEOPLE), "the near half of the shore promises people")
-	_go(sim, DOWN)
-	check(not sim.others[MOUTH].is_met, "the near half of the shore leads to them")
-	var far := Exploring.offer(sim, DOWN)
-	check(far["gains"].has(Exploring.Gain.PEOPLE), "what the rest of it promises")
-	_go(sim, DOWN)
+	for goal: Expedition.Goal in [DOWN, DOWN, Expedition.Goal.RIVER]:
+		_go(sim, goal)
+	check(sim.meetings.is_empty(), "somebody was met in the first year")
+	check(Exploring.offer(sim, MOUTH).is_empty(), "there is a trip to them before a ship has come")
+	sim = _second_year()
+	check_eq(Exploring.far_smoke(sim).size(), 2, "columns of smoke")
+	check_eq([Widgets.goal_title(sim, MOUTH), Widgets.goal_title(sim, UP_RIVER)], ["Smoke at the mouth of the James", "Smoke up the Chickahominy"], "what the trips are called")
+	var far := Exploring.offer(sim, MOUTH)
+	_go(sim, MOUTH)
 	check(sim.others[MOUTH].is_met and not sim.others[UP_RIVER].is_met, "who was met down the river")
 	check(sim.reports.back()["days"] <= far["days"] and sim.reports.back()["days"] >= far["days"] - 2, "%d days, not %d" % [sim.reports.back()["days"], far["days"]])
 	check(ReportWindow.what_happened(sim, sim.reports.back()).contains("met the Kecoughtan"), "the report doesn't say so")
-	check(Exploring.offer(sim, Expedition.Goal.RIVER)["gains"].has(Exploring.Gain.PEOPLE), "what the smaller river promises")
-	_go(sim, Expedition.Goal.RIVER)
+	_go(sim, UP_RIVER)
 	check(sim.others[UP_RIVER].is_met, "nobody was met up the Chickahominy")
 	check_eq(sim.meetings.map(func(each: Dictionary) -> String: return each["who"]), [Peoples.KECOUGHTAN, Peoples.CHICKAHOMINY], "meetings")
-	check_eq(Widgets.goal_title(sim, UP_RIVER), "To trade with the Chickahominy", "what the trip is called")
+	check_eq(Widgets.goal_title(sim, UP_RIVER), "To trade with the Chickahominy", "what the trip is called then")
 	check(not Exploring.offer(sim, MOUTH).is_empty() and not Exploring.offer(sim, UP_RIVER).is_empty(), "nobody can go back to trade")
 
 
@@ -173,6 +184,8 @@ func test_an_adviser_remembers_them() -> void:
 	sim.reports.append({"goal": Expedition.Goal.TOWN, "end": true, "day": sim.day(), "traded": true})
 	check(not says.call(), "he speaks of those who have been found")
 	sim.others[MOUTH].is_met = false
+	check(not says.call(), "he speaks of them in the first year")
+	sim.ship.landings.append({"day": sim.day()})
 	check(says.call(), "nobody says who else might have corn")
 
 

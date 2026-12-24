@@ -98,9 +98,9 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 		{"heading": "Lumber", "text": lumber},
 		{"heading": "Food", "text": food},
 	]
-	var bad := sim.total_stored(B.Good.BAD)
+	var bad := sim.total_bad()
 	if bad > 0:
-		rows.append({"heading": "Gone bad", "text": "%s\n%s\nIt makes people ill, and turns the barrels beside it" % [Widgets.barrels(bad), Widgets.whereabouts(sim, [B.Good.BAD], bad)]})
+		rows.append({"heading": "Gone bad", "text": "%s\n%s\nIt makes people ill, and turns the barrels beside it" % [Widgets.barrels(bad), Widgets.whereabouts(sim, B.ROTTEN.values(), bad)]})
 	var catch := sim.total_stored(B.Good.CATCH)
 	if catch > 0:
 		rows.append({"heading": "Fresh catch", "text": "%s of the food is fresh fish and meat,\nwhich goes bad in days unless it is smoked" % Widgets.barrels(catch)})
@@ -181,5 +181,5 @@ func _state(sim: Colony, building: Building) -> String:
 
 
 func _bad_text(building: Building) -> String:
-	var bad := building.amount(B.Good.BAD)
+	var bad := building.bad()
 	return ", %d bad" % bad if bad > 0 else ""

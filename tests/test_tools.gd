@@ -199,6 +199,29 @@ func test_bad_food_comes_before_none() -> void:
 	check(complaining > 30, "only %d complain" % complaining)
 
 
+## The player can see which kind of food it is that goes bad.
+func test_bad_food_is_told_apart() -> void:
+	var sim := _colony()
+	_empty_the_stores(sim)
+	var beach := sim.buildings[0]
+	sim.tick_count = B.SPOIL_FROM * B.TICKS_PER_DAY
+	beach.add(B.Good.CATCH, 60)
+	for good: B.Good in [B.Good.FOOD, B.Good.CORN]:  # Corn is the last to go, once there is no other.
+		beach.add(good, 60)
+		for i in 6 * B.TICKS_PER_DAY:
+			Food.spoil(sim, beach)
+		if good == B.Good.FOOD:
+			check(beach.amount(B.Good.BAD) > 0, "no food went bad")
+			beach.add(B.Good.FOOD, -beach.amount(B.Good.FOOD))
+	beach.add(B.Good.FOOD, 40)
+	for good: B.Good in B.FRESH:
+		var bad: B.Good = B.ROTTEN[good]
+		check(beach.amount(bad) > 0 and beach.amount(good) + beach.amount(bad) <= 60, "kind %d: %d good and %d bad" % [good, beach.amount(good), beach.amount(bad)])
+	check(beach.amount(B.Good.BAD_CATCH) > beach.amount(B.Good.BAD) * 2, "the catch doesn't go first")
+	check_eq(sim.apply_command({"type": "clear_bad", "id": beach.id}), "", "clearing it")
+	check_eq([beach.bad(), beach.food()], [0, beach.fresh()], "bad barrels left, and barrels")
+
+
 func test_bad_food_keeps_people_alive_longer() -> void:
 	var lived := {}
 	for keeps: bool in [true, false]:

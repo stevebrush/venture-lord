@@ -11,6 +11,7 @@ signal plan_moved
 signal workers_finished(workers: Array[int], chosen: bool)
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
+signal spoilage_asked  ## The player wants to know why food goes bad.
 
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
@@ -247,7 +248,7 @@ func _show_building_state() -> void:
 	_problem.visible = _is_plan() and problem != ""
 	_problem.text = problem
 	_build.disabled = problem != ""
-	_inventory.visible = _building.is_food_store() and not _is_plan()
+	_inventory.visible = (_building.is_food_store() or _building.done and _building.job() == Defs.Job.COOK) and not _is_plan()
 	if _inventory.visible:
 		_inventory.show_stock(_building)
 	_stop.visible = not _building.done and not _is_plan() and not _building.dismantling
@@ -392,10 +393,6 @@ func _finished_rows() -> Array[Dictionary]:
 		var food := "%d barrels" % _building.food()
 		if int(def["slots"]) >= 0:
 			food = "%d of %d barrels" % [_building.food(), def["slots"]]
-		if _building.amount(B.Good.CORN) > 0:
-			food += ", %d of them corn" % _building.amount(B.Good.CORN)
-		if _building.amount(B.Good.BAD) > 0:
-			food += "\n%d of them bad" % _building.amount(B.Good.BAD)
 		match _building.job():
 			Defs.Job.COOK:
 				var meals := "%d ready" % (_building.cooked / B.MEAL)
@@ -724,6 +721,7 @@ func _spoiled_rows() -> Array[Dictionary]:
 		return []
 	return [{
 		"heading": "Spoiled", "text": Widgets.barrels(bad), "button": "Remove spoiled food",
+		"info": func() -> void: spoilage_asked.emit(),
 		"action": func() -> void: ordered.emit({"type": "clear_bad", "id": _building.id}),
 	}]
 
@@ -840,15 +838,12 @@ func _trees_row(count: int, none: String, some: String) -> Dictionary:
 	return row
 
 
-## The list opens with whoever has been chosen so far, or the best people if that
-## is nobody. Changes only count once the player confirms them.
+## The list opens with whoever is there already, or for what isn't started yet, whoever has been
+## picked for it. Changes only count once the player confirms them.
 func _open_workers() -> void:
 	var workers := _workers()
-	if _is_plan():
-		if workers.is_empty():
-			workers = Crews.suggest_workers(_sim, _building)
-	elif workers.is_empty() or Crews.people_short(_sim, _building) > 0 and not _building.crew_varies():
-		workers = Crews.suggest_workers(_sim, _building)  # Those there now, and the best to join them.
+	if _is_plan() and workers.is_empty():
+		workers = Crews.suggest_workers(_sim, _building)
 	_overview.visible = false
 	_roster.open(_sim, _building, workers)
 	workers_opened.emit()

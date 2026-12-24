@@ -67,6 +67,8 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 		if report["food"] > 0:
 			carried.append("%s of food" % Widgets.barrels(report["food"]))
 		said.append("They carried home %s." % " and ".join(carried) if not carried.is_empty() else "They brought nothing home from the town.")
+	elif Expedition.is_far(goal):
+		said.append("They have been to the smoke, and met the %s, who will trade with you." % sim.others[int(goal)].people()["name"])
 	elif goal == Expedition.Goal.TOWN:
 		said.append("They have been to the smoke, and met the %s." % sim.neighbors.people()["name"])
 	elif Exploring.is_upstream(sim, goal):
@@ -75,8 +77,6 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 		said.append("They followed the river as far up as it goes. Far enough up, the salt goes out of it, and it is good to drink.")
 	elif Expedition.is_shore(goal) and report["stage"] > 0:
 		said.append("They followed the shore as far as it goes.")
-	if report["met"] != "":
-		said.append("They met the %s, who will trade with you." % Peoples.PEOPLES[report["met"]]["name"])
 	var found: Array[String] = []
 	if report["fish"] > 0:
 		found.append("fish breaking the water in %s" % _places(report["fish"]))
@@ -101,9 +101,9 @@ func _what_next(sim: Colony, report: Dictionary) -> String:
 		if report["traded"]:
 			var near := sim.others[int(report["goal"])] if Expedition.is_far(report["goal"]) else sim.neighbors
 			return "The %s are %s." % [near.people()["name"], Widgets.feeling(near.regard)]
+		if Expedition.is_far(report["goal"]):
+			return "A party can go back in the shallop to trade with them. They have most to sell in the autumn."
 		return "Expect some of the %s to come and trade." % sim.neighbors.people()["name"]
-	if report["met"] != "":
-		return "A party can go back in the shallop to trade with them. They have most to sell in the autumn."
 	if report["fish"] > 0:
 		return "You can now build fishing stages there. Look for ripples in the water."
 	return "The country they saw is on your map."

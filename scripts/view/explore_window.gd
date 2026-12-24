@@ -108,7 +108,7 @@ func _add_quest(goal: Expedition.Goal) -> Dictionary:
 	terms.add_theme_constant_override("v_separation", 1)
 	column.add_child(terms)
 	var quest := {"row": column, "title": title, "send": send, "show": show, "terms": terms}
-	for part: String in ["Cost", "Gain", "Risk"]:
+	for part: String in ["Cost", "Risk"]:
 		var heading := Widgets.label(part)
 		heading.custom_minimum_size.x = HEADING
 		heading.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -295,7 +295,7 @@ func _show_reports() -> void:
 
 
 func _show_quests() -> void:
-	var now := [_sim.day(), _sim.reports.size(), _sim.parties.size(), _sim.learned.size(), _sim.neighbors.regard, _sim.neighbors.is_met]
+	var now := [_sim.day(), _sim.ship.landings.size(), _sim.reports.size(), _sim.parties.size(), _sim.learned.size(), _sim.neighbors.regard, _sim.neighbors.is_met]
 	if now != _trips_from:
 		_trips_from = now
 		for goal: Expedition.Goal in _quests:
@@ -334,34 +334,12 @@ func _show_quests() -> void:
 			quest["Cost"].text = "%s for about %s" % [Widgets.people(trip["people"]), Widgets.days(trip["days"])]
 			if trip["food"] > 0:
 				quest["Cost"].text += ", and %s of food" % Widgets.barrels(trip["food"])
-			quest["Gain"].text = _gains(trip)
 			quest["Risk"].text = _risk(trip)
 			for part: String in ["Risk", "Risk heading"]:
 				quest[part].visible = trip["risk"] > 0
 		quest["state"].visible = quest["state"].text != ""
 	_nowhere.visible = left == 0
 	_by_land.visible = _sim.unlock_all or not _sim.ship.keeps_waiting(Defs.OUTPOST)
-
-
-func _gains(trip: Dictionary) -> String:
-	var said: Array[String] = []
-	for gain: Exploring.Gain in trip["gains"]:
-		match gain:
-			Exploring.Gain.MEETING:
-				said.append("Meet the people who live there. They may come to trade")
-			Exploring.Gain.TRADE:
-				said.append("Trade for food%s, if they have any to sell" % (" and seed corn" if Trading.sells_seed(_sim) else ""))
-			Exploring.Gain.PEOPLE:
-				said.append("other people to trade with")
-			Exploring.Gain.FISH:
-				said.append("new fishing spots")
-			Exploring.Gain.RIVER:
-				said.append("the river London wants discovered")
-			Exploring.Gain.PERHAPS_RIVER:
-				said.append("perhaps the river London wants")
-			Exploring.Gain.FRESH_WATER:
-				said.append("fresh water")
-	return Widgets.sentence(", ".join(said)).trim_suffix(".")
 
 
 func _risk(trip: Dictionary) -> String:

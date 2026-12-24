@@ -63,7 +63,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 61
+const SAVE_VERSION := 62
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -344,6 +344,14 @@ func day() -> int:
 
 
 ## Goods in store. Firewood already at a kitchen doesn't count.
+## Barrels in store that have gone bad, whatever they were.
+func total_bad() -> int:
+	var total := 0
+	for good: int in B.ROTTEN.values():
+		total += total_stored(good)
+	return total
+
+
 func total_stored(good: int) -> int:
 	var total := 0
 	for building in buildings:

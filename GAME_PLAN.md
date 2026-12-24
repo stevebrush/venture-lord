@@ -347,13 +347,21 @@ What history says, where a note asked:
 - *Rewards for exploring.* Fishing spots are no reward to a colony with few hooks, so there are other towns to buy corn from now: see below. Not built, from what Newport and Smith did in 1607: sassafras to dig and send home, and a chart of the river that pleases London.
 - *The food count* takes in every barrel again, with those waiting at stages and camps. Steve only wanted to know where they all were, which its tooltip and Stores say.
 
-**Kecoughtan and the Chickahominy (built, December 2026).** At Jamestown only, past the edge of the map (`sim.others`). Exploring all the way down the James meets the Kecoughtan, and exploring up the Chickahominy meets the people of that name. Each then has a card for going back to trade.
+**Kecoughtan and the Chickahominy (built, December 2026).** At Jamestown only, past the edge of the map (`sim.others`). Steve found three peoples too much for the first year, so the first ship from England now brings word of their smoke. It stands at the edges of the map from then on, and each has a card: first to meet them, and then to trade. The map is about 6 miles across and the Kecoughtan lived some 35 miles down the river, so their towns can't be on it.
 
 - *A choice between the three.* The Paspahegh are 5 days there and back, the Kecoughtan 9 and the Chickahominy 11, and there is one shallop. The Kecoughtan have the least corn and ask double of the starving, as the Paspahegh do. The Chickahominy have the most, and ask the same of everyone. Whoever has lately sold corn for copper wants more for the next, so 55 copper buys about 36 barrels from two peoples, and fewer from one. Copper loses its worth with all of them once the first ship's sailors trade it away.
 - *Fed by their hosts.* A party that goes by boat to trade takes no food with it. It used to need a few barrels, and a colony with bare stores could not go for corn just when it had to.
-- *As measured,* twenty games to the first ship: 45 alive with a governor who finds them both and goes round all three, and 46 with one who doesn't, with 10 to 20 barrels left either way. Finding them costs 18 people about 20 days in the summer, and 22 barrels, which is what the extra corn is worth to a governor who plays none too well. So they bring back no surplus.
-- *History.* The Kecoughtan feasted the English on 30 April 1607, on their way in. Smith went to them for corn that autumn, and they could see that he was starving. He went to the Chickahominy in November, and came home with boatloads. They had elders and no weroance. The numbers are the game's, and so is having to find the Kecoughtan again.
+- *As measured, while they could still be met in the first year,* twenty games to the first ship: 45 alive with a governor who finds them both and goes round all three, and 46 with one who doesn't, with 10 to 20 barrels left either way. Finding them costs 18 people about 20 days in the summer, and 22 barrels, which is what the extra corn is worth to a governor who plays none too well. So they bring back no surplus.
+- *History.* The Kecoughtan feasted the English on 30 April 1607, on their way in. Smith went to them for corn that autumn, and they could see that he was starving. He went to the Chickahominy in November, and came home with boatloads. They had elders and no weroance. The numbers are the game's, and so are having to find the Kecoughtan again, and waiting for the second year.
 - *Not built:* neither can be given gifts or teach anything, and nothing that is done to one people is heard of by the others.
+
+**After a third playthrough of Jamestown (built, December 2026).**
+
+- *A quiet start.* The advisers say nothing for ten days, on the desk or by stopping the game, so that the player can look at the orders and at what can be built.
+- *Trips keep their secrets.* A card shows only what a trip costs.
+- *Rot that can be read.* Fish and meat, other food, and corn each go bad as a barrel of their own, and an "i" beside the button that clears them out opens a window on the causes and cures. Cook fires and kitchens show their barrels as stores do.
+- *Choosing workers* for a building that is short ticks only those who are there already.
+- *As measured,* twenty games to the first ship: 45 alive, with 11 or 12 barrels left, much as before.
 
 **Clapboard (built).** Work for the idle once the ship that brought them has sailed, and more of it than anyone can finish (`clapboard.gd`).
 

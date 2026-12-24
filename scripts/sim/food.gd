@@ -88,7 +88,7 @@ static func place_rate(sim: Colony, building: Building) -> int:
 
 ## How fast the bad barrels make the others turn, as a percentage: 100 without any.
 static func spread(building: Building) -> int:
-	return 100 + B.SPOIL_SPREADS * building.amount(B.Good.BAD) / maxi(1, building.food())
+	return 100 + B.SPOIL_SPREADS * building.bad() / maxi(1, building.food())
 
 
 ## Whether someone could stop for a meal now. Whoever is carrying something, or on
@@ -247,7 +247,7 @@ static func _open_barrels(sim: Colony, store: Building, wanted: int) -> void:
 		if good == B.Good.NONE:
 			return
 		store.add(good, -1)
-		mix_in(store, B.BAD_COLD if good == B.Good.BAD else 0, store.opened, lasts)
+		mix_in(store, B.BAD_COLD if good not in B.FRESH else 0, store.opened, lasts)
 		store.opened += lasts
 		sim.barrels_eaten_cold += 1
 
@@ -313,21 +313,28 @@ static func spoil(sim: Colony, building: Building) -> void:
 	var a_barrel := B.SPOIL_OUT_OF * B.TICKS_PER_DAY
 	_turn_catch(sim, building, a_barrel)
 	building.rot += (building.fresh() - building.amount(B.Good.CATCH)) * spoil_rate(sim, building)
-	building.ruin += building.amount(B.Good.BAD) * B.SPOIL_BAD
+	building.ruin += building.bad() * B.SPOIL_BAD
 	if building.rot >= a_barrel:
 		building.rot -= a_barrel
 		var good := B.Good.FOOD if building.amount(B.Good.FOOD) > 0 else B.Good.CORN
 		if _is_unclaimed(sim, building, good):
-			building.add(good, -1)
-			building.add(B.Good.BAD, 1)
+			_turn(building, good)
 			sim.barrels_gone_bad += 1
 			if sim.barrels_gone_bad == B.WARN_ROT:
 				sim.tell({"kind": "food_bad", "at": building.title()})
 	if building.ruin >= a_barrel:
 		building.ruin -= a_barrel
-		if _is_unclaimed(sim, building, B.Good.BAD):
-			building.add(B.Good.BAD, -1)
-			sim.barrels_spoiled += 1
+		for bad: B.Good in B.ROTTEN.values():
+			if _is_unclaimed(sim, building, bad):
+				building.add(bad, -1)
+				sim.barrels_spoiled += 1
+				break
+
+
+## A barrel of something goes bad.
+static func _turn(building: Building, good: B.Good) -> void:
+	building.add(good, -1)
+	building.add(B.ROTTEN[good], 1)
 
 
 ## Fish and venison go bad in days, whatever roof they are under.
@@ -337,8 +344,7 @@ static func _turn_catch(sim: Colony, building: Building, a_barrel: int) -> void:
 		return
 	building.turned -= a_barrel
 	if _is_unclaimed(sim, building, B.Good.CATCH):
-		building.add(B.Good.CATCH, -1)
-		building.add(B.Good.BAD, 1)
+		_turn(building, B.Good.CATCH)
 		sim.catch_gone_bad += 1
 		if sim.catch_gone_bad == B.WARN_ROT:
 			sim.tell({"kind": "catch_bad", "has_smokehouse": sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE)})
@@ -347,9 +353,16 @@ static func _turn_catch(sim: Colony, building: Building, a_barrel: int) -> void:
 ## Bad barrels in a store, or among what the cooks have, that nobody is on the way to fetch, so
 ## that they can be cleared out.
 static func bad_to_clear(sim: Colony, store: Building) -> int:
-	if not (store.is_food_store() or store.job() == Defs.Job.COOK) or store.amount(B.Good.BAD) == 0:
+	if not (store.is_food_store() or store.job() == Defs.Job.COOK):
 		return 0
-	return maxi(0, store.amount(B.Good.BAD) - int(Claims.of(sim).stock.get(Vector2i(store.id, B.Good.BAD), 0)))
+	var total := 0
+	for bad: B.Good in B.ROTTEN.values():
+		total += _to_clear(sim, store, bad)
+	return total
+
+
+static func _to_clear(sim: Colony, store: Building, bad: B.Good) -> int:
+	return maxi(0, store.amount(bad) - int(Claims.of(sim).stock.get(Vector2i(store.id, bad), 0))) if store.amount(bad) > 0 else 0
 
 
 static func clear_bad(sim: Colony, id: int) -> String:
@@ -357,7 +370,8 @@ static func clear_bad(sim: Colony, id: int) -> String:
 	var count := bad_to_clear(sim, store) if store != null else 0
 	if count == 0:
 		return "Nothing there has spoiled."
-	store.add(B.Good.BAD, -count)
+	for bad: B.Good in B.ROTTEN.values():
+		store.add(bad, -_to_clear(sim, store, bad))
 	sim.barrels_spoiled += count
 	sim.revision += 1
 	return ""

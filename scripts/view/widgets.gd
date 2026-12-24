@@ -107,7 +107,11 @@ static func goal_title(sim: Colony, where: Expedition.Goal, stage := 0) -> Strin
 	if where == Expedition.Goal.TOWN:
 		return "To trade with the %s" % sim.neighbors.people()["name"] if sim.neighbors.is_met else "A column of smoke"
 	if Expedition.is_far(where):
-		return "To trade with the %s" % sim.others[where].people()["name"]
+		if sim.others[where].is_met:
+			return "To trade with the %s" % sim.others[where].people()["name"]
+		if where == Expedition.Goal.MOUTH:
+			return "Smoke at the mouth of the %s" % map.water
+		return "Smoke up the %s" % (map.river_name if Exploring.knows_river(sim) else "smaller river")
 	if where == Expedition.Goal.RIVER:
 		return "Up the %s" % (map.river_name if map.river_name != "" else "river")
 	var way: String = COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
@@ -320,7 +324,7 @@ static func journey(sim: Colony, party: Expedition) -> String:
 	var now := "%s on the way out" % who
 	match party.phase:
 		Expedition.Phase.THERE:
-			now = "%s in the native town" % who if Expedition.is_town(party.goal) or party.met != "" else "%s at the end of the way" % who
+			now = "%s in the native town" % who if Expedition.is_town(party.goal) else "%s at the end of the way" % who
 		Expedition.Phase.BACK:
 			now = "%s on the way home" % who
 	return "%s, back in about %s" % [now, days(maxi(1, party.days - party.ticks / B.TICKS_PER_DAY))]

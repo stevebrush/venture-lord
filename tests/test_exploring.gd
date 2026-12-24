@@ -9,7 +9,6 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Goal := Expedition.Goal
 const Phase := Expedition.Phase
-const Gain := Exploring.Gain
 
 
 func _runs(method_name: String) -> bool:
@@ -100,24 +99,15 @@ func test_explore_keeps_its_promises() -> void:
 			var goal: Goal = goals[0]
 			var trip := Exploring.offer(sim, goal)
 			var where := "map %d, goal %d, stage %d" % [number, goal, trip["stage"]]
-			check(not trip["gains"].is_empty(), "%s: there is nothing in it" % where)
 			check(trip["people"] <= B.BOAT_HOLDS and trip["risk"] == 0, "%s: %s" % [where, trip["people"]])
 			_explore_safely(sim, goal)
 			if sim.parties.size() > 0 or sim.reports.is_empty():
 				return
 			var report: Dictionary = sim.reports.back()
-			for gain: Gain in trip["gains"]:
-				match gain:
-					Gain.MEETING:
-						check(sim.neighbors.is_met, "%s: they met nobody" % where)
-					Gain.PEOPLE:
-						check(report["met"] != "", "%s: they met nobody new" % where)
-					Gain.FISH:
-						check(report["fish"] > 0, "%s: they found no fish" % where)
-					Gain.FRESH_WATER:
-						check(Exploring.knows_fresh_water(sim), "%s: they found no fresh water" % where)
-					Gain.RIVER:
-						check(Exploring.has_explored(sim, Exploring.river_goal(sim)), "%s: the river isn't discovered" % where)
+			if goal == Goal.TOWN:
+				check(sim.neighbors.is_met, "%s: they met nobody" % where)
+			else:
+				check(report["fish"] > 0 or Exploring.has_explored(sim, goal), "%s: they found nothing" % where)
 		check(trips >= 4 and trips <= 6, "map %d: %d trips to be had" % [number, trips])
 		for goal: Goal in Goal.values():
 			if goal != Goal.TOWN or not Trading.comes_first(sim):  # Those come to the colony instead.
@@ -254,7 +244,7 @@ func test_explore_meeting_the_neighbors() -> void:
 		check(sim.neighbors.is_met and sim.neighbors.regard == B.REGARD, "map %d: they think %d of the colony" % [seed_value, sim.neighbors.regard])
 		check_eq([sim.meetings.size(), sim.meetings[0]["went"]], [1, B.MANY_GO], "who was met")
 		check(sim.reports[0]["lost"].is_empty() and not sim.reports[0]["traded"], "the report of it")
-		check_eq(Exploring.offer(sim, Goal.TOWN)["gains"], [Gain.TRADE], "what there is to go back for")
+		check(not Exploring.offer(sim, Goal.TOWN).is_empty(), "there is nothing to go back for")
 		_explore(sim, Goal.TOWN)
 		sim.apply_command({"type": "dev_return"})
 		check_eq(sim.meetings.size(), 1, "meetings after going back")

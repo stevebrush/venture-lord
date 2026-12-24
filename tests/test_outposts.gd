@@ -258,8 +258,7 @@ func test_trips_keep_their_word() -> void:
 			check_eq(sim.apply_command({"type": "explore", "goal": goal}), "", "map %d: sending them" % seed_value)
 			while not sim.parties.is_empty():
 				sim.tick()
-			var report: Dictionary = sim.reports.back()
-			check_eq(report["fish"] > 0, trip["gains"].has(Exploring.Gain.FISH), "map %d: whether they found fish, going way %d" % [seed_value, goal])
+			check(sim.reports.back()["back"] == trip["people"], "map %d: some never came home, going way %d" % [seed_value, goal])
 
 
 func test_saving_with_one() -> void:

@@ -1,6 +1,6 @@
 extends VBoxContainer
-## What is in a storehouse or at the landing place, as a case of slots with a picture of
-## each thing. Only for looking at: it sorts itself, tools first and then barrels.
+## What is in a storehouse, at the landing place or by a cook fire, as a case of slots with a
+## picture of each thing. Only for looking at: it sorts itself, tools first and then barrels.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -9,6 +9,8 @@ const Pen := preload("res://scripts/view/pen.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const COLUMNS := 20
+const FEW := 24  ## Slots, up to which a place gets a narrower case.
+const FEW_COLUMNS := 12
 const ROWS := 10  ## As many as show at once.
 const SLOT := 25.0
 const DETAIL := 3.0  ## Pixels for each unit of a picture. A slot is about that sharp.
@@ -35,7 +37,9 @@ const KINDS := {
 	B.Good.FOOD: ["barrel of food", "barrels of food"],
 	B.Good.CORN: ["barrel of corn", "barrels of corn"],
 	B.Good.SEED: ["barrel of seed corn", "barrels of seed corn"],
-	B.Good.BAD: ["barrel gone bad", "barrels gone bad"],
+	B.Good.BAD_CATCH: ["barrel of rotten fish and meat", "barrels of rotten fish and meat"],
+	B.Good.BAD: ["barrel of rotten food", "barrels of rotten food"],
+	B.Good.BAD_CORN: ["barrel of rotten corn", "barrels of rotten corn"],
 }
 
 static var _rat: Texture2D
@@ -107,15 +111,18 @@ static func picture(good: int) -> Texture2D:
 					pen.ellipse(Vector2(x, -8.6), Vector2(2.2, 3.0), CORN)
 			B.Good.CATCH:  # A tail and a head over the edge.
 				_draw_barrel(pen, Color(0.68, 0.47, 0.28))
-				pen.poly([Vector2(-5.2, -8.4), Vector2(-3.6, -8.4), Vector2(-3.2, -10), Vector2(-1.4, -11.8), Vector2(-4.4, -11.0), Vector2(-7.4, -11.8), Vector2(-5.6, -10)], FISH)
-				pen.ellipse(Vector2(3.4, -9.4), Vector2(2.6, 2.6), FISH)
-				pen.ellipse(Vector2(4.2, -10.0), Vector2(0.7, 0.7), IRON)
+				_draw_catch(pen, FISH)
 			B.Good.SEED:
 				_draw_sack(pen)
 			B.Good.BAD:
-				_draw_barrel(pen, Color(0.42, 0.45, 0.27))
-				for spot: Array in [[Vector2(-3, -2), 1.9], [Vector2(3, 2.5), 2.2], [Vector2(-1.5, 6), 1.4], [Vector2(3.4, -4), 1.2]]:
-					pen.ellipse(spot[0], Vector2.ONE * float(spot[1]), Color(0.17, 0.20, 0.10))
+				_draw_rotten(pen)
+			B.Good.BAD_CATCH:
+				_draw_rotten(pen)
+				_draw_catch(pen, Color(0.60, 0.66, 0.42))
+			B.Good.BAD_CORN:
+				_draw_rotten(pen)
+				for x: float in [-4.2, 0.0, 4.2]:
+					pen.ellipse(Vector2(x, -8.6), Vector2(2.2, 3.0), Color(0.60, 0.50, 0.16))
 			_:
 				_draw_barrel(pen, Color(0.68, 0.47, 0.28))
 		_pictures[good] = pen.finish()["texture"]
@@ -139,6 +146,20 @@ static func rat_picture() -> Texture2D:
 		pen.ellipse(Vector2(8.7, 6.4), Vector2(0.7, 0.7), TAIL)
 		_rat = pen.finish()["texture"]
 	return _rat
+
+
+## A tail and a head, over the edge of a barrel.
+static func _draw_catch(pen: Pen, color: Color) -> void:
+	pen.poly([Vector2(-5.2, -8.4), Vector2(-3.6, -8.4), Vector2(-3.2, -10), Vector2(-1.4, -11.8), Vector2(-4.4, -11.0), Vector2(-7.4, -11.8), Vector2(-5.6, -10)], color)
+	pen.ellipse(Vector2(3.4, -9.4), Vector2(2.6, 2.6), color)
+	pen.ellipse(Vector2(4.2, -10.0), Vector2(0.7, 0.7), IRON)
+
+
+## A barrel gone green, with black spots.
+static func _draw_rotten(pen: Pen) -> void:
+	_draw_barrel(pen, Color(0.42, 0.45, 0.27))
+	for spot: Array in [[Vector2(-3, -2), 1.9], [Vector2(3, 2.5), 2.2], [Vector2(-1.5, 6), 1.4], [Vector2(3.4, -4), 1.2]]:
+		pen.ellipse(spot[0], Vector2.ONE * float(spot[1]), Color(0.17, 0.20, 0.10))
 
 
 static func _draw_barrel(pen: Pen, wood: Color) -> void:
@@ -209,6 +230,7 @@ class Case extends Control:
 	var inside: Array[int] = []  ## What is in each, from the first.
 	var count := 0  ## How many there are, filled or not.
 	var rats := 0  ## How many are drawn.
+	var columns := COLUMNS
 
 	func _init() -> void:
 		custom_minimum_size.x = COLUMNS * SLOT
@@ -222,7 +244,8 @@ class Case extends Control:
 			return
 		inside = goods
 		count = needed
-		custom_minimum_size.y = ceili(count / float(COLUMNS)) * SLOT
+		columns = FEW_COLUMNS if most > 0 and most <= FEW else COLUMNS
+		custom_minimum_size.y = ceili(count / float(columns)) * SLOT
 		queue_redraw()
 
 	func show_rats(living: int) -> void:
@@ -234,8 +257,8 @@ class Case extends Control:
 	## The good in the slot at a point, or NONE.
 	func good_at(at: Vector2) -> int:
 		var column := floori(at.x / SLOT)
-		var index := floori(at.y / SLOT) * COLUMNS + column
-		if column < 0 or column >= COLUMNS or index < 0 or index >= inside.size():
+		var index := floori(at.y / SLOT) * columns + column
+		if column < 0 or column >= columns or index < 0 or index >= inside.size():
 			return B.Good.NONE
 		return inside[index]
 
@@ -244,11 +267,11 @@ class Case extends Control:
 		return "" if good == B.Good.NONE else Widgets.sentence(KINDS[good][0])
 
 	func _draw() -> void:
-		draw_rect(Rect2(0, 0, COLUMNS * SLOT, custom_minimum_size.y), FRAME)
+		draw_rect(Rect2(0, 0, columns * SLOT, custom_minimum_size.y), FRAME)
 		for i in count:
-			var slot := Rect2(Vector2(i % COLUMNS, i / COLUMNS) * SLOT, Vector2.ONE * SLOT)
+			var slot := Rect2(Vector2(i % columns, i / columns) * SLOT, Vector2.ONE * SLOT)
 			var good := inside[i] if i < inside.size() else B.Good.NONE
-			var color := EMPTY if good == B.Good.NONE else (ROTTEN if good == B.Good.BAD else FILLED)
+			var color := EMPTY if good == B.Good.NONE else (ROTTEN if good in B.FOODS and good not in B.FRESH else FILLED)
 			draw_rect(slot.grow(-0.75), color)
 			if good != B.Good.NONE:
 				draw_texture_rect(InventoryView.picture(good), slot.grow(-0.5), false)
@@ -258,4 +281,4 @@ class Case extends Control:
 				food.append(i)
 		for i in mini(rats, food.size()):  # Spread evenly among the barrels.
 			var at := food[i * food.size() / rats if rats <= food.size() else i]
-			draw_texture_rect(InventoryView.rat_picture(), Rect2(Vector2(at % COLUMNS, at / COLUMNS) * SLOT, Vector2.ONE * SLOT), false)
+			draw_texture_rect(InventoryView.rat_picture(), Rect2(Vector2(at % columns, at / columns) * SLOT, Vector2.ONE * SLOT), false)

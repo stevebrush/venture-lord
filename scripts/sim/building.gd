@@ -91,6 +91,11 @@ func fresh() -> int:
 	return total
 
 
+## Barrels of what has gone bad, whatever it was.
+func bad() -> int:
+	return food() - fresh()
+
+
 ## Barrels of anything that can be eaten at all.
 func food() -> int:
 	var total := 0

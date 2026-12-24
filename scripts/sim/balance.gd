@@ -1,9 +1,9 @@
 extends RefCounted
 ## Every tunable number in the simulation, in one place.
 
-## BAD is food that has gone bad, whatever it was. HOOKS are what one person needs to
+## BAD is dry food that has gone bad, and the two after CATCH are the same for that and for corn. HOOKS are what one person needs to
 ## fish with.
-enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH }
+enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH, BAD_CATCH, BAD_CORN }
 enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER, COOPER }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -141,17 +141,18 @@ const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
 const FELL_TOGETHER := 4  ## People at one tree, if there are no others to cut.
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4, Good.CATCH: 3}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4, Good.CATCH: 3, Good.BAD_CATCH: 3, Good.BAD_CORN: 3}
 
 ## What people can eat, in the order cooks use it. Seed corn isn't food, and keeps
 ## until it is planted. Nobody touches what has gone bad while there is any FRESH.
 ## The fresh CATCH, fish and venison, goes first, as it won't keep.
-const FOODS: Array[Good] = [Good.CATCH, Good.FOOD, Good.CORN, Good.BAD]
+const FOODS: Array[Good] = [Good.CATCH, Good.FOOD, Good.CORN, Good.BAD_CATCH, Good.BAD, Good.BAD_CORN]
 const FRESH: Array[Good] = [Good.CATCH, Good.FOOD, Good.CORN]
+const ROTTEN := {Good.CATCH: Good.BAD_CATCH, Good.FOOD: Good.BAD, Good.CORN: Good.BAD_CORN}  ## What each of those turns into.
 const FOR_THE_ROAD: Array[Good] = [Good.FOOD, Good.CORN, Good.CATCH]  ## What parties take, the best to travel with first.
 const TOOLS: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET]
 ## What takes up slots: one for each barrel or tool.
-const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET, Good.CATCH, Good.FOOD, Good.CORN, Good.SEED, Good.BAD]
+const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET, Good.CATCH, Good.FOOD, Good.CORN, Good.SEED, Good.BAD_CATCH, Good.BAD, Good.BAD_CORN]
 
 ## Weather, in days: the shortest and longest spells. It rains about one day in
 ## six. The sky gives a day's warning.
@@ -232,6 +233,7 @@ const WARN_SICK := 6  ## People.
 const WARN_ROT := 5  ## Barrels gone bad.
 const BAD_SHOWS := 2  ## The same in one store, before a sign hangs over it.
 const WARN_RATS := 5  ## Barrels eaten by them.
+const ADVISERS_FROM := 10  ## Days after landing before they say anything at all.
 const WARN_NO_FIRE := 6  ## Days after landing.
 const WARN_MORALE := 40  ## On average.
 const WARN_WINTER := 9  ## The month from which they talk of roofs.

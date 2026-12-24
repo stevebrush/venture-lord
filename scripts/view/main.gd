@@ -210,6 +210,14 @@ func _ready() -> void:
 		_map.eye.locked = false
 		_stop_for_player()
 	)
+	_hud.window.spoilage_asked.connect(func() -> void:
+		_map.eye.locked = true
+		_hud.spoilage.open(sim)
+	)
+	_hud.spoilage.closed.connect(func() -> void:
+		_hud.spoilage.hide()
+		_map.eye.locked = false
+	)
 	_hud.warning.read.connect(func() -> void:
 		_hud.warning.hide()
 		_map.eye.locked = false
@@ -288,6 +296,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _hud.menu.visible:
 		if event.is_action_pressed("ui_cancel") and not _hud.menu.go_back():
 			close_menu()
+		return
+	if _hud.spoilage.visible and event.is_action_pressed("ui_cancel"):
+		_hud.spoilage.closed.emit()
 		return
 	if _hud.is_telling():
 		return
@@ -375,7 +386,7 @@ func _stop_for_player() -> bool:
 		var screen := get_viewport().get_visible_rect().size
 		var where := Vector2(sim.map.town) if sim.meetings[_meetings_seen]["went"] > 0 else Rect2(Trading.meeting_place(sim).rect()).get_center()
 		for party in sim.parties:
-			if party.met == sim.meetings[_meetings_seen]["who"]:  # Past the edge of the map.
+			if party.is_beyond() and party.is_first and Trading.whose_town(sim, party).who == sim.meetings[_meetings_seen]["who"]:
 				where = Vector2(party.route.back())
 		_map.eye.visit(where, TOWN_ZOOM, screen.x * (_hud.welcome.FROM - 1.0) / 2.0)
 		_hud.welcome.open(sim, sim.meetings[_meetings_seen])

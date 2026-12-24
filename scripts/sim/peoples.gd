@@ -28,7 +28,7 @@ const PEOPLES := {
 	KECOUGHTAN: {
 		"name": "Kecoughtan", "leader": "Pochins", "led_by": "Pochins, their weroance", "home": "The mouth of the James",
 		"spares": 60, "sizes_up": true,
-		"welcome": "Their town is where the river meets the bay. They feasted you there in April, when your ships came in from the sea. They will sell you corn once they have their harvest in, though they haven't much.",
+		"welcome": "Their town is where the river meets the bay. They feasted you there when your ships first came in from the sea. They will sell you corn once they have their harvest in, though they haven't much.",
 		"history": "The Kecoughtan were a real people. In the summer of 1610 Sir Thomas Gates attacked their town and drove them out of it, to avenge an Englishman who had been killed. The English took their fields, and the city of Hampton is there now.",
 	},
 	CHICKAHOMINY: {

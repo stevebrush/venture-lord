@@ -14,15 +14,20 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 
-## Only one thing is said at first, and the rest as they come up.
+## Nothing is said for the first days. Then it is one thing, and the rest as they come up.
 func test_advice_begins_with_lumber() -> void:
 	for place: Place in [Place.jamestown(), Place.survival(3)]:
 		var sim := Colony.new()
 		place.has_river = true
 		sim.setup(3, place)
-		check_eq(Advice.for_colony(sim).map(func(each: Array) -> String: return each[1]), [Advice.NO_LUMBER], "on the first day")
+		while sim.day() < B.ADVISERS_FROM:
+			check_eq(Advice.for_colony(sim).map(func(each: Array) -> String: return each[1]), [Advice.NOTHING], "on day %d" % sim.day())
+			check(sim.warnings.is_empty(), "an adviser stops the game on day %d" % sim.day())
+			for i in B.TICKS_PER_DAY:
+				sim.tick()
+		check_eq(Advice.for_colony(sim).map(func(each: Array) -> String: return each[1]), [Advice.NO_LUMBER], "when they begin")
 		var most := 1
-		for day in [4, 8, 12]:
+		for day in [B.ADVISERS_FROM + 4, B.ADVISERS_FROM + 8, B.ADVISERS_FROM + 12]:
 			while sim.day() < day:
 				sim.tick()
 			var said := Advice.for_colony(sim).size()

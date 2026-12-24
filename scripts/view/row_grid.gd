@@ -5,6 +5,7 @@ extends GridContainer
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const HEADING_WIDTH := 72.0
+const INFO_WIDTH := 30.0
 
 var _rows: Array[Dictionary] = []  ## Each row's controls, made as needed.
 
@@ -16,7 +17,8 @@ func _init() -> void:
 
 
 ## Each row has "heading", and may have "mark" (see Widgets.icon), "text",
-## "side", and "button" with an "action", and "dot" if that needs doing. Keeps the controls it has, so a button
+## "side", and "button" with an "action", "dot" if that needs doing, and "info" to call for a
+## small button beside it that explains. Keeps the controls it has, so a button
 ## isn't replaced in the middle of a click.
 func show_rows(rows: Array[Dictionary]) -> void:
 	while _rows.size() < rows.size():
@@ -38,6 +40,8 @@ func show_rows(rows: Array[Dictionary]) -> void:
 		parts["button"].text = row.get("button", "")
 		parts["dot"].visible = row.get("dot", false)
 		parts["action"] = row.get("action", Callable())
+		parts["info"].visible = row.has("info")
+		parts["explain"] = row.get("info", Callable())
 
 
 func _add_row(index: int) -> Dictionary:
@@ -51,8 +55,15 @@ func _add_row(index: int) -> Dictionary:
 	side.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var button := Widgets.button("")
 	button.pressed.connect(func() -> void: _rows[index]["action"].call())
+	var info := Widgets.button("i")
+	info.custom_minimum_size.x = INFO_WIDTH
+	info.tooltip_text = "Why does this happen?"
+	info.pressed.connect(func() -> void: _rows[index]["explain"].call())
+	var buttons := HBoxContainer.new()
+	buttons.add_child(button)
+	buttons.add_child(info)
 	var cells: Array[Control] = []
-	for part: Control in [mark, heading, text, side, button]:
+	for part: Control in [mark, heading, text, side, buttons]:
 		# The grid skips anything hidden, so each part hides inside its own cell.
 		var cell := MarginContainer.new()
 		cell.size_flags_horizontal = part.size_flags_horizontal
@@ -62,5 +73,5 @@ func _add_row(index: int) -> Dictionary:
 		cells.append(cell)
 	return {
 		"cells": cells, "mark": mark, "heading": heading, "text": text, "side": side,
-		"button": button, "dot": Widgets.dot(button),
+		"button": button, "dot": Widgets.dot(button), "info": info,
 	}

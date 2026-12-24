@@ -12,7 +12,7 @@ const Coopering := preload("res://scripts/sim/coopering.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
 ## What they go for first. Seed corn is kept out of their reach.
-const EATEN: Array[B.Good] = [B.Good.CORN, B.Good.FOOD, B.Good.CATCH, B.Good.BAD]
+const EATEN: Array[B.Good] = [B.Good.CORN, B.Good.FOOD, B.Good.CATCH, B.Good.BAD_CORN, B.Good.BAD, B.Good.BAD_CATCH]
 
 
 static func are_ashore(sim: Colony) -> bool:

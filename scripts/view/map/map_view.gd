@@ -164,6 +164,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	_light_season()
 	buildings.show_state(sim)
 	yards.show_state(sim)
+	journeys.show_state(sim)
 	# Visitors come out of the mist only when someone is there to see them.
 	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
 	people.show_town = Sight.can_see(sim, sim.map.town)

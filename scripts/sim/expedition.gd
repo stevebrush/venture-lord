@@ -6,8 +6,8 @@ const B := preload("res://scripts/sim/balance.gd")
 
 ## Where a party can go: to the smoke, which is the neighbors' town, either way along the
 ## shore, as seen looking out to sea, or up the river. Outposts are for seeing the rest of
-## the country. The last two are for trading with people farther off, past the edge of the map:
-## at the mouth of the great river the colony lies on, and up the smaller one.
+## the country. The last two are towns farther off, past the edge of the map: at the mouth of the
+## great river the colony lies on, and up the smaller one.
 enum Goal { TOWN, LEFT, RIGHT, RIVER, MOUTH, UP_RIVER }
 ## Gathering to leave, on the way out, stopping at the far end, and on the way back.
 enum Phase { MUSTER, OUT, THERE, BACK }
@@ -36,7 +36,6 @@ var muskets := 0
 ## food), and the barrels they are carrying home.
 var offered := Vector2i.ZERO
 var is_first := false  ## Whether they were the first to meet the neighbors.
-var met := ""  ## Who they met past the end of the way, if anyone. See peoples.gd.
 var is_bargaining := false  ## Whether the town is waiting to hear what they want.
 var seed := 0
 var bought := 0
@@ -62,7 +61,7 @@ static func is_shore(where: Goal) -> bool:
 	return where in [Goal.LEFT, Goal.RIGHT]
 
 
-## Whether it is to a town that they go, once its people have been met.
+## Whether it is to a town that they go.
 static func is_town(where: Goal) -> bool:
 	return where == Goal.TOWN or is_far(where)
 
@@ -74,7 +73,7 @@ static func is_far(where: Goal) -> bool:
 
 ## Whether they have gone on past the edge of the map, where nobody can see them.
 func is_beyond() -> bool:
-	return phase == Phase.THERE and (is_far(goal) or met != "")
+	return phase == Phase.THERE and is_far(goal)
 
 
 func is_out() -> bool:
@@ -97,7 +96,7 @@ func to_dict() -> Dictionary:
 		"ticks": ticks, "route": _numbers(route), "leg": _numbers(leg), "gone": gone, "front": front, "stop": stop,
 		"days": days, "risk": risk, "muskets": muskets, "lost": lost.duplicate(), "fish": fish,
 		"knew": knew, "knew_fields": knew_fields, "knew_springs": knew_springs,
-		"offered": [offered.x, offered.y], "is_bargaining": is_bargaining, "is_first": is_first, "met": met,
+		"offered": [offered.x, offered.y], "is_bargaining": is_bargaining, "is_first": is_first,
 		"seed": seed, "bought": bought, "given": given,
 	}
 
@@ -128,7 +127,6 @@ func from_dict(data: Dictionary) -> void:
 	offered = Vector2i(int(data["offered"][0]), int(data["offered"][1]))
 	is_bargaining = data["is_bargaining"]
 	is_first = data["is_first"]
-	met = data["met"]
 	seed = int(data["seed"])
 	bought = int(data["bought"])
 	given = int(data["given"])

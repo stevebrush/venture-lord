@@ -39,6 +39,7 @@ const FireWindow := preload("res://scripts/view/fire_window.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
+const SpoilageWindow := preload("res://scripts/view/spoilage_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const TreesWindow := preload("res://scripts/view/trees_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
@@ -93,6 +94,7 @@ var evaluation: EvaluationWindow
 var ending: EndingWindow
 var explore: ExploreWindow
 var report: ReportWindow
+var spoilage: SpoilageWindow
 var ship: ShipWindow
 var dev: DevPanel  ## Null in builds for players.
 
@@ -185,6 +187,8 @@ func _ready() -> void:
 	root.add_child(fire)
 	warning = WarningWindow.new()
 	root.add_child(warning)
+	spoilage = SpoilageWindow.new()
+	root.add_child(spoilage)
 	menu = MenuWindow.new()
 	root.add_child(menu)
 	show_tool(Tool.LOOK)
@@ -232,11 +236,11 @@ func show_state(sim: Colony) -> void:
 ## Lumber, food and idle people, by their pictures.
 func _show_counts(sim: Colony) -> void:
 	var left := int(Food.days_of_food(sim))
-	var bad := sim.total_stored(B.Good.BAD)
+	var bad := sim.total_bad()
 	_count("lumber", maxi(0, Construction.lumber_to_spare(sim)), "Lumber to spare, in loads", false)
 	_count("food", sim.total_food(), "Barrels of food, enough for about %s%s" % [
 		Widgets.days(left) + "\n" + Widgets.whereabouts(sim, B.FRESH, sim.total_food()),
-		"" if bad == 0 else "\nAnother %s gone bad: %s" % ["1 has" if bad == 1 else "%d have" % bad, Widgets.whereabouts(sim, [B.Good.BAD], bad)]
+		"" if bad == 0 else "\nAnother %s gone bad: %s" % ["1 has" if bad == 1 else "%d have" % bad, Widgets.whereabouts(sim, B.ROTTEN.values(), bad)]
 	], left < B.WARN_FOOD)
 	_count("idle", sim.idle_count(), "People with no work", false)
 
@@ -282,7 +286,7 @@ func _show_exploring(sim: Colony) -> void:
 
 ## Whether a window is up that the player has to answer before anything else.
 func is_telling() -> bool:
-	return [trade, welcome, report, evaluation, ending, ship, warning, fire].any(func(each: Control) -> bool: return each.visible)
+	return [trade, welcome, report, evaluation, ending, ship, warning, fire, spoilage].any(func(each: Control) -> bool: return each.visible)
 
 
 ## Tells the player what has happened since the last time.

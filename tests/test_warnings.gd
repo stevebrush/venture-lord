@@ -46,7 +46,7 @@ func test_warnings_to_a_colony_that_does_nothing() -> void:
 		days[given["kind"]] = given["day"]
 	for kind: Warnings.Kind in [Warnings.Kind.ROT, Warnings.Kind.NO_FIRE, Warnings.Kind.WATER, Warnings.Kind.LOW_FOOD]:
 		check(days.has(kind), "nobody said anything about %s: %s" % [Warnings.Kind.keys()[kind], days])
-	check(days[Warnings.Kind.ROT] > B.SPOIL_FROM and days[Warnings.Kind.ROT] <= 14 and days[Warnings.Kind.NO_FIRE] == B.WARN_NO_FIRE, "the first came on %s" % days)
+	check(days[Warnings.Kind.ROT] > B.SPOIL_FROM and days[Warnings.Kind.ROT] <= 14 and days[Warnings.Kind.NO_FIRE] <= B.ADVISERS_FROM + 1 and days.values().min() == B.ADVISERS_FROM, "the first came on %s" % days)
 	check(days[Warnings.Kind.WATER] >= 31 and days[Warnings.Kind.WATER] <= 34, "the water on day %d" % days[Warnings.Kind.WATER])
 	if days.has(Warnings.Kind.HUNGRY):
 		check(days[Warnings.Kind.HUNGRY] > days[Warnings.Kind.LOW_FOOD] + 7, "too late to do anything: %s" % days)
@@ -88,11 +88,14 @@ func test_warnings_said_again() -> void:
 	for settler in sim.settlers:
 		settler.hunger = B.HUNGRY_AT
 	Warnings.new_day(sim)
+	check(sim.warnings.is_empty(), "the advisers can't wait")
+	sim.tick_count = B.ADVISERS_FROM * B.TICKS_PER_DAY
+	Warnings.new_day(sim)
 	check_eq(sim.warnings.back()["kind"], Warnings.Kind.HUNGRY, "what comes first")
 	sim.warnings.append({"kind": Warnings.Kind.ROT, "day": 0, "had_store": 0})
 	sim.barrels_gone_bad = 1
 	var said := sim.warnings.size()
-	sim.tick_count = (Warnings.AGAIN[Warnings.Kind.HUNGRY] - 1) * B.TICKS_PER_DAY
+	sim.tick_count = (B.ADVISERS_FROM + Warnings.AGAIN[Warnings.Kind.HUNGRY] - 1) * B.TICKS_PER_DAY
 	check(not Warnings._may_say(sim, Warnings.Kind.HUNGRY), "hungry again too soon")
 	sim.tick_count += B.TICKS_PER_DAY
 	Warnings.new_day(sim)
