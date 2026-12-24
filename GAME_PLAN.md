@@ -271,6 +271,67 @@ What the player ran into, in their first long game on random land. "Done" means 
 
 Not proposed: keeping buildings back until the second year, which takes choices away in the very months that have too few of them (problems bring them up instead: see below); and slower building, which is only more waiting. The whole fort went up in about a month.
 
+## Notes from playing Jamestown's first year (December 2026)
+
+Balanced well, with real tension in August. What to change, as asked. `[x]` is done.
+
+*Look and controls*
+- [ ] A sans-serif font that reads well, not a serif one.
+- [ ] No forced camera movement when the game starts.
+- [ ] Minimap: an "N" where north is, and hidden by default.
+- [ ] Speeds 1x, 5x and 10x.
+- [ ] Windows with tabs always open on the first tab (Explore too).
+- [ ] The flicker of windows more subtle.
+- [ ] "Abandon this site" becomes "Cancel construction".
+
+*Orders and rules*
+- [ ] First orders: a storehouse; enough bunkhouses for every man; explore up and down the James; more than 50 alive when the supply ship returns.
+- [ ] Rules: a group of switches, each a short label with a toggle at the right edge, as in macOS settings. No explaining. None that can't be used yet.
+
+*Advice and alerts*
+- [ ] One piece of advice at the start; the rest as they come up. New advice always at the top.
+- [ ] None about something that is being built already.
+- [ ] No "sir". Advisers know no more than a settler of the time, with a little foresight: no dates, seasons or numbers they couldn't know (sturgeon, geese, when the river turns sweet).
+- [ ] "The river is killing us": as if living it. Perhaps England will send someone who can dig a well. The same for "Somebody is stealing food".
+- [ ] Sturgeon: announced with excitement, as a discovery. The fishing stage doesn't say when they end.
+- [ ] "The dead lie unburied": a "New building unlocked" section with a picture of the graveyard and a line about it, and a "Build it" button that opens the Build window on it. Drop "The dead lie where they fall until buried".
+- [ ] After the first supply ship's orders, an alert that introduces the engineer. His progress moves by the second.
+
+*Building and work*
+- [ ] Build window: no "to spare" or "idle", no red "You need", icons for what it takes, short descriptions, "Build" and no number on the button, no names under the pictures, no "leaves no lumber to burn".
+- [ ] No flashing confirmation for fishing stages and lumber camps.
+- [ ] Lumber camp: only "Choose trees" in its window, which opens a window with how many are chosen, Reset and Done.
+- [ ] A lumber camp picks woodsmen first, and woodsmen like felling.
+- [ ] Several people can work on one tree.
+- [ ] A cook fire by a well that is being built counts as by a well.
+- [ ] The landing place's sign only once there is a storehouse.
+- [ ] A sign over a source of food whose water is foul.
+
+*The Paspahegh*
+- [ ] Smooth frame rate when the hundred come in. No "From now on", nor the paragraph on fair trade.
+- [ ] No trade on their first visit, if there was none.
+- [ ] Trade window: food for copper, food for axes, with plus and minus; the totals with icons above "Trade", counting as you click. Nothing about the next price, what they brought, or what a gift may bring.
+- [ ] They don't come in September when the player is told to go to them. No gifts when trading in their town.
+- [ ] One more axe at the start. Axes in use can be sold, with a warning.
+- [ ] They come less often, and early gifts matter when they come. Some soft help with sickness.
+- [ ] A hunting camp can take people for the geese.
+
+*Sickness, death and morale*
+- [ ] "Sick", not "waiting", at a job. Make plain why some lie down and some stand.
+- [ ] Graveyard: people walk round it; different gravestones, a stone wall and an arched gate; shows how many places are left; a sign over full ones while the dead lie about; its people go home when it is full, and none can be sent.
+- [ ] Morale falls fast and climbs slowly: near despair by August and September.
+
+*Fire*
+- [ ] Don't say what it can jump to. It jumps only to buildings right beside it.
+
+*Spoiled food*
+- [ ] Instead of the rule, a sign over a store with 2 or more barrels going bad, and a "Remove spoiled food" button in its window.
+
+*To think through, not to build yet*
+- A Trash Heap, which sickens, spoils and breeds rats near it.
+- A sign for a building that isn't doing well, such as a cook fire that can't keep up.
+- Work for thirty idle men from November to the supply ship.
+
 ## Specialized buildings, for later
 
 Steve likes these, and they are for later. Each is unlocked by a person who arrives or a problem that comes up, not by a number of days. They would also give the second year something to spend its idle hands and spare food on. In the order proposed:
