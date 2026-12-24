@@ -372,7 +372,7 @@ func _stop_for_player() -> bool:
 		_clock = 0.0
 		_map.eye.locked = true
 		var screen := get_viewport().get_visible_rect().size
-		var where := Vector2(sim.map.town) if sim.meetings[_meetings_seen]["went"] > 0 else sim.neighbors.pos
+		var where := Vector2(sim.map.town) if sim.meetings[_meetings_seen]["went"] > 0 else Rect2(Trading.meeting_place(sim).rect()).get_center()
 		_map.eye.visit(where, TOWN_ZOOM, screen.x * (_hud.welcome.FROM - 1.0) / 2.0)
 		_hud.welcome.open(sim, sim.meetings[_meetings_seen])
 		_meetings_seen += 1
@@ -940,6 +940,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	var settler := _map.settler_at(sim, mouse)
 	if settler != null:
 		return _describe_settler(settler)
+	if _map.are_visitors_at(mouse) and sim.neighbors.party_size() > B.VISITORS:
+		return "%s of the %s, with a hundred armed men" % [sim.neighbors.people()["leader"], sim.neighbors.people()["name"]]
 	if _map.are_visitors_at(mouse):
 		return "%s and others of the %s, %s" % [
 			sim.neighbors.people()["speaker"], sim.neighbors.people()["name"], Widgets.regard(sim.neighbors.regard)

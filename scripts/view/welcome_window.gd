@@ -77,8 +77,8 @@ func open(sim: Colony, meeting: Dictionary) -> void:
 	_welcome.text = "The smoke rose from their town. %s, their weroance, or leader, receives your party. They are seated in silence, share a pipe and are given food. Only then does anyone ask why they have come." % people["leader"]
 	_reaction.text = "They are polite, and wary. They neither want you here nor mean you harm, and will wait to see what sort of neighbors you are."
 	if meeting["went"] == 0:
-		_welcome.text = "The smoke up the river is from their town, and you have landed on their country. %s, their weroance, or leader, has come to see who you are, with many of his men, all armed. By signs he asks you to lay down your weapons, and offers you as much land as you need." % people["leader"]
-		_reaction.text = "They have brought little to eat, and stay close to their bows. They will wait to see what sort of neighbors you are."
+		_welcome.text = "The smoke up the river is from their town, and you have landed on their country. %s, their weroance, or leader, has come to see who you are, with a hundred men, all armed. By signs he asks you to lay down your weapons, and offers you as much land as you need." % people["leader"]
+		_reaction.text = "They stand round your camp with bows in their hands, as many as there are of you. Nobody shoots. They will wait to see what sort of neighbors you are."
 	_feeling.text = Widgets.sentence(Widgets.feeling(sim.neighbors.regard))
 	Widgets.fill_bar(_bar, sim.neighbors.regard / 100.0, 0 if sim.neighbors.regard >= 50 else (1 if sim.neighbors.regard >= 30 else 2))
 	_next[0].text = "%s and others will come to you every couple of months to trade %s for copper and axes." % [people["speaker"], "seed corn and food" if Trading.sells_seed(sim) else "food"]

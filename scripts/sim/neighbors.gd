@@ -61,6 +61,12 @@ func is_about() -> bool:
 	return visit != Visit.AWAY
 
 
+## How many of them have come, or are on the way.
+func party_size() -> int:
+	var is_first := visits == (0 if visit == Visit.COMING else 1)
+	return B.FIRST_MEN if bargains_hard and is_first else B.VISITORS
+
+
 ## Things wear off from day to day, and rain makes their harvest.
 func new_day(day: int, raining: bool) -> void:
 	copper_had = copper_had * B.GLUT_LASTS / 100

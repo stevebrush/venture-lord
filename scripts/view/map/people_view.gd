@@ -58,6 +58,7 @@ const SICK := Color(0.55, 0.55, 0.42)
 const BANDIT := Color(0.02, 0.02, 0.025)  ## Black, as a thief in a story.
 const VISITOR_SKIN := Color(0.40, 0.205, 0.110)
 const DEERSKIN := Color(0.42, 0.275, 0.150)
+const WAR_PAINT := Color(0.36, 0.045, 0.025)
 const HAIR := Color(0.018, 0.014, 0.012)
 ## Where a thief is held at a watch house, from its middle, and on which side: on the
 ## bench with their feet in the stocks, or tied to the whipping post. See _watch_house().
@@ -128,6 +129,7 @@ var _muffler := ArrayMesh.new()
 var _mask := ArrayMesh.new()
 var _woman_body := ArrayMesh.new()
 var _visitor_body := ArrayMesh.new()
+var armed_body := ArrayMesh.new()  ## The same, for those who come armed. See band_view.gd.
 var _tools: Dictionary[String, ArrayMesh] = {}
 var _moves := AnimationLibrary.new()
 var _figures: Dictionary[int, Figure] = {}
@@ -136,6 +138,7 @@ var _in_the_open := HiddenLook.mask(HiddenLook.PERSON)
 var _hiders: Array[Dictionary] = []  ## By cell: what can stand in front of someone.
 var _toward := Vector2.ZERO  ## The way along the ground to the camera.
 var visitors: Array[Figure] = []
+var others: Array[Figure] = []  ## Whoever else came with them, which band_view.gd sees to.
 var show_visitors := false  ## Whether anyone can see them.
 var show_town := false  ## The same of the people in the neighbors' town.
 var townspeople: Array[Townsperson] = []
@@ -146,7 +149,8 @@ func setup(land: LandView) -> void:
 	_land = land
 	_make_body(_body, false)
 	_make_body(_woman_body, true)
-	_make_visitor_body()
+	_make_visitor_body(_visitor_body, false)
+	_make_visitor_body(armed_body, true)
 	_make_tools()
 	_make_moves()
 
@@ -163,7 +167,7 @@ func remember_positions(sim: Colony) -> void:
 func set_hiders(trees: Dictionary, built_on: Dictionary, toward: Vector2) -> void:
 	_hiders = [trees, built_on]
 	_toward = toward
-	var everyone: Array[Figure] = _figures.values() + visitors
+	var everyone: Array[Figure] = _figures.values() + visitors + others
 	for person in townspeople:
 		everyone.append(person.figure)
 	for figure in everyone:
@@ -172,7 +176,7 @@ func set_hiders(trees: Dictionary, built_on: Dictionary, toward: Vector2) -> voi
 
 ## Gives someone an outline if there may be something in front of them. It only shows
 ## where there is.
-func _look_for_hiders(figure: Figure) -> void:
+func look_for_hiders(figure: Figure) -> void:
 	var at := Vector2(figure.root.position.x, figure.root.position.z)
 	var spot := Vector2i((at * 2.0).round())
 	if spot == figure.looked_from:
@@ -202,10 +206,10 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 	for settler in sim.settlers:
 		there[settler.id] = true
 		if not _figures.has(settler.id):
-			_figures[settler.id] = _new_figure(settler.id, _woman_body if settler.is_woman else _body)
+			_figures[settler.id] = new_figure(settler.id, _woman_body if settler.is_woman else _body)
 			_figures[settler.id].before = settler.pos
 		_show(sim, settler, _figures[settler.id], between, delta, speed)
-		_look_for_hiders(_figures[settler.id])
+		look_for_hiders(_figures[settler.id])
 	for id: int in _figures.keys():
 		if not there.has(id):
 			_figures[id].root.queue_free()
@@ -245,7 +249,7 @@ func middle_of(id: int) -> Vector3:
 
 ## Whether the visitors are at this point on the screen.
 func are_visitors_near(camera: Camera3D, at: Vector2, reach: float) -> bool:
-	return visitors.any(func(figure: Figure) -> bool:
+	return (visitors + others).any(func(figure: Figure) -> bool:
 		var middle := figure.root.position + Vector3.UP * TALL * 0.55
 		return figure.root.visible and at.distance_to(camera.unproject_position(middle)) < reach
 	)
@@ -326,7 +330,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	var job := site.job() if site != null else Defs.Job.NONE
 	if tool == "" and site != null and settler.tool in [B.Good.AXE, B.Good.MUSKET] and not is_loaded:  # They keep it by them.
 		tool = "axe" if settler.tool == B.Good.AXE else "musket"
-	_move(figure, move, rate if speed > 0.0 else 0.0)
+	move(figure, move, rate if speed > 0.0 else 0.0)
 
 	var color: Color = IDLE[settler.id % IDLE.size()]
 	if sim.tick_count < settler.bandit_until:
@@ -365,7 +369,7 @@ func _toward_site(sim: Colony, settler: Settler) -> Vector2:
 	return Vector2(settler.cell().clamp(rect.position, rect.end - Vector2i.ONE) - settler.cell())
 
 
-func _move(figure: Figure, move: String, rate: float) -> void:
+func move(figure: Figure, move: String, rate: float) -> void:
 	figure.player.speed_scale = rate
 	if figure.player.current_animation != move:
 		figure.player.play(move, BLEND)
@@ -375,7 +379,7 @@ func _move(figure: Figure, move: String, rate: float) -> void:
 ## between them.
 func _show_visitors(neighbors: Neighbors, between: float, delta: float, speed: float) -> void:
 	while visitors.size() < PARTY.size():
-		var figure := _new_figure(1000 + visitors.size(), _visitor_body)
+		var figure := new_figure(1000 + visitors.size(), _visitor_body)
 		figure.load.mesh = _loads[B.Good.CORN]
 		visitors.append(figure)
 	for i in visitors.size():
@@ -388,13 +392,13 @@ func _show_visitors(neighbors: Neighbors, between: float, delta: float, speed: f
 		var way := neighbors.pos - from
 		var is_walking := way.length() > 0.001 and speed > 0.0
 		figure.root.position = _land.place(from.lerp(neighbors.pos, between) + PARTY[i])
-		_look_for_hiders(figure)
+		look_for_hiders(figure)
 		if is_walking:
 			var facing := atan2(way.x, way.y)
 			figure.root.rotation.y = lerp_angle(figure.root.rotation.y, facing, clampf(delta * TURNS * maxf(speed, 1.0), 0.0, 1.0))
 		figure.load.visible = neighbors.food + neighbors.seed > i * 4
 		var rate := way.length() * B.TICKS_PER_DAY / B.SECONDS_PER_DAY * STRIDES * speed if is_walking else 0.9
-		_move(figure, ("carry" if figure.load.visible else "walk") if is_walking else "stand", rate if speed > 0.0 else 0.0)
+		move(figure, ("carry" if figure.load.visible else "walk") if is_walking else "stand", rate if speed > 0.0 else 0.0)
 
 
 ## Gives the town its people. Call once.
@@ -407,7 +411,7 @@ func settle_town(map: WorldMap) -> void:
 		_town_spots.append(middle + Vector2.from_angle(TAU * i / 7.0) * (1.5 + i % 3 * 0.5))
 	for i in TOWNSPEOPLE:
 		var person := Townsperson.new()
-		person.figure = _new_figure(2000 + i, _visitor_body)
+		person.figure = new_figure(2000 + i, _visitor_body)
 		person.figure.load.mesh = _loads[B.Good.CORN]
 		if i % 4 == 3:  # Children.
 			person.figure.root.scale *= 0.68
@@ -437,13 +441,13 @@ func _show_town(delta: float, speed: float) -> void:
 				person.to = _town_spots.pick_random() + Vector2(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4))
 				person.is_loaded = randf() < 0.3
 		figure.root.position = _land.place(person.at)
-		_look_for_hiders(figure)
+		look_for_hiders(figure)
 		figure.load.visible = person.is_loaded and is_walking
 		var move := ("carry" if figure.load.visible else "walk") if is_walking else "stand"
-		_move(figure, move, 0.0 if speed <= 0.0 else (STROLL * STRIDES * minf(speed, 3.0) if is_walking else 0.9))
+		move(figure, move, 0.0 if speed <= 0.0 else (STROLL * STRIDES * minf(speed, 3.0) if is_walking else 0.9))
 
 
-func _new_figure(id: int, body: ArrayMesh) -> Figure:
+func new_figure(id: int, body: ArrayMesh) -> Figure:
 	var figure := Figure.new()
 	var dice := absi(hash(id * 31 + 5))
 	figure.root.scale = Vector3.ONE * TALL * (0.94 + dice % 100 * 0.0012)
@@ -557,13 +561,19 @@ func _painted() -> StandardMaterial3D:
 
 
 ## Someone from the neighbors' town: a deerskin mantle over one shoulder, leggings, and
-## hair worn long on one side with a feather in it.
-func _make_visitor_body() -> void:
+## hair worn long on one side with a feather in it. Those who come armed have no mantle, but
+## red paint on their shoulders and a quiver.
+func _make_visitor_body(body: ArrayMesh, is_armed: bool) -> void:
 	var names := BONES.keys()
 	var maker := Maker.new()
 	maker.bone = names.find("Spine")
 	maker.tube([[0.50, 0.090, 0.068], [0.60, 0.096, 0.072], [0.72, 0.124, 0.080], [0.775, 0.122, 0.074], [0.815, 0.042, 0.042]], 10, VISITOR_SKIN)
-	maker.tube([[0.50, 0.112, 0.090, 0.004], [0.62, 0.114, 0.090, 0.010], [0.74, 0.118, 0.094, 0.026], [0.80, 0.072, 0.068, 0.050]], 10, DEERSKIN)
+	if is_armed:
+		maker.tube([[0.715, 0.127, 0.084], [0.778, 0.125, 0.078], [0.812, 0.050, 0.050]], 10, WAR_PAINT)
+		maker.box(Vector3(-0.045, 0.70, -0.105), Vector3(0.060, 0.30, 0.050), DEERSKIN * 0.6, Basis(Vector3.BACK, 0.35))
+		maker.box(Vector3(-0.107, 0.87, -0.105), Vector3(0.050, 0.06, 0.040), Color(0.72, 0.70, 0.66), Basis(Vector3.BACK, 0.35))
+	else:
+		maker.tube([[0.50, 0.112, 0.090, 0.004], [0.62, 0.114, 0.090, 0.010], [0.74, 0.118, 0.094, 0.026], [0.80, 0.072, 0.068, 0.050]], 10, DEERSKIN)
 	maker.tube([[0.782, 0.074, 0.066], [0.800, 0.076, 0.068]], 10, Color(0.42, 0.17, 0.055))  # Copper beads.
 	maker.bone = names.find("Hips")
 	maker.tube([[0.33, 0.138, 0.112], [0.42, 0.130, 0.104], [0.51, 0.104, 0.082]], 10, DEERSKIN * 0.88)
@@ -586,7 +596,7 @@ func _make_visitor_body() -> void:
 	maker.tube([[0.86, 0.058, 0.044, 0.006, -0.026], [0.93, 0.067, 0.064, 0.004, -0.010], [0.975, 0.046, 0.050, 0, -0.006], [0.99, 0.012, 0.030, 0, -0.006]], 9, HAIR)
 	maker.tube([[0.74, 0.012, 0.012, 0.070, -0.030], [0.80, 0.026, 0.024, 0.066, -0.026], [0.90, 0.022, 0.024, 0.052, -0.020]], 6, HAIR)
 	maker.box(Vector3(-0.01, 1.045, -0.045), Vector3(0.008, 0.15, 0.030), Color(0.72, 0.70, 0.66), Basis(Vector3.RIGHT, -0.35))
-	maker.finish(_visitor_body, _painted())
+	maker.finish(body, _painted())
 
 
 func _make_tools() -> void:
@@ -617,6 +627,14 @@ func _make_tools() -> void:
 	maker.box(Vector3(0, 0.012, 0.42), Vector3(0.014, 0.014, 0.82), IRON * 0.6)
 	maker.box(Vector3(0.016, 0.01, 0.06), Vector3(0.012, 0.03, 0.07), IRON)
 	_keep_tool("musket", maker)
+	# A bow nearly as long as a man, bent by its string.
+	for i in 8:
+		var low := Vector2(sin(PI * i / 8.0) * 0.11, i / 8.0 * 0.98 - 0.40)
+		var high := Vector2(sin(PI * (i + 1) / 8.0) * 0.11, (i + 1) / 8.0 * 0.98 - 0.40)
+		var middle := (low + high) / 2.0
+		maker.box(Vector3(0, middle.y, middle.x - 0.07), Vector3(0.020, low.distance_to(high) + 0.01, 0.022), shaft * 0.8, Basis(Vector3.RIGHT, atan2(high.x - low.x, high.y - low.y)))
+	maker.box(Vector3(0, 0.09, -0.07), Vector3(0.005, 0.98, 0.005), LINEN)
+	_keep_tool("bow", maker)
 	var log := ArrayMesh.new()
 	BuildingModels.trunk(maker, Vector3(0.0, 0.10, 0.0), 1.15, 0.065)
 	for i in maker.points.size():  # On the shoulder, pointing the way they go.

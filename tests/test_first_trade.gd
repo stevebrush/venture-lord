@@ -67,6 +67,28 @@ func test_they_come_first() -> void:
 	check(not elsewhere.neighbors.is_met, "they come first in Survival too")
 
 
+## As in 1607, though never again, and nowhere else.
+func test_a_hundred_come_armed() -> void:
+	var sim := _jamestown()
+	var near := sim.neighbors
+	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.COMING, 3)
+	check_eq(near.party_size(), 100, "how many are on the way")
+	_run_until(sim, func() -> bool: return near.is_met, 7)
+	check_eq(near.party_size(), 100, "how many came")
+	check_eq(sim.news.filter(func(item: Dictionary) -> bool: return item["kind"] == "armed_men").size(), 1, "how often the alarm was raised")
+	check_eq(_reload(sim).neighbors.party_size(), 100, "how many there are on loading")
+	Trading.end_visit(sim)
+	check_eq(near.party_size(), 100, "how many go home")
+	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.AWAY, 10)
+	near.ticks_left = 1
+	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.COMING, 2)
+	check_eq([near.visit, near.party_size()], [Neighbors.Visit.COMING, B.VISITORS], "how many come the next time")
+	var elsewhere := Colony.new()
+	elsewhere.setup(1)
+	Trading.invite(elsewhere)
+	check_eq(elsewhere.neighbors.party_size(), B.VISITORS, "how many come in Survival")
+
+
 ## They don't mind that nobody buys what little they bring.
 func test_little_to_sell_until_the_harvest() -> void:
 	var sim := _jamestown()

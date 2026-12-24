@@ -169,6 +169,7 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "ripe", "harvest" when the last is picked, and "frost" when it kills what is
 ##       still standing, with the field's "name" and how much "corn"
 ##   "relief", corn that the neighbors of that "name" gave unasked, and how much "food"
+##   "armed_men", when the neighbors first come
 ##   "copper_falls" in worth, as a ship's sailors trade it
 ##   "river_fresh" and "river_salt", as the time of year changes it
 ##   "ship_full", so that she sails

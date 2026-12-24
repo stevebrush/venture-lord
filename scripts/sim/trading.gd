@@ -221,7 +221,10 @@ static func update_neighbors(sim: Colony) -> void:
 	if not sim.neighbors.is_met and sim.neighbors.visit == Neighbors.Visit.AWAY:
 		return
 	if not sim.neighbors.path.is_empty():
+		var far := sim.neighbors.path.size()
 		sim.neighbors.pos = sim.map.walk(sim.neighbors.pos, sim.neighbors.path)
+		if comes_first(sim) and far >= B.FIRST_SEEN_FROM and sim.neighbors.path.size() < B.FIRST_SEEN_FROM:
+			sim.tell({"kind": "armed_men"})
 		return
 	match sim.neighbors.visit:
 		Neighbors.Visit.AWAY:

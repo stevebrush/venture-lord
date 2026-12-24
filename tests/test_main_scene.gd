@@ -16,6 +16,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -24,6 +25,7 @@ const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -945,6 +947,56 @@ func _wait_for(is_done: Callable) -> void:
 
 func _middle(control: Control) -> Vector2:
 	return control.get_global_rect().get_center()
+
+
+func test_a_hundred_armed_men() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.place = Place.jamestown()
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var map := _main._map
+	var step := func() -> void:
+		map.remember_positions(sim)
+		sim.tick()
+		map.show_state(sim, 1.0, 0.08, 1.0, 0, false)
+	var most := 0
+	for i in 8 * B.TICKS_PER_DAY:
+		if sim.neighbors.is_met:
+			break
+		step.call()
+		most = maxi(most, map.band.men.filter(func(man: RefCounted) -> bool: return man.figure.root.visible).size())
+	check(sim.neighbors.is_met, "nobody came")
+	check(most > 10, "only %d could be seen coming" % most)
+	check_eq(map.band.men.size() + map.people.visitors.size(), 100, "how many are drawn")
+	for i in 400:  # They close in while the game stands still.
+		map.show_state(sim, 1.0, 0.05, 0.0, 0, false)
+	var spots: Dictionary[Vector2, bool] = {}
+	for man in map.band.men:
+		var cell := Vector2i(man.at.round())
+		check(man.figure.root.visible and man.at.distance_to(man.spot) < 0.01, "one is still at %s" % man.at)
+		check(sim.map.is_walkable(cell) and not sim.map.is_water(cell), "one stands in the water at %s" % cell)
+		check(not map.camp.has_tent(cell), "one stands in a tent at %s" % cell)
+		spots[man.spot] = true
+	check_eq(spots.size(), map.band.men.size(), "how many have a place of their own")
+	# Someone who loads the game now finds them there already.
+	map.band._send_away()
+	check(map.people.others.is_empty(), "some are left behind")
+	map.show_state(sim, 1.0, 0.05, 0.0, 0, false)
+	check(map.band.men.size() == 97 and map.band.men.all(func(man: RefCounted) -> bool: return man.at == man.spot), "they aren't there on loading")
+	Trading.end_visit(sim)
+	var last_seen := 0
+	for i in 10 * B.TICKS_PER_DAY:
+		if sim.neighbors.visit == Neighbors.Visit.AWAY:
+			break
+		last_seen = map.band.men.filter(func(man: RefCounted) -> bool: return man.figure.root.visible).size()
+		step.call()
+	map.show_state(sim, 1.0, 0.05, 1.0, 0, false)
+	check_eq(last_seen, 0, "how many vanish before anyone's eyes")
+	check(map.band.men.is_empty() and map.people.others.is_empty(), "they never went home")
+	_main.queue_free()
+	await _frames(2)
 
 
 func test_growing_corn() -> void:

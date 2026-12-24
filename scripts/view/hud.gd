@@ -364,6 +364,9 @@ func _show_news(sim: Colony) -> void:
 			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
 		elif item["kind"] == "relief":
 			lines.append("The %s have brought you %s of corn and bread, and asked for nothing." % [item["name"], Widgets.barrels(item["food"])])
+		elif item["kind"] == "armed_men":
+			lines.append("Men are coming out of the woods, a hundred of them, and every one has a bow.")
+			bad = true
 		elif item["kind"] == "copper_falls":
 			lines.append("The sailors are trading copper with the %s as they please. By the time they sail, yours will buy half of what it did." % sim.neighbors.people()["name"])
 			bad = true

@@ -711,6 +711,7 @@ const GLUT_LASTS := 98  ## Percent left after a day.
 ## The walk takes them another three to six each way.
 const FIRST_VISIT := Vector2i(6, 9)
 const DAYS_BETWEEN_VISITS := Vector2i(34, 50)
+const VISITORS := 3  ## How many come, any other time.
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
 
 ## Where they bargain hard, as at Jamestown (Place.bargains_hard), they come to see who has
@@ -718,6 +719,8 @@ const VISIT_DAYS := 5  ## The longest they wait for an answer.
 ## Paspahegh came four days after the English went ashore.
 const FIRST_COMES := 1
 const FIRST_COMES_FROM := 55
+const FIRST_MEN := 100  ## So George Percy wrote, all of them armed.
+const FIRST_SEEN_FROM := 14  ## Steps from the colony when somebody raises the alarm.
 ## In the first autumn they set out with corn as a gift, for a colony they like as well as at
 ## first.
 const RELIEF_FROM := 132  ## 10 September.

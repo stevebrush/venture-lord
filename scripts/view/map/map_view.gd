@@ -27,6 +27,7 @@ const LandView := preload("res://scripts/view/map/land_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const ReachView := preload("res://scripts/view/map/reach_view.gd")
+const BandView := preload("res://scripts/view/map/band_view.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -52,6 +53,7 @@ var land := LandView.new()
 var forest := ForestView.new()
 var buildings := BuildingsView.new()
 var people := PeopleView.new()
+var band: BandView  ## The armed men who come with the neighbors the first time.
 var rats := RatsView.new()  ## About the stores.
 var birds := BirdsView.new()  ## Vultures over the dead.
 var season := SeasonView.new()
@@ -96,6 +98,7 @@ func setup(sim: Colony) -> void:
 	forest.setup(land)
 	buildings.setup(land, models, noise)
 	people.setup(land)
+	band = BandView.new(people, land)
 	people.boats = boats
 	birds.setup(land)
 	rats.setup(land)
@@ -165,6 +168,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	camp.show_state(sim)
 	people.tents = camp.tents
 	people.show_state(sim, between, delta, speed)
+	band.show_state(sim, camp.tents, between, delta, speed)
 	rats.show_state(sim, delta, speed)
 	birds.show_state(sim, delta, speed)
 	wildfowl.show_state(sim, delta, speed)
