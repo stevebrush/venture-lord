@@ -376,6 +376,8 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "armed_men":
 			lines.append("Men are coming out of the woods, a hundred of them, and every one has a bow.")
 			bad = true
+		elif item["kind"] == "far_smoke":
+			lines.append("There is smoke far up the %s. A party could go to see whose it is." % (sim.map.river_name if Exploring.knows_river(sim) else "smaller river"))
 		elif item["kind"] == "copper_falls":
 			lines.append("The sailors are trading copper with the %s as they please. Yours will buy less." % sim.neighbors.people()["name"])
 			bad = true

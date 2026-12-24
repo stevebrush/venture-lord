@@ -6,9 +6,8 @@ const B := preload("res://scripts/sim/balance.gd")
 
 ## Where a party can go: to the smoke, which is the neighbors' town, either way along the
 ## shore, as seen looking out to sea, or up the river. Outposts are for seeing the rest of
-## the country. The last two are towns farther off, past the edge of the map: at the mouth of the
-## great river the colony lies on, and up the smaller one.
-enum Goal { TOWN, LEFT, RIGHT, RIVER, MOUTH, UP_RIVER }
+## the country. The last is to people farther off, up the smaller river and past the edge of the map.
+enum Goal { TOWN, LEFT, RIGHT, RIVER, UP_RIVER }
 ## Gathering to leave, on the way out, stopping at the far end, and on the way back.
 enum Phase { MUSTER, OUT, THERE, BACK }
 
@@ -68,7 +67,7 @@ static func is_town(where: Goal) -> bool:
 
 ## Whether that is past the edge of the map.
 static func is_far(where: Goal) -> bool:
-	return where in [Goal.MOUTH, Goal.UP_RIVER]
+	return where == Goal.UP_RIVER
 
 
 ## Whether they have gone on past the edge of the map, where nobody can see them.

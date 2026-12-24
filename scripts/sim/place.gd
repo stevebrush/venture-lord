@@ -130,7 +130,7 @@ static func jamestown() -> RefCounted:
 	place.water = "James"
 	place.upstream = Vector2i.LEFT
 	place.river_name = "Chickahominy"
-	place.others = {Expedition.Goal.MOUTH: Peoples.KECOUGHTAN, Expedition.Goal.UP_RIVER: Peoples.CHICKAHOMINY}
+	place.others = {Expedition.Goal.UP_RIVER: Peoples.CHICKAHOMINY}
 	place.land = JamestownLand
 	place.chaplain = "Robert Hunt"  ## Vicar of Reculver, in Kent, who died at Jamestown in 1608.
 	place.ship_stays = NEWPORT_SAILED

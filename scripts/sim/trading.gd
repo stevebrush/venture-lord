@@ -12,6 +12,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -192,6 +193,8 @@ static func new_day(sim: Colony) -> void:
 	var near := sim.neighbors
 	if not near.bargains_hard:
 		return
+	if sim.day() == B.FAR_SMOKE_FROM and Exploring.knows_far_towns(sim):
+		sim.tell({"kind": "far_smoke"})
 	if comes_first(sim) and near.visit == Neighbors.Visit.AWAY and sim.day() >= B.FIRST_COMES:
 		invite(sim)
 		# They saw the ships come up the river, and were on their way before anyone landed.

@@ -53,7 +53,7 @@ static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 	match goal:
 		Expedition.Goal.TOWN:
 			return sim.neighbors.is_met
-		Expedition.Goal.MOUTH, Expedition.Goal.UP_RIVER:
+		Expedition.Goal.UP_RIVER:
 			return not sim.others.has(goal) or sim.others[goal].is_met or not knows_far_towns(sim)
 		Expedition.Goal.RIVER:
 			return sim.map.course.is_empty() or trips_done(sim, goal) > 0
@@ -73,15 +73,10 @@ static func down_goal(sim: Colony) -> Expedition.Goal:
 	return Expedition.Goal.RIGHT if river_goal(sim) == Expedition.Goal.LEFT else Expedition.Goal.LEFT
 
 
-## The way to explore that leads to people past the edge of the map.
-static func way_past(sim: Colony, far: Expedition.Goal) -> Expedition.Goal:
-	return Expedition.Goal.RIVER if far == Expedition.Goal.UP_RIVER else down_goal(sim)
-
-
-## Whether anyone has seen the smoke of the towns past the edge of the map. The first year has
-## enough in it without them, so it is a ship from England that brings word of them.
+## Whether anyone has seen the smoke of the towns past the edge of the map. That is only in the
+## second autumn, so that the closest neighbors have the first year to themselves.
 static func knows_far_towns(sim: Colony) -> bool:
-	return not sim.others.is_empty() and not sim.ship.landings.is_empty()
+	return not sim.others.is_empty() and sim.day() >= B.FAR_SMOKE_FROM
 
 
 ## Where the way to each of those towns leaves the map, once anyone has seen their smoke.
@@ -110,7 +105,7 @@ static func knows_river(sim: Colony) -> bool:
 ## The whole way out for the next party to go there. Empty if there is nowhere to go.
 static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 	if Expedition.is_far(goal):
-		return Boats.way_to(sim, way_past(sim, goal))
+		return Boats.way_to(sim, Expedition.Goal.RIVER)
 	if not Boats.goes(sim, goal):
 		return sim.map.find_path(Tasks.gathering_cell(sim), sim.map.town)
 	var way := Boats.way_to(sim, goal)

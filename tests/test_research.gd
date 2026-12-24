@@ -123,9 +123,10 @@ func test_research_the_advisers_bring_it_up() -> void:
 	var sim := _new_colony()
 	sim.apply_command({"type": "dev_needs", "on": true})
 	sim.catch_gone_bad = B.WARN_ROT
-	_run(sim, 1)
-	var said: Dictionary = sim.warnings.back()
-	check_eq([said["kind"], said["building"]], [Warnings.Kind.CATCH, Defs.SMOKEHOUSE], "what they said")
+	sim.tick_count = B.ADVISERS_FROM * B.TICKS_PER_DAY
+	_run(sim, 4)  # They say one thing a day.
+	var said := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.CATCH)
+	check_eq(said.map(func(given: Dictionary) -> String: return given["building"]), [Defs.SMOKEHOUSE], "what they said")
 	check(Research.can_study(sim, Defs.SMOKEHOUSE) and not Research.can_study(sim, Defs.WELL), "what he can be asked for")
 
 
@@ -149,6 +150,7 @@ func test_research_what_london_orders() -> void:
 	for i in B.WARN_DEATHS:
 		sim.deaths_lately.append(sim.day())
 	sim.thefts = 1
+	sim.tick_count = maxi(sim.tick_count, B.ADVISERS_FROM * B.TICKS_PER_DAY)
 	for i in 4:
 		Warnings.new_day(sim)
 	var said := sim.warnings.map(func(given: Dictionary) -> int: return given["kind"])

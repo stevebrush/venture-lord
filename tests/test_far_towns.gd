@@ -1,16 +1,18 @@
 extends "res://tests/test_case.gd"
-## The Kecoughtan and the Chickahominy, who live past the edge of the map at Jamestown: finding
+## The Chickahominy, who live past the edge of the map at Jamestown: finding
 ## them in the shallop, and going back to them for corn.
 
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Peoples := preload("res://scripts/sim/peoples.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -20,10 +22,9 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
-const MOUTH := Expedition.Goal.MOUTH
 const UP_RIVER := Expedition.Goal.UP_RIVER
 const DOWN := Expedition.Goal.LEFT  ## Along the shore, at Jamestown.
-const AUTUMN := 150  ## 28 September.
+const AUTUMN := B.FAR_SMOKE_FROM + 27  ## 28 September 1608.
 
 
 func _jamestown() -> Colony:
@@ -55,10 +56,10 @@ func _reload(sim: Colony) -> Colony:
 	return loaded
 
 
-## As it is once the first ship has come, and told of their smoke.
+## As it is once their smoke has been seen.
 func _second_year() -> Colony:
 	var sim := _jamestown()
-	sim.ship.landings.append({"day": sim.day()})
+	sim.tick_count = B.FAR_SMOKE_FROM * B.TICKS_PER_DAY
 	return sim
 
 
@@ -79,45 +80,47 @@ func _bargaining(sim: Colony, goal: Expedition.Goal) -> Expedition:
 
 func test_who_lives_past_the_edge() -> void:
 	var sim := _jamestown()
-	check_eq([sim.others[MOUTH].who, sim.others[UP_RIVER].who], [Peoples.KECOUGHTAN, Peoples.CHICKAHOMINY], "who")
-	for goal: Expedition.Goal in [MOUTH, UP_RIVER]:
-		check(Exploring.offer(sim, goal).is_empty(), "there is a trip to people nobody has seen")
-		check(sim.apply_command({"type": "explore", "goal": goal}) != "", "a party goes to people nobody has seen")
+	check_eq([sim.others.size(), sim.others[UP_RIVER].who], [1, Peoples.CHICKAHOMINY], "who")
+	check(Exploring.offer(sim, UP_RIVER).is_empty(), "there is a trip to people nobody has seen")
+	check(sim.apply_command({"type": "explore", "goal": UP_RIVER}) != "", "a party goes to people nobody has seen")
 	check(Exploring.far_smoke(sim).is_empty(), "their smoke shows in the first year")
 	var elsewhere := Colony.new()
 	elsewhere.setup(1)
 	check(elsewhere.others.is_empty(), "they live in Survival too")
-	check(Exploring.offer(elsewhere, MOUTH).is_empty(), "a trip to nobody")
-	check(Exploring.has_explored(elsewhere, MOUTH), "there seems to be more to find")
+	check(Exploring.offer(elsewhere, UP_RIVER).is_empty(), "a trip to nobody")
+	check(Exploring.has_explored(elsewhere, UP_RIVER), "there seems to be more to find")
 
 
-## In the first year the ways that lead there find nobody. Then there is a trip to each.
+## In the first year the way that leads there finds nobody. In the second autumn there is smoke.
 func test_finding_them() -> void:
 	var sim := _jamestown()
 	for goal: Expedition.Goal in [DOWN, DOWN, Expedition.Goal.RIVER]:
 		_go(sim, goal)
 	check(sim.meetings.is_empty(), "somebody was met in the first year")
-	check(Exploring.offer(sim, MOUTH).is_empty(), "there is a trip to them before a ship has come")
+	sim.tick_count = (B.FAR_SMOKE_FROM - 1) * B.TICKS_PER_DAY
+	check(Exploring.offer(sim, UP_RIVER).is_empty(), "there is a trip to them before there is smoke")
+	for i in B.TICKS_PER_DAY:
+		sim.tick()
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "far_smoke"), "nobody says that there is smoke")
+	check_eq(Calendar.text(sim.day()), "1 September 1608", "when it is seen")
 	sim = _second_year()
-	check_eq(Exploring.far_smoke(sim).size(), 2, "columns of smoke")
-	check_eq([Widgets.goal_title(sim, MOUTH), Widgets.goal_title(sim, UP_RIVER)], ["Smoke at the mouth of the James", "Smoke up the Chickahominy"], "what the trips are called")
-	var far := Exploring.offer(sim, MOUTH)
-	_go(sim, MOUTH)
-	check(sim.others[MOUTH].is_met and not sim.others[UP_RIVER].is_met, "who was met down the river")
-	check(sim.reports.back()["days"] <= far["days"] and sim.reports.back()["days"] >= far["days"] - 2, "%d days, not %d" % [sim.reports.back()["days"], far["days"]])
-	check(ReportWindow.what_happened(sim, sim.reports.back()).contains("met the Kecoughtan"), "the report doesn't say so")
+	check_eq(Exploring.far_smoke(sim).size(), 1, "columns of smoke")
+	check_eq(Widgets.goal_title(sim, UP_RIVER), "Smoke up the Chickahominy", "what the trip is called")
+	var far := Exploring.offer(sim, UP_RIVER)
 	_go(sim, UP_RIVER)
 	check(sim.others[UP_RIVER].is_met, "nobody was met up the Chickahominy")
-	check_eq(sim.meetings.map(func(each: Dictionary) -> String: return each["who"]), [Peoples.KECOUGHTAN, Peoples.CHICKAHOMINY], "meetings")
+	check(sim.reports.back()["days"] <= far["days"] and sim.reports.back()["days"] >= far["days"] - 2, "%d days, not %d" % [sim.reports.back()["days"], far["days"]])
+	check(ReportWindow.what_happened(sim, sim.reports.back()).contains("met the Chickahominy"), "the report doesn't say so")
+	check_eq(sim.meetings.map(func(each: Dictionary) -> String: return each["who"]), [Peoples.CHICKAHOMINY], "meetings")
 	check_eq(Widgets.goal_title(sim, UP_RIVER), "To trade with the Chickahominy", "what the trip is called then")
-	check(not Exploring.offer(sim, MOUTH).is_empty() and not Exploring.offer(sim, UP_RIVER).is_empty(), "nobody can go back to trade")
+	check(not Exploring.offer(sim, UP_RIVER).is_empty(), "nobody can go back to trade")
 
 
 ## They go past the edge of the map for a day, and can be saved while they are there.
 func test_out_of_sight() -> void:
 	var sim := _in_autumn()
-	sim.apply_command({"type": "explore", "goal": MOUTH})
-	var party := Exploring.party_to(sim, MOUTH)
+	sim.apply_command({"type": "explore", "goal": UP_RIVER})
+	var party := Exploring.party_to(sim, UP_RIVER)
 	while not party.is_beyond():
 		sim.tick()
 	check(not party.is_bargaining, "they bargain at the edge of the map")
@@ -127,10 +130,10 @@ func test_out_of_sight() -> void:
 		while Trading.party_in_town(each) == null:
 			each.tick()
 		check_eq(each.apply_command({"type": "end_visit"}), "", "leaving")
-		check(Exploring.party_to(each, MOUTH).is_beyond(), "they are back in sight at once")
+		check(Exploring.party_to(each, UP_RIVER).is_beyond(), "they are back in sight at once")
 		for i in B.BEYOND_TICKS:
 			each.tick()
-		check(not Exploring.party_to(each, MOUTH).is_beyond(), "they never come back")
+		check(not Exploring.party_to(each, UP_RIVER).is_beyond(), "they never come back")
 	check_eq(loaded.to_json(), sim.to_json(), "the same game, played on")
 
 
@@ -138,8 +141,7 @@ func test_buying_corn() -> void:
 	var sim := _in_autumn()
 	var trip := Exploring.offer(sim, UP_RIVER)
 	check_eq([trip["people"], trip["food"]], [B.TRADERS_GO, 0], "people it takes, and food, as they are fed there")
-	check(trip["days"] > Exploring.offer(sim, MOUTH)["days"], "the Chickahominy are the farther")
-	check(Exploring.offer(sim, MOUTH)["days"] > Exploring.offer(sim, Expedition.Goal.TOWN)["days"], "the Paspahegh are the closest")
+	check(trip["days"] > Exploring.offer(sim, Expedition.Goal.TOWN)["days"], "the Paspahegh are the closest")
 	var party := _bargaining(sim, UP_RIVER)
 	check(party.offered.y >= 12, "the Chickahominy have only %d barrels" % party.offered.y)
 	var copper := sim.copper
@@ -147,7 +149,7 @@ func test_buying_corn() -> void:
 	check(Trading.trade_problem(sim, party, 0, 1, 0, true) != "", "gifts can be given there")
 	check_eq(sim.apply_command({"type": "trade", "seeds": 0, "barrels": 10, "axes": 0, "gift": false}), "", "buying")
 	check_eq(sim.copper, copper - asks, "copper left")
-	check_eq([sim.others[UP_RIVER].copper_had, sim.neighbors.copper_had, sim.others[MOUTH].copper_had], [asks * 100, 0, 0], "who has the copper")
+	check_eq([sim.others[UP_RIVER].copper_had, sim.neighbors.copper_had], [asks * 100, 0], "who has the copper")
 	check(sim.others[UP_RIVER].regard > B.REGARD and sim.neighbors.regard == B.REGARD, "who likes the colony better")
 	var had := sim.total_food()
 	Exploring.hurry_home(sim, party)
@@ -155,18 +157,14 @@ func test_buying_corn() -> void:
 	check(ReportWindow.what_happened(sim, sim.reports.back()).contains("10 barrels of food"), "the report")
 
 
-## The Kecoughtan can see how hungry the men are, and the Chickahominy don't care.
+## The Paspahegh can see how hungry the men are, and the Chickahominy don't care.
 func test_who_asks_more_of_the_hungry() -> void:
 	var sim := _in_autumn()
 	sim.buildings[0].add(B.Good.FOOD, -sim.buildings[0].amount(B.Good.FOOD))
-	check(Exploring.explore_problem(sim, MOUTH, Exploring.offer(sim, MOUTH)) == "", "those with nothing to eat can't go for corn")
-	for goal: int in sim.others:
-		Trading.size_up(sim, sim.others[goal])
-	check_eq([sim.others[MOUTH].presses, sim.others[UP_RIVER].presses], [B.PRESSES_OUT, 100], "what they ask, in percent")
-	var most := {}
-	for goal: int in sim.others:
-		most[goal] = sim.others[goal].food_to_spare(sim.day(), sim.rng) * int(sim.others[goal].people()["spares"]) / 100
-	check(most[UP_RIVER] > most[MOUTH], "what they have: %s" % most)
+	check(Exploring.explore_problem(sim, UP_RIVER, Exploring.offer(sim, UP_RIVER)) == "", "those with nothing to eat can't go for corn")
+	for them: Neighbors in [sim.neighbors, sim.others[UP_RIVER]]:
+		Trading.size_up(sim, them)
+	check_eq([sim.neighbors.presses, sim.others[UP_RIVER].presses], [B.PRESSES_OUT, 100], "what they ask, in percent")
 
 
 func test_copper_falls_everywhere() -> void:
@@ -175,18 +173,20 @@ func test_copper_falls_everywhere() -> void:
 	sim.ship.at = sim.ship.At.HERE
 	sim.ship.landings.append({"day": sim.day()})
 	Trading.new_day(sim)
-	check_eq(sim.others[MOUTH].copper_worth, 70 - B.COPPER_FALLS, "what it is worth at the river's mouth")
+	check_eq(sim.others[UP_RIVER].copper_worth, 70 - B.COPPER_FALLS, "what it is worth up the river")
 
 
 func test_an_adviser_remembers_them() -> void:
 	var sim := _in_autumn()
-	var says := func() -> bool: return Advice.for_colony(sim).any(func(each: Array) -> bool: return each[1].contains("feasted us"))
+	var says := func() -> bool: return Advice.for_colony(sim).any(func(each: Array) -> bool: return each[1].contains("somebody's hearths"))
 	sim.reports.append({"goal": Expedition.Goal.TOWN, "end": true, "day": sim.day(), "traded": true})
 	check(not says.call(), "he speaks of those who have been found")
-	sim.others[MOUTH].is_met = false
-	check(not says.call(), "he speaks of them in the first year")
-	sim.ship.landings.append({"day": sim.day()})
+	sim.others[UP_RIVER].is_met = false
 	check(says.call(), "nobody says who else might have corn")
+	sim.neighbors.regard = 0
+	check(says.call(), "nobody says so when the Paspahegh won't deal with the colony")
+	sim.tick_count = 150 * B.TICKS_PER_DAY
+	check(not says.call(), "he speaks of them in the first year")
 
 
 ## Everything there is to eat, wherever it is.
@@ -211,7 +211,7 @@ func test_the_windows() -> void:
 	var explore := ExploreWindow.new()
 	for window: Control in [welcome, trade, explore]:
 		root.add_child(window)
-	for goal: Expedition.Goal in [MOUTH, UP_RIVER]:
+	for goal: Expedition.Goal in [UP_RIVER]:
 		var people := sim.others[goal].people()
 		welcome.open(sim, {"who": sim.others[goal].who, "went": 18, "day": 0})
 		check(welcome._title.text.contains(people["name"]) and welcome._welcome.text == people["welcome"], "meeting the %s" % people["name"])

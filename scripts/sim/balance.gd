@@ -738,6 +738,9 @@ const DAYS_BETWEEN_VISITS := Vector2i(50, 65)
 const VISITORS := 3  ## How many come, any other time.
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
 
+## The day that the smoke of those past the edge of the map is first seen: 1 September 1608.
+## Until then the closest neighbors are the only ones.
+const FAR_SMOKE_FROM := 489
 ## Where they bargain hard, as at Jamestown (Place.bargains_hard), they come to see who has
 ## landed. On this day they are so much of the way there, in percent. Wowinchopunck of the
 ## Paspahegh came four days after the English went ashore.

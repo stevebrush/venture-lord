@@ -18,8 +18,8 @@ extends SceneTree
 ## fire, and put the fires by it, as a careful player would.
 ## Add --shipfood=0 to have the ships from England bring that percentage of their usual food,
 ## --barrels=130 to begin with that many, or --trade=no to buy nothing. At Jamestown a party goes to buy
-## corn by boat every 25 days in the autumn, or not with --boat=no. Add --far=yes to look for the
-## Kecoughtan and the Chickahominy too, in the summer, and go round all three for corn.
+## corn by boat every 25 days in the autumn, or not with --boat=no. Add --far=yes to go to
+## the Chickahominy too, by turns, once their smoke is seen in the second autumn.
 ## Add --react=yes to build more fishing stages and hunter's camps when food runs short, as a
 ## player would, while there are idle people for them.
 ## Add --plans=all to have the engineer know how to build everything from the start, or
@@ -391,11 +391,6 @@ func _explore(sim: Colony) -> void:
 		if goal == Expedition.Goal.TOWN and sim.neighbors.bargains_hard:
 			continue
 		sim.apply_command({"type": "explore", "goal": goal})
-	if _options.get("far", "") == "yes" and sim.day() > 60 and sim.day() < 200:
-		for far: int in sim.others:
-			var way := Exploring.way_past(sim, far as Expedition.Goal)
-			if not sim.others[far].is_met and sim.idle_count() >= B.MANY_GO:
-				sim.apply_command({"type": "explore", "goal": way})
 	_fetch_corn(sim)
 
 
@@ -426,7 +421,7 @@ func _go_round(sim: Colony) -> void:
 				best = goal
 	if best < 0:
 		return
-	_free_some(sim, B.TRADERS_GO)
+	_free_some(sim, Exploring.offer(sim, best as Expedition.Goal)["people"])
 	if sim.apply_command({"type": "explore", "goal": best}) == "":
 		_gone_to[best] = sim.day()
 

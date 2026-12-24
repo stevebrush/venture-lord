@@ -109,8 +109,6 @@ static func goal_title(sim: Colony, where: Expedition.Goal, stage := 0) -> Strin
 	if Expedition.is_far(where):
 		if sim.others[where].is_met:
 			return "To trade with the %s" % sim.others[where].people()["name"]
-		if where == Expedition.Goal.MOUTH:
-			return "Smoke at the mouth of the %s" % map.water
 		return "Smoke up the %s" % (map.river_name if Exploring.knows_river(sim) else "smaller river")
 	if where == Expedition.Goal.RIVER:
 		return "Up the %s" % (map.river_name if map.river_name != "" else "river")

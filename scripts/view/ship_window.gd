@@ -96,8 +96,6 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		_say("It also brought %s. You can now ask the engineer to work out %s." % [Widgets.listed(things), Widgets.listed(kinds)])
 	if opened.has(Defs.FIELD):
 		_say("You can build outposts now too, and plant corn in the spring, if the %s will sell you seed." % sim.neighbors.people()["name"])
-	if number == 0 and not sim.others.is_empty():
-		_say("On the way in, her sailors saw the smoke of two towns far off. One is at the mouth of the river, and one is up the smaller river. A party could go to them in the shallop.")
 	_column.add_child(Widgets.section("Orders that still stand" if is_silent else "New orders from the Council"))
 	for order in Orders.current(sim):
 		_column.add_child(Widgets.order_row(sim, order, Orders.is_met(sim, order) and not Orders.waits_for_ship(order), "", WIDTH))

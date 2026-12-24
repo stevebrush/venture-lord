@@ -119,8 +119,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SAILOR, "That ship will lie here till she's full, with forty sailors eating from our stores. London wants gold in her. She'd go sooner with lumber."])
 	if _can_fetch_corn(sim):
 		said.append([Widgets.SOLDIER, "The %s have their harvest in, by the look of their fields. I'd not wait for them to come to us. Send men up to their town in the shallop, with copper." % sim.neighbors.people()["name"]])
-	elif _knows_nobody_else(sim):
-		said.append([Widgets.SAILOR, "That smoke at the river's mouth is a town. They feasted us there when we first came in from the sea. They'll have corn by now too. I'd take the shallop down and ask."])
+	elif _knows_who_else(sim):
+		said.append([Widgets.SAILOR, "All that smoke far up the smaller river is somebody's hearths. They'll have their corn in too. I'd take the shallop up, with copper, and ask."])
 	if _sailors_will_trade(sim):
 		said.append([Widgets.SAILOR, "When a ship comes in, every sailor aboard trades on the sly. I've done it myself. If you've copper to spend, spend it before they do."])
 	if sim.thefts > sim.thieves_caught and not _has(sim, Defs.WATCH_HOUSE):
@@ -372,11 +372,12 @@ static func _can_fetch_corn(sim: Colony) -> bool:
 	)
 
 
-## Whether the same goes for those past the edge of the map, whom nobody has been to look for.
-static func _knows_nobody_else(sim: Colony) -> bool:
-	if not _can_buy_corn(sim) or not Calendar.is_in_season(sim.day(), CORN_IS_IN, SAILORS_TOLD) or not Boats.is_free(sim):
+## Whether it is time to look for those past the edge of the map, whom nobody has been to, whether
+## or not the closest neighbors still deal with the colony.
+static func _knows_who_else(sim: Colony) -> bool:
+	if not Exploring.knows_far_towns(sim) or sim.others[Expedition.Goal.UP_RIVER].is_met:
 		return false
-	return Exploring.knows_far_towns(sim) and not sim.others[Expedition.Goal.MOUTH].is_met
+	return sim.copper >= SPARE_COPPER and Calendar.is_in_season(sim.day(), CORN_IS_IN, SAILORS_TOLD) and Boats.is_free(sim)
 
 
 static func _can_buy_corn(sim: Colony) -> bool:
