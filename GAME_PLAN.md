@@ -334,6 +334,41 @@ Steve asked for this, to decide which buildings ships unlock. The game's ships c
 - *London didn't ask for a well,* in anything found. That order is ours.
 - *What is built:* the first ship's part (see the two rules, above). *Next:* the third asks for tar and glass and brings those who can make them (tar kiln, glasshouse). In 1609 London asks for forts (guardhouse, palisade), once the neighbors can attack.
 
+## Jamestown, ship by ship (proposed, not agreed)
+
+Steve asked how to bring in new buildings, gifts, features and natural events with the later ships and years. The proposal is that each stretch between ships is a chapter with **one question** the player has to answer. Each brings at most two buildings, one lesson from the neighbors, one new thing to do and one event, and all of them bear on that question. Nothing comes only because time has passed.
+
+**The ships come when the real ones did,** within some weeks, instead of every four months. This makes the gaps part of the story: ten months without a ship before the summer of 1609, then none in the last winter.
+
+| Chapter | The question | Buildings | From the neighbors | New to do | Event |
+|---|---|---|---|---|---|
+| 1. The first summer, May to December 1607 (built) | Can you keep them alive? | Well, smokehouse, chapel | Good land and hollows; corn unasked | Exploring, trading | The salt river |
+| 2. First supply, January 1608 | Gold for London, or food? | Watch house, cooperage | Blue beads win a great deal, while they are few | Send people to dig for gold. The ship stays until she is loaded, and her sailors eat from your stores | Fire in a hard frost |
+| 3. The *Phoenix*, April 1608 | Can you feed yourselves? | Blacksmith, sawpit | Girdling, beans and weirs, in time for planting | Hatchets made to trade, once copper is cheap. Hogs and hens | Drought |
+| 4. Second supply, October 1608 | Goods for London, or wood for winter? | Tar kiln, glasshouse; houses, with the first wives | Powhatan asks for swords | Crown Powhatan as London orders, or refuse | A hard winter |
+| 5. The hungry spring, 1609, with no ship | Hold together, or scatter? | Blockhouse at the neck | Oysters and wild roots | Send parties away to live off the land | Rats and rot in the corn |
+| 6. Third supply, August 1609 | How do you take in so many? | Palisade, guardhouse | They stop coming, unless you kept their friendship | Found a second settlement | The hurricane that scattered the fleet |
+| 7. The last winter, to May 1610, with no ship | Can you last behind the walls? | None | None, or corn in secret from old friends | Hold the fort, or break out for food | The siege |
+
+*What makes the chapters hang together:*
+
+- *Feeling safe is what hurts next.* The well saves people who then need food. The ship brings food, and mouths. Tar for London burns the winter's wood. A big store of corn feeds the rats. The third supply is the most help and the most trouble.
+- *The last winter is the exam.* What was done in the six chapters before decides how bad it is: the regard of the neighbors, corn in store, hogs, the palisade, and whether there is a settlement elsewhere. A governor who has done well should be able to avoid the siege, or come through it.
+- *Lessons should come in season,* girdling and beans before planting and smoking before the sturgeon, and not at random as now.
+- *Swords* buy corn in chapter 4 and are turned on the colony in chapter 7.
+
+*Known* (Smith's *Generall Historie*, on [Project Gutenberg](https://www.gutenberg.org/files/56347/56347-h/56347-h.htm), unless said):
+
+- *First supply.* The town burned by accident soon after they were lodged, thatched with reeds, in "that extreame frost", with arms, bedding and provisions. The ship stayed 14 weeks and ate their food, while there was "no talke, no hope, no worke, but dig gold". The gold was worthless.
+- *Second supply.* It brought Poles and "Dutch-men" for pitch, tar, glass, mills and soap ashes, about seventy more without victuals, and orders to crown Powhatan. Smith thought that this only made him think more of himself, and trade less.
+- *Early 1609.* In three months: tar, pitch and soap ashes, a trial of glass, the fort's first well "of excellent sweet water, which till then was wanting", some twenty houses, a blockhouse in the neck of the island, and thirty or forty acres planted. Three sows had become more than sixty pigs, kept on Hog Island, and there were near 500 chickens. "He that will not worke shall not eate" is of that winter.
+- *Then the rats.* The casked corn was half rotten, and the rest eaten by thousands of them. Sixty or eighty people were sent down the river to live on oysters, and twenty to fish at Point Comfort. For 16 days the country people brought a hundred squirrels, turkeys and deer a day.
+- *Third supply.* Nine ships, with their leaders wrecked on Bermuda, landed 200 to 300 people and little food in August 1609. Powhatan's siege began that November. About 60 were alive in May 1610 ([Historic Jamestowne](https://historicjamestowne.org/history/history-of-jamestown/the-starving-time/)).
+
+*Still to look up:* what the *Phoenix* carried, whether smiths at the fort made hatchets to trade, and the new settlements of 1609 at the falls and Nansemond. *Only the game's:* the sawpit's place in it, that friends might bring corn in secret, and that a good governor can avoid the siege.
+
+*In the order to build:* (1) the real ship calendar, with what each ship brings and asks for as a table of its own for Jamestown; (2) chapter 2, the fire, the gold and the ship that stays; (3) chapter 3, hatchets and hogs; (4) chapter 4, with Powhatan; (5) chapter 5; (6) chapters 6 and 7 together, as attacks on the colony are the largest piece. Each can be played as it lands. Survival keeps its ships every four months, and gets the buildings but not the story.
+
 ## Set aside, to try if playing calls for it
 
 The worry is that players forget what is only in a menu, such as the rules and exploring. Ideas talked over and not chosen for now: setting each rule at the building it belongs to, a governor's tent that is improved instead of built twice, exploring camps that parties set out from, so that where one stands matters, and a trading post after all. Signs on the map and advisers who speak up help whatever is chosen.
