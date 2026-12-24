@@ -3,6 +3,7 @@ extends RefCounted
 ## there or letting them go. Nobody is taken off one job for another.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -276,9 +277,9 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	for settler in sim.settlers:
 		var wanted := workers.has(settler.id)
 		if settler.site == id and not wanted:
-			send_home(settler)
+			send_home(sim, settler)
 		elif settler.site != id and wanted:
-			send_home(settler)
+			send_home(sim, settler)
 			settler.site = id
 	sim.revision += 1
 	return ""
@@ -323,7 +324,7 @@ static func free_people(sim: Colony, people: Array[int]) -> String:
 	for settler in sim.settlers:
 		if settler.site > 0 and people.has(settler.id):
 			left[settler.site] = true
-			send_home(settler)
+			send_home(sim, settler)
 			freed += 1
 	for id in left:
 		sim.building_by_id(id).closed = sim.workers_at(id).is_empty()
@@ -331,11 +332,12 @@ static func free_people(sim: Colony, people: Array[int]) -> String:
 	return "" if freed > 0 else "They're idle already, or off exploring."
 
 
-## Takes someone off their site. If they are carrying something or fetching it,
-## they finish that first.
-static func send_home(settler: Settler) -> void:
+## Takes someone off their site. If they are carrying something or fetching it, they
+## finish that first, and a thief eats what he has stolen. The dead are put down.
+static func send_home(sim: Colony, settler: Settler) -> void:
 	settler.site = 0
-	if settler.task != Settler.Task.HAUL:
+	Burial.put_down(sim, settler)
+	if settler.task != Settler.Task.HAUL and settler.carrying == B.Good.NONE:
 		settler.clear_task()
 
 
@@ -343,4 +345,4 @@ static func send_home(settler: Settler) -> void:
 static func release(sim: Colony, building: Building) -> void:
 	for settler in sim.settlers:
 		if settler.site == building.id:
-			send_home(settler)
+			send_home(sim, settler)

@@ -201,7 +201,7 @@ static func find_farm_work(sim: Colony, settler: Settler, claims: Claims, field:
 				return Tasks.start_at(sim, settler, Settler.Task.FARM, field.id)
 		_:
 			if Crews.stage(sim, field) == Colony.Stage.DONE:
-				Crews.send_home(settler)
+				Crews.send_home(sim, settler)
 	return false
 
 

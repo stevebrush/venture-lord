@@ -225,7 +225,7 @@ static func explore(sim: Colony, goal: Expedition.Goal) -> String:
 	Tools.hand_over(sim, B.Good.MUSKET, party.muskets)
 	sim.parties.append(party)
 	for settler in _people(sim, party):
-		Crews.send_home(settler)
+		Crews.send_home(sim, settler)
 		settler.site = party.site()
 	sim.revision += 1
 	return ""

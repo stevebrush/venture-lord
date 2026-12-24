@@ -102,8 +102,20 @@ func test_burial_put_down_when_told_to_stop() -> void:
 		if digger.carrying == B.Good.BODY:
 			break
 	check_eq(digger.carrying, B.Good.BODY, "they never picked it up")
-	_free(sim, [digger.id])
-	_run(sim, 1.1)
+	for tick in 30:
+		sim.tick()
+	# Given other work, they put it down there and then, and go for the axe it takes.
+	var camp := _place(sim, sim.map.landing - Vector2i(16, 4), Defs.LUMBER_CAMP)
+	sim.apply_command({"type": "dev_finish", "id": camp.id})
+	var workers: Array[int] = [digger.id]
+	_free(sim, workers)
+	check_eq(sim.apply_command({"type": "send_workers", "id": camp.id, "workers": workers}), "", "sending them to fell trees")
+	check_eq(digger.carrying, B.Good.NONE, "what they carry once told to fell trees")
+	for tick in 3 * B.TICKS_PER_DAY:
+		sim.tick()
+		if digger.tool == B.Good.AXE:
+			break
+	check_eq(digger.tool, B.Good.AXE, "what they have within three days")
 	check(digger.carrying == B.Good.NONE and sim.bodies[0].carrier == -1, "the body is still on their shoulder")
 	check(WorldMap.distance(sim.bodies[0].cell, sim.map.landing - Vector2i(20, 0)) > 0.5, "it went back where it was")
 

@@ -113,7 +113,7 @@ static func _begin(sim: Colony, building: Building) -> void:
 		).slice(0, enough)
 		for settler in sim.settlers:
 			if settler.site == building.id and not crew.has(settler.id):
-				Crews.send_home(settler)
+				Crews.send_home(sim, settler)
 			elif crew.has(settler.id):
 				settler.site = building.id
 	sim.revision += 1

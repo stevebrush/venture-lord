@@ -152,6 +152,7 @@ static func update_morale(sim: Colony, settler: Settler) -> void:
 	if settler.morale < B.REFUSES_AT:
 		settler.refuses = true
 		if settler.has_work():
+			Burial.put_down(sim, settler)
 			settler.clear_task()
 	elif settler.morale >= B.WORKS_AGAIN_AT:
 		settler.refuses = false

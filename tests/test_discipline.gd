@@ -76,6 +76,29 @@ func test_discipline_a_theft() -> void:
 	check(not sim.wrecks.has(first), "the barrel was never cleared away")
 
 
+## Whoever is given work while they are making off with a barrel eats it first.
+func test_discipline_work_for_a_thief() -> void:
+	var sim := _colony()
+	sim.needs_off = false
+	var camp := _place(sim, sim.map.landing - Vector2i(12, 0), Defs.LUMBER_CAMP)
+	sim.apply_command({"type": "dev_finish", "id": camp.id})
+	var thief := _desperate(sim)
+	thief.clear_task()
+	thief.task = Settler.Task.STEAL
+	thief.to_id = sim.buildings[0].id
+	Discipline.steal(sim, thief)
+	check_eq(thief.carrying, B.Good.FOOD, "what the thief has")
+	var workers: Array[int] = [thief.id]
+	check_eq(sim.apply_command({"type": "send_workers", "id": camp.id, "workers": workers}), "", "sending the thief to work")
+	for tick in B.TICKS_PER_DAY:
+		sim.tick()
+		if thief.tool == B.Good.AXE:
+			break
+	check_eq(thief.tool, B.Good.AXE, "what the thief has a day later")
+	check_eq(thief.carrying, B.Good.NONE, "what the thief carries a day later")
+	check_eq(sim.wrecks.size(), 1, "broken barrels")
+
+
 func test_discipline_the_watch() -> void:
 	var sim := _colony()
 	var house := _watch(sim, sim.map.landing - Vector2i(6, 0))

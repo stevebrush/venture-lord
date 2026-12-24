@@ -225,7 +225,7 @@ static func find_moving_work(sim: Colony, settler: Settler, claims: Claims, from
 	if store == null and from.emptying:
 		store = sim.buildings[0]
 	if count <= 0 or store == null:
-		Crews.send_home(settler)
+		Crews.send_home(sim, settler)
 		return false
 	count = mini(count, store.room() - goods_coming(store, claims))
 	return start_haul(sim, settler, good, count, from.cell, from.id, store.id)
