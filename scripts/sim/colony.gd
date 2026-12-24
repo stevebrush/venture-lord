@@ -483,8 +483,8 @@ func is_lost() -> bool:
 ##   {"type": "fight_fire", "saved": Array[int]}  which buildings to keep a fire from
 ##   {"type": "eat_seed"}  once there is nothing else
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
-##       with visitors, or for a party in the neighbors' town: seed corn and food for
-##       copper, axes for more food, and a gift of copper
+##       with visitors, or for a party in the neighbors' town: seed corn, and corn
+##       to eat, for copper, axes for more corn, and a gift of copper
 ##   {"type": "choose_gift", "gift": Gifts.Gift}  one of those the visitors brought
 ##   {"type": "end_visit"}  sends them home without trading
 ## Those for testing begin with "dev_" and are in dev.gd.

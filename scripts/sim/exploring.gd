@@ -504,7 +504,7 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		settler.clear_task()
 		settler.site = 0
 	if not people.is_empty():
-		Trading.bring_in(sim, B.Good.FOOD, party.bought + party.given)
+		Trading.bring_in(sim, B.Good.CORN, party.bought + party.given)
 		Trading.bring_in(sim, B.Good.SEED, party.seed)
 		Hauling.take_in(sim, B.Good.MUSKET, party.muskets, sim.map.landing)
 	if not party.is_out():  # They died before they could leave.

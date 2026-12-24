@@ -80,7 +80,7 @@ static func trade_problem(sim: Colony, party: Expedition, seeds: int, barrels: i
 	# The last axe may buy less than it is worth, but it has to buy something.
 	var without_last: int = quote(sim, party, 0, barrels, maxi(0, for_axes - 1))["food"]
 	if barrels > there.y or (for_axes > 0 and barrels + without_last >= there.y):
-		return "They don't have that much food."
+		return "They don't have that much corn."
 	var buying: int = seeds + barrels + bargain["food"]
 	if party != null and buying > 0 and buying > party.room(sim.workers_at(party.site()).size()):
 		return "They can't carry any more."
@@ -118,7 +118,7 @@ static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bo
 		return end_visit(sim)
 	near.pleased = true
 	bring_in(sim, B.Good.SEED, seeds)
-	bring_in(sim, B.Good.FOOD, bought)
+	bring_in(sim, B.Good.CORN, bought)
 	if seeds + bought > 0:
 		sim.tell({"kind": "traded", "food": bought, "seed": seeds})
 	return end_visit(sim)
@@ -283,7 +283,7 @@ static func update_neighbors(sim: Colony) -> void:
 				sim.meetings.append({"who": sim.neighbors.who, "went": 0, "day": sim.day()})
 			size_up(sim, sim.neighbors)
 			sim.neighbors.arrive(sim.day())
-			bring_in(sim, B.Good.FOOD, sim.neighbors.given)
+			bring_in(sim, B.Good.CORN, sim.neighbors.given)
 			# They see how many have died, and that the colony is weak.
 			if Burial.lying_near(sim, meeting_place(sim).rect().get_center(), B.BODY_SEEN) > 0:
 				sim.neighbors.regard = maxi(0, sim.neighbors.regard - B.BODIES_SEEN)

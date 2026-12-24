@@ -65,7 +65,7 @@ func test_trade_copper_for_corn() -> void:
 	var cost: int = near.quote(sim.day(), 0, 3, 0, near.food)["copper"]
 	check(cost >= price * 3, "three barrels for %d, at %d each" % [cost, price])
 	sim.copper = 1000
-	check(_trade(sim, brought + 1).contains("that much food"), "bought more than they have")
+	check(_trade(sim, brought + 1).contains("that much corn"), "bought more than they have")
 	sim.copper = copper
 	check(_trade(sim, 0) != "", "an empty bargain was struck")
 	sim.copper = cost - 1
@@ -76,7 +76,7 @@ func test_trade_copper_for_corn() -> void:
 	# One bargain, and they set off home.
 	check_eq(_trade(sim, 3), "", "buying three barrels")
 	check_eq(sim.copper, copper - cost, "copper left")
-	check_eq(post.amount(B.Good.FOOD), 3, "corn at the post")
+	check_eq([post.amount(B.Good.CORN), post.amount(B.Good.FOOD)], [3, 0], "corn at the post, and provisions")
 	check_eq(near.visit, Neighbors.Visit.GOING, "the traders afterwards")
 	check_eq(sim.news.back(), {"kind": "traded", "food": 3, "seed": 0}, "the news")
 	check(_trade(sim, 1) != "", "traded twice in one visit")
@@ -100,7 +100,7 @@ func test_trade_axes_for_corn() -> void:
 	var barrels := near.axe_price(sim.day())
 	check(barrels >= 3 and barrels < 7, "an axe buys %d" % barrels)
 	check_eq(near.quote(sim.day(), 0, 0, 2, near.food)["food"], 7, "two axes buy no more than they have")
-	check(Trading.trade_problem(sim, null, 0, 0, 3, false).contains("that much food"), "a third axe for nothing")
+	check(Trading.trade_problem(sim, null, 0, 0, 3, false).contains("that much corn"), "a third axe for nothing")
 
 	# One that is in use can go too, and whoever is left without it goes home.
 	var camp := _place(sim, sim.map.landing - Vector2i(12, 4), Defs.LUMBER_CAMP)
@@ -109,7 +109,7 @@ func test_trade_axes_for_corn() -> void:
 	check(_trade(sim, 0, 6).contains("no more axes"), "traded away an axe they haven't got")
 	check_eq(_trade(sim, 1, 1), "", "trading an axe and some copper together")
 	check_eq([Tools.total(sim, B.Good.AXE), sim.workers_at(camp.id).size()], [4, 4], "axes left, and people at the camp")
-	check_eq(post.amount(B.Good.FOOD), barrels + 1, "corn for an axe and a little copper")
+	check_eq(post.amount(B.Good.CORN), barrels + 1, "corn for an axe and a little copper")
 
 
 func test_trade_where_they_come_to() -> void:
@@ -117,9 +117,9 @@ func test_trade_where_they_come_to() -> void:
 	Trading.meet(sim)
 	check_eq(Trading.meeting_place(sim), sim.buildings[0], "where they come with no storehouse")
 	_wait_for_traders(sim)
-	var food := sim.buildings[0].amount(B.Good.FOOD)
+	var corn := sim.buildings[0].amount(B.Good.CORN)
 	check_eq(_trade(sim, 2), "", "trading at the landing place")
-	check_eq(sim.buildings[0].amount(B.Good.FOOD), food + 2, "food at the landing place")
+	check_eq(sim.buildings[0].amount(B.Good.CORN), corn + 2, "corn at the landing place")
 
 	# The storehouse closest to their town, and what it has no room for goes to the beach.
 	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(7, 0))
@@ -127,9 +127,9 @@ func test_trade_where_they_come_to() -> void:
 	_wait_for_traders(sim, 90)
 	check(WorldMap.distance(Vector2i(sim.neighbors.pos.round()), store.cell) < 4.0, "they aren't at the storehouse")
 	store.add(B.Good.SEED, store.room() - 1)
-	food = sim.buildings[0].amount(B.Good.FOOD)
+	corn = sim.buildings[0].amount(B.Good.CORN)
 	check_eq(_trade(sim, 2), "", "trading with the storehouse full")
-	check_eq(sim.buildings[0].amount(B.Good.FOOD), food + 1, "what there was no room for")
+	check_eq(sim.buildings[0].amount(B.Good.CORN), corn + 1, "what there was no room for")
 	check(store.room() >= 0, "the storehouse is too full")
 
 
@@ -213,7 +213,7 @@ func test_trade_seed_corn() -> void:
 	check_eq(_buy_seed(sim, 3, 2), "", "buying seed and food together")
 	check_eq(copper - sim.copper, cost, "copper spent")
 	check_eq(sim.news.back(), {"kind": "traded", "food": 2, "seed": 3}, "the news")
-	check_eq([post.amount(B.Good.SEED), post.amount(B.Good.FOOD)], [3, 2], "in the storehouse")
+	check_eq([post.amount(B.Good.SEED), post.amount(B.Good.CORN)], [3, 2], "in the storehouse")
 
 	# It is cheap once it is too late to plant.
 	for regard: int in [20, 50, 90]:

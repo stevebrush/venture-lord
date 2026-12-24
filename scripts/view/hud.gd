@@ -371,7 +371,7 @@ func _show_news(sim: Colony) -> void:
 			if item["seed"] > 0:
 				bought.append("%s of seed corn" % Widgets.barrels(item["seed"]))
 			if item["food"] > 0:
-				bought.append("%s of food" % Widgets.barrels(item["food"]))
+				bought.append("%s of corn" % Widgets.barrels(item["food"]))
 			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
 		elif item["kind"] == "armed_men":
 			lines.append("Men are coming out of the woods, a hundred of them, and every one has a bow.")

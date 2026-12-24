@@ -830,8 +830,8 @@ func test_taking_buildings_down() -> void:
 	check_eq(case.count, 200, "slots in a storehouse")
 	check_eq(case.inside.size(), 25, "slots filled")
 	check_eq([case.inside[0], case.inside[2], case.inside[3], case.inside[23]], [B.Good.AXE, B.Good.AXE, B.Good.FOOD, B.Good.BAD], "the order they are in")
-	check_eq(case._get_tooltip(Vector2(4.5, 0.5) * window._inventory.SLOT), "Barrel of food", "what the fifth slot says")
-	check_eq(case._get_tooltip(Vector2(4.5, 1.5) * window._inventory.SLOT), "Barrel of rotten food", "what the 25th slot says")
+	check_eq(case._get_tooltip(Vector2(4.5, 0.5) * window._inventory.SLOT), "Barrel of provisions", "what the fifth slot says")
+	check_eq(case._get_tooltip(Vector2(4.5, 1.5) * window._inventory.SLOT), "Barrel of rotten provisions", "what the 25th slot says")
 	check_eq(case._get_tooltip(Vector2(4.5, 5.5) * window._inventory.SLOT), "", "what an empty slot says")
 	store.add(B.Good.BAD, -2)
 	store.add(B.Good.AXE, -3)
@@ -945,7 +945,7 @@ func test_trading_with_the_neighbors() -> void:
 	await _click(_button("Trade"))
 	check(not window.visible, "the window stayed open")
 	check_eq(sim.copper, B.START_COPPER - price - B.GIFT, "copper after trading")
-	check_eq(post.amount(B.Good.FOOD), 1, "food after trading")
+	check_eq(post.amount(B.Good.CORN), 1, "corn after trading")
 	check_eq(sim.neighbors.visit, 3, "the visitors should be going home")
 	check(not _main._map.eye.locked, "the map is still stuck")
 
@@ -1600,7 +1600,7 @@ func test_a_ship_comes_in() -> void:
 	check(hud.ship.visible and _main._is_stopped(), "nobody was told that it has landed")
 	check(screen.encloses(hud.ship.panel.get_global_rect()), "its window runs off the screen")
 	var told := "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
-	for wanted: String in ["400 barrels of food", "20 new settlers", "Build a storehouse", "bundles of barrel staves", "a cooper with his tools"]:
+	for wanted: String in ["400 barrels of provisions", "20 new settlers", "Build a storehouse", "bundles of barrel staves", "a cooper with his tools"]:
 		check(told.contains(wanted), "the window doesn't mention '%s'" % wanted)
 	await _key(KEY_ESCAPE)
 	check(hud.ship.visible and not hud.menu.visible, "Escape closed it")

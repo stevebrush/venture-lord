@@ -65,7 +65,7 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 		if report["seed"] > 0:
 			carried.append("%s of seed corn" % Widgets.barrels(report["seed"]))
 		if report["food"] > 0:
-			carried.append("%s of food" % Widgets.barrels(report["food"]))
+			carried.append("%s of corn" % Widgets.barrels(report["food"]))
 		said.append("They carried home %s." % " and ".join(carried) if not carried.is_empty() else "They brought nothing home from the town.")
 	elif Expedition.is_far(goal):
 		said.append("They have been to the smoke, and met the %s, who will trade with you." % sim.others[int(goal)].people()["name"])

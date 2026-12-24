@@ -129,7 +129,7 @@ func test_the_neighbors_bring_food_to_the_starving() -> void:
 	sim.neighbors.pos = Vector2(sim.neighbors.path[-1])
 	sim.neighbors.path.clear()
 	Trading.update_neighbors(sim)
-	check_eq(sim.total_stored(B.Good.FOOD), B.HELP, "barrels they brought")
+	check_eq([sim.total_stored(B.Good.CORN), sim.total_stored(B.Good.FOOD)], [B.HELP, 0], "barrels of corn they brought, and of provisions")
 	check_eq(sim.neighbors.presses, 100, "what they ask for corn that day")
 	var saved := Colony.new()
 	saved.from_dict(JSON.parse_string(sim.to_json()))

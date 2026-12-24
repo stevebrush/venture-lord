@@ -645,7 +645,7 @@ func _dismantling_text() -> String:
 		var back := Kitchens.barrels_back(_sim, _building)
 		var ready := Widgets.meals(_building.cooked / B.MEAL)
 		if back > 0:
-			var what := "%s of food" if Kitchens.good_back(_building) == B.Good.FOOD else "%s of bad food"
+			var what := "%s of provisions" if Kitchens.good_back(_building) == B.Good.FOOD else "%s of rotten provisions"
 			lines.append("Its %s would go back into %s." % [ready, what % Widgets.barrels(back)])
 		else:
 			lines.append("Its %s would be lost, as there are too few to fill a barrel." % ready)

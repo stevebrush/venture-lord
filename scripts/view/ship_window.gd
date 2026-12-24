@@ -71,7 +71,7 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	if int(landing.get("bonus", 0)) > 0:
 		_column.add_child(Widgets.ticked_row(Widgets.BONUS, true, "", WIDTH))
 	_column.add_child(Widgets.section("What it has brought"))
-	_say("%s of food, %d axes, %d sets of fish hooks, %d muskets, %d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
+	_say("%s of provisions, %d axes, %d sets of fish hooks, %d muskets, %d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
 		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing.get("muskets", 0), landing["copper"], landing["people"]
 	])
 	var wives: int = landing["wives"]

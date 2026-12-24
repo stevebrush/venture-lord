@@ -34,11 +34,11 @@ const KINDS := {
 	B.Good.HOOKS: ["set of fish hooks", "sets of fish hooks"],
 	B.Good.MUSKET: ["musket", "muskets"],
 	B.Good.CATCH: ["barrel of fresh fish and meat", "barrels of fresh fish and meat"],
-	B.Good.FOOD: ["barrel of food", "barrels of food"],
+	B.Good.FOOD: ["barrel of provisions", "barrels of provisions"],
 	B.Good.CORN: ["barrel of corn", "barrels of corn"],
 	B.Good.SEED: ["barrel of seed corn", "barrels of seed corn"],
 	B.Good.BAD_CATCH: ["barrel of rotten fish and meat", "barrels of rotten fish and meat"],
-	B.Good.BAD: ["barrel of rotten food", "barrels of rotten food"],
+	B.Good.BAD: ["barrel of rotten provisions", "barrels of rotten provisions"],
 	B.Good.BAD_CORN: ["barrel of rotten corn", "barrels of rotten corn"],
 }
 

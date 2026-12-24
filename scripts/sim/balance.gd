@@ -1,8 +1,9 @@
 extends RefCounted
 ## Every tunable number in the simulation, in one place.
 
-## BAD is dry food that has gone bad, and the two after CATCH are the same for that and for corn. HOOKS are what one person needs to
-## fish with.
+## FOOD is what the player reads as provisions: what the ships bring, and what has been smoked. CORN is
+## grown or had from the neighbors. BAD is provisions that have gone bad, and the two after CATCH are the
+## same for that and for corn. HOOKS are what one person needs to fish with.
 enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH, BAD_CATCH, BAD_CORN }
 enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER, COOPER }
 

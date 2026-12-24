@@ -97,8 +97,8 @@ func _init() -> void:
 	column.add_child(_bargain)
 	column = _bargain
 	_seed_row = _add_row(column, "Seed corn for copper", func(by: int) -> void: _seeds += by)
-	_copper_row = _add_row(column, "Food for copper", func(by: int) -> void: _barrels += by)
-	_axe_row = _add_row(column, "Food for axes", func(by: int) -> void: _axes += by)
+	_copper_row = _add_row(column, "Corn for copper", func(by: int) -> void: _barrels += by)
+	_axe_row = _add_row(column, "Corn for axes", func(by: int) -> void: _axes += by)
 	_warning = Widgets.paragraph(WIDTH)
 	Widgets.tint(_warning, Widgets.AMBER)
 	column.add_child(_warning)
@@ -114,7 +114,7 @@ func _init() -> void:
 	Widgets.tint(theirs, Widgets.INK_FADED)
 	sums.add_child(theirs)
 	_their_seed = _add_total(sums, "seed", InventoryView.picture(B.Good.SEED), "Their seed corn, in barrels")
-	_add_total(sums, "food", InventoryView.picture(B.Good.FOOD), "Their food, in barrels")
+	_add_total(sums, "food", InventoryView.picture(B.Good.CORN), "Their corn, in barrels")
 
 	var buttons := HBoxContainer.new()
 	column.add_child(buttons)
@@ -252,10 +252,10 @@ func _refresh() -> void:
 	elif _party != null:
 		_title.text = "Your party is with the %s" % people["name"]
 		if _party.given > 0:
-			_offer.text = "%s has heard how it goes with you. He gives them %s of corn and bread, and asks for nothing." % [people["leader"], Widgets.barrels(_party.given)]
+			_offer.text = "%s has heard how it goes with you. He gives them %s of corn, and asks for nothing." % [people["leader"], Widgets.barrels(_party.given)]
 	elif near.given > 0:
-		_title.text = "%s has brought you food" % people["speaker"]
-		_offer.text = "They have heard that you are starving, and bring %s of corn and venison. They ask for nothing." % Widgets.barrels(near.given)
+		_title.text = "%s has brought you corn" % people["speaker"]
+		_offer.text = "They have heard that you are starving, and bring %s of corn. They ask for nothing." % Widgets.barrels(near.given)
 	_offer.visible = _offer.text != ""
 	if is_choosing:
 		return

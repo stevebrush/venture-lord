@@ -152,9 +152,10 @@ func test_buying_corn() -> void:
 	check_eq([sim.others[UP_RIVER].copper_had, sim.neighbors.copper_had], [asks * 100, 0], "who has the copper")
 	check(sim.others[UP_RIVER].regard > B.REGARD and sim.neighbors.regard == B.REGARD, "who likes the colony better")
 	var had := sim.total_food()
+	var corn := sim.total_stored(B.Good.CORN)
 	Exploring.hurry_home(sim, party)
-	check_eq(sim.total_food(), had + 10, "food at home")
-	check(ReportWindow.what_happened(sim, sim.reports.back()).contains("10 barrels of food"), "the report")
+	check_eq([sim.total_food(), sim.total_stored(B.Good.CORN)], [had + 10, corn + 10], "food at home, and corn")
+	check(ReportWindow.what_happened(sim, sim.reports.back()).contains("10 barrels of corn"), "the report")
 
 
 ## The Paspahegh can see how hungry the men are, and the Chickahominy don't care.
