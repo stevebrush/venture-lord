@@ -367,6 +367,20 @@ Steve asked how to bring in new buildings, gifts, features and natural events wi
 
 *Still to look up:* what the *Phoenix* carried, whether smiths at the fort made hatchets to trade, and the new settlements of 1609 at the falls and Nansemond. *Only the game's:* the sawpit's place in it, that friends might bring corn in secret, and that a good governor can avoid the siege.
 
+*The ending (agreed, to build with chapter 7).* The scenario ends in June 1610, when Lord De La Warr's ships come up the river, and not with a letter on 1 May. It is six weeks more, about 10 minutes, and the whole is a little over 4 hours at normal speed. Until chapter 7 is built, 1 May stays.
+
+1. *The last winter,* with no ship, is the exam.
+2. *Gates arrives from Bermuda* in late May. He looks like rescue, but brings over a hundred more mouths and little food.
+3. *Leave or hold on.* If food is short, Gates urges the governor to give the place up. Leaving saves the people and ends the colony. Staying risks starving, as nobody knows when help will come. A colony with full stores is never asked, and that is its reward.
+4. *De La Warr lands* and takes over as governor, which is why the term ends. He walks through the town that the player built, and the camera goes with him.
+5. *The last page* sets the player beside history: how many are alive against the 60 or so there really were, the three years as a line of time (ships, fire, winters), and which of the first to land still live. There are four endings: Lost, Abandoned, Held and Flourishing. What London thinks is a second verdict, so one can save the people and still disappoint the Company, or the other way about. The player can play on.
+
+It doesn't go on to 1614 and tobacco, which would take over nine hours and is about profit and not survival. That could be a second scenario, which begins where this ends.
+
+*Known:* Gates's people found about 60 alive and the fort in ruins. Everyone left on 7 June, met De La Warr's ships off Mulberry Island on the 8th, about ten miles down the river, and turned back. He was governor from 10 June ([Library of Congress](https://www.loc.gov/collections/thomas-jefferson-papers/articles-and-essays/virginia-records-timeline-1553-to-1743/1610-to-1619/), [the marker at Mulberry Point](https://www.hmdb.org/m.asp?m=10336)). *To look up:* how many days of food they had left. *Only the game's:* that the governor has the choice, and that a colony could be flourishing.
+
+*To settle when building it:* Gates can come as late as 5 June in `voyages.gd`, which leaves no time for the choice. De La Warr's day has to be uncertain, or whoever knows the history only has to wait.
+
 *Built: the calendar and chapter 2.*
 
 - *Five ships* (`voyages.gd`): the first supply between 20 December and 15 February with 60 people, the *Phoenix* in the spring with 40, the second supply in the autumn of 1608 with 70, the third in August 1609 with 200, and Gates after the governor's term. The people are history's and always come. The food is the game's, and the goods go from 60% to all of it by how many orders were carried out.
@@ -376,7 +390,7 @@ Steve asked how to bring in new buildings, gifts, features and natural events wi
 - *Measured:* eight games with the balance tool's governor, who never loads the ship. 50 of 100 were alive before the first supply came. The two ships made them 150, and 126 were alive at the end of August 1608, so about 25 died, from 14 to 40 by the map. In truth about 28 of 158 did. Nobody was recalled.
 - *Left:* blue beads. The history says that the fire took the palisade, arms and bedding too. In the game only buildings and what is in them burn.
 
-*In the order to build:* (1) the real ship calendar (built); (2) chapter 2, the fire, the gold and the ship that stays (built); (3) chapter 3, hatchets and hogs; (4) chapter 4, with Powhatan; (5) chapter 5; (6) chapters 6 and 7 together, as attacks on the colony are the largest piece. Each can be played as it lands. Survival keeps its ships every four months, and gets the buildings but not the story.
+*In the order to build:* (1) the real ship calendar (built); (2) chapter 2, the fire, the gold and the ship that stays (built); (3) chapter 3, hatchets and hogs; (4) chapter 4, with Powhatan; (5) chapter 5; (6) chapters 6 and 7 together with the ending, as attacks on the colony are the largest piece. Each can be played as it lands. Survival keeps its ships every four months, and gets the buildings but not the story.
 
 ## Set aside, to try if playing calls for it
 
