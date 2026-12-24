@@ -204,6 +204,8 @@ func _about_neighbors() -> Array[Dictionary]:
 		{"heading": "Visits", "text": visits},
 		{"heading": "Gifts", "text": "They will bring one next time" if them.owes_gift else "Give one, and they will bring one back"},
 	]
+	if them.is_lean(_sim.day()):
+		rows.append({"heading": "Food", "text": "Little to sell until their harvest in September"})
 	if them.last_visit >= 0:
 		rows.append({"heading": "Last here", "text": Calendar.text(them.last_visit)})
 		rows.append({"heading": "Asked", "text": ("%d copper for a barrel of seed corn\n" % them.last_seed if Trading.sells_seed(_sim) else "") + "%d copper for a barrel of food" % them.last_food})
@@ -232,7 +234,7 @@ func _show_reports() -> void:
 
 
 func _show_quests() -> void:
-	var now := [_sim.day(), _sim.reports.size(), _sim.parties.size(), _sim.learned.size(), _sim.neighbors.regard]
+	var now := [_sim.day(), _sim.reports.size(), _sim.parties.size(), _sim.learned.size(), _sim.neighbors.regard, _sim.neighbors.is_met]
 	if now != _trips_from:
 		_trips_from = now
 		for goal: Expedition.Goal in _quests:
@@ -285,7 +287,10 @@ func _gains(trip: Dictionary) -> String:
 			Exploring.Gain.MEETING:
 				said.append("Meet the people who live there. They may come to trade")
 			Exploring.Gain.TRADE:
-				said.append("Trade for food%s, or take them a gift" % (" and seed corn" if Trading.sells_seed(_sim) else ""))
+				if _sim.neighbors.is_lean(_sim.day()):
+					said.append("Take them a gift. They have little food to sell until their harvest in September")
+				else:
+					said.append("Trade for food%s%s, or take them a gift" % [" and seed corn" if Trading.sells_seed(_sim) else "", ", which costs less there" if trip["boat"] else ""])
 			Exploring.Gain.FISH:
 				said.append("new fishing spots")
 			Exploring.Gain.RIVER:

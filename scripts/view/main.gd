@@ -372,7 +372,8 @@ func _stop_for_player() -> bool:
 		_clock = 0.0
 		_map.eye.locked = true
 		var screen := get_viewport().get_visible_rect().size
-		_map.eye.visit(Vector2(sim.map.town), TOWN_ZOOM, screen.x * (_hud.welcome.FROM - 1.0) / 2.0)
+		var where := Vector2(sim.map.town) if sim.meetings[_meetings_seen]["went"] > 0 else sim.neighbors.pos
+		_map.eye.visit(where, TOWN_ZOOM, screen.x * (_hud.welcome.FROM - 1.0) / 2.0)
 		_hud.welcome.open(sim, sim.meetings[_meetings_seen])
 		_meetings_seen += 1
 	elif sim.fires > _fires_seen:

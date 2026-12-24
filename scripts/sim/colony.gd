@@ -61,7 +61,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 55
+const SAVE_VERSION := 56
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -75,7 +75,7 @@ var parties: Array[Expedition] = []  ## Out exploring, or about to be.
 ## whether they "traded", and the barrels of "seed" and "food" they carried home.
 var reports: Array[Dictionary] = []
 ## Each time explorers met a people for the first time: "who" (see peoples.gd), how many
-## "went", and the "day".
+## "went", or 0 if they came to the colony instead, and the "day".
 var meetings: Array[Dictionary] = []
 ## What the advisers have stopped the governor to say: which "kind", on which "day". See
 ## warnings.gd.

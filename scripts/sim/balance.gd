@@ -690,11 +690,17 @@ const WET_DAYS_WANTED := 15  ## While it grows.
 ## the year, for anyone who can wait.
 const FOOD_WORTH: Array[int] = [100, 110, 130, 140, 140, 130, 120, 100, 70, 70, 75, 90]
 const FOOD_TO_SPARE: Array[int] = [20, 16, 14, 14, 14, 16, 18, 22, 34, 38, 30, 24]
+## The same where they bargain hard: next to nothing between the winter and their harvest, which
+## is over LEAN months. The English got corn round Jamestown only from September on, and most
+## of it by going out for it, so not much is carried to them even then.
+const LEAN_TO_SPARE: Array[int] = [14, 10, 7, 5, 4, 4, 5, 8, 20, 22, 20, 16]
+const LEAN := Vector2i(3, 8)
 const SEED_IN_SEASON := 320  ## Percent of what a barrel of food is worth.
 const SEED_OUT_OF_SEASON := 120
 const SEED_TO_SPARE := Vector2i(4, 6)
 const COPPER_WORTH := 50
 const AXE_WORTH := 600
+const AXE_WORTH_LESS := 50  ## Percent, where they bargain hard.
 const WANTED := 130  ## Percent, for whichever they want more this time.
 ## Having had this much lately halves what any more is worth, in hundredths.
 const COPPER_GLUT := 3000
@@ -707,8 +713,13 @@ const FIRST_VISIT := Vector2i(6, 9)
 const DAYS_BETWEEN_VISITS := Vector2i(34, 50)
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
 
-## Where they bargain hard, as at Jamestown (Place.bargains_hard). In the first autumn they
-## set out with corn as a gift, for a colony they like as well as at first.
+## Where they bargain hard, as at Jamestown (Place.bargains_hard), they come to see who has
+## landed. On this day they are so much of the way there, in percent. Wowinchopunck of the
+## Paspahegh came four days after the English went ashore.
+const FIRST_COMES := 1
+const FIRST_COMES_FROM := 55
+## In the first autumn they set out with corn as a gift, for a colony they like as well as at
+## first.
 const RELIEF_FROM := 132  ## 10 September.
 const RELIEF_UNTIL := 183  ## They wait this long for a colony they won't trade with.
 const RELIEF := 30  ## Barrels.
@@ -728,6 +739,8 @@ const COPPER_LEFT := 50
 const REGARD := 50
 const REGARD_TRADED := 4
 const REGARD_NO_TRADE := -2
+const LITTLE_TO_SELL := 6  ## They don't mind going home with nothing if they brought fewer barrels.
+const DEAL_PLEASES_AFTER := 20  ## Days from one bargain in their town until the next makes them better friends.
 const REGARD_GIFT := 6
 const GIFT := 5  ## Pieces of copper, for the first.
 const GIFT_MORE := 3  ## Each one after costs this much more than the last.
@@ -736,6 +749,12 @@ const GOOD_FRIENDS := 65  ## From here on they have more to teach.
 const REGARD_REFUSES := 20  ## Below this they won't trade, but may take a gift.
 ## What their town has to trade, against what a few people can carry to the colony.
 const TOWN_FOOD := 150  ## Percent.
+## The same for those who go by boat, which is soon there and back, and the percent of the usual
+## that they are asked, as nobody has to carry it to the colony. John Smith took six or seven men
+## for corn in the autumn of 1607, and came home each time with some barrels of it.
+const TOWN_FOOD_BY_BOAT := 100
+const TOWN_ASKS_BY_BOAT := 70
+const TRADERS_GO := 6
 const TOWN_SEED := Vector2i(4, 7)
 const GAVE_GLUT := 3000  ## Having parted with this much lately halves what they can spare, in hundredths.
 

@@ -51,8 +51,9 @@ var rainfall := 100
 ## Whether the shore is a river that the tide turns salt each summer, deadly to drink, and
 ## the autumn makes fresh again. See TIDAL_WATER.
 var is_tidal := false
-## Whether the neighbors bargain as those round Jamestown did: they bring corn unasked in the
-## first autumn, ask more of the hungry, and copper is worth less once sailors trade it.
+## Whether the neighbors deal as those round Jamestown did: they come first, in the first week,
+## have next to nothing to sell until their harvest, bring corn unasked in the first autumn and
+## ask more of the hungry, and copper is worth less once sailors trade it.
 var bargains_hard := false
 const NEWPORT_SAILED := 52  ## 22 June, from 1 May.
 ## What the colony starts with.

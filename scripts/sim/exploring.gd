@@ -87,9 +87,8 @@ static func knows_fresh_water(sim: Colony) -> bool:
 
 ## The whole way out for the next party to go there. Empty if there is nowhere to go.
 static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
-	var from := Tasks.gathering_cell(sim)
-	if goal == Expedition.Goal.TOWN:
-		return sim.map.find_path(from, sim.map.town)
+	if not Boats.goes(sim, goal):
+		return sim.map.find_path(Tasks.gathering_cell(sim), sim.map.town)
 	var way := Boats.way_to(sim, goal)
 	if Expedition.is_shore(goal) and not is_upstream(sim, goal):
 		way = way.slice(0, way.size() * mini(trips_done(sim, goal) + 1, SHORE_TRIPS) / SHORE_TRIPS)
@@ -102,16 +101,20 @@ static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 ## and what it "gains" (see Gain). Empty if there is none.
 static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 	var is_trade := goal == Expedition.Goal.TOWN and sim.neighbors.is_met
+	if goal == Expedition.Goal.TOWN and Trading.comes_first(sim):
+		return {}
 	if (has_explored(sim, goal) and not is_trade) or (goal == Expedition.Goal.RIVER and not knows_river(sim)):
 		return {}
 	var route := way_to(sim, goal)
 	if route.is_empty():
 		return {}
-	var by_boat := goal in Boats.GOALS
+	var by_boat := Boats.goes(sim, goal)
 	var way := Boats.days_along(sim, route) if by_boat else days_along(sim, route)
 	var stage := trips_done(sim, goal)
 	var is_near := Expedition.is_shore(goal) and not is_upstream(sim, goal) and stage == 0
 	var people := B.FEW_GO if is_trade or is_near else B.MANY_GO
+	if is_trade and by_boat:
+		people = B.TRADERS_GO
 	var days := maxi(1, ceili(way * 2.0 + B.TURN_TICKS / float(B.TICKS_PER_DAY)))
 	var risk := _risk(sim, goal, stage) * B.EXPLORING_RISK / 100
 	var muskets := B.MUSKETS_TAKEN if risk > 0 and Tools.to_give(sim, B.Good.MUSKET) >= B.MUSKETS_TAKEN else 0
@@ -191,6 +194,8 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 	if trip.is_empty():
 		if goal == Expedition.Goal.RIVER and not knows_river(sim):
 			return "Nobody knows of a river yet."
+		if goal == Expedition.Goal.TOWN and Trading.comes_first(sim):
+			return "Whoever lives there is on the way to you."
 		return "That way has been explored already."
 	var no_boat := Boats.problem(sim) if trip["boat"] else ""
 	if no_boat != "":
@@ -364,8 +369,10 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		if sim.neighbors.is_met:
 			Trading.size_up(sim)
 			party.offered.x = sim.rng.randi_range(B.TOWN_SEED.x, B.TOWN_SEED.y)
-			party.offered.y = sim.neighbors.food_to_spare(sim.day(), sim.rng) * B.TOWN_FOOD / 100
+			party.offered.y = sim.neighbors.food_to_spare(sim.day(), sim.rng) * (B.TOWN_FOOD_BY_BOAT if party.by_boat else B.TOWN_FOOD) / 100
 			party.is_bargaining = true
+			if party.by_boat:  # They are taken up to the town from the bank.
+				sim.map.explore(sim.map.town, B.TOWN_SIZE + party.sees())
 		else:
 			party.is_first = true
 			sim.meetings.append({"who": sim.neighbors.who, "went": people.size(), "day": sim.day()})

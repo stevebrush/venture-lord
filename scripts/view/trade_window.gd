@@ -242,6 +242,10 @@ func _refresh() -> void:
 	else:
 		_title.text = "Your party is in the town"
 		_offer.text = "%s receives them. The town can spare %s." % [people["leader"], goods]
+		if _party.by_boat:
+			_offer.text += " It costs less here, where nobody has to carry it to you."
+	if near.is_lean(_sim.day()):
+		_offer.text += " They can spare little until their harvest in September."
 	if near.presses > 100:
 		_offer.text += " They can see that you %s, and ask %s." % ["are starving" if near.presses >= B.PRESSES_OUT else "are short of food", "twice the price" if near.presses >= B.PRESSES_OUT else "more for it"]
 	if near.copper_worth < 100:

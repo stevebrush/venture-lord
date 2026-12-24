@@ -118,7 +118,8 @@ func test_explore_keeps_its_promises() -> void:
 						check(Exploring.has_explored(sim, Exploring.river_goal(sim)), "%s: the river isn't discovered" % where)
 		check(trips >= 4 and trips <= 6, "map %d: %d trips to be had" % [number, trips])
 		for goal: Goal in Goal.values():
-			check(Exploring.has_explored(sim, goal), "map %d: %d is never done" % [number, goal])
+			if goal != Goal.TOWN or not Trading.comes_first(sim):  # Those come to the colony instead.
+				check(Exploring.has_explored(sim, goal), "map %d: %d is never done" % [number, goal])
 
 
 ## Farther along the same shore takes more of everything.

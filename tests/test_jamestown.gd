@@ -71,8 +71,9 @@ func test_jamestown_the_river_is_told_of() -> void:
 func test_jamestown_corn_unasked() -> void:
 	var sim := _jamestown()
 	var near := sim.neighbors
+	Trading.meet(sim)
+	near.ticks_left = 100000  # No other visit first.
 	_skip_to(sim, B.RELIEF_FROM - 2)
-	check(not near.is_met, "they have been met")
 	var before := sim.total_food()
 	_run(sim, 1)
 	check_eq(near.visit, Neighbors.Visit.AWAY, "they set out too soon")
@@ -80,7 +81,6 @@ func test_jamestown_corn_unasked() -> void:
 	check_eq(near.relief, B.RELIEF, "what they set out with")
 	check(_reload(sim).to_json() == sim.to_json(), "differs on loading")
 	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.HERE, 20)
-	check(near.is_met, "they are strangers still")
 	check_eq(sim.total_food() - before, B.RELIEF, "barrels given")
 	check(_told(sim, "relief"), "no word of it")
 	check_eq(near.presses, 100, "what they ask on the day they give")

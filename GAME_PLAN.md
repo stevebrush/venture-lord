@@ -27,7 +27,7 @@
 | Goal | Three years, with enough reputation left at the end (done) | The same |
 | Judgment | A reputation, a written evaluation with each ship, warnings, and being recalled (done). The orders are still the prototype's | The same, with the design's own objectives for each ship |
 | Exploring | Real journeys that lift the fog as they go, each one choice with a set price and reward (done) | Food packed by the player, and a choice of three prepared parties |
-| Trade | No post. Visits begin once the smoke has been reached, with a choice of gifts in return for one, and parties can go to trade (done) | The same, but friendly neighbors bring gifts unasked |
+| Trade | No post. Visits begin once the smoke has been reached, with a choice of gifts in return for one, and parties can go to trade (done). At Jamestown nobody goes to the smoke: the Paspahegh come to the colony in the first week, as they did | The same, but friendly neighbors bring gifts unasked |
 | Fishing stages | Locked until explorers find fish. Need fish hooks (done) | Open from the start, but still beside a fishing hole. Need fish hooks |
 | Housing | Bunkhouses from the start, as the design has | Done: houses from the start too, as a gamble. Families come with the second ship |
 | Kitchens | Cook fires, then kitchens near a well, with bakers | The same (done) |
@@ -389,6 +389,15 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 - *London expects the first summer:* in the first letter, only deaths past 40 of every 100 count against the governor, and not past 8. Without that, 6 of 10 governors were recalled over the second supply for deaths that they could not have prevented. With it, 1 of 10 was.
 - *Measured* with the balance tool's governor, who plays badly: about 34 of 100 are alive when the first supply lands, from 22 to 49 over ten games. It was about 55 before the limits, and in truth 38 of 104. With two stages and not three it was 18, and some colonies starved, so there are three. About 86 are alive in mid-September 1608, against 124 before.
 - *History:* a rough church was there in 1607, and the fort's first well was dug early in 1609. So the chapel comes late here and the well early, for the game's sake. The numbers of tools are the game's. The palisade of 1607 is missing until chapter 6.
+
+*Built: exploring and trading in the first year (December 2026).* Steve asked whether these should be limited too. Exploring isn't, as Newport went up the James within weeks. Trading follows the seasons, at Jamestown only.
+
+- *They come first.* Wowinchopunck and his men come on 5 May or so, and the window that introduces them opens at the colony (`Trading.comes_first()`). There is no card for the smoke. This departs from the design, where trading opens with that expedition, and Survival keeps it.
+- *Little to sell before the harvest.* From March to August they have a few barrels to spare (`LEAN_TO_SPARE`), and don't mind if nobody buys them. So copper is worth saving for the autumn. The gift of corn in September is as it was.
+- *Going for corn by boat.* The town is close to the bank, so a party of 6 goes up in the shallop and is back in about 5 days, where 12 people walked for 17. Food costs 30% less there, as nobody has to carry it to the colony, and visitors bring less in the autumn than elsewhere. An adviser says from 10 September that the harvest is in. A quick second trip doesn't make them better friends.
+- *An axe buys half of what it does elsewhere.* Otherwise one was worth 15 barrels in the town, and a barrel feeds one person for 49 days.
+- *Measured* over ten games: 34 of 100 alive at the first supply, as before. The tool's governor makes one to three trips, and buys 16 barrels where it bought 12.
+- *History:* Wowinchopunck came on 18 May with a hundred armed men, and offered land by signs. It ended in anger over a hatchet ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/paspahegh/timeline.html)), and within weeks the fort was attacked. Both are left out until there is a palisade, in chapter 6. The other towns that Smith went to, Kecoughtan, Warraskoyack and the Chickahominy, aren't in the game. The prices, and what they can spare, are the game's.
 
 *Built: the calendar and chapter 2.*
 

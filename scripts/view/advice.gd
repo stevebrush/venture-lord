@@ -39,8 +39,10 @@ const DROUGHT_ENDS := Vector2i(9, 1)
 const GEESE_NEAR := Vector2i(9, 10)  ## When to think of a camp for them.
 const WELL_STOCKED := 30.0  ## Days of food.
 ## When to spend copper, ahead of the first ship. See Neighbors.copper_worth.
-const SAILORS_TOLD := Vector2i(9, 20)
+const SAILORS_TOLD := Vector2i(11, 1)
 const SAILORS_GONE := Vector2i(3, 1)
+## When to go to the neighbors for corn, where they have none to sell before the harvest.
+const CORN_IS_IN := Vector2i(9, 10)
 const SPARE_COPPER := 10
 const NEARLY_OUT := 12.0
 const FEW_FISH := 0.25
@@ -103,8 +105,10 @@ static func for_colony(sim: Colony) -> Array[Array]:
 			said.append([Widgets.SOLDIER, "No talk, no hope and no work but dig gold, sir. If it is gold. I've seen its like in the Low Countries, and it bought nothing. Fill her with lumber and be rid of her."])
 		else:
 			said.append([Widgets.SAILOR, "That ship will lie here till she's full, sir, and forty sailors eat a barrel a day between them. London wants gold in her. She'd go sooner with lumber."])
+	if _can_fetch_corn(sim):
+		said.append([Widgets.SOLDIER, "The %s have their harvest in, sir, and corn to sell, as they won't have again for a year. Don't wait for them to carry it here. Send six men up to their town in the shallop, with copper, and it will cost us less. Go before we're starving: they can see it in our faces, and ask double." % sim.neighbors.people()["name"]])
 	if _sailors_will_trade(sim):
-		said.append([Widgets.SAILOR, "I've traded on the sly myself, sir. The week a ship comes in, every sailor aboard will be at it, and copper will buy half of what it does now. If you want corn, buy it before she's here, and while our stores look full. They ask double of a starving man."])
+		said.append([Widgets.SAILOR, "I've traded on the sly myself, sir. The week a ship comes in, every sailor aboard will be at it, and copper will buy half of what it does now. If you want corn, take the shallop and buy it before she's here."])
 	if sim.thefts > sim.thieves_caught and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):
 		said.append([Widgets.SOLDIER, "Food is going missing, sir. Hungry men will steal, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch, and let them see a thief whipped.", "Have our engineer work out a watch house, and we'll put muskets in it.", "Fill their bellies, and there will be less of it.")])
 	var bad := sim.total_stored(B.Good.BAD)
@@ -363,8 +367,23 @@ static func _water(sim: Colony) -> String:
 
 ## Whether the first ship will soon spoil the price of copper, and there is some left to spend.
 static func _sailors_will_trade(sim: Colony) -> bool:
+	return _can_buy_corn(sim) and sim.ship.landings.is_empty() and Calendar.is_in_season(sim.day(), SAILORS_TOLD, SAILORS_GONE)
+
+
+## Whether it is time to go to the neighbors for corn, and nobody has since the harvest.
+static func _can_fetch_corn(sim: Colony) -> bool:
+	if not _can_buy_corn(sim) or not Calendar.is_in_season(sim.day(), CORN_IS_IN, SAILORS_TOLD):
+		return false
+	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null:
+		return false
+	return not sim.reports.any(func(report: Dictionary) -> bool:
+		return report["goal"] == Expedition.Goal.TOWN and Calendar.is_in_season(report["day"], CORN_IS_IN, SAILORS_TOLD) and sim.day() - report["day"] < SETTLED_BY
+	)
+
+
+static func _can_buy_corn(sim: Colony) -> bool:
 	var near := sim.neighbors
-	return near.bargains_hard and near.is_met and near.regard >= B.REGARD_REFUSES and sim.ship.landings.is_empty() and Calendar.is_in_season(sim.day(), SAILORS_TOLD, SAILORS_GONE) and sim.copper >= SPARE_COPPER
+	return near.bargains_hard and near.is_met and near.regard >= B.REGARD_REFUSES and sim.copper >= SPARE_COPPER
 
 
 ## Whether it is a summer in a country where little rain falls.

@@ -1,7 +1,8 @@
 extends RefCounted
 ## The shallop: an open boat with oars and a sail, brought from England in pieces and put
 ## together on the shore. There is one, and it is the only way along the shore or up the
-## river, so only one party can be out that way at a time.
+## river, so only one party can be out that way at a time. Where the colony lies on a great
+## river, parties go to trade in it too, as the neighbors' town is not far from the bank.
 ##
 ## On the water a party has no paths of its own to walk. Everyone is where the boat is, and
 ## Expedition.front is the next cell of the leg that it is making for.
@@ -19,6 +20,11 @@ const OFF_SHORE := 2  ## Cells it keeps out from the land.
 const MOORED_ASIDE: Array[int] = [3, 4, 5, -3, -4, -5, 2, -2, 0]  ## Along the shore from the landing place.
 const MOORED_WITHIN := 10
 const BANK_REACH := 9
+
+
+## Whether parties go that way by water.
+static func goes(sim: Colony, goal: Expedition.Goal) -> bool:
+	return goal in GOALS or (goal == Expedition.Goal.TOWN and sim.map.upstream != Vector2i.ZERO)
 
 
 ## Whether there is a boat, put together, that nobody has taken.
@@ -94,8 +100,15 @@ static func bank(sim: Colony) -> Vector2i:
 ## The whole way out by water, or empty if there is none.
 static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 	var route: Array[Vector2i] = []
-	if goal in GOALS:
-		var stops := _up_river(sim) if goal == Expedition.Goal.RIVER else _along_shore(sim, goal)
+	if goes(sim, goal):
+		var stops: Array[Vector2i] = []
+		match goal:
+			Expedition.Goal.TOWN:
+				stops = _to_town(sim)
+			Expedition.Goal.RIVER:
+				stops = _up_river(sim)
+			_:
+				stops = _along_shore(sim, goal)
 		var at := mooring(sim)
 		for stop in stops:
 			var next := sim.map.find_water_path(at, stop)
@@ -112,6 +125,23 @@ static func _up_river(sim: Colony) -> Array[Vector2i]:
 	if not sim.map.course.is_empty():
 		stops.append(sim.map.course.back())
 	return stops
+
+
+## Along the shore to where the town comes closest to it.
+static func _to_town(sim: Colony) -> Array[Vector2i]:
+	var map := sim.map
+	var by_town := map.water_out_from(map.town)
+	var is_left := _step_along(by_town - map.landing, map.leftward()) > 0
+	var way := map.leftward() * (1 if is_left else -1)
+	var far := _step_along(by_town - map.landing, way)
+	var stops := _along_shore(sim, Expedition.Goal.LEFT if is_left else Expedition.Goal.RIGHT)
+	stops = stops.filter(func(stop: Vector2i) -> bool: return _step_along(stop - map.landing, way) < far)
+	stops.append(by_town)
+	return stops
+
+
+static func _step_along(gap: Vector2i, way: Vector2i) -> int:
+	return gap.x * way.x + gap.y * way.y
 
 
 static func _along_shore(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:

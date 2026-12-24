@@ -46,7 +46,8 @@ static func on_offer(sim: Colony, party: Expedition) -> Vector2i:
 
 ## See Neighbors.quote().
 static func quote(sim: Colony, party: Expedition, seeds: int, barrels: int, axes: int) -> Dictionary:
-	return sim.neighbors.quote(sim.day(), seeds, barrels, axes, on_offer(sim, party).y)
+	var asks := B.TOWN_ASKS_BY_BOAT if party != null and party.by_boat else 100
+	return sim.neighbors.quote(sim.day(), seeds, barrels, axes, on_offer(sim, party).y, asks)
 
 
 ## Why a bargain can't be struck, or "" if it can: copper for so many barrels of
@@ -100,8 +101,10 @@ static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bo
 	if party != null:
 		party.seed += seeds
 		party.bought += bought
-		if seeds + barrels + for_axes > 0:
+		var last := sim.neighbors.last_deal
+		if seeds + barrels + for_axes > 0 and (last < 0 or sim.day() - last >= B.DEAL_PLEASES_AFTER):
 			sim.neighbors.regard = mini(100, sim.neighbors.regard + B.REGARD_TRADED)
+			sim.neighbors.last_deal = sim.day()
 		return end_visit(sim)
 	sim.neighbors.pleased = true
 	bring_in(sim, B.Good.SEED, seeds)
@@ -166,13 +169,25 @@ static func meet(sim: Colony) -> void:
 		sim.neighbors.plan_visit(B.FIRST_VISIT, sim.rng)
 
 
-## Where they bargain hard: they set out with corn in the first autumn, unasked, even to a
-## colony they have only heard of, and copper is worth less for each day that sailors have
-## to trade it in.
+## Whether they will come to see who has landed, and haven't yet, so that nobody need look
+## for them.
+static func comes_first(sim: Colony) -> bool:
+	return sim.neighbors.bargains_hard and not sim.neighbors.is_met
+
+
+## Where they bargain hard: they come first, set out with corn in the first autumn, unasked,
+## and copper is worth less for each day that sailors have to trade it in.
 static func new_day(sim: Colony) -> void:
 	var near := sim.neighbors
 	if not near.bargains_hard:
 		return
+	if comes_first(sim) and near.visit == Neighbors.Visit.AWAY and sim.day() >= B.FIRST_COMES:
+		invite(sim)
+		# They saw the ships come up the river, and were on their way before anyone landed.
+		var gone := near.path.size() * B.FIRST_COMES_FROM / 100
+		if gone > 0:
+			near.pos = Vector2(near.path[gone - 1])
+			near.path = near.path.slice(gone)
 	if near.relief_from >= 0 and sim.day() >= near.relief_from:
 		if sim.day() > B.RELIEF_UNTIL:
 			near.relief_from = -1
@@ -180,7 +195,6 @@ static func new_day(sim: Colony) -> void:
 			if near.visit == Neighbors.Visit.AWAY:
 				invite(sim)
 			if near.visit == Neighbors.Visit.COMING:
-				near.is_met = true
 				near.relief_from = -1
 				near.relief = B.RELIEF * (60 + near.regard * 4 / 5) / 100
 	if sim.ship.at == Ship.At.HERE and not sim.ship.landings.is_empty() and near.copper_worth > B.COPPER_LEFT:
@@ -204,7 +218,7 @@ static func size_up(sim: Colony) -> void:
 
 
 static func update_neighbors(sim: Colony) -> void:
-	if not sim.neighbors.is_met:
+	if not sim.neighbors.is_met and sim.neighbors.visit == Neighbors.Visit.AWAY:
 		return
 	if not sim.neighbors.path.is_empty():
 		sim.neighbors.pos = sim.map.walk(sim.neighbors.pos, sim.neighbors.path)
@@ -215,6 +229,9 @@ static func update_neighbors(sim: Colony) -> void:
 			if sim.neighbors.ticks_left <= 0:
 				invite(sim)
 		Neighbors.Visit.COMING:
+			if not sim.neighbors.is_met:
+				sim.neighbors.is_met = true
+				sim.meetings.append({"who": sim.neighbors.who, "went": 0, "day": sim.day()})
 			size_up(sim)
 			sim.neighbors.arrive(sim.day())
 			if sim.neighbors.relief > 0:

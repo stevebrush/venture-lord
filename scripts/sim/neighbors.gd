@@ -11,7 +11,7 @@ const Peoples := preload("res://scripts/sim/peoples.gd")
 enum Visit { AWAY, COMING, HERE, GOING }
 
 var who := Peoples.PASPAHEGH
-var is_met := false  ## Whether anyone from the colony has been to their town.
+var is_met := false  ## Whether explorers have been to their town, or they have come to the colony.
 var regard := B.REGARD  ## What they think of the colony, from 0 to 100.
 var harvest := 100  ## Their last one, as a percentage of a normal year's.
 var wet_days := 0  ## This growing season.
@@ -38,9 +38,10 @@ var food := 0
 var seed := 0
 var wants_axes := false  ## More than copper. Otherwise the other way round.
 var pleased := false  ## They got something out of coming.
+var last_deal := -1  ## The day that a bargain in their town last made them better friends, or -1.
 var gifts: Array[int] = []  ## To choose from, until the player has. See gifts.gd.
 
-## Whether they bargain as those round Jamestown did. See Place.
+## Whether they come first and bargain as those round Jamestown did. See Place.
 var bargains_hard := false
 var relief_from := -1  ## The day they set out with corn, unasked, or less than 0.
 var relief := 0  ## The barrels of it that they have with them, or gave when they came.
@@ -74,22 +75,22 @@ func new_day(day: int, raining: bool) -> void:
 
 
 ## What a barrel of food is worth to them. More when they are short of it, and
-## less to people they like.
-func barrel_worth(day: int) -> int:
+## less to people they like. `asks` is the percent of the usual that they want here, in copper.
+func barrel_worth(day: int, asks := 100) -> int:
 	var worth: int = B.FOOD_WORTH[int(Calendar.date(day)["month"]) - 1]
 	worth = worth * 100 / harvest
-	return maxi(1, worth * (120 - regard * 2 / 5) / 100 * presses / 100)
+	return maxi(1, worth * (120 - regard * 2 / 5) / 100 * presses / 100 * asks / 100)
 
 
 ## What a bargain comes to: the "copper" they want for this many barrels of seed
 ## corn and of food, and the "food" they give for this many axes. Each piece is
 ## worth a little less to them than the one before.
 ## They have `spare` barrels with them.
-func quote(day: int, seeds: int, barrels: int, axes: int, spare: int) -> Dictionary:
+func quote(day: int, seeds: int, barrels: int, axes: int, spare: int, asks := 100) -> Dictionary:
 	var had := copper_had
 	var copper := 0
 	for i in seeds + barrels:
-		var price := seed_price(day, had) if i < seeds else copper_price(day, had)
+		var price := seed_price(day, had, asks) if i < seeds else copper_price(day, had, asks)
 		copper += price
 		had += price * 100
 	var for_axes := 0
@@ -99,15 +100,15 @@ func quote(day: int, seeds: int, barrels: int, axes: int, spare: int) -> Diction
 
 
 ## Pieces of copper for a barrel of food, once they have had this much.
-func copper_price(day: int, had := copper_had) -> int:
-	return _in_copper(barrel_worth(day), had)
+func copper_price(day: int, had := copper_had, asks := 100) -> int:
+	return _in_copper(barrel_worth(day, asks), had)
 
 
 ## The same for a barrel of seed corn.
-func seed_price(day: int, had := copper_had) -> int:
+func seed_price(day: int, had := copper_had, asks := 100) -> int:
 	var in_season := Calendar.is_between(day, B.PLANT_FROM, B.PLANT_BY)
 	var percent := B.SEED_IN_SEASON if in_season else B.SEED_OUT_OF_SEASON
-	return _in_copper(barrel_worth(day) * percent / 100, had)
+	return _in_copper(barrel_worth(day, asks) * percent / 100, had)
 
 
 func _in_copper(value: int, had: int) -> int:
@@ -120,6 +121,8 @@ func _in_copper(value: int, had: int) -> int:
 func axe_price(day: int, had := axes_had) -> int:
 	var worth := B.AXE_WORTH * (B.WANTED if wants_axes else 100) * B.AXE_GLUT
 	worth /= B.AXE_GLUT + had
+	if bargains_hard:
+		worth = worth * B.AXE_WORTH_LESS / 100
 	return maxi(1, worth / 100 / barrel_worth(day))
 
 
@@ -135,9 +138,16 @@ func set_out(day: int, from: Vector2i, rng: RandomNumberGenerator) -> void:
 	gifts.clear()
 
 
+## Whether it is the time of year when they have next to nothing to sell.
+func is_lean(day: int) -> bool:
+	var month: int = Calendar.date(day)["month"]
+	return bargains_hard and month >= B.LEAN.x and month <= B.LEAN.y
+
+
 ## Barrels they could part with now.
 func food_to_spare(day: int, rng: RandomNumberGenerator) -> int:
-	var spare: int = B.FOOD_TO_SPARE[int(Calendar.date(day)["month"]) - 1]
+	var by_month := B.LEAN_TO_SPARE if bargains_hard else B.FOOD_TO_SPARE
+	var spare := by_month[int(Calendar.date(day)["month"]) - 1]
 	spare = spare * rng.randi_range(75, 125) / 100
 	spare = spare * harvest / 100
 	spare = spare * B.GAVE_GLUT / (B.GAVE_GLUT + food_gone)
@@ -158,12 +168,13 @@ func arrive(day: int) -> void:
 func leave() -> void:
 	visit = Visit.GOING
 	relief = 0
+	var snubbed := B.REGARD_NO_TRADE if food >= B.LITTLE_TO_SELL else 0
 	food = 0
 	seed = 0
 	if not gifts.is_empty():  # Nobody chose. They bring them again.
 		owes_gift = true
 	gifts.clear()
-	var change := B.REGARD_TRADED if pleased else B.REGARD_NO_TRADE
+	var change := B.REGARD_TRADED if pleased else snubbed
 	regard = clampi(regard + change, 0, 100)
 
 
@@ -221,6 +232,7 @@ func to_dict() -> Dictionary:
 		"seed": seed,
 		"wants_axes": wants_axes,
 		"pleased": pleased,
+		"last_deal": last_deal,
 	}
 
 
@@ -259,3 +271,4 @@ func from_dict(data: Dictionary) -> void:
 	seed = int(data["seed"])
 	wants_axes = data["wants_axes"]
 	pleased = data["pleased"]
+	last_deal = int(data["last_deal"])

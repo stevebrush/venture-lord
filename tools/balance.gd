@@ -17,7 +17,8 @@ extends SceneTree
 ## Add --well=hollow to dig a well in a green hollow as soon as there is a storehouse and a
 ## fire, and put the fires by it, as a careful player would.
 ## Add --shipfood=0 to have the ships from England bring that percentage of their usual food,
-## --barrels=130 to begin with that many, or --trade=no to buy nothing.
+## --barrels=130 to begin with that many, or --trade=no to buy nothing. At Jamestown a party goes to buy
+## corn by boat every 25 days in the autumn, or not with --boat=no.
 ## Add --react=yes to build more fishing stages and hunter's camps when food runs short, as a
 ## player would, while there are idle people for them.
 ## Add --plans=all to have the engineer know how to build everything from the start, or
@@ -87,6 +88,7 @@ var _fell: Dictionary[String, int] = {}  ## How many have fallen sick of each ca
 var _was_sick: Dictionary[int, bool] = {}
 var _idle := 0  ## People with nothing to do, each day of the month so far.
 var _days := 0
+var _last_fetched := -1  ## The day that a party last left to buy corn.
 var _options := {"from": "0", "to": "8", "days": "365"}
 
 
@@ -112,6 +114,7 @@ func _play(seed_value: int, days: int) -> void:
 		sim.ship.food_sent = int(_options["shipfood"])
 	if _options.has("barrels"):
 		sim.buildings[0].add(B.Good.FOOD, int(_options["barrels"]) - sim.buildings[0].amount(B.Good.FOOD))
+	_last_fetched = -1
 	_fell.clear()
 	_was_sick.clear()
 	var first_year := -1
@@ -119,6 +122,8 @@ func _play(seed_value: int, days: int) -> void:
 	for tick in days * B.TICKS_PER_DAY:
 		if tick % (B.TICKS_PER_DAY / 2) == 0:
 			_govern(sim)
+		if Trading.party_in_town(sim) != null:  # It won't wait long.
+			_trade(sim)
 		sim.tick()
 		if tick % B.TICKS_PER_DAY == 0:
 			lived += sim.settlers.size()
@@ -344,10 +349,36 @@ func _explore(sim: Colony) -> void:
 	for goal: Expedition.Goal in [Expedition.Goal.LEFT, Expedition.Goal.TOWN, Expedition.Goal.RIGHT]:
 		if sim.idle_count() < B.MANY_GO or sim.day() > 200 or Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null:
 			continue
+		if goal == Expedition.Goal.TOWN and sim.neighbors.bargains_hard:
+			continue
 		sim.apply_command({"type": "explore", "goal": goal})
+	_fetch_corn(sim)
+
+
+## Where they have corn to sell only from their harvest on, a party goes for it then.
+func _fetch_corn(sim: Colony) -> void:
+	if not sim.neighbors.bargains_hard or _options.get("boat", "") == "no" or not Calendar.is_in_season(sim.day(), Vector2i(9, 20), Vector2i(12, 1)):
+		return
+	if sim.copper < 10 or (_last_fetched >= 0 and sim.day() - _last_fetched < 25):
+		return
+	if sim.apply_command({"type": "explore", "goal": Expedition.Goal.TOWN}) == "":
+		_last_fetched = sim.day()
+
+
+func _trade_in_town(sim: Colony, party: Expedition) -> void:
+	for barrels in range(30, 0, -1):
+		for axes: int in [2, 0]:
+			if Trading.trade_problem(sim, party, 0, barrels, axes, false) == "":
+				sim.apply_command({"type": "trade", "seeds": 0, "barrels": barrels, "axes": axes, "gift": false})
+				return
+	sim.apply_command({"type": "end_visit"})
 
 
 func _trade(sim: Colony) -> void:
+	var party := Trading.party_in_town(sim)
+	if party != null:
+		_trade_in_town(sim, party)
+		return
 	if sim.neighbors.visit != 2:
 		return
 	if _options.get("trade", "") == "no":
@@ -359,8 +390,11 @@ func _trade(sim: Colony) -> void:
 			sim.apply_command({"type": "choose_gift", "gift": gift})
 			break
 	var wants_seed := Trading.sells_seed(sim) and (sim.day() < 55 or sim.day() > 300)
-	if not Trading.sells_seed(sim) and sim.day() < 70:  # The copper buys food in the autumn, when it is needed.
-		if sim.apply_command({"type": "trade", "seeds": 0, "barrels": 0, "axes": 0, "gift": true}) != "":
+	if sim.neighbors.bargains_hard and _options.get("boat", "") != "no" and Calendar.is_in_season(sim.day(), Vector2i(9, 1), Vector2i(11, 1)):
+		sim.apply_command({"type": "end_visit"})  # It costs less in their town.
+		return
+	if not Trading.sells_seed(sim) and sim.neighbors.is_lean(sim.day()):  # The copper buys food in the autumn, when there is some.
+		if sim.neighbors.gifts_had > 0 or sim.apply_command({"type": "trade", "seeds": 0, "barrels": 0, "axes": 0, "gift": true}) != "":
 			sim.apply_command({"type": "end_visit"})
 		return
 	for deal: Array in [[3, 0, 1], [3, 0, 0], [2, 0, 1], [2, 0, 0], [1, 0, 1], [1, 0, 0]] if wants_seed else [[0, 4, 3], [0, 0, 3], [0, 4, 2], [0, 0, 2], [0, 4, 1], [0, 0, 1], [0, 16, 0], [0, 12, 0], [0, 9, 0], [0, 6, 0], [0, 3, 0], [0, 1, 0]]:
