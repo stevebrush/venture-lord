@@ -508,6 +508,11 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 
 - *It changes nothing in the balance.* Names go to people by what they are good at already. The lists have five carpenters, two bricklayers and a mason, which are the 8 builders the game starts with, and 14 laborers, of whom 10 are its woodsmen. The proud are gentlemen and captains.
 - *Trades with no use yet:* surgeons, apothecaries, James Read and Richard Dole the blacksmiths, refiners, tailors. Read is for the blacksmith's shop in chapter 3.
+- *The blacksmith (an idea for later, not agreed).* One workshop, for James Read, from the ship of April 1608 on. The player decides what to make of each bar of iron:
+  - *Axes,* for more lumber camps, or to trade for corn once copper has lost its worth. *Fish hooks,* for more stages. *Not muskets:* their barrels and locks came from England, and few of them is better for the game.
+  - *The iron comes by ship,* a few bars each time. To smelt ore takes a furnace and a great deal of charcoal, and Virginia had no real ironworks until about 1620. Ore that is dug could only be cargo.
+  - *Tools don't wear out.* That would be upkeep without a choice, though the design mentions it.
+  - *The danger* is too much food: few bars, and neighbors who pay less for each axe as they get more of them.
 - *Left out:* Edward Maria Wingfield, the first president, as the player has his place; Edward Brookes, who died on the way; and the second Anthony Gosnold and William Johnson, as two people can't share a name.
 - *Nobody knows* who of the first supply came in which ship. The refiners and the jeweler are put with Newport, as the gold was dug that winter, and the rest are parted by the game.
 - *For later:* the dates on which many of them died are known, mostly from George Percy, so the last page could tell what became of each. The second supply is listed too, and brought the first two women, Mistress Forest and her maid Anne Burras.
