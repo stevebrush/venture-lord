@@ -2,6 +2,9 @@ extends "res://tests/test_case.gd"
 ## The real people of Jamestown: who comes with which ship, and that their names change
 ## nothing about how the game goes.
 
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
@@ -115,3 +118,23 @@ func test_what_they_are_called() -> void:
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check(loaded.to_json() == sim.to_json() and _named(loaded, "James Read").trade == "blacksmith", "on loading")
+
+
+## Woodsmen go to a lumber camp before anyone, whatever they are like, and gentlemen last of
+## those with no trade of their own here.
+func test_woodsmen_go_first() -> void:
+	for seed_value in 4:
+		var sim := Colony.new()
+		sim.setup(seed_value, Place.jamestown())
+		var spot := sim.map.landing - Vector2i(12, 4)
+		var plan := Building.new()
+		plan.kind = Defs.LUMBER_CAMP
+		plan.cell = spot
+		var order := Crews.candidates(sim, plan).map(func(id: int) -> Settler: return sim.settler_by_id(id))
+		var woodsmen := sim.settlers.filter(func(each: Settler) -> bool: return each.skill == B.Skill.WOODSMAN)
+		check(order.slice(0, woodsmen.size()).all(func(each: Settler) -> bool: return each.skill == B.Skill.WOODSMAN), "map %d: someone goes before the woodsmen" % seed_value)
+		for each: Settler in woodsmen:
+			each.demeanor = B.Demeanor.PROUD
+			check(not each.dislikes(Defs.Work.FELLING), "%s hates the work they know" % each.name)
+		var next: Settler = order[woodsmen.size()]
+		check(next.trade != "gentleman", "map %d: %s, a gentleman, is sent next" % [seed_value, next.name])

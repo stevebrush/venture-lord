@@ -8,6 +8,7 @@ extends RefCounted
 ## ask the engineer to work it out. He takes one at a time, and does nothing unasked. How
 ## many days each needs is in building_defs.gd, as "study".
 
+const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -46,6 +47,12 @@ static func is_idle(sim: Colony) -> bool:
 ## How far he has got with it, out of 100.
 static func progress(sim: Colony, kind: String) -> int:
 	return mini(100, sim.studied.get(kind, 0) * 100 / maxi(1, _days(kind)))
+
+
+## The same from 0 to 1, with how much of today is gone, so that it can be seen to move.
+static func share_done(sim: Colony, kind: String) -> float:
+	var today := float(sim.tick_count % B.TICKS_PER_DAY) / B.TICKS_PER_DAY if sim.studying == kind else 0.0
+	return minf(1.0, (sim.studied.get(kind, 0) + today) / maxi(1, _days(kind)))
 
 
 static func days_left(sim: Colony, kind: String) -> int:

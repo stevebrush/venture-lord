@@ -147,7 +147,7 @@ func test_morale_grief_is_for_friends() -> void:
 	check_eq(friend.mourns, lost.name, "who they miss")
 	check_eq(Morale.complaints(sim, friend)[B.Complaint.GRIEF], B.COMPLAINTS[B.Complaint.GRIEF], "how a friend takes it")
 	check(not _has(sim, other, B.Complaint.GRIEF) and not _has(sim, other, B.Complaint.DEATHS), "how everyone else takes one death")
-	for settler: Settler in sim.settlers.duplicate().slice(-20):
+	for settler: Settler in sim.settlers.duplicate().slice(-35):
 		if settler != friend and settler != other and not friend.friends.has(settler.id):
 			Health.die(sim, settler, "hunger")
 	check_eq(Morale.complaints(sim, other)[B.Complaint.DEATHS], B.MOST_DEATHS, "the most that others mind")
@@ -244,7 +244,7 @@ func test_morale_sets_how_fast_people_work() -> void:
 				settler.burned = 0  # Or some would stop to eat.
 			sim.tick()
 		done.append(store.work - before)
-	check(absf(done[0] / float(done[1]) - 0.6) < 0.03, "work with no morale and with all of it: %s" % [done])
+	check(absf(done[0] / float(done[1]) - B.SLOWEST / 100.0) < 0.03, "work with no morale and with all of it: %s" % [done])
 	var settler := Settler.new()
 	var fed := settler.pace()
 	check_eq(fed, 100, "how fast people work at their best")

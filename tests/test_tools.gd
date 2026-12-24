@@ -207,7 +207,8 @@ func test_bad_food_keeps_people_alive_longer() -> void:
 		_empty_the_stores(sim)
 		sim.buildings[0].add(B.Good.FOOD, 20)
 		sim.buildings[0].add(B.Good.BAD, 15)
-		sim.apply_command({"type": "keep_bad_food", "on": keeps})
+		if not keeps:
+			sim.apply_command({"type": "clear_bad", "id": sim.buildings[0].id})
 		lived[keeps] = 0
 		for i in 60 * B.TICKS_PER_DAY:
 			sim.tick()
@@ -242,11 +243,12 @@ func test_bad_food_spreads_until_it_is_thrown_out() -> void:
 	for keeps: bool in [true, false]:
 		var sim := _colony()
 		sim.apply_command({"type": "dev_needs", "on": true})
-		sim.apply_command({"type": "keep_bad_food", "on": keeps})
 		for settler in sim.settlers:  # Only the food is to be watched.
 			settler.site = 0
 		for i in 40 * B.TICKS_PER_DAY:
 			sim.tick()
+			if not keeps:
+				sim.apply_command({"type": "clear_bad", "id": sim.buildings[0].id})
 			for settler in sim.settlers:
 				settler.burned = 0
 				settler.hunger = 0

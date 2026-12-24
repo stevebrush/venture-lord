@@ -929,30 +929,92 @@ static func trunk(maker: Maker, at: Vector3, long: float, thick: float, turned :
 		maker.tube([[end * long / 2.0 - 0.003, thick * 0.84, thick * 0.84], [end * long / 2.0 + 0.004, thick * 0.84, thick * 0.84]], 8, CUT_WOOD, turn, at)
 
 
-## A low paling round it, with a mound for each grave, in rows. They put no names up.
+## A low stone wall round it with an arched gate in the middle of its front, a cross at the far
+## end, and a mound and a marker for each grave, in rows.
 func _graveyard(maker: Maker, earth: Maker, size: Vector2, stage: int, graves: int) -> void:
 	if stage == 0:
 		_stakes(maker, size)
 		return
-	var half := size / 2.0 - Vector2(0.08, 0.08)
-	var posts := 9
+	var half := size / 2.0 - Vector2(0.10, 0.10)
+	var courses := clampi(stage, 1, 3)
+	const GAP := 0.34  # Half the way in.
 	for side: float in [-1.0, 1.0]:
-		for i in posts:
-			var along := lerpf(-1.0, 1.0, float(i) / (posts - 1))
-			maker.box(Vector3(along * half.x, 0.13, side * half.y), Vector3(0.04, 0.26, 0.04), TIMBER)
-			maker.box(Vector3(side * half.x, 0.13, along * half.y), Vector3(0.04, 0.26, 0.04), TIMBER)
-		maker.box(Vector3(0, 0.2, side * half.y), Vector3(half.x * 2.0, 0.03, 0.03), TIMBER_DARK)
-		# A gap in the middle of one side to walk in by.
-		for part: float in [-1.0, 1.0]:
-			maker.box(Vector3(side * half.x, 0.2, part * half.y * 0.62), Vector3(0.03, 0.03, half.y * 0.76), TIMBER_DARK)
+		_dry_wall(maker, Vector2(side * half.x, -half.y), Vector2(side * half.x, half.y), courses)
+		_dry_wall(maker, Vector2(side * half.x, half.y), Vector2(side * GAP, half.y), courses)
+	_dry_wall(maker, Vector2(-half.x, -half.y), Vector2(half.x, -half.y), courses)
+	if stage < STAGES:
+		return
+	# The gate: two piers, and an arch of stones from one to the other.
+	for side: float in [-1.0, 1.0]:
+		for i in 5:
+			maker.box(Vector3(side * GAP, 0.07 + i * 0.14, half.y), Vector3(0.18 - i % 2 * 0.02, 0.135, 0.20 - i % 2 * 0.02), STONE * (0.95 + i % 3 * 0.12))
+	const STONES := 9
+	for i in STONES:
+		var angle := PI * (i + 0.5) / STONES
+		var out := Vector3(cos(angle) * GAP, 0.70 + sin(angle) * GAP, half.y)
+		maker.box(out, Vector3(0.15, 0.135, 0.18), STONE * (1.0 + i % 3 * 0.12), Basis(Vector3.BACK, angle))
+	_grave_cross(maker, Vector3(0, 0.70 + GAP + 0.06, half.y), 0.20, STONE * 1.25, 0.0)
+	# A tall cross for all of them, against the far wall.
+	maker.box(Vector3(0, 0.05, -half.y + 0.20), Vector3(0.30, 0.10, 0.20), STONE * 0.9)
+	_grave_cross(maker, Vector3(0, 0.08, -half.y + 0.20), 0.72, TIMBER, 0.0)
 	var cells := Vector2i(size)
 	for grave in mini(graves, cells.x * cells.y * 4):
 		var cell := grave % (cells.x * cells.y)
 		var row := grave / (cells.x * cells.y)
-		var at := Vector3(cell % cells.x - (cells.x - 1) / 2.0, 0.0, cell / cells.x - (cells.y - 1) / 2.0)
-		at += Vector3(-0.2 + (row % 2) * 0.4, 0.0, -0.18 + (row / 2) * 0.36)
-		earth.box(at + Vector3(0, 0.03, 0), Vector3(0.32, 0.06, 0.16), EARTH * 0.8)
-		earth.box(at + Vector3(0, 0.07, 0), Vector3(0.24, 0.03, 0.1), EARTH)
+		var at := Vector3(cell % cells.x - (cells.x - 1) / 2.0, 0.0, cell / cells.x - (cells.y - 1) / 2.0) * 0.84
+		at += Vector3(-0.2 + (row % 2) * 0.4, 0.0, -0.16 + (row / 2) * 0.38)
+		earth.box(at + Vector3(0.03, 0.03, 0), Vector3(0.28, 0.06, 0.15), EARTH * 0.8)
+		earth.box(at + Vector3(0.03, 0.07, 0), Vector3(0.20, 0.03, 0.09), EARTH)
+		_marker(maker, at + Vector3(-0.14, 0.0, 0.0), grave * 5 % 7, sin(grave * 7.3))
+
+
+## What stands at the head of one grave: a wooden cross, a slab with a round or a square head,
+## a plain board, a stone cross, or a rough stone. `lean` is from -1 to 1.
+func _marker(maker: Maker, at: Vector3, sort: int, lean: float) -> void:
+	var turn := Basis(Vector3.RIGHT, lean * 0.12) * Basis(Vector3.BACK, lean * 0.08)
+	var stone := STONE * (1.15 + lean * 0.2)
+	match sort:
+		0, 3:
+			_grave_cross(maker, at, 0.25, TIMBER * 1.3, lean * 0.14)
+		1:
+			maker.box(at + Vector3(0, 0.09, 0), Vector3(0.045, 0.18, 0.15), stone, turn)
+			for i in 5:  # Rounded off at the top.
+				var angle := PI * (i + 0.5) / 5
+				maker.box(at + Vector3(0, 0.175 + sin(angle) * 0.03, cos(angle) * 0.04), Vector3(0.045, 0.06, 0.05), stone, turn)
+		2:
+			maker.box(at + Vector3(0, 0.10, 0), Vector3(0.05, 0.20, 0.13), stone * 0.85, turn)
+		4:
+			maker.box(at + Vector3(0, 0.10, 0), Vector3(0.025, 0.20, 0.12), BOARDS, turn)
+		5:
+			_grave_cross(maker, at, 0.23, stone, lean * 0.10)
+		_:
+			maker.box(at + Vector3(0, 0.05, 0), Vector3(0.10, 0.11, 0.13), stone * 0.75, turn * Basis(Vector3.UP, lean))
+
+
+## A cross that faces out along x, or for one as wide as the gate, along z.
+func _grave_cross(maker: Maker, at: Vector3, tall: float, color: Color, lean: float) -> void:
+	var turn := Basis(Vector3.RIGHT, lean)
+	var thick := tall * 0.13
+	maker.box(at + turn * Vector3(0, tall / 2.0, 0), Vector3(thick, tall, thick), color, turn)
+	maker.box(at + turn * Vector3(0, tall * 0.68, 0), Vector3(thick, thick, tall * 0.62), color, turn)
+
+
+## Rough stones laid without mortar, in so many courses, from one place to another.
+func _dry_wall(maker: Maker, from: Vector2, to: Vector2, courses: int) -> void:
+	const LONG := 0.20
+	const HIGH := 0.085
+	var way := to - from
+	var turn := Basis(Vector3.UP, -way.angle())
+	for course in courses:
+		var count := maxi(1, roundi(way.length() / LONG))
+		for i in count:
+			var part := (i + (0.5 if course % 2 == 0 else 0.35)) / count
+			var at := from + way * part
+			var odd := sin(i * 12.9 + course * 7.1 + from.x * 3.0 + from.y * 5.0)
+			maker.box(
+				Vector3(at.x, HIGH * (course + 0.5), at.y), Vector3(way.length() / count * 0.97, HIGH * (0.96 + odd * 0.06), 0.14 - course * 0.015 + odd * 0.015),
+				STONE * (1.0 + odd * 0.22), turn
+			)
 
 
 ## Two pits with spoil thrown up round them, a plank to walk out on, and heaps of yellow ore.

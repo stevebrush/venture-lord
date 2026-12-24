@@ -7,16 +7,16 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
-const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -28,8 +28,10 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const BUILDS := {
 	Kind.WATER: Defs.WELL, Kind.THEFT: Defs.WATCH_HOUSE, Kind.CATCH: Defs.SMOKEHOUSE,
 	Kind.COLD_MEALS: Defs.KITCHEN, Kind.GRIEF: Defs.CHAPEL, Kind.HOMES: Defs.HOUSE,
-	Kind.FISH_LEAVE: Defs.HUNTING_CAMP,
+	Kind.FISH_LEAVE: Defs.HUNTING_CAMP, Kind.DEAD: Defs.GRAVEYARD,
 }
+## News, and not trouble, that comes before any of it.
+const FIRST: Array[Kind] = [Kind.STURGEON, Kind.ENGINEER]
 ## Those that are news even when what would help has to wait for a ship. The rest are kept
 ## until it has come.
 const TOLD_ANYWAY: Array[Kind] = [Kind.WATER, Kind.THEFT]
@@ -41,7 +43,7 @@ const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300, Kind.FIR
 static func new_day(sim: Colony) -> void:
 	if sim.needs_off or sim.settlers.is_empty():
 		return
-	for kind: Kind in Kind.values():
+	for kind: Kind in FIRST + Kind.values():
 		if not _may_say(sim, kind):
 			continue
 		if BUILDS.has(kind) and sim.ship.keeps_waiting(BUILDS[kind]) and not TOLD_ANYWAY.has(kind):
@@ -49,11 +51,13 @@ static func new_day(sim: Colony) -> void:
 		if not is_so(sim, kind):
 			continue
 		# If London has asked for it, the player knows of it already. A thief is news all the same.
-		if BUILDS.has(kind) and kind != Kind.THEFT and Research.is_suggested(sim, BUILDS[kind]):
+		if BUILDS.has(kind) and kind not in [Kind.THEFT, Kind.DEAD] and Research.is_suggested(sim, BUILDS[kind]):
 			continue
-		var given := {"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "kept_bad": int(sim.keeps_bad_food), "sick_of": Health.main_cause(sim)}
+		var given := {"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "sick_of": Health.main_cause(sim)}
 		if BUILDS.has(kind):
 			given["building"] = BUILDS[kind]
+		elif kind == Kind.ENGINEER:
+			given["building"] = _to_study(sim)
 		sim.warnings.append(given)
 		return
 
@@ -68,6 +72,23 @@ static func _may_say(sim: Colony, kind: Kind) -> bool:
 ## Whether there is one of these, finished, or being built if `soon`.
 static func has(sim: Colony, kind: String, soon := false) -> bool:
 	return sim.buildings.any(func(each: Building) -> bool: return each.kind == kind and (each.done or soon))
+
+
+static func is_coming(sim: Colony, kind: String) -> bool:
+	return sim.buildings.any(func(each: Building) -> bool: return each.kind == kind and not each.done and not each.dismantling)
+
+
+## How many could sleep under a roof once all that is being built is up.
+static func homes_soon(sim: Colony) -> int:
+	return sim.buildings.reduce(func(total: int, each: Building) -> int: return total + (0 if each.dismantling else int(each.def()["homes"])), 0)
+
+
+## The first thing that the engineer could be asked for, or "".
+static func _to_study(sim: Colony) -> String:
+	for kind in Research.KINDS:
+		if Research.can_study(sim, kind):
+			return kind
+	return ""
 
 
 ## Whether there is cause to say it, as things are, and nothing has been done about it.
@@ -86,7 +107,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 				return false
 			return Health.causes(sim).has(Settler.Cause.WATER) or Water.shore_water(sim) > B.Water.POOR and _drinks_from_the_shore(sim)
 		Kind.ROT:
-			return sim.barrels_gone_bad >= B.WARN_ROT
+			return sim.barrels_gone_bad >= B.WARN_ROT and not is_coming(sim, Defs.STOREHOUSE)
 		Kind.RATS:
 			return sim.barrels_gnawed >= B.WARN_RATS
 		Kind.NO_FIRE:
@@ -113,11 +134,15 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.WINTER:
 			var month: int = Calendar.date(sim.day())["month"]
 			var is_near := month >= B.WARN_WINTER or month <= 2
-			return is_near and Housing.homes(sim) < sim.settlers.size() * 3 / 4
+			return is_near and homes_soon(sim) < sim.settlers.size() * 3 / 4
 		Kind.FIREWOOD:
 			return Winter.is_short(sim)
 		Kind.FISH_LEAVE:  # At Jamestown, where there is little else to eat that winter.
 			return sim.ship.is_real and Calendar.is_in_season(sim.day(), B.WARN_FISH_LEAVE, B.FISH_RETURN) and not has(sim, Defs.HUNTING_CAMP, true)
+		Kind.STURGEON:
+			return Fishing.season(sim) == Fishing.Season.RUN
+		Kind.ENGINEER:
+			return sim.studying == "" and sim.studied.is_empty() and _to_study(sim) != ""
 		Kind.LONDON:
 			return sim.ending == Standing.Ending.PLAYING and sim.day() >= B.WARN_LONDON and Standing.would_be(sim) < B.WARNED_BELOW
 	return false

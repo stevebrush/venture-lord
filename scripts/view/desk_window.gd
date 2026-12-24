@@ -3,7 +3,6 @@ extends "res://scripts/view/float_window.gd"
 ## and what the advisers think.
 
 signal rations_cut(on: bool)
-signal bad_food_ruled(keep: bool)  ## Whether to keep what has gone bad.
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
 signal lumber_loaded(count: int)  ## On the ship that waits.
@@ -34,39 +33,17 @@ const ADVICE_FADES := 30  ## Days until something said before is news again.
 const HEIGHT := 372.0
 const BAR := 20.0  ## Room for the scroll bar.
 const FACE := Vector2(60, 72)
-const FIRST_LETTER := "To the governor, from the Council in London. The ships have set you down with what men and provisions could be got, and will sail for home once you are settled and they have their lading. A long passage will have eaten up much of what was meant to feed you ashore, so we will send a good deal more by the next ship. Until then keep them alive and in good order, and as our instructions direct, see to these things:"
-const LATER_LETTER := "To the governor, from the Council in London. We have sent you more men and what provisions could be got. Before our next ship comes, see to these things:"
-const RATIONS := {  ## Whether they are cut.
-	false: ["Full", "Everyone eats as much as they need."],
-	true: ["Short", "Food lasts a quarter longer. People grumble, and slowly grow hungry."],
-}
-const SABBATH := {
-	true: ["Keep it", "Nobody works on Sundays but the cooks, and the fishers and hunters out at their posts. Everyone works faster in the week after, which nearly makes up for it. Fewer steal or run off."],
-	false: ["Work", "People work on Sundays too, at their usual pace all week. With a chapel standing, they grumble at it."],
-}
-const IDLE := {
-	true: ["Starve them", "Whoever won't work, or has had no work for a week, gets half of what they need, and hates it. Not the sick, or women keeping house. The idle go by themselves wherever people are missing, unless you sent people home from there."],
-	false: ["Feed all", "Everyone eats alike, working or not."],
-}
-const BAD_FOOD := {
-	true: ["Keep it", "Something to eat when little else is left. It makes people ill, less so if it is cooked, and soon turns the barrels beside it."],
-	false: ["Throw it out", "It is gone by the end of the day, before it can turn the rest."],
-}
+const LETTER := "From the Council in London. Before our next ship comes, see to these things:"
 
-var rations: Dictionary[bool, Button] = {}
-var _rations_note: Label
-var bad_food: Dictionary[bool, Button] = {}
-var sabbath: Dictionary[bool, Button] = {}
-var _sabbath_note: Label
-var idle: Dictionary[bool, Button] = {}
-var _idle_note: Label
+## For each rule there can be, once there is a way to keep it.
+var switches: Dictionary[String, CheckButton] = {}
+var _no_rules: Label
 
 var _tab := Tab.ORDERS
 var _tabs: Dictionary[int, Button] = {}
 var _pages: Dictionary[int, VBoxContainer] = {}
 var _ship: Label
 var load_button: Button
-var _letter: Label
 var _orders: VBoxContainer
 var _shown := ""  ## What the list of orders was last made for.
 var _thinks: Label
@@ -74,12 +51,13 @@ var _opinion: ProgressBar
 var _term: Label
 var _would_be: Label
 var _matters: Judgment
-var _meals: Label
 var _advice: Array[Label] = []
 var _advisers: Array[Dictionary] = []  ## The "row" for each of those, the "face" and its "dot".
 var _advice_fresh: Dictionary[String, bool] = {}  ## What was new when the page was opened.
 var _advice_read: Dictionary[String, int] = {}  ## What has been read, and the last day it was still so.
 var _advice_now: Array[Array] = []
+var _advice_since: Dictionary[String, int] = {}  ## When each was first said, as a count of the times they were asked.
+var _advice_batch := 0
 var _advice_day := -1
 var _advice_dot: Control
 
@@ -97,9 +75,7 @@ func _init() -> void:
 		_pages[tab] = page
 	_write_letter(_pages[Tab.ORDERS])
 	_write_standing(_pages[Tab.STANDING])
-	var rules := _scrolling(_pages[Tab.RULES])
-	_write_food_rules(rules)
-	_write_rules(rules)
+	_write_rules(_pages[Tab.RULES])
 	var advice := _scrolling(_pages[Tab.ADVICE])
 	for i in Advice.MOST:
 		_add_adviser(advice)
@@ -138,6 +114,10 @@ func _add_adviser(list: VBoxContainer) -> void:
 	_advisers.append({"row": row, "face": face, "dot": Widgets.dot(face)})
 
 
+func _turn_to_first_tab() -> void:
+	_tab = Tab.ORDERS
+
+
 func refresh(sim: Colony) -> void:
 	if not visible:
 		return
@@ -151,26 +131,10 @@ func refresh(sim: Colony) -> void:
 		Tab.STANDING:
 			_show_standing(sim)
 		Tab.RULES:
-			var can_cut := Food.can_cut_rations(sim)
-			for cut in rations:
-				rations[cut].set_pressed_no_signal(cut == (sim.ration == B.Ration.SHORT))
-			rations[true].disabled = not can_cut
-			_rations_note.visible = not can_cut
-			_meals.text = _meals_text(sim)
-			for keep in bad_food:
-				bad_food[keep].set_pressed_no_signal(keep == sim.keeps_bad_food)
-			var has_chapel := not Worship.chapels(sim).is_empty()
-			for keep in sabbath:
-				sabbath[keep].set_pressed_no_signal(keep == sim.keeps_sabbath)
-				sabbath[keep].disabled = not has_chapel
-			_sabbath_note.visible = not has_chapel
-			var has_watch := Discipline.has_watch(sim)
-			for on in idle:
-				idle[on].set_pressed_no_signal(on == sim.no_work_no_food)
-				idle[on].disabled = not has_watch
-			_idle_note.visible = not has_watch
+			_show_rules(sim)
 		Tab.ADVICE:
-			var said := Advice.for_colony(sim)
+			has_new_advice(sim)
+			var said := _advice_now
 			for i in _advice.size():
 				_advisers[i]["row"].visible = i < said.size()
 				if i < said.size():
@@ -179,13 +143,32 @@ func refresh(sim: Colony) -> void:
 					_advisers[i]["dot"].visible = _advice_fresh.has(said[i][1])
 
 
+## What they say, with what they have only just begun to say at the top. What they began to say
+## together stays in the order they give it, the most pressing first.
+func _newest_first(said: Array[Array]) -> Array[Array]:
+	_advice_batch += 1
+	var since: Dictionary[String, int] = {}
+	for each in said:
+		since[each[1]] = _advice_since.get(each[1], _advice_batch)
+	_advice_since = since
+	var order := range(said.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var gap := since[said[a][1]] - since[said[b][1]]
+		return gap > 0 or (gap == 0 and a < b)
+	)
+	var sorted: Array[Array] = []
+	for i: int in order:
+		sorted.append(said[i])
+	return sorted
+
+
 ## Whether the advisers have something to say that the player hasn't read. They are asked
 ## once a day, or all the while their page is open.
 func has_new_advice(sim: Colony) -> bool:
 	var is_reading := visible and _tab == Tab.ADVICE
 	if is_reading or _advice_day != sim.day():
 		_advice_day = sim.day()
-		_advice_now = Advice.for_colony(sim)
+		_advice_now = _newest_first(Advice.for_colony(sim))
 	if not is_reading:
 		_advice_fresh.clear()
 	var is_new := false
@@ -210,12 +193,10 @@ func _write_letter(page: VBoxContainer) -> void:
 	load_button.pressed.connect(func() -> void: lumber_loaded.emit(LUMBER_LOAD))
 	page.add_child(load_button)
 	page.add_child(HSeparator.new())
-	_letter = _line("")
-	page.add_child(_letter)
+	page.add_child(_line(LETTER))
 	_orders = VBoxContainer.new()
 	_orders.add_theme_constant_override("separation", 10)
 	page.add_child(_orders)
-	page.add_child(_line("The more of this is done when our next ship comes, the more it is worth our while to send another well laden."))
 
 
 ## The list is only made again when something about it changes.
@@ -225,18 +206,19 @@ func _show_orders(sim: Colony) -> void:
 	load_button.visible = Lading.is_loading(sim)
 	load_button.disabled = spare < mini(LUMBER_LOAD, Lading.room(sim))
 	load_button.tooltip_text = "You have %d to spare" % spare
-	_letter.text = FIRST_LETTER if sim.ship.landings.is_empty() else LATER_LETTER
 	var list := []
 	for order in Orders.current(sim):
 		var count := Orders.progress(sim, order)
 		var note := "" if count.y == 1 else "%d of %d" % [mini(count.x, count.y), count.y]
-		list.append([order, count.x >= count.y, note])
+		if order == Orders.Order.SURVIVORS:
+			note = "%d alive" % count.x
+		list.append([order, count.x >= count.y and not Orders.waits_for_ship(order), note])
 	if str(list) == _shown:
 		return
 	_shown = str(list)
 	Widgets.clear(_orders)
 	for entry: Array in list:
-		_orders.add_child(Widgets.order_row(entry[0], entry[1], entry[2], WIDTH))
+		_orders.add_child(Widgets.order_row(sim, entry[0], entry[1], entry[2], WIDTH))
 
 
 func _ship_text(sim: Colony) -> String:
@@ -297,57 +279,32 @@ func _show_standing(sim: Colony) -> void:
 		_term.text = "Your term is over. They still write with each ship."
 
 
-func _write_food_rules(page: VBoxContainer) -> void:
-	page.add_child(Widgets.section("Rations"))
-	_rations_note = _line("They can be cut once there is a storehouse to give them out from.", WIDTH - BAR)
-	Widgets.tint(_rations_note, Widgets.INK_FADED)
-	page.add_child(_rations_note)
-	for cut: bool in RATIONS:
-		rations[cut] = _add_rule(page, RATIONS[cut], func() -> void: rations_cut.emit(cut))
-	_meals = _line("", WIDTH - BAR)
-	Widgets.tint(_meals, Widgets.INK_FADED)
-	page.add_child(_meals)
-	page.add_child(Widgets.section("Food that has gone bad"))
-	for keep: bool in BAD_FOOD:
-		bad_food[keep] = _add_rule(page, BAD_FOOD[keep], func() -> void: bad_food_ruled.emit(keep))
-
-
 func _write_rules(page: VBoxContainer) -> void:
-	page.add_child(Widgets.section("The Sabbath"))
-	_sabbath_note = _line("Once there is a chapel.")
-	Widgets.tint(_sabbath_note, Widgets.INK_FADED)
-	page.add_child(_sabbath_note)
-	for keep: bool in SABBATH:
-		sabbath[keep] = _add_rule(page, SABBATH[keep], func() -> void: sabbath_ruled.emit(keep))
-	page.add_child(Widgets.section("He who does not work shall not eat"))
-	_idle_note = _line("Once there is a watch house to see it kept.")
-	Widgets.tint(_idle_note, Widgets.INK_FADED)
-	page.add_child(_idle_note)
-	for on: bool in IDLE:
-		idle[on] = _add_rule(page, IDLE[on], func() -> void: idle_ruled.emit(on))
+	_no_rules = _line("There are no rules to make yet.")
+	Widgets.tint(_no_rules, Widgets.INK_FADED)
+	page.add_child(_no_rules)
+	_add_rule(page, "rations", "Short rations", "Food lasts longer, and people grumble", rations_cut)
+	_add_rule(page, "sabbath", "Keep the Sabbath", "A day of rest on Sundays", sabbath_ruled)
+	_add_rule(page, "idle", "No work, no food", "Those who won't work get half of what they need", idle_ruled)
 
 
-## A button with what it means beside it.
-func _add_rule(page: VBoxContainer, words: Array, action: Callable) -> Button:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	page.add_child(row)
-	var button := Widgets.button(words[0], true)
-	button.custom_minimum_size.x = 100
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.pressed.connect(action)
-	row.add_child(button)
-	row.add_child(_line(words[1], WIDTH - 112.0 - BAR))
-	return button
+func _add_rule(page: VBoxContainer, rule: String, name: String, meaning: String, ruled: Signal) -> void:
+	switches[rule] = Widgets.switch(name, meaning)
+	switches[rule].toggled.connect(func(on: bool) -> void: ruled.emit(on))
+	page.add_child(switches[rule])
 
 
-## How long food lasts on these rations, and the meals that are ready.
-func _meals_text(sim: Colony) -> String:
-	var text := "There is food for %s at this rate" % Widgets.days(int(Food.days_of_food(sim)))
-	if not sim.buildings.any(func(each: Building) -> bool: return each.job() == Defs.Job.COOK):
-		return text + ", and no cook fire."
-	var days := int(Food.days_of_meals(sim))
-	return text + (", with meals ready for %s." % Widgets.days(days) if days > 0 else ", and no meals to spare.")
+## Only those that can be kept are shown.
+func _show_rules(sim: Colony) -> void:
+	_show_rule("rations", sim.ration == B.Ration.SHORT, Food.can_cut_rations(sim))
+	_show_rule("sabbath", sim.keeps_sabbath, not Worship.chapels(sim).is_empty())
+	_show_rule("idle", sim.no_work_no_food, Discipline.has_watch(sim))
+	_no_rules.visible = not switches.values().any(func(each: CheckButton) -> bool: return each.visible)
+
+
+func _show_rule(rule: String, is_on: bool, can_keep: bool) -> void:
+	switches[rule].visible = can_keep
+	switches[rule].set_pressed_no_signal(is_on)
 
 
 func _line(text: String, width := WIDTH) -> Label:

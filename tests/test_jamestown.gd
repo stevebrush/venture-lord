@@ -5,6 +5,7 @@ extends "res://tests/test_colony.gd"
 
 const Advice := preload("res://scripts/view/advice.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -70,45 +71,32 @@ func test_jamestown_the_river_is_told_of() -> void:
 
 func test_jamestown_corn_unasked() -> void:
 	var sim := _jamestown()
-	var near := sim.neighbors
 	Trading.meet(sim)
-	near.ticks_left = 100000  # No other visit first.
 	_skip_to(sim, B.RELIEF_FROM - 2)
-	var before := sim.total_food()
-	_run(sim, 1)
-	check_eq(near.visit, Neighbors.Visit.AWAY, "they set out too soon")
-	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.COMING, 3)
-	check_eq(near.relief, B.RELIEF, "what they set out with")
+	check(not Trading.has_relief(sim), "they would give corn before their harvest")
+	_skip_to(sim, B.RELIEF_FROM + 1)
+	check(Trading.has_relief(sim), "they have none to give")
+	check_eq(sim.neighbors.visit, Neighbors.Visit.AWAY, "they come with it themselves")
+	var party := Expedition.new()
+	Trading.give_relief(sim, party)
+	check_eq(party.given, B.RELIEF, "barrels given")
+	check(not Trading.has_relief(sim), "there is more for the next who come")
 	check(_reload(sim).to_json() == sim.to_json(), "differs on loading")
-	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.HERE, 20)
-	check_eq(sim.total_food() - before, B.RELIEF, "barrels given")
-	check(_told(sim, "relief"), "no word of it")
-	check_eq(near.presses, 100, "what they ask on the day they give")
-	check(near.food > 0, "they have nothing to trade as well")
-	sim.apply_command({"type": "end_visit"})
-	check_eq(near.relief, 0, "once they have gone")
-	# Only once.
-	_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.HERE, 70)
-	check_eq(near.visit, Neighbors.Visit.HERE, "they never come back")
-	check_eq(near.relief, 0, "a second gift")
 
 
 func test_jamestown_no_corn_for_an_enemy() -> void:
 	var sim := _jamestown()
 	Trading.meet(sim)
 	sim.neighbors.regard = B.REGARD_REFUSES - 5
-	sim.neighbors.ticks_left = 1000000
-	_skip_to(sim, B.RELIEF_FROM - 1)
-	_run(sim, 5)
-	check_eq(sim.neighbors.visit, Neighbors.Visit.AWAY, "they bring corn to people they hate")
+	_skip_to(sim, B.RELIEF_FROM + 1)
+	check(not Trading.has_relief(sim), "they give corn to people they hate")
 	sim.neighbors.regard = 50
-	_run(sim, 2)
-	check_eq(sim.neighbors.visit, Neighbors.Visit.COMING, "they won't come once it is put right")
-	# Nobody brings it anywhere else.
+	check(Trading.has_relief(sim), "they won't give it once it is put right")
+	# Nobody has any for a colony anywhere else.
 	var elsewhere := _colony()
-	_skip_to(elsewhere, B.RELIEF_FROM - 1)
-	_run(elsewhere, 5)
-	check(not elsewhere.neighbors.is_met, "they came to another colony")
+	Trading.meet(elsewhere)
+	_skip_to(elsewhere, B.RELIEF_FROM + 1)
+	check(not Trading.has_relief(elsewhere), "they give it to another colony")
 
 
 func test_jamestown_they_press_the_hungry() -> void:

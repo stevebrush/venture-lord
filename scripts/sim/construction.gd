@@ -290,6 +290,8 @@ static func finish(sim: Colony, site: Building) -> void:
 	site.done = true
 	if not site.is_open():
 		sim.map.block(site.rect())
+	elif site.kind == Defs.GRAVEYARD:
+		sim.map.wall_in(site.rect())
 	sim.revision += 1
 	for settler in sim.settlers:
 		if settler.task == Settler.Task.BUILD and settler.to_id == site.id:

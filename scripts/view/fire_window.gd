@@ -68,8 +68,8 @@ func open(sim: Colony) -> void:
 	if there.is_empty():
 		words += "Nothing else stands close enough for the fire to reach."
 	else:
-		words += "The fire will jump to any roof within %s, and from that to the next. It can't get past one that is kept wet. You have %s fit to carry water, and each roof takes %d: enough for %s." % [
-			Widgets.feet(B.FIRE_JUMPS), Widgets.people(hands), B.FIRE_HANDS, "none of them" if most == 0 else ("all of them" if most >= there.size() else str(most))
+		words += "It will spread to the roofs beside it, but not past one that is kept wet. You have %s fit to carry water, and each roof takes %d: enough for %s." % [
+			Widgets.people(hands), B.FIRE_HANDS, "none of them" if most == 0 else ("all of them" if most >= there.size() else str(most))
 		]
 	_text.text = words
 	_heading.visible = not there.is_empty()

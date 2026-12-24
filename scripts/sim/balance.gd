@@ -68,7 +68,7 @@ const AGAINST_DIRT := -4  ## For sending home worthless ore.
 
 ## The fire of the first winter. See fire.gd.
 const FIRE_AFTER := Vector2i(4, 10)  ## Days after the first ship, for the first hard frost or else at last.
-const FIRE_JUMPS := 2  ## Cells.
+const FIRE_JUMPS := 1  ## Cells, so only to a roof right beside it.
 const FIRE_CATCHES := TICKS_PER_DAY / 4  ## From one roof to the next.
 const FIRE_LASTS := TICKS_PER_DAY
 const FIRE_HANDS := 20  ## People to keep one roof wet.
@@ -123,6 +123,7 @@ const COST_OPEN := 1.0
 const COST_MARSH := 1.5
 const COST_FORD := 3.0
 const COST_TREE := 1.0  ## Added to the ground's own cost.
+const COST_WALLED := 30.0  ## Added, when choosing a way, inside a graveyard's wall.
 const COST_SLOPE := 0.5  ## The same, for each step from the bottom of a slope to the top.
 const FIELD_SLOPE := 1  ## Steps in one cell that corn can still be planted on.
 const STEEP := 3  ## Steps in one cell that nobody can climb.
@@ -137,6 +138,7 @@ const SKILL_RATE := 2
 const CUT_TICKS := 4 * TICKS_PER_DAY / 3  ## For one load.
 const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
+const FELL_TOGETHER := 4  ## People at one tree, if there are no others to cut.
 
 ## How much of each good one person carries at a time.
 const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4, Good.CATCH: 3}
@@ -191,25 +193,30 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
 	Complaint.COLD_FOOD: -20, Complaint.RAIN: -12,
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
-	Complaint.DEATHS: -3, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
+	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
-	Complaint.RATS: -8, Complaint.NO_HEARTH: -20,
+	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
 const WET_FOR := 2  ## Days after it rains before those outside are dry again.
 const MEAL_REMEMBERED := 14 * TICKS_PER_DAY
 const GRIEVES_FOR := 40  ## Days, or half that with hot meals inside them.
-const DEATHS_REMEMBERED := 10  ## Days, by those who weren't their friends.
-const MOST_DEATHS := -9
-const LOSES_A_DAY := 4
-const REGAINS_A_DAY := 3
+## Everyone minds each death of the last so many days, in full after the first FEW_DEATHS, and
+## how much of the colony lies sick: SICKLY is what they would mind if all of it did.
+const DEATHS_REMEMBERED := 30
+const FEW_DEATHS := 1
+const MOST_DEATHS := -24
+const FEW_SICK := 10  ## Percent of everyone, that nobody else minds.
+## People lose heart quickly, and are slow to get it back.
+const LOSES_A_DAY := 6
+const REGAINS_A_DAY := 1
 ## Added to that by a hot meal, and by good news: a harvest, or explorers safely back.
 const MEAL_CHEERS := 1
 const NEWS_CHEERS := 3
@@ -223,11 +230,12 @@ const WARN_HUNGRY := 10  ## Percent of everyone.
 const WARN_FOOD := 25.0  ## Days of it left.
 const WARN_SICK := 6  ## People.
 const WARN_ROT := 5  ## Barrels gone bad.
+const BAD_SHOWS := 2  ## The same in one store, before a sign hangs over it.
 const WARN_RATS := 5  ## Barrels eaten by them.
 const WARN_NO_FIRE := 6  ## Days after landing.
 const WARN_MORALE := 40  ## On average.
 const WARN_WINTER := 9  ## The month from which they talk of roofs.
-const WARN_DEATHS := 4  ## In a short time, before they talk of a chapel.
+const WARN_DEATHS := 8  ## Within DEATHS_REMEMBERED days, before they talk of a chapel.
 const WARN_CAUGHT := 5  ## People sick from each other at once, before they talk of houses.
 const WARN_COLD := 25  ## Percent of everyone who still eat cold, before they talk of a kitchen.
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
@@ -260,8 +268,8 @@ const GLAD := {
 ## Low spirits bring on sickness and kill: at morale 0, the odds of falling sick are
 ## GLOOM_SICKENS percent higher, and of dying of it GLOOM_KILLS points higher. Each point
 ## of good spirits takes SPIRITS_GUARD percent off the first, and a point off the second.
-const GLOOM_SICKENS := 50
-const GLOOM_KILLS := 10
+const GLOOM_SICKENS := 15
+const GLOOM_KILLS := 4
 const SPIRITS_GUARD := 3
 
 ## The dead. Within BODY_REACH tiles of one lying unburied, people take in BODY_TAINT a day
@@ -283,7 +291,7 @@ const BODIES_SEEN := 4  ## Regard the neighbors lose, on a visit, if the dead li
 ## HUNGRY_STEALS percent of that; with the Sabbath kept, SABBATH_STEADIES percent; for
 ## DETERRED_DAYS after someone is caught, DETERRED percent; and if every store with food
 ## is guarded, GUARDED_ODDS percent. A guarded thief is CAUGHT percent of the time.
-const STEALS_BELOW := 45
+const STEALS_BELOW := 30
 const THEFT_ODDS := 300
 const HUNGRY_STEALS := 200
 const SABBATH_STEADIES := 50
@@ -305,9 +313,9 @@ const PATROL_STINT := TICKS_PER_DAY / 4  ## Standing by a store on the rounds.
 ## 10,000, SABBATH_STEADIES percent of that with the Sabbath kept, and WATCH_KEEPS percent
 ## with a watch on duty. They take whatever tool they have, and the neighbors think the
 ## less of a colony men run from. London counts each against the governor.
-const DESERTS_BELOW := 20
+const DESERTS_BELOW := 15
 const LOW_DAYS := 5
-const DESERT_ODDS := 400
+const DESERT_ODDS := 150
 const WATCH_KEEPS := 50
 const DESERTER_TELLS := 3  ## Regard the neighbors lose for each.
 const GONE_AT := 25.0  ## Tiles from the landing place where a deserter is lost to sight.
@@ -326,7 +334,7 @@ const DEMEANORS := {  ## How many in a hundred, near enough.
 const MINDS := {
 	Demeanor.STEADY: {},
 	Demeanor.MOODY: {
-		Complaint.GRIEF: 160, Complaint.DEATHS: 200, Complaint.RAIN: 130,
+		Complaint.GRIEF: 160, Complaint.DEATHS: 130, Complaint.RAIN: 130,
 		Complaint.SHORT_RATIONS: 130, Complaint.HATED_JOB: 130,
 	},
 	Demeanor.JOLLY: {
@@ -341,9 +349,9 @@ const MINDS := {
 const HATES_A_JOB := 20  ## People in a hundred who can't stand one kind of work.
 
 ## How fast people work, as a percentage, with morale at 0. At 100 it is 100.
-const SLOWEST := 60
-const REFUSES_AT := 10  ## Below this people won't work, until they are back to
-const WORKS_AGAIN_AT := 20  ## this.
+const SLOWEST := 75
+const REFUSES_AT := 5  ## Below this people won't work, until they are back to
+const WORKS_AGAIN_AT := 12  ## this.
 
 ## Cooking and fishing, in ticks for one person.
 const COOK_TICKS := TICKS_PER_DAY / 2  ## For a barrel.
@@ -512,9 +520,7 @@ const MOST_FISH := 28 * FISH  ## At one spot.
 const FISH_A_WEEK := 7 * FISH / 5
 const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are left.
 ## The seasons for fish, as (month, day). While the sturgeon run, people catch RUN_CATCH
-## percent, and it takes nothing from what a spot has, as more keep coming in. Everyone hears of it
-## from RUN_TOLD, in time to get ready. In winter there are none at all.
-const RUN_TOLD := Vector2i(5, 25)
+## percent, and it takes nothing from what a spot has, as more keep coming in. In winter there are none at all.
 const RUN_FROM := Vector2i(6, 15)
 const RUN_TO := Vector2i(7, 31)
 const RUN_CATCH := 300
@@ -710,7 +716,7 @@ const GLUT_LASTS := 98  ## Percent left after a day.
 ## Days before they set out: once explorers have reached their town, and after they are home again.
 ## The walk takes them another three to six each way.
 const FIRST_VISIT := Vector2i(6, 9)
-const DAYS_BETWEEN_VISITS := Vector2i(34, 50)
+const DAYS_BETWEEN_VISITS := Vector2i(50, 65)
 const VISITORS := 3  ## How many come, any other time.
 const VISIT_DAYS := 5  ## The longest they wait for an answer.
 
@@ -720,11 +726,15 @@ const VISIT_DAYS := 5  ## The longest they wait for an answer.
 const FIRST_COMES := 1
 const FIRST_COMES_FROM := 55
 const FIRST_MEN := 100  ## So George Percy wrote, all of them armed.
+const FIRST_STAYS := TICKS_PER_DAY / 2  ## They look round the camp, trade nothing, and go.
+const COME_TO_TRADE := Vector2i(34, 42)  ## Days until some of them come again, to trade.
+## The months, from and to, that they stay at home there, for their harvest and the great hunts.
+## Whoever wants their corn then has to go for it.
+const STAY_HOME := Vector2i(9, 10)
 const FIRST_SEEN_FROM := 14  ## Steps from the colony when somebody raises the alarm.
-## In the first autumn they set out with corn as a gift, for a colony they like as well as at
-## first.
-const RELIEF_FROM := 132  ## 10 September.
-const RELIEF_UNTIL := 183  ## They wait this long for a colony they won't trade with.
+## In the first autumn they give corn and bread, for nothing, to the first who come to their town.
+const RELIEF_FROM := 123  ## 1 September.
+const RELIEF_UNTIL := 200
 const RELIEF := 30  ## Barrels.
 ## Percent they ask of a colony with food for less than so many days, or with so many hungry
 ## in a hundred.
@@ -747,7 +757,6 @@ const DEAL_PLEASES_AFTER := 20  ## Days from one bargain in their town until the
 const REGARD_GIFT := 6
 const GIFT := 5  ## Pieces of copper, for the first.
 const GIFT_MORE := 3  ## Each one after costs this much more than the last.
-const REGARD_GIFT_AT_HOME := 12  ## For one taken to them. It says more.
 const GOOD_FRIENDS := 65  ## From here on they have more to teach.
 const REGARD_REFUSES := 20  ## Below this they won't trade, but may take a gift.
 ## What their town has to trade, against what a few people can carry to the colony.
@@ -760,6 +769,11 @@ const TOWN_ASKS_BY_BOAT := 70
 const TRADERS_GO := 6
 const TOWN_SEED := Vector2i(4, 7)
 const GAVE_GLUT := 3000  ## Having parted with this much lately halves what they can spare, in hundredths.
+
+## A root for the sick lasts so many days. Meanwhile, this percent as many of them die.
+const ROOT_LASTS := 40
+const ROOT_SAVES := 50
+const ROOT_FOR := 5  ## They think of it when so many are sick.
 
 ## What they teach.
 const WEIR_CATCH := 150  ## Percent.

@@ -13,6 +13,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -197,6 +198,8 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 		if goal == Expedition.Goal.TOWN and Trading.comes_first(sim):
 			return "Whoever lives there is on the way to you."
 		return "That way has been explored already."
+	if goal == Expedition.Goal.TOWN and sim.neighbors.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
+		return "Some of them are on the way to you."
 	var no_boat := Boats.problem(sim) if trip["boat"] else ""
 	if no_boat != "":
 		return no_boat
@@ -368,6 +371,7 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 	if party.goal == Expedition.Goal.TOWN:
 		if sim.neighbors.is_met:
 			Trading.size_up(sim)
+			Trading.give_relief(sim, party)
 			party.offered.x = sim.rng.randi_range(B.TOWN_SEED.x, B.TOWN_SEED.y)
 			party.offered.y = sim.neighbors.food_to_spare(sim.day(), sim.rng) * (B.TOWN_FOOD_BY_BOAT if party.by_boat else B.TOWN_FOOD) / 100
 			party.is_bargaining = true
@@ -473,7 +477,7 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		settler.clear_task()
 		settler.site = 0
 	if not people.is_empty():
-		Trading.bring_in(sim, B.Good.FOOD, party.bought)
+		Trading.bring_in(sim, B.Good.FOOD, party.bought + party.given)
 		Trading.bring_in(sim, B.Good.SEED, party.seed)
 		Hauling.take_in(sim, B.Good.MUSKET, party.muskets, sim.map.landing)
 	if not party.is_out():  # They died before they could leave.
@@ -484,7 +488,7 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew, "fish": party.fish,
 		"fields": _seen_of(sim, sim.map.fields) - party.knew_fields,
 		"springs": _seen_of(sim, sim.map.springs) - party.knew_springs,
-		"traded": party.goal == Expedition.Goal.TOWN and not party.is_first, "seed": party.seed, "food": party.bought,
+		"traded": party.goal == Expedition.Goal.TOWN and not party.is_first, "seed": party.seed, "food": party.bought + party.given,
 	})
 	if party.lost.is_empty() and not people.is_empty():
 		sim.last_safe_return = sim.day()

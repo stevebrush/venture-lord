@@ -43,7 +43,7 @@ func test_standing_what_is_weighed() -> void:
 	var sim := _colony()
 	check_eq(sim.reputation, B.REPUTATION, "what they think to begin with")
 	check_eq(_weight(sim, Matter.ORDERS_MISSED), 3 * B.AGAINST_AN_ORDER, "three orders missed")
-	check_eq(_weight(sim, Matter.ORDERS_DONE), 0, "no orders done")
+	check_eq(_weight(sim, Matter.ORDERS_DONE), B.FOR_AN_ORDER, "only that most are alive")
 	check_eq(_weight(sim, Matter.MEMORY), 0, "nothing to forget")
 	check_eq(_weight(sim, Matter.DEATHS), B.FOR_NO_DEATHS, "nobody dead")
 	_kill(sim, 5)

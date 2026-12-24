@@ -302,7 +302,7 @@ func test_households_need_water() -> void:
 	sim.tick_count = 75 * B.TICKS_PER_DAY  # July, when the shore is at its worst.
 	var source := Water.drunk_at(sim, house)
 	check(source["well"] == null and source["water"] == B.Water.UNBEARABLE, "they don't drink from the shore: %s" % source)
-	check(Households.needs_a_well(sim, house), "no sign over it")
+	check(Water.is_foul_at(sim, house), "no sign over it")
 	var told := func() -> bool: return Effectiveness.of(sim, house)["reasons"].any(func(each: Dictionary) -> bool: return each["why"] == Effectiveness.Why.FOUL_WATER)
 	check(told.call(), "its window says nothing of the water")
 	check(Effectiveness.of_spot(sim, house).any(func(each: Dictionary) -> bool: return each["why"] == Effectiveness.Why.FOUL_WATER), "nothing is said while placing one")
@@ -310,7 +310,7 @@ func test_households_need_water() -> void:
 	sim.apply_command({"type": "dev_finish", "id": well.id})
 	well.sweet = true
 	check_eq(Water.drunk_at(sim, house)["well"], well, "where they drink")
-	check(not Households.needs_a_well(sim, house) and not told.call(), "it still complains of the water")
+	check(not Water.is_foul_at(sim, house) and not told.call(), "it still complains of the water")
 
 
 ## A woman with no other work keeps her house, one to a house, and can be sent anywhere.

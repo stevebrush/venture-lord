@@ -5,6 +5,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -47,13 +48,50 @@ static func to_give(sim: Colony, tool: B.Good) -> int:
 	return clampi(spare(sim, tool), 0, count)
 
 
-## Takes this many out of the stores. See to_give().
+## How many could be handed over if people had to leave their work for it: any in store, and
+## any in someone's hands at home.
+static func at_hand(sim: Colony, tool: B.Good) -> int:
+	var claims := Claims.of(sim)
+	var count := 0
+	for store in sim.buildings:
+		count += _unclaimed(store, tool, claims)
+	return count + _holders(sim, tool).size()
+
+
+## Everyone at home with one in their hands, those who don't need it first.
+static func _holders(sim: Colony, tool: B.Good) -> Array[Settler]:
+	var found := sim.settlers.filter(func(each: Settler) -> bool: return each.tool == tool and each.site >= 0)
+	found.sort_custom(func(a: Settler, b: Settler) -> bool:
+		var spared := [_needs(sim, a, tool), _needs(sim, b, tool)]
+		return int(spared[0]) < int(spared[1]) or spared[0] == spared[1] and a.id > b.id
+	)
+	return found
+
+
+static func _needs(sim: Colony, settler: Settler, tool: B.Good) -> bool:
+	var site := sim.building_by_id(settler.site)
+	return site != null and needed_at(site) == tool
+
+
+## Takes this many out of the stores, and then out of people's hands. Whoever is left with
+## none to work with goes home.
 static func hand_over(sim: Colony, tool: B.Good, count: int) -> void:
 	var claims := Claims.of(sim)
 	for store in sim.buildings:
 		var taken := mini(count, _unclaimed(store, tool, claims))
 		store.add(tool, -taken)
 		count -= taken
+	for settler: Settler in _holders(sim, tool).slice(0, count):
+		settler.tool = B.Good.NONE
+		if _needs(sim, settler, tool):
+			Crews.send_home(sim, settler)
+	while spare(sim, tool) < 0:
+		var short := sim.settlers.filter(func(each: Settler) -> bool: return _needs(sim, each, tool))
+		short.sort_custom(func(a: Settler, b: Settler) -> bool:
+			return int(a.tool == tool) < int(b.tool == tool) or (a.tool == tool) == (b.tool == tool) and a.id > b.id
+		)
+		Crews.send_home(sim, short[0])
+	sim.revision += 1
 
 
 ## Has someone put away a tool they don't need, or fetch the one they do. Returns false

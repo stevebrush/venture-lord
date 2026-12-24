@@ -120,9 +120,9 @@ func ate_hot() -> bool:
 	return last_meal in [Meal.HOT, Meal.BAKED]
 
 
-## Whether a kind of work makes them miserable.
+## Whether a kind of work makes them miserable. Their own trade never does.
 func dislikes(work: Defs.Work) -> bool:
-	if work == Defs.Work.NONE:
+	if work == Defs.Work.NONE or is_good_at(work):
 		return false
 	return work == hates or (demeanor == B.Demeanor.PROUD and work in Defs.HARD_LABOR)
 

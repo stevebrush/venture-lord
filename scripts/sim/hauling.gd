@@ -45,6 +45,16 @@ static func needs_a_storehouse(sim: Colony) -> bool:
 	return sim.buildings[0].fresh() >= B.LOAD[B.Good.FOOD] and _room_in_storehouses(sim) == 0
 
 
+## Whether food is left at the landing place, with a storehouse standing and nobody carrying
+## it there. The sign for it waits until there is one.
+static func is_left_out(sim: Colony) -> bool:
+	var landing := sim.buildings[0]
+	return (
+		landing.fresh() >= B.LOAD[B.Good.FOOD] and sim.workers_at(landing.id).is_empty()
+		and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done and not each.emptying)
+	)
+
+
 ## Puts away what a party or a trader brought: in the storehouses with room, the closest
 ## to a place first, and only what doesn't fit at the landing place.
 static func take_in(sim: Colony, good: B.Good, count: int, near: Vector2i) -> void:

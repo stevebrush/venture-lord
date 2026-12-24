@@ -38,6 +38,7 @@ var is_first := false  ## Whether they were the first to meet the neighbors.
 var is_bargaining := false  ## Whether the town is waiting to hear what they want.
 var seed := 0
 var bought := 0
+var given := 0  ## Barrels they were given on top, which the townsmen help to carry.
 
 var lost: Array[String] = []
 var fish := 0  ## Fishing spots they found.
@@ -80,7 +81,7 @@ func to_dict() -> Dictionary:
 		"days": days, "risk": risk, "muskets": muskets, "lost": lost.duplicate(), "fish": fish,
 		"knew": knew, "knew_fields": knew_fields, "knew_springs": knew_springs,
 		"offered": [offered.x, offered.y], "is_bargaining": is_bargaining, "is_first": is_first,
-		"seed": seed, "bought": bought,
+		"seed": seed, "bought": bought, "given": given,
 	}
 
 
@@ -112,6 +113,7 @@ func from_dict(data: Dictionary) -> void:
 	is_first = data["is_first"]
 	seed = int(data["seed"])
 	bought = int(data["bought"])
+	given = int(data["given"])
 
 
 static func _numbers(cells: Array[Vector2i]) -> Array:

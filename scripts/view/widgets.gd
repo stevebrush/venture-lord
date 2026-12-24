@@ -3,6 +3,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -61,18 +62,19 @@ const COMPASS := {
 
 ## The Council's orders, as it puts them.
 const ORDERS := {
-	Orders.Order.STOREHOUSE: "Raise a storehouse for the common stores, before any man builds for himself.",
-	Orders.Order.COUNTRY: "Learn what people live in that country, and give them no cause to be your enemies.",
-	Orders.Order.HOUSES: "Build bunkhouses and houses, set even and by a line, and see every man under a roof.",
-	Orders.Order.WATCH: "Keep watch and ward, and build a watch house, that the people of the country never find you unguarded.",
-	Orders.Order.RIVER: "Send men to discover the river above you, whether it leads to the other sea, and what the country yields.",
-	Orders.Order.FIELDS: "Clear ground and sow corn: have four fields, that you may come to feed yourselves.",
-	Orders.Order.FRIENDS: "Trade with the people of the country for corn, and win their friendship.",
-	Orders.Order.STAVES: "Send us home barrel staves, that the voyage may pay: have %d bundles made when our ship comes." % B.ORDER_STAVES,
-	Orders.Order.HARVEST: "Bring in %d barrels of corn." % B.ORDER_HARVEST,
-	Orders.Order.STORES: "Have a hundred barrels of food in store when our next ship comes.",
-	Orders.Order.GOLD: "Search for gold, and lade the ship with %d loads of the ore. The refiners we send will know it." % B.ORDER_ORE,
-	Orders.Order.SABBATH: "Build a chapel, that God be duly served, and keep the Sabbath.",
+	Orders.Order.STOREHOUSE: "Build a storehouse",
+	Orders.Order.COUNTRY: "Meet the people of the country",
+	Orders.Order.HOUSES: "Build enough bunkhouses for every man",
+	Orders.Order.WATCH: "Build a watch house",
+	Orders.Order.RIVER: "",  # See order_text().
+	Orders.Order.SURVIVORS: "Have more than %d men alive when the supply ship returns",
+	Orders.Order.FIELDS: "Have %d fields of corn" % B.ORDER_FIELDS,
+	Orders.Order.FRIENDS: "Win the friendship of the neighbors",
+	Orders.Order.STAVES: "Have %d bundles of barrel staves ready for our ship" % B.ORDER_STAVES,
+	Orders.Order.HARVEST: "Harvest %d barrels of corn" % B.ORDER_HARVEST,
+	Orders.Order.STORES: "Have %d barrels of food in store" % B.ORDER_STORES,
+	Orders.Order.GOLD: "Load the ship with %d loads of gold ore" % B.ORDER_ORE,
+	Orders.Order.SABBATH: "Build a chapel, and keep the Sabbath",
 }
 
 static var _icons: Dictionary[String, Texture2D] = {}
@@ -133,9 +135,9 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "needs trees to cut"
 	if site.done and site.spent:
 		if site.job() == Defs.Job.HUNT:
-			return "nothing left to hunt, and resting until the deer come back"
+			return "nothing left to hunt"
 		if Fishing.season(sim) == Fishing.Season.NONE:
-			return "no fish in winter, and resting until %s" % Calendar.day_text(B.FISH_RETURN)
+			return "no fish at this time of year"
 		return "fished out, and resting until there are more"
 	var stage := Crews.stage(sim, site)
 	if stage == Colony.Stage.DONE:
@@ -268,45 +270,30 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 	)
 
 
-## What a kind of building is for, in a few words.
+## What a kind of building is for, in a few words. The rest is for the player to find out.
+const PURPOSES := {
+	Defs.LUMBER_CAMP: "Fells the trees you choose, for lumber.",
+	Defs.COOK_FIRE: "Hot meals, which make food go further than eating it cold.",
+	Defs.KITCHEN: "Bread ovens beside a well. Feeds everyone, and wastes less.",
+	Defs.FISHING_STAGE: "Brings in fish from the water beside it.",
+	Defs.STOREHOUSE: "Keeps food and tools dry.",
+	Defs.FIELD: "Corn, planted in spring and picked in autumn. Dark earth is best.",
+	Defs.WELL: "Better water than the shore's, for those near it.",
+	Defs.BUNKHOUSE: "A cheap roof for thirty men, packed close.",
+	Defs.HOUSE: "A home for six. Dearer than a bunkhouse, but people live better.",
+	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
+	Defs.CHAPEL: "Somewhere to pray, which eases grief.",
+	Defs.WATCH_HOUSE: "Armed men, to guard the stores near it.",
+	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
+	Defs.COOPERAGE: "Keeps the casks tight in stores near it, and makes barrel staves.",
+	Defs.DIGGINGS: "Pits where the refiners think there is gold.",
+	Defs.SMOKEHOUSE: "Smokes fish and venison, so that they keep.",
+	Defs.GRAVEYARD: "Its crew bring in the dead, and bury them.",
+}
+
+
 static func purpose(kind: String) -> String:
-	var def: Dictionary = Defs.DEFS[kind]
-	match kind:
-		Defs.LUMBER_CAMP:
-			return "Its people fell the trees you choose and stack the lumber here."
-		Defs.COOK_FIRE:
-			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel. One fire feeds about 80 people."
-		Defs.KITCHEN:
-			return "Bread ovens in a cellar near a well. One feeds the whole colony, makes more of each barrel and burns less wood. People like its bread, and a baker makes it go further still."
-		Defs.FISHING_STAGE:
-			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone. The sturgeon run from %s to %s." % [Calendar.day_text(B.RUN_FROM), Calendar.day_text(B.RUN_TO)]
-		Defs.STOREHOUSE:
-			return "Has %d slots, one for each barrel or tool. Food spoils fast on the beach and slowly in here." % def["slots"]
-		Defs.FIELD:
-			return "Corn, planted by %s, hoed all summer and picked before the frost. Good soil matters." % Calendar.day_text(B.PLANT_BY)
-		Defs.WELL:
-			return "Better water than the shore, for cooks and houses near it. Crews at fishing stages, hunter's camps and outposts carry theirs from it, however far off. Where you dig matters."
-		Defs.BUNKHOUSE:
-			return "The cheapest roof there is, over %d men packed close. Sickness goes round in one, but the cold of winter kills those without." % def["homes"]
-		Defs.HOUSE:
-			return "A home of their own for %d, near their work. It lifts their spirits, and sickness goes round less than in a bunkhouse. But a bed here takes three times the lumber, and they fill their own loft with %d barrels from your stores, to eat when no kitchen is close." % [def["homes"], B.LOFT]
-		Defs.OUTPOST:
-			return "Shows you the country round it, and keeps %d barrels there for people who work nearby. They lie in the open and spoil, so put a storehouse there in time." % B.OUTPOST_FOOD
-		Defs.CHAPEL:
-			return "A pretty chapel, as they called the one built in 1608. Grief and sickness are easier to bear near it, more so if someone works there to read the prayers, and most if that is a chaplain. It also lets you keep the Sabbath."
-		Defs.WATCH_HOUSE:
-			return "Its watch, with muskets, walk round the stores near it. Fewer try to steal from those, and most who do are caught and whipped."
-		Defs.HUNTING_CAMP:
-			return "Hunters with muskets shoot deer in the woods about it, which get fewer and come back each June, and geese in winter if there is marsh or water near."
-		Defs.COOPERAGE:
-			return "Coopers keep the casks tight in the stores near it, so that half as much rots there and rats get half as much. They also split lumber into the staves that London asks for."
-		Defs.DIGGINGS:
-			return "Pits at the water's edge, where the refiners think there is gold. What people dig is loaded on the ship. She sails when she is full, and then there is nothing more to dig for."
-		Defs.SMOKEHOUSE:
-			return "Fresh fish and venison go bad in days. What your cooks can't use in time is hung in the smoke here, and then keeps as long as anything from England."
-		Defs.GRAVEYARD:
-			return "Its crew carry the dead here and bury them. Until then the dead spread sickness, grieve all who see them and spoil food nearby."
-	return ""
+	return PURPOSES.get(kind, "")
 
 
 ## Those the governor can ask. All are made up.
@@ -343,7 +330,7 @@ static func home_water(sim: Colony, house: Building) -> String:
 	var source := Water.drunk_at(sim, house)
 	var well: Building = source["well"]
 	if well != null:
-		return "sweet water from a well" if well.sweet else "water from a well, foul in July and August"
+		return "sweet water from a well" if well.sweet else "water from a well"
 	return "fresh water from the river" if source["is_river"] else "no well near, only the shore, which will make them sick"
 
 
@@ -366,7 +353,7 @@ static func water_here(sim: Colony, cell: Vector2i) -> String:
 		return shore(sim)
 	var is_fresh: bool = sim.map.river[cell]
 	var is_washed := not is_fresh and Water.shore_water(sim) == B.Water.SWEET
-	return "%s, the water is %s" % ["above the tide" if is_fresh else ("fresh until May" if is_washed else "salt from the tide"), WATERS[Water.water_at(sim, cell) if is_fresh else Water.shore_water(sim)]]
+	return "%s, the water is %s" % ["above the tide" if is_fresh else ("fresh, for now" if is_washed else "salt from the tide"), WATERS[Water.water_at(sim, cell) if is_fresh else Water.shore_water(sim)]]
 
 
 ## How good the shore's water is, and whether that is about to change.
@@ -415,7 +402,7 @@ static func spot_state(sim: Colony, left: float) -> String:
 		Fishing.Season.RUN:
 			return "the sturgeon are running"
 		Fishing.Season.NONE:
-			return "none in winter, until %s" % Calendar.day_text(B.FISH_RETURN)
+			return "none at this time of year"
 	return fish_state(left)
 
 
@@ -476,7 +463,13 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "fishing"
 		Settler.Task.FARM:
 			return "%s, %s" % [Farming.farm_work(site), place]
-	return "waiting, %s" % place
+	return "%s, %s" % ["sick" if settler.sick > 0 else "waiting", place]
+
+
+## How many more a graveyard has room for.
+static func graves_left(graveyard: Building) -> String:
+	var left := Burial.room(graveyard)
+	return "full" if left == 0 else "room for %d more" % left
 
 
 ## What made someone sick, for after "from".
@@ -559,6 +552,7 @@ const COMPLAINTS := {
 	B.Complaint.DEATHS: "Too many of us are dying",
 	B.Complaint.FOUL_WATER: "This water tastes foul",
 	B.Complaint.SICK: "I feel dreadful",
+	B.Complaint.SICKLY: "There's sickness everywhere I look",
 	B.Complaint.MARSH_AIR: "The air is bad on this marsh",
 	B.Complaint.BAD_FOOD: "This food has gone bad",
 	B.Complaint.NO_SABBATH: "We work even on the Sabbath",
@@ -872,6 +866,20 @@ static func icon(kind: String) -> Texture2D:
 			pen.ellipse(Vector2(0, -2.6), Vector2(3.7, 4.2), Color(0.85, 0.66, 0.50))
 			pen.poly([Vector2(-7.4, -4.4), Vector2(7.4, -4.4), Vector2(7.4, -5.9), Vector2(-7.4, -5.9)], Color(0.20, 0.15, 0.12))
 			pen.poly([Vector2(-3.9, -5), Vector2(-3.1, -9.8), Vector2(3.1, -9.8), Vector2(3.9, -5)], Color(0.20, 0.15, 0.12))
+		elif kind == "copper":  # Beads, on a string.
+			var edge := Color(0.36, 0.17, 0.08)
+			for at: Vector2 in [Vector2(-5.2, 2.6), Vector2(5.2, 2.6), Vector2(0, -4.2)]:
+				pen.ellipse(at, Vector2.ONE * 5.0, edge)
+				pen.ellipse(at, Vector2.ONE * 4.1, Color(0.80, 0.42, 0.20))
+				pen.ellipse(at + Vector2(-1.2, -1.3), Vector2.ONE * 1.5, Color(0.96, 0.70, 0.48))
+				pen.ellipse(at, Vector2.ONE * 0.9, edge)
+		elif kind == "time":  # An hourglass.
+			var wood := Color(0.36, 0.24, 0.13)
+			pen.poly([Vector2(-5, -7.6), Vector2(5, -7.6), Vector2(0.9, 0), Vector2(5, 7.6), Vector2(-5, 7.6), Vector2(-0.9, 0)], Color(0.80, 0.84, 0.82))
+			pen.poly([Vector2(-3.2, -4.2), Vector2(3.2, -4.2), Vector2(0.5, 0), Vector2(-0.5, 0)], Color(0.83, 0.62, 0.30))
+			pen.poly([Vector2(-4.2, 7.0), Vector2(0, 2.6), Vector2(4.2, 7.0)], Color(0.83, 0.62, 0.30))
+			for y: float in [-8.3, 8.3]:
+				pen.poly([Vector2(-6.4, y - 1.2), Vector2(6.4, y - 1.2), Vector2(6.4, y + 1.2), Vector2(-6.4, y + 1.2)], wood)
 		_icons[kind] = pen.finish()["texture"]
 	return _icons[kind]
 
@@ -883,8 +891,18 @@ static func _stroke(pen: Pen, points: Array[Vector2], color: Color) -> void:
 			pen.line(points[i - 1], points[i], 2.8, color)
 
 
-## One of the Council's orders, ticked if it is done, with a note of how far it is.
-static func order_row(order: int, is_met: bool, note: String, width: float) -> HBoxContainer:
+## What one of the Council's orders says.
+static func order_text(sim: Colony, order: int) -> String:
+	match order:
+		Orders.Order.RIVER:
+			return "Explore up and down the %s River" % sim.map.water if sim.map.upstream != Vector2i.ZERO else "Explore the river"
+		Orders.Order.SURVIVORS:
+			return ORDERS[order] % (Orders.survivors_wanted(sim) - 1)
+	return ORDERS[order]
+
+
+## One of them, ticked if it is done, with a note of how far it is.
+static func order_row(sim: Colony, order: int, is_met: bool, note: String, width: float) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var mark := picture()
@@ -892,7 +910,7 @@ static func order_row(order: int, is_met: bool, note: String, width: float) -> H
 	mark.texture = icon("box_ticked" if is_met else "box")
 	row.add_child(mark)
 	var text := paragraph(width - ICON_SIZE - 10.0 - (NOTE_WIDTH + 10.0 if note != "" else 0.0))
-	text.text = ORDERS[order]
+	text.text = order_text(sim, order)
 	row.add_child(text)
 	if note != "":
 		var beside := label(note)
@@ -944,6 +962,36 @@ static func tint(control: Control, color: Color) -> void:
 	control.add_theme_color_override("font_color", color)
 
 
+## A label, and at the far right a switch to turn it on or off.
+static func switch(text: String, meaning: String) -> CheckButton:
+	var made := CheckButton.new()
+	made.text = text
+	made.tooltip_text = meaning
+	made.focus_mode = Control.FOCUS_NONE
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return made
+
+
+## What the switch looks like, on or off.
+static func _switch_picture(is_on: bool) -> Texture2D:
+	const FINE := 3  # Drawn larger, for sharp screens.
+	var size := Vector2(40, 22)
+	var image := Image.create_empty(int(size.x) * FINE, int(size.y) * FINE, false, Image.FORMAT_RGBA8)
+	var half := size.y / 2.0
+	var knob := Vector2(size.x - half if is_on else half, half)
+	for x in image.get_width():
+		for y in image.get_height():
+			var at := (Vector2(x, y) + Vector2.ONE * 0.5) / FINE
+			var spine := Vector2(clampf(at.x, half, size.x - half), half)
+			var inside := clampf((half - at.distance_to(spine)) * FINE + 0.5, 0.0, 1.0)
+			var on_knob := clampf((half - 2.5 - at.distance_to(knob)) * FINE + 0.5, 0.0, 1.0)
+			var color := (GO if is_on else INK_FADED.lerp(PARCHMENT_DARK, 0.45)).lerp(PARCHMENT.lightened(0.5), on_knob)
+			image.set_pixel(x, y, Color(color, inside))
+	var texture := ImageTexture.create_from_image(image)
+	texture.set_size_override(Vector2i(size))
+	return texture
+
+
 static func clear(box: Container) -> void:
 	for child in box.get_children():
 		box.remove_child(child)
@@ -953,8 +1001,9 @@ static func clear(box: Container) -> void:
 static func make_theme() -> Theme:
 	var theme := Theme.new()
 	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Georgia", "Times New Roman", "Liberation Serif", "serif"])
+	font.font_names = PackedStringArray(["Avenir Next", "Segoe UI", "Helvetica Neue", "Noto Sans", "Liberation Sans", "Arial", "sans-serif"])
 	theme.default_font = font
+	font.font_weight = 500  # Dark letters on parchment look thin otherwise.
 	theme.default_font_size = 15
 	theme.set_color("font_color", "Label", INK)
 	theme.set_stylebox("panel", "PanelContainer", box(PARCHMENT, 2, 10))
@@ -981,6 +1030,12 @@ static func make_theme() -> Theme:
 		theme.set_type_variation(kind, "ProgressBar")
 		theme.set_stylebox("background", kind, box(PARCHMENT_DARK.darkened(0.12), 1, 0))
 		theme.set_stylebox("fill", kind, box(colors[kind], 1, 0))
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		theme.set_stylebox(state, "CheckButton", StyleBoxEmpty.new())
+	for color: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		theme.set_color(color, "CheckButton", INK)
+	theme.set_icon("checked", "CheckButton", _switch_picture(true))
+	theme.set_icon("unchecked", "CheckButton", _switch_picture(false))
 	# Rows in a list: plain until pointed at, and only lightly shaded when ticked.
 	theme.set_type_variation("RowButton", "Button")
 	theme.set_stylebox("normal", "RowButton", _row(Color(PARCHMENT_DARK, 0.0)))

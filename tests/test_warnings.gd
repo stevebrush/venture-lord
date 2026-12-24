@@ -64,6 +64,11 @@ func test_warnings_only_if_nothing_is_done() -> void:
 		var building := _add(sim, each[1], false)
 		check(not Warnings.is_so(sim, each[0]), "still warned of %s, with a %s being built" % [Warnings.Kind.keys()[each[0]], each[1]])
 		sim.buildings.erase(building)
+	sim.barrels_gone_bad = B.WARN_ROT
+	check(Warnings.is_so(sim, Warnings.Kind.ROT), "nothing about the rot")
+	var store := _add(sim, Defs.STOREHOUSE, false)
+	check(not Warnings.is_so(sim, Warnings.Kind.ROT), "still warned of rot, with a storehouse being built")
+	sim.buildings.erase(store)
 	sim.thefts = 1
 	check(Warnings.is_so(sim, Warnings.Kind.THEFT), "nothing about the thief")
 	sim.thieves_caught = 1
@@ -84,7 +89,7 @@ func test_warnings_said_again() -> void:
 		settler.hunger = B.HUNGRY_AT
 	Warnings.new_day(sim)
 	check_eq(sim.warnings.back()["kind"], Warnings.Kind.HUNGRY, "what comes first")
-	sim.warnings.append({"kind": Warnings.Kind.ROT, "day": 0, "had_store": 0, "kept_bad": 1})
+	sim.warnings.append({"kind": Warnings.Kind.ROT, "day": 0, "had_store": 0})
 	sim.barrels_gone_bad = 1
 	var said := sim.warnings.size()
 	sim.tick_count = (Warnings.AGAIN[Warnings.Kind.HUNGRY] - 1) * B.TICKS_PER_DAY
@@ -99,16 +104,16 @@ func test_warnings_have_words() -> void:
 	var sim := _colony()
 	var titles := {}
 	for kind: int in Warnings.Kind.values():
-		var said := Advice.warning(sim, {"kind": kind, "day": 3, "had_store": 0, "kept_bad": 1, "sick_of": Settler.Cause.COLD, "building": Defs.WELL})
+		var said := Advice.warning(sim, {"kind": kind, "day": 3, "had_store": 0, "sick_of": Settler.Cause.COLD, "building": Defs.WELL})
 		titles[said["title"]] = true
-		var who := [Widgets.ENGINEER] if kind == Warnings.Kind.PLANS else [Widgets.SOLDIER, Widgets.SAILOR]
+		var who := [Widgets.ENGINEER] if kind in [Warnings.Kind.PLANS, Warnings.Kind.ENGINEER] else [Widgets.SOLDIER, Widgets.SAILOR]
 		check(said["who"] in who and said["say"].length() > 60, "%s: %s" % [Warnings.Kind.keys()[kind], said])
 	check_eq(titles.size(), Warnings.Kind.size(), "different titles")
 	sim.ship.landings.append({"day": 0, "met": [], "missed": []})  # Before it, there can't be a well.
 	for cause: int in Settler.Cause.values():
 		var words: String = Advice.warning(sim, {"kind": Warnings.Kind.SICK, "day": 3, "sick_of": cause})["say"]
 		check(words.contains(Advice.SICKNESS[cause]), "of cause %d he says '%s'" % [cause, words])
-	var bare: String = Advice.warning(sim, {"kind": Warnings.Kind.ROT, "day": 3, "had_store": 0, "kept_bad": 1})["say"]
-	var stored: String = Advice.warning(sim, {"kind": Warnings.Kind.ROT, "day": 3, "had_store": 1, "kept_bad": 0})["say"]
-	check(bare.contains("put up a storehouse") and bare.contains("rules on your desk"), "with no storehouse he says '%s'" % bare)
-	check(not stored.contains("put up a storehouse") and not stored.contains("rules on your desk"), "with one he says '%s'" % stored)
+	var bare: String = Advice.warning(sim, {"kind": Warnings.Kind.ROT, "day": 3, "had_store": 0})["say"]
+	var stored: String = Advice.warning(sim, {"kind": Warnings.Kind.ROT, "day": 3, "had_store": 1})["say"]
+	check(bare.contains("we need a storehouse"), "with no storehouse he says '%s'" % bare)
+	check(not stored.contains("we need a storehouse"), "with one he says '%s'" % stored)

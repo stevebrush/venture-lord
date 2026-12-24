@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -43,6 +43,10 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _needs_well()
 			Kind.NEEDS_WOOD:
 				_made[kind] = _needs_wood()
+			Kind.SPOILED:
+				_made[kind] = _spoiled()
+			Kind.GRAVES_FULL:
+				_made[kind] = _graves_full()
 			Kind.PARTY:
 				_made[kind] = _banner()
 	return _made[kind]
@@ -73,8 +77,8 @@ static func _watered() -> Dictionary:
 	return pen.finish()
 
 
-## Hangs over the landing place while food lies there with no storehouse to take it to: a
-## barrel under a roof.
+## Hangs over the landing place while food lies there that should be in a storehouse: a barrel
+## under a roof.
 static func _needs_store() -> Dictionary:
 	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
 	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
@@ -103,8 +107,7 @@ static func _not_needed() -> Dictionary:
 	return pen.finish()
 
 
-## Hangs over a house whose people drink foul water with their meals: a muddy drop, crossed
-## out.
+## Hangs over wherever people drink foul water with their meals: a muddy drop, crossed out.
 static func _needs_well() -> Dictionary:
 	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
 	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
@@ -115,6 +118,41 @@ static func _needs_well() -> Dictionary:
 	pen.line(Vector2(-7.4, 7.4), Vector2(7.4, -7.4), 4.0, Color(0.95, 0.88, 0.71))
 	pen.line(Vector2(-7.8, 7.8), Vector2(7.8, -7.8), 2.2, Color(0.66, 0.16, 0.10))
 	return pen.finish()
+
+
+## Hangs over a store with barrels to clear out: a green one, with the stink coming off it.
+static func _spoiled() -> Dictionary:
+	var pen := _warning()
+	var green := Color(0.33, 0.42, 0.16)
+	pen.poly([Vector2(-4.2, -2.2), Vector2(4.2, -2.2), Vector2(5.8, 3.0), Vector2(4.2, 8.6), Vector2(-4.2, 8.6), Vector2(-5.8, 3.0)], green)
+	for row: float in [0.4, 5.8]:
+		pen.line(Vector2(-5.2, row), Vector2(5.2, row), 1.1, Color(0.95, 0.88, 0.71))
+	for x: float in [-3.4, 0.0, 3.4]:
+		var way := 1.0 if x == 0.0 else -1.0
+		for i in 3:
+			pen.line(Vector2(x + way * (0.9 if i % 2 == 0 else -0.9), -3.6 - i * 2.0), Vector2(x + way * (-0.9 if i % 2 == 0 else 0.9), -5.6 - i * 2.0), 1.3, green)
+	return pen.finish()
+
+
+## Hangs over a graveyard with no room left while the dead lie about: a cross, and a spade.
+static func _graves_full() -> Dictionary:
+	var pen := _warning()
+	var ink := Color(0.58, 0.16, 0.11)
+	pen.line(Vector2(-3.2, -7.6), Vector2(-3.2, 6.4), 2.4, ink)
+	pen.line(Vector2(-7.2, -3.6), Vector2(0.8, -3.6), 2.4, ink)
+	pen.line(Vector2(-8.0, 7.0), Vector2(8.0, 7.0), 2.2, ink)
+	pen.line(Vector2(5.0, -7.4), Vector2(5.0, 0.4), 1.6, ink)
+	pen.line(Vector2(3.0, -7.4), Vector2(7.0, -7.4), 1.6, ink)
+	pen.poly([Vector2(2.4, 0.0), Vector2(7.6, 0.0), Vector2(7.0, 3.6), Vector2(5.0, 5.4), Vector2(3.0, 3.6)], ink)
+	return pen.finish()
+
+
+## The round board behind anything that needs seeing to.
+static func _warning() -> Pen:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.40, 0.09, 0.06))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	return pen
 
 
 ## Hangs over a home with nothing to burn: crossed logs, with no flame.

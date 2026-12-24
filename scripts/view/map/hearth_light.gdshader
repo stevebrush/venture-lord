@@ -12,10 +12,10 @@ varying flat float flicker;
 void vertex() {
 	vec3 place = MODEL_MATRIX[3].xyz;
 	float own = COLOR.r * 5.9 + place.x * 0.131 + place.z * 0.077;
-	// A slow swell, with quick dips now and then as a flame gutters.
+	// A slow swell, with a slight tremble. Any more than this is hard to look at.
 	float swell = textureLod(noise, vec2(TIME * 0.055 + own, own), 0.0).r;
-	float quick = textureLod(noise, vec2(TIME * 0.31 + own * 3.0, own + 0.5), 0.0).r;
-	flicker = clamp(0.80 + (swell - 0.5) * 1.1 + (quick - 0.5) * 0.9, 0.30, 1.35);
+	float quick = textureLod(noise, vec2(TIME * 0.18 + own * 3.0, own + 0.5), 0.0).r;
+	flicker = clamp(0.88 + (swell - 0.5) * 0.45 + (quick - 0.5) * 0.22, 0.70, 1.10);
 }
 
 void fragment() {

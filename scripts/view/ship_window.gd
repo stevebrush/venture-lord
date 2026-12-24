@@ -67,7 +67,7 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	if not is_silent:
 		_column.add_child(Widgets.section("Your orders"))
 	for order: int in landing["met"] + landing["missed"]:
-		_column.add_child(Widgets.order_row(order, landing["met"].has(order), "", WIDTH))
+		_column.add_child(Widgets.order_row(sim, order, landing["met"].has(order), "", WIDTH))
 	_column.add_child(Widgets.section("What it has brought"))
 	_say("%s of food, %d axes, %d sets of fish hooks, %d muskets, %d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
 		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing.get("muskets", 0), landing["copper"], landing["people"]
@@ -95,7 +95,7 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		_say("You can build outposts now too, and plant corn in the spring, if the %s will sell you seed." % sim.neighbors.people()["name"])
 	_column.add_child(Widgets.section("Orders that still stand" if is_silent else "New orders from the Council"))
 	for order in Orders.current(sim):
-		_column.add_child(Widgets.order_row(order, Orders.is_met(sim, order), "", WIDTH))
+		_column.add_child(Widgets.order_row(sim, order, Orders.is_met(sim, order) and not Orders.waits_for_ship(order), "", WIDTH))
 	_scroll.scroll_vertical = 0
 	visible = true
 

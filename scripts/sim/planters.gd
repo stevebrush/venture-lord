@@ -93,6 +93,7 @@ const SKILLS := {
 	"cooper": B.Skill.COOPER, "laborer": B.Skill.WOODSMAN,
 }
 const OUTDOORS := "laborer"
+const IDLE_HANDS := "gentleman"  ## Who never held an axe, and are the last sent to hard labor.
 
 
 ## Those the next ship brings, if this many have come.

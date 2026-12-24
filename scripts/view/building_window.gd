@@ -2,11 +2,7 @@ extends "res://scripts/view/float_window.gd"
 ## The window for one building, from when it is placed: how it is getting on, who works
 ## there and what is in it. Drag it by its title.
 
-## The player wants to choose trees for this camp, to drop all those chosen, or
-## has finished choosing.
-signal marking_started
-signal trees_reset
-signal marking_done
+signal marking_started  ## The player wants to choose trees for this camp. See trees_window.gd.
 signal workers_opened
 ## For a building that is only marked out: go ahead, or put it somewhere else.
 signal plan_agreed
@@ -34,7 +30,6 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
-const Fire := preload("res://scripts/sim/fire.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Mining := preload("res://scripts/sim/mining.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
@@ -73,8 +68,6 @@ var _progress: ProgressBar
 var _drawback: Label
 var _rows: RowGrid
 var _inventory: InventoryView
-var _marking: HBoxContainer
-var _reset: Button
 var _actions: HBoxContainer
 var _stop: Button
 var _free: Button
@@ -139,25 +132,21 @@ func show_overview() -> void:
 	_overview.visible = true
 
 
-## Brings everything up to date. `marking` is whether the player is choosing
-## trees on the map.
-func refresh(marking: bool) -> void:
+## Brings everything up to date.
+func refresh() -> void:
 	if _building == null:
 		return
 	_title.text = _building.title()
 	if _roster.visible:
 		stay_on_screen()
 		return
-	var is_camp := _building.kind == Defs.LUMBER_CAMP
-	_marking.visible = marking and is_camp
-
 	_progress.visible = not _building.done and not _is_plan()
 	_show_building_state()
 	stay_on_screen()
 
 
 func _well_text() -> String:
-	return "Sweet all the year round" if _building.sweet else "Sweet for most of the year"
+	return "Sweet, from a spring" if _building.sweet else "Good enough, but it may turn in hot weather"
 
 
 ## Where the water for a kitchen or a house comes from, and how good it is.
@@ -170,6 +159,8 @@ func _source_text() -> String:
 		Widgets.sentence(Widgets.WATERS[source["water"]]),
 		("the river" if source["is_river"] else "the shore") if well == null else "the %s" % well.title().to_lower(),
 	]
+	if well != null and not well.done:
+		text += ", once it is dug"
 	return text + (", carried here" if well != null and Water.carries_water(_building) else "")
 
 
@@ -195,18 +186,7 @@ func _days_to_plant() -> int:
 	return Calendar.days_until(_sim.day(), B.PLANT_BY) + 1
 
 
-## Something the player should know about the place, while they can still abandon it.
-func _drawback_text() -> String:
-	var words := _ground_text()
-	if _is_plan() and _sim.ship.is_real and _sim.fires == 0 and _building.def()["covered"]:
-		var close: Array[String] = []
-		for other in Fire.near(_sim, _building.rect()):
-			close.append("the " + other.title().to_lower())
-		if not close.is_empty():
-			words += "%sClose enough for a fire to jump to it from %s." % ["" if words == "" else "\n", Widgets.listed(close)]
-	return words
-
-
+## Something the player should know about the place, while they can still give it up.
 func _ground_text() -> String:
 	if _building.is_damp_store():
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
@@ -215,7 +195,7 @@ func _ground_text() -> String:
 	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP]:
 		return Verdicts.of_spot(_building, Effectiveness.of_spot(_sim, _building))
 	if _building.kind == Defs.WELL and not _building.sweet:
-		return "This water will go foul in the heat of July and August, though the shore's will be worse."
+		return "Ordinary ground. The water may turn in hot weather, though not as badly as the shore's."
 	if not _building.is_field():
 		return ""
 	var spring := Calendar.day_text(B.PLANT_FROM)
@@ -258,7 +238,7 @@ func _show_building_state() -> void:
 		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
 	_show_verdict()
 	_progress.value = floorf((1.0 - _building.progress() if _building.dismantling else _building.progress()) * 100.0)
-	_drawback.text = _drawback_text() if not _building.done and not _building.dismantling else ""
+	_drawback.text = _ground_text() if not _building.done and not _building.dismantling else ""
 	_drawback.visible = _drawback.text != ""
 	_rows.show_rows(_plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else (_finished_rows() if _building.done else _site_rows()))
 	_planning.visible = _is_plan()
@@ -337,7 +317,7 @@ func _clearing_rows() -> Array[Dictionary]:
 func _game_rows() -> Array[Dictionary]:
 	return [
 		{"heading": "Deer", "text": "About %d within reach. Felling trees near them,\nor building there, drives them off" % (Hunting.deer_near(_sim, _building) / B.DEER)},
-		{"heading": "Wildfowl", "text": Widgets.sentence(Widgets.fowl_state(_building.wet)) + (",\nfrom %s to %s" % [Calendar.day_text(B.FOWL_COME), Calendar.day_text(B.FOWL_LEAVE)] if _building.wet >= B.DRIEST else "")},
+		{"heading": "Wildfowl", "text": Widgets.sentence(Widgets.fowl_state(_building.wet))},
 	]
 
 
@@ -394,6 +374,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Lumber", "text": lumber})
 	if _building.job() == Defs.Job.FARM:
 		rows.append_array(_field_rows())
+	if _building.job() == Defs.Job.BURY:
+		rows.append({"heading": "Graves", "text": "%d buried, %s" % [_building.graves, Widgets.graves_left(_building)]})
 	if _building.job() == Defs.Job.COOPER:
 		rows.append_array(_cooper_rows())
 	if _building.job() == Defs.Job.DIG:
@@ -452,6 +434,12 @@ func _finished_rows() -> Array[Dictionary]:
 				if _building.amount(B.Good.CATCH) > 0:
 					rows.append({"heading": "Fresh catch", "text": "%s, which will go bad in days" % Widgets.barrels(_building.amount(B.Good.CATCH))})
 				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
+				var bad := Food.bad_to_clear(_sim, _building)
+				if bad > 0:
+					rows.append({
+						"heading": "Spoiled", "text": Widgets.barrels(bad), "button": "Remove spoiled food",
+						"action": func() -> void: ordered.emit({"type": "clear_bad", "id": _building.id}),
+					})
 				if _building.rats > 0:
 					rows.append({"heading": "Rats", "text": _rats_text()})
 				if _building.amount(B.Good.SEED) > 0:
@@ -463,7 +451,7 @@ func _finished_rows() -> Array[Dictionary]:
 	if _camped_text() != "":
 		rows.append({"heading": "Sleep", "text": _camped_text()})
 	if _building.kind == Defs.WELL:
-		rows.append({"heading": "Water", "text": _well_text() + ("" if _building.sweet else ",\nbut foul in July and August")})
+		rows.append({"heading": "Water", "text": _well_text()})
 	if _building.kind == Defs.CHAPEL:
 		var how := "Grief and sickness are a little easier to bear near it.\nIf someone read the prayers it would help more, a chaplain most"
 		match Worship.eases_to(_sim, _building):
@@ -495,7 +483,7 @@ func _hearth_text() -> String:
 		a_winter += B.HEARTH[month - 1] * Calendar.MONTH_DAYS[month - 1]
 	a_winter = a_winter * int(_building.def()["hearth"]) / 10000
 	if not Winter.is_season(_sim):
-		return "Burns about %d loads of lumber a winter,\nfrom November to March" % a_winter
+		return "Burns about %d loads of lumber a winter" % a_winter
 	var here := "%d loads of wood here" % _building.amount(B.Good.TIMBER)
 	if _building.is_cold:
 		return "Out, with no wood to burn" if _building.amount(B.Good.TIMBER) == 0 else "%s, to be lit tonight" % here
@@ -749,9 +737,9 @@ func _cooper_rows() -> Array[Dictionary]:
 func _fishing_advice(count: int) -> String:
 	match Fishing.season(_sim):
 		Fishing.Season.RUN:
-			return "Until %s. They won't run out" % Calendar.day_text(B.RUN_TO)
+			return "More than anyone could ever catch"
 		Fishing.Season.NONE:
-			return "Those who fished here can do other work"
+			return ""
 	if count > Fishing.steady(_sim):
 		return "They will run out in time, and then come back.\nWith %s here, they never would" % Widgets.people(Fishing.steady(_sim))
 	return "So few people will never fish it out"
@@ -801,10 +789,8 @@ func _workers_row() -> Dictionary:
 
 func _trees_row(count: int, none: String, some: String) -> Dictionary:
 	var row := {"heading": "Trees", "text": none if count == 0 else some % count}
-	_reset.disabled = count == 0
-	if not _marking.visible:  # No need to offer it again meanwhile.
-		row["button"] = "Choose trees"
-		row["action"] = func() -> void: marking_started.emit()
+	row["button"] = "Choose trees"
+	row["action"] = func() -> void: marking_started.emit()
 	return row
 
 
@@ -847,17 +833,6 @@ func _make_overview() -> void:
 	_overview.add_child(_rows)
 	_inventory = InventoryView.new()
 	_overview.add_child(_inventory)
-	_marking = HBoxContainer.new()
-	_overview.add_child(_marking)
-	_marking.add_child(Widgets.label("Drag across trees on the map."))
-	_marking.add_child(Widgets.gap())
-	_reset = Widgets.button("Reset")
-	_reset.pressed.connect(func() -> void: trees_reset.emit())
-	_marking.add_child(_reset)
-	var done := Widgets.button("Done")
-	done.pressed.connect(func() -> void: marking_done.emit())
-	_marking.add_child(done)
-
 	_problem = _paragraph()
 	Widgets.tint(_problem, Widgets.WAX)
 	_overview.add_child(_problem)
@@ -881,7 +856,7 @@ func _make_overview() -> void:
 		ordered.emit({"type": "free_people", "people": _sim.workers_at(_building.id)})
 	)
 	_actions.add_child(_free)
-	_stop = Widgets.button("Abandon this site")
+	_stop = Widgets.button("Cancel construction")
 	_stop.pressed.connect(func() -> void:
 		ordered.emit({"type": "cancel_building", "id": _building.id})
 	)

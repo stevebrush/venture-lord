@@ -117,7 +117,7 @@ func test_ship_food_for_jamestown() -> void:
 func test_ship_orders_decide_the_next_cargo() -> void:
 	var sim := _colony()
 	check_eq(Orders.current(sim), Orders.LISTS[0], "the first orders")
-	check(Orders.current(sim).all(func(order: Orders.Order) -> bool: return not Orders.is_met(sim, order)), "something is done already")
+	check(Orders.current(sim).all(func(order: Orders.Order) -> bool: return order == Orders.Order.SURVIVORS or not Orders.is_met(sim, order)), "something is done already")
 	for kind: String in [Defs.STOREHOUSE]:
 		sim.apply_command({"type": "dev_unlock", "on": true})
 		sim.apply_command({"type": "dev_reveal"})
@@ -125,16 +125,16 @@ func test_ship_orders_decide_the_next_cargo() -> void:
 		check(not Orders.is_met(sim, Orders.Order.STOREHOUSE) or kind != Defs.STOREHOUSE, "a site counts as built")
 		sim.apply_command({"type": "dev_finish", "id": built.id})
 	var first := _land(sim)
-	check_eq(first["met"], [Orders.Order.STOREHOUSE] as Array[int], "orders carried out")
+	check_eq(first["met"], [Orders.Order.STOREHOUSE, Orders.Order.SURVIVORS] as Array[int], "orders carried out")
 	check_eq(first["missed"].size(), 2, "orders not carried out")
 	check_eq(first["food"], B.FIRST_CARGO["food"], "the first cargo, whatever was done")
 
-	# One out of three was done, and that is what the next one goes by.
+	# Two out of four were done, and that is what the next one goes by.
 	check_eq(Orders.current(sim), Orders.LISTS[1], "the second orders")
 	_see_off(sim)
 	var second := _land(sim)
 	for what: String in B.CARGO:
-		check_eq(second[what], B.CARGO[what][1], "%s for one order" % what)
+		check_eq(second[what], B.CARGO[what][2], "%s for two orders" % what)
 	check_eq(second["met"].size(), 0, "orders carried out the second time")
 	_see_off(sim)
 	check_eq(_land(sim)["food"], B.CARGO["food"][0], "food for no orders at all")
@@ -227,7 +227,9 @@ func test_ship_the_river_at_jamestown() -> void:
 	check(WorldMap.distance(way.back(), sim.map.course[0]) < 30.0, "they stop at %s, and the Chickahominy is at %s" % [way.back(), sim.map.course[0]])
 	check(not Orders.is_met(sim, Orders.Order.RIVER), "it is discovered already")
 	sim.reports.append({"goal": up, "end": true})
-	check(Orders.is_met(sim, Orders.Order.RIVER), "going up the James doesn't count")
+	check(not Orders.is_met(sim, Orders.Order.RIVER), "going up it is enough")
+	sim.reports.append({"goal": Expedition.Goal.LEFT, "end": true})
+	check(Orders.is_met(sim, Orders.Order.RIVER), "going up and down the James doesn't count")
 	check(Exploring.knows_river(sim), "they don't know of the Chickahominy, having been to its mouth")
 	var loaded := Colony.new()
 	loaded.from_dict(sim.to_dict())

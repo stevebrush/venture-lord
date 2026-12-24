@@ -132,3 +132,46 @@ func test_burial_the_neighbors_see_the_dead() -> void:
 			break
 	check_eq(sim.neighbors.regard, regard - B.BODIES_SEEN, "what they think of the colony")
 	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "saw_dead"), "no word of it")
+
+
+## People go round it, and the crew go in and out by the gate.
+func test_burial_the_graveyard_is_walled() -> void:
+	var sim := _colony()
+	var yard := _place(sim, sim.map.landing - Vector2i(8, 6), Defs.GRAVEYARD)
+	var rect := yard.rect()
+	var middle := yard.middle()
+	var from := Vector2i(rect.position.x - 2, int(middle.y))
+	var to := Vector2i(rect.end.x + 1, int(middle.y))
+	check(not Construction.placement_problem(sim, Defs.STOREHOUSE, from).is_empty() or sim.map.is_walkable(from), "nowhere to start from")
+	sim.apply_command({"type": "dev_finish", "id": yard.id})
+	var inside := func(cell: Vector2i) -> bool: return rect.has_point(cell)
+	if sim.map.reachable(from, to):
+		check(not sim.map.find_path(from, to).any(inside), "people walk through it")
+	for graves in 9:
+		yard.graves = graves
+		var way := Burial._way_in(sim, from, yard)
+		check_eq(way.back(), Burial._grave_for(yard), "where the way in ends")
+		var first := way.find_custom(inside)
+		check(first > 0 and way[first - 1] == Burial._gate_of(yard) and way.slice(first).all(inside), "grave %d is not got to by the gate: %s" % [graves, way])
+		check_eq(Burial._way_out(sim, way.back(), yard).back(), Burial._gate_of(yard), "where the way out ends")
+	yard.graves = 0
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.map.walled, sim.map.walled, "the walls once loaded")
+
+
+func test_burial_a_full_graveyard() -> void:
+	var sim := _colony()
+	var yard := _place(sim, sim.map.landing - Vector2i(8, 6), Defs.GRAVEYARD)
+	sim.apply_command({"type": "dev_finish", "id": yard.id})
+	yard.graves = B.GRAVES_IN_YARD - 1
+	_staff(sim, yard, 2)
+	check(not Burial.needs_another(sim), "another is wanted while there is room")
+	for i in 2:
+		_death_at(sim, sim.map.landing - Vector2i(3 + i * 2, -2 + i))
+	_run_until(sim, func() -> bool: return Burial.is_full(yard), 6)
+	check_eq([Burial.room(yard), sim.bodies.size(), sim.workers_at(yard.id).size()], [0, 1, 0], "room left, bodies left and people still there")
+	check(Burial.needs_another(sim), "nothing says that another is wanted")
+	check(_staff(sim, yard, 1).contains("no room"), "people can be sent to it")
+	_place(sim, sim.map.landing - Vector2i(14, 8), Defs.GRAVEYARD)
+	check(not Burial.needs_another(sim), "another is still wanted with one being built")

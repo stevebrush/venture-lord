@@ -136,15 +136,17 @@ static func find_camp_work(sim: Colony, settler: Settler, claims: Claims, camp: 
 	return _go_and_fell(sim, settler, tree)
 
 
-## The closest tree marked for this building that nobody is cutting yet.
+## The closest tree marked for this building that nobody is cutting yet, or else the one
+## that the fewest are, as several can work on the same tree.
 static func _nearest_tree(sim: Colony, settler: Settler, claims: Claims, owner: Building) -> Vector2i:
 	var here := settler.cell()
 	var best := Colony.NOWHERE
 	var best_gap := INF
 	for cell in sim.map.marked:
-		if sim.map.marked[cell] != owner.id or claims.trees.has(cell):
+		var others: int = claims.trees.get(cell, 0)
+		if sim.map.marked[cell] != owner.id or others >= B.FELL_TOGETHER:
 			continue
-		var gap := WorldMap.distance(here, cell)
+		var gap := WorldMap.distance(here, cell) + others * WorldMap.SIZE * 2.0
 		if gap < best_gap or (gap == best_gap and cell < best):
 			if sim.map.reachable(here, cell):
 				best = cell
@@ -173,6 +175,9 @@ static func _nearest_camp(sim: Colony, from: Vector2i) -> Building:
 ## Cuts away at a tree. Each load that comes off it is carried in before cutting
 ## the next, and the tree falls with the last.
 static func chop(sim: Colony, settler: Settler) -> void:
+	if not sim.map.trees.has(settler.target):  # The others have felled it.
+		settler.clear_task()
+		return
 	var before: int = sim.map.cuts.get(settler.target, 0)
 	var cuts := before + settler.chop_rate()
 	sim.map.cuts[settler.target] = cuts

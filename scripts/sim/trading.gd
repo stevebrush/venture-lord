@@ -55,6 +55,10 @@ static func quote(sim: Colony, party: Expedition, seeds: int, barrels: int, axes
 static func trade_problem(sim: Colony, party: Expedition, seeds: int, barrels: int, for_axes: int, gift: bool) -> String:
 	if party == null and sim.neighbors.visit != Neighbors.Visit.HERE:
 		return "Nobody is here to trade."
+	if party == null and sim.neighbors.only_looks():
+		return "They haven't come to trade."
+	if gift and party != null:
+		return "Give them gifts when they come to you."
 	if seeds == 0 and barrels == 0 and for_axes == 0 and not gift:
 		return "Choose something to trade."
 	if sim.neighbors.regard < B.REGARD_REFUSES and seeds + barrels + for_axes > 0:
@@ -62,8 +66,8 @@ static func trade_problem(sim: Colony, party: Expedition, seeds: int, barrels: i
 	var bargain := quote(sim, party, seeds, barrels, for_axes)
 	if sim.copper < bargain["copper"] + (Gifts.price(sim) if gift else 0):
 		return "You don't have enough copper."
-	if for_axes > Tools.to_give(sim, B.Good.AXE):
-		return "Every other axe is in use."
+	if for_axes > Tools.at_hand(sim, B.Good.AXE):
+		return "You have no more axes."
 	var there := on_offer(sim, party)
 	if seeds > there.x:
 		return "They don't have that much seed corn."
@@ -94,8 +98,7 @@ static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bo
 	if gift:
 		sim.neighbors.gifts_had += 1
 		sim.neighbors.owes_gift = true
-		var pleases := B.REGARD_GIFT if party == null else B.REGARD_GIFT_AT_HOME
-		sim.neighbors.regard = mini(100, sim.neighbors.regard + pleases)
+		sim.neighbors.regard = mini(100, sim.neighbors.regard + B.REGARD_GIFT)
 	sim.seed_bought += seeds
 	sim.food_bought += bought
 	if party != null:
@@ -151,6 +154,8 @@ static func choose_gift(sim: Colony, gift: int) -> String:
 	if Gifts.GOODS.has(gift):
 		for good: B.Good in Gifts.GOODS[gift]:
 			bring_in(sim, good, Gifts.GOODS[gift][good])
+	elif gift == Gifts.Gift.ROOT:
+		sim.root_until = sim.day() + B.ROOT_LASTS
 	elif gift == Gifts.Gift.PLACES:
 		Gifts.tell_of_places(sim)
 	else:
@@ -175,8 +180,7 @@ static func comes_first(sim: Colony) -> bool:
 	return sim.neighbors.bargains_hard and not sim.neighbors.is_met
 
 
-## Where they bargain hard: they come first, set out with corn in the first autumn, unasked,
-## and copper is worth less for each day that sailors have to trade it in.
+## Where they bargain hard: they come first, and copper is worth less for each day that sailors have to trade it in.
 static func new_day(sim: Colony) -> void:
 	var near := sim.neighbors
 	if not near.bargains_hard:
@@ -188,27 +192,34 @@ static func new_day(sim: Colony) -> void:
 		if gone > 0:
 			near.pos = Vector2(near.path[gone - 1])
 			near.path = near.path.slice(gone)
-	if near.relief_from >= 0 and sim.day() >= near.relief_from:
-		if sim.day() > B.RELIEF_UNTIL:
-			near.relief_from = -1
-		elif near.regard >= B.REGARD_REFUSES:
-			if near.visit == Neighbors.Visit.AWAY:
-				invite(sim)
-			if near.visit == Neighbors.Visit.COMING:
-				near.relief_from = -1
-				near.relief = B.RELIEF * (60 + near.regard * 4 / 5) / 100
 	if sim.ship.at == Ship.At.HERE and not sim.ship.landings.is_empty() and near.copper_worth > B.COPPER_LEFT:
 		if near.copper_worth == 100 and near.is_met:
 			sim.tell({"kind": "copper_falls"})
 		near.copper_worth = maxi(B.COPPER_LEFT, near.copper_worth - B.COPPER_FALLS)
 
 
+## Corn and bread they give to a party that comes to their town in the first autumn, once. "It
+## pleased God, after a while, to send those people to relieve us with victuals," wrote George
+## Percy of September 1607.
+static func give_relief(sim: Colony, party: Expedition) -> void:
+	var near := sim.neighbors
+	if not has_relief(sim):
+		return
+	near.relief_from = -1
+	party.given = B.RELIEF * (60 + near.regard * 4 / 5) / 100
+
+
+static func has_relief(sim: Colony) -> bool:
+	var near := sim.neighbors
+	return near.relief_from >= 0 and sim.day() >= near.relief_from and sim.day() <= B.RELIEF_UNTIL and near.regard >= B.REGARD_REFUSES
+
+
 ## They see how much food there is, and ask what the hungry will pay. Not on the day they
-## came to give some away.
+## give some away.
 static func size_up(sim: Colony) -> void:
 	var near := sim.neighbors
 	near.presses = 100
-	if not near.bargains_hard or near.relief > 0:
+	if not near.bargains_hard or has_relief(sim):
 		return
 	var left := Food.days_of_food(sim)
 	if left < B.OUT_AT or Food.count_hungry(sim) * 100 >= sim.settlers.size() * B.OUT_HUNGRY:
@@ -229,7 +240,7 @@ static func update_neighbors(sim: Colony) -> void:
 	match sim.neighbors.visit:
 		Neighbors.Visit.AWAY:
 			sim.neighbors.ticks_left -= 1
-			if sim.neighbors.ticks_left <= 0:
+			if sim.neighbors.ticks_left <= 0 and _would_come(sim):
 				invite(sim)
 		Neighbors.Visit.COMING:
 			if not sim.neighbors.is_met:
@@ -237,9 +248,6 @@ static func update_neighbors(sim: Colony) -> void:
 				sim.meetings.append({"who": sim.neighbors.who, "went": 0, "day": sim.day()})
 			size_up(sim)
 			sim.neighbors.arrive(sim.day())
-			if sim.neighbors.relief > 0:
-				bring_in(sim, B.Good.FOOD, sim.neighbors.relief)
-				sim.tell({"kind": "relief", "name": sim.neighbors.people()["name"], "food": sim.neighbors.relief})
 			# They see how many have died, and that the colony is weak.
 			if Burial.lying_near(sim, meeting_place(sim).rect().get_center(), B.BODY_SEEN) > 0:
 				sim.neighbors.regard = maxi(0, sim.neighbors.regard - B.BODIES_SEEN)
@@ -254,6 +262,13 @@ static func update_neighbors(sim: Colony) -> void:
 		Neighbors.Visit.GOING:
 			if not sim.neighbors.go_home(sim.rng):
 				sim.tell({"kind": "trader_away", "name": sim.neighbors.people()["speaker"]})
+
+
+## Not while they are needed at home, or a party is on its way to trade with them there.
+static func _would_come(sim: Colony) -> bool:
+	return not sim.neighbors.stays_home(sim.day()) and not sim.parties.any(func(each: Expedition) -> bool:
+		return each.goal == Expedition.Goal.TOWN
+	)
 
 
 ## They set out from their town.

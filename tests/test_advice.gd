@@ -13,20 +13,47 @@ const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
-const FIRST := ["nobody felling trees", "out of the barrels", "keep on a beach"]
 
-
+## Only one thing is said at first, and the rest as they come up.
 func test_advice_begins_with_lumber() -> void:
 	for place: Place in [Place.jamestown(), Place.survival(3)]:
 		var sim := Colony.new()
 		place.has_river = true
 		sim.setup(3, place)
-		for day in [0, 1, 5]:
+		check_eq(Advice.for_colony(sim).map(func(each: Array) -> String: return each[1]), [Advice.NO_LUMBER], "on the first day")
+		var most := 1
+		for day in [4, 8, 12]:
 			while sim.day() < day:
 				sim.tick()
-			var said := _all_said(sim)
-			for words: String in FIRST:
-				check(said.contains(words), "on day %d nobody says '%s', but '%s'" % [day, words, said])
+			var said := Advice.for_colony(sim).size()
+			check(said <= most + 1, "%d things at once on day %d" % [said, day])
+			most = said
+		Construction.add_building(sim, Defs.LUMBER_CAMP, sim.map.landing - Vector2i(20, 0))
+		check(not _all_said(sim).contains("nobody felling"), "it is still said with a camp being built")
+
+
+## Nobody is told to build what is being built.
+func test_advice_not_of_what_is_being_built() -> void:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	sim.tick_count = 30 * B.TICKS_PER_DAY
+	for each: Array in [[Defs.STOREHOUSE, "keep on a beach"], [Defs.COOK_FIRE, "out of the barrels"]]:
+		check(_all_said(sim).contains(each[1]), "nobody says '%s', but '%s'" % [each[1], _all_said(sim)])
+		Construction.add_building(sim, each[0], sim.map.landing - Vector2i(20, 0))
+		check(not _all_said(sim).contains(each[1]), "'%s' is said with a %s being built" % [each[1], each[0]])
+
+
+## They know no more than anyone there could, and call nobody sir.
+func test_advice_tells_no_dates() -> void:
+	var months := ["May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March", "April"]
+	var words := FileAccess.get_file_as_string("res://scripts/view/advice.gd").split("\n")
+	for line in words:
+		for quoted in line.split("\""):
+			if quoted.length() < 25 or line.begins_with("##"):
+				continue
+			check(not (" " + quoted).to_lower().contains(" sir"), "sir: %s" % quoted)
+			for month: String in months:
+				check(not quoted.contains(" " + month), "%s: %s" % [month, quoted])
 
 
 func test_advice_about_the_well_waits_for_the_heat() -> void:
@@ -35,8 +62,8 @@ func test_advice_about_the_well_waits_for_the_heat() -> void:
 	check_eq(Advice._water(sim), "", "about the water in May")
 	while sim.day() < 33:
 		sim.tick()
-	check(Advice._water(sim).contains("well"), "in June they say '%s'" % Advice._water(sim))
-	check(_all_said(sim).contains("well"), "other things crowd it out: '%s'" % _all_said(sim))
+	check(Advice._water(sim).contains("slime"), "in June they say '%s'" % Advice._water(sim))
+	check(_all_said(sim).contains("slime"), "other things crowd it out: '%s'" % _all_said(sim))
 
 
 ## The dead and the cold go before anything that can wait, however much of that there is.
@@ -57,13 +84,13 @@ func test_advice_names_the_cause() -> void:
 	sim.setup(1, Place.jamestown())
 	check_eq(Advice._sickness(sim), "", "with nobody sick")
 	Health.fall_sick(sim, sim.settlers[0], Settler.Cause.WATER)
-	check(Advice._sickness(sim).contains("No one here can sink a well"), "before a ship has come: '%s'" % Advice._sickness(sim))
+	check(Advice._sickness(sim).contains("It's all we can do"), "before a ship has come: '%s'" % Advice._sickness(sim))
 	sim.ship.landings.append({"day": 0, "met": [], "missed": []})
 	check(Advice._sickness(sim).contains("engineer"), "before anyone can dig a well: '%s'" % Advice._sickness(sim))
 	sim.studied[Defs.WELL] = int(Defs.DEFS[Defs.WELL]["study"])
 	var words := {
-		Settler.Cause.WATER: "Dig a well", Settler.Cause.FOOD: "Bad barrels", Settler.Cause.MARSH: "marsh",
-		Settler.Cause.COLD: "Bunkhouses", Settler.Cause.BODIES: "graveyard", Settler.Cause.CAUGHT: "each other",
+		Settler.Cause.WATER: "Dig a well", Settler.Cause.FOOD: "barrels that turned", Settler.Cause.MARSH: "marsh",
+		Settler.Cause.COLD: "under a roof", Settler.Cause.BODIES: "graveyard", Settler.Cause.CAUGHT: "each other",
 	}
 	for cause: Settler.Cause in words:
 		for settler in sim.settlers:
@@ -77,17 +104,20 @@ func test_advice_names_the_cause() -> void:
 		check(Advice.SICKNESS.has(cause), "no warning for cause %d" % cause)
 
 
-## The geese are news before they come, whether or not there is a camp already.
-func test_advice_about_the_geese_comes_early() -> void:
+## The geese are news once they are here, and not before.
+func test_advice_about_the_geese() -> void:
 	var sim := Colony.new()
 	sim.setup(1, Place.jamestown())
-	while Calendar.date(sim.day())["month"] != 9 or Calendar.date(sim.day())["day"] < 12:
+	while Calendar.date(sim.day())["month"] != 10:
 		sim.tick_count += B.TICKS_PER_DAY
-	check(_all_said(sim).contains("geese come down in November"), "in September they say '%s'" % _all_said(sim))
+	check_eq(Advice._geese(sim), "", "in October")
+	while Calendar.date(sim.day())["month"] != 11 or Calendar.date(sim.day())["day"] < 3:
+		sim.tick_count += B.TICKS_PER_DAY
+	check(Advice._geese(sim).contains("covered with geese"), "in November they say '%s'" % Advice._geese(sim))
 	var camp := Construction.add_building(sim, Defs.HUNTING_CAMP, sim.map.landing - Vector2i(20, 0))
 	camp.done = true
 	camp.wet = 0
-	check(Advice._geese(sim).contains("too far from any marsh"), "with a dry camp they say '%s'" % Advice._geese(sim))
+	check(Advice._geese(sim).contains("too far from it"), "with a dry camp they say '%s'" % Advice._geese(sim))
 	camp.wet = B.DRIEST
 	check(Advice._geese(sim).contains("nobody at the hunter's camp"), "with an empty one they say '%s'" % Advice._geese(sim))
 	sim.settlers[0].site = camp.id
@@ -102,7 +132,7 @@ func test_advice_says_where() -> void:
 	check_eq(Advice._left_out(sim), "", "with no storehouse")
 	var store := Construction.add_building(sim, Defs.STOREHOUSE, sim.map.landing - Vector2i(8, 0))
 	store.done = true
-	check(_all_said(sim).contains("Click on the landing place"), "with one they say '%s'" % _all_said(sim))
+	check(Advice._left_out(sim).contains("Click on the landing place"), "with one they say '%s'" % _all_said(sim))
 	store.add(B.Good.FOOD, store.room())
 	check(Advice._left_out(sim).contains("full"), "with it full they say '%s'" % Advice._left_out(sim))
 

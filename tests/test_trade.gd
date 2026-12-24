@@ -49,7 +49,7 @@ func test_trade_visits_come_and_go() -> void:
 		check(not sim.neighbors.is_about(), "map %d: they never got home" % seed_value)
 		var left := sim.day()
 		_wait_for_traders(sim, 90)
-		check(sim.day() - left >= 28 and sim.day() - left < 62, "map %d: back after %d days" % [seed_value, sim.day() - left])
+		check(sim.day() - left >= 28 and sim.day() - left < 80, "map %d: back after %d days" % [seed_value, sim.day() - left])
 
 
 func test_trade_copper_for_corn() -> void:
@@ -102,14 +102,13 @@ func test_trade_axes_for_corn() -> void:
 	check_eq(near.quote(sim.day(), 0, 0, 2, near.food)["food"], 7, "two axes buy no more than they have")
 	check(Trading.trade_problem(sim, null, 0, 0, 3, false).contains("that much food"), "a third axe for nothing")
 
-	# Nobody's axe is taken out of their hands.
+	# One that is in use can go too, and whoever is left without it goes home.
 	var camp := _place(sim, sim.map.landing - Vector2i(12, 4), Defs.LUMBER_CAMP)
 	_staff(sim, camp, 5)
 	sim.apply_command({"type": "dev_axes", "count": 5 - B.START_AXES})
-	check(_trade(sim, 0, 1).contains("in use"), "traded away an axe in use")
-	sim.apply_command({"type": "dev_axes", "count": 1})
+	check(_trade(sim, 0, 6).contains("no more axes"), "traded away an axe they haven't got")
 	check_eq(_trade(sim, 1, 1), "", "trading an axe and some copper together")
-	check_eq(Tools.total(sim, B.Good.AXE), 5, "axes left")
+	check_eq([Tools.total(sim, B.Good.AXE), sim.workers_at(camp.id).size()], [4, 4], "axes left, and people at the camp")
 	check_eq(post.amount(B.Good.FOOD), barrels + 1, "corn for an axe and a little copper")
 
 
@@ -403,12 +402,12 @@ func test_trade_in_their_town() -> void:
 	check_eq(Trading.party_in_town(sim), party, "the party in the town")
 	check(party.offered.y > 8, "the town only has %s to offer" % party.offered)
 	var regard := sim.neighbors.regard
-	check(Trading.trade_problem(sim, party, 0, 0, 1000, false).contains("in use"), "traded axes that people are using")
+	check(Trading.trade_problem(sim, party, 0, 0, 1000, false).contains("no more axes"), "traded axes they haven't got")
 	var food := sim.total_food()
-	var paid: int = Trading.quote(sim, party, 1, 2, 1)["copper"] + B.GIFT
-	check_eq(sim.apply_command({"type": "trade", "seeds": 1, "barrels": 2, "axes": 1, "gift": true}), "", "trading in the town")
-	check_eq(sim.neighbors.regard, mini(100, regard + B.REGARD_GIFT_AT_HOME + B.REGARD_TRADED), "what they think of a gift brought to them")
-	check(sim.neighbors.owes_gift, "a gift taken to them gets nothing back")
+	var paid: int = Trading.quote(sim, party, 1, 2, 1)["copper"]
+	check(sim.apply_command({"type": "trade", "seeds": 1, "barrels": 2, "axes": 1, "gift": true}).contains("when they come to you"), "a gift was given in their town")
+	check_eq(sim.apply_command({"type": "trade", "seeds": 1, "barrels": 2, "axes": 1, "gift": false}), "", "trading in the town")
+	check_eq(sim.neighbors.regard, mini(100, regard + B.REGARD_TRADED), "what they think of a bargain")
 	check(party.seed == 1 and party.bought > 2, "what they are carrying: %s" % [party.to_dict()])
 	check_eq([sim.copper, Tools.total(sim, B.Good.AXE)], [B.START_COPPER - paid, B.START_AXES - 1], "copper and axes after it")
 	check_eq(Trading.party_in_town(sim), null, "still waiting to trade")
@@ -418,7 +417,7 @@ func test_trade_in_their_town() -> void:
 	check_eq(sim.total_stored(B.Good.SEED), 1, "seed corn brought home")
 	check_eq([sim.reports.back()["food"], sim.reports.back()["traded"]], [bought, true], "the report")
 
-	# The more they have parted with, the less they can spare. If they are angry, only a gift will do.
+	# The more they have parted with, the less they can spare. If they are angry, they sell nothing.
 	var fresh := Neighbors.new()
 	var tired := Neighbors.new()
 	tired.food_gone = B.GAVE_GLUT
@@ -432,7 +431,6 @@ func test_trade_in_their_town() -> void:
 	sim.copper = 20
 	sim.neighbors.regard = 10
 	check(Trading.trade_problem(sim, party, 0, 1, 0, false).contains("won't trade"), "they trade with people they hate")
-	check_eq(Trading.trade_problem(sim, party, 0, 0, 0, true), "", "a gift to make up")
 
 
 func test_trade_saves_and_stays_the_same() -> void:

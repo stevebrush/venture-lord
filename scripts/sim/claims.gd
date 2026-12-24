@@ -7,7 +7,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
-var trees: Dictionary[Vector2i, bool] = {}
+var trees: Dictionary[Vector2i, int] = {}  ## To how many are felling each.
 var piles: Dictionary[Vector3i, int] = {}
 var stock: Dictionary[Vector2i, int] = {}  ## (building id, good) to amount.
 var inbound: Dictionary[Vector2i, int] = {}  ## (building id, good) to amount.
@@ -18,7 +18,7 @@ static func of(sim: Colony) -> Claims:
 	for settler in sim.settlers:
 		match settler.task:
 			Settler.Task.CHOP:
-				claims.trees[settler.target] = true
+				claims.trees[settler.target] = claims.trees.get(settler.target, 0) + 1
 			Settler.Task.HAUL:
 				var going := Vector2i(settler.to_id, settler.good)
 				claims.inbound[going] = claims.inbound.get(going, 0) + settler.load

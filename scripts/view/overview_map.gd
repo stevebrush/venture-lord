@@ -13,6 +13,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const WIDTH := 224.0
+const N_SIZE := 14
 const MARGIN := Vector2(-12, -50)  ## From the bottom right corner of the screen.
 const REFRESH_SECONDS := 0.5
 const TREE := Color(0.20, 0.31, 0.15)
@@ -25,6 +26,7 @@ const HOUSE := Color(0.42, 0.31, 0.17)
 const SPRING := Color(0.36, 0.72, 0.86)
 const EARTH := Color(0.95, 0.76, 0.26)
 const SMOKE := Color(0.86, 0.87, 0.88)
+const NORTH := Vector2(0.5, -0.045)  ## Where its letter goes, as a part of the map across and down.
 const VIEW := Color(1.0, 1.0, 1.0, 0.95)
 
 const GROUND := {
@@ -168,6 +170,10 @@ func _draw_map() -> void:
 		_dot(middle, 4.6, Widgets.INK)
 		_dot(middle, 3.2, BUILT if building.done else SITE)
 	_canvas.draw_rect(_view, VIEW, false, 1.0)
+	var font := get_theme_default_font()
+	var middle := _to_canvas(NORTH * WorldMap.SIZE)
+	var letter := font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_SIZE)
+	_canvas.draw_string(font, middle + Vector2(-letter.x, letter.y * 0.6) / 2.0, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_SIZE, Widgets.PARCHMENT)
 
 
 func _dot(cell: Vector2, size: float, color: Color) -> void:

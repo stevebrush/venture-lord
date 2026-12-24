@@ -14,6 +14,7 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
+const Planters := preload("res://scripts/sim/planters.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -29,7 +30,7 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
 		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "digging for gold": 0, "fishing": 0, "hunting": 0, "on watch": 0, "reading prayers": 0,
 		"planting": 0, "hoeing": 0, "picking corn": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
-		"waiting": 0, "refusing to work": 0,
+		"sick": 0, "waiting": 0, "refusing to work": 0,
 	}
 	for settler in sim.settlers:
 		if settler.site != building.id:
@@ -61,7 +62,7 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 				counts["eating"] += 1
 			_:
 				var is_at_prayers := building.job() == Defs.Job.SERVE
-				counts["refusing to work" if settler.refuses else ("reading prayers" if is_at_prayers else "waiting")] += 1
+				counts["refusing to work" if settler.refuses else ("reading prayers" if is_at_prayers else ("sick" if settler.sick > 0 else "waiting"))] += 1
 	return counts
 
 
@@ -92,6 +93,8 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 ## The most people that can be sent to a building now. Some places need a tool for each.
 static func workers_max(sim: Colony, building: Building) -> int:
 	var most := building.workers_full()
+	if Burial.is_full(building):
+		return 0
 	var tool := Tools.needed_at(building)
 	return most if tool == B.Good.NONE else clampi(Tools.spare(sim, tool, building), 0, most)
 
@@ -181,28 +184,33 @@ static func _has_use_for_people(sim: Colony, building: Building) -> bool:
 ## Everyone, with those the player is likeliest to want for a building first:
 ## the people there now, then the idle, then those with work of their own, then those
 ## busy elsewhere. Women are the last of the idle to be sent to fell trees or hunt.
-## Within each, the right skill comes first, then those who would like it, then people skilled at something else, then
-## anyone who can't stand this kind of work, and anyone starving.
+## Within each, the right skill comes first, then those who would like it and laborers, then
+## gentlemen if it is hard labor, then people skilled at something else, then anyone who can't
+## stand this kind of work, and anyone starving.
 static func candidates(sim: Colony, building: Building) -> Array[int]:
 	var right: B.Skill = building.skill()
 	var order := []
 	var busy := own_work(sim)
 	var is_mens := building.work_kind() in MENS_WORK
+	var is_hard := building.work_kind() in Defs.HARD_LABOR
 	for settler in sim.settlers:
 		var place := 4
 		if settler.is_idle():
 			place = 3 if busy.has(settler.id) else (2 if settler.is_woman and is_mens else 1)
 		if settler.site == building.id:
 			place = 0
-		var fit := 2 if settler.skill == B.Skill.NONE else 3
-		if building.work_kind() != Defs.Work.NONE and settler.prefers() == building.work_kind():
+		var fit := 2 if settler.skill == B.Skill.NONE else 4
+		var is_likely := building.work_kind() != Defs.Work.NONE and settler.prefers() == building.work_kind()
+		if is_hard and settler.trade == Planters.IDLE_HANDS:
+			fit = 3
+		elif is_likely or (is_hard and settler.trade == Planters.OUTDOORS and settler.skill == B.Skill.NONE):
 			fit = 1
 		if settler.skill == right and right != B.Skill.NONE:
 			fit = 0
 		if settler.dislikes(building.work_kind()):
-			fit += 4
+			fit += 5
 		if settler.is_starving():
-			fit += 8
+			fit += 10
 		order.append([place, fit, settler.name, settler.id])
 	order.sort()
 	var ids: Array[int] = []
@@ -263,6 +271,8 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	var building := sim.building_by_id(id)
 	if building == null or not building.takes_workers():
 		return "There's no work to do there."
+	if not workers.is_empty() and Burial.is_full(building):
+		return "There is no room for more graves there."
 	if building.spent and not workers.is_empty():
 		return "There's nothing to hunt there for now." if building.kind == Defs.HUNTING_CAMP else "There's nothing to catch there for now."
 	if not workers.is_empty():

@@ -52,8 +52,8 @@ var rainfall := 100
 ## the autumn makes fresh again. See TIDAL_WATER.
 var is_tidal := false
 ## Whether the neighbors deal as those round Jamestown did: they come first, in the first week,
-## have next to nothing to sell until their harvest, bring corn unasked in the first autumn and
-## ask more of the hungry, and copper is worth less once sailors trade it.
+## have next to nothing to sell until their harvest, give corn in the first autumn to whoever
+## comes for it, and ask more of the hungry, and copper is worth less once sailors trade it.
 var bargains_hard := false
 const NEWPORT_SAILED := 52  ## 22 June, from 1 May.
 ## What the colony starts with.
@@ -134,8 +134,8 @@ static func jamestown() -> RefCounted:
 	place.bargains_hard = true
 	place.keeps_history = true
 	# Enough for two lumber camps, three fishing stages and one hunter's camp, until a ship
-	# brings more. The numbers are the game's: with one stage less, some colonies starve.
-	place.axes = 10
+	# brings more, and an axe to trade. The numbers are the game's: with one stage less, some colonies starve.
+	place.axes = 11
 	place.hooks = 18
 	place.muskets = 4
 	place.rainfall = 60  ## 1606 to 1612 was the driest seven years in 770, by the tree rings.

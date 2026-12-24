@@ -363,16 +363,22 @@ static func _turn_catch(sim: Colony, building: Building, a_barrel: int) -> void:
 			sim.tell({"kind": "catch_bad", "has_smokehouse": sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE)})
 
 
-## Once a day, if those are the governor's orders, whatever has gone bad is thrown out.
-static func throw_out_bad(sim: Colony) -> void:
-	if sim.keeps_bad_food:
-		return
-	var claims := Claims.of(sim)
-	for building in sim.buildings:
-		var count := building.amount(B.Good.BAD) - int(claims.stock.get(Vector2i(building.id, B.Good.BAD), 0))
-		if count > 0:
-			building.add(B.Good.BAD, -count)
-			sim.barrels_spoiled += count
+## Bad barrels in a store that nobody is on the way to fetch, so that they can be cleared out.
+static func bad_to_clear(sim: Colony, store: Building) -> int:
+	if not store.is_food_store() or store.amount(B.Good.BAD) == 0:
+		return 0
+	return maxi(0, store.amount(B.Good.BAD) - int(Claims.of(sim).stock.get(Vector2i(store.id, B.Good.BAD), 0)))
+
+
+static func clear_bad(sim: Colony, id: int) -> String:
+	var store := sim.building_by_id(id)
+	var count := bad_to_clear(sim, store) if store != null else 0
+	if count == 0:
+		return "Nothing there has spoiled."
+	store.add(B.Good.BAD, -count)
+	sim.barrels_spoiled += count
+	sim.revision += 1
+	return ""
 
 
 static func _is_unclaimed(sim: Colony, building: Building, good: B.Good) -> bool:

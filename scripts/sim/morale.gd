@@ -17,7 +17,7 @@ const Rats := preload("res://scripts/sim/rats.gd")
 
 
 ## What a chapel nearby makes easier to bear.
-const EASED_AT_CHAPEL: Array[B.Complaint] = [B.Complaint.GRIEF, B.Complaint.DEATHS, B.Complaint.SICK, B.Complaint.UNBURIED]
+const EASED_AT_CHAPEL: Array[B.Complaint] = [B.Complaint.GRIEF, B.Complaint.DEATHS, B.Complaint.SICK, B.Complaint.SICKLY, B.Complaint.UNBURIED]
 
 
 ## Everything someone has to complain about, as a Complaint and the points it costs
@@ -70,8 +70,11 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	if settler.grief > 0:
 		add.call(B.Complaint.GRIEF, B.COMPLAINTS[B.Complaint.GRIEF] * settler.grief / B.GRIEVES_FOR)
 	var deaths := Health.deaths_lately(sim)
-	if deaths > 1:
+	if deaths > B.FEW_DEATHS:
 		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
+	var sickly := Health.count_sick(sim) * 100 / maxi(1, sim.settlers.size())
+	if settler.sick == 0 and sickly > B.FEW_SICK:
+		add.call(B.Complaint.SICKLY, B.COMPLAINTS[B.Complaint.SICKLY] * sickly / 100)
 	if not sim.bodies.is_empty() and settler.site >= 0 and not Burial.tends_graves(sim, settler) and Burial.lying_near(sim, settler.cell(), B.BODY_SEEN) > 0:
 		add.call(B.Complaint.UNBURIED, B.COMPLAINTS[B.Complaint.UNBURIED])
 	if sim.day() < settler.punished_until:

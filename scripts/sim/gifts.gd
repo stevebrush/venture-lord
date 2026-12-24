@@ -5,9 +5,11 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Health := preload("res://scripts/sim/health.gd")
 
 ## PLACES can be given again and again, while there is anywhere the colony hasn't seen.
-enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES, SMOKING }
+## The ROOT can be too, while there are sick.
+enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES, SMOKING, ROOT }
 
 const LESSONS: Array[Gift] = [Gift.GIRDLING, Gift.WEIRS, Gift.BEANS, Gift.GUIDE, Gift.SMOKING]
 ## Barrels of each good.
@@ -20,6 +22,7 @@ const OFFERED := 3
 ## What is no use without a kind of building, and isn't given while that waits for a ship.
 const NEEDS := {
 	Gift.SEED: Defs.FIELD, Gift.GIRDLING: Defs.FIELD, Gift.BEANS: Defs.FIELD, Gift.SMOKING: Defs.SMOKEHOUSE,
+	Gift.PLACES: Defs.FIELD,
 }
 
 
@@ -38,7 +41,7 @@ static func choose_offers(sim: Colony) -> Array[int]:
 	for lesson in LESSONS:
 		if not knows(sim, lesson) and _is_of_use(sim, lesson):
 			lessons.append(lesson)
-	var has_places := not unseen(sim, sim.map.fields).is_empty() or not unseen(sim, sim.map.springs).is_empty()
+	var has_places := _is_of_use(sim, Gift.PLACES) and not (unseen(sim, sim.map.fields) + unseen(sim, sim.map.springs)).is_empty()
 	if has_places:
 		lessons.append(Gift.PLACES)
 	var goods: Array[int] = []
@@ -49,6 +52,9 @@ static func choose_offers(sim: Colony) -> Array[int]:
 		lessons.erase(Gift.PLACES)
 		lessons.push_front(Gift.PLACES)
 	var offers := lessons.slice(0, 2 if sim.neighbors.regard >= B.GOOD_FRIENDS else 1)
+	if Health.count_sick(sim) >= B.ROOT_FOR and sim.day() >= sim.root_until:  # They see how it is.
+		offers.push_front(Gift.ROOT)
+		offers = offers.slice(0, 2)
 	offers.append_array(goods.slice(0, OFFERED - offers.size()))
 	return offers
 

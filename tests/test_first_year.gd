@@ -98,7 +98,7 @@ func test_survival_is_not_limited() -> void:
 ## Enough for two lumber camps, three fishing stages and one hunter's camp.
 func test_few_tools() -> void:
 	var sim := _jamestown()
-	check_eq(Tools.total(sim, B.Good.AXE), 2 * int(Defs.DEFS[Defs.LUMBER_CAMP]["workers"]), "axes")
+	check_eq(Tools.total(sim, B.Good.AXE), 2 * int(Defs.DEFS[Defs.LUMBER_CAMP]["workers"]) + 1, "axes, with one to trade")
 	check_eq(Tools.total(sim, B.Good.HOOKS), 3 * int(Defs.DEFS[Defs.FISHING_STAGE]["workers"]), "fish hooks")
 	check_eq(Tools.total(sim, B.Good.MUSKET), int(Defs.DEFS[Defs.HUNTING_CAMP]["workers"]), "muskets")
 
@@ -112,7 +112,7 @@ func test_the_river_with_no_well() -> void:
 	var told := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.WATER)
 	check_eq(told.size(), 1, "warnings of the river")
 	var said: String = Advice.warning(sim, told[0])["say"]
-	check(said.contains("until a ship") and said.contains("September") and not said.contains("engineer"), "they say '%s'" % said)
+	check(said.contains("England will surely send someone") and not said.contains("September") and not said.contains("engineer"), "they say '%s'" % said)
 	for given in sim.warnings:
 		check(not Advice.warning(sim, given)["say"].contains("engineer"), "told to ask the engineer: '%s'" % Advice.warning(sim, given)["say"])
 	for each in Advice.for_colony(sim):

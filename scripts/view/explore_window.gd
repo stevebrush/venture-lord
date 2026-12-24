@@ -152,6 +152,10 @@ func _make_reports() -> void:
 	_reports.add_child(_report_list)
 
 
+func _turn_to_first_tab() -> void:
+	_tab = Tab.EXPEDITIONS
+
+
 func open(sim: Colony) -> void:
 	_sim = sim
 	_trips_from = []
@@ -185,7 +189,7 @@ func refresh() -> void:
 func _about_neighbors() -> Array[Dictionary]:
 	var them := _sim.neighbors
 	var people := them.people()
-	var visits := "They have not come yet" if them.last_visit < 0 else "They come every couple of months"
+	var visits := "They have not come yet" if them.last_visit < 0 else "They come now and then"
 	match them.visit:
 		Neighbors.Visit.COMING:
 			visits = "They are on their way"
@@ -202,11 +206,8 @@ func _about_neighbors() -> Array[Dictionary]:
 		{"heading": "Speaker", "text": people["speaker"]},
 		{"heading": "Feeling", "text": Widgets.sentence(Widgets.feeling(them.regard))},
 		{"heading": "Visits", "text": visits},
-		{"heading": "Gifts", "text": "They will bring one next time" if them.owes_gift else "Give one, and they will bring one back"},
 	]
-	if them.is_lean(_sim.day()):
-		rows.append({"heading": "Food", "text": "Little to sell until their harvest in September"})
-	if them.last_visit >= 0:
+	if them.last_visit >= 0 and (them.visits > 1 or not them.bargains_hard):
 		rows.append({"heading": "Last here", "text": Calendar.text(them.last_visit)})
 		rows.append({"heading": "Asked", "text": ("%d copper for a barrel of seed corn\n" % them.last_seed if Trading.sells_seed(_sim) else "") + "%d copper for a barrel of food" % them.last_food})
 		rows.append({"heading": "Offered", "text": "%s of food for an axe" % Widgets.barrels(them.last_axe)})
@@ -287,10 +288,7 @@ func _gains(trip: Dictionary) -> String:
 			Exploring.Gain.MEETING:
 				said.append("Meet the people who live there. They may come to trade")
 			Exploring.Gain.TRADE:
-				if _sim.neighbors.is_lean(_sim.day()):
-					said.append("Take them a gift. They have little food to sell until their harvest in September")
-				else:
-					said.append("Trade for food%s%s, or take them a gift" % [" and seed corn" if Trading.sells_seed(_sim) else "", ", which costs less there" if trip["boat"] else ""])
+				said.append("Trade for food%s, if they have any to sell" % (" and seed corn" if Trading.sells_seed(_sim) else ""))
 			Exploring.Gain.FISH:
 				said.append("new fishing spots")
 			Exploring.Gain.RIVER:

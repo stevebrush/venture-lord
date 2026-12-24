@@ -26,6 +26,10 @@ func _init(from_right: bool, corner: Vector2) -> void:
 	visible = false
 	_from_right = from_right
 	_corner = corner
+	visibility_changed.connect(func() -> void:
+		if visible:
+			_turn_to_first_tab()
+	)
 	set_anchors_preset(Control.PRESET_TOP_RIGHT if from_right else Control.PRESET_TOP_LEFT)
 	if from_right:
 		grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -44,6 +48,11 @@ func _init(from_right: bool, corner: Vector2) -> void:
 	close_button.tooltip_text = "Close"
 	close_button.pressed.connect(func() -> void: closed.emit())
 	bar.add_child(close_button)
+
+
+## Every window with tabs opens on the first, whatever was last looked at.
+func _turn_to_first_tab() -> void:
+	pass
 
 
 func _on_bar_input(event: InputEvent) -> void:

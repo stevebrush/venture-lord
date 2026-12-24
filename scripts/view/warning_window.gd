@@ -9,17 +9,26 @@ signal build_wanted(kind: String)
 const Advice := preload("res://scripts/view/advice.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 
+## Those whose building needs nothing worked out first.
+const BUILT_AT_ONCE: Array[Warnings.Kind] = [Warnings.Kind.PLANS, Warnings.Kind.DEAD, Warnings.Kind.FISH_LEAVE]
 const WIDTH := 360.0
 const PICTURE := Vector2(125, 150)
 const SHADE := 0.35
+const BUILDING_PICTURE := Vector2(125, 90)
 
 var _title: Label
 var _portrait: TextureRect
 var _words: Label
 var _who: Label
 var go_button: Button  ## To the Build window, for what the engineer says.
+var picture_of: Callable  ## Takes a kind of building, and gives its picture.
+var _done: Button
+var _unlocked: VBoxContainer  ## For a building that has just become one that can be built.
+var _building_picture: TextureRect
+var _purpose: Label
 var _kind := ""
 
 
@@ -48,6 +57,22 @@ func _init() -> void:
 	_who = Widgets.paragraph(WIDTH)
 	Widgets.tint(_who, Widgets.INK_FADED)
 	beside.add_child(_who)
+	_unlocked = VBoxContainer.new()
+	_unlocked.add_theme_constant_override("separation", 8)
+	column.add_child(_unlocked)
+	_unlocked.add_child(HSeparator.new())
+	_unlocked.add_child(Widgets.label("New building unlocked"))
+	var shown := HBoxContainer.new()
+	shown.add_theme_constant_override("separation", 16)
+	_unlocked.add_child(shown)
+	_building_picture = TextureRect.new()
+	_building_picture.custom_minimum_size = BUILDING_PICTURE
+	_building_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_building_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shown.add_child(_building_picture)
+	_purpose = Widgets.paragraph(WIDTH)
+	_purpose.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	shown.add_child(_purpose)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 10)
@@ -56,10 +81,10 @@ func _init() -> void:
 	go_button.custom_minimum_size.x = 130
 	go_button.pressed.connect(func() -> void: build_wanted.emit(_kind))
 	buttons.add_child(go_button)
-	var done := Widgets.button("Okay")
-	done.custom_minimum_size.x = 130
-	done.pressed.connect(func() -> void: read.emit())
-	buttons.add_child(done)
+	_done = Widgets.button("Okay")
+	_done.custom_minimum_size.x = 130
+	_done.pressed.connect(func() -> void: read.emit())
+	buttons.add_child(_done)
 
 
 ## `given` is one of Colony.warnings.
@@ -71,5 +96,11 @@ func open(sim: Colony, given: Dictionary) -> void:
 	_portrait.texture = Portrait.of(said["who"])
 	_kind = given.get("building", "")
 	go_button.visible = _kind != "" and not sim.ship.keeps_waiting(_kind)
-	go_button.text = "Build it" if said["who"] == Widgets.ENGINEER or _kind == Defs.HUNTING_CAMP else "See the engineer"
+	var what: Warnings.Kind = given["kind"]
+	go_button.text = "Set me to work" if what == Warnings.Kind.ENGINEER else ("Build it" if what in BUILT_AT_ONCE else "See the engineer")
+	_unlocked.visible = what == Warnings.Kind.DEAD
+	_done.visible = not _unlocked.visible
+	if _unlocked.visible:
+		_building_picture.texture = picture_of.call(_kind) if picture_of.is_valid() else null
+		_purpose.text = "%s. %s" % [Defs.DEFS[_kind]["name"], Widgets.PURPOSES[_kind]]
 	visible = true

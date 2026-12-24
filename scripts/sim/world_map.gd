@@ -67,6 +67,8 @@ var water := ""
 var upstream := Vector2i.ZERO
 var river_name := ""
 
+var walled: Dictionary[Vector2i, bool] = {}  ## Inside a graveyard. People go round it. Not saved.
+
 var _astar := AStarGrid2D.new()
 var _water: AStarGrid2D = null  ## The same for a boat. Made when it is first wanted.
 var _slopes := PackedByteArray()  ## See slope_at().
@@ -240,13 +242,19 @@ func move_cost(cell: Vector2i) -> float:
 	return cost + _slopes[index_of(cell)] * B.COST_SLOPE
 
 
+## What path-finding makes of a cell, which is more than it takes to walk on it if people had
+## better go round.
+func _path_cost(cell: Vector2i) -> float:
+	return move_cost(cell) + (B.COST_WALLED if walled.has(cell) else 0.0)
+
+
 func fell_tree(cell: Vector2i) -> void:
 	trees.erase(cell)
 	marked.erase(cell)
 	cuts.erase(cell)
 	girdled.erase(cell)
 	stumps[cell] = true
-	_astar.set_point_weight_scale(cell, move_cost(cell))
+	_astar.set_point_weight_scale(cell, _path_cost(cell))
 
 
 func clear_stumps(rect: Rect2i) -> void:
@@ -263,13 +271,23 @@ func block(rect: Rect2i) -> void:
 	_region = _label_regions()
 
 
+## Has people go round a place that only its own crew have any business in.
+func wall_in(rect: Rect2i, is_walled := true) -> void:
+	for cell in cells_in(rect):
+		if is_walled:
+			walled[cell] = true
+		else:
+			walled.erase(cell)
+		_astar.set_point_weight_scale(cell, _path_cost(cell))
+
+
 ## Opens ground up again once what stood on it is gone.
 func unblock(rect: Rect2i) -> void:
 	for cell in cells_in(rect):
 		solid.erase(cell)
 		_open[index_of(cell)] = int(terrain_at(cell) > Terrain.SHALLOW and slope_at(cell) < B.STEEP)
 		_astar.set_point_solid(cell, not is_walkable(cell))
-		_astar.set_point_weight_scale(cell, move_cost(cell))
+		_astar.set_point_weight_scale(cell, _path_cost(cell))
 	_region = _label_regions()
 
 
@@ -420,7 +438,7 @@ func rebuild_paths() -> void:
 	_astar.fill_weight_scale_region(WHOLE, 1.0)
 	for cell in cells_in(WHOLE):
 		if is_walkable(cell):
-			_astar.set_point_weight_scale(cell, move_cost(cell))
+			_astar.set_point_weight_scale(cell, _path_cost(cell))
 		else:
 			_astar.set_point_solid(cell, true)
 	_region = _label_regions()

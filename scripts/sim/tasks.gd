@@ -198,6 +198,8 @@ static func _stroll(sim: Colony, settler: Settler, around: Vector2i, reach: int)
 	var there := sim.building_at(spot)
 	if there != null and there.is_field() and there.id != settler.site:
 		return  # Nobody stands about in the corn.
+	if sim.map.walled.has(spot):
+		return
 	if sim.map.is_walkable(spot) and sim.map.reachable(settler.cell(), spot):
 		settler.task = Settler.Task.WANDER
 		settler.path = sim.map.find_path(settler.cell(), spot)

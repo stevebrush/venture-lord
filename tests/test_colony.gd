@@ -1618,3 +1618,20 @@ func test_saving_and_loading_changes_nothing() -> void:
 		_run(sim, 10)
 		_run(loaded, 10)
 		check(loaded.to_json() == sim.to_json(), "drifts after loading at day %.1f" % days)
+
+
+## Several people can cut one tree, if there are no others.
+func test_woodcutters_share_a_tree() -> void:
+	var sim := _colony()
+	var camp := _place(sim, sim.map.landing - Vector2i(12, 4), Defs.LUMBER_CAMP)
+	sim.apply_command({"type": "dev_finish", "id": camp.id})
+	var trees := WorldMap.cells_in(Rect2i(camp.cell, Vector2i.ONE).grow(8)).filter(func(cell: Vector2i) -> bool: return sim.map.trees.has(cell))
+	_mark(sim, camp, Rect2i(trees[0], Vector2i.ONE))
+	_staff(sim, camp, 5)
+	var most := 0
+	for tick in 12 * B.TICKS_PER_DAY:
+		sim.tick()
+		most = maxi(most, sim.settlers.filter(func(each: Settler) -> bool: return each.is_working() and each.task == Settler.Task.CHOP).size())
+	check(most > 1 and most <= B.FELL_TOGETHER, "%d worked at one tree" % most)
+	check(not sim.map.trees.has(trees[0]), "it still stands")
+	check_eq(sim.loads_cut, B.TIMBER_PER_TREE, "loads that came off it")

@@ -55,6 +55,10 @@ func _init() -> void:
 	_scroll.add_child(_list)
 
 
+func _turn_to_first_tab() -> void:
+	_tab = Tab.GOODS
+
+
 func refresh(sim: Colony) -> void:
 	if not visible:
 		return
@@ -79,7 +83,7 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 		lumber += "\n%d more set aside for building" % set_aside
 	var to_burn := Winter.until_spring(sim)
 	if to_burn > 0:
-		lumber += "\nHomes will burn about %d by the end of March" % to_burn
+		lumber += "\nHomes will burn about %d more this winter" % to_burn
 	var food := "%s, enough for %s" % [
 		Widgets.barrels(sim.total_food()), Widgets.days(int(Food.days_of_food(sim)))
 	]
@@ -151,15 +155,14 @@ func _state(sim: Colony, building: Building) -> String:
 		return "%d of %d slots%s" % [building.slots_taken(), building.def()["slots"], _bad_text(building)]
 	if building.done and building.spent:
 		if building.kind == Defs.FISHING_STAGE and Fishing.season(sim) == Fishing.Season.NONE:
-			return "No fish until %s" % Calendar.day_text(B.FISH_RETURN)
+			return "No fish at this time of year"
 		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "Nothing to hunt, for now"
 	if building.done and building.kind == Defs.WATCH_HOUSE:
 		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]
 	if building.done and building.kind == Defs.COOPERAGE and Coopering.wants_staves(sim):
 		return "%s, %d of %d bundles" % [Widgets.doing(sim, building), sim.staves, B.ORDER_STAVES]
 	if building.done and building.kind == Defs.GRAVEYARD:
-		var waiting := "full" if building.graves >= B.GRAVES_IN_YARD else "%d unburied" % sim.bodies.size()
-		return "%d buried, %s" % [building.graves, waiting]
+		return "%d buried, %s" % [building.graves, Widgets.graves_left(building)]
 	if building.done and building.kind == Defs.CHAPEL:
 		return Widgets.prayers_text(sim, building)
 	if building.done and building.kind in [Defs.BUNKHOUSE, Defs.HOUSE]:

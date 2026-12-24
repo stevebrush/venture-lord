@@ -11,7 +11,6 @@ signal study_chosen(kind: String)
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
 signal rations_cut(on: bool)
-signal bad_food_ruled(keep: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
 signal lumber_loaded(count: int)
@@ -40,6 +39,7 @@ const Research := preload("res://scripts/sim/research.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
+const TreesWindow := preload("res://scripts/view/trees_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const WarningWindow := preload("res://scripts/view/warning_window.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
@@ -56,8 +56,8 @@ const InventoryView := preload("res://scripts/view/inventory_view.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 
-const SPEEDS := {0: "Pause", 1: "1×", 3: "3×", 8: "8×"}
-const SPEED_KEYS := {0: "Stop the clock, or start it again (~ or Space)", 1: "Normal speed (1)", 3: "Faster (2)", 8: "Fastest (3)"}
+const SPEEDS := {0: "Pause", 1: "1×", 5: "5×", 10: "10×"}
+const SPEED_KEYS := {0: "Stop the clock, or start it again (~ or Space)", 1: "Normal speed (1)", 5: "Faster (2)", 10: "Fastest (3)"}
 const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
 	Tool.BUILD: "Click where it should go. Right-click to stop.",
@@ -77,6 +77,7 @@ const DEV_POSITION := Vector2(12, 52)
 
 var window: BuildingWindow
 var build: BuildWindow
+var trees: TreesWindow
 var stores: StoresWindow
 var desk: DeskWindow
 var menu: MenuWindow
@@ -132,6 +133,7 @@ func _ready() -> void:
 	_make_top_bar(root)
 	_make_bottom_bar(root)
 	overview = OverviewMap.new()
+	overview.hide()
 	root.add_child(overview)
 	people = PeopleWindow.new()
 	people.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
@@ -141,13 +143,14 @@ func _ready() -> void:
 	root.add_child(stores)
 	desk = DeskWindow.new()
 	desk.rations_cut.connect(func(on: bool) -> void: rations_cut.emit(on))
-	desk.bad_food_ruled.connect(func(keep: bool) -> void: bad_food_ruled.emit(keep))
 	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
 	desk.idle_ruled.connect(func(on: bool) -> void: idle_ruled.emit(on))
 	desk.lumber_loaded.connect(func(count: int) -> void: lumber_loaded.emit(count))
 	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)
+	trees = TreesWindow.new()
+	root.add_child(trees)
 	build = BuildWindow.new()
 	build.building_chosen.connect(func(kind: String) -> void: building_chosen.emit(kind))
 	build.study_chosen.connect(func(kind: String) -> void: study_chosen.emit(kind))
@@ -218,7 +221,7 @@ func show_state(sim: Colony) -> void:
 	_show_people(sim)
 	_show_exploring(sim)
 	_show_news(sim)
-	window.refresh(_tool == Tool.MARK)
+	window.refresh()
 
 
 ## Lumber, food and idle people, by their pictures.
@@ -306,30 +309,28 @@ func _show_news(sim: Colony) -> void:
 			lines.append("The fish at the %s are gone, and its people are idle. They will come back in time." % item["name"].to_lower())
 			bad = true
 		elif item["kind"] == "hard_frost":
-			lines.append("A hard frost has set in, with snow. Homes burn twice the wood until it breaks.")
+			lines.append("A hard frost has set in, with snow.")
 			if item["exposed"] > 0:
-				lines[-1] += " %s with no roof or no fire tonight, and it will kill some of them." % ("One person is" if item["exposed"] == 1 else "%d people are" % item["exposed"])
+				lines[-1] += " %s with no roof or no fire tonight." % ("One person is" if item["exposed"] == 1 else "%d people are" % item["exposed"])
 				bad = true
-		elif item["kind"] == "run_near":
-			lines.append("Big fish are showing in the river. The sturgeon run from %s, and there will be more than you can eat." % Calendar.day_text(B.RUN_FROM))
 		elif item["kind"] == "run_begins":
-			lines.append("The sturgeon are running, until %s. %s" % [Calendar.day_text(B.RUN_TO), "Fishing stages bring in three times as much." if item["has_stage"] else "A fishing stage would bring in three times as much."])
+			lines.append("The river is full of sturgeon.")
 		elif item["kind"] == "fish_leave":
-			lines.append("The fish have left for the winter, and your fishers are idle. They come back on %s." % Calendar.day_text(B.FISH_RETURN))
+			lines.append("The fish have gone, and your fishers are idle.")
 			bad = true
 		elif item["kind"] == "fish_return":
 			lines.append("The fish are back. Your fishing stages can be worked again.")
 		elif item["kind"] == "fowl_come":
-			lines.append("Geese and ducks have come to the marshes and creeks for the winter, until %s. %s" % [
-				Calendar.day_text(B.FOWL_LEAVE), "Your hunters near water will go after them." if item["has_camp"] else "A hunter's camp by the water could live off them."
-			])
+			lines.append("Geese and ducks have come down on the marshes and creeks, thousands of them.")
+		elif item["kind"] == "graves_full":
+			lines.append("The graveyard is full. Its crew are idle.")
 		elif item["kind"] == "fowl_leave":
 			lines.append("The geese are flying north, and the marshes are quiet.")
 		elif item["kind"] == "catch_bad":
 			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else ("A smokehouse would keep it." if Research.is_known(sim, Defs.SMOKEHOUSE) else "")))
 			bad = true
 		elif item["kind"] == "hunted_out":
-			lines.append("There are no deer left near the %s, and its hunters are idle. More come each June." % item["name"].to_lower())
+			lines.append("There are no deer left near the %s, and its hunters are idle." % item["name"].to_lower())
 			bad = true
 		elif item["kind"] == "saw_dead":
 			lines.append("The %s saw your dead lying unburied, and think you the weaker for it." % item["name"])
@@ -349,10 +350,10 @@ func _show_news(sim: Colony) -> void:
 				places.append("a spring" if item["springs"] == 1 else "%d springs" % item["springs"])
 			lines.append("The %s have told you of %s. Look for the signs on the map." % [sim.neighbors.people()["name"], " and ".join(places)])
 		elif item["kind"] == "food_bad":
-			lines.append("Food has begun to go bad at the %s. The desk has a rule for what to do with it." % String(item["at"]).to_lower())
+			lines.append("Food has begun to go bad at the %s. Click there to clear it out." % String(item["at"]).to_lower())
 			bad = true
 		elif item["kind"] == "well":
-			lines.append("The well is dug. %s" % ("The water will stay sweet." if item["sweet"] else "The water won't stay sweet in high summer."))
+			lines.append("The well is dug. %s" % ("The water is cold and clear." if item["sweet"] else "The water is good enough."))
 			if item["is_first"] and Research.is_known(sim, Defs.KITCHEN):
 				lines.append("You can build a kitchen near it now.")
 		elif item["kind"] == "traded":
@@ -362,18 +363,16 @@ func _show_news(sim: Colony) -> void:
 			if item["food"] > 0:
 				bought.append("%s of food" % Widgets.barrels(item["food"]))
 			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
-		elif item["kind"] == "relief":
-			lines.append("The %s have brought you %s of corn and bread, and asked for nothing." % [item["name"], Widgets.barrels(item["food"])])
 		elif item["kind"] == "armed_men":
 			lines.append("Men are coming out of the woods, a hundred of them, and every one has a bow.")
 			bad = true
 		elif item["kind"] == "copper_falls":
-			lines.append("The sailors are trading copper with the %s as they please. By the time they sail, yours will buy half of what it did." % sim.neighbors.people()["name"])
+			lines.append("The sailors are trading copper with the %s as they please. Yours will buy less." % sim.neighbors.people()["name"])
 			bad = true
 		elif item["kind"] == "river_fresh":
-			lines.append("The river is running fresh again. Its water will be sweet until May.")
+			lines.append("The river tastes sweet again.")
 		elif item["kind"] == "river_salt":
-			lines.append("The tide is turning the river salt. By July its water will kill people.")
+			lines.append("The river is starting to taste of salt.")
 			bad = true
 		elif item["kind"] == "unlocked":
 			lines.append("You have seed corn. Now you can dig corn fields and plant it.")
@@ -418,8 +417,6 @@ func _show_news(sim: Colony) -> void:
 			lines.append("%s has died of %s." % [died[cause][0], cause])
 		else:
 			lines.append("%s and %d more have died of %s." % [died[cause][0], died[cause].size() - 1, cause])
-	if not died.is_empty() and not sim.bodies.is_empty():
-		lines.append("The dead lie where they fell until they are buried." if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD) else "The dead lie where they fell. A graveyard can be built now.")
 	_news_text.text = "\n".join(lines)
 	Widgets.tint(_news_text, Widgets.WAX if bad or not died.is_empty() else Widgets.INK)
 	_news_left = NEWS_SECONDS
@@ -561,7 +558,6 @@ func _make_top_bar(root: Control) -> void:
 		pair.add_child(_counts[what])
 	row.add_child(Widgets.gap())
 	_map_button = _add_tool("Map", func() -> void: overview.visible = _map_button.button_pressed)
-	_map_button.set_pressed_no_signal(true)
 	_map_button.tooltip_text = "Show or hide the small map"
 	var menu_button := Widgets.button("Menu")
 	menu_button.tooltip_text = "Save, load or leave (Esc)"

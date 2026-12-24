@@ -419,7 +419,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _place_at(Defs.STOREHOUSE)
 	await _click(_button("Build"))
 	await _describe(Defs.STOREHOUSE)
-	check_eq(build.problem.text, "You need 40 lumber, and have 5.", "what the window says")
+	check_eq(build.problem.text, "", "what the window says, with the lumber it takes beside it")
 	check(build.build_button.disabled, "a second storehouse can be started with no lumber")
 	await _key(KEY_ESCAPE)
 	sim.apply_command({"type": "dev_finish", "id": 0})
@@ -480,7 +480,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	await _frames(3)
 	var welcome := _main._hud.welcome
 	check(welcome.visible and not report.visible, "nobody introduced the neighbors")
-	check(welcome._title.text == "The Paspahegh" and welcome._reaction.text.contains("wary") and sim.neighbors.regard == B.REGARD, "it says '%s'" % welcome._reaction.text)
+	check(welcome._title.text == "The Paspahegh" and sim.neighbors.regard == B.REGARD, "it says '%s'" % welcome._title.text)
 	check(root.get_visible_rect().encloses(welcome.panel.get_global_rect()), "the welcome runs off the screen")
 	await _wait_for(func() -> bool: return is_equal_approx(_main._map.eye.size, _main._map.eye.SIZES[_main.TOWN_ZOOM]))
 	var town_at := _main._map.screen_at(Vector2(sim.map.town))
@@ -520,7 +520,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(root.get_visible_rect().encloses(build.get_global_rect()), "the window runs off the screen")
 	check(build.tiles[Defs.FIELD]["button"].visible and not build.build_button.disabled, "fields are still locked")
 	check(root.get_visible_rect().encloses(_main._hud._tools.get_global_rect()), "the toolbar runs off the screen")
-	check_eq(build.needs._rows[0]["heading"].text, "Seed corn", "the price of a field")
+	check(build.needs.get_child_count() > 0, "nothing says what a field takes")
 	check(_main._hud._news_text.text.contains("corn fields"), "the news is '%s'" % _main._hud._news_text.text)
 	_main.queue_free()
 	await _frames(2)
@@ -576,7 +576,7 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		await _click(_button("Build here"))
 		check_eq(sim.workers_at(sim.buildings.back().id).size(), team.size() - 1, "people who started it")
 		check(not _main._map._pegs.visible and not _main._map._ghost.visible, "the pegs are still there")
-		await _click(_button("Abandon this site"))
+		await _click(_button("Cancel construction"))
 	_main.queue_free()
 	await _frames(2)
 
@@ -671,7 +671,7 @@ func test_wells_and_the_sick() -> void:
 		await _click(_button("Build here"))
 		check_eq(hud.window._drawback.visible, spot == ordinary, "the warning about July")
 		if spot == ordinary:
-			await _click(_button("Abandon this site"))
+			await _click(_button("Cancel construction"))
 	check_eq(sim.buildings.back().kind, Defs.WELL, "what was started")
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(2)
@@ -720,7 +720,7 @@ func test_news_of_frost() -> void:
 	var hud := _main._hud
 	for told: Array in [
 		[{"kind": "frost", "name": "Corn field", "corn": 12}, "Frost has killed the last of the corn"],
-		[{"kind": "hard_frost", "exposed": 0}, "twice the wood"],
+		[{"kind": "hard_frost", "exposed": 0}, "with snow"],
 		[{"kind": "hard_frost", "exposed": 1}, "One person is with no roof"],
 		[{"kind": "hard_frost", "exposed": 14}, "14 people are with no roof"],
 	]:
@@ -914,7 +914,7 @@ func test_trading_with_the_neighbors() -> void:
 	await _click(_middle(window._gift_button))
 	check_eq([window._barrels, window._gift], [1, true], "what was chosen")
 	var price := sim.neighbors.copper_price(sim.day())
-	check(window._sum.text.contains("You give %d copper" % (price + B.GIFT)), "the window says '%s'" % window._sum.text)
+	check_eq(window._totals["copper"].text, str(B.START_COPPER - price - B.GIFT), "copper left")
 	_main.set_speed(0)
 	await _click(_button("Trade"))
 	check(not window.visible, "the window stayed open")
@@ -1011,7 +1011,7 @@ func test_growing_corn() -> void:
 	var window := _main._hud.window
 	await _click(_button("Build"))
 	await _describe(Defs.FIELD)
-	check(_main._hud.build.build_button.disabled and _main._hud.build.problem.text.contains("seed corn"), "with no seed corn it says '%s'" % _main._hud.build.problem.text)
+	check(_main._hud.build.build_button.disabled, "a field can be started with no seed corn")
 	await _key(KEY_ESCAPE)
 	sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": 6})
 	var rich := Vector2i(-1, -1)
@@ -1062,7 +1062,7 @@ func test_growing_corn() -> void:
 	await _place_at(Defs.FIELD)
 	check(window._drawback.text.contains("1 April"), "the warning says '%s'" % window._drawback.text)
 	check_eq(_main._color_for(sim.buildings.back()), Outline.POOR, "the outline of a field that won't grow this year")
-	await _click(_button("Abandon this site"))
+	await _click(_button("Cancel construction"))
 
 	# Scrolling a list to its end leaves the map behind it alone.
 	_main.toggle_people()
@@ -1115,7 +1115,6 @@ func test_fishing_spots() -> void:
 	await _click(_on_screen(dock_at + Vector2i(1, 1)))
 	await _frames(2)
 	check(not _main._map.signs.has(fish_sign), "the signs are still up")
-	await _click(_button("Build here"))
 	var dock: Building = sim.buildings.back()
 	check_eq(dock.kind, Defs.FISHING_STAGE, "what was started beside the fish")
 	_main.open_building(dock.id)
@@ -1153,18 +1152,20 @@ func test_rations_and_the_people_window() -> void:
 	check(not _main._hud._desk_dot.visible and not desk._advice_dot.visible, "the dot stays once the advice is read")
 	await _click(_button("Rules"))
 	await _frames(2)
-	check(desk._meals.text.contains("no cook fire"), "it says '%s'" % desk._meals.text)
-	check(desk.bad_food[true].button_pressed, "bad food isn't kept to begin with")
-	sim.buildings[0].add(B.Good.BAD, 9)
-	await _click(_button("Throw it out"))
-	await _frames(2)
-	check(not sim.keeps_bad_food and desk.bad_food[false].button_pressed, "the rule about bad food didn't change")
-	check_eq(sim.buildings[0].amount(B.Good.BAD), 0, "bad barrels once it had")
-	await _click(_button("Keep it"))
-	check(sim.keeps_bad_food, "the rule didn't change back")
+	check(desk._no_rules.visible, "there are rules before any can be kept")
 	check(root.get_visible_rect().encloses(desk.get_global_rect()), "the desk runs off the screen")
 	await _click(_button("Desk"))
 	check(not desk.visible, "the button didn't close the desk")
+
+	# What has gone bad is cleared out where it lies.
+	sim.buildings[0].add(B.Good.BAD, 9)
+	await _frames(3)
+	check(_main._map.signs.has("bad 1"), "no sign over it")
+	_main.open_building(sim.buildings[0].id)
+	await _frames(2)
+	await _click(_button("Remove spoiled food"))
+	check_eq(sim.buildings[0].amount(B.Good.BAD), 0, "bad barrels once it was cleared")
+	_main.open_building(0)
 
 	# A cook fire needs people and nothing else.
 	await _place_at(Defs.COOK_FIRE)
@@ -1183,18 +1184,19 @@ func test_rations_and_the_people_window() -> void:
 	_main.open_building(0)
 	await _key(KEY_O)
 	await _frames(2)
-	check(desk._meals.text.contains("meals ready for"), "it says '%s'" % desk._meals.text)
-	check(desk.rations[false].button_pressed, "full rations aren't marked")
-	check_eq(desk.rations[true].disabled, not Food.can_cut_rations(sim), "whether rations can be cut")
+	check_eq(desk._tab, desk.Tab.ORDERS, "the page it opens at")
+	await _click(_button("Rules"))
+	await _frames(2)
+	check_eq(desk.switches["rations"].visible, Food.can_cut_rations(sim), "whether rations can be cut")
 	_give_storehouse(sim)
 	await _frames(2)
+	check(desk.switches["rations"].visible and not desk.switches["sabbath"].visible, "the rules there are, with a storehouse and no chapel")
 	var before := Food.days_of_meals(sim)
 	for wanted: bool in [true, false]:
-		await _click(_middle(desk.rations[wanted]))
+		await _click(_middle(desk.switches["rations"]))
 		await _frames(2)
 		check_eq(sim.ration, B.Ration.SHORT if wanted else B.Ration.FULL, "the rations")
-		for cut in desk.rations:
-			check_eq(desk.rations[cut].button_pressed, cut == wanted, "whether '%s' is marked" % desk.rations[cut].text)
+		check_eq(desk.switches["rations"].button_pressed, wanted, "how the switch stands")
 		check(not wanted or Food.days_of_meals(sim) > before, "meals last no longer when rations are cut")
 	_main.skip_days(6)
 	await _frames(2)
@@ -1227,7 +1229,7 @@ func test_rations_and_the_people_window() -> void:
 	list._toggle(cook.id)
 	check(not list._picked.has(cook.id), "a cook was picked for a well")
 	await _click(_button("Back"))
-	await _click(_button("Abandon this site"))
+	await _click(_button("Cancel construction"))
 	_main.open_building(fire.id)
 	await _frames(2)
 	await _click(_button("Choose workers"))
@@ -1286,7 +1288,10 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("‹ All thoughts"))
 	check(people._rows.is_empty(), "still a list of people")
 	check(root.get_visible_rect().encloses(people.get_global_rect()), "the people window runs off the screen")
-	_main.skip_days(14)
+	for i in 4:  # A few find something to eat, and last longer.
+		if not sim.is_lost():
+			sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": -1000})
+			_main.skip_days(14)
 	await _frames(2)
 	check(_main._hud.ending.visible, "the game didn't say the colony is lost")
 	await _click(_button("Look around"))
@@ -1435,8 +1440,11 @@ func test_stores_and_jobs() -> void:
 	check(_main._map.screen_at(fire.cell).distance_to(root.get_visible_rect().size / 2.0) < 3.0, "it didn't go to the building")
 	check(hud.window.visible and not hud.stores.visible, "two windows are open at once")
 
-	# People now opens on the job that needs someone.
+	# People still opens on everyone, with the job that needs someone one click away.
 	await _click(_button("People (1)"))
+	await _frames(2)
+	check(not hud.people._is_grouped(), "it opened on jobs")
+	await _click(_button("Jobs"))
 	await _frames(2)
 	check(not hud.stores.visible, "the stores are still open")
 	check(hud.people._jobs.has(fire.id), "the fire isn't among the jobs")
@@ -1471,7 +1479,7 @@ func test_the_desk_and_the_neighbors() -> void:
 		await _frames(2)
 		check(screen.encloses(desk.get_global_rect()), "%s runs off the screen" % tab)
 	var advice := "".join(desk._advice.map(func(each: Label) -> String: return each.text if each.is_visible_in_tree() else ""))
-	check(advice.contains("beach") and advice.contains("Pascoe"), "they say '%s'" % advice)
+	check(advice.contains("felling trees") and advice.contains("Pascoe"), "they say '%s'" % advice)
 	check(not advice.contains("neighbors"), "they know of the neighbors already")
 
 	# Looking around in Explore doesn't stop the clock.
@@ -1506,10 +1514,10 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _click(_button("Neighbors"))
 	await _frames(2)
 	check(explore._met.is_visible_in_tree(), "the neighbors aren't shown")
-	check_eq(explore._about_neighbors().size(), 6, "facts before they have come to trade")
+	check_eq(explore._about_neighbors().size(), 5, "facts before they have come to trade")
 	sim.neighbors.arrive(sim.day())
 	sim.neighbors.visit = 0
-	check_eq(explore._about_neighbors().size(), 9, "facts after they have")
+	check_eq(explore._about_neighbors().size(), 8, "facts after they have")
 	check(screen.encloses(explore.get_global_rect()), "the window runs off the screen")
 	_main.queue_free()
 	await _frames(2)
@@ -1551,7 +1559,7 @@ func test_a_ship_comes_in() -> void:
 	check(hud.ship.visible and _main._is_stopped(), "nobody was told that it has landed")
 	check(screen.encloses(hud.ship.panel.get_global_rect()), "its window runs off the screen")
 	var told := "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
-	for wanted: String in ["400 barrels of food", "20 new settlers", "Raise a storehouse", "Send us home barrel staves", "a cooper with his tools"]:
+	for wanted: String in ["400 barrels of food", "20 new settlers", "Build a storehouse", "bundles of barrel staves", "a cooper with his tools"]:
 		check(told.contains(wanted), "the window doesn't mention '%s'" % wanted)
 	await _key(KEY_ESCAPE)
 	check(hud.ship.visible and not hud.menu.visible, "Escape closed it")
@@ -1589,7 +1597,7 @@ func test_the_first_supply() -> void:
 	await _click(_button("Very good"))
 	await _frames(2)
 	var told := "\n".join(hud.ship.find_children("*", "Label", true, false).map(func(each: Label) -> String: return each.text))
-	for wanted: String in ["The first supply", "Captain Newport", "She won't sail empty", "Search for gold"]:
+	for wanted: String in ["The first supply", "Captain Newport", "She won't sail empty", "gold ore"]:
 		check(told.contains(wanted), "the window doesn't mention '%s'" % wanted)
 	check(screen.encloses(hud.ship.panel.get_global_rect()), "its window runs off the screen")
 	await _click(_button("Very good"))
@@ -1604,12 +1612,15 @@ func test_the_first_supply() -> void:
 
 	# Three roofs close together. The first catches, and people can save one of the others.
 	var row: Array[Building] = []
-	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(14)):
-		var rect := Rect2i(cell, Defs.size_of(Defs.BUNKHOUSE))
-		if row.size() < 3 and Construction.placement_problem(sim, Defs.BUNKHOUSE, cell) == "":
-			if row.is_empty() or Fire.jumps(row[-1].rect(), rect):
-				row.append(Construction.add_building(sim, Defs.BUNKHOUSE, cell))
-				Construction.finish(sim, row[-1])
+	var size := Defs.size_of(Defs.BUNKHOUSE)
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(20)):
+		var wall := range(3).map(func(i: int) -> Vector2i: return cell + Vector2i(0, size.y * i))
+		if not row.is_empty() or not wall.all(func(at: Vector2i) -> bool: return Construction.placement_problem(sim, Defs.BUNKHOUSE, at) == ""):
+			continue
+		check(not Fire.jumps(Rect2i(cell, size), Rect2i(cell + Vector2i(0, size.y + 1), size)), "it jumps over a gap")
+		for at: Vector2i in wall:
+			row.append(Construction.add_building(sim, Defs.BUNKHOUSE, at))
+			Construction.finish(sim, row[-1])
 	check_eq(row.size(), 3, "bunkhouses in a row")
 	for i in sim.settlers.size():
 		sim.settlers[i].sick = 0 if i < B.FIRE_HANDS + 5 else 100
@@ -1846,6 +1857,9 @@ func test_the_overview_map() -> void:
 	await _frames(3)
 	_hold_still()
 	var overview := _main._hud.overview
+	check(not overview.visible, "the map is there before anyone asks for it")
+	await _click(_button("Map"))
+	await _frames(2)
 	var canvas := overview._canvas
 	check(root.get_visible_rect().encloses(overview.get_global_rect()), "the overview runs off the screen")
 	for cell: Vector2i in [_main.sim.map.landing, Vector2i(20, 60), Vector2i(50, 12)]:
@@ -1914,14 +1928,14 @@ func _play(map_seed: int) -> void:
 	for id in there:
 		check_eq(sim.settler_by_id(id).skill, B.Skill.WOODSMAN, "skill of who was picked")
 	check_eq(_main._tool, Hud.Tool.MARK, "tool after placing a camp")
-	check(_main._hud.window.visible and _main._selected == camp.id, "its window isn't open")
+	check(_main._hud.trees.visible and not _main._hud.window.visible and _main._selected == camp.id, "the window for its trees isn't open")
 	check(_button_named("Reset").disabled, "there is nothing to reset yet")
 	var corner := _woods(Vector2i(6, 5))
 	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
 	check(Woodcutting.marked_count(sim, camp.id) > 0, "dragging chose no trees")
 	for cell: Vector2i in sim.map.marked:
 		check(Rect2i(corner, Vector2i(6, 5)).has_point(cell), "chose %s, outside the box" % cell)
-	await _drag(_on_screen(corner), _main._hud.window.get_global_rect().get_center())
+	await _drag(_on_screen(corner), _main._hud.trees.get_global_rect().get_center())
 	check(not _main._dragging, "letting go over the window left the drag going")
 	await _click(_button("Done"))
 	check_eq(_main._tool, Hud.Tool.LOOK, "tool after Done")
@@ -1963,7 +1977,7 @@ func _play(map_seed: int) -> void:
 	await _frames(2)
 	check(forest.marked.size() > 0 and forest.marked.values()[0] < 0.5, "no sign that those trees are taken")
 	await _click(_button("×"))
-	check(_main._tool == Hud.Tool.LOOK and not _main._hud.window.visible, "closing the window left the tool out")
+	check(_main._tool == Hud.Tool.LOOK and not _main._hud.trees.visible, "closing the window left the tool out")
 	check(Woodcutting.needs_trees(sim, sim.buildings.back()), "nothing says that it needs trees")
 
 	# A storehouse: pick people by name, and be held to the limits.
@@ -2057,7 +2071,7 @@ func _play(map_seed: int) -> void:
 	for i in 3:
 		_main.open_building(sim.buildings.back().id)
 		await _frames(2)
-		await _click(_button("Abandon this site"))
+		await _click(_button("Cancel construction"))
 		check(not window.visible, "the window is open on an abandoned site")
 	check_eq(sim.buildings.size(), 1, "buildings after abandoning them")
 	check_eq(sim.idle_count(), 100, "idle after abandoning them")

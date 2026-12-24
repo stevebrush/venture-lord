@@ -43,8 +43,7 @@ var gifts: Array[int] = []  ## To choose from, until the player has. See gifts.g
 
 ## Whether they come first and bargain as those round Jamestown did. See Place.
 var bargains_hard := false
-var relief_from := -1  ## The day they set out with corn, unasked, or less than 0.
-var relief := 0  ## The barrels of it that they have with them, or gave when they came.
+var relief_from := -1  ## The day from which they give corn to whoever comes for it, or less than 0.
 var presses := 100  ## Percent of the usual that they ask, having seen how things are.
 var copper_worth := 100  ## Percent of what it was. Sailors trade it away.
 
@@ -61,10 +60,20 @@ func is_about() -> bool:
 	return visit != Visit.AWAY
 
 
+## Whether these are the ones who come to see who has landed, and not to trade.
+func only_looks() -> bool:
+	return bargains_hard and visits == (0 if visit in [Visit.AWAY, Visit.COMING] else 1)
+
+
 ## How many of them have come, or are on the way.
 func party_size() -> int:
-	var is_first := visits == (0 if visit == Visit.COMING else 1)
-	return B.FIRST_MEN if bargains_hard and is_first else B.VISITORS
+	return B.FIRST_MEN if only_looks() else B.VISITORS
+
+
+## Whether they are too busy at home to go visiting.
+func stays_home(day: int) -> bool:
+	var month: int = Calendar.date(day)["month"]
+	return bargains_hard and month >= B.STAY_HOME.x and month <= B.STAY_HOME.y
 
 
 ## Things wear off from day to day, and rain makes their harvest.
@@ -137,8 +146,8 @@ func set_out(day: int, from: Vector2i, rng: RandomNumberGenerator) -> void:
 	visit = Visit.COMING
 	home = from
 	pos = Vector2(from)
-	food = food_to_spare(day, rng)
-	seed = rng.randi_range(B.SEED_TO_SPARE.x, B.SEED_TO_SPARE.y)
+	food = 0 if only_looks() else food_to_spare(day, rng)
+	seed = 0 if only_looks() else rng.randi_range(B.SEED_TO_SPARE.x, B.SEED_TO_SPARE.y)
 	wants_axes = rng.randf() < 0.5
 	pleased = false
 	gifts.clear()
@@ -167,13 +176,12 @@ func arrive(day: int) -> void:
 	last_seed = seed_price(day)
 	last_food = copper_price(day)
 	last_axe = axe_price(day)
-	ticks_left = B.VISIT_DAYS * B.TICKS_PER_DAY
+	ticks_left = B.FIRST_STAYS if only_looks() else B.VISIT_DAYS * B.TICKS_PER_DAY
 
 
 ## Starts for home, and makes up their mind about how it went.
 func leave() -> void:
 	visit = Visit.GOING
-	relief = 0
 	var snubbed := B.REGARD_NO_TRADE if food >= B.LITTLE_TO_SELL else 0
 	food = 0
 	seed = 0
@@ -186,7 +194,11 @@ func leave() -> void:
 
 ## Decides when to come again. Returns false if they have had enough for now.
 func go_home(rng: RandomNumberGenerator) -> bool:
+	var is_first := only_looks()
 	visit = Visit.AWAY
+	if is_first:
+		plan_visit(B.COME_TO_TRADE, rng)
+		return true
 	if regard < B.REGARD_STAYS_AWAY:
 		ticks_left = B.STAYS_AWAY_DAYS * B.TICKS_PER_DAY
 		regard = B.REGARD_TRIES_AGAIN
@@ -213,7 +225,6 @@ func to_dict() -> Dictionary:
 		"food_gone": food_gone,
 		"bargains_hard": bargains_hard,
 		"relief_from": relief_from,
-		"relief": relief,
 		"presses": presses,
 		"copper_worth": copper_worth,
 		"gifts": gifts.duplicate(),
@@ -248,7 +259,6 @@ func from_dict(data: Dictionary) -> void:
 	food_gone = int(data["food_gone"])
 	bargains_hard = data["bargains_hard"]
 	relief_from = int(data["relief_from"])
-	relief = int(data["relief"])
 	presses = int(data["presses"])
 	copper_worth = int(data["copper_worth"])
 	gifts.clear()

@@ -3,8 +3,8 @@ extends RefCounted
 ## newcomers "accidentally fired their quarters and so the towne, which being but thatched with
 ## reeds, the fire was so fierce as it burnt their Pallisado's", in that extreme frost.
 ##
-## A home where a fire is lit catches, and it can't be saved. The fire jumps to any roof within
-## a few cells, and from that to the next. But people with buckets can keep some of them wet,
+## A home where a fire is lit catches, and it can't be saved. The fire jumps to any roof right
+## beside it, and from that to the next. But people with buckets can keep some of them wet,
 ## as many as there are hands for, and a fire can't get past those. The player says which. A
 ## building burns for a day and is gone, with whatever is in it.
 

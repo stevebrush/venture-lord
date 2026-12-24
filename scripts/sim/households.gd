@@ -100,14 +100,6 @@ static func eating_at(sim: Colony, house: Building) -> int:
 	return sim.settlers.filter(func(each: Settler) -> bool: return each.home == house.id and eats_at_home(sim, each)).size()
 
 
-## Whether people eat here and drink foul water with it, though a well would put that right.
-static func needs_a_well(sim: Colony, house: Building) -> bool:
-	if house.kind != Defs.HOUSE or not house.done or house.food() == 0:
-		return false
-	var source := Water.drunk_at(sim, house)
-	return source["water"] >= B.Water.FOUL and source["well"] == null and eating_at(sim, house) > 0
-
-
 ## The farmer's own house, if it is close to the field and has room for a load of the
 ## harvest, or null. They see to themselves before the colony.
 static func harvest_home(sim: Colony, settler: Settler, claims: Claims, field: Building) -> Building:

@@ -4,10 +4,10 @@ extends RefCounted
 ## of it was done, the more the next ship brings.
 ##
 ## The first year's follow the Company's instructions of 1606: a storehouse and houses
-## set in order, a watch kept and the river above discovered; then corn sown, trade with
+## set in order, and the river discovered; then a watch kept, corn sown, trade with
 ## the people of the country, and barrel staves sent home to pay for it all.
 
-enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD }
+enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD, SURVIVORS }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -20,7 +20,7 @@ const Housing := preload("res://scripts/sim/housing.gd")
 
 ## What to do before each ship. The last list is for every one after it too.
 const LISTS: Array[Array] = [
-	[Order.STOREHOUSE, Order.HOUSES, Order.RIVER],
+	[Order.STOREHOUSE, Order.HOUSES, Order.RIVER, Order.SURVIVORS],
 	[Order.HOUSES, Order.WATCH, Order.FIELDS, Order.FRIENDS, Order.STAVES, Order.SABBATH],
 	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.STAVES, Order.SABBATH],
 ]
@@ -29,7 +29,7 @@ const LISTS: Array[Array] = [
 ## The same for Jamestown, whose ships come when the real ones did. The first supply wanted
 ## gold, and its orders stand until the autumn, as the Phoenix brings none.
 const JAMESTOWN_LISTS: Array[Array] = [
-	[Order.STOREHOUSE, Order.HOUSES, Order.RIVER],
+	[Order.STOREHOUSE, Order.HOUSES, Order.RIVER, Order.SURVIVORS],
 	[Order.GOLD, Order.HOUSES, Order.WATCH, Order.FIELDS, Order.STAVES, Order.SABBATH],
 	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.STAVES, Order.SABBATH],
 ]
@@ -77,6 +77,16 @@ static func current(sim: Colony) -> Array[Order]:
 	return list
 
 
+## More than half of those who landed.
+static func survivors_wanted(sim: Colony) -> int:
+	return sim.landed / 2 + 1
+
+
+## Whether nobody can say that it is done until the ship is here.
+static func waits_for_ship(order: Order) -> bool:
+	return order == Order.SURVIVORS
+
+
 static func is_met(sim: Colony, order: Order) -> bool:
 	var count := progress(sim, order)
 	return count.x >= count.y
@@ -102,7 +112,13 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.WATCH:
 			return Vector2i(_count(sim, Defs.WATCH_HOUSE), 1)
 		Order.RIVER:
-			return Vector2i(int(Exploring.has_explored(sim, Exploring.river_goal(sim))), 1)
+			var up := int(Exploring.has_explored(sim, Exploring.river_goal(sim)))
+			if sim.map.upstream == Vector2i.ZERO:
+				return Vector2i(up, 1)
+			var down := Expedition.Goal.RIGHT if Exploring.river_goal(sim) == Expedition.Goal.LEFT else Expedition.Goal.LEFT
+			return Vector2i(up + int(Exploring.trips_done(sim, down) > 0), 2)
+		Order.SURVIVORS:
+			return Vector2i(sim.settlers.size(), survivors_wanted(sim))
 		Order.STAVES:  # For the ship to take home.
 			return Vector2i(sim.staves, B.ORDER_STAVES)
 		Order.GOLD:  # As far as anyone here can tell.

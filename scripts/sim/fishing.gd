@@ -51,9 +51,7 @@ static func can_catch(sim: Colony, dock: Building) -> bool:
 ## Once a day: word of the seasons as they come round.
 static func tell_season(sim: Colony) -> void:
 	var has_stage := sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.FISHING_STAGE and each.done)
-	if Calendar.is_on(sim.day(), B.RUN_TOLD):
-		sim.tell({"kind": "run_near"})
-	elif Calendar.is_on(sim.day(), B.RUN_FROM):
+	if Calendar.is_on(sim.day(), B.RUN_FROM):
 		sim.tell({"kind": "run_begins", "has_stage": has_stage})
 	elif has_stage and Calendar.is_on(sim.day(), B.FISH_LEAVE):
 		sim.tell({"kind": "fish_leave"})

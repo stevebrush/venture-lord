@@ -52,7 +52,7 @@
    - *Fog of war (done).* What nobody has seen lies under mist, and can't be built on or cut. There is mist all round the map too, so that it has no hard edge. What has been seen stays, but is dimmed when nobody is near. People see 7 cells, and one more for each 2 steps up a hill. At the start they know the country for 19 tiles round the landing place, which is further than they can see from it, and the water they came by. Behind the landing place there is always some level, open ground to begin building on, and at least 60 trees within 20 tiles. Explorers show the way they went when they are back, and the neighbors can only be seen coming once they are near someone. It costs about 1 ms a frame.
    - *Later, perhaps:* people could dig ground level. It is something that wants many hands and little lumber.
 4. **Food and tools (done, but for guns).**
-   - *Food* goes from fresh to bad, and then rots away. Bad food turns the barrels beside it faster, and makes people ill: less if it is cooked. People and cooks take fresh food first. A rule at the desk says whether to keep it or throw it out. The days of food in the top bar count only what is fresh.
+   - *Food* goes from fresh to bad, and then rots away. Bad food turns the barrels beside it faster, and makes people ill: less if it is cooked. People and cooks take fresh food first. The player clears it out of a store by hand, once a sign says that it is there. The days of food in the top bar count only what is fresh.
    - *Rot spreads fast,* so that the rule is a real choice, and more so on the beach or beside marsh. From 190 barrels on the beach, throwing bad ones out left 158 good ones after 40 days, and keeping them 116. With plenty in store it is best to throw them out. With little left it is best to keep them: with 20 good barrels and 15 bad, people lived 3.5 days longer, which may be enough for a ship. On dry ground so little goes bad that it hardly matters.
    - *Tools* lie at the landing place or in a storehouse. People sent to a lumber camp fetch an axe first, and people sent to a fishing stage a set of hooks, and take them back when they are done. Someone who dies drops theirs where they are. Only tools nobody needs can be traded away. Hooks come with the first settlers (24 sets) and on every ship.
    - *Guns* wait for the hunter's camp and the watch house, since nobody would use one yet.
@@ -103,7 +103,7 @@
 7½. **Before the rest of the buildings, from playing:**
    - *Fishing from the start (done).* The fishing stage is open from the first day, and the spots within 20 tiles of the landing place (up to four) are known; exploring the shore finds the rest. The balance tool's governor explores on the first day anyway, so its games came out the same.
    - *A start screen (done, but for the weather and the neighbors in Survival),* with Survival and Scenarios, so that both can be played without flags. **Survival** is the playground: random land and a few random qualifiers for the run (where the sea is, a river or not, more or fewer settlers, food and tools, a dry summer; later the neighbors' temper and sickness), shown on a card before starting, with a button to roll again and the seed shown so that a run can be shared. **Scenarios** lists the fixed ones, starting with Jamestown 1607. Continue or load, and quit.
-   - *The opening (done).* All the men landed together on 14 May 1607 (Percy), so they are not brought ashore a few at a time. Instead a new game opens on London's orders at the desk, with the ship at anchor beside them; closing them sets the clock going at 1x, and the camera goes from the ship to the shore. The ship lies at the landing place until 22 June, as Newport's did (`Place.ship_stays`), and does nothing there; the first from England is due when it would have been without it. The first year's orders follow the Company's instructions of 1606: before the first ship a storehouse, houses in a line, a watch house and the river above discovered (the country, where there is no river); before the second, fields, friendship and trade, a chapel, and fifty loads of lumber to spare, which the ship takes home as clapboard. Still four orders before the first ship, so that London weighs it as before. The well comes in the second year. The advisers begin with the same things: a cook fire, a roof over the barrels and the river. They bring up a well in June, when the shore turns foul.
+   - *The opening (done).* All the men landed together on 14 May 1607 (Percy), so they are not brought ashore a few at a time. Instead a new game opens on London's orders at the desk, with the ship at anchor beside them; closing them sets the clock going at 1x, and the camera stays where it is. The ship lies at the landing place until 22 June, as Newport's did (`Place.ship_stays`), and does nothing there; the first from England is due when it would have been without it. The first year's orders follow the Company's instructions of 1606: before the first ship a storehouse, houses in a line, a watch house and the river above discovered (the country, where there is no river); before the second, fields, friendship and trade, a chapel, and fifty loads of lumber to spare, which the ship takes home as clapboard. Still four orders before the first ship, so that London weighs it as before. The well comes in the second year. The advisers begin with the same things: a cook fire, a roof over the barrels and the river. They bring up a well in June, when the shore turns foul.
    - *After half an hour of Jamestown (done).* People who fall sick stay at their work, where they do a quarter of what they would and walk half as fast; only the dead leave a place, and then it asks for somebody. For a day an idle person took their place instead, but a carpenter could be replaced by a man with no trade, and nobody would know. At Jamestown the river London means is the James, and its two ways are "Up the James" and "Down the James": going up ends where the Chickahominy comes in, about a week's walk, and carries out the order. Before, the order meant the Chickahominy, which nobody could see or was told of. Elsewhere the river is listed before its mouth is found, and says to look along the coast. There are more fishing spots, up to three each way just past the known ones. A stage or hunter's camp that is resting has its own sign, and so has food lying at the landing place with no storehouse to take it to. What parties bring home goes to a storehouse. Hunters' camps show each other's reach, since camps in the same woods share the deer.
    - *More to begin with (done).* The first provisions are 260 barrels, up from 190. Wingfield, the first president, wrote that what was left when Newport sailed would last thirteen weeks and a half, into late September. One storehouse doesn't hold them all at first.
    - *The advisers speak up (done, as an experiment).* Eleven things that end in disaster if nothing is done stop the game, once each: a window with a likeness of Captain Hale or Ned Pascoe, what is wrong and what to do about it. Rot, nobody cooking, the shore turning foul, food running out, hunger, sickness spreading, the dead unburied, theft, low spirits, winter without roofs, and London's displeasure. One a day at most, the most pressing first, and none about what is being seen to already. Each is kept on the desk's Advice page.
@@ -275,62 +275,69 @@ Not proposed: keeping buildings back until the second year, which takes choices 
 
 Balanced well, with real tension in August. What to change, as asked. `[x]` is done.
 
+What history says, where a note asked:
+- *The first visit.* On 18 May 1607 the leader of the Paspahegh came with a hundred armed men and made signs that he would give them land. No trade or gift is recorded, and it ended in a quarrel over a hatchet. So the first visit is only a visit, for half a day.
+- *The first well* was dug in 1608 or 1609, under Smith, and no earlier try is recorded. So Hale only hopes that England will send someone who can.
+- *Help with sickness.* In late May 1607 people up the river showed the English *wisacan*, a root for wounds. In September the neighbors brought corn, bread, fish and meat, which Percy says saved them. The root is a gift now, offered first when five or more are sick: for 40 days half as many of the sick die (`ROOT_LASTS`, `ROOT_SAVES`).
+- *Gifts* went both ways, in the towns as well. Leaving them out there is only to keep it simple.
+- *Sturgeon and geese* were known from home, but not when they came here, so nobody says so ahead.
+
 *Look and controls*
-- [ ] A sans-serif font that reads well, not a serif one.
-- [ ] No forced camera movement when the game starts.
-- [ ] Minimap: an "N" where north is, and hidden by default.
-- [ ] Speeds 1x, 5x and 10x.
-- [ ] Windows with tabs always open on the first tab (Explore too).
-- [ ] The flicker of windows more subtle.
-- [ ] "Abandon this site" becomes "Cancel construction".
+- [x] A sans-serif font that reads well, not a serif one.
+- [x] No forced camera movement when the game starts.
+- [x] Minimap: an "N" where north is, and hidden by default.
+- [x] Speeds 1x, 5x and 10x.
+- [x] Windows with tabs always open on the first tab (Explore too).
+- [x] The flicker of windows more subtle.
+- [x] "Abandon this site" becomes "Cancel construction".
 
 *Orders and rules*
-- [ ] First orders: a storehouse; enough bunkhouses for every man; explore up and down the James; more than 50 alive when the supply ship returns.
-- [ ] Rules: a group of switches, each a short label with a toggle at the right edge, as in macOS settings. No explaining. None that can't be used yet.
+- [x] First orders: a storehouse; enough bunkhouses for every man; explore up and down the James; more than 50 alive when the supply ship returns.
+- [x] Rules: a group of switches, each a short label with a toggle at the right edge, as in macOS settings. No explaining. None that can't be used yet.
 
 *Advice and alerts*
-- [ ] One piece of advice at the start; the rest as they come up. New advice always at the top.
-- [ ] None about something that is being built already.
-- [ ] No "sir". Advisers know no more than a settler of the time, with a little foresight: no dates, seasons or numbers they couldn't know (sturgeon, geese, when the river turns sweet).
-- [ ] "The river is killing us": as if living it. Perhaps England will send someone who can dig a well. The same for "Somebody is stealing food".
-- [ ] Sturgeon: announced with excitement, as a discovery. The fishing stage doesn't say when they end.
-- [ ] "The dead lie unburied": a "New building unlocked" section with a picture of the graveyard and a line about it, and a "Build it" button that opens the Build window on it. Drop "The dead lie where they fall until buried".
-- [ ] After the first supply ship's orders, an alert that introduces the engineer. His progress moves by the second.
+- [x] One piece of advice at the start; the rest as they come up. New advice always at the top.
+- [x] None about something that is being built already.
+- [x] No "sir". Advisers know no more than a settler of the time, with a little foresight: no dates, seasons or numbers they couldn't know (sturgeon, geese, when the river turns sweet).
+- [x] "The river is killing us": as if living it. Perhaps England will send someone who can dig a well. The same for "Somebody is stealing food".
+- [x] Sturgeon: announced with excitement, as a discovery. The fishing stage doesn't say when they end.
+- [x] "The dead lie unburied": a "New building unlocked" section with a picture of the graveyard and a line about it, and a "Build it" button that opens the Build window on it. Drop "The dead lie where they fall until buried".
+- [x] After the first supply ship's orders, an alert that introduces the engineer. His progress moves by the second.
 
 *Building and work*
-- [ ] Build window: no "to spare" or "idle", no red "You need", icons for what it takes, short descriptions, "Build" and no number on the button, no names under the pictures, no "leaves no lumber to burn".
-- [ ] No flashing confirmation for fishing stages and lumber camps.
-- [ ] Lumber camp: only "Choose trees" in its window, which opens a window with how many are chosen, Reset and Done.
-- [ ] A lumber camp picks woodsmen first, and woodsmen like felling.
-- [ ] Several people can work on one tree.
-- [ ] A cook fire by a well that is being built counts as by a well.
-- [ ] The landing place's sign only once there is a storehouse.
-- [ ] A sign over a source of food whose water is foul.
+- [x] Build window: no "to spare" or "idle", no red "You need", icons for what it takes, short descriptions, "Build" and no number on the button, no names under the pictures, no "leaves no lumber to burn".
+- [x] No flashing confirmation for fishing stages and lumber camps.
+- [x] Lumber camp: only "Choose trees" in its window, which opens a window with how many are chosen, Reset and Done.
+- [x] A lumber camp picks woodsmen first, and woodsmen like felling.
+- [x] Several people can work on one tree.
+- [x] A cook fire by a well that is being built counts as by a well.
+- [x] The landing place's sign only once there is a storehouse.
+- [x] A sign over a source of food whose water is foul.
 
 *The Paspahegh*
-- [ ] Smooth frame rate when the hundred come in. No "From now on", nor the paragraph on fair trade.
-- [ ] No trade on their first visit, if there was none.
-- [ ] Trade window: food for copper, food for axes, with plus and minus; the totals with icons above "Trade", counting as you click. Nothing about the next price, what they brought, or what a gift may bring.
-- [ ] They don't come in September when the player is told to go to them. No gifts when trading in their town.
-- [ ] One more axe at the start. Axes in use can be sold, with a warning.
-- [ ] They come less often, and early gifts matter when they come. Some soft help with sickness.
-- [ ] A hunting camp can take people for the geese.
+- [x] Smooth frame rate when the hundred come in. No "From now on", nor the paragraph on fair trade.
+- [x] No trade on their first visit, if there was none.
+- [x] Trade window: food for copper, food for axes, with plus and minus; the totals with icons above "Trade", counting as you click. Nothing about the next price, what they brought, or what a gift may bring.
+- [x] They don't come in September when the player is told to go to them. No gifts when trading in their town.
+- [x] One more axe at the start. Axes in use can be sold, with a warning.
+- [x] They come less often, and early gifts matter when they come. Some soft help with sickness.
+- [x] A hunting camp can take people for the geese.
 
 *Sickness, death and morale*
-- [ ] "Sick", not "waiting", at a job. Make plain why some lie down and some stand.
-- [ ] Graveyard: people walk round it; different gravestones, a stone wall and an arched gate; shows how many places are left; a sign over full ones while the dead lie about; its people go home when it is full, and none can be sent.
-- [ ] Morale falls fast and climbs slowly: near despair by August and September.
+- [x] "Sick", not "waiting", at a job. Make plain why some lie down and some stand.
+- [x] Graveyard: people walk round it; different gravestones, a stone wall and an arched gate; shows how many places are left; a sign over full ones while the dead lie about; its people go home when it is full, and none can be sent.
+- [x] Morale falls fast and climbs slowly: near despair by August and September.
 
 *Fire*
-- [ ] Don't say what it can jump to. It jumps only to buildings right beside it.
+- [x] Don't say what it can jump to. It jumps only to buildings right beside it.
 
 *Spoiled food*
-- [ ] Instead of the rule, a sign over a store with 2 or more barrels going bad, and a "Remove spoiled food" button in its window.
+- [x] Instead of the rule, a sign over a store with 2 or more barrels going bad, and a "Remove spoiled food" button in its window.
 
 *To think through, not to build yet*
-- A Trash Heap, which sickens, spoils and breeds rats near it.
-- A sign for a building that isn't doing well, such as a cook fire that can't keep up.
-- Work for thirty idle men from November to the supply ship.
+- A Trash Heap, which sickens, spoils and breeds rats near it. Recommended: not for now. Clearing out by hand gives the player the choice already, and a heap is put far away once and never thought of again.
+- A sign for a building that isn't doing well, such as a cook fire that can't keep up. Recommended: `effectiveness.gd` already gives every verdict and its reasons, so hang one sign over a building that has been "Struggling" for two days, only when the player can do something about the worst reason, and open its window when it is clicked.
+- Work for thirty idle men from November to the supply ship. Recommended, from history: gathering oysters, as they did when food ran out, slow and with no tools, which helps the hungry; and splitting clapboard for the ship to take home, as in 1607, which pleases London. A palisade is the third, and belongs with the first attack.
 
 ## Specialized buildings, for later
 
@@ -353,7 +360,7 @@ When the real ones came is under "What the real ships asked for and brought", be
 | Well | The shore's water turning foul, or anyone sick of bad water | 14 |
 | Watch house | A theft | 14 |
 | Smokehouse | Five barrels of fresh catch gone bad | 10 |
-| Chapel | Four deaths in ten days | 20 |
+| Chapel | Eight deaths in thirty days | 20 |
 | Kitchen | A quarter of everyone still eating cold, or a cook fire with no wood, once there is a well for it to stand by | 20 |
 | House | Five sick at once from each other, or the first families | 20 |
 
@@ -403,7 +410,7 @@ Steve asked how to bring in new buildings, gifts, features and natural events wi
 
 | Chapter | The question | Buildings | From the neighbors | New to do | Event |
 |---|---|---|---|---|---|
-| 1. The first summer, May to December 1607 (built) | Can you keep them alive? | Only the rudest seven, listed below | Good land and hollows; corn unasked | Exploring, trading | The salt river |
+| 1. The first summer, May to December 1607 (built) | Can you keep them alive? | Only the rudest seven, listed below | Wisacan for the sick; corn for whoever goes to their town in September | Exploring, trading | The salt river |
 | 2. First supply, January 1608 (built, but for the beads) | Gold for London, or food? | Well, chapel, watch house, cooperage, smokehouse, kitchen, outpost, corn fields | Blue beads win a great deal, while they are few | Send people to dig for gold. The ship stays until she is loaded, and her sailors eat from your stores | Fire in a hard frost |
 | 3. The *Phoenix*, April 1608 | Can you feed yourselves? | Blacksmith, sawpit | Girdling, beans and weirs, in time for planting | Hatchets made to trade, once copper is cheap. Hogs and hens | Drought |
 | 4. Second supply, October 1608 | Goods for London, or wood for winter? | Tar kiln, glasshouse; houses, with the first wives | Powhatan asks for swords | Crown Powhatan as London orders, or refuse | A hard winter |
@@ -444,11 +451,11 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 
 *Built: the limits of the first year (December 2026).* Steve asked that the player be limited before the first supply, "but only just", so that it plays much as it went. Survival isn't limited.
 
-- *Before a ship:* lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, and a graveyard at the first death. There are 10 axes, 18 sets of hooks and 4 muskets, enough for two lumber camps, three stages and one hunter's camp. So the tools are the limit, and not a number of buildings.
+- *Before a ship:* lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, and a graveyard at the first death. There are 11 axes, 18 sets of hooks and 4 muskets, enough for two lumber camps, three stages and one hunter's camp. So the tools are the limit, and not a number of buildings.
 - *With the first supply:* well, chapel, watch house, cooperage, smokehouse, kitchen, outpost and corn fields. The finer ones still go through the engineer. *With the second supply:* houses, as the first wives come then. The table is `OPENS` in `voyages.gd`. The neighbors neither sell nor give seed corn, or teach what is no use, until then.
 - *The advisers:* of the river, one says that nobody can dig a well yet, and that food, a dry bed and good heart are what bring the sick through. From 15 September another warns that the fish leave in November, and to build a hunter's camp. Without one, every colony tried was dead before the ship came.
 - *London expects the first summer:* in the first letter, only deaths past 40 of every 100 count against the governor, and not past 8. Without that, 6 of 10 governors were recalled over the second supply for deaths that they could not have prevented. With it, 1 of 10 was.
-- *Measured* with the balance tool's governor, who plays badly: about 34 of 100 are alive when the first supply lands, from 22 to 49 over ten games. It was about 55 before the limits, and in truth 38 of 104. With two stages and not three it was 18, and some colonies starved, so there are three. About 86 are alive in mid-September 1608, against 124 before.
+- *Measured* with the balance tool's governor, who plays badly: about 35 of 100 are alive when the first supply lands, from 23 to 53 over twenty games. It was about 55 before the limits, and in truth 38 of 104. With two stages and not three it was 18, and some colonies starved, so there are three. About 86 are alive in mid-September 1608, against 124 before.
 - *History:* a rough church was there in 1607, and the fort's first well was dug early in 1609. So the chapel comes late here and the well early, for the game's sake. The numbers of tools are the game's. The palisade of 1607 is missing until chapter 6.
 
 *Built: exploring and trading in the first year (December 2026).* Steve asked whether these should be limited too. Exploring isn't, as Newport went up the James within weeks. Trading follows the seasons, at Jamestown only.
@@ -796,7 +803,7 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 ## Art Direction
 - **Inspired by Age of Empires II:** a detailed, naturalistic look seen from a fixed angle, now with 3D models lit and shaded to feel like it, rather than pixel art.
 - Rich, naturalistic terrain (grass, forest, shoreline, marsh); small units with readable silhouettes and class visible at a glance; buildings that grow in detail as the colony develops.
-- UI styled like period documents: parchment, wood, iron, serif lettering. What London writes looks like a letter.
+- UI styled like period documents: parchment, wood and iron, with sans-serif lettering. What London writes looks like a letter.
 - All art original; the style is the inspiration, not the assets.
 - Likely pipeline: Blender models brought in as glTF, with one skeleton and one set of animations shared by everyone. Clothes and tools are swapped on it. Placeholder shapes until then.
 - **The ground changes with the seasons (built, but for blossom, corn and murky shallows),** so that the time of year is plain without reading the date, and winter can be seen coming:

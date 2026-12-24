@@ -115,6 +115,11 @@ func _init() -> void:
 	body.add_child(_mood)
 
 
+func _turn_to_first_tab() -> void:
+	_filter = Filter.values()[0]
+	_thought = ""
+
+
 func open(sim: Colony) -> void:
 	_sim = sim
 	visible = true

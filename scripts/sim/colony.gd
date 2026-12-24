@@ -62,7 +62,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 57
+const SAVE_VERSION := 58
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -132,6 +132,7 @@ var barrels_gnawed := 0  ## Eaten by them.
 var barrels_spoiled := 0  ## Bad ones that were lost, or thrown out.
 var food_bought := 0
 var seed_bought := 0
+var root_until := 0  ## The day that the root the neighbors gave for the sick runs out.
 var has_had_seed := false
 var is_tidal := false  ## See Place. The shore is deadly in summer and fresh from autumn.
 var learned: Array[int] = []  ## What the neighbors have taught the colony. See gifts.gd.
@@ -141,7 +142,7 @@ var last_season_corn := 0
 var loads_burned := 0
 
 var ration := B.Ration.FULL
-var keeps_bad_food := true  ## Or it is thrown out every day.
+var landed := 0  ## How many came ashore on the first day.
 var keeps_sabbath := false  ## Nobody works on Sundays but the cooks. See worship.gd.
 var no_work_no_food := false  ## Those without work, or who won't, get starvation rations.
 var rested_on := -100  ## The last day the Sabbath was kept.
@@ -206,6 +207,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	landing.add(B.Good.HOOKS, place.hooks)
 	landing.add(B.Good.MUSKET, place.muskets)
 	copper = place.copper
+	landed = place.settlers
 	ship.food_sent = place.ship_food
 	ship.is_real = place.keeps_history
 	map.block(landing.rect())
@@ -278,7 +280,6 @@ func tick() -> void:
 		Standing.new_day(self)
 		Research.new_day(self)
 		Warnings.new_day(self)
-		Food.throw_out_bad(self)
 		Rats.new_day(self)
 		Dismantling.new_day(self)
 		Crews.fill_places(self)
@@ -445,7 +446,7 @@ func is_lost() -> bool:
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "cut_rations", "on": bool}
-##   {"type": "keep_bad_food", "on": bool}  or have it thrown out every day
+##   {"type": "clear_bad", "id": int}  throws out what has gone bad in a store
 ##   {"type": "keep_sabbath", "on": bool}  once there is a chapel
 ##   {"type": "no_work_no_food", "on": bool}  once there is a watch house
 ##   {"type": "explore", "goal": Expedition.Goal}  sends a party on the one trip there is
@@ -482,10 +483,8 @@ func apply_command(command: Dictionary) -> String:
 			return Woodcutting.mark_trees(self, command["camp"], command["rect"], command["marked"])
 		"cut_rations":
 			return Food.cut_rations(self, command["on"])
-		"keep_bad_food":
-			keeps_bad_food = command["on"]
-			Food.throw_out_bad(self)
-			return ""
+		"clear_bad":
+			return Food.clear_bad(self, command["id"])
 		"keep_sabbath":
 			return Worship.keep_sabbath(self, command["on"])
 		"no_work_no_food":
@@ -564,7 +563,7 @@ func to_dict() -> Dictionary:
 		"rats_from": rats_from,
 		"barrels_gnawed": barrels_gnawed,
 		"barrels_spoiled": barrels_spoiled,
-		"keeps_bad_food": keeps_bad_food,
+		"landed": landed,
 		"keeps_sabbath": keeps_sabbath,
 		"no_work_no_food": no_work_no_food,
 		"rested_on": rested_on,
@@ -573,6 +572,7 @@ func to_dict() -> Dictionary:
 		"buried": buried,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
+		"root_until": root_until,
 		"has_had_seed": has_had_seed,
 		"is_tidal": is_tidal,
 		"learned": learned.duplicate(),
@@ -660,7 +660,7 @@ func from_dict(data: Dictionary) -> void:
 	rats_from = int(data["rats_from"])
 	barrels_gnawed = int(data["barrels_gnawed"])
 	barrels_spoiled = int(data["barrels_spoiled"])
-	keeps_bad_food = data["keeps_bad_food"]
+	landed = int(data["landed"])
 	keeps_sabbath = data["keeps_sabbath"]
 	no_work_no_food = data["no_work_no_food"]
 	rested_on = data["rested_on"]
@@ -673,6 +673,7 @@ func from_dict(data: Dictionary) -> void:
 	buried = int(data["buried"])
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
+	root_until = int(data["root_until"])
 	has_had_seed = data["has_had_seed"]
 	is_tidal = data["is_tidal"]
 	learned.clear()
@@ -729,6 +730,8 @@ func from_dict(data: Dictionary) -> void:
 		var building := Building.new()
 		building.from_dict(entry)
 		buildings.append(building)
+		if building.kind == Defs.GRAVEYARD and building.done:
+			map.wall_in(building.rect())
 	piles.clear()
 	for entry: Array in data["piles"]:
 		piles[Vector3i(int(entry[0]), int(entry[1]), int(entry[2]))] = int(entry[3])

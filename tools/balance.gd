@@ -207,8 +207,10 @@ func _govern(sim: Colony) -> void:
 	var keeps := left < WELL_STOCKED
 	if _options.get("bad", "") != "":
 		keeps = _options["bad"] == "keep"
-	if keeps != sim.keeps_bad_food:
-		sim.apply_command({"type": "keep_bad_food", "on": keeps})
+	if not keeps:
+		for store in sim.buildings:
+			if store.amount(B.Good.BAD) > 0:
+				sim.apply_command({"type": "clear_bad", "id": store.id})
 	# The dead are buried, by two people, once anyone has died.
 	if not sim.dead.is_empty() and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GRAVEYARD):
 		_build(sim, Defs.GRAVEYARD)

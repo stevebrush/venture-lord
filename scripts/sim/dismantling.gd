@@ -185,6 +185,8 @@ static func remove_if_clear(sim: Colony, building: Building) -> bool:
 	sim.buildings.erase(building)
 	if not building.is_open():
 		sim.map.unblock(building.rect())
+	elif building.kind == Defs.GRAVEYARD:
+		sim.map.wall_in(building.rect(), false)
 	sim.banks.clear()  # There may be a shorter way to the water now.
 	for settler in sim.settlers:
 		var is_for_it := settler.to_id == building.id or settler.from_id == building.id and settler.carrying == B.Good.NONE

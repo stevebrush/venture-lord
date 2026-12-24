@@ -5,6 +5,7 @@ extends Node3D
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
@@ -14,6 +15,7 @@ const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Food := preload("res://scripts/sim/food.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -35,6 +37,7 @@ const Sight := preload("res://scripts/sim/sight.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
 const SeasonView := preload("res://scripts/view/map/season_view.gd")
 const SignsView := preload("res://scripts/view/map/signs_view.gd")
+const Water := preload("res://scripts/sim/water.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -316,19 +319,24 @@ func sign_clicked(screen: Vector2) -> int:
 
 
 func _hang_signs(sim: Colony, camp_id: int) -> void:
+	var is_out_of_graves := Burial.needs_another(sim)
 	for building in sim.buildings:
 		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
 		if Crews.needs_people(sim, building):
 			signs.hang("people %d" % building.id, Signs.Kind.NEEDS_PEOPLE, eye, over, 1.0, true)
 		elif Woodcutting.needs_trees(sim, building):
 			signs.hang("trees %d" % building.id, Signs.Kind.NEEDS_TREES, eye, over, 1.0, true)
-		elif building.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):
+		elif building.kind == Defs.LANDING and Hauling.is_left_out(sim):
 			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over, 1.0, true)
+		elif is_out_of_graves and Burial.is_full(building):
+			signs.hang("graves %d" % building.id, Signs.Kind.GRAVES_FULL, eye, over, 1.0, true)
+		elif Food.bad_to_clear(sim, building) >= B.BAD_SHOWS:
+			signs.hang("bad %d" % building.id, Signs.Kind.SPOILED, eye, over, 1.0, true)
 		elif Kitchens.is_redundant(sim, building):
 			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over, 1.0, true)
 		elif Winter.needs_wood(sim, building):
 			signs.hang("wood %d" % building.id, Signs.Kind.NEEDS_WOOD, eye, over, 1.0, true)
-		elif Households.needs_a_well(sim, building) and not watered.has(building.id):
+		elif Water.is_foul_at(sim, building) and not watered.has(building.id):
 			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over, 1.0, true)
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])

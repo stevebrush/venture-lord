@@ -42,6 +42,7 @@ var men: Array[Man] = []
 var _people: PeopleView
 var _land: LandView
 var _way := PackedVector2Array()  ## The way the leader has come, or gone since he turned for home.
+var _ahead := 0.0  ## How far he is past the last of those places, so that nobody moves by jerks.
 var _visit := Neighbors.Visit.AWAY
 var _middle := Vector2.ZERO
 var _frame := 0
@@ -76,8 +77,9 @@ func show_state(sim: Colony, tents: Dictionary, between: float, delta: float, sp
 			_surround(sim, tents)
 	if _way.is_empty() or _way[-1].distance_to(leader) > JUMP:
 		_way = PackedVector2Array([leader])
-	elif _way[-1].distance_to(leader) >= STEP:
-		_way.append(leader)
+	while _way[-1].distance_to(leader) >= STEP:
+		_way.append(_way[-1].move_toward(leader, STEP))
+	_ahead = _way[-1].distance_to(leader)
 	for i in men.size():
 		var man := men[i]
 		var was := man.at
@@ -112,7 +114,7 @@ func _send_away() -> void:
 
 
 func _length() -> float:
-	return (_way.size() - 1) * STEP
+	return (_way.size() - 1) * STEP + _ahead
 
 
 ## A place in the column, for whoever is this far along the way.

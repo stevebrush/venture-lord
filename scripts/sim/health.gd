@@ -54,6 +54,8 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		danger += B.COLD_KILLS if is_exposed and settler.sick_of == Settler.Cause.COLD and cold(sim) > 0 else 0
 		danger += B.SICK_DIES_HUNGRY if is_hungry else 0
 		danger += B.GLOOM_KILLS * (100 - settler.morale) / 100 - settler.spirits
+		if sim.day() < sim.root_until:
+			danger = danger * B.ROOT_SAVES / 100
 		if sim.rng.randi_range(1, 100) <= danger:
 			die(sim, settler, "sickness")
 		else:

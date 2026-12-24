@@ -52,7 +52,6 @@ const REACHES := {
 
 const POOR_SPOT := 25  ## Percent a place has to cost a building, to be worth marking.
 const COOKING: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN]
-const WATCH_SHIP := 1.6  ## Seconds the camera rests on the ship, at the start, before going ashore.
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
 const MAX_TICKS_PER_FRAME := 40
 const FASTEST_SHOWN := 3  ## However fast the game runs, people don't move their legs faster than this.
@@ -75,8 +74,7 @@ var map_seed := -1
 var place: Place = null  ## Given by the start screen, or else from the command line.
 var game_seed := -1  ## The same.
 ## A new game from the start screen opens on London's orders, with the ship that
-## brought the colony at anchor beside them. Closing them sets the clock going, and the
-## camera goes from the ship to the shore.
+## brought the colony at anchor beside them. Closing them sets the clock going.
 var opening := false
 ## A saved game to go on with, from Saves.read(). Set before adding to the tree.
 var saved := {}
@@ -88,7 +86,7 @@ var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
 var _tool := Hud.Tool.LOOK
 ## Buildings that do as well in one place as in another, and are started as soon as they are placed.
 ## The rest are only marked out, so that the player can see what the place would cost first.
-const STARTED_AT_ONCE: Array[String] = [Defs.CHAPEL, Defs.GRAVEYARD, Defs.WATCH_HOUSE, Defs.OUTPOST]
+const STARTED_AT_ONCE: Array[String] = [Defs.CHAPEL, Defs.GRAVEYARD, Defs.WATCH_HOUSE, Defs.OUTPOST, Defs.FISHING_STAGE, Defs.LUMBER_CAMP]
 
 var _kind := ""  ## What the build tool places.
 var _facing := 0  ## The way round it goes, in quarters. The next one starts the same way.
@@ -142,6 +140,7 @@ func _ready() -> void:
 	_hud.build_toggled.connect(toggle_build)
 	_hud.build.closed.connect(toggle_build)
 	_hud.build.set_pictures(_map.picture_of)
+	_hud.warning.picture_of = _map.picture_of
 	_hud.building_chosen.connect(func(kind: String) -> void:
 		_hud.build.hide()
 		set_tool(Hud.Tool.BUILD, kind)
@@ -167,13 +166,12 @@ func _ready() -> void:
 		set_tool(Hud.Tool.BUILD, kind)
 	)
 	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
-	_hud.window.trees_reset.connect(_reset_trees)
-	_hud.window.marking_done.connect(put_tool_away)
+	_hud.trees.trees_reset.connect(_reset_trees)
+	_hud.trees.finished.connect(put_tool_away)
 	_hud.window.workers_opened.connect(put_tool_away)
 	_hud.window.workers_finished.connect(_on_workers_finished)
 	_hud.window.ordered.connect(command)
 	_hud.rations_cut.connect(func(on: bool) -> void: command({"type": "cut_rations", "on": on}))
-	_hud.bad_food_ruled.connect(func(keep: bool) -> void: command({"type": "keep_bad_food", "on": keep}))
 	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
 	_hud.idle_ruled.connect(func(on: bool) -> void: command({"type": "no_work_no_food", "on": on}))
 	_hud.lumber_loaded.connect(func(count: int) -> void: command({"type": "load_lumber", "count": count}))
@@ -274,7 +272,9 @@ func _process(delta: float) -> void:
 	_weather.show_state(sim.weather, Winter.is_snowing(sim), delta, animation_delta)
 	if sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
-	_hud.window.visible = _tool != Hud.Tool.BUILD and not _hud.build.visible and (_selected != 0 or _plan != null)
+	_hud.trees.visible = _tool == Hud.Tool.MARK and _selected != 0
+	_hud.trees.refresh(sim, _selected)
+	_hud.window.visible = _tool == Hud.Tool.LOOK and not _hud.build.visible and (_selected != 0 or _plan != null)
 	_check_plan()
 	_hud.show_state(sim)
 	_hud.overview.refresh(_map.eye, delta)
@@ -306,9 +306,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_1:
 				set_speed(1)
 			KEY_2:
-				set_speed(3)
+				set_speed(5)
 			KEY_3:
-				set_speed(8)
+				set_speed(10)
 			KEY_P:
 				toggle_people()
 			KEY_B:
@@ -360,7 +360,7 @@ func _has_ended() -> bool:
 
 
 func _is_trading() -> bool:
-	return sim.neighbors.visit == Neighbors.Visit.HERE or Trading.party_in_town(sim) != null
+	return sim.neighbors.visit == Neighbors.Visit.HERE and not sim.neighbors.only_looks() or Trading.party_in_town(sim) != null
 
 
 ## Shows whatever the player must see to before the game goes on: a people met for the
@@ -614,14 +614,10 @@ func _open_on_orders() -> void:
 	_map.eye.look_at_place(between, (_hud.desk.get_rect().end.x + screen.x) * 0.5 - screen.x * 0.5)
 
 
-## Once the orders are read the clock starts, and the camera goes from the ship to the
-## men on the shore.
+## Once the orders are read the clock starts.
 func _set_off() -> void:
 	opening = false
 	set_speed(1)
-	_map.eye.glide_to(SeaView.berth(sim), Eye.START)
-	await get_tree().create_timer(WATCH_SHIP).timeout
-	_map.eye.glide_to(sim.map.landing + sim.map.inland() * 3, Eye.START)
 	var note := "The men are ashore. The colony is yours to govern."
 	if sim.ship.at == Ship.At.HERE:
 		var sails := (sim.tick_count + sim.ship.ticks_left) / B.TICKS_PER_DAY
@@ -895,7 +891,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		if _kind == Defs.WELL:
 			if _plan_at(cell).sweet:
 				return "A green hollow: sweet water all the year round"
-			return "Ordinary ground: foul in July and August, but better than the shore"
+			return "Ordinary ground: better than the shore, but it may turn in hot weather"
 		if _kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
 			var plan := _plan_at(cell)
 			var source := Water.water_for(sim, plan)
