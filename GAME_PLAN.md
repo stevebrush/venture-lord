@@ -585,6 +585,8 @@ Steve wanted a violent force to deal with, so that there is a reason for a palis
 - *From memory, and still to be checked:* the envoy of peace in June, and how long a musket took to load.
 - *The game's own:* every number, the marches of 10 or 18, and that peace has a price in copper.
 
+**Potential idea, for later: blockhouses.** A small, strong house with a garrison of its own, standing alone with no wall, to hold a frontier outpost or a neck of land. Jamestown had them at the neck of the island and on Hog Island. Not to be built until the palisade and its bulwarks have been played.
+
 **Next, if it stays:** Powhatan, who should judge how the Paspahegh were treated, and then the blacksmith. London could order a palisade.
 
 ## Set aside, to try if playing calls for it
