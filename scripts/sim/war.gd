@@ -201,7 +201,7 @@ static func raid(sim: Colony) -> void:
 ## Why nobody can march on their town, or "" if they can.
 static func march_problem(sim: Colony, count: int) -> String:
 	if Militia.guardhouse(sim) == null:
-		return "Build a guardhouse first."
+		return "Build a militia house first."
 	if not sim.neighbors.is_met:
 		return "Nobody knows the way."
 	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null:

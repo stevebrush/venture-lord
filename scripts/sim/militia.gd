@@ -86,7 +86,7 @@ static func stand_guard(settler: Settler) -> void:
 
 static func rule_drill(sim: Colony, on: bool) -> String:
 	if on and guardhouse(sim) == null:
-		return "Build a guardhouse first."
+		return "Build a militia house first."
 	sim.war.drills = on
 	return ""
 

@@ -23,7 +23,7 @@ const OUTPOST := "outpost"
 const DIGGINGS := "diggings"
 const CLAPBOARD_YARD := "clapboard_yard"
 const PALISADE := "palisade"
-const GUARDHOUSE := "guardhouse"
+const GUARDHOUSE := "guardhouse"  ## The player reads "militia house", so as not to take it for a watch house.
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
@@ -386,7 +386,7 @@ const DEFS := {
 	},
 	# The guard live by their arms here, and do nothing else. See militia.gd.
 	GUARDHOUSE: {
-		"name": "Guardhouse",
+		"name": "Militia house",
 		"size": Vector2i(2, 2),
 		"timber": 12,
 		"work": 4 * B.TICKS_PER_DAY,

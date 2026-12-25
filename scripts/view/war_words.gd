@@ -126,7 +126,7 @@ static func notice(sim: Colony, given: Dictionary) -> Dictionary:
 		WarState.Notice.QUARREL:
 			return {
 				"title": "It ended badly", "facts": none, "build": Defs.PALISADE,
-				"say": "One of them took up a hatchet of ours, and one of our men struck him and had it back off him. Their weroance called his people together, and they all went off angry. They'll be back, and not to look at us. Mark out a palisade, sir, logs set on end, and put every idle man to it. And I want a guardhouse.",
+				"say": "One of them took up a hatchet of ours, and one of our men struck him and had it back off him. Their weroance called his people together, and they all went off angry. They'll be back, and not to look at us. Mark out a palisade, sir, logs set on end, and put every idle man to it. And I want a militia house.",
 			}
 		WarState.Notice.STRANGERS:
 			return {
@@ -277,7 +277,7 @@ static func advice(sim: Colony) -> Array[String]:
 	if Palisade.standing(sim).is_empty():
 		said.append("They've come at us once, and we've nothing to stand behind but tents. Mark out a palisade, and keep it short. Every yard has to be built, and held." if sim.war.attacks > 0 else "They went off angry, and they know how we lie. I'd have a palisade round us before they come back.")
 	elif Militia.guardhouse(sim) == null:
-		said.append("A wall is only as good as the men who watch from it. I want a guardhouse, and a few men who do nothing else.")
+		said.append("A wall is only as good as the men who watch from it. I want a militia house, and a few men who do nothing else.")
 	elif not sim.war.drills and Militia.average_skill(sim) < 20:
 		said.append("Half of them couldn't hit the ship from the beach. Give me their Saturdays, and I'll drill them.")
 	if sim.war.is_truce and War.anger(sim) >= W.ANGRY_FROM:

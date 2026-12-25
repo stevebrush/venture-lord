@@ -540,7 +540,7 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 Steve wanted a violent force to deal with, so that there is a reason for a palisade and a militia, and wanted to be able to take it out if it doesn't feel right. It is at Jamestown only.
 
 **Choose, then watch.** The player decides who, where and with what, and then watches. Nobody moves soldiers about: that would be another game. Fights are rare, quick and costly.
-- *Before:* a palisade, a guardhouse (12 on watch, so that the warning comes sooner), and drill on Saturdays, a rule at the desk. All three take people from other work.
+- *Before:* a palisade, a militia house (12 on watch, so that the warning comes sooner), and drill on Saturdays, switched on in its window. It was called a guardhouse, which was too easily taken for a watch house, and still is in the code. All three take people from other work.
 - *The alarm:* the game stops for one order. Shut the gates (or fall back to the houses), go out to meet them, or offer copper. Captain Hale gives his opinion of each, never a number.
 - *Attacking:* 10 or 18 men, as many as the shallop holds, go to demand corn or to seize it.
 - *What keeps attacking from being the best way:* the Paspahegh stop trading, raid, and find the colony short of men while a party is out. It can't be won for good, and peace costs copper or corn.
@@ -565,6 +565,10 @@ Steve wanted a violent force to deal with, so that there is a reason for a palis
 - The palisade was of upright logs some 14 feet high, set in a trench ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/palisades/)): a triangle of 100, 100 and 140 yards ([Colonial Williamsburg](https://research.colonialwilliamsburg.org/Foundation/journal/Summer11/jamestown.cfm)), up in 19 days ([HMDB](https://www.hmdb.org/m.asp?m=100110)). In the game it is a rectangle and smaller, to be simple to draw.
 - *From memory, and still to be checked:* that it was finished on 15 June, the envoy of peace that month, how the ship's guns ended the first attack, that the arms were still packed, how long a musket took to load, and drill on Saturdays.
 - *The game's own:* every number, the marches of 10 or 18, and that peace has a price in copper.
+
+**In Survival (not turned on).** Tried on six random maps with a people made angry: they were warned of, raided and withdrew, and a palisade, a militia house and a march on the town all worked. What is missing is a beginning, as the quarrel and the great attack are Jamestown's own history, and `War.has_begun()`, which opens the buildings, waits for trouble.
+
+**Other shapes of palisade.** They weren't always square. Jamestown's was a triangle, and had five sides by 1609, and at Henricus in 1611 one ran right across the neck of the peninsula ([Virginia Places](https://virginiaplaces.org/settleland/henricus.html)). What Plymouth's looked like isn't known ([Plymouth Archaeology](https://www.plymoutharch.com/?p=777)). The code takes a wall to be a rectangle (`ring`) in some 30 places.
 
 **Next, if it stays:** Powhatan, who should judge how the Paspahegh were treated, and then the blacksmith. London could order a palisade.
 

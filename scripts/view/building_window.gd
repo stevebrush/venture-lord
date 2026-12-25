@@ -71,6 +71,7 @@ var _reasons: Array[Label] = []  ## What would make it work better.
 var _progress: ProgressBar
 var _drawback: Label
 var _rows: RowGrid
+var drill: CheckButton  ## At a militia house.
 var _inventory: InventoryView
 var _actions: HBoxContainer
 var _stop: Button
@@ -244,6 +245,8 @@ func _show_building_state() -> void:
 	_progress.value = floorf((1.0 - _building.progress() if _building.dismantling else _building.progress()) * 100.0)
 	_drawback.text = _ground_text() if not _building.done and not _building.dismantling else ""
 	_drawback.visible = _drawback.text != ""
+	drill.visible = not _is_plan() and _building.done and not _building.dismantling and _building.job() == Defs.Job.GUARD
+	drill.set_pressed_no_signal(_sim.war.drills)
 	_rows.show_rows(_plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else (_finished_rows() if _building.done else _site_rows()))
 	_planning.visible = _is_plan()
 	_problem.visible = _is_plan() and problem != ""
@@ -879,6 +882,9 @@ func _make_overview() -> void:
 	_overview.add_child(_drawback)
 	_rows = RowGrid.new()
 	_overview.add_child(_rows)
+	drill = Widgets.switch("Drill on Saturdays", "Every man near here learns to fight, and does no other work that day")
+	drill.toggled.connect(func(on: bool) -> void: ordered.emit({"type": "drill", "on": on}))
+	_overview.add_child(drill)
 	_inventory = InventoryView.new()
 	_overview.add_child(_inventory)
 	_problem = _paragraph()

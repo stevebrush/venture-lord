@@ -158,7 +158,7 @@ func test_there_are_words_for_it() -> void:
 	await _frames(2)
 
 
-func test_the_desk_and_marching() -> void:
+func test_drill_and_marching() -> void:
 	var sim := await _open()
 	_main.toggle_explore()
 	await _frames(2)
@@ -180,15 +180,17 @@ func test_the_desk_and_marching() -> void:
 	var party := Exploring.party_to(sim, Expedition.Goal.TOWN)
 	check(party != null and party.aim == Expedition.Aim.DEMAND, "they set out")
 	_main._close_windows()
-	_main.toggle_desk()
-	_main._hud.desk._tab = _main._hud.desk.Tab.RULES
+	_main.open_building(sim.buildings[0].id)
 	await _frames(2)
-	var drill := _main._hud.desk.switches["drill"]
-	check(drill.is_visible_in_tree(), "the rule for drilling")
-	await _click(drill.get_global_rect().get_center())
-	check(sim.war.drills, "it is kept")
+	var drill := _main._hud.window.drill
+	check(not drill.is_visible_in_tree(), "nobody drills at the landing place")
 	_main.open_building(house.id)
 	await _frames(2)
+	check(drill.is_visible_in_tree(), "the switch for drilling")
+	await _click(drill.get_global_rect().get_center())
+	check(sim.war.drills, "it is kept")
+	await _click(drill.get_global_rect().get_center())
+	check(not sim.war.drills, "and can be stopped")
 	check(_labels().contains("muskets"), "the guardhouse says what arms there are")
 	_main.queue_free()
 	await _frames(2)
