@@ -149,6 +149,10 @@ static func _warn_off(sim: Colony) -> void:
 		return
 	if sim.day() < W.WARNS.y and sim.rng.randi_range(0, 1) == 0:
 		return
+	warn_off(sim)
+
+
+static func warn_off(sim: Colony) -> void:
 	sim.war.quarrel = sim.day()
 	sim.war.next_raid = sim.day() + sim.rng.randi_range(W.COMES_AFTER.x, W.COMES_AFTER.y)
 	sim.war.notice(WarState.Notice.WARNING, sim.day())

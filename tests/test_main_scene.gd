@@ -226,13 +226,13 @@ func test_the_dev_panel_and_the_rain() -> void:
 	await _click(_button("Dev"))
 
 	# Stores go up and down.
-	await _click(_button("+10"))
+	await _press_dev("+10")
 	check_eq(Construction.lumber_to_spare(sim), B.START_LUMBER + 10, "lumber after adding some")
-	await _click(_button("+50"))
-	await _click(_button("+5"))
+	await _press_dev("+50")
+	await _press_dev("+5")
 	check_eq(sim.total_stored(B.Good.FOOD), B.START_FOOD + 50, "food after adding some")
 	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES + 5, "axes after adding some")
-	await _click(_button("−50"))
+	await _press_dev("−50")
 	check_eq(sim.total_stored(B.Good.FOOD), B.START_FOOD, "food after taking it away")
 
 	# Finish a camp, then start a storehouse and rain on it.
@@ -248,37 +248,37 @@ func test_the_dev_panel_and_the_rain() -> void:
 		panel.show()
 		await _frames(2)
 		if kind == Defs.LUMBER_CAMP:
-			await _click(_button("This building"))
+			await _press_dev("This building")
 			check(sim.buildings.back().done, "the camp isn't finished")
 			check(_button_named("This building").disabled, "it can't be finished twice")
 			for i in 3:
-				await _click(_button("+10"))
+				await _press_dev("+10")
 			check_eq(Construction.lumber_to_spare(sim), B.START_LUMBER + 40, "lumber after starting a camp and adding some")
 	var store: Building = sim.buildings.back()
-	await _click(_button("Always rain"))  # Or it would be finished by then.
-	await _click(_button("10 days"))
+	await _press_dev("Always rain")  # Or it would be finished by then.
+	await _press_dev("10 days")
 	check_eq(sim.day(), 10, "days after skipping ten")
-	await _click(_button("Always dry"))
+	await _press_dev("Always dry")
 	for i in 15:  # There may be trees to clear first.
 		if store.work < B.TICKS_PER_DAY:
-			await _click(_button("1 day"))
+			await _press_dev("1 day")
 	check(store.work > 0 and not store.done, "it should be part built by now")
-	await _click(_button("Rain in a day"))
+	await _press_dev("Rain in a day")
 	check(_main._hud._date.text.contains("Rain coming"), "no warning in the top bar")
-	await _click(_button("Always rain"))
+	await _press_dev("Always rain")
 	check(_main._hud._date.text.contains("Raining"), "the top bar doesn't say it's raining")
 	check(_main._hud.window._status.text.contains("rain"), "the window doesn't say why work is slow")
 	await create_timer(1.5).timeout
 	check(_main._weather._wet > 0.9, "no rain is drawn")
 	var before := store.work
-	await _click(_button("1 day"))
+	await _press_dev("1 day")
 	check(store.work > before and not store.done, "%d work done in the rain, from %d" % [store.work, before])
-	await _click(_button("Natural"))
+	await _press_dev("Natural")
 	check(_button_named("Natural").button_pressed, "the panel should show the weather is natural")
-	await _click(_button("Always dry"))
+	await _press_dev("Always dry")
 	await create_timer(1.5).timeout
 	check(not _main._weather._rain.visible, "rain is still drawn after it stopped")
-	await _click(_button("Every site"))
+	await _press_dev("Every site")
 	check(store.done, "the storehouse isn't finished")
 
 	# The longest the top bar ever has to be must still fit.
@@ -599,7 +599,7 @@ func test_the_unknown_country() -> void:
 	var texture := _main._map.fog.explored
 	check_eq(texture.get_width(), WorldMap.SIZE, "dots across the mist")
 	await _click(_button("Dev"))
-	await _click(_button("Show the whole map"))
+	await _press_dev("Show the whole map")
 	check(sim.map.is_explored(far), "the button didn't show it")
 	await _click(_button("Dev"))
 	await _frames(2)
@@ -2259,6 +2259,13 @@ func _build(kind: String) -> Vector2i:
 func _button(text: String, starts := false) -> Vector2:
 	var found := _button_named(text, starts)
 	return found.get_global_rect().get_center() if found != null else Vector2.ZERO
+
+
+## Clicks a button on the dev panel, which may have to be scrolled to.
+func _press_dev(text: String) -> void:
+	_main._hud.dev._scroll.ensure_control_visible(_button_named(text))
+	await _frames(2)
+	await _click(_button(text))
 
 
 func _button_named(text: String, starts := false) -> Button:

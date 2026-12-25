@@ -16,6 +16,7 @@ const Fire := preload("res://scripts/sim/fire.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
@@ -59,11 +60,15 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_sick", "count": int}  this many more, or 0 to make everyone well
 ##   {"type": "dev_kill", "count": int}  this many die where they stand
 ##   {"type": "dev_rats", "count": int}  in every store with food, brought ashore if need be
+##   {"type": "dev_people", "count": int}  this many more, or fewer if less than 0, as if it had been so from the
+##       start: nobody dies or grieves
 ##   {"type": "dev_families", "count": int}  this many couples come ashore
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_war", "on": bool}  whether there is any fighting in this game
 ##   {"type": "dev_raid", "size": int, "from": Vector2i}  so many come now, from near there. Leave out
 ##       "from" for them to choose. With "kind": Battle.Kind.SNIPE and no size, a few shoot from the grass
+##   {"type": "dev_warning"}  aggressive neighbors tell the colony to go, and come days later
+##   {"type": "dev_attack"}  the great attack that comes once, near the start
 ##   {"type": "dev_demand"}  the neighbors come with one now
 ##   {"type": "dev_fighters", "count": int}  how many men they have left to fight with
 ##   {"type": "dev_burn"}  their town, as if it had been stormed
@@ -75,12 +80,21 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			if not command["on"]:
 				if sim.war.battle != null:
 					return "There is a fight going on."
+				var temper := sim.war.temper
 				sim.war = WarState.new()
+				sim.war.temper = temper
 			sim.war.is_on = command["on"]
 			sim.revision += 1
 			return ""
 		"dev_raid":
 			return _raid(sim, command.get("size", 0), command.get("from", Colony.NOWHERE))
+		"dev_warning":
+			if not sim.war.is_on or sim.war.temper != Place.Temper.AGGRESSIVE or sim.war.quarrel >= 0:
+				return "They have nothing like that to say."
+			War.warn_off(sim)
+			return ""
+		"dev_attack":
+			return _attack(sim)
 		"dev_demand":
 			if not sim.war.is_on or not Town.stands(sim):
 				return "Turn fighting on first." if not sim.war.is_on else "Nobody lives there now."
@@ -181,6 +195,8 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 				if Rats.can_live_in(building) and building.food() > 0:
 					building.rats = command["count"]
 			return ""
+		"dev_people":
+			return _people(sim, command["count"])
 		"dev_families":
 			Newcomers.bring_settlers(sim, int(command["count"]) * 2, command["count"])
 			sim.revision += 1
@@ -220,6 +236,41 @@ static func _raid(sim: Colony, size: int, from: Vector2i) -> String:
 	sim.war.last_raid = sim.day()
 	Fighting.begin(sim, Battle.Kind.ATTACK if size >= W.BURNS_TWO_FROM else Battle.Kind.STORES, size, War.burns(size), from)
 	return "" if sim.war.battle != null else "There is no way for them to come."
+
+
+## Without waiting for the quarrel that leads to it.
+static func _attack(sim: Colony) -> String:
+	if not sim.war.is_on or sim.war.battle != null:
+		return "Turn fighting on first." if not sim.war.is_on else "There is a fight going on."
+	if sim.war.attacks > 0:
+		return "They have come already."
+	if sim.war.quarrel < 0:
+		sim.war.quarrel = sim.day()
+	sim.war.next_raid = -1
+	War.raid(sim)
+	return "" if sim.war.battle != null else "There is no way for them to come."
+
+
+## Those who are missed least go first: nobody who is away or in a fight, and the idle before anyone at work.
+static func _people(sim: Colony, count: int) -> String:
+	if count > 0:
+		Newcomers.bring_settlers(sim, count)
+	else:
+		var those := sim.settlers.filter(func(each: Settler) -> bool: return each.site >= 0 and not War.has_hold_of(sim, each))
+		those.sort_custom(func(a: Settler, b: Settler) -> bool:
+			return [int(a.site != 0), int(a.spouse >= 0), -a.id] < [int(b.site != 0), int(b.spouse >= 0), -b.id]
+		)
+		those = those.slice(0, mini(-count, sim.settlers.size() - 1))
+		if those.is_empty():
+			return "There is nobody to take away."
+		for settler: Settler in those:
+			Tasks.give_up(sim, settler)
+			Tools.drop(sim, settler)
+			sim.settlers.erase(settler)
+		count = -those.size()
+	sim.landed = maxi(1, sim.landed + count)  # Or London would count them as lost.
+	sim.revision += 1
+	return ""
 
 
 ## Adds to the first building that keeps these goods, or takes away from any
