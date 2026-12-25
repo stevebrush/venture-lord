@@ -42,6 +42,15 @@ static func wall(maker: Maker, variant: int) -> void:
 		maker.box(Vector3(0, STEP / 2.0 - 0.03, -0.60), Vector3(0.07, STEP, 0.07), BuildingModels.TIMBER_DARK)
 
 
+## What fills the space between a corner and the wall on one side of it: half a length.
+static func half_wall(maker: Maker) -> void:
+	var count := ceili(LOGS / 2.0)
+	for i in count:
+		_log(maker, Vector3(((i + 0.5) / count - 0.5) * 0.5, 0, 0), TALL - 0.10 + absi(hash(i * 7)) % 14 * 0.011, 0.118, 0.9 + i % 3 * 0.09)
+	maker.box(Vector3(0, TALL * 0.70, -0.15), Vector3(0.5, 0.07, 0.06), BuildingModels.TIMBER_DARK)
+	maker.box(Vector3(0, STEP - 0.03, -0.42), Vector3(0.5, 0.045, 0.50), BuildingModels.BOARDS * 0.9)
+
+
 static func _log(maker: Maker, at: Vector3, high: float, thick: float, shade: float) -> void:
 	maker.tube([[-0.5, thick, thick], [high - 0.15, thick * 0.97, thick * 0.97]], 7, BARK * shade, Basis(), at)
 	maker.tube([[high - 0.15, thick * 0.97, thick * 0.97], [high, 0.022, 0.022]], 7, HEWN * shade, Basis(), at)

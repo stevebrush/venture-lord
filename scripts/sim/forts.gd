@@ -34,7 +34,7 @@ class Lay:
 	var region := PackedInt32Array()  ## For each cell, the yard it is in, OUTSIDE or NOT_GROUND.
 	var yards: Dictionary[int, Yard] = {}
 	var is_too_big := false  ## Whether something was shut in that is more country than fort.
-	var cut_off: Dictionary[int, int] = {}  ## Which cells nobody can walk to from the town, though they are open country, by index.
+	var cut_off: Dictionary[int, int] = {}  ## Which cells nobody can walk to from the town, though they are open country, by index. Those that people can walk between have the same number.
 
 	func yard_at(cell: Vector2i) -> int:
 		return maxi(OUTSIDE, region[WorldMap.index_of(cell)]) if WorldMap.WHOLE.has_point(cell) else OUTSIDE
@@ -144,6 +144,7 @@ static func _work_out(sim: Colony, walls: Dictionary[Vector2i, bool]) -> Lay:
 				beyond = part
 	var facing := _wall_facing_out(parts, blocked, sizes, beyond)
 	var camp := parts[WorldMap.index_of(Tasks.gathering_cell(sim))]
+	var scraps := _scraps(sim, parts, sizes)
 	var ids: Dictionary[int, int] = {}
 	for i in count:
 		var part := parts[i]
@@ -154,12 +155,12 @@ static func _work_out(sim: Colony, walls: Dictionary[Vector2i, bool]) -> Lay:
 		elif sizes[part] > W.YARD_MOST:
 			land.region[i] = OUTSIDE
 			land.is_too_big = true
-			land.cut_off[i] = 1
+			land.cut_off[i] = part + 1
 		elif sizes[part] < W.YARD_LEAST:
 			land.region[i] = NOT_GROUND
-		elif part != camp and facing.get(part, 0) ** 2 < sizes[part]:
+		elif scraps.has(part) or part != camp and facing.get(part, 0) ** 2 < sizes[part]:
 			land.region[i] = OUTSIDE
-			land.cut_off[i] = 1
+			land.cut_off[i] = part + 1
 		else:
 			if not ids.has(part):
 				ids[part] = ids.size() + 1
@@ -179,6 +180,26 @@ static func _work_out(sim: Colony, walls: Dictionary[Vector2i, bool]) -> Lay:
 				if gates.has(cell):
 					land.yards[id].gates.append(cell)
 	return land
+
+
+## Bits of bank between a wall and the water, with nothing on them. They are no fort.
+static func _scraps(sim: Colony, parts: PackedInt32Array, sizes: Dictionary[int, int]) -> Dictionary[int, bool]:
+	var used: Dictionary[int, bool] = {parts[WorldMap.index_of(Tasks.gathering_cell(sim))]: true}
+	for each in sim.buildings:
+		if not Palisade.is_part(each):
+			for cell in WorldMap.cells_in(each.rect()):
+				if WorldMap.WHOLE.has_point(cell):
+					used[parts[WorldMap.index_of(cell)]] = true
+	var found: Dictionary[int, bool] = {}
+	for i in parts.size():
+		var part := parts[i]
+		if part < 0 or found.has(part) or used.has(part) or sizes.get(part, W.SCRAP) >= W.SCRAP:
+			continue
+		var cell := Vector2i(i % WorldMap.SIZE, i / WorldMap.SIZE)
+		for step in WorldMap.ORTHOGONAL:
+			if WorldMap.WHOLE.has_point(cell + step) and sim.map.is_water(cell + step):
+				found[part] = true
+	return found
 
 
 ## How much wall each part of the land has against larger ones. A yard has a good deal for its size.

@@ -49,6 +49,7 @@ class Field:
 	var land: Forts.Lay = null
 	var yard: Forts.Yard = null  ## The one that is being held, only while its gates are shut.
 	var wall: Dictionary[Vector2i, bool] = {}  ## Every cell of any wall that nobody can walk through now.
+	var gates: Dictionary[Vector2i, bool] = {}  ## Those that are up, open or shut.
 	var over: Array[Battle.Foe] = []  ## Those who are getting over the wall, or are inside it.
 	var standing: Array[Battle.Foe] = []  ## Those still in the fight.
 	var up: Dictionary[int, bool] = {}  ## Those of them near enough to shoot, by id.
@@ -175,6 +176,9 @@ static func _ashore(sim: Colony, fight: Battle, far: float, side: Vector2i) -> V
 	for cell in WorldMap.cells_in(Rect2i(fight.place, Vector2i.ONE).grow(int(far) + 15)):
 		var gap := WorldMap.distance(cell, fight.place)
 		if gap < W.HANGS_BACK or not sim.map.is_walkable(cell) or sim.map.is_water(cell) or not sim.map.reachable(cell, Tasks.gathering_cell(sim)) or land.yard_at(cell) != Forts.OUTSIDE:
+			continue
+		# On that side of any wall, and not where they would only find a gate before them.
+		if land.cut_off.get(WorldMap.index_of(cell), 0) != land.cut_off.get(WorldMap.index_of(fight.place), 0):
 			continue
 		if not WorldMap.ORTHOGONAL.any(func(step: Vector2i) -> bool: return WorldMap.WHOLE.has_point(cell + step) and sim.map.is_water(cell + step)):
 			continue
@@ -635,6 +639,8 @@ static func _look_over(sim: Colony, fight: Battle) -> Field:
 		for cell in made.up:
 			if not sim.map.is_walkable(cell):
 				field.wall[cell] = true
+			if Palisade.is_up(made, cell, Palisade.Part.GATE):
+				field.gates[cell] = true
 	for foe in fight.foes:
 		if fight.is_all_out() and foe.does in [Does.COMES, Does.SHOOTS]:
 			var there := foe.path[-1] if not foe.path.is_empty() else Vector2i(foe.pos.round())
@@ -793,7 +799,7 @@ static func _look_for_a_way(sim: Colony, fight: Battle, field: Field) -> void:
 		for cell in made.up:
 			if not covered.has(cell) and not Palisade.is_up(made, cell, Palisade.Part.BULWARK):
 				bare[cell] = true
-			elif not Palisade.is_up(made, cell, Palisade.Part.BULWARK):
+			elif Palisade.is_up(made, cell, Palisade.Part.POST):  # Nobody could stand at a gate to break it in there.
 				is_rushed[cell] = true
 	if _go_for(sim, fight, field, here, goal, bare.keys()):
 		fight.way = Battle.Way.FORCE if fight.shut.has(fight.into) else Battle.Way.CLIMB
@@ -1149,8 +1155,20 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 		var side := Vector2(fight.from - fight.place).rotated((foe.id * 7 % 23 - 11) * 0.085).normalized()
 		var spot := fight.place + Vector2i((side * (W.HANGS_BACK + foe.id % 8)).round())
 		foe.path = _as_far_as_the_wall(sim, field, here, spot, 0.0)
+	if _is_stopped(fight, field, foe):
+		foe.path.clear()
 	foe.pos = sim.map.walk(foe.pos, foe.path, W.FOE_RUNS)
 	foe.load = maxi(0, foe.load - 1)
+
+
+## Whether the next step would take him through a gate that is shut, or that is still open for ours to
+## get in by. He may have set out for somewhere beyond it before it shut.
+static func _is_stopped(fight: Battle, field: Field, foe: Battle.Foe) -> bool:
+	var is_held := fight.order == Order.SHUT and not fight.gates_shut and not fight.men.is_empty()
+	for i in mini(2, foe.path.size()):
+		if field.wall.has(foe.path[i]) or is_held and field.gates.has(foe.path[i]):
+			return true
+	return false
 
 
 ## Somewhere this far from whoever he means to shoot, where not too many stand already.

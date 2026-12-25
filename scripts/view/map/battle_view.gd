@@ -227,7 +227,7 @@ func _find_steps(sim: Colony) -> void:
 				_bulwarks[cell] = outs[cell]
 				continue
 			for id in land.yards:
-				if land.yards[id].posts.has(cell) and Palisade.is_up(made, cell, Palisade.Part.POST):
+				if land.yards[id].posts.has(cell) and Palisade.is_up(made, cell, Palisade.Part.POST) and Vector2(land.yards[id].posts[cell][0] - cell).dot(outs[cell]) < 0.0:
 					_steps[land.yards[id].posts[cell][0]] = [Vector2(made.up[cell][Palisade.Up.X], made.up[cell][Palisade.Up.Y]) / 100.0, outs[cell]]
 
 

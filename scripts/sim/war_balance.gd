@@ -19,7 +19,9 @@ const GUARDS_COVER := 12.0  ## Cells from their bulwark within which nobody cree
 
 # --- The palisade ---
 const WALL_MOST := 500  ## Cells, in one go.
+const GATE_CLEAR := 3  ## Cells from a corner to a gate, at least, so that there is room for a bulwark.
 const YARD_LEAST := 12  ## Cells of ground that are worth calling a yard,
+const SCRAP := 60  ## Smaller than this with nothing on it, land between a wall and the water is only a bit of bank.
 const YARD_MOST := 1600  ## and that anyone could keep watch over. They would come over the water in canoes otherwise.
 ## Half loads of lumber for each Palisade.Part, and person-ticks to put it up. A post takes four days, so
 ## that forty men take two weeks or so for a camp. At Jamestown it was 19 days.

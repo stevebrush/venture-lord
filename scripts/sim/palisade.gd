@@ -29,6 +29,7 @@ enum Part { NONE, POST, GATE, BULWARK }
 enum Up { PART, X, Y, ANGLE, LONG, IS_CORNER }
 
 const NEEDS_GATE := "Nobody could get in or out. Click on the wall to put a gate in it."
+const NEEDS_ANOTHER := "There is still ground that nobody could get to. Click on the wall to add a gate that leads there."
 
 
 ## One cell's worth of a wall.
@@ -189,16 +190,24 @@ static func progress(made: Building) -> float:
 
 
 ## Whether a gate could be hung in this cell of a wall: with somewhere to walk on both sides,
-## and not at a corner or beside another gate.
+## and not beside another gate, or so close to a corner that there is no room for a bulwark.
 static func takes_gate(sim: Colony, made: Building, cell: Vector2i) -> bool:
 	if part_at(made, cell) not in [Part.POST, Part.GATE]:
 		return false
 	for other in made.gates:
 		if other != cell and maxi(absi(other.x - cell.x), absi(other.y - cell.y)) <= 1:
 			return false
-	for piece in pieces(made.corners):
-		if piece.cell == cell:
-			return not piece.is_corner and not piece.is_end and not _side(sim, made, piece, 1).is_empty() and not _side(sim, made, piece, -1).is_empty()
+	var line := pieces(made.corners)
+	for i in line.size():
+		if line[i].cell == cell:
+			var piece := line[i]
+			for j in line.size():
+				var gap := absi(j - i)
+				if is_round(made.corners):
+					gap = mini(gap, line.size() - gap)
+				if gap < W.GATE_CLEAR and line[j].is_corner:
+					return false
+			return not _side(sim, made, piece, 1).is_empty() and not _side(sim, made, piece, -1).is_empty()
 	return false
 
 
@@ -230,27 +239,73 @@ static func gate_near(sim: Colony, made: Building, cell: Vector2i, within := 2.3
 	return best
 
 
-## Whether it would leave people with no way to somewhere that they can get to now.
-static func seals(sim: Colony, made: Building) -> bool:
+## The place for a gate that is nearest to here, of those that would open a way to the most ground that
+## the wall now cuts off. NOWHERE if there is none, or if it cuts off nothing.
+static func gate_through(sim: Colony, made: Building, cell: Vector2i) -> Vector2i:
+	var most := 0
+	var best := Colony.NOWHERE
+	var line := pieces(made.corners)
+	var home := sim.map.reached_from(Tasks.gathering_cell(sim), _solid(sim, made))
+	for part in shut_off(sim, made):
+		if part.size() < most:
+			continue
+		var least := INF
+		for piece in line:
+			if not made.posts.has(piece.cell):
+				continue
+			var sides: Array[Array] = [_side(sim, made, piece, 1), _side(sim, made, piece, -1)]
+			for i in 2:
+				if not sides[i].any(func(each: Vector2i) -> bool: return part.has(WorldMap.index_of(each))) or not sides[1 - i].any(func(each: Vector2i) -> bool: return home[WorldMap.index_of(each)] == 0):
+					continue
+				if (part.size() > most or WorldMap.distance(piece.cell, cell) < least) and takes_gate(sim, made, piece.cell):
+					most = part.size()
+					least = WorldMap.distance(piece.cell, cell)
+					best = piece.cell
+	return best
+
+
+## Everything that nobody could walk through with this wall up, gates left out.
+static func _solid(sim: Colony, made: Building) -> Array[Vector2i]:
+	return _others(sim, made) + made.posts + made.bulwarks
+
+
+static func _others(sim: Colony, made: Building) -> Array[Vector2i]:
 	var others: Array[Vector2i] = []
 	for each in standing(sim):
 		if not each.dismantling and each.id != made.edits:
 			others.append_array(each.posts + each.bulwarks)
+	return others
+
+
+## Each piece of ground that people can get to now and couldn't with this wall up, as its cells by index.
+## Bits of bank with nothing on them don't count.
+static func shut_off(sim: Colony, made: Building) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
 	var from := Tasks.gathering_cell(sim)
-	var before := sim.map.reached_from(from, others)
-	var after := sim.map.reached_from(from, others + made.posts + made.bulwarks)
-	var lost := 0
+	var solid := _solid(sim, made)
+	var before := sim.map.reached_from(from, _others(sim, made))
+	var after := sim.map.reached_from(from, solid)
+	for cell in solid:
+		after[WorldMap.index_of(cell)] = 0
 	for i in before.size():
-		lost += int(before[i] == 0 and after[i] != 0)
-	if lost - cells(made).size() >= W.YARD_LEAST:
-		return true
-	for building in sim.buildings:
-		if is_part(building):
+		if before[i] != 0 or after[i] == 0:
 			continue
-		var beside := sim.map.cells_beside(building.rect())
-		if beside.any(func(cell: Vector2i) -> bool: return before[WorldMap.index_of(cell)] == 0) and beside.all(func(cell: Vector2i) -> bool: return after[WorldMap.index_of(cell)] != 0):
-			return true
-	return false
+		var there := sim.map.reached_from(Vector2i(i % WorldMap.SIZE, i / WorldMap.SIZE), solid)
+		var part := {}
+		for j in range(i, there.size()):
+			if there[j] == 0:
+				part[j] = true
+				after[j] = 0
+		if part.size() >= W.SCRAP or sim.buildings.any(func(each: Building) -> bool:
+			return not is_part(each) and sim.map.cells_beside(each.rect()).any(func(cell: Vector2i) -> bool: return part.has(WorldMap.index_of(cell)))
+		):
+			found.append(part)
+	return found
+
+
+## Whether it would leave people with no way to somewhere that they can get to now.
+static func seals(sim: Colony, made: Building) -> bool:
+	return not shut_off(sim, made).is_empty()
 
 
 ## The parts of it that can't be where they are, with why.
@@ -302,7 +357,7 @@ static func problem(sim: Colony, made: Building) -> String:
 	var bad := wrong(sim, made)
 	if not bad.is_empty():
 		return bad.values()[0]
-	return NEEDS_GATE if seals(sim, made) else ""
+	return "" if not seals(sim, made) else NEEDS_GATE if made.gates.is_empty() else NEEDS_ANOTHER
 
 
 # --- Who keeps people off it -------------------------------------------------

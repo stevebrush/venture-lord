@@ -17,6 +17,7 @@ const Health := preload("res://scripts/sim/health.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Rings := preload("res://tools/rings.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -24,6 +25,7 @@ const Ship := preload("res://scripts/sim/ship.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
+const WallTool := preload("res://scripts/view/wall_tool.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -313,6 +315,70 @@ func test_where_it_can_go() -> void:
 	Rings.clear(sim, Palisade.plan(sim, ring))
 	check_eq(Palisade.problem(sim, Palisade.plan(sim, ring)), Palisade.NEEDS_GATE, "right round, with no gate")
 	check_eq(Palisade.problem(sim, Rings.with_gates(sim, ring)), "", "and with one")
+
+
+## Gates keep clear of the corners, where bulwarks go, and one that leads nowhere isn't enough. Along the
+## creek at Jamestown, half of the wall has only a strip of bank before it.
+func test_where_gates_go() -> void:
+	var sim := _jamestown()
+	sim.apply_command({"type": "dev_reveal"})
+	var line: Array[Vector2i] = [Vector2i(66, 90), Vector2i(81, 91)]
+	var made := Palisade.plan(sim, line)
+	Rings.clear(sim, made)
+	check_eq(Palisade.problem(sim, made), Palisade.NEEDS_GATE, "it shuts off the only way to the mainland")
+	var none: Array[Vector2i] = []
+	var pieces := Palisade.pieces(line)
+	for i in pieces.size():
+		if mini(i, pieces.size() - 1 - i) < W.GATE_CLEAR:
+			check(not Palisade.takes_gate(sim, made, pieces[i].cell), "no gate %d cells from the end" % mini(i, pieces.size() - 1 - i))
+	var useless := none.duplicate()
+	for piece in pieces:
+		if Palisade.takes_gate(sim, made, piece.cell) and Palisade.problem(sim, Palisade.plan(sim, line, [piece.cell] as Array[Vector2i])) != "":
+			useless.append(piece.cell)
+	check(not useless.is_empty(), "some places lead only to the bank")
+	var tool := WallTool.new()
+	tool.corners = line
+	tool.work_out(sim)
+	check(tool.turn_gate(sim, useless[-1]) != "", "it says why the gate isn't where they clicked")
+	check(tool.gates.size() == 1 and tool.problem == "", "it is where people can get through: %s %s" % [tool.gates, tool.problem])
+
+
+## The ledge and the men on it are on one side all along, whatever bends the wall has.
+func test_one_side_is_out() -> void:
+	var sim := _jamestown()
+	sim.apply_command({"type": "dev_reveal"})
+	for line: Array in [[Vector2i(66, 90), Vector2i(75, 93), Vector2i(82, 89)], [Vector2i(82, 89), Vector2i(75, 93), Vector2i(66, 90)], [Vector2i(66, 90), Vector2i(74, 91), Vector2i(83, 91)]]:
+		var corners: Array[Vector2i] = []
+		corners.assign(line)
+		var made := Palisade.plan(sim, corners)
+		var outs := PalisadeView.ways_out(sim, made, Forts.lay_with(sim, made))
+		check(Palisade.pieces(corners).all(func(piece: Palisade.Piece) -> bool: return outs[piece.cell].y < 0.0), "out is toward the creek: %s" % [line])
+
+
+## Whoever had set out for somewhere inside when the gate shut stops at it.
+func test_nobody_walks_through_a_gate() -> void:
+	for seed_value in [1, 2, 3]:
+		var sim := _jamestown(seed_value)
+		sim.apply_command({"type": "dev_reveal"})
+		sim.needs_off = true
+		sim.war.quarrel = 0
+		var line: Array[Vector2i] = [Vector2i(66, 90), Vector2i(75, 93), Vector2i(82, 89)]
+		var made := Palisade.plan(sim, line, [Vector2i(70, 91)] as Array[Vector2i], [line[0], line[2]] as Array[Vector2i])
+		_put_up(sim, made)
+		var wall := Palisade.standing(sim)[0]
+		sim.apply_command({"type": "send_workers", "id": Militia.bulwarks(sim)[0].id, "workers": _some(sim, 6)})
+		for i in 200:
+			sim.tick()
+		sim.apply_command({"type": "dev_raid", "size": 30})
+		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
+		var fight := sim.war.battle
+		var through := 0
+		while sim.war.battle != null:
+			sim.tick()
+			for foe in fight.foes:
+				if Palisade.is_up(wall, Vector2i(foe.pos.round()), Palisade.Part.GATE) and not foe.is_in and fight.broke_in == 0 and foe.does not in [Battle.Does.FLEES, Battle.Does.GONE, Battle.Does.DOWN]:
+					through += 1
+		check_eq(through, 0, "game %d: nobody is in the gateway" % seed_value)
 
 
 ## Two men keep people off the wall for so far each way, and one for half of that.

@@ -300,14 +300,20 @@ func turn_bulwark(sim: Colony, cell: Vector2i) -> void:
 	work_out(sim)
 
 
-## Puts in a gate, or takes one out. Returns why it can't, or "".
+## Puts in a gate, or takes one out. If the wall shuts people in, it goes where they can get through.
+## Returns what the player should know, or "".
 func turn_gate(sim: Colony, cell: Vector2i) -> String:
 	if gates.has(cell):
 		gates.erase(cell)
 	else:
 		var spot := Palisade.gate_near(sim, made, cell)
+		var through := Palisade.gate_through(sim, made, cell)
+		if through != Colony.NOWHERE and (spot == Colony.NOWHERE or WorldMap.distance(through, cell) > WorldMap.distance(spot, cell)):
+			gates.append(through)
+			work_out(sim)
+			return "A gate there would lead nowhere. This is the nearest place where people can get through." if WorldMap.distance(through, cell) > SNAPS * 2.0 else ""
 		if spot == Colony.NOWHERE:
-			return "A gate won't fit there."
+			return "There is no room for a gate so close to a corner, or so close to another gate."
 		gates.append(spot)
 	work_out(sim)
 	return ""

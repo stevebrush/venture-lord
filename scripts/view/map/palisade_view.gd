@@ -59,11 +59,13 @@ var hidden := 0  ## The id of a wall that is being changed, and is drawn as a pl
 func setup(land: LandView, models: BuildingModels) -> void:
 	_land = land
 	_models = models
-	for name: String in ["wall0", "wall1", "wall2", "wall3", "corner", "bulwark", "gate", "trench"]:
+	for name: String in ["wall0", "wall1", "wall2", "wall3", "half", "corner", "bulwark", "gate", "trench"]:
 		var maker := Maker.new()
 		match name:
 			"corner":
 				WarModels.corner(maker)
+			"half":
+				WarModels.half_wall(maker)
 			"bulwark":
 				WarModels.bulwark(maker)
 			"gate":
@@ -79,13 +81,15 @@ func setup(land: LandView, models: BuildingModels) -> void:
 	var tint := ShaderMaterial.new()
 	tint.shader = Shader.new()
 	tint.shader.code = TINTED
-	for name: String in ["wall", "corner", "bulwark", "gate"]:
+	for name: String in ["wall", "half", "corner", "bulwark", "gate"]:
 		var maker := Maker.new()
 		match name:
 			"wall":
 				WarModels.wall(maker, 1)
 			"corner":
 				WarModels.corner(maker)
+			"half":
+				WarModels.half_wall(maker)
 			"bulwark":
 				WarModels.bulwark(maker)
 			"gate":
@@ -157,29 +161,78 @@ func _show_lumber(sim: Colony) -> void:
 			_piles.erase(id)
 
 
-## Which way is out at each part of a wall, as a unit across its line: away from the yard it goes
-## round, or else from the camp. For what is meant to be there, and for what is.
+## Which way is out at each part of a wall, as a unit across its line. It is the same side all along, so that
+## the ledge that men stand on runs on without a break. For what is meant to be there, and for what is.
 static func ways_out(sim: Colony, made: Building, land: Forts.Lay) -> Dictionary[Vector2i, Vector2]:
+	var side := _side_out(sim, made, land)
 	var found: Dictionary[Vector2i, Vector2] = {}
 	for cell in made.up:
-		found[cell] = _way_out(sim, land, cell, Vector2.from_angle(deg_to_rad(made.up[cell][Palisade.Up.ANGLE])))
+		found[cell] = Vector2.from_angle(deg_to_rad(made.up[cell][Palisade.Up.ANGLE])).orthogonal() * side
 	for piece in Palisade.pieces(made.corners):
-		found[piece.cell] = _way_out(sim, land, piece.cell, piece.along)
+		found[piece.cell] = piece.along.orthogonal() * side
 	return found
 
 
-static func _way_out(sim: Colony, land: Forts.Lay, cell: Vector2i, along: Vector2) -> Vector2:
-	var across := along.orthogonal()
-	var out := Vector2(cell) - Vector2(Tasks.gathering_cell(sim))
-	for id in land.yards:
-		if land.yards[id].posts.has(cell):
-			out = Vector2(land.yards[id].posts[cell][1] - land.yards[id].posts[cell][0])
-	return across if across.dot(out) >= 0.0 else -across
+## 1.0 if out is to the left of the way it was drawn, and -1.0 if it is to the right. That is away from the
+## middle if it goes right round, or else away from the yard that it shuts in, or from what stands near it.
+static func _side_out(sim: Colony, made: Building, land: Forts.Lay) -> float:
+	var line := Palisade.pieces(made.corners)
+	if line.is_empty():
+		return 1.0
+	if Palisade.is_round(made.corners):
+		var ring := PackedVector2Array()
+		for corner in made.corners:
+			ring.append(Vector2(corner))
+		for piece in line:
+			for side: float in [1.0, -1.0]:
+				if not piece.is_corner and Geometry2D.is_point_in_polygon(piece.at + piece.along.orthogonal() * side * 0.3, ring):
+					return -side
+	var votes := 0.0
+	for piece in line:
+		for id in land.yards:
+			if land.yards[id].posts.has(piece.cell):
+				var beside := land.yards[id].posts[piece.cell]
+				votes += signf(Vector2(beside[1] - beside[0]).dot(piece.along.orthogonal()))
+	if absf(votes) * 2.0 >= line.size():
+		return signf(votes)
+	votes = 0.0
+	var places: Array[Array] = [[Vector2(Tasks.gathering_cell(sim)), 4.0]]
+	for each in sim.buildings:
+		if not Palisade.is_part(each) and each.kind != Defs.LUMBER_CAMP:
+			places.append([each.middle(), 3.0 if each.is_food_store() or int(each.def()["homes"]) > 0 else 1.0])
+	for place in places:
+		var best := line[0]
+		for piece in line:
+			if piece.at.distance_squared_to(place[0]) < best.at.distance_squared_to(place[0]):
+				best = piece
+		var way: Vector2 = place[0] - best.at
+		votes -= way.normalized().dot(best.along.orthogonal()) * place[1] / (4.0 + way.length())
+	return 1.0 if votes >= 0.0 else -1.0
 
 
 ## How a cell of wall is set down: turned to face out, and as long as the line is through it.
 func _set_down(at: Vector2, long: float, out: Vector2) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(long, 1, 1)), _land.place(at))
+
+
+## The half lengths of wall that join each plain corner to the stretches on both sides of it, which begin
+## some way off if they are aslant.
+func _halves(made: Building, outs: Dictionary[Vector2i, Vector2]) -> Dictionary[Vector2i, Array]:
+	var found: Dictionary[Vector2i, Array] = {}
+	var line := Palisade.pieces(made.corners)
+	var is_round := Palisade.is_round(made.corners)
+	for i in line.size():
+		var here := line[i]
+		if not here.is_corner or Palisade.part_at(made, here.cell) != Palisade.Part.POST:
+			continue
+		var side := signf(outs[here.cell].dot(here.along.orthogonal()))
+		found[here.cell] = []
+		for step: int in [-1, 1]:
+			if not is_round and (i + step < 0 or i + step >= line.size()):
+				continue
+			var way := line[posmod(i + step, line.size())].at - here.at
+			found[here.cell].append(_set_down(here.at + way * 0.25, way.length(), way.normalized().orthogonal() * side * step))
+	return found
 
 
 func _raise(sim: Colony) -> void:
@@ -198,6 +251,7 @@ func _raise(sim: Colony) -> void:
 		if made.id == hidden:
 			continue
 		var outs := ways_out(sim, made, land)
+		var halves := _halves(made, outs)
 		if not made.rising.is_empty():
 			_piles_at[made.id] = Vector2(made.cell) - outs.get(made.cell, Vector2.ZERO) * 1.5
 		for cell in made.up:
@@ -216,6 +270,7 @@ func _raise(sim: Colony) -> void:
 					if entry[Palisade.Up.IS_CORNER]:
 						at.basis = at.basis.orthonormalized()
 						spots["corner"].append(at)
+						spots["half"].append_array(halves.get(cell, []))
 					else:
 						spots["wall%d" % (absi(hash(cell)) % VARIANTS)].append(at)
 		for piece in Palisade.pieces(made.corners):
@@ -298,6 +353,7 @@ func knob_at(corner: Vector2i) -> Vector3:
 func _drawn(sim: Colony, made: Building, shades: Dictionary[Vector2i, Color], larger := 1.0) -> Dictionary[String, Array]:
 	var found: Dictionary[String, Array] = {}
 	var outs := ways_out(sim, made, Forts.lay_with(sim, made))
+	var halves := _halves(made, outs)
 	for piece in Palisade.pieces(made.corners):
 		if not shades.has(piece.cell):
 			continue
@@ -309,12 +365,18 @@ func _drawn(sim: Colony, made: Building, shades: Dictionary[Vector2i, Color], la
 				name = "bulwark"
 			_:
 				name = "corner" if piece.is_corner else "wall"
-		var at := _set_down(piece.at, piece.long if name in ["wall", "gate"] else 1.0, outs[piece.cell])
-		at.basis *= Basis.from_scale(Vector3(1.0, larger, 1.0 + (larger - 1.0) * 4.0))
-		var those: Array = found.get_or_add(name, [[], [] as Array[Color]])
-		those[0].append(at)
-		those[1].append(shades[piece.cell])
+		_add_shaded(found, name, _set_down(piece.at, piece.long if name in ["wall", "gate"] else 1.0, outs[piece.cell]), shades[piece.cell], larger)
+		if name == "corner":
+			for at: Transform3D in halves.get(piece.cell, []):
+				_add_shaded(found, "half", at, shades[piece.cell], larger)
 	return found
+
+
+static func _add_shaded(found: Dictionary[String, Array], name: String, at: Transform3D, shade: Color, larger: float) -> void:
+	at.basis *= Basis.from_scale(Vector3(1.0, larger, 1.0 + (larger - 1.0) * 4.0))
+	var those: Array = found.get_or_add(name, [[], [] as Array[Color]])
+	those[0].append(at)
+	those[1].append(shade)
 
 
 func _show_parts(parts: Dictionary[String, Array], knobs: Array, knob_colors: Array[Color]) -> void:
