@@ -19,6 +19,7 @@ const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const War := preload("res://scripts/sim/war.gd")
@@ -122,7 +123,7 @@ static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 ## "route". Empty if there is none.
 static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 	var is_trade := goal == Expedition.Goal.TOWN and sim.neighbors.is_met or sim.others.has(goal) and sim.others[goal].is_met
-	if goal == Expedition.Goal.TOWN and Trading.comes_first(sim):
+	if goal == Expedition.Goal.TOWN and (Trading.comes_first(sim) or not Town.stands(sim)):
 		return {}
 	if (has_explored(sim, goal) and not is_trade) or (goal == Expedition.Goal.RIVER and not knows_river(sim)):
 		return {}
@@ -195,6 +196,8 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 			return "Nobody knows of a river yet."
 		if goal == Expedition.Goal.TOWN and Trading.comes_first(sim):
 			return "Whoever lives there is on the way to you."
+		if goal == Expedition.Goal.TOWN and not Town.stands(sim):
+			return "There is nobody there now."
 		if Expedition.is_far(goal):
 			return "Nobody has been there yet."
 		return "That way has been explored already."

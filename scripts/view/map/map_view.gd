@@ -43,6 +43,7 @@ const SignsView := preload("res://scripts/view/map/signs_view.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const YardsView := preload("res://scripts/view/map/yards_view.gd")
 
@@ -94,6 +95,7 @@ var _tint := StandardMaterial3D.new()
 var _pegs := MeshInstance3D.new()  ## Round a site that is only marked out.
 var _pulse := 0.0
 var _seen_revision := -1
+var _seen_dark := -1
 var _seen_camp := 0
 var _seen_choosing := false
 var _seen_side := Vector2.ZERO
@@ -163,6 +165,9 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 				_built_on[cell] = true
 			for cell: Vector2i in building.posts + building.gates + building.bulwarks + building.up.keys():
 				_built_on[cell] = true
+		if sim.map.dark.size() != _seen_dark:  # The neighbors have left their clearing.
+			_seen_dark = sim.map.dark.size()
+			land.show_kinds()
 		forest.refresh(_built_on)
 		_mark_trees(sim, camp_id, is_choosing)
 		buildings.show_piles(sim)
@@ -179,7 +184,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	journeys.show_state(sim)
 	# Visitors come out of the mist only when someone is there to see them.
 	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
-	people.show_town = Sight.can_see(sim, sim.map.town)
+	people.show_town = Town.stands(sim) and Sight.can_see(sim, sim.map.town)
 	boats.show_state(sim, between, delta, speed)  # Before those who sit in it.
 	camp.show_state(sim)
 	people.tents = camp.tents

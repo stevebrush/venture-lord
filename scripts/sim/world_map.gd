@@ -137,6 +137,17 @@ func in_town(cell: Vector2i) -> bool:
 	return town.x >= 0 and (cell - town).length_squared() <= B.TOWN_SIZE * B.TOWN_SIZE
 
 
+## Nobody lives there any more. The clearing is good land that was planted for years.
+func clear_town() -> void:
+	for house in houses:
+		unblock(house)
+	houses.clear()
+	for cell in cells_in(Rect2i(town, Vector2i.ONE).grow(B.TOWN_SIZE)):
+		if in_town(cell) and in_bounds(cell) and terrain_at(cell) == Terrain.GRASS:
+			dark[cell] = true
+	fields.append(town)
+
+
 func in_glade(cell: Vector2i) -> bool:
 	return glade.x >= 0 and (cell - glade).length_squared() <= B.GLADE * B.GLADE
 

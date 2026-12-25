@@ -51,6 +51,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -299,6 +300,8 @@ func _plan_rows() -> Array[Dictionary]:
 	if days >= 0:
 		rows.append({"heading": "Time", "text": Widgets.sentence(Widgets.about(days)) + (", plus carrying the lumber" if int(def["timber"]) > 0 else "")})
 	rows.append_array(_place_rows())
+	if Patience.breaks_word(_sim, _building.kind, _building.cell):
+		rows.append({"heading": "Your word", "text": "You told the %s that you\nwouldn't build this. They will see it" % _sim.neighbors.people()["name"]})
 	if _building.kind == Defs.HOUSE:
 		rows.append({"heading": "Water", "text": _source_text()})
 	elif _building.kind == Defs.WELL:

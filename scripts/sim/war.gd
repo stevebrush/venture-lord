@@ -28,17 +28,19 @@ const Fighting := preload("res://scripts/sim/fighting.gd")
 const Forts := preload("res://scripts/sim/forts.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 
 ## Why they are angry.
-enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, PAID, LAND }
+enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, PAID, LAND, FIELDS, NUMBERS, SPREAD, BROKE_WORD }
 
 
 ## Whether people think of walls yet: once there has been any trouble, or once they have met the
@@ -54,6 +56,7 @@ static func set_out(sim: Colony, place: Place) -> void:
 	sim.war.is_on = place.fighting
 	if sim.war.is_on:
 		sim.war.temper = place.temper
+		Town.set_out(sim)
 		if place.temper == Place.Temper.FRIENDLY:
 			sim.neighbors.regard += W.FRIENDLY_REGARD
 
@@ -65,7 +68,7 @@ static func comes_at(sim: Colony) -> int:
 
 ## Whether they are at war now, and won't come to trade.
 static func is_at_war(sim: Colony) -> bool:
-	if not sim.war.is_on:
+	if not sim.war.is_on or Town.is_gone(sim):
 		return false
 	return sim.war.quarrel >= 0 and not sim.war.is_truce or sim.war.blood >= comes_at(sim)
 
@@ -74,6 +77,8 @@ static func is_at_war(sim: Colony) -> bool:
 static func keeps_away(sim: Colony) -> bool:
 	if not sim.war.is_on:
 		return false
+	if not Town.stands(sim):
+		return true
 	if sim.war.quarrel >= 0 and not sim.war.is_truce:
 		return sim.war.next_raid >= 0 or sim.war.next_snipe >= 0 or sim.war.battle != null
 	return sim.war.blood >= comes_at(sim) or sim.war.next_raid >= 0 or sim.war.battle != null
@@ -101,9 +106,13 @@ static func new_day(sim: Colony) -> void:
 		war.blood = maxi(0, war.blood - 1)
 	if war.paid > 0 and sim.day() % 60 == 0:
 		war.paid -= 1
+	Town.new_day(sim)
+	if Town.is_gone(sim):
+		return
 	_begin(sim)
 	_make_truce(sim)
 	_see_the_wall(sim)
+	Patience.new_day(sim)
 	if war.battle != null:
 		return
 	if war.next_raid >= 0 and sim.day() >= war.next_raid:
@@ -114,7 +123,11 @@ static func new_day(sim: Colony) -> void:
 		war.next_snipe = sim.day() + sim.rng.randi_range(W.SNIPES_APART.x, W.SNIPES_APART.y) if war.snipes > 0 else -1
 		Fighting.begin_sniping(sim)
 	elif war.next_raid < 0 and may_raid(sim):
-		_look_for_a_raid(sim)
+		if Patience.would_ask(sim):
+			if sim.rng.randi_range(1, 100) <= W.ASKS_ODDS:
+				Patience.ask(sim)
+		elif war.demand.is_empty():
+			_look_for_a_raid(sim)
 
 
 ## The first visit ends badly, and the great attack follows it.
@@ -167,15 +180,17 @@ static func _see_the_wall(sim: Colony) -> void:
 static func causes(sim: Colony) -> Dictionary[Cause, int]:
 	var found: Dictionary[Cause, int] = {}
 	var war := sim.war
+	if Town.is_gone(sim):
+		return found
 	var points := {
 		Cause.DISLIKE: W.DISLIKED_BELOW - sim.neighbors.regard,
-		Cause.OUTPOSTS: W.OUTPOST_ANGERS * sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.OUTPOST).size(),
-		Cause.WOODS: mini(W.TREES_MOST, (sim.trees_felled - W.TREES_BEFORE) / W.TREES_A_POINT),
+		Cause.BROKE_WORD: war.broke * W.BROKE_ANGERS,
 		Cause.BLOOD: war.blood,
 		Cause.WEAK: W.WEAK_TEMPTS if Militia.fighters(sim).size() < W.WEAK_BELOW else 0,
 		Cause.PAID: W.PAID_TEMPTS * war.paid,
 		Cause.LAND: _wants_us_gone(sim),
 	}
+	points.merge(Patience.growth(sim))
 	for cause: Cause in points:
 		if points[cause] > 0:
 			found[cause] = points[cause]
@@ -189,12 +204,14 @@ static func _wants_us_gone(sim: Colony) -> int:
 	return W.LAND_ANGERS - W.LAND_ANGERS * maxi(0, sim.neighbors.regard - W.LAND_REGARD) / (100 - W.LAND_REGARD)
 
 
-## How angry they are, all told. Friendship, guards, and a wall with no way over it make them think again.
+## How angry they are, all told. Friendship, a promise, guards, and a wall with no way over it make them
+## think again.
 static func anger(sim: Colony) -> int:
 	var total := 0
 	for points: int in causes(sim).values():
 		total += points
 	total -= maxi(0, sim.neighbors.regard - 55) / 2
+	total -= W.WORD_CALMS if Patience.has_peace_of_mind(sim) else 0
 	total -= W.GUARDS_PUT_OFF if Militia.guards(sim).size() >= 4 else 0
 	total -= W.WALL_PUTS_OFF if Forts.camp(sim) != Forts.OUTSIDE and not Fighting.is_bare(sim, Forts.camp(sim)) else 0
 	return maxi(0, total)
@@ -212,6 +229,8 @@ static func main_cause(sim: Colony) -> Cause:
 static func may_raid(sim: Colony) -> bool:
 	if sim.war.quarrel >= 0 and not sim.war.is_truce:
 		return false  # What comes then is set already.
+	if Town.is_too_weak_to_raid(sim):
+		return false
 	return (
 		sim.neighbors.is_met and not sim.neighbors.is_about() and sim.day() - sim.war.last_raid >= W.APART
 		and anger(sim) >= comes_at(sim) and not sim.parties.any(func(each: Expedition) -> bool: return each.goal == Expedition.Goal.TOWN)
@@ -220,7 +239,10 @@ static func may_raid(sim: Colony) -> bool:
 
 ## The angrier they are, the sooner they come. Someone sees them about days before.
 static func _look_for_a_raid(sim: Colony) -> void:
-	if sim.rng.randi_range(1, 100) > maxi(2, (anger(sim) - comes_at(sim)) / 4):
+	var odds := maxi(2, (anger(sim) - comes_at(sim)) / 4)
+	if sim.day() - sim.war.refused_on < W.REFUSED_LASTS:
+		odds = maxi(odds, W.REFUSED_ODDS)
+	if sim.rng.randi_range(1, 100) > odds:
 		return
 	sim.war.next_raid = sim.day() + sim.rng.randi_range(W.SIGNS_FIRST.x, W.SIGNS_FIRST.y)
 	sim.war.notice(WarState.Notice.STRANGERS, sim.day(), {"cause": main_cause(sim)})
@@ -242,7 +264,7 @@ static func raid(sim: Colony) -> void:
 		return
 	var fields := sim.buildings.filter(func(each: Building) -> bool: return each.is_field() and each.crop.state in [Crop.State.GROWING, Crop.State.RIPE])
 	var kind := Battle.Kind.FIELDS if not fields.is_empty() and sim.rng.randi_range(0, 1) == 0 else Battle.Kind.STORES
-	var size := clampi(W.RAID_SIZE.x + anger(sim) / 2, W.RAID_SIZE.x, W.RAID_SIZE.y)
+	var size := Town.raiders(sim, clampi(W.RAID_SIZE.x + anger(sim) / 2, W.RAID_SIZE.x, W.RAID_SIZE.y))
 	Fighting.begin(sim, kind, size, burns(size))
 
 
@@ -260,25 +282,31 @@ static func march_problem(sim: Colony, count: int) -> String:
 		return "It takes %d men from the bulwarks to lead them." % W.MARCHERS[0]
 	if not sim.neighbors.is_met:
 		return "Nobody knows the way."
+	if not Town.stands(sim):
+		return "There is nothing left there."
 	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null:
 		return "A party has already gone there."
 	if sim.neighbors.is_about():
 		return "Some of them are on the way to you, or here."
 	if sim.war.battle != null:
 		return "There is fighting already."
-	if Boats.goes(sim, Expedition.Goal.TOWN) and Boats.problem(sim) != "":
+	if goes_by_boat(sim, count) and Boats.problem(sim) != "":
 		return Boats.problem(sim)
 	var fit := _marchers(sim, count).size()
 	if fit < count:
 		return "Only %d %s fit to go, of the guards and the idle." % [fit, "man is" if fit == 1 else "men are"]
 	if march_food(sim, count) > Outposts.food_in_store(sim):
 		return "There isn't that much food in store."
-	return "" if not _way_there(sim).is_empty() else "There is no way there."
+	return "" if not _way_there(sim, count).is_empty() else "There is no way there."
 
 
-## By water if they can, as when they go to trade.
-static func _way_there(sim: Colony) -> Array[Vector2i]:
-	if Boats.goes(sim, Expedition.Goal.TOWN):
+## By water if they can, as when they go to trade, unless there are too many for the shallop.
+static func goes_by_boat(sim: Colony, count: int) -> bool:
+	return Boats.goes(sim, Expedition.Goal.TOWN) and count <= B.BOAT_HOLDS
+
+
+static func _way_there(sim: Colony, count: int) -> Array[Vector2i]:
+	if goes_by_boat(sim, count):
 		return Boats.way_to(sim, Expedition.Goal.TOWN)
 	return sim.map.find_path(Tasks.gathering_cell(sim), sim.map.town)
 
@@ -292,14 +320,14 @@ static func _marchers(sim: Colony, count: int) -> Array[int]:
 	return ids
 
 
-static func march_days(sim: Colony) -> int:
-	var way := _way_there(sim)
-	var days := Boats.days_along(sim, way) if Boats.goes(sim, Expedition.Goal.TOWN) else Exploring.days_along(sim, way)
+static func march_days(sim: Colony, count: int) -> int:
+	var way := _way_there(sim, count)
+	var days := Boats.days_along(sim, way) if goes_by_boat(sim, count) else Exploring.days_along(sim, way)
 	return maxi(1, ceili(days * 2.0 + B.TURN_TICKS / float(B.TICKS_PER_DAY)))
 
 
 static func march_food(sim: Colony, count: int) -> int:
-	return ceili(float(count * march_days(sim) * B.TOIL * B.TICKS_PER_DAY) / B.COLD_BARREL)
+	return ceili(float(count * march_days(sim, count) * B.TOIL * B.TICKS_PER_DAY) / B.COLD_BARREL)
 
 
 static func march(sim: Colony, aim: Expedition.Aim, count: int) -> String:
@@ -312,9 +340,9 @@ static func march(sim: Colony, aim: Expedition.Aim, count: int) -> String:
 	party.stage = Exploring.trips_done(sim, Expedition.Goal.TOWN)
 	party.members = _marchers(sim, count)
 	party.went = count
-	party.by_boat = Boats.goes(sim, Expedition.Goal.TOWN)
-	party.route = _way_there(sim)
-	party.days = march_days(sim)
+	party.by_boat = goes_by_boat(sim, count)
+	party.route = _way_there(sim, count)
+	party.days = march_days(sim, count)
 	party.knew = sim.map.explored_count
 	Outposts.take_food(sim, march_food(sim, count))
 	sim.parties.append(party)
@@ -366,8 +394,13 @@ static func sack(sim: Colony, party: Expedition) -> void:
 	sim.neighbors.food_gone += party.bought * 100
 
 
+## They came to burn the town, and thought better of it.
+static func turned_back(sim: Colony) -> void:
+	_anger(sim, W.DEMAND_BLOOD, 18)
+
+
 static func stormed(sim: Colony) -> void:
-	_anger(sim, W.SEIZE_BLOOD, 45)
+	_anger(sim, W.SEIZE_BLOOD + (W.BURN_BLOOD if sim.war.battle.burns_town else 0), 45)
 
 
 # --- Peace -------------------------------------------------------------------
@@ -375,7 +408,7 @@ static func stormed(sim: Colony) -> void:
 
 ## Whether there is anything to make peace about.
 static func wants_peace(sim: Colony) -> bool:
-	return sim.war.is_on and sim.war.attacks > 0 and sim.war.blood > 0 and (sim.war.quarrel < 0 or sim.war.is_truce)
+	return sim.war.is_on and not Town.is_gone(sim) and sim.war.attacks > 0 and sim.war.blood > 0 and (sim.war.quarrel < 0 or sim.war.is_truce)
 
 
 ## Pieces of copper that it takes, or barrels of corn, which have to be what was taken.
@@ -430,6 +463,7 @@ static func make_peace(sim: Colony, in_corn: bool) -> String:
 ##   {"type": "alarm", "order": Battle.Order}  what to do, when they come
 ##   {"type": "march", "aim": Expedition.Aim, "count": int}  on their town, for corn
 ##   {"type": "make_peace", "in_corn": bool}  or in copper
+##   {"type": "answer", "answer": Patience.Answer}  to what they have asked for
 static func apply(sim: Colony, command: Dictionary) -> String:
 	if not sim.war.is_on:
 		return "Unknown command."
@@ -446,9 +480,11 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return Fighting.choose(sim, command["order"])
 		"march":
 			return march(sim, command["aim"], command["count"])
+		"answer":
+			return Patience.answer(sim, command["answer"])
 		"make_peace":
 			return make_peace(sim, command["in_corn"])
 	return "Unknown command."
 
 
-const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "pause_palisade", "drill", "alarm", "march", "make_peace"]
+const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "pause_palisade", "drill", "alarm", "march", "make_peace", "answer"]

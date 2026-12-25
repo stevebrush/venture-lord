@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Peoples := preload("res://scripts/sim/peoples.gd")
 
 const WIDTH := 440.0
@@ -105,6 +106,8 @@ func _what_next(sim: Colony, report: Dictionary) -> String:
 		return "Whatever they saw is on your map."
 	if Expedition.is_town(report["goal"]):
 		if report["traded"] or WarWords.march(sim, report) != "":
+			if report["goal"] == Expedition.Goal.TOWN and Town.is_gone(sim):
+				return "The %s have left their land." % sim.neighbors.people()["name"]
 			var near := sim.others[int(report["goal"])] if Expedition.is_far(report["goal"]) else sim.neighbors
 			return "The %s are %s." % [near.people()["name"], Widgets.feeling(near.regard)]
 		if Expedition.is_far(report["goal"]):

@@ -41,7 +41,7 @@ var river_name := ""
 var is_deep_ashore := false  ## Whether ships can lie right at the landing place.
 ## The shape of the land, such as jamestown_land.gd, for a place that is drawn and not made up.
 var land: Script = null
-var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
+var neighbors: String = Peoples.BY_A_RIVER[0]  ## Whose country it is. See peoples.gd.
 ## Who lives farther off, past the edge of the map, and which Expedition.Goal is to go to them.
 var others: Dictionary[int, String] = {}
 var fighting := false  ## Whether there is any. Only the start screen turns it on: see war.gd.
@@ -121,6 +121,8 @@ static func survival(seed_value: int) -> RefCounted:
 			"copper":
 				place.copper = B.START_COPPER * scale / 100
 		place.qualities.append(("more " if more else "less ") + what)
+	var those := Peoples.BY_A_RIVER if place.has_river else Peoples.BY_THE_WOODS
+	place.neighbors = those[dice.randi_range(0, those.size() - 1)]
 	return place
 
 
@@ -136,6 +138,7 @@ static func jamestown() -> RefCounted:
 	place.water = "James"
 	place.upstream = Vector2i.LEFT
 	place.river_name = "Chickahominy"
+	place.neighbors = Peoples.PASPAHEGH
 	place.others = {Expedition.Goal.UP_RIVER: Peoples.CHICKAHOMINY}
 	place.land = JamestownLand
 	place.chaplain = "Robert Hunt"  ## Vicar of Reculver, in Kent, who died at Jamestown in 1608.

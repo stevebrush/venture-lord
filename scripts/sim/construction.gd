@@ -24,11 +24,13 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -172,7 +174,7 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "Corn won't grow in sand."
 		if kind == Defs.WELL and sim.map.terrain_at(spot) == WorldMap.Terrain.SAND:
 			return "There is only salt water under the beach."
-	if WorldMap.distance(sim.map.town, rect.get_center()) < B.TOWN_KEEPS:
+	if not Town.is_gone(sim) and WorldMap.distance(sim.map.town, rect.get_center()) < B.TOWN_KEEPS:
 		return "This is your neighbors' land."
 	if kind not in Defs.BY_THE_WATER and _touches_water(sim, rect):
 		return "Too close to the water."
@@ -279,6 +281,7 @@ static func place_building(
 		problem = start_problem(sim, plan_building(sim, kind, cell, facing), workers, trees)
 	if problem != "":
 		return problem
+	Patience.note_begun(sim, kind, cell)
 	var building := add_building(sim, kind, cell, facing)
 	if kind == Defs.LUMBER_CAMP:
 		for spot in trees:

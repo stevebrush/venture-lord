@@ -11,8 +11,9 @@ enum Goal { TOWN, LEFT, RIGHT, RIVER, UP_RIVER }
 ## Gathering to leave, on the way out, stopping at the far end, and on the way back.
 enum Phase { MUSTER, OUT, THERE, BACK }
 
-## What those who go to a town want: to deal, to be given corn on pain of war, or to take it.
-enum Aim { TRADE, DEMAND, SEIZE }
+## What those who go to a town want: to deal, to be given corn on pain of war, to take it, or to
+## burn the town as well.
+enum Aim { TRADE, DEMAND, SEIZE, BURN }
 
 const FIRST_SITE := -10  ## Below every building's id, and Building.PLANNED.
 

@@ -207,6 +207,11 @@ func _add_sea(noise: Texture2D) -> void:
 	add_child(sea)
 
 
+## Call when the ground has changed.
+func show_kinds() -> void:
+	ground.set_shader_parameter("kinds", _picture_of_kinds())
+
+
 ## What each tile is, for the ground shader to blend: sand, marsh, hollow and dark
 ## earth in the four colors. What is left over is grass.
 func _picture_of_kinds() -> ImageTexture:

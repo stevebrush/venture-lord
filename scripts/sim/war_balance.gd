@@ -55,6 +55,14 @@ const ALLIES_CARE := 15  ## Regard lost with those farther off when their neighb
 # --- What makes them angry ---
 const DISLIKED_BELOW := 42
 const OUTPOST_ANGERS := 9
+const FIELD_ANGERS := 2  ## For each field,
+const FIELDS_MOST := 12
+const SHIP_ANGERS := 3  ## each ship that has brought more people,
+const SHIPS_MOST := 12
+const FAR_OUT := 22.0  ## and each building farther than this from the landing place, in cells.
+const FAR_ANGERS := 2
+const FAR_MOST := 10
+const BROKE_ANGERS := 16  ## For each time the governor's word was broken.
 const TREES_BEFORE := 250  ## Felled before they mind, and then how many make a point.
 const TREES_A_POINT := 25
 const TREES_MOST := 14
@@ -64,6 +72,39 @@ const PAID_TEMPTS := 6  ## For each time they were bought off, for a while.
 const GUARDS_PUT_OFF := 8
 const WALL_PUTS_OFF := 8
 const BLOOD_FADES := 4  ## Days for a point of it.
+
+# --- What they say about it. See patience.gd ---
+const SPEAKS_FROM := 5  ## What one part of the colony's growth has to weigh before they speak of it,
+const UNEASY_AT := 55  ## with this percent of what would make them come.
+const ASKS_ODDS := 15  ## Percent a day that they come with a demand, once it is too much.
+const WAITS_FOR_ANSWER := 3  ## Days. With nobody to answer, that is a refusal.
+const ASKS_AGAIN := 100  ## Days after one demand before the next.
+const WORD_CALMS := 16  ## How much less angry they are while a promise holds, or once they have been paid.
+const WORD_LASTS := 120  ## Days.
+const TIME_TO_LEAVE := 30  ## Days to take down an outpost.
+const LAND_COPPER := 14  ## To pay instead of promising, and how much more each time.
+const LAND_COPPER_MORE := 8
+const AGREED_PLEASES := 3
+const KEPT_PLEASES := 5
+const REFUSED_ANGERS := 6
+const BROKE_COSTS := 12
+const FORGIVES := 60  ## Days until one broken promise is forgotten.
+const REFUSED_LASTS := 45  ## Days after being refused or lied to that they are this likely to come, in percent a day.
+const REFUSED_ODDS := 10
+
+# --- Their town. See town.gd ---
+const FIGHTERS := {0: 40, 1: 24, 2: 30}  ## By Place.Temper. John Smith counted 40 among the Paspahegh.
+const FIGHTER_EVERY := 12  ## Days for them to be one man stronger again.
+const RAID_LEAST := 8  ## With fewer than this they don't come.
+const AT_HOME := Vector2i(80, 100)  ## Percent of them who are there when someone marches on it.
+const DEFENDERS_LEAST := 6
+const REBUILDS := 60  ## Days.
+const LEAVES_BELOW := 34  ## Percent of their men left with which they can't hold their land.
+const BURNING_ANGERS := 30
+const BURN_BLOOD := 30  ## On top of what taking their corn costs.
+const FRIENDS_AFTER := Vector2i(35, 60)  ## Days until others come to make the colony pay.
+const FRIENDS_SEEN := 5  ## Days before that someone sees them about.
+const FRIENDS_SIZE := {0: 160, 1: 80, 2: 100}  ## By Place.Temper.
 
 # --- Neighbors in Survival, by Place.Temper ---
 ## Friendly ones put up with nearly anything but blood. The others want the colony gone, and
@@ -82,8 +123,7 @@ const PEACE_COPPER := 12
 const PEACE_REGARD := 38
 
 # --- Marching on their town ---
-const MARCHERS: Array[int] = [10, 18]  ## As many as the shallop holds.
-const DEFENDERS := Vector2i(26, 40)
+const MARCHERS: Array[int] = [10, 18, 30]  ## The shallop holds 18, and any more go on foot.
 const DEMAND_BLOOD := 14
 const SEIZE_BLOOD := 45
 const TOWN_KEEPS := 4  ## Times what they would sell that there is in their houses.
@@ -142,6 +182,7 @@ const FOE_KILLS := 25
 const WOUND_DAYS := Vector2i(6, 13)
 const WOUND_KILLS := 25  ## Percent of the danger there is in any other sickness.
 const BREAKS := {0: 18, 1: 28, 2: 28, 3: 15, 4: 34}  ## Percent of them down when they give up, by Battle.Kind.
+const BREAKS_FOR_HOME := 55  ## With their town about to burn.
 const LASTS := {0: 780, 1: 560, 2: 560, 3: 120, 4: 900}
 const MEN_BREAK := 34
 const NOTHING_FOR_THEM := 260  ## When all there is to rob is behind the wall.

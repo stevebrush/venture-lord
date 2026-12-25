@@ -10,7 +10,7 @@ const Peoples := preload("res://scripts/sim/peoples.gd")
 ## Where the trading party is.
 enum Visit { AWAY, COMING, HERE, GOING }
 
-var who := Peoples.PASPAHEGH
+var who: String = Peoples.PASPAHEGH
 var is_met := false  ## Whether explorers have been to their town, or they have come to the colony.
 var regard := B.REGARD  ## What they think of the colony, from 0 to 100.
 var harvest := 100  ## Their last one, as a percentage of a normal year's.

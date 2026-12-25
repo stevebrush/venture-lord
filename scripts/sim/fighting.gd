@@ -26,6 +26,7 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
@@ -270,7 +271,8 @@ static func begin_sniping(sim: Colony) -> void:
 static func begin_at_town(sim: Colony, party: Expedition, _barrels: int) -> void:
 	var fight := Battle.new()
 	fight.kind = Battle.Kind.TOWN
-	fight.size = sim.rng.randi_range(W.DEFENDERS.x, W.DEFENDERS.y)
+	fight.size = Town.defenders(sim)
+	fight.burns_town = party.aim == Expedition.Aim.BURN
 	fight.place = sim.map.town
 	fight.from = sim.map.town
 	for id in party.members:
@@ -355,6 +357,8 @@ static func choose(sim: Colony, order: Order) -> String:
 				fight.was_refused = true
 				fight.order = Order.SHUT
 		Order.LEAVE:
+			if fight.burns_town:
+				preload("res://scripts/sim/war.gd").turned_back(sim)
 			_finish(sim, fight)
 			return ""
 		Order.STORM:
@@ -1388,8 +1392,8 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 	var have_it := fight.target != 0 and not fight.foes.any(func(foe: Battle.Foe) -> bool:
 		return _robs(sim, fight, field, foe) and foe.does in [Does.COMES, Does.LOOTS] or foe.over != Battle.NOWHERE and foe.does != Does.FLEES
 	) and (fight.torch == 0 or fight.burns <= 0) and (field.land.yard_at(sim.building_by_id(fight.target).cell) == Forts.OUTSIDE or fight.barrels + fight.trampled > 0)
-	if fear >= fight.size * W.BREAKS[fight.kind] or have_it or fight.tick >= _lasts(fight):
-		if fight.kind == Battle.Kind.TOWN and fear < fight.size * W.BREAKS[fight.kind]:
+	if fear >= fight.size * _breaks_at(fight) or have_it or fight.tick >= _lasts(fight):
+		if fight.kind == Battle.Kind.TOWN and fear < fight.size * _breaks_at(fight):
 			fight.men_broke = true
 		_break_off(sim, fight)
 		return
@@ -1406,6 +1410,11 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 	fight.order = Order.SHUT  # Back behind whatever there is.
 	fight.shut_by = fight.tick + W.GETS_BACK
 	_send_to_posts(sim, fight)
+
+
+## Percent of them down when they give up. They hold on longest to their own homes.
+static func _breaks_at(fight: Battle) -> int:
+	return W.BREAKS_FOR_HOME if fight.burns_town else W.BREAKS[fight.kind]
 
 
 static func _lasts(fight: Battle) -> int:
@@ -1433,10 +1442,13 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 			settler.task = Settler.Task.MARCH
 	war.battle = null
 	war.killed += fight.foe_dead
+	if not fight.is_revenge:
+		Town.lose(sim, fight.down, fight.size)
 	sim.revision += 1
 	if fight.kind == Battle.Kind.SNIPE:
 		sim.tell({"kind": "sniped", "hurt": fight.hurt, "dead": fight.dead.size()})
 		return
+	var burned := false
 	if fight.kind == Battle.Kind.TOWN:
 		var party := Exploring.party_to(sim, Expedition.Goal.TOWN)
 		if party != null and party.by_boat:
@@ -1444,6 +1456,7 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 		if party != null and fight.order == Order.STORM and not fight.men_broke:
 			preload("res://scripts/sim/war.gd").sack(sim, party)
 			fight.barrels = party.bought
+			burned = fight.burns_town
 	elif fight.kind != Battle.Kind.ATTACK:  # They have had something for what was done to them.
 		war.blood = war.blood * 60 / 100
 	war.blood += fight.foe_dead / 2
@@ -1454,7 +1467,10 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 		"fight": fight.kind, "order": fight.order, "size": fight.size, "down": fight.down, "dead": fight.dead.duplicate(),
 		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled, "paid": fight.paid,
 		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "back": fight.fell_back, "refused": fight.was_refused, "lit": lit.size(), "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
+		"burned": burned, "came_to_burn": fight.burns_town, "left": burned and Town.would_leave(sim), "revenge": fight.is_revenge,
 	})
+	if burned:
+		Town.burn(sim)
 
 
 # --- Getting about -----------------------------------------------------------

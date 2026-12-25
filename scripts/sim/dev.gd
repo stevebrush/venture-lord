@@ -20,6 +20,8 @@ const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Town := preload("res://scripts/sim/town.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
@@ -62,6 +64,9 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_war", "on": bool}  whether there is any fighting in this game
 ##   {"type": "dev_raid", "size": int, "from": Vector2i}  so many come now, from near there. Leave out
 ##       "from" for them to choose. With "kind": Battle.Kind.SNIPE and no size, a few shoot from the grass
+##   {"type": "dev_demand"}  the neighbors come with one now
+##   {"type": "dev_fighters", "count": int}  how many men they have left to fight with
+##   {"type": "dev_burn"}  their town, as if it had been stormed
 ##   {"type": "dev_drill", "skill": int}  how well drilled everyone is, out of 100
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
@@ -76,6 +81,20 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_raid":
 			return _raid(sim, command.get("size", 0), command.get("from", Colony.NOWHERE))
+		"dev_demand":
+			if not sim.war.is_on or not Town.stands(sim):
+				return "Turn fighting on first." if not sim.war.is_on else "Nobody lives there now."
+			Patience.ask(sim)
+			return ""
+		"dev_fighters":
+			sim.war.fighters = clampi(command["count"], 0, sim.war.fighters_most)
+			return ""
+		"dev_burn":
+			if not sim.war.is_on or not Town.stands(sim) or sim.neighbors.is_about():
+				return "Turn fighting on first." if not sim.war.is_on else "Not now."
+			sim.neighbors.is_met = true
+			Town.burn(sim)
+			return ""
 		"dev_drill":
 			for settler in sim.settlers:
 				sim.war.skill[settler.id] = int(command["skill"])
@@ -269,6 +288,8 @@ static func _return(sim: Colony) -> String:
 
 
 static func _visit(sim: Colony) -> String:
+	if not Town.stands(sim):
+		return "Nobody lives there now."
 	Trading.meet(sim)
 	if sim.neighbors.is_about():
 		return "They're on their way, or here already."

@@ -542,11 +542,26 @@ Steve wanted a violent force to deal with, so that there is a reason for a palis
 **Choose, then watch.** The player decides who, where and with what, and then watches. Nobody moves soldiers about: that would be another game. Fights are rare, quick and costly.
 - *Before:* a palisade with bulwarks, men to stand at them, and drill on Saturdays, a rule at the desk. All of them take people from other work.
 - *The alarm:* the game stops for one order. Shut the gates (or fall back to the houses), go out to meet them, or offer copper. Captain Hale gives his opinion of each, never a number.
-- *Attacking:* 10 or 18 men, as many as the shallop holds, go to demand corn or to seize it. It takes 10 men from the bulwarks to lead them.
-- *What keeps attacking from being the best way:* the Paspahegh stop trading, raid, and find the colony short of men while a party is out. It can't be won for good, and peace costs copper or corn.
+- *Attacking:* 10 or 18 men in the shallop, or 30 on foot, go to demand corn, to seize it or to burn the town. It takes 10 men from the bulwarks to lead them.
+- *What keeps attacking from being the best way:* the neighbors stop trading, raid, and find the colony short of men while a party is out. Peace costs copper or corn, and driving them out costs more: see below.
 - *What decides a fight:* numbers, muskets, drill, health, spirits and cover.
 - *Two kinds of gun.* 20 matchlocks are for fighting and never hunt. Each man at a bulwark has one. Hunters and the watch house have fowling pieces, and bring them if they are near enough to hear the alarm.
 - *They are not villains.* The first attack is because the English settled on their land. After peace, every raid has a cause that the player gave and can read.
+
+**Growing tension** (December 2026). Steve wanted the neighbors to see the colony spreading and to like it less as time goes on. It rises and falls: gifts, kept promises, guards and walls always buy some quiet, and growth makes that quiet dearer. In both Jamestown and Survival.
+- *What they mind:* outposts, felled trees, fields of corn, buildings far from the camp, and more people with every ship. In 1608 Powhatan said as much to John Smith.
+- *First they say so.* Whoever comes to trade names what troubles them most: "You said that you would go home. Now you plant corn."
+- *Then they ask.* The game stops for an answer: take that outpost down within a month, or start no field or outpost and build nothing far out for four months. The governor gives their word, pays copper for the land, or refuses. They ask for more copper each time.
+- *Then they come.* Raids follow a refusal, a broken word, or anything that no promise would mend, such as blood.
+- *A promise* can be looked up on the Neighbors page, and the window for placing a building says if it would break it.
+
+**Burning their town** (December 2026). Steve wants alternate history to be possible, at Jamestown too: a governor who is aggressive can stop the raids for good, and loses those they traded with.
+- *They have so many men* (`FIGHTERS`): 40 at Jamestown, as Smith counted, and 24 to 30 in Survival. Every raid that is beaten leaves fewer, and they mend slowly.
+- *A burned town* is built again in two months, by people who are angrier. With a third of their men or fewer, they go to live with others and don't come back. Their families are in the woods before anyone gets there, nobody is cheered for it, and the smoke over the trees is gone.
+- *What it wins:* no more raids from them, the corn in their houses, and their clearing, which is dark earth.
+- *What it costs:* trade, seed corn, gifts and what they teach, at Jamestown the corn they give the hungry, men, London's favor, and the trust of the Chickahominy. A month or two later their friends come once, in force. At Jamestown that attack stands in for Powhatan until he is built.
+- *The ending* says what the player did to them, beside what really happened.
+- *Survival's neighbors are made up,* so that nobody burns a real people's town there. They are named after a river or a wood, such as the Blackwater people, and their leaders have no names, as any name would be a guess at a real language.
 
 **The palisade.** Rebuilt in December 2026 from Steve's design. There is no militia house or guard post any more: the bulwarks are the garrison.
 - *Drawing.* A click for each corner, in a window of its own that adds up the length, lumber, time and men. It needn't go right round: one wall across a gap will do. Clicking the first corner again closes it, and Escape stops drawing and leaves the window open. A corner can be dragged, or clicked to move it, give it a bulwark or take it out, and a stretch of wall clicked for a gate or one more corner. The plan is kept if the window is closed, so that trees in its way, which show red, can be cut first. It keeps a cell away from buildings.
@@ -572,16 +587,27 @@ Steve wanted a violent force to deal with, so that there is a reason for a palis
 - *Jamestown,* 24 games each, alive at the New Year: 55 without a wall (median 48), and 50 (median 48) for a governor who puts everything off to build one at once, with two men at each bulwark. The wall cuts the dead from fighting and wounds from 3 to almost none, and costs more than that in sickness. So it is a real choice there.
 - *Survival, aggressive,* 10 games each, alive at the New Year, with a governor who digs a sweet well at once and builds more fishing stages when food runs short: 69 without a wall (median 74), with raids after the first attack in seven games of ten, and 84 with one (median 85), with none. So there the wall pays.
 - *Survival, friendly,* 12 games, before the bulwarks: nobody was attacked, and it went as well as with no fighting at all.
+- *Three ways to govern,* 8 games each, alive on 22 October 1608, played by a governor who isn't good at it. The numbers swing widely from game to game, so only large differences mean anything.
+
+| | Trades, keeps its word | Builds a wall, keeps its word | Builds a wall, refuses | Burns the town |
+|---|---|---|---|---|
+| Survival, aggressive | 37 | 69 | 48 | 50 |
+| Survival, friendly | 66 | | | 40 |
+| Jamestown, at the New Year | 49 | 48 | | 37 |
+
+- *Burning is a real choice and never the best one.* With aggressive neighbors it does better than no wall at all, and worse than a wall and kept promises. With friendly ones, or at Jamestown, it costs a quarter to two fifths of the living. They die of hunger more than of arrows: the men who guard and march don't fish, and nobody sells them corn. It takes two burnings as a rule, and they are gone by day 45 to 160.
+- *Refusing* brings about four fights in 18 months, where keeping one's word brings one.
+- *The friends' attack* kills next to nobody if there is a wall with men at it, and the governor who burns always has one. If playing shows that it is no threat, raise `FRIENDS_SIZE`.
 - *What a wall costs* is lumber, and longer ways to the trees. A governor whose gates faced away from them got next to no lumber for weeks, so it needs a gate toward them.
 - *Stores are never burned.* When they were, a colony lost 188 barrels on day 19, and that was the end of it.
 
 **To turn it off:** `ON` in `scripts/sim/war_balance.gd`, or `-- --fighting=no` for one game, or Fighting in the Dev panel.
 
 **To take it out:** delete the files below, and then what names them: Godot says where, as each is a `preload()`. `git grep -nE "War|Fighting|Militia|Palisade|Battle|W\."` finds the rest.
-- `scripts/sim/`: `war.gd`, `war_state.gd`, `war_balance.gd`, `battle.gd`, `fighting.gd`, `militia.gd`, `palisade.gd`, `forts.gd`
+- `scripts/sim/`: `war.gd`, `war_state.gd`, `war_balance.gd`, `patience.gd`, `town.gd`, `battle.gd`, `fighting.gd`, `militia.gd`, `palisade.gd`, `forts.gd`
 - `scripts/view/`: `war_window.gd`, `war_cards.gd`, `war_words.gd`, `wall_tool.gd`, `wall_menu.gd`, `palisade_window.gd`
 - `scripts/view/map/`: `war_models.gd`, `battle_view.gd`, `palisade_view.gd`
-- `tests/test_war.gd`, `tests/test_war_windows.gd`, `tools/rings.gd`
+- `tests/test_war.gd`, `tests/test_war_windows.gd`, `tests/test_patience.gd`, `tools/rings.gd`
 
 **History.**
 - The visit of 18 May ended in anger over a hatchet, and attacks followed from 26 May to 14 June ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/paspahegh/timeline.html)). About 200 men of five peoples came on 26 May ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/Wowinchopunk.html)), and wounded 11 and killed one or two ([Historic Jamestowne](https://historicjamestowne.org/history/jamestown-timeline/)).

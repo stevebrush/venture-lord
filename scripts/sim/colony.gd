@@ -66,7 +66,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 65
+const SAVE_VERSION := 66
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -188,6 +188,8 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "ship_full", so that she sails
 ##   "burned", when a fire is out: how many buildings were "lost" and "saved", with how much
 ##       "food", and how many people it left "homeless"
+##   "word_kept", when a promise to the neighbors has run its time: see patience.gd
+##   "town_rebuilt", after it was burned: see town.gd
 ##   "hard_frost" sets in, with how many people are "exposed" to it
 var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.

@@ -1,6 +1,6 @@
 extends VBoxContainer
-## What the Explore window has about fighting: marching on the neighbors' town for corn, and
-## making peace with them.
+## What the Explore window has about fighting: marching on the neighbors' town for corn or to burn
+## it, and making peace with them.
 
 ## Something for the sim to do. See War.apply().
 signal ordered(command: Dictionary)
@@ -9,12 +9,14 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 var demand: Button
 var seize: Button
+var burn: Button
 var pay: Button
 var give_back: Button
 var _sizes: Dictionary[int, Button] = {}
@@ -51,6 +53,8 @@ func _init(width: float) -> void:
 	demand.tooltip_text = "They may give some, to be rid of you. They won't forget it"
 	seize = _order(orders, "Seize corn", func() -> Dictionary: return {"type": "march", "aim": Expedition.Aim.SEIZE, "count": _count})
 	seize.tooltip_text = "Fight for it. They will never forgive it, and others will hear"
+	burn = _order(orders, "Burn the town", func() -> Dictionary: return {"type": "march", "aim": Expedition.Aim.BURN, "count": _count})
+	burn.tooltip_text = "They will build it again, if enough of them are left. If not, they will go, and nobody will trade with you here. They have friends who will hear of it"
 	_marching.add_child(HSeparator.new())
 
 	_peace = _column()
@@ -83,19 +87,20 @@ func _order(line: HBoxContainer, text: String, command: Callable) -> Button:
 
 func refresh(sim: Colony) -> void:
 	var is_marching := Exploring.party_to(sim, Expedition.Goal.TOWN) != null  # Its own card says so.
-	_marching.visible = sim.neighbors.is_met and not Militia.bulwarks(sim).is_empty() and not is_marching
+	_marching.visible = sim.neighbors.is_met and Town.stands(sim) and not Militia.bulwarks(sim).is_empty() and not is_marching
 	if _marching.visible:
 		_title.text = "March on the %s" % sim.neighbors.people()["name"]
 		for count in _sizes:
 			_sizes[count].set_pressed_no_signal(count == _count)
 		var problem := War.march_problem(sim, _count)
 		var is_known := problem == "" or War.march_food(sim, _count) > 0
-		_cost.text = "%d armed men for about %s, and %s of food. The colony is without them." % [_count, Widgets.days(War.march_days(sim)), Widgets.barrels(War.march_food(sim, _count))] if is_known else ""
+		_cost.text = "%d armed men%s for about %s, and %s of food. The colony is without them." % [_count, "" if War.goes_by_boat(sim, _count) else ", on foot,", Widgets.days(War.march_days(sim, _count)), Widgets.barrels(War.march_food(sim, _count))] if is_known else ""
 		_problem.text = problem
 		_problem.visible = problem != ""
 		Widgets.tint(_problem, Widgets.WAX)
 		demand.disabled = problem != ""
 		seize.disabled = problem != ""
+		burn.disabled = problem != ""
 	_peace.visible = War.wants_peace(sim)
 	if _peace.visible:
 		_asked.text = "The %s hold it against you that blood was spilled. They would let it rest for a price." % sim.neighbors.people()["name"]

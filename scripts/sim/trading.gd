@@ -18,6 +18,7 @@ const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const War := preload("res://scripts/sim/war.gd")
@@ -265,6 +266,8 @@ static func size_up(sim: Colony, near: Neighbors) -> void:
 
 
 static func update_neighbors(sim: Colony) -> void:
+	if Town.is_gone(sim):
+		return
 	if not sim.neighbors.is_met and sim.neighbors.visit == Neighbors.Visit.AWAY and sim.war.attacks == 0:
 		return
 	if not sim.neighbors.path.is_empty():

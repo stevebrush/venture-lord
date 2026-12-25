@@ -1,13 +1,16 @@
 extends Node3D
 ## What there is past the colony: the neighbors' town, and the smoke that shows where it is
-## from far off. The towns past the edge of the map show as smoke there, once it has been seen.
+## from far off. Once it has been burned there are black frames there and no smoke, until it is built
+## again. The towns past the edge of the map show as smoke there, once it has been seen.
 
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const FogView := preload("res://scripts/view/map/fog_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
+const WarState := preload("res://scripts/sim/war_state.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const MATS: Array[Color] = [Color(0.36, 0.27, 0.155), Color(0.31, 0.225, 0.125), Color(0.40, 0.31, 0.185)]
@@ -19,9 +22,17 @@ const SMOKE_RISES := 11.0  ## Tiles.
 const SMOKE_LASTS := 13.0  ## Seconds.
 const PAST_THE_EDGE := 3.0  ## Tiles that the smoke of the farther towns stands beyond it.
 
+const CHARRED := Color(0.035, 0.03, 0.028)
+const RUIN_HEIGHT := 0.42  ## Of what a house was.
+const BURNS_FOR := 3  ## Days.
+
 var smoke: CPUParticles3D
 var far: Array[CPUParticles3D] = []
 var houses: Array[MeshInstance3D] = []
+var _hearth: Node3D
+var _fires: Array[Node3D] = []  ## In the houses, while they burn.
+var _rects: Array[Rect2i] = []
+var _shown := -1  ## WarState.Town.
 var _buildings: BuildingsView
 var _land: LandView
 
@@ -37,7 +48,9 @@ func setup(map: WorldMap, land: LandView, buildings: BuildingsView, material: Ma
 		house.rotation.y = 0.0 if rect.size.x > rect.size.y else PI / 2.0
 		add_child(house)
 		houses.append(house)
+		_rects.append(rect)
 	var fire := buildings.fire()
+	_hearth = fire
 	fire.position = land.place(Vector2(map.town))
 	add_child(fire)
 	smoke = _column()
@@ -46,6 +59,7 @@ func setup(map: WorldMap, land: LandView, buildings: BuildingsView, material: Ma
 
 
 func show_state(sim: Colony) -> void:
+	_show_town(sim)
 	if not far.is_empty() or not Exploring.knows_far_towns(sim):
 		return
 	for cell in Exploring.far_smoke(sim):
@@ -53,6 +67,38 @@ func show_state(sim: Colony) -> void:
 		there.position = _land.place(Vector2(cell) + _outward(cell) * PAST_THE_EDGE)
 		add_child(there)
 		far.append(there)
+
+
+func _show_town(sim: Colony) -> void:
+	var is_burning := sim.war.town != WarState.Town.STANDS and sim.day() - sim.war.burned_on < BURNS_FOR
+	if is_burning != not _fires.is_empty():
+		for fire in _fires:
+			fire.queue_free()
+		_fires.clear()
+		if is_burning:
+			for house in houses:
+				var fire := _buildings.fire(Vector3(0, 0.45, 0), 2.6, Vector3(0, 0.9, 0))
+				fire.position = house.position
+				add_child(fire)
+				_fires.append(fire)
+	if sim.war.town == WarState.Town.GONE:  # What is left gives way to anything built there.
+		for i in houses.size():
+			houses[i].visible = not sim.buildings.any(func(each: Building) -> bool: return each.rect().intersects(_rects[i]))
+	if sim.war.town == _shown:
+		return
+	_shown = sim.war.town
+	var stands := _shown == WarState.Town.STANDS
+	_hearth.visible = stands
+	smoke.emitting = stands
+	smoke.visible = stands
+	var black: StandardMaterial3D = null
+	if not stands:
+		black = StandardMaterial3D.new()
+		black.albedo_color = CHARRED
+		black.roughness = 1.0
+	for house in houses:
+		house.material_override = black
+		house.scale.y = 1.0 if stands else RUIN_HEIGHT
 
 
 ## The way to the closest edge of the map.

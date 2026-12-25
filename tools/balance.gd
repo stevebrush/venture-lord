@@ -39,6 +39,10 @@ extends SceneTree
 ##
 ## Add --war=yes for fighting, at Jamestown, or --war=wall for a governor who then builds a
 ## palisade with two men at each bulwark. When they come, people keep to the houses, or behind it.
+## With --burn=yes the governor of a --war=wall also drills men, and burns the neighbors' town when
+## there are enough of them, again and again until they leave. Otherwise the neighbors get what they
+## ask for: --answer=agree gives them the colony's word and keeps it, --answer=pay gives copper, or
+## the word if there is too little, and --answer=refuse sends them away.
 ## Elsewhere add --temper=friendly or --temper=aggressive for it, and --war=wall as well.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
@@ -69,12 +73,15 @@ const Households := preload("res://scripts/sim/households.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
+const Fighting := preload("res://scripts/sim/fighting.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Rings := preload("res://tools/rings.gd")
@@ -94,6 +101,10 @@ const WANTED := [
 ]
 ## Builders eat twice as much, so houses wait until the corn is nearly in.
 const HOUSES_FROM := 115
+const MARCH_WITH := 18  ## As many as the shallop holds.
+const BURNS_WITH := 12  ## At the bulwarks, before a town is marched on.
+const DRILLED := 25  ## Out of 100, on average.
+const BURN_FOOD := 12.0  ## Days of it that must be left.
 ## Cuts the rations when there are fewer days of food than this.
 const WORRIED := 25.0
 const WELL_STOCKED := 30.0  ## Days of food. With more, what has gone bad is thrown out.
@@ -150,6 +161,8 @@ func _play(seed_value: int, days: int) -> void:
 			_govern(sim)
 		if Trading.party_in_town(sim) != null:  # It won't wait long.
 			_trade(sim)
+		if _options.get("burn", "") == "yes" and Battle.Order.STORM in Fighting.choices(sim):
+			sim.apply_command({"type": "alarm", "order": Battle.Order.STORM})
 		sim.tick()
 		if tick % B.TICKS_PER_DAY == 0:
 			lived += sim.settlers.size()
@@ -163,6 +176,9 @@ func _play(seed_value: int, days: int) -> void:
 		print("  fights ", sim.war.notices.filter(func(given: Dictionary) -> bool: return given.has("fight")).map(func(given: Dictionary) -> String:
 			return "day %d %s of %d: %d dead %d hurt, %d barrels, %d over" % [given["day"], Battle.Kind.keys()[given["fight"]].to_lower(), given["size"], given["dead"].size(), given["hurt"], given["barrels"], given["over"]]
 		), "; regard %d, causes %s" % [sim.neighbors.regard, War.causes(sim)])
+		print("  asked %d, broke %d, burned %d on day %d, gone %s, %d of %d fighters left, drilled %d" % [
+			sim.war.asked, sim.war.broke, sim.war.burnings, sim.war.burned_on, "day %d" % sim.war.gone_on if Town.is_gone(sim) else "no", sim.war.fighters, sim.war.fighters_most, _drilled(sim),
+		])
 	var causes := {}
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
@@ -235,6 +251,9 @@ func _does_without(kind: String) -> bool:
 
 func _govern(sim: Colony) -> void:
 	_put_to_study(sim)
+	_answer(sim)
+	if _options.get("burn", "") == "yes":
+		_burn(sim)
 	if _options.get("war", "") == "wall":
 		if _wall == null and sim.day() >= _looks_again and Palisade.standing(sim).is_empty():
 			_looks_again = sim.day() + 3
@@ -514,16 +533,55 @@ func _put_to_study(sim: Colony) -> void:
 			sim.apply_command({"type": "study", "kind": kind})
 
 
+## What to tell the neighbors, when they come with a demand.
+func _answer(sim: Colony) -> void:
+	if sim.war.demand.is_empty():
+		return
+	var said: Patience.Answer = {"pay": Patience.Answer.PAY, "refuse": Patience.Answer.REFUSE}.get(_options.get("answer", "agree"), Patience.Answer.AGREE)
+	if _options.get("burn", "") == "yes":
+		said = Patience.Answer.REFUSE
+	if Patience.answer_problem(sim, said) != "":
+		said = Patience.Answer.AGREE
+	if said == Patience.Answer.AGREE and sim.war.demand["asks"] == Patience.Asks.LEAVE:
+		sim.apply_command({"type": "dismantle", "id": sim.war.demand["id"]})
+	sim.apply_command({"type": "answer", "answer": said})
+
+
+func _drilled(sim: Colony) -> int:
+	var guards := Militia.guards(sim)
+	var skill := 0
+	for guard in guards:
+		skill += sim.war.skill.get(guard.id, 0)
+	return skill / maxi(1, guards.size())
+
+
+## Marches on their town, as soon as there are enough men for it who have drilled.
+func _burn(sim: Colony) -> void:
+	if not sim.war.drills and Militia.guards(sim).size() >= W.MARCHERS[0]:
+		sim.apply_command({"type": "drill", "on": true})
+	if War.has_begun(sim) and _drilled(sim) >= DRILLED and Food.days_of_food(sim) > BURN_FOOD:
+		sim.apply_command({"type": "march", "aim": Expedition.Aim.BURN, "count": MARCH_WITH})
+
+
 ## Once there has been trouble, a palisade round the camp, and two men at each bulwark.
 func _defend(sim: Colony) -> void:
 	if not War.has_begun(sim):
 		return
-	for bulwark in Militia.bulwarks(sim):
+	var bulwarks := Militia.bulwarks(sim)
+	var wanted := W.MEN_TO_COVER
+	if _options.get("burn", "") == "yes" and Town.stands(sim) and not bulwarks.is_empty():
+		wanted = maxi(wanted, ceili(float(BURNS_WITH) / bulwarks.size()))
+	if Town.is_gone(sim) and sim.war.friends_on < 0:  # Nobody is left to come, so they go back to other work.
+		for bulwark in bulwarks:
+			if not sim.workers_at(bulwark.id).is_empty():
+				sim.apply_command({"type": "free_people", "people": sim.workers_at(bulwark.id)})
+		return
+	for bulwark in bulwarks:
 		var there := sim.workers_at(bulwark.id)
-		if there.size() >= W.MEN_TO_COVER or Militia.arms_free(sim, bulwark) <= there.size():
+		if there.size() >= wanted or Militia.arms_free(sim, bulwark) <= there.size():
 			continue
 		for settler in sim.settlers:
-			if there.size() < W.MEN_TO_COVER and settler.site == 0 and Militia.can_fight(settler):
+			if there.size() < wanted and settler.site == 0 and Militia.can_fight(settler):
 				there.append(settler.id)
 		if not there.is_empty():
 			sim.apply_command({"type": "send_workers", "id": bulwark.id, "workers": there})
@@ -556,7 +614,7 @@ func _build(sim: Colony, kind: String) -> bool:
 	if kind == Defs.COOK_FIRE and _options.get("hunters", "") == "fire":
 		places = _by_far_hunters(sim, places)
 	for cell in places:
-		if Construction.placement_problem(sim, kind, cell) != "":
+		if Construction.placement_problem(sim, kind, cell) != "" or Patience.breaks_word(sim, kind, cell):
 			continue
 		if _wall != null and _wall.posts.any(Rect2i(cell, Defs.size_of(kind, 0)).grow(1).has_point):
 			continue

@@ -14,6 +14,8 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 
@@ -259,6 +261,8 @@ func _refresh() -> void:
 	elif near.given > 0:
 		_title.text = "%s has brought you corn" % people["speaker"]
 		_offer.text = "They have heard that you are starving, and bring %s of corn. They ask for nothing." % Widgets.barrels(near.given)
+	if _offer.text == "" and _party == null and Patience.is_uneasy(_sim):
+		_offer.text = "“%s”" % WarWords.COMPLAINTS[Patience.worst(_sim)]
 	_offer.visible = _offer.text != ""
 	if is_choosing:
 		return

@@ -99,6 +99,11 @@ const FOR_STORES := 3
 const AGAINST_STORES := -4
 const FOR_NEIGHBORS := 4
 const AGAINST_NEIGHBORS := -5
+## For burning the town of the people of the country. London wanted trade with them, and their souls,
+## until the orders of May 1609, which told Sir Thomas Gates to make them pay tribute.
+const AGAINST_BURNING := -14
+const AGAINST_BURNING_LATER := -5
+const LONDON_HARDENS := 761  ## 1 June 1609.
 const GOOD_SPIRITS := 70
 const LOW_SPIRITS := 40
 const FOR_SPIRITS := 2

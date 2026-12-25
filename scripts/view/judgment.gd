@@ -81,6 +81,8 @@ func _in_words(matter: int, change: int, number: int) -> String:
 			return "The wood you sent home sold well"
 		Matter.BONUS:
 			return "%d loads of clapboard as well" % number
+		Matter.BURNED:
+			return "You burned the town of the people of the country"
 		Matter.DESERTED:
 			return "%s ran off to the people of the country" % Widgets.people(number)
 	return "%s of corn brought in" % Widgets.barrels(number)

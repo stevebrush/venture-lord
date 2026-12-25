@@ -17,6 +17,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 
 ## What to do before each ship. The last list is for every one after it too.
@@ -75,6 +76,8 @@ static func current(sim: Colony) -> Array[Order]:
 	var river := list.find(Order.RIVER)
 	if river >= 0 and sim.map.course.is_empty() and sim.map.upstream == Vector2i.ZERO:  # There is none to discover, so the country instead.
 		list[river] = Order.COUNTRY
+	if Town.is_gone(sim) and sim.others.is_empty():  # There is nobody left to be friends with.
+		list.erase(Order.FRIENDS)
 	return list
 
 
@@ -112,7 +115,11 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.FIELDS:
 			return Vector2i(_count(sim, Defs.FIELD), B.ORDER_FIELDS)
 		Order.FRIENDS:
-			return Vector2i(int(sim.neighbors.regard >= B.ORDER_REGARD), 1)
+			var best := sim.neighbors.regard
+			if Town.is_gone(sim):  # It is those farther off who matter then.
+				for goal in sim.others:
+					best = maxi(best, sim.others[goal].regard if sim.others[goal].is_met else 0)
+			return Vector2i(int(best >= B.ORDER_REGARD), 1)
 		Order.HARVEST:
 			return Vector2i(Farming.season_corn(sim), B.ORDER_HARVEST)
 		Order.STORES:

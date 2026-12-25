@@ -22,6 +22,7 @@ const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WarCards := preload("res://scripts/view/war_cards.gd")
@@ -58,6 +59,7 @@ var _peoples: HBoxContainer  ## A button for each people, once more than one has
 var _peoples_shown: Array[int] = []
 var _whose := -1  ## Which of them is shown: a goal of Colony.others, or -1 for the closest.
 var _history: Label
+var _became: Control  ## Its heading. Only real peoples have any.
 var _portrait: TextureRect  ## Of the Paspahegh's speaker, and nobody else.
 var _facts: RowGrid
 var _reports: ScrollContainer
@@ -154,7 +156,8 @@ func _make_neighbors() -> void:
 	_facts = RowGrid.new()
 	_facts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	across.add_child(_facts)
-	_met.add_child(Widgets.section("What became of them"))
+	_became = Widgets.section("What became of them")
+	_met.add_child(_became)
 	_history = Widgets.paragraph(WIDTH)
 	Widgets.tint(_history, Widgets.INK_FADED)
 	_met.add_child(_history)
@@ -201,7 +204,9 @@ func refresh() -> void:
 		_show_peoples(known)
 		_portrait.visible = _whose < 0
 		_facts.show_rows(_about_neighbors() if _whose < 0 else _about_others(_sim.others[_whose]))
-		_history.text = (_sim.neighbors if _whose < 0 else _sim.others[_whose]).people()["history"]
+		_history.text = (_sim.neighbors if _whose < 0 else _sim.others[_whose]).people().get("history", "")
+		_history.visible = _history.text != ""
+		_became.visible = _history.visible
 	elif _reports.visible:
 		_show_reports()
 	elif _page.visible:
@@ -267,20 +272,31 @@ func _about_neighbors() -> Array[Dictionary]:
 		_:
 			if them.ticks_left > (B.DAYS_BETWEEN_VISITS.y + 15) * B.TICKS_PER_DAY:
 				visits = "They are staying away for now"
-	var rows: Array[Dictionary] = [
-		{"heading": "People", "text": "The %s" % people["name"]},
-		{"heading": "Leader", "text": "%s, their weroance" % people["leader"]},
-		{"heading": "Speaker", "text": people["speaker"]},
-		{"heading": "Feeling", "text": Widgets.sentence(Widgets.feeling(them.regard))},
-		{"heading": "Visits", "text": visits},
-	]
-	var against := War.causes(_sim).keys() if _sim.war.is_on and _sim.war.is_truce else []
+	var rows: Array[Dictionary] = [{"heading": "People", "text": "The %s" % people["name"]}]
+	if WarWords.is_real(_sim):
+		rows.append({"heading": "Leader", "text": "%s, their weroance" % people["leader"]})
+		rows.append({"heading": "Speaker", "text": people["speaker"]})
+	if Town.is_gone(_sim):
+		rows.append({"heading": "Now", "text": "Gone from their land since %s.\nYou burned their town" % Calendar.text(_sim.war.gone_on)})
+		return rows + _lessons()
+	if not Town.stands(_sim):
+		visits = "You burned their town, and they\nare building it again"
+	rows.append({"heading": "Feeling", "text": Widgets.sentence(Widgets.feeling(them.regard))})
+	rows.append({"heading": "Visits", "text": visits})
+	if WarWords.promise(_sim) != "":
+		rows.append({"heading": "Your word", "text": WarWords.promise(_sim)})
+	var against := War.causes(_sim).keys() if _sim.war.is_on and not War.is_at_war(_sim) else []
 	if not against.is_empty():
 		rows.append({"heading": "Against you", "text": "\n".join(against.map(func(cause: War.Cause) -> String: return WarWords.CAUSES[cause]))})
 	if them.last_visit >= 0 and (them.visits > 1 or not them.bargains_hard):
 		rows.append({"heading": "Last here", "text": Calendar.text(them.last_visit)})
 		rows.append({"heading": "Asked", "text": ("%d copper for a barrel of seed corn\n" % them.last_seed if Trading.sells_seed(_sim) else "") + "%d copper for a barrel of corn" % them.last_food})
 		rows.append({"heading": "Offered", "text": "%s of corn for an axe" % Widgets.barrels(them.last_axe)})
+	return rows + _lessons()
+
+
+func _lessons() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
 	if not _sim.learned.is_empty():
 		rows.append({"heading": "Taught you", "text": "\n".join(_sim.learned.map(func(lesson: int) -> String:
 			return TradeWindow.LOOKS[lesson][0]

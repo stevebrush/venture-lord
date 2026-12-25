@@ -28,6 +28,7 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -386,7 +387,7 @@ static func _knows_who_else(sim: Colony) -> bool:
 
 static func _can_buy_corn(sim: Colony) -> bool:
 	var near := sim.neighbors
-	return near.bargains_hard and near.is_met and near.regard >= B.REGARD_REFUSES and sim.copper >= SPARE_COPPER
+	return near.bargains_hard and near.is_met and Town.stands(sim) and near.regard >= B.REGARD_REFUSES and sim.copper >= SPARE_COPPER
 
 
 ## Whether it is a summer in a country where little rain falls.

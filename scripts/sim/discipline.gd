@@ -16,6 +16,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
@@ -216,7 +217,7 @@ static func _may_desert(sim: Colony, settler: Settler) -> bool:
 	if odds == 0 or sim.rng.randi_range(1, 10000) > odds:
 		return false
 	var to := sim.map.town
-	if not sim.map.reachable(settler.cell(), to):
+	if Town.is_gone(sim) or not sim.map.reachable(settler.cell(), to):
 		return false
 	Tasks.give_up(sim, settler)
 	settler.site = 0

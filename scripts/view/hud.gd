@@ -341,6 +341,10 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "peace":
 			lines.append("There is peace again with the %s." % item["name"])
+		elif item["kind"] == "word_kept":
+			lines.append(WarWords.word_kept(item))
+		elif item["kind"] == "town_rebuilt":
+			lines.append("There is smoke again where the town of the %s was. They have built it up." % item["name"])
 		elif item["kind"] == "boat":
 			lines.append("The shallop is put together, and lies by the landing place. It can go along the shore, or up a river.")
 		elif item["kind"] == "theft":

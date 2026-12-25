@@ -14,6 +14,8 @@ const Forts := preload("res://scripts/sim/forts.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Rings := preload("res://tools/rings.gd")
@@ -296,9 +298,14 @@ func test_there_are_words_for_it() -> void:
 					"hurt": lost, "barrels": lost, "trampled": lost * 20, "paid": 10 if order == Battle.Order.PAY else 0, "guns": lost,
 					"lit": lost / 2, "forced": lost / 3, "by_water": lost > 0, "barred": lost == 0, "over": lost, "back": lost > 0,
 					"broke": lost > 0, "refused": lost > 0, "target": 0, "day": 0,
+					"burned": lost == 0 and kind == Battle.Kind.TOWN, "came_to_burn": lost == 0, "left": lost == 0, "revenge": kind == Battle.Kind.ATTACK and lost == 0,
 				}
 				var said := WarWords.notice(sim, result)
 				check(said["title"] != "" and said["say"] != "", "how fight %d ended" % kind)
+	for kind: WarState.Notice in [WarState.Notice.BROKE_WORD, WarState.Notice.LEFT, WarState.Notice.FRIENDS]:
+		check(WarWords.notice(sim, {"kind": kind, "day": 0})["say"] != "", "notice %d" % kind)
+	for cause in Patience.GROWTH:
+		check(WarWords.COMPLAINTS.has(cause), "a complaint for %d" % cause)
 	for cause: int in Settler.Cause.values():
 		check(_main.Widgets.CAUSES.has(cause), "a word for sickness %d" % cause)
 	sim.settlers[0].sick = 5
@@ -306,6 +313,9 @@ func test_there_are_words_for_it() -> void:
 	sim.news_count += 1
 	sim.tell({"kind": "sniped", "hurt": 1, "dead": 0})
 	sim.tell({"kind": "peace", "name": "Paspahegh"})
+	for asks: int in Patience.Asks.values():
+		sim.tell({"kind": "word_kept", "name": "Paspahegh", "asks": asks})
+	sim.tell({"kind": "town_rebuilt", "name": "Paspahegh"})
 	await _frames(3)
 	check(_main._hud.news_text().contains("long grass"), "the news of it")
 	_main.queue_free()
@@ -462,3 +472,89 @@ func _key(code: Key) -> void:
 	event.keycode = code
 	event.pressed = true
 	root.push_input(event, true)
+
+
+## They come with a demand, and the game waits for the governor's answer.
+func test_a_demand() -> void:
+	var sim := await _open()
+	var window := _main._hud.war
+	sim.trees_felled = 800
+	sim.copper = 0
+	sim.apply_command({"type": "dev_demand"})
+	_main.set_speed(5)
+	await _frames(3)
+	check(window.visible, "it stops for them")
+	check(window._words.text.contains("axes") and window._who.text.contains("Ocanindge"), "it says '%s' %s" % [window._words.text, window._who.text])
+	check_eq(window.choices.keys(), Patience.Answer.values(), "what can be said")
+	check(window.choices[Patience.Answer.PAY].disabled, "there is no copper")
+	check(root.get_visible_rect().encloses(window.panel.get_global_rect()), "it runs off the screen")
+	var ticks := sim.tick_count
+	await _frames(10)
+	check_eq(sim.tick_count, ticks, "nothing happens while it waits")
+	await _click(window.choices[Patience.Answer.AGREE].get_global_rect().get_center())
+	check(not window.visible and not sim.war.word.is_empty(), "the word is given")
+	_main.set_speed(0)
+	var explore := _main._hud.explore
+	_main.toggle_explore()
+	explore._tab = explore.Tab.NEIGHBORS
+	await _frames(3)
+	check(explore._about_neighbors().any(func(row: Dictionary) -> bool: return row["heading"] == "Your word"), "it can be looked up")
+	check(explore._history.visible, "what became of the Paspahegh")
+	# A plan that would break it says so.
+	_main._hud.window._sim = sim
+	_main._hud.window._building = sim.buildings[0]
+	var plan := Building.new()
+	plan.kind = Defs.FIELD
+	plan.cell = sim.map.landing
+	_main._hud.window._building = plan
+	check(_main._hud.window._plan_rows().any(func(row: Dictionary) -> bool: return row["heading"] == "Your word"), "the plan of a field says so")
+	_main.queue_free()
+	await _frames(2)
+
+
+## The party stands before the town, and the governor can still think better of it.
+func test_burning_their_town() -> void:
+	var sim := await _open()
+	_guard(sim, 5)
+	sim.war.fighters = 14
+	sim.neighbors.visit = _main.Neighbors.Visit.AWAY
+	_main.toggle_explore()
+	await _frames(2)
+	var cards := _main._hud.explore.war
+	cards._count = 18
+	await _frames(2)
+	await _click(cards.burn.get_global_rect().get_center())
+	var party := Exploring.party_to(sim, Expedition.Goal.TOWN)
+	check(party != null and party.aim == Expedition.Aim.BURN, "they set out to burn it")
+	_main._close_windows()
+	for i in 30 * B.TICKS_PER_DAY:
+		sim.tick()
+		if sim.war.battle != null:
+			break
+	await _frames(3)
+	var window := _main._hud.war
+	check(window.visible and window.choices.keys() == [Battle.Order.STORM, Battle.Order.LEAVE], "it stops there")
+	check_eq(window.choices[Battle.Order.STORM].text, "Burn the town", "what is to be done")
+	await _click(window.choices[Battle.Order.STORM].get_global_rect().get_center())
+	for i in 4000:
+		if sim.war.battle == null:
+			break
+		sim.tick()
+	check(Town.is_gone(sim), "they have left")
+	await _frames(3)
+	check_eq(window._title.text, "Their town is burned", "how it ended")
+	await _click(window.done.get_global_rect().get_center())
+	await _frames(2)
+	check_eq(window._title.text, "They have left", "and what came of it")
+	check(not _main._map.journeys.smoke.visible, "the smoke is gone")
+	await _click(window.done.get_global_rect().get_center())
+	_main.toggle_explore()
+	_main._hud.explore._tab = _main._hud.explore.Tab.NEIGHBORS
+	await _frames(3)
+	check(not cards._marching.is_visible_in_tree(), "there is nothing to march on")
+	check(_main._hud.explore._about_neighbors().any(func(row: Dictionary) -> bool: return row["heading"] == "Now"), "it says that they are gone")
+	_main._close_windows()
+	_main._hud.ending.open(sim)
+	check(_main._hud.ending._truth.visible and _main._hud.ending._truth.text.contains("1610"), "what really happened")
+	_main.queue_free()
+	await _frames(2)

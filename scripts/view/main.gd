@@ -220,6 +220,12 @@ func _ready() -> void:
 			_watch_the_fight()
 			_stop_for_player()
 	)
+	_hud.war.answered.connect(func(answer: int) -> void:
+		if command({"type": "answer", "answer": answer}):
+			_hud.war.hide()
+			_map.eye.locked = false
+			_stop_for_player()
+	)
 	_hud.war.read.connect(func() -> void:
 		_hud.war.hide()
 		_map.eye.locked = false
@@ -469,6 +475,9 @@ func _stop_for_player() -> bool:
 	elif sim.war.battle != null and sim.war.battle.order == Battle.Order.WAITING:
 		_stop_for_war(Vector2(sim.war.battle.place).lerp(Vector2(sim.war.battle.from), 0.35))
 		_hud.war.open_alarm(sim)
+	elif not sim.war.demand.is_empty():
+		_stop_for_war(Vector2.INF)
+		_hud.war.open_demand(sim)
 	elif sim.war.notices.size() > _notices_read:
 		_stop_for_war(Vector2.INF)
 		_hud.war.open_notice(sim, sim.war.notices[_notices_read])

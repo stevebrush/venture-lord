@@ -72,6 +72,8 @@ var lit: Array[int] = []  ## Those that are burning.
 var broke_in := 0  ## Gates they have forced.
 var got_over := 0  ## How many times one of them has got over a wall.
 var fell_back := false  ## To a yard farther in.
+var is_revenge := false  ## They are friends of neighbors who were driven out. See town.gd.
+var burns_town := false  ## The party has come to burn the town, and not only for corn.
 var is_over := false  ## Whether they have broken, or had enough.
 var men_broke := false
 var guns := 0  ## Shots from the ship.
@@ -116,7 +118,7 @@ func to_dict() -> Dictionary:
 		"kind": kind, "order": order, "tick": tick, "size": size, "place": [place.x, place.y], "from": [from.x, from.y],
 		"target": target, "gates_shut": gates_shut, "is_over": is_over, "men_broke": men_broke, "guns": guns, "down": down,
 		"foe_dead": foe_dead, "dead": dead.duplicate(), "hurt": hurt, "barrels": barrels, "trampled": trampled, "paid": paid,
-		"was_refused": was_refused, "shut_by": shut_by, "yard": yard, "shut": _pairs(shut), "got_over": got_over, "fell_back": fell_back,
+		"was_refused": was_refused, "is_revenge": is_revenge, "burns_town": burns_town, "shut_by": shut_by, "yard": yard, "shut": _pairs(shut), "got_over": got_over, "fell_back": fell_back,
 		"way": way, "ways": _pairs([into, into_out, into_in]), "by_water": by_water, "burns": burns, "broke_in": broke_in, "torch": torch, "lit": lit.duplicate(),
 		"foes": foes.map(func(each: Foe) -> Array: return [
 			each.id, each.pos.x, each.pos.y, _pairs(each.path), each.does, each.at, each.load, each.shots, each.barrels, each.carries, int(each.is_dead),
@@ -133,7 +135,7 @@ func from_dict(data: Dictionary) -> void:
 	order = int(data["order"]) as Order
 	for key: String in ["tick", "size", "target", "guns", "down", "foe_dead", "hurt", "barrels", "trampled", "paid", "shut_by", "yard", "got_over", "way", "burns", "torch", "broke_in"]:
 		set(key, int(data[key]))
-	for key: String in ["gates_shut", "is_over", "men_broke", "was_refused", "fell_back", "by_water"]:
+	for key: String in ["gates_shut", "is_over", "men_broke", "was_refused", "is_revenge", "burns_town", "fell_back", "by_water"]:
 		set(key, data[key])
 	place = Vector2i(int(data["place"][0]), int(data["place"][1]))
 	from = Vector2i(int(data["from"][0]), int(data["from"][1]))

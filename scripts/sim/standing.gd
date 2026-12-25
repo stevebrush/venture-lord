@@ -8,11 +8,12 @@ const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 
 ## What is weighed. Each goes with a number, for the letter to quote.
 ## MEMORY is that what was praised last time is expected this time, and old faults fade.
-enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER, BONUS }
+enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER, BONUS, BURNED }
 ## How the governor stands with them.
 enum Standing { RECALLED, WARNED, DOUBTED, TRUSTED, FAVORED }
 ## How a game can end. PLAYING until it has.
@@ -48,6 +49,8 @@ static func weigh(sim: Colony, news_from_home := false) -> Array[Array]:
 	var days := int(Food.days_of_food(sim))
 	add.call(Matter.STORES, B.FOR_STORES if days >= B.WELL_STORED else (B.AGAINST_STORES if days < B.POORLY_STORED else 0), days)
 	add.call(Matter.NEIGHBORS, _for_neighbors(sim), sim.neighbors.regard)
+	var burned := sim.war.burnings - int(sim.last_look.get("burnings", 0))
+	add.call(Matter.BURNED, B.AGAINST_BURNING if burned > 0 and sim.day() < B.LONDON_HARDENS else (B.AGAINST_BURNING_LATER if burned > 0 else 0), burned)
 	var spirits := Morale.average_morale(sim)
 	add.call(Matter.SPIRITS, B.FOR_SPIRITS if spirits >= B.GOOD_SPIRITS else (B.AGAINST_SPIRITS if spirits < B.LOW_SPIRITS else 0), spirits)
 	var ran := sim.deserted.size() - int(sim.last_look.get("deserted", 0))
@@ -81,7 +84,7 @@ static func _for_deaths(sim: Colony) -> int:
 
 
 static func _for_neighbors(sim: Colony) -> int:
-	if not sim.neighbors.is_met:
+	if not sim.neighbors.is_met or Town.is_gone(sim):
 		return 0
 	if sim.neighbors.regard >= B.GOOD_FRIENDS:
 		return B.FOR_NEIGHBORS
@@ -113,7 +116,7 @@ static func judge(sim: Colony, is_last := false) -> void:
 	sim.evaluations.append({
 		"day": sim.day(), "before": before, "after": sim.reputation, "matters": matters, "last": is_last,
 	})
-	sim.last_look = {"dead": sim.dead.size(), "corn": sim.corn_grown, "deserted": sim.deserted.size()}
+	sim.last_look = {"dead": sim.dead.size(), "corn": sim.corn_grown, "deserted": sim.deserted.size(), "burnings": sim.war.burnings}
 	if sim.ending != Ending.PLAYING:  # The term is over, and they only play on.
 		return
 	if standing_at(sim.reputation) == Standing.RECALLED:

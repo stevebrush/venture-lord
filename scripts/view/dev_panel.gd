@@ -137,6 +137,10 @@ func _init() -> void:
 	)
 	_from.tooltip_text = "Which side they come from"
 	_name_side()
+	var town := _row(column, "Their town")
+	_add_button(town, "Demand", func() -> void: ordered.emit({"type": "dev_demand"})).tooltip_text = "They come to ask for something"
+	_add_button(town, "Weaken", func() -> void: ordered.emit({"type": "dev_fighters", "count": 10})).tooltip_text = "They have 10 men left to fight. If their town burns now, they leave"
+	_add_button(town, "Burn", func() -> void: ordered.emit({"type": "dev_burn"})).tooltip_text = "As if you had stormed it"
 	var ship := _row(column, "Ship")
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	_add_button(ship, "Fire", func() -> void: ordered.emit({"type": "dev_fire"})).tooltip_text = "Sets the first home alight"
