@@ -28,6 +28,7 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const MOST := 6  ## Things said at once, the worst first.
@@ -71,6 +72,7 @@ const SICKNESS := {
 	Settler.Cause.COLD: "It's the cold. They need roofs, and fires under them.",
 	Settler.Cause.BODIES: "It's the dead lying about. Get them buried.",
 	Settler.Cause.CAUGHT: "They catch it from each other, lying so close.",
+	Settler.Cause.WOUND: "They're hurt, and only rest will mend them.",
 }
 
 
@@ -98,6 +100,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "Every board those men split is a log off somebody's hearth. There's not wood enough laid in for the winter as it is. Call them off, or cut a good deal more."])
 	elif Winter.is_short(sim):
 		said.append([Widgets.SAILOR, "There's not wood enough laid in. Every roof will want a fire when it turns cold. Send more men to the lumber camps, and keep some back from building."])
+	for words in WarWords.advice(sim):
+		said.append([Widgets.SOLDIER, words])
 	var sickness := _sickness(sim)
 	if sickness != "":
 		said.append([Widgets.SOLDIER, sickness])
@@ -256,7 +260,7 @@ static func _wants_a_cooper(sim: Colony) -> bool:
 
 ## What they think is making people sick, and what might stop it.
 static func _sickness(sim: Colony) -> String:
-	if Health.count_sick(sim) == 0:
+	if Health.count_ill(sim) == 0:
 		return ""
 	match Health.main_cause(sim):
 		Settler.Cause.WATER:

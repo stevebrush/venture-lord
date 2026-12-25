@@ -9,6 +9,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const CornLook := preload("res://scripts/view/map/corn_look.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
+const WarModels := preload("res://scripts/view/map/war_models.gd")
 
 const INSET := 0.22
 const TIMBER := Color(0.255, 0.165, 0.095)
@@ -115,6 +116,12 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_cooperage(maker, thatch, stage, goods)
 		Defs.OUTPOST:
 			_outpost(maker, stage, goods)
+		Defs.PALISADE:
+			WarModels.sample(maker)
+		Defs.GUARDHOUSE:
+			_house(maker, thatch, Vector2(2.0, 1.55), 0.60, 1.22, BOARDS, stage, true)
+			if stage == STAGES:
+				WarModels.guard_yard(maker)
 		Defs.WATCH_HOUSE:
 			_watch_house(maker, thatch, stage)
 		Defs.GRAVEYARD:

@@ -178,6 +178,12 @@ static func board(sim: Colony, people: Array[Settler]) -> void:
 	_put(people, Vector2(mooring(sim)))
 
 
+## Everyone gets back in where it lies.
+static func board_again(party: Expedition, people: Array[Settler]) -> void:
+	if not party.leg.is_empty():
+		_put(people, Vector2(party.leg.back()))
+
+
 ## Everyone gets out, back at the landing place.
 static func go_ashore(sim: Colony, people: Array[Settler]) -> void:
 	var spots := Tasks.cells_around(sim, Rect2i(bank(sim), Vector2i.ONE), people.size())

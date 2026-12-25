@@ -24,11 +24,14 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
+const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -88,7 +91,10 @@ static func is_all_set_aside(sim: Colony) -> bool:
 
 ## Why the colony can't pay for a kind of building, or "" if it can.
 static func lumber_problem(sim: Colony, kind: String) -> String:
-	var cost: int = Defs.DEFS[kind]["timber"]
+	return _lumber_needed(sim, Defs.DEFS[kind]["timber"])
+
+
+static func _lumber_needed(sim: Colony, cost: int) -> String:
 	var spare := maxi(0, lumber_to_spare(sim))
 	if spare < cost:
 		return "You need %d lumber, and have %d." % [cost, spare]
@@ -99,6 +105,8 @@ static func lumber_problem(sim: Colony, kind: String) -> String:
 ## nothing does any more.
 static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	var unlock: Defs.Unlock = Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE)
+	if kind in Defs.FOR_WAR and not sim.war.is_on:
+		return Defs.Unlock.WAR  # Whatever else is so.
 	if sim.unlock_all:
 		return Defs.Unlock.NONE
 	if sim.ship.keeps_waiting(kind):
@@ -115,6 +123,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 			has_happened = sim.ship.has_sailed()
 		Defs.Unlock.LATER:
 			has_happened = false
+		Defs.Unlock.WAR:
+			has_happened = War.has_begun(sim)
 	if has_happened:
 		if Research.is_known(sim, kind):
 			return Defs.Unlock.NONE
@@ -124,7 +134,7 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 
 ## Remembers when each kind of building could first be built, so that the newest come last.
 static func note_opened(sim: Colony) -> void:
-	for kind in Defs.CAN_BUILD:
+	for kind in Defs.CAN_BUILD + Defs.FOR_WAR:
 		if not sim.opened.has(kind) and waits_for(sim, kind) == Defs.Unlock.NONE:
 			sim.opened.append(kind)
 
@@ -137,13 +147,15 @@ static func _touches_water(sim: Colony, rect: Rect2i) -> bool:
 ## Why a building can't go here, or "" if it can. With `if_all_known`, it is as if the
 ## whole country had been explored, and every fishing spot found.
 static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_known := false, facing := 0) -> String:
-	if not Defs.CAN_BUILD.has(kind):
+	if not Defs.CAN_BUILD.has(kind) and kind != Defs.GUARDHOUSE:
 		return "That can't be built."
 	var rect := Rect2i(cell, Defs.size_of(kind, facing))
 	var planned: Array[Rect2i] = []
 	for building in sim.buildings:
 		if building.rect().intersects(rect):
 			return "Something is already there."
+		if building.kind == Defs.PALISADE and Palisade.is_in_the_way(building, rect):
+			return "The palisade is in the way."
 		if not building.done and not building.is_open():
 			planned.append(building.rect())
 	for spot in WorldMap.cells_in(rect):
@@ -240,7 +252,7 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i, facing := 0
 ## Why a planned building can't be started with these people and, for a lumber
 ## camp, these trees, which can also be chosen later. Returns "" if it can. Doesn't check the ground it is on.
 static func start_problem(sim: Colony, plan: Building, workers: Array[int], trees: Array[Vector2i]) -> String:
-	var problem := lumber_problem(sim, plan.kind)
+	var problem := _lumber_needed(sim, plan.def()["timber"])
 	if problem == "":
 		problem = Crews.workers_problem(sim, plan, workers)
 	if problem == "" and plan.is_field() and Farming.seed_to_spare(sim) < B.SEED_PER_FIELD:
@@ -304,6 +316,8 @@ static func build(sim: Colony, settler: Settler) -> void:
 		finish(sim, site)
 	elif site.is_field():
 		Tasks.end_stint(settler, B.DIG_STINT)
+	elif site.kind == Defs.PALISADE:  # On to where it is going up now.
+		Tasks.end_stint(settler, W.WALL_STINT)
 
 
 static func finish(sim: Colony, site: Building) -> void:
@@ -312,6 +326,8 @@ static func finish(sim: Colony, site: Building) -> void:
 		sim.map.block(site.rect())
 	elif site.kind == Defs.GRAVEYARD:
 		sim.map.wall_in(site.rect())
+	elif site.kind == Defs.PALISADE:
+		Palisade.close(sim, site)
 	sim.revision += 1
 	for settler in sim.settlers:
 		if settler.task == Settler.Task.BUILD and settler.to_id == site.id:

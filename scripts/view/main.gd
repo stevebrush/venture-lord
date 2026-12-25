@@ -41,6 +41,10 @@ const Verdicts := preload("res://scripts/view/verdicts.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
+const Battle := preload("res://scripts/sim/battle.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
+const War := preload("res://scripts/sim/war.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -50,6 +54,8 @@ const REACHES := {
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
 }
 
+const WALL_RIGHT := Color(0.75, 1.0, 0.7, 0.6)  ## A palisade that is only drawn,
+const WALL_WRONG := Color(1.0, 0.5, 0.4, 0.6)  ## and one that can't go there.
 const POOR_SPOT := 25  ## Percent a place has to cost a building, to be worth marking.
 const COOKING: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN]
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
@@ -102,6 +108,10 @@ var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
 var _warnings_heard := 0  ## How many times the advisers have stopped the game to say something.
 var _fires_seen := 0
+var _is_watching := false  ## The fight there is now.
+var _notices_read := 0  ## Of what there has been to say about fighting.
+var _wall: Building = null  ## The palisade that is being drawn, and what is wrong with it.
+var _wall_problem := ""
 var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
@@ -128,6 +138,7 @@ func _ready() -> void:
 		_warnings_heard = sim.warnings.size()
 		_ships_met = sim.ship.landings.size()
 		_fires_seen = sim.fires
+		_notices_read = sim.war.notices.size()
 		_evaluations_read = sim.evaluations.size()
 		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED]
 		_hud.skip_news(sim)
@@ -143,7 +154,7 @@ func _ready() -> void:
 	_hud.warning.picture_of = _map.picture_of
 	_hud.building_chosen.connect(func(kind: String) -> void:
 		_hud.build.hide()
-		set_tool(Hud.Tool.BUILD, kind)
+		_choose_place_for(kind)
 	)
 	_hud.study_chosen.connect(func(kind: String) -> void: command({"type": "study", "kind": kind}))
 	_hud.building_opened.connect(_go_to)
@@ -163,7 +174,7 @@ func _ready() -> void:
 	_hud.window.plan_moved.connect(func() -> void:
 		var kind := _plan.kind
 		close_window()
-		set_tool(Hud.Tool.BUILD, kind)
+		_choose_place_for(kind)
 	)
 	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
 	_hud.trees.trees_reset.connect(_reset_trees)
@@ -174,6 +185,26 @@ func _ready() -> void:
 	_hud.rations_cut.connect(func(on: bool) -> void: command({"type": "cut_rations", "on": on}))
 	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
 	_hud.idle_ruled.connect(func(on: bool) -> void: command({"type": "no_work_no_food", "on": on}))
+	_hud.drill_ruled.connect(func(on: bool) -> void: command({"type": "drill", "on": on}))
+	_hud.war.ordered.connect(func(order: Battle.Order) -> void:
+		if command({"type": "alarm", "order": order}):
+			_hud.war.hide()
+			_map.eye.locked = false
+			_watch_the_fight()
+			_stop_for_player()
+	)
+	_hud.war.read.connect(func() -> void:
+		_hud.war.hide()
+		_map.eye.locked = false
+		_stop_for_player()
+	)
+	_hud.war.build_wanted.connect(func(kind: String) -> void:
+		_hud.war.hide()
+		_map.eye.locked = false
+		if not _stop_for_player():
+			_close_windows()
+			_hud.build.open(kind)
+	)
 	_hud.lumber_loaded.connect(func(count: int) -> void: command({"type": "load_lumber", "count": count}))
 	_hud.boards_loaded.connect(func(count: int) -> void: command({"type": "load_boards", "count": count}))
 	_hud.fire.fought.connect(func(rescued: Array) -> void:
@@ -258,6 +289,10 @@ func _process(delta: float) -> void:
 	if opening and _desk_was_shown and not _hud.desk.visible:
 		_set_off()
 	_desk_was_shown = _desk_was_shown or _hud.desk.visible
+	if sim.war.battle == null:
+		_is_watching = false
+	elif not _is_watching and not _is_stopped() and sim.war.battle.order != Battle.Order.WAITING:
+		_watch_the_fight()  # One that nobody had to be asked about, in their town.
 	if not _is_stopped() and not _stop_for_player():
 		_clock += delta * _speed * B.TICKS_PER_DAY / B.SECONDS_PER_DAY
 	var ticks := int(_clock)
@@ -391,6 +426,13 @@ func _stop_for_player() -> bool:
 		_map.eye.visit(where, TOWN_ZOOM, screen.x * (_hud.welcome.FROM - 1.0) / 2.0)
 		_hud.welcome.open(sim, sim.meetings[_meetings_seen])
 		_meetings_seen += 1
+	elif sim.war.battle != null and sim.war.battle.order == Battle.Order.WAITING:
+		_stop_for_war(Vector2(sim.war.battle.place).lerp(Vector2(sim.war.battle.from), 0.35))
+		_hud.war.open_alarm(sim)
+	elif sim.war.notices.size() > _notices_read:
+		_stop_for_war(Vector2.INF)
+		_hud.war.open_notice(sim, sim.war.notices[_notices_read])
+		_notices_read += 1
 	elif sim.fires > _fires_seen:
 		_fires_seen = sim.fires
 		if not Fire.can_choose(sim):
@@ -439,6 +481,24 @@ func _stop_for_player() -> bool:
 	return true
 
 
+## Stops for Captain Hale, with a place in sight beside him.
+func _stop_for_war(where: Vector2) -> void:
+	put_tool_away()
+	_clock = 0.0
+	_map.eye.locked = true
+	if where.is_finite():
+		var screen := get_viewport().get_visible_rect().size
+		_map.eye.visit(where, TOWN_ZOOM, screen.x * (_hud.war.FROM - 1.0) / 2.0)
+
+
+## Goes to where they are fighting, slowly enough to follow it.
+func _watch_the_fight() -> void:
+	_is_watching = true
+	set_speed(1)
+	if sim.war.battle != null:
+		_map.eye.visit(Vector2(sim.war.battle.place).lerp(Vector2(sim.war.battle.from), 0.3), TOWN_ZOOM)
+
+
 ## Everything stops until the player has dealt with the visitors.
 func _start_trading() -> void:
 	put_tool_away()
@@ -457,15 +517,22 @@ func _stop_trading(order: Dictionary) -> void:
 		_stop_for_player()
 
 
+## A palisade is drawn round things, and everything else is put down somewhere.
+func _choose_place_for(kind: String) -> void:
+	set_tool(Hud.Tool.WALL if kind == Defs.PALISADE else Hud.Tool.BUILD, kind)
+
+
 ## `kind` is what to build, for the build tool.
 func set_tool(tool: Hud.Tool, kind := "") -> void:
 	_tool = tool
 	_kind = kind
 	_checked_revision = -1
 	_dragging = false
+	_wall = null
+	_map.palisade.show_plan(null, Color.WHITE)
 	_map.cursor.clear_area()
 	_map.show_ghost(null)
-	if tool == Hud.Tool.BUILD:
+	if tool in [Hud.Tool.BUILD, Hud.Tool.WALL]:
 		_hud.window.show_overview()
 		_hud.explore.hide()
 	_hud.show_tool(tool, tool == Hud.Tool.BUILD and Defs.can_turn(kind))
@@ -600,7 +667,7 @@ func _load_game(slot: String) -> void:
 ## Keeps a copy at the start of each month. Only in the real game: tests and tools
 ## put this scene inside something else.
 func _autosave() -> void:
-	if get_tree().current_scene != self or sim.is_lost():
+	if get_tree().current_scene != self or sim.is_lost() or War.stops_the_clock(sim):
 		return
 	if sim.tick_count % B.TICKS_PER_DAY == 0 and Calendar.date(sim.day())["day"] == 1:
 		Saves.write(Saves.AUTO, sim)
@@ -691,6 +758,10 @@ func _place(kind: String, cell: Vector2i) -> void:
 ## Starts a building, and opens its window. A lumber camp needs to be told which trees to
 ## cut, so that comes next.
 func _start(plan: Building, workers: Array[int]) -> void:
+	if plan.kind == Defs.PALISADE:
+		if command({"type": "raise_palisade", "ring": plan.ring, "workers": workers}):
+			open_building(sim.buildings.back().id)
+		return
 	var trees: Array[Vector2i] = []
 	if not command({
 		"type": "place_building", "kind": plan.kind, "cell": plan.cell, "trees": trees,
@@ -714,6 +785,10 @@ func _check_plan() -> void:
 		return
 	if sim.revision != _plan_revision:
 		_plan_revision = sim.revision
+		if _plan.kind == Defs.PALISADE:
+			_plan_problem = Palisade.problem(sim, _plan.ring)
+			_plan_is_poor = false
+			return
 		_plan_problem = Construction.placement_problem(sim, _plan.kind, _plan.cell, false, _plan.facing)
 		_plan_is_poor = _has_drawback(_plan)
 	_hud.window.crew.assign(_hud.window.crew.filter(func(id: int) -> bool: return sim.settler_by_id(id) != null))
@@ -757,7 +832,7 @@ func _press(at: Vector2) -> void:
 		_go_to(_map.sign_clicked(at))
 		return
 	match _tool:
-		Hud.Tool.MARK:
+		Hud.Tool.MARK, Hud.Tool.WALL:
 			_dragging = true
 			_drag_from = cell
 		Hud.Tool.BUILD:
@@ -779,12 +854,44 @@ func _release(cell: Vector2i) -> void:
 	if not _dragging:
 		return
 	_dragging = false
-	_choose_trees(_span(_drag_from, cell))
+	if _tool == Hud.Tool.WALL:
+		_draw_wall(_span(_drag_from, cell))
+		_mark_out_wall()
+	else:
+		_choose_trees(_span(_drag_from, cell))
+
+
+## Works out the palisade round an area, if it isn't the one that was drawn last.
+func _draw_wall(ring: Rect2i) -> void:
+	if _wall != null and _wall.ring == ring:
+		return
+	_wall = Palisade.plan(sim, ring)
+	_wall.id = Building.PLANNED
+	_wall_problem = Palisade.problem(sim, ring)
+	_map.palisade.show_plan(_wall, WALL_WRONG if _wall_problem != "" else WALL_RIGHT)
+
+
+## Opens the window for what has been drawn, as for any other building.
+func _mark_out_wall() -> void:
+	var made := _wall
+	if _wall_problem != "":
+		_hud.show_problem(_wall_problem)
+		_wall = null
+		_map.palisade.show_plan(null, Color.WHITE)
+		return
+	open_building(0)
+	_plan = made
+	_plan_revision = -1
+	_hud.window.show_plan(sim, made, Crews.suggest_workers(sim, made))
+	_check_plan()
 
 
 func _show_mouse(mouse: Vector2) -> void:
 	var cell := _map.cell_at(mouse)
-	if _dragging:
+	if _dragging and _tool == Hud.Tool.WALL:
+		_draw_wall(_span(_drag_from, cell))
+		_map.outline(_map.cursor, _wall.ring, Outline.BAD if _wall_problem != "" else Outline.GOOD)
+	elif _dragging:
 		_map.outline(_map.cursor, _span(_drag_from, cell), Outline.AREA)
 	elif _tool == Hud.Tool.BUILD:
 		var rect := _footprint(cell)
@@ -796,7 +903,7 @@ func _show_mouse(mouse: Vector2) -> void:
 			_spot_color = _color_for(plan)
 			_map.show_ghost(plan if _spot_problem == "" else null, _has_drawback(plan))
 		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
-	elif _tool == Hud.Tool.MARK:
+	elif _tool in [Hud.Tool.MARK, Hud.Tool.WALL]:
 		_map.outline(_map.cursor, Rect2i(cell, Vector2i.ONE), Outline.AREA)
 	else:
 		_map.cursor.clear_area()
@@ -810,11 +917,14 @@ func _show_mouse(mouse: Vector2) -> void:
 	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0])
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
+	elif _plan != null and _plan.kind == Defs.PALISADE:
+		_map.palisade.show_plan(_plan, WALL_WRONG if _plan_problem != "" else WALL_RIGHT)
+		_map.outline(_map.selection, _plan.ring, Outline.GOOD)
 	elif _plan != null:
 		_map.show_marked_out(_plan, _plan_is_poor, get_process_delta_time())
 		_map.outline(_map.selection, _plan.rect(), Outline.POOR if _plan_is_poor else Outline.GOOD)
 	elif selected != null:
-		_map.outline(_map.selection, selected.rect(), Outline.SELECTED)
+		_map.outline(_map.selection, selected.ring if selected.kind == Defs.PALISADE else selected.rect(), Outline.SELECTED)
 	else:
 		_map.selection.clear_area()
 
@@ -885,6 +995,8 @@ func _has_drawback(plan: Building) -> bool:
 
 
 func _describe(cell: Vector2i, mouse: Vector2) -> String:
+	if _tool == Hud.Tool.WALL and _wall != null:
+		return _wall_problem if _wall_problem != "" else WarWords.drawing(sim, _wall)
 	if _tool == Hud.Tool.BUILD:
 		if _spot_problem != "":
 			# What is under the trees is worth knowing before they are cut.
@@ -1048,7 +1160,7 @@ func _chosen_place() -> Place:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--seed="):
 			return Place.new()
-	return Place.jamestown() if map_seed < 0 else Place.new()
+	return WarWords.allow(Place.jamestown()) if map_seed < 0 else Place.new()
 
 
 func _chosen_seed() -> int:

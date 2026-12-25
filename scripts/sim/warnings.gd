@@ -107,7 +107,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.DEAD:
 			return not sim.bodies.is_empty() and not has(sim, Defs.GRAVEYARD, true)
 		Kind.SICK:
-			return Health.count_sick(sim) >= B.WARN_SICK
+			return Health.count_ill(sim) >= B.WARN_SICK
 		Kind.WATER:
 			if has(sim, Defs.WELL, true):
 				return false

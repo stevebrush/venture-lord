@@ -13,6 +13,7 @@ signal building_opened(id: int)
 signal rations_cut(on: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
+signal drill_ruled(on: bool)
 signal lumber_loaded(count: int)
 signal boards_loaded(count: int)
 signal desk_toggled
@@ -21,7 +22,7 @@ signal people_toggled
 signal explore_toggled
 signal stores_toggled
 
-enum Tool { LOOK, BUILD, MARK }
+enum Tool { LOOK, BUILD, MARK, WALL }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -44,6 +45,9 @@ const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const TreesWindow := preload("res://scripts/view/trees_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const WarningWindow := preload("res://scripts/view/warning_window.gd")
+const War := preload("res://scripts/sim/war.gd")
+const WarWindow := preload("res://scripts/view/war_window.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -63,6 +67,7 @@ const SPEED_KEYS := {0: "Stop the clock, or start it again (~ or Space)", 1: "No
 const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
 	Tool.BUILD: "Click where it should go. Right-click to stop.",
+	Tool.WALL: "Drag from corner to corner, right round what you want to keep safe. Right-click to stop.",
 	Tool.MARK: "Drag across the trees this camp should cut. Right-click when done.",
 }
 ## News from the fields, and whether it is bad.
@@ -75,6 +80,7 @@ const NEWS_SECONDS := 8.0  ## Real ones, however fast the game goes.
 const NEWS_MOST := 5  ## Things told at once.
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
 const COUNT_PICTURE := 26.0
+const FIGHT_TOP := 62.0
 const SIDE_WIDTH := 230.0  ## Of each end of the bottom bar.
 const DEV_POSITION := Vector2(12, 52)
 
@@ -90,6 +96,9 @@ var trade: TradeWindow
 var welcome: WelcomeWindow
 var warning: WarningWindow
 var fire: FireWindow
+var war: WarWindow
+var _fight: PanelContainer  ## How a fight is going, while there is one.
+var _fight_line: Label
 var evaluation: EvaluationWindow
 var ending: EndingWindow
 var explore: ExploreWindow
@@ -149,6 +158,7 @@ func _ready() -> void:
 	desk.rations_cut.connect(func(on: bool) -> void: rations_cut.emit(on))
 	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
 	desk.idle_ruled.connect(func(on: bool) -> void: idle_ruled.emit(on))
+	desk.drill_ruled.connect(func(on: bool) -> void: drill_ruled.emit(on))
 	desk.lumber_loaded.connect(func(count: int) -> void: lumber_loaded.emit(count))
 	desk.boards_loaded.connect(func(count: int) -> void: boards_loaded.emit(count))
 	root.add_child(desk)
@@ -183,6 +193,16 @@ func _ready() -> void:
 	root.add_child(report)
 	ship = ShipWindow.new()
 	root.add_child(ship)
+	_fight = PanelContainer.new()
+	_fight.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_fight.offset_top = FIGHT_TOP
+	_fight.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_fight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fight_line = Widgets.label()
+	_fight.add_child(_fight_line)
+	root.add_child(_fight)
+	war = WarWindow.new()
+	root.add_child(war)
 	fire = FireWindow.new()
 	root.add_child(fire)
 	warning = WarningWindow.new()
@@ -229,6 +249,10 @@ func show_state(sim: Colony) -> void:
 	_stores_button.set_pressed_no_signal(stores.visible)
 	_show_people(sim)
 	_show_exploring(sim)
+	_fight.visible = War.stops_the_clock(sim) and not is_telling()
+	if _fight.visible:
+		_fight_line.text = WarWords.strip(sim)
+		_fight.reset_size()
 	_show_news(sim)
 	window.refresh()
 
@@ -286,7 +310,7 @@ func _show_exploring(sim: Colony) -> void:
 
 ## Whether a window is up that the player has to answer before anything else.
 func is_telling() -> bool:
-	return [trade, welcome, report, evaluation, ending, ship, warning, fire, spoilage].any(func(each: Control) -> bool: return each.visible)
+	return [trade, welcome, report, evaluation, ending, ship, warning, fire, war, spoilage].any(func(each: Control) -> bool: return each.visible)
 
 
 ## Tells the player what has happened since the last time.
@@ -304,6 +328,11 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "sick":
 			lines.append("%s has fallen sick from %s. The sick get little done." % [item["name"], Widgets.CAUSES[item["of"]]])
 			bad = true
+		elif item["kind"] == "sniped":
+			lines.append(WarWords.sniped(item))
+			bad = true
+		elif item["kind"] == "peace":
+			lines.append("There is peace again with the %s." % item["name"])
 		elif item["kind"] == "boat":
 			lines.append("The shallop is put together, and lies by the landing place. It can go along the shore, or up a river.")
 		elif item["kind"] == "theft":
@@ -535,7 +564,7 @@ func show_under_mouse(text: String) -> void:
 	_under_mouse.text = text
 	var is_busy := _message_left > 0.0 or _tool != Tool.LOOK
 	_hint.visible = is_busy
-	_under_mouse.visible = not is_busy or _tool == Tool.BUILD
+	_under_mouse.visible = not is_busy or _tool in [Tool.BUILD, Tool.WALL]
 
 
 func _show_tool_hint() -> void:

@@ -192,6 +192,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "prayers are read here"
 	if site.job() == Defs.Job.PATROL:
 		return "guarding the stores"
+	if site.job() == Defs.Job.GUARD:
+		return "keeping watch"
 	if site.job() == Defs.Job.SMOKE:
 		if Smoking.lacks_wood(sim, site):
 			return _no_firewood(sim)
@@ -266,6 +268,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no ship to load", "There is no ship waiting for gold."]
 		Defs.Unlock.SHIP:
 			return ["needs a ship", "Nobody here knows how to make one. A ship from England may bring someone who does."]
+		Defs.Unlock.WAR:
+			return ["not needed", "Nobody has given you cause to."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -300,6 +304,8 @@ const PURPOSES := {
 	Defs.DIGGINGS: "Pits where the refiners think there is gold.",
 	Defs.SMOKEHOUSE: "Smokes fish and venison, so that they keep.",
 	Defs.GRAVEYARD: "Its crew bring in the dead, and bury them.",
+	Defs.PALISADE: "A wall of logs, round whatever you choose. Its gates shut when the alarm sounds.",
+	Defs.GUARDHOUSE: "Men who keep watch and learn to fight. They see trouble sooner.",
 }
 
 
@@ -441,7 +447,18 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "going to eat"
 	if settler.site < 0:
 		var party := Exploring.party_of(sim, settler)
+		if party.aim != Expedition.Aim.TRADE:
+			return "gone with the armed men"
 		return "exploring" if party.is_out() else "setting out to explore"
+	match settler.task:
+		Settler.Task.FIGHT:
+			return "fighting"
+		Settler.Task.SHELTER:
+			return "keeping out of the way"
+		Settler.Task.DRILL:
+			return "drilling"
+		Settler.Task.GUARD:
+			return "on guard"
 	if settler.task == Settler.Task.HAUL and settler.to_id == settler.home and Households.house_of(sim, settler) != null and Households.house_of(sim, settler).done:
 		return "carrying food home"
 	var site := sim.building_by_id(settler.site)
@@ -492,10 +509,13 @@ static func graves_left(graveyard: Building) -> String:
 const CAUSES := {
 	Settler.Cause.WATER: "foul water", Settler.Cause.FOOD: "bad food", Settler.Cause.MARSH: "the marsh air",
 	Settler.Cause.COLD: "the cold", Settler.Cause.BODIES: "the unburied dead", Settler.Cause.CAUGHT: "someone they live with",
+	Settler.Cause.WOUND: "wounds",
 }
 
 
 static func sick_from(settler: Settler) -> String:
+	if settler.sick_of == Settler.Cause.WOUND:
+		return "laid up with a wound"
 	return "sick from %s" % CAUSES[settler.sick_of]
 
 

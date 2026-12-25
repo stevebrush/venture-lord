@@ -21,6 +21,10 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Battle := preload("res://scripts/sim/battle.gd")
+const Fighting := preload("res://scripts/sim/fighting.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
+const WarState := preload("res://scripts/sim/war_state.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
@@ -53,9 +57,26 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_rats", "count": int}  in every store with food, brought ashore if need be
 ##   {"type": "dev_families", "count": int}  this many couples come ashore
 ##   {"type": "dev_fish", "percent": int}  left at every spot
+##   {"type": "dev_war", "on": bool}  whether there is any fighting in this game
+##   {"type": "dev_raid", "kind": Battle.Kind}  they come now
+##   {"type": "dev_drill", "skill": int}  how well drilled everyone is, out of 100
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
 	match command["type"]:
+		"dev_war":
+			if not command["on"]:
+				if sim.war.battle != null:
+					return "There is a fight going on."
+				sim.war = WarState.new()
+			sim.war.is_on = command["on"]
+			sim.revision += 1
+			return ""
+		"dev_raid":
+			return _raid(sim, command["kind"])
+		"dev_drill":
+			for settler in sim.settlers:
+				sim.war.skill[settler.id] = int(command["skill"])
+			return ""
 		"dev_copper":
 			sim.copper = maxi(0, sim.copper + int(command["count"]))
 			return ""
@@ -165,6 +186,18 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			sim.needs_off = not command["on"]
 			return ""
 	return "Unknown command."
+
+
+static func _raid(sim: Colony, kind: Battle.Kind) -> String:
+	if not sim.war.is_on or sim.war.battle != null:
+		return "Turn fighting on first." if not sim.war.is_on else "There is a fight going on."
+	if kind == Battle.Kind.SNIPE:
+		Fighting.begin_sniping(sim)
+		return "" if sim.war.battle != null else "Nobody is working far enough out."
+	sim.war.attacks += 1
+	sim.war.last_raid = sim.day()
+	Fighting.begin(sim, kind, W.FIRST_SIZE if kind == Battle.Kind.ATTACK else W.RAID_SIZE.y * 2 / 3)
+	return "" if sim.war.battle != null else "There is no way for them to come."
 
 
 ## Adds to the first building that keeps these goods, or takes away from any

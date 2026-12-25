@@ -23,6 +23,9 @@ const Gifts := preload("res://scripts/sim/gifts.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const War := preload("res://scripts/sim/war.gd")
+const WarCards := preload("res://scripts/view/war_cards.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 
 const WIDTH := 440.0
@@ -46,6 +49,7 @@ var _by_land: Label
 var _trips: Dictionary[int, Dictionary] = {}  ## What Exploring.offer() gave for each goal,
 var _trips_from := []  ## and when, as it takes a moment to work out.
 
+var war: WarCards
 var _tab := Tab.EXPEDITIONS
 var _tabs: Dictionary[int, Button] = {}
 var _strangers: Label  ## Instead of the neighbors, until they have been met.
@@ -72,6 +76,9 @@ func _init() -> void:
 	_make_reports()
 	for goal in CARDS:
 		_quests[goal] = _add_quest(goal)
+	war = WarCards.new(WIDTH)
+	war.ordered.connect(func(order: Dictionary) -> void: ordered.emit(order))
+	_page.add_child(war)
 	_nowhere = Widgets.label("There are no expeditions left to send.")
 	_page.add_child(_nowhere)
 	_by_land = Widgets.paragraph(WIDTH)
@@ -267,6 +274,9 @@ func _about_neighbors() -> Array[Dictionary]:
 		{"heading": "Feeling", "text": Widgets.sentence(Widgets.feeling(them.regard))},
 		{"heading": "Visits", "text": visits},
 	]
+	var against := War.causes(_sim).keys() if _sim.war.is_on and _sim.war.is_truce else []
+	if not against.is_empty():
+		rows.append({"heading": "Against you", "text": "\n".join(against.map(func(cause: War.Cause) -> String: return WarWords.CAUSES[cause]))})
 	if them.last_visit >= 0 and (them.visits > 1 or not them.bargains_hard):
 		rows.append({"heading": "Last here", "text": Calendar.text(them.last_visit)})
 		rows.append({"heading": "Asked", "text": ("%d copper for a barrel of seed corn\n" % them.last_seed if Trading.sells_seed(_sim) else "") + "%d copper for a barrel of corn" % them.last_food})
@@ -338,6 +348,7 @@ func _show_quests() -> void:
 			for part: String in ["Risk", "Risk heading"]:
 				quest[part].visible = trip["risk"] > 0
 		quest["state"].visible = quest["state"].text != ""
+	war.refresh(_sim)
 	_nowhere.visible = left == 0
 	_by_land.visible = _sim.unlock_all or not _sim.ship.keeps_waiting(Defs.OUTPOST)
 

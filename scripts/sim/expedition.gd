@@ -11,10 +11,14 @@ enum Goal { TOWN, LEFT, RIGHT, RIVER, UP_RIVER }
 ## Gathering to leave, on the way out, stopping at the far end, and on the way back.
 enum Phase { MUSTER, OUT, THERE, BACK }
 
+## What those who go to a town want: to deal, to be given corn on pain of war, or to take it.
+enum Aim { TRADE, DEMAND, SEIZE }
+
 const FIRST_SITE := -10  ## Below every building's id, and Building.PLANNED.
 
 var goal := Goal.TOWN
 var stage := 0  ## How many trips that way came before. Each goes further.
+var aim := Aim.TRADE
 var by_boat := false  ## In the shallop, and not on foot. See boats.gd.
 var phase := Phase.MUSTER
 var members: Array[int] = []  ## Their ids, in the order they walk.
@@ -96,7 +100,7 @@ func to_dict() -> Dictionary:
 		"days": days, "risk": risk, "muskets": muskets, "lost": lost.duplicate(), "fish": fish,
 		"knew": knew, "knew_fields": knew_fields, "knew_springs": knew_springs,
 		"offered": [offered.x, offered.y], "is_bargaining": is_bargaining, "is_first": is_first,
-		"seed": seed, "bought": bought, "given": given,
+		"seed": seed, "bought": bought, "given": given, "aim": aim,
 	}
 
 
@@ -129,6 +133,7 @@ func from_dict(data: Dictionary) -> void:
 	seed = int(data["seed"])
 	bought = int(data["bought"])
 	given = int(data["given"])
+	aim = int(data.get("aim", Aim.TRADE)) as Aim
 
 
 static func _numbers(cells: Array[Vector2i]) -> Array:

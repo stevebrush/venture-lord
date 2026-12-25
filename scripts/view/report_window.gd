@@ -7,6 +7,7 @@ signal read
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const Peoples := preload("res://scripts/sim/peoples.gd")
 
 const WIDTH := 440.0
@@ -36,7 +37,7 @@ func _init() -> void:
 
 
 func open(sim: Colony, report: Dictionary) -> void:
-	_title.text = "The explorers are back" if report["back"] > 0 else "Nobody has come back"
+	_title.text = "Nobody has come back" if report["back"] == 0 else "Your men are back" if WarWords.march(sim, report) != "" else "The explorers are back"
 	_text.text = what_happened(sim, report)
 	_next.text = _what_next(sim, report)
 	visible = true
@@ -44,6 +45,8 @@ func open(sim: Colony, report: Dictionary) -> void:
 
 ## What to call the trip that a report is of.
 static func title(sim: Colony, report: Dictionary) -> String:
+	if WarWords.march(sim, report) != "":
+		return "The march on the %s" % sim.neighbors.people()["name"]
 	if report["goal"] == Expedition.Goal.TOWN and not report["traded"]:
 		return "A column of smoke"
 	return Widgets.goal_title(sim, report["goal"], report["stage"])
@@ -56,6 +59,9 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 	var said: Array[String] = []
 	if report["back"] == 0:
 		return "You sent %s, and none of them came home.%s" % [Widgets.people(report["went"]), " The shallop is lost with them. The next ship will bring another." if report["boat"] else ""]
+	var march := WarWords.march(sim, report)
+	if march != "":
+		return "%s came home after %s. %s" % [Widgets.sentence(Widgets.people(report["back"])).trim_suffix("."), Widgets.days(report["days"]), march]
 	if lost.is_empty():
 		said.append("%s came home safe after %s." % [Widgets.sentence(Widgets.people(report["back"])).trim_suffix("."), Widgets.days(report["days"])])
 	else:
@@ -98,7 +104,7 @@ func _what_next(sim: Colony, report: Dictionary) -> String:
 	if report["back"] == 0:
 		return "Whatever they saw is on your map."
 	if Expedition.is_town(report["goal"]):
-		if report["traded"]:
+		if report["traded"] or WarWords.march(sim, report) != "":
 			var near := sim.others[int(report["goal"])] if Expedition.is_far(report["goal"]) else sim.neighbors
 			return "The %s are %s." % [near.people()["name"], Widgets.feeling(near.regard)]
 		if Expedition.is_far(report["goal"]):

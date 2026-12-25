@@ -13,6 +13,7 @@ var hoed := 0  ## Person-ticks spent on keeping the weeds down.
 var size := 0  ## Barrels it came to, once ripe.
 var left := 0  ## How many of those are still to be picked.
 var has_beans := false  ## Planted among the corn, as the neighbors do.
+var trampled := 0  ## Percent of it, by raiders.
 var last := -1  ## Barrels picked the last time, or -1 for never.
 
 
@@ -22,6 +23,7 @@ func sow(with_beans := false) -> void:
 	days = 0
 	wet_days = 0
 	hoed = 0
+	trampled = 0
 
 
 func start_growing() -> void:
@@ -41,8 +43,15 @@ func new_day(raining: bool) -> bool:
 
 func ripen() -> void:
 	state = State.RIPE
-	size = harvest_for(hoed, wet_days) * soil / 100
+	size = harvest_for(hoed, wet_days) * soil / 100 * (100 - trampled) / 100
 	left = size
+
+
+## Raiders go through it. `share` is how many percent they spoil.
+func trample(share: int) -> void:
+	trampled = mini(80, trampled + share)
+	if state == State.RIPE:
+		left = maxi(1, left - ceili(size * share / 100.0))
 
 
 ## Takes a barrel of it off the stalks. Returns true if that was the last.
@@ -89,7 +98,7 @@ func forecast(people: int) -> int:
 	var pace := mini(_hoeing_a_day(), people * B.TICKS_PER_DAY * B.HOEING_PACE / 100)
 	return harvest_for(
 		hoed + days_left * pace, wet_days + roundi(days_left * B.WET_DAYS_WANTED / float(B.GROW_DAYS))
-	) * soil / 100
+	) * soil / 100 * (100 - trampled) / 100
 
 
 ## What it would come to with every hand it takes from now on, had it had all the rain or
@@ -114,6 +123,7 @@ func _hoeing_a_day() -> int:
 
 func to_dict() -> Dictionary:
 	return {
+		"trampled": trampled,
 		"state": state, "days": days, "wet_days": wet_days, "hoed": hoed,
 		"size": size, "left": left, "last": last, "soil": soil, "has_beans": has_beans,
 	}
@@ -128,4 +138,5 @@ func from_dict(data: Dictionary) -> void:
 	left = int(data["left"])
 	last = int(data["last"])
 	soil = int(data["soil"])
+	trampled = int(data.get("trampled", 0))
 	has_beans = data["has_beans"]

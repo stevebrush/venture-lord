@@ -8,6 +8,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
+const BattleView := preload("res://scripts/view/map/battle_view.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const RatsView := preload("res://scripts/view/map/rats_view.gd")
 const BirdsView := preload("res://scripts/view/map/birds_view.gd")
@@ -27,9 +28,11 @@ const ForestView := preload("res://scripts/view/map/forest_view.gd")
 const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const ReachView := preload("res://scripts/view/map/reach_view.gd")
 const BandView := preload("res://scripts/view/map/band_view.gd")
+const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -67,6 +70,8 @@ var journeys := JourneysView.new()
 var sea := SeaView.new()
 var boats := BoatsView.new()
 var fog := FogView.new()
+var palisade := PalisadeView.new()
+var battles := BattleView.new()  ## Those who come to fight, and the shooting.
 var signs := SignsView.new()
 var cursor := Outline.new()  ## What is under the mouse.
 var selection := Outline.new()  ## The building the player has chosen.
@@ -103,6 +108,8 @@ func setup(sim: Colony) -> void:
 	people.setup(land)
 	band = BandView.new(people, land)
 	people.boats = boats
+	palisade.setup(land, models)
+	battles.setup(people, land, buildings, sea)
 	birds.setup(land)
 	rats.setup(land)
 	wildfowl.setup(sim.map)
@@ -124,9 +131,9 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, rats, birds, wildfowl, journeys, sea, boats, _ghost, _pegs, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, rats, birds, wildfowl, journeys, sea, boats, _ghost, _pegs, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
-	for kind in Defs.CAN_BUILD:
+	for kind in Defs.CAN_BUILD + Defs.FOR_WAR:
 		_pictures[kind] = _take_picture(kind)
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 
@@ -135,6 +142,7 @@ func setup(sim: Colony) -> void:
 func remember_positions(sim: Colony) -> void:
 	people.remember_positions(sim)
 	boats.remember_positions(sim)
+	battles.remember_positions(sim)
 
 
 ## `between` is how far the clock is from the last tick to the next, 0 to 1, and `speed`
@@ -150,6 +158,8 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		_built_on = {}
 		for building in sim.buildings:
 			for cell in WorldMap.cells_in(building.rect()):
+				_built_on[cell] = true
+			for cell in building.posts:
 				_built_on[cell] = true
 		forest.refresh(_built_on)
 		_mark_trees(sim, camp_id, is_choosing)
@@ -171,6 +181,8 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	boats.show_state(sim, between, delta, speed)  # Before those who sit in it.
 	camp.show_state(sim)
 	people.tents = camp.tents
+	palisade.show_state(sim, delta)
+	battles.show_state(sim, between, delta, speed)
 	people.show_state(sim, between, delta, speed)
 	band.show_state(sim, camp.tents, between, delta, speed)
 	rats.show_state(sim, delta, speed)
@@ -261,6 +273,9 @@ func building_at(sim: Colony, screen: Vector2) -> Building:
 	var ground: Variant = land.under(from, along)
 	if not hit.is_empty() and (ground == null or hit["far"] < from.distance_to(ground)):
 		return hit["building"]
+	for wall in Palisade.standing(sim):
+		if ground != null and PalisadeView.is_at(wall, Vector2(ground.x, ground.z), eye.toward()):
+			return wall
 	return sim.building_at(cell_at(screen))
 
 

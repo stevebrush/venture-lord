@@ -4,6 +4,7 @@ extends Control
 ## into a game, as tools and quick tests expect.
 
 const Colony := preload("res://scripts/sim/colony.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -146,7 +147,7 @@ func _show_scenarios() -> void:
 		_say(scenario["about"])
 		_button("Begin", func() -> void:
 			_launch(func(game: Node) -> void:
-				game.place = Place.jamestown()
+				game.place = WarWords.allow(Place.jamestown())
 				game.opening = true
 			)
 		)

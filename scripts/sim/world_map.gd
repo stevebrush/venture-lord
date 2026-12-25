@@ -291,6 +291,32 @@ func unblock(rect: Rect2i) -> void:
 	_region = _label_regions()
 
 
+## Blocks or opens single cells, such as those of a palisade, all at once.
+func set_solid(cells: Array[Vector2i], is_solid: bool) -> void:
+	for cell in cells:
+		if is_solid:
+			solid[cell] = true
+		else:
+			solid.erase(cell)
+		_open[index_of(cell)] = int(not is_solid and terrain_at(cell) > Terrain.SHALLOW and slope_at(cell) < B.STEEP)
+		_astar.set_point_solid(cell, not is_walkable(cell))
+		_astar.set_point_weight_scale(cell, _path_cost(cell))
+	_region = _label_regions()
+
+
+## For each cell of the map, 0 if it could be reached from here with these blocked.
+func reached_from(from: Vector2i, blocked: Array[Vector2i]) -> PackedInt32Array:
+	var open := _open.duplicate()
+	for cell in blocked:
+		open[index_of(cell)] = 0
+	var labels := PackedInt32Array()
+	labels.resize(SIZE * SIZE)
+	labels.fill(CUT_OFF)
+	if open[index_of(from)] == 1:
+		_spread(index_of(from), 0, labels, open)
+	return labels
+
+
 func reachable(from: Vector2i, to: Vector2i) -> bool:
 	if not in_bounds(to):
 		return false

@@ -40,6 +40,8 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const War := preload("res://scripts/sim/war.gd")
+const WarState := preload("res://scripts/sim/war_state.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
@@ -50,6 +52,7 @@ const Body := preload("res://scripts/sim/body.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
+const Fighting := preload("res://scripts/sim/fighting.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
@@ -103,6 +106,7 @@ var neighbors := Neighbors.new()
 ## never come to the colony.
 var others: Dictionary[int, Neighbors] = {}
 var ship := Ship.new()
+var war := WarState.new()  ## Raids, and the militia. See war.gd.
 var settlers: Array[Settler] = []
 var buildings: Array[Building] = []
 ## Goods lying on the ground. The key is (x, y, good).
@@ -204,6 +208,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	map.generate(rng, place)
 	neighbors.who = place.neighbors
 	is_tidal = place.is_tidal
+	war.is_on = place.fighting
 	neighbors.bargains_hard = place.bargains_hard
 	neighbors.relief_from = B.RELIEF_FROM if place.bargains_hard else -1
 	for goal in place.others:
@@ -269,6 +274,9 @@ func setup(seed_value: int, place := Place.new()) -> void:
 
 
 func tick() -> void:
+	if War.stops_the_clock(self):  # No time passes while the player watches a fight.
+		Fighting.fight(self)
+		return
 	tick_count += 1
 	weather.tick(rng)
 	Winter.update(self)
@@ -281,6 +289,7 @@ func tick() -> void:
 		Water.tell_season(self)
 		Lading.new_day(self)
 		Fire.new_day(self)
+		War.new_day(self)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
 		Burial.tidy(self)
@@ -306,6 +315,8 @@ func tick() -> void:
 	Exploring.update_parties(self)
 	Supply.update_ship(self)
 	Fire.update(self)
+	if war.battle != null and war.battle.is_small():
+		Fighting.fight(self)
 	for settler: Settler in settlers.duplicate():  # Someone may run off.
 		Tasks.update(self, settler)
 	Sight.update(self)
@@ -487,6 +498,7 @@ func is_lost() -> bool:
 ##       to eat, for copper, axes for more corn, and a gift of copper
 ##   {"type": "choose_gift", "gift": Gifts.Gift}  one of those the visitors brought
 ##   {"type": "end_visit"}  sends them home without trading
+## Those to do with fighting are in war.gd.
 ## Those for testing begin with "dev_" and are in dev.gd.
 func apply_command(command: Dictionary) -> String:
 	match command["type"]:
@@ -537,6 +549,8 @@ func apply_command(command: Dictionary) -> String:
 			return Trading.choose_gift(self, command["gift"])
 		"end_visit":
 			return Trading.end_visit(self)
+	if War.COMMANDS.has(command["type"]):
+		return War.apply(self, command)
 	if String(command["type"]).begins_with("dev_"):
 		return Dev.apply(self, command)
 	return "Unknown command."
@@ -630,6 +644,7 @@ func to_dict() -> Dictionary:
 		"neighbors": neighbors.to_dict(),
 		"others": others.keys().map(func(goal: int) -> Array: return [goal, others[goal].to_dict()]),
 		"ship": ship.to_dict(),
+		"war": war.to_dict(),
 		"next_settler_id": next_settler_id,
 		"loads_burned": loads_burned,
 		"ration": ration,
@@ -745,6 +760,8 @@ func from_dict(data: Dictionary) -> void:
 		others[int(each[0])] = Neighbors.new()
 		others[int(each[0])].from_dict(each[1])
 	ship.from_dict(data["ship"])
+	war = WarState.new()
+	war.from_dict(data.get("war", {}), _whole)
 	next_settler_id = int(data["next_settler_id"])
 	loads_burned = int(data["loads_burned"])
 	ration = int(data["ration"]) as B.Ration

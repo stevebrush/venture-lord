@@ -18,6 +18,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
@@ -52,8 +53,11 @@ const TAB_OF := {
 	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
 	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD,
 	Defs.FIELD: Tab.FOOD,
+	Defs.PALISADE: Tab.ORDER, Defs.GUARDHOUSE: Tab.ORDER,
 	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
 }
+
+static var KINDS: Array[String] = Defs.CAN_BUILD + Defs.FOR_WAR
 
 var tiles: Dictionary[String, Dictionary] = {}  ## Kind to its "button" and "picture".
 var tabs: Dictionary[int, Button] = {}
@@ -84,7 +88,7 @@ func _init() -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", GAP)
 	_strip.add_child(line)
-	for kind in Defs.CAN_BUILD:
+	for kind in KINDS:
 		tiles[kind] = _add_tile(line, kind)
 	_name = Widgets.label()
 	_name.add_theme_font_size_override("font_size", 19)
@@ -155,7 +159,7 @@ func _turn_to(wanted: Tab) -> void:
 
 ## What isn't shown at all yet: whatever there has been no cause to think of. So all that is
 ## grayed out is for the engineer to work out, or has been spoken of and needs a ship.
-const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.SAILED]
+const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.SAILED, Defs.Unlock.WAR]
 
 
 func _is_offered(kind: String) -> bool:
@@ -167,12 +171,12 @@ func _is_offered(kind: String) -> bool:
 func _in_order() -> Array[String]:
 	var ready: Array[String] = []
 	var locked: Array[String] = []
-	for kind in Defs.CAN_BUILD:
+	for kind in KINDS:
 		(ready if Construction.waits_for(_sim, kind) == Defs.Unlock.NONE else locked).append(kind)
 	var places: Dictionary[String, int] = {}
-	for i in Defs.CAN_BUILD.size():  # Whatever only the testing controls have opened comes after.
-		var opened := _sim.opened.find(Defs.CAN_BUILD[i])
-		places[Defs.CAN_BUILD[i]] = opened if opened >= 0 else _sim.opened.size() + i
+	for i in KINDS.size():  # Whatever only the testing controls have opened comes after.
+		var opened := _sim.opened.find(KINDS[i])
+		places[KINDS[i]] = opened if opened >= 0 else _sim.opened.size() + i
 	ready.sort_custom(func(a: String, b: String) -> bool: return places[a] < places[b])
 	return ready + locked
 
@@ -183,7 +187,7 @@ func refresh(sim: Colony) -> void:
 		return
 	for each in tabs:
 		tabs[each].set_pressed_no_signal(each == tab)
-		tabs[each].visible = Defs.CAN_BUILD.any(func(kind: String) -> bool: return TAB_OF[kind] == each and _is_offered(kind))
+		tabs[each].visible = KINDS.any(func(kind: String) -> bool: return TAB_OF[kind] == each and _is_offered(kind))
 	var order := _in_order()
 	for i in order.size():
 		var button: Button = tiles[order[i]]["button"]
@@ -289,7 +293,9 @@ func _show_needs(plan: Building) -> void:
 func _needs_of(plan: Building) -> Array:
 	var list := []
 	var lumber: int = plan.def()["timber"]
-	if lumber > 0:
+	if chosen == Defs.PALISADE:  # It depends on how long it is.
+		list.append(["lumber", "1 for every %s" % "%d feet" % int(W.CELLS_A_LOAD * B.FEET), true, "Lumber"])
+	elif lumber > 0:
 		list.append(["lumber", str(lumber), Construction.lumber_to_spare(_sim) >= lumber, "Lumber"])
 	if plan.is_field():
 		list.append([B.Good.SEED, str(B.SEED_PER_FIELD), Farming.seed_to_spare(_sim) >= B.SEED_PER_FIELD, "Seed corn"])
@@ -302,7 +308,8 @@ func _needs_of(plan: Building) -> Array:
 	if tool != B.Good.NONE:
 		list.append([tool, str(plan.workers_full()), Tools.spare(_sim, tool, plan) >= fewest, TOOL_NAMES[tool]])
 	var going := clampi(_sim.free_count(), fewest, plan.workers_full())
-	list.append(["time", Widgets.days(maxi(1, ceili(Construction.days_for(plan, going)))), true, "Time to build"])
+	if chosen != Defs.PALISADE:
+		list.append(["time", Widgets.days(maxi(1, ceili(Construction.days_for(plan, going)))), true, "Time to build"])
 	return list
 
 

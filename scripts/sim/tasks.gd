@@ -20,10 +20,13 @@ const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
 const Mining := preload("res://scripts/sim/mining.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const War := preload("res://scripts/sim/war.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -63,6 +66,10 @@ static func _walks(sim: Colony, settler: Settler) -> int:
 
 
 static func update(sim: Colony, settler: Settler) -> void:
+	if War.has_hold_of(sim, settler):
+		return
+	if settler.task == Settler.Task.DRILL and not Militia.is_drill_day(sim):
+		settler.clear_task()
 	if (sim.tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and Food.can_stop_to_eat(settler):
 		if Food.go_to_eat(sim, settler):
 			return
@@ -74,7 +81,7 @@ static func update(sim: Colony, settler: Settler) -> void:
 	if not settler.is_working():
 		_act(sim, settler)
 		return
-	if settler.task in LABOR and settler.carrying == B.Good.NONE and _rests_today(sim, settler):
+	if settler.task in LABOR and settler.carrying == B.Good.NONE and (_rests_today(sim, settler) or _drills_today(sim, settler)):
 		give_up(sim, settler)
 		return
 	var pace := Morale.pace(sim, settler)
@@ -122,6 +129,10 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Discipline.patrol(sim, settler)
 		Settler.Task.DESERT:
 			Discipline.desert(sim, settler)
+		Settler.Task.GUARD:
+			Militia.stand_guard(settler)
+		Settler.Task.DRILL:
+			Militia.drill(sim, settler)
 		Settler.Task.EAT:
 			Food.eat(sim, settler)
 		Settler.Task.MARCH:
@@ -131,7 +142,7 @@ static func _act(sim: Colony, settler: Settler) -> void:
 
 
 static func _look_for_work(sim: Colony, settler: Settler) -> void:
-	if settler.wait > 0:
+	if settler.wait > 0 and not _drills_today(sim, settler):
 		settler.wait -= 1
 		return
 	if Food.can_stop_to_eat(settler) and Food.go_to_eat(sim, settler):
@@ -145,6 +156,8 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		_rest(sim, settler)
 		return
 	if Winter.fetch_wood(sim, settler) or Households.fill_loft(sim, settler):
+		return
+	if _drills_today(sim, settler) and Militia.fall_in(sim, settler):
 		return
 	var site := sim.building_by_id(settler.site)
 	var rests := site != null and Worship.rests_from(sim, site)
@@ -242,6 +255,8 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 		Defs.Job.PATROL:
 			if site.done:
 				return Discipline.find_patrol_work(sim, settler, site)
+		Defs.Job.GUARD:
+			return Militia.find_guard_work(sim, settler, site)
 	# All the lumber is carried there first, so that nobody walks over empty-handed and back.
 	if Construction.find_timber_for(sim, settler, claims, site):
 		return true
@@ -271,6 +286,8 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 			var place := sim.building_by_id(settler.to_id)
 			if place.is_field():
 				goal = Farming.cell_in_field(sim, settler, place)
+			elif place.kind == Defs.PALISADE and not place.done and not place.dismantling:
+				goal = Palisade.work_cell(sim, settler, place)
 			else:
 				goal = _cell_beside_building(sim, settler, settler.to_id)
 		Settler.Task.EAT:
@@ -327,6 +344,14 @@ static func _rests_today(sim: Colony, settler: Settler) -> bool:
 		return false
 	var site := sim.building_by_id(settler.site)
 	return site != null and Worship.rests_from(sim, site)
+
+
+## Whether they are called out to drill today, and not kept at something that can't wait.
+static func _drills_today(sim: Colony, settler: Settler) -> bool:
+	if not sim.war.drills or not Militia.is_drill_day(sim) or not Militia.can_drill(sim, settler):
+		return false
+	var site := sim.building_by_id(settler.site)
+	return site == null or site.job() == Defs.Job.GUARD or site.job() not in Worship.KEEP_WORKING
 
 
 static func give_up(sim: Colony, settler: Settler) -> void:

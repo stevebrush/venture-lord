@@ -9,6 +9,7 @@ signal days_skipped(count: int)
 signal finish_chosen(all: bool)
 
 const B := preload("res://scripts/sim/balance.gd")
+const Battle := preload("res://scripts/sim/battle.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -40,6 +41,7 @@ var _meals: Label
 var _needs: Button
 var _finish_one: Button
 var _unlock: Button
+var _fighting: Button
 
 
 func _init() -> void:
@@ -114,6 +116,14 @@ func _init() -> void:
 			ordered.emit({"type": "dev_regard", "regard": liked[1]})
 		)
 	_add_button(near, "Meet the rest", func() -> void: ordered.emit({"type": "dev_meet"})).tooltip_text = "Those past the edge of the map"
+	var war := _row(column, "Fighting")
+	_fighting = Widgets.button("On", true)
+	_fighting.tooltip_text = "Whether there is any in this game"
+	_fighting.pressed.connect(func() -> void: ordered.emit({"type": "dev_war", "on": _fighting.button_pressed}))
+	war.add_child(_fighting)
+	for raid: Array in [["Attack", Battle.Kind.ATTACK], ["Raid", Battle.Kind.STORES], ["Arrows", Battle.Kind.SNIPE]]:
+		_add_button(war, raid[0], func() -> void: ordered.emit({"type": "dev_raid", "kind": raid[1]}))
+	_add_button(war, "Drilled", func() -> void: ordered.emit({"type": "dev_drill", "skill": 80}))
 	var ship := _row(column, "Ship")
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	_add_button(ship, "Fire", func() -> void: ordered.emit({"type": "dev_fire"})).tooltip_text = "Sets the first home alight"
@@ -206,6 +216,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_needs.set_pressed_no_signal(sim.needs_off)
 	_finish_one.disabled = not can_finish
 	_unlock.set_pressed_no_signal(sim.unlock_all)
+	_fighting.set_pressed_no_signal(sim.war.is_on)
 
 
 func _row(column: VBoxContainer, text: String) -> HBoxContainer:

@@ -1,0 +1,155 @@
+extends RefCounted
+## One fight, from the alarm until the last of them has gone. What happens in it is worked out
+## in fighting.gd, and drawn by battle_view.gd.
+
+## The great attack, on the stores, on the fields, a few arrows from the grass, and at their town.
+enum Kind { ATTACK, STORES, FIELDS, SNIPE, TOWN }
+## WAITING is until the governor has said what to do. SHUT is to keep inside the palisade, or
+## among the houses if there is none, MEET to go out to them, and PAY to buy them off. At their
+## town it is STORM or LEAVE.
+enum Order { WAITING, SHUT, MEET, PAY, STORM, LEAVE }
+enum Does { COMES, SHOOTS, LOOTS, FLEES, DOWN, GONE }
+enum Weapon { NONE, MUSKET, HALBERD }
+enum Shot { ARROW, MUSKET, CANNON, BLOW }
+
+const MOST_SHOTS := 80
+
+
+## One of theirs.
+class Foe:
+	var id := 0
+	var pos := Vector2.ZERO
+	var path: Array[Vector2i] = []
+	var does := Does.COMES
+	var at := -1  ## The id of whoever he is shooting at.
+	var load := 0  ## Ticks until he can shoot again, or for a looter, until he has what he came for.
+	var shots := 0
+	var barrels := 0
+	var carries := -1  ## The id of a friend he is carrying off.
+	var is_dead := false
+
+
+## One of ours. Where they are is in their Settler.
+class Man:
+	var id := 0
+	var path: Array[Vector2i] = []
+	var weapon := Weapon.NONE
+	var load := 0
+	var post := Vector2i.ZERO
+	var at := -1
+	var is_hurt := false
+	var is_out := false  ## Shut out, when the gates closed.
+	var fired := -1000  ## The tick of it.
+
+
+var kind := Kind.ATTACK
+var order := Order.WAITING
+var tick := 0
+var size := 0  ## How many of them came.
+var place := Vector2i.ZERO  ## The middle of what they have come to.
+var from := Vector2i.ZERO  ## Where they come out of the woods.
+var target := 0  ## The building they mean to rob, or 0.
+var shut_by := 0  ## When the gates are shut, whoever is still outside.
+var gates_shut := false
+var is_over := false  ## Whether they have broken, or had enough.
+var men_broke := false
+var guns := 0  ## Shots from the ship.
+var down := 0  ## Of theirs.
+var foe_dead := 0
+var dead: Array[String] = []  ## Of ours, by name.
+var hurt := 0
+var barrels := 0  ## That they have carried off.
+var trampled := 0  ## Percent of a field.
+var paid := 0  ## Copper.
+var was_refused := false  ## They wouldn't be bought off.
+var foes: Array[Foe] = []
+var men: Array[Man] = []
+
+## What the view has to show, and how many there have ever been. Not saved.
+var shots: Array[Dictionary] = []
+var shot_count := 0
+var near_houses: Dictionary[Vector2i, bool] = {}  ## Cells with a wall to stand behind. Not saved.
+
+
+func shoot(what: Shot, start: Vector2, end: Vector2, did_hit: bool) -> void:
+	shots.append({"what": what, "from": start, "to": end, "hit": did_hit})
+	shot_count += 1
+	if shots.size() > MOST_SHOTS:
+		shots.pop_front()
+
+
+func man(id: int) -> Man:
+	for each in men:
+		if each.id == id:
+			return each
+	return null
+
+
+## Whether it goes on while everything else does.
+func is_small() -> bool:
+	return kind == Kind.SNIPE
+
+
+func to_dict() -> Dictionary:
+	return {
+		"kind": kind, "order": order, "tick": tick, "size": size, "place": [place.x, place.y], "from": [from.x, from.y],
+		"target": target, "gates_shut": gates_shut, "is_over": is_over, "men_broke": men_broke, "guns": guns, "down": down,
+		"foe_dead": foe_dead, "dead": dead.duplicate(), "hurt": hurt, "barrels": barrels, "trampled": trampled, "paid": paid,
+		"was_refused": was_refused, "shut_by": shut_by,
+		"foes": foes.map(func(each: Foe) -> Array: return [
+			each.id, each.pos.x, each.pos.y, _pairs(each.path), each.does, each.at, each.load, each.shots, each.barrels, each.carries, int(each.is_dead),
+		]),
+		"men": men.map(func(each: Man) -> Array: return [
+			each.id, _pairs(each.path), each.weapon, each.load, each.post.x, each.post.y, each.at, int(each.is_hurt), int(each.is_out), each.fired,
+		]),
+	}
+
+
+func from_dict(data: Dictionary) -> void:
+	kind = int(data["kind"]) as Kind
+	order = int(data["order"]) as Order
+	for key: String in ["tick", "size", "target", "guns", "down", "foe_dead", "hurt", "barrels", "trampled", "paid", "shut_by"]:
+		set(key, int(data[key]))
+	for key: String in ["gates_shut", "is_over", "men_broke", "was_refused"]:
+		set(key, data[key])
+	place = Vector2i(int(data["place"][0]), int(data["place"][1]))
+	from = Vector2i(int(data["from"][0]), int(data["from"][1]))
+	dead.assign(data["dead"])
+	foes.clear()
+	for entry: Array in data["foes"]:
+		var foe := Foe.new()
+		foe.id = int(entry[0])
+		foe.pos = Vector2(entry[1], entry[2])
+		foe.path = _cells(entry[3])
+		foe.does = int(entry[4]) as Does
+		foe.at = int(entry[5])
+		foe.load = int(entry[6])
+		foe.shots = int(entry[7])
+		foe.barrels = int(entry[8])
+		foe.carries = int(entry[9])
+		foe.is_dead = int(entry[10]) == 1
+		foes.append(foe)
+	men.clear()
+	for entry: Array in data["men"]:
+		var each := Man.new()
+		each.id = int(entry[0])
+		each.path = _cells(entry[1])
+		each.weapon = int(entry[2]) as Weapon
+		each.load = int(entry[3])
+		each.post = Vector2i(int(entry[4]), int(entry[5]))
+		each.at = int(entry[6])
+		each.is_hurt = int(entry[7]) == 1
+		each.is_out = int(entry[8]) == 1
+		each.fired = int(entry[9])
+		men.append(each)
+
+
+static func _pairs(cells: Array[Vector2i]) -> Array:
+	return cells.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y])
+
+
+static func _cells(list: Array) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for entry: Array in list:
+		cells.append(Vector2i(int(entry[0]), int(entry[1])))
+	return cells

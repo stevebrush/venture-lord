@@ -1,6 +1,7 @@
 extends Node3D
 ## The shallop, moored by the landing place or out with a party in it, who sit two by two.
 
+const Battle := preload("res://scripts/sim/battle.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -61,6 +62,8 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 func seat_of(sim: Colony, settler: Settler) -> Variant:
 	if settler.site >= 0 or not Boats.is_afloat(sim, settler):
 		return null
+	if sim.war.battle != null and sim.war.battle.men.any(func(man: Battle.Man) -> bool: return man.id == settler.id):
+		return null  # Ashore, fighting.
 	var place := Boats.party_in_it(sim).members.find(settler.id)
 	var bench := Vector3(FIRST_BENCH - (place / 2) * BENCHES, SEAT, ASIDE * (1.0 if place % 2 == 0 else -1.0))
 	return shallop.transform * bench

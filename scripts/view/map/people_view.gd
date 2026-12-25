@@ -16,6 +16,7 @@ const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const WarModels := preload("res://scripts/view/map/war_models.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const HIDDEN := Color(0.98, 0.90, 0.62, 0.9)  ## The line round anyone behind a tree or a building.
@@ -24,7 +25,8 @@ const TALL := 0.74  ## In tiles. The body below is made one unit tall.
 const BLEND := 0.18  ## Seconds to go from one movement to another.
 const TURNS := 9.0  ## How quickly they face a new way.
 const AT_THE_WALL := 0.3  ## How near builders stand to what they are building, from the middle of their cell.
-const STEPS_ASIDE := 5.0  ## How quickly someone moves within their cell.
+const STEPS_ASIDE := 5.0  ## How quickly someone moves within their cell,
+const STEPS_UP := 2.0  ## and up onto the ledge of a wall.
 const STROLL := 0.8  ## Tiles a second, for people in the neighbors' town.
 const TOWNSPEOPLE := 16
 const SICK_RATE := 0.4  ## How fast the sick go about their work.
@@ -54,6 +56,7 @@ const CLOTHES := {
 	Defs.Job.SPLIT: Color(0.40, 0.30, 0.16), Defs.Job.BOARD: Color(0.46, 0.265, 0.060),
 	Defs.Job.PATROL: Color(0.30, 0.035, 0.025),  # A soldier's red.
 	Defs.Job.SERVE: Color(0.055, 0.050, 0.055),  # A black gown.
+	Defs.Job.GUARD: Color(0.10, 0.135, 0.21),
 }
 const SICK := Color(0.55, 0.55, 0.42)
 const BANDIT := Color(0.02, 0.02, 0.025)  ## Black, as a thief in a story.
@@ -72,7 +75,7 @@ const WORK := {
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
 	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"],
 	Settler.Task.SMOKE: ["stir", ""], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
-	Settler.Task.SPLIT: ["hammer", "hammer"],
+	Settler.Task.SPLIT: ["hammer", "hammer"], Settler.Task.GUARD: ["stand", "musket"], Settler.Task.DRILL: ["stand", "musket"],
 }
 
 ## Each bone, what it hangs from and where it is when standing. Left is +X, and
@@ -95,9 +98,12 @@ const BONES := {
 ## One person as drawn.
 class Figure:
 	var root := Node3D.new()
+	var skeleton := Skeleton3D.new()
 	var body := MeshInstance3D.new()
 	var player := AnimationPlayer.new()
 	var tools: Dictionary[String, Node3D] = {}
+	var worn: Dictionary[String, Node3D] = {}  ## Armor, and shields. See give().
+	var lift := 0.0  ## How far off the ground they stand.
 	var load: MeshInstance3D
 	var pack: MeshInstance3D  ## On the backs of explorers.
 	var muffler: MeshInstance3D  ## Over the faces of those who bury the dead.
@@ -121,10 +127,11 @@ class Townsperson:
 
 var tents: Dictionary[Vector2i, Array] = {}  ## Who sleeps in each, by its cell.
 var boats: BoatsView  ## For those who are out in one.
+var battles: Object  ## How those who fight or stand guard are drawn: battle_view.gd.
 var _land: LandView
 var _builders: Dictionary[Vector2i, Array] = {}  ## Those at work on a building, by the cell they stand in.
 var _keepers: Dictionary[int, int] = {}  ## Who keeps house. See Households.keepers().
-var _body := ArrayMesh.new()
+var settler_body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
 var _pack := ArrayMesh.new()
 var _muffler := ArrayMesh.new()
@@ -133,6 +140,7 @@ var _woman_body := ArrayMesh.new()
 var _visitor_body := ArrayMesh.new()
 var armed_body := ArrayMesh.new()  ## The same, for those who come armed. See band_view.gd.
 var _tools: Dictionary[String, ArrayMesh] = {}
+var _gear: Dictionary[String, ArrayMesh] = {}  ## The same for war, which few people need.
 var _moves := AnimationLibrary.new()
 var _figures: Dictionary[int, Figure] = {}
 var _hidden := HiddenLook.over(HiddenLook.PERSON, HIDDEN)
@@ -149,11 +157,12 @@ var _town_spots: Array[Vector2] = []  ## Doorways, and places round the fire.
 
 func setup(land: LandView) -> void:
 	_land = land
-	_make_body(_body, false)
+	_make_body(settler_body, false)
 	_make_body(_woman_body, true)
 	_make_visitor_body(_visitor_body, false)
 	_make_visitor_body(armed_body, true)
 	_make_tools()
+	_gear = WarModels.gear(painted())
 	_make_moves()
 
 
@@ -208,7 +217,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 	for settler in sim.settlers:
 		there[settler.id] = true
 		if not _figures.has(settler.id):
-			_figures[settler.id] = new_figure(settler.id, _woman_body if settler.is_woman else _body)
+			_figures[settler.id] = new_figure(settler.id, _woman_body if settler.is_woman else settler_body)
 			_figures[settler.id].before = settler.pos
 		_show(sim, settler, _figures[settler.id], between, delta, speed)
 		look_for_hiders(_figures[settler.id])
@@ -230,6 +239,43 @@ func place_of(settler: Settler) -> Vector2:
 
 func count() -> int:
 	return _figures.size()
+
+
+func is_drawn(id: int) -> bool:
+	return _figures.has(id)
+
+
+func figure_of(id: int) -> Figure:
+	return _figures[id]
+
+
+## Something for war, which is only made for those who need it.
+func give(figure: Figure, thing: String) -> Node3D:
+	var place: Array = {"morion": ["Head", Vector3.ZERO], "corselet": ["Spine", Vector3.ZERO], "shield": ["ArmL", Vector3(0.075, -0.10, 0.075)]}.get(thing, [])
+	if place.is_empty():
+		if not figure.tools.has(thing):
+			figure.tools[thing] = _hold(figure.skeleton, _gear[thing], "ForeR", Vector3(-0.005, -0.155, 0.02))
+		return figure.tools[thing]
+	if not figure.worn.has(thing):
+		figure.worn[thing] = _hold(figure.skeleton, _gear[thing], place[0], place[1])
+	return figure.worn[thing]
+
+
+## Puts one thing in someone's hand, or nothing if it is "".
+func hold(figure: Figure, tool: String) -> void:
+	if tool != "" and not figure.tools.has(tool):
+		give(figure, tool)
+	for each in figure.tools:
+		figure.tools[each].visible = each == tool
+
+
+## What someone has in their arms.
+func burden(figure: Figure, good: int) -> void:
+	if figure.good != good:
+		figure.good = good
+		figure.load.visible = good != B.Good.NONE
+		if good != B.Good.NONE:
+			figure.load.mesh = _loads[good]
 
 
 ## Whoever is closest to a place on the screen, or null.
@@ -266,6 +312,9 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	var at := figure.before.lerp(settler.pos, between)
 	var line := _builders.get(settler.cell(), []) as Array
 	var aside := Vector2(settler.id * 7 % 15 - 7, settler.id * 5 % 13 - 6) * 0.018  # So that a crowd doesn't stack up.
+	var way := settler.pos - figure.before
+	var is_walking := way.length() > 0.001 and speed > 0.0
+	var stance: Dictionary = battles.stance(sim, settler, is_walking) if battles != null else {}
 	var site_ahead := Vector2.ZERO
 	if line.has(settler.id):
 		site_ahead = _toward_site(sim, settler)
@@ -273,14 +322,16 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		aside = site_ahead * AT_THE_WALL + site_ahead.orthogonal() * along
 	elif in_despair and tents.has(settler.cell()):
 		aside += Vector2(0.55, 0.45)  # In front of their tent, not in it.
+	aside = stance.get("aside", aside)
 	figure.aside = figure.aside.lerp(aside, clampf(delta * maxf(speed, 1.0) * STEPS_ASIDE, 0.0, 1.0))
 	at += figure.aside
-	var way := settler.pos - figure.before
-	var is_walking := way.length() > 0.001 and speed > 0.0
-	figure.root.position = _land.place(at)
+	figure.lift = move_toward(figure.lift, stance.get("lift", 0.0), delta * maxf(speed, 1.0) * STEPS_UP)
+	figure.root.position = _land.place(at) + Vector3.UP * figure.lift
 	var facing := figure.root.rotation.y
 	if is_walking:
 		facing = atan2(way.x, way.y)
+	elif stance.get("face", Vector2.ZERO) != Vector2.ZERO:
+		facing = atan2(stance["face"].x, stance["face"].y)
 	elif settler.is_working() or settler.meal > 0:
 		var place := sim.building_by_id(settler.to_id)
 		var middle := Vector2(settler.target)
@@ -334,6 +385,13 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	var job := site.job() if site != null else Defs.Job.NONE
 	if tool == "" and site != null and settler.tool in [B.Good.AXE, B.Good.MUSKET] and not is_loaded:  # They keep it by them.
 		tool = "axe" if settler.tool == B.Good.AXE else "musket"
+	if stance.has("move") and seat == null:
+		move = stance["move"]
+		tool = stance["tool"]
+		rate = stance["rate"] if stance["rate"] > 0.0 else -stance["rate"] * way.length() * B.TICKS_PER_DAY / B.SECONDS_PER_DAY * STRIDES * speed
+	for armor: String in ["morion", "corselet"]:
+		if stance.get("armed", false) or figure.worn.has(armor):
+			give(figure, armor).visible = stance.get("armed", false)
 	move(figure, move, rate if speed > 0.0 else 0.0)
 
 	var color: Color = IDLE[settler.id % IDLE.size()]
@@ -344,16 +402,11 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	elif site != null:
 		color = CLOTHES[job]
 	figure.cloth.albedo_color = color.linear_to_srgb()  # Unlike those in the body, which are linear.
-	for each in figure.tools:
-		figure.tools[each].visible = each == tool
+	hold(figure, tool)
 	figure.pack.visible = settler.site < 0 and seat == null  # Stowed under the benches.
 	figure.muffler.visible = job == Defs.Job.BURY
 	figure.mask.visible = sim.tick_count < settler.bandit_until
-	if figure.good != settler.carrying:
-		figure.good = settler.carrying
-		figure.load.visible = is_loaded
-		if is_loaded:
-			figure.load.mesh = _loads[settler.carrying]
+	burden(figure, settler.carrying)
 
 
 ## Finds who is at work on a building, so that those who share a cell can stand in line.
@@ -375,7 +428,7 @@ func _toward_site(sim: Colony, settler: Settler) -> Vector2:
 
 func move(figure: Figure, move: String, rate: float) -> void:
 	figure.player.speed_scale = rate
-	if figure.player.current_animation != move:
+	if figure.player.assigned_animation != move:
 		figure.player.play(move, BLEND)
 
 
@@ -456,7 +509,7 @@ func new_figure(id: int, body: ArrayMesh) -> Figure:
 	var dice := absi(hash(id * 31 + 5))
 	figure.root.scale = Vector3.ONE * TALL * (0.94 + dice % 100 * 0.0012)
 	figure.root.rotation.y = dice % 628 * 0.01
-	var skeleton := Skeleton3D.new()
+	var skeleton := figure.skeleton
 	skeleton.name = "Skeleton"
 	for bone: String in BONES:
 		var index := skeleton.add_bone(bone)
@@ -471,7 +524,7 @@ func new_figure(id: int, body: ArrayMesh) -> Figure:
 	figure.body.mesh = body
 	figure.body.skin = skeleton.create_skin_from_rest_transforms()
 	figure.cloth.roughness = 1.0
-	if body in [_body, _woman_body]:
+	if body in [settler_body, _woman_body]:
 		figure.body.set_surface_override_material(0, figure.cloth)
 	skeleton.add_child(figure.body)
 	figure.body.skeleton = NodePath("..")
@@ -554,10 +607,10 @@ func _make_body(body: ArrayMesh, is_woman: bool) -> void:
 		rest.tube([[0.946, 0.077, 0.083], [0.966, 0.074, 0.079]], 11, Color(0.17, 0.115, 0.06))
 
 	cloth.finish(body, StandardMaterial3D.new())
-	rest.finish(body, _painted())
+	rest.finish(body, painted())
 
 
-func _painted() -> StandardMaterial3D:
+func painted() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 1.0
@@ -600,7 +653,7 @@ func _make_visitor_body(body: ArrayMesh, is_armed: bool) -> void:
 	maker.tube([[0.86, 0.058, 0.044, 0.006, -0.026], [0.93, 0.067, 0.064, 0.004, -0.010], [0.975, 0.046, 0.050, 0, -0.006], [0.99, 0.012, 0.030, 0, -0.006]], 9, HAIR)
 	maker.tube([[0.74, 0.012, 0.012, 0.070, -0.030], [0.80, 0.026, 0.024, 0.066, -0.026], [0.90, 0.022, 0.024, 0.052, -0.020]], 6, HAIR)
 	maker.box(Vector3(-0.01, 1.045, -0.045), Vector3(0.008, 0.15, 0.030), Color(0.72, 0.70, 0.66), Basis(Vector3.RIGHT, -0.35))
-	maker.finish(body, _painted())
+	maker.finish(body, painted())
 
 
 func _make_tools() -> void:
@@ -652,29 +705,29 @@ func _make_tools() -> void:
 		var normal := maker.normals[i]
 		maker.normals[i] = maker.normals[i + 1]
 		maker.normals[i + 1] = normal
-	maker.finish(log, _painted())
+	maker.finish(log, painted())
 	_loads[B.Good.TIMBER] = log
 	var pail := ArrayMesh.new()
 	for side: float in [-1.0, 1.0]:
 		maker.tube([[-0.13, 0.05, 0.05], [0.0, 0.065, 0.065]], 8, BuildingModels.CUT_WOOD * 0.6, Basis(), Vector3(side * 0.20, -0.10, 0.12))
-	maker.finish(pail, _painted())
+	maker.finish(pail, painted())
 	_loads[B.Good.WATER] = pail
 	var basket := ArrayMesh.new()
 	maker.tube([[-0.16, 0.085, 0.085], [0.02, 0.12, 0.12]], 9, BuildingModels.BASKET, Basis(), Vector3(0, 0, 0.21))
 	maker.tube([[0.01, 0.105, 0.105], [0.05, 0.04, 0.04]], 8, BuildingModels.CORN, Basis(), Vector3(0, 0, 0.21))
-	maker.finish(basket, _painted())
+	maker.finish(basket, painted())
 	_loads[B.Good.CORN] = basket
 	_loads[B.Good.SEED] = basket
 	var barrel := ArrayMesh.new()
 	BuildingModels.barrel(maker, Vector3(0, -0.17, 0.22))
-	maker.finish(barrel, _painted())
+	maker.finish(barrel, painted())
 	_loads[B.Good.FOOD] = barrel
 	for bad: B.Good in B.ROTTEN.values():
 		_loads[bad] = barrel
 	_loads[B.Good.CATCH] = barrel
 	var shroud := ArrayMesh.new()
 	BuildingModels.shroud_shape(maker, true)
-	maker.finish(shroud, _painted())
+	maker.finish(shroud, painted())
 	_loads[B.Good.BODY] = shroud
 	# A canvas pack, with a rolled blanket on top and straps over the shoulders.
 	const CANVAS := Color(0.36, 0.285, 0.165)
@@ -686,34 +739,34 @@ func _make_tools() -> void:
 	for side: float in [-1.0, 1.0]:
 		maker.box(Vector3(0.082 * side, 0.170, 0.082), Vector3(0.026, 0.225, 0.014), LEATHER * 2.4)
 		maker.box(Vector3(0.082 * side, 0.283, -0.010), Vector3(0.026, 0.014, 0.190), LEATHER * 2.4)
-	maker.finish(_pack, _painted())
+	maker.finish(_pack, painted())
 	# A linen cloth tied over the nose and mouth.
 	maker.tube([[0.022, 0.061, 0.07, 0, 0.008], [0.05, 0.067, 0.08, 0, 0.01], [0.078, 0.064, 0.074, 0, 0.006]], 11, Color(0.58, 0.55, 0.48))
-	maker.finish(_muffler, _painted())
+	maker.finish(_muffler, painted())
 	# A bandit's black mask, over the eyes.
 	maker.tube([[0.085, 0.062, 0.071, 0, 0.006], [0.11, 0.063, 0.072, 0, 0.006]], 11, Color(0.01, 0.01, 0.01))
-	maker.finish(_mask, _painted())
+	maker.finish(_mask, painted())
 	var bundle := ArrayMesh.new()
 	for i in 3:  # Axes, tied together.
 		maker.box(Vector3((i - 1) * 0.05, -0.10, 0.20), Vector3(0.022, 0.024, 0.46), BuildingModels.CUT_WOOD * 0.7)
 		maker.box(Vector3((i - 1) * 0.05, -0.14, 0.40), Vector3(0.018, 0.11, 0.07), IRON)
-	maker.finish(bundle, _painted())
+	maker.finish(bundle, painted())
 	_loads[B.Good.AXE] = bundle
 	var box := ArrayMesh.new()
 	maker.box(Vector3(0, -0.10, 0.20), Vector3(0.22, 0.12, 0.16), BuildingModels.BOARDS)
-	maker.finish(box, _painted())
+	maker.finish(box, painted())
 	_loads[B.Good.HOOKS] = box
 	var muskets := ArrayMesh.new()
 	for i in 2:  # Two, on the shoulder.
 		maker.box(Vector3((i - 0.5) * 0.06, -0.08, 0.26), Vector3(0.024, 0.03, 0.9), BuildingModels.CUT_WOOD * 0.55)
 		maker.box(Vector3((i - 0.5) * 0.06, -0.065, 0.32), Vector3(0.012, 0.012, 0.92), IRON * 0.6)
-	maker.finish(muskets, _painted())
+	maker.finish(muskets, painted())
 	_loads[B.Good.MUSKET] = muskets
 
 
 func _keep_tool(tool: String, maker: Maker) -> void:
 	_tools[tool] = ArrayMesh.new()
-	maker.finish(_tools[tool], _painted())
+	maker.finish(_tools[tool], painted())
 
 
 # --- Movements ---------------------------------------------------------------
@@ -730,50 +783,50 @@ func _make_moves() -> void:
 		"ForeL": [-0.45, -0.25, -0.15, -0.25, -0.45], "ForeR": [-0.15, -0.25, -0.45, -0.25, -0.15],
 		"Spine": [0.06, 0.04, 0.06, 0.04, 0.06],
 	})
-	_add_move("walk", 1.0, walk, [0.0, 0.022, 0.0, 0.022, 0.0])
+	add_move("walk", 1.0, walk, [0.0, 0.022, 0.0, 0.022, 0.0])
 	var carry := legs.duplicate()
 	carry.merge({
 		"ArmL": [-1.15, -1.10, -1.15, -1.10, -1.15], "ArmR": [-0.95, -0.90, -0.95, -0.90, -0.95],
 		"ForeL": [-1.25, -1.25, -1.25, -1.25, -1.25], "ForeR": [-1.0, -1.0, -1.0, -1.0, -1.0],
 		"Spine": [0.12, 0.10, 0.12, 0.10, 0.12],
 	})
-	_add_move("carry", 1.0, carry, [0.0, 0.016, 0.0, 0.016, 0.0])
-	_add_move("stand", 4.0, {
+	add_move("carry", 1.0, carry, [0.0, 0.016, 0.0, 0.016, 0.0])
+	add_move("stand", 4.0, {
 		"Spine": [0.0, 0.025, 0.0], "Head": [0.0, -0.05, 0.0], "ArmL": [0.04, 0.09, 0.04], "ArmR": [0.05, 0.01, 0.05],
 		"ForeL": [-0.18, -0.24, -0.18], "ForeR": [-0.24, -0.18, -0.24], "LegL": [0.05, 0.05, 0.05], "LegR": [-0.05, -0.05, -0.05],
 		"ShinL": [0.0, 0.0, 0.0], "ShinR": [0.05, 0.05, 0.05],
 	}, [0.0, -0.004, 0.0])
 	# Up slowly over the shoulder, and down fast.
-	_add_move("chop", 1.5, {
+	add_move("chop", 1.5, {
 		"ArmL": [-0.9, -2.2, -2.7, -0.75, -0.9], "ArmR": [-0.9, -2.2, -2.7, -0.75, -0.9],
 		"ForeL": [-0.35, -0.9, -1.1, -0.15, -0.35], "ForeR": [-0.35, -0.9, -1.1, -0.15, -0.35],
 		"Spine": [0.35, -0.05, -0.15, 0.50, 0.35], "Head": [-0.1, 0.05, 0.1, -0.2, -0.1],
 		"LegL": [-0.30, -0.18, -0.15, -0.35, -0.30], "LegR": [0.32, 0.25, 0.22, 0.36, 0.32],
 		"ShinL": [0.32, 0.16, 0.12, 0.42, 0.32], "ShinR": [0.10, 0.05, 0.05, 0.12, 0.10],
 	}, [-0.02, 0.0, 0.0, -0.035, -0.02], [0.0, 0.55, 0.95, 1.10, 1.5])
-	_add_move("hammer", 0.8, {
+	add_move("hammer", 0.8, {
 		"ArmR": [-1.0, -1.9, -0.95, -1.0], "ForeR": [-0.5, -1.35, -0.3, -0.5], "ArmL": [-1.0, -1.0, -1.05, -1.0],
 		"ForeL": [-0.7, -0.7, -0.65, -0.7], "Spine": [0.16, 0.08, 0.22, 0.16], "Head": [0.1, 0.1, 0.1, 0.1],
 		"LegL": [-0.15, -0.15, -0.15, -0.15], "LegR": [0.18, 0.18, 0.18, 0.18], "ShinL": [0.15, 0.15, 0.15, 0.15], "ShinR": [0.05, 0.05, 0.05, 0.05],
 	}, [0.0, 0.0, -0.01, 0.0], [0.0, 0.45, 0.58, 0.8])
-	_add_move("hoe", 1.3, {
+	add_move("hoe", 1.3, {
 		"ArmL": [-0.75, -1.55, -0.60, -0.75], "ArmR": [-0.75, -1.55, -0.60, -0.75], "ForeL": [-0.55, -0.80, -0.35, -0.55],
 		"ForeR": [-0.55, -0.80, -0.35, -0.55], "Spine": [0.42, 0.22, 0.52, 0.42], "Head": [-0.1, 0.0, -0.15, -0.1],
 		"LegL": [-0.25, -0.20, -0.28, -0.25], "LegR": [0.28, 0.24, 0.30, 0.28], "ShinL": [0.25, 0.18, 0.30, 0.25], "ShinR": [0.08, 0.05, 0.08, 0.08],
 	}, [-0.01, 0.0, -0.02, -0.01], [0.0, 0.55, 0.85, 1.3])
-	_add_move("sweep", 1.5, {
+	add_move("sweep", 1.5, {
 		"ArmL": [-0.55, -0.80, -0.55], "ArmR": [-0.60, -0.90, -0.60], "ForeL": [-0.75, -0.50, -0.75],
 		"ForeR": [-0.35, -0.20, -0.35], "Spine": [0.18, 0.28, 0.18], "Head": [0.10, 0.05, 0.10],
 	}, [0.0, -0.005, 0.0])
-	_add_move("stir", 1.8, {
+	add_move("stir", 1.8, {
 		"ArmR": [-0.95, -1.15, -0.95, -0.80, -0.95], "ForeR": [-0.55, -0.35, -0.55, -0.70, -0.55], "ArmL": [-0.35, -0.35, -0.35, -0.35, -0.35],
 		"ForeL": [-0.9, -0.9, -0.9, -0.9, -0.9], "Spine": [0.24, 0.28, 0.24, 0.20, 0.24], "Head": [0.15, 0.15, 0.15, 0.15, 0.15],
 	}, [0.0, 0.0, 0.0, 0.0, 0.0])
-	_add_move("fish", 3.6, {
+	add_move("fish", 3.6, {
 		"ArmR": [-0.95, -1.05, -0.92, -0.95], "ForeR": [-0.75, -0.85, -0.72, -0.75], "ArmL": [-0.85, -0.95, -0.82, -0.85],
 		"ForeL": [-0.95, -1.0, -0.92, -0.95], "Spine": [0.05, 0.02, 0.06, 0.05],
 	}, [0.0, 0.0, 0.0, 0.0])
-	_add_move("eat", 2.2, {
+	add_move("eat", 2.2, {
 		"ArmR": [-0.55, -0.95, -0.95, -0.55], "ForeR": [-1.1, -1.95, -1.95, -1.1], "ArmL": [-0.55, -0.55, -0.55, -0.55],
 		"ForeL": [-1.25, -1.25, -1.25, -1.25], "Head": [0.15, 0.02, 0.02, 0.15], "Spine": [0.06, 0.06, 0.06, 0.06],
 	}, [0.0, 0.0, 0.0, 0.0])
@@ -786,34 +839,34 @@ func _make_moves() -> void:
 		"Spine": [0.22, 0.26, 0.22], "Head": [0.05, 0.12, 0.05], "ArmL": [-0.75, -0.75, -0.75], "ArmR": [-0.65, -0.65, -0.65],
 		"ForeL": [-0.55, -0.55, -0.55], "ForeR": [-0.70, -0.70, -0.70],
 	})
-	_add_move("sit", 5.0, sit, [-0.40, -0.40, -0.40])
+	add_move("sit", 5.0, sit, [-0.40, -0.40, -0.40])
 	var slump := sitting.duplicate()  # The head in the hands.
 	slump.merge({
 		"Spine": [0.62, 0.66, 0.62], "Head": [0.40, 0.45, 0.40], "ArmL": [-1.05, -1.05, -1.05], "ArmR": [-1.0, -1.0, -1.0],
 		"ForeL": [-1.75, -1.75, -1.75], "ForeR": [-1.8, -1.8, -1.8],
 	})
-	_add_move("slump", 6.0, slump, [-0.40, -0.40, -0.40])
+	add_move("slump", 6.0, slump, [-0.40, -0.40, -0.40])
 	# On the bench, the feet held in the stocks before them, the head hung.
-	_add_move("stocks", 6.0, {
+	add_move("stocks", 6.0, {
 		"LegL": [-1.45, -1.45, -1.45], "LegR": [-1.45, -1.45, -1.45], "ShinL": [0.05, 0.05, 0.05], "ShinR": [0.05, 0.05, 0.05],
 		"Spine": [-0.06, -0.02, -0.06], "Head": [0.35, 0.45, 0.35], "ArmL": [-0.15, -0.15, -0.15], "ArmR": [-0.15, -0.15, -0.15],
 		"ForeL": [-0.5, -0.5, -0.5], "ForeR": [-0.5, -0.5, -0.5],
 	}, [-0.31, -0.31, -0.31])
 	# Arms round the post, flinching now and then.
-	_add_move("post", 2.4, {
+	add_move("post", 2.4, {
 		"ArmL": [-2.35, -2.35, -2.45, -2.35], "ArmR": [-2.35, -2.35, -2.45, -2.35], "ForeL": [-0.35, -0.35, -0.2, -0.35],
 		"ForeR": [-0.35, -0.35, -0.2, -0.35], "Spine": [0.12, 0.12, -0.12, 0.12], "Head": [0.25, 0.25, -0.1, 0.25],
 		"LegL": [0.05, 0.05, -0.1, 0.05], "LegR": [-0.05, -0.05, 0.1, -0.05], "ShinL": [0.05, 0.05, 0.1, 0.05], "ShinR": [0.05, 0.05, 0.0, 0.05],
 	}, [0.0, 0.0, 0.02, 0.0], [0.0, 1.9, 2.05, 2.4])
-	_add_move("lie", 4.0, {"Hips": [-1.5, -1.5], "ArmL": [0.0, 0.0], "ArmR": [-0.6, -0.6], "ForeR": [-1.4, -1.4]}, [-0.42, -0.42])
+	add_move("lie", 4.0, {"Hips": [-1.5, -1.5], "ArmL": [0.0, 0.0], "ArmR": [-0.6, -0.6], "ForeR": [-1.4, -1.4]}, [-0.42, -0.42])
 
 
 ## `bends` is how far each bone is bent forward or back at each moment, and `lift`
 ## how much higher the hips are. The moments are evenly spaced unless given.
-func _add_move(title: String, length: float, bends: Dictionary, lift: Array, moments: Array = []) -> void:
+func add_move(title: String, length: float, bends: Dictionary, lift: Array, moments: Array = [], goes_round := true) -> void:
 	var move := Animation.new()
 	move.length = length
-	move.loop_mode = Animation.LOOP_LINEAR
+	move.loop_mode = Animation.LOOP_LINEAR if goes_round else Animation.LOOP_NONE
 	for bone: String in bends:
 		var track := move.add_track(Animation.TYPE_ROTATION_3D)
 		move.track_set_path(track, NodePath("Skeleton:" + bone))

@@ -15,6 +15,7 @@ const Ship := preload("res://scripts/sim/ship.gd")
 const Planters := preload("res://scripts/sim/planters.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 
@@ -96,6 +97,7 @@ static func _unload(sim: Colony) -> void:
 	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])
 	sim.buildings[0].add(B.Good.MUSKET, cargo["muskets"])
 	sim.copper += int(cargo["copper"])
+	sim.war.arms += W.ARMS_SENT
 	var wives := 0
 	if sim.ship.landings.size() + 1 >= B.FAMILIES_FROM:
 		wives = ceili(cargo["people"] / float(B.WIVES_SENT))

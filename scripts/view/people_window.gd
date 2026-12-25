@@ -208,7 +208,7 @@ func _make_rows() -> void:
 	elif _filter == Filter.DEAD:
 		for who in _sim.dead:
 			_list.add_child(Widgets.label("%s died %s on %s" % [
-				who["name"], "exploring" if who["of"] == "exploring" else "of %s" % who["of"], Calendar.text(who["day"])
+				who["name"], who["of"] if who["of"] in ["exploring", "fighting"] else "of %s" % who["of"], Calendar.text(who["day"])
 			]))
 	elif _is_grouped():
 		for group in Widgets.all_complaints(_sim):

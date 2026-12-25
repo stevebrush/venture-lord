@@ -20,6 +20,7 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const War := preload("res://scripts/sim/war.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
@@ -302,7 +303,7 @@ static func update_neighbors(sim: Colony) -> void:
 
 ## Not while they are needed at home, or a party is on its way to trade with them there.
 static func _would_come(sim: Colony) -> bool:
-	return not sim.neighbors.stays_home(sim.day()) and not sim.parties.any(func(each: Expedition) -> bool:
+	return not sim.neighbors.stays_home(sim.day()) and not War.keeps_away(sim) and not sim.parties.any(func(each: Expedition) -> bool:
 		return each.goal == Expedition.Goal.TOWN
 	)
 

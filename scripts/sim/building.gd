@@ -45,9 +45,15 @@ var boarded := false  ## They have been, and it burns less. See clapboard.gd.
 var is_cold := false  ## A home that had no wood to burn today.
 var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
 
+## Only for a palisade: what it goes round, its gates and posts, and what so long a one costs.
+var ring := Rect2i()
+var gates: Array[Vector2i] = []
+var posts: Array[Vector2i] = []
+var own := {}
+
 
 func def() -> Dictionary:
-	return Defs.DEFS[kind]
+	return Defs.DEFS[kind] if own.is_empty() else own
 
 
 ## "Bunkhouse", "Bunkhouse 2" and so on.
@@ -252,7 +258,7 @@ func to_dict() -> Dictionary:
 	kinds.sort()
 	for good: int in kinds:
 		goods.append([good, stock[good]])
-	return {
+	var data := {
 		"id": id,
 		"kind": kind,
 		"cell": [cell.x, cell.y],
@@ -291,6 +297,11 @@ func to_dict() -> Dictionary:
 		"spent": spent,
 		"crop": crop.to_dict(),
 	}
+	if ring.has_area():
+		data["ring"] = [ring.position.x, ring.position.y, ring.size.x, ring.size.y]
+		data["gates"] = gates.map(func(each: Vector2i) -> Array: return [each.x, each.y])
+		data["posts"] = posts.map(func(each: Vector2i) -> Array: return [each.x, each.y])
+	return data
 
 
 func from_dict(data: Dictionary) -> void:
@@ -333,3 +344,10 @@ func from_dict(data: Dictionary) -> void:
 	stock.clear()
 	for entry: Array in data["stock"]:
 		stock[int(entry[0])] = int(entry[1])
+	if data.has("ring"):
+		ring = Rect2i(int(data["ring"][0]), int(data["ring"][1]), int(data["ring"][2]), int(data["ring"][3]))
+		for each: Array in data["gates"]:
+			gates.append(Vector2i(int(each[0]), int(each[1])))
+		for each: Array in data["posts"]:
+			posts.append(Vector2i(int(each[0]), int(each[1])))
+		preload("res://scripts/sim/palisade.gd").measure(self)

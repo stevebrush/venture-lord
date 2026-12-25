@@ -48,6 +48,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
@@ -331,6 +332,8 @@ func _place_rows() -> Array[Dictionary]:
 			{"heading": "Planting", "text": _planting_text()},
 			{"heading": "Harvest", "text": "About %s, in a good year" % Widgets.barrels(B.FIELD_HARVEST * _building.crop.soil / 100)},
 		]
+	if _building.kind == Defs.PALISADE:
+		return WarWords.wall_rows(_sim, _building)
 	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
 		return [{"heading": "Water", "text": _source_text()}]
 	return []
@@ -379,6 +382,10 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append_array(_field_rows())
 	if _building.job() == Defs.Job.BURY:
 		rows.append({"heading": "Graves", "text": "%d buried, %s" % [_building.graves, Widgets.graves_left(_building)]})
+	if _building.kind == Defs.PALISADE:
+		rows.append_array(WarWords.wall_rows(_sim, _building))
+	if _building.job() == Defs.Job.GUARD:
+		rows.append_array(WarWords.guard_rows(_sim))
 	if _building.job() == Defs.Job.COOPER:
 		rows.append_array(_cooper_rows())
 	if _building.job() == Defs.Job.SPLIT:

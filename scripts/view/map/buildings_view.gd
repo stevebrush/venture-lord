@@ -35,9 +35,11 @@ class Drawn:
 	var logs := 0
 
 
+const ALL := 1 << 40
 const POINTED_OUT := Color(1.0, 0.96, 0.82, 0.9)
 
 var drawn: Dictionary[int, Drawn] = {}
+var lying_until := ALL  ## The id of the first body not to show yet, as a fight is still going on round it.
 var hidden := HiddenLook.over(HiddenLook.BUILDING, POINTED_OUT)
 
 var _land: LandView
@@ -64,6 +66,8 @@ func setup(land: LandView, models: BuildingModels, noise: Texture2D) -> void:
 func show_state(sim: Colony) -> void:
 	var there: Dictionary[int, bool] = {}
 	for building in sim.buildings:
+		if building.kind == Defs.PALISADE:  # See palisade_view.gd.
+			continue
 		there[building.id] = true
 		if not drawn.has(building.id):
 			drawn[building.id] = _raise(building)
@@ -78,6 +82,8 @@ func show_state(sim: Colony) -> void:
 func show_dead(sim: Colony) -> void:
 	var lying: Dictionary[int, Vector2i] = {}
 	for body in sim.bodies:
+		if body.id >= lying_until:
+			continue
 		var carrier := sim.settler_by_id(body.carrier)
 		if carrier == null or carrier.carrying != B.Good.BODY:
 			lying[body.id] = body.cell

@@ -9,6 +9,7 @@ const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 
@@ -56,8 +57,10 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		danger += B.GLOOM_KILLS * (100 - settler.morale) / 100 - settler.spirits
 		if sim.day() < sim.root_until:
 			danger = danger * B.ROOT_SAVES / 100
+		if settler.sick_of == Settler.Cause.WOUND:
+			danger = danger * W.WOUND_KILLS / 100
 		if sim.rng.randi_range(1, 100) <= danger:
-			die(sim, settler, "sickness")
+			die(sim, settler, "wounds" if settler.sick_of == Settler.Cause.WOUND else "sickness")
 		else:
 			get_well(sim, settler)
 		return
@@ -109,6 +112,11 @@ static func _worst_taint(settler: Settler) -> Settler.Cause:
 	return settler.taints.find(settler.taints.max()) as Settler.Cause
 
 
+## Those who are sick, and not only hurt.
+static func count_ill(sim: Colony) -> int:
+	return count_sick(sim) - causes(sim).get(Settler.Cause.WOUND, 0)
+
+
 ## How many of the sick each Cause has, the commonest first.
 static func causes(sim: Colony) -> Dictionary[Settler.Cause, int]:
 	var counts: Dictionary[Settler.Cause, int] = {}
@@ -132,7 +140,7 @@ static func deaths_lately(sim: Colony) -> int:
 ## from someone, so that only counts if it is all there is.
 static func main_cause(sim: Colony) -> Settler.Cause:
 	for cause in causes(sim):
-		if cause != Settler.Cause.CAUGHT:
+		if cause not in [Settler.Cause.CAUGHT, Settler.Cause.WOUND]:
 			return cause
 	return Settler.Cause.CAUGHT
 
@@ -170,7 +178,7 @@ static func sick_at_home(sim: Colony, settler: Settler) -> int:
 ## Those with work stay at it, and get little done. Everyone else lies down. It is news
 ## when nobody else has it from the same cause.
 static func fall_sick(sim: Colony, settler: Settler, cause: Settler.Cause, lasts := B.SICK_DAYS) -> void:
-	if cause != Settler.Cause.CAUGHT and not causes(sim).has(cause):
+	if cause not in [Settler.Cause.CAUGHT, Settler.Cause.WOUND] and not causes(sim).has(cause):
 		sim.tell({"kind": "sick", "name": settler.name, "of": cause})
 	settler.sick_of = cause
 	if settler.site == 0 or settler.task in [Settler.Task.STEAL, Settler.Task.STOCKS, Settler.Task.DESERT]:

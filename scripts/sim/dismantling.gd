@@ -14,6 +14,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -189,6 +190,8 @@ static func remove_if_clear(sim: Colony, building: Building) -> bool:
 		sim.map.unblock(building.rect())
 	elif building.kind == Defs.GRAVEYARD:
 		sim.map.wall_in(building.rect(), false)
+	elif building.kind == Defs.PALISADE:
+		Palisade.open_up(sim, building)
 	sim.banks.clear()  # There may be a shorter way to the water now.
 	for settler in sim.settlers:
 		var is_for_it := settler.to_id == building.id or settler.from_id == building.id and settler.carrying == B.Good.NONE

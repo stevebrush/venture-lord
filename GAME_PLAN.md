@@ -337,7 +337,7 @@ What history says, where a note asked:
 *To think through, not to build yet*
 - A Trash Heap, which sickens, spoils and breeds rats near it. Recommended: not for now. Clearing out by hand gives the player the choice already, and a heap is put far away once and never thought of again.
 - A sign for a building that isn't doing well, such as a cook fire that can't keep up. Recommended: `effectiveness.gd` already gives every verdict and its reasons, so hang one sign over a building that has been "Struggling" for two days, only when the player can do something about the worst reason, and open its window when it is clicked.
-- Work for thirty idle men from November to the supply ship. Splitting clapboard is built: see below. A palisade is next, and belongs with the first attack. Gathering oysters is dropped for now: Steve wants nothing more that brings in food, as he had 50 to 96 barrels left when the first ship came.
+- Work for thirty idle men from November to the supply ship. Splitting clapboard is built: see below. A palisade is built, with the first attack: see "Fighting". Gathering oysters is dropped for now: Steve wants nothing more that brings in food, as he had 50 to 96 barrels left when the first ship came.
 
 **After a second playthrough (built, December 2026).** Steve had 16 alive when the first ship came on 13 February, after a hungry January.
 - *Everyone eats at a fire or from the stores.* Fishers and hunters no longer eat their own catch, so no foul-water signs hang over stages and camps, and where to put fires matters. Hunters far from a fire lose about half their time to walking, and the game says so while the camp is placed and in its window. Measured on ten Jamestown games to the first ship, with a governor who plays none too well: about the same are alive as before if the camp is near a fire (40, and 36 with the old rule), and about a third fewer if it is far off (25, and 38).
@@ -502,7 +502,7 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 - *An axe buys half of what it does elsewhere.* Otherwise one was worth 15 barrels in the town, and a barrel feeds one person for 49 days.
 - *Measured* over ten games: 34 of 100 alive at the first supply, as before. The tool's governor makes one to three trips, and buys 16 barrels where it bought 12.
 - *A hundred armed men (December 2026).* All hundred are drawn that first time. The game says so when they come out of the woods, in a column three abreast; they stand round the camp with their bows while the window is open, and walk home behind him. It is for show: nothing they do costs the colony anything yet. After that three come, as in Survival (`band_view.gd`).
-- *History:* Wowinchopunck came on 18 May with a hundred armed men, and offered land by signs. It ended in anger over a hatchet ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/paspahegh/timeline.html)), and within weeks the fort was attacked. Both are left out until there is a palisade, in chapter 6. The other towns that Smith went to, Kecoughtan, Warraskoyack and the Chickahominy, aren't in the game. The prices, and what they can spare, are the game's.
+- *History:* Wowinchopunck came on 18 May with a hundred armed men, and offered land by signs. It ended in anger over a hatchet ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/paspahegh/timeline.html)), and within weeks the fort was attacked. Both are built now: see "Fighting". The other towns that Smith went to, Kecoughtan, Warraskoyack and the Chickahominy, aren't in the game. The prices, and what they can spare, are the game's.
 
 *Built: the real people (December 2026).* At Jamestown, 87 of the 100 who land, Robert Hunt included, and 70 of the 100 of the first supply, have the names and trades of men who were there (`planters.gd`). Whoever the lists leave out as "divers others" has a made-up name.
 
@@ -534,6 +534,39 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 - *Left:* blue beads. The history says that the fire took the palisade, arms and bedding too. In the game only buildings and what is in them burn.
 
 *In the order to build:* (1) the real ship calendar (built); (2) chapter 2, the fire, the gold and the ship that stays (built); (3) chapter 3, hatchets and hogs; (4) chapter 4, with Powhatan; (5) chapter 5; (6) chapters 6 and 7 together with the ending, as attacks on the colony are the largest piece. Each can be played as it lands. Survival keeps its ships every four months, and gets the buildings but not the story.
+
+## Fighting (built on trial, December 2026)
+
+Steve wanted a violent force to deal with, so that there is a reason for a palisade and a militia, and wanted to be able to take it out if it doesn't feel right. It is at Jamestown only.
+
+**Choose, then watch.** The player decides who, where and with what, and then watches. Nobody moves soldiers about: that would be another game. Fights are rare, quick and costly.
+- *Before:* a palisade, a guardhouse (12 on watch, so that the warning comes sooner), and drill on Saturdays, a rule at the desk. All three take people from other work.
+- *The alarm:* the game stops for one order. Shut the gates (or fall back to the houses), go out to meet them, or offer copper. Captain Hale gives his opinion of each, never a number.
+- *Attacking:* 10 or 18 men, as many as the shallop holds, go to demand corn or to seize it.
+- *What keeps attacking from being the best way:* the Paspahegh stop trading, raid, and find the colony short of men while a party is out. It can't be won for good, and peace costs copper or corn.
+- *What decides a fight:* numbers, muskets, drill, health, spirits and cover. There are 20 matchlocks for fighting, apart from the hunters' muskets.
+- *They are not villains.* The first attack is because the English settled on their land. After peace, every raid has a cause that the player gave and can read.
+
+**The palisade.** A load of lumber makes two cells, and 40 men take about two weeks. It has to leave something outside. Once it is up, the shooting out of the grass stops and they come to terms.
+
+**As measured** with `tools/balance.gd` on 12 games of Jamestown, alive at the New Year: 58 on average without fighting (median 50), 54 with it (45), and 51 with a palisade built at once (43). Games differ far more than that by luck, so only the direction is to be trusted. Fighting itself kills about 3, and about 1 behind a palisade. The rest is the time and lumber it takes from homes and food. So the palisade is not the best buy in the first year for a peaceful governor. It pays for one who means to quarrel.
+
+**To turn it off:** `ON` in `scripts/sim/war_balance.gd`, or `-- --fighting=no` for one game, or Fighting in the Dev panel.
+
+**To take it out:** delete the files below, and then what names them: Godot says where, as each is a `preload()`. `git grep -nE "War|Fighting|Militia|Palisade|Battle|W\."` finds the rest.
+- `scripts/sim/`: `war.gd`, `war_state.gd`, `war_balance.gd`, `battle.gd`, `fighting.gd`, `militia.gd`, `palisade.gd`
+- `scripts/view/`: `war_window.gd`, `war_cards.gd`, `war_words.gd`
+- `scripts/view/map/`: `war_models.gd`, `battle_view.gd`, `palisade_view.gd`
+- `tests/test_war.gd`, `tests/test_war_windows.gd`, `tools/rings.gd`
+
+**History.**
+- The visit of 18 May ended in anger over a hatchet, and attacks followed from 26 May to 14 June ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/paspahegh/timeline.html)). About 200 men of five peoples came on 26 May ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/Wowinchopunk.html)), and wounded 11 and killed one or two ([Historic Jamestowne](https://historicjamestowne.org/history/jamestown-timeline/)).
+- They shot from the woods and long grass, and vanished. A man could loose several arrows while a musket was loaded ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/first-anglo-powhatan-war-1609-1614/)).
+- The palisade was of upright logs some 14 feet high, set in a trench ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/palisades/)): a triangle of 100, 100 and 140 yards ([Colonial Williamsburg](https://research.colonialwilliamsburg.org/Foundation/journal/Summer11/jamestown.cfm)), up in 19 days ([HMDB](https://www.hmdb.org/m.asp?m=100110)). In the game it is a rectangle and smaller, to be simple to draw.
+- *From memory, and still to be checked:* that it was finished on 15 June, the envoy of peace that month, how the ship's guns ended the first attack, that the arms were still packed, how long a musket took to load, and drill on Saturdays.
+- *The game's own:* every number, the marches of 10 or 18, and that peace has a price in copper.
+
+**Next, if it stays:** Powhatan, who should judge how the Paspahegh were treated, and then the blacksmith. London could order a palisade.
 
 ## Set aside, to try if playing calls for it
 

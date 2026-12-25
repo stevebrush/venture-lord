@@ -40,6 +40,7 @@ var land: Script = null
 var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
 ## Who lives farther off, past the edge of the map, and which Expedition.Goal is to go to them.
 var others: Dictionary[int, String] = {}
+var fighting := false  ## Whether there is any. Only the start screen turns it on: see war.gd.
 var chaplain := ""  ## His name, if it is known.
 ## Days that the ship which brought them lies at the landing place before it sails for
 ## home, or 0 if it has gone already. Newport's left Jamestown on 22 June 1607.

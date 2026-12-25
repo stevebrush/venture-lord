@@ -37,6 +37,9 @@ extends SceneTree
 ##
 ## It builds more lumber camps when there is too little wood for the winter, or not with --wood=no.
 ##
+## Add --war=yes for fighting, at Jamestown, or --war=wall for a governor who then builds a
+## guardhouse and a palisade. When they come, people keep to the houses, or behind it.
+##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
 ## The governor explores, builds a storehouse, camps, fires, a fishing stage, a well and
@@ -69,6 +72,9 @@ const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
+const Rings := preload("res://tools/rings.gd")
+const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -112,6 +118,7 @@ func _play(seed_value: int, days: int) -> void:
 	if _options.has("james"):  # The land of the scenario, or another like it.
 		var place := Place.jamestown()
 		place.map_seed = _options["james"].to_int() if _options["james"] != "0" else place.map_seed
+		place.fighting = _options.get("war", "no") != "no"
 		sim.setup(seed_value, place)
 	else:
 		sim.setup(seed_value)
@@ -206,6 +213,8 @@ func _does_without(kind: String) -> bool:
 
 func _govern(sim: Colony) -> void:
 	_put_to_study(sim)
+	if _options.get("war", "") == "wall":
+		_defend(sim)
 	var left := Food.days_of_food(sim)
 	var cuts := left < WORRIED and Food.can_cut_rations(sim)
 	if cuts != (sim.ration == B.Ration.SHORT):
@@ -480,7 +489,23 @@ func _put_to_study(sim: Colony) -> void:
 			sim.apply_command({"type": "study", "kind": kind})
 
 
+## Once there has been trouble, a guardhouse, and a palisade round the camp.
+func _defend(sim: Colony) -> void:
+	if not War.has_begun(sim):
+		return
+	if not Palisade.standing(sim).is_empty():
+		if Palisade.finished(sim) != null and sim.idle_count() >= 6 and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GUARDHOUSE):
+			_build(sim, Defs.GUARDHOUSE)
+	elif sim.idle_count() >= 6:
+		var ring := Rings.round_the_camp(sim, 24)
+		if ring.has_area():
+			var plan := Palisade.plan(sim, ring)
+			sim.apply_command({"type": "raise_palisade", "ring": ring, "workers": Crews.suggest_workers(sim, plan)})
+
+
 func _build(sim: Colony, kind: String) -> bool:
+	if _options.get("war", "") == "wall" and War.has_begun(sim) and kind not in [Defs.LUMBER_CAMP, Defs.GRAVEYARD] and Palisade.standing(sim).is_empty():
+		return false  # The wall comes first, as it did.
 	if _does_without(kind) or Construction.waits_for(sim, kind) != Defs.Unlock.NONE or Construction.lumber_problem(sim, kind) != "":
 		return false
 	var places := _places_to_try(sim, kind)

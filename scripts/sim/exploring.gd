@@ -21,6 +21,7 @@ const Sight := preload("res://scripts/sim/sight.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const War := preload("res://scripts/sim/war.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SHORE_TRIPS := 2  ## The near half of a shore, and then all of it.
@@ -199,6 +200,8 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 		return "That way has been explored already."
 	if goal == Expedition.Goal.TOWN and sim.neighbors.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
 		return "Some of them are on the way to you."
+	if goal == Expedition.Goal.TOWN and War.is_at_war(sim):
+		return "They are at war with you."
 	var no_boat := Boats.problem(sim) if trip["boat"] else ""
 	if no_boat != "":
 		return no_boat
@@ -369,7 +372,9 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 	if party.phase == Expedition.Phase.BACK:
 		_finish(sim, party, people)
 		return
-	if party.goal == Expedition.Goal.TOWN:
+	if party.aim != Expedition.Aim.TRADE:
+		War.reach_town(sim, party)
+	elif party.goal == Expedition.Goal.TOWN:
 		if sim.neighbors.is_met:
 			_bargain(sim, party)
 			Trading.give_relief(sim, party)
@@ -516,7 +521,8 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew, "fish": party.fish,
 		"fields": _seen_of(sim, sim.map.fields) - party.knew_fields,
 		"springs": _seen_of(sim, sim.map.springs) - party.knew_springs,
-		"traded": Expedition.is_town(party.goal) and not party.is_first, "seed": party.seed, "food": party.bought + party.given,
+		"aim": party.aim,
+		"traded": Expedition.is_town(party.goal) and not party.is_first and party.aim == Expedition.Aim.TRADE, "seed": party.seed, "food": party.bought + party.given,
 	})
 	if party.lost.is_empty() and not people.is_empty():
 		sim.last_safe_return = sim.day()

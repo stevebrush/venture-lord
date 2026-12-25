@@ -22,25 +22,30 @@ const COOPERAGE := "cooperage"
 const OUTPOST := "outpost"
 const DIGGINGS := "diggings"
 const CLAPBOARD_YARD := "clapboard_yard"
+const PALISADE := "palisade"
+const GUARDHOUSE := "guardhouse"
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
 	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, CLAPBOARD_YARD, DIGGINGS,
 ]
 
+## The same, only where there is fighting. See war.gd.
+const FOR_WAR: Array[String] = [PALISADE, GUARDHOUSE]
+
 ## What stands at the water's edge. Everything else keeps back from it.
 const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
 
 ## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
 ## field has no front, and the landing place is there already.
-const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE]
+const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again. BOARD is only
 ## for as long as it takes to put clapboard on the walls.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -51,8 +56,9 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## dying, the colony being in TROUBLE for want of it or London ordering it, and then the
 ## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
 ## SAILED is the ship that brought the colony, on her way home.
+## WAR is trouble with the neighbors.
 ## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, SAILED }
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, SAILED, WAR }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -377,6 +383,40 @@ const DEFS := {
 		"slots": 0,
 		"covered": true,
 		"homes": 0,
+	},
+	# The guard live by their arms here, and do nothing else. See militia.gd.
+	GUARDHOUSE: {
+		"name": "Guardhouse",
+		"size": Vector2i(2, 2),
+		"timber": 12,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 12,
+		"workers_fewest": 2,
+		"job": Job.GUARD,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
+		"unlock": Unlock.WAR,
+	},
+	# A wall of logs. This is for one cell of it, and the first gate: each has numbers of its
+	# own, by its length. See palisade.gd.
+	PALISADE: {
+		"name": "Palisade",
+		"size": Vector2i(1, 1),
+		"timber": 1,
+		"work": B.TICKS_PER_DAY,
+		"workers": 40,
+		"workers_fewest": 6,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.WAR,
+		"open": true,
 	},
 }
 
