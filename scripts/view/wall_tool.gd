@@ -316,14 +316,6 @@ func turn_gate(sim: Colony, cell: Vector2i) -> String:
 # --- What it would do --------------------------------------------------------
 
 
-## The ground that a wall helps to shut in.
-static func ground(sim: Colony, wall: Building) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for yard in yards_of(sim, wall):
-		cells.append_array(yard.cells)
-	return cells
-
-
 ## The yards that a wall is part of, standing or only drawn.
 static func yards_of(sim: Colony, wall: Building) -> Array[Forts.Yard]:
 	var land := Forts.lay_with(sim, wall)

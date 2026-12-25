@@ -163,6 +163,8 @@ static func opinion(sim: Colony, order: Battle.Order) -> String:
 		Battle.Order.LEAVE:
 			return "Nobody gets hurt. They'll remember that we came."
 	var said: String = OUTLOOKS[order][Fighting.outlook(sim, order)]
+	if order == Battle.Order.SHUT and Fighting.outlook(sim, order) == 0 and sim.war.battle.is_all_out() and sim.ship.at == Ship.At.HERE:
+		said = "We can't hold against so many. Pray that the ship gets her guns out in time."
 	if order == Battle.Order.STORM and sim.war.battle.burns_town:
 		said += " They have friends, sir, and those will hear of it."
 	if order == Battle.Order.SHUT:
@@ -371,13 +373,6 @@ static func strip(sim: Colony) -> String:
 # --- The palisade and the bulwarks -------------------------------------------
 
 
-static func _inside(sim: Colony, yards: Array[Forts.Yard]) -> Array[Building]:
-	var land: Forts.Lay = sim.war.ahead
-	return sim.buildings.filter(func(each: Building) -> bool:
-		return not Palisade.is_part(each) and yards.any(func(yard: Forts.Yard) -> bool: return land.holds(yard.id, each.cell))
-	)
-
-
 ## What a wall that is only planned would take, and what it would do.
 static func plan_rows(sim: Colony, tool: WallTool, crew: int) -> Array[Dictionary]:
 	var made := tool.made
@@ -398,7 +393,7 @@ static func plan_rows(sim: Colony, tool: WallTool, crew: int) -> Array[Dictionar
 		return rows
 	rows.append({"heading": "Guards", "text": _men_wanted(sim, made)})
 	rows.append({"heading": "Protected", "text": _protected(Palisade.sides(made, tool.covered))})
-	rows.append_array(_inside_rows(sim, made))
+	rows.append(_way_in(sim, made))
 	return rows
 
 
@@ -422,24 +417,21 @@ static func _protected(sides: Array[Dictionary]) -> String:
 	return "%s. Raiders can climb over\nwherever it shows red" % which
 
 
-static func _inside_rows(sim: Colony, made: Building) -> Array[Dictionary]:
-	var yards := WallTool.yards_of(sim, made)
-	if yards.is_empty():
-		if Forts.lay_with(sim, made).is_too_big:
-			return [{"heading": "Inside", "text": "More country than anyone could hold.\nThey may still come by water"}]
-		return [{"heading": "Inside", "text": "Nothing. It has an end, and raiders\nwill go round it if that isn't far"}]
-	var left := sim.buildings.filter(func(each: Building) -> bool: return not Palisade.is_part(each) and Forts.lay_with(sim, made).yard_at(each.cell) == Forts.OUTSIDE)
-	return [
-		{"heading": "Inside", "text": _in_lines(_names(_inside(sim, yards)))},
-		{"heading": "Outside", "text": _in_lines(_names(left))},
-	]
+## How anyone could walk in, however well the wall is protected.
+static func _way_in(sim: Colony, made: Building) -> Dictionary:
+	var text := "Round the end of it, if that isn't far"
+	if not WallTool.yards_of(sim, made).is_empty():
+		text = "None on foot, once the gates are shut" if not made.gates.is_empty() else "None on foot"
+	elif Forts.lay_with(sim, made).is_too_big:
+		text = "None on foot, but this is more country than\nanyone could hold. They may come by water"
+	return {"heading": "Way in", "text": text}
 
 
 ## For one that stands, or is going up.
 static func wall_rows(sim: Colony, made: Building) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = [{"heading": "Length", "text": _length(made)}]
 	if not made.done:
-		rows.append_array(_inside_rows(sim, made))
+		rows.append(_way_in(sim, made))
 		return rows
 	var men := 0
 	for cell in made.bulwarks:
@@ -449,29 +441,8 @@ static func wall_rows(sim: Colony, made: Building) -> Array[Dictionary]:
 	else:
 		rows.append({"heading": "Guards", "text": "%s at %s" % [Widgets.people(men) if men > 0 else "Nobody", "1 bulwark" if made.bulwarks.size() == 1 else "%d bulwarks" % made.bulwarks.size()]})
 	rows.append({"heading": "Protected", "text": _protected(Palisade.sides(made, Palisade.cover_now(sim, made)))})
-	rows.append_array(_inside_rows(sim, made))
+	rows.append(_way_in(sim, made))
 	return rows
-
-
-## "storehouse, 2 bunkhouses and landing place".
-static func _names(those: Array[Building]) -> String:
-	var counts: Dictionary[String, int] = {}
-	for each in those:
-		var name: String = Defs.DEFS[each.kind]["name"].to_lower()
-		counts[name] = counts.get(name, 0) + 1
-	var parts: Array[String] = []
-	for name in counts:
-		parts.append(name if counts[name] == 1 else "%d %ss" % [counts[name], name])
-	return "nothing" if parts.is_empty() else Widgets.listed(parts)
-
-
-static func _in_lines(text: String) -> String:
-	var lines: Array[String] = [""]
-	for word in text.split(" "):
-		if lines[-1].length() + word.length() > 46:
-			lines.append("")
-		lines[-1] = (lines[-1] + " " + word).strip_edges()
-	return Widgets.sentence("\n".join(lines))
 
 
 ## For a bulwark.

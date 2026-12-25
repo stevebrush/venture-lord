@@ -92,6 +92,7 @@ var men: Array[Man] = []
 var shots: Array[Dictionary] = []
 var shot_count := 0
 var near_houses: Dictionary[Vector2i, bool] = {}  ## Cells with a wall to stand behind. Not saved.
+var hides: Array[Vector2i] = []  ## Where they can get out of sight. Not saved.
 
 
 func shoot(what: Shot, start: Vector2, end: Vector2, did_hit: bool) -> void:
@@ -111,6 +112,12 @@ func man(id: int) -> Man:
 ## Whether it goes on while everything else does.
 func is_small() -> bool:
 	return kind == Kind.SNIPE
+
+
+## Whether every one of them presses on and shoots, as at the great attack, and not only as many
+## as it takes to rob the place.
+func is_all_out() -> bool:
+	return kind == Kind.ATTACK
 
 
 func to_dict() -> Dictionary:

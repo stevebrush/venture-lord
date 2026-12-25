@@ -33,8 +33,8 @@ class Yard:
 class Lay:
 	var region := PackedInt32Array()  ## For each cell, the yard it is in, OUTSIDE or NOT_GROUND.
 	var yards: Dictionary[int, Yard] = {}
-	var is_too_big := false  ## Whether something was shut in that is more country than fort,
-	var cut_off: Dictionary[int, int] = {}  ## and which cells that is, by index.
+	var is_too_big := false  ## Whether something was shut in that is more country than fort.
+	var cut_off: Dictionary[int, int] = {}  ## Which cells nobody can walk to from the town, though they are open country, by index.
 
 	func yard_at(cell: Vector2i) -> int:
 		return maxi(OUTSIDE, region[WorldMap.index_of(cell)]) if WorldMap.WHOLE.has_point(cell) else OUTSIDE
@@ -46,8 +46,7 @@ class Lay:
 			there = yards[there].parent
 		return there != OUTSIDE
 
-	## The yard farthest in from this one, which is itself if there is no other. Open country that
-	## a wall has cut off behind it is not that, so it has to be smaller.
+	## The yard farthest in from this one, which is itself if there is no other.
 	func heart(yard: int) -> int:
 		var best := yard
 		for id in yards:
@@ -143,6 +142,8 @@ static func _work_out(sim: Colony, walls: Dictionary[Vector2i, bool]) -> Lay:
 		for part in sizes:
 			if beyond < 0 or sizes[part] > sizes[beyond]:
 				beyond = part
+	var facing := _wall_facing_out(parts, blocked, sizes, beyond)
+	var camp := parts[WorldMap.index_of(Tasks.gathering_cell(sim))]
 	var ids: Dictionary[int, int] = {}
 	for i in count:
 		var part := parts[i]
@@ -156,6 +157,9 @@ static func _work_out(sim: Colony, walls: Dictionary[Vector2i, bool]) -> Lay:
 			land.cut_off[i] = 1
 		elif sizes[part] < W.YARD_LEAST:
 			land.region[i] = NOT_GROUND
+		elif part != camp and facing.get(part, 0) ** 2 < sizes[part]:
+			land.region[i] = OUTSIDE
+			land.cut_off[i] = 1
 		else:
 			if not ids.has(part):
 				ids[part] = ids.size() + 1
@@ -175,6 +179,22 @@ static func _work_out(sim: Colony, walls: Dictionary[Vector2i, bool]) -> Lay:
 				if gates.has(cell):
 					land.yards[id].gates.append(cell)
 	return land
+
+
+## How much wall each part of the land has against larger ones. A yard has a good deal for its size.
+## Open country has next to none, though a wall may cut it off, such as the rest of the island at
+## Jamestown when one goes round the camp and stops the way in at the neck.
+static func _wall_facing_out(parts: PackedInt32Array, blocked: Array[Vector2i], sizes: Dictionary[int, int], beyond: int) -> Dictionary[int, int]:
+	var found: Dictionary[int, int] = {}
+	for cell in blocked:
+		var beside: Dictionary[int, bool] = {}
+		for step in ROUND:
+			if WorldMap.WHOLE.has_point(cell + step) and sizes.has(parts[WorldMap.index_of(cell + step)]):
+				beside[parts[WorldMap.index_of(cell + step)]] = true
+		for part in beside:
+			if beside.keys().any(func(other: int) -> bool: return other == beyond or sizes[other] > sizes[part]):
+				found[part] = found.get(part, 0) + 1
+	return found
 
 
 ## Whether one yard is the other, or somewhere inside it.

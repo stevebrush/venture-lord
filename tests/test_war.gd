@@ -20,6 +20,7 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Rings := preload("res://tools/rings.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
@@ -178,6 +179,45 @@ func test_a_fight_can_be_saved() -> void:
 		again.tick()
 	check_eq(again.war.battle.down, sim.war.battle.down, "how it goes on")
 	check_eq(again.to_json(), sim.to_json(), "all of it")
+
+
+## All two hundred press on and shoot, from every side that has no water in the way, until the
+## ship's guns break them. Then they scatter.
+func test_the_great_attack() -> void:
+	var sim := _jamestown()
+	sim.apply_command({"type": "dev_raid", "size": 200})
+	var fight := sim.war.battle
+	for order: Battle.Order in [Battle.Order.SHUT, Battle.Order.MEET]:
+		check_eq(Fighting.outlook(sim, order), 0, "it is hopeless to %d" % order)
+	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
+	var most := 0
+	var crowd := 0
+	while not fight.is_over and sim.war.battle != null:
+		sim.tick()
+		if fight.tick % 60 == 0:
+			most = maxi(most, fight.foes.filter(func(foe: Battle.Foe) -> bool: return foe.does == Battle.Does.SHOOTS).size())
+	check(most >= 100, "%d of them shoot at once" % most)
+	check(fight.guns > 0 and fight.hurt >= 4, "only the ship's guns end it: %d shots, %d hurt" % [fight.guns, fight.hurt])
+	var ends: Dictionary[Vector2i, int] = {}
+	for foe in fight.foes:
+		if foe.does == Battle.Does.FLEES and not foe.path.is_empty():
+			ends[foe.path[-1]] = ends.get(foe.path[-1], 0) + 1
+			crowd = maxi(crowd, ends[foe.path[-1]])
+	check(ends.size() >= 30 and crowd <= 20, "they run to %d places, %d at most to one" % [ends.size(), crowd])
+	_fight_out(sim)
+
+
+## A wall round the camp that stops the way over the neck too. The rest of the island is still
+## outside it.
+func test_what_is_inside() -> void:
+	var sim := _at_peace()
+	for line: Array in [[Vector2i(64, 88), Vector2i(80, 92), Vector2i(68, 102)], [Vector2i(64, 91), Vector2i(76, 90), Vector2i(76, 102), Vector2i(66, 102)]]:
+		var corners: Array[Vector2i] = []
+		corners.assign(line)
+		var land := Forts.lay_with(sim, Palisade.plan(sim, corners))
+		check(land.yards.size() == 1 and land.yard_at(sim.map.start) != Forts.OUTSIDE, "the camp is inside")
+		check_eq(land.yard_at(Vector2i(100, 105)), Forts.OUTSIDE, "the rest of the island isn't")
+		check(land.cut_off.has(WorldMap.index_of(Vector2i(100, 105))), "though nobody can walk there")
 
 
 func test_a_palisade() -> void:
@@ -451,6 +491,7 @@ func test_a_rush() -> void:
 		for settler in sim.settlers:
 			if settler.site == 0:
 				settler.sick = 100
+		sim.ship.at = Ship.At.SEA  # Its guns would end it first.
 		sim.apply_command({"type": "dev_raid", "size": 200})
 		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 		for i in LONGEST:
@@ -754,7 +795,7 @@ func test_a_wall_that_shuts_in_nothing() -> void:
 	Rings.clear(sim, made)
 	_put_up(sim, made)
 	check_eq(Forts.camp(sim), Forts.OUTSIDE, "the camp isn't inside")
-	check(not Forts.lay(sim).yards.is_empty(), "though something is")
+	check(Forts.lay(sim).yards.is_empty(), "and the empty country behind it is no fort")
 	sim.apply_command({"type": "dev_raid", "size": 30})
 	check_eq(sim.war.battle.yard, Forts.OUTSIDE, "so they fall back to the camp")
 	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})

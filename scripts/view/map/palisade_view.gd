@@ -331,14 +331,17 @@ func is_planning() -> bool:
 	return _knobs.visible
 
 
-## Whether the wall is what someone sees at this place on the ground, or it hides that from
-## them. `toward` is the way to the camera, along the ground.
-static func is_at(made: Building, at: Vector2, toward: Vector2) -> bool:
-	var far := WarModels.TALL / tan(deg_to_rad(Eye.PITCH)) if not made.up.is_empty() else 0.0
-	var step := 0.0
-	while step <= far:
-		var cell := Vector2i((at + toward * step).round())
+## The part of a wall that someone sees at this place on the ground, or that hides it from them:
+## "cell", and how far that is toward them, "near". Empty if there is none. `toward` is the way to the camera, along the ground.
+static func seen_at(made: Building, at: Vector2, toward: Vector2) -> Dictionary:
+	var near := WarModels.TALL / tan(deg_to_rad(Eye.PITCH)) if not made.up.is_empty() else 0.0
+	while near > -0.01:  # What is in front hides the rest.
+		var place := at + toward * near
+		for bulwark in made.bulwarks:  # These are wider than their cell.
+			if made.up.has(bulwark) and place.distance_to(Vector2(bulwark)) <= WarModels.BULWARK_WIDE + 0.12:
+				return {"cell": bulwark, "near": near}
+		var cell := Vector2i(place.round())
 		if made.up.has(cell) or Palisade.part_at(made, cell) != Palisade.Part.NONE:
-			return true
-		step += 0.4
-	return false
+			return {"cell": cell, "near": near}
+		near = maxf(0.0, near - 0.3) if near > 0.0 else -1.0
+	return {}

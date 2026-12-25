@@ -111,6 +111,14 @@ static func cells(made: Building) -> Array[Vector2i]:
 	return made.posts + made.gates + made.bulwarks
 
 
+## The bulwark that stands here, or null. The wall itself also counts as being at its first corner.
+static func bulwark_at(sim: Colony, cell: Vector2i) -> Building:
+	for each in sim.buildings:
+		if each.kind == Defs.BULWARK and each.cell == cell:
+			return each
+	return null
+
+
 # --- Drawing one -------------------------------------------------------------
 
 
@@ -557,10 +565,10 @@ static func _take_out(sim: Colony, made: Building, cell: Vector2i) -> void:
 	made.halves += worth / 2 if worth > 1 else made.up.size() % 2
 	made.up.erase(cell)
 	if part == Part.BULWARK:
-		for each: Building in sim.buildings.duplicate():
-			if each.kind == Defs.BULWARK and each.cell == cell:
-				preload("res://scripts/sim/crews.gd").release(sim, each)
-				sim.buildings.erase(each)
+		var bulwark := bulwark_at(sim, cell)
+		if bulwark != null:
+			preload("res://scripts/sim/crews.gd").release(sim, bulwark)
+			sim.buildings.erase(bulwark)
 	sim.map.set_solid([cell] as Array[Vector2i], false)
 	_changed(sim, made)
 

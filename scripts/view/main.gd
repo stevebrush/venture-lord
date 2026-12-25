@@ -1040,10 +1040,7 @@ func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
 		elif _tool == Hud.Tool.WALL:
 			_map.cursor.clear_area()
 		if _tool == Hud.Tool.WALL:
-			var inside: Array[Vector2i] = []
-			if _walls.made != null:
-				inside = WallTool.ground(sim, _walls.made)
-			_map.outline_cells(_map.selection, inside, Outline.GOOD)
+			_map.selection.clear_area()
 		return
 	var wall := selected if selected != null and selected.kind == Defs.PALISADE else null
 	if selected != null and selected.kind == Defs.BULWARK:
@@ -1108,7 +1105,7 @@ func _show_mouse(mouse: Vector2) -> void:
 		_map.show_marked_out(_plan, _plan_is_poor, get_process_delta_time())
 		_map.outline(_map.selection, _plan.rect(), Outline.POOR if _plan_is_poor else Outline.GOOD)
 	elif selected != null and selected.kind == Defs.PALISADE:
-		_map.outline_cells(_map.selection, WallTool.ground(sim, selected), Outline.SELECTED)
+		_map.outline_cells(_map.selection, Palisade.cells(selected), Outline.SELECTED)
 	elif selected != null:
 		_map.outline(_map.selection, selected.rect(), Outline.SELECTED)
 	else:

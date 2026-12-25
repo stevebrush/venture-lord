@@ -194,6 +194,46 @@ func test_drawing_the_palisade() -> void:
 	await _frames(2)
 
 
+## One stretch of wall that goes round nothing, with a bulwark at each end. A click anywhere on one
+## of those, from any side, is for it and not for the wall.
+func test_choosing_a_bulwark() -> void:
+	var sim := await _open()
+	var ends: Array[Vector2i] = []
+	for cell in Tasks.cells_around(sim, Rect2i(sim.map.landing + Vector2i(sim.map.inland()) * 8, Vector2i.ONE), 200):
+		for way: Vector2i in [Vector2i(0, 9), Vector2i(9, 0)]:
+			var line: Array[Vector2i] = [cell, cell + way]
+			if ends.is_empty() and WorldMap.cells_in(Rect2i(cell, way + Vector2i.ONE).grow(2)).all(func(each: Vector2i) -> bool: return sim.building_at(each) == null) \
+					and Palisade.wrong(sim, Palisade.plan(sim, line, [] as Array[Vector2i], line)).is_empty():
+				ends = line
+	check(not ends.is_empty(), "there is room for it")
+	check_eq(sim.apply_command({
+		"type": "raise_palisade", "corners": ends, "gates": [] as Array[Vector2i], "bulwarks": ends, "workers": sim.workers_at(0).slice(0, 10),
+	}), "", "it is begun")
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	var wall := Palisade.standing(sim)[0]
+	check_eq(Militia.bulwarks(sim).size(), 2, "there are two bulwarks")
+	var map := _main._map
+	var middle := (ends[0] + ends[1]) / 2
+	for side in 4:
+		map.eye.look(map.land.place(Vector2(middle)), 1, side)
+		await _frames(2)
+		for bulwark in Militia.bulwarks(sim):
+			var foot := map.land.place(Vector2(bulwark.cell))
+			for up: float in [0.0, 0.55, 1.0]:
+				_main.open_building(0)
+				await _click(map.eye.unproject_position(foot + Vector3.UP * up))
+				check_eq(_main._selected, bulwark.id, "side %d, %s up the bulwark at %s" % [side, up, bulwark.cell])
+		_main.open_building(0)
+		await _click(map.screen_at(Vector2(middle)))
+		check_eq(_main._selected, wall.id, "the wall between them is the wall")
+	_main.open_building(0)
+	await _click(map.screen_at(Vector2(ends[0])))
+	await _click(_button("Choose workers"))
+	check(_main._hud.window.is_choosing_workers(), "men can be sent to it")
+	_main.queue_free()
+	await _frames(2)
+
+
 ## All that the tool knows, without the map.
 func test_going_right_round() -> void:
 	var sim := await _open()

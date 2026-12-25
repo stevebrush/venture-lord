@@ -278,11 +278,20 @@ func building_at(sim: Colony, screen: Vector2) -> Building:
 	var along := eye.project_ray_normal(screen)
 	var hit := buildings.hit_by(sim, from, along)
 	var ground: Variant = land.under(from, along)
-	if not hit.is_empty() and (ground == null or hit["far"] < from.distance_to(ground)):
-		return hit["building"]
+	if ground == null:
+		return hit.get("building")
+	if hit.is_empty() or hit["far"] >= from.distance_to(ground):
+		hit = {}
 	for wall in Palisade.standing(sim):
-		if ground != null and PalisadeView.is_at(wall, Vector2(ground.x, ground.z), eye.toward()):
-			return wall
+		var seen := PalisadeView.seen_at(wall, Vector2(ground.x, ground.z), eye.toward())
+		if seen.is_empty():
+			continue
+		var far: float = from.distance_to(ground) - seen["near"] / cos(deg_to_rad(Eye.PITCH))
+		if hit.is_empty() or far < hit["far"]:
+			var bulwark := Palisade.bulwark_at(sim, seen["cell"])
+			hit = {"building": bulwark if bulwark != null else wall, "far": far}
+	if not hit.is_empty():
+		return hit["building"]
 	return sim.building_at(cell_at(screen))
 
 
