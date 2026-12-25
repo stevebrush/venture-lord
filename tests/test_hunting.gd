@@ -74,7 +74,7 @@ func test_hunting_needs_muskets() -> void:
 	_lend(sim, 20)
 	var cell := sim.map.landing - Vector2i(22, 0)
 	var plan := Construction.plan_building(sim, Defs.HUNTING_CAMP, cell)
-	check(Construction.start_problem(sim, plan, Crews.suggest_workers(sim, plan), []).contains("hunting rifle"), "a camp started with no hunting rifles")
+	check(Construction.start_problem(sim, plan, Crews.suggest_workers(sim, plan), []).contains("fowling piece"), "a camp started with no fowling pieces")
 
 
 ## Fishers and hunters eat with everyone else, and come home once there is nothing left to

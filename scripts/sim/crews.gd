@@ -22,7 +22,7 @@ const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
 const MENS_WORK: Array[Defs.Work] = [Defs.Work.FELLING, Defs.Work.HUNTING]  ## Nothing says that women did these.
 
-const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSKET: "hunting rifles"}
+const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSKET: "fowling pieces"}
 
 
 ## How many of the people at a building are doing what.

@@ -339,7 +339,7 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "caught":
 			lines.append("The watch caught %s stealing from the %s, and had the thief whipped." % [item["name"], item["store"].to_lower()])
 		elif item["kind"] == "deserted":
-			var took: String = {B.Good.AXE: ", taking an axe", B.Good.MUSKET: ", taking a hunting rifle", B.Good.HOOKS: ", taking fish hooks"}.get(item["took"], "")
+			var took: String = {B.Good.AXE: ", taking an axe", B.Good.MUSKET: ", taking a fowling piece", B.Good.HOOKS: ", taking fish hooks"}.get(item["took"], "")
 			lines.append("%s has run off to the %s%s. They will hear how things are with us." % [item["name"], item["to"], took])
 			bad = true
 		elif item["kind"] == "fished_out":

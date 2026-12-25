@@ -359,5 +359,5 @@ func _risk(trip: Dictionary) -> String:
 		return "None"
 	var said := "%s: a %d%% chance of losing up to %d people" % ["Low" if risk <= LOW else ("Fair" if risk <= FAIR else "High"), risk, B.MOST_LOST]
 	if trip["muskets"] == 0:
-		said += ". Less with %d hunting rifles to spare" % B.MUSKETS_TAKEN
+		said += ". Less with %d fowling pieces to spare" % B.MUSKETS_TAKEN
 	return said

@@ -543,7 +543,7 @@ static func tools(tool: B.Good, count: int) -> String:
 	if tool == B.Good.AXE:
 		return "an axe" if count == 1 else "%d axes" % count
 	if tool == B.Good.MUSKET:
-		return "a hunting rifle" if count == 1 else "%d hunting rifles" % count
+		return "a fowling piece" if count == 1 else "%d fowling pieces" % count
 	return "a set of fish hooks" if count == 1 else "%d sets of fish hooks" % count
 
 

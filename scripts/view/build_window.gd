@@ -34,7 +34,7 @@ const LINES := 2  ## Of what it is for, so that the window stays the same size.
 const LINE_HEIGHT := 21.0
 const FACE := Vector2(45, 54)
 const ICON := 26.0
-const TOOL_NAMES := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.MUSKET: "Hunting rifles"}
+const TOOL_NAMES := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.MUSKET: "Fowling pieces"}
 const LOCKED := Color(0.35, 0.30, 0.25, 0.45)
 
 ## What the engineer works out.

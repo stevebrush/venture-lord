@@ -545,7 +545,7 @@ Steve wanted a violent force to deal with, so that there is a reason for a palis
 - *Attacking:* 10 or 18 men, as many as the shallop holds, go to demand corn or to seize it.
 - *What keeps attacking from being the best way:* the Paspahegh stop trading, raid, and find the colony short of men while a party is out. It can't be won for good, and peace costs copper or corn.
 - *What decides a fight:* numbers, muskets, drill, health, spirits and cover.
-- *Two kinds of gun.* 20 matchlocks are for fighting and never hunt. Hunters and the watch house have hunting rifles, and bring them if they are near enough to hear the alarm. (Steve's name for them. Rifles were rare in 1607; "fowling pieces" would be truer.)
+- *Two kinds of gun.* 20 matchlocks are for fighting and never hunt. Hunters and the watch house have fowling pieces, and bring them if they are near enough to hear the alarm.
 - *They are not villains.* The first attack is because the English settled on their land. After peace, every raid has a cause that the player gave and can read.
 
 **The palisade.** Drawn with a click for each corner, with as many sides as one likes. A load of lumber makes two cells, and 40 men take about two weeks.
