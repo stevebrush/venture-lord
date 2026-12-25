@@ -15,6 +15,7 @@ const MOST_FILLED := 1600  ## Cells. A bigger area is only outlined.
 var color := AREA
 var rect := Rect2i()
 
+var _cells: Array[Vector2i] = []
 var _land: LandView
 var _wide := 0.0
 
@@ -34,14 +35,28 @@ func setup(land: LandView) -> void:
 
 ## `wide` is how thick the line should be, in cells.
 func show_area(area: Rect2i, shade: Color, wide := 0.05) -> void:
-	if area == rect and shade == color and is_equal_approx(wide, _wide):
+	if area == rect and _cells.is_empty() and shade == color and is_equal_approx(wide, _wide):
 		return
+	_cells = []
 	rect = area
 	color = shade
 	_wide = wide
 	visible = area.has_area()
 	if visible:
 		_draw()
+
+
+## The same for cells that needn't make a square, each once.
+func show_cells(cells: Array[Vector2i], shade: Color, wide := 0.05) -> void:
+	if cells == _cells and shade == color and is_equal_approx(wide, _wide):
+		return
+	_cells = cells
+	rect = Rect2i()
+	color = shade
+	_wide = wide
+	visible = not cells.is_empty()
+	if visible:
+		_draw_cells()
 
 
 func clear_area() -> void:
@@ -74,6 +89,36 @@ func _draw() -> void:
 			for point: Vector3 in [a, b, b + inward, a, b + inward, a + inward]:
 				lines.surface_add_vertex(point)
 			from += step
+	lines.surface_end()
+	mesh = lines
+
+
+func _draw_cells() -> void:
+	var there: Dictionary[Vector2i, bool] = {}
+	for cell in _cells:
+		if LandView.WorldMap.WHOLE.has_point(cell):
+			there[cell] = true
+	if there.is_empty():
+		visible = false
+		return
+	var lines := ImmediateMesh.new()
+	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for cell in there:
+		var round_it: Array[Vector2i] = [cell, cell + Vector2i(1, 0), cell + Vector2i(1, 1), cell + Vector2i(0, 1)]
+		var at := round_it.map(_above)
+		lines.surface_set_color(Color(color, FILL))
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			lines.surface_add_vertex(at[i])
+		lines.surface_set_color(Color(color, 0.95))
+		for i in 4:
+			var step := round_it[(i + 1) % 4] - round_it[i]
+			if there.has(cell + Vector2i(step.y, -step.x)):
+				continue
+			var a: Vector3 = at[i] + Vector3.UP * 0.01
+			var b: Vector3 = at[(i + 1) % 4] + Vector3.UP * 0.01
+			var inward := Vector3(-step.y, 0.0, step.x) * _wide
+			for point: Vector3 in [a, b, b + inward, a, b + inward, a + inward]:
+				lines.surface_add_vertex(point)
 	lines.surface_end()
 	mesh = lines
 

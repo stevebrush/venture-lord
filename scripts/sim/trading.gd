@@ -265,7 +265,7 @@ static func size_up(sim: Colony, near: Neighbors) -> void:
 
 
 static func update_neighbors(sim: Colony) -> void:
-	if not sim.neighbors.is_met and sim.neighbors.visit == Neighbors.Visit.AWAY:
+	if not sim.neighbors.is_met and sim.neighbors.visit == Neighbors.Visit.AWAY and sim.war.attacks == 0:
 		return
 	if not sim.neighbors.path.is_empty():
 		var far := sim.neighbors.path.size()

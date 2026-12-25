@@ -32,7 +32,7 @@ const FISH := Color(0.62, 0.72, 0.76)
 const KINDS := {
 	B.Good.AXE: ["axe", "axes"],
 	B.Good.HOOKS: ["set of fish hooks", "sets of fish hooks"],
-	B.Good.MUSKET: ["musket", "muskets"],
+	B.Good.MUSKET: ["hunting rifle", "hunting rifles"],
 	B.Good.CATCH: ["barrel of fresh fish and meat", "barrels of fresh fish and meat"],
 	B.Good.FOOD: ["barrel of provisions", "barrels of provisions"],
 	B.Good.CORN: ["barrel of corn", "barrels of corn"],

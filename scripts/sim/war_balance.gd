@@ -9,16 +9,21 @@ const ON := true
 # --- Arms and drill ---
 const ARMS := 20  ## Matchlocks in the ships' chests. Those in the stores are for hunting.
 const ARMS_SENT := 6  ## More with each ship that brings settlers.
-const HALBERDS := 10  ## Those who go out with these once the matchlocks are given out.
+const HALBERDS := 10  ## Those who fight with these once the matchlocks are given out.
 const DRILL_GAIN := 10  ## Of 100, for a Saturday.
 const DRILLS_WITHIN := 12.0  ## Cells from the guardhouse. It takes a day to walk that far.
 const GUARD_GAIN := 3  ## For a day on guard.
 const GUARD_STINT := 45  ## Ticks in one place, on their rounds.
+const WORTH_GUARDING := 20  ## Barrels.
+const GUARDS_COVER := 12.0  ## Cells from their house within which nobody creeps up on people.
 
 # --- The palisade ---
-const WALL_LEAST := 8  ## Cells along a side.
-const WALL_MOST := 45
-const CELLS_A_LOAD := 2  ## Of wall, from a load of lumber.
+const WALL_MOST := 130  ## Cells, for one crew to build.
+const YARD_LEAST := 12  ## Cells of ground that are worth calling a yard,
+const YARD_MOST := 900  ## and that anyone could keep watch over. They would come over the water in canoes otherwise.
+const GATES_MOST := 4  ## For the game to suggest, and how far apart.
+const GATES_APART := 9.0
+const CELLS_A_LOAD := 2.0  ## Of wall, from a load of lumber.
 const WALL_WORK := 640  ## Person-ticks for each cell: four days. Forty men take two weeks or so, and at Jamestown it was 19 days.
 const WALL_STINT := 70  ## Before a builder moves along.
 
@@ -49,6 +54,18 @@ const PAID_TEMPTS := 6  ## For each time they were bought off, for a while.
 const GUARDS_PUT_OFF := 8
 const WALL_PUTS_OFF := 8
 const BLOOD_FADES := 4  ## Days for a point of it.
+
+# --- Neighbors in Survival, by Place.Temper ---
+## Friendly ones put up with nearly anything but blood. The others want the colony gone, and
+## say so once, and then come. Friendship, guards and a wall make them think again.
+const FRIENDLY_REGARD := 15  ## More than usual, at first.
+const FRIENDLY_FROM := 38  ## In place of ANGRY_FROM.
+const LAND_ANGERS := 36
+const LAND_REGARD := 50  ## At this they no longer mind so much, and at 100 not at all.
+const WARNS := Vector2i(8, 11)  ## The day they tell the colony to go,
+const COMES_AFTER := Vector2i(9, 13)  ## and how many days later they come.
+const AGGRESSIVE_SIZE := 110
+const PEACE_AFTER := Vector2i(16, 24)  ## Days until they come to talk. Sooner, if there is a wall.
 
 # --- Peace ---
 const PEACE_COPPER := 12
@@ -81,6 +98,15 @@ const DRILL_SAVES := 30
 const MUSKET_HITS := 250  ## In 1,000, close to.
 const ARMING := 110  ## To get a gun and light the match, for those who aren't on guard.
 const COVER_WALL := 88  ## Percent of shots stopped.
+const MAN_COVERS := 3  ## Cells of wall that one man can keep people off.
+const WATCHES := 1.7  ## How far along it he sees to it himself,
+const RUSHES := 16.0  ## and how far he runs to where they are getting over.
+const CLIMBS_EVERY := 85  ## Ticks between looking for a stretch that nobody is watching.
+const WHERE_THEY_COME := 40  ## Percent of the men who stand on that side of it. The rest watch the whole of it.
+const FROM_FAR := 45.0  ## The farthest off they come out of the woods.
+const CLIMB := 64  ## To get over it.
+const CLIMBERS := 9  ## At a time.
+const OVERRUN := 7  ## Of them inside, when everyone falls back to the yard within, if there is one.
 const COVER_HOUSES := 45
 const COVER_TREE := 45
 const ENGAGED := 34  ## How many of them shoot at a time, and never more than half. The rest hang back.

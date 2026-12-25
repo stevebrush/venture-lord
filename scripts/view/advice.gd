@@ -52,7 +52,7 @@ const SETTLED_BY := 120  ## Days before anyone expects much to have been done.
 ## What the engineer says when he has worked out how to build each.
 const PLANS := {
 	Defs.WELL: ["We can dig a well", "I've sunk rods all about, and I know now how to line a shaft so it won't fall in. Look for low green ground. That's where I'd dig."],
-	Defs.WATCH_HOUSE: ["We can build a watch house", "It's drawn up: a guardroom, with stocks and a whipping post outside. Put it by the stores. It will want men and muskets."],
+	Defs.WATCH_HOUSE: ["We can build a watch house", "It's drawn up: a guardroom, with stocks and a whipping post outside. Put it by the stores. It will want men, and hunting rifles."],
 	Defs.SMOKEHOUSE: ["We can build a smokehouse", "I've cured a side of venison in a bark hut, and it kept. Give me lumber and I'll build it properly. It will burn wood every day."],
 	Defs.CHAPEL: ["We can build a chapel", "I can give them a chapel, with a proper roof, and not an old sail slung between trees. It's slow work, but I think they need it."],
 	Defs.KITCHEN: ["We can build a kitchen", "I've found clay that will bake, so we can have bread ovens, in a cellar out of the wet. It has to be close to a well."],
@@ -207,7 +207,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 				return _says("The river has gone foul", Widgets.SOLDIER, "Taste that. Salt when the tide is in, and slime when it's out. It's all we have to drink, and I think it's what is laying the men low. None of us knows how to find good water in this ground. England will surely send someone who does. Until then, keep them fed, and under a roof.")
 			return _says("The water is turning foul", Widgets.SOLDIER, "Taste that. Salt, and slime. I've seen bad water empty a camp faster than any enemy. %s" % _plans(sim, Defs.WELL, "Dig a well, close to where they eat.", "Ask our engineer to work out a well, before anything else."))
 		Warnings.Kind.FISH_LEAVE:
-			return _says("The nets are coming up lighter", Widgets.SAILOR, "At home the fish go deep when the water turns cold. I doubt it's any different here, and we've not food enough to sit and wait. The deer won't leave. I'd put our muskets in a hunter's camp, before we need it.")
+			return _says("The nets are coming up lighter", Widgets.SAILOR, "At home the fish go deep when the water turns cold. I doubt it's any different here, and we've not food enough to sit and wait. The deer won't leave. I'd put our hunting rifles in a hunter's camp, before we need it.")
 		Warnings.Kind.ROT:
 			return _says("Food has begun to rot", Widgets.SAILOR, "There's barrels gone bad, and rot runs from one to the next. Clear out the ones that have turned. %s" % ("And get whatever is still on the beach into the storehouse." if given["had_store"] else "And we need a storehouse. Nothing keeps in the open."))
 		Warnings.Kind.RATS:
@@ -340,7 +340,7 @@ static func _geese(sim: Colony) -> String:
 	if by_water.is_empty():
 		return "The marsh is covered with geese this morning, thousands of them. %s" % ("A hunter's camp out there would keep us in meat." if camps.is_empty() else "Our hunters are too far from it to get at them. I'd put a camp beside it.")
 	if by_water.all(func(each: Building) -> bool: return sim.workers_at(each.id).is_empty()):
-		return "The marsh is covered with geese, and there's nobody at the hunter's camp by the water. Send some men out there, with muskets."
+		return "The marsh is covered with geese, and there's nobody at the hunter's camp by the water. Send some men out there, with rifles."
 	return ""
 
 

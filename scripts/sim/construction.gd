@@ -147,7 +147,9 @@ static func _touches_water(sim: Colony, rect: Rect2i) -> bool:
 ## Why a building can't go here, or "" if it can. With `if_all_known`, it is as if the
 ## whole country had been explored, and every fishing spot found.
 static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_known := false, facing := 0) -> String:
-	if not Defs.CAN_BUILD.has(kind) and kind != Defs.GUARDHOUSE:
+	if kind == Defs.GATE:
+		return Palisade.gate_problem(sim, cell)
+	if not Defs.CAN_BUILD.has(kind) and not Defs.FOR_WAR.has(kind) or kind == Defs.PALISADE:
 		return "That can't be built."
 	var rect := Rect2i(cell, Defs.size_of(kind, facing))
 	var planned: Array[Rect2i] = []
@@ -274,6 +276,9 @@ static func place_building(
 	var problem := placement_problem(sim, kind, cell, false, facing)
 	if problem == "" and waits_for(sim, kind) != Defs.Unlock.NONE:
 		problem = "That can't be built yet."
+	if problem == "" and kind == Defs.GATE and not Palisade.wall_at(sim, cell).done:  # It only has to be left out.
+		Palisade.hang_gate(sim, Palisade.wall_at(sim, cell), cell)
+		return ""
 	if problem == "":
 		problem = start_problem(sim, plan_building(sim, kind, cell, facing), workers, trees)
 	if problem != "":
@@ -321,6 +326,11 @@ static func build(sim: Colony, settler: Settler) -> void:
 
 
 static func finish(sim: Colony, site: Building) -> void:
+	if site.kind == Defs.GATE:
+		Crews.release(sim, site)
+		sim.buildings.erase(site)
+		Palisade.hang_gate(sim, Palisade.wall_at(sim, site.cell), site.cell)
+		return
 	site.done = true
 	if not site.is_open():
 		sim.map.block(site.rect())

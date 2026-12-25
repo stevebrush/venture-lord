@@ -337,7 +337,7 @@ What history says, where a note asked:
 *To think through, not to build yet*
 - A Trash Heap, which sickens, spoils and breeds rats near it. Recommended: not for now. Clearing out by hand gives the player the choice already, and a heap is put far away once and never thought of again.
 - A sign for a building that isn't doing well, such as a cook fire that can't keep up. Recommended: `effectiveness.gd` already gives every verdict and its reasons, so hang one sign over a building that has been "Struggling" for two days, only when the player can do something about the worst reason, and open its window when it is clicked.
-- Work for thirty idle men from November to the supply ship. Splitting clapboard is built: see below. A palisade is built, with the first attack: see "Fighting". Gathering oysters is dropped for now: Steve wants nothing more that brings in food, as he had 50 to 96 barrels left when the first ship came.
+- Work for thirty idle men from November to the supply ship. Splitting clapboard is built: see below. A palisade is built, of any shape, with the first attack: see "Fighting". Gathering oysters is dropped for now: Steve wants nothing more that brings in food, as he had 50 to 96 barrels left when the first ship came.
 
 **After a second playthrough (built, December 2026).** Steve had 16 alive when the first ship came on 13 February, after a hungry January.
 - *Everyone eats at a fire or from the stores.* Fishers and hunters no longer eat their own catch, so no foul-water signs hang over stages and camps, and where to put fires matters. Hunters far from a fire lose about half their time to walking, and the game says so while the camp is placed and in its window. Measured on ten Jamestown games to the first ship, with a governor who plays none too well: about the same are alive as before if the camp is near a fire (40, and 36 with the old rule), and about a third fewer if it is far off (25, and 38).
@@ -385,7 +385,7 @@ Steve likes these, and they are for later. Each is unlocked by a person who arri
 | Infirmary | The first bad outbreak, or a surgeon | Takes the sick out of the bunkhouses, so that less goes round and more get well | Lumber, and healthy people to nurse |
 | Blacksmith | A smith on the second ship | Mends axes and hooks | Tools have to wear out first |
 | Glasshouse | The same ship or the next, when London asks for glass | A dear thing to send home, which wins favor | A great deal of firewood, for little at first |
-| Palisade, guardhouse and powder magazine | The first attack | Guard people and stores | A great deal of lumber. Pointless until the neighbors can attack |
+| Palisade, militia house (both built) and powder magazine | The first attack | Guard people and stores | A great deal of lumber. Pointless until the neighbors can attack |
 
 When the real ones came is under "What the real ships asked for and brought", below.
 
@@ -537,38 +537,49 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 
 ## Fighting (built on trial, December 2026)
 
-Steve wanted a violent force to deal with, so that there is a reason for a palisade and a militia, and wanted to be able to take it out if it doesn't feel right. It is at Jamestown only.
+Steve wanted a violent force to deal with, so that there is a reason for a palisade and a militia, and wanted to be able to take it out if it doesn't feel right. He played it and liked it: the first attack comes so soon that one has to choose between a palisade and everything else. So that stays early.
 
 **Choose, then watch.** The player decides who, where and with what, and then watches. Nobody moves soldiers about: that would be another game. Fights are rare, quick and costly.
-- *Before:* a palisade, a militia house (12 on watch, so that the warning comes sooner), and drill on Saturdays, switched on in its window. It was called a guardhouse, which was too easily taken for a watch house, and still is in the code. All three take people from other work.
+- *Before:* a palisade, guard posts (two men each), a militia house (12 on watch, so that the warning comes sooner), and drill on Saturdays, switched on in its window. It was called a guardhouse, which was too easily taken for a watch house, and still is in the code. All of them take people from other work.
 - *The alarm:* the game stops for one order. Shut the gates (or fall back to the houses), go out to meet them, or offer copper. Captain Hale gives his opinion of each, never a number.
 - *Attacking:* 10 or 18 men, as many as the shallop holds, go to demand corn or to seize it.
 - *What keeps attacking from being the best way:* the Paspahegh stop trading, raid, and find the colony short of men while a party is out. It can't be won for good, and peace costs copper or corn.
-- *What decides a fight:* numbers, muskets, drill, health, spirits and cover. There are 20 matchlocks for fighting, apart from the hunters' muskets.
+- *What decides a fight:* numbers, muskets, drill, health, spirits and cover.
+- *Two kinds of gun.* 20 matchlocks are for fighting and never hunt. Hunters and the watch house have hunting rifles, and bring them if they are near enough to hear the alarm. (Steve's name for them. Rifles were rare in 1607; "fowling pieces" would be truer.)
 - *They are not villains.* The first attack is because the English settled on their land. After peace, every raid has a cause that the player gave and can read.
 
-**The palisade.** A load of lumber makes two cells, and 40 men take about two weeks. It has to leave something outside. Once it is up, the shooting out of the grass stops and they come to terms.
+**The palisade.** Drawn with a click for each corner, with as many sides as one likes. A load of lumber makes two cells, and 40 men take about two weeks.
+- *Inside and outside* are found by asking what could be walked to from the neighbors' town with the gates shut. So walls join up with each other, with water and with bluffs, whenever they were built, and there can be several forts, or one inside another to fall back to.
+- *A keep* can share a side with the fort round it. The smaller of two yards with a gate between them is the one to fall back to, and the wall round both is held first.
+- *A gate* is a piece of its own. The game suggests where people go now, and the player can move them, or hang one in a wall that is up.
+- *A long wall is not a better one.* About one man watches three cells, and where nobody is they climb over. The window says how many it takes.
+- *An alarm* names the place, so a fort farther out can be raided by itself, and only those near it fight.
+- Once the camp is inside one, the shooting out of the grass stops and they come to terms.
 
-**As measured** with `tools/balance.gd` on 12 games of Jamestown, alive at the New Year: 58 on average without fighting (median 50), 54 with it (45), and 51 with a palisade built at once (43). Games differ far more than that by luck, so only the direction is to be trusted. Fighting itself kills about 3, and about 1 behind a palisade. The rest is the time and lumber it takes from homes and food. So the palisade is not the best buy in the first year for a peaceful governor. It pays for one who means to quarrel.
+**Survival.** The start screen asks for friendly or aggressive neighbors.
+- *Friendly:* the fighting is there, but they put up with nearly anything but blood.
+- *Aggressive:* they come in the second week and tell the colony to go, and about 110 attack around day 19. After that they come again every month or two, for the fields and stores, as long as they want the land back. Friendship, guards and a wall each make them think again (`LAND_ANGERS`).
+
+**As measured** with `tools/balance.gd`. Games differ far more by luck than by any of this, so only the direction is to be trusted.
+- *Jamestown,* 24 games each, alive at the New Year: 54 with fighting (median 47), and 48 (median 42) for a governor who puts everything off to build a wall and a militia house at once. The wall cuts the dead from fighting and wounds from 3 to 1.5, and costs more than that in sickness. (Before all this it was 58 without fighting, over 12 games.) So it is a real choice there, and best not made before the roofs and the well.
+- *Survival, aggressive,* 6 games each, alive at the New Year, with a governor who digs a sweet well at once: 74 without a wall, with two raids in the summer in four games out of six, and 83 with one, and no raids after the first attack. So there the wall pays.
+- *Survival, friendly,* 12 games: nobody was attacked, and it went as well as with no fighting at all.
+- *What a wall costs* is lumber, and longer ways to the trees. So lumber camps do best with a gate facing them, or outside.
 
 **To turn it off:** `ON` in `scripts/sim/war_balance.gd`, or `-- --fighting=no` for one game, or Fighting in the Dev panel.
 
 **To take it out:** delete the files below, and then what names them: Godot says where, as each is a `preload()`. `git grep -nE "War|Fighting|Militia|Palisade|Battle|W\."` finds the rest.
-- `scripts/sim/`: `war.gd`, `war_state.gd`, `war_balance.gd`, `battle.gd`, `fighting.gd`, `militia.gd`, `palisade.gd`
-- `scripts/view/`: `war_window.gd`, `war_cards.gd`, `war_words.gd`
+- `scripts/sim/`: `war.gd`, `war_state.gd`, `war_balance.gd`, `battle.gd`, `fighting.gd`, `militia.gd`, `palisade.gd`, `forts.gd`
+- `scripts/view/`: `war_window.gd`, `war_cards.gd`, `war_words.gd`, `wall_tool.gd`
 - `scripts/view/map/`: `war_models.gd`, `battle_view.gd`, `palisade_view.gd`
 - `tests/test_war.gd`, `tests/test_war_windows.gd`, `tools/rings.gd`
 
 **History.**
 - The visit of 18 May ended in anger over a hatchet, and attacks followed from 26 May to 14 June ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/paspahegh/timeline.html)). About 200 men of five peoples came on 26 May ([Virtual Jamestown](https://jamestown.vcdh.virginia.edu/Wowinchopunk.html)), and wounded 11 and killed one or two ([Historic Jamestowne](https://historicjamestowne.org/history/jamestown-timeline/)).
 - They shot from the woods and long grass, and vanished. A man could loose several arrows while a musket was loaded ([Encyclopedia Virginia](https://encyclopediavirginia.org/entries/first-anglo-powhatan-war-1609-1614/)).
-- The palisade was of upright logs some 14 feet high, set in a trench ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/palisades/)): a triangle of 100, 100 and 140 yards ([Colonial Williamsburg](https://research.colonialwilliamsburg.org/Foundation/journal/Summer11/jamestown.cfm)), up in 19 days ([HMDB](https://www.hmdb.org/m.asp?m=100110)). In the game it is a rectangle and smaller, to be simple to draw.
+- The palisade was of upright logs some 14 feet high, set in a trench ([Historic Jamestowne](https://historicjamestowne.org/archaeology/map-of-discoveries/palisades/)): a triangle of 100, 100 and 140 yards ([Colonial Williamsburg](https://research.colonialwilliamsburg.org/Foundation/journal/Summer11/jamestown.cfm)), up in 19 days ([HMDB](https://www.hmdb.org/m.asp?m=100110)). It wasn't always square: it had five sides by 1609, and at Henricus in 1611 one ran right across the neck of the peninsula ([Virginia Places](https://virginiaplaces.org/settleland/henricus.html)). What Plymouth's looked like isn't known ([Plymouth Archaeology](https://www.plymoutharch.com/?p=777)).
 - *From memory, and still to be checked:* that it was finished on 15 June, the envoy of peace that month, how the ship's guns ended the first attack, that the arms were still packed, how long a musket took to load, and drill on Saturdays.
 - *The game's own:* every number, the marches of 10 or 18, and that peace has a price in copper.
-
-**In Survival (not turned on).** Tried on six random maps with a people made angry: they were warned of, raided and withdrew, and a palisade, a militia house and a march on the town all worked. What is missing is a beginning, as the quarrel and the great attack are Jamestown's own history, and `War.has_begun()`, which opens the buildings, waits for trouble.
-
-**Other shapes of palisade.** They weren't always square. Jamestown's was a triangle, and had five sides by 1609, and at Henricus in 1611 one ran right across the neck of the peninsula ([Virginia Places](https://virginiaplaces.org/settleland/henricus.html)). What Plymouth's looked like isn't known ([Plymouth Archaeology](https://www.plymoutharch.com/?p=777)). The code takes a wall to be a rectangle (`ring`) in some 30 places.
 
 **Next, if it stays:** Powhatan, who should judge how the Paspahegh were treated, and then the blacksmith. London could order a palisade.
 

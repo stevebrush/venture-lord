@@ -9,6 +9,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Forts := preload("res://scripts/sim/forts.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -64,25 +65,38 @@ func _guard(sim: Colony) -> Building:
 
 func test_drawing_the_palisade() -> void:
 	var sim := await _open()
-	var ring := Rings.round_the_camp(sim)
+	var made := Rings.round_the_camp(sim)
+	var middle := (made.corners[0] + made.corners[2]) / 2
 	_main.toggle_build()
 	_main._hud.build.choose(Defs.PALISADE)
 	await _frames(3)
 	check(_main._hud.build._is_offered(Defs.PALISADE), "it can be built once there has been trouble")
 	await _click(_main._hud.build.build_button.get_global_rect().get_center())
 	check_eq(_main._tool, Hud.Tool.WALL, "what the button starts")
-	_main._map.eye.look(_main._map.land.place(Vector2(ring.get_center())), 1, 0)
+	_main._map.eye.look(_main._map.land.place(Vector2(middle)), 1, 0)
 	await _frames(2)
-	await _drag(_main._map.screen_at(ring.position), _main._map.screen_at(ring.position + Vector2i(3, 3)))
-	check(_main._plan == null and _main._tool == Hud.Tool.WALL, "one that is too small is refused, and can be drawn again")
-	await _drag(_main._map.screen_at(ring.position), _main._map.screen_at(ring.end - Vector2i.ONE))
-	check(_main._plan != null and _main._plan.ring == ring, "what was drawn is marked out")
+	for i in 3:
+		await _click(_main._map.screen_at(made.corners[i]))
+	check(_main._plan == null and _main._walls.line.size() == 3, "a corner for each click")
+	await _undo()
+	check(_main._walls.line.size() == 2 and _main._tool == Hud.Tool.WALL, "the last is taken back")
+	check(_labels().contains(" lumber. "), "it says what that would take")
+	for i in [2, 3, 0]:
+		await _click(_main._map.screen_at(made.corners[i]))
+	check(_main._plan != null and _main._plan.corners == made.corners, "it is marked out once it has come round")
 	if _main._plan == null:
 		_main.queue_free()
 		return
 	check(_main._hud.window.visible and _main._map.palisade._plan.visible, "with its window, and a picture of it")
 	check_eq(_main._hud.window.problem, "", "it can be started")
 	check(_labels().contains("Inside"), "the window says what it would hold")
+	var gate := _main._plan.gates[0]
+	await _click(_main._map.screen_at(gate))
+	check(not _main._plan.gates.has(gate), "a click on a gate takes it out")
+	if _main._plan.gates.is_empty():
+		check(_main._hud.window.problem == Palisade.NEEDS_GATE, "and says so if nobody could get in")
+	await _click(_main._map.screen_at(gate))
+	check(_main._plan.gates.has(gate) and _main._hud.window.problem == "", "another puts it back")
 	check(Palisade.standing(sim).is_empty(), "nothing is started yet")
 	await _click(_button("Build here"))
 	check_eq(Palisade.standing(sim).size(), 1, "now it is")
@@ -90,7 +104,24 @@ func test_drawing_the_palisade() -> void:
 	check(not _main._map.palisade._plan.visible, "the picture is gone")
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(3)
-	check(Palisade.finished(sim) != null and _main._hud.window.visible, "its window stays open once it is up")
+	check(Forts.camp(sim) != Forts.OUTSIDE and _main._hud.window.visible, "its window stays open once it is up")
+
+	# A gate, in the wall that stands.
+	var wall := Palisade.standing(sim)[0]
+	var spot := Colony.NOWHERE
+	for post in wall.posts:
+		if Palisade.takes_gate(sim, wall, post):
+			spot = post
+	_main.set_tool(Hud.Tool.BUILD, Defs.GATE)
+	_main._place(Defs.GATE, spot)
+	await _frames(3)
+	check(sim.buildings.back().kind == Defs.GATE and sim.buildings.back().cell == spot, "a gate is begun at once")
+
+	# Two ends, and a double click.
+	_main.set_tool(Hud.Tool.WALL, Defs.PALISADE)
+	var walls := _main._walls
+	check(not walls.press(sim, middle) and not walls.press(sim, middle + Vector2i(4, 1)), "not finished yet")
+	check(walls.press(sim, middle + Vector2i(4, 1)) and walls.line.size() == 2, "the same place again finishes it")
 	_main.queue_free()
 	await _frames(2)
 
@@ -191,7 +222,7 @@ func test_drill_and_marching() -> void:
 	check(sim.war.drills, "it is kept")
 	await _click(drill.get_global_rect().get_center())
 	check(not sim.war.drills, "and can be stopped")
-	check(_labels().contains("muskets"), "the guardhouse says what arms there are")
+	check(_labels().contains("Matchlocks"), "the guardhouse says what arms there are")
 	_main.queue_free()
 	await _frames(2)
 
@@ -211,6 +242,21 @@ func test_a_fight_in_their_town() -> void:
 	check_eq(_main._speed, 1, "it goes slowly enough to watch")
 	check(sim.war.battle.men.all(func(man: Battle.Man) -> bool: return _main._map.boats.seat_of(sim, sim.settler_by_id(man.id)) == null), "nobody is still in the boat")
 	_main.queue_free()
+	await _frames(2)
+
+
+## Survival asks what the neighbors are like.
+func test_choosing_the_neighbors() -> void:
+	var screen: Control = load("res://scenes/start.tscn").instantiate()
+	root.add_child(screen)
+	await _frames(2)
+	screen._show_survival(5)
+	await _frames(2)
+	for temper: int in [Place.Temper.AGGRESSIVE, Place.Temper.FRIENDLY]:
+		screen.tempers[temper].pressed.emit()
+		check(screen.temper == temper and screen.tempers[temper].button_pressed, "it is chosen")
+		check_eq(screen._about.text, screen.ABOUT_TEMPERS[temper], "and what it means")
+	screen.queue_free()
 	await _frames(2)
 
 
@@ -253,6 +299,16 @@ func _drag(from: Vector2, to: Vector2) -> void:
 	await process_frame
 	await _move(to)
 	_press(to, false)
+	await _frames(2)
+
+
+## The right button, wherever the mouse is.
+func _undo() -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.position = root.get_visible_rect().get_center()
+	event.pressed = true
+	root.push_input(event, true)
 	await _frames(2)
 
 

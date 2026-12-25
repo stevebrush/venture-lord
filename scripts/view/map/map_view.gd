@@ -159,7 +159,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		for building in sim.buildings:
 			for cell in WorldMap.cells_in(building.rect()):
 				_built_on[cell] = true
-			for cell in building.posts:
+			for cell in building.posts + building.gates:
 				_built_on[cell] = true
 		forest.refresh(_built_on)
 		_mark_trees(sim, camp_id, is_choosing)
@@ -310,6 +310,10 @@ func _show_rings(rings: Array[ReachView], middles: Array[Vector2], radius: float
 
 func outline(which: Outline, rect: Rect2i, color: Color) -> void:
 	which.show_area(rect, color, maxf(0.012, eye.size * LINE))
+
+
+func outline_cells(which: Outline, cells: Array[Vector2i], color: Color) -> void:
+	which.show_cells(cells, color, maxf(0.012, eye.size * LINE))
 
 
 ## A distance in cells as points on the screen.

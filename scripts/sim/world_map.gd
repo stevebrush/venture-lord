@@ -304,6 +304,25 @@ func set_solid(cells: Array[Vector2i], is_solid: bool) -> void:
 	_region = _label_regions()
 
 
+## The same as _region, but as if there were nothing on the ground except what is in `blocked`.
+func ground_regions(blocked: Array[Vector2i]) -> PackedInt32Array:
+	var open := PackedByteArray()
+	open.resize(SIZE * SIZE)
+	for i in SIZE * SIZE:
+		open[i] = int(terrain[i] > Terrain.SHALLOW and _slopes[i] < B.STEEP)
+	for cell in blocked:
+		open[index_of(cell)] = 0
+	var labels := PackedInt32Array()
+	labels.resize(SIZE * SIZE)
+	labels.fill(CUT_OFF)
+	var next := 0
+	for start in SIZE * SIZE:
+		if open[start] == 1 and labels[start] == CUT_OFF:
+			_spread(start, next, labels, open)
+			next += 1
+	return labels
+
+
 ## For each cell of the map, 0 if it could be reached from here with these blocked.
 func reached_from(from: Vector2i, blocked: Array[Vector2i]) -> PackedInt32Array:
 	var open := _open.duplicate()

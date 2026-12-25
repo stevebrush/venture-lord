@@ -7,6 +7,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Saves := preload("res://scripts/view/saves.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const WIDTH := 520.0
@@ -33,6 +34,17 @@ const SEAS := {
 	"[1, 2, 3]": "A neck of land, with the sea on three sides.",
 }
 
+## How the neighbors can be in Survival, and what that means.
+const TEMPERS := {Place.Temper.FRIENDLY: "Friendly", Place.Temper.AGGRESSIVE: "Aggressive"}
+const ABOUT_TEMPERS := {
+	Place.Temper.FRIENDLY: "They mean you no harm, and will trade once you find them. Give them cause, and they will fight.",
+	Place.Temper.AGGRESSIVE: "They want you gone. Expect them within weeks, and build walls. Peace can be made, and will need keeping.",
+}
+
+static var temper := Place.Temper.FRIENDLY  ## What was chosen last.
+
+var tempers: Dictionary[int, Button] = {}
+var _about: Label
 var _page: VBoxContainer
 var _run_seed := 0
 
@@ -113,6 +125,8 @@ func _show_survival(seed_value: int) -> void:
 		_say("Settlers, provisions, tools and copper as usual.")
 	for quality in place.qualities:
 		_say(QUALITIES.get(quality, quality))
+	if W.ON:
+		_add_tempers()
 	# The seed, to share a run or play one again.
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -130,13 +144,29 @@ func _show_survival(seed_value: int) -> void:
 	row.add_child(use)
 	_button("Begin", func() -> void:
 		_launch(func(game: Node) -> void:
-			game.place = Place.survival(_run_seed)
+			game.place = WarWords.allow(Place.survival(_run_seed))
+			game.place.temper = temper
 			game.game_seed = _run_seed
 			game.opening = true
 		)
 	)
 	_button("Roll again", func() -> void: _show_survival(randi()))
 	_button("Back", _show_title)
+
+
+func _add_tempers() -> void:
+	_page.add_child(Widgets.section("The neighbors"))
+	tempers = Widgets.tabs(_page, TEMPERS, _choose_temper)
+	_about = _say("")
+	_about.custom_minimum_size.y = 44
+	_choose_temper(temper)
+
+
+func _choose_temper(wanted: int) -> void:
+	temper = wanted as Place.Temper
+	for each in tempers:
+		tempers[each].set_pressed_no_signal(each == temper)
+	_about.text = ABOUT_TEMPERS[temper]
 
 
 func _show_scenarios() -> void:

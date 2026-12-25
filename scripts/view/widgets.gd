@@ -304,7 +304,9 @@ const PURPOSES := {
 	Defs.DIGGINGS: "Pits where the refiners think there is gold.",
 	Defs.SMOKEHOUSE: "Smokes fish and venison, so that they keep.",
 	Defs.GRAVEYARD: "Its crew bring in the dead, and bury them.",
-	Defs.PALISADE: "A wall of logs, round whatever you choose. Its gates shut when the alarm sounds.",
+	Defs.PALISADE: "A wall of logs, as long as you like. Walls join up with each other and with water. It keeps out only as much as you have people to watch.",
+	Defs.GATE: "A way through a palisade. It shuts when the alarm sounds.",
+	Defs.GUARD_POST: "Two men on watch, with matchlocks by them. It lets a place far from the camp defend itself.",
 	Defs.GUARDHOUSE: "Men who keep watch and learn to fight. They see trouble sooner.",
 }
 
@@ -541,7 +543,7 @@ static func tools(tool: B.Good, count: int) -> String:
 	if tool == B.Good.AXE:
 		return "an axe" if count == 1 else "%d axes" % count
 	if tool == B.Good.MUSKET:
-		return "a musket" if count == 1 else "%d muskets" % count
+		return "a hunting rifle" if count == 1 else "%d hunting rifles" % count
 	return "a set of fish hooks" if count == 1 else "%d sets of fish hooks" % count
 
 

@@ -1,14 +1,16 @@
 extends Node3D
-## The palisade, going up a post at a time, and where it would go while the player draws it.
+## The palisades, going up a post at a time, and where one would go while the player draws it.
 
 const Building := preload("res://scripts/sim/building.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
+const Forts := preload("res://scripts/sim/forts.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
 const WarModels := preload("res://scripts/view/map/war_models.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -19,12 +21,13 @@ const LOADS_PER_LOG := 4.0
 var _land: LandView
 var _models: BuildingModels
 var _parts: Dictionary[String, MultiMeshInstance3D] = {}
-var _leaves: Array[MeshInstance3D] = []  ## Two for each gate.
-var _lumber := MeshInstance3D.new()
-var _logs := -1
+var _leaves: Array[MeshInstance3D] = []  ## Two for each gate, which know their gate's "cell" and how far it is "shut".
+var _leaf: ArrayMesh = null
+var _piles: Dictionary[int, MeshInstance3D] = {}  ## Lumber waiting, by the wall's id.
+var _piles_at: Dictionary[int, Vector2] = {}
 var _shown := ""
-var _shut := 0.0  ## How far the gates have swung to.
 var _plan := MultiMeshInstance3D.new()
+var _plan_gates := MultiMeshInstance3D.new()
 var _planned := ""
 var _look := StandardMaterial3D.new()
 
@@ -47,15 +50,18 @@ func setup(land: LandView, models: BuildingModels) -> void:
 		part.multimesh = _many(maker)
 		add_child(part)
 		_parts[name] = part
-	var maker := Maker.new()
-	WarModels.wall(maker, 1)
-	_plan.multimesh = _many(maker)
 	_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_plan.material_override = _look
-	_plan.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_plan.hide()
-	add_child(_plan)
-	add_child(_lumber)
+	for part: MultiMeshInstance3D in [_plan, _plan_gates]:
+		var maker := Maker.new()
+		if part == _plan:
+			WarModels.wall(maker, 1)
+		else:
+			WarModels.gate(maker)
+		part.multimesh = _many(maker)
+		part.material_override = _look
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.hide()
+		add_child(part)
 
 
 func _many(maker: Maker) -> MultiMesh:
@@ -68,68 +74,126 @@ func _many(maker: Maker) -> MultiMesh:
 
 
 func show_state(sim: Colony, delta: float) -> void:
-	var standing := Palisade.standing(sim)
-	var made: Building = standing[0] if not standing.is_empty() else null
-	var look := "" if made == null else "%d %d %s" % [made.id, Palisade.posts_up(made), made.dismantling]
+	var look := ""
+	for made in Palisade.standing(sim):
+		look += "%d %d %s %s;" % [made.id, Palisade.posts_up(made), made.gates, made.dismantling]
+	for site in sim.buildings:
+		if site.kind == Defs.GATE:
+			look += "%d %s;" % [site.id, site.progress() > 0.0]
 	if look != _shown:
 		_shown = look
-		_raise(made)
-	var is_shut := sim.war.battle != null and sim.war.battle.gates_shut
-	_shut = move_toward(_shut, float(is_shut), delta * SWINGS)
-	for i in _leaves.size():
-		var open := 1.75 * (1.0 - _shut)
-		_leaves[i].rotation.y = _leaves[i].get_meta("facing") + (-open if i % 2 == 0 else PI + open)
-	var logs := 0 if made == null else mini(ceili(made.timber_unused() / LOADS_PER_LOG), 9)
-	if logs != _logs:
-		_logs = logs
-		_lumber.mesh = _models.pile(true, false, logs) if logs > 0 else null
-		if logs > 0:
-			_lumber.position = _land.place(Vector2(made.gates[0]) - Vector2(Palisade.outward(made.ring, made.gates[0])) * 1.5)
+		_raise(sim)
+	var shut: Array[Vector2i] = []
+	if sim.war.battle != null:
+		shut = sim.war.battle.shut
+	for leaf in _leaves:
+		var swung: float = move_toward(leaf.get_meta("shut"), float(shut.has(leaf.get_meta("cell"))), delta * SWINGS)
+		leaf.set_meta("shut", swung)
+		var open := 1.75 * (1.0 - swung)
+		leaf.rotation.y = leaf.get_meta("facing") + (-open if leaf.get_meta("side") < 0.0 else PI + open)
+	_show_lumber(sim)
 
 
-## Which way a part of it faces, as a turn.
-static func _turn(ring: Rect2i, cell: Vector2i) -> float:
-	var out := Palisade.outward(ring, cell)
-	return atan2(out.x, out.y)
+## What is still to be put up lies behind the wall.
+func _show_lumber(sim: Colony) -> void:
+	var there: Dictionary[int, bool] = {}
+	for made in Palisade.standing(sim):
+		var logs := mini(ceili(made.timber_unused() / LOADS_PER_LOG), 9)
+		if logs == 0 or not _piles_at.has(made.id):
+			continue
+		there[made.id] = true
+		if not _piles.has(made.id):
+			_piles[made.id] = MeshInstance3D.new()
+			_piles[made.id].position = _land.place(_piles_at[made.id])
+			_piles[made.id].set_meta("logs", 0)
+			add_child(_piles[made.id])
+		if _piles[made.id].get_meta("logs") != logs:
+			_piles[made.id].set_meta("logs", logs)
+			_piles[made.id].mesh = _models.pile(true, false, logs)
+	for id: int in _piles.keys():
+		if not there.has(id):
+			_piles[id].queue_free()
+			_piles.erase(id)
 
 
-func _raise(made: Building) -> void:
+## Which way is out at each part of a wall, as a unit across its line: away from the yard it goes
+## round, or else from the camp.
+static func ways_out(sim: Colony, made: Building, land: Forts.Lay) -> Dictionary[Vector2i, Vector2]:
+	var found: Dictionary[Vector2i, Vector2] = {}
+	for piece in Palisade.pieces(made.corners):
+		var across := piece.along.orthogonal()
+		var out := piece.at - Vector2(Tasks.gathering_cell(sim))
+		for id in land.yards:
+			if land.yards[id].posts.has(piece.cell):
+				out = Vector2(land.yards[id].posts[piece.cell][1] - land.yards[id].posts[piece.cell][0])
+		found[piece.cell] = across if across.dot(out) >= 0.0 else -across
+	return found
+
+
+## How a piece is set down: turned to face out, and as long as the line is through its cell.
+func _set_down(piece: Palisade.Piece, out: Vector2) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(piece.long, 1, 1)), _land.place(piece.at))
+
+
+func _raise(sim: Colony) -> void:
 	var spots: Dictionary[String, Array] = {}
 	for name in _parts:
 		spots[name] = []
+	var were_shut: Dictionary[Vector2i, float] = {}
 	for leaf in _leaves:
+		were_shut[leaf.get_meta("cell")] = leaf.get_meta("shut")
 		leaf.queue_free()
 	_leaves.clear()
-	if made != null:
+	_piles_at.clear()
+	var land := Forts.lay_with(sim, null)
+	var all := Palisade.standing(sim)
+	for made in all:
 		var up := Palisade.posts_up(made)
-		for i in made.posts.size():
-			var cell := made.posts[i]
-			var name := "trench"
-			if i < up:
-				name = "corner" if Palisade.is_corner(made.ring, cell) else "wall%d" % (absi(hash(cell)) % VARIANTS)
-			spots[name].append(Transform3D(Basis(Vector3.UP, _turn(made.ring, cell)), _land.place(Vector2(cell))))
-		for cell in made.gates:
-			if up > 0:
-				_hang_gate(made.ring, cell, spots["gate"], made.done and not made.dismantling)
+		var outs := ways_out(sim, made, land)
+		for piece in Palisade.pieces(made.corners):
+			var place := made.posts.find(piece.cell)
+			var at := _set_down(piece, outs[piece.cell])
+			if place >= 0:
+				var is_round := piece.is_corner or piece.is_end and all.any(func(other: Building) -> bool: return other != made and _touches(other, piece.cell))
+				var name := "wall%d" % (absi(hash(piece.cell)) % VARIANTS)
+				if place >= up:
+					name = "trench"
+				elif is_round:
+					name = "corner"
+					at.basis = Basis()
+				spots[name].append(at)
+				if place == made.posts.size() / 2:
+					_piles_at[made.id] = piece.at - outs[piece.cell] * 1.5
+				if sim.building_at(piece.cell) != null and sim.building_at(piece.cell).kind == Defs.GATE:
+					spots["gate"].append(at)
+			elif made.gates.has(piece.cell) and up > 0:
+				spots["gate"].append(at)
+				if made.done and not made.dismantling:
+					_hang_leaves(piece, at, outs[piece.cell], were_shut.get(piece.cell, 0.0))
 	for name in _parts:
 		_fill(_parts[name].multimesh, spots[name])
 
 
-func _hang_gate(ring: Rect2i, cell: Vector2i, frames: Array, has_leaves: bool) -> void:
-	var facing := _turn(ring, cell)
-	var at := _land.place(Vector2(cell))
-	frames.append(Transform3D(Basis(Vector3.UP, facing), at))
-	if not has_leaves:
-		return
-	var maker := Maker.new()
-	WarModels.gate_leaf(maker)
-	var mesh := ArrayMesh.new()
-	maker.finish(mesh, _models.wood)
+## Whether another wall comes right up to a cell.
+static func _touches(other: Building, cell: Vector2i) -> bool:
+	return other.posts.any(func(post: Vector2i) -> bool: return maxi(absi(post.x - cell.x), absi(post.y - cell.y)) <= 1)
+
+
+func _hang_leaves(piece: Palisade.Piece, at: Transform3D, out: Vector2, shut: float) -> void:
+	if _leaf == null:
+		var maker := Maker.new()
+		WarModels.gate_leaf(maker)
+		_leaf = ArrayMesh.new()
+		maker.finish(_leaf, _models.wood)
 	for side: float in [-1.0, 1.0]:
 		var leaf := MeshInstance3D.new()
-		leaf.mesh = mesh
-		leaf.position = at + Basis(Vector3.UP, facing) * Vector3(side * 0.42, 0, 0)
-		leaf.set_meta("facing", facing)
+		leaf.mesh = _leaf
+		leaf.position = at * Vector3(side * 0.42, 0, 0)
+		leaf.scale.x = piece.long
+		leaf.set_meta("facing", atan2(out.x, out.y))
+		leaf.set_meta("side", side)
+		leaf.set_meta("cell", piece.cell)
+		leaf.set_meta("shut", shut)
 		add_child(leaf)
 		_leaves.append(leaf)
 
@@ -140,20 +204,29 @@ static func _fill(many: MultiMesh, places: Array) -> void:
 		many.set_instance_transform(i, places[i])
 
 
-## Shows where it would go, or hides that again with null.
-func show_plan(made: Building, color: Color) -> void:
+## Shows where it would go, or hides that again with null. `made` can be a wall that stands, with only
+## the gate that would be hung in it.
+func show_plan(sim: Colony, made: Building, color: Color) -> void:
 	_plan.visible = made != null
+	_plan_gates.visible = made != null
 	if made == null:
 		_planned = ""
 		return
 	_look.albedo_color = color
-	var look := "%s" % made.ring
+	var look := "%s %s %d" % [made.corners, made.gates, made.posts.size()]
 	if look == _planned:
 		return
 	_planned = look
-	_fill(_plan.multimesh, made.posts.map(func(cell: Vector2i) -> Transform3D:
-		return Transform3D(Basis(Vector3.UP, _turn(made.ring, cell)), _land.place(Vector2(cell)))
-	))
+	var walls := []
+	var gates := []
+	var outs := ways_out(sim, made, Forts.lay_with(sim, made))
+	for piece in Palisade.pieces(made.corners):
+		if made.posts.has(piece.cell):
+			walls.append(_set_down(piece, outs[piece.cell]))
+		elif made.gates.has(piece.cell):
+			gates.append(_set_down(piece, outs[piece.cell]))
+	_fill(_plan.multimesh, walls)
+	_fill(_plan_gates.multimesh, gates)
 
 
 ## Whether the wall is what someone sees at this place on the ground, or it hides that from

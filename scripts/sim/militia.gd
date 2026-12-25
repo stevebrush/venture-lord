@@ -1,14 +1,16 @@
 extends RefCounted
 ## Those who can fight: the guards, who do nothing else, and anyone fit who picks up a gun when
-## the alarm sounds. The ships' matchlocks are kept apart from the muskets that hunters use.
-## At Jamestown it was John Smith who had them drill, every Saturday, on a field by the fort.
+## the alarm sounds. There are two kinds of gun. The matchlocks out of the ships' chests are kept
+## for this, by the guards. Nobody hunts with one: deer smell and see the burning match. The hunting
+## guns are goods in store like any other, that hunters and the watch have (Good.MUSKET), and whoever is near enough
+## to hear the alarm comes with the one he has. At Jamestown it was John Smith who had them drill, every Saturday, on a field by the fort.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
-const Palisade := preload("res://scripts/sim/palisade.gd")
+const Forts := preload("res://scripts/sim/forts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
@@ -17,21 +19,35 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const SATURDAY := (Calendar.SUNDAY + 6) % 7
 
 
-## The guardhouse, or null until there is one.
+## The first militia house, or null until there is one.
 static func guardhouse(sim: Colony) -> Building:
-	if sim.war.is_on:
-		for each in sim.buildings:
-			if each.kind == Defs.GUARDHOUSE and each.done:
-				return each
+	for each in houses(sim):
+		if each.kind == Defs.GUARDHOUSE:
+			return each
 	return null
 
 
-## Whoever is on guard and fit for it.
-static func guards(sim: Colony) -> Array[Settler]:
-	var house := guardhouse(sim)
-	if house == null:
-		return []
-	return sim.settlers.filter(func(each: Settler) -> bool: return each.site == house.id and can_fight(each))
+## Every militia house and guard post.
+static func houses(sim: Colony) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool: return sim.war.is_on and each.job() == Defs.Job.GUARD)
+
+
+## Whoever is on guard and fit for it, at any of them, or only at those near a place.
+static func guards(sim: Colony, near := Colony.NOWHERE, within := W.CALLED) -> Array[Settler]:
+	var ids := houses(sim).filter(func(each: Building) -> bool:
+		return near == Colony.NOWHERE or WorldMap.distance(each.cell, near) <= within
+	).map(func(each: Building) -> int: return each.id)
+	return sim.settlers.filter(func(each: Settler) -> bool: return ids.has(each.site) and can_fight(each))
+
+
+## Whether there are matchlocks to be had where the alarm is: in the camp, or with the guards.
+static func has_arms_near(sim: Colony, place: Vector2i) -> bool:
+	return WorldMap.distance(Tasks.gathering_cell(sim), place) <= W.CALLED or not guards(sim, place).is_empty()
+
+
+## Whether someone has a gun of his own with him, to hunt with or to watch the stores.
+static func has_gun(settler: Settler) -> bool:
+	return settler.tool == B.Good.MUSKET
 
 
 static func can_fight(settler: Settler) -> bool:
@@ -40,11 +56,11 @@ static func can_fight(settler: Settler) -> bool:
 
 ## Everyone at the colony who could, the best first: guards, then the best drilled, and those in good heart.
 static func fighters(sim: Colony) -> Array[Settler]:
-	var house := guardhouse(sim)
+	var on_guard := guards(sim)
 	var order := []
 	for settler in sim.settlers:
 		if settler.site >= 0 and can_fight(settler):
-			order.append([0 if house != null and settler.site == house.id else 1, -sim.war.skill_of(settler.id) - settler.morale / 2, settler.id])
+			order.append([0 if on_guard.has(settler) else 1, -sim.war.skill_of(settler.id) - settler.morale / 2, settler.id])
 	order.sort()
 	var found: Array[Settler] = []
 	for entry: Array in order:
@@ -55,12 +71,14 @@ static func fighters(sim: Colony) -> Array[Settler]:
 ## Guards go from one part of the wall to another, or about the stores until there is one.
 static func find_guard_work(sim: Colony, settler: Settler, house: Building) -> bool:
 	var spots: Array[Vector2i] = []
-	var wall := Palisade.finished(sim)
-	if wall != null and settler.id % 3 != 0:
-		spots = Palisade.firing_steps(sim, wall)
+	var land := Forts.lay(sim)
+	var yard := land.yard_at(house.cell)
+	if yard != Forts.OUTSIDE and settler.id % 3 != 0:
+		for beside: Array in land.yards[yard].posts.values():
+			spots.append(beside[0])
 	else:
 		for store in sim.buildings:
-			if store == house or store.is_food_store():
+			if store == house or store.is_food_store() and WorldMap.distance(store.cell, house.cell) <= W.DRILLS_WITHIN * 2.0:
 				spots.append_array(sim.map.cells_beside(store.rect()))
 	for attempt in 6:
 		if spots.is_empty():

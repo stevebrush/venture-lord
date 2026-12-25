@@ -7,6 +7,10 @@ extends RefCounted
 ## the ships' guns broke them up. For a few weeks after that arrows came out of the long grass,
 ## and then in June they sent word that they wanted peace, and came to trade.
 ##
+## In Survival the player says what the neighbors are like (Place.Temper). Aggressive ones tell the
+## colony to go in its second week, and come some days later with all their friends. Friendly ones never
+## begin it.
+##
 ## After that they only come for a reason: see causes(). The colony can march on their town for
 ## corn too, and has to live with what comes of it. Nobody can win outright, or destroy anyone.
 
@@ -21,10 +25,12 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
+const Forts := preload("res://scripts/sim/forts.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -32,19 +38,36 @@ const W := preload("res://scripts/sim/war_balance.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 
 ## Why they are angry.
-enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, PAID }
+enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, PAID, LAND }
 
 
-## Whether there has been any trouble yet, so that people think of walls.
+## Whether people think of walls yet: once there has been any trouble, or once they have met the
+## neighbors, where there need never be any.
 static func has_begun(sim: Colony) -> bool:
-	return sim.war.is_on and (sim.war.quarrel >= 0 or sim.war.attacks > 0 or sim.war.next_raid >= 0)
+	return sim.war.is_on and (
+		sim.war.quarrel >= 0 or sim.war.attacks > 0 or sim.war.next_raid >= 0 or sim.war.temper == Place.Temper.FRIENDLY and sim.neighbors.is_met
+	)
+
+
+## How they begin the game, once it is known what they are like.
+static func set_out(sim: Colony, place: Place) -> void:
+	sim.war.is_on = place.fighting
+	if sim.war.is_on:
+		sim.war.temper = place.temper
+		if place.temper == Place.Temper.FRIENDLY:
+			sim.neighbors.regard += W.FRIENDLY_REGARD
+
+
+## How angry they have to be to come.
+static func comes_at(sim: Colony) -> int:
+	return W.FRIENDLY_FROM if sim.war.temper == Place.Temper.FRIENDLY else W.ANGRY_FROM
 
 
 ## Whether they are at war now, and won't come to trade.
 static func is_at_war(sim: Colony) -> bool:
 	if not sim.war.is_on:
 		return false
-	return sim.war.quarrel >= 0 and not sim.war.is_truce or sim.war.blood >= W.ANGRY_FROM
+	return sim.war.quarrel >= 0 and not sim.war.is_truce or sim.war.blood >= comes_at(sim)
 
 
 ## Whether they won't come near for now, not even to make peace.
@@ -53,7 +76,7 @@ static func keeps_away(sim: Colony) -> bool:
 		return false
 	if sim.war.quarrel >= 0 and not sim.war.is_truce:
 		return sim.war.next_raid >= 0 or sim.war.next_snipe >= 0 or sim.war.battle != null
-	return sim.war.blood >= W.ANGRY_FROM or sim.war.next_raid >= 0 or sim.war.battle != null
+	return sim.war.blood >= comes_at(sim) or sim.war.next_raid >= 0 or sim.war.battle != null
 
 
 ## Whether everything else waits while a fight goes on.
@@ -97,11 +120,25 @@ static func new_day(sim: Colony) -> void:
 ## The first visit ends badly, and the great attack follows it.
 static func _begin(sim: Colony) -> void:
 	var near := sim.neighbors
+	if sim.war.temper == Place.Temper.AGGRESSIVE:
+		_warn_off(sim)
+		return
 	if sim.war.quarrel >= 0 or not near.bargains_hard or near.visits != 1 or near.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
 		return
 	sim.war.quarrel = sim.day()
 	sim.war.next_raid = maxi(sim.day() + W.FIRST_AFTER, sim.rng.randi_range(W.FIRST_ATTACK.x, W.FIRST_ATTACK.y))
 	sim.war.notice(WarState.Notice.QUARREL, sim.day())
+
+
+## Some of them come to the edge of the trees, and say that the colony has to go.
+static func _warn_off(sim: Colony) -> void:
+	if sim.war.quarrel >= 0 or sim.day() < W.WARNS.x or sim.neighbors.is_about():
+		return
+	if sim.day() < W.WARNS.y and sim.rng.randi_range(0, 1) == 0:
+		return
+	sim.war.quarrel = sim.day()
+	sim.war.next_raid = sim.day() + sim.rng.randi_range(W.COMES_AFTER.x, W.COMES_AFTER.y)
+	sim.war.notice(WarState.Notice.WARNING, sim.day())
 
 
 ## When they come again after that, it is in peace.
@@ -119,7 +156,7 @@ static func _make_truce(sim: Colony) -> void:
 ## Once there is a palisade there is little to be had by shooting out of the grass, and they
 ## come to terms. At Jamestown it was finished, and peace offered, in the same week.
 static func _see_the_wall(sim: Colony) -> void:
-	if sim.war.quarrel < 0 or sim.war.is_truce or sim.war.attacks == 0 or Palisade.finished(sim) == null or sim.war.snipes == 0:
+	if sim.war.quarrel < 0 or sim.war.is_truce or sim.war.attacks == 0 or Forts.camp(sim) == Forts.OUTSIDE or sim.war.snipes == 0:
 		return
 	sim.war.snipes = 0
 	sim.war.next_snipe = -1
@@ -137,6 +174,7 @@ static func causes(sim: Colony) -> Dictionary[Cause, int]:
 		Cause.BLOOD: war.blood,
 		Cause.WEAK: W.WEAK_TEMPTS if Militia.fighters(sim).size() < W.WEAK_BELOW else 0,
 		Cause.PAID: W.PAID_TEMPTS * war.paid,
+		Cause.LAND: _wants_us_gone(sim),
 	}
 	for cause: Cause in points:
 		if points[cause] > 0:
@@ -144,14 +182,21 @@ static func causes(sim: Colony) -> Dictionary[Cause, int]:
 	return found
 
 
-## How angry they are, all told. Friendship, guards and a wall make them think again.
+## Aggressive neighbors need no other reason, until they have come to like the colony.
+static func _wants_us_gone(sim: Colony) -> int:
+	if sim.war.temper != Place.Temper.AGGRESSIVE:
+		return 0
+	return W.LAND_ANGERS - W.LAND_ANGERS * maxi(0, sim.neighbors.regard - W.LAND_REGARD) / (100 - W.LAND_REGARD)
+
+
+## How angry they are, all told. Friendship, guards and a wall that they can see is well manned make them think again.
 static func anger(sim: Colony) -> int:
 	var total := 0
 	for points: int in causes(sim).values():
 		total += points
 	total -= maxi(0, sim.neighbors.regard - 55) / 2
 	total -= W.GUARDS_PUT_OFF if Militia.guards(sim).size() >= 4 else 0
-	total -= W.WALL_PUTS_OFF if Palisade.finished(sim) != null else 0
+	total -= W.WALL_PUTS_OFF if Forts.camp(sim) != Forts.OUTSIDE and not Fighting.is_thin(sim, Forts.camp(sim)) else 0
 	return maxi(0, total)
 
 
@@ -169,13 +214,13 @@ static func may_raid(sim: Colony) -> bool:
 		return false  # What comes then is set already.
 	return (
 		sim.neighbors.is_met and not sim.neighbors.is_about() and sim.day() - sim.war.last_raid >= W.APART
-		and anger(sim) >= W.ANGRY_FROM and not sim.parties.any(func(each: Expedition) -> bool: return each.goal == Expedition.Goal.TOWN)
+		and anger(sim) >= comes_at(sim) and not sim.parties.any(func(each: Expedition) -> bool: return each.goal == Expedition.Goal.TOWN)
 	)
 
 
 ## The angrier they are, the sooner they come. Someone sees them about days before.
 static func _look_for_a_raid(sim: Colony) -> void:
-	if sim.rng.randi_range(1, 100) > maxi(2, (anger(sim) - W.ANGRY_FROM) / 4):
+	if sim.rng.randi_range(1, 100) > maxi(2, (anger(sim) - comes_at(sim)) / 4):
 		return
 	sim.war.next_raid = sim.day() + sim.rng.randi_range(W.SIGNS_FIRST.x, W.SIGNS_FIRST.y)
 	sim.war.notice(WarState.Notice.STRANGERS, sim.day(), {"cause": main_cause(sim)})
@@ -188,7 +233,9 @@ static func raid(sim: Colony) -> void:
 	if sim.war.quarrel >= 0 and not sim.war.is_truce:
 		sim.war.snipes = W.SNIPES
 		sim.war.next_snipe = sim.day() + sim.rng.randi_range(W.SNIPES_APART.x, W.SNIPES_APART.y)
-		Fighting.begin(sim, Battle.Kind.ATTACK, W.FIRST_SIZE)
+		Fighting.begin(sim, Battle.Kind.ATTACK, W.AGGRESSIVE_SIZE if sim.war.temper == Place.Temper.AGGRESSIVE else W.FIRST_SIZE)
+		if not sim.neighbors.is_met:  # They have been to the colony now, and may come in peace.
+			sim.neighbors.plan_visit(W.PEACE_AFTER, sim.rng)
 		return
 	var fields := sim.buildings.filter(func(each: Building) -> bool: return each.is_field() and each.crop.state in [Crop.State.GROWING, Crop.State.RIPE])
 	var kind := Battle.Kind.FIELDS if not fields.is_empty() and sim.rng.randi_range(0, 1) == 0 else Battle.Kind.STORES
@@ -368,7 +415,7 @@ static func make_peace(sim: Colony, in_corn: bool) -> String:
 
 
 ## Commands:
-##   {"type": "raise_palisade", "ring": Rect2i, "workers": Array[int]}
+##   {"type": "raise_palisade", "corners": Array[Vector2i], "gates": Array[Vector2i], "workers": Array[int]}
 ##   {"type": "drill", "on": bool}  everyone, on Saturdays
 ##   {"type": "alarm", "order": Battle.Order}  what to do, when they come
 ##   {"type": "march", "aim": Expedition.Aim, "count": int}  on their town, for corn
@@ -378,7 +425,7 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		return "Unknown command."
 	match command["type"]:
 		"raise_palisade":
-			return Palisade.raise(sim, command["ring"], command["workers"])
+			return Palisade.raise(sim, command["corners"], command["gates"], command["workers"])
 		"drill":
 			return Militia.rule_drill(sim, command["on"])
 		"alarm":

@@ -23,6 +23,8 @@ const OUTPOST := "outpost"
 const DIGGINGS := "diggings"
 const CLAPBOARD_YARD := "clapboard_yard"
 const PALISADE := "palisade"
+const GATE := "gate"  ## Only until it is hung. Then it is part of its wall.
+const GUARD_POST := "guard_post"
 const GUARDHOUSE := "guardhouse"  ## The player reads "militia house", so as not to take it for a watch house.
 
 ## What the player can build, in the order it is offered.
@@ -31,14 +33,14 @@ const CAN_BUILD: Array[String] = [
 ]
 
 ## The same, only where there is fighting. See war.gd.
-const FOR_WAR: Array[String] = [PALISADE, GUARDHOUSE]
+const FOR_WAR: Array[String] = [PALISADE, GATE, GUARDHOUSE, GUARD_POST]
 
 ## What stands at the water's edge. Everything else keeps back from it.
 const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
 
 ## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
 ## field has no front, and the landing place is there already.
-const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE]
+const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE, GATE]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
@@ -400,8 +402,41 @@ const DEFS := {
 		"homes": 0,
 		"unlock": Unlock.WAR,
 	},
-	# A wall of logs. This is for one cell of it, and the first gate: each has numbers of its
-	# own, by its length. See palisade.gd.
+	# Two men and a roof over them, for wherever the militia house is too far off to help.
+	GUARD_POST: {
+		"name": "Guard post",
+		"size": Vector2i(1, 1),
+		"timber": 4,
+		"work": 2 * B.TICKS_PER_DAY,
+		"workers": 2,
+		"workers_fewest": 1,
+		"job": Job.GUARD,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
+		"unlock": Unlock.WAR,
+	},
+	# Cut into a wall that stands already.
+	GATE: {
+		"name": "Gate",
+		"size": Vector2i(1, 1),
+		"timber": 2,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.WAR,
+		"open": true,
+	},
+	# A wall of logs. This is for one cell of it: each has numbers of its own, by its length.
+	# See palisade.gd.
 	PALISADE: {
 		"name": "Palisade",
 		"size": Vector2i(1, 1),

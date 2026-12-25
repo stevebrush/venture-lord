@@ -9,9 +9,11 @@ const Building := preload("res://scripts/sim/building.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Forts := preload("res://scripts/sim/forts.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -28,7 +30,7 @@ const HANDS := 0.56  ## How high a gun is held, in tiles.
 const KICKS := 7  ## Ticks after a shot before he starts to load again.
 const READY_IN := 14  ## Ticks before he can shoot that he takes aim.
 const STRIKES := 10  ## Ticks that a blow takes.
-const AT_THE_WALL := 0.26  ## How far toward the wall they stand, on its ledge.
+const LEDGE := 0.50  ## How far behind the wall they stand, on its ledge.
 const DRILL_BEAT := 24  ## Ticks for each posture.
 const POSTURES: Array[Array] = [["ready", "musket"], ["load", "musket"], ["aim", "aimed"], ["recoil", "aimed"]]
 
@@ -66,7 +68,7 @@ var _before: Dictionary[int, Vector2] = {}
 var _strikes: Dictionary[int, int] = {}  ## Until which tick each of them is striking someone.
 var _standing: Dictionary[int, Transform3D] = {}  ## Where each of ours was last seen, by id.
 var _count := 0  ## Shots shown.
-var _steps: Dictionary[Vector2i, Vector2] = {}  ## The ledge behind the wall: which way is out.
+var _steps: Dictionary[Vector2i, Array] = {}  ## The ledge behind a wall: where the wall is there, and which way is out.
 var _seen_revision := -1
 var _smoke := MultiMeshInstance3D.new()
 var _shafts := MultiMeshInstance3D.new()
@@ -183,13 +185,13 @@ func _begin(sim: Colony) -> void:
 
 func _find_steps(sim: Colony) -> void:
 	_steps.clear()
-	var wall := Palisade.finished(sim)
-	if wall == null or wall.dismantling:
-		return
-	for cell in wall.posts:
-		var out := Palisade.outward(wall.ring, cell)
-		if Palisade.holds(wall, cell - out):
-			_steps[cell - out] = Vector2(out)
+	var land := Forts.lay(sim)
+	for made in Palisade.standing(sim).filter(func(each: Building) -> bool: return each.done):
+		var outs := PalisadeView.ways_out(sim, made, land)
+		for piece in Palisade.pieces(made.corners):
+			for id in land.yards:
+				if land.yards[id].posts.has(piece.cell) and not land.yards[id].gates.has(piece.cell):
+					_steps[land.yards[id].posts[piece.cell][0]] = [piece.at, outs[piece.cell]]
 
 
 # --- Ours --------------------------------------------------------------------
@@ -221,7 +223,7 @@ func stance(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 		given["face"] = foe.pos - settler.pos
 	elif not given.has("face"):
 		given["face"] = Vector2(_fight.from) - settler.pos
-	var is_close := foe != null and foe.does != Battle.Does.DOWN and foe.pos.distance_to(settler.pos) <= W.REACH
+	var is_close := foe != null and foe.does != Battle.Does.DOWN and (foe.pos.distance_to(settler.pos) <= W.REACH or foe.does == Battle.Does.CLIMBS)
 	if man.weapon == Battle.Weapon.HALBERD:
 		given["tool"] = "halberd"
 		given["move"] = "thrust" if is_close else "ready"
@@ -243,7 +245,7 @@ func stance(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 ## Guards on their rounds, and everyone on a Saturday.
 func _on_duty(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 	var site := sim.building_by_id(settler.site)
-	var is_guard := site != null and site.kind == Defs.GUARDHOUSE and site.done
+	var is_guard := site != null and site.job() == Defs.Job.GUARD
 	if settler.task == Settler.Task.DRILL and not is_walking and settler.path.is_empty():
 		var posture := POSTURES[sim.tick_count / DRILL_BEAT % POSTURES.size()]
 		return {"armed": is_guard, "move": posture[0], "tool": posture[1], "rate": 1.0, "lift": 0.0, "face": Vector2(sim.map.inland())}
@@ -259,9 +261,9 @@ func _on_duty(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 ## Up on the ledge, if there is one here.
 func _stand_to(given: Dictionary, settler: Settler) -> void:
 	if _steps.has(settler.cell()):
-		var out := _steps[settler.cell()]
+		var out: Vector2 = _steps[settler.cell()][1]
 		given["lift"] = WarModels.STEP
-		given["aside"] = out * AT_THE_WALL + out.orthogonal() * (settler.id % 5 - 2) * 0.17
+		given["aside"] = _steps[settler.cell()][0] - out * LEDGE + out.orthogonal() * (settler.id % 5 - 2) * 0.17 - Vector2(settler.cell())
 		given["face"] = out
 
 
@@ -348,11 +350,28 @@ func _show_foe(foe: Battle.Foe, figure: PeopleView.Figure, between: float, delta
 	elif foe.does == Battle.Does.LOOTS:
 		move = "strike"
 		tool = "club"
+	if foe.over != Battle.NOWHERE and foe.path.is_empty() and foe.does in [Battle.Does.CLIMBS, Battle.Does.FLEES]:
+		face = _put_on_wall(foe, figure, at)
+		move = "climb"
+		tool = ""
 	if face != Vector2.ZERO:
 		figure.root.rotation.y = lerp_angle(figure.root.rotation.y, atan2(face.x, face.y), clampf(delta * PeopleView.TURNS * maxf(speed, 1.0), 0.0, 1.0))
 	_people.move(figure, move, rate if speed > 0.0 else 0.0)
 	_people.hold(figure, tool)
 	_people.burden(figure, good)
+
+
+## Up one side and over. Returns which way they are going.
+func _put_on_wall(foe: Battle.Foe, figure: PeopleView.Figure, at: Vector2) -> Vector2:
+	const TOP := 0.72  ## How much of the time it takes to get there.
+	var over := Vector2(foe.over)
+	var way := (Vector2(foe.onto) - over).normalized()
+	var foot := over - way * 0.34 + way.orthogonal() * (foe.id % 5 - 2) * 0.20
+	var all := W.CLIMB if foe.does == Battle.Does.CLIMBS else W.CLIMB / 3
+	var part := 1.0 - clampf(float(foe.load) / all, 0.0, 1.0)
+	var place := at.lerp(foot, minf(1.0, part * 5.0)).lerp(foot + way * 0.7, clampf((part - TOP) / (1.0 - TOP), 0.0, 1.0))
+	figure.root.position = _land.place(place) + Vector3.UP * WarModels.TALL * minf(1.0, part / TOP) * 0.9
+	return way
 
 
 # --- Shooting ----------------------------------------------------------------
@@ -386,9 +405,9 @@ func _loose(from: Vector2, to: Vector2, did_hit: bool) -> void:
 	arrow.sticks = not did_hit
 	if not did_hit:
 		var cell := Vector2i(to.round())
-		if _steps.has(cell) and _steps[cell].dot(from - to) > 0.0:  # It goes into the wall.
-			var along := _steps[cell].orthogonal() * randf_range(-0.5, 0.5)
-			var spot := Vector2(cell) + _steps[cell] * 1.08 + along
+		if _steps.has(cell) and _steps[cell][1].dot(from - to) > 0.0:  # It goes into the wall.
+			var out: Vector2 = _steps[cell][1]
+			var spot: Vector2 = _steps[cell][0] + out * 0.08 + out.orthogonal() * randf_range(-0.5, 0.5)
 			arrow.to = _land.place(spot) + Vector3.UP * randf_range(0.35, 1.0)
 		else:
 			arrow.to = _land.place(to + (to - from).normalized() * randf_range(-0.6, 1.2) + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)))
@@ -564,6 +583,11 @@ static func add_moves(people: PeopleView) -> void:
 		"Spine": [0.26, 0.32, 0.26], "Head": [-0.12, 0.05, -0.12],
 		"LegL": [-0.85, -0.85, -0.85], "LegR": [0.05, 0.05, 0.05], "ShinL": [1.05, 1.05, 1.05], "ShinR": [0.85, 0.85, 0.85],
 	}, [-0.075, -0.085, -0.075])
+	people.add_move("climb", 0.9, {
+		"ArmR": [-2.75, -1.75, -2.75], "ForeR": [-0.25, -1.30, -0.25], "ArmL": [-1.75, -2.75, -1.75], "ForeL": [-1.30, -0.25, -1.30],
+		"Spine": [0.10, 0.10, 0.10], "Head": [-0.30, -0.30, -0.30],
+		"LegL": [-0.15, -1.25, -0.15], "LegR": [-1.25, -0.15, -1.25], "ShinL": [0.25, 1.50, 0.25], "ShinR": [1.50, 0.25, 1.50],
+	}, [0.0, 0.0, 0.0])
 	people.add_move("thrust", 0.9, {
 		"ArmR": [0.70, -0.85, 0.70], "ForeR": [-0.95, 0.35, -0.95], "ArmL": [-0.55, -1.10, -0.55], "ForeL": [-0.75, -0.20, -0.75],
 		"Spine": [0.12, 0.34, 0.12], "Head": [-0.05, -0.2, -0.05],

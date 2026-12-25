@@ -88,7 +88,7 @@ func _init() -> void:
 	_hooks = _stock_row(column, "Fish hooks", 6, func(count: int) -> void:
 		ordered.emit({"type": "dev_stock", "good": B.Good.HOOKS, "count": count})
 	)
-	_muskets = _stock_row(column, "Muskets", 4, func(count: int) -> void:
+	_muskets = _stock_row(column, "Hunting rifles", 4, func(count: int) -> void:
 		ordered.emit({"type": "dev_stock", "good": B.Good.MUSKET, "count": count})
 	)
 

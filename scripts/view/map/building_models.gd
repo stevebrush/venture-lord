@@ -118,6 +118,14 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_outpost(maker, stage, goods)
 		Defs.PALISADE:
 			WarModels.sample(maker)
+		Defs.GATE:
+			for x: int in [-1, 1]:
+				var from := maker.points.size()
+				WarModels.wall(maker, x + 5)
+				WarModels.shift(maker, from, Vector3(x, 0, 0))
+			WarModels.gate(maker)
+		Defs.GUARD_POST:
+			WarModels.guard_post(maker, stage, STAGES)
 		Defs.GUARDHOUSE:
 			_house(maker, thatch, Vector2(2.0, 1.55), 0.60, 1.22, BOARDS, stage, true)
 			if stage == STAGES:

@@ -38,7 +38,8 @@ extends SceneTree
 ## It builds more lumber camps when there is too little wood for the winter, or not with --wood=no.
 ##
 ## Add --war=yes for fighting, at Jamestown, or --war=wall for a governor who then builds a
-## guardhouse and a palisade. When they come, people keep to the houses, or behind it.
+## militia house and a palisade. When they come, people keep to the houses, or behind it.
+## Elsewhere add --temper=friendly or --temper=aggressive for it, and --war=wall as well.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
@@ -49,6 +50,7 @@ extends SceneTree
 
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
+const Battle := preload("res://scripts/sim/battle.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -60,6 +62,7 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
+const Forts := preload("res://scripts/sim/forts.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Households := preload("res://scripts/sim/households.gd")
@@ -72,6 +75,7 @@ const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Rings := preload("res://tools/rings.gd")
 const War := preload("res://scripts/sim/war.gd")
@@ -121,7 +125,11 @@ func _play(seed_value: int, days: int) -> void:
 		place.fighting = _options.get("war", "no") != "no"
 		sim.setup(seed_value, place)
 	else:
-		sim.setup(seed_value)
+		var place := Place.new()
+		if _options.has("temper"):
+			place.fighting = true
+			place.temper = Place.Temper[_options["temper"].to_upper()]
+		sim.setup(seed_value, place)
 	if _options.has("shipfood"):
 		sim.ship.food_sent = int(_options["shipfood"])
 	if _options.has("barrels"):
@@ -146,6 +154,10 @@ func _play(seed_value: int, days: int) -> void:
 		if first_year < 0 and sim.day() == 245:  # New Year.
 			first_year = sim.dead.size()
 	_note_wells(sim)
+	if sim.war.is_on:
+		print("  fights ", sim.war.notices.filter(func(given: Dictionary) -> bool: return given.has("fight")).map(func(given: Dictionary) -> String:
+			return "day %d %s of %d: %d dead %d hurt, %d barrels, %d over" % [given["day"], Battle.Kind.keys()[given["fight"]].to_lower(), given["size"], given["dead"].size(), given["hurt"], given["barrels"], given["over"]]
+		), "; regard %d, causes %s" % [sim.neighbors.regard, War.causes(sim)])
 	var causes := {}
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
@@ -494,13 +506,12 @@ func _defend(sim: Colony) -> void:
 	if not War.has_begun(sim):
 		return
 	if not Palisade.standing(sim).is_empty():
-		if Palisade.finished(sim) != null and sim.idle_count() >= 6 and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.GUARDHOUSE):
+		if Forts.camp(sim) != Forts.OUTSIDE and sim.idle_count() >= 6 and Militia.guardhouse(sim) == null:
 			_build(sim, Defs.GUARDHOUSE)
 	elif sim.idle_count() >= 6:
-		var ring := Rings.round_the_camp(sim, 24)
-		if ring.has_area():
-			var plan := Palisade.plan(sim, ring)
-			sim.apply_command({"type": "raise_palisade", "ring": ring, "workers": Crews.suggest_workers(sim, plan)})
+		var plan := Rings.round_the_camp(sim, 24)
+		if plan != null:
+			sim.apply_command({"type": "raise_palisade", "corners": plan.corners, "gates": plan.gates, "workers": Crews.suggest_workers(sim, plan)})
 
 
 func _build(sim: Colony, kind: String) -> bool:

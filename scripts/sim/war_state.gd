@@ -2,12 +2,14 @@ extends RefCounted
 ## Everything that is remembered about the fighting. See war.gd.
 
 const Battle := preload("res://scripts/sim/battle.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 
 ## Things the player is told, each of which stops the game.
-enum Notice { QUARREL, STRANGERS, RESULT, TRUCE }
+enum Notice { QUARREL, STRANGERS, RESULT, TRUCE, WARNING }
 
 var is_on := false  ## Whether there is any fighting in this game.
+var temper := Place.Temper.HISTORY  ## What the neighbors are like. See place.gd.
 var quarrel := -1  ## The day it began, or less than 0.
 var attacks := 0  ## How many times they have come, but for a few arrows out of the grass.
 var next_raid := -1  ## The day of it, or less than 0.
@@ -25,6 +27,9 @@ var killed := 0  ## Of theirs,
 var lost := 0  ## and of ours.
 var battle: Battle = null
 var notices: Array[Dictionary] = []  ## Each with its "kind" and "day".
+var ahead: RefCounted = null  ## The same, with one more wall that is only drawn. See Forts.lay_with().
+var ahead_for := ""
+var lay: RefCounted = null  ## What the walls shut in, or null until it is asked for. Not saved. See forts.gd.
 
 
 func skill_of(id: int) -> int:
@@ -45,7 +50,7 @@ func to_dict() -> Dictionary:
 	var ids := skill.keys()
 	ids.sort()
 	return {
-		"is_on": is_on, "quarrel": quarrel, "attacks": attacks, "next_raid": next_raid, "last_raid": last_raid,
+		"is_on": is_on, "temper": temper, "quarrel": quarrel, "attacks": attacks, "next_raid": next_raid, "last_raid": last_raid,
 		"snipes": snipes, "next_snipe": next_snipe, "is_truce": is_truce, "blood": blood, "paid": paid, "taken": taken,
 		"arms": arms, "drills": drills, "skill": ids.map(func(id: int) -> Array: return [id, skill[id]]),
 		"killed": killed, "lost": lost, "battle": battle.to_dict() if battle != null else {}, "notices": notices.duplicate(true),
@@ -58,6 +63,8 @@ func from_dict(data: Dictionary, whole: Callable) -> void:
 		return
 	for key: String in ["is_on", "is_truce", "drills"]:
 		set(key, data[key])
+	lay = null
+	temper = int(data["temper"]) as Place.Temper
 	for key: String in ["quarrel", "attacks", "next_raid", "last_raid", "snipes", "next_snipe", "blood", "paid", "taken", "arms", "killed", "lost"]:
 		set(key, int(data[key]))
 	skill.clear()

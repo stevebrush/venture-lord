@@ -5,6 +5,10 @@ extends RefCounted
 ## In the order they come when a map is turned a quarter at a time.
 enum Coast { EAST, SOUTH, WEST, NORTH }
 
+## What the neighbors are like: as they were at Jamestown, or as the player has chosen for a run of
+## Survival. Friendly ones only fight if they are wronged. Aggressive ones want the colony gone.
+enum Temper { HISTORY, FRIENDLY, AGGRESSIVE }
+
 const B := preload("res://scripts/sim/balance.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const JamestownLand := preload("res://scripts/sim/jamestown_land.gd")
@@ -41,6 +45,7 @@ var neighbors := Peoples.PASPAHEGH  ## Whose country it is. See peoples.gd.
 ## Who lives farther off, past the edge of the map, and which Expedition.Goal is to go to them.
 var others: Dictionary[int, String] = {}
 var fighting := false  ## Whether there is any. Only the start screen turns it on: see war.gd.
+var temper := Temper.HISTORY  ## Only matters where there is fighting.
 var chaplain := ""  ## His name, if it is known.
 ## Days that the ship which brought them lies at the landing place before it sails for
 ## home, or 0 if it has gone already. Newport's left Jamestown on 22 June 1607.

@@ -85,7 +85,12 @@ static func sample(maker: Maker) -> void:
 	for x: int in [-2, -1, 1, 2]:
 		var from := maker.points.size()
 		wall(maker, x + 5)
-		_shift(maker, from, Vector3(x, 0, 0))
+		shift(maker, from, Vector3(x, 0, 0))
+	gate(maker)
+
+
+## A gate standing open.
+static func gate(maker: Maker) -> void:
 	gate_frame(maker)
 	for side: float in [-1.0, 1.0]:
 		var from := maker.points.size()
@@ -95,7 +100,7 @@ static func sample(maker: Maker) -> void:
 			maker.points[i] = Vector3(side * (0.42 + absf(point.z)), point.y, point.x + 0.08)
 
 
-static func _shift(maker: Maker, from: int, by: Vector3) -> void:
+static func shift(maker: Maker, from: int, by: Vector3) -> void:
 	for i in range(from, maker.points.size()):
 		maker.points[i] += by
 
@@ -127,6 +132,31 @@ static func guard_yard(maker: Maker) -> void:
 	maker.tube([[0.0, 0.13, 0.13], [0.03, 0.14, 0.14]], 10, RED * 0.7, Basis(), Vector3(-0.38, 0, 0.92))
 	maker.tube([[0.03, 0.128, 0.128], [0.21, 0.128, 0.128]], 10, Color(0.10, 0.15, 0.26), Basis(), Vector3(-0.38, 0, 0.92))
 	maker.tube([[0.21, 0.14, 0.14], [0.24, 0.13, 0.13]], 10, CLOTH, Basis(), Vector3(-0.38, 0, 0.92))
+
+
+## A guard post: a small platform on legs with a roof of bark, for two men to look out from.
+static func guard_post(maker: Maker, stage: int, stages: int) -> void:
+	const HIGH := 0.95
+	var up := clampf(float(stage) / stages, 0.0, 1.0)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			var tall := 1.85 if z > 0.0 else 1.62
+			BuildingModels.beam(maker, Vector3(x * 0.40, 0, z * 0.40), Vector3(x * 0.34, maxf(0.3, tall * up), z * 0.34), 0.075, BARK * 1.2)
+	if up < 0.5:
+		return
+	maker.box(Vector3(0, HIGH, 0), Vector3(0.88, 0.05, 0.88), BuildingModels.BOARDS * 0.9)
+	if up < 1.0:
+		return
+	for side: float in [-1.0, 1.0]:
+		BuildingModels.beam(maker, Vector3(side * 0.39, 0.10, -0.39), Vector3(side * 0.36, HIGH, 0.36), 0.045, BuildingModels.TIMBER_DARK)
+		for rail: float in [0.14, 0.27]:  # Breast high, to shoot over.
+			maker.box(Vector3(side * 0.39, HIGH + rail, 0), Vector3(0.04, 0.10, 0.84), BuildingModels.BOARDS * 0.8)
+			maker.box(Vector3(0, HIGH + rail, side * 0.39), Vector3(0.84, 0.10, 0.04), BuildingModels.BOARDS * (0.8 if side > 0.0 else 0.7))
+	maker.box(Vector3(0, 1.76, 0), Vector3(1.12, 0.05, 1.16), BARK * 1.5, Basis(Vector3.RIGHT, -0.27))
+	for i in 5:  # Up a ladder behind.
+		maker.box(Vector3(0, 0.16 + i * 0.17, -0.62 + i * 0.045), Vector3(0.26, 0.028, 0.028), BuildingModels.TIMBER)
+	for side: float in [-0.13, 0.13]:
+		BuildingModels.beam(maker, Vector3(side, 0, -0.66), Vector3(side, 1.05, -0.40), 0.035, BuildingModels.TIMBER)
 
 
 # --- What they fight with ----------------------------------------------------

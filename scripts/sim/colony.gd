@@ -66,7 +66,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 63
+const SAVE_VERSION := 64
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -208,7 +208,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	map.generate(rng, place)
 	neighbors.who = place.neighbors
 	is_tidal = place.is_tidal
-	war.is_on = place.fighting
+	War.set_out(self, place)
 	neighbors.bargains_hard = place.bargains_hard
 	neighbors.relief_from = B.RELIEF_FROM if place.bargains_hard else -1
 	for goal in place.others:

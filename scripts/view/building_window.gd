@@ -245,7 +245,7 @@ func _show_building_state() -> void:
 	_progress.value = floorf((1.0 - _building.progress() if _building.dismantling else _building.progress()) * 100.0)
 	_drawback.text = _ground_text() if not _building.done and not _building.dismantling else ""
 	_drawback.visible = _drawback.text != ""
-	drill.visible = not _is_plan() and _building.done and not _building.dismantling and _building.job() == Defs.Job.GUARD
+	drill.visible = not _is_plan() and _building.done and not _building.dismantling and _building.kind == Defs.GUARDHOUSE
 	drill.set_pressed_no_signal(_sim.war.drills)
 	_rows.show_rows(_plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else (_finished_rows() if _building.done else _site_rows()))
 	_planning.visible = _is_plan()
@@ -388,7 +388,7 @@ func _finished_rows() -> Array[Dictionary]:
 	if _building.kind == Defs.PALISADE:
 		rows.append_array(WarWords.wall_rows(_sim, _building))
 	if _building.job() == Defs.Job.GUARD:
-		rows.append_array(WarWords.guard_rows(_sim))
+		rows.append_array(WarWords.guard_rows(_sim, _building))
 	if _building.job() == Defs.Job.COOPER:
 		rows.append_array(_cooper_rows())
 	if _building.job() == Defs.Job.SPLIT:
