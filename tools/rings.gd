@@ -1,9 +1,9 @@
 extends RefCounted
 ## Finds somewhere that a palisade can go, for tests and tools, where nobody can draw one.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -55,7 +55,7 @@ static func _round_it(sim: Colony, size: Vector2i, step: int) -> Building:
 ## With gates and bulwarks, or null if it can't stand there or the camp isn't in it.
 static func _if_it_will_do(sim: Colony, line: Array[Vector2i], in_each_side := false) -> Building:
 	var made := with_gates(sim, line, in_each_side)
-	if Palisade.problem(sim, made) != "" and not _only_trees(sim, made) or Forts.lay_with(sim, made).yard_at(sim.map.start) == Forts.OUTSIDE:
+	if Palisade.problem(sim, made) != "" and not _only_trees(sim, made) or not Approach.lay_with(sim, made).is_behind(sim.map.start):
 		return null
 	clear(sim, made)
 	return made if Palisade.problem(sim, made) == "" else null
@@ -92,7 +92,7 @@ static func _on_land(sim: Colony, ring: Array[Vector2i]) -> Array[Array]:
 
 
 ## How many cells anyone could walk to from the camp without crossing it, or 0 if they could get right
-## away. Quick to find out, where asking what the yards would be is not.
+## away. Quick to find out, where asking what raiders could walk to is not.
 static func _shut_in(sim: Colony, line: Array[Vector2i], camp: Vector2i) -> int:
 	var seen := {}
 	for piece in Palisade.pieces(line):

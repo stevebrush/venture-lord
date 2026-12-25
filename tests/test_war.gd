@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 ## Fighting: the switch for it, the first attack as it was in 1607, the palisade and the guard,
 ## and marching on the neighbors' town.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -12,8 +13,8 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -209,17 +210,18 @@ func test_the_great_attack() -> void:
 	_fight_out(sim)
 
 
-## A wall round the camp that stops the way over the neck too. The rest of the island is still
-## outside it.
-func test_what_is_inside() -> void:
+## A wall round the camp that stops the way over the neck too, so that they can walk to nothing on the island.
+func test_what_a_wall_is_in_the_way_of() -> void:
 	var sim := _at_peace()
 	for line: Array in [[Vector2i(64, 88), Vector2i(80, 92), Vector2i(68, 102)], [Vector2i(64, 91), Vector2i(76, 90), Vector2i(76, 102), Vector2i(66, 102)]]:
 		var corners: Array[Vector2i] = []
 		corners.assign(line)
-		var land := Forts.lay_with(sim, Palisade.plan(sim, corners))
-		check(land.yards.size() == 1 and land.yard_at(sim.map.start) != Forts.OUTSIDE, "the camp is inside")
-		check_eq(land.yard_at(Vector2i(100, 105)), Forts.OUTSIDE, "the rest of the island isn't")
-		check(land.cut_off.has(WorldMap.index_of(Vector2i(100, 105))), "though nobody can walk there")
+		var made := Palisade.plan(sim, corners, [] as Array[Vector2i], corners)
+		var land := Approach.lay_with(sim, made)
+		var far := Vector2i(100, 105)
+		check(land.is_behind(sim.map.start) and land.is_behind(far) and land.part_at(far) != land.part_at(sim.map.start), "it stands before the camp and the rest of the island")
+		check(not land.between(land.beyond, land.part_at(sim.map.start)).is_empty(), "they would come up against it")
+		check(Approach.with_wall(sim, made)["walk"].is_empty(), "there is nothing left that they can walk to")
 
 
 func test_a_palisade() -> void:
@@ -229,7 +231,7 @@ func test_a_palisade() -> void:
 	check_eq(int(made.def()["timber"]), ceili((made.posts.size() + made.gates.size() * 4 + made.bulwarks.size() * 12) / 2.0), "what it costs")
 	check(made.gates.size() > 0 and made.bulwarks.size() >= 3, "its gates and bulwarks")
 	var middle := Fighting.middle(sim)
-	check_eq(Forts.camp(sim), Forts.OUTSIDE, "it is no use until it is up")
+	check(not Approach.is_walled(sim), "it is no use until it is up")
 	check(sim.map.is_walkable(made.posts[0]), "nobody is in the way until it is up")
 	var half := false
 	for i in 30 * B.TICKS_PER_DAY:
@@ -246,8 +248,8 @@ func test_a_palisade() -> void:
 	check_eq(Militia.bulwarks(sim).size(), made.bulwarks.size(), "with its bulwarks")
 	check(sim.workers_at(made.id).is_empty() and made.delivered == 0, "the builders are free, with nothing left over")
 	check(made.posts.all(func(cell: Vector2i) -> bool: return not sim.map.is_walkable(cell)), "it stands in the way")
-	var yard := Forts.lay(sim).yards[Forts.camp(sim)]
-	var beside := yard.posts[made.gates[0]]
+	check(Approach.is_walled(sim), "raiders can't walk in")
+	var beside: Array = Approach.lay(sim).beside[made.gates[0]].values()
 	check(sim.map.reachable(beside[0], beside[1]), "the gates stand open")
 	Palisade.shut(sim, made.gates, true)
 	check(not sim.map.is_walkable(made.gates[0]), "until they are shut")
@@ -257,7 +259,7 @@ func test_a_palisade() -> void:
 	var again := Colony.new()
 	again.from_dict(JSON.parse_string(sim.to_json()))
 	check_eq(Palisade.standing(again)[0].up, made.up, "it is saved")
-	check_eq(Forts.lay(again).yards.size(), Forts.lay(sim).yards.size(), "and what it holds")
+	check_eq(Approach.lay(again).parts, Approach.lay(sim).parts, "and what it is in the way of")
 	check(sim.apply_command({"type": "dismantle", "id": Militia.bulwarks(sim)[0].id}) != "", "a bulwark can't be taken down by itself")
 	var lumber := Construction.lumber_to_spare(sim)
 	var back := Palisade.lumber_back(made)
@@ -271,7 +273,7 @@ func test_a_palisade() -> void:
 	check(Palisade.standing(sim).is_empty() and Militia.bulwarks(sim).is_empty(), "it is gone, bulwarks and all")
 	check(posts.all(func(cell: Vector2i) -> bool: return sim.map.is_walkable(cell)), "and out of the way")
 	check(absi(Construction.lumber_to_spare(sim) - lumber - back) <= 1, "with half its lumber: %d and %d make %d" % [lumber, back, Construction.lumber_to_spare(sim)])
-	check(sim.map.is_walkable(middle) and Forts.camp(sim) == Forts.OUTSIDE, "and the camp is as it was")
+	check(sim.map.is_walkable(middle) and not Approach.is_walled(sim), "and the camp is as it was")
 
 
 ## It can be begun with nothing, and goes up as lumber comes in, but never takes what is set
@@ -351,7 +353,7 @@ func test_one_side_is_out() -> void:
 		var corners: Array[Vector2i] = []
 		corners.assign(line)
 		var made := Palisade.plan(sim, corners)
-		var outs := PalisadeView.ways_out(sim, made, Forts.lay_with(sim, made))
+		var outs := PalisadeView.ways_out(sim, made, Approach.lay_with(sim, made))
 		check(Palisade.pieces(corners).all(func(piece: Palisade.Piece) -> bool: return outs[piece.cell].y < 0.0), "out is toward the creek: %s" % [line])
 
 
@@ -449,29 +451,26 @@ func test_walls_join_up() -> void:
 	var left := at + Vector2i(-10, 6)
 	var right := at + Vector2i(10, 6)
 	_put_up(sim, Palisade.plan(sim, [left, tip, right] as Array[Vector2i]))
-	check_eq(Forts.yard_at(sim, at), Forts.OUTSIDE, "while there is a gap")
+	check(not Approach.is_behind(sim, at), "while there is a gap")
 	var last := Palisade.plan(sim, [right, left] as Array[Vector2i])
 	Rings.clear(sim, last)
 	check_eq(Palisade.problem(sim, last), Palisade.NEEDS_GATE, "closing it with no gate")
 	last = Rings.with_gates(sim, [right, left] as Array[Vector2i])
 	check(last.gates.size() == 1, "a gate in the middle")
-	check(not Forts.lay_with(sim, last).yards.is_empty(), "what it would hold can be seen first")
+	check(Approach.lay_with(sim, last).is_behind(at), "what it would do can be seen first")
 	_put_up(sim, last)
-	var yard := Forts.yard_at(sim, at)
-	check(yard != Forts.OUTSIDE, "now it is a fort with three sides")
-	check(Forts.yard_at(sim, tip + Vector2i(-6, 0)) == Forts.OUTSIDE, "and what is beyond it is outside")
+	check(Approach.is_behind(sim, at), "now it is a fort with three sides")
+	check(not Approach.is_behind(sim, tip + Vector2i(-6, 0)), "and they can still walk to what is beyond it")
 	check(sim.map.reachable(at, sim.map.town), "with a way out")
-	Palisade.shut(sim, Forts.lay(sim).yards[yard].gates, true)
+	Palisade.shut(sim, last.gates, true)
 	check(not sim.map.reachable(at, sim.map.town), "but none past its walls")
-	Palisade.shut(sim, Forts.lay(sim).yards[yard].gates, false)
+	Palisade.shut(sim, last.gates, false)
 
-	# One inside the other.
-	_put_up(sim, Rings.with_gates(sim, Rings.corners(Rect2i(at - Vector2i(2, 1), Vector2i(6, 6)))))
-	var land := Forts.lay(sim)
-	var inner := land.yard_at(at)
-	check(inner != Forts.OUTSIDE and land.yards.size() == 2 and land.yards[inner].depth == 2, "a yard inside a yard")
-	check_eq(land.heart(land.yards[inner].parent), inner, "which is where they would fall back to")
-	check(land.holds(land.yards[inner].parent, at), "and is inside both")
+	# One within the other. They come up against the outer one first.
+	_put_up(sim, Rings.with_gates(sim, Rings.corners(Rect2i(at - Vector2i(3, 2), Vector2i(8, 8)))))
+	var land := Approach.lay(sim)
+	check(land.part_at(at) != land.part_at(at + Vector2i(0, 6)) if sim.map.is_walkable(at + Vector2i(0, 6)) else true, "a wall within a wall")
+	check(land.between(land.beyond, land.part_at(at)).has(tip + Vector2i(0, 0)) and not land.beside[Palisade.standing(sim)[-1].gates[0]].has(land.beyond), "the outer one is in the way of both")
 
 
 ## A corner of a fort walled off, so that part of its wall is the old one.
@@ -481,15 +480,15 @@ func test_a_keep_in_the_corner() -> void:
 	var low := at - Vector2i(9, 9)
 	var high := at + Vector2i(9, 9)
 	_put_up(sim, Rings.with_gates(sim, Rings.corners(Rect2i(low, high - low + Vector2i.ONE))))
-	var before := Forts.lay(sim).yards[Forts.yard_at(sim, at)].posts.size()
+	var before := Approach.lay(sim).between(Approach.lay(sim).beyond, Approach.lay(sim).part_at(at)).size()
 	var wall := _put_up(sim, Rings.with_gates(sim, [Vector2i(at.x, low.y), at, Vector2i(low.x, at.y)] as Array[Vector2i]))
 	check(wall.gates.size() > 0, "there is a gate between the two")
-	var land := Forts.lay(sim)
-	var keep := land.yard_at(low + Vector2i(3, 3))
-	var whole := land.yard_at(high - Vector2i(3, 3))
-	check(land.yards.size() == 2 and land.yards[keep].parent == whole and land.heart(whole) == keep, "the smaller is where they fall back to")
-	check_eq(land.yards[whole].posts.size(), before, "and the wall round both is held first")
-	check(land.yards[keep].posts.has(low + Vector2i(3, 0)) and land.yards[keep].posts.has(wall.gates[0]), "its own wall is partly the old one")
+	var land := Approach.lay(sim)
+	var keep := land.part_at(low + Vector2i(3, 3))
+	var whole := land.part_at(high - Vector2i(3, 3))
+	check(keep != whole and not land.beside[wall.gates[0]].has(land.beyond), "one has to be got past to get to the other")
+	check(absi(land.between(land.beyond, whole).size() - before) <= 1, "and the wall round both is held first")
+	check(land.beside[low + Vector2i(3, 0)].has(keep) and land.beside[low + Vector2i(3, 0)].has(land.beyond), "part of its wall is the old one")
 
 
 ## The middle of level, empty ground with room for this much each way.
@@ -509,7 +508,7 @@ func test_shutting_the_gates() -> void:
 	for size: int in [30, 200]:
 		var sim := _at_peace(2)
 		var made := _fort(sim, 5)
-		check(not Fighting.is_bare(sim, Forts.camp(sim)), "all of it is protected")
+		check_eq(Approach.way_to(sim, sim.map.start), Approach.Way.HELD, "all of it is protected")
 		sim.apply_command({"type": "dev_raid", "size": size})
 		check_eq(sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT}), "", "shutting the gates")
 		var was_shut := false
@@ -522,7 +521,7 @@ func test_shutting_the_gates() -> void:
 			if fight != null and fight.gates_shut:
 				was_shut = true
 				for foe in fight.foes:
-					got_in += int(foe.does != Battle.Does.GONE and Forts.yard_at(sim, Vector2i(foe.pos.round())) != Forts.OUTSIDE)
+					got_in += int(foe.does != Battle.Does.GONE and Approach.is_behind(sim, Vector2i(foe.pos.round())))
 		check(was_shut, "the gates are shut")
 		check_eq(got_in, 0, "nobody gets over a wall that is protected: %d" % size)
 		check(sim.war.battle == null, "it ends")
@@ -606,8 +605,8 @@ func test_over_the_water() -> void:
 	check(cut != null, "a wall across the neck")
 	_put_up(sim, cut)
 	_man(sim, 3)
-	check(Forts.lay(sim).cut_off.has(WorldMap.index_of(sim.map.start)), "it shuts off all of the island")
-	check_eq(Forts.camp(sim), Forts.OUTSIDE, "which is no fort")
+	check(Approach.is_behind(sim, sim.map.start), "it shuts off all of the island")
+	check(Approach.way_to(sim, sim.map.start) == Approach.Way.WATER and not Approach.is_walled(sim), "but not the water")
 	sim.apply_command({"type": "dev_raid", "size": 30})
 	check(sim.war.battle != null and sim.war.battle.by_water, "they come by water")
 	check(sim.map.reachable(sim.war.battle.from, sim.map.start), "and land on this side")
@@ -637,7 +636,7 @@ func _across_the_neck(sim: Colony) -> Building:
 				continue
 			var made := Palisade.plan(sim, ends, [] as Array[Vector2i], ends)
 			Rings.clear(sim, made)
-			if Palisade.wrong(sim, made).is_empty() and Forts.lay_with(sim, made).is_too_big:
+			if Palisade.wrong(sim, made).is_empty() and Approach.lay_with(sim, made).is_behind(sim.map.start):
 				made = Rings.with_gates(sim, ends)
 				if Palisade.problem(sim, made) == "":
 					best = made
@@ -670,30 +669,96 @@ func test_torches() -> void:
 	check(lit > 0, "nothing was ever set alight")
 
 
-## If too many get over the outer wall, the few who hold it go to the one inside.
-func test_falling_back() -> void:
-	for seed_value in 8:  # It is down to luck how many get over.
+## If they get over the outer wall, the gate in the one within is shut before they come to it.
+func test_a_wall_within_a_wall() -> void:
+	var shut := 0
+	for seed_value in 4:  # It is down to luck how many get over.
 		var sim := _at_peace(seed_value)
+		var inner: Building = null
 		for size: int in [22, 12]:
-			_put_up(sim, Rings.round_the_camp(sim, size))
+			inner = _put_up(sim, Rings.round_the_camp(sim, size))
 		for settler in sim.settlers.slice(5):
 			settler.sick = 100
 		sim.apply_command({"type": "dev_raid", "size": 200})
 		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
-		var outer := Forts.camp(sim)
-		var yard := outer
-		var fell_back := false
+		var gate := inner.gates[0]
+		var is_front: bool = Approach.lay(sim).beside[gate].has(Approach.lay(sim).beyond)
 		for i in LONGEST:
 			if sim.war.battle == null:
 				break
-			fell_back = fell_back or sim.war.battle.fell_back
-			yard = sim.war.battle.yard
+			var fight := sim.war.battle
+			if not is_front and fight.shut.has(gate):
+				shut += 1
+				check(fight.got_over + fight.broke_in > 0, "it was shut before anyone got past the outer one")
 			sim.tick()
-		check(sim.war.battle == null, "it ends")
-		if fell_back:
-			check(yard == Forts.lay(sim).heart(outer) and yard != outer, "they hold the inner one")
-			return
-	check(false, "nobody ever fell back")
+		check(sim.war.battle == null and sim.map.is_walkable(gate), "it ends, and the gate is open again")
+	check(shut > 0, "nobody ever shut the inner gate")
+
+
+## With a wall through the middle of the colony, they go for the half that they can walk to, and people hide.
+func test_a_divided_town() -> void:
+	var sim := _at_peace()
+	var made := Rings.round_the_camp(sim)
+	_put_up(sim, made)
+	_man(sim, 2)
+	var out: Array[Building] = []
+	for kind: String in [Defs.STOREHOUSE, Defs.BUNKHOUSE]:
+		for cell in Tasks.cells_around(sim, sim.buildings[0].rect(), 4000):
+			if not Approach.is_behind(sim, cell) and sim.apply_command({"type": "place_building", "kind": kind, "cell": cell, "workers": _some(sim, 10), "trees": [] as Array[Vector2i]}) == "":
+				break
+		sim.apply_command({"type": "dev_finish", "id": 0})
+		out.append(sim.buildings.back())
+	check(out[0].kind == Defs.STOREHOUSE and out[1].kind == Defs.BUNKHOUSE and not Approach.is_behind(sim, out[0].cell), "a store and a bunkhouse that they can walk to")
+	out[0].add(B.Good.FOOD, 60)
+	sim.buildings[0].add(B.Good.FOOD, 90)
+	sim.apply_command({"type": "dev_raid", "size": 30})
+	check_eq(sim.war.battle.target, out[0].id, "they go for the store in the open, though there is more in the other")
+	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
+	_fight_out(sim)
+	sim.war.last_raid = -100
+	out[0].stock.clear()
+	sim.buildings[0].add(B.Good.FOOD, 200)
+	Housing.house_people(sim)
+	sim.apply_command({"type": "dev_raid", "size": 200})
+	var fight := sim.war.battle
+	check_eq(Approach.way_to(sim, fight.place), Approach.Way.WALK, "and so do two hundred")
+	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
+	var most := 0
+	while sim.war.battle != null and not fight.is_over:
+		sim.tick()
+		if fight.tick % 20 == 0:
+			most = maxi(most, fight.foes.filter(func(foe: Battle.Foe) -> bool: return foe.pos.distance_to(Vector2(fight.place)) <= 12.0).size())
+	check(most >= 100, "without stopping at the wall on the way: %d of them" % most)
+	_fight_out(sim)
+
+
+## Whoever has no gun runs for a roof that he can get to in time. Nobody can shoot him there, but fire drives him out.
+func test_hiding() -> void:
+	var sim := _at_peace()
+	for cell in Tasks.cells_around(sim, sim.buildings[0].rect(), 900):
+		if sim.apply_command({"type": "place_building", "kind": Defs.BUNKHOUSE, "cell": cell, "workers": _some(sim, 6), "trees": [] as Array[Vector2i]}) == "":
+			break
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	var home: Building = sim.buildings.back()
+	sim.apply_command({"type": "dev_raid", "size": 30})
+	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
+	var fight := sim.war.battle
+	var those := fight.men.filter(func(man: Battle.Man) -> bool: return man.hides == home.id)
+	check_eq(those.size(), 30, "as many as it has beds for")
+	check(those.all(func(man: Battle.Man) -> bool: return man.weapon == Battle.Weapon.NONE), "and nobody with a gun")
+	for i in 100:
+		sim.tick()
+	var hidden := fight.men.filter(func(man: Battle.Man) -> bool: return Fighting.is_hidden(sim, man))
+	check(hidden.size() >= 25, "they are behind the door: %d" % hidden.size())
+	var kept := Colony.new()
+	kept.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(kept.to_json(), sim.to_json(), "it is saved")
+	var field := Fighting._look_over(sim, fight)
+	check(not hidden.is_empty() and hidden.all(func(man: Battle.Man) -> bool: return Fighting._closest_man(fight, field, sim.settler_by_id(man.id).pos, 0.1) != man.id), "nobody can see them")
+	fight.lit.append(home.id)
+	Fighting._drive_out(sim, fight, home.id)
+	check(fight.men.all(func(man: Battle.Man) -> bool: return man.hides != home.id or man.is_hurt), "until it burns")
+	_fight_out(sim)
 
 
 ## The guns that hunt aren't the guns for war, but a hunter who hears the alarm brings his.
@@ -860,10 +925,9 @@ func test_a_wall_that_shuts_in_nothing() -> void:
 	var made := Rings.with_gates(sim, [Vector2i(83, 87), Vector2i(83, 108)] as Array[Vector2i])
 	Rings.clear(sim, made)
 	_put_up(sim, made)
-	check_eq(Forts.camp(sim), Forts.OUTSIDE, "the camp isn't inside")
-	check(Forts.lay(sim).yards.is_empty(), "and the empty country behind it is no fort")
+	check(not Approach.is_walled(sim), "they can walk to the camp")
 	sim.apply_command({"type": "dev_raid", "size": 30})
-	check_eq(sim.war.battle.yard, Forts.OUTSIDE, "so they fall back to the camp")
+	check_eq(Fighting.guarded(sim), Approach.Way.WALK, "so there is no wall to stand at")
 	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	_fight_out(sim)
 	check(_last(sim)["down"] >= 3, "and shoot at them: %s" % _last(sim))

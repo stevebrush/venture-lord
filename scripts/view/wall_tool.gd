@@ -3,9 +3,9 @@ extends RefCounted
 ## putting bulwarks and gates in. It only knows what is planned, and changes nothing in the colony. A
 ## plan is kept until it is built or begun again, so that trees in its way can be cut first.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -26,6 +26,8 @@ var made: Building = null  ## All of it as planned, with the mouse as the next c
 var problem := ""
 var wrong: Dictionary[Vector2i, String] = {}  ## The parts that can't be where they are.
 var covered: Dictionary[Vector2i, bool] = {}  ## Those that a bulwark would protect.
+
+var does := {}  ## What it would do. See Approach.with_wall(). Empty while it is being drawn.
 
 var _was := Vector2i.ZERO  ## Where the corner that is moving was,
 var _gates_were: Array[Vector2i] = []  ## and the gates, and the bulwarks.
@@ -49,6 +51,7 @@ func clear() -> void:
 	problem = ""
 	wrong.clear()
 	covered.clear()
+	does = {}
 	_seen = []
 
 
@@ -148,7 +151,7 @@ func work_out(sim: Colony, next := Colony.NOWHERE) -> void:
 	var line := corners.duplicate()
 	if next != Colony.NOWHERE and not line.is_empty():
 		line.append(next)
-	var seen := [line, gates.duplicate(), bulwarks.duplicate(), edits, sim.revision]
+	var seen := [line, gates.duplicate(), bulwarks.duplicate(), edits, sim.revision, doing == Doing.DRAWING]
 	if seen == _seen:
 		return
 	_seen = seen
@@ -157,12 +160,14 @@ func work_out(sim: Colony, next := Colony.NOWHERE) -> void:
 		problem = ""
 		wrong.clear()
 		covered.clear()
+		does = {}
 		return
 	made = Palisade.plan(sim, line, gates, bulwarks, edits)
 	made.id = Building.PLANNED
 	wrong = Palisade.wrong(sim, made)
 	covered = Palisade.full_cover(made)
 	problem = Palisade.problem(sim, made)
+	does = Approach.with_wall(sim, made) if doing != Doing.DRAWING else {}
 
 
 # --- Drawing -----------------------------------------------------------------
@@ -317,16 +322,3 @@ func turn_gate(sim: Colony, cell: Vector2i) -> String:
 		gates.append(spot)
 	work_out(sim)
 	return ""
-
-
-# --- What it would do --------------------------------------------------------
-
-
-## The yards that a wall is part of, standing or only drawn.
-static func yards_of(sim: Colony, wall: Building) -> Array[Forts.Yard]:
-	var land := Forts.lay_with(sim, wall)
-	var found: Array[Forts.Yard] = []
-	for id in land.yards:
-		if Palisade.cells(wall).any(func(cell: Vector2i) -> bool: return land.yards[id].posts.has(cell)):
-			found.append(land.yards[id])
-	return found

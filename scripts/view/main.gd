@@ -1040,7 +1040,7 @@ func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
 		elif _tool == Hud.Tool.WALL:
 			_map.cursor.clear_area()
 		if _tool == Hud.Tool.WALL:
-			_map.selection.clear_area()
+			_show_open(_walls.does.get("walk", []))
 		return
 	var wall := selected if selected != null and selected.kind == Defs.PALISADE else null
 	if selected != null and selected.kind == Defs.BULWARK:
@@ -1052,6 +1052,17 @@ func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
 	_map.palisade.show_bare(sim, wall, covered)
 	if wall.done:
 		_map.wall_sides.assign(Palisade.sides(wall, covered))
+
+
+## Puts a red line round the buildings that raiders could still walk to, once the wall is up.
+func _show_open(those: Array) -> void:
+	var cells: Array[Vector2i] = []
+	for each: Building in those:
+		cells.append_array(WorldMap.cells_in(each.rect()))
+	if cells.is_empty():
+		_map.selection.clear_area()
+	else:
+		_map.outline_cells(_map.selection, cells, Outline.BAD)
 
 
 func _describe_wall(cell: Vector2i) -> String:

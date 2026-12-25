@@ -3,13 +3,14 @@ extends Node3D
 ## shoots, and the arrows, flashes and smoke. What happens is worked out in fighting.gd, and none
 ## of this changes it.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
+const Fighting := preload("res://scripts/sim/fighting.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -218,7 +219,7 @@ func _show_canoes(sim: Colony) -> void:
 
 func _find_steps(sim: Colony) -> void:
 	_steps.clear()
-	var land := Forts.lay(sim)
+	var land := Approach.lay(sim)
 	_bulwarks.clear()
 	for made in Palisade.standing(sim):
 		var outs := PalisadeView.ways_out(sim, made, land)
@@ -226,9 +227,10 @@ func _find_steps(sim: Colony) -> void:
 			if Palisade.is_up(made, cell, Palisade.Part.BULWARK):
 				_bulwarks[cell] = outs[cell]
 				continue
-			for id in land.yards:
-				if land.yards[id].posts.has(cell) and Palisade.is_up(made, cell, Palisade.Part.POST) and Vector2(land.yards[id].posts[cell][0] - cell).dot(outs[cell]) < 0.0:
-					_steps[land.yards[id].posts[cell][0]] = [Vector2(made.up[cell][Palisade.Up.X], made.up[cell][Palisade.Up.Y]) / 100.0, outs[cell]]
+			if Palisade.is_up(made, cell, Palisade.Part.POST):
+				for spot: Vector2i in land.beside[cell].values():
+					if Vector2(spot - cell).dot(outs[cell]) < 0.0:
+						_steps[spot] = [Vector2(made.up[cell][Palisade.Up.X], made.up[cell][Palisade.Up.Y]) / 100.0, outs[cell]]
 
 
 # --- Ours --------------------------------------------------------------------
@@ -309,6 +311,12 @@ func _stand_to(sim: Colony, given: Dictionary, settler: Settler) -> void:
 		given["lift"] = WarModels.STEP
 		given["aside"] = _steps[settler.cell()][0] - out * LEDGE + out.orthogonal() * (settler.id % 5 - 2) * 0.17 - Vector2(settler.cell())
 		given["face"] = out
+
+
+## Whether someone has shut himself in somewhere until it is over.
+func is_hidden(sim: Colony, settler: Settler) -> bool:
+	var man: Battle.Man = _fight.man(settler.id) if _fight != null else null
+	return man != null and man.hides != 0 and Fighting.is_hidden(sim, man)
 
 
 func _foe(id: int) -> Battle.Foe:

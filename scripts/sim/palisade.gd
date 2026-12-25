@@ -9,13 +9,13 @@ extends RefCounted
 ## (Building.up), and changing a wall is no more than changing what is wanted: what no longer
 ## belongs is pulled down first, and then what is missing goes up.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -690,7 +690,7 @@ static func work_cell(sim: Colony, settler: Settler, made: Building) -> Vector2i
 	var camp := Tasks.gathering_cell(sim)
 	var here := settler.cell()
 	var best := Colony.NOWHERE
-	for step in Forts.ROUND:
+	for step in Approach.ROUND:
 		var spot := part + step
 		if sim.map.is_walkable(spot) and sim.map.reachable(here, spot) and part_at(made, spot) == Part.NONE:
 			if best == Colony.NOWHERE or WorldMap.distance(spot, camp) < WorldMap.distance(best, camp):

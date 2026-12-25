@@ -45,9 +45,9 @@ var killed := 0  ## Of theirs,
 var lost := 0  ## and of ours.
 var battle: Battle = null
 var notices: Array[Dictionary] = []  ## Each with its "kind" and "day".
-var ahead: RefCounted = null  ## The same, with one more wall that is only drawn. See Forts.lay_with().
+var ahead: RefCounted = null  ## The same, with one more wall that is only drawn. See Approach.lay_with().
 var ahead_for := ""
-var lay: RefCounted = null  ## What the walls shut in, or null until it is asked for. Not saved. See forts.gd.
+var lay: RefCounted = null  ## What the walls shut in, or null until it is asked for. Not saved. See approach.gd.
 
 
 func skill_of(id: int) -> int:

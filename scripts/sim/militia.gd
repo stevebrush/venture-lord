@@ -5,12 +5,12 @@ extends RefCounted
 ## guns are goods in store like any other, that hunters and the watch have (Good.MUSKET), and whoever is near enough
 ## to hear the alarm comes with the one he has. At Jamestown it was John Smith who had them drill, every Saturday, on a field by the fort.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
@@ -89,18 +89,18 @@ static func fighters(sim: Colony) -> Array[Settler]:
 	return found
 
 
-## Where men stand at a bulwark, all of them: right behind it, on the inside of the wall if that has one, or
-## else toward the camp. They are drawn up on it. NOWHERE if nobody can get there.
+## Where men stand at a bulwark, all of them: right behind it, where raiders can't walk to if there is such a side, and
+## toward the camp. They are drawn up on it. NOWHERE if nobody can get there.
 static func place_at(sim: Colony, cell: Vector2i) -> Vector2i:
-	var land := Forts.lay(sim)
+	var land := Approach.lay(sim)
 	var camp := Tasks.gathering_cell(sim)
 	var best := Colony.NOWHERE
 	var least := INF
-	for step in Forts.ROUND:
+	for step in Approach.ROUND:
 		var spot := cell + step
 		if not sim.map.is_walkable(spot) or not sim.map.reachable(camp, spot):
 			continue
-		var far := WorldMap.distance(spot, camp) + (1000.0 if land.yard_at(spot) == Forts.OUTSIDE else 0.0)
+		var far := WorldMap.distance(spot, camp) + (0.0 if land.is_behind(spot) else 1000.0)
 		if far < least:
 			least = far
 			best = spot
@@ -181,9 +181,9 @@ static func parade(sim: Colony) -> Array[Vector2i]:
 	var from := place_at(sim, bulwarks(sim)[0].cell)
 	if from == Colony.NOWHERE:
 		return found
-	var land := Forts.lay(sim)
+	var land := Approach.lay(sim)
 	for cell in Tasks.cells_around(sim, Rect2i(from, Vector2i.ONE), 420):
-		if land.yard_at(cell) == land.yard_at(from) and cell.y % 2 == 0 and not sim.map.trees.has(cell) and not sim.map.is_water(cell) and sim.building_at(cell) == null:
+		if land.part_at(cell) == land.part_at(from) and cell.y % 2 == 0 and not sim.map.trees.has(cell) and not sim.map.is_water(cell) and sim.building_at(cell) == null:
 			found.append(cell)
 		if found.size() >= 40:
 			break

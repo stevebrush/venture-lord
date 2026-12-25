@@ -20,9 +20,7 @@ const GUARDS_COVER := 12.0  ## Cells from their bulwark within which nobody cree
 # --- The palisade ---
 const WALL_MOST := 500  ## Cells, in one go.
 const GATE_CLEAR := 3  ## Cells from a corner to a gate, at least, so that there is room for a bulwark.
-const YARD_LEAST := 12  ## Cells of ground that are worth calling a yard,
-const SCRAP := 60  ## Smaller than this with nothing on it, land between a wall and the water is only a bit of bank.
-const YARD_MOST := 1600  ## and that anyone could keep watch over. They would come over the water in canoes otherwise.
+const SCRAP := 60  ## Cells. Smaller than this with nothing on it, land between a wall and the water is only a bit of bank.
 ## Half loads of lumber for each Palisade.Part, and person-ticks to put it up. A post takes four days, so
 ## that forty men take two weeks or so for a camp. At Jamestown it was 19 days.
 const HALF_LOADS := {1: 1, 2: 4, 3: 12}
@@ -135,9 +133,15 @@ const TOWN_KEEPS_LEAST := 24
 const SEEN_AT := 17.0  ## How far off the alarm is raised, and how much farther with guards.
 const GUARDS_SEE := 9.0
 const CALLED := 45.0  ## Everyone within this comes in.
+const EASE := {0: 100, 1: 70, 2: 60, 3: 25}  ## What a place counts for, in percent, by Approach.Way: how they could get there.
+const EASE_TO_ROB := {0: 100, 1: 70, 2: 40, 3: 0}  ## The same for those who only come to rob.
+const LANDS_WITHIN := 40.0  ## The farthest from a place that they get out of their canoes.
+const SHORE_KEPT := 16.0  ## Cells from a bulwark with men at it that nobody lands,
+const LANDS_ROOM := 4  ## and how much shore they need, in cells.
+const HELPS_WITHIN := 22.0  ## Cells from the middle of the colony that men with guns go to keep raiders off a building.
 const WAITS := 8  ## With nobody to choose, people do what they would think of first.
 const SHUTS_AFTER := 190
-const GATE_NEAR := 4.0
+const GATE_NEAR := 4.0  ## With raiders this close to it a gate is shut, whoever is still outside.
 const RUNS := 190  ## Percent of a walk.
 const FOE_RUNS := 165
 const FLEES_AT := 205
@@ -167,11 +171,13 @@ const FORCES := 90  ## Ticks to break a gate open.
 const RUSH_FROM := 40  ## So many of them would climb a wall under fire,
 const RUSH_ODDS := 10  ## if there are as many of them to each man at the bulwark there.
 const BURNS_TWO_FROM := 60  ## Smaller raids set one building alight, and larger ones two.
-const TORCHERS := 4
+const TORCHERS := 6  ## Others take over from those who fall.
 const TORCHING := 70
-const PEOPLE_FIRST := 4.5  ## Cells. With someone this close, they see to him before any building.
+const PEOPLE_FIRST := 2.5  ## Cells. With someone this close, they see to him before any building.
 const TORCH_WITHIN := 45.0
-const OVERRUN := 7  ## Of them inside, when everyone falls back to the yard within, if there is one.
+const HIDES_IN := 10  ## People that a building with no beds has room for, while there is fighting.
+const OPEN_DOOR := 25.0  ## Cells farther that people run to hide where raiders can't walk to,
+const NO_ROOF := 10.0  ## and that they run to get under a roof there.
 const COVER_HOUSES := 45
 const COVER_TREE := 45
 ## How many of a raid shoot at a time, and never more than half, while the rest hang back. At a great attack all of them do, but

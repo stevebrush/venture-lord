@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 ## Fighting as the player meets it: drawing the palisade, the alarm, and the windows that go
 ## with them, through mouse events.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -10,7 +11,6 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
@@ -172,7 +172,8 @@ func test_drawing_the_palisade() -> void:
 	check(not wall.paused, "and gone on with")
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(3)
-	check(Forts.camp(sim) != Forts.OUTSIDE and _main._hud.window.visible, "its window stays open once it is up")
+	check(Approach.is_walled(sim) and _main._hud.window.visible, "its window stays open once it is up")
+	check(_labels().contains("Raiders can walk to") and _labels().contains("Nothing, once the gates are shut"), "it says that they can walk to nothing")
 	check(_main._map.signs.count("people") == Militia.bulwarks(sim).size(), "each bulwark asks for men")
 	_main.open_building(Militia.bulwarks(sim)[0].id)
 	await _frames(2)

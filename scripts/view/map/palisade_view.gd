@@ -1,12 +1,12 @@
 extends Node3D
 ## The palisades, going up a post at a time, and where one would go while the player draws it.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -163,7 +163,7 @@ func _show_lumber(sim: Colony) -> void:
 
 ## Which way is out at each part of a wall, as a unit across its line. It is the same side all along, so that
 ## the ledge that men stand on runs on without a break. For what is meant to be there, and for what is.
-static func ways_out(sim: Colony, made: Building, land: Forts.Lay) -> Dictionary[Vector2i, Vector2]:
+static func ways_out(sim: Colony, made: Building, land: Approach.Lay) -> Dictionary[Vector2i, Vector2]:
 	var side := _side_out(sim, made, land)
 	var found: Dictionary[Vector2i, Vector2] = {}
 	for cell in made.up:
@@ -174,8 +174,8 @@ static func ways_out(sim: Colony, made: Building, land: Forts.Lay) -> Dictionary
 
 
 ## 1.0 if out is to the left of the way it was drawn, and -1.0 if it is to the right. That is away from the
-## middle if it goes right round, or else away from the yard that it shuts in, or from what stands near it.
-static func _side_out(sim: Colony, made: Building, land: Forts.Lay) -> float:
+## middle if it goes right round, or else toward where raiders can walk to, or away from what stands near it.
+static func _side_out(sim: Colony, made: Building, land: Approach.Lay) -> float:
 	var line := Palisade.pieces(made.corners)
 	if line.is_empty():
 		return 1.0
@@ -189,10 +189,12 @@ static func _side_out(sim: Colony, made: Building, land: Forts.Lay) -> float:
 					return -side
 	var votes := 0.0
 	for piece in line:
-		for id in land.yards:
-			if land.yards[id].posts.has(piece.cell):
-				var beside := land.yards[id].posts[piece.cell]
-				votes += signf(Vector2(beside[1] - beside[0]).dot(piece.along.orthogonal()))
+		var beside: Dictionary = land.beside.get(piece.cell, {})
+		if beside.has(land.beyond):
+			for part: int in beside:
+				if part != land.beyond and land.ours.has(part):
+					votes += signf(Vector2(beside[land.beyond] - beside[part]).dot(piece.along.orthogonal()))
+					break
 	if absf(votes) * 2.0 >= line.size():
 		return signf(votes)
 	votes = 0.0
@@ -245,7 +247,7 @@ func _raise(sim: Colony) -> void:
 		leaf.queue_free()
 	_leaves.clear()
 	_piles_at.clear()
-	var land := Forts.lay_with(sim, null)
+	var land := Approach.lay_with(sim, null)
 	var all := Palisade.standing(sim)
 	for made in all:
 		if made.id == hidden:
@@ -352,7 +354,7 @@ func knob_at(corner: Vector2i) -> Vector3:
 ## For each kind of part, the places and the colors of those that have a shade.
 func _drawn(sim: Colony, made: Building, shades: Dictionary[Vector2i, Color], larger := 1.0) -> Dictionary[String, Array]:
 	var found: Dictionary[String, Array] = {}
-	var outs := ways_out(sim, made, Forts.lay_with(sim, made))
+	var outs := ways_out(sim, made, Approach.lay_with(sim, made))
 	var halves := _halves(made, outs)
 	for piece in Palisade.pieces(made.corners):
 		if not shades.has(piece.cell):

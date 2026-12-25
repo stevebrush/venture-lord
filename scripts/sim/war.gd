@@ -14,6 +14,7 @@ extends RefCounted
 ## After that they only come for a reason: see causes(). The colony can march on their town for
 ## corn too, and has to live with what comes of it. Nobody can win outright, or destroy anyone.
 
+const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
@@ -25,7 +26,6 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
-const Forts := preload("res://scripts/sim/forts.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
@@ -169,7 +169,7 @@ static func _make_truce(sim: Colony) -> void:
 ## Once there is a palisade there is little to be had by shooting out of the grass, and they
 ## come to terms. At Jamestown it was finished, and peace offered, in the same week.
 static func _see_the_wall(sim: Colony) -> void:
-	if sim.war.quarrel < 0 or sim.war.is_truce or sim.war.attacks == 0 or Forts.camp(sim) == Forts.OUTSIDE or sim.war.snipes == 0:
+	if sim.war.quarrel < 0 or sim.war.is_truce or sim.war.attacks == 0 or not Approach.is_walled(sim) or sim.war.snipes == 0:
 		return
 	sim.war.snipes = 0
 	sim.war.next_snipe = -1
@@ -213,7 +213,7 @@ static func anger(sim: Colony) -> int:
 	total -= maxi(0, sim.neighbors.regard - 55) / 2
 	total -= W.WORD_CALMS if Patience.has_peace_of_mind(sim) else 0
 	total -= W.GUARDS_PUT_OFF if Militia.guards(sim).size() >= 4 else 0
-	total -= W.WALL_PUTS_OFF if Forts.camp(sim) != Forts.OUTSIDE and not Fighting.is_bare(sim, Forts.camp(sim)) else 0
+	total -= W.WALL_PUTS_OFF if Approach.way_to(sim, Approach.best_place(sim)) == Approach.Way.HELD else 0
 	return maxi(0, total)
 
 

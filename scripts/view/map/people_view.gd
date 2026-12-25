@@ -307,7 +307,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	# The idle are in their tent or bunkhouse, but for a few whose trouble should be seen.
 	var in_despair := settler.morale < B.DESERTS_BELOW and settler.sick == 0
 	figure.root.visible = in_despair or sim.tick_count < settler.bandit_until or _keepers.has(settler.id) or not Camp.is_inside(sim, settler, tents)
-	if BoatsView.is_out_of_sight(sim, settler):
+	if BoatsView.is_out_of_sight(sim, settler) or battles != null and battles.is_hidden(sim, settler):
 		figure.root.visible = false
 	var at := figure.before.lerp(settler.pos, between)
 	var line := _builders.get(settler.cell(), []) as Array
