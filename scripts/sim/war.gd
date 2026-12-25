@@ -189,14 +189,14 @@ static func _wants_us_gone(sim: Colony) -> int:
 	return W.LAND_ANGERS - W.LAND_ANGERS * maxi(0, sim.neighbors.regard - W.LAND_REGARD) / (100 - W.LAND_REGARD)
 
 
-## How angry they are, all told. Friendship, guards and a wall that they can see is well manned make them think again.
+## How angry they are, all told. Friendship, guards, and a wall with no way over it make them think again.
 static func anger(sim: Colony) -> int:
 	var total := 0
 	for points: int in causes(sim).values():
 		total += points
 	total -= maxi(0, sim.neighbors.regard - 55) / 2
 	total -= W.GUARDS_PUT_OFF if Militia.guards(sim).size() >= 4 else 0
-	total -= W.WALL_PUTS_OFF if Forts.camp(sim) != Forts.OUTSIDE and not Fighting.is_thin(sim, Forts.camp(sim)) else 0
+	total -= W.WALL_PUTS_OFF if Forts.camp(sim) != Forts.OUTSIDE and not Fighting.is_bare(sim, Forts.camp(sim)) else 0
 	return maxi(0, total)
 
 
@@ -233,13 +233,22 @@ static func raid(sim: Colony) -> void:
 	if sim.war.quarrel >= 0 and not sim.war.is_truce:
 		sim.war.snipes = W.SNIPES
 		sim.war.next_snipe = sim.day() + sim.rng.randi_range(W.SNIPES_APART.x, W.SNIPES_APART.y)
-		Fighting.begin(sim, Battle.Kind.ATTACK, W.AGGRESSIVE_SIZE if sim.war.temper == Place.Temper.AGGRESSIVE else W.FIRST_SIZE)
+		if sim.war.temper == Place.Temper.AGGRESSIVE:
+			Fighting.begin(sim, Battle.Kind.ATTACK, W.AGGRESSIVE_SIZE, burns(W.AGGRESSIVE_SIZE))
+		else:  # They burned nothing that time.
+			Fighting.begin(sim, Battle.Kind.ATTACK, W.FIRST_SIZE)
 		if not sim.neighbors.is_met:  # They have been to the colony now, and may come in peace.
 			sim.neighbors.plan_visit(W.PEACE_AFTER, sim.rng)
 		return
 	var fields := sim.buildings.filter(func(each: Building) -> bool: return each.is_field() and each.crop.state in [Crop.State.GROWING, Crop.State.RIPE])
 	var kind := Battle.Kind.FIELDS if not fields.is_empty() and sim.rng.randi_range(0, 1) == 0 else Battle.Kind.STORES
-	Fighting.begin(sim, kind, clampi(W.RAID_SIZE.x + anger(sim) / 2, W.RAID_SIZE.x, W.RAID_SIZE.y))
+	var size := clampi(W.RAID_SIZE.x + anger(sim) / 2, W.RAID_SIZE.x, W.RAID_SIZE.y)
+	Fighting.begin(sim, kind, size, burns(size))
+
+
+## Buildings that so many of them would set alight.
+static func burns(size: int) -> int:
+	return 2 if size >= W.BURNS_TWO_FROM else 1
 
 
 # --- Marching on their town --------------------------------------------------
@@ -247,8 +256,8 @@ static func raid(sim: Colony) -> void:
 
 ## Why nobody can march on their town, or "" if they can.
 static func march_problem(sim: Colony, count: int) -> String:
-	if Militia.guardhouse(sim) == null:
-		return "Build a militia house first."
+	if Militia.guards(sim).size() < W.MARCHERS[0]:
+		return "It takes %d men from the bulwarks to lead them." % W.MARCHERS[0]
 	if not sim.neighbors.is_met:
 		return "Nobody knows the way."
 	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null:
@@ -276,10 +285,9 @@ static func _way_there(sim: Colony) -> Array[Vector2i]:
 
 ## The guards go first, and then whoever is idle.
 static func _marchers(sim: Colony, count: int) -> Array[int]:
-	var house := Militia.guardhouse(sim)
 	var ids: Array[int] = []
-	for settler in Militia.fighters(sim):
-		if ids.size() < count and (settler.site == 0 or house != null and settler.site == house.id):
+	for settler in Militia.guards(sim) + Militia.fighters(sim).filter(func(each: Settler) -> bool: return each.site == 0):
+		if ids.size() < count:
 			ids.append(settler.id)
 	return ids
 
@@ -415,8 +423,10 @@ static func make_peace(sim: Colony, in_corn: bool) -> String:
 
 
 ## Commands:
-##   {"type": "raise_palisade", "corners": Array[Vector2i], "gates": Array[Vector2i], "workers": Array[int]}
-##   {"type": "drill", "on": bool}  everyone, on Saturdays
+##   {"type": "raise_palisade", "corners": Array[Vector2i], "gates": Array[Vector2i], "bulwarks": Array[Vector2i], "workers": Array[int]}
+##   {"type": "modify_palisade", "id": int, and the same}
+##   {"type": "pause_palisade", "id": int, "on": bool}
+##   {"type": "drill", "on": bool}  the men at the bulwarks, on Saturdays
 ##   {"type": "alarm", "order": Battle.Order}  what to do, when they come
 ##   {"type": "march", "aim": Expedition.Aim, "count": int}  on their town, for corn
 ##   {"type": "make_peace", "in_corn": bool}  or in copper
@@ -425,7 +435,11 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		return "Unknown command."
 	match command["type"]:
 		"raise_palisade":
-			return Palisade.raise(sim, command["corners"], command["gates"], command["workers"])
+			return Palisade.raise(sim, command["corners"], command["gates"], command["bulwarks"], command["workers"])
+		"modify_palisade":
+			return Palisade.modify(sim, command["id"], command["corners"], command["gates"], command["bulwarks"], command["workers"])
+		"pause_palisade":
+			return Palisade.pause(sim, command["id"], command["on"])
 		"drill":
 			return Militia.rule_drill(sim, command["on"])
 		"alarm":
@@ -437,4 +451,4 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 	return "Unknown command."
 
 
-const COMMANDS: Array[String] = ["raise_palisade", "drill", "alarm", "march", "make_peace"]
+const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "pause_palisade", "drill", "alarm", "march", "make_peace"]

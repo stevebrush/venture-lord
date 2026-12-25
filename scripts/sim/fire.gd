@@ -7,6 +7,8 @@ extends RefCounted
 ## beside it, and from that to the next. But people with buckets can keep some of them wet,
 ## as many as there are hands for, and a fire can't get past those. The player says which. A
 ## building burns for a day and is gone, with whatever is in it.
+##
+## Raiders set buildings alight too, one or two at a time. See fighting.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -37,6 +39,10 @@ static func near(sim: Colony, rect: Rect2i) -> Array[Building]:
 static func spread(sim: Colony, first: Building, saved: Array) -> Array[Array]:
 	var burning: Array[Array] = [[first.id, 0]]
 	var reached := {first.id: true}
+	for id in sim.fire.get("also", []):
+		if sim.building_by_id(id) != null:
+			burning.append([id, 0])
+			reached[id] = true
 	var i := 0
 	while i < burning.size():
 		var from := sim.building_by_id(burning[i][0])
@@ -63,10 +69,10 @@ static func _elapsed(sim: Colony) -> int:
 	return sim.tick_count - int(sim.fire["began"])
 
 
-## Everything that would burn if nobody did anything, but for the building it began in.
+## Everything that would burn if nobody did anything, but for the buildings it began in.
 static func at_risk(sim: Colony) -> Array[Building]:
 	var found: Array[Building] = []
-	for each in spread(sim, sim.building_by_id(sim.fire["first"]), []).slice(1):
+	for each in spread(sim, sim.building_by_id(sim.fire["first"]), []).slice(1 + sim.fire["also"].size()):
 		found.append(sim.building_by_id(each[0]))
 	return found
 
@@ -103,10 +109,22 @@ static func fight(sim: Colony, saved: Array) -> String:
 ## of first: the food, and then the roofs over most heads.
 static func start(sim: Colony, first: Building) -> void:
 	sim.fires += 1
-	sim.fire = {"began": sim.tick_count, "first": first.id, "saved": [], "burning": [], "food": 0, "lost": 0, "homeless": 0}
+	_light(sim, first, [], false)
+
+
+## Raiders have set these alight. It doesn't count as the fire of the first winter.
+static func start_raid(sim: Colony, ids: Array) -> void:
+	_light(sim, sim.building_by_id(ids[0]), ids.slice(1), true)
+
+
+static func _light(sim: Colony, first: Building, also: Array, by_raiders: bool) -> void:
+	sim.fire = {
+		"began": sim.tick_count, "first": first.id, "also": also, "by_raiders": by_raiders,
+		"saved": [], "burning": [], "food": 0, "lost": 0, "homeless": 0,
+	}
 	var saved: Array[int] = []
 	for i in can_save(sim):
-		var left := spread(sim, first, saved).slice(1)
+		var left := spread(sim, first, saved).slice(1 + also.size())
 		if left.is_empty():
 			break
 		left.sort_custom(func(a: Array, b: Array) -> bool: return _worth(sim, a[0]) > _worth(sim, b[0]))

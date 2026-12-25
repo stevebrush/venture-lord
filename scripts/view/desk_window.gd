@@ -5,6 +5,7 @@ extends "res://scripts/view/float_window.gd"
 signal rations_cut(on: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
+signal drill_ruled(on: bool)
 signal lumber_loaded(count: int)  ## On the ship that waits.
 signal boards_loaded(count: int)  ## The same, of clapboard.
 
@@ -18,6 +19,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Judgment := preload("res://scripts/view/judgment.gd")
@@ -304,6 +306,7 @@ func _write_rules(page: VBoxContainer) -> void:
 	_add_rule(page, "rations", "Short rations", "Food lasts longer, and people grumble", rations_cut)
 	_add_rule(page, "sabbath", "Keep the Sabbath", "A day of rest on Sundays", sabbath_ruled)
 	_add_rule(page, "idle", "No work, no food", "Those who won't work get half of what they need", idle_ruled)
+	_add_rule(page, "drill", "Drill on Saturdays", "The men at the bulwarks learn to shoot and to stand, and leave their posts for the day", drill_ruled)
 
 
 func _add_rule(page: VBoxContainer, rule: String, name: String, meaning: String, ruled: Signal) -> void:
@@ -316,6 +319,7 @@ func _add_rule(page: VBoxContainer, rule: String, name: String, meaning: String,
 func _show_rules(sim: Colony) -> void:
 	_show_rule("rations", sim.ration == B.Ration.SHORT, Food.can_cut_rations(sim))
 	_show_rule("sabbath", sim.keeps_sabbath, not Worship.chapels(sim).is_empty())
+	_show_rule("drill", sim.war.drills, not Militia.bulwarks(sim).is_empty())
 	_show_rule("idle", sim.no_work_no_food, Discipline.has_watch(sim))
 	_no_rules.visible = not switches.values().any(func(each: CheckButton) -> bool: return each.visible)
 

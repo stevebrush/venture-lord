@@ -14,6 +14,8 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Planters := preload("res://scripts/sim/planters.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
@@ -93,6 +95,8 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 				busy = busy or (Farming.lacks_seed(sim, building) and Farming.seed_in_store(sim) > 0) or Farming.extra_seed(building) > 0
 				return Colony.Stage.TEND if busy or Farming.can_plant(sim) else Colony.Stage.DONE
 		return Colony.Stage.DONE
+	if building.kind == Defs.PALISADE:
+		return Colony.Stage.WORK if Palisade.can_work(building) else Colony.Stage.TIMBER
 	return Colony.Stage.WORK if building.work < building.work_allowed() else Colony.Stage.TIMBER
 
 
@@ -101,6 +105,8 @@ static func workers_max(sim: Colony, building: Building) -> int:
 	var most := building.workers_full()
 	if Burial.is_full(building):
 		return 0
+	if building.job() == Defs.Job.GUARD:
+		return clampi(Militia.arms_free(sim, building), 0, most)
 	var tool := Tools.needed_at(building)
 	return most if tool == B.Good.NONE else clampi(Tools.spare(sim, tool, building), 0, most)
 
@@ -148,7 +154,9 @@ static func crew_to_choose(sim: Colony, building: Building) -> int:
 ## Whether there is work here and nobody to do it, or some are missing and there
 ## are idle people who could take their place.
 static func needs_people(sim: Colony, building: Building) -> bool:
-	if not _has_use_for_people(sim, building):
+	if building.job() == Defs.Job.GUARD:
+		return Militia.wants_men(sim, building)
+	if building.paused or not _has_use_for_people(sim, building):
 		return false
 	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
 
@@ -160,7 +168,7 @@ static func fill_places(sim: Colony) -> void:
 	if not sim.no_work_no_food:
 		return
 	const FIRST: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FARM, Defs.Job.FISH, Defs.Job.HUNT]
-	var places := sim.buildings.filter(func(each: Building) -> bool: return not each.closed and each.job() != Defs.Job.MOVE and _has_use_for_people(sim, each))
+	var places := sim.buildings.filter(func(each: Building) -> bool: return not each.closed and each.job() not in [Defs.Job.MOVE, Defs.Job.GUARD] and _has_use_for_people(sim, each))
 	places.sort_custom(func(a: Building, b: Building) -> bool:
 		var ranks := [FIRST.find(a.job()), FIRST.find(b.job())].map(func(at: int) -> int: return at if at >= 0 else FIRST.size())
 		return ranks[0] < ranks[1] or (ranks[0] == ranks[1] and a.id < b.id)
@@ -200,6 +208,8 @@ static func candidates(sim: Colony, building: Building) -> Array[int]:
 	var is_mens := building.work_kind() in MENS_WORK
 	var is_hard := building.work_kind() in Defs.HARD_LABOR
 	for settler in sim.settlers:
+		if building.job() == Defs.Job.GUARD and not Militia.bears_arms(settler):
+			continue
 		var place := 4
 		if settler.is_idle():
 			place = 3 if busy.has(settler.id) else (2 if settler.is_woman and is_mens else 1)
@@ -259,6 +269,8 @@ static func workers_problem(sim: Colony, building: Building, workers: Array[int]
 		var settler := sim.settler_by_id(id)
 		if settler == null or settler.site < 0:
 			return "Some of those people are off exploring."
+		if building.job() == Defs.Job.GUARD and not Militia.bears_arms(settler):
+			return "%s doesn't bear arms." % settler.name
 		if settler.sick > 0 and settler.site != building.id:
 			return "%s is sick." % settler.name
 		if not is_free_for(settler, building):
@@ -267,6 +279,8 @@ static func workers_problem(sim: Colony, building: Building, workers: Array[int]
 			]
 	if workers.size() > building.workers_full():
 		return "There's only room for %d people." % building.workers_full()
+	if building.job() == Defs.Job.GUARD and workers.size() > workers_max(sim, building):
+		return "You don't have enough matchlocks for so many."
 	if workers.size() > workers_max(sim, building):
 		return "There aren't enough %s for everyone." % TOOL_NAMES[tool]
 	return ""
@@ -295,6 +309,7 @@ static func send_workers(sim: Colony, id: int, workers: Array[int]) -> String:
 	var is_fewer := not workers.is_empty() and workers.size() < mini(building.workers_fewest(), crew_to_choose(sim, building))
 	building.fewer = workers.size() if is_fewer else 0
 	building.closed = workers.is_empty()
+	building.manned = workers.size() if building.job() == Defs.Job.GUARD else 0
 	for settler in sim.settlers:
 		var wanted := workers.has(settler.id)
 		if settler.site == id and not wanted:

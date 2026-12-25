@@ -15,8 +15,32 @@ const WarModels := preload("res://scripts/view/map/war_models.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const VARIANTS := 4
+const STEPS_NEARER := 5  ## Half cells that its top hides behind it.
 const SWINGS := 3.0  ## How fast the gates turn.
 const LOADS_PER_LOG := 4.0
+## A wall that is only drawn, as a pale likeness of itself.
+const DRAWN := Color(0.90, 0.84, 0.66, 0.72)
+const SAFE := Color(0.46, 0.80, 0.34, 0.74)  ## Where a bulwark would keep anyone from climbing it,
+const BARE := Color(0.95, 0.30, 0.18, 0.76)  ## and where not.
+const WRONG := Color(0.60, 0.02, 0.05, 0.90)  ## It can't go here.
+const KNOB := Color(1.0, 0.82, 0.30)
+const KNOB_HELD := Color(1.0, 1.0, 0.92)
+const KNOB_AT := 0.34  ## Over the top of the wall.
+
+## One color all over, given for each part, and still lit by the sun.
+const TINTED := """
+shader_type spatial;
+render_mode cull_back;
+varying vec4 tint;
+void vertex() {
+	tint = INSTANCE_CUSTOM;
+}
+void fragment() {
+	ALBEDO = tint.rgb;
+	ALPHA = tint.a;
+	EMISSION = tint.rgb * 0.10;
+}
+"""
 
 var _land: LandView
 var _models: BuildingModels
@@ -26,20 +50,22 @@ var _leaf: ArrayMesh = null
 var _piles: Dictionary[int, MeshInstance3D] = {}  ## Lumber waiting, by the wall's id.
 var _piles_at: Dictionary[int, Vector2] = {}
 var _shown := ""
-var _plan := MultiMeshInstance3D.new()
-var _plan_gates := MultiMeshInstance3D.new()
-var _planned := ""
-var _look := StandardMaterial3D.new()
+var _plan: Dictionary[String, MultiMeshInstance3D] = {}  ## What is only drawn, with a color for each part.
+var _knobs := MultiMeshInstance3D.new()  ## At the corners of that, to take hold of.
+var _planned := []
+var hidden := 0  ## The id of a wall that is being changed, and is drawn as a plan instead.
 
 
 func setup(land: LandView, models: BuildingModels) -> void:
 	_land = land
 	_models = models
-	for name: String in ["wall0", "wall1", "wall2", "wall3", "corner", "gate", "trench"]:
+	for name: String in ["wall0", "wall1", "wall2", "wall3", "corner", "bulwark", "gate", "trench"]:
 		var maker := Maker.new()
 		match name:
 			"corner":
 				WarModels.corner(maker)
+			"bulwark":
+				WarModels.bulwark(maker)
 			"gate":
 				WarModels.gate_frame(maker)
 			"trench":
@@ -50,36 +76,51 @@ func setup(land: LandView, models: BuildingModels) -> void:
 		part.multimesh = _many(maker)
 		add_child(part)
 		_parts[name] = part
-	_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for part: MultiMeshInstance3D in [_plan, _plan_gates]:
+	var tint := ShaderMaterial.new()
+	tint.shader = Shader.new()
+	tint.shader.code = TINTED
+	for name: String in ["wall", "corner", "bulwark", "gate"]:
 		var maker := Maker.new()
-		if part == _plan:
-			WarModels.wall(maker, 1)
-		else:
-			WarModels.gate(maker)
-		part.multimesh = _many(maker)
-		part.material_override = _look
+		match name:
+			"wall":
+				WarModels.wall(maker, 1)
+			"corner":
+				WarModels.corner(maker)
+			"bulwark":
+				WarModels.bulwark(maker)
+			"gate":
+				WarModels.gate(maker)
+		_plan[name] = MultiMeshInstance3D.new()
+		_plan[name].multimesh = _many(maker, true)
+		_plan[name].material_override = tint
+	_knobs.multimesh = MultiMesh.new()
+	_knobs.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_knobs.multimesh.use_custom_data = true
+	var ball := SphereMesh.new()
+	ball.radius = 0.24
+	ball.height = 0.48
+	_knobs.multimesh.mesh = ball
+	_knobs.material_override = tint
+	for part: MultiMeshInstance3D in _plan.values() + [_knobs]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.hide()
 		add_child(part)
 
 
-func _many(maker: Maker) -> MultiMesh:
+func _many(maker: Maker, is_tinted := false) -> MultiMesh:
 	var mesh := ArrayMesh.new()
 	maker.finish(mesh, _models.wood)
 	var made := MultiMesh.new()
 	made.transform_format = MultiMesh.TRANSFORM_3D
+	made.use_custom_data = is_tinted
 	made.mesh = mesh
 	return made
 
 
 func show_state(sim: Colony, delta: float) -> void:
-	var look := ""
+	var look := "%d;" % hidden
 	for made in Palisade.standing(sim):
-		look += "%d %d %s %s;" % [made.id, Palisade.posts_up(made), made.gates, made.dismantling]
-	for site in sim.buildings:
-		if site.kind == Defs.GATE:
-			look += "%d %s;" % [site.id, site.progress() > 0.0]
+		look += "%d %d %d %d %s;" % [made.id, made.up.size(), made.rising.size(), made.falling.size(), made.corners]
 	if look != _shown:
 		_shown = look
 		_raise(sim)
@@ -117,22 +158,28 @@ func _show_lumber(sim: Colony) -> void:
 
 
 ## Which way is out at each part of a wall, as a unit across its line: away from the yard it goes
-## round, or else from the camp.
+## round, or else from the camp. For what is meant to be there, and for what is.
 static func ways_out(sim: Colony, made: Building, land: Forts.Lay) -> Dictionary[Vector2i, Vector2]:
 	var found: Dictionary[Vector2i, Vector2] = {}
+	for cell in made.up:
+		found[cell] = _way_out(sim, land, cell, Vector2.from_angle(deg_to_rad(made.up[cell][Palisade.Up.ANGLE])))
 	for piece in Palisade.pieces(made.corners):
-		var across := piece.along.orthogonal()
-		var out := piece.at - Vector2(Tasks.gathering_cell(sim))
-		for id in land.yards:
-			if land.yards[id].posts.has(piece.cell):
-				out = Vector2(land.yards[id].posts[piece.cell][1] - land.yards[id].posts[piece.cell][0])
-		found[piece.cell] = across if across.dot(out) >= 0.0 else -across
+		found[piece.cell] = _way_out(sim, land, piece.cell, piece.along)
 	return found
 
 
-## How a piece is set down: turned to face out, and as long as the line is through its cell.
-func _set_down(piece: Palisade.Piece, out: Vector2) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(piece.long, 1, 1)), _land.place(piece.at))
+static func _way_out(sim: Colony, land: Forts.Lay, cell: Vector2i, along: Vector2) -> Vector2:
+	var across := along.orthogonal()
+	var out := Vector2(cell) - Vector2(Tasks.gathering_cell(sim))
+	for id in land.yards:
+		if land.yards[id].posts.has(cell):
+			out = Vector2(land.yards[id].posts[cell][1] - land.yards[id].posts[cell][0])
+	return across if across.dot(out) >= 0.0 else -across
+
+
+## How a cell of wall is set down: turned to face out, and as long as the line is through it.
+func _set_down(at: Vector2, long: float, out: Vector2) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(long, 1, 1)), _land.place(at))
 
 
 func _raise(sim: Colony) -> void:
@@ -148,38 +195,37 @@ func _raise(sim: Colony) -> void:
 	var land := Forts.lay_with(sim, null)
 	var all := Palisade.standing(sim)
 	for made in all:
-		var up := Palisade.posts_up(made)
+		if made.id == hidden:
+			continue
 		var outs := ways_out(sim, made, land)
-		for piece in Palisade.pieces(made.corners):
-			var place := made.posts.find(piece.cell)
-			var at := _set_down(piece, outs[piece.cell])
-			if place >= 0:
-				var is_round := piece.is_corner or piece.is_end and all.any(func(other: Building) -> bool: return other != made and _touches(other, piece.cell))
-				var name := "wall%d" % (absi(hash(piece.cell)) % VARIANTS)
-				if place >= up:
-					name = "trench"
-				elif is_round:
-					name = "corner"
-					at.basis = Basis()
-				spots[name].append(at)
-				if place == made.posts.size() / 2:
-					_piles_at[made.id] = piece.at - outs[piece.cell] * 1.5
-				if sim.building_at(piece.cell) != null and sim.building_at(piece.cell).kind == Defs.GATE:
+		if not made.rising.is_empty():
+			_piles_at[made.id] = Vector2(made.cell) - outs.get(made.cell, Vector2.ZERO) * 1.5
+		for cell in made.up:
+			var entry: Array = made.up[cell]
+			var middle := Vector2(entry[Palisade.Up.X], entry[Palisade.Up.Y]) / 100.0
+			var long: float = entry[Palisade.Up.LONG] / 100.0
+			var at := _set_down(middle, long, outs[cell])
+			match entry[Palisade.Up.PART]:
+				Palisade.Part.BULWARK:
+					at.basis = at.basis.orthonormalized()
+					spots["bulwark"].append(at)
+				Palisade.Part.GATE:
 					spots["gate"].append(at)
-			elif made.gates.has(piece.cell) and up > 0:
-				spots["gate"].append(at)
-				if made.done and not made.dismantling:
-					_hang_leaves(piece, at, outs[piece.cell], were_shut.get(piece.cell, 0.0))
+					_hang_leaves(cell, long, at, outs[cell], were_shut.get(cell, 0.0))
+				_:
+					if entry[Palisade.Up.IS_CORNER]:
+						at.basis = at.basis.orthonormalized()
+						spots["corner"].append(at)
+					else:
+						spots["wall%d" % (absi(hash(cell)) % VARIANTS)].append(at)
+		for piece in Palisade.pieces(made.corners):
+			if made.rising.has(piece.cell) and not made.up.has(piece.cell):
+				spots["trench"].append(_set_down(piece.at, piece.long, outs[piece.cell]))
 	for name in _parts:
 		_fill(_parts[name].multimesh, spots[name])
 
 
-## Whether another wall comes right up to a cell.
-static func _touches(other: Building, cell: Vector2i) -> bool:
-	return other.posts.any(func(post: Vector2i) -> bool: return maxi(absi(post.x - cell.x), absi(post.y - cell.y)) <= 1)
-
-
-func _hang_leaves(piece: Palisade.Piece, at: Transform3D, out: Vector2, shut: float) -> void:
+func _hang_leaves(cell: Vector2i, long: float, at: Transform3D, out: Vector2, shut: float) -> void:
 	if _leaf == null:
 		var maker := Maker.new()
 		WarModels.gate_leaf(maker)
@@ -189,54 +235,110 @@ func _hang_leaves(piece: Palisade.Piece, at: Transform3D, out: Vector2, shut: fl
 		var leaf := MeshInstance3D.new()
 		leaf.mesh = _leaf
 		leaf.position = at * Vector3(side * 0.42, 0, 0)
-		leaf.scale.x = piece.long
+		leaf.scale.x = long
 		leaf.set_meta("facing", atan2(out.x, out.y))
 		leaf.set_meta("side", side)
-		leaf.set_meta("cell", piece.cell)
+		leaf.set_meta("cell", cell)
 		leaf.set_meta("shut", shut)
 		add_child(leaf)
 		_leaves.append(leaf)
 
 
-static func _fill(many: MultiMesh, places: Array) -> void:
+static func _fill(many: MultiMesh, places: Array, colors: Array[Color] = []) -> void:
 	many.instance_count = places.size()
 	for i in places.size():
 		many.set_instance_transform(i, places[i])
+		if not colors.is_empty():
+			many.set_instance_custom_data(i, colors[i].srgb_to_linear())
 
 
-## Shows where it would go, or hides that again with null. `made` can be a wall that stands, with only
-## the gate that would be hung in it.
-func show_plan(sim: Colony, made: Building, color: Color) -> void:
-	_plan.visible = made != null
-	_plan_gates.visible = made != null
-	if made == null:
-		_planned = ""
-		return
-	_look.albedo_color = color
-	var look := "%s %s %d" % [made.corners, made.gates, made.posts.size()]
+## Shows a wall that is only drawn, or hides that again with null. `covered` are the parts of it that
+## a bulwark would protect, and `wrong` those that can't go there. While `is_drawing` it doesn't say yet
+## what is protected. `held` is the corner that the mouse has hold of or is over.
+func show_plan(sim: Colony, made: Building, covered: Dictionary[Vector2i, bool] = {}, wrong: Dictionary[Vector2i, String] = {}, is_drawing := false, held := Colony.NOWHERE) -> void:
+	hidden = made.edits if made != null else 0
+	var look := [made.corners, made.gates, made.bulwarks, covered, wrong.keys(), is_drawing, held] if made != null else []
 	if look == _planned:
 		return
 	_planned = look
-	var walls := []
-	var gates := []
+	if made == null:
+		_show_parts({}, [], [])
+		return
+	var knobs := []
+	var knob_colors: Array[Color] = []
+	for corner in made.corners:
+		knobs.append(Transform3D(Basis(), knob_at(corner)))
+		knob_colors.append(KNOB_HELD if corner == held else KNOB)
+	var shades: Dictionary[Vector2i, Color] = {}
+	for cell in Palisade.cells(made):
+		shades[cell] = WRONG if wrong.has(cell) else DRAWN if is_drawing else SAFE if covered.has(cell) else BARE
+	_show_parts(_drawn(sim, made, shades), knobs, knob_colors)
+
+
+## Shows which parts of a wall that is up anyone could climb.
+func show_bare(sim: Colony, made: Building, covered: Dictionary[Vector2i, bool]) -> void:
+	hidden = 0
+	var look := [made.id, made.up.size(), covered]
+	if look == _planned:
+		return
+	_planned = look
+	var shades: Dictionary[Vector2i, Color] = {}
+	for cell in Palisade.cells(made):
+		if Palisade.is_up(made, cell) and not covered.has(cell) and not made.bulwarks.has(cell):
+			shades[cell] = BARE
+	_show_parts(_drawn(sim, made, shades, 1.06), [], [])
+
+
+## Where the knob at a corner is.
+func knob_at(corner: Vector2i) -> Vector3:
+	return _land.place(Vector2(corner)) + Vector3.UP * (WarModels.TALL + KNOB_AT)
+
+
+## For each kind of part, the places and the colors of those that have a shade.
+func _drawn(sim: Colony, made: Building, shades: Dictionary[Vector2i, Color], larger := 1.0) -> Dictionary[String, Array]:
+	var found: Dictionary[String, Array] = {}
 	var outs := ways_out(sim, made, Forts.lay_with(sim, made))
 	for piece in Palisade.pieces(made.corners):
-		if made.posts.has(piece.cell):
-			walls.append(_set_down(piece, outs[piece.cell]))
-		elif made.gates.has(piece.cell):
-			gates.append(_set_down(piece, outs[piece.cell]))
-	_fill(_plan.multimesh, walls)
-	_fill(_plan_gates.multimesh, gates)
+		if not shades.has(piece.cell):
+			continue
+		var name := "wall"
+		match Palisade.part_at(made, piece.cell):
+			Palisade.Part.GATE:
+				name = "gate"
+			Palisade.Part.BULWARK:
+				name = "bulwark"
+			_:
+				name = "corner" if piece.is_corner else "wall"
+		var at := _set_down(piece.at, piece.long if name in ["wall", "gate"] else 1.0, outs[piece.cell])
+		at.basis *= Basis.from_scale(Vector3(1.0, larger, 1.0 + (larger - 1.0) * 4.0))
+		var those: Array = found.get_or_add(name, [[], [] as Array[Color]])
+		those[0].append(at)
+		those[1].append(shades[piece.cell])
+	return found
+
+
+func _show_parts(parts: Dictionary[String, Array], knobs: Array, knob_colors: Array[Color]) -> void:
+	for name in _plan:
+		_plan[name].visible = parts.has(name)
+		if parts.has(name):
+			_fill(_plan[name].multimesh, parts[name][0], parts[name][1])
+	_knobs.visible = not knobs.is_empty()
+	_fill(_knobs.multimesh, knobs, knob_colors)
+
+
+## Whether there is anything drawn.
+func is_planning() -> bool:
+	return _knobs.visible
 
 
 ## Whether the wall is what someone sees at this place on the ground, or it hides that from
 ## them. `toward` is the way to the camera, along the ground.
 static func is_at(made: Building, at: Vector2, toward: Vector2) -> bool:
-	var far := WarModels.TALL / tan(deg_to_rad(Eye.PITCH)) if made.done else 0.0
+	var far := WarModels.TALL / tan(deg_to_rad(Eye.PITCH)) if not made.up.is_empty() else 0.0
 	var step := 0.0
 	while step <= far:
 		var cell := Vector2i((at + toward * step).round())
-		if made.posts.has(cell) or made.gates.has(cell):
+		if made.up.has(cell) or Palisade.part_at(made, cell) != Palisade.Part.NONE:
 			return true
 		step += 0.4
 	return false

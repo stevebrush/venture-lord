@@ -19,6 +19,7 @@ const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WarModels := preload("res://scripts/view/map/war_models.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const MADE_AT_ONCE := 12  ## So that the game doesn't stumble when they come.
 const MOST_PUFFS := 700
@@ -31,6 +32,9 @@ const KICKS := 7  ## Ticks after a shot before he starts to load again.
 const READY_IN := 14  ## Ticks before he can shoot that he takes aim.
 const STRIKES := 10  ## Ticks that a blow takes.
 const LEDGE := 0.50  ## How far behind the wall they stand, on its ledge.
+const SPREAD := 0.62  ## Between one man at a bulwark and the next, as a part of a turn round it.
+const IN_A_CANOE := 14.0
+const MOST_CANOES := 9
 const DRILL_BEAT := 24  ## Ticks for each posture.
 const POSTURES: Array[Array] = [["ready", "musket"], ["load", "musket"], ["aim", "aimed"], ["recoil", "aimed"]]
 
@@ -69,6 +73,9 @@ var _strikes: Dictionary[int, int] = {}  ## Until which tick each of them is str
 var _standing: Dictionary[int, Transform3D] = {}  ## Where each of ours was last seen, by id.
 var _count := 0  ## Shots shown.
 var _steps: Dictionary[Vector2i, Array] = {}  ## The ledge behind a wall: where the wall is there, and which way is out.
+var _bulwarks: Dictionary[Vector2i, Vector2] = {}  ## Those that are up, and which way is out.
+var _canoes: Array[MeshInstance3D] = []  ## What they came in, drawn up on the shore.
+var _canoe: ArrayMesh
 var _seen_revision := -1
 var _smoke := MultiMeshInstance3D.new()
 var _shafts := MultiMeshInstance3D.new()
@@ -178,20 +185,50 @@ func _begin(sim: Colony) -> void:
 	_standing.clear()
 	arrows.clear()
 	_fight = sim.war.battle
+	_show_canoes(sim)
 	_count = _fight.shot_count if _fight != null else 0
 	_buildings.lying_until = sim.next_body_id if _fight != null else BuildingsView.ALL
 	_buildings.show_dead(sim)
 
 
+func _show_canoes(sim: Colony) -> void:
+	for each in _canoes:
+		each.queue_free()
+	_canoes.clear()
+	if _fight == null or not _fight.by_water:
+		return
+	if _canoe == null:
+		_canoe = WarModels.canoe(_people.painted())
+	var most := clampi(ceili(_fight.foes.size() / float(IN_A_CANOE)), 1, MOST_CANOES)
+	for cell in WorldMap.cells_in(Rect2i(_fight.from, Vector2i.ONE).grow(9)):
+		if _canoes.size() >= most:
+			break
+		if not WorldMap.WHOLE.has_point(cell) or not sim.map.is_water(cell) or _canoes.any(func(each: MeshInstance3D) -> bool: return Vector2(each.position.x, each.position.z).distance_to(Vector2(cell)) < 1.6):
+			continue
+		for step in WorldMap.ORTHOGONAL:
+			if WorldMap.WHOLE.has_point(cell + step) and not sim.map.is_water(cell + step) and sim.map.is_walkable(cell + step):
+				var boat := MeshInstance3D.new()
+				boat.mesh = _canoe
+				boat.position = Vector3(cell.x, LandView.SEA_LEVEL + 0.03, cell.y)
+				boat.rotation.y = atan2(step.x, step.y) + sin(cell.x * 3.0 + cell.y) * 0.35
+				add_child(boat)
+				_canoes.append(boat)
+				break
+
+
 func _find_steps(sim: Colony) -> void:
 	_steps.clear()
 	var land := Forts.lay(sim)
-	for made in Palisade.standing(sim).filter(func(each: Building) -> bool: return each.done):
+	_bulwarks.clear()
+	for made in Palisade.standing(sim):
 		var outs := PalisadeView.ways_out(sim, made, land)
-		for piece in Palisade.pieces(made.corners):
+		for cell in made.up:
+			if Palisade.is_up(made, cell, Palisade.Part.BULWARK):
+				_bulwarks[cell] = outs[cell]
+				continue
 			for id in land.yards:
-				if land.yards[id].posts.has(piece.cell) and not land.yards[id].gates.has(piece.cell):
-					_steps[land.yards[id].posts[piece.cell][0]] = [piece.at, outs[piece.cell]]
+				if land.yards[id].posts.has(cell) and Palisade.is_up(made, cell, Palisade.Part.POST):
+					_steps[land.yards[id].posts[cell][0]] = [Vector2(made.up[cell][Palisade.Up.X], made.up[cell][Palisade.Up.Y]) / 100.0, outs[cell]]
 
 
 # --- Ours --------------------------------------------------------------------
@@ -217,7 +254,7 @@ func stance(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 	if man.weapon == Battle.Weapon.NONE:
 		given["move"] = ["kneel", "cower", "stand"][settler.id % 3]
 		return given
-	_stand_to(given, settler)
+	_stand_to(sim, given, settler)
 	var foe := _foe(man.at)
 	if foe != null and foe.does not in [Battle.Does.GONE, Battle.Does.DOWN]:
 		given["face"] = foe.pos - settler.pos
@@ -254,13 +291,20 @@ func _on_duty(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 	if is_walking or settler.task != Settler.Task.GUARD:
 		return {"armed": true}
 	var given := {"armed": true, "move": "ready", "tool": "halberd" if settler.id % 4 == 0 else "musket", "rate": 0.8, "lift": 0.0}
-	_stand_to(given, settler)
+	_stand_to(sim, given, settler)
 	return given
 
 
-## Up on the ledge, if there is one here.
-func _stand_to(given: Dictionary, settler: Settler) -> void:
-	if _steps.has(settler.cell()):
+## Up on their bulwark, spread out along it, or on the ledge if there is one here.
+func _stand_to(sim: Colony, given: Dictionary, settler: Settler) -> void:
+	var site := sim.building_by_id(settler.site)
+	if site != null and _bulwarks.has(site.cell) and settler.pos.distance_to(site.middle()) < 2.0:
+		var those := sim.workers_at(site.id)
+		var out := _bulwarks[site.cell].rotated((those.find(settler.id) - (those.size() - 1) / 2.0) * SPREAD)
+		given["lift"] = WarModels.BULWARK_FLOOR
+		given["aside"] = Vector2(site.cell) + out * (WarModels.BULWARK_WIDE - LEDGE) - Vector2(settler.cell())
+		given["face"] = out
+	elif _steps.has(settler.cell()):
 		var out: Vector2 = _steps[settler.cell()][1]
 		given["lift"] = WarModels.STEP
 		given["aside"] = _steps[settler.cell()][0] - out * LEDGE + out.orthogonal() * (settler.id % 5 - 2) * 0.17 - Vector2(settler.cell())
@@ -395,6 +439,9 @@ func _show_shots() -> void:
 
 
 func _ledge(at: Vector2) -> Vector3:
+	for cell in _bulwarks:
+		if at.distance_to(Vector2(cell)) < 1.6:
+			return Vector3.UP * WarModels.BULWARK_FLOOR
 	return Vector3.UP * (WarModels.STEP if _steps.has(Vector2i(at.round())) else 0.0)
 
 

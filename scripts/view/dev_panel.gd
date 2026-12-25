@@ -4,6 +4,7 @@ extends PanelContainer
 
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
+signal raid_wanted(size: int, side: Vector2i)  ## From that side of the camp, or any if it is zero.
 signal days_skipped(count: int)
 ## Finish the building in the window, or every site.
 signal finish_chosen(all: bool)
@@ -23,6 +24,10 @@ const HOLDS := {
 	Weather.Hold.NONE: "Natural", Weather.Hold.DRY: "Always dry", Weather.Hold.RAIN: "Always rain", Weather.Hold.FROST: "Hard frost",
 }
 
+const SIDES: Array[Vector2i] = [Vector2i.ZERO, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+
+var _side := 0  ## Which of those raiders come from.
+var _from: Button
 var _map: Label
 var _forecast: Label
 var _hold_buttons: Dictionary[int, Button] = {}
@@ -121,9 +126,17 @@ func _init() -> void:
 	_fighting.tooltip_text = "Whether there is any in this game"
 	_fighting.pressed.connect(func() -> void: ordered.emit({"type": "dev_war", "on": _fighting.button_pressed}))
 	war.add_child(_fighting)
-	for raid: Array in [["Attack", Battle.Kind.ATTACK], ["Raid", Battle.Kind.STORES], ["Arrows", Battle.Kind.SNIPE]]:
-		_add_button(war, raid[0], func() -> void: ordered.emit({"type": "dev_raid", "kind": raid[1]}))
+	_add_button(war, "Arrows", func() -> void: ordered.emit({"type": "dev_raid"})).tooltip_text = "A few shoot from the long grass"
 	_add_button(war, "Drilled", func() -> void: ordered.emit({"type": "dev_drill", "skill": 80}))
+	var raids := _row(column, "Raiders")
+	for size: int in [3, 30, 200]:
+		_add_button(raids, str(size), func() -> void: raid_wanted.emit(size, SIDES[_side])).tooltip_text = "So many come now"
+	_from = _add_button(raids, "", func() -> void:
+		_side = (_side + 1) % SIDES.size()
+		_name_side()
+	)
+	_from.tooltip_text = "Which side they come from"
+	_name_side()
 	var ship := _row(column, "Ship")
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	_add_button(ship, "Fire", func() -> void: ordered.emit({"type": "dev_fire"})).tooltip_text = "Sets the first home alight"
@@ -245,3 +258,7 @@ func _add_button(line: HBoxContainer, text: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	line.add_child(button)
 	return button
+
+
+func _name_side() -> void:
+	_from.text = "From anywhere" if _side == 0 else "From the %s" % Widgets.COMPASS[SIDES[_side]].trim_suffix("ward")

@@ -18,6 +18,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const Forts := preload("res://scripts/sim/forts.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
@@ -46,6 +47,7 @@ class Field:
 	var by_id: Dictionary[int, Settler] = {}
 	var land: Forts.Lay = null
 	var yard: Forts.Yard = null  ## The one that is being held, only while its gates are shut.
+	var wall: Dictionary[Vector2i, bool] = {}  ## Every cell of any wall that nobody can walk through now.
 	var over: Array[Battle.Foe] = []  ## Those who are getting over the wall, or are inside it.
 	var standing: Array[Battle.Foe] = []  ## Those still in the fight.
 	var up: Dictionary[int, bool] = {}  ## Those of them near enough to shoot, by id.
@@ -54,13 +56,17 @@ class Field:
 # --- How it begins -----------------------------------------------------------
 
 
-static func begin(sim: Colony, kind: Battle.Kind, size: int) -> void:
+## `from` is where they come out of the woods, or near it, or NOWHERE for them to choose.
+static func begin(sim: Colony, kind: Battle.Kind, size: int, burns := 0, from := Colony.NOWHERE) -> void:
 	var fight := Battle.new()
 	fight.kind = kind
 	fight.size = size
+	fight.burns = burns
 	_choose_target(sim, fight)
 	var far := W.SEEN_AT + (W.GUARDS_SEE if not Militia.guards(sim, fight.place).is_empty() else 0.0)
-	fight.from = _out_of_the_woods(sim, fight.place, far)
+	fight.from = _where_from(sim, fight, far) if from == Colony.NOWHERE else _open_near(sim, from)
+	if fight.from == Colony.NOWHERE and from != Colony.NOWHERE:
+		fight.from = _ashore(sim, fight, far, from)
 	if fight.from == Colony.NOWHERE:
 		return
 	sim.war.battle = fight
@@ -95,13 +101,16 @@ static func _middle_of(sim: Colony, yard: int) -> Vector2i:
 
 
 ## The outermost yard round what they have come to, or else the nearest one that people can get
-## to. OUTSIDE if there is none, or if that is where they are coming from.
+## to with a building in it, as a wall may cut off some empty corner. OUTSIDE if there is none, or if that is where they are coming from.
 static func _yard_to_hold(sim: Colony, fight: Battle) -> int:
 	var land := Forts.lay(sim)
 	var best := land.yard_at(fight.place)
 	if best == Forts.OUTSIDE:
 		var least := W.CALLED
+		var lived_in := Forts.buildings_in(sim, land)
 		for id in land.yards:
+			if not lived_in.any(func(each: Building) -> bool: return land.holds(id, each.cell)):
+				continue
 			for post in land.yards[id].posts:
 				if land.yards[id].parent == Forts.OUTSIDE and WorldMap.distance(post, fight.place) < least:
 					least = WorldMap.distance(post, fight.place)
@@ -111,25 +120,14 @@ static func _yard_to_hold(sim: Colony, fight: Battle) -> int:
 	return best
 
 
-## Whether there are too few people about to watch the whole of a yard's wall.
-static func is_thin(sim: Colony, yard: int) -> bool:
+## Whether there is any part of a yard's wall that no bulwark protects.
+static func is_bare(sim: Colony, yard: int) -> bool:
 	var posts := Forts.lay(sim).yards[yard].posts
-	return _who_could_hold(sim, posts.keys()[0]) * W.MAN_COVERS < posts.size()
-
-
-## How many could man a wall near here, with a gun or a halberd.
-static func _who_could_hold(sim: Colony, place: Vector2i) -> int:
-	var fit := Militia.fighters(sim).filter(func(each: Settler) -> bool: return WorldMap.distance(each.cell(), place) <= W.CALLED)
-	return mini(fit.size(), _weapons(sim, place, fit) + (W.HALBERDS if Militia.has_arms_near(sim, place) else 0))
-
-
-## The guns that there are for these people here.
-static func _weapons(sim: Colony, place: Vector2i, those: Array) -> int:
-	return those.filter(Militia.has_gun).size() + (sim.war.arms if Militia.has_arms_near(sim, place) else 0)
+	return Palisade.bare(sim).any(func(cell: Vector2i) -> bool: return posts.has(cell))
 
 
 ## They go for what stands outside the walls, and most of all where there is most to be had. They
-## only try for what is inside if they can see that there are too few to watch all of the wall.
+## only try for what is inside if they can see a part of the wall that nobody protects.
 static func _choose_target(sim: Colony, fight: Battle) -> void:
 	fight.place = middle(sim)
 	if fight.kind not in [Battle.Kind.STORES, Battle.Kind.FIELDS]:
@@ -144,7 +142,7 @@ static func _choose_target(sim: Colony, fight: Battle) -> void:
 			worth = 1 + int(WorldMap.distance(each.cell, fight.place))
 		var yard := land.yard_at(each.cell)
 		if worth > 0 and yard != Forts.OUTSIDE:
-			worth = worth * 2 / 5 if is_thin(sim, yard) else 0
+			worth = worth * 2 / 5 if is_bare(sim, yard) else 0
 		if worth > best:
 			best = worth
 			fight.target = each.id
@@ -152,7 +150,50 @@ static func _choose_target(sim: Colony, fight: Battle) -> void:
 		fight.place = Vector2i(sim.building_by_id(fight.target).middle().round())
 
 
-## Where they would come from: this far off, among trees if there are any, and from the side
+## Where they come from. A wall across a neck of land may cut off the whole country round the
+## camp. Then they come to that wall, if some of it can be climbed, or else over the water.
+static func _where_from(sim: Colony, fight: Battle, far: float) -> Vector2i:
+	var land := Forts.lay(sim)
+	if not land.cut_off.has(WorldMap.index_of(fight.place)):
+		return _out_of_the_woods(sim, fight.place, far)
+	if not Palisade.bare(sim).is_empty():
+		var beyond := _out_of_the_woods(sim, fight.place, far)
+		if beyond != Colony.NOWHERE:
+			return beyond
+	return _ashore(sim, fight, far, sim.map.town)
+
+
+## Where they would land from canoes, on the side that some place is on.
+static func _ashore(sim: Colony, fight: Battle, far: float, side: Vector2i) -> Vector2i:
+	var land := Forts.lay(sim)
+	fight.by_water = true
+	var toward := Vector2(side - fight.place).normalized()
+	var best := Colony.NOWHERE
+	var most := -INF
+	for cell in WorldMap.cells_in(Rect2i(fight.place, Vector2i.ONE).grow(int(far) + 15)):
+		var gap := WorldMap.distance(cell, fight.place)
+		if gap < W.HANGS_BACK or not sim.map.is_walkable(cell) or sim.map.is_water(cell) or not sim.map.reachable(cell, Tasks.gathering_cell(sim)) or land.yard_at(cell) != Forts.OUTSIDE:
+			continue
+		if not WorldMap.ORTHOGONAL.any(func(step: Vector2i) -> bool: return WorldMap.WHOLE.has_point(cell + step) and sim.map.is_water(cell + step)):
+			continue
+		var worth := Vector2(cell - fight.place).normalized().dot(toward) * 7.0 - absf(gap - far) / 3.0
+		if worth > most:
+			most = worth
+			best = cell
+	return best
+
+
+## The nearest open ground to a place that anyone can get to the camp from.
+static func _open_near(sim: Colony, place: Vector2i) -> Vector2i:
+	var best := Colony.NOWHERE
+	for cell in WorldMap.cells_in(Rect2i(place, Vector2i.ONE).grow(20)):
+		if WorldMap.WHOLE.has_point(cell) and sim.map.is_walkable(cell) and not sim.map.is_water(cell) and sim.map.reachable(cell, Tasks.gathering_cell(sim)) and Forts.yard_at(sim, cell) == Forts.OUTSIDE:
+			if best == Colony.NOWHERE or WorldMap.distance(cell, place) < WorldMap.distance(best, place):
+				best = cell
+	return best
+
+
+## Where they would come from by land: this far off, among trees if there are any, and from the side
 ## that their town is on. Farther off, if so much is walled in.
 static func _out_of_the_woods(sim: Colony, place: Vector2i, far: float) -> Vector2i:
 	var toward := Vector2(sim.map.town - place).normalized()
@@ -163,7 +204,7 @@ static func _out_of_the_woods(sim: Colony, place: Vector2i, far: float) -> Vecto
 	var reach := int(far) + 2
 	for cell in WorldMap.cells_in(Rect2i(place - Vector2i.ONE * reach, Vector2i.ONE * (reach * 2 + 1))):
 		var gap := WorldMap.distance(cell, place)
-		if gap < far - 2.0 or gap > far + 2.0 or not sim.map.is_walkable(cell) or sim.map.is_water(cell) or not sim.map.reachable(cell, camp) or land.yard_at(cell) != Forts.OUTSIDE:
+		if gap < far - 2.0 or gap > far + 2.0 or not sim.map.is_walkable(cell) or sim.map.is_water(cell) or not sim.map.reachable(cell, camp) or land.yard_at(cell) != Forts.OUTSIDE or land.cut_off.has(WorldMap.index_of(cell)):
 			continue
 		var worth := Vector2(cell - place).normalized().dot(toward) * 7.0
 		for step in WorldMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i.ONE * 3)):
@@ -198,7 +239,7 @@ static func _call_in(sim: Colony, fight: Battle, settler: Settler) -> void:
 static func begin_sniping(sim: Colony) -> void:
 	var home := middle(sim)
 	var land := Forts.lay(sim)
-	var posts := Militia.houses(sim).filter(func(each: Building) -> bool: return not sim.workers_at(each.id).is_empty())
+	var posts := Militia.bulwarks(sim).filter(func(each: Building) -> bool: return not sim.workers_at(each.id).is_empty())
 	var out := sim.settlers.filter(func(each: Settler) -> bool:
 		return (
 			each.site > 0 and each.is_working() and not Boats.is_afloat(sim, each) and WorldMap.distance(each.cell(), home) >= W.SNIPE_FAR
@@ -291,7 +332,7 @@ static func problem(sim: Colony, order: Order) -> String:
 	if order == Order.PAY and sim.copper < price(sim.war.battle):
 		return "You don't have enough copper."
 	if order == Order.MEET and _how_many_fight(sim, order) == 0:
-		return "Nobody is fit to fight."
+		return "Nobody has a gun who isn't at a bulwark." if not Militia.guards(sim).is_empty() else "Nobody is fit to fight."
 	return ""
 
 
@@ -329,7 +370,7 @@ static func _how_many_fight(sim: Colony, order: Order) -> int:
 
 
 ## Those who would, the best first: whoever has a gun or can be given one, and a few with
-## halberds to go out with or to push people off a wall.
+## halberds to go out with or to push people off a wall. The men at the bulwarks have a gun each, and stay there.
 static func _who_fights(sim: Colony, order: Order) -> Array[Settler]:
 	var fight := sim.war.battle
 	var there: Dictionary[int, bool] = {}
@@ -341,11 +382,15 @@ static func _who_fights(sim: Colony, order: Order) -> Array[Settler]:
 			fit.append(sim.settler_by_id(man.id))
 		return fit.slice(0, sim.war.arms + W.HALBERDS)
 	fit = Militia.fighters(sim).filter(func(each: Settler) -> bool: return there.get(each.id, false))
-	var arms := sim.war.arms if Militia.has_arms_near(sim, fight.place) else 0
+	var guards := Militia.guards(sim)
+	var arms := Militia.arms_free(sim) if Militia.has_arms_near(sim, fight.place) else 0
 	var halberds := W.HALBERDS if arms > 0 and (order == Order.MEET or fight.yard != Forts.OUTSIDE) else 0
 	var found: Array[Settler] = []
 	for each in fit:
-		if Militia.has_gun(each):
+		if guards.has(each):
+			if order != Order.MEET:
+				found.append(each)
+		elif Militia.has_gun(each):
 			found.append(each)
 		elif arms > 0:
 			arms -= 1
@@ -366,8 +411,7 @@ static func outlook(sim: Colony, order: Order) -> int:
 	var ours := guns * (1.0 + Militia.average_skill(sim) / 80.0) + (count - guns) * 0.6
 	match order:
 		Order.SHUT:
-			var wall := 0 if fight.yard == Forts.OUTSIDE else Forts.lay(sim).yards[fight.yard].posts.size()
-			ours *= 1.6 if wall == 0 else 3.0 * clampf(float(count * W.MAN_COVERS) / wall, 0.5, 1.0)
+			ours *= 1.6 if fight.yard == Forts.OUTSIDE else 1.9 if is_bare(sim, fight.yard) else 3.0
 		Order.STORM:
 			ours *= 0.9
 		Order.MEET:
@@ -382,27 +426,39 @@ static func outlook(sim: Colony, order: Order) -> int:
 ## Gives out the guns, and sends everyone where they should be. The guards have theirs by them, and
 ## so do hunters and the watch.
 static func _deploy(sim: Colony, fight: Battle) -> void:
-	var guards := Militia.guards(sim)
-	var arms := sim.war.arms
-	for settler in _who_fights(sim, fight.order):
+	var guards: Array[Settler] = []
+	if fight.kind != Battle.Kind.TOWN:
+		guards = Militia.guards(sim)
+	var arms := sim.war.arms if fight.kind == Battle.Kind.TOWN else Militia.arms_free(sim)
+	var who := _who_fights(sim, fight.order)
+	for settler in guards:  # They keep to their places whatever the others do.
+		if not who.has(settler) and fight.man(settler.id) != null:
+			who.append(settler)
+	for settler in who:
 		var man := fight.man(settler.id)
-		var has_own := fight.kind != Battle.Kind.TOWN and Militia.has_gun(settler)
+		var is_guard := guards.has(settler)
+		if is_guard:
+			man.bulwark = sim.building_by_id(settler.site).cell
+		var has_own := is_guard or fight.kind != Battle.Kind.TOWN and Militia.has_gun(settler)
 		man.weapon = Weapon.MUSKET if has_own or arms > 0 else Weapon.HALBERD
 		arms -= int(not has_own)
 		man.load = sim.rng.randi_range(0, 25)
-		if fight.kind != Battle.Kind.TOWN and not has_own and not guards.has(settler):
+		if fight.kind != Battle.Kind.TOWN and not has_own:
 			man.load += W.ARMING
 		settler.task = Settler.Task.FIGHT
 		settler.path.clear()
 	_send_to_posts(sim, fight)
 
 
-## Everyone to his place: those with guns and halberds to where they fight, and the rest under cover.
+## Everyone to his place: the guards to their bulwarks, the others with guns and halberds to where they fight, and the rest under cover.
 static func _send_to_posts(sim: Colony, fight: Battle) -> void:
 	var armed: Array[Battle.Man] = []
 	var others: Array[Battle.Man] = []
 	for man in fight.men:
-		if not man.is_hurt:
+		if man.bulwark != Battle.NOWHERE and not man.is_hurt:
+			var place := Militia.place_at(sim, man.bulwark)
+			_send(sim, [man] as Array[Battle.Man], [place if place != Colony.NOWHERE else man.post] as Array[Vector2i])
+		elif not man.is_hurt:
 			(armed if man.weapon != Weapon.NONE else others).append(man)
 	armed.sort_custom(func(a: Battle.Man, b: Battle.Man) -> bool: return [int(a.weapon), a.id] < [int(b.weapon), b.id])
 	_send(sim, armed, _posts(sim, fight, armed.size()))
@@ -473,11 +529,13 @@ static func _posts(sim: Colony, fight: Battle, count: int) -> Array[Vector2i]:
 	return spots if not spots.is_empty() else Tasks.cells_around(sim, Rect2i(base, Vector2i.ONE), maxi(4, count))
 
 
-## Places at a wall: some men where they are coming, and the rest spread out all along it,
-## so that as little of it as can be is left for anyone to climb.
+## Places at a wall for those with no bulwark, where nobody else protects it: some men where they are
+## coming, and the rest spread out along it.
 static func _along_the_wall(sim: Colony, fight: Battle, yard: Forts.Yard, count: int) -> Array[Vector2i]:
 	var steps: Array[Vector2i] = []
-	for beside: Array in yard.posts.values():
+	var open := Palisade.bare(sim).filter(func(cell: Vector2i) -> bool: return yard.posts.has(cell))
+	for post: Vector2i in open if not open.is_empty() else yard.posts.keys():
+		var beside := yard.posts[post]
 		if sim.map.is_walkable(beside[0]) and not steps.has(beside[0]):
 			steps.append(beside[0])
 	if steps.is_empty():
@@ -515,7 +573,12 @@ static func fight(sim: Colony) -> void:
 		return
 	var field := _look_over(sim, fight)
 	_see_to_gates(sim, fight, field)
-	_look_for_a_way_over(sim, fight, field)
+	if fight.gates_shut and not field.wall.is_empty() and not fight.is_over:
+		if fight.tick % W.LOOKS_FOR_WAY == 0:
+			_look_for_a_way(sim, fight, field)
+		if fight.tick % W.CLIMBS_EVERY == 0:
+			_send_over(sim, fight, field)
+	_look_for_something_to_burn(sim, fight, field)
 	for man: Battle.Man in fight.men.duplicate():
 		if field.by_id.has(man.id):
 			_man_acts(sim, fight, field, man, field.by_id[man.id])
@@ -536,6 +599,10 @@ static func _look_over(sim: Colony, fight: Battle) -> Field:
 	field.land = Forts.lay(sim)
 	if fight.gates_shut:
 		field.yard = field.land.yards.get(fight.yard)
+	for made in Palisade.standing(sim):
+		for cell in made.up:
+			if not sim.map.is_walkable(cell):
+				field.wall[cell] = true
 	for foe in fight.foes:
 		if foe.does in [Does.COMES, Does.SHOOTS]:
 			var is_in := _is_in(fight, field, foe)
@@ -545,16 +612,16 @@ static func _look_over(sim: Colony, fight: Battle) -> Field:
 			elif foe.over == Battle.NOWHERE and field.up.size() < mini(W.ENGAGED, maxi(4, fight.size / 2)) and not _robs(sim, fight, field, foe):
 				field.up[foe.id] = true
 			field.standing.append(foe)
-		elif foe.does in [Does.LOOTS, Does.CLIMBS]:
+		elif foe.does in [Does.LOOTS, Does.CLIMBS, Does.TORCHES]:
 			if foe.does == Does.CLIMBS or _is_in(fight, field, foe):
 				field.over.append(foe)
 			field.standing.append(foe)
 	return field
 
 
-## Whether one of them is inside the yard that is being held.
+## Whether one of them is inside the yard that is being held, or has got past some other wall.
 static func _is_in(fight: Battle, field: Field, foe: Battle.Foe) -> bool:
-	return field.land.holds(fight.yard, Vector2i(foe.pos.round()))
+	return foe.is_in or fight.yard != Forts.OUTSIDE and field.land.holds(fight.yard, Vector2i(foe.pos.round()))
 
 
 ## Whether one of them goes for what they came to rob, and not for the people. If it is inside a
@@ -573,14 +640,26 @@ static func _is_looter(fight: Battle, foe: Battle.Foe) -> bool:
 	return fight.target != 0 and foe.id % 5 < 3
 
 
+## Those of the yard that is being held, and of any wall that goes round nothing.
+static func _gates(sim: Colony, fight: Battle, field: Field) -> Array[Vector2i]:
+	var yard: Forts.Yard = field.land.yards.get(fight.yard)
+	var found: Array[Vector2i] = []
+	for made in Palisade.standing(sim):
+		for cell in made.up:
+			if Palisade.is_up(made, cell, Palisade.Part.GATE) and sim.map.is_walkable(cell):
+				if yard != null and yard.gates.has(cell) or not field.land.yards.values().any(func(each: Forts.Yard) -> bool: return each.gates.has(cell)):
+					found.append(cell)
+	return found
+
+
 ## The gates are shut once everyone is in, or when it can't wait any longer. If too many of them get
 ## over the wall, everyone falls back to the yard inside it, where there is one.
 static func _see_to_gates(sim: Colony, fight: Battle, field: Field) -> void:
 	var yard: Forts.Yard = field.land.yards.get(fight.yard)
-	if yard == null or fight.kind in [Battle.Kind.SNIPE, Battle.Kind.TOWN] or fight.order != Order.SHUT or fight.is_over or fight.men.is_empty():
+	if fight.kind in [Battle.Kind.SNIPE, Battle.Kind.TOWN] or fight.order != Order.SHUT or fight.is_over or fight.men.is_empty():
 		return
 	if fight.gates_shut:
-		if field.over.filter(func(foe: Battle.Foe) -> bool: return foe.does != Does.CLIMBS).size() < W.OVERRUN or field.land.heart(fight.yard) == fight.yard:
+		if yard == null or field.over.filter(func(foe: Battle.Foe) -> bool: return foe.does != Does.CLIMBS).size() < W.OVERRUN or field.land.heart(fight.yard) == fight.yard:
 			return
 		for id in field.land.yards:
 			if field.land.yards[id].parent == fight.yard and field.land.holds(id, field.land.yards[field.land.heart(fight.yard)].cells[0]):
@@ -590,29 +669,44 @@ static func _see_to_gates(sim: Colony, fight: Battle, field: Field) -> void:
 		fight.fell_back = true
 		fight.shut_by = fight.tick + W.GETS_BACK
 		field.yard = null
+		for foe in fight.foes:
+			foe.is_in = false
+		for man in fight.men:
+			if man.bulwark != Battle.NOWHERE and not field.land.yards[fight.yard].posts.keys().any(func(post: Vector2i) -> bool: return WorldMap.distance(post, man.bulwark) < 2.0):
+				man.bulwark = Battle.NOWHERE
 		_send_to_posts(sim, fight)
 		return
+	var gates := _gates(sim, fight, field)
 	var out := fight.men.filter(func(man: Battle.Man) -> bool:
-		return not man.is_hurt and field.by_id.has(man.id) and not field.land.holds(fight.yard, field.by_id[man.id].cell())
+		if man.is_hurt or not field.by_id.has(man.id):
+			return false
+		return not man.path.is_empty() if yard == null else not field.land.holds(fight.yard, field.by_id[man.id].cell())
 	).size()
 	var is_close := field.standing.any(func(foe: Battle.Foe) -> bool:
-		return yard.gates.any(func(gate: Vector2i) -> bool: return foe.pos.distance_to(Vector2(gate)) <= W.GATE_NEAR)
+		return gates.any(func(gate: Vector2i) -> bool: return foe.pos.distance_to(Vector2(gate)) <= W.GATE_NEAR)
 	)
-	if out > 0 and not (is_close and out * 5 <= fight.men.size()) and fight.tick < fight.shut_by:
+	if not gates.is_empty() and out > 0 and not (is_close and out * 5 <= fight.men.size()) and fight.tick < fight.shut_by:
+		return
+	fight.gates_shut = true
+	field.yard = yard
+	if gates.is_empty():
 		return
 	for foe in fight.foes:  # Whoever is in the way is pushed back out.
 		var cell := Vector2i(foe.pos.round())
-		if yard.gates.has(cell):
-			foe.pos = Vector2(yard.posts[cell][1])
+		if gates.has(cell):
+			foe.pos = Vector2(yard.posts[cell][1]) if yard != null and yard.posts.has(cell) else Vector2(_beside(sim, cell, fight.from))
 			foe.path.clear()
-	fight.gates_shut = true
-	field.yard = yard
 	for man in fight.men:
-		if field.by_id.has(man.id) and yard.gates.has(field.by_id[man.id].cell()):
-			field.by_id[man.id].pos = Vector2(yard.posts[field.by_id[man.id].cell()][0])
+		if field.by_id.has(man.id) and gates.has(field.by_id[man.id].cell()):
+			var cell := field.by_id[man.id].cell()
+			field.by_id[man.id].pos = Vector2(yard.posts[cell][0]) if yard != null and yard.posts.has(cell) else Vector2(_beside(sim, cell, Tasks.gathering_cell(sim)))
 			man.path.clear()
-	fight.shut.append_array(yard.gates)
-	Palisade.shut(sim, yard.gates, true)
+	fight.shut.append_array(gates)
+	Palisade.shut(sim, gates, true)
+	for cell in gates:
+		field.wall[cell] = true
+	if yard == null:
+		return
 	for man in fight.men:  # The rest are too late, and have to hide where they can.
 		if field.by_id.has(man.id) and not field.land.holds(fight.yard, field.by_id[man.id].cell()):
 			man.is_out = true
@@ -623,36 +717,136 @@ static func _see_to_gates(sim: Colony, fight: Battle, field: Field) -> void:
 				man.path = sim.map.find_path(here, beside[man.id % beside.size()])
 
 
+## The cell beside this one that is closest to somewhere.
+static func _beside(sim: Colony, cell: Vector2i, toward: Vector2i) -> Vector2i:
+	var best := cell
+	for step in WorldMap.ORTHOGONAL:
+		if sim.map.is_walkable(cell + step) and (best == cell or WorldMap.distance(cell + step, toward) < WorldMap.distance(best, toward)):
+			best = cell + step
+	return best
+
+
 # --- Over the wall -----------------------------------------------------------
 
 
-## Now and then some of them try the stretch that is farthest from anyone who could stop them.
-static func _look_for_a_way_over(sim: Colony, fight: Battle, field: Field) -> void:
-	if field.yard == null or fight.is_over or fight.tick % W.CLIMBS_EVERY != 0 or fight.target == 0 and fight.kind != Battle.Kind.ATTACK:
+## The best way to get at people behind a wall. They go round it if that isn't too far. If it
+## is, they climb over wherever nobody at a bulwark could stop them, or break in a gate there.
+## Only a great many would climb where they are shot at.
+static func _look_for_a_way(sim: Colony, fight: Battle, field: Field) -> void:
+	var lead: Battle.Foe = null
+	for foe in field.standing:
+		if not _is_in(fight, field, foe) and (lead == null or foe.pos.distance_squared_to(Vector2(fight.place)) < lead.pos.distance_squared_to(Vector2(fight.place))):
+			lead = foe
+	if lead == null:
 		return
-	var best := Battle.NOWHERE
-	var most := -INF
-	for post in field.yard.posts:
-		var beside := field.yard.posts[post]
-		if not sim.map.is_walkable(beside[0]) or not sim.map.is_walkable(beside[1]):
+	var here := Vector2i(lead.pos.round())
+	var target := sim.building_by_id(fight.target)
+	var goal := fight.place
+	var near := _closest_man(fight, field, lead.pos, 200.0)
+	if target != null:
+		var beside := sim.map.cells_beside(target.rect())
+		goal = beside[0] if not beside.is_empty() else target.cell
+	elif near >= 0:
+		goal = field.by_id[near].cell()
+	if _is_short(sim, here, goal):
+		fight.way = Battle.Way.ROUND
+		return
+	var bare: Dictionary[Vector2i, bool] = {}
+	var is_rushed := {}
+	for made in Palisade.standing(sim):
+		var covered := Palisade.cover(made, func(cell: Vector2i) -> float: return Palisade.reach_of(_men_at(fight, field, cell)))
+		for cell in made.up:
+			if not covered.has(cell) and not Palisade.is_up(made, cell, Palisade.Part.BULWARK):
+				bare[cell] = true
+			elif not Palisade.is_up(made, cell, Palisade.Part.BULWARK):
+				is_rushed[cell] = true
+	if _go_for(sim, fight, field, here, goal, bare.keys()):
+		fight.way = Battle.Way.FORCE if fight.shut.has(fight.into) else Battle.Way.CLIMB
+		return
+	fight.way = Battle.Way.NONE
+	if field.standing.size() < W.RUSH_FROM or not _go_for(sim, fight, field, here, goal, is_rushed.keys()):
+		return
+	var most := 0  # Those who would be shooting at them.
+	for man in fight.men:
+		if man.bulwark != Battle.NOWHERE and not man.is_hurt and WorldMap.distance(man.bulwark, fight.into) <= W.BULWARK_REACH:
+			most += 1
+	if field.standing.size() >= most * W.RUSH_ODDS:
+		fight.way = Battle.Way.RUSH
+
+
+## Picks the part of a wall that is least out of their way, of these. Returns false if none would do.
+static func _go_for(sim: Colony, fight: Battle, field: Field, here: Vector2i, goal: Vector2i, those: Array) -> bool:
+	var least := INF
+	var spare := INF
+	fight.into = Battle.NOWHERE
+	for cell: Vector2i in those:
+		if not field.wall.has(cell):
 			continue
-		var gap := _nearest_guard(fight, field, Vector2(beside[0]))
-		var worth := minf(gap, 9.0) - WorldMap.distance(beside[1], fight.from) / 6.0
-		if gap > W.WATCHES and worth > most:
-			most = worth
-			best = post
-	if best == Battle.NOWHERE:
+		var made := Palisade.wall_at(sim, cell)
+		var angle := deg_to_rad(made.up[cell][Palisade.Up.ANGLE])
+		var across := Vector2.from_angle(angle).orthogonal()
+		var side := 1.0 if (Vector2(here - cell)).dot(across) >= 0.0 else -1.0
+		var out := _on_side(sim, field, cell, across * side)
+		var inside := _on_side(sim, field, cell, across * -side)
+		if out == Battle.NOWHERE or inside == Battle.NOWHERE or not sim.map.reachable(here, out):
+			continue
+		var far := WorldMap.distance(here, out) + WorldMap.distance(inside, goal) - (6.0 if fight.shut.has(cell) else 0.0)
+		for man in fight.men:  # Not where somebody stands with a halberd.
+			if man.weapon != Weapon.NONE and not man.is_hurt and field.by_id.has(man.id) and field.by_id[man.id].pos.distance_to(Vector2(inside)) <= W.WATCHES:
+				far += 4.0
+		if not sim.map.reachable(inside, goal):  # Another wall is behind it.
+			far += 60.0
+			if sim.map.reachable(inside, out):
+				continue
+		elif sim.map.reachable(here, goal) and not _is_short(sim, inside, goal):
+			continue
+		if far < least:
+			least = far
+			spare = far
+			fight.into = cell
+			fight.into_out = out
+			fight.into_in = inside
+	return spare < INF
+
+
+static func _on_side(sim: Colony, field: Field, cell: Vector2i, way: Vector2) -> Vector2i:
+	var best := Battle.NOWHERE
+	var most := 0.3
+	for step in Forts.ROUND:
+		var straight := Vector2(step).normalized().dot(way)
+		if straight > most and WorldMap.WHOLE.has_point(cell + step) and sim.map.is_walkable(cell + step) and not field.wall.has(cell + step):
+			most = straight
+			best = cell + step
+	return best
+
+
+## Whether there is a way between two places that isn't far out of the straight line.
+static func _is_short(sim: Colony, from: Vector2i, to: Vector2i) -> bool:
+	if from == to:
+		return true
+	return sim.map.reachable(from, to) and sim.map.find_path(from, to).size() <= WorldMap.distance(from, to) + W.WAY_ROUND
+
+
+## How many are at a bulwark and still on their feet.
+static func _men_at(fight: Battle, field: Field, bulwark: Vector2i) -> int:
+	return fight.men.filter(func(man: Battle.Man) -> bool:
+		return man.bulwark == bulwark and not man.is_hurt and field.by_id.has(man.id) and field.by_id[man.id].pos.distance_to(Vector2(bulwark)) <= 3.0
+	).size()
+
+
+## Now and then some of them try it.
+static func _send_over(sim: Colony, fight: Battle, field: Field) -> void:
+	if fight.way not in [Battle.Way.CLIMB, Battle.Way.FORCE, Battle.Way.RUSH] or fight.into == Battle.NOWHERE:
 		return
-	var out: Vector2i = field.yard.posts[best][1]
 	var near := field.standing.filter(func(foe: Battle.Foe) -> bool:
 		return foe.does in [Does.COMES, Does.SHOOTS] and foe.over == Battle.NOWHERE and not _is_in(fight, field, foe)
 	)
-	near.sort_custom(func(a: Battle.Foe, b: Battle.Foe) -> bool: return [a.pos.distance_squared_to(Vector2(out)), a.id] < [b.pos.distance_squared_to(Vector2(out)), b.id])
-	for foe: Battle.Foe in near.slice(0, clampi(fight.size / 3, 3, W.CLIMBERS)):
+	near.sort_custom(func(a: Battle.Foe, b: Battle.Foe) -> bool: return [a.pos.distance_squared_to(Vector2(fight.into_out)), a.id] < [b.pos.distance_squared_to(Vector2(fight.into_out)), b.id])
+	for foe: Battle.Foe in near.slice(0, W.RUSHERS if fight.way == Battle.Way.RUSH else clampi(fight.size / 3, 3, W.CLIMBERS)):
 		foe.does = Does.COMES
-		foe.over = best
-		foe.onto = field.yard.posts[best][0]
-		foe.path = _way_round(sim, fight, field, Vector2i(foe.pos.round()), out)
+		foe.over = fight.into
+		foe.onto = fight.into_in
+		foe.path = sim.map.find_path(Vector2i(foe.pos.round()), fight.into_out)
 
 
 ## How far it is to the nearest of ours with something to fight with, and on his feet.
@@ -678,10 +872,22 @@ static func _climb(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) ->
 			else:
 				_give_up_climbing(foe)
 		return
+	if not field.wall.has(foe.over):  # Someone has broken it in already.
+		_give_up_climbing(foe)
+		return
 	foe.load -= 1
 	if foe.load <= 0:
+		if fight.shut.has(foe.over):
+			fight.shut.erase(foe.over)
+			field.wall.erase(foe.over)
+			Palisade.shut(sim, [foe.over] as Array[Vector2i], false)
+			fight.way = Battle.Way.ROUND
+			fight.broke_in += 1
+			_give_up_climbing(foe)
+			return
 		foe.pos = Vector2(foe.onto)
 		foe.path.clear()
+		foe.is_in = true
 		_give_up_climbing(foe)
 		foe.load = sim.rng.randi_range(W.BOW_LOADS.x, W.BOW_LOADS.y)
 		fight.got_over += 1
@@ -705,7 +911,8 @@ static func _man_acts(sim: Colony, fight: Battle, field: Field, man: Battle.Man,
 		return
 	if man.weapon == Weapon.NONE or fight.is_over:
 		return
-	var goes_out := fight.order in [Order.MEET, Order.STORM]
+	var keeps := man.bulwark != Battle.NOWHERE
+	var goes_out := fight.order in [Order.MEET, Order.STORM] and not keeps
 	var is_at_hand := man.weapon == Weapon.HALBERD or goes_out or not field.over.is_empty()
 	if is_at_hand:
 		var close := _closest_foe(field, settler.pos, W.REACH)
@@ -720,13 +927,18 @@ static func _man_acts(sim: Colony, fight: Battle, field: Field, man: Battle.Man,
 	if (fight.tick + man.id) % THINKS != 0:
 		return
 	if man.weapon == Weapon.MUSKET:
-		var seen := _closest_foe(field, settler.pos, W.MUSKET_RANGE)
+		var reach := W.BULWARK_SHOOTS if keeps else W.MUSKET_RANGE
+		var seen := _closest_foe(field, settler.pos, reach)
 		if seen != null:
 			man.at = seen.id
 			if man.load == 0:
-				_fire(sim, fight, man, settler, seen)
+				_fire(sim, fight, man, settler, seen, reach)
 			return
-	if field.yard != null and not man.is_out:
+	if keeps:
+		if settler.cell() != man.post:
+			man.path = sim.map.find_path(settler.cell(), man.post)
+		return
+	if fight.gates_shut and not field.wall.is_empty() and not man.is_out:
 		_mind_the_wall(sim, field, man, settler)
 		return
 	if goes_out:
@@ -751,13 +963,13 @@ static func _mind_the_wall(sim: Colony, field: Field, man: Battle.Man, settler: 
 		man.path = sim.map.find_path(settler.cell(), to).slice(0, 5)
 
 
-static func _fire(sim: Colony, fight: Battle, man: Battle.Man, settler: Settler, foe: Battle.Foe) -> void:
+static func _fire(sim: Colony, fight: Battle, man: Battle.Man, settler: Settler, foe: Battle.Foe, reach: float) -> void:
 	var drill := sim.war.skill_of(man.id)
 	man.load = W.MUSKET_LOADS - W.DRILL_SAVES * drill / 100 + sim.rng.randi_range(0, 10)
 	man.fired = fight.tick
 	var cover := W.COVER_TREE if sim.map.trees.has(Vector2i(foe.pos.round())) else 0
 	var odds := W.MUSKET_HITS * (70 + drill * 6 / 10) / 100
-	var did_hit := _hits(sim, odds, settler.pos.distance_to(foe.pos), W.MUSKET_RANGE, cover)
+	var did_hit := _hits(sim, odds, settler.pos.distance_to(foe.pos), reach, cover)
 	fight.shoot(Battle.Shot.MUSKET, settler.pos, foe.pos, did_hit)
 	if did_hit:
 		_bring_down(sim, fight, foe)
@@ -828,6 +1040,8 @@ static func _foe_acts(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe)
 			_loot(sim, fight, foe)
 		Does.CLIMBS:
 			_climb(sim, fight, field, foe)
+		Does.TORCHES:
+			_set_alight(sim, fight, field, foe)
 		Does.FLEES:
 			_flee(sim, fight, foe)
 
@@ -835,15 +1049,28 @@ static func _foe_acts(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe)
 static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) -> void:
 	var here := Vector2i(foe.pos.round())
 	var is_time := (fight.tick + foe.id) % THINKS == 0
+	# Until the gates are shut they come no nearer than the walls. Nobody runs in through an open gate.
+	var is_open := field.wall.is_empty() or fight.gates_shut and fight.way == Battle.Way.ROUND or _is_in(fight, field, foe) or fight.men.is_empty()
 	if foe.over != Battle.NOWHERE:
-		if field.yard == null:
+		if not field.wall.has(foe.over):
 			_give_up_climbing(foe)
 		elif foe.path.is_empty() and foe.pos.distance_to(Vector2(foe.over)) <= 1.6:
 			foe.does = Does.CLIMBS
-			foe.load = W.CLIMB
+			foe.load = W.FORCES if fight.shut.has(foe.over) else W.CLIMB
 			return
 		elif foe.path.is_empty():  # There is no way to it.
 			_give_up_climbing(foe)
+	elif _is_torcher(fight, foe) and _closest_man(fight, field, foe.pos, W.PEOPLE_FIRST) < 0:
+		if foe.path.is_empty() and is_time:
+			var target := sim.building_by_id(fight.torch)
+			if target.rect().grow(1).has_point(here):
+				foe.does = Does.TORCHES
+				foe.load = W.TORCHING
+			else:
+				var beside := sim.map.cells_beside(target.rect())
+				foe.path = sim.map.find_path(here, beside[foe.id % beside.size()]) if not beside.is_empty() else [] as Array[Vector2i]
+				if foe.path.is_empty():
+					fight.torch = 0
 	elif _robs(sim, fight, field, foe):
 		if foe.path.is_empty() and is_time:
 			var target := sim.building_by_id(fight.target)
@@ -855,13 +1082,16 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 			else:
 				var beside := WorldMap.cells_in(target.rect()) if target.is_field() else sim.map.cells_beside(target.rect())
 				var spot: Vector2i = beside[foe.id % beside.size()] if not beside.is_empty() else here
-				foe.path = _way_round(sim, fight, field, here, spot)
-				if foe.path.is_empty():
-					_run(sim, fight, foe)
+				if is_open or _is_short(sim, here, spot):
+					foe.path = sim.map.find_path(here, spot)
+					if foe.path.is_empty():
+						_run(sim, fight, foe)
+				else:
+					foe.path = _as_far_as_the_wall(sim, field, here, spot, 1.0)
 	elif field.up.has(foe.id):
 		if is_time:
 			var near := _closest_man(fight, field, foe.pos, _range_of(foe))
-			if near >= 0:
+			if near >= 0 and not (is_open and _is_walled_off(field, foe.pos, field.by_id[near].pos)):
 				foe.path.clear()
 				foe.at = near
 				foe.does = Does.SHOOTS
@@ -869,30 +1099,110 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 		if foe.path.is_empty() and is_time or (fight.tick + foe.id) % REROUTES == 0:
 			var near := _closest_man(fight, field, foe.pos, 80.0)
 			var to := field.by_id[near].cell() if near >= 0 else fight.place
-			var spot := _spot(sim, here, to, _range_of(foe) - 0.8)
-			if spot != Colony.NOWHERE:
-				foe.path = _way_round(sim, fight, field, here, spot)
+			if not is_open:
+				foe.path = _as_far_as_the_wall(sim, field, here, to, _range_of(foe) - 0.8)
+			elif field.wall.is_empty():
+				var spot := _spot(sim, here, to, _range_of(foe) - 0.8)
+				if spot != Colony.NOWHERE:
+					foe.path = sim.map.find_path(here, spot)
+			else:
+				foe.path = _round_to(sim, field, here, to, _range_of(foe) - 0.8)
 	elif foe.path.is_empty() and is_time and foe.pos.distance_to(Vector2(fight.place)) > W.HANGS_BACK + foe.id % 8 + 1.0:
 		# Spread out among the trees, not in a crowd.
 		var side := Vector2(fight.from - fight.place).rotated((foe.id * 7 % 23 - 11) * 0.085).normalized()
-		var spot := _spot(sim, fight.place + Vector2i((side * 60.0).round()), fight.place, W.HANGS_BACK + foe.id % 8, here)
-		if spot != Colony.NOWHERE:
-			foe.path = _way_round(sim, fight, field, here, spot)
+		var spot := fight.place + Vector2i((side * (W.HANGS_BACK + foe.id % 8)).round())
+		foe.path = _as_far_as_the_wall(sim, field, here, spot, 0.0)
 	foe.pos = sim.map.walk(foe.pos, foe.path, W.FOE_RUNS)
 	foe.load = maxi(0, foe.load - 1)
 
 
-## The way to somewhere, but only as far as a wall. Nobody runs in through an open gate, unless there
-## is nobody there at all.
-static func _way_round(sim: Colony, fight: Battle, field: Field, from: Vector2i, to: Vector2i) -> Array[Vector2i]:
-	var way := sim.map.find_path(from, to)
-	if field.land.yards.is_empty() or fight.men.is_empty():
-		return way
-	var here := field.land.yard_at(from)
-	for i in way.size():
-		if field.land.region[WorldMap.index_of(way[i])] != here:
-			return way.slice(0, i)
-	return way
+## The way toward somewhere, until they are this close to it or come up against a wall.
+static func _as_far_as_the_wall(sim: Colony, field: Field, from: Vector2i, to: Vector2i, gap: float) -> Array[Vector2i]:
+	var way := Vector2(to - from)
+	var far := way.length() - gap
+	var best := from
+	var out := 1.0
+	while out <= far:
+		var cell := Vector2i((Vector2(from) + way.normalized() * out).round())
+		if not WorldMap.WHOLE.has_point(cell) or field.wall.has(cell):
+			break
+		if sim.map.is_walkable(cell) and sim.map.reachable(from, cell):
+			best = cell
+		out += 0.7
+	var path := sim.map.find_path(from, best)
+	for i in path.size():  # Not through a gate on the way there.
+		if field.land.region[WorldMap.index_of(path[i])] != field.land.region[WorldMap.index_of(from)]:
+			return path.slice(0, i)
+	return path
+
+
+## The way to somewhere, round any walls, until they are this close to it with no wall between.
+static func _round_to(sim: Colony, field: Field, from: Vector2i, to: Vector2i, gap: float) -> Array[Vector2i]:
+	var path := sim.map.find_path(from, to)
+	for i in path.size():
+		if WorldMap.distance(path[i], to) <= gap and not _is_walled_off(field, Vector2(path[i]), Vector2(to)):
+			return path.slice(0, i + 1)
+	return path
+
+
+## Whether there is a wall between two places.
+static func _is_walled_off(field: Field, from: Vector2, to: Vector2) -> bool:
+	if field.wall.is_empty():
+		return false
+	var steps := maxi(1, ceili(from.distance_to(to) * 2.0))
+	for i in steps + 1:
+		if field.wall.has(Vector2i(from.lerp(to, i / float(steps)).round())):
+			return true
+	return false
+
+
+# --- Fire --------------------------------------------------------------------
+
+
+## The nearest building that they can get at, now and then, while they have any burning to do. Never
+## one with the stores in it: they come to take food, and a colony that lost all of its own would be done for.
+static func _look_for_something_to_burn(sim: Colony, fight: Battle, field: Field) -> void:
+	if fight.burns <= 0 or fight.is_over or fight.torch != 0 or fight.tick % W.LOOKS_FOR_WAY != 0:
+		return
+	var lead: Battle.Foe = null
+	for foe in field.standing:
+		if foe.id % 5 >= 3 and foe.does in [Does.COMES, Does.SHOOTS] and (lead == null or foe.pos.distance_squared_to(Vector2(fight.place)) < lead.pos.distance_squared_to(Vector2(fight.place))):
+			lead = foe
+	if lead == null:
+		return
+	var here := Vector2i(lead.pos.round())
+	var is_open := field.wall.is_empty() or fight.gates_shut or fight.order == Order.MEET
+	var near := sim.buildings.filter(func(each: Building) -> bool:
+		return Fire.can_burn(each) and not each.is_food_store() and not fight.lit.has(each.id) and WorldMap.distance(each.cell, here) <= W.TORCH_WITHIN
+	)
+	near.sort_custom(func(a: Building, b: Building) -> bool: return [WorldMap.distance(a.cell, here), a.id] < [WorldMap.distance(b.cell, here), b.id])
+	for each: Building in near:
+		var beside := sim.map.cells_beside(each.rect())
+		var is_shut_in := not is_open and field.land.yard_at(each.cell) != Forts.OUTSIDE
+		if not beside.is_empty() and not is_shut_in and _is_short(sim, here, beside[0]):
+			fight.torch = each.id
+			for foe in field.standing:
+				if foe.does == Does.COMES and foe.over == Battle.NOWHERE and _is_torcher(fight, foe):
+					foe.path.clear()
+			return
+
+
+## Some of those who didn't come to rob carry fire.
+static func _is_torcher(fight: Battle, foe: Battle.Foe) -> bool:
+	return fight.torch != 0 and foe.id % 5 >= 3 and foe.id < W.TORCHERS * 5 / 2 + 5
+
+
+static func _set_alight(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) -> void:
+	if fight.torch == 0 or sim.building_by_id(fight.torch) == null or _closest_man(fight, field, foe.pos, W.PEOPLE_FIRST / 2.0) >= 0:
+		foe.does = Does.COMES
+		return
+	foe.load -= 1
+	if foe.load <= 0:
+		fight.lit.append(fight.torch)
+		fight.torch = 0
+		fight.burns -= 1
+		foe.does = Does.COMES
+		sim.revision += 1
 
 
 static func _range_of(foe: Battle.Foe) -> float:
@@ -939,7 +1249,8 @@ static func _steady(sim: Colony, id: int) -> int:
 
 ## What someone has to stand behind, as a percentage of arrows stopped.
 static func _cover_of(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe, settler: Settler) -> int:
-	if field.yard != null and field.land.yard_at(settler.cell()) != field.land.yard_at(Vector2i(foe.pos.round())):
+	var man := fight.man(settler.id)
+	if man != null and man.bulwark != Battle.NOWHERE and settler.cell() == man.post or _is_walled_off(field, foe.pos, settler.pos):
 		return W.COVER_WALL
 	if fight.near_houses.is_empty():
 		for each in sim.buildings:
@@ -947,7 +1258,7 @@ static func _cover_of(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe,
 				for cell in sim.map.cells_beside(each.rect()):
 					fight.near_houses[cell] = true
 		for wall in Palisade.standing(sim):
-			for post in wall.posts.slice(0, Palisade.posts_up(wall)):
+			for post in wall.up:
 				for step in WorldMap.ORTHOGONAL:
 					fight.near_houses[post + step] = true
 		for house in sim.map.houses:
@@ -1076,7 +1387,7 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 	var fear := (fight.down + fight.guns * W.GUN_SCARES) * 100
 	var have_it := fight.target != 0 and not fight.foes.any(func(foe: Battle.Foe) -> bool:
 		return _robs(sim, fight, field, foe) and foe.does in [Does.COMES, Does.LOOTS] or foe.over != Battle.NOWHERE and foe.does != Does.FLEES
-	) and (field.land.yard_at(sim.building_by_id(fight.target).cell) == Forts.OUTSIDE or fight.barrels + fight.trampled > 0)
+	) and (fight.torch == 0 or fight.burns <= 0) and (field.land.yard_at(sim.building_by_id(fight.target).cell) == Forts.OUTSIDE or fight.barrels + fight.trampled > 0)
 	if fear >= fight.size * W.BREAKS[fight.kind] or have_it or fight.tick >= _lasts(fight):
 		if fight.kind == Battle.Kind.TOWN and fear < fight.size * W.BREAKS[fight.kind]:
 			fight.men_broke = true
@@ -1098,14 +1409,14 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 
 
 static func _lasts(fight: Battle) -> int:
-	var has_nothing := fight.target == 0 and fight.kind in [Battle.Kind.STORES, Battle.Kind.FIELDS]
+	var has_nothing := fight.kind in [Battle.Kind.STORES, Battle.Kind.FIELDS] and fight.torch == 0 and (fight.target == 0 or fight.way == Battle.Way.NONE)
 	return W.NOTHING_FOR_THEM if has_nothing else W.LASTS[fight.kind]
 
 
 static func _break_off(sim: Colony, fight: Battle) -> void:
 	fight.is_over = true
 	for foe in fight.foes:
-		if foe.does in [Does.COMES, Does.SHOOTS, Does.LOOTS, Does.CLIMBS]:
+		if foe.does in [Does.COMES, Does.SHOOTS, Does.LOOTS, Does.CLIMBS, Does.TORCHES]:
 			_run(sim, fight, foe)
 
 
@@ -1136,10 +1447,13 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 	elif fight.kind != Battle.Kind.ATTACK:  # They have had something for what was done to them.
 		war.blood = war.blood * 60 / 100
 	war.blood += fight.foe_dead / 2
+	var lit := fight.lit.filter(func(id: int) -> bool: return sim.building_by_id(id) != null)
+	if not lit.is_empty() and not Fire.is_burning(sim):
+		Fire.start_raid(sim, Array(lit, TYPE_INT, "", null))
 	war.notice(WarState.Notice.RESULT, sim.day(), {
 		"fight": fight.kind, "order": fight.order, "size": fight.size, "down": fight.down, "dead": fight.dead.duplicate(),
 		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled, "paid": fight.paid,
-		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "back": fight.fell_back, "refused": fight.was_refused, "target": fight.target,
+		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "back": fight.fell_back, "refused": fight.was_refused, "lit": lit.size(), "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
 	})
 
 

@@ -30,7 +30,6 @@ const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
-const W := preload("res://scripts/sim/war_balance.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -69,13 +68,15 @@ static func food_to_build(sim: Colony, building: Building, workers: Array[int]) 
 static func lumber_to_spare(sim: Colony) -> int:
 	var spare := sim.total_stored(B.Good.TIMBER) + sim.total_on_ground(B.Good.TIMBER)
 	for site in sim.buildings:
-		if not site.done:
+		if not site.done and site.kind != Defs.PALISADE:  # A wall only takes what nothing else wants.
 			spare -= site.timber_missing()
 	for settler in sim.settlers:
 		if settler.task != Settler.Task.HAUL or settler.good != B.Good.TIMBER:
 			continue
 		var to := sim.building_by_id(settler.to_id)
-		if settler.carrying != B.Good.NONE:
+		if to != null and to.kind == Defs.PALISADE and not to.dismantling:
+			spare -= settler.load if settler.carrying == B.Good.NONE else 0
+		elif settler.carrying != B.Good.NONE:
 			# On its way into a store, or to a site that was going to need it.
 			spare += settler.load if to.keeps(B.Good.TIMBER) or not to.done else 0
 		elif to.done and not to.keeps(B.Good.TIMBER):
@@ -147,8 +148,6 @@ static func _touches_water(sim: Colony, rect: Rect2i) -> bool:
 ## Why a building can't go here, or "" if it can. With `if_all_known`, it is as if the
 ## whole country had been explored, and every fishing spot found.
 static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_known := false, facing := 0) -> String:
-	if kind == Defs.GATE:
-		return Palisade.gate_problem(sim, cell)
 	if not Defs.CAN_BUILD.has(kind) and not Defs.FOR_WAR.has(kind) or kind == Defs.PALISADE:
 		return "That can't be built."
 	var rect := Rect2i(cell, Defs.size_of(kind, facing))
@@ -156,7 +155,7 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 	for building in sim.buildings:
 		if building.rect().intersects(rect):
 			return "Something is already there."
-		if building.kind == Defs.PALISADE and Palisade.is_in_the_way(building, rect):
+		if building.kind == Defs.PALISADE and Palisade.is_in_the_way(building, rect, not Defs.DEFS[kind]["covered"]):
 			return "The palisade is in the way."
 		if not building.done and not building.is_open():
 			planned.append(building.rect())
@@ -254,7 +253,7 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i, facing := 0
 ## Why a planned building can't be started with these people and, for a lumber
 ## camp, these trees, which can also be chosen later. Returns "" if it can. Doesn't check the ground it is on.
 static func start_problem(sim: Colony, plan: Building, workers: Array[int], trees: Array[Vector2i]) -> String:
-	var problem := _lumber_needed(sim, plan.def()["timber"])
+	var problem := _lumber_needed(sim, plan.def()["timber"]) if plan.kind != Defs.PALISADE else ""
 	if problem == "":
 		problem = Crews.workers_problem(sim, plan, workers)
 	if problem == "" and plan.is_field() and Farming.seed_to_spare(sim) < B.SEED_PER_FIELD:
@@ -276,9 +275,6 @@ static func place_building(
 	var problem := placement_problem(sim, kind, cell, false, facing)
 	if problem == "" and waits_for(sim, kind) != Defs.Unlock.NONE:
 		problem = "That can't be built yet."
-	if problem == "" and kind == Defs.GATE and not Palisade.wall_at(sim, cell).done:  # It only has to be left out.
-		Palisade.hang_gate(sim, Palisade.wall_at(sim, cell), cell)
-		return ""
 	if problem == "":
 		problem = start_problem(sim, plan_building(sim, kind, cell, facing), workers, trees)
 	if problem != "":
@@ -313,6 +309,9 @@ static func build(sim: Colony, settler: Settler) -> void:
 	if site.boarding:
 		Clapboard.nail_up(sim, settler, site)
 		return
+	if site.kind == Defs.PALISADE:
+		Palisade.build(sim, settler, site)
+		return
 	if site.work >= site.work_allowed():
 		settler.clear_task()
 		return
@@ -321,23 +320,14 @@ static func build(sim: Colony, settler: Settler) -> void:
 		finish(sim, site)
 	elif site.is_field():
 		Tasks.end_stint(settler, B.DIG_STINT)
-	elif site.kind == Defs.PALISADE:  # On to where it is going up now.
-		Tasks.end_stint(settler, W.WALL_STINT)
 
 
 static func finish(sim: Colony, site: Building) -> void:
-	if site.kind == Defs.GATE:
-		Crews.release(sim, site)
-		sim.buildings.erase(site)
-		Palisade.hang_gate(sim, Palisade.wall_at(sim, site.cell), site.cell)
-		return
 	site.done = true
 	if not site.is_open():
 		sim.map.block(site.rect())
 	elif site.kind == Defs.GRAVEYARD:
 		sim.map.wall_in(site.rect())
-	elif site.kind == Defs.PALISADE:
-		Palisade.close(sim, site)
 	sim.revision += 1
 	for settler in sim.settlers:
 		if settler.task == Settler.Task.BUILD and settler.to_id == site.id:

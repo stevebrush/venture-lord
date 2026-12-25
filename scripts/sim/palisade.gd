@@ -1,24 +1,32 @@
 extends RefCounted
-## Walls of upright logs, and the gates in them. The player draws a wall from corner to corner,
-## as long and with as many corners as they like, and each stretch drawn is one Building with a
-## crew of its own. Walls join up with others that they touch, and with water and bluffs. What they shut
-## in between them is worked out in forts.gd. The palisade at Jamestown was about fourteen feet
-## high, of logs set side by side in a trench, with three sides at first and five by 1609.
+## Palisades: logs set on end in a trench, in a line through as many corners as the player likes. A
+## wall can go right round, or only across a gap. A corner can have a bulwark on it, a round
+## platform that stands out from the wall, and men there with matchlocks keep anyone from climbing
+## the wall for some way along it on both sides: see cover(). Gates go anywhere between corners.
 ##
-## A wall has its `corners`, the cells that its `posts` stand in, and its `gates`, by which
-## everyone goes in and out. They only ever stand shut in a fight. A gate can be drawn with the wall,
-## or cut into one later: that is a site of its own until it is hung, and then part of the wall.
+## The people building one take whatever lumber there is to spare, and put it up a cell at
+## a time, so it can be planned long before it can be paid for. What is up is kept cell by cell
+## (Building.up), and changing a wall is no more than changing what is wanted: what no longer
+## belongs is pulled down first, and then what is missing goes up.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Forts := preload("res://scripts/sim/forts.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+## What a cell of a wall is.
+enum Part { NONE, POST, GATE, BULWARK }
+## What is in each entry of Building.up. Places are in hundredths of a cell, and the angle in degrees.
+enum Up { PART, X, Y, ANGLE, LONG, IS_CORNER }
 
 const NEEDS_GATE := "Nobody could get in or out. Click on the wall to put a gate in it."
 
@@ -29,6 +37,7 @@ class Piece:
 	var at := Vector2.ZERO  ## Where the line runs through it.
 	var along := Vector2.RIGHT  ## Which way the line goes.
 	var long := 1.0  ## In cells. It is more than one where the line is aslant.
+	var side := 0  ## Which stretch between two corners it is in, from 0.
 	var is_corner := false
 	var is_end := false
 
@@ -51,21 +60,24 @@ static func pieces(corners: Array[Vector2i]) -> Array[Piece]:
 			piece.at = Vector2(from) + Vector2(way) * j / count
 			piece.along = Vector2(way).normalized()
 			piece.long = Vector2(way).length() / count
+			piece.side = i
 			piece.is_corner = j == count
 			line.append(piece)
 	if not line.is_empty():
-		var is_round := corners.size() > 2 and corners[0] == corners[-1]
-		line[0].is_corner = is_round
-		if not is_round:
+		line[0].is_corner = true
+		if not is_round(corners):
 			line[0].is_end = true
 			line[-1].is_end = true
-			line[-1].is_corner = false
 	return line
 
 
-## Whether it is a wall, or a gate that is being put into one.
+static func is_round(corners: Array[Vector2i]) -> bool:
+	return corners.size() > 3 and corners[0] == corners[-1]
+
+
+## Whether it belongs to a wall.
 static func is_part(building: Building) -> bool:
-	return building.kind in [Defs.PALISADE, Defs.GATE]
+	return building.kind in [Defs.PALISADE, Defs.BULWARK]
 
 
 ## Every wall there is, finished or not.
@@ -73,72 +85,106 @@ static func standing(sim: Colony) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.PALISADE)
 
 
-## The wall that has a post or gate here, or null.
-static func wall_at(sim: Colony, cell: Vector2i) -> Building:
+## The wall that this cell is part of, or will be, or null. Leaves out the one with the id `besides`.
+static func wall_at(sim: Colony, cell: Vector2i, besides := 0) -> Building:
 	for each in standing(sim):
-		if each.posts.has(cell) or each.gates.has(cell):
+		if each.id != besides and (each.up.has(cell) or part_at(each, cell) != Part.NONE):
 			return each
 	return null
+
+
+## What a cell is meant to be.
+static func part_at(made: Building, cell: Vector2i) -> Part:
+	if made.bulwarks.has(cell):
+		return Part.BULWARK
+	if made.gates.has(cell):
+		return Part.GATE
+	return Part.POST if made.posts.has(cell) else Part.NONE
+
+
+static func is_up(made: Building, cell: Vector2i, part := Part.NONE) -> bool:
+	return made.up.has(cell) and (part == Part.NONE or made.up[cell][Up.PART] == part)
+
+
+## Everything that is meant to be there.
+static func cells(made: Building) -> Array[Vector2i]:
+	return made.posts + made.gates + made.bulwarks
 
 
 # --- Drawing one -------------------------------------------------------------
 
 
-## The wall as it would be. It isn't in the colony yet. Leave out `gates` to have some put
-## where people would need them, if it would shut anything in.
-static func plan(sim: Colony, corners: Array[Vector2i], gates: Variant = null) -> Building:
+## The wall as it would be. It isn't in the colony yet. `edits` is the id of the one that it would
+## change, or 0.
+static func plan(sim: Colony, corners: Array[Vector2i], gates: Array[Vector2i] = [], bulwarks: Array[Vector2i] = [], edits := 0) -> Building:
 	var made := Building.new()
 	made.kind = Defs.PALISADE
 	made.corners = corners.duplicate()
+	made.edits = edits
+	var old := sim.building_by_id(edits)
+	if old != null:
+		made.number = old.number
+		made.up = old.up.duplicate(true)
+		made.delivered = old.delivered
+		made.halves = old.halves
 	for piece in pieces(corners):
-		if sim.map.in_bounds(piece.cell) and sim.map.is_walkable(piece.cell) and wall_at(sim, piece.cell) == null:
+		if not sim.map.in_bounds(piece.cell) or wall_at(sim, piece.cell, edits) != null:
+			continue
+		if piece.is_corner and bulwarks.has(piece.cell):
+			made.bulwarks.append(piece.cell)
+		else:
 			made.posts.append(piece.cell)
-	if gates != null:
-		for cell: Vector2i in gates:
-			add_gate(made, cell)
-	elif not made.posts.is_empty():
-		_suggest_gates(sim, made)
+	for cell in gates:
+		if takes_gate(sim, made, cell):
+			made.posts.erase(cell)
+			made.gates.append(cell)
 	made.cell = made.posts[made.posts.size() / 2] if not made.posts.is_empty() else (corners[0] if not corners.is_empty() else Vector2i.ZERO)
 	measure(made)
 	return made
 
 
-static func add_gate(made: Building, cell: Vector2i) -> void:
-	if made.posts.has(cell):
-		made.posts.erase(cell)
-		made.gates.append(cell)
-
-
-## Puts a gate in a wall that is only drawn, or takes it out again.
-static func turn_gate(sim: Colony, made: Building, cell: Vector2i) -> Building:
-	var gates := made.gates.duplicate()
-	if gates.has(cell):
-		gates.erase(cell)
-	else:
-		gates.append(cell)
-	return plan(sim, made.corners, gates)
-
-
-## What it costs goes by how long it is.
+## Works out what is still to be done, and what that costs.
 static func measure(made: Building) -> void:
-	var there := length(made)
+	made.falling.clear()
+	made.rising.clear()
+	for cell in made.up:
+		if part_at(made, cell) != made.up[cell][Up.PART]:
+			made.falling.append(cell)
+	var halves := 0
+	var work := 0
+	for cell in made.falling:
+		work += W.WALL_WORK[made.up[cell][Up.PART]] / B.TEARS_DOWN
+	for piece in pieces(made.corners):
+		var part := part_at(made, piece.cell)
+		if part != Part.NONE and not is_up(made, piece.cell, part):
+			made.rising.append(piece.cell)
+			halves += W.HALF_LOADS[part]
+			work += W.WALL_WORK[part]
 	made.own = Defs.DEFS[Defs.PALISADE].duplicate()
-	made.own["timber"] = maxi(1, ceili(there / W.CELLS_A_LOAD))
-	made.own["work"] = maxi(1, roundi(there * W.WALL_WORK))
+	made.own["timber"] = maxi(0, ceili((halves - made.halves) / 2.0))
+	made.own["work"] = maxi(1, work)
 
 
-## In cells, with its gates.
+## In cells.
 static func length(made: Building) -> float:
 	var total := 0.0
 	for piece in pieces(made.corners):
-		if made.posts.has(piece.cell) or made.gates.has(piece.cell):
+		if part_at(made, piece.cell) != Part.NONE:
 			total += piece.long
 	return total
+
+
+## How much of it is as it should be, from 0 to 1.
+static func progress(made: Building) -> float:
+	var there := made.up.size() - made.falling.size()
+	return there / float(maxi(1, there + made.falling.size() + made.rising.size()))
 
 
 ## Whether a gate could be hung in this cell of a wall: with somewhere to walk on both sides,
 ## and not at a corner or beside another gate.
 static func takes_gate(sim: Colony, made: Building, cell: Vector2i) -> bool:
+	if part_at(made, cell) not in [Part.POST, Part.GATE]:
+		return false
 	for other in made.gates:
 		if other != cell and maxi(absi(other.x - cell.x), absi(other.y - cell.y)) <= 1:
 			return false
@@ -154,209 +200,393 @@ static func _side(sim: Colony, made: Building, piece: Piece, side: int) -> Array
 	for step in WorldMap.ORTHOGONAL:
 		var spot := piece.cell + step
 		var far := (Vector2(spot) - piece.at).dot(piece.along.orthogonal()) * side
-		if far > 0.3 and sim.map.is_walkable(spot) and not made.posts.has(spot) and sim.building_at(spot) == null:
+		if far > 0.3 and _is_ground(sim, spot) and part_at(made, spot) == Part.NONE and sim.building_at(spot) == null:
 			found.append(spot)
 	return found
 
 
-## Gates where the ways that people go now would run into the wall, if it would shut anything
-## in or out.
-static func _suggest_gates(sim: Colony, made: Building) -> void:
-	if not seals(sim, made):
-		_join_yards(sim, made)
-		return
-	var from := Tasks.gathering_cell(sim)
-	var goals: Array[Vector2i] = [sim.map.town, sim.map.landing]
-	for each in sim.buildings:
-		if not is_part(each):
-			var beside := sim.map.cells_beside(each.rect())
-			if not beside.is_empty():
-				goals.append(beside[0])
-		if each.kind == Defs.LUMBER_CAMP:  # Woodcutters go out more than anyone.
-			var trees := sim.map.marked.keys().filter(func(cell: Vector2i) -> bool: return sim.map.marked[cell] == each.id)
-			if not trees.is_empty():
-				trees.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-					return (a - each.cell).length_squared() < (b - each.cell).length_squared())
-				goals.append(trees[-1])
-	var fits := made.posts.filter(func(cell: Vector2i) -> bool: return takes_gate(sim, made, cell))
-	for goal in goals:
-		if made.gates.size() >= W.GATES_MOST:
-			break
-		for cell in sim.map.find_path(from, goal):
-			if made.gates.has(cell):
-				break
-			if made.posts.has(cell):
-				_gate_near(made, fits, cell)
-				break
-	for attempt in W.GATES_MOST:  # There may be nothing in it that anyone goes to yet.
-		var lost: Dictionary[Vector2i, bool] = {}
-		for cell in _cut_off(sim, made):
-			lost[cell] = true
-		var between := fits.filter(func(cell: Vector2i) -> bool:  # Not all of it need be one place.
-			var beside := WorldMap.ORTHOGONAL.map(func(step: Vector2i) -> bool: return lost.has(cell + step))
-			return made.posts.has(cell) and beside.has(true) and takes_gate(sim, made, cell)
-		)
-		if between.is_empty() or made.gates.size() >= W.GATES_MOST:
-			break
-		_gate_near(made, between, from, true)
-	while made.gates.size() < W.GATES_MOST:  # And so that nobody has far to go round, whatever side he works on.
-		var best := Colony.NOWHERE
-		var most := W.GATES_APART
-		for cell: Vector2i in fits:
-			var gap := made.gates.map(func(gate: Vector2i) -> float: return WorldMap.distance(gate, cell)).min() as float
-			if made.posts.has(cell) and gap > most:
-				most = gap
-				best = cell
-		if best == Colony.NOWHERE:
-			return
-		add_gate(made, best)
+## Whether it could be walked on if there were no wall there.
+static func _is_ground(sim: Colony, cell: Vector2i) -> bool:
+	return sim.map.is_walkable(cell) or wall_at(sim, cell) != null
 
 
-## A gate between two yards that this wall would make out of one, so that people can fall back
-## from the larger to the smaller.
-static func _join_yards(sim: Colony, made: Building) -> void:
-	var land := Forts.lay_with(sim, made)
-	if land.yards.size() < 2:
-		return
-	for piece in pieces(made.corners):
-		var sides: Array[int] = []
-		for side: int in [1, -1]:
-			for cell in _side(sim, made, piece, side):
-				sides.append(land.yard_at(cell))
-				break
-		if sides.size() == 2 and sides[0] != sides[1] and not sides.has(Forts.OUTSIDE) and takes_gate(sim, made, piece.cell):
-			add_gate(made, piece.cell)
-			return
-
-
-static func _gate_near(made: Building, fits: Array, cell: Vector2i, whatever := false) -> void:
+## The part of a wall that someone means by pointing here where a gate would fit, or NOWHERE.
+static func gate_near(sim: Colony, made: Building, cell: Vector2i, within := 2.3) -> Vector2i:
 	var best := Colony.NOWHERE
-	for each: Vector2i in fits:
-		if made.posts.has(each) and (best == Colony.NOWHERE or WorldMap.distance(each, cell) < WorldMap.distance(best, cell)):
-			best = each
-	if best == Colony.NOWHERE:
-		return
-	if whatever or not made.gates.any(func(other: Vector2i) -> bool: return WorldMap.distance(other, best) < W.GATES_APART):
-		add_gate(made, best)
+	var least := within
+	for part: Vector2i in made.posts:
+		var gap := WorldMap.distance(part, cell)
+		if gap < least and takes_gate(sim, made, part):
+			least = gap
+			best = part
+	return best
 
 
 ## Whether it would leave people with no way to somewhere that they can get to now.
 static func seals(sim: Colony, made: Building) -> bool:
-	return not _cut_off(sim, made).is_empty()
-
-
-## Ground that nobody could get to any more, or none if it is only a scrap of it.
-static func _cut_off(sim: Colony, made: Building) -> Array[Vector2i]:
 	var others: Array[Vector2i] = []
 	for each in standing(sim):
-		if not each.done and not each.dismantling:
-			others.append_array(each.posts)
+		if not each.dismantling and each.id != made.edits:
+			others.append_array(each.posts + each.bulwarks)
 	var from := Tasks.gathering_cell(sim)
 	var before := sim.map.reached_from(from, others)
-	var after := sim.map.reached_from(from, others + made.posts)
-	var lost: Array[Vector2i] = []
+	var after := sim.map.reached_from(from, others + made.posts + made.bulwarks)
+	var lost := 0
 	for i in before.size():
-		if before[i] == 0 and after[i] != 0:
-			var cell := Vector2i(i % WorldMap.SIZE, i / WorldMap.SIZE)
-			if not made.posts.has(cell):
-				lost.append(cell)
-	if lost.size() >= W.YARD_LEAST:
-		return lost
+		lost += int(before[i] == 0 and after[i] != 0)
+	if lost - cells(made).size() >= W.YARD_LEAST:
+		return true
 	for building in sim.buildings:
+		if is_part(building):
+			continue
 		var beside := sim.map.cells_beside(building.rect())
 		if beside.any(func(cell: Vector2i) -> bool: return before[WorldMap.index_of(cell)] == 0) and beside.all(func(cell: Vector2i) -> bool: return after[WorldMap.index_of(cell)] != 0):
-			return beside
-	return [] as Array[Vector2i]
+			return true
+	return false
+
+
+## The parts of it that can't be where they are, with why.
+static func wrong(sim: Colony, made: Building) -> Dictionary[Vector2i, String]:
+	var found: Dictionary[Vector2i, String] = {}
+	var camp := Tasks.gathering_cell(sim)
+	var kept := sim.buildings.filter(func(each: Building) -> bool: return not is_part(each) and each.def()["covered"])
+	for piece in pieces(made.corners):
+		var cell := piece.cell
+		if not sim.map.in_bounds(cell):
+			found[cell] = "That's off the edge of the map."
+			continue
+		if made.up.has(cell):  # It has been good enough so far.
+			continue
+		var there := sim.building_at(cell)
+		var beside := kept.filter(func(each: Building) -> bool: return each.rect().grow(1).has_point(cell))
+		if not sim.map.is_explored(cell):
+			found[cell] = "Nobody has been there yet."
+		elif sim.map.is_water(cell):
+			found[cell] = "It can't stand in the water."
+		elif sim.map.slope_at(cell) >= B.STEEP:
+			found[cell] = "It can't go up a bluff."
+		elif there != null and not is_part(there):
+			found[cell] = "It would run through the %s." % there.title().to_lower()
+		elif not beside.is_empty():
+			found[cell] = "Leave room to walk round the %s." % beside[0].title().to_lower()
+		elif sim.map.trees.has(cell):
+			found[cell] = "There are trees in the way. Have a lumber camp cut them down first."
+		elif WorldMap.distance(sim.map.town, cell) < B.TOWN_KEEPS:
+			found[cell] = "This is your neighbors' land."
+		elif cell == camp and made.posts.has(cell):
+			found[cell] = "It would run through your camp."
+	for i in made.corners.size() - 1:
+		for j in range(i + 2, made.corners.size() - 1):
+			if i == 0 and j == made.corners.size() - 2 and is_round(made.corners):
+				continue
+			var meets: Variant = Geometry2D.segment_intersects_segment(made.corners[i], made.corners[i + 1], made.corners[j], made.corners[j + 1])
+			if meets != null:
+				found[Vector2i((meets as Vector2).round())] = "It would run through itself."
+	return found
 
 
 ## Why it can't go here, or "" if it can.
 static func problem(sim: Colony, made: Building) -> String:
-	if made.posts.size() + made.gates.size() < 2:
+	if made.corners.size() < 2 or cells(made).size() < 2:
 		return "Click where it should go to, and on from there."
-	if made.posts.size() > W.WALL_MOST:
-		return "That is too much for one crew. Build it in shorter stretches."
-	for piece in pieces(made.corners):
-		if not sim.map.in_bounds(piece.cell):
-			return "That's off the edge of the map."
-		if not sim.map.is_explored(piece.cell):
-			return "Nobody has been there yet."
-		var there := sim.building_at(piece.cell)
-		if there != null and not is_part(there):
-			return "It would run through the %s." % there.title().to_lower()
-		if WorldMap.distance(sim.map.town, piece.cell) < B.TOWN_KEEPS:
-			return "This is your neighbors' land."
-	if made.posts.has(Tasks.gathering_cell(sim)):
-		return "It would run through your camp."
+	if cells(made).size() > W.WALL_MOST:
+		return "That is more wall than anyone could ever build."
+	var bad := wrong(sim, made)
+	if not bad.is_empty():
+		return bad.values()[0]
 	return NEEDS_GATE if seals(sim, made) else ""
+
+
+# --- Who keeps people off it -------------------------------------------------
+
+
+## The parts of a wall that nobody can climb, as men at a bulwark would shoot them. `reaches` gives
+## how far along the wall that is, in cells each way, for the cell of each bulwark.
+static func cover(made: Building, reaches: Callable) -> Dictionary[Vector2i, bool]:
+	var line := pieces(made.corners)
+	var places: Array[float] = []
+	var far := 0.0
+	for piece in line:
+		places.append(far)
+		far += piece.long
+	var found: Dictionary[Vector2i, bool] = {}
+	for i in line.size():
+		if not made.bulwarks.has(line[i].cell):
+			continue
+		var reach: float = reaches.call(line[i].cell)
+		if reach <= 0.0:
+			continue
+		for j in line.size():
+			var gap := absf(places[j] - places[i])
+			if is_round(made.corners):
+				gap = minf(gap, far - gap)
+			if gap <= reach:
+				found[line[j].cell] = true
+	return found
+
+
+## With as many at each bulwark as it takes.
+static func full_cover(made: Building) -> Dictionary[Vector2i, bool]:
+	return cover(made, func(_cell: Vector2i) -> float: return W.BULWARK_REACH)
+
+
+## With those who have been sent there, and are fit for it.
+static func cover_now(sim: Colony, made: Building) -> Dictionary[Vector2i, bool]:
+	return cover(made, func(cell: Vector2i) -> float:
+		return reach_of(preload("res://scripts/sim/militia.gd").guards_at(sim, cell).size()) if is_up(made, cell, Part.BULWARK) else 0.0
+	)
+
+
+static func reach_of(men: int) -> float:
+	return W.BULWARK_REACH * minf(1.0, men / float(W.MEN_TO_COVER))
+
+
+## The stretches of a wall between one corner and the next, each with the "cells" in it, how many are
+## "bare", and the "middle" of the longest stretch that is, or of all of it if none are.
+static func sides(made: Building, covered: Dictionary[Vector2i, bool]) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var by_side: Dictionary[int, Array] = {}
+	for piece in pieces(made.corners):
+		if part_at(made, piece.cell) not in [Part.NONE, Part.BULWARK]:
+			by_side.get_or_add(piece.side, []).append(piece)
+	for side in by_side:
+		var run: Array[Piece] = []
+		var longest: Array[Piece] = []
+		var bare := 0
+		for piece: Piece in by_side[side]:
+			if covered.has(piece.cell):
+				run = []
+				continue
+			bare += 1
+			run.append(piece)
+			if run.size() > longest.size():
+				longest = run.duplicate()
+		var shown: Array = by_side[side] if longest.is_empty() else longest
+		found.append({
+			"cells": by_side[side].map(func(piece: Piece) -> Vector2i: return piece.cell), "bare": bare,
+			"middle": ((shown[0] as Piece).at + (shown[-1] as Piece).at) / 2.0,
+		})
+	return found
+
+
+## Every part of any wall that is up and that anyone could climb, or force if it is a gate.
+static func bare(sim: Colony) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for made in standing(sim):
+		var covered := cover_now(sim, made)
+		for cell in made.up:
+			if not covered.has(cell) and not is_up(made, cell, Part.BULWARK):
+				found.append(cell)
+	return found
 
 
 # --- Building it -------------------------------------------------------------
 
 
-## Starts on it. Any trees along the line are felled, and go into the wall.
-static func raise(sim: Colony, corners: Array[Vector2i], gates: Array[Vector2i], workers: Array[int]) -> String:
-	var made := plan(sim, corners, gates)
-	var wrong := problem(sim, made)
-	if wrong == "" and not gates.all(func(cell: Vector2i) -> bool: return made.gates.has(cell) and takes_gate(sim, made, cell)):
-		wrong = "A gate won't fit there."
-	if wrong == "" and Construction.waits_for(sim, Defs.PALISADE) != Defs.Unlock.NONE:
-		wrong = "That can't be built yet."
-	if wrong == "":
-		wrong = Construction.start_problem(sim, made, workers, [] as Array[Vector2i])
-	if wrong != "":
-		return wrong
+## About how long it would take so many people, moving along it as it goes up and carrying the lumber,
+## if there is enough.
+static func days_left(made: Building, count: int) -> float:
+	return Construction.days_for(made, count) * W.WALL_MOVING + made.timber_missing() / float(W.CARRIED_A_DAY)
+
+
+## Starts on it, whether or not there is lumber for it yet.
+static func raise(sim: Colony, corners: Array[Vector2i], gates: Array[Vector2i], bulwarks: Array[Vector2i], workers: Array[int]) -> String:
+	var made := plan(sim, corners, gates, bulwarks)
+	var why := problem(sim, made)
+	if why == "" and Construction.waits_for(sim, Defs.PALISADE) != Defs.Unlock.NONE:
+		why = "That can't be built yet."
+	if why == "":
+		why = Construction.start_problem(sim, made, workers, [] as Array[Vector2i])
+	if why != "":
+		return why
 	made.id = sim.next_building_id
 	sim.next_building_id += 1
 	for other in standing(sim):
 		made.number = maxi(made.number, other.number + 1)
 	sim.buildings.append(made)
-	for cell in made.posts + made.gates:
-		if sim.map.trees.has(cell):
-			sim.map.fell_tree(cell)
-		sim.map.clear_stumps(Rect2i(cell, Vector2i.ONE))
+	_clear_stumps(sim, made)
 	sim.revision += 1
 	return preload("res://scripts/sim/crews.gd").send_workers(sim, made.id, workers)
 
 
-## How many of its posts are up.
-static func posts_up(made: Building) -> int:
-	return made.posts.size() if made.done else int(made.progress() * made.posts.size())
+## Changes one that is there already, or partly there.
+static func modify(sim: Colony, id: int, corners: Array[Vector2i], gates: Array[Vector2i], bulwarks: Array[Vector2i], workers: Array[int]) -> String:
+	var wall := sim.building_by_id(id)
+	if wall == null or wall.kind != Defs.PALISADE or wall.dismantling:
+		return "There is no palisade there."
+	var made := plan(sim, corners, gates, bulwarks, id)
+	var why := problem(sim, made)
+	if why != "":
+		return why
+	for key: String in ["corners", "gates", "bulwarks", "posts"]:
+		wall.set(key, made.get(key))
+	wall.cell = made.cell
+	wall.work = 0
+	for piece in pieces(wall.corners):  # What stays may face another way a little.
+		if wall.up.has(piece.cell):
+			wall.up[piece.cell] = _set_down(piece, wall.up[piece.cell][Up.PART])
+	measure(wall)
+	_clear_stumps(sim, wall)
+	sim.revision += 1
+	if wall.falling.is_empty() and wall.rising.is_empty():
+		wall.done = true
+		return ""
+	wall.done = false
+	wall.paused = false
+	return "" if workers.is_empty() else preload("res://scripts/sim/crews.gd").send_workers(sim, id, workers)
 
 
-## Whether something built here would stand in the way of the wall, or block a gate.
-static func is_in_the_way(made: Building, rect: Rect2i) -> bool:
-	if made.dismantling:
+static func _clear_stumps(sim: Colony, made: Building) -> void:
+	for cell in cells(made):
+		sim.map.clear_stumps(Rect2i(cell, Vector2i.ONE))
+
+
+## Stops work on it, so that the lumber can go to something else, or goes on.
+static func pause(sim: Colony, id: int, on: bool) -> String:
+	var wall := sim.building_by_id(id)
+	if wall == null or wall.kind != Defs.PALISADE or wall.done or wall.dismantling:
+		return "Nobody is building one."
+	wall.paused = on
+	for settler in sim.settlers:
+		if on and settler.site == id and settler.carrying == B.Good.NONE:
+			settler.clear_task()
+	sim.revision += 1
+	return ""
+
+
+## Lumber that isn't wanted for anything else, nor to keep homes warm.
+static func lumber_free(sim: Colony) -> int:
+	return Construction.lumber_to_spare(sim) - Winter.until_spring(sim)
+
+
+## Whether there is something to do there now, with what lumber there is.
+static func can_work(made: Building) -> bool:
+	if made.paused:
 		return false
-	return made.posts.any(rect.has_point) or made.gates.any(rect.grow(1).has_point)
+	if not made.falling.is_empty():
+		return true
+	return not made.rising.is_empty() and _in_hand(made) >= W.HALF_LOADS[part_at(made, made.rising[0])]
 
 
-## Where a builder stands: by the part of it that is going up now, on the side toward the camp.
-static func work_cell(sim: Colony, settler: Settler, made: Building) -> Vector2i:
-	var place := maxi(0, sim.workers_at(made.id).find(settler.id))
-	var part := made.posts[clampi(int(made.progress() * made.posts.size()) + place / 2, 0, made.posts.size() - 1)]
-	var camp := Tasks.gathering_cell(sim)
-	var here := settler.cell()
-	var best := Colony.NOWHERE
-	for step in Forts.ROUND:
-		var spot := part + step
-		if sim.map.is_walkable(spot) and sim.map.reachable(here, spot) and not made.posts.has(spot):
-			if best == Colony.NOWHERE or WorldMap.distance(spot, camp) < WorldMap.distance(best, camp):
-				best = spot
-	return best
+static func _in_hand(made: Building) -> int:
+	return made.delivered * 2 + made.halves
 
 
-## Nobody walks through it once it is up. Whoever is in the way, or would be left in some
-## corner with no way out, steps to where they can get about.
-static func close(sim: Colony, made: Building) -> void:
+## Whether people are there and have nothing to build with.
+static func lacks_lumber(sim: Colony, made: Building) -> bool:
+	return (
+		made.kind == Defs.PALISADE and not made.done and not made.dismantling and not made.paused and not can_work(made)
+		and not sim.workers_at(made.id).is_empty() and sim.on_the_way(made, B.Good.TIMBER) == 0 and lumber_free(sim) <= 0
+	)
+
+
+## They fetch enough to be going on with, and then build.
+static func find_work(sim: Colony, settler: Settler, claims: Claims, made: Building) -> bool:
+	if made.paused:
+		return false
+	var coming: int = claims.inbound.get(Vector2i(made.id, B.Good.TIMBER), 0)
+	var wanted := mini(made.timber_missing(), maxi(W.AT_HAND, sim.workers_at(made.id).size()) - made.delivered) - coming
+	if wanted > 0:
+		wanted = mini(wanted, lumber_free(sim))
+		if wanted > 0 and Hauling.fetch_timber(sim, settler, claims, made, wanted):
+			return true
+	return can_work(made) and Tasks.start_at(sim, settler, Settler.Task.BUILD, made.id)
+
+
+## One tick of it, on whichever cell they are at now.
+static func build(sim: Colony, settler: Settler, made: Building) -> void:
+	if not can_work(made):
+		settler.clear_task()
+		return
+	made.work += settler.build_rate()
+	if not made.falling.is_empty():
+		var cell := made.falling[0]
+		if made.work * B.TEARS_DOWN >= W.WALL_WORK[made.up[cell][Up.PART]]:
+			made.work = 0
+			_take_out(sim, made, cell)
+			_finish_if_done(sim, made)
+	else:
+		var cell := made.rising[0]
+		if made.work >= W.WALL_WORK[part_at(made, cell)]:
+			made.work = 0
+			_put_up(sim, made, cell)
+			_finish_if_done(sim, made)
+	if settler.task == Settler.Task.BUILD:  # On to where it is going up now.
+		Tasks.end_stint(settler, W.WALL_STINT)
+
+
+static func _finish_if_done(sim: Colony, made: Building) -> void:
+	if not made.falling.is_empty() or not made.rising.is_empty():
+		return
+	made.done = true
+	var left := made.delivered + made.halves / 2
+	made.delivered = 0
+	made.halves = 0
+	if left > 0:
+		Hauling.add_pile(sim, _free_cell(sim, made.cell, Tasks.gathering_cell(sim)), B.Good.TIMBER, left)
+	preload("res://scripts/sim/crews.gd").release(sim, made)
+	sim.revision += 1
+
+
+static func _set_down(piece: Piece, part: int) -> Array[int]:
+	return [part, roundi(piece.at.x * 100), roundi(piece.at.y * 100), roundi(rad_to_deg(piece.along.angle())), roundi(piece.long * 100), int(piece.is_corner)]
+
+
+static func _put_up(sim: Colony, made: Building, cell: Vector2i) -> void:
+	var part := part_at(made, cell)
+	var left: int = made.halves - W.HALF_LOADS[part]
+	while left < 0:  # Another load is cut up.
+		made.delivered -= 1
+		left += 2
+	made.halves = left
+	for piece in pieces(made.corners):
+		if piece.cell == cell:
+			made.up[cell] = _set_down(piece, part)
+	if part == Part.BULWARK:
+		var bulwark := Construction.add_building(sim, Defs.BULWARK, cell)
+		bulwark.done = true
+	if part != Part.GATE:
+		_shut_off(sim, cell)
+	_changed(sim, made)
+
+
+## Takes one cell of a wall down. Half of what went into it can be used again.
+static func _take_out(sim: Colony, made: Building, cell: Vector2i) -> void:
+	var part: int = made.up[cell][Up.PART]
+	var worth: int = W.HALF_LOADS[part]
+	made.halves += worth / 2 if worth > 1 else made.up.size() % 2
+	made.up.erase(cell)
+	if part == Part.BULWARK:
+		for each: Building in sim.buildings.duplicate():
+			if each.kind == Defs.BULWARK and each.cell == cell:
+				preload("res://scripts/sim/crews.gd").release(sim, each)
+				sim.buildings.erase(each)
+	sim.map.set_solid([cell] as Array[Vector2i], false)
+	_changed(sim, made)
+
+
+static func _changed(sim: Colony, made: Building) -> void:
+	measure(made)
+	sim.war.lay = null
+	sim.revision += 1
+
+
+## Nobody walks through a post once it is up. Whoever stands in the way, or would be left in
+## some corner with no way out, steps to where they can get about.
+static func _shut_off(sim: Colony, cell: Vector2i) -> void:
 	var camp := Tasks.gathering_cell(sim)
 	var free := sim.settlers.filter(func(each: Settler) -> bool: return each.site >= 0 and sim.map.reachable(camp, each.cell()))
-	sim.map.set_solid(made.posts, true)
-	sim.war.lay = null
+	sim.map.set_solid([cell] as Array[Vector2i], true)
 	for settler: Settler in free:
 		if not sim.map.reachable(camp, settler.cell()):
 			settler.pos = Vector2(_free_cell(sim, settler.cell(), camp))
 			settler.path.clear()
 			Tasks.replan(sim, settler)
+		elif settler.path.has(cell):
+			Tasks.replan(sim, settler)
+	if sim.neighbors.path.has(cell):
+		preload("res://scripts/sim/trading.gd").send_party(sim, sim.neighbors.path.back())
+	preload("res://scripts/sim/exploring.gd").mend_ways(sim)
 
 
 static func _free_cell(sim: Colony, from: Vector2i, camp: Vector2i) -> Vector2i:
@@ -367,51 +597,92 @@ static func _free_cell(sim: Colony, from: Vector2i, camp: Vector2i) -> Vector2i:
 	return camp
 
 
-## When it is taken down. A gate that was to go into it is given up.
-static func open_up(sim: Colony, made: Building) -> void:
-	for site: Building in sim.buildings.duplicate():
-		if site.kind == Defs.GATE and made.posts.has(site.cell):
-			preload("res://scripts/sim/crews.gd").release(sim, site)
-			sim.buildings.erase(site)
-	sim.map.set_solid(made.posts + made.gates, false)
-	sim.war.lay = null
+## All of it at once, for testing.
+static func finish_now(sim: Colony, made: Building) -> void:
+	while not made.falling.is_empty():
+		_take_out(sim, made, made.falling[0])
+	made.delivered += made.timber_missing()
+	while not made.rising.is_empty():
+		_put_up(sim, made, made.rising[0])
+	made.work = 0
+	_finish_if_done(sim, made)
+
+
+## Whether something built here would stand in the way of the wall, or leave no room beside it.
+static func is_in_the_way(made: Building, rect: Rect2i, is_open := false) -> bool:
+	if made.dismantling:
+		return false
+	return cells(made).any((rect if is_open else rect.grow(1)).has_point) or made.gates.any(rect.grow(1).has_point)
+
+
+## Where a builder stands: by the part of it that is going up now, on the side toward the camp.
+static func work_cell(sim: Colony, settler: Settler, made: Building) -> Vector2i:
+	var those := made.falling if not made.falling.is_empty() else made.rising
+	if made.dismantling:
+		those = Array(made.up.keys(), TYPE_VECTOR2I, "", null)
+		those.reverse()
+	if those.is_empty():
+		return Colony.NOWHERE
+	var part := those[mini(maxi(0, sim.workers_at(made.id).find(settler.id)) / 2, those.size() - 1)]
+	var camp := Tasks.gathering_cell(sim)
+	var here := settler.cell()
+	var best := Colony.NOWHERE
+	for step in Forts.ROUND:
+		var spot := part + step
+		if sim.map.is_walkable(spot) and sim.map.reachable(here, spot) and part_at(made, spot) == Part.NONE:
+			if best == Colony.NOWHERE or WorldMap.distance(spot, camp) < WorldMap.distance(best, camp):
+				best = spot
+	return best
+
+
+# --- Taking it down ----------------------------------------------------------
+
+
+## Gets a wall ready to be taken down altogether, whether or not all of it is up. See dismantling.gd.
+static func give_up(made: Building) -> void:
+	for key: String in ["gates", "bulwarks", "posts"]:
+		made.get(key).clear()
+	if made.delivered + made.halves / 2 > 0:
+		made.add(B.Good.TIMBER, made.delivered + made.halves / 2)
+	made.delivered = 0
+	made.halves = 0
+	made.paused = false
+	measure(made)
+	made.work = _standing_work(made)
+	made.own["work"] = maxi(1, made.work)
+
+
+static func _standing_work(made: Building) -> int:
+	var total := 0
+	for cell in made.up:
+		total += W.WALL_WORK[made.up[cell][Up.PART]]
+	return total
+
+
+## Loads that will come of it.
+static func lumber_back(made: Building) -> int:
+	var halves := 0
+	for cell in made.up:
+		halves += W.HALF_LOADS[made.up[cell][Up.PART]]
+	return halves * B.DISMANTLE_RETURNS / 200
+
+
+## One tick of pulling all of it down, from the end that went up last. Returns the loads that come free.
+static func tear_down(sim: Colony, made: Building, rate: int) -> int:
+	made.work = maxi(0, made.work - rate)
+	var whole: int = made.own["work"]
+	while not made.up.is_empty():
+		var last: Vector2i = made.up.keys()[-1]
+		if made.work > _standing_work(made) - W.WALL_WORK[made.up[last][Up.PART]]:
+			break
+		_take_out(sim, made, last)
+	made.own["work"] = whole
+	var loads := made.halves / 2
+	made.halves %= 2
+	return loads
 
 
 ## Shuts gates, or opens them again.
 static func shut(sim: Colony, gates: Array[Vector2i], is_shut: bool) -> void:
 	sim.map.set_solid(gates, is_shut)
-	sim.revision += 1
-
-
-# --- Gates in a wall that stands already -------------------------------------
-
-
-## The post that someone means by pointing here, if there is one close by.
-static func post_near(sim: Colony, cell: Vector2i) -> Vector2i:
-	var best := cell
-	var least := 2.3
-	for each in standing(sim):
-		for post in each.posts:
-			var gap := WorldMap.distance(post, cell)
-			if gap < least and takes_gate(sim, each, post):
-				least = gap
-				best = post
-	return best
-
-
-static func gate_problem(sim: Colony, cell: Vector2i) -> String:
-	var wall := wall_at(sim, cell)
-	if wall == null or wall.dismantling:
-		return "A gate goes in a palisade."
-	if wall.gates.has(cell) or sim.building_at(cell) != null and sim.building_at(cell).kind == Defs.GATE:
-		return "There is a gate there already."
-	return "" if takes_gate(sim, wall, cell) else "A gate won't fit there."
-
-
-## The gate is hung, and is part of the wall from now on.
-static func hang_gate(sim: Colony, wall: Building, cell: Vector2i) -> void:
-	add_gate(wall, cell)
-	if wall.done:
-		sim.map.set_solid([cell] as Array[Vector2i], false)
-		sim.war.lay = null
 	sim.revision += 1

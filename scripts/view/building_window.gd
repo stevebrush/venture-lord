@@ -11,6 +11,8 @@ signal plan_moved
 signal workers_finished(workers: Array[int], chosen: bool)
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
+## The player wants to change a palisade. See wall_tool.gd.
+signal wall_changed(wall: Building)
 signal spoilage_asked  ## The player wants to know why food goes bad.
 
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
@@ -41,6 +43,7 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
@@ -71,10 +74,11 @@ var _reasons: Array[Label] = []  ## What would make it work better.
 var _progress: ProgressBar
 var _drawback: Label
 var _rows: RowGrid
-var drill: CheckButton  ## At a militia house.
 var _inventory: InventoryView
 var _actions: HBoxContainer
 var _stop: Button
+var change: Button  ## For a palisade,
+var pause: Button  ## and while it is going up.
 var _free: Button
 var _dismantle: Button
 var _question: VBoxContainer  ## Whether to take it down, in place of the buttons.
@@ -245,8 +249,9 @@ func _show_building_state() -> void:
 	_progress.value = floorf((1.0 - _building.progress() if _building.dismantling else _building.progress()) * 100.0)
 	_drawback.text = _ground_text() if not _building.done and not _building.dismantling else ""
 	_drawback.visible = _drawback.text != ""
-	drill.visible = not _is_plan() and _building.done and not _building.dismantling and _building.kind == Defs.GUARDHOUSE
-	drill.set_pressed_no_signal(_sim.war.drills)
+	change.visible = Palisade.is_part(_building) and not _building.dismantling
+	pause.visible = _building.kind == Defs.PALISADE and not _building.done and not _building.dismantling
+	pause.text = "Go on building" if _building.paused else "Stop for now"
 	_rows.show_rows(_plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else (_finished_rows() if _building.done else _site_rows()))
 	_planning.visible = _is_plan()
 	_problem.visible = _is_plan() and problem != ""
@@ -258,7 +263,7 @@ func _show_building_state() -> void:
 	_stop.visible = not _building.done and not _is_plan() and not _building.dismantling
 	_free.visible = not _sim.workers_at(_building.id).is_empty()
 	var why_not := Dismantling.problem(_building)
-	_dismantle.visible = _building.done and _building.kind != Defs.LANDING
+	_dismantle.visible = _building.done and _building.kind not in [Defs.LANDING, Defs.BULWARK]
 	_dismantle.disabled = why_not != ""
 	_dismantle.tooltip_text = why_not
 	_asking = _asking and why_not == ""
@@ -357,8 +362,10 @@ func _site_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Lumber", "text": timber})
 	var days := Construction.days_to_build(_sim, _building, _sim.workers_at(_building.id))
 	if days >= 0:
+		if _building.kind == Defs.PALISADE:
+			days = Palisade.days_left(_building, _sim.workers_at(_building.id).size())
 		var left := Widgets.sentence(Widgets.about(days))
-		if _building.timber_missing() > 0:
+		if _building.timber_missing() > 0 and _building.kind != Defs.PALISADE:
 			left += ", plus carrying the lumber"
 		rows.append({"heading": "Time left", "text": left})
 	rows.append_array(_place_rows())
@@ -625,7 +632,8 @@ func _dismantling_text() -> String:
 	var lines: Array[String] = []
 	var lumber := Dismantling.lumber_back(_building)
 	if lumber > 0:
-		lines.append("The people here, and some who are idle, would take it down and carry off %d of the %d lumber it is built of." % [lumber, _building.def()["timber"]])
+		var of := "" if _building.kind == Defs.PALISADE else " of the %d" % _building.def()["timber"]
+		lines.append("The people here, and some who are idle, would take it down and carry off %d%s lumber it is built of." % [lumber, of] if of != "" else "The people here, and some who are idle, would take all of it down, and carry off %d loads of lumber." % lumber)
 	else:
 		lines.append("The people here, and some who are idle, would take it down.")
 	var claims := Claims.of(_sim)
@@ -882,9 +890,6 @@ func _make_overview() -> void:
 	_overview.add_child(_drawback)
 	_rows = RowGrid.new()
 	_overview.add_child(_rows)
-	drill = Widgets.switch("Drill on Saturdays", "Every man near here learns to fight, and does no other work that day")
-	drill.toggled.connect(func(on: bool) -> void: ordered.emit({"type": "drill", "on": on}))
-	_overview.add_child(drill)
 	_inventory = InventoryView.new()
 	_overview.add_child(_inventory)
 	_problem = _paragraph()
@@ -904,6 +909,13 @@ func _make_overview() -> void:
 
 	_actions = HBoxContainer.new()
 	_overview.add_child(_actions)
+	change = Widgets.button("Change the wall")
+	change.pressed.connect(func() -> void: wall_changed.emit(_building if _building.kind == Defs.PALISADE else Palisade.wall_at(_sim, _building.cell)))
+	_actions.add_child(change)
+	pause = Widgets.button("")
+	pause.tooltip_text = "Leaves the lumber for something else"
+	pause.pressed.connect(func() -> void: ordered.emit({"type": "pause_palisade", "id": _building.id, "on": not _building.paused}))
+	_actions.add_child(pause)
 	_free = Widgets.button("Send everyone home")
 	_free.tooltip_text = "Makes everyone who works here idle"
 	_free.pressed.connect(func() -> void:

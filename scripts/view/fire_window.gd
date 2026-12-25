@@ -61,10 +61,14 @@ func open(sim: Colony) -> void:
 	var first := sim.building_by_id(sim.fire["first"])
 	var there := Fire.at_risk(sim)
 	var name := first.title().to_lower()
+	var is_raid: bool = sim.fire["by_raiders"]
 	_title.text = "Fire at the %s" % name
 	var hands := Fire.hands(sim)
 	var most := Fire.can_save(sim)
 	var words := "Its thatch has caught from the hearth, and nobody can save it. "
+	if is_raid:
+		var also: Array = sim.fire["also"].map(func(id: int) -> String: return "the " + sim.building_by_id(id).title().to_lower())
+		words = "The raiders put a torch to %s, and nobody can save %s. " % [" and ".join(["it"] + also), "it" if also.is_empty() else "them"]
 	if there.is_empty():
 		words += "Nothing else stands close enough for the fire to reach."
 	else:

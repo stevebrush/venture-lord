@@ -33,7 +33,8 @@ class Yard:
 class Lay:
 	var region := PackedInt32Array()  ## For each cell, the yard it is in, OUTSIDE or NOT_GROUND.
 	var yards: Dictionary[int, Yard] = {}
-	var is_too_big := false  ## Whether something was shut in that is more country than fort.
+	var is_too_big := false  ## Whether something was shut in that is more country than fort,
+	var cut_off: Dictionary[int, int] = {}  ## and which cells that is, by index.
 
 	func yard_at(cell: Vector2i) -> int:
 		return maxi(OUTSIDE, region[WorldMap.index_of(cell)]) if WorldMap.WHOLE.has_point(cell) else OUTSIDE
@@ -58,22 +59,31 @@ class Lay:
 ## How it lies now. It is worked out again only when a wall or gate has changed.
 static func lay(sim: Colony) -> Lay:
 	if sim.war.lay == null:
-		sim.war.lay = _work_out(sim, Palisade.standing(sim).filter(func(each: Building) -> bool: return each.done))
+		sim.war.lay = _work_out(sim, _parts(Palisade.standing(sim), false))
 	return sim.war.lay
 
 
 ## How it would lie once this was up too, and whatever has been begun. `made` can be null.
 static func lay_with(sim: Colony, made: Building) -> Lay:
-	var walls := Palisade.standing(sim).filter(func(each: Building) -> bool: return not each.dismantling)
+	var walls := Palisade.standing(sim).filter(func(each: Building) -> bool: return not each.dismantling and (made == null or each.id != made.edits))
 	if made != null and not walls.has(made):
 		walls.append(made)
 	var known := ""
 	for wall in walls:
 		known += "%s%s%d;" % [wall.corners, wall.gates, wall.posts.size()]
 	if sim.war.ahead == null or sim.war.ahead_for != known:
-		sim.war.ahead = _work_out(sim, walls)
+		sim.war.ahead = _work_out(sim, _parts(walls, true))
 		sim.war.ahead_for = known
 	return sim.war.ahead
+
+
+## Each cell of these walls, and whether it is a gate: as they are meant to be, or as far as they are up.
+static func _parts(walls: Array[Building], is_ahead: bool) -> Dictionary[Vector2i, bool]:
+	var found: Dictionary[Vector2i, bool] = {}
+	for wall in walls:
+		for cell: Vector2i in Palisade.cells(wall) if is_ahead else wall.up.keys():
+			found[cell] = wall.gates.has(cell) if is_ahead else Palisade.is_up(wall, cell, Palisade.Part.GATE)
+	return found
 
 
 static func yard_at(sim: Colony, cell: Vector2i) -> int:
@@ -107,17 +117,17 @@ static func ground(sim: Colony, yard: int) -> Array[Vector2i]:
 	return lay(sim).yards[yard].cells.filter(func(cell: Vector2i) -> bool: return sim.map.is_walkable(cell))
 
 
-static func _work_out(sim: Colony, walls: Array[Building]) -> Lay:
+## `walls` says of each cell of any wall whether it is a gate.
+static func _work_out(sim: Colony, walls: Dictionary[Vector2i, bool]) -> Lay:
 	var land := Lay.new()
 	var count := WorldMap.SIZE * WorldMap.SIZE
 	land.region.resize(count)
 	var blocked: Array[Vector2i] = []
+	blocked.assign(walls.keys())
 	var gates: Dictionary[Vector2i, bool] = {}
-	for wall in walls:
-		blocked.append_array(wall.posts)
-		blocked.append_array(wall.gates)
-		for gate in wall.gates:
-			gates[gate] = true
+	for cell in walls:
+		if walls[cell]:
+			gates[cell] = true
 	if blocked.is_empty():
 		return land
 	var ground := sim.map.ground_regions([] as Array[Vector2i])
@@ -143,6 +153,7 @@ static func _work_out(sim: Colony, walls: Array[Building]) -> Lay:
 		elif sizes[part] > W.YARD_MOST:
 			land.region[i] = OUTSIDE
 			land.is_too_big = true
+			land.cut_off[i] = 1
 		elif sizes[part] < W.YARD_LEAST:
 			land.region[i] = NOT_GROUND
 		else:

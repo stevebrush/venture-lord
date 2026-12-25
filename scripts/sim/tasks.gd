@@ -70,7 +70,7 @@ static func update(sim: Colony, settler: Settler) -> void:
 		return
 	if settler.task == Settler.Task.DRILL and not Militia.is_drill_day(sim):
 		settler.clear_task()
-	if (sim.tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and Food.can_stop_to_eat(settler):
+	if (sim.tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and Food.can_stop_to_eat(settler) and not Militia.must_stay(sim, settler):
 		if Food.go_to_eat(sim, settler):
 			return
 	if not settler.path.is_empty():
@@ -145,7 +145,7 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 	if settler.wait > 0 and not _drills_today(sim, settler):
 		settler.wait -= 1
 		return
-	if Food.can_stop_to_eat(settler) and Food.go_to_eat(sim, settler):
+	if Food.can_stop_to_eat(settler) and not Militia.must_stay(sim, settler) and Food.go_to_eat(sim, settler):
 		return
 	if (settler.sick == 0 or settler.site > 0) and Tools.see_to(sim, settler):
 		return
@@ -257,6 +257,8 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 				return Discipline.find_patrol_work(sim, settler, site)
 		Defs.Job.GUARD:
 			return Militia.find_guard_work(sim, settler, site)
+	if site.kind == Defs.PALISADE:
+		return Palisade.find_work(sim, settler, claims, site)
 	# All the lumber is carried there first, so that nobody walks over empty-handed and back.
 	if Construction.find_timber_for(sim, settler, claims, site):
 		return true
@@ -286,7 +288,7 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 			var place := sim.building_by_id(settler.to_id)
 			if place.is_field():
 				goal = Farming.cell_in_field(sim, settler, place)
-			elif place.kind == Defs.PALISADE and not place.done and not place.dismantling:
+			elif place.kind == Defs.PALISADE:
 				goal = Palisade.work_cell(sim, settler, place)
 			else:
 				goal = _cell_beside_building(sim, settler, settler.to_id)
@@ -351,7 +353,7 @@ static func _drills_today(sim: Colony, settler: Settler) -> bool:
 	if not sim.war.drills or not Militia.is_drill_day(sim) or not Militia.can_drill(sim, settler):
 		return false
 	var site := sim.building_by_id(settler.site)
-	return site == null or site.job() == Defs.Job.GUARD or site.job() not in Worship.KEEP_WORKING
+	return site != null and site.job() == Defs.Job.GUARD
 
 
 static func give_up(sim: Colony, settler: Settler) -> void:

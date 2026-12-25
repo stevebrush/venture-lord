@@ -11,21 +11,31 @@ const ARMS := 20  ## Matchlocks in the ships' chests. Those in the stores are fo
 const ARMS_SENT := 6  ## More with each ship that brings settlers.
 const HALBERDS := 10  ## Those who fight with these once the matchlocks are given out.
 const DRILL_GAIN := 10  ## Of 100, for a Saturday.
-const DRILLS_WITHIN := 12.0  ## Cells from the guardhouse. It takes a day to walk that far.
-const GUARD_GAIN := 3  ## For a day on guard.
-const GUARD_STINT := 45  ## Ticks in one place, on their rounds.
+const DRILLS_WITHIN := 45.0  ## Cells between the bulwarks of those who drill together.
+const GUARD_GAIN := 1  ## For a day on guard.
+const GUARD_STINT := 45  ## Ticks before they look round for something else to do.
 const WORTH_GUARDING := 20  ## Barrels.
-const GUARDS_COVER := 12.0  ## Cells from their house within which nobody creeps up on people.
+const GUARDS_COVER := 12.0  ## Cells from their bulwark within which nobody creeps up on people.
 
 # --- The palisade ---
-const WALL_MOST := 130  ## Cells, for one crew to build.
+const WALL_MOST := 500  ## Cells, in one go.
 const YARD_LEAST := 12  ## Cells of ground that are worth calling a yard,
-const YARD_MOST := 900  ## and that anyone could keep watch over. They would come over the water in canoes otherwise.
-const GATES_MOST := 4  ## For the game to suggest, and how far apart.
-const GATES_APART := 9.0
-const CELLS_A_LOAD := 2.0  ## Of wall, from a load of lumber.
-const WALL_WORK := 640  ## Person-ticks for each cell: four days. Forty men take two weeks or so, and at Jamestown it was 19 days.
-const WALL_STINT := 70  ## Before a builder moves along.
+const YARD_MOST := 1600  ## and that anyone could keep watch over. They would come over the water in canoes otherwise.
+## Half loads of lumber for each Palisade.Part, and person-ticks to put it up. A post takes four days, so
+## that forty men take two weeks or so for a camp. At Jamestown it was 19 days.
+const HALF_LOADS := {1: 1, 2: 4, 3: 12}
+const WALL_WORK := {1: 640, 2: 960, 3: 1920}
+const WALL_STINT := 200  ## Before a builder moves along.
+## What is lost by walking from one part of it to the next, for saying how long it will take, and the loads
+## that are brought to it in a day.
+const WALL_MOVING := 1.2
+const CARRIED_A_DAY := 12
+const AT_HAND := 12  ## Loads that they keep by them while they build, or one for each of them if there are more.
+
+# --- Bulwarks ---
+const BULWARK_REACH := 12.0  ## Cells each way along the wall that nobody can climb,
+const MEN_TO_COVER := 2  ## with so many men there. More of them only make it stronger.
+const BULWARK_SHOOTS := 12.0  ## Cells. They are up high, with something to rest a gun on.
 
 # --- When they come ---
 const FIRST_ATTACK := Vector2i(23, 27)  ## 24 to 28 May. It was the 26th.
@@ -98,14 +108,24 @@ const DRILL_SAVES := 30
 const MUSKET_HITS := 250  ## In 1,000, close to.
 const ARMING := 110  ## To get a gun and light the match, for those who aren't on guard.
 const COVER_WALL := 88  ## Percent of shots stopped.
-const MAN_COVERS := 3  ## Cells of wall that one man can keep people off.
 const WATCHES := 1.7  ## How far along it he sees to it himself,
 const RUSHES := 16.0  ## and how far he runs to where they are getting over.
 const CLIMBS_EVERY := 85  ## Ticks between looking for a stretch that nobody is watching.
-const WHERE_THEY_COME := 40  ## Percent of the men who stand on that side of it. The rest watch the whole of it.
+const WHERE_THEY_COME := 40  ## Percent of the men with no bulwark who stand on that side of it. The rest watch what else is unprotected.
 const FROM_FAR := 45.0  ## The farthest off they come out of the woods.
 const CLIMB := 64  ## To get over it.
-const CLIMBERS := 9  ## At a time.
+const CLIMBERS := 9  ## At a time,
+const RUSHERS := 16  ## and in a rush.
+const WAY_ROUND := 34.0  ## Cells farther than straight ahead that they will go to get round a wall.
+const LOOKS_FOR_WAY := 30  ## Ticks between looking for the best way in.
+const FORCES := 90  ## Ticks to break a gate open.
+const RUSH_FROM := 40  ## So many of them would climb a wall under fire,
+const RUSH_ODDS := 10  ## if there are as many of them to each man at the bulwark there.
+const BURNS_TWO_FROM := 60  ## Smaller raids set one building alight, and larger ones two.
+const TORCHERS := 4
+const TORCHING := 70
+const PEOPLE_FIRST := 4.5  ## Cells. With someone this close, they see to him before any building.
+const TORCH_WITHIN := 45.0
 const OVERRUN := 7  ## Of them inside, when everyone falls back to the yard within, if there is one.
 const COVER_HOUSES := 45
 const COVER_TREE := 45

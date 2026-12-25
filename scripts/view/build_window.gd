@@ -18,6 +18,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 const Research := preload("res://scripts/sim/research.gd")
@@ -53,7 +54,7 @@ const TAB_OF := {
 	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
 	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD,
 	Defs.FIELD: Tab.FOOD,
-	Defs.PALISADE: Tab.ORDER, Defs.GATE: Tab.ORDER, Defs.GUARDHOUSE: Tab.ORDER, Defs.GUARD_POST: Tab.ORDER,
+	Defs.PALISADE: Tab.ORDER,
 	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
 }
 
@@ -294,7 +295,7 @@ func _needs_of(plan: Building) -> Array:
 	var list := []
 	var lumber: int = plan.def()["timber"]
 	if chosen == Defs.PALISADE:  # It depends on how long it is.
-		list.append(["lumber", "1 for every %s" % "%d feet" % int(W.CELLS_A_LOAD * B.FEET), true, "Lumber"])
+		list.append(["lumber", "1 for every %d feet" % roundi(2.0 / W.HALF_LOADS[Palisade.Part.POST] * B.FEET), true, "Lumber"])
 	elif lumber > 0:
 		list.append(["lumber", str(lumber), Construction.lumber_to_spare(_sim) >= lumber, "Lumber"])
 	if plan.is_field():

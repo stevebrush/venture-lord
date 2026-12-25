@@ -44,6 +44,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const War := preload("res://scripts/sim/war.gd")
+const WallMenu := preload("res://scripts/view/wall_menu.gd")
 const WallTool := preload("res://scripts/view/wall_tool.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -55,8 +56,9 @@ const REACHES := {
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
 }
 
-const WALL_RIGHT := Color(0.75, 1.0, 0.7, 0.6)  ## A palisade that is only drawn,
-const WALL_WRONG := Color(1.0, 0.5, 0.4, 0.6)  ## and one that can't go there.
+const GRABS := 13.0  ## Points on the screen from a corner of a palisade that still mean it.
+const DRAGS := 5.0  ## Points the mouse has to move before it is dragging one.
+const RAID_FROM := 50  ## Cells from the camp, for testing.
 const POOR_SPOT := 25  ## Percent a place has to cost a building, to be worth marking.
 const COOKING: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN]
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
@@ -93,7 +95,7 @@ var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
 var _tool := Hud.Tool.LOOK
 ## Buildings that do as well in one place as in another, and are started as soon as they are placed.
 ## The rest are only marked out, so that the player can see what the place would cost first.
-const STARTED_AT_ONCE: Array[String] = [Defs.CHAPEL, Defs.GRAVEYARD, Defs.WATCH_HOUSE, Defs.OUTPOST, Defs.FISHING_STAGE, Defs.LUMBER_CAMP, Defs.GATE]
+const STARTED_AT_ONCE: Array[String] = [Defs.CHAPEL, Defs.GRAVEYARD, Defs.WATCH_HOUSE, Defs.OUTPOST, Defs.FISHING_STAGE, Defs.LUMBER_CAMP]
 
 var _kind := ""  ## What the build tool places.
 var _facing := 0  ## The way round it goes, in quarters. The next one starts the same way.
@@ -108,10 +110,15 @@ var _knows_ending := false  ## Whether the player has been told how it ended.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
 var _warnings_heard := 0  ## How many times the advisers have stopped the game to say something.
-var _fires_seen := 0
+var _fire_seen := -1  ## The tick when the last fire that the player has been asked about began.
 var _is_watching := false  ## The fight there is now.
 var _notices_read := 0  ## Of what there has been to say about fighting.
-var _walls := WallTool.new()  ## The palisade that is being drawn.
+var _walls := WallTool.new()  ## The palisade that is being planned.
+var _wall_crew: Array[int] = []  ## Who would begin on it,
+var _wall_crew_for := []  ## and what they were picked for.
+var _mouse := Vector2.ZERO  ## Where it last moved to.
+var _grabbed := -1  ## The corner of it that the mouse went down on, or -1,
+var _grabbed_at := Vector2.ZERO  ## and where that was.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _dragging := false
 var _drag_from := Vector2i.ZERO
@@ -137,7 +144,7 @@ func _ready() -> void:
 		_meetings_seen = sim.meetings.size()
 		_warnings_heard = sim.warnings.size()
 		_ships_met = sim.ship.landings.size()
-		_fires_seen = sim.fires
+		_fire_seen = sim.fire.get("began", -1)
 		_notices_read = sim.war.notices.size()
 		_evaluations_read = sim.evaluations.size()
 		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED]
@@ -176,6 +183,26 @@ func _ready() -> void:
 		close_window()
 		_choose_place_for(kind)
 	)
+	_hud.window.wall_changed.connect(_change_wall)
+	_hud.palisade.closed.connect(put_tool_away)
+	_hud.palisade.agreed.connect(_agree_on_wall)
+	_hud.palisade.drawing_turned.connect(func() -> void:
+		_hud.wall_menu.hide()
+		if _walls.doing == WallTool.Doing.DRAWING:
+			_walls.stop()
+		else:
+			_walls.draw_on()
+	)
+	_hud.palisade.begun_again.connect(func() -> void:
+		_hud.wall_menu.hide()
+		var wall := sim.building_by_id(_walls.edits)
+		_walls.clear()
+		if wall != null:
+			_walls.change(sim, wall)
+		else:
+			_walls.open(sim)
+	)
+	_hud.wall_menu.chosen.connect(_change_corner)
 	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
 	_hud.trees.trees_reset.connect(_reset_trees)
 	_hud.trees.finished.connect(put_tool_away)
@@ -184,6 +211,7 @@ func _ready() -> void:
 	_hud.window.ordered.connect(command)
 	_hud.rations_cut.connect(func(on: bool) -> void: command({"type": "cut_rations", "on": on}))
 	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
+	_hud.drill_ruled.connect(func(on: bool) -> void: command({"type": "drill", "on": on}))
 	_hud.idle_ruled.connect(func(on: bool) -> void: command({"type": "no_work_no_food", "on": on}))
 	_hud.war.ordered.connect(func(order: Battle.Order) -> void:
 		if command({"type": "alarm", "order": order}):
@@ -279,6 +307,7 @@ func _ready() -> void:
 	if _hud.dev != null:
 		_hud.dev.ordered.connect(command)
 		_hud.dev.days_skipped.connect(skip_days)
+		_hud.dev.raid_wanted.connect(_send_raid)
 		_hud.dev.finish_chosen.connect(func(all: bool) -> void:
 			command({"type": "dev_finish", "id": 0 if all else _selected})
 		)
@@ -317,6 +346,8 @@ func _process(delta: float) -> void:
 		_selected = 0  # It was abandoned.
 	_hud.trees.visible = _tool == Hud.Tool.MARK and _selected != 0
 	_hud.trees.refresh(sim, _selected)
+	_hud.palisade.visible = _tool == Hud.Tool.WALL
+	_hud.wall_menu.visible = _hud.wall_menu.visible and _tool == Hud.Tool.WALL
 	_hud.window.visible = _tool == Hud.Tool.LOOK and not _hud.build.visible and (_selected != 0 or _plan != null)
 	_check_plan()
 	_hud.show_state(sim)
@@ -324,6 +355,11 @@ func _process(delta: float) -> void:
 	var shown := sim.building_by_id(_selected)
 	_hud.show_dev(sim, shown != null and not shown.done)
 	_show_mouse(get_viewport().get_mouse_position())
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_mouse = event.position
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -344,10 +380,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				_release(_map.cell_at(event.position))
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-			if _tool != Hud.Tool.WALL or not _walls.back():
+			if _tool != Hud.Tool.WALL:
 				put_tool_away()
-			elif _walls.line.is_empty():
-				_map.palisade.show_plan(sim, null, WALL_RIGHT)
+			elif _walls.doing == WallTool.Doing.DRAWING and not _walls.corners.is_empty():
+				_walls.back(sim)
+			else:
+				_back_out()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE, KEY_QUOTELEFT, KEY_ASCIITILDE:  # The last two are one key.
@@ -435,8 +473,8 @@ func _stop_for_player() -> bool:
 		_stop_for_war(Vector2.INF)
 		_hud.war.open_notice(sim, sim.war.notices[_notices_read])
 		_notices_read += 1
-	elif sim.fires > _fires_seen:
-		_fires_seen = sim.fires
+	elif not sim.fire.is_empty() and sim.fire["began"] > _fire_seen and not (sim.fire["by_raiders"] and sim.war.battle != null):
+		_fire_seen = sim.fire["began"]
 		if not Fire.can_choose(sim):
 			return false
 		put_tool_away()
@@ -530,8 +568,12 @@ func set_tool(tool: Hud.Tool, kind := "") -> void:
 	_kind = kind
 	_checked_revision = -1
 	_dragging = false
-	_walls.clear()
-	_map.palisade.show_plan(sim, null, WALL_RIGHT)
+	_grabbed = -1
+	_hud.wall_menu.hide()
+	if tool == Hud.Tool.WALL:
+		_walls.open(sim)
+	else:
+		_walls.put_down(sim)
 	_map.cursor.clear_area()
 	_map.show_ghost(null)
 	if tool in [Hud.Tool.BUILD, Hud.Tool.WALL]:
@@ -551,6 +593,13 @@ func _back_out() -> void:
 		toggle_build()
 	elif _hud.explore.visible:
 		toggle_explore()
+	elif _hud.wall_menu.visible:
+		_hud.wall_menu.hide()
+	elif _tool == Hud.Tool.WALL and _walls.doing == WallTool.Doing.MOVING:
+		_walls.drop_corner()
+		_walls.work_out(sim)
+	elif _tool == Hud.Tool.WALL and _walls.doing == WallTool.Doing.DRAWING and not _walls.corners.is_empty():
+		_walls.stop()
 	elif _tool != Hud.Tool.LOOK:
 		put_tool_away()
 	elif _hud.window.is_choosing_workers():
@@ -760,18 +809,13 @@ func _place(kind: String, cell: Vector2i) -> void:
 ## Starts a building, and opens its window. A lumber camp needs to be told which trees to
 ## cut, so that comes next.
 func _start(plan: Building, workers: Array[int]) -> void:
-	if plan.kind == Defs.PALISADE:
-		if command({"type": "raise_palisade", "corners": plan.corners, "gates": plan.gates, "workers": workers}):
-			open_building(sim.buildings.back().id)
-		return
 	var trees: Array[Vector2i] = []
 	if not command({
 		"type": "place_building", "kind": plan.kind, "cell": plan.cell, "trees": trees,
 		"facing": plan.facing, "workers": workers,
 	}):
 		return
-	var wall := Palisade.wall_at(sim, plan.cell) if plan.kind == Defs.GATE else null
-	open_building(wall.id if wall != null else sim.buildings.back().id)
+	open_building(sim.buildings.back().id)
 	if plan.kind == Defs.LUMBER_CAMP:
 		set_tool(Hud.Tool.MARK)
 
@@ -788,10 +832,6 @@ func _check_plan() -> void:
 		return
 	if sim.revision != _plan_revision:
 		_plan_revision = sim.revision
-		if _plan.kind == Defs.PALISADE:
-			_plan_problem = Palisade.problem(sim, _plan)
-			_plan_is_poor = false
-			return
 		_plan_problem = Construction.placement_problem(sim, _plan.kind, _plan.cell, false, _plan.facing)
 		_plan_is_poor = _has_drawback(_plan)
 	_hud.window.crew.assign(_hud.window.crew.filter(func(id: int) -> bool: return sim.settler_by_id(id) != null))
@@ -839,10 +879,9 @@ func _press(at: Vector2) -> void:
 			_dragging = true
 			_drag_from = cell
 		Hud.Tool.WALL:
-			if _walls.press(sim, cell):
-				_mark_out_wall()
+			_press_wall(cell, at)
 		Hud.Tool.BUILD:
-			if sim.building_at(cell) != null and _kind != Defs.GATE:
+			if sim.building_at(cell) != null:
 				open_building(sim.building_at(cell).id)
 			else:
 				_place(_kind, _footprint(cell).position)
@@ -850,8 +889,6 @@ func _press(at: Vector2) -> void:
 			var building := _map.building_at(sim, at)
 			if _map.are_visitors_at(at):
 				open_building(Trading.meeting_place(sim).id)
-			elif _turn_gate(cell):
-				pass
 			elif building != null:
 				open_building(building.id)
 			elif not _hud.window.is_choosing_workers():
@@ -859,56 +896,177 @@ func _press(at: Vector2) -> void:
 
 
 func _release(cell: Vector2i) -> void:
+	if _grabbed >= 0:
+		_let_go_of_corner()
+		return
 	if not _dragging:
 		return
 	_dragging = false
 	_choose_trees(_span(_drag_from, cell))
 
 
-## Opens the window for the palisade that has been drawn, as for any other building.
-func _mark_out_wall() -> void:
-	if _walls.problem != "":
-		_hud.show_problem(_walls.problem)
+# --- Planning a palisade -----------------------------------------------------
+
+
+func _change_wall(wall: Building) -> void:
+	if wall == null:
 		return
-	var made := _walls.wall
-	open_building(0)
-	_show_wall_plan(made, Crews.suggest_workers(sim, made))
+	_close_windows()
+	set_tool(Hud.Tool.WALL, Defs.PALISADE)
+	_walls.change(sim, wall)
 
 
-func _show_wall_plan(made: Building, workers: Array[int]) -> void:
-	_plan = made
-	_plan_revision = -1
-	_hud.window.show_plan(sim, made, workers)
-	_check_plan()
+## Corners are put down one after another while it is drawn. After that, pressing one takes hold of
+## it: moving the mouse then drags it, and letting go at once opens its menu.
+func _press_wall(cell: Vector2i, at: Vector2) -> void:
+	_hud.wall_menu.hide()
+	match _walls.doing:
+		WallTool.Doing.DRAWING:
+			_walls.press(sim, cell)
+		WallTool.Doing.MOVING:
+			_walls.hover(sim, cell)
+			_walls.set_corner()
+		_:
+			var spot := _wall_spot(at)
+			if spot["kind"] == WallTool.Spot.CORNER:
+				_grabbed = spot["index"]
+				_grabbed_at = at
+			elif spot["kind"] != WallTool.Spot.NONE:
+				_hud.wall_menu.open(_walls, spot)
 
 
-## Puts a gate in the palisade that is marked out, or takes it out again. Returns false if
-## nobody is pointing at it.
-func _turn_gate(cell: Vector2i) -> bool:
-	if _plan == null or _plan.kind != Defs.PALISADE:
-		return false
-	var best := Colony.NOWHERE
-	var is_on_it := false
-	for part: Vector2i in _plan.gates + _plan.posts:
-		is_on_it = is_on_it or WorldMap.distance(part, cell) < WallTool.SNAPS
-		var least := WallTool.SNAPS if best == Colony.NOWHERE else WorldMap.distance(best, cell)
-		if WorldMap.distance(part, cell) < least and (_plan.gates.has(part) or Palisade.takes_gate(sim, _plan, part)):
-			best = part
-	if best != Colony.NOWHERE:
-		var made := Palisade.turn_gate(sim, _plan, best)
-		made.id = Building.PLANNED
-		_show_wall_plan(made, _hud.window.crew)
-	elif is_on_it:
-		_hud.show_problem("A gate won't fit there.")
-	return is_on_it
+func _let_go_of_corner() -> void:
+	if _walls.doing == WallTool.Doing.MOVING:
+		_walls.set_corner()
+	elif _grabbed < _walls.corners.size():
+		_hud.wall_menu.open(_walls, {"kind": WallTool.Spot.CORNER, "cell": _walls.corners[_grabbed], "index": _grabbed})
+	_grabbed = -1
+
+
+## The part of what is planned that is under this place on the screen.
+func _wall_spot(at: Vector2) -> Dictionary:
+	return _walls.spot_at(_map.cells_at(at), maxf(1.0, _map.cells_in_points(GRABS)))
+
+
+## What the menu beside a part of it says to do.
+func _change_corner(what: WallMenu.What) -> void:
+	var spot: Dictionary = _hud.wall_menu.spot
+	_hud.wall_menu.hide()
+	match what:
+		WallMenu.What.MOVE:
+			_walls.take_corner(spot["index"])
+		WallMenu.What.BULWARK:
+			_walls.turn_bulwark(sim, spot["cell"])
+		WallMenu.What.REMOVE_CORNER:
+			_walls.remove_corner(sim, spot["index"])
+			if _walls.corners.is_empty():
+				_walls.open(sim)
+		WallMenu.What.ADD_CORNER:
+			var index := _walls.add_corner(sim, spot["cell"])
+			if index >= 0:
+				_hud.wall_menu.open(_walls, {"kind": WallTool.Spot.CORNER, "cell": spot["cell"], "index": index})
+		WallMenu.What.GATE:
+			var problem := _walls.turn_gate(sim, spot["cell"])
+			if problem != "":
+				_hud.show_problem(problem)
+
+
+## The best people for what is planned. Those who are at work on the wall already stay with it.
+func _crew_for_wall() -> Array[int]:
+	if _walls.made == null:
+		return []
+	var now := [sim.revision, _walls.edits]
+	if now != _wall_crew_for:
+		_wall_crew_for = now
+		_wall_crew.clear()
+		if _walls.edits != 0:
+			_wall_crew = sim.workers_at(_walls.edits)
+		if _wall_crew.is_empty():
+			_wall_crew = Crews.suggest_workers(sim, _walls.made)
+	return _wall_crew
+
+
+func _agree_on_wall() -> void:
+	var order := {
+		"type": "raise_palisade" if _walls.edits == 0 else "modify_palisade", "id": _walls.edits, "corners": _walls.corners.duplicate(),
+		"gates": _walls.made.gates.duplicate(), "bulwarks": _walls.made.bulwarks.duplicate(), "workers": _crew_for_wall().duplicate(),
+	}
+	if command(order):
+		var id := _walls.edits if _walls.edits != 0 else Palisade.standing(sim)[-1].id
+		_walls.clear()
+		open_building(id)
+
+
+## The palisade that is planned, or the one in the window, with what a bulwark protects of it. While
+## trees are being chosen for a lumber camp, a plan stays in sight, to show which are in its way.
+func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
+	_map.wall_sides.clear()
+	var selected := sim.building_by_id(_selected)
+	if _tool == Hud.Tool.WALL:
+		if _grabbed >= 0 and _walls.doing != WallTool.Doing.MOVING and mouse.distance_to(_grabbed_at) > DRAGS:
+			_walls.take_corner(_grabbed)
+		if not _hud.wall_menu.visible and get_viewport().gui_get_hovered_control() == null:
+			_walls.hover(sim, cell)
+		else:
+			_walls.work_out(sim)
+		if _hud.wall_menu.visible:
+			_hud.wall_menu.follow(_map.screen_at(Vector2(_hud.wall_menu.spot["cell"])), _hud.palisade.get_global_rect())
+		_hud.palisade.refresh(sim, _walls, _crew_for_wall().size())
+	if _tool == Hud.Tool.WALL or _tool == Hud.Tool.MARK and _walls.made != null:
+		var is_drawing := _walls.doing == WallTool.Doing.DRAWING
+		var held := Colony.NOWHERE
+		if _walls.doing == WallTool.Doing.MOVING:
+			held = _walls.corners[_walls.moving]
+		elif _hud.wall_menu.visible:
+			held = _hud.wall_menu.spot["cell"]
+		elif not is_drawing and _walls.made != null:
+			held = _wall_spot(mouse)["cell"]
+		_map.palisade.show_plan(sim, _walls.made, _walls.covered, _walls.wrong, is_drawing, held)
+		if _walls.made != null and not is_drawing and _tool == Hud.Tool.WALL:
+			_map.wall_sides.assign(Palisade.sides(_walls.made, _walls.covered))
+		if not _walls.wrong.is_empty():
+			_map.outline_cells(_map.cursor, _walls.wrong.keys(), Outline.BAD)
+		elif is_drawing:
+			_map.outline(_map.cursor, Rect2i(_walls.snap(sim, cell), Vector2i.ONE), Outline.AREA)
+		elif _tool == Hud.Tool.WALL:
+			_map.cursor.clear_area()
+		if _tool == Hud.Tool.WALL:
+			var inside: Array[Vector2i] = []
+			if _walls.made != null:
+				inside = WallTool.ground(sim, _walls.made)
+			_map.outline_cells(_map.selection, inside, Outline.GOOD)
+		return
+	var wall := selected if selected != null and selected.kind == Defs.PALISADE else null
+	if selected != null and selected.kind == Defs.BULWARK:
+		wall = Palisade.wall_at(sim, selected.cell)
+	if wall == null or wall.dismantling:
+		_map.palisade.show_plan(sim, null)
+		return
+	var covered := Palisade.cover_now(sim, wall)
+	_map.palisade.show_bare(sim, wall, covered)
+	if wall.done:
+		_map.wall_sides.assign(Palisade.sides(wall, covered))
+
+
+func _describe_wall(cell: Vector2i) -> String:
+	if not _walls.wrong.is_empty():
+		return _walls.wrong.values()[0] if not _walls.wrong.has(cell) else _walls.wrong[cell]
+	return ""
+
+
+## For testing. They come from about there, if there is a way.
+func _send_raid(size: int, side: Vector2i) -> void:
+	var order := {"type": "dev_raid", "size": size}
+	if side != Vector2i.ZERO:
+		order["from"] = (sim.map.landing + side * RAID_FROM).clamp(WorldMap.WHOLE.position, WorldMap.WHOLE.end - Vector2i.ONE)
+	command(order)
 
 
 func _show_mouse(mouse: Vector2) -> void:
 	var cell := _map.cell_at(mouse)
-	if _tool == Hud.Tool.WALL and not _walls.line.is_empty():
-		_walls.draw(sim, cell)
-		_map.palisade.show_plan(sim, _walls.wall, WALL_WRONG if _walls.problem != "" else WALL_RIGHT)
-		_map.outline_cells(_map.cursor, WallTool.ground(sim, _walls.wall), Outline.BAD if _walls.problem != "" else Outline.GOOD)
+	_show_walls(_map.cell_at(_mouse), _mouse)
+	if _tool == Hud.Tool.WALL:
+		pass
 	elif _dragging:
 		_map.outline(_map.cursor, _span(_drag_from, cell), Outline.AREA)
 	elif _tool == Hud.Tool.BUILD:
@@ -919,13 +1077,10 @@ func _show_mouse(mouse: Vector2) -> void:
 			_spot_problem = Construction.placement_problem(sim, _kind, rect.position, false, _facing)
 			var plan := Construction.plan_building(sim, _kind, rect.position, _facing)
 			_spot_color = _color_for(plan)
-			if _kind == Defs.GATE:
-				_map.palisade.show_plan(sim, _gate_alone(rect.position) if _spot_problem == "" else null, WALL_RIGHT)
-			else:
-				_map.show_ghost(plan if _spot_problem == "" else null, _has_drawback(plan))
+			_map.show_ghost(plan if _spot_problem == "" else null, _has_drawback(plan))
 		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
-	elif _tool in [Hud.Tool.MARK, Hud.Tool.WALL]:
-		_map.outline(_map.cursor, Rect2i(_walls.snap(sim, cell) if _tool == Hud.Tool.WALL else cell, Vector2i.ONE), Outline.AREA)
+	elif _tool == Hud.Tool.MARK:
+		_map.outline(_map.cursor, Rect2i(cell, Vector2i.ONE), Outline.AREA)
 	else:
 		_map.cursor.clear_area()
 	_hud.show_under_mouse(_describe(cell, mouse))
@@ -938,9 +1093,8 @@ func _show_mouse(mouse: Vector2) -> void:
 	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0])
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
-	elif _plan != null and _plan.kind == Defs.PALISADE:
-		_map.palisade.show_plan(sim, _plan, WALL_WRONG if _plan_problem != "" else WALL_RIGHT)
-		_map.outline_cells(_map.selection, WallTool.ground(sim, _plan), Outline.GOOD)
+	elif _tool == Hud.Tool.WALL:
+		pass
 	elif _plan != null:
 		_map.show_marked_out(_plan, _plan_is_poor, get_process_delta_time())
 		_map.outline(_map.selection, _plan.rect(), Outline.POOR if _plan_is_poor else Outline.GOOD)
@@ -950,15 +1104,6 @@ func _show_mouse(mouse: Vector2) -> void:
 		_map.outline(_map.selection, selected.rect(), Outline.SELECTED)
 	else:
 		_map.selection.clear_area()
-
-
-## A gate as it would hang in a wall that stands, with nothing else of the wall.
-func _gate_alone(cell: Vector2i) -> Building:
-	var gate := Building.new()
-	gate.kind = Defs.PALISADE
-	gate.corners = Palisade.wall_at(sim, cell).corners
-	gate.gates = [cell] as Array[Vector2i]
-	return gate
 
 
 func _middle_of(rect: Rect2i) -> Vector2:
@@ -1027,15 +1172,13 @@ func _has_drawback(plan: Building) -> bool:
 
 
 func _describe(cell: Vector2i, mouse: Vector2) -> String:
-	if _tool == Hud.Tool.WALL and _walls.wall != null:
-		return _walls.problem if _walls.problem != "" else WarWords.drawing(sim, _walls.wall)
+	if _tool == Hud.Tool.WALL:
+		return _describe_wall(cell)
 	if _tool == Hud.Tool.BUILD:
 		if _spot_problem != "":
 			# What is under the trees is worth knowing before they are cut.
 			var wooded := _kind == Defs.FIELD and sim.map.is_explored(cell) and sim.map.dark.has(cell)
 			return "Dark earth, the best for corn. " + _spot_problem if wooded else _spot_problem
-		if _kind == Defs.GATE:
-			return "People would go in and out here"
 		if _kind == Defs.STOREHOUSE:
 			var damp := _plan_at(cell).damp
 			return "Marsh nearby, food will spoil faster" if damp > 0 else "Dry ground, food will keep well"
@@ -1160,8 +1303,6 @@ func _describe_settler(settler: Settler) -> String:
 
 ## The cells the building would cover, centred on the mouse.
 func _footprint(cell: Vector2i) -> Rect2i:
-	if _kind == Defs.GATE:
-		return Rect2i(Palisade.post_near(sim, cell), Vector2i.ONE)
 	var size := Defs.size_of(_kind, _facing)
 	return Rect2i(cell - size / 2, size)
 

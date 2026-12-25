@@ -1,7 +1,7 @@
 extends RefCounted
-## Those who can fight: the guards, who do nothing else, and anyone fit who picks up a gun when
-## the alarm sounds. There are two kinds of gun. The matchlocks out of the ships' chests are kept
-## for this, by the guards. Nobody hunts with one: deer smell and see the burning match. The hunting
+## Those who can fight: the men at the bulwarks, who do nothing else, and anyone fit who picks up a gun
+## when raiders are seen. There are two kinds of gun. The matchlocks out of the ships' chests are kept
+## for this, and each man at a bulwark has one. Nobody hunts with one: deer smell and see the burning match. The hunting
 ## guns are goods in store like any other, that hunters and the watch have (Good.MUSKET), and whoever is near enough
 ## to hear the alarm comes with the one he has. At Jamestown it was John Smith who had them drill, every Saturday, on a field by the fort.
 
@@ -19,25 +19,41 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const SATURDAY := (Calendar.SUNDAY + 6) % 7
 
 
-## The first militia house, or null until there is one.
-static func guardhouse(sim: Colony) -> Building:
-	for each in houses(sim):
-		if each.kind == Defs.GUARDHOUSE:
-			return each
-	return null
-
-
-## Every militia house and guard post.
-static func houses(sim: Colony) -> Array[Building]:
+## Every bulwark that is up.
+static func bulwarks(sim: Colony) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool: return sim.war.is_on and each.job() == Defs.Job.GUARD)
+
+
+static func bulwark_at(sim: Colony, cell: Vector2i) -> Building:
+	var there := sim.building_at(cell)
+	return there if there != null and there.kind == Defs.BULWARK else null
 
 
 ## Whoever is on guard and fit for it, at any of them, or only at those near a place.
 static func guards(sim: Colony, near := Colony.NOWHERE, within := W.CALLED) -> Array[Settler]:
-	var ids := houses(sim).filter(func(each: Building) -> bool:
+	var ids := bulwarks(sim).filter(func(each: Building) -> bool:
 		return near == Colony.NOWHERE or WorldMap.distance(each.cell, near) <= within
 	).map(func(each: Building) -> int: return each.id)
+	if ids.is_empty():
+		return []
 	return sim.settlers.filter(func(each: Settler) -> bool: return ids.has(each.site) and can_fight(each))
+
+
+static func guards_at(sim: Colony, cell: Vector2i) -> Array[Settler]:
+	return guards(sim, cell, 0.5)
+
+
+## Matchlocks that nobody at a bulwark has, but for those at `besides`.
+static func arms_free(sim: Colony, besides: Building = null) -> int:
+	var ids := bulwarks(sim).map(func(each: Building) -> int: return each.id)
+	var held := sim.settlers.filter(func(each: Settler) -> bool: return ids.has(each.site) and (besides == null or each.site != besides.id)).size()
+	return maxi(0, sim.war.arms - held)
+
+
+## Whether men have been lost from a bulwark, or nobody was ever sent, and there are matchlocks for some.
+static func wants_men(sim: Colony, bulwark: Building) -> bool:
+	var there := sim.workers_at(bulwark.id).size()
+	return bulwark.job() == Defs.Job.GUARD and not bulwark.closed and there < maxi(1, bulwark.manned) and arms_free(sim, bulwark) > there
 
 
 ## Whether there are matchlocks to be had where the alarm is: in the camp, or with the guards.
@@ -51,7 +67,12 @@ static func has_gun(settler: Settler) -> bool:
 
 
 static func can_fight(settler: Settler) -> bool:
-	return settler.sick == 0 and not settler.is_woman and not settler.is_starving() and not settler.refuses and settler.skill != B.Skill.CHAPLAIN
+	return bears_arms(settler) and settler.sick == 0 and not settler.is_starving() and not settler.refuses
+
+
+## Whether anyone would ask it of them.
+static func bears_arms(settler: Settler) -> bool:
+	return not settler.is_woman and settler.skill != B.Skill.CHAPLAIN
 
 
 ## Everyone at the colony who could, the best first: guards, then the best drilled, and those in good heart.
@@ -68,29 +89,34 @@ static func fighters(sim: Colony) -> Array[Settler]:
 	return found
 
 
-## Guards go from one part of the wall to another, or about the stores until there is one.
-static func find_guard_work(sim: Colony, settler: Settler, house: Building) -> bool:
-	var spots: Array[Vector2i] = []
+## Where men stand at a bulwark, all of them: right behind it, on the inside of the wall if that has one, or
+## else toward the camp. They are drawn up on it. NOWHERE if nobody can get there.
+static func place_at(sim: Colony, cell: Vector2i) -> Vector2i:
 	var land := Forts.lay(sim)
-	var yard := land.yard_at(house.cell)
-	if yard != Forts.OUTSIDE and settler.id % 3 != 0:
-		for beside: Array in land.yards[yard].posts.values():
-			spots.append(beside[0])
-	else:
-		for store in sim.buildings:
-			if store == house or store.is_food_store() and WorldMap.distance(store.cell, house.cell) <= W.DRILLS_WITHIN * 2.0:
-				spots.append_array(sim.map.cells_beside(store.rect()))
-	for attempt in 6:
-		if spots.is_empty():
-			return false
-		var cell := spots[sim.rng.randi_range(0, spots.size() - 1)]
-		if sim.map.reachable(settler.cell(), cell) and WorldMap.distance(cell, house.cell) < W.CALLED:
-			settler.task = Settler.Task.GUARD
-			settler.to_id = house.id
-			settler.target = cell
-			settler.path = sim.map.find_path(settler.cell(), cell)
-			return true
-	return false
+	var camp := Tasks.gathering_cell(sim)
+	var best := Colony.NOWHERE
+	var least := INF
+	for step in Forts.ROUND:
+		var spot := cell + step
+		if not sim.map.is_walkable(spot) or not sim.map.reachable(camp, spot):
+			continue
+		var far := WorldMap.distance(spot, camp) + (1000.0 if land.yard_at(spot) == Forts.OUTSIDE else 0.0)
+		if far < least:
+			least = far
+			best = spot
+	return best
+
+
+## Guards stay where they are, day and night.
+static func find_guard_work(sim: Colony, settler: Settler, bulwark: Building) -> bool:
+	var cell := place_at(sim, bulwark.cell)
+	if cell == Colony.NOWHERE or not sim.map.reachable(settler.cell(), cell):
+		return false
+	settler.task = Settler.Task.GUARD
+	settler.to_id = bulwark.id
+	settler.target = cell
+	settler.path = sim.map.find_path(settler.cell(), cell)
+	return true
 
 
 static func stand_guard(settler: Settler) -> void:
@@ -99,26 +125,39 @@ static func stand_guard(settler: Settler) -> void:
 		settler.clear_task()
 
 
+## They go to eat one at a time, so that a bulwark is never left empty for it.
+static func must_stay(sim: Colony, settler: Settler) -> bool:
+	if not sim.war.is_on or settler.site <= 0 or settler.is_starving():
+		return false
+	var site := sim.building_by_id(settler.site)
+	if site == null or site.job() != Defs.Job.GUARD:
+		return false
+	return sim.settlers.any(func(each: Settler) -> bool: return each != settler and each.site == settler.site and each.task == Settler.Task.EAT)
+
+
 # --- Drill -------------------------------------------------------------------
 
 
 static func rule_drill(sim: Colony, on: bool) -> String:
-	if on and guardhouse(sim) == null:
-		return "Build a militia house first."
+	if on and bulwarks(sim).is_empty():
+		return "Only men at a bulwark drill."
 	sim.war.drills = on
 	return ""
 
 
 static func is_drill_day(sim: Colony) -> bool:
-	return sim.war.is_on and sim.war.drills and Calendar.weekday(sim.day()) == SATURDAY and guardhouse(sim) != null
+	return sim.war.is_on and sim.war.drills and Calendar.weekday(sim.day()) == SATURDAY and not bulwarks(sim).is_empty()
 
 
-## Those too far off would only get there as it was over.
+## The men from the bulwarks, but for those too far off, who would only get there as it was over.
 static func can_drill(sim: Colony, settler: Settler) -> bool:
-	return can_fight(settler) and settler.site >= 0 and WorldMap.distance(settler.cell(), guardhouse(sim).cell) <= W.DRILLS_WITHIN
+	if not can_fight(settler) or settler.site <= 0:
+		return false
+	var site := sim.building_by_id(settler.site)
+	return site != null and site.job() == Defs.Job.GUARD and WorldMap.distance(site.cell, bulwarks(sim)[0].cell) <= W.DRILLS_WITHIN
 
 
-## Finds someone a place in the ranks before the guardhouse. Returns false if there is none.
+## Finds someone a place in the ranks. Returns false if there is none.
 static func fall_in(sim: Colony, settler: Settler) -> bool:
 	if not is_drill_day(sim) or not can_drill(sim, settler):
 		return false
@@ -136,16 +175,17 @@ static func fall_in(sim: Colony, settler: Settler) -> bool:
 	return true
 
 
-## Open ground near the guardhouse, in rows with room between them.
+## Open ground behind the first bulwark, in rows with room between them.
 static func parade(sim: Colony) -> Array[Vector2i]:
-	var house := guardhouse(sim)
 	var found: Array[Vector2i] = []
-	if house == null:
+	var from := place_at(sim, bulwarks(sim)[0].cell)
+	if from == Colony.NOWHERE:
 		return found
-	for cell in Tasks.cells_around(sim, house.rect(), 420):
-		if cell.y % 2 == 0 and not sim.map.trees.has(cell) and not sim.map.is_water(cell) and sim.building_at(cell) == null:
+	var land := Forts.lay(sim)
+	for cell in Tasks.cells_around(sim, Rect2i(from, Vector2i.ONE), 420):
+		if land.yard_at(cell) == land.yard_at(from) and cell.y % 2 == 0 and not sim.map.trees.has(cell) and not sim.map.is_water(cell) and sim.building_at(cell) == null:
 			found.append(cell)
-		if found.size() >= 80:
+		if found.size() >= 40:
 			break
 	return found
 

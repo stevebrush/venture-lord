@@ -15,6 +15,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
@@ -23,6 +24,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
+const War := preload("res://scripts/sim/war.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -58,7 +60,8 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_families", "count": int}  this many couples come ashore
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_war", "on": bool}  whether there is any fighting in this game
-##   {"type": "dev_raid", "kind": Battle.Kind}  they come now
+##   {"type": "dev_raid", "size": int, "from": Vector2i}  so many come now, from near there. Leave out
+##       "from" for them to choose. With "kind": Battle.Kind.SNIPE and no size, a few shoot from the grass
 ##   {"type": "dev_drill", "skill": int}  how well drilled everyone is, out of 100
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
@@ -72,7 +75,7 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			sim.revision += 1
 			return ""
 		"dev_raid":
-			return _raid(sim, command["kind"])
+			return _raid(sim, command.get("size", 0), command.get("from", Colony.NOWHERE))
 		"dev_drill":
 			for settler in sim.settlers:
 				sim.war.skill[settler.id] = int(command["skill"])
@@ -188,15 +191,15 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 	return "Unknown command."
 
 
-static func _raid(sim: Colony, kind: Battle.Kind) -> String:
+static func _raid(sim: Colony, size: int, from: Vector2i) -> String:
 	if not sim.war.is_on or sim.war.battle != null:
 		return "Turn fighting on first." if not sim.war.is_on else "There is a fight going on."
-	if kind == Battle.Kind.SNIPE:
+	if size == 0:
 		Fighting.begin_sniping(sim)
 		return "" if sim.war.battle != null else "Nobody is working far enough out."
 	sim.war.attacks += 1
 	sim.war.last_raid = sim.day()
-	Fighting.begin(sim, kind, W.FIRST_SIZE if kind == Battle.Kind.ATTACK else W.RAID_SIZE.y * 2 / 3)
+	Fighting.begin(sim, Battle.Kind.ATTACK if size >= W.BURNS_TWO_FROM else Battle.Kind.STORES, size, War.burns(size), from)
 	return "" if sim.war.battle != null else "There is no way for them to come."
 
 
@@ -232,6 +235,9 @@ static func _finish(sim: Colony, id: int) -> String:
 		for settler in sim.settlers:  # They may be bringing timber it no longer needs.
 			if settler.to_id == site.id and settler.task == Settler.Task.HAUL:
 				Tasks.give_up(sim, settler)
+		if site.kind == Defs.PALISADE:
+			Palisade.finish_now(sim, site)
+			continue
 		_stock(sim, B.Good.TIMBER, -site.timber_missing())  # What was set aside for it.
 		site.delivered = int(site.def()["timber"])
 		site.work = int(site.def()["work"])

@@ -1,5 +1,5 @@
 extends RefCounted
-## Models for the fighting, made by code: the palisade, the guardhouse, and what people fight
+## Models for the fighting, made by code: the palisade with its bulwarks, and what people fight
 ## with and wear. See war.gd.
 ##
 ## The palisade is made of parts, one for each cell of it, that run along x with the outside
@@ -10,6 +10,8 @@ const Maker := preload("res://scripts/view/map/maker.gd")
 
 const TALL := 1.12  ## In tiles. It was about fourteen feet high.
 const STEP := 0.44  ## How high they stand to shoot over it.
+const BULWARK_WIDE := 0.86  ## From the middle to its logs.
+const BULWARK_FLOOR := 0.52
 const LOGS := 4  ## In each cell.
 const BARK := Color(0.215, 0.145, 0.090)
 const HEWN := Color(0.50, 0.35, 0.19)
@@ -45,15 +47,29 @@ static func _log(maker: Maker, at: Vector3, high: float, thick: float, shade: fl
 	maker.tube([[high - 0.15, thick * 0.97, thick * 0.97], [high, 0.022, 0.022]], 7, HEWN * shade, Basis(), at)
 
 
-## The corners, where it swells out into a round bulwark.
+## Where two sides meet.
 static func corner(maker: Maker) -> void:
-	const ROUND := 0.62
-	const COUNT := 17
+	for i in 7:
+		var way := Vector2.from_angle(TAU * i / 7.0) * 0.24
+		_log(maker, Vector3(way.x, 0, way.y), TALL + 0.02 + absi(hash(i * 13)) % 8 * 0.011, 0.118, 0.85 + i % 4 * 0.07)
+
+
+## A bulwark: a round that swells out from the corner, with a floor for men to shoot from, and steps up
+## to it from inside. Its logs stand a little lower between, for the guns.
+static func bulwark(maker: Maker) -> void:
+	const COUNT := 24
 	for i in COUNT:
+		var turn := TAU * i / COUNT
+		if absf(angle_difference(turn, -PI / 2.0)) < 0.42:  # The way in.
+			continue
 		var dice := absi(hash(i * 17))
-		var way := Vector2.from_angle(TAU * i / COUNT) * ROUND
-		_log(maker, Vector3(way.x, 0, way.y), TALL + 0.05 + dice % 12 * 0.011, 0.118, 0.85 + dice % 10 * 0.035)
-	maker.tube([[STEP - 0.04, ROUND, ROUND], [STEP, ROUND, ROUND]], 14, BuildingModels.BOARDS * 0.8)
+		var way := Vector2.from_angle(turn) * BULWARK_WIDE
+		var high := TALL + 0.16 + dice % 6 * 0.011 if i % 4 != 0 else TALL - 0.08
+		_log(maker, Vector3(way.x, 0, way.y), high, 0.120, 0.85 + dice % 10 * 0.035)
+	maker.tube([[-0.2, BULWARK_WIDE, BULWARK_WIDE], [BULWARK_FLOOR - 0.04, BULWARK_WIDE, BULWARK_WIDE]], 16, Color(0.20, 0.135, 0.078))  # Filled with earth.
+	maker.tube([[BULWARK_FLOOR - 0.04, BULWARK_WIDE - 0.05, BULWARK_WIDE - 0.05], [BULWARK_FLOOR, BULWARK_WIDE - 0.05, BULWARK_WIDE - 0.05]], 16, BuildingModels.BOARDS * 0.8)
+	for i in 3:
+		maker.box(Vector3(0, BULWARK_FLOOR * (0.75 - i * 0.25) - 0.03, -BULWARK_WIDE - 0.08 - i * 0.14), Vector3(0.46, 0.05, 0.16), BuildingModels.TIMBER)
 
 
 ## The posts and beam of a gate.
@@ -80,13 +96,16 @@ static func trench(maker: Maker) -> void:
 	maker.box(Vector3(-0.42, 0.15, 0.17), Vector3(0.04, 0.34, 0.04), HEWN)
 
 
-## A short piece of it with a gate, for the picture in the Build window.
+## A short piece of it with a gate and a bulwark, for the picture in the Build window.
 static func sample(maker: Maker) -> void:
-	for x: int in [-2, -1, 1, 2]:
+	for x: int in [-1, 1]:
 		var from := maker.points.size()
 		wall(maker, x + 5)
 		shift(maker, from, Vector3(x, 0, 0))
 	gate(maker)
+	var at := maker.points.size()
+	bulwark(maker)
+	shift(maker, at, Vector3(-2.3, 0, 0))
 
 
 ## A gate standing open.
@@ -105,58 +124,19 @@ static func shift(maker: Maker, from: int, by: Vector3) -> void:
 		maker.points[i] += by
 
 
-# --- The guardhouse ----------------------------------------------------------
-
-
-## What stands before and on it: a flag, a rack of matchlocks and halberds, a drum and a
-## brazier to light their matches at.
-static func guard_yard(maker: Maker) -> void:
-	const POLE := Vector3(-0.72, 0, 0.80)
-	BuildingModels.beam(maker, POLE, POLE + Vector3.UP * 2.35, 0.045, BuildingModels.CUT_WOOD * 0.8)
-	var flag := POLE + Vector3(0.36, 2.10, 0)
-	maker.box(flag, Vector3(0.66, 0.42, 0.012), CLOTH)  # Saint George's cross.
-	maker.box(flag, Vector3(0.66, 0.085, 0.018), RED)
-	maker.box(flag, Vector3(0.10, 0.42, 0.018), RED)
-	for x: float in [-0.12, 0.62]:
-		maker.box(Vector3(x, 0.26, 0.84), Vector3(0.05, 0.52, 0.05), BuildingModels.TIMBER_DARK)
-	maker.box(Vector3(0.25, 0.46, 0.84), Vector3(0.80, 0.05, 0.06), BuildingModels.TIMBER)
-	for i in 6:
-		var x := -0.04 + i * 0.115
-		if i in [1, 4]:  # A halberd among the guns.
-			BuildingModels.beam(maker, Vector3(x, 0, 0.96), Vector3(x, 1.22, 0.80), 0.022, SHAFT)
-			maker.box(Vector3(x, 1.08, 0.80), Vector3(0.015, 0.16, 0.13), STEEL)
-			maker.box(Vector3(x, 1.28, 0.79), Vector3(0.018, 0.16, 0.025), STEEL)
-		else:
-			BuildingModels.beam(maker, Vector3(x, 0.02, 0.97), Vector3(x, 0.30, 0.90), 0.036, SHAFT)
-			BuildingModels.beam(maker, Vector3(x, 0.28, 0.905), Vector3(x, 0.86, 0.80), 0.020, IRON * 0.55)
-	maker.tube([[0.0, 0.13, 0.13], [0.03, 0.14, 0.14]], 10, RED * 0.7, Basis(), Vector3(-0.38, 0, 0.92))
-	maker.tube([[0.03, 0.128, 0.128], [0.21, 0.128, 0.128]], 10, Color(0.10, 0.15, 0.26), Basis(), Vector3(-0.38, 0, 0.92))
-	maker.tube([[0.21, 0.14, 0.14], [0.24, 0.13, 0.13]], 10, CLOTH, Basis(), Vector3(-0.38, 0, 0.92))
-
-
-## A guard post: a small platform on legs with a roof of bark, for two men to look out from.
-static func guard_post(maker: Maker, stage: int, stages: int) -> void:
-	const HIGH := 0.95
-	var up := clampf(float(stage) / stages, 0.0, 1.0)
-	for x: float in [-1.0, 1.0]:
-		for z: float in [-1.0, 1.0]:
-			var tall := 1.85 if z > 0.0 else 1.62
-			BuildingModels.beam(maker, Vector3(x * 0.40, 0, z * 0.40), Vector3(x * 0.34, maxf(0.3, tall * up), z * 0.34), 0.075, BARK * 1.2)
-	if up < 0.5:
-		return
-	maker.box(Vector3(0, HIGH, 0), Vector3(0.88, 0.05, 0.88), BuildingModels.BOARDS * 0.9)
-	if up < 1.0:
-		return
+## A canoe burned and scraped out of one log, along z, with the waterline at zero.
+static func canoe(material: Material) -> ArrayMesh:
+	var maker := Maker.new()
+	var lying := Basis(Vector3.RIGHT, PI / 2.0)
+	maker.tube([[-1.55, 0.05, 0.05], [-1.35, 0.17, 0.12], [-0.9, 0.23, 0.15], [0.9, 0.23, 0.15], [1.35, 0.17, 0.12], [1.55, 0.05, 0.05]], 10, BARK * 1.3, lying, Vector3(0, 0.03, 0))
+	maker.box(Vector3(0, 0.172, 0), Vector3(0.30, 0.02, 2.2), Color(0.035, 0.024, 0.017))  # Scorched inside.
 	for side: float in [-1.0, 1.0]:
-		BuildingModels.beam(maker, Vector3(side * 0.39, 0.10, -0.39), Vector3(side * 0.36, HIGH, 0.36), 0.045, BuildingModels.TIMBER_DARK)
-		for rail: float in [0.14, 0.27]:  # Breast high, to shoot over.
-			maker.box(Vector3(side * 0.39, HIGH + rail, 0), Vector3(0.04, 0.10, 0.84), BuildingModels.BOARDS * 0.8)
-			maker.box(Vector3(0, HIGH + rail, side * 0.39), Vector3(0.84, 0.10, 0.04), BuildingModels.BOARDS * (0.8 if side > 0.0 else 0.7))
-	maker.box(Vector3(0, 1.76, 0), Vector3(1.12, 0.05, 1.16), BARK * 1.5, Basis(Vector3.RIGHT, -0.27))
-	for i in 5:  # Up a ladder behind.
-		maker.box(Vector3(0, 0.16 + i * 0.17, -0.62 + i * 0.045), Vector3(0.26, 0.028, 0.028), BuildingModels.TIMBER)
-	for side: float in [-0.13, 0.13]:
-		BuildingModels.beam(maker, Vector3(side, 0, -0.66), Vector3(side, 1.05, -0.40), 0.035, BuildingModels.TIMBER)
+		maker.box(Vector3(side * 0.185, 0.185, 0), Vector3(0.05, 0.05, 2.4), HEWN * 0.7)
+	for z: float in [-0.6, 0.5]:
+		maker.box(Vector3(0.08, 0.205, z), Vector3(0.05, 0.02, 0.85), SHAFT)
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, material)
+	return mesh
 
 
 # --- What they fight with ----------------------------------------------------

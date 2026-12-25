@@ -38,7 +38,7 @@ extends SceneTree
 ## It builds more lumber camps when there is too little wood for the winter, or not with --wood=no.
 ##
 ## Add --war=yes for fighting, at Jamestown, or --war=wall for a governor who then builds a
-## militia house and a palisade. When they come, people keep to the houses, or behind it.
+## palisade with two men at each bulwark. When they come, people keep to the houses, or behind it.
 ## Elsewhere add --temper=friendly or --temper=aggressive for it, and --war=wall as well.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
@@ -78,6 +78,7 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Rings := preload("res://tools/rings.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -104,6 +105,8 @@ var _idle := 0  ## People with nothing to do, each day of the month so far.
 var _days := 0
 var _gone_to := {}  ## The same for each people, by goal, with --far=yes.
 var _last_fetched := -1  ## The day that a party last left to buy corn.
+var _wall: Building = null  ## Where the palisade is to go, so that nothing is put in its way.
+var _looks_again := 0  ## The day to look for somewhere to put a wall, if there was nowhere.
 var _options := {"from": "0", "to": "8", "days": "365"}
 
 
@@ -118,6 +121,8 @@ func _initialize() -> void:
 
 
 func _play(seed_value: int, days: int) -> void:
+	_looks_again = 0
+	_wall = null
 	var sim := Colony.new()
 	if _options.has("james"):  # The land of the scenario, or another like it.
 		var place := Place.jamestown()
@@ -161,6 +166,11 @@ func _play(seed_value: int, days: int) -> void:
 	var causes := {}
 	for each in sim.dead:
 		causes[each["of"]] = causes.get(each["of"], 0) + 1
+	for wall in Palisade.standing(sim):
+		print("  a wall of %d cells, %d up, %s, with %s men at its bulwarks" % [
+			wall.posts.size(), wall.up.size(), "done" if wall.done else "%d loads short" % wall.timber_missing(),
+			Militia.bulwarks(sim).map(func(each: Building) -> int: return sim.workers_at(each.id).size()),
+		])
 	print("  suggested and worked out ", sim.warnings.filter(func(given: Dictionary) -> bool: return given.has("building")).map(func(given: Dictionary) -> String: return "%s%s %d" % [given["building"], " ready" if given["kind"] == Warnings.Kind.PLANS else "", given["day"]]), "; %d rotted, not counting the catch, and %d staves" % [sim.barrels_gone_bad, sim.staves])
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
 	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d; %d in lofts, %d houses, %d bunkhouses, %d with a roof" % [
@@ -226,6 +236,9 @@ func _does_without(kind: String) -> bool:
 func _govern(sim: Colony) -> void:
 	_put_to_study(sim)
 	if _options.get("war", "") == "wall":
+		if _wall == null and sim.day() >= _looks_again and Palisade.standing(sim).is_empty():
+			_looks_again = sim.day() + 3
+			_wall = Rings.round_the_town(sim)
 		_defend(sim)
 	var left := Food.days_of_food(sim)
 	var cuts := left < WORRIED and Food.can_cut_rations(sim)
@@ -501,17 +514,26 @@ func _put_to_study(sim: Colony) -> void:
 			sim.apply_command({"type": "study", "kind": kind})
 
 
-## Once there has been trouble, a guardhouse, and a palisade round the camp.
+## Once there has been trouble, a palisade round the camp, and two men at each bulwark.
 func _defend(sim: Colony) -> void:
 	if not War.has_begun(sim):
 		return
-	if not Palisade.standing(sim).is_empty():
-		if Forts.camp(sim) != Forts.OUTSIDE and sim.idle_count() >= 6 and Militia.guardhouse(sim) == null:
-			_build(sim, Defs.GUARDHOUSE)
-	elif sim.idle_count() >= 6:
-		var plan := Rings.round_the_camp(sim, 24)
-		if plan != null:
-			sim.apply_command({"type": "raise_palisade", "corners": plan.corners, "gates": plan.gates, "workers": Crews.suggest_workers(sim, plan)})
+	for bulwark in Militia.bulwarks(sim):
+		var there := sim.workers_at(bulwark.id)
+		if there.size() >= W.MEN_TO_COVER or Militia.arms_free(sim, bulwark) <= there.size():
+			continue
+		for settler in sim.settlers:
+			if there.size() < W.MEN_TO_COVER and settler.site == 0 and Militia.can_fight(settler):
+				there.append(settler.id)
+		if not there.is_empty():
+			sim.apply_command({"type": "send_workers", "id": bulwark.id, "workers": there})
+	if _wall != null and Palisade.standing(sim).is_empty() and sim.idle_count() >= 6:
+		var why := sim.apply_command({
+			"type": "raise_palisade", "corners": _wall.corners, "gates": _wall.gates, "bulwarks": _wall.bulwarks, "workers": Crews.suggest_workers(sim, _wall),
+		})
+		if why != "":
+			print("  no wall on day %d: %s" % [sim.day(), why])
+			_wall = null
 
 
 func _build(sim: Colony, kind: String) -> bool:
@@ -535,6 +557,8 @@ func _build(sim: Colony, kind: String) -> bool:
 		places = _by_far_hunters(sim, places)
 	for cell in places:
 		if Construction.placement_problem(sim, kind, cell) != "":
+			continue
+		if _wall != null and _wall.posts.any(Rect2i(cell, Defs.size_of(kind, 0)).grow(1).has_point):
 			continue
 		var plan := Construction.plan_building(sim, kind, cell)
 		if kind == Defs.COOPERAGE and not Coopering.stores_near(sim, plan.rect()).any(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE):

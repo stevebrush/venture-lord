@@ -26,6 +26,8 @@ static func problem(building: Building) -> String:
 		return "The ships need somewhere to land."
 	if building.kind == Defs.GRAVEYARD:
 		return "The dead lie there."
+	if building.kind == Defs.BULWARK:
+		return "It is part of the palisade. Change that instead."
 	if building.dismantling:
 		return "It is being taken down already."
 	if not building.done:
@@ -35,6 +37,8 @@ static func problem(building: Building) -> String:
 
 ## Lumber that comes of taking a building down.
 static func lumber_back(building: Building) -> int:
+	if building.kind == Defs.PALISADE:
+		return Palisade.lumber_back(building)
 	return int(building.def()["timber"]) * B.DISMANTLE_RETURNS / 100
 
 
@@ -62,6 +66,10 @@ static func start(sim: Colony, id: int) -> String:
 	var meals := Kitchens.barrels_back(sim, building)
 	if meals > 0:
 		building.add(Kitchens.good_back(building), meals)
+	if building.kind == Defs.PALISADE:
+		Palisade.give_up(building)
+		_begin(sim, building)
+		return ""
 	building.delivered = int(building.def()["timber"])
 	building.work = int(building.def()["work"])
 	if building.is_field():  # There is nothing there to take down.
@@ -76,6 +84,10 @@ static func abandon(sim: Colony, id: int) -> String:
 	var building := sim.building_by_id(id)
 	if building == null or building.done or building.dismantling:
 		return "Only unfinished buildings can be cancelled."
+	if building.kind == Defs.PALISADE:
+		Palisade.give_up(building)
+		_begin(sim, building)
+		return ""
 	if building.kind == Defs.OUTPOST:
 		Outposts.bring_back(sim, building)
 	building.stock.clear()
@@ -161,9 +173,13 @@ static func _carry(sim: Colony, settler: Settler, claims: Claims, site: Building
 ## One tick of pulling it down, which goes quicker than putting it up. The lumber comes free
 ## bit by bit.
 static func tear_down(sim: Colony, settler: Settler, site: Building) -> void:
-	var before := _freed(site)
-	site.work = maxi(0, site.work - settler.build_rate() * B.TEARS_DOWN)
-	var loads := _freed(site) - before
+	var loads := 0
+	if site.kind == Defs.PALISADE:
+		loads = Palisade.tear_down(sim, site, settler.build_rate() * B.TEARS_DOWN)
+	else:
+		var before := _freed(site)
+		site.work = maxi(0, site.work - settler.build_rate() * B.TEARS_DOWN)
+		loads = _freed(site) - before
 	if loads > 0:
 		site.add(B.Good.TIMBER, loads)
 	if site.work == 0:
@@ -190,8 +206,6 @@ static func remove_if_clear(sim: Colony, building: Building) -> bool:
 		sim.map.unblock(building.rect())
 	elif building.kind == Defs.GRAVEYARD:
 		sim.map.wall_in(building.rect(), false)
-	elif building.kind == Defs.PALISADE:
-		Palisade.open_up(sim, building)
 	sim.banks.clear()  # There may be a shorter way to the water now.
 	for settler in sim.settlers:
 		var is_for_it := settler.to_id == building.id or settler.from_id == building.id and settler.carrying == B.Good.NONE
@@ -211,7 +225,9 @@ static func new_day(sim: Colony) -> void:
 
 ## All of it at once, for testing.
 static func finish_now(sim: Colony, building: Building) -> void:
-	if building.work > 0:
+	if building.kind == Defs.PALISADE:
+		building.add(B.Good.TIMBER, Palisade.tear_down(sim, building, building.work))
+	elif building.work > 0:
 		building.add(B.Good.TIMBER, lumber_back(building) - _freed(building))
 	building.work = 0
 	var claims := Claims.of(sim)

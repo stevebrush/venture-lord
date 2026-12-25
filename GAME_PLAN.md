@@ -385,7 +385,7 @@ Steve likes these, and they are for later. Each is unlocked by a person who arri
 | Infirmary | The first bad outbreak, or a surgeon | Takes the sick out of the bunkhouses, so that less goes round and more get well | Lumber, and healthy people to nurse |
 | Blacksmith | A smith on the second ship | Mends axes and hooks | Tools have to wear out first |
 | Glasshouse | The same ship or the next, when London asks for glass | A dear thing to send home, which wins favor | A great deal of firewood, for little at first |
-| Palisade, militia house (both built) and powder magazine | The first attack | Guard people and stores | A great deal of lumber. Pointless until the neighbors can attack |
+| Palisade with bulwarks (built) and powder magazine | The first attack | Guard people and stores | A great deal of lumber. Pointless until the neighbors can attack |
 
 When the real ones came is under "What the real ships asked for and brought", below.
 
@@ -540,37 +540,46 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 Steve wanted a violent force to deal with, so that there is a reason for a palisade and a militia, and wanted to be able to take it out if it doesn't feel right. He played it and liked it: the first attack comes so soon that one has to choose between a palisade and everything else. So that stays early.
 
 **Choose, then watch.** The player decides who, where and with what, and then watches. Nobody moves soldiers about: that would be another game. Fights are rare, quick and costly.
-- *Before:* a palisade, guard posts (two men each), a militia house (12 on watch, so that the warning comes sooner), and drill on Saturdays, switched on in its window. It was called a guardhouse, which was too easily taken for a watch house, and still is in the code. All of them take people from other work.
+- *Before:* a palisade with bulwarks, men to stand at them, and drill on Saturdays, a rule at the desk. All of them take people from other work.
 - *The alarm:* the game stops for one order. Shut the gates (or fall back to the houses), go out to meet them, or offer copper. Captain Hale gives his opinion of each, never a number.
-- *Attacking:* 10 or 18 men, as many as the shallop holds, go to demand corn or to seize it.
+- *Attacking:* 10 or 18 men, as many as the shallop holds, go to demand corn or to seize it. It takes 10 men from the bulwarks to lead them.
 - *What keeps attacking from being the best way:* the Paspahegh stop trading, raid, and find the colony short of men while a party is out. It can't be won for good, and peace costs copper or corn.
 - *What decides a fight:* numbers, muskets, drill, health, spirits and cover.
-- *Two kinds of gun.* 20 matchlocks are for fighting and never hunt. Hunters and the watch house have fowling pieces, and bring them if they are near enough to hear the alarm.
+- *Two kinds of gun.* 20 matchlocks are for fighting and never hunt. Each man at a bulwark has one. Hunters and the watch house have fowling pieces, and bring them if they are near enough to hear the alarm.
 - *They are not villains.* The first attack is because the English settled on their land. After peace, every raid has a cause that the player gave and can read.
 
-**The palisade.** Drawn with a click for each corner, with as many sides as one likes. A load of lumber makes two cells, and 40 men take about two weeks.
-- *Inside and outside* are found by asking what could be walked to from the neighbors' town with the gates shut. So walls join up with each other, with water and with bluffs, whenever they were built, and there can be several forts, or one inside another to fall back to.
-- *A keep* can share a side with the fort round it. The smaller of two yards with a gate between them is the one to fall back to, and the wall round both is held first.
-- *A gate* is a piece of its own. The game suggests where people go now, and the player can move them, or hang one in a wall that is up.
-- *A long wall is not a better one.* About one man watches three cells, and where nobody is they climb over. The window says how many it takes.
-- *An alarm* names the place, so a fort farther out can be raided by itself, and only those near it fight.
-- Once the camp is inside one, the shooting out of the grass stops and they come to terms.
+**The palisade.** Rebuilt in December 2026 from Steve's design. There is no militia house or guard post any more: the bulwarks are the garrison.
+- *Drawing.* A click for each corner, in a window of its own that adds up the length, lumber, time and men. It needn't go right round: one wall across a gap will do. Clicking the first corner again closes it, and Escape stops drawing and leaves the window open. A corner can be dragged, or clicked to move it, give it a bulwark or take it out, and a stretch of wall clicked for a gate or one more corner. The plan is kept if the window is closed, so that trees in its way, which show red, can be cut first. It keeps a cell away from buildings.
+- *Paying.* A plan can be begun without the lumber for it. The builders take what comes in that homes won't need to burn, and can be told to stop for now. A load makes two cells, a gate takes 2 loads and a bulwark 6. Forty men take about 8 days over a wall for the camp.
+- *Bulwarks.* Two men with matchlocks at one keep anyone from climbing 12 cells of wall, each way. One man covers half that. More, up to six, only make it stronger. The unprotected part shows red, with a sign over each stretch, while the wall is planned or chosen. The men do nothing else, and leave to eat one at a time. If one dies, a sign over it asks for another.
+- *Changing* a wall takes down only what no longer fits, for half its lumber, and then builds the rest. There is a gap till then.
+- *Gates* go wherever the player likes. One is only asked for if the wall would shut people in. Where no bulwark protects it, it can be broken in.
+- *Inside and outside* are found by asking what could be walked to with the gates shut. So walls join up with each other, with water and with bluffs, and there can be several forts, or one inside another to fall back to. Buildings inside get nothing for it but being harder to reach.
+
+**What raiders do.** They look for the shortest way in.
+- Round the end of a wall, if that isn't far out of their way (`WAY_ROUND`). If a wall cuts off all of the camp by land, they come in canoes.
+- If not, over it where no bulwark protects it, or through a gate there.
+- If all of it is protected, a small raid gives up, and one of 40 or more may rush the bulwark with the fewest men.
+- They go for people near them first, and then take food or set fire to a building. A raid burns one, or two if there are 60 of them, but never one with food in it, and people with buckets can save what is next to it. The first attack at Jamestown burns nothing.
+
+*For testing:* the Dev panel sends 3, 30 or 200, from any side.
 
 **Survival.** The start screen asks for friendly or aggressive neighbors.
 - *Friendly:* the fighting is there, but they put up with nearly anything but blood.
 - *Aggressive:* they come in the second week and tell the colony to go, and about 110 attack around day 19. After that they come again every month or two, for the fields and stores, as long as they want the land back. Friendship, guards and a wall each make them think again (`LAND_ANGERS`).
 
 **As measured** with `tools/balance.gd`. Games differ far more by luck than by any of this, so only the direction is to be trusted.
-- *Jamestown,* 24 games each, alive at the New Year: 54 with fighting (median 47), and 48 (median 42) for a governor who puts everything off to build a wall and a militia house at once. The wall cuts the dead from fighting and wounds from 3 to 1.5, and costs more than that in sickness. (Before all this it was 58 without fighting, over 12 games.) So it is a real choice there, and best not made before the roofs and the well.
-- *Survival, aggressive,* 6 games each, alive at the New Year, with a governor who digs a sweet well at once: 74 without a wall, with two raids in the summer in four games out of six, and 83 with one, and no raids after the first attack. So there the wall pays.
-- *Survival, friendly,* 12 games: nobody was attacked, and it went as well as with no fighting at all.
-- *What a wall costs* is lumber, and longer ways to the trees. So lumber camps do best with a gate facing them, or outside.
+- *Jamestown,* 24 games each, alive at the New Year: 55 without a wall (median 48), and 50 (median 48) for a governor who puts everything off to build one at once, with two men at each bulwark. The wall cuts the dead from fighting and wounds from 3 to almost none, and costs more than that in sickness. So it is a real choice there.
+- *Survival, aggressive,* 10 games each, alive at the New Year, with a governor who digs a sweet well at once and builds more fishing stages when food runs short: 69 without a wall (median 74), with raids after the first attack in seven games of ten, and 84 with one (median 85), with none. So there the wall pays.
+- *Survival, friendly,* 12 games, before the bulwarks: nobody was attacked, and it went as well as with no fighting at all.
+- *What a wall costs* is lumber, and longer ways to the trees. A governor whose gates faced away from them got next to no lumber for weeks, so it needs a gate toward them.
+- *Stores are never burned.* When they were, a colony lost 188 barrels on day 19, and that was the end of it.
 
 **To turn it off:** `ON` in `scripts/sim/war_balance.gd`, or `-- --fighting=no` for one game, or Fighting in the Dev panel.
 
 **To take it out:** delete the files below, and then what names them: Godot says where, as each is a `preload()`. `git grep -nE "War|Fighting|Militia|Palisade|Battle|W\."` finds the rest.
 - `scripts/sim/`: `war.gd`, `war_state.gd`, `war_balance.gd`, `battle.gd`, `fighting.gd`, `militia.gd`, `palisade.gd`, `forts.gd`
-- `scripts/view/`: `war_window.gd`, `war_cards.gd`, `war_words.gd`, `wall_tool.gd`
+- `scripts/view/`: `war_window.gd`, `war_cards.gd`, `war_words.gd`, `wall_tool.gd`, `wall_menu.gd`, `palisade_window.gd`
 - `scripts/view/map/`: `war_models.gd`, `battle_view.gd`, `palisade_view.gd`
 - `tests/test_war.gd`, `tests/test_war_windows.gd`, `tools/rings.gd`
 

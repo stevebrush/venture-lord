@@ -13,6 +13,7 @@ signal building_opened(id: int)
 signal rations_cut(on: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
+signal drill_ruled(on: bool)
 signal lumber_loaded(count: int)
 signal boards_loaded(count: int)
 signal desk_toggled
@@ -41,6 +42,8 @@ const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const SpoilageWindow := preload("res://scripts/view/spoilage_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
+const PalisadeWindow := preload("res://scripts/view/palisade_window.gd")
+const WallMenu := preload("res://scripts/view/wall_menu.gd")
 const TreesWindow := preload("res://scripts/view/trees_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const WarningWindow := preload("res://scripts/view/warning_window.gd")
@@ -66,7 +69,7 @@ const SPEED_KEYS := {0: "Stop the clock, or start it again (~ or Space)", 1: "No
 const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
 	Tool.BUILD: "Click where it should go. Right-click to stop.",
-	Tool.WALL: "Click corners. Double-click to end. Right-click to undo.",
+	Tool.WALL: "",
 	Tool.MARK: "Drag across the trees this camp should cut. Right-click when done.",
 }
 ## News from the fields, and whether it is bad.
@@ -86,6 +89,8 @@ const DEV_POSITION := Vector2(12, 52)
 var window: BuildingWindow
 var build: BuildWindow
 var trees: TreesWindow
+var palisade: PalisadeWindow
+var wall_menu: WallMenu
 var stores: StoresWindow
 var desk: DeskWindow
 var menu: MenuWindow
@@ -157,6 +162,7 @@ func _ready() -> void:
 	desk.rations_cut.connect(func(on: bool) -> void: rations_cut.emit(on))
 	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
 	desk.idle_ruled.connect(func(on: bool) -> void: idle_ruled.emit(on))
+	desk.drill_ruled.connect(func(on: bool) -> void: drill_ruled.emit(on))
 	desk.lumber_loaded.connect(func(count: int) -> void: lumber_loaded.emit(count))
 	desk.boards_loaded.connect(func(count: int) -> void: boards_loaded.emit(count))
 	root.add_child(desk)
@@ -164,6 +170,10 @@ func _ready() -> void:
 	root.add_child(window)
 	trees = TreesWindow.new()
 	root.add_child(trees)
+	palisade = PalisadeWindow.new()
+	root.add_child(palisade)
+	wall_menu = WallMenu.new()
+	root.add_child(wall_menu)
 	build = BuildWindow.new()
 	build.building_chosen.connect(func(kind: String) -> void: building_chosen.emit(kind))
 	build.study_chosen.connect(func(kind: String) -> void: study_chosen.emit(kind))

@@ -9,17 +9,22 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const Forts := preload("res://scripts/sim/forts.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const Main := preload("res://scripts/view/main.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Rings := preload("res://tools/rings.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
+const WallMenu := preload("res://scripts/view/wall_menu.gd")
+const WallTool := preload("res://scripts/view/wall_tool.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 var _main: Main
 
@@ -54,83 +59,182 @@ func _open(fighting := true) -> Colony:
 	return sim
 
 
-func _guard(sim: Colony) -> Building:
-	for cell in Tasks.cells_around(sim, sim.buildings[0].rect(), 900):
-		if sim.apply_command({"type": "place_building", "kind": Defs.GUARDHOUSE, "cell": cell, "workers": sim.workers_at(0).slice(0, 12), "trees": [] as Array[Vector2i]}) == "":
-			sim.apply_command({"type": "dev_finish", "id": 0})
-			return sim.buildings.back()
-	check(false, "nowhere to put a guardhouse")
-	return null
+## A palisade round the camp, with so many men at each bulwark.
+func _guard(sim: Colony, men := 2) -> Building:
+	var made := Rings.round_the_camp(sim)
+	var why := sim.apply_command({
+		"type": "raise_palisade", "corners": made.corners, "gates": made.gates, "bulwarks": made.bulwarks, "workers": sim.workers_at(0).slice(0, 10),
+	})
+	check_eq(why, "", "a palisade is begun")
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	for bulwark in Militia.bulwarks(sim):
+		var free := sim.workers_at(0).filter(func(id: int) -> bool: return Militia.can_fight(sim.settler_by_id(id)))
+		check_eq(sim.apply_command({"type": "send_workers", "id": bulwark.id, "workers": free.slice(0, men)}), "", "men are sent to it")
+	return Palisade.standing(sim)[0]
 
 
 func test_drawing_the_palisade() -> void:
 	var sim := await _open()
 	var made := Rings.round_the_camp(sim)
-	var middle := (made.corners[0] + made.corners[2]) / 2
+	var line := made.corners
+	var middle := (line[0] + line[-1]) / 2
 	_main.toggle_build()
 	_main._hud.build.choose(Defs.PALISADE)
 	await _frames(3)
 	check(_main._hud.build._is_offered(Defs.PALISADE), "it can be built once there has been trouble")
 	await _click(_main._hud.build.build_button.get_global_rect().get_center())
-	check_eq(_main._tool, Hud.Tool.WALL, "what the button starts")
+	check(_main._tool == Hud.Tool.WALL and _main._hud.palisade.visible, "it has a window of its own")
 	_main._map.eye.look(_main._map.land.place(Vector2(middle)), 1, 0)
 	await _frames(2)
+	var walls := _main._walls
 	for i in 3:
-		await _click(_main._map.screen_at(made.corners[i]))
-	check(_main._plan == null and _main._walls.line.size() == 3, "a corner for each click")
+		await _click(_main._map.screen_at(line[i]))
+	check_eq(walls.corners, line.slice(0, 3), "a corner for each click")
 	await _undo()
-	check(_main._walls.line.size() == 2 and _main._tool == Hud.Tool.WALL, "the last is taken back")
-	check(_labels().contains(" lumber. "), "it says what that would take")
-	for i in [2, 3, 0]:
-		await _click(_main._map.screen_at(made.corners[i]))
-	check(_main._plan != null and _main._plan.corners == made.corners, "it is marked out once it has come round")
-	if _main._plan == null:
-		_main.queue_free()
-		return
-	check(_main._hud.window.visible and _main._map.palisade._plan.visible, "with its window, and a picture of it")
-	check_eq(_main._hud.window.problem, "", "it can be started")
-	check(_labels().contains("Inside"), "the window says what it would hold")
-	var gate := _main._plan.gates[0]
-	await _click(_main._map.screen_at(gate))
-	check(not _main._plan.gates.has(gate), "a click on a gate takes it out")
-	if _main._plan.gates.is_empty():
-		check(_main._hud.window.problem == Palisade.NEEDS_GATE, "and says so if nobody could get in")
-	await _click(_main._map.screen_at(gate))
-	check(_main._plan.gates.has(gate) and _main._hud.window.problem == "", "another puts it back")
+	check(walls.corners.size() == 2 and walls.doing == WallTool.Doing.DRAWING, "the last is taken back")
+	for i in range(2, line.size()):
+		await _click(_main._map.screen_at(line[i]))
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	check(walls.doing == WallTool.Doing.LOOKING and _main._hud.palisade.visible, "Escape ends the drawing and not the window")
+	check_eq(walls.corners, line, "all of it is there")
 	check(Palisade.standing(sim).is_empty(), "nothing is started yet")
-	await _click(_button("Build here"))
-	check_eq(Palisade.standing(sim).size(), 1, "now it is")
+	check(_labels().contains("No bulwarks for them yet"), "it says that there is nobody to protect it")
+	check(_main._map.signs.count("wall") > 0 and _main._map.signs.count("wall0") == 0, "a sign over each stretch says so")
+
+	# A corner, and what can be done with it.
+	var menu := _main._hud.wall_menu
+	for corner in made.bulwarks:
+		await _click(_main._map.screen_at(corner))
+		check(menu.visible and menu.buttons[WallMenu.What.BULWARK].text == "Add a bulwark", "a click on a corner asks what to do with it")
+		await _click(menu.buttons[WallMenu.What.BULWARK].get_global_rect().get_center())
+	check_eq(walls.bulwarks.size(), made.bulwarks.size(), "a bulwark at each")
+	check(not menu.visible and _labels().contains("2 at"), "it says how many men that takes")
+	var bare := Palisade.sides(walls.made, walls.covered).filter(func(side: Dictionary) -> bool: return side["bare"] == 0).size()
+	check(bare > 0 and _main._map.signs.count("wall0") == bare, "the signs show what they protect")
+
+	# Moving it.
+	var from := walls.corners[1]
+	var to := from + Vector2i(sim.map.inland()) * 2
+	await _drag(_main._map.screen_at(from), _main._map.screen_at(to))
+	check(walls.corners[1] == to and walls.bulwarks.has(to) and not walls.bulwarks.has(from), "it is dragged, and its bulwark with it")
+	check(walls.doing == WallTool.Doing.LOOKING and not menu.visible, "and left there")
+	await _click(_main._map.screen_at(to))
+	await _click(menu.buttons[WallMenu.What.MOVE].get_global_rect().get_center())
+	check_eq(walls.doing, WallTool.Doing.MOVING, "it follows the mouse")
+	await _move(_main._map.screen_at(from))
+	await _frames(2)
+	check_eq(walls.corners[1], from, "to wherever that is")
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	check(walls.corners[1] == to and walls.bulwarks.has(to), "Escape puts it back")
+	await _drag(_main._map.screen_at(to), _main._map.screen_at(from))
+
+	# A gate.
+	for gate in walls.gates.duplicate():
+		walls.turn_gate(sim, gate)
+	var spot := Palisade.gate_near(sim, walls.made, (line[1] + line[2]) / 2, 5.0)
+	await _click(_main._map.screen_at(spot))
+	await _click(menu.buttons[WallMenu.What.GATE].get_global_rect().get_center())
+	check_eq(walls.gates.size(), 1, "a gate is put in")
+	await _click(_main._map.screen_at(walls.gates[0]))
+	check_eq(menu.buttons[WallMenu.What.GATE].text, "Take out the gate", "and can be taken out")
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	check(not menu.visible and _main._tool == Hud.Tool.WALL, "Escape closes the menu first")
+
+	# It is kept while something else is done.
+	var kept := walls.corners.duplicate()
+	_key(KEY_ESCAPE)
+	await _frames(2)
+	check(_main._tool == Hud.Tool.LOOK and not _main._hud.palisade.visible, "and then the window")
+	check(not _main._map.palisade.is_planning(), "the picture is gone")
+	_main._choose_place_for(Defs.PALISADE)
+	await _frames(2)
+	check(walls.corners == kept and walls.gates.size() == 1 and walls.bulwarks.size() == made.bulwarks.size(), "it is still there")
+
+	# Building it, with far too little lumber.
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": -235})
+	await _frames(2)
+	check(_labels().contains("as it comes in"), "it says that there isn't enough")
+	check_eq(walls.problem, "", "nothing is in its way")
+	await _click(_button("Build it"))
+	check_eq(Palisade.standing(sim).size(), 1, "it is begun all the same")
 	await _frames(3)
-	check(not _main._map.palisade._plan.visible, "the picture is gone")
+	var wall := Palisade.standing(sim)[0]
+	check(_main._hud.window.visible and _main._hud.window._building == wall and walls.corners.is_empty(), "its own window opens")
+	check(not sim.workers_at(wall.id).is_empty(), "people were sent")
+	await _click(_button("Stop for now"))
+	check(wall.paused, "it can be stopped")
+	await _click(_button("Go on building"))
+	check(not wall.paused, "and gone on with")
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(3)
 	check(Forts.camp(sim) != Forts.OUTSIDE and _main._hud.window.visible, "its window stays open once it is up")
+	check(_main._map.signs.count("people") == Militia.bulwarks(sim).size(), "each bulwark asks for men")
+	_main.open_building(Militia.bulwarks(sim)[0].id)
+	await _frames(2)
+	check(_labels().contains("Matchlocks") and _labels().contains("Nothing, with nobody here"), "a bulwark's window says what it is short of")
 
-	# A gate, in the wall that stands.
-	var wall := Palisade.standing(sim)[0]
-	var spot := Colony.NOWHERE
-	for post in wall.posts:
-		if Palisade.takes_gate(sim, wall, post):
-			spot = post
-	_main.set_tool(Hud.Tool.BUILD, Defs.GATE)
-	_main._place(Defs.GATE, spot)
-	await _frames(3)
-	check(sim.buildings.back().kind == Defs.GATE and sim.buildings.back().cell == spot, "a gate is begun at once")
+	# Changing it.
+	await _click(_button("Change the wall"))
+	check(_main._tool == Hud.Tool.WALL and walls.edits == wall.id and walls.corners == wall.corners, "it can be drawn again")
+	check(_main._map.palisade.hidden == wall.id, "in place of the real one")
+	check(_main._hud.palisade.build.disabled, "there is nothing to change yet")
+	walls.turn_bulwark(sim, made.bulwarks[0])
+	await _frames(2)
+	check(not _main._hud.palisade.build.disabled and _labels().contains("has to come down"), "now there is")
+	await _click(_button("Make the changes"))
+	await _frames(2)
+	check(not wall.done and wall.falling.size() == 1 and not wall.bulwarks.has(made.bulwarks[0]), "that is done to it")
+	check_eq(_main._map.palisade.hidden, 0, "and it is drawn as it is again")
+	_main.queue_free()
+	await _frames(2)
 
-	# Two ends, and a double click.
-	_main.set_tool(Hud.Tool.WALL, Defs.PALISADE)
-	var walls := _main._walls
-	check(not walls.press(sim, middle) and not walls.press(sim, middle + Vector2i(4, 1)), "not finished yet")
-	check(walls.press(sim, middle + Vector2i(4, 1)) and walls.line.size() == 2, "the same place again finishes it")
+
+## All that the tool knows, without the map.
+func test_going_right_round() -> void:
+	var sim := await _open()
+	var walls := WallTool.new()
+	var at := Colony.NOWHERE
+	for cell in Tasks.cells_around(sim, sim.buildings[0].rect(), 3000):
+		if WorldMap.cells_in(Rect2i(cell, Vector2i.ONE * 11)).all(func(each: Vector2i) -> bool: return sim.map.is_walkable(each) and not sim.map.is_water(each) and sim.building_at(each) == null):
+			at = cell + Vector2i.ONE
+			break
+	check(at != Colony.NOWHERE, "there is open ground")
+	for cell in WorldMap.cells_in(Rect2i(at, Vector2i.ONE * 9)):
+		if sim.map.trees.has(cell):
+			sim.map.fell_tree(cell)
+	walls.open(sim)
+	for step: Vector2i in [Vector2i.ZERO, Vector2i(8, 0), Vector2i(8, 8), Vector2i(0, 8), Vector2i(1, 0)]:
+		walls.press(sim, at + step)
+	check(walls.is_round() and walls.doing == WallTool.Doing.LOOKING, "it closes on the first corner")
+	walls.turn_bulwark(sim, at)
+	walls.take_corner(0)
+	walls.hover(sim, at + Vector2i(1, 1))
+	walls.set_corner()
+	check(walls.corners[0] == at + Vector2i(1, 1) and walls.corners[-1] == walls.corners[0], "the first corner is the last too")
+	check(walls.bulwarks == ([at + Vector2i(1, 1)] as Array[Vector2i]), "its bulwark goes with it")
+	check_eq(walls.add_corner(sim, at + Vector2i(8, 4)), 2, "one more")
+	walls.remove_corner(sim, 0)
+	check(walls.is_round() and walls.corners.size() == 5 and walls.bulwarks.is_empty(), "one less")
+	for i in 3:
+		walls.remove_corner(sim, 1)
+	check(walls.corners.size() < 4 and not walls.is_round(), "too few to go round")
+	walls.clear()
+	walls.open(sim)
+	walls.press(sim, at)
+	walls.press(sim, at + Vector2i(6, 0))
+	walls.press(sim, at + Vector2i(6, 0))
+	check(walls.doing == WallTool.Doing.LOOKING and walls.corners.size() == 2, "a double click ends it")
 	_main.queue_free()
 	await _frames(2)
 
 
 func test_the_alarm() -> void:
 	var sim := await _open()
-	_guard(sim)
 	_main.set_speed(10)
-	sim.apply_command({"type": "dev_raid", "kind": Battle.Kind.STORES})
+	_main._send_raid(30, Vector2i.ZERO)
 	await _frames(3)
 	var window := _main._hud.war
 	check(window.visible, "it stops for the governor")
@@ -160,6 +264,24 @@ func test_the_alarm() -> void:
 	await _frames(2)
 
 
+## Raiders who have set something alight are gone before the player is asked what to save from it.
+func test_a_fire_that_raiders_set() -> void:
+	var sim := await _open()
+	var spots := Tasks.cells_around(sim, sim.buildings[0].rect(), 900)
+	for i in 2:
+		for cell in spots:
+			if sim.apply_command({"type": "place_building", "kind": Defs.BUNKHOUSE, "cell": cell, "workers": sim.workers_at(0).slice(0, 12), "trees": [] as Array[Vector2i]}) == "":
+				break
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	Fire.start_raid(sim, [sim.buildings.back().id])
+	_main.set_speed(1)
+	await _frames(3)
+	check(_main._hud.fire.visible, "the player is asked")
+	check_eq(_main._fire_seen, sim.fire["began"], "and only once")
+	_main.queue_free()
+	await _frames(2)
+
+
 ## Everything that can be said has words for it.
 func test_there_are_words_for_it() -> void:
 	var sim := await _open()
@@ -172,6 +294,7 @@ func test_there_are_words_for_it() -> void:
 				var result := {
 					"kind": WarState.Notice.RESULT, "fight": kind, "order": order, "size": 20, "down": lost * 2, "dead": ["A Man", "Another"].slice(0, lost),
 					"hurt": lost, "barrels": lost, "trampled": lost * 20, "paid": 10 if order == Battle.Order.PAY else 0, "guns": lost,
+					"lit": lost / 2, "forced": lost / 3, "by_water": lost > 0, "barred": lost == 0, "over": lost, "back": lost > 0,
 					"broke": lost > 0, "refused": lost > 0, "target": 0, "day": 0,
 				}
 				var said := WarWords.notice(sim, result)
@@ -194,8 +317,8 @@ func test_drill_and_marching() -> void:
 	_main.toggle_explore()
 	await _frames(2)
 	var cards := _main._hud.explore.war
-	check(not cards._marching.is_visible_in_tree(), "nobody marches without a guard")
-	var house := _guard(sim)
+	check(not cards._marching.is_visible_in_tree(), "nobody marches without a bulwark")
+	_guard(sim, 4)
 	await _frames(2)
 	check(cards._marching.is_visible_in_tree(), "now they can")
 	check(not cards._peace.is_visible_in_tree(), "there is nothing to make peace about")
@@ -211,18 +334,15 @@ func test_drill_and_marching() -> void:
 	var party := Exploring.party_to(sim, Expedition.Goal.TOWN)
 	check(party != null and party.aim == Expedition.Aim.DEMAND, "they set out")
 	_main._close_windows()
-	_main.open_building(sim.buildings[0].id)
+	_main.toggle_desk()
 	await _frames(2)
-	var drill := _main._hud.window.drill
-	check(not drill.is_visible_in_tree(), "nobody drills at the landing place")
-	_main.open_building(house.id)
-	await _frames(2)
-	check(drill.is_visible_in_tree(), "the switch for drilling")
-	await _click(drill.get_global_rect().get_center())
+	var desk := _main._hud.desk
+	check(not desk.switches["drill"].disabled, "the switch for drilling")
+	desk.switches["drill"].button_pressed = true
 	check(sim.war.drills, "it is kept")
-	await _click(drill.get_global_rect().get_center())
+	await _frames(2)
+	desk.switches["drill"].button_pressed = false
 	check(not sim.war.drills, "and can be stopped")
-	check(_labels().contains("Matchlocks"), "the guardhouse says what arms there are")
 	_main.queue_free()
 	await _frames(2)
 
@@ -230,7 +350,7 @@ func test_drill_and_marching() -> void:
 ## Whoever is sent to seize corn has their order already, so nobody is asked, but it is shown.
 func test_a_fight_in_their_town() -> void:
 	var sim := await _open()
-	_guard(sim)
+	_guard(sim, 4)
 	check_eq(sim.apply_command({"type": "march", "aim": Expedition.Aim.SEIZE, "count": 18}), "", "they set out")
 	for i in 30 * B.TICKS_PER_DAY:
 		sim.tick()
@@ -335,3 +455,10 @@ func _button(text: String) -> Vector2:
 			return button.get_global_rect().get_center()
 	check(false, "no button says '%s'" % text)
 	return Vector2.ZERO
+
+
+func _key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	root.push_input(event, true)

@@ -8,7 +8,10 @@ enum Kind { ATTACK, STORES, FIELDS, SNIPE, TOWN }
 ## among the houses if there is none, MEET to go out to them, and PAY to buy them off. At their
 ## town it is STORM or LEAVE.
 enum Order { WAITING, SHUT, MEET, PAY, STORM, LEAVE }
-enum Does { COMES, SHOOTS, LOOTS, FLEES, DOWN, GONE, CLIMBS }
+enum Does { COMES, SHOOTS, LOOTS, FLEES, DOWN, GONE, CLIMBS, TORCHES }
+## How they mean to get at the people behind a wall: round the end of it or in where there is none, over it, through a
+## gate that they force, over it under fire, as there are so many of them, or not at all.
+enum Way { ROUND, CLIMB, FORCE, RUSH, NONE }
 enum Weapon { NONE, MUSKET, HALBERD }
 enum Shot { ARROW, MUSKET, CANNON, BLOW }
 
@@ -30,6 +33,7 @@ class Foe:
 	var over := NOWHERE  ## The post of a wall that he means to get over, and where to: see Forts.Yard.posts.
 	var onto := NOWHERE
 	var is_dead := false
+	var is_in := false  ## He has got over a wall, or through a gate.
 
 
 ## One of ours. Where they are is in their Settler.
@@ -43,6 +47,7 @@ class Man:
 	var is_hurt := false
 	var is_out := false  ## Shut out, when the gates closed.
 	var fired := -1000  ## The tick of it.
+	var bulwark := NOWHERE  ## The cell of the one he keeps to.
 
 
 var kind := Kind.ATTACK
@@ -56,6 +61,15 @@ var shut_by := 0  ## When the gates are shut, whoever is still outside.
 var yard := 0  ## The one that is being held, or 0. See forts.gd.
 var gates_shut := false
 var shut: Array[Vector2i] = []  ## Which gates.
+var way := Way.ROUND
+var into := NOWHERE  ## The part of a wall they go for,
+var into_out := NOWHERE  ## with where they stand before it,
+var into_in := NOWHERE  ## and where they come down.
+var by_water := false  ## They came in canoes, as a wall kept them from coming any other way.
+var burns := 0  ## How many more buildings they mean to set alight.
+var torch := 0  ## The one that some of them are making for, or 0.
+var lit: Array[int] = []  ## Those that are burning.
+var broke_in := 0  ## Gates they have forced.
 var got_over := 0  ## How many times one of them has got over a wall.
 var fell_back := false  ## To a yard farther in.
 var is_over := false  ## Whether they have broken, or had enough.
@@ -103,12 +117,13 @@ func to_dict() -> Dictionary:
 		"target": target, "gates_shut": gates_shut, "is_over": is_over, "men_broke": men_broke, "guns": guns, "down": down,
 		"foe_dead": foe_dead, "dead": dead.duplicate(), "hurt": hurt, "barrels": barrels, "trampled": trampled, "paid": paid,
 		"was_refused": was_refused, "shut_by": shut_by, "yard": yard, "shut": _pairs(shut), "got_over": got_over, "fell_back": fell_back,
+		"way": way, "ways": _pairs([into, into_out, into_in]), "by_water": by_water, "burns": burns, "broke_in": broke_in, "torch": torch, "lit": lit.duplicate(),
 		"foes": foes.map(func(each: Foe) -> Array: return [
 			each.id, each.pos.x, each.pos.y, _pairs(each.path), each.does, each.at, each.load, each.shots, each.barrels, each.carries, int(each.is_dead),
-			each.over.x, each.over.y, each.onto.x, each.onto.y,
+			each.over.x, each.over.y, each.onto.x, each.onto.y, int(each.is_in),
 		]),
 		"men": men.map(func(each: Man) -> Array: return [
-			each.id, _pairs(each.path), each.weapon, each.load, each.post.x, each.post.y, each.at, int(each.is_hurt), int(each.is_out), each.fired,
+			each.id, _pairs(each.path), each.weapon, each.load, each.post.x, each.post.y, each.at, int(each.is_hurt), int(each.is_out), each.fired, each.bulwark.x, each.bulwark.y,
 		]),
 	}
 
@@ -116,13 +131,20 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	kind = int(data["kind"]) as Kind
 	order = int(data["order"]) as Order
-	for key: String in ["tick", "size", "target", "guns", "down", "foe_dead", "hurt", "barrels", "trampled", "paid", "shut_by", "yard", "got_over"]:
+	for key: String in ["tick", "size", "target", "guns", "down", "foe_dead", "hurt", "barrels", "trampled", "paid", "shut_by", "yard", "got_over", "way", "burns", "torch", "broke_in"]:
 		set(key, int(data[key]))
-	for key: String in ["gates_shut", "is_over", "men_broke", "was_refused", "fell_back"]:
+	for key: String in ["gates_shut", "is_over", "men_broke", "was_refused", "fell_back", "by_water"]:
 		set(key, data[key])
 	place = Vector2i(int(data["place"][0]), int(data["place"][1]))
 	from = Vector2i(int(data["from"][0]), int(data["from"][1]))
 	shut = _cells(data["shut"])
+	var ways := _cells(data["ways"])
+	into = ways[0]
+	into_out = ways[1]
+	into_in = ways[2]
+	lit.clear()
+	for id in data["lit"]:
+		lit.append(int(id))
 	dead.assign(data["dead"])
 	foes.clear()
 	for entry: Array in data["foes"]:
@@ -139,6 +161,7 @@ func from_dict(data: Dictionary) -> void:
 		foe.is_dead = int(entry[10]) == 1
 		foe.over = Vector2i(int(entry[11]), int(entry[12]))
 		foe.onto = Vector2i(int(entry[13]), int(entry[14]))
+		foe.is_in = int(entry[15]) == 1
 		foes.append(foe)
 	men.clear()
 	for entry: Array in data["men"]:
@@ -152,6 +175,7 @@ func from_dict(data: Dictionary) -> void:
 		each.is_hurt = int(entry[7]) == 1
 		each.is_out = int(entry[8]) == 1
 		each.fired = int(entry[9])
+		each.bulwark = Vector2i(int(entry[10]), int(entry[11]))
 		men.append(each)
 
 

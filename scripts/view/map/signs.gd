@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -47,6 +47,10 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _spoiled()
 			Kind.GRAVES_FULL:
 				_made[kind] = _graves_full()
+			Kind.PROTECTED:
+				_made[kind] = _protected()
+			Kind.UNPROTECTED:
+				_made[kind] = _unprotected()
 			Kind.PARTY:
 				_made[kind] = _banner()
 	return _made[kind]
@@ -144,6 +148,32 @@ static func _graves_full() -> Dictionary:
 	pen.line(Vector2(5.0, -7.4), Vector2(5.0, 0.4), 1.6, ink)
 	pen.line(Vector2(3.0, -7.4), Vector2(7.0, -7.4), 1.6, ink)
 	pen.poly([Vector2(2.4, 0.0), Vector2(7.6, 0.0), Vector2(7.0, 3.6), Vector2(5.0, 5.4), Vector2(3.0, 3.6)], ink)
+	return pen.finish()
+
+
+## Hangs over a stretch of palisade that men at a bulwark would keep anyone from climbing: a shield.
+static func _protected() -> Dictionary:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.13, 0.30, 0.12))
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
+	var green := Color(0.24, 0.47, 0.19)
+	pen.poly([Vector2(-6.4, -7), Vector2(6.4, -7), Vector2(6.4, 0.6), Vector2(4.4, 4.8), Vector2(0, 8.4), Vector2(-4.4, 4.8), Vector2(-6.4, 0.6)], green)
+	pen.line(Vector2(-3.2, -0.4), Vector2(-0.6, 2.6), 2.0, Color(0.95, 0.88, 0.71))
+	pen.line(Vector2(-0.6, 2.6), Vector2(3.8, -3.6), 2.0, Color(0.95, 0.88, 0.71))
+	return pen.finish()
+
+
+## Hangs over one that anyone could climb: a man going up the logs.
+static func _unprotected() -> Dictionary:
+	var pen := _warning()
+	var ink := Color(0.62, 0.15, 0.10)
+	for x: float in [-6.4, -3.2, 0.0]:
+		pen.poly([Vector2(x - 1.4, 8), Vector2(x - 1.4, -3), Vector2(x, -5.4), Vector2(x + 1.4, -3), Vector2(x + 1.4, 8)], WOOD_DARK)
+	pen.ellipse(Vector2(4.6, -5.4), Vector2(2.1, 2.1), ink)
+	pen.line(Vector2(4.6, -2.8), Vector2(4.8, 2.2), 3.0, ink)
+	pen.line(Vector2(4.4, -2.0), Vector2(0.6, -5.2), 1.7, ink)
+	pen.line(Vector2(4.8, 2.0), Vector2(1.6, 3.8), 1.8, ink)
+	pen.line(Vector2(4.8, 2.0), Vector2(5.4, 6.6), 1.8, ink)
 	return pen.finish()
 
 

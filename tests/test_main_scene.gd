@@ -297,7 +297,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 ## What the Build window doesn't show at the landing.
 const LATER: Array[String] = [
 	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.COOPERAGE,
-	Defs.DIGGINGS, Defs.PALISADE, Defs.GATE, Defs.GUARDHOUSE, Defs.GUARD_POST,
+	Defs.DIGGINGS, Defs.PALISADE,
 ]
 
 

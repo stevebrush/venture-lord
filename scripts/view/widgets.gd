@@ -18,6 +18,7 @@ const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -137,6 +138,16 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if sim.workers_at(site.id).is_empty():
 			return "needs people to clear it" if is_full or site.work == 0 else "needs people to take it down"
 		return "carrying out what is inside" if is_full else ("being taken down" if site.work > 0 else "carrying off the lumber")
+	if site.kind == Defs.PALISADE:
+		if site.done:
+			return ""
+		if site.paused:
+			return "work has stopped"
+		if sim.workers_at(site.id).is_empty():
+			return "needs people"
+		if Palisade.lacks_lumber(sim, site):
+			return "waiting for more lumber"
+		return "taking down what has to go" if not site.falling.is_empty() else "building"
 	if Woodcutting.needs_trees(sim, site):
 		return "needs trees to cut"
 	if site.done and site.spent:
@@ -193,7 +204,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.PATROL:
 		return "guarding the stores"
 	if site.job() == Defs.Job.GUARD:
-		return "keeping watch"
+		return "keeping watch over the wall"
 	if site.job() == Defs.Job.SMOKE:
 		if Smoking.lacks_wood(sim, site):
 			return _no_firewood(sim)
@@ -304,10 +315,8 @@ const PURPOSES := {
 	Defs.DIGGINGS: "Pits where the refiners think there is gold.",
 	Defs.SMOKEHOUSE: "Smokes fish and venison, so that they keep.",
 	Defs.GRAVEYARD: "Its crew bring in the dead, and bury them.",
-	Defs.PALISADE: "A wall of logs, as long as you like. Walls join up with each other and with water. It keeps out only as much as you have people to watch.",
-	Defs.GATE: "A way through a palisade. It shuts when the alarm sounds.",
-	Defs.GUARD_POST: "Two men on watch, with matchlocks by them. It lets a place far from the camp defend itself.",
-	Defs.GUARDHOUSE: "Men who keep watch and learn to fight. They see trouble sooner.",
+	Defs.PALISADE: "A wall of logs, as long as you like. Men with matchlocks at its bulwarks keep anyone from climbing it.",
+	Defs.BULWARK: "Men with matchlocks, who shoot at anyone near the wall.",
 }
 
 

@@ -45,12 +45,22 @@ var boarded := false  ## They have been, and it burns less. See clapboard.gd.
 var is_cold := false  ## A home that had no wood to burn today.
 var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
 
-## Only for a palisade: the corners it was drawn through, its gates and posts, and what so long
-## a one costs. See palisade.gd.
+## Only for a palisade: the corners it is drawn through, and which cells are to be gates, bulwarks and
+## posts. `up` is what there is of it so far, by cell: see Palisade.Up. The rest is worked out from
+## those: what has to come down, what is still to go up, in order, and what that costs.
 var corners: Array[Vector2i] = []
 var gates: Array[Vector2i] = []
+var bulwarks: Array[Vector2i] = []
 var posts: Array[Vector2i] = []
+var up: Dictionary[Vector2i, Array] = {}
+var halves := 0  ## Half loads of lumber left over, as a post only takes one.
+var paused := false  ## The player wants the lumber for something else.
+var falling: Array[Vector2i] = []
+var rising: Array[Vector2i] = []
 var own := {}
+var edits := 0  ## The id of the wall that this one, which is only planned, would change.
+
+var manned := 0  ## How many the player sent to a bulwark. Fewer than that, and some have been lost.
 
 
 func def() -> Dictionary:
@@ -236,6 +246,8 @@ func timber_missing() -> int:
 ## How far the timber delivered so far lets the work go. Each load allows its
 ## share, so building can start with the first one.
 func work_allowed() -> int:
+	if kind == Defs.PALISADE:  # It goes by the cell.
+		return int(def()["work"])
 	if timber_missing() <= 0:
 		return int(def()["work"])
 	return int(def()["work"]) * delivered / int(def()["timber"])
@@ -243,6 +255,8 @@ func work_allowed() -> int:
 
 ## Loads on the site that haven't been built into it yet.
 func timber_unused() -> int:
+	if kind == Defs.PALISADE:
+		return delivered
 	var used := ceili(float(work) * int(def()["timber"]) / maxi(1, int(def()["work"])))
 	return 0 if done or dismantling else delivered - used
 
@@ -250,6 +264,8 @@ func timber_unused() -> int:
 func progress() -> float:
 	if done:
 		return 1.0
+	if kind == Defs.PALISADE and not dismantling:
+		return preload("res://scripts/sim/palisade.gd").progress(self)
 	return float(work) / float(maxi(1, int(def()["work"])))
 
 
@@ -297,10 +313,15 @@ func to_dict() -> Dictionary:
 		"graves": graves,
 		"spent": spent,
 		"crop": crop.to_dict(),
+		"manned": manned,
 	}
 	if not corners.is_empty():
-		for key: String in ["corners", "gates", "posts"]:
+		for key: String in ["corners", "gates", "bulwarks", "posts"]:
 			data[key] = get(key).map(func(each: Vector2i) -> Array: return [each.x, each.y])
+		data["up"] = up.keys().map(func(each: Vector2i) -> Array: return [each.x, each.y] + up[each])
+		data["halves"] = halves
+		data["paused"] = paused
+		data["whole"] = own["work"]
 	return data
 
 
@@ -344,8 +365,18 @@ func from_dict(data: Dictionary) -> void:
 	stock.clear()
 	for entry: Array in data["stock"]:
 		stock[int(entry[0])] = int(entry[1])
+	manned = int(data["manned"])
 	if data.has("corners"):
-		for key: String in ["corners", "gates", "posts"]:
+		for key: String in ["corners", "gates", "bulwarks", "posts"]:
 			for each: Array in data[key]:
 				get(key).append(Vector2i(int(each[0]), int(each[1])))
+		for each: Array in data["up"]:
+			var what: Array[int] = []
+			for number in each.slice(2):
+				what.append(int(number))
+			up[Vector2i(int(each[0]), int(each[1]))] = what
+		halves = int(data["halves"])
+		paused = data["paused"]
 		preload("res://scripts/sim/palisade.gd").measure(self)
+		if dismantling:
+			own["work"] = maxi(work, int(data["whole"]))

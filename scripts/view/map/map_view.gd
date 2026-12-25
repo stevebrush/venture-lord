@@ -47,6 +47,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const YardsView := preload("res://scripts/view/map/yards_view.gd")
 
 const PULSE := 1.6  ## Seconds for a planned building to fade and come back.
+const WALL_SIGN := 2.1  ## How high over the ground those hang.
 const PLAN_TINT := Color(0.62, 0.78, 0.45, 0.70)
 const POOR_PLAN_TINT := Color(0.88, 0.72, 0.32, 0.70)
 const PERSON_REACH := 0.35  ## How close to someone the mouse has to be, in cells.
@@ -82,6 +83,7 @@ var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
 var show_earth := false  ## The same of dark earth, for placing a field, and
 var show_springs := false  ## of green hollows, for placing a well.
+var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.sides().
 var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
 var show_grid := false
@@ -159,7 +161,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		for building in sim.buildings:
 			for cell in WorldMap.cells_in(building.rect()):
 				_built_on[cell] = true
-			for cell in building.posts + building.gates:
+			for cell: Vector2i in building.posts + building.gates + building.bulwarks + building.up.keys():
 				_built_on[cell] = true
 		forest.refresh(_built_on)
 		_mark_trees(sim, camp_id, is_choosing)
@@ -279,6 +281,25 @@ func building_at(sim: Colony, screen: Vector2) -> Building:
 	return sim.building_at(cell_at(screen))
 
 
+## The ground that someone may mean by pointing here if they see a palisade there, which stands up
+## from it: what they point at, and then what is nearer to them.
+func cells_at(screen: Vector2) -> Array[Vector2i]:
+	var ground: Variant = land.under(eye.project_ray_origin(screen), eye.project_ray_normal(screen))
+	var found: Array[Vector2i] = []
+	if ground == null:
+		return found
+	for i in PalisadeView.STEPS_NEARER + 1:
+		var cell := Vector2i((Vector2(ground.x, ground.z) + eye.toward() * i * 0.5).round())
+		if not found.has(cell):
+			found.append(cell)
+	return found
+
+
+## How many cells there are to so many points on the screen.
+func cells_in_points(points: float) -> float:
+	return points * eye.size / get_viewport().get_visible_rect().size.y
+
+
 ## A ring round a building, as far as it reaches. Thicker from further off.
 func show_reach(middle: Vector2, radius: float) -> void:
 	reach.show_ring(middle, radius, maxf(ReachView.WIDE, eye.size * LINE * 1.5))
@@ -366,6 +387,10 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 	for spot in sim.map.springs:
 		if sim.map.told.has(spot) or (show_springs and sim.map.is_explored(spot)):
 			signs.hang("spring %d %d" % [spot.x, spot.y], Signs.Kind.SPRING, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
+	for i in wall_sides.size():
+		var kind := Signs.Kind.PROTECTED if wall_sides[i]["bare"] == 0 else Signs.Kind.UNPROTECTED
+		var over: Vector3 = land.place(wall_sides[i]["middle"]) + Vector3.UP * WALL_SIGN
+		signs.hang("wall%d %d" % [wall_sides[i]["bare"], i], kind, eye, over)
 	for id in guarded:
 		var store := sim.building_by_id(id)
 		if store != null:

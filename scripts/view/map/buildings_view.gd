@@ -66,7 +66,7 @@ func setup(land: LandView, models: BuildingModels, noise: Texture2D) -> void:
 func show_state(sim: Colony) -> void:
 	var there: Dictionary[int, bool] = {}
 	for building in sim.buildings:
-		if building.kind in [Defs.PALISADE, Defs.GATE]:  # See palisade_view.gd.
+		if building.kind in [Defs.PALISADE, Defs.BULWARK]:  # See palisade_view.gd.
 			continue
 		there[building.id] = true
 		if not drawn.has(building.id):
