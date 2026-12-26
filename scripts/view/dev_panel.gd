@@ -171,7 +171,7 @@ func _add_survival(sim: Colony) -> void:
 
 
 func _add_term() -> void:
-	_add_event(_row("1 May 1610"), "The term ends", {"type": "dev_term"}, "London judges the governor", func(sim: Colony) -> bool:
+	_add_event(_row("14 May 1610"), "The term ends", {"type": "dev_term"}, "London judges the governor", func(sim: Colony) -> bool:
 		return sim.ending == Standing.Ending.PLAYING
 	)
 
@@ -188,7 +188,7 @@ static func _can_burn(sim: Colony) -> bool:
 	return not Fire.is_burning(sim) and sim.buildings.any(Fire.can_burn)
 
 
-## Which year of the governor's term a date is in, from 0. They begin on 1 May.
+## Which year of the governor's term a date is in, from 0. They begin on 14 May.
 static func _year_of(when: Dictionary) -> int:
 	return int(when["year"]) - B.START_YEAR - int(int(when["month"]) < B.START_MONTH)
 

@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## The Paspahegh lived on the James River, and the English built Jamestown on their land.
 ## "history" is what became of them, for the player to read.
-## Wowinchopunck was their weroance, or leader, in 1607, and Ocanindge the orator who
+## Wowinchopunck was their weroance, or leader, in 1607, and Okaning the orator who
 ## spoke for him in 1609.
 ##
 ## The Chickahominy lived along the river of that name. They had elders and no weroance, were
@@ -32,8 +32,8 @@ const PEOPLES := {
 	"great_meadow": {"name": "Great Meadow people", "leader": "Their leader", "speaker": "Their speaker"},
 	"cedar_point": {"name": "Cedar Point people", "leader": "Their leader", "speaker": "Their speaker"},
 	PASPAHEGH: {
-		"name": "Paspahegh", "leader": "Wowinchopunck", "speaker": "Ocanindge",
-		"history": "The Paspahegh were a real people, and the English built Jamestown on their land in 1607. In August 1610 English soldiers attacked their town and burned it, and killed Wowinchopunck's wife and children, whom they had taken prisoner. He was killed fighting them the next winter, and those who were left went away.",
+		"name": "Paspahegh", "leader": "Wowinchopunck", "speaker": "Okaning",
+		"history": "The Paspahegh were a real people, and the English built Jamestown on their land in 1607. In August 1610 English soldiers attacked their town and burned it, and killed Wowinchopunck's wife and children, whom they had taken prisoner. The next winter he was run through with a sword near the fort, and is thought to have died. His people killed some 20 of the English guard in return. Then those who were left went away.",
 	},
 	CHICKAHOMINY: {
 		"name": "Chickahominy", "leader": "The elders", "led_by": "Eight elders, and no weroance", "home": "Up the river that has their name",

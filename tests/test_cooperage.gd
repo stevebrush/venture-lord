@@ -74,7 +74,7 @@ func test_cooper_leaves_wood_for_the_fires() -> void:
 	var house := _coopers(sim)
 	_after_a_ship(sim)
 	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 30})
-	sim.tick_count = 200 * B.TICKS_PER_DAY  # December.
+	sim.tick_count = 187 * B.TICKS_PER_DAY  # December.
 	for i in 3:
 		var home := _place(sim, sim.map.landing + sim.map.inland() * 10 + sim.map.leftward() * (i * 6 - 6), Defs.BUNKHOUSE)
 		sim.apply_command({"type": "dev_finish", "id": home.id})

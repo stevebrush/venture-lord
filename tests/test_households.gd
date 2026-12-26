@@ -299,7 +299,7 @@ func test_households_need_water() -> void:
 	Housing.house_people(sim)
 	house.add(B.Good.CORN, B.LOFT)
 	sim.buildings[0].add(B.Good.FOOD, 900)
-	sim.tick_count = 75 * B.TICKS_PER_DAY  # July, when the shore is at its worst.
+	sim.tick_count = 62 * B.TICKS_PER_DAY  # July, when the shore is at its worst.
 	var source := Water.drunk_at(sim, house)
 	check(source["well"] == null and source["water"] == B.Water.UNBEARABLE, "they don't drink from the shore: %s" % source)
 	check(Water.is_foul_at(sim, house), "no sign over it")

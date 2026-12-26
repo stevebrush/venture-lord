@@ -276,6 +276,8 @@ func test_water_verdicts() -> void:
 	var sim: Colony = made[0]
 	var fire: Building = made[1]
 	var house: Building = made[2]
+	while sim.settlers.size() > 90:  # Or twelve couldn't carry enough for them all.
+		sim.settlers.pop_back()
 	sim.apply_command({"type": "dev_needs", "on": true})
 	check_eq(_staff(sim, fire, 3), "", "sending cooks")
 	var why := func() -> Array: return Effectiveness.of(sim, house)["reasons"].map(func(each: Dictionary) -> int: return each["why"])

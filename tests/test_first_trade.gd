@@ -13,7 +13,7 @@ const Place := preload("res://scripts/sim/place.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 
 const TOWN := Expedition.Goal.TOWN
-const AUTUMN := 150  ## 28 September.
+const AUTUMN := 137  ## 28 September.
 
 
 func _jamestown(seed_value := 1) -> Colony:
@@ -154,7 +154,7 @@ func test_an_adviser_says_when_to_go() -> void:
 	sim.copper = 0
 	check(not says.call(sim), "said with no copper")
 	sim.copper = 40
-	sim.tick_count = 60 * B.TICKS_PER_DAY
+	sim.tick_count = 47 * B.TICKS_PER_DAY
 	check(not says.call(sim), "said in June")
 	sim.tick_count = AUTUMN * B.TICKS_PER_DAY
 	sim.apply_command({"type": "explore", "goal": TOWN})

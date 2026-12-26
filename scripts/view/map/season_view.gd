@@ -11,7 +11,7 @@ const Winter := preload("res://scripts/sim/winter.gd")
 
 ## How the land looks on some days of the year, given as (month, day), and in between it is
 ## in between: how far the leaves have turned, how many have fallen, how faded the grass is
-## and how fresh everything green is. The game opens on 1 May.
+## and how fresh everything green is. The game opens on 14 May.
 const YEAR := [
 	[Vector2i(1, 1), 1.0, 1.0, 1.0, 0.0],
 	[Vector2i(2, 20), 1.0, 1.0, 0.95, 0.0],

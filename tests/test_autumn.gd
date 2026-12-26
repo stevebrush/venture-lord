@@ -9,7 +9,7 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
-const SEPTEMBER := 125  ## The 3rd.
+const SEPTEMBER := 112  ## The 3rd.
 
 
 func _runs(method_name: String) -> bool:
@@ -81,7 +81,7 @@ func test_autumn_who_is_accused() -> void:
 		PrivateStore.new_day(sim)
 		check_eq(PrivateStore.is_asked(sim), each[2], "whether they ask, with %d dead and spirits at %d" % [each[0], each[1]])
 	var summer := _in_september(B.STORE_DEATHS, 20)
-	summer.tick_count = 90 * B.TICKS_PER_DAY
+	summer.tick_count = 77 * B.TICKS_PER_DAY
 	PrivateStore.new_day(summer)
 	check(not PrivateStore.is_asked(summer), "they ask in July")
 	var survival := _colony()

@@ -22,7 +22,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 
-const OCTOBER := 520  ## 2 October 1608.
+const OCTOBER := 507  ## 2 October 1608.
 
 
 func _jamestown() -> Colony:
@@ -145,7 +145,7 @@ func test_sailors_ship_lies_long_unless_sent_home() -> void:
 	check(not sim.ship.was_hurried, "London holds it against the governor twice")
 	# Left alone, she goes on her day.
 	var other := _with_ship(2, OCTOBER)
-	_skip_to(other, 579)
+	_skip_to(other, 566)
 	other.ship.ticks_left = 1
 	_run(other, 2)
 	check(other.ship.at != Ship.At.HERE, "she stays past her day")
@@ -164,13 +164,13 @@ func test_newcomers_first_summer() -> void:
 	check_eq([founder.came, newcomer.came], [0, 250], "days they landed")
 	check_eq(Health.count_new(sim), Voyages.JAMESTOWN[0]["people"], "new people")
 	check(not Health.is_first_summer(sim, newcomer), "it is summer in January")
-	_skip_to(sim, 420)  # June.
+	_skip_to(sim, 407)  # June.
 	check(Health.is_first_summer(sim, newcomer), "it is nobody's first summer")
 	check(not Health.is_first_summer(sim, founder), "it is the first men's first summer")
 	check(Warnings.is_so(sim, Warnings.Kind.NEWCOMERS), "nobody speaks of it")
-	_skip_to(sim, 519)  # 1 October.
+	_skip_to(sim, 506)  # 1 October.
 	check_eq(Health.count_new(sim), 0, "new people after the summer")
-	_skip_to(sim, 800)
+	_skip_to(sim, 787)
 	check(not Health.is_first_summer(sim, newcomer), "a second summer is as bad as the first")
 
 
@@ -179,7 +179,7 @@ func test_newcomers_sicken_more() -> void:
 	var fell := {}
 	for came: int in [0, 250]:
 		var sim := _jamestown()
-		_skip_to(sim, 440)
+		_skip_to(sim, 427)
 		sim.needs_off = false
 		fell[came] = 0
 		for round in 60:

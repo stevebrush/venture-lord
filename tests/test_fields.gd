@@ -42,10 +42,10 @@ func _last_day() -> int:
 
 
 func test_field_dates() -> void:
-	check_eq(Calendar.days_until(0, Vector2i(6, 15)), 45, "from 1 May to 15 June")
-	check_eq(Calendar.days_until(0, Vector2i(5, 1)), 0, "from 1 May to 1 May")
-	check_eq(Calendar.days_until(1, Vector2i(5, 1)), 365, "from 2 May to 1 May, over a leap day")
-	check_eq(Calendar.days_until(0, Vector2i(4, 1)), 336, "from 1 May to 1 April")
+	check_eq(Calendar.days_until(0, Vector2i(6, 15)), 32, "from 14 May to 15 June")
+	check_eq(Calendar.days_until(0, Vector2i(5, 14)), 0, "from 14 May to 14 May")
+	check_eq(Calendar.days_until(1, Vector2i(5, 14)), 365, "from 15 May to 14 May, over a leap day")
+	check_eq(Calendar.days_until(0, Vector2i(4, 1)), 323, "from 14 May to 1 April")
 	for day in range(0, 800, 7):
 		var left := Calendar.days_until(day, B.PLANT_FROM)
 		check(Calendar.is_on(day + left, B.PLANT_FROM), "%d days after %s" % [left, Calendar.text(day)])

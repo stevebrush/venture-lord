@@ -59,13 +59,13 @@ func test_jamestown_the_river() -> void:
 
 func test_jamestown_the_river_is_told_of() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 122)
+	_skip_to(sim, 109)
 	check(not _told(sim, "river_fresh"), "told too soon")
 	_run(sim, 2)
 	check(_told(sim, "river_fresh"), "nobody says that the river is fresh")
 	check(Widgets.water_here(sim, sim.map.landing).contains("sweet"), "what the ground says of it")
 	var elsewhere := _colony()
-	_skip_to(elsewhere, 122)
+	_skip_to(elsewhere, 109)
 	_run(elsewhere, 2)
 	check(not _told(elsewhere, "river_fresh"), "told of a shore that isn't fresh")
 
@@ -164,9 +164,9 @@ func test_jamestown_sailors_spoil_the_price() -> void:
 	_run(sim, 5)
 	check_eq(near.copper_worth, 100, "while the ship that brought them is here")
 	var before := near.copper_price(0)
-	_skip_to(sim, 200)
+	_skip_to(sim, 187)
 	check(Advice.for_colony(sim).any(func(each: Array) -> bool: return String(each[1]).contains("on the sly")), "nobody warns of it")
-	_skip_to(sim, 240)
+	_skip_to(sim, 227)
 	near.copper_had = 0
 	sim.ship.at = sim.ship.At.SEA
 	sim.apply_command({"type": "dev_ship"})

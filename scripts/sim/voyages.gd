@@ -2,7 +2,7 @@ extends RefCounted
 ## The ships that really came to Jamestown: when, and with what. Survival has ships about
 ## every four months instead, with cargoes from Balance.CARGO.
 ##
-## The first supply was two good ships with "neare a hundred men", John Smith wrote. Newport
+## The first supply was two ships with about 120 people. How they were split isn't known. Newport
 ## got in on 2 January 1608, and the Phoenix, driven off to the West Indies, on 20 April. The
 ## second supply came that autumn with about seventy more, "without victualls". The third came
 ## in August 1609, scattered by a hurricane, with hundreds of people and little for them to eat.
@@ -18,25 +18,25 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 ## no letter and no orders. "hogs": sows, to breed or to eat.
 const JAMESTOWN: Array[Dictionary] = [
 	{  # Newport, from 20 December 1607 to 31 January. He sailed on 10 April.
-		"from": 233, "until": 275, "hold": 40, "sails_by": 345,
-		"food": 300, "axes": 10, "hooks": 6, "muskets": 6, "copper": 40, "people": 60, "wives": 0,
+		"from": 220, "until": 262, "hold": 40, "sails_by": 332,
+		"food": 300, "axes": 10, "hooks": 6, "muskets": 6, "copper": 40, "people": 70, "wives": 0,
 	},
 	{  # The Phoenix, from 15 April 1608 to 10 May. She left England beside Newport, laden as he was,
 		# and knows no more than he did. She lay there until 2 June, and took home cedar.
-		"from": 350, "until": 375, "silent": true, "hogs": 3, "hold": B.CEDAR, "sails_by": 398,
-		"food": 200, "axes": 10, "hooks": 12, "muskets": 4, "copper": 40, "people": 40, "wives": 0,
+		"from": 337, "until": 362, "silent": true, "hogs": 3, "hold": B.CEDAR, "sails_by": 385,
+		"food": 200, "axes": 10, "hooks": 12, "muskets": 4, "copper": 40, "people": 50, "wives": 0,
 	},
 	{  # Newport again, from 15 September 1608 to 15 October. He lay there about two months, while his
 		# sailors traded.
-		"from": 503, "until": 533, "trades": true, "sails_by": 580,
+		"from": 490, "until": 520, "trades": true, "sails_by": 567,
 		"food": 120, "axes": 10, "hooks": 6, "muskets": 8, "copper": 60, "people": 70, "wives": 2,
 	},
 	{  # What the hurricane left of nine ships, in August 1609.
-		"from": 823, "until": 853,
+		"from": 810, "until": 840,
 		"food": 200, "axes": 20, "hooks": 12, "muskets": 20, "copper": 40, "people": 200, "wives": 30,
 	},
 	{  # Gates, from 15 May 1610 to 5 June. After the governor's term.
-		"from": 1110, "until": 1131,
+		"from": 1097, "until": 1118,
 		"food": 300, "axes": 20, "hooks": 12, "muskets": 12, "copper": 60, "people": 120, "wives": 20,
 	},
 ]

@@ -108,7 +108,7 @@ func test_river_water() -> void:
 		check_eq(Water.water_at(sim, source["cell"]), source["water"], "what they find there")
 	# But nobody walks for ever with a bucket, however bad the shore is.
 	var home := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.COOK_FIRE)
-	sim.tick_count = 75 * B.TICKS_PER_DAY
+	sim.tick_count = 62 * B.TICKS_PER_DAY
 	check_eq(Water.shore_water(sim), B.Water.UNBEARABLE, "the shore in July")
 	check(not Water.water_for(sim, home)["is_river"], "cooks walk %.0f tiles to the river" % Water.water_for(sim, home)["far"])
 	for day: int in [0, 75, 100, 180]:

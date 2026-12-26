@@ -144,7 +144,7 @@ func test_standing_the_term_ends() -> void:
 			sim.reputation = 100
 		var would_be := Standing.would_be(sim)
 		_run(sim, 1.1)
-		check_eq(Calendar.text(B.TERM_DAYS), "1 May 1610", "the day it ends")
+		check_eq(Calendar.text(B.TERM_DAYS), "14 May 1610", "the day it ends")
 		check(sim.evaluations.size() == 1 and sim.evaluations[0]["last"], "no last judgment")
 		check_eq(sim.reputation, would_be, "what they think in the end")
 		check_eq(sim.ending, Ending.PRAISED if would_be >= B.FAVORED_FROM else Ending.SERVED, "how it ended at %d" % would_be)

@@ -37,8 +37,8 @@ func test_worship_one_chaplain() -> void:
 	check_eq(sim.settlers.filter(func(each: Settler) -> bool: return each.skill == B.Skill.CHAPLAIN).size(), 1, "chaplains")
 	for skill: B.Skill in B.START_SKILLS:
 		check_eq(sim.settlers.filter(func(each: Settler) -> bool: return each.skill == skill).size(), B.START_SKILLS[skill], "how many of skill %d" % skill)
-	check_eq(Calendar.weekday(0), 5, "1 May 1607 was a Friday")
-	check_eq(Calendar.weekday(2), Calendar.SUNDAY, "and 3 May a Sunday")
+	check_eq(Calendar.weekday(0), 4, "14 May 1607 was a Thursday")
+	check_eq(Calendar.weekday(3), Calendar.SUNDAY, "and 17 May a Sunday")
 
 
 func test_worship_the_chapel_eases_grief() -> void:

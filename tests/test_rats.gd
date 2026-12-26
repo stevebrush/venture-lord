@@ -126,7 +126,7 @@ func test_drought_at_jamestown() -> void:
 	var sim := Colony.new()
 	sim.setup(1, Place.jamestown())
 	check_eq(sim.weather.rainfall, 60, "rainfall in the scenario")
-	sim.tick_count = 60 * B.TICKS_PER_DAY
+	sim.tick_count = 47 * B.TICKS_PER_DAY
 	sim.weather.from_dict(JSON.parse_string(JSON.stringify(sim.weather.to_dict())))
 	check_eq(sim.weather.rainfall, 60, "rainfall in a saved game")
 	check(Advice._is_drought(sim), "nobody speaks of the drought in July")

@@ -157,7 +157,7 @@ func test_survival_is_not_limited() -> void:
 	check_eq(Tools.total(sim, B.Good.HOOKS), B.START_HOOKS, "fish hooks")
 	check_eq(Tools.total(sim, B.Good.MUSKET), B.START_MUSKETS, "muskets")
 	check(Trading.sells_seed(sim), "nobody sells seed corn")
-	_skip_to(sim, 145)
+	_skip_to(sim, 132)
 	check(not Warnings.is_so(sim, Warnings.Kind.FISH_LEAVE), "the warning about the fish")
 
 
@@ -171,7 +171,7 @@ func test_few_tools() -> void:
 
 func test_the_river_with_no_well() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 60)
+	_skip_to(sim, 47)
 	Health.fall_sick(sim, sim.settlers[0], Settler.Cause.WATER)
 	for i in 8:
 		Warnings.new_day(sim)
@@ -193,7 +193,7 @@ func test_the_river_with_no_well() -> void:
 ## What only suggests a building is kept until it can be thought of.
 func test_nothing_is_suggested_too_soon() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 60)
+	_skip_to(sim, 47)
 	sim.catch_gone_bad = B.WARN_ROT
 	for i in 12:
 		Warnings.new_day(sim)
@@ -206,9 +206,9 @@ func test_nothing_is_suggested_too_soon() -> void:
 
 func test_hunters_before_the_fish_go() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 130)
+	_skip_to(sim, 117)
 	check(not Warnings.is_so(sim, Warnings.Kind.FISH_LEAVE), "too soon")
-	_skip_to(sim, 145)
+	_skip_to(sim, 132)
 	check(Warnings.is_so(sim, Warnings.Kind.FISH_LEAVE), "nothing in the last week of September")
 	for i in 12:
 		Warnings.new_day(sim)
@@ -223,11 +223,13 @@ func test_hunters_before_the_fish_go() -> void:
 func test_what_london_makes_of_the_first_summer() -> void:
 	var weights: Array[int] = []
 	for sim: Colony in [_jamestown(), _elsewhere()]:
+		sim.settlers.resize(100)
 		while sim.dead.size() < 60:
 			Health.die(sim, sim.settlers[0], "sickness")
 		weights.append(Standing._for_deaths(sim))
 	check_eq(weights, [-(60 - B.DEATHS_EXPECTED_AT_FIRST) / B.DEATHS_FOR_ONE, -(60 - B.DEATHS_EXPECTED) / B.DEATHS_FOR_ONE] as Array[int], "for sixty dead of a hundred")
 	var sim := _jamestown()
+	sim.settlers.resize(100)
 	Standing.judge(sim)
 	while sim.dead.size() < 60:
 		Health.die(sim, sim.settlers[0], "sickness")

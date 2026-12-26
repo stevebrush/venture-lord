@@ -64,7 +64,7 @@ A record of what was built, why, how it was measured and what playing it taught 
 6. **Reputation.**
    - *Judgment (done).* London's opinion of the governor runs from 0 to 100, and starts at 50. With each ship comes a letter that weighs what has happened since the last: orders carried out and not, deaths past the 8% that are expected of a new colony, food in store, the neighbors, the settlers' spirits and the corn brought in. Four tenths of what they thought before fades each time, so praise has to be earned again and old faults can be lived down.
    - *What it does (done).* Below 20 the governor is recalled, and the game is over, but never without a warning the time before. Below 35 the next ship brings less, and from 75 it brings more.
-   - *Three years (done, to be replaced by the end of an act: see GAME_PLAN.md).* On 1 May 1610 there is a last judgment. From 75 up it is a governor to remember, and otherwise a term served. The player can play on.
+   - *Three years (done, to be replaced by the end of an act: see GAME_PLAN.md).* On 14 May 1610 there is a last judgment. From 75 up it is a governor to remember, and otherwise a term served. The player can play on.
    - *At the desk (done).* A page shows what London thinks, and what it would weigh if it looked today.
    - *As measured* with `tools/balance.gd`: colonies that lived through all three years ended between 42 and 86, two of five praised. One that does nothing it is asked is recalled within five ships, even if nobody dies.
 7. **Order and discipline.** Thoughts that lead to theft and desertion (done), the watch house (done), the chapel (done), burial (done), and the rules at the desk (done). Refusing orders is only the refusing to work there was already.
@@ -447,11 +447,20 @@ In December 2026. In September spirits fell to between 20 and 35, and there was 
 
 - *Measured* on four games, each played to the end of August and then from the same day with each choice to 18 December. Spirits at the end of September: 69 if the store is shared, 56 if they look, 44 if it is kept. With the sail up as well, 71, and thieves took 5 barrels in all where they took 14, and 1 ran off where 4 did. Lives came out alike, 67 to 70 of 100 for every choice, which is within chance: these are choices about how the colony feels, and not about who lives. The tool's governor never got his watch house up, so that is not measured.
 
+### The landing on 14 May
+
+In December 2026 the game was moved from 1 May 1607, with 100 people, to the day they landed, with 104. Day 0 is 14 May everywhere, in Survival too, so every date is 13 days nearer.
+
+- *The great attack* comes on 28 May, in truth the 26th, so there are 14 days until it, and not 27. The choice between a palisade and everything else is sharper, but it is still there: in four games, a governor who began a wall of 28 cells the day the visit went wrong had it up in time, and lost 1 to 3 people, where one with no wall lost 15 to 17.
+- *Peace* comes about 26 June with no wall, in truth word of it came on the 25th, and sooner behind one. It went by the neighbors' usual visits before, and could be planned over by the first visitors getting home.
+- *As measured,* four games each to 6 January 1608, with everything of Year 1 in: 56 of 104 alive (56, 62, 48, 58) for a governor with a palisade, 8 water carriers and the sail church, and 29 (28, 33, 34, 22) for one with none of them. In truth 38 to 40 of 104 were alive. So good and bad play end 27 people apart, where it was nothing before the clean water. The careful one still ends with next to no food in store.
+- *The first two ships* bring 70 and 50. About 120 came in them, but how they were split isn't known.
+
 ### Exploring and trading in the first year
 
 Steve asked whether these should be limited too. Exploring isn't, as Newport went up the James within weeks. Trading follows the seasons, at Jamestown only.
 
-- *They come first.* Wowinchopunck and his men come about 5 May (in truth 18 May), and the window that introduces them opens at the colony (`Trading.comes_first()`). There is no card for the smoke. This departs from the design, where trading opens with that expedition, and Survival keeps it.
+- *They come first.* Wowinchopunck and his men come about 18 May, as they did, and the window that introduces them opens at the colony (`Trading.comes_first()`). There is no card for the smoke. This departs from the design, where trading opens with that expedition, and Survival keeps it.
 - *Little to sell before the harvest.* From March to August they have a few barrels to spare (`LEAN_TO_SPARE`), and don't mind if nobody buys them. So copper is worth saving for the autumn. The gift of corn in September is as it was.
 - *Going for corn by boat.* The town is close to the bank, so a party of 6 goes up in the shallop and is back in about 5 days, where 12 people walked for 17. Food costs 30% less there, as nobody has to carry it to the colony, and visitors bring less in the autumn than elsewhere. An adviser says from 10 September that the harvest is in. A quick second trip doesn't make them better friends.
 - *An axe buys half of what it does elsewhere.* Otherwise one was worth 15 barrels in the town, and a barrel feeds one person for 49 days.
@@ -461,7 +470,7 @@ Steve asked whether these should be limited too. Exploring isn't, as Newport wen
 
 ### The real people
 
-At Jamestown, 87 of the 100 who land, Robert Hunt included, and 70 of the 100 of the first supply, have the names and trades of men who were there (`planters.gd`). Whoever the lists leave out as "divers others" has a made-up name.
+At Jamestown, 87 of the 104 who land, Robert Hunt included, and 70 of the 120 of the first supply, have the names and trades of men who were there (`planters.gd`). Whoever the lists leave out as "divers others" has a made-up name.
 
 - *It changes nothing in the balance.* Names go to people by what they are good at already. The lists have five carpenters, two bricklayers and a mason, which are the 8 builders the game starts with, and 14 laborers, of whom 10 are its woodsmen. The proud are gentlemen and captains.
 - *Trades with no use yet:* surgeons, apothecaries, James Read and Richard Dole the blacksmiths, refiners, tailors.
@@ -472,7 +481,7 @@ At Jamestown, 87 of the 100 who land, Robert Hunt included, and 70 of the 100 of
 
 ### The calendar and the first supply
 
-- *Five ships* (`voyages.gd`): the first supply between 20 December and 31 January with 60 people, the *Phoenix* in the spring with 40, the second supply in the autumn of 1608 with 70, the third in August 1609 with 200, and Gates after the governor's term. The people always come, whatever was done, but there are fewer than history had: see GAME_PLAN.md. The food is the game's, and the goods go from 60% to all of it by how many orders were carried out.
+- *Five ships* (`voyages.gd`): the first supply between 20 December and 31 January with 70 people, the *Phoenix* in the spring with 50, the second supply in the autumn of 1608 with 70, the third in August 1609 with 200, and Gates after the governor's term. The people always come, whatever was done, but there are fewer than history had: see GAME_PLAN.md. The food is the game's, and the goods go from 60% to all of it by how many orders were carried out.
 - *The Phoenix brings no letter.* She left England beside Newport. When she did judge the governor, on orders 80 days old, it cost 24 points of London's opinion, and one governor in six was recalled for it. So the orders of the first supply stand until the autumn.
 - *The gold* counts as an order done (+3, against −6 for one missed), and costs 4 points when London learns that it was dirt. Lumber fills her as well, and earns up to 4. The sailors ate for 14 weeks in 1608; a barrel a day is the game's.
 - *The fire* comes once, 4 to 10 days after the first supply lands, at the first hard frost if there is one, and only where a hearth is lit in a home. Whoever leaves gaps wider than two cells loses one building. A site's window warns of roofs too close.
@@ -755,7 +764,7 @@ Each neighboring people has its own leader, needs and seasonal food stores — n
 - **Visits (built).** The seed says when to plant it. It is dear in planting season and cheap for the rest of the year, for anyone who can wait. When visitors arrive the game stops and a trade window covers everything, so a visit can't be missed: it shows who has come, what they have brought and what they want, and the player strikes one bargain or sends them home. Either way they then leave. Copper is finite until a ship brings more, and every axe traded is one less person who can work at a lumber camp.
 - **They are people, not a shop (built).** One named person leads the traders and comes back each time. They want copper more on some visits and axes on others; the more they have had of either lately, the less it buys. Corn is dear in spring and cheap after their harvest, which depends on the summer's rain. They remember being traded with, given gifts or turned away, and it changes what they bring, what they ask, and whether they come at all.
 - **The Paspahegh (built).** The neighbors are the people whose land Jamestown was built on. What the game says of them keeps to what is known:
-  - Wowinchopunck was their weroance (leader) in 1607, and Okaning, whom the game spells Ocanindge, the orator who spoke for him in 1609.
+  - Wowinchopunck was their weroance (leader) in 1607, and Okaning (also spelled Ocanindge), the orator who spoke for him in 1609.
   - Guests were seated in silence, offered a pipe and perhaps fed before anyone spoke of business. In May 1607 they brought the English a deer. Weirs fed families every day in the warm months, and the English found them hard to build.
   - Descendants of the Powhatan peoples live in Virginia today. Before release, ask them to look at how the Paspahegh are shown.
 

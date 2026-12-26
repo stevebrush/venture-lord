@@ -64,7 +64,7 @@ var is_tidal := false
 ## have next to nothing to sell until their harvest, give corn in the first autumn to whoever
 ## comes for it, and ask more of the hungry, and copper is worth less once sailors trade it.
 var bargains_hard := false
-const NEWPORT_SAILED := 52  ## 22 June, from 1 May.
+const NEWPORT_SAILED := 39  ## 22 June, from 14 May.
 ## What the colony starts with.
 var settlers := B.START_SETTLERS
 var food := B.START_FOOD
@@ -148,6 +148,7 @@ static func jamestown() -> RefCounted:
 	place.keeps_history = true
 	# Enough for two lumber camps, three fishing stages and one hunter's camp, until a ship
 	# brings more, and an axe to trade. The numbers are the game's: with one stage less, some colonies starve.
+	place.settlers = 104  ## With the boys. The player has Wingfield's place, and isn't one of them.
 	place.axes = 11
 	place.hooks = 18
 	place.muskets = 4

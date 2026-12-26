@@ -13,7 +13,7 @@ const TICKS_PER_DAY := 160
 const SECONDS_PER_DAY := 13.5  ## At normal speed. The sim itself doesn't use it.
 const START_YEAR := 1607
 const START_MONTH := 5
-const START_DAY := 1
+const START_DAY := 14  ## The day that the men of 1607 went ashore at Jamestown.
 
 ## Starting party and stores.
 const START_SETTLERS := 100
@@ -33,7 +33,7 @@ const START_SKILLS := {Skill.CARPENTER: 8, Skill.WOODSMAN: 10}
 
 ## Ships from England. Days until the first comes, which is from 20 December to 15
 ## February, and from one sailing to the next arriving.
-const FIRST_SHIP := Vector2i(233, 290)
+const FIRST_SHIP := Vector2i(220, 277)
 const NEXT_SHIP := Vector2i(95, 135)
 const SHIP_UNSURE := 6  ## It is expected to within a day either way for each of these to go.
 const SHIP_NEWS := 60  ## Days beforehand that people begin to talk of it.
@@ -113,7 +113,7 @@ const RECALLED_BELOW := 20
 const WARNED_BELOW := 35
 const TRUSTED_FROM := 55
 const FAVORED_FROM := 75
-const TERM_DAYS := 1096  ## Three years, to 1 May 1610.
+const TERM_DAYS := 1096  ## Three years, to 14 May 1610.
 const FOR_AN_ORDER := 3
 const AGAINST_AN_ORDER := -6
 const FOR_NO_DEATHS := 3
@@ -133,7 +133,7 @@ const AGAINST_NEIGHBORS := -5
 ## until the orders of May 1609, which told Sir Thomas Gates to make them pay tribute.
 const AGAINST_BURNING := -14
 const AGAINST_BURNING_LATER := -5
-const LONDON_HARDENS := 761  ## 1 June 1609.
+const LONDON_HARDENS := 748  ## 1 June 1609.
 const GOOD_SPIRITS := 70
 const LOW_SPIRITS := 40
 const FOR_SPIRITS := 2
@@ -820,8 +820,8 @@ const COME_TO_TRADE := Vector2i(34, 42)  ## Days until some of them come again, 
 const STAY_HOME := Vector2i(9, 10)
 const FIRST_SEEN_FROM := 14  ## Steps from the colony when somebody raises the alarm.
 ## In the first autumn they bring corn and bread, for nothing, once.
-const RELIEF_FROM := 123  ## 1 September.
-const RELIEF_UNTIL := 200
+const RELIEF_FROM := 110  ## 1 September.
+const RELIEF_UNTIL := 187
 const RELIEF := 30  ## Barrels.
 const RELIEF_LEAST := 8  ## They wouldn't walk so far with fewer.
 const RELIEF_NEEDED := Vector2(30.0, 60.0)  ## Days of food with which they give all of it, and none.
@@ -829,7 +829,7 @@ const RELIEF_NEEDED := Vector2(30.0, 60.0)  ## Days of food with which they give
 ## if they think well enough of it: when it has food for less than HELP_AT days, up to HELPS times,
 ## and HELP_AGAIN days or more apart. Their women and children did so in the winter of 1608, which
 ## "saved many of their lives, that else for all this had starved with hunger" (John Smith).
-const HELP_FROM := 199  ## 16 November, when the fish have gone.
+const HELP_FROM := 186  ## 16 November, when the fish have gone.
 const HELP := 18
 const HELP_AT := 14.0
 const HELP_HUNGRY := 20  ## Or this many hungry in a hundred.

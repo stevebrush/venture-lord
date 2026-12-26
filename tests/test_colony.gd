@@ -1240,7 +1240,7 @@ func test_fishing_too_hard_empties_a_spot() -> void:
 	var caught: Array[int] = []
 	for count: int in [2, 6]:
 		var sim := _colony()
-		sim.tick_count = 92 * B.TICKS_PER_DAY  # 1 August, when the sturgeon have gone.
+		sim.tick_count = 79 * B.TICKS_PER_DAY  # 1 August, when the sturgeon have gone.
 		var dock := _dock(sim)
 		_staff(sim, dock, count)
 		check_eq(Fishing.fish_left(sim, dock), 1.0, "fish at first")

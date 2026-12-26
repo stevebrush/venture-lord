@@ -45,11 +45,12 @@ const MEN_TO_COVER := 2  ## with so many men there. More of them only make it st
 const BULWARK_SHOOTS := 12.0  ## Cells. They are up high, with something to rest a gun on.
 
 # --- When they come ---
-const FIRST_ATTACK := Vector2i(23, 27)  ## 24 to 28 May. It was the 26th.
+const FIRST_ATTACK := Vector2i(10, 14)  ## 24 to 28 May. It was the 26th.
 const FIRST_AFTER := 8  ## At least so many days after the quarrel.
 const FIRST_SIZE := 200
 const SNIPES := 5  ## Times they shoot from the grass, after it, unless a palisade puts an end to it.
 const SUES_AFTER := 6  ## Days from when it is up until they come in peace. That was in the middle of June.
+const PEACE_BY := 28  ## Days after the great attack at Jamestown, wall or none. Word of it came on 25 June.
 const SNIPES_APART := Vector2i(4, 7)
 const SNIPE_SIZE := Vector2i(5, 8)
 const SNIPE_FAR := 11.0  ## Cells from the middle of things that someone has to be.

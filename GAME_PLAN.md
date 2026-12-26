@@ -111,13 +111,8 @@ Act 1 is built and plays well. This is where it departs from `JAMESTOWN_HISTORY.
 
 | | The game | The history | What to do |
 |---|---|---|---|
-| Landing | 1 May 1607, and the first visit about 5 May | 14 May, and the visit on 18 May | Start on 14 May. Every day number counted from the start moves with it (`voyages.gd`, `war_balance.gd`, `TERM_DAYS`), and so does the weekday |
-| First to land | 100 | 104 | 104 |
-| First supply | 60 people, then 40 | About 120 in the two ships | About 70 and 50. How they were split isn't known |
 | Third supply | 200 people | Some 300 in August 1609, and the *Virginia* on 3 October | 300, in Act 2 |
 | Gates, from Bermuda | 120 people | 140 to 150, on 23 May 1610 | 145, in Act 2 |
-| Paspahegh page | "He was killed fighting them the next winter, and those who were left went away" | Wowinchopunck was run through and carried off, and is *thought* to have died. His people then killed the whole blockhouse guard, about 20 men | Reword it in `peoples.gd` |
-| Their speaker | Ocanindge | Okaning, in the history file. The same man: Smith's spelling varies | Use one spelling in both |
 
 **Different on purpose. Leave these.**
 
@@ -129,7 +124,7 @@ Act 1 is built and plays well. This is where it departs from `JAMESTOWN_HISTORY.
 - *The sturgeon run* is a peak of six weeks. The real one ran from late May to the middle of September.
 - *The first two women* come as wives. They were Mistress Forrest and her maid Anne Burras, who married John Laydon only after she had landed.
 
-**Right already:** the great attack of 26 May, the ambushes after it, Newport sailing on 22 June, the dying of August, the September corn, the ship that waits for gold until 10 April, copper losing its worth, and the *Phoenix* loading cedar until 2 June.
+**Right already:** the landing on 14 May with 104, the visit of 18 May, the great attack within a few days of 26 May, peace by about 25 June, the ambushes after it, Newport sailing on 22 June, the dying of August, the September corn, the ship that waits for gold until 10 April, copper losing its worth, and the *Phoenix* loading cedar until 2 June.
 
 ## Act 1: The landing
 
@@ -151,9 +146,9 @@ Act 1 ends when the second supply comes into sight. It has three chapters, each 
 
 ### Year 1 in detail: May 1607 to April 1608
 
-*All proposed, December 2026, but for clean water, which is built.* The aim stays Steve's: a fair player comes through the first winter with barely half alive, as 38 to 40 of 104 really did. What changes is that good and bad play should end far apart.
+*Built in December 2026.* The aim stays Steve's: a fair player comes through the first winter with barely half alive, as 38 to 40 of 104 really did. What changes is that good and bad play should end far apart.
 
-**What is wrong now, as measured.** Four Jamestown games each to 6 January 1608 (day 250), with the balance tool's governor. Few games, and he plays badly, so go by the large differences only.
+**What was wrong, as measured before any of it.** Four Jamestown games each to 6 January 1608 (day 250), with the balance tool's governor. Few games, and he plays badly, so go by the large differences only.
 
 | Governor | Alive of 100, on average | Each game |
 |---|---|---|
@@ -163,10 +158,10 @@ Act 1 ends when the second supply comes into sight. It has three chapters, each 
 | No wall, and 30 people who don't drink the river from 10 June to 31 August (a trial, at no cost) | 60 | 63, 51, 65, 60 |
 
 1. *The summer is out of the player's hands.* About nine in ten of the dead die of sickness, nearly all of it from the river, and nothing they could build or order touched that before the ship. (Clean water, below, now does.) Building well or badly comes to the same.
-2. *June and July are empty.* About 50 of 100 are idle from the end of May to the end of July. By the end of September it is 2 to 12, and there are too few hands for everything.
+2. *June and July are empty.* (Not measured again since.) About 50 of 100 are idle from the end of May to the end of July. By the end of September it is 2 to 12, and there are too few hands for everything.
 3. *The ship brought everything at once.* (Put right.) Within days: the letter, seven orders, eight kinds of building, the engineer, gold, sailors to feed, rats, the smoke of the Chickahominy, cheap copper and the fire.
 
-**The loop.** *See trouble coming, choose where people go, live with it, be judged by a ship.* It is the right loop for Acts 1 and 2, and its parts work. It fails in the first summer only because the second step is missing. Test for Year 1: a careful governor should end about 20 people ahead of a careless one. *Since clean water and the deadlier attack:* 58 alive on 6 January against 41, over four games each, for a palisade and 8 water carriers against neither. It was 43 against 44 for a palisade or none. So it is nearly there.
+**The loop.** *See trouble coming, choose where people go, live with it, be judged by a ship.* It is the right loop for Acts 1 and 2, and its parts work. It fails in the first summer only because the second step is missing. Test for Year 1: a careful governor should end about 20 people ahead of a careless one. *It passes, as built:* 56 of 104 alive on 6 January against 29, over four games each, for a palisade, 8 water carriers and a sail church against none of them.
 
 **Added:**
 
@@ -181,7 +176,7 @@ The sail church, the governor's own store and the watch house after the first th
 
 **To keep out of Year 1:** No new building that brings in food, and no made-up work for the idle.
 
-**Build and measure it like this:** (1) clean water, which is built and waits for Steve to play it; (2) the arrival spread out, with fewer orders; (3) the fire, once the arrival is calmer; (4) the sail church, the watch house and the governor's store; (5) the date of 14 May and the 104, last, as they shift every other number. Twenty games or more for each, and then Steve plays it.
+**All of it is built.** What is left for Year 1 is for Steve to play it, and the two things under clean water above.
 
 *The limits on tools stay as they are:* 11 axes, 18 sets of hooks and 4 fowling pieces.
 
@@ -213,7 +208,7 @@ The sail church, the governor's own store and the watch house after the first th
 
 *What makes it bite:* the second supply lands 120 barrels in the game, about 12 weeks of food for its 70 people. It really came with next to nothing. Bring it to about 20 once the rest is there, and measure again.
 
-**The end of Act 2** (agreed). It replaces the letter of 1 May 1610, which stays until this is built.
+**The end of Act 2** (agreed). It replaces the letter of 14 May 1610, which stays until this is built.
 
 1. *Gates arrives from Bermuda* on about 23 May. He looks like rescue, but brings some 145 more mouths and little food.
 2. *Leave or hold on.* If food is short, Gates urges the governor to give the place up. He had enough for about 16 days when they left, on 7 June. Leaving saves the people and ends the colony. Staying risks starving, as nobody knows that help is coming. A colony with full stores is never asked, and that is its reward.
@@ -298,7 +293,7 @@ He was Wahunsenacawh, the paramount chief (*mamanatowick*) of Tsenacomoco: 28 to
 
 | What | Now | Change |
 |---|---|---|
-| The three-year term | A last judgment on 1 May 1610 (`TERM_DAYS`) | Goes when Act 2's ending is built |
+| The three-year term | A last judgment on 14 May 1610 (`TERM_DAYS`) | Goes when Act 2's ending is built |
 | Driving the Paspahegh off for good | No more raids, but for one attack by their friends | Still allowed. But from Act 2 it doesn't end the danger: Powhatan has heard, and the other peoples are his |
 | The engineer | Works out every finer building | Stays for Act 1 and Survival. From Act 2 on, people and orders bring buildings |
 | Food, barrel by barrel | Rot, sharing out and clearing, by hand | From Act 3, great storehouses and farms see to it. The player decides about land, labor and law |

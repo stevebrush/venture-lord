@@ -103,7 +103,7 @@ func test_supply_ships_keep_to_history() -> void:
 			dates.append(ship.due)
 			today = maxi(ship.due + B.SHIP_STAYS, voyage.get("sails_by", 0))
 			ship.landings.append({})
-		check(dates[1] > 345, "the Phoenix came while Newport was here")
+		check(dates[1] > Voyages.JAMESTOWN[0]["sails_by"], "the Phoenix came while Newport was here")
 		ship.plan(seed_value, today)
 		check(ship.due - today >= B.NEXT_SHIP.x and ship.due - today <= B.NEXT_SHIP.y, "no more ships after those")
 	check_eq(Calendar.text(Voyages.JAMESTOWN[0]["sails_by"]), "10 April 1608", "when Newport sailed")
@@ -119,7 +119,7 @@ func test_supply_cargoes() -> void:
 	_land(sim)
 	var landed: Dictionary = sim.ship.landings[0]
 	check_eq(landed["food"], Voyages.JAMESTOWN[0]["food"], "food with the first, which nobody had judged")
-	check_eq(sim.settlers.size() - people, 60, "people with the first")
+	check_eq(sim.settlers.size() - people, 70, "people with the first")
 	check_eq(landed["wives"], 0, "women with the first")
 	sim.ship.landings[0]["met"] = []
 	_land(sim)
@@ -135,7 +135,7 @@ func test_supply_cargoes() -> void:
 ## One thing after another, each with a week or more to itself.
 func test_supply_comes_a_step_at_a_time() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	var landed := sim.day()
 	for kind: String in Voyages.OPENS:
@@ -160,7 +160,7 @@ func test_supply_comes_a_step_at_a_time() -> void:
 ## Whoever fills her with lumber at once is rid of her, and hears nothing of gold.
 func test_supply_no_gold_if_she_is_full() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	_lend(sim, 100)
 	for i in 8:
@@ -198,18 +198,18 @@ func test_supply_orders() -> void:
 
 func test_supply_ship_waits() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	check(Lading.is_loading(sim), "she isn't waiting")
 	_run(sim, B.SHIP_STAYS + 20)
 	check_eq(sim.ship.at, Ship.At.HERE, "where she is after a month")
 	check_eq(_reload(sim).ship.hold, 40, "her hold, on loading")
-	_skip_to(sim, 343)
+	_skip_to(sim, 330)
 	_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, 10)
-	check_eq(sim.day(), 345, "the day she goes, empty")
+	check_eq(sim.day(), Voyages.JAMESTOWN[0]["sails_by"], "the day she goes, empty")
 	_run(sim, 2)
 	check(not Lading.is_loading(sim) and sim.ship.at == Ship.At.SEA, "she is still about")
-	check(sim.ship.due >= 350, "the next is due on day %d" % sim.ship.due)
+	check(sim.ship.due >= Voyages.JAMESTOWN[1]["from"], "the next is due on day %d" % sim.ship.due)
 	_land(sim)
 
 
@@ -218,7 +218,7 @@ func test_supply_the_phoenix_takes_cedar() -> void:
 	check_eq(Calendar.text(Voyages.JAMESTOWN[1]["sails_by"]), "2 June 1608", "when Nelson sailed")
 	for given: int in [0, B.CEDAR]:
 		var sim := _jamestown()
-		_skip_to(sim, 350)
+		_skip_to(sim, 337)
 		sim.ship.landings.append({"day": 250, "met": [], "missed": [], "food": 0, "axes": 0, "hooks": 0, "muskets": 0, "copper": 0, "people": 0, "wives": 0, "bonus": 0})
 		sim.ship.lumber = 12
 		_land(sim)
@@ -236,9 +236,9 @@ func test_supply_the_phoenix_takes_cedar() -> void:
 		check_eq(said, [] if given == 0 else [[Standing.Matter.CEDAR, B.FOR_CEDAR, B.CEDAR]], "what London will think")
 		check(not Standing.weigh(sim).any(func(each: Array) -> bool: return each[0] == Standing.Matter.CEDAR), "people here know what it sold for")
 		if given == 0:
-			_skip_to(sim, 390)
+			_skip_to(sim, 377)
 			_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, 10)
-			check_eq(sim.day(), 398, "the day she goes, empty")
+			check_eq(sim.day(), Voyages.JAMESTOWN[1]["sails_by"], "the day she goes, empty")
 		_land(sim)
 		check_eq(sim.ship.cedar, 0, "cedar left to judge")
 
@@ -246,7 +246,7 @@ func test_supply_the_phoenix_takes_cedar() -> void:
 func test_supply_lumber_fills_her() -> void:
 	var sim := _jamestown()
 	check(sim.apply_command({"type": "load_lumber", "count": 5}) != "", "loaded before there was a ship to load")
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	_lend(sim, -1000)
 	check(sim.apply_command({"type": "load_lumber", "count": 5}) != "", "loaded with none to spare")
@@ -266,7 +266,7 @@ func test_supply_lumber_fills_her() -> void:
 
 func test_supply_sailors_eat() -> void:
 	var sim := _jamestown(true)
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	_run(sim, 10)
 	check_eq(sim.ship.eaten, 10 * B.SAILORS_EAT, "barrels in ten days")
@@ -283,7 +283,7 @@ func test_supply_sailors_eat() -> void:
 func test_supply_digging() -> void:
 	var sim := _jamestown()
 	check(Construction.waits_for(sim, Defs.DIGGINGS) == Defs.Unlock.GOLD, "digging with no ship to load")
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	check_eq(Construction.waits_for(sim, Defs.DIGGINGS), Defs.Unlock.GOLD, "digging before the refiners have looked")
 	_go_on(sim, Voyages.Step.GOLD)
@@ -304,7 +304,7 @@ func test_supply_digging() -> void:
 
 func test_supply_digging_ends_when_she_sails() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	_go_on(sim, Voyages.Step.GOLD)
 	var pits := _pits(sim)
@@ -400,7 +400,7 @@ func test_supply_raiders_fire_stays_close() -> void:
 ## Newport's sailors help with one thing, and the player says what.
 func test_supply_sailors_build() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	var order := {"type": "sailors_build", "kind": Defs.CHAPEL}
 	check(sim.apply_command(order) != "", "on the day she lands")
@@ -446,7 +446,7 @@ func test_supply_fire_is_fought() -> void:
 
 func test_supply_fire_comes_once() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 245)
+	_skip_to(sim, 232)
 	_land(sim)
 	_run(sim, B.FIRE_AFTER.y + 1)
 	check_eq(sim.fires, 0, "a fire with no roof to burn")

@@ -65,7 +65,7 @@ func test_who_landed() -> void:
 			for name: String in Planters.LANDED[trade]:
 				var who := _named(sim, name)
 				check(who != null and who.trade == trade, "game %d: no %s called %s" % [seed_value, trade, name])
-		check_eq(sim.settlers.size(), 100, "everyone")
+		check_eq(sim.settlers.size(), 104, "everyone")
 		check(_all_different(sim), "two have the same name")
 		check_eq([skills[B.Skill.CARPENTER], skills[B.Skill.WOODSMAN]], [B.START_SKILLS[B.Skill.CARPENTER], B.START_SKILLS[B.Skill.WOODSMAN]], "carpenters and woodsmen")
 		check_eq(Worship.chaplain(sim).name, "Robert Hunt", "the chaplain")

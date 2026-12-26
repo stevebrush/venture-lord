@@ -18,7 +18,7 @@ static func days_in_month(month: int, year: int) -> int:
 
 
 const SUNDAY := 0
-const FIRST_WEEKDAY := 5  ## The first day of the game, 1 May 1607, was a Friday.
+const FIRST_WEEKDAY := 4  ## The first day of the game, 14 May 1607, was a Thursday.
 
 
 ## The day of the week, from SUNDAY to 6 for Saturday.

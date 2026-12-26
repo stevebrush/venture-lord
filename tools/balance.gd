@@ -113,7 +113,7 @@ const WANTED := [
 	[Defs.FIELD, 6], [Defs.BUNKHOUSE, 4],
 ]
 ## Builders eat twice as much, so houses wait until the corn is nearly in.
-const HOUSES_FROM := 115
+const HOUSES_FROM := 102
 const MARCH_WITH := 18  ## As many as the shallop holds.
 const BURNS_WITH := 12  ## At the bulwarks, before a town is marched on.
 const DRILLED := 25  ## Out of 100, on average.
@@ -205,7 +205,7 @@ func _play(seed_value: int, days: int) -> void:
 			_note_sick(sim)
 			if _options.get("months", "") == "yes":
 				_note_month(sim, seed_value)
-		if first_year < 0 and sim.day() == 245:  # New Year.
+		if first_year < 0 and sim.day() == 232:  # New Year.
 			first_year = sim.dead.size()
 	if _options.has("save"):
 		FileAccess.open("%s_%d.json" % [_options["save"], seed_value], FileAccess.WRITE).store_string(sim.to_json())
@@ -507,7 +507,7 @@ func _send_out(sim: Colony) -> void:
 
 func _explore(sim: Colony) -> void:
 	for goal: Expedition.Goal in [Expedition.Goal.LEFT, Expedition.Goal.TOWN, Expedition.Goal.RIGHT]:
-		if sim.idle_count() < B.MANY_GO or sim.day() > 200 or Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null:
+		if sim.idle_count() < B.MANY_GO or sim.day() > 187 or Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null:
 			continue
 		if goal == Expedition.Goal.TOWN and sim.neighbors.bargains_hard:
 			continue
@@ -571,7 +571,7 @@ func _trade(sim: Colony) -> void:
 		if sim.neighbors.gifts.has(gift):
 			sim.apply_command({"type": "choose_gift", "gift": gift})
 			break
-	var wants_seed := Trading.sells_seed(sim) and (sim.day() < 55 or sim.day() > 300)
+	var wants_seed := Trading.sells_seed(sim) and (sim.day() < 42 or sim.day() > 287)
 	if sim.neighbors.bargains_hard and _options.get("boat", "") != "no" and Calendar.is_in_season(sim.day(), Vector2i(9, 1), Vector2i(11, 1)):
 		sim.apply_command({"type": "end_visit"})  # It costs less in their town.
 		return

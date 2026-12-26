@@ -73,7 +73,7 @@ func test_clapboard_burns_what_homes_need() -> void:
 	var sim := _colony()
 	_bunkhouse(sim)
 	_yard(sim, 15, 5)
-	sim.tick_count = 170 * B.TICKS_PER_DAY
+	sim.tick_count = 157 * B.TICKS_PER_DAY
 	sim.apply_command({"type": "dev_reveal"})
 	for settler in sim.settlers.slice(0, 30):
 		settler.home = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.BUNKHOUSE)[0].id
@@ -126,7 +126,7 @@ func test_clapboard_order_is_taken_aboard() -> void:
 func test_clapboard_fills_the_waiting_ship() -> void:
 	var sim := Colony.new()
 	sim.setup(3, Place.jamestown())
-	sim.tick_count = 245 * B.TICKS_PER_DAY
+	sim.tick_count = 232 * B.TICKS_PER_DAY
 	sim.clapboard = B.BONUS_CLAPBOARD
 	sim.ship.at = Ship.At.SEA  # The one that brought them has gone home.
 	_land(sim)

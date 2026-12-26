@@ -50,6 +50,7 @@ func test_hunting_deer_in_the_woods() -> void:
 
 func test_hunting_bringing_in_venison() -> void:
 	var sim := _colony()
+	sim.tick_count = 20 * B.TICKS_PER_DAY  # Past the first of June, when more deer come.
 	var camp := _hunters(sim, 4)
 	check(Hunting.deer_near(sim, camp) > 0, "no deer near the camp")
 	var crew := sim.workers_at(camp.id).map(sim.settler_by_id)

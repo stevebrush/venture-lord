@@ -173,8 +173,15 @@ static func _make_truce(sim: Colony) -> void:
 
 ## Once there is a palisade there is little to be had by shooting out of the grass, and they
 ## come to terms. At Jamestown it was finished, and peace offered, in the same week.
+##
+## With no wall they have had enough of it in the end, at Jamestown. Whoever came to look at the
+## colony has to be home again first, as that is when their next visit is planned.
 static func _see_the_wall(sim: Colony) -> void:
-	if sim.war.quarrel < 0 or sim.war.is_truce or sim.war.attacks == 0 or not Approach.is_walled(sim) or sim.war.snipes == 0:
+	if sim.war.quarrel < 0 or sim.war.is_truce or sim.war.attacks == 0 or sim.neighbors.visit != Neighbors.Visit.AWAY:
+		return
+	if sim.ship.is_real and sim.day() - sim.war.last_raid >= W.PEACE_BY:
+		sim.neighbors.ticks_left = mini(sim.neighbors.ticks_left, 1)
+	if not Approach.is_walled(sim) or sim.war.snipes == 0:
 		return
 	sim.war.snipes = 0
 	sim.war.next_snipe = -1

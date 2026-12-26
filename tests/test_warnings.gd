@@ -48,7 +48,7 @@ func test_warnings_to_a_colony_that_does_nothing() -> void:
 	for kind: Warnings.Kind in [Warnings.Kind.ROT, Warnings.Kind.NO_FIRE, Warnings.Kind.WATER, Warnings.Kind.LOW_FOOD]:
 		check(days.has(kind), "nobody said anything about %s: %s" % [Warnings.Kind.keys()[kind], days])
 	check(days[Warnings.Kind.ROT] > B.SPOIL_FROM and days[Warnings.Kind.ROT] <= 14 and days[Warnings.Kind.NO_FIRE] <= B.ADVISERS_FROM + 1 and days.values().min() == B.ADVISERS_FROM, "the first came on %s" % days)
-	check(days[Warnings.Kind.WATER] >= 31 and days[Warnings.Kind.WATER] <= 34, "the water on day %d" % days[Warnings.Kind.WATER])
+	check(days[Warnings.Kind.WATER] >= 18 and days[Warnings.Kind.WATER] <= 21, "the water on day %d" % days[Warnings.Kind.WATER])
 	if days.has(Warnings.Kind.HUNGRY):
 		check(days[Warnings.Kind.HUNGRY] > days[Warnings.Kind.LOW_FOOD] + 7, "too late to do anything: %s" % days)
 	var loaded := Colony.new()
@@ -75,7 +75,7 @@ func test_warnings_only_if_nothing_is_done() -> void:
 	sim.thieves_caught = 1
 	check(not Warnings.is_so(sim, Warnings.Kind.THEFT), "a warning of a thief who was caught")
 	check(not Warnings.is_so(sim, Warnings.Kind.WINTER), "a warning of winter in June")
-	sim.tick_count = 130 * B.TICKS_PER_DAY  # September, weeks before it is cold.
+	sim.tick_count = 117 * B.TICKS_PER_DAY  # September, weeks before it is cold.
 	check(Warnings.is_so(sim, Warnings.Kind.WINTER), "nothing about winter in September")
 	check_eq(Health.cold(sim), 0, "how cold it is when they say so")
 	for i in 3:

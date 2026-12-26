@@ -284,7 +284,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 	check(store.done, "the storehouse isn't finished")
 
 	# The longest the top bar ever has to be must still fit.
-	_main.sim.tick_count = 152 * B.TICKS_PER_DAY
+	_main.sim.tick_count = 139 * B.TICKS_PER_DAY
 	sim.buildings[0].add(B.Good.FOOD, 1500)
 	sim.buildings[1].add(B.Good.TIMBER, 800)
 	Hauling.add_pile(sim, sim.map.landing - Vector2i(3, 0), B.Good.TIMBER, 150)
@@ -762,7 +762,7 @@ func test_wells_and_the_sick() -> void:
 		check_eq(_main._describe(sea, _on_screen(sea)), "Shallows: the water is %s" % wanted[1], "the sea on day %d" % wanted[0])
 		check_eq(Widgets.site_line(sim, well), "Well: the water is sweet", "the well on day %d" % wanted[0])
 	well.sweet = false
-	sim.tick_count = 61 * B.TICKS_PER_DAY
+	sim.tick_count = 48 * B.TICKS_PER_DAY
 	check_eq(Widgets.site_line(sim, well), "Well: the water is foul", "an ordinary well in July")
 	sim.tick_count = began
 
@@ -1676,7 +1676,7 @@ func test_the_first_supply() -> void:
 	var hud := _main._hud
 	var screen := root.get_visible_rect()
 	_stock_up(sim)
-	sim.tick_count = 240 * B.TICKS_PER_DAY
+	sim.tick_count = 227 * B.TICKS_PER_DAY
 	while sim.ship.landings.is_empty():  # The one that brought them sails first.
 		sim.apply_command({"type": "dev_ship"})
 		sim.tick()
@@ -1792,7 +1792,7 @@ func test_how_it_ends() -> void:
 	await _click(_button("Standing"))
 	await _frames(2)
 	check_eq(hud.desk._thinks.text, "Undecided", "what London thinks on the first day")
-	check(hud.desk._term.text.contains("1 May 1610"), "the desk says '%s'" % hud.desk._term.text)
+	check(hud.desk._term.text.contains("14 May 1610"), "the desk says '%s'" % hud.desk._term.text)
 	check(hud.desk._matters.get_child_count() >= 2, "nothing is weighed")
 	check(screen.encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
 	sim.apply_command({"type": "dev_reputation", "reputation": 5})
@@ -1872,7 +1872,7 @@ func test_saving_and_loading() -> void:
 	await _click(_button("Save"))
 	check(not menu.visible and _main._hud._hint.text == "Saved.", "it says '%s'" % _main._hud._hint.text)
 	var kept := sim.to_json()
-	check_eq(Saves.describe(Saves.SAVED)["text"], "4 May 1607, 100 people", "what the save says")
+	check_eq(Saves.describe(Saves.SAVED)["text"], "17 May 1607, 100 people", "what the save says")
 
 	# Going on and then loading goes back, after asking.
 	_main.skip_days(2)
@@ -1897,7 +1897,7 @@ func test_saving_and_loading() -> void:
 	_main.skip_days(40)
 	check(Saves.describe(Saves.AUTO).is_empty(), "a test saved itself")
 	current_scene = _main
-	_main.sim.tick_count = 31 * B.TICKS_PER_DAY
+	_main.sim.tick_count = 18 * B.TICKS_PER_DAY
 	_main._autosave()
 	current_scene = null
 	check(String(Saves.describe(Saves.AUTO)["text"]).begins_with("1 June 1607"), "the autosave is '%s'" % Saves.describe(Saves.AUTO)["text"])
@@ -1912,7 +1912,7 @@ func test_saving_and_loading() -> void:
 	await _click(_button("Save"))
 	check(_main._hud.menu._question.visible, "it replaced another colony without asking")
 	await _click(_button("Back"))
-	check_eq(Saves.describe(Saves.SAVED)["text"], "4 May 1607, 100 people", "the save after backing out")
+	check_eq(Saves.describe(Saves.SAVED)["text"], "17 May 1607, 100 people", "the save after backing out")
 
 	# Games from other versions, and broken ones, are refused.
 	var file := FileAccess.open(Saves._path(Saves.SAVED), FileAccess.WRITE)

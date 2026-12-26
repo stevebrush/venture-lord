@@ -525,7 +525,7 @@ func test_a_demand() -> void:
 	_main.set_speed(5)
 	await _frames(3)
 	check(window.visible, "it stops for them")
-	check(window._words.text.contains("axes") and window._who.text.contains("Ocanindge"), "it says '%s' %s" % [window._words.text, window._who.text])
+	check(window._words.text.contains("axes") and window._who.text.contains("Okaning"), "it says '%s' %s" % [window._words.text, window._who.text])
 	check_eq(window.choices.keys(), Patience.Answer.values(), "what can be said")
 	check(window.choices[Patience.Answer.PAY].disabled, "there is no copper")
 	check(root.get_visible_rect().encloses(window.panel.get_global_rect()), "it runs off the screen")

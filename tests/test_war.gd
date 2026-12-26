@@ -145,8 +145,8 @@ func test_the_first_war() -> void:
 		if sim.war.notices.size() > before:
 			days[_last(sim)["kind"]] = sim.day()
 	var last := Calendar.text(days.get(WarState.Notice.TRUCE, 0))
-	check(days.get(WarState.Notice.QUARREL, 0) in range(6, 14), "when it begins: %s" % days)
-	check(days.get("attack", 0) in range(16, 32), "when they attack: %s" % days)
+	check(days.get(WarState.Notice.QUARREL, 0) in range(4, 10), "when it begins: %s" % days)
+	check(days.get("attack", 0) in range(12, 20), "when they attack: %s" % days)
 	check(last.ends_with("June 1607"), "when they make peace: %s" % last)
 	check(sim.war.attacks == 1 and sim.war.is_truce, "how it stands then")
 	check(sim.war.snipes == 0, "they stop shooting")

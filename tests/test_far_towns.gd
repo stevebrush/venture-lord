@@ -25,8 +25,8 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 
 const UP_RIVER := Expedition.Goal.UP_RIVER
 const DOWN := Expedition.Goal.LEFT  ## Along the shore, at Jamestown.
-const AUTUMN := 516  ## 28 September 1608.
-const SHIP_CAME := 267  ## 23 January 1608.
+const AUTUMN := 503  ## 28 September 1608.
+const SHIP_CAME := 254  ## 23 January 1608.
 
 
 func _jamestown() -> Colony:
@@ -203,7 +203,7 @@ func test_an_adviser_remembers_them() -> void:
 	sim.neighbors.regard = 0
 	check(says.call(), "nobody says so when the Paspahegh won't deal with the colony")
 	sim.ship.landings.clear()
-	sim.tick_count = 150 * B.TICKS_PER_DAY
+	sim.tick_count = 137 * B.TICKS_PER_DAY
 	check(not says.call(), "he speaks of them in the first year")
 
 

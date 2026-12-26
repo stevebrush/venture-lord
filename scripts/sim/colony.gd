@@ -70,7 +70,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 72
+const SAVE_VERSION := 73
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
