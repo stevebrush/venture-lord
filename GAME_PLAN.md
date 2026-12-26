@@ -73,6 +73,7 @@ That is a little under ten hours at 1x, at 13.5 seconds a day, and much less at 
 
 These win over the design.
 
+- **A poor player reproduces history, and a skilled one is given the tools to do better** (Steve). So careless play should end near the real numbers, and every disaster needs something that softens it, at a cost.
 - **The campaign ends in May 1617, in five acts** (agreed). The design says three years, and "1607–1610+".
 - **Each act is judged by its own question** (agreed), and not by one verdict at three years. London's opinion still runs through all of them, and can still end a governor's rule.
 - **The player is whoever leads on the ground** (proposed). The titles change over their head: president of a council until 1609, then under a governor, then a deputy. Whoever really held the player's place is left out, as Wingfield is now.
@@ -119,8 +120,8 @@ Act 1 is built and plays well. This is where it departs from `JAMESTOWN_HISTORY.
 - *The well* can be dug from the first supply, a year early. Otherwise the second summer would be as deadly as the first, or so it was before there were water houses.
 - *No fields before the first supply.* The English did sow grain in 1607, with no harvest recorded. A small sowing is proposed under [One field, three crops](#one-field-three-crops).
 - *The Chickahominy* are found after the first ship, and not in November 1607. If the capture is built, they open on 9 November.
-- *The smokehouse, cooperage, engineer and lofts* are the game's own. So is the clapboard on bunkhouses.
-- *The sows* come with the *Phoenix*. When they really came isn't known: Smith only says that three had become more than sixty in 18 months.
+- *The smokehouse, cooperage, engineer and lofts* are the game's own. At Jamestown the smokehouse comes with the sturgeon of 1607, as the Powhatan smoked their fish and the colonists were blamed for keeping none. So is the clapboard on bunkhouses.
+- *The sows* are left behind by Newport as he sails, on 22 June 1607, and have no young before October. When they really came isn't known, but 1607 is likely (§11).
 - *The sturgeon run* is a peak of six weeks. The real one ran from late May to the middle of September.
 - *The first two women* come as wives. They were Mistress Forrest and her maid Anne Burras, who married John Laydon only after she had landed.
 
@@ -136,7 +137,7 @@ Act 1 ends when the second supply comes into sight. It has three chapters, each 
 |---|---|---|
 | 1. The first summer, May to December 1607 | Can you keep them alive? | Built |
 | 2. The first supply, January 1608 | Gold for London, or food? | Built |
-| 3. The *Phoenix*, April 1608 | Can you feed yourselves? | Sows, the newcomers' summer and cedar are built. The spring is still empty |
+| 3. The *Phoenix*, April 1608 | Can you feed yourselves? | Outposts, the newcomers' summer and cedar are built. The spring is still empty |
 
 **Still to build** (proposed). All three are real, and bring Powhatan in. The sources are in the history file and the prototype notes.
 

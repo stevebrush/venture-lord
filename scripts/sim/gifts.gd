@@ -6,6 +6,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Research := preload("res://scripts/sim/research.gd")
 
 ## PLACES can be given again and again, while there is anywhere the colony hasn't seen.
 ## The ROOT can be too, while there are sick.
@@ -60,6 +61,8 @@ static func choose_offers(sim: Colony) -> Array[int]:
 
 
 static func _is_of_use(sim: Colony, gift: Gift) -> bool:
+	if gift == Gift.SMOKING and sim.ship.is_real and not Research.is_heard_of(sim, Defs.SMOKEHOUSE):
+		return sim.unlock_all
 	return sim.unlock_all or not NEEDS.has(gift) or not sim.ship.keeps_waiting(NEEDS[gift])
 
 

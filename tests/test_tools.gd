@@ -3,6 +3,7 @@ extends "res://tests/test_colony.gd"
 ## tests, but only runs its own.
 
 const Health := preload("res://scripts/sim/health.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -195,6 +196,29 @@ func test_bad_food_comes_before_none() -> void:
 	check(_taint(sim) > tainted + 300, "it did them no harm: %d, from %d" % [_taint(sim), tainted])
 	var complaining := sim.settlers.filter(func(each: Settler) -> bool: return Morale.complaints(sim, each).has(B.Complaint.BAD_FOOD)).size()
 	check(complaining > 30, "only %d complain" % complaining)
+
+
+## Whoever gets well with a load in their hands puts it down, and can still be given an axe.
+func test_tools_are_fetched_after_a_load_is_put_down() -> void:
+	for gets_well: bool in [true, false]:
+		var sim := _colony()
+		var settler := sim.settlers[0]
+		settler.task = Settler.Task.HAUL
+		settler.carrying = B.Good.FOOD
+		settler.good = B.Good.FOOD
+		settler.load = 1
+		settler.to_id = sim.buildings[0].id
+		settler.sick = 5
+		var lying := sim.total_on_ground(B.Good.FOOD)
+		if gets_well:
+			Health.get_well(sim, settler)
+		else:
+			settler.clear_task()  # Whatever else might leave them so.
+			settler.load = 1
+			settler.sick = 0
+			Tasks.update(sim, settler)
+		check_eq(settler.carrying, B.Good.NONE, "what they still carry, once well %s" % gets_well)
+		check_eq(sim.total_on_ground(B.Good.FOOD), lying + 1, "barrels put down, once well %s" % gets_well)
 
 
 ## The player can see which kind of food it is that goes bad.

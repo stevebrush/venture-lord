@@ -386,10 +386,11 @@ What history says, where a note asked:
 Steve asked that the player be limited before the first supply, "but only just", so that it plays much as it went. Survival isn't limited.
 
 - *Before a ship:* lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, and a graveyard at the first death. There are 11 axes, 18 sets of hooks and 4 muskets, enough for two lumber camps, three stages and one hunter's camp. So the tools are the limit, and not a number of buildings.
-- *With the first supply:* well, chapel, watch house, cooperage, smokehouse, kitchen, outpost and corn fields. The finer ones still go through the engineer. *With the second supply:* houses, as the first wives come then. The table is `OPENS` in `voyages.gd`. The neighbors neither sell nor give seed corn, or teach what is no use, until then.
+- *With the first supply:* well, chapel, watch house, cooperage, kitchen, outpost and corn fields. The finer ones still go through the engineer. *With the second supply:* houses, as the first wives come then. The table is `OPENS` in `voyages.gd`. The neighbors neither sell nor give seed corn, or teach what is no use, until then.
 - *The advisers:* of the river, one says that nobody can dig a well yet, and that food, a dry bed and good heart are what bring the sick through. From 15 September another warns that the fish leave in November, and to build a hunter's camp. Without one, every colony tried was dead before the ship came.
 - *London expects the first summer:* in the first letter, only deaths past 40 of every 100 count against the governor, and not past 8. Without that, 6 of 10 governors were recalled over the second supply for deaths that they could not have prevented. With it, 1 of 10 was.
 - *Measured* with the balance tool's governor, who plays badly: about 35 of 100 are alive when the first supply lands, from 23 to 53 over twenty games. It was about 55 before the limits, and in truth 38 of 104. With two stages and not three it was 18, and some colonies starved, so there are three. About 86 are alive in mid-September 1608, against 124 before.
+- *The smokehouse* used to come in March 1608, and has come with the sturgeon on 15 June 1607 since December 2026. See "The smokehouse in the first summer".
 - *History:* the well comes a year early, and the smokehouse and cooperage are the game's. The chapel is about right, as Newport's sailors helped to build a church early in 1608, but the two rough ones of 1607 are missing. The numbers of tools are the game's.
 
 ### Clean water
@@ -419,8 +420,8 @@ Built in December 2026 (`arrival.gd`, `Voyages.Step`). Everything used to come w
 | Once it is out, or after 14 days | The engineer, with the well, chapel and kitchen | What to work out first |
 | 20 days | Newport's refiners have found "gold", and diggings open | Gold, or lumber, or rid of her |
 | 32 days | Smoke up the Chickahominy. Copper holds its price for 10 days more | Go for corn while it does |
-| March | Fields, seed corn from the neighbors, and the smokehouse | Clear land, or fish |
-| The *Phoenix* | Sows, and outposts | Eat them, or breed them |
+| March | Fields, and seed corn from the neighbors | Clear land, or fish |
+| The *Phoenix* | Outposts | Where to put them |
 
 - *Four orders and not seven:* gold, clapboard, a roof for all and a church. The watch house, staves and stores go to the second supply. Nobody orders fields: Captain Hale speaks of them in March.
 - *Whoever fills her hold with lumber in the first three weeks* is rid of her sailors, and of the gold. Nothing spoils the price of copper then either. That is a way out that Smith wished for and never had.
@@ -470,6 +471,44 @@ In December 2026 Steve played the first year, and most of what he noted was that
 - *Fords* look like fords: pale gravel, stones and broken water.
 - *Measured* to 6 January 1608, before the change to ambushes, four games each: 61 of 104 alive for a careful governor (56, 57, 68, 64), and 25 for a careless one (31, 23, 20, 27). Keeping the Sabbath under the sail made no difference that shows: 59 alive (54, 52, 65, 63).
 
+### Can a skilled player beat history?
+
+In December 2026 Steve set the aim: poor play reproduces history, and skilled play has the tools to do better. *Measured* to 6 January 1608, four games each, of 104 alive. In truth 38 to 40 were.
+
+| The governor | Alive | Games |
+|---|---|---|
+| No wall, drinks the river | 30 | 28, 34, 26, 32 |
+| A wall with manned bulwarks, drinks the river, which is what they did | 45 | 51, 49, 46, 32 |
+| No wall, 8 water carriers | 39 | 52, 26, 40, 37 |
+| Wall, 8 carriers and the sail church | 66 | 64, 73, 67, 58 |
+| The same with 12 carriers | 57 | 67, 53, 50, 58 |
+| Two water houses, 8 carriers each | 60 | 56, 58, 59, 68 |
+| Two water houses, 12 carriers each | 64 | 68, 61, 64, 61 |
+| All the sweet water anyone could drink, for nothing (a trial) | 90 | 93, 87, 92, 86 |
+
+- *The attack and the river can be beaten.* A second water house cut the deaths from sickness from 34 to 21, but 14 starved where 1 did, as its carriers aren't fishing. So water against food is a real choice, and food is what holds a good governor back.
+- *Every game ended with no food in store,* and about 40 of some 215 barrels of fish had gone bad, as nothing could keep the summer's catch before the smokehouse, which then came in March.
+- *Keeping or eating the sows* made no difference that shows by January. They are for 1609.
+- *The tool's governor* hunts next to nothing and gets one bunkhouse up, so a person should do better, and this can't say by how much.
+- *Found on the way:* whoever got well with a load in their hands, after being sent home, froze for good if they were next sent for an axe or hooks. Mended in `Health.get_well()`.
+
+### The smokehouse in the first summer
+
+Built in December 2026, at Steve's suggestion. On 15 June 1607 a sailor stops the game to say that the river is full of sturgeon (`Kind.GLUT`), and the smokehouse opens. It takes no engineer (`Research.UNAIDED`), as the neighbors smoked theirs for all to see. The choice is 20 lumber, three people and firewood in June, against food in the autumn. The neighbors teach their way of smoking only once it is open. Survival is as it was.
+
+*Measured* to 6 January 1608, four games each, with a wall and the sail church, by how the governor goes about it:
+
+| | One water house, 8 people | Two, 12 each |
+|---|---|---|
+| No smokehouse | 63 and 66 alive, in two sets | 64 |
+| When there is lumber to spare, in July or later | 62 | 69 |
+| Before anything else, from 15 June | 64 | 53 |
+
+- *It keeps food, but saves nobody that can be seen.* Put first, it smoked 21 to 38 barrels, and 17 to 26 went bad and not 29 to 44. Deaths were the same, within what luck does, but for one bad game of 29 alive in the last cell.
+- *Lumber is what it waits for.* Even a governor who began nothing else had it placed between 21 June and 11 July, and up between 2 and 20 July, with the run over on the 31st. A player who lays in 20 lumber by the middle of June gets a month more out of it.
+- *What it costs:* those who saved for it had fewer bunkhouses and fish.
+- *A mistake that it brought to light:* the engineer never introduced himself once a watch house had been thought of, as that counted as his work (`Research.has_begun()`).
+
 ### Exploring and trading in the first year
 
 Steve asked whether these should be limited too. Exploring isn't, as Newport went up the James within weeks. Trading follows the seasons, at Jamestown only.
@@ -504,7 +543,7 @@ At Jamestown, 87 of the 104 who land, Robert Hunt included, and 70 of the 120 of
 
 ### The start of year 2
 
-- *The sows* (`hogs.gd`). That they came with the *Phoenix* is the game's: Smith only says that three had become more than sixty in 18 months. Three come with the *Phoenix*, and an adviser stops the game: build a pen, eat them or not now. Two barrels each if eaten. In pens they breed, 3 to about 55 in 18 months if there is room, at 30 to a pen, so that a second is wanted in the end. Without a pen one strays every few weeks. The hungry steal them, and raiders who have their way take a third.
+- *The sows* (`hogs.gd`). They came with the *Phoenix* at first. Since December 2026 Newport leaves three behind as he sails in June 1607, which fits the sources better (§11 of the history), and they have no young before October (`HOGS_BREED_FROM`), so that a pen is no food in the first year. An adviser stops the game: build a pen, eat them or not now. Two barrels each if eaten. In pens they breed, 3 to about 55 in 18 months if there is room, at 30 to a pen, so that a second is wanted in the end. Without a pen one strays every few weeks. The hungry steal them, and raiders who have their way take a third.
 - *The newcomers' summer* (`Health.is_first_summer()`). Whoever landed since the last one falls sick twice as easily from June to September. Captain Hale says so in May, while there is time to dig a well and build roofs.
 - *The sailors' trade* (`sailors.gd`). The second supply lies there until 1 December. Tools go to her a few at a time, for a barrel of food each (two made it a bargain, and forbidding it never worth while). The player hears of it once two are gone: let it be, forbid it, which takes a watch house with people in it, stops four fifths of it and is minded, or send her home at once, which London holds against the governor. What the sailors sell on also makes axes worth less to the neighbors.
 - *As measured* on five maps, with the test governor. The neighbors bringing the September corn leaves year 1 as it was: 49 dead by the New Year, 52 before. The newcomers' summer costs about 7 lives by October. Eight hogs by December 1608 are on the way to some 55 by the last winter. Without a rule, about 30 tools go to the sailors, half of what there is. At that point the colony has as much food either way, so the choice is between tools and content people.

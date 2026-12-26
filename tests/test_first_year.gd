@@ -5,6 +5,7 @@ extends "res://tests/test_case.gd"
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -74,8 +75,8 @@ func test_what_can_be_built_before_a_ship() -> void:
 			check_eq(waits, Defs.Unlock.GOLD, "what digging waits for")
 		elif kind == Defs.WATER_HOUSE:
 			check_eq(waits, Defs.Unlock.SPRING, "what a water house waits for")
-		elif kind == Defs.WATCH_HOUSE:
-			check_eq(waits, Defs.Unlock.TROUBLE, "what a watch house waits for")
+		elif kind in Research.UNAIDED:
+			check_eq(waits, Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
 		elif kind == Defs.HOG_PEN:
 			check_eq(waits, Defs.Unlock.HOGS, "what a hog pen waits for")
 		else:
@@ -200,7 +201,7 @@ func test_the_river_with_no_well() -> void:
 ## What only suggests a building is kept until it can be thought of.
 func test_nothing_is_suggested_too_soon() -> void:
 	var sim := _jamestown()
-	_skip_to(sim, 47)
+	_skip_to(sim, 100)  # The sturgeon have gone.
 	sim.catch_gone_bad = B.WARN_ROT
 	for i in 12:
 		Warnings.new_day(sim)
@@ -209,6 +210,39 @@ func test_nothing_is_suggested_too_soon() -> void:
 	for i in 12:
 		Warnings.new_day(sim)
 	check(sim.warnings.any(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.CATCH), "and never is after the ship")
+
+
+## The sturgeon bring up the smokehouse on 15 June, and it takes no engineer.
+func test_sturgeon_bring_the_smokehouse() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 31)
+	sim.catch_gone_bad = B.WARN_ROT
+	for i in 12:
+		Warnings.new_day(sim)
+	check(not Research.is_suggested(sim, Defs.SMOKEHOUSE), "it is brought up before the sturgeon")
+	check(Construction.waits_for(sim, Defs.SMOKEHOUSE) != Defs.Unlock.NONE, "it can be built before the sturgeon")
+	check(not Gifts._is_of_use(sim, Gifts.Gift.SMOKING), "the neighbors teach what is no use yet")
+	_skip_to(sim, 32)
+	check_eq(Calendar.text(sim.day()), "15 June 1607", "the day")
+	for i in 12:
+		Warnings.new_day(sim)
+	var told := sim.warnings.filter(func(given: Dictionary) -> bool: return given.get("building", "") == Defs.SMOKEHOUSE or given["kind"] == Warnings.Kind.STURGEON)
+	check_eq(told.map(func(given: Dictionary) -> int: return given["kind"]), [Warnings.Kind.GLUT], "what they say of the sturgeon")
+	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.NONE, "what it waits for")
+	check(Gifts._is_of_use(sim, Gifts.Gift.SMOKING), "and the neighbors can't teach more of it")
+	# The engineer still makes himself known when he comes.
+	_after(sim, 1)
+	for i in 12:
+		Warnings.new_day(sim)
+	sim.catch_gone_bad = 0
+	check(not Research.has_begun(sim), "he is taken to have begun")
+	# In Survival it is still for him to work out.
+	var other := _elsewhere()
+	_skip_to(other, 32)
+	for i in 12:
+		Warnings.new_day(other)
+	check(Warnings.was_said(other, Warnings.Kind.STURGEON) and not Warnings.was_said(other, Warnings.Kind.GLUT), "what they say elsewhere")
+	check(Construction.waits_for(other, Defs.SMOKEHOUSE) != Defs.Unlock.NONE, "it can be built at once elsewhere")
 
 
 func test_hunters_before_the_fish_go() -> void:

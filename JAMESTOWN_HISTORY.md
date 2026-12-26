@@ -693,6 +693,8 @@ Woods near Powhatan towns were open because firewood was gathered and undergrowt
 
 **Animals brought by the English:** pigs and chickens (many), goats and sheep (few), dogs, cats, **horses only from August 1609** (six mares and one or two stallions, all eaten that winter; a few more came from autumn 1610), **at least one donkey**, and rats by accident. **Cattle** came after the Starving Time: Dale found some at Jamestown in May 1611, and Gates brought between 60 and 200 that August.
 
+**When the first pigs came** is not recorded. The Virginia writers of 1612, in a passage on the spring of 1609, say that three sows had become sixty and more in eighteen months, and that near 500 chickens had raised themselves. That counts back to about the autumn of 1607. [B] for the numbers. The archaeologists' study of the bones from the second well holds that the first pigs and chickens probably came with the ships of May 1607, while saying that no record of it exists. [C] The first supply of January 1608 would fit too. The *Phoenix* of April 1608 fits worst, as it leaves only a year. Sources: Smith's *Generall Historie* (Arber's edition), and the [faunal analysis of the second well](https://historicjamestowne.org/wp-content/uploads/Faunal-Analysis-for-JR2158-FINAL.pdf), pp. 95–96 of the PDF.
+
 **The donkey** is in no written record. A study of 2025 found its bones among those of the horses eaten in the Starving Time. It was not from Britain, and was probably picked up on the way over, so it came by 1609. Wear on the bones shows that some of these animals were bridled and worked, and the study finds that they also bred in the colony. [A] for the animal, [B] for the rest.
 
 **Before August 1609 there was no draft animal at all.** Water, timber, earth and cargo were moved by people or by boat. Even in 1619 a letter from the colony complained of having no carpenters to make carts and ploughs, and nobody trained to use them. [B]
@@ -740,6 +742,8 @@ The Powhatan divided the year into five seasons.
 **Corn timing:** planted in April, ripe in August; planted in May, ripe in September; planted in June, ripe in October. That is about four months.
 
 **Sturgeon** were the colony's best fish: up to 52 and 68 in one draught of the net. They ran from late May to mid-September and were gone the rest of the year. In 1610 the men could catch none in late May. By then the nets had rotted.
+
+**Keeping the catch.** The Powhatan dried fish and meat on racks over a slow fire, and the provident kept some for scarce times (Smith). Smith says that by 1609 the more industrious colonists dried and pounded sturgeon to eat as bread. Strachey blamed the colonists for storing none for the months without sturgeon. No smokehouse is recorded in 1607. The Company later sent men to cure sturgeon for sale, and gave it up, as it spoiled in the heat. [B]
 
 ---
 

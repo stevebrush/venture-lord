@@ -81,6 +81,8 @@ const AGAINST_HURRY := -5  ## For sending a ship home before she had done what s
 ## Hogs. See hogs.gd. Each breeds so many of these parts of another in a day, so that 3 are 60 in
 ## a year and a half. With no pen, one strays in every HOG_STRAYS days.
 const HOGS_BREED := 55
+const HOGS_LEFT := 3  ## Sows that Newport leaves behind as he sails, at Jamestown.
+const HOGS_BREED_FROM := 140  ## 1 October 1607. They came ashore thin from the voyage.
 const HOG_WHOLE := 10000
 const HOGS_IN_PEN := 30
 const HOG_STRAYS := 20

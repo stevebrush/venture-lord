@@ -50,6 +50,9 @@ static func update_ship(sim: Colony) -> void:
 			sim.ship.at = Ship.At.LEAVING
 			sim.ship.ticks_left = B.TICKS_PER_DAY
 			sim.tell({"kind": "ship_left"})
+			if sim.ship.is_real and sim.ship.landings.is_empty():
+				sim.hogs += B.HOGS_LEFT
+				Warnings.say(sim, Warnings.Kind.HOGS, Defs.HOG_PEN)
 		Ship.At.LEAVING:
 			if sim.ship.landings.is_empty():  # The one that brought them. The next is planned.
 				sim.ship.at = Ship.At.SEA
@@ -111,11 +114,8 @@ static func _unload(sim: Colony) -> void:
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": cargo["axes"],
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
-		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "bonus": given, "hogs": voyage.get("hogs", 0),
+		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "bonus": given,
 	})
-	if voyage.has("hogs"):
-		sim.hogs += int(voyage["hogs"])
-		Warnings.say(sim, Warnings.Kind.HOGS, Defs.HOG_PEN)
 	sim.ship.hold = voyage.get("hold", 0)
 	sim.ship.sails_by = voyage.get("sails_by", 0)
 	sim.ship.boards += given if sim.ship.hold > 0 else 0

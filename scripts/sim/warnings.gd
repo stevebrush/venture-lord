@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -34,6 +34,7 @@ const BUILDS := {
 	Kind.WATER: Defs.WELL, Kind.THEFT: Defs.WATCH_HOUSE, Kind.CATCH: Defs.SMOKEHOUSE,
 	Kind.COLD_MEALS: Defs.KITCHEN, Kind.GRIEF: Defs.CHAPEL, Kind.HOMES: Defs.HOUSE,
 	Kind.SAIL: Defs.SAIL_CHURCH, Kind.DEAD: Defs.GRAVEYARD, Kind.BOARDS: Defs.CLAPBOARD_YARD,
+	Kind.GLUT: Defs.SMOKEHOUSE,
 }
 ## Those that bring nothing new to build or to do. They don't stop the game, and are only on the Advice page.
 const ADVICE_ONLY: Array[Kind] = [
@@ -41,7 +42,7 @@ const ADVICE_ONLY: Array[Kind] = [
 	Kind.FISH_LEAVE, Kind.STURGEON, Kind.NEWCOMERS,
 ]
 ## News, and not trouble, that comes before any of it.
-const FIRST: Array[Kind] = [Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
+const FIRST: Array[Kind] = [Kind.GLUT, Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
 ## Those that are news even when what would help has to wait for a ship. The rest are kept
 ## until it has come.
 const TOLD_ANYWAY: Array[Kind] = [Kind.WATER]
@@ -68,8 +69,7 @@ static func new_day(sim: Colony) -> void:
 			given["goal"] = Expedition.Goal.SPRING
 		if BUILDS.has(kind) and not sim.ship.keeps_waiting(BUILDS[kind]):
 			given["building"] = BUILDS[kind]
-			if kind == Kind.THEFT and sim.ship.is_real:  # A guard stood at Jamestown from the start, and it takes no engineer.
-				sim.studied[Defs.WATCH_HOUSE] = int(Defs.DEFS[Defs.WATCH_HOUSE]["study"])
+			_show_how(sim, BUILDS[kind])
 		elif kind == Kind.ENGINEER:
 			given["building"] = _to_study(sim)
 		sim.warnings.append(given)
@@ -86,9 +86,21 @@ static func say(sim: Colony, kind: Kind, building := "", goal := -1) -> void:
 	var given := {"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "sick_of": Health.main_cause(sim)}
 	if building != "":
 		given["building"] = building
+		_show_how(sim, building)
 	if goal >= 0:
 		given["goal"] = goal
 	sim.warnings.append(given)
+
+
+## What takes no engineer at Jamestown can be built as soon as it is brought up.
+static func _show_how(sim: Colony, building: String) -> void:
+	if sim.ship.is_real and Research.UNAIDED.has(building):
+		sim.studied[building] = int(Defs.DEFS[building]["study"])
+
+
+## Whether this is the first summer at Jamestown, before any ship from England.
+static func _is_first_summer(sim: Colony) -> bool:
+	return sim.ship.is_real and sim.ship.landings.is_empty()
 
 
 static func _may_say(sim: Colony, kind: Kind) -> bool:
@@ -149,8 +161,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return sim.day() >= B.WARN_NO_FIRE and not has(sim, Defs.COOK_FIRE, true) and not has(sim, Defs.KITCHEN, true)
 		Kind.THEFT:
 			return sim.thefts > sim.thieves_caught and not has(sim, Defs.WATCH_HOUSE, true)
-		Kind.CATCH:
-			return sim.catch_gone_bad >= B.WARN_ROT and not has(sim, Defs.SMOKEHOUSE, true)
+		Kind.CATCH:  # In the first summer at Jamestown, it is the sturgeon that make anyone think of it.
+			return not _is_first_summer(sim) and sim.catch_gone_bad >= B.WARN_ROT and not has(sim, Defs.SMOKEHOUSE, true)
 		Kind.COLD_MEALS:  # Though there is a cook fire. A kitchen has to stand by a well.
 			if not has(sim, Defs.COOK_FIRE) or not has(sim, Defs.WELL) or has(sim, Defs.KITCHEN, true):
 				return false
@@ -182,10 +194,12 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return Sailors.keep_her(sim) and sim.ship.tools_had >= B.WARN_TOOLS
 		Kind.NEWCOMERS:
 			return Calendar.is_in_season(sim.day(), B.WARN_SUMMER, Vector2i(B.FIRST_SUMMER.x + 1, 1)) and Health.count_new(sim) >= B.WARN_NEW
+		Kind.GLUT:
+			return _is_first_summer(sim) and Fishing.season(sim) == Fishing.Season.RUN
 		Kind.STURGEON:
-			return Fishing.season(sim) == Fishing.Season.RUN
+			return not _is_first_summer(sim) and Fishing.season(sim) == Fishing.Season.RUN
 		Kind.ENGINEER:
-			return sim.studying == "" and sim.studied.is_empty() and _to_study(sim) != ""
+			return sim.studying == "" and not Research.has_begun(sim) and _to_study(sim) != ""
 		Kind.BOARDS:
 			return Clapboard.is_time(sim)
 		Kind.LONDON:

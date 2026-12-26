@@ -15,7 +15,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 ## carried out, and the people, who come whatever was done. "hold": loads that it waits for
 ## before it sails home, and "sails_by": the day it goes without them, or goes at all if "trades", when its sailors
 ## deal with the settlers. "silent": it brings
-## no letter and no orders. "hogs": sows, to breed or to eat.
+## no letter and no orders.
 const JAMESTOWN: Array[Dictionary] = [
 	{  # Newport, from 20 December 1607 to 31 January. He sailed on 10 April.
 		"from": 220, "until": 262, "hold": 40, "sails_by": 332,
@@ -23,7 +23,7 @@ const JAMESTOWN: Array[Dictionary] = [
 	},
 	{  # The Phoenix, from 15 April 1608 to 10 May. She left England beside Newport, laden as he was,
 		# and knows no more than he did. She lay there until 2 June, and took home cedar.
-		"from": 337, "until": 362, "silent": true, "hogs": 3, "hold": B.CEDAR, "sails_by": 385,
+		"from": 337, "until": 362, "silent": true, "hold": B.CEDAR, "sails_by": 385,
 		"food": 200, "axes": 10, "hooks": 12, "muskets": 4, "copper": 40, "people": 50, "wives": 0,
 	},
 	{  # Newport again, from 15 September 1608 to 15 October. He lay there about two months, while his
@@ -52,7 +52,7 @@ enum Step { LANDED, REBUILD, GOLD, SMOKE, PLANTING }
 ## first, people had a storehouse, rough lodgings, and what they caught. The fort's first well
 ## was dug early in 1609, so it is early here, or a second summer would be as deadly.
 const OPENS := {
-	Defs.WELL: 1, Defs.CHAPEL: 1, Defs.SMOKEHOUSE: 1, Defs.KITCHEN: 1, Defs.FIELD: 1,
+	Defs.WELL: 1, Defs.CHAPEL: 1, Defs.KITCHEN: 1, Defs.FIELD: 1,
 	Defs.OUTPOST: 2,
 	Defs.HOUSE: 3,  # The first wives come with the second supply, after the Phoenix.
 	Defs.COOPERAGE: 3,  # With the order for staves.
@@ -60,7 +60,7 @@ const OPENS := {
 ## And for those that come with the first, how far things have to have got since.
 const OPENS_AT := {
 	Defs.WELL: Step.REBUILD, Defs.CHAPEL: Step.REBUILD, Defs.KITCHEN: Step.REBUILD,
-	Defs.FIELD: Step.PLANTING, Defs.SMOKEHOUSE: Step.PLANTING,
+	Defs.FIELD: Step.PLANTING,
 }
 const ALL_MET := 10  ## Orders, or more. The first voyage was fitted out before anyone could judge.
 const GOODS: Array[String] = ["food", "axes", "hooks", "muskets", "copper"]

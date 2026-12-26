@@ -17,11 +17,19 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 
 ## All that there is for him to work out.
 const KINDS: Array[String] = [Defs.WELL, Defs.WATCH_HOUSE, Defs.SMOKEHOUSE, Defs.CHAPEL, Defs.KITCHEN, Defs.HOUSE, Defs.COOPERAGE]
+## Those that take no engineer at Jamestown. A guard stood there from the start, and the
+## neighbors smoked their fish over racks for anyone to see.
+const UNAIDED: Array[String] = [Defs.WATCH_HOUSE, Defs.SMOKEHOUSE]
 
 
 ## Whether this can be built as far as he is concerned.
 static func is_known(sim: Colony, kind: String) -> bool:
 	return sim.studied.get(kind, 0) >= _days(kind)
+
+
+## Whether he has worked on anything yet.
+static func has_begun(sim: Colony) -> bool:
+	return sim.studied.keys().any(func(kind: String) -> bool: return not sim.ship.is_real or not UNAIDED.has(kind))
 
 
 ## Whether an adviser has suggested it, or London has asked for it.

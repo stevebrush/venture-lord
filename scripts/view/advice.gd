@@ -260,7 +260,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.HOMES:
 			return _says("People need homes of their own", Widgets.SAILOR, "They lie thirty to a room, and what one man has on Monday they all have by Sunday. It's no place to put a family, either. Ask our engineer to work out a house.")
 		Warnings.Kind.HOGS:
-			return _says("The Phoenix has brought sows", Widgets.SOLDIER, "Three sows, and in pig by the look of them. That's pork for a day or two, if you say so. My father went hungry a whole winter sooner than touch his. Give them a pen, and leave them be, and there'd be more hogs here than people one day. They'll wander off into the woods without one.")
+			return _says("Captain Newport has left us three sows", Widgets.SOLDIER, "Three sows, and thin from the voyage. That's pork for a day or two, if you say so. My father went hungry a whole winter sooner than touch his. Give them a pen, and leave them be, and they'll have young by the autumn, and there'd be more hogs here than people one day. They'll wander off into the woods without one.")
 		Warnings.Kind.SAILORS:
 			var hers := "A watch at the landing would stop the most of it, and they'll hate you for that." if Sailors.has_watch(sim) else "We've no watch to stop it."
 			return _says("Our tools are going to the ship", Widgets.SAILOR, "%d tools gone since she dropped anchor, and there's butter and ship's cheese in half the tents. They row out after dark, and the sailors sell the lot to the %s for furs. I know how it's done, for I've done it. %s You could send her home now, and answer to London for it. Or let it be, if we need the food more than the axes." % [
@@ -270,6 +270,8 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("They weren't here last summer", Widgets.SOLDIER, "The new men say the worst is over. They never saw this place in the heat. I think the sickness will find them first, as it found us. Before it turns hot, I want them drinking from a good well, and under a roof.")
 		Warnings.Kind.STURGEON:
 			return _says("Sturgeon!", Widgets.SAILOR, "Come down to the water, quick! Fish as long as two men, leaping clear out of the river, more than I've seen in all my years at sea. The whole river's alive with them. Get every net we have in the water!")
+		Warnings.Kind.GLUT:
+			return _says("The river is full of sturgeon", Widgets.SAILOR, "Come down to the water, quick! Fish as long as two men, leaping clear out of the river. The whole river's alive with them. We'll take more than we can eat, and it's green in three days. The people here lay theirs over a slow fire, and it keeps. Give me lumber for a smokehouse, and wood to burn in it, and we can put some by while they last.")
 		Warnings.Kind.ENGINEER:
 			return _says("The engineer is ready for you", Widgets.ENGINEER, "I can work out how to build what this place needs, with what there is to be had here. One thing at a time, mind. Tell me what you want first, and I'll come to you when it's done.")
 		Warnings.Kind.SAIL:

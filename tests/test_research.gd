@@ -108,7 +108,7 @@ func test_research_each_trouble_suggests_something() -> void:
 			_add(sim, Defs.COOK_FIRE)
 			_add(sim, Defs.WELL),
 	}
-	var for_him := Warnings.BUILDS.values().filter(func(kind: String) -> bool: return Research.KINDS.has(kind))
+	var for_him := Warnings.BUILDS.keys().filter(func(kind: Warnings.Kind) -> bool: return Research.KINDS.has(Warnings.BUILDS[kind]) and kind != Warnings.Kind.GLUT)  # Which is only for Jamestown.
 	check_eq(bring_on.size(), for_him.size(), "troubles tried")
 	for kind: Warnings.Kind in bring_on:
 		bring_on[kind].call()
@@ -182,7 +182,7 @@ func test_research_has_words() -> void:
 		var said := Advice.warning(sim, {"kind": Warnings.Kind.PLANS, "day": 0, "building": kind})
 		check(said["title"] != "" and said["say"].length() > 40, "of a %s he says '%s'" % [kind, said["say"]])
 	for kind: Warnings.Kind in Warnings.BUILDS:
-		if not Research.KINDS.has(Warnings.BUILDS[kind]):  # A hunter's camp can be built at once.
+		if not Research.KINDS.has(Warnings.BUILDS[kind]) or kind == Warnings.Kind.GLUT:  # A hunter's camp can be built at once, and a smokehouse at Jamestown.
 			continue
 		var given := {"kind": kind, "day": 0, "building": Warnings.BUILDS[kind]}
 		check(Advice.warning(sim, given)["say"].contains("our engineer"), "nobody speaks of the engineer: '%s'" % Advice.warning(sim, given)["say"])

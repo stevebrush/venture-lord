@@ -138,7 +138,10 @@ func _add_jamestown() -> void:
 	var may := _row("May 1607")
 	_add_event(may, "The first visit", {"type": "dev_visit"}, "A hundred armed men come to see who has landed", Trading.comes_first)
 	_add_event(may, "The great attack", {"type": "dev_attack"}, "Two hundred, who burn nothing", _can_attack)
-	_add_event(_row("June 1607"), "Newport sails", {"type": "dev_ship"}, "The ship that brought the colony goes home", _can_sail)
+	var june := _row("June 1607")
+	_add_event(june, "The sturgeon", {"type": "dev_bring_up", "kind": Warnings.Kind.GLUT}, "An adviser brings up the smokehouse, as he does on 15 June", func(sim: Colony) -> bool: return sim.ship.landings.is_empty() and not Warnings.was_said(sim, Warnings.Kind.GLUT))
+	_add_event(june, "Newport sails", {"type": "dev_ship"}, "The ship that brought the colony goes home, and leaves three sows", _can_sail)
+	_add_event(june, "Three sows", {"type": "dev_hogs", "count": 3}, "As he leaves them. Again for three more", func(_sim: Colony) -> bool: return true)
 	_add_event(_row("Summer 1607"), "A sail to pray under", {"type": "dev_bring_up", "kind": Warnings.Kind.SAIL}, "An adviser brings it up when spirits begin to drop", func(sim: Colony) -> bool: return not Warnings.was_said(sim, Warnings.Kind.SAIL))
 	_add_event(_row("September 1607"), "The private store", {"type": "dev_store"}, "Men say that the governor keeps food back, as they said of Wingfield", func(sim: Colony) -> bool: return not PrivateStore.is_asked(sim))
 	_add_event(_row("October 1607"), "Clapboard", {"type": "dev_bring_up", "kind": Warnings.Kind.BOARDS}, "A sailor says what London would be glad of", func(sim: Colony) -> bool: return not Warnings.was_said(sim, Warnings.Kind.BOARDS))
@@ -156,7 +159,6 @@ func _add_jamestown() -> void:
 			return sim.ship.at == Ship.At.SEA and sim.ship.landings.size() == i
 		)
 		if i == 1:
-			_add_event(line, "Three sows", {"type": "dev_hogs", "count": 3}, "As the Phoenix lands them. Again for three more", func(_sim: Colony) -> bool: return true)
 			_add_event(line, "The new men's summer", {"type": "dev_newcomers"}, "An adviser speaks of it. They sicken twice as often until October", func(sim: Colony) -> bool: return Health.count_new(sim) > 0)
 		elif i == 2:
 			_add_event(line, "Tools go to the ship", {"type": "dev_sailors"}, "Two of them, and an adviser speaks of it", Sailors.keep_her)

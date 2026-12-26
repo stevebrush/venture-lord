@@ -143,6 +143,9 @@ static func _act(sim: Colony, settler: Settler) -> void:
 
 
 static func _look_for_work(sim: Colony, settler: Settler) -> void:
+	if settler.carrying != B.Good.NONE:  # Whatever they were taking it for is over.
+		give_up(sim, settler)
+		return
 	if settler.wait > 0 and not _drills_today(sim, settler):
 		settler.wait -= 1
 		return

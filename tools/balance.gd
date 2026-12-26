@@ -4,7 +4,7 @@ extends SceneTree
 ##   Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=8 --days=365
 ##
 ## It builds a graveyard once someone has died.
-## Add --hogs=keep to pen the sows that the Phoenix brings, or --hogs=eat to eat them. Otherwise they stray.
+## Add --hogs=keep to pen the sows that Newport leaves, or --hogs=eat to eat them. Otherwise they stray.
 ## Add --sailors=forbid (with --watch=yes) or --sailors=send for what is done about the trade with the second supply.
 ## Add --save=/tmp/game to keep how each map stood at the end, and --load=/tmp/game to go on from there
 ## up to --days, so that several ways to play a later year needn't each play the ones before it.
@@ -16,7 +16,8 @@ extends SceneTree
 ## Add --outpost=yes to build an outpost after the first cook fire, and a hunter's camp
 ## near it, or --outpost=well to dig a well there first.
 ## Add --kitchen=yes to build a kitchen once there is a well, and let the cook fires go.
-## Add --smoke=yes to build a smokehouse once there is a hunter's camp.
+## Add --smoke=yes to build a smokehouse once there is a hunter's camp, or --smoke=first to begin nothing else
+## until there is the lumber for it.
 ## Add --racks=yes to take the lesson in smoking whenever it is offered.
 ## Add --well=hollow to dig a well in a green hollow as soon as there is a storehouse and a
 ## fire, and put the fires by it, as a careful player would.
@@ -51,6 +52,7 @@ extends SceneTree
 ##
 ## Add --water=10 to look for a spring and build a water house by the fires, with that many people to
 ## fill it until September, and --towers=2 to put so many watchtowers along their way once there is trouble.
+## With --houses-of-water=2 there are two, each by a fire of its own and with that many people.
 ## With --spring=20 they only look for it on day 20, and otherwise on day 6.
 ##
 ## Add --regard=60 to hold what the neighbors think of the colony at that or more, as if by a good diplomat.
@@ -370,6 +372,10 @@ func _govern(sim: Colony) -> void:
 				if fire.kind == Defs.COOK_FIRE and fire.done and Kitchens.is_nearly_full(kitchens[0]):
 					sim.apply_command({"type": "dismantle", "id": fire.id})
 					break
+	if _options.get("smoke", "") == "first" and Construction.waits_for(sim, Defs.SMOKEHOUSE) == Defs.Unlock.NONE and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE):
+		if not _build(sim, Defs.SMOKEHOUSE):  # Nothing else is begun until there is the lumber for it.
+			_staff_everything(sim)
+			return
 	if _options.get("smoke", "") == "yes" and Construction.waits_for(sim, Defs.SMOKEHOUSE) == Defs.Unlock.NONE:
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE):
 			_build(sim, Defs.SMOKEHOUSE)
@@ -610,15 +616,18 @@ func _see_to_water(sim: Colony) -> void:
 	if fires.is_empty():
 		return
 	var houses := sim.buildings.filter(WaterHouse.is_one)
-	if houses.is_empty():
+	if houses.size() < int(_options.get("houses-of-water", "1")) and houses.all(func(each: Building) -> bool: return each.done):
 		_free_some(sim, 4)
-		_place_near(sim, Defs.WATER_HOUSE, fires.back().cell, 12)
+		_place_near(sim, Defs.WATER_HOUSE, fires[-1 - houses.size() % fires.size()].cell, 12)
+	if houses.is_empty():
 		return
 	var house: Building = houses[0]
 	if not house.done:
 		return
 	var is_wanted := not Calendar.is_in_season(sim.day(), Vector2i(9, 1), Vector2i(4, 1))
-	_keep_at(sim, house, int(_options["water"]) if is_wanted else 0)
+	for each: Building in houses:
+		if each.done:
+			_keep_at(sim, each, int(_options["water"]) if is_wanted else 0)
 	var towers := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.WATCHTOWER)
 	for tower: Building in towers:
 		if tower.done:

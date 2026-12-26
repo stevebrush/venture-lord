@@ -1,6 +1,7 @@
 extends RefCounted
-## The colony's hogs. Three sows came ashore in the spring of 1608, and "in eighteene moneths,
-## increased 60, and od Piggs", John Smith wrote. They find their own food, and are left be or
+## The colony's hogs. Newport leaves three sows behind as he sails, in June 1607. When they
+## really came isn't known, but by the spring of 1609 three had "in eighteene moneths, increased 60 and od Piggs", John
+## Smith wrote, which puts their first young in the autumn of 1607. They find their own food, and are left be or
 ## eaten: that is all there is to decide, and it is hardest when people are hungry.
 ##
 ## In a pen they breed, up to as many as it has room for. With none they stray, one after
@@ -33,7 +34,7 @@ static func here(sim: Colony, pen: Building) -> int:
 
 
 static func are_breeding(sim: Colony) -> bool:
-	return sim.hogs >= 2 and sim.hogs < room(sim)
+	return sim.day() >= B.HOGS_BREED_FROM and sim.hogs >= 2 and sim.hogs < room(sim)
 
 
 ## About how many more there would be in a month.

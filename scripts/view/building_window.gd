@@ -720,7 +720,7 @@ func _hogs_row() -> Dictionary:
 	if Hogs.a_month(_sim) > 0:
 		more = "About %d more a month" % Hogs.a_month(_sim)
 	elif not Hogs.are_breeding(_sim):
-		more = "Too few to breed" if _sim.hogs < 2 else "No room for more"
+		more = "Too few to breed" if _sim.hogs < 2 else "Too thin to breed before the autumn" if _sim.day() < B.HOGS_BREED_FROM else "No room for more"
 	var count := 1 if here < 10 else 5
 	return {
 		"heading": "Hogs", "text": "%d of %d\n%s\nEach is %s of pork" % [here, B.HOGS_IN_PEN, more, Widgets.barrels(B.HOG_BARRELS)],

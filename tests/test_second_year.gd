@@ -198,22 +198,32 @@ func test_newcomers_sicken_more() -> void:
 # --- The sows --------------------------------------------------------------------
 
 
-func test_hogs_come_with_the_phoenix() -> void:
-	var sim := _with_ship(0, 250)
-	check_eq(sim.hogs, 0, "hogs with the first supply")
+func test_hogs_are_left_as_newport_sails() -> void:
+	var sim := _jamestown()
+	check_eq(sim.hogs, 0, "hogs at the landing")
 	check_eq(Construction.waits_for(sim, Defs.HOG_PEN), Defs.Unlock.HOGS, "what a pen waits for")
-	sim = _with_ship(1, 360)
-	check_eq([sim.hogs, sim.ship.landings[-1]["hogs"]], [3, 3], "hogs with the Phoenix")
+	check_eq(sim.apply_command({"type": "dev_ship"}), "", "sending the ship home")
+	for i in 3 * B.TICKS_PER_DAY:
+		sim.tick()
+	check(sim.ship.at != Ship.At.HERE, "she is still here")
+	check_eq(sim.hogs, B.HOGS_LEFT, "hogs once she has sailed")
 	check_eq(Construction.waits_for(sim, Defs.HOG_PEN), Defs.Unlock.NONE, "what it waits for now")
 	var said := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.HOGS)
 	check_eq(said.size(), 1, "times somebody speaks of them")
 	check_eq(said[0].get("building", ""), Defs.HOG_PEN, "what he would build")
 	check(Advice.warning(sim, said[0])["say"].contains("Three sows"), "what he says")
+	_build(sim, Defs.HOG_PEN)
+	sim.hogs = 3
+	check(not Hogs.are_breeding(sim), "they breed in the first summer")
+	sim.tick_count = B.HOGS_BREED_FROM * B.TICKS_PER_DAY
+	check(Hogs.are_breeding(sim), "they don't breed in the autumn")
+	check_eq(_with_ship(1, 360).hogs, 0, "hogs with the Phoenix")
 
 
 ## Three left be in a pen are about sixty in a year and a half, if there is room for them.
 func test_hogs_breed_in_a_pen() -> void:
 	var sim := _jamestown()
+	sim.tick_count = B.HOGS_BREED_FROM * B.TICKS_PER_DAY
 	sim.hogs = 3
 	var first := _build(sim, Defs.HOG_PEN)
 	check_eq(Hogs.here(sim, first), 3, "hogs in it")

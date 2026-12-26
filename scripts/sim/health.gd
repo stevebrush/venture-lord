@@ -211,7 +211,7 @@ static func get_well(sim: Colony, settler: Settler) -> void:
 	settler.sick = 0
 	_fade(settler, B.TAINT_AFTER)
 	if settler.site == 0:
-		settler.clear_task()
+		Tasks.give_up(sim, settler)  # They may still have been carrying something when they were sent home.
 	sim.revision += 1
 
 
