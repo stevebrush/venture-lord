@@ -14,6 +14,11 @@ const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 
 const FILTERS := {
 	Filter.EVERYONE: "Everyone", Filter.IDLE: "Idle", Filter.WORKING: "Working",
@@ -110,6 +115,11 @@ func _init() -> void:
 	body.add_child(_mood)
 
 
+func _turn_to_first_tab() -> void:
+	_filter = Filter.values()[0]
+	_thought = ""
+
+
 func open(sim: Colony) -> void:
 	_sim = sim
 	visible = true
@@ -152,7 +162,7 @@ func show_jobs() -> void:
 ## Everywhere that has people or wants some, those with something wrong first.
 static func places_with_work(sim: Colony) -> Array[Building]:
 	var found := sim.buildings.filter(func(each: Building) -> bool:
-		return sim.needs_people(each) or each.choosing_seed or not sim.workers_at(each.id).is_empty()
+		return Crews.needs_people(sim, each) or not sim.workers_at(each.id).is_empty()
 	)
 	var wanting := found.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each))
 	for place: Building in found:
@@ -169,9 +179,9 @@ func _is_grouped() -> bool:
 func _passes(settler: Settler) -> bool:
 	match _filter:
 		Filter.IDLE:
-			return settler.is_idle()
+			return settler.is_idle() and not Crews.has_own_work(_sim, settler)
 		Filter.WORKING:
-			return settler.site != 0
+			return settler.site != 0 or Crews.has_own_work(_sim, settler)
 		Filter.HUNGRY:
 			return settler.hunger_state() != Settler.Hunger.FED
 		Filter.SICK:
@@ -198,7 +208,7 @@ func _make_rows() -> void:
 	elif _filter == Filter.DEAD:
 		for who in _sim.dead:
 			_list.add_child(Widgets.label("%s died %s on %s" % [
-				who["name"], "exploring" if who["of"] == "exploring" else "of %s" % who["of"], Calendar.text(who["day"])
+				who["name"], who["of"] if who["of"] in ["exploring", "fighting"] else "of %s" % who["of"], Calendar.text(who["day"])
 			]))
 	elif _is_grouped():
 		for group in Widgets.all_complaints(_sim):
@@ -231,7 +241,7 @@ func _make_rows() -> void:
 func _rank(settler: Settler) -> Variant:
 	match _order:
 		Order.TRADE:
-			return -settler.skill
+			return "%d %s" % [9 - settler.skill, Widgets.trade(settler) if Widgets.trade(settler) != "" else "~"]  # The unskilled last.
 		Order.DOING:
 			return settler.site
 		Order.FOOD:
@@ -294,12 +304,12 @@ func _fill_rows() -> void:
 	var away := _sim.away_count()
 	_summary.text = "%s: %d idle, %d at work, %d sick. %d hungry, %d unhappy, %d housed. %d died." % [
 		Widgets.people(_sim.settlers.size()), _sim.idle_count(),
-		_sim.settlers.size() - _sim.idle_count() - _sim.count_sick(), _sim.count_sick(),
-		_sim.count_hungry(), unhappy,
-		_sim.housed(), _sim.dead.size(),
+		_sim.settlers.size() - _sim.idle_count() - Health.count_sick(_sim), Health.count_sick(_sim),
+		Food.count_hungry(_sim), unhappy,
+		Housing.housed(_sim), _sim.dead.size(),
 	]
 	if away > 0:
-		_summary.text += " %d more away exploring." % away
+		_summary.text += " %d of them are out exploring." % away
 	var is_people := not _is_grouped() and _filter not in [Filter.JOBS, Filter.DEAD]
 	var who := _sim.settler_by_id(chosen) if is_people else null
 	_headings.modulate.a = 1.0 if is_people else 0.0  # Keeps its room.
@@ -312,24 +322,33 @@ func _fill_rows() -> void:
 		_chosen_line.text = "Whatever needs something comes first. Click one to go there."
 	elif _is_grouped():
 		_chosen_line.text = "Complaints come first, the worst for morale at the top. Click one to see who says it."
+	elif _filter == Filter.SICK and Health.count_sick(_sim) > 0:
+		_chosen_line.text = Widgets.sentence(Widgets.sick_counts(_sim)) + "."
 	_mood.text = ""
 	if who != null:
 		_chosen_line.text = "%s: %s" % [who.name, Widgets.person_doing(_sim, who)]
+		if who.sick > 0 and who.site != 0:
+			_chosen_line.text += ", and %s" % Widgets.sick_from(who)
 		var says: Array[String] = []
 		for line in Widgets.thoughts(_sim, who):
 			if line == Widgets.COMPLAINTS[B.Complaint.GRIEF]:
 				line = "I miss %s" % who.mourns
 			says.append("“%s.”" % line)
-		_mood.text = "%s by nature, and %s. %s" % [
-			Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale), " ".join(says)
+		var site := _sim.building_by_id(who.site)
+		if who.prefers() != Defs.Work.NONE and (site == null or site.work_kind() != who.prefers()):
+			says.append("Would sooner be %s." % Widgets.WORKS[who.prefers()])
+		var spouse := _sim.settler_by_id(who.spouse)
+		_mood.text = "%s%s%s%s by nature, and %s. %s" % [
+			Widgets.trade_note(who), "Never had a summer here, and sickens easily. " if Health.is_first_summer(_sim, who) else "",
+			"Married to %s. " % spouse.name if spouse != null else "", Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale, who.spirits), " ".join(says)
 		]
 	for id in _rows:
 		var settler := _sim.settler_by_id(id)
 		var parts := _rows[id]
 		parts["button"].set_pressed_no_signal(id == chosen)
 		parts[Order.NAME].text = settler.name
-		parts[Order.TRADE].text = Widgets.SKILLS[settler.skill].capitalize()
-		parts[Order.DOING].text = Widgets.sentence(Widgets.person_doing(_sim, settler))
+		parts[Order.TRADE].text = Widgets.trade(settler).capitalize()
+		parts[Order.DOING].text = Widgets.sentence(Widgets.sick_from(settler) if _filter == Filter.SICK else Widgets.person_doing(_sim, settler))
 		var full := 1.0 - settler.hunger / float(B.DEAD_AT)
 		Widgets.fill_bar(parts[Order.FOOD], full, settler.hunger_state())
 		Widgets.fill_bar(parts[Order.MORALE], settler.morale / 100.0, (

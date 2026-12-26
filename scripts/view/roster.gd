@@ -10,8 +10,11 @@ enum Filter { EVERYONE, IDLE, CARPENTERS, WOODSMEN }
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const FILTERS := {
@@ -28,8 +31,6 @@ const HANDFUL := 5
 var _sim: Colony
 var _building: Building
 var _picked: Array[int] = []
-var _taken: Array[int] = []  ## People who are going somewhere else already.
-var _began_with := 0
 var _filter := Filter.EVERYONE
 
 var _needs: Label
@@ -93,12 +94,10 @@ func _init() -> void:
 	bottom.add_child(_use)
 
 
-## Opens with these people ticked. Anyone in `taken` can't be chosen.
-func open(sim: Colony, building: Building, workers: Array[int], taken: Array[int] = []) -> void:
+## Opens with these people ticked.
+func open(sim: Colony, building: Building, workers: Array[int]) -> void:
 	_sim = sim
 	_building = building
-	_taken = taken
-	_began_with = workers.size()
 	_picked = workers.duplicate()
 	_make_rows()
 	_show_only(Filter.EVERYONE)
@@ -121,7 +120,7 @@ func _show_only(filter: Filter) -> void:
 func _make_rows() -> void:
 	Widgets.clear(_list)
 	_rows.clear()
-	var order := _sim.candidates(_building)
+	var order := Crews.candidates(_sim, _building)
 	for first: bool in [true, false]:
 		for id in order:
 			if _picked.has(id) == first:
@@ -140,21 +139,23 @@ func _add_row(settler: Settler) -> void:
 	line.offset_right = -8
 	line.add_theme_constant_override("separation", 10)
 	button.add_child(line)
-	if not _sim.is_free_for(settler, _building):
+	if not Crews.is_free_for(settler, _building):
 		button.tooltip_text = "They have a job already. Take them off it first, where they work."
 	var box := Widgets.picture()
 	line.add_child(box)
 	var name_label := Widgets.label(settler.name)
 	name_label.custom_minimum_size.x = 180
-	var skill := Widgets.label(Widgets.SKILLS[settler.skill].capitalize())
+	var skill := Widgets.label(Widgets.trade(settler).capitalize())
 	skill.custom_minimum_size.x = 90
 	var site := _sim.building_by_id(settler.site)
 	var where := "Idle" if site == null else site.title()
-	if settler.site < 0 or _taken.has(settler.id):
+	if settler.site < 0:
 		where = "Exploring"
 	var state := Widgets.person_state(settler)
 	if state == "" and settler.dislikes(_building.work_kind()):
 		state = "would hate it"
+	elif state == "" and _building.work_kind() != Defs.Work.NONE and settler.prefers() == _building.work_kind():
+		state = "would like it"
 	var doing := Widgets.label(where if state == "" else "%s, %s" % [where, state])
 	for part: Label in [name_label, skill, doing]:
 		line.add_child(part)
@@ -177,7 +178,7 @@ func _change_by(step: int) -> void:
 		if step < 0:
 			_picked.pop_back()
 			continue
-		for id in _sim.candidates(_building):
+		for id in Crews.candidates(_sim, _building):
 			if not _picked.has(id) and _can_add(id):
 				_picked.append(id)
 				break
@@ -185,10 +186,8 @@ func _change_by(step: int) -> void:
 
 
 func _can_add(id: int) -> bool:
-	if _taken.has(id):
-		return false
 	var settler := _sim.settler_by_id(id)
-	return _sim.is_free_for(settler, _building) and _picked.size() < _sim.workers_max(_building)
+	return Crews.is_free_for(settler, _building) and _picked.size() < Crews.workers_max(_sim, _building)
 
 
 func _refresh() -> void:
@@ -209,8 +208,9 @@ func _refresh() -> void:
 
 	var count := _picked.size()
 	var most := _building.workers_full()
-	var varies := _building.crew_varies()
-	var fewest := _building.workers_fewest() if varies else maxi(1, _sim.crew_to_choose(_building))
+	# Once it has been started, it goes on with as few as the player likes.
+	var fewest := _building.workers_fewest() if _sim.building_by_id(_building.id) == null else 1
+	var varies := fewest < most
 	if not varies:
 		_needs.text = "Takes %s." % Widgets.people(most)
 	elif fewest > 1:
@@ -218,34 +218,31 @@ func _refresh() -> void:
 	else:
 		_needs.text = "Takes up to %d people." % most
 	if count >= most:
-		_needs.text += " Untick someone to choose another."
-	elif count >= _sim.workers_max(_building):
-		_needs.text += " There are no axes left for more."
+		_needs.text += " Untick someone to choose another%s." % (", or do with fewer" if varies else "")
+	elif count >= Crews.workers_max(_sim, _building):
+		_needs.text += " There are no %s left for more." % Crews.TOOL_NAMES.get(Tools.needed_at(_building), "tools")
 	elif not _rows.keys().any(func(id: int) -> bool: return not _picked.has(id) and _can_add(id)):
 		_needs.text += " Nobody else is idle."
 
 	_summary.text = "%d chosen" % count
-	var days := _sim.days_to_build(_building, _picked)
+	var days := Construction.days_to_build(_sim, _building, _picked)
 	if count > 0 and count < fewest:
 		_summary.text += ", %d more needed" % (fewest - count)
-	elif days > 0 and not _building.done:
+	elif days > 0 and not _building.done and not _building.dismantling:
 		_summary.text += ", %s of building" % Widgets.about(days)
 	Widgets.tint(_summary, Widgets.WAX if count < fewest else Widgets.INK)
 
 	var emptying := count == 0 and not _sim.workers_at(_building.id).is_empty()
 	_use.text = "Send everyone home" if emptying else "Use %s" % Widgets.people(count)
-	if count == 0 and _building.kind == Defs.PARTY and _began_with > 0:
-		emptying = true
-		_use.text = "Send nobody"
 	for button in _handfuls:
 		button.visible = varies and most >= BIG_CREW
-	_use.disabled = not emptying and (count < fewest or _sim.workers_problem(_building, _picked) != "")
+	_use.disabled = not emptying and (count < fewest or Crews.workers_problem(_sim, _building, _picked) != "")
 
 
 func _passes(settler: Settler) -> bool:
 	match _filter:
 		Filter.IDLE:
-			return settler.is_idle()
+			return settler.is_idle() and not Crews.has_own_work(_sim, settler)
 		Filter.CARPENTERS:
 			return settler.skill == B.Skill.CARPENTER
 		Filter.WOODSMEN:

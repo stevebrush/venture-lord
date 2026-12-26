@@ -1,0 +1,189 @@
+extends RefCounted
+## The fire at Jamestown. On 7 January 1608, five days after the first supply came in, the
+## newcomers "accidentally fired their quarters and so the towne, which being but thatched with
+## reeds, the fire was so fierce as it burnt their Pallisado's", in that extreme frost.
+##
+## A home where a fire is lit catches, and it can't be saved. The fire jumps to any roof right
+## beside it, and from that to the next. But people with buckets can keep some of them wet,
+## as many as there are hands for, and a fire can't get past those. The player says which. A
+## building burns for a day and is gone, with whatever is in it.
+##
+## Raiders set buildings alight too, one or two at a time. See fighting.gd.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
+
+
+## Whether it has a roof that would burn.
+static func can_burn(building: Building) -> bool:
+	return building.done and building.def()["covered"]
+
+
+## Whether a fire could jump from one of these to the other.
+static func jumps(from: Rect2i, to: Rect2i) -> bool:
+	return from.grow(B.FIRE_JUMPS).intersects(to)
+
+
+## What stands close enough to an area for a fire to jump between them.
+static func near(sim: Colony, rect: Rect2i) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool: return can_burn(each) and each.rect() != rect and jumps(rect, each.rect()))
+
+
+## What burns, as [id, how many jumps from the first], if people keep these `saved` ones wet.
+static func spread(sim: Colony, first: Building, saved: Array) -> Array[Array]:
+	var burning: Array[Array] = [[first.id, 0]]
+	var reached := {first.id: true}
+	for id in sim.fire.get("also", []):
+		if sim.building_by_id(id) != null:
+			burning.append([id, 0])
+			reached[id] = true
+	var i := 0
+	while i < burning.size():
+		var from := sim.building_by_id(burning[i][0])
+		for other in near(sim, from.rect()):
+			if not reached.has(other.id) and not saved.has(other.id):
+				reached[other.id] = true
+				burning.append([other.id, int(burning[i][1]) + 1])
+		i += 1
+	return burning
+
+
+static func is_burning(sim: Colony) -> bool:
+	return not sim.fire.is_empty()
+
+
+## Whether this building is alight now, so that it can be drawn so.
+static func is_alight(sim: Colony, building: Building) -> bool:
+	return is_burning(sim) and sim.fire["burning"].any(func(each: Array) -> bool:
+		return each[0] == building.id and _elapsed(sim) >= int(each[1]) * B.FIRE_CATCHES
+	)
+
+
+static func _elapsed(sim: Colony) -> int:
+	return sim.tick_count - int(sim.fire["began"])
+
+
+## Everything that would burn if nobody did anything, but for the buildings it began in.
+static func at_risk(sim: Colony) -> Array[Building]:
+	var found: Array[Building] = []
+	for each in spread(sim, sim.building_by_id(sim.fire["first"]), []).slice(1 + sim.fire["also"].size()):
+		found.append(sim.building_by_id(each[0]))
+	return found
+
+
+## How many buildings there are people enough to keep wet.
+static func can_save(sim: Colony) -> int:
+	return hands(sim) / B.FIRE_HANDS
+
+
+static func hands(sim: Colony) -> int:
+	return sim.settlers.filter(func(each: Settler) -> bool: return each.site >= 0 and each.sick == 0).size()
+
+
+## Whether there is still time to choose.
+static func can_choose(sim: Colony) -> bool:
+	return is_burning(sim) and _elapsed(sim) < B.FIRE_CATCHES
+
+
+## The player says which to save.
+static func fight(sim: Colony, saved: Array) -> String:
+	if not can_choose(sim):
+		return "It is too late for that."
+	if saved.size() > can_save(sim):
+		return "There aren't people enough to save so many."
+	var there := at_risk(sim).map(func(each: Building) -> int: return each.id)
+	if not saved.all(func(id: int) -> bool: return there.has(id)):
+		return "The fire isn't near that."
+	sim.fire["saved"] = saved.duplicate()
+	sim.fire["burning"] = spread(sim, sim.building_by_id(sim.fire["first"]), saved)
+	return ""
+
+
+## Sets a building alight. Until the player says otherwise, people save what they would think
+## of first: the food, and then the roofs over most heads.
+static func start(sim: Colony, first: Building) -> void:
+	sim.fires += 1
+	_light(sim, first, [], false)
+
+
+## Raiders have set these alight. It doesn't count as the fire of the first winter.
+static func start_raid(sim: Colony, ids: Array) -> void:
+	_light(sim, sim.building_by_id(ids[0]), ids.slice(1), true)
+
+
+static func _light(sim: Colony, first: Building, also: Array, by_raiders: bool) -> void:
+	sim.fire = {
+		"began": sim.tick_count, "first": first.id, "also": also, "by_raiders": by_raiders,
+		"saved": [], "burning": [], "food": 0, "lost": 0, "homeless": 0,
+	}
+	var saved: Array[int] = []
+	for i in can_save(sim):
+		var left := spread(sim, first, saved).slice(1 + also.size())
+		if left.is_empty():
+			break
+		left.sort_custom(func(a: Array, b: Array) -> bool: return _worth(sim, a[0]) > _worth(sim, b[0]))
+		saved.append(left[0][0])
+	fight(sim, saved)
+	sim.revision += 1
+
+
+static func _worth(sim: Colony, id: int) -> int:
+	var building := sim.building_by_id(id)
+	return building.food() * 1000 + int(building.def()["homes"]) * 10 + int(building.def()["timber"])
+
+
+static func update(sim: Colony) -> void:
+	if not is_burning(sim):
+		return
+	var is_over := true
+	for each: Array in sim.fire["burning"]:
+		var burned := _elapsed(sim) - int(each[1]) * B.FIRE_CATCHES
+		if burned == B.FIRE_LASTS:
+			_fall(sim, sim.building_by_id(each[0]))
+		is_over = is_over and burned >= B.FIRE_LASTS
+	if is_over:
+		sim.tell({
+			"kind": "burned", "lost": sim.fire["lost"], "saved": sim.fire["saved"].size(),
+			"food": sim.fire["food"], "homeless": sim.fire["homeless"],
+		})
+		sim.fire = {}
+
+
+static func _fall(sim: Colony, building: Building) -> void:
+	if building == null:  # Taken down since.
+		return
+	sim.fire["lost"] += 1
+	sim.fire["food"] += building.food()
+	for settler in sim.settlers:
+		if settler.home == building.id:
+			settler.home = 0
+			sim.fire["homeless"] += 1
+	var rect := building.rect()
+	sim.ashes.append([rect.position.x, rect.position.y, rect.size.x, rect.size.y, sim.day() + B.ASHES_LIE])
+	building.stock.clear()
+	building.work = 0
+	Dismantling.remove_if_clear(sim, building)
+
+
+## Once a day: ashes wash away, and in the days after the first supply comes in, the fire.
+static func new_day(sim: Colony) -> void:
+	if not sim.ashes.is_empty():
+		var before := sim.ashes.size()
+		sim.ashes.assign(sim.ashes.filter(func(each: Array) -> bool: return each[4] > sim.day()))
+		sim.revision += int(sim.ashes.size() != before)
+	if not sim.ship.is_real or sim.fires > 0 or sim.needs_off or sim.ship.landings.size() != 1:
+		return
+	var since := sim.day() - int(sim.ship.landings[0]["day"])
+	if since < B.FIRE_AFTER.x or (since < B.FIRE_AFTER.y and not Winter.is_frost(sim)):
+		return
+	var lit := sim.buildings.filter(func(each: Building) -> bool:
+		return can_burn(each) and not each.is_cold and Winter.burns(each, sim.day()) > 0 and Winter.is_lived_in(sim, each)
+	)
+	if not lit.is_empty():
+		start(sim, lit[sim.rng.randi_range(0, lit.size() - 1)])

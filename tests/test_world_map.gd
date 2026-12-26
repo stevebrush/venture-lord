@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -31,7 +32,7 @@ func test_every_map_is_playable() -> void:
 		for cell in sim.map.trees:
 			if sim.map.reachable(start[0], cell) and WorldMap.distance(start[0], cell) < 20.0:
 				near += 1
-		check(near >= 40, "seed %d: only %d trees nearby" % [seed_value, near])
+		check(near >= 30, "seed %d: only %d trees nearby" % [seed_value, near])
 		for settler in sim.settlers:
 			if not sim.map.is_walkable(settler.cell()):
 				check(false, "seed %d: %s starts in the water" % [seed_value, settler.name])
@@ -93,6 +94,32 @@ func test_spots_that_cut_off_land_are_noticed() -> void:
 	check(not map.would_cut_off(Vector2i(0, 5), Rect2i(8, 5, 2, 1), none), "the end is fine")
 
 
+## People have to be able to get to every building.
+func test_nothing_can_be_walled_in() -> void:
+	var sim := Colony.new()
+	sim.setup(1)
+	sim.apply_command({"type": "dev_reveal"})
+	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.map.trees.clear()
+	sim.map.terrain.fill(WorldMap.Terrain.GRASS)
+	var level := PackedInt32Array()
+	level.resize((WorldMap.SIZE + 1) * (WorldMap.SIZE + 1))
+	sim.map.set_steps(level)
+	sim.map.rebuild_paths()
+	var fire := Construction.add_building(sim, Defs.COOK_FIRE, Vector2i(50, 50))
+	fire.done = true
+	sim.map.block(fire.rect())
+	var said := ""
+	for cell: Vector2i in [Vector2i(46, 50), Vector2i(52, 50), Vector2i(50, 48), Vector2i(50, 52)]:
+		said = Construction.placement_problem(sim, Defs.BUNKHOUSE, cell)
+		if said == "":
+			var bunkhouse := Construction.add_building(sim, Defs.BUNKHOUSE, cell)
+			bunkhouse.done = true
+			sim.map.block(bunkhouse.rect())
+	check_eq(said, "That would wall in the cook fire.", "building on its last open side")
+	check(not sim.map.cells_beside(fire.rect()).is_empty(), "there is no way to it")
+
+
 ## Beach, then marsh, then firm ground, with a dry way through near the landing.
 func test_the_shore() -> void:
 	for seed_value in 60:
@@ -116,11 +143,63 @@ func test_the_shore() -> void:
 		check(closest <= 16, "seed %d: the closest dry way is %d rows off" % [seed_value, closest])
 
 
+## Hills rise inland. Whatever lies level does, and there is a way to everywhere.
+func test_hills() -> void:
+	for seed_value in 30:
+		var map := _map(seed_value)
+		var from := map.landing + Vector2i(-1, 0)
+		var highest := 0
+		var bluffs := 0
+		for cell in WorldMap.cells_in(WorldMap.WHOLE):
+			highest = maxi(highest, map.step_at(cell))
+			var slope := map.slope_at(cell)
+			bluffs += int(slope >= B.STEEP)
+			if map.is_water(cell) or map.terrain_at(cell) == WorldMap.Terrain.SAND:
+				if slope > 0 or map.step_at(cell) > 0:
+					check(false, "seed %d: the shore is raised at %s" % [seed_value, cell])
+			elif map.terrain_at(cell) == WorldMap.Terrain.MARSH or map.hollows.has(cell) or map.dark.has(cell):
+				if slope > 0:
+					check(false, "seed %d: %s should be level" % [seed_value, cell])
+			if map.is_walkable(cell) and not map.reachable(from, cell):
+				check(false, "seed %d: no way to %s" % [seed_value, cell])
+			if slope >= B.STEEP and (map.is_walkable(cell) or map.trees.has(cell)):
+				check(false, "seed %d: people or trees on the bluff at %s" % [seed_value, cell])
+		check(highest >= 6 and highest <= 9, "seed %d: the highest hill is %d up" % [seed_value, highest])
+		check(bluffs > 50, "seed %d: only %d cells of bluff" % [seed_value, bluffs])
+
+
+## A ridge across bare ground, to see what heights do.
+func test_slopes_slow_people_and_stop_building() -> void:
+	var sim := Colony.new()
+	sim.setup(1)
+	sim.apply_command({"type": "dev_reveal"})
+	var map := sim.map
+	map.trees.clear()
+	map.terrain.fill(WorldMap.Terrain.GRASS)
+	for height: int in [0, 1, 3]:
+		var heights := PackedInt32Array()
+		for i in (WorldMap.SIZE + 1) * (WorldMap.SIZE + 1):
+			heights.append(height if i % (WorldMap.SIZE + 1) >= 40 else 0)
+		map.set_steps(heights)
+		map.rebuild_paths()
+		var ridge := Vector2i(39, 50)
+		check_eq(map.slope_at(ridge), height, "the slope")
+		check_eq(map.move_cost(ridge), 1.0 + height * B.COST_SLOPE, "the cost of walking up it")
+		check_eq(map.is_walkable(ridge), height < B.STEEP, "whether it can be climbed %d steps" % height)
+		var said := Construction.placement_problem(sim, Defs.STOREHOUSE, ridge - Vector2i(1, 0))
+		check_eq(said, "" if height == 0 else "The ground isn't level.", "building across it")
+		check_eq(Construction.placement_problem(sim, Defs.STOREHOUSE, ridge + Vector2i(1, 0)), "", "building on top")
+	var loaded := WorldMap.new()
+	loaded.from_dict(JSON.parse_string(JSON.stringify(map.to_dict())))
+	check(loaded.steps == map.steps and not loaded.is_walkable(Vector2i(39, 50)), "the heights weren't saved")
+
+
 ## Dark earth is inland under oaks, with one open spot in it for a field.
 func test_dark_earth() -> void:
 	for seed_value in 60:
 		var sim := Colony.new()
 		sim.setup(seed_value)
+		sim.apply_command({"type": "dev_reveal"})
 		var map := sim.map
 		var nearest := INF
 		var oaks := 0
@@ -137,7 +216,7 @@ func test_dark_earth() -> void:
 		var open := false
 		for cell: Vector2i in map.dark:
 			open = open or (
-				sim.placement_problem(Defs.FIELD, cell) == ""
-				and sim.plan_building(Defs.FIELD, cell).crop.soil >= B.GOOD_SOIL
+				Construction.placement_problem(sim, Defs.FIELD, cell) == ""
+				and Construction.plan_building(sim, Defs.FIELD, cell).crop.soil >= B.GOOD_SOIL
 			)
 		check(open, "seed %d: nowhere to start a field on dark earth" % seed_value)

@@ -6,57 +6,88 @@ const B := preload("res://scripts/sim/balance.gd")
 const LANDING := "landing"
 const LUMBER_CAMP := "lumber_camp"
 const COOK_FIRE := "cook_fire"
+const KITCHEN := "kitchen"
 const FISHING_STAGE := "fishing_stage"
-const TRADING_POST := "trading_post"
 const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
-const COTTAGE := "cottage"
-## Not a building. It only says how many can go exploring, so that people are
-## chosen for it as they are for anything else.
-const PARTY := "party"
+const BUNKHOUSE := "bunkhouse"
+const HOUSE := "house"
+const CHAPEL := "chapel"
+const GRAVEYARD := "graveyard"
+const HUNTING_CAMP := "hunting_camp"
+const SMOKEHOUSE := "smokehouse"
+const WATCH_HOUSE := "watch_house"
+const COOPERAGE := "cooperage"
+const OUTPOST := "outpost"
+const DIGGINGS := "diggings"
+const CLAPBOARD_YARD := "clapboard_yard"
+const HOG_PEN := "hog_pen"
+const PALISADE := "palisade"
+const BULWARK := "bulwark"  ## At a corner of a palisade, which it goes up and comes down with.
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, WELL, FISHING_STAGE, TRADING_POST, FIELD, COTTAGE,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, HOG_PEN, CLAPBOARD_YARD, DIGGINGS,
 ]
+
+## The same, only where there is fighting. See war.gd.
+const FOR_WAR: Array[String] = [PALISADE]
+
+## What stands at the water's edge. Everything else keeps back from it.
+const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
+
+## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
+## field has no front, and the landing place is there already.
+const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE, BULWARK]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
-## FARM is the same once the harvest is in, until it is time to plant again.
-enum Job { NONE, FELL, COOK, FISH, MOVE, TRADE, FARM }
+## FARM is the same once the harvest is in, until it is time to plant again. BOARD is only
+## for as long as it takes to put clapboard on the walls.
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
-enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING }
+enum Work { NONE, FELLING, BUILDING, FARMING, COOKING, FISHING, HUNTING }
 const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 
-## What has to happen before something can be built: nothing, explorers finding
-## fish or the neighbors' town, a storehouse, or seed corn being bought. LATER is for what has no use
-## in the game yet.
-enum Unlock { NONE, FISH, TOWN, SEED, STOREHOUSE, LATER }
+## What has to happen before something can be built: nothing, having seed corn, someone
+## dying, the colony being in TROUBLE for want of it or London ordering it, and then the
+## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
+## SAILED is the ship that brought the colony, on her way home.
+## WAR is trouble with the neighbors. HOGS is having some.
+## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, SAILED, WAR, HOGS }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
 ## carry on. workers_fewest: only for what can be done with fewer, if the player
-## likes.
+## likes or has no more. The work is the same, so it takes them longer.
+## tool: what each person needs to work here once it is built, if anything.
 ## job: what people do here once it is built. skill: who is best sent here.
-## keeps: goods stored here. food_capacity: barrels it holds, or -1 for no
+## staff: how many can work here once it is built, where that is fewer than it takes to build,
+## and staff_skill: who is best then. One is enough.
+## hearth: how much wood it burns in winter to keep warm, as a percentage of a bunkhouse.
+## keeps: goods stored here. slots: how many barrels and tools it holds, or -1 for no
 ## limit. covered: keeps food dry. homes: people it houses. open: people can
 ## still walk across it once it is done. unlock: what it waits for.
+## study: how many days the engineer needs to work out how to make one. See research.gd.
+## Where people cook, cook_ticks: work for each barrel. barrel_meals: what it makes of one.
+## most_meals: how many it can have ready. load_barrels: what it cooks over a load of wood.
 const DEFS := {
 	LANDING: {
 		"name": "Landing place",
 		"size": Vector2i(2, 2),
 		"timber": 0,
 		"work": 0,
-		"workers": 10,
+		"workers": 1000,  # Everyone there is.
 		"workers_fewest": 1,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.TIMBER, B.Good.FOOD, B.Good.CORN, B.Good.SEED],
-		"food_capacity": -1,
+		"keeps": [B.Good.TIMBER, B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
+		"slots": -1,
 		"covered": false,
 		"homes": 0,
 	},
@@ -67,9 +98,10 @@ const DEFS := {
 		"work": B.TICKS_PER_DAY / 4,
 		"workers": 5,
 		"job": Job.FELL,
+		"tool": B.Good.AXE,
 		"skill": B.Skill.WOODSMAN,
 		"keeps": [B.Good.TIMBER],
-		"food_capacity": 0,
+		"slots": 0,
 		"covered": false,
 		"homes": 0,
 	},
@@ -81,10 +113,34 @@ const DEFS := {
 		"workers": 4,
 		"job": Job.COOK,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD, B.Good.CORN],
-		"food_capacity": 12,
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
+		"slots": 12,
 		"covered": false,
 		"homes": 0,
+		"cook_ticks": B.COOK_TICKS,
+		"barrel_meals": B.MEALS_PER_BARREL,
+		"most_meals": B.MOST_MEALS,
+		"load_barrels": B.BARRELS_PER_LOAD,
+	},
+	# A cellar with bread ovens in its walls, by the well. See kitchens.gd.
+	KITCHEN: {
+		"name": "Kitchen",
+		"study": 20,
+		"size": Vector2i(3, 2),
+		"timber": 35,
+		"work": 100 * B.TICKS_PER_DAY,
+		"workers": 6,
+		"workers_fewest": 4,
+		"job": Job.COOK,
+		"skill": B.Skill.BAKER,
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
+		"slots": 24,
+		"covered": true,
+		"homes": 0,
+		"cook_ticks": B.OVEN_TICKS,
+		"barrel_meals": B.OVEN_MEALS,
+		"most_meals": B.MOST_OVEN_MEALS,
+		"load_barrels": B.OVEN_BARRELS_PER_LOAD,
 	},
 	FISHING_STAGE: {
 		"name": "Fishing stage",
@@ -93,11 +149,11 @@ const DEFS := {
 		"work": 20 * B.TICKS_PER_DAY,
 		"workers": 6,
 		"job": Job.FISH,
+		"tool": B.Good.HOOKS,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD],
-		"food_capacity": 9,
+		"keeps": [B.Good.CATCH],
+		"slots": 9,
 		"covered": false,
-		"unlock": Unlock.FISH,
 		"homes": 0,
 	},
 	STOREHOUSE: {
@@ -106,38 +162,27 @@ const DEFS := {
 		"timber": 40,
 		"work": 250 * B.TICKS_PER_DAY,
 		"workers": 40,
+		"workers_fewest": 10,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
-		"keeps": [B.Good.FOOD, B.Good.CORN, B.Good.SEED],
-		"food_capacity": 200,
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
+		"slots": 200,
 		"covered": true,
 		"homes": 0,
 	},
 	WELL: {
 		"name": "Well",
+		"study": 14,
 		"size": Vector2i(2, 2),
 		"timber": 0,
 		"work": 40 * B.TICKS_PER_DAY,
 		"workers": 10,
+		"workers_fewest": 4,
 		"job": Job.NONE,
 		"skill": B.Skill.NONE,
 		"keeps": [],
-		"food_capacity": 0,
+		"slots": 0,
 		"covered": false,
-		"homes": 0,
-	},
-	TRADING_POST: {
-		"name": "Trading post",
-		"size": Vector2i(2, 2),
-		"timber": 20,
-		"work": 30 * B.TICKS_PER_DAY,
-		"workers": 4,
-		"job": Job.TRADE,
-		"skill": B.Skill.NONE,
-		"keeps": [B.Good.FOOD, B.Good.SEED],
-		"food_capacity": -1,
-		"covered": true,
-		"unlock": Unlock.TOWN,
 		"homes": 0,
 	},
 	FIELD: {
@@ -149,38 +194,254 @@ const DEFS := {
 		"job": Job.FARM,
 		"skill": B.Skill.NONE,
 		"keeps": [B.Good.CORN, B.Good.SEED],
-		"food_capacity": -1,
+		"slots": -1,
 		"covered": false,
 		"unlock": Unlock.SEED,
 		"homes": 0,
 		"open": true,
 	},
-	COTTAGE: {
-		"name": "Cottage",
-		"size": Vector2i(2, 2),
-		"timber": 20,
-		"work": 80 * B.TICKS_PER_DAY,
-		"workers": 8,
+	# Mud and stud, like the one dug up in James Fort: about 18 feet by 54, for 20 to 40 men.
+	BUNKHOUSE: {
+		"name": "Bunkhouse",
+		"size": Vector2i(4, 2),
+		"timber": 45,
+		"work": 200 * B.TICKS_PER_DAY,
+		"workers": 12,
+		"workers_fewest": 4,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
 		"keeps": [],
-		"food_capacity": 0,
+		"slots": 0,
 		"covered": true,
-		"unlock": Unlock.STOREHOUSE,
-		"homes": 10,
+		"homes": 30,
+		"hearth": 100,
 	},
-	PARTY: {
-		"name": "Exploring party",
-		"size": Vector2i.ONE,
-		"timber": 0,
-		"work": 0,
-		"workers": 40,
-		"workers_fewest": 10,
+	# Framed timber with a corn loft under the roof, like the two rows Hamor described, which
+	# were built in 1611. What is in the loft is the household's, so it keeps nothing for the
+	# colony. See households.gd.
+	HOUSE: {
+		"name": "House",
+		"study": 20,
+		"size": Vector2i(2, 2),
+		"timber": 30,
+		"work": 80 * B.TICKS_PER_DAY,
+		"workers": 6,
+		"workers_fewest": 2,
 		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 6,
+		"hearth": 40,
+	},
+	# The "pretty chapel" of 1608, which Strachey saw in 1610: 64 feet by 24 as dug up,
+	# with cedar pews, broad windows that shut, and two bells at the west end. See
+	# worship.gd.
+	CHAPEL: {
+		"name": "Chapel",
+		"study": 20,
+		"size": Vector2i(5, 2),
+		"timber": 40,
+		"work": 160 * B.TICKS_PER_DAY,
+		"workers": 12,
+		"workers_fewest": 4,
+		"staff": 2,
+		"staff_skill": B.Skill.CHAPLAIN,
+		"job": Job.SERVE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
+	},
+	# Inside the fort, as the Company wanted, so that the neighbors would not see how
+	# many had died. See burial.gd.
+	GRAVEYARD: {
+		"name": "Graveyard",
+		"size": Vector2i(3, 3),
+		"timber": 5,
+		"work": 2 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"job": Job.BURY,
 		"skill": B.Skill.NONE,
 		"keeps": [],
-		"food_capacity": 0,
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.DEATH,
+		"open": true,
+	},
+	# A lean-to with a fire and racks for the meat. See hunting.gd.
+	HUNTING_CAMP: {
+		"name": "Hunter's camp",
+		"size": Vector2i(2, 2),
+		"timber": 8,
+		"work": 3 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"job": Job.HUNT,
+		"tool": B.Good.MUSKET,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.CATCH],
+		"slots": 6,
 		"covered": false,
 		"homes": 0,
 	},
+	# A tight little house with a slow fire on its floor, and the catch hung in the smoke.
+	# See smoking.gd.
+	SMOKEHOUSE: {
+		"name": "Smokehouse",
+		"study": 10,
+		"size": Vector2i(2, 2),
+		"timber": 20,
+		"work": 15 * B.TICKS_PER_DAY,
+		"workers": 3,
+		"job": Job.SMOKE,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.CATCH, B.Good.FOOD],
+		"slots": 12,
+		"covered": true,
+		"homes": 0,
+	},
+	# An open workshop, with a cooper's bench and casks. See coopering.gd.
+	COOPERAGE: {
+		"name": "Cooperage",
+		"study": 10,
+		"size": Vector2i(2, 2),
+		"timber": 20,
+		"work": 12 * B.TICKS_PER_DAY,
+		"workers": 3,
+		"job": Job.COOPER,
+		"skill": B.Skill.COOPER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
+	},
+	# Barrels in the open, inside a ring of tents. In 1609 the colony lived in parties sent
+	# out like this, down the river and at the falls. See outposts.gd.
+	OUTPOST: {
+		"name": "Outpost",
+		"size": Vector2i(3, 2),
+		"timber": 20,
+		"work": 24 * B.TICKS_PER_DAY,
+		"workers": 12,
+		"workers_fewest": 4,
+		"job": Job.MOVE,
+		"skill": B.Skill.NONE,
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
+		"slots": 60,
+		"covered": false,
+		"homes": 0,
+	},
+	# Chopping blocks, where men split lumber into boards. See clapboard.gd.
+	CLAPBOARD_YARD: {
+		"name": "Clapboard yard",
+		"size": Vector2i(3, 2),
+		"timber": 4,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 15,
+		"workers_fewest": 4,
+		"job": Job.SPLIT,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.SAILED,
+		"open": true,
+	},
+	# Rails round a patch of mud, with a low shelter. Nobody has to work there. See hogs.gd.
+	HOG_PEN: {
+		"name": "Hog pen",
+		"size": Vector2i(3, 3),
+		"timber": 6,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.HOGS,
+	},
+	# Pits by the water, where refiners look for gold. See mining.gd.
+	DIGGINGS: {
+		"name": "Diggings",
+		"size": Vector2i(2, 2),
+		"timber": 0,
+		"work": B.TICKS_PER_DAY / 4,
+		"workers": 15,
+		"workers_fewest": 4,
+		"job": Job.DIG,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.GOLD,
+		"open": true,
+	},
+	# A small house for the watch, with the stocks before it. See discipline.gd.
+	WATCH_HOUSE: {
+		"name": "Watch house",
+		"study": 14,
+		"size": Vector2i(2, 2),
+		"timber": 15,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 3,
+		"job": Job.PATROL,
+		"tool": B.Good.MUSKET,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
+	},
+	# A round platform at the corner of a palisade, for men with matchlocks. See palisade.gd.
+	BULWARK: {
+		"name": "Bulwark",
+		"size": Vector2i(1, 1),
+		"timber": 6,
+		"work": 12 * B.TICKS_PER_DAY,
+		"workers": 6,
+		"workers_fewest": 1,
+		"job": Job.GUARD,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.WAR,
+	},
+	# A wall of logs, whose cost goes by its length. See palisade.gd.
+	PALISADE: {
+		"name": "Palisade",
+		"size": Vector2i(1, 1),
+		"timber": 1,
+		"work": B.TICKS_PER_DAY,
+		"workers": 40,
+		"workers_fewest": 1,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.WAR,
+		"open": true,
+	},
 }
+
+
+## The cells a kind of building covers, turned this many quarters of the way round.
+static func size_of(kind: String, facing := 0) -> Vector2i:
+	var size: Vector2i = DEFS[kind]["size"]
+	return Vector2i(size.y, size.x) if facing % 2 == 1 and can_turn(kind) else size
+
+
+static func can_turn(kind: String) -> bool:
+	return kind not in STAY_PUT

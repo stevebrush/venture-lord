@@ -1,0 +1,381 @@
+extends RefCounted
+## Eating, how long the food will last, and food going bad.
+##
+## People go to a kitchen when they are hungry, eat what the rations allow, and go
+## back to what they were doing. If no meals are to be had, they eat cold food from
+## the stores, which uses it up faster.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Claims := preload("res://scripts/sim/claims.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Discipline := preload("res://scripts/sim/discipline.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Households := preload("res://scripts/sim/households.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
+const Water := preload("res://scripts/sim/water.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const SEATS := 40  ## Places to eat around a kitchen.
+## Where the catch is as fresh as when it came in: at the stage or camp, and in the smoke.
+const KEEP_IT_FRESH: Array[Defs.Job] = [Defs.Job.HUNT, Defs.Job.FISH, Defs.Job.SMOKE]
+
+
+## How many more days the colony's food would last if everyone went on as they
+## are and nothing spoiled.
+static func days_of_food(sim: Colony) -> float:
+	var food := sim.total_food() * Kitchens.barrel_lasts(sim)
+	for building in sim.buildings:
+		food += building.cooked + building.opened
+	var daily := eaten_a_day(sim)
+	return food / daily if daily > 0.0 else 0.0
+
+
+## Whole meals ready to eat, in all the kitchens.
+static func meals_ready(sim: Colony) -> int:
+	var total := 0
+	for building in sim.buildings:
+		total += building.cooked
+	return total / B.MEAL
+
+
+## How many days the meals that are ready would feed everyone.
+static func days_of_meals(sim: Colony) -> float:
+	var cooked := 0
+	for building in sim.buildings:
+		cooked += building.cooked
+	var daily := eaten_a_day(sim)
+	return cooked / daily if daily > 0.0 else 0.0
+
+
+## What everyone eats in a day on these rations, if they go on as they are.
+static func eaten_a_day(sim: Colony) -> float:
+	var daily := 0.0
+	for settler in sim.settlers:
+		if settler.site >= 0:  # Explorers eat what they took with them.
+			daily += settler.effort() * B.TICKS_PER_DAY
+	return daily * mini(100, B.RATIONS[sim.ration]) / 100.0
+
+
+static func count_hungry(sim: Colony) -> int:
+	var count := 0
+	for settler in sim.settlers:
+		count += int(settler.hunger_state() != Settler.Hunger.FED)
+	return count
+
+
+## Fresh food that goes bad here in a day, out of every 10,000 barrels.
+static func spoil_rate(sim: Colony, building: Building) -> int:
+	var rate := place_rate(sim, building) * spread(building) / 100
+	if not sim.bodies.is_empty() and Burial.lying_near(sim, building.rect().get_center(), B.BODY_FOULS) > 0:
+		rate = rate * B.BODY_SPOILS / 100
+	return rate * B.TIGHT_SPOILS / 100 if Coopering.keeps_tight(sim, building) else rate
+
+
+## The same if none of it were bad already: only the place and the weather count.
+static func place_rate(sim: Colony, building: Building) -> int:
+	var rate := B.SPOIL_OPEN * (2 if sim.weather.raining and not Winter.is_snowing(sim) else 1)
+	if building.def()["covered"]:
+		rate = B.SPOIL_STORED + (B.SPOIL_DAMP - B.SPOIL_STORED) * building.damp / B.DAMPEST
+	return rate
+
+
+## How fast the bad barrels make the others turn, as a percentage: 100 without any.
+static func spread(building: Building) -> int:
+	return 100 + B.SPOIL_SPREADS * building.bad() / maxi(1, building.food())
+
+
+## Whether someone could stop for a meal now. Whoever is carrying something, or on
+## the way to fetch it, sees to that first.
+static func can_stop_to_eat(settler: Settler) -> bool:
+	if not settler.wants_meal() or settler.site < 0 or settler.carrying != B.Good.NONE:
+		return false
+	if settler.task == Settler.Task.HUNT and not settler.is_starving():  # They finish the day's hunting first.
+		return false
+	if settler.task in [Settler.Task.DESERT, Settler.Task.STEAL, Settler.Task.STOCKS]:
+		return false
+	return settler.task not in [Settler.Task.EAT, Settler.Task.HAUL]
+
+
+## Sets off for the closest kitchen with a meal to spare, or else for cold food. Those who
+## are far from any kitchen eat what is close to them.
+## Returns false if there is neither, and then they go on with whatever they were doing.
+static func go_to_eat(sim: Colony, settler: Settler) -> bool:
+	var home := _own_table(sim, settler)
+	var kitchen := home if home != null and Households.lives_off_loft(sim, settler) else null
+	if kitchen == null:
+		kitchen = _kitchen_for(sim, settler)
+		# A hot meal at home is better than a long walk to another.
+		if home != null and (kitchen == null or _gap(settler, kitchen) > B.EATS_WITHIN) and not _waits_for_cooks(sim, settler):
+			kitchen = home
+	if kitchen == null or _is_far(settler, kitchen):
+		var store := _cold_store_for(sim, settler)
+		if store != null and (kitchen == null or not _is_far(settler, store)):
+			kitchen = store
+	if kitchen == null and Households.loft_feeds(sim, settler):
+		kitchen = Households.house_of(sim, settler)
+	if kitchen == null:
+		return false
+	settler.clear_task()
+	settler.task = Settler.Task.EAT
+	settler.to_id = kitchen.id
+	return Tasks.set_off(sim, settler)
+
+
+## Someone's house, if they have food there and are close enough to go home for it, or null.
+static func _own_table(sim: Colony, settler: Settler) -> Building:
+	if not Households.loft_feeds(sim, settler):
+		return null
+	var home := Households.house_of(sim, settler)
+	return home if not _is_far(settler, home) and sim.map.reachable(settler.cell(), seat(sim, settler, home.id)) else null
+
+
+## Whether cooks close by will soon have a meal for someone who isn't really hungry yet.
+static func _waits_for_cooks(sim: Colony, settler: Settler) -> bool:
+	return settler.hunger < B.HUNGRY_AT and sim.buildings.any(func(each: Building) -> bool:
+		return each.job() == Defs.Job.COOK and not sim.workers_at(each.id).is_empty() and Kitchens.can_cook(each) and _gap(settler, each) <= B.EATS_WITHIN
+	)
+
+
+## Rations are cut or they aren't, once there is a storehouse to give them out from.
+static func cut_rations(sim: Colony, on: bool) -> String:
+	if on and not can_cut_rations(sim):
+		return "Build a storehouse first, to give them out from."
+	sim.ration = B.Ration.SHORT if on else B.Ration.FULL
+	return ""
+
+
+static func can_cut_rations(sim: Colony) -> bool:
+	return sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done)
+
+
+## What someone is given: the colony's rations, or starvation rations for anyone with
+## no work, or who won't do it, once the governor has said he who does not work shall not
+## eat.
+static func ration_for(sim: Colony, settler: Settler) -> B.Ration:
+	if Discipline.goes_without(sim, settler):
+		return B.Ration.STARVATION
+	return sim.ration
+
+
+## The closest kitchen with enough for this one after feeding all those already on
+## their way there.
+static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
+	var promised: Dictionary[int, int] = {}
+	for other in sim.settlers:
+		if other.task == Settler.Task.EAT and other.meal == 0:
+			promised[other.to_id] = promised.get(other.to_id, 0) + other.portion(ration_for(sim, other))
+	var least := mini(settler.portion(ration_for(sim, settler)), B.MEAL)
+	var best: Building = null
+	var best_gap := INF
+	for kitchen in sim.buildings:
+		if kitchen.job() != Defs.Job.COOK:
+			continue
+		if kitchen.cooked - promised.get(kitchen.id, 0) < maxi(1, least):
+			continue
+		var gap := _gap(settler, kitchen)
+		if gap < best_gap and sim.map.reachable(settler.cell(), seat(sim, settler, kitchen.id)):
+			best = kitchen
+			best_gap = gap
+	return best
+
+
+static func _is_far(settler: Settler, place: Building) -> bool:
+	return _gap(settler, place) > (goes_to_eat(settler) if settler.hunger < B.HUNGRY_AT else B.EATS_WITHIN)
+
+
+## How far someone will walk to a hot meal, sooner than eat cold food that is closer. The
+## hungry don't go so far out of their way.
+static func goes_to_eat(settler: Settler) -> float:
+	return B.IDLE_EATS_WITHIN if settler.site == 0 else B.EATS_WITHIN
+
+
+static func _gap(settler: Settler, place: Building) -> float:
+	return Kitchens.middle(place.rect()).distance_to(Vector2(settler.cell()))
+
+
+## The closest store with something to eat as it comes, or null. Nobody settles for
+## that while cooks are at work near them, unless they are really hungry, nor walks far for
+## it while they are at work anywhere. Nobody eats what has gone bad while there is
+## anything else.
+static func _cold_store_for(sim: Colony, settler: Settler) -> Building:
+	var cooking: Array[Building] = []
+	if settler.hunger < B.HUNGRY_AT:
+		cooking = sim.buildings.filter(func(each: Building) -> bool:
+			return each.job() == Defs.Job.COOK and not sim.workers_at(each.id).is_empty() and Kitchens.can_cook(each)
+		)
+	if cooking.any(func(each: Building) -> bool: return not _is_far(settler, each)):
+		return null
+	var claims := Claims.of(sim)
+	for foods: Array[B.Good] in [B.FRESH, B.FOODS]:
+		var best: Building = null
+		var best_gap := INF
+		for store in sim.buildings:
+			if not (store.is_food_store() or Kitchens.is_unmanned(sim, store)) or (store.opened == 0 and _cold_food(store, claims) not in foods):
+				continue
+			var gap := WorldMap.distance(settler.cell(), store.cell)
+			if gap < best_gap and sim.map.reachable(settler.cell(), seat(sim, settler, store.id)):
+				best = store
+				best_gap = gap
+		if best != null:
+			return best if cooking.is_empty() or not _is_far(settler, best) else null
+	return null
+
+
+## What there is to open here that nobody is on their way to fetch, or NONE.
+static func _cold_food(store: Building, claims: Claims) -> B.Good:
+	for good in B.FOODS:
+		if store.amount(good) > claims.stock.get(Vector2i(store.id, good), 0):
+			return good
+	return B.Good.NONE
+
+
+## Opens barrels until there is enough for someone, or no more to open.
+static func _open_barrels(sim: Colony, store: Building, wanted: int) -> void:
+	var claims := Claims.of(sim)
+	var lasts := B.COLD_BARREL
+	if store.kind == Defs.HOUSE:
+		lasts = B.HOME_BARREL if Households.keeper_of(sim, store) == null else B.KEPT_BARREL
+	while store.opened < wanted:
+		var good := _cold_food(store, claims)
+		if good == B.Good.NONE:
+			return
+		store.add(good, -1)
+		mix_in(store, B.BAD_COLD if good not in B.FRESH else 0, store.opened, lasts)
+		store.opened += lasts
+		sim.barrels_eaten_cold += 1
+
+
+## Works out how bad the food is once a barrel has been added to what there was.
+static func mix_in(building: Building, badness: int, there_was: int, more: int) -> void:
+	building.rancid = (building.rancid * there_was + badness * more) / (there_was + more)
+
+
+## Where someone sits down to eat, or NOWHERE if there is no way to it. Diners spread out
+## around the kitchen.
+static func seat(sim: Colony, settler: Settler, kitchen_id: int) -> Vector2i:
+	var seats := Tasks.cells_around(sim, sim.building_by_id(kitchen_id).rect(), SEATS)
+	return seats[settler.id % seats.size()] if not seats.is_empty() else Colony.NOWHERE
+
+
+static func eat(sim: Colony, settler: Settler) -> void:
+	if settler.meal == 0:
+		var kitchen := sim.building_by_id(settler.to_id)
+		# At their own table they eat what they like.
+		var wanted := settler.portion(B.Ration.FULL if kitchen.kind == Defs.HOUSE else ration_for(sim, settler))
+		var is_cold := kitchen.job() != Defs.Job.COOK or (kitchen.cooked == 0 and Kitchens.is_unmanned(sim, kitchen))
+		var is_home := kitchen.kind == Defs.HOUSE  # Where they have a fire of their own.
+		if is_cold:
+			_open_barrels(sim, kitchen, wanted)
+		var served := mini(wanted, kitchen.opened if is_cold else kitchen.cooked)
+		if served <= 0:
+			settler.clear_task()  # All gone. They go back to work for now.
+			return
+		settler.last_meal = Settler.Meal.COLD if is_cold and not is_home else Settler.Meal.HOT
+		if kitchen.kind == Defs.KITCHEN and not is_cold:
+			settler.last_meal = Settler.Meal.BAKED
+		settler.drank = Water.harm(sim, Water.water_near(sim, kitchen)) if is_cold else kitchen.taint
+		settler.ate = kitchen.rancid
+		var harm := (settler.drank + settler.ate) * served / B.MEAL
+		var from_food := settler.ate * served / B.MEAL
+		Health.taint(settler, Settler.Cause.WATER, harm - from_food)
+		Health.taint(settler, Settler.Cause.FOOD, from_food)
+		if is_cold:
+			kitchen.opened -= served
+		else:
+			kitchen.cooked -= served
+		settler.eat(served, wanted)
+		settler.meal = B.EAT_TICKS
+	settler.meal -= 1
+	if settler.meal == 0:
+		settler.clear_task()
+
+
+## Whichever food a building has that is used up first.
+static func first_food(building: Building) -> B.Good:
+	for good in B.FOODS:
+		if building.amount(good) > 0:
+			return good
+	return B.Good.NONE
+
+
+## Fresh food goes bad a little at a time, and bad food is lost in the end. What someone
+## is on their way for is left alone.
+static func spoil(sim: Colony, building: Building) -> void:
+	if building.food() == 0 or sim.day() < B.SPOIL_FROM or building.job() in KEEP_IT_FRESH:
+		return
+	var a_barrel := B.SPOIL_OUT_OF * B.TICKS_PER_DAY
+	_turn_catch(sim, building, a_barrel)
+	building.rot += (building.fresh() - building.amount(B.Good.CATCH)) * spoil_rate(sim, building)
+	building.ruin += building.bad() * B.SPOIL_BAD
+	if building.rot >= a_barrel:
+		building.rot -= a_barrel
+		var good := B.Good.FOOD if building.amount(B.Good.FOOD) > 0 else B.Good.CORN
+		if _is_unclaimed(sim, building, good):
+			_turn(building, good)
+			sim.barrels_gone_bad += 1
+			if sim.barrels_gone_bad == B.WARN_ROT:
+				sim.tell({"kind": "food_bad", "at": building.title()})
+	if building.ruin >= a_barrel:
+		building.ruin -= a_barrel
+		for bad: B.Good in B.ROTTEN.values():
+			if _is_unclaimed(sim, building, bad):
+				building.add(bad, -1)
+				sim.barrels_spoiled += 1
+				break
+
+
+## A barrel of something goes bad.
+static func _turn(building: Building, good: B.Good) -> void:
+	building.add(good, -1)
+	building.add(B.ROTTEN[good], 1)
+
+
+## Fish and venison go bad in days, whatever roof they are under.
+static func _turn_catch(sim: Colony, building: Building, a_barrel: int) -> void:
+	building.turned += building.amount(B.Good.CATCH) * B.SPOIL_CATCH
+	if building.turned < a_barrel:
+		return
+	building.turned -= a_barrel
+	if _is_unclaimed(sim, building, B.Good.CATCH):
+		_turn(building, B.Good.CATCH)
+		sim.catch_gone_bad += 1
+		if sim.catch_gone_bad == B.WARN_ROT:
+			sim.tell({"kind": "catch_bad", "has_smokehouse": sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE)})
+
+
+## Bad barrels in a store, or among what the cooks have, that nobody is on the way to fetch, so
+## that they can be cleared out.
+static func bad_to_clear(sim: Colony, store: Building) -> int:
+	if not (store.is_food_store() or store.job() == Defs.Job.COOK):
+		return 0
+	var total := 0
+	for bad: B.Good in B.ROTTEN.values():
+		total += _to_clear(sim, store, bad)
+	return total
+
+
+static func _to_clear(sim: Colony, store: Building, bad: B.Good) -> int:
+	return maxi(0, store.amount(bad) - int(Claims.of(sim).stock.get(Vector2i(store.id, bad), 0))) if store.amount(bad) > 0 else 0
+
+
+static func clear_bad(sim: Colony, id: int) -> String:
+	var store := sim.building_by_id(id)
+	var count := bad_to_clear(sim, store) if store != null else 0
+	if count == 0:
+		return "Nothing there has spoiled."
+	for bad: B.Good in B.ROTTEN.values():
+		store.add(bad, -_to_clear(sim, store, bad))
+	sim.barrels_spoiled += count
+	sim.revision += 1
+	return ""
+
+
+static func _is_unclaimed(sim: Colony, building: Building, good: B.Good) -> bool:
+	return building.amount(good) > Claims.of(sim).stock.get(Vector2i(building.id, good), 0)

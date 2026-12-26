@@ -6,6 +6,7 @@ signal save_chosen
 signal load_chosen(slot: String)
 signal restart_chosen
 signal quit_chosen
+signal title_chosen
 
 const Saves := preload("res://scripts/view/saves.gd")
 
@@ -43,6 +44,7 @@ func _init() -> void:
 	for slot: String in [Saves.SAVED, Saves.AUTO]:
 		_loads[slot] = _add("", func() -> void: _ask_if_unsaved("Load it", load_chosen.emit.bind(slot)))
 	_add("Start again", func() -> void: _ask_if_unsaved("Start again", restart_chosen.emit))
+	_add("Main menu", func() -> void: _ask_if_unsaved("Leave it", title_chosen.emit))
 	_add("Quit", func() -> void: _ask_if_unsaved("Quit", quit_chosen.emit))
 
 	_question = VBoxContainer.new()

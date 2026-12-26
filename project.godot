@@ -11,8 +11,8 @@ config_version=5
 [application]
 
 config/name="Venture Lord"
-run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.8", "GL Compatibility")
+run/main_scene="res://scenes/start.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
 
 [display]
 
@@ -24,6 +24,33 @@ window/stretch/aspect="expand"
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
 environment/defaults/default_clear_color=Color(0.09, 0.13, 0.16, 1)
+
+[shader_globals]
+
+season_turned={
+"type": "float",
+"value": 0.0
+}
+season_fallen={
+"type": "float",
+"value": 0.0
+}
+season_faded={
+"type": "float",
+"value": 0.0
+}
+season_fresh={
+"type": "float",
+"value": 0.0
+}
+season_snow={
+"type": "float",
+"value": 0.0
+}
+season_ice={
+"type": "float",
+"value": 0.0
+}

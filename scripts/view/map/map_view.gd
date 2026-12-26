@@ -1,0 +1,506 @@
+extends Node3D
+## The map in 3D and everything on it. The rest of the game draws it, moves the camera
+## and asks what is under the mouse only through this. Places are given as points on the
+## screen, or as cells.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
+const BuildingModels := preload("res://scripts/view/map/building_models.gd")
+const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
+const BattleView := preload("res://scripts/view/map/battle_view.gd")
+const BoatsView := preload("res://scripts/view/map/boats_view.gd")
+const HogsView := preload("res://scripts/view/map/hogs_view.gd")
+const RatsView := preload("res://scripts/view/map/rats_view.gd")
+const BirdsView := preload("res://scripts/view/map/birds_view.gd")
+const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
+const CampView := preload("res://scripts/view/map/camp_view.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Households := preload("res://scripts/sim/households.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Eye := preload("res://scripts/view/map/eye.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
+const FogView := preload("res://scripts/view/map/fog_view.gd")
+const ForestView := preload("res://scripts/view/map/forest_view.gd")
+const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
+const LandView := preload("res://scripts/view/map/land_view.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
+const Outline := preload("res://scripts/view/map/outline.gd")
+const ReachView := preload("res://scripts/view/map/reach_view.gd")
+const BandView := preload("res://scripts/view/map/band_view.gd")
+const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
+const PeopleView := preload("res://scripts/view/map/people_view.gd")
+const SeaView := preload("res://scripts/view/map/sea_view.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const Sight := preload("res://scripts/sim/sight.gd")
+const Signs := preload("res://scripts/view/map/signs.gd")
+const SeasonView := preload("res://scripts/view/map/season_view.gd")
+const SignsView := preload("res://scripts/view/map/signs_view.gd")
+const Water := preload("res://scripts/sim/water.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Town := preload("res://scripts/sim/town.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+const YardsView := preload("res://scripts/view/map/yards_view.gd")
+
+const PULSE := 1.6  ## Seconds for a planned building to fade and come back.
+const WALL_SIGN := 2.1  ## How high over the ground those hang.
+const PLAN_TINT := Color(0.62, 0.78, 0.45, 0.70)
+const POOR_PLAN_TINT := Color(0.88, 0.72, 0.32, 0.70)
+const PERSON_REACH := 0.35  ## How close to someone the mouse has to be, in cells.
+const LINE := 0.0045  ## How thick outlines are, as a part of the height of the screen.
+const PICTURE := Vector2i(256, 192)
+const GRID := 0.65
+
+var eye := Eye.new()
+var land := LandView.new()
+var forest := ForestView.new()
+var buildings := BuildingsView.new()
+var people := PeopleView.new()
+var band: BandView  ## The armed men who come with the neighbors the first time.
+var hogs := HogsView.new()
+var rats := RatsView.new()  ## About the stores.
+var birds := BirdsView.new()  ## Vultures over the dead.
+var season := SeasonView.new()
+var wildfowl := WildfowlView.new()  ## Geese, in winter.
+var camp := CampView.new()
+var yards := YardsView.new()  ## Paths, and what lies about by buildings.
+var journeys := JourneysView.new()
+var sea := SeaView.new()
+var boats := BoatsView.new()
+var fog := FogView.new()
+var palisade := PalisadeView.new()
+var battles := BattleView.new()  ## Those who come to fight, and the shooting.
+var signs := SignsView.new()
+var cursor := Outline.new()  ## What is under the mouse.
+var selection := Outline.new()  ## The building the player has chosen.
+var reach := ReachView.new()  ## How far the chosen building, or one being placed, reaches.
+var other_reaches: Array[ReachView] = []  ## The same for others of its kind.
+var well_reaches: Array[ReachView] = []
+var pointed_at := -1  ## The id of someone to point out, or -1.
+var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
+var show_earth := false  ## The same of dark earth, for placing a field, and
+var show_springs := false  ## of green hollows, for placing a well.
+var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.sides().
+var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
+var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
+var show_grid := false
+
+var _sun := DirectionalLight3D.new()
+var _ghost := MeshInstance3D.new()
+var _tint := StandardMaterial3D.new()
+var _pegs := MeshInstance3D.new()  ## Round a site that is only marked out.
+var _pulse := 0.0
+var _seen_revision := -1
+var _seen_dark := -1
+var _seen_camp := 0
+var _seen_choosing := false
+var _seen_side := Vector2.ZERO
+var _built_on: Dictionary[Vector2i, bool] = {}
+var _pictures: Dictionary[String, SubViewport] = {}
+
+
+func setup(sim: Colony) -> void:
+	var noise := _noise_picture()
+	var models := BuildingModels.new(noise)
+	land.setup(sim.map, noise)
+	forest.setup(land)
+	buildings.setup(land, models, noise)
+	people.setup(land)
+	band = BandView.new(people, land)
+	people.boats = boats
+	palisade.setup(land, models)
+	battles.setup(people, land, buildings, sea)
+	birds.setup(land)
+	hogs.setup(land)
+	rats.setup(land)
+	wildfowl.setup(sim.map)
+	camp.setup(land, models)
+	yards.setup(land, models)
+	people.settle_town(sim.map)
+	journeys.setup(sim.map, land, buildings, models.wood)
+	sea.setup(models.wood)
+	boats.setup(models.wood)
+	eye.setup(land)
+	fog.setup(eye, noise)
+	forest.hide_unexplored(fog.explored)
+	cursor.setup(land)
+	selection.setup(land)
+	reach.setup(land)
+	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.material_overlay = buildings.hidden
+	_ghost.hide()
+	_pegs.hide()
+	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_light()
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, sea, boats, _ghost, _pegs, selection, cursor, reach, eye, fog, signs]:
+		add_child(part)
+	for kind in Defs.CAN_BUILD + Defs.FOR_WAR:
+		_pictures[kind] = _take_picture(kind)
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+
+
+## Call just before the last tick of a frame, so movement can be smoothed.
+func remember_positions(sim: Colony) -> void:
+	people.remember_positions(sim)
+	boats.remember_positions(sim)
+	battles.remember_positions(sim)
+
+
+## `between` is how far the clock is from the last tick to the next, 0 to 1, and `speed`
+## how fast things should seem to move.
+## Trees are marked for the camp `camp_id` and no other, or for none if it is 0.
+## With `is_choosing`, those that other camps have are marked too, but more faintly.
+func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id: int, is_choosing: bool) -> void:
+	if sim.revision != _seen_revision or camp_id != _seen_camp or is_choosing != _seen_choosing:
+		_seen_revision = sim.revision
+		_seen_camp = camp_id
+		_seen_choosing = is_choosing
+		_seen_side = Vector2.ZERO
+		_built_on = {}
+		for building in sim.buildings:
+			for cell in WorldMap.cells_in(building.rect()):
+				_built_on[cell] = true
+			for cell: Vector2i in building.posts + building.gates + building.bulwarks + building.up.keys():
+				_built_on[cell] = true
+		if sim.map.dark.size() != _seen_dark:  # The neighbors have left their clearing.
+			_seen_dark = sim.map.dark.size()
+			land.show_kinds()
+		forest.refresh(_built_on)
+		_mark_trees(sim, camp_id, is_choosing)
+		buildings.show_piles(sim)
+		buildings.show_dead(sim)
+		buildings.show_wrecks(sim)
+		buildings.show_ashes(sim)
+	if not eye.is_turning() and eye.toward().distance_to(_seen_side) > 0.1:
+		_seen_side = eye.toward()
+		people.set_hiders(sim.map.trees, _built_on, _seen_side)
+	season.show_state(sim, delta)
+	_light_season()
+	buildings.show_state(sim)
+	yards.show_state(sim)
+	journeys.show_state(sim)
+	# Visitors come out of the mist only when someone is there to see them.
+	people.show_visitors = sim.neighbors.is_about() and Sight.can_see(sim, Vector2i(sim.neighbors.pos.round()))
+	people.show_town = Town.stands(sim) and Sight.can_see(sim, sim.map.town)
+	boats.show_state(sim, between, delta, speed)  # Before those who sit in it.
+	camp.show_state(sim)
+	people.tents = camp.tents
+	palisade.show_state(sim, delta)
+	battles.show_state(sim, between, delta, speed)
+	people.show_state(sim, between, delta, speed)
+	band.show_state(sim, camp.tents, between, delta, speed)
+	hogs.show_state(sim, delta, speed)
+	rats.show_state(sim, delta, speed)
+	birds.show_state(sim, delta, speed)
+	wildfowl.show_state(sim, delta, speed)
+	sea.show_state(sim)
+	var at_sea: Variant = Vector2(sea.ship.position.x, sea.ship.position.z) if sea.ship.visible else null
+	fog.show_state(sim, people, at_sea)
+	_hang_signs(sim, camp_id)
+	land.ground.set_shader_parameter("grid", GRID if show_grid else 0.0)
+	_sun.directional_shadow_max_distance = eye.far
+
+
+## Shows a building as it would stand where the player is pointing, or null for none.
+func show_ghost(building: Building, has_drawback := false) -> void:
+	_ghost.visible = building != null
+	_pegs.hide()
+	if building == null:
+		return
+	_ghost.mesh = buildings.field_at(building.rect(), 16) if building.is_field() else buildings.finished(building.kind)
+	_ghost.position = buildings.middle_of(building.rect())
+	_ghost.rotation.y = buildings.facing(building)
+	_tint.albedo_color = POOR_PLAN_TINT if has_drawback else PLAN_TINT
+	for i in _ghost.mesh.get_surface_count():
+		_ghost.set_surface_override_material(i, _tint)
+	if _ghost.mesh.get_surface_count() > 1:  # Leave out the ground under it. The outline shows that.
+		var nothing := _tint.duplicate()
+		nothing.albedo_color.a = 0.0
+		_ghost.set_surface_override_material(0, nothing)
+
+
+## A building that is marked out with pegs and waiting for the player's word: what it would
+## look like comes and goes. Call each frame.
+func show_marked_out(plan: Building, has_drawback: bool, delta: float) -> void:
+	if not _pegs.visible:
+		show_ghost(plan, has_drawback)
+		_pegs.mesh = buildings.pegs(plan.rect())
+		_pegs.position = buildings.middle_of(plan.rect())
+		_pegs.show()
+		_pulse = 0.0
+	_pulse += delta
+	_tint.albedo_color.a = PLAN_TINT.a * (0.55 + 0.45 * cos(_pulse * TAU / PULSE))
+
+
+## A picture of a kind of building, for the list of what can be built.
+func picture_of(kind: String) -> Texture2D:
+	return _pictures[kind].get_texture()
+
+
+# --- What is where -----------------------------------------------------------
+
+
+## The cell at a point on the screen. It may be off the map.
+func cell_at(screen: Vector2) -> Vector2i:
+	var from := eye.project_ray_origin(screen)
+	var along := eye.project_ray_normal(screen)
+	var hit: Variant = land.under(from, along)
+	var at: Vector3 = hit if hit != null else from + along * (-from.y / along.y)
+	return Vector2i(roundi(at.x), roundi(at.z))
+
+
+func screen_at(cell: Vector2) -> Vector2:
+	return eye.unproject_position(land.place(cell))
+
+
+func settler_at(sim: Colony, screen: Vector2) -> Settler:
+	return people.near(sim, eye, screen, _points(PERSON_REACH))
+
+
+func are_visitors_at(screen: Vector2) -> bool:
+	return people.are_visitors_near(eye, screen, _points(PERSON_REACH * 1.4))
+
+
+func is_ship_at(screen: Vector2) -> bool:
+	var turned := sea.ship.global_transform.affine_inverse()
+	var hit: Variant = sea.ship.get_aabb().intersects_ray(
+		turned * eye.project_ray_origin(screen), turned.basis * eye.project_ray_normal(screen)
+	) if sea.ship.visible else null
+	return hit != null
+
+
+## The building someone means by pointing here, whatever trees are in front of it: the
+## one they would see, or else the one whose ground this is.
+func building_at(sim: Colony, screen: Vector2) -> Building:
+	var from := eye.project_ray_origin(screen)
+	var along := eye.project_ray_normal(screen)
+	var hit := buildings.hit_by(sim, from, along)
+	var ground: Variant = land.under(from, along)
+	if ground == null:
+		return hit.get("building")
+	if hit.is_empty() or hit["far"] >= from.distance_to(ground):
+		hit = {}
+	for wall in Palisade.standing(sim):
+		var seen := PalisadeView.seen_at(wall, Vector2(ground.x, ground.z), eye.toward())
+		if seen.is_empty():
+			continue
+		var far: float = from.distance_to(ground) - seen["near"] / cos(deg_to_rad(Eye.PITCH))
+		if hit.is_empty() or far < hit["far"]:
+			var bulwark := Palisade.bulwark_at(sim, seen["cell"])
+			hit = {"building": bulwark if bulwark != null else wall, "far": far}
+	if not hit.is_empty():
+		return hit["building"]
+	return sim.building_at(cell_at(screen))
+
+
+## The ground that someone may mean by pointing here if they see a palisade there, which stands up
+## from it: what they point at, and then what is nearer to them.
+func cells_at(screen: Vector2) -> Array[Vector2i]:
+	var ground: Variant = land.under(eye.project_ray_origin(screen), eye.project_ray_normal(screen))
+	var found: Array[Vector2i] = []
+	if ground == null:
+		return found
+	for i in PalisadeView.STEPS_NEARER + 1:
+		var cell := Vector2i((Vector2(ground.x, ground.z) + eye.toward() * i * 0.5).round())
+		if not found.has(cell):
+			found.append(cell)
+	return found
+
+
+## How many cells there are to so many points on the screen.
+func cells_in_points(points: float) -> float:
+	return points * eye.size / get_viewport().get_visible_rect().size.y
+
+
+## A ring round a building, as far as it reaches. Thicker from further off.
+func show_reach(middle: Vector2, radius: float) -> void:
+	reach.show_ring(middle, radius, maxf(ReachView.WIDE, eye.size * LINE * 1.5))
+
+
+## Fainter rings, as big, round others of the same kind.
+func show_other_reaches(middles: Array[Vector2], radius: float) -> void:
+	_show_rings(other_reaches, middles, radius, ReachView.OTHERS)
+
+
+## Rings round the wells, for what has to stand near one.
+func show_wells(middles: Array[Vector2], radius: float) -> void:
+	_show_rings(well_reaches, middles, radius, ReachView.WATER)
+
+
+func _show_rings(rings: Array[ReachView], middles: Array[Vector2], radius: float, color: Color) -> void:
+	while rings.size() < middles.size():
+		var ring := ReachView.new()
+		add_child(ring)
+		ring.setup(land)
+		ring.color = color
+		rings.append(ring)
+	for i in rings.size():
+		if i < middles.size():
+			rings[i].show_ring(middles[i], radius, maxf(ReachView.WIDE, eye.size * LINE))
+		else:
+			rings[i].hide_ring()
+
+
+func outline(which: Outline, rect: Rect2i, color: Color) -> void:
+	which.show_area(rect, color, maxf(0.012, eye.size * LINE))
+
+
+func outline_cells(which: Outline, cells: Array[Vector2i], color: Color) -> void:
+	which.show_cells(cells, color, maxf(0.012, eye.size * LINE))
+
+
+## A distance in cells as points on the screen.
+func _points(cells: float) -> float:
+	return cells * get_viewport().get_visible_rect().size.y / eye.size
+
+
+# --- Showing it --------------------------------------------------------------
+
+
+func _mark_trees(sim: Colony, camp_id: int, is_choosing: bool) -> void:
+	var marked: Dictionary[Vector2i, float] = {}
+	var others := ForestView.CLAIMED if camp_id == 0 else ForestView.TAKEN
+	for cell in sim.map.marked:
+		if is_choosing or sim.map.marked[cell] == camp_id:
+			marked[cell] = 1.0 if sim.map.marked[cell] == camp_id else others
+	forest.mark(marked)
+
+
+## The building whose sign, at the edge of the screen, is here, or 0.
+func sign_clicked(screen: Vector2) -> int:
+	return signs.clicked(screen).get_slice(" ", 1).to_int()
+
+
+func _hang_signs(sim: Colony, camp_id: int) -> void:
+	var is_out_of_graves := Burial.needs_another(sim)
+	for building in sim.buildings:
+		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
+		if Crews.needs_people(sim, building):
+			signs.hang("people %d" % building.id, Signs.Kind.NEEDS_PEOPLE, eye, over, 1.0, true)
+		elif Woodcutting.needs_trees(sim, building):
+			signs.hang("trees %d" % building.id, Signs.Kind.NEEDS_TREES, eye, over, 1.0, true)
+		elif building.kind == Defs.LANDING and Hauling.is_left_out(sim):
+			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over, 1.0, true)
+		elif is_out_of_graves and Burial.is_full(building):
+			signs.hang("graves %d" % building.id, Signs.Kind.GRAVES_FULL, eye, over, 1.0, true)
+		elif Food.bad_to_clear(sim, building) >= B.BAD_SHOWS:
+			signs.hang("bad %d" % building.id, Signs.Kind.SPOILED, eye, over, 1.0, true)
+		elif Kitchens.is_redundant(sim, building):
+			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over, 1.0, true)
+		elif Winter.needs_wood(sim, building):
+			signs.hang("wood %d" % building.id, Signs.Kind.NEEDS_WOOD, eye, over, 1.0, true)
+		elif Water.is_foul_at(sim, building) and not watered.has(building.id):
+			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over, 1.0, true)
+	for cell in forest.marked:
+		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
+	for spot in sim.map.fields:
+		if sim.map.told.has(spot) or (show_earth and sim.map.dark.has(spot) and sim.map.is_explored(spot)):
+			signs.hang("earth %d %d" % [spot.x, spot.y], Signs.Kind.DARK_EARTH, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
+	for spot in sim.map.springs:
+		if sim.map.told.has(spot) or (show_springs and sim.map.is_explored(spot)):
+			signs.hang("spring %d %d" % [spot.x, spot.y], Signs.Kind.SPRING, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
+	for i in wall_sides.size():
+		var kind := Signs.Kind.PROTECTED if wall_sides[i]["bare"] == 0 else Signs.Kind.UNPROTECTED
+		var over: Vector3 = land.place(wall_sides[i]["middle"]) + Vector3.UP * WALL_SIGN
+		signs.hang("wall%d %d" % [wall_sides[i]["bare"], i], kind, eye, over)
+	for id in guarded:
+		var store := sim.building_by_id(id)
+		if store != null:
+			signs.hang("guarded %d" % id, Signs.Kind.GUARDED, eye, buildings.middle_of(store.rect()) + Vector3.UP * 1.6)
+	for id in watered:
+		var place := sim.building_by_id(id)
+		if place != null:
+			signs.hang("watered %d" % id, Signs.Kind.WATERED, eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
+	if show_fishing:
+		for cell in sim.map.fish:
+			if Fishing.knows_fish(sim, cell):
+				signs.hang("fish %d %d" % [cell.x, cell.y], Signs.Kind.FISH, eye, sea.shoals[cell].position + Vector3.UP * 0.7)
+	for party in sim.parties:
+		var group := sim.workers_at(party.site())
+		if party.is_out() and not group.is_empty():
+			signs.hang("party %d" % party.goal, Signs.Kind.PARTY, eye, people.middle_of(group[0]) + Vector3.UP * 0.5)
+	if people.show_visitors and sim.neighbors.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
+		signs.hang("trade", Signs.Kind.TRADE, eye, people.visitors[0].root.position + Vector3.UP * 1.2)
+	if sim.settler_by_id(pointed_at) != null:
+		signs.hang("pointer", Signs.Kind.POINTER, eye, people.middle_of(pointed_at) + Vector3.UP * 0.5)
+	signs.finish()
+
+
+func _light() -> void:
+	_sun.rotation_degrees = Vector3(-38, -72, 0)
+	_sun.light_color = Color(1.0, 0.93, 0.80)
+	_sun.light_energy = 1.85
+	_sun.shadow_enabled = true
+	_sun.shadow_blur = 1.2
+	_sun.shadow_opacity = 0.80
+	_sun.shadow_bias = 0.03
+	_sun.shadow_normal_bias = 0.5
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	add_child(_sun)
+	var around := WorldEnvironment.new()
+	around.environment = _air(Color(0.035, 0.05, 0.06))
+	add_child(around)
+
+
+## The sun is paler and weaker in winter. Snow throws so much of it back that it needs less.
+func _light_season() -> void:
+	_sun.light_color = Color(1.0, 0.93, 0.80).lerp(Color(0.96, 0.95, 0.93), season.faded * 0.7)
+	_sun.light_energy = 1.85 - 0.20 * season.faded - 0.25 * season.snow
+
+
+func _air(background: Color) -> Environment:
+	var air := Environment.new()
+	air.background_mode = Environment.BG_COLOR
+	air.background_color = background
+	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	air.ambient_light_color = Color(0.66, 0.74, 0.84)
+	air.ambient_light_energy = 0.60
+	air.adjustment_enabled = true
+	air.adjustment_contrast = 1.10
+	air.adjustment_saturation = 1.12
+	return air
+
+
+## Each has a small world of its own, drawn once.
+func _take_picture(kind: String) -> SubViewport:
+	var studio := SubViewport.new()
+	studio.size = PICTURE
+	studio.own_world_3d = true
+	studio.transparent_bg = true
+	studio.msaa_3d = Viewport.MSAA_4X
+	studio.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(studio)
+	var model := MeshInstance3D.new()
+	model.mesh = buildings.finished(kind)
+	studio.add_child(model)
+	var lamp := DirectionalLight3D.new()
+	lamp.rotation_degrees = _sun.rotation_degrees
+	lamp.light_color = _sun.light_color
+	lamp.light_energy = _sun.light_energy
+	studio.add_child(lamp)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.environment = _air(Color.BLACK)
+	var box := model.get_aabb()
+	camera.size = maxf(box.size.length() * 0.80, 2.2)
+	camera.basis = Basis.from_euler(Vector3(deg_to_rad(-Eye.PITCH), deg_to_rad(45.0), 0.0))
+	camera.position = box.get_center() + camera.basis.z * 20.0
+	studio.add_child(camera)
+	return studio
+
+
+func _noise_picture() -> ImageTexture:
+	var noise := FastNoiseLite.new()
+	noise.seed = 3
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.022
+	noise.fractal_octaves = 4
+	var picture := noise.get_seamless_image(512, 512)
+	picture.generate_mipmaps()
+	return ImageTexture.create_from_image(picture)

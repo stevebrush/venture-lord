@@ -1,35 +1,65 @@
 extends "res://scripts/view/modal.gd"
-## Opens when the neighbors arrive to trade, and covers everything else until the
-## player has struck a bargain or sent them home.
+## Opens when the neighbors come to the colony, or when a party has reached their town to
+## trade, and covers everything else until the player has struck a bargain or ended it. If
+## the visitors have brought gifts, in return for one, the player chooses one first.
 
 ## `gift` is whether to give them some copper as well.
 signal agreed(seeds: int, barrels: int, axes: int, gift: bool)
 signal declined
+signal gift_chosen(gift: int)
 
 const B := preload("res://scripts/sim/balance.gd")
-const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
+const InventoryView := preload("res://scripts/view/inventory_view.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 
 const PORTRAIT_SIZE := Vector2(165, 198)
 const WIDTH := 470.0
 const COUNT_WIDTH := 28.0
+const ICON := 28.0
+const OUT_OF_REACH := Color(1, 1, 1, 0.45)  ## For a gift there isn't the copper for.
+const LOOKS := {
+	Gifts.Gift.DEER: ["A deer", "Killed this morning. 6 barrels of meat."],
+	Gifts.Gift.CORN: ["Corn from their stores", "8 barrels, ready to cook."],
+	Gifts.Gift.SEED: ["Seed corn", "2 barrels, enough to plant 2 fields."],
+	Gifts.Gift.GIRDLING: ["How to kill a tree", "Cut a ring round the bark and plant beneath it when it dies. You can dig fields among trees, and still fell them later."],
+	Gifts.Gift.WEIRS: ["How to build a weir", "A fence of reeds that fish swim into and can't leave. Fishing stages catch half as much again, and small fish slip through to breed."],
+	Gifts.Gift.BEANS: ["Beans among the corn", "They climb the stalks and shade out the weeds. Fields sown from now on give a fifth more, and need less hoeing."],
+	Gifts.Gift.PLACES: ["Where the good land is", "They draw it for you in the dirt: black earth for corn, and hollows where a well is always sweet. The closest that you haven't seen are marked on your map."],
+	Gifts.Gift.SMOKING: ["How to smoke fish", "Split, and laid on racks of sticks over a low fire. A smokehouse gets through twice as much, on the same wood."],
+	Gifts.Gift.ROOT: ["A root for the sick", "Wisacan, as they call it. They show you how to pound it. It is said to have saved many."],
+	Gifts.Gift.GUIDE: ["Someone to guide you", "A guide who knows the paths and where the deer feed. Hunters bring in half as much again."],
+}
 
 var _sim: Colony
+var _party: Expedition  ## The one that has gone to them, or null for when they have come here.
 var _seeds := 0
 var _barrels := 0
 var _axes := 0
 var _gift := false
 
+var _portrait: PanelContainer  ## Of the Paspahegh's speaker, and nobody else.
 var _title: Label
 var _mood: Label
 var _offer: Label
+var _gifts: VBoxContainer  ## In place of the bargain, until one has been chosen.
+var _bargain: VBoxContainer
 var _seed_row: Dictionary
 var _copper_row: Dictionary
 var _axe_row: Dictionary
 var _gift_button: Button
+var _gift_line: HBoxContainer  ## What is on it.
 var _gift_box: TextureRect
-var _sum: Label
+var _gift_text: Label
+var _warning: Label  ## That an axe would come out of someone's hands.
+var _totals: Dictionary[String, Label] = {}  ## What each side has left.
+var _their_seed: Control
 var _trade: Button
 
 
@@ -39,7 +69,8 @@ func _init() -> void:
 	across.add_theme_constant_override("separation", 18)
 	panel.add_child(across)
 
-	var frame := PanelContainer.new()
+	_portrait = PanelContainer.new()
+	var frame := _portrait
 	frame.add_theme_stylebox_override("panel", Widgets.box(Widgets.INK_FADED, 2, 4))
 	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	across.add_child(frame)
@@ -59,22 +90,35 @@ func _init() -> void:
 	_mood = Widgets.label()
 	Widgets.tint(_mood, Widgets.INK_FADED)
 	column.add_child(_mood)
-	_offer = Widgets.label()
+	_offer = Widgets.paragraph(WIDTH)
 	column.add_child(_offer)
 	column.add_child(HSeparator.new())
-	_seed_row = _add_row(column, "Seed corn", func(by: int) -> void: _seeds += by)
-	# What it says on the sack.
-	var rules := Widgets.small("Plant from %s to %s. Ripe in %d days. Not for eating." % [
-		Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY), B.GROW_DAYS
-	])
-	column.add_child(rules)
-	_copper_row = _add_row(column, "Food for copper", func(by: int) -> void: _barrels += by)
-	_axe_row = _add_row(column, "Food for axes", func(by: int) -> void: _axes += by)
+	_gifts = VBoxContainer.new()
+	_gifts.add_theme_constant_override("separation", 12)
+	column.add_child(_gifts)
+	_bargain = VBoxContainer.new()
+	_bargain.add_theme_constant_override("separation", 9)
+	column.add_child(_bargain)
+	column = _bargain
+	_seed_row = _add_row(column, "Seed corn for copper", func(by: int) -> void: _seeds += by)
+	_copper_row = _add_row(column, "Corn for copper", func(by: int) -> void: _barrels += by)
+	_axe_row = _add_row(column, "Corn for axes", func(by: int) -> void: _axes += by)
+	_warning = Widgets.paragraph(WIDTH)
+	Widgets.tint(_warning, Widgets.AMBER)
+	column.add_child(_warning)
 	_add_gift(column)
 	column.add_child(HSeparator.new())
-	_sum = Widgets.label()
-	_sum.custom_minimum_size.y = 42.0  # Two lines, so the window keeps its size.
-	column.add_child(_sum)
+	var sums := HBoxContainer.new()
+	sums.add_theme_constant_override("separation", 18)
+	column.add_child(sums)
+	_add_total(sums, "copper", Widgets.icon("copper"), "Your copper")
+	_add_total(sums, "axes", InventoryView.picture(B.Good.AXE), "Your axes")
+	sums.add_child(Widgets.gap())
+	var theirs := Widgets.label("They have")
+	Widgets.tint(theirs, Widgets.INK_FADED)
+	sums.add_child(theirs)
+	_their_seed = _add_total(sums, "seed", InventoryView.picture(B.Good.SEED), "Their seed corn, in barrels")
+	_add_total(sums, "food", InventoryView.picture(B.Good.CORN), "Their corn, in barrels")
 
 	var buttons := HBoxContainer.new()
 	column.add_child(buttons)
@@ -90,21 +134,68 @@ func _init() -> void:
 
 func open(sim: Colony) -> void:
 	_sim = sim
+	_party = Trading.party_in_town(sim)
 	_seeds = 0
 	_barrels = 0
 	_axes = 0
 	_gift = false
 	visible = true
+	_show_gifts()
 	_refresh()
 
 
-## A heading, buttons for fewer and more, what that comes to, and what is left.
+func _show_gifts() -> void:
+	Widgets.clear(_gifts)
+	if _party != null:
+		return
+	for gift in _sim.neighbors.gifts:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		_gifts.add_child(row)
+		var take := Widgets.button("Accept")
+		take.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		take.pressed.connect(func() -> void:
+			gift_chosen.emit(gift)
+			_gifts.hide()
+			_refresh()
+		)
+		row.add_child(take)
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 1)
+		row.add_child(words)
+		var heading := Widgets.label(LOOKS[gift][0])
+		heading.add_theme_font_size_override("font_size", 17)
+		words.add_child(heading)
+		var about := Widgets.paragraph(WIDTH - 100.0)
+		about.text = LOOKS[gift][1]
+		Widgets.tint(about, Widgets.INK_FADED)
+		words.add_child(about)
+
+
+## A picture, and how many there are left. Goes down as the player asks for more.
+func _add_total(line: HBoxContainer, what: String, image: Texture2D, meaning: String) -> Control:
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 6)
+	pair.tooltip_text = meaning
+	line.add_child(pair)
+	var picture := Widgets.picture()
+	picture.texture = image
+	picture.custom_minimum_size = Vector2.ONE * ICON
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pair.add_child(picture)
+	_totals[what] = Widgets.label()
+	_totals[what].add_theme_font_size_override("font_size", 19)
+	pair.add_child(_totals[what])
+	return pair
+
+
+## A heading, and buttons for fewer and more on the right.
 func _add_row(column: VBoxContainer, text: String, change: Callable) -> Dictionary:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
 	column.add_child(line)
 	var heading := Widgets.label(text)
-	heading.custom_minimum_size.x = 124
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(heading)
 	var fewer := Widgets.button("−")
 	fewer.pressed.connect(func() -> void:
@@ -122,13 +213,7 @@ func _add_row(column: VBoxContainer, text: String, change: Callable) -> Dictiona
 		_refresh()
 	)
 	line.add_child(more)
-	var price := Widgets.label()
-	price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(price)
-	var have := Widgets.label()
-	Widgets.tint(have, Widgets.INK_FADED)
-	line.add_child(have)
-	return {"fewer": fewer, "count": count, "more": more, "price": price, "have": have}
+	return {"line": line, "fewer": fewer, "count": count, "more": more}
 
 
 func _add_gift(column: VBoxContainer) -> void:
@@ -141,6 +226,7 @@ func _add_gift(column: VBoxContainer) -> void:
 	)
 	column.add_child(_gift_button)
 	var line := HBoxContainer.new()
+	_gift_line = line
 	line.set_anchors_preset(Control.PRESET_FULL_RECT)
 	line.add_theme_constant_override("separation", 10)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -148,60 +234,69 @@ func _add_gift(column: VBoxContainer) -> void:
 	_gift_box = Widgets.picture()
 	_gift_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(_gift_box)
-	line.add_child(Widgets.label("Give %d copper as a gift, to be better friends" % B.GIFT))
+	_gift_text = Widgets.label()
+	line.add_child(_gift_text)
 
 
 func _refresh() -> void:
-	var near := _sim.neighbors
-	var day := _sim.day()
-	_title.text = "%s has come to trade" % near.trader
-	_mood.text = "The neighbors are %s." % Widgets.feeling(near.regard)
-	_offer.text = "They have brought %s of seed corn and %s of food, and want %s most this time." % [
-		Widgets.barrels(near.seed), Widgets.barrels(near.food), "axes" if near.wants_axes else "copper"
-	]
-	var bargain := near.quote(day, _seeds, _barrels, _axes)
-	var paid: int = bargain["copper"] + (B.GIFT if _gift else 0)
-	var left := "%d copper left" % (_sim.copper - paid)
-	var next_seed: int = near.quote(day, _seeds + 1, _barrels, 0)["copper"] - bargain["copper"]
-	_fill(_seed_row, _seeds, (
-		"%d copper for the next" % next_seed if _seeds < near.seed else "they have no more"
-	), left)
-	_seed_row["more"].disabled = _sim.trade_problem(_seeds + 1, _barrels, _axes, _gift) != ""
-	var next: int = near.quote(day, _seeds, _barrels + 1, 0)["copper"] - bargain["copper"]
-	_fill(_copper_row, _barrels, (
-		"%d copper for the next" % next if _barrels + bargain["food"] < near.food else "they have no more"
-	), left)
-	_copper_row["more"].disabled = _sim.trade_problem(_seeds, _barrels + 1, _axes, _gift) != ""
-	var another: int = near.quote(day, _seeds, _barrels, _axes + 1)["food"] - bargain["food"]
-	var buys := "they have no more"
-	if another > 0:
-		buys = "%s for the next" % Widgets.barrels(another)
-	_fill(_axe_row, _axes, buys, "%d axes free" % (_sim.axes_free() - _axes))
-	_axe_row["more"].disabled = _sim.trade_problem(_seeds, _barrels, _axes + 1, _gift) != ""
+	var near := Trading.whose_town(_sim, _party)
+	var people := near.people()
+	var there := Trading.on_offer(_sim, _party)
+	var is_choosing := _party == null and not near.gifts.is_empty()
+	_gifts.visible = is_choosing
+	_bargain.visible = not is_choosing
+	_mood.text = "The %s are %s." % [people["name"], Widgets.feeling(near.regard)]
+	_portrait.visible = people.has("speaker")
+	_title.text = "%s has come to trade" % people.get("speaker", "")
+	_offer.text = ""
+	if is_choosing:
+		_title.text = "%s has brought you a gift" % people["speaker"]
+		_offer.text = "Choose one."
+	elif near.regard < B.REGARD_REFUSES:
+		_offer.text = "They won't trade with you."
+	elif _party != null:
+		_title.text = "Your party is with the %s" % people["name"]
+		if _party.given > 0:
+			_offer.text = "%s has heard how it goes with you. He gives them %s of corn, and asks for nothing." % [people["leader"], Widgets.barrels(_party.given)]
+	elif near.given > 0:
+		_title.text = "%s has brought you corn" % people["speaker"]
+		var why := "Their harvest is in. They can see how thin your men are" if _sim.day() < B.HELP_FROM else "They have heard that you are starving"
+		_offer.text = "%s, and bring %s of corn and bread. They ask for nothing." % [why, Widgets.barrels(near.given)]
+	if _offer.text == "" and _party == null and Patience.is_uneasy(_sim):
+		_offer.text = "“%s”" % WarWords.COMPLAINTS[Patience.worst(_sim)]
+	_offer.visible = _offer.text != ""
+	if is_choosing:
+		return
+	_seed_row["line"].visible = Trading.sells_seed(_sim)
+	_their_seed.visible = Trading.sells_seed(_sim)
+	_gift_button.visible = _party == null
+	var bargain := Trading.quote(_sim, _party, _seeds, _barrels, _axes)
+	var paid: int = bargain["copper"] + (Gifts.price(_sim) if _gift else 0)
+	_fill(_seed_row, _seeds, _problem(_seeds + 1, _barrels, _axes))
+	_fill(_copper_row, _barrels, _problem(_seeds, _barrels + 1, _axes))
+	_fill(_axe_row, _axes, _problem(_seeds, _barrels, _axes + 1))
+	_totals["copper"].text = str(_sim.copper - paid)
+	_totals["axes"].text = str(Tools.total(_sim, B.Good.AXE) - _axes)
+	_totals["seed"].text = str(there.x - _seeds)
+	_totals["food"].text = str(there.y - _barrels - bargain["food"])
+	var in_use := _axes - Tools.can_spare(_sim, B.Good.AXE)
+	_warning.visible = in_use > 0
+	_warning.text = "Every axe left is in use. %s will have to stop felling trees." % Widgets.sentence(Widgets.people(in_use)).trim_suffix(".")
+	_gift_text.text = "Give %d copper as a gift" % Gifts.price(_sim)
 	_gift_box.texture = Widgets.icon("box_ticked" if _gift else "box")
 	_gift_button.set_pressed_no_signal(_gift)
-	_gift_button.disabled = not _gift and _sim.copper < paid + B.GIFT
-
-	var getting: Array[String] = []
-	if _seeds > 0:
-		getting.append("%s of seed corn" % Widgets.barrels(_seeds))
-	if _barrels + bargain["food"] > 0:
-		getting.append("%s of food" % Widgets.barrels(_barrels + bargain["food"]))
-	var giving: Array[String] = []
-	if paid > 0:
-		giving.append("%d copper" % paid)
-	if _axes > 0:
-		giving.append("1 axe" if _axes == 1 else "%d axes" % _axes)
-	_sum.text = "Choose what to trade."
-	if not giving.is_empty():
-		_sum.text = "You give %s.\nYou get %s." % [
-			" and ".join(giving), "their thanks" if getting.is_empty() else " and ".join(getting)
-		]
-	_trade.disabled = _sim.trade_problem(_seeds, _barrels, _axes, _gift) != ""
+	_gift_button.disabled = not _gift and _sim.copper < paid + Gifts.price(_sim)
+	_gift_line.modulate = OUT_OF_REACH if _gift_button.disabled else Color.WHITE
+	_gift_button.tooltip_text = "You don't have enough copper." if _gift_button.disabled else ""
+	_trade.disabled = _problem(_seeds, _barrels, _axes) != ""
 
 
-func _fill(row: Dictionary, count: int, price: String, have: String) -> void:
+func _problem(seeds: int, barrels: int, axes: int) -> String:
+	return Trading.trade_problem(_sim, _party, seeds, barrels, axes, _gift)
+
+
+func _fill(row: Dictionary, count: int, problem: String) -> void:
 	row["fewer"].disabled = count == 0
 	row["count"].text = str(count)
-	row["price"].text = price
-	row["have"].text = have
+	row["more"].disabled = problem != ""
+	row["more"].tooltip_text = problem

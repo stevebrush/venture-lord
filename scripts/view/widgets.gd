@@ -3,20 +3,44 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Hunting := preload("res://scripts/sim/hunting.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
+const Households := preload("res://scripts/sim/households.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Water := preload("res://scripts/sim/water.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 const PARCHMENT := Color(0.91, 0.85, 0.70)
 const PARCHMENT_DARK := Color(0.81, 0.72, 0.54)
 const INK := Color(0.20, 0.14, 0.09)
 const INK_FADED := Color(0.43, 0.33, 0.22)
+const GOLD := Color(0.86, 0.64, 0.16)
+const GO := Color(0.60, 0.68, 0.34)
+const DOT := Color(0.80, 0.13, 0.08)
 const WAX := Color(0.58, 0.16, 0.11)  ## For anything the player has to see to.
 const AMBER := Color(0.63, 0.38, 0.04)  ## For a drawback that stops nothing.
 const LEAF := Color(0.29, 0.42, 0.16)  ## For anything that is ready.
@@ -27,27 +51,33 @@ const SKILLS := {
 	B.Skill.NONE: "",
 	B.Skill.CARPENTER: "carpenter",
 	B.Skill.WOODSMAN: "woodsman",
+	B.Skill.CHAPLAIN: "chaplain",
+	B.Skill.BAKER: "baker",
+	B.Skill.COOPER: "cooper",
 }
+## What a real person's trade is worth here, if their list gives one that doesn't say so.
+const GOOD_FOR := {B.Skill.CARPENTER: "who builds as well as any carpenter", B.Skill.WOODSMAN: "and a good woodsman"}
 
-
-## What the player can see from the landing place, for each way to explore.
-const GOALS := {
-	Expedition.Goal.TOWN: "A column of smoke",
-	Expedition.Goal.NORTH: "Along the coast, northward",
-	Expedition.Goal.SOUTH: "Along the coast, southward",
+const COMPASS := {
+	Vector2i.RIGHT: "eastward", Vector2i.DOWN: "southward", Vector2i.LEFT: "westward", Vector2i.UP: "northward",
 }
 
 ## The Council's orders, as it puts them.
 const ORDERS := {
-	Orders.Order.STOREHOUSE: "Raise a storehouse for the common stores, before any man builds for himself.",
-	Orders.Order.COUNTRY: "Learn what people live in that country, and give them no cause to be your enemies.",
-	Orders.Order.FISHERY: "Put men to fishing, so that you do not live out of our barrels alone.",
-	Orders.Order.HOUSES: "See every man under a roof.",
-	Orders.Order.WELL: "Dig a well, for we hear the river water has killed many.",
-	Orders.Order.FIELDS: "Have four fields of corn, that you may come to feed yourselves.",
-	Orders.Order.FRIENDS: "Win the friendship of the people of the country.",
-	Orders.Order.HARVEST: "Bring in two hundred barrels of corn.",
-	Orders.Order.STORES: "Have a hundred barrels of food in store when our next ship comes.",
+	Orders.Order.STOREHOUSE: "Build a storehouse",
+	Orders.Order.COUNTRY: "Meet the people of the country",
+	Orders.Order.HOUSES: "Build enough bunkhouses for every man",
+	Orders.Order.WATCH: "Build a watch house",
+	Orders.Order.RIVER: "",  # See order_text().
+	Orders.Order.SURVIVORS: "Have more than %d men alive when the supply ship returns",
+	Orders.Order.FIELDS: "Have %d fields of corn" % B.ORDER_FIELDS,
+	Orders.Order.FRIENDS: "Win the friendship of the neighbors",
+	Orders.Order.STAVES: "Have %d bundles of barrel staves ready for the supply ship" % B.ORDER_STAVES,
+	Orders.Order.CLAPBOARD: "Have %d loads of clapboard ready for the supply ship" % B.ORDER_CLAPBOARD,
+	Orders.Order.HARVEST: "Harvest %d barrels of corn" % B.ORDER_HARVEST,
+	Orders.Order.STORES: "Have %d barrels of food in store" % B.ORDER_STORES,
+	Orders.Order.GOLD: "Load the ship with %d loads of gold ore" % B.ORDER_ORE,
+	Orders.Order.SABBATH: "Build a chapel, and keep the Sabbath",
 }
 
 static var _icons: Dictionary[String, Texture2D] = {}
@@ -56,23 +86,80 @@ static var _icons: Dictionary[String, Texture2D] = {}
 # --- Wording -----------------------------------------------------------------
 
 
+## What someone does for a living, as "woodsman" or "gentleman", or "" if nobody knows.
+static func trade(settler: Settler) -> String:
+	if settler.trade == "" or settler.skill in [B.Skill.WOODSMAN, B.Skill.CHAPLAIN]:
+		return SKILLS[settler.skill]
+	return settler.trade
+
+
+## The same in full, as "A bricklayer, who builds as well as any carpenter. ", if there is
+## more to say than that.
+static func trade_note(settler: Settler) -> String:
+	if settler.trade in ["", SKILLS[settler.skill]] or not GOOD_FOR.has(settler.skill):
+		return ""
+	return "A %s, %s. " % [settler.trade, GOOD_FOR[settler.skill]]
+
+
+## What the player can see from the landing place, for each way to explore. `stage` is how
+## many have gone that way before.
+static func goal_title(sim: Colony, where: Expedition.Goal, stage := 0) -> String:
+	var map := sim.map
+	if where == Expedition.Goal.TOWN:
+		return "To trade with the %s" % sim.neighbors.people()["name"] if sim.neighbors.is_met else "A column of smoke"
+	if Expedition.is_far(where):
+		if sim.others[where].is_met:
+			return "To trade with the %s" % sim.others[where].people()["name"]
+		return "Smoke up the %s" % (map.river_name if Exploring.knows_river(sim) else "smaller river")
+	if where == Expedition.Goal.RIVER:
+		return "Up the %s" % (map.river_name if map.river_name != "" else "river")
+	var way: String = COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
+	if map.water != "":
+		if Exploring.is_upstream(sim, where):
+			return "Up the %s, %s" % [map.water, way]
+		return "%s the %s, %s" % ["Down" if stage == 0 else "Farther down", map.water, way]
+	return "%s the coast, %s" % ["Along" if stage == 0 else "Farther along", way]
+
+
 ## What is going on at a building, in a few words, or "" if nothing is. Says if it
 ## is short of people.
 static func doing(sim: Colony, site: Building) -> String:
 	var now := _doing(sim, site)
-	var short := sim.people_short(site)
-	if now == "" or short == 0 or sim.workers_at(site.id).is_empty():
+	if now == "" or sim.workers_at(site.id).is_empty():
 		return now
-	return "%s, %s short" % [now, people(short)]
+	var short := Crews.people_short(sim, site)
+	var sick := Crews.sick_at(sim, site)
+	return now + (", %s short" % people(short) if short > 0 else "") + (", %d sick and slow" % sick if sick > 0 else "")
 
 
 static func _doing(sim: Colony, site: Building) -> String:
-	if sim.needs_trees(site):
+	if site.dismantling:
+		var is_full := Hauling.MOVED.any(func(good: B.Good) -> bool: return site.amount(good) > 0)
+		if sim.workers_at(site.id).is_empty():
+			return "needs people to clear it" if is_full or site.work == 0 else "needs people to take it down"
+		return "carrying out what is inside" if is_full else ("being taken down" if site.work > 0 else "carrying off the lumber")
+	if site.kind == Defs.PALISADE:
+		if site.done:
+			return ""
+		if site.paused:
+			return "work has stopped"
+		if sim.workers_at(site.id).is_empty():
+			return "needs people"
+		if Palisade.lacks_lumber(sim, site):
+			return "waiting for more lumber"
+		return "taking down what has to go" if not site.falling.is_empty() else "building"
+	if Woodcutting.needs_trees(sim, site):
 		return "needs trees to cut"
-	var stage := sim.stage(site)
+	if site.done and site.spent:
+		if site.job() == Defs.Job.HUNT:
+			return "nothing left to hunt"
+		if Fishing.season(sim) == Fishing.Season.NONE:
+			return "no fish at this time of year"
+		return "fished out, and resting until there are more"
+	var stage := Crews.stage(sim, site)
 	if stage == Colony.Stage.DONE:
-		if site.choosing_seed:
-			return "harvested, with its seed for you to decide"
+		if site.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):
+			return "food in the open, and no storehouse with room for it"
 		if site.is_field():
 			if site.amount(B.Good.SEED) >= B.SEED_PER_FIELD:
 				return "seeded, and waiting until %s" % Calendar.day_text(B.PLANT_FROM)
@@ -80,47 +167,72 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if site.emptying:
 			return "empty, and not in use"
 		if site.kind == Defs.WELL:
-			return "the water is %s" % WATERS[sim.well_water(site)]
+			return "the water is %s" % WATERS[Water.well_water(sim, site)]
 		return "nobody there" if site.kind == Defs.LUMBER_CAMP else ""
 	if site.emptying:
-		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d barrels to move out" % sim.barrels_inside(site)
+		return "moving everything out" if not sim.workers_at(site.id).is_empty() else "%d things to move out" % site.slots_taken()
 	if site.job() == Defs.Job.MOVE:
 		if sim.workers_at(site.id).is_empty():
-			return "%d barrels to move" % sim.barrels_to_move()
-		return "moving barrels to a storehouse"
+			return "%s to move" % goods(Hauling.to_move(sim, site))
+		return "moving goods to a storehouse"
 	if site.job() == Defs.Job.FARM:
 		return _farming(sim, site)
+	if Kitchens.is_redundant(sim, site):
+		return "not needed now that the kitchen feeds everyone"
 	if sim.workers_at(site.id).is_empty():
+		if site.job() == Defs.Job.SMOKE and Smoking.has_nothing(sim, site):
+			return "nothing to smoke, and nobody there"
 		return "needs people"
 	if site.job() == Defs.Job.COOK:
-		if site.cooked >= B.MOST_MEALS * B.MEAL:
+		if Kitchens.is_full(site):
 			return "all the meals it can hold are ready"
-		if sim.lacks_wood(site):
-			return "needs firewood" if sim.has_lumber_camp() else "needs a lumber camp for firewood"
-		if sim.lacks_food(site):
+		if Kitchens.lacks_wood(sim, site):
+			return _no_firewood(sim)
+		if Kitchens.lacks_food(sim, site):
 			return "has no provisions to cook"
 		if site.amount(B.Good.WATER) == 0:
 			return "waiting for water"
 		return "cooking"
-	if site.job() == Defs.Job.TRADE:
-		match sim.neighbors.visit:
-			Neighbors.Visit.COMING:
-				return "%s is on the way" % sim.neighbors.trader
-			Neighbors.Visit.HERE:
-				return "%s is here to trade" % sim.neighbors.trader
-		return "waiting for the neighbors"
 	if site.job() == Defs.Job.FISH:
-		return "waiting for more fish" if sim.fish_left(site) * B.MOST_FISH < B.FISH else "fishing"
+		if Fishing.season(sim) == Fishing.Season.RUN:
+			return "fishing, while the sturgeon run"
+		return "fishing" if Fishing.can_catch(sim, site) else "waiting for more fish"
+	if site.job() == Defs.Job.HUNT:
+		return "hunting geese and ducks" if Hunting.prey(sim, site) == Hunting.Prey.FOWL else "hunting deer"
+	if site.job() == Defs.Job.SERVE:
+		return "prayers are read here"
+	if site.job() == Defs.Job.PATROL:
+		return "guarding the stores"
+	if site.job() == Defs.Job.GUARD:
+		return "keeping watch over the wall"
+	if site.job() == Defs.Job.SMOKE:
+		if Smoking.lacks_wood(sim, site):
+			return _no_firewood(sim)
+		return "nothing to smoke, as the cooks use all the catch" if Smoking.has_nothing(sim, site) else "smoking"
+	if site.job() == Defs.Job.COOPER:
+		if not Coopering.wants_staves(sim):
+			return "mending casks"
+		return "mending casks, with no lumber to spare for staves" if Coopering.lacks_wood(sim, site) else "making staves and mending casks"
+	if site.job() == Defs.Job.DIG:
+		return "digging for gold"
+	if site.job() == Defs.Job.SPLIT:
+		return "no lumber to split" if Clapboard.lacks_wood(sim, site) else "splitting clapboard"
+	if site.job() == Defs.Job.BOARD:
+		return "clapboard is going on its walls"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
 		Colony.Stage.TIMBER:
 			return "fetching lumber"
-	if sim.weather.stops_building():
-		return "stopped by rain"
-	if site.is_field():
-		return "digging"
-	return "laying it out" if site.kind == Defs.LUMBER_CAMP else "building"
+	var doing := "digging" if site.is_field() else ("laying it out" if site.kind == Defs.LUMBER_CAMP else "building")
+	return doing + (", slowly in the %s" % ("snow" if Winter.is_snowing(sim) else "rain") if sim.weather.raining else "")
+
+
+## There may be lumber lying about that nobody will burn.
+static func _no_firewood(sim: Colony) -> String:
+	if Construction.is_all_set_aside(sim):
+		return "needs firewood, but all the lumber is set aside for building"
+	return "needs firewood" if Woodcutting.has_lumber_camp(sim) else "needs a lumber camp for firewood"
 
 
 static func _farming(sim: Colony, field: Building) -> String:
@@ -135,36 +247,42 @@ static func _farming(sim: Colony, field: Building) -> String:
 				return "needs people to pick the corn"
 			return "picking corn, %s left" % barrels(field.crop.left)
 		Crop.State.NONE:
-			if field.food() > 0 or sim.extra_seed(field) > 0:
+			if field.food() > 0 or Farming.extra_seed(field) > 0:
 				return "carrying in the corn" if not empty else "needs people to carry in the corn"
-			if sim.awaits_choice(field):
-				return "harvested, with its seed for you to decide"
 			if is_short_of_seed(sim, field):
 				return "needs seed corn"
-			if sim.lacks_seed(field):
+			if Farming.lacks_seed(sim, field):
 				return "fetching seed corn" if not empty else "needs people to bring the seed"
-			if not sim.can_plant():
+			if not Farming.can_plant(sim):
 				return "waiting until %s" % Calendar.day_text(B.PLANT_FROM)
 	return "needs people to plant it" if empty else "planting"
 
 
 ## Whether a field can't be planted because there isn't enough corn for it.
 static func is_short_of_seed(sim: Colony, field: Building) -> bool:
-	return sim.lacks_seed(field) and sim.seed_to_spare() < 0
+	return Farming.lacks_seed(sim, field) and Farming.seed_to_spare(sim) < 0
 
 
 ## What a kind of building is waiting for: shortly, for its button, and in full.
 ## Both are "" for one that can be built.
 static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 	match unlock:
-		Defs.Unlock.FISH:
-			return ["explore first", "You don't know the country well enough yet."]
-		Defs.Unlock.TOWN:
-			return ["explore first", "You don't know the country well enough yet."]
 		Defs.Unlock.SEED:
 			return ["no seed corn", "You have no corn to plant."]
-		Defs.Unlock.STOREHOUSE:
-			return ["storehouse first", "The storehouse comes before any private house."]
+		Defs.Unlock.DEATH:
+			return ["nobody has died", "God be thanked, there is nobody to bury yet."]
+		Defs.Unlock.TROUBLE:
+			return ["not thought of", "Nobody has thought of building one yet."]
+		Defs.Unlock.PLANS:
+			return ["no plans", "The engineer hasn't worked out how to build one yet."]
+		Defs.Unlock.GOLD:
+			return ["no ship to load", "There is no ship waiting for gold."]
+		Defs.Unlock.SHIP:
+			return ["needs a ship", "Nobody here knows how to make one. A ship from England may bring someone who does."]
+		Defs.Unlock.WAR:
+			return ["not needed", "Nobody has given you cause to."]
+		Defs.Unlock.HOGS:
+			return ["no hogs", "There are no hogs to keep in it."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -173,56 +291,79 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 ## Whether something is wrong that the player should see to.
 static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
-		sim.needs_people(site) or sim.needs_trees(site) or site.choosing_seed
-		or sim.lacks_wood(site) or sim.lacks_food(site) or is_short_of_seed(sim, site)
+		Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site)
+		or Kitchens.lacks_wood(sim, site) or Kitchens.lacks_food(sim, site) or is_short_of_seed(sim, site)
+		or Smoking.lacks_wood(sim, site) or Clapboard.lacks_wood(sim, site)
 	)
 
 
-## What a kind of building is for, in a few words.
+## What a kind of building is for, in a few words. The rest is for the player to find out.
+const PURPOSES := {
+	Defs.LUMBER_CAMP: "Fells the trees you choose, for lumber.",
+	Defs.COOK_FIRE: "Hot meals, which make food go further than eating it cold.",
+	Defs.KITCHEN: "Bread ovens beside a well. Feeds everyone, and wastes less.",
+	Defs.FISHING_STAGE: "Brings in fish from the water beside it.",
+	Defs.STOREHOUSE: "Keeps food and tools dry.",
+	Defs.FIELD: "Corn, planted in spring and picked in autumn. Dark earth is best.",
+	Defs.WELL: "Better water than the shore's, for those near it.",
+	Defs.BUNKHOUSE: "A cheap roof for thirty men, packed close.",
+	Defs.HOUSE: "A home for six. Dearer than a bunkhouse, but people live better.",
+	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
+	Defs.CHAPEL: "Somewhere to pray, which eases grief.",
+	Defs.WATCH_HOUSE: "Armed men, to guard the stores near it.",
+	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
+	Defs.COOPERAGE: "Keeps the casks tight in stores near it, and makes barrel staves.",
+	Defs.CLAPBOARD_YARD: "Splits lumber into thin boards. London has a use for them.",
+	Defs.HOG_PEN: "Hogs breed in it, up to %d, if they are left be." % B.HOGS_IN_PEN,
+	Defs.DIGGINGS: "Pits where the refiners think there is gold.",
+	Defs.SMOKEHOUSE: "Smokes fish and venison, so that they keep.",
+	Defs.GRAVEYARD: "Its crew bring in the dead, and bury them.",
+	Defs.PALISADE: "A wall of logs, as long as you like. Men with matchlocks at its bulwarks keep anyone from climbing it.",
+	Defs.BULWARK: "Men with matchlocks, who shoot at anyone near the wall.",
+}
+
+
 static func purpose(kind: String) -> String:
-	var def: Dictionary = Defs.DEFS[kind]
-	match kind:
-		Defs.LUMBER_CAMP:
-			return "Its people fell the trees you choose and stack the lumber here."
-		Defs.COOK_FIRE:
-			return "Cooks turn provisions into hot meals. Food goes further than it does straight from the barrel."
-		Defs.FISHING_STAGE:
-			return "Brings in fish from the water beside it. It will empty a spot in time, and the fish come back if they are left alone."
-		Defs.STOREHOUSE:
-			return "Keeps %d barrels of food, which spoils fast on the beach and slowly in here." % def["food_capacity"]
-		Defs.TRADING_POST:
-			return "Somewhere for your neighbors to come and trade, every couple of weeks."
-		Defs.FIELD:
-			return "Corn, planted by %s, hoed all summer and picked before the frost. Good soil matters." % Calendar.day_text(B.PLANT_BY)
-		Defs.WELL:
-			return "Better water for your cooks than the shore. Where you dig matters."
-		Defs.COTTAGE:
-			return "A roof over the heads of %d people." % def["homes"]
-	return ""
+	return PURPOSES.get(kind, "")
 
 
-## Those the governor can ask. Both are made up.
+## Those the governor can ask. All are made up.
 const SOLDIER := "Captain Hale, an old soldier"
 const SAILOR := "Ned Pascoe, ship's master"
+const ENGINEER := "Tobias Reeve, engineer"
+const NEWPORT := "Captain Christopher Newport"
 
 
-## What someone who knows about such things makes of it. They hint at what it
-## wants, and never put a number on it.
-static func advice(sim: Colony, goal: Expedition.Goal) -> String:
-	if Expedition.is_shore(goal):
-		if sim.has_been(goal):
-			return says(SAILOR, "They turned back too soon, if you ask me. There's more shore beyond, and more fish in it, I'd wager.")
-		return says(SAILOR, "A shore like that has fish off it, if you know where to look. But it's a long stretch, sir. A few men will see the near end and no more. Send plenty of eyes.")
-	match regard(sim.neighbors.regard):
-		"cold", "angry":
-			return says(SOLDIER, "That's a native town, and they've no love for us. Whoever goes may have to fight their way home. More men would help, but it won't be safe.")
-		"friends", "friendly":
-			return says(SOLDIER, "That's a native town, and they think well of us. Send enough men to be taken seriously, and not so many that they reach for their bows.")
-	return says(SOLDIER, "Smoke like that means a native town, and we know nothing of them. A handful of men could vanish in there. But march in with a whole company, and they'll take it for a war.")
+## What a party is doing, as "18 people on the way out, home in about 5 days".
+static func journey(sim: Colony, party: Expedition) -> String:
+	var who := people(sim.workers_at(party.site()).size())
+	if not party.is_out():
+		return "%s gathering to leave" % who
+	var now := "%s on the way out" % who
+	match party.phase:
+		Expedition.Phase.THERE:
+			now = "%s in the native town" % who if Expedition.is_town(party.goal) else "%s at the end of the way" % who
+		Expedition.Phase.BACK:
+			now = "%s on the way home" % who
+	return "%s, back in about %s" % [now, days(maxi(1, party.days - party.ticks / B.TICKS_PER_DAY))]
+
+
+## A distance in cells as the player reads it.
+static func feet(cells: float) -> String:
+	return "about %d feet" % maxi(10, roundi(cells * B.FEET / 10.0) * 10)
 
 
 static func says(who: String, words: String) -> String:
 	return "“%s”\n— %s" % [words, who]
+
+
+## What people living in a house would drink with their meals there.
+static func home_water(sim: Colony, house: Building) -> String:
+	var source := Water.drunk_at(sim, house)
+	var well: Building = source["well"]
+	if well != null:
+		return "sweet water from a well" if well.sweet else "water from a well"
+	return "fresh water from the river" if source["is_river"] else "no well near, only the shore, which will make them sick"
 
 
 const WATERS := {
@@ -238,11 +379,20 @@ static func soil(percent: int) -> String:
 	return "ordinary" if percent >= (B.SOIL_ORDINARY + B.SOIL_MARSH) / 2 else "marsh"
 
 
+## How good the water is in a cell, for someone pointing at it.
+static func water_here(sim: Colony, cell: Vector2i) -> String:
+	if not sim.map.river.has(cell):
+		return shore(sim)
+	var is_fresh: bool = sim.map.river[cell]
+	var is_washed := not is_fresh and Water.shore_water(sim) == B.Water.SWEET
+	return "%s, the water is %s" % ["above the tide" if is_fresh else ("fresh, for now" if is_washed else "salt from the tide"), WATERS[Water.water_at(sim, cell) if is_fresh else Water.shore_water(sim)]]
+
+
 ## How good the shore's water is, and whether that is about to change.
 static func shore(sim: Colony) -> String:
-	var change := sim.shore_water_change()
+	var change := Water.shore_water_change(sim)
 	var ahead := "" if change == 0 else (", and getting worse" if change > 0 else ", but getting better")
-	return "the water is %s%s" % [WATERS[sim.shore_water()], ahead]
+	return "the water is %s%s" % [WATERS[Water.shore_water(sim)], ahead]
 
 
 ## When the next ship is expected, as "between mid-December and late February".
@@ -278,6 +428,23 @@ static func regard(value: int) -> String:
 
 
 ## How many fish there are, from 0 to 1, in words.
+## How things are at a fishing spot today, whether the season is in it or how many are left.
+static func spot_state(sim: Colony, left: float) -> String:
+	match Fishing.season(sim):
+		Fishing.Season.RUN:
+			return "the sturgeon are running"
+		Fishing.Season.NONE:
+			return "none at this time of year"
+	return fish_state(left)
+
+
+## How good a place is for wildfowl in winter.
+static func fowl_state(wet: int) -> String:
+	if wet < B.DRIEST:
+		return "no geese in winter"
+	return "many geese in winter" if wet >= B.WETTEST * 7 / 10 else ("some geese in winter" if wet >= B.WETTEST * 4 / 10 else "a few geese in winter")
+
+
 static func fish_state(left: float) -> String:
 	if left >= 0.6:
 		return "plenty of fish"
@@ -293,29 +460,103 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	if settler.task == Settler.Task.EAT:
 		return "going to eat"
 	if settler.site < 0:
-		return "setting out to explore"
-	if settler.sick > 0:
-		return "sick"
+		var party := Exploring.party_of(sim, settler)
+		if party.aim != Expedition.Aim.TRADE:
+			return "gone with the armed men"
+		return "exploring" if party.is_out() else "setting out to explore"
+	match settler.task:
+		Settler.Task.FIGHT:
+			return "fighting"
+		Settler.Task.SHELTER:
+			return "keeping out of the way"
+		Settler.Task.DRILL:
+			return "drilling"
+		Settler.Task.GUARD:
+			return "on guard"
+	if settler.task == Settler.Task.HAUL and settler.to_id == settler.home and Households.house_of(sim, settler) != null and Households.house_of(sim, settler).done:
+		return "carrying food home"
 	var site := sim.building_by_id(settler.site)
 	if site == null:
-		return "idle"
+		if settler.sick > 0:
+			return sick_from(settler)
+		return "keeping house" if Households.keeps_house(sim, settler) else "idle"
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
 	var place := site.title().to_lower()
+	if settler.task == Settler.Task.HAUL and settler.to_id == Settler.TO_HAND:
+		return "fetching %s, %s" % [tools(settler.good, 1), place]
+	if Worship.serves(sim, settler) and not settler.is_working():
+		return "serving the chapel"
 	match settler.task:
 		Settler.Task.BUILD:
-			return "%s the %s" % ["digging" if site.is_field() else "building", place]
+			if site.boarding:
+				return "boarding the walls of the %s" % place
+			return "%s the %s" % ["taking down" if site.dismantling else "digging" if site.is_field() else "building", place]
 		Settler.Task.CHOP:
 			return "felling trees, %s" % place
 		Settler.Task.HAUL:
 			return "carrying, %s" % place
 		Settler.Task.COOK:
 			return "cooking"
+		Settler.Task.SMOKE:
+			return "smoking fish and meat"
+		Settler.Task.COOPER:
+			return "making staves" if Coopering.wants_staves(sim) and site.amount(B.Good.TIMBER) > 0 else "mending casks"
+		Settler.Task.DIG:
+			return "digging for gold"
+		Settler.Task.SPLIT:
+			return "splitting clapboard"
 		Settler.Task.FISH:
 			return "fishing"
 		Settler.Task.FARM:
-			return "%s, %s" % [sim.farm_work(site), place]
-	return "waiting, %s" % place
+			return "%s, %s" % [Farming.farm_work(site), place]
+	return "%s, %s" % ["sick" if settler.sick > 0 else "waiting", place]
+
+
+## How many more a graveyard has room for.
+static func graves_left(graveyard: Building) -> String:
+	var left := Burial.room(graveyard)
+	return "full" if left == 0 else "room for %d more" % left
+
+
+## What made someone sick, for after "from".
+const CAUSES := {
+	Settler.Cause.WATER: "foul water", Settler.Cause.FOOD: "bad food", Settler.Cause.MARSH: "the marsh air",
+	Settler.Cause.COLD: "the cold", Settler.Cause.BODIES: "the unburied dead", Settler.Cause.CAUGHT: "someone they live with",
+	Settler.Cause.WOUND: "wounds",
+}
+
+
+static func sick_from(settler: Settler) -> String:
+	if settler.sick_of == Settler.Cause.WOUND:
+		return "laid up with a wound"
+	return "sick from %s" % CAUSES[settler.sick_of]
+
+
+## What made everyone who is sick so, as "8 sick from foul water, 2 from the cold".
+static func sick_counts(sim: Colony) -> String:
+	var parts: Array[String] = []
+	var counts := Health.causes(sim)
+	for cause in counts:
+		parts.append("%d %sfrom %s" % [counts[cause], "sick " if parts.is_empty() else "", CAUSES[cause]])
+	return ", ".join(parts)
+
+
+## "12 barrels and 3 tools", or only one or the other. See Hauling.to_move().
+static func goods(count: Vector2i) -> String:
+	var tools_text := "1 tool" if count.y == 1 else "%d tools" % count.y
+	if count.y == 0:
+		return barrels(count.x)
+	return tools_text if count.x == 0 else "%s and %s" % [barrels(count.x), tools_text]
+
+
+## "an axe", "5 axes", "a set of fish hooks" and so on.
+static func tools(tool: B.Good, count: int) -> String:
+	if tool == B.Good.AXE:
+		return "an axe" if count == 1 else "%d axes" % count
+	if tool == B.Good.MUSKET:
+		return "a fowling piece" if count == 1 else "%d fowling pieces" % count
+	return "a set of fish hooks" if count == 1 else "%d sets of fish hooks" % count
 
 
 ## How far the weeds have got, for how well a field has been hoed out of 100.
@@ -336,34 +577,63 @@ static func rainfall(percent: int) -> String:
 	return "less than the corn needs" if percent >= 55 else "far too little"
 
 
+## Who reads the prayers at a chapel, and what comes of it.
+static func prayers_text(sim: Colony, chapel: Building) -> String:
+	match Worship.eases_to(sim, chapel):
+		B.CHAPLAIN_EASES:
+			return "%s, the chaplain, serves it" % Worship.chaplain(sim).name
+		B.CHAPEL_EASES:
+			return "No chaplain serves it, but the prayers are read"
+	return "Nobody reads the prayers"
+
+
 ## What people complain of. Everyone puts it the same way, so that it is plain how
 ## many there are with the same complaint.
 const COMPLAINTS := {
 	B.Complaint.HUNGRY: "I'm hungry",
 	B.Complaint.STARVING: "I'm starving",
 	B.Complaint.SHORT_RATIONS: "I never get enough to eat",
-	B.Complaint.STARVATION_RATIONS: "These rations will kill us",
 	B.Complaint.COLD_FOOD: "I don't like cold biscuits",
 	B.Complaint.OUTSIDE: "I don't like sleeping outside",
 	B.Complaint.RAIN: "I hate sleeping in the rain",
+	B.Complaint.NO_HEARTH: "There's no fire at home, and I'm freezing",
 	B.Complaint.HARD_LABOR: "This work is beneath me",
 	B.Complaint.GRIEF: "I miss a friend",
 	B.Complaint.DEATHS: "Too many of us are dying",
 	B.Complaint.FOUL_WATER: "This water tastes foul",
 	B.Complaint.SICK: "I feel dreadful",
+	B.Complaint.SICKLY: "There's sickness everywhere I look",
 	B.Complaint.MARSH_AIR: "The air is bad on this marsh",
+	B.Complaint.BAD_FOOD: "This food has gone bad",
+	B.Complaint.NO_SABBATH: "We work even on the Sabbath",
+	B.Complaint.UNBURIED: "The dead lie unburied",
+	B.Complaint.WHIPPED: "I was whipped",
+	B.Complaint.NO_WORK_NO_FOOD: "No work, so no food",
+	B.Complaint.NO_TRADE: "The sailors have butter and cheese, and we may not buy it",
+	B.Complaint.RATS: "Rats ran over me in the night",
 }
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",
+	B.Pleasure.BREAD: "Fresh bread, as good as at home",
 	B.Pleasure.ROOF: "It's good to have a roof over my head",
 	B.Pleasure.GOOD_AT_IT: "This is the work I was made for",
 	B.Pleasure.HARVEST: "The harvest is in",
 	B.Pleasure.EXPLORERS: "The explorers came home safe",
+	B.Pleasure.PRAYERS: "The prayers are a comfort",
+	B.Pleasure.SABBATH: "A day of rest, thank God",
+	B.Pleasure.RESTED: "I'm the better for Sunday's rest",
+	B.Pleasure.OWN_HOME: "It's good to have a home, and corn in the loft",
+	B.Pleasure.LIKES_IT: "I like this work",
+}
+## What someone would be doing, if they could choose. See Settler.prefers().
+const WORKS := {
+	Defs.Work.NONE: "", Defs.Work.FELLING: "felling trees", Defs.Work.BUILDING: "building", Defs.Work.FARMING: "in the fields",
+	Defs.Work.COOKING: "cooking", Defs.Work.FISHING: "fishing", Defs.Work.HUNTING: "hunting",
 }
 const HATED := {
 	Defs.Work.FELLING: "I hate chopping trees", Defs.Work.BUILDING: "I hate building",
 	Defs.Work.FARMING: "I hate field work", Defs.Work.COOKING: "I hate cooking",
-	Defs.Work.FISHING: "I hate fishing",
+	Defs.Work.FISHING: "I hate fishing", Defs.Work.HUNTING: "I hate hunting",
 }
 const DEMEANORS := {
 	B.Demeanor.STEADY: "steady", B.Demeanor.MOODY: "moody", B.Demeanor.JOLLY: "jolly",
@@ -371,8 +641,13 @@ const DEMEANORS := {
 }
 
 
+const GOOD_SPIRITS := 5  ## For "in high spirits".
+
+
 ## What morale comes to, in a word.
-static func mood(morale: int) -> String:
+static func mood(morale: int, spirits := 0) -> String:
+	if spirits >= GOOD_SPIRITS:
+		return "in high spirits"
 	if morale >= 75:
 		return "cheerful"
 	if morale >= 55:
@@ -384,14 +659,14 @@ static func mood(morale: int) -> String:
 ## what they are glad of.
 static func thoughts(sim: Colony, settler: Settler) -> Array[String]:
 	var lines := complaints(sim, settler)
-	for pleasure in sim.pleasures(settler):
+	for pleasure in Morale.pleasures(sim, settler):
 		lines.append(PLEASURES[pleasure])
 	return lines
 
 
 ## Everything someone minds enough to complain of, the worst first.
 static func complaints(sim: Colony, settler: Settler) -> Array[String]:
-	var found := sim.complaints(settler)
+	var found := Morale.complaints(sim, settler)
 	var order := found.keys().filter(func(each: B.Complaint) -> bool: return -found[each] >= B.SPEAKS_UP)
 	order.sort_custom(func(a: B.Complaint, b: B.Complaint) -> bool: return found[a] < found[b])
 	var lines: Array[String] = []
@@ -406,7 +681,7 @@ static func all_complaints(sim: Colony) -> Array[Array]:
 	var counts: Dictionary[String, int] = {}
 	var costs: Dictionary[String, int] = {}
 	for settler in sim.settlers:
-		var found := sim.complaints(settler)
+		var found := Morale.complaints(sim, settler)
 		for complaint in found:
 			if -found[complaint] < B.SPEAKS_UP:
 				continue
@@ -424,7 +699,7 @@ static func all_complaints(sim: Colony) -> Array[Array]:
 static func all_pleasures(sim: Colony) -> Array[Array]:
 	var counts: Dictionary[String, int] = {}
 	for settler in sim.settlers:
-		for pleasure in sim.pleasures(settler):
+		for pleasure in Morale.pleasures(sim, settler):
 			counts[PLEASURES[pleasure]] = counts.get(PLEASURES[pleasure], 0) + 1
 	var list: Array[Array] = []
 	for line in counts:
@@ -450,6 +725,11 @@ static func person_state(settler: Settler) -> String:
 	return "miserable" if mood(settler.morale) == "miserable" else ""
 
 
+## "a", "a and b", or "a, b and c".
+static func listed(things: Array[String]) -> String:
+	return things[0] if things.size() == 1 else "%s and %s" % [", ".join(things.slice(0, -1)), things[-1]]
+
+
 ## "1 barrel", or "2.5 barrels" while there are only a few.
 static func barrels(count: float) -> String:
 	if count >= 10.0 or is_equal_approx(count, roundf(count)):
@@ -463,21 +743,25 @@ static func site_line(sim: Colony, site: Building) -> String:
 	if now == "":
 		return site.title()
 	var line := "%s: %s" % [site.title(), now]
-	if not site.done and site.work > 0:
+	if not site.done and site.work > 0 and not site.dismantling:
 		line += ", %d%% %s" % [int(site.progress() * 100.0), "dug" if site.is_field() else "built"]
 	return line
+
+
+static func meals(count: int) -> String:
+	return "1 meal" if count == 1 else "%d meals" % count
 
 
 static func days(count: int) -> String:
 	return "1 day" if count == 1 else "%d days" % count
 
 
-## How long building will take, which only counts days without rain: "less than a
-## day", "about 1 dry day", "about 12 dry days".
+## How long building will take, if it doesn't rain: "less than a day", "about 1 day",
+## "about 12 days".
 static func about(length: float) -> String:
 	if length < 0.95:
 		return "less than a day"
-	return "about 1 dry day" if roundi(length) == 1 else "about %d dry days" % roundi(length)
+	return "about 1 day" if roundi(length) == 1 else "about %d days" % roundi(length)
 
 
 static func trees(count: int) -> String:
@@ -555,6 +839,20 @@ static func tabs(list: Container, names: Dictionary, chosen: Callable) -> Dictio
 	return made
 
 
+## A red dot on the corner of a button, for something new behind it. Hidden to begin with.
+static func dot(on: Control) -> Control:
+	var made := Control.new()
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	made.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	made.draw.connect(func() -> void:
+		made.draw_circle(Vector2(-4, 4), 6.5, PARCHMENT, true, -1.0, true)
+		made.draw_circle(Vector2(-4, 4), 5.0, DOT, true, -1.0, true)
+	)
+	made.hide()
+	on.add_child(made)
+	return made
+
+
 ## Empty space that pushes whatever comes after it to the far side.
 static func gap() -> Control:
 	var made := Control.new()
@@ -587,7 +885,13 @@ static func fill_bar(made: ProgressBar, part: float, state: int) -> void:
 	made.theme_type_variation = ["GoodBar", "PoorBar", "BadBar"][state]
 
 
-## "box", "box_ticked", "tick", "cross" or "dot".
+## Barrels a week, given ten times as many: "less than a barrel a week", "about 8 barrels a week".
+static func weekly(tenths: int) -> String:
+	return "less than a barrel a week" if tenths < 10 else "about %s a week" % barrels(roundi(tenths / 10.0))
+
+
+## "box", "box_ticked", "tick", "cross" or "dot", or for what is counted in the top bar,
+## "lumber" and "idle".
 static func icon(kind: String) -> Texture2D:
 	if not _icons.has(kind):
 		var pen := Pen.new(Vector2i(20, 20), Vector2(10, 10))
@@ -602,6 +906,33 @@ static func icon(kind: String) -> Texture2D:
 			_stroke(pen, [Vector2(4.5, -4.5), Vector2(-4.5, 4.5)], WAX)
 		elif kind == "dot":
 			pen.ellipse(Vector2.ZERO, Vector2(2.4, 2.4), INK_FADED)
+		elif kind == "lumber":  # Three logs, seen from the side, so as not to look like copper beads.
+			var bark := Color(0.42, 0.28, 0.16)
+			for at: Vector2 in [Vector2(1.5, -4.8), Vector2(0, 0.4), Vector2(1.5, 5.6)]:
+				pen.line(at + Vector2(-8.4, 0), at + Vector2(5.4, 0), 5.6, bark.darkened(0.45))
+				pen.line(at + Vector2(-7.6, 0), at + Vector2(5.4, 0), 4.2, bark)
+				pen.line(at + Vector2(-7.0, -1.1), at + Vector2(4.4, -1.1), 0.9, bark.lightened(0.25))
+				pen.ellipse(at + Vector2(5.6, 0), Vector2(2.1, 2.8), bark.darkened(0.45))
+				pen.ellipse(at + Vector2(5.6, 0), Vector2(1.4, 2.1), Color(0.88, 0.71, 0.46))
+		elif kind == "idle":
+			pen.ellipse(Vector2(0, 9.0), Vector2(7.0, 8.4), Color(0.33, 0.27, 0.23))
+			pen.ellipse(Vector2(0, -2.6), Vector2(3.7, 4.2), Color(0.85, 0.66, 0.50))
+			pen.poly([Vector2(-7.4, -4.4), Vector2(7.4, -4.4), Vector2(7.4, -5.9), Vector2(-7.4, -5.9)], Color(0.20, 0.15, 0.12))
+			pen.poly([Vector2(-3.9, -5), Vector2(-3.1, -9.8), Vector2(3.1, -9.8), Vector2(3.9, -5)], Color(0.20, 0.15, 0.12))
+		elif kind == "copper":  # Beads, on a string.
+			var edge := Color(0.36, 0.17, 0.08)
+			for at: Vector2 in [Vector2(-5.2, 2.6), Vector2(5.2, 2.6), Vector2(0, -4.2)]:
+				pen.ellipse(at, Vector2.ONE * 5.0, edge)
+				pen.ellipse(at, Vector2.ONE * 4.1, Color(0.80, 0.42, 0.20))
+				pen.ellipse(at + Vector2(-1.2, -1.3), Vector2.ONE * 1.5, Color(0.96, 0.70, 0.48))
+				pen.ellipse(at, Vector2.ONE * 0.9, edge)
+		elif kind == "time":  # An hourglass.
+			var wood := Color(0.36, 0.24, 0.13)
+			pen.poly([Vector2(-5, -7.6), Vector2(5, -7.6), Vector2(0.9, 0), Vector2(5, 7.6), Vector2(-5, 7.6), Vector2(-0.9, 0)], Color(0.80, 0.84, 0.82))
+			pen.poly([Vector2(-3.2, -4.2), Vector2(3.2, -4.2), Vector2(0.5, 0), Vector2(-0.5, 0)], Color(0.83, 0.62, 0.30))
+			pen.poly([Vector2(-4.2, 7.0), Vector2(0, 2.6), Vector2(4.2, 7.0)], Color(0.83, 0.62, 0.30))
+			for y: float in [-8.3, 8.3]:
+				pen.poly([Vector2(-6.4, y - 1.2), Vector2(6.4, y - 1.2), Vector2(6.4, y + 1.2), Vector2(-6.4, y + 1.2)], wood)
 		_icons[kind] = pen.finish()["texture"]
 	return _icons[kind]
 
@@ -613,8 +944,50 @@ static func _stroke(pen: Pen, points: Array[Vector2], color: Color) -> void:
 			pen.line(points[i - 1], points[i], 2.8, color)
 
 
-## One of the Council's orders, ticked if it is done, with a note of how far it is.
-static func order_row(order: int, is_met: bool, note: String, width: float) -> HBoxContainer:
+## Where goods of these kinds are, such as "12 in storehouses, 3 at the landing place", out of
+## `total` counted altogether.
+static func whereabouts(sim: Colony, kinds: Array, total: int) -> String:
+	var places: Array[String] = []
+	for each: Array in [
+		["in storehouses", func(at: Building) -> bool: return at.kind == Defs.STOREHOUSE],
+		["at the landing place", func(at: Building) -> bool: return at.kind == Defs.LANDING],
+		["at outposts", func(at: Building) -> bool: return at.kind == Defs.OUTPOST],
+		["with the cooks", func(at: Building) -> bool: return at.job() == Defs.Job.COOK],
+		["at stages and camps, to be fetched", func(at: Building) -> bool: return at.job() in [Defs.Job.FISH, Defs.Job.HUNT]],
+	]:
+		var count := 0
+		for building in sim.buildings:
+			if each[1].call(building):
+				for good: int in kinds:
+					count += building.amount(good)
+		if count > 0:
+			places.append("%d %s" % [count, each[0]])
+			total -= count
+	if total > 0:
+		places.append("%d elsewhere, or being carried" % total)
+	return ", ".join(places)
+
+
+## What one of the Council's orders says.
+static func order_text(sim: Colony, order: int) -> String:
+	match order:
+		Orders.Order.RIVER:
+			return "Explore up and down the %s River" % sim.map.water if sim.map.upstream != Vector2i.ZERO else "Explore the river"
+		Orders.Order.SURVIVORS:
+			return ORDERS[order] % (Orders.survivors_wanted(sim) - 1)
+	return ORDERS[order]
+
+
+## What would please London before it is an order.
+const BONUS := "Have %d loads of clapboard ready for the supply ship" % B.BONUS_CLAPBOARD
+
+
+## One of them, ticked if it is done, with a note of how far it is.
+static func order_row(sim: Colony, order: int, is_met: bool, note: String, width: float) -> HBoxContainer:
+	return ticked_row(order_text(sim, order), is_met, note, width)
+
+
+static func ticked_row(words: String, is_met: bool, note: String, width: float) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var mark := picture()
@@ -622,7 +995,7 @@ static func order_row(order: int, is_met: bool, note: String, width: float) -> H
 	mark.texture = icon("box_ticked" if is_met else "box")
 	row.add_child(mark)
 	var text := paragraph(width - ICON_SIZE - 10.0 - (NOTE_WIDTH + 10.0 if note != "" else 0.0))
-	text.text = ORDERS[order]
+	text.text = words
 	row.add_child(text)
 	if note != "":
 		var beside := label(note)
@@ -654,11 +1027,12 @@ static func place_row(list: Container, action: Callable) -> Dictionary:
 	state.clip_text = true
 	var count := label()
 	tint(count, INK_FADED)
-	for part: Label in [name_label, state, count]:
+	var verdict := label()
+	for part: Label in [name_label, state, verdict, count]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(part)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return {"button": row, "name": name_label, "state": state, "count": count}
+	return {"button": row, "name": name_label, "state": state, "verdict": verdict, "count": count}
 
 
 static func fill_place_row(row: Dictionary, sim: Colony, place: Building, state: String) -> void:
@@ -673,6 +1047,36 @@ static func tint(control: Control, color: Color) -> void:
 	control.add_theme_color_override("font_color", color)
 
 
+## A label, and at the far right a switch to turn it on or off.
+static func switch(text: String, meaning: String) -> CheckButton:
+	var made := CheckButton.new()
+	made.text = text
+	made.tooltip_text = meaning
+	made.focus_mode = Control.FOCUS_NONE
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return made
+
+
+## What the switch looks like, on or off.
+static func _switch_picture(is_on: bool) -> Texture2D:
+	const FINE := 3  # Drawn larger, for sharp screens.
+	var size := Vector2(40, 22)
+	var image := Image.create_empty(int(size.x) * FINE, int(size.y) * FINE, false, Image.FORMAT_RGBA8)
+	var half := size.y / 2.0
+	var knob := Vector2(size.x - half if is_on else half, half)
+	for x in image.get_width():
+		for y in image.get_height():
+			var at := (Vector2(x, y) + Vector2.ONE * 0.5) / FINE
+			var spine := Vector2(clampf(at.x, half, size.x - half), half)
+			var inside := clampf((half - at.distance_to(spine)) * FINE + 0.5, 0.0, 1.0)
+			var on_knob := clampf((half - 2.5 - at.distance_to(knob)) * FINE + 0.5, 0.0, 1.0)
+			var color := (GO if is_on else INK_FADED.lerp(PARCHMENT_DARK, 0.45)).lerp(PARCHMENT.lightened(0.5), on_knob)
+			image.set_pixel(x, y, Color(color, inside))
+	var texture := ImageTexture.create_from_image(image)
+	texture.set_size_override(Vector2i(size))
+	return texture
+
+
 static func clear(box: Container) -> void:
 	for child in box.get_children():
 		box.remove_child(child)
@@ -682,11 +1086,14 @@ static func clear(box: Container) -> void:
 static func make_theme() -> Theme:
 	var theme := Theme.new()
 	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Georgia", "Times New Roman", "Liberation Serif", "serif"])
+	font.font_names = PackedStringArray(["Avenir Next", "Segoe UI", "Helvetica Neue", "Noto Sans", "Liberation Sans", "Arial", "sans-serif"])
 	theme.default_font = font
+	font.font_weight = 500  # Dark letters on parchment look thin otherwise.
 	theme.default_font_size = 15
 	theme.set_color("font_color", "Label", INK)
 	theme.set_stylebox("panel", "PanelContainer", box(PARCHMENT, 2, 10))
+	theme.set_stylebox("panel", "TooltipPanel", box(PARCHMENT.lightened(0.3), 1, 10))
+	theme.set_color("font_color", "TooltipLabel", INK)
 	var rule := StyleBoxLine.new()
 	rule.color = Color(INK_FADED, 0.6)
 	theme.set_stylebox("separator", "HSeparator", rule)
@@ -708,6 +1115,12 @@ static func make_theme() -> Theme:
 		theme.set_type_variation(kind, "ProgressBar")
 		theme.set_stylebox("background", kind, box(PARCHMENT_DARK.darkened(0.12), 1, 0))
 		theme.set_stylebox("fill", kind, box(colors[kind], 1, 0))
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		theme.set_stylebox(state, "CheckButton", StyleBoxEmpty.new())
+	for color: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		theme.set_color(color, "CheckButton", INK)
+	theme.set_icon("checked", "CheckButton", _switch_picture(true))
+	theme.set_icon("unchecked", "CheckButton", _switch_picture(false))
 	# Rows in a list: plain until pointed at, and only lightly shaded when ticked.
 	theme.set_type_variation("RowButton", "Button")
 	theme.set_stylebox("normal", "RowButton", _row(Color(PARCHMENT_DARK, 0.0)))
@@ -717,6 +1130,19 @@ static func make_theme() -> Theme:
 	theme.set_stylebox("hover_pressed", "RowButton", _row(PARCHMENT_DARK))
 	theme.set_color("font_pressed_color", "RowButton", INK)
 	theme.set_color("font_hover_pressed_color", "RowButton", INK)
+	# Pictures to choose from: gold round the one that is chosen.
+	theme.set_type_variation("TileButton", "Button")
+	theme.set_stylebox("normal", "TileButton", box(PARCHMENT_DARK.lightened(0.12), 1, 4))
+	theme.set_stylebox("hover", "TileButton", box(PARCHMENT_DARK.lightened(0.25), 1, 4))
+	for state: String in ["pressed", "hover_pressed"]:
+		var chosen := box(PARCHMENT_DARK.lightened(0.25), 4, 4)
+		chosen.border_color = GOLD
+		theme.set_stylebox(state, "TileButton", chosen)
+	# The one that sets something going.
+	theme.set_type_variation("GoButton", "Button")
+	theme.set_stylebox("normal", "GoButton", box(GO, 1, 8))
+	theme.set_stylebox("hover", "GoButton", box(GO.lightened(0.15), 1, 8))
+	theme.set_stylebox("pressed", "GoButton", box(GO.darkened(0.12), 1, 8))
 	return theme
 
 

@@ -9,17 +9,29 @@ enum Tab { GOODS, BUILDINGS }
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Coopering := preload("res://scripts/sim/coopering.gd")
+const Fishing := preload("res://scripts/sim/fishing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Households := preload("res://scripts/sim/households.gd")
+const Rats := preload("res://scripts/sim/rats.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
+const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
+const Verdicts := preload("res://scripts/view/verdicts.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 
 const TABS := {Tab.GOODS: "Goods", Tab.BUILDINGS: "Buildings"}
-const WIDTH := 480.0
+const WIDTH := 560.0
+const JUDGE_EVERY := 500  ## Milliseconds.
 const HEIGHT := 300.0
 
 var buildings: Dictionary[int, Dictionary] = {}  ## Building id to its row.
 
 var _tab := Tab.GOODS
+var _judged_at := -JUDGE_EVERY
 var _tabs: Dictionary[int, Button] = {}
 var _goods: RowGrid
 var _scroll: ScrollContainer
@@ -43,6 +55,10 @@ func _init() -> void:
 	_scroll.add_child(_list)
 
 
+func _turn_to_first_tab() -> void:
+	_tab = Tab.GOODS
+
+
 func refresh(sim: Colony) -> void:
 	if not visible:
 		return
@@ -58,34 +74,61 @@ func refresh(sim: Colony) -> void:
 
 
 func _goods_rows(sim: Colony) -> Array[Dictionary]:
-	var spare := maxi(0, sim.lumber_to_spare())
+	var spare := maxi(0, Construction.lumber_to_spare(sim))
 	var set_aside := 0
 	for site in sim.buildings:
 		set_aside += 0 if site.done else site.timber_missing()
 	var lumber := "%d loads to spare" % spare
 	if set_aside > 0:
 		lumber += "\n%d more set aside for building" % set_aside
+	var to_burn := Winter.until_spring(sim)
+	if to_burn > 0:
+		lumber += "\nHomes will burn about %d more this winter" % to_burn
+	if sim.clapboard > 0:
+		lumber += "\n%d loads of clapboard, split and stacked" % sim.clapboard
 	var food := "%s, enough for %s" % [
-		Widgets.barrels(sim.total_food()), Widgets.days(int(sim.days_of_food()))
+		Widgets.barrels(sim.total_food()), Widgets.days(int(Food.days_of_food(sim)))
 	]
-	var beach := sim.buildings[0].food()
+	if sim.total_food() > 0:
+		food += "\n%s" % Widgets.whereabouts(sim, B.FRESH, sim.total_food())
+	var beach := sim.buildings[0].fresh()
 	if beach > 0:
-		food += "\n%s spoiling at the landing place" % Widgets.barrels(beach)
+		food += "\nWhat is at the landing place is spoiling"
 	var rows: Array[Dictionary] = [
 		{"heading": "Lumber", "text": lumber},
 		{"heading": "Food", "text": food},
 	]
+	var bad := sim.total_bad()
+	if bad > 0:
+		rows.append({"heading": "Gone bad", "text": "%s\n%s\nIt makes people ill, and turns the barrels beside it" % [Widgets.barrels(bad), Widgets.whereabouts(sim, B.ROTTEN.values(), bad)]})
+	var catch := sim.total_stored(B.Good.CATCH)
+	if catch > 0:
+		rows.append({"heading": "Fresh catch", "text": "%s of the food is fresh fish and meat,\nwhich goes bad in days unless it is smoked" % Widgets.barrels(catch)})
+	var eaten := 0
+	for building in sim.buildings:
+		eaten += Rats.weekly(sim, building)
+	if eaten > 0:
+		rows.append({"heading": "Rats", "text": "They eat %s" % Widgets.weekly(eaten)})
 	var corn := sim.total_stored(B.Good.CORN)
 	if corn > 0:
 		rows.append({"heading": "Corn", "text": "%s of the food is corn" % Widgets.barrels(corn)})
-	rows.append({"heading": "Meals", "text": "%d cooked and ready" % sim.meals_ready()})
+	var lofts := Households.in_lofts(sim)
+	if lofts > 0:
+		rows.append({"heading": "Lofts", "text": "%s more in people's own houses" % Widgets.barrels(lofts)})
+	rows.append({"heading": "Meals", "text": "%d cooked and ready" % Food.meals_ready(sim)})
 	var seed := sim.total_stored(B.Good.SEED)
 	if seed > 0 or sim.seed_bought > 0:
 		rows.append({"heading": "Seed corn", "text": "%s\nPlant from %s to %s" % [
 			Widgets.barrels(seed), Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY)
 		]})
-	rows.append({"heading": "Axes", "text": "%d, of which %d free\nOne for each person at a lumber camp" % [
-		sim.axes, sim.axes_free()
+	rows.append({"heading": "Axes", "text": "%d, of which %d to spare\nOne for each person at a lumber camp" % [
+		Tools.total(sim, B.Good.AXE), Tools.spare(sim, B.Good.AXE)
+	]})
+	rows.append({"heading": "Fish hooks", "text": "%d sets, of which %d to spare\nOne for each person at a fishing stage" % [
+		Tools.total(sim, B.Good.HOOKS), Tools.spare(sim, B.Good.HOOKS)
+	]})
+	rows.append({"heading": "Fowling pieces", "text": "%d, of which %d to spare\nOne for each hunter" % [
+		Tools.total(sim, B.Good.MUSKET), Tools.spare(sim, B.Good.MUSKET)
 	]})
 	rows.append({"heading": "Copper", "text": "%d pieces" % sim.copper})
 	return rows
@@ -96,20 +139,47 @@ func _show_buildings(sim: Colony) -> void:
 		if sim.building_by_id(id) == null:
 			buildings[id]["button"].queue_free()
 			buildings.erase(id)
+	var is_time := Time.get_ticks_msec() - _judged_at >= JUDGE_EVERY
+	if is_time:
+		_judged_at = Time.get_ticks_msec()
 	for building in sim.buildings:
+		is_time = is_time or not buildings.has(building.id)
 		if not buildings.has(building.id):
 			buildings[building.id] = Widgets.place_row(_list, func() -> void: building_chosen.emit(building.id))
 		Widgets.fill_place_row(buildings[building.id], sim, building, _state(sim, building))
+		if is_time:  # It takes some working out.
+			var verdict: Effectiveness.Verdict = Effectiveness.of(sim, building)["verdict"]
+			buildings[building.id]["verdict"].text = Verdicts.NAMES[verdict]
+			Widgets.tint(buildings[building.id]["verdict"], Verdicts.COLORS[verdict])
 
 
 ## How a place is getting on, with something to say even if nobody works there.
 func _state(sim: Colony, building: Building) -> String:
-	if building.done and building.kind == Defs.STOREHOUSE and not building.emptying:
-		return "%d of %d barrels" % [building.food(), building.def()["food_capacity"]]
-	if building.done and building.kind == Defs.COTTAGE:
+	if building.done and building.kind in [Defs.STOREHOUSE, Defs.OUTPOST] and not building.emptying:
+		return "%d of %d slots%s" % [building.slots_taken(), building.def()["slots"], _bad_text(building)]
+	if building.done and building.spent:
+		if building.kind == Defs.FISHING_STAGE and Fishing.season(sim) == Fishing.Season.NONE:
+			return "No fish at this time of year"
+		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "Nothing to hunt, for now"
+	if building.done and building.kind == Defs.WATCH_HOUSE:
+		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]
+	if building.done and building.kind == Defs.COOPERAGE and Coopering.wants_staves(sim):
+		return "%s, %d of %d bundles" % [Widgets.doing(sim, building), sim.staves, B.ORDER_STAVES]
+	if building.done and building.kind == Defs.CLAPBOARD_YARD:
+		return "%s, %d loads ready" % [Widgets.doing(sim, building), sim.clapboard]
+	if building.done and building.kind == Defs.GRAVEYARD:
+		return "%d buried, %s" % [building.graves, Widgets.graves_left(building)]
+	if building.done and building.kind == Defs.CHAPEL:
+		return Widgets.prayers_text(sim, building)
+	if building.done and building.kind in [Defs.BUNKHOUSE, Defs.HOUSE] and not building.boarding:
 		var living := sim.settlers.filter(func(each: Object) -> bool: return each.home == building.id).size()
 		return "%d of %d living here" % [living, building.def()["homes"]]
 	var doing := Widgets.doing(sim, building)
 	if doing == "" and building.kind == Defs.LANDING:
-		return "%d barrels of food" % building.food()
-	return doing if building.done else "%s, %d%% done" % [doing, int(building.progress() * 100.0)]
+		return "%d barrels of food%s" % [building.food(), _bad_text(building)]
+	return doing if building.done or building.dismantling else "%s, %d%% done" % [doing, int(building.progress() * 100.0)]
+
+
+func _bad_text(building: Building) -> String:
+	var bad := building.bad()
+	return ", %d bad" % bad if bad > 0 else ""

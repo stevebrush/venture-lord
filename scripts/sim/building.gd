@@ -11,39 +11,73 @@ var id := PLANNED
 var kind := ""
 var cell := Vector2i.ZERO  ## The footprint's lowest x and y.
 var number := 1  ## Which one of its kind this is.
+var facing := 0  ## Quarters of the way round that it is turned, against the clock.
 var done := false
 var delivered := 0  ## Timber brought to the site.
 var work := 0  ## Person-ticks spent on it.
 var stock: Dictionary[int, int] = {}
+var wet := 0  ## Percent of the country about a hunter's camp that is marsh or water.
 var damp := 0  ## Tiles of marsh nearby, up to Balance.DAMPEST. Food spoils faster.
-var rot := 0  ## Spoiling since the last whole barrel was lost.
+var rot := 0  ## Spoiling since the last whole barrel went bad.
+var turned := 0  ## The same for the fresh catch, which has its own pace.
+var ruin := 0  ## The same for bad ones, since the last was lost.
+var rats := 0  ## Living on the food here.
+var gnawed := 0  ## What they have eaten since the last whole barrel.
 var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
 var opened := 0  ## Left in a barrel people are eating from, counted the same way.
+var rancid := 0  ## How bad the food in either is: up to Balance.BAD_COOKED or BAD_COLD.
 var making := 0  ## Work done on the next barrel cooked, or caught.
 var burned := 0  ## Barrels cooked over the load of firewood that is burning now.
 var spot := Vector2i(-1, -1)  ## Where a fishing stage fishes.
 var foul := 0  ## How bad the water at a kitchen is: the Balance.Water of each measure, added up.
 var taint := 0  ## The same for the meals that are ready, as a hundred times the average.
 var boggy := false  ## Whether any of it stands on marsh.
-var choosing_seed := false  ## Whether the player is to say how much of a harvest to plant.
+var fewer := 0  ## How many people the player wants here, if not as many as it takes.
+var closed := false  ## The player sent its people home, so nobody else goes there unasked.
 var emptying := false  ## A storehouse that people are to take everything out of.
+var dismantling := false  ## Being taken down: not `done`, with `work` running back to nothing. See dismantling.gd.
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
+var graves := 0  ## Dug in a graveyard.
+var embers := 0  ## Left of the load that is burning at a home, in hundredths.
+var boarding := false  ## Its walls are being covered with clapboard, with `making` for how far.
+var boarded := false  ## They have been, and it burns less. See clapboard.gd.
+var is_cold := false  ## A home that had no wood to burn today.
+var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
+
+## Only for a palisade: the corners it is drawn through, and which cells are to be gates, bulwarks and
+## posts. `up` is what there is of it so far, by cell: see Palisade.Up. The rest is worked out from
+## those: what has to come down, what is still to go up, in order, and what that costs.
+var corners: Array[Vector2i] = []
+var gates: Array[Vector2i] = []
+var bulwarks: Array[Vector2i] = []
+var posts: Array[Vector2i] = []
+var up: Dictionary[Vector2i, Array] = {}
+var halves := 0  ## Half loads of lumber left over, as a post only takes one.
+var paused := false  ## The player wants the lumber for something else.
+var falling: Array[Vector2i] = []
+var rising: Array[Vector2i] = []
+var own := {}
+var edits := 0  ## The id of the wall that this one, which is only planned, would change.
+
+var manned := 0  ## How many the player sent to a bulwark. Fewer than that, and some have been lost.
 
 
 func def() -> Dictionary:
-	return Defs.DEFS[kind]
+	return Defs.DEFS[kind] if own.is_empty() else own
 
 
-## "Cottage", "Cottage 2" and so on.
+## "Bunkhouse", "Bunkhouse 2" and so on.
 func title() -> String:
 	return def()["name"] if number == 1 else "%s %d" % [def()["name"], number]
 
 
 ## What people do here now that it is built, or NONE before then.
 func job() -> Defs.Job:
-	if emptying:
+	if emptying or dismantling:
 		return Defs.Job.MOVE
+	if boarding:
+		return Defs.Job.BOARD
 	return def()["job"] if done else Defs.Job.NONE
 
 
@@ -52,13 +86,34 @@ func is_food_store() -> bool:
 	return keeps(B.Good.FOOD) and job() in [Defs.Job.NONE, Defs.Job.MOVE]
 
 
-## Room for more food. Places without a limit always have some.
-func food_room() -> int:
-	var most: int = def()["food_capacity"]
-	return 1000000 if most < 0 else most - food()
+## How many slots are free. Places without a limit always have some.
+func room() -> int:
+	var most: int = def()["slots"]
+	return 1000000 if most < 0 else most - slots_taken()
 
 
-## Barrels of anything that can be eaten.
+## Everything inside that takes a slot: barrels of any kind, and tools.
+func slots_taken() -> int:
+	var total := 0
+	for good in B.SLOTTED:
+		total += amount(good)
+	return total
+
+
+## Barrels of anything that can be eaten and hasn't gone bad.
+func fresh() -> int:
+	var total := 0
+	for good in B.FRESH:
+		total += amount(good)
+	return total
+
+
+## Barrels of what has gone bad, whatever it was.
+func bad() -> int:
+	return food() - fresh()
+
+
+## Barrels of anything that can be eaten at all.
 func food() -> int:
 	var total := 0
 	for good in B.FOODS:
@@ -68,17 +123,21 @@ func food() -> int:
 
 ## The kind of work there is here, for those who can't stand one of them.
 func work_kind() -> Defs.Work:
+	if dismantling:
+		return Defs.Work.BUILDING
 	if kind == Defs.LUMBER_CAMP:
 		return Defs.Work.FELLING
 	if is_field():
 		return Defs.Work.FARMING
-	if not done:
-		return Defs.Work.BUILDING if kind != Defs.PARTY else Defs.Work.NONE
+	if not done or boarding:
+		return Defs.Work.BUILDING
 	match job():
-		Defs.Job.COOK:
+		Defs.Job.COOK, Defs.Job.SMOKE:
 			return Defs.Work.COOKING
 		Defs.Job.FISH:
 			return Defs.Work.FISHING
+		Defs.Job.HUNT:
+			return Defs.Work.HUNTING
 	return Defs.Work.NONE
 
 
@@ -92,7 +151,31 @@ func is_open() -> bool:
 
 
 func rect() -> Rect2i:
-	return Rect2i(cell, def()["size"])
+	return Rect2i(cell, Defs.size_of(kind, facing))
+
+
+## Its middle, in cells, which may be on the line between two.
+func middle() -> Vector2:
+	return Vector2(cell) + Vector2(rect().size - Vector2i.ONE) / 2.0
+
+
+## What is this far from its middle before it is turned, with its front toward y, is
+## this far once it has been.
+func turned_round(from_middle: Vector2) -> Vector2:
+	match facing:
+		1:
+			return Vector2(from_middle.y, -from_middle.x)
+		2:
+			return -from_middle
+		3:
+			return Vector2(-from_middle.y, from_middle.x)
+	return from_middle
+
+
+## Whether a cell is out beyond the side of it that was toward `side` before it was turned.
+func is_beyond(spot: Vector2i, side: Vector2) -> bool:
+	var size := Vector2(Defs.size_of(kind))
+	return (Vector2(spot) - middle()).dot(turned_round(side)) > absf(size.dot(side)) / 2.0
 
 
 ## Whether there is, or could be, anything here for people to do.
@@ -105,6 +188,13 @@ func workers_full() -> int:
 	return _crew()["workers"]
 
 
+## Who is best sent here, as it is now.
+func skill() -> B.Skill:
+	if dismantling:
+		return B.Skill.CARPENTER
+	return def()["staff_skill"] if done and def().has("staff_skill") else def()["skill"]
+
+
 ## Whether the player decides how many go, and not only who.
 func crew_varies() -> bool:
 	return _crew().has("workers_fewest")
@@ -115,12 +205,19 @@ func workers_fewest() -> int:
 	return _crew().get("workers_fewest", workers_full())
 
 
-## Emptying a storehouse takes the same people as emptying the landing place.
+## Emptying a storehouse takes the same people as emptying the landing place, and so does
+## moving what is at an outpost, or taking anything down.
 func _crew() -> Dictionary:
-	return Defs.DEFS[Defs.LANDING] if emptying else def()
+	if boarding:
+		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
+	if done and def().has("staff"):
+		return {"workers": def()["staff"], "workers_fewest": 1}
+	return Defs.DEFS[Defs.LANDING] if emptying or dismantling or (done and kind == Defs.OUTPOST) else def()
 
 
 func keeps(good: int) -> bool:
+	if dismantling:  # Only what hasn't been carried out yet.
+		return amount(good) > 0
 	return done and good in def()["keeps"]
 
 
@@ -143,12 +240,14 @@ func add(good: int, count: int) -> void:
 
 
 func timber_missing() -> int:
-	return int(def()["timber"]) - delivered
+	return 0 if dismantling else int(def()["timber"]) - delivered
 
 
 ## How far the timber delivered so far lets the work go. Each load allows its
 ## share, so building can start with the first one.
 func work_allowed() -> int:
+	if kind == Defs.PALISADE:  # It goes by the cell.
+		return int(def()["work"])
 	if timber_missing() <= 0:
 		return int(def()["work"])
 	return int(def()["work"]) * delivered / int(def()["timber"])
@@ -156,13 +255,17 @@ func work_allowed() -> int:
 
 ## Loads on the site that haven't been built into it yet.
 func timber_unused() -> int:
+	if kind == Defs.PALISADE:
+		return delivered
 	var used := ceili(float(work) * int(def()["timber"]) / maxi(1, int(def()["work"])))
-	return 0 if done else delivered - used
+	return 0 if done or dismantling else delivered - used
 
 
 func progress() -> float:
 	if done:
 		return 1.0
+	if kind == Defs.PALISADE and not dismantling:
+		return preload("res://scripts/sim/palisade.gd").progress(self)
 	return float(work) / float(maxi(1, int(def()["work"])))
 
 
@@ -172,30 +275,54 @@ func to_dict() -> Dictionary:
 	kinds.sort()
 	for good: int in kinds:
 		goods.append([good, stock[good]])
-	return {
+	var data := {
 		"id": id,
 		"kind": kind,
 		"cell": [cell.x, cell.y],
 		"number": number,
+		"facing": facing,
 		"done": done,
 		"delivered": delivered,
 		"work": work,
 		"stock": goods,
+		"wet": wet,
 		"damp": damp,
 		"rot": rot,
+		"turned": turned,
 		"cooked": cooked,
 		"opened": opened,
+		"rancid": rancid,
+		"ruin": ruin,
+		"rats": rats,
+		"gnawed": gnawed,
 		"making": making,
 		"burned": burned,
 		"spot": [spot.x, spot.y],
 		"foul": foul,
 		"taint": taint,
 		"boggy": boggy,
-		"choosing_seed": choosing_seed,
+		"fewer": fewer,
+		"closed": closed,
+		"embers": embers,
+		"is_cold": is_cold,
+		"boarding": boarding,
+		"boarded": boarded,
 		"emptying": emptying,
+		"dismantling": dismantling,
 		"sweet": sweet,
+		"graves": graves,
+		"spent": spent,
 		"crop": crop.to_dict(),
+		"manned": manned,
 	}
+	if not corners.is_empty():
+		for key: String in ["corners", "gates", "bulwarks", "posts"]:
+			data[key] = get(key).map(func(each: Vector2i) -> Array: return [each.x, each.y])
+		data["up"] = up.keys().map(func(each: Vector2i) -> Array: return [each.x, each.y] + up[each])
+		data["halves"] = halves
+		data["paused"] = paused
+		data["whole"] = own["work"]
+	return data
 
 
 func from_dict(data: Dictionary) -> void:
@@ -203,23 +330,53 @@ func from_dict(data: Dictionary) -> void:
 	kind = data["kind"]
 	cell = Vector2i(int(data["cell"][0]), int(data["cell"][1]))
 	number = int(data["number"])
+	facing = int(data["facing"])
 	done = data["done"]
 	delivered = int(data["delivered"])
 	work = int(data["work"])
+	wet = int(data["wet"])
 	damp = int(data["damp"])
 	rot = int(data["rot"])
+	turned = int(data["turned"])
 	cooked = int(data["cooked"])
 	opened = int(data["opened"])
+	rancid = int(data["rancid"])
+	ruin = int(data["ruin"])
+	rats = int(data["rats"])
+	gnawed = int(data["gnawed"])
 	making = int(data["making"])
 	burned = int(data["burned"])
 	spot = Vector2i(int(data["spot"][0]), int(data["spot"][1]))
 	foul = int(data["foul"])
 	taint = int(data["taint"])
 	boggy = data["boggy"]
-	choosing_seed = data["choosing_seed"]
+	fewer = int(data["fewer"])
+	closed = data["closed"]
+	embers = int(data["embers"])
+	is_cold = data["is_cold"]
+	boarding = data["boarding"]
+	boarded = data["boarded"]
 	emptying = data["emptying"]
+	dismantling = data["dismantling"]
 	sweet = data["sweet"]
+	graves = int(data["graves"])
+	spent = data["spent"]
 	crop.from_dict(data["crop"])
 	stock.clear()
 	for entry: Array in data["stock"]:
 		stock[int(entry[0])] = int(entry[1])
+	manned = int(data["manned"])
+	if data.has("corners"):
+		for key: String in ["corners", "gates", "bulwarks", "posts"]:
+			for each: Array in data[key]:
+				get(key).append(Vector2i(int(each[0]), int(each[1])))
+		for each: Array in data["up"]:
+			var what: Array[int] = []
+			for number in each.slice(2):
+				what.append(int(number))
+			up[Vector2i(int(each[0]), int(each[1]))] = what
+		halves = int(data["halves"])
+		paused = data["paused"]
+		preload("res://scripts/sim/palisade.gd").measure(self)
+		if dismantling:
+			own["work"] = maxi(work, int(data["whole"]))

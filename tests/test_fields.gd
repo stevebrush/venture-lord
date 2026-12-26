@@ -4,6 +4,7 @@ extends "res://tests/test_colony.gd"
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -16,8 +17,8 @@ func _give_seed(sim: Colony, barrels: int) -> void:
 
 ## A field that is already dug, with this many people in it.
 func _field(sim: Colony, people := 0) -> Building:
-	if sim.seed_to_spare() < B.SEED_PER_FIELD:
-		_give_seed(sim, B.SEED_PER_FIELD - sim.seed_to_spare())
+	if Farming.seed_to_spare(sim) < B.SEED_PER_FIELD:
+		_give_seed(sim, B.SEED_PER_FIELD - Farming.seed_to_spare(sim))
 	var field := _place(sim, sim.map.landing - Vector2i(10, 0), Defs.FIELD)
 	field.crop.soil = 100
 	sim.apply_command({"type": "dev_finish", "id": field.id})
@@ -62,13 +63,13 @@ func test_field_takes_seed_to_start() -> void:
 	var order := _order(sim, Defs.FIELD, spot)
 	check(sim.apply_command(order).contains("seed corn"), "a field was started without enough seed")
 	_give_seed(sim, 1)
-	check_eq(sim.seed_to_spare(), B.SEED_PER_FIELD, "corn to spare")
+	check_eq(Farming.seed_to_spare(sim), B.SEED_PER_FIELD, "corn to spare")
 	check_eq(sim.apply_command(order), "", "starting a field with enough")
-	check_eq(sim.seed_to_spare(), 0, "corn to spare once it is spoken for")
+	check_eq(Farming.seed_to_spare(sim), 0, "corn to spare once it is spoken for")
 
 	# The same barrels can't start a second one.
 	for cell in WorldMap.cells_in(Rect2i(spot - Vector2i(20, 20), Vector2i(40, 40))):
-		if sim.map.in_bounds(cell) and sim.placement_problem(Defs.FIELD, cell) == "":
+		if sim.map.in_bounds(cell) and Construction.placement_problem(sim, Defs.FIELD, cell) == "":
 			check(sim.apply_command(_order(sim, Defs.FIELD, cell)) != "", "the seed was used twice")
 			break
 
@@ -83,7 +84,7 @@ func test_field_needs_good_ground() -> void:
 	var sim := _colony()
 	var told := {}
 	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(30, 30), Vector2i(50, 60))):
-		var problem := sim.placement_problem(Defs.FIELD, cell)
+		var problem := Construction.placement_problem(sim, Defs.FIELD, cell)
 		told[problem] = true
 		if problem != "":
 			continue
@@ -102,7 +103,7 @@ func test_field_year() -> void:
 	field.crop.soil = 100
 	_staff(sim, field, 4)
 	_run(sim, 2)
-	check(sim.work_under_way(field)["digging"] == 4, "people digging: %s" % sim.work_under_way(field))
+	check(Crews.work_under_way(sim, field)["digging"] == 4, "people digging: %s" % Crews.work_under_way(sim, field))
 	for settler in sim.settlers:
 		if settler.is_working():
 			check(field.rect().has_point(settler.cell()), "digging from outside the field")
@@ -116,7 +117,7 @@ func test_field_year() -> void:
 	var sown := sim.day()
 	check(sown <= 12, "sown on day %d" % sown)
 	_run(sim, 30)
-	check(sim.work_under_way(field)["hoeing"] > 0, "nobody is hoeing: %s" % sim.work_under_way(field))
+	check(Crews.work_under_way(sim, field)["hoeing"] > 0, "nobody is hoeing: %s" % Crews.work_under_way(sim, field))
 	check(field.crop.care() >= 95, "four people keep it %d%% clear" % field.crop.care())
 	var cells := {}
 	for i in B.TICKS_PER_DAY * 15:
@@ -137,17 +138,17 @@ func test_field_year() -> void:
 	_run(sim, 2)
 	check_eq(field.crop.last, size, "barrels picked")
 	check_eq(sim.corn_grown, size, "barrels grown")
-	check_eq(store.amount(B.Good.CORN), size - B.SEED_PER_FIELD, "corn in the storehouse")
+	check_eq(store.amount(B.Good.CORN), size - B.SEED_KEPT, "corn in the storehouse")
 	check_eq(field.amount(B.Good.CORN), 0, "corn left in the field")
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed kept for next year")
 	check_eq(sim.workers_at(field.id).size(), 0, "people still at the field")
-	check(not sim.needs_people(field), "it asks for people with nothing to do")
+	check(not Crews.needs_people(sim, field), "it asks for people with nothing to do")
 	check(_staff(sim, field, 2).contains("1 April"), "people were sent to an empty field")
 
 	# In spring it can be sown again, with seed that was kept.
-	_run_until(sim, func() -> bool: return sim.can_plant(), 250)
+	_run_until(sim, func() -> bool: return Farming.can_plant(sim), 250)
 	check_eq(Calendar.text(sim.day()), "1 April 1608", "planting time")
-	check(sim.needs_people(field), "it doesn't ask for people in spring")
+	check(Crews.needs_people(sim, field), "it doesn't ask for people in spring")
 	check_eq(_news(sim, "plant").size(), 1, "news that it is time to plant")
 	check_eq(_staff(sim, field, 5), "", "sending people back")
 	_run_to(sim, field, Crop.State.GROWING, 8)
@@ -155,11 +156,12 @@ func test_field_year() -> void:
 
 func test_field_harvest_depends_on_hoeing_and_rain() -> void:
 	var full := B.GROW_DAYS * B.FIELD_HANDS * B.TICKS_PER_DAY
-	check_eq(Crop.harvest_for(full, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "an ordinary year")
-	check_eq(Crop.harvest_for(full * 2, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "more hoeing than it needs")
-	check_eq(Crop.harvest_for(full, 100), B.FIELD_HARVEST * B.WET_HARVEST / 100, "the wettest year")
-	check_eq(Crop.harvest_for(full, 0), B.FIELD_HARVEST * B.DRY_HARVEST / 100, "the driest year")
-	check_eq(Crop.harvest_for(0, B.WET_DAYS_WANTED), B.FIELD_HARVEST * B.WEEDY_HARVEST / 100, "never hoed")
+	var crop := Crop.new()
+	check_eq(crop.harvest_for(full, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "an ordinary year")
+	check_eq(crop.harvest_for(full * 2, B.WET_DAYS_WANTED), B.FIELD_HARVEST, "more hoeing than it needs")
+	check_eq(crop.harvest_for(full, 100), B.FIELD_HARVEST * B.WET_HARVEST / 100, "the wettest year")
+	check_eq(crop.harvest_for(full, 0), B.FIELD_HARVEST * B.DRY_HARVEST / 100, "the driest year")
+	check_eq(crop.harvest_for(0, B.WET_DAYS_WANTED), B.FIELD_HARVEST * B.WEEDY_HARVEST / 100, "never hoed")
 
 	# More people do better, but each one adds less. The forecast is close.
 	var came_to: Array[int] = []
@@ -171,7 +173,7 @@ func test_field_harvest_depends_on_hoeing_and_rain() -> void:
 		_send(sim, field, there.slice(0, people))
 		_run(sim, 1)
 		field.crop.wet_days = 0
-		var forecast := sim.harvest_forecast(field)
+		var forecast := Farming.harvest_forecast(sim, field)
 		_run(sim, B.GROW_DAYS - 2)
 		field.crop.wet_days = B.WET_DAYS_WANTED
 		_run_to(sim, field, Crop.State.RIPE, 4)
@@ -183,90 +185,37 @@ func test_field_harvest_depends_on_hoeing_and_rain() -> void:
 	check((came_to[1] - came_to[0]) * 2 > came_to[3] - came_to[2] + 6, "harvests %s" % [came_to])
 
 
-func test_field_choosing_seed() -> void:
-	for extra: bool in [false, true]:
-		for early: bool in [true, false]:  # While they are still carrying it in, or long after.
-			var told := "%s, %s" % ["keeping some" if extra else "replanting", "early" if early else "late"]
-			var sim := _colony(5)
-			var store := _finished_storehouse(sim, sim.map.landing - Vector2i(8, 8))
-			var field := _field(sim, 5)
-			_run_to(sim, field, Crop.State.GROWING, 12)
-			sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": -100})
-			var order := {"type": "choose_seed", "id": field.id, "extra": extra}
-			check(sim.apply_command(order) != "", "a choice before there is a harvest")
-			_run_to(sim, field, Crop.State.RIPE)
-			check(not field.choosing_seed, "the choice came before the corn was in")
-			_run_until(sim, func() -> bool: return field.choosing_seed, 60)
-			check(field.crop.state == Crop.State.NONE and field.choosing_seed, "no choice once it is picked")
-			if not early:  # Nothing waits for it: the corn is carried in all the same.
-				_run_until(sim, func() -> bool: return sim.workers_at(field.id).is_empty(), 30)
-				check_eq(field.amount(B.Good.CORN), 0, "corn left in the field while the player decides")
-			var all := sim.total_stored(B.Good.CORN) + sim.total_stored(B.Good.SEED) + sim.total_carried(B.Good.CORN)
-			check_eq(sim.apply_command(order), "", told)
-			check(sim.apply_command(order) != "", "the same harvest was chosen from twice")
-			check_eq(
-				sim.total_stored(B.Good.CORN) + sim.total_stored(B.Good.SEED) + sim.total_carried(B.Good.CORN),
-				all, "corn lost or made, %s" % told
-			)
-			_run_until(sim, func() -> bool: return sim.workers_at(field.id).is_empty(), 30)
-			check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed in the field, %s" % told)
-			check_eq(sim.seed_to_spare(), int(extra), "seed for another, %s" % told)
-			check_eq(store.amount(B.Good.SEED), int(extra), "seed in the storehouse, %s" % told)
-			check(not sim.needs_people(field), "it asks for people when it is done")
-			if extra and early:
-				_plant_both(sim, field)
+## Each harvest leaves seed for the field and for one more, without being told to.
+func test_field_keeps_seed() -> void:
+	var sim := _colony(5)
+	var store := _finished_storehouse(sim, sim.map.landing - Vector2i(8, 8))
+	var field := _field(sim, 5)
+	_run_to(sim, field, Crop.State.GROWING, 12)
+	sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": -100})
+	_run_to(sim, field, Crop.State.RIPE)
+	var size := field.crop.size
+	_run_until(sim, func() -> bool: return field.crop.state == Crop.State.NONE and sim.workers_at(field.id).is_empty(), 90)
+	check_eq(field.amount(B.Good.CORN), 0, "corn left in the field")
+	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed in the field")
+	check_eq(Farming.seed_to_spare(sim), 1, "seed for another")
+	check_eq(store.amount(B.Good.SEED), 1, "seed in the storehouse")
+	check_eq(sim.corn_grown, size, "corn grown, seed and all")
+	check(not Crews.needs_people(sim, field), "it asks for people when it is done")
+	_plant_both(sim, field)
 
 
 ## Digs a second field and sees both of them growing the next spring.
 func _plant_both(sim: Colony, field: Building) -> void:
 	sim.apply_command({"type": "dev_unlock", "on": true})
+	sim.apply_command({"type": "dev_reveal"})
 	var next := _place(sim, field.cell - Vector2i(6, 0), Defs.FIELD)
 	sim.apply_command({"type": "dev_finish", "id": next.id})
-	_run_until(sim, func() -> bool: return sim.can_plant(), 250)
+	_run_until(sim, func() -> bool: return Farming.can_plant(sim), 250)
 	for each: Building in [field, next]:
 		_staff(sim, each, 5)
 	_run(sim, 12)
 	for each: Building in [field, next]:
 		check_eq(each.crop.state, Crop.State.GROWING, "%s in spring" % each.title())
-
-
-## Corn ripened early for testing leaves time to plant again, but not at once.
-func test_field_waits_to_be_told() -> void:
-	var sim := _colony(5)
-	var field := _field(sim, 5)
-	_run_to(sim, field, Crop.State.GROWING, 12)
-	sim.apply_command({"type": "dev_ripen"})
-	_run_until(sim, func() -> bool: return field.choosing_seed, 30)
-	check(sim.can_plant(), "it is too late in the year to test this")
-	_run(sim, 6)
-	check(field.choosing_seed and field.crop.state == Crop.State.NONE, "it was sown before anyone chose")
-	sim.apply_command({"type": "choose_seed", "id": field.id, "extra": true})
-	_run_to(sim, field, Crop.State.SOWING, 5)
-
-
-func test_field_seed_left_undecided() -> void:
-	var sim := _colony(5)
-	var field := _field(sim, 5)
-	_run_to(sim, field, Crop.State.GROWING, 12)
-	_run_to(sim, field, Crop.State.RIPE)
-	_run_until(sim, func() -> bool: return field.choosing_seed and sim.workers_at(field.id).is_empty(), 60)
-	var loaded := Colony.new()
-	loaded.from_dict(JSON.parse_string(sim.to_json()))
-	check(loaded.to_json() == sim.to_json() and loaded.building_by_id(field.id).choosing_seed, "the choice isn't saved")
-
-	# Once the corn is eaten there is nothing to keep.
-	check(sim.can_save_seed(field), "there should be some to keep")
-	for building in sim.buildings:
-		building.add(B.Good.CORN, -building.amount(B.Good.CORN))
-	check(not sim.can_save_seed(field), "seed can be kept from nothing")
-	check(sim.apply_command({"type": "choose_seed", "id": field.id, "extra": true}).contains("no corn left"), "what it says")
-	check(field.choosing_seed, "an order that failed used up the choice")
-
-	# By spring it is too late, and the field is planted as usual.
-	_run_until(sim, func() -> bool: return sim.can_plant(), 250)
-	_staff(sim, field, 5)
-	_run_to(sim, field, Crop.State.SOWING, 8)
-	check(not field.choosing_seed, "it still asks once the field is sown")
 
 
 func test_field_soil() -> void:
@@ -277,7 +226,7 @@ func test_field_soil() -> void:
 	for field: Building in [dry, wet]:
 		_run_to(sim, field, Crop.State.GROWING, 12)
 	wet.crop.soil = 60
-	check(sim.harvest_forecast(wet) < sim.harvest_forecast(dry) * 0.7, "the forecast ignores the soil")
+	check(Farming.harvest_forecast(sim, wet) < Farming.harvest_forecast(sim, dry) * 0.7, "the forecast ignores the soil")
 	_run_to(sim, dry, Crop.State.RIPE)
 	_run_to(sim, wet, Crop.State.RIPE, 5)
 	check(absf(wet.crop.size / float(dry.crop.size) - 0.6) < 0.06, "%d on poor soil, %d on good" % [wet.crop.size, dry.crop.size])
@@ -285,9 +234,9 @@ func test_field_soil() -> void:
 	# A field is as good as its ground, all taken together.
 	var best := {}
 	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE - 4, WorldMap.SIZE - 4)):
-		if sim.placement_problem(Defs.FIELD, cell) != "":
+		if Construction.placement_problem(sim, Defs.FIELD, cell) != "":
 			continue
-		var plan := sim.plan_building(Defs.FIELD, cell)
+		var plan := Construction.plan_building(sim, Defs.FIELD, cell)
 		var kinds := {}
 		for spot in WorldMap.cells_in(plan.rect()):
 			kinds[sim.map.soil_at(spot)] = true
@@ -322,12 +271,12 @@ func test_field_planted_too_late() -> void:
 	_run(sim, 1)
 	check_eq(_news(sim, "plant_soon").size(), 1, "the reminder")
 	_run(sim, _last_day() - sim.day())
-	check(sim.can_plant() and sim.needs_people(field), "the last day should be in time")
+	check(Farming.can_plant(sim) and Crews.needs_people(sim, field), "the last day should be in time")
 	_run(sim, 1.1)
-	check(not sim.can_plant(), "the day after should be too late")
+	check(not Farming.can_plant(sim), "the day after should be too late")
 	check_eq(_news(sim, "plant_late")[0]["fields"], 1, "news that it is too late")
 	# The seed can still be brought, to wait for spring.
-	check(sim.needs_people(field), "nobody is asked to bring the seed")
+	check(Crews.needs_people(sim, field), "nobody is asked to bring the seed")
 	check_eq(_staff(sim, field, 3), "", "sending people with the seed")
 	_run(sim, 4)
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed in the ground")
@@ -336,12 +285,12 @@ func test_field_planted_too_late() -> void:
 
 
 func test_field_sown_late_is_finished_anyway() -> void:
-	var sim := _colony()
+	var sim := _colony(5)  # Where there is room for one close by.
 	_run(sim, _last_day() - 0.5)
 	var field := _field(sim, 5)
 	_run_to(sim, field, Crop.State.SOWING, 2)
 	_run_to(sim, field, Crop.State.GROWING, 4)
-	check(not sim.can_plant(), "it was sown in time after all")
+	check(not Farming.can_plant(sim), "it was sown in time after all")
 
 
 func test_field_frost() -> void:
@@ -376,12 +325,12 @@ func test_field_cooks_leave_the_seed() -> void:
 		building.add(B.Good.FOOD, -building.amount(B.Good.FOOD))
 	sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 5})
 	_give_seed(sim, 3)  # With no field to plant it in yet.
-	check(sim.eat_seed_problem() != "", "the seed can be eaten while there is food")
+	check(Farming.eat_seed_problem(sim) != "", "the seed can be eaten while there is food")
 	_run(sim, 8)
 	check_eq(sim.barrels_cooked, 5, "barrels cooked")
 	check_eq(sim.total_stored(B.Good.SEED), 3, "seed left")
 	check_eq(sim.total_food(), 0, "seed counted as food")
-	check(sim.lacks_food(fire), "nothing said about having no food")
+	check(Kitchens.lacks_food(sim, fire), "nothing said about having no food")
 
 	# Once there is nothing else, the player can have it eaten.
 	check_eq(sim.apply_command({"type": "eat_seed"}), "", "eating the seed")
@@ -395,40 +344,29 @@ func test_field_dug_too_late_waits_for_spring() -> void:
 	_run(sim, _last_day() + 5)
 	_give_seed(sim, 4)
 	var field := _place(sim, sim.map.landing - Vector2i(10, 0), Defs.FIELD)
-	check(not sim.grows_this_year(field), "corn could still grow in July")
+	check(not Farming.grows_this_year(sim, field), "corn could still grow in July")
 	_staff(sim, field, 4)
 	_run(sim, 12)
 	check(field.done, "it was never dug")
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed in the ground")
 	check_eq(field.crop.state, Crop.State.NONE, "the field in summer")
 	check_eq(sim.workers_at(field.id).size(), 0, "people with nothing to do there")
-	check(not sim.needs_people(field), "it asks for people in summer")
-	_run_until(sim, func() -> bool: return sim.can_plant(), 330)
+	check(not Crews.needs_people(sim, field), "it asks for people in summer")
+	_run_until(sim, func() -> bool: return Farming.can_plant(sim), 330)
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed after the winter")
-	check(sim.needs_people(field), "it doesn't ask for people in spring")
+	check(Crews.needs_people(sim, field), "it doesn't ask for people in spring")
 	_staff(sim, field, 4)
 	_run_to(sim, field, Crop.State.GROWING, 5)
 
 
 func test_field_will_it_grow_this_year() -> void:
 	var sim := _colony()
-	var plan := sim.plan_building(Defs.FIELD, sim.map.landing)
-	check(sim.grows_this_year(plan), "not in May")
+	var plan := Construction.plan_building(sim, Defs.FIELD, sim.map.landing)
+	check(Farming.grows_this_year(sim, plan), "not in May")
 	_run(sim, _last_day() - 5)
-	check(sim.grows_this_year(plan), "not with five days to go")
+	check(Farming.grows_this_year(sim, plan), "not with five days to go")
 	_run(sim, 3)
-	check(sim.can_plant() and not sim.grows_this_year(plan), "in time with two days to go")
-
-
-func test_field_seed_from_the_trading_post() -> void:
-	var sim := _colony()
-	var post := _place(sim, sim.map.landing - Vector2i(7, 0), Defs.TRADING_POST)
-	sim.apply_command({"type": "dev_finish", "id": post.id})
-	post.add(B.Good.SEED, B.SEED_PER_FIELD)
-	check_eq(sim.seed_to_spare(), B.SEED_PER_FIELD, "seed at the trading post")
-	var field := _field(sim, 3)
-	_run_to(sim, field, Crop.State.SOWING, 4)
-	check_eq(post.amount(B.Good.SEED), 0, "seed left at the post")
+	check(Farming.can_plant(sim) and not Farming.grows_this_year(sim, plan), "in time with two days to go")
 
 
 func test_field_waits_for_seed() -> void:
@@ -436,7 +374,7 @@ func test_field_waits_for_seed() -> void:
 	var field := _field(sim, 3)
 	_give_seed(sim, -100)
 	_run(sim, 2)
-	check(sim.lacks_seed(field), "nothing said about having no seed")
+	check(Farming.lacks_seed(sim, field), "nothing said about having no seed")
 	check_eq(sim.workers_at(field.id).size(), 3, "people waiting for seed")
 	_give_seed(sim, 1)
 	_run_to(sim, field, Crop.State.SOWING, 3)
@@ -448,10 +386,10 @@ func test_field_people_can_be_called_away() -> void:
 	var field := _field(sim, 5)
 	_run_to(sim, field, Crop.State.GROWING, 10)
 	_run(sim, 3)
-	check(sim.work_under_way(field)["hoeing"] > 0, "nobody is in the field")
+	check(Crews.work_under_way(sim, field)["hoeing"] > 0, "nobody is in the field")
 	_free(sim, sim.workers_at(field.id))
 	_run(sim, 5)
-	check(sim.needs_people(field), "an empty field in June should ask for people")
+	check(Crews.needs_people(sim, field), "an empty field in June should ask for people")
 	check(field.crop.care() < 80, "weeds don't grow with nobody there")
 
 
@@ -475,3 +413,34 @@ func _farming_colony() -> Colony:
 	_field(sim, 4)
 	_field(sim, 2)
 	return sim
+
+
+## Corn grows on a gentle slope, where nothing else can stand, but not on a steep one.
+func test_field_on_a_slope() -> void:
+	var sim := _colony()
+	var found := {}
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing - Vector2i(50, 50), Vector2i(100, 100))):
+		var rect := Rect2i(cell, Defs.size_of(Defs.FIELD, 0))
+		if found.size() == 2:
+			break
+		if not WorldMap.WHOLE.encloses(rect) or not Woodcutting.trees_for(sim, null, rect).is_empty():
+			continue
+		var is_gentle := sim.map.is_gentle(rect, B.FIELD_SLOPE)
+		if not found.has("gentle") and is_gentle and not sim.map.is_level(rect) and Construction.placement_problem(sim, Defs.FIELD, cell) == "":
+			found["gentle"] = cell
+		elif not found.has("steep") and not is_gentle and Construction.placement_problem(sim, Defs.FIELD, cell).contains("steep"):
+			found["steep"] = cell
+	check(found.has("gentle") and found.has("steep"), "nowhere to try it: %s" % found)
+	if not found.has("gentle"):
+		return
+	# Stumps go when the ground is dug.
+	sim.map.stumps[found["gentle"]] = true
+	sim.apply_command({"type": "dev_stock", "good": B.Good.SEED, "count": 3})
+	var plan := Construction.plan_building(sim, Defs.FIELD, found["gentle"])
+	check_eq(sim.apply_command({
+		"type": "place_building", "kind": Defs.FIELD, "cell": found["gentle"],
+		"workers": Crews.suggest_workers(sim, plan), "trees": [] as Array[Vector2i],
+	}), "", "digging a field on a slope")
+	check(not sim.map.stumps.has(found["gentle"]), "a stump is left in the field")
+	_run_until(sim, func() -> bool: return sim.buildings[-1].done, 20)
+	check(sim.buildings[-1].done, "the field on a slope was never dug, by %s" % Crews.work_under_way(sim, sim.buildings[-1]))

@@ -5,51 +5,111 @@ extends "res://scripts/view/modal.gd"
 signal read
 
 const B := preload("res://scripts/sim/balance.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
 
-const WIDTH := 500.0
-## What the Council makes of how many orders were carried out.
-const VERDICTS := [
-	"None of it has been done. London will not thank you, and the next ship will bring little.",
-	"Little of it has been done. The next ship won't bring much.",
-	"Half of it has been done. The next ship will bring a fair amount.",
-	"Most of it has been done. London will be pleased, and send well.",
-	"All of it has been done. London will be delighted, and send all it can.",
+const WIDTH := 640.0
+const HEIGHT := 610.0  ## The most of it that shows at once. The rest scrolls.
+## What comes with an order, so that it can be carried out, and what that is for.
+const BROUGHT := {
+	Defs.COOPERAGE: ["a cooper with his tools", "a cooperage"],
+	Defs.WATCH_HOUSE: ["irons and a great lantern", "a watch house"],
+	Defs.CHAPEL: ["a bell", "a chapel"],
+	Defs.WELL: ["men who can sink a shaft", "a well"],
+}
+
+## The real ships, in the order they came. See Voyages.
+const REAL := [
+	["The first supply", "Captain Newport is back, with the first supply. A second ship, the Phoenix, was driven off by a storm within sight of the coast, and is given up for lost."],
+	["The Phoenix", "Everyone had given up the Phoenix for lost. Captain Nelson wintered her in the West Indies, and has brought all his people safe. He left England beside Newport, so he has no new orders for you, and London will judge you by the next ship."],
+	["The second supply", "Captain Newport has come a third time. He brings many people, and little for them to eat. Among them are the first two women."],
+	["The third supply", "Nine ships sailed together, and a hurricane scattered them. The one with the new governor aboard, and much of the food, has not been seen since."],
+	["Ships from Bermuda", "Sir Thomas Gates was not drowned. Wrecked on Bermuda, his people built two ships out of the one, and have come at last."],
 ]
 
 var _column: VBoxContainer
+var _scroll: ScrollContainer
 
 
 func _init() -> void:
 	super()
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 7)
-	panel.add_child(_column)
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 10)
+	panel.add_child(all)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.add_child(_column)
+	all.add_child(_scroll)
+	_column.minimum_size_changed.connect(_fit)
+	var done := Widgets.button("Very good")
+	done.custom_minimum_size.x = 130
+	done.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	done.pressed.connect(func() -> void: read.emit())
+	all.add_child(done)
 
 
 ## `landing` is one of Ship.landings.
 func open(sim: Colony, landing: Dictionary) -> void:
 	Widgets.clear(_column)
-	_column.add_child(Widgets.title("A ship from England"))
-	_column.add_child(Widgets.section("Your orders"))
+	var number := sim.ship.landings.find(landing)
+	var is_real := sim.ship.is_real and number < REAL.size()
+	_column.add_child(Widgets.title(REAL[number][0] if is_real else "A ship from England"))
+	if is_real:
+		_say(REAL[number][1])
+	var is_silent := sim.ship.is_silent(number)
+	if not is_silent:
+		_column.add_child(Widgets.section("Your orders"))
 	for order: int in landing["met"] + landing["missed"]:
-		_column.add_child(Widgets.order_row(order, landing["met"].has(order), "", WIDTH))
-	_say(VERDICTS[landing["met"].size()])
+		_column.add_child(Widgets.order_row(sim, order, landing["met"].has(order), "", WIDTH))
+	if int(landing.get("bonus", 0)) > 0:
+		_column.add_child(Widgets.ticked_row(Widgets.BONUS, true, "", WIDTH))
 	_column.add_child(Widgets.section("What it has brought"))
-	_say("%s of food, %d axes, %d pieces of copper and %d new settlers." % [
-		Widgets.barrels(landing["food"]), landing["axes"], landing["copper"], landing["people"]
+	_say("%s of provisions, %d axes, %d sets of fish hooks, %d fowling pieces, %d pieces of copper%s and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
+		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing.get("muskets", 0), landing["copper"], ", %d sows" % landing["hogs"] if landing.get("hogs", 0) > 0 else "", landing["people"]
 	])
-	_say("It is all at the landing place, and won't keep there. The settlers have nowhere to live yet.")
-	_column.add_child(Widgets.section("New orders from the Council"))
+	var wives: int = landing["wives"]
+	if wives > 0 and not (is_real and number == 2):
+		_say("Among them are %s." % ("a woman and her husband" if wives == 1 else "%d women and their husbands" % wives))
+	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
+		_column.add_child(Widgets.section("She would take cedar home"))
+		_say("Captain Nelson lies here until %s, and his men eat what he brought for them. If you can spare %d loads of lumber, he will sell it for the Company. Load it from your desk." % [Calendar.text(sim.ship.sails_by), sim.ship.hold])
+	elif Lading.is_loading(sim):
+		_column.add_child(Widgets.section("She won't sail empty"))
+		_say("Newport waits until she has %d loads of gold ore, lumber or clapboard aboard, or until %s. Till then his sailors eat %s of your food every day. %sChoose Diggings in the Build window to look for gold, or load wood from your desk." % [
+			sim.ship.hold, Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT),
+			"Your clapboard makes %d of them already. " % sim.ship.boards if sim.ship.boards > 0 else ""
+		])
+	var things: Array[String] = []
+	var kinds: Array[String] = []
+	var opened := Voyages.OPENS.keys().filter(func(kind: String) -> bool: return is_real and Voyages.OPENS[kind] == number + 1)
+	for kind: String in BROUGHT:
+		if is_silent or not (opened.has(kind) or Orders.newly_asked(sim).has(kind)):
+			continue
+		if Construction.waits_for(sim, kind) == Defs.Unlock.PLANS:
+			things.append(BROUGHT[kind][0])
+			kinds.append(BROUGHT[kind][1])
+	if not things.is_empty():
+		_say("It also brought %s. You can now ask the engineer to work out %s." % [Widgets.listed(things), Widgets.listed(kinds)])
+	if opened.has(Defs.FIELD):
+		_say("You can build outposts now too, and plant corn in the spring, if the %s will sell you seed." % sim.neighbors.people()["name"])
+	_column.add_child(Widgets.section("Orders that still stand" if is_silent else "New orders from the Council"))
 	for order in Orders.current(sim):
-		_column.add_child(Widgets.order_row(order, Orders.is_met(sim, order), "", WIDTH))
-	var done := Widgets.button("Very good")
-	done.custom_minimum_size.x = 130
-	done.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	done.pressed.connect(func() -> void: read.emit())
-	_column.add_child(done)
+		_column.add_child(Widgets.order_row(sim, order, Orders.is_met(sim, order) and not Orders.waits_for_ship(order), "", WIDTH))
+	_scroll.scroll_vertical = 0
 	visible = true
+
+
+## As tall as what is in it, as far as there is room. The scroll bar has its own place.
+func _fit() -> void:
+	var tall := _column.get_combined_minimum_size().y
+	_scroll.custom_minimum_size = Vector2(WIDTH + (14.0 if tall > HEIGHT else 0.0), minf(tall, HEIGHT))
 
 
 func _say(text: String) -> void:

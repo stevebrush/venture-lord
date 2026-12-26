@@ -1,21 +1,18 @@
 extends RefCounted
-## The land: terrain, trees, what blocks the way, and finding a path across it.
+## The land: terrain, heights, trees, what blocks the way, and finding a path across
+## it. It is made by map_maker.gd.
+##
+## The sea can be on any side, or several. Nothing should take it to be in the east:
+## ask seaward, inland(), leftward() or is_water().
 
 const B := preload("res://scripts/sim/balance.gd")
+const MapMaker := preload("res://scripts/sim/map_maker.gd")
+const Place := preload("res://scripts/sim/place.gd")
 
-enum Terrain { DEEP, SHALLOW, SAND, GRASS, MARSH }
+enum Terrain { DEEP, SHALLOW, FORD, SAND, GRASS, MARSH }
 
-const SIZE := 96
-const SEA := 18.0  ## About how wide the sea is, along the far edge.
-const BAY := 9.0  ## How far the shore can wander either way.
-const BEACH := 2.5  ## Tiles of sand.
-## Behind that is marsh, about this deep, with fingers of dry ground running through
-## it. The higher DRY_WAYS, up to 1, the fewer of them.
-const MARSH_DEPTH := 4.5
-const MARSH_WANDERS := 2.0
-const DRY_WAYS := 0.24
-const NEAREST_WAY := Vector2i(6, 11)  ## Rows from the landing place to one there always is.
-const THICKEST_AT := 30.0  ## Woods stop getting thicker this far inland.
+const SIZE := 160
+const WHOLE := Rect2i(0, 0, SIZE, SIZE)
 const NEARBY := 5  ## How far to look first for a way round a new building.
 const TREE_KINDS := 3
 const OAK := 3  ## The kind that grows on dark earth, and nowhere else.
@@ -25,176 +22,134 @@ const ORTHOGONAL: Array[Vector2i] = [
 const CUT_OFF := -1
 
 var terrain := PackedByteArray()
+## How high the ground is, in steps, at each corner of a cell. There is one more of
+## them each way than there are cells.
+var steps := PackedByteArray()
 var trees: Dictionary[Vector2i, int] = {}  ## Cell to kind of tree.
+var girdled: Dictionary[Vector2i, bool] = {}  ## Those that are dead on their feet. They can still be felled.
 ## Trees to be cut, and the id of the lumber camp whose people are to do it.
 var marked: Dictionary[Vector2i, int] = {}
 var cuts: Dictionary[Vector2i, int] = {}  ## Ticks of chopping done on a tree.
 var stumps: Dictionary[Vector2i, bool] = {}
 var solid: Dictionary[Vector2i, bool] = {}  ## Cells under finished buildings.
 var landing := Vector2i.ZERO  ## Where the landing place goes.
+var seaward := Vector2i.RIGHT  ## The way out to sea from there.
+var start := Vector2i.ZERO  ## The cell just inland of it, where people set out from.
 ## Damp green ground where a spring is close below. A well here is always sweet.
 var hollows: Dictionary[Vector2i, bool] = {}
 ## Rich black soil under big oaks, the best there is for corn.
 var dark: Dictionary[Vector2i, bool] = {}
+## Water that is part of a river and not the sea, and whether it is fresh: above the reach
+## of the tide. The course is down the middle of it, from the mouth to as far up as it goes.
+var river: Dictionary[Vector2i, bool] = {}
+var course: Array[Vector2i] = []
+## A salt creek that cuts the land behind the landing place off, but for a neck. It is
+## counted as river too, but nobody fishes it or goes up it.
+var creek: Dictionary[Vector2i, bool] = {}
+## The neighbors' town: its middle, which is open ground, and what each house covers.
+var town := Vector2i(-1, -1)
+var houses: Array[Rect2i] = []
+## The middles of the patches of dark earth and of the hollows, and which of them the
+## neighbors have told the colony of and nobody has been to yet.
+var fields: Array[Vector2i] = []
+var springs: Array[Vector2i] = []
+var told: Dictionary[Vector2i, bool] = {}
+var glade := Vector2i(-1, -1)  ## Open ground behind the landing place. Only while the map is made.
+var explored := PackedByteArray()  ## 1 for each cell that anyone has ever seen.
+var explored_count := 0  ## Goes up as more is, so a view can tell when to look again.
 var fish: Dictionary[Vector2i, int] = {}  ## Fishing spots. See Balance.FISH.
 var known_fish: Dictionary[Vector2i, bool] = {}  ## Those explorers have found.
+var deer: Dictionary[Vector2i, int] = {}  ## In each square of the map. See hunting.gd.
+
+## Names, for the water off the shore if it is a great river, and the river that runs into
+## it, or "". See Place.
+var water := ""
+var upstream := Vector2i.ZERO
+var river_name := ""
+
+var walled: Dictionary[Vector2i, bool] = {}  ## Inside a graveyard. People go round it. Not saved.
 
 var _astar := AStarGrid2D.new()
+var _water: AStarGrid2D = null  ## The same for a boat. Made when it is first wanted.
+var _slopes := PackedByteArray()  ## See slope_at().
+var _open := PackedByteArray()  ## 1 for each cell that can be walked on.
 var _region := PackedInt32Array()  ## Cells that can reach each other share a number.
 
 
-func generate(rng: RandomNumberGenerator) -> void:
-	var coast := _noise(rng, 0.05)
-	var forest := _noise(rng, 0.09)
-	var wet := _noise(rng, 0.07)
-	var glades := _noise(rng, 0.028)  # Deep woods and open country, on a large scale.
-	terrain.resize(SIZE * SIZE)
-	trees.clear()
-
-	var middle := SIZE / 2
-	for y in SIZE:
-		var shore := SIZE - SEA + coast.get_noise_1d(y) * BAY
-		var firm := BEACH + MARSH_DEPTH + forest.get_noise_2d(y, 900.0) * MARSH_WANDERS
-		for x in SIZE:
-			var cell := Vector2i(x, y)
-			var inland := shore - x
-			var kind := Terrain.GRASS
-			if inland < -3.0:
-				kind = Terrain.DEEP
-			elif inland < 0.0:
-				kind = Terrain.SHALLOW
-			elif inland < BEACH:
-				kind = Terrain.SAND
-			elif inland < firm:
-				# Stretched towards the land, so that what is dry runs right across.
-				if wet.get_noise_2d(y, 500.0 + inland * 0.4) < DRY_WAYS:
-					kind = Terrain.MARSH
-			elif wet.get_noise_2d(x, y) > 0.34:
-				kind = Terrain.MARSH
-			terrain[_index(cell)] = kind
-
-			# Woods thicken inland, with clearings where the noise is low.
-			var density := clampf(0.3 + minf(inland, THICKEST_AT) * 0.015 + (
-				forest.get_noise_2d(x, y) * 0.8 + glades.get_noise_2d(x, y) * 1.5
-			), 0.0, 0.92)
-			if inland < 5.0:
-				density *= 0.3
-			var roll := rng.randf()
-			var tree_kind := rng.randi_range(0, TREE_KINDS - 1)
-			if kind == Terrain.GRASS and roll < density:
-				trees[cell] = tree_kind
-			elif kind == Terrain.MARSH and roll < density * 0.25:
-				trees[cell] = tree_kind
-
-	# The ships put in halfway along the shore, on a strip of open beach.
-	var shore_x := SIZE - SEA + coast.get_noise_1d(middle) * BAY
-	landing = Vector2i(int(shore_x) - 3, middle - 1)
-	for y in range(-3, 5):
-		for x in range(-3, 5):
-			var cell := landing + Vector2i(x, y)
-			trees.erase(cell)
-			if Rect2i(-1, -1, 4, 4).has_point(Vector2i(x, y)):
-				terrain[_index(cell)] = Terrain.SAND
-	_make_dry_way(rng.seed)
-	rebuild_paths()
-	_make_hollows(rng.seed)
-	_make_dark_earth(rng.seed)
+## Makes new land. `place` says what sort.
+func generate(rng: RandomNumberGenerator, place := Place.new()) -> void:
+	var dice := rng
+	if place.map_seed >= 0:  # The same land every time, whatever else happens.
+		dice = RandomNumberGenerator.new()
+		dice.seed = place.map_seed
+	MapMaker.new().make(self, dice, place)
+	water = place.water
+	upstream = place.upstream
+	river_name = place.river_name
+	explored.resize(SIZE * SIZE)
+	explored.fill(0)
+	explored_count = 0
 
 
-## Makes sure there is one way through the marsh close to the landing place.
-func _make_dry_way(seed_value: int) -> void:
-	var dice := RandomNumberGenerator.new()
-	dice.seed = seed_value * 17 + 3
-	var row := landing.y + dice.randi_range(NEAREST_WAY.x, NEAREST_WAY.y) * (1 if dice.randf() < 0.5 else -1)
-	for x in range(landing.x - int(MARSH_DEPTH + MARSH_WANDERS) - 6, SIZE):
-		row += dice.randi_range(-1, 1) if x % 3 == 0 else 0
-		for y in range(row - 1, row + 2):
-			if terrain_at(Vector2i(x, y)) == Terrain.MARSH:
-				terrain[_index(Vector2i(x, y))] = Terrain.GRASS
+## The way inland from the landing place.
+func inland() -> Vector2i:
+	return -seaward
 
 
-## Scatters the green hollows inland, the first of them not too far from the
-## landing place. They have their own dice, so the rest of a map doesn't depend on
-## them. Nothing but ferns grows in one.
-func _make_hollows(seed_value: int) -> void:
-	hollows.clear()
-	var dice := RandomNumberGenerator.new()
-	dice.seed = seed_value * 31 + 7
-	var middles: Array[Vector2i] = []
-	for attempt in 4000:
-		if middles.size() >= B.HOLLOWS:
-			break
-		var middle := Vector2i(dice.randi_range(3, SIZE - 4), dice.randi_range(3, SIZE - 4))
-		var inland := landing.x - middle.x
-		if inland < B.HOLLOW_INLAND.x or inland > B.HOLLOW_INLAND.y:
-			continue
-		var gap := distance(middle, landing)
-		if middles.is_empty() and (gap < B.FIRST_HOLLOW.x or gap > B.FIRST_HOLLOW.y):
-			continue
-		if gap < B.FIRST_HOLLOW.x or not reachable(landing - Vector2i(1, 0), middle):
-			continue
-		if middles.any(func(other: Vector2i) -> bool: return distance(middle, other) < B.HOLLOWS_APART):
-			continue
-		var cells: Array[Vector2i] = []
-		for cell in cells_in(Rect2i(middle - Vector2i(3, 3), Vector2i(7, 7))):
-			var edge := B.HOLLOW_SIZE + dice.randf_range(-0.3, 0.3)
-			if Vector2(cell - middle).length() <= edge:
-				cells.append(cell)
-		if cells.any(func(cell: Vector2i) -> bool: return terrain_at(cell) != Terrain.GRASS):
-			continue
-		middles.append(middle)
-		for cell in cells:
-			hollows[cell] = true
-			if trees.erase(cell):
-				_astar.set_point_weight_scale(cell, move_cost(cell))
+## The way along the shore to the left, for someone looking out to sea.
+func leftward() -> Vector2i:
+	return Vector2i(seaward.y, -seaward.x)
 
 
-## Scatters the patches of dark earth inland, the first of them near the closest
-## hollow, so that every map has a good place for a town. Someone has farmed each
-## of them before, and left the middle of it open.
-func _make_dark_earth(seed_value: int) -> void:
-	dark.clear()
-	if hollows.is_empty():
-		return
-	var dice := RandomNumberGenerator.new()
-	dice.seed = seed_value * 53 + 11
-	var spring: Vector2i = hollows.keys()[0]  # The first made is the closest.
-	var middles: Array[Vector2i] = []
-	for attempt in 8000:
-		if middles.size() >= B.DARK_PATCHES:
-			break
-		var middle := Vector2i(dice.randi_range(6, SIZE - 7), dice.randi_range(6, SIZE - 7))
-		var inland := landing.x - middle.x
-		if inland < B.DARK_INLAND.x or inland > B.DARK_INLAND.y:
-			continue
-		var gap := distance(middle, spring)
-		var off := distance(middle, landing)
-		# Where there is no room for it there, the first goes wherever it fits.
-		var is_fussy := middles.is_empty() and attempt < 4000
-		if off < B.FIRST_DARK.x or (is_fussy and (off > B.FIRST_DARK.y or gap > B.DARK_BY_HOLLOW)):
-			continue
-		if middles.any(func(other: Vector2i) -> bool: return distance(middle, other) < B.DARK_APART):
-			continue
-		var cells: Array[Vector2i] = []
-		var spoiled := 0
-		for cell in cells_in(Rect2i(middle - Vector2i(6, 6), Vector2i(13, 13))):
-			if Vector2(cell - middle).length() > B.DARK_SIZE + dice.randf_range(-0.4, 0.4):
-				continue
-			if not in_bounds(cell) or terrain_at(cell) != Terrain.GRASS or hollows.has(cell):
-				spoiled += 1
-			else:
-				cells.append(cell)
-		if spoiled > 8 or not reachable(landing - Vector2i(1, 0), middle):
-			continue
-		middles.append(middle)
-		var old_field := Rect2i(middle - B.OLD_FIELD / 2, B.OLD_FIELD)
-		for cell in cells:
+## Whether something is to the left of the landing place, looking out to sea.
+func is_left(cell: Vector2i) -> bool:
+	var way := (cell - landing) * leftward()
+	return way.x + way.y > 0
+
+
+## The first of the sea straight out from somewhere, or back towards land from somewhere
+## that is out at sea already. Rivers don't count.
+func water_out_from(cell: Vector2i) -> Vector2i:
+	while in_bounds(cell) and is_sea(cell):
+		cell += inland()
+	while in_bounds(cell) and not is_sea(cell):
+		cell += seaward
+	return cell
+
+
+func is_explored(cell: Vector2i) -> bool:
+	return in_bounds(cell) and explored[index_of(cell)] == 1
+
+
+## Everything within `reach` of a cell has been seen.
+func explore(cell: Vector2i, reach: int) -> void:
+	for y in range(maxi(cell.y - reach, 0), mini(cell.y + reach + 1, SIZE)):
+		var across := int(sqrt(reach * reach - (y - cell.y) * (y - cell.y)))
+		var row := y * SIZE
+		for at in range(row + maxi(cell.x - across, 0), row + mini(cell.x + across + 1, SIZE)):
+			if explored[at] == 0:
+				explored[at] = 1
+				explored_count += 1
+
+
+## Whether a cell is in the clearing the neighbors' town stands in.
+func in_town(cell: Vector2i) -> bool:
+	return town.x >= 0 and (cell - town).length_squared() <= B.TOWN_SIZE * B.TOWN_SIZE
+
+
+## Nobody lives there any more. The clearing is good land that was planted for years.
+func clear_town() -> void:
+	for house in houses:
+		unblock(house)
+	houses.clear()
+	for cell in cells_in(Rect2i(town, Vector2i.ONE).grow(B.TOWN_SIZE)):
+		if in_town(cell) and in_bounds(cell) and terrain_at(cell) == Terrain.GRASS:
 			dark[cell] = true
-			if dice.randi_range(0, 99) < B.OAKS and not old_field.has_point(cell):
-				trees[cell] = OAK
-			else:
-				trees.erase(cell)
-			_astar.set_point_weight_scale(cell, move_cost(cell))
+	fields.append(town)
+
+
+func in_glade(cell: Vector2i) -> bool:
+	return glade.x >= 0 and (cell - glade).length_squared() <= B.GLADE * B.GLADE
 
 
 ## How good the ground is for corn, as a percentage.
@@ -204,14 +159,15 @@ func soil_at(cell: Vector2i) -> int:
 	return B.SOIL_MARSH if terrain_at(cell) == Terrain.MARSH else B.SOIL_ORDINARY
 
 
-## One day of fish breeding. A spot that is half full does best.
-func breed_fish() -> void:
+## One day of fish breeding, at a percentage of the usual pace. A spot that is half full
+## does best.
+func breed_fish(pace := 100) -> void:
 	for cell in fish:
 		var now := fish[cell]
 		var most := B.MOST_FISH
 		# The most this can be is a quarter of most * most, when half full.
 		var born := now * (most - now) / (most * most / 4 / (B.FISH_A_WEEK / 7))
-		fish[cell] = mini(most, now + maxi(born, B.FEWEST_A_DAY))
+		fish[cell] = mini(most, now + maxi(born, B.FEWEST_A_DAY) * pace / 100)
 
 
 func in_bounds(cell: Vector2i) -> bool:
@@ -219,52 +175,183 @@ func in_bounds(cell: Vector2i) -> bool:
 
 
 func terrain_at(cell: Vector2i) -> Terrain:
-	return terrain[_index(cell)] as Terrain
+	return terrain[index_of(cell)] as Terrain
 
 
+## Fords count, though people can wade them.
 func is_water(cell: Vector2i) -> bool:
-	return terrain_at(cell) <= Terrain.SHALLOW
+	return terrain_at(cell) <= Terrain.FORD
+
+
+func is_sea(cell: Vector2i) -> bool:
+	return is_water(cell) and not river.has(cell)
+
+
+## How high a corner of a cell is, in steps. The first of a cell's corners has the
+## same numbers as the cell.
+func step_at(corner: Vector2i) -> int:
+	return steps[corner.y * (SIZE + 1) + corner.x]
+
+
+## Steps from the lowest corner of a cell to the highest.
+func slope_at(cell: Vector2i) -> int:
+	return _slopes[index_of(cell)]
+
+
+## Whether all of an area is level, and at one height.
+func is_level(rect: Rect2i) -> bool:
+	var high := step_at(rect.position)
+	return cells_in(rect).all(func(cell: Vector2i) -> bool: return slope_at(cell) == 0 and step_at(cell) == high)
+
+
+## Whether no cell of an area has more than this many steps from top to bottom.
+func is_gentle(rect: Rect2i, most: int) -> bool:
+	return cells_in(rect).all(func(cell: Vector2i) -> bool: return slope_at(cell) <= most)
+
+
+## Sets the height of every corner, and works out what follows from it.
+func set_steps(heights: PackedInt32Array) -> void:
+	steps.resize(heights.size())
+	for i in heights.size():
+		steps[i] = heights[i]
+	_find_slopes()
+	_find_open()
+	_region = _label_regions()
+
+
+func _find_slopes() -> void:
+	_slopes.resize(SIZE * SIZE)
+	if steps.is_empty():  # All of it is level.
+		steps.resize((SIZE + 1) * (SIZE + 1))
+	for y in SIZE:
+		for x in SIZE:
+			var at := y * (SIZE + 1) + x
+			var a := steps[at]
+			var b := steps[at + 1]
+			var c := steps[at + SIZE + 1]
+			var d := steps[at + SIZE + 2]
+			_slopes[y * SIZE + x] = maxi(maxi(a, b), maxi(c, d)) - mini(mini(a, b), mini(c, d))
+
+
+func _find_open() -> void:
+	_open.resize(SIZE * SIZE)
+	for at in SIZE * SIZE:
+		_open[at] = int(terrain[at] > Terrain.SHALLOW and _slopes[at] < B.STEEP)
+	for cell in solid:
+		_open[index_of(cell)] = 0
 
 
 func is_walkable(cell: Vector2i) -> bool:
-	return in_bounds(cell) and not is_water(cell) and not solid.has(cell)
+	return in_bounds(cell) and _open[index_of(cell)] == 1
 
 
 func move_cost(cell: Vector2i) -> float:
-	var cost := B.COST_MARSH if terrain_at(cell) == Terrain.MARSH else B.COST_OPEN
+	var kind := terrain_at(cell)
+	var cost := B.COST_MARSH if kind == Terrain.MARSH else (B.COST_FORD if kind == Terrain.FORD else B.COST_OPEN)
 	if trees.has(cell):
 		cost += B.COST_TREE
-	return cost
+	return cost + _slopes[index_of(cell)] * B.COST_SLOPE
+
+
+## What path-finding makes of a cell, which is more than it takes to walk on it if people had
+## better go round.
+func _path_cost(cell: Vector2i) -> float:
+	return move_cost(cell) + (B.COST_WALLED if walled.has(cell) else 0.0)
 
 
 func fell_tree(cell: Vector2i) -> void:
 	trees.erase(cell)
 	marked.erase(cell)
 	cuts.erase(cell)
+	girdled.erase(cell)
 	stumps[cell] = true
-	_astar.set_point_weight_scale(cell, move_cost(cell))
+	_astar.set_point_weight_scale(cell, _path_cost(cell))
+
+
+func clear_stumps(rect: Rect2i) -> void:
+	for cell in cells_in(rect):
+		stumps.erase(cell)
 
 
 func block(rect: Rect2i) -> void:
 	for cell in cells_in(rect):
 		solid[cell] = true
+		_open[index_of(cell)] = 0
 		stumps.erase(cell)
 		_astar.set_point_solid(cell, true)
 	_region = _label_regions()
+
+
+## Has people go round a place that only its own crew have any business in.
+func wall_in(rect: Rect2i, is_walled := true) -> void:
+	for cell in cells_in(rect):
+		if is_walled:
+			walled[cell] = true
+		else:
+			walled.erase(cell)
+		_astar.set_point_weight_scale(cell, _path_cost(cell))
 
 
 ## Opens ground up again once what stood on it is gone.
 func unblock(rect: Rect2i) -> void:
 	for cell in cells_in(rect):
 		solid.erase(cell)
+		_open[index_of(cell)] = int(terrain_at(cell) > Terrain.SHALLOW and slope_at(cell) < B.STEEP)
 		_astar.set_point_solid(cell, not is_walkable(cell))
-		_astar.set_point_weight_scale(cell, move_cost(cell))
+		_astar.set_point_weight_scale(cell, _path_cost(cell))
 	_region = _label_regions()
 
 
+## Blocks or opens single cells, such as those of a palisade, all at once.
+func set_solid(cells: Array[Vector2i], is_solid: bool) -> void:
+	for cell in cells:
+		if is_solid:
+			solid[cell] = true
+		else:
+			solid.erase(cell)
+		_open[index_of(cell)] = int(not is_solid and terrain_at(cell) > Terrain.SHALLOW and slope_at(cell) < B.STEEP)
+		_astar.set_point_solid(cell, not is_walkable(cell))
+		_astar.set_point_weight_scale(cell, _path_cost(cell))
+	_region = _label_regions()
+
+
+## The same as _region, but as if there were nothing on the ground except what is in `blocked`.
+func ground_regions(blocked: Array[Vector2i]) -> PackedInt32Array:
+	var open := PackedByteArray()
+	open.resize(SIZE * SIZE)
+	for i in SIZE * SIZE:
+		open[i] = int(terrain[i] > Terrain.SHALLOW and _slopes[i] < B.STEEP)
+	for cell in blocked:
+		open[index_of(cell)] = 0
+	var labels := PackedInt32Array()
+	labels.resize(SIZE * SIZE)
+	labels.fill(CUT_OFF)
+	var next := 0
+	for start in SIZE * SIZE:
+		if open[start] == 1 and labels[start] == CUT_OFF:
+			_spread(start, next, labels, open)
+			next += 1
+	return labels
+
+
+## For each cell of the map, 0 if it could be reached from here with these blocked.
+func reached_from(from: Vector2i, blocked: Array[Vector2i]) -> PackedInt32Array:
+	var open := _open.duplicate()
+	for cell in blocked:
+		open[index_of(cell)] = 0
+	var labels := PackedInt32Array()
+	labels.resize(SIZE * SIZE)
+	labels.fill(CUT_OFF)
+	if open[index_of(from)] == 1:
+		_spread(index_of(from), 0, labels, open)
+	return labels
+
+
 func reachable(from: Vector2i, to: Vector2i) -> bool:
-	var region := _region[_index(from)]
-	return region != CUT_OFF and region == _region[_index(to)]
+	if not in_bounds(to):
+		return false
+	var region := _region[index_of(from)]
+	return region != CUT_OFF and region == _region[index_of(to)]
 
 
 ## Steps from one cell to another, leaving out the starting cell. Empty when
@@ -280,8 +367,9 @@ func find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 
 ## Walks for one tick, taking steps off the path as they are reached. Returns the
 ## new position.
-func walk(pos: Vector2, path: Array[Vector2i]) -> Vector2:
-	var effort := B.WALK_SPEED
+## `pace` is how fast, as a percentage of the usual.
+func walk(pos: Vector2, path: Array[Vector2i], pace := 100) -> Vector2:
+	var effort := B.WALK_SPEED * pace / 100.0
 	while effort > 0.0 and not path.is_empty():
 		var next := Vector2(path[0])
 		var cost := move_cost(path[0])
@@ -292,6 +380,41 @@ func walk(pos: Vector2, path: Array[Vector2i]) -> Vector2:
 		path.remove_at(0)
 		effort -= gap * cost
 	return pos
+
+
+## How hard it is to get a boat across a cell of water. At a ford they have to get out and
+## drag it.
+func row_cost(cell: Vector2i) -> float:
+	return B.COST_DRAG if terrain_at(cell) == Terrain.FORD else B.COST_OPEN
+
+
+## The same as find_path(), by water. It keeps off the land where there is room to.
+func find_water_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	if _water == null:
+		_make_water()
+	if from == to or not in_bounds(from) or not in_bounds(to) or not is_water(from) or not is_water(to):
+		return path
+	path = _water.get_id_path(from, to)
+	if not path.is_empty():
+		path.remove_at(0)
+	return path
+
+
+## The water never changes, so this is only done once.
+func _make_water() -> void:
+	_water = AStarGrid2D.new()
+	_water.region = WHOLE
+	_water.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_water.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_water.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_water.update()
+	for cell in cells_in(WHOLE):
+		if not is_water(cell):
+			_water.set_point_solid(cell, true)
+			continue
+		var is_close := ORTHOGONAL.any(func(step: Vector2i) -> bool: return in_bounds(cell + step) and not is_water(cell + step))
+		_water.set_point_weight_scale(cell, row_cost(cell) + (B.COST_CLOSE if is_close else 0.0))
 
 
 ## True if building on these cells would leave any land cut off from the rest.
@@ -359,35 +482,61 @@ static func distance(a: Vector2i, b: Vector2i) -> float:
 
 ## Prepares path-finding from the current terrain, trees and buildings.
 func rebuild_paths() -> void:
+	_water = null
+	_find_slopes()
+	_find_open()
 	_astar.region = Rect2i(0, 0, SIZE, SIZE)
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	_astar.update()
-	for cell in cells_in(_astar.region):
-		_astar.set_point_solid(cell, not is_walkable(cell))
-		_astar.set_point_weight_scale(cell, move_cost(cell))
+	_astar.fill_solid_region(WHOLE, false)  # It remembers what was there before.
+	_astar.fill_weight_scale_region(WHOLE, 1.0)
+	for cell in cells_in(WHOLE):
+		if is_walkable(cell):
+			_astar.set_point_weight_scale(cell, _path_cost(cell))
+		else:
+			_astar.set_point_solid(cell, true)
 	_region = _label_regions()
 
 
 func to_dict() -> Dictionary:
 	return {
 		"terrain": terrain.hex_encode(),
+		"steps": steps.hex_encode(),
 		"trees": _number_list(trees),
 		"cuts": _number_list(cuts),
 		"hollows": _cell_list(hollows.keys()),
 		"dark": _cell_list(dark.keys()),
 		"fish": _number_list(fish),
 		"known_fish": _cell_list(known_fish.keys()),
+		"deer": _number_list(deer),
+		"explored": explored.hex_encode(),
 		"marked": _number_list(marked),
 		"stumps": _cell_list(stumps.keys()),
+		"girdled": _cell_list(girdled.keys()),
 		"solid": _cell_list(solid.keys()),
 		"landing": [landing.x, landing.y],
+		"seaward": [seaward.x, seaward.y],
+		"start": [start.x, start.y],
+		"river": _number_list(_as_numbers(river)),
+		"course": course.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y]),
+		"creek": _cell_list(creek.keys()),
+		"water": water,
+		"upstream": [upstream.x, upstream.y],
+		"river_name": river_name,
+		"fields": _as_pairs(fields),
+		"springs": _as_pairs(springs),
+		"told": _cell_list(told.keys()),
+		"town": [town.x, town.y],
+		"houses": houses.map(func(each: Rect2i) -> Array:
+			return [each.position.x, each.position.y, each.size.x, each.size.y]),
 	}
 
 
 func from_dict(data: Dictionary) -> void:
 	terrain = String(data["terrain"]).hex_decode()
+	steps = String(data["steps"]).hex_decode()
 	_read_numbers(data["trees"], trees)
 	_read_numbers(data["cuts"], cuts)
 	_read_numbers(data["marked"], marked)
@@ -395,9 +544,32 @@ func from_dict(data: Dictionary) -> void:
 	_read_cells(data["dark"], dark)
 	_read_numbers(data["fish"], fish)
 	_read_cells(data["known_fish"], known_fish)
+	_read_numbers(data["deer"], deer)
+	explored = String(data["explored"]).hex_decode()
+	explored_count = explored.count(1)
 	_read_cells(data["stumps"], stumps)
+	_read_cells(data["girdled"], girdled)
 	_read_cells(data["solid"], solid)
 	landing = Vector2i(int(data["landing"][0]), int(data["landing"][1]))
+	seaward = Vector2i(int(data["seaward"][0]), int(data["seaward"][1]))
+	start = Vector2i(int(data["start"][0]), int(data["start"][1]))
+	river.clear()
+	for entry: Array in data["river"]:
+		river[Vector2i(int(entry[0]), int(entry[1]))] = int(entry[2]) == 1
+	course.clear()
+	for entry: Array in data["course"]:
+		course.append(Vector2i(int(entry[0]), int(entry[1])))
+	_read_cells(data["creek"], creek)
+	water = data["water"]
+	upstream = Vector2i(int(data["upstream"][0]), int(data["upstream"][1]))
+	river_name = data["river_name"]
+	_read_pairs(data["fields"], fields)
+	_read_pairs(data["springs"], springs)
+	_read_cells(data["told"], told)
+	town = Vector2i(int(data["town"][0]), int(data["town"][1]))
+	houses.clear()
+	for each: Array in data["houses"]:
+		houses.append(Rect2i(int(each[0]), int(each[1]), int(each[2]), int(each[3])))
 	rebuild_paths()
 
 
@@ -421,6 +593,23 @@ func _read_cells(list: Array, into: Dictionary[Vector2i, bool]) -> void:
 		into[Vector2i(int(entry[0]), int(entry[1]))] = true
 
 
+static func _as_pairs(cells: Array[Vector2i]) -> Array:
+	return cells.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y])
+
+
+static func _read_pairs(list: Array, into: Array[Vector2i]) -> void:
+	into.clear()
+	for entry: Array in list:
+		into.append(Vector2i(int(entry[0]), int(entry[1])))
+
+
+static func _as_numbers(flags: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, int]:
+	var numbers: Dictionary[Vector2i, int] = {}
+	for cell in flags:
+		numbers[cell] = int(flags[cell])
+	return numbers
+
+
 func _number_list(numbers: Dictionary[Vector2i, int]) -> Array:
 	var list := []
 	for cell in sorted_cells(numbers.keys()):
@@ -434,49 +623,57 @@ func _read_numbers(list: Array, into: Dictionary[Vector2i, int]) -> void:
 		into[Vector2i(int(entry[0]), int(entry[1]))] = int(entry[2])
 
 
-func _index(cell: Vector2i) -> int:
+## Where a cell is in the lists that have an entry for every cell.
+static func index_of(cell: Vector2i) -> int:
 	return cell.y * SIZE + cell.x
 
 
-func _noise(rng: RandomNumberGenerator, frequency: float) -> FastNoiseLite:
-	var noise := FastNoiseLite.new()
-	noise.seed = rng.randi() & 0x7fffffff
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = frequency
-	return noise
-
-
+## Gives each area of land that can be walked across a number of its own. Works on
+## plain numbers, as it is done over the whole map whenever a building goes up.
 func _label_regions() -> PackedInt32Array:
 	var labels := PackedInt32Array()
 	labels.resize(SIZE * SIZE)
 	labels.fill(CUT_OFF)
 	var next := 0
-	for start in cells_in(Rect2i(0, 0, SIZE, SIZE)):
-		if labels[_index(start)] != CUT_OFF or not is_walkable(start):
-			continue
-		labels[_index(start)] = next
-		var queue: Array[Vector2i] = [start]
-		while not queue.is_empty():
-			var cell: Vector2i = queue.pop_back()
-			for step in ORTHOGONAL:
-				var beside := cell + step
-				if is_walkable(beside) and labels[_index(beside)] == CUT_OFF:
-					labels[_index(beside)] = next
-					queue.append(beside)
-		next += 1
+	for start in SIZE * SIZE:
+		if _open[start] == 1 and labels[start] == CUT_OFF:
+			_spread(start, next, labels, _open)
+			next += 1
 	return labels
 
 
 func _count_reachable(from: Vector2i, blocked: Dictionary[Vector2i, bool]) -> int:
-	if blocked.has(from) or not is_walkable(from):
+	var open := _open.duplicate()
+	for cell in blocked:
+		if in_bounds(cell):
+			open[index_of(cell)] = 0
+	if open[index_of(from)] == 0:
 		return 0
-	var seen: Dictionary[Vector2i, bool] = {from: true}
-	var queue: Array[Vector2i] = [from]
-	while not queue.is_empty():
-		var cell: Vector2i = queue.pop_back()
-		for step in ORTHOGONAL:
-			var beside := cell + step
-			if not seen.has(beside) and not blocked.has(beside) and is_walkable(beside):
-				seen[beside] = true
-				queue.append(beside)
-	return seen.size()
+	var labels := PackedInt32Array()
+	labels.resize(SIZE * SIZE)
+	labels.fill(CUT_OFF)
+	return _spread(index_of(from), 0, labels, open)
+
+
+## Puts a label on every cell that can be reached from one. Returns how many.
+static func _spread(start: int, label: int, labels: PackedInt32Array, open: PackedByteArray) -> int:
+	var queue := PackedInt32Array([start])
+	labels[start] = label
+	var next := 0
+	while next < queue.size():
+		var at := queue[next]
+		next += 1
+		var x := at % SIZE
+		if x > 0 and open[at - 1] == 1 and labels[at - 1] == CUT_OFF:
+			labels[at - 1] = label
+			queue.append(at - 1)
+		if x < SIZE - 1 and open[at + 1] == 1 and labels[at + 1] == CUT_OFF:
+			labels[at + 1] = label
+			queue.append(at + 1)
+		if at >= SIZE and open[at - SIZE] == 1 and labels[at - SIZE] == CUT_OFF:
+			labels[at - SIZE] = label
+			queue.append(at - SIZE)
+		if at < SIZE * (SIZE - 1) and open[at + SIZE] == 1 and labels[at + SIZE] == CUT_OFF:
+			labels[at + SIZE] = label
+			queue.append(at + SIZE)
+	return queue.size()

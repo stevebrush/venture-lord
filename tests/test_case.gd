@@ -1,6 +1,7 @@
 extends SceneTree
 ## Base for headless tests. Runs every method whose name starts with "test_",
-## then exits 0 if all checks passed or 1 if any failed.
+## then exits 0 if all checks passed or 1 if any failed. With "-- --part=2/3" it runs
+## only every third one, from the second, so that a slow file can be run in parts.
 
 ## Script errors stop a test early without failing it, so count them too.
 class ErrorCounter extends Logger:
@@ -22,9 +23,18 @@ var _current := ""
 
 func _initialize() -> void:
 	OS.add_logger(_errors)
+	var part := Vector2i(1, 1)
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--part="):
+			var numbers := argument.trim_prefix("--part=").split("/")
+			part = Vector2i(numbers[0].to_int(), numbers[1].to_int())
+	var number := 0
 	for method in get_method_list():
 		var method_name: String = method["name"]
 		if method_name.begins_with("test_") and _runs(method_name):
+			number += 1
+			if number % part.y != part.x % part.y:
+				continue
 			_current = method_name
 			var before := _checks
 			await call(method_name)

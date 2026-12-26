@@ -1,0 +1,93 @@
+extends RefCounted
+## What the neighbors give in return for a gift, on their next visit. Of three, the player
+## takes one. Some can be eaten or planted, and some teach the colony something for good.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Health := preload("res://scripts/sim/health.gd")
+
+## PLACES can be given again and again, while there is anywhere the colony hasn't seen.
+## The ROOT can be too, while there are sick.
+enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES, SMOKING, ROOT }
+
+const LESSONS: Array[Gift] = [Gift.GIRDLING, Gift.WEIRS, Gift.BEANS, Gift.GUIDE, Gift.SMOKING]
+## Barrels of each good.
+const GOODS := {
+	Gift.DEER: {B.Good.CATCH: 6},
+	Gift.CORN: {B.Good.CORN: 8},
+	Gift.SEED: {B.Good.SEED: 2},
+}
+const OFFERED := 3
+## What is no use without a kind of building, and isn't given while that waits for a ship.
+const NEEDS := {
+	Gift.SEED: Defs.FIELD, Gift.GIRDLING: Defs.FIELD, Gift.BEANS: Defs.FIELD, Gift.SMOKING: Defs.SMOKEHOUSE,
+	Gift.PLACES: Defs.FIELD,
+}
+
+
+static func knows(sim: Colony, lesson: Gift) -> bool:
+	return sim.learned.has(lesson)
+
+
+## Copper for the next gift to them. Each costs more than the last.
+static func price(sim: Colony) -> int:
+	return B.GIFT + B.GIFT_MORE * sim.neighbors.gifts_had
+
+
+## Three to choose from, or two if there is no use for more. Better friends have more to teach.
+static func choose_offers(sim: Colony) -> Array[int]:
+	var lessons: Array[int] = []
+	for lesson in LESSONS:
+		if not knows(sim, lesson) and _is_of_use(sim, lesson):
+			lessons.append(lesson)
+	var has_places := _is_of_use(sim, Gift.PLACES) and not (unseen(sim, sim.map.fields) + unseen(sim, sim.map.springs)).is_empty()
+	if has_places:
+		lessons.append(Gift.PLACES)
+	var goods: Array[int] = []
+	goods.assign(GOODS.keys().filter(func(gift: Gift) -> bool: return _is_of_use(sim, gift)))
+	_shuffle(sim, lessons)
+	_shuffle(sim, goods)
+	if has_places and sim.neighbors.gifts_had <= 1:  # What anyone would ask first.
+		lessons.erase(Gift.PLACES)
+		lessons.push_front(Gift.PLACES)
+	var offers := lessons.slice(0, 2 if sim.neighbors.regard >= B.GOOD_FRIENDS else 1)
+	if Health.count_sick(sim) >= B.ROOT_FOR and sim.day() >= sim.root_until:  # They see how it is.
+		offers.push_front(Gift.ROOT)
+		offers = offers.slice(0, 2)
+	offers.append_array(goods.slice(0, OFFERED - offers.size()))
+	return offers
+
+
+static func _is_of_use(sim: Colony, gift: Gift) -> bool:
+	return sim.unlock_all or not NEEDS.has(gift) or not sim.ship.keeps_waiting(NEEDS[gift])
+
+
+## The middles of patches, out of these, that nobody has seen, the closest first.
+static func unseen(sim: Colony, middles: Array[Vector2i]) -> Array[Vector2i]:
+	var left := middles.filter(func(cell: Vector2i) -> bool: return not sim.map.is_explored(cell))
+	left.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return (a - sim.map.landing).length_squared() < (b - sim.map.landing).length_squared()
+	)
+	return left
+
+
+## They say where the closest good land for corn and the closest springs are.
+static func tell_of_places(sim: Colony) -> void:
+	var earth := unseen(sim, sim.map.fields).slice(0, B.TOLD_OF)
+	var springs := unseen(sim, sim.map.springs).slice(0, B.TOLD_OF)
+	for spot in earth:
+		sim.map.explore(spot, ceili(B.DARK_SIZE) + 1)
+	for spot in springs:
+		sim.map.explore(spot, ceili(B.HOLLOW_SIZE) + 2)
+	for spot: Vector2i in earth + springs:
+		sim.map.told[spot] = true
+	sim.tell({"kind": "told", "fields": earth.size(), "springs": springs.size()})
+
+
+static func _shuffle(sim: Colony, list: Array[int]) -> void:
+	for i in range(list.size() - 1, 0, -1):
+		var other := sim.rng.randi_range(0, i)
+		var kept := list[i]
+		list[i] = list[other]
+		list[other] = kept

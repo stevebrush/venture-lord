@@ -1,29 +1,58 @@
 extends RefCounted
-## A party sent out to explore. Its people walk to the edge of the known country,
-## are gone for some days, and come back with what they found.
+## A party sent out to explore: who is in it, how far it has got and what it has seen.
+## What it does is in exploring.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
-const Settler := preload("res://scripts/sim/settler.gd")
 
-## Where a party can go: to the neighbors' town, or either way along the shore.
-enum Goal { TOWN, NORTH, SOUTH }
+## Where a party can go: to the smoke, which is the neighbors' town, either way along the
+## shore, as seen looking out to sea, or up the river. Outposts are for seeing the rest of
+## the country. The last is to people farther off, up the smaller river and past the edge of the map.
+enum Goal { TOWN, LEFT, RIGHT, RIVER, UP_RIVER }
+## Gathering to leave, on the way out, stopping at the far end, and on the way back.
+enum Phase { MUSTER, OUT, THERE, BACK }
+
+## What those who go to a town want: to deal, to be given corn on pain of war, to take it, or to
+## burn the town as well.
+enum Aim { TRADE, DEMAND, SEIZE, BURN }
 
 const FIRST_SITE := -10  ## Below every building's id, and Building.PLANNED.
 
 var goal := Goal.TOWN
-var exit := Vector2i.ZERO  ## Where they leave from, and come back to.
-var began := 0  ## The tick they were sent.
-var food := 0  ## Barrels they took.
-var went := 0  ## How many, once they are gone.
-var ticks_left := 0  ## Until they are back, once they are gone.
-var members: Array[Settler] = []  ## Those who are gone. Empty until they leave.
+var stage := 0  ## How many trips that way came before. Each goes further.
+var aim := Aim.TRADE
+var by_boat := false  ## In the shallop, and not on foot. See boats.gd.
+var phase := Phase.MUSTER
+var members: Array[int] = []  ## Their ids, in the order they walk.
+var went := 0  ## How many, at the start.
+var ticks := 0  ## Since they left.
+
+var route: Array[Vector2i] = []  ## All the way out.
+var leg: Array[Vector2i] = []  ## What is left to walk, since they last stopped together.
+var gone := 0  ## How far along the route the leg began, on the way out.
+var front := 0  ## The cell of the leg that whoever leads is making for.
+var stop := 0  ## Ticks of standing still left, at the far end.
+
+var days := 0  ## How long it should take them, there and back.
+var risk := 0  ## Percent.
+var muskets := 0
+
+## For trading in the neighbors' town: what the town has to offer them (seed corn, then
+## food), and the barrels they are carrying home.
+var offered := Vector2i.ZERO
+var is_first := false  ## Whether they were the first to meet the neighbors.
+var is_bargaining := false  ## Whether the town is waiting to hear what they want.
+var seed := 0
+var bought := 0
+var given := 0  ## Barrels they were given on top, which the townsmen help to carry.
+
+var lost: Array[String] = []
+var fish := 0  ## Fishing spots they found.
+var knew := 0  ## Cells the colony had seen before they left,
+var knew_fields := 0  ## patches of good soil,
+var knew_springs := 0  ## and springs.
 
 
-func is_gone() -> bool:
-	return not members.is_empty()
-
-
-## What a settler's `site` is while they are on their way out with this party.
+## What a settler's `site` is while they are with this party.
 func site() -> int:
 	return site_for(goal)
 
@@ -33,64 +62,87 @@ static func site_for(where: Goal) -> int:
 
 
 static func is_shore(where: Goal) -> bool:
-	return where != Goal.TOWN
+	return where in [Goal.LEFT, Goal.RIGHT]
 
 
-## Days from being sent to coming back.
-static func days(where: Goal) -> int:
-	return B.SHORE_TRIP_DAYS if is_shore(where) else B.TOWN_TRIP_DAYS
+## Whether it is to a town that they go.
+static func is_town(where: Goal) -> bool:
+	return where == Goal.TOWN or is_far(where)
 
 
-## Barrels for this many people. Walking all day is hungry work.
-static func food_for(where: Goal, people: int) -> int:
-	return ceili(people * days(where) * B.TICKS_PER_DAY * B.TOIL / float(B.BARREL))
+## Whether that is past the edge of the map.
+static func is_far(where: Goal) -> bool:
+	return where == Goal.UP_RIVER
 
 
-## The chance in a hundred that some of them don't come back. `regard` is what the
-## neighbors think of the colony. People in good heart look out for each other.
-static func danger(where: Goal, people: int, regard: int, morale := B.USUAL_MORALE) -> int:
-	var risk := maxi(0, B.SAFE_IN_TOWN - people) * B.TOWN_DANGER
-	if is_shore(where):
-		risk = maxi(0, B.SAFE_ON_SHORE - people) * B.SHORE_DANGER
-	elif regard < B.HOSTILE_BELOW:
-		risk += B.HOSTILE_DANGER
-	return risk * (100 + B.USUAL_MORALE - morale) / 100
+## Whether they have gone on past the edge of the map, where nobody can see them.
+func is_beyond() -> bool:
+	return phase == Phase.THERE and is_far(goal)
 
 
-## What the party's morale comes to, between them.
-func morale() -> int:
-	var total := 0
-	for settler in members:
-		total += settler.morale
-	return total / maxi(1, members.size())
+func is_out() -> bool:
+	return phase != Phase.MUSTER
 
 
-## What the neighbors make of this many strangers walking into their town.
-static func regard_change(people: int) -> int:
-	if people < B.RESPECTED.x:
-		return 0
-	if people <= B.RESPECTED.y:
-		return B.REGARD_RESPECT
-	return maxi(B.REGARD_CROWD, B.RESPECTED.y - people)
+## How many cells further than usual each of them sees, between them.
+func sees() -> int:
+	return B.PARTY_SEES if is_out() else 0
+
+
+## Barrels that so many people could carry on top of what they have.
+func room(people: int) -> int:
+	return people * int(B.LOAD[B.Good.FOOD]) - seed - bought
 
 
 func to_dict() -> Dictionary:
 	return {
-		"goal": goal, "exit": [exit.x, exit.y], "began": began, "food": food, "went": went,
-		"ticks_left": ticks_left,
-		"members": members.map(func(each: Settler) -> Dictionary: return each.to_dict()),
+		"goal": goal, "stage": stage, "by_boat": by_boat, "phase": phase, "members": members.duplicate(), "went": went,
+		"ticks": ticks, "route": _numbers(route), "leg": _numbers(leg), "gone": gone, "front": front, "stop": stop,
+		"days": days, "risk": risk, "muskets": muskets, "lost": lost.duplicate(), "fish": fish,
+		"knew": knew, "knew_fields": knew_fields, "knew_springs": knew_springs,
+		"offered": [offered.x, offered.y], "is_bargaining": is_bargaining, "is_first": is_first,
+		"seed": seed, "bought": bought, "given": given, "aim": aim,
 	}
 
 
 func from_dict(data: Dictionary) -> void:
 	goal = int(data["goal"]) as Goal
-	exit = Vector2i(int(data["exit"][0]), int(data["exit"][1]))
-	began = int(data["began"])
-	food = int(data["food"])
-	went = int(data["went"])
-	ticks_left = int(data["ticks_left"])
+	stage = int(data["stage"])
+	by_boat = data["by_boat"]
+	phase = int(data["phase"]) as Phase
 	members.clear()
-	for entry: Dictionary in data["members"]:
-		var settler := Settler.new()
-		settler.from_dict(entry)
-		members.append(settler)
+	for id: Variant in data["members"]:
+		members.append(int(id))
+	went = int(data["went"])
+	ticks = int(data["ticks"])
+	route = _cells(data["route"])
+	leg = _cells(data["leg"])
+	gone = int(data["gone"])
+	front = int(data["front"])
+	stop = int(data["stop"])
+	days = int(data["days"])
+	risk = int(data["risk"])
+	muskets = int(data["muskets"])
+	lost.assign(data["lost"])
+	fish = int(data["fish"])
+	knew = int(data["knew"])
+	knew_fields = int(data["knew_fields"])
+	knew_springs = int(data["knew_springs"])
+	offered = Vector2i(int(data["offered"][0]), int(data["offered"][1]))
+	is_bargaining = data["is_bargaining"]
+	is_first = data["is_first"]
+	seed = int(data["seed"])
+	bought = int(data["bought"])
+	given = int(data["given"])
+	aim = int(data.get("aim", Aim.TRADE)) as Aim
+
+
+static func _numbers(cells: Array[Vector2i]) -> Array:
+	return cells.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y])
+
+
+static func _cells(numbers: Array) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for entry: Array in numbers:
+		cells.append(Vector2i(int(entry[0]), int(entry[1])))
+	return cells

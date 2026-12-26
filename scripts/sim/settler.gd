@@ -5,22 +5,29 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, LEAVE }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER }
 enum Hunger { FED, HUNGRY, STARVING }
-enum Meal { NONE, HOT, COLD }
+enum Meal { NONE, HOT, COLD, BAKED }  ## BAKED is from a kitchen, and hot too.
+## What makes people sick. CAUGHT is from someone they live with, and WOUND from fighting.
+enum Cause { WATER, FOOD, MARSH, COLD, BODIES, CAUGHT, WOUND }
 
 const FROM_GROUND := -1
+const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for themselves.
 
 var id := 0
 var name := ""
 var skill := B.Skill.NONE
-## The building they have been sent to, or 0 when idle. Less than 0 while setting
-## out to explore. See Expedition.site().
+var trade := ""  ## What a real person was, such as "gentleman", if it is known. See planters.gd.
+var is_woman := false
+var spouse := -1  ## The id of the husband or wife who came with them, or less than 0.
+## The building they have been sent to, or 0 when idle. Less than 0 while they are with
+## an exploring party. See Expedition.site().
 var site := 0
 
 ## Position in grid units. Whole numbers are the middle of a cell.
 var pos := Vector2.ZERO
 var path: Array[Vector2i] = []
+var looked_from := Vector2i(-1, -1)  ## Where they last looked round. Not saved. See sight.gd.
 
 var task := Task.NONE
 var target := Vector2i.ZERO  ## The tree being cut, or the pile being fetched.
@@ -29,6 +36,7 @@ var to_id := 0  ## Building being supplied, built, worked at or eaten at.
 var good := B.Good.NONE  ## What this haul is for.
 var carrying := B.Good.NONE
 var load := 0  ## How much they are carrying, or going to fetch.
+var tool := B.Good.NONE  ## What they have for their work. See tools.gd.
 var wait := 0  ## Ticks before doing anything else. When farming, left of a stint.
 var gathers_at := 0  ## The storehouse they idle around, or 0 for the landing place.
 
@@ -37,15 +45,24 @@ var hates := Defs.Work.NONE  ## The one kind of work they can't stand, if any.
 var friends: Array[int] = []
 var mourns := ""  ## The friend they lost last.
 var grief := 0  ## Days of it left.
-var home := 0  ## The cottage they live in, or 0 for none.
+var home := 0  ## The bunkhouse or house they live in, or 0 for none.
 var moved_in := 0  ## The day they did.
 var morale := 100
+var spirits := 0  ## Good spirits on top of that. See Balance.GLAD.
 var refuses := false  ## Morale is so low that they won't work.
+var bandit_until := 0  ## The tick until which they look like a bandit, having stolen.
+var punished_until := 0  ## The day until which they hold their whipping against you.
+var held_until := 0  ## The tick until which they are held in the stocks, once there.
+var low_days := 0  ## Days in a row they have been in despair. See discipline.gd.
 var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
-var tainted := 0  ## What all the bad water so far has done to them.
-var sick := 0  ## Days of it left. They can't work, and aren't idle either.
-var was_at := 0  ## Where they worked before that.
+var ate := 0  ## How bad the food was, the same way.
+var tainted := 0  ## What all the bad water and food so far has done to them.
+var taints: Array[int] = [0, 0, 0, 0, 0]  ## How much of that each Cause has done, but for CAUGHT.
+var sick_of := Cause.WATER  ## What made them sick, the last time they were.
+var came := 0  ## The day they landed.
+var idle_days := 0  ## In a row with nothing to do. See Discipline.goes_without().
+var sick := 0  ## Days of it left. They get little done, and aren't idle either.
 var water := B.Water.SWEET  ## What sort they are carrying.
 var work_owed := 0  ## Part of a tick's work, in hundredths.
 var hunger := 0  ## Since they were last full. See Balance.MEAL.
@@ -73,17 +90,40 @@ func chop_rate() -> int:
 	return B.SKILL_RATE if skill == B.Skill.WOODSMAN else 1
 
 
+## The same for making staves.
+func cooper_rate() -> int:
+	return B.SKILL_RATE if skill == B.Skill.COOPER else 1
+
+
 ## Whether a kind of work is their trade.
 func is_good_at(work: Defs.Work) -> bool:
 	return (
 		(skill == B.Skill.WOODSMAN and work == Defs.Work.FELLING)
 		or (skill == B.Skill.CARPENTER and work == Defs.Work.BUILDING)
+		or (skill == B.Skill.BAKER and work == Defs.Work.COOKING)
 	)
 
 
-## Whether a kind of work makes them miserable.
+## The work they would sooner do than any other: their trade, or for those without one,
+## something they don't mind.
+func prefers() -> Defs.Work:
+	var choices: Array[Defs.Work] = []
+	for work: Defs.Work in [Defs.Work.FISHING, Defs.Work.HUNTING, Defs.Work.COOKING, Defs.Work.FARMING, Defs.Work.BUILDING, Defs.Work.FELLING]:
+		if is_good_at(work):
+			return work
+		if not dislikes(work) and not (is_woman and work in [Defs.Work.HUNTING, Defs.Work.FELLING]):
+			choices.append(work)
+	return Defs.Work.NONE if skill != B.Skill.NONE or choices.is_empty() else choices[id * 7 % choices.size()]
+
+
+## Whether the last thing they ate was cooked.
+func ate_hot() -> bool:
+	return last_meal in [Meal.HOT, Meal.BAKED]
+
+
+## Whether a kind of work makes them miserable. Their own trade never does.
 func dislikes(work: Defs.Work) -> bool:
-	if work == Defs.Work.NONE:
+	if work == Defs.Work.NONE or is_good_at(work):
 		return false
 	return work == hates or (demeanor == B.Demeanor.PROUD and work in Defs.HARD_LABOR)
 
@@ -111,12 +151,12 @@ func is_working() -> bool:
 
 ## True when at work, or on the way to it.
 func has_work() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM]
+	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE, Task.COOPER, Task.DIG, Task.SPLIT, Task.GUARD, Task.DRILL]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.
 func is_toiling() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM]
+	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM, Task.MARCH, Task.BURY, Task.HUNT, Task.SPLIT, Task.DRILL]
 
 
 ## One tick of getting hungrier, and better or worse for it.
@@ -143,7 +183,9 @@ func is_dead() -> bool:
 
 ## How fast they work, as a percentage.
 func pace() -> int:
-	var percent := B.SLOWEST + (100 - B.SLOWEST) * morale / 100
+	var percent := B.SLOWEST + (100 - B.SLOWEST) * morale / 100 + spirits
+	if sick > 0:
+		percent = percent * B.SICK_WORKS / 100
 	return percent / 2 if is_starving() else percent
 
 
@@ -179,6 +221,9 @@ func to_dict() -> Dictionary:
 		"id": id,
 		"name": name,
 		"skill": skill,
+		"trade": trade,
+		"is_woman": is_woman,
+		"spouse": spouse,
 		"site": site,
 		"pos": [pos.x, pos.y],
 		"path": steps,
@@ -189,6 +234,7 @@ func to_dict() -> Dictionary:
 		"good": good,
 		"carrying": carrying,
 		"load": load,
+		"tool": tool,
 		"wait": wait,
 		"gathers_at": gathers_at,
 		"demeanor": demeanor,
@@ -199,12 +245,21 @@ func to_dict() -> Dictionary:
 		"home": home,
 		"moved_in": moved_in,
 		"morale": morale,
+		"spirits": spirits,
 		"refuses": refuses,
+		"bandit_until": bandit_until,
+		"punished_until": punished_until,
+		"held_until": held_until,
+		"low_days": low_days,
 		"last_meal": last_meal,
 		"drank": drank,
+		"ate": ate,
 		"tainted": tainted,
+		"taints": taints.duplicate(),
+		"sick_of": sick_of,
+		"came": came,
+		"idle_days": idle_days,
 		"sick": sick,
-		"was_at": was_at,
 		"water": water,
 		"work_owed": work_owed,
 		"hunger": hunger,
@@ -218,6 +273,9 @@ func from_dict(data: Dictionary) -> void:
 	id = int(data["id"])
 	name = data["name"]
 	skill = int(data["skill"]) as B.Skill
+	trade = data["trade"]
+	is_woman = data["is_woman"]
+	spouse = int(data["spouse"])
 	site = int(data["site"])
 	pos = Vector2(data["pos"][0], data["pos"][1])
 	path.clear()
@@ -230,6 +288,7 @@ func from_dict(data: Dictionary) -> void:
 	good = int(data["good"]) as B.Good
 	carrying = int(data["carrying"]) as B.Good
 	load = int(data["load"])
+	tool = int(data["tool"]) as B.Good
 	wait = int(data["wait"])
 	gathers_at = int(data["gathers_at"])
 	demeanor = int(data["demeanor"]) as B.Demeanor
@@ -242,12 +301,22 @@ func from_dict(data: Dictionary) -> void:
 	home = int(data["home"])
 	moved_in = int(data["moved_in"])
 	morale = int(data["morale"])
+	spirits = int(data["spirits"])
 	refuses = data["refuses"]
+	bandit_until = int(data["bandit_until"])
+	punished_until = int(data["punished_until"])
+	held_until = int(data["held_until"])
+	low_days = int(data["low_days"])
 	last_meal = int(data["last_meal"]) as Meal
 	drank = int(data["drank"])
+	ate = int(data["ate"])
 	tainted = int(data["tainted"])
+	for i in taints.size():
+		taints[i] = int(data["taints"][i])
+	sick_of = int(data["sick_of"]) as Cause
+	came = int(data["came"])
+	idle_days = int(data["idle_days"])
 	sick = int(data["sick"])
-	was_at = int(data["was_at"])
 	water = int(data["water"]) as B.Water
 	work_owed = int(data["work_owed"])
 	hunger = int(data["hunger"])

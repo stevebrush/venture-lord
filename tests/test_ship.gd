@@ -2,9 +2,14 @@ extends "res://tests/test_colony.gd"
 ## Ships from England: when they come, what they bring, and how the orders decide
 ## it. Shares the helpers of the other colony tests, but only runs its own.
 
+const Widgets := preload("res://scripts/view/widgets.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -51,7 +56,7 @@ func test_ship_comes_in_unloads_and_goes() -> void:
 	var sim := _colony(3)
 	var names := {}
 	sim.tick_count = (sim.ship.due - 1) * B.TICKS_PER_DAY
-	var before := [sim.buildings[0].food(), sim.axes, sim.copper]
+	var before := [sim.buildings[0].food(), Tools.total(sim, B.Good.AXE), sim.copper]
 	_run_until(sim, func() -> bool: return sim.ship.is_about(), 3)
 	check_eq(sim.day(), sim.ship.due, "the day it is seen")
 	check_eq(_kinds(sim).back(), "sail", "the news")
@@ -60,7 +65,7 @@ func test_ship_comes_in_unloads_and_goes() -> void:
 	check_eq(sim.ship.at, Ship.At.HERE, "where it is a day later")
 	var cargo := B.FIRST_CARGO
 	check_eq(sim.buildings[0].food() - before[0], cargo["food"], "food landed")
-	check_eq(sim.axes - before[1], cargo["axes"], "axes landed")
+	check_eq(Tools.total(sim, B.Good.AXE) - before[1], cargo["axes"], "axes landed")
 	check_eq(sim.copper - before[2], cargo["copper"], "copper landed")
 	check_eq(sim.settlers.size(), 100 + cargo["people"], "people after it lands")
 	var ids := {}
@@ -93,17 +98,34 @@ func _kinds(sim: Colony) -> Array:
 	return sim.news.map(func(item: Dictionary) -> String: return item["kind"])
 
 
+## The ships that came to Jamestown brought more mouths than food.
+func test_ship_food_for_jamestown() -> void:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	for each: Colony in [sim, loaded]:
+		each.apply_command({"type": "dev_needs", "on": false})
+		_run(each, 54)  # Until the one that brought them has sailed.
+		var food := each.buildings[0].food()
+		var landing := _land(each)
+		check_eq(landing["food"], Voyages.JAMESTOWN[0]["food"], "food from the first ship")
+		check_eq(landing["people"], Voyages.JAMESTOWN[0]["people"], "people from it")
+		check(each.buildings[0].food() - food <= landing["food"], "more was landed than it says")
+
+
 func test_ship_orders_decide_the_next_cargo() -> void:
 	var sim := _colony()
 	check_eq(Orders.current(sim), Orders.LISTS[0], "the first orders")
-	check(Orders.current(sim).all(func(order: Orders.Order) -> bool: return not Orders.is_met(sim, order)), "something is done already")
-	for kind: String in [Defs.STOREHOUSE, Defs.FISHING_STAGE]:
+	check(Orders.current(sim).all(func(order: Orders.Order) -> bool: return order == Orders.Order.SURVIVORS or not Orders.is_met(sim, order)), "something is done already")
+	for kind: String in [Defs.STOREHOUSE]:
 		sim.apply_command({"type": "dev_unlock", "on": true})
+		sim.apply_command({"type": "dev_reveal"})
 		var built := _place(sim, sim.map.landing - Vector2i(8 if kind == Defs.STOREHOUSE else 0, 0), kind)
 		check(not Orders.is_met(sim, Orders.Order.STOREHOUSE) or kind != Defs.STOREHOUSE, "a site counts as built")
 		sim.apply_command({"type": "dev_finish", "id": built.id})
 	var first := _land(sim)
-	check_eq(first["met"], [Orders.Order.STOREHOUSE, Orders.Order.FISHERY] as Array[int], "orders carried out")
+	check_eq(first["met"], [Orders.Order.STOREHOUSE, Orders.Order.SURVIVORS] as Array[int], "orders carried out")
 	check_eq(first["missed"].size(), 2, "orders not carried out")
 	check_eq(first["food"], B.FIRST_CARGO["food"], "the first cargo, whatever was done")
 
@@ -126,9 +148,9 @@ func test_ship_orders_decide_the_next_cargo() -> void:
 
 func test_ship_orders_can_be_followed() -> void:
 	var sim := _colony()
-	var cottage := _place(sim, sim.map.landing - Vector2i(8, 0), Defs.COTTAGE)
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(8, 0), Defs.BUNKHOUSE)
 	sim.settlers = sim.settlers.slice(0, 10)
-	sim.apply_command({"type": "dev_finish", "id": cottage.id})
+	sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 	_run(sim, 1)
 	check_eq(Orders.progress(sim, Orders.Order.HOUSES), Vector2i(10, 10), "housed")
 	sim.apply_command({"type": "dev_regard", "regard": B.ORDER_REGARD - 1})
@@ -165,3 +187,71 @@ func test_ship_saves() -> void:
 		_run(loaded, 2)
 		check(loaded.to_json() == sim.to_json(), "drifts after loading at step %d" % step)
 	check(sim.ship.landings.size() >= 2, "only %d ships came" % sim.ship.landings.size())
+
+
+## The staves London asked for go aboard the second ship, if there are enough of them.
+func test_ship_takes_staves() -> void:
+	var sim := _colony()
+	_land(sim)
+	check(Orders.current(sim).has(Orders.Order.STAVES), "no staves asked for")
+	check(not Orders.is_met(sim, Orders.Order.STAVES), "they are there already")
+	_see_off(sim)
+	sim.apply_command({"type": "dev_staves", "count": B.ORDER_STAVES + 5})
+	check(Orders.is_met(sim, Orders.Order.STAVES), "the staves aren't counted")
+	_land(sim)
+	check(sim.ship.landings.back()["met"].has(Orders.Order.STAVES), "they weren't counted when the ship came")
+	check_eq(sim.staves, 5, "staves left after the ship took them")
+
+
+## Where there is no river, they are told to learn the country instead.
+func test_ship_no_river() -> void:
+	var place := Place.new()
+	place.has_river = false
+	var sim := Colony.new()
+	sim.setup(3, place)
+	check(not Orders.current(sim).has(Orders.Order.RIVER) and Orders.current(sim).has(Orders.Order.COUNTRY), "the orders without a river: %s" % [Orders.current(sim)])
+
+
+## At Jamestown the river above them is the James, and going up it is what London asked.
+func test_ship_the_river_at_jamestown() -> void:
+	var sim := Colony.new()
+	sim.setup(1, Place.jamestown())
+	var up := Exploring.river_goal(sim)
+	check(Orders.current(sim).has(Orders.Order.RIVER), "they aren't told to discover the river")
+	check_eq(Widgets.goal_title(sim, up), "Up the James, westward", "what the way is called")
+	check_eq(Widgets.goal_title(sim, Expedition.Goal.LEFT), "Down the James, eastward", "and the other")
+	check(not Exploring.knows_river(sim), "they know of the Chickahominy already")
+	var way := Exploring.way_to(sim, up)
+	var days: int = Exploring.offer(sim, up)["days"]
+	check(days >= 4 and days <= 9, "%d days up it and back" % days)
+	check(WorldMap.distance(way.back(), sim.map.course[0]) < 30.0, "they stop at %s, and the Chickahominy is at %s" % [way.back(), sim.map.course[0]])
+	check(not Orders.is_met(sim, Orders.Order.RIVER), "it is discovered already")
+	sim.reports.append({"goal": up, "end": true})
+	check(not Orders.is_met(sim, Orders.Order.RIVER), "going up it is enough")
+	sim.reports.append({"goal": Expedition.Goal.LEFT, "end": true})
+	check(Orders.is_met(sim, Orders.Order.RIVER), "going up and down the James doesn't count")
+	check(Exploring.knows_river(sim), "they don't know of the Chickahominy, having been to its mouth")
+	var loaded := Colony.new()
+	loaded.from_dict(sim.to_dict())
+	check_eq(Widgets.goal_title(loaded, up), "Up the James, westward", "what it is called once loaded")
+
+
+## At Jamestown the ship that brought them lies at the landing place until 22 June, as
+## Newport's did, and the first ship from England comes when it would have anyway.
+func test_ship_newport_sails() -> void:
+	var place: Place = Place.jamestown()
+	var sim := Colony.new()
+	sim.setup(5, place)
+	var plain := Colony.new()
+	plain.setup(5, Place.new())
+	check_eq(sim.ship.at, Ship.At.HERE, "the ship at the start")
+	check(not plain.ship.is_about(), "a ship at the start without one")
+	var due := sim.ship.due
+	sim.apply_command({"type": "dev_needs", "on": false})
+	_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, 60)
+	check_eq(Calendar.text(sim.day()), "22 June 1607", "the day it sails")
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "ship_left"), "no word of it")
+	_run_until(sim, func() -> bool: return not sim.ship.is_about(), 3)
+	check_eq(sim.ship.due, due, "when the next is due")
+	check(sim.ship.landings.is_empty(), "it landed something")
+

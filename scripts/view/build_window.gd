@@ -1,116 +1,336 @@
 extends "res://scripts/view/float_window.gd"
-## Everything that can be built: a picture, what it is for and what it costs.
-## Choosing one closes this, to put it somewhere on the map.
+## Everything that can be built, as a strip of pictures, in tabs by what it is for. The strip
+## scrolls sideways, as in RollerCoaster Tycoon, so that the window stays the same size
+## however many there are. Choosing one says what it does and what it takes, and the Build
+## button closes this, to put it somewhere on the map. The button is shut while the colony
+## can't start one, and what there is too little of is red.
 
+## The player has pressed Build.
 signal building_chosen(kind: String)
+## The player wants the engineer to work out how to build this.
+signal study_chosen(kind: String)
 
 const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Farming := preload("res://scripts/sim/farming.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
+const Portrait := preload("res://scripts/view/adviser_portrait.gd")
+const Research := preload("res://scripts/sim/research.gd")
+const InventoryView := preload("res://scripts/view/inventory_view.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 
-const PICTURE := Vector2(78, 52)
-const TEXT_WIDTH := 330.0
-const COST_WIDTH := 96.0
-const MOST_HEIGHT := 560.0
+const PICTURE := Vector2(126, 76)
+const TILE := Vector2(140, 88)
+const GAP := 6
+const WIDTH := 640.0  ## The strip shows four, and part of the next.
+const STRIP_HEIGHT := TILE.y + 18.0  ## With its scroll bar.
+const BUTTON := Vector2(220, 44)
+const LINES := 2  ## Of what it is for, so that the window stays the same size.
+const LINE_HEIGHT := 21.0
+const FACE := Vector2(45, 54)
+const ICON := 26.0
+const TOOL_NAMES := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.MUSKET: "Fowling pieces"}
+const LOCKED := Color(0.35, 0.30, 0.25, 0.45)
 
-var rows: Dictionary[String, Dictionary] = {}  ## Kind to its controls.
+## What the engineer works out.
+const STUDIED := {
+	Defs.WELL: "a well", Defs.KITCHEN: "a kitchen", Defs.SMOKEHOUSE: "a smokehouse",
+	Defs.HOUSE: "a house", Defs.CHAPEL: "a chapel", Defs.WATCH_HOUSE: "a watch house",
+	Defs.COOPERAGE: "a cooperage",
+}
 
-var _list: VBoxContainer
-var _scroll: ScrollContainer
+enum Tab { SHELTER, FOOD, ORDER }
+
+const TABS := {Tab.SHELTER: "Shelter", Tab.FOOD: "Food", Tab.ORDER: "Order"}
+const TAB_OF := {
+	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER,
+	Defs.CLAPBOARD_YARD: Tab.SHELTER, Defs.DIGGINGS: Tab.SHELTER, Defs.OUTPOST: Tab.SHELTER, Defs.HOUSE: Tab.SHELTER,
+	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
+	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
+	Defs.FIELD: Tab.FOOD,
+	Defs.PALISADE: Tab.ORDER,
+	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
+}
+
+static var KINDS: Array[String] = Defs.CAN_BUILD + Defs.FOR_WAR
+
+var tiles: Dictionary[String, Dictionary] = {}  ## Kind to its "button" and "picture".
+var tabs: Dictionary[int, Button] = {}
+var tab := Tab.SHELTER
+var chosen := Defs.LUMBER_CAMP  ## The kind that is described.
+var build_button: Button
+var problem: Label  ## What has to happen before one can be thought of.
+var needs: HBoxContainer  ## A picture and a number for each thing it takes.
+var _needed := []  ## What those were last made for.
+var engineer: Label  ## What he is working on.
+var _done: ProgressBar  ## And how far he has got.
+var _name: Label
+var _text: Label
+var _strip: ScrollContainer
+var _sim: Colony
 
 
 func _init() -> void:
 	super(true, Vector2(-SIDE, TOP))
 	_title.text = "Build"
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(_scroll)
-	_list = VBoxContainer.new()
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 4)
-	_scroll.add_child(_list)
-	for kind in Defs.CAN_BUILD:
-		rows[kind] = _add_row(kind)
+	tabs = Widgets.tabs(body, TABS, func(wanted: int) -> void: _turn_to(wanted as Tab))
+	_add_engineer()
+	_strip = ScrollContainer.new()
+	_strip.custom_minimum_size = Vector2(WIDTH, STRIP_HEIGHT)
+	_strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_strip.scroll_horizontal_by_default = true  # With the wheel.
+	body.add_child(_strip)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", GAP)
+	_strip.add_child(line)
+	for kind in KINDS:
+		tiles[kind] = _add_tile(line, kind)
+	_name = Widgets.label()
+	_name.add_theme_font_size_override("font_size", 19)
+	body.add_child(_name)
+	_text = Widgets.paragraph(WIDTH)
+	_text.custom_minimum_size.y = LINES * LINE_HEIGHT
+	body.add_child(_text)
+	problem = Widgets.paragraph(WIDTH)
+	Widgets.tint(problem, Widgets.INK_FADED)
+	body.add_child(problem)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 16)
+	body.add_child(bottom)
+	needs = HBoxContainer.new()
+	needs.add_theme_constant_override("separation", 20)
+	needs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(needs)
+	build_button = Widgets.button("Build")
+	build_button.theme_type_variation = "GoButton"
+	build_button.custom_minimum_size = BUTTON
+	build_button.pressed.connect(func() -> void:
+		if Research.can_study(_sim, chosen):
+			study_chosen.emit(chosen)
+		else:
+			building_chosen.emit(chosen)
+	)
+	bottom.add_child(build_button)
 
 
 ## `picture_of` takes a kind of building and gives its texture.
 func set_pictures(picture_of: Callable) -> void:
-	for kind in rows:
-		rows[kind]["picture"].texture = picture_of.call(kind)
+	for kind in tiles:
+		tiles[kind]["picture"].texture = picture_of.call(kind)
+
+
+## Describes a kind of building, and turns to its tab.
+func choose(kind: String) -> void:
+	chosen = kind
+	tab = TAB_OF[kind]
+	refresh(_sim)
+	_scroll_to_chosen()
+
+
+## The pictures of another tab have to be laid out first.
+func _scroll_to_chosen() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_strip.ensure_control_visible(tiles[chosen]["button"])
+
+
+## Opens at the first tab, whatever was last looked at, or at a kind of building.
+func open(at := "") -> void:
+	show()
+	if at == "":
+		_turn_to(TABS.keys()[0])
+	else:
+		choose(at)
+
+
+func _turn_to(wanted: Tab) -> void:
+	for kind in _in_order():  # The first there.
+		if TAB_OF[kind] == wanted and _is_offered(kind):
+			choose(kind)
+			return
+
+
+## What isn't shown at all yet: whatever there has been no cause to think of. So all that is
+## grayed out is for the engineer to work out, or has been spoken of and needs a ship.
+const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.HOGS, Defs.Unlock.SAILED, Defs.Unlock.WAR]
+
+
+func _is_offered(kind: String) -> bool:
+	var waits := Construction.waits_for(_sim, kind)
+	return waits not in HIDDEN and (waits != Defs.Unlock.SHIP or Research.is_suggested(_sim, kind))
+
+
+## Every kind of building: those that can be built, with the newest last, and then the rest.
+func _in_order() -> Array[String]:
+	var ready: Array[String] = []
+	var locked: Array[String] = []
+	for kind in KINDS:
+		(ready if Construction.waits_for(_sim, kind) == Defs.Unlock.NONE else locked).append(kind)
+	var places: Dictionary[String, int] = {}
+	for i in KINDS.size():  # Whatever only the testing controls have opened comes after.
+		var opened := _sim.opened.find(KINDS[i])
+		places[KINDS[i]] = opened if opened >= 0 else _sim.opened.size() + i
+	ready.sort_custom(func(a: String, b: String) -> bool: return places[a] < places[b])
+	return ready + locked
 
 
 func refresh(sim: Colony) -> void:
-	if not visible:
+	_sim = sim
+	if not visible or sim == null:
 		return
-	for kind in rows:
-		var row := rows[kind]
-		var unlock := sim.waits_for(kind)
-		var waits := Widgets.waits_for(unlock)
-		var is_locked := waits[0] != ""
-		# Fields stay a surprise until there is something to plant in them.
-		row["button"].visible = unlock != Defs.Unlock.LATER and unlock != Defs.Unlock.SEED
-		row["button"].disabled = is_locked
-		row["picture"].modulate = Color(0.35, 0.30, 0.25, 0.45) if is_locked else Color.WHITE
-		row["text"].text = waits[1] if is_locked else Widgets.purpose(kind)
-		row["cost"].text = waits[0] if is_locked else cost(kind)
-		row["crew"].text = "" if is_locked else Widgets.people(Defs.DEFS[kind]["workers"])
-		var can_pay := sim.lumber_problem(kind) == ""
-		var can_staff: bool = sim.idle_count() >= int(Defs.DEFS[kind]["workers"])
-		Widgets.tint(row["crew"], Widgets.INK if can_staff else Widgets.WAX)
-		Widgets.tint(row["name"], Widgets.INK_FADED if is_locked else Widgets.INK)
-		# Red is for what stops it being started.
-		Widgets.tint(row["cost"], Widgets.INK_FADED if is_locked else (Widgets.INK if can_pay else Widgets.WAX))
-	_scroll.custom_minimum_size = Vector2(
-		_list.get_combined_minimum_size().x + 14.0, minf(_list.get_combined_minimum_size().y, MOST_HEIGHT)
-	)
+	for each in tabs:
+		tabs[each].set_pressed_no_signal(each == tab)
+		tabs[each].visible = KINDS.any(func(kind: String) -> bool: return TAB_OF[kind] == each and _is_offered(kind))
+	var order := _in_order()
+	for i in order.size():
+		var button: Button = tiles[order[i]]["button"]
+		if button.get_index() != i:
+			button.get_parent().move_child(button, i)
+	for kind in tiles:
+		var tile := tiles[kind]
+		var is_locked := Construction.waits_for(sim, kind) != Defs.Unlock.NONE
+		tile["button"].visible = TAB_OF[kind] == tab and _is_offered(kind)
+		tile["button"].set_pressed_no_signal(kind == chosen)
+		tile["picture"].modulate = LOCKED if is_locked else Color.WHITE
+	_show_engineer()
+	_describe()
 	stay_on_screen()
 
 
-static func cost(kind: String) -> String:
-	if kind == Defs.FIELD:
-		return "%d seed corn" % B.SEED_PER_FIELD
-	var lumber: int = Defs.DEFS[kind]["timber"]
-	return "%d lumber" % lumber if lumber > 0 else "no lumber"
+## What he is at, whichever building is being looked at. He is only there when there
+## is something for him to do.
+func _show_engineer() -> void:
+	var kind := _sim.studying
+	var row := engineer.get_parent().get_parent() as Control
+	row.visible = kind != "" and not _sim.unlock_all or Research.is_idle(_sim)
+	_done.visible = kind != ""
+	var who := Widgets.ENGINEER.replace(", ", ", our ")
+	if kind == "":
+		engineer.text = "%s, is waiting to be asked. Choose something grayed out for him to work out." % who
+		return
+	engineer.text = "%s, is working out how to build %s. Ready in %s." % [who, STUDIED[kind], Widgets.days(Research.days_left(_sim, kind))]
+	Widgets.fill_bar(_done, Research.share_done(_sim, kind), 0)
 
 
-func _add_row(kind: String) -> Dictionary:
-	var def: Dictionary = Defs.DEFS[kind]
-	var button := Widgets.button("")
-	button.theme_type_variation = "RowButton"
-	button.custom_minimum_size = Vector2(PICTURE.x + TEXT_WIDTH + COST_WIDTH + 44.0, PICTURE.y + 14.0)
-	button.pressed.connect(func() -> void: building_chosen.emit(kind))
-	_list.add_child(button)
-	var line := HBoxContainer.new()
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-	line.add_theme_constant_override("separation", 12)
-	button.add_child(line)
+func _add_engineer() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var face := TextureRect.new()
+	face.custom_minimum_size = FACE
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	face.texture = Portrait.of(Widgets.ENGINEER)
+	row.add_child(face)
+	var beside := VBoxContainer.new()
+	beside.alignment = BoxContainer.ALIGNMENT_CENTER
+	beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(beside)
+	engineer = Widgets.paragraph(WIDTH - FACE.x - 12.0)
+	engineer.custom_minimum_size.y = 2 * LINE_HEIGHT  # So that the window stays the same size.
+	beside.add_child(engineer)
+	_done = Widgets.bar()
+	beside.add_child(_done)
+
+
+## The corner for something he hasn't worked out yet: the button puts him to it.
+func _offer_study() -> void:
+	var is_at_it := _sim.studying == chosen
+	var time := Widgets.days(Research.days_left(_sim, chosen))
+	problem.text = "The engineer is working this out." if is_at_it else "The engineer could work this out in %s." % time
+	problem.show()
+	build_button.disabled = is_at_it
+	build_button.text = "Being worked out" if is_at_it else "Ask the engineer"
+
+
+func _describe() -> void:
+	var plan := Building.new()  # Not anywhere yet.
+	plan.kind = chosen
+	_name.text = Defs.DEFS[chosen]["name"]
+	_text.text = Widgets.purpose(chosen)
+	_show_needs(plan)
+	if Research.can_study(_sim, chosen):
+		_offer_study()
+		return
+	var waits: String = Widgets.waits_for(Construction.waits_for(_sim, chosen))[1]
+	problem.text = waits
+	problem.visible = waits != ""
+	var none: Array[Vector2i] = []
+	build_button.text = "Build"
+	build_button.disabled = waits != "" or Construction.start_problem(_sim, plan, Crews.suggest_workers(_sim, plan), none) != ""
+
+
+## What it takes. Whatever there is too little of is red.
+func _show_needs(plan: Building) -> void:
+	var list := _needs_of(plan)
+	if list == _needed:
+		return
+	_needed = list
+	Widgets.clear(needs)
+	for need: Array in list:
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 6)
+		pair.tooltip_text = need[3]
+		needs.add_child(pair)
+		var image := Widgets.picture()
+		image.custom_minimum_size = Vector2.ONE * ICON
+		image.texture = Widgets.icon(need[0]) if need[0] is String else InventoryView.picture(need[0])
+		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pair.add_child(image)
+		var count := Widgets.label(need[1])
+		Widgets.tint(count, Widgets.INK if need[2] else Widgets.WAX)
+		pair.add_child(count)
+
+
+## Each as [picture, how many, whether there are enough, its name].
+func _needs_of(plan: Building) -> Array:
+	var list := []
+	var lumber: int = plan.def()["timber"]
+	if chosen == Defs.PALISADE:  # It depends on how long it is.
+		list.append(["lumber", "1 for every %d feet" % roundi(2.0 / W.HALF_LOADS[Palisade.Part.POST] * B.FEET), true, "Lumber"])
+	elif lumber > 0:
+		list.append(["lumber", str(lumber), Construction.lumber_to_spare(_sim) >= lumber, "Lumber"])
+	if plan.is_field():
+		list.append([B.Good.SEED, str(B.SEED_PER_FIELD), Farming.seed_to_spare(_sim) >= B.SEED_PER_FIELD, "Seed corn"])
+	if chosen == Defs.OUTPOST:
+		list.append([B.Good.FOOD, str(B.OUTPOST_FOOD), Outposts.food_problem(_sim) == "", "Barrels of food"])
+	var fewest := plan.workers_fewest()
+	var crew := "%d–%d" % [fewest, plan.workers_full()] if plan.crew_varies() else str(plan.workers_full())
+	list.append(["idle", crew, _sim.free_count() >= fewest, "People"])
+	var tool := Tools.needed_at(plan)
+	if tool != B.Good.NONE:
+		list.append([tool, str(plan.workers_full()), Tools.spare(_sim, tool, plan) >= fewest, TOOL_NAMES[tool]])
+	var going := clampi(_sim.free_count(), fewest, plan.workers_full())
+	if chosen != Defs.PALISADE:
+		list.append(["time", Widgets.days(maxi(1, ceili(Construction.days_for(plan, going)))), true, "Time to build"])
+	return list
+
+
+func _add_tile(line: Container, kind: String) -> Dictionary:
+	var button := Widgets.button("", true)
+	button.theme_type_variation = "TileButton"
+	button.custom_minimum_size = TILE
+	button.pressed.connect(func() -> void: choose(kind))
+	line.add_child(button)
+	var column := VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 1)
+	button.add_child(column)
 	var picture := TextureRect.new()
 	picture.custom_minimum_size = PICTURE
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	line.add_child(picture)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 1)
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_child(column)
-	var name_label := Widgets.label(def["name"])
-	name_label.add_theme_font_size_override("font_size", 17)
-	column.add_child(name_label)
-	var text := Widgets.small()
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = TEXT_WIDTH
-	column.add_child(text)
-	var price := Widgets.label()
-	price.custom_minimum_size.x = COST_WIDTH
-	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var crew := Widgets.label()
-	crew.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var takes := VBoxContainer.new()
-	takes.add_theme_constant_override("separation", 1)
-	takes.alignment = BoxContainer.ALIGNMENT_CENTER
-	takes.add_child(price)
-	takes.add_child(crew)
-	line.add_child(takes)
-	for part: Control in [line, picture, column, name_label, text, takes, price, crew]:
+	column.add_child(picture)
+	button.tooltip_text = Defs.DEFS[kind]["name"]
+	for part: Control in [column, picture]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return {"button": button, "picture": picture, "name": name_label, "text": text, "cost": price, "crew": crew}
+	return {"button": button, "picture": picture}

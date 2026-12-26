@@ -3,6 +3,7 @@ extends "res://tests/test_colony.gd"
 ## helpers of the other colony tests, but only runs its own.
 
 
+const Health := preload("res://scripts/sim/health.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 
@@ -19,7 +20,7 @@ func _plain(sim: Colony) -> Settler:
 
 
 func _has(sim: Colony, settler: Settler, complaint: B.Complaint) -> bool:
-	return sim.complaints(settler).has(complaint)
+	return Morale.complaints(sim, settler).has(complaint)
 
 
 ## Moves the date on without anything happening.
@@ -53,40 +54,40 @@ func test_morale_only_falls_for_a_reason() -> void:
 	_run(sim, 25)
 	for settler in sim.settlers:
 		var points := 0
-		for lost: int in sim.complaints(settler).values():
+		for lost: int in Morale.complaints(sim, settler).values():
 			check(lost < 0, "a complaint that cheers someone up")
 			points += lost
-		check_eq(sim.morale_ahead(settler), clampi(100 + points, 0, 100), "what the complaints come to")
-		check_eq(sim.complaints(settler).keys(), [B.Complaint.OUTSIDE], "complaints on hot meals in May")
-	check(sim.average_morale() > 92, "morale in May is %d" % sim.average_morale())
+		check_eq(Morale.morale_ahead(sim, settler), clampi(100 + points, 0, 100), "what the complaints come to")
+		check_eq(Morale.complaints(sim, settler).keys(), [B.Complaint.OUTSIDE], "complaints on hot meals in May")
+	check(Morale.average_morale(sim) > 92, "morale in May is %d" % Morale.average_morale(sim))
 
 
 func test_morale_cold_food_and_a_cook_fire() -> void:
 	var sim := _hungry_colony()
 	_run(sim, 20)
 	check(sim.settlers.all(func(each: Settler) -> bool: return _has(sim, each, B.Complaint.COLD_FOOD)), "nobody minds cold food")
-	var low := sim.average_morale()
+	var low := Morale.average_morale(sim)
 	check(low < 80 and low > 60, "morale on cold food is %d" % low)
 	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 900)
 	_run(sim, 20)
 	check(not sim.settlers.any(func(each: Settler) -> bool: return _has(sim, each, B.Complaint.COLD_FOOD)), "still complaining with a cook fire")
-	check(sim.average_morale() > 90, "morale after hot meals is %d" % sim.average_morale())
+	check(Morale.average_morale(sim) > 90, "morale after hot meals is %d" % Morale.average_morale(sim))
 
 
 func test_morale_outside_gets_worse_towards_winter() -> void:
 	var sim := _colony()
 	var settler := _plain(sim)
-	var may: int = sim.complaints(settler)[B.Complaint.OUTSIDE]
+	var may: int = Morale.complaints(sim, settler)[B.Complaint.OUTSIDE]
 	_jump(sim, 150)
-	var october: int = sim.complaints(settler)[B.Complaint.OUTSIDE]
+	var october: int = Morale.complaints(sim, settler)[B.Complaint.OUTSIDE]
 	_jump(sim, 80)
-	var winter: int = sim.complaints(settler)[B.Complaint.OUTSIDE]
+	var winter: int = Morale.complaints(sim, settler)[B.Complaint.OUTSIDE]
 	check(may > -6 and october < may * 2 and winter < october, "May %d, autumn %d, winter %d" % [may, october, winter])
 	settler.demeanor = B.Demeanor.HARDY
-	check(sim.complaints(settler)[B.Complaint.OUTSIDE] > winter / 2, "the hardy mind as much as anyone")
+	check(Morale.complaints(sim, settler)[B.Complaint.OUTSIDE] > winter / 2, "the hardy mind as much as anyone")
 
 
-func test_morale_rain_and_cottages() -> void:
+func test_morale_rain_and_bunkhouses() -> void:
 	var sim := _colony()
 	var settler := _plain(sim)
 	check(not _has(sim, settler, B.Complaint.RAIN), "complaining of rain on a dry day")
@@ -98,17 +99,17 @@ func test_morale_rain_and_cottages() -> void:
 	for each in sim.settlers:
 		each.morale = 60 + each.id % 30
 	settler.morale = 5
-	var cottage := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.COTTAGE)
-	sim.apply_command({"type": "dev_finish", "id": cottage.id})
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 	_run(sim, 1)
-	check_eq(sim.housed(), int(cottage.def()["homes"]), "people housed")
-	check_eq(settler.home, cottage.id, "where the unhappiest lives")
+	check_eq(Housing.housed(sim), int(bunkhouse.def()["homes"]), "people housed")
+	check_eq(settler.home, bunkhouse.id, "where the unhappiest lives")
 	check(not _has(sim, settler, B.Complaint.RAIN) and not _has(sim, settler, B.Complaint.OUTSIDE), "complaining with a roof over them")
 
 	# A place that falls empty is filled.
-	sim._die(settler, "hunger")
+	Health.die(sim, settler, "hunger")
 	_run(sim, 1)
-	check_eq(sim.housed(), int(cottage.def()["homes"]), "people housed after a death")
+	check_eq(Housing.housed(sim), int(bunkhouse.def()["homes"]), "people housed after a death")
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 	_run(sim, B.WET_FOR + 1)
 	check(not sim.settlers.any(func(each: Settler) -> bool: return _has(sim, each, B.Complaint.RAIN)), "still wet")
@@ -120,12 +121,12 @@ func test_morale_hated_jobs() -> void:
 	_mark(sim, camp)
 	for settler in sim.settlers:
 		if settler.hates == Defs.Work.FELLING or settler.demeanor == B.Demeanor.PROUD:
-			check(not sim.suggest_workers(camp).has(settler.id), "suggested someone who would hate it")
+			check(not Crews.suggest_workers(sim, camp).has(settler.id), "suggested someone who would hate it")
 	var hater := sim.settler_by_id(sim.workers_at(0)[0])
 	hater.demeanor = B.Demeanor.STEADY
 	hater.hates = Defs.Work.FELLING
 	check_eq(_send(sim, camp, [hater.id]), "", "sending them anyway")
-	check_eq(sim.complaints(hater)[B.Complaint.HATED_JOB], B.COMPLAINTS[B.Complaint.HATED_JOB], "what they think of it")
+	check_eq(Morale.complaints(sim, hater)[B.Complaint.HATED_JOB], B.COMPLAINTS[B.Complaint.HATED_JOB], "what they think of it")
 	_send(sim, camp, [])
 	check(not _has(sim, hater, B.Complaint.HATED_JOB), "still complaining once off it")
 	hater.hates = Defs.Work.NONE
@@ -142,25 +143,26 @@ func test_morale_grief_is_for_friends() -> void:
 	var other := sim.settlers.filter(func(each: Settler) -> bool: return each != lost and not lost.friends.has(each.id))[0] as Settler
 	for settler: Settler in [friend, other]:
 		settler.demeanor = B.Demeanor.STEADY
-	sim._die(lost, "hunger")
+	Health.die(sim, lost, "hunger")
 	check_eq(friend.mourns, lost.name, "who they miss")
-	check_eq(sim.complaints(friend)[B.Complaint.GRIEF], B.COMPLAINTS[B.Complaint.GRIEF], "how a friend takes it")
+	check_eq(Morale.complaints(sim, friend)[B.Complaint.GRIEF], B.COMPLAINTS[B.Complaint.GRIEF], "how a friend takes it")
 	check(not _has(sim, other, B.Complaint.GRIEF) and not _has(sim, other, B.Complaint.DEATHS), "how everyone else takes one death")
-	for settler: Settler in sim.settlers.duplicate().slice(-20):
+	for settler: Settler in sim.settlers.duplicate().slice(-35):
 		if settler != friend and settler != other and not friend.friends.has(settler.id):
-			sim._die(settler, "hunger")
-	check_eq(sim.complaints(other)[B.Complaint.DEATHS], B.MOST_DEATHS, "the most that others mind")
+			Health.die(sim, settler, "hunger")
+	check_eq(Morale.complaints(sim, other)[B.Complaint.DEATHS], B.MOST_DEATHS, "the most that others mind")
 	friend.demeanor = B.Demeanor.MOODY
-	var moody: int = sim.complaints(friend)[B.Complaint.GRIEF]
+	var moody: int = Morale.complaints(sim, friend)[B.Complaint.GRIEF]
 	friend.demeanor = B.Demeanor.JOLLY
-	check(moody < sim.complaints(friend)[B.Complaint.GRIEF] * 2, "the moody take it no harder than the jolly")
+	check(moody < Morale.complaints(sim, friend)[B.Complaint.GRIEF] * 2, "the moody take it no harder than the jolly")
 
 	# Hot meals and time.
 	var half := 0
 	for day in 60:
 		_run(sim, 1)
-		if friend.grief > 0:
-			half = day
+		if friend.grief == 0 or friend.mourns != lost.name:  # Another friend may die later.
+			break
+		half = day
 	check(half >= 18 and half < 38, "grieved for %d days on hot meals" % half)
 
 
@@ -174,53 +176,56 @@ func test_morale_small_things_go_unsaid() -> void:
 	check(Widgets.thoughts(sim, settler).has(outside), "saying nothing about sleeping outside in October")
 	settler.demeanor = B.Demeanor.HARDY
 	check(not Widgets.thoughts(sim, settler).has(outside), "the hardy complain as soon as anyone")
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.STARVATION})
+	for each in sim.settlers:
+		each.hunger = B.HUNGRY_AT
 	var list := Widgets.all_complaints(sim)
-	check_eq(list[0], [100, Widgets.COMPLAINTS[B.Complaint.STARVATION_RATIONS]], "what comes first")
+	check_eq(list[0], [100, Widgets.COMPLAINTS[B.Complaint.HUNGRY]], "what comes first")
 
 
 func test_morale_good_things_get_said() -> void:
 	var sim := _hungry_colony()
 	check(Widgets.all_pleasures(sim).is_empty(), "good thoughts on the first day")
 	_kitchen(sim, sim.map.landing - Vector2i(6, 0), 900)
-	var cottage := _place(sim, sim.map.landing - Vector2i(12, 0), Defs.COTTAGE)
-	sim.apply_command({"type": "dev_finish", "id": cottage.id})
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(12, 0), Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 	_run(sim, 11)
 	var said := {}
 	for group in Widgets.all_pleasures(sim):
 		said[group[1]] = group[0]
 	check(said.get(Widgets.PLEASURES[B.Pleasure.HOT_MEAL], 0) > 10, "nobody liked their dinner: %s" % said)
-	check_eq(said.get(Widgets.PLEASURES[B.Pleasure.ROOF], 0), 10, "people glad of a roof")
+	check_eq(said.get(Widgets.PLEASURES[B.Pleasure.ROOF], 0), int(Defs.DEFS[Defs.BUNKHOUSE]["homes"]), "people glad of a roof")
 	_run(sim, B.ROOF_IS_NEW)
 	var tenant := sim.settlers.filter(func(each: Settler) -> bool: return each.home != 0)[0] as Settler
-	check(not sim.pleasures(tenant).has(B.Pleasure.ROOF), "still going on about the roof on a dry day in May")
+	check(not Morale.pleasures(sim, tenant).has(B.Pleasure.ROOF), "still going on about the roof on a dry day in May")
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.RAIN})
 	_run(sim, 1)
-	check(sim.pleasures(tenant).has(B.Pleasure.ROOF), "not glad of a roof in the rain")
+	check(Morale.pleasures(sim, tenant).has(B.Pleasure.ROOF), "not glad of a roof in the rain")
 	sim.apply_command({"type": "dev_weather", "hold": Weather.Hold.DRY})
 	for settler in sim.settlers:
 		if settler.skill == B.Skill.WOODSMAN:
 			var camp := _camp(sim, sim.map.landing - Vector2i(18, 0))
 			_send(sim, camp, [settler.id])
-			check(sim.pleasures(settler).has(B.Pleasure.GOOD_AT_IT), "a woodsman who is indifferent to felling")
+			check(Morale.pleasures(sim, settler).has(B.Pleasure.GOOD_AT_IT), "a woodsman who is indifferent to felling")
 			break
 	sim.last_harvest = sim.day()
-	check_eq(sim.settlers.filter(func(each: Settler) -> bool: return sim.pleasures(each).has(B.Pleasure.HARVEST)).size(), 100, "people glad of the harvest")
+	check_eq(sim.settlers.filter(func(each: Settler) -> bool: return Morale.pleasures(sim, each).has(B.Pleasure.HARVEST)).size(), 100, "people glad of the harvest")
 
 
 func test_morale_moves_a_little_at_a_time() -> void:
 	var sim := _hungry_colony()
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.STARVATION})
+	for settler in sim.settlers:
+		settler.hunger = B.STARVING_AT
 	_run(sim, 1)
 	for settler in sim.settlers:
 		check_eq(settler.morale, 100 - B.LOSES_A_DAY, "morale after a day")
-	sim.apply_command({"type": "set_rations", "ration": B.Ration.FULL})
+	for settler in sim.settlers:
+		settler.hunger = 0
 	sim.apply_command({"type": "dev_morale", "percent": 50})
 	_run(sim, 1)
-	check_eq(sim.average_morale(), 50 + B.REGAINS_A_DAY, "morale after a day of getting better")
+	check_eq(Morale.average_morale(sim), 50 + B.REGAINS_A_DAY, "morale after a day of getting better")
 	sim.last_harvest = sim.day()
 	_run(sim, 1)
-	check_eq(sim.average_morale(), 50 + 2 * B.REGAINS_A_DAY + B.NEWS_CHEERS, "morale after a day of good news")
+	check_eq(Morale.average_morale(sim), 50 + 2 * B.REGAINS_A_DAY + B.NEWS_CHEERS, "morale after a day of good news")
 
 
 func test_morale_sets_how_fast_people_work() -> void:
@@ -239,7 +244,7 @@ func test_morale_sets_how_fast_people_work() -> void:
 				settler.burned = 0  # Or some would stop to eat.
 			sim.tick()
 		done.append(store.work - before)
-	check(absf(done[0] / float(done[1]) - 0.6) < 0.03, "work with no morale and with all of it: %s" % [done])
+	check(absf(done[0] / float(done[1]) - B.SLOWEST / 100.0) < 0.03, "work with no morale and with all of it: %s" % [done])
 	var settler := Settler.new()
 	var fed := settler.pace()
 	check_eq(fed, 100, "how fast people work at their best")
@@ -260,7 +265,7 @@ func test_morale_at_the_end_of_their_tether_they_refuse_to_work() -> void:
 	var before := store.work
 	_run(sim, 1)
 	check_eq(store.work, before, "work done by people who refuse")
-	check_eq(sim.work_under_way(store)["refusing to work"] + sim.work_under_way(store)["eating"], 30, "people refusing")
+	check_eq(Crews.work_under_way(sim, store)["refusing to work"] + Crews.work_under_way(sim, store)["eating"], 30, "people refusing")
 	check_eq(sim.workers_at(store.id).size(), 30, "people who still belong there")
 	for settler in sim.settlers:
 		settler.grief = 0
@@ -270,16 +275,38 @@ func test_morale_at_the_end_of_their_tether_they_refuse_to_work() -> void:
 
 func test_morale_saves() -> void:
 	var sim := _colony(4, true)
-	var cottage := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.COTTAGE)
-	sim.apply_command({"type": "dev_finish", "id": cottage.id})
+	var bunkhouse := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": bunkhouse.id})
 	_run(sim, 12)
-	sim._die(sim.settlers[3], "hunger")
+	Health.die(sim, sim.settlers[3], "hunger")
 	_run(sim, 2)
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check(loaded.to_json() == sim.to_json(), "differs on loading")
 	for i in sim.settlers.size():
-		check_eq(loaded.complaints(loaded.settlers[i]), sim.complaints(sim.settlers[i]), "complaints after loading")
+		check_eq(Morale.complaints(loaded, loaded.settlers[i]), Morale.complaints(sim, sim.settlers[i]), "complaints after loading")
 	_run(sim, 12)
 	_run(loaded, 12)
 	check(loaded.to_json() == sim.to_json(), "drifts after loading")
+
+
+## Everyone would sooner do one kind of work than the rest: their trade, if they have one, and
+## never what they can't stand. It cheers them a little, and they are asked for it first.
+func test_morale_what_people_would_sooner_do() -> void:
+	var sim := _colony()
+	var wishes := {}
+	for settler in sim.settlers:
+		var wish := settler.prefers()
+		wishes[wish] = wishes.get(wish, 0) + 1
+		check(wish == Defs.Work.NONE or not settler.dislikes(wish) or settler.is_good_at(wish), "%s would sooner do what they hate" % settler.name)
+		check(settler.skill == B.Skill.WOODSMAN or not settler.is_woman or wish != Defs.Work.FELLING, "a woman would sooner fell trees")
+	check(wishes.size() >= 6, "people want %s" % wishes)
+	var fisher: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.prefers() == Defs.Work.FISHING)[0]
+	var dock := Building.new()
+	dock.kind = Defs.FISHING_STAGE
+	dock.done = true
+	dock.id = 77
+	sim.buildings.append(dock)
+	check_eq(sim.settler_by_id(Crews.candidates(sim, dock)[0]).prefers(), Defs.Work.FISHING, "the first choice for a fishing stage")
+	fisher.site = 77
+	check(Morale.pleasures(sim, fisher).has(B.Pleasure.LIKES_IT), "they don't like it")
