@@ -9,6 +9,7 @@ extends RefCounted
 ## Everything else is in a file for each system, such as farming.gd, as static
 ## functions that are given the colony. They change it, and keep nothing themselves.
 
+const Arrival := preload("res://scripts/sim/arrival.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
@@ -68,7 +69,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 69
+const SAVE_VERSION := 70
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -298,6 +299,7 @@ func tick() -> void:
 		Lading.new_day(self)
 		Sailors.new_day(self)
 		Fire.new_day(self)
+		Arrival.new_day(self)
 		War.new_day(self)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)

@@ -40,13 +40,27 @@ const JAMESTOWN: Array[Dictionary] = [
 		"food": 300, "axes": 20, "hooks": 12, "muskets": 12, "copper": 60, "people": 120, "wives": 20,
 	},
 ]
-## How many of these have to come before each of these buildings can be thought of. Before the
+## What the first supply brings doesn't all come on the day she lands, but one thing after
+## another, so that each can be dealt with before the next. See arrival.gd.
+##   LANDED    the people, their food and a letter
+##   REBUILD   the fire is out, and the engineer looks for something better to build
+##   GOLD      her refiners think that they have found some, and "no talke, no hope, no worke" but that
+##   SMOKE     someone sees the smoke of the Chickahominy, while copper still buys something
+##   PLANTING  the ground can be cleared for corn, and the fish are back
+enum Step { LANDED, REBUILD, GOLD, SMOKE, PLANTING }
+## How many of these ships have to come before each of these buildings can be thought of. Before the
 ## first, people had a storehouse, rough lodgings, and what they caught. The fort's first well
 ## was dug early in 1609, so it is early here, or a second summer would be as deadly.
 const OPENS := {
-	Defs.WELL: 1, Defs.CHAPEL: 1, Defs.WATCH_HOUSE: 1, Defs.COOPERAGE: 1, Defs.SMOKEHOUSE: 1, Defs.KITCHEN: 1,
-	Defs.OUTPOST: 1, Defs.FIELD: 1,
+	Defs.WELL: 1, Defs.CHAPEL: 1, Defs.WATCH_HOUSE: 1, Defs.SMOKEHOUSE: 1, Defs.KITCHEN: 1, Defs.FIELD: 1,
+	Defs.OUTPOST: 2,
 	Defs.HOUSE: 3,  # The first wives come with the second supply, after the Phoenix.
+	Defs.COOPERAGE: 3,  # With the order for staves.
+}
+## And for those that come with the first, how far things have to have got since.
+const OPENS_AT := {
+	Defs.WELL: Step.REBUILD, Defs.CHAPEL: Step.REBUILD, Defs.KITCHEN: Step.REBUILD, Defs.WATCH_HOUSE: Step.REBUILD,
+	Defs.FIELD: Step.PLANTING, Defs.SMOKEHOUSE: Step.PLANTING,
 }
 const ALL_MET := 10  ## Orders, or more. The first voyage was fitted out before anyone could judge.
 const GOODS: Array[String] = ["food", "axes", "hooks", "muskets", "copper"]

@@ -15,6 +15,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Mining := preload("res://scripts/sim/mining.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
 
 
 ## Whether there is a ship at the landing place that is waiting to be filled.
@@ -23,9 +24,9 @@ static func is_loading(sim: Colony) -> bool:
 	return ship.at == Ship.At.HERE and ship.hold > 0 and aboard(sim) < ship.hold and sim.day() < ship.sails_by
 
 
-## Whether there is one that takes ore from the diggings.
+## Whether there is one that takes ore from the diggings, now that her refiners have found some.
 static func takes_ore(sim: Colony) -> bool:
-	return is_loading(sim) and wants_gold(sim)
+	return is_loading(sim) and wants_gold(sim) and sim.ship.has_reached(Voyages.Step.GOLD)
 
 
 ## Whether she is the one that came for gold.

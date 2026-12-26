@@ -2,6 +2,7 @@ extends RefCounted
 ## Orders for testing, from the dev panel.
 
 const Ambush := preload("res://scripts/sim/ambush.gd")
+const Arrival := preload("res://scripts/sim/arrival.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -47,6 +48,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_staves", "count": int}  and again
 ##   {"type": "dev_boards", "count": int}  of clapboard
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
+##   {"type": "dev_arrival"}  the next thing after the first supply comes in. See arrival.gd
 ##   {"type": "dev_hogs", "count": int}  so many more, as if a ship had landed them
 ##   {"type": "dev_sailors"}  the ones who trade have two more tools, and an adviser says so
 ##   {"type": "dev_newcomers"}  an adviser speaks of their first summer
@@ -137,6 +139,11 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			sim.ship.sails_by = 0  # Full or not.
 			if not sim.ship.is_about():
 				sim.ship.due = sim.day()
+			return ""
+		"dev_arrival":
+			if not Arrival.is_on(sim):
+				return "It has all come."
+			Arrival.go_on(sim)
 			return ""
 		"dev_hogs":
 			sim.hogs += int(command["count"])

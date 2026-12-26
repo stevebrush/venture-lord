@@ -25,6 +25,7 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -249,6 +250,12 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Sturgeon!", Widgets.SAILOR, "Come down to the water, quick! Fish as long as two men, leaping clear out of the river, more than I've seen in all my years at sea. The whole river's alive with them. Get every net we have in the water!")
 		Warnings.Kind.ENGINEER:
 			return _says("The engineer is ready for you", Widgets.ENGINEER, "I can work out how to build what this place needs, with what there is to be had here. One thing at a time, mind. Tell me what you want first, and I'll come to you when it's done.")
+		Warnings.Kind.GOLD:
+			return _says("The refiners say it is gold", Widgets.NEWPORT, "Look at that! It lies in the bank by the river, and it shines when you wash it. My refiners will swear to it. Give me men to dig, and I'll carry it home to London, and they will bless your name. Or fill my hold with lumber, if you have no faith in it. I sail when I'm full, or when the spring is come.")
+		Warnings.Kind.SMOKE:
+			return _says("There is smoke far up the river", Widgets.SAILOR, "Up the smaller river, a long way off, and too much of it for one hearth. If that's a town, there's corn in it, and they'll never have seen our copper. %s" % ("I'd go soon. Those sailors have their pockets full of it, and once they start to trade, ours won't buy half so much." if sim.ship.at == Ship.At.HERE else "I'd go before the next ship comes, and her sailors spoil the price."))
+		Warnings.Kind.PLANTING:
+			return _says("The ground has thawed", Widgets.SOLDIER, "My father would have been out breaking ground by now. We can clear fields, and plant when it's warm. %s And the fish are back, so there's that." % ("We've seed corn in store." if sim.has_had_seed else "It's the %s who have the seed for this country. Ask them for some." % sim.neighbors.people()["name"]))
 		Warnings.Kind.FAREWELL:
 			return _says("The ship sails for England", Widgets.NEWPORT, "We go with the tide. I leave you what food can be spared, and I'll tell London that I left you in good heart. They'd be better pleased with something to sell. I have seen the oak you have here. Split it into clapboard, if you find the time, and the next ship can carry it home. God keep you all.")
 		Warnings.Kind.PLANS:

@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 ## The Chickahominy, who live past the edge of the map at Jamestown: finding
 ## them in the shallop, and going back to them for corn.
 
+const Voyages := preload("res://scripts/sim/voyages.gd")
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
@@ -54,6 +55,7 @@ func _in_autumn() -> Colony:
 
 ## As if the first ship from England had been and gone.
 func _note_ship(sim: Colony) -> void:
+	sim.ship.step = Voyages.Step.PLANTING
 	sim.ship.landings.append({
 		"day": SHIP_CAME, "met": [], "missed": [], "food": 0, "axes": 0, "hooks": 0, "muskets": 0,
 		"copper": 0, "people": 0, "wives": 0, "bonus": 0,
@@ -94,7 +96,7 @@ func test_who_lives_past_the_edge() -> void:
 	check(Exploring.has_explored(elsewhere, UP_RIVER), "there seems to be more to find")
 
 
-## Until the first ship comes there are three ways to go, and no more. The day after, there is smoke.
+## Until the first ship comes there are three ways to go, and no more. Weeks after it, there is smoke.
 func test_finding_them() -> void:
 	var sim := _jamestown()
 	Trading.meet(sim)
@@ -114,8 +116,8 @@ func test_finding_them() -> void:
 	check_eq(sim.ship.landings.size(), 1, "ships that came")
 	check(Exploring.offer(sim, UP_RIVER).is_empty(), "there is a trip to them before there is smoke")
 	sim.news.clear()
-	for i in 2 * B.TICKS_PER_DAY:
-		sim.tick()
+	while sim.ship.step < Voyages.Step.SMOKE:
+		sim.apply_command({"type": "dev_arrival"})
 	check_eq(sim.news.filter(func(item: Dictionary) -> bool: return item["kind"] == "far_smoke").size(), 1, "times that anyone says there is smoke")
 	check_eq(ways.call(), [Expedition.Goal.TOWN, Expedition.Goal.RIGHT, UP_RIVER, Expedition.Goal.SPRING], "trips once the ship has come")
 	check_eq(Exploring.far_smoke(sim).size(), 1, "columns of smoke")
@@ -200,6 +202,7 @@ func test_an_adviser_remembers_them() -> void:
 	check(says.call(), "nobody says who else might have corn")
 	sim.neighbors.regard = 0
 	check(says.call(), "nobody says so when the Paspahegh won't deal with the colony")
+	sim.ship.landings.clear()
 	sim.tick_count = 150 * B.TICKS_PER_DAY
 	check(not says.call(), "he speaks of them in the first year")
 

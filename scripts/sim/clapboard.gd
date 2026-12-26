@@ -95,7 +95,7 @@ static func take_aboard(sim: Colony, is_ordered: bool, gone: int) -> int:
 
 ## Puts some on a ship that waits to be filled.
 static func load_boards(sim: Colony, count: int) -> String:
-	if not Lading.takes_ore(sim):
+	if not Lading.is_loading(sim) or not Lading.wants_gold(sim):
 		return "There is no ship waiting to be loaded."
 	count = mini(count, mini(Lading.room(sim), sim.clapboard))
 	if count <= 0:

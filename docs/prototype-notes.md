@@ -408,6 +408,24 @@ Built in December 2026. Nine in ten of the dead of the first summer died of the 
 - *Things tried:* ambushes at first hurt next to nobody (1 dead in 106), so their arrows hit more often on the path.
 - *History:* no water house or tower on a path is known at Jamestown in 1607. Casks of water on stillages were on every ship, and English towns had conduits, and water-bearers who carried from them: this is from general knowledge, not from a source in the history file. The people who shot at the English out of the grass that summer are real.
 
+### The first supply, a step at a time
+
+Built in December 2026 (`arrival.gd`, `Voyages.Step`). Everything used to come within days of 2 January: a letter with seven orders, eight kinds of building, the engineer, gold, the smoke of the Chickahominy, cheap copper and the fire. Now each has a week or more to itself, and asks for one choice.
+
+| When | What comes | The choice |
+|---|---|---|
+| She lands, 20 December to 31 January | People, food and a letter with four orders | Where to put them |
+| 4 to 10 days later | The fire | What to save |
+| Once it is out, or after 14 days | The engineer, with the well, chapel and kitchen | What to work out first |
+| 20 days | Newport's refiners have found "gold", and diggings open | Gold, or lumber, or rid of her |
+| 32 days | Smoke up the Chickahominy. Copper holds its price for 10 days more | Go for corn while it does |
+| March | Fields, seed corn from the neighbors, and the smokehouse | Clear land, or fish |
+| The *Phoenix* | Sows, and outposts | Eat them, or breed them |
+
+- *Four orders and not seven:* gold, clapboard, a roof for all and a church. The watch house, staves and stores go to the second supply. Nobody orders fields: Captain Hale speaks of them in March.
+- *Whoever fills her hold with lumber in the first three weeks* is rid of her sailors, and of the gold. Nothing spoils the price of copper then either. That is a way out that Smith wished for and never had.
+- *History:* the order is the real one. Newport landed on 2 January, the town burned on the 7th, his sailors helped to build a church, the gold fever was that winter, and four acres were cleared in the spring. The number of days between is the game's.
+
 ### Exploring and trading in the first year
 
 Steve asked whether these should be limited too. Exploring isn't, as Newport went up the James within weeks. Trading follows the seasons, at Jamestown only.

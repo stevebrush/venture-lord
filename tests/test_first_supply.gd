@@ -3,6 +3,7 @@ extends "res://tests/test_colony.gd"
 ## came, one that won't sail until she is loaded, digging for gold, and the fire. Shares the
 ## helpers of the other colony tests, but only runs its own.
 
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
@@ -39,6 +40,12 @@ func _land(sim: Colony) -> void:
 	sim.apply_command({"type": "dev_ship"})
 	_run_until(sim, func() -> bool: return sim.ship.landings.size() > before, 3)
 	check_eq(sim.ship.landings.size(), before + 1, "ships")
+
+
+## As if the weeks after her had gone by, as far as this.
+func _go_on(sim: Colony, step: Voyages.Step) -> void:
+	while not sim.ship.has_reached(step):
+		sim.apply_command({"type": "dev_arrival"})
 
 
 func _reload(sim: Colony) -> Colony:
@@ -125,12 +132,53 @@ func test_supply_cargoes() -> void:
 	check_eq(full["food"], Voyages.JAMESTOWN[1]["food"], "food for someone who did it all")
 
 
+## One thing after another, each with a week or more to itself.
+func test_supply_comes_a_step_at_a_time() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 245)
+	_land(sim)
+	var landed := sim.day()
+	for kind: String in Voyages.OPENS:
+		check(sim.ship.keeps_waiting(kind), "a %s on the day she lands" % kind)
+	var days := {}
+	for i in 100:
+		_run(sim, 1)
+		for step: Voyages.Step in Voyages.Step.values():
+			if sim.ship.has_reached(step) and not days.has(step):
+				days[step] = sim.day() - landed
+		if i == 40:
+			check_eq(_reload(sim).to_json(), sim.to_json(), "the game, once loaded")
+	check_eq(days.size(), Voyages.Step.size(), "steps by the time she sails: %s" % days)
+	for step: int in range(2, days.size()):
+		check(days[step] - days[step - 1] >= 6, "too close together: %s" % days)
+	var said := sim.warnings.map(func(given: Dictionary) -> int: return given["kind"])
+	for kind: Warnings.Kind in [Warnings.Kind.GOLD, Warnings.Kind.SMOKE, Warnings.Kind.PLANTING]:
+		check_eq(said.count(kind), 1, "times that anyone speaks of %s" % Warnings.Kind.keys()[kind])
+	check(not sim.ship.keeps_waiting(Defs.FIELD) and sim.ship.keeps_waiting(Defs.OUTPOST), "what can be built by then")
+
+
+## Whoever fills her with lumber at once is rid of her, and hears nothing of gold.
+func test_supply_no_gold_if_she_is_full() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 245)
+	_land(sim)
+	_lend(sim, 100)
+	for i in 8:
+		sim.apply_command({"type": "load_lumber", "count": 5})
+	_run(sim, B.GOLD_FROM + 2)
+	check(sim.ship.at != Ship.At.HERE and sim.ship.has_reached(Voyages.Step.GOLD), "she is still here")
+	check(not sim.warnings.any(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.GOLD), "the refiners speak of gold")
+	_run(sim, B.SMOKE_FROM)
+	check_eq(sim.neighbors.copper_worth, 100, "what copper is worth with no sailors to spoil it")
+
+
 func test_supply_orders() -> void:
 	var sim := _jamestown()
 	check(not Orders.current(sim).has(Orders.Order.GOLD), "gold before the first ship")
 	_land(sim)
 	check(Orders.current(sim).has(Orders.Order.GOLD), "no gold asked for")
-	check(Orders.newly_asked(sim).has(Defs.COOPERAGE) and Orders.newly_asked(sim).has(Defs.WATCH_HOUSE), "what comes with the orders")
+	check_eq(Orders.current(sim).size(), 4, "orders with the first supply")
+	check_eq(Orders.newly_asked(sim), [Defs.CHAPEL] as Array[String], "what comes with the orders")
 	check(not Orders.is_met(sim, Orders.Order.GOLD), "met already")
 	sim.ship.ore = B.ORDER_ORE
 	check(Orders.is_met(sim, Orders.Order.GOLD), "not met")
@@ -141,6 +189,7 @@ func test_supply_orders() -> void:
 	check_eq(Orders.current(sim), orders, "orders after her")
 	_land(sim)
 	check(sim.ship.landings[2]["met"].has(Orders.Order.GOLD), "it wasn't counted")
+	check(Orders.newly_asked(sim).has(Defs.COOPERAGE) and Orders.newly_asked(sim).has(Defs.WATCH_HOUSE), "what comes with those of the autumn")
 	check(Orders.current(sim).has(Orders.Order.HARVEST) and not Orders.current(sim).has(Orders.Order.GOLD), "the orders in autumn")
 
 
@@ -236,6 +285,8 @@ func test_supply_digging() -> void:
 	check(Construction.waits_for(sim, Defs.DIGGINGS) == Defs.Unlock.GOLD, "digging with no ship to load")
 	_skip_to(sim, 245)
 	_land(sim)
+	check_eq(Construction.waits_for(sim, Defs.DIGGINGS), Defs.Unlock.GOLD, "digging before the refiners have looked")
+	_go_on(sim, Voyages.Step.GOLD)
 	check_eq(Construction.waits_for(sim, Defs.DIGGINGS), Defs.Unlock.NONE, "what digging waits for")
 	var inland := sim.map.landing + sim.map.inland() * 12
 	check(Construction.placement_problem(sim, Defs.DIGGINGS, inland) != "", "they dig away from the water")
@@ -255,6 +306,7 @@ func test_supply_digging_ends_when_she_sails() -> void:
 	var sim := _jamestown()
 	_skip_to(sim, 245)
 	_land(sim)
+	_go_on(sim, Voyages.Step.GOLD)
 	var pits := _pits(sim)
 	_staff(sim, pits, 4)
 	_run(sim, 3)

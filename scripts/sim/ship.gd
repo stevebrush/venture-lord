@@ -27,6 +27,9 @@ var boards := 0  ## Of clapboard.
 var eaten := 0
 ## For the one whose sailors trade with the settlers. See sailors.gd.
 var trades := false
+## How far things have got since the first supply landed, and the day they did. See arrival.gd.
+var step := Voyages.Step.LANDED
+var stepped := 0
 var forbids_trade := false  ## Whether the governor has.
 var was_hurried := false  ## Whether she was sent home early, and London hasn't judged it yet.
 var tools_had := 0  ## By her sailors, and
@@ -70,7 +73,16 @@ func with_letters() -> Array[Dictionary]:
 
 ## Whether this kind of building has to wait for a ship that hasn't come yet.
 func keeps_waiting(kind: String) -> bool:
-	return is_real and landings.size() < int(Voyages.OPENS.get(kind, 0))
+	if not is_real:
+		return false
+	if landings.size() < int(Voyages.OPENS.get(kind, 0)):
+		return true
+	return Voyages.OPENS_AT.has(kind) and not has_reached(Voyages.OPENS_AT[kind])
+
+
+## Whether things have got this far since the first supply came. By the next ship all of it has.
+func has_reached(wanted: Voyages.Step) -> bool:
+	return landings.size() > 1 or (landings.size() == 1 and step >= wanted)
 
 
 ## Whether the ship that brought the colony has gone home.
@@ -112,7 +124,7 @@ func to_dict() -> Dictionary:
 	return {
 		"at": at, "due": due, "lean": lean, "ticks_left": ticks_left, "food_sent": food_sent,
 		"is_real": is_real, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "boards": boards, "eaten": eaten, "cedar": cedar,
-		"trades": trades, "forbids_trade": forbids_trade, "was_hurried": was_hurried, "tools_had": tools_had, "had_lately": had_lately, "leak": leak,
+		"step": step, "stepped": stepped, "trades": trades, "forbids_trade": forbids_trade, "was_hurried": was_hurried, "tools_had": tools_had, "had_lately": had_lately, "leak": leak,
 		"landings": landings.duplicate(true),
 	}
 
@@ -129,6 +141,8 @@ func from_dict(data: Dictionary) -> void:
 	boards = int(data["boards"])
 	eaten = int(data["eaten"])
 	cedar = int(data["cedar"])
+	step = int(data["step"]) as Voyages.Step
+	stepped = int(data["stepped"])
 	trades = data["trades"]
 	forbids_trade = data["forbids_trade"]
 	was_hurried = data["was_hurried"]

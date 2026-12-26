@@ -89,6 +89,13 @@ const AGAINST_DIRT := -4  ## For sending home worthless ore.
 
 ## The fire of the first winter. See fire.gd.
 const FIRE_AFTER := Vector2i(4, 10)  ## Days after the first ship, for the first hard frost or else at last.
+## Days after the first ship from which each of the rest comes, one at a time. See arrival.gd.
+const REBUILD_BY := 14  ## If nothing has burned.
+const GOLD_FROM := 20
+const SMOKE_FROM := 32
+const STEP_LASTS := 7  ## At least, before the land is cleared for corn, from the start of the month
+const CLEARING_FROM := 3
+const COPPER_HOLDS := 10  ## Days from the smoke until her sailors begin to spoil the price of copper.
 const FIRE_JUMPS := 1  ## Cells, so only to a roof right beside it.
 const FIRE_CATCHES := TICKS_PER_DAY / 4  ## From one roof to the next.
 const FIRE_LASTS := TICKS_PER_DAY

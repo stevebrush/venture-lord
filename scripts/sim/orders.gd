@@ -32,8 +32,8 @@ const LISTS: Array[Array] = [
 ## gold, and its orders stand until the autumn, as the Phoenix brings none.
 const JAMESTOWN_LISTS: Array[Array] = [
 	[Order.STOREHOUSE, Order.HOUSES, Order.RIVER, Order.SURVIVORS],
-	[Order.GOLD, Order.HOUSES, Order.WATCH, Order.FIELDS, Order.CLAPBOARD, Order.STAVES, Order.SABBATH],
-	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.CLAPBOARD, Order.STAVES, Order.SABBATH],
+	[Order.GOLD, Order.HOUSES, Order.CLAPBOARD, Order.SABBATH],
+	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.WATCH, Order.STAVES],
 ]
 
 

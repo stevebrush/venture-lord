@@ -47,6 +47,7 @@ func _skip_to(sim: Colony, day: int) -> void:
 func _after(sim: Colony, ships: int) -> void:
 	while sim.ship.landings.size() < ships:
 		sim.ship.landings.append({"day": sim.day(), "met": [], "missed": [], "food": 0, "people": 0, "wives": 0})
+	sim.ship.step = Voyages.Step.PLANTING  # And everything that she brought.
 
 
 func _add(sim: Colony, kind: String) -> void:
@@ -84,9 +85,10 @@ func test_what_can_be_built_before_a_ship() -> void:
 	_after(sim, 1)
 	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.NONE, "a field after the first supply")
 	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.NONE, "a well after it")
-	check_eq(Construction.waits_for(sim, Defs.OUTPOST), Defs.Unlock.NONE, "an outpost after it")
-	check_eq(Construction.waits_for(sim, Defs.WATCH_HOUSE), Defs.Unlock.PLANS, "a watch house, which London ordered")
+	check_eq(Construction.waits_for(sim, Defs.CHAPEL), Defs.Unlock.PLANS, "a chapel, which London ordered")
+	check_eq(Construction.waits_for(sim, Defs.OUTPOST), Defs.Unlock.SHIP, "an outpost after it")
 	_after(sim, 2)
+	check_eq(Construction.waits_for(sim, Defs.OUTPOST), Defs.Unlock.NONE, "an outpost after the Phoenix")
 	check_eq(Construction.waits_for(sim, Defs.HOUSE), Defs.Unlock.SHIP, "a house after the Phoenix")
 	_after(sim, 3)
 	check(Construction.waits_for(sim, Defs.HOUSE) != Defs.Unlock.SHIP, "a house still waits after the wives came")

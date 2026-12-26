@@ -17,9 +17,9 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 
 ## Those whose building needs nothing worked out first.
-const BUILT_AT_ONCE: Array[Warnings.Kind] = [Warnings.Kind.PLANS, Warnings.Kind.DEAD, Warnings.Kind.FISH_LEAVE, Warnings.Kind.FAREWELL, Warnings.Kind.HOGS]
+const BUILT_AT_ONCE: Array[Warnings.Kind] = [Warnings.Kind.PLANS, Warnings.Kind.DEAD, Warnings.Kind.FISH_LEAVE, Warnings.Kind.FAREWELL, Warnings.Kind.HOGS, Warnings.Kind.GOLD]
 ## Those that open a building to be built.
-const UNLOCKS: Array[Warnings.Kind] = [Warnings.Kind.DEAD, Warnings.Kind.FAREWELL, Warnings.Kind.HOGS]
+const UNLOCKS: Array[Warnings.Kind] = [Warnings.Kind.DEAD, Warnings.Kind.FAREWELL, Warnings.Kind.HOGS, Warnings.Kind.GOLD]
 const WIDTH := 360.0
 const PICTURE := Vector2(125, 150)
 const SHADE := 0.35

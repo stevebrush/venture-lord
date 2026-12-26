@@ -9,6 +9,7 @@ signal days_skipped(count: int)
 ## Finish the building in the window, or every site.
 signal finish_chosen(all: bool)
 
+const Arrival := preload("res://scripts/sim/arrival.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -145,7 +146,8 @@ func _add_jamestown() -> void:
 			_add_event(line, "Tools go to the ship", {"type": "dev_sailors"}, "Two of them, and an adviser speaks of it", Sailors.keep_her)
 		if i == 0:
 			_add_event(line, "Fire", {"type": "dev_fire"}, "In the building where most people sleep", _can_burn)
-			_add_event(line, "Meet the Chickahominy", {"type": "dev_meet"}, "Their smoke is seen the day after the ship lands", func(sim: Colony) -> bool:
+			_add_event(line, "What comes next", {"type": "dev_arrival"}, "One at a time: things to rebuild, gold, smoke up the river, and clearing land", Arrival.is_on)
+			_add_event(line, "Meet the Chickahominy", {"type": "dev_meet"}, "Their smoke is seen a month after the ship lands", func(sim: Colony) -> bool:
 				return sim.others.values().any(func(each: Neighbors) -> bool: return not each.is_met)
 			)
 

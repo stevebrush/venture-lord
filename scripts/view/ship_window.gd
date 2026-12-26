@@ -82,7 +82,7 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		_say("Captain Nelson lies here until %s, and his men eat what he brought for them. If you can spare %d loads of lumber, he will sell it for the Company. Load it from your desk." % [Calendar.text(sim.ship.sails_by), sim.ship.hold])
 	elif Lading.is_loading(sim):
 		_column.add_child(Widgets.section("She won't sail empty"))
-		_say("Newport waits until she has %d loads of gold ore, lumber or clapboard aboard, or until %s. Till then his sailors eat %s of your food every day. %sChoose Diggings in the Build window to look for gold, or load wood from your desk." % [
+		_say("Newport waits until she has %d loads of gold ore, lumber or clapboard aboard, or until %s. Till then his sailors eat %s of your food every day. %sHis refiners will be some weeks looking for gold, and will tell you where to dig if they find it. You can load wood now, from your desk, and see him gone the sooner." % [
 			sim.ship.hold, Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT),
 			"Your clapboard makes %d of them already. " % sim.ship.boards if sim.ship.boards > 0 else ""
 		])
@@ -97,8 +97,8 @@ func open(sim: Colony, landing: Dictionary) -> void:
 			kinds.append(BROUGHT[kind][1])
 	if not things.is_empty():
 		_say("It also brought %s. You can now ask the engineer to work out %s." % [Widgets.listed(things), Widgets.listed(kinds)])
-	if opened.has(Defs.FIELD):
-		_say("You can build outposts now too, and plant corn in the spring, if the %s will sell you seed." % sim.neighbors.people()["name"])
+	if opened.has(Defs.OUTPOST):
+		_say("You can build outposts now too, to live on what there is farther out.")
 	_column.add_child(Widgets.section("Orders that still stand" if is_silent else "New orders from the Council"))
 	for order in Orders.current(sim):
 		_column.add_child(Widgets.order_row(sim, order, Orders.is_met(sim, order) and not Orders.waits_for_ship(order), "", WIDTH))

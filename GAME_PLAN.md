@@ -166,7 +166,7 @@ Act 1 ends when the second supply comes into sight. It has three chapters, each 
 
 1. *The summer is out of the player's hands.* About nine in ten of the dead die of sickness, nearly all of it from the river, and nothing they could build or order touched that before the ship. (Clean water, below, now does.) Building well or badly comes to the same.
 2. *June and July are empty.* About 50 of 100 are idle from the end of May to the end of July. By the end of September it is 2 to 12, and there are too few hands for everything.
-3. *The ship brings everything at once.* Within days: the letter, seven orders, eight kinds of building, the engineer, gold, sailors to feed, rats, the smoke of the Chickahominy, cheap copper and the fire.
+3. *The ship brought everything at once.* (Put right.) Within days: the letter, seven orders, eight kinds of building, the engineer, gold, sailors to feed, rats, the smoke of the Chickahominy, cheap copper and the fire.
 
 **The loop.** *See trouble coming, choose where people go, live with it, be judged by a ship.* It is the right loop for Acts 1 and 2, and its parts work. It fails in the first summer only because the second step is missing. Test for Year 1: a careful governor should end about 20 people ahead of a careless one. *Since clean water and the deadlier attack:* 58 alive on 6 January against 41, over four games each, for a palisade and 8 water carriers against neither. It was 43 against 44 for a palisade or none. So it is nearly there.
 
@@ -179,33 +179,11 @@ Act 1 ends when the second supply comes into sight. It has three chapters, each 
 3. *The governor's own store,* in early September, once many are dead. Men say that he keeps back good food and wine, as they said of Wingfield, who was deposed for it on 10 September. Share it out, for spirits now; keep it for the sick, who then die less, and be resented; or let the accusers look. A choice in the worst month, and the first hint that a governor can be brought down from below.
 4. *The watch house after the first theft,* and not after the ship. Thieves take 4 to 14 barrels in the autumn, when there are next to none. It needs 3 of the colony's 4 fowling pieces, so it is the watch or the hunters.
 
-**The arrival, spread out.** One thing at a time, each with a week or more to itself:
-
-| When | What comes | The choice |
-|---|---|---|
-| The ship lands, about 2 January | Newport, food, some 70 people and the letter. Nothing else that day | Where to put the newcomers |
-| 4 to 10 days later | The fire. Far worse than now | What to save |
-| After the fire | The engineer, with the chapel, kitchen and well | What to rebuild first, in the cold |
-| Late January | Gold fever: diggings, and her sailors at the stores | Gold, or roofs and food |
-| February | The smoke of the Chickahominy, and copper losing its worth | Go for corn while copper still buys it |
-| 10 April | She sails, and the letter's orders stand until autumn | |
-| The *Phoenix*, about 20 April | Fields, smokehouse, hogs, outposts | Eat now, or grow |
+**The arrival, spread out,** is **built**: see "The first supply, a step at a time" in [the prototype notes](docs/prototype-notes.md).
 
 **Buildings, before the first ship:** lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, graveyard, clapboard yard, the palisade with its bulwarks, the water house and the watchtower. All of them earn their place. Add the sail church, and the watch house after a theft.
 
-**Buildings, after it:**
-
-| Building | Now | Proposed |
-|---|---|---|
-| Chapel, kitchen, well | First supply | The same, after the fire. The kitchen and church are true to early 1608 (§15), and the well is a year early on purpose |
-| Diggings | First supply | The same |
-| Corn field, smokehouse, outpost | First supply | The *Phoenix*, or 1 March if she is late, so that fields are ready for planting in April |
-| Cooperage | First supply | Second supply, with the order for barrel staves. It has nothing to answer in Year 1 |
-| Watch house | First supply | First theft |
-
-**Orders with the first supply:** four, and not seven. Gold, clapboard, a roof for everyone and a church. The watch house and staves go to the second supply, and fields to the spring.
-
-**To take out of Year 1:** the staves, and the engineer until the ship has come (he has nothing to do before it). Nothing else. No new building that brings in food, and no made-up work for the idle.
+**To keep out of Year 1:** No new building that brings in food, and no made-up work for the idle.
 
 **Build and measure it like this:** (1) clean water, which is built and waits for Steve to play it; (2) the arrival spread out, with fewer orders; (3) the fire, once the arrival is calmer; (4) the sail church, the watch house and the governor's store; (5) the date of 14 May and the 104, last, as they shift every other number. Twenty games or more for each, and then Steve plays it.
 

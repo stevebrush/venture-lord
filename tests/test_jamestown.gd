@@ -3,6 +3,7 @@ extends "res://tests/test_colony.gd"
 ## and neighbors who bring corn unasked, press the hungry and tire of copper. Shares the
 ## helpers of the other colony tests, but only runs its own.
 
+const Voyages := preload("res://scripts/sim/voyages.gd")
 const Advice := preload("res://scripts/view/advice.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -170,7 +171,11 @@ func test_jamestown_sailors_spoil_the_price() -> void:
 	sim.ship.at = sim.ship.At.SEA
 	sim.apply_command({"type": "dev_ship"})
 	_run_until(sim, func() -> bool: return not sim.ship.landings.is_empty(), 3)
-	_run(sim, 1)
+	while sim.ship.step < Voyages.Step.SMOKE:
+		sim.apply_command({"type": "dev_arrival"})
+	_run(sim, B.COPPER_HOLDS - 1)
+	check_eq(near.copper_worth, 100, "while there is still time to spend it")
+	_run(sim, 2)
 	check(near.copper_worth < 100 and near.copper_worth > B.COPPER_LEFT, "it goes down at once, or not at all")
 	check(_told(sim, "copper_falls"), "no word of it")
 	_run_until(sim, func() -> bool: return not sim.ship.is_about(), B.SHIP_STAYS + 3)

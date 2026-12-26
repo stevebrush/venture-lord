@@ -23,6 +23,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
 
 
 # --- Bargains ----------------------------------------------------------------
@@ -195,8 +196,6 @@ static func new_day(sim: Colony) -> void:
 	var near := sim.neighbors
 	if not near.bargains_hard:
 		return
-	if Exploring.knows_far_towns(sim) and sim.day() == int(sim.ship.landings[0]["day"]) + 1:
-		sim.tell({"kind": "far_smoke"})
 	if comes_first(sim) and near.visit == Neighbors.Visit.AWAY and sim.day() >= B.FIRST_COMES:
 		invite(sim)
 		# They saw the ships come up the river, and were on their way before anyone landed.
@@ -216,12 +215,18 @@ static func new_day(sim: Colony) -> void:
 			near.helped += 1
 			near.helped_on = sim.day()
 			near.given = B.HELP
-	if sim.ship.at == Ship.At.HERE and not sim.ship.landings.is_empty() and near.copper_worth > B.COPPER_LEFT:
+	if sim.ship.at == Ship.At.HERE and _sailors_spend(sim) and near.copper_worth > B.COPPER_LEFT:
 		if near.copper_worth == 100 and near.is_met:
 			sim.tell({"kind": "copper_falls"})
 		near.copper_worth = maxi(B.COPPER_LEFT, near.copper_worth - B.COPPER_FALLS)
 		for goal in sim.others:  # Word of it goes round, and so does the copper.
 			sim.others[goal].copper_worth = near.copper_worth
+
+
+## Whether the sailors of a ship from England are trading copper away. Those of the first take
+## some weeks to find their way to the town.
+static func _sailors_spend(sim: Colony) -> bool:
+	return sim.ship.landings.size() > 1 or (sim.ship.has_reached(Voyages.Step.SMOKE) and sim.day() - sim.ship.stepped >= B.COPPER_HOLDS)
 
 
 ## The same corn and bread, to a party that comes to their town before they have brought it.

@@ -25,6 +25,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Voyages := preload("res://scripts/sim/voyages.gd")
 
 const SHORE_TRIPS := 2  ## The near half of a shore, and then all of it.
 const LOOKS_EVERY := 8  ## Ticks between looking out to sea for fish.
@@ -78,11 +79,11 @@ static func down_goal(sim: Colony) -> Expedition.Goal:
 	return Expedition.Goal.RIGHT if river_goal(sim) == Expedition.Goal.LEFT else Expedition.Goal.LEFT
 
 
-## Whether anyone has seen the smoke of the towns past the edge of the map. That is only from the
-## day after the first ship from England came in, so that until then there are only the closest
+## Whether anyone has seen the smoke of the towns past the edge of the map. That is only some
+## weeks after the first ship from England came in (see arrival.gd), so that until then there are only the closest
 ## neighbors to deal with.
 static func knows_far_towns(sim: Colony) -> bool:
-	return not sim.others.is_empty() and not sim.ship.landings.is_empty() and sim.day() > int(sim.ship.landings[0]["day"])
+	return not sim.others.is_empty() and sim.ship.has_reached(Voyages.Step.SMOKE)
 
 
 ## Where the way to each of those towns leaves the map, once anyone has seen their smoke.
