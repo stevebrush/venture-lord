@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, FAREWELL, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, FAREWELL, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")

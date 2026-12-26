@@ -250,6 +250,8 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Sturgeon!", Widgets.SAILOR, "Come down to the water, quick! Fish as long as two men, leaping clear out of the river, more than I've seen in all my years at sea. The whole river's alive with them. Get every net we have in the water!")
 		Warnings.Kind.ENGINEER:
 			return _says("The engineer is ready for you", Widgets.ENGINEER, "I can work out how to build what this place needs, with what there is to be had here. One thing at a time, mind. Tell me what you want first, and I'll come to you when it's done.")
+		Warnings.Kind.REBUILD:
+			return _says("Newport offers his sailors", Widgets.NEWPORT, "%s My men lie idle, and eat your bread, and I'm ashamed of it. I have carpenters among them. I can spare them for one thing, and one only: a roof for your stores, or for your people, or a church. Mark out the ground, and bring them the lumber." % ("God knows it is a hard thing to cross the sea with bread for you, and see a town burn." if sim.fires > 0 else "This is a poor place to have crossed the sea for."))
 		Warnings.Kind.GOLD:
 			return _says("The refiners say it is gold", Widgets.NEWPORT, "Look at that! It lies in the bank by the river, and it shines when you wash it. My refiners will swear to it. Give me men to dig, and I'll carry it home to London, and they will bless your name. Or fill my hold with lumber, if you have no faith in it. I sail when I'm full, or when the spring is come.")
 		Warnings.Kind.SMOKE:

@@ -81,9 +81,9 @@ func _roof(sim: Colony, kind: String, near: Vector2i, suits := func(_rect: Rect2
 ## Three in a row, each close enough to the next for a fire to jump, but not to the last.
 func _row(sim: Colony) -> Array[Building]:
 	var row: Array[Building] = [_roof(sim, Defs.BUNKHOUSE, sim.map.landing)]
-	row.append(_roof(sim, Defs.STOREHOUSE, row[0].cell, func(rect: Rect2i) -> bool: return Fire.jumps(row[0].rect(), rect)))
+	row.append(_roof(sim, Defs.STOREHOUSE, row[0].cell, func(rect: Rect2i) -> bool: return Fire.jumps(row[0].rect(), rect, B.FIRE_BLOWN) and not Fire.jumps(row[0].rect(), rect)))
 	row.append(_roof(sim, Defs.WATCH_HOUSE, row[1].cell, func(rect: Rect2i) -> bool:
-		return Fire.jumps(row[1].rect(), rect) and not Fire.jumps(row[0].rect(), rect)
+		return Fire.jumps(row[1].rect(), rect, B.FIRE_BLOWN) and not Fire.jumps(row[0].rect(), rect, B.FIRE_BLOWN)
 	))
 	return row
 
@@ -364,6 +364,63 @@ func test_supply_fire_spreads() -> void:
 	check_eq([told["lost"], told["food"]], [3, 50], "what was lost")
 	_run(sim, B.ASHES_LIE)
 	check(sim.ashes.is_empty(), "the ashes are never overgrown")
+
+
+## With hooks and axes there is nothing left for it to burn, and what was inside is saved.
+func test_supply_pulling_down() -> void:
+	var sim := _colony()
+	var row := _row(sim)
+	row[1].add(B.Good.FOOD, 50)
+	for i in sim.settlers.size():
+		sim.settlers[i].sick = 0 if i < B.FIRE_HOOKS else 100
+	var before := [sim.buildings[0].amount(B.Good.FOOD), sim.buildings[0].amount(B.Good.TIMBER)]
+	Fire.start(sim, row[0])
+	check(sim.apply_command({"type": "fight_fire", "saved": [row[1].id]}) != "", "saved with too few hands")
+	check(sim.apply_command({"type": "fight_fire", "saved": [], "pulled": [row[1].id, row[2].id]}) != "", "pulled down more than they can")
+	check_eq(sim.apply_command({"type": "fight_fire", "saved": [], "pulled": [row[1].id]}), "", "pulling one down")
+	check_eq(sim.fire["burning"].size(), 1, "it can't cross the gap")
+	check_eq(_reload(sim).to_json(), sim.to_json(), "the game, once loaded")
+	_run(sim, 1)
+	check(sim.building_by_id(row[1].id) == null and sim.building_by_id(row[2].id) != null, "what stands")
+	check_eq(sim.buildings[0].amount(B.Good.FOOD) - before[0], 50, "food carried out")
+	check(sim.buildings[0].amount(B.Good.TIMBER) > before[1], "no lumber saved")
+	_run(sim, 1)
+	var told: Dictionary = sim.news.filter(func(item: Dictionary) -> bool: return item["kind"] == "burned").back()
+	check_eq([told["lost"], told["pulled"], told["food"]], [1, 1, 0], "what was lost")
+
+
+## Raiders come in the summer, when no wind carries it.
+func test_supply_raiders_fire_stays_close() -> void:
+	var sim := _colony()
+	var row := _row(sim)
+	Fire.start_raid(sim, [row[0].id])
+	check(Fire.at_risk(sim).is_empty(), "it jumps as far")
+
+
+## Newport's sailors help with one thing, and the player says what.
+func test_supply_sailors_build() -> void:
+	var sim := _jamestown()
+	_skip_to(sim, 245)
+	_land(sim)
+	var order := {"type": "sailors_build", "kind": Defs.CHAPEL}
+	check(sim.apply_command(order) != "", "on the day she lands")
+	_go_on(sim, Voyages.Step.REBUILD)
+	check(sim.warnings.any(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.REBUILD), "he doesn't offer them")
+	check(sim.apply_command({"type": "sailors_build", "kind": Defs.KITCHEN}) != "", "a kitchen")
+	check_eq(sim.apply_command(order), "", "a church")
+	check(sim.apply_command({"type": "sailors_build", "kind": Defs.STOREHOUSE}) != "", "and another thing")
+	check_eq(Construction.waits_for(sim, Defs.CHAPEL), Defs.Unlock.NONE, "what a church waits for with ship's carpenters")
+	var site: Building = null
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(20)):
+		if Construction.placement_problem(sim, Defs.CHAPEL, cell) == "":
+			site = _place_at(sim, Defs.CHAPEL, cell)
+			break
+	_run(sim, 2)
+	check_eq(site.work if site.delivered == 0 else 0, 0, "built with no lumber")
+	_supply(sim, site)
+	_run_until(sim, func() -> bool: return site.done, int(site.def()["work"]) / B.TICKS_PER_DAY / B.SAILORS_BUILD + 2)
+	check(site.done and _told(sim, "sailors_built"), "they never finish it")
+	check_eq(_reload(sim).ship.builds, sim.ship.builds, "on loading")
 
 
 func test_supply_fire_is_fought() -> void:

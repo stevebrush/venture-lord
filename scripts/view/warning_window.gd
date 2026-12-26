@@ -9,6 +9,7 @@ signal build_wanted(kind: String)
 signal ordered(order: Dictionary)
 
 const Advice := preload("res://scripts/view/advice.gd")
+const Arrival := preload("res://scripts/sim/arrival.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -34,6 +35,7 @@ var picture_of: Callable  ## Takes a kind of building, and gives its picture.
 var forbid_button: Button  ## The three ways to take the sailors' trade. The last is to close the window.
 var send_button: Button
 var eat_button: Button
+var help_buttons: Array[Button] = []  ## What Newport's sailors could build, in the order of Arrival.HELPED.
 var _hogs := 0
 var _done: Button
 var _unlocked: VBoxContainer  ## For a building that has just become one that can be built.
@@ -101,6 +103,13 @@ func _init() -> void:
 	eat_button = Widgets.button("Eat them")
 	eat_button.pressed.connect(func() -> void: ordered.emit({"type": "slaughter", "count": _hogs}))
 	buttons.add_child(eat_button)
+	for kind in Arrival.HELPED:
+		var help := Widgets.button(Defs.DEFS[kind]["name"])
+		help.pressed.connect(func() -> void:
+			ordered.emit({"type": "sailors_build", "kind": kind})
+		)
+		buttons.add_child(help)
+		help_buttons.append(help)
 	_done = Widgets.button("")
 	_done.custom_minimum_size.x = 130
 	_done.pressed.connect(func() -> void: read.emit())
@@ -127,7 +136,9 @@ func open(sim: Colony, given: Dictionary) -> void:
 	_hogs = sim.hogs
 	eat_button.visible = what == Warnings.Kind.HOGS and _hogs > 0
 	eat_button.tooltip_text = "%s of pork" % Widgets.barrels(_hogs * B.HOG_BARRELS)
-	_done.text = "Let it be" if is_trade else ("Not now" if eat_button.visible else "Okay")
+	for help in help_buttons:
+		help.visible = what == Warnings.Kind.REBUILD
+	_done.text = "None of them" if what == Warnings.Kind.REBUILD else "Let it be" if is_trade else ("Not now" if eat_button.visible else "Okay")
 	_done.visible = what != Warnings.Kind.DEAD  # That one can't wait.
 	if _unlocked.visible:
 		_building_picture.texture = picture_of.call(_kind) if picture_of.is_valid() else null

@@ -10,6 +10,7 @@ const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
@@ -39,6 +40,7 @@ enum Why {
 	FAR_MEALS,  # Hunting and fishing.
 	NO_WATER, NO_COOKS, TOO_LITTLE, DRY, UNGUARDED,  # Water houses.
 	GUARDS_NOTHING,  # Watchtowers.
+	THATCH,  # Roofs close together.
 }
 
 const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE]
@@ -160,6 +162,10 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			var open := _ways_in_the_open(sim)
 			if not open.is_empty() and Ambush.open_part(sim, open, plan).size() == open.size():
 				reasons.append({"why": Why.GUARDS_NOTHING, "cost": 30})
+	if sim.ship.is_real and sim.fires == 0 and plan.def()["covered"]:  # Any townsman would think of it.
+		var roofs := Fire.near(sim, plan.rect(), B.FIRE_BLOWN).size()
+		if roofs > 0:
+			reasons.append({"why": Why.THATCH, "cost": 5, "count": roofs})
 	return reasons
 
 

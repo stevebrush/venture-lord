@@ -97,9 +97,12 @@ const STEP_LASTS := 7  ## At least, before the land is cleared for corn, from th
 const CLEARING_FROM := 3
 const COPPER_HOLDS := 10  ## Days from the smoke until her sailors begin to spoil the price of copper.
 const FIRE_JUMPS := 1  ## Cells, so only to a roof right beside it.
+const FIRE_BLOWN := 3  ## The same for that fire, in the wind and frost.
 const FIRE_CATCHES := TICKS_PER_DAY / 4  ## From one roof to the next.
 const FIRE_LASTS := TICKS_PER_DAY
-const FIRE_HANDS := 20  ## People to keep one roof wet.
+const FIRE_HANDS := 25  ## People to keep one roof wet,
+const FIRE_HOOKS := 10  ## or to carry out what is in it and pull it down, so that nothing is there to burn.
+const SAILORS_BUILD := 20  ## Days' work that Newport's sailors do each day on what they are asked to build.
 const ASHES_LIE := 40  ## Days.
 const ORDER_STAVES := 30  ## Bundles of barrel staves, to sell in England. Each takes a load of lumber.
 

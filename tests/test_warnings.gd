@@ -110,7 +110,7 @@ func test_warnings_have_words() -> void:
 	for kind: int in Warnings.Kind.values():
 		var said := Advice.warning(sim, {"kind": kind, "day": 3, "had_store": 0, "sick_of": Settler.Cause.COLD, "building": Defs.WELL})
 		titles[said["title"]] = true
-		var who := [Widgets.ENGINEER] if kind in [Warnings.Kind.PLANS, Warnings.Kind.ENGINEER] else [Widgets.NEWPORT] if kind in [Warnings.Kind.FAREWELL, Warnings.Kind.GOLD] else [Widgets.SOLDIER, Widgets.SAILOR]
+		var who := [Widgets.ENGINEER] if kind in [Warnings.Kind.PLANS, Warnings.Kind.ENGINEER] else [Widgets.NEWPORT] if kind in [Warnings.Kind.FAREWELL, Warnings.Kind.GOLD, Warnings.Kind.REBUILD] else [Widgets.SOLDIER, Widgets.SAILOR]
 		check(said["who"] in who and said["say"].length() > 60, "%s: %s" % [Warnings.Kind.keys()[kind], said])
 	check_eq(titles.size(), Warnings.Kind.size(), "different titles")
 	sim.ship.landings.append({"day": 0, "met": [], "missed": []})  # Before it, there can't be a well.

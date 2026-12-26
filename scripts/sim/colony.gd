@@ -69,7 +69,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 70
+const SAVE_VERSION := 71
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -503,7 +503,8 @@ func is_lost() -> bool:
 ##   {"type": "load_boards", "count": int}  the same, of clapboard
 ##   {"type": "board_walls", "id": int, "on": bool}  puts clapboard on the walls of a
 ##       bunkhouse, or stops, which gives it all back
-##   {"type": "fight_fire", "saved": Array[int]}  which buildings to keep a fire from
+##   {"type": "fight_fire", "saved": Array[int], "pulled": Array[int]}  which buildings to keep a fire from, and to pull down before it
+##   {"type": "sailors_build", "kind": String}  what Newport's sailors are to help with. See arrival.gd
 ##   {"type": "eat_seed"}  once there is nothing else
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
 ##       with visitors, or for a party in the neighbors' town: seed corn, and corn
@@ -560,8 +561,10 @@ func apply_command(command: Dictionary) -> String:
 			return Sailors.forbid(self, command["on"])
 		"send_ship_home":
 			return Sailors.send_home(self)
+		"sailors_build":
+			return Arrival.set_to_build(self, command["kind"])
 		"fight_fire":
-			return Fire.fight(self, command["saved"])
+			return Fire.fight(self, command["saved"], command.get("pulled", []))
 		"eat_seed":
 			return Farming.eat_seed(self)
 		"trade":

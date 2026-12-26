@@ -30,6 +30,7 @@ var trades := false
 ## How far things have got since the first supply landed, and the day they did. See arrival.gd.
 var step := Voyages.Step.LANDED
 var stepped := 0
+var builds := ""  ## The kind of building that her sailors help with, until there is one.
 var forbids_trade := false  ## Whether the governor has.
 var was_hurried := false  ## Whether she was sent home early, and London hasn't judged it yet.
 var tools_had := 0  ## By her sailors, and
@@ -124,7 +125,7 @@ func to_dict() -> Dictionary:
 	return {
 		"at": at, "due": due, "lean": lean, "ticks_left": ticks_left, "food_sent": food_sent,
 		"is_real": is_real, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "boards": boards, "eaten": eaten, "cedar": cedar,
-		"step": step, "stepped": stepped, "trades": trades, "forbids_trade": forbids_trade, "was_hurried": was_hurried, "tools_had": tools_had, "had_lately": had_lately, "leak": leak,
+		"step": step, "builds": builds, "stepped": stepped, "trades": trades, "forbids_trade": forbids_trade, "was_hurried": was_hurried, "tools_had": tools_had, "had_lately": had_lately, "leak": leak,
 		"landings": landings.duplicate(true),
 	}
 
@@ -143,6 +144,7 @@ func from_dict(data: Dictionary) -> void:
 	cedar = int(data["cedar"])
 	step = int(data["step"]) as Voyages.Step
 	stepped = int(data["stepped"])
+	builds = data["builds"]
 	trades = data["trades"]
 	forbids_trade = data["forbids_trade"]
 	was_hurried = data["was_hurried"]

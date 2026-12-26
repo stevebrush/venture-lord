@@ -1706,7 +1706,7 @@ func test_the_first_supply() -> void:
 		var wall := range(3).map(func(i: int) -> Vector2i: return cell + Vector2i(0, size.y * i))
 		if not row.is_empty() or not wall.all(func(at: Vector2i) -> bool: return Construction.placement_problem(sim, Defs.BUNKHOUSE, at) == ""):
 			continue
-		check(not Fire.jumps(Rect2i(cell, size), Rect2i(cell + Vector2i(0, size.y + 1), size)), "it jumps over a gap")
+		check(not Fire.jumps(Rect2i(cell, size), Rect2i(cell + Vector2i(0, size.y + 1), size)), "a raiders' fire jumps over a gap")
 		for at: Vector2i in wall:
 			row.append(Construction.add_building(sim, Defs.BUNKHOUSE, at))
 			Construction.finish(sim, row[-1])
@@ -1727,7 +1727,7 @@ func test_the_first_supply() -> void:
 	await _click(_middle(hud.fire.boxes[kept]))
 	await _click(_middle(hud.fire.boxes[other]))
 	check_eq(hud.fire.chosen(), [other], "what is ticked")
-	await _click(_button("Fetch water"))
+	await _click(_button("Go to it"))
 	await _frames(2)
 	check(not hud.fire.visible and not _main._map.eye.locked, "it stayed open")
 	check_eq(sim.fire["saved"], [other], "what they save")

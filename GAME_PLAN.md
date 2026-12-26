@@ -116,7 +116,6 @@ Act 1 is built and plays well. This is where it departs from `JAMESTOWN_HISTORY.
 | First supply | 60 people, then 40 | About 120 in the two ships | About 70 and 50. How they were split isn't known |
 | Third supply | 200 people | Some 300 in August 1609, and the *Virginia* on 3 October | 300, in Act 2 |
 | Gates, from Bermuda | 120 people | 140 to 150, on 23 May 1610 | 145, in Act 2 |
-| The fire | One home and what touches it | Nearly the whole fort: about three buildings were left | Let it take a storehouse, and jump farther. It comes when food is shortest, so with care |
 | The church | None before the first supply | A sail between trees, then a rough barn of a church, both in 1607. The 64 × 24 ft one was built early in 1608 | An awning by the landing place, for looks. The chapel's date is about right |
 | Paspahegh page | "He was killed fighting them the next winter, and those who were left went away" | Wowinchopunck was run through and carried off, and is *thought* to have died. His people then killed the whole blockhouse guard, about 20 men | Reword it in `peoples.gd` |
 | Their speaker | Ocanindge | Okaning, in the history file. The same man: Smith's spelling varies | Use one spelling in both |

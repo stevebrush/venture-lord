@@ -5,13 +5,58 @@ extends RefCounted
 ## that it can be answered before the next. The steps are in voyages.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Step := preload("res://scripts/sim/voyages.gd").Step
 const Warnings := preload("res://scripts/sim/warnings.gd")
+
+const DONE := "done"  ## In place of the kind, once they have helped.
+
+
+## What Newport's sailors could help to put up. The real ones built a church and a storehouse.
+const HELPED: Array[String] = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.CHAPEL]
+
+
+## The player says what her sailors are to help with, once. They know how a church is framed, so the
+## engineer isn't needed for that.
+static func set_to_build(sim: Colony, kind: String) -> String:
+	if not Lading.is_loading(sim) or not Lading.wants_gold(sim) or not sim.ship.has_reached(Step.REBUILD):
+		return "There are no sailors to help."
+	if sim.ship.builds != "" or not HELPED.has(kind):
+		return "They won't help with that."
+	sim.ship.builds = kind
+	if kind == Defs.CHAPEL:
+		sim.studied[kind] = int(Defs.DEFS[kind]["study"])
+		if sim.studying == kind:
+			sim.studying = ""
+	sim.revision += 1
+	return ""
+
+
+## The site they are at work on, or null. The colony has to mark it out, and bring the lumber.
+static func helped_site(sim: Colony) -> Building:
+	if sim.ship.builds == "" or not sim.ship.has_reached(Step.REBUILD) or not Lading.is_loading(sim):
+		return null
+	for site in sim.buildings:
+		if site.kind == sim.ship.builds and not site.done and not site.dismantling:
+			return site
+	return null
+
+
+static func _sailors_build(sim: Colony) -> void:
+	var site := helped_site(sim)
+	if site == null:
+		return
+	site.work = maxi(site.work, mini(site.work + B.SAILORS_BUILD * B.TICKS_PER_DAY, site.work_allowed()))
+	if site.work >= int(site.def()["work"]):
+		Construction.finish(sim, site)
+		sim.ship.builds = DONE
+		sim.tell({"kind": "sailors_built", "building": site.kind})
 
 
 ## Whether these weeks are now.
@@ -20,6 +65,7 @@ static func is_on(sim: Colony) -> bool:
 
 
 static func new_day(sim: Colony) -> void:
+	_sailors_build(sim)
 	if is_on(sim) and _is_time(sim, (sim.ship.step + 1) as Step):
 		go_on(sim)
 
@@ -47,6 +93,9 @@ static func go_on(sim: Colony) -> void:
 	sim.ship.stepped = sim.day()
 	sim.revision += 1
 	match sim.ship.step:
+		Step.REBUILD:
+			if Lading.is_loading(sim):
+				Warnings.say(sim, Warnings.Kind.REBUILD)
 		Step.GOLD:
 			if Lading.takes_ore(sim):  # Whoever filled her with lumber in time is spared it.
 				Warnings.say(sim, Warnings.Kind.GOLD, Defs.DIGGINGS)

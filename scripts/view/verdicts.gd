@@ -97,6 +97,8 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "Nobody guards %s of the way to the water. Watchtowers would." % Widgets.feet(far)
 		Why.GUARDS_NOTHING:
 			return "It is too far from the way to the water to guard any of it."
+		Why.THATCH:
+			return "%s within %s of here. It is all thatch, and a fire could jump from one to the next." % ["Another roof stands" if count == 1 else "%d other roofs stand" % count, Widgets.feet(B.FIRE_BLOWN)]
 		Why.SICK_BEDS:
 			return "%d of the %d here %s sick, and sickness goes round." % [count, reason["living"], "is" if count == 1 else "are"]
 	return ""

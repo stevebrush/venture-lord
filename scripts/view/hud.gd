@@ -450,10 +450,16 @@ func _show_news(sim: Colony) -> void:
 			var gone := "The fire has burned itself out. It took %s" % ("1 building" if item["lost"] == 1 else "%d buildings" % item["lost"])
 			if item["food"] > 0:
 				gone += ", with %s of food" % Widgets.barrels(item["food"])
+			if item["tools"] > 0:
+				gone += " and %s" % ("a tool" if item["tools"] == 1 else "%d tools" % item["tools"])
 			lines.append(gone + ".")
+			if item["pulled"] > 0:
+				lines[-1] += " %s pulled down in its way." % ("1 was" if item["pulled"] == 1 else "%d were" % item["pulled"])
 			if item["homeless"] > 0:
 				lines[-1] += " %s lost the roof over them." % Widgets.sentence(Widgets.people(item["homeless"])).trim_suffix(".")
 			bad = true
+		elif item["kind"] == "sailors_built":
+			lines.append("Newport's sailors have finished the %s." % String(Defs.DEFS[item["building"]]["name"]).to_lower())
 		elif item["kind"] == "ship_left":
 			lines.append("The ship has sailed for England.")
 		elif item["kind"] == "trader_away":

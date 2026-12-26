@@ -426,6 +426,17 @@ Built in December 2026 (`arrival.gd`, `Voyages.Step`). Everything used to come w
 - *Whoever fills her hold with lumber in the first three weeks* is rid of her sailors, and of the gold. Nothing spoils the price of copper then either. That is a way out that Smith wished for and never had.
 - *History:* the order is the real one. Newport landed on 2 January, the town burned on the 7th, his sailors helped to build a church, the gold fever was that winter, and four acres were cleared in the spring. The number of days between is the game's.
 
+### The fire, made worse
+
+In December 2026. It took one home and whatever touched it, where the real one left about three buildings of the whole fort.
+
+- *It jumps 3 cells,* some 36 feet, and no longer 1, and 25 people keep a roof wet, where it was 20. Raiders' fires still only jump to the next wall, as they come in summer and without the wind.
+- *Pulling down* is the new choice. Ten people with hooks carry out what is in a building, take it down before the fire gets there, and save half its lumber. The fire can't cross the gap. So a cook fire in the middle can be given up for the storehouse behind it. English towns fought fires this way, with hooks on long poles: that is from general knowledge, not from the history file.
+- *It can be planned for.* Whoever places a building is told how many roofs stand within reach, as any townsman would know about thatch. Spreading the town out costs steps every day, and a longer wall.
+- *Newport's sailors* help with one thing afterwards: a storehouse, a bunkhouse or a chapel. The real ones helped with a church and a storehouse. They do 20 days' work a day, so what they save is hands, and the colony still has to find 40 or 45 lumber.
+- *Measured* on 12 towns of each kind, with seven buildings and six roofs, where people keep wet what they would think of first. Before, it never went past the first home, as buildings stand a cell apart. Now, 1 or 2 cells apart, it threatens 5 of 6 roofs, and 3 burn with 40 people fit, 2 with 60 and 1 with 90. At 2 or 3 cells it threatens 3, and 4 or more cells apart it never spreads. `tools/balance.gd` can't show any of this: its towns are too bare to burn, and came out the same to the last man.
+- *The palisade doesn't burn,* though the real one did. Nothing the player could choose would save it, and it would open the town to raids that nobody could answer in January.
+
 ### Exploring and trading in the first year
 
 Steve asked whether these should be limited too. Exploring isn't, as Newport went up the James within weeks. Trading follows the seasons, at Jamestown only.

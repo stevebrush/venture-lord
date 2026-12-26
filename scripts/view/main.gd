@@ -248,8 +248,8 @@ func _ready() -> void:
 	)
 	_hud.lumber_loaded.connect(func(count: int) -> void: command({"type": "load_lumber", "count": count}))
 	_hud.boards_loaded.connect(func(count: int) -> void: command({"type": "load_boards", "count": count}))
-	_hud.fire.fought.connect(func(rescued: Array) -> void:
-		if command({"type": "fight_fire", "saved": rescued}):
+	_hud.fire.fought.connect(func(rescued: Array, pulled: Array) -> void:
+		if command({"type": "fight_fire", "saved": rescued, "pulled": pulled}):
 			_hud.fire.hide()
 			_map.eye.locked = false
 			_stop_for_player()
@@ -298,7 +298,10 @@ func _ready() -> void:
 	_hud.desk.ordered.connect(command)
 	_hud.warning.ordered.connect(func(order: Dictionary) -> void:
 		command(order)
-		_hud.warning.read.emit()
+		if order["type"] == "sailors_build":  # It has still to be marked out.
+			_hud.warning.build_wanted.emit(order["kind"])
+		else:
+			_hud.warning.read.emit()
 	)
 	_hud.warning.build_wanted.connect(func(kind: String) -> void:
 		_hud.warning.hide()
