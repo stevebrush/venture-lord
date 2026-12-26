@@ -60,6 +60,7 @@ static func bring_settlers(sim: Colony, count: int, wives := 0, has_cooper := fa
 		settler.id = sim.next_settler_id
 		sim.next_settler_id += 1
 		settler.name = names[i]
+		settler.came = sim.day()
 		settler.pos = Vector2(spots[i % spots.size()])
 		settler.wait = sim.rng.randi_range(0, 200)
 		settler.hunger = sim.rng.randi_range(0, B.MEAL)

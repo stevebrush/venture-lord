@@ -18,6 +18,7 @@ signal spoilage_asked  ## The player wants to know why food goes bad.
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
@@ -393,6 +394,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Lumber", "text": lumber})
 	if _building.job() == Defs.Job.FARM:
 		rows.append_array(_field_rows())
+	if _building.kind == Defs.HOG_PEN:
+		rows.append(_hogs_row())
 	if _building.job() == Defs.Job.BURY:
 		rows.append({"heading": "Graves", "text": "%d buried, %s" % [_building.graves, Widgets.graves_left(_building)]})
 	if _building.kind == Defs.PALISADE:
@@ -671,6 +674,24 @@ func _dismantling_text() -> String:
 		else:
 			lines.append("Its %s would be lost, as there are too few to fill a barrel." % ready)
 	return " ".join(lines)
+
+
+## How many hogs are in a pen, and a way to eat some.
+func _hogs_row() -> Dictionary:
+	var here := Hogs.here(_sim, _building)
+	if here == 0:
+		return {"heading": "Hogs", "text": "None"}
+	var more := "They are breeding"
+	if Hogs.a_month(_sim) > 0:
+		more = "About %d more a month" % Hogs.a_month(_sim)
+	elif not Hogs.are_breeding(_sim):
+		more = "Too few to breed" if _sim.hogs < 2 else "No room for more"
+	var count := 1 if here < 10 else 5
+	return {
+		"heading": "Hogs", "text": "%d of %d\n%s\nEach is %s of pork" % [here, B.HOGS_IN_PEN, more, Widgets.barrels(B.HOG_BARRELS)],
+		"button": "Slaughter %d" % count,
+		"action": func() -> void: ordered.emit({"type": "slaughter", "count": count}),
+	}
 
 
 ## What is in a storehouse, and the people to carry it out.

@@ -71,13 +71,16 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	if int(landing.get("bonus", 0)) > 0:
 		_column.add_child(Widgets.ticked_row(Widgets.BONUS, true, "", WIDTH))
 	_column.add_child(Widgets.section("What it has brought"))
-	_say("%s of provisions, %d axes, %d sets of fish hooks, %d fowling pieces, %d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
-		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing.get("muskets", 0), landing["copper"], landing["people"]
+	_say("%s of provisions, %d axes, %d sets of fish hooks, %d fowling pieces, %d pieces of copper%s and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
+		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing.get("muskets", 0), landing["copper"], ", %d sows" % landing["hogs"] if landing.get("hogs", 0) > 0 else "", landing["people"]
 	])
 	var wives: int = landing["wives"]
 	if wives > 0 and not (is_real and number == 2):
 		_say("Among them are %s." % ("a woman and her husband" if wives == 1 else "%d women and their husbands" % wives))
-	if Lading.is_loading(sim):
+	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
+		_column.add_child(Widgets.section("She would take cedar home"))
+		_say("Captain Nelson lies here until %s, and his men eat what he brought for them. If you can spare %d loads of lumber, he will sell it for the Company. Load it from your desk." % [Calendar.text(sim.ship.sails_by), sim.ship.hold])
+	elif Lading.is_loading(sim):
 		_column.add_child(Widgets.section("She won't sail empty"))
 		_say("Newport waits until she has %d loads of gold ore, lumber or clapboard aboard, or until %s. Till then his sailors eat %s of your food every day. %sChoose Diggings in the Build window to look for gold, or load wood from your desk." % [
 			sim.ship.hold, Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT),

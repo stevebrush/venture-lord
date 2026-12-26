@@ -91,8 +91,25 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	odds = odds * B.SICK_OUTSIDE / 100 if is_roofless else odds
 	odds = odds * B.SICK_HUNGRY / 100 if is_hungry else odds
 	odds = odds * in_spirits(settler) / 100 * kept / 100
+	odds = odds * B.NEW_SICKEN / 100 if is_first_summer(sim, settler) else odds
 	if sim.rng.randi_range(1, 100000) <= odds:
 		fall_sick(sim, settler, _worst_taint(settler))
+
+
+## Whether it is someone's first summer in the country, and they weren't among the first, whose
+## summer was bad enough. Only at Jamestown.
+static func is_first_summer(sim: Colony, settler: Settler) -> bool:
+	var month: int = Calendar.date(sim.day())["month"]
+	return month >= B.FIRST_SUMMER.x and month <= B.FIRST_SUMMER.y and is_new(sim, settler)
+
+
+## Whether someone has yet to live through a summer here.
+static func is_new(sim: Colony, settler: Settler) -> bool:
+	return sim.ship.is_real and settler.came > 0 and settler.came + Calendar.days_until(settler.came, Vector2i(B.FIRST_SUMMER.y + 1, 1)) > sim.day()
+
+
+static func count_new(sim: Colony) -> int:
+	return sim.settlers.filter(func(each: Settler) -> bool: return is_new(sim, each)).size()
 
 
 ## Something bad for someone, which may make them sick in time.

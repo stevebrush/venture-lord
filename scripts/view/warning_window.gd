@@ -5,17 +5,21 @@ extends "res://scripts/view/modal.gd"
 signal read
 ## The player wants the Build window, at this kind of building.
 signal build_wanted(kind: String)
+## The player has chosen what to do about it, as a command.
+signal ordered(order: Dictionary)
 
 const Advice := preload("res://scripts/view/advice.gd")
+const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 
 ## Those whose building needs nothing worked out first.
-const BUILT_AT_ONCE: Array[Warnings.Kind] = [Warnings.Kind.PLANS, Warnings.Kind.DEAD, Warnings.Kind.FISH_LEAVE, Warnings.Kind.FAREWELL]
+const BUILT_AT_ONCE: Array[Warnings.Kind] = [Warnings.Kind.PLANS, Warnings.Kind.DEAD, Warnings.Kind.FISH_LEAVE, Warnings.Kind.FAREWELL, Warnings.Kind.HOGS]
 ## Those that open a building to be built.
-const UNLOCKS: Array[Warnings.Kind] = [Warnings.Kind.DEAD, Warnings.Kind.FAREWELL]
+const UNLOCKS: Array[Warnings.Kind] = [Warnings.Kind.DEAD, Warnings.Kind.FAREWELL, Warnings.Kind.HOGS]
 const WIDTH := 360.0
 const PICTURE := Vector2(125, 150)
 const SHADE := 0.35
@@ -27,6 +31,10 @@ var _words: Label
 var _who: Label
 var go_button: Button  ## To the Build window, for what the engineer says.
 var picture_of: Callable  ## Takes a kind of building, and gives its picture.
+var forbid_button: Button  ## The three ways to take the sailors' trade. The last is to close the window.
+var send_button: Button
+var eat_button: Button
+var _hogs := 0
 var _done: Button
 var _unlocked: VBoxContainer  ## For a building that has just become one that can be built.
 var _building_picture: TextureRect
@@ -83,7 +91,17 @@ func _init() -> void:
 	go_button.custom_minimum_size.x = 130
 	go_button.pressed.connect(func() -> void: build_wanted.emit(_kind))
 	buttons.add_child(go_button)
-	_done = Widgets.button("Okay")
+	forbid_button = Widgets.button("Forbid it")
+	forbid_button.pressed.connect(func() -> void: ordered.emit({"type": "forbid_sailors", "on": true}))
+	buttons.add_child(forbid_button)
+	send_button = Widgets.button("Send her home")
+	send_button.tooltip_text = "London will think the less of you"
+	send_button.pressed.connect(func() -> void: ordered.emit({"type": "send_ship_home"}))
+	buttons.add_child(send_button)
+	eat_button = Widgets.button("Eat them")
+	eat_button.pressed.connect(func() -> void: ordered.emit({"type": "slaughter", "count": _hogs}))
+	buttons.add_child(eat_button)
+	_done = Widgets.button("")
 	_done.custom_minimum_size.x = 130
 	_done.pressed.connect(func() -> void: read.emit())
 	buttons.add_child(_done)
@@ -101,6 +119,15 @@ func open(sim: Colony, given: Dictionary) -> void:
 	var what: Warnings.Kind = given["kind"]
 	go_button.text = "Set me to work" if what == Warnings.Kind.ENGINEER else ("Build it" if what in BUILT_AT_ONCE else "See the engineer")
 	_unlocked.visible = what in UNLOCKS
+	var is_trade := what == Warnings.Kind.SAILORS
+	forbid_button.visible = is_trade
+	forbid_button.disabled = not Sailors.has_watch(sim)
+	forbid_button.tooltip_text = "It takes a watch house, with people in it" if forbid_button.disabled else "Most of it will stop, and people will mind"
+	send_button.visible = is_trade
+	_hogs = sim.hogs
+	eat_button.visible = what == Warnings.Kind.HOGS and _hogs > 0
+	eat_button.tooltip_text = "%s of pork" % Widgets.barrels(_hogs * B.HOG_BARRELS)
+	_done.text = "Let it be" if is_trade else ("Not now" if eat_button.visible else "Okay")
 	_done.visible = what != Warnings.Kind.DEAD  # That one can't wait.
 	if _unlocked.visible:
 		_building_picture.texture = picture_of.call(_kind) if picture_of.is_valid() else null

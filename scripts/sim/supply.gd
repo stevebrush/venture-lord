@@ -14,6 +14,7 @@ const Orders := preload("res://scripts/sim/orders.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Planters := preload("res://scripts/sim/planters.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
@@ -42,7 +43,7 @@ static func update_ship(sim: Colony) -> void:
 			sim.ship.ticks_left = B.SHIP_STAYS * B.TICKS_PER_DAY
 			_unload(sim)
 		Ship.At.HERE:
-			if Lading.is_loading(sim):  # She waits, and they look again tomorrow.
+			if Lading.is_loading(sim) or Sailors.keep_her(sim):  # She waits, and they look again tomorrow.
 				sim.ship.ticks_left = B.TICKS_PER_DAY
 				return
 			Lading.sail(sim)
@@ -78,7 +79,7 @@ static func _unload(sim: Colony) -> void:
 	var pleased := 0
 	if not sim.ship.landings.is_empty():
 		var last: Dictionary = sim.ship.with_letters().back()
-		pleased = int(last["met"].size()) + int(int(last.get("bonus", 0)) > 0) + Standing.cargo_change(sim)
+		pleased = int(last["met"].size()) + int(int(last.get("bonus", 0)) > 0) + int(sim.ship.cedar >= B.CEDAR) + Standing.cargo_change(sim)
 		cargo = cargo_for(pleased)
 	var food: int = cargo["food"] * sim.ship.food_sent / 100
 	var voyage := sim.ship.voyage()
@@ -112,10 +113,18 @@ static func _unload(sim: Colony) -> void:
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": cargo["axes"],
 		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
-		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "bonus": given,
+		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "bonus": given, "hogs": voyage.get("hogs", 0),
 	})
+	if voyage.has("hogs"):
+		sim.hogs += int(voyage["hogs"])
+		Warnings.say(sim, Warnings.Kind.HOGS, Defs.HOG_PEN)
 	sim.ship.hold = voyage.get("hold", 0)
 	sim.ship.sails_by = voyage.get("sails_by", 0)
 	sim.ship.boards += given if sim.ship.hold > 0 else 0
 	sim.ship.eaten = 0
+	sim.ship.trades = voyage.get("trades", false)
+	sim.ship.forbids_trade = false
+	sim.ship.tools_had = 0
+	sim.ship.had_lately = 0
+	sim.ship.leak = 0
 	sim.revision += 1

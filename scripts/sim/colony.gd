@@ -24,6 +24,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
@@ -32,6 +33,7 @@ const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Planters := preload("res://scripts/sim/planters.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Research := preload("res://scripts/sim/research.gd")
@@ -66,7 +68,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 66
+const SAVE_VERSION := 67
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -136,6 +138,8 @@ var barrels_cooked := 0
 var barrels_eaten_cold := 0
 var barrels_gone_bad := 0  ## Not counting the fresh catch.
 var catch_gone_bad := 0
+var hogs := 0  ## See hogs.gd.
+var hog_growth := 0  ## Toward the next, out of HOG_WHOLE, or if less than 0, toward the next to stray.
 var rats_from := -1  ## The day that rats came ashore, or less than 0.
 var barrels_gnawed := 0  ## Eaten by them.
 var barrels_spoiled := 0  ## Bad ones that were lost, or thrown out.
@@ -184,6 +188,8 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ##   "armed_men", when the neighbors first come
 ##   "far_smoke", when that of a town past the edge of the map is first seen
 ##   "copper_falls" in worth, as a ship's sailors trade it
+##   "sailors_had" more "tools" from people, for how much "food"
+##   "hog_gone", and "why": it was "stolen", or "strayed" with no pen. How many are "left"
 ##   "river_fresh" and "river_salt", as the time of year changes it
 ##   "ship_full", so that she sails
 ##   "burned", when a fire is out: how many buildings were "lost" and "saved", with how much
@@ -290,6 +296,7 @@ func tick() -> void:
 		Trading.new_day(self)
 		Water.tell_season(self)
 		Lading.new_day(self)
+		Sailors.new_day(self)
 		Fire.new_day(self)
 		War.new_day(self)
 		Farming.new_farm_day(self)
@@ -308,6 +315,7 @@ func tick() -> void:
 		Warnings.new_day(self)
 		Construction.note_opened(self)
 		Rats.new_day(self)
+		Hogs.new_day(self)
 		Dismantling.new_day(self)
 		Crews.fill_places(self)
 		Discipline.new_day(self)
@@ -499,6 +507,9 @@ func is_lost() -> bool:
 ##       with visitors, or for a party in the neighbors' town: seed corn, and corn
 ##       to eat, for copper, axes for more corn, and a gift of copper
 ##   {"type": "choose_gift", "gift": Gifts.Gift}  one of those the visitors brought
+##   {"type": "slaughter", "count": int}  so many hogs
+##   {"type": "forbid_sailors", "on": bool}  whether people may trade with a ship's sailors
+##   {"type": "send_ship_home"}  before she has done what she came for
 ##   {"type": "end_visit"}  sends them home without trading
 ## Those to do with fighting are in war.gd.
 ## Those for testing begin with "dev_" and are in dev.gd.
@@ -541,6 +552,12 @@ func apply_command(command: Dictionary) -> String:
 			return Clapboard.load_boards(self, command["count"])
 		"load_lumber":
 			return Lading.load_lumber(self, command["count"])
+		"slaughter":
+			return Hogs.slaughter(self, command["count"])
+		"forbid_sailors":
+			return Sailors.forbid(self, command["on"])
+		"send_ship_home":
+			return Sailors.send_home(self)
 		"fight_fire":
 			return Fire.fight(self, command["saved"])
 		"eat_seed":
@@ -608,6 +625,8 @@ func to_dict() -> Dictionary:
 		"barrels_eaten_cold": barrels_eaten_cold,
 		"barrels_gone_bad": barrels_gone_bad,
 		"catch_gone_bad": catch_gone_bad,
+		"hogs": hogs,
+		"hog_growth": hog_growth,
 		"rats_from": rats_from,
 		"barrels_gnawed": barrels_gnawed,
 		"barrels_spoiled": barrels_spoiled,
@@ -709,6 +728,8 @@ func from_dict(data: Dictionary) -> void:
 	barrels_eaten_cold = int(data["barrels_eaten_cold"])
 	barrels_gone_bad = int(data["barrels_gone_bad"])
 	catch_gone_bad = int(data["catch_gone_bad"])
+	hogs = int(data["hogs"])
+	hog_growth = int(data["hog_growth"])
 	rats_from = int(data["rats_from"])
 	barrels_gnawed = int(data["barrels_gnawed"])
 	barrels_spoiled = int(data["barrels_spoiled"])

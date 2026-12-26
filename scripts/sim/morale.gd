@@ -7,6 +7,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
@@ -81,6 +82,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		add.call(B.Complaint.WHIPPED, B.COMPLAINTS[B.Complaint.WHIPPED])
 	if Worship.is_slighted(sim):
 		add.call(B.Complaint.NO_SABBATH, B.COMPLAINTS[B.Complaint.NO_SABBATH])
+	if sim.ship.forbids_trade and Sailors.are_here(sim):
+		add.call(B.Complaint.NO_TRADE, B.COMPLAINTS[B.Complaint.NO_TRADE])
 	return found
 
 

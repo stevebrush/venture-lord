@@ -25,6 +25,14 @@ var ore := 0
 var lumber := 0
 var boards := 0  ## Of clapboard.
 var eaten := 0
+## For the one whose sailors trade with the settlers. See sailors.gd.
+var trades := false
+var forbids_trade := false  ## Whether the governor has.
+var was_hurried := false  ## Whether she was sent home early, and London hasn't judged it yet.
+var tools_had := 0  ## By her sailors, and
+var had_lately := 0  ## since people were last told.
+var leak := 0  ## Toward the next, in thousandths.
+var cedar := 0  ## Loads of it that the Phoenix has been given.
 var food_sent := 100  ## Percent of the usual food that they bring here.
 ## What each one found and brought, the first one first: "day", "met" and "missed"
 ## (Orders.Order), "food", "axes", "copper" and "people". "bonus" is the clapboard it took that nobody had ordered.
@@ -103,7 +111,8 @@ func how_near() -> float:
 func to_dict() -> Dictionary:
 	return {
 		"at": at, "due": due, "lean": lean, "ticks_left": ticks_left, "food_sent": food_sent,
-		"is_real": is_real, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "boards": boards, "eaten": eaten,
+		"is_real": is_real, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "boards": boards, "eaten": eaten, "cedar": cedar,
+		"trades": trades, "forbids_trade": forbids_trade, "was_hurried": was_hurried, "tools_had": tools_had, "had_lately": had_lately, "leak": leak,
 		"landings": landings.duplicate(true),
 	}
 
@@ -119,6 +128,13 @@ func from_dict(data: Dictionary) -> void:
 	lumber = int(data["lumber"])
 	boards = int(data["boards"])
 	eaten = int(data["eaten"])
+	cedar = int(data["cedar"])
+	trades = data["trades"]
+	forbids_trade = data["forbids_trade"]
+	was_hurried = data["was_hurried"]
+	tools_had = int(data["tools_had"])
+	had_lately = int(data["had_lately"])
+	leak = int(data["leak"])
 	lean = int(data["lean"])
 	ticks_left = int(data["ticks_left"])
 	landings.clear()

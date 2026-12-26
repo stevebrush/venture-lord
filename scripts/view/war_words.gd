@@ -323,6 +323,8 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 	var place := "the stores" if target == null else "the %s" % target.title().to_lower()
 	if given["barrels"] > 0:
 		said.append("They got away with %s from %s." % [Widgets.barrels(given["barrels"]), place])
+	if given.get("hogs", 0) > 0:
+		said.append("They've killed %s." % ("a hog" if given["hogs"] == 1 else "%d of the hogs" % given["hogs"]))
 	if given["trampled"] > 0:
 		said.append("They've trodden down %s of the corn." % ("a third" if given["trampled"] < 45 else "half" if given["trampled"] < 70 else "most"))
 	if given["revenge"]:

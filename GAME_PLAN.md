@@ -14,6 +14,7 @@
 - **3D with a fixed, angled camera** instead of 2D sprites, so that it still looks isometric. It makes elevation, turning the map, animation and fog easier. The 3D test scene (step 2 below) bore this out on looks, speed and clicking.
 - **The report to England is on hold.** The idea was that the player chooses what to tell London, what to hide and what to ask for, and the next evaluation answers it. The evaluation works without it, as in the design, and judges things as they are. See "The Report to England" below for the idea, if it is wanted after all.
 - **The Mobile renderer,** not Compatibility, which was about 15 times slower at animating people. The price is that the game can't run in a web browser.
+- **One game for all three years,** not a session for each with its own goals and ending. The three years take about four hours at normal speed, 49 minutes at 5 times and 25 at 10 times. Separate years would be easier to balance, and nobody would lose hours to a bad first summer, but what was done in one year has to be lived with in the next, and that is the game. To be split up after some play tests if it proves tedious. The way would then be to give each year its own question and verdict, and to let a game begin at the start of any of them.
 - **Lumber camps stay.** The design doesn't say how woodcutting is organized. A camp is where woodcutters are sent and where logs are stacked.
 - **Ships come within a window, not on a date.** Waiting for one is part of the tension.
 - **Rations are on or off,** as in the design, once there is a storehouse. The prototype's third level, starvation, is only for those who do not work.
@@ -551,7 +552,7 @@ Steve asked for both. The dates and numbers come from Smith's [*A True Relation*
 | Arrows from the grass, then peace | Some weeks, sooner with a wall | Alarms for six or seven days after. The fort was done on 15 June, and peace offered that week | Right |
 | Newport sails | 22 June | 22 June, leaving food for 13 or 14 weeks | Right |
 | The dying | About 41 dead by 10 September, mostly of the river | About 46. Percy blames the river too, but says that most died of "meere famine", and a few of wounds | Right in number. Hunger has too small a part |
-| Corn from the neighbors in September | Given to a party that goes to their town | They brought it to the fort themselves | **Wrong way round** |
+| Corn from the neighbors in September | Brought to the colony, once | They brought it to the fort themselves | Right (it was given only to a party that went to their town) |
 | Going out for corn | From September, by shallop | The same, that autumn | Right |
 | The Chickahominy | Found after the first ship comes | Smith went on 9 November 1607, and came home with boatloads | **Two months late,** on purpose |
 | Smith taken captive | Not there | December 1607 | **Missing** (planned) |
@@ -561,13 +562,13 @@ Steve asked for both. The dates and numbers come from Smith's [*A True Relation*
 | Copper loses its worth | When her sailors trade | The same | Right |
 | Savage and Namontack exchanged | Not there | About February 1608 | **Missing** (planned) |
 | Thefts and prisoners | Not there | Spring 1608 | **Missing** (planned) |
-| The *Phoenix* | 15 April to 10 May, stays 10 days, wants nothing | 20 April. She loaded cedar, and sailed on 2 June | Date right. **The cedar is missing** |
+| The *Phoenix* | 15 April to 10 May. Would be glad of cedar, and stays until 2 June | 20 April. She loaded cedar, and sailed on 2 June | Right (she stayed 10 days, and wanted nothing) |
 
 *Different on purpose:* the well comes a year early and the church late, and there are no fields before the first supply. The English did sow corn in their first weeks, and by 15 June it stood as high as a man (Percy). What it brought in wasn't found.
 
 *To put right, small ones first:*
-1. In September the neighbors come with the corn. Whoever is well fed, or has made enemies of them, gets none, as now.
-2. The *Phoenix* stays until about 2 June, and is glad of 20 loads of lumber, as a bonus.
+1. *Built:* in September the neighbors come with the corn. Whoever is well fed, or has made enemies of them, gets none.
+2. *Built:* the *Phoenix* stays until 2 June, and is glad of 20 loads of lumber, as a bonus.
 3. The fire can take a storehouse, and jumps farther. It has to be measured, as it comes when food is shortest.
 4. The Chickahominy open on 9 November, if the capture is built. Without it, leave them.
 5. The thefts, for the empty spring.
@@ -584,7 +585,7 @@ Steve asked for both. The dates and numbers come from Smith's [*A True Relation*
 
 *The question of the year:* **whose colony is it: London's, Powhatan's or your own?** The first year was about staying alive. In the second there are enough hands, and three parties want them.
 
-*Seven events, proposed and not agreed.* Each is a choice, shows its price, and comes back later. Every number is still to be set.
+*Seven events.* Each is a choice, shows its price, and comes back later. 1, 2 and 4 are built (see below). The rest are proposed and not agreed, and their numbers are still to be set.
 
 | | When | What happens | The choice | What comes of it |
 |---|---|---|---|---|
@@ -601,7 +602,14 @@ Steve asked for both. The dates and numbers come from Smith's [*A True Relation*
 - *Real people.* Wowinchopunck and Powhatan had good reasons for all they did, and the game should let them say so. Okaning's speech belongs in 6. That Smith nearly drowned Wowinchopunck in a fight is Smith's story, and stays out.
 - *Left out:* the drowned skiff, as it is a death without a choice; Ratcliffe's "palace", as the player is the governor; the voyages up the bay, as they would take the shallop and the player's eyes away all summer. London could have a map as a bonus.
 - *Not found:* the day in 1609 when the rats were discovered.
-- *In what order:* 4, 2 and 1 first, as they need nobody new. Then Powhatan, with 3 and 5, which make the year. Then 7 and 6.
+*As built (December 2026):*
+- *The sows* (`hogs.gd`). Three come with the *Phoenix*, and an adviser stops the game: build a pen, eat them or not now. Two barrels each if eaten. In pens they breed, 3 to about 55 in 18 months if there is room, at 30 to a pen, so that a second is wanted in the end. Without a pen one strays every few weeks. The hungry steal them, and raiders who have their way take a third.
+- *The newcomers' summer* (`Health.is_first_summer()`). Whoever landed since the last one falls sick twice as easily from June to September. Captain Hale says so in May, while there is time to dig a well and build roofs.
+- *The sailors' trade* (`sailors.gd`). The second supply lies there until 1 December. Tools go to her a few at a time, for a barrel of food each (two made it a bargain, and forbidding it never worth while). The player hears of it once two are gone: let it be, forbid it, which takes a watch house with people in it, stops four fifths of it and is minded, or send her home at once, which London holds against the governor. What the sailors sell on also makes axes worth less to the neighbors.
+- *As measured* on five maps, with the test governor. The neighbors bringing the September corn leaves year 1 as it was: 49 dead by the New Year, 52 before. The newcomers' summer costs about 7 lives by October. Eight hogs by December 1608 are on the way to some 55 by the last winter. Without a rule, about 30 tools go to the sailors, half of what there is. At that point the colony has as much food either way, so the choice is between tools and content people.
+- *Taken as a whole* they are small, on purpose. The year has no middle yet: that is Powhatan's.
+
+- *In what order:* 4, 2 and 1 came first, as they need nobody new. Next is Powhatan, with 3 and 5, which make the year. Then 7 and 6.
 
 ## Fighting (built on trial, December 2026)
 

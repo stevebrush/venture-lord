@@ -84,7 +84,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE, Defs.Job.SPLIT, Defs.Job.BOARD, Defs.Job.GUARD:
 				return Colony.Stage.TEND
 			Defs.Job.DIG:
-				return Colony.Stage.TEND if Lading.is_loading(sim) else Colony.Stage.DONE
+				return Colony.Stage.TEND if Lading.takes_ore(sim) else Colony.Stage.DONE
 			Defs.Job.MOVE:
 				if building.emptying:
 					return Colony.Stage.MOVE if building.slots_taken() > 0 else Colony.Stage.DONE

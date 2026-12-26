@@ -4,6 +4,9 @@ extends RefCounted
 ##
 ## She goes when her hold is full, of ore from the diggings, lumber or clapboard, or else when it is
 ## too late in the year to wait. Until then her sailors eat from the stores every day.
+##
+## The Phoenix waits too, for cedar, but Captain Nelson had wintered his men so well that they
+## lived on what he had with him, and "freely imparted" it. It costs nothing to send her off empty.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -20,9 +23,19 @@ static func is_loading(sim: Colony) -> bool:
 	return ship.at == Ship.At.HERE and ship.hold > 0 and aboard(sim) < ship.hold and sim.day() < ship.sails_by
 
 
+## Whether there is one that takes ore from the diggings.
+static func takes_ore(sim: Colony) -> bool:
+	return is_loading(sim) and wants_gold(sim)
+
+
+## Whether she is the one that came for gold.
+static func wants_gold(sim: Colony) -> bool:
+	return sim.ship.landings.size() == 1
+
+
 ## Loads in her hold.
 static func aboard(sim: Colony) -> int:
-	return sim.ship.ore + sim.ship.lumber + sim.ship.boards
+	return sim.ship.cedar if not wants_gold(sim) else sim.ship.ore + sim.ship.lumber + sim.ship.boards
 
 
 static func room(sim: Colony) -> int:
@@ -46,7 +59,10 @@ static func load_lumber(sim: Colony, count: int) -> String:
 		left -= taken
 	if left == count:
 		return "The lumber has to be brought in first."
-	sim.ship.lumber += count - left
+	if wants_gold(sim):
+		sim.ship.lumber += count - left
+	else:
+		sim.ship.cedar += count - left
 	sim.revision += 1
 	look_if_full(sim)
 	return ""
@@ -66,7 +82,7 @@ static func look_if_full(sim: Colony) -> void:
 
 ## Once a day, her sailors help themselves.
 static func new_day(sim: Colony) -> void:
-	if sim.needs_off or sim.ship.at != Ship.At.HERE or sim.ship.hold == 0:
+	if sim.needs_off or sim.ship.at != Ship.At.HERE or sim.ship.hold == 0 or not wants_gold(sim):
 		return
 	var claims := Claims.of(sim)
 	for i in B.SAILORS_EAT:

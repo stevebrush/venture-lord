@@ -338,8 +338,8 @@ func _fill_rows() -> void:
 		if who.prefers() != Defs.Work.NONE and (site == null or site.work_kind() != who.prefers()):
 			says.append("Would sooner be %s." % Widgets.WORKS[who.prefers()])
 		var spouse := _sim.settler_by_id(who.spouse)
-		_mood.text = "%s%s%s by nature, and %s. %s" % [
-			Widgets.trade_note(who),
+		_mood.text = "%s%s%s%s by nature, and %s. %s" % [
+			Widgets.trade_note(who), "Never had a summer here, and sickens easily. " if Health.is_first_summer(_sim, who) else "",
 			"Married to %s. " % spouse.name if spouse != null else "", Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale, who.spirits), " ".join(says)
 		]
 	for id in _rows:

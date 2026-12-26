@@ -1,0 +1,112 @@
+extends Node3D
+## The colony's hogs: in their pens, trotting from one spot to the next and rooting about at
+## each, or loose round the landing place if they have none.
+
+const Building := preload("res://scripts/sim/building.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
+const LandView := preload("res://scripts/view/map/land_view.gd")
+const Maker := preload("res://scripts/view/map/maker.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+const MOST := 14  ## That show in one pen.
+const EDGE := 0.44  ## How far they keep from the rails.
+const DEN := Vector2(1.1, 1.0)  ## The corner of a pen that the shelter takes up.
+const ROAMS := 5  ## Cells from the landing place.
+const TROTS := 0.38  ## The part of the time that they are on the move.
+const HIDE := Color(0.27, 0.150, 0.100)
+const DARK := Color(0.10, 0.070, 0.055)
+const SNOUT := Color(0.36, 0.20, 0.155)
+
+var _land: LandView
+var _crowd := MultiMeshInstance3D.new()
+var _time := 0.0
+var _open: Array[Vector2] = []  ## Where the loose ones can go.
+var _open_at := -1  ## The state of the map that was worked out for.
+
+
+func setup(land: LandView) -> void:
+	_land = land
+	var maker := Maker.new()
+	var lying := Basis(Vector3.RIGHT, PI / 2.0)
+	maker.tube([[-0.25, 0.02, 0.02], [-0.22, 0.085, 0.095], [-0.10, 0.110, 0.120], [0.05, 0.108, 0.118], [0.15, 0.080, 0.095]], 9, HIDE, lying, Vector3(0, 0.175, 0))
+	maker.tube([[0.13, 0.085, 0.090], [0.22, 0.062, 0.066], [0.30, 0.034, 0.036]], 8, HIDE * 0.92, lying, Vector3(0, 0.170, 0))
+	maker.tube([[0.298, 0.034, 0.036], [0.312, 0.034, 0.036], [0.313, 0.0, 0.0]], 8, SNOUT, lying, Vector3(0, 0.170, 0))
+	maker.box(Vector3(0, 0.290, -0.02), Vector3(0.030, 0.045, 0.34), DARK)  # Bristles down its back.
+	maker.box(Vector3(0.012, 0.225, -0.262), Vector3(0.016, 0.050, 0.016), DARK, Basis(Vector3.RIGHT, 0.7))
+	for side: float in [-1.0, 1.0]:
+		maker.box(Vector3(side * 0.058, 0.262, 0.165), Vector3(0.050, 0.052, 0.018), DARK, Basis(Vector3.RIGHT, 0.6))
+		for z: float in [-0.15, 0.10]:
+			maker.box(Vector3(side * 0.058, 0.050, z), Vector3(0.036, 0.105, 0.042), HIDE * 0.7)
+	var mesh := ArrayMesh.new()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.9
+	maker.finish(mesh, material)
+	_crowd.multimesh = MultiMesh.new()
+	_crowd.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_crowd.multimesh.mesh = mesh
+	_crowd.custom_aabb = AABB(Vector3(-1000, -100, -1000), Vector3(3000, 300, 3000))
+	add_child(_crowd)
+
+
+## `speed` is 0 while the game is paused, when they stay where they are.
+func show_state(sim: Colony, delta: float, speed: float) -> void:
+	if speed > 0.0:
+		_time += delta
+	var places: Array[Transform3D] = []
+	if sim.hogs > 0:
+		var pens := Hogs.pens(sim)
+		for pen in pens:
+			for i in mini(Hogs.here(sim, pen), MOST):
+				places.append(_place_of(_spots_in.bind(pen), pen.id * 53 + i))
+		if pens.is_empty():
+			_find_open_ground(sim)
+			for i in mini(sim.hogs, MOST) if not _open.is_empty() else 0:
+				places.append(_place_of(_spot_outside, i * 7))
+	if _crowd.multimesh.instance_count < places.size():
+		_crowd.multimesh.instance_count = places.size() + 8
+	_crowd.multimesh.visible_instance_count = places.size()
+	for i in places.size():
+		_crowd.multimesh.set_instance_transform(i, places[i])
+
+
+## Where one is now, worked out from the time: `spot` gives where it goes for each roll of the dice.
+func _place_of(spot: Callable, who: int) -> Transform3D:
+	var lasts := 5.0 + who % 5 * 0.9
+	var since := _time / lasts + who * 0.31
+	var leg := floori(since)
+	var t := since - leg
+	var from: Vector2 = spot.call(hash(Vector2i(who, leg)))
+	var to: Vector2 = spot.call(hash(Vector2i(who, leg + 1)))
+	var gone := smoothstep(0.0, TROTS, t)
+	var ahead := to - from
+	var turn := Basis(Vector3.UP, atan2(ahead.x, ahead.y))
+	if t > TROTS:  # Nose down, turning over the mud.
+		turn = turn * Basis(Vector3.UP, sin(_time * 0.9 + who) * 0.4) * Basis(Vector3.RIGHT, 0.16 + sin(_time * 5.0 + who * 2.0) * 0.05)
+	else:
+		turn = turn * Basis(Vector3.BACK, sin(_time * 14.0 + who) * 0.05)
+	var big := 0.80 + who * 37 % 10 * 0.03
+	return Transform3D(turn.scaled(Vector3.ONE * big), _land.place(from.lerp(to, gone)))
+
+
+func _spots_in(dice: int, pen: Building) -> Vector2:
+	var half := Vector2(pen.rect().size) / 2.0 - Vector2(EDGE, EDGE)
+	var at := Vector2((dice & 1023) / 511.5 - 1.0, ((dice >> 10) & 1023) / 511.5 - 1.0) * half
+	if at.x < DEN.x - half.x - EDGE and at.y < DEN.y - half.y - EDGE:
+		at.y += DEN.y
+	return pen.middle() + pen.turned_round(at)
+
+
+func _spot_outside(dice: int) -> Vector2:
+	return _open[dice % _open.size()] + Vector2(((dice >> 8) & 255) / 510.0 - 0.25, ((dice >> 16) & 255) / 510.0 - 0.25)
+
+
+func _find_open_ground(sim: Colony) -> void:
+	if _open_at == sim.revision and not _open.is_empty():
+		return
+	_open_at = sim.revision
+	_open.clear()
+	for cell in WorldMap.cells_in(sim.buildings[0].rect().grow(ROAMS)):
+		if sim.map.in_bounds(cell) and sim.map.is_walkable(cell) and not sim.map.is_water(cell) and not sim.buildings[0].rect().has_point(cell):
+			_open.append(Vector2(cell))

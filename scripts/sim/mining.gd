@@ -15,13 +15,13 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 
 
 static func find_work(sim: Colony, settler: Settler, pit: Building) -> bool:
-	return Lading.is_loading(sim) and Tasks.start_at(sim, settler, Settler.Task.DIG, pit.id)
+	return Lading.takes_ore(sim) and Tasks.start_at(sim, settler, Settler.Task.DIG, pit.id)
 
 
 ## A tick with a spade.
 static func dig(sim: Colony, settler: Settler) -> void:
 	var pit := sim.building_by_id(settler.to_id)
-	if pit == null or not Lading.is_loading(sim):
+	if pit == null or not Lading.takes_ore(sim):
 		settler.clear_task()
 		return
 	pit.making += 1

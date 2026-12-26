@@ -18,6 +18,7 @@ const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -30,6 +31,7 @@ const Fighting := preload("res://scripts/sim/fighting.gd")
 const War := preload("res://scripts/sim/war.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
@@ -43,6 +45,9 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_staves", "count": int}  and again
 ##   {"type": "dev_boards", "count": int}  of clapboard
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
+##   {"type": "dev_hogs", "count": int}  so many more, as if a ship had landed them
+##   {"type": "dev_sailors"}  the ones who trade have two more tools, and an adviser says so
+##   {"type": "dev_newcomers"}  an adviser speaks of their first summer
 ##   {"type": "dev_fire"}  in the first home, or the first building with a roof
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony, and those far off too
 ##   {"type": "dev_meet"}  those who live past the edge of the map
@@ -127,6 +132,22 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			sim.ship.sails_by = 0  # Full or not.
 			if not sim.ship.is_about():
 				sim.ship.due = sim.day()
+			return ""
+		"dev_hogs":
+			sim.hogs += int(command["count"])
+			Warnings.say(sim, Warnings.Kind.HOGS, Defs.HOG_PEN)
+			return ""
+		"dev_sailors":
+			if not Sailors.keep_her(sim):
+				return "There is no ship whose sailors trade."
+			for i in B.WARN_TOOLS:
+				Sailors.sell_one(sim)
+			Warnings.say(sim, Warnings.Kind.SAILORS)
+			return ""
+		"dev_newcomers":
+			if Health.count_new(sim) == 0:
+				return "Everyone here has had a summer."
+			Warnings.say(sim, Warnings.Kind.NEWCOMERS)
 			return ""
 		"dev_fire":
 			var roofs := sim.buildings.filter(Fire.can_burn)

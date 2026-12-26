@@ -70,6 +70,8 @@ func test_what_can_be_built_before_a_ship() -> void:
 			check_eq(waits, Defs.Unlock.SAILED, "what a clapboard yard waits for")
 		elif kind == Defs.DIGGINGS:
 			check_eq(waits, Defs.Unlock.GOLD, "what digging waits for")
+		elif kind == Defs.HOG_PEN:
+			check_eq(waits, Defs.Unlock.HOGS, "what a hog pen waits for")
 		else:
 			check_eq(waits, Defs.Unlock.SHIP, "what a %s waits for" % kind)
 	# Nothing gets round it: neither trouble, nor plans, nor seed corn.
@@ -113,6 +115,7 @@ func test_the_neighbors_bring_food_to_the_starving() -> void:
 	sim.neighbors.is_met = true
 	sim.neighbors.regard = B.HELP_REGARD
 	sim.neighbors.visit = Neighbors.Visit.AWAY
+	sim.neighbors.relief_from = -1  # They have brought what they had after the harvest.
 	_skip_to(sim, B.HELP_FROM - 1)
 	sim.buildings[0].stock.erase(B.Good.FOOD)
 	check(not Trading.would_help(sim), "they come before the winter")

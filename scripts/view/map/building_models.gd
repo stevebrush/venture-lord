@@ -127,6 +127,10 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				earth.finish(mesh, _leaf)
 		Defs.CLAPBOARD_YARD:
 			_clapboard_yard(maker, size, stage, goods)
+		Defs.HOG_PEN:
+			var earth := Maker.new()
+			_hog_pen(maker, thatch, earth, size, stage)
+			earth.finish(mesh, _leaf)
 		Defs.DIGGINGS:
 			var earth := Maker.new()
 			_diggings(maker, earth, size, stage, goods)
@@ -1041,6 +1045,43 @@ func _diggings(maker: Maker, earth: Maker, size: Vector2, stage: int, heaps: int
 		maker.box(Vector3(-0.60, 0.30, 0.55), Vector3(0.34, 0.03, 0.26), CUT_WOOD * 0.8, Basis(Vector3.BACK, 0.45))
 		for side: float in [-1.0, 1.0]:
 			maker.box(Vector3(-0.50, 0.16, 0.55 + side * 0.11), Vector3(0.03, 0.34, 0.03), TIMBER)
+
+
+## Rails round trodden mud, with a trough and a low shelter in one corner.
+func _hog_pen(maker: Maker, thatch: Maker, earth: Maker, size: Vector2, stage: int) -> void:
+	var half := size / 2.0 - Vector2(0.14, 0.14)
+	if stage < STAGES:
+		_stakes(maker, size)
+	for i in 7:  # Wallows.
+		var at := Vector3(sin(i * 2.4) * half.x * 0.62, 0.004 + i * 0.001, cos(i * 1.7) * half.y * 0.62)
+		earth.tube([[0.0, 0.52 + i % 3 * 0.10, 0.42], [0.006, 0.0, 0.0]], 10, EARTH * (0.55 + i % 3 * 0.14), Basis(Vector3.UP, i), at)
+	var sides := [[Vector2(-1, -1), Vector2(1, -1)], [Vector2(1, -1), Vector2(1, 1)], [Vector2(1, 1), Vector2(-1, 1)], [Vector2(-1, 1), Vector2(-1, -1)]]
+	for side in sides.size():
+		var from: Vector2 = sides[side][0] * half
+		var to: Vector2 = sides[side][1] * half
+		var along := Vector3(to.x - from.x, 0, to.y - from.y)
+		var turn := Basis(Vector3.UP, atan2(-along.z, along.x))
+		for i in 4:
+			var at := from.lerp(to, i / 4.0)
+			maker.box(Vector3(at.x, 0.20, at.y), Vector3(0.07, 0.42, 0.07), TIMBER * (0.9 + (i + side) % 3 * 0.12), turn)
+			if stage * 2 <= side * 2 + 2 and stage < STAGES:
+				continue
+			var middle := from.lerp(to, (i + 0.5) / 4.0)
+			for rail in 3:  # Split logs, no two quite level.
+				maker.box(
+					Vector3(middle.x, 0.10 + rail * 0.115, middle.y), Vector3(along.length() / 4.0 + 0.06, 0.045, 0.035),
+					TIMBER.lerp(CUT_WOOD, 0.25 + (i * 3 + rail + side) % 4 * 0.10), turn * Basis(Vector3.BACK, ((i + rail * 2 + side) % 3 - 1) * 0.03)
+				)
+	if stage < STAGES:
+		return
+	var den := Vector3(-half.x + 0.46, 0.0, -half.y + 0.40)
+	for x: float in [-0.38, 0.38]:
+		maker.box(den + Vector3(x, 0.15, 0.0), Vector3(0.05, 0.30, 0.62), BOARDS * 0.8)
+	maker.box(den + Vector3(0, 0.15, -0.30), Vector3(0.78, 0.30, 0.05), BOARDS * 0.8)
+	thatch.box(den + Vector3(0, 0.37, 0.02), Vector3(0.96, 0.09, 0.84), THATCH, Basis(Vector3.RIGHT, 0.16))
+	var trough := Vector3(half.x - 0.24, 0.0, 0.25)
+	maker.box(trough + Vector3(0, 0.05, 0), Vector3(0.22, 0.10, 0.72), TIMBER_DARK)
+	maker.box(trough + Vector3(0, 0.102, 0), Vector3(0.15, 0.01, 0.64), Color(0.24, 0.18, 0.09))
 
 
 ## An open patch with blocks to split on, bolts of oak set out by them, and boards stacked

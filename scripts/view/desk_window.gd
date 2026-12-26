@@ -6,8 +6,10 @@ signal rations_cut(on: bool)
 signal sabbath_ruled(keep: bool)
 signal idle_ruled(on: bool)
 signal drill_ruled(on: bool)
+signal sailors_ruled(on: bool)
 signal lumber_loaded(count: int)  ## On the ship that waits.
 signal boards_loaded(count: int)  ## The same, of clapboard.
+signal ordered(order: Dictionary)  ## Anything else, as a command.
 
 enum Tab { ORDERS, STANDING, RULES, ADVICE }
 
@@ -23,6 +25,7 @@ const Militia := preload("res://scripts/sim/militia.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Judgment := preload("res://scripts/view/judgment.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -49,6 +52,7 @@ var _pages: Dictionary[int, VBoxContainer] = {}
 var _ship: Label
 var load_button: Button
 var load_boards_button: Button
+var send_button: Button  ## Home, before her time.
 var _orders: VBoxContainer
 var _shown := ""  ## What the list of orders was last made for.
 var _thinks: Label
@@ -72,6 +76,7 @@ func _init() -> void:
 	_title.text = "Governor's desk"
 	_tabs = Widgets.tabs(body, TABS, func(tab: int) -> void: _tab = tab as Tab)
 	_advice_dot = Widgets.dot(_tabs[Tab.ADVICE])
+	sailors_ruled.connect(func(on: bool) -> void: ordered.emit({"type": "forbid_sailors", "on": on}))
 	for tab: int in TABS:
 		var page := VBoxContainer.new()
 		page.custom_minimum_size = Vector2(WIDTH, HEIGHT)
@@ -201,6 +206,10 @@ func _write_letter(page: VBoxContainer) -> void:
 	cargo.add_theme_constant_override("separation", 10)
 	cargo.add_child(load_button)
 	cargo.add_child(load_boards_button)
+	send_button = Widgets.button("Send her home")
+	send_button.tooltip_text = "London will think the less of you"
+	send_button.pressed.connect(func() -> void: ordered.emit({"type": "send_ship_home"}))
+	cargo.add_child(send_button)
 	page.add_child(cargo)
 	page.add_child(HSeparator.new())
 	page.add_child(_line(LETTER))
@@ -216,7 +225,8 @@ func _show_orders(sim: Colony) -> void:
 	load_button.visible = Lading.is_loading(sim)
 	load_button.disabled = spare < mini(LUMBER_LOAD, Lading.room(sim))
 	load_button.tooltip_text = "You have %d to spare" % spare
-	load_boards_button.visible = Lading.is_loading(sim) and sim.clapboard > 0
+	load_boards_button.visible = Lading.is_loading(sim) and Lading.wants_gold(sim) and sim.clapboard > 0
+	send_button.visible = Sailors.keep_her(sim)
 	load_boards_button.text = "Load %d clapboard" % mini(LUMBER_LOAD, sim.clapboard)
 	load_boards_button.tooltip_text = "You have %d. It sells for twice as much as lumber" % sim.clapboard
 	var list := []
@@ -246,10 +256,18 @@ func _ship_text(sim: Colony) -> String:
 		Ship.At.SIGHTED:
 			return "A ship is coming in now."
 		Ship.At.HERE:
+			if Lading.is_loading(sim) and not Lading.wants_gold(sim):
+				return "The Phoenix lies here until %s, and would be glad of cedar to take home. She has %d of %d loads." % [Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold]
 			if Lading.is_loading(sim):
 				return "The ship waits to be filled with gold ore, lumber or clapboard, until %s. She has %d of %d loads. Her sailors have eaten %s of your food, and eat %s more every day." % [
 					Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold, Widgets.barrels(sim.ship.eaten), Widgets.barrels(B.SAILORS_EAT)
 				]
+			if Sailors.are_here(sim) and sim.ship.tools_had > 0:
+				return "The ship lies here until %s. Her sailors have had %d of your tools, for %s of food." % [
+					Calendar.text(maxi(sim.ship.sails_by, (sim.tick_count + sim.ship.ticks_left) / B.TICKS_PER_DAY)), sim.ship.tools_had, Widgets.barrels(sim.ship.tools_had * B.TOOL_BUYS)
+				]
+			if Sailors.keep_her(sim):
+				return "The ship lies here until %s." % Calendar.text(sim.ship.sails_by)
 			return "A ship is at the landing place. It sails in %s." % (
 				Widgets.days(ceili(sim.ship.ticks_left / float(B.TICKS_PER_DAY)))
 			)
@@ -307,6 +325,7 @@ func _write_rules(page: VBoxContainer) -> void:
 	_add_rule(page, "sabbath", "Keep the Sabbath", "A day of rest on Sundays", sabbath_ruled)
 	_add_rule(page, "idle", "No work, no food", "Those who won't work get half of what they need", idle_ruled)
 	_add_rule(page, "drill", "Drill on Saturdays", "The men at the bulwarks learn to shoot and to stand, and leave their posts for the day", drill_ruled)
+	_add_rule(page, "sailors", "No trading with the sailors", "Fewer tools go to the ship, and people mind", sailors_ruled)
 
 
 func _add_rule(page: VBoxContainer, rule: String, name: String, meaning: String, ruled: Signal) -> void:
@@ -320,6 +339,7 @@ func _show_rules(sim: Colony) -> void:
 	_show_rule("rations", sim.ration == B.Ration.SHORT, Food.can_cut_rations(sim))
 	_show_rule("sabbath", sim.keeps_sabbath, not Worship.chapels(sim).is_empty())
 	_show_rule("drill", sim.war.drills, not Militia.bulwarks(sim).is_empty())
+	_show_rule("sailors", sim.ship.forbids_trade, Sailors.are_here(sim) and (Sailors.has_watch(sim) or sim.ship.forbids_trade))
 	_show_rule("idle", sim.no_work_no_food, Discipline.has_watch(sim))
 	_no_rules.visible = not switches.values().any(func(each: CheckButton) -> bool: return each.visible)
 

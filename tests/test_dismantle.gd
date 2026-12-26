@@ -150,7 +150,7 @@ func test_dismantle_at_random() -> void:
 		_lend_seed(sim, 12)
 		var dice := RandomNumberGenerator.new()
 		dice.seed = seed_value + 920
-		for i in 90:
+		for i in 110:
 			var roll := dice.randf()
 			if roll < 0.35:
 				var kinds: Array = Defs.CAN_BUILD
@@ -164,7 +164,7 @@ func test_dismantle_at_random() -> void:
 				if kind == Defs.KITCHEN:  # It has to have a well by it.
 					for well in sim.buildings:
 						near = well.cell if well.kind == Defs.WELL and well.done else near
-				for reach in 10:
+				for reach in 10 if kind != Defs.KITCHEN else 30:
 					var cell := near + Vector2i(dice.randi_range(-reach, reach), dice.randi_range(-reach, reach))
 					if sim.map.in_bounds(cell) and Construction.placement_problem(sim, kind, cell, false, i % 4) == "":
 						var order := _order(sim, kind, cell)

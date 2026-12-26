@@ -60,6 +60,7 @@ var ate := 0  ## How bad the food was, the same way.
 var tainted := 0  ## What all the bad water and food so far has done to them.
 var taints: Array[int] = [0, 0, 0, 0, 0]  ## How much of that each Cause has done, but for CAUGHT.
 var sick_of := Cause.WATER  ## What made them sick, the last time they were.
+var came := 0  ## The day they landed.
 var idle_days := 0  ## In a row with nothing to do. See Discipline.goes_without().
 var sick := 0  ## Days of it left. They get little done, and aren't idle either.
 var water := B.Water.SWEET  ## What sort they are carrying.
@@ -256,6 +257,7 @@ func to_dict() -> Dictionary:
 		"tainted": tainted,
 		"taints": taints.duplicate(),
 		"sick_of": sick_of,
+		"came": came,
 		"idle_days": idle_days,
 		"sick": sick,
 		"water": water,
@@ -312,6 +314,7 @@ func from_dict(data: Dictionary) -> void:
 	for i in taints.size():
 		taints[i] = int(data["taints"][i])
 	sick_of = int(data["sick_of"]) as Cause
+	came = int(data["came"])
 	idle_days = int(data["idle_days"])
 	sick = int(data["sick"])
 	water = int(data["water"]) as B.Water

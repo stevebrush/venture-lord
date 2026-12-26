@@ -20,6 +20,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -1636,7 +1637,10 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 	var lit := fight.lit.filter(func(id: int) -> bool: return sim.building_by_id(id) != null)
 	if not lit.is_empty() and not Fire.is_burning(sim):
 		Fire.start_raid(sim, Array(lit, TYPE_INT, "", null))
+	var had_their_way := fight.barrels + fight.trampled > 0 or not lit.is_empty()
+	var hogs := Hogs.raid(sim) if had_their_way and fight.kind != Battle.Kind.TOWN else 0
 	war.notice(WarState.Notice.RESULT, sim.day(), {
+		"hogs": hogs,
 		"fight": fight.kind, "order": fight.order, "size": fight.size, "down": fight.down, "dead": fight.dead.duplicate(),
 		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled, "paid": fight.paid,
 		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "refused": fight.was_refused, "lit": lit.size(), "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,

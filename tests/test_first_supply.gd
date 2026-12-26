@@ -162,9 +162,36 @@ func test_supply_ship_waits() -> void:
 	check(not Lading.is_loading(sim) and sim.ship.at == Ship.At.SEA, "she is still about")
 	check(sim.ship.due >= 350, "the next is due on day %d" % sim.ship.due)
 	_land(sim)
-	check(not Lading.is_loading(sim), "the Phoenix waits too")
-	_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, B.SHIP_STAYS + 3)
-	check(sim.ship.at != Ship.At.HERE, "the Phoenix stays")
+
+
+## She would be glad of cedar, and lies there until June, but costs nothing.
+func test_supply_the_phoenix_takes_cedar() -> void:
+	check_eq(Calendar.text(Voyages.JAMESTOWN[1]["sails_by"]), "2 June 1608", "when Nelson sailed")
+	for given: int in [0, B.CEDAR]:
+		var sim := _jamestown()
+		_skip_to(sim, 350)
+		sim.ship.landings.append({"day": 250, "met": [], "missed": [], "food": 0, "axes": 0, "hooks": 0, "muskets": 0, "copper": 0, "people": 0, "wives": 0, "bonus": 0})
+		sim.ship.lumber = 12
+		_land(sim)
+		check(Lading.is_loading(sim) and not Lading.takes_ore(sim), "she waits for gold, or not at all")
+		check_eq(Construction.waits_for(sim, Defs.DIGGINGS), Defs.Unlock.GOLD, "what digging waits for")
+		check_eq(Lading.aboard(sim), 0, "aboard")
+		_run(sim, 5)
+		check_eq(sim.ship.eaten, 0, "barrels her sailors ate")
+		_lend(sim, 100)
+		sim.apply_command({"type": "load_lumber", "count": given})
+		check_eq([sim.ship.cedar, sim.ship.lumber], [given, 12], "cedar, and what went home before")
+		check_eq(Lading.is_loading(sim), given == 0, "whether she still waits")
+		check_eq(_reload(sim).ship.cedar, given, "cedar, on loading")
+		var said := Standing.weigh(sim, true).filter(func(each: Array) -> bool: return each[0] == Standing.Matter.CEDAR)
+		check_eq(said, [] if given == 0 else [[Standing.Matter.CEDAR, B.FOR_CEDAR, B.CEDAR]], "what London will think")
+		check(not Standing.weigh(sim).any(func(each: Array) -> bool: return each[0] == Standing.Matter.CEDAR), "people here know what it sold for")
+		if given == 0:
+			_skip_to(sim, 390)
+			_run_until(sim, func() -> bool: return sim.ship.at != Ship.At.HERE, 10)
+			check_eq(sim.day(), 398, "the day she goes, empty")
+		_land(sim)
+		check_eq(sim.ship.cedar, 0, "cedar left to judge")
 
 
 func test_supply_lumber_fills_her() -> void:

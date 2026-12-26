@@ -10,6 +10,7 @@ const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const BattleView := preload("res://scripts/view/map/battle_view.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
+const HogsView := preload("res://scripts/view/map/hogs_view.gd")
 const RatsView := preload("res://scripts/view/map/rats_view.gd")
 const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
@@ -62,6 +63,7 @@ var forest := ForestView.new()
 var buildings := BuildingsView.new()
 var people := PeopleView.new()
 var band: BandView  ## The armed men who come with the neighbors the first time.
+var hogs := HogsView.new()
 var rats := RatsView.new()  ## About the stores.
 var birds := BirdsView.new()  ## Vultures over the dead.
 var season := SeasonView.new()
@@ -115,6 +117,7 @@ func setup(sim: Colony) -> void:
 	palisade.setup(land, models)
 	battles.setup(people, land, buildings, sea)
 	birds.setup(land)
+	hogs.setup(land)
 	rats.setup(land)
 	wildfowl.setup(sim.map)
 	camp.setup(land, models)
@@ -135,7 +138,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, rats, birds, wildfowl, journeys, sea, boats, _ghost, _pegs, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, sea, boats, _ghost, _pegs, selection, cursor, reach, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR:
 		_pictures[kind] = _take_picture(kind)
@@ -192,6 +195,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	battles.show_state(sim, between, delta, speed)
 	people.show_state(sim, between, delta, speed)
 	band.show_state(sim, camp.tents, between, delta, speed)
+	hogs.show_state(sim, delta, speed)
 	rats.show_state(sim, delta, speed)
 	birds.show_state(sim, delta, speed)
 	wildfowl.show_state(sim, delta, speed)

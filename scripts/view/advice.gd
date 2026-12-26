@@ -19,9 +19,11 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Research := preload("res://scripts/sim/research.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
@@ -117,7 +119,9 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	var camped := _camped_out(sim)
 	if camped != "" and is_cold and not sickness.contains("the cold"):
 		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, too far from their beds. I'd bring them in before it turns cold, or build them a roof out there." % camped])
-	if Lading.is_loading(sim):
+	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
+		said.append([Widgets.SAILOR, "Captain Nelson has shared his stores with us like an honest man, and he'll go home empty. If there's cedar to spare, I'd put it aboard. London would take it kindly."])
+	elif Lading.is_loading(sim):
 		if sim.ship.ore > 0 and Lading.aboard(sim) * 2 < sim.ship.hold:
 			said.append([Widgets.SOLDIER, "No talk, no hope and no work but dig gold. If it is gold. I've seen its like in the Low Countries, and it bought nothing. Fill her with lumber and be rid of her."])
 		else:
@@ -128,6 +132,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "All that smoke far up the smaller river is somebody's hearths. They'll have their corn in too. I'd take the shallop up, with copper, and ask."])
 	if _sailors_will_trade(sim):
 		said.append([Widgets.SAILOR, "When a ship comes in, every sailor aboard trades on the sly. I've done it myself. If you've copper to spend, spend it before they do."])
+	if sim.hogs > 0 and Hogs.pens(sim).is_empty() and not Warnings.is_coming(sim, Defs.HOG_PEN):
+		said.append([Widgets.SOLDIER, "The hogs are loose, and rooting further off every day. Give them a pen, or eat them while we have them."])
 	if sim.thefts > sim.thieves_caught and not _has(sim, Defs.WATCH_HOUSE):
 		said.append([Widgets.SOLDIER, "Food is going missing, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch.", "Have our engineer work out a watch house.", "Hungry men will steal.")])
 	var bad := sim.total_bad()
@@ -231,6 +237,15 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Too many have died", Widgets.SOLDIER, "That's too many in the ground too fast, and the living have nowhere to take it. An old sail slung between trees is no church. Ask our engineer to work out a chapel.")
 		Warnings.Kind.HOMES:
 			return _says("People need homes of their own", Widgets.SAILOR, "They lie thirty to a room, and what one man has on Monday they all have by Sunday. It's no place to put a family, either. Ask our engineer to work out a house.")
+		Warnings.Kind.HOGS:
+			return _says("The Phoenix has brought sows", Widgets.SOLDIER, "Three sows, and in pig by the look of them. That's pork for a day or two, if you say so. My father went hungry a whole winter sooner than touch his. Give them a pen, and leave them be, and there'd be more hogs here than people one day. They'll wander off into the woods without one.")
+		Warnings.Kind.SAILORS:
+			var hers := "A watch at the landing would stop the most of it, and they'll hate you for that." if Sailors.has_watch(sim) else "We've no watch to stop it."
+			return _says("Our tools are going to the ship", Widgets.SAILOR, "%d tools gone since she dropped anchor, and there's butter and ship's cheese in half the tents. They row out after dark, and the sailors sell the lot to the %s for furs. I know how it's done, for I've done it. %s You could send her home now, and answer to London for it. Or let it be, if we need the food more than the axes." % [
+				sim.ship.tools_had, sim.neighbors.people()["name"], hers
+			])
+		Warnings.Kind.NEWCOMERS:
+			return _says("They weren't here last summer", Widgets.SOLDIER, "The new men say the worst is over. They never saw this place in the heat. I think the sickness will find them first, as it found us. Before it turns hot, I want them drinking from a good well, and under a roof.")
 		Warnings.Kind.STURGEON:
 			return _says("Sturgeon!", Widgets.SAILOR, "Come down to the water, quick! Fish as long as two men, leaping clear out of the river, more than I've seen in all my years at sea. The whole river's alive with them. Get every net we have in the water!")
 		Warnings.Kind.ENGINEER:
@@ -370,7 +385,7 @@ static func _sailors_will_trade(sim: Colony) -> bool:
 static func _can_fetch_corn(sim: Colony) -> bool:
 	if not _can_buy_corn(sim) or not Calendar.is_in_season(sim.day(), CORN_IS_IN, SAILORS_TOLD):
 		return false
-	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null:
+	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null or sim.neighbors.is_about():
 		return false
 	return not sim.reports.any(func(report: Dictionary) -> bool:
 		return report["goal"] == Expedition.Goal.TOWN and Calendar.is_in_season(report["day"], CORN_IS_IN, SAILORS_TOLD) and sim.day() - report["day"] < SETTLED_BY

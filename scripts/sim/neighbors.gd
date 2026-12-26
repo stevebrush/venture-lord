@@ -43,7 +43,7 @@ var gifts: Array[int] = []  ## To choose from, until the player has. See gifts.g
 
 ## Whether they come first and bargain as those round Jamestown did. See Place.
 var bargains_hard := false
-var relief_from := -1  ## The day from which they give corn to whoever comes for it, or less than 0.
+var relief_from := -1  ## The day from which they give corn to those short of it, or less than 0.
 var helped := 0  ## How many times they have brought food to the starving,
 var helped_on := -1  ## and the last day they set out to, or -1.
 var given := 0  ## Barrels they have brought this time, for nothing.

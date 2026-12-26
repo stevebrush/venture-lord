@@ -422,6 +422,12 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "copper_falls":
 			lines.append("The sailors are trading copper with the %s as they please. Yours will buy less." % sim.neighbors.people()["name"])
 			bad = true
+		elif item["kind"] == "hog_gone":
+			lines.append("%s %s" % ["Somebody has killed a hog in the night, and eaten it." if item["why"] == "stolen" else "A hog has wandered off into the woods, as there is no pen.", "That was the last." if item["left"] == 0 else "%d left." % item["left"]])
+			bad = true
+		elif item["kind"] == "sailors_had":
+			lines.append("The sailors have had %s more from your people, for %s of food." % ["a tool" if item["tools"] == 1 else "%d tools" % item["tools"], Widgets.barrels(item["food"])])
+			bad = true
 		elif item["kind"] == "river_fresh":
 			lines.append("The river tastes sweet again.")
 		elif item["kind"] == "river_salt":

@@ -4,6 +4,10 @@ extends SceneTree
 ##   Godot --headless --path . --script res://tools/balance.gd -- --from=0 --to=8 --days=365
 ##
 ## It builds a graveyard once someone has died.
+## Add --hogs=keep to pen the sows that the Phoenix brings, or --hogs=eat to eat them. Otherwise they stray.
+## Add --sailors=forbid (with --watch=yes) or --sailors=send for what is done about the trade with the second supply.
+## Add --save=/tmp/game to keep how each map stood at the end, and --load=/tmp/game to go on from there
+## up to --days, so that several ways to play a later year needn't each play the ones before it.
 ## Add --james=0 to play the Jamestown scenario, or another number for land like it.
 ## Add --watch=yes to build a watch house after the first well.
 ## Add --chapel=keep to build a chapel after the first well and keep the Sabbath, or
@@ -76,7 +80,9 @@ const Patience := preload("res://scripts/sim/patience.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Research := preload("res://scripts/sim/research.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
@@ -145,6 +151,9 @@ func _play(seed_value: int, days: int) -> void:
 			place.fighting = true
 			place.temper = Place.Temper[_options["temper"].to_upper()]
 		sim.setup(seed_value, place)
+	if _options.has("load"):
+		sim = Colony.new()
+		sim.from_dict(JSON.parse_string(FileAccess.get_file_as_string("%s_%d.json" % [_options["load"], seed_value])))
 	if _options.has("shipfood"):
 		sim.ship.food_sent = int(_options["shipfood"])
 	if _options.has("barrels"):
@@ -155,7 +164,7 @@ func _play(seed_value: int, days: int) -> void:
 	_was_sick.clear()
 	var first_year := -1
 	var lived := 0  ## Days, by everyone together.
-	for tick in days * B.TICKS_PER_DAY:
+	for tick in range(sim.tick_count, days * B.TICKS_PER_DAY):
 		if tick % (B.TICKS_PER_DAY / 2) == 0:
 			_govern(sim)
 		if Trading.party_in_town(sim) != null:  # It won't wait long.
@@ -170,6 +179,8 @@ func _play(seed_value: int, days: int) -> void:
 				_note_month(sim, seed_value)
 		if first_year < 0 and sim.day() == 245:  # New Year.
 			first_year = sim.dead.size()
+	if _options.has("save"):
+		FileAccess.open("%s_%d.json" % [_options["save"], seed_value], FileAccess.WRITE).store_string(sim.to_json())
 	_note_wells(sim)
 	if sim.war.is_on:
 		print("  fights ", sim.war.notices.filter(func(given: Dictionary) -> bool: return given.has("fight")).map(func(given: Dictionary) -> String:
@@ -214,7 +225,8 @@ func _note_month(sim: Colony, seed_value: int) -> void:
 		"cooked": sim.barrels_cooked, "cold": sim.barrels_eaten_cold, "lost": sim.barrels_spoiled, "smoked": sim.barrels_smoked, "gnawed": sim.barrels_gnawed,
 		"ship": sim.ship.landings.reduce(func(total: int, each: Dictionary) -> int: return total + int(each["food"]), 0), "bought": sim.food_bought, "stolen": sim.thefts, "fell": _fell,
 		"boards": sim.clapboard, "lumber": Construction.lumber_to_spare(sim), "roof": Housing.housed(sim),
-		"cold_homes": sim.buildings.filter(func(each: Building) -> bool: return each.is_cold).size(), "to_burn": Winter.until_spring(sim),
+		"cold_homes": sim.buildings.filter(func(each: Building) -> bool: return each.is_cold).size(), "to_burn": Winter.until_spring(sim), "hogs": sim.hogs, "new": Health.count_new(sim),
+		"tools": Sailors.WANTED.map(func(tool: B.Good) -> int: return Tools.total(sim, tool)),
 	}))
 	_idle = 0
 	_days = 0
@@ -249,6 +261,15 @@ func _does_without(kind: String) -> bool:
 
 
 func _govern(sim: Colony) -> void:
+	if sim.hogs > 0 and _options.get("hogs", "") == "eat":
+		sim.apply_command({"type": "slaughter", "count": sim.hogs})
+	elif sim.hogs > 0 and _options.get("hogs", "") == "keep" and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HOG_PEN):
+		_build(sim, Defs.HOG_PEN)
+	if Sailors.keep_her(sim) and sim.ship.tools_had >= B.WARN_TOOLS:
+		if _options.get("sailors", "") == "forbid" and not sim.ship.forbids_trade:
+			sim.apply_command({"type": "forbid_sailors", "on": true})
+		elif _options.get("sailors", "") == "send":
+			sim.apply_command({"type": "send_ship_home"})
 	_put_to_study(sim)
 	_answer(sim)
 	if _options.get("burn", "") == "yes":

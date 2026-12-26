@@ -52,7 +52,7 @@ const TAB_OF := {
 	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER,
 	Defs.CLAPBOARD_YARD: Tab.SHELTER, Defs.DIGGINGS: Tab.SHELTER, Defs.OUTPOST: Tab.SHELTER, Defs.HOUSE: Tab.SHELTER,
 	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
-	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD,
+	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
 	Defs.FIELD: Tab.FOOD,
 	Defs.PALISADE: Tab.ORDER,
 	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
@@ -160,7 +160,7 @@ func _turn_to(wanted: Tab) -> void:
 
 ## What isn't shown at all yet: whatever there has been no cause to think of. So all that is
 ## grayed out is for the engineer to work out, or has been spoken of and needs a ship.
-const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.SAILED, Defs.Unlock.WAR]
+const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.HOGS, Defs.Unlock.SAILED, Defs.Unlock.WAR]
 
 
 func _is_offered(kind: String) -> bool:

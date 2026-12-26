@@ -65,6 +65,26 @@ const SAILORS_EAT := 1  ## Barrels a day, while a ship waits to be loaded. There
 const ORE_TICKS := 8 * TICKS_PER_DAY  ## For one person to dig a load.
 const LUMBER_FOR_ONE := 10  ## Loads sent home for each point of London's good opinion.
 const FOR_LUMBER := 4  ## At most.
+const CEDAR := 20  ## Loads of lumber that the Phoenix would be glad of.
+const FOR_CEDAR := 5  ## If she gets them all.
+## The sailors of the second supply trade for the colony's tools. Each day so many in a thousand
+## of those there are go to them, or WATCHED_LEAK percent of that if it is forbidden and there
+## is a watch. TOOL_BUYS is the barrels that come ashore for each.
+const TOOLS_LEAK := 18
+const WATCHED_LEAK := 20
+const TOOL_BUYS := 1
+const TRADE_TOLD := 7  ## Days between one count of what is gone and the next.
+const WARN_TOOLS := 2  ## Tools gone before an adviser speaks of it.
+const AGAINST_HURRY := -5  ## For sending a ship home before she had done what she came for.
+## Hogs. See hogs.gd. Each breeds so many of these parts of another in a day, so that 3 are 60 in
+## a year and a half. With no pen, one strays in every HOG_STRAYS days.
+const HOGS_BREED := 55
+const HOG_WHOLE := 10000
+const HOGS_IN_PEN := 30
+const HOG_STRAYS := 20
+const HOG_BARRELS := 2  ## Of pork, salted down.
+const HOG_THEFT := 12  ## Chances in a hundred each day that one is stolen, if everyone is hungry.
+const HOGS_RAIDED := 34  ## Percent that raiders kill, if they have their way.
 const AGAINST_DIRT := -4  ## For sending home worthless ore.
 
 ## The fire of the first winter. See fire.gd.
@@ -200,7 +220,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -208,7 +228,7 @@ const COMPLAINTS := {
 	Complaint.HATED_JOB: -30, Complaint.HARD_LABOR: -20, Complaint.GRIEF: -35,
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
-	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40,
+	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -454,6 +474,12 @@ const SNOW_WALKS := 75  ## Percent of the usual pace, while it lies.
 const TAINT_LASTS := 98  ## Percent left after a day.
 const SICKENS_AT := 800
 const SICK_ODDS := 2
+## Whoever came since the last summer, at Jamestown, falls sick this much as often in their first,
+## in percent, from June to September. By July 1608 "the last Supply were all sicke".
+const NEW_SICKEN := 200
+const FIRST_SUMMER := Vector2i(6, 9)
+const WARN_SUMMER := Vector2i(5, 20)  ## When it is spoken of, as (month, day),
+const WARN_NEW := 10  ## if there are so many of them.
 const SICK_OUTSIDE := 150  ## Percent of that for anyone with no home, and
 const SICK_HUNGRY := 150  ## for anyone hungry.
 ## Sleeping beside someone who is sick: each day has this many chances in 100,000 for
@@ -756,10 +782,11 @@ const COME_TO_TRADE := Vector2i(34, 42)  ## Days until some of them come again, 
 ## Whoever wants their corn then has to go for it.
 const STAY_HOME := Vector2i(9, 10)
 const FIRST_SEEN_FROM := 14  ## Steps from the colony when somebody raises the alarm.
-## In the first autumn they give corn and bread, for nothing, to the first who come to their town.
+## In the first autumn they bring corn and bread, for nothing, once.
 const RELIEF_FROM := 123  ## 1 September.
 const RELIEF_UNTIL := 200
 const RELIEF := 30  ## Barrels.
+const RELIEF_LEAST := 8  ## They wouldn't walk so far with fewer.
 const RELIEF_NEEDED := Vector2(30.0, 60.0)  ## Days of food with which they give all of it, and none.
 ## In the first winter, until a ship comes, they bring HELP barrels to a colony that is starving,
 ## if they think well enough of it: when it has food for less than HELP_AT days, up to HELPS times,

@@ -26,6 +26,8 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Ship := preload("res://scripts/sim/ship.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -297,7 +299,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 ## What the Build window doesn't show at the landing.
 const LATER: Array[String] = [
 	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.COOPERAGE,
-	Defs.DIGGINGS, Defs.PALISADE,
+	Defs.DIGGINGS, Defs.HOG_PEN, Defs.PALISADE,
 ]
 
 
@@ -350,6 +352,52 @@ func test_building_what_an_adviser_suggests() -> void:
 	check(build.engineer.text.contains("a well") and not hud._build_dot.visible, "of the engineer it says '%s'" % build.engineer.text)
 	sim.studied[Defs.WELL] = int(Defs.DEFS[Defs.WELL]["study"])
 	check_eq(await _tiles_on(tabs[Defs.WELL]), [Defs.COOK_FIRE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.WELL], "food once a well can be dug, with the newest last")
+	_main.queue_free()
+	await _frames(2)
+
+
+## What can be done about the sows and the sailors' trade is chosen where the game stops for them,
+## and the trade can be thought better of at the desk.
+func test_choosing_what_an_adviser_offers() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.place = Place.jamestown()
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var hud := _main._hud
+	_main._close_windows()
+	sim.apply_command({"type": "dev_unlock", "on": true})
+	var stop := func(order: Dictionary) -> void:
+		check_eq(sim.apply_command(order), "", "what brings it up")
+		Main.is_quiet = false
+		_main._stop_for_player()
+		Main.is_quiet = true
+	stop.call({"type": "dev_hogs", "count": 3})
+	await _frames(2)
+	check(hud.warning.visible and hud.warning.go_button.visible and not hud.warning.send_button.visible, "what can be done about the sows")
+	await _click(_middle(hud.warning.eat_button))
+	await _frames(2)
+	check(not hud.warning.visible and sim.hogs == 0, "the sows aren't eaten")
+
+	sim.ship.landings.append({"day": 0, "met": [], "missed": [], "food": 0, "axes": 0, "hooks": 0, "muskets": 0, "copper": 0, "people": 0, "wives": 0, "bonus": 0})
+	_main._ships_met = 1
+	sim.ship.at = Ship.At.HERE
+	sim.ship.ticks_left = 5 * B.TICKS_PER_DAY
+	sim.ship.trades = true
+	sim.ship.sails_by = 60
+	stop.call({"type": "dev_sailors"})
+	await _frames(2)
+	check(hud.warning.visible and hud.warning.forbid_button.disabled and not hud.warning.eat_button.visible, "it can be forbidden with no watch")
+	await _click(_middle(hud.warning._done))
+	await _frames(2)
+	check(not hud.warning.visible and Sailors.keep_her(sim) and not sim.ship.forbids_trade, "letting it be changes something")
+	await _click(_button("Desk"))
+	await _frames(2)
+	check(not hud.desk.load_button.visible, "there is a button to load her")
+	await _click(_button("Send her home"))
+	await _frames(2)
+	check(sim.ship.was_hurried and not hud.desk.send_button.visible, "she isn't sent home")
 	_main.queue_free()
 	await _frames(2)
 

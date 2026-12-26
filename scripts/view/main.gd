@@ -287,6 +287,11 @@ func _ready() -> void:
 		_map.eye.locked = false
 		_stop_for_player()
 	)
+	_hud.desk.ordered.connect(command)
+	_hud.warning.ordered.connect(func(order: Dictionary) -> void:
+		command(order)
+		_hud.warning.read.emit()
+	)
 	_hud.warning.build_wanted.connect(func(kind: String) -> void:
 		_hud.warning.hide()
 		_map.eye.locked = false

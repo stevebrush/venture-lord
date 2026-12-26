@@ -260,7 +260,8 @@ func _refresh() -> void:
 			_offer.text = "%s has heard how it goes with you. He gives them %s of corn, and asks for nothing." % [people["leader"], Widgets.barrels(_party.given)]
 	elif near.given > 0:
 		_title.text = "%s has brought you corn" % people["speaker"]
-		_offer.text = "They have heard that you are starving, and bring %s of corn. They ask for nothing." % Widgets.barrels(near.given)
+		var why := "Their harvest is in. They can see how thin your men are" if _sim.day() < B.HELP_FROM else "They have heard that you are starving"
+		_offer.text = "%s, and bring %s of corn and bread. They ask for nothing." % [why, Widgets.barrels(near.given)]
 	if _offer.text == "" and _party == null and Patience.is_uneasy(_sim):
 		_offer.text = "“%s”" % WarWords.COMPLAINTS[Patience.worst(_sim)]
 	_offer.visible = _offer.text != ""

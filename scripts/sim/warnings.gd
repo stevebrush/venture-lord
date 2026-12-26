@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, FAREWELL }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, FAREWELL, SAILORS, NEWCOMERS, HOGS }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -19,6 +19,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Research := preload("res://scripts/sim/research.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -31,13 +32,13 @@ const BUILDS := {
 	Kind.FISH_LEAVE: Defs.HUNTING_CAMP, Kind.DEAD: Defs.GRAVEYARD,
 }
 ## News, and not trouble, that comes before any of it.
-const FIRST: Array[Kind] = [Kind.STURGEON, Kind.ENGINEER]
+const FIRST: Array[Kind] = [Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
 ## Those that are news even when what would help has to wait for a ship. The rest are kept
 ## until it has come.
 const TOLD_ANYWAY: Array[Kind] = [Kind.WATER, Kind.THEFT]
 
 ## The kinds that are worth saying again, this many days later. The rest are said once.
-const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300, Kind.FIREWOOD: 300}
+const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300, Kind.FIREWOOD: 300, Kind.NEWCOMERS: 300}
 
 
 static func new_day(sim: Colony) -> void:
@@ -66,6 +67,14 @@ static func new_day(sim: Colony) -> void:
 static func say_farewell(sim: Colony) -> void:
 	if not sim.settlers.is_empty():
 		sim.warnings.append({"kind": Kind.FAREWELL, "day": sim.day(), "building": Defs.CLAPBOARD_YARD})
+
+
+## Says one of them now, perhaps of something to build.
+static func say(sim: Colony, kind: Kind, building := "") -> void:
+	var given := {"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "sick_of": Health.main_cause(sim)}
+	if building != "":
+		given["building"] = building
+	sim.warnings.append(given)
 
 
 static func _may_say(sim: Colony, kind: Kind) -> bool:
@@ -145,6 +154,10 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return Winter.is_short(sim)
 		Kind.FISH_LEAVE:  # At Jamestown, where there is little else to eat that winter.
 			return sim.ship.is_real and Calendar.is_in_season(sim.day(), B.WARN_FISH_LEAVE, B.FISH_RETURN) and not has(sim, Defs.HUNTING_CAMP, true)
+		Kind.SAILORS:
+			return Sailors.keep_her(sim) and sim.ship.tools_had >= B.WARN_TOOLS
+		Kind.NEWCOMERS:
+			return Calendar.is_in_season(sim.day(), B.WARN_SUMMER, Vector2i(B.FIRST_SUMMER.x + 1, 1)) and Health.count_new(sim) >= B.WARN_NEW
 		Kind.STURGEON:
 			return Fishing.season(sim) == Fishing.Season.RUN
 		Kind.ENGINEER:

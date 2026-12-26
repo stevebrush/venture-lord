@@ -16,8 +16,10 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Sailors := preload("res://scripts/sim/sailors.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -136,6 +138,11 @@ func _add_jamestown() -> void:
 		_add_event(line, SHIPS[i], {"type": "dev_ship"}, "Comes into sight now. The one before it has to have come and gone", func(sim: Colony) -> bool:
 			return sim.ship.at == Ship.At.SEA and sim.ship.landings.size() == i
 		)
+		if i == 1:
+			_add_event(line, "Three sows", {"type": "dev_hogs", "count": 3}, "As the Phoenix lands them. Again for three more", func(_sim: Colony) -> bool: return true)
+			_add_event(line, "The new men's summer", {"type": "dev_newcomers"}, "An adviser speaks of it. They sicken twice as often until October", func(sim: Colony) -> bool: return Health.count_new(sim) > 0)
+		elif i == 2:
+			_add_event(line, "Tools go to the ship", {"type": "dev_sailors"}, "Two of them, and an adviser speaks of it", Sailors.keep_her)
 		if i == 0:
 			_add_event(line, "Fire", {"type": "dev_fire"}, "In the building where most people sleep", _can_burn)
 			_add_event(line, "Meet the Chickahominy", {"type": "dev_meet"}, "Their smoke is seen the day after the ship lands", func(sim: Colony) -> bool:

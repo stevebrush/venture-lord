@@ -22,12 +22,13 @@ const COOPERAGE := "cooperage"
 const OUTPOST := "outpost"
 const DIGGINGS := "diggings"
 const CLAPBOARD_YARD := "clapboard_yard"
+const HOG_PEN := "hog_pen"
 const PALISADE := "palisade"
 const BULWARK := "bulwark"  ## At a corner of a palisade, which it goes up and comes down with.
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, CLAPBOARD_YARD, DIGGINGS,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, HOG_PEN, CLAPBOARD_YARD, DIGGINGS,
 ]
 
 ## The same, only where there is fighting. See war.gd.
@@ -56,9 +57,9 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## dying, the colony being in TROUBLE for want of it or London ordering it, and then the
 ## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
 ## SAILED is the ship that brought the colony, on her way home.
-## WAR is trouble with the neighbors.
+## WAR is trouble with the neighbors. HOGS is having some.
 ## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, SAILED, WAR }
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, SAILED, WAR, HOGS }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -350,6 +351,22 @@ const DEFS := {
 		"homes": 0,
 		"unlock": Unlock.SAILED,
 		"open": true,
+	},
+	# Rails round a patch of mud, with a low shelter. Nobody has to work there. See hogs.gd.
+	HOG_PEN: {
+		"name": "Hog pen",
+		"size": Vector2i(3, 3),
+		"timber": 6,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.HOGS,
 	},
 	# Pits by the water, where refiners look for gold. See mining.gd.
 	DIGGINGS: {

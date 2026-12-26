@@ -281,6 +281,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["needs a ship", "Nobody here knows how to make one. A ship from England may bring someone who does."]
 		Defs.Unlock.WAR:
 			return ["not needed", "Nobody has given you cause to."]
+		Defs.Unlock.HOGS:
+			return ["no hogs", "There are no hogs to keep in it."]
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
@@ -312,6 +314,7 @@ const PURPOSES := {
 	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
 	Defs.COOPERAGE: "Keeps the casks tight in stores near it, and makes barrel staves.",
 	Defs.CLAPBOARD_YARD: "Splits lumber into thin boards. London has a use for them.",
+	Defs.HOG_PEN: "Hogs breed in it, up to %d, if they are left be." % B.HOGS_IN_PEN,
 	Defs.DIGGINGS: "Pits where the refiners think there is gold.",
 	Defs.SMOKEHOUSE: "Smokes fish and venison, so that they keep.",
 	Defs.GRAVEYARD: "Its crew bring in the dead, and bury them.",
@@ -606,6 +609,7 @@ const COMPLAINTS := {
 	B.Complaint.UNBURIED: "The dead lie unburied",
 	B.Complaint.WHIPPED: "I was whipped",
 	B.Complaint.NO_WORK_NO_FOOD: "No work, so no food",
+	B.Complaint.NO_TRADE: "The sailors have butter and cheese, and we may not buy it",
 	B.Complaint.RATS: "Rats ran over me in the night",
 }
 const PLEASURES := {

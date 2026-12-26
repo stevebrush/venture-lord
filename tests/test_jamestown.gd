@@ -76,7 +76,6 @@ func test_jamestown_corn_unasked() -> void:
 	check(not Trading.has_relief(sim), "they would give corn before their harvest")
 	_skip_to(sim, B.RELIEF_FROM + 1)
 	check(Trading.has_relief(sim), "they have none to give")
-	check_eq(sim.neighbors.visit, Neighbors.Visit.AWAY, "they come with it themselves")
 	var party := Expedition.new()
 	var beach := sim.buildings[0]
 	beach.stock.clear()
@@ -89,6 +88,37 @@ func test_jamestown_corn_unasked() -> void:
 	check_eq(party.given, B.RELIEF, "barrels given to the hungry")
 	check(not Trading.has_relief(sim), "there is more for the next who come")
 	check(_reload(sim).to_json() == sim.to_json(), "differs on loading")
+
+
+## In September they carry it to the colony, though it is their harvest and they come for nothing else.
+func test_jamestown_corn_is_brought() -> void:
+	for barrels: int in [0, 2000]:
+		var sim := _jamestown()
+		Trading.meet(sim)
+		_skip_to(sim, B.RELIEF_FROM + 1)
+		var near := sim.neighbors
+		near.visit = Neighbors.Visit.AWAY
+		near.ticks_left = 1
+		for each in sim.buildings:
+			each.stock.clear()
+		sim.buildings[0].add(B.Good.FOOD, barrels)
+		check_eq(Trading.would_relieve(sim), barrels == 0, "whether they would, with %d barrels" % barrels)
+		Trading.update_neighbors(sim)
+		check_eq(near.visit, Neighbors.Visit.AWAY, "they come to trade in their harvest")
+		Trading.new_day(sim)
+		if barrels > 0:
+			check_eq(near.visit, Neighbors.Visit.AWAY, "they bring corn to those with plenty")
+			check(Trading.has_relief(sim), "none is left for when they need it")
+			continue
+		check_eq([near.visit, near.given], [Neighbors.Visit.COMING, B.RELIEF], "who comes, and with what")
+		near.pos = Vector2(near.path[-1])
+		near.path.clear()
+		Trading.update_neighbors(sim)
+		check_eq(sim.total_stored(B.Good.CORN), B.RELIEF, "barrels of corn they brought")
+		check_eq(near.presses, 100, "what they ask for more that day")
+		Trading.end_visit(sim)
+		near.visit = Neighbors.Visit.AWAY
+		check(not Trading.would_relieve(sim), "they bring it twice")
 
 
 func test_jamestown_no_corn_for_an_enemy() -> void:

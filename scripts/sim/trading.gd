@@ -204,6 +204,12 @@ static func new_day(sim: Colony) -> void:
 		if gone > 0:
 			near.pos = Vector2(near.path[gone - 1])
 			near.path = near.path.slice(gone)
+	if would_relieve(sim):
+		var corn := _relief(sim)
+		invite(sim)
+		if near.visit == Neighbors.Visit.COMING:
+			near.given = corn
+			near.relief_from = -1
 	if would_help(sim):
 		invite(sim)
 		if near.visit == Neighbors.Visit.COMING:
@@ -218,18 +224,29 @@ static func new_day(sim: Colony) -> void:
 			sim.others[goal].copper_worth = near.copper_worth
 
 
-## Corn and bread they give to a party that comes to their town in the first autumn, once. "It
-## pleased God, after a while, to send those people to relieve us with victuals," wrote George
-## Percy of September 1607. They can see how people are fed: all of it goes to those with nothing
-## in store, less to those with more, and none to a colony that is well provided for.
+## The same corn and bread, to a party that comes to their town before they have brought it.
 static func give_relief(sim: Colony, party: Expedition) -> void:
 	var near := sim.neighbors
 	if not has_relief(sim):
 		return
-	var need := clampi(roundi((B.RELIEF_NEEDED.y - Food.days_of_food(sim)) * 100.0 / (B.RELIEF_NEEDED.y - B.RELIEF_NEEDED.x)), 0, 100)
-	party.given = B.RELIEF * (60 + near.regard * 4 / 5) / 100 * need / 100
+	party.given = _relief(sim)
 	if party.given > 0:
 		near.relief_from = -1
+
+
+## How many barrels that is. They can see how people are fed: all of it goes to those with nothing
+## in store, less to those with more, and none to a colony that is well provided for.
+static func _relief(sim: Colony) -> int:
+	var need := clampi(roundi((B.RELIEF_NEEDED.y - Food.days_of_food(sim)) * 100.0 / (B.RELIEF_NEEDED.y - B.RELIEF_NEEDED.x)), 0, 100)
+	var barrels := B.RELIEF * (60 + sim.neighbors.regard * 4 / 5) / 100 * need / 100
+	return barrels if barrels >= B.RELIEF_LEAST else 0
+
+
+## Whether they would bring corn and bread to the colony in its first autumn, unasked and once,
+## though it is their harvest. "It pleased God, after a while, to send those people to relieve us
+## with victuals," wrote George Percy of September 1607.
+static func would_relieve(sim: Colony) -> bool:
+	return has_relief(sim) and sim.neighbors.is_met and sim.neighbors.visit == Neighbors.Visit.AWAY and _relief(sim) > 0 and _is_free_to_come(sim)
 
 
 static func has_relief(sim: Colony) -> bool:
@@ -306,7 +323,11 @@ static func update_neighbors(sim: Colony) -> void:
 
 ## Not while they are needed at home, or a party is on its way to trade with them there.
 static func _would_come(sim: Colony) -> bool:
-	return not sim.neighbors.stays_home(sim.day()) and not War.keeps_away(sim) and not sim.parties.any(func(each: Expedition) -> bool:
+	return not sim.neighbors.stays_home(sim.day()) and _is_free_to_come(sim)
+
+
+static func _is_free_to_come(sim: Colony) -> bool:
+	return not War.keeps_away(sim) and not sim.parties.any(func(each: Expedition) -> bool:
 		return each.goal == Expedition.Goal.TOWN
 	)
 
