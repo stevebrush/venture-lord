@@ -85,6 +85,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				_chapel_windows(maker, size / 2.0 - Vector2(INSET, INSET), 0.72)
 			if stage == STAGES:
 				_bells(maker, Vector3(-(size.x / 2.0 - INSET) + 0.12, 1.62, 0.0))
+		Defs.SAIL_CHURCH:
+			_sail_church(maker, size, stage)
 		Defs.BUNKHOUSE:
 			_house(maker, thatch, size, 0.62, 1.34, DAUB if goods == 0 else BOARDS, stage, false, 1.0, goods > 0)
 			if stage >= 4:
@@ -980,6 +982,48 @@ func _roof(maker: Maker, half: Vector2, eave: float, ridge: float, over := 0.17)
 	for side: float in [-1.0, 1.0]:  # A second layer pegged over the ridge.
 		var turn := Basis(Vector3.RIGHT, side * atan(fall))
 		maker.box(Vector3(0, ridge + THICK - 0.035, side * 0.085), Vector3(half.x * 2.0 + over * 2.0 + 0.03, 0.05, 0.24), THATCH * 0.80, turn)
+
+
+## An old sail, patched, slung from four trees that were left standing, with rails between them, logs
+## to sit on, and a bar across two posts to preach from.
+func _sail_church(maker: Maker, size: Vector2, stage: int) -> void:
+	if stage == 0:
+		_stakes(maker, size)
+		return
+	var half := size / 2.0 - Vector2(0.18, 0.16)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			var foot := Vector3(x * half.x, 0.0, z * half.y)
+			maker.tube([[0.0, 0.085, 0.085], [0.9, 0.062, 0.062], [1.42, 0.045, 0.045]], 7, TIMBER * 0.85, Basis(), foot)
+			beam(maker, foot + Vector3(0, 1.10, 0), foot + Vector3(x * 0.16, 1.36, z * 0.10), 0.030, TIMBER * 0.85)  # A stub of a branch.
+	if stage < 2:
+		return
+	for z: float in [-1.0, 1.0]:  # Rails down both sides.
+		for y: float in [0.22, 0.42]:
+			beam(maker, Vector3(-half.x, y, z * half.y), Vector3(half.x, y + 0.03, z * half.y), 0.035, TIMBER * 1.1)
+	if stage < 3:
+		return
+	for row in 3:  # Two logs to a row, with a way between.
+		for z: float in [-1.0, 1.0]:
+			trunk(maker, Vector3(-half.x * 0.62 + row * 0.52, 0.10, z * half.y * 0.50), half.y * 0.72, 0.085, Basis(Vector3.UP, PI / 2.0))
+	for z: float in [-0.20, 0.20]:
+		maker.box(Vector3(half.x - 0.24, 0.27, z), Vector3(0.06, 0.54, 0.06), TIMBER)
+	maker.box(Vector3(half.x - 0.24, 0.55, 0.0), Vector3(0.12, 0.05, 0.58), CUT_WOOD)
+	_grave_cross(maker, Vector3(half.x - 0.02, 0.0, 0.0), 0.95, TIMBER, 0.0)
+	if stage < STAGES:
+		return
+	const SPANS := 6  # The sail, which sags in the middle.
+	var high := func(a: float, b: float) -> float: return 1.30 - sin(a * PI) * 0.15 - sin(b * PI) * 0.12
+	for i in SPANS:
+		for j in SPANS:
+			var at := [Vector2(i, j), Vector2(i + 1, j), Vector2(i + 1, j + 1), Vector2(i, j + 1)].map(func(corner: Vector2) -> Vector3:
+				var part := corner / SPANS
+				return Vector3(lerpf(-half.x, half.x, part.x), high.call(part.x, part.y), lerpf(-half.y, half.y, part.y))
+			)
+			var uv := at.map(func(point: Vector3) -> Vector2: return Vector2(point.z * 0.15, point.x * 0.9))
+			var color := CANVAS * (0.80 if (i == 1 and j == 2) or (i == 4 and j == 4) else 0.96)
+			maker.quad(at, Vector3.UP, color, uv)
+			maker.quad(at, Vector3.DOWN, CANVAS * 0.45, uv)
 
 
 func _awning(maker: Maker, goods: int) -> void:

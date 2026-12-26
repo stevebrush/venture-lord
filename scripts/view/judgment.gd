@@ -81,6 +81,8 @@ func _in_words(matter: int, change: int, number: int) -> String:
 			return "The wood you sent home sold well"
 		Matter.HURRIED:
 			return "You sent Captain Newport home before his time"
+		Matter.SEARCHED:
+			return "Your own council wrote that they searched your house for food"
 		Matter.CEDAR:
 			return "%d loads of cedar, by the Phoenix" % number
 		Matter.BONUS:

@@ -10,6 +10,7 @@ extends RefCounted
 ## functions that are given the colony. They change it, and keep nothing themselves.
 
 const Arrival := preload("res://scripts/sim/arrival.gd")
+const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
@@ -69,7 +70,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 71
+const SAVE_VERSION := 72
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -146,6 +147,8 @@ var barrels_gnawed := 0  ## Eaten by them.
 var barrels_spoiled := 0  ## Bad ones that were lost, or thrown out.
 var food_bought := 0
 var seed_bought := 0
+var store_answer := 0  ## Of PrivateStore.Answer, and the day it was given. See private_store.gd.
+var store_answered := 0
 var root_until := 0  ## The day that the root the neighbors gave for the sick runs out.
 var has_had_seed := false
 var is_tidal := false  ## See Place. The shore is deadly in summer and fresh from autumn.
@@ -314,6 +317,7 @@ func tick() -> void:
 		Boats.new_day(self)
 		Standing.new_day(self)
 		Research.new_day(self)
+		PrivateStore.new_day(self)
 		Warnings.new_day(self)
 		Construction.note_opened(self)
 		Rats.new_day(self)
@@ -504,6 +508,7 @@ func is_lost() -> bool:
 ##   {"type": "board_walls", "id": int, "on": bool}  puts clapboard on the walls of a
 ##       bunkhouse, or stops, which gives it all back
 ##   {"type": "fight_fire", "saved": Array[int], "pulled": Array[int]}  which buildings to keep a fire from, and to pull down before it
+##   {"type": "answer_store", "answer": PrivateStore.Answer}  about the governor's own store
 ##   {"type": "sailors_build", "kind": String}  what Newport's sailors are to help with. See arrival.gd
 ##   {"type": "eat_seed"}  once there is nothing else
 ##   {"type": "trade", "seeds": int, "barrels": int, "axes": int, "gift": bool}
@@ -561,6 +566,8 @@ func apply_command(command: Dictionary) -> String:
 			return Sailors.forbid(self, command["on"])
 		"send_ship_home":
 			return Sailors.send_home(self)
+		"answer_store":
+			return PrivateStore.answer(self, int(command["answer"]) as PrivateStore.Answer)
 		"sailors_build":
 			return Arrival.set_to_build(self, command["kind"])
 		"fight_fire":
@@ -644,7 +651,7 @@ func to_dict() -> Dictionary:
 		"buried": buried,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
-		"root_until": root_until,
+		"root_until": root_until, "store_answer": store_answer, "store_answered": store_answered,
 		"has_had_seed": has_had_seed,
 		"is_tidal": is_tidal,
 		"opened": opened.duplicate(),
@@ -752,6 +759,8 @@ func from_dict(data: Dictionary) -> void:
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
 	root_until = int(data["root_until"])
+	store_answer = int(data["store_answer"])
+	store_answered = int(data["store_answered"])
 	has_had_seed = data["has_had_seed"]
 	is_tidal = data["is_tidal"]
 	opened.assign(data["opened"])

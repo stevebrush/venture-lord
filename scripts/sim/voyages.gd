@@ -52,14 +52,14 @@ enum Step { LANDED, REBUILD, GOLD, SMOKE, PLANTING }
 ## first, people had a storehouse, rough lodgings, and what they caught. The fort's first well
 ## was dug early in 1609, so it is early here, or a second summer would be as deadly.
 const OPENS := {
-	Defs.WELL: 1, Defs.CHAPEL: 1, Defs.WATCH_HOUSE: 1, Defs.SMOKEHOUSE: 1, Defs.KITCHEN: 1, Defs.FIELD: 1,
+	Defs.WELL: 1, Defs.CHAPEL: 1, Defs.SMOKEHOUSE: 1, Defs.KITCHEN: 1, Defs.FIELD: 1,
 	Defs.OUTPOST: 2,
 	Defs.HOUSE: 3,  # The first wives come with the second supply, after the Phoenix.
 	Defs.COOPERAGE: 3,  # With the order for staves.
 }
 ## And for those that come with the first, how far things have to have got since.
 const OPENS_AT := {
-	Defs.WELL: Step.REBUILD, Defs.CHAPEL: Step.REBUILD, Defs.KITCHEN: Step.REBUILD, Defs.WATCH_HOUSE: Step.REBUILD,
+	Defs.WELL: Step.REBUILD, Defs.CHAPEL: Step.REBUILD, Defs.KITCHEN: Step.REBUILD,
 	Defs.FIELD: Step.PLANTING, Defs.SMOKEHOUSE: Step.PLANTING,
 }
 const ALL_MET := 10  ## Orders, or more. The first voyage was fitted out before anyone could judge.

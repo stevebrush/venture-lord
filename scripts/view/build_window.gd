@@ -55,7 +55,7 @@ const TAB_OF := {
 	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
 	Defs.FIELD: Tab.FOOD,
 	Defs.PALISADE: Tab.ORDER, Defs.WATCHTOWER: Tab.ORDER,
-	Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
+	Defs.SAIL_CHURCH: Tab.ORDER, Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
 }
 
 static var KINDS: Array[String] = Defs.CAN_BUILD + Defs.FOR_WAR

@@ -30,6 +30,7 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Town := preload("res://scripts/sim/town.gd")
@@ -135,7 +136,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if sim.hogs > 0 and Hogs.pens(sim).is_empty() and not Warnings.is_coming(sim, Defs.HOG_PEN):
 		said.append([Widgets.SOLDIER, "The hogs are loose, and rooting further off every day. Give them a pen, or eat them while we have them."])
 	if sim.thefts > sim.thieves_caught and not _has(sim, Defs.WATCH_HOUSE):
-		said.append([Widgets.SOLDIER, "Food is going missing, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch.", "Have our engineer work out a watch house.", "Hungry men will steal.")])
+		said.append([Widgets.SOLDIER, "Food is going missing, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch.", "Have our engineer work out a watch house.")])
 	var bad := sim.total_bad()
 	if sim.buildings[0].fresh() > 0 and not _has(sim, Defs.STOREHOUSE):
 		said.append([Widgets.SAILOR, "Barrels don't keep on a beach. Every damp night spoils a little more. I'd want a roof over them."])
@@ -222,7 +223,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.NO_FIRE:
 			return _says("Nobody is cooking", Widgets.SAILOR, "They're eating out of the barrels, cold, and wasting a good part of it. Build a cook fire and put cooks to it.")
 		Warnings.Kind.THEFT:
-			return _says("Somebody is stealing food", Widgets.SOLDIER, "There's a barrel broken open in the woods, and nobody will say who did it. A hungry man will do that. So will an angry one. %s" % _plans(sim, Defs.WATCH_HOUSE, "Build a watch house near the stores, and I'll put men in it.", "Ask our engineer to work out a watch house, and I'll put men in it.", "I can't watch every barrel, but I'll find out what ails them if you'll put it right."))
+			return _says("Somebody is stealing food", Widgets.SOLDIER, "There's a barrel broken open in the woods, and nobody will say who did it. A hungry man will do that. So will an angry one. %s" % _plans(sim, Defs.WATCH_HOUSE, "Build a watch house near the stores, and I'll put men in it.", "Ask our engineer to work out a watch house, and I'll put men in it."))
 		Warnings.Kind.GLOOM:
 			return _says("The men are losing heart", Widgets.SOLDIER, "I don't like the quiet. Men this low steal, and refuse their work, and walk off into the trees. Find out what they complain of, and put some of it right.")
 		Warnings.Kind.WINTER:
@@ -234,7 +235,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.COLD_MEALS:
 			return _says("The cook fires can't keep up", Widgets.SAILOR, "Men are still eating cold out of the barrels, or standing round a fire with no wood to it. We want a proper kitchen, by the well. Ask our engineer to work one out.")
 		Warnings.Kind.GRIEF:
-			return _says("Too many have died", Widgets.SOLDIER, "That's too many in the ground too fast, and the living have nowhere to take it. An old sail slung between trees is no church. Ask our engineer to work out a chapel.")
+			return _says("Too many have died", Widgets.SOLDIER, "That's too many in the ground too fast, and the living have nowhere to take it. %s Ask our engineer to work out a chapel." % ("An old sail slung between trees is no church." if _has(sim, Defs.SAIL_CHURCH) else "They want a church."))
 		Warnings.Kind.HOMES:
 			return _says("People need homes of their own", Widgets.SAILOR, "They lie thirty to a room, and what one man has on Monday they all have by Sunday. It's no place to put a family, either. Ask our engineer to work out a house.")
 		Warnings.Kind.HOGS:
@@ -250,6 +251,11 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Sturgeon!", Widgets.SAILOR, "Come down to the water, quick! Fish as long as two men, leaping clear out of the river, more than I've seen in all my years at sea. The whole river's alive with them. Get every net we have in the water!")
 		Warnings.Kind.ENGINEER:
 			return _says("The engineer is ready for you", Widgets.ENGINEER, "I can work out how to build what this place needs, with what there is to be had here. One thing at a time, mind. Tell me what you want first, and I'll come to you when it's done.")
+		Warnings.Kind.SAIL:
+			var priest := Worship.chaplain(sim)
+			return _says("They have nowhere to pray", Widgets.SOLDIER, "%s an old sail and a few logs, to hang between some trees. It won't keep the rain out. But we've buried a good many, and the men want somewhere to stand together and hear a psalm. I'd give %s it." % (["%s has asked me for" % priest.name, "him"] if priest != null else ["Some of the men ask for", "them"]))
+		Warnings.Kind.STORE:
+			return _says("They say you keep a private store", Widgets.SOLDIER, "I'll say it to your face, as nobody else will. They're saying that you dine on beef and good wine behind that door, while they bury each other. I know what's in there: a dozen barrels, that you'd put by. Share it out, and they'll drink your health. Keep it for the sick, and more of them will get up again, but nobody will believe you. Or open the door and let the council look. They'd have no more to say here. They would in London.")
 		Warnings.Kind.REBUILD:
 			return _says("Newport offers his sailors", Widgets.NEWPORT, "%s My men lie idle, and eat your bread, and I'm ashamed of it. I have carpenters among them. I can spare them for one thing, and one only: a roof for your stores, or for your people, or a church. Mark out the ground, and bring them the lumber." % ("God knows it is a hard thing to cross the sea with bread for you, and see a town burn." if sim.fires > 0 else "This is a poor place to have crossed the sea for."))
 		Warnings.Kind.GOLD:

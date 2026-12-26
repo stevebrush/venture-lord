@@ -10,6 +10,7 @@ signal days_skipped(count: int)
 signal finish_chosen(all: bool)
 
 const Arrival := preload("res://scripts/sim/arrival.gd")
+const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -126,6 +127,7 @@ func _add_jamestown() -> void:
 	_add_event(may, "The first visit", {"type": "dev_visit"}, "A hundred armed men come to see who has landed", Trading.comes_first)
 	_add_event(may, "The great attack", {"type": "dev_attack"}, "Two hundred, who burn nothing", _can_attack)
 	_add_event(_row("June 1607"), "Newport sails", {"type": "dev_ship"}, "The ship that brought the colony goes home", _can_sail)
+	_add_event(_row("September 1607"), "The private store", {"type": "dev_store"}, "Men say that the governor keeps food back, as they said of Wingfield", func(sim: Colony) -> bool: return not PrivateStore.is_asked(sim))
 	var year := 0
 	for i in Voyages.JAMESTOWN.size():
 		var when := Calendar.date((int(Voyages.JAMESTOWN[i]["from"]) + int(Voyages.JAMESTOWN[i]["until"])) / 2)

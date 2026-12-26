@@ -321,6 +321,7 @@ const PURPOSES := {
 	Defs.HOUSE: "A home for six. Dearer than a bunkhouse, but people live better.",
 	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
 	Defs.CHAPEL: "Somewhere to pray, which eases grief.",
+	Defs.SAIL_CHURCH: "An old sail between trees, to pray under until there is a church.",
 	Defs.WATCH_HOUSE: "Armed men, to guard the stores near it.",
 	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
 	Defs.COOPERAGE: "Keeps the casks tight in stores near it, and makes barrel staves.",
@@ -603,11 +604,10 @@ static func rainfall(percent: int) -> String:
 
 ## Who reads the prayers at a chapel, and what comes of it.
 static func prayers_text(sim: Colony, chapel: Building) -> String:
-	match Worship.eases_to(sim, chapel):
-		B.CHAPLAIN_EASES:
-			return "%s, the chaplain, serves it" % Worship.chaplain(sim).name
-		B.CHAPEL_EASES:
-			return "No chaplain serves it, but the prayers are read"
+	if Worship.read_by_chaplain(sim, chapel):
+		return "%s, the chaplain, serves it" % Worship.chaplain(sim).name
+	if Worship.is_read(sim, chapel):
+		return "No chaplain serves it, but the prayers are read"
 	return "Nobody reads the prayers"
 
 
@@ -634,6 +634,7 @@ const COMPLAINTS := {
 	B.Complaint.WHIPPED: "I was whipped",
 	B.Complaint.NO_WORK_NO_FOOD: "No work, so no food",
 	B.Complaint.NO_TRADE: "The sailors have butter and cheese, and we may not buy it",
+	B.Complaint.PRIVATE_STORE: "The governor dines well, and we starve",
 	B.Complaint.RATS: "Rats ran over me in the night",
 }
 const PLEASURES := {
@@ -648,6 +649,7 @@ const PLEASURES := {
 	B.Pleasure.RESTED: "I'm the better for Sunday's rest",
 	B.Pleasure.OWN_HOME: "It's good to have a home, and corn in the loft",
 	B.Pleasure.LIKES_IT: "I like this work",
+	B.Pleasure.SHARED: "The governor shared his own wine with us",
 }
 ## What someone would be doing, if they could choose. See Settler.prefers().
 const WORKS := {

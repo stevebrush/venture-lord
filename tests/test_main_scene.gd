@@ -329,7 +329,7 @@ func test_building_what_an_adviser_suggests() -> void:
 	await _click(_button("Build"))
 	var plain: Array[String] = [Defs.COOK_FIRE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP]
 	check_eq(await _tiles_on(tabs[Defs.WELL]), plain, "food at the landing")
-	check(not build.tabs[tabs[Defs.CHAPEL]].visible, "there is an empty tab")
+	check_eq(await _tiles_on(tabs[Defs.CHAPEL]), [Defs.SAIL_CHURCH] as Array[String], "order at the landing")
 	check(not build.engineer.is_visible_in_tree() and not hud._build_dot.visible, "the engineer is there with nothing to do")
 	await _key(KEY_ESCAPE)
 

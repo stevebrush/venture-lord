@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, FAREWELL, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, FAREWELL, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -29,13 +29,13 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const BUILDS := {
 	Kind.WATER: Defs.WELL, Kind.THEFT: Defs.WATCH_HOUSE, Kind.CATCH: Defs.SMOKEHOUSE,
 	Kind.COLD_MEALS: Defs.KITCHEN, Kind.GRIEF: Defs.CHAPEL, Kind.HOMES: Defs.HOUSE,
-	Kind.FISH_LEAVE: Defs.HUNTING_CAMP, Kind.DEAD: Defs.GRAVEYARD,
+	Kind.SAIL: Defs.SAIL_CHURCH, Kind.FISH_LEAVE: Defs.HUNTING_CAMP, Kind.DEAD: Defs.GRAVEYARD,
 }
 ## News, and not trouble, that comes before any of it.
 const FIRST: Array[Kind] = [Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
 ## Those that are news even when what would help has to wait for a ship. The rest are kept
 ## until it has come.
-const TOLD_ANYWAY: Array[Kind] = [Kind.WATER, Kind.THEFT]
+const TOLD_ANYWAY: Array[Kind] = [Kind.WATER]
 
 ## The kinds that are worth saying again, this many days later. The rest are said once.
 const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300, Kind.FIREWOOD: 300, Kind.NEWCOMERS: 300}
@@ -57,6 +57,8 @@ static func new_day(sim: Colony) -> void:
 		var given := {"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "sick_of": Health.main_cause(sim)}
 		if BUILDS.has(kind):
 			given["building"] = BUILDS[kind]
+			if kind == Kind.THEFT and sim.ship.is_real:  # A guard stood at Jamestown from the start, and it takes no engineer.
+				sim.studied[Defs.WATCH_HOUSE] = int(Defs.DEFS[Defs.WATCH_HOUSE]["study"])
 		elif kind == Kind.ENGINEER:
 			given["building"] = _to_study(sim)
 		sim.warnings.append(given)
@@ -138,6 +140,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 				return false
 			var cold := sim.settlers.filter(func(each: Settler) -> bool: return each.last_meal == Settler.Meal.COLD).size()
 			return cold * 100 > sim.settlers.size() * B.WARN_COLD or sim.buildings.any(func(each: Building) -> bool: return Kitchens.lacks_wood(sim, each))
+		Kind.SAIL:  # Before anyone can think of a proper one.
+			return sim.ship.keeps_waiting(Defs.CHAPEL) and Health.deaths_lately(sim) >= B.WARN_DEATHS and not has(sim, Defs.SAIL_CHURCH, true)
 		Kind.GRIEF:
 			return Health.deaths_lately(sim) >= B.WARN_DEATHS and not has(sim, Defs.CHAPEL, true)
 		Kind.HOMES:

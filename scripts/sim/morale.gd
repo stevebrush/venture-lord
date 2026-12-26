@@ -7,6 +7,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
@@ -84,6 +85,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		add.call(B.Complaint.NO_SABBATH, B.COMPLAINTS[B.Complaint.NO_SABBATH])
 	if sim.ship.forbids_trade and Sailors.are_here(sim):
 		add.call(B.Complaint.NO_TRADE, B.COMPLAINTS[B.Complaint.NO_TRADE])
+	if PrivateStore.is_resented(sim):
+		add.call(B.Complaint.PRIVATE_STORE, B.COMPLAINTS[B.Complaint.PRIVATE_STORE])
 	return found
 
 
@@ -112,6 +115,8 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 		found.append(B.Pleasure.EXPLORERS)
 	if Worship.eased_to(sim, settler) < 100 and (settler.grief > 0 or settler.sick > 0):
 		found.append(B.Pleasure.PRAYERS)
+	if PrivateStore.is_cheered(sim):
+		found.append(B.Pleasure.SHARED)
 	if Worship.is_rest_day(sim):
 		found.append(B.Pleasure.SABBATH)
 	elif Worship.rested_boost(sim) > 0 and settler.site >= 0:
@@ -125,6 +130,8 @@ static func morale_ahead(sim: Colony, settler: Settler) -> int:
 	var found := complaints(sim, settler)
 	for complaint in found:
 		total += found[complaint]
+	if PrivateStore.is_cheered(sim):
+		total += B.STORE_CHEERS
 	return clampi(total, 0, 100)
 
 

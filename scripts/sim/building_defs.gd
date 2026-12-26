@@ -25,12 +25,13 @@ const CLAPBOARD_YARD := "clapboard_yard"
 const HOG_PEN := "hog_pen"
 const PALISADE := "palisade"
 const WATER_HOUSE := "water_house"
+const SAIL_CHURCH := "sail_church"
 const WATCHTOWER := "watchtower"
 const BULWARK := "bulwark"  ## At a corner of a palisade, which it goes up and comes down with.
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, WATER_HOUSE, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, HOG_PEN, CLAPBOARD_YARD, DIGGINGS,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, SAIL_CHURCH, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, WATER_HOUSE, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, HOG_PEN, CLAPBOARD_YARD, DIGGINGS,
 ]
 
 ## The same, only where there is fighting. See war.gd.
@@ -252,6 +253,25 @@ const DEFS := {
 		"covered": true,
 		"homes": 6,
 		"hearth": 40,
+	},
+	# The first church of 1607: an old sail hung between trees to keep off the sun, rails for walls,
+	# logs to sit on, and a bar of wood nailed to two trees for a pulpit. See worship.gd.
+	SAIL_CHURCH: {
+		"name": "Sail church",
+		"size": Vector2i(3, 2),
+		"timber": 4,
+		"work": 4 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"staff": 1,
+		"staff_skill": B.Skill.CHAPLAIN,
+		"job": Job.SERVE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"open": true,
+		"homes": 0,
 	},
 	# The "pretty chapel" of 1608, which Strachey saw in 1610: 64 feet by 24 as dug up,
 	# with cedar pews, broad windows that shut, and two bells at the west end. See

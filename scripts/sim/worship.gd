@@ -6,12 +6,17 @@ extends RefCounted
 ## the colony can keep the Sabbath: nobody works on Sundays but the cooks, fishers and
 ## hunters, and everyone else gathers at the chapel, and they work all the faster in the week that follows.
 ## Not keeping it, with a chapel there, is a grumble on the day.
+##
+## Until there is one, an old sail hung between trees does about half as much for a few logs, as it did
+## for Robert Hunt in the summer of 1607. The Sabbath can be kept under it too. It comes down when a
+## chapel is up.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -26,10 +31,24 @@ static func chapels(sim: Colony) -> Array[Building]:
 	return found
 
 
-## The closest finished chapel, or null.
+## Those, and the sail that comes before them: anywhere that prayers are read.
+static func churches(sim: Colony) -> Array[Building]:
+	var found := chapels(sim)
+	for building in sim.buildings:
+		if building.done and building.kind == Defs.SAIL_CHURCH:
+			found.append(building)
+	return found
+
+
+## How far from it people come to pray.
+static func reach(chapel: Building) -> float:
+	return B.SAIL_REACH if chapel.kind == Defs.SAIL_CHURCH else B.CHAPEL_REACH
+
+
+## The closest finished chapel, or the sail, or null.
 static func closest_chapel(sim: Colony, cell: Vector2i) -> Building:
 	var best: Building = null
-	for chapel in chapels(sim):
+	for chapel in churches(sim):
 		if best == null or WorldMap.distance(chapel.rect().get_center(), cell) < WorldMap.distance(best.rect().get_center(), cell):
 			best = chapel
 	return best
@@ -52,17 +71,36 @@ static func serves(sim: Colony, settler: Settler) -> bool:
 ## How much of their grief and sickness still weighs on people near a chapel, as a percentage:
 ## less if someone well reads the prayers there, and least if that is a chaplain.
 static func eases_to(sim: Colony, chapel: Building) -> int:
-	var best := B.EMPTY_CHAPEL_EASES
-	for settler in sim.settlers:
-		if settler.site == chapel.id and settler.sick == 0 and not settler.refuses:
-			best = mini(best, B.CHAPLAIN_EASES if settler.skill == B.Skill.CHAPLAIN else B.CHAPEL_EASES)
-	return best
+	var is_sail := chapel.kind == Defs.SAIL_CHURCH
+	if read_by_chaplain(sim, chapel):
+		return B.CHAPLAIN_SAIL_EASES if is_sail else B.CHAPLAIN_EASES
+	if not _readers(sim, chapel).is_empty():
+		return B.SAIL_EASES if is_sail else B.CHAPEL_EASES
+	return B.EMPTY_SAIL_EASES if is_sail else B.EMPTY_CHAPEL_EASES
 
 
-## Sends the chaplain to a new chapel, if he has no other work.
+static func read_by_chaplain(sim: Colony, chapel: Building) -> bool:
+	return _readers(sim, chapel).any(func(each: Settler) -> bool: return each.skill == B.Skill.CHAPLAIN)
+
+
+## Whether anyone well reads them there.
+static func is_read(sim: Colony, chapel: Building) -> bool:
+	return not _readers(sim, chapel).is_empty()
+
+
+static func _readers(sim: Colony, chapel: Building) -> Array[Settler]:
+	return sim.settlers.filter(func(each: Settler) -> bool: return each.site == chapel.id and each.sick == 0 and not each.refuses)
+
+
+## Sends the chaplain to a new chapel, if he has no other work. The sail comes down once there is a proper one.
 static func open(sim: Colony, chapel: Building) -> void:
+	if chapel.kind == Defs.CHAPEL:
+		for old: Building in sim.buildings.duplicate():
+			if old.kind == Defs.SAIL_CHURCH and old.done:
+				Dismantling.start(sim, old.id)
 	var priest := chaplain(sim)
-	if priest != null and priest.is_idle() and priest.sick == 0:
+	var is_free := priest != null and (priest.is_idle() or sim.building_by_id(priest.site) != null and sim.building_by_id(priest.site).kind == Defs.SAIL_CHURCH)
+	if is_free and priest.sick == 0:
 		priest.clear_task()
 		priest.site = chapel.id
 
@@ -72,7 +110,7 @@ static func eased_to(sim: Colony, settler: Settler) -> int:
 	if settler.site < 0:
 		return 100
 	var chapel := closest_chapel(sim, settler.cell())
-	if chapel == null or WorldMap.distance(chapel.rect().get_center(), settler.cell()) > B.CHAPEL_REACH:
+	if chapel == null or WorldMap.distance(chapel.rect().get_center(), settler.cell()) > reach(chapel):
 		return 100
 	return eases_to(sim, chapel)
 
@@ -83,7 +121,7 @@ static func is_sabbath(sim: Colony) -> bool:
 
 ## Whether today is a day of rest.
 static func is_rest_day(sim: Colony) -> bool:
-	return sim.keeps_sabbath and is_sabbath(sim) and not chapels(sim).is_empty()
+	return sim.keeps_sabbath and is_sabbath(sim) and not churches(sim).is_empty()
 
 
 ## Whether people stop work at a place today. Cooks never do: everyone has to eat. Nor do
@@ -107,8 +145,8 @@ static func rested_boost(sim: Colony) -> int:
 
 
 static func keep_sabbath(sim: Colony, on: bool) -> String:
-	if on and chapels(sim).is_empty():
-		return "Build a chapel first."
+	if on and churches(sim).is_empty():
+		return "There is nowhere to pray."
 	sim.keeps_sabbath = on
 	return ""
 

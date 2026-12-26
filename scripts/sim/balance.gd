@@ -230,7 +230,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -239,6 +239,7 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
+	Complaint.PRIVATE_STORE: -12,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -279,7 +280,7 @@ const WARN_COLD := 25  ## Percent of everyone who still eat cold, before they ta
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME, LIKES_IT }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME, LIKES_IT, SHARED }
 
 ## The chapel. Within so many tiles of one, grief, mourning and sickness weigh this
 ## much, as a percentage, or less while the chaplain serves it.
@@ -287,6 +288,11 @@ const CHAPEL_REACH := 24.0
 const CHAPEL_EASES := 60
 const EMPTY_CHAPEL_EASES := 85  ## With nobody working there.
 const CHAPLAIN_EASES := 35
+## The same for an old sail between trees, which does about half as much, and not so far.
+const SAIL_REACH := 16.0
+const SAIL_EASES := 80
+const EMPTY_SAIL_EASES := 92
+const CHAPLAIN_SAIL_EASES := 65
 const SABBATH_CHEERS := 6  ## Morale regained on a Sabbath that is kept, on top of the rest.
 ## After it, everyone works this much faster, as a percentage, on the Monday, and less by
 ## SABBATH_FADES each day after. A seventh of the week is lost, and this nearly makes it
@@ -301,7 +307,7 @@ const SPIRITS_MOST := 10
 const GLAD := {
 	Pleasure.HOT_MEAL: 3, Pleasure.BREAD: 5, Pleasure.ROOF: 2, Pleasure.GOOD_AT_IT: 3, Pleasure.HARVEST: 4,
 	Pleasure.EXPLORERS: 2, Pleasure.PRAYERS: 3, Pleasure.SABBATH: 6, Pleasure.RESTED: 4,
-	Pleasure.OWN_HOME: 5, Pleasure.LIKES_IT: 2,
+	Pleasure.OWN_HOME: 5, Pleasure.LIKES_IT: 2, Pleasure.SHARED: 3,
 }
 ## Low spirits bring on sickness and kill: at morale 0, the odds of falling sick are
 ## GLOOM_SICKENS percent higher, and of dying of it GLOOM_KILLS points higher. Each point
@@ -323,6 +329,18 @@ const BODY_SPOILS := 200
 const DIG_TICKS := TICKS_PER_DAY / 3  ## For one person to dig a grave.
 const GRAVES_IN_YARD := 36
 const BODIES_SEEN := 4  ## Regard the neighbors lose, on a visit, if the dead lie about.
+
+## The governor's own store, in the first September. See private_store.gd. It comes up from the 1st to
+## the last of STORE_ASKED, once so many have died and spirits are so low, and never to a colony that does well.
+const STORE_ASKED := [Vector2i(9, 1), Vector2i(10, 16)]
+const STORE_DEATHS := 15
+const STORE_SPIRITS := 60
+const STORE_BARRELS := 12
+const STORE_CHEERS := 12  ## Points of morale for all, while it is remembered.
+const STORE_REMEMBERED := 40  ## Days, for that and for being resented.
+const STORE_LASTS := 45  ## Days that it feeds the sick, if it is kept for them.
+const STORE_SAVES := 60  ## Percent of the usual danger to the sick while it does.
+const AGAINST_SEARCH := -6  ## London, of a governor whose own council turned out his cupboards.
 
 ## Theft. Anyone with morale below STEALS_BELOW may set out to steal a barrel of food:
 ## each day THEFT_ODDS chances in 10,000 at morale 0, fewer as it rises. Hungry, it is

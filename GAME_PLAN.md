@@ -116,7 +116,6 @@ Act 1 is built and plays well. This is where it departs from `JAMESTOWN_HISTORY.
 | First supply | 60 people, then 40 | About 120 in the two ships | About 70 and 50. How they were split isn't known |
 | Third supply | 200 people | Some 300 in August 1609, and the *Virginia* on 3 October | 300, in Act 2 |
 | Gates, from Bermuda | 120 people | 140 to 150, on 23 May 1610 | 145, in Act 2 |
-| The church | None before the first supply | A sail between trees, then a rough barn of a church, both in 1607. The 64 × 24 ft one was built early in 1608 | An awning by the landing place, for looks. The chapel's date is about right |
 | Paspahegh page | "He was killed fighting them the next winter, and those who were left went away" | Wowinchopunck was run through and carried off, and is *thought* to have died. His people then killed the whole blockhouse guard, about 20 men | Reword it in `peoples.gd` |
 | Their speaker | Ocanindge | Okaning, in the history file. The same man: Smith's spelling varies | Use one spelling in both |
 
@@ -169,18 +168,16 @@ Act 1 ends when the second supply comes into sight. It has three chapters, each 
 
 **The loop.** *See trouble coming, choose where people go, live with it, be judged by a ship.* It is the right loop for Acts 1 and 2, and its parts work. It fails in the first summer only because the second step is missing. Test for Year 1: a careful governor should end about 20 people ahead of a careless one. *Since clean water and the deadlier attack:* 58 alive on 6 January against 41, over four games each, for a palisade and 8 water carriers against neither. It was 43 against 44 for a palisade or none. So it is nearly there.
 
-**To add, in this order:**
+**Added:**
 
 1. *Clean water* is **built**: the water house, the party that looks for a spring, ambushes on the way and the watchtower. See "Clean water" in [the prototype notes](docs/prototype-notes.md). It took the place of a summer camp, which Steve turned down: people sent away for a season are not a thing to play. The spring is some 20 days there and back, so that the well keeps its worth (Steve). Two things are left:
    - *Food is what fails next.* Those whom clean water saves have to eat, and with the balance tool's governor many of them starve in the autumn. Whether a good player can feed them has to be seen by playing.
    - *Move the well to early 1609, in Act 2,* which is when it was dug (proposed, not agreed). The water house helps a little until then, but not enough to make up for a well: with 8 carriers it is dry two days in three. So the second summer would be deadly again, which has to be weighed.
-2. *The sail church.* An old sail between trees, open from the first day for a few loads. Robert Hunt reads prayers there. It eases grief a little, and the chapel of 1608 takes its place. Spirits fall to between 20 and 35 in September, with no answer before the ship.
-3. *The governor's own store,* in early September, once many are dead. Men say that he keeps back good food and wine, as they said of Wingfield, who was deposed for it on 10 September. Share it out, for spirits now; keep it for the sick, who then die less, and be resented; or let the accusers look. A choice in the worst month, and the first hint that a governor can be brought down from below.
-4. *The watch house after the first theft,* and not after the ship. Thieves take 4 to 14 barrels in the autumn, when there are next to none. It needs 3 of the colony's 4 fowling pieces, so it is the watch or the hunters.
+The sail church, the governor's own store and the watch house after the first theft are **built** too: see "The first autumn" in the notes.
 
 **The arrival, spread out,** is **built**: see "The first supply, a step at a time" in [the prototype notes](docs/prototype-notes.md).
 
-**Buildings, before the first ship:** lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, graveyard, clapboard yard, the palisade with its bulwarks, the water house and the watchtower. All of them earn their place. Add the sail church, and the watch house after a theft.
+**Buildings, before the first ship:** lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, graveyard, clapboard yard, the sail church, the watch house after a theft, the palisade with its bulwarks, the water house and the watchtower. All of them earn their place.
 
 **To keep out of Year 1:** No new building that brings in food, and no made-up work for the idle.
 

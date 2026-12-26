@@ -9,11 +9,12 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Town := preload("res://scripts/sim/town.gd")
+const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 
 ## What is weighed. Each goes with a number, for the letter to quote.
 ## MEMORY is that what was praised last time is expected this time, and old faults fade.
-enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER, BONUS, BURNED, CEDAR, HURRIED }
+enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER, BONUS, BURNED, CEDAR, HURRIED, SEARCHED }
 ## How the governor stands with them.
 enum Standing { RECALLED, WARNED, DOUBTED, TRUSTED, FAVORED }
 ## How a game can end. PLAYING until it has.
@@ -60,6 +61,7 @@ static func weigh(sim: Colony, news_from_home := false) -> Array[Array]:
 	if news_from_home and has_news(sim):
 		add.call(Matter.DIRT, B.AGAINST_DIRT if sim.ship.ore > 0 else 0, sim.ship.ore)
 		add.call(Matter.LUMBER, mini(B.FOR_LUMBER, (sim.ship.lumber + Clapboard.sent(sim) * B.BOARDS_ARE_WORTH) / B.LUMBER_FOR_ONE), sim.ship.lumber + Clapboard.sent(sim))
+	add.call(Matter.SEARCHED, B.AGAINST_SEARCH if PrivateStore.is_written_of(sim) else 0, 0)
 	add.call(Matter.HURRIED, B.AGAINST_HURRY if sim.ship.was_hurried else 0, 0)
 	if news_from_home:
 		add.call(Matter.CEDAR, sim.ship.cedar * B.FOR_CEDAR / B.CEDAR, sim.ship.cedar)

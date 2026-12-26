@@ -3,6 +3,7 @@ extends RefCounted
 
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const Arrival := preload("res://scripts/sim/arrival.gd")
+const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -48,6 +49,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_staves", "count": int}  and again
 ##   {"type": "dev_boards", "count": int}  of clapboard
 ##   {"type": "dev_ship"}  a ship comes into sight now, or sails if it is here
+##   {"type": "dev_store"}  the governor is accused of keeping food back
 ##   {"type": "dev_arrival"}  the next thing after the first supply comes in. See arrival.gd
 ##   {"type": "dev_hogs", "count": int}  so many more, as if a ship had landed them
 ##   {"type": "dev_sailors"}  the ones who trade have two more tools, and an adviser says so
@@ -139,6 +141,11 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			sim.ship.sails_by = 0  # Full or not.
 			if not sim.ship.is_about():
 				sim.ship.due = sim.day()
+			return ""
+		"dev_store":
+			if PrivateStore.is_asked(sim):
+				return "They have asked already."
+			Warnings.say(sim, Warnings.Kind.STORE)
 			return ""
 		"dev_arrival":
 			if not Arrival.is_on(sim):

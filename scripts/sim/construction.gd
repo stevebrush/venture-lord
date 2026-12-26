@@ -350,7 +350,7 @@ static func finish(sim: Colony, site: Building) -> void:
 		Crews.release(sim, site)
 	if site.kind == Defs.WATCHTOWER:
 		Militia.take_post(sim, site)
-	if site.kind == Defs.CHAPEL:
+	if site.kind in [Defs.CHAPEL, Defs.SAIL_CHURCH]:
 		Worship.open(sim, site)
 	if site.kind == Defs.STOREHOUSE:
 		sim.tell({

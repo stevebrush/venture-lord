@@ -6,6 +6,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -55,6 +56,8 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		danger += B.COLD_KILLS if is_exposed and settler.sick_of == Settler.Cause.COLD and cold(sim) > 0 else 0
 		danger += B.SICK_DIES_HUNGRY if is_hungry else 0
 		danger += B.GLOOM_KILLS * (100 - settler.morale) / 100 - settler.spirits
+		if PrivateStore.feeds_the_sick(sim):
+			danger = danger * B.STORE_SAVES / 100
 		if sim.day() < sim.root_until:
 			danger = danger * B.ROOT_SAVES / 100
 		if settler.sick_of == Settler.Cause.WOUND:

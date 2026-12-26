@@ -437,6 +437,16 @@ In December 2026. It took one home and whatever touched it, where the real one l
 - *Measured* on 12 towns of each kind, with seven buildings and six roofs, where people keep wet what they would think of first. Before, it never went past the first home, as buildings stand a cell apart. Now, 1 or 2 cells apart, it threatens 5 of 6 roofs, and 3 burn with 40 people fit, 2 with 60 and 1 with 90. At 2 or 3 cells it threatens 3, and 4 or more cells apart it never spreads. `tools/balance.gd` can't show any of this: its towns are too bare to burn, and came out the same to the last man.
 - *The palisade doesn't burn,* though the real one did. Nothing the player could choose would save it, and it would open the town to raids that nobody could answer in January.
 
+### The first autumn
+
+In December 2026. In September spirits fell to between 20 and 35, and there was nothing to do about it before the ship.
+
+- *The sail church* costs 4 lumber and can be built from the first day. An adviser asks for it, in Robert Hunt's name, once enough have died. It eases grief about half as much as the chapel does, within 16 cells and not 24, and the Sabbath can be kept under it, which is a real choice in a hungry autumn. When the chapel is up its chaplain moves, and the sail comes down. *History:* John Smith wrote of an old sail hung between trees, with rails for walls and logs for seats, and a pulpit that was a bar nailed to two trees. The barn-like church that came after it in 1607 is left out: it would do nothing new.
+- *The watch house after the first theft.* It no longer waits for the ship or the engineer, as guards stood at the fort from the start. It takes 3 of the 4 fowling pieces, so it is the watch or the hunters. The kind of house, with stocks, is the game's own.
+- *The governor's own store* (`private_store.gd`). From 1 September to 15 October, if 15 or more have died and spirits are under 60, he is accused of keeping food back. A colony that does well never hears of it. Shared out, it is 12 barrels and better spirits for 40 days. Kept for the sick, 40% fewer of them die for 45 days, and everyone resents it. If the council is let in to look, the sick have it and nobody resents it, but London takes 6 from the governor's standing. *History:* Wingfield was deposed on 10 September 1607, accused of just that. He said that he had kept back a little for the sick. The barrels, and the three ways out of it, are the game's. The player can't be deposed: that belongs to Act 2, if anywhere.
+
+- *Measured* on four games, each played to the end of August and then from the same day with each choice to 18 December. Spirits at the end of September: 69 if the store is shared, 56 if they look, 44 if it is kept. With the sail up as well, 71, and thieves took 5 barrels in all where they took 14, and 1 ran off where 4 did. Lives came out alike, 67 to 70 of 100 for every choice, which is within chance: these are choices about how the colony feels, and not about who lives. The tool's governor never got his watch house up, so that is not measured.
+
 ### Exploring and trading in the first year
 
 Steve asked whether these should be limited too. Exploring isn't, as Newport went up the James within weeks. Trading follows the seasons, at Jamestown only.

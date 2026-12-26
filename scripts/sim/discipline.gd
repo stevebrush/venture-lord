@@ -28,7 +28,7 @@ static func theft_odds(sim: Colony, settler: Settler) -> int:
 	var odds := B.THEFT_ODDS * (B.STEALS_BELOW - settler.morale) / B.STEALS_BELOW
 	if settler.hunger_state() != Settler.Hunger.FED:
 		odds = odds * B.HUNGRY_STEALS / 100
-	if sim.keeps_sabbath and not Worship.chapels(sim).is_empty():
+	if sim.keeps_sabbath and not Worship.churches(sim).is_empty():
 		odds = odds * B.SABBATH_STEADIES / 100
 	if sim.day() < sim.deterred_until:
 		odds = odds * B.DETERRED / 100
@@ -203,7 +203,7 @@ static func desert_odds(sim: Colony, settler: Settler) -> int:
 	if settler.site < 0 or settler.low_days < B.LOW_DAYS or not sim.neighbors.is_met or settler.skill == B.Skill.CHAPLAIN:
 		return 0
 	var odds := B.DESERT_ODDS
-	if sim.keeps_sabbath and not Worship.chapels(sim).is_empty():
+	if sim.keeps_sabbath and not Worship.churches(sim).is_empty():
 		odds = odds * B.SABBATH_STEADIES / 100
 	if sim.buildings.any(func(house: Building) -> bool: return house.kind == Defs.WATCH_HOUSE and house.done and not sim.workers_at(house.id).is_empty()):
 		odds = odds * B.WATCH_KEEPS / 100

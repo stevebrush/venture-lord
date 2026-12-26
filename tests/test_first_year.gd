@@ -23,7 +23,7 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const AT_ONCE: Array[String] = [
-	Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP,
+	Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.SAIL_CHURCH,
 ]
 
 
@@ -73,6 +73,8 @@ func test_what_can_be_built_before_a_ship() -> void:
 			check_eq(waits, Defs.Unlock.GOLD, "what digging waits for")
 		elif kind == Defs.WATER_HOUSE:
 			check_eq(waits, Defs.Unlock.SPRING, "what a water house waits for")
+		elif kind == Defs.WATCH_HOUSE:
+			check_eq(waits, Defs.Unlock.TROUBLE, "what a watch house waits for")
 		elif kind == Defs.HOG_PEN:
 			check_eq(waits, Defs.Unlock.HOGS, "what a hog pen waits for")
 		else:
