@@ -537,6 +537,72 @@ It doesn't go on to 1614 and tobacco, which would take over nine hours and is ab
 
 *In the order to build:* (1) the real ship calendar (built); (2) chapter 2, the fire, the gold and the ship that stays (built); (3) chapter 3, hatchets and hogs; (4) chapter 4, with Powhatan; (5) chapter 5; (6) chapters 6 and 7 together with the ending, as attacks on the colony are the largest piece. Each can be played as it lands. Survival keeps its ships every four months, and gets the buildings but not the story.
 
+## Year 1 checked, and year 2 proposed (December 2026)
+
+Steve asked for both. The dates and numbers come from Smith's [*A True Relation*](https://encyclopediavirginia.org/primary-documents/a-true-relation-of-such-occurrences-and-accidents-of-note-as-hath-hapned-at-virginia-since-the-first-planting-of-that-collony-by-john-smith-1608/) (1608), his [*Generall Historie*](https://www.gutenberg.org/files/56347/56347-h/56347-h.htm) (1624) and [Percy](https://encyclopediavirginia.org/primary-documents/the-dying-time-an-excerpt-from-observations-gathered-out-of-a-discourse-of-the-plantation-of-the-southerne-colonie-in-virginia-by-george-percy-1625/), unless said. Smith tells it all to his own credit, and nobody wrote down the Powhatan side.
+
+### Year 1, as the game has it
+
+| Event | In the game | What is recorded | |
+|---|---|---|---|
+| The landing | 1 May | 14 May | Two weeks early, and so is the first visit |
+| The first visit | About 5 May, a hundred men | 18 May, four days after landing | Right |
+| The great attack | 24 to 28 May, 200 men; about 11 hurt and 1 or 2 dead | 26 May. A boy killed and 13 or 14 hurt (1608), or 17 (1624). Smith says 400 men, and [Historic Jamestowne](https://historicjamestowne.org/history/jamestown-timeline/) 200 | Right |
+| Arrows from the grass, then peace | Some weeks, sooner with a wall | Alarms for six or seven days after. The fort was done on 15 June, and peace offered that week | Right |
+| Newport sails | 22 June | 22 June, leaving food for 13 or 14 weeks | Right |
+| The dying | About 41 dead by 10 September, mostly of the river | About 46. Percy blames the river too, but says that most died of "meere famine", and a few of wounds | Right in number. Hunger has too small a part |
+| Corn from the neighbors in September | Given to a party that goes to their town | They brought it to the fort themselves | **Wrong way round** |
+| Going out for corn | From September, by shallop | The same, that autumn | Right |
+| The Chickahominy | Found after the first ship comes | Smith went on 9 November 1607, and came home with boatloads | **Two months late,** on purpose |
+| Smith taken captive | Not there | December 1607 | **Missing** (planned) |
+| First supply | 20 December to 31 January | Newport, early January | Right |
+| The fire | 4 to 10 days after. One home, and what stands close to it | 5 or 6 days after. Nearly the whole town, the palisade and much of the food | Right day, **far too mild** |
+| Gold | The ship waits for it until 10 April, and her sailors eat | The same: 14 weeks, "no talke, no hope, no worke, but dig gold" | Right |
+| Copper loses its worth | When her sailors trade | The same | Right |
+| Savage and Namontack exchanged | Not there | About February 1608 | **Missing** (planned) |
+| Thefts and prisoners | Not there | Spring 1608 | **Missing** (planned) |
+| The *Phoenix* | 15 April to 10 May, stays 10 days, wants nothing | 20 April. She loaded cedar, and sailed on 2 June | Date right. **The cedar is missing** |
+
+*Different on purpose:* the well comes a year early and the church late, and there are no fields before the first supply. The English did sow corn in their first weeks, and by 15 June it stood as high as a man (Percy). What it brought in wasn't found.
+
+*To put right, small ones first:*
+1. In September the neighbors come with the corn. Whoever is well fed, or has made enemies of them, gets none, as now.
+2. The *Phoenix* stays until about 2 June, and is glad of 20 loads of lumber, as a bonus.
+3. The fire can take a storehouse, and jumps farther. It has to be measured, as it comes when food is shortest.
+4. The Chickahominy open on 9 November, if the capture is built. Without it, leave them.
+5. The thefts, for the empty spring.
+
+### Year 2, May 1608 to April 1609
+
+*What happened:*
+- *Summer.* Smith was away in the barge from 2 June to 21 July and again until 7 September, to map the bay. In July he found the newcomers "all sicke". Food was wasted, and more was spoiled by rain. On 10 September he became president.
+- *Autumn.* The second supply, about 1 October, brought some seventy people and hardly any food, to a colony of about 130. London wanted a lump of gold, the way to the South Sea or a survivor of Roanoke, and Powhatan crowned. The crowning made him ask more for his corn. Newport took 120 men past the falls to the Monacans, in the weeks when corn was to be had, and they came back "halfe sicke" with nothing. Meanwhile the ship's sailors bought the colony's tools on the sly: of two or three hundred, scarcely twenty were left in six or seven weeks.
+- *Winter.* The neighbors' harvest was poor, and Powhatan told his people to sell nothing. Smith got corn from the Nansemond by burning a house. In January Powhatan asked a basket of corn for each sword. The builders sent to him changed sides and gave him weapons, and he moved farther off. Eleven men drowned in a skiff.
+- *Early spring.* Smith took Wowinchopunck prisoner, who escaped from his chains. The English burned houses and killed six or seven people. Okaning spoke for peace: his people could plant anywhere, he said, but the English could not live without their harvest.
+- *Spring.* A well, some twenty houses, a blockhouse, and thirty or forty acres dug. Three sows had become sixty pigs in 18 months. Then the corn in the casks was found half rotten and the rest eaten by rats, and people were sent off to live on oysters and fish.
+- *All told,* Smith counts seven dead of 200 in nine months, besides those who drowned.
+
+*The question of the year:* **whose colony is it: London's, Powhatan's or your own?** The first year was about staying alive. In the second there are enough hands, and three parties want them.
+
+*Seven events, proposed and not agreed.* Each is a choice, shows its price, and comes back later. Every number is still to be set.
+
+| | When | What happens | The choice | What comes of it |
+|---|---|---|---|---|
+| 1. Three sows | May 1608, with the *Phoenix* | Hogs are landed | Eat them, or pen them and leave them be | A few barrels now, or many by the next spring. Hungry people steal them, and raiders kill them |
+| 2. The newcomers' summer | June to September | Whoever came since the last summer falls sick twice as easily | None in a window. Wells and roofs for them, or a harder summer | It asks for building in the spring, when the ship's food makes one feel safe |
+| 3. The crown and the falls | October, second supply | London orders Powhatan crowned, and a march past the falls | Do both, one or neither. Each takes men and the shallop in the weeks when corn is cheap | London's favor, against dearer corn and an emptier store all winter |
+| 4. The sailors' trade | While that ship lies there | Axes, hooks and guns leak away to her sailors | Forbid it (a rule, which needs a watch house), hurry her off with a small cargo, or let it be | Tools lost and copper worth less, against sailors who sell the colony food |
+| 5. A sword for a basket | January 1609 | Powhatan stops all trade, and offers corn for guns, axes and builders | Pay, seize corn from a town, or go hungry | A full store now, and better armed raiders in the third year. Seizing brings war |
+| 6. Their leader in chains | February, if there is trouble with the Paspahegh | After a raid is beaten, or a theft, their leader is taken | Let him go, trade him for tools, or hold him | Regard; or tools; or quiet while he is held, with guards all the time, and war if he escapes |
+| 7. Scatter | April 1609 | Rats and rot are in the corn | Send people to the oyster banks, to fish at the point, to live with the neighbors if they are friends, or keep them together | Fewer mouths at home, but no work from them, and they are alone if there is trouble |
+
+- *What they have in common:* 3 and 4 empty the store, so that 5 tempts. What is paid in 5 is met again in the last winter. 1 and 6 decide how bad 7 is.
+- *What makes it bite:* the second supply lands 120 barrels in the game, about 12 weeks of food for its 70 people. In truth it was next to nothing. It should be about 20, once the rest is there, and the balance measured again.
+- *Real people.* Wowinchopunck and Powhatan had good reasons for all they did, and the game should let them say so. Okaning's speech belongs in 6. That Smith nearly drowned Wowinchopunck in a fight is Smith's story, and stays out.
+- *Left out:* the drowned skiff, as it is a death without a choice; Ratcliffe's "palace", as the player is the governor; the voyages up the bay, as they would take the shallop and the player's eyes away all summer. London could have a map as a bonus.
+- *Not found:* the day in 1609 when the rats were discovered.
+- *In what order:* 4, 2 and 1 first, as they need nobody new. Then Powhatan, with 3 and 5, which make the year. Then 7 and 6.
+
 ## Fighting (built on trial, December 2026)
 
 Steve wanted a violent force to deal with, so that there is a reason for a palisade and a militia, and wanted to be able to take it out if it doesn't feel right. He played it and liked it: the first attack comes so soon that one has to choose between a palisade and everything else. So that stays early.
