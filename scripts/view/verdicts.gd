@@ -85,6 +85,18 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "No stores are close enough for a cooper to keep their casks tight."
 		Why.FAR_MEALS:
 			return "There is nothing to eat within %s, so its people lose much of the day to walking. A cook fire or a store close by would help." % Widgets.feet(B.EATS_WITHIN)
+		Why.NO_WATER:
+			return "Nobody knows of any water fit to carry."
+		Why.NO_COOKS:
+			return "No cooks are close enough to draw from it."
+		Why.TOO_LITTLE:
+			return "The cooks use more than its people bring. %s" % ("Another water house would help." if reason["is_full"] or count == 0 else "It needs %d more." % count)
+		Why.DRY:
+			return "It is dry until the next of them is back, and the cooks fetch their own. More people would fill it up."
+		Why.UNGUARDED:
+			return "Nobody guards %s of the way to the water. Watchtowers would." % Widgets.feet(far)
+		Why.GUARDS_NOTHING:
+			return "It is too far from the way to the water to guard any of it."
 		Why.SICK_BEDS:
 			return "%d of the %d here %s sick, and sickness goes round." % [count, reason["living"], "is" if count == 1 else "are"]
 	return ""

@@ -101,7 +101,7 @@ func test_finding_them() -> void:
 	sim.neighbors.ticks_left = 100000
 	sim.meetings.clear()
 	var ways := func() -> Array: return Expedition.Goal.values().filter(func(goal: Expedition.Goal) -> bool: return not Exploring.offer(sim, goal).is_empty())
-	check_eq(ways.call(), [Expedition.Goal.TOWN, Expedition.Goal.LEFT, Expedition.Goal.RIGHT], "trips in the first year")
+	check_eq(ways.call(), [Expedition.Goal.TOWN, Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.SPRING], "trips in the first year")
 	check(sim.apply_command({"type": "explore", "goal": Expedition.Goal.RIVER}) != "", "a party goes up the smaller river")
 	for goal: Expedition.Goal in [DOWN, DOWN]:
 		_go(sim, goal)
@@ -117,7 +117,7 @@ func test_finding_them() -> void:
 	for i in 2 * B.TICKS_PER_DAY:
 		sim.tick()
 	check_eq(sim.news.filter(func(item: Dictionary) -> bool: return item["kind"] == "far_smoke").size(), 1, "times that anyone says there is smoke")
-	check_eq(ways.call(), [Expedition.Goal.TOWN, Expedition.Goal.RIGHT, UP_RIVER], "trips once the ship has come")
+	check_eq(ways.call(), [Expedition.Goal.TOWN, Expedition.Goal.RIGHT, UP_RIVER, Expedition.Goal.SPRING], "trips once the ship has come")
 	check_eq(Exploring.far_smoke(sim).size(), 1, "columns of smoke")
 	check_eq(Widgets.goal_title(sim, UP_RIVER), "Smoke up the Chickahominy", "what the trip is called")
 	var far := Exploring.offer(sim, UP_RIVER)

@@ -50,10 +50,14 @@ const WarWords := preload("res://scripts/view/war_words.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
+const Ambush := preload("res://scripts/sim/ambush.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 ## How far each kind of building reaches, for the ring drawn round it.
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
+	Defs.WATER_HOUSE: B.WATER_HOUSE_REACH, Defs.WATCHTOWER: W.GUARDS_COVER,
 }
 
 const GRABS := 13.0  ## Points on the screen from a corner of a palisade that still mean it.
@@ -131,6 +135,10 @@ var _spot_color := Outline.GOOD
 @onready var _map: MapView = $Map
 @onready var _weather: WeatherView = $Weather
 @onready var _hud: Hud = $Hud
+
+var _ways := []  ## To the water, for a water house or a watchtower that is chosen,
+var _ways_open := {}  ## the cells of them that nobody guards,
+var _ways_from := []  ## and what they were worked out for.
 
 
 func _ready() -> void:
@@ -351,7 +359,8 @@ func _process(delta: float) -> void:
 	_map.show_state(sim, _clock, delta, shown_speed, _camp_in_view(), is_choosing)
 	_map.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
 	_map.show_earth = _tool == Hud.Tool.BUILD and _kind == Defs.FIELD
-	_map.show_springs = _tool == Hud.Tool.BUILD and _kind == Defs.WELL
+	_map.show_greens = _tool == Hud.Tool.BUILD and _kind == Defs.WELL
+	_map.show_spring = _tool == Hud.Tool.BUILD and _kind == Defs.WATER_HOUSE
 	_weather.show_state(sim.weather, Winter.is_snowing(sim), delta, animation_delta)
 	if sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
@@ -1109,6 +1118,7 @@ func _show_mouse(mouse: Vector2) -> void:
 	_map.signs.avoid = _hud.overview.get_global_rect() if _hud.overview.is_visible_in_tree() else Rect2()
 
 	_show_reach(cell)
+	_show_ways(cell)
 	var selected := sim.building_by_id(_selected)
 	var is_over_map := _tool == Hud.Tool.LOOK and get_viewport().gui_get_hovered_control() == null
 	var pointed := _map.building_at(sim, mouse) if is_over_map else null
@@ -1165,8 +1175,10 @@ func _show_reach(cell: Vector2i) -> void:
 	_map.show_other_reaches(others, radius)
 	if (_tool == Hud.Tool.BUILD or _plan != null) and kind in [Defs.KITCHEN, Defs.HOUSE]:  # A kitchen has to be inside one of these, and a house had better be.
 		var wells := Water.wells(sim).map(func(each: Building) -> Vector2: return _middle_of(each.rect()))
+		if kind == Defs.KITCHEN:
+			wells.append_array(sim.buildings.filter(func(each: Building) -> bool: return each.done and WaterHouse.is_one(each)).map(func(each: Building) -> Vector2: return _middle_of(each.rect())))
 		_map.show_wells(Array(wells, TYPE_VECTOR2, "", null), B.KITCHEN_REACH if kind == Defs.KITCHEN else float(B.WELL_REACH))
-	if kind == Defs.WELL:
+	if kind in [Defs.WELL, Defs.WATER_HOUSE]:
 		var well := _plan if _plan != null else selected
 		if _tool == Hud.Tool.BUILD:
 			well = _plan_at(cell)
@@ -1176,6 +1188,29 @@ func _show_reach(cell: Vector2i) -> void:
 		for store in sim.buildings:
 			if store.is_food_store() and Vector2(store.rect().get_center()).distance_to(Vector2(rect.get_center())) <= radius:
 				_map.guarded.append(store.id)
+
+
+## The way to the water, while a water house is being placed or is chosen, and the ways that a watchtower could guard.
+func _show_ways(cell: Vector2i) -> void:
+	var place := _plan if _plan != null else sim.building_by_id(_selected)
+	if _tool == Hud.Tool.BUILD:
+		place = _plan_at(cell) if _kind in [Defs.WATER_HOUSE, Defs.WATCHTOWER] else null
+	if place == null or place.kind not in [Defs.WATER_HOUSE, Defs.WATCHTOWER] or place.dismantling:
+		_map.show_ways([], {})
+		_ways_from = []
+		return
+	var now := [place.id, place.cell, sim.revision, sim.day()]  # It takes a moment to work out.
+	if now != _ways_from:
+		_ways_from = now
+		_ways = []
+		_ways_open = {}
+		for house: Building in [place] if place.kind == Defs.WATER_HOUSE else sim.buildings.filter(func(each: Building) -> bool: return each.done and WaterHouse.is_one(each)):
+			_ways.append(WaterHouse.route(sim, house))
+		if Ambush.is_possible(sim):
+			for way: Array[Vector2i] in _ways:
+				for open in Ambush.open_part(sim, way, place if place.kind == Defs.WATCHTOWER and not place.done else null):
+					_ways_open[open] = true
+	_map.show_ways(_ways, _ways_open)
 
 
 ## The outline for a building that could go where it is.
@@ -1188,7 +1223,7 @@ func _color_for(plan: Building) -> Color:
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not Farming.grows_this_year(sim, plan))
-	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE] and Effectiveness.of_spot(sim, plan).any(
+	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
 	))
 
@@ -1229,6 +1264,18 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return "Would feed about %d: food %s away, and %s water %s" % [
 				Verdicts.near(Kitchens.could_feed(plan, workings)), Widgets.feet(workings["food"]), Widgets.WATERS[source["water"]], Widgets.feet(source["far"])
 			]
+		if _kind == Defs.WATER_HOUSE:
+			var house := _plan_at(cell)
+			var from := WaterHouse.source(sim, house)
+			if from.is_empty():
+				return "Nobody knows of any water near enough that is fit to carry"
+			var near := WaterHouse.cooks_near(sim, house).size()
+			return "%s would draw from it. %s" % ["No cooks" if near == 0 else "1 cooking place" if near == 1 else "%d cooking places" % near, Widgets.fetched_from(sim, house)]
+		if _kind == Defs.WATCHTOWER:
+			var all: int = _ways.reduce(func(total: int, way: Array) -> int: return total + way.size(), 0)
+			if all == 0:
+				return "Nobody could creep up on people inside the ring"
+			return "The way to the water would be safe" if _ways_open.is_empty() else "%s of the way to the water would still be open to attack" % Widgets.sentence(Widgets.feet(_ways_open.size())).trim_suffix(".")
 		if _kind == Defs.LUMBER_CAMP:
 			return "%d trees close by" % Effectiveness.trees_near(sim, _plan_at(cell))
 		if _kind == Defs.HUNTING_CAMP:
@@ -1290,6 +1337,10 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		return "Oak, on dark earth" if sim.map.dark.has(cell) else "Tree"
 	if sim.map.dark.has(cell):
 		return "Dark earth, rich and deep"
+	if cell == sim.map.spring:
+		return "The spring, cold and clear all the year round"
+	if sim.map.rill.has(cell):
+		return "A rill, from the spring"
 	if sim.map.hollows.has(cell):
 		return "Green hollow, with ferns and rushes"
 	if sim.map.is_water(cell):

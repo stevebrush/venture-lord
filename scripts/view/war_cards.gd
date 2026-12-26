@@ -87,7 +87,7 @@ func _order(line: HBoxContainer, text: String, command: Callable) -> Button:
 
 func refresh(sim: Colony) -> void:
 	var is_marching := Exploring.party_to(sim, Expedition.Goal.TOWN) != null  # Its own card says so.
-	_marching.visible = sim.neighbors.is_met and Town.stands(sim) and not Militia.bulwarks(sim).is_empty() and not is_marching
+	_marching.visible = sim.neighbors.is_met and Town.stands(sim) and not Militia.on_walls(sim).is_empty() and not is_marching
 	if _marching.visible:
 		_title.text = "March on the %s" % sim.neighbors.people()["name"]
 		for count in _sizes:

@@ -36,6 +36,8 @@ const TENTS: Array[float] = [90.0, 35.0, 145.0, -35.0, 215.0]  ## Which way each
 const HOUSE_WINDOWS: Array[Vector2] = [Vector2(-0.36, 0.28), Vector2(-0.36, 0.76), Vector2(0.36, 0.28), Vector2(0.36, 0.76)]  ## Along each side, and up it.
 const BUNK_WINDOWS: Array[Vector2] = [Vector2(-0.45, 0.36), Vector2(0.45, 0.36)]
 const WINDOW := 0.17  ## How wide and high a small one is.
+const CASKS := 3  ## In a water house.
+const TOWER_FLOOR := 1.42  ## How high the men in a watchtower stand.
 const STAGES := 5  ## How many steps of building there are to see.
 const HILLS: Array[Vector2] = [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)]
 
@@ -114,6 +116,10 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_smokehouse(maker, thatch, stage, goods)
 		Defs.COOPERAGE:
 			_cooperage(maker, thatch, stage, goods)
+		Defs.WATER_HOUSE:
+			_water_house(maker, thatch, size, stage, goods)
+		Defs.WATCHTOWER:
+			_watchtower(maker, stage)
 		Defs.OUTPOST:
 			_outpost(maker, stage, goods)
 		Defs.PALISADE:
@@ -651,6 +657,81 @@ func _cooperage(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 		for j in 5:
 			var along := (j - 2) * 0.062
 			maker.box(at + (Vector3(along, 0, 0) if i % 2 == 0 else Vector3(0, 0, along)), Vector3(0.05, 0.06, 0.34) if i % 2 == 0 else Vector3(0.34, 0.06, 0.05), CUT_WOOD * (0.85 + j % 2 * 0.12))
+
+
+## A little thatched roof on posts, open in front, over a few great ship's casks on a stand, each with a tap. `goods`
+## of them have water in them, and drip into the tubs below.
+func _water_house(maker: Maker, thatch: Maker, size: Vector2, stage: int, goods: int) -> void:
+	const EAVE := 0.74
+	const RIDGE := 1.02
+	_house(maker, thatch, size, EAVE, RIDGE, BOARDS, mini(stage, 3), false)
+	if stage < 4:
+		return
+	var half := size / 2.0 - Vector2(INSET, INSET)
+	for row in 7:
+		maker.box(Vector3(0, 0.05 + row * 0.1, -half.y - 0.02), Vector3(half.x * 2.0, 0.092, 0.03), BOARDS * (0.82 + row * 3 % 5 * 0.07))
+	for z: float in [-0.12, 0.18]:  # The stand.
+		maker.box(Vector3(0, 0.15, z), Vector3(half.x * 1.9, 0.07, 0.08), TIMBER_DARK)
+		for i in 3:
+			maker.box(Vector3(lerpf(-half.x, half.x, (i + 0.5) / 3.0), 0.06, z), Vector3(0.07, 0.14, 0.07), TIMBER_DARK)
+	if stage < STAGES:
+		return
+	_roof(thatch, half, EAVE, RIDGE)
+	for i in CASKS:
+		var x := lerpf(-half.x + 0.04, half.x - 0.04, (i + 0.5) / CASKS)
+		_cask(maker, Vector3(x, 0.19, 0.04))
+		maker.box(Vector3(x, 0.27, 0.27), Vector3(0.035, 0.035, 0.12), IRON)
+		maker.box(Vector3(x, 0.31, 0.30), Vector3(0.02, 0.07, 0.02), CUT_WOOD)
+		var at := Vector3(x, 0, 0.40)
+		maker.tube([[0.0, 0.08, 0.08], [0.13, 0.11, 0.11]], 10, CUT_WOOD * 0.8, Basis(), at)
+		maker.tube([[0.131, 0.093, 0.093], [0.135, 0.093, 0.093]], 10, WATER * 2.2 if i < goods else TIMBER_DARK * 0.6, Basis(), at)
+
+
+## Standing on its end, and as high as a man's chest.
+static func _cask(maker: Maker, at: Vector3) -> void:
+	maker.tube([[0.0, 0.155, 0.155], [0.22, 0.20, 0.20], [0.44, 0.155, 0.155]], 12, TIMBER * 1.25, Basis(), at)
+	for y: float in [0.05, 0.14, 0.29, 0.38]:
+		var wide := 0.162 + 0.036 * (1.0 - absf(y + 0.012 - 0.22) / 0.22)
+		maker.tube([[y, wide, wide], [y + 0.025, wide + 0.003, wide + 0.003]], 12, BAND, Basis(), at)
+
+
+## Four long legs, braced, with a railed platform on top and a ladder up to it.
+func _watchtower(maker: Maker, stage: int) -> void:
+	const FOOT := 0.40
+	const HEAD := 0.33
+	const RAIL := 0.27
+	var corners: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	if stage == 0:
+		_stakes(maker, Vector2.ONE)
+		return
+	var high := TOWER_FLOOR * minf(1.0, (stage + 1) / 4.0)
+	for i in 4:
+		var leg := func(y: float, which: int) -> Vector3:
+			var spot := corners[which % 4] * lerpf(FOOT, HEAD, y / TOWER_FLOOR)
+			return Vector3(spot.x, y, spot.y)
+		beam(maker, leg.call(-0.2, i), leg.call(high, i), 0.085, TIMBER)
+		if stage >= 2:
+			beam(maker, leg.call(0.10, i), leg.call(high * 0.62, i + 1), 0.045, TIMBER_DARK)
+		if stage >= 3:
+			beam(maker, leg.call(high * 0.66, i), leg.call(high * 0.66, i + 1), 0.055, TIMBER_DARK)
+	if stage < 4:
+		return
+	for i in 7:
+		maker.box(Vector3(lerpf(-0.44, 0.44, i / 6.0), TOWER_FLOOR - 0.03, 0), Vector3(0.135, 0.05, 1.0), BOARDS * (0.85 + i * 3 % 5 * 0.07))
+	if stage < STAGES:
+		return
+	for i in 4:
+		var a := Vector3(corners[i].x, 0, corners[i].y) * 0.47 + Vector3.UP * TOWER_FLOOR
+		var b := Vector3(corners[(i + 1) % 4].x, 0, corners[(i + 1) % 4].y) * 0.47 + Vector3.UP * TOWER_FLOOR
+		beam(maker, a, a + Vector3.UP * RAIL, 0.05, TIMBER)
+		beam(maker, a + Vector3.UP * RAIL, b + Vector3.UP * RAIL, 0.045, CUT_WOOD * 0.85)
+		if i != 1:  # Open at the top of the ladder, on the front.
+			beam(maker, a + Vector3.UP * RAIL * 0.5, b + Vector3.UP * RAIL * 0.5, 0.045, CUT_WOOD * 0.75)
+	for side: float in [-1.0, 1.0]:
+		beam(maker, Vector3(0.80, -0.05, side * 0.13), Vector3(0.47, TOWER_FLOOR + 0.12, side * 0.13), 0.04, TIMBER)
+	for i in 8:
+		var up := (i + 0.7) / 8.5
+		beam(maker, Vector3(lerpf(0.80, 0.47, up), up * TOWER_FLOOR, -0.13), Vector3(lerpf(0.80, 0.47, up), up * TOWER_FLOOR, 0.13), 0.03, CUT_WOOD * 0.8)
 
 
 ## A boarded platform on posts, reaching out over the water.

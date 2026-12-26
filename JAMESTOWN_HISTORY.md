@@ -77,6 +77,8 @@ These are the questions that produce conflicting answers. Use the ruling.
 | Was there cannibalism? | Percy and Smith say yes; Gates denied one case. | **Yes.** The bones of "Jane", a girl of about 14, show cut marks from butchery. How common it was is unknown. [A] |
 | Was it a famine or a siege? | Both. | **A siege that caused a famine**, made worse by lost supplies, drought, wasted stores and factions. [A] |
 | Was there a well? | River water in 1607; "sweet well" in 1609. | **None until about the winter or spring of 1608–09.** It went bad by 1610. [A] |
+| Did the fort have watchtowers? | Strachey has "a bulwark or watchtower" at every corner in 1610. An excavation report of 1999 finds little precedent for separate towers in English forts of the time. In 2022 the diggers thought early posts in the east wall might be a gatehouse or watchtower. | **A lookout at a corner or a gate is plausible; a tower standing alone is not recorded at Jamestown.** Towers were part of a wall and never took its place. [C] See [Watchtowers](#watchtowers-and-lookouts). |
+| Was anything planted in 1607? | "They arrived too late" against Percy and the council, who both say they had sown. | **Yes, English grain, by hoe, on about half an acre that has been found.** Sown before 22 June. No harvest is recorded. [A] for the sowing, [B] that "corn" here means English grain. |
 | Were houses log cabins? | Popular images. | **No.** Posts in the ground, studs and clay walls, thatch and later bark roofs. [A] |
 | Did they grow tobacco? | HJ says Rolfe exported his first crop in 1612; EV has samples reaching England in 1613. | **No English crop before Rolfe's trials of 1611–12.** He was growing Spanish-type tobacco by July 1612. The first samples reached England on **20 July 1613**. It was not a real export until about 1617. The Powhatan grew their own kind. [A] |
 | Was 1612 the year Jamestown succeeded? | Popular accounts link success to Rolfe's tobacco. | **No. 1612 is when it stopped being close to extinction.** It had new towns, more livestock and a trial crop. It was still at war, hungry, brutally governed and unprofitable, and may have lost half its people within the year. See [Was 1612 the turning point?](#was-1612-the-turning-point) [B] |
@@ -111,10 +113,10 @@ These are the questions that produce conflicting answers. Use the ruling.
 - **18 May.** The Paspahegh chief comes with about 100 armed men. A scuffle over a stolen hatchet ends the visit.
 - **20 May.** Forty Paspahegh men come with a deer.
 - **21–27 May.** Newport, Smith, Percy, Archer and others go up the river to the falls (now Richmond). On 24 May they set up a cross claiming the river for James I.
-- **26 May.** Between 200 and 400 warriors from several towns attack the unfinished settlement. The colonists' guns are still packed away. A boy is killed, between about 10 and 17 men are hurt, and one of them dies later. Cannon fire from the ships ends the attack.
+- **26 May.** Between 200 and 400 warriors from several towns attack the unfinished settlement. The colonists' guns are still packed away, and many of the men are busy planting. A boy is killed, between about 10 and 17 men are hurt, and one of them dies later. Cannon fire from the ships ends the attack.
 - **28 May.** Palisade building begins. Ambushes continue for days, and men who stray from the fort are shot.
 - **10 June.** Smith is admitted to the council.
-- **15 June.** The triangular fort is finished, with a bulwark at each corner and four or five cannon. English grain has been sown.
+- **15 June.** The triangular fort is finished, with a bulwark at each corner and four or five cannon. English grain has been sown; the council's letter of 22 June calls it a "good store of wheat".
 - **21 June.** Hunt leads the first recorded communion service at Jamestown.
 - **22 June.** Newport sails for England with two ships, clapboard and worthless ore. He leaves 104 people, the pinnace *Discovery* and food for 13 to 15 weeks. He says he will be back in about 20 weeks.
 - **25 June.** Word of peace comes, said to be from the paramount chief.
@@ -665,6 +667,14 @@ Historians date the **First Anglo-Powhatan War** from 1609 to 1614. It ended wit
 
 **Why it was a bad choice:** no good spring, brackish river, marsh and mosquitoes, thick woods for ambushers, poor hunting, and only a little dry land for crops.
 
+### Springs
+
+- **On the island: none that served the town.** Strachey says so, and blames the lack of one for the sickness. The builders of the 1611 well did dig down to a strong natural flow, which excavators met again at the bottom, about 16 ft down. [A]
+- **On the mainland: many.** Percy walked past "most pleasant" springs coming out of a hillside in May 1607, and Smith wrote of countless little streams and springs feeding the James. Powhatan towns usually stood by a river or near a spring. [A]
+- **What they looked like.** Water that sinks through the sandy upland comes out where a slope or ravine cuts down to it. Expect a seep or small pool at the foot of a bank, with moss and wet ground, running off as a trickle into a creek. There is no period picture or measurement of one. [B]
+- **The best-known one near Jamestown** is at **Green Spring**, on the mainland to the northwest. Modern accounts put it from 3 to 5 miles away. The estate there was named after it by 1643, and a visitor in the 1680s found a mossy spring so cold that drinking it in summer was thought dangerous. [A]
+- **No source says that the settlers of 1607–09 fetched water from any spring**, or explains why not. Ambushes, sickness and the distance are likely reasons. [C]
+
 ### Habitats within reach
 
 | Habitat | What it held |
@@ -681,7 +691,11 @@ Woods near Powhatan towns were open because firewood was gathered and undergrowt
 
 **Animals:** deer, black bear, wolf, fox, raccoon, opossum, squirrel, flying squirrel, rabbit, beaver, otter, mink, muskrat, turkey, quail, eagles, hawks, parakeets and passenger pigeons. Deer were scarce between the rivers near the coast because they were heavily hunted. Smith thought the snakes and flies were harmless.
 
-**Animals brought by the English:** pigs and chickens (many), goats and sheep (few), dogs, cats, **horses only from August 1609** (six mares and one or two stallions, all eaten that winter; a few more came from autumn 1610), and rats by accident. **Cattle** came after the Starving Time: Dale found some at Jamestown in May 1611, and Gates brought between 60 and 200 that August.
+**Animals brought by the English:** pigs and chickens (many), goats and sheep (few), dogs, cats, **horses only from August 1609** (six mares and one or two stallions, all eaten that winter; a few more came from autumn 1610), **at least one donkey**, and rats by accident. **Cattle** came after the Starving Time: Dale found some at Jamestown in May 1611, and Gates brought between 60 and 200 that August.
+
+**The donkey** is in no written record. A study of 2025 found its bones among those of the horses eaten in the Starving Time. It was not from Britain, and was probably picked up on the way over, so it came by 1609. Wear on the bones shows that some of these animals were bridled and worked, and the study finds that they also bred in the colony. [A] for the animal, [B] for the rest.
+
+**Before August 1609 there was no draft animal at all.** Water, timber, earth and cargo were moved by people or by boat. Even in 1619 a letter from the colony complained of having no carpenters to make carts and ploughs, and nobody trained to use them. [B]
 
 ### Drought and cold
 
@@ -743,6 +757,19 @@ The Powhatan divided the year into five seasons.
 
 There was no spring on the site. In 1607 they drank the **river, very salt at high tide and full of slime at low tide**. A well was dug in 1608–09 and was sweet at first. By 1610 it was fouled, and Strachey blamed it for much of the sickness.
 
+**How salt was it?** Modern studies are models, not measurements, but agree on the direction. [B]
+
+- One, from tree rings, puts the river in July in those years up to 74% saltier than the highest July average now. In 1607 it was far above what is healthy to drink day after day.
+- The wells drew on a shallow layer fed by rain, with a brackish swamp about 100 ft away and the river beside it. In drought the salt could creep in. The same ground today is only slightly salty, too little to make anyone ill quickly.
+- The brick well of about 1617 was tested in 2002. It held about 1 part of salt per thousand when the river, 80 ft away, held 11. **A well was much better than the river**, even close to it.
+- Arsenic occurs naturally in the island's groundwater, at unsafe levels in some places. Whether it harmed anyone then is not known. [C]
+
+**How it was carried and kept.** No source describes this at Jamestown, and nothing found there has been identified as a water store. What is known: [C]
+
+- **Jugs were lowered into the wells.** Several stoneware jugs were lost at the bottom of the 1611 well, with bent pole weapons that may have been used to fish things out. Axe and hoe heads in the brick well may have weighted its buckets.
+- **Casks were everywhere.** The shaft of the first well was itself lined with them. Water at sea was kept in casks, so storing it in them ashore would have surprised nobody.
+- **In London**, water was sold from door to door by water-bearers, who filled up at public **conduits**, small stone buildings with a cistern and taps. They carried it in tall wooden tankards on the shoulder, or in two tubs of about 3 gallons on a yoke. A petition of about 1600 counts 4,000 people living by the trade, families included.
+
 ### Disease
 
 | Contemporary name | Likely cause |
@@ -757,7 +784,7 @@ These modern identifications are educated guesses. [C] Historian Carville Earle 
 
 **Causes of failure to feed themselves**
 
-1. They arrived too late to plant properly.
+1. They arrived too late to plant properly, and most of the land was forest. They did sow in 1607: see [Farming](#17-work-trade-and-daily-life).
 2. They were too sick to farm in the growing season.
 3. They were in the middle of a severe drought.
 4. They relied on ships and on Powhatan corn.
@@ -823,9 +850,18 @@ The sketch shows the arrangement only. The real fort did not point exactly north
 
 Inside were a few poor cabins at first. In autumn 1607 thatched huts were built.
 
+#### Watchtowers and lookouts
+
+- **At Jamestown.** Strachey's words in 1610 are "a bulwark or watchtower" at every corner, which may mean one thing by two names. A map of about 1608 shows small rectangles at two corners, which some read as towers. In 2022 archaeologists found postholes and trenches of a building of 1607–10 set into the **east palisade**, and thought for now that it might be a **gatehouse or watchtower**. [C]
+- **At Henrico**, from 1611, there were watchtowers at the corners of the palisade. [B]
+- **In Bermuda**, Governor Moore (1612–15) had a wooden frame built as a watchtower to look out to sea. A storm later tore it down. [B]
+- **At Plymouth**, by 1624, a watchtower stood with the fort on the hill, inside a palisade half a mile round. [B]
+- **Away from the walls the English built blockhouses**, small buildings with a garrison: on the neck in 1609, on Hog Island, and by the Back River in 1611. The Powhatan tricked men out of the one on the neck and killed them in an ambush in 1611, so it protected only those who stayed inside. [A]
+- **What they were for:** seeing trouble early and controlling a way in. No English town of these years relied on towers instead of a palisade. [B]
+
 ### Stage 3: rebuilt town, 1608 – mid-1609
 
-After the January 1608 fire the palisade and buildings were rebuilt. In autumn 1608 Smith enlarged the fort **to the east**. Archaeologists have traced at least 60 ft of the new southern wall and 69 ft of the northern one. Inside the new part they found planting furrows about 3 ft apart. By spring 1609 there were about 20 new houses, a church, a storehouse and a well.
+After the January 1608 fire the palisade and buildings were rebuilt. In autumn 1608 Smith enlarged the fort **to the east**. Archaeologists have traced at least 60 ft of the new southern wall and 69 ft of the northern one. The planting furrows found inside the new part are older: the trench of the 1608 wall cuts through them, so they were dug in 1607, outside the first fort. By spring 1609 there were about 20 new houses, a church, a storehouse and a well.
 
 **Street plan.** Rows of houses ran **parallel to each wall, about 10 ft inside it**, leaving a street between. The center held the **market place, church, storehouse and guardhouse**, with a cannon.
 
@@ -848,7 +884,7 @@ Dale found the church and storehouse close to falling in May 1611 and set gangs 
 - a **new strong palisade**
 - a landing stage and extra blockhouses
 
-This is the first time Jamestown looks like a small English town rather than a camp. Before autumn 1611, do not show framed two-storey houses. Few people lived there by then: Dale planned to leave only about 50 men while the rest went upriver.
+This is the first time Jamestown looks like a small English town rather than a camp. Before autumn 1611, do not show framed two-storey houses. The one possible exception to the height is the [barracks](#barracks), which was mud and stud. Few people lived there by then: Dale planned to leave only about 50 men while the rest went upriver.
 
 ### Stage 7: decay and repair, 1614–1617
 
@@ -901,8 +937,8 @@ Dimensions are from excavation unless marked. "At least" means part of the build
 | Kitchen and cellar | up to 24 × 14 ft | 1608 – 1610 | Baking, cooking | [A] |
 | Metal shop, later bakery | 20 × 16 ft cellar | 1607 – 1610 | Smithing, then baking | [A] |
 | Guardhouse | 12 × at least 20 ft | early | Guard, or workshop | [C] |
-| Barracks | long; length not confirmed | 1607–08 | Lodging | [C] |
-| Quarter | 16 × at least 36 ft | 1607–08 | Lodging | [B] |
+| Barracks | about 54 × 18 ft | 1607–08 – 1610 | Lodging for 20–40 men | [B] |
+| Quarter | 16–17 × at least 36 ft | 1607–08 | Lodging | [B] |
 | Factory | 72 × 18 ft | 1608 on | Trade and storage | [B] |
 | Northeast corner building | ~22 × 14 ft | 1608–10 | Unknown | [C] |
 | Large post building | at least 50 × ~24 ft | 1607–24 | Unknown | [C] |
@@ -936,7 +972,7 @@ Dimensions are from excavation unless marked. "At least" means part of the build
 
 **First well, "Smith's well".** Dug in the winter or spring of 1608–09 inside a cellar about **12 × 14 ft and 5 ft deep**. The shaft, lined with barrels, reached about **14 ft below ground**. It was sweet at first and foul by 1610, and was then filled with rubbish. Strachey's "six or seven fathom" depth must be a mistake for feet.
 
-**Second well.** A shaft **5 ft square, lined with oak planks, about 16 ft deep**. Probably the new well Dale ordered in May 1611, because the old water was "most unwholesome".
+**Second well.** A shaft **5 ft square, lined with oak planks, about 16 ft deep**. Probably the new well Dale ordered in May 1611, because the old water was "most unwholesome". It reached a strong natural spring, but seems to have silted up. Once given up, it was filled with rubbish within months.
 
 **Brick well, about 1617.** Round, brick-lined, **14 ft deep**, outside the north end of the west palisade. Probably Argall's. A second, similar brick well north of the fort may also be his.
 
@@ -956,13 +992,18 @@ Strachey says one stood in the center, with a cannon. The excavated candidate is
 
 ### Barracks
 
-A long, light mud-and-stud building **10 ft from the south wall**, near the southeast bulwark, with a small cellar. Later the cellar was dug out for clay. The clay pit reached about 20 × 16 ft.
+A mud-and-stud building of about **54 × 18 ft**, **10 ft from the south wall**, near the southeast bulwark, with a small cellar. Later the cellar was dug out for clay. The clay pit reached about 20 × 16 ft.
 
-> **Do not quote a size for the building.** HJ's web page gives none. A figure of about 55 × 18 ft circulates, but it could not be confirmed. The place to check is Jamestown Rediscovery's 2000–2006 excavation report, listed in the sources, which was too large to open for this research. If a length is needed before then, treat 50 to 60 ft as a guess. [C]
+- **Height:** the posts were set deep enough to suggest **two storeys**. [C]
+- **Room for** 20 to 40 men, by the archaeologists' estimate. At 30 men on two floors that is about 65 sq ft each.
+- **Built like this:** forked posts, a hipped roof, a clay-covered wooden chimney in the middle, a dirt floor and unglazed windows. The posts are evidence; the roof, chimney and openings are reconstruction.
+- **Dates:** 1607 or 1608 until 1610, when De La Warr's clean-up filled the pit.
+
+This replaces an earlier warning here against quoting a size. The project's page on its reconstruction gives the figure. The 2000–2006 report does not: the building was dug before then.
 
 ### The Quarter
 
-**16 ft wide and at least 36 ft long**, 10 ft inside the east wall. Its **7 × 9 ft cellar** had a hearth in one corner and two small steps cut in the clay. The cellar may have been one of the first shelters of autumn 1607, with the house built over it later. Left on its floor were spades, a pike head, a dagger, a Powhatan pot and a sea turtle shell.
+**16 ft wide and at least 36 ft long**, 10 ft inside the east wall. (The excavation report says 17 ft, and 8 × 9 ft for the cellar.) Its **7 × 9 ft cellar** had a hearth in one corner and two small steps cut in the clay. The cellar may have been one of the first shelters of autumn 1607, with the house built over it later. Left on its floor were spades, a pike head, a dagger, a Powhatan pot and a sea turtle shell.
 
 ### The Factory
 
@@ -1094,7 +1135,14 @@ The harsh laws stayed in force but were used less.
 
 **Trade goods found:** sheet copper cut into squares, triangles and beads; blue glass beads; bells; hatchets; knives; scissors.
 
-**Farming.** English grain failed in 1607. In 1608 about four acres were cleared. In 1609 Smith claimed 30 to 40 acres planted, but the *Ancient Planters* say about seven acres of corn stood in August 1609. Prefer the smaller figure for corn. [C]
+**Farming.** The Company's orders were for a third of the men to prepare ground and sow. In 1607 they did:
+
+- **Where.** Percy says most of the corn was sown on "two mountains", which nobody has placed. Archaeologists found ten furrows running east from the fort, each about 1½ ft wide, and others by the southeast bulwark: about **half an acre** in all. They are the oldest English planting found in the New World. [A]
+- **How.** With hoes, not ploughs. [A]
+- **What.** To the English, "corn" meant any grain. They had brought wheat and barley, and the archaeologists think that is what was sown. [B] A settler's letter of 28 March 1608, thought to be by Francis Perkins, says that Powhatan had sent people to teach them to plant the local corn, so **maize fields belong from 1608**. [B]
+- **Result.** Percy says it sprang up as high as a man. No source mentions a harvest, and by August most were sick. Treat it as **failed or next to nothing**. [B]
+
+In 1608 about four acres were cleared. In 1609 Smith claimed 30 to 40 acres planted, but the *Ancient Planters* say about seven acres of corn stood in August 1609. Prefer the smaller figure for corn. [C]
 
 **Religion.** Daily prayers and Sunday service were required, though from Hunt's death in early 1608 until Bucke's arrival in 1610 there was little or no regular ministry.
 
@@ -1110,7 +1158,8 @@ Several things belong only at the end of the period. Check the date before using
 
 | Too early if shown before | What |
 |---|---|
-| August 1609 | Horses |
+| Spring 1608 | Fields of maize planted by the English |
+| August 1609 | Horses, donkeys, and anything pulled by an animal |
 | June 1610 | Bark roofs on English houses, strict martial law, cattle |
 | May 1611 | Stable, munitions house, landing stage, second well |
 | September 1611 | Henrico, framed two-storey row houses, governor's house, large storehouses |
@@ -1145,6 +1194,9 @@ These are open. Choose freely, but do not present the choice as fact.
 
 - The exact shape of the 1608 five-sided fort.
 - The size, number and arrangement of ordinary houses.
+- How water was carried and stored, and whether anyone ever fetched it from a spring.
+- Whether the fort had a real watchtower, and what it looked like.
+- What became of the grain sown in 1607.
 - Palisade height above ground.
 - Which disease killed how many people.
 - What happened at Werowocomoco in late December 1607.
@@ -1210,7 +1262,11 @@ These are open. Choose freely, but do not present the choice as fact.
 - Map of discoveries: <https://historicjamestowne.org/archaeology/map-of-discoveries/>. Add these to that address for each feature: `palisades`, `1608-church`, `storehouse`, `james-forts-first-well`, `second-fort-well`, `kitchen-and-cellar`, `blacksmith-shopbakery`, `corps-de-garde`, `the-barracks`, `the-quarter`, `the-factory`, `fort-extension`, `fort-period-cellar`, `large-post-building`, `powder-magazine`, `soldier-pits`, `east-bulwark`, `north-bulwark`, `west-bulwark`, `1607-burials`, `captains-burial`, `governors-houserow-houses`.
 - The 1617 church: <https://historicjamestowne.org/archaeology/1617-church/>. Brick wells: add `smithfield-well` or `governors-well` to the map address above.
 - Jane: <https://historicjamestowne.org/archaeology/jane/>
-- Excavation report, 2000–2006 (large PDF, **not read for this document**; try it first for building sizes): <https://historicjamestowne.org/wp-content/uploads/2000_2006report.pdf>
+- Excavation report, 2000–2006 (searched for building sizes, wells, palisades and planting, not read through): <https://historicjamestowne.org/wp-content/uploads/2000_2006report.pdf>
+- Other excavation reports, 1994 to 2010: <https://historicjamestowne.org/archaeology/publications/field-reports-2/>. Searched only for towers, water and the barracks. The one for 1998 weighs the case for watchtowers.
+- Barracks, size and reconstruction: <https://historicjamestowne.org/archaeology/projects/barracks-reconstruction-project/>
+- Planting furrows of 1607 (September 2013): <https://historicjamestowne.org/?p=1836>
+- Possible gatehouse or watchtower (2022): <https://historicjamestowne.org/archaeology/dig-updates/2022-2/>
 
 ### Encyclopedia Virginia
 
@@ -1234,6 +1290,16 @@ These are open. Choose freely, but do not present the choice as fact.
 - Stahle and others, "The Lost Colony and Jamestown Droughts", *Science* 280 (1998), 564–567. Tree rings.
 - Harding and others (2010), oyster shells and river salinity: <https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2890847/> (the page blocked automated reading; figures here come from the institute's summary at <https://www.wm.edu/news/stories/2010/vims-oyster-study-confirms-early-jamestown-drought.php>)
 - Earle, "Environment, Disease, and Mortality in Early Virginia" (1979). Known here through other works.
+- River salinity rebuilt from tree rings, a William & Mary student thesis, abstract only: <https://scholarworks.wm.edu/geologyseniors/325>
+- Groundwater under the fort, the same, abstract only: <https://scholarworks.wm.edu/geologyseniors/313>
+- Arsenic and the wells: <https://www.wm.edu/news/stories/2011/did-bad-water-contribute-to-the-starving-time123.php>
+- Green Spring: <https://www.nps.gov/jame/learn/historyculture/green-spring-plantation.htm>
+- Springs in the Virginia coastal plain: <https://www.nps.gov/colo/learn/nature/groundwater.htm>
+- London's water-bearers, their petition of about 1600: <https://mapoflondon.uvic.ca/PETI1.htm>. How they carried it, from a modern local history: <https://pasttense.co.uk/2020/09/29/today-in-london-financial-history-1613-north-londons-new-river-opens-the-earliest-pfi/>
+
+### Animals
+
+- Taylor and others, "Early transatlantic movement of horses and donkeys at Jamestown", *Science Advances* 11 (2025). Known here through its abstract and the university's summary: <https://news.ufl.edu/2025/10/jamestown-donkeys/>
 
 ### Books worth having
 

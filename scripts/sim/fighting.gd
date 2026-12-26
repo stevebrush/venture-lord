@@ -10,6 +10,7 @@ extends RefCounted
 ## there was; at the first attack it was the ships' guns that ended it.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Ambush := preload("res://scripts/sim/ambush.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
@@ -222,21 +223,18 @@ static func _call_in(sim: Colony, fight: Battle, settler: Settler) -> void:
 
 ## A handful of them creep up on someone who is working a long way out.
 static func begin_sniping(sim: Colony) -> void:
-	var home := middle(sim)
-	var land := Approach.lay(sim)
-	var posts := Militia.bulwarks(sim).filter(func(each: Building) -> bool: return not sim.workers_at(each.id).is_empty())
 	var out := sim.settlers.filter(func(each: Settler) -> bool:
-		return (
-			each.site > 0 and each.is_working() and not Boats.is_afloat(sim, each) and WorldMap.distance(each.cell(), home) >= W.SNIPE_FAR
-			and not land.is_behind(each.cell())
-			and not posts.any(func(house: Building) -> bool: return WorldMap.distance(house.cell, each.cell()) <= W.GUARDS_COVER)
-		)
+		return each.site > 0 and each.is_working() and not Boats.is_afloat(sim, each) and Ambush.is_open(sim, each.cell())
 	)
 	if out.is_empty():
 		return
-	var unlucky: Settler = out[sim.rng.randi_range(0, out.size() - 1)]
+	creep_up(sim, out[sim.rng.randi_range(0, out.size() - 1)])
+
+
+static func creep_up(sim: Colony, unlucky: Settler, on_water := false) -> void:
 	var fight := Battle.new()
 	fight.kind = Battle.Kind.SNIPE
+	fight.on_water = on_water
 	fight.order = Order.SHUT
 	fight.size = sim.rng.randi_range(W.SNIPE_SIZE.x, W.SNIPE_SIZE.y)
 	fight.place = unlucky.cell()
@@ -438,7 +436,7 @@ static func _deploy(sim: Colony, fight: Battle) -> void:
 	for settler in who:
 		var man := fight.man(settler.id)
 		var is_guard := guards.has(settler)
-		if is_guard:
+		if is_guard and not fight.lit.has(settler.site):
 			man.bulwark = sim.building_by_id(settler.site).cell
 		var has_own := is_guard or fight.kind != Battle.Kind.TOWN and Militia.has_gun(settler)
 		man.weapon = Weapon.MUSKET if has_own or arms > 0 else Weapon.HALBERD
@@ -567,6 +565,14 @@ static func _drive_out(sim: Colony, fight: Battle, house: int) -> void:
 	for man: Battle.Man in those:
 		man.hides = 0
 	_hide(sim, fight, those)
+	var tower := sim.building_by_id(house)
+	if tower.kind != Defs.WATCHTOWER:
+		return
+	var down := fight.men.filter(func(man: Battle.Man) -> bool: return man.bulwark == tower.cell and not man.is_hurt)
+	for man: Battle.Man in down:  # They go on fighting from the ground.
+		man.bulwark = Battle.NOWHERE
+	if not down.is_empty():
+		_send(sim, down, _posts(sim, fight, down.size()))
 
 
 # --- Where those with guns stand ---------------------------------------------
@@ -1137,7 +1143,7 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 			return
 		elif foe.path.is_empty():  # There is no way to it.
 			_give_up_climbing(foe)
-	elif _is_torcher(field, foe) and not _is_met(fight, field, foe, W.PEOPLE_FIRST):
+	elif _is_torcher(field, foe) and not _is_met(sim, fight, field, foe, W.PEOPLE_FIRST):
 		var target := sim.building_by_id(fight.torch)
 		if target != null and not foe.path.is_empty() and not target.rect().grow(1).has_point(foe.path[-1]):
 			foe.path.clear()
@@ -1274,8 +1280,11 @@ static func _is_walled_off(field: Field, from: Vector2, to: Vector2) -> bool:
 
 ## The nearest building that they can get at, now and then, while they have any burning to do. Never
 ## one with the stores in it: they come to take food, and a colony that lost all of its own would be done for.
+## When there are a great many of them they go for any watchtower first. It has no wall before it, and its men can't
+## shoot at all of them.
 static func _look_for_something_to_burn(sim: Colony, fight: Battle, field: Field) -> void:
-	if fight.burns <= 0 or fight.is_over or fight.torch != 0 or fight.tick % W.LOOKS_FOR_WAY != 0:
+	var goes_for_towers := fight.size >= W.TOWERS_BURN_FROM and fight.kind != Battle.Kind.TOWN
+	if fight.burns <= 0 and not goes_for_towers or fight.is_over or fight.torch != 0 or fight.tick % W.LOOKS_FOR_WAY != 0:
 		return
 	var lead: Battle.Foe = null
 	for foe in field.standing:
@@ -1286,9 +1295,14 @@ static func _look_for_something_to_burn(sim: Colony, fight: Battle, field: Field
 	var here := Vector2i(lead.pos.round())
 	var is_open := field.wall.is_empty() or fight.gates_shut or fight.order == Order.MEET
 	var near := sim.buildings.filter(func(each: Building) -> bool:
-		return Fire.can_burn(each) and not each.is_food_store() and not fight.lit.has(each.id) and WorldMap.distance(each.cell, here) <= W.TORCH_WITHIN
+		if fight.lit.has(each.id) or WorldMap.distance(each.cell, here) > W.TORCH_WITHIN:
+			return false
+		if each.kind == Defs.WATCHTOWER:
+			return goes_for_towers and each.done and not field.land.is_behind(each.cell)
+		return fight.burns > 0 and Fire.can_burn(each) and not each.is_food_store()
 	)
-	near.sort_custom(func(a: Building, b: Building) -> bool: return [WorldMap.distance(a.cell, here), a.id] < [WorldMap.distance(b.cell, here), b.id])
+	near.sort_custom(func(a: Building, b: Building) -> bool:
+		return [a.kind != Defs.WATCHTOWER, WorldMap.distance(a.cell, here), a.id] < [b.kind != Defs.WATCHTOWER, WorldMap.distance(b.cell, here), b.id])
 	for each: Building in near:
 		var beside := sim.map.cells_beside(each.rect())
 		var is_shut_in := not is_open and field.land.is_behind(each.cell)
@@ -1311,21 +1325,25 @@ static func _is_torcher(field: Field, foe: Battle.Foe) -> bool:
 	return field.torchers.has(foe.id)
 
 
-## Whether anyone stands in his way, and not only behind a wall.
-static func _is_met(fight: Battle, field: Field, foe: Battle.Foe, reach: float) -> bool:
-	return _closest_man(fight, field, foe.pos, reach, field.land.part_at(Vector2i(foe.pos.round()))) >= 0
+## Whether anyone stands in the way of someone with fire, and not only behind a wall, or up in the tower that he is
+## about to burn.
+static func _is_met(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe, reach: float) -> bool:
+	var goal := sim.building_by_id(fight.torch)
+	var above := goal.cell if goal != null and goal.kind == Defs.WATCHTOWER else Battle.NOWHERE
+	return _closest_man(fight, field, foe.pos, reach, field.land.part_at(Vector2i(foe.pos.round())), above) >= 0
 
 
 static func _set_alight(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) -> void:
-	if fight.torch == 0 or sim.building_by_id(fight.torch) == null or _is_met(fight, field, foe, W.PEOPLE_FIRST / 2.0):
+	if fight.torch == 0 or sim.building_by_id(fight.torch) == null or _is_met(sim, fight, field, foe, W.PEOPLE_FIRST / 2.0):
 		foe.does = Does.COMES
 		return
 	foe.load -= 1
 	if foe.load <= 0:
 		fight.lit.append(fight.torch)
+		if sim.building_by_id(fight.torch).kind != Defs.WATCHTOWER:
+			fight.burns -= 1
 		_drive_out(sim, fight, fight.torch)
 		fight.torch = 0
-		fight.burns -= 1
 		foe.does = Does.COMES
 		sim.revision += 1
 
@@ -1337,7 +1355,7 @@ static func _range_of(fight: Battle, foe: Battle.Foe) -> float:
 
 
 static func _shoot(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) -> void:
-	if _is_torcher(field, foe) and not _is_met(fight, field, foe, W.PEOPLE_FIRST):
+	if _is_torcher(field, foe) and not _is_met(sim, fight, field, foe, W.PEOPLE_FIRST):
 		foe.does = Does.COMES
 		return
 	foe.load -= 1
@@ -1347,7 +1365,7 @@ static func _shoot(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) ->
 			var did_hit := sim.rng.randi_range(1, 1000) <= W.CLUBS_HIT * _steady(sim, close) / 10
 			fight.shoot(Battle.Shot.BLOW, foe.pos, field.by_id[close].pos, did_hit)
 			if did_hit:
-				_hurt(sim, fight, field, close)
+				_hurt(sim, fight, field, close, _is_overrun(fight, field, foe, field.by_id[close]))
 			return
 	if foe.load > 0:
 		return
@@ -1359,11 +1377,13 @@ static func _shoot(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) ->
 	foe.load = sim.rng.randi_range(W.BOW_LOADS.x, W.BOW_LOADS.y)
 	foe.shots += 1
 	var mark := field.by_id[at]
-	var aimed := W.ARROW_HITS * mini(100, 100 * W.HIT_AS_MANY / maxi(1, field.up.size())) / 100
+	var in_the_open := _is_overrun(fight, field, foe, mark)
+	var as_many := W.HIT_IN_THE_OPEN if in_the_open else W.HIT_AS_MANY
+	var aimed := W.ARROW_HITS * (W.AMBUSH_HITS if fight.on_water else 100) / 100 * mini(100, 100 * as_many / maxi(1, field.up.size())) / 100
 	var did_hit := _hits(sim, aimed * _steady(sim, at) / 100, foe.pos.distance_to(mark.pos), W.BOW_RANGE.y, _cover_of(sim, fight, field, foe, mark))
 	fight.shoot(Battle.Shot.ARROW, foe.pos, mark.pos, did_hit)
 	if did_hit:
-		_hurt(sim, fight, field, at)
+		_hurt(sim, fight, field, at, in_the_open)
 	if fight.kind == Battle.Kind.SNIPE and foe.shots >= 2 + foe.id % 2:
 		_run(sim, fight, foe)
 	elif foe.shots % 4 == 0:  # They don't stand still for long.
@@ -1371,6 +1391,12 @@ static func _shoot(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) ->
 		if not beside.is_empty():
 			foe.path = [beside[sim.rng.randi_range(0, beside.size() - 1)]] as Array[Vector2i]
 			foe.does = Does.COMES
+
+
+## Whether hundreds of them are all round someone, with no wall between. Then there is nowhere to fall back to, and
+## nobody to drag the hurt away.
+static func _is_overrun(fight: Battle, field: Field, foe: Battle.Foe, settler: Settler) -> bool:
+	return fight.is_all_out() and not _is_walled_off(field, foe.pos, settler.pos)
 
 
 ## How easily someone is hit, as a percentage: less if he is drilled.
@@ -1381,7 +1407,10 @@ static func _steady(sim: Colony, id: int) -> int:
 ## What someone has to stand behind, as a percentage of arrows stopped.
 static func _cover_of(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe, settler: Settler) -> int:
 	var man := fight.man(settler.id)
-	if man != null and man.bulwark != Battle.NOWHERE and settler.cell() == man.post or _is_walled_off(field, foe.pos, settler.pos):
+	var is_at_post := man != null and man.bulwark != Battle.NOWHERE and settler.cell() == man.post
+	if is_at_post and Militia.bulwark_at(sim, man.bulwark) == null and not _is_walled_off(field, foe.pos, settler.pos):
+		return W.COVER_TOWER  # A rail, and no more.
+	if is_at_post or _is_walled_off(field, foe.pos, settler.pos):
 		return W.COVER_WALL
 	if fight.near_houses.is_empty():
 		for each in sim.buildings:
@@ -1401,14 +1430,14 @@ static func _cover_of(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe,
 
 
 ## The id of the nearest of ours who is still on his feet and can be seen, or -1. Those with guns draw more of it.
-## With `part`, only of those in that part of the land.
-static func _closest_man(fight: Battle, field: Field, from: Vector2, reach: float, part := Approach.NO_LAND) -> int:
+## With `part`, only of those in that part of the land, and never those in the tower at `above`.
+static func _closest_man(fight: Battle, field: Field, from: Vector2, reach: float, part := Approach.NO_LAND, above := Battle.NOWHERE) -> int:
 	var best := -1
 	var least := reach * reach
 	for man in fight.men:
 		if man.is_hurt or not field.by_id.has(man.id) or part != Approach.NO_LAND and field.parts[man.id] != part:
 			continue
-		if man.hides != 0 and field.hidden.has(man.id):
+		if man.hides != 0 and field.hidden.has(man.id) or above != Battle.NOWHERE and man.bulwark == above:
 			continue
 		var gap := from.distance_squared_to(field.by_id[man.id].pos)
 		if gap <= reach * reach and gap * (1.0 if man.weapon != Weapon.NONE or man.is_out else 2.5) <= least:
@@ -1417,10 +1446,10 @@ static func _closest_man(fight: Battle, field: Field, from: Vector2, reach: floa
 	return best
 
 
-static func _hurt(sim: Colony, fight: Battle, field: Field, id: int) -> void:
+static func _hurt(sim: Colony, fight: Battle, field: Field, id: int, in_the_open := false) -> void:
 	var settler := field.by_id[id]
 	var man := fight.man(id)
-	if sim.rng.randi_range(1, 100) > W.KILLS:
+	if sim.rng.randi_range(1, 100) > (W.AMBUSH_KILLS if fight.on_water else W.KILLS_IN_THE_OPEN if in_the_open else W.KILLS):
 		fight.hurt += 1
 		man.is_hurt = true
 		man.path.clear()
@@ -1566,8 +1595,8 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 	var have_it := fight.target != 0 and not fight.foes.any(func(foe: Battle.Foe) -> bool:
 		return _robs(sim, fight, field, foe) and foe.does in [Does.COMES, Does.LOOTS] or foe.over != Battle.NOWHERE and foe.does != Does.FLEES
 	) and (fight.torch == 0 or fight.burns <= 0) and (field.land.part_at(fight.place) in [field.out, Approach.NO_LAND] or fight.barrels + fight.trampled > 0)
-	if fear >= fight.size * _breaks_at(fight) or have_it or fight.tick >= _lasts(fight):
-		if fight.kind == Battle.Kind.TOWN and fear < fight.size * _breaks_at(fight):
+	if fear >= fight.size * _breaks_at(fight, field) or have_it or fight.tick >= _lasts(fight):
+		if fight.kind == Battle.Kind.TOWN and fear < fight.size * _breaks_at(fight, field):
 			fight.men_broke = true
 		_break_off(sim, fight)
 		return
@@ -1587,7 +1616,9 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 
 
 ## Percent of them down when they give up. They hold on longest to their own homes.
-static func _breaks_at(fight: Battle) -> int:
+static func _breaks_at(fight: Battle, field: Field) -> int:
+	if fight.is_all_out() and field.wall.is_empty():  # They can see that they are winning.
+		return W.BREAKS_IN_THE_OPEN
 	return W.BREAKS_FOR_HOME if fight.burns_town else W.BREAKS[fight.kind]
 
 
@@ -1620,7 +1651,7 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 		Town.lose(sim, fight.down, fight.size)
 	sim.revision += 1
 	if fight.kind == Battle.Kind.SNIPE:
-		sim.tell({"kind": "sniped", "hurt": fight.hurt, "dead": fight.dead.size()})
+		sim.tell({"kind": "sniped", "hurt": fight.hurt, "dead": fight.dead.size(), "on_water": fight.on_water})
 		return
 	var burned := false
 	if fight.kind == Battle.Kind.TOWN:
@@ -1637,13 +1668,14 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 	var lit := fight.lit.filter(func(id: int) -> bool: return sim.building_by_id(id) != null)
 	if not lit.is_empty() and not Fire.is_burning(sim):
 		Fire.start_raid(sim, Array(lit, TYPE_INT, "", null))
+	var towers := lit.filter(func(id: int) -> bool: return sim.building_by_id(id).kind == Defs.WATCHTOWER).size()
 	var had_their_way := fight.barrels + fight.trampled > 0 or not lit.is_empty()
 	var hogs := Hogs.raid(sim) if had_their_way and fight.kind != Battle.Kind.TOWN else 0
 	war.notice(WarState.Notice.RESULT, sim.day(), {
 		"hogs": hogs,
 		"fight": fight.kind, "order": fight.order, "size": fight.size, "down": fight.down, "dead": fight.dead.duplicate(),
 		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled, "paid": fight.paid,
-		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "refused": fight.was_refused, "lit": lit.size(), "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
+		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "refused": fight.was_refused, "lit": lit.size() - towers, "towers": towers, "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
 		"burned": burned, "came_to_burn": fight.burns_town, "left": burned and Town.would_leave(sim), "revenge": fight.is_revenge,
 	})
 	if burned:

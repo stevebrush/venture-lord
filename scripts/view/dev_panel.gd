@@ -318,6 +318,10 @@ func _add_people() -> void:
 
 func _add_neighbors() -> void:
 	var near := _row("Neighbors")
+	var water := _row("Clean water")
+	_add_button(water, "Find a spring", func() -> void: ordered.emit({"type": "dev_spring"})).tooltip_text = "As if a party had come back from the closest"
+	_add_button(water, "Fill the casks", func() -> void: ordered.emit({"type": "dev_water"})).tooltip_text = "Of every water house"
+	_add_button(water, "Ambush", func() -> void: ordered.emit({"type": "dev_ambush"})).tooltip_text = "On whoever is carrying water, where nobody guards them"
 	_add_button(near, "Visit now", func() -> void: ordered.emit({"type": "dev_visit"}))
 	for liked: Array in [["Friends", 90], ["Angry", 10]]:
 		_add_button(near, liked[0], func() -> void:

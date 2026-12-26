@@ -56,7 +56,7 @@ static func of(kind: Kind) -> Dictionary:
 	return _made[kind]
 
 
-## Hangs over a green hollow, where a well is always sweet.
+## Hangs over the spring, and over a green hollow, where a well is always sweet.
 static func _spring_sign() -> Dictionary:
 	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
 	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.13, 0.33, 0.22))

@@ -397,8 +397,8 @@ func _show_news(sim: Colony) -> void:
 			var places: Array[String] = []
 			if item["fields"] > 0:
 				places.append("black earth for corn in %s" % ("1 place" if item["fields"] == 1 else "%d places" % item["fields"]))
-			if item["springs"] > 0:
-				places.append("a spring" if item["springs"] == 1 else "%d springs" % item["springs"])
+			if item["greens"] > 0:
+				places.append("a green hollow, where a well is always sweet" if item["greens"] == 1 else "%d green hollows, where a well is always sweet" % item["greens"])
 			lines.append("The %s have told you of %s. Look for the signs on the map." % [sim.neighbors.people()["name"], " and ".join(places)])
 		elif item["kind"] == "food_bad":
 			lines.append("Food has begun to go bad at the %s. Click there to clear it out." % String(item["at"]).to_lower())

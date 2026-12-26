@@ -28,6 +28,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Town := preload("res://scripts/sim/town.gd")
@@ -62,8 +63,6 @@ const PLANS := {
 	Defs.COOPERAGE: ["We can build a cooperage", "The cooper and I have found oak that splits clean. Put his shop close to the stores, so he can see to the casks. He'll make staves for London too, if you give him lumber."],
 	Defs.HOUSE: ["We can build houses", "I can frame a house for six now, walled with mud and stud, with a loft over it. It takes more lumber than a bunkhouse, but people will live better in one."],
 }
-## Of the water, when nobody can dig a well yet.
-const NO_WELL := "I think it's the river. None of us knows how to find good water in this ground."
 const NO_LUMBER := "Every roof takes lumber, and we've nobody felling trees. Set a lumber camp in the woods before anything else."
 const NOTHING := "Nothing to trouble you with today. I'd enjoy it while it lasts."
 const WINTER_NEARS := 9  ## The month from which being without a roof is urgent.
@@ -208,10 +207,10 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.DEAD:
 			return _says("The dead lie unburied", Widgets.SOLDIER, "We can't leave him lying there. The men won't go near the place, and I don't blame them. Mark out a graveyard, before there are more.")
 		Warnings.Kind.SICK:
-			return _says("Sickness is spreading", Widgets.SOLDIER, "This is how camps die. %s The sick will stay at their work, but don't look for much from them." % (NO_WELL if int(given["sick_of"]) == Settler.Cause.WATER and sim.ship.keeps_waiting(Defs.WELL) else SICKNESS[int(given["sick_of"])]))
+			return _says("Sickness is spreading", Widgets.SOLDIER, "This is how camps die. %s The sick will stay at their work, but don't look for much from them." % ("I think it's the river. %s" % _better_water(sim) if int(given["sick_of"]) == Settler.Cause.WATER and sim.ship.keeps_waiting(Defs.WELL) else SICKNESS[int(given["sick_of"])]))
 		Warnings.Kind.WATER:
 			if sim.ship.keeps_waiting(Defs.WELL):
-				return _says("The river has gone foul", Widgets.SOLDIER, "Taste that. Salt when the tide is in, and slime when it's out. It's all we have to drink, and I think it's what is laying the men low. None of us knows how to find good water in this ground. England will surely send someone who does. Until then, keep them fed, and under a roof.")
+				return _says("The river has gone foul", Widgets.SOLDIER, "Taste that. Salt when the tide is in, and slime when it's out. It's all we have to drink, and I think it's what is laying the men low. None of us knows how to dig a well in this ground. %s" % _better_water(sim))
 			return _says("The water is turning foul", Widgets.SOLDIER, "Taste that. Salt, and slime. I've seen bad water empty a camp faster than any enemy. %s" % _plans(sim, Defs.WELL, "Dig a well, close to where they eat.", "Ask our engineer to work out a well, before anything else."))
 		Warnings.Kind.FISH_LEAVE:
 			return _says("The nets are coming up lighter", Widgets.SAILOR, "At home the fish go deep when the water turns cold. I doubt it's any different here, and we've not food enough to sit and wait. The deer won't leave. I'd put our fowling pieces in a hunter's camp, before we need it.")
@@ -274,6 +273,17 @@ static func _wants_a_cooper(sim: Colony) -> bool:
 	return Research.is_known(sim, Defs.COOPERAGE) and not _has(sim, Defs.COOPERAGE)
 
 
+## What to do about the water before anyone can dig a well: find a spring, and have it carried.
+static func _better_water(sim: Colony) -> String:
+	if Exploring.party_to(sim, Expedition.Goal.SPRING) != null:
+		return "The men we sent may find us better."
+	if not WaterHouse.knows_a_spring(sim):
+		return "There must be springs somewhere in those woods. Send a party to look for one." if WaterHouse.spring_to_find(sim) != Colony.NOWHERE else "Keep them fed, and under a roof. It's all we can do."
+	if not _has(sim, Defs.WATER_HOUSE):
+		return "There's a clean spring off in the woods, and we drink this. It's a cruel long way, but build a water house by the cooks, and have it carried in until we've a well."
+	return "Put more men to carrying from the spring. It's too far for a few to keep us all in water."
+
+
 ## What they think is making people sick, and what might stop it.
 static func _sickness(sim: Colony) -> String:
 	if Health.count_ill(sim) == 0:
@@ -283,8 +293,10 @@ static func _sickness(sim: Colony) -> String:
 			if Warnings.is_coming(sim, Defs.WELL):
 				return ""
 			var wells := Water.wells(sim)
+			if wells.is_empty() and sim.buildings.any(func(each: Building) -> bool: return each.done and WaterHouse.is_one(each) and each.amount(B.Good.WATER) > 0):
+				return "It was the river did this. What comes from the water house is clean, so keep it coming, and it should pass."
 			if wells.is_empty():
-				return "I think it's the water. I've seen it empty a camp faster than any enemy. %s" % _plans(sim, Defs.WELL, "Dig a well.", "Set our engineer on to a well, and let nothing else come before it.", "Keep them fed, and under a roof. It's all we can do.")
+				return "I think it's the water. I've seen it empty a camp faster than any enemy. %s" % _plans(sim, Defs.WELL, "Dig a well.", "Set our engineer on to a well, and let nothing else come before it.", _better_water(sim))
 			if wells.any(func(well: Building) -> bool: return Water.well_water(sim, well) >= B.Water.FOUL):
 				return "It's the water. Even the well's turned bad in this heat. Look for low green ground with ferns in it. That's where a spring lies close."
 			var thirsty := _far_from_a_well(sim)
@@ -369,7 +381,7 @@ static func _water(sim: Colony) -> String:
 	)
 	if wells.is_empty():
 		if Water.shore_water(sim) > B.Water.POOR and not Warnings.is_coming(sim, Defs.WELL):
-			return "The water by the shore is turning. You can taste the salt, and there's slime in it. %s" % _plans(sim, Defs.WELL, "I'd have men digging a well now.", "I'd have our engineer working on a well, and nothing else.", "I wish we had a man who could find us better.")
+			return "The water by the shore is turning. You can taste the salt, and there's slime in it. %s" % _plans(sim, Defs.WELL, "I'd have men digging a well now.", "I'd have our engineer working on a well, and nothing else.", _better_water(sim))
 		return ""
 	if far:
 		return "The cooks are walking half the day for water. I'd put a fire nearer the well."

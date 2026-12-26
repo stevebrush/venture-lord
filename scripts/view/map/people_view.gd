@@ -57,6 +57,7 @@ const CLOTHES := {
 	Defs.Job.PATROL: Color(0.30, 0.035, 0.025),  # A soldier's red.
 	Defs.Job.SERVE: Color(0.055, 0.050, 0.055),  # A black gown.
 	Defs.Job.GUARD: Color(0.10, 0.135, 0.21),
+	Defs.Job.WATER: Color(0.13, 0.20, 0.24),
 }
 const SICK := Color(0.55, 0.55, 0.42)
 const BANDIT := Color(0.02, 0.02, 0.025)  ## Black, as a thief in a story.

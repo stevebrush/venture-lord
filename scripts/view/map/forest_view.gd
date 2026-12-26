@@ -188,7 +188,7 @@ func _draw_tufts(chunk: Vector2i) -> void:
 	var places := {"grass": [], "reeds": [], "ferns": []}
 	for cell in WorldMap.cells_in(Rect2i(chunk * CHUNK, Vector2i.ONE * CHUNK)):
 		var kind := map.terrain_at(cell)
-		if kind < WorldMap.Terrain.GRASS or _built_on.has(cell) or (map.dark.has(cell) and absi(hash(cell)) % 3 > 0):
+		if kind < WorldMap.Terrain.GRASS or _built_on.has(cell) or cell == map.spring or map.rill.has(cell) or (map.dark.has(cell) and absi(hash(cell)) % 3 > 0):
 			continue
 		var what := "reeds" if kind == WorldMap.Terrain.MARSH else ("ferns" if map.hollows.has(cell) else "grass")
 		for i in TUFTS:

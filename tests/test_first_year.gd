@@ -70,6 +70,8 @@ func test_what_can_be_built_before_a_ship() -> void:
 			check_eq(waits, Defs.Unlock.SAILED, "what a clapboard yard waits for")
 		elif kind == Defs.DIGGINGS:
 			check_eq(waits, Defs.Unlock.GOLD, "what digging waits for")
+		elif kind == Defs.WATER_HOUSE:
+			check_eq(waits, Defs.Unlock.SPRING, "what a water house waits for")
 		elif kind == Defs.HOG_PEN:
 			check_eq(waits, Defs.Unlock.HOGS, "what a hog pen waits for")
 		else:
@@ -172,7 +174,7 @@ func test_the_river_with_no_well() -> void:
 	var told := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.WATER)
 	check_eq(told.size(), 1, "warnings of the river")
 	var said: String = Advice.warning(sim, told[0])["say"]
-	check(said.contains("England will surely send someone") and not said.contains("September") and not said.contains("engineer"), "they say '%s'" % said)
+	check(said.contains("Send a party to look for one") and not said.contains("September") and not said.contains("engineer"), "they say '%s'" % said)
 	for given in sim.warnings:
 		check(not Advice.warning(sim, given)["say"].contains("engineer"), "told to ask the engineer: '%s'" % Advice.warning(sim, given)["say"])
 	for each in Advice.for_colony(sim):

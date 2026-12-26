@@ -68,7 +68,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 67
+const SAVE_VERSION := 69
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -78,7 +78,7 @@ var parties: Array[Expedition] = []  ## Out exploring, or about to be.
 ## What each party came back with, in order: its "goal" and which "stage" of it, how many
 ## "went" and came "back", the names of those "lost", whether anyone got to the "end" and
 ## home, how many "days" they took, how many cells they were the first to have "seen", and
-## the fishing spots found as "fish", patches of good soil as "fields", and "springs". Also
+## the fishing spots found as "fish", patches of good soil as "fields", and "greens". Also
 ## whether they "traded", and the barrels of "seed" and "food" they carried home.
 var reports: Array[Dictionary] = []
 ## Each time explorers met a people for the first time: "who" (see peoples.gd), how many
@@ -172,7 +172,7 @@ var dead: Array[Dictionary] = []  ## "name" and the "day" they died.
 ## What has happened lately, for the player to be told. Each has a "kind":
 ##   "death" with a "name"
 ##   "set_upon", an exploring party on its way to its "goal", with how many were "lost"
-##   "told" by the neighbors of places, with how many "fields" and "springs"
+##   "told" by the neighbors of places, with how many "fields" and "greens"
 ##   "food_bad", once a few barrels are, with where it is "at"
 ##   "outpost", finished, with its "name" and how many "fish" spots were seen from it
 ##   "storehouse", finished, with its "name" and the "barrels" still to move
@@ -208,7 +208,7 @@ var revision := 0
 
 var next_building_id := 1
 var next_settler_id := 0
-var banks: Dictionary[Vector3i, Vector2i] = {}  ## See Water._bank_by(). Not saved.
+var banks: Dictionary[Vector3i, Vector2i] = {}  ## See Water.bank_by(). Not saved.
 
 
 func setup(seed_value: int, place := Place.new()) -> void:

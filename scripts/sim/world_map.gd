@@ -52,8 +52,11 @@ var houses: Array[Rect2i] = []
 ## The middles of the patches of dark earth and of the hollows, and which of them the
 ## neighbors have told the colony of and nobody has been to yet.
 var fields: Array[Vector2i] = []
-var springs: Array[Vector2i] = []
+var greens: Array[Vector2i] = []
 var told: Dictionary[Vector2i, bool] = {}
+## Where the one spring comes up, far off, and the cells that its water runs down before the ground drinks it.
+var spring := Vector2i(-1, -1)
+var rill: Array[Vector2i] = []
 var glade := Vector2i(-1, -1)  ## Open ground behind the landing place. Only while the map is made.
 var explored := PackedByteArray()  ## 1 for each cell that anyone has ever seen.
 var explored_count := 0  ## Goes up as more is, so a view can tell when to look again.
@@ -526,7 +529,9 @@ func to_dict() -> Dictionary:
 		"upstream": [upstream.x, upstream.y],
 		"river_name": river_name,
 		"fields": _as_pairs(fields),
-		"springs": _as_pairs(springs),
+		"greens": _as_pairs(greens),
+		"spring": [spring.x, spring.y],
+		"rill": _as_pairs(rill),
 		"told": _cell_list(told.keys()),
 		"town": [town.x, town.y],
 		"houses": houses.map(func(each: Rect2i) -> Array:
@@ -564,7 +569,9 @@ func from_dict(data: Dictionary) -> void:
 	upstream = Vector2i(int(data["upstream"][0]), int(data["upstream"][1]))
 	river_name = data["river_name"]
 	_read_pairs(data["fields"], fields)
-	_read_pairs(data["springs"], springs)
+	_read_pairs(data["greens"], greens)
+	spring = Vector2i(int(data["spring"][0]), int(data["spring"][1]))
+	_read_pairs(data["rill"], rill)
 	_read_cells(data["told"], told)
 	town = Vector2i(int(data["town"][0]), int(data["town"][1]))
 	houses.clear()

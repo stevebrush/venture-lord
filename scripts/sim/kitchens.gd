@@ -217,9 +217,10 @@ static func far_to(sim: Colony, place: Building, goods: Array) -> float:
 	return best if best < INF else 0.0
 
 
-## Whether there is a well close enough for a kitchen here.
+## Whether there is a well or a water house close enough for a kitchen here.
 static func is_by_a_well(sim: Colony, rect: Rect2i) -> bool:
-	return Water.wells(sim).any(func(well: Building) -> bool: return middle(rect).distance_to(middle(well.rect())) <= B.KITCHEN_REACH)
+	var places := sim.buildings.filter(func(each: Building) -> bool: return each.done and each.kind in [Defs.WELL, Defs.WATER_HOUSE])
+	return places.any(func(well: Building) -> bool: return middle(rect).distance_to(middle(well.rect())) <= B.KITCHEN_REACH)
 
 
 static func middle(rect: Rect2i) -> Vector2:

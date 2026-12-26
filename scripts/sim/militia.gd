@@ -10,6 +10,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -19,9 +20,25 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const SATURDAY := (Calendar.SUNDAY + 6) % 7
 
 
-## Every bulwark that is up.
+## Every bulwark that is up, and every watchtower, which men guard in the same way.
 static func bulwarks(sim: Colony) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool: return sim.war.is_on and each.job() == Defs.Job.GUARD)
+
+
+## Those that are part of a wall, and not a tower out on its own.
+static func on_walls(sim: Colony) -> Array[Building]:
+	return bulwarks(sim).filter(func(each: Building) -> bool: return each.kind == Defs.BULWARK)
+
+
+## The men who put a watchtower up stay to keep watch in it: as many as there are matchlocks for, and would bear them.
+static func take_post(sim: Colony, tower: Building) -> void:
+	var free := arms_free(sim, tower)
+	for id in sim.workers_at(tower.id):
+		if free > 0 and bears_arms(sim.settler_by_id(id)):
+			free -= 1
+		else:
+			Crews.send_home(sim, sim.settler_by_id(id))
+	tower.manned = sim.workers_at(tower.id).size()
 
 
 static func bulwark_at(sim: Colony, cell: Vector2i) -> Building:
@@ -139,22 +156,22 @@ static func must_stay(sim: Colony, settler: Settler) -> bool:
 
 
 static func rule_drill(sim: Colony, on: bool) -> String:
-	if on and bulwarks(sim).is_empty():
+	if on and on_walls(sim).is_empty():
 		return "Only men at a bulwark drill."
 	sim.war.drills = on
 	return ""
 
 
 static func is_drill_day(sim: Colony) -> bool:
-	return sim.war.is_on and sim.war.drills and Calendar.weekday(sim.day()) == SATURDAY and not bulwarks(sim).is_empty()
+	return sim.war.is_on and sim.war.drills and Calendar.weekday(sim.day()) == SATURDAY and not on_walls(sim).is_empty()
 
 
-## The men from the bulwarks, but for those too far off, who would only get there as it was over.
+## The men from the bulwarks, but for those in watchtowers and those too far off, who would only get there as it was over.
 static func can_drill(sim: Colony, settler: Settler) -> bool:
 	if not can_fight(settler) or settler.site <= 0:
 		return false
 	var site := sim.building_by_id(settler.site)
-	return site != null and site.job() == Defs.Job.GUARD and WorldMap.distance(site.cell, bulwarks(sim)[0].cell) <= W.DRILLS_WITHIN
+	return site != null and site.kind == Defs.BULWARK and site.job() == Defs.Job.GUARD and WorldMap.distance(site.cell, on_walls(sim)[0].cell) <= W.DRILLS_WITHIN
 
 
 ## Finds someone a place in the ranks. Returns false if there is none.
@@ -178,7 +195,7 @@ static func fall_in(sim: Colony, settler: Settler) -> bool:
 ## Open ground behind the first bulwark, in rows with room between them.
 static func parade(sim: Colony) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
-	var from := place_at(sim, bulwarks(sim)[0].cell)
+	var from := place_at(sim, on_walls(sim)[0].cell)
 	if from == Colony.NOWHERE:
 		return found
 	var land := Approach.lay(sim)

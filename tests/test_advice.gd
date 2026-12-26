@@ -89,7 +89,7 @@ func test_advice_names_the_cause() -> void:
 	sim.setup(1, Place.jamestown())
 	check_eq(Advice._sickness(sim), "", "with nobody sick")
 	Health.fall_sick(sim, sim.settlers[0], Settler.Cause.WATER)
-	check(Advice._sickness(sim).contains("It's all we can do"), "before a ship has come: '%s'" % Advice._sickness(sim))
+	check(Advice._sickness(sim).contains("Send a party to look for one"), "before a ship has come: '%s'" % Advice._sickness(sim))
 	sim.ship.landings.append({"day": 0, "met": [], "missed": []})
 	check(Advice._sickness(sim).contains("engineer"), "before anyone can dig a well: '%s'" % Advice._sickness(sim))
 	sim.studied[Defs.WELL] = int(Defs.DEFS[Defs.WELL]["study"])

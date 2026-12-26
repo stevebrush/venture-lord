@@ -163,6 +163,8 @@ func _state(sim: Colony, building: Building) -> String:
 		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "Nothing to hunt, for now"
 	if building.done and building.kind == Defs.WATCH_HOUSE:
 		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]
+	if building.done and building.kind == Defs.WATER_HOUSE:
+		return "%s, %d of %d barrels" % [Widgets.doing(sim, building), building.amount(B.Good.WATER), B.WATER_HOUSE_HOLDS]
 	if building.done and building.kind == Defs.COOPERAGE and Coopering.wants_staves(sim):
 		return "%s, %d of %d bundles" % [Widgets.doing(sim, building), sim.staves, B.ORDER_STAVES]
 	if building.done and building.kind == Defs.CLAPBOARD_YARD:

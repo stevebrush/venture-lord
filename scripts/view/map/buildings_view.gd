@@ -225,7 +225,7 @@ func _lift(rect: Rect2i) -> Callable:
 
 ## A model of a kind of building, finished.
 func finished(kind: String) -> ArrayMesh:
-	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4, Defs.DIGGINGS: 3, Defs.CLAPBOARD_YARD: 5}.get(kind, 0))
+	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4, Defs.WATER_HOUSE: BuildingModels.CASKS, Defs.DIGGINGS: 3, Defs.CLAPBOARD_YARD: 5}.get(kind, 0))
 
 
 ## The way a building faces, in radians, which the player chose. A fishing stage reaches out to its spot.
@@ -304,7 +304,8 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		if CHIMNEYS.has(building.kind):
 			is_tended = not building.is_cold and Winter.burns(building, sim.day()) > 0 and Winter.is_lived_in(sim, building)
 		made.fire.visible = building.done and is_tended
-	if Fire.is_alight(sim, building) and made.blaze == null:
+	var is_lit_now := sim.war.battle != null and sim.war.battle.lit.has(building.id)  # Raiders have just set it alight.
+	if (is_lit_now or Fire.is_alight(sim, building)) and made.blaze == null:
 		made.blaze = _set_alight(building)
 		made.root.add_child(made.blaze)
 	if building.is_field() and building.done:
@@ -358,6 +359,8 @@ func _goods(sim: Colony, building: Building) -> int:
 			return int(building.boarded)
 		Defs.COOPERAGE:  # Stacks of staves.
 			return clampi(ceili(_staves / 7.0), 0, 6) if building.done else 0
+		Defs.WATER_HOUSE:  # Casks with water in them.
+			return ceili(building.amount(B.Good.WATER) * BuildingModels.CASKS / float(B.WATER_HOUSE_HOLDS)) if building.done else 0
 	return 0
 
 

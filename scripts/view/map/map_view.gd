@@ -32,6 +32,8 @@ const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const ReachView := preload("res://scripts/view/map/reach_view.gd")
+const SpringView := preload("res://scripts/view/map/spring_view.gd")
+const RouteView := preload("res://scripts/view/map/route_view.gd")
 const BandView := preload("res://scripts/view/map/band_view.gd")
 const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
@@ -82,10 +84,13 @@ var selection := Outline.new()  ## The building the player has chosen.
 var reach := ReachView.new()  ## How far the chosen building, or one being placed, reaches.
 var other_reaches: Array[ReachView] = []  ## The same for others of its kind.
 var well_reaches: Array[ReachView] = []
+var spring := SpringView.new()
+var route := RouteView.new()  ## The way that water carriers go.
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
 var show_earth := false  ## The same of dark earth, for placing a field, and
-var show_springs := false  ## of green hollows, for placing a well.
+var show_greens := false  ## of green hollows, for placing a well.
+var show_spring := false  ## of the spring, for placing a water house.
 var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.sides().
 var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
@@ -124,6 +129,7 @@ func setup(sim: Colony) -> void:
 	yards.setup(land, models)
 	people.settle_town(sim.map)
 	journeys.setup(sim.map, land, buildings, models.wood)
+	spring.setup(sim.map, land, noise, models.wood)
 	sea.setup(models.wood)
 	boats.setup(models.wood)
 	eye.setup(land)
@@ -132,13 +138,15 @@ func setup(sim: Colony) -> void:
 	cursor.setup(land)
 	selection.setup(land)
 	reach.setup(land)
+	route.setup(land)
+	route.material_override = reach.material_override
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, sea, boats, _ghost, _pegs, selection, cursor, reach, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, _ghost, _pegs, selection, cursor, reach, route, eye, fog, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR:
 		_pictures[kind] = _take_picture(kind)
@@ -328,6 +336,11 @@ func show_other_reaches(middles: Array[Vector2], radius: float) -> void:
 	_show_rings(other_reaches, middles, radius, ReachView.OTHERS)
 
 
+## The ways to the water, and the cells of them where nobody is on guard.
+func show_ways(ways: Array, open: Dictionary) -> void:
+	route.show_ways(ways, open, maxf(RouteView.WIDE, eye.size * LINE * 1.5))
+
+
 ## Rings round the wells, for what has to stand near one.
 func show_wells(middles: Array[Vector2], radius: float) -> void:
 	_show_rings(well_reaches, middles, radius, ReachView.WATER)
@@ -402,9 +415,11 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 	for spot in sim.map.fields:
 		if sim.map.told.has(spot) or (show_earth and sim.map.dark.has(spot) and sim.map.is_explored(spot)):
 			signs.hang("earth %d %d" % [spot.x, spot.y], Signs.Kind.DARK_EARTH, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
-	for spot in sim.map.springs:
-		if sim.map.told.has(spot) or (show_springs and sim.map.is_explored(spot)):
-			signs.hang("spring %d %d" % [spot.x, spot.y], Signs.Kind.SPRING, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
+	if show_spring and sim.map.is_explored(sim.map.spring):
+		signs.hang("spring", Signs.Kind.SPRING, eye, land.place(Vector2(sim.map.spring)) + Vector3.UP * 0.9)
+	for spot in sim.map.greens:
+		if sim.map.told.has(spot) or (show_greens and sim.map.is_explored(spot)):
+			signs.hang("green %d %d" % [spot.x, spot.y], Signs.Kind.SPRING, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
 	for i in wall_sides.size():
 		var kind := Signs.Kind.PROTECTED if wall_sides[i]["bare"] == 0 else Signs.Kind.UNPROTECTED
 		var over: Vector3 = land.place(wall_sides[i]["middle"]) + Vector3.UP * WALL_SIGN

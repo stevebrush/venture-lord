@@ -15,7 +15,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const KEEP_WORKING: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.PATROL, Defs.Job.SMOKE, Defs.Job.SERVE, Defs.Job.GUARD]  ## On the Sabbath.
+const KEEP_WORKING: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.PATROL, Defs.Job.SMOKE, Defs.Job.SERVE, Defs.Job.GUARD, Defs.Job.WATER]  ## On the Sabbath.
 
 
 static func chapels(sim: Colony) -> Array[Building]:

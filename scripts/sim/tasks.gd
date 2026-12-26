@@ -29,6 +29,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
@@ -257,6 +258,8 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 				return Discipline.find_patrol_work(sim, settler, site)
 		Defs.Job.GUARD:
 			return Militia.find_guard_work(sim, settler, site)
+		Defs.Job.WATER:
+			return WaterHouse.find_work(sim, settler, claims, site)
 	if site.kind == Defs.PALISADE:
 		return Palisade.find_work(sim, settler, claims, site)
 	# All the lumber is carried there first, so that nobody walks over empty-handed and back.

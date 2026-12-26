@@ -160,9 +160,12 @@ func _draw_map() -> void:
 	for house in _sim.map.houses:
 		if _sim.map.is_explored(house.position):
 			_dot(Vector2(house.get_center()), 3.0, HOUSE)
+	if _sim.map.is_explored(_sim.map.spring):
+		_dot(_sim.map.spring, 5.4, Widgets.INK)
+		_dot(_sim.map.spring, 3.8, SPRING)
 	for spot in _sim.map.told:
 		_dot(spot, 5.4, Widgets.INK)
-		_dot(spot, 3.8, SPRING if _sim.map.springs.has(spot) else EARTH)
+		_dot(spot, 3.8, SPRING if _sim.map.greens.has(spot) else EARTH)
 	if _far_smoke.is_empty() and Exploring.knows_far_towns(_sim):
 		_far_smoke = Exploring.far_smoke(_sim)
 	for town: Vector2i in [_sim.map.town] + _far_smoke:

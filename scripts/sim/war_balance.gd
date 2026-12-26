@@ -15,7 +15,14 @@ const DRILLS_WITHIN := 45.0  ## Cells between the bulwarks of those who drill to
 const GUARD_GAIN := 1  ## For a day on guard.
 const GUARD_STINT := 45  ## Ticks before they look round for something else to do.
 const WORTH_GUARDING := 20  ## Barrels.
-const GUARDS_COVER := 12.0  ## Cells from their bulwark within which nobody creeps up on people.
+const GUARDS_COVER := 12.0  ## Cells from their bulwark or tower within which nobody creeps up on people.
+
+# --- Ambushes on whoever carries water. See ambush.gd ---
+const AMBUSH_AT_WAR := 25  ## Percent a day, with all of the way unguarded.
+const AMBUSH_BELOW := 60  ## In peace, only by those who like the colony less than this,
+const AMBUSH_MOST := 12  ## and so often if they can't bear it.
+const AMBUSH_HITS := 1300  ## Percent of ARROW_HITS: they let them come close, and nobody is looking.
+const AMBUSH_KILLS := 30  ## In place of KILLS.
 
 # --- The palisade ---
 const WALL_MOST := 500  ## Cells, in one go.
@@ -170,6 +177,7 @@ const LOOKS_FOR_WAY := 30  ## Ticks between looking for the best way in.
 const FORCES := 90  ## Ticks to break a gate open.
 const RUSH_FROM := 40  ## So many of them would climb a wall under fire,
 const RUSH_ODDS := 10  ## if there are as many of them to each man at the bulwark there.
+const GREAT_BURNS := 2  ## Buildings that they set alight at the first great attack, if there is no wall.
 const BURNS_TWO_FROM := 60  ## Smaller raids set one building alight, and larger ones two.
 const TORCHERS := 6  ## Others take over from those who fall.
 const TORCHING := 70
@@ -179,11 +187,14 @@ const HIDES_IN := 10  ## People that a building with no beds has room for, while
 const OPEN_DOOR := 25.0  ## Cells farther that people run to hide where raiders can't walk to,
 const NO_ROOF := 10.0  ## and that they run to get under a roof there.
 const COVER_HOUSES := 45
+const COVER_TOWER := 50
+const TOWERS_BURN_FROM := 50  ## So many of them go for a watchtower with fire, whoever is in it.
 const COVER_TREE := 45
 ## How many of a raid shoot at a time, and never more than half, while the rest hang back. At a great attack all of them do, but
 ## no more of their arrows hit anyone than those of HIT_AS_MANY would.
 const ENGAGED := 34
 const HIT_AS_MANY := 42
+const HIT_IN_THE_OPEN := 130  ## The same for those with no wall between them and a great attack.
 const SIDE_BY_SIDE := 3  ## In a cell, before others look for room elsewhere,
 const LOOKS_ROUND := 24  ## and how many places they think of.
 const HANGS_BACK := 11.0
@@ -194,10 +205,12 @@ const HALBERDS_HIT := 34
 const BUTTS_HIT := 20  ## and those of a musket used as a club.
 const DRILL_STEADIES := 35  ## Percent fewer hits on those who know how to stand together.
 const KILLS := 12  ## Percent of those hit who die there and then.
+const KILLS_IN_THE_OPEN := 32  ## The same, with no wall between, at a great attack.
 const FOE_KILLS := 25
 const WOUND_DAYS := Vector2i(6, 13)
 const WOUND_KILLS := 25  ## Percent of the danger there is in any other sickness.
 const BREAKS := {0: 18, 1: 28, 2: 28, 3: 15, 4: 34}  ## Percent of them down when they give up, by Battle.Kind.
+const BREAKS_IN_THE_OPEN := 26  ## At a great attack on people with no wall.
 const BREAKS_FOR_HOME := 55  ## With their town about to burn.
 const LASTS := {0: 780, 1: 560, 2: 560, 3: 120, 4: 900}
 const MEN_BREAK := 34

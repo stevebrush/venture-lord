@@ -22,6 +22,7 @@ const DRY_WAYS := 0.24
 const NEAREST_WAY := Vector2i(6, 11)  ## Rows from the landing place to one there always is.
 const THICKEST_AT := 30.0  ## Woods stop getting thicker this far inland.
 const LANDING_SIZE := 2
+const NOWHERE := Vector2i(-1, -1)
 const BEHIND_SHORE := 3.0  ## How far inland the landing place is.
 const APART := 1000.0  ## Between the parts of the noise that each shore uses.
 
@@ -69,16 +70,19 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 		var dice := RandomNumberGenerator.new()
 		dice.seed = rng.seed * 71 + 13
 		_build_town(_map.town, dice)
+	_make_spring(rng.seed, _drawn.spring(_turns) if _drawn != null else NOWHERE)
 	Hills.new().raise(_map, rng.seed, behind, func(cell: Vector2i) -> bool:
 		return _drawn == null or not _drawn.is_far_before_turning(cell, _turns))
 	for cell: Vector2i in _map.trees.keys():
 		if _map.slope_at(cell) >= B.STEEP:
 			_map.trees.erase(cell)
+	_run_from_spring()
 	for i in place.sea[0]:
 		_turn()
 	for house in _map.houses:
 		for cell in WorldMap.cells_in(house):
 			_map.solid[cell] = true
+	_map.solid[_map.spring] = true
 	_map.rebuild_paths()
 	_open_town()
 
@@ -347,7 +351,7 @@ func _make_hollows(seed_value: int) -> void:
 	var first := B.FIRST_HOLLOW if _island.is_empty() else B.ISLAND_HOLLOW
 	var least_inland := B.HOLLOW_INLAND.x if _drawn == null else B.DRAWN_INLAND
 	_map.hollows.clear()
-	_map.springs.clear()
+	_map.greens.clear()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_value * 31 + 7
 	var middles: Array[Vector2i] = []
@@ -376,7 +380,73 @@ func _make_hollows(seed_value: int) -> void:
 		for cell in cells:
 			_map.hollows[cell] = true
 			_map.trees.erase(cell)
-		_map.springs.append(middle)
+		_map.greens.append(middle)
+
+
+## The one place where water comes up by itself all the year round, a long way from the landing place. `drawn` says
+## where, if the land is drawn. It has its own dice, too.
+func _make_spring(seed_value: int, drawn: Vector2i) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = seed_value * 97 + 3
+	var best := drawn
+	var least := INF
+	var tries := 0 if drawn != NOWHERE else 3000
+	for attempt in tries:
+		var middle := _somewhere(dice, 6, WorldMap.SIZE)
+		var gap := WorldMap.distance(middle, _map.landing)
+		var off := maxf(0.0, maxf(B.SPRING_AWAY.x - gap, gap - B.SPRING_AWAY.y))
+		if off >= least or behind(middle.x, middle.y) < B.HOLLOW_INLAND.x or WorldMap.distance(middle, _map.town) < B.SPRING_FROM_TOWN:
+			continue
+		if _damp_round(middle).any(func(cell: Vector2i) -> bool: return _map.terrain_at(cell) != WorldMap.Terrain.GRASS or _map.dark.has(cell)):
+			continue
+		if not _map.reachable(_map.landing - Vector2i(1, 0), middle):
+			continue
+		best = middle
+		least = off
+		if off <= 0.0:
+			break
+	if best == NOWHERE:  # There is always a green hollow.
+		best = _map.greens.back()
+	_map.spring = best
+	for middle: Vector2i in _map.greens.duplicate():
+		if WorldMap.distance(middle, best) < B.SPRING_ALONE:
+			_map.greens.erase(middle)
+			for cell in WorldMap.cells_in(Rect2i(middle - Vector2i(3, 3), Vector2i(7, 7))):
+				_map.hollows.erase(cell)
+	for cell in _damp_round(best):
+		_map.hollows[cell] = true
+		_map.dark.erase(cell)
+	for cell in WorldMap.cells_in(Rect2i(best, Vector2i.ONE).grow(B.SPRING_OPEN)):  # Open ground round it, so that it can be seen.
+		if WorldMap.distance(cell, best) <= B.SPRING_OPEN:
+			_map.trees.erase(cell)
+
+
+func _damp_round(middle: Vector2i) -> Array[Vector2i]:
+	return WorldMap.cells_in(Rect2i(middle - Vector2i(3, 3), Vector2i(7, 7))).filter(func(cell: Vector2i) -> bool:
+		return Vector2(cell - middle).length() <= B.HOLLOW_SIZE)
+
+
+## Lets its water run off to lower ground, once there are hills.
+func _run_from_spring() -> void:
+	_map.rebuild_paths()
+	_map.rill.clear()
+	var best := NOWHERE
+	var least := INF
+	for cell in WorldMap.cells_in(Rect2i(_map.spring, Vector2i.ONE).grow(B.RILL)):
+		var gap := WorldMap.distance(cell, _map.spring)
+		if gap < B.RILL - 1.5 or gap > B.RILL or not _map.in_bounds(cell) or not _map.is_walkable(cell) or not _map.reachable(_map.spring, cell):
+			continue
+		var high := _map.step_at(cell) + _map.slope_at(cell) + absi(hash(cell)) % 100 * 0.001
+		if high < least:
+			least = high
+			best = cell
+	if best == NOWHERE:
+		return
+	_map.rill = _map.find_path(_map.spring, best)
+	if _map.rill.is_empty() or _map.rill[0] != _map.spring:
+		_map.rill.push_front(_map.spring)
+	for cell in _map.rill:
+		_map.trees.erase(cell)
 
 
 ## Scatters the patches of dark earth inland, the first of them near the closest
@@ -539,10 +609,11 @@ func _turn() -> void:
 	# The corner of the landing place that was at the bottom left is now at the top left.
 	_map.landing = turned.call(_map.landing + Vector2i(0, LANDING_SIZE - 1))
 	_map.start = turned.call(_map.start)
-	for cells: Array[Vector2i] in [_map.course, _map.fields, _map.springs]:
+	for cells: Array[Vector2i] in [_map.course, _map.fields, _map.greens, _map.rill]:
 		for i in cells.size():
 			cells[i] = turned.call(cells[i])
 	_map.town = turned.call(_map.town)
+	_map.spring = turned.call(_map.spring)
 	for i in _map.houses.size():
 		var house := _map.houses[i]
 		var corner: Vector2i = turned.call(Vector2i(house.position.x, house.end.y - 1))

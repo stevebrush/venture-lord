@@ -207,10 +207,10 @@ static func is_walled(sim: Colony) -> bool:
 	return way_to(sim, best_place(sim)) in [Way.CLIMB, Way.HELD]
 
 
-## The bulwarks with men at them.
+## The bulwarks with men at them. A watchtower keeps nobody from landing.
 static func manned(sim: Colony) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	for bulwark in Militia.bulwarks(sim):
+	for bulwark in Militia.on_walls(sim):
 		if not Militia.guards_at(sim, bulwark.cell).is_empty():
 			cells.append(bulwark.cell)
 	return cells

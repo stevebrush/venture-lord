@@ -81,6 +81,10 @@ func write(map: WorldMap, turns: int) -> void:
 	map.town = unturned(_land.TOWN, turns)
 
 
+func spring(turns: int) -> Vector2i:
+	return unturned(_land.SPRING, turns)
+
+
 ## Where a cell of the finished map is before it has been turned.
 static func unturned(cell: Vector2i, turns: int) -> Vector2i:
 	for i in turns:

@@ -74,6 +74,9 @@ const CHICKAHOMINY: Array[Vector3] = [
 ]
 const RIVER_FORDS: Array[Vector2i] = [Vector2i(27, 4), Vector2i(46, 4)]
 const TOWN := Vector2i(27, 47)
+## Green Spring, some three and a half miles north and a little west of the island, where Governor Berkeley built his
+## house later. It is farther east here than it was, as the country west of Powhatan Creek is squeezed.
+const SPRING := Vector2i(42, 9)
 
 ## Marsh, as middles, sizes and how far each is turned, in degrees. Then dry ground, which
 ## is laid over it.

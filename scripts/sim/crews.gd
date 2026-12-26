@@ -20,6 +20,7 @@ const Planters := preload("res://scripts/sim/planters.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 
 const MENS_WORK: Array[Defs.Work] = [Defs.Work.FELLING, Defs.Work.HUNTING]  ## Nothing says that women did these.
@@ -81,7 +82,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 		match building.job():
 			Defs.Job.FELL:
 				return Colony.Stage.FELL if Woodcutting.marked_count(sim, building.id) > 0 else Colony.Stage.DONE
-			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE, Defs.Job.SPLIT, Defs.Job.BOARD, Defs.Job.GUARD:
+			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE, Defs.Job.SPLIT, Defs.Job.BOARD, Defs.Job.GUARD, Defs.Job.WATER:
 				return Colony.Stage.TEND
 			Defs.Job.DIG:
 				return Colony.Stage.TEND if Lading.takes_ore(sim) else Colony.Stage.DONE
@@ -167,7 +168,7 @@ static func needs_people(sim: Colony, building: Building) -> bool:
 static func fill_places(sim: Colony) -> void:
 	if not sim.no_work_no_food:
 		return
-	const FIRST: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FARM, Defs.Job.FISH, Defs.Job.HUNT]
+	const FIRST: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.WATER, Defs.Job.FARM, Defs.Job.FISH, Defs.Job.HUNT]
 	var places := sim.buildings.filter(func(each: Building) -> bool: return not each.closed and each.job() not in [Defs.Job.MOVE, Defs.Job.GUARD] and _has_use_for_people(sim, each))
 	places.sort_custom(func(a: Building, b: Building) -> bool:
 		var ranks := [FIRST.find(a.job()), FIRST.find(b.job())].map(func(at: int) -> int: return at if at >= 0 else FIRST.size())
@@ -192,6 +193,8 @@ static func _has_use_for_people(sim: Colony, building: Building) -> bool:
 		return false  # What is there can stay there.
 	if Kitchens.is_redundant(sim, building):
 		return false
+	if building.job() == Defs.Job.WATER and sim.workers_at(building.id).is_empty() and Water.shore_water(sim) < B.Water.FOUL:
+		return false  # Nobody has to carry any while the river is fit to drink.
 	return building.job() != Defs.Job.SMOKE or not Smoking.has_nothing(sim, building)
 
 

@@ -41,7 +41,7 @@ static func choose_offers(sim: Colony) -> Array[int]:
 	for lesson in LESSONS:
 		if not knows(sim, lesson) and _is_of_use(sim, lesson):
 			lessons.append(lesson)
-	var has_places := _is_of_use(sim, Gift.PLACES) and not (unseen(sim, sim.map.fields) + unseen(sim, sim.map.springs)).is_empty()
+	var has_places := _is_of_use(sim, Gift.PLACES) and not (unseen(sim, sim.map.fields) + unseen(sim, sim.map.greens)).is_empty()
 	if has_places:
 		lessons.append(Gift.PLACES)
 	var goods: Array[int] = []
@@ -72,17 +72,17 @@ static func unseen(sim: Colony, middles: Array[Vector2i]) -> Array[Vector2i]:
 	return left
 
 
-## They say where the closest good land for corn and the closest springs are.
+## They say where the closest good land for corn and the closest green hollows are.
 static func tell_of_places(sim: Colony) -> void:
 	var earth := unseen(sim, sim.map.fields).slice(0, B.TOLD_OF)
-	var springs := unseen(sim, sim.map.springs).slice(0, B.TOLD_OF)
+	var greens := unseen(sim, sim.map.greens).slice(0, B.TOLD_OF)
 	for spot in earth:
 		sim.map.explore(spot, ceili(B.DARK_SIZE) + 1)
-	for spot in springs:
+	for spot in greens:
 		sim.map.explore(spot, ceili(B.HOLLOW_SIZE) + 2)
-	for spot: Vector2i in earth + springs:
+	for spot: Vector2i in earth + greens:
 		sim.map.told[spot] = true
-	sim.tell({"kind": "told", "fields": earth.size(), "springs": springs.size()})
+	sim.tell({"kind": "told", "fields": earth.size(), "greens": greens.size()})
 
 
 static func _shuffle(sim: Colony, list: Array[int]) -> void:

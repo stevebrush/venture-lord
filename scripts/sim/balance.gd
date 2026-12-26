@@ -434,12 +434,21 @@ const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
 const RIVER_REACH := 24.0  ## Tiles. Nobody carries a bucket further than this from the river.
 const LOW_WATER := 4  ## With less than this, cooks see to it before they cook.
 const MOST_WATER := 12
+const WATER_HOUSE_REACH := 15.0  ## Tiles. Cooks and those at home this near a water house draw from it.
+const WATER_HOUSE_HOLDS := 40
+const EATS_ON_THE_WAY := 5 * TICKS_PER_DAY  ## Since a meal, for those who carry it a long way. They take food along.
 const WELL_REACH := 12  ## People eating at home, or cold food, drink from a well this near.
 const HOLLOWS := 18
 const HOLLOW_SIZE := 2.6  ## Tiles from the middle to the edge, more or less.
 const HOLLOW_INLAND := Vector2i(13, 115)  ## Tiles from the shore.
 const FIRST_HOLLOW := Vector2i(15, 20)  ## The closest one, from the landing place.
 const HOLLOWS_APART := 14
+## The one spring that runs all year. It is far off on purpose, so that a well is still worth digging.
+const SPRING_AWAY := Vector2i(75, 100)  ## Tiles from the landing place.
+const SPRING_ALONE := 13  ## No green hollow is this close to it.
+const SPRING_FROM_TOWN := 24
+const SPRING_OPEN := 5  ## Tiles round it with no trees.
+const RILL := 9  ## Tiles that its water runs before the ground drinks it.
 
 ## Sickness comes from bad water, a little with each meal: see WATER_HARMS. It wears off
 ## slowly. Above SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
@@ -846,7 +855,7 @@ const BEANS_HOEING := 70  ## Percent. Beans shade out the weeds.
 ## Smoking over racks, with the fish carried on poles: people smoke, carry and get out of the
 ## wood this many times as much.
 const RACKS := 2
-const TOLD_OF := 2  ## Patches of dark earth, and springs, that they tell of at a time.
+const TOLD_OF := 2  ## Patches of dark earth, and green hollows, that they tell of at a time.
 const REGARD_STAYS_AWAY := 15  ## Below this they don't come for a while.
 const STAYS_AWAY_DAYS := 120
 const REGARD_TRIES_AGAIN := 25

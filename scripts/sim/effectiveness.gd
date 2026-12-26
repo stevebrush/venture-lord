@@ -2,6 +2,7 @@ extends RefCounted
 ## How well a building works, and what holds it back, the worst first. Nothing here is a
 ## score to be brought to 100: some of it comes with the place, and may be worth it.
 
+const Ambush := preload("res://scripts/sim/ambush.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -19,6 +20,7 @@ const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -35,9 +37,11 @@ enum Why {
 	FISHED_DOWN,  # Fishing.
 	NO_STORES,  # Cooperages.
 	FAR_MEALS,  # Hunting and fishing.
+	NO_WATER, NO_COOKS, TOO_LITTLE, DRY, UNGUARDED,  # Water houses.
+	GUARDS_NOTHING,  # Watchtowers.
 }
 
-const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE]
+const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE]
 const MOST := 3  ## Reasons given at once.
 const TELLS := 10  ## Percent it has to cost, to be worth a word.
 const STRUGGLES := 40  ## Percent from which it is more than that it could be better.
@@ -46,6 +50,8 @@ const DAYS_TO_JUDGE_RAIN := 12
 const TREES_NEAR := 8  ## Cells round a lumber camp.
 const FEW_NEAR := 10  ## Trees within that.
 const FAR_MEALS_COST := 40  ## Percent of the day that hunters lose to walking, about, as measured.
+const DRY_COST := 40  ## A water house with nothing in it, though enough people carry to it.
+const UNGUARDED_COST := 35  ## Percent, with none of the way guarded: enough to be told, and no more.
 const BEHIND := 6  ## Barrels to spare, from which a smokehouse isn't keeping up.
 
 
@@ -102,6 +108,11 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 				verdict = Verdict.NONE
 			else:
 				_add_stores(reasons, sim, building)
+		Defs.WATER_HOUSE:
+			if is_empty:
+				verdict = Verdict.NONE
+			else:
+				_add_carrying(reasons, sim, building)
 	var worst: int = reasons.reduce(func(most: int, each: Dictionary) -> int: return maxi(most, each["cost"]), 0)
 	reasons.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a["why"] == Why.NOT_ENOUGH) != (b["why"] == Why.NOT_ENOUGH):
@@ -143,6 +154,12 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			_add_meals(reasons, sim, plan)
 		Defs.COOPERAGE:
 			_add_stores(reasons, sim, plan)
+		Defs.WATER_HOUSE:
+			_add_carrying(reasons, sim, plan)
+		Defs.WATCHTOWER:
+			var open := _ways_in_the_open(sim)
+			if not open.is_empty() and Ambush.open_part(sim, open, plan).size() == open.size():
+				reasons.append({"why": Why.GUARDS_NOTHING, "cost": 30})
 	return reasons
 
 
@@ -206,7 +223,7 @@ static func _add_distances(reasons: Array[Dictionary], place: Building, now: Dic
 static func _add_water(reasons: Array[Dictionary], sim: Colony, place: Building) -> void:
 	var source := Water.water_for(sim, place)
 	if not source.is_empty() and source["water"] >= B.Water.FOUL:
-		reasons.append({"why": Why.FOUL_WATER, "cost": 30 if source["water"] == B.Water.FOUL else 60, "well": source["well"] != null})
+		reasons.append({"why": Why.FOUL_WATER, "cost": 30 if source["water"] == B.Water.FOUL else 60, "well": source["well"] != null and source["well"].kind == Defs.WELL})
 
 
 # --- Lumber camps, fields and bunkhouses --------------------------------------
@@ -336,6 +353,37 @@ static func _add_stores(reasons: Array[Dictionary], sim: Colony, house: Building
 		reasons.append({"why": Why.NO_STORES, "cost": 60})
 
 
+## Whether the cooks near a water house get enough, and what the way to the water is like. One that is only planned has
+## nobody to bring too little.
+static func _add_carrying(reasons: Array[Dictionary], sim: Colony, house: Building) -> void:
+	if WaterHouse.cooks_near(sim, house).is_empty():
+		reasons.append({"why": Why.NO_COOKS, "cost": 60})
+	var way := WaterHouse.route(sim, house)
+	if way.is_empty():
+		reasons.append({"why": Why.NO_WATER, "cost": 60})
+		return
+	var used := WaterHouse.used_a_day(sim, house)
+	if house.done and used > 0.0 and house.amount(B.Good.WATER) < B.WATER_HOUSE_HOLDS / 2:
+		var count := WaterHouse.hands_wanted(sim, house, way) - sim.workers_at(house.id).size()
+		_add(reasons, Why.TOO_LITTLE, 100 - roundi(WaterHouse.brought_a_day(sim, house, way) * 100.0 / used), {
+			"count": maxi(0, count), "is_full": sim.workers_at(house.id).size() >= house.workers_full(),
+		})
+		if house.amount(B.Good.WATER) == 0 and not reasons.any(func(each: Dictionary) -> bool: return each["why"] == Why.TOO_LITTLE):
+			reasons.append({"why": Why.DRY, "cost": DRY_COST})
+	if Ambush.odds(sim) > 0:
+		var open := Ambush.open_part(sim, way).size()
+		_add(reasons, Why.UNGUARDED, open * UNGUARDED_COST / way.size(), {"far": open})
+
+
+## All that water carriers walk where nobody guards them.
+static func _ways_in_the_open(sim: Colony) -> Array[Vector2i]:
+	var all: Array[Vector2i] = []
+	for house in sim.buildings:
+		if WaterHouse.is_one(house) and house.done:
+			all.append_array(WaterHouse.route(sim, house))
+	return Ambush.open_part(sim, all)
+
+
 ## Measured against the least that is called good.
 static func _add_soil(reasons: Array[Dictionary], field: Building) -> void:
 	_add(reasons, Why.SOIL, 100 - field.crop.soil * 100 / B.GOOD_SOIL, {
@@ -353,7 +401,7 @@ static func _add_home_water(reasons: Array[Dictionary], sim: Colony, house: Buil
 	var source := Water.drunk_at(sim, house)
 	var is_shore: bool = source["well"] == null and not source["is_river"]
 	if is_shore or source["water"] >= B.Water.FOUL:
-		reasons.append({"why": Why.FOUL_WATER, "cost": [0, 25, 30, 60][source["water"]], "well": source["well"] != null})
+		reasons.append({"why": Why.FOUL_WATER, "cost": [0, 25, 30, 60][source["water"]], "well": source["well"] != null and source["well"].kind == Defs.WELL})
 
 
 ## They leave houses alone, as each has little to eat in it.

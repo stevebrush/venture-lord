@@ -20,6 +20,7 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SEATS := 40  ## Places to eat around a kitchen.
@@ -288,6 +289,7 @@ static func eat(sim: Colony, settler: Settler) -> void:
 		Health.taint(settler, Settler.Cause.FOOD, from_food)
 		if is_cold:
 			kitchen.opened -= served
+			WaterHouse.drink(sim, kitchen, served)
 		else:
 			kitchen.cooked -= served
 		settler.eat(served, wanted)

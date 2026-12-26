@@ -9,6 +9,8 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
+const Ambush := preload("res://scripts/sim/ambush.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
@@ -317,8 +319,11 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 		said.append("They broke in a gate that nobody was protecting." if given["forced"] == 1 else "They broke in the gates.")
 	if given.get("by_water", false):
 		said.append("They came in canoes, round the end of our wall.")
+	var towers: int = given.get("towers", 0)
+	if towers > 0:
+		said.append("They put fire under %s, and the men had to jump for it." % ("the watchtower" if towers == 1 else "%d of the watchtowers" % towers))
 	if given.get("lit", 0) > 0:
-		said.append("And they've set us alight." if given["lit"] == 1 else "And they've set us alight, in two places.")
+		said.append("And they've set us alight." if given["lit"] == 1 else "And they've set us alight, in %s places." % ("two" if given["lit"] == 2 else str(given["lit"])))
 	var target := sim.building_by_id(given["target"])
 	var place := "the stores" if target == null else "the %s" % target.title().to_lower()
 	if given["barrels"] > 0:
@@ -334,7 +339,7 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 			said.append("It was the ship's guns that broke them. When she sails, we'll have only what we can build. They'll watch from the long grass now, so tell men not to stray.")
 		else:
 			said.append("They'll watch from the long grass now, so tell men not to stray.")
-	elif given["barrels"] + given["trampled"] == 0 and given.get("lit", 0) == 0:
+	elif given["barrels"] + given["trampled"] == 0 and given.get("lit", 0) + towers == 0:
 		said.append("They looked for a way over the wall, and there wasn't one." if given.get("barred", false) else "They got nothing for their trouble.")
 	return " ".join(said)
 
@@ -457,6 +462,11 @@ static func wall_rows(sim: Colony, made: Building) -> Array[Dictionary]:
 
 ## For a bulwark.
 static func guard_rows(sim: Colony, bulwark: Building) -> Array[Dictionary]:
+	if bulwark.kind == Defs.WATCHTOWER:
+		return [
+			{"heading": "Protects", "text": "Whoever is within %s" % Widgets.feet(W.GUARDS_COVER) if not sim.workers_at(bulwark.id).is_empty() else "Nothing, with nobody here"},
+			{"heading": "Matchlocks", "text": "%d that nobody has" % Militia.arms_free(sim)},
+		]
 	var men := Militia.guards_at(sim, bulwark.cell).size()
 	var reach := Palisade.reach_of(men)
 	var covers := "Nothing, with nobody here"
@@ -484,7 +494,9 @@ static func advice(sim: Colony) -> Array[String]:
 	if not War.has_begun(sim):
 		return said
 	if Palisade.standing(sim).is_empty():
-		if sim.war.attacks > 0:
+		if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCHTOWER and each.done):
+			said.append("Those towers will tell us they're coming, and keep off a few. If they come in their hundreds, they'll put fire under them and walk past. We want a palisade.")
+		elif sim.war.attacks > 0:
 			said.append("They've come at us once, and we've nothing to stand behind but tents. Mark out a palisade, and keep it short. Every yard has to be built, and held.")
 		elif sim.war.quarrel >= 0:
 			said.append("They went off angry, and they know how we lie. I'd have a palisade round us before they come back.")
@@ -492,11 +504,15 @@ static func advice(sim: Colony) -> Array[String]:
 		if Palisade.standing(sim).all(func(each: Building) -> bool: return each.done):
 			said.append("They can walk round that wall to where we live. It has to go on until it's right round, or down into the water.")
 	elif Approach.way_to(sim, Approach.best_place(sim)) == Approach.Way.CLIMB:
-		said.append("There's wall that nobody protects, and they'll come over it there. It wants a bulwark, with two men on it who do nothing else." if Militia.bulwarks(sim).size() < 2 or not Militia.guards(sim).is_empty() else "We've bulwarks, and nobody on them. A wall is only as good as the men who shoot from it.")
-	if not Militia.guards(sim).is_empty() and not sim.war.drills and Militia.average_skill(sim) < 20:
+		said.append("There's wall that nobody protects, and they'll come over it there. It wants a bulwark, with two men on it who do nothing else." if Militia.on_walls(sim).size() < 2 or not Militia.guards(sim).is_empty() else "We've bulwarks, and nobody on them. A wall is only as good as the men who shoot from it.")
+	if not Militia.guards(sim).is_empty() and not Militia.on_walls(sim).is_empty() and not sim.war.drills and Militia.average_skill(sim) < 20:
 		said.append("Half of them couldn't hit the ship from the beach. Give me their Saturdays, and I'll drill them.")
 	if not _unguarded(sim).is_empty():
 		said.append("Nobody has a gun at the %s but what they hunt with, and it's too far for us to get to. A short wall there, with a bulwark, would give two men something to stand behind." % _unguarded(sim)[0].title().to_lower())
+	if Ambush.odds(sim) > 0 and sim.buildings.any(func(each: Building) -> bool:
+		return each.done and WaterHouse.is_one(each) and not sim.workers_at(each.id).is_empty() and Ambush.open_part(sim, WaterHouse.route(sim, each)).size() >= W.GUARDS_COVER
+	):
+		said.append("I don't like that path the water comes by. They could lie in the grass beside it all day. Put up a watchtower along it, with two men and matchlocks, or be ready to lose somebody.")
 	if not sim.war.word.is_empty() and sim.war.word["asks"] == Patience.Asks.LEAVE:
 		said.append("We gave our word that the outpost would be gone by %s. They'll come to look." % Calendar.text(sim.war.word["until"]))
 	elif Patience.is_uneasy(sim) and War.anger(sim) < War.comes_at(sim):
@@ -514,14 +530,15 @@ static func _unguarded(sim: Colony) -> Array[Building]:
 
 
 static func sniped(item: Dictionary) -> String:
+	var whom := "the water carriers" if item.get("on_water", false) else "some who were working far out"
 	if item["hurt"] + item["dead"] == 0:
-		return "Arrows came out of the long grass at some who were working far out. Nobody was hit."
+		return "Arrows came out of the long grass at %s. Nobody was hit." % whom
 	var who: Array[String] = []
 	if item["dead"] > 0:
 		who.append("%s killed" % ("1 person was" if item["dead"] == 1 else "%d people were" % item["dead"]))
 	if item["hurt"] > 0:
 		who.append("%s hurt" % ("1 person was" if item["hurt"] == 1 else "%d people were" % item["hurt"]))
-	return "Arrows came out of the long grass at some who were working far out. %s." % Widgets.sentence(" and ".join(who)).trim_suffix(".")
+	return "Arrows came out of the long grass at %s. %s." % [whom, Widgets.sentence(" and ".join(who)).trim_suffix(".")]
 
 
 ## What became of those who marched on the town, for their report, or "" if they only traded.

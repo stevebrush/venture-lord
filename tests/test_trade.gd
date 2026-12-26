@@ -348,7 +348,7 @@ func test_trade_where_the_good_land_is() -> void:
 	sim.setup(3)
 	sim.neighbors.gifts_had = 1
 	check(Gifts.choose_offers(sim).has(Gifts.Gift.PLACES), "they don't offer it for the first gift")
-	var closest := [Gifts.unseen(sim, sim.map.fields)[0], Gifts.unseen(sim, sim.map.springs)[0]]
+	var closest := [Gifts.unseen(sim, sim.map.fields)[0], Gifts.unseen(sim, sim.map.greens)[0]]
 	sim.neighbors.visit = Neighbors.Visit.HERE
 	sim.neighbors.gifts.assign([Gifts.Gift.PLACES])
 	check_eq(sim.apply_command({"type": "choose_gift", "gift": Gifts.Gift.PLACES}), "", "asking where the good land is")

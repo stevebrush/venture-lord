@@ -107,8 +107,8 @@ func test_explore_keeps_its_promises() -> void:
 			if goal == Goal.TOWN:
 				check(sim.neighbors.is_met, "%s: they met nobody" % where)
 			else:
-				check(report["fish"] > 0 or Exploring.has_explored(sim, goal), "%s: they found nothing" % where)
-		check(trips == 3 if number == 0 else trips >= 4 and trips <= 6, "map %d: %d trips to be had" % [number, trips])  # The smaller river has nobody to find at Jamestown.
+				check(report["fish"] > 0 or report["greens"] > 0 or Exploring.has_explored(sim, goal), "%s: they found nothing" % where)
+		check(trips == 4 if number == 0 else trips >= 4 and trips <= 7, "map %d: %d trips to be had" % [number, trips])  # The smaller river has nobody to find at Jamestown.
 		for goal: Goal in Goal.values():
 			if goal != Goal.TOWN or not Trading.comes_first(sim):  # Those come to the colony instead.
 				check(Exploring.has_explored(sim, goal), "map %d: %d is never done" % [number, goal])

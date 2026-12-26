@@ -52,6 +52,9 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Verdicts := preload("res://scripts/view/verdicts.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
+const Ambush := preload("res://scripts/sim/ambush.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -203,7 +206,7 @@ func _ground_text() -> String:
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
 	if _building.is_boggy_home():
 		return "This is marsh: whoever lives here will fall sick more often."
-	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP]:
+	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP, Defs.WATER_HOUSE, Defs.WATCHTOWER]:
 		return Verdicts.of_spot(_building, Effectiveness.of_spot(_sim, _building))
 	if _building.kind == Defs.WELL and not _building.sweet:
 		return "Ordinary ground. The water may turn in hot weather, though not as badly as the shore's."
@@ -348,7 +351,34 @@ func _place_rows() -> Array[Dictionary]:
 		return WarWords.wall_rows(_sim, _building)
 	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
 		return [{"heading": "Water", "text": _source_text()}]
+	if _building.kind == Defs.WATER_HOUSE:
+		return _carrying_rows()
+	if _building.kind == Defs.WATCHTOWER:
+		return [{"heading": "Matchlocks", "text": "%d that nobody has, and each man here needs one" % Militia.arms_free(_sim)}]
 	return []
+
+
+## Where a water house gets its water, and how that compares with what the cooks use.
+func _carrying_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var way := WaterHouse.route(_sim, _building)
+	if _building.done:
+		var there := _building.amount(B.Good.WATER)
+		rows.append({"heading": "Casks", "text": "Dry. The cooks fetch their own" if there == 0 else "%d of %d barrels, %s" % [there, B.WATER_HOUSE_HOLDS, Widgets.WATERS[WaterHouse.quality(_building)]]})
+	if way.is_empty():
+		return rows
+	rows.append({"heading": "Fetches", "text": Widgets.fetched_from(_sim, _building)})
+	var used := WaterHouse.used_a_day(_sim, _building)
+	var wanted := WaterHouse.hands_wanted(_sim, _building, way)
+	if wanted > 0:
+		var text := "About %s a week for the cooks near it.\n%s could carry that" % [Widgets.barrels(ceili(used * 7.0)), Widgets.sentence(Widgets.people(wanted)).trim_suffix(".")]
+		if _building.done and not _sim.workers_at(_building.id).is_empty():
+			text += ". These bring about %d" % roundi(WaterHouse.brought_a_day(_sim, _building, way) * 7.0)
+		rows.append({"heading": "Needed", "text": text})
+	if not _building.done and Ambush.is_possible(_sim):  # The verdict says so after that.
+		var open := Ambush.open_part(_sim, way).size()
+		rows.append({"heading": "The way", "text": "Safe all along it" if open == 0 else "Nobody guards %s of it" % Widgets.feet(open)})
+	return rows
 
 
 func _site_rows() -> Array[Dictionary]:
@@ -400,6 +430,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Graves", "text": "%d buried, %s" % [_building.graves, Widgets.graves_left(_building)]})
 	if _building.kind == Defs.PALISADE:
 		rows.append_array(WarWords.wall_rows(_sim, _building))
+	if _building.kind == Defs.WATER_HOUSE:
+		rows.append_array(_carrying_rows())
 	if _building.job() == Defs.Job.GUARD:
 		rows.append_array(WarWords.guard_rows(_sim, _building))
 	if _building.job() == Defs.Job.COOPER:

@@ -1,6 +1,6 @@
 extends RefCounted
 ## War and peace with the people whose land this is. All of it can be turned off, or taken out:
-## see W.ON in war_balance.gd, and the list of what belongs to it in GAME_PLAN.md.
+## see W.ON in war_balance.gd, and the list of what belongs to it in docs/prototype-notes.md.
 ##
 ## At Jamestown it begins as it did. The first visit, on 18 May 1607, ended in anger over a stolen
 ## hatchet, and about the 26th some two hundred men of several peoples attacked the camp, until
@@ -14,6 +14,7 @@ extends RefCounted
 ## After that they only come for a reason: see causes(). The colony can march on their town for
 ## corn too, and has to live with what comes of it. Nobody can win outright, or destroy anyone.
 
+const Ambush := preload("res://scripts/sim/ambush.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
@@ -113,7 +114,7 @@ static func new_day(sim: Colony) -> void:
 	_make_truce(sim)
 	_see_the_wall(sim)
 	Patience.new_day(sim)
-	if war.battle != null:
+	if war.battle != null or Ambush.new_day(sim):
 		return
 	if war.next_raid >= 0 and sim.day() >= war.next_raid:
 		war.next_raid = -1
@@ -261,8 +262,8 @@ static func raid(sim: Colony) -> void:
 		sim.war.next_snipe = sim.day() + sim.rng.randi_range(W.SNIPES_APART.x, W.SNIPES_APART.y)
 		if sim.war.temper == Place.Temper.AGGRESSIVE:
 			Fighting.begin(sim, Battle.Kind.ATTACK, W.AGGRESSIVE_SIZE, burns(W.AGGRESSIVE_SIZE))
-		else:  # They burned nothing that time.
-			Fighting.begin(sim, Battle.Kind.ATTACK, W.FIRST_SIZE)
+		else:  # They burned nothing that time, with the ship's guns on them. They would have.
+			Fighting.begin(sim, Battle.Kind.ATTACK, W.FIRST_SIZE, 0 if Approach.is_walled(sim) else W.GREAT_BURNS)
 		if not sim.neighbors.is_met:  # They have been to the colony now, and may come in peace.
 			sim.neighbors.plan_visit(W.PEACE_AFTER, sim.rng)
 		return

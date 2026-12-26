@@ -23,6 +23,7 @@ const Town := preload("res://scripts/sim/town.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const War := preload("res://scripts/sim/war.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SHORE_TRIPS := 2  ## The near half of a shore, and then all of it.
@@ -59,6 +60,8 @@ static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 			return not sim.others.has(goal) or sim.others[goal].is_met or not knows_far_towns(sim)
 		Expedition.Goal.RIVER:  # Those who go to whoever lives up it see all of it on their way.
 			return sim.map.course.is_empty() or sim.others.has(Expedition.Goal.UP_RIVER) or trips_done(sim, goal) > 0
+		Expedition.Goal.SPRING:
+			return WaterHouse.spring_to_find(sim) == Colony.NOWHERE
 	return trips_done(sim, goal) >= (1 if is_upstream(sim, goal) else SHORE_TRIPS)
 
 
@@ -109,6 +112,10 @@ static func knows_river(sim: Colony) -> bool:
 static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 	if Expedition.is_far(goal):
 		return Boats.way_to(sim, Expedition.Goal.RIVER)
+	if goal == Expedition.Goal.SPRING:
+		var spring := WaterHouse.spring_to_find(sim)
+		var nowhere: Array[Vector2i] = []
+		return sim.map.find_path(Tasks.gathering_cell(sim), spring) if spring != Colony.NOWHERE else nowhere
 	if not Boats.goes(sim, goal):
 		return sim.map.find_path(Tasks.gathering_cell(sim), sim.map.town)
 	var way := Boats.way_to(sim, goal)
@@ -134,7 +141,7 @@ static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 	var way := Boats.days_along(sim, route) if by_boat else days_along(sim, route)
 	var stage := trips_done(sim, goal)
 	var is_near := Expedition.is_shore(goal) and not is_upstream(sim, goal) and stage == 0
-	var people := B.FEW_GO if is_trade or is_near else B.MANY_GO
+	var people := B.FEW_GO if is_trade or is_near or goal == Expedition.Goal.SPRING else B.MANY_GO
 	if is_trade and by_boat:
 		people = B.TRADERS_GO
 	var days := maxi(1, ceili(way * 2.0 + (B.BEYOND_TICKS if Expedition.is_far(goal) else B.TURN_TICKS) / float(B.TICKS_PER_DAY)))
@@ -150,6 +157,8 @@ static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 
 
 static func _risk(sim: Colony, goal: Expedition.Goal, stage: int) -> int:
+	if goal == Expedition.Goal.SPRING:
+		return 0
 	if goal == Expedition.Goal.TOWN:  # Nobody harms those who come for the first time.
 		return B.HOSTILE_RISK if sim.neighbors.is_met and sim.neighbors.regard < B.HOSTILE_BELOW else 0
 	if Expedition.is_far(goal):
@@ -200,6 +209,8 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 			return "There is nobody there now."
 		if Expedition.is_far(goal):
 			return "Nobody has been there yet."
+		if goal == Expedition.Goal.SPRING:
+			return "You know of clean water already."
 		return "That way has been explored already."
 	if goal == Expedition.Goal.TOWN and sim.neighbors.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
 		return "Some of them are on the way to you."
@@ -233,7 +244,7 @@ static func explore(sim: Colony, goal: Expedition.Goal) -> String:
 	party.muskets = trip["muskets"]
 	party.knew = sim.map.explored_count
 	party.knew_fields = _seen_of(sim, sim.map.fields)
-	party.knew_springs = _seen_of(sim, sim.map.springs)
+	party.knew_greens = _seen_of(sim, sim.map.greens)
 	Outposts.take_food(sim, trip["food"])
 	Tools.hand_over(sim, B.Good.MUSKET, party.muskets)
 	sim.parties.append(party)
@@ -523,7 +534,7 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		"lost": party.lost.duplicate(), "end": not people.is_empty(), "day": sim.day(),
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew, "fish": party.fish,
 		"fields": _seen_of(sim, sim.map.fields) - party.knew_fields,
-		"springs": _seen_of(sim, sim.map.springs) - party.knew_springs,
+		"greens": _seen_of(sim, sim.map.greens) - party.knew_greens,
 		"aim": party.aim,
 		"traded": Expedition.is_town(party.goal) and not party.is_first and party.aim == Expedition.Aim.TRADE, "seed": party.seed, "food": party.bought + party.given,
 	})

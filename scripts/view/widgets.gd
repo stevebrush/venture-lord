@@ -31,6 +31,7 @@ const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
@@ -113,6 +114,8 @@ static func goal_title(sim: Colony, where: Expedition.Goal, stage := 0) -> Strin
 		return "Smoke up the %s" % (map.river_name if Exploring.knows_river(sim) else "smaller river")
 	if where == Expedition.Goal.RIVER:
 		return "Up the %s" % (map.river_name if map.river_name != "" else "river")
+	if where == Expedition.Goal.SPRING:
+		return "To look for better water"
 	var way: String = COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
 	if map.water != "":
 		if Exploring.is_upstream(sim, where):
@@ -204,7 +207,11 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.PATROL:
 		return "guarding the stores"
 	if site.job() == Defs.Job.GUARD:
-		return "keeping watch over the wall"
+		return "keeping watch over the wall" if site.kind == Defs.BULWARK else "keeping watch"
+	if site.job() == Defs.Job.WATER:
+		if site.amount(B.Good.WATER) + int(B.LOAD[B.Good.WATER]) > B.WATER_HOUSE_HOLDS:
+			return "the casks are full"
+		return "no water fit to carry" if WaterHouse.source(sim, site).is_empty() else "carrying water"
 	if site.job() == Defs.Job.SMOKE:
 		if Smoking.lacks_wood(sim, site):
 			return _no_firewood(sim)
@@ -281,6 +288,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["needs a ship", "Nobody here knows how to make one. A ship from England may bring someone who does."]
 		Defs.Unlock.WAR:
 			return ["not needed", "Nobody has given you cause to."]
+		Defs.Unlock.SPRING:
+			return ["no clean water", "Nobody knows of any clean water to put in it."]
 		Defs.Unlock.HOGS:
 			return ["no hogs", "There are no hogs to keep in it."]
 		Defs.Unlock.LATER:
@@ -301,10 +310,12 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 const PURPOSES := {
 	Defs.LUMBER_CAMP: "Fells the trees you choose, for lumber.",
 	Defs.COOK_FIRE: "Hot meals, which make food go further than eating it cold.",
-	Defs.KITCHEN: "Bread ovens beside a well. Feeds everyone, and wastes less.",
+	Defs.KITCHEN: "Bread ovens, close to clean water. Feeds everyone, and wastes less.",
 	Defs.FISHING_STAGE: "Brings in fish from the water beside it.",
 	Defs.STOREHOUSE: "Keeps food and tools dry.",
 	Defs.FIELD: "Corn, planted in spring and picked in autumn. Dark earth is best.",
+	Defs.WATER_HOUSE: "Casks of clean water for the cooks near it. Somebody has to carry it there.",
+	Defs.WATCHTOWER: "A lookout with matchlocks. It gives warning, and keeps off a few. It is no wall.",
 	Defs.WELL: "Better water than the shore's, for those near it.",
 	Defs.BUNKHOUSE: "A cheap roof for thirty men, packed close.",
 	Defs.HOUSE: "A home for six. Dearer than a bunkhouse, but people live better.",
@@ -357,11 +368,24 @@ static func says(who: String, words: String) -> String:
 	return "“%s”\n— %s" % [words, who]
 
 
+## Where the people of a water house go for water, and how long that takes them, as "They'd fetch it from a spring, 480
+## feet away".
+static func fetched_from(sim: Colony, house: Building) -> String:
+	var from := WaterHouse.source(sim, house)
+	if from.is_empty():
+		return "Nowhere"
+	var what := "the spring" if from["is_spring"] else "the %s" % from["well"].title().to_lower() if from["well"] != null else "the shore" if from["is_shore"] else "the river"
+	var days_gone := WaterHouse.trip_days(sim, WaterHouse.route(sim, house))
+	return "Water from %s, %s there and back" % [what, "less than a day" if days_gone < 1.0 else days(roundi(days_gone))]
+
+
 ## What people living in a house would drink with their meals there.
 static func home_water(sim: Colony, house: Building) -> String:
 	var source := Water.drunk_at(sim, house)
 	var well: Building = source["well"]
 	if well != null:
+		if WaterHouse.is_one(well):
+			return "%s water from the water house" % WATERS[source["water"]]
 		return "sweet water from a well" if well.sweet else "water from a well"
 	return "fresh water from the river" if source["is_river"] else "no well near, only the shore, which will make them sick"
 

@@ -10,6 +10,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
@@ -54,6 +55,8 @@ static func river_water(sim: Colony) -> B.Water:
 
 ## How good the water is that someone standing here can reach, or that is here.
 static func water_at(sim: Colony, cell: Vector2i) -> B.Water:
+	if sim.map.hollows.has(cell):
+		return B.Water.SWEET
 	return river_water(sim) if _is_by_fresh(sim, cell) else shore_water(sim)
 
 
@@ -70,12 +73,22 @@ static func _wells_with(sim: Colony, planned: Building, place: Building) -> Arra
 	var all := wells(sim)
 	if not place.done:
 		all = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.WELL and not each.dismantling)
-	if planned != null and not all.has(planned):
+	if planned != null and planned.kind == Defs.WELL and not all.has(planned):
 		all.append(planned)
 	return all
 
 
-## The cook fires, kitchens and houses that get their water from a well, or would if it were
+## The water houses close enough to a place that have some left. One that is only planned is as good as full.
+static func _houses_by(sim: Colony, planned: Building, place: Building) -> Array[Building]:
+	var all := sim.buildings.filter(func(each: Building) -> bool:
+		return each.done and each != planned and WaterHouse.is_one(each) and WaterHouse.reaches(each.rect(), place) and WaterHouse.left(sim, each) > 0
+	)
+	if WaterHouse.is_one(planned) and WaterHouse.reaches(planned.rect(), place):
+		all.append(planned)
+	return all
+
+
+## The cook fires, kitchens and houses that get their water from a well or a water house, or would if it were
 ## there. Those who carry theirs aren't among them, as they do so from any well.
 static func served_by(sim: Colony, well: Building) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool:
@@ -93,7 +106,7 @@ static func carries_water(place: Building) -> bool:
 	return place.kind == Defs.OUTPOST
 
 
-## Where a kitchen's water comes from now: the "well", or null for the shore or the river,
+## Where a kitchen's water comes from now: the "well" or water house, or null for the shore or the river,
 ## with its "cell", how "far" that is, how good the "water" is, and whether it "is_river".
 ## The worse the closest water is, the further cooks will go for better. `planned` is a well
 ## to count as if it were there.
@@ -101,7 +114,7 @@ static func water_for(sim: Colony, kitchen: Building, planned: Building = null) 
 	var best := {}
 	var best_score := INF
 	for is_river: bool in [false, true]:
-		var bank := _bank_by(sim, kitchen, is_river)
+		var bank := bank_by(sim, kitchen, is_river)
 		if bank == Colony.NOWHERE:
 			continue
 		var water := river_water(sim) if is_river else shore_water(sim)
@@ -116,6 +129,12 @@ static func water_for(sim: Colony, kitchen: Building, planned: Building = null) 
 		var score := far + B.WATER_MINDED[well_water(sim, well)]
 		if score <= best_score:
 			best = {"well": well, "cell": well.cell, "water": well_water(sim, well), "far": far, "is_river": false}
+			best_score = score
+	for house in _houses_by(sim, planned, kitchen):
+		var far := WorldMap.distance(kitchen.cell, house.cell)
+		var score := far + B.WATER_MINDED[WaterHouse.quality(house)]
+		if score <= best_score:
+			best = {"well": house, "cell": house.cell, "water": WaterHouse.quality(house), "far": far, "is_river": false}
 			best_score = score
 	return best
 
@@ -155,7 +174,7 @@ static func is_foul_at(sim: Colony, place: Building) -> bool:
 ## from a well further off. `planned` is as in water_for().
 static func drunk_at(sim: Colony, store: Building, planned: Building = null) -> Dictionary:
 	var best := {"well": null, "is_river": false, "water": shore_water(sim)}
-	var bank := _bank_by(sim, store, true)
+	var bank := bank_by(sim, store, true)
 	if bank != Colony.NOWHERE and WorldMap.distance(store.cell, bank) <= B.WELL_REACH:
 		best = {"well": null, "is_river": true, "water": river_water(sim)}
 	for well in _wells_with(sim, planned, store):
@@ -163,13 +182,16 @@ static func drunk_at(sim: Colony, store: Building, planned: Building = null) -> 
 			var water := well_water(sim, well)
 			if water < best["water"] or (water == best["water"] and not best["is_river"] and (best["well"] == null or well.sweet)):
 				best = {"well": well, "is_river": false, "water": water}
+	for house in _houses_by(sim, planned, store):
+		if WaterHouse.quality(house) < best["water"]:
+			best = {"well": house, "is_river": false, "water": WaterHouse.quality(house)}
 	return best
 
 
 ## The closest place to a building where someone can fill a bucket from the shore, or from
 ## the river above the tide. The land doesn't change, so it only has to be worked out again
 ## if it is built on.
-static func _bank_by(sim: Colony, building: Building, is_river: bool) -> Vector2i:
+static func bank_by(sim: Colony, building: Building, is_river: bool) -> Vector2i:
 	var key := Vector3i(building.cell.x, building.cell.y, int(is_river))
 	var known: Vector2i = sim.banks.get(key, Colony.NOWHERE)
 	var from := Tasks.gathering_cell(sim)

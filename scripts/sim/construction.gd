@@ -23,6 +23,7 @@ const Hunting := preload("res://scripts/sim/hunting.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -35,6 +36,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
@@ -130,6 +132,9 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 			has_happened = false
 		Defs.Unlock.WAR:
 			has_happened = War.has_begun(sim)
+		Defs.Unlock.SPRING:
+			# Nobody thinks of it before they would of a well.
+			has_happened = not Water.wells(sim).is_empty() or WaterHouse.knows_a_spring(sim) and (sim.ship.keeps_waiting(Defs.WELL) or Research.is_heard_of(sim, Defs.WELL))
 	if has_happened:
 		if Research.is_known(sim, kind):
 			return Defs.Unlock.NONE
@@ -178,6 +183,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "There is only salt water under the beach."
 	if not Town.is_gone(sim) and WorldMap.distance(sim.map.town, rect.get_center()) < B.TOWN_KEEPS:
 		return "This is your neighbors' land."
+	if rect.grow(1).has_point(sim.map.spring) or sim.map.rill.any(rect.has_point):
+		return "That would foul the spring."
 	if kind not in Defs.BY_THE_WATER and _touches_water(sim, rect):
 		return "Too close to the water."
 	if kind == Defs.FIELD:
@@ -191,7 +198,7 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			["1 tree", "it"] if trees == 1 else ["%d trees" % trees, "them"]
 		)
 	if kind == Defs.KITCHEN and not Kitchens.is_by_a_well(sim, rect):
-		return "It has to be within %d feet of a well." % (B.KITCHEN_REACH * B.FEET)
+		return "It has to be within %d feet of a well or a water house." % (B.KITCHEN_REACH * B.FEET)
 	if kind == Defs.DIGGINGS and not Fishing.is_by_the_water(sim, rect):
 		return "The refiners want to dig at the water's edge."
 	if kind == Defs.FISHING_STAGE:
@@ -341,6 +348,8 @@ static func finish(sim: Colony, site: Building) -> void:
 		site.add(B.Good.TIMBER, B.START_FIREWOOD)
 	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST or site.def().has("staff"):
 		Crews.release(sim, site)
+	if site.kind == Defs.WATCHTOWER:
+		Militia.take_post(sim, site)
 	if site.kind == Defs.CHAPEL:
 		Worship.open(sim, site)
 	if site.kind == Defs.STOREHOUSE:

@@ -19,6 +19,7 @@ const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
+const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const WarModels := preload("res://scripts/view/map/war_models.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -75,6 +76,7 @@ var _standing: Dictionary[int, Transform3D] = {}  ## Where each of ours was last
 var _count := 0  ## Shots shown.
 var _steps: Dictionary[Vector2i, Array] = {}  ## The ledge behind a wall: where the wall is there, and which way is out.
 var _bulwarks: Dictionary[Vector2i, Vector2] = {}  ## Those that are up, and which way is out.
+var _towers: Dictionary[Vector2i, bool] = {}  ## Watchtowers.
 var _canoes: Array[MeshInstance3D] = []  ## What they came in, drawn up on the shore.
 var _canoe: ArrayMesh
 var _seen_revision := -1
@@ -221,6 +223,10 @@ func _find_steps(sim: Colony) -> void:
 	_steps.clear()
 	var land := Approach.lay(sim)
 	_bulwarks.clear()
+	_towers.clear()
+	for each in sim.buildings:
+		if each.kind == Defs.WATCHTOWER and each.done:
+			_towers[each.cell] = true
 	for made in Palisade.standing(sim):
 		var outs := PalisadeView.ways_out(sim, made, land)
 		for cell in made.up:
@@ -305,6 +311,12 @@ func _stand_to(sim: Colony, given: Dictionary, settler: Settler) -> void:
 		var out := _bulwarks[site.cell].rotated((those.find(settler.id) - (those.size() - 1) / 2.0) * SPREAD)
 		given["lift"] = WarModels.BULWARK_FLOOR
 		given["aside"] = Vector2(site.cell) + out * (WarModels.BULWARK_WIDE - LEDGE) - Vector2(settler.cell())
+		given["face"] = out
+	elif site != null and _towers.has(site.cell) and settler.pos.distance_to(site.middle()) < 2.0:
+		var those := sim.workers_at(site.id)
+		var out := Vector2.from_angle(TAU * (those.find(settler.id) + 0.5) / maxi(1, those.size()))
+		given["lift"] = BuildingModels.TOWER_FLOOR
+		given["aside"] = Vector2(site.cell) + out * 0.24 - Vector2(settler.cell())
 		given["face"] = out
 	elif _steps.has(settler.cell()):
 		var out: Vector2 = _steps[settler.cell()][1]
@@ -447,6 +459,9 @@ func _show_shots() -> void:
 
 
 func _ledge(at: Vector2) -> Vector3:
+	for cell in _towers:
+		if at.distance_to(Vector2(cell)) < 1.6:
+			return Vector3.UP * BuildingModels.TOWER_FLOOR
 	for cell in _bulwarks:
 		if at.distance_to(Vector2(cell)) < 1.6:
 			return Vector3.UP * WarModels.BULWARK_FLOOR

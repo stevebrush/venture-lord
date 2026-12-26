@@ -6,8 +6,9 @@ const B := preload("res://scripts/sim/balance.gd")
 
 ## Where a party can go: to the smoke, which is the neighbors' town, either way along the
 ## shore, as seen looking out to sea, or up the river. Outposts are for seeing the rest of
-## the country. The last is to people farther off, up the smaller river and past the edge of the map.
-enum Goal { TOWN, LEFT, RIGHT, RIVER, UP_RIVER }
+## the country. UP_RIVER is to people farther off, up the smaller river and past the edge of the map. SPRING is
+## to look for clean water, wherever that is.
+enum Goal { TOWN, LEFT, RIGHT, RIVER, UP_RIVER, SPRING }
 ## Gathering to leave, on the way out, stopping at the far end, and on the way back.
 enum Phase { MUSTER, OUT, THERE, BACK }
 
@@ -49,7 +50,7 @@ var lost: Array[String] = []
 var fish := 0  ## Fishing spots they found.
 var knew := 0  ## Cells the colony had seen before they left,
 var knew_fields := 0  ## patches of good soil,
-var knew_springs := 0  ## and springs.
+var knew_greens := 0  ## and green hollows.
 
 
 ## What a settler's `site` is while they are with this party.
@@ -99,7 +100,7 @@ func to_dict() -> Dictionary:
 		"goal": goal, "stage": stage, "by_boat": by_boat, "phase": phase, "members": members.duplicate(), "went": went,
 		"ticks": ticks, "route": _numbers(route), "leg": _numbers(leg), "gone": gone, "front": front, "stop": stop,
 		"days": days, "risk": risk, "muskets": muskets, "lost": lost.duplicate(), "fish": fish,
-		"knew": knew, "knew_fields": knew_fields, "knew_springs": knew_springs,
+		"knew": knew, "knew_fields": knew_fields, "knew_greens": knew_greens,
 		"offered": [offered.x, offered.y], "is_bargaining": is_bargaining, "is_first": is_first,
 		"seed": seed, "bought": bought, "given": given, "aim": aim,
 	}
@@ -127,7 +128,7 @@ func from_dict(data: Dictionary) -> void:
 	fish = int(data["fish"])
 	knew = int(data["knew"])
 	knew_fields = int(data["knew_fields"])
-	knew_springs = int(data["knew_springs"])
+	knew_greens = int(data["knew_greens"])
 	offered = Vector2i(int(data["offered"][0]), int(data["offered"][1]))
 	is_bargaining = data["is_bargaining"]
 	is_first = data["is_first"]

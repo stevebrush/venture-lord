@@ -82,6 +82,8 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 		said.append("They followed the %s up to where the %s comes into it. It goes on, as broad as ever, and nobody has seen another sea." % [sim.map.water, sim.map.river_name])
 	elif goal == Expedition.Goal.RIVER:
 		said.append("They followed the river as far up as it goes. Far enough up, the salt goes out of it, and it is good to drink.")
+	elif goal == Expedition.Goal.SPRING:
+		said.append("They tasted every ditch and hollow for days, until they came on a spring under a mossy ledge, running cold and clear. It is a long way to go for a drink.")
 	elif Expedition.is_shore(goal) and report["stage"] > 0:
 		said.append("They followed the shore as far as it goes.")
 	var found: Array[String] = []
@@ -89,8 +91,8 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 		found.append("fish breaking the water in %s" % _places(report["fish"]))
 	if report["fields"] > 0:
 		found.append("black earth, good for corn, in %s" % _places(report["fields"]))
-	if report["springs"] > 0:
-		found.append("green hollows, where a well is always sweet, in %s" % _places(report["springs"]))
+	if report["greens"] > 0:
+		found.append("green hollows, where a well is always sweet, in %s" % _places(report["greens"]))
 	if not found.is_empty():
 		said.append("They found %s." % "; ".join(found))
 	return " ".join(said)
@@ -113,6 +115,8 @@ func _what_next(sim: Colony, report: Dictionary) -> String:
 		if Expedition.is_far(report["goal"]):
 			return "A party can go back in the shallop to trade with them. They have most to sell in the autumn."
 		return "Expect some of the %s to come and trade." % sim.neighbors.people()["name"]
+	if report["goal"] == Expedition.Goal.SPRING:
+		return "You can now build a water house, and have people carry the water to your cooks. A well close by would still save them the walk, if you can get one dug."
 	if report["fish"] > 0:
 		return "You can now build fishing stages there. Look for ripples in the water."
 	return "The country they saw is on your map."

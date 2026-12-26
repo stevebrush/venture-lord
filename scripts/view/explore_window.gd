@@ -38,7 +38,7 @@ const FAIR := 20
 const OUT_OF_REACH := Color(1, 1, 1, 0.45)  ## For a card whose trip needs the shallop, while it is out.
 const CARDS: Array[Expedition.Goal] = [  ## In this order: those to trade with, and then what there is to find.
 	Expedition.Goal.TOWN, Expedition.Goal.UP_RIVER,
-	Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.RIVER,
+	Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.RIVER, Expedition.Goal.SPRING,
 ]
 const TABS := {Tab.EXPEDITIONS: "Expeditions", Tab.NEIGHBORS: "Neighbors", Tab.REPORTS: "Reports"}
 

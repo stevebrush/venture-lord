@@ -120,6 +120,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.WATER:
 			if has(sim, Defs.WELL, true):
 				return false
+			if has(sim, Defs.WATER_HOUSE):  # It does, but a well would save its people the walk.
+				return not sim.ship.keeps_waiting(Defs.WELL)
 			return Health.causes(sim).has(Settler.Cause.WATER) or Water.shore_water(sim) > B.Water.POOR and _drinks_from_the_shore(sim)
 		Kind.ROT:
 			return sim.barrels_gone_bad >= B.WARN_ROT and not is_coming(sim, Defs.STOREHOUSE)
@@ -170,5 +172,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 ## Whether the cooks can't get to a river that is better.
 static func _drinks_from_the_shore(sim: Colony) -> bool:
 	return not sim.buildings.any(func(each: Building) -> bool:
-		return each.job() == Defs.Job.COOK and Water.water_for(sim, each).get("is_river", false)
+		if each.job() != Defs.Job.COOK:
+			return false
+		var source := Water.water_for(sim, each)
+		return source.get("is_river", false) or source.get("well") != null
 	)

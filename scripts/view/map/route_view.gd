@@ -1,0 +1,44 @@
+extends MeshInstance3D
+## The way that water carriers go, as a dashed line on the ground: blue where it is safe, and red where people could
+## lie in wait for them with nobody to see it.
+
+const LandView := preload("res://scripts/view/map/land_view.gd")
+const ReachView := preload("res://scripts/view/map/reach_view.gd")
+
+const SAFE := ReachView.WATER
+const OPEN := Color(0.95, 0.20, 0.13, 0.9)
+const WIDE := 0.10  ## Cells, to either side.
+const DASH := 0.62  ## Of each cell. The rest is a gap.
+
+var _land: LandView
+var _shown := 0
+
+
+func setup(land: LandView) -> void:
+	_land = land
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visible = false
+
+
+## Each of `ways` is the cells from one end to the other. `open` has those that nobody guards.
+func show_ways(ways: Array, open: Dictionary, wide := WIDE) -> void:
+	visible = ways.any(func(way: Array) -> bool: return way.size() > 1)
+	var now := hash([ways, open, snappedf(wide, 0.01)])
+	if not visible or now == _shown:
+		return
+	_shown = now
+	var lines := ImmediateMesh.new()
+	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for way: Array in ways:
+		for i in way.size() - 1:
+			lines.surface_set_color(OPEN if open.has(way[i]) else SAFE)
+			var from := Vector2(way[i])
+			var to := from.lerp(Vector2(way[i + 1]), DASH)
+			var side := (to - from).normalized().orthogonal() * wide
+			var points: Array[Vector3] = []
+			for at: Vector2 in [from - side, from + side, to - side, to + side]:
+				points.append(Vector3(at.x, maxf(_land.height_at(at), LandView.SEA_LEVEL) + 0.06, at.y))
+			for j: int in [0, 1, 3, 0, 3, 2]:
+				lines.surface_add_vertex(points[j])
+	lines.surface_end()
+	mesh = lines

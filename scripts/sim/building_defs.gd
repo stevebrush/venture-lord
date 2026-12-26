@@ -24,15 +24,17 @@ const DIGGINGS := "diggings"
 const CLAPBOARD_YARD := "clapboard_yard"
 const HOG_PEN := "hog_pen"
 const PALISADE := "palisade"
+const WATER_HOUSE := "water_house"
+const WATCHTOWER := "watchtower"
 const BULWARK := "bulwark"  ## At a corner of a palisade, which it goes up and comes down with.
 
 ## What the player can build, in the order it is offered.
 const CAN_BUILD: Array[String] = [
-	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, HOG_PEN, CLAPBOARD_YARD, DIGGINGS,
+	LUMBER_CAMP, COOK_FIRE, STOREHOUSE, BUNKHOUSE, HOUSE, OUTPOST, CHAPEL, GRAVEYARD, WATCH_HOUSE, WELL, WATER_HOUSE, KITCHEN, FISHING_STAGE, HUNTING_CAMP, SMOKEHOUSE, COOPERAGE, FIELD, HOG_PEN, CLAPBOARD_YARD, DIGGINGS,
 ]
 
 ## The same, only where there is fighting. See war.gd.
-const FOR_WAR: Array[String] = [PALISADE]
+const FOR_WAR: Array[String] = [PALISADE, WATCHTOWER]
 
 ## What stands at the water's edge. Everything else keeps back from it.
 const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
@@ -46,7 +48,7 @@ const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE, BULWAR
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again. BOARD is only
 ## for as long as it takes to put clapboard on the walls.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -57,9 +59,9 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## dying, the colony being in TROUBLE for want of it or London ordering it, and then the
 ## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
 ## SAILED is the ship that brought the colony, on her way home.
-## WAR is trouble with the neighbors. HOGS is having some.
+## WAR is trouble with the neighbors. HOGS is having some. SPRING is knowing of clean water to fetch.
 ## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, SAILED, WAR, HOGS }
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, SAILED, WAR, HOGS, SPRING }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -184,6 +186,22 @@ const DEFS := {
 		"slots": 0,
 		"covered": false,
 		"homes": 0,
+	},
+	# Casks under a thatched roof, which its people fill from a spring or a well. See water_house.gd.
+	WATER_HOUSE: {
+		"name": "Water house",
+		"size": Vector2i(2, 1),
+		"timber": 8,
+		"work": 10 * B.TICKS_PER_DAY,
+		"workers": 12,
+		"workers_fewest": 2,
+		"job": Job.WATER,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.SPRING,
 	},
 	FIELD: {
 		"name": "Corn field",
@@ -409,6 +427,23 @@ const DEFS := {
 		"work": 12 * B.TICKS_PER_DAY,
 		"workers": 6,
 		"workers_fewest": 1,
+		"job": Job.GUARD,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"unlock": Unlock.WAR,
+	},
+	# A platform on tall posts, for men with matchlocks out along a path. It is no use against hundreds, who burn it.
+	# See ambush.gd and fighting.gd.
+	WATCHTOWER: {
+		"name": "Watchtower",
+		"size": Vector2i(1, 1),
+		"timber": 8,
+		"work": 8 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 2,
 		"job": Job.GUARD,
 		"skill": B.Skill.NONE,
 		"keeps": [],

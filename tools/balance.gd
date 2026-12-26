@@ -49,6 +49,12 @@ extends SceneTree
 ## the word if there is too little, and --answer=refuse sends them away.
 ## Elsewhere add --temper=friendly or --temper=aggressive for it, and --war=wall as well.
 ##
+## Add --water=10 to look for a spring and build a water house by the fires, with that many people to
+## fill it until September, and --towers=2 to put so many watchtowers along their way once there is trouble.
+## With --spring=20 they only look for it on day 20, and otherwise on day 6.
+##
+## Add --regard=60 to hold what the neighbors think of the colony at that or more, as if by a good diplomat.
+##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
 ##
 ## The governor explores, builds a storehouse, camps, fires, a fishing stage, a well and
@@ -92,6 +98,8 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const Rings := preload("res://tools/rings.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const War := preload("res://scripts/sim/war.gd")
+const Ambush := preload("res://scripts/sim/ambush.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -123,6 +131,9 @@ var _gone_to := {}  ## The same for each people, by goal, with --far=yes.
 var _last_fetched := -1  ## The day that a party last left to buy corn.
 var _wall: Building = null  ## Where the palisade is to go, so that nothing is put in its way.
 var _looks_again := 0  ## The day to look for somewhere to put a wall, if there was nowhere.
+var _waits := {}  ## For --water: how many times they were shot at, and what was lost by it.
+var _fight: Battle = null
+var _drawn := {}  ## Water that cooks brought to their fires each month, by how good it was.
 var _options := {"from": "0", "to": "8", "days": "365"}
 
 
@@ -162,6 +173,9 @@ func _play(seed_value: int, days: int) -> void:
 	_gone_to.clear()
 	_fell.clear()
 	_was_sick.clear()
+	_waits = {"ambushes": 0, "dead": 0, "hurt": 0, "dry": 0, "wet": 0}
+	_fight = null
+	_drawn.clear()
 	var first_year := -1
 	var lived := 0  ## Days, by everyone together.
 	for tick in range(sim.tick_count, days * B.TICKS_PER_DAY):
@@ -171,8 +185,22 @@ func _play(seed_value: int, days: int) -> void:
 			_trade(sim)
 		if _options.get("burn", "") == "yes" and Battle.Order.STORM in Fighting.choices(sim):
 			sim.apply_command({"type": "alarm", "order": Battle.Order.STORM})
+		var fetching := sim.settlers.filter(func(each: Settler) -> bool: return each.carrying == B.Good.WATER and each.path.is_empty() and each.site > 0 and sim.building_by_id(each.site).job() == Defs.Job.COOK)
+		for each: Settler in fetching:
+			var month: int = Calendar.date(sim.day())["month"]
+			_drawn[month] = _drawn.get(month, [0, 0, 0, 0])
+			_drawn[month][each.water] += each.load
 		sim.tick()
+		if sim.war.battle != _fight:
+			if _fight != null and _fight.on_water:
+				_waits["ambushes"] += 1
+				_waits["dead"] += _fight.dead.size()
+				_waits["hurt"] += _fight.hurt
+			_fight = sim.war.battle
 		if tick % B.TICKS_PER_DAY == 0:
+			for each in sim.buildings:
+				if WaterHouse.is_one(each) and each.done:
+					_waits["dry" if WaterHouse.left(sim, each) == 0 else "wet"] += 1
 			lived += sim.settlers.size()
 			_note_sick(sim)
 			if _options.get("months", "") == "yes":
@@ -182,6 +210,12 @@ func _play(seed_value: int, days: int) -> void:
 	if _options.has("save"):
 		FileAccess.open("%s_%d.json" % [_options["save"], seed_value], FileAccess.WRITE).store_string(sim.to_json())
 	_note_wells(sim)
+	print("  DRAWN by month, from sweet to unbearable: ", _drawn)
+	if _options.has("water"):
+		print("  water house ", _waits, " ", sim.buildings.filter(WaterHouse.is_one).map(func(each: Building) -> String:
+			var way := WaterHouse.route(sim, each)
+			return "at %s, %.1f days a trip, holds %d" % [each.cell, WaterHouse.trip_days(sim, way), each.amount(B.Good.WATER)]
+		), "; %d towers" % _count(sim, Defs.WATCHTOWER))
 	if sim.war.is_on:
 		print("  fights ", sim.war.notices.filter(func(given: Dictionary) -> bool: return given.has("fight")).map(func(given: Dictionary) -> String:
 			return "day %d %s of %d: %d dead %d hurt, %d barrels, %d over" % [given["day"], Battle.Kind.keys()[given["fight"]].to_lower(), given["size"], given["dead"].size(), given["hurt"], given["barrels"], given["over"]]
@@ -270,6 +304,8 @@ func _govern(sim: Colony) -> void:
 			sim.apply_command({"type": "forbid_sailors", "on": true})
 		elif _options.get("sailors", "") == "send":
 			sim.apply_command({"type": "send_ship_home"})
+	if _options.has("regard") and sim.neighbors.regard < int(_options["regard"]):
+		sim.apply_command({"type": "dev_regard", "regard": int(_options["regard"])})
 	_put_to_study(sim)
 	_answer(sim)
 	if _options.get("burn", "") == "yes":
@@ -305,6 +341,8 @@ func _govern(sim: Colony) -> void:
 			sim.apply_command({"type": "keep_sabbath", "on": keep})
 	if _options.has("outpost") and _options["outpost"] != "no":
 		_send_out(sim)
+	if _options.has("water"):
+		_see_to_water(sim)
 	_explore(sim)
 	_trade(sim)
 	if sim.bodies.size() >= 3:  # The dead can't wait.
@@ -348,7 +386,7 @@ func _govern(sim: Colony) -> void:
 	elif _options.has("houses") and can_house:
 		if sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOUSE).size() < int(_options["houses"]):
 			_build(sim, Defs.HOUSE)
-	if _options.get("react", "") == "yes" and left < REACTS_AT and sim.idle_count() >= 12 and _count(sim, Defs.WELL) > 0:
+	if _options.get("react", "") == "yes" and left < REACTS_AT and sim.idle_count() >= 12 and (_count(sim, Defs.WELL) > 0 or _count(sim, Defs.WATER_HOUSE) > 0):
 		if _add_food(sim):
 			_staff_everything(sim)
 			return
@@ -401,6 +439,8 @@ func _staff_everything(sim: Colony) -> void:
 	for building: Building in order:
 		if building.kind == Defs.CLAPBOARD_YARD and building.done and _has_boards(sim):
 			continue
+		if building.done and building.kind in [Defs.WATER_HOUSE, Defs.WATCHTOWER]:
+			continue  # See _see_to_water().
 		if Crews.needs_people(sim, building):
 			var crew := Crews.suggest_workers(sim, building)
 			if building.done and building.crew_varies():
@@ -551,6 +591,63 @@ func _put_to_study(sim: Colony) -> void:
 			sim.studied[kind] = int(Defs.DEFS[kind]["study"])
 		elif _options.get("plans", "") != "none" and sim.studying == "" and Research.can_study(sim, kind):
 			sim.apply_command({"type": "study", "kind": kind})
+
+
+## Finds a spring, and has water carried from it, with watchtowers along the way.
+func _see_to_water(sim: Colony) -> void:
+	if not Exploring.offer(sim, Expedition.Goal.SPRING).is_empty() and sim.day() >= int(_options.get("spring", "6")) and Exploring.party_to(sim, Expedition.Goal.SPRING) == null:
+		_free_some(sim, B.FEW_GO)
+		sim.apply_command({"type": "explore", "goal": Expedition.Goal.SPRING})
+	var fires := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.COOK_FIRE)
+	if fires.is_empty():
+		return
+	var houses := sim.buildings.filter(WaterHouse.is_one)
+	if houses.is_empty():
+		_free_some(sim, 4)
+		_place_near(sim, Defs.WATER_HOUSE, fires.back().cell, 12)
+		return
+	var house: Building = houses[0]
+	if not house.done:
+		return
+	var is_wanted := not Calendar.is_in_season(sim.day(), Vector2i(9, 1), Vector2i(4, 1))
+	_keep_at(sim, house, int(_options["water"]) if is_wanted else 0)
+	var towers := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.WATCHTOWER)
+	for tower: Building in towers:
+		if tower.done:
+			_keep_at(sim, tower, mini(2, Militia.arms_free(sim, tower)) if is_wanted else 0)
+	if not War.has_begun(sim) or towers.size() >= int(_options.get("towers", "0")) or towers.any(func(each: Building) -> bool: return not each.done) or not is_wanted:
+		return
+	var open := Ambush.open_part(sim, WaterHouse.route(sim, house))
+	if open.size() >= 4:  # In the middle of what one can cover.
+		_place_near(sim, Defs.WATCHTOWER, open[mini(open.size() - 1, 10)], 5)
+
+
+## Sets how many are at a place, out of those who are well and idle.
+func _keep_at(sim: Colony, place: Building, wanted: int) -> void:
+	var there := sim.workers_at(place.id)
+	if there.size() == wanted:
+		return
+	if there.size() > wanted:
+		sim.apply_command({"type": "free_people", "people": there.slice(wanted)})
+		return
+	_free_some(sim, wanted - there.size())
+	for id in Crews.suggest_workers(sim, place):
+		if there.size() < wanted and not there.has(id) and sim.settler_by_id(id).sick == 0:
+			there.append(id)
+	if not there.is_empty():
+		sim.apply_command({"type": "send_workers", "id": place.id, "workers": there})
+
+
+func _place_near(sim: Colony, kind: String, near: Vector2i, within: int) -> bool:
+	if Construction.waits_for(sim, kind) != Defs.Unlock.NONE or Construction.lumber_problem(sim, kind) != "":
+		return false
+	var cells := WorldMap.cells_in(Rect2i(near, Vector2i.ONE).grow(within)).filter(sim.map.in_bounds)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - near).length_squared() < (b - near).length_squared())
+	for cell: Vector2i in cells:
+		if Construction.placement_problem(sim, kind, cell) == "" and not (_wall != null and _wall.posts.any(Rect2i(cell, Defs.size_of(kind, 0)).grow(1).has_point)):
+			var crew := Crews.suggest_workers(sim, Construction.plan_building(sim, kind, cell)).slice(0, 4)
+			return sim.apply_command({"type": "place_building", "kind": kind, "cell": cell, "workers": crew, "trees": Array([], TYPE_VECTOR2I, "", null)}) == ""
+	return false
 
 
 ## What to tell the neighbors, when they come with a demand.

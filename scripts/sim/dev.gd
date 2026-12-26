@@ -1,6 +1,7 @@
 extends RefCounted
 ## Orders for testing, from the dev panel.
 
+const Ambush := preload("res://scripts/sim/ambush.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -32,6 +33,7 @@ const War := preload("res://scripts/sim/war.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
@@ -56,6 +58,9 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
 ##   {"type": "dev_reveal"}  the whole country has been seen
 ##   {"type": "dev_boat"}  a shallop, ready to go
+##   {"type": "dev_spring"}  the closest one is found
+##   {"type": "dev_water"}  every water house is full of sweet water
+##   {"type": "dev_ambush"}  on whoever is fetching it, if anyone is in the open
 ##   {"type": "dev_return"}  explorers come back now
 ##   {"type": "dev_ripen"}  every field that has been sown
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
@@ -237,6 +242,27 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		"dev_reveal":
 			sim.map.explore(Vector2i.ONE * WorldMap.SIZE / 2, WorldMap.SIZE)
 			return ""
+		"dev_spring":
+			var spring := WaterHouse.spring_to_find(sim)
+			if spring == Colony.NOWHERE:
+				return "One is known already, or there are none."
+			sim.map.explore(spring, ceili(B.HOLLOW_SIZE) + 2)
+			sim.revision += 1
+			return ""
+		"dev_water":
+			var houses := sim.buildings.filter(func(each: Building) -> bool: return each.done and WaterHouse.is_one(each))
+			for house: Building in houses:
+				house.add(B.Good.WATER, B.WATER_HOUSE_HOLDS - house.amount(B.Good.WATER))
+				house.foul = 0
+			return "" if not houses.is_empty() else "Build a water house first."
+		"dev_ambush":
+			if not sim.war.is_on or sim.war.battle != null:
+				return "Turn fighting on first." if not sim.war.is_on else "There is a fight going on."
+			var out := Ambush.exposed(sim)
+			if out.is_empty():
+				return "Nobody is out in the open with water to fetch."
+			Fighting.creep_up(sim, out[0], true)
+			return "" if sim.war.battle != null else "There is no way for them to come."
 		"dev_return":
 			return _return(sim)
 		"dev_ripen":

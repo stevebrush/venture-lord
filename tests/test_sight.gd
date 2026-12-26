@@ -109,7 +109,7 @@ func test_sight_past_the_landing_place() -> void:
 func test_sight_of_explorers() -> void:
 	for sea: String in ["east", "west"]:
 		for goal: Expedition.Goal in Expedition.Goal.values():
-			if Expedition.is_far(goal):  # Only to trade, by a way that is known.
+			if Expedition.is_far(goal) or goal == Expedition.Goal.SPRING:  # Only to trade, by a way that is known, or to what is known there already.
 				continue
 			var sim := _landed(3, sea)
 			sim.apply_command({"type": "dev_boat"})

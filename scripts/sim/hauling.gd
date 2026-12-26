@@ -16,6 +16,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 ## What people move from one store to another, in the order they take it. Where there isn't
@@ -259,9 +260,18 @@ static func start_haul(
 static func haul(sim: Colony, settler: Settler) -> void:
 	if settler.carrying == B.Good.NONE:
 		var source: Building = null
-		if settler.good == B.Good.WATER:  # There is always more where it came from.
+		if settler.good == B.Good.WATER:  # There is always more where it came from, but for a water house.
 			var well := sim.building_by_id(settler.from_id)
-			settler.water = Water.well_water(sim, well) if well != null else Water.water_at(sim, settler.cell())
+			if WaterHouse.is_one(well):
+				settler.load = mini(settler.load, well.amount(B.Good.WATER))
+				if settler.load <= 0:
+					settler.clear_task()
+					return
+				settler.water = WaterHouse.quality(well)
+				WaterHouse.draw(well, settler.load)
+			else:
+				settler.water = Water.well_water(sim, well) if well != null else Water.water_at(sim, settler.cell())
+			WaterHouse.eat_on_the_way(sim, settler)
 		elif settler.from_id == Settler.FROM_GROUND:
 			_take_from_pile(sim, Vector3i(settler.target.x, settler.target.y, settler.good), settler.load)
 		else:
