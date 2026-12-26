@@ -101,7 +101,7 @@ func test_drawing_the_palisade() -> void:
 	check(walls.doing == WallTool.Doing.LOOKING and _main._hud.palisade.visible, "Escape ends the drawing and not the window")
 	check_eq(walls.corners, line, "all of it is there")
 	check(Palisade.standing(sim).is_empty(), "nothing is started yet")
-	check(_labels().contains("No bulwarks for them yet"), "it says that there is nobody to protect it")
+	check(_labels().contains("No bulwarks, so nobody can shoot"), "it says that there is nobody to protect it")
 	check(_main._map.signs.count("wall") > 0 and _main._map.signs.count("wall0") == 0, "a sign over each stretch says so")
 
 	# A corner, and what can be done with it.
@@ -166,10 +166,6 @@ func test_drawing_the_palisade() -> void:
 	var wall := Palisade.standing(sim)[0]
 	check(_main._hud.window.visible and _main._hud.window._building == wall and walls.corners.is_empty(), "its own window opens")
 	check(not sim.workers_at(wall.id).is_empty(), "people were sent")
-	await _click(_button("Stop for now"))
-	check(wall.paused, "it can be stopped")
-	await _click(_button("Go on building"))
-	check(not wall.paused, "and gone on with")
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	await _frames(3)
 	check(Approach.is_walled(sim) and _main._hud.window.visible, "its window stays open once it is up")
@@ -301,6 +297,9 @@ func test_the_alarm() -> void:
 	await _frames(3)
 	check(window.visible and window.done.visible, "then he says how it ended")
 	check(not _main._hud._fight.visible, "and the line is gone")
+	await _click(window.done.get_global_rect().get_center())
+	await _frames(2)
+	check(window.visible and window.building.visible and window._build == Defs.WATCHTOWER, "nobody thinks of a watchtower")
 	await _click(window.done.get_global_rect().get_center())
 	check(not window.visible, "it stayed open")
 	_main.queue_free()
@@ -586,9 +585,8 @@ func test_burning_their_town() -> void:
 	check_eq(window._title.text, "Their town is burned", "how it ended")
 	await _click(window.done.get_global_rect().get_center())
 	await _frames(2)
-	check_eq(window._title.text, "They have left", "and what came of it")
+	check(not window.visible and sim.war.notices.back()["kind"] == WarState.Notice.LEFT, "the game stops again to say what came of it")
 	check(not _main._map.journeys.smoke.visible, "the smoke is gone")
-	await _click(window.done.get_global_rect().get_center())
 	_main.toggle_explore()
 	_main._hud.explore._tab = _main._hud.explore.Tab.NEIGHBORS
 	await _frames(3)

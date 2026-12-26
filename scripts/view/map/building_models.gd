@@ -1003,9 +1003,9 @@ func _sail_church(maker: Maker, size: Vector2, stage: int) -> void:
 			beam(maker, Vector3(-half.x, y, z * half.y), Vector3(half.x, y + 0.03, z * half.y), 0.035, TIMBER * 1.1)
 	if stage < 3:
 		return
-	for row in 3:  # Two logs to a row, with a way between.
+	for row in 2:  # Two logs to a row, with a way between.
 		for z: float in [-1.0, 1.0]:
-			trunk(maker, Vector3(-half.x * 0.62 + row * 0.52, 0.10, z * half.y * 0.50), half.y * 0.72, 0.085, Basis(Vector3.UP, PI / 2.0))
+			trunk(maker, Vector3(-half.x * 0.62 + row * 0.50, 0.10, z * half.y * 0.50), half.y * 0.72, 0.085, Basis(Vector3.UP, PI / 2.0))
 	for z: float in [-0.20, 0.20]:
 		maker.box(Vector3(half.x - 0.24, 0.27, z), Vector3(0.06, 0.54, 0.06), TIMBER)
 	maker.box(Vector3(half.x - 0.24, 0.55, 0.0), Vector3(0.12, 0.05, 0.58), CUT_WOOD)

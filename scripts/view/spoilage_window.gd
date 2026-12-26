@@ -60,7 +60,7 @@ static func so_far(sim: Colony) -> String:
 ## Each with the thing to show beside it.
 static func causes(_sim: Colony) -> Array[Array]:
 	return [
-		[B.Good.BAD_CATCH, "Fresh fish and meat go bad within days, wherever they are kept."],
+		[B.Good.BAD_CATCH, "Fresh fish and meat go bad within days in any store. Nothing goes bad at a cook fire or kitchen."],
 		[B.Good.BAD, "Other food lasts for months under a roof, but not on open ground, and rain is worse. Marsh makes a storehouse damp."],
 		[B.Good.BAD_CORN, "A bad barrel turns the ones beside it. So do the unburied dead."],
 	]
@@ -70,7 +70,7 @@ static func remedies(sim: Colony) -> Array[Array]:
 	var said: Array[Array] = [
 		[B.Good.CATCH, "Don't catch more fish and meat than your cooks can use. They always take it first."],
 		[B.Good.FOOD, "Keep the rest in a storehouse on dry ground, away from marsh."],
-		[B.Good.BAD, "Remove bad barrels before the rot spreads."],
+		[B.Good.BAD, "People throw out bad barrels every day, before the rot spreads. When food is short they keep them, as you may have to eat them."],
 		[B.Good.BAD_CATCH, "If there is nothing else to eat, have it cooked. Spoiled food makes people far more ill when it is eaten cold."],
 	]
 	if _can_have(sim, Defs.SMOKEHOUSE):

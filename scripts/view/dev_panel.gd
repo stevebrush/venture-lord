@@ -28,6 +28,7 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const HEADING_WIDTH := 120.0
@@ -127,7 +128,9 @@ func _add_jamestown() -> void:
 	_add_event(may, "The first visit", {"type": "dev_visit"}, "A hundred armed men come to see who has landed", Trading.comes_first)
 	_add_event(may, "The great attack", {"type": "dev_attack"}, "Two hundred, who burn nothing", _can_attack)
 	_add_event(_row("June 1607"), "Newport sails", {"type": "dev_ship"}, "The ship that brought the colony goes home", _can_sail)
+	_add_event(_row("Summer 1607"), "A sail to pray under", {"type": "dev_bring_up", "kind": Warnings.Kind.SAIL}, "An adviser brings it up when spirits begin to drop", func(sim: Colony) -> bool: return not Warnings.was_said(sim, Warnings.Kind.SAIL))
 	_add_event(_row("September 1607"), "The private store", {"type": "dev_store"}, "Men say that the governor keeps food back, as they said of Wingfield", func(sim: Colony) -> bool: return not PrivateStore.is_asked(sim))
+	_add_event(_row("October 1607"), "Clapboard", {"type": "dev_bring_up", "kind": Warnings.Kind.BOARDS}, "A sailor says what London would be glad of", func(sim: Colony) -> bool: return not Warnings.was_said(sim, Warnings.Kind.BOARDS))
 	var year := 0
 	for i in Voyages.JAMESTOWN.size():
 		var when := Calendar.date((int(Voyages.JAMESTOWN[i]["from"]) + int(Voyages.JAMESTOWN[i]["until"])) / 2)

@@ -33,7 +33,7 @@ const HANDS := 0.56  ## How high a gun is held, in tiles.
 const KICKS := 7  ## Ticks after a shot before he starts to load again.
 const READY_IN := 14  ## Ticks before he can shoot that he takes aim.
 const STRIKES := 10  ## Ticks that a blow takes.
-const LEDGE := 0.50  ## How far behind the wall they stand, on its ledge.
+const LEDGE := 0.50  ## How far behind the wall they stand on a bulwark.
 const SPREAD := 0.62  ## Between one man at a bulwark and the next, as a part of a turn round it.
 const IN_A_CANOE := 14.0
 const MOST_CANOES := 9
@@ -74,7 +74,6 @@ var _before: Dictionary[int, Vector2] = {}
 var _strikes: Dictionary[int, int] = {}  ## Until which tick each of them is striking someone.
 var _standing: Dictionary[int, Transform3D] = {}  ## Where each of ours was last seen, by id.
 var _count := 0  ## Shots shown.
-var _steps: Dictionary[Vector2i, Array] = {}  ## The ledge behind a wall: where the wall is there, and which way is out.
 var _bulwarks: Dictionary[Vector2i, Vector2] = {}  ## Those that are up, and which way is out.
 var _towers: Dictionary[Vector2i, bool] = {}  ## Watchtowers.
 var _canoes: Array[MeshInstance3D] = []  ## What they came in, drawn up on the shore.
@@ -161,7 +160,7 @@ func remember_positions(sim: Colony) -> void:
 func show_state(sim: Colony, between: float, delta: float, speed: float) -> void:
 	if sim.revision != _seen_revision:
 		_seen_revision = sim.revision
-		_find_steps(sim)
+		_find_posts(sim)
 	if sim.war.battle != _fight:
 		_begin(sim)
 	if _fight != null:
@@ -219,8 +218,7 @@ func _show_canoes(sim: Colony) -> void:
 				break
 
 
-func _find_steps(sim: Colony) -> void:
-	_steps.clear()
+func _find_posts(sim: Colony) -> void:
 	var land := Approach.lay(sim)
 	_bulwarks.clear()
 	_towers.clear()
@@ -232,11 +230,6 @@ func _find_steps(sim: Colony) -> void:
 		for cell in made.up:
 			if Palisade.is_up(made, cell, Palisade.Part.BULWARK):
 				_bulwarks[cell] = outs[cell]
-				continue
-			if Palisade.is_up(made, cell, Palisade.Part.POST):
-				for spot: Vector2i in land.beside[cell].values():
-					if Vector2(spot - cell).dot(outs[cell]) < 0.0:
-						_steps[spot] = [Vector2(made.up[cell][Palisade.Up.X], made.up[cell][Palisade.Up.Y]) / 100.0, outs[cell]]
 
 
 # --- Ours --------------------------------------------------------------------
@@ -303,7 +296,7 @@ func _on_duty(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 	return given
 
 
-## Up on their bulwark, spread out along it, or on the ledge if there is one here.
+## Up on their bulwark, spread out along it, or in their tower.
 func _stand_to(sim: Colony, given: Dictionary, settler: Settler) -> void:
 	var site := sim.building_by_id(settler.site)
 	if site != null and _bulwarks.has(site.cell) and settler.pos.distance_to(site.middle()) < 2.0:
@@ -317,11 +310,6 @@ func _stand_to(sim: Colony, given: Dictionary, settler: Settler) -> void:
 		var out := Vector2.from_angle(TAU * (those.find(settler.id) + 0.5) / maxi(1, those.size()))
 		given["lift"] = BuildingModels.TOWER_FLOOR
 		given["aside"] = Vector2(site.cell) + out * 0.24 - Vector2(settler.cell())
-		given["face"] = out
-	elif _steps.has(settler.cell()):
-		var out: Vector2 = _steps[settler.cell()][1]
-		given["lift"] = WarModels.STEP
-		given["aside"] = _steps[settler.cell()][0] - out * LEDGE + out.orthogonal() * (settler.id % 5 - 2) * 0.17 - Vector2(settler.cell())
 		given["face"] = out
 
 
@@ -465,7 +453,7 @@ func _ledge(at: Vector2) -> Vector3:
 	for cell in _bulwarks:
 		if at.distance_to(Vector2(cell)) < 1.6:
 			return Vector3.UP * WarModels.BULWARK_FLOOR
-	return Vector3.UP * (WarModels.STEP if _steps.has(Vector2i(at.round())) else 0.0)
+	return Vector3.ZERO
 
 
 func _loose(from: Vector2, to: Vector2, did_hit: bool) -> void:
@@ -474,13 +462,7 @@ func _loose(from: Vector2, to: Vector2, did_hit: bool) -> void:
 	arrow.to = _land.place(to) + _ledge(to) + Vector3.UP * HANDS
 	arrow.sticks = not did_hit
 	if not did_hit:
-		var cell := Vector2i(to.round())
-		if _steps.has(cell) and _steps[cell][1].dot(from - to) > 0.0:  # It goes into the wall.
-			var out: Vector2 = _steps[cell][1]
-			var spot: Vector2 = _steps[cell][0] + out * 0.08 + out.orthogonal() * randf_range(-0.5, 0.5)
-			arrow.to = _land.place(spot) + Vector3.UP * randf_range(0.35, 1.0)
-		else:
-			arrow.to = _land.place(to + (to - from).normalized() * randf_range(-0.6, 1.2) + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)))
+		arrow.to = _land.place(to + (to - from).normalized() * randf_range(-0.6, 1.2) + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)))
 	arrow.time = maxf(0.12, from.distance_to(to) / FLIGHT)
 	arrows.append(arrow)
 	if arrows.size() > MOST_ARROWS:

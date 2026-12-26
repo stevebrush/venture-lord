@@ -12,6 +12,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -23,7 +24,7 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const AT_ONCE: Array[String] = [
-	Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.SAIL_CHURCH,
+	Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP,
 ]
 
 
@@ -67,8 +68,8 @@ func test_what_can_be_built_before_a_ship() -> void:
 			check_eq(waits, Defs.Unlock.NONE, "what a %s waits for" % kind)
 		elif kind == Defs.GRAVEYARD:
 			check_eq(waits, Defs.Unlock.DEATH, "what a graveyard waits for")
-		elif kind == Defs.CLAPBOARD_YARD:
-			check_eq(waits, Defs.Unlock.SAILED, "what a clapboard yard waits for")
+		elif kind in [Defs.CLAPBOARD_YARD, Defs.SAIL_CHURCH]:
+			check_eq(waits, Defs.Unlock.TOLD, "what a %s waits for" % kind)
 		elif kind == Defs.DIGGINGS:
 			check_eq(waits, Defs.Unlock.GOLD, "what digging waits for")
 		elif kind == Defs.WATER_HOUSE:
@@ -96,22 +97,23 @@ func test_what_can_be_built_before_a_ship() -> void:
 	check(Construction.waits_for(sim, Defs.HOUSE) != Defs.Unlock.SHIP, "a house still waits after the wives came")
 
 
-## Newport asks for clapboard as he leaves, and it can be split from then on.
-func test_clapboard_once_the_ship_has_sailed() -> void:
+## Nobody brings up clapboard until the summer is over, so that it isn't one more thing to learn in it.
+func test_clapboard_in_the_autumn() -> void:
 	var sim := _jamestown()
-	check(not Clapboard.is_bonus(sim), "London would be glad of it before the ship sails")
-	var opened := sim.opened.size()
 	_skip_to(sim, Place.NEWPORT_SAILED)
 	sim.ship.ticks_left = 1
 	for tick in B.TICKS_PER_DAY * 2:
 		sim.tick()
 	check(sim.ship.has_sailed(), "she is still there")
-	var said := sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.FAREWELL)
-	check_eq(said.size(), 1, "farewells")
-	check_eq(Advice.warning(sim, said[0])["who"], Widgets.NEWPORT, "who says it")
+	check(not Clapboard.is_bonus(sim) and Construction.waits_for(sim, Defs.CLAPBOARD_YARD) == Defs.Unlock.TOLD, "it is brought up as she sails")
+	_skip_to(sim, B.BOARDS_FROM)
+	for i in Warnings.Kind.size():  # They bring up one thing a day.
+		Warnings.new_day(sim)
+	Construction.note_opened(sim)
+	check(Warnings.was_said(sim, Warnings.Kind.BOARDS), "nobody brings it up in October")
 	check_eq(Construction.waits_for(sim, Defs.CLAPBOARD_YARD), Defs.Unlock.NONE, "what a yard waits for now")
 	check(Clapboard.is_bonus(sim), "London wouldn't be glad of it")
-	check(sim.opened.size() > opened and sim.opened.back() == Defs.CLAPBOARD_YARD, "the newest building: %s" % [sim.opened])
+	check(sim.opened.has(Defs.CLAPBOARD_YARD), "it isn't among what can be built")
 
 
 ## The neighbors bring food to a colony that starves in the first winter, but not to one
@@ -184,10 +186,15 @@ func test_the_river_with_no_well() -> void:
 	for each in Advice.for_colony(sim):
 		check(not each[1].contains("engineer") and not each[1].contains("Dig a well"), "advised to do what can't be done: '%s'" % each[1])
 	check(not Research.can_study(sim, Defs.WELL), "the engineer can work on it")
+	check(Research.is_suggested(sim, Defs.WELL) == false and told[0]["goal"] == Expedition.Goal.SPRING, "a well is brought up, or no expedition")
 	# They remember it when the ship is in.
 	_after(sim, 1)
+	for i in 12:
+		Warnings.new_day(sim)
+	told = sim.warnings.filter(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.WATER)
+	check_eq(told.size(), 2, "warnings of the river, with the one that brings up a well")
 	check(Research.can_study(sim, Defs.WELL), "the engineer can't be asked once she is in")
-	check(Advice.warning(sim, told[0])["say"].contains("engineer"), "and nobody says so")
+	check(Advice.warning(sim, told[1])["say"].contains("engineer"), "and nobody says so")
 
 
 ## What only suggests a building is kept until it can be thought of.

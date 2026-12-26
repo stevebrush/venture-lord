@@ -43,6 +43,9 @@ const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Unlocked := preload("res://scripts/view/unlocked.gd")
+const WarState := preload("res://scripts/sim/war_state.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WallMenu := preload("res://scripts/view/wall_menu.gd")
 const WallTool := preload("res://scripts/view/wall_tool.gd")
@@ -166,7 +169,8 @@ func _ready() -> void:
 	_hud.build_toggled.connect(toggle_build)
 	_hud.build.closed.connect(toggle_build)
 	_hud.build.set_pictures(_map.picture_of)
-	_hud.warning.picture_of = _map.picture_of
+	Unlocked.building_picture = _map.picture_of
+	Unlocked.trip_picture = _map.picture_of_trip
 	_hud.building_chosen.connect(func(kind: String) -> void:
 		_hud.build.hide()
 		_choose_place_for(kind)
@@ -282,6 +286,13 @@ func _ready() -> void:
 		_map.eye.locked = false
 		_stop_for_player()
 	)
+	_hud.report.build_wanted.connect(func(kind: String) -> void:
+		_hud.report.hide()
+		_map.eye.locked = false
+		if not _stop_for_player():
+			_close_windows()
+			_hud.build.open(kind)
+	)
 	_hud.window.spoilage_asked.connect(func() -> void:
 		_map.eye.locked = true
 		_hud.spoilage.open(sim)
@@ -309,6 +320,12 @@ func _ready() -> void:
 		if not _stop_for_player():
 			_close_windows()
 			_hud.build.open(kind)
+	)
+	_hud.warning.explore_wanted.connect(func() -> void:
+		_hud.warning.hide()
+		_map.eye.locked = false
+		if not _stop_for_player() and not _hud.explore.visible:
+			toggle_explore()
 	)
 	_hud.explore_toggled.connect(toggle_explore)
 	_hud.explore.closed.connect(toggle_explore)
@@ -477,6 +494,10 @@ func _is_trading() -> bool:
 ## first time, visitors, explorers who are back, a letter from London, how it all ended, or
 ## a ship. Returns false if there is nothing.
 func _stop_for_player() -> bool:
+	while _warnings_heard < sim.warnings.size() and int(sim.warnings[_warnings_heard]["kind"]) in Warnings.ADVICE_ONLY:
+		_warnings_heard += 1
+	while _notices_read < sim.war.notices.size() and int(sim.war.notices[_notices_read]["kind"]) in WarState.ADVICE_ONLY:
+		_notices_read += 1
 	if sim.meetings.size() > _meetings_seen:
 		put_tool_away()
 		_clock = 0.0
@@ -1047,7 +1068,7 @@ func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
 			held = _hud.wall_menu.spot["cell"]
 		elif not is_drawing and _walls.made != null:
 			held = _wall_spot(mouse)["cell"]
-		_map.palisade.show_plan(sim, _walls.made, _walls.covered, _walls.wrong, is_drawing, held)
+		_map.palisade.show_plan(sim, _walls.made, _walls.covered, _walls.wrong, is_drawing, held, _walls.in_trees)
 		if _walls.made != null and not is_drawing and _tool == Hud.Tool.WALL:
 			_map.wall_sides.assign(Palisade.sides(_walls.made, _walls.covered))
 		if not _walls.wrong.is_empty():

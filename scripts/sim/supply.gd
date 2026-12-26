@@ -50,8 +50,6 @@ static func update_ship(sim: Colony) -> void:
 			sim.ship.at = Ship.At.LEAVING
 			sim.ship.ticks_left = B.TICKS_PER_DAY
 			sim.tell({"kind": "ship_left"})
-			if sim.ship.landings.is_empty():
-				Warnings.say_farewell(sim)
 		Ship.At.LEAVING:
 			if sim.ship.landings.is_empty():  # The one that brought them. The next is planned.
 				sim.ship.at = Ship.At.SEA

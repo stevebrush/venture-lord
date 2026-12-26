@@ -17,8 +17,10 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 
 
 # --- Splitting it ----------------------------------------------------------------
@@ -73,7 +75,15 @@ static func a_week(sim: Colony, yard: Building) -> int:
 
 ## Whether London would be glad of some with the first ship, without having ordered it.
 static func is_bonus(sim: Colony) -> bool:
-	return sim.ship.with_letters().is_empty() and sim.ship.has_sailed()
+	return sim.ship.with_letters().is_empty() and Warnings.was_said(sim, Warnings.Kind.BOARDS)
+
+
+## Whether to bring it up: at Jamestown in the autumn, once the worst of the first summer is over and there are hands to spare, or
+## as soon as London orders it.
+static func is_time(sim: Colony) -> bool:
+	if not sim.ship.has_sailed():
+		return false
+	return sim.day() >= (B.BOARDS_FROM if sim.ship.is_real else B.BOARDS_FROM_ELSEWHERE) or Orders.current(sim).has(Orders.Order.CLAPBOARD)
 
 
 ## Loads gone home toward what the last letter ordered. What went as a gift doesn't count.

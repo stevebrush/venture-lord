@@ -248,6 +248,11 @@ func is_walkable(cell: Vector2i) -> bool:
 	return in_bounds(cell) and _open[index_of(cell)] == 1
 
 
+## Whether anyone could stand here if nothing were built on it.
+func is_ground(cell: Vector2i) -> bool:
+	return in_bounds(cell) and terrain[index_of(cell)] > Terrain.SHALLOW and _slopes[index_of(cell)] < B.STEEP
+
+
 func move_cost(cell: Vector2i) -> float:
 	var kind := terrain_at(cell)
 	var cost := B.COST_MARSH if kind == Terrain.MARSH else (B.COST_FORD if kind == Terrain.FORD else B.COST_OPEN)

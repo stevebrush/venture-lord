@@ -8,6 +8,9 @@ extends RefCounted
 ## each shot that came back. When it went badly they were gone into the woods again, with their
 ## hurt on their backs. The settlers had matchlocks, slow to load, and stood behind whatever
 ## there was; at the first attack it was the ships' guns that ended it.
+##
+## A palisade has no platform behind it. Nobody shoots over it but from a bulwark, and nobody outside can see those
+## behind it, so that with no bulwarks it only means that they come over a few at a time.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
@@ -873,9 +876,6 @@ static func _go_for(sim: Colony, fight: Battle, field: Field, here: Vector2i, go
 		if out == Battle.NOWHERE or inside == Battle.NOWHERE or not sim.map.reachable(here, out):
 			continue
 		var far := WorldMap.distance(here, out) + WorldMap.distance(inside, goal) - (6.0 if fight.shut.has(cell) else 0.0)
-		for man in fight.men:  # Not where somebody stands with a halberd.
-			if man.weapon != Weapon.NONE and not man.is_hurt and field.by_id.has(man.id) and field.by_id[man.id].pos.distance_to(Vector2(inside)) <= W.WATCHES:
-				far += 4.0
 		if not sim.map.reachable(inside, goal):  # Another wall is behind it.
 			far += 60.0
 			if sim.map.reachable(inside, out):
@@ -916,6 +916,11 @@ static func _men_at(fight: Battle, field: Field, bulwark: Vector2i) -> int:
 	).size()
 
 
+## Whether any of ours is up on a bulwark, and on his feet. Nobody else can shoot over a wall.
+static func _shoots_from_the_wall(fight: Battle) -> bool:
+	return fight.men.any(func(man: Battle.Man) -> bool: return man.bulwark != Battle.NOWHERE and not man.is_hurt)
+
+
 ## Now and then some of them try it.
 static func _send_over(sim: Colony, fight: Battle, field: Field) -> void:
 	if fight.way not in [Battle.Way.CLIMB, Battle.Way.FORCE, Battle.Way.RUSH] or fight.into == Battle.NOWHERE:
@@ -924,7 +929,10 @@ static func _send_over(sim: Colony, fight: Battle, field: Field) -> void:
 		return foe.does in [Does.COMES, Does.SHOOTS] and foe.over == Battle.NOWHERE and not _is_in(field, foe)
 	)
 	near.sort_custom(func(a: Battle.Foe, b: Battle.Foe) -> bool: return [a.pos.distance_squared_to(Vector2(fight.into_out)), a.id] < [b.pos.distance_squared_to(Vector2(fight.into_out)), b.id])
-	for foe: Battle.Foe in near.slice(0, W.RUSHERS if fight.way == Battle.Way.RUSH else clampi(fight.size / 3, 3, W.CLIMBERS)):
+	var most := W.RUSHERS if fight.way == Battle.Way.RUSH else clampi(fight.size / 3, 3, W.CLIMBERS)
+	if fight.is_all_out() and fight.way == Battle.Way.CLIMB and not _shoots_from_the_wall(fight):
+		most = W.SWARMS
+	for foe: Battle.Foe in near.slice(0, most):
 		foe.does = Does.COMES
 		foe.over = fight.into
 		foe.onto = fight.into_in
@@ -940,20 +948,8 @@ static func _nearest_guard(fight: Battle, field: Field, from: Vector2) -> float:
 	return least
 
 
-## Up and over, unless there is someone at the top with a halberd or the butt of his gun.
+## Up and over. Nobody inside can reach him until he is down, as there is nothing behind the logs to stand on.
 static func _climb(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) -> void:
-	for man in fight.men:
-		if man.weapon == Weapon.NONE or man.is_hurt or not field.by_id.has(man.id) or field.by_id[man.id].pos.distance_to(Vector2(foe.onto)) > W.WATCHES:
-			continue
-		if (fight.tick + man.id) % W.BLOW_EVERY == 0:
-			var did_hit := sim.rng.randi_range(1, 100) <= (W.HALBERDS_HIT if man.weapon == Weapon.HALBERD else W.BUTTS_HIT)
-			fight.shoot(Battle.Shot.BLOW, field.by_id[man.id].pos, foe.pos, did_hit)
-			man.at = foe.id
-			if did_hit:
-				_bring_down(sim, fight, foe)
-			else:
-				_give_up_climbing(foe)
-		return
 	if not field.wall.has(foe.over):  # Someone has broken it in already.
 		_give_up_climbing(foe)
 		return
@@ -1011,7 +1007,7 @@ static func _man_acts(sim: Colony, fight: Battle, field: Field, man: Battle.Man,
 		return
 	if man.weapon == Weapon.MUSKET:
 		var reach := W.BULWARK_SHOOTS if keeps else W.MUSKET_RANGE
-		var seen := _closest_foe(field, settler.pos, reach)
+		var seen := _closest_foe(field, settler.pos, reach, keeps)
 		if seen != null:
 			man.at = seen.id
 			if man.load == 0:
@@ -1071,12 +1067,13 @@ static func _bring_down(sim: Colony, fight: Battle, foe: Battle.Foe) -> void:
 	fight.foe_dead += int(foe.is_dead)
 
 
-static func _closest_foe(field: Field, from: Vector2, reach: float) -> Battle.Foe:
+## With `is_up`, he is on a bulwark or a tower, and sees over any wall.
+static func _closest_foe(field: Field, from: Vector2, reach: float, is_up := false) -> Battle.Foe:
 	var best: Battle.Foe = null
 	var least := reach * reach
 	for foe in field.standing:
 		var gap := from.distance_squared_to(foe.pos)
-		if gap <= least and foe.does != Does.DOWN:
+		if gap <= least and foe.does != Does.DOWN and (is_up or not _is_walled_off(field, foe.pos, from)):
 			least = gap
 			best = foe
 	return best
@@ -1175,7 +1172,7 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 					foe.path = _as_far_as_the_wall(sim, field, here, spot, 1.0)
 	elif field.up.has(foe.id):
 		if is_time:
-			var near := _closest_man(fight, field, foe.pos, _range_of(fight, foe))
+			var near := _closest_man(fight, field, foe.pos, _range_of(fight, foe), Approach.NO_LAND, Battle.NOWHERE, true)
 			var is_crowded: bool = fight.is_all_out() and not foe.path.is_empty() and field.taken.get(here, 0) >= W.SIDE_BY_SIDE
 			if near >= 0 and not is_crowded and not _passes_by(fight, field, foe, near) and not (is_open and _is_walled_off(field, foe.pos, field.by_id[near].pos)):
 				foe.path.clear()
@@ -1360,7 +1357,7 @@ static func _shoot(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) ->
 		return
 	foe.load -= 1
 	if (fight.tick + foe.id) % W.BLOW_EVERY == 0:
-		var close := _closest_man(fight, field, foe.pos, W.REACH)
+		var close := _closest_man(fight, field, foe.pos, W.REACH, Approach.NO_LAND, Battle.NOWHERE, true)
 		if close >= 0:
 			var did_hit := sim.rng.randi_range(1, 1000) <= W.CLUBS_HIT * _steady(sim, close) / 10
 			fight.shoot(Battle.Shot.BLOW, foe.pos, field.by_id[close].pos, did_hit)
@@ -1369,7 +1366,7 @@ static func _shoot(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) ->
 			return
 	if foe.load > 0:
 		return
-	var at := _closest_man(fight, field, foe.pos, _range_of(fight, foe) + 1.5)
+	var at := _closest_man(fight, field, foe.pos, _range_of(fight, foe) + 1.5, Approach.NO_LAND, Battle.NOWHERE, true)
 	if at < 0:
 		foe.does = Does.COMES
 		return
@@ -1430,8 +1427,9 @@ static func _cover_of(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe,
 
 
 ## The id of the nearest of ours who is still on his feet and can be seen, or -1. Those with guns draw more of it.
-## With `part`, only of those in that part of the land, and never those in the tower at `above`.
-static func _closest_man(fight: Battle, field: Field, from: Vector2, reach: float, part := Approach.NO_LAND, above := Battle.NOWHERE) -> int:
+## With `part`, only of those in that part of the land, and never those in the tower at `above`. With `in_sight`, nobody
+## on the other side of a wall, but for the men up on a bulwark or a tower.
+static func _closest_man(fight: Battle, field: Field, from: Vector2, reach: float, part := Approach.NO_LAND, above := Battle.NOWHERE, in_sight := false) -> int:
 	var best := -1
 	var least := reach * reach
 	for man in fight.men:
@@ -1441,6 +1439,8 @@ static func _closest_man(fight: Battle, field: Field, from: Vector2, reach: floa
 			continue
 		var gap := from.distance_squared_to(field.by_id[man.id].pos)
 		if gap <= reach * reach and gap * (1.0 if man.weapon != Weapon.NONE or man.is_out else 2.5) <= least:
+			if in_sight and man.bulwark == Battle.NOWHERE and _is_walled_off(field, from, field.by_id[man.id].pos):
+				continue
 			least = gap
 			best = man.id
 	return best
@@ -1617,7 +1617,7 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 
 ## Percent of them down when they give up. They hold on longest to their own homes.
 static func _breaks_at(fight: Battle, field: Field) -> int:
-	if fight.is_all_out() and field.wall.is_empty():  # They can see that they are winning.
+	if fight.is_all_out() and (field.wall.is_empty() or not _shoots_from_the_wall(fight)):  # They can see that they are winning.
 		return W.BREAKS_IN_THE_OPEN
 	return W.BREAKS_FOR_HOME if fight.burns_town else W.BREAKS[fight.kind]
 
@@ -1652,6 +1652,7 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 	sim.revision += 1
 	if fight.kind == Battle.Kind.SNIPE:
 		sim.tell({"kind": "sniped", "hurt": fight.hurt, "dead": fight.dead.size(), "on_water": fight.on_water})
+		_think_of_towers(sim)
 		return
 	var burned := false
 	if fight.kind == Battle.Kind.TOWN:
@@ -1678,8 +1679,16 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "refused": fight.was_refused, "lit": lit.size() - towers, "towers": towers, "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
 		"burned": burned, "came_to_burn": fight.burns_town, "left": burned and Town.would_leave(sim), "revenge": fight.is_revenge,
 	})
+	if fight.kind in [Battle.Kind.STORES, Battle.Kind.FIELDS]:
+		_think_of_towers(sim)
 	if burned:
 		Town.burn(sim)
+
+
+## After the first of the smaller raids, somebody says that a lookout would have helped.
+static func _think_of_towers(sim: Colony) -> void:
+	if not preload("res://scripts/sim/war.gd").knows_towers(sim):
+		sim.war.notice(WarState.Notice.TOWER, sim.day())
 
 
 # --- Getting about -----------------------------------------------------------

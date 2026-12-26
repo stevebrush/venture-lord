@@ -19,8 +19,8 @@ const GUARDS_COVER := 12.0  ## Cells from their bulwark or tower within which no
 
 # --- Ambushes on whoever carries water. See ambush.gd ---
 const AMBUSH_AT_WAR := 25  ## Percent a day, with all of the way unguarded.
-const AMBUSH_BELOW := 60  ## In peace, only by those who like the colony less than this,
-const AMBUSH_MOST := 12  ## and so often if they can't bear it.
+const AMBUSH_BELOW := 85  ## In peace, only by those who like the colony less than this,
+const AMBUSH_MOST := 15  ## and so often if they can't bear it.
 const AMBUSH_HITS := 1300  ## Percent of ARROW_HITS: they let them come close, and nobody is looking.
 const AMBUSH_KILLS := 30  ## In place of KILLS.
 
@@ -163,8 +163,7 @@ const DRILL_SAVES := 30
 const MUSKET_HITS := 250  ## In 1,000, close to.
 const ARMING := 110  ## To get a gun and light the match, for those who aren't on guard.
 const COVER_WALL := 88  ## Percent of shots stopped.
-const WATCHES := 1.7  ## How far along it he sees to it himself,
-const RUSHES := 16.0  ## and how far he runs to where they are getting over.
+const RUSHES := 16.0  ## How far someone behind a wall runs to where they are getting over.
 const CLIMBS_EVERY := 85  ## Ticks between looking for a stretch that nobody is watching.
 const WHERE_THEY_COME := 40  ## Percent of the men with no bulwark who stand on that side of it. The rest watch what else is unprotected.
 const CRESCENT_AT_A_WALL := 0.7  ## How far to each side they come from at a great attack, in radians, if there is a wall.
@@ -173,6 +172,7 @@ const FROM_FAR := 45.0  ## The farthest off they come out of the woods.
 const CLIMB := 64  ## To get over it.
 const CLIMBERS := 9  ## At a time,
 const RUSHERS := 16  ## and in a rush.
+const SWARMS := 30  ## At a great attack on a wall that nobody is shooting from.
 const WAY_ROUND := 34.0  ## Cells farther than straight ahead that they will go to get round a wall.
 const LOOKS_FOR_WAY := 30  ## Ticks between looking for the best way in.
 const FORCES := 90  ## Ticks to break a gate open.

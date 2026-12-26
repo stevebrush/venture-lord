@@ -124,8 +124,10 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 			has_happened = not sim.dead.is_empty()
 		Defs.Unlock.GOLD:
 			has_happened = Lading.takes_ore(sim)
-		Defs.Unlock.SAILED:
-			has_happened = sim.ship.has_sailed()
+		Defs.Unlock.TOLD:
+			has_happened = Research.is_suggested(sim, kind)
+		Defs.Unlock.RAID:
+			has_happened = War.knows_towers(sim)
 		Defs.Unlock.HOGS:
 			has_happened = sim.hogs > 0
 		Defs.Unlock.LATER:

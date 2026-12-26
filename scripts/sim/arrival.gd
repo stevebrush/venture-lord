@@ -10,6 +10,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Step := preload("res://scripts/sim/voyages.gd").Step
@@ -101,6 +102,6 @@ static func go_on(sim: Colony) -> void:
 				Warnings.say(sim, Warnings.Kind.GOLD, Defs.DIGGINGS)
 		Step.SMOKE:
 			sim.tell({"kind": "far_smoke"})
-			Warnings.say(sim, Warnings.Kind.SMOKE)
+			Warnings.say(sim, Warnings.Kind.SMOKE, "", Expedition.Goal.UP_RIVER)
 		Step.PLANTING:
-			Warnings.say(sim, Warnings.Kind.PLANTING)
+			Warnings.say(sim, Warnings.Kind.PLANTING, Defs.FIELD)

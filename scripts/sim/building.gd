@@ -54,7 +54,6 @@ var bulwarks: Array[Vector2i] = []
 var posts: Array[Vector2i] = []
 var up: Dictionary[Vector2i, Array] = {}
 var halves := 0  ## Half loads of lumber left over, as a post only takes one.
-var paused := false  ## The player wants the lumber for something else.
 var falling: Array[Vector2i] = []
 var rising: Array[Vector2i] = []
 var own := {}
@@ -320,7 +319,6 @@ func to_dict() -> Dictionary:
 			data[key] = get(key).map(func(each: Vector2i) -> Array: return [each.x, each.y])
 		data["up"] = up.keys().map(func(each: Vector2i) -> Array: return [each.x, each.y] + up[each])
 		data["halves"] = halves
-		data["paused"] = paused
 		data["whole"] = own["work"]
 	return data
 
@@ -376,7 +374,6 @@ func from_dict(data: Dictionary) -> void:
 				what.append(int(number))
 			up[Vector2i(int(each[0]), int(each[1]))] = what
 		halves = int(data["halves"])
-		paused = data["paused"]
 		preload("res://scripts/sim/palisade.gd").measure(self)
 		if dismantling:
 			own["work"] = maxi(work, int(data["whole"]))

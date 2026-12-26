@@ -3,6 +3,8 @@ extends "res://scripts/view/modal.gd"
 ## until the player has read it.
 
 signal read
+## The player wants the Build window, at this kind of building.
+signal build_wanted(kind: String)
 
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
@@ -10,12 +12,17 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const Peoples := preload("res://scripts/sim/peoples.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Unlocked := preload("res://scripts/view/unlocked.gd")
 
 const WIDTH := 440.0
 
 var _title: Label
 var _text: Label
 var _next: Label
+var building: Unlocked  ## What can be built now that couldn't be before.
+var go: Button
+var _build := ""
 
 
 func _init() -> void:
@@ -30,17 +37,28 @@ func _init() -> void:
 	column.add_child(HSeparator.new())
 	_next = Widgets.paragraph(WIDTH)
 	column.add_child(_next)
+	building = Unlocked.new(WIDTH)
+	column.add_child(building)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	column.add_child(buttons)
 	var done := Widgets.button("Very good")
 	done.custom_minimum_size.x = 130
-	done.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	done.pressed.connect(func() -> void: read.emit())
-	column.add_child(done)
+	buttons.add_child(done)
+	go = Widgets.button("Build it")
+	go.custom_minimum_size.x = 130
+	go.pressed.connect(func() -> void: build_wanted.emit(_build))
+	buttons.add_child(go)
 
 
 func open(sim: Colony, report: Dictionary) -> void:
 	_title.text = "Nobody has come back" if report["back"] == 0 else "Your men are back" if WarWords.march(sim, report) != "" else "The explorers are back"
 	_text.text = what_happened(sim, report)
 	_next.text = _what_next(sim, report)
+	_build = Defs.WATER_HOUSE if report["goal"] == Expedition.Goal.SPRING and report["back"] > 0 else ""
+	building.show_building(sim, _build)
+	go.visible = building.visible
 	visible = true
 
 
@@ -79,7 +97,7 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 	elif goal == Expedition.Goal.TOWN:
 		said.append("They have been to the smoke, and met the %s." % sim.neighbors.people()["name"])
 	elif Exploring.is_upstream(sim, goal):
-		said.append("They followed the %s up to where the %s comes into it. It goes on, as broad as ever, and nobody has seen another sea." % [sim.map.water, sim.map.river_name])
+		said.append("They followed the %s up to where a smaller river comes into it. It goes on, as broad as ever, and nobody has seen another sea." % sim.map.water)
 	elif goal == Expedition.Goal.RIVER:
 		said.append("They followed the river as far up as it goes. Far enough up, the salt goes out of it, and it is good to drink.")
 	elif goal == Expedition.Goal.SPRING:
@@ -89,9 +107,9 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 	var found: Array[String] = []
 	if report["fish"] > 0:
 		found.append("fish breaking the water in %s" % _places(report["fish"]))
-	if report["fields"] > 0:
+	if report["fields"] > 0 and not sim.ship.keeps_waiting(Defs.FIELD):
 		found.append("black earth, good for corn, in %s" % _places(report["fields"]))
-	if report["greens"] > 0:
+	if report["greens"] > 0 and not sim.ship.keeps_waiting(Defs.WELL):
 		found.append("green hollows, where a well is always sweet, in %s" % _places(report["greens"]))
 	if not found.is_empty():
 		said.append("They found %s." % "; ".join(found))
@@ -116,7 +134,7 @@ func _what_next(sim: Colony, report: Dictionary) -> String:
 			return "A party can go back in the shallop to trade with them. They have most to sell in the autumn."
 		return "Expect some of the %s to come and trade." % sim.neighbors.people()["name"]
 	if report["goal"] == Expedition.Goal.SPRING:
-		return "You can now build a water house, and have people carry the water to your cooks. A well close by would still save them the walk, if you can get one dug."
+		return "People can carry the water home from there, if there is somewhere to keep it."
 	if report["fish"] > 0:
 		return "You can now build fishing stages there. Look for ripples in the water."
 	return "The country they saw is on your map."

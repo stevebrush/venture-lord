@@ -74,6 +74,8 @@ const TOOLS_LEAK := 18
 const WATCHED_LEAK := 20
 const TOOL_BUYS := 1
 const TRADE_TOLD := 7  ## Days between one count of what is gone and the next.
+const BOARDS_FROM := 140  ## The day that someone brings up clapboard at Jamestown: 1 October.
+const BOARDS_FROM_ELSEWHERE := 30
 const WARN_TOOLS := 2  ## Tools gone before an adviser speaks of it.
 const AGAINST_HURRY := -5  ## For sending a ship home before she had done what she came for.
 ## Hogs. See hogs.gd. Each breeds so many of these parts of another in a day, so that 3 are 60 in
@@ -268,11 +270,11 @@ const WARN_HUNGRY := 10  ## Percent of everyone.
 const WARN_FOOD := 25.0  ## Days of it left.
 const WARN_SICK := 6  ## People.
 const WARN_ROT := 5  ## Barrels gone bad.
-const BAD_SHOWS := 2  ## The same in one store, before a sign hangs over it.
 const WARN_RATS := 5  ## Barrels eaten by them.
 const ADVISERS_FROM := 10  ## Days after landing before they say anything at all.
 const WARN_NO_FIRE := 6  ## Days after landing.
 const WARN_MORALE := 40  ## On average.
+const WARN_SPIRITS := 75  ## The same, before they talk of somewhere to pray.
 const WARN_WINTER := 9  ## The month from which they talk of roofs.
 const WARN_DEATHS := 8  ## Within DEATHS_REMEMBERED days, before they talk of a chapel.
 const WARN_CAUGHT := 5  ## People sick from each other at once, before they talk of houses.
@@ -680,6 +682,7 @@ const SPOIL_OUT_OF := 10000
 const SPOIL_CATCH := 1500
 ## That is how much goes bad. This much of what is bad already is lost for good.
 const SPOIL_BAD := 400
+const KEEPS_BAD_BELOW := 15  ## Days of food left, below which people don't throw out what has gone bad.
 ## Bad barrels turn the ones beside them: with nothing but bad ones round it, a barrel
 ## goes this many percent faster.
 const SPOIL_SPREADS := 1500

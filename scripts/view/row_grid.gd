@@ -16,7 +16,8 @@ func _init() -> void:
 	add_theme_constant_override("v_separation", 6)
 
 
-## Each row has "heading", and may have "mark" (see Widgets.icon), "text",
+## Each row has "heading", and may have "mark" (see Widgets.icon), "text" and its "tint",
+## with a "picture" before it (a texture),
 ## "side", and "button" with an "action", "dot" if that needs doing, and "info" to call for a
 ## small button beside it that explains. Keeps the controls it has, so a button
 ## isn't replaced in the middle of a click.
@@ -35,6 +36,9 @@ func show_rows(rows: Array[Dictionary]) -> void:
 			parts["mark"].texture = Widgets.icon(row["mark"])
 		parts["heading"].text = row["heading"]
 		parts["text"].text = row.get("text", "")
+		Widgets.tint(parts["text"], row.get("tint", Widgets.INK))
+		parts["picture"].visible = row.has("picture")
+		parts["picture"].texture = row.get("picture")
 		parts["side"].text = row.get("side", "")
 		parts["button"].visible = row.has("button")
 		parts["button"].text = row.get("button", "")
@@ -51,6 +55,12 @@ func _add_row(index: int) -> Dictionary:
 	Widgets.tint(heading, Widgets.INK_FADED)
 	var text := Widgets.label()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var picture := Widgets.picture()
+	picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var said := HBoxContainer.new()
+	said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	said.add_child(picture)
+	said.add_child(text)
 	var side := Widgets.label()
 	side.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var button := Widgets.button("")
@@ -63,7 +73,7 @@ func _add_row(index: int) -> Dictionary:
 	buttons.add_child(button)
 	buttons.add_child(info)
 	var cells: Array[Control] = []
-	for part: Control in [mark, heading, text, side, buttons]:
+	for part: Control in [mark, heading, said, side, buttons]:
 		# The grid skips anything hidden, so each part hides inside its own cell.
 		var cell := MarginContainer.new()
 		cell.size_flags_horizontal = part.size_flags_horizontal
@@ -72,6 +82,6 @@ func _add_row(index: int) -> Dictionary:
 		add_child(cell)
 		cells.append(cell)
 	return {
-		"cells": cells, "mark": mark, "heading": heading, "text": text, "side": side,
+		"cells": cells, "mark": mark, "heading": heading, "text": text, "picture": picture, "side": side,
 		"button": button, "dot": Widgets.dot(button), "info": info,
 	}

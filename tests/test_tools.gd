@@ -111,11 +111,10 @@ func test_tools_go_with_the_barrels() -> void:
 	sim.apply_command({"type": "dev_finish", "id": store.id})
 	sim.buildings[0].add(B.Good.FOOD, 128 - B.START_FOOD)  # So that there is a slot for everything.
 	sim.buildings[0].add(B.Good.SEED, 5)
-	sim.buildings[0].add(B.Good.BAD, 4)
 	_staff(sim, sim.buildings[0], 10)
 	_run_until(sim, func() -> bool: return sim.workers_at(sim.buildings[0].id).is_empty(), 12)
 	check_eq(sim.buildings[0].slots_taken(), 0, "things left on the beach")
-	check_eq([store.amount(B.Good.SEED), store.amount(B.Good.BAD)], [5, 4], "seed corn and bad barrels in the storehouse")
+	check_eq(store.amount(B.Good.SEED), 5, "seed corn in the storehouse")
 	check_eq(store.amount(B.Good.AXE), B.START_AXES, "axes in the storehouse")
 	check_eq(store.amount(B.Good.HOOKS), B.START_HOOKS, "fish hooks in the storehouse")
 	check_eq(store.amount(B.Good.MUSKET), B.START_MUSKETS, "muskets in the storehouse")
@@ -128,13 +127,12 @@ func test_tools_take_slots_like_barrels() -> void:
 	sim.apply_command({"type": "dev_finish", "id": store.id})
 	store.add(B.Good.FOOD, 100)
 	store.add(B.Good.SEED, 10)
-	store.add(B.Good.BAD, 5)
 	store.add(B.Good.AXE, 7)
-	check_eq(store.room(), 200 - 122, "slots left")
+	check_eq(store.room(), 200 - 117, "slots left")
 	check(beach.room() > 100000, "the landing place has a limit")
-	check_eq(Hauling.to_move(sim), Vector2i(78, 0), "what there is room for, barrels first")
+	check_eq(Hauling.to_move(sim), Vector2i(83, 0), "what there is room for, barrels first")
 	store.add(B.Good.FOOD, -100)
-	check_eq(Hauling.to_move(sim), Vector2i(178, 0), "what there is room for with less in there")
+	check_eq(Hauling.to_move(sim), Vector2i(183, 0), "what there is room for with less in there")
 
 	# Movers never put in more than fits, whatever else is on its way.
 	_staff(sim, beach, 10)
@@ -145,7 +143,6 @@ func test_tools_take_slots_like_barrels() -> void:
 			break
 	check(store.room() <= B.LOAD[B.Good.FOOD], "%d slots were left empty" % store.room())
 	check(beach.amount(B.Good.AXE) > 0, "every axe went in, with no room for them")
-	check_eq(store.amount(B.Good.BAD), 5, "bad barrels taken in before the tools")
 	check_eq(Tools.total(sim, B.Good.AXE), B.START_AXES + 7, "axes in all")
 
 
@@ -181,7 +178,8 @@ func test_bad_food_comes_before_none() -> void:
 	var sim := _hungry_colony()
 	var beach := sim.buildings[0]
 	_run(sim, 25)
-	check(beach.amount(B.Good.BAD) > 5, "only %d barrels have gone bad" % beach.amount(B.Good.BAD))
+	check(sim.barrels_gone_bad > 5, "only %d barrels have gone bad" % sim.barrels_gone_bad)
+	check(beach.amount(B.Good.BAD) <= 2, "%d bad barrels were left where they were" % beach.amount(B.Good.BAD))
 	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "food_bad"), "nobody said so")
 	var ate_bad := sim.settlers.filter(func(each: Settler) -> bool: return each.ate > 0).size()
 	check_eq(ate_bad, 0, "people who ate it with better to be had")
@@ -220,6 +218,50 @@ func test_bad_food_is_told_apart() -> void:
 	check(beach.amount(B.Good.BAD_CATCH) > beach.amount(B.Good.BAD) * 2, "the catch doesn't go first")
 	check_eq(sim.apply_command({"type": "clear_bad", "id": beach.id}), "", "clearing it")
 	check_eq([beach.bad(), beach.food()], [0, beach.fresh()], "bad barrels left, and barrels")
+
+
+## With plenty to eat people throw out what has gone bad. When there is little, they keep it.
+func test_bad_food_is_thrown_out_unless_food_is_short() -> void:
+	for plenty: bool in [true, false]:
+		var sim := _colony()
+		_empty_the_stores(sim)
+		sim.buildings[0].add(B.Good.FOOD, 400 if plenty else 10)
+		sim.buildings[0].add(B.Good.BAD, 6)
+		check_eq(Food.days_of_food(sim) >= B.KEEPS_BAD_BELOW, plenty, "whether there is plenty")
+		Food.new_day(sim)
+		check_eq(sim.buildings[0].bad(), 0 if plenty else 6, "bad barrels left, with plenty %s" % plenty)
+
+
+## Food only goes bad in stores, and what the cooks have stays as it was when they fetched it.
+func test_bad_food_never_comes_of_a_cook_fire() -> void:
+	var sim := _colony()
+	sim.tick_count = B.SPOIL_FROM * B.TICKS_PER_DAY
+	var beach := sim.buildings[0]
+	for kind: String in [Defs.COOK_FIRE, Defs.KITCHEN]:
+		var fire: Building = Construction.add_building(sim, kind, beach.cell + sim.map.inland() * 12)
+		fire.done = true
+		var held := {B.Good.CATCH: 4, B.Good.FOOD: 4, B.Good.BAD: 3}
+		for good: B.Good in held:
+			fire.add(good, held[good])
+		for i in 60 * B.TICKS_PER_DAY:
+			Food.spoil(sim, fire)
+		for good: B.Good in held:
+			check_eq(fire.amount(good), held[good], "%s: barrels of kind %d after 60 days" % [kind, good])
+		check_eq(Food.lost_a_day(sim, fire, true) + Food.lost_a_day(sim, fire, false), 0.0, "what is said to go bad there")
+
+
+## What the window says goes bad in a day is what does.
+func test_bad_food_comes_as_fast_as_is_told() -> void:
+	var sim := _colony()
+	_empty_the_stores(sim)
+	var beach := sim.buildings[0]
+	beach.add(B.Good.FOOD, 1000)
+	check_eq(Food.lost_a_day(sim, beach, false), 0.0, "what goes bad in the first days")
+	sim.tick_count = B.SPOIL_FROM * B.TICKS_PER_DAY
+	var told := Food.lost_a_day(sim, beach, false)
+	for i in 2 * B.TICKS_PER_DAY:
+		Food.spoil(sim, beach)
+	check(absf(beach.amount(B.Good.BAD) - told * 2) <= 1.5, "%d went bad in two days, and %.1f a day was told" % [beach.amount(B.Good.BAD), told])
 
 
 func test_bad_food_keeps_people_alive_longer() -> void:
@@ -269,7 +311,7 @@ func test_bad_food_spreads_until_it_is_thrown_out() -> void:
 		for settler in sim.settlers:  # Only the food is to be watched.
 			settler.site = 0
 		for i in 40 * B.TICKS_PER_DAY:
-			sim.tick()
+			sim.tick()  # Nobody eats, so nobody throws anything out unasked.
 			if not keeps:
 				sim.apply_command({"type": "clear_bad", "id": sim.buildings[0].id})
 			for settler in sim.settlers:

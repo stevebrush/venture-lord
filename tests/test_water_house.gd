@@ -14,6 +14,8 @@ const Place := preload("res://scripts/sim/place.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
+const WarState := preload("res://scripts/sim/war_state.gd")
 
 const Goal := Expedition.Goal
 const JULY := 75  ## The river is at its worst.
@@ -65,6 +67,8 @@ func test_water_from_a_spring_that_a_party_finds() -> void:
 	var sim := _jamestown()
 	check(not WaterHouse.knows_a_spring(sim), "a spring is known from the start")
 	check_eq(Construction.waits_for(sim, Defs.WATER_HOUSE), Defs.Unlock.SPRING, "what a water house waits for")
+	check(Exploring.offer(sim, Goal.SPRING).is_empty(), "somebody looks for one before the river is foul")
+	Warnings.say(sim, Warnings.Kind.WATER, "", Goal.SPRING)
 	var trip := Exploring.offer(sim, Goal.SPRING)
 	check_eq([trip["people"], trip["risk"]], [B.FEW_GO, 0], "people it takes, and the danger")
 	check(trip["days"] >= 16 and trip["days"] <= 26, "it takes %d days" % trip["days"])
@@ -134,6 +138,7 @@ func test_water_towers_burn() -> void:
 	for size: int in [W.RAID_SIZE.y, W.FIRST_SIZE]:
 		var made := _with_a_house(0)
 		var sim: Colony = made[0]
+		sim.war.notice(WarState.Notice.TOWER, sim.day())
 		var tower := _place(sim, sim.map.start + sim.map.inland() * 5, Defs.WATCHTOWER)
 		_lend(sim, 20)
 		_staff(sim, tower, 4)
@@ -213,8 +218,9 @@ func test_water_saves() -> void:
 func test_water_ambush_odds() -> void:
 	var made := _with_a_house()
 	var sim: Colony = made[0]
+	sim.neighbors.regard = 90
 	check_eq(Ambush.odds(sim), 0, "odds with people who like the colony")
-	sim.neighbors.regard = 40
+	sim.neighbors.regard = 60
 	var uneasy := Ambush.odds(sim)
 	sim.neighbors.regard = 0
 	check(uneasy > 0 and uneasy < Ambush.odds(sim), "%d percent when uneasy, and %d when they can't bear it" % [uneasy, Ambush.odds(sim)])
@@ -255,7 +261,9 @@ func test_water_watchtower() -> void:
 	var way := WaterHouse.route(sim, house)
 	var open := Ambush.open_part(sim, way)
 	check(open.size() > way.size() / 2, "only %d of %d cells are open" % [open.size(), way.size()])
-	check_eq(Construction.waits_for(sim, Defs.WATCHTOWER), Defs.Unlock.NONE, "what a tower waits for once there was trouble")
+	check_eq(Construction.waits_for(sim, Defs.WATCHTOWER), Defs.Unlock.RAID, "what a tower waits for after the great attack")
+	sim.war.notice(WarState.Notice.TOWER, sim.day())
+	check_eq(Construction.waits_for(sim, Defs.WATCHTOWER), Defs.Unlock.NONE, "what a tower waits for once a few have been shot at")
 	var tower := _place(sim, open[open.size() / 2], Defs.WATCHTOWER)
 	_lend(sim, 20)
 	_staff(sim, tower, 4)

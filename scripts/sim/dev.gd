@@ -147,6 +147,12 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 				return "They have asked already."
 			Warnings.say(sim, Warnings.Kind.STORE)
 			return ""
+		"dev_bring_up":  # As the advisers would in the end: the sail, and splitting clapboard.
+			for kind: Warnings.Kind in [Warnings.Kind.SAIL, Warnings.Kind.BOARDS]:
+				if kind == int(command["kind"]) and not Warnings.was_said(sim, kind):
+					Warnings.say(sim, kind, Warnings.BUILDS[kind])
+					return ""
+			return "That has been said."
 		"dev_arrival":
 			if not Arrival.is_on(sim):
 				return "It has all come."

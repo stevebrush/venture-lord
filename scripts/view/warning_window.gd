@@ -1,10 +1,12 @@
 extends "res://scripts/view/modal.gd"
-## Stops the game for one of the advisers, when something will end badly if nothing is done
-## about it: a likeness of them, and what they say. It is kept on the desk's Advice page.
+## Stops the game for one of the advisers, when there is something new to build, somewhere new to go or something to
+## decide: a likeness of them, what they say, and a picture of what is new.
 
 signal read
 ## The player wants the Build window, at this kind of building.
 signal build_wanted(kind: String)
+## The player wants the Explore window.
+signal explore_wanted
 ## The player has chosen what to do about it, as a command.
 signal ordered(order: Dictionary)
 
@@ -18,22 +20,18 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
+const Unlocked := preload("res://scripts/view/unlocked.gd")
 
-## Those whose building needs nothing worked out first.
-const BUILT_AT_ONCE: Array[Warnings.Kind] = [Warnings.Kind.PLANS, Warnings.Kind.DEAD, Warnings.Kind.FISH_LEAVE, Warnings.Kind.FAREWELL, Warnings.Kind.HOGS, Warnings.Kind.GOLD, Warnings.Kind.SAIL]
-## Those that open a building to be built.
-const UNLOCKS: Array[Warnings.Kind] = [Warnings.Kind.DEAD, Warnings.Kind.FAREWELL, Warnings.Kind.HOGS, Warnings.Kind.GOLD]
 const WIDTH := 360.0
 const PICTURE := Vector2(125, 150)
 const SHADE := 0.35
-const BUILDING_PICTURE := Vector2(125, 90)
 
 var _title: Label
 var _portrait: TextureRect
 var _words: Label
 var _who: Label
 var go_button: Button  ## To the Build window, for what the engineer says.
-var picture_of: Callable  ## Takes a kind of building, and gives its picture.
+var explore_button: Button  ## To the Explore window, if there is a new trip.
 var forbid_button: Button  ## The three ways to take the sailors' trade. The last is to close the window.
 var send_button: Button
 var eat_button: Button
@@ -41,9 +39,8 @@ var answer_buttons: Array[Button] = []  ## For one with several answers, in the 
 var _choices: HBoxContainer
 var _hogs := 0
 var _done: Button
-var _unlocked: VBoxContainer  ## For a building that has just become one that can be built.
-var _building_picture: TextureRect
-var _purpose: Label
+var building: Unlocked  ## What can be built now that couldn't be before,
+var trip: Unlocked  ## and where a party can be sent.
 var _kind := ""
 
 
@@ -72,22 +69,10 @@ func _init() -> void:
 	_who = Widgets.paragraph(WIDTH)
 	Widgets.tint(_who, Widgets.INK_FADED)
 	beside.add_child(_who)
-	_unlocked = VBoxContainer.new()
-	_unlocked.add_theme_constant_override("separation", 8)
-	column.add_child(_unlocked)
-	_unlocked.add_child(HSeparator.new())
-	_unlocked.add_child(Widgets.label("New building unlocked"))
-	var shown := HBoxContainer.new()
-	shown.add_theme_constant_override("separation", 16)
-	_unlocked.add_child(shown)
-	_building_picture = TextureRect.new()
-	_building_picture.custom_minimum_size = BUILDING_PICTURE
-	_building_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_building_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	shown.add_child(_building_picture)
-	_purpose = Widgets.paragraph(WIDTH)
-	_purpose.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	shown.add_child(_purpose)
+	building = Unlocked.new(WIDTH + PICTURE.x + 16.0)
+	column.add_child(building)
+	trip = Unlocked.new(WIDTH + PICTURE.x + 16.0)
+	column.add_child(trip)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 10)
@@ -96,6 +81,9 @@ func _init() -> void:
 	go_button.custom_minimum_size.x = 130
 	go_button.pressed.connect(func() -> void: build_wanted.emit(_kind))
 	buttons.add_child(go_button)
+	explore_button = Widgets.button("See the expeditions")
+	explore_button.pressed.connect(func() -> void: explore_wanted.emit())
+	buttons.add_child(explore_button)
 	forbid_button = Widgets.button("Forbid it")
 	forbid_button.pressed.connect(func() -> void: ordered.emit({"type": "forbid_sailors", "on": true}))
 	buttons.add_child(forbid_button)
@@ -123,10 +111,14 @@ func open(sim: Colony, given: Dictionary) -> void:
 	_who.text = "— %s" % said["who"]
 	_portrait.texture = Portrait.of(said["who"])
 	_kind = given.get("building", "")
-	go_button.visible = _kind != "" and not sim.ship.keeps_waiting(_kind)
+	var waits := Construction.waits_for(sim, _kind) if _kind != "" else Defs.Unlock.LATER
+	go_button.visible = waits in [Defs.Unlock.NONE, Defs.Unlock.PLANS]
 	var what: Warnings.Kind = given["kind"]
-	go_button.text = "Set me to work" if what == Warnings.Kind.ENGINEER else ("Build it" if what in BUILT_AT_ONCE or _kind != "" and Construction.waits_for(sim, _kind) == Defs.Unlock.NONE else "See the engineer")
-	_unlocked.visible = what in UNLOCKS
+	go_button.text = "Set me to work" if what == Warnings.Kind.ENGINEER else "Build it" if waits == Defs.Unlock.NONE else "See the engineer"
+	building.show_building(sim, _kind if what != Warnings.Kind.ENGINEER else "")
+	var goal := int(given.get("goal", -1))
+	trip.show_trip(sim, goal)
+	explore_button.visible = goal >= 0
 	var is_trade := what == Warnings.Kind.SAILORS
 	forbid_button.visible = is_trade
 	forbid_button.disabled = not Sailors.has_watch(sim)
@@ -138,9 +130,6 @@ func open(sim: Colony, given: Dictionary) -> void:
 	_offer(_answers(what))
 	_done.text = "None of them" if what == Warnings.Kind.REBUILD else "Let it be" if is_trade else ("Not now" if eat_button.visible else "Okay")
 	_done.visible = what not in [Warnings.Kind.DEAD, Warnings.Kind.STORE]  # Those can't wait.
-	if _unlocked.visible:
-		_building_picture.texture = picture_of.call(_kind) if picture_of.is_valid() else null
-		_purpose.text = "%s. %s" % [Defs.DEFS[_kind]["name"], Widgets.PURPOSES[_kind]]
 	visible = true
 
 

@@ -10,6 +10,7 @@ const Place := preload("res://scripts/sim/place.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 
@@ -35,6 +36,11 @@ func _bunkhouse(sim: Colony) -> Building:
 	return home
 
 
+## Somebody says that London would be glad of clapboard.
+func _bring_up(sim: Colony) -> void:
+	Warnings.say(sim, Warnings.Kind.BOARDS, Defs.CLAPBOARD_YARD)
+
+
 func _land(sim: Colony) -> void:
 	Supply._unload(sim)
 
@@ -42,7 +48,9 @@ func _land(sim: Colony) -> void:
 func test_clapboard_is_split_from_lumber() -> void:
 	var sim := _colony()
 	sim.unlock_all = false
-	check_eq(Construction.waits_for(sim, Defs.CLAPBOARD_YARD), Defs.Unlock.NONE, "what a yard waits for on the first day")
+	check_eq(Construction.waits_for(sim, Defs.CLAPBOARD_YARD), Defs.Unlock.TOLD, "what a yard waits for on the first day")
+	_bring_up(sim)
+	check_eq(Construction.waits_for(sim, Defs.CLAPBOARD_YARD), Defs.Unlock.NONE, "what it waits for once somebody has thought of it")
 	var yard := _yard(sim)
 	var before := sim.total_stored(B.Good.TIMBER)
 	_run(sim, 3)
@@ -83,6 +91,8 @@ func test_clapboard_burns_what_homes_need() -> void:
 
 func test_clapboard_is_a_bonus_at_first() -> void:
 	var sim := _colony()
+	check_eq(Orders.bonus(sim), Vector2i.ZERO, "what would please them before anyone has thought of it")
+	_bring_up(sim)
 	check_eq(Orders.bonus(sim), Vector2i(0, B.BONUS_CLAPBOARD), "what would please them")
 	check(not Orders.current(sim).has(Orders.Order.CLAPBOARD), "it is an order already")
 	var without := Standing.would_be(sim)
@@ -101,6 +111,7 @@ func test_clapboard_bonus_brings_more() -> void:
 	var cargo := []
 	for gift: int in [0, B.BONUS_CLAPBOARD]:
 		var sim := _colony()
+		_bring_up(sim)
 		sim.clapboard = gift
 		_land(sim)
 		var food := sim.ship.landings[0]["food"] as int
@@ -126,6 +137,7 @@ func test_clapboard_order_is_taken_aboard() -> void:
 func test_clapboard_fills_the_waiting_ship() -> void:
 	var sim := Colony.new()
 	sim.setup(3, Place.jamestown())
+	_bring_up(sim)
 	sim.tick_count = 232 * B.TICKS_PER_DAY
 	sim.clapboard = B.BONUS_CLAPBOARD
 	sim.ship.at = Ship.At.SEA  # The one that brought them has gone home.

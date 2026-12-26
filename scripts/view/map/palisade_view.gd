@@ -22,6 +22,7 @@ const LOADS_PER_LOG := 4.0
 const DRAWN := Color(0.90, 0.84, 0.66, 0.72)
 const SAFE := Color(0.46, 0.80, 0.34, 0.74)  ## Where a bulwark would keep anyone from climbing it,
 const BARE := Color(0.95, 0.30, 0.18, 0.76)  ## and where not.
+const IN_TREES := Color(0.98, 0.80, 0.16, 0.80)  ## It waits for a tree to be felled.
 const WRONG := Color(0.60, 0.02, 0.05, 0.90)  ## It can't go here.
 const KNOB := Color(1.0, 0.82, 0.30)
 const KNOB_HELD := Color(1.0, 1.0, 0.92)
@@ -81,6 +82,10 @@ func setup(land: LandView, models: BuildingModels) -> void:
 	var tint := ShaderMaterial.new()
 	tint.shader = Shader.new()
 	tint.shader.code = TINTED
+	var faint := ShaderMaterial.new()  # Through the trees that it is to be built among, which would hide it.
+	faint.shader = Shader.new()
+	faint.shader.code = TINTED.replace("cull_back", "cull_back, unshaded, depth_test_disabled").replace("ALPHA = tint.a", "ALPHA = tint.a * 0.45")
+	tint.next_pass = faint
 	for name: String in ["wall", "half", "corner", "bulwark", "gate"]:
 		var maker := Maker.new()
 		match name:
@@ -161,8 +166,7 @@ func _show_lumber(sim: Colony) -> void:
 			_piles.erase(id)
 
 
-## Which way is out at each part of a wall, as a unit across its line. It is the same side all along, so that
-## the ledge that men stand on runs on without a break. For what is meant to be there, and for what is.
+## Which way is out at each part of a wall, as a unit across its line. It is the same side all along. For what is meant to be there, and for what is.
 static func ways_out(sim: Colony, made: Building, land: Approach.Lay) -> Dictionary[Vector2i, Vector2]:
 	var side := _side_out(sim, made, land)
 	var found: Dictionary[Vector2i, Vector2] = {}
@@ -311,10 +315,11 @@ static func _fill(many: MultiMesh, places: Array, colors: Array[Color] = []) -> 
 
 ## Shows a wall that is only drawn, or hides that again with null. `covered` are the parts of it that
 ## a bulwark would protect, and `wrong` those that can't go there. While `is_drawing` it doesn't say yet
-## what is protected. `held` is the corner that the mouse has hold of or is over.
-func show_plan(sim: Colony, made: Building, covered: Dictionary[Vector2i, bool] = {}, wrong: Dictionary[Vector2i, String] = {}, is_drawing := false, held := Colony.NOWHERE) -> void:
+## what is protected. `held` is the corner that the mouse has hold of or is over, and
+## `in_trees` are the parts that wait for a tree to be felled.
+func show_plan(sim: Colony, made: Building, covered: Dictionary[Vector2i, bool] = {}, wrong: Dictionary[Vector2i, String] = {}, is_drawing := false, held := Colony.NOWHERE, in_trees: Dictionary[Vector2i, bool] = {}) -> void:
 	hidden = made.edits if made != null else 0
-	var look := [made.corners, made.gates, made.bulwarks, covered, wrong.keys(), is_drawing, held] if made != null else []
+	var look := [made.corners, made.gates, made.bulwarks, covered, wrong.keys(), is_drawing, held, in_trees.keys()] if made != null else []
 	if look == _planned:
 		return
 	_planned = look
@@ -328,7 +333,7 @@ func show_plan(sim: Colony, made: Building, covered: Dictionary[Vector2i, bool] 
 		knob_colors.append(KNOB_HELD if corner == held else KNOB)
 	var shades: Dictionary[Vector2i, Color] = {}
 	for cell in Palisade.cells(made):
-		shades[cell] = WRONG if wrong.has(cell) else DRAWN if is_drawing else SAFE if covered.has(cell) else BARE
+		shades[cell] = WRONG if wrong.has(cell) else IN_TREES if in_trees.has(cell) else DRAWN if is_drawing else SAFE if covered.has(cell) else BARE
 	_show_parts(_drawn(sim, made, shades), knobs, knob_colors)
 
 

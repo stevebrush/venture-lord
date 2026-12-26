@@ -62,13 +62,18 @@ func test_an_adviser_stops_the_game() -> void:
 	Main.is_quiet = false
 	var sim := _main.sim
 	var window := _main._hud.warning
-	sim.barrels_gone_bad = B.WARN_ROT
+	sim.barrels_gone_bad = B.WARN_ROT  # Which is only on the Advice page, as there is nothing new to do about it.
 	sim.tick_count = (B.ADVISERS_FROM - 1) * B.TICKS_PER_DAY
+	_main.skip_days(1)
+	await _frames(2)
+	check(not window.visible and sim.warnings.any(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.ROT), "the game stops for the rot")
+	for settler in sim.settlers:
+		settler.morale = 40
 	_main.skip_days(4)
 	await _frames(2)
-	check(window.visible, "nobody spoke up about the rot")
-	check_eq(sim.day(), B.ADVISERS_FROM, "the day it stopped on")
-	check(window._words.text.contains("storehouse"), "he says '%s'" % window._words.text)
+	check(window.visible, "nobody spoke up about the men's spirits")
+	check(window._words.text.contains("old sail"), "he says '%s'" % window._words.text)
+	check(window.building.visible and window.building._picture.texture != null, "it doesn't show what can be built now")
 	check(window._portrait.texture != null, "there is no likeness of him")
 	check(root.get_visible_rect().encloses(window.panel.get_global_rect()), "it runs off the screen")
 	_main.set_speed(3)
@@ -298,6 +303,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 
 ## What the Build window doesn't show at the landing.
 const LATER: Array[String] = [
+	Defs.SAIL_CHURCH, Defs.CLAPBOARD_YARD,
 	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.COOPERAGE,
 	Defs.DIGGINGS, Defs.HOG_PEN, Defs.PALISADE, Defs.WATER_HOUSE, Defs.WATCHTOWER,
 ]
@@ -329,7 +335,7 @@ func test_building_what_an_adviser_suggests() -> void:
 	await _click(_button("Build"))
 	var plain: Array[String] = [Defs.COOK_FIRE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP]
 	check_eq(await _tiles_on(tabs[Defs.WELL]), plain, "food at the landing")
-	check_eq(await _tiles_on(tabs[Defs.CHAPEL]), [Defs.SAIL_CHURCH] as Array[String], "order at the landing")
+	check(not build.tabs[tabs[Defs.CHAPEL]].visible, "there is something for order at the landing")
 	check(not build.engineer.is_visible_in_tree() and not hud._build_dot.visible, "the engineer is there with nothing to do")
 	await _key(KEY_ESCAPE)
 
@@ -605,7 +611,7 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		await _frames(2)
 		check(_main._map._pegs.visible and _main._map._ghost.visible, "the site isn't marked out")
 		check_eq(_main._map.selection.color, expected, "the outline of what is marked out")
-		check_eq(_main._hud.window._drawback.visible, spot == damp, "the warning about marsh")
+		check(_main._hud.window._drawback.text.begins_with("Marsh nearby" if spot == damp else "Dry ground"), "what is said of how food would keep: %s" % _main._hud.window._drawback.text)
 		check_eq([sim.buildings.size(), sim.idle_count(), Construction.lumber_to_spare(sim)], before, "buildings, idle and lumber with a site marked out")
 		await _click(_button("Move it"))
 		check(_main._tool == Hud.Tool.BUILD and _main._kind == Defs.STOREHOUSE and not _main._map._pegs.visible, "it can't be put somewhere else")
@@ -1234,11 +1240,10 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("Desk"))
 	check(not desk.visible, "the button didn't close the desk")
 
-	# What has gone bad is cleared out where it lies.
+	# What has gone bad can be cleared out where it lies, though people do it by themselves once a day.
 	sim.buildings[0].add(B.Good.BAD, 5)
 	sim.buildings[0].add(B.Good.BAD_CATCH, 4)
 	await _frames(3)
-	check(_main._map.signs.has("bad 1"), "no sign over it")
 	_main.open_building(sim.buildings[0].id)
 	await _frames(2)
 	var spoilage := _main._hud.spoilage

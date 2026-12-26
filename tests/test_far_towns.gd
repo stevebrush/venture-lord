@@ -21,6 +21,7 @@ const ReportWindow := preload("res://scripts/view/report_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const UP_RIVER := Expedition.Goal.UP_RIVER
@@ -45,6 +46,7 @@ func _jamestown() -> Colony:
 func _in_autumn() -> Colony:
 	var sim := _jamestown()
 	Trading.meet(sim)
+	sim.neighbors.visits = 3
 	sim.neighbors.relief_from = -1
 	sim.neighbors.ticks_left = 100000
 	sim.apply_command({"type": "dev_meet"})
@@ -103,10 +105,13 @@ func test_finding_them() -> void:
 	sim.neighbors.ticks_left = 100000
 	sim.meetings.clear()
 	var ways := func() -> Array: return Expedition.Goal.values().filter(func(goal: Expedition.Goal) -> bool: return not Exploring.offer(sim, goal).is_empty())
+	check_eq(ways.call(), [Expedition.Goal.LEFT, Expedition.Goal.RIGHT], "trips before the neighbors have come to trade, or the water has gone foul")
+	sim.neighbors.visits = 3
+	Warnings.say(sim, Warnings.Kind.WATER, "", Expedition.Goal.SPRING)
 	check_eq(ways.call(), [Expedition.Goal.TOWN, Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.SPRING], "trips in the first year")
 	check(sim.apply_command({"type": "explore", "goal": Expedition.Goal.RIVER}) != "", "a party goes up the smaller river")
-	for goal: Expedition.Goal in [DOWN, DOWN]:
-		_go(sim, goal)
+	_go(sim, DOWN)
+	check(Exploring.has_explored(sim, DOWN), "one trip isn't enough to see it all")
 	check(sim.meetings.is_empty(), "somebody was met in the first year")
 	for i in 12 * B.TICKS_PER_DAY:
 		sim.apply_command({"type": "dev_ship"})

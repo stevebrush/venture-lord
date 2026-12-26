@@ -36,6 +36,8 @@ const SpringView := preload("res://scripts/view/map/spring_view.gd")
 const RouteView := preload("res://scripts/view/map/route_view.gd")
 const BandView := preload("res://scripts/view/map/band_view.gd")
 const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
+const TripPictures := preload("res://scripts/view/map/trip_pictures.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -108,6 +110,9 @@ var _seen_choosing := false
 var _seen_side := Vector2.ZERO
 var _built_on: Dictionary[Vector2i, bool] = {}
 var _pictures: Dictionary[String, SubViewport] = {}
+var _trips: TripPictures
+var _country: WorldMap
+var _neighbors_met: Callable
 
 
 func setup(sim: Colony) -> void:
@@ -150,6 +155,9 @@ func setup(sim: Colony) -> void:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR:
 		_pictures[kind] = _take_picture(kind)
+	_country = sim.map
+	_neighbors_met = func() -> bool: return sim.neighbors.is_met
+	_trips = TripPictures.new(models.wood, noise, _sun)
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 
 
@@ -249,6 +257,11 @@ func show_marked_out(plan: Building, has_drawback: bool, delta: float) -> void:
 ## A picture of a kind of building, for the list of what can be built.
 func picture_of(kind: String) -> Texture2D:
 	return _pictures[kind].get_texture()
+
+
+## The same of the sort of place that an expedition goes to.
+func picture_of_trip(goal: Expedition.Goal) -> Texture2D:
+	return _trips.of(_country, goal, _neighbors_met.call(), self)
 
 
 # --- What is where -----------------------------------------------------------
@@ -402,8 +415,6 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over, 1.0, true)
 		elif is_out_of_graves and Burial.is_full(building):
 			signs.hang("graves %d" % building.id, Signs.Kind.GRAVES_FULL, eye, over, 1.0, true)
-		elif Food.bad_to_clear(sim, building) >= B.BAD_SHOWS:
-			signs.hang("bad %d" % building.id, Signs.Kind.SPOILED, eye, over, 1.0, true)
 		elif Kitchens.is_redundant(sim, building):
 			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over, 1.0, true)
 		elif Winter.needs_wood(sim, building):

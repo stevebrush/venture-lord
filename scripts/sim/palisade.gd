@@ -332,8 +332,6 @@ static func wrong(sim: Colony, made: Building) -> Dictionary[Vector2i, String]:
 			found[cell] = "It would run through the %s." % there.title().to_lower()
 		elif not beside.is_empty():
 			found[cell] = "Leave room to walk round the %s." % beside[0].title().to_lower()
-		elif sim.map.trees.has(cell):
-			found[cell] = "There are trees in the way. Have a lumber camp cut them down first."
 		elif WorldMap.distance(sim.map.town, cell) < B.TOWN_KEEPS:
 			found[cell] = "This is your neighbors' land."
 		elif cell == camp and made.posts.has(cell):
@@ -346,6 +344,48 @@ static func wrong(sim: Colony, made: Building) -> Dictionary[Vector2i, String]:
 			if meets != null:
 				found[Vector2i((meets as Vector2).round())] = "It would run through itself."
 	return found
+
+
+## The parts still to be put up that have a tree in the way. They wait until it is felled.
+static func in_trees(sim: Colony, made: Building) -> Array[Vector2i]:
+	return made.rising.filter(func(cell: Vector2i) -> bool: return sim.map.trees.has(cell))
+
+
+## The next cell of it that can be put up now, or NOWHERE.
+static func next_up(sim: Colony, made: Building) -> Vector2i:
+	for cell in made.rising:
+		if not sim.map.trees.has(cell):
+			return cell
+	return Colony.NOWHERE
+
+
+## Whether nothing is left to do but what has trees in the way.
+static func waits_for_trees(sim: Colony, made: Building) -> bool:
+	return made.kind == Defs.PALISADE and not made.dismantling and made.falling.is_empty() and not made.rising.is_empty() and next_up(sim, made) == Colony.NOWHERE
+
+
+## Has the closest lumber camp fell whatever is in its way.
+static func clear_trees(sim: Colony, id: int) -> String:
+	var made := sim.building_by_id(id)
+	if made == null or made.kind != Defs.PALISADE:
+		return "There is no palisade there."
+	var camp: Building = null
+	for each in sim.buildings:
+		if each.kind == Defs.LUMBER_CAMP and each.done and not each.dismantling:
+			if camp == null or WorldMap.distance(each.cell, made.cell) < WorldMap.distance(camp.cell, made.cell):
+				camp = each
+	if camp == null:
+		return "It takes a lumber camp to fell them."
+	for cell in in_trees(sim, made):
+		if not sim.map.marked.has(cell):
+			sim.map.marked[cell] = camp.id
+	sim.revision += 1
+	return ""
+
+
+## Whether trees in its way are marked for nobody to fell.
+static func has_trees_to_mark(sim: Colony, made: Building) -> bool:
+	return in_trees(sim, made).any(func(cell: Vector2i) -> bool: return not sim.map.marked.has(cell))
 
 
 ## Why it can't go here, or "" if it can.
@@ -388,16 +428,34 @@ static func cover(made: Building, reaches: Callable) -> Dictionary[Vector2i, boo
 	return found
 
 
+## The parts of a wall that nobody could climb even with no bulwark near, as there is nowhere to stand on one side of
+## it: it runs along the water, or leaves only a scrap of bank there. `land` is how it lies with this wall up.
+static func beyond_reach(sim: Colony, made: Building, land: Approach.Lay) -> Dictionary[Vector2i, bool]:
+	var found: Dictionary[Vector2i, bool] = {}
+	for piece in pieces(made.corners):
+		if part_at(made, piece.cell) == Part.NONE:
+			continue
+		var stands := [false, false]
+		for step in Approach.ROUND:
+			var spot := piece.cell + step
+			var far := (Vector2(spot) - piece.at).dot(piece.along.orthogonal())
+			if absf(far) > 0.3 and WorldMap.WHOLE.has_point(spot) and sim.map.is_ground(spot) and part_at(made, spot) == Part.NONE and not land.is_scrap(spot):
+				stands[int(far > 0.0)] = true
+		if not (stands[0] and stands[1]):
+			found[piece.cell] = true
+	return found
+
+
 ## With as many at each bulwark as it takes.
 static func full_cover(made: Building) -> Dictionary[Vector2i, bool]:
 	return cover(made, func(_cell: Vector2i) -> float: return W.BULWARK_REACH)
 
 
-## With those who have been sent there, and are fit for it.
+## With those who have been sent there, and are fit for it, and where nobody could climb it anyway.
 static func cover_now(sim: Colony, made: Building) -> Dictionary[Vector2i, bool]:
 	return cover(made, func(cell: Vector2i) -> float:
 		return reach_of(preload("res://scripts/sim/militia.gd").guards_at(sim, cell).size()) if is_up(made, cell, Part.BULWARK) else 0.0
-	)
+	).merged(beyond_reach(sim, made, Approach.lay(sim) if made.done else Approach.lay_with(sim, null)))
 
 
 static func reach_of(men: int) -> float:
@@ -495,7 +553,6 @@ static func modify(sim: Colony, id: int, corners: Array[Vector2i], gates: Array[
 		wall.done = true
 		return ""
 	wall.done = false
-	wall.paused = false
 	return "" if workers.is_empty() else preload("res://scripts/sim/crews.gd").send_workers(sim, id, workers)
 
 
@@ -504,31 +561,17 @@ static func _clear_stumps(sim: Colony, made: Building) -> void:
 		sim.map.clear_stumps(Rect2i(cell, Vector2i.ONE))
 
 
-## Stops work on it, so that the lumber can go to something else, or goes on.
-static func pause(sim: Colony, id: int, on: bool) -> String:
-	var wall := sim.building_by_id(id)
-	if wall == null or wall.kind != Defs.PALISADE or wall.done or wall.dismantling:
-		return "Nobody is building one."
-	wall.paused = on
-	for settler in sim.settlers:
-		if on and settler.site == id and settler.carrying == B.Good.NONE:
-			settler.clear_task()
-	sim.revision += 1
-	return ""
-
-
 ## Lumber that isn't wanted for anything else, nor to keep homes warm.
 static func lumber_free(sim: Colony) -> int:
 	return Construction.lumber_to_spare(sim) - Winter.until_spring(sim)
 
 
 ## Whether there is something to do there now, with what lumber there is.
-static func can_work(made: Building) -> bool:
-	if made.paused:
-		return false
+static func can_work(sim: Colony, made: Building) -> bool:
 	if not made.falling.is_empty():
 		return true
-	return not made.rising.is_empty() and _in_hand(made) >= W.HALF_LOADS[part_at(made, made.rising[0])]
+	var next := next_up(sim, made)
+	return next != Colony.NOWHERE and _in_hand(made) >= W.HALF_LOADS[part_at(made, next)]
 
 
 static func _in_hand(made: Building) -> int:
@@ -538,14 +581,14 @@ static func _in_hand(made: Building) -> int:
 ## Whether people are there and have nothing to build with.
 static func lacks_lumber(sim: Colony, made: Building) -> bool:
 	return (
-		made.kind == Defs.PALISADE and not made.done and not made.dismantling and not made.paused and not can_work(made)
+		made.kind == Defs.PALISADE and not made.done and not made.dismantling and not waits_for_trees(sim, made) and not can_work(sim, made)
 		and not sim.workers_at(made.id).is_empty() and sim.on_the_way(made, B.Good.TIMBER) == 0 and lumber_free(sim) <= 0
 	)
 
 
 ## They fetch enough to be going on with, and then build.
 static func find_work(sim: Colony, settler: Settler, claims: Claims, made: Building) -> bool:
-	if made.paused:
+	if waits_for_trees(sim, made):
 		return false
 	var coming: int = claims.inbound.get(Vector2i(made.id, B.Good.TIMBER), 0)
 	var wanted := mini(made.timber_missing(), maxi(W.AT_HAND, sim.workers_at(made.id).size()) - made.delivered) - coming
@@ -553,12 +596,12 @@ static func find_work(sim: Colony, settler: Settler, claims: Claims, made: Build
 		wanted = mini(wanted, lumber_free(sim))
 		if wanted > 0 and Hauling.fetch_timber(sim, settler, claims, made, wanted):
 			return true
-	return can_work(made) and Tasks.start_at(sim, settler, Settler.Task.BUILD, made.id)
+	return can_work(sim, made) and Tasks.start_at(sim, settler, Settler.Task.BUILD, made.id)
 
 
 ## One tick of it, on whichever cell they are at now.
 static func build(sim: Colony, settler: Settler, made: Building) -> void:
-	if not can_work(made):
+	if not can_work(sim, made):
 		settler.clear_task()
 		return
 	made.work += settler.build_rate()
@@ -569,7 +612,7 @@ static func build(sim: Colony, settler: Settler, made: Building) -> void:
 			_take_out(sim, made, cell)
 			_finish_if_done(sim, made)
 	else:
-		var cell := made.rising[0]
+		var cell := next_up(sim, made)
 		if made.work >= W.WALL_WORK[part_at(made, cell)]:
 			made.work = 0
 			_put_up(sim, made, cell)
@@ -602,6 +645,7 @@ static func _put_up(sim: Colony, made: Building, cell: Vector2i) -> void:
 		made.delivered -= 1
 		left += 2
 	made.halves = left
+	sim.map.clear_stumps(Rect2i(cell, Vector2i.ONE))
 	for piece in pieces(made.corners):
 		if piece.cell == cell:
 			made.up[cell] = _set_down(piece, part)
@@ -665,6 +709,8 @@ static func finish_now(sim: Colony, made: Building) -> void:
 	while not made.falling.is_empty():
 		_take_out(sim, made, made.falling[0])
 	made.delivered += made.timber_missing()
+	for cell in in_trees(sim, made):
+		sim.map.fell_tree(cell)
 	while not made.rising.is_empty():
 		_put_up(sim, made, made.rising[0])
 	made.work = 0
@@ -680,7 +726,7 @@ static func is_in_the_way(made: Building, rect: Rect2i, is_open := false) -> boo
 
 ## Where a builder stands: by the part of it that is going up now, on the side toward the camp.
 static func work_cell(sim: Colony, settler: Settler, made: Building) -> Vector2i:
-	var those := made.falling if not made.falling.is_empty() else made.rising
+	var those: Array[Vector2i] = made.falling if not made.falling.is_empty() else made.rising.filter(func(cell: Vector2i) -> bool: return not sim.map.trees.has(cell))
 	if made.dismantling:
 		those = Array(made.up.keys(), TYPE_VECTOR2I, "", null)
 		those.reverse()
@@ -709,7 +755,6 @@ static func give_up(made: Building) -> void:
 		made.add(B.Good.TIMBER, made.delivered + made.halves / 2)
 	made.delivered = 0
 	made.halves = 0
-	made.paused = false
 	measure(made)
 	made.work = _standing_work(made)
 	made.own["work"] = maxi(1, made.work)

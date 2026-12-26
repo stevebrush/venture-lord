@@ -120,8 +120,30 @@ static func goal_title(sim: Colony, where: Expedition.Goal, stage := 0) -> Strin
 	if map.water != "":
 		if Exploring.is_upstream(sim, where):
 			return "Up the %s, %s" % [map.water, way]
-		return "%s the %s, %s" % ["Down" if stage == 0 else "Farther down", map.water, way]
+		return "Down the %s, %s" % [map.water, way]
 	return "%s the coast, %s" % ["Along" if stage == 0 else "Farther along", way]
+
+
+## What a trip is for, for whoever hears of it for the first time.
+static func goal_purpose(sim: Colony, where: Expedition.Goal) -> String:
+	match where:
+		Expedition.Goal.SPRING:
+			return "A party searches the woods for clean water. If they find any, it can be carried home."
+		Expedition.Goal.TOWN:
+			return "A party goes to their town with copper, and comes home with corn."
+	if Expedition.is_far(where):
+		return "A party takes the shallop up to whoever has lit those fires. They may have corn to sell."
+	return ""
+
+
+## Room for a picture of a building or a place.
+static func scene_picture(size: Vector2) -> TextureRect:
+	var shown := TextureRect.new()
+	shown.custom_minimum_size = size
+	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shown.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return shown
 
 
 ## What is going on at a building, in a few words, or "" if nothing is. Says if it
@@ -144,12 +166,12 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.kind == Defs.PALISADE:
 		if site.done:
 			return ""
-		if site.paused:
-			return "work has stopped"
 		if sim.workers_at(site.id).is_empty():
 			return "needs people"
 		if Palisade.lacks_lumber(sim, site):
 			return "waiting for more lumber"
+		if Palisade.waits_for_trees(sim, site):
+			return "waiting for trees in its way to be felled"
 		return "taking down what has to go" if not site.falling.is_empty() else "building"
 	if Woodcutting.needs_trees(sim, site):
 		return "needs trees to cut"
@@ -286,7 +308,9 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["no ship to load", "There is no ship waiting for gold."]
 		Defs.Unlock.SHIP:
 			return ["needs a ship", "Nobody here knows how to make one. A ship from England may bring someone who does."]
-		Defs.Unlock.WAR:
+		Defs.Unlock.TOLD:
+			return ["not thought of", "Nobody has thought of building one yet."]
+		Defs.Unlock.WAR, Defs.Unlock.RAID:
 			return ["not needed", "Nobody has given you cause to."]
 		Defs.Unlock.SPRING:
 			return ["no clean water", "Nobody knows of any clean water to put in it."]

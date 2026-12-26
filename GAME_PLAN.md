@@ -172,7 +172,7 @@ The sail church, the governor's own store and the watch house after the first th
 
 **The arrival, spread out,** is **built**: see "The first supply, a step at a time" in [the prototype notes](docs/prototype-notes.md).
 
-**Buildings, before the first ship:** lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, graveyard, clapboard yard, the sail church, the watch house after a theft, the palisade with its bulwarks, the water house and the watchtower. All of them earn their place.
+**Buildings, before the first ship:** lumber camp, storehouse, cook fire, bunkhouse, fishing stage, hunter's camp, graveyard, clapboard yard (from October), the sail church, the watch house after a theft, the palisade with its bulwarks, the water house and the watchtower. All of them earn their place.
 
 **To keep out of Year 1:** No new building that brings in food, and no made-up work for the idle.
 

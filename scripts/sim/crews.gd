@@ -97,7 +97,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 				return Colony.Stage.TEND if busy or Farming.can_plant(sim) else Colony.Stage.DONE
 		return Colony.Stage.DONE
 	if building.kind == Defs.PALISADE:
-		return Colony.Stage.WORK if Palisade.can_work(building) else Colony.Stage.TIMBER
+		return Colony.Stage.WORK if Palisade.can_work(sim, building) else Colony.Stage.TIMBER
 	return Colony.Stage.WORK if building.work < building.work_allowed() else Colony.Stage.TIMBER
 
 
@@ -157,7 +157,7 @@ static func crew_to_choose(sim: Colony, building: Building) -> int:
 static func needs_people(sim: Colony, building: Building) -> bool:
 	if building.job() == Defs.Job.GUARD:
 		return Militia.wants_men(sim, building)
-	if building.paused or not _has_use_for_people(sim, building):
+	if not _has_use_for_people(sim, building):
 		return false
 	return sim.workers_at(building.id).is_empty() or (people_short(sim, building) > 0 and sim.idle_count() > 0)
 

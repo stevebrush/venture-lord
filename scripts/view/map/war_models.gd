@@ -9,7 +9,6 @@ const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 
 const TALL := 1.12  ## In tiles. It was about fourteen feet high.
-const STEP := 0.44  ## How high they stand to shoot over it.
 const BULWARK_WIDE := 0.86  ## From the middle to its logs.
 const BULWARK_FLOOR := 0.52
 const LOGS := 4  ## In each cell.
@@ -35,11 +34,9 @@ static func wall(maker: Maker, variant: int) -> void:
 		var high := TALL - 0.10 + dice % 14 * 0.011
 		var thick := 0.118 + dice / 14 % 5 * 0.004
 		_log(maker, Vector3((i + 0.5) / LOGS - 0.5, 0, 0), high, thick, 0.85 + dice / 70 % 10 * 0.035)
-	# A rail pegged along the inside, and the ledge they stand on.
+	# A rail pegged along the inside. There is nothing to stand on: men shoot from the bulwarks.
 	maker.box(Vector3(0, TALL * 0.70, -0.15), Vector3(1.0, 0.07, 0.06), BuildingModels.TIMBER_DARK)
-	maker.box(Vector3(0, STEP - 0.03, -0.42), Vector3(1.0, 0.045, 0.50), BuildingModels.BOARDS * 0.9)
-	if variant % 2 == 0:
-		maker.box(Vector3(0, STEP / 2.0 - 0.03, -0.60), Vector3(0.07, STEP, 0.07), BuildingModels.TIMBER_DARK)
+	maker.box(Vector3(0, TALL * 0.28, -0.15), Vector3(1.0, 0.07, 0.06), BuildingModels.TIMBER_DARK)
 
 
 ## What fills the space between a corner and the wall on one side of it: half a length.
@@ -48,7 +45,7 @@ static func half_wall(maker: Maker) -> void:
 	for i in count:
 		_log(maker, Vector3(((i + 0.5) / count - 0.5) * 0.5, 0, 0), TALL - 0.10 + absi(hash(i * 7)) % 14 * 0.011, 0.118, 0.9 + i % 3 * 0.09)
 	maker.box(Vector3(0, TALL * 0.70, -0.15), Vector3(0.5, 0.07, 0.06), BuildingModels.TIMBER_DARK)
-	maker.box(Vector3(0, STEP - 0.03, -0.42), Vector3(0.5, 0.045, 0.50), BuildingModels.BOARDS * 0.9)
+	maker.box(Vector3(0, TALL * 0.28, -0.15), Vector3(0.5, 0.07, 0.06), BuildingModels.TIMBER_DARK)
 
 
 static func _log(maker: Maker, at: Vector3, high: float, thick: float, shade: float) -> void:

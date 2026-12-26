@@ -24,8 +24,9 @@ const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const SEATS := 40  ## Places to eat around a kitchen.
-## Where the catch is as fresh as when it came in: at the stage or camp, and in the smoke.
-const KEEP_IT_FRESH: Array[Defs.Job] = [Defs.Job.HUNT, Defs.Job.FISH, Defs.Job.SMOKE]
+## Where nothing goes bad: at the stage or camp, in the smoke, and at cook fires and kitchens, which use it within
+## days. Food only spoils in stores, and what was bad when the cooks fetched it stays so.
+const KEEP_IT_FRESH: Array[Defs.Job] = [Defs.Job.HUNT, Defs.Job.FISH, Defs.Job.SMOKE, Defs.Job.COOK]
 
 
 ## How many more days the colony's food would last if everyone went on as they
@@ -74,9 +75,13 @@ static func count_hungry(sim: Colony) -> int:
 ## Fresh food that goes bad here in a day, out of every 10,000 barrels.
 static func spoil_rate(sim: Colony, building: Building) -> int:
 	var rate := place_rate(sim, building) * spread(building) / 100
-	if not sim.bodies.is_empty() and Burial.lying_near(sim, building.rect().get_center(), B.BODY_FOULS) > 0:
+	if is_by_the_dead(sim, building):
 		rate = rate * B.BODY_SPOILS / 100
 	return rate * B.TIGHT_SPOILS / 100 if Coopering.keeps_tight(sim, building) else rate
+
+
+static func is_by_the_dead(sim: Colony, building: Building) -> bool:
+	return not sim.bodies.is_empty() and Burial.lying_near(sim, building.rect().get_center(), B.BODY_FOULS) > 0
 
 
 ## The same if none of it were bad already: only the place and the weather count.
@@ -85,6 +90,14 @@ static func place_rate(sim: Colony, building: Building) -> int:
 	if building.def()["covered"]:
 		rate = B.SPOIL_STORED + (B.SPOIL_DAMP - B.SPOIL_STORED) * building.damp / B.DAMPEST
 	return rate
+
+
+## Barrels of fresh fish and meat (`of_catch`), or else of other food, that go bad here in a day as things are.
+static func lost_a_day(sim: Colony, building: Building, of_catch: bool) -> float:
+	if sim.day() < B.SPOIL_FROM or building.job() in KEEP_IT_FRESH:
+		return 0.0
+	var fresh: int = building.amount(B.Good.CATCH)
+	return float(fresh * B.SPOIL_CATCH if of_catch else (building.fresh() - fresh) * spoil_rate(sim, building)) / B.SPOIL_OUT_OF
 
 
 ## How fast the bad barrels make the others turn, as a percentage: 100 without any.
@@ -365,6 +378,16 @@ static func bad_to_clear(sim: Colony, store: Building) -> int:
 
 static func _to_clear(sim: Colony, store: Building, bad: B.Good) -> int:
 	return maxi(0, store.amount(bad) - int(Claims.of(sim).stock.get(Vector2i(store.id, bad), 0))) if store.amount(bad) > 0 else 0
+
+
+## Once a day people throw out by themselves what has gone bad, so that it doesn't turn the rest. When little food is
+## left they keep it, as they may have to eat it, and the player can still have it cleared out.
+static func new_day(sim: Colony) -> void:
+	if days_of_food(sim) < B.KEEPS_BAD_BELOW:
+		return
+	for store in sim.buildings:
+		if bad_to_clear(sim, store) > 0:
+			clear_bad(sim, store.id)
 
 
 static func clear_bad(sim: Colony, id: int) -> String:

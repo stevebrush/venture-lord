@@ -1,7 +1,7 @@
 extends RefCounted
 ## Planning a palisade, or a change to one: a click for each corner, and then moving them about, and
 ## putting bulwarks and gates in. It only knows what is planned, and changes nothing in the colony. A
-## plan is kept until it is built or begun again, so that trees in its way can be cut first.
+## plan is kept until it is built or begun again, so that the player can look at other things first.
 
 const Approach := preload("res://scripts/sim/approach.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -25,7 +25,8 @@ var moving := -1  ## Which corner is following the mouse.
 var made: Building = null  ## All of it as planned, with the mouse as the next corner, or null if there is nothing.
 var problem := ""
 var wrong: Dictionary[Vector2i, String] = {}  ## The parts that can't be where they are.
-var covered: Dictionary[Vector2i, bool] = {}  ## Those that a bulwark would protect.
+var covered: Dictionary[Vector2i, bool] = {}  ## Those that a bulwark would protect, or that nobody could get at to climb.
+var in_trees: Dictionary[Vector2i, bool] = {}  ## Those that wait for a tree to be felled.
 
 var does := {}  ## What it would do. See Approach.with_wall(). Empty while it is being drawn.
 
@@ -51,6 +52,7 @@ func clear() -> void:
 	problem = ""
 	wrong.clear()
 	covered.clear()
+	in_trees.clear()
 	does = {}
 	_seen = []
 
@@ -160,12 +162,18 @@ func work_out(sim: Colony, next := Colony.NOWHERE) -> void:
 		problem = ""
 		wrong.clear()
 		covered.clear()
+		in_trees.clear()
 		does = {}
 		return
 	made = Palisade.plan(sim, line, gates, bulwarks, edits)
 	made.id = Building.PLANNED
 	wrong = Palisade.wrong(sim, made)
 	covered = Palisade.full_cover(made)
+	in_trees.clear()
+	for cell in Palisade.in_trees(sim, made):
+		in_trees[cell] = true
+	if doing != Doing.DRAWING:
+		covered.merge(Palisade.beyond_reach(sim, made, Approach.lay_with(sim, made)))
 	problem = Palisade.problem(sim, made)
 	does = Approach.with_wall(sim, made) if doing != Doing.DRAWING else {}
 

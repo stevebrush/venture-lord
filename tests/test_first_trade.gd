@@ -39,6 +39,7 @@ func _reload(sim: Colony) -> Colony:
 func _in_autumn() -> Colony:
 	var sim := _jamestown()
 	Trading.meet(sim)
+	sim.neighbors.visits = 3
 	sim.neighbors.relief_from = -1
 	sim.neighbors.ticks_left = 100000
 	sim.tick_count = AUTUMN * B.TICKS_PER_DAY
@@ -62,7 +63,14 @@ func test_they_come_first() -> void:
 		check(Trading.trade_problem(sim, null, 0, 1, 0, false).contains("haven't come to trade"), "they trade on the first day")
 		_run_until(sim, func() -> bool: return near.visit in [Neighbors.Visit.GOING, Neighbors.Visit.AWAY], 1)
 		check(near.visit != Neighbors.Visit.HERE, "they are still here a day later")
-		check(not Exploring.offer(sim, TOWN).is_empty(), "nobody can go to them now")
+		check(Exploring.offer(sim, TOWN).is_empty(), "people go to trade before they have come to trade")
+		_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.AWAY, 12)
+		near.ticks_left = 1
+		_run_until(sim, func() -> bool: return near.visits == 2 and near.visit == Neighbors.Visit.HERE, 12)
+		check(Exploring.offer(sim, TOWN).is_empty(), "people go to trade while they are here to do it")
+		Trading.end_visit(sim)
+		_run_until(sim, func() -> bool: return near.visit == Neighbors.Visit.AWAY, 12)
+		check(not Exploring.offer(sim, TOWN).is_empty(), "nobody can go to them once they have been here to trade")
 	var elsewhere := Colony.new()
 	elsewhere.setup(1)
 	check(not Exploring.offer(elsewhere, TOWN).is_empty(), "nobody can go to the smoke in Survival")

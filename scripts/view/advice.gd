@@ -11,6 +11,7 @@ const Camp := preload("res://scripts/sim/camp.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
@@ -34,11 +35,14 @@ const Worship := preload("res://scripts/sim/worship.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Town := preload("res://scripts/sim/town.gd")
+const WarState := preload("res://scripts/sim/war_state.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const MOST := 6  ## Things said at once, the worst first.
 const DAYS_FOR_EACH := 4  ## Once they begin they say one thing, and one more after each so many days.
+const NEWS_LASTS := 14  ## Days that they go on saying what isn't in the list below.
+const NEWS: Array[Warnings.Kind] = [Warnings.Kind.GLOOM, Warnings.Kind.STURGEON, Warnings.Kind.NEWCOMERS, Warnings.Kind.FISH_LEAVE, Warnings.Kind.RATS]
 const FAR_WELL := 12.0  ## Tiles.
 const LITTLE_FOOD := 30  ## Days of it.
 const MANY_IDLE := 30
@@ -104,6 +108,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "Every board those men split is a log off somebody's hearth. There's not wood enough laid in for the winter as it is. Call them off, or cut a good deal more."])
 	elif Winter.is_short(sim):
 		said.append([Widgets.SAILOR, "There's not wood enough laid in. Every roof will want a fire when it turns cold. Send more men to the lumber camps, and keep some back from building."])
+	var news := _news(sim)
 	for words in WarWords.advice(sim):
 		said.append([Widgets.SOLDIER, words])
 	var sickness := _sickness(sim)
@@ -137,11 +142,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "The hogs are loose, and rooting further off every day. Give them a pen, or eat them while we have them."])
 	if sim.thefts > sim.thieves_caught and not _has(sim, Defs.WATCH_HOUSE):
 		said.append([Widgets.SOLDIER, "Food is going missing, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch.", "Have our engineer work out a watch house.")])
-	var bad := sim.total_bad()
 	if sim.buildings[0].fresh() > 0 and not _has(sim, Defs.STOREHOUSE):
 		said.append([Widgets.SAILOR, "Barrels don't keep on a beach. Every damp night spoils a little more. I'd want a roof over them."])
-	elif bad >= B.WARN_ROT and Food.days_of_food(sim) >= WELL_STOCKED:
-		said.append([Widgets.SAILOR, "There are barrels turned, and rot runs from one to the next. We've plenty. Clear them out."])
 	var left_out := _left_out(sim)
 	if left_out != "":
 		said.append([Widgets.SAILOR, left_out])
@@ -196,7 +198,24 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do. They eat the same as the ones who work."])
 	if said.is_empty():
 		said.append([Widgets.SAILOR, NOTHING])
+	for each in news:  # After whatever matters most.
+		said.insert(mini(1, said.size()), each)
 	return said.slice(0, clampi(1 + day / DAYS_FOR_EACH, 1, MOST))
+
+
+## What has happened these last days that they would stop anyone to tell, but that is nothing new to build or decide.
+## Most of what they warn of is in the rest of the list for as long as it is so.
+static func _news(sim: Colony) -> Array[Array]:
+	var found: Array[Array] = []
+	for given in sim.warnings:
+		var kind: Warnings.Kind = given["kind"]
+		if kind in NEWS and sim.day() - int(given["day"]) <= NEWS_LASTS and (kind == Warnings.Kind.STURGEON or Warnings.is_so(sim, kind)):
+			var told := warning(sim, given)
+			found.append([told["who"], told["say"]])
+	for given in sim.war.notices:
+		if int(given["kind"]) in WarState.ADVICE_ONLY and sim.day() - int(given["day"]) <= NEWS_LASTS:
+			found.append([Widgets.SOLDIER, WarWords.notice(sim, given)["say"]])
+	return found
 
 
 ## For one of Colony.warnings: the "title", "who" says it and what they "say".
@@ -212,12 +231,14 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Sickness is spreading", Widgets.SOLDIER, "This is how camps die. %s The sick will stay at their work, but don't look for much from them." % ("I think it's the river. %s" % _better_water(sim) if int(given["sick_of"]) == Settler.Cause.WATER and sim.ship.keeps_waiting(Defs.WELL) else SICKNESS[int(given["sick_of"])]))
 		Warnings.Kind.WATER:
 			if sim.ship.keeps_waiting(Defs.WELL):
-				return _says("The river has gone foul", Widgets.SOLDIER, "Taste that. Salt when the tide is in, and slime when it's out. It's all we have to drink, and I think it's what is laying the men low. None of us knows how to dig a well in this ground. %s" % _better_water(sim))
+				return _says("The river has gone foul", Widgets.SOLDIER, "Taste that. Salt when the tide is in, and slime when it's out. It's all we have to drink, and I think it's what is laying the men low. %s" % _better_water(sim))
+			if Water.shore_water(sim) <= B.Water.POOR:
+				return _says("The river won't stay sweet", Widgets.SOLDIER, "It drinks well enough now. I've not forgotten last summer, and I don't mean to bury as many in the next. %s" % _plans(sim, Defs.WELL, "Dig a well, close to where they eat.", "I'd have our engineer work out how to sink a well."))
 			return _says("The water is turning foul", Widgets.SOLDIER, "Taste that. Salt, and slime. I've seen bad water empty a camp faster than any enemy. %s" % _plans(sim, Defs.WELL, "Dig a well, close to where they eat.", "Ask our engineer to work out a well, before anything else."))
 		Warnings.Kind.FISH_LEAVE:
 			return _says("The nets are coming up lighter", Widgets.SAILOR, "At home the fish go deep when the water turns cold. I doubt it's any different here, and we've not food enough to sit and wait. The deer won't leave. I'd put our fowling pieces in a hunter's camp, before we need it.")
 		Warnings.Kind.ROT:
-			return _says("Food has begun to rot", Widgets.SAILOR, "There's barrels gone bad, and rot runs from one to the next. Clear out the ones that have turned. %s" % ("And get whatever is still on the beach into the storehouse." if given["had_store"] else "And we need a storehouse. Nothing keeps in the open."))
+			return _says("Food has begun to rot", Widgets.SAILOR, "There's barrels gone bad. We heave out the ones that have turned, or the rot would run from one to the next, but it's food lost all the same. %s" % ("And get whatever is still on the beach into the storehouse." if given["had_store"] else "And we need a storehouse. Nothing keeps in the open."))
 		Warnings.Kind.RATS:
 			return _says("Rats are in the stores", Widgets.SAILOR, "They came off the ship, same as us, and they're eating better. They breed where there's most to eat. I'd not keep all of it in one place.")
 		Warnings.Kind.NO_FIRE:
@@ -253,7 +274,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("The engineer is ready for you", Widgets.ENGINEER, "I can work out how to build what this place needs, with what there is to be had here. One thing at a time, mind. Tell me what you want first, and I'll come to you when it's done.")
 		Warnings.Kind.SAIL:
 			var priest := Worship.chaplain(sim)
-			return _says("They have nowhere to pray", Widgets.SOLDIER, "%s an old sail and a few logs, to hang between some trees. It won't keep the rain out. But we've buried a good many, and the men want somewhere to stand together and hear a psalm. I'd give %s it." % (["%s has asked me for" % priest.name, "him"] if priest != null else ["Some of the men ask for", "them"]))
+			return _says("A few of the men are disgruntled", Widgets.SOLDIER, "A few of the men are out of sorts. It's nothing yet, but I've seen where it goes. %s an old sail to hang between some trees, with logs to sit on, so that they've somewhere to stand together and hear a psalm. I'd give %s it." % (["%s has asked me for" % priest.name, "him"] if priest != null else ["Some of the men ask for", "them"]))
 		Warnings.Kind.STORE:
 			return _says("They say you keep a private store", Widgets.SOLDIER, "I'll say it to your face, as nobody else will. They're saying that you dine on beef and good wine behind that door, while they bury each other. I know what's in there: a dozen barrels, that you'd put by. Share it out, and they'll drink your health. Keep it for the sick, and more of them will get up again, but nobody will believe you. Or open the door and let the council look. They'd have no more to say here. They would in London.")
 		Warnings.Kind.REBUILD:
@@ -263,9 +284,9 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.SMOKE:
 			return _says("There is smoke far up the river", Widgets.SAILOR, "Up the smaller river, a long way off, and too much of it for one hearth. If that's a town, there's corn in it, and they'll never have seen our copper. %s" % ("I'd go soon. Those sailors have their pockets full of it, and once they start to trade, ours won't buy half so much." if sim.ship.at == Ship.At.HERE else "I'd go before the next ship comes, and her sailors spoil the price."))
 		Warnings.Kind.PLANTING:
-			return _says("The ground has thawed", Widgets.SOLDIER, "My father would have been out breaking ground by now. We can clear fields, and plant when it's warm. %s And the fish are back, so there's that." % ("We've seed corn in store." if sim.has_had_seed else "It's the %s who have the seed for this country. Ask them for some." % sim.neighbors.people()["name"]))
-		Warnings.Kind.FAREWELL:
-			return _says("The ship sails for England", Widgets.NEWPORT, "We go with the tide. I leave you what food can be spared, and I'll tell London that I left you in good heart. They'd be better pleased with something to sell. I have seen the oak you have here. Split it into clapboard, if you find the time, and the next ship can carry it home. God keep you all.")
+			return _says("The ground has thawed", Widgets.SOLDIER, "My father would have been out breaking ground by now. We can clear fields, and plant when it's warm. %s And the fish are back, so there's that." % (("We've seed corn in store." if sim.has_had_seed else "It's the %s who have the seed for this country. Ask them for some." % sim.neighbors.people()["name"]) + (" Those who went exploring saw black earth out there, and that's what corn wants." if sim.map.fields.any(sim.map.is_explored) else "")))
+		Warnings.Kind.BOARDS:
+			return _says("London would like something to sell", Widgets.SAILOR, "The heat's gone, and there's men on their feet again with little to do. When Captain Newport sailed, he said they'd be better pleased at home with something to sell than with any letter. There's good oak here. Split it into clapboard, if you've hands to spare, and the next ship can carry it.")
 		Warnings.Kind.PLANS:
 			var told: Array = PLANS[given["building"]]
 			return _says(told[0], Widgets.ENGINEER, told[1])
@@ -295,8 +316,13 @@ static func _better_water(sim: Colony) -> String:
 	if not WaterHouse.knows_a_spring(sim):
 		return "There must be springs somewhere in those woods. Send a party to look for one." if WaterHouse.spring_to_find(sim) != Colony.NOWHERE else "Keep them fed, and under a roof. It's all we can do."
 	if not _has(sim, Defs.WATER_HOUSE):
-		return "There's a clean spring off in the woods, and we drink this. It's a cruel long way, but build a water house by the cooks, and have it carried in until we've a well."
-	return "Put more men to carrying from the spring. It's too far for a few to keep us all in water."
+		return "There's a clean spring off in the woods, and we drink this. It's a cruel long way, but build a water house by the cooks, and have it carried in."
+	var houses := sim.buildings.filter(func(each: Building) -> bool: return each.done and WaterHouse.is_one(each) and not each.dismantling)
+	if houses.is_empty():
+		return "Get that water house up."
+	if houses.any(func(each: Building) -> bool: return sim.workers_at(each.id).size() < Crews.workers_max(sim, each)):
+		return "Put more men to carrying from the spring. It's too far for a few to keep us all in water."
+	return "Every man that the water house has room for is on that road, and it isn't enough. Build another beside it."
 
 
 ## What they think is making people sick, and what might stop it.
@@ -410,7 +436,7 @@ static func _sailors_will_trade(sim: Colony) -> bool:
 
 ## Whether it is time to go to the neighbors for corn, and nobody has since the harvest.
 static func _can_fetch_corn(sim: Colony) -> bool:
-	if not _can_buy_corn(sim) or not Calendar.is_in_season(sim.day(), CORN_IS_IN, SAILORS_TOLD):
+	if not _can_buy_corn(sim) or not Exploring.trades_in_town(sim) or not Calendar.is_in_season(sim.day(), CORN_IS_IN, SAILORS_TOLD):
 		return false
 	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null or sim.neighbors.is_about():
 		return false

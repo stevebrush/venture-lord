@@ -7,6 +7,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Goal := Expedition.Goal
 const Phase := Expedition.Phase
 
@@ -88,6 +89,8 @@ func test_explore_keeps_its_promises() -> void:
 		sim.apply_command({"type": "dev_boat"})
 		sim.apply_command({"type": "dev_stock", "good": B.Good.FOOD, "count": 2000})
 		sim.apply_command({"type": "dev_needs", "on": false})
+		check(Exploring.offer(sim, Goal.SPRING).is_empty(), "somebody looks for water before it is foul")
+		Warnings.say(sim, Warnings.Kind.WATER, "", Goal.SPRING)
 		var trips := 0
 		while trips < 30:
 			var goals := Goal.values().filter(func(each: Goal) -> bool:
@@ -108,7 +111,7 @@ func test_explore_keeps_its_promises() -> void:
 				check(sim.neighbors.is_met, "%s: they met nobody" % where)
 			else:
 				check(report["fish"] > 0 or report["greens"] > 0 or Exploring.has_explored(sim, goal), "%s: they found nothing" % where)
-		check(trips == 4 if number == 0 else trips >= 4 and trips <= 7, "map %d: %d trips to be had" % [number, trips])  # The smaller river has nobody to find at Jamestown.
+		check(trips == 3 if number == 0 else trips >= 4 and trips <= 7, "map %d: %d trips to be had" % [number, trips])  # The smaller river has nobody to find at Jamestown.
 		for goal: Goal in Goal.values():
 			if goal != Goal.TOWN or not Trading.comes_first(sim):  # Those come to the colony instead.
 				check(Exploring.has_explored(sim, goal), "map %d: %d is never done" % [number, goal])

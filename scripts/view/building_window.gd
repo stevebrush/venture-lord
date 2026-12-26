@@ -63,6 +63,8 @@ const Worship := preload("res://scripts/sim/worship.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers", B.Skill.COOPER: "coopers"}
 const WIDTH := 440.0
+const SPOILS_BADLY := 1.0 / 7  ## Barrels a day, from which it is worth a warning.
+const HARDLY_ANY := 90  ## Days for one barrel, beyond which it isn't worth a number.
 const SPREAD_TELLS := 120  ## Percent, before bad barrels are worth a word.
 const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
 
@@ -83,7 +85,7 @@ var _inventory: InventoryView
 var _actions: HBoxContainer
 var _stop: Button
 var change: Button  ## For a palisade,
-var pause: Button  ## and while it is going up.
+var fell: Button  ## and while it is going up.
 var _free: Button
 var _dismantle: Button
 var _question: VBoxContainer  ## Whether to take it down, in place of the buttons.
@@ -204,6 +206,10 @@ func _days_to_plant() -> int:
 func _ground_text() -> String:
 	if _building.is_damp_store():
 		return "Marsh nearby: food would spoil %s as on dry ground." % _times_as_fast()
+	if _building.kind == Defs.STOREHOUSE:
+		return "Dry ground: food will keep as well here as anywhere."
+	if _building.kind == Defs.OUTPOST:
+		return "In the open: food would spoil %s as in a dry storehouse." % _times_as_fast()
 	if _building.is_boggy_home():
 		return "This is marsh: whoever lives here will fall sick more often."
 	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP, Defs.WATER_HOUSE, Defs.WATCHTOWER]:
@@ -255,8 +261,7 @@ func _show_building_state() -> void:
 	_drawback.text = _ground_text() if not _building.done and not _building.dismantling else ""
 	_drawback.visible = _drawback.text != ""
 	change.visible = Palisade.is_part(_building) and not _building.dismantling
-	pause.visible = _building.kind == Defs.PALISADE and not _building.done and not _building.dismantling
-	pause.text = "Go on building" if _building.paused else "Stop for now"
+	fell.visible = _building.kind == Defs.PALISADE and not _building.done and not _building.dismantling and Palisade.has_trees_to_mark(_sim, _building)
 	_rows.show_rows(_plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else (_finished_rows() if _building.done else _site_rows()))
 	_planning.visible = _is_plan()
 	_problem.visible = _is_plan() and problem != ""
@@ -456,8 +461,7 @@ func _finished_rows() -> Array[Dictionary]:
 				rows.append({"heading": "Meals", "text": meals})
 				if not _sim.workers_at(_building.id).is_empty():
 					rows.append({"heading": "Feeds", "text": _feeds_text()})
-				rows.append({"heading": "To cook", "text": food})
-				rows.append_array(_spoiled_rows())
+				rows.append(_to_cook_row(food))
 				if _building.kind == Defs.KITCHEN:
 					rows.append({"heading": "Ovens", "text": _ovens_text()})
 				if Farming.eat_seed_problem(_sim) == "":
@@ -487,11 +491,9 @@ func _finished_rows() -> Array[Dictionary]:
 			Defs.Job.SMOKE:
 				rows.append_array(_smoking_rows())
 			_:
-				rows.append(_slots_row())
-				if _building.amount(B.Good.CATCH) > 0:
-					rows.append({"heading": "Fresh catch", "text": "%s, which will go bad in days" % Widgets.barrels(_building.amount(B.Good.CATCH))})
-				rows.append({"heading": "Spoiling", "text": _spoiling_text()})
+				rows.append_array(_spoiling_rows())
 				rows.append_array(_spoiled_rows())
+				rows.append(_slots_row())
 				if _building.rats > 0:
 					rows.append({"heading": "Rats", "text": _rats_text()})
 				if _building.amount(B.Good.SEED) > 0:
@@ -507,7 +509,7 @@ func _finished_rows() -> Array[Dictionary]:
 	if _building.kind in [Defs.CHAPEL, Defs.SAIL_CHURCH]:
 		var how := "Grief and sickness are a little easier to bear near it.\nIf someone read the prayers it would help more, a chaplain most"
 		if _building.kind == Defs.SAIL_CHURCH and Worship.is_read(_sim, _building):
-			how = "Grief and sickness are a little easier to bear near it.\nA church with walls would do twice as much"
+			how = "Grief and sickness are a little easier to bear near it.\nThe proper church that comes later, a chapel, would do about twice as much"
 		elif Worship.read_by_chaplain(_sim, _building):
 			how = "Grief and sickness are far easier to bear near it"
 		elif Worship.is_read(_sim, _building):
@@ -795,8 +797,7 @@ func _spoiled_rows() -> Array[Dictionary]:
 	if bad == 0:
 		return []
 	return [{
-		"heading": "Spoiled", "text": Widgets.barrels(bad), "button": "Remove spoiled food",
-		"info": func() -> void: spoilage_asked.emit(),
+		"heading": "Spoiled", "text": "%s%s" % [Widgets.barrels(bad), ", kept as there is so little food" if Food.days_of_food(_sim) < B.KEEPS_BAD_BELOW else ""], "button": "Remove spoiled food",
 		"action": func() -> void: ordered.emit({"type": "clear_bad", "id": _building.id}),
 	}]
 
@@ -871,19 +872,65 @@ func _rats_text() -> String:
 	return text + "\nThe less is kept in one place, the fewer they are"
 
 
-func _spoiling_text() -> String:
-	var text := "Slow, on dry ground"
+## How many barrels go bad here, and why. Fresh fish and meat go so much faster that they have a line of their own.
+func _spoiling_rows() -> Array[Dictionary]:
+	var lost := Food.lost_a_day(_sim, _building, false)
+	var row := {
+		"heading": "Spoiling", "picture": InventoryView.picture(B.Good.BAD),
+		"text": "%s\n%s" % [_rate_text(lost, _building.fresh() > _building.amount(B.Good.CATCH)), _spoiling_why()],
+		"info": func() -> void: spoilage_asked.emit(),
+	}
+	if lost >= SPOILS_BADLY and Food.spoil_rate(_sim, _building) >= B.SPOIL_STORED * 2:
+		row["tint"] = Widgets.WAX
+	var rows: Array[Dictionary] = [row]
+	if _building.amount(B.Good.CATCH) > 0:
+		lost = Food.lost_a_day(_sim, _building, true)
+		var fresh := {
+			"heading": "Fresh catch", "picture": InventoryView.picture(B.Good.BAD_CATCH),
+			"text": "%s, going bad:\n%s" % [Widgets.barrels(_building.amount(B.Good.CATCH)), _rate_text(lost, true)],
+		}
+		if lost >= 1.0:
+			fresh["tint"] = Widgets.WAX
+		rows.append(fresh)
+	return rows
+
+
+func _rate_text(lost: float, has_any: bool) -> String:
+	if not has_any:
+		return "Nothing here to spoil"
+	if _sim.day() < B.SPOIL_FROM:
+		return "Nothing yet, so soon after the landing"
+	if lost < 1.0 / HARDLY_ANY:
+		return "Hardly any"
+	if lost < 0.7:
+		return "About 1 barrel every %s" % Widgets.days(roundi(1.0 / lost))
+	return "About %s a day" % Widgets.barrels(roundi(lost))
+
+
+func _spoiling_why() -> String:
+	var lines: Array[String] = ["On dry ground"]
 	if not _building.def()["covered"]:
-		var why := "in the open, in the rain" if _sim.weather.raining else "in the open"
-		text = "%s as in a dry storehouse,\n%s" % [Widgets.sentence(_times_as_fast()), why]
+		lines = ["In the open, and it's raining" if _sim.weather.raining and not Winter.is_snowing(_sim) else "In the open"]
 	elif _building.damp > 0:
-		text = "%s as on dry ground,\nwith marsh nearby" % Widgets.sentence(_times_as_fast())
-	var spread := Food.spread(_building)
-	if spread >= SPREAD_TELLS and _building.fresh() > 0:
-		text += "\nThe bad barrels make it %s again" % _times(spread / 100.0)
+		lines = ["Damp, with marsh nearby"]
+	if Food.spread(_building) >= SPREAD_TELLS and _building.fresh() > 0:
+		lines.append("Bad barrels are turning the rest")
+	if Food.is_by_the_dead(_sim, _building):
+		lines.append("The unburied dead make it worse")
 	if Coopering.keeps_tight(_sim, _building):
-		text += "\nHalf of that, as a cooper keeps the casks tight"
-	return text
+		lines.append("A cooper halves it, with tight casks")
+	return "\n".join(lines)
+
+
+## Nothing goes bad at a fire, but cooks fetch what has if the stores have little else.
+func _to_cook_row(food: String) -> Dictionary:
+	if _building.bad() == 0:
+		return {"heading": "To cook", "text": food}
+	return {
+		"heading": "To cook", "picture": InventoryView.picture(B.Good.BAD), "tint": Widgets.WAX,
+		"text": "%s, %d of them spoiled in the stores.\nMeals made of those can make people ill" % [food, _building.bad()],
+		"info": func() -> void: spoilage_asked.emit(),
+	}
 
 
 func _workers_row() -> Dictionary:
@@ -969,10 +1016,10 @@ func _make_overview() -> void:
 	change = Widgets.button("Change the wall")
 	change.pressed.connect(func() -> void: wall_changed.emit(_building if _building.kind == Defs.PALISADE else Palisade.wall_at(_sim, _building.cell)))
 	_actions.add_child(change)
-	pause = Widgets.button("")
-	pause.tooltip_text = "Leaves the lumber for something else"
-	pause.pressed.connect(func() -> void: ordered.emit({"type": "pause_palisade", "id": _building.id, "on": not _building.paused}))
-	_actions.add_child(pause)
+	fell = Widgets.button("Fell the trees")
+	fell.tooltip_text = "Has the closest lumber camp fell those in its way"
+	fell.pressed.connect(func() -> void: ordered.emit({"type": "clear_for_palisade", "id": _building.id}))
+	_actions.add_child(fell)
 	_free = Widgets.button("Send everyone home")
 	_free.tooltip_text = "Makes everyone who works here idle"
 	_free.pressed.connect(func() -> void:

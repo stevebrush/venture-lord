@@ -55,7 +55,7 @@ static func _round_it(sim: Colony, size: Vector2i, step: int) -> Building:
 ## With gates and bulwarks, or null if it can't stand there or the camp isn't in it.
 static func _if_it_will_do(sim: Colony, line: Array[Vector2i], in_each_side := false) -> Building:
 	var made := with_gates(sim, line, in_each_side)
-	if Palisade.problem(sim, made) != "" and not _only_trees(sim, made) or not Approach.lay_with(sim, made).is_behind(sim.map.start):
+	if Palisade.problem(sim, made) != "" or not Approach.lay_with(sim, made).is_behind(sim.map.start):
 		return null
 	clear(sim, made)
 	return made if Palisade.problem(sim, made) == "" else null
@@ -138,11 +138,6 @@ static func clear(sim: Colony, made: Building) -> void:
 	for cell in Palisade.cells(made):
 		if sim.map.trees.has(cell):
 			sim.map.fell_tree(cell)
-
-
-static func _only_trees(sim: Colony, made: Building) -> bool:
-	var bad := Palisade.wrong(sim, made)
-	return not bad.is_empty() and bad.keys().all(func(cell: Vector2i) -> bool: return sim.map.trees.has(cell) and sim.building_at(cell) == null)
 
 
 ## The corners of a wall right round the edge of an area.

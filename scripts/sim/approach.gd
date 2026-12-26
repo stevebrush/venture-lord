@@ -30,6 +30,7 @@ class Lay:
 	var parts := PackedInt32Array()  ## For each cell, which part it is in, or NO_LAND. Empty with no walls.
 	var beyond := 0  ## The part that raiders come from.
 	var ours: Dictionary[int, bool] = {}  ## Those that would be one with it, if there were no walls.
+	var scraps: Dictionary[int, bool] = {}  ## Those that are only a bit of bank between a wall and the water.
 	## For each cell of a wall, the parts right beside it, with the closest cell of each.
 	var beside: Dictionary[Vector2i, Dictionary] = {}
 
@@ -42,6 +43,9 @@ class Lay:
 	func is_behind(cell: Vector2i) -> bool:
 		var part := part_at(cell)
 		return part != beyond and ours.has(part)
+
+	func is_scrap(cell: Vector2i) -> bool:
+		return scraps.has(part_at(cell))
 
 	## The parts of the walls that they would come up against on their way from one part to another, each with the cell on the
 	## far side from them and the one on theirs. If there are walls within walls, it is the outermost.
@@ -118,6 +122,7 @@ static func _work_out(sim: Colony, blocked: Array[Vector2i]) -> Lay:
 		for part in sizes:
 			if land.beyond == NO_LAND or sizes[part] > sizes[land.beyond]:
 				land.beyond = part
+	_find_scraps(sim, land, sizes)
 	for cell in blocked:
 		var those := {}
 		for step in ROUND:
@@ -126,6 +131,25 @@ static func _work_out(sim: Colony, blocked: Array[Vector2i]) -> Lay:
 				those[part] = cell + step
 		land.beside[cell] = those
 	return land
+
+
+static func _find_scraps(sim: Colony, land: Lay, sizes: Dictionary[int, int]) -> void:
+	for part in sizes:
+		if part != land.beyond and sizes[part] < W.SCRAP and land.part_at(Tasks.gathering_cell(sim)) != part:
+			land.scraps[part] = false
+	if land.scraps.is_empty():
+		return
+	for i in land.parts.size():
+		if land.scraps.has(land.parts[i]):
+			var cell := Vector2i(i % WorldMap.SIZE, i / WorldMap.SIZE)
+			if WorldMap.ORTHOGONAL.any(func(step: Vector2i) -> bool: return WorldMap.WHOLE.has_point(cell + step) and sim.map.is_water(cell + step)):
+				land.scraps[land.parts[i]] = true
+	for building in sim.buildings:
+		if building.done and not Palisade.is_part(building):
+			land.scraps.erase(land.part_at(building.cell))
+	for part: int in land.scraps.keys():
+		if not land.scraps[part]:
+			land.scraps.erase(part)
 
 
 ## Whether raiders couldn't walk here, once the gates are shut.

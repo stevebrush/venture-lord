@@ -24,10 +24,11 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 
-const SHORE_TRIPS := 2  ## The near half of a shore, and then all of it.
+const SHORE_TRIPS := 2  ## The near half of a shore, and then all of it. A great river takes one each way: see shore_trips().
 const LOOKS_EVERY := 8  ## Ticks between looking out to sea for fish.
 const FALL_IN := 14  ## How far along a leg people may start from.
 const FAR_ENOUGH := 100000  ## Ticks, for a party that is hurried home.
@@ -63,7 +64,7 @@ static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
 			return sim.map.course.is_empty() or sim.others.has(Expedition.Goal.UP_RIVER) or trips_done(sim, goal) > 0
 		Expedition.Goal.SPRING:
 			return WaterHouse.spring_to_find(sim) == Colony.NOWHERE
-	return trips_done(sim, goal) >= (1 if is_upstream(sim, goal) else SHORE_TRIPS)
+	return trips_done(sim, goal) >= shore_trips(sim)
 
 
 ## Which way London means by the river above the colony: up the great river it lies on, as
@@ -77,6 +78,23 @@ static func river_goal(sim: Colony) -> Expedition.Goal:
 ## The other way from that along the shore.
 static func down_goal(sim: Colony) -> Expedition.Goal:
 	return Expedition.Goal.RIGHT if river_goal(sim) == Expedition.Goal.LEFT else Expedition.Goal.LEFT
+
+
+## How many trips it takes to see all of a shore. London asks for the James up and down, so each way is one trip.
+static func shore_trips(sim: Colony) -> int:
+	return SHORE_TRIPS if sim.map.upstream == Vector2i.ZERO else 1
+
+
+## Whether anyone has thought of looking for better water. An adviser brings it up, when the river goes foul.
+static func looks_for_water(sim: Colony) -> bool:
+	return sim.unlock_all or Warnings.was_said(sim, Warnings.Kind.WATER)
+
+
+## Whether people would go to the closest neighbors to trade. Where they come first, that is once they have been here
+## to trade and gone home again.
+static func trades_in_town(sim: Colony) -> bool:
+	var near := sim.neighbors
+	return near.is_met and (not near.bargains_hard or near.visits > 2 or near.visits == 2 and near.visit in [Neighbors.Visit.AWAY, Neighbors.Visit.COMING])
 
 
 ## Whether anyone has seen the smoke of the towns past the edge of the map. That is only some
@@ -121,7 +139,7 @@ static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 		return sim.map.find_path(Tasks.gathering_cell(sim), sim.map.town)
 	var way := Boats.way_to(sim, goal)
 	if Expedition.is_shore(goal) and not is_upstream(sim, goal):
-		way = way.slice(0, way.size() * mini(trips_done(sim, goal) + 1, SHORE_TRIPS) / SHORE_TRIPS)
+		way = way.slice(0, way.size() * mini(trips_done(sim, goal) + 1, shore_trips(sim)) / shore_trips(sim))
 	return way
 
 
@@ -131,7 +149,9 @@ static func way_to(sim: Colony, goal: Expedition.Goal) -> Array[Vector2i]:
 ## "route". Empty if there is none.
 static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 	var is_trade := goal == Expedition.Goal.TOWN and sim.neighbors.is_met or sim.others.has(goal) and sim.others[goal].is_met
-	if goal == Expedition.Goal.TOWN and (Trading.comes_first(sim) or not Town.stands(sim)):
+	if goal == Expedition.Goal.TOWN and (Trading.comes_first(sim) or sim.neighbors.is_met and not trades_in_town(sim) or not Town.stands(sim)):
+		return {}
+	if goal == Expedition.Goal.SPRING and not looks_for_water(sim):
 		return {}
 	if (has_explored(sim, goal) and not is_trade) or (goal == Expedition.Goal.RIVER and not knows_river(sim)):
 		return {}
@@ -141,7 +161,7 @@ static func offer(sim: Colony, goal: Expedition.Goal) -> Dictionary:
 	var by_boat := Boats.goes(sim, goal)
 	var way := Boats.days_along(sim, route) if by_boat else days_along(sim, route)
 	var stage := trips_done(sim, goal)
-	var is_near := Expedition.is_shore(goal) and not is_upstream(sim, goal) and stage == 0
+	var is_near := Expedition.is_shore(goal) and stage < shore_trips(sim) - 1
 	var people := B.FEW_GO if is_trade or is_near or goal == Expedition.Goal.SPRING else B.MANY_GO
 	if is_trade and by_boat:
 		people = B.TRADERS_GO
@@ -166,7 +186,7 @@ static func _risk(sim: Colony, goal: Expedition.Goal, stage: int) -> int:
 		return B.HOSTILE_RISK if sim.others[goal].regard < B.HOSTILE_BELOW else 0
 	if goal == Expedition.Goal.RIVER:
 		return B.RIVER_RISK
-	return B.UPSTREAM_RISK if is_upstream(sim, goal) else B.SHORE_RISK[mini(stage, SHORE_TRIPS - 1)]
+	return B.UPSTREAM_RISK if is_upstream(sim, goal) else B.SHORE_RISK[mini(stage + SHORE_TRIPS - shore_trips(sim), SHORE_TRIPS - 1)]
 
 
 # --- Getting ready -----------------------------------------------------------
@@ -208,8 +228,12 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 			return "Whoever lives there is on the way to you."
 		if goal == Expedition.Goal.TOWN and not Town.stands(sim):
 			return "There is nobody there now."
+		if goal == Expedition.Goal.TOWN:
+			return "They have not come to trade yet."
 		if Expedition.is_far(goal):
 			return "Nobody has been there yet."
+		if goal == Expedition.Goal.SPRING and not looks_for_water(sim):
+			return "Nobody has thought of looking for water."
 		if goal == Expedition.Goal.SPRING:
 			return "You know of clean water already."
 		return "That way has been explored already."

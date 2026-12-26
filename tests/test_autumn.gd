@@ -35,8 +35,10 @@ func _in_september(dead: int, morale: int) -> Colony:
 
 func test_autumn_a_sail_to_pray_under() -> void:
 	var sim := _colony()
-	check_eq(Construction.waits_for(sim, Defs.SAIL_CHURCH), Defs.Unlock.NONE, "what it waits for")
-	check_eq(Construction.waits_for(_jamestown(), Defs.SAIL_CHURCH), Defs.Unlock.NONE, "what it waits for at Jamestown")
+	var early := _jamestown()
+	check_eq(Construction.waits_for(early, Defs.SAIL_CHURCH), Defs.Unlock.TOLD, "what it waits for at Jamestown")
+	Warnings.say(early, Warnings.Kind.SAIL, Defs.SAIL_CHURCH)
+	check_eq(Construction.waits_for(early, Defs.SAIL_CHURCH), Defs.Unlock.NONE, "what it waits for once they ask")
 	check(sim.apply_command({"type": "keep_sabbath", "on": true}) != "", "the Sabbath is kept with nowhere to pray")
 	var sail := _place(sim, sim.map.landing - Vector2i(8, 0), Defs.SAIL_CHURCH)
 	sim.apply_command({"type": "dev_finish", "id": sail.id})
@@ -55,8 +57,9 @@ func test_autumn_a_sail_to_pray_under() -> void:
 
 func test_autumn_they_ask_for_the_sail() -> void:
 	var sim := _jamestown()
-	for i in B.WARN_DEATHS:
-		sim.deaths_lately.append(sim.day())
+	check(not Warnings.is_so(sim, Warnings.Kind.SAIL), "they ask for it while all is well")
+	for settler in sim.settlers:
+		settler.morale = B.WARN_SPIRITS - 1
 	check(Warnings.is_so(sim, Warnings.Kind.SAIL), "nobody asks for it")
 	sim.ship.landings.append({"day": 0, "met": [], "missed": [], "food": 0, "people": 0, "wives": 0})
 	sim.ship.step = 99

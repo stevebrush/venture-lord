@@ -16,12 +16,15 @@ const Fighting := preload("res://scripts/sim/fighting.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const Trader := preload("res://scripts/view/portrait.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
+const Unlocked := preload("res://scripts/view/unlocked.gd")
+const WarState := preload("res://scripts/sim/war_state.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 
 const FROM := 0.42  ## How far across the screen the window's side of it begins.
 const SHADE := 0.12
 const WIDTH := 350.0
 const PICTURE := Vector2(110, 132)
+const FIRST_HEARD: Array[WarState.Notice] = [WarState.Notice.QUARREL, WarState.Notice.WARNING, WarState.Notice.TOWER]  ## Those that open a building.
 const CHOICE := Vector2(210, 44)
 
 var choices: Dictionary[int, Button] = {}  ## By Battle.Order, or by Patience.Answer for a demand.
@@ -34,6 +37,7 @@ var _who: Label
 var _facts: Label
 var _list: GridContainer
 var _build := ""
+var building: Unlocked  ## What can be built now that couldn't be before.
 
 
 func _init() -> void:
@@ -65,6 +69,8 @@ func _init() -> void:
 	beside.add_child(_who)
 	_facts = Widgets.paragraph(WIDTH + PICTURE.x + 16.0)
 	column.add_child(_facts)
+	building = Unlocked.new(WIDTH + PICTURE.x + 16.0)
+	column.add_child(building)
 	_list = GridContainer.new()
 	_list.columns = 2
 	_list.add_theme_constant_override("h_separation", 14)
@@ -113,6 +119,7 @@ func _speaks(face: Texture2D, named: String) -> void:
 
 func _clear_choices() -> void:
 	_facts.hide()
+	building.hide()
 	_list.show()
 	go.hide()
 	done.hide()
@@ -144,6 +151,7 @@ func open_notice(sim: Colony, given: Dictionary) -> void:
 	_facts.visible = _facts.text != ""
 	_list.hide()
 	_build = said["build"]
+	building.show_building(sim, _build if int(given["kind"]) in FIRST_HEARD else "")
 	go.visible = _build != ""
 	if go.visible:
 		go.text = "Build a %s" % String(Defs.DEFS[_build]["name"]).to_lower()

@@ -28,9 +28,12 @@ const War := preload("res://scripts/sim/war.gd")
 const WarCards := preload("res://scripts/view/war_cards.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
+const Unlocked := preload("res://scripts/view/unlocked.gd")
 
 const WIDTH := 440.0
 const HEADING := 42.0
+const PICTURE := Vector2(110, 79)
+const BESIDE := WIDTH - PICTURE.x - 12.0  ## Room for the words next to it.
 const REPORTS_HEIGHT := 300.0
 const PORTRAIT_SIZE := Vector2(100, 120)
 const LOW := 10  ## Percent.
@@ -92,9 +95,19 @@ func _init() -> void:
 ## A title, a button, and what the trip costs, brings and risks. While people are out, or
 ## there is something to say first, there is a line for that instead.
 func _add_quest(goal: Expedition.Goal) -> Dictionary:
+	var card := VBoxContainer.new()
+	card.add_theme_constant_override("separation", 8)
+	_page.add_child(card)
+	var across := HBoxContainer.new()
+	across.add_theme_constant_override("separation", 12)
+	card.add_child(across)
+	var picture := Widgets.scene_picture(PICTURE)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	across.add_child(picture)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 3)
-	_page.add_child(column)
+	column.custom_minimum_size.x = BESIDE
+	across.add_child(column)
 	var line := HBoxContainer.new()
 	column.add_child(line)
 	var title := Widgets.label("")
@@ -116,19 +129,19 @@ func _add_quest(goal: Expedition.Goal) -> Dictionary:
 	terms.add_theme_constant_override("h_separation", 10)
 	terms.add_theme_constant_override("v_separation", 1)
 	column.add_child(terms)
-	var quest := {"row": column, "title": title, "send": send, "show": show, "terms": terms}
+	var quest := {"row": card, "picture": picture, "title": title, "send": send, "show": show, "terms": terms}
 	for part: String in ["Cost", "Risk"]:
 		var heading := Widgets.label(part)
 		heading.custom_minimum_size.x = HEADING
 		heading.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		Widgets.tint(heading, Widgets.INK_FADED)
 		terms.add_child(heading)
-		quest[part] = Widgets.paragraph(WIDTH - HEADING - 10.0)
+		quest[part] = Widgets.paragraph(BESIDE - HEADING - 10.0)
 		quest[part + " heading"] = heading
 		terms.add_child(quest[part])
-	quest["state"] = Widgets.paragraph(WIDTH)
+	quest["state"] = Widgets.paragraph(BESIDE)
 	column.add_child(quest["state"])
-	column.add_child(HSeparator.new())
+	card.add_child(HSeparator.new())
 	return quest
 
 
@@ -195,7 +208,8 @@ func refresh() -> void:
 	var known := _known()
 	var is_met := not known.is_empty()
 	_page.visible = _tab == Tab.EXPEDITIONS
-	_strangers.visible = _tab == Tab.NEIGHBORS and not is_met
+	_strangers.visible = _tab == Tab.NEIGHBORS and (not is_met or _knows_of_others())
+	_strangers.text = "Somebody else lives up the smaller river. Nobody has been to them yet." if is_met else "You haven't met anyone yet."
 	_met.visible = _tab == Tab.NEIGHBORS and is_met
 	_reports.visible = _tab == Tab.REPORTS
 	if _met.visible:
@@ -211,6 +225,11 @@ func refresh() -> void:
 		_show_reports()
 	elif _page.visible:
 		_show_quests()
+
+
+## Whether there is smoke from people whom nobody has gone to.
+func _knows_of_others() -> bool:
+	return Exploring.knows_far_towns(_sim) and not _sim.others.values().all(func(each: Neighbors) -> bool: return each.is_met)
 
 
 ## Everyone who has been met, as _whose has them, the closest first.
@@ -321,7 +340,7 @@ func _show_reports() -> void:
 
 
 func _show_quests() -> void:
-	var now := [_sim.day(), _sim.ship.landings.size(), _sim.reports.size(), _sim.parties.size(), _sim.learned.size(), _sim.neighbors.regard, _sim.neighbors.is_met]
+	var now := [_sim.day(), _sim.ship.landings.size(), _sim.reports.size(), _sim.parties.size(), _sim.learned.size(), _sim.neighbors.regard, _sim.neighbors.is_met, _sim.neighbors.visit, _sim.warnings.size()]
 	if now != _trips_from:
 		_trips_from = now
 		for goal: Expedition.Goal in _quests:
@@ -337,6 +356,8 @@ func _show_quests() -> void:
 		if not quest["row"].visible:
 			continue
 		left += 1
+		if Unlocked.trip_picture.is_valid():
+			quest["picture"].texture = Unlocked.trip_picture.call(goal)
 		quest["title"].text = Widgets.goal_title(_sim, goal, party.stage if party != null else trip.get("stage", 0))
 		quest["send"].visible = party == null and not is_hidden
 		quest["show"].visible = party != null
@@ -355,7 +376,7 @@ func _show_quests() -> void:
 			quest["state"].text = problem
 			var is_taken: bool = trip["boat"] and Boats.party_in_it(_sim) != null
 			Widgets.tint(quest["state"], Widgets.INK if is_taken else Widgets.WAX)
-			for part: String in ["title", "terms"]:
+			for part: String in ["title", "terms", "picture"]:
 				quest[part].modulate = OUT_OF_REACH if is_taken else Color.WHITE
 			quest["Cost"].text = "%s for about %s" % [Widgets.people(trip["people"]), Widgets.days(trip["days"])]
 			if trip["food"] > 0:

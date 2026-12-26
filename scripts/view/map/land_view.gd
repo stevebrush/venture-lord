@@ -6,6 +6,7 @@ extends Node3D
 ## bluff. They are the sim's.
 
 const Hills := preload("res://scripts/sim/hills.gd")
+const Maker := preload("res://scripts/view/map/maker.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const STEP := 0.4  ## How high one step is, in tiles.
@@ -43,6 +44,7 @@ func setup(from: WorldMap, noise: Texture2D) -> void:
 	add_child(_edge)
 	_build_edge()
 	_add_sea(noise)
+	_add_stones()
 
 
 # --- Asking about the ground -------------------------------------------------
@@ -207,6 +209,36 @@ func _add_sea(noise: Texture2D) -> void:
 	add_child(sea)
 
 
+## Stones that stand out of the water in every ford.
+func _add_stones() -> void:
+	var maker := Maker.new()
+	maker.tube([[-0.12, 0.17, 0.13], [0.03, 0.155, 0.115], [0.075, 0.09, 0.07], [0.085, 0.0, 0.0]], 7, Color(0.33, 0.32, 0.285))
+	var stone := ArrayMesh.new()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.9
+	maker.finish(stone, material)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 3
+	var places: Array[Transform3D] = []
+	for cell in WorldMap.cells_in(Rect2i(0, 0, WorldMap.SIZE, WorldMap.SIZE)):
+		if map.terrain_at(cell) != WorldMap.Terrain.FORD:
+			continue
+		for i in dice.randi_range(0, 3):
+			var size := dice.randf_range(0.45, 1.15)
+			var turn := Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(size, 0.6 + size * 0.4, size))
+			places.append(Transform3D(turn, Vector3(cell.x + dice.randf_range(-0.45, 0.45), SEA_LEVEL, cell.y + dice.randf_range(-0.45, 0.45))))
+	var all := MultiMesh.new()
+	all.transform_format = MultiMesh.TRANSFORM_3D
+	all.mesh = stone
+	all.instance_count = places.size()
+	for i in places.size():
+		all.set_instance_transform(i, places[i])
+	var shown := MultiMeshInstance3D.new()
+	shown.multimesh = all
+	add_child(shown)
+
+
 ## Call when the ground has changed.
 func show_kinds() -> void:
 	ground.set_shader_parameter("kinds", _picture_of_kinds())
@@ -226,15 +258,17 @@ func _picture_of_kinds() -> ImageTexture:
 
 
 ## How deep the water is, from 0 at the shore, and in the second color how much of a corner
-## is river, where there is no surf.
+## is river, where there is no surf, and in the third how much is a ford.
 func _picture_of_beds() -> ImageTexture:
-	var picture := Image.create_empty(CORNERS, CORNERS, false, Image.FORMAT_RGF)
+	var picture := Image.create_empty(CORNERS, CORNERS, false, Image.FORMAT_RGBF)
 	for y in CORNERS:
 		for x in CORNERS:
 			var river := 0
+			var ford := 0
 			for cell in WorldMap.cells_in(Rect2i(x - 1, y - 1, 2, 2)):
 				river += int(map.river.has(cell))
-			picture.set_pixel(x, y, Color(clampf(corner(x, y) / DEEP_BED, 0.0, 1.0), river / 4.0, 0))
+				ford += int(map.in_bounds(cell) and map.terrain_at(cell) == WorldMap.Terrain.FORD)
+			picture.set_pixel(x, y, Color(clampf(corner(x, y) / DEEP_BED, 0.0, 1.0), river / 4.0, ford / 4.0))
 	return ImageTexture.create_from_image(picture)
 
 

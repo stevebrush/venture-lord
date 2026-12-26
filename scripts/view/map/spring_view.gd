@@ -26,8 +26,30 @@ func setup(map: WorldMap, land: LandView, noise: Texture2D, material: Material) 
 	var water := ShaderMaterial.new()
 	water.shader = preload("res://scripts/view/map/spring.gdshader")
 	water.set_shader_parameter("noise", noise)
-	_show(_water(map, land, away), water)
+	var maker := _pool(away)
+	_add_rill(maker, map, land)
+	_show(maker, water)
 	_show(_stones(away), material)
+
+
+## The same on flat ground, with no map, for a picture. It runs off toward +Z.
+func show_alone(noise: Texture2D, material: Material) -> void:
+	_dice.seed = 11
+	var water := ShaderMaterial.new()
+	water.shader = preload("res://scripts/view/map/spring.gdshader")
+	water.set_shader_parameter("noise", noise)
+	var maker := _pool(Vector2.DOWN)
+	for i in 8:
+		var at := [0.55 + i * 0.35, 0.55 + (i + 1) * 0.35]
+		var ends := []
+		var uv := []
+		for corner: Array in [[0, -1.0], [0, 1.0], [1, 1.0], [1, -1.0]]:
+			var z: float = at[corner[0]]
+			ends.append(Vector3(sin(z * 1.7) * 0.16 + corner[1] * RILL_WIDE, LIFT - 0.005, z))
+			uv.append(Vector2(corner[1] * RILL_WIDE, z))
+		maker.quad(ends, Vector3.UP, Color(0.25, 0, 0, 0.85), uv)
+	_show(maker, water)
+	_show(_stones(Vector2.DOWN), material)
 
 
 func _show(maker: Maker, material: Material) -> void:
@@ -38,7 +60,7 @@ func _show(maker: Maker, material: Material) -> void:
 	add_child(shape)
 
 
-func _water(map: WorldMap, land: LandView, away: Vector2) -> Maker:
+func _pool(away: Vector2) -> Maker:
 	var maker := Maker.new()
 	for i in ROUND:
 		var rim: Array[Vector3] = []
@@ -55,6 +77,10 @@ func _water(map: WorldMap, land: LandView, away: Vector2) -> Maker:
 		back * 0.66 + side * 0.13 + Vector3.UP * 0.33, back * 0.66 - side * 0.13 + Vector3.UP * 0.33,
 		back * 0.45 - side * 0.17 + Vector3.UP * LIFT, back * 0.45 + side * 0.17 + Vector3.UP * LIFT,
 	], (Vector3.UP - back).normalized(), Color(0.15, 0, 0, 0.85), [Vector2(0, 0), Vector2(0.3, 0), Vector2(0.3, 0.6), Vector2(0, 0.6)])
+	return maker
+
+
+func _add_rill(maker: Maker, map: WorldMap, land: LandView) -> void:
 	var course := _course(map)
 	for i in course.size() - 1:
 		var ends := []
@@ -68,7 +94,6 @@ func _water(map: WorldMap, land: LandView, away: Vector2) -> Maker:
 				uv.append(Vector2(way * wide, j * 0.25))
 		var fades := clampf((course.size() - 1 - i) / 7.0, 0.0, 1.0)
 		maker.quad(ends, Vector3.UP, Color(0.25, 0, 0, 0.85 * fades), uv)
-	return maker
 
 
 ## The way the rill goes, in quarters of a cell, wandering a little.
