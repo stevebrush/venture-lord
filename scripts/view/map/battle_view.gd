@@ -13,6 +13,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
+const Pace := preload("res://scripts/view/pace.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
@@ -392,7 +393,7 @@ func _show_foe(foe: Battle.Foe, figure: PeopleView.Figure, between: float, delta
 		move = "carry" if foe.barrels > 0 else "run"
 		good = B.Good.FOOD if foe.barrels > 0 else B.Good.NONE
 		tool = "" if foe.barrels > 0 or foe.carries >= 0 else "bow"
-		rate = way.length() * B.TICKS_PER_DAY / B.SECONDS_PER_DAY * PeopleView.STRIDES * speed * (0.62 if move == "run" else 1.0)
+		rate = way.length() * Pace.ticks_per_second() * PeopleView.STRIDES * speed * (0.62 if move == "run" else 1.0)
 	elif foe.does == Battle.Does.SHOOTS:
 		var mark := _people.figure_of(foe.at) if _people.is_drawn(foe.at) else null
 		if mark != null:

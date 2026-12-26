@@ -10,7 +10,7 @@ enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER, COOPER }
 ## Time. The calendar and walking speed are deliberately not to scale: people
 ## move at a pace that is pleasant to watch while the days go by.
 const TICKS_PER_DAY := 160
-const SECONDS_PER_DAY := 13.5  ## At normal speed. The sim itself doesn't use it.
+const SECONDS_PER_DAY := 13.5  ## At normal speed. The sim itself doesn't use it. See pace.gd.
 const START_YEAR := 1607
 const START_MONTH := 5
 const START_DAY := 14  ## The day that the men of 1607 went ashore at Jamestown.

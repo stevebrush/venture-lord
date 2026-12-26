@@ -146,9 +146,9 @@ static func average_morale(sim: Colony) -> int:
 ## Those away exploring didn't rest at the chapel.
 static func pace(sim: Colony, settler: Settler) -> int:
 	if sim.needs_off:
-		return 100
+		return sim.work_speed
 	var rested := Worship.rested_boost(sim) if settler.site >= 0 else 0
-	return settler.pace() * (100 + rested) / 100
+	return settler.pace() * (100 + rested) / 100 * sim.work_speed / 100
 
 
 ## One day's change of heart. Those at the end of their tether down tools.

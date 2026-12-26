@@ -28,6 +28,17 @@ func _jump(sim: Colony, days: int) -> void:
 	sim.tick_count += days * B.TICKS_PER_DAY
 
 
+func test_work_speed_can_be_changed() -> void:
+	var sim := _colony()
+	var settler := sim.settlers[0]
+	var usual := Morale.pace(sim, settler)
+	sim.apply_command({"type": "dev_work", "percent": 200})
+	check_eq(Morale.pace(sim, settler), usual * 2, "how fast they work at twice the speed")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check_eq(loaded.work_speed, 200, "the speed once it is loaded")
+
+
 func test_morale_everyone_is_different() -> void:
 	for seed_value in 5:
 		var sim := _colony(seed_value)

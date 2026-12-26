@@ -20,6 +20,7 @@ const Fire := preload("res://scripts/sim/fire.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Pace := preload("res://scripts/view/pace.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
@@ -32,6 +33,11 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const HEADING_WIDTH := 120.0
+const SHORTEST_DAY := 5.0  ## Seconds.
+const LONGEST_DAY := 60.0
+const SLOWEST_WORK := 50.0  ## Percent of the usual.
+const FASTEST_WORK := 400.0
+const SLIDER_WIDTH := 220.0
 const AMOUNT_WIDTH := 46.0
 const HOLDS := {
 	Weather.Hold.NONE: "Natural", Weather.Hold.DRY: "Always dry", Weather.Hold.RAIN: "Always rain", Weather.Hold.FROST: "Hard frost",
@@ -47,6 +53,10 @@ var _scroll: ScrollContainer
 var _list: VBoxContainer
 var _events: Dictionary[Button, Callable] = {}  ## Whether each could happen now.
 var _people: Label
+var _day_slider: HSlider
+var _day_length: Label
+var _work_slider: HSlider
+var _work_text: Label
 var _side := 0  ## Which of those raiders come from.
 var _from: Button
 var _map: Label
@@ -95,6 +105,7 @@ func _make(sim: Colony) -> void:
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 6)
 	edge.add_child(_list)
+	_add_pace()
 	if sim.ship.is_real:
 		_add_jamestown()
 	else:
@@ -210,6 +221,50 @@ func _add_event(line: HBoxContainer, text: String, order: Dictionary, about: Str
 
 
 # --- What can happen at any time ---------------------------------------------
+
+
+## How long a day lasts, kept until the game is closed.
+func _add_pace() -> void:
+	var line := _row("Seconds a day")
+	_day_slider = _add_slider(line, Vector2(SHORTEST_DAY, LONGEST_DAY), 0.5, Pace.seconds_per_day)
+	_day_slider.tooltip_text = "At 1×. The other speeds follow it"
+	_day_slider.value_changed.connect(func(value: float) -> void:
+		Pace.seconds_per_day = value
+		_tell_pace()
+	)
+	_add_button(line, "Reset", func() -> void: _day_slider.value = B.SECONDS_PER_DAY)
+	_day_length = Widgets.small()
+	_list.add_child(_day_length)
+	_tell_pace()
+
+	line = _row("Work speed")
+	_work_slider = _add_slider(line, Vector2(SLOWEST_WORK, FASTEST_WORK), 10.0, Pace.work_speed)
+	_work_slider.tooltip_text = "Building, felling, cooking, fishing, hunting and all other work, but not walking or carrying"
+	_work_slider.value_changed.connect(func(value: float) -> void:
+		Pace.work_speed = roundi(value)
+		ordered.emit({"type": "dev_work", "percent": roundi(value)})
+	)
+	_add_button(line, "Usual", func() -> void: _work_slider.value = 100)
+	_work_text = Widgets.label()
+	line.add_child(_work_text)
+
+
+func _add_slider(line: HBoxContainer, ends: Vector2, step: float, value: float) -> HSlider:
+	var slider := HSlider.new()
+	slider.min_value = ends.x
+	slider.max_value = ends.y
+	slider.step = step
+	slider.value = value
+	slider.focus_mode = Control.FOCUS_NONE  # The arrow keys are for the map.
+	slider.custom_minimum_size.x = SLIDER_WIDTH
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(slider)
+	return slider
+
+
+func _tell_pace() -> void:
+	var minutes := Pace.seconds_per_day / 60.0
+	_day_length.text = "%.1f seconds at 1×. Two weeks take %.1f minutes, and a year %d" % [Pace.seconds_per_day, minutes * 14, roundi(minutes * 365)]
 
 
 func _add_time(is_jamestown: bool) -> void:
@@ -384,6 +439,8 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	for button in _events:
 		button.disabled = not _events[button].call(sim)
 	_map.text = "Map %d" % sim.rng.seed
+	_work_slider.set_value_no_signal(sim.work_speed)
+	_work_text.text = "%d%%" % sim.work_speed
 	for hold in _hold_buttons:
 		_hold_buttons[hold].set_pressed_no_signal(hold == sim.weather.hold)
 	var days := sim.weather.ticks_left / float(B.TICKS_PER_DAY)

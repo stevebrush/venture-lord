@@ -1,6 +1,7 @@
 extends "res://tests/test_case.gd"
 ## Plays the real game through mouse and keyboard events, as a player would.
 
+const Pace := preload("res://scripts/view/pace.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -280,6 +281,18 @@ func test_the_dev_panel_and_the_rain() -> void:
 	var before := store.work
 	await _press_dev("1 day")
 	check(store.work > before and not store.done, "%d work done in the rain, from %d" % [store.work, before])
+	# How long a day lasts can be tried out.
+	var usual := Pace.ticks_per_second()
+	panel._day_slider.value = B.SECONDS_PER_DAY * 2
+	check(is_equal_approx(Pace.ticks_per_second(), usual / 2), "a day twice as long goes by at %.1f ticks a second" % Pace.ticks_per_second())
+	await _press_dev("Reset")
+	check_eq(Pace.seconds_per_day, B.SECONDS_PER_DAY, "the length of a day once it is reset")
+	panel._work_slider.value = 200
+	await _frames(2)
+	check_eq([sim.work_speed, panel._work_text.text], [200, "200%"], "how fast people work")
+	await _press_dev("Usual")
+	check_eq([sim.work_speed, Pace.work_speed], [100, 100], "how fast people work once it is reset")
+
 	await _press_dev("Natural")
 	check(_button_named("Natural").button_pressed, "the panel should show the weather is natural")
 	await _press_dev("Always dry")

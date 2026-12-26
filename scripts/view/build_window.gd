@@ -310,7 +310,7 @@ func _needs_of(plan: Building) -> Array:
 		list.append([tool, str(plan.workers_full()), Tools.spare(_sim, tool, plan) >= fewest, TOOL_NAMES[tool]])
 	var going := clampi(_sim.free_count(), fewest, plan.workers_full())
 	if chosen != Defs.PALISADE:
-		list.append(["time", Widgets.days(maxi(1, ceili(Construction.days_for(plan, going)))), true, "Time to build"])
+		list.append(["time", Widgets.days(maxi(1, ceili(Construction.days_for(plan, going * _sim.work_speed / 100.0)))), true, "Time to build"])
 	return list
 
 

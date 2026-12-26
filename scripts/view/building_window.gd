@@ -227,7 +227,7 @@ func _ground_text() -> String:
 			lines.append("Marsh: corn does badly with wet feet.")
 	var days := Construction.days_to_build(_sim, _building, _workers())
 	if days < 0:
-		days = Construction.days_for(_building, _building.workers_full())
+		days = Construction.days_for(_building, _building.workers_full() * _sim.work_speed / 100.0)
 	if not Farming.can_plant(_sim):
 		lines.append("Nothing will grow here until next year. The seed will wait in the ground until %s." % spring)
 	elif days > _days_to_plant() - 1:
@@ -402,7 +402,7 @@ func _site_rows() -> Array[Dictionary]:
 	var days := Construction.days_to_build(_sim, _building, _sim.workers_at(_building.id))
 	if days >= 0:
 		if _building.kind == Defs.PALISADE:
-			days = Palisade.days_left(_building, _sim.workers_at(_building.id).size())
+			days = Palisade.days_left(_building, _sim.workers_at(_building.id).size() * _sim.work_speed / 100.0)
 		var left := Widgets.sentence(Widgets.about(days))
 		if _building.timber_missing() > 0 and _building.kind != Defs.PALISADE:
 			left += ", plus carrying the lumber"

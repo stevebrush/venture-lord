@@ -506,7 +506,7 @@ static func bare(sim: Colony) -> Array[Vector2i]:
 
 ## About how long it would take so many people, moving along it as it goes up and carrying the lumber,
 ## if there is enough.
-static func days_left(made: Building, count: int) -> float:
+static func days_left(made: Building, count: float) -> float:
 	return Construction.days_for(made, count) * W.WALL_MOVING + made.timber_missing() / float(W.CARRIED_A_DAY)
 
 

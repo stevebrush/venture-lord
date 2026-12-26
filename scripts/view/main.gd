@@ -42,6 +42,7 @@ const Water := preload("res://scripts/sim/water.gd")
 const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
+const Pace := preload("res://scripts/view/pace.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Unlocked := preload("res://scripts/view/unlocked.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
@@ -147,6 +148,8 @@ var _ways_from := []  ## and what they were worked out for.
 func _ready() -> void:
 	if saved.is_empty():
 		sim.setup(_chosen_seed(), _chosen_place())
+		if Pace.work_speed != sim.work_speed:
+			sim.apply_command({"type": "dev_work", "percent": Pace.work_speed})
 	else:
 		sim.from_dict(saved)
 		saved = {}
@@ -361,7 +364,7 @@ func _process(delta: float) -> void:
 	elif not _is_watching and not _is_stopped() and sim.war.battle.order != Battle.Order.WAITING:
 		_watch_the_fight()  # One that nobody had to be asked about, in their town.
 	if not _is_stopped() and not _stop_for_player():
-		_clock += delta * _speed * B.TICKS_PER_DAY / B.SECONDS_PER_DAY
+		_clock += delta * _speed * Pace.ticks_per_second()
 	var ticks := int(_clock)
 	_clock -= ticks
 	ticks = mini(ticks, MAX_TICKS_PER_FRAME)  # Slow down rather than freeze.

@@ -14,6 +14,7 @@ const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
+const Pace := preload("res://scripts/view/pace.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WarModels := preload("res://scripts/view/map/war_models.gd")
@@ -359,7 +360,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		move = "lie"
 	elif is_walking:
 		move = "carry" if is_loaded else "walk"
-		rate = way.length() * B.TICKS_PER_DAY / B.SECONDS_PER_DAY * STRIDES * speed
+		rate = way.length() * Pace.ticks_per_second() * STRIDES * speed
 	elif settler.meal > 0:
 		move = "eat"
 	elif settler.is_working():
@@ -389,7 +390,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	if stance.has("move") and seat == null:
 		move = stance["move"]
 		tool = stance["tool"]
-		rate = stance["rate"] if stance["rate"] > 0.0 else -stance["rate"] * way.length() * B.TICKS_PER_DAY / B.SECONDS_PER_DAY * STRIDES * speed
+		rate = stance["rate"] if stance["rate"] > 0.0 else -stance["rate"] * way.length() * Pace.ticks_per_second() * STRIDES * speed
 	for armor: String in ["morion", "corselet"]:
 		if stance.get("armed", false) or figure.worn.has(armor):
 			give(figure, armor).visible = stance.get("armed", false)
@@ -455,7 +456,7 @@ func _show_visitors(neighbors: Neighbors, between: float, delta: float, speed: f
 			var facing := atan2(way.x, way.y)
 			figure.root.rotation.y = lerp_angle(figure.root.rotation.y, facing, clampf(delta * TURNS * maxf(speed, 1.0), 0.0, 1.0))
 		figure.load.visible = neighbors.food + neighbors.seed > i * 4
-		var rate := way.length() * B.TICKS_PER_DAY / B.SECONDS_PER_DAY * STRIDES * speed if is_walking else 0.9
+		var rate := way.length() * Pace.ticks_per_second() * STRIDES * speed if is_walking else 0.9
 		move(figure, ("carry" if figure.load.visible else "walk") if is_walking else "stand", rate if speed > 0.0 else 0.0)
 
 

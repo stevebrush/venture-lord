@@ -397,7 +397,7 @@ static func plan_rows(sim: Colony, tool: WallTool, crew: int) -> Array[Dictionar
 	if cost > free:
 		lumber += "\nThe builders will use more as it comes in"
 	rows.append({"heading": "Lumber", "text": lumber})
-	var days := Palisade.days_left(made, crew) if crew > 0 else -1.0
+	var days := Palisade.days_left(made, crew * sim.work_speed / 100.0) if crew > 0 else -1.0
 	rows.append({"heading": "Time", "text": "Nobody is free to build it" if days < 0 else "%s, with %s%s" % [
 		Widgets.sentence(Widgets.about(days)).trim_suffix("."), Widgets.people(crew), " and enough lumber" if cost > free else ""
 	]})

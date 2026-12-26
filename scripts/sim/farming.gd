@@ -50,7 +50,7 @@ static func unplanted(sim: Colony) -> Array[Building]:
 ## Whether a field dug here could still be planted before it is too late this
 ## year, if everyone who fits were put to digging it.
 static func grows_this_year(sim: Colony, plan: Building) -> bool:
-	var digging := ceili(Construction.days_for(plan, plan.workers_full()))
+	var digging := ceili(Construction.days_for(plan, plan.workers_full() * sim.work_speed / 100.0))
 	return can_plant(sim) and Calendar.days_until(sim.day(), B.PLANT_BY) >= digging
 
 

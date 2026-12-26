@@ -70,7 +70,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 74
+const SAVE_VERSION := 75
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -205,6 +205,7 @@ var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
 ## For testing: nobody gets hungry and nothing spoils.
 var needs_off := false
+var work_speed := 100  ## For testing: percent of how fast people usually work. They walk as they always do.
 var unlock_all := false  ## For testing: everything can be built from the start.
 ## Goes up whenever trees, marks, piles or buildings change, so a view can tell
 ## when it needs to look again.
@@ -690,6 +691,7 @@ func to_dict() -> Dictionary:
 		"news": news.duplicate(true),
 		"news_count": news_count,
 		"needs_off": needs_off,
+		"work_speed": work_speed,
 		"next_building_id": next_building_id,
 		"map": map.to_dict(),
 		"weather": weather.to_dict(),
@@ -813,6 +815,7 @@ func from_dict(data: Dictionary) -> void:
 	news.assign(_whole_numbers(data["news"]))
 	news_count = int(data["news_count"])
 	needs_off = data["needs_off"]
+	work_speed = int(data["work_speed"])
 	next_building_id = int(data["next_building_id"])
 	map.from_dict(data["map"])
 	weather.from_dict(data["weather"])

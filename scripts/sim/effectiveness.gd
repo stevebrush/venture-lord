@@ -445,15 +445,16 @@ static func _add_crew(reasons: Array[Dictionary], sim: Colony, building: Buildin
 	var gloomy := 0
 	var lost_sick := 0.0
 	var lost_gloomy := 0.0
+	var full := sim.work_speed / 100.0
 	for id in ids:
 		var settler := sim.settler_by_id(id)
 		var pace := 0.0 if settler.refuses else Morale.pace(sim, settler) / 100.0
 		if settler.sick > 0:
 			sick += 1
-			lost_sick += maxf(0.0, 1.0 - pace)
-		elif pace < 1.0:
+			lost_sick += maxf(0.0, full - pace)
+		elif pace < full:
 			gloomy += 1
-			lost_gloomy += 1.0 - pace
+			lost_gloomy += full - pace
 	_add_gain(reasons, Why.SICK, now, made_by.call(hands + lost_sick), {"count": sick})
 	_add_gain(reasons, Why.GLOOMY, now, made_by.call(hands + lost_gloomy), {"count": gloomy})
 
