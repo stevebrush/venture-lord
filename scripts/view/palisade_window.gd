@@ -61,7 +61,7 @@ func refresh(sim: Colony, tool: WallTool, crew: int) -> void:
 		WallTool.Doing.MOVING:
 			_hint.text = "Click where this corner should go."
 		_:
-			_hint.text = "Drag a corner to move it, or click it to add a bulwark. Click the wall to add a gate."
+			_hint.text = "There is a bulwark at every corner. Drag one to move it. Click the wall to add a gate or another corner."
 	_rows.visible = tool.made != null
 	if _rows.visible:
 		_rows.show_rows(WarWords.plan_rows(sim, tool, crew))

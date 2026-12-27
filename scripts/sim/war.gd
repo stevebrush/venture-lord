@@ -476,7 +476,6 @@ static func make_peace(sim: Colony, in_corn: bool) -> String:
 ## Commands:
 ##   {"type": "raise_palisade", "corners": Array[Vector2i], "gates": Array[Vector2i], "bulwarks": Array[Vector2i], "workers": Array[int]}
 ##   {"type": "modify_palisade", "id": int, and the same}
-##   {"type": "clear_for_palisade", "id": int}  has a lumber camp fell the trees in its way
 ##   {"type": "drill", "on": bool}  the men at the bulwarks, on Saturdays
 ##   {"type": "alarm", "order": Battle.Order}  what to do, when they come
 ##   {"type": "march", "aim": Expedition.Aim, "count": int}  on their town, for corn
@@ -490,8 +489,6 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return Palisade.raise(sim, command["corners"], command["gates"], command["bulwarks"], command["workers"])
 		"modify_palisade":
 			return Palisade.modify(sim, command["id"], command["corners"], command["gates"], command["bulwarks"], command["workers"])
-		"clear_for_palisade":
-			return Palisade.clear_trees(sim, command["id"])
 		"drill":
 			return Militia.rule_drill(sim, command["on"])
 		"alarm":
@@ -505,4 +502,4 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 	return "Unknown command."
 
 
-const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "clear_for_palisade", "drill", "alarm", "march", "make_peace", "answer"]
+const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "drill", "alarm", "march", "make_peace", "answer"]

@@ -3,7 +3,8 @@ extends RefCounted
 ##
 ## People go to a kitchen when they are hungry, eat what the rations allow, and go
 ## back to what they were doing. If no meals are to be had, they eat cold food from
-## the stores, which uses it up faster.
+## the stores, which uses it up faster. Whoever works far from both takes cold food along, and
+## comes back when it is gone.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -15,6 +16,7 @@ const Discipline := preload("res://scripts/sim/discipline.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -35,6 +37,8 @@ static func days_of_food(sim: Colony) -> float:
 	var food := sim.total_food() * Kitchens.barrel_lasts(sim)
 	for building in sim.buildings:
 		food += building.cooked + building.opened
+	for settler in sim.settlers:
+		food += settler.packed
 	var daily := eaten_a_day(sim)
 	return food / daily if daily > 0.0 else 0.0
 
@@ -134,12 +138,98 @@ static func go_to_eat(sim: Colony, settler: Settler) -> bool:
 			kitchen = store
 	if kitchen == null and Households.loft_feeds(sim, settler):
 		kitchen = Households.house_of(sim, settler)
+	if settler.packed > 0 and (kitchen == null or _gap(settler, kitchen) > B.EATS_WITHIN or not _works_far_off(sim, settler)):
+		_eat_what_they_brought(sim, settler)
+		return true
 	if kitchen == null:
 		return false
 	settler.clear_task()
 	settler.task = Settler.Task.EAT
 	settler.to_id = kitchen.id
 	return Tasks.set_off(sim, settler)
+
+
+# --- Taking food along -------------------------------------------------------
+
+
+## Whether there is nothing to eat near a place, hot or cold.
+static func is_far_from_food(sim: Colony, place: Building) -> bool:
+	var here := Kitchens.middle(place.rect())
+	return not Households.has_cooks_near(sim, here) and not sim.buildings.any(func(each: Building) -> bool:
+		return each.is_food_store() and each.done and each.fresh() > 0 and Kitchens.middle(each.rect()).distance_to(here) <= B.EATS_WITHIN
+	)
+
+
+static func _works_far_off(sim: Colony, settler: Settler) -> bool:
+	var site := sim.building_by_id(settler.site) if settler.site > 0 else null
+	return site != null and is_far_from_food(sim, site)
+
+
+## Before they set off for work that is far from any food, people eat, unless they have just done so, and take
+## some along from the closest store. Those who are already far from the stores go on without. Returns
+## whether someone is seeing to that.
+static func pack_first(sim: Colony, settler: Settler) -> bool:
+	if settler.packed > 0 or settler.site <= 0 or settler.refuses or sim.needs_off or Militia.must_stay(sim, settler) or not _works_far_off(sim, settler):
+		return false
+	var store := _store_to_pack_from(sim, settler)
+	if store == null:
+		return false
+	if settler.burned >= B.EAT_AFTER / 2 and go_to_eat(sim, settler):
+		return true
+	settler.clear_task()
+	settler.task = Settler.Task.EAT
+	settler.to_id = store.id
+	return Tasks.set_off(sim, settler)
+
+
+## The closest store near them, sooner one with something in it that hasn't gone bad, or null.
+static func _store_to_pack_from(sim: Colony, settler: Settler) -> Building:
+	var claims := Claims.of(sim)
+	for foods: Array[B.Good] in [B.FRESH, B.FOODS]:
+		var best: Building = null
+		for store in sim.buildings:
+			if not store.is_food_store() or not store.done or _cold_food(store, claims) not in foods or _gap(settler, store) > B.EATS_WITHIN:
+				continue
+			if (best == null or _gap(settler, store) < _gap(settler, best)) and sim.map.reachable(settler.cell(), seat(sim, settler, store.id)):
+				best = store
+		if best != null:
+			return best
+	return null
+
+
+static func _pack(sim: Colony, settler: Settler, store: Building) -> void:
+	_open_barrels(sim, store, B.PACKS)
+	settler.packed = mini(B.PACKS, store.opened)
+	settler.packed_bad = store.rancid
+	store.opened -= settler.packed
+
+
+## They sit down where they are.
+static func _eat_what_they_brought(sim: Colony, settler: Settler) -> void:
+	var place := sim.building_by_id(settler.site) if settler.site > 0 else sim.buildings[0]
+	settler.clear_task()
+	settler.task = Settler.Task.EAT
+	settler.to_id = place.id
+	settler.meal = B.EAT_TICKS
+	settler.last_meal = Settler.Meal.COLD
+	var wanted := settler.portion(ration_for(sim, settler))
+	var served := mini(wanted, settler.packed)
+	settler.packed -= served
+	_swallow(settler, served, wanted, Water.harm(sim, Water.water_near(sim, place)), settler.packed_bad)
+
+
+## What they eat and drink, and the harm that it does.
+static func _swallow(settler: Settler, served: int, wanted: int, drank: int, ate: int) -> void:
+	settler.drank = drank
+	settler.ate = ate
+	var harm := (drank + ate) * served / B.MEAL
+	var from_food := ate * served / B.MEAL
+	Health.taint(settler, Settler.Cause.WATER, harm - from_food)
+	Health.taint(settler, Settler.Cause.FOOD, from_food)
+	settler.eat(served, wanted)
+
+
+# --- Where to eat ------------------------------------------------------------
 
 
 ## Someone's house, if they have food there and are close enough to go home for it, or null.
@@ -281,6 +371,11 @@ static func seat(sim: Colony, settler: Settler, kitchen_id: int) -> Vector2i:
 static func eat(sim: Colony, settler: Settler) -> void:
 	if settler.meal == 0:
 		var kitchen := sim.building_by_id(settler.to_id)
+		if kitchen.is_food_store() and settler.packed == 0 and not sim.needs_off and _works_far_off(sim, settler):
+			_pack(sim, settler, kitchen)
+			if settler.burned < B.EAT_AFTER / 2 and settler.packed > 0:
+				settler.clear_task()
+				return
 		# At their own table they eat what they like.
 		var wanted := settler.portion(B.Ration.FULL if kitchen.kind == Defs.HOUSE else ration_for(sim, settler))
 		var is_cold := kitchen.job() != Defs.Job.COOK or (kitchen.cooked == 0 and Kitchens.is_unmanned(sim, kitchen))
@@ -294,18 +389,12 @@ static func eat(sim: Colony, settler: Settler) -> void:
 		settler.last_meal = Settler.Meal.COLD if is_cold and not is_home else Settler.Meal.HOT
 		if kitchen.kind == Defs.KITCHEN and not is_cold:
 			settler.last_meal = Settler.Meal.BAKED
-		settler.drank = Water.harm(sim, Water.water_near(sim, kitchen)) if is_cold else kitchen.taint
-		settler.ate = kitchen.rancid
-		var harm := (settler.drank + settler.ate) * served / B.MEAL
-		var from_food := settler.ate * served / B.MEAL
-		Health.taint(settler, Settler.Cause.WATER, harm - from_food)
-		Health.taint(settler, Settler.Cause.FOOD, from_food)
+		_swallow(settler, served, wanted, Water.harm(sim, Water.water_near(sim, kitchen)) if is_cold else kitchen.taint, kitchen.rancid)
 		if is_cold:
 			kitchen.opened -= served
 			WaterHouse.drink(sim, kitchen, served)
 		else:
 			kitchen.cooked -= served
-		settler.eat(served, wanted)
 		settler.meal = B.EAT_TICKS
 	settler.meal -= 1
 	if settler.meal == 0:

@@ -346,46 +346,15 @@ static func wrong(sim: Colony, made: Building) -> Dictionary[Vector2i, String]:
 	return found
 
 
-## The parts still to be put up that have a tree in the way. They wait until it is felled.
+## The parts still to be put up that have a tree in the way. It is cut down when they begin, and its
+## lumber is lost: see _clear_way().
 static func in_trees(sim: Colony, made: Building) -> Array[Vector2i]:
 	return made.rising.filter(func(cell: Vector2i) -> bool: return sim.map.trees.has(cell))
 
 
-## The next cell of it that can be put up now, or NOWHERE.
-static func next_up(sim: Colony, made: Building) -> Vector2i:
-	for cell in made.rising:
-		if not sim.map.trees.has(cell):
-			return cell
-	return Colony.NOWHERE
-
-
-## Whether nothing is left to do but what has trees in the way.
-static func waits_for_trees(sim: Colony, made: Building) -> bool:
-	return made.kind == Defs.PALISADE and not made.dismantling and made.falling.is_empty() and not made.rising.is_empty() and next_up(sim, made) == Colony.NOWHERE
-
-
-## Has the closest lumber camp fell whatever is in its way.
-static func clear_trees(sim: Colony, id: int) -> String:
-	var made := sim.building_by_id(id)
-	if made == null or made.kind != Defs.PALISADE:
-		return "There is no palisade there."
-	var camp: Building = null
-	for each in sim.buildings:
-		if each.kind == Defs.LUMBER_CAMP and each.done and not each.dismantling:
-			if camp == null or WorldMap.distance(each.cell, made.cell) < WorldMap.distance(camp.cell, made.cell):
-				camp = each
-	if camp == null:
-		return "It takes a lumber camp to fell them."
-	for cell in in_trees(sim, made):
-		if not sim.map.marked.has(cell):
-			sim.map.marked[cell] = camp.id
-	sim.revision += 1
-	return ""
-
-
-## Whether trees in its way are marked for nobody to fell.
-static func has_trees_to_mark(sim: Colony, made: Building) -> bool:
-	return in_trees(sim, made).any(func(cell: Vector2i) -> bool: return not sim.map.marked.has(cell))
+## The next cell of it to be put up, or NOWHERE.
+static func next_up(made: Building) -> Vector2i:
+	return Colony.NOWHERE if made.rising.is_empty() else made.rising[0]
 
 
 ## Why it can't go here, or "" if it can.
@@ -462,31 +431,21 @@ static func reach_of(men: int) -> float:
 	return W.BULWARK_REACH * minf(1.0, men / float(W.MEN_TO_COVER))
 
 
-## The stretches of a wall between one corner and the next, each with the "cells" in it, how many are
-## "bare", and the "middle" of the longest stretch that is, or of all of it if none are.
-static func sides(made: Building, covered: Dictionary[Vector2i, bool]) -> Array[Dictionary]:
+## The stretches of a wall, each of them between two corners and either all "covered" or all bare, with the
+## "cells" in it and its "middle".
+static func stretches(made: Building, covered: Dictionary[Vector2i, bool]) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
-	var by_side: Dictionary[int, Array] = {}
-	for piece in pieces(made.corners):
-		if part_at(made, piece.cell) not in [Part.NONE, Part.BULWARK]:
-			by_side.get_or_add(piece.side, []).append(piece)
-	for side in by_side:
-		var run: Array[Piece] = []
-		var longest: Array[Piece] = []
-		var bare := 0
-		for piece: Piece in by_side[side]:
-			if covered.has(piece.cell):
-				run = []
-				continue
-			bare += 1
-			run.append(piece)
-			if run.size() > longest.size():
-				longest = run.duplicate()
-		var shown: Array = by_side[side] if longest.is_empty() else longest
+	var run: Array[Piece] = []
+	var line := pieces(made.corners).filter(func(piece: Piece) -> bool: return part_at(made, piece.cell) not in [Part.NONE, Part.BULWARK])
+	for i in line.size():
+		run.append(line[i])
+		if i + 1 < line.size() and line[i + 1].side == line[i].side and covered.has(line[i + 1].cell) == covered.has(line[i].cell):
+			continue
 		found.append({
-			"cells": by_side[side].map(func(piece: Piece) -> Vector2i: return piece.cell), "bare": bare,
-			"middle": ((shown[0] as Piece).at + (shown[-1] as Piece).at) / 2.0,
+			"cells": run.map(func(piece: Piece) -> Vector2i: return piece.cell), "covered": covered.has(line[i].cell),
+			"middle": (run[0].at + run[-1].at) / 2.0,
 		})
+		run = []
 	return found
 
 
@@ -525,7 +484,7 @@ static func raise(sim: Colony, corners: Array[Vector2i], gates: Array[Vector2i],
 	for other in standing(sim):
 		made.number = maxi(made.number, other.number + 1)
 	sim.buildings.append(made)
-	_clear_stumps(sim, made)
+	_clear_way(sim, made)
 	sim.revision += 1
 	return preload("res://scripts/sim/crews.gd").send_workers(sim, made.id, workers)
 
@@ -547,7 +506,7 @@ static func modify(sim: Colony, id: int, corners: Array[Vector2i], gates: Array[
 		if wall.up.has(piece.cell):
 			wall.up[piece.cell] = _set_down(piece, wall.up[piece.cell][Up.PART])
 	measure(wall)
-	_clear_stumps(sim, wall)
+	_clear_way(sim, wall)
 	sim.revision += 1
 	if wall.falling.is_empty() and wall.rising.is_empty():
 		wall.done = true
@@ -556,8 +515,12 @@ static func modify(sim: Colony, id: int, corners: Array[Vector2i], gates: Array[
 	return "" if workers.is_empty() else preload("res://scripts/sim/crews.gd").send_workers(sim, id, workers)
 
 
-static func _clear_stumps(sim: Colony, made: Building) -> void:
+## Cuts down whatever stands in the way at once, so that nobody has to wait for a lumber camp. The wood is
+## wasted, which is what it costs.
+static func _clear_way(sim: Colony, made: Building) -> void:
 	for cell in cells(made):
+		if sim.map.trees.has(cell):
+			sim.map.fell_tree(cell)
 		sim.map.clear_stumps(Rect2i(cell, Vector2i.ONE))
 
 
@@ -570,7 +533,7 @@ static func lumber_free(sim: Colony) -> int:
 static func can_work(sim: Colony, made: Building) -> bool:
 	if not made.falling.is_empty():
 		return true
-	var next := next_up(sim, made)
+	var next := next_up(made)
 	return next != Colony.NOWHERE and _in_hand(made) >= W.HALF_LOADS[part_at(made, next)]
 
 
@@ -581,15 +544,13 @@ static func _in_hand(made: Building) -> int:
 ## Whether people are there and have nothing to build with.
 static func lacks_lumber(sim: Colony, made: Building) -> bool:
 	return (
-		made.kind == Defs.PALISADE and not made.done and not made.dismantling and not waits_for_trees(sim, made) and not can_work(sim, made)
+		made.kind == Defs.PALISADE and not made.done and not made.dismantling and not can_work(sim, made)
 		and not sim.workers_at(made.id).is_empty() and sim.on_the_way(made, B.Good.TIMBER) == 0 and lumber_free(sim) <= 0
 	)
 
 
 ## They fetch enough to be going on with, and then build.
 static func find_work(sim: Colony, settler: Settler, claims: Claims, made: Building) -> bool:
-	if waits_for_trees(sim, made):
-		return false
 	var coming: int = claims.inbound.get(Vector2i(made.id, B.Good.TIMBER), 0)
 	var wanted := mini(made.timber_missing(), maxi(W.AT_HAND, sim.workers_at(made.id).size()) - made.delivered) - coming
 	if wanted > 0:
@@ -612,7 +573,7 @@ static func build(sim: Colony, settler: Settler, made: Building) -> void:
 			_take_out(sim, made, cell)
 			_finish_if_done(sim, made)
 	else:
-		var cell := next_up(sim, made)
+		var cell := next_up(made)
 		if made.work >= W.WALL_WORK[part_at(made, cell)]:
 			made.work = 0
 			_put_up(sim, made, cell)
@@ -709,8 +670,6 @@ static func finish_now(sim: Colony, made: Building) -> void:
 	while not made.falling.is_empty():
 		_take_out(sim, made, made.falling[0])
 	made.delivered += made.timber_missing()
-	for cell in in_trees(sim, made):
-		sim.map.fell_tree(cell)
 	while not made.rising.is_empty():
 		_put_up(sim, made, made.rising[0])
 	made.work = 0
@@ -726,7 +685,7 @@ static func is_in_the_way(made: Building, rect: Rect2i, is_open := false) -> boo
 
 ## Where a builder stands: by the part of it that is going up now, on the side toward the camp.
 static func work_cell(sim: Colony, settler: Settler, made: Building) -> Vector2i:
-	var those: Array[Vector2i] = made.falling if not made.falling.is_empty() else made.rising.filter(func(cell: Vector2i) -> bool: return not sim.map.trees.has(cell))
+	var those: Array[Vector2i] = made.falling if not made.falling.is_empty() else made.rising
 	if made.dismantling:
 		those = Array(made.up.keys(), TYPE_VECTOR2I, "", null)
 		those.reverse()

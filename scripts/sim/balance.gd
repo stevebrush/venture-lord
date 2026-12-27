@@ -161,7 +161,7 @@ const LEAST_TREES := 60  ## this many trees.
 const SEEN_AT_SEA := Vector2i(28, 24)  ## How far out, and to the left, they first saw the coast.
 const COST_OPEN := 1.0
 const COST_MARSH := 1.5
-const COST_FORD := 3.0
+const COST_FORD := 1.5  ## Knee deep.
 const COST_TREE := 1.0  ## Added to the ground's own cost.
 const COST_WALLED := 30.0  ## Added, when choosing a way, inside a graveyard's wall.
 const COST_SLOPE := 0.5  ## The same, for each step from the bottom of a slope to the top.
@@ -664,6 +664,7 @@ const OUTPOST_REACH := 15
 
 ## People would sooner eat cold food this close to them than walk farther to a cook fire.
 const EATS_WITHIN := 15.0
+const PACKS := 2 * EAT_AFTER  ## Food that people take along to work farther than that from any. Two meals.
 const IDLE_EATS_WITHIN := 30.0  ## The same for those with no work, who have the time.
 ## What cooks could turn out feeds only this many in a hundred of the people it might, as
 ## they don't come to eat evenly. Only for telling the player how many a kitchen feeds.

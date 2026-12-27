@@ -458,6 +458,7 @@ func test_supply_fire_comes_once() -> void:
 	_run(sim, 5)
 	check(sim.building_by_id(home.id) == null, "it still stands")
 	check(sim.settlers.all(func(each: Settler) -> bool: return each.home != home.id), "people live in the ashes")
+	sim.apply_command({"type": "dev_sick", "count": 0})  # Nobody who is sick can build.
 	home = _roof(sim, Defs.BUNKHOUSE, sim.map.landing)
 	home.add(B.Good.TIMBER, 40)
 	_run(sim, 10)

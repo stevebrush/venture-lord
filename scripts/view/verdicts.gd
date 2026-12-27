@@ -84,7 +84,7 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.NO_STORES:
 			return "No stores are close enough for a cooper to keep their casks tight."
 		Why.FAR_MEALS:
-			return "There is nothing to eat within %s, so its people lose much of the day to walking. A cook fire or a store close by would help." % Widgets.feet(B.EATS_WITHIN)
+			return "There is nothing to eat within %s, so its people live on cold food that they carry there, and walk back when it is gone. A cook fire or a store close by would help." % Widgets.feet(B.EATS_WITHIN)
 		Why.NO_WATER:
 			return "Nobody knows of any water fit to carry."
 		Why.NO_COOKS:

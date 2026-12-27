@@ -57,6 +57,7 @@ const DeskWindow := preload("res://scripts/view/desk_window.gd")
 const MenuWindow := preload("res://scripts/view/menu_window.gd")
 const DevPanel := preload("res://scripts/view/dev_panel.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
+const Ticker := preload("res://scripts/view/ticker.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -115,13 +116,15 @@ var _date: Label
 var _stores: HBoxContainer
 var _counts: Dictionary[String, Label] = {}  ## For each thing counted in the top bar.
 var _speed_buttons: Dictionary[int, Button] = {}
+var _speed := 0
+var _is_planning := false
 var _build_button: Button
 var _map_button: Button
 var _mood: Label
 var _mood_bar: ProgressBar
-var _hint: Label
+var _hint: Ticker
 var _turn_button: Button
-var _under_mouse: Label
+var _under_mouse: Ticker
 var _tools: HBoxContainer
 var _dev_button: Button
 
@@ -226,6 +229,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _message_left > 0.0:
 		_message_left -= delta
+		if _message_left <= 0.0 and not _hint.is_read():
+			_message_left = 0.01
 		if _message_left <= 0.0:
 			_show_tool_hint()
 	for i in range(_news_left.size() - 1, -1, -1):
@@ -555,8 +560,20 @@ func toggle_dev() -> void:
 
 
 func show_speed(speed: int) -> void:
+	_speed = speed
 	for each in _speed_buttons:
-		_speed_buttons[each].set_pressed_no_signal(each == speed)
+		_speed_buttons[each].set_pressed_no_signal(each == (0 if _is_planning else speed))
+
+
+## The clock waits while the player chooses what to build and where, whatever its speed is set to.
+func show_planning(is_planning: bool) -> void:
+	if is_planning == _is_planning:
+		return
+	_is_planning = is_planning
+	for each in _speed_buttons:
+		_speed_buttons[each].disabled = is_planning
+		_speed_buttons[each].tooltip_text = "Everything waits while you build" if is_planning else SPEED_KEYS[each]
+	show_speed(_speed)
 
 
 ## `can_turn` is whether what is being placed can be turned round.
@@ -598,7 +615,7 @@ func _show_tool_hint() -> void:
 
 func _show_hint(text: String, color: Color) -> void:
 	_hint.text = text
-	Widgets.tint(_hint, color)
+	_hint.tint(color)
 
 
 # --- Making the panels -------------------------------------------------------
@@ -678,14 +695,12 @@ func _make_bottom_bar(root: Control) -> void:
 	_mood_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_mood_bar.tooltip_text = "How happy people are, all together. In high spirits, they work up to %d%% faster and fall sick less" % B.SPIRITS_MOST
 	left.add_child(_mood_bar)
-	_hint = Widgets.label()
-	_under_mouse = Widgets.label()
-	Widgets.tint(_under_mouse, Widgets.INK_FADED)
-	for label: Label in [_hint, _under_mouse]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.clip_text = true
-		row.add_child(label)
+	_hint = Ticker.new()
+	_under_mouse = Ticker.new()
+	_under_mouse.tint(Widgets.INK_FADED)
+	for line: Ticker in [_hint, _under_mouse]:
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(line)
 	_date = Widgets.label()
 	_date.custom_minimum_size.x = SIDE_WIDTH
 	_date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

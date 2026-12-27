@@ -151,15 +151,14 @@ static func _graves_full() -> Dictionary:
 	return pen.finish()
 
 
-## Hangs over a stretch of palisade that men at a bulwark would keep anyone from climbing: a shield.
+## Hangs over a stretch of palisade that men at a bulwark would keep anyone from climbing: a ticked box.
 static func _protected() -> Dictionary:
 	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
-	pen.ellipse(Vector2.ZERO, Vector2(13, 13), Color(0.13, 0.30, 0.12))
-	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), Color(0.95, 0.88, 0.71))
-	var green := Color(0.24, 0.47, 0.19)
-	pen.poly([Vector2(-6.4, -7), Vector2(6.4, -7), Vector2(6.4, 0.6), Vector2(4.4, 4.8), Vector2(0, 8.4), Vector2(-4.4, 4.8), Vector2(-6.4, 0.6)], green)
-	pen.line(Vector2(-3.2, -0.4), Vector2(-0.6, 2.6), 2.0, Color(0.95, 0.88, 0.71))
-	pen.line(Vector2(-0.6, 2.6), Vector2(3.8, -3.6), 2.0, Color(0.95, 0.88, 0.71))
+	var green := Color(0.16, 0.42, 0.14)
+	pen.poly([Vector2(-11, -11), Vector2(11, -11), Vector2(11, 11), Vector2(-11, 11)], green.darkened(0.35))
+	pen.poly([Vector2(-9, -9), Vector2(9, -9), Vector2(9, 9), Vector2(-9, 9)], Color(0.95, 0.88, 0.71))
+	pen.line(Vector2(-5.4, 0.2), Vector2(-1.6, 4.8), 3.2, green)
+	pen.line(Vector2(-1.6, 4.8), Vector2(5.8, -5.0), 3.2, green)
 	return pen.finish()
 
 

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Planning a palisade, or a change to one: a click for each corner, and then moving them about, and
-## putting bulwarks and gates in. It only knows what is planned, and changes nothing in the colony. A
+## putting gates in. There is a bulwark at every corner. It only knows what is planned, and changes nothing in the colony. A
 ## plan is kept until it is built or begun again, so that the player can look at other things first.
 
 const Approach := preload("res://scripts/sim/approach.gd")
@@ -17,7 +17,6 @@ const TO_SHORE := 3.5  ## The same, for the shore from the water.
 
 var corners: Array[Vector2i] = []  ## If the last is the first again, it goes right round.
 var gates: Array[Vector2i] = []
-var bulwarks: Array[Vector2i] = []
 var edits := 0  ## The id of the wall that this would change, or 0.
 var doing := Doing.LOOKING
 var moving := -1  ## Which corner is following the mouse.
@@ -26,13 +25,12 @@ var made: Building = null  ## All of it as planned, with the mouse as the next c
 var problem := ""
 var wrong: Dictionary[Vector2i, String] = {}  ## The parts that can't be where they are.
 var covered: Dictionary[Vector2i, bool] = {}  ## Those that a bulwark would protect, or that nobody could get at to climb.
-var in_trees: Dictionary[Vector2i, bool] = {}  ## Those that wait for a tree to be felled.
+var in_trees: Dictionary[Vector2i, bool] = {}  ## Those that a tree would be cut down for.
 
 var does := {}  ## What it would do. See Approach.with_wall(). Empty while it is being drawn.
 
 var _was := Vector2i.ZERO  ## Where the corner that is moving was,
-var _gates_were: Array[Vector2i] = []  ## and the gates, and the bulwarks.
-var _bulwarks_were: Array[Vector2i] = []
+var _gates_were: Array[Vector2i] = []  ## and the gates.
 var _seen := []
 
 
@@ -44,7 +42,6 @@ func is_round() -> bool:
 func clear() -> void:
 	corners.clear()
 	gates.clear()
-	bulwarks.clear()
 	edits = 0
 	doing = Doing.LOOKING
 	moving = -1
@@ -71,7 +68,6 @@ func change(sim: Colony, wall: Building) -> void:
 	edits = wall.id
 	corners.assign(wall.corners)
 	gates.assign(wall.gates)
-	bulwarks.assign(wall.bulwarks)
 	work_out(sim)
 
 
@@ -86,7 +82,7 @@ func put_down(sim: Colony) -> void:
 
 func has_changes(sim: Colony) -> bool:
 	var wall := sim.building_by_id(edits)
-	return wall == null or [corners, gates, bulwarks] != [wall.corners, wall.gates, wall.bulwarks]
+	return wall == null or [corners, gates, made.bulwarks if made != null else []] != [wall.corners, wall.gates, wall.bulwarks]
 
 
 # --- Where the mouse is ------------------------------------------------------
@@ -153,7 +149,7 @@ func work_out(sim: Colony, next := Colony.NOWHERE) -> void:
 	var line := corners.duplicate()
 	if next != Colony.NOWHERE and not line.is_empty():
 		line.append(next)
-	var seen := [line, gates.duplicate(), bulwarks.duplicate(), edits, sim.revision, doing == Doing.DRAWING]
+	var seen := [line, gates.duplicate(), edits, sim.revision, doing == Doing.DRAWING]
 	if seen == _seen:
 		return
 	_seen = seen
@@ -165,7 +161,7 @@ func work_out(sim: Colony, next := Colony.NOWHERE) -> void:
 		in_trees.clear()
 		does = {}
 		return
-	made = Palisade.plan(sim, line, gates, bulwarks, edits)
+	made = Palisade.plan(sim, line, gates, line, edits)
 	made.id = Building.PLANNED
 	wrong = Palisade.wrong(sim, made)
 	covered = Palisade.full_cover(made)
@@ -215,7 +211,7 @@ func draw_on() -> void:
 func back(sim: Colony) -> bool:
 	if corners.is_empty():
 		return false
-	bulwarks.erase(corners.pop_back())
+	corners.pop_back()
 	doing = Doing.DRAWING
 	work_out(sim)
 	return true
@@ -229,7 +225,6 @@ func take_corner(index: int) -> void:
 	moving = index
 	_was = corners[index]
 	_gates_were = gates.duplicate()
-	_bulwarks_were = bulwarks.duplicate()
 
 
 ## Leaves the corner that was moving where it is now.
@@ -244,7 +239,6 @@ func drop_corner() -> void:
 		return
 	_set_at(moving, _was)
 	gates = _gates_were
-	bulwarks = _bulwarks_were
 	set_corner()
 
 
@@ -255,7 +249,7 @@ func _set_at(index: int, to: Vector2i) -> void:
 		corners[-1] = to
 
 
-## Its bulwark goes with it, and gates keep their places along the stretches on each side.
+## Gates keep their places along the stretches on each side.
 func _put_corner(sim: Colony, index: int, to: Vector2i) -> void:
 	if to == corners[index] or not WorldMap.WHOLE.has_point(to) or corners.has(to):
 		return
@@ -265,11 +259,7 @@ func _put_corner(sim: Colony, index: int, to: Vector2i) -> void:
 		line[-1] = _was
 	var before := Palisade.pieces(line)
 	_set_at(index, to)
-	if _bulwarks_were.has(_was):
-		bulwarks = _bulwarks_were.duplicate()
-		bulwarks.erase(_was)
-		bulwarks.append(to)
-	var wall := Palisade.plan(sim, corners, [] as Array[Vector2i], bulwarks, edits)
+	var wall := Palisade.plan(sim, corners, [] as Array[Vector2i], corners, edits)
 	gates.clear()
 	for gate in _gates_were:
 		for piece in before:
@@ -294,7 +284,6 @@ func add_corner(sim: Colony, cell: Vector2i) -> int:
 
 func remove_corner(sim: Colony, index: int) -> void:
 	var goes_round := is_round()
-	bulwarks.erase(corners[index])
 	corners.remove_at(index)
 	if goes_round and index == 0:
 		corners[-1] = corners[0]
@@ -302,14 +291,6 @@ func remove_corner(sim: Colony, index: int) -> void:
 		corners.pop_back()
 	if corners.size() < 2:
 		clear()
-	work_out(sim)
-
-
-func turn_bulwark(sim: Colony, cell: Vector2i) -> void:
-	if bulwarks.has(cell):
-		bulwarks.erase(cell)
-	else:
-		bulwarks.append(cell)
 	work_out(sim)
 
 

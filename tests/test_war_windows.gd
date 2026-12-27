@@ -101,25 +101,24 @@ func test_drawing_the_palisade() -> void:
 	check(walls.doing == WallTool.Doing.LOOKING and _main._hud.palisade.visible, "Escape ends the drawing and not the window")
 	check_eq(walls.corners, line, "all of it is there")
 	check(Palisade.standing(sim).is_empty(), "nothing is started yet")
-	check(_labels().contains("No bulwarks, so nobody can shoot"), "it says that there is nobody to protect it")
-	check(_main._map.signs.count("wall") > 0 and _main._map.signs.count("wall0") == 0, "a sign over each stretch says so")
 
 	# A corner, and what can be done with it.
 	var menu := _main._hud.wall_menu
-	for corner in made.bulwarks:
-		await _click(_main._map.screen_at(corner))
-		check(menu.visible and menu.buttons[WallMenu.What.BULWARK].text == "Add a bulwark", "a click on a corner asks what to do with it")
-		await _click(menu.buttons[WallMenu.What.BULWARK].get_global_rect().get_center())
-	check_eq(walls.bulwarks.size(), made.bulwarks.size(), "a bulwark at each")
-	check(not menu.visible and _labels().contains("2 at"), "it says how many men that takes")
-	var bare := Palisade.sides(walls.made, walls.covered).filter(func(side: Dictionary) -> bool: return side["bare"] == 0).size()
-	check(bare > 0 and _main._map.signs.count("wall0") == bare, "the signs show what they protect")
+	check_eq(walls.made.bulwarks.size(), Dictionary(line.reduce(func(all: Dictionary, each: Vector2i) -> Dictionary:
+		all[each] = true
+		return all, {})).size(), "a bulwark at each corner")
+	await _click(_main._map.screen_at(line[1]))
+	check(menu.visible and menu.buttons[WallMenu.What.MOVE].visible and not menu.buttons[WallMenu.What.GATE].visible, "a click on a corner asks what to do with it")
+	menu.hide()
+	check(_labels().contains("2 at"), "it says how many men that takes")
+	var bare := Palisade.stretches(walls.made, walls.covered).filter(func(each: Dictionary) -> bool: return each["covered"]).size()
+	check(bare > 0 and _main._map.signs.count("wall_safe") == bare, "the signs show what they protect")
 
 	# Moving it.
 	var from := walls.corners[1]
 	var to := from + Vector2i(sim.map.inland()) * 2
 	await _drag(_main._map.screen_at(from), _main._map.screen_at(to))
-	check(walls.corners[1] == to and walls.bulwarks.has(to) and not walls.bulwarks.has(from), "it is dragged, and its bulwark with it")
+	check(walls.corners[1] == to and walls.made.bulwarks.has(to) and not walls.made.bulwarks.has(from), "it is dragged, and its bulwark with it")
 	check(walls.doing == WallTool.Doing.LOOKING and not menu.visible, "and left there")
 	await _click(_main._map.screen_at(to))
 	await _click(menu.buttons[WallMenu.What.MOVE].get_global_rect().get_center())
@@ -129,7 +128,7 @@ func test_drawing_the_palisade() -> void:
 	check_eq(walls.corners[1], from, "to wherever that is")
 	_key(KEY_ESCAPE)
 	await _frames(2)
-	check(walls.corners[1] == to and walls.bulwarks.has(to), "Escape puts it back")
+	check(walls.corners[1] == to and walls.made.bulwarks.has(to), "Escape puts it back")
 	await _drag(_main._map.screen_at(to), _main._map.screen_at(from))
 
 	# A gate.
@@ -153,7 +152,7 @@ func test_drawing_the_palisade() -> void:
 	check(not _main._map.palisade.is_planning(), "the picture is gone")
 	_main._choose_place_for(Defs.PALISADE)
 	await _frames(2)
-	check(walls.corners == kept and walls.gates.size() == 1 and walls.bulwarks.size() == made.bulwarks.size(), "it is still there")
+	check(walls.corners == kept and walls.gates.size() == 1 and walls.made.bulwarks.size() >= 2, "it is still there")
 
 	# Building it, with far too little lumber.
 	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": -235})
@@ -180,13 +179,63 @@ func test_drawing_the_palisade() -> void:
 	check(_main._tool == Hud.Tool.WALL and walls.edits == wall.id and walls.corners == wall.corners, "it can be drawn again")
 	check(_main._map.palisade.hidden == wall.id, "in place of the real one")
 	check(_main._hud.palisade.build.disabled, "there is nothing to change yet")
-	walls.turn_bulwark(sim, made.bulwarks[0])
+	for step: Vector2i in [Vector2i(0, 2), Vector2i(0, -2), Vector2i(2, 0), Vector2i(-2, 0), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+		walls.take_corner(1)
+		walls.hover(sim, line[1] + step)
+		if walls.problem == "":
+			break
+		walls.drop_corner()
+	walls.set_corner()
 	await _frames(2)
-	check(not _main._hud.palisade.build.disabled and _labels().contains("has to come down"), "now there is")
+	check(not _main._hud.palisade.build.disabled and _labels().contains("has to come down"), "now there is: %s" % walls.problem)
 	await _click(_button("Make the changes"))
 	await _frames(2)
-	check(not wall.done and wall.falling.size() == 1 and not wall.bulwarks.has(made.bulwarks[0]), "that is done to it")
+	check(not wall.done and not wall.falling.is_empty() and not wall.bulwarks.has(line[1]), "that is done to it")
 	check_eq(_main._map.palisade.hidden, 0, "and it is drawn as it is again")
+	_main.queue_free()
+	await _frames(2)
+
+
+## Nothing happens, and nobody interrupts, while the player plans.
+func test_everything_waits_while_building() -> void:
+	var sim := await _open()
+	_main.set_speed(10)
+	await _frames(10)
+	check(sim.tick_count > 0, "time goes by")
+	for plans: Callable in [_main.toggle_build, func() -> void: _main.set_tool(Hud.Tool.WALL, Defs.PALISADE), func() -> void: _main.set_tool(Hud.Tool.BUILD, Defs.STOREHOUSE)]:
+		plans.call()
+		await _frames(2)
+		var began := sim.tick_count
+		sim.ship.landings.append({"day": sim.day(), "met": [], "missed": [], "food": 0, "people": 0, "wives": 0})  # Which would stop the game.
+		await _frames(10)
+		check_eq(sim.tick_count, began, "the clock while planning")
+		check(not _main._hud.is_telling() and _main._hud._speed_buttons[1].disabled, "the player is interrupted")
+		sim.ship.landings.pop_back()
+		_main._hud.build.hide()
+		_main.put_tool_away()
+		await _frames(10)
+		check(sim.tick_count > began and not _main._hud._speed_buttons[1].disabled, "it goes on afterwards")
+	_main.queue_free()
+	await _frames(2)
+
+
+## Builders are drawn by the part that they are at, however long the wall is.
+func test_builders_stand_at_the_wall() -> void:
+	var sim := await _open()
+	var made := Rings.round_the_camp(sim)
+	sim.apply_command({"type": "raise_palisade", "corners": made.corners, "gates": made.gates, "bulwarks": made.bulwarks, "workers": sim.workers_at(0).slice(0, 30)})
+	_main.set_speed(10)
+	var seen := 0
+	var worst := 0.0
+	for i in 1500:
+		if seen > 300:
+			break
+		await _frames(1)
+		for settler in sim.settlers:
+			if settler.task == Settler.Task.BUILD and settler.path.is_empty():
+				seen += 1
+				worst = maxf(worst, _main._map.people._toward_site(sim, settler).length())
+	check(seen > 0 and worst < 1.5, "of %d builders, one leans %.1f cells toward the wall" % [seen, worst])
 	_main.queue_free()
 	await _frames(2)
 
@@ -248,15 +297,14 @@ func test_going_right_round() -> void:
 	for step: Vector2i in [Vector2i.ZERO, Vector2i(8, 0), Vector2i(8, 8), Vector2i(0, 8), Vector2i(1, 0)]:
 		walls.press(sim, at + step)
 	check(walls.is_round() and walls.doing == WallTool.Doing.LOOKING, "it closes on the first corner")
-	walls.turn_bulwark(sim, at)
 	walls.take_corner(0)
 	walls.hover(sim, at + Vector2i(1, 1))
 	walls.set_corner()
 	check(walls.corners[0] == at + Vector2i(1, 1) and walls.corners[-1] == walls.corners[0], "the first corner is the last too")
-	check(walls.bulwarks == ([at + Vector2i(1, 1)] as Array[Vector2i]), "its bulwark goes with it")
+	check(walls.made.bulwarks.has(at + Vector2i(1, 1)) and not walls.made.bulwarks.has(at), "its bulwark goes with it")
 	check_eq(walls.add_corner(sim, at + Vector2i(8, 4)), 2, "one more")
 	walls.remove_corner(sim, 0)
-	check(walls.is_round() and walls.corners.size() == 5 and walls.bulwarks.is_empty(), "one less")
+	check(walls.is_round() and walls.corners.size() == 5 and walls.made.bulwarks.size() == 4, "one less")
 	for i in 3:
 		walls.remove_corner(sim, 1)
 	check(walls.corners.size() < 4 and not walls.is_round(), "too few to go round")

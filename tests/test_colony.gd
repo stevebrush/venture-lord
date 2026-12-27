@@ -1092,6 +1092,49 @@ func test_cold_food_is_for_when_the_cooks_cannot_manage() -> void:
 	check(Food.count_hungry(sim) > 80, "they ate something")
 
 
+## People sent far from any food take some along, and eat it where they work.
+func test_far_off_they_eat_what_they_brought() -> void:
+	var sim := _hungry_colony()
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 100})
+	var near := _place(sim, sim.map.landing - Vector2i(6, 0), Defs.BUNKHOUSE)
+	check(not Food.is_far_from_food(sim, near), "it is by the landing place")
+	sim.apply_command({"type": "cancel_building", "id": near.id})
+	var at := Colony.NOWHERE
+	sim.apply_command({"type": "dev_reveal"})
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(40)):
+		var gap := WorldMap.distance(cell, sim.map.landing)
+		if gap > 25.0 and (at == Colony.NOWHERE or gap < WorldMap.distance(at, sim.map.landing)) and Construction.placement_problem(sim, Defs.BUNKHOUSE, cell) == "":
+			at = cell
+	check(at != Colony.NOWHERE, "there is room far off")
+	var far := _place_at(sim, Defs.BUNKHOUSE, at)
+	_staff(sim, far, 8)
+	_supply(sim, far)
+	check(Food.is_far_from_food(sim, far), "there is nothing to eat near it")
+	var crew := sim.workers_at(far.id)
+	_run_until(sim, func() -> bool: return crew.all(func(id: int) -> bool: return sim.settler_by_id(id).packed > 0), 2)
+	check(crew.all(func(id: int) -> bool: return sim.settler_by_id(id).packed == B.PACKS), "they take food along")
+	var saved := Colony.new()
+	saved.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check_eq(saved.settler_by_id(crew[0]).packed, B.PACKS, "saved with it")
+	var eats_there := 0
+	var went_home := 0
+	for i in 12 * B.TICKS_PER_DAY:
+		sim.tick()
+		for id in crew:
+			var each := sim.settler_by_id(id)
+			eats_there += int(each.meal == 1 and WorldMap.distance(each.cell(), far.cell) < 12.0)
+			went_home += int(each.meal == 1 and WorldMap.distance(each.cell(), far.cell) >= 12.0)
+	check(eats_there >= 12 and went_home <= 2, "%d meals there, and %d after walking back" % [eats_there, went_home])
+
+	# Once they have no work there, they eat what is left before anything else.
+	var one := sim.settler_by_id(crew[0])
+	one.packed = 100
+	_free(sim, [one.id])
+	one.burned = B.EAT_AFTER
+	Food.go_to_eat(sim, one)
+	check_eq(one.packed, 0, "what is left of it")
+
+
 func test_people_use_the_closest_kitchen_with_food() -> void:
 	var sim := _hungry_colony()
 	var near := _kitchen(sim, sim.map.landing - Vector2i(4, 0), 20)

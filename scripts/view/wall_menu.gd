@@ -9,7 +9,7 @@ const W := preload("res://scripts/sim/war_balance.gd")
 const WallTool := preload("res://scripts/view/wall_tool.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
-enum What { MOVE, BULWARK, GATE, ADD_CORNER, REMOVE_CORNER }
+enum What { MOVE, GATE, ADD_CORNER, REMOVE_CORNER }
 
 const BESIDE := Vector2(26, -20)
 const WIDTH := 190.0
@@ -41,14 +41,13 @@ func open(tool: WallTool, about: Dictionary) -> void:
 	spot = about
 	var is_corner: bool = spot["kind"] == WallTool.Spot.CORNER
 	var is_gate: bool = spot["kind"] == WallTool.Spot.GATE
-	var has_bulwark := tool.bulwarks.has(spot["cell"])
+	var has_bulwark := tool.made != null and tool.made.bulwarks.has(spot["cell"])
 	_title.text = "Gate" if is_gate else "Wall" if not is_corner else "Bulwark" if has_bulwark else "Corner"
 	_about.text = "%d men with matchlocks here would keep anyone from climbing %s of wall, each way." % [W.MEN_TO_COVER, Widgets.feet(W.BULWARK_REACH)]
-	_about.visible = is_corner
+	_about.visible = has_bulwark
 	for what: What in What.values():
-		buttons[what].visible = what in ([What.MOVE, What.BULWARK, What.REMOVE_CORNER] if is_corner else [What.GATE] if is_gate else [What.GATE, What.ADD_CORNER])
+		buttons[what].visible = what in ([What.MOVE, What.REMOVE_CORNER] if is_corner else [What.GATE] if is_gate else [What.GATE, What.ADD_CORNER])
 	buttons[What.MOVE].text = "Move"
-	buttons[What.BULWARK].text = "Take out the bulwark" if has_bulwark else "Add a bulwark"
 	buttons[What.GATE].text = "Take out the gate" if is_gate else "Add a gate"
 	buttons[What.ADD_CORNER].text = "Add a corner"
 	buttons[What.REMOVE_CORNER].text = "Remove"

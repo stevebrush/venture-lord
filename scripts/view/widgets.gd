@@ -170,8 +170,6 @@ static func _doing(sim: Colony, site: Building) -> String:
 			return "needs people"
 		if Palisade.lacks_lumber(sim, site):
 			return "waiting for more lumber"
-		if Palisade.waits_for_trees(sim, site):
-			return "waiting for trees in its way to be felled"
 		return "taking down what has to go" if not site.falling.is_empty() else "building"
 	if Woodcutting.needs_trees(sim, site):
 		return "needs trees to cut"

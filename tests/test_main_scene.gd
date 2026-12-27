@@ -26,6 +26,7 @@ const Saves := preload("res://scripts/view/saves.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
+const Ticker := preload("res://scripts/view/ticker.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
@@ -1466,6 +1467,28 @@ func test_moving_barrels_from_the_landing_place() -> void:
 
 
 ## Starts a building on the first good spot near the landing place.
+## The foot of the screen: a line too long for it slides along to its end, and begins again.
+func test_long_lines_slide_along() -> void:
+	var line := Ticker.new()
+	root.add_child(line)
+	line.size = Vector2(300, 24)
+	line.text = "Short"
+	check(line.overrun() == 0.0 and line._label.position.x > 50, "a short one is in the middle")
+	line.text = "A line that goes on for a good deal longer than there is any room for at the foot of the screen"
+	check(line.overrun() > 0.0 and line._label.position.x == 0.0, "a long one starts at the left")
+	line._process(Ticker.WAITS - 0.1)
+	check_eq(line._label.position.x, 0.0, "and waits there")
+	line._process(1.0)
+	check(line._label.position.x < 0.0 and line._label.position.x > -line.overrun() and not line.is_read(), "then it slides")
+	line._process(line.overrun() / Ticker.SPEED)
+	check_eq(line._label.position.x, -roundf(line.overrun()), "to its end")
+	line._process(Ticker.WAITS)
+	check_eq(line._label.position.x, 0.0, "and begins again")
+	check(line.is_read(), "there was time to read it")
+	line.queue_free()
+	await _frames(1)
+
+
 func _place_at(kind: String) -> void:
 	_main._place(kind, _spot_for(kind))
 	await _frames(2)

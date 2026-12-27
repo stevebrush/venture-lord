@@ -404,11 +404,11 @@ static func plan_rows(sim: Colony, tool: WallTool, crew: int) -> Array[Dictionar
 	if tool.edits != 0 and not made.falling.is_empty():
 		rows.append({"heading": "First", "text": "%s of the old wall has to come down.\nThere will be a gap until the new part is up" % Widgets.sentence(Widgets.feet(made.falling.size())).trim_suffix(".")})
 	if not tool.in_trees.is_empty():
-		rows.append({"heading": "Trees", "text": "%d in the way, where it shows yellow.\nThose parts wait until they are felled" % tool.in_trees.size()})
+		rows.append({"heading": "Trees", "text": "%d in the way, where it shows yellow.\nThey are cut down at once, and the wood is lost" % tool.in_trees.size()})
 	if tool.doing == WallTool.Doing.DRAWING:
 		return rows
 	rows.append({"heading": "Guards", "text": _men_wanted(sim, made), "tint": Widgets.WAX if made.bulwarks.is_empty() else Widgets.INK})
-	rows.append(_protected(Palisade.sides(made, tool.covered)))
+	rows.append(_protected(Palisade.stretches(made, tool.covered)))
 	if not tool.does.is_empty():
 		rows.append(_still_open(made, tool.does))
 	return rows
@@ -421,17 +421,16 @@ static func _length(made: Building) -> String:
 
 static func _men_wanted(sim: Colony, made: Building) -> String:
 	if made.bulwarks.is_empty():
-		return "No bulwarks, so nobody can shoot from\nit. Click a corner to add one"
+		return "No bulwarks, so nobody can shoot from it"
 	var men := made.bulwarks.size() * W.MEN_TO_COVER
 	return "%d men, %d at %s\nYou have %d matchlocks that nobody has" % [men, W.MEN_TO_COVER, "the bulwark" if made.bulwarks.size() == 1 else "each of %d bulwarks" % made.bulwarks.size(), Militia.arms_free(sim)]
 
 
-static func _protected(sides: Array[Dictionary]) -> Dictionary:
-	var bare := sides.filter(func(side: Dictionary) -> bool: return side["bare"] > 0).size()
+static func _protected(stretches: Array[Dictionary]) -> Dictionary:
+	var bare := stretches.filter(func(each: Dictionary) -> bool: return not each["covered"]).size()
 	if bare == 0:
 		return {"heading": "Protected", "text": "All of it"}
-	var which := "None of it" if bare == sides.size() and sides.all(func(side: Dictionary) -> bool: return side["bare"] == side["cells"].size()) else "Not all of it"
-	return {"heading": "Protected", "text": "%s. Raiders can climb over\nwherever it shows red" % which, "tint": Widgets.WAX}
+	return {"heading": "Protected", "text": "%s. Raiders can climb over\nwhere the climbing man hangs" % ("None of it" if bare == stretches.size() else "Not all of it"), "tint": Widgets.WAX}
 
 
 ## What raiders could still get to without climbing it.
@@ -453,9 +452,6 @@ static func _still_open(made: Building, found: Dictionary) -> Dictionary:
 static func wall_rows(sim: Colony, made: Building) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = [{"heading": "Length", "text": _length(made)}]
 	if not made.done:
-		var trees := Palisade.in_trees(sim, made).size()
-		if trees > 0:
-			rows.append({"heading": "Trees", "text": "%d in the way. Those parts wait\nuntil they are felled" % trees, "tint": Widgets.WAX if Palisade.has_trees_to_mark(sim, made) else Widgets.INK})
 		rows.append(_still_open(made, Approach.with_wall(sim, made)))
 		return rows
 	var men := 0
@@ -465,7 +461,7 @@ static func wall_rows(sim: Colony, made: Building) -> Array[Dictionary]:
 		rows.append({"heading": "Guards", "text": "No bulwarks, so nobody can shoot from it", "tint": Widgets.WAX})
 	else:
 		rows.append({"heading": "Guards", "text": "%s at %s" % [Widgets.people(men) if men > 0 else "Nobody", "1 bulwark" if made.bulwarks.size() == 1 else "%d bulwarks" % made.bulwarks.size()], "tint": Widgets.INK if men > 0 else Widgets.WAX})
-	rows.append(_protected(Palisade.sides(made, Palisade.cover_now(sim, made))))
+	rows.append(_protected(Palisade.stretches(made, Palisade.cover_now(sim, made))))
 	rows.append(_still_open(made, Approach.with_wall(sim, made)))
 	return rows
 

@@ -93,7 +93,7 @@ var show_fishing := false  ## Whether to point out the fishing spots, for placin
 var show_earth := false  ## The same of dark earth, for placing a field, and
 var show_greens := false  ## of green hollows, for placing a well.
 var show_spring := false  ## of the spring, for placing a water house.
-var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.sides().
+var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.stretches().
 var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
 var show_grid := false
@@ -432,9 +432,9 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		if sim.map.told.has(spot) or (show_greens and sim.map.is_explored(spot)):
 			signs.hang("green %d %d" % [spot.x, spot.y], Signs.Kind.SPRING, eye, land.place(Vector2(spot)) + Vector3.UP * 0.9)
 	for i in wall_sides.size():
-		var kind := Signs.Kind.PROTECTED if wall_sides[i]["bare"] == 0 else Signs.Kind.UNPROTECTED
+		var kind := Signs.Kind.PROTECTED if wall_sides[i]["covered"] else Signs.Kind.UNPROTECTED
 		var over: Vector3 = land.place(wall_sides[i]["middle"]) + Vector3.UP * WALL_SIGN
-		signs.hang("wall%d %d" % [wall_sides[i]["bare"], i], kind, eye, over)
+		signs.hang("wall_%s %d" % ["safe" if wall_sides[i]["covered"] else "bare", i], kind, eye, over)
 	for id in guarded:
 		var store := sim.building_by_id(id)
 		if store != null:

@@ -69,6 +69,8 @@ var hunger := 0  ## Since they were last full. See Balance.MEAL.
 var burned := 0  ## The same, but since their last meal.
 var since_meal := 0  ## Ticks since their last meal.
 var meal := 0  ## Ticks of eating left.
+var packed := 0  ## Food they have with them, for work far from any. See Food.pack_first().
+var packed_bad := 0  ## How bad it is, like `ate`.
 
 
 func cell() -> Vector2i:
@@ -266,6 +268,8 @@ func to_dict() -> Dictionary:
 		"burned": burned,
 		"since_meal": since_meal,
 		"meal": meal,
+		"packed": packed,
+		"packed_bad": packed_bad,
 	}
 
 
@@ -323,3 +327,5 @@ func from_dict(data: Dictionary) -> void:
 	burned = int(data["burned"])
 	since_meal = int(data["since_meal"])
 	meal = int(data["meal"])
+	packed = int(data["packed"])
+	packed_bad = int(data["packed_bad"])

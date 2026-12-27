@@ -163,6 +163,8 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		return
 	if _drills_today(sim, settler) and Militia.fall_in(sim, settler):
 		return
+	if not _rests_today(sim, settler) and Food.pack_first(sim, settler):
+		return
 	var site := sim.building_by_id(settler.site)
 	var rests := site != null and Worship.rests_from(sim, site)
 	if site != null and not settler.refuses and not rests and _find_work_at(sim, settler, site):

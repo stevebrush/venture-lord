@@ -85,7 +85,6 @@ var _inventory: InventoryView
 var _actions: HBoxContainer
 var _stop: Button
 var change: Button  ## For a palisade,
-var fell: Button  ## and while it is going up.
 var _free: Button
 var _dismantle: Button
 var _question: VBoxContainer  ## Whether to take it down, in place of the buttons.
@@ -261,7 +260,6 @@ func _show_building_state() -> void:
 	_drawback.text = _ground_text() if not _building.done and not _building.dismantling else ""
 	_drawback.visible = _drawback.text != ""
 	change.visible = Palisade.is_part(_building) and not _building.dismantling
-	fell.visible = _building.kind == Defs.PALISADE and not _building.done and not _building.dismantling and Palisade.has_trees_to_mark(_sim, _building)
 	_rows.show_rows(_plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else (_finished_rows() if _building.done else _site_rows()))
 	_planning.visible = _is_plan()
 	_problem.visible = _is_plan() and problem != ""
@@ -1016,10 +1014,6 @@ func _make_overview() -> void:
 	change = Widgets.button("Change the wall")
 	change.pressed.connect(func() -> void: wall_changed.emit(_building if _building.kind == Defs.PALISADE else Palisade.wall_at(_sim, _building.cell)))
 	_actions.add_child(change)
-	fell = Widgets.button("Fell the trees")
-	fell.tooltip_text = "Has the closest lumber camp fell those in its way"
-	fell.pressed.connect(func() -> void: ordered.emit({"type": "clear_for_palisade", "id": _building.id}))
-	_actions.add_child(fell)
 	_free = Widgets.button("Send everyone home")
 	_free.tooltip_text = "Makes everyone who works here idle"
 	_free.pressed.connect(func() -> void:

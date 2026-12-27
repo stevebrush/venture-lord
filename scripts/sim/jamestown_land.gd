@@ -5,7 +5,8 @@ extends RefCounted
 ## The island and what is close to it are at about 26 cells to the mile, as near as they
 ## can be got from the Park Service's map. West of Powhatan Creek the country is squeezed,
 ## so that the Paspahegh, who were some five miles up the river, are on the map at all. So
-## is the James: it was over two miles wide.
+## is the James: it was over two miles wide. The west end of the island reaches a few cells farther into it than it
+## did, and more of it is dry, so that there is room for a town.
 
 ## The James. Its north bank from the west edge of the map to the east, with Sandy Bay
 ## and the shore of the island on the way, and then its south bank back again.
@@ -15,8 +16,8 @@ const JAMES: PackedVector2Array = [
 	# Sandy Bay.
 	Vector2(63, 80.5), Vector2(65.5, 80), Vector2(67, 81.5), Vector2(67.3, 84), Vector2(66, 86),
 	# The island, from the west end, where the fort was, round to Black Point.
-	Vector2(65.5, 88), Vector2(66.3, 92), Vector2(67, 95), Vector2(68.5, 97.5), Vector2(70, 99.6),
-	Vector2(75, 104), Vector2(82.3, 108.3), Vector2(88.9, 114), Vector2(94.7, 117.8),
+	Vector2(65.5, 88), Vector2(66.3, 92), Vector2(67, 95), Vector2(68.5, 97.5), Vector2(69.5, 102),
+	Vector2(72.5, 107.5), Vector2(79.5, 113), Vector2(87, 117.5), Vector2(94, 119.8),
 	Vector2(102, 120.7), Vector2(108, 122), Vector2(112.8, 122.1), Vector2(118.6, 120.7),
 	Vector2(123.7, 115.6), Vector2(129.5, 109.8), Vector2(132.4, 104.7), Vector2(134, 103),
 	# Across the mouth of the Thorofare, and on down the north bank.
@@ -92,8 +93,8 @@ const MARSH: Array[Array] = [
 	[Vector2(64, 76), Vector2(3, 4), 0.0],
 ]
 const DRY: Array[Array] = [
-	[Vector2(72, 93), Vector2(7, 5), 30.0],  # Where the fort was.
-	[Vector2(106, 104), Vector2(14, 3), 25.0],  # The ridge down the middle of the island.
+	[Vector2(76, 96), Vector2(13, 8), 38.0],  # Where the fort was, with more firm ground than there was.
+	[Vector2(104, 105), Vector2(18, 5), 25.0],  # The ridge down the middle of the island.
 ]
 
 ## The ships put in at the west end of the island, where the water was so deep close in

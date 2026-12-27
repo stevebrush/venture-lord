@@ -315,26 +315,22 @@ func test_where_it_can_go() -> void:
 	check_eq(Palisade.problem(sim, Rings.with_gates(sim, ring)), "", "and with one")
 
 
-## A wall can be begun through trees. All but those parts go up, and they follow once the trees are down.
+## Trees in the way are cut down as soon as it is begun, and give no lumber.
 func test_through_trees() -> void:
 	var sim := _at_peace()
-	var made := _wall(sim)
-	var cell: Vector2i = made.rising[made.rising.size() / 2]
-	sim.map.trees[cell] = sim.map.trees.values()[0]
-	sim.buildings[0].add(B.Good.TIMBER, 80)
-	for i in 60 * B.TICKS_PER_DAY:
-		if Palisade.waits_for_trees(sim, made):
-			break
-		sim.tick()
-	check(Palisade.waits_for_trees(sim, made) and made.rising == [cell] and not made.done, "all of it but the tree: %d left" % made.rising.size())
-	check(sim.map.is_walkable(cell), "with a gap there")
-	check(sim.apply_command({"type": "clear_for_palisade", "id": made.id}) != "", "it takes a lumber camp to fell it")
-	sim.map.fell_tree(cell)
-	for i in 6 * B.TICKS_PER_DAY:
-		if made.done:
-			break
-		sim.tick()
-	check(made.done and not sim.map.is_walkable(cell), "then the gap is closed")
+	var at := _open_ground(sim, 11)
+	var line: Array[Vector2i] = [at + Vector2i(-8, 0), at + Vector2i(8, 0)]
+	Rings.clear(sim, Palisade.plan(sim, line))
+	var kind: int = sim.map.trees.values()[0]
+	for cell: Vector2i in [at, at + Vector2i(1, 0), at + Vector2i(0, 1)]:
+		sim.map.trees[cell] = kind
+	var made := Palisade.plan(sim, line)
+	check_eq(Palisade.in_trees(sim, made).size(), 2, "trees in the way")
+	check(sim.map.trees.has(at), "planning it cuts nothing down")
+	var lumber: int = sim.total_stored(B.Good.TIMBER) + sim.total_on_ground(B.Good.TIMBER)
+	check_eq(sim.apply_command({"type": "raise_palisade", "corners": made.corners, "gates": made.gates, "bulwarks": made.bulwarks, "workers": _some(sim, 10)}), "", "it is begun")
+	check(not sim.map.trees.has(at) and sim.map.trees.has(at + Vector2i(0, 1)), "only those in the way are gone")
+	check_eq(sim.total_stored(B.Good.TIMBER) + sim.total_on_ground(B.Good.TIMBER), lumber, "lumber, as theirs is lost")
 
 
 ## Where a wall runs along the water nobody has anywhere to climb from.
@@ -423,8 +419,9 @@ func test_what_a_bulwark_covers() -> void:
 	var made := Palisade.plan(sim, line, [] as Array[Vector2i], [line[0]] as Array[Vector2i])
 	var covered := Palisade.full_cover(made)
 	check(covered.has(at + Vector2i(2, 0)) and not covered.has(at + Vector2i(3, 0)), "as far as it reaches")
-	var side := Palisade.sides(made, covered)[0]
-	check(side["bare"] == 8 and side["middle"].x > at.x + 2, "the rest is bare: %s" % side)
+	var stretches := Palisade.stretches(made, covered)
+	check(stretches.size() == 2 and stretches[0]["covered"] and not stretches[1]["covered"], "one stretch that it covers, and one that it doesn't: %s" % [stretches])
+	check(stretches[1]["cells"].size() == 8 and stretches[1]["middle"].x > at.x + 2, "the rest is bare: %s" % stretches[1])
 	_put_up(sim, made)
 	made = Palisade.standing(sim)[0]
 	check(Palisade.cover_now(sim, made).is_empty(), "with nobody there")

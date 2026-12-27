@@ -26,6 +26,8 @@ const TALL := 0.74  ## In tiles. The body below is made one unit tall.
 const BLEND := 0.18  ## Seconds to go from one movement to another.
 const TURNS := 9.0  ## How quickly they face a new way.
 const AT_THE_WALL := 0.3  ## How near builders stand to what they are building, from the middle of their cell.
+const DIAGONAL: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
+const SHOVED := Vector2(0.5, 4.0)  ## Cells in one tick, from and to, that are somebody made to step out of the way of a new post.
 const STEPS_ASIDE := 5.0  ## How quickly someone moves within their cell,
 const STEPS_UP := 2.0  ## and up onto the ledge of a wall.
 const STROLL := 0.8  ## Tiles a second, for people in the neighbors' town.
@@ -311,6 +313,10 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	figure.root.visible = in_despair or sim.tick_count < settler.bandit_until or _keepers.has(settler.id) or not Camp.is_inside(sim, settler, tents)
 	if BoatsView.is_out_of_sight(sim, settler) or battles != null and battles.is_hidden(sim, settler):
 		figure.root.visible = false
+	var shoved := settler.pos - figure.before
+	if shoved.length() > SHOVED.x and shoved.length() < SHOVED.y:  # They step there, and aren't there at once.
+		figure.aside -= shoved
+		figure.before = settler.pos
 	var at := figure.before.lerp(settler.pos, between)
 	var line := _builders.get(settler.cell(), []) as Array
 	var aside := Vector2(settler.id * 7 % 15 - 7, settler.id * 5 % 13 - 6) * 0.018  # So that a crowd doesn't stack up.
@@ -424,7 +430,14 @@ func _find_builders(sim: Colony) -> void:
 
 ## Which way the wall is from a builder: straight along x or y.
 func _toward_site(sim: Colony, settler: Settler) -> Vector2:
-	var rect := sim.building_by_id(settler.to_id).rect()
+	var site := sim.building_by_id(settler.to_id)
+	if site.kind == Defs.PALISADE:  # The part of it beside them, and not the middle of it all.
+		for those: Array[Vector2i] in [site.falling, site.rising, site.posts]:
+			for step: Vector2i in WorldMap.ORTHOGONAL + DIAGONAL:
+				if those.has(settler.cell() + step):
+					return Vector2(step)
+		return Vector2.ZERO
+	var rect := site.rect()
 	return Vector2(settler.cell().clamp(rect.position, rect.end - Vector2i.ONE) - settler.cell())
 
 

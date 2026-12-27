@@ -80,7 +80,7 @@ func test_river_is_crossed_at_fords() -> void:
 	var waded := path.filter(func(cell: Vector2i) -> bool: return map.is_water(cell))
 	check(not waded.is_empty(), "they got to %s with dry feet" % across)
 	check(waded.all(func(cell: Vector2i) -> bool: return map.terrain_at(cell) == WorldMap.Terrain.FORD), "they swam")
-	check(map.move_cost(waded[0]) > B.COST_MARSH, "wading is as quick as walking")
+	check(map.move_cost(waded[0]) > B.COST_OPEN, "wading is as quick as walking")
 	for cell: Vector2i in waded:
 		check(Construction.placement_problem(sim, Defs.COOK_FIRE, cell, true) != "", "a cook fire in a ford")
 

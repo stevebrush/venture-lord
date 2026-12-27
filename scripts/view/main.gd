@@ -394,6 +394,7 @@ func _process(delta: float) -> void:
 	_hud.window.visible = _tool == Hud.Tool.LOOK and not _hud.build.visible and (_selected != 0 or _plan != null)
 	_check_plan()
 	_hud.show_state(sim)
+	_hud.show_planning(_is_planning())
 	_hud.overview.refresh(_map.eye, delta)
 	var shown := sim.building_by_id(_selected)
 	_hud.show_dev(sim, shown != null and not shown.done)
@@ -480,9 +481,14 @@ func skip_days(count: int) -> void:
 func _is_stopped() -> bool:
 	return (
 		_hud.window.is_choosing_workers()
-		or _hud.is_telling() or _hud.menu.visible
+		or _hud.is_telling() or _hud.menu.visible or _is_planning()
 		or sim.ending == Standing.Ending.RECALLED
 	)
+
+
+## Whether the player is choosing what to build, or where. Nothing happens meanwhile, and nobody interrupts.
+func _is_planning() -> bool:
+	return _tool != Hud.Tool.LOOK or _plan != null or _hud.build.visible
 
 
 func _has_ended() -> bool:
@@ -718,7 +724,7 @@ func toggle_people() -> void:
 		_map.pointed_at = -1
 
 
-## Opens or closes the list of what can be built. It doesn't stop the clock.
+## Opens or closes the list of what can be built.
 func toggle_build() -> void:
 	if _hud.build.visible:
 		_hud.build.hide()
@@ -1005,8 +1011,6 @@ func _change_corner(what: WallMenu.What) -> void:
 	match what:
 		WallMenu.What.MOVE:
 			_walls.take_corner(spot["index"])
-		WallMenu.What.BULWARK:
-			_walls.turn_bulwark(sim, spot["cell"])
 		WallMenu.What.REMOVE_CORNER:
 			_walls.remove_corner(sim, spot["index"])
 			if _walls.corners.is_empty():
@@ -1071,9 +1075,9 @@ func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
 			held = _hud.wall_menu.spot["cell"]
 		elif not is_drawing and _walls.made != null:
 			held = _wall_spot(mouse)["cell"]
-		_map.palisade.show_plan(sim, _walls.made, _walls.covered, _walls.wrong, is_drawing, held, _walls.in_trees)
+		_map.palisade.show_plan(sim, _walls.made, _walls.wrong, held, _walls.in_trees)
 		if _walls.made != null and not is_drawing and _tool == Hud.Tool.WALL:
-			_map.wall_sides.assign(Palisade.sides(_walls.made, _walls.covered))
+			_map.wall_sides.assign(Palisade.stretches(_walls.made, _walls.covered))
 		if not _walls.wrong.is_empty():
 			_map.outline_cells(_map.cursor, _walls.wrong.keys(), Outline.BAD)
 		elif is_drawing:
@@ -1086,13 +1090,9 @@ func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
 	var wall := selected if selected != null and selected.kind == Defs.PALISADE else null
 	if selected != null and selected.kind == Defs.BULWARK:
 		wall = Palisade.wall_at(sim, selected.cell)
-	if wall == null or wall.dismantling:
-		_map.palisade.show_plan(sim, null)
-		return
-	var covered := Palisade.cover_now(sim, wall)
-	_map.palisade.show_bare(sim, wall, covered)
-	if wall.done:
-		_map.wall_sides.assign(Palisade.sides(wall, covered))
+	_map.palisade.show_plan(sim, null)
+	if wall != null and wall.done and not wall.dismantling:
+		_map.wall_sides.assign(Palisade.stretches(wall, Palisade.cover_now(sim, wall)))
 
 
 ## Puts a red line round the buildings that raiders could still walk to, once the wall is up.
