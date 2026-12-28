@@ -98,7 +98,6 @@ static func place_rate(sim: Colony, building: Building) -> int:
 	var rate := B.SPOIL_OPEN * (2 if sim.weather.raining and not Winter.is_snowing(sim) else 1)
 	if building.def()["covered"] and not building.is_ruin() and not building.broken:
 		rate = B.SPOIL_STORED + (B.SPOIL_DAMP - B.SPOIL_STORED) * building.damp / B.DAMPEST
-		rate = rate * Repairs.adds(building, Repairs.LEAKY_STORE) / 100
 	return rate
 
 
@@ -129,9 +128,9 @@ static func losses(sim: Colony, store: Building) -> Dictionary[Loss, float]:
 	if is_by_the_dead(sim, store):
 		found[Loss.DEAD] = found[Loss.PLACE] * (B.BODY_SPOILS - 100) / B.BODY_SPOILS
 		found[Loss.PLACE] -= found[Loss.DEAD]
-	var leaks := Repairs.adds(store, Repairs.LEAKY_STORE) if store.def()["covered"] and not store.is_ruin() and not store.broken else 100
-	found[Loss.LEAKS] = found[Loss.PLACE] * (leaks - 100) / leaks
-	found[Loss.PLACE] -= found[Loss.LEAKS]
+	if store.broken:  # Then it is as good as in the open.
+		found[Loss.LEAKS] = found[Loss.PLACE]
+		found[Loss.PLACE] = 0.0
 	return found
 
 
@@ -535,8 +534,33 @@ static func _turn_catch(sim: Colony, building: Building, a_barrel: int) -> void:
 	if _is_unclaimed(sim, building, B.Good.CATCH):
 		_turn(sim, building, B.Good.CATCH)
 		sim.catch_gone_bad += 1
-		if sim.catch_gone_bad == B.WARN_ROT:
+		if sim.picks_work:
+			sim.catch_lost += 1
+			if sim.catch_lost < B.WARN_ROT or sim.day() < sim.catch_told + B.CATCH_TOLD_EVERY:
+				return
+			sim.catch_told = sim.day()
+		if sim.picks_work or sim.catch_gone_bad == B.WARN_ROT:
 			sim.tell({"kind": "catch_bad", "has_smokehouse": sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SMOKEHOUSE)})
+
+
+## Whether more fish and venison is coming in than the cooks can use, where people choose their own work.
+static func wastes_catch(sim: Colony) -> bool:
+	return sim.picks_work and maxi(sim.catch_lost, sim.catch_lost_before) >= B.WARN_ROT
+
+
+## The stage or hunter's camp to have fewer people at when it is, or null: the one with the most.
+static func most_wasteful(sim: Colony) -> Building:
+	if not wastes_catch(sim):
+		return null
+	var best: Building = null
+	var most := 0
+	for building in sim.buildings:
+		if building.kind in [Defs.FISHING_STAGE, Defs.HUNTING_CAMP] and building.done and not building.is_shut():
+			var there := sim.workers_at(building.id).size()
+			if there > most:
+				most = there
+				best = building
+	return best
 
 
 ## Bad barrels in a store, or among what the cooks have, that nobody is on the way to fetch, so
@@ -557,6 +581,9 @@ static func _to_clear(sim: Colony, store: Building, bad: B.Good) -> int:
 ## Once a day people throw out by themselves what has gone bad, so that it doesn't turn the rest. When little food is
 ## left they keep it, as they may have to eat it, and the player can still have it cleared out.
 static func new_day(sim: Colony) -> void:
+	if sim.day() % 7 == 0:
+		sim.catch_lost_before = sim.catch_lost
+		sim.catch_lost = 0
 	for store in sim.buildings:
 		if bad_to_clear(sim, store) > 0:
 			clear_bad(sim, store.id)

@@ -1,12 +1,13 @@
 extends RefCounted
-## Handcarts, on trial in Survival (`sim.picks_work`). Once a carpenter's workshop stands, the people of a lumber camp can build
+## Handcarts, on trial in Survival (`sim.picks_work`). Once a wheelwright has come (see cards.gd) and a carpenter's workshop stands, the people of a lumber camp can build
 ## some for lumber. They belong to the camp: whoever works there has one, stays at a tree until there is a cartful, and brings
 ## it all in at once. They go with the camp when it is taken down, for half the lumber that is in them.
 ##
-## The same workshop is what it takes to put clapboard on the walls of a bunkhouse there. See clapboard.gd.
+## The same workshop, and a joiner, are what it takes to put clapboard on the walls of a bunkhouse there. See clapboard.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -25,7 +26,7 @@ static func has_shop(sim: Colony) -> bool:
 
 ## Whether a camp could have some, and has none yet.
 static func may_build(sim: Colony, camp: Building) -> bool:
-	return camp.kind == Defs.LUMBER_CAMP and camp.done and not camp.carted and has_shop(sim)
+	return camp.kind == Defs.LUMBER_CAMP and camp.done and not camp.carted and has_shop(sim) and Cards.has(sim, Cards.Card.WHEELWRIGHT)
 
 
 ## Why a camp can't have any now, or "" if it can.

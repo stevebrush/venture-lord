@@ -7,6 +7,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -61,6 +62,8 @@ static func water_at(sim: Colony, cell: Vector2i) -> B.Water:
 
 
 static func well_water(sim: Colony, well: Building) -> B.Water:
+	if sim.picks_work:
+		return Fittings.well_water(sim, well, _month(sim))
 	return B.Water.SWEET if well.sweet else B.WELL_WATER[_month(sim)]
 
 

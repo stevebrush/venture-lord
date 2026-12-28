@@ -34,6 +34,8 @@ const HANDS := 0.56  ## How high a gun is held, in tiles.
 const KICKS := 7  ## Ticks after a shot before he starts to load again.
 const READY_IN := 14  ## Ticks before he can shoot that he takes aim.
 const STRIKES := 10  ## Ticks that a blow takes.
+const HUNTS_EVERY := 60  ## Ticks from one shot of a hunter's to the next,
+const AIMS_FROM := 38  ## and when he takes aim.
 const LEDGE := 0.50  ## How far behind the wall they stand on a bulwark.
 const SPREAD := 0.62  ## Between one man at a bulwark and the next, as a part of a turn round it.
 const IN_A_CANOE := 14.0
@@ -75,6 +77,7 @@ var _before: Dictionary[int, Vector2] = {}
 var _strikes: Dictionary[int, int] = {}  ## Until which tick each of them is striking someone.
 var _standing: Dictionary[int, Transform3D] = {}  ## Where each of ours was last seen, by id.
 var _count := 0  ## Shots shown.
+var _hunts: Dictionary[int, int] = {}  ## Which shot each hunter is at.
 var _bulwarks: Dictionary[Vector2i, Vector2] = {}  ## Those that are up, and which way is out.
 var _towers: Dictionary[Vector2i, bool] = {}  ## Watchtowers.
 var _canoes: Array[MeshInstance3D] = []  ## What they came in, drawn up on the shore.
@@ -168,6 +171,8 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 		_show_shots()
 		_show_foes(between, delta, speed)
 		_show_fallen(sim)
+	else:
+		_show_hunting(sim)
 	var time := delta * minf(speed, 4.0)
 	_drift(time)
 	_fly(time)
@@ -239,6 +244,8 @@ func _find_posts(sim: Colony) -> void:
 ## How someone who fights, guards, drills or hides is to be drawn, or an empty dictionary for
 ## anyone else. `aside` is how far from the middle of their cell, and `face` a way to look.
 func stance(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
+	if settler.task == Settler.Task.HUNT and settler.is_working() and _fight == null:
+		return _hunting(sim, settler)
 	if not sim.war.is_on:
 		return {}
 	var man: Battle.Man = _fight.man(settler.id) if _fight != null else null
@@ -279,6 +286,32 @@ func stance(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 		given["tool"] = "musket"
 		given["move"] = "load" if man.fired >= 0 and man.load > READY_IN else "ready"
 	return given
+
+
+## Hunters stand and look about, take aim, and shoot.
+func _hunting(sim: Colony, settler: Settler) -> Dictionary:
+	var turn := (sim.tick_count + settler.id * 53) / HUNTS_EVERY
+	var into := (sim.tick_count + settler.id * 53) % HUNTS_EVERY
+	var face := _aims_at(settler, turn if into >= AIMS_FROM else turn - 1)
+	if into < KICKS:
+		return {"move": "recoil", "tool": "aimed", "rate": 1.0, "face": face}
+	return {"move": "aim" if into >= AIMS_FROM else "stand", "tool": "aimed" if into >= AIMS_FROM else "musket", "rate": 0.8, "face": face}
+
+
+static func _aims_at(settler: Settler, turn: int) -> Vector2:
+	return Vector2.from_angle((settler.id * 7 + turn * 5) % 16 * TAU / 16.0)
+
+
+## The flash and smoke of each hunter's gun, wherever the player could see it.
+func _show_hunting(sim: Colony) -> void:
+	for settler in sim.settlers:
+		if settler.task != Settler.Task.HUNT or not settler.is_working():
+			_hunts.erase(settler.id)
+			continue
+		var turn := (sim.tick_count + settler.id * 53) / HUNTS_EVERY
+		if _hunts.get(settler.id, turn) != turn:
+			_shoot(settler.pos, settler.pos + _aims_at(settler, turn - 1) * 5.0, true)
+		_hunts[settler.id] = turn
 
 
 ## Guards on their rounds, and everyone on a Saturday.

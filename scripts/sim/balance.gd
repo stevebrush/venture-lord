@@ -38,6 +38,20 @@ const NEXT_SHIP := Vector2i(95, 135)
 const SHIP_UNSURE := 6  ## It is expected to within a day either way for each of these to go.
 const SHIP_NEWS := 60  ## Days beforehand that people begin to talk of it.
 const SHIP_STAYS := 10  ## Days.
+## The same in Survival, where small ships come often: the first about 80 days after the landing, and then one every 50 or
+## so, until this many have come. After that it is about every 75. What each brings is for none, some or all of the orders.
+const OFTEN_FIRST := Vector2i(76, 82)
+const OFTEN_NEXT := Vector2i(36, 41)
+const OFTEN_LATER := Vector2i(60, 66)
+const OFTEN_UNTIL := 6
+const OFTEN_CARGO := {
+	"food": [50, 80, 120, 150], "axes": [0, 1, 2, 3], "hooks": [0, 0, 0, 0], "muskets": [0, 0, 0, 0],
+	"copper": [4, 8, 14, 18], "people": [2, 3, 4, 6],
+}
+const OFTEN_BIGGER := 150  ## Percent of that, once they come less often.
+const OFTEN_WEIGHS := 60  ## Percent of what London would make of things otherwise, as they write so often,
+const OFTEN_FADES := 25  ## and of the way back to the usual, from one letter to the next.
+const OFTEN_RATS := 1  ## What come to a store in a day, and percent that they breed.
 ## What the first brings, and then what each brings for having carried out none of the
 ## orders, 1, 2, 3 or all 4.
 const FIRST_CARGO := {"food": 400, "axes": 10, "hooks": 6, "muskets": 6, "copper": 40, "people": 20}
@@ -236,7 +250,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS, NO_HOME,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -245,8 +259,12 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
-	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10,
+	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8,
 }
+## With no company they mind it a point more for every so many days, up to a most. Where people choose their own work.
+const LONELIER_EVERY := 4
+const LONELY_MOST := -20
+const HOME_LIFTS := 10  ## Morale that a house of their own makes up for, there.
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
 const WET_FOR := 2  ## Days after it rains before those outside are dry again.
@@ -273,7 +291,9 @@ const SPEAKS_UP := 8
 const WARN_HUNGRY := 10  ## Percent of everyone.
 const WARN_FOOD := 25.0  ## Days of it left.
 const WARN_SICK := 6  ## People.
-const WARN_ROT := 5  ## Barrels gone bad.
+const WARN_ROT := 5  ## Barrels gone bad, or of fish and venison in a week where people choose their own work,
+const CATCH_TOLD_EVERY := 14  ## of which the player hears no more often than this, in days.
+const RATS_TOLD_EVERY := 30  ## The same for the rats in one store.
 const WARN_RATS := 5  ## Barrels eaten by them.
 const ADVISERS_FROM := 10  ## Days after landing before they say anything at all.
 const WARN_NO_FIRE := 6  ## Days after landing.
@@ -313,7 +333,7 @@ const SPIRITS_MOST := 10
 const GLAD := {
 	Pleasure.HOT_MEAL: 3, Pleasure.BREAD: 5, Pleasure.ROOF: 2, Pleasure.GOOD_AT_IT: 3, Pleasure.HARVEST: 4,
 	Pleasure.EXPLORERS: 2, Pleasure.PRAYERS: 3, Pleasure.SABBATH: 6, Pleasure.RESTED: 4,
-	Pleasure.OWN_HOME: 5, Pleasure.LIKES_IT: 2, Pleasure.SHARED: 3,
+	Pleasure.OWN_HOME: 6, Pleasure.LIKES_IT: 2, Pleasure.SHARED: 3,
 	Pleasure.GOOD_MEAL: 5, Pleasure.HEARTY_MEAL: 8,
 	Pleasure.REFRESHED: 2, Pleasure.COMPANY: 4, Pleasure.FAITH: 3, Pleasure.NURSED: 4,
 }
@@ -479,6 +499,7 @@ const HOLLOWS := 18
 const HOLLOW_SIZE := 2.6  ## Tiles from the middle to the edge, more or less.
 const HOLLOW_INLAND := Vector2i(13, 115)  ## Tiles from the shore.
 const FIRST_HOLLOW := Vector2i(15, 20)  ## The closest one, from the landing place.
+const HOLLOWS_FAR_OUT := 30  ## How far from the landing place they all are, where people choose their own work.
 const HOLLOWS_APART := 14
 ## The one spring that runs all year. It is far off on purpose, so that a well is still worth digging.
 const SPRING_AWAY := Vector2i(75, 100)  ## Tiles from the landing place.
@@ -785,6 +806,8 @@ const SOIL_DARK := 130
 const SOIL_ORDINARY := 70
 const SOIL_MARSH := 40
 const GOOD_SOIL := 110
+const SOIL_KEPT := 100  ## The best that beans and peas can make of ordinary ground or marsh.
+const SOIL_RESTS := 30  ## Days in which empty ground gets a point of it back, up to what it was at first.
 const DARK_PATCHES := 12
 const DARK_SIZE := 5.6  ## Tiles from the middle to the edge, more or less.
 const DARK_INLAND := Vector2i(14, 115)  ## Tiles from the shore.

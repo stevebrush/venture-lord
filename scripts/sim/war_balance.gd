@@ -8,7 +8,8 @@ const ON := true
 
 # --- Arms and drill ---
 const ARMS := 20  ## Matchlocks in the ships' chests. Those in the stores are for hunting.
-const ARMS_SENT := 6  ## More with each ship that brings settlers.
+const ARMS_SENT := 6  ## More with each ship that brings settlers,
+const ARMS_SENT_OFTEN := 2  ## or where small ones come often.
 const HALBERDS := 10  ## Those who fight with these once the matchlocks are given out.
 const DRILL_GAIN := 10  ## Of 100, for a Saturday.
 const DRILLS_WITHIN := 45.0  ## Cells between the bulwarks of those who drill together.
@@ -68,6 +69,19 @@ const SHIPS_MOST := 12
 const FAR_OUT := 22.0  ## and each building farther than this from the landing place, in cells.
 const FAR_ANGERS := 2
 const FAR_MOST := 10
+## Where people choose their own work, each building counts, and each so many cells of palisade, with no most to it.
+const BUILDING_ANGERS := 1
+const WALL_EVERY := 10
+## What they think of the colony wears away there, every so many days by a point for each so much that it has grown.
+const FADES_EVERY := 10
+const FADES_BY := 20
+const FRIENDS_ABOVE := 50  ## Each point of regard above this calms them by one there.
+## There, small bands come for the stores from the first autumn on, with less to be angry about than would make them go to war.
+const SMALL_FROM := Vector2i(9, 1)
+const SMALL_AT := 18
+const SMALL_SIZE := 6
+const SMALL_GROWS := 4  ## One more of them for so many points of anger beyond that,
+const SMALL_PEOPLE := 25  ## and for so many people in the colony.
 const BROKE_ANGERS := 16  ## For each time the governor's word was broken.
 const TREES_BEFORE := 250  ## Felled before they mind, and then how many make a point.
 const TREES_A_POINT := 25

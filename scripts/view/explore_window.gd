@@ -305,6 +305,10 @@ func _about_neighbors() -> Array[Dictionary]:
 	if WarWords.promise(_sim) != "":
 		rows.append({"heading": "Your word", "text": WarWords.promise(_sim)})
 	var against := War.causes(_sim).keys() if _sim.war.is_on and not War.is_at_war(_sim) else []
+	if _sim.picks_work and _sim.war.is_on and Town.stands(_sim) and not War.is_at_war(_sim):
+		rows.append({"heading": "Patience", "text": WarWords.patience(_sim)})
+		var weighs := War.causes(_sim)
+		against.sort_custom(func(a: War.Cause, b: War.Cause) -> bool: return weighs[a] > weighs[b])
 	if not against.is_empty():
 		rows.append({"heading": "Against you", "text": "\n".join(against.map(func(cause: War.Cause) -> String: return WarWords.CAUSES[cause]))})
 	if them.last_visit >= 0 and (them.visits > 1 or not them.bargains_hard):

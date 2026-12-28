@@ -42,9 +42,9 @@ static func trees_off(sim: Colony, camp: Building) -> float:
 
 ## About how many loads of lumber a camp's people bring in, with trees this far off. They
 ## carry each load in before they cut another, or a cartful at a time.
-static func loads_a_week(sim: Colony, camp: Building, far: float) -> int:
+static func loads_a_week(sim: Colony, camp: Building, far: float, has_carts := true) -> int:
 	var total := 0.0
-	var trips := 2.0 / B.TIMBER_PER_TREE if camp.carted else 1.0  # For each load.
+	var trips := 2.0 / B.TIMBER_PER_TREE if camp.carted and has_carts else 1.0  # For each load.
 	for settler in sim.settlers:
 		if settler.site == camp.id and not settler.refuses:
 			var labor := B.CUT_TICKS / float(settler.chop_rate()) + far * 2.0 / B.WALK_SPEED * trips

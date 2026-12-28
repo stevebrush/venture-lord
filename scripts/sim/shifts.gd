@@ -69,6 +69,17 @@ static func is_off(sim: Colony, settler: Settler) -> bool:
 	return is_on(sim) and settler.site == 0 and (sim.tick_count < settler.off_until or settler.task in [Settler.Task.EAT, Settler.Task.VISIT])
 
 
+## How many are looking for work, and how many of the idle aren't, as they are between shifts.
+static func idle_and_off(sim: Colony) -> Vector2i:
+	var found := Vector2i.ZERO
+	for id in sim.workers_at(0):
+		if is_off(sim, sim.settler_by_id(id)):
+			found.y += 1
+		else:
+			found.x += 1
+	return found
+
+
 # --- Eating --------------------------------------------------------------------
 
 

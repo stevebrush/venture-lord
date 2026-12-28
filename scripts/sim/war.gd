@@ -17,6 +17,7 @@ extends RefCounted
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -41,14 +42,16 @@ const W := preload("res://scripts/sim/war_balance.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 
 ## Why they are angry.
-enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, LAND, FIELDS, NUMBERS, SPREAD, BROKE_WORD }
+enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, LAND, FIELDS, NUMBERS, SPREAD, BROKE_WORD, BUILDINGS, WALL }
 
 
 ## Whether people think of walls yet: once there has been any trouble, or once they have met the
-## neighbors, where there need never be any.
+## neighbors, where there need never be any. Where people choose their own work it takes strangers in the woods.
 static func has_begun(sim: Colony) -> bool:
+	if sim.picks_work and sim.war.is_on and sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.STRANGERS):
+		return true
 	return sim.war.is_on and (
-		sim.war.quarrel >= 0 or sim.war.attacks > 0 or sim.war.next_raid >= 0 or sim.war.temper == Place.Temper.FRIENDLY and sim.neighbors.is_met
+		sim.war.quarrel >= 0 or sim.war.attacks > 0 or sim.war.next_raid >= 0 or sim.war.temper == Place.Temper.FRIENDLY and sim.neighbors.is_met and not sim.picks_work
 	)
 
 
@@ -71,6 +74,16 @@ static func set_out(sim: Colony, place: Place) -> void:
 ## How angry they have to be to come.
 static func comes_at(sim: Colony) -> int:
 	return W.FRIENDLY_FROM if sim.war.temper == Place.Temper.FRIENDLY else W.ANGRY_FROM
+
+
+## Whether small bands come by now for what there is in the stores, without any war.
+static func are_bold(sim: Colony) -> bool:
+	return sim.picks_work and sim.war.temper != Place.Temper.AGGRESSIVE and sim.day() >= Calendar.days_until(0, W.SMALL_FROM)
+
+
+## How angry they have to be for a raid.
+static func raids_at(sim: Colony) -> int:
+	return mini(W.SMALL_AT, comes_at(sim)) if are_bold(sim) else comes_at(sim)
 
 
 ## Whether they are at war now, and won't come to trade.
@@ -195,7 +208,7 @@ static func anger(sim: Colony) -> int:
 	var total := 0
 	for points: int in causes(sim).values():
 		total += points
-	total -= maxi(0, sim.neighbors.regard - 55) / 2
+	total -= maxi(0, sim.neighbors.regard - W.FRIENDS_ABOVE) if sim.picks_work else maxi(0, sim.neighbors.regard - 55) / 2
 	total -= W.WORD_CALMS if Patience.has_peace_of_mind(sim) else 0
 	total -= W.GUARDS_PUT_OFF if Militia.guards(sim).size() >= 4 else 0
 	total -= W.WALL_PUTS_OFF if Approach.way_to(sim, Approach.best_place(sim)) == Approach.Way.HELD else 0
@@ -219,21 +232,22 @@ static func may_raid(sim: Colony) -> bool:
 		return false
 	return (
 		(sim.neighbors.is_met or is_war) and not sim.neighbors.is_about() and sim.day() - sim.war.last_raid >= W.APART
-		and (is_war or anger(sim) >= comes_at(sim)) and not sim.parties.any(func(each: Expedition) -> bool: return each.goal == Expedition.Goal.TOWN)
+		and (is_war or anger(sim) >= raids_at(sim)) and not sim.parties.any(func(each: Expedition) -> bool: return each.goal == Expedition.Goal.TOWN)
 	)
 
 
 ## The angrier they are, the sooner they come. Someone sees them about days before.
 static func _look_for_a_raid(sim: Colony) -> void:
-	var odds := maxi(2, (anger(sim) - comes_at(sim)) / 4)
+	var odds := maxi(2, (anger(sim) - raids_at(sim)) / 4)
 	if sim.day() - sim.war.refused_on < W.REFUSED_LASTS:
 		odds = maxi(odds, W.REFUSED_ODDS)
 	if is_at_war(sim):
 		odds = maxi(odds, W.WAR_ODDS)
 	if sim.rng.randi_range(1, 100) > odds:
 		return
+	var is_first := sim.picks_work and not has_begun(sim)
 	sim.war.next_raid = sim.day() + sim.rng.randi_range(W.SIGNS_FIRST.x, W.SIGNS_FIRST.y)
-	sim.war.notice(WarState.Notice.STRANGERS, sim.day(), {"cause": main_cause(sim)})
+	sim.war.notice(WarState.Notice.STRANGERS, sim.day(), {"cause": main_cause(sim), "is_first": is_first})
 
 
 ## They come now. The first time it is with everyone they could call on.
@@ -251,7 +265,14 @@ static func raid(sim: Colony) -> void:
 	var fields := sim.buildings.filter(func(each: Building) -> bool: return each.is_field() and each.crop.state in [Crop.State.GROWING, Crop.State.RIPE])
 	var kind := Battle.Kind.FIELDS if not fields.is_empty() and sim.rng.randi_range(0, 1) == 0 else Battle.Kind.STORES
 	var size := Town.raiders(sim, clampi(W.RAID_SIZE.x + anger(sim) / 2, W.RAID_SIZE.x, W.RAID_SIZE.y))
+	if are_bold(sim) and not is_at_war(sim):
+		size = small_band(sim)
 	Fighting.begin(sim, kind, size, burns(size))
+
+
+## How many come for the stores when there is no war. As the colony grows, others come along with them.
+static func small_band(sim: Colony) -> int:
+	return mini(W.RAID_SIZE.y, W.SMALL_SIZE + maxi(0, anger(sim) - W.SMALL_AT) / W.SMALL_GROWS + sim.settlers.size() / W.SMALL_PEOPLE)
 
 
 ## Buildings that so many of them would set alight.

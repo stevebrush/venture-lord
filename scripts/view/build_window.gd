@@ -56,7 +56,7 @@ const TAB_OF := {
 	Defs.FIELD: Tab.FOOD,
 	Defs.PALISADE: Tab.ORDER, Defs.WATCHTOWER: Tab.ORDER,
 	Defs.SAIL_CHURCH: Tab.ORDER, Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
-	Defs.PUBLIC_HOUSE: Tab.SHELTER, Defs.INFIRMARY: Tab.SHELTER, Defs.WORKSHOP: Tab.SHELTER,
+	Defs.PUBLIC_HOUSE: Tab.FOOD, Defs.INFIRMARY: Tab.SHELTER, Defs.WORKSHOP: Tab.SHELTER,
 }
 
 static var KINDS: Array[String] = Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS
@@ -161,7 +161,7 @@ func _turn_to(wanted: Tab) -> void:
 
 ## What isn't shown at all yet: whatever there has been no cause to think of. So all that is
 ## grayed out is for the engineer to work out, or has been spoken of and needs a ship.
-const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.HOGS, Defs.Unlock.TOLD, Defs.Unlock.WAR, Defs.Unlock.SPRING, Defs.Unlock.RAID]
+const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.HOGS, Defs.Unlock.TOLD, Defs.Unlock.WAR, Defs.Unlock.SPRING, Defs.Unlock.RAID, Defs.Unlock.CARD]
 
 
 func _is_offered(kind: String) -> bool:

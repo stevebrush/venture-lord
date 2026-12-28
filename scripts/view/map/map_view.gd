@@ -18,6 +18,7 @@ const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
@@ -25,6 +26,7 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
+const BarsView := preload("res://scripts/view/map/bars_view.gd")
 const FogView := preload("res://scripts/view/map/fog_view.gd")
 const ForestView := preload("res://scripts/view/map/forest_view.gd")
 const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
@@ -66,6 +68,7 @@ var eye := Eye.new()
 var land := LandView.new()
 var forest := ForestView.new()
 var buildings := BuildingsView.new()
+var bars := BarsView.new()  ## How far along work on a building is, and what state it is in.
 var people := PeopleView.new()
 var band: BandView  ## The armed men who come with the neighbors the first time.
 var hogs := HogsView.new()
@@ -153,7 +156,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, _ghost, _pegs, selection, cursor, reach, route, eye, fog, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, _ghost, _pegs, selection, cursor, reach, route, eye, fog, bars, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -413,6 +416,8 @@ func sign_clicked(screen: Vector2) -> int:
 func _hang_signs(sim: Colony, camp_id: int) -> void:
 	var is_out_of_graves := Burial.needs_another(sim)
 	var neglected := Repairs.neglected(sim)
+	var unsown := Crops.undecided(sim)
+	var wasteful := Food.most_wasteful(sim)
 	for building in sim.buildings:
 		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
 		if Crews.needs_people(sim, building):
@@ -427,6 +432,10 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over, 1.0, true)
 		elif Winter.needs_wood(sim, building):
 			signs.hang("wood %d" % building.id, Signs.Kind.NEEDS_WOOD, eye, over, 1.0, true)
+		elif unsown.has(building):
+			signs.hang("sow %d" % building.id, Signs.Kind.NEEDS_SEED, eye, over, 1.0, true)
+		elif building == wasteful:
+			signs.hang("much %d" % building.id, Signs.Kind.TOO_MUCH, eye, over, 1.0, true)
 		elif Water.is_foul_at(sim, building) and not watered.has(building.id):
 			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over, 1.0, true)
 	for building in neglected:
@@ -471,6 +480,7 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 	if sim.settler_by_id(pointed_at) != null:
 		signs.hang("pointer", Signs.Kind.POINTER, eye, people.middle_of(pointed_at) + Vector3.UP * 0.5)
 	signs.finish()
+	bars.show_state(sim, eye, func(building: Building) -> Vector3: return buildings.middle_of(building.rect()) + Vector3.UP * 1.35)
 
 
 func _light() -> void:

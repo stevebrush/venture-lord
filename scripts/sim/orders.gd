@@ -37,14 +37,21 @@ const JAMESTOWN_LISTS: Array[Array] = [
 ]
 
 
+## The same where small ships come often: one thing or two, none of which waits for somebody off a ship. The last two take turns.
+const SHORT_LISTS: Array[Array] = [
+	[Order.STOREHOUSE, Order.RIVER],
+	[Order.HOUSES],
+	[Order.STORES, Order.FRIENDS],
+	[Order.HOUSES, Order.SURVIVORS],
+	[Order.FIELDS, Order.STORES],
+	[Order.HOUSES, Order.FRIENDS],
+]
+
+
 static func lists(sim: Colony) -> Array[Array]:
-	var all := JAMESTOWN_LISTS if sim.ship.is_real else LISTS
-	if not sim.picks_work:
-		return all
-	var found: Array[Array] = []  # Nobody splits clapboard there. See clapboard.gd.
-	for each in all:
-		found.append(each.filter(func(order: Order) -> bool: return order != Order.CLAPBOARD))
-	return found
+	if sim.ship.is_often or sim.picks_work:
+		return SHORT_LISTS
+	return JAMESTOWN_LISTS if sim.ship.is_real else LISTS
 
 
 ## The building that each of these takes. The ship that brings the order brings the means to
@@ -78,7 +85,10 @@ static func newly_asked(sim: Colony) -> Array[String]:
 static func current(sim: Colony) -> Array[Order]:
 	var list: Array[Order] = []
 	var all := lists(sim)
-	list.assign(all[mini(sim.ship.with_letters().size(), all.size() - 1)])
+	var letters := sim.ship.with_letters().size()
+	if all == SHORT_LISTS and letters >= all.size():
+		letters = all.size() - 2 + (letters - all.size()) % 2
+	list.assign(all[mini(letters, all.size() - 1)])
 	var river := list.find(Order.RIVER)
 	if river >= 0 and sim.map.course.is_empty() and sim.map.upstream == Vector2i.ZERO:  # There is none to discover, so the country instead.
 		list[river] = Order.COUNTRY

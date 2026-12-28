@@ -62,10 +62,15 @@ static func new_day(sim: Colony) -> void:
 		if not can_live_in(building):
 			continue
 		var room := most(building)
+		var was := building.rats
 		if building.rats <= room:
-			building.rats = mini(room, building.rats + B.RATS_COME + building.rats * B.RATS_BREED / 100)
+			building.rats = mini(room, building.rats + (B.OFTEN_RATS + ceili(building.rats * B.OFTEN_RATS / 100.0) if sim.ship.is_often else B.RATS_COME + building.rats * B.RATS_BREED / 100))
 		else:
 			building.rats -= ceili((building.rats - room) * B.RATS_LEAVE / 100.0)
+		if sim.picks_work and building.rats >= B.RATS_BOTHER and sim.day() >= building.rats_told + B.RATS_TOLD_EVERY:
+			if was < B.RATS_BOTHER:
+				building.rats_told = sim.day()
+				sim.tell({"kind": "rats", "name": building.title(), "weekly": weekly(sim, building)})
 		building.gnawed += _eaten(sim, building)
 		while building.gnawed >= B.RATS_EAT_OUT_OF:
 			building.gnawed -= B.RATS_EAT_OUT_OF

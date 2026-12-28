@@ -15,6 +15,7 @@ const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const MessView := preload("res://scripts/view/map/mess_view.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Pace := preload("res://scripts/view/pace.gd")
@@ -78,6 +79,8 @@ const HAIR := Color(0.018, 0.014, 0.012)
 ## bench with their feet in the stocks, or tied to the whipping post. See _watch_house().
 const STOCKS := Vector2(-0.05, 0.66)
 const POST := Vector2(0.62, 0.64)
+const RETCHES_EVERY := 200  ## Ticks from one time that someone sick is sick to the next,
+const RETCHES_FOR := 24  ## and how long it takes.
 const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-0.62, 0.30), Vector2(0.35, 0.62)]  ## How visitors stand.
 ## What people do with their hands at each task, and what they hold.
 const WORK := {
@@ -140,6 +143,8 @@ class Townsperson:
 var tents: Dictionary[Vector2i, Array] = {}  ## Who sleeps in each, by its cell.
 var boats: BoatsView  ## For those who are out in one.
 var battles: Object  ## How those who fight or stand guard are drawn: battle_view.gd.
+var mess := MessView.new()  ## What the sick bring up.
+var _retched: Dictionary[int, int] = {}  ## Which time it last was, by who.
 var _land: LandView
 var _builders: Dictionary[Vector2i, Array] = {}  ## Those at work on a building, by the cell they stand in.
 var _keepers: Dictionary[int, int] = {}  ## Who keeps house. See Households.keepers().
@@ -171,6 +176,8 @@ var _town_spots: Array[Vector2] = []  ## Doorways, and places round the fire.
 
 func setup(land: LandView) -> void:
 	_land = land
+	mess.setup(land)
+	add_child(mess)
 	_make_body(settler_body, false)
 	_make_body(_woman_body, true)
 	_make_visitor_body(_visitor_body, false)
@@ -227,6 +234,7 @@ func _may_be_hidden(at: Vector2) -> bool:
 func show_state(sim: Colony, between: float, delta: float, speed: float) -> void:
 	var there: Dictionary[int, bool] = {}
 	_find_builders(sim)
+	mess.show_state(sim.tick_count)
 	_keepers = Households.keepers(sim)
 	for settler in sim.settlers:
 		there[settler.id] = true
@@ -342,6 +350,10 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	figure.root.visible = in_despair or sim.tick_count < settler.bandit_until or _keepers.has(settler.id) or not Camp.is_inside(sim, settler, tents)
 	if Needs.is_indoors(sim, settler) or BoatsView.is_out_of_sight(sim, settler) or battles != null and battles.is_hidden(sim, settler):
 		figure.root.visible = false
+	var is_retching := retches(sim, settler) and figure.root.visible
+	if retches(sim, settler) and not is_retching and settler.path.is_empty() and settler.meal == 0 and not Needs.is_indoors(sim, settler) and (battles == null or not battles.is_hidden(sim, settler)) and not BoatsView.is_out_of_sight(sim, settler):
+		is_retching = true  # They come out of their tent or bunkhouse for it.
+		figure.root.visible = true
 	var shoved := settler.pos - figure.before
 	if shoved.length() > SHOVED.x and shoved.length() < SHOVED.y:  # They step there, and aren't there at once.
 		figure.aside -= shoved
@@ -357,7 +369,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		site_ahead = _toward_site(sim, settler)
 		var along := (line.find(settler.id) + 0.5) / line.size() - 0.5
 		aside = site_ahead * AT_THE_WALL + site_ahead.orthogonal() * along
-	elif in_despair and tents.has(settler.cell()):
+	elif (in_despair or is_retching) and tents.has(settler.cell()):
 		aside += Vector2(0.55, 0.45)  # In front of their tent, not in it.
 	aside = stance.get("aside", aside)
 	figure.aside = figure.aside.lerp(aside, clampf(delta * maxf(speed, 1.0) * STEPS_ASIDE, 0.0, 1.0))
@@ -392,6 +404,10 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	var rate := 0.8 + settler.id % 7 * 0.07
 	if seat != null:
 		move = "sit"
+	elif is_retching and not is_walking and settler.meal == 0:
+		move = "retch"
+		rate = 1.0
+		_leave_mess(sim, settler, figure)
 	elif settler.sick > 0 and not is_walking and settler.meal == 0 and not settler.is_working():
 		move = "lie"
 	elif is_walking:
@@ -452,6 +468,22 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	figure.mask.visible = sim.tick_count < settler.bandit_until
 	burden(figure, settler.carrying)
 	_draw_cart(figure, has_cart, settler.carrying == B.Good.TIMBER)
+
+
+## Whether someone who is sick is bent over just now.
+static func retches(sim: Colony, settler: Settler) -> bool:
+	return settler.sick > 0 and settler.sick_of != Settler.Cause.WOUND and (sim.tick_count + settler.id * 37) % RETCHES_EVERY < RETCHES_FOR
+
+
+## What they bring up lies in front of them for some days. Only for show: it makes nobody ill.
+func _leave_mess(sim: Colony, settler: Settler, figure: Figure) -> void:
+	var into := (sim.tick_count + settler.id * 37) % RETCHES_EVERY
+	var turn := (sim.tick_count + settler.id * 37) / RETCHES_EVERY
+	if into < RETCHES_FOR / 3 or _retched.get(settler.id, -1) == turn or sim.map.is_water(settler.cell()):
+		return
+	_retched[settler.id] = turn
+	var front := Vector2(sin(figure.root.rotation.y), cos(figure.root.rotation.y)) * 0.42
+	mess.leave(Vector2(figure.root.position.x, figure.root.position.z) + front, sim.tick_count)
 
 
 ## Finds who is at work on a building, so that those who share a cell can stand in line.
@@ -891,6 +923,12 @@ func _make_moves() -> void:
 		"ArmL": [-0.55, -0.80, -0.55], "ArmR": [-0.60, -0.90, -0.60], "ForeL": [-0.75, -0.50, -0.75],
 		"ForeR": [-0.35, -0.20, -0.35], "Spine": [0.18, 0.28, 0.18], "Head": [0.10, 0.05, 0.10],
 	}, [0.0, -0.005, 0.0])
+	# Bent double, hands on the knees, heaving.
+	add_move("retch", 1.2, {
+		"Spine": [0.95, 1.20, 0.90, 1.22, 0.95], "Head": [0.35, 0.10, 0.40, 0.05, 0.35], "ArmL": [-0.75, -0.85, -0.75, -0.85, -0.75],
+		"ArmR": [-0.75, -0.85, -0.75, -0.85, -0.75], "ForeL": [-0.25, -0.35, -0.25, -0.35, -0.25], "ForeR": [-0.25, -0.35, -0.25, -0.35, -0.25],
+		"LegL": [-0.30, -0.36, -0.30, -0.36, -0.30], "LegR": [-0.12, -0.18, -0.12, -0.18, -0.12], "ShinL": [0.42, 0.52, 0.42, 0.52, 0.42], "ShinR": [0.40, 0.50, 0.40, 0.50, 0.40],
+	}, [-0.03, -0.05, -0.03, -0.05, -0.03])
 	add_move("stir", 1.8, {
 		"ArmR": [-0.95, -1.15, -0.95, -0.80, -0.95], "ForeR": [-0.55, -0.35, -0.55, -0.70, -0.55], "ArmL": [-0.35, -0.35, -0.35, -0.35, -0.35],
 		"ForeL": [-0.9, -0.9, -0.9, -0.9, -0.9], "Spine": [0.24, 0.28, 0.24, 0.20, 0.24], "Head": [0.15, 0.15, 0.15, 0.15, 0.15],

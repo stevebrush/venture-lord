@@ -15,6 +15,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Households := preload("res://scripts/sim/households.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -31,11 +32,12 @@ const BARE := 15  ## Below this they complain.
 const GLAD := 70  ## From here on they are glad of it.
 const WEARS := [7, 6, 4]  ## A day, by Need.
 const IDLE_RESTS := 30  ## What a day with no work gives back.
-const TABLE_TALK := 45  ## As much company as there is to be had over a hot meal.
+const TABLE_TALK := 50  ## Percent: how fast they get lonely with hot meals, which only slow it down.
+const HOME_RESTS := 70  ## The same for getting tired, for those with a house of their own.
 const LASTS := [30, 24, 16]  ## Ticks of it.
 const WITHIN := 30.0  ## Cells that anyone goes for it, or for a bed when they are sick.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
-const REST_IN := {"": 75, Defs.BUNKHOUSE: 90, Defs.HOUSE: 100}  ## "" is a tent.
+const REST_IN := {"": 60, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100}  ## "" is a tent.
 const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.CHAPEL: 24, Defs.INFIRMARY: 10}
 
 const WARM := Vector2i(4, 10)  ## Months that half of those at a public house sit outside, if it is dry.
@@ -57,18 +59,21 @@ static func new_day(sim: Colony, settler: Settler) -> void:
 	if not sim.picks_work or settler.site < 0:
 		return
 	for need: int in WEARS.size():
-		settler.needs[need] = maxi(0, settler.needs[need] - _wears(settler, need))
+		settler.needs[need] = maxi(0, settler.needs[need] - _wears(sim, settler, need))
 	if settler.site == 0 or settler.sick > 0:
 		settler.needs[Need.REST] = mini(FULL, settler.needs[Need.REST] + IDLE_RESTS)
-	if settler.ate_hot() and settler.since_meal < B.MEAL_ENJOYED:
-		settler.needs[Need.COMPANY] = maxi(settler.needs[Need.COMPANY], TABLE_TALK)
+	settler.lonely_for = settler.lonely_for + 1 if settler.needs[Need.COMPANY] < BARE else 0
 	if Worship.is_rest_day(sim):
 		settler.needs[Need.FAITH] = FULL
 
 
-static func _wears(settler: Settler, need: int) -> int:
+static func _wears(sim: Colony, settler: Settler, need: int) -> int:
 	var wears: int = WEARS[need]
+	if need == Need.REST and Households.house_of(sim, settler) != null:
+		return wears * HOME_RESTS / 100
 	if need == Need.COMPANY:
+		if settler.ate_hot() and settler.since_meal < B.MEAL_ENJOYED:
+			wears = wears * TABLE_TALK / 100
 		return wears * (140 if settler.demeanor == B.Demeanor.JOLLY else 70 if settler.demeanor == B.Demeanor.MOODY else 100) / 100
 	return wears
 

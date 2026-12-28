@@ -42,7 +42,7 @@ enum Why {
 	NO_WATER, NO_COOKS, TOO_LITTLE, DRY, UNGUARDED,  # Water houses.
 	GUARDS_NOTHING,  # Watchtowers.
 	THATCH,  # Roofs close together.
-	WORN, FALLING_BEHIND, NOTHING_NEAR,  # Whatever wears out, and workshops. See repairs.gd.
+	FALLING_BEHIND, NOTHING_NEAR,  # Whatever wears out, and workshops. See repairs.gd.
 }
 
 const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WORKSHOP]
@@ -124,8 +124,6 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 				verdict = Verdict.STRUGGLING
 			else:
 				_add_mending(reasons, sim, building)
-	if verdict != Verdict.NONE:
-		_add(reasons, Why.WORN, 100 - Repairs.works(building), {"seen_to": Repairs.is_seen_to(sim, building)})
 	var worst: int = reasons.reduce(func(most: int, each: Dictionary) -> int: return maxi(most, each["cost"]), 0)
 	reasons.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a["why"] == Why.NOT_ENOUGH) != (b["why"] == Why.NOT_ENOUGH):
@@ -257,8 +255,8 @@ static func _felling(sim: Colony, camp: Building) -> Array[Dictionary]:
 	var now := Woodcutting.loads_a_week(sim, camp, far)
 	# Each of them does the same share, near enough.
 	_add_crew(reasons, sim, camp, func(wanted: float) -> int: return roundi(now * wanted / maxf(0.1, hands)))
-	if far > CLOSE:
-		_add_gain(reasons, Why.FAR_TREES, now, Woodcutting.loads_a_week(sim, camp, CLOSE), {"far": roundi(far)})
+	if far > CLOSE:  # With carts, it only matters once they do worse than others would beside the trees.
+		_add_gain(reasons, Why.FAR_TREES, now, Woodcutting.loads_a_week(sim, camp, CLOSE, false), {"far": roundi(far)})
 	var unskilled := sim.workers_at(camp.id).filter(func(id: int) -> bool: return sim.settler_by_id(id).skill != B.Skill.WOODSMAN).size()
 	var idle := sim.settlers.filter(func(each: Settler) -> bool: return each.is_idle() and each.sick == 0 and each.skill == B.Skill.WOODSMAN).size()
 	if mini(unskilled, idle) > 0:
@@ -376,7 +374,7 @@ static func _add_mending(reasons: Array[Dictionary], sim: Colony, shop: Building
 	var near := Repairs.in_reach(sim, shop.rect()).filter(func(each: Building) -> bool: return each != shop)
 	if near.is_empty():
 		reasons.append({"why": Why.NOTHING_NEAR, "cost": 60})
-	var behind := near.filter(func(each: Building) -> bool: return each.wear >= Repairs.LEAKS).size() if shop.done else 0
+	var behind := near.filter(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.stays(each) + Repairs.DUE * 3).size() if shop.done else 0
 	_add(reasons, Why.FALLING_BEHIND, behind * 100 / maxi(1, near.size()), {"count": behind, "is_full": sim.workers_at(shop.id).size() >= shop.workers_full()})
 
 

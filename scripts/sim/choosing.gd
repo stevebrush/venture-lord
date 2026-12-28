@@ -38,6 +38,7 @@ const LIKES := 20
 const HATES := -45
 const HATES_HUNGRY := -10  ## Nobody is choosy about getting food when there is next to none.
 const FRIEND := 8
+const BY_HOME := 12  ## For work they can come home from.
 const FAR := 20  ## The most that distance takes off.
 const STARVED_FOR := 10.0  ## Days of food.
 const FOOD_WORK: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.FARM]
@@ -152,6 +153,8 @@ static func score(sim: Colony, settler: Settler, place: Dictionary, days: float,
 	points += likes
 	if Shifts.is_on(sim):
 		points += Shifts.draw(settler, building, likes == TRADE, Repairs.works(building))
+		if settler.home != 0 and building.done and WorldMap.distance(_from(sim, settler), building.cell) <= B.EATS_WITHIN:
+			points += BY_HOME
 	if _has_friend(settler, place["names"]):
 		points += FRIEND
 	return points - mini(FAR, int(WorldMap.distance(_from(sim, settler), building.cell) / 3.0))
@@ -229,7 +232,7 @@ static func need(sim: Colony, building: Building) -> int:
 		Defs.Job.SERVE:  # The more of them long for it.
 			return mini(100, 60 + 80 * Needs.short_of(sim)[Needs.Need.FAITH] / maxi(1, sim.settlers.size()))
 		Defs.Job.BOARD:  # Before the cold, or in it.
-			if building.carting or building.upgrading:
+			if building.carting or building.upgrading or building.fitting:
 				return 85
 			var month := int(Calendar.date(sim.day())["month"])
 			return 90 if month >= 9 or month <= 3 else 65

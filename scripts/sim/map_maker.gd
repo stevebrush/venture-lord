@@ -77,6 +77,8 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 		if _map.slope_at(cell) >= B.STEEP:
 			_map.trees.erase(cell)
 	_run_from_spring()
+	if place.picks_work:  # There they are only found farther out. See fittings.gd.
+		_dry_up_near(_map.landing)
 	for i in place.sea[0]:
 		_turn()
 	for house in _map.houses:
@@ -381,6 +383,15 @@ func _make_hollows(seed_value: int) -> void:
 			_map.hollows[cell] = true
 			_map.trees.erase(cell)
 		_map.greens.append(middle)
+
+
+## Leaves no hollow within easy reach of the landing place, so that a well that is always sweet means moving inland.
+func _dry_up_near(landing: Vector2i) -> void:
+	for middle: Vector2i in _map.greens.duplicate():
+		if WorldMap.distance(middle, landing) < B.HOLLOWS_FAR_OUT:
+			_map.greens.erase(middle)
+			for cell in WorldMap.cells_in(Rect2i(middle, Vector2i.ONE).grow(ceili(B.HOLLOW_SIZE) + 1)):
+				_map.hollows.erase(cell)
 
 
 ## The one place where water comes up by itself all the year round, a long way from the landing place. `drawn` says

@@ -9,6 +9,9 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
+const Water := preload("res://scripts/sim/water.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
@@ -61,6 +64,8 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_meet"}  those who live past the edge of the map
 ##   {"type": "dev_term"}  the governor's three years are up
 ##   {"type": "dev_reputation", "reputation": int}  what London thinks of the governor
+##   {"type": "dev_cards"}  people offer to stay, as if a ship were in
+##   {"type": "dev_wells"}  every well is about to go bad for good
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
 ##   {"type": "dev_reveal"}  the whole country has been seen
 ##   {"type": "dev_boat"}  a shallop, ready to go
@@ -69,7 +74,8 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_ambush"}  on whoever is fetching it, if anyone is in the open
 ##   {"type": "dev_return"}  explorers come back now
 ##   {"type": "dev_ripen"}  every field that has been sown
-##   {"type": "dev_wear", "percent": int}  how worn every building is
+##   {"type": "dev_wear", "percent": int}  how neglected every building is
+##   {"type": "dev_break", "id": int, "ruin": bool}  a building breaks down or falls in, or with 0 one of them
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
 ##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
@@ -162,6 +168,15 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			if not Arrival.is_on(sim):
 				return "It has all come."
 			Arrival.go_on(sim)
+			return ""
+		"dev_cards":
+			if not sim.picks_work:
+				return "Nobody offers to stay here."
+			Cards.deal(sim, true)
+			return ""
+		"dev_wells":
+			for well in Water.wells(sim):
+				well.dug = sim.day() - (Fittings.LINED_LASTS if well.fitted else Fittings.LASTS) + 1
 			return ""
 		"dev_hogs":
 			sim.hogs += int(command["count"])
@@ -300,7 +315,20 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		"dev_wear":
 			for building in sim.buildings:
 				if Repairs.wears(building):
-					Repairs.wear_to(sim, building, int(command["percent"]) * Repairs.FULL / 100)
+					building.wear = int(command["percent"]) * Repairs.FULL / 100
+			sim.revision += 1
+			return ""
+		"dev_break":
+			var could := sim.buildings.filter(func(each: Building) -> bool:
+				return Repairs.wears(each) and (each.id == command["id"] or command["id"] == 0) and (command["ruin"] or not each.broken)
+			)
+			if could.is_empty():
+				return "Nothing there can break down."
+			var which: Building = could[sim.rng.randi_range(0, could.size() - 1)]
+			if command["ruin"]:
+				Repairs.fall_in(sim, which)
+			else:
+				Repairs.break_down(sim, which)
 			return ""
 		"dev_ripen":
 			return _ripen(sim)

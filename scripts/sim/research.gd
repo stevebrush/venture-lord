@@ -7,8 +7,11 @@ extends RefCounted
 ## it, and the same ship brings the means (see TAKES in orders.gd). From then on the player can
 ## ask the engineer to work it out. He takes one at a time, and does nothing unasked. How
 ## many days each needs is in building_defs.gd, as "study".
+##
+## Where people choose their own work there is no engineer: see cards.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -24,6 +27,8 @@ const UNAIDED: Array[String] = [Defs.WATCH_HOUSE, Defs.SMOKEHOUSE]
 
 ## Whether this can be built as far as he is concerned.
 static func is_known(sim: Colony, kind: String) -> bool:
+	if sim.picks_work:  # There is no engineer. See cards.gd.
+		return Cards.waits_for(sim, kind) == Defs.Unlock.NONE
 	return sim.studied.get(kind, 0) >= _days(kind)
 
 

@@ -51,6 +51,14 @@ var ahead_for := ""
 var lay: RefCounted = null  ## What the walls shut in, or null until it is asked for. Not saved. See approach.gd.
 
 
+## Whether the player only finds it on the Advice page. The first strangers are what makes people think of a palisade.
+func is_only_advice(place: int) -> bool:
+	var kind := int(notices[place]["kind"])
+	if kind == Notice.STRANGERS and notices[place].get("is_first", false):
+		return false
+	return kind in ADVICE_ONLY
+
+
 func skill_of(id: int) -> int:
 	return skill.get(id, 0)
 

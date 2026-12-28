@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -45,6 +45,10 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _needs_wood()
 			Kind.NEEDS_MENDING:
 				_made[kind] = _needs_mending()
+			Kind.TOO_MUCH:
+				_made[kind] = _too_much()
+			Kind.NEEDS_SEED:
+				_made[kind] = _needs_seed()
 			Kind.SPOILED:
 				_made[kind] = _spoiled()
 			Kind.GRAVES_FULL:
@@ -137,6 +141,30 @@ static func _spoiled() -> Dictionary:
 		var way := 1.0 if x == 0.0 else -1.0
 		for i in 3:
 			pen.line(Vector2(x + way * (0.9 if i % 2 == 0 else -0.9), -3.6 - i * 2.0), Vector2(x + way * (-0.9 if i % 2 == 0 else 0.9), -5.6 - i * 2.0), 1.3, green)
+	return pen.finish()
+
+
+## Hangs over a fishing stage or hunter's camp that brings in more than anyone can use: a fish that reeks.
+static func _too_much() -> Dictionary:
+	var pen := _warning()
+	var green := Color(0.33, 0.42, 0.16)
+	pen.ellipse(Vector2(-1.5, 4.0), Vector2(6.2, 3.3), green)
+	pen.poly([Vector2(3.2, 4.0), Vector2(8.6, 0.4), Vector2(8.6, 7.6)], green)
+	pen.ellipse(Vector2(-4.8, 3.2), Vector2(0.9, 0.9), Color(0.95, 0.88, 0.71))
+	for x: float in [-4.4, -0.4, 3.6]:
+		for i in 3:
+			pen.line(Vector2(x + (0.9 if i % 2 == 0 else -0.9), -1.6 - i * 2.2), Vector2(x + (-0.9 if i % 2 == 0 else 0.9), -3.8 - i * 2.2), 1.3, green)
+	return pen.finish()
+
+
+## Hangs over a field that is waiting for the player to say what goes in it: a seedling.
+static func _needs_seed() -> Dictionary:
+	var pen := _warning()
+	const LEAF := Color(0.24, 0.45, 0.15)
+	pen.line(Vector2(0, 5), Vector2(0, -3), 1.8, LEAF)
+	pen.poly([Vector2(0, -1.5), Vector2(-3.0, -7.0), Vector2(-8.2, -6.6), Vector2(-5.4, -2.0)], LEAF)
+	pen.poly([Vector2(0, -2.5), Vector2(2.6, -8.4), Vector2(8.0, -8.2), Vector2(5.4, -3.2)], LEAF.lightened(0.15))
+	pen.poly([Vector2(-8, 8), Vector2(-5.5, 4.4), Vector2(5.5, 4.4), Vector2(8, 8)], Color(0.36, 0.23, 0.12))
 	return pen.finish()
 
 

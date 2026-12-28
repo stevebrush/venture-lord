@@ -70,8 +70,9 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
 ## TOLD is an adviser bringing it up, when it takes no engineer. RAID is a few of the neighbors shooting or robbing.
 ## WAR is trouble with the neighbors. HOGS is having some. SPRING is knowing of clean water to fetch.
+## CARD is somebody off a ship who knows how, in Survival. See cards.gd.
 ## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, TOLD, WAR, HOGS, SPRING, RAID }
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, TOLD, WAR, HOGS, SPRING, RAID, CARD }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest

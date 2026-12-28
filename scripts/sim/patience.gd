@@ -25,7 +25,7 @@ enum Asks { LEAVE, STAY }
 enum Answer { AGREE, PAY, REFUSE }
 
 ## The causes that come of growing, out of all that they can have against the colony.
-const GROWTH: Array[War.Cause] = [War.Cause.OUTPOSTS, War.Cause.WOODS, War.Cause.FIELDS, War.Cause.NUMBERS, War.Cause.SPREAD]
+const GROWTH: Array[War.Cause] = [War.Cause.OUTPOSTS, War.Cause.WOODS, War.Cause.FIELDS, War.Cause.NUMBERS, War.Cause.SPREAD, War.Cause.BUILDINGS, War.Cause.WALL]
 
 
 # --- What they see -----------------------------------------------------------
@@ -36,20 +36,32 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 	var fields := 0
 	var outposts := 0
 	var far := 0
+	var built := 0
+	var wall := 0
 	for each in sim.buildings:
 		if each.kind == Defs.OUTPOST:
 			outposts += 1
 		elif each.is_field():
 			fields += 1
-		elif is_far_out(sim, each.kind, each.cell):
-			far += 1
+		elif each.kind == Defs.PALISADE:
+			wall += each.up.size()
+		elif each.kind not in [Defs.LANDING, Defs.BULWARK]:
+			built += 1
+			far += int(is_far_out(sim, each.kind, each.cell))
 	return {
 		War.Cause.OUTPOSTS: outposts * W.OUTPOST_ANGERS,
 		War.Cause.WOODS: mini(W.TREES_MOST, (sim.trees_felled - W.TREES_BEFORE) / W.TREES_A_POINT),
 		War.Cause.FIELDS: mini(W.FIELDS_MOST, fields * W.FIELD_ANGERS),
-		War.Cause.NUMBERS: mini(W.SHIPS_MOST, sim.ship.landings.size() * W.SHIP_ANGERS),
+		War.Cause.NUMBERS: mini(W.SHIPS_MOST, sim.ship.landings.size() * (1 if sim.ship.is_often else W.SHIP_ANGERS)),
 		War.Cause.SPREAD: mini(W.FAR_MOST, far * W.FAR_ANGERS),
+		War.Cause.BUILDINGS: built * W.BUILDING_ANGERS if sim.picks_work else 0,
+		War.Cause.WALL: ceili(wall / float(W.WALL_EVERY)) if sim.picks_work else 0,
 	}
+
+
+## All of it together.
+static func grown(sim: Colony) -> int:
+	return growth(sim).values().reduce(func(total: int, points: int) -> int: return total + maxi(0, points), 0)
 
 
 ## Whether a building is out in their country, and not in the camp.
@@ -71,7 +83,7 @@ static func worst(sim: Colony) -> War.Cause:
 static func is_uneasy(sim: Colony) -> bool:
 	if not sim.war.is_on or not Town.stands(sim) or War.is_at_war(sim) or has_peace_of_mind(sim):
 		return false
-	return growth(sim)[worst(sim)] >= W.SPEAKS_FROM and War.anger(sim) * 100 >= War.comes_at(sim) * W.UNEASY_AT
+	return growth(sim)[worst(sim)] >= W.SPEAKS_FROM and War.anger(sim) * 100 >= War.raids_at(sim) * W.UNEASY_AT
 
 
 ## Whether the colony has given its word, or has paid.
@@ -90,6 +102,8 @@ static func new_day(sim: Colony) -> void:
 		war.demand = {}
 		war.word = {}
 		return
+	if sim.picks_work and sim.day() % W.FADES_EVERY == 0:
+		_think_better(sim, -(grown(sim) / W.FADES_BY))
 	_hold_to_it(sim)
 	if not war.demand.is_empty() and sim.day() - int(war.demand["day"]) >= W.WAITS_FOR_ANSWER:
 		answer(sim, Answer.REFUSE)
@@ -100,7 +114,7 @@ static func would_ask(sim: Colony) -> bool:
 	var war := sim.war
 	if War.is_at_war(sim) or not war.demand.is_empty() or has_peace_of_mind(sim) or war.asked > 0 and sim.day() - war.asked_on < W.ASKS_AGAIN:
 		return false
-	return growth(sim)[worst(sim)] > 0 and War.anger(sim) - W.WORD_CALMS < War.comes_at(sim)
+	return growth(sim)[worst(sim)] > 0 and War.anger(sim) - W.WORD_CALMS < War.raids_at(sim)
 
 
 static func ask(sim: Colony) -> void:

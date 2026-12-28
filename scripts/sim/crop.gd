@@ -9,6 +9,11 @@ enum State { NONE, SOWING, GROWING, RIPE }
 
 var state := State.NONE
 var kind := 0  ## A Crops.Kind, which is what it was if nothing grows now, until something else is chosen.
+## Where the player chooses what is sown: whether that is `kind` for the next time, or for the ground to rest. It is neither
+## after a harvest, until the player says which.
+var planned := true
+var fallow := false
+var natural := 100  ## What the soil was before anything was grown in it.
 var full := B.FIELD_HARVEST  ## Barrels it would come to on soil of 100.
 var on_hill := false  ## In rows along a slope.
 var soil := 100  ## Percent of a full harvest the ground is good for.
@@ -50,6 +55,16 @@ func ripen() -> void:
 	state = State.RIPE
 	size = harvest_for(hoed, wet_days) * soil / 100 * (100 - trampled) / 100
 	left = size
+
+
+## Whether it is empty, and nobody has said what comes next.
+func is_undecided() -> bool:
+	return state == State.NONE and not planned and not fallow
+
+
+## The best its soil can get. Dark earth stays better than any other.
+func richest() -> int:
+	return B.SOIL_DARK if natural >= B.GOOD_SOIL else B.SOIL_KEPT
 
 
 ## Raiders go through it. `share` is how many percent they spoil.
@@ -153,6 +168,7 @@ func to_dict() -> Dictionary:
 		"trampled": trampled, "kind": kind, "full": full, "on_hill": on_hill,
 		"state": state, "days": days, "wet_days": wet_days, "hoed": hoed,
 		"size": size, "left": left, "last": last, "soil": soil, "has_beans": has_beans,
+		"planned": planned, "fallow": fallow, "natural": natural,
 	}
 
 
@@ -170,3 +186,6 @@ func from_dict(data: Dictionary) -> void:
 	soil = int(data["soil"])
 	trampled = int(data.get("trampled", 0))
 	has_beans = data["has_beans"]
+	planned = data["planned"]
+	fallow = data["fallow"]
+	natural = int(data["natural"])

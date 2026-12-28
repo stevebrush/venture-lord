@@ -66,11 +66,12 @@ static func bring_settlers(sim: Colony, count: int, wives := 0, has_cooper := fa
 		settler.hunger = sim.rng.randi_range(0, B.MEAL)
 		settler.burned = settler.hunger
 		settler.since_meal = settler.hunger
-		if i % B.CARPENTERS_SENT == 0:
+		var turn := settler.id if sim.picks_work else i  # Many small ships come there, so it goes by everyone who has.
+		if turn % B.CARPENTERS_SENT == 0:
 			settler.skill = B.Skill.CARPENTER
-		elif i % B.WOODSMEN_SENT == 1:
+		elif turn % B.WOODSMEN_SENT == 1:
 			settler.skill = B.Skill.WOODSMAN
-		elif i % B.BAKERS_SENT == 2:
+		elif turn % B.BAKERS_SENT == 2:
 			settler.skill = B.Skill.BAKER
 		elif i == 3 and has_cooper:
 			settler.skill = B.Skill.COOPER
@@ -80,6 +81,14 @@ static func bring_settlers(sim: Colony, count: int, wives := 0, has_cooper := fa
 	for i in mini(wives, count / 2):
 		_marry(sim, group[count - 2 - i * 2], group[count - 1 - i * 2], taken)
 	sim.settlers.append_array(group)
+
+
+## Somebody who has decided to stay. See cards.gd.
+static func bring_one(sim: Colony, name: String) -> Settler:
+	bring_settlers(sim, 1)
+	var who: Settler = sim.settlers.back()
+	who.name = name
+	return who
 
 
 static func _marry(sim: Colony, husband: Settler, wife: Settler, taken: Array[String]) -> void:

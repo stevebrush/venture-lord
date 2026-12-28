@@ -43,6 +43,8 @@ static func is_kept(sim: Colony, house: Building) -> bool:
 
 ## Whether the casks in a store are kept tight.
 static func keeps_tight(sim: Colony, store: Building) -> bool:
+	if store.fitted:  # A storekeeper has seen to it. See fittings.gd.
+		return true
 	return sim.buildings.any(func(house: Building) -> bool:
 		return house.kind == Defs.COOPERAGE and reaches(house.rect(), store) and is_kept(sim, house)
 	)

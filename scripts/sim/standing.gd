@@ -36,10 +36,12 @@ static func standing_at(reputation: int) -> Standing:
 ## made of what was sent there, as nobody here can know that.
 static func weigh(sim: Colony, news_from_home := false) -> Array[Array]:
 	var matters: Array[Array] = []
+	var weighs := B.OFTEN_WEIGHS if sim.ship.is_often else 100
 	var add := func(matter: Matter, change: int, number: int) -> void:
-		if change != 0:
-			matters.append([matter, change, number])
-	add.call(Matter.MEMORY, (B.REPUTATION - sim.reputation) * B.FADES / 100, sim.reputation)
+		var counts := change if matter == Matter.MEMORY else change * weighs / 100
+		if counts != 0:
+			matters.append([matter, counts, number])
+	add.call(Matter.MEMORY, (B.REPUTATION - sim.reputation) * (B.OFTEN_FADES if sim.ship.is_often else B.FADES) / 100, sim.reputation)
 	var orders := Orders.current(sim)
 	var done := orders.filter(func(order: Orders.Order) -> bool: return Orders.is_met(sim, order)).size()
 	add.call(Matter.ORDERS_DONE, done * B.FOR_AN_ORDER, done)

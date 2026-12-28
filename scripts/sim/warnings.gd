@@ -7,11 +7,12 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT, GAME, WORN }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -21,6 +22,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -34,13 +36,16 @@ const BUILDS := {
 	Kind.WATER: Defs.WELL, Kind.THEFT: Defs.WATCH_HOUSE, Kind.CATCH: Defs.SMOKEHOUSE,
 	Kind.COLD_MEALS: Defs.KITCHEN, Kind.GRIEF: Defs.CHAPEL, Kind.HOMES: Defs.HOUSE,
 	Kind.SAIL: Defs.SAIL_CHURCH, Kind.DEAD: Defs.GRAVEYARD, Kind.BOARDS: Defs.CLAPBOARD_YARD,
-	Kind.GLUT: Defs.SMOKEHOUSE,
+	Kind.GLUT: Defs.SMOKEHOUSE, Kind.GAME: Defs.HUNTING_CAMP, Kind.WORN: Defs.WORKSHOP,
 }
 ## Those that bring nothing new to build or to do. They don't stop the game, and are only on the Advice page.
 const ADVICE_ONLY: Array[Kind] = [
 	Kind.HUNGRY, Kind.LOW_FOOD, Kind.SICK, Kind.ROT, Kind.RATS, Kind.NO_FIRE, Kind.GLOOM, Kind.WINTER, Kind.FIREWOOD, Kind.LONDON,
 	Kind.FISH_LEAVE, Kind.STURGEON, Kind.NEWCOMERS,
 ]
+## Where people choose their own work, only these bring up something new. The rest is there from the start, or comes with
+## somebody off a ship. See cards.gd.
+const BROUGHT_UP: Array[String] = Cards.THOUGHT_OF + [Defs.GRAVEYARD]
 ## News, and not trouble, that comes before any of it.
 const FIRST: Array[Kind] = [Kind.GLUT, Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
 ## Those that are news even when what would help has to wait for a ship. The rest are kept
@@ -58,6 +63,8 @@ static func new_day(sim: Colony) -> void:
 		if not _may_say(sim, kind):
 			continue
 		if BUILDS.has(kind) and sim.ship.keeps_waiting(BUILDS[kind]) and not TOLD_ANYWAY.has(kind):
+			continue
+		if sim.picks_work and BUILDS.has(kind) and BUILDS[kind] not in BROUGHT_UP:
 			continue
 		if not is_so(sim, kind):
 			continue
@@ -172,6 +179,10 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			if has(sim, Defs.SAIL_CHURCH, true) or has(sim, Defs.CHAPEL, true) or Research.is_heard_of(sim, Defs.CHAPEL):
 				return false
 			return Morale.average_morale(sim) < B.WARN_SPIRITS
+		Kind.GAME:  # The stores are safe, so somebody thinks of the woods.
+			return sim.picks_work and has(sim, Defs.STOREHOUSE)
+		Kind.WORN:
+			return sim.picks_work and sim.buildings.any(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.LOOKS_WORN)
 		Kind.GRIEF:
 			return Health.deaths_lately(sim) >= B.WARN_DEATHS and not has(sim, Defs.CHAPEL, true)
 		Kind.HOMES:

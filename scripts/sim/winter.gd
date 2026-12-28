@@ -109,7 +109,6 @@ static func burns(home: Building, day: int, is_hard := false) -> int:
 	var burned: int = B.HEARTH[_month(day) - 1] * int(home.def().get("hearth", 0)) / 100
 	if home.boarded:
 		burned = burned * B.BOARDED_BURNS / 100
-	burned = burned * Repairs.adds(home, Repairs.DRAFTY) / 100
 	return burned * B.FROST_BURNS / 100 if is_hard else burned
 
 
@@ -119,10 +118,13 @@ static func is_lived_in(sim: Colony, home: Building) -> bool:
 
 static func _burn(sim: Colony, home: Building, is_hard: bool) -> void:
 	home.is_cold = false
-	if not home.done or home.broken or not home.def().has("hearth"):
+	if not home.done or not home.def().has("hearth"):
 		return
 	var wanted := burns(home, sim.day(), is_hard)
 	if wanted == 0 or not is_lived_in(sim, home):
+		return
+	if home.broken:  # The wind comes in, and no fire can keep up with it.
+		home.is_cold = true
 		return
 	while home.embers < wanted and home.amount(B.Good.TIMBER) > 0:
 		home.add(B.Good.TIMBER, -1)

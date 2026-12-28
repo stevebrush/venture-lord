@@ -71,6 +71,8 @@ const Boats := preload("res://scripts/sim/boats.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
@@ -78,6 +80,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
@@ -129,6 +132,7 @@ const DESPERATE := 6.0
 
 var _fell: Dictionary[String, int] = {}  ## How many have fallen sick of each cause.
 var _was_sick: Dictionary[int, bool] = {}
+var _broke := 0  ## Times that a building has broken down.
 var _idle := 0  ## People with nothing to do, each day of the month so far.
 var _days := 0
 var _gone_to := {}  ## The same for each people, by goal, with --far=yes.
@@ -152,6 +156,7 @@ func _initialize() -> void:
 
 
 func _play(seed_value: int, days: int) -> void:
+	_broke = 0
 	_looks_again = 0
 	_wall = null
 	var sim := Colony.new()
@@ -161,7 +166,7 @@ func _play(seed_value: int, days: int) -> void:
 		place.fighting = _options.get("war", "no") != "no"
 		sim.setup(seed_value, place)
 	else:
-		var place := Place.new()
+		var place: Place = Place.survival(seed_value) if _options.get("picks", "") == "yes" else Place.new()
 		if _options.has("temper"):
 			place.fighting = true
 			place.temper = Place.Temper[_options["temper"].to_upper()]
@@ -212,6 +217,7 @@ func _play(seed_value: int, days: int) -> void:
 					_waits["dry" if WaterHouse.left(sim, each) == 0 else "wet"] += 1
 			lived += sim.settlers.size()
 			_note_sick(sim)
+			_broke += sim.buildings.filter(func(each: Building) -> bool: return each.broken and each.broke_on == sim.day()).size()
 			if _options.get("months", "") == "yes":
 				_note_month(sim, seed_value)
 		if first_year < 0 and sim.day() == 232:  # New Year.
@@ -269,6 +275,8 @@ func _note_month(sim: Colony, seed_value: int) -> void:
 		"ship": sim.ship.landings.reduce(func(total: int, each: Dictionary) -> int: return total + int(each["food"]), 0), "bought": sim.food_bought, "stolen": sim.thefts, "fell": _fell,
 		"boards": sim.clapboard, "lumber": Construction.lumber_to_spare(sim), "roof": Housing.housed(sim),
 		"cold_homes": sim.buildings.filter(func(each: Building) -> bool: return each.is_cold).size(), "to_burn": Winter.until_spring(sim), "hogs": sim.hogs, "new": Health.count_new(sim),
+		"broke": _broke, "ruins": sim.buildings.filter(func(each: Building) -> bool: return each.is_ruin()).size(), "buildings": sim.buildings.size(),
+		"anger": War.anger(sim), "regard": sim.neighbors.regard, "raids": sim.war.attacks,
 		"tools": Sailors.WANTED.map(func(tool: B.Good) -> int: return Tools.total(sim, tool)),
 	}))
 	_idle = 0
@@ -304,6 +312,13 @@ func _does_without(kind: String) -> bool:
 
 
 func _govern(sim: Colony) -> void:
+	for field in Crops.undecided(sim):
+		sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.suggest(sim, field)})
+	_choose_card(sim)
+	if sim.picks_work:
+		for kind: String in [Defs.WORKSHOP, Defs.PUBLIC_HOUSE, Defs.CHAPEL]:
+			if _count(sim, kind) == 0:
+				_build(sim, kind)
 	if sim.hogs > 0 and _options.get("hogs", "") == "eat":
 		sim.apply_command({"type": "slaughter", "count": sim.hogs})
 	elif sim.hogs > 0 and _options.get("hogs", "") == "keep" and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HOG_PEN):
@@ -436,6 +451,27 @@ func _govern(sim: Colony) -> void:
 			if Construction.lumber_problem(sim, wanted[0]) != "" and Construction.waits_for(sim, wanted[0]) == Defs.Unlock.NONE:
 				break  # Save up for it.
 	_staff_everything(sim)
+
+
+## In Survival, whoever offers first stays, and what they know is put to use. `--card=2` takes the third instead.
+func _choose_card(sim: Colony) -> void:
+	if not sim.hand.is_empty():
+		print("  day %d, choosing from %s" % [sim.day(), sim.hand.map(func(each: Dictionary) -> String: return Cards.Card.find_key(int(each["card"])))])
+		var brewer := sim.hand.find_custom(func(each: Dictionary) -> bool: return int(each["card"]) == Cards.Card.BREWER)
+		sim.apply_command({"type": "choose_card", "place": brewer if brewer >= 0 else mini(int(_options.get("card", "0")), sim.hand.size() - 1)})
+	if not sim.picks_work:
+		return
+	for building in sim.buildings.duplicate():
+		if Fittings.may_fit(sim, building) and Fittings.problem(sim, building) == "":
+			sim.apply_command({"type": "fit", "id": building.id, "on": true})
+	for card in sim.cards:
+		if Cards.CARDS.has(card):
+			var kind: String = Cards.CARDS[card].get("opens", "")
+			if kind != "" and Construction.waits_for(sim, kind) == Defs.Unlock.NONE and not sim.buildings.any(func(each: Building) -> bool: return each.kind == kind):
+				_build(sim, kind)
+	for well in Water.wells(sim):  # One that has gone bad makes way for another.
+		if Fittings.has_gone_bad(sim, well):
+			sim.apply_command({"type": "dismantle", "id": well.id})
 
 
 ## Takes people off their work until so many who are well are idle, for something that can't wait.
@@ -740,6 +776,9 @@ func _defend(sim: Colony) -> void:
 func _build(sim: Colony, kind: String) -> bool:
 	if _options.get("war", "") == "wall" and War.has_begun(sim) and kind not in [Defs.LUMBER_CAMP, Defs.GRAVEYARD] and Palisade.standing(sim).is_empty():
 		return false  # The wall comes first, as it did.
+	if sim.picks_work and sim.day() >= 60 and kind not in [Defs.BUNKHOUSE, Defs.WELL, Defs.GRAVEYARD, Defs.WORKSHOP, Defs.PUBLIC_HOUSE] and Housing.homes(sim) < sim.settlers.size() and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BUNKHOUSE and not each.done):
+		_build(sim, Defs.BUNKHOUSE)
+		return false  # Saving up for roofs before the winter.
 	if _does_without(kind) or Construction.waits_for(sim, kind) != Defs.Unlock.NONE or Construction.lumber_problem(sim, kind) != "":
 		return false
 	var places := _places_to_try(sim, kind)
@@ -773,6 +812,7 @@ func _build(sim: Colony, kind: String) -> bool:
 				continue
 		return sim.apply_command({
 			"type": "place_building", "kind": kind, "cell": cell, "workers": Crews.suggest_workers(sim, plan), "trees": trees,
+			"crop": Crops.suggest(sim, plan) if plan.is_field() and sim.picks_work else -1,
 		}) == ""
 	return false
 

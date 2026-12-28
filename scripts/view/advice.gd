@@ -24,6 +24,8 @@ const Lading := preload("res://scripts/sim/lading.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -125,7 +127,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign. It sickens men, and then it buries them. They need walls before anything else you've a mind to build."])
 	var camped := _camped_out(sim)
 	if camped != "" and is_cold and not sickness.contains("the cold"):
-		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, too far from their beds. I'd bring them in before it turns cold, or build them a roof out there." % camped])
+		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, too far from their beds. I'd bring them in before it turns cold, or build them a roof out there, within %d feet." % [camped, B.EATS_WITHIN * B.FEET]])
 	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
 		said.append([Widgets.SAILOR, "Captain Nelson has shared his stores with us like an honest man, and he'll go home empty. If there's cedar to spare, I'd put it aboard. London would take it kindly."])
 	elif Lading.is_loading(sim):
@@ -261,7 +263,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.GRIEF:
 			return _says("Too many have died", Widgets.SOLDIER, "That's too many in the ground too fast, and the living have nowhere to take it. %s Ask our engineer to work out a chapel." % ("An old sail slung between trees is no church." if _has(sim, Defs.SAIL_CHURCH) else "They want a church."))
 		Warnings.Kind.HOMES:
-			return _says("People need homes of their own", Widgets.SAILOR, "They lie thirty to a room, and what one man has on Monday they all have by Sunday. It's no place to put a family, either. Ask our engineer to work out a house.")
+			return _says("People need homes of their own", Widgets.SAILOR, "They lie thirty to a room, and what one man has on Monday they all have by Sunday. It's no place to put a family, either. %s" % ("Build some houses." if sim.picks_work else "Ask our engineer to work out a house."))
 		Warnings.Kind.HOGS:
 			return _says("Captain Newport has left us three sows", Widgets.SOLDIER, "Three sows, and thin from the voyage. That's pork for a day or two, if you say so. My father went hungry a whole winter sooner than touch his. Give them a pen, and leave them be, and they'll have young by the autumn, and there'd be more hogs here than people one day. They'll wander off into the woods without one.")
 		Warnings.Kind.SAILORS:
@@ -280,6 +282,10 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.SAIL:
 			var priest := Worship.chaplain(sim)
 			return _says("A few of the men are disgruntled", Widgets.SOLDIER, "A few of the men are out of sorts. It's nothing yet, but I've seen where it goes. %s an old sail to hang between some trees, with logs to sit on, so that they've somewhere to stand together and hear a psalm. I'd give %s it." % (["%s has asked me for" % priest.name, "him"] if priest != null else ["Some of the men ask for", "them"]))
+		Warnings.Kind.GAME:
+			return _says("There are deer in those woods", Widgets.SOLDIER, "The stores have a roof over them now, so I took a walk in the trees. There's deer in there that have never heard a gun. Put up a hunter's camp, and we'd have meat.")
+		Warnings.Kind.WORN:
+			return _says("Things are wearing out", Widgets.SAILOR, "We put it all up in green wood, and it shows. There's boards working loose already, and one day something will give. Build a workshop. Its carpenters will look over whatever stands near it, and fix what breaks.")
 		Warnings.Kind.STORE:
 			return _says("They say you keep a private store", Widgets.SOLDIER, "I'll say it to your face, as nobody else will. They're saying that you dine on beef and good wine behind that door, while they bury each other. I know what's in there: a dozen barrels, that you'd put by. Share it out, and they'll drink your health. Keep it for the sick, and more of them will get up again, but nobody will believe you. Or open the door and let the council look. They'd have no more to say here. They would in London.")
 		Warnings.Kind.REBUILD:
@@ -309,7 +315,7 @@ static func _says(title: String, who: String, words: String) -> Dictionary:
 static func _plans(sim: Colony, kind: String, ready: String, not_ready: String, no_ship := "") -> String:
 	if sim.ship.keeps_waiting(kind) and not sim.unlock_all:
 		return no_ship
-	return ready if Research.is_known(sim, kind) or sim.unlock_all else not_ready
+	return ready if Research.is_known(sim, kind) or sim.unlock_all else no_ship if sim.picks_work else not_ready
 
 
 static func _wants_a_cooper(sim: Colony) -> bool:
@@ -345,6 +351,10 @@ static func _sickness(sim: Colony) -> String:
 				return "It was the river did this. What comes from the water house is clean, so keep it coming, and it should pass."
 			if wells.is_empty():
 				return "I think it's the water. I've seen it empty a camp faster than any enemy. %s" % _plans(sim, Defs.WELL, "Dig a well.", "Set our engineer on to a well, and let nothing else come before it.", _better_water(sim))
+			if sim.picks_work and wells.any(func(well: Building) -> bool: return Fittings.has_gone_bad(sim, well)):
+				return "It's the water. That old well has gone bad for good, and nothing will bring it back. Dig another."
+			if sim.picks_work and wells.any(func(well: Building) -> bool: return Water.well_water(sim, well) >= B.Water.FOUL):
+				return "It's the water. Even the well's turned bad in this heat. %s" % ("Have it lined with stone." if Cards.has(sim, Cards.Card.MASON) else "I've seen wells lined with stone that stayed sweet, but it takes a mason.")
 			if wells.any(func(well: Building) -> bool: return Water.well_water(sim, well) >= B.Water.FOUL):
 				return "It's the water. Even the well's turned bad in this heat. Look for low green ground with ferns in it. That's where a spring lies close."
 			var thirsty := _far_from_a_well(sim)

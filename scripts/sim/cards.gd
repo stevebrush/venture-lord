@@ -1,0 +1,223 @@
+extends RefCounted
+## The people aboard each ship who offer to stay, where people choose their own work (`sim.picks_work`). When a ship is in,
+## three of them do, and the player takes one: whoever it is joins the colony, and brings the one thing they know, which
+## stays with it for good. The first three are off the ship that brought everyone, as she sails for home. There is a
+## fourth to choose from when London's orders were all carried out.
+##
+## This is instead of the engineer. What there is from the start, and what the colony's own troubles make people think of,
+## is in waits_for(). When nobody is left who knows anything new, there are goods to choose from.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
+const Morale := preload("res://scripts/sim/morale.gd")
+const Names := preload("res://scripts/sim/names.gd")
+const Newcomers := preload("res://scripts/sim/newcomers.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const War := preload("res://scripts/sim/war.gd")
+const Water := preload("res://scripts/sim/water.gd")
+
+## Whoever knows something, and then what there is instead.
+enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS }
+## What each is an answer to.
+enum Trouble { FOOD, HEALTH, SPIRITS, WOOD }
+
+## "opens" is a kind of building. The rest open a button in the window of one that stands.
+const CARDS := {
+	Card.SMOKER: {"for": Trouble.FOOD, "trade": "smoker", "opens": Defs.SMOKEHOUSE},
+	Card.STOREKEEPER: {"for": Trouble.FOOD, "trade": "storekeeper"},
+	Card.BAKER: {"for": Trouble.FOOD, "trade": "baker", "skill": B.Skill.BAKER},
+	Card.MASON: {"for": Trouble.HEALTH, "trade": "mason", "skill": B.Skill.CARPENTER},
+	Card.SURGEON: {"for": Trouble.HEALTH, "trade": "surgeon", "opens": Defs.INFIRMARY},
+	Card.BREWER: {"for": Trouble.SPIRITS, "trade": "brewer", "opens": Defs.PUBLIC_HOUSE},
+	Card.CHAPLAIN: {"for": Trouble.SPIRITS, "trade": "chaplain", "skill": B.Skill.CHAPLAIN, "opens": Defs.CHAPEL},
+	Card.CONSTABLE: {"for": Trouble.SPIRITS, "trade": "constable", "opens": Defs.WATCH_HOUSE},
+	Card.WHEELWRIGHT: {"for": Trouble.WOOD, "trade": "wheelwright", "skill": B.Skill.CARPENTER},
+	Card.JOINER: {"for": Trouble.WOOD, "trade": "joiner", "skill": B.Skill.CARPENTER},
+}
+const GOODS: Array[Card] = [Card.SEED, Card.COPPER, Card.ALE, Card.HANDS]
+const SEED := 2  ## Fields of each crop.
+const COPPER := 25
+const CASKS := 6
+const HANDS := 6
+
+const DEALT := 3
+const LONELY := 40  ## Percent of everyone who has no company, with which a brewer is always one of those who offer.
+const FOR_ORDERS := 1  ## More, when all of them were carried out.
+const HOT := Vector2i(6, 1)  ## The months when water sickens people, with time to do something about it,
+const COOL := Vector2i(9, 1)
+const LAY_IN_FROM := Vector2i(10, 1)  ## and when there should be something to do about food for the winter.
+const LAY_IN_BY := Vector2i(12, 1)
+
+## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
+const THOUGHT_OF: Array[String] = [Defs.HUNTING_CAMP, Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.HOUSE]
+
+
+static func has(sim: Colony, card: Card) -> bool:
+	return sim.unlock_all or sim.cards.has(card)
+
+
+## Whoever has to come before a kind of building can be thought of, or -1.
+static func who_brings(kind: String) -> int:
+	for card: Card in CARDS:
+		if CARDS[card].get("opens", "") == kind:
+			return card
+	return -1
+
+
+## What has to happen before a kind of building can be started, or NONE.
+static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
+	if kind in Defs.NOT_THERE or kind == Defs.COOPERAGE:
+		return Defs.Unlock.LATER
+	if sim.unlock_all:
+		return Defs.Unlock.NONE
+	var who := who_brings(kind)
+	if who >= 0:
+		return Defs.Unlock.NONE if has(sim, who as Card) else Defs.Unlock.CARD
+	if kind in THOUGHT_OF:
+		var is_thought_of := sim.warnings.any(func(given: Dictionary) -> bool: return given.get("building", "") == kind)
+		return Defs.Unlock.NONE if is_thought_of else Defs.Unlock.TROUBLE
+	match kind:
+		Defs.GRAVEYARD:
+			return Defs.Unlock.DEATH if sim.dead.is_empty() else Defs.Unlock.NONE
+		Defs.PALISADE:
+			return Defs.Unlock.NONE if War.has_begun(sim) else Defs.Unlock.WAR
+		Defs.WATCHTOWER:
+			return Defs.Unlock.NONE if War.knows_towers(sim) else Defs.Unlock.RAID
+		Defs.HOG_PEN:
+			return Defs.Unlock.NONE if sim.hogs > 0 else Defs.Unlock.HOGS
+		Defs.DIGGINGS:
+			return Defs.Unlock.NONE if Lading.takes_ore(sim) else Defs.Unlock.GOLD
+	return Defs.Unlock.NONE
+
+
+# --- Dealing ---------------------------------------------------------------------
+
+
+## Whether someone could be of use here now, and isn't here yet.
+static func _is_of_use(sim: Colony, card: Card) -> bool:
+	if sim.cards.has(card):
+		return false
+	match card:
+		Card.BAKER:
+			return not Water.wells(sim).is_empty()
+		Card.CONSTABLE:
+			return sim.thefts > 0
+		Card.WHEELWRIGHT, Card.JOINER:
+			return waits_for(sim, Defs.WORKSHOP) == Defs.Unlock.NONE
+	return true
+
+
+## How badly each trouble weighs on the colony, or soon will.
+static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
+	var people := maxi(1, sim.settlers.size())
+	var month := int(Calendar.date(sim.day())["month"])
+	return {
+		Trouble.FOOD: clampi(60 - int(Food.days_of_food(sim)), 0, 60) + (20 if month >= 9 else 0),
+		Trouble.HEALTH: mini(60, Health.count_ill(sim) * 200 / people) + (30 if month >= 5 and month <= 8 else 0),
+		Trouble.SPIRITS: 100 - Morale.average_morale(sim) + (15 if sim.thefts > sim.thieves_caught else 0),
+		Trouble.WOOD: 40 if month >= 8 and month <= 11 else 20,
+	}
+
+
+## Two who answer the worst trouble in different ways, someone who answers another, and one more if London is pleased.
+## Has its own dice, so that the rest of a game doesn't depend on it.
+static func deal(sim: Colony, are_pleased: bool) -> void:
+	sim.hand.clear()
+	if sim.settlers.is_empty():
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = sim.rng.seed * 137 + sim.hands * 29 + 3
+	var weights := troubles(sim)
+	if sim.hands == 0:  # By then everyone has seen food spoil.
+		weights[Trouble.FOOD] = 1000
+	elif Calendar.is_in_season(sim.day(), HOT, COOL):
+		weights[Trouble.HEALTH] = 1000
+	var lonely := sim.settlers.filter(func(each: Settler) -> bool: return each.lonely_for > 0).size() * 100 / sim.settlers.size()
+	var order: Array[Trouble] = []
+	order.assign(weights.keys())
+	order.sort_custom(func(a: Trouble, b: Trouble) -> bool: return weights[a] > weights[b] or (weights[a] == weights[b] and a < b))
+	var left: Dictionary[Trouble, Array] = {}
+	for trouble in order:
+		var those: Array[int] = []
+		for card: Card in CARDS:
+			if CARDS[card]["for"] == trouble and _is_of_use(sim, card):
+				those.insert(dice.randi_range(0, those.size()), card)
+		left[trouble] = those
+	var picked: Array[int] = []
+	var wanted := DEALT + (FOR_ORDERS if are_pleased else 0)
+	for trouble in order:  # The worst that anyone can do something about.
+		if not left[trouble].is_empty():
+			for i in mini(2, left[trouble].size()):
+				picked.append(left[trouble].pop_front())
+			break
+	if lonely >= LONELY and left[Trouble.SPIRITS].has(Card.BREWER):  # So that nobody waits for years for what would mend it.
+		left[Trouble.SPIRITS].erase(Card.BREWER)
+		picked.append(Card.BREWER)
+	if Calendar.is_in_season(sim.day(), LAY_IN_FROM, LAY_IN_BY) and not left[Trouble.FOOD].is_empty() and not picked.any(func(card: int) -> bool: return CARDS[card]["for"] == Trouble.FOOD):
+		picked.append(left[Trouble.FOOD].pop_front())
+	while picked.size() < wanted and left.values().any(func(those: Array) -> bool: return not those.is_empty()):
+		for trouble: Trouble in _by_turns(order, sim.hands):
+			var is_there := picked.any(func(card: int) -> bool: return CARDS[card]["for"] == trouble)
+			var are_others := order.any(func(each: Trouble) -> bool: return not left[each].is_empty() and not picked.any(func(card: int) -> bool: return CARDS[card]["for"] == each))
+			if picked.size() < wanted and not left[trouble].is_empty() and not (is_there and are_others):
+				picked.append(left[trouble].pop_front())
+	var goods := GOODS.duplicate()
+	while picked.size() < wanted and not goods.is_empty():
+		picked.append(goods.pop_at(dice.randi_range(0, goods.size() - 1)))
+	var taken: Array[String] = []
+	for settler in sim.settlers:
+		taken.append(settler.name)
+	for who in sim.dead:
+		taken.append(who["name"])
+	var names := Names.pick(dice, picked.size(), taken)
+	for i in picked.size():
+		sim.hand.append({"card": picked[i], "name": names[i] if CARDS.has(picked[i]) else ""})
+	sim.hands += 1
+	sim.revision += 1
+
+
+## So that the odd one out isn't always about the same thing: the order, begun from another place each time.
+static func _by_turns(order: Array[Trouble], turn: int) -> Array[Trouble]:
+	var from := turn % order.size()
+	return order.slice(from) + order.slice(0, from)
+
+
+## The player takes one of those on offer, by its place in `sim.hand`, and the rest sail on.
+static func choose(sim: Colony, place: int) -> String:
+	if place < 0 or place >= sim.hand.size():
+		return "Nobody like that offers to stay."
+	var given := sim.hand[place]
+	sim.hand.clear()
+	take(sim, int(given["card"]) as Card, given["name"])
+	Construction.note_opened(sim)
+	return ""
+
+
+static func take(sim: Colony, card: Card, name: String) -> void:
+	match card:
+		Card.SEED:
+			for crop: int in sim.seeds.size():
+				Crops.take_in(sim, {crop: SEED})
+		Card.COPPER:
+			sim.copper += COPPER
+		Card.ALE:
+			sim.casks += CASKS
+		Card.HANDS:
+			Newcomers.bring_settlers(sim, HANDS)
+		_:
+			sim.cards.append(card)
+			var who := Newcomers.bring_one(sim, name)
+			who.trade = CARDS[card]["trade"]
+			who.skill = CARDS[card].get("skill", B.Skill.NONE)
+			who.hates = Defs.Work.NONE
+			if card == Card.CHAPLAIN:
+				who.demeanor = B.Demeanor.STEADY
+			sim.tell({"kind": "stayed", "name": name, "card": card})
+	sim.revision += 1

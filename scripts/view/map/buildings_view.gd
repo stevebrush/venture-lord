@@ -415,6 +415,8 @@ func _goods(sim: Colony, building: Building) -> int:
 			return clampi(sim.ship.ore / 4, 0, 4) if building.done else 0
 		Defs.CLAPBOARD_YARD:  # Stacks of boards, the first as soon as there are any.
 			return clampi(ceili(_boards / 5.0), 0, 8) if building.done else 0
+		Defs.WELL:  # Whether it is lined with stone.
+			return int(building.fitted)
 		Defs.BUNKHOUSE:  # Whether its walls are boarded.
 			return int(building.boarded)
 		Defs.WORKSHOP:  # Lumber by the saw pit.

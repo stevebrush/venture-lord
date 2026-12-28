@@ -4,6 +4,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
@@ -52,6 +53,8 @@ static func update_ship(sim: Colony) -> void:
 			sim.ship.at = Ship.At.LEAVING
 			sim.ship.ticks_left = B.TICKS_PER_DAY
 			sim.tell({"kind": "ship_left"})
+			if sim.picks_work and sim.ship.landings.is_empty():
+				Cards.deal(sim, false)
 			if sim.ship.is_real and sim.ship.landings.is_empty():
 				sim.hogs += B.HOGS_LEFT
 				Warnings.say(sim, Warnings.Kind.HOGS, Defs.HOG_PEN)
@@ -63,6 +66,16 @@ static func update_ship(sim: Colony) -> void:
 
 
 ## What the next ship will bring, if this many of its orders have been carried out.
+## The same where small ones come often, for how many orders have been carried out of how many.
+static func small_cargo(sim: Colony, met: int, asked: int) -> Dictionary:
+	var cargo := {}
+	var size := (2 if met >= asked else 1 if met > 0 else 0) + Standing.cargo_change(sim)
+	var scale := B.OFTEN_BIGGER if sim.ship.landings.size() >= B.OFTEN_UNTIL else 100
+	for what: String in B.OFTEN_CARGO:
+		cargo[what] = int(B.OFTEN_CARGO[what][clampi(size, 0, B.OFTEN_CARGO[what].size() - 1)]) * scale / 100
+	return cargo
+
+
 static func cargo_for(met: int) -> Dictionary:
 	var cargo := {}
 	for what: String in B.CARGO:
@@ -84,6 +97,8 @@ static func _unload(sim: Colony) -> void:
 		var last: Dictionary = sim.ship.with_letters().back()
 		pleased = int(last["met"].size()) + int(int(last.get("bonus", 0)) > 0) + int(sim.ship.cedar >= B.CEDAR) + Standing.cargo_change(sim)
 		cargo = cargo_for(pleased)
+	if sim.ship.is_often:  # What was done lately counts at once.
+		cargo = small_cargo(sim, met.size(), met.size() + missed.size())
 	var food: int = cargo["food"] * sim.ship.food_sent / 100
 	var voyage := sim.ship.voyage()
 	if not voyage.is_empty():
@@ -103,7 +118,7 @@ static func _unload(sim: Colony) -> void:
 	sim.buildings[0].add(B.Good.HOOKS, hooks)
 	sim.buildings[0].add(B.Good.MUSKET, muskets)
 	sim.copper += int(cargo["copper"])
-	sim.war.arms += W.ARMS_SENT
+	sim.war.arms += W.ARMS_SENT_OFTEN if sim.ship.is_often else W.ARMS_SENT
 	if sim.picks_work:
 		Crops.take_in(sim, Crops.BY_SHIP)
 		sim.casks += PublicHouse.CASKS_BY_SHIP
@@ -113,7 +128,7 @@ static func _unload(sim: Colony) -> void:
 	if not voyage.is_empty():
 		wives = voyage["wives"]
 	var is_first := wives > 0 and not Households.have_come(sim)
-	Newcomers.bring_settlers(sim, cargo["people"], wives, true, Planters.aboard(sim.ship.landings.size()) if sim.ship.is_real else {})
+	Newcomers.bring_settlers(sim, cargo["people"], wives, not sim.picks_work, Planters.aboard(sim.ship.landings.size()) if sim.ship.is_real else {})
 	if is_first:
 		sim.tell({"kind": "families"})
 	Boats.replace(sim)
@@ -132,4 +147,6 @@ static func _unload(sim: Colony) -> void:
 	sim.ship.tools_had = 0
 	sim.ship.had_lately = 0
 	sim.ship.leak = 0
+	if sim.picks_work:
+		Cards.deal(sim, missed.is_empty() and not met.is_empty())
 	sim.revision += 1

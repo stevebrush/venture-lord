@@ -55,7 +55,7 @@ static func unplanted(sim: Colony) -> Array[Building]:
 ## year, if everyone who fits were put to digging it.
 static func grows_this_year(sim: Colony, plan: Building) -> bool:
 	if sim.picks_work:
-		return Crops.days_left(sim, plan.crop.kind) >= Crops.digging_left(sim, plan)
+		return Crops.has_choice(sim, plan)
 	var digging := ceili(Construction.days_for(plan, plan.workers_full() * sim.work_speed / 100.0))
 	return can_plant(sim) and Calendar.days_until(sim.day(), B.PLANT_BY) >= digging
 
@@ -171,6 +171,8 @@ static func _freeze_fields(sim: Colony) -> void:
 		if field.crop.state == Crop.State.NONE or field.crop.is_hardy():
 			continue
 		sim.tell({"kind": "frost", "name": field.title(), "corn": field.crop.freeze(), "crop": field.crop.kind})
+		if sim.picks_work:
+			Crops.clear(field)
 		stop_farming(sim, field)
 
 
@@ -253,9 +255,9 @@ static func farm(sim: Colony, settler: Settler) -> void:
 				field.add(B.Good.SEED if kept else crop.good(), 1)
 				sim.corn_grown += 1
 				if crop.pick():
+					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last, "crop": crop.kind})
 					if sim.picks_work:
 						Crops.harvested(sim, field)
-					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last, "crop": crop.kind})
 					sim.last_harvest = sim.day()
 					stop_farming(sim, field)
 				settler.clear_task()

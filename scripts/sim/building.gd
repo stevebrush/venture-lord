@@ -8,6 +8,9 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 
 const PLANNED := -1  ## The id of a building that is still only being planned.
 
+## A wall still stands in the way when it has broken down, and people go on living in a home.
+const NEVER_SHUT: Array[String] = [Defs.PALISADE, Defs.BUNKHOUSE, Defs.HOUSE]
+
 var id := PLANNED
 var kind := ""
 var cell := Vector2i.ZERO  ## The footprint's lowest x and y.
@@ -23,6 +26,7 @@ var rot := 0  ## Spoiling since the last whole barrel went bad.
 var turned := 0  ## The same for the fresh catch, which has its own pace.
 var ruin := 0  ## The same for bad ones, since the last was lost.
 var rats := 0  ## Living on the food here.
+var rats_told := -1000  ## The day that the player last heard that it was infested.
 var gnawed := 0  ## What they have eaten since the last whole barrel.
 var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
 var pot: Array[int] = []  ## The last few foods cooked here, and how good that makes the meals: a Meals.Grade.
@@ -50,18 +54,22 @@ var boarded_with_lumber := false  ## Not with clapboard split at a yard, as in S
 var carting := false  ## A lumber camp whose people are building carts, with `making` for how far. See carts.gd.
 var carted := false  ## They have them.
 var upgrading := false  ## A cook fire that is being made into a kitchen, with `making` for how far. See kitchens.gd.
+var fitting := false  ## A storehouse or a well that is having what is in fittings.gd done to it, with `making` for how far.
+var fitted := false  ## It has been.
+var dug := 0  ## The day a well was dug, or lined, where they go bad in time.
 var is_cold := false  ## A home that had no wood to burn today.
 var wear := 0  ## How worn out it is, up to Repairs.FULL.
 var mended := 0  ## All the wear that has been put right since it was built, which is what makes it old.
 var ruined := false  ## Worn right out, so that it is no use until it is built again. It isn't `done` then.
 var ale := 0  ## Drinks ready at a public house,
 var is_dry := false  ## where the player has said not to brew any more.
-var broken := false  ## So worn that it is shut until carpenters have mended it. See repairs.gd.
+var broken := false  ## It has broken down, and is shut until carpenters have fixed it. See repairs.gd.
+var broke_on := 0  ## The day that it did.
 var patching := 0  ## Work done on the next bit of that.
 var sawn := 0  ## At a workshop, what is left of the load they are using, in hundredths.
 var mend_first := false  ## The player wants it seen to before the rest.
 var renewing := false  ## It is being built anew, with `renewed` for how far.
-var renewed := 0
+var renewed := 0  ## The same for fixing one that has broken down.
 var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
 
 ## Only for a palisade: the corners it is drawn through, and which cells are to be gates, bulwarks and
@@ -87,7 +95,7 @@ func def() -> Dictionary:
 
 ## "Bunkhouse", "Bunkhouse 2" and so on.
 func title() -> String:
-	var called: String = Crops.KINDS[crop.kind]["title"] if is_field() else def()["name"]
+	var called: String = "Field" if is_field() and not crop.planned and crop.state == Crop.State.NONE else Crops.KINDS[crop.kind]["title"] if is_field() else def()["name"]
 	return called if number == 1 else "%s %d" % [called, number]
 
 
@@ -97,7 +105,7 @@ func job() -> Defs.Job:
 		return Defs.Job.MOVE
 	if broken:
 		return Defs.Job.NONE
-	if boarding or carting or upgrading:
+	if boarding or carting or upgrading or fitting:
 		return Defs.Job.BOARD
 	return def()["job"] if done else Defs.Job.NONE
 
@@ -106,7 +114,7 @@ func job() -> Defs.Job:
 func is_food_store() -> bool:
 	if broken and def()["job"] != Defs.Job.NONE:
 		return false
-	return keeps(B.Good.FOOD) and (upgrading or job() in [Defs.Job.NONE, Defs.Job.MOVE])
+	return keeps(B.Good.FOOD) and (upgrading or fitting or job() in [Defs.Job.NONE, Defs.Job.MOVE])
 
 
 ## How many slots are free. Places without a limit always have some.
@@ -156,7 +164,7 @@ func work_kind() -> Defs.Work:
 		return Defs.Work.FARMING
 	if is_ruin():
 		return Defs.Work.NONE
-	if not done or boarding or upgrading:
+	if not done or boarding or upgrading or fitting:
 		return Defs.Work.BUILDING
 	match job():
 		Defs.Job.COOK, Defs.Job.SMOKE, Defs.Job.BREW:
@@ -217,14 +225,14 @@ func is_ruin() -> bool:
 	return ruined and not dismantling
 
 
-## Whether nobody can use it for now: the player shut it, or it is too worn.
+## Whether nobody can use it for now: the player shut it, or it has broken down.
 func is_shut() -> bool:
-	return closed or broken or is_ruin()
+	return closed or broken and kind not in NEVER_SHUT or is_ruin()
 
 
 ## How many people can live here.
 func homes() -> int:
-	return int(def()["homes"]) if done and not broken else 0
+	return int(def()["homes"]) if done else 0
 
 
 func holds_anything() -> bool:
@@ -258,7 +266,7 @@ func workers_fewest() -> int:
 func _crew() -> Dictionary:
 	if upgrading:
 		return {"workers": Defs.DEFS[Defs.KITCHEN]["workers"], "workers_fewest": 1}
-	if boarding:
+	if boarding or fitting:
 		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
 	if done and def().has("staff"):
 		return {"workers": def()["staff"], "workers_fewest": 1}
@@ -347,6 +355,7 @@ func to_dict() -> Dictionary:
 		"ruin": ruin,
 		"rats": rats,
 		"gnawed": gnawed,
+		"rats_told": rats_told,
 		"making": making,
 		"burned": burned,
 		"spot": [spot.x, spot.y],
@@ -364,6 +373,9 @@ func to_dict() -> Dictionary:
 		"carting": carting,
 		"upgrading": upgrading,
 		"carted": carted,
+		"fitting": fitting,
+		"fitted": fitted,
+		"dug": dug,
 		"emptying": emptying,
 		"dismantling": dismantling,
 		"sweet": sweet,
@@ -378,6 +390,7 @@ func to_dict() -> Dictionary:
 		"patching": patching,
 		"sawn": sawn,
 		"mend_first": mend_first,
+		"broke_on": broke_on,
 		"renewing": renewing,
 		"renewed": renewed,
 		"crop": crop.to_dict(),
@@ -413,6 +426,7 @@ func from_dict(data: Dictionary) -> void:
 	ruin = int(data["ruin"])
 	rats = int(data["rats"])
 	gnawed = int(data["gnawed"])
+	rats_told = int(data["rats_told"])
 	making = int(data["making"])
 	burned = int(data["burned"])
 	spot = Vector2i(int(data["spot"][0]), int(data["spot"][1]))
@@ -430,6 +444,9 @@ func from_dict(data: Dictionary) -> void:
 	carting = data["carting"]
 	upgrading = data["upgrading"]
 	carted = data["carted"]
+	fitting = data["fitting"]
+	fitted = data["fitted"]
+	dug = int(data["dug"])
 	emptying = data["emptying"]
 	dismantling = data["dismantling"]
 	sweet = data["sweet"]
@@ -444,6 +461,7 @@ func from_dict(data: Dictionary) -> void:
 	patching = int(data["patching"])
 	sawn = int(data["sawn"])
 	mend_first = data["mend_first"]
+	broke_on = int(data["broke_on"])
 	renewing = data["renewing"]
 	renewed = int(data["renewed"])
 	crop.from_dict(data["crop"])

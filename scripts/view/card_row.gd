@@ -1,0 +1,87 @@
+extends HBoxContainer
+## Those who offer to stay off a ship, side by side, each with a likeness, what they bring and a button to choose them.
+## When there are goods on offer instead, there is only a picture of them.
+
+signal chosen(place: int)  ## In Colony.hand.
+
+const Cards := preload("res://scripts/sim/cards.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Faces := preload("res://scripts/view/card_faces.gd")
+const Unlocked := preload("res://scripts/view/unlocked.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+
+const GAP := 10
+const FACE := Vector2(70, 84)
+const LINES := 5  ## Of what each says, so that the buttons are in line.
+const LINE_HEIGHT := 21.0
+const PADDING := 12.0
+
+## What each is called, if it isn't somebody, what they bring, and the building to show.
+const SAYS := {
+	Cards.Card.SMOKER: ["", "A smokehouse, where fish and venison are made to keep.", Defs.SMOKEHOUSE],
+	Cards.Card.STOREKEEPER: ["", "Tight casks and cats for your storehouses. Half as much spoils, and rats get half as much.", Defs.STOREHOUSE],
+	Cards.Card.BAKER: ["", "Ovens. A cook fire by a well can become a kitchen, with better meals.", Defs.KITCHEN],
+	Cards.Card.MASON: ["", "Stone round your wells. They stay fit to drink in summer, and last twice as long.", Defs.WELL],
+	Cards.Card.SURGEON: ["", "An infirmary, with beds for the sick. Fewer of them die.", Defs.INFIRMARY],
+	Cards.Card.BREWER: ["", "A public house. Ale and good company lift people's spirits.", Defs.PUBLIC_HOUSE],
+	Cards.Card.CHAPLAIN: ["", "A chapel, which eases grief, and someone to read the prayers in it.", Defs.CHAPEL],
+	Cards.Card.CONSTABLE: ["", "A watch house, to guard the stores and catch thieves.", Defs.WATCH_HOUSE],
+	Cards.Card.WHEELWRIGHT: ["", "Carts for a lumber camp, which bring in five loads at a time. They take a workshop.", Defs.LUMBER_CAMP],
+	Cards.Card.JOINER: ["", "Clapboard walls for a bunkhouse, which then burns a third less wood. They take a workshop.", Defs.BUNKHOUSE],
+	Cards.Card.SEED: ["Seed", "Enough of every crop for %d more fields." % Cards.SEED, Defs.FIELD],
+	Cards.Card.COPPER: ["Copper", "%d more pieces, to trade with the neighbors." % Cards.COPPER, Defs.LANDING],
+	Cards.Card.ALE: ["Ale", "%d more casks of it, for your public houses." % Cards.CASKS, Defs.PUBLIC_HOUSE],
+	Cards.Card.HANDS: ["More settlers", "%d more people, who will need food and a roof." % Cards.HANDS, Defs.BUNKHOUSE],
+}
+
+var buttons: Array[Button] = []
+
+
+func _init() -> void:
+	add_theme_constant_override("separation", GAP)
+
+
+func show_hand(sim: Colony, width: float) -> void:
+	Widgets.clear(self)
+	buttons.clear()
+	var each_width := (width - GAP * (sim.hand.size() - 1)) / maxi(1, sim.hand.size())
+	for i in sim.hand.size():
+		_add(int(sim.hand[i]["card"]), sim.hand[i]["name"], i, each_width)
+
+
+func _add(card: int, person: String, place: int, width: float) -> void:
+	var inside := width - PADDING * 2.0
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", Widgets.box(Color(0.93, 0.87, 0.73), 1, int(PADDING)))
+	frame.custom_minimum_size.x = width
+	add_child(frame)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	frame.add_child(column)
+	var across := HBoxContainer.new()
+	across.add_theme_constant_override("separation", 6)
+	column.add_child(across)
+	var face := Faces.of(card)
+	if face != null:
+		var likeness := Widgets.scene_picture(FACE)
+		likeness.texture = face
+		across.add_child(likeness)
+	var picture := Widgets.scene_picture(Vector2(inside - (FACE.x + 6.0 if face != null else 0.0), FACE.y))
+	picture.texture = Unlocked.building_picture.call(SAYS[card][2]) if Unlocked.building_picture.is_valid() else null
+	across.add_child(picture)
+	var heading := Widgets.label(Widgets.sentence(Cards.CARDS[card]["trade"]) if Cards.CARDS.has(card) else SAYS[card][0])
+	heading.add_theme_font_size_override("font_size", 18)
+	column.add_child(heading)
+	var name_line := Widgets.label(person)
+	Widgets.tint(name_line, Widgets.INK_FADED)
+	column.add_child(name_line)
+	var words := Widgets.paragraph(inside)
+	words.text = SAYS[card][1]
+	words.custom_minimum_size.y = LINES * LINE_HEIGHT
+	column.add_child(words)
+	var button := Widgets.button("Stay with us" if Cards.CARDS.has(card) else "Unload it" if card != Cards.Card.HANDS else "Let them ashore")
+	button.theme_type_variation = "GoButton"
+	button.pressed.connect(func() -> void: chosen.emit(place))
+	column.add_child(button)
+	buttons.append(button)

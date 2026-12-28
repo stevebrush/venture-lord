@@ -5,6 +5,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -36,10 +37,12 @@ const KINDS := {
 }
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const FROM_ENGLAND := {Kind.PEAS: 3, Kind.WHEAT: 2}  ## Fields' worth, that they land with.
-const BY_SHIP := {Kind.PEAS: 2, Kind.WHEAT: 2}  ## With each ship.
+const BY_SHIP := {Kind.PEAS: 1, Kind.WHEAT: 1}  ## With each ship.
 const SEED_BACK := 2  ## Fields' worth from each harvest: to sow it again, and another.
-const POOREST := 30  ## Soil never gets worse than this,
-const RICHEST := B.SOIL_DARK  ## nor better.
+const POOREST := 30  ## Soil never gets worse than this.
+const AHEAD := 30  ## Days before its season that something can be chosen for a field.
+const HANDS := B.FIELD_HANDS  ## Who sow it, for working out how long that takes.
+const PICKS_IN := 2  ## Days that it takes to get in enough of it to be worth sowing.
 const HILL_SLOPE := 2  ## Steps in one cell that can be dug into rows.
 const HILL_CELLS := 6  ## Of a field, that slope: from here on it is dug in rows.
 const HILL_HARVEST := 80  ## Percent of what the same field would give on gentle ground.
@@ -77,7 +80,7 @@ static func is_season(sim: Colony, kind: int) -> bool:
 
 ## Whether a field could be sown now with what the player has chosen for it.
 static func can_sow(sim: Colony, field: Building) -> bool:
-	return is_season(sim, field.crop.kind) and sim.seeds[field.crop.kind] > 0
+	return field.crop.planned and is_season(sim, field.crop.kind) and sim.seeds[field.crop.kind] > 0
 
 
 ## Days left to sow it, if it is the season, or else less than 0.
@@ -105,28 +108,53 @@ static func wants_people(sim: Colony, field: Building) -> bool:
 	return true
 
 
-## What people would sow here if nobody told them: what can be dug and sown in time now, the biggest harvest first, or
-## else what has the soonest season. What there is no seed for comes last.
-static func suggest(sim: Colony, field: Building) -> int:
+## Why something can't be sown in a field next, or "" if it can and there would be a harvest.
+static func problem(sim: Colony, field: Building, kind: int) -> String:
+	if spare_seed(sim, field, kind) <= 0:
+		return "No seed" if sim.seeds[kind] == 0 else "The seed is for other fields"
 	var digging := digging_left(sim, field)
-	var best := 0
-	var best_points := -INF
+	var left := days_left(sim, kind)
+	var opens := Calendar.days_until(sim.day(), next_season(sim, kind))
+	if left < digging:
+		return "" if opens <= maxi(AHEAD, digging) else "Out of season" if left < 0 else "Too late: it can't be dug in time"
+	if KINDS[kind].get("hardy", false):
+		return ""
+	var takes := digging + ceili(B.SOW_TICKS / float(HANDS * B.TICKS_PER_DAY)) + int(KINDS[kind]["days"]) + PICKS_IN
+	return "" if takes < Calendar.days_until(sim.day(), B.FROST) else "" if opens <= AHEAD else "Too late: frost would kill it"
+
+
+## Whether there is anything at all that a field could have next.
+static func has_choice(sim: Colony, field: Building) -> bool:
+	return KINDS.keys().any(func(kind: int) -> bool: return problem(sim, field, kind) == "")
+
+
+## Fields that are empty, or being dug, with something they could have and nobody having said what.
+static func undecided(sim: Colony) -> Array[Building]:
+	if not sim.picks_work:
+		return []
+	return sim.buildings.filter(func(each: Building) -> bool:
+		return each.is_field() and not each.dismantling and each.crop.is_undecided() and each.food() == 0 and has_choice(sim, each)
+	)
+
+
+## What a sensible governor would sow: the most of what there would be a harvest from now, or -1.
+static func suggest(sim: Colony, field: Building) -> int:
+	var best := -1
 	for kind: int in KINDS:
-		var points := 0.0 if sim.seeds[kind] > fields_waiting(sim, kind) else -10000.0
-		if days_left(sim, kind) >= digging:
-			points += 1000.0 + KINDS[kind]["harvest"]
-		else:
-			points -= Calendar.days_until(sim.day() + 1, next_season(sim, kind))
-		if points > best_points:
+		if problem(sim, field, kind) == "" and (best < 0 or KINDS[kind]["harvest"] > KINDS[best]["harvest"]):
 			best = kind
-			best_points = points
 	return best
 
 
-## Fields that are to have it next, and so have a claim on the seed.
-static func fields_waiting(sim: Colony, kind: int) -> int:
-	return sim.buildings.filter(func(each: Building) -> bool:
-		return each.is_field() and not each.dismantling and each.crop.state == Crop.State.NONE and each.crop.kind == kind
+## Barrels it would come to in a normal year, well hoed.
+static func expected(field: Building, kind: int) -> int:
+	return int(KINDS[kind]["harvest"]) * (HILL_HARVEST if field.crop.on_hill else 100) / 100 * field.crop.soil / 100
+
+
+## Seed that no other field is waiting for, in fields' worth.
+static func spare_seed(sim: Colony, field: Building, kind: int) -> int:
+	return sim.seeds[kind] - sim.buildings.filter(func(each: Building) -> bool:
+		return each != field and each.is_field() and not each.dismantling and each.crop.state == Crop.State.NONE and each.crop.planned and each.crop.kind == kind
 	).size()
 
 
@@ -138,7 +166,8 @@ static func digging_left(sim: Colony, field: Building) -> int:
 ## Gets a new field ready for something to be chosen for it.
 static func lay_out(sim: Colony, field: Building) -> void:
 	_measure(sim, field)
-	set_kind(field, suggest(sim, field))
+	field.crop.natural = field.crop.soil
+	field.crop.planned = false
 
 
 static func _measure(sim: Colony, field: Building) -> void:
@@ -157,27 +186,62 @@ static func set_kind(field: Building, kind: int) -> void:
 	field.crop.full = int(KINDS[kind]["harvest"]) * (HILL_HARVEST if field.crop.on_hill else 100) / 100
 
 
+## What a field is to have next, or -1 for the ground to rest.
 static func choose(sim: Colony, id: int, kind: int) -> String:
 	var field := sim.building_by_id(id)
-	if field == null or not field.is_field() or not KINDS.has(kind) or not sim.picks_work:
+	if field == null or not field.is_field() or (kind >= 0 and not KINDS.has(kind)) or not sim.picks_work:
 		return "Nothing can be sown there."
 	if field.crop.state != Crop.State.NONE:
 		return "Something is growing there already."
-	set_kind(field, kind)
+	var why_not := problem(sim, field, kind) if kind >= 0 else ""
+	if why_not != "":
+		return "%s." % why_not
+	plan(field, kind)
 	sim.revision += 1
+	Choosing.look_round(sim)
 	return ""
+
+
+static func plan(field: Building, kind: int) -> void:
+	field.crop.planned = kind >= 0
+	field.crop.fallow = kind < 0
+	if kind >= 0:
+		set_kind(field, kind)
+
+
+## Nothing is sown again until the player says what.
+static func clear(field: Building) -> void:
+	field.crop.planned = false
+	field.crop.fallow = false
 
 
 ## The last of it is in: there is seed for more, and the ground is the better or the worse for it.
 static func harvested(sim: Colony, field: Building) -> void:
 	sim.seeds[field.crop.kind] += SEED_BACK
-	field.crop.soil = clampi(field.crop.soil + int(KINDS[field.crop.kind]["soil"]), POOREST, RICHEST)
+	field.crop.soil = clampi(field.crop.soil + int(KINDS[field.crop.kind]["soil"]), POOREST, field.crop.richest())
+	clear(field)
+
+
+## Empty ground recovers bit by bit, and what can't be sown in time any more is given up.
+static func _rest(sim: Colony, field: Building) -> void:
+	var crop := field.crop
+	if crop.state != Crop.State.NONE:
+		return
+	if crop.soil < crop.natural and (sim.day() + field.id) % B.SOIL_RESTS == 0:
+		crop.soil += 1
+	if crop.planned and days_left(sim, crop.kind) < 0 and Calendar.days_until(sim.day(), next_season(sim, crop.kind)) > AHEAD:
+		clear(field)
+		sim.tell({"kind": "sow_missed", "crop": crop.kind, "fields": 1})
+		sim.revision += 1
 
 
 ## Says when something can be sown again, if there is a field to put it in.
 static func new_day(sim: Colony) -> void:
+	for field in sim.buildings:
+		if field.is_field():
+			_rest(sim, field)
 	var empty := sim.buildings.filter(func(each: Building) -> bool:
-		return each.is_field() and each.done and not each.dismantling and each.crop.state == Crop.State.NONE
+		return each.is_field() and each.done and not each.dismantling and each.crop.is_undecided()
 	).size()
 	if empty == 0:
 		return

@@ -12,6 +12,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
@@ -146,6 +147,8 @@ static func _put_out_of_use(sim: Colony, building: Building) -> void:
 	Clapboard.give_up(sim, building)
 	Carts.give_up(sim, building)
 	Kitchens.give_up(sim, building)
+	Fittings.give_up(sim, building)
+	building.fitted = false
 	building.done = false
 	building.broken = false
 	building.emptying = false

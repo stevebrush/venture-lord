@@ -12,6 +12,7 @@ const Carts := preload("res://scripts/sim/carts.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
@@ -23,6 +24,7 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
@@ -148,8 +150,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.WAR  # Whatever else is so.
 	if kind in Defs.FOR_NEEDS and not sim.picks_work or kind in Defs.NOT_THERE and sim.picks_work:
 		return Defs.Unlock.LATER
-	if kind == Defs.SAIL_CHURCH and sim.picks_work:
-		return Defs.Unlock.NONE
+	if sim.picks_work:
+		return Cards.waits_for(sim, kind)
 	if sim.unlock_all:
 		return Defs.Unlock.NONE
 	if sim.ship.keeps_waiting(kind):
@@ -339,7 +341,7 @@ static func place_building(
 			sim.map.marked[spot] = building.id
 	sim.map.clear_stumps(building.rect())
 	if building.is_field() and sim.picks_work and Crops.KINDS.has(crop):
-		Crops.set_kind(building, crop)
+		Crops.plan(building, crop)
 	if building.is_field():  # Any trees are girdled, and die where they stand.
 		for spot in WorldMap.cells_in(building.rect()):
 			if sim.map.trees.has(spot):
@@ -370,6 +372,9 @@ static func build(sim: Colony, settler: Settler) -> void:
 		return
 	if site.upgrading:
 		Kitchens.build_ovens(sim, settler, site)
+		return
+	if site.fitting:
+		Fittings.fit(sim, settler, site)
 		return
 	if site.boarding:
 		Clapboard.nail_up(sim, settler, site)
@@ -412,6 +417,7 @@ static func finish(sim: Colony, site: Building) -> void:
 	if site.kind == Defs.OUTPOST:
 		Outposts.look_round(sim, site)
 	if site.kind == Defs.WELL:
+		site.dug = sim.day()
 		sim.tell({"kind": "well", "sweet": site.sweet, "is_first": Water.wells(sim).size() == 1})
 	Hauling.move_piles_off(sim, site)
 

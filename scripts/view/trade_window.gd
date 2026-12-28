@@ -33,7 +33,7 @@ const LOOKS := {
 	Gifts.Gift.BEANS: ["Beans among the corn", "They climb the stalks and shade out the weeds. Fields sown from now on give a fifth more, and need less hoeing."],
 	Gifts.Gift.PLACES: ["Where the good land is", "They draw it for you in the dirt: black earth for corn, and hollows where a well is always sweet. The closest that you haven't seen are marked on your map."],
 	Gifts.Gift.SMOKING: ["How to smoke fish", "Split, and laid on racks of sticks over a low fire. A smokehouse gets through twice as much, on the same wood."],
-	Gifts.Gift.ROOT: ["A root for the sick", "Wisacan, as they call it. They show you how to pound it. It is said to have saved many."],
+	Gifts.Gift.ROOT: ["A root for the sick", "Wisacan, as they call it. They show you how to pound it. It is said to have saved many. There is enough for 40 days."],
 	Gifts.Gift.GUIDE: ["Someone to guide you", "A guide who knows the paths and where the deer feed. Hunters bring in half as much again."],
 }
 

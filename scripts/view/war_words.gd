@@ -38,6 +38,8 @@ const CAUSES := {
 	War.Cause.NUMBERS: "More of you with every ship",
 	War.Cause.SPREAD: "How far you have spread",
 	War.Cause.BROKE_WORD: "You broke your word",
+	War.Cause.BUILDINGS: "Every roof you put up",
+	War.Cause.WALL: "Your palisade, and what it is for",
 }
 const REASONS := {
 	War.Cause.DISLIKE: "They've no love for us, and we've given them little cause.",
@@ -50,6 +52,8 @@ const REASONS := {
 	War.Cause.NUMBERS: "They've counted the ships. There are more of us every time.",
 	War.Cause.SPREAD: "We told them we'd keep to our own patch, and they can see how well we do.",
 	War.Cause.BROKE_WORD: "We gave them our word, and broke it.",
+	War.Cause.BUILDINGS: "It's the whole of it, I think. Every time they look, there's another roof.",
+	War.Cause.WALL: "It's the wall, I think. They ask themselves who it is meant for.",
 }
 ## The same as whoever speaks for them would put it, when they come to trade or with a demand.
 const COMPLAINTS := {
@@ -58,6 +62,8 @@ const COMPLAINTS := {
 	War.Cause.FIELDS: "You said that you would go home. Now you plant corn.",
 	War.Cause.NUMBERS: "A ship comes, and there are more of you. Another comes, and there are more again.",
 	War.Cause.SPREAD: "When you came, all of your houses could be seen from one place. Now they cannot.",
+	War.Cause.BUILDINGS: "You asked for a place to sleep. Now we count your roofs, and each time there are more.",
+	War.Cause.WALL: "Friends do not need a wall between them. Who is yours for?",
 }
 ## What he makes of each choice, from hopeless to good.
 const OUTLOOKS := {
@@ -223,6 +229,16 @@ static func word_kept(item: Dictionary) -> String:
 	return "You kept your word to the %s, and it has run its time. You can build where you like." % item["name"]
 
 
+## How near they are to doing something about it.
+static func patience(sim: Colony) -> String:
+	var part := War.anger(sim) * 100 / W.SMALL_AT
+	if part >= 200:
+		return "Gone. They come in strength"
+	if part >= 100:
+		return "Gone. They will come for your stores" if War.are_bold(sim) else "Nearly gone"
+	return "Wearing thin" if part >= 55 else "They put up with you"
+
+
 # --- What the player is told -------------------------------------------------
 
 
@@ -382,6 +398,8 @@ static func plan_rows(sim: Colony, tool: WallTool, crew: int) -> Array[Dictionar
 	rows.append({"heading": "Time", "text": "Nobody is free to build it" if days < 0 else "%s, with %s%s" % [
 		Widgets.sentence(Widgets.about(days)).trim_suffix("."), Widgets.people(crew), " and enough lumber" if cost > free else ""
 	]})
+	if sim.picks_work and War.causes(sim).get(War.Cause.WALL, 0) * W.WALL_EVERY < Palisade.length(made) and Town.stands(sim):
+		rows.append({"heading": "Neighbors", "text": "They won't like it, and the longer it is, the less"})
 	if tool.edits != 0 and not made.falling.is_empty():
 		rows.append({"heading": "First", "text": "%s of the old wall has to come down.\nThere will be a gap until the new part is up" % Widgets.sentence(Widgets.feet(made.falling.size())).trim_suffix(".")})
 	if not tool.in_trees.is_empty():
@@ -502,11 +520,11 @@ static func advice(sim: Colony) -> Array[String]:
 		said.append("I don't like that path the water comes by. They could lie in the grass beside it all day. %s" % ("Put up a watchtower along it, with two men and matchlocks, or be ready to lose somebody." if War.knows_towers(sim) else "Be ready to lose somebody."))
 	if not sim.war.word.is_empty() and sim.war.word["asks"] == Patience.Asks.LEAVE:
 		said.append("We gave our word that the outpost would be gone by %s. They'll come to look." % Calendar.text(sim.war.word["until"]))
-	elif Patience.is_uneasy(sim) and War.anger(sim) < War.comes_at(sim):
+	elif Patience.is_uneasy(sim) and War.anger(sim) < War.raids_at(sim):
 		said.append("They're watching us grow, and they don't like it. A gift might help, or going slower. If they ask us for something, think before you say no.")
 	if War.wants_peace(sim) and War.is_at_war(sim):
 		said.append("We're at war with %s, and they'll keep coming. If you want peace, send people to their town to ask for it." % they(sim))
-	if not War.is_at_war(sim) and War.anger(sim) >= War.comes_at(sim) and sim.war.demand.is_empty():
+	if not War.is_at_war(sim) and War.anger(sim) >= War.raids_at(sim) and sim.war.demand.is_empty():
 		said.append("Keep an eye on the woods. %s Mend it, or be ready." % REASONS[War.main_cause(sim)])
 	return said
 

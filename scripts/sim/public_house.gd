@@ -25,7 +25,7 @@ const BREW_TICKS := 80
 const KEEPS := 3  ## Barrels of wheat by the hearth.
 const BREWS_PER_LOAD := 2  ## Barrels brewed over a load of lumber.
 const CASKS_FROM_ENGLAND := 8  ## That they land with.
-const CASKS_BY_SHIP := 6
+const CASKS_BY_SHIP := 2  ## They come often.
 const DOES_GOOD := 7  ## Days that ale goes on doing someone good.
 const WATER_HARMS := 50  ## What bad water then does to them, as a percentage.
 

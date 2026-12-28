@@ -98,8 +98,11 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	if sim.picks_work and settler.site >= 0:
 		for need: int in WANTING.size():
 			if settler.needs[need] < Needs.BARE:
-				add.call(WANTING[need], B.COMPLAINTS[WANTING[need]])
-		if home != null and home.wear >= Repairs.LEAKS:
+				var more := settler.lonely_for / B.LONELIER_EVERY if need == Needs.Need.COMPANY else 0
+				add.call(WANTING[need], maxi(B.LONELY_MOST, B.COMPLAINTS[WANTING[need]] - more))
+		if (home == null or home.kind != Defs.HOUSE) and sim.settler_by_id(settler.spouse) != null:
+			add.call(B.Complaint.NO_HOME, B.COMPLAINTS[B.Complaint.NO_HOME])
+		if home != null and home.broken:
 			add.call(B.Complaint.LEAKS, B.COMPLAINTS[B.Complaint.LEAKS])
 	return found
 
@@ -154,6 +157,8 @@ static func morale_ahead(sim: Colony, settler: Settler) -> int:
 		total += found[complaint]
 	if PrivateStore.is_cheered(sim):
 		total += B.STORE_CHEERS
+	if sim.picks_work and Households.house_of(sim, settler) != null:
+		total += B.HOME_LIFTS
 	return clampi(total, 0, 100)
 
 

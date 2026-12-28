@@ -138,7 +138,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 		Defs.FISHING_STAGE:
 			_fishing_stage(maker, stage, goods)
 		Defs.WELL:
-			_well(maker, thatch, stage)
+			_well(maker, thatch, stage, goods > 0)
 		Defs.HUNTING_CAMP:
 			_hunting_camp(maker, thatch, stage, goods)
 		Defs.SMOKEHOUSE:
@@ -913,14 +913,19 @@ func _fishing_stage(maker: Maker, stage: int, goods: int) -> void:
 
 
 ## A counter under a canvas roof, with whatever was bought behind it.
-func _well(maker: Maker, thatch: Maker, stage: int) -> void:
+func _well(maker: Maker, thatch: Maker, stage: int, is_stone := false) -> void:
 	if stage < STAGES:  # The earth that comes out is heaped beside it.
 		maker.tube([[0.0, 0.30 + stage * 0.07, 0.26 + stage * 0.05], [0.05 + stage * 0.06, 0.03, 0.03]], 9, MOUND, Basis(), Vector3(0.62, 0, 0.45))
 	maker.box(Vector3(0, 0.022, 0), Vector3(0.70, 0.01, 0.70), Color(0.02, 0.016, 0.012))
 	if stage < 3:
 		_stakes(maker, Vector2(2, 2))
 		return
-	for side: float in [-1.0, 1.0]:
+	if is_stone:
+		for row in 4:
+			for i in 12:
+				var angle := TAU * (i + row % 2 * 0.5) / 12.0
+				maker.box(Vector3(cos(angle) * 0.42, 0.05 + row * 0.10, sin(angle) * 0.42), Vector3(0.13, 0.095, 0.215), STONE * (0.95 + (i * 5 + row * 3) % 5 * 0.10), Basis(Vector3.UP, -angle))
+	for side: float in [-1.0, 1.0] if not is_stone else []:
 		for i in 4:
 			maker.box(Vector3(side * 0.38, 0.05 + i * 0.09, 0), Vector3(0.06, 0.082, 0.82), BOARDS * (0.8 + i % 2 * 0.2))
 			maker.box(Vector3(0, 0.05 + i * 0.09, side * 0.38), Vector3(0.82, 0.082, 0.06), BOARDS * (0.9 + i % 2 * 0.15))

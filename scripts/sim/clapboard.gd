@@ -7,11 +7,12 @@ extends RefCounted
 ## governor to watch. London is glad of it before the first ship, and orders it after that.
 ## Once a ship has come it can go on the walls of a bunkhouse too, which keep the warmth in.
 ##
-## Where people choose their own work, there is no yard and nobody orders any: once a carpenter's workshop stands, the walls
+## Where people choose their own work, there is no yard and nobody orders any: once a joiner has come and a carpenter's workshop stands, the walls
 ## of a bunkhouse take lumber and time.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -137,7 +138,7 @@ static func walls_problem(sim: Colony, home: Building) -> String:
 
 ## Whether it is a building with walls worth boarding, and people here have thought of it.
 static func may_board(sim: Colony, home: Building) -> bool:
-	var is_thought_of := Carts.has_shop(sim) if sim.picks_work else not sim.ship.landings.is_empty() or sim.unlock_all
+	var is_thought_of := Carts.has_shop(sim) and Cards.has(sim, Cards.Card.JOINER) if sim.picks_work else not sim.ship.landings.is_empty() or sim.unlock_all
 	return is_thought_of and home.kind == Defs.BUNKHOUSE and home.done and not home.broken and not home.boarded and not home.dismantling
 
 

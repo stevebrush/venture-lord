@@ -1,0 +1,132 @@
+extends RefCounted
+## What can be done to a building that stands, for lumber and some days' work, once somebody has come who knows how
+## (see cards.gd): a storehouse gets tight casks and cats, so that half as much spoils and rats get half as much,
+## and a well is lined with stone.
+##
+## How long a well lasts is here too, where people choose their own work. It is sweet when it is dug. Without
+## a lining it turns foul in the heat of every summer, and after about a year it is foul for good, as the first
+## at Jamestown was. One lined with stone is only poor in summer, and lasts two years from when it was lined. In a green
+## hollow, a long way inland, a well is sweet all the year round and lasts two years, and one lined with stone never fails.
+## Nothing brings one back that has gone bad: another has to be dug.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+
+const TAKES := {Defs.STOREHOUSE: Cards.Card.STOREKEEPER, Defs.WELL: Cards.Card.MASON}
+const COST := {Defs.STOREHOUSE: 15, Defs.WELL: 20}  ## Loads of lumber: for hoops and shelves, or a frame to build the wall round.
+const TICKS := {Defs.STOREHOUSE: 12 * B.TICKS_PER_DAY, Defs.WELL: 16 * B.TICKS_PER_DAY}  ## Work, for one person.
+
+const LASTS := 365  ## Days.
+const LINED_LASTS := 730
+const FOR_EVER := 1000000
+const WARNED := 30  ## Days before a well goes bad that people hear of it.
+
+
+## Whether this could be done to a building, and hasn't been.
+static func may_fit(sim: Colony, building: Building) -> bool:
+	return (
+		sim.picks_work and TAKES.has(building.kind) and building.done and not building.fitted and not building.broken
+		and not building.dismantling and not building.emptying and Cards.has(sim, TAKES[building.kind])
+		and not (building.kind == Defs.WELL and has_gone_bad(sim, building))
+	)
+
+
+static func problem(sim: Colony, building: Building) -> String:
+	if building == null or not may_fit(sim, building) or building.fitting:
+		return "That can't be done there."
+	return Construction.in_hand_problem(sim, COST[building.kind])
+
+
+## Takes the lumber and has people come and do it, or gives it up and takes that back. The place is in use meanwhile.
+static func set_fitting(sim: Colony, id: int, on: bool) -> String:
+	var building := sim.building_by_id(id)
+	if not on:
+		if building == null or not building.fitting:
+			return "Nobody is doing that there."
+		give_up(sim, building)
+		Crews.release(sim, building)
+		sim.revision += 1
+		return ""
+	var why := problem(sim, building)
+	if why != "":
+		return why
+	Construction.take_lumber(sim, COST[building.kind])
+	building.fitting = true
+	building.making = 0
+	building.closed = false
+	sim.revision += 1
+	Choosing.look_round(sim)
+	return ""
+
+
+static func give_up(sim: Colony, building: Building) -> void:
+	if building.fitting:
+		sim.buildings[0].add(B.Good.TIMBER, COST[building.kind])  # Back at the landing place.
+		building.fitting = false
+		building.making = 0
+
+
+## A tick of the work.
+static func fit(sim: Colony, settler: Settler, building: Building) -> void:
+	building.making += settler.build_rate()
+	if building.making < TICKS[building.kind]:
+		return
+	building.making = 0
+	building.fitting = false
+	building.fitted = true
+	if building.kind == Defs.WELL:
+		building.dug = sim.day()
+	for other in sim.settlers:
+		if other.task == Settler.Task.BUILD and other.to_id == building.id:
+			other.clear_task()
+	Crews.release(sim, building)
+	sim.revision += 1
+
+
+# --- How long a well lasts -------------------------------------------------------
+
+
+## Days that it lasts from when it was dug, or lined.
+static func lasts(well: Building) -> int:
+	if well.sweet:
+		return FOR_EVER if well.fitted else LINED_LASTS
+	return LINED_LASTS if well.fitted else LASTS
+
+
+## Days until a well is foul for good, and 0 once it is.
+static func days_left(sim: Colony, well: Building) -> int:
+	return maxi(0, well.dug + lasts(well) - sim.day()) if well.done else lasts(well)
+
+
+static func has_gone_bad(sim: Colony, well: Building) -> bool:
+	return days_left(sim, well) == 0
+
+
+## How good its water is in a month, from 0 for January.
+static func well_water(sim: Colony, well: Building, month: int) -> B.Water:
+	if has_gone_bad(sim, well):
+		return B.Water.FOUL
+	if well.sweet:
+		return B.Water.SWEET
+	if well.fitted and B.WELL_WATER[month] > B.Water.POOR:
+		return B.Water.POOR
+	return B.WELL_WATER[month]
+
+
+## Says so when a well won't last much longer, and when it hasn't.
+static func new_day(sim: Colony) -> void:
+	if not sim.picks_work:
+		return
+	for building in sim.buildings:
+		if building.kind != Defs.WELL or not building.done:
+			continue
+		var gone := building.dug + lasts(building)
+		if sim.day() in [gone - WARNED, gone]:
+			sim.tell({"kind": "well_bad", "name": building.title(), "is_bad": sim.day() == gone})

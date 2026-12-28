@@ -63,6 +63,8 @@ static func choose_offers(sim: Colony) -> Array[int]:
 static func _is_of_use(sim: Colony, gift: Gift) -> bool:
 	if gift == Gift.SMOKING and sim.ship.is_real and not Research.is_heard_of(sim, Defs.SMOKEHOUSE):
 		return sim.unlock_all
+	if gift == Gift.SMOKING and sim.picks_work:
+		return Research.is_known(sim, Defs.SMOKEHOUSE)
 	return sim.unlock_all or not NEEDS.has(gift) or not sim.ship.keeps_waiting(NEEDS[gift])
 
 

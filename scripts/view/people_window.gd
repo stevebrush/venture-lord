@@ -305,9 +305,10 @@ func _fill_rows() -> void:
 	for settler in _sim.settlers:
 		unhappy += int(settler.morale < UNHAPPY_AT)
 	var away := _sim.away_count()
-	var off := _sim.settlers.filter(func(each: Settler) -> bool: return Shifts.is_off(_sim, each)).size()
+	var idle := Shifts.idle_and_off(_sim)
+	var off := idle.y
 	_summary.text = "%s: %d idle, %d at work, %d sick. %d hungry, %d unhappy, %d housed. %d died." % [
-		Widgets.people(_sim.settlers.size()), _sim.idle_count() - off,
+		Widgets.people(_sim.settlers.size()), idle.x,
 		_sim.settlers.size() - _sim.idle_count() - Health.count_sick(_sim), Health.count_sick(_sim),
 		Food.count_hungry(_sim), unhappy,
 		Housing.housed(_sim), _sim.dead.size(),
@@ -316,6 +317,8 @@ func _fill_rows() -> void:
 		_summary.text += " %d are between shifts." % off
 	if away > 0:
 		_summary.text += " %d of them are out exploring." % away
+	if _sim.day() < _sim.root_until:
+		_summary.text += "\nThe neighbors' root saves half of the sick who would die, for %s more." % Widgets.days(_sim.root_until - _sim.day())
 	var is_people := not _is_grouped() and _filter not in [Filter.JOBS, Filter.DEAD]
 	var who := _sim.settler_by_id(chosen) if is_people else null
 	_headings.modulate.a = 1.0 if is_people else 0.0  # Keeps its room.

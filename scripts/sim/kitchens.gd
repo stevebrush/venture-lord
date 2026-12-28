@@ -4,6 +4,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
@@ -343,9 +344,9 @@ static func cook(sim: Colony, settler: Settler) -> void:
 const UPGRADE_TICKS := 60 * B.TICKS_PER_DAY  ## Work, for one person.
 
 
-## Whether this is something that could be made into a kitchen, where people choose their own work.
+## Whether this is something that could be made into a kitchen, where people choose their own work, and a baker has come.
 static func may_upgrade(sim: Colony, fire: Building) -> bool:
-	return sim.picks_work and fire.kind == Defs.COOK_FIRE and fire.done and not fire.broken and not fire.dismantling
+	return sim.picks_work and Cards.has(sim, Cards.Card.BAKER) and fire.kind == Defs.COOK_FIRE and fire.done and not fire.broken and not fire.dismantling
 
 
 ## Why it can't be now, or "" if it can.

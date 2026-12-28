@@ -3,7 +3,11 @@ extends "res://scripts/view/modal.gd"
 ## London wants next. Covers everything else until the player has read it.
 
 signal read
+## The player has chosen who is to stay, by their place in Colony.hand.
+signal chosen(place: int)
 
+const CardRow := preload("res://scripts/view/card_row.gd")
+const Judgment := preload("res://scripts/view/judgment.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -11,10 +15,12 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 
 const WIDTH := 640.0
+const WIDE := 780.0  ## With people to choose from.
 const HEIGHT := 610.0  ## The most of it that shows at once. The rest scrolls.
 ## What comes with an order, so that it can be carried out, and what that is for.
 const BROUGHT := {
@@ -35,6 +41,9 @@ const REAL := [
 
 var _column: VBoxContainer
 var _scroll: ScrollContainer
+var _width := WIDTH
+var _done: Button
+var cards: CardRow  ## Those who offer to stay, where people choose their own work.
 
 
 func _init() -> void:
@@ -49,16 +58,25 @@ func _init() -> void:
 	_scroll.add_child(_column)
 	all.add_child(_scroll)
 	_column.minimum_size_changed.connect(_fit)
+	cards = CardRow.new()
+	cards.chosen.connect(func(place: int) -> void: chosen.emit(place))
+	all.add_child(cards)
 	var done := Widgets.button("Very good")
 	done.custom_minimum_size.x = 130
 	done.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	done.pressed.connect(func() -> void: read.emit())
 	all.add_child(done)
+	_done = done
 
 
 ## `landing` is one of Ship.landings.
 func open(sim: Colony, landing: Dictionary) -> void:
 	Widgets.clear(_column)
+	_width = WIDTH if sim.hand.is_empty() else WIDE
+	_show_hand(sim)
+	if sim.ship.is_often:
+		_open_small(sim, landing)
+		return
 	var number := sim.ship.landings.find(landing)
 	var is_real := sim.ship.is_real and number < REAL.size()
 	_column.add_child(Widgets.title(REAL[number][0] if is_real else "A ship from England"))
@@ -112,13 +130,64 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	visible = true
 
 
+## The ship that brought everyone is about to sail, and some of those aboard would sooner stay.
+func open_farewell(sim: Colony) -> void:
+	Widgets.clear(_column)
+	_width = WIDE
+	_show_hand(sim)
+	_column.add_child(Widgets.title("The ship sails for England" if sim.ship.landings.is_empty() else "People off the ship"))
+	_say("%s of those aboard would sooner stay here. There is room for one, and more will come with the next ships." % ["Nobody", "One", "Two", "Three", "Four"][mini(4, sim.hand.size())])
+	_scroll.scroll_vertical = 0
+	visible = true
+
+
+func _show_hand(sim: Colony) -> void:
+	cards.show_hand(sim, _width)
+	cards.visible = not sim.hand.is_empty()
+	_done.visible = sim.hand.is_empty()  # It takes one of them to go on.
+
+
+## One of the small ships that come often, with London's letter in the same window, so that the game only stops once.
+func _open_small(sim: Colony, landing: Dictionary) -> void:
+	_column.add_child(Widgets.title("A ship from England"))
+	if not sim.evaluations.is_empty():
+		var after: int = sim.evaluations.back()["after"]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.tooltip_text = "The desk says what they weighed, under Standing"
+		row.add_child(Widgets.label("London thinks of you:  %s" % Judgment.word_for(after)))
+		var bar := Widgets.bar()
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		Widgets.fill_bar(bar, after / 100.0, Judgment.state_of(after))
+		row.add_child(bar)
+		_column.add_child(row)
+	for order: int in landing["met"] + landing["missed"]:
+		_column.add_child(Widgets.order_row(sim, order, landing["met"].has(order), "", _width))
+	var things: Array[String] = ["%s of provisions" % Widgets.barrels(landing["food"]), Widgets.people(landing["people"]), "%d copper" % landing["copper"]]
+	if int(landing["axes"]) > 0:
+		things.append("%d %s to trade" % [landing["axes"], "axe" if landing["axes"] == 1 else "axes"])
+	things.append("%s of ale" % Widgets.casks(PublicHouse.CASKS_BY_SHIP))
+	things.append("seed for a field of peas and one of wheat")
+	_say("It has brought %s." % Widgets.listed(things))
+	_column.add_child(Widgets.section("Orders for the next ship"))
+	for order in Orders.current(sim):
+		_column.add_child(Widgets.order_row(sim, order, Orders.is_met(sim, order) and not Orders.waits_for_ship(order), "", _width))
+	if not sim.hand.is_empty():
+		_column.add_child(Widgets.section("Who is to stay?"))
+		if landing["missed"].is_empty():
+			_say("London is pleased, and has sent you one more to choose from.")
+	_scroll.scroll_vertical = 0
+	visible = true
+
+
 ## As tall as what is in it, as far as there is room. The scroll bar has its own place.
 func _fit() -> void:
 	var tall := _column.get_combined_minimum_size().y
-	_scroll.custom_minimum_size = Vector2(WIDTH + (14.0 if tall > HEIGHT else 0.0), minf(tall, HEIGHT))
+	_scroll.custom_minimum_size = Vector2(_width + (14.0 if tall > HEIGHT else 0.0), minf(tall, HEIGHT))
 
 
 func _say(text: String) -> void:
-	var line := Widgets.paragraph(WIDTH)
+	var line := Widgets.paragraph(_width)
 	line.text = text
 	_column.add_child(line)

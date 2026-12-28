@@ -78,6 +78,7 @@ var _meals: Label
 var _needs: Button
 var _picks_work: Button
 var _water: Control
+var _cards: Control
 var _finish_one: Button
 var _unlock: Button
 var _fighting: Button
@@ -182,7 +183,7 @@ func _add_survival(sim: Colony) -> void:
 		)
 		_add_event(may, "The first attack", {"type": "dev_attack"}, "A hundred and ten of them", _can_attack)
 	_add_event(_row("June"), "The ship sails", {"type": "dev_ship"}, "The one that brought the colony goes home", _can_sail)
-	_add_event(_row("Winter"), "The first ship", {"type": "dev_ship"}, "Comes into sight now. The rest come about every four months", func(now: Colony) -> bool:
+	_add_event(_row("August"), "The first ship", {"type": "dev_ship"}, "Comes into sight now. The rest come about every seven weeks", func(now: Colony) -> bool:
 		return now.ship.at == Ship.At.SEA and now.ship.landings.is_empty()
 	)
 	_list.add_child(Widgets.section("Year 3"))
@@ -357,8 +358,10 @@ func _add_goods() -> void:
 			ordered.emit({"type": "dev_fish", "percent": percent})
 		)
 	var worn := _row("Wear")
-	for percent: int in [0, 30, 60, 100]:
+	for percent: int in [0, 50, 100]:
 		_add_button(worn, "%d%%" % percent, func() -> void: ordered.emit({"type": "dev_wear", "percent": percent}))
+	_add_button(worn, "Break", func() -> void: ordered.emit({"type": "dev_break", "id": 0, "ruin": false})).tooltip_text = "One building breaks down"
+	_add_button(worn, "Ruin", func() -> void: ordered.emit({"type": "dev_break", "id": 0, "ruin": true})).tooltip_text = "One building falls in"
 	var rats := _row("Rats")
 	for count: int in [0, 60, 200]:
 		_add_button(rats, str(count), func() -> void:
@@ -433,6 +436,9 @@ func _add_neighbors() -> void:
 func _add_england() -> void:
 	var ship := _row("Ship")
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
+	_cards = _row("People aboard")
+	_add_button(_cards, "Offer to stay", func() -> void: ordered.emit({"type": "dev_cards"})).tooltip_text = "Four to choose from, as when a ship is in and London is pleased"
+	_add_button(_cards, "Wells go bad", func() -> void: ordered.emit({"type": "dev_wells"})).tooltip_text = "Tomorrow, for good"
 	var london := _row("London")
 	for thinks: Array in [["Delighted", 85], ["Ill content", 30]]:
 		_add_button(london, thinks[0], func() -> void:
@@ -470,6 +476,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_food.text = str(sim.total_stored(B.Good.FOOD))
 	_catch.text = str(sim.total_stored(B.Good.CATCH))
 	_water.visible = not sim.picks_work
+	_cards.visible = sim.picks_work
 	_hooks.get_parent().visible = not sim.picks_work
 	_muskets.get_parent().visible = not sim.picks_work
 	_axes.text = str(Tools.total(sim, B.Good.AXE))

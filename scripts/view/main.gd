@@ -15,6 +15,7 @@ const Ship := preload("res://scripts/sim/ship.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
@@ -284,6 +285,12 @@ func _ready() -> void:
 		_map.eye.locked = false
 		_stop_for_player()
 	)
+	_hud.ship.chosen.connect(func(place: int) -> void:
+		if command({"type": "choose_card", "place": place}):
+			_hud.ship.hide()
+			_map.eye.locked = false
+			_stop_for_player()
+	)
 	_hud.welcome.closed.connect(func() -> void:
 		_hud.welcome.hide()
 		_map.eye.locked = false
@@ -305,6 +312,22 @@ func _ready() -> void:
 	_hud.window.spoilage_asked.connect(func() -> void:
 		_map.eye.locked = true
 		_hud.spoilage.open(sim)
+	)
+	_hud.window.seeds_asked.connect(func(field: Building) -> void:
+		_map.eye.locked = true
+		_hud.seeds.open(sim, field)
+	)
+	_hud.seeds.closed.connect(func() -> void:
+		_hud.seeds.hide()
+		_map.eye.locked = false
+	)
+	_hud.seeds.chosen.connect(func(field: Building, kind: int) -> void:
+		_hud.seeds.closed.emit()
+		if field == _plan:  # It isn't in the colony yet.
+			Crops.plan(field, kind)
+			_hud.window.refresh()
+		else:
+			command({"type": "choose_crop", "id": field.id, "crop": kind})
 	)
 	_hud.spoilage.closed.connect(func() -> void:
 		_hud.spoilage.hide()
@@ -418,6 +441,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _hud.spoilage.visible and event.is_action_pressed("ui_cancel"):
 		_hud.spoilage.closed.emit()
 		return
+	if _hud.seeds.visible and event.is_action_pressed("ui_cancel"):
+		_hud.seeds.closed.emit()
+		return
 	if _hud.is_telling():
 		return
 	if event is InputEventMouseButton:
@@ -509,7 +535,9 @@ func _is_trading() -> bool:
 func _stop_for_player() -> bool:
 	while _warnings_heard < sim.warnings.size() and int(sim.warnings[_warnings_heard]["kind"]) in Warnings.ADVICE_ONLY:
 		_warnings_heard += 1
-	while _notices_read < sim.war.notices.size() and int(sim.war.notices[_notices_read]["kind"]) in WarState.ADVICE_ONLY:
+	while _evaluations_read < sim.evaluations.size() and sim.ship.is_often and not sim.evaluations[_evaluations_read]["last"] and Standing.standing_at(sim.evaluations[_evaluations_read]["after"]) != Standing.Standing.RECALLED:
+		_evaluations_read += 1
+	while _notices_read < sim.war.notices.size() and sim.war.is_only_advice(_notices_read):
 		_notices_read += 1
 	if sim.meetings.size() > _meetings_seen:
 		put_tool_away()
@@ -554,7 +582,7 @@ func _stop_for_player() -> bool:
 		_map.eye.locked = true
 		_hud.report.open(sim, sim.reports[_reports_read])
 		_reports_read += 1
-	elif sim.evaluations.size() > _evaluations_read:
+	elif sim.evaluations.size() > _evaluations_read:  # One of the small ships has its letter in the same window.
 		put_tool_away()
 		_clock = 0.0
 		_map.eye.locked = true
@@ -573,6 +601,12 @@ func _stop_for_player() -> bool:
 		_map.eye.look_at_place(sim.map.landing)
 		_hud.ship.open(sim, sim.ship.landings[_ships_met])
 		_ships_met += 1
+	elif not sim.hand.is_empty() and not is_quiet:  # The ship that brought everyone is leaving, or a game was saved before the player chose.
+		put_tool_away()
+		_clock = 0.0
+		_map.eye.locked = true
+		_map.eye.look_at_place(sim.map.landing)
+		_hud.ship.open_farewell(sim)
 	elif sim.warnings.size() > _warnings_heard and not is_quiet:
 		put_tool_away()
 		_clock = 0.0
@@ -876,7 +910,7 @@ func _start(plan: Building, workers: Array[int]) -> void:
 	var trees: Array[Vector2i] = []
 	if not command({
 		"type": "place_building", "kind": plan.kind, "cell": plan.cell, "trees": trees,
-		"facing": plan.facing, "workers": workers, "crop": plan.crop.kind,
+		"facing": plan.facing, "workers": workers, "crop": plan.crop.kind if plan.crop.planned else -1,
 	}):
 		return
 	close_window()
@@ -1252,7 +1286,7 @@ func _color_for(plan: Building) -> Color:
 ## Whether a building could go where it is, but wouldn't do as well as it might:
 ## food would spoil, or corn would do badly or not grow this year.
 func _has_drawback(plan: Building) -> bool:
-	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
+	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet and not sim.picks_work) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
 	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
@@ -1282,6 +1316,8 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			if _spot_color != Outline.POOR and Rats.bother(sim, _plan_at(cell)):
 				return "Dry ground, but close enough to the stores for their rats to run about it"
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
+		if _kind == Defs.WELL and sim.picks_work:
+			return "A green hollow: always sweet, and it lasts twice as long" if _plan_at(cell).sweet else "Sweet water, but foul in the heat of summer"
 		if _kind == Defs.WELL:
 			if _plan_at(cell).sweet:
 				return "A green hollow: sweet water all the year round"
@@ -1316,7 +1352,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return deer if sharing == 0 else "%s. Shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
 		if _kind == Defs.WORKSHOP:
 			var close := Repairs.in_reach(sim, _plan_at(cell).rect()).size()
-			return "%s close enough to mend" % ("Nothing is" if close == 0 else "1 building is" if close == 1 else "%d buildings are" % close)
+			return "%s close enough to look after" % ("Nothing is" if close == 0 else "1 building is" if close == 1 else "%d buildings are" % close)
 		if _kind == Defs.COOPERAGE:
 			var near := Coopering.stores_near(sim, _plan_at(cell).rect())
 			if near.is_empty():

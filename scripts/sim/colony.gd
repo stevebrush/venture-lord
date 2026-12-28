@@ -16,6 +16,7 @@ const Arrival := preload("res://scripts/sim/arrival.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -27,6 +28,7 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -78,7 +80,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 89
+const SAVE_VERSION := 91
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -101,6 +103,11 @@ var warnings: Array[Dictionary] = []
 ## days' work he has done on each kind. See research.gd.
 var studying := ""
 var studied: Dictionary[String, int] = {}
+## Who has come and stayed (Cards.Card), those who offer to now, each with a "card" and a "name", and how many times any have.
+## See cards.gd.
+var cards: Array[int] = []
+var hand: Array[Dictionary] = []
+var hands := 0
 var reputation := B.REPUTATION  ## With London, out of 100. See standing.gd.
 ## Each judgment, in order: the "day", the reputation "before" and "after", whether it was
 ## the "last", and the "matters" that were weighed, as [Standing.Matter, change, number].
@@ -148,6 +155,9 @@ var barrels_cooked := 0
 var barrels_eaten_cold := 0
 var barrels_gone_bad := 0  ## Not counting the fresh catch.
 var catch_gone_bad := 0
+var catch_lost := 0  ## The same this week, and
+var catch_lost_before := 0  ## in the week before. Only where people choose their own work.
+var catch_told := -1000  ## The day that the player last heard of it.
 var hogs := 0  ## See hogs.gd.
 var hog_growth := 0  ## Toward the next, out of HOG_WHOLE, or if less than 0, toward the next to stray.
 var rats_from := -1  ## The day that rats came ashore, or less than 0.
@@ -257,6 +267,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	landed = place.settlers
 	ship.food_sent = place.ship_food
 	ship.is_real = place.keeps_history
+	ship.is_often = place.picks_work
 	map.block(landing.rect())
 
 	var spots := Tasks.cells_around(self, landing.rect(), 45)
@@ -283,7 +294,8 @@ func setup(seed_value: int, place := Place.new()) -> void:
 		settler.burned = settler.hunger
 		settler.since_meal = settler.hunger
 	Newcomers.make_characters(self, settlers)
-	_ordain(place)
+	if not picks_work:  # There the chaplain comes by ship.
+		_ordain(place)
 	if place.keeps_history:
 		Planters.name_them(settlers, Planters.LANDED)
 	next_settler_id = settlers.size()
@@ -341,6 +353,7 @@ func tick() -> void:
 		Food.new_day(self)
 		Rats.new_day(self)
 		Repairs.new_day(self)
+		Fittings.new_day(self)
 		Hogs.new_day(self)
 		Dismantling.new_day(self)
 		Woodcutting.new_day(self)
@@ -515,8 +528,8 @@ func is_lost() -> bool:
 ## the reason it didn't. Commands:
 ##   {"type": "place_building", "kind": String, "cell": Vector2i,
 ##       "workers": Array[int], "trees": Array[Vector2i], "crop": int}  trees are for a camp, and
-##       the crop, a Crops.Kind, for a field where the player chooses it
-##   {"type": "choose_crop", "id": int, "crop": int}  what a field is to have next
+##       the crop, a Crops.Kind, for a field where the player chooses it, or -1 to say so later
+##   {"type": "choose_crop", "id": int, "crop": int}  what a field is to have next, or -1 for it to rest
 ##   {"type": "cancel_building", "id": int}  one that isn't finished
 ##   {"type": "empty_store", "id": int, "on": bool}  stops using a storehouse, so that
 ##       people sent there carry everything out of it, or takes it back into use
@@ -553,6 +566,8 @@ func is_lost() -> bool:
 ##       with visitors, or for a party in the neighbors' town: seed corn, and corn
 ##       to eat, for copper, axes for more corn, and a gift of copper
 ##   {"type": "choose_gift", "gift": Gifts.Gift}  one of those the visitors brought
+##   {"type": "choose_card", "place": int}  whoever is there in `hand` stays, in Survival
+##   {"type": "fit", "id": int, "on": bool}  tight casks at a storehouse, or stone round a well. See fittings.gd
 ##   {"type": "slaughter", "count": int}  so many hogs
 ##   {"type": "forbid_sailors", "on": bool}  whether people may trade with a ship's sailors
 ##   {"type": "send_ship_home"}  before she has done what she came for
@@ -580,6 +595,10 @@ func apply_command(command: Dictionary) -> String:
 			return PublicHouse.set_brewing(self, command["id"], command["on"])
 		"make_kitchen":
 			return Kitchens.set_upgrading(self, command["id"], command["on"])
+		"fit":
+			return Fittings.set_fitting(self, command["id"], command["on"])
+		"choose_card":
+			return Cards.choose(self, command["place"])
 		"mend_first":
 			return Repairs.mend_first(self, command["id"], command["on"])
 		"renew":
@@ -693,6 +712,9 @@ func to_dict() -> Dictionary:
 		"barrels_eaten_cold": barrels_eaten_cold,
 		"barrels_gone_bad": barrels_gone_bad,
 		"catch_gone_bad": catch_gone_bad,
+		"catch_lost": catch_lost,
+		"catch_lost_before": catch_lost_before,
+		"catch_told": catch_told,
 		"hogs": hogs,
 		"hog_growth": hog_growth,
 		"rats_from": rats_from,
@@ -723,6 +745,9 @@ func to_dict() -> Dictionary:
 		"meetings": meetings.duplicate(true),
 		"warnings": warnings.duplicate(true),
 		"studying": studying,
+		"cards": cards.duplicate(),
+		"hand": hand.duplicate(true),
+		"hands": hands,
 		"studied": studied.duplicate(),
 		"reputation": reputation,
 		"evaluations": evaluations.duplicate(true),
@@ -800,6 +825,9 @@ func from_dict(data: Dictionary) -> void:
 	barrels_eaten_cold = int(data["barrels_eaten_cold"])
 	barrels_gone_bad = int(data["barrels_gone_bad"])
 	catch_gone_bad = int(data["catch_gone_bad"])
+	catch_lost = int(data["catch_lost"])
+	catch_lost_before = int(data["catch_lost_before"])
+	catch_told = int(data["catch_told"])
 	hogs = int(data["hogs"])
 	hog_growth = int(data["hog_growth"])
 	rats_from = int(data["rats_from"])
@@ -843,6 +871,9 @@ func from_dict(data: Dictionary) -> void:
 	meetings.assign(_whole_numbers(data["meetings"]))
 	warnings.assign(_whole_numbers(data["warnings"]))
 	studying = data["studying"]
+	cards.assign(data["cards"].map(func(each: float) -> int: return int(each)))
+	hand.assign(_whole_numbers(data["hand"]))
+	hands = int(data["hands"])
 	studied.clear()
 	for kind: String in data["studied"]:
 		studied[kind] = int(data["studied"][kind])

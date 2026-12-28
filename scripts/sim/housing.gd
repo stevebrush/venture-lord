@@ -7,6 +7,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Shifts := preload("res://scripts/sim/shifts.gd")
 
 
 ## How many people the finished bunkhouses and houses have beds for.
@@ -74,7 +75,7 @@ static func _move_near_work(sim: Colony, houses: Array, room: Dictionary[int, in
 			continue
 		if room[best] <= 0:
 			var others := sim.settlers.filter(func(each: Settler) -> bool:
-				return each.home == best and not stays.call(each) and (work_of(sim, each) == null or _is_too_far(sim, each, best))
+				return each.home == best and not stays.call(each) and (usual_work(sim, each) == null or _is_too_far(sim, each, best))
 			)
 			if others.is_empty():
 				continue
@@ -94,7 +95,7 @@ static func _settle_near_work(sim: Colony, houses: Array, room: Dictionary[int, 
 		elif settler.is_woman:
 			couples.append([settler, spouse])
 	for unit: Array in couples + singles:
-		if unit.any(func(each: Settler) -> bool: return work_of(sim, each) != null):
+		if unit.any(func(each: Settler) -> bool: return usual_work(sim, each) != null):
 			_settle(sim, unit, 1, houses, room)
 	for unit: Array in couples:
 		_settle(sim, unit, 0, houses, room)
@@ -136,9 +137,17 @@ static func work_of(sim: Colony, settler: Settler) -> Building:
 	return site if site != null and (site.done or site.is_field()) else null
 
 
+## The same, or for those between shifts, where they last worked, so that they keep the home that is near it.
+static func usual_work(sim: Colony, settler: Settler) -> Building:
+	if settler.site == 0 and Shifts.is_on(sim):
+		var last := sim.building_by_id(settler.last_site)
+		return last if last != null and last.done and last.takes_workers() else null
+	return work_of(sim, settler)
+
+
 ## How far a home is from someone's work, or 0 for those who have none.
 static func _far(sim: Colony, settler: Settler, id: int) -> float:
-	var work := work_of(sim, settler)
+	var work := usual_work(sim, settler)
 	return Kitchens.middle(work.rect()).distance_to(Kitchens.middle(sim.building_by_id(id).rect())) if work != null else 0.0
 
 
@@ -148,12 +157,12 @@ static func _is_too_far(sim: Colony, settler: Settler, id: int) -> bool:
 
 
 static func work_near(sim: Colony, settler: Settler, house: Building) -> bool:
-	return work_of(sim, settler) != null and not _is_too_far(sim, settler, house.id)
+	return usual_work(sim, settler) != null and not _is_too_far(sim, settler, house.id)
 
 
 ## How many of them have work close enough to live there.
 static func _works_near(sim: Colony, unit: Array, id: int) -> int:
-	return unit.filter(func(each: Settler) -> bool: return work_of(sim, each) != null and not _is_too_far(sim, each, id)).size()
+	return unit.filter(func(each: Settler) -> bool: return usual_work(sim, each) != null and not _is_too_far(sim, each, id)).size()
 
 
 static func _missing(unit: Array, id: int) -> int:
@@ -196,7 +205,7 @@ static func _best(ids: Array, key_of: Callable) -> int:
 static func workers_near(sim: Colony, house: Building) -> int:
 	var here := Kitchens.middle(house.rect())
 	return sim.settlers.filter(func(each: Settler) -> bool:
-		var work := work_of(sim, each)
+		var work := usual_work(sim, each)
 		return work != null and Kitchens.middle(work.rect()).distance_to(here) <= B.EATS_WITHIN
 	).size()
 
