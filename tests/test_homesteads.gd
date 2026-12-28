@@ -1,6 +1,9 @@
 extends "res://tests/test_colony.gd"
-## Huts, and the couples who live off their own ground, where people choose their own work.
+## Cabins for crews, weddings, and the couples who live off their own ground, where people choose their own work.
 
+const Advice := preload("res://scripts/view/advice.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
+const Weddings := preload("res://scripts/sim/weddings.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
@@ -85,11 +88,15 @@ func test_homesteads_look_after_themselves() -> void:
 		if Vector2i(date["month"], date["day"]) == Homesteads.PICKED_ON:
 			break
 	Homesteads.new_day(sim)
-	check_eq(sim.total_stored(B.Good.CORN) - corn, Homesteads.a_year(place), "what they sent")
+	check_eq(sim.total_stored(B.Good.CORN) - corn, Homesteads.a_year(sim, place), "what they sent")
 	sim.needs_off = false
 	check(not Winter.fetch_wood(sim, there[0]), "they burn the colony's lumber in winter")
 	place.crop.soil = B.SOIL_DARK
-	check(Homesteads.a_year(place) >= 14, "dark earth is no better")
+	var without := Homesteads.a_year(sim, place)
+	var church := Construction.add_building(sim, Defs.CHAPEL, place.cell + Vector2i(0, 6), 0)
+	check_eq(Homesteads.a_year(sim, place), without, "a church that isn't built")
+	church.done = true
+	check(Homesteads.a_year(sim, place) >= 14 and Homesteads.a_year(sim, place) == without * 2, "dark earth, or a church, is no better")
 
 
 func test_homesteads_burned_or_left() -> void:
@@ -113,11 +120,68 @@ func test_homesteads_burned_or_left() -> void:
 	check(not Homesteads.is_planter(sim, sim.settlers.back()), "it is still theirs")
 
 
-func test_homesteads_huts_are_small_bunkhouses() -> void:
+## A crew sleeps where it works, and nobody else does, until they go to other work.
+func test_homesteads_cabins() -> void:
 	var sim := _survival()
-	var hut := Construction.add_building(sim, Defs.HUT, _room(sim, Defs.HUT, 4), 0)
-	Construction.finish(sim, hut)
+	var camp := Construction.add_building(sim, Defs.LUMBER_CAMP, _room(sim, Defs.LUMBER_CAMP, 25), 0)
+	camp.done = true
+	check(sim.apply_command({"type": "fit", "id": camp.id, "on": true}) != "", "a cabin with nobody who can build one")
+	Cards.take(sim, Cards.Card.THATCHER, "Thomas Savage")
+	check(not JobRating.parts_for(sim, camp).has(JobRating.Part.BED) and JobRating.wants(camp).has(JobRating.Part.BED), "it has a bed already")
+	check_eq(sim.apply_command({"type": "fit", "id": camp.id, "on": true}), "", "building a cabin")
+	_run_until(sim, func() -> bool: return camp.fitted, 30)
+	check(camp.has_cabin(), "it never got one")
+	check(JobRating.parts_for(sim, camp).has(JobRating.Part.BED) and not JobRating.wants(camp).has(JobRating.Part.BED), "it is no bed for the crew")
+	check(not JobRating.parts(sim, camp.rect().grow(1)).has(JobRating.Part.BED), "it is a bed for others")
+	for settler: Settler in sim.settlers.slice(0, 14):
+		Crews.send_home(sim, settler)
+		settler.site = camp.id
 	Housing.house_people(sim)
-	check_eq(sim.settlers.filter(func(each: Settler) -> bool: return each.home == hut.id).size(), 6, "who sleeps there")
-	check(JobRating.parts(sim, hut.rect().grow(1)).has(JobRating.Part.BED), "it is no bed for those who work near it")
-	check(Repairs.wears(hut), "it never wears")
+	var there := sim.settlers.filter(func(each: Settler) -> bool: return each.home == camp.id)
+	check_eq(there.size(), 12, "who sleeps there")
+	check(there.all(func(each: Settler) -> bool: return each.site == camp.id), "others do")
+	_run(sim, 2)
+	there = sim.settlers.filter(func(each: Settler) -> bool: return each.home == camp.id)
+	check(not there.is_empty(), "nobody stays")
+	Crews.send_home(sim, there[0])
+	there[0].last_site = 0
+	Housing.house_people(sim)
+	check(there[0].home != camp.id, "one who left has a bed there still")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.to_json(), sim.to_json(), "the same after loading")
+
+
+## Building a roof comes first in winter, while anyone has none.
+func test_homesteads_winter_homes() -> void:
+	var sim := _survival()
+	var site := Construction.add_building(sim, Defs.BUNKHOUSE, _room(sim, Defs.BUNKHOUSE, 5), 0)
+	check(not Choosing.is_urgent(sim, site), "it is urgent in May")
+	sim.tick_count = 170 * B.TICKS_PER_DAY
+	check(Choosing.is_urgent(sim, site), "it isn't in November")
+	for settler in sim.settlers:
+		settler.home = site.id
+	check(not Choosing.is_urgent(sim, site), "it is with a bed for everyone")
+
+
+## Nobody marries without a chapel, and a few men mind. With one, there is a wedding on a Sunday.
+func test_homesteads_weddings() -> void:
+	var sim := _survival()
+	sim.apply_command({"type": "dev_women", "count": 3})
+	check_eq(Weddings.single_women(sim), 3, "how many came")
+	var men := sim.settlers.filter(func(each: Settler) -> bool: return Weddings.grumbles(sim, each)).size()
+	check(men > 0 and men < sim.settlers.size() / 2, "%d men grumble" % men)
+	check(Advice.for_colony(sim).size() > 0, "nothing to say")
+	sim.needs_off = true
+	_run(sim, 40)
+	check_eq(Weddings.single_women(sim), 3, "after 40 days with no chapel")
+	Construction.finish(sim, Construction.add_building(sim, Defs.CHAPEL, _room(sim, Defs.CHAPEL, 5), 0))
+	check(not sim.settlers.any(func(each: Settler) -> bool: return Weddings.grumbles(sim, each)), "they grumble with a chapel")
+	_run(sim, 8)
+	check(Weddings.single_women(sim) in [1, 2] and sim.wed_on >= 0, "nobody was married")
+	var couple := Homesteads.couple_free(sim)
+	check(couple.size() == 2 and couple[0].spouse == couple[1].id and couple[1].spouse == couple[0].id, "they aren't a couple")
+	check(Advice._weddings(sim).any(func(each: Array) -> bool: return each[1].contains(couple[0].name)), "nobody speaks of them")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.to_json(), sim.to_json(), "the same after loading")

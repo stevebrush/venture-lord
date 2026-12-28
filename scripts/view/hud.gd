@@ -465,6 +465,8 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "hogs_done":
 			lines.append("The hogs have come home. %s as good as dark earth now." % ("The field they were in is" if item["is_field"] else "The ground they were on is"))
+		elif item["kind"] == "wedding":
+			lines.append("%s and %s were married in the chapel this morning." % [item["wife"], item["husband"]])
 		elif item["kind"] == "homestead_sends":
 			lines.append("Your homesteads have sent in %s of corn that they had left over." % Widgets.barrels(item["count"]))
 		elif item["kind"] == "homestead_burned":

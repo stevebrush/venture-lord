@@ -316,7 +316,8 @@ func _about_neighbors() -> Array[Dictionary]:
 	if them.last_visit >= 0 and (them.visits > 1 or not them.bargains_hard):
 		rows.append({"heading": "Last here", "text": Calendar.text(them.last_visit)})
 		rows.append({"heading": "Asked", "text": ("%d copper for a barrel of seed corn\n" % them.last_seed if Trading.sells_seed(_sim) else "") + "%d copper for a barrel of corn" % them.last_food})
-		rows.append({"heading": "Offered", "text": "%s of corn for an axe" % Widgets.barrels(them.last_axe)})
+		if not _sim.picks_work:
+			rows.append({"heading": "Offered", "text": "%s of corn for an axe" % Widgets.barrels(them.last_axe)})
 	return rows + _lessons()
 
 

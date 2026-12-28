@@ -27,7 +27,7 @@ const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
 ## Whoever knows something, and then what there is instead.
-enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS }
+enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER }
 ## What each is an answer to.
 enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS }
 
@@ -43,6 +43,7 @@ const CARDS := {
 	Card.CONSTABLE: {"for": Trouble.SPIRITS, "trade": "constable", "opens": Defs.WATCH_HOUSE},
 	Card.WHEELWRIGHT: {"for": Trouble.WOOD, "trade": "wheelwright", "skill": B.Skill.CARPENTER},
 	Card.JOINER: {"for": Trouble.WOOD, "trade": "joiner", "skill": B.Skill.CARPENTER},
+	Card.THATCHER: {"for": Trouble.WOOD, "trade": "thatcher", "skill": B.Skill.CARPENTER},
 	Card.SWINEHERD: {"for": Trouble.FOOD, "trade": "swineherd", "opens": Defs.HOG_PEN},
 	Card.GUNNER: {"for": Trouble.NEIGHBORS, "trade": "gunner"},
 	Card.INTERPRETER: {"for": Trouble.NEIGHBORS, "trade": "interpreter"},
@@ -125,6 +126,8 @@ static func _is_of_use(sim: Colony, card: Card) -> bool:
 			return sim.thefts > 0
 		Card.WHEELWRIGHT, Card.JOINER:
 			return waits_for(sim, Defs.WORKSHOP) == Defs.Unlock.NONE
+		Card.THATCHER:
+			return sim.buildings.any(func(each: Building) -> bool: return Defs.CABINS.has(each.kind) and each.done)
 		Card.GUNNER:
 			return not Militia.on_walls(sim).is_empty()
 		Card.INTERPRETER:

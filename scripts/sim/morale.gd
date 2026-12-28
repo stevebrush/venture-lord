@@ -17,6 +17,7 @@ const Needs := preload("res://scripts/sim/needs.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Weddings := preload("res://scripts/sim/weddings.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -69,7 +70,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	var is_there := not Camp.sleeps_out(sim, settler)
 	if home != null and is_there and home.is_boggy_home():
 		add.call(B.Complaint.MARSH_AIR, B.COMPLAINTS[B.Complaint.MARSH_AIR])
-	if home != null and is_there and home.kind in [Defs.BUNKHOUSE, Defs.HUT] and Rats.bother(sim, home):
+	if home != null and is_there and home.kind == Defs.BUNKHOUSE and Rats.bother(sim, home):
 		add.call(B.Complaint.RATS, B.COMPLAINTS[B.Complaint.RATS])
 	if home != null and home.is_cold:
 		add.call(B.Complaint.NO_HEARTH, B.COMPLAINTS[B.Complaint.NO_HEARTH])
@@ -111,6 +112,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 			add.call(B.Complaint.NO_HOME, B.COMPLAINTS[B.Complaint.NO_HOME])
 		if misses_chapel(sim) and Worship.has_sail(sim):  # Those with nowhere at all to pray long for it anyway.
 			add.call(B.Complaint.NO_CHAPEL, B.COMPLAINTS[B.Complaint.NO_CHAPEL])
+		if Weddings.grumbles(sim, settler):
+			add.call(B.Complaint.UNWED, B.COMPLAINTS[B.Complaint.UNWED])
 		if home != null and home.broken:
 			add.call(B.Complaint.LEAKS, B.COMPLAINTS[B.Complaint.LEAKS])
 	if Homesteads.is_settled(sim, settler):  # What goes on in the town is nothing to them.

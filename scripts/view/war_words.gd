@@ -218,13 +218,24 @@ static func demand(sim: Colony) -> String:
 	var said: String = COMPLAINTS[int(asked["cause"])]
 	if asked["asks"] == Patience.Asks.LEAVE:
 		return said + " Take them down, and we will come and look. Or pay us for the land."
+	if asked["asks"] == Patience.Asks.WOODS:
+		return said + " Leave the trees alone for a while, and let the deer come back. Or pay us for them."
+	if asked["asks"] == Patience.Asks.FOOD:
+		return said + " What so many of you eat, we do not. Give us food from your houses. Or pay us."
 	return said + " Stay as you are, and dig no more of our land for a while. Or pay us for it."
 
 
 static func answer(sim: Colony, given: Patience.Answer) -> String:
 	match given:
 		Patience.Answer.AGREE:
-			return "Take the outpost down" if sim.war.demand["asks"] == Patience.Asks.LEAVE else "Give your word"
+			match int(sim.war.demand["asks"]):
+				Patience.Asks.LEAVE:
+					return "Take the outpost down"
+				Patience.Asks.WOODS:
+					return "Fell no trees"
+				Patience.Asks.FOOD:
+					return "Give %s of food" % Widgets.barrels(sim.war.demand["food"])
+			return "Give your word"
 		Patience.Answer.PAY:
 			return "Pay %d copper" % int(sim.war.demand["copper"])
 	return "Refuse"
@@ -238,6 +249,10 @@ static func answer_means(sim: Colony, given: Patience.Answer) -> String:
 		Patience.Answer.AGREE:
 			if sim.war.demand["asks"] == Patience.Asks.LEAVE:
 				return "By %s. It is the one closest to them." % Calendar.text(sim.day() + W.TIME_TO_LEAVE)
+			if sim.war.demand["asks"] == Patience.Asks.WOODS:
+				return "Your lumber camps stand idle until %s." % Calendar.text(sim.day() + W.WOODS_REST)
+			if sim.war.demand["asks"] == Patience.Asks.FOOD:
+				return "They will be content until %s, and ask for more the next time." % Calendar.text(sim.day() + W.WORD_LASTS)
 			return "No new fields or outposts until %s, and nothing built far from the landing place." % Calendar.text(sim.day() + W.WORD_LASTS)
 		Patience.Answer.PAY:
 			return "They will be content until %s, and ask for more the next time." % Calendar.text(sim.day() + W.WORD_LASTS)
@@ -250,12 +265,16 @@ static func promise(sim: Colony) -> String:
 		return ""
 	if sim.war.word["asks"] == Patience.Asks.LEAVE:
 		return "To take the outpost down by %s" % Calendar.text(sim.war.word["until"])
+	if sim.war.word["asks"] == Patience.Asks.WOODS:
+		return "To fell no trees until %s" % Calendar.text(sim.war.word["until"])
 	return "No new fields or outposts, and nothing\nbuilt far out, until %s" % Calendar.text(sim.war.word["until"])
 
 
 static func word_kept(item: Dictionary) -> String:
 	if int(item["asks"]) == Patience.Asks.LEAVE:
 		return "The outpost is gone, and the %s have seen that you kept your word." % item["name"]
+	if int(item["asks"]) == Patience.Asks.WOODS:
+		return "You kept your word to the %s, and it has run its time. You can fell trees again." % item["name"]
 	return "You kept your word to the %s, and it has run its time. You can build where you like." % item["name"]
 
 

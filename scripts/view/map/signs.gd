@@ -2,9 +2,14 @@ extends RefCounted
 ## The small signs that hang over things on the map. Drawn by code, as stand-ins for
 ## real artwork.
 
+const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Pen := preload("res://scripts/view/pen.gd")
+const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, HAS_BED, HAS_FOOD, HAS_CHURCH, HAS_COMPANY, HAS_CARPENTERS }
+
+## Over the places that a building serves, while it is placed or chosen, by JobRating.Part.
+const SERVED: Array[Kind] = [Kind.HAS_BED, Kind.HAS_FOOD, Kind.HAS_CHURCH, Kind.HAS_COMPANY]
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -35,6 +40,14 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _lantern_sign()
 			Kind.WATERED:
 				_made[kind] = _watered()
+			Kind.HAS_BED, Kind.HAS_FOOD, Kind.HAS_CHURCH, Kind.HAS_COMPANY:
+				var pen := _served()
+				RatingLook.draw(pen, SERVED.find(kind) as JobRating.Part, Vector2.ZERO, 1.8)
+				_made[kind] = pen.finish()
+			Kind.HAS_CARPENTERS:
+				var pen := _served()
+				_hammer(pen, RatingLook.PAPER, RatingLook.PAPER)
+				_made[kind] = pen.finish()
 			Kind.NEEDS_STORE:
 				_made[kind] = _needs_store()
 			Kind.NOT_NEEDED:
@@ -85,6 +98,14 @@ static func _watered() -> Dictionary:
 	pen.poly([Vector2(0, -8.5), Vector2(4.9, 0.8), Vector2(-4.9, 0.8)], water)
 	pen.ellipse(Vector2(-1.9, 3.2), Vector2(1.2, 1.9), Color(0.40, 0.66, 0.84))
 	return pen.finish()
+
+
+## The round green board behind what a place has, as in its rating.
+static func _served() -> Pen:
+	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
+	pen.ellipse(Vector2.ZERO, Vector2(13, 13), RatingLook.PAPER)
+	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), RatingLook.LIT)
+	return pen
 
 
 ## Hangs over the landing place while food lies there that should be in a storehouse: a barrel
@@ -234,12 +255,16 @@ static func _needs_wood() -> Dictionary:
 
 ## Hangs over a building that is falling to pieces, and that nobody will get to: a hammer.
 static func _needs_mending() -> Dictionary:
-	var pen := _warning()
-	pen.line(Vector2(-5.5, 7), Vector2(2.5, -2), 2.6, Color(0.55, 0.35, 0.17))
 	const IRON := Color(0.20, 0.20, 0.22)
-	pen.poly([Vector2(-3.2, -4.6), Vector2(1.2, -8.6), Vector2(8.2, -1.0), Vector2(4.6, 2.2)], IRON)
+	var pen := _warning()
+	_hammer(pen, Color(0.55, 0.35, 0.17), IRON)
 	pen.line(Vector2(-1.4, -5.6), Vector2(1.0, -7.6), 1.0, IRON.lightened(0.45))
 	return pen.finish()
+
+
+static func _hammer(pen: Pen, shaft: Color, head: Color) -> void:
+	pen.line(Vector2(-5.5, 7), Vector2(2.5, -2), 2.6, shaft)
+	pen.poly([Vector2(-3.2, -4.6), Vector2(1.2, -8.6), Vector2(8.2, -1.0), Vector2(4.6, 2.2)], head)
 
 
 ## Hangs over a store the watch guards: a lantern.

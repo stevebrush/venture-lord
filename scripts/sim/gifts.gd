@@ -31,9 +31,34 @@ static func knows(sim: Colony, lesson: Gift) -> bool:
 	return sim.learned.has(lesson)
 
 
+## Whether they have had so much copper, where people choose their own work, that they want food with it.
+static func is_tired_of_copper(sim: Colony) -> bool:
+	return sim.picks_work and sim.neighbors.gifts_had >= B.GIFT_TIRES
+
+
+## Whether they would like food this time. After the first gift it is one or the other, until they want both.
+static func wants_food(sim: Colony) -> bool:
+	return is_tired_of_copper(sim) or sim.picks_work and sim.neighbors.gifts_had > 0 and hash([sim.rng.seed, "gift", sim.neighbors.visits]) % 2 == 0
+
+
 ## Copper for the next gift to them. Each costs more than the last.
 static func price(sim: Colony) -> int:
-	return B.GIFT + B.GIFT_MORE * sim.neighbors.gifts_had
+	return B.GIFT + B.GIFT_MORE * sim.neighbors.gifts_had if not wants_food(sim) or is_tired_of_copper(sim) else 0
+
+
+## The same in barrels of food.
+static func food_price(sim: Colony) -> int:
+	return B.GIFT_FOOD + B.GIFT_FOOD_MORE * sim.neighbors.gifts_had if wants_food(sim) else 0
+
+
+## How many they have had in the last year.
+static func lately(sim: Colony) -> int:
+	return sim.neighbors.gift_days.filter(func(day: int) -> bool: return sim.day() - day < B.GIFT_COUNTS_FOR).size()
+
+
+## How much better they would think of the colony for another.
+static func pleases(sim: Colony) -> int:
+	return maxi(B.REGARD_GIFT_LEAST, B.REGARD_GIFT >> mini(lately(sim), 8)) if sim.picks_work else B.REGARD_GIFT
 
 
 ## Three to choose from, or two if there is no use for more. Better friends have more to teach.

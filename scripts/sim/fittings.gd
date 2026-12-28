@@ -2,7 +2,8 @@ extends RefCounted
 ## What can be done to a building that stands, for lumber and some days' work, once somebody has come who knows how
 ## (see cards.gd): a storehouse gets tight casks and cats, so that half as much spoils and rats get half as much,
 ## a well is lined with stone, and a bulwark gets the one cannon there is. That can be
-## moved to another for no lumber, but can't be fired from when the work begins until it is done.
+## moved to another for no lumber, but can't be fired from when the work begins until it is done. A fishing stage, a hunter's
+## camp or a lumber camp gets a cabin, where its crew sleep and nobody else.
 ##
 ## How long a well lasts is here too, where people choose their own work. It is sweet when it is dug. Without
 ## a lining it turns foul in the heat of every summer, and after about a year it is foul for good, as the first
@@ -20,9 +21,17 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
-const TAKES := {Defs.STOREHOUSE: Cards.Card.STOREKEEPER, Defs.WELL: Cards.Card.MASON, Defs.BULWARK: Cards.Card.GUNNER}
-const COST := {Defs.STOREHOUSE: 15, Defs.WELL: 20, Defs.BULWARK: 10}  ## Loads of lumber: for hoops and shelves, or a frame to build the wall round.
-const TICKS := {Defs.STOREHOUSE: 12 * B.TICKS_PER_DAY, Defs.WELL: 16 * B.TICKS_PER_DAY, Defs.BULWARK: 8 * B.TICKS_PER_DAY}  ## Work, for one person.
+const CABIN := 10  ## Loads of lumber,
+const CABIN_TICKS := 8 * B.TICKS_PER_DAY  ## and work.
+const TAKES := {
+	Defs.STOREHOUSE: Cards.Card.STOREKEEPER, Defs.WELL: Cards.Card.MASON, Defs.BULWARK: Cards.Card.GUNNER,
+	Defs.FISHING_STAGE: Cards.Card.THATCHER, Defs.HUNTING_CAMP: Cards.Card.THATCHER, Defs.LUMBER_CAMP: Cards.Card.THATCHER,
+}
+const COST := {Defs.STOREHOUSE: 15, Defs.WELL: 20, Defs.BULWARK: 10, Defs.FISHING_STAGE: CABIN, Defs.HUNTING_CAMP: CABIN, Defs.LUMBER_CAMP: CABIN}  ## Loads of lumber: for hoops and shelves, or a frame to build the wall round.
+const TICKS := {
+	Defs.STOREHOUSE: 12 * B.TICKS_PER_DAY, Defs.WELL: 16 * B.TICKS_PER_DAY, Defs.BULWARK: 8 * B.TICKS_PER_DAY,
+	Defs.FISHING_STAGE: CABIN_TICKS, Defs.HUNTING_CAMP: CABIN_TICKS, Defs.LUMBER_CAMP: CABIN_TICKS,
+}  ## Work, for one person.
 
 const LASTS := 365  ## Days.
 const LINED_LASTS := 730
@@ -34,7 +43,7 @@ const WARNED := 30  ## Days before a well goes bad that people hear of it.
 static func may_fit(sim: Colony, building: Building) -> bool:
 	return (
 		sim.picks_work and TAKES.has(building.kind) and building.done and not building.fitted and not building.broken
-		and not building.dismantling and not building.emptying and Cards.has(sim, TAKES[building.kind])
+		and not building.dismantling and not building.emptying and not building.carting and Cards.has(sim, TAKES[building.kind])
 		and not (building.kind == Defs.WELL and has_gone_bad(sim, building))
 		and not (building.kind == Defs.BULWARK and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BULWARK and each.fitting and each != building))  # There is only one.
 	)

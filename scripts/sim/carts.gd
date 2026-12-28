@@ -26,7 +26,7 @@ static func has_shop(sim: Colony) -> bool:
 
 ## Whether a camp could have some, and has none yet.
 static func may_build(sim: Colony, camp: Building) -> bool:
-	return camp.kind == Defs.LUMBER_CAMP and camp.done and not camp.carted and has_shop(sim) and Cards.has(sim, Cards.Card.WHEELWRIGHT)
+	return camp.kind == Defs.LUMBER_CAMP and camp.done and not camp.carted and not camp.fitting and has_shop(sim) and Cards.has(sim, Cards.Card.WHEELWRIGHT)
 
 
 ## Why a camp can't have any now, or "" if it can.

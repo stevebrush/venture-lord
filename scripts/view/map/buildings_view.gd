@@ -23,7 +23,7 @@ const BARRELS_SHOWN := 8  ## How many barrels each one drawn at the landing plac
 const LOADS_PER_LOG := 4.0
 const CORN_VARIANTS := 4
 const DRY_ENOUGH_TO_SHOW := 60  ## Percent of the rain it needs.
-const CHIMNEYS := {Defs.HUT: Vector3(-0.35, 1.62, 0), Defs.BUNKHOUSE: Vector3(0.75, 2.12, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0), Defs.PUBLIC_HOUSE: Vector3(-0.59, 2.08, 0)}  ## Where smoke leaves a home in winter, or a public house.
+const CHIMNEYS := {Defs.BUNKHOUSE: Vector3(0.75, 2.12, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0), Defs.PUBLIC_HOUSE: Vector3(-0.59, 2.08, 0)}  ## Where smoke leaves a home in winter, or a public house.
 const FLAT: Array[String] = [Defs.FIELD, Defs.LUMBER_CAMP]  ## Nothing to click on but the ground.
 
 
@@ -412,7 +412,12 @@ func _show_corn(field: Building, made: Drawn) -> void:
 
 
 ## How many barrels, baskets or logs to show with a building.
+## With BuildingModels.CABIN more if there is a cabin beside it.
 func _goods(sim: Colony, building: Building) -> int:
+	return _goods_there(sim, building) + (BuildingModels.CABIN if building.has_cabin() else 0)
+
+
+func _goods_there(sim: Colony, building: Building) -> int:
 	match building.kind:
 		Defs.LANDING:
 			return clampi(ceili(building.food() / float(BARRELS_SHOWN)), 0, 24)

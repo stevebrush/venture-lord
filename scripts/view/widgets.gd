@@ -35,6 +35,8 @@ const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
@@ -386,10 +388,18 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 	)
 
 
+## How many still want a bed, counting those in what is being built, and how many a bunkhouse has.
+static func beds_text(sim: Colony) -> String:
+	var without := maxi(0, sim.settlers.size() - maxi(Housing.housed(sim), Warnings.homes_soon(sim)))
+	if without == 0:
+		return "Everyone has a bed already"
+	return "%s no bed, and this sleeps %d" % ["1 person has" if without == 1 else "%d people have" % without, Defs.DEFS[Defs.BUNKHOUSE]["homes"]]
+
+
 ## What a kind of building is for, in a few words. The rest is for the player to find out.
 const CROPS := {Crops.Kind.MAIZE: "Corn", Crops.Kind.PEAS: "Peas", Crops.Kind.BEANS: "Beans and squash", Crops.Kind.WHEAT: "Wheat"}
 ## What is being done to them. See fittings.gd.
-const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone", Defs.BULWARK: "mounting the cannon"}
+const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone", Defs.BULWARK: "mounting the cannon", Defs.FISHING_STAGE: "building a cabin", Defs.HUNTING_CAMP: "building a cabin", Defs.LUMBER_CAMP: "building a cabin"}
 const PURPOSES := {
 	Defs.LUMBER_CAMP: "Fells the closest trees, for lumber.",
 	Defs.COOK_FIRE: "Hot meals, which make food go further than eating it cold.",
@@ -401,7 +411,6 @@ const PURPOSES := {
 	Defs.WATCHTOWER: "A lookout with matchlocks. It gives warning, and keeps off a few. It is no wall.",
 	Defs.WELL: "Better water than the shore's, for those near it.",
 	Defs.BUNKHOUSE: "A cheap roof for thirty men, packed close.",
-	Defs.HUT: "A small bunkhouse for six, for those who work far out.",
 	Defs.HOMESTEAD: "A couple lives here for good, feeds itself and sends you what is left over.",
 	Defs.HOUSE: "A home for six. Dearer than a bunkhouse, but people live better.",
 	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
@@ -789,6 +798,7 @@ const COMPLAINTS := {
 	B.Complaint.PRIVATE_STORE: "The governor dines well, and we starve",
 	B.Complaint.LEAKS: "The roof leaks over my bed",
 	B.Complaint.NO_HOME: "A couple wants a homestead of its own",
+	B.Complaint.UNWED: "There are women here to marry, and no chapel to be married in",
 	B.Complaint.NO_CHAPEL: "A sail in the trees is no church",
 	B.Complaint.WEARY: "I could sleep for a week",
 	B.Complaint.LONELY: "There's nothing to do here but work",

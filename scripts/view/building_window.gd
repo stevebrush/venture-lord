@@ -428,6 +428,8 @@ func _plan_rows() -> Array[Dictionary]:
 		days = Construction.days_for(_building, _building.workers_full() * _sim.work_speed / 100.0)
 	if days >= 0:
 		rows.append({"heading": "Time", "text": Widgets.sentence(Widgets.about(days)) + (", plus carrying the lumber" if int(def["timber"]) > 0 else "")})
+	if _sim.picks_work and _building.kind == Defs.BUNKHOUSE:
+		rows.append({"heading": "Beds", "text": Widgets.beds_text(_sim)})
 	rows.append_array(_place_rows())
 	if Patience.breaks_word(_sim, _building.kind, _building.cell):
 		rows.append({"heading": "Your word", "text": "You told the %s that you\nwouldn't build this. They will see it" % _sim.neighbors.people()["name"]})
@@ -735,15 +737,15 @@ func _carts_row() -> Dictionary:
 	}
 
 
-## Tight casks and cats for a storehouse, or stone round a well.
+## Tight casks and cats for a storehouse, stone round a well, or a cabin for a crew.
 func _fitting_row() -> Dictionary:
 	var id := _building.id
 	var kind := _building.kind
-	var heading: String = {Defs.STOREHOUSE: "Casks", Defs.WELL: "Lining", Defs.BULWARK: "Cannon"}[kind]
+	var heading: String = {Defs.STOREHOUSE: "Casks", Defs.WELL: "Lining", Defs.BULWARK: "Cannon"}.get(kind, "Cabin")
 	if kind == Defs.BULWARK and _building.fitted and Fittings.is_cannon_moving(_sim):
 		return {"heading": heading, "text": "Being moved to another bulwark"}
 	if _building.fitted:
-		return {"heading": heading, "text": {Defs.STOREHOUSE: "Tight, with cats about. Half as much spoils", Defs.WELL: "Stone", Defs.BULWARK: "Mounted. It takes %d men to fire it" % W.CANNON_CREW}[kind]}
+		return {"heading": heading, "text": {Defs.STOREHOUSE: "Tight, with cats about. Half as much spoils", Defs.WELL: "Stone", Defs.BULWARK: "Mounted. It takes %d men to fire it" % W.CANNON_CREW}.get(kind, "Its crew sleep here. %d beds, and nobody else can have one" % _building.homes())}
 	if _building.fitting:
 		return {
 			"heading": heading, "text": "%d%% done" % (_building.making * 100 / Fittings.TICKS[kind]), "button": "Stop the work",
@@ -761,8 +763,8 @@ func _fitting_row() -> Dictionary:
 			Defs.STOREHOUSE: "Loose. Tight ones, and cats, take %d lumber,\nand halve what spoils and what rats eat",
 			Defs.WELL: "None. Stone takes %d lumber for the frame.\nIt keeps the water fit to drink, and lasts two years",
 			Defs.BULWARK: "Not mounted. It takes %d lumber,\nand the neighbors won't like it",
-		}[kind] % Fittings.COST[kind],
-		"button": {Defs.STOREHOUSE: "Tighten the casks", Defs.WELL: "Line it with stone", Defs.BULWARK: "Mount the cannon"}[kind],
+		}.get(kind, "None. One takes %d lumber,\nand gives the crew beds by their work") % Fittings.COST[kind],
+		"button": {Defs.STOREHOUSE: "Tighten the casks", Defs.WELL: "Line it with stone", Defs.BULWARK: "Mount the cannon"}.get(kind, "Add a cabin"),
 		"shut": Fittings.problem(_sim, _building) != "",
 		"action": func() -> void: ordered.emit({"type": "fit", "id": id, "on": true}),
 	}
@@ -835,8 +837,10 @@ func _couple_row() -> Dictionary:
 
 
 func _homestead_rows() -> Array[Dictionary]:
+	var has_church := Homesteads.has_church(_sim, _building, not _building.done)
 	return [
-		{"heading": "Sends you", "text": "About %s of corn, every October" % Widgets.barrels(Homesteads.a_year(_building))},
+		{"heading": "Sends you", "text": "About %s of corn, every October" % Widgets.barrels(Homesteads.a_year(_sim, _building, not _building.done))},
+		RatingLook.church_row(has_church),
 		{"heading": "Needs", "text": "Nothing from you, once it is built"},
 		{"heading": "Ground", "text": Widgets.sentence(Widgets.soil(_building.crop.soil)) + (". Dark earth would give twice as much" if _building.crop.soil < B.GOOD_SOIL else "")},
 	]
@@ -1423,7 +1427,7 @@ func _repair_rows() -> Array[Dictionary]:
 		text = "Being rebuilt, %d%% done" % (_building.renewed * 100 / Repairs.FULL)
 	elif _building.broken:
 		text = "Broken down. It takes %d lumber, and carpenters about %s" % [Repairs.lumber_to_mend(_building), Widgets.days(Repairs.days_to_mend(_building).x)]
-		if _building.kind in [Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE]:
+		if _building.kind in [Defs.BUNKHOUSE, Defs.HOUSE]:
 			text += ".\nUntil then it leaks, and no fire keeps it warm"
 		elif _building.kind == Defs.PALISADE:
 			text += ".\nUntil then it is easy to climb"

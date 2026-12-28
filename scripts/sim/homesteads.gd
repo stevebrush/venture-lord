@@ -1,7 +1,7 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): a small house in a garden of its own, where one couple lives. They build it, move in for
 ## good, feed themselves and send what is left over to the stores each autumn. They take nothing else from the colony, and do
-## nothing else for it. Planters bring the idea (see cards.gd). If raiders burn it, the couple builds it again.
+## nothing else for it, but they send only half as much if there is no church near. Planters bring the idea (see cards.gd). If raiders burn it, the couple builds it again.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -11,12 +11,14 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
 
 const SPARES := 8  ## Barrels that they send in a year, from ordinary ground.
+const NO_CHURCH := 50  ## Percent of that, if there is nowhere near to pray.
 const PICKED_ON := Vector2i(10, 1)  ## The month and day that they send it.
 const GROWS := 100  ## Days that it has to have stood by then.
 const STINT := 60  ## Ticks in one part of the garden.
@@ -105,17 +107,22 @@ static func _live_well(settler: Settler) -> void:
 		settler.needs[need] = Needs.FULL
 
 
-## Barrels that they send in a year, by the ground that it is on.
-static func a_year(place: Building) -> int:
-	return maxi(1, SPARES * place.crop.soil / B.SOIL_ORDINARY)
+## Whether there is somewhere to pray that they can walk to on Sundays. `planned` counts what is being built.
+static func has_church(sim: Colony, place: Building, planned := false) -> bool:
+	return JobRating.parts(sim, place.rect(), planned).has(JobRating.Part.FAITH)
+
+
+## Barrels that they send in a year, by the ground that it is on. With no church near they have less heart for it.
+static func a_year(sim: Colony, place: Building, planned := false) -> int:
+	return maxi(1, SPARES * place.crop.soil / B.SOIL_ORDINARY * (100 if has_church(sim, place, planned) else NO_CHURCH) / 100)
 
 
 static func _send_in(sim: Colony) -> void:
 	var total := 0
 	for place in sim.buildings:
 		if is_one(place) and place.done and sim.day() - place.built_on >= GROWS and not sim.workers_at(place.id).is_empty():
-			Hauling.take_in(sim, B.Good.CORN, a_year(place), place.cell)
-			total += a_year(place)
+			Hauling.take_in(sim, B.Good.CORN, a_year(sim, place), place.cell)
+			total += a_year(sim, place)
 	if total > 0:
 		sim.tell({"kind": "homestead_sends", "count": total})
 		sim.revision += 1

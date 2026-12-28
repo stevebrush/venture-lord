@@ -34,7 +34,7 @@ const BASKET := Color(0.45, 0.315, 0.16)
 const CORN := Color(0.66, 0.42, 0.06)
 const WATER := Color(0.05, 0.10, 0.12)
 const TENTS: Array[float] = [90.0, 35.0, 145.0, -35.0, 215.0]  ## Which way each tent of an outpost is from its middle, in degrees. The front is open.
-const HUT_WINDOWS: Array[Vector2] = [Vector2(0.05, 0.30)]
+const CABIN := 1000  ## Added to `goods` for a place whose crew have one.
 const HOMESTEAD_CHIMNEY := Vector3(-1.93, 2.1, -1.0)
 const HOUSE_WINDOWS: Array[Vector2] = [Vector2(-0.36, 0.28), Vector2(-0.36, 0.76), Vector2(0.36, 0.28), Vector2(0.36, 0.76)]  ## Along each side, and up it.
 const BUNK_WINDOWS: Array[Vector2] = [
@@ -85,6 +85,11 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 	patch(maker, size)
 	maker.finish(mesh, bare)
 	var thatch := Maker.new()
+	var has_cabin := goods >= CABIN
+	goods %= CABIN
+	if has_cabin:
+		_cabin(mesh, kind)
+		goods = mini(goods, 6) if kind == Defs.LUMBER_CAMP else goods  # To leave it room.
 	match kind:
 		Defs.STOREHOUSE:
 			_house(maker, thatch, size, 0.74, 1.46, BOARDS, stage, true)
@@ -126,11 +131,6 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				maker.box(at + Vector3(-0.24, 0.23, 0), Vector3(0.13, 0.06, 0.20), Color(0.86, 0.84, 0.79))
 				for x: float in [-0.28, 0.28]:
 					maker.box(at + Vector3(x, 0.10, 0), Vector3(0.04, 0.22, 0.26), TIMBER_DARK)
-		Defs.HUT:
-			_house(maker, thatch, size, 0.62, 1.32, DAUB, stage, false)
-			if stage >= 4:
-				for side: float in [-1.0, 1.0]:
-					_window(maker, Vector3(HUT_WINDOWS[0].x, HUT_WINDOWS[0].y, side * (size.y / 2.0 - INSET)), side)
 		Defs.HOMESTEAD:
 			var garden := Maker.new()
 			_homestead(maker, thatch, garden, size, stage, goods)
@@ -152,7 +152,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 		Defs.WELL:
 			_well(maker, thatch, stage, goods > 0)
 		Defs.HUNTING_CAMP:
-			_hunting_camp(maker, thatch, stage, goods)
+			_hunting_camp(maker, thatch, stage, goods, has_cabin)
 		Defs.SMOKEHOUSE:
 			_smokehouse(maker, thatch, stage, goods)
 		Defs.WORKSHOP:
@@ -606,7 +606,7 @@ func hearth_light(kind: String) -> ArrayMesh:
 	var number := 0
 	for side: float in [-1.0, 1.0]:
 		var out := Vector3(0, 0, side)
-		for window: Vector2 in {Defs.HUT: HUT_WINDOWS, Defs.HOUSE: HOUSE_WINDOWS, Defs.PUBLIC_HOUSE: PUB_WINDOWS}.get(kind, BUNK_WINDOWS):
+		for window: Vector2 in {Defs.HOUSE: HOUSE_WINDOWS, Defs.PUBLIC_HOUSE: PUB_WINDOWS}.get(kind, BUNK_WINDOWS):
 			var at := Vector3(window.x, window.y, side * (half.y + 0.040))
 			number += 1
 			_lit(maker, at, Vector2(WINDOW, WINDOW), out, Color(number / 16.0, 0, 1.0, 1.0))
@@ -739,16 +739,17 @@ func _watch_house(maker: Maker, thatch: Maker, stage: int) -> void:
 
 ## A lean-to of poles roofed with brush, a fire before it, and a rack with the meat
 ## hung up to dry, a side of venison for each barrel there.
-func _hunting_camp(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
+func _hunting_camp(maker: Maker, thatch: Maker, stage: int, goods: int, has_cabin: bool) -> void:
 	if stage < 2:
 		_stakes(maker, Vector2(2, 2))
 		return
 	const BACK := -0.55
-	for x: float in [-0.55, 0.0, 0.55]:
+	for x: float in [-0.55, 0.0, 0.55] if not has_cabin else []:
 		beam(maker, Vector3(x, 0, BACK - 0.25), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
 		beam(maker, Vector3(x, 0, BACK + 0.35), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
-	beam(maker, Vector3(-0.62, 0.9, BACK + 0.35), Vector3(0.62, 0.9, BACK + 0.35), 0.03, TIMBER_DARK)
-	if stage >= 4:  # The brush laid over it.
+	if not has_cabin:
+		beam(maker, Vector3(-0.62, 0.9, BACK + 0.35), Vector3(0.62, 0.9, BACK + 0.35), 0.03, TIMBER_DARK)
+	if stage >= 4 and not has_cabin:  # The brush laid over it.
 		var slope := Vector2(0.6, 0.9)
 		thatch.box(Vector3(0, 0.45, BACK + 0.05), Vector3(1.3, 0.05, slope.length()), THATCH, Basis(Vector3.RIGHT, -slope.angle_to(Vector2.RIGHT)))
 	if stage < STAGES:
@@ -1045,6 +1046,23 @@ func _stacked_log(maker: Maker, i: int) -> void:
 	var row: int = [0, 0, 0, 1, 1, 2][i % 6]
 	var across := (in_row - 1) * 0.17 + row * 0.085
 	trunk(maker, Vector3(-0.25 + stack * 0.04, 0.085 + row * 0.148, -0.55 + stack * 0.55 + across), 1.15, 0.082)
+
+
+## Where a crew sleeps by its work: at the end of a fishing stage, at the back of a hunter's camp or beside the logs.
+func _cabin(mesh: ArrayMesh, kind: String) -> void:
+	var place: Array = {
+		Defs.FISHING_STAGE: [Vector3(1.78, 0.20, 0), Vector2(1.35, 1.45)], Defs.HUNTING_CAMP: [Vector3(-0.15, 0, -0.55), Vector2(1.75, 1.25)],
+	}.get(kind, [Vector3(0, 0, 0.48), Vector2(1.85, 1.25)])
+	var maker := Maker.new()
+	var thatch := Maker.new()
+	var size: Vector2 = place[1]
+	_house(maker, thatch, size, 0.46, 0.94, DAUB, STAGES, false)
+	_window(maker, Vector3(0.16, 0.25, size.y / 2.0 - INSET), 1.0)
+	for each: Maker in [maker, thatch]:
+		for i in each.points.size():
+			each.points[i] += place[0]
+	maker.finish(mesh, wood)
+	thatch.finish(mesh, _thatch)
 
 
 ## A straight piece of wood between two points.

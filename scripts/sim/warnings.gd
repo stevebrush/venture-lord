@@ -130,7 +130,7 @@ static func is_coming(sim: Colony, kind: String) -> bool:
 
 ## How many could sleep under a roof once all that is being built is up.
 static func homes_soon(sim: Colony) -> int:
-	return sim.buildings.reduce(func(total: int, each: Building) -> int: return total + (0 if each.dismantling else int(each.def()["homes"])), 0)
+	return sim.buildings.reduce(func(total: int, each: Building) -> int: return total + (0 if each.dismantling else maxi(int(each.def()["homes"]), each.homes())), 0)
 
 
 ## The first thing that the engineer could be asked for, or "".

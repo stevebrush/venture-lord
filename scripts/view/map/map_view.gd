@@ -101,6 +101,8 @@ var show_greens := false  ## of green hollows, for placing a well.
 var show_spring := false  ## of the spring, for placing a water house.
 var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.stretches().
 var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
+var served: Array[int] = []  ## Places to show as having something from the building that is chosen,
+var served_with := Signs.Kind.HAS_BED  ## and the sign for what that is.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
 var show_grid := false
 
@@ -153,7 +155,6 @@ func setup(sim: Colony) -> void:
 	route.material_override = reach.material_override
 	links.setup(land)
 	links.material_override = reach.material_override
-	links.safe = RouteView.NEAR
 	links.dash = 1.0
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.material_overlay = buildings.hidden
@@ -365,12 +366,12 @@ func show_ways(ways: Array, open: Dictionary) -> void:
 
 
 ## Lines from a place of work to what is near it, and red ones to what is too far.
-func show_links(near: Array, far: Array) -> void:
-	var open := {}
-	for way: Array in far:
-		for at: Vector2 in way:
-			open[at] = true
-	links.show_ways(near + far, open, maxf(RouteView.THIN, eye.size * LINE * 0.5))
+func show_links(near: Array, fair: Array, far: Array) -> void:
+	var colors: Array[Color] = []
+	for some: Array in [[near, RouteView.NEAR], [fair, RouteView.FAIR], [far, RouteView.OPEN]]:
+		for way: Array in some[0]:
+			colors.append(some[1])
+	links.show_ways(near + fair + far, {}, maxf(RouteView.THIN, eye.size * LINE * 0.5), colors)
 
 
 ## Rings round the wells, for what has to stand near one.
@@ -477,6 +478,10 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		var store := sim.building_by_id(id)
 		if store != null:
 			signs.hang("guarded %d" % id, Signs.Kind.GUARDED, eye, buildings.middle_of(store.rect()) + Vector3.UP * 1.6)
+	for id in served:
+		var place := sim.building_by_id(id)
+		if place != null:
+			signs.hang("served %d" % id, served_with, eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
 	for id in watered:
 		var place := sim.building_by_id(id)
 		if place != null:

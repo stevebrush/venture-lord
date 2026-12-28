@@ -133,7 +133,6 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 			Widgets.barrels(seed), Calendar.day_text(B.PLANT_FROM), Calendar.day_text(B.PLANT_BY)
 		]})
 	if sim.picks_work:
-		rows.append({"heading": "Axes", "text": "%d, to trade with" % Tools.total(sim, B.Good.AXE)})
 		rows.append({"heading": "Copper", "text": "%d pieces" % sim.copper})
 		return rows
 	rows.append({"heading": "Axes", "text": "%d, of which %d to spare\nOne for each person at a lumber camp" % [
@@ -188,7 +187,7 @@ func _state(sim: Colony, building: Building) -> String:
 		return "%d buried, %s" % [building.graves, Widgets.graves_left(building)]
 	if building.done and building.kind in [Defs.CHAPEL, Defs.SAIL_CHURCH]:
 		return Widgets.prayers_text(sim, building)
-	if building.done and building.kind in [Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE] and not building.boarding:
+	if building.done and building.kind in [Defs.BUNKHOUSE, Defs.HOUSE] and not building.boarding:
 		var living := sim.settlers.filter(func(each: Object) -> bool: return each.home == building.id).size()
 		return "%d of %d living here" % [living, building.def()["homes"]]
 	var doing := Widgets.doing(sim, building)

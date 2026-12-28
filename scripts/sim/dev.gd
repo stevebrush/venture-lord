@@ -87,6 +87,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_people", "count": int}  this many more, or fewer if less than 0, as if it had been so from the
 ##       start: nobody dies or grieves
 ##   {"type": "dev_families", "count": int}  this many couples come ashore
+##   {"type": "dev_women", "count": int}  this many single women do
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_war", "on": bool}  whether there is any fighting in this game
 ##   {"type": "dev_raid", "size": int, "from": Vector2i}  so many come now, from near there. Leave out
@@ -279,6 +280,10 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return _people(sim, command["count"])
 		"dev_families":
 			Newcomers.bring_settlers(sim, int(command["count"]) * 2, command["count"])
+			sim.revision += 1
+			return ""
+		"dev_women":
+			Newcomers.bring_women(sim, command["count"])
 			sim.revision += 1
 			return ""
 		"dev_fish":

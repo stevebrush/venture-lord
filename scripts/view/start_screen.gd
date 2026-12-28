@@ -121,9 +121,10 @@ func _show_survival(seed_value: int) -> void:
 	_say("Random land, and a colony that may start with more or less than usual.")
 	_page.add_child(Widgets.section("This run"))
 	_say(SEAS.get(str(place.sea), "The sea on %d sides." % place.sea.size()))
-	if place.qualities.is_empty():
-		_say("Settlers, provisions, tools and copper as usual.")
-	for quality in place.qualities:
+	var qualities := place.qualities.filter(func(each: String) -> bool: return not each.ends_with(" tools"))  # Nobody needs any there.
+	if qualities.is_empty():
+		_say("Settlers, provisions and copper as usual.")
+	for quality: String in qualities:
 		_say(QUALITIES.get(quality, quality))
 	if W.ON:
 		_add_tempers()

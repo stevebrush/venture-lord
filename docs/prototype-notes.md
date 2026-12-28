@@ -399,6 +399,14 @@ The engineer was half a system: the player asked, waited and got everything in t
   - *Early for its time:* men had three acres each from about 1614, not 1607, and hardly any families came before 1609.
   - Raiders value one at 20, less than any town, so it is mostly a walled town that sends them there. Not measured yet.
   - *Not decided:* single women who come out and marry here, which would make more couples.
+- **Cabins, weddings and dearer friendship (December 2026, not yet judged).** Steve's answers to a list of fifteen points.
+  - *Cabins in place of huts:* a hut was one more kind of bunkhouse to explain. A cabin belongs to a place of work, and a thatcher off a ship brings it.
+  - *Lines and signs:* a line used to mean either "this needs that" or "this helps that", which nobody could tell apart. Now lines only show what a place needs, and signs who a building serves.
+  - *Homesteads* wanted repairs far from any workshop. They need none now, and a church nearby doubles what they send instead.
+  - *Single women* came to Virginia to marry, most of them in 1620 and after. In the game they are a reason to build the chapel, and where the couples for homesteads come from.
+  - *Gifts* were one tick of a box for lasting peace. Each in a year now counts half as much as the last, down to 2 points, and copper alone stops being enough. Demands can be for food or for the woods to be left alone, and nothing that the neighbors mind has a limit any more.
+  - *Axes* only bought corn in Survival, and are gone there. At Jamestown they are still tools.
+  - *As measured* with the balance tool's governor, people choosing their own work, maps 0 to 3 for 330 days: 144, 148, 102 and 89 alive, against 112, 141, 98 and 101 before. To day 400 on maps 0 and 1, 119 and 62 alive against 38 and 65: in all four games many starve in spring, as he builds too little that brings in food. Four maps are too few to say more than that it is no harder than it was.
 - **Why building ground to a halt (December 2026).** Sites had 10 or 11 of their 12 builders, but only a third were hammering. Whoever took up work on their way to bed walked all the way to bed first, and only then to work, and the shift of three days ran all the while. Now they turn round at once, and a shift begins on arrival. Three bunkhouses begun together in November went from more than 40 days to about 25, on each of four maps. It sped up all work done in one spot, and not only building.
   - *Still so:* a site that the player asked for counts as 3 of 4 when empty, and as less the fuller it is, so in a busy town it stays about half full, as a half-empty fishing stage in a good place looks as good.
 - **Not built yet:** the apothecary next, then boatwright and innkeeper (after a public house). Tailor and sawyer are left out. And what Jamestown should do.

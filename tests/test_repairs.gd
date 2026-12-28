@@ -87,7 +87,7 @@ func test_repairs_chance() -> void:
 		var sim := _colony(2)
 		_shop(sim)[0].closed = not is_open
 		for i in 6:
-			_place(sim, sim.map.landing + sim.map.inland() * 6 + Vector2i(sim.map.leftward()) * (i * 3 - 7), Defs.HUT)
+			_place(sim, sim.map.landing + sim.map.inland() * 6 + Vector2i(sim.map.leftward()) * (i * 3 - 7), Defs.COOK_FIRE)
 		sim.apply_command({"type": "dev_finish", "id": 0})
 		for day in 100:
 			sim.news.clear()

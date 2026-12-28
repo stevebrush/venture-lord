@@ -90,10 +90,8 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	if int(landing.get("bonus", 0)) > 0:
 		_column.add_child(Widgets.ticked_row(Widgets.BONUS, true, "", WIDTH))
 	_column.add_child(Widgets.section("What it has brought"))
-	var tools := "%d axes" % landing["axes"]
-	if not sim.picks_work:
-		tools += ", %d sets of fish hooks, %d fowling pieces" % [landing["hooks"], landing.get("muskets", 0)]
-	_say("%s of provisions, %s, %d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
+	var tools := "" if sim.picks_work else "%d axes, %d sets of fish hooks, %d fowling pieces, " % [landing["axes"], landing["hooks"], landing.get("muskets", 0)]
+	_say("%s of provisions, %s%d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
 		Widgets.barrels(landing["food"]), tools, landing["copper"], landing["people"]
 	])
 	if sim.picks_work:
@@ -165,8 +163,8 @@ func _open_small(sim: Colony, landing: Dictionary) -> void:
 	for order: int in landing["met"] + landing["missed"]:
 		_column.add_child(Widgets.order_row(sim, order, landing["met"].has(order), "", _width))
 	var things: Array[String] = ["%s of provisions" % Widgets.barrels(landing["food"]), Widgets.people(landing["people"]), "%d copper" % landing["copper"]]
-	if int(landing["axes"]) > 0:
-		things.append("%d %s to trade" % [landing["axes"], "axe" if landing["axes"] == 1 else "axes"])
+	if int(landing.get("women", 0)) > 0:
+		things.insert(2, "%d single women" % landing["women"])
 	things.append("%s of ale" % Widgets.casks(PublicHouse.CASKS_BY_SHIP))
 	things.append("seed for a field of peas and one of wheat")
 	_say("It has brought %s." % Widgets.listed(things))

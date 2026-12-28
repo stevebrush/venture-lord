@@ -83,6 +83,28 @@ static func bring_settlers(sim: Colony, count: int, wives := 0, has_cooper := fa
 	sim.settlers.append_array(group)
 
 
+## Single women, who come by themselves. See weddings.gd.
+static func bring_women(sim: Colony, count: int) -> void:
+	bring_settlers(sim, count)
+	var taken := _names(sim)
+	for who in sim.dead:
+		taken.append(who["name"])
+	for settler: Settler in sim.settlers.slice(-count):
+		settler.is_woman = true
+		settler.skill = B.Skill.NONE
+		settler.hates = Defs.Work.NONE
+		settler.name = Names.of_a_woman(sim.rng, taken)
+		taken.append(settler.name)
+
+
+## Two of those who are here marry. She takes his name.
+static func wed(sim: Colony, husband: Settler, wife: Settler) -> void:
+	var called := "%s %s" % [wife.name.get_slice(" ", 0), husband.name.get_slice(" ", 1)]
+	if not _names(sim).has(called):
+		wife.name = called
+	_bind(husband, wife)
+
+
 ## Somebody who has decided to stay. See cards.gd.
 static func bring_one(sim: Colony, name: String) -> Settler:
 	bring_settlers(sim, 1)
@@ -113,6 +135,10 @@ static func _marry(sim: Colony, husband: Settler, wife: Settler, taken: Array[St
 	wife.skill = B.Skill.NONE
 	wife.name = Names.wife_of(sim.rng, husband.name, taken)
 	taken.append(wife.name)
+	_bind(husband, wife)
+
+
+static func _bind(husband: Settler, wife: Settler) -> void:
 	for each: Array in [[husband, wife], [wife, husband]]:
 		each[0].spouse = each[1].id
 		if not each[0].friends.has(each[1].id):

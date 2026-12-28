@@ -10,6 +10,7 @@ extends RefCounted
 ## functions that are given the colony. They change it, and keep nothing themselves.
 
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
+const Weddings := preload("res://scripts/sim/weddings.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
@@ -82,7 +83,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 96
+const SAVE_VERSION := 97
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -170,6 +171,7 @@ var food_bought := 0
 var seed_bought := 0
 var store_answer := 0  ## Of PrivateStore.Answer, and the day it was given. See private_store.gd.
 var store_answered := 0
+var wed_on := -1  ## The day of the last wedding, or -1. See weddings.gd.
 var root_until := 0  ## The day that the root the neighbors gave for the sick runs out.
 var seeds: Array[int] = [0, 0, 0, 0]  ## Fields there is enough for, by Crops.Kind, where the player chooses what to sow.
 var has_had_seed := false
@@ -260,8 +262,8 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	landing.done = true
 	landing.add(B.Good.FOOD, place.food)
 	landing.add(B.Good.TIMBER, B.START_LUMBER)
-	landing.add(B.Good.AXE, place.axes)
-	if not picks_work:  # Nobody needs any there.
+	if not picks_work:  # Nobody needs any tools there.
+		landing.add(B.Good.AXE, place.axes)
 		landing.add(B.Good.HOOKS, place.hooks)
 		landing.add(B.Good.MUSKET, place.muskets)
 	copper = place.copper
@@ -358,6 +360,7 @@ func tick() -> void:
 		Repairs.new_day(self)
 		Fittings.new_day(self)
 		Hogs.new_day(self)
+		Weddings.new_day(self)
 		Homesteads.new_day(self)
 		Dismantling.new_day(self)
 		Woodcutting.new_day(self)
@@ -740,7 +743,7 @@ func to_dict() -> Dictionary:
 		"buried": buried,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
-		"root_until": root_until, "store_answer": store_answer, "store_answered": store_answered,
+		"root_until": root_until, "wed_on": wed_on, "store_answer": store_answer, "store_answered": store_answered,
 		"has_had_seed": has_had_seed,
 		"seeds": seeds.duplicate(),
 		"casks": casks,
@@ -858,6 +861,7 @@ func from_dict(data: Dictionary) -> void:
 	buried = int(data["buried"])
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
+	wed_on = int(data["wed_on"])
 	root_until = int(data["root_until"])
 	store_answer = int(data["store_answer"])
 	store_answered = int(data["store_answered"])

@@ -14,7 +14,7 @@ enum Part { BED, FOOD, FAITH, COMPANY }
 const WITHIN := B.EATS_WITHIN  ## Cells, from the middle of one to the middle of the other.
 ## What gives each, by Part. A tent is no bed, but there is food at the landing place and at an outpost.
 const GIVEN_BY := [
-	[Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE],
+	[Defs.BUNKHOUSE, Defs.HOUSE],
 	[Defs.COOK_FIRE, Defs.KITCHEN, Defs.LANDING, Defs.OUTPOST],
 	[Defs.SAIL_CHURCH, Defs.CHAPEL],
 	[Defs.PUBLIC_HOUSE],
@@ -66,9 +66,26 @@ static func parts_for(sim: Colony, building: Building, planned := false) -> Arra
 	var near := parts(sim, building.rect(), planned)
 	var found: Array[Part] = []
 	for part: Part in Part.values():
-		if near.has(part) or building.kind in GIVEN_BY[part]:
+		if near.has(part) or gives_itself(building, part):
 			found.append(part)
 	return found
+
+
+## What a building needs near it, for those who work or live there.
+static func wants(building: Building) -> Array[Part]:
+	var found: Array[Part] = []
+	if building.kind == Defs.HOMESTEAD:
+		found.append(Part.FAITH)
+	elif is_rated(building):
+		for part: Part in Part.values():
+			if not gives_itself(building, part):
+				found.append(part)
+	return found
+
+
+## Whether nobody who works at a building lacks something, as they have it there. A cabin is only for its own crew.
+static func gives_itself(building: Building, part: Part) -> bool:
+	return building.kind in GIVEN_BY[part] or part == Part.BED and building.has_cabin()
 
 
 ## Whether a building is a place of work once it stands, and so is rated. Men are posted at a palisade by the player.
@@ -78,18 +95,22 @@ static func is_rated(building: Building) -> bool:
 	return (building.def()["job"] != Defs.Job.NONE or building.kind == Defs.HOG_PEN) and building.kind not in [Defs.PALISADE, Defs.LANDING, Defs.OUTPOST]
 
 
-## The places of work that would get something they lack from a building of some kind, if it stood here. What is being
-## built counts, but for this one itself.
-static func would_help(sim: Colony, kind: String, rect: Rect2i) -> Array[Building]:
+## The places of work near enough to a building of some kind to have what it gives, if it stands here, and don't give
+## it themselves. A church is for the couples of homesteads too.
+static func served(sim: Colony, kind: String, rect: Rect2i) -> Array[Building]:
 	var given := Part.values().filter(func(part: Part) -> bool: return kind in GIVEN_BY[part])
 	return sim.buildings.filter(func(each: Building) -> bool:
-		if not is_rated(each) or each.dismantling or each.rect() == rect or gap(rect, each.rect()) > WITHIN:
+		if each.dismantling or each.is_ruin() or each.rect() == rect or gap(rect, each.rect()) > WITHIN:
 			return false
-		var has: Array[Part] = []
-		for part: Part in given:
-			if each.kind in GIVEN_BY[part] or sim.buildings.any(func(other: Building) -> bool:
-				return other.rect() != rect and gives(other, part, true) and gap(each.rect(), other.rect()) <= WITHIN
-			):
-				has.append(part)
-		return given.any(func(part: Part) -> bool: return not has.has(part))
+		if each.kind == Defs.HOMESTEAD:
+			return given.has(Part.FAITH)
+		return is_rated(each) and given.any(func(part: Part) -> bool: return not gives_itself(each, part))
 	)
+
+
+## The part that a kind of building is there to give to the places near it, or -1.
+static func part_of(kind: String) -> int:
+	for part: Part in Part.values():
+		if kind in GIVEN_BY[part] and kind not in [Defs.LANDING, Defs.OUTPOST]:
+			return part
+	return -1

@@ -50,7 +50,8 @@ var given := 0  ## Barrels they have brought this time, for nothing.
 var presses := 100  ## Percent of the usual that they ask, having seen how things are.
 var copper_worth := 100  ## Percent of what it was. Sailors trade it away.
 
-var gifts_had := 0  ## How many the colony has given them.
+var gifts_had := 0  ## How many the colony has given them,
+var gift_days: Array[int] = []  ## and the days of those of the last year.
 var owes_gift := false  ## They have been given one, and will bring one when they next come.
 
 
@@ -236,6 +237,7 @@ func to_dict() -> Dictionary:
 		"copper_worth": copper_worth,
 		"gifts": gifts.duplicate(),
 		"gifts_had": gifts_had,
+		"gift_days": gift_days.duplicate(),
 		"owes_gift": owes_gift,
 		"regard": regard,
 		"harvest": harvest,
@@ -275,6 +277,9 @@ func from_dict(data: Dictionary) -> void:
 	for gift: Variant in data["gifts"]:
 		gifts.append(int(gift))
 	gifts_had = int(data["gifts_had"])
+	gift_days.clear()
+	for given_on: Variant in data["gift_days"]:
+		gift_days.append(int(given_on))
 	owes_gift = data["owes_gift"]
 	regard = int(data["regard"])
 	harvest = int(data["harvest"])

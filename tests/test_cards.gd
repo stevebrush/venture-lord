@@ -46,7 +46,7 @@ func _built_near(sim: Colony, kind: String) -> Building:
 
 func test_cards_what_there_is_at_the_landing() -> void:
 	var sim := _survival()
-	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.HUT, Defs.FISHING_STAGE]:
+	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for" % kind)
 	check_eq(Construction.waits_for(sim, Defs.HOUSE), Defs.Unlock.LATER, "what a house waits for")
 	for kind: String in [Defs.WELL, Defs.FIELD, Defs.OUTPOST]:

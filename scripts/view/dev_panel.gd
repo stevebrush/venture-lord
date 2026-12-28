@@ -80,6 +80,7 @@ var _needs: Button
 var _picks_work: Button
 var _water: Control
 var _cards: Control
+var _women: Button
 var _finish_one: Button
 var _unlock: Button
 var _fighting: Button
@@ -375,6 +376,8 @@ func _add_people() -> void:
 		ordered.emit({"type": "dev_people", "count": count})
 	)
 	_add_button(_people.get_parent(), "Bring a family", func() -> void: ordered.emit({"type": "dev_families", "count": 1})).tooltip_text = "A couple, sent from England"
+	_women = _add_button(_people.get_parent(), "3 single women", func() -> void: ordered.emit({"type": "dev_women", "count": 3}))
+	_women.tooltip_text = "They marry on Sundays, a month from now, if there is a chapel"
 	var hunger := _row("Hunger")
 	for days: Array in [["Fed", 0], ["Hungry", 16], ["Starving", 30]]:
 		_add_button(hunger, days[0], func() -> void:
@@ -439,8 +442,8 @@ func _add_england() -> void:
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	_cards = _row("People aboard")
 	_add_button(_cards, "Offer to stay", func() -> void: ordered.emit({"type": "dev_cards"})).tooltip_text = "Four to choose from, as when a ship is in and London is pleased"
-	for card: int in Cards.SECOND:
-		_add_button(_cards, Cards.CARDS[card]["trade"].capitalize(), func() -> void: ordered.emit({"type": "dev_card", "card": card})).tooltip_text = "One of the second set comes to stay"
+	for card: int in Cards.SECOND + [Cards.Card.THATCHER, Cards.Card.CHAPLAIN]:
+		_add_button(_cards, Cards.CARDS[card]["trade"].capitalize(), func() -> void: ordered.emit({"type": "dev_card", "card": card})).tooltip_text = "They come to stay"
 	_add_button(_cards, "Wells go bad", func() -> void: ordered.emit({"type": "dev_wells"})).tooltip_text = "Tomorrow, for good"
 	var london := _row("London")
 	for thinks: Array in [["Delighted", 85], ["Ill content", 30]]:
@@ -480,6 +483,8 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_catch.text = str(sim.total_stored(B.Good.CATCH))
 	_water.visible = not sim.picks_work
 	_cards.visible = sim.picks_work
+	_women.visible = sim.picks_work
+	_axes.get_parent().visible = not sim.picks_work
 	_hooks.get_parent().visible = not sim.picks_work
 	_muskets.get_parent().visible = not sim.picks_work
 	_axes.text = str(Tools.total(sim, B.Good.AXE))

@@ -30,6 +30,7 @@ const SAYS := {
 	Cards.Card.CONSTABLE: ["", "A watch house, to guard the stores and catch thieves.", Defs.WATCH_HOUSE],
 	Cards.Card.WHEELWRIGHT: ["", "Carts for a lumber camp, which bring in five loads at a time. They take a workshop.", Defs.LUMBER_CAMP],
 	Cards.Card.JOINER: ["", "Clapboard walls for a bunkhouse, which then burns a third less wood. They take a workshop.", Defs.BUNKHOUSE],
+	Cards.Card.THATCHER: ["", "Cabins for your fishing stages, lumber camps and hunter's camps, so that each crew can sleep by its work.", Defs.HUNTING_CAMP],
 	Cards.Card.SWINEHERD: ["", "%d sows. From a hog pen, you can send them to clear stumps and make poor ground rich." % Cards.SOWS, Defs.HOG_PEN],
 	Cards.Card.GUNNER: ["", "A cannon, for one of your bulwarks. It breaks up great raids, but the neighbors won't like it.", Defs.PALISADE],
 	Cards.Card.INTERPRETER: ["", "Lives with the neighbors, and says what they hold against you. Gifts please them twice as much.", ""],

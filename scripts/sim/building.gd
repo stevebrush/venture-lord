@@ -9,7 +9,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const PLANNED := -1  ## The id of a building that is still only being planned.
 
 ## A wall still stands in the way when it has broken down, and people go on living in a home.
-const NEVER_SHUT: Array[String] = [Defs.PALISADE, Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE]
+const NEVER_SHUT: Array[String] = [Defs.PALISADE, Defs.BUNKHOUSE, Defs.HOUSE]
 
 var id := PLANNED
 var kind := ""
@@ -246,7 +246,12 @@ func is_shut() -> bool:
 
 ## How many people can live here.
 func homes() -> int:
-	return int(def()["homes"]) if done else 0
+	return Defs.CABINS[kind] if has_cabin() else int(def()["homes"]) if done else 0
+
+
+## Whether whoever works here has a bed here. See fittings.gd.
+func has_cabin() -> bool:
+	return done and fitted and Defs.CABINS.has(kind)
 
 
 func holds_anything() -> bool:

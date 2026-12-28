@@ -30,7 +30,6 @@ const WATCHTOWER := "watchtower"
 const PUBLIC_HOUSE := "public_house"
 const INFIRMARY := "infirmary"
 const WORKSHOP := "workshop"
-const HUT := "hut"
 const HOMESTEAD := "homestead"
 const BULWARK := "bulwark"  ## At a corner of a palisade, which it goes up and comes down with.
 
@@ -43,10 +42,12 @@ const CAN_BUILD: Array[String] = [
 const FOR_WAR: Array[String] = [PALISADE, WATCHTOWER]
 
 ## The same, only where people choose their own work, and have needs. See needs.gd and repairs.gd.
-const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, INFIRMARY]
+## Where a crew can have a cabin of its own to sleep in, for the most who work there. See fittings.gd.
+const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
+const FOR_NEEDS: Array[String] = [HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, INFIRMARY]
 
 ## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.
-## Huts and homesteads take the place of houses.
+## Homesteads, and cabins for those who work far out, take the place of houses.
 const NOT_THERE: Array[String] = [KITCHEN, WATER_HOUSE, CLAPBOARD_YARD, HOUSE]
 
 ## What stands at the water's edge. Everything else keeps back from it.
@@ -250,22 +251,6 @@ const DEFS := {
 		"covered": true,
 		"homes": 30,
 		"hearth": 100,
-	},
-	# Posts and daub under thatch, as they put up in the autumn of 1607. A small bunkhouse, for work far out.
-	HUT: {
-		"name": "Hut",
-		"size": Vector2i(2, 2),
-		"timber": 12,
-		"work": 40 * B.TICKS_PER_DAY,
-		"workers": 4,
-		"workers_fewest": 1,
-		"job": Job.NONE,
-		"skill": B.Skill.CARPENTER,
-		"keeps": [],
-		"slots": 0,
-		"covered": true,
-		"homes": 6,
-		"hearth": 25,
 	},
 	# A house in one corner of a garden, which people can walk through. Only the couple whose it is builds it or
 	# works there. See homesteads.gd.

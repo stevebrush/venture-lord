@@ -24,6 +24,8 @@ const Lading := preload("res://scripts/sim/lading.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
+const Weddings := preload("res://scripts/sim/weddings.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Research := preload("res://scripts/sim/research.gd")
@@ -127,7 +129,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign. It sickens men, and then it buries them. They need walls before anything else you've a mind to build."])
 	var camped := _camped_out(sim)
 	if camped != "" and is_cold and not sickness.contains("the cold"):
-		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, too far from their beds. I'd bring them in before it turns cold, or build them a roof out there, within %d feet." % [camped, B.EATS_WITHIN * B.FEET]])
+		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, too far from their beds. I'd bring them in before it turns cold, or %s." % [camped, "have a cabin put up where they work" if Cards.has(sim, Cards.Card.THATCHER) and sim.picks_work else "build them a roof out there, within %d feet" % (B.EATS_WITHIN * B.FEET)]])
 	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
 		said.append([Widgets.SAILOR, "Captain Nelson has shared his stores with us like an honest man, and he'll go home empty. If there's cedar to spare, I'd put it aboard. London would take it kindly."])
 	elif Lading.is_loading(sim):
@@ -141,6 +143,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "All that smoke far up the smaller river is somebody's hearths. They'll have their corn in too. I'd take the shallop up, with copper, and ask."])
 	if _sailors_will_trade(sim):
 		said.append([Widgets.SAILOR, "When a ship comes in, every sailor aboard trades on the sly. I've done it myself. If you've copper to spend, spend it before they do."])
+	if sim.picks_work:
+		said.append_array(_weddings(sim))
 	if sim.hogs > 0 and Hogs.pens(sim).is_empty() and not Warnings.is_coming(sim, Defs.HOG_PEN):
 		said.append([Widgets.SOLDIER, "The hogs are loose, and rooting further off every day. Give them a pen, or eat them while we have them."])
 	if sim.thefts > sim.thieves_caught and not _has(sim, Defs.WATCH_HOUSE):
@@ -377,6 +381,19 @@ static func _sickness(sim: Colony) -> String:
 				return ""  # That is said already.
 			return "I'd say it was the dead that sickened them, lying where they fell. Keep a crew at the graveyard."
 	return "They're catching it from each other, bed to bed. Keep them fed and in good heart."
+
+
+## What they say of the women who have come to marry, and of those who have.
+static func _weddings(sim: Colony) -> Array[Array]:
+	var found: Array[Array] = []
+	if Weddings.single_women(sim) > 0 and not Weddings.has_chapel(sim):
+		found.append([Widgets.SOLDIER, "There are women here who'd marry, and men who talk of nothing else. They'll not do it under an old sail. %s" % (
+			"The chapel can't be done soon enough." if Warnings.is_coming(sim, Defs.CHAPEL) else "Build them a chapel." if Cards.has(sim, Cards.Card.CHAPLAIN) else "When a ship has a chaplain aboard, ask him to stay, and build him a chapel."
+		)])
+	var couple := Homesteads.couple_free(sim)
+	if sim.wed_on >= 0 and not couple.is_empty():
+		found.append([Widgets.SAILOR, "%s and his wife lie in a bunkhouse, with the rest of us snoring. %s" % [couple[0].name, "Mark out a homestead. They'd build it themselves, and feed themselves off it." if Cards.has(sim, Cards.Card.PLANTERS) else "If planters ever offer to stay off a ship, take them. They'd show our couples how to live off a bit of ground."]])
+	return found
 
 
 ## The places whose people have beds too far off to sleep in, such as "the hunter's camp",

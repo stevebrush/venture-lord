@@ -39,7 +39,8 @@ const HOME_RESTS := 70  ## The same for getting tired, for those with a house of
 const LASTS := [30, 24, 16]  ## Ticks of it.
 const WITHIN := 30.0  ## Cells that anyone goes for it, or for a bed when they are sick.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
-const REST_IN := {"": 60, Defs.BUNKHOUSE: 80, Defs.HUT: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
+const REST_IN := {"": 60, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
+const REST_IN_A_CABIN := 80
 const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.CHAPEL: 24, Defs.INFIRMARY: 10}
 
 const WARM := Vector2i(4, 10)  ## Months that half of those at a public house sit outside, if it is dry.
@@ -191,7 +192,7 @@ static func _finds(sim: Colony, settler: Settler, place: Building) -> int:
 	if settler.seeks == Need.REST:
 		var home := sim.building_by_id(settler.home)
 		var is_out := home == null or home.is_cold or Camp.sleeps_out(sim, settler)
-		return REST_IN[""] if is_out else int(REST_IN[home.kind]) * Repairs.works(home) / 100
+		return REST_IN[""] if is_out else int(REST_IN.get(home.kind, REST_IN_A_CABIN)) * Repairs.works(home) / 100
 	var found := gives(sim, place)
 	if PublicHouse.is_one(place):
 		PublicHouse.drink(sim, settler, place)

@@ -4,6 +4,7 @@ extends RefCounted
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
@@ -24,11 +25,14 @@ static func homes(sim: Colony) -> int:
 ## is room, the unhappiest first. People move by themselves, and stay unless they can live
 ## closer to their work, get off the marsh, or get out of a bunkhouse into a house.
 static func house_people(sim: Colony) -> void:
+	var in_cabins := _fill_cabins(sim)
 	var room: Dictionary[int, int] = {}
 	for building in sim.buildings:
-		if building.homes() > 0 and building.kind != Defs.HOMESTEAD:  # Those have their own. See homesteads.gd.
+		if building.homes() > 0 and building.kind != Defs.HOMESTEAD and not building.has_cabin():  # Those have their own. See homesteads.gd.
 			room[building.id] = building.homes()
 	for settler in sim.settlers:
+		if in_cabins.has(settler.id):
+			continue
 		if room.has(settler.home):
 			room[settler.home] -= 1
 		elif not Homesteads.is_settled(sim, settler):
@@ -59,6 +63,30 @@ static func house_people(sim: Colony) -> void:
 		if best != 0:
 			_move_in(sim, settler, best, room)
 	_move_near_work(sim, houses, room)
+
+
+## Whoever works where there is a cabin sleeps in it, until they work somewhere else. Gives their ids.
+static func _fill_cabins(sim: Colony) -> Dictionary[int, bool]:
+	var found: Dictionary[int, bool] = {}
+	for cabin in sim.buildings:
+		if not cabin.has_cabin():
+			continue
+		var crew := sim.settlers.filter(func(each: Settler) -> bool: return usual_work(sim, each) == cabin)
+		crew.sort_custom(func(a: Settler, b: Settler) -> bool: return [int(a.site != cabin.id), int(a.home != cabin.id), a.id] < [int(b.site != cabin.id), int(b.home != cabin.id), b.id])
+		for settler: Settler in crew.slice(0, cabin.homes()):
+			if settler.home != cabin.id:
+				settler.home = cabin.id
+				settler.moved_in = sim.day()
+			found[settler.id] = true
+	return found
+
+
+## Whether a home is being built while people lie out in the cold, so that it comes before other work.
+static func is_urgent(sim: Colony, building: Building) -> bool:
+	if building.done or building.dismantling or building.ruined or building.kind != Defs.BUNKHOUSE:
+		return false
+	var month := int(Calendar.date(sim.day())["month"])
+	return (month >= 10 or month <= 3) and sim.settlers.any(func(each: Settler) -> bool: return each.home == 0 and each.site >= 0)
 
 
 ## Moves those whose bunkhouse is too far from their work to one that isn't, if there is

@@ -60,6 +60,15 @@ static func pick(rng: RandomNumberGenerator, count: int, taken: Array[String] = 
 	return names
 
 
+## One for a woman who comes by herself.
+static func of_a_woman(rng: RandomNumberGenerator, taken: Array[String]) -> String:
+	while true:
+		var full := "%s %s" % [WOMEN[rng.randi_range(0, WOMEN.size() - 1)], LAST[rng.randi_range(0, LAST.size() - 1)]]
+		if not taken.has(full):
+			return full
+	return ""
+
+
 ## A name for the wife of someone with this one.
 static func wife_of(rng: RandomNumberGenerator, husband: String, taken: Array[String]) -> String:
 	var last := husband.get_slice(" ", 1)

@@ -21,6 +21,7 @@ const Sailors := preload("res://scripts/sim/sailors.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
+const Weddings := preload("res://scripts/sim/weddings.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 
 
@@ -112,7 +113,8 @@ static func _unload(sim: Colony) -> void:
 	if met.has(Orders.Order.STAVES):  # They go aboard.
 		sim.staves -= B.ORDER_STAVES
 	sim.buildings[0].add(B.Good.FOOD, food)
-	sim.buildings[0].add(B.Good.AXE, cargo["axes"])
+	var axes: int = 0 if sim.picks_work else cargo["axes"]
+	sim.buildings[0].add(B.Good.AXE, axes)
 	var hooks: int = 0 if sim.picks_work else cargo["hooks"]
 	var muskets: int = 0 if sim.picks_work else cargo["muskets"]
 	sim.buildings[0].add(B.Good.HOOKS, hooks)
@@ -129,14 +131,17 @@ static func _unload(sim: Colony) -> void:
 		wives = voyage["wives"]
 	var is_first := wives > 0 and not Households.have_come(sim)
 	Newcomers.bring_settlers(sim, cargo["people"], wives, not sim.picks_work, Planters.aboard(sim.ship.landings.size()) if sim.ship.is_real else {})
+	var women := Weddings.aboard(sim)
+	if women > 0:
+		Newcomers.bring_women(sim, women)
 	if is_first:
 		sim.tell({"kind": "families"})
 	Boats.replace(sim)
 	Rats.come_ashore(sim)
 	sim.ship.landings.append({
-		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": cargo["axes"],
+		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": axes,
 		"hooks": hooks, "muskets": muskets,
-		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "bonus": given,
+		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "women": women, "bonus": given,
 	})
 	sim.ship.hold = voyage.get("hold", 0)
 	sim.ship.sails_by = voyage.get("sails_by", 0)

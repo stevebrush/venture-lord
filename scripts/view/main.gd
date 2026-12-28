@@ -28,6 +28,7 @@ const Smoking := preload("res://scripts/sim/smoking.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
+const Signs := preload("res://scripts/view/map/signs.gd")
 const RouteView := preload("res://scripts/view/map/route_view.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
@@ -148,7 +149,8 @@ var _spot_color := Outline.GOOD
 @onready var _hud: Hud = $Hud
 
 var _near := []  ## Lines from a place of work to what is close enough to it,
-var _far := []  ## and to what is not,
+var _fair := []  ## to where there is only cold food,
+var _far := []  ## and to what is too far,
 var _links_from := []  ## and what they were worked out for.
 var _ways := []  ## To the water, for a water house or a watchtower that is chosen,
 var _ways_open := {}  ## the cells of them that nobody guards,
@@ -1247,6 +1249,7 @@ func _show_reach(cell: Vector2i) -> void:
 	var radius: float = B.HOGS_ROAM if _tool == Hud.Tool.HOGS else REACHES.get(kind, 0.0)
 	_map.guarded.clear()
 	_map.watered.clear()
+	_show_served(kind, rect, selected)
 	_map.show_wells([], 0.0)
 	var is_placing := _tool == Hud.Tool.BUILD or _plan != null
 	var cooking: Array[Vector2] = []
@@ -1282,6 +1285,21 @@ func _show_reach(cell: Vector2i) -> void:
 				_map.guarded.append(store.id)
 
 
+## A sign over each place that has something from the building that is being placed or is chosen, where people choose their work.
+func _show_served(kind: String, rect: Rect2i, chosen: Building) -> void:
+	_map.served.clear()
+	if not sim.picks_work or kind == "" or _tool not in [Hud.Tool.BUILD, Hud.Tool.LOOK] or _tool == Hud.Tool.LOOK and _plan == null and (chosen.dismantling or chosen.is_ruin()):
+		return
+	var those: Array[Building] = []
+	if kind == Defs.WORKSHOP:
+		_map.served_with = Signs.Kind.HAS_CARPENTERS
+		those = Repairs.in_reach(sim, rect)
+	elif JobRating.part_of(kind) >= 0:
+		_map.served_with = Signs.SERVED[JobRating.part_of(kind)]
+		those = JobRating.served(sim, kind, rect)
+	_map.served.assign(those.map(func(each: Building) -> int: return each.id))
+
+
 ## The middles of the cook fires and kitchens that have cooks or are being built, but for one that stands at `but_for`.
 func _where_they_cook(but_for: Rect2i) -> Array[Vector2]:
 	var found: Array[Vector2] = []
@@ -1315,7 +1333,8 @@ func _show_ways(cell: Vector2i) -> void:
 
 
 ## Lines from the place of work that is being placed or is chosen to the closest bed, food, church and public house, red if
-## that is too far. What is still being built counts too. While something that gives one of those is placed, there are lines to the places it would help.
+## that is too far, and yellow if there is only cold food to be had there. What is still being built counts too. A line always
+## shows what this place needs, and a sign who has something from it: see _show_served().
 func _show_links(cell: Vector2i) -> void:
 	var place := _plan if _plan != null else sim.building_by_id(_selected)
 	if _tool == Hud.Tool.BUILD:
@@ -1323,29 +1342,26 @@ func _show_links(cell: Vector2i) -> void:
 	elif _tool != Hud.Tool.LOOK:
 		place = null
 	if not sim.picks_work or place == null or place.dismantling or place.is_ruin():
-		_map.show_links([], [])
+		_map.show_links([], [], [])
 		_links_from = []
 		return
 	var now := [place.id, place.kind, place.rect(), sim.revision, sim.day()]
 	if now != _links_from:
 		_links_from = now
 		_near = []
+		_fair = []
 		_far = []
 		var from := _middle_of(place.rect())
-		if JobRating.is_rated(place):
-			for part: JobRating.Part in JobRating.Part.values():
-				var closest := JobRating.closest(sim, place.rect(), part, true)
-				if closest == null or closest == place or place.kind in JobRating.GIVEN_BY[part]:
-					continue
-				var way := RouteView.straight(from, _middle_of(closest.rect()))
-				if JobRating.gap(place.rect(), closest.rect()) <= JobRating.WITHIN:
-					_near.append(way)
-				elif way.size() <= FAR_LINES:
-					_far.append(way)
-		if not place.done:
-			for helped in JobRating.would_help(sim, place.kind, place.rect()):
-				_near.append(RouteView.straight(from, _middle_of(helped.rect())))
-	_map.show_links(_near, _far)
+		for part in JobRating.wants(place):
+			var closest := JobRating.closest(sim, place.rect(), part, true)
+			if closest == null or closest == place:
+				continue
+			var way := RouteView.straight(from, _middle_of(closest.rect()))
+			if JobRating.gap(place.rect(), closest.rect()) <= JobRating.WITHIN:
+				(_fair if closest.kind in [Defs.LANDING, Defs.OUTPOST] else _near).append(way)
+			elif way.size() <= FAR_LINES:
+				_far.append(way)
+	_map.show_links(_near, _fair, _far)
 
 
 ## The outline for a building that could go where it is.
@@ -1395,11 +1411,14 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return "%s. %s close by. %s" % [ground, "Nobody works" if near == 0 else ("1 person works" if near == 1 else "%d people work" % near), table]
 		if _kind == Defs.HOMESTEAD:
 			var home := _plan_at(cell)
-			return "%s. About %s a year for you" % [Widgets.sentence(Widgets.soil(home.crop.soil)), Widgets.barrels(Homesteads.a_year(home))]
-		if _kind in [Defs.BUNKHOUSE, Defs.HUT]:
+			return "%s, %s. About %s a year for you" % [
+				Widgets.sentence(Widgets.soil(home.crop.soil)), "with a church near" if Homesteads.has_church(sim, home, true) else "but no church near", Widgets.barrels(Homesteads.a_year(sim, home, true))
+			]
+		if _kind == Defs.BUNKHOUSE:
 			if _spot_color != Outline.POOR and Rats.bother(sim, _plan_at(cell)):
 				return "Dry ground, but close enough to the stores for their rats to run about it"
-			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
+			var ground := "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
+			return ground + (". " + Widgets.beds_text(sim) if sim.picks_work else "")
 		if _kind == Defs.WELL and sim.picks_work:
 			return "A green hollow: always sweet, and it lasts twice as long" if _plan_at(cell).sweet else "Sweet water, but foul in the heat of summer"
 		if _kind == Defs.WELL:

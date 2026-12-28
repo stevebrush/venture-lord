@@ -17,6 +17,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Town := preload("res://scripts/sim/town.gd")
@@ -76,6 +77,8 @@ static func trade_problem(sim: Colony, party: Expedition, seeds: int, barrels: i
 	var bargain := quote(sim, party, seeds, barrels, for_axes)
 	if sim.copper < bargain["copper"] + (Gifts.price(sim) if gift else 0):
 		return "You don't have enough copper."
+	if gift and Outposts.food_in_store(sim) < Gifts.food_price(sim):
+		return "You don't have enough food in store."
 	if for_axes > Tools.at_hand(sim, B.Good.AXE):
 		return "You have no more axes."
 	var there := on_offer(sim, party)
@@ -107,9 +110,12 @@ static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bo
 	sim.copper -= paid
 	Tools.hand_over(sim, B.Good.AXE, for_axes)
 	if gift:
+		Outposts.take_food(sim, Gifts.food_price(sim))
+		near.regard = mini(100, near.regard + Gifts.pleases(sim) * (2 if near == sim.neighbors and sim.interpreter != "" else 1))
 		near.gifts_had += 1
+		near.gift_days = near.gift_days.filter(func(day: int) -> bool: return sim.day() - day < B.GIFT_COUNTS_FOR)
+		near.gift_days.append(sim.day())
 		near.owes_gift = true
-		near.regard = mini(100, near.regard + B.REGARD_GIFT * (2 if near == sim.neighbors and sim.interpreter != "" else 1))
 	sim.seed_bought += seeds
 	sim.food_bought += bought
 	if party != null:

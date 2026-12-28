@@ -13,6 +13,7 @@ extends RefCounted
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
@@ -20,8 +21,9 @@ const War := preload("res://scripts/sim/war.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-## To take down an outpost, or to stay as they are: no new fields or outposts, and nothing built far out.
-enum Asks { LEAVE, STAY }
+## To take down an outpost, or to stay as they are: no new fields or outposts, and nothing built far out. Where people choose
+## their own work also to fell no trees for a while, or to give them food.
+enum Asks { LEAVE, STAY, WOODS, FOOD }
 enum Answer { AGREE, PAY, REFUSE }
 
 ## The causes that come of growing, out of all that they can have against the colony.
@@ -32,6 +34,7 @@ const GROWTH: Array[War.Cause] = [War.Cause.OUTPOSTS, War.Cause.WOODS, War.Cause
 
 
 ## How much each part of the colony's growth weighs with them.
+## Where people choose their own work there is no most to any of it.
 static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 	var fields := 0
 	var outposts := 0
@@ -55,13 +58,17 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 				far += int(is_far_out(sim, each.kind, each.patch))
 	return {
 		War.Cause.OUTPOSTS: outposts * W.OUTPOST_ANGERS,
-		War.Cause.WOODS: mini(W.TREES_MOST, (sim.trees_felled - W.TREES_BEFORE) / W.TREES_A_POINT),
-		War.Cause.FIELDS: mini(W.FIELDS_MOST, fields * W.FIELD_ANGERS),
-		War.Cause.NUMBERS: mini(W.SHIPS_MOST, sim.ship.landings.size() * (1 if sim.ship.is_often else W.SHIP_ANGERS)),
-		War.Cause.SPREAD: mini(W.FAR_MOST, far * W.FAR_ANGERS),
+		War.Cause.WOODS: _up_to(sim, W.TREES_MOST, (sim.trees_felled - W.TREES_BEFORE) / W.TREES_A_POINT),
+		War.Cause.FIELDS: _up_to(sim, W.FIELDS_MOST, fields * W.FIELD_ANGERS),
+		War.Cause.NUMBERS: _up_to(sim, W.SHIPS_MOST, sim.ship.landings.size() * (1 if sim.ship.is_often else W.SHIP_ANGERS)),
+		War.Cause.SPREAD: _up_to(sim, W.FAR_MOST, far * W.FAR_ANGERS),
 		War.Cause.BUILDINGS: built * W.BUILDING_ANGERS if sim.picks_work else 0,
 		War.Cause.WALL: ceili(wall / float(W.WALL_EVERY)) + cannon if sim.picks_work else 0,
 	}
+
+
+static func _up_to(sim: Colony, most: int, points: int) -> int:
+	return points if sim.picks_work else mini(most, points)
 
 
 ## All of it together.
@@ -126,9 +133,13 @@ static func ask(sim: Colony) -> void:
 	var cause := worst(sim)
 	var outpost := _closest_outpost(sim)
 	var asks := Asks.LEAVE if cause == War.Cause.OUTPOSTS and outpost != null else Asks.STAY
+	if sim.picks_work and cause == War.Cause.WOODS:
+		asks = Asks.WOODS
+	elif sim.picks_work and cause in [War.Cause.BUILDINGS, War.Cause.NUMBERS, War.Cause.WALL]:
+		asks = Asks.FOOD
 	sim.war.asked += 1
 	sim.war.asked_on = sim.day()
-	sim.war.demand = {"asks": asks, "cause": cause, "id": outpost.id if asks == Asks.LEAVE else 0, "day": sim.day(), "copper": W.LAND_COPPER + W.LAND_COPPER_MORE * (sim.war.asked - 1)}
+	sim.war.demand = {"asks": asks, "cause": cause, "id": outpost.id if asks == Asks.LEAVE else 0, "day": sim.day(), "copper": W.LAND_COPPER + W.LAND_COPPER_MORE * (sim.war.asked - 1), "food": W.FOOD_ASKED + W.FOOD_ASKED_MORE * (sim.war.asked - 1) if asks == Asks.FOOD else 0}
 
 
 static func _closest_outpost(sim: Colony) -> Building:
@@ -146,6 +157,8 @@ static func answer_problem(sim: Colony, given: Answer) -> String:
 		return "They have asked for nothing."
 	if given == Answer.PAY and sim.copper < int(sim.war.demand["copper"]):
 		return "You don't have enough copper."
+	if given == Answer.AGREE and Outposts.food_in_store(sim) < int(sim.war.demand["food"]):
+		return "You don't have enough food in store."
 	return ""
 
 
@@ -158,8 +171,12 @@ static func answer(sim: Colony, given: Answer) -> String:
 	war.demand = {}
 	match given:
 		Answer.AGREE:
-			var days := W.TIME_TO_LEAVE if asked["asks"] == Asks.LEAVE else W.WORD_LASTS
-			war.word = {"asks": asked["asks"], "id": asked["id"], "until": sim.day() + days}
+			if asked["asks"] == Asks.FOOD:
+				Outposts.take_food(sim, int(asked["food"]))
+				war.settled_until = sim.day() + W.WORD_LASTS
+			else:
+				var days: int = {Asks.LEAVE: W.TIME_TO_LEAVE, Asks.WOODS: W.WOODS_REST}.get(int(asked["asks"]), W.WORD_LASTS)
+				war.word = {"asks": asked["asks"], "id": asked["id"], "until": sim.day() + days}
 			_think_better(sim, W.AGREED_PLEASES)
 		Answer.PAY:
 			sim.copper -= int(asked["copper"])
@@ -180,9 +197,14 @@ static func _think_better(sim: Colony, change: int) -> void:
 # --- The governor's word -----------------------------------------------------
 
 
+## Whether the colony has said that it will fell no trees for now. Nobody does then.
+static func spares_the_woods(sim: Colony) -> bool:
+	return not sim.war.word.is_empty() and int(sim.war.word["asks"]) == Asks.WOODS
+
+
 ## Whether building this would break the governor's word to them.
 static func breaks_word(sim: Colony, kind: String, cell: Vector2i) -> bool:
-	if not sim.war.is_on or sim.war.word.is_empty():
+	if not sim.war.is_on or sim.war.word.is_empty() or spares_the_woods(sim):
 		return false
 	if kind == Defs.OUTPOST:
 		return true
@@ -202,10 +224,11 @@ static func _hold_to_it(sim: Colony) -> void:
 	if war.word.is_empty():
 		return
 	var is_late := sim.day() >= int(war.word["until"])
-	if war.word["asks"] == Asks.STAY:
+	var asks := int(war.word["asks"])
+	if asks in [Asks.STAY, Asks.WOODS]:
 		if is_late:
 			war.word = {}
-			sim.tell({"kind": "word_kept", "name": sim.neighbors.people()["name"], "asks": Asks.STAY})
+			sim.tell({"kind": "word_kept", "name": sim.neighbors.people()["name"], "asks": asks})
 			_think_better(sim, W.KEPT_PLEASES)
 		return
 	if sim.building_by_id(int(war.word["id"])) == null:

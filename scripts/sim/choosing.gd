@@ -19,7 +19,9 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
@@ -103,7 +105,7 @@ static func is_wanted(sim: Colony, building: Building) -> bool:
 static func is_needed(sim: Colony, building: Building) -> bool:
 	match building.job():
 		Defs.Job.FELL:
-			return Construction.lumber_to_spare(sim) < PLENTY_OF_LUMBER
+			return Construction.lumber_to_spare(sim) < PLENTY_OF_LUMBER and not Patience.spares_the_woods(sim)
 		Defs.Job.HERD:
 			return sim.hogs > 0
 	return true
@@ -119,6 +121,8 @@ static func is_asked_for(building: Building) -> bool:
 
 ## Work that can't wait, whatever is near it.
 static func is_urgent(sim: Colony, building: Building) -> bool:
+	if Housing.is_urgent(sim, building):
+		return true
 	if is_asked_for(building) and building.job() != Defs.Job.GUARD:
 		return false
 	match building.job():

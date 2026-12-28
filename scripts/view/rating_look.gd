@@ -7,7 +7,9 @@ const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
+const Patience := preload("res://scripts/sim/patience.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 
@@ -26,6 +28,14 @@ static func row(sim: Colony, building: Building) -> Dictionary:
 	var soon := JobRating.parts_for(sim, building, true).size()
 	var then := ". %d once what is being built nearby is done" % soon if soon > has.size() else ""
 	return {"heading": "Rating", "picture": picture(has), "text": words(has) + then}
+
+
+## For a homestead, whose couple wants only one of the four.
+static func church_row(has_one: bool) -> Dictionary:
+	var pen := Pen.new(Vector2i(13, 13), Vector2(6.5, 6.5), 2.0)
+	pen.ellipse(Vector2.ZERO, Vector2(6.0, 6.0), LIT if has_one else GRAY)
+	draw(pen, JobRating.Part.FAITH, Vector2.ZERO)
+	return {"heading": "Church", "picture": pen.finish()["texture"], "text": "Near enough to walk to on Sundays" if has_one else "None nearby. With one they would send twice as much"}
 
 
 static func words(has: Array[JobRating.Part]) -> String:
@@ -50,7 +60,7 @@ static func why_so_few(sim: Colony, building: Building) -> String:
 		Choosing.Held.NO_GUNS:
 			return "Needs more guns"
 		Choosing.Held.NOT_NEEDED:
-			return "There is lumber enough" if building.job() == Defs.Job.FELL else "There are no hogs to mind"
+			return "You gave your word to fell no trees" if building.job() == Defs.Job.FELL and Patience.spares_the_woods(sim) else "There is lumber enough" if building.job() == Defs.Job.FELL else "There are no hogs to mind"
 		Choosing.Held.FAR:
 			return "Nobody comes to a place with a rating of 0"
 		Choosing.Held.OFF:
@@ -64,6 +74,8 @@ static func why_so_few(sim: Colony, building: Building) -> String:
 static func why_urgent(sim: Colony, building: Building) -> String:
 	if building.closed or not Choosing.is_wanted(sim, building) or not Choosing.is_urgent(sim, building):
 		return ""
+	if Housing.is_urgent(sim, building):
+		return "It is cold, and people have no roof"
 	match building.job():
 		Defs.Job.BURY:
 			return "The dead lie unburied"
@@ -89,28 +101,29 @@ static func picture(has: Array[JobRating.Part]) -> Texture2D:
 	if not _made.has(key):
 		var pen := Pen.new(Vector2i(int(ACROSS) * 4, 13), Vector2(ACROSS / 2.0, 6.5), 2.0)
 		for part: JobRating.Part in NAMES:
-			_draw(pen, part, Vector2(ACROSS * part, 0), LIT if has.has(part) else GRAY)
+			pen.ellipse(Vector2(ACROSS * part, 0), Vector2(6.0, 6.0), LIT if has.has(part) else GRAY)
+			draw(pen, part, Vector2(ACROSS * part, 0))
 		_made[key] = pen.finish()["texture"]
 	return _made[key]
 
 
-static func _draw(pen: Pen, part: JobRating.Part, at: Vector2, color: Color) -> void:
-	pen.ellipse(at, Vector2(6.0, 6.0), color)
+## `by` is how many times the usual size.
+static func draw(pen: Pen, part: JobRating.Part, at: Vector2, by := 1.0) -> void:
 	match part:
 		JobRating.Part.BED:
-			pen.line(at + Vector2(-3.8, -2.2), at + Vector2(-3.8, 3.0), 1.1, PAPER)
-			pen.line(at + Vector2(3.8, 0.4), at + Vector2(3.8, 3.0), 1.1, PAPER)
-			pen.line(at + Vector2(-3.8, 1.2), at + Vector2(3.8, 1.2), 1.6, PAPER)
-			pen.ellipse(at + Vector2(-1.9, -0.5), Vector2(1.3, 0.9), PAPER)
+			pen.line(at + Vector2(-3.8, -2.2) * by, at + Vector2(-3.8, 3.0) * by, 1.1 * by, PAPER)
+			pen.line(at + Vector2(3.8, 0.4) * by, at + Vector2(3.8, 3.0) * by, 1.1 * by, PAPER)
+			pen.line(at + Vector2(-3.8, 1.2) * by, at + Vector2(3.8, 1.2) * by, 1.6 * by, PAPER)
+			pen.ellipse(at + Vector2(-1.9, -0.5) * by, Vector2(1.3, 0.9) * by, PAPER)
 		JobRating.Part.FOOD:
-			pen.poly([at + Vector2(-3.8, -0.4), at + Vector2(3.8, -0.4), at + Vector2(2.4, 3.0), at + Vector2(-2.4, 3.0)], PAPER)
+			pen.poly([at + Vector2(-3.8, -0.4) * by, at + Vector2(3.8, -0.4) * by, at + Vector2(2.4, 3.0) * by, at + Vector2(-2.4, 3.0) * by], PAPER)
 			for x: float in [-1.4, 1.4]:
-				pen.line(at + Vector2(x, -3.6), at + Vector2(x, -1.4), 0.9, PAPER)
+				pen.line(at + Vector2(x, -3.6) * by, at + Vector2(x, -1.4) * by, 0.9 * by, PAPER)
 		JobRating.Part.FAITH:
-			pen.line(at + Vector2(0, -4.0), at + Vector2(0, 4.0), 1.5, PAPER)
-			pen.line(at + Vector2(-2.6, -1.4), at + Vector2(2.6, -1.4), 1.5, PAPER)
+			pen.line(at + Vector2(0, -4.0) * by, at + Vector2(0, 4.0) * by, 1.5 * by, PAPER)
+			pen.line(at + Vector2(-2.6, -1.4) * by, at + Vector2(2.6, -1.4) * by, 1.5 * by, PAPER)
 		JobRating.Part.COMPANY:
-			pen.poly([at + Vector2(-2.8, -2.6), at + Vector2(1.6, -2.6), at + Vector2(1.6, 3.2), at + Vector2(-2.8, 3.2)], PAPER)
-			pen.line(at + Vector2(1.6, -1.2), at + Vector2(3.6, -1.2), 1.0, PAPER)
-			pen.line(at + Vector2(3.4, -1.2), at + Vector2(3.4, 1.8), 1.0, PAPER)
-			pen.line(at + Vector2(1.6, 1.6), at + Vector2(3.6, 1.6), 1.0, PAPER)
+			pen.poly([at + Vector2(-2.8, -2.6) * by, at + Vector2(1.6, -2.6) * by, at + Vector2(1.6, 3.2) * by, at + Vector2(-2.8, 3.2) * by], PAPER)
+			pen.line(at + Vector2(1.6, -1.2) * by, at + Vector2(3.6, -1.2) * by, 1.0 * by, PAPER)
+			pen.line(at + Vector2(3.4, -1.2) * by, at + Vector2(3.4, 1.8) * by, 1.0 * by, PAPER)
+			pen.line(at + Vector2(1.6, 1.6) * by, at + Vector2(3.6, 1.6) * by, 1.0 * by, PAPER)

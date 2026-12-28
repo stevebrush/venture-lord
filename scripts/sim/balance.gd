@@ -260,7 +260,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS, NO_HOME, NO_CHAPEL,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS, NO_HOME, NO_CHAPEL, UNWED,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -269,7 +269,7 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
-	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8,
+	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10,
 }
 ## With no company they mind it a point more for every so many days, up to a most. Where people choose their own work.
 const LONELIER_EVERY := 4
@@ -915,6 +915,12 @@ const REGARD_NO_TRADE := -2
 const LITTLE_TO_SELL := 6  ## They don't mind going home with nothing if they brought fewer barrels.
 const DEAL_PLEASES_AFTER := 20  ## Days from one bargain in their town until the next makes them better friends.
 const REGARD_GIFT := 6
+## Where people choose their own work, each gift within a year of others pleases them half as much as the last, down to this.
+const REGARD_GIFT_LEAST := 2
+const GIFT_COUNTS_FOR := 365  ## Days.
+const GIFT_TIRES := 4  ## There, after so many gifts, they want food as well as copper, and not only one of them.
+const GIFT_FOOD := 10  ## Barrels, for the first,
+const GIFT_FOOD_MORE := 4  ## and how much more each time.
 const GIFT := 5  ## Pieces of copper, for the first.
 const GIFT_MORE := 3  ## Each one after costs this much more than the last.
 const GOOD_FRIENDS := 65  ## From here on they have more to teach.
