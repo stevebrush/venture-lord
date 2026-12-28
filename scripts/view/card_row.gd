@@ -8,6 +8,7 @@ const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Faces := preload("res://scripts/view/card_faces.gd")
+const Portrait := preload("res://scripts/view/portrait.gd")
 const Unlocked := preload("res://scripts/view/unlocked.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
@@ -29,6 +30,10 @@ const SAYS := {
 	Cards.Card.CONSTABLE: ["", "A watch house, to guard the stores and catch thieves.", Defs.WATCH_HOUSE],
 	Cards.Card.WHEELWRIGHT: ["", "Carts for a lumber camp, which bring in five loads at a time. They take a workshop.", Defs.LUMBER_CAMP],
 	Cards.Card.JOINER: ["", "Clapboard walls for a bunkhouse, which then burns a third less wood. They take a workshop.", Defs.BUNKHOUSE],
+	Cards.Card.SWINEHERD: ["", "%d sows. From a hog pen, you can send them to clear stumps and make poor ground rich." % Cards.SOWS, Defs.HOG_PEN],
+	Cards.Card.GUNNER: ["", "A cannon, for one of your bulwarks. It breaks up great raids, but the neighbors won't like it.", Defs.PALISADE],
+	Cards.Card.INTERPRETER: ["", "Lives with the neighbors, and says what they hold against you. Gifts please them twice as much.", ""],
+	Cards.Card.PLANTERS: ["", "Comes with his wife. They, and any couple after them, can build a homestead and live off it.", Defs.HOMESTEAD],
 	Cards.Card.SEED: ["Seed", "Enough of every crop for %d more fields." % Cards.SEED, Defs.FIELD],
 	Cards.Card.COPPER: ["Copper", "%d more pieces, to trade with the neighbors." % Cards.COPPER, Defs.LANDING],
 	Cards.Card.ALE: ["Ale", "%d more casks of it, for your public houses." % Cards.CASKS, Defs.PUBLIC_HOUSE],
@@ -68,7 +73,7 @@ func _add(card: int, person: String, place: int, width: float) -> void:
 		likeness.texture = face
 		across.add_child(likeness)
 	var picture := Widgets.scene_picture(Vector2(inside - (FACE.x + 6.0 if face != null else 0.0), FACE.y))
-	picture.texture = Unlocked.building_picture.call(SAYS[card][2]) if Unlocked.building_picture.is_valid() else null
+	picture.texture = Portrait.trader() if SAYS[card][2] == "" else Unlocked.building_picture.call(SAYS[card][2]) if Unlocked.building_picture.is_valid() else null
 	across.add_child(picture)
 	var heading := Widgets.label(Widgets.sentence(Cards.CARDS[card]["trade"]) if Cards.CARDS.has(card) else SAYS[card][0])
 	heading.add_theme_font_size_override("font_size", 18)
@@ -80,7 +85,7 @@ func _add(card: int, person: String, place: int, width: float) -> void:
 	words.text = SAYS[card][1]
 	words.custom_minimum_size.y = LINES * LINE_HEIGHT
 	column.add_child(words)
-	var button := Widgets.button("Stay with us" if Cards.CARDS.has(card) else "Unload it" if card != Cards.Card.HANDS else "Let them ashore")
+	var button := Widgets.button("Live with them" if card == Cards.Card.INTERPRETER else "Stay with us" if Cards.CARDS.has(card) else "Unload it" if card != Cards.Card.HANDS else "Let them ashore")
 	button.theme_type_variation = "GoButton"
 	button.pressed.connect(func() -> void: chosen.emit(place))
 	column.add_child(button)

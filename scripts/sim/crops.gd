@@ -10,6 +10,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 
 enum Kind { MAIZE, PEAS, BEANS, WHEAT }
@@ -110,6 +111,8 @@ static func wants_people(sim: Colony, field: Building) -> bool:
 
 ## Why something can't be sown in a field next, or "" if it can and there would be a harvest.
 static func problem(sim: Colony, field: Building, kind: int) -> String:
+	if Hogs.are_in(sim, field):
+		return "The hogs are in it"
 	if spare_seed(sim, field, kind) <= 0:
 		return "No seed" if sim.seeds[kind] == 0 else "The seed is for other fields"
 	var digging := digging_left(sim, field)
@@ -128,12 +131,12 @@ static func has_choice(sim: Colony, field: Building) -> bool:
 	return KINDS.keys().any(func(kind: int) -> bool: return problem(sim, field, kind) == "")
 
 
-## Fields that are empty, or being dug, with something they could have and nobody having said what.
+## Fields that are dug and empty, with something they could have and nobody having said what.
 static func undecided(sim: Colony) -> Array[Building]:
 	if not sim.picks_work:
 		return []
 	return sim.buildings.filter(func(each: Building) -> bool:
-		return each.is_field() and not each.dismantling and each.crop.is_undecided() and each.food() == 0 and has_choice(sim, each)
+		return each.is_field() and each.done and not each.dismantling and each.crop.is_undecided() and each.food() == 0 and has_choice(sim, each)
 	)
 
 

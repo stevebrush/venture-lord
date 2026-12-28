@@ -25,6 +25,8 @@ var ground := ShaderMaterial.new()
 var _tops := PackedFloat32Array()  ## The height of each corner in tiles, sea bed included.
 var _chunks: Dictionary[Vector2i, MeshInstance3D] = {}
 var _edge := MeshInstance3D.new()
+var _kinds: Image  ## What each cell is, as the shader sees it.
+var _kinds_shown: ImageTexture
 
 
 func setup(from: WorldMap, noise: Texture2D) -> void:
@@ -244,6 +246,15 @@ func show_kinds() -> void:
 	ground.set_shader_parameter("kinds", _picture_of_kinds())
 
 
+## Call when there is more dark earth, which is quicker.
+func show_dark() -> void:
+	for cell in map.dark:
+		var was := _kinds.get_pixelv(cell)
+		was.a = 1.0
+		_kinds.set_pixelv(cell, was)
+	_kinds_shown.update(_kinds)
+
+
 ## What each tile is, for the ground shader to blend: sand, marsh, hollow and dark
 ## earth in the four colors. What is left over is grass.
 func _picture_of_kinds() -> ImageTexture:
@@ -254,7 +265,9 @@ func _picture_of_kinds() -> ImageTexture:
 			float(kind <= WorldMap.Terrain.SAND), float(kind == WorldMap.Terrain.MARSH),
 			float(map.hollows.has(cell)), float(map.dark.has(cell))
 		))
-	return ImageTexture.create_from_image(picture)
+	_kinds = picture
+	_kinds_shown = ImageTexture.create_from_image(picture)
+	return _kinds_shown
 
 
 ## How deep the water is, from 0 at the shore, and in the second color how much of a corner

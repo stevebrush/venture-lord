@@ -9,6 +9,7 @@ extends RefCounted
 ## Everything else is in a file for each system, such as farming.gd, as static
 ## functions that are given the colony. They change it, and keep nothing themselves.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
@@ -52,6 +53,7 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
@@ -80,7 +82,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 91
+const SAVE_VERSION := 96
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -106,6 +108,7 @@ var studied: Dictionary[String, int] = {}
 ## Who has come and stayed (Cards.Card), those who offer to now, each with a "card" and a "name", and how many times any have.
 ## See cards.gd.
 var cards: Array[int] = []
+var interpreter := ""  ## Who lives with the neighbors, and speaks for the colony there.
 var hand: Array[Dictionary] = []
 var hands := 0
 var reputation := B.REPUTATION  ## With London, out of 100. See standing.gd.
@@ -355,6 +358,7 @@ func tick() -> void:
 		Repairs.new_day(self)
 		Fittings.new_day(self)
 		Hogs.new_day(self)
+		Homesteads.new_day(self)
 		Dismantling.new_day(self)
 		Woodcutting.new_day(self)
 		Crews.fill_places(self)
@@ -367,8 +371,9 @@ func tick() -> void:
 	Exploring.update_parties(self)
 	Supply.update_ship(self)
 	Fire.update(self)
-	if war.battle != null and war.battle.is_small():
-		Fighting.fight(self)
+	for i in W.TICKS_AT_ONCE if war.battle != null and war.battle.goes_on else 1:
+		if war.battle != null and war.battle.is_small():
+			Fighting.fight(self)
 	for settler: Settler in settlers.duplicate():  # Someone may run off.
 		Tasks.update(self, settler)
 	Sight.update(self)
@@ -569,6 +574,8 @@ func is_lost() -> bool:
 ##   {"type": "choose_card", "place": int}  whoever is there in `hand` stays, in Survival
 ##   {"type": "fit", "id": int, "on": bool}  tight casks at a storehouse, or stone round a well. See fittings.gd
 ##   {"type": "slaughter", "count": int}  so many hogs
+##   {"type": "send_hogs", "id": int, "cell": Vector2i}  those of a pen to a patch, by its corner, in Survival
+##   {"type": "call_hogs", "id": int}  home again
 ##   {"type": "forbid_sailors", "on": bool}  whether people may trade with a ship's sailors
 ##   {"type": "send_ship_home"}  before she has done what she came for
 ##   {"type": "end_visit"}  sends them home without trading
@@ -633,6 +640,10 @@ func apply_command(command: Dictionary) -> String:
 			return Clapboard.load_boards(self, command["count"])
 		"load_lumber":
 			return Lading.load_lumber(self, command["count"])
+		"send_hogs":
+			return Hogs.send(self, command["id"], command["cell"])
+		"call_hogs":
+			return Hogs.call_home(self, command["id"])
 		"slaughter":
 			return Hogs.slaughter(self, command["count"])
 		"forbid_sailors":
@@ -746,6 +757,7 @@ func to_dict() -> Dictionary:
 		"warnings": warnings.duplicate(true),
 		"studying": studying,
 		"cards": cards.duplicate(),
+		"interpreter": interpreter,
 		"hand": hand.duplicate(true),
 		"hands": hands,
 		"studied": studied.duplicate(),
@@ -871,6 +883,7 @@ func from_dict(data: Dictionary) -> void:
 	meetings.assign(_whole_numbers(data["meetings"]))
 	warnings.assign(_whole_numbers(data["warnings"]))
 	studying = data["studying"]
+	interpreter = data["interpreter"]
 	cards.assign(data["cards"].map(func(each: float) -> int: return int(each)))
 	hand.assign(_whole_numbers(data["hand"]))
 	hands = int(data["hands"])

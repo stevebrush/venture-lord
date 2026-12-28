@@ -10,23 +10,26 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
 ## Whoever knows something, and then what there is instead.
-enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS }
+enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS }
 ## What each is an answer to.
-enum Trouble { FOOD, HEALTH, SPIRITS, WOOD }
+enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS }
 
 ## "opens" is a kind of building. The rest open a button in the window of one that stands.
 const CARDS := {
@@ -40,7 +43,15 @@ const CARDS := {
 	Card.CONSTABLE: {"for": Trouble.SPIRITS, "trade": "constable", "opens": Defs.WATCH_HOUSE},
 	Card.WHEELWRIGHT: {"for": Trouble.WOOD, "trade": "wheelwright", "skill": B.Skill.CARPENTER},
 	Card.JOINER: {"for": Trouble.WOOD, "trade": "joiner", "skill": B.Skill.CARPENTER},
+	Card.SWINEHERD: {"for": Trouble.FOOD, "trade": "swineherd", "opens": Defs.HOG_PEN},
+	Card.GUNNER: {"for": Trouble.NEIGHBORS, "trade": "gunner"},
+	Card.INTERPRETER: {"for": Trouble.NEIGHBORS, "trade": "interpreter"},
+	Card.PLANTERS: {"for": Trouble.FOOD, "trade": "planter", "opens": Defs.HOMESTEAD},
 }
+## Those who only offer once SECOND_FROM of the others are here, so that what keeps people alive comes first.
+const SECOND: Array[Card] = [Card.SWINEHERD, Card.GUNNER, Card.INTERPRETER, Card.PLANTERS]
+const SECOND_FROM := 4
+const SOWS := 3  ## That the swineherd brings.
 const GOODS: Array[Card] = [Card.SEED, Card.COPPER, Card.ALE, Card.HANDS]
 const SEED := 2  ## Fields of each crop.
 const COPPER := 25
@@ -55,8 +66,10 @@ const COOL := Vector2i(9, 1)
 const LAY_IN_FROM := Vector2i(10, 1)  ## and when there should be something to do about food for the winter.
 const LAY_IN_BY := Vector2i(12, 1)
 
+## What waits for the first storehouse, so that the first days have only a few things to build.
+const AFTER_A_STORE: Array[String] = [Defs.WELL, Defs.OUTPOST, Defs.FIELD]
 ## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
-const THOUGHT_OF: Array[String] = [Defs.HUNTING_CAMP, Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.HOUSE]
+const THOUGHT_OF: Array[String] = [Defs.HUNTING_CAMP, Defs.SAIL_CHURCH, Defs.WORKSHOP]
 
 
 static func has(sim: Colony, card: Card) -> bool:
@@ -83,6 +96,9 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	if kind in THOUGHT_OF:
 		var is_thought_of := sim.warnings.any(func(given: Dictionary) -> bool: return given.get("building", "") == kind)
 		return Defs.Unlock.NONE if is_thought_of else Defs.Unlock.TROUBLE
+	if kind in AFTER_A_STORE and not sim.opened.has(kind):  # Once open, they stay so.
+		var has_store := sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done)
+		return Defs.Unlock.NONE if has_store else Defs.Unlock.STORE
 	match kind:
 		Defs.GRAVEYARD:
 			return Defs.Unlock.DEATH if sim.dead.is_empty() else Defs.Unlock.NONE
@@ -90,8 +106,6 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 			return Defs.Unlock.NONE if War.has_begun(sim) else Defs.Unlock.WAR
 		Defs.WATCHTOWER:
 			return Defs.Unlock.NONE if War.knows_towers(sim) else Defs.Unlock.RAID
-		Defs.HOG_PEN:
-			return Defs.Unlock.NONE if sim.hogs > 0 else Defs.Unlock.HOGS
 		Defs.DIGGINGS:
 			return Defs.Unlock.NONE if Lading.takes_ore(sim) else Defs.Unlock.GOLD
 	return Defs.Unlock.NONE
@@ -102,7 +116,7 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 
 ## Whether someone could be of use here now, and isn't here yet.
 static func _is_of_use(sim: Colony, card: Card) -> bool:
-	if sim.cards.has(card):
+	if sim.cards.has(card) or card in SECOND and sim.cards.filter(func(each: int) -> bool: return each not in SECOND).size() < SECOND_FROM:
 		return false
 	match card:
 		Card.BAKER:
@@ -111,6 +125,10 @@ static func _is_of_use(sim: Colony, card: Card) -> bool:
 			return sim.thefts > 0
 		Card.WHEELWRIGHT, Card.JOINER:
 			return waits_for(sim, Defs.WORKSHOP) == Defs.Unlock.NONE
+		Card.GUNNER:
+			return not Militia.on_walls(sim).is_empty()
+		Card.INTERPRETER:
+			return sim.war.is_on and sim.neighbors.is_met and Town.stands(sim) and not War.is_at_war(sim)
 	return true
 
 
@@ -122,6 +140,7 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 		Trouble.FOOD: clampi(60 - int(Food.days_of_food(sim)), 0, 60) + (20 if month >= 9 else 0),
 		Trouble.HEALTH: mini(60, Health.count_ill(sim) * 200 / people) + (30 if month >= 5 and month <= 8 else 0),
 		Trouble.SPIRITS: 100 - Morale.average_morale(sim) + (15 if sim.thefts > sim.thieves_caught else 0),
+		Trouble.NEIGHBORS: mini(70, War.anger(sim) * 2) + (15 if sim.war.attacks > 0 else 0) if sim.war.is_on else 0,
 		Trouble.WOOD: 40 if month >= 8 and month <= 11 else 20,
 	}
 
@@ -157,9 +176,15 @@ static func deal(sim: Colony, are_pleased: bool) -> void:
 			for i in mini(2, left[trouble].size()):
 				picked.append(left[trouble].pop_front())
 			break
-	if lonely >= LONELY and left[Trouble.SPIRITS].has(Card.BREWER):  # So that nobody waits for years for what would mend it.
-		left[Trouble.SPIRITS].erase(Card.BREWER)
-		picked.append(Card.BREWER)
+	var needed: Array[Card] = []  # So that nobody waits for years for what would mend it.
+	if lonely >= LONELY and left[Trouble.SPIRITS].has(Card.BREWER):
+		needed.append(Card.BREWER)
+	if sim.hands > 0 and left[Trouble.SPIRITS].has(Card.CHAPLAIN):
+		needed.append(Card.CHAPLAIN)
+	if not needed.is_empty() and not picked.has(Card.BREWER) and not picked.has(Card.CHAPLAIN):
+		var one := needed[sim.hands % needed.size()]
+		left[Trouble.SPIRITS].erase(one)
+		picked.append(one)
 	if Calendar.is_in_season(sim.day(), LAY_IN_FROM, LAY_IN_BY) and not left[Trouble.FOOD].is_empty() and not picked.any(func(card: int) -> bool: return CARDS[card]["for"] == Trouble.FOOD):
 		picked.append(left[Trouble.FOOD].pop_front())
 	while picked.size() < wanted and left.values().any(func(those: Array) -> bool: return not those.is_empty()):
@@ -211,9 +236,14 @@ static func take(sim: Colony, card: Card, name: String) -> void:
 			sim.casks += CASKS
 		Card.HANDS:
 			Newcomers.bring_settlers(sim, HANDS)
+		Card.INTERPRETER:  # Who lives with the neighbors, and isn't one of the settlers.
+			sim.cards.append(card)
+			sim.interpreter = name
+			sim.tell({"kind": "stayed", "name": name, "card": card})
 		_:
 			sim.cards.append(card)
-			var who := Newcomers.bring_one(sim, name)
+			sim.hogs += SOWS if card == Card.SWINEHERD else 0
+			var who := Newcomers.bring_one(sim, name) if card != Card.PLANTERS else Newcomers.bring_couple(sim, name)
 			who.trade = CARDS[card]["trade"]
 			who.skill = CARDS[card].get("skill", B.Skill.NONE)
 			who.hates = Defs.Work.NONE

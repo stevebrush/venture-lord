@@ -349,7 +349,7 @@ func _fill_rows() -> void:
 				line = "I miss %s" % who.mourns
 			says.append("“%s.”" % line)
 		var site := _sim.building_by_id(who.site)
-		if who.prefers() != Defs.Work.NONE and (site == null or site.work_kind() != who.prefers()):
+		if not _sim.picks_work and who.prefers() != Defs.Work.NONE and (site == null or site.work_kind() != who.prefers()):
 			says.append("Would sooner be %s." % Widgets.WORKS[who.prefers()])
 		var spouse := _sim.settler_by_id(who.spouse)
 		_mood.text = "%s%s%s%s by nature, and %s. %s" % [

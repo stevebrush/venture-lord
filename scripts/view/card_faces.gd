@@ -23,6 +23,10 @@ const LOOKS := {
 	Cards.Card.CONSTABLE: {"skin": Color(0.78, 0.57, 0.45), "hair": Color(0.30, 0.21, 0.15), "coat": Color(0.44, 0.17, 0.14), "hat": Hat.BROAD, "color": Color(0.24, 0.18, 0.14), "beard": Beard.POINTED},
 	Cards.Card.WHEELWRIGHT: {"skin": Color(0.74, 0.53, 0.40), "hair": Color(0.35, 0.24, 0.15), "coat": Color(0.31, 0.37, 0.44), "hat": Hat.NONE, "color": Color.BLACK, "beard": Beard.SHORT},
 	Cards.Card.JOINER: {"skin": Color(0.85, 0.65, 0.52), "hair": Color(0.70, 0.52, 0.28), "coat": Color(0.48, 0.42, 0.26), "hat": Hat.CAP, "color": Color(0.46, 0.25, 0.18), "beard": Beard.NONE},
+	Cards.Card.SWINEHERD: {"skin": Color(0.72, 0.50, 0.38), "hair": Color(0.42, 0.28, 0.16), "coat": Color(0.36, 0.30, 0.20), "hat": Hat.BROAD, "color": Color(0.46, 0.38, 0.24), "beard": Beard.SHORT},
+	Cards.Card.GUNNER: {"skin": Color(0.70, 0.49, 0.38), "hair": Color(0.24, 0.20, 0.18), "coat": Color(0.24, 0.28, 0.36), "hat": Hat.FLAT, "color": Color(0.40, 0.14, 0.12), "beard": Beard.FULL},
+	Cards.Card.INTERPRETER: {"skin": Color(0.84, 0.64, 0.50), "hair": Color(0.66, 0.46, 0.24), "coat": Color(0.55, 0.40, 0.25), "hat": Hat.NONE, "color": Color.BLACK, "beard": Beard.NONE},
+	Cards.Card.PLANTERS: {"skin": Color(0.77, 0.55, 0.42), "hair": Color(0.52, 0.34, 0.18), "coat": Color(0.33, 0.40, 0.24), "hat": Hat.BROAD, "color": Color(0.62, 0.50, 0.28), "beard": Beard.SHORT},
 }
 
 static var _made: Dictionary[int, Texture2D] = {}
@@ -135,3 +139,21 @@ static func _tool(pen: Pen, card: int) -> void:
 		Cards.Card.JOINER:  # Boards over the shoulder.
 			for i in 3:
 				pen.line(Vector2(-74, 34 + i * 8), Vector2(-18, 60 + i * 9), 6.0, Color(0.76, 0.60, 0.38).darkened(i * 0.1))
+		Cards.Card.SWINEHERD:  # A piglet under one arm.
+			pen.ellipse(Vector2(-46, 76), Vector2(24, 13), Color(0.78, 0.55, 0.46))
+			pen.ellipse(Vector2(-68, 71), Vector2(10, 9), Color(0.80, 0.57, 0.48))
+			pen.ellipse(Vector2(-77, 73), Vector2(3.6, 4.4), Color(0.62, 0.38, 0.33))
+			pen.poly([Vector2(-67, 64), Vector2(-60, 57), Vector2(-59, 67)], Color(0.62, 0.40, 0.34))
+			pen.ellipse(Vector2(-70, 69), Vector2(1.5, 1.5), Color(0.12, 0.08, 0.07))
+		Cards.Card.PLANTERS:  # A hoe.
+			pen.line(Vector2(-40, 94), Vector2(-54, -8), 4.5, WOOD)
+			pen.poly([Vector2(-58, -14), Vector2(-28, -18), Vector2(-26, -4), Vector2(-55, -4)], STEEL)
+		Cards.Card.GUNNER:  # A rammer, and a ball.
+			pen.line(Vector2(-40, 94), Vector2(-56, 0), 4.5, WOOD)
+			pen.poly([Vector2(-65, -16), Vector2(-52, -19), Vector2(-48, 3), Vector2(-61, 6)], LINEN.darkened(0.25))
+			pen.ellipse(Vector2(-30, 82), Vector2(12, 12), Color(0.20, 0.20, 0.22))
+			pen.ellipse(Vector2(-34, 78), Vector2(3.5, 3.0), Color(0.42, 0.42, 0.45))
+		Cards.Card.INTERPRETER:  # A string of shell beads.
+			for i in 9:
+				var bead := Vector2(-20.0 + i * 5.0, 48.0 + 14.0 * sin(PI * i / 8.0))
+				pen.ellipse(bead, Vector2(3.0, 3.0), LINEN if i % 3 != 1 else Color(0.36, 0.20, 0.40))

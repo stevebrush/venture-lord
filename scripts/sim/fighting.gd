@@ -13,6 +13,7 @@ extends RefCounted
 ## behind it, so that with no bulwarks it only means that they come over a few at a time.
 
 const Repairs := preload("res://scripts/sim/repairs.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
@@ -75,6 +76,9 @@ static func begin(sim: Colony, kind: Battle.Kind, size: int, burns := 0, from :=
 	fight.kind = kind
 	fight.size = size
 	fight.burns = burns
+	fight.goes_on = sim.picks_work and size < W.WATCHED_FROM and kind in [Battle.Kind.STORES, Battle.Kind.FIELDS]
+	if sim.picks_work and fight.is_all_out():
+		fight.wall_burns = maxi(1, size / W.WALL_FIRES)
 	_choose_target(sim, fight)
 	var far := W.SEEN_AT + (W.GUARDS_SEE if not Militia.guards(sim, fight.place).is_empty() else 0.0)
 	fight.from = _where_from(sim, fight, far) if from == Colony.NOWHERE else _open_near(sim, from)
@@ -86,12 +90,45 @@ static func begin(sim: Colony, kind: Battle.Kind, size: int, burns := 0, from :=
 		return
 	sim.war.battle = fight
 	_bring_on(sim, fight, _all_along(sim, fight) if fight.is_all_out() and not fight.by_water else Tasks.cells_around(sim, Rect2i(fight.from, Vector2i.ONE), 80))
+	var helpers := _who_answers(sim, fight)
 	for settler: Settler in sim.settlers.duplicate():
-		if settler.site >= 0 and not Boats.is_afloat(sim, settler) and WorldMap.distance(settler.cell(), fight.place) <= W.CALLED:
+		var within := W.CALLED if not fight.goes_on or helpers.has(settler.id) else W.CALLED_NEAR
+		if settler.site >= 0 and not Boats.is_afloat(sim, settler) and WorldMap.distance(settler.cell(), fight.place) <= within:
 			_call_in(sim, fight, settler)
-	sim.tell({"kind": "raid"})
+	if not fight.goes_on:  # What is said of the others stays at the foot of the screen until they are gone.
+		sim.tell({"kind": "raid"})
 	_give(sim, fight, Order.SHUT)
 	sim.revision += 1
+
+
+## Those who come to a small raid from farther off, by id: the men at the bulwarks, whoever has a gun with him,
+## and as many more as there are raiders, if there are matchlocks for them.
+static func _who_answers(sim: Colony, fight: Battle) -> Dictionary[int, bool]:
+	var found: Dictionary[int, bool] = {}
+	if not fight.goes_on:
+		return found
+	for settler in Militia.guards(sim, fight.place):
+		found[settler.id] = true
+	var left := mini(fight.size, Militia.arms_free(sim)) if Militia.has_arms_near(sim, fight.place) else 0
+	for settler in Militia.fighters(sim):
+		if Militia.has_gun(settler):
+			found[settler.id] = true
+		elif left > 0 and not found.has(settler.id) and WorldMap.distance(settler.cell(), fight.place) <= W.ANSWERS_WITHIN:
+			found[settler.id] = true
+			left -= 1
+	return found
+
+
+## Whoever goes about their work and comes upon raiders runs to hide.
+static func _notice_them(sim: Colony, fight: Battle) -> void:
+	var late: Array[Battle.Man] = []
+	for settler: Settler in sim.settlers.duplicate():
+		if settler.site < 0 or fight.man(settler.id) != null or Boats.is_afloat(sim, settler):
+			continue
+		if fight.foes.any(func(foe: Battle.Foe) -> bool: return foe.does not in [Does.DOWN, Does.GONE, Does.FLEES] and foe.pos.distance_to(settler.pos) <= W.RUN_INTO):
+			_call_in(sim, fight, settler)
+			late.append(fight.men[-1])
+	_hide(sim, fight, late)
 
 
 ## The middle of the colony: the camp, or wherever most of what they have is by now.
@@ -537,7 +574,7 @@ static func _drive_out(sim: Colony, fight: Battle, house: int) -> void:
 		man.hides = 0
 	_hide(sim, fight, those)
 	var tower := sim.building_by_id(house)
-	if tower.kind != Defs.WATCHTOWER:
+	if tower.kind not in [Defs.WATCHTOWER, Defs.BULWARK]:
 		return
 	var down := fight.men.filter(func(man: Battle.Man) -> bool: return man.bulwark == tower.cell and not man.is_hurt)
 	for man: Battle.Man in down:  # They go on fighting from the ground.
@@ -619,6 +656,8 @@ static func fight(sim: Colony) -> void:
 		if fight.tick >= W.WAITS:  # There is nobody to ask.
 			choose(sim, Order.LEAVE if fight.kind == Battle.Kind.TOWN else Order.SHUT)
 		return
+	if fight.goes_on and not fight.is_over and fight.tick % W.LOOKS_UP == 0:
+		_notice_them(sim, fight)
 	var field := _look_over(sim, fight)
 	_see_to_gates(sim, fight, field)
 	if fight.gates_shut and not field.wall.is_empty() and not fight.is_over:
@@ -633,6 +672,7 @@ static func fight(sim: Colony) -> void:
 	for foe in fight.foes:
 		_foe_acts(sim, fight, field, foe)
 	_fire_the_guns(sim, fight, field)
+	_fire_the_cannon(sim, fight, field)
 	if not fight.is_over:
 		_lose_heart(sim, fight, field)
 	var is_done := fight.foes.all(func(each: Battle.Foe) -> bool: return each.does in [Does.GONE, Does.DOWN])
@@ -674,8 +714,9 @@ static func _look_over(sim: Colony, fight: Battle) -> Field:
 				field.over.append(foe)
 			field.standing.append(foe)
 	if fight.torch != 0:
+		var is_wall := _is_bulwark(sim, fight.torch)
 		for foe in field.standing:
-			if field.torchers.size() < W.TORCHERS and not _is_looter(fight, foe) and foe.over == Battle.NOWHERE:
+			if field.torchers.size() < W.TORCHERS and not _is_looter(fight, foe) and foe.over == Battle.NOWHERE and (not is_wall or not _is_in(field, foe)):
 				field.torchers[foe.id] = true
 	return field
 
@@ -957,7 +998,9 @@ static func _man_acts(sim: Colony, fight: Battle, field: Field, man: Battle.Man,
 		return
 	if man.weapon == Weapon.MUSKET:
 		var reach := W.BULWARK_SHOOTS if keeps else W.MUSKET_RANGE
-		var seen := _closest_foe(field, settler.pos, reach, keeps)
+		var seen := _with_fire(field, settler.pos, reach) if keeps else null
+		if seen == null:
+			seen = _closest_foe(field, settler.pos, reach, keeps)
 		if seen != null:
 			man.at = seen.id
 			if man.load == 0:
@@ -1029,6 +1072,14 @@ static func _closest_foe(field: Field, from: Vector2, reach: float, is_up := fal
 	return best
 
 
+## Whoever is setting something alight. The men up on a bulwark shoot at him before anyone else.
+static func _with_fire(field: Field, from: Vector2, reach: float) -> Battle.Foe:
+	for foe in field.standing:
+		if foe.does == Does.TORCHES and from.distance_to(foe.pos) <= reach:
+			return foe
+	return null
+
+
 ## The ship that brought them has cannon. At the first attack one of its shots brought a bough
 ## down among them.
 static func _fire_the_guns(sim: Colony, fight: Battle, field: Field) -> void:
@@ -1055,6 +1106,32 @@ static func _fire_the_guns(sim: Colony, fight: Battle, field: Field) -> void:
 			sim.map.fell_tree(cell)
 			sim.revision += 1
 			break
+
+
+## The one on a bulwark is fired into the thick of them, as long as there are enough men at it.
+static func _fire_the_cannon(sim: Colony, fight: Battle, field: Field) -> void:
+	if not sim.picks_work or fight.is_over or fight.kind == Battle.Kind.TOWN or fight.tick % W.CANNON_EVERY != 0 or Fittings.is_cannon_moving(sim):
+		return
+	for bulwark in Militia.on_walls(sim):
+		if not bulwark.fitted or _men_at(fight, field, bulwark.cell) < W.CANNON_CREW:
+			continue
+		var best: Battle.Foe = null
+		var most := 0
+		for foe in field.standing:
+			var far := foe.pos.distance_to(Vector2(bulwark.cell))
+			if far > W.CANNON_REACH or far < W.CANNON_NEAREST or _is_in(field, foe):
+				continue
+			var beside := field.standing.filter(func(each: Battle.Foe) -> bool: return each.pos.distance_to(foe.pos) <= W.GUN_BURST).size()
+			if beside > most:
+				most = beside
+				best = foe
+		if best == null:
+			continue
+		var at := best.pos
+		fight.shoot(Battle.Shot.CANNON, Vector2(bulwark.cell), at, true)
+		for foe in field.standing:
+			if foe.does != Does.DOWN and foe.pos.distance_to(at) <= W.GUN_BURST and sim.rng.randi_range(1, 100) <= W.CANNON_HITS:
+				_bring_down(sim, fight, foe)
 
 
 # --- Theirs ------------------------------------------------------------------
@@ -1097,9 +1174,9 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 		if target != null and foe.path.is_empty() and is_time:
 			if target.rect().grow(1).has_point(here):
 				foe.does = Does.TORCHES
-				foe.load = W.TORCHING
+				foe.load = W.TORCHING if target.kind != Defs.BULWARK else W.WALL_TORCHING + W.MAN_DOUSES * _men_at(fight, field, target.cell)
 			else:
-				var beside := sim.map.cells_beside(target.rect())
+				var beside := sim.map.cells_beside(target.rect()) if target.kind != Defs.BULWARK else _outside(sim, field, target.cell)
 				if not beside.is_empty():  # Otherwise his path stays empty, as it is here.
 					foe.path = sim.map.find_path(here, beside[foe.id % beside.size()])
 				if foe.path.is_empty():
@@ -1241,13 +1318,15 @@ static func _look_for_something_to_burn(sim: Colony, fight: Battle, field: Field
 	if lead == null:
 		return
 	var here := Vector2i(lead.pos.round())
+	if fight.wall_burns > 0 and _go_burn_a_bulwark(sim, fight, field, here):
+		return
 	var is_open := field.wall.is_empty() or fight.gates_shut
 	var near := sim.buildings.filter(func(each: Building) -> bool:
 		if fight.lit.has(each.id) or WorldMap.distance(each.cell, here) > W.TORCH_WITHIN:
 			return false
 		if each.kind == Defs.WATCHTOWER:
 			return goes_for_towers and each.done and not field.land.is_behind(each.cell)
-		return fight.burns > 0 and Fire.can_burn(each) and not each.is_food_store()
+		return fight.burns > 0 and Fire.can_burn(each) and not each.is_food_store() and (not sim.picks_work or (Repairs.wears(each) or each.kind == Defs.HOMESTEAD) and not each.broken)
 	)
 	near.sort_custom(func(a: Building, b: Building) -> bool:
 		return [a.kind != Defs.WATCHTOWER, WorldMap.distance(a.cell, here), a.id] < [b.kind != Defs.WATCHTOWER, WorldMap.distance(b.cell, here), b.id])
@@ -1255,11 +1334,67 @@ static func _look_for_something_to_burn(sim: Colony, fight: Battle, field: Field
 		var beside := sim.map.cells_beside(each.rect())
 		var is_shut_in := not is_open and field.land.is_behind(each.cell)
 		if not beside.is_empty() and not is_shut_in and _is_short(sim, here, beside[0]):
-			fight.torch = each.id
-			for foe in field.standing:
-				if foe.does == Does.COMES and foe.over == Battle.NOWHERE and _is_torcher(field, foe):
-					foe.path.clear()
+			_make_for(fight, field, each.id)
 			return
+
+
+static func _make_for(fight: Battle, field: Field, id: int) -> void:
+	fight.torch = id
+	for foe in field.standing:
+		if foe.does == Does.COMES and foe.over == Battle.NOWHERE and _is_torcher(field, foe):
+			foe.path.clear()
+
+
+## If a wall is between them and what they came for, they go for the bulwark that keeps them off the most of it, though
+## men are shooting from it. One that is empty is no use to them, as they can climb beside it already.
+static func _go_burn_a_bulwark(sim: Colony, fight: Battle, field: Field, here: Vector2i) -> bool:
+	if not fight.gates_shut or field.land.part_at(fight.place) in [field.out, Approach.NO_LAND] or _is_short(sim, here, fight.place):
+		return false
+	var best: Building = null
+	var most := -INF
+	for made in Palisade.standing(sim):
+		var held: Dictionary[Vector2i, float] = {}
+		for cell in made.bulwarks:
+			held[cell] = Palisade.reach_of(_men_at(fight, field, cell))
+		var covered := Palisade.cover(made, func(cell: Vector2i) -> float: return held.get(cell, 0.0)).size()
+		for cell in made.bulwarks:
+			var bulwark := Palisade.bulwark_at(sim, cell)
+			if held[cell] <= 0.0 or bulwark == null:
+				continue
+			var beside := _outside(sim, field, cell)
+			if beside.is_empty() or not sim.map.reachable(here, beside[0]):
+				continue
+			var opens := covered - Palisade.cover(made, func(each: Vector2i) -> float: return held.get(each, 0.0) if each != cell else 0.0).size()
+			var worth := opens + (W.CANNON_DRAWS if bulwark.fitted else 0) - (WorldMap.distance(here, cell) + WorldMap.distance(cell, fight.place)) / 2.0
+			if worth > most:
+				most = worth
+				best = bulwark
+	if best == null:
+		return false
+	_make_for(fight, field, best.id)
+	return true
+
+
+## The cells beside part of a wall that are on the raiders' side of it.
+static func _outside(sim: Colony, field: Field, cell: Vector2i) -> Array[Vector2i]:
+	return sim.map.cells_beside(Rect2i(cell, Vector2i.ONE)).filter(func(each: Vector2i) -> bool: return field.land.part_at(each) == field.out)
+
+
+static func _is_bulwark(sim: Colony, id: int) -> bool:
+	var what := sim.building_by_id(id)
+	return what != null and what.kind == Defs.BULWARK
+
+
+## Its men are driven out, and it is shut from then on. See Repairs.burn().
+static func _burn_bulwark(sim: Colony, fight: Battle, bulwark: Building) -> void:
+	fight.bulwarks += 1
+	fight.wall_burns -= 1
+	_drive_out(sim, fight, bulwark.id)
+	Repairs.burn(sim, bulwark)
+	for man in fight.men:  # They have left that post, but not the fight.
+		var settler := sim.settler_by_id(man.id)
+		if settler != null and not man.is_hurt and settler.task == Settler.Task.NONE:
+			settler.task = Settler.Task.FIGHT
 
 
 ## Whether he leaves someone be who is behind a wall, as what they are after is on this side of it and he is on his way there.
@@ -1277,7 +1412,7 @@ static func _is_torcher(field: Field, foe: Battle.Foe) -> bool:
 ## about to burn.
 static func _is_met(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe, reach: float) -> bool:
 	var goal := sim.building_by_id(fight.torch)
-	var above := goal.cell if goal != null and goal.kind == Defs.WATCHTOWER else Battle.NOWHERE
+	var above := goal.cell if goal != null and goal.kind in [Defs.WATCHTOWER, Defs.BULWARK] else Battle.NOWHERE
 	return _closest_man(fight, field, foe.pos, reach, field.land.part_at(Vector2i(foe.pos.round())), above) >= 0
 
 
@@ -1286,7 +1421,11 @@ static func _set_alight(sim: Colony, fight: Battle, field: Field, foe: Battle.Fo
 		foe.does = Does.COMES
 		return
 	foe.load -= 1
-	if foe.load <= 0:
+	if foe.load <= 0 and _is_bulwark(sim, fight.torch):
+		_burn_bulwark(sim, fight, sim.building_by_id(fight.torch))
+		fight.torch = 0
+		foe.does = Does.COMES
+	elif foe.load <= 0:
 		fight.lit.append(fight.torch)
 		if sim.building_by_id(fight.torch).kind != Defs.WATCHTOWER:
 			fight.burns -= 1
@@ -1617,19 +1756,30 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 		Fire.start_raid(sim, Array(lit, TYPE_INT, "", null))
 	var towers := lit.filter(func(id: int) -> bool: return sim.building_by_id(id).kind == Defs.WATCHTOWER).size()
 	var had_their_way := fight.barrels + fight.trampled > 0 or not lit.is_empty()
+	var took_from := sim.building_by_id(fight.target)
 	var hogs := Hogs.raid(sim) if had_their_way and fight.kind != Battle.Kind.TOWN else 0
-	war.notice(WarState.Notice.RESULT, sim.day(), {
-		"hogs": hogs,
+	var result := {
+		"hogs": hogs, "quiet": fight.goes_on, "bulwarks": fight.bulwarks, "from": took_from.title() if took_from != null else "",
 		"fight": fight.kind, "order": fight.order, "size": fight.size, "down": fight.down, "dead": fight.dead.duplicate(),
 		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled,
 		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "lit": lit.size() - towers, "towers": towers, "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
 		"burned": burned, "came_to_burn": fight.burns_town, "left": burned and Town.would_leave(sim), "revenge": fight.is_revenge,
-	})
-	if fight.kind in [Battle.Kind.STORES, Battle.Kind.FIELDS]:
+	}
+	war.notice(WarState.Notice.RESULT, sim.day(), result)
+	if fight.goes_on:
+		sim.tell({"kind": "raided", "result": result})
+		_think_of_walls(sim)
+	if fight.kind in [Battle.Kind.STORES, Battle.Kind.FIELDS] and (not sim.picks_work or war.attacks > 1):  # A palisade is enough for one day.
 		_think_of_towers(sim)
 	if burned:
 		Town.burn(sim)
 	War.think_of_peace(sim)
+
+
+## After the first raid that nobody saw coming, somebody says that there should be a wall.
+static func _think_of_walls(sim: Colony) -> void:
+	if Palisade.standing(sim).is_empty() and not sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.WALL):
+		sim.war.notice(WarState.Notice.WALL, sim.day(), {"cause": War.main_cause(sim)})
 
 
 ## After the first of the smaller raids, somebody says that a lookout would have helped.

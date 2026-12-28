@@ -1,14 +1,16 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): people work in shifts of about three days. After one, whoever worked there is free:
-## they eat, rest, drink and pray, and then look for the work that suits them best. They were paid in meals for a while, at
+## they eat, rest, drink and pray, and then look for work again (see choosing.gd). They were paid in meals for a while, at
 ## 1 to 3 a shift, but the player never had a reason to change it.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const War := preload("res://scripts/sim/war.gd")
 
 const LENGTH := 3 * B.TICKS_PER_DAY
 const VARIES := 40  ## Percent shorter or longer that a shift may be, so that they don't all end at once.
@@ -22,13 +24,8 @@ const MOST_EATEN := 18 * B.TICKS_PER_DAY  ## At one sitting.
 const LEAST_EATEN := 6 * B.TICKS_PER_DAY  ## Nobody walks to a fire with less than this to be had.
 const AT_WORK := 13 * B.TICKS_PER_DAY  ## Nobody gets any hungrier than this at work, so work never starves anyone.
 
-## Choosing work.
-const BAR := 20  ## What work has to come to before anyone goes to it,
-const LOW_SPIRITS := 30  ## and more for those in low spirits.
-const KNOWS_IT := 10  ## Going back where they have just been, once,
-const TIRES := 8  ## and what each shift after that takes off,
-const MOST_TIRED := 32  ## up to this. Nobody tires of their own trade.
-const RUN_DOWN := 3  ## One point for so many percent slower that work goes there, for wear.
+## Done in one spot, so that whoever walks with one of these to do is on their way there, and their shift hasn't begun.
+const IN_ONE_SPOT: Array[Settler.Task] = [Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.SMOKE, Settler.Task.BREW]
 
 ## In the middle of these, a shift isn't over.
 const FINISHES: Array[Settler.Task] = [Settler.Task.HAUL, Settler.Task.HUNT, Settler.Task.BURY, Settler.Task.DRILL, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.STEAL, Settler.Task.STOCKS]
@@ -43,12 +40,14 @@ static func is_on(sim: Colony) -> bool:
 
 ## Each tick, those whose shift is over go.
 static func update(sim: Colony) -> void:
-	if not is_on(sim) or sim.war.battle != null:
+	if not is_on(sim) or War.keeps_everyone(sim):
 		return
 	for settler in sim.settlers:
-		if settler.site <= 0 or settler.sick > 0 or settler.refuses or settler.task in [Settler.Task.EAT, Settler.Task.VISIT]:
+		if War.has_hold_of(sim, settler) or settler.site <= 0 or settler.sick > 0 or settler.refuses or settler.task in [Settler.Task.EAT, Settler.Task.VISIT]:
 			continue
-		if sim.building_by_id(settler.site) == null:
+		if sim.building_by_id(settler.site) == null or Homesteads.is_planter(sim, settler):
+			continue
+		if settler.task in IN_ONE_SPOT and not settler.path.is_empty():
 			continue
 		settler.shift -= 1
 		if settler.shift <= 0 and settler.carrying == B.Good.NONE and settler.task not in FINISHES and not Militia.must_stay(sim, settler):
@@ -59,7 +58,6 @@ static func update(sim: Colony) -> void:
 
 ## When someone takes up work somewhere.
 static func begin(sim: Colony, settler: Settler, place: Building) -> void:
-	settler.stints = settler.stints + 1 if settler.last_site == place.id else 1
 	settler.last_site = place.id
 	settler.shift = LENGTH * (100 - VARIES + (settler.id * 37 + sim.day() * 11) % (VARIES * 2 + 1)) / 100
 
@@ -85,6 +83,8 @@ static func idle_and_off(sim: Colony) -> Vector2i:
 
 ## How hungry someone can get where they are now, or -1 if there is no end to it.
 static func hungriest(sim: Colony, settler: Settler) -> int:
+	if Homesteads.is_settled(sim, settler):
+		return 0
 	return AT_WORK if settler.site > 0 and is_on(sim) else -1
 
 
@@ -96,20 +96,3 @@ static func wants_meal(settler: Settler) -> bool:
 ## How much they eat: until they are full.
 static func portion(settler: Settler) -> int:
 	return mini(settler.hunger, MOST_EATEN)
-
-
-# --- Choosing work ----------------------------------------------------------------
-
-
-## What habit and the state of a place add to how good the work there looks, or take off it.
-static func draw(settler: Settler, place: Building, is_trade: bool, works: int) -> int:
-	var points := -(100 - works) / RUN_DOWN
-	if settler.last_site == place.id and settler.stints == 1:
-		points += KNOWS_IT
-	elif settler.last_site == place.id and not is_trade:
-		points -= mini(MOST_TIRED, (settler.stints - 1) * TIRES)
-	return points
-
-
-static func bar(settler: Settler) -> int:
-	return BAR + (0 if settler.morale >= B.WILLING_FROM else LOW_SPIRITS)

@@ -19,6 +19,7 @@ func _with_field() -> Array:
 	sim.setup(42, place)
 	sim.needs_off = true
 	sim.apply_command({"type": "dev_reveal"})
+	sim.opened.append(Defs.FIELD)  # As if there had been a storehouse.
 	var field: Building = null
 	for away in range(4, 24):
 		for along: int in [0, -8, 8, 16]:
@@ -36,9 +37,10 @@ func test_crops_ask_the_player() -> void:
 	var made := _with_field()
 	var sim: Colony = made[0]
 	var field: Building = made[1]
-	check(field.crop.is_undecided() and Crops.undecided(sim).has(field), "nobody asks what to plant")
+	check(field.crop.is_undecided() and Crops.undecided(sim).is_empty(), "they ask before it is dug")
 	check_eq(field.title(), "Field", "what it is called")
 	sim.apply_command({"type": "dev_finish", "id": 0})
+	check(Crops.undecided(sim).has(field), "nobody asks what to plant")
 	check(not Crops.wants_people(sim, field), "people come before anyone has said what to plant")
 	check(sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.Kind.MAIZE}) != "", "corn with no seed")
 	check(sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.Kind.WHEAT}) != "", "wheat in May")

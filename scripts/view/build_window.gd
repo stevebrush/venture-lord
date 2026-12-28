@@ -10,6 +10,7 @@ signal building_chosen(kind: String)
 ## The player wants the engineer to work out how to build this.
 signal study_chosen(kind: String)
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -49,7 +50,7 @@ enum Tab { SHELTER, FOOD, ORDER }
 
 const TABS := {Tab.SHELTER: "Shelter", Tab.FOOD: "Food", Tab.ORDER: "Order"}
 const TAB_OF := {
-	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER,
+	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER, Defs.HUT: Tab.SHELTER, Defs.HOMESTEAD: Tab.SHELTER,
 	Defs.CLAPBOARD_YARD: Tab.SHELTER, Defs.DIGGINGS: Tab.SHELTER, Defs.OUTPOST: Tab.SHELTER, Defs.HOUSE: Tab.SHELTER,
 	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.WATER_HOUSE: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
 	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
@@ -257,12 +258,14 @@ func _describe() -> void:
 	plan.kind = chosen
 	var is_any_crop: bool = chosen == Defs.FIELD and _sim.picks_work
 	_name.text = "Field" if is_any_crop else Defs.DEFS[chosen]["name"]
-	_text.text = "Peas, corn, beans or wheat, each in its season. Dark earth is best." if is_any_crop else Widgets.purpose(chosen)
+	_text.text = "Peas, corn, beans or wheat, each in its season. Dark earth is best." if is_any_crop else "Send its hogs out to clear stumps and make ground rich, over and over. At home they give a little pork." if chosen == Defs.HOG_PEN and _sim.picks_work else Widgets.purpose(chosen)
 	_show_needs(plan)
 	if Research.can_study(_sim, chosen):
 		_offer_study()
 		return
 	var waits: String = Widgets.waits_for(Construction.waits_for(_sim, chosen))[1]
+	if waits == "" and chosen == Defs.HOMESTEAD and Homesteads.couple_free(_sim).is_empty():
+		waits = "It takes a couple with no homestead yet."
 	problem.text = waits
 	problem.visible = waits != ""
 	var none: Array[Vector2i] = []
@@ -302,8 +305,8 @@ func _needs_of(plan: Building) -> Array:
 		list.append(["lumber", str(lumber), Construction.lumber_to_spare(_sim) >= lumber, "Lumber"])
 	if plan.is_field() and not _sim.picks_work:
 		list.append([B.Good.SEED, str(B.SEED_PER_FIELD), Farming.seed_to_spare(_sim) >= B.SEED_PER_FIELD, "Seed corn"])
-	if chosen == Defs.OUTPOST:
-		list.append([B.Good.FOOD, str(B.OUTPOST_FOOD), Outposts.food_problem(_sim) == "", "Barrels of food"])
+	if Outposts.food_for(_sim, chosen) > 0:
+		list.append([B.Good.FOOD, str(Outposts.food_for(_sim, chosen)), Outposts.food_problem(_sim, chosen) == "", "Barrels of food"])
 	var fewest := plan.workers_fewest()
 	var crew := "%d–%d" % [fewest, plan.workers_full()] if plan.crew_varies() else str(plan.workers_full())
 	if not _sim.picks_work:

@@ -3,6 +3,7 @@ extends RefCounted
 ## there, and passing the time when there is nothing. The work itself is in the file
 ## for that kind of work.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -36,6 +37,7 @@ const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
@@ -132,6 +134,10 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Discipline.sit_in_stocks(sim, settler)
 		Settler.Task.PATROL:
 			Discipline.patrol(sim, settler)
+		Settler.Task.HERD:
+			Hogs.mind(settler)
+		Settler.Task.TEND:
+			Homesteads.tend(settler)
 		Settler.Task.DESERT:
 			Discipline.desert(sim, settler)
 		Settler.Task.GUARD:
@@ -190,10 +196,18 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 			_go_about_the_house(sim, settler)
 		else:
 			_retire(sim, settler)
+	elif Homesteads.is_settled(sim, settler):
+		settler.wait = B.RETRY_TICKS * 2
+		_retire(sim, settler)
 	else:
 		settler.wait = B.RETRY_TICKS
-		# Those with nothing to do for now wait by their own site.
-		if _is_crowded(sim, settler) or WorldMap.distance(settler.cell(), site.cell) > WAITING_REACH:
+		# Those with nothing to do for now wait by their own site, or inside.
+		if sim.picks_work and site.done and site.kind in Defs.INDOORS:
+			var door := _cell_beside_building(sim, settler, site.id)
+			if door != Colony.NOWHERE and not site.rect().grow(1).has_point(settler.cell()):
+				settler.task = Settler.Task.WANDER
+				settler.path = sim.map.find_path(settler.cell(), door)
+		elif _is_crowded(sim, settler) or WorldMap.distance(settler.cell(), site.cell) > WAITING_REACH:
 			_stroll(sim, settler, site.cell, 3)
 
 
@@ -278,6 +292,10 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 			return Repairs.find_work(sim, settler, claims, site)
 		Defs.Job.BREW:
 			return PublicHouse.find_work(sim, settler, claims, site)
+		Defs.Job.HERD:
+			return Hogs.find_work(sim, settler, site)
+		Defs.Job.TEND:
+			return Homesteads.find_work(sim, settler, site)
 		Defs.Job.NURSE:
 			return false  # They are there, which is all it takes.
 		Defs.Job.WATER:

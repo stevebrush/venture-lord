@@ -13,6 +13,7 @@ const Arrival := preload("res://scripts/sim/arrival.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -419,7 +420,7 @@ func _add_neighbors() -> void:
 	_add_button(war, "Arrows", func() -> void: ordered.emit({"type": "dev_raid"})).tooltip_text = "A few shoot from the long grass"
 	_add_button(war, "Drilled", func() -> void: ordered.emit({"type": "dev_drill", "skill": 80}))
 	var raids := _row("Raiders")
-	for size: int in [3, 30, 200]:
+	for size: int in [3, 15, 30, 120, 200]:
 		_add_button(raids, str(size), func() -> void: raid_wanted.emit(size, SIDES[_side])).tooltip_text = "So many come now"
 	_from = _add_button(raids, "", func() -> void:
 		_side = (_side + 1) % SIDES.size()
@@ -438,6 +439,8 @@ func _add_england() -> void:
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	_cards = _row("People aboard")
 	_add_button(_cards, "Offer to stay", func() -> void: ordered.emit({"type": "dev_cards"})).tooltip_text = "Four to choose from, as when a ship is in and London is pleased"
+	for card: int in Cards.SECOND:
+		_add_button(_cards, Cards.CARDS[card]["trade"].capitalize(), func() -> void: ordered.emit({"type": "dev_card", "card": card})).tooltip_text = "One of the second set comes to stay"
 	_add_button(_cards, "Wells go bad", func() -> void: ordered.emit({"type": "dev_wells"})).tooltip_text = "Tomorrow, for good"
 	var london := _row("London")
 	for thinks: Array in [["Delighted", 85], ["Ill content", 30]]:

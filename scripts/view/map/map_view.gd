@@ -92,6 +92,7 @@ var other_reaches: Array[ReachView] = []  ## The same for others of its kind.
 var well_reaches: Array[ReachView] = []
 var food_reaches: Array[ReachView] = []
 var spring := SpringView.new()
+var links := RouteView.new()  ## From a place of work to what is near it.
 var route := RouteView.new()  ## The way that water carriers go.
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
@@ -150,13 +151,17 @@ func setup(sim: Colony) -> void:
 	reach.setup(land)
 	route.setup(land)
 	route.material_override = reach.material_override
+	links.setup(land)
+	links.material_override = reach.material_override
+	links.safe = RouteView.NEAR
+	links.dash = 1.0
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, _ghost, _pegs, selection, cursor, reach, route, eye, fog, bars, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, _ghost, _pegs, selection, cursor, reach, route, links, eye, fog, bars, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -189,9 +194,9 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 				_built_on[cell] = true
 			for cell: Vector2i in building.posts + building.gates + building.bulwarks + building.up.keys():
 				_built_on[cell] = true
-		if sim.map.dark.size() != _seen_dark:  # The neighbors have left their clearing.
+		if sim.map.dark.size() != _seen_dark:  # The neighbors have left their clearing, or hogs have rooted it up.
 			_seen_dark = sim.map.dark.size()
-			land.show_kinds()
+			land.show_dark()
 		forest.refresh(_built_on)
 		_mark_trees(sim, camp_id, is_choosing)
 		buildings.show_piles(sim)
@@ -357,6 +362,15 @@ func show_other_reaches(middles: Array[Vector2], radius: float) -> void:
 ## The ways to the water, and the cells of them where nobody is on guard.
 func show_ways(ways: Array, open: Dictionary) -> void:
 	route.show_ways(ways, open, maxf(RouteView.WIDE, eye.size * LINE * 1.5))
+
+
+## Lines from a place of work to what is near it, and red ones to what is too far.
+func show_links(near: Array, far: Array) -> void:
+	var open := {}
+	for way: Array in far:
+		for at: Vector2 in way:
+			open[at] = true
+	links.show_ways(near + far, open, maxf(RouteView.THIN, eye.size * LINE * 0.5))
 
 
 ## Rings round the wells, for what has to stand near one.

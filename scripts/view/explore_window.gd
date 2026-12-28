@@ -307,10 +307,12 @@ func _about_neighbors() -> Array[Dictionary]:
 	var against := War.causes(_sim).keys() if _sim.war.is_on and not War.is_at_war(_sim) else []
 	if _sim.picks_work and _sim.war.is_on and Town.stands(_sim) and not War.is_at_war(_sim):
 		rows.append({"heading": "Patience", "text": WarWords.patience(_sim)})
-		var weighs := War.causes(_sim)
-		against.sort_custom(func(a: War.Cause, b: War.Cause) -> bool: return weighs[a] > weighs[b])
 	if not against.is_empty():
-		rows.append({"heading": "Against you", "text": "\n".join(against.map(func(cause: War.Cause) -> String: return WarWords.CAUSES[cause]))})
+		rows.append({"heading": "Against you", "text": WarWords.against(_sim)})
+	if _sim.interpreter != "" and Town.stands(_sim):
+		if not against.is_empty() and WarWords.for_you(_sim) != "":
+			rows.append({"heading": "For you", "text": WarWords.for_you(_sim)})
+		rows.append({"heading": "Interpreter", "text": "%s lives with them.\nGifts please them twice as much" % _sim.interpreter})
 	if them.last_visit >= 0 and (them.visits > 1 or not them.bargains_hard):
 		rows.append({"heading": "Last here", "text": Calendar.text(them.last_visit)})
 		rows.append({"heading": "Asked", "text": ("%d copper for a barrel of seed corn\n" % them.last_seed if Trading.sells_seed(_sim) else "") + "%d copper for a barrel of corn" % them.last_food})

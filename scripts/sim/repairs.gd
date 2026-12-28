@@ -5,6 +5,7 @@ extends RefCounted
 ## inspecting the rest, the most neglected first or what the player wants. Fixing one takes lumber by how far it was let go, and time by its age,
 ## until it is better built anew. One left broken for too long is a ruin, and only the player can have it built again.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -26,18 +27,22 @@ const REACH := 15.0  ## Cells from a workshop that its carpenters go.
 ## What each kind loses in a day of dry weather. Whatever isn't here doesn't break down.
 const WEARS := {
 	Defs.FISHING_STAGE: 8, Defs.SAIL_CHURCH: 10, Defs.HOG_PEN: 7, Defs.PUBLIC_HOUSE: 5,
-	Defs.COOK_FIRE: 5, Defs.STOREHOUSE: 5, Defs.BUNKHOUSE: 5, Defs.HOUSE: 5, Defs.SMOKEHOUSE: 5, Defs.COOPERAGE: 5, Defs.WATER_HOUSE: 5,
+	Defs.COOK_FIRE: 5, Defs.STOREHOUSE: 5, Defs.BUNKHOUSE: 5, Defs.HUT: 5, Defs.HOUSE: 5, Defs.SMOKEHOUSE: 5, Defs.COOPERAGE: 5, Defs.WATER_HOUSE: 5,
 	Defs.HUNTING_CAMP: 5, Defs.WATCHTOWER: 5, Defs.INFIRMARY: 5, Defs.CLAPBOARD_YARD: 5, Defs.WATCH_HOUSE: 5,
 	Defs.KITCHEN: 4, Defs.CHAPEL: 4, Defs.PALISADE: 4,
+	Defs.BULWARK: 0,  # Whoever looks after the wall sees to those. They only close if raiders burn them.
 }
 const WET := 150  ## Percent of that in rain, or with snow lying on the roofs.
 const RISK := 7000  ## Out of 100000: the chance in a day that one as neglected as can be breaks down. It goes by the square.
+const SOUND := 100  ## With no more wear than this it can't.
+const NEW_FOR := 30  ## Nor in so many days after it was built.
 const DUE := 80  ## Carpenters come to inspect it once it is this much worse than they last left it.
 const LOOKS_WORN := 250  ## Word gets round that things are wearing out.
 ## Old buildings can't be made as good as new: this much stays, for all that has ever been put right, up to a most.
 const STAYS := 10
 const MOST_STAYS := 350
 const INSPECTS := B.TICKS_PER_DAY  ## Work, for one person, to look a new building over.
+const NEVER_FALL: Array[String] = [Defs.PALISADE, Defs.BULWARK]
 const WHILE_BROKEN := 50  ## Percent: how well a wall or a home does what it is for, as neither is ever shut.
 const RUIN_AFTER := 60  ## Days that one stands broken before it falls in.
 const LUMBER := 60  ## Percent of what it was built of, to fix one that nobody ever looked after.
@@ -68,15 +73,15 @@ static func new_day(sim: Colony) -> void:
 		elif wears(building):
 			building.wear = mini(FULL, building.wear + _wear_today(sim, building, pace))
 			if building.broken:
-				if sim.day() >= building.broke_on + RUIN_AFTER and building.kind != Defs.PALISADE and building.renewed == 0:
+				if sim.day() >= building.broke_on + RUIN_AFTER and building.kind not in NEVER_FALL and building.renewed == 0:
 					fall_in(sim, building)
-			elif not _is_busy(building) and sim.rng.randi_range(1, 100000) <= risk(building):
+			elif sim.day() - building.built_on >= NEW_FOR and not _is_busy(building) and sim.rng.randi_range(1, 100000) <= risk(building):
 				break_down(sim, building)
 
 
 ## The chance that it breaks down today, out of 100000.
 static func risk(building: Building) -> int:
-	return RISK * building.wear / FULL * building.wear / FULL
+	return 0 if building.wear <= SOUND else RISK * building.wear / FULL * building.wear / FULL
 
 
 ## Whether people are at work on it already.
@@ -104,6 +109,25 @@ static func _wear_today(sim: Colony, building: Building, pace: int) -> int:
 static func break_down(sim: Colony, building: Building) -> void:
 	if building.broken or not wears(building) or _is_busy(building):
 		return
+	_shut_down(sim, building)
+	sim.tell({"kind": "broke", "name": building.title(), "is_home": building.def().has("homes") and int(building.def()["homes"]) > 0, "is_wall": building.kind == Defs.PALISADE, "seen_to": is_seen_to(sim, building)})
+
+
+## Raiders have burned it. It stands, but all of it has to be put right. With a bulwark shut, anyone can climb the wall beside it.
+static func burn(sim: Colony, building: Building) -> void:
+	if building.kind == Defs.HOMESTEAD and building.done:
+		Homesteads.burn(sim, building)
+		return
+	if not wears(building):
+		return
+	building.wear = FULL
+	building.renewing = false
+	if not building.broken:
+		_shut_down(sim, building)
+	sim.revision += 1
+
+
+static func _shut_down(sim: Colony, building: Building) -> void:
 	building.broken = true
 	building.broke_on = sim.day()
 	building.renewed = 0
@@ -118,7 +142,6 @@ static func break_down(sim: Colony, building: Building) -> void:
 	for settler in sim.settlers:  # Whoever was looking it over sees to this instead.
 		if settler.task == Settler.Task.MEND and settler.to_id == building.id:
 			settler.clear_task()
-	sim.tell({"kind": "broke", "name": building.title(), "is_home": building.def().has("homes") and int(building.def()["homes"]) > 0, "is_wall": building.kind == Defs.PALISADE, "seen_to": is_seen_to(sim, building)})
 	sim.revision += 1
 
 
@@ -327,6 +350,7 @@ static func mend(sim: Colony, settler: Settler) -> void:
 	if building.renewing:
 		building.wear = 0
 		building.mended = 0
+		building.built_on = sim.day()
 	else:
 		_look_after(building)
 	_finish(sim, settler, building)

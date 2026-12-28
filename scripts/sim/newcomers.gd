@@ -91,6 +91,23 @@ static func bring_one(sim: Colony, name: String) -> Settler:
 	return who
 
 
+static func _names(sim: Colony) -> Array[String]:
+	var names: Array[String] = []
+	for settler in sim.settlers:
+		names.append(settler.name)
+	return names
+
+
+## The same with his wife. Gives the husband.
+static func bring_couple(sim: Colony, name: String) -> Settler:
+	bring_settlers(sim, 2, 1)
+	var wife: Settler = sim.settlers.back()
+	var who := sim.settler_by_id(wife.spouse)
+	who.name = name
+	wife.name = Names.wife_of(sim.rng, name, _names(sim))
+	return who
+
+
 static func _marry(sim: Colony, husband: Settler, wife: Settler, taken: Array[String]) -> void:
 	wife.is_woman = true
 	wife.skill = B.Skill.NONE

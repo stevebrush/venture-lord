@@ -7,8 +7,9 @@ const LandView := preload("res://scripts/view/map/land_view.gd")
 
 const LASTS := 3 * B.TICKS_PER_DAY
 const MOST := 240
-const FRESH := Color(0.42, 0.44, 0.10)
-const DRY := Color(0.27, 0.25, 0.11)
+const FRESH := Color(0.90, 0.85, 0.30)  ## Far yellower than any grass.
+const DRY := Color(0.66, 0.57, 0.20)
+const EDGE := Color(0.74, 0.70, 0.55)  ## Darker round the rim, so that it stands out on sand too.
 const OFF_THE_GROUND := 0.022
 
 var _land: LandView
@@ -33,14 +34,14 @@ func setup(land: LandView) -> void:
 static func _splash() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const EDGE: Array[float] = [1.0, 0.72, 0.95, 0.62, 0.88, 1.08, 0.70, 0.92, 0.66, 1.02, 0.78, 0.9]
+	const RIM: Array[float] = [1.0, 0.72, 0.95, 0.62, 0.88, 1.08, 0.70, 0.92, 0.66, 1.02, 0.78, 0.9]
 	for blob: Array in [[Vector2.ZERO, 0.22], [Vector2(0.27, 0.09), 0.06], [Vector2(-0.15, 0.25), 0.07], [Vector2(0.08, -0.28), 0.05]]:
-		for i in EDGE.size():
-			tool.set_color(Color.WHITE)
+		for i in RIM.size():
 			tool.set_normal(Vector3.UP)
-			var one: Vector2 = blob[0] + Vector2.from_angle(TAU * i / EDGE.size()) * EDGE[i] * float(blob[1])
-			var two: Vector2 = blob[0] + Vector2.from_angle(TAU * (i + 1) / EDGE.size()) * EDGE[(i + 1) % EDGE.size()] * float(blob[1])
+			var one: Vector2 = blob[0] + Vector2.from_angle(TAU * i / RIM.size()) * RIM[i] * float(blob[1])
+			var two: Vector2 = blob[0] + Vector2.from_angle(TAU * (i + 1) / RIM.size()) * RIM[(i + 1) % RIM.size()] * float(blob[1])
 			for point: Vector2 in [blob[0], one, two]:
+				tool.set_color(Color.WHITE if point == blob[0] else EDGE)
 				tool.add_vertex(Vector3(point.x, 0, point.y))
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true

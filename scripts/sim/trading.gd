@@ -109,7 +109,7 @@ static func trade(sim: Colony, seeds: int, barrels: int, for_axes: int, gift: bo
 	if gift:
 		near.gifts_had += 1
 		near.owes_gift = true
-		near.regard = mini(100, near.regard + B.REGARD_GIFT)
+		near.regard = mini(100, near.regard + B.REGARD_GIFT * (2 if near == sim.neighbors and sim.interpreter != "" else 1))
 	sim.seed_bought += seeds
 	sim.food_bought += bought
 	if party != null:

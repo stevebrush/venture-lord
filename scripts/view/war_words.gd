@@ -41,6 +41,7 @@ const CAUSES := {
 	War.Cause.BUILDINGS: "Every roof you put up",
 	War.Cause.WALL: "Your palisade, and what it is for",
 }
+const CALMS := {War.Calm.FRIENDSHIP: "Friendship", War.Calm.WORD: "Your word, or copper paid", War.Calm.GUARDS: "Men on your walls", War.Calm.WALL: "A wall with no way over it"}
 const REASONS := {
 	War.Cause.DISLIKE: "They've no love for us, and we've given them little cause.",
 	War.Cause.OUTPOSTS: "It's our outposts, I think. That's their country we've put them in.",
@@ -120,6 +121,35 @@ static func raid(sim: Colony) -> String:
 	var target := sim.building_by_id(fight.target)
 	var after := "the camp" if target == null else "the corn" if target.is_field() else "the %s" % target.title().to_lower()
 	return "Raiders! About %d of them, %s and making for %s." % [_about(fight.size), whence, after]
+
+
+## The line at the foot of the screen while a small raid goes on.
+static func under_attack(sim: Colony) -> String:
+	var fight := sim.war.battle
+	var target := sim.building_by_id(fight.target)
+	var what := "the camp" if target == null else "the %s" % target.title().to_lower()
+	if fight.is_over:
+		return "The raiders are running"
+	var hurt := fight.hurt + fight.dead.size()
+	return "Raiders are attacking %s!%s" % [what, "" if hurt == 0 else " %s hurt or killed" % Widgets.people(hurt)]
+
+
+## What came of it, in one line of news.
+static func raided(_sim: Colony, given: Dictionary) -> String:
+	var said := "The raiders are gone"
+	var took: Array[String] = []
+	if given["barrels"] > 0:
+		took.append(Widgets.barrels(given["barrels"]) + (" from the %s" % String(given["from"]).to_lower() if given["from"] != "" else ""))
+	if given["hogs"] > 0:
+		took.append("a hog" if given["hogs"] == 1 else "%d hogs" % given["hogs"])
+	said += ", with %s." % " and ".join(took) if not took.is_empty() else ", with nothing."
+	if given["trampled"] > 0:
+		said += " They trod down some of the crop."
+	if given["lit"] + given["towers"] > 0:
+		said += " They set fire to %s." % ("a building" if given["lit"] + given["towers"] == 1 else "%d buildings" % (given["lit"] + given["towers"]))
+	if given["hurt"] > 0:  # The dead are named beside it.
+		said += " %s hurt." % Widgets.people(given["hurt"])
+	return said
 
 
 ## Nobody counts them exactly.
@@ -231,6 +261,23 @@ static func word_kept(item: Dictionary) -> String:
 
 ## How near they are to doing something about it.
 static func patience(sim: Colony) -> String:
+	return _patience(sim) + ("\n%d against you. At %d they come" % [War.anger(sim), W.SMALL_AT if War.are_bold(sim) else War.raids_at(sim)] if sim.interpreter != "" else "")
+
+
+## What they have against the colony, the worst first, and with an interpreter how much, and what weighs against it.
+static func against(sim: Colony) -> String:
+	var weighs := War.causes(sim)
+	var order := weighs.keys()
+	order.sort_custom(func(a: War.Cause, b: War.Cause) -> bool: return weighs[a] > weighs[b])
+	return "\n".join(order.map(func(cause: War.Cause) -> String: return CAUSES[cause] + (": %d" % weighs[cause] if sim.interpreter != "" else "")))
+
+
+static func for_you(sim: Colony) -> String:
+	var calms := War.calms(sim)
+	return "\n".join(calms.keys().filter(func(calm: War.Calm) -> bool: return calms[calm] > 0).map(func(calm: War.Calm) -> String: return "%s: %d" % [CALMS[calm], calms[calm]]))
+
+
+static func _patience(sim: Colony) -> String:
 	var part := War.anger(sim) * 100 / W.SMALL_AT
 	if part >= 200:
 		return "Gone. They come in strength"
@@ -277,6 +324,11 @@ static func notice(sim: Colony, given: Dictionary) -> Dictionary:
 				"title": "Strangers at the edge of the woods", "facts": none, "build": Defs.PALISADE if Palisade.standing(sim).is_empty() else "",
 				"say": "There are men in the trees who don't come in, and don't answer. They're looking us over. %s I'd expect them back within days, with more." % REASONS[int(given["cause"])],
 			}
+		WarState.Notice.WALL:
+			return {
+				"title": "They'll be back", "facts": none, "build": Defs.PALISADE,
+				"say": "They walked in, took what they liked and walked out, and nobody saw them till they were here. %s Next time there'll be more. I want a palisade, sir, logs set on end, with bulwarks for men to shoot from. Only mind that they won't like the look of it." % REASONS[int(given["cause"])],
+			}
 		WarState.Notice.TOWER:
 			return {
 				"title": "Nobody saw them coming", "facts": none, "build": Defs.WATCHTOWER,
@@ -321,6 +373,8 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 		said.append("They broke in a gate that nobody was protecting." if given["forced"] == 1 else "They broke in the gates.")
 	if given.get("by_water", false):
 		said.append("They came in canoes, round the end of our wall.")
+	if given.get("bulwarks", 0) > 0:
+		said.append("They burned %s and drove our men out. Until it's fixed, anyone can climb the wall there." % "a bulwark" if given["bulwarks"] == 1 else "They burned %d of the bulwarks and drove our men out. Until they're fixed, anyone can climb the wall there." % given["bulwarks"])
 	var towers: int = given.get("towers", 0)
 	if towers > 0:
 		said.append("They put fire under %s, and the men had to jump for it." % ("the watchtower" if towers == 1 else "%d of the watchtowers" % towers))
@@ -336,6 +390,8 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 		said.append("They've trodden down %s of the corn." % ("a third" if given["trampled"] < 45 else "half" if given["trampled"] < 70 else "most"))
 	if given["revenge"]:
 		said.append("That was for %s. I think they've had their say." % they(sim))
+	elif given["fight"] == Battle.Kind.ATTACK and sim.picks_work:
+		said.append("Those were not all one people. The %s have friends, and they'd had enough of us." % sim.neighbors.people()["name"])
 	elif given["fight"] == Battle.Kind.ATTACK:
 		if given["guns"] > 0:
 			said.append("It was the ship's guns that broke them. When she sails, we'll have only what we can build. They'll watch from the long grass now, so tell men not to stray.")

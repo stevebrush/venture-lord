@@ -14,6 +14,7 @@ const EDGE := 0.44  ## How far they keep from the rails.
 const DEN := Vector2(1.1, 1.0)  ## The corner of a pen that the shelter takes up.
 const ROAMS := 5  ## Cells from the landing place.
 const TROTS := 0.38  ## The part of the time that they are on the move.
+const PACE := 2.5  ## Cells in a second, on the way to a patch.
 const HIDE := Color(0.27, 0.150, 0.100)
 const DARK := Color(0.10, 0.070, 0.055)
 const SNOUT := Color(0.36, 0.20, 0.155)
@@ -21,6 +22,8 @@ const SNOUT := Color(0.36, 0.20, 0.155)
 var _land: LandView
 var _crowd := MultiMeshInstance3D.new()
 var _time := 0.0
+var _patches: Dictionary[int, Rect2i] = {}  ## Where those of each pen were last sent,
+var _gone: Dictionary[int, float] = {}  ## and how far they have got, from 0 at home to 1.
 var _open: Array[Vector2] = []  ## Where the loose ones can go.
 var _open_at := -1  ## The state of the map that was worked out for.
 
@@ -58,6 +61,7 @@ func show_state(sim: Colony, delta: float, speed: float) -> void:
 	if sim.hogs > 0:
 		var pens := Hogs.pens(sim)
 		for pen in pens:
+			_walk(pen, delta if speed > 0.0 else 0.0)
 			for i in mini(Hogs.here(sim, pen), MOST):
 				places.append(_place_of(_spots_in.bind(pen), pen.id * 53 + i))
 		if pens.is_empty():
@@ -95,7 +99,23 @@ func _spots_in(dice: int, pen: Building) -> Vector2:
 	var at := Vector2((dice & 1023) / 511.5 - 1.0, ((dice >> 10) & 1023) / 511.5 - 1.0) * half
 	if at.x < DEN.x - half.x - EDGE and at.y < DEN.y - half.y - EDGE:
 		at.y += DEN.y
-	return pen.middle() + pen.turned_round(at)
+	var home := pen.middle() + pen.turned_round(at)
+	var gone: float = _gone.get(pen.id, 0.0)
+	if gone <= 0.0:
+		return home
+	var patch: Rect2i = _patches[pen.id]
+	var there := Vector2(patch.position) + Vector2((dice & 1023) / 1023.0, ((dice >> 10) & 1023) / 1023.0) * Vector2(patch.size - Vector2i.ONE)
+	return home.lerp(there, gone)
+
+
+## The hogs of a pen trot to where they were sent, or home again.
+func _walk(pen: Building, delta: float) -> void:
+	if Hogs.is_out(pen):
+		_patches[pen.id] = Hogs.patch_of(pen)
+	if not _patches.has(pen.id):
+		return
+	var far := maxf(1.0, pen.middle().distance_to(Vector2(_patches[pen.id].get_center())))
+	_gone[pen.id] = move_toward(_gone.get(pen.id, 0.0), float(Hogs.is_out(pen)), delta * PACE / far)
 
 
 func _spot_outside(dice: int) -> Vector2:

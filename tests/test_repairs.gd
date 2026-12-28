@@ -87,7 +87,7 @@ func test_repairs_chance() -> void:
 		var sim := _colony(2)
 		_shop(sim)[0].closed = not is_open
 		for i in 6:
-			_place(sim, sim.map.landing + sim.map.inland() * 6 + Vector2i(sim.map.leftward()) * (i * 3 - 7), Defs.HOUSE)
+			_place(sim, sim.map.landing + sim.map.inland() * 6 + Vector2i(sim.map.leftward()) * (i * 3 - 7), Defs.HUT)
 		sim.apply_command({"type": "dev_finish", "id": 0})
 		for day in 100:
 			sim.news.clear()
@@ -290,18 +290,12 @@ func test_repairs_kitchen() -> void:
 	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
 
 
-## People go to serve a church when many long for one, and to nurse when there are sick.
+## People go to serve a church, and nursing is urgent when there are sick.
 func test_repairs_served() -> void:
 	var sim := _colony()
 	_shop(sim)
 	var chapel := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.CHAPEL)
 	sim.apply_command({"type": "dev_finish", "id": 0})
-	for settler in sim.settlers:
-		settler.needs[Needs.Need.FAITH] = 100
-	var before := Choosing.need(sim, chapel)
-	for settler in sim.settlers:
-		settler.needs[Needs.Need.FAITH] = 10
-	check(Choosing.need(sim, chapel) >= before + 30, "nobody minds that there is no one to read prayers")
 	_run_until(sim, func() -> bool: return not sim.workers_at(chapel.id).is_empty(), 8)
 	check(not sim.workers_at(chapel.id).is_empty(), "nobody serves the chapel")
 

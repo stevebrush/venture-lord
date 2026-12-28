@@ -2,9 +2,12 @@ extends RefCounted
 ## How people feel, and how fast that makes them work. complaints() says what is
 ## wrong, if anything.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -24,6 +27,9 @@ const Rats := preload("res://scripts/sim/rats.gd")
 
 ## What a chapel nearby makes easier to bear.
 const EASED_AT_CHAPEL: Array[B.Complaint] = [B.Complaint.GRIEF, B.Complaint.DEATHS, B.Complaint.SICK, B.Complaint.SICKLY, B.Complaint.UNBURIED]
+
+## What those on a homestead still mind.
+const ON_THEIR_OWN: Array[B.Complaint] = [B.Complaint.SICK, B.Complaint.GRIEF, B.Complaint.MARSH_AIR, B.Complaint.HUNGRY, B.Complaint.STARVING]
 
 ## By Needs.Need: what they say when they have none of it, and when they have plenty.
 const WANTING: Array[B.Complaint] = [B.Complaint.WEARY, B.Complaint.LONELY, B.Complaint.NO_PRAYERS]
@@ -63,7 +69,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	var is_there := not Camp.sleeps_out(sim, settler)
 	if home != null and is_there and home.is_boggy_home():
 		add.call(B.Complaint.MARSH_AIR, B.COMPLAINTS[B.Complaint.MARSH_AIR])
-	if home != null and is_there and home.kind == Defs.BUNKHOUSE and Rats.bother(sim, home):
+	if home != null and is_there and home.kind in [Defs.BUNKHOUSE, Defs.HUT] and Rats.bother(sim, home):
 		add.call(B.Complaint.RATS, B.COMPLAINTS[B.Complaint.RATS])
 	if home != null and home.is_cold:
 		add.call(B.Complaint.NO_HEARTH, B.COMPLAINTS[B.Complaint.NO_HEARTH])
@@ -72,7 +78,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		if sim.day() - sim.last_rain < B.WET_FOR:
 			add.call(B.Complaint.RAIN, B.COMPLAINTS[B.Complaint.RAIN])
 	var site := sim.building_by_id(settler.site)
-	if site != null and settler.dislikes(site.work_kind()):
+	if not sim.picks_work and site != null and settler.dislikes(site.work_kind()):
 		var hated := B.Complaint.HATED_JOB
 		if settler.hates != site.work_kind():
 			hated = B.Complaint.HARD_LABOR
@@ -81,10 +87,11 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		add.call(B.Complaint.GRIEF, B.COMPLAINTS[B.Complaint.GRIEF] * settler.grief / B.GRIEVES_FOR)
 	var deaths := Health.deaths_lately(sim)
 	if deaths > B.FEW_DEATHS:
-		add.call(B.Complaint.DEATHS, maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS]))
+		var weighs := maxi(B.DEATHS_WEIGH_MOST, B.DEATHS_WEIGH * dead_share(sim)) if sim.picks_work else maxi(B.MOST_DEATHS, deaths * B.COMPLAINTS[B.Complaint.DEATHS])
+		add.call(B.Complaint.DEATHS, weighs)
 	var sickly := Health.count_sick(sim) * 100 / maxi(1, sim.settlers.size())
 	if settler.sick == 0 and sickly > B.FEW_SICK:
-		add.call(B.Complaint.SICKLY, B.COMPLAINTS[B.Complaint.SICKLY] * sickly / 100)
+		add.call(B.Complaint.SICKLY, maxi(B.SICKLY_WEIGHS_MOST, B.SICKLY_WEIGHS * sickly / 100) if sim.picks_work else B.COMPLAINTS[B.Complaint.SICKLY] * sickly / 100)
 	if not sim.bodies.is_empty() and settler.site >= 0 and not Burial.tends_graves(sim, settler) and Burial.lying_near(sim, settler.cell(), B.BODY_SEEN) > 0:
 		add.call(B.Complaint.UNBURIED, B.COMPLAINTS[B.Complaint.UNBURIED])
 	if sim.day() < settler.punished_until:
@@ -100,10 +107,16 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 			if settler.needs[need] < Needs.BARE:
 				var more := settler.lonely_for / B.LONELIER_EVERY if need == Needs.Need.COMPANY else 0
 				add.call(WANTING[need], maxi(B.LONELY_MOST, B.COMPLAINTS[WANTING[need]] - more))
-		if (home == null or home.kind != Defs.HOUSE) and sim.settler_by_id(settler.spouse) != null:
+		if Cards.has(sim, Cards.Card.PLANTERS) and not Homesteads.is_planter(sim, settler) and sim.settler_by_id(settler.spouse) != null:
 			add.call(B.Complaint.NO_HOME, B.COMPLAINTS[B.Complaint.NO_HOME])
+		if misses_chapel(sim) and Worship.has_sail(sim):  # Those with nowhere at all to pray long for it anyway.
+			add.call(B.Complaint.NO_CHAPEL, B.COMPLAINTS[B.Complaint.NO_CHAPEL])
 		if home != null and home.broken:
 			add.call(B.Complaint.LEAKS, B.COMPLAINTS[B.Complaint.LEAKS])
+	if Homesteads.is_settled(sim, settler):  # What goes on in the town is nothing to them.
+		for complaint: B.Complaint in found.keys():
+			if complaint not in ON_THEIR_OWN:
+				found.erase(complaint)
 	return found
 
 
@@ -115,7 +128,7 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 		found.append({
 			Settler.Meal.BAKED: B.Pleasure.BREAD, Settler.Meal.GOOD: B.Pleasure.GOOD_MEAL, Settler.Meal.HEARTY: B.Pleasure.HEARTY_MEAL,
 		}.get(settler.last_meal, B.Pleasure.HOT_MEAL))
-	if Households.house_of(sim, settler) != null:
+	if Households.house_of(sim, settler) != null or Homesteads.is_settled(sim, settler):
 		found.append(B.Pleasure.OWN_HOME)
 	elif settler.home != 0 and not sim.building_by_id(settler.home).is_cold:
 		# When it is new, or when they would be miserable without it.
@@ -126,7 +139,7 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 	var site := sim.building_by_id(settler.site)
 	if site != null and settler.is_good_at(site.work_kind()):
 		found.append(B.Pleasure.GOOD_AT_IT)
-	elif site != null and site.work_kind() != Defs.Work.NONE and settler.prefers() == site.work_kind():
+	elif not sim.picks_work and site != null and site.work_kind() != Defs.Work.NONE and settler.prefers() == site.work_kind():
 		found.append(B.Pleasure.LIKES_IT)
 	if sim.day() - sim.last_harvest < B.NEWS_REMEMBERED:
 		found.append(B.Pleasure.HARVEST)
@@ -154,12 +167,37 @@ static func morale_ahead(sim: Colony, settler: Settler) -> int:
 	var total := 100
 	var found := complaints(sim, settler)
 	for complaint in found:
-		total += found[complaint]
+		total += found[complaint] if complaint != B.Complaint.NO_CHAPEL else 0  # That is only the reason for the most there is.
 	if PrivateStore.is_cheered(sim):
 		total += B.STORE_CHEERS
+	if Homesteads.is_settled(sim, settler):
+		return clampi(total + B.HOME_LIFTS, 0, 100)
 	if sim.picks_work and Households.house_of(sim, settler) != null:
 		total += B.HOME_LIFTS
-	return clampi(total, 0, 100)
+	var most := 100
+	if sim.picks_work and is_stricken(sim):
+		most = B.STRICKEN_MOST
+	elif misses_chapel(sim):
+		most = B.NO_CHAPEL_MOST
+	return clampi(total, 0, most)
+
+
+## How many of every 100 have died lately.
+static func dead_share(sim: Colony) -> int:
+	var deaths := Health.deaths_lately(sim)
+	return deaths * 100 / maxi(1, sim.settlers.size() + deaths)
+
+
+## Whether so many are sick, or have died, that nobody could be content.
+static func is_stricken(sim: Colony) -> bool:
+	return dead_share(sim) > B.STRICKEN or Health.count_sick(sim) * 100 / maxi(1, sim.settlers.size()) > B.STRICKEN
+
+
+## Whether people have been here long enough to want a proper church, and there is none that they can use.
+static func misses_chapel(sim: Colony) -> bool:
+	if not sim.picks_work or sim.day() < B.CHAPEL_FROM:
+		return false
+	return not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.CHAPEL and each.done and not each.is_shut())
 
 
 static func average_morale(sim: Colony) -> int:

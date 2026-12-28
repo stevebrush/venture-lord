@@ -5,6 +5,7 @@ extends RefCounted
 ## A building is paid for when it is started: the lumber it costs is set aside, and
 ## nobody else can use it. What can be built grows with what the colony has done.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -285,12 +286,12 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i, facing := 0
 	building.boggy = WorldMap.cells_in(building.rect()).any(func(spot: Vector2i) -> bool:
 		return sim.map.in_bounds(spot) and sim.map.terrain_at(spot) == WorldMap.Terrain.MARSH
 	)
-	if building.is_field():
+	if building.is_field() or kind == Defs.HOMESTEAD:
 		var total := 0
 		for spot in WorldMap.cells_in(building.rect()):
 			total += sim.map.soil_at(spot) if sim.map.in_bounds(spot) else 0
 		building.crop.soil = total / building.rect().get_area()
-		if sim.picks_work:
+		if sim.picks_work and building.is_field():
 			Crops.lay_out(sim, building)
 	if kind == Defs.WELL:
 		var inside := WorldMap.cells_in(building.rect()).filter(func(spot: Vector2i) -> bool: return sim.map.hollows.has(spot))
@@ -309,12 +310,14 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i, facing := 0
 ## camp, these trees, which can also be chosen later. Returns "" if it can. Doesn't check the ground it is on.
 static func start_problem(sim: Colony, plan: Building, workers: Array[int], trees: Array[Vector2i]) -> String:
 	var problem := _lumber_needed(sim, plan.def()["timber"]) if plan.kind != Defs.PALISADE else ""
+	if problem == "" and plan.kind == Defs.HOMESTEAD and Homesteads.couple_free(sim).is_empty():
+		problem = "It takes a couple with no homestead yet."
 	if problem == "" and not sim.picks_work:
 		problem = Crews.workers_problem(sim, plan, workers)
 	if problem == "" and plan.is_field() and not sim.picks_work and Farming.seed_to_spare(sim) < B.SEED_PER_FIELD:
 		problem = "You need seed corn to plant here."
-	if problem == "" and plan.kind == Defs.OUTPOST:
-		problem = Outposts.food_problem(sim)
+	if problem == "":
+		problem = Outposts.food_problem(sim, plan.kind)
 	if problem != "" or plan.kind != Defs.LUMBER_CAMP:
 		return problem
 	for cell in trees:
@@ -348,8 +351,11 @@ static func place_building(
 				sim.map.girdled[spot] = true
 	if kind == Defs.OUTPOST:
 		Outposts.found(sim, building)
+	elif Outposts.food_for(sim, kind) > 0:
+		Outposts.take_food(sim, Outposts.food_for(sim, kind))
 	_use_timber_on_site(sim, building)
 	if sim.picks_work:
+		Homesteads.settle(sim)
 		Choosing.look_round(sim)
 		return ""
 	return Crews.send_workers(sim, building.id, workers)
@@ -394,17 +400,22 @@ static func build(sim: Colony, settler: Settler) -> void:
 
 static func finish(sim: Colony, site: Building) -> void:
 	site.done = true
+	site.built_on = sim.day()
+	site.has_keeper = sim.picks_work and site.kind == Defs.HOG_PEN
 	if not site.is_open():
 		sim.map.block(site.rect())
 	elif site.kind == Defs.GRAVEYARD:
 		sim.map.wall_in(site.rect())
+	elif site.kind == Defs.HOMESTEAD:
+		sim.map.block(site.house_rect())
+		Homesteads.move_in(sim, site)
 	sim.revision += 1
 	for settler in sim.settlers:
 		if settler.task == Settler.Task.BUILD and settler.to_id == site.id:
 			settler.clear_task()
 	if site.job() in [Defs.Job.COOK, Defs.Job.SMOKE, Defs.Job.BREW]:
 		site.add(B.Good.TIMBER, B.START_FIREWOOD)
-	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST or site.def().has("staff"):
+	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST or site.def().has("staff") or site.has_keeper:
 		Crews.release(sim, site)
 	if site.kind == Defs.WATCHTOWER:
 		Militia.take_post(sim, site)

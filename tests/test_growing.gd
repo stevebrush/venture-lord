@@ -1,13 +1,21 @@
 extends "res://tests/test_colony.gd"
 ## What it takes to grow where people choose their own work: company, homes, and neighbors who mind every roof.
 
+const Fittings := preload("res://scripts/sim/fittings.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
+const Approach := preload("res://scripts/sim/approach.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const Rings := preload("res://tools/rings.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 
 
@@ -69,7 +77,10 @@ func test_growing_homes() -> void:
 	other.home = _built(sim, Defs.BUNKHOUSE).id
 	one.spouse = other.id
 	other.spouse = one.id
-	check(Morale.complaints(sim, other).has(B.Complaint.NO_HOME) and not Morale.complaints(sim, one).has(B.Complaint.NO_HOME), "who wants a house")
+	check(not Morale.complaints(sim, other).has(B.Complaint.NO_HOME), "a couple wants a homestead before anyone has thought of one")
+	sim.cards.append(Cards.Card.PLANTERS)
+	check(Morale.complaints(sim, other).has(B.Complaint.NO_HOME), "a couple doesn't want a homestead")
+	one.spouse = -1
 	other.spouse = -1
 	Needs.new_day(sim, one)
 	Needs.new_day(sim, other)
@@ -123,21 +134,125 @@ func test_growing_small_raids() -> void:
 		_built(sim, Defs.STOREHOUSE)
 	check(War.small_band(sim) >= few + 7, "no more of them for a bigger colony")
 	for i in 400:
-		if sim.war.next_raid < 0:
+		if sim.war.battle == null:
 			War._look_for_a_raid(sim)
-	check(War.has_begun(sim) and sim.war.notices.size() == 1 and not sim.war.is_only_advice(0), "nobody says that a palisade is wanted")
-	check_eq(WarWords.notice(sim, sim.war.notices[0])["build"], Defs.PALISADE, "what it opens")
-	sim.war.next_raid = -1
-	for i in 400:
-		if sim.war.next_raid < 0:
-			War._look_for_a_raid(sim)
-	check(sim.war.is_only_advice(1), "the game stops for it again")
-	War.raid(sim)
+	check(sim.war.notices.is_empty() and sim.war.next_raid < 0, "somebody sees them coming")
+	check(War.has_begun(sim), "nobody thinks of a palisade once they are here")
+	check(sim.war.battle.goes_on and not War.stops_the_clock(sim), "everything stops for so few")
 	check(sim.war.battle != null and sim.war.battle.kind != 0, "nobody comes")
-	check(not WarWords.raid(sim).is_empty(), "nothing is said")
+	check(not WarWords.under_attack(sim).is_empty(), "nothing is said")
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
+	var began := sim.tick_count
+	while sim.war.battle != null and sim.tick_count < began + 1000:
+		sim.tick()
+	check(sim.war.battle == null and sim.tick_count > began + 20, "no time passes while it goes on")
+	var given := sim.war.notices.map(func(each: Dictionary) -> int: return each["kind"])
+	check_eq(given, [WarState.Notice.RESULT, WarState.Notice.WALL], "what is said of it")
+	check(sim.war.is_only_advice(0) and not sim.war.is_only_advice(1), "which of them stops the game")
+	check_eq(WarWords.notice(sim, sim.war.notices[1])["build"], Defs.PALISADE, "what it opens")
+	check(not WarWords.raided(sim, sim.war.notices[0]).is_empty(), "nothing is said of how it ended")
+
+
+## Once they have had enough, and not before the spring, they come in force.
+func test_growing_in_force() -> void:
+	var sim := _survival()
+	sim.neighbors.regard = 40
+	for i in 70:
+		_built(sim, Defs.STOREHOUSE)
+	sim.tick_count = 200 * B.TICKS_PER_DAY
+	check(War.anger(sim) >= W.GREAT_AT and not War.is_furious(sim), "they come in force in the first winter")
+	sim.tick_count = 320 * B.TICKS_PER_DAY
+	check(War.is_furious(sim), "they never do")
+	for i in 20:
+		if sim.war.last_great < 0:
+			sim.war.battle = null
+			War.raid(sim)
+	check(sim.war.battle.size >= W.GREAT_SIZE.x and sim.war.battle.wall_burns > 0 and War.stops_the_clock(sim), "how they come")
+
+
+## What raiders burn is shut until it is fixed, and a wall can be climbed by a bulwark that is.
+func test_growing_burned() -> void:
+	var sim := _survival()
+	var store := _built(sim, Defs.BUNKHOUSE)
+	Fire.start_raid(sim, [store.id])
+	for i in B.FIRE_LASTS + 2:
+		Fire.update(sim)
+		sim.tick_count += 1
+	check(sim.buildings.has(store) and store.broken and not Fire.is_burning(sim), "it is gone")
+	sim.buildings.erase(store)
+	sim.war.attacks = 1
+	var made := Rings.round_the_camp(sim)
+	check_eq(sim.apply_command({"type": "raise_palisade", "corners": made.corners, "gates": made.gates, "bulwarks": made.bulwarks, "workers": [] as Array[int]}), "", "a wall")
+	var wall := Palisade.standing(sim)[0]
+	Palisade.finish_now(sim, wall)
+	check(Approach.is_walled(sim), "the camp is shut in")
+	var bulwark := Palisade.bulwark_at(sim, wall.bulwarks[0])
+	for i in W.MEN_TO_COVER:
+		sim.settlers[i].is_woman = false
+		sim.settlers[i].site = bulwark.id
+	var kept := Palisade.cover_now(sim, wall).size()
+	Repairs.burn(sim, bulwark)
+	check(bulwark.is_shut() and sim.workers_at(bulwark.id).is_empty(), "its men stay in it")
+	check(Palisade.cover_now(sim, wall).size() < kept, "nobody could climb there")
+	check(Approach.is_walled(sim), "the wall is gone")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.to_json() == sim.to_json(), "the same after loading")
+	sim.tick_count += (Repairs.RUIN_AFTER + 1) * B.TICKS_PER_DAY
+	sim.needs_off = false
+	Repairs.new_day(sim)
+	check(not bulwark.ruined, "it falls in")
+	Repairs._open_again(sim, bulwark)
+	check(not bulwark.is_shut(), "it never opens again")
+	_mount_a_cannon(sim, bulwark)
+
+
+## Only one bulwark can have it, and the neighbors mind.
+func _mount_a_cannon(sim: Colony, bulwark: Building) -> void:
+	check(not Fittings.may_fit(sim, bulwark), "there is a cannon with no gunner")
+	sim.cards.append(Cards.Card.GUNNER)
+	check(Fittings.may_fit(sim, bulwark), "it can't be mounted")
+	var before: int = Patience.growth(sim)[War.Cause.WALL]
+	bulwark.fitted = true
+	check_eq(Patience.growth(sim)[War.Cause.WALL], before + W.CANNON_ANGERS, "how much they mind")
+	var other: Building = Militia.on_walls(sim).filter(func(each: Building) -> bool: return each != bulwark)[0]
+	var lumber := Construction.lumber_to_spare(sim)
+	check_eq(sim.apply_command({"type": "fit", "id": other.id, "on": true}), "", "moving it")
+	check_eq(Construction.lumber_to_spare(sim), lumber, "the lumber after")
+	check(bulwark.fitted and Fittings.is_cannon_moving(sim), "it can be fired on the way")
+	check_eq(sim.apply_command({"type": "fit", "id": other.id, "on": false}), "", "stopping")
+	check(bulwark.fitted and Construction.lumber_to_spare(sim) == lumber and not Fittings.is_cannon_moving(sim), "it isn't back where it was")
+	Repairs.burn(sim, bulwark)
+	check(bulwark.fitted, "it burned with the bulwark")
+	sim.apply_command({"type": "fit", "id": other.id, "on": true})
+	other.making = Fittings.TICKS[Defs.BULWARK]
+	Fittings.fit(sim, sim.settlers[0], other)
+	check(other.fitted and not bulwark.fitted, "it isn't in one place")
+	check_eq(Patience.growth(sim)[War.Cause.WALL], before + W.CANNON_ANGERS, "how much they mind after")
+
+
+## Nobody is cheerful without a church, or content with many dead or sick.
+func test_growing_mood() -> void:
+	var sim := _survival()
+	var one := sim.settlers[0]
+	sim.tick_count = 30 * B.TICKS_PER_DAY
+	check(not Morale.misses_chapel(sim), "they want a church in the first weeks")
+	sim.tick_count = 70 * B.TICKS_PER_DAY
+	var sail := _built(sim, Defs.SAIL_CHURCH)
+	check(Morale.complaints(sim, one).has(B.Complaint.NO_CHAPEL) and Morale.morale_ahead(sim, one) <= B.NO_CHAPEL_MOST, "a sail is enough")
+	check(Widgets.mood(B.NO_CHAPEL_MOST) != "cheerful", "they are cheerful")
+	var chapel := _built(sim, Defs.CHAPEL)
+	check(not Morale.complaints(sim, one).has(B.Complaint.NO_CHAPEL), "a chapel isn't")
+	chapel.closed = true
+	check(Morale.misses_chapel(sim), "one that is shut will do")
+	chapel.closed = false
+	check(sail.done and not Morale.is_stricken(sim), "nobody is sick")
+	for i in 15:
+		sim.settlers[i + 1].sick = 100
+	check(Morale.is_stricken(sim) and Morale.morale_ahead(sim, one) <= B.STRICKEN_MOST, "nobody minds the sick")
+	check(Widgets.mood(B.STRICKEN_MOST) == "grumbling", "what it is called")
 
 
 ## Every cause has something said of it.

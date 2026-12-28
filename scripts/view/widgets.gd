@@ -1,6 +1,7 @@
 extends RefCounted
 ## The look of the game's panels, and the small controls they are made from.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
@@ -154,10 +155,16 @@ static func scene_picture(size: Vector2) -> TextureRect:
 ## What is going on at a building, in a few words, or "" if nothing is. Says if it
 ## is short of people.
 static func doing(sim: Colony, site: Building) -> String:
+	if site.done and Homesteads.is_one(site):
+		return "nobody lives there" if sim.workers_at(site.id).is_empty() else "a couple lives there"
 	var now := _doing(sim, site)
 	if sim.picks_work and site.takes_workers() and sim.workers_at(site.id).is_empty():
 		if site.closed:
 			return "closed"
+		if Choosing.limit(sim, site) > 0 and not Choosing.is_needed(sim, site):
+			return "not needed now"
+		if Choosing.limit(sim, site) > 0 and Choosing.is_too_far(sim, site):
+			return "too remote for anyone to come"
 		if Choosing.is_wanted(sim, site):
 			return "nobody has come to %s yet" % ("move it" if site.job() == Defs.Job.MOVE else "work here" if site.done else "take it down" if site.dismantling else "build it")
 	if now == "" or sim.workers_at(site.id).is_empty():
@@ -254,6 +261,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "serving ale" if PublicHouse.is_full(site) else "brewing ale"
 	if site.job() == Defs.Job.NURSE:
 		return "nursing the sick"
+	if site.job() == Defs.Job.HERD:
+		return "minding the hogs"
 	if site.job() == Defs.Job.PATROL:
 		return "guarding the stores"
 	if site.job() == Defs.Job.GUARD:
@@ -355,6 +364,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["not thought of", "Nobody has thought of building one yet."]
 		Defs.Unlock.CARD:
 			return ["needs a ship", "Nobody here knows how to make one. Somebody off a ship might."]
+		Defs.Unlock.STORE:
+			return ["needs a storehouse", "Build a storehouse first."]
 		Defs.Unlock.WAR, Defs.Unlock.RAID:
 			return ["not needed", "Nobody has given you cause to."]
 		Defs.Unlock.SPRING:
@@ -378,7 +389,7 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 ## What a kind of building is for, in a few words. The rest is for the player to find out.
 const CROPS := {Crops.Kind.MAIZE: "Corn", Crops.Kind.PEAS: "Peas", Crops.Kind.BEANS: "Beans and squash", Crops.Kind.WHEAT: "Wheat"}
 ## What is being done to them. See fittings.gd.
-const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone"}
+const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone", Defs.BULWARK: "mounting the cannon"}
 const PURPOSES := {
 	Defs.LUMBER_CAMP: "Fells the closest trees, for lumber.",
 	Defs.COOK_FIRE: "Hot meals, which make food go further than eating it cold.",
@@ -390,6 +401,8 @@ const PURPOSES := {
 	Defs.WATCHTOWER: "A lookout with matchlocks. It gives warning, and keeps off a few. It is no wall.",
 	Defs.WELL: "Better water than the shore's, for those near it.",
 	Defs.BUNKHOUSE: "A cheap roof for thirty men, packed close.",
+	Defs.HUT: "A small bunkhouse for six, for those who work far out.",
+	Defs.HOMESTEAD: "A couple lives here for good, feeds itself and sends you what is left over.",
 	Defs.HOUSE: "A home for six. Dearer than a bunkhouse, but people live better.",
 	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
 	Defs.CHAPEL: "Somewhere to pray, which eases grief.",
@@ -600,6 +613,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return IDLE_WHY[why] if why == Choosing.Why.OFF else "idle: %s" % IDLE_WHY.get(why, "")
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
+	if Homesteads.is_settled(sim, settler):
+		return "sick, at home" if settler.sick > 0 else "tending the garden" if settler.task == Settler.Task.TEND else "at home"
 	var place := site.title().to_lower()
 	if settler.task == Settler.Task.HAUL and settler.to_id == Settler.TO_HAND:
 		return "fetching %s, %s" % [tools(settler.good, 1), place]
@@ -643,6 +658,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "serving at the public house"
 	if site.job() == Defs.Job.NURSE and settler.sick == 0:
 		return "nursing the sick"
+	if site.job() == Defs.Job.HERD and settler.sick == 0:
+		return "minding the hogs"
 	return "%s, %s" % ["sick" if settler.sick > 0 else "waiting", place]
 
 
@@ -668,13 +685,14 @@ static func graves_left(graveyard: Building) -> String:
 
 ## Why people have no work, where they choose their own.
 const IDLE_WHY := {
-	Choosing.Why.NO_PLACES: "every place is taken", Choosing.Why.NO_HEART: "no heart for it",
-	Choosing.Why.NOTHING_LIKED: "nothing worth doing", Choosing.Why.OFF: "between shifts",
+	Choosing.Why.NO_PLACES: "every place is taken", Choosing.Why.FAR: "only places too remote are left",
+	Choosing.Why.OFF: "between shifts",
 }
 ## And why they do what they do.
 const WORK_WHY := {
-	Choosing.Why.TRADE: "It's my trade.", Choosing.Why.LIKES: "I like this work.", Choosing.Why.FRIEND: "My friend works here.",
-	Choosing.Why.HUNGER: "We have to eat.", Choosing.Why.NEEDED: "It needs doing.", Choosing.Why.MUST: "I hate it, but somebody must.",
+	Choosing.Why.TRADE: "It's my trade.", Choosing.Why.URGENT: "It can't wait.", Choosing.Why.ASKED: "You asked for it.",
+	Choosing.Why.OWN: "It's our own place.",
+	Choosing.Why.GOOD: "It's a good place to work.", Choosing.Why.POOR: "The better places were taken.",
 }
 
 
@@ -770,7 +788,8 @@ const COMPLAINTS := {
 	B.Complaint.NO_TRADE: "The sailors have butter and cheese, and we may not buy it",
 	B.Complaint.PRIVATE_STORE: "The governor dines well, and we starve",
 	B.Complaint.LEAKS: "The roof leaks over my bed",
-	B.Complaint.NO_HOME: "A family wants a house of its own",
+	B.Complaint.NO_HOME: "A couple wants a homestead of its own",
+	B.Complaint.NO_CHAPEL: "A sail in the trees is no church",
 	B.Complaint.WEARY: "I could sleep for a week",
 	B.Complaint.LONELY: "There's nothing to do here but work",
 	B.Complaint.NO_PRAYERS: "It's long since I heard a prayer",

@@ -43,13 +43,12 @@ const WarState := preload("res://scripts/sim/war_state.gd")
 
 ## Why they are angry.
 enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, LAND, FIELDS, NUMBERS, SPREAD, BROKE_WORD, BUILDINGS, WALL }
+enum Calm { FRIENDSHIP, WORD, GUARDS, WALL }  ## What weighs against that.
 
 
 ## Whether people think of walls yet: once there has been any trouble, or once they have met the
-## neighbors, where there need never be any. Where people choose their own work it takes strangers in the woods.
+## neighbors, where there need never be any. Where people choose their own work it takes a raid, and nobody sees that coming.
 static func has_begun(sim: Colony) -> bool:
-	if sim.picks_work and sim.war.is_on and sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.STRANGERS):
-		return true
 	return sim.war.is_on and (
 		sim.war.quarrel >= 0 or sim.war.attacks > 0 or sim.war.next_raid >= 0 or sim.war.temper == Place.Temper.FRIENDLY and sim.neighbors.is_met and not sim.picks_work
 	)
@@ -105,6 +104,12 @@ static func keeps_away(sim: Colony) -> bool:
 ## Whether everything else waits while a fight goes on.
 static func stops_the_clock(sim: Colony) -> bool:
 	return sim.war.battle != null and not sim.war.battle.is_small()
+
+
+## Whether nobody looks for work or sees to themselves until it is over. They do while a small raid goes on, but for those
+## who are in it.
+static func keeps_everyone(sim: Colony) -> bool:
+	return sim.war.battle != null and not sim.war.battle.goes_on
 
 
 ## Whether someone has other things to think of than their work.
@@ -208,11 +213,19 @@ static func anger(sim: Colony) -> int:
 	var total := 0
 	for points: int in causes(sim).values():
 		total += points
-	total -= maxi(0, sim.neighbors.regard - W.FRIENDS_ABOVE) if sim.picks_work else maxi(0, sim.neighbors.regard - 55) / 2
-	total -= W.WORD_CALMS if Patience.has_peace_of_mind(sim) else 0
-	total -= W.GUARDS_PUT_OFF if Militia.guards(sim).size() >= 4 else 0
-	total -= W.WALL_PUTS_OFF if Approach.way_to(sim, Approach.best_place(sim)) == Approach.Way.HELD else 0
+	for points: int in calms(sim).values():
+		total -= points
 	return maxi(0, total)
+
+
+## What makes them think again, and by how much.
+static func calms(sim: Colony) -> Dictionary[Calm, int]:
+	return {
+		Calm.FRIENDSHIP: maxi(0, sim.neighbors.regard - W.FRIENDS_ABOVE) if sim.picks_work else maxi(0, sim.neighbors.regard - 55) / 2,
+		Calm.WORD: W.WORD_CALMS if Patience.has_peace_of_mind(sim) else 0,
+		Calm.GUARDS: W.GUARDS_PUT_OFF if Militia.guards(sim).size() >= 4 else 0,
+		Calm.WALL: W.WALL_PUTS_OFF if Approach.way_to(sim, Approach.best_place(sim)) == Approach.Way.HELD else 0,
+	}
 
 
 static func main_cause(sim: Colony) -> Cause:
@@ -236,7 +249,7 @@ static func may_raid(sim: Colony) -> bool:
 	)
 
 
-## The angrier they are, the sooner they come. Someone sees them about days before.
+## The angrier they are, the sooner they come. Someone sees them about days before, but not where people choose their own work.
 static func _look_for_a_raid(sim: Colony) -> void:
 	var odds := maxi(2, (anger(sim) - raids_at(sim)) / 4)
 	if sim.day() - sim.war.refused_on < W.REFUSED_LASTS:
@@ -245,9 +258,11 @@ static func _look_for_a_raid(sim: Colony) -> void:
 		odds = maxi(odds, W.WAR_ODDS)
 	if sim.rng.randi_range(1, 100) > odds:
 		return
-	var is_first := sim.picks_work and not has_begun(sim)
+	if sim.picks_work:
+		raid(sim)
+		return
 	sim.war.next_raid = sim.day() + sim.rng.randi_range(W.SIGNS_FIRST.x, W.SIGNS_FIRST.y)
-	sim.war.notice(WarState.Notice.STRANGERS, sim.day(), {"cause": main_cause(sim), "is_first": is_first})
+	sim.war.notice(WarState.Notice.STRANGERS, sim.day(), {"cause": main_cause(sim)})
 
 
 ## They come now. The first time it is with everyone they could call on.
@@ -262,12 +277,26 @@ static func raid(sim: Colony) -> void:
 		else:  # They burned nothing that time, with the ship's guns on them. They would have.
 			Fighting.begin(sim, Battle.Kind.ATTACK, W.FIRST_SIZE, 0 if Approach.is_walled(sim) else W.GREAT_BURNS)
 		return
+	if is_furious(sim) and sim.day() - sim.war.last_great >= W.GREAT_APART and sim.rng.randi_range(1, 100) <= W.GREAT_ODDS:
+		come_in_force(sim, mini(W.GREAT_SIZE.y, W.GREAT_SIZE.x + (anger(sim) - W.GREAT_AT) * W.GREAT_GROWS))
+		return
 	var fields := sim.buildings.filter(func(each: Building) -> bool: return each.is_field() and each.crop.state in [Crop.State.GROWING, Crop.State.RIPE])
 	var kind := Battle.Kind.FIELDS if not fields.is_empty() and sim.rng.randi_range(0, 1) == 0 else Battle.Kind.STORES
 	var size := Town.raiders(sim, clampi(W.RAID_SIZE.x + anger(sim) / 2, W.RAID_SIZE.x, W.RAID_SIZE.y))
 	if are_bold(sim) and not is_at_war(sim):
 		size = small_band(sim)
 	Fighting.begin(sim, kind, size, burns(size))
+
+
+## Whether they have had so much of the colony, where people choose their own work, that others would come with them.
+static func is_furious(sim: Colony) -> bool:
+	return sim.picks_work and anger(sim) >= W.GREAT_AT and sim.day() >= Calendar.days_until(0, W.GREAT_FROM)
+
+
+## All of them at once, with fire for the roofs and for any wall in their way.
+static func come_in_force(sim: Colony, size: int) -> void:
+	sim.war.last_great = sim.day()
+	Fighting.begin(sim, Battle.Kind.ATTACK, size, size / W.GREAT_FIRES)
 
 
 ## How many come for the stores when there is no war. As the colony grows, others come along with them.

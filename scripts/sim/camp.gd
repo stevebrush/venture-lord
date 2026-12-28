@@ -5,6 +5,7 @@ extends RefCounted
 ## there, and they are pitched somewhere else. Those who work too far from their beds to
 ## go home to them pitch theirs by their work.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -81,7 +82,7 @@ static func bed(sim: Colony, settler: Settler) -> Vector2i:
 static func is_inside(sim: Colony, settler: Settler, pitched: Dictionary[Vector2i, Array]) -> bool:
 	if Needs.is_indoors(sim, settler):
 		return true
-	if settler.site != 0 or settler.is_busy() or not settler.path.is_empty() or settler.refuses:
+	if settler.site != 0 and not Homesteads.is_settled(sim, settler) or settler.is_busy() or not settler.path.is_empty() or settler.refuses:
 		return false
 	var home := sim.building_by_id(settler.home)
 	if home != null:

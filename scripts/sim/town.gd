@@ -129,7 +129,7 @@ static func _let_their_friends_come(sim: Colony) -> void:
 	var war := sim.war
 	if war.friends_on < 0:
 		return
-	if sim.day() == war.friends_on - W.FRIENDS_SEEN:
+	if sim.day() == war.friends_on - W.FRIENDS_SEEN and not sim.picks_work:
 		war.notice(WarState.Notice.FRIENDS, sim.day())
 	if sim.day() < war.friends_on or war.battle != null:
 		return

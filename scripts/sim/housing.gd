@@ -1,6 +1,7 @@
 extends RefCounted
 ## Who lives in which bunkhouse or house.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -25,12 +26,12 @@ static func homes(sim: Colony) -> int:
 static func house_people(sim: Colony) -> void:
 	var room: Dictionary[int, int] = {}
 	for building in sim.buildings:
-		if building.homes() > 0:
+		if building.homes() > 0 and building.kind != Defs.HOMESTEAD:  # Those have their own. See homesteads.gd.
 			room[building.id] = building.homes()
 	for settler in sim.settlers:
 		if room.has(settler.home):
 			room[settler.home] -= 1
-		else:
+		elif not Homesteads.is_settled(sim, settler):
 			settler.home = 0
 	if room.is_empty():
 		return
@@ -48,7 +49,7 @@ static func house_people(sim: Colony) -> void:
 			break
 		_move_in(sim, settler, best, room)
 	# Out of the bunkhouses, and off the marsh.
-	for settler in _unhappiest(sim, func(each: Settler) -> bool: return each.home != 0 and not houses.has(each.home)):
+	for settler in _unhappiest(sim, func(each: Settler) -> bool: return room.has(each.home) and not houses.has(each.home)):
 		var better := room.keys().filter(func(id: int) -> bool:
 			if room[id] <= 0 or is_boggy.call(id) or (is_house.call(id) and _is_too_far(sim, settler, id)):
 				return false
@@ -65,7 +66,7 @@ static func house_people(sim: Colony) -> void:
 static func _move_near_work(sim: Colony, houses: Array, room: Dictionary[int, int]) -> void:
 	var stays := func(each: Settler) -> bool: return each.sick > 0 or sim.settler_by_id(each.spouse) != null
 	for settler in sim.settlers:
-		if settler.home == 0 or houses.has(settler.home) or stays.call(settler) or not _is_too_far(sim, settler, settler.home):
+		if not room.has(settler.home) or houses.has(settler.home) or stays.call(settler) or not _is_too_far(sim, settler, settler.home):
 			continue
 		var near := room.keys().filter(func(id: int) -> bool:
 			return not houses.has(id) and not sim.building_by_id(id).boggy and not _is_too_far(sim, settler, id)
@@ -89,6 +90,8 @@ static func _settle_near_work(sim: Colony, houses: Array, room: Dictionary[int, 
 	var couples: Array[Array] = []
 	var singles: Array[Array] = []
 	for settler in sim.settlers:
+		if Homesteads.is_settled(sim, settler):
+			continue
 		var spouse := sim.settler_by_id(settler.spouse)
 		if spouse == null:
 			singles.append([settler])

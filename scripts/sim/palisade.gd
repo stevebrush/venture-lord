@@ -593,6 +593,7 @@ static func _finish_if_done(sim: Colony, made: Building) -> void:
 	if not made.falling.is_empty() or not made.rising.is_empty():
 		return
 	made.done = true
+	made.built_on = sim.day()
 	var left := made.delivered + made.halves / 2
 	made.delivered = 0
 	made.halves = 0

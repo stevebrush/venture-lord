@@ -5,6 +5,7 @@ extends Node3D
 ## Start on a chosen map with:  Godot --path . -- --seed=42
 ## and the sea on other sides with:  --sea=west  or, for a cape,  --sea=south,east
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -26,6 +27,9 @@ const Hunting := preload("res://scripts/sim/hunting.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
+const JobRating := preload("res://scripts/sim/job_rating.gd")
+const RouteView := preload("res://scripts/view/map/route_view.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const MapView := preload("res://scripts/view/map/map_view.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
@@ -60,6 +64,7 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
+const FAR_LINES := 45  ## Cells, beyond which a line to what is too far would only be in the way.
 ## How far each kind of building reaches, for the ring drawn round it.
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.SAIL_CHURCH: B.SAIL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
@@ -142,6 +147,9 @@ var _spot_color := Outline.GOOD
 @onready var _weather: WeatherView = $Weather
 @onready var _hud: Hud = $Hud
 
+var _near := []  ## Lines from a place of work to what is close enough to it,
+var _far := []  ## and to what is not,
+var _links_from := []  ## and what they were worked out for.
 var _ways := []  ## To the water, for a water house or a watchtower that is chosen,
 var _ways_open := {}  ## the cells of them that nobody guards,
 var _ways_from := []  ## and what they were worked out for.
@@ -171,6 +179,8 @@ func _ready() -> void:
 		_open_on_orders.call_deferred()
 
 	_hud.speed_chosen.connect(set_speed)
+	_hud.zoomed.connect(func(by: int) -> void: _map.eye.change_zoom(by, get_viewport().get_visible_rect().size / 2.0))
+	_hud.raid_shown.connect(_show_the_raid)
 	_hud.build_toggled.connect(toggle_build)
 	_hud.build.closed.connect(toggle_build)
 	_hud.build.set_pictures(_map.picture_of)
@@ -313,6 +323,10 @@ func _ready() -> void:
 		_map.eye.locked = true
 		_hud.spoilage.open(sim)
 	)
+	_hud.window.patch_asked.connect(func(pen: Building) -> void:
+		open_building(pen.id)
+		set_tool(Hud.Tool.HOGS)
+	)
 	_hud.window.seeds_asked.connect(func(field: Building) -> void:
 		_map.eye.locked = true
 		_hud.seeds.open(sim, field)
@@ -390,7 +404,7 @@ func _process(delta: float) -> void:
 	_desk_was_shown = _desk_was_shown or _hud.desk.visible
 	if sim.war.battle == null:
 		_is_watching = false
-	elif not _is_watching and not _is_stopped() and sim.war.battle.order != Battle.Order.WAITING:
+	elif War.stops_the_clock(sim) and not _is_watching and not _is_stopped() and sim.war.battle.order != Battle.Order.WAITING:
 		_watch_the_fight()  # Nobody is asked about one, unless it is in their town.
 	if not _is_stopped() and not _stop_for_player():
 		_clock += delta * _speed * Pace.ticks_per_second()
@@ -422,6 +436,7 @@ func _process(delta: float) -> void:
 	_check_plan()
 	_hud.show_state(sim)
 	_hud.show_planning(_is_planning())
+	_hud.show_zoom(_map.eye.can_zoom(1), _map.eye.can_zoom(-1))
 	_hud.overview.refresh(_map.eye, delta)
 	var shown := sim.building_by_id(_selected)
 	_hud.show_dev(sim, shown != null and not shown.done and not shown.is_ruin())
@@ -566,7 +581,7 @@ func _stop_for_player() -> bool:
 		_notices_read += 1
 	elif not sim.fire.is_empty() and sim.fire["began"] > _fire_seen and not (sim.fire["by_raiders"] and sim.war.battle != null):
 		_fire_seen = sim.fire["began"]
-		if not Fire.can_choose(sim):
+		if not Fire.can_choose(sim) or Fire.only_scorches(sim):
 			return false
 		put_tool_away()
 		_clock = 0.0
@@ -634,6 +649,12 @@ func _watch_the_fight() -> void:
 	set_speed(1)
 	if sim.war.battle != null:
 		_map.eye.visit(Vector2(sim.war.battle.place).lerp(Vector2(sim.war.battle.from), 0.3), TOWN_ZOOM)
+
+
+## Goes to a small raid, only if the player wants to.
+func _show_the_raid() -> void:
+	if sim.war.battle != null and not _map.eye.locked:
+		_map.eye.glide_to(Vector2(sim.war.battle.place), TOWN_ZOOM)
 
 
 ## Everything stops until the player has dealt with the visitors.
@@ -968,6 +989,9 @@ func _press(at: Vector2) -> void:
 				open_building(sim.building_at(cell).id)
 			else:
 				_place(_kind, _footprint(cell).position)
+		Hud.Tool.HOGS:
+			if command({"type": "send_hogs", "id": _selected, "cell": Hogs.patch_round(sim, cell).position}):
+				put_tool_away()
 		_:
 			var building := _map.building_at(sim, at)
 			var who := _map.settler_at(sim, at) if sim.picks_work and (building == null or building.is_open() or building.kind == Defs.LANDING) else null
@@ -1161,13 +1185,19 @@ func _show_mouse(mouse: Vector2) -> void:
 			_spot_color = _color_for(plan)
 			_map.show_ghost(plan if _spot_problem == "" else null, _has_drawback(plan))
 		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
+	elif _tool == Hud.Tool.HOGS and sim.building_by_id(_selected) != null:
+		var patch := Hogs.patch_round(sim, cell)
+		_map.outline(_map.cursor, patch, Outline.GOOD if Hogs.patch_problem(sim, sim.building_by_id(_selected), patch) == "" else Outline.BAD)
+	elif _is_herd_out():
+		_map.outline(_map.cursor, Hogs.patch_of(sim.building_by_id(_selected)), Outline.SELECTED)
 	else:
 		_map.cursor.clear_area()
-	_hud.show_under_mouse(_describe(cell, mouse))
+	_hud.show_under_mouse(_describe(cell, mouse) + _rated(cell))
 	_map.signs.avoid = _hud.overview.get_global_rect() if _hud.overview.is_visible_in_tree() else Rect2()
 
 	_show_reach(cell)
 	_show_ways(cell)
+	_show_links(cell)
 	var selected := sim.building_by_id(_selected)
 	var is_over_map := _tool == Hud.Tool.LOOK and get_viewport().gui_get_hovered_control() == null
 	var pointed := _map.building_at(sim, mouse) if is_over_map else null
@@ -1185,6 +1215,12 @@ func _show_mouse(mouse: Vector2) -> void:
 		_map.outline(_map.selection, selected.rect(), Outline.SELECTED)
 	else:
 		_map.selection.clear_area()
+
+
+## Whether a hog pen is chosen whose hogs are at work somewhere.
+func _is_herd_out() -> bool:
+	var pen := sim.building_by_id(_selected)
+	return _tool == Hud.Tool.LOOK and pen != null and pen.kind == Defs.HOG_PEN and Hogs.is_out(pen)
 
 
 func _middle_of(rect: Rect2i) -> Vector2:
@@ -1208,7 +1244,7 @@ func _show_reach(cell: Vector2i) -> void:
 	elif selected != null:
 		kind = selected.kind
 		rect = selected.rect()
-	var radius: float = REACHES.get(kind, 0.0)
+	var radius: float = B.HOGS_ROAM if _tool == Hud.Tool.HOGS else REACHES.get(kind, 0.0)
 	_map.guarded.clear()
 	_map.watered.clear()
 	_map.show_wells([], 0.0)
@@ -1278,6 +1314,40 @@ func _show_ways(cell: Vector2i) -> void:
 	_map.show_ways(_ways, _ways_open)
 
 
+## Lines from the place of work that is being placed or is chosen to the closest bed, food, church and public house, red if
+## that is too far. What is still being built counts too. While something that gives one of those is placed, there are lines to the places it would help.
+func _show_links(cell: Vector2i) -> void:
+	var place := _plan if _plan != null else sim.building_by_id(_selected)
+	if _tool == Hud.Tool.BUILD:
+		place = _plan_at(cell)
+	elif _tool != Hud.Tool.LOOK:
+		place = null
+	if not sim.picks_work or place == null or place.dismantling or place.is_ruin():
+		_map.show_links([], [])
+		_links_from = []
+		return
+	var now := [place.id, place.kind, place.rect(), sim.revision, sim.day()]
+	if now != _links_from:
+		_links_from = now
+		_near = []
+		_far = []
+		var from := _middle_of(place.rect())
+		if JobRating.is_rated(place):
+			for part: JobRating.Part in JobRating.Part.values():
+				var closest := JobRating.closest(sim, place.rect(), part, true)
+				if closest == null or closest == place or place.kind in JobRating.GIVEN_BY[part]:
+					continue
+				var way := RouteView.straight(from, _middle_of(closest.rect()))
+				if JobRating.gap(place.rect(), closest.rect()) <= JobRating.WITHIN:
+					_near.append(way)
+				elif way.size() <= FAR_LINES:
+					_far.append(way)
+		if not place.done:
+			for helped in JobRating.would_help(sim, place.kind, place.rect()):
+				_near.append(RouteView.straight(from, _middle_of(helped.rect())))
+	_map.show_links(_near, _far)
+
+
 ## The outline for a building that could go where it is.
 func _color_for(plan: Building) -> Color:
 	return Outline.POOR if _has_drawback(plan) else Outline.GOOD
@@ -1287,15 +1357,26 @@ func _color_for(plan: Building) -> Color:
 ## food would spoil, or corn would do badly or not grow this year.
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet and not sim.picks_work) or (
-		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
+		(plan.is_field() or plan.kind == Defs.HOMESTEAD) and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and plan.is_field() and not Farming.grows_this_year(sim, plan)))
 	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
 	))
 
 
+## How good a place it would be to work at, while it is being placed.
+func _rated(cell: Vector2i) -> String:
+	if _tool != Hud.Tool.BUILD or not sim.picks_work or _spot_problem != "" or not JobRating.is_rated(_plan_at(cell)):
+		return ""
+	return ". Rating: %d of 4" % JobRating.parts_for(sim, _plan_at(cell), true).size()
+
+
 func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	if _tool == Hud.Tool.WALL:
 		return _describe_wall(cell)
+	if _tool == Hud.Tool.HOGS:
+		var pen := sim.building_by_id(_selected)
+		var why_not := Hogs.patch_problem(sim, pen, Hogs.patch_round(sim, cell)) if pen != null else ""
+		return why_not if why_not != "" or pen == null else "Rich ground in about %s, with no stumps" % Widgets.days(Hogs.days_for(sim, pen))
 	if _tool == Hud.Tool.BUILD:
 		if _spot_problem != "":
 			# What is under the trees is worth knowing before they are cut.
@@ -1312,7 +1393,10 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var table := "They'd eat with your cooks" if Households.has_cooks_near(sim, _middle_of(house.rect())) else "They'd eat at home, with %s" % Widgets.home_water(sim, house)
 			var near := Housing.workers_near(sim, house)
 			return "%s. %s close by. %s" % [ground, "Nobody works" if near == 0 else ("1 person works" if near == 1 else "%d people work" % near), table]
-		if _kind == Defs.BUNKHOUSE:
+		if _kind == Defs.HOMESTEAD:
+			var home := _plan_at(cell)
+			return "%s. About %s a year for you" % [Widgets.sentence(Widgets.soil(home.crop.soil)), Widgets.barrels(Homesteads.a_year(home))]
+		if _kind in [Defs.BUNKHOUSE, Defs.HUT]:
 			if _spot_color != Outline.POOR and Rats.bother(sim, _plan_at(cell)):
 				return "Dry ground, but close enough to the stores for their rats to run about it"
 			return "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"

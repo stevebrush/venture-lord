@@ -20,7 +20,7 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const KEEP_WORKING: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.PATROL, Defs.Job.SMOKE, Defs.Job.SERVE, Defs.Job.GUARD, Defs.Job.WATER, Defs.Job.NURSE]  ## On the Sabbath.
+const KEEP_WORKING: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.PATROL, Defs.Job.SMOKE, Defs.Job.SERVE, Defs.Job.GUARD, Defs.Job.WATER, Defs.Job.NURSE, Defs.Job.HERD]  ## On the Sabbath.
 
 
 static func chapels(sim: Colony) -> Array[Building]:
@@ -52,6 +52,11 @@ static func closest_chapel(sim: Colony, cell: Vector2i) -> Building:
 		if best == null or WorldMap.distance(chapel.rect().get_center(), cell) < WorldMap.distance(best.rect().get_center(), cell):
 			best = chapel
 	return best
+
+
+## Whether there is an old sail to pray under.
+static func has_sail(sim: Colony) -> bool:
+	return sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SAIL_CHURCH and each.done)
 
 
 ## Whoever is the colony's chaplain, alive, whether or not he is serving.

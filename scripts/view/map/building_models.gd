@@ -34,6 +34,8 @@ const BASKET := Color(0.45, 0.315, 0.16)
 const CORN := Color(0.66, 0.42, 0.06)
 const WATER := Color(0.05, 0.10, 0.12)
 const TENTS: Array[float] = [90.0, 35.0, 145.0, -35.0, 215.0]  ## Which way each tent of an outpost is from its middle, in degrees. The front is open.
+const HUT_WINDOWS: Array[Vector2] = [Vector2(0.05, 0.30)]
+const HOMESTEAD_CHIMNEY := Vector3(-1.93, 2.1, -1.0)
 const HOUSE_WINDOWS: Array[Vector2] = [Vector2(-0.36, 0.28), Vector2(-0.36, 0.76), Vector2(0.36, 0.28), Vector2(0.36, 0.76)]  ## Along each side, and up it.
 const BUNK_WINDOWS: Array[Vector2] = [
 	Vector2(-1.15, 0.28), Vector2(-0.40, 0.28), Vector2(0.40, 0.28), Vector2(1.15, 0.28),
@@ -124,6 +126,16 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				maker.box(at + Vector3(-0.24, 0.23, 0), Vector3(0.13, 0.06, 0.20), Color(0.86, 0.84, 0.79))
 				for x: float in [-0.28, 0.28]:
 					maker.box(at + Vector3(x, 0.10, 0), Vector3(0.04, 0.22, 0.26), TIMBER_DARK)
+		Defs.HUT:
+			_house(maker, thatch, size, 0.62, 1.32, DAUB, stage, false)
+			if stage >= 4:
+				for side: float in [-1.0, 1.0]:
+					_window(maker, Vector3(HUT_WINDOWS[0].x, HUT_WINDOWS[0].y, side * (size.y / 2.0 - INSET)), side)
+		Defs.HOMESTEAD:
+			var garden := Maker.new()
+			_homestead(maker, thatch, garden, size, stage, goods)
+			if not garden.points.is_empty():
+				garden.finish(mesh, _leaf)
 		Defs.HOUSE:
 			_family_house(maker, thatch, size, stage)
 		Defs.LANDING:
@@ -523,6 +535,52 @@ func _family_house(maker: Maker, thatch: Maker, size: Vector2, stage: int) -> vo
 	maker.box(Vector3(-half.x - 0.06, 2.10, 0), Vector3(0.17, 0.02, 0.17), BAND)
 
 
+## Posts and two rails all round, with a way in. In short pieces, so that it can follow the land.
+func _fence(maker: Maker, half: Vector2) -> void:
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for side in 4:
+		var from: Vector2 = corners[side] * half
+		var to: Vector2 = corners[(side + 1) % 4] * half
+		var turn := Basis(Vector3.UP, atan2(from.y - to.y, to.x - from.x))
+		for i in 8:
+			var post := from.lerp(to, i / 8.0)
+			maker.box(Vector3(post.x, 0.18, post.y), Vector3(0.055, 0.36, 0.055), TIMBER_DARK, turn)
+			if side == 2 and i in [3, 4]:  # The way in.
+				continue
+			var at := from.lerp(to, (i + 0.5) / 8.0)
+			for high: float in [0.14, 0.28]:
+				maker.box(Vector3(at.x, high, at.y), Vector3(from.distance_to(to) / 8.0, 0.035, 0.03), TIMBER, turn)
+
+
+## A house in one corner, and beds of corn, beans and wheat in the rest, with a fence round it all. `growth` is what
+## buildings_view.gd says: 0 in winter, then sprouts, tall, ripe and stubble.
+func _homestead(maker: Maker, thatch: Maker, garden: Maker, size: Vector2, stage: int, growth: int) -> void:
+	_family_house(maker, thatch, size / 2.0, stage)
+	for part: Maker in [maker, thatch]:
+		for i in part.points.size():
+			part.points[i] += Vector3(-size.x / 4.0, 0, -size.y / 4.0)
+	if stage < STAGES:
+		return
+	_fence(maker, size / 2.0 - Vector2(0.10, 0.10))
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var look: CornLook.Look = [CornLook.Look.BARE, CornLook.Look.SPROUTS, CornLook.Look.TALL, CornLook.Look.RIPE, CornLook.Look.STUBBLE][growth]
+	var green := Color(0.46, 0.34, 0.125) if growth >= 3 else Color(0.105, 0.235, 0.045)
+	var high: float = [0.0, 0.14, 0.55, 0.72, 0.09][growth]
+	for bed: Array in [[Vector2(1.0, -1.35), Crops.Kind.MAIZE], [Vector2(1.0, -0.50), Crops.Kind.MAIZE], [Vector2(1.0, 0.50), Crops.Kind.BEANS], [Vector2(1.0, 1.35), Crops.Kind.WHEAT], [Vector2(-1.05, 1.35), Crops.Kind.BEANS]]:
+		var middle: Vector2 = bed[0]
+		garden.box(Vector3(middle.x, 0.02, middle.y), Vector3(1.55, 0.07, 0.55), EARTH * 0.85)
+		if growth == 0:
+			continue
+		for i in 4:
+			var foot := Vector3(middle.x - 0.57 + i * 0.38, 0.05, middle.y)
+			if bed[1] == Crops.Kind.MAIZE:
+				for each in 3:
+					_stalk(garden, foot + Vector3(dice.randf_range(-0.08, 0.08), 0, dice.randf_range(-0.15, 0.15)), high * dice.randf_range(0.85, 1.12), green * dice.randf_range(0.85, 1.15), dice, look)
+			else:
+				_other_crop(garden, bed[1], look, foot, green, dice)
+
+
 ## A small window in a wall of daub, with its shutters open.
 ## Windows down both long sides, once there are walls.
 func _side_windows(maker: Maker, size: Vector2, stage: int, along: Array) -> void:
@@ -548,7 +606,7 @@ func hearth_light(kind: String) -> ArrayMesh:
 	var number := 0
 	for side: float in [-1.0, 1.0]:
 		var out := Vector3(0, 0, side)
-		for window: Vector2 in {Defs.HOUSE: HOUSE_WINDOWS, Defs.PUBLIC_HOUSE: PUB_WINDOWS}.get(kind, BUNK_WINDOWS):
+		for window: Vector2 in {Defs.HUT: HUT_WINDOWS, Defs.HOUSE: HOUSE_WINDOWS, Defs.PUBLIC_HOUSE: PUB_WINDOWS}.get(kind, BUNK_WINDOWS):
 			var at := Vector3(window.x, window.y, side * (half.y + 0.040))
 			number += 1
 			_lit(maker, at, Vector2(WINDOW, WINDOW), out, Color(number / 16.0, 0, 1.0, 1.0))
@@ -954,6 +1012,8 @@ func _field(maker: Maker, dug: int) -> void:
 			maker.tube([[0.0, 0.19, 0.19], [0.055, 0.12, 0.12], [0.075, 0.02, 0.02]], 7, MOUND * (0.9 + (i * 5 + int(hill.x * 4)) % 4 * 0.06), Basis(), Vector3(x + hill.x, 0.01, z + hill.y))
 	if dug < SIDE * SIDE:
 		_stakes(maker, Vector2(SIDE, SIDE))
+	else:
+		_fence(maker, Vector2(SIDE, SIDE) * 0.485)
 
 
 ## The same on a steep slope: ridges that follow the hill, `along_z` if it falls away along x, each held up by a low
@@ -974,6 +1034,8 @@ func _hill_rows(maker: Maker, dug: int, along_z: bool) -> void:
 					maker.box(Vector3(stone.x, 0.04, stone.y), Vector3(0.09, 0.08, 0.09), STONE * (0.8 + part * 0.12))
 	if dug < SIDE * SIDE:
 		_stakes(maker, Vector2(SIDE, SIDE))
+	else:
+		_fence(maker, Vector2(SIDE, SIDE) * 0.485)
 
 
 ## Up to three stacks, side by side.

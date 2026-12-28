@@ -95,6 +95,16 @@ const AGAINST_HURRY := -5  ## For sending a ship home before she had done what s
 ## Hogs. See hogs.gd. Each breeds so many of these parts of another in a day, so that 3 are 60 in
 ## a year and a half. With no pen, one strays in every HOG_STRAYS days.
 const HOGS_BREED := 55
+const HOGS_BREED_OFTEN := 200  ## The same in Survival, where 3 fill a pen in about two months.
+## And all of this is only so there, where they are kept to clear ground and make it rich.
+const HOGS_IN_ONE_PEN := 10
+const HOGS_FEWEST := 2  ## Nobody takes the last of them.
+const PUBLIC_HOUSE_FOOD := 10  ## Barrels, to open its doors with.
+const HOG_PEN_FOOD := 10  ## Barrels, to get them used to coming home.
+const HOGS_ROAM := 25.0  ## Cells from the pen.
+const HOGS_ROOT := 400  ## What a patch takes. A full pen does 10 of it in a day, and a few hogs about 5.
+const HOGS_NEED_GROUND := 12  ## Cells of a patch, of 16, that have to be good for it.
+const HOGS_PORK := 40  ## Days of one hog foraging that come to a barrel.
 const HOGS_LEFT := 3  ## Sows that Newport leaves behind as he sails, at Jamestown.
 const HOGS_BREED_FROM := 140  ## 1 October 1607. They came ashore thin from the voyage.
 const HOG_WHOLE := 10000
@@ -250,7 +260,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS, NO_HOME,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS, NO_HOME, NO_CHAPEL,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -259,7 +269,7 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
-	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8,
+	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8,
 }
 ## With no company they mind it a point more for every so many days, up to a most. Where people choose their own work.
 const LONELIER_EVERY := 4
@@ -276,6 +286,15 @@ const DEATHS_REMEMBERED := 30
 const FEW_DEATHS := 1
 const MOST_DEATHS := -24
 const FEW_SICK := 10  ## Percent of everyone, that nobody else minds.
+## Where people choose their own work they mind both more, and the dead by what part of the colony they were.
+const DEATHS_WEIGH := -2  ## For each percent of everyone who died in those days,
+const DEATHS_WEIGH_MOST := -24  ## up to this.
+const SICKLY_WEIGHS := -80  ## In place of SICKLY,
+const SICKLY_WEIGHS_MOST := -14  ## up to this. More than that, and nobody would ever climb out of it.
+const STRICKEN := 10  ## With more than this percent sick, or dead in those days, nobody's morale goes above
+const STRICKEN_MOST := 50  ## this.
+const CHAPEL_FROM := 60  ## Days after landing from which people expect a proper church. Without one it goes no higher than
+const NO_CHAPEL_MOST := 72  ## this.
 ## People lose heart quickly, and are slow to get it back.
 const LOSES_A_DAY := 6
 const REGAINS_A_DAY := 1

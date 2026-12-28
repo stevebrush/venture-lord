@@ -5,7 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER, VISIT, MEND, BREW }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER, VISIT, MEND, BREW, HERD, TEND }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD, BAKED, GOOD, HEARTY }  ## BAKED is from a kitchen, and hot too. GOOD and HEARTY are in meals.gd.
 ## What makes people sick. CAUGHT is from someone they live with, and WOUND from fighting.
@@ -80,8 +80,7 @@ var finds := 0
 ## Where people work in shifts. See shifts.gd. How many ticks of this one are left, and until when they are free after one.
 var shift := 0
 var off_until := 0
-var last_site := 0  ## Where they worked last, and how many shifts running.
-var stints := 0
+var last_site := 0  ## Where they worked last.
 var packed := 0  ## Food they have with them, for work far from any. See Food.pack_first().
 var packed_bad := 0  ## How bad it is, like `ate`.
 
@@ -167,7 +166,7 @@ func is_working() -> bool:
 
 ## True when at work, or on the way to it.
 func has_work() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE, Task.COOPER, Task.DIG, Task.SPLIT, Task.BREW, Task.GUARD, Task.DRILL, Task.MEND]
+	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE, Task.COOPER, Task.DIG, Task.SPLIT, Task.BREW, Task.GUARD, Task.DRILL, Task.MEND, Task.TEND]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.
@@ -294,7 +293,6 @@ func to_dict() -> Dictionary:
 		"shift": shift,
 		"off_until": off_until,
 		"last_site": last_site,
-		"stints": stints,
 		"packed_bad": packed_bad,
 	}
 
@@ -362,7 +360,6 @@ func from_dict(data: Dictionary) -> void:
 	shift = int(data["shift"])
 	off_until = int(data["off_until"])
 	last_site = int(data["last_site"])
-	stints = int(data["stints"])
 	finds = int(data["finds"])
 	packed = int(data["packed"])
 	packed_bad = int(data["packed_bad"])

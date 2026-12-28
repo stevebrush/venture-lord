@@ -1,7 +1,8 @@
 extends RefCounted
 ## What can be done to a building that stands, for lumber and some days' work, once somebody has come who knows how
 ## (see cards.gd): a storehouse gets tight casks and cats, so that half as much spoils and rats get half as much,
-## and a well is lined with stone.
+## a well is lined with stone, and a bulwark gets the one cannon there is. That can be
+## moved to another for no lumber, but can't be fired from when the work begins until it is done.
 ##
 ## How long a well lasts is here too, where people choose their own work. It is sweet when it is dug. Without
 ## a lining it turns foul in the heat of every summer, and after about a year it is foul for good, as the first
@@ -19,9 +20,9 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
-const TAKES := {Defs.STOREHOUSE: Cards.Card.STOREKEEPER, Defs.WELL: Cards.Card.MASON}
-const COST := {Defs.STOREHOUSE: 15, Defs.WELL: 20}  ## Loads of lumber: for hoops and shelves, or a frame to build the wall round.
-const TICKS := {Defs.STOREHOUSE: 12 * B.TICKS_PER_DAY, Defs.WELL: 16 * B.TICKS_PER_DAY}  ## Work, for one person.
+const TAKES := {Defs.STOREHOUSE: Cards.Card.STOREKEEPER, Defs.WELL: Cards.Card.MASON, Defs.BULWARK: Cards.Card.GUNNER}
+const COST := {Defs.STOREHOUSE: 15, Defs.WELL: 20, Defs.BULWARK: 10}  ## Loads of lumber: for hoops and shelves, or a frame to build the wall round.
+const TICKS := {Defs.STOREHOUSE: 12 * B.TICKS_PER_DAY, Defs.WELL: 16 * B.TICKS_PER_DAY, Defs.BULWARK: 8 * B.TICKS_PER_DAY}  ## Work, for one person.
 
 const LASTS := 365  ## Days.
 const LINED_LASTS := 730
@@ -35,13 +36,32 @@ static func may_fit(sim: Colony, building: Building) -> bool:
 		sim.picks_work and TAKES.has(building.kind) and building.done and not building.fitted and not building.broken
 		and not building.dismantling and not building.emptying and Cards.has(sim, TAKES[building.kind])
 		and not (building.kind == Defs.WELL and has_gone_bad(sim, building))
+		and not (building.kind == Defs.BULWARK and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BULWARK and each.fitting and each != building))  # There is only one.
 	)
+
+
+## The bulwark that has the cannon, or null.
+static func cannon_at(sim: Colony) -> Building:
+	for each in sim.buildings:
+		if each.kind == Defs.BULWARK and each.fitted:
+			return each
+	return null
+
+
+## Whether it is on its way from one bulwark to another, or being mounted.
+static func is_cannon_moving(sim: Colony) -> bool:
+	return sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BULWARK and each.fitting)
+
+
+## Loads of lumber that it takes. The cannon brings its carriage along.
+static func cost(sim: Colony, building: Building) -> int:
+	return 0 if building.kind == Defs.BULWARK and cannon_at(sim) != null else COST[building.kind]
 
 
 static func problem(sim: Colony, building: Building) -> String:
 	if building == null or not may_fit(sim, building) or building.fitting:
 		return "That can't be done there."
-	return Construction.in_hand_problem(sim, COST[building.kind])
+	return Construction.in_hand_problem(sim, cost(sim, building))
 
 
 ## Takes the lumber and has people come and do it, or gives it up and takes that back. The place is in use meanwhile.
@@ -57,7 +77,7 @@ static func set_fitting(sim: Colony, id: int, on: bool) -> String:
 	var why := problem(sim, building)
 	if why != "":
 		return why
-	Construction.take_lumber(sim, COST[building.kind])
+	Construction.take_lumber(sim, cost(sim, building))
 	building.fitting = true
 	building.making = 0
 	building.closed = false
@@ -68,7 +88,7 @@ static func set_fitting(sim: Colony, id: int, on: bool) -> String:
 
 static func give_up(sim: Colony, building: Building) -> void:
 	if building.fitting:
-		sim.buildings[0].add(B.Good.TIMBER, COST[building.kind])  # Back at the landing place.
+		sim.buildings[0].add(B.Good.TIMBER, cost(sim, building))  # Back at the landing place.
 		building.fitting = false
 		building.making = 0
 
@@ -80,6 +100,8 @@ static func fit(sim: Colony, settler: Settler, building: Building) -> void:
 		return
 	building.making = 0
 	building.fitting = false
+	if building.kind == Defs.BULWARK and cannon_at(sim) != null:
+		cannon_at(sim).fitted = false
 	building.fitted = true
 	if building.kind == Defs.WELL:
 		building.dug = sim.day()
@@ -87,6 +109,7 @@ static func fit(sim: Colony, settler: Settler, building: Building) -> void:
 		if other.task == Settler.Task.BUILD and other.to_id == building.id:
 			other.clear_task()
 	Crews.release(sim, building)
+	Choosing.look_round(sim)
 	sim.revision += 1
 
 

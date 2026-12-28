@@ -64,6 +64,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_meet"}  those who live past the edge of the map
 ##   {"type": "dev_term"}  the governor's three years are up
 ##   {"type": "dev_reputation", "reputation": int}  what London thinks of the governor
+##   {"type": "dev_card", "card": Cards.Card}  that one stays, whether or not a ship is in
 ##   {"type": "dev_cards"}  people offer to stay, as if a ship were in
 ##   {"type": "dev_wells"}  every well is about to go bad for good
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
@@ -173,6 +174,12 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			if not sim.picks_work:
 				return "Nobody offers to stay here."
 			Cards.deal(sim, true)
+			return ""
+		"dev_card":
+			if not sim.picks_work or sim.cards.has(command["card"]):
+				return "Nobody like that offers to stay here."
+			Cards.take(sim, command["card"], "Thomas Savage")
+			Construction.note_opened(sim)
 			return ""
 		"dev_wells":
 			for well in Water.wells(sim):
@@ -355,6 +362,9 @@ static func _raid(sim: Colony, size: int, from: Vector2i) -> String:
 		return "" if sim.war.battle != null else "Nobody is working far enough out."
 	sim.war.attacks += 1
 	sim.war.last_raid = sim.day()
+	if sim.picks_work and size >= W.WATCHED_FROM:
+		War.come_in_force(sim, size)
+		return "" if sim.war.battle != null else "There is no way for them to come."
 	Fighting.begin(sim, Battle.Kind.ATTACK if size >= W.BURNS_TWO_FROM else Battle.Kind.STORES, size, War.burns(size), from)
 	return "" if sim.war.battle != null else "There is no way for them to come."
 

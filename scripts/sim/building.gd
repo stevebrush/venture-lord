@@ -9,7 +9,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const PLANNED := -1  ## The id of a building that is still only being planned.
 
 ## A wall still stands in the way when it has broken down, and people go on living in a home.
-const NEVER_SHUT: Array[String] = [Defs.PALISADE, Defs.BUNKHOUSE, Defs.HOUSE]
+const NEVER_SHUT: Array[String] = [Defs.PALISADE, Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE]
 
 var id := PLANNED
 var kind := ""
@@ -41,6 +41,7 @@ var taint := 0  ## The same for the meals that are ready, as a hundred times the
 var boggy := false  ## Whether any of it stands on marsh.
 var fewer := 0  ## How many people the player wants here, if not as many as it takes.
 var places := 0  ## How many may work here, where people choose for themselves, or 0 for all it takes. See choosing.gd.
+var missed := 0  ## Days running that nobody has come to work here, though they could. See choosing.gd.
 var closed := false  ## The player sent its people home, so nobody else goes there unasked.
 var emptying := false  ## A storehouse that people are to take everything out of.
 var dismantling := false  ## Being taken down: not `done`, with `work` running back to nothing. See dismantling.gd.
@@ -55,6 +56,9 @@ var carting := false  ## A lumber camp whose people are building carts, with `ma
 var carted := false  ## They have them.
 var upgrading := false  ## A cook fire that is being made into a kitchen, with `making` for how far. See kitchens.gd.
 var fitting := false  ## A storehouse or a well that is having what is in fittings.gd done to it, with `making` for how far.
+var patch := Vector2i(-1, -1)  ## Where the hogs of this pen are at work: its corner, or (-1, -1) while they are at home.
+var rooted := 0  ## How far along that is, out of HOGS_ROOT.
+var has_keeper := false  ## Only for a hog pen: somebody works there.
 var fitted := false  ## It has been.
 var dug := 0  ## The day a well was dug, or lined, where they go bad in time.
 var is_cold := false  ## A home that had no wood to burn today.
@@ -65,6 +69,7 @@ var ale := 0  ## Drinks ready at a public house,
 var is_dry := false  ## where the player has said not to brew any more.
 var broken := false  ## It has broken down, and is shut until carpenters have fixed it. See repairs.gd.
 var broke_on := 0  ## The day that it did.
+var built_on := -1000  ## The day it was finished, or built anew.
 var patching := 0  ## Work done on the next bit of that.
 var sawn := 0  ## At a workshop, what is left of the load they are using, in hundredths.
 var mend_first := false  ## The player wants it seen to before the rest.
@@ -107,6 +112,8 @@ func job() -> Defs.Job:
 		return Defs.Job.NONE
 	if boarding or carting or upgrading or fitting:
 		return Defs.Job.BOARD
+	if has_keeper and done:
+		return Defs.Job.HERD
 	return def()["job"] if done else Defs.Job.NONE
 
 
@@ -191,6 +198,11 @@ func rect() -> Rect2i:
 	return Rect2i(cell, Defs.size_of(kind, facing))
 
 
+## The corner of a homestead that its house stands in. Nobody can walk through that.
+func house_rect() -> Rect2i:
+	return Rect2i(Vector2i((middle() + turned_round(Vector2(-1, -1)) - Vector2(0.5, 0.5)).round()), Vector2i(2, 2))
+
+
 ## Its middle, in cells, which may be on the line between two.
 func middle() -> Vector2:
 	return Vector2(cell) + Vector2(rect().size - Vector2i.ONE) / 2.0
@@ -217,6 +229,8 @@ func is_beyond(spot: Vector2i, side: Vector2) -> bool:
 
 ## Whether there is, or could be, anything here for people to do.
 func takes_workers() -> bool:
+	if kind == Defs.HOMESTEAD and not dismantling and not ruined:  # Only its couple. See homesteads.gd.
+		return false
 	return holds_anything() if is_ruin() else not done or job() != Defs.Job.NONE
 
 
@@ -270,6 +284,8 @@ func _crew() -> Dictionary:
 		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
 	if done and def().has("staff"):
 		return {"workers": def()["staff"], "workers_fewest": 1}
+	if done and has_keeper and not dismantling and not is_ruin():
+		return {"workers": 1, "workers_fewest": 1}
 	return Defs.DEFS[Defs.LANDING] if emptying or dismantling or is_ruin() or (done and kind == Defs.OUTPOST) else def()
 
 
@@ -365,6 +381,7 @@ func to_dict() -> Dictionary:
 		"fewer": fewer,
 		"places": places,
 		"closed": closed,
+		"missed": missed,
 		"embers": embers,
 		"is_cold": is_cold,
 		"boarding": boarding,
@@ -375,6 +392,9 @@ func to_dict() -> Dictionary:
 		"carted": carted,
 		"fitting": fitting,
 		"fitted": fitted,
+		"has_keeper": has_keeper,
+		"patch": [patch.x, patch.y],
+		"rooted": rooted,
 		"dug": dug,
 		"emptying": emptying,
 		"dismantling": dismantling,
@@ -384,6 +404,7 @@ func to_dict() -> Dictionary:
 		"wear": wear,
 		"ruined": ruined,
 		"broken": broken,
+		"built_on": built_on,
 		"mended": mended,
 		"ale": ale,
 		"is_dry": is_dry,
@@ -436,6 +457,7 @@ func from_dict(data: Dictionary) -> void:
 	fewer = int(data["fewer"])
 	places = int(data["places"])
 	closed = data["closed"]
+	missed = int(data["missed"])
 	embers = int(data["embers"])
 	is_cold = data["is_cold"]
 	boarding = data["boarding"]
@@ -446,6 +468,9 @@ func from_dict(data: Dictionary) -> void:
 	carted = data["carted"]
 	fitting = data["fitting"]
 	fitted = data["fitted"]
+	has_keeper = data["has_keeper"]
+	patch = Vector2i(int(data["patch"][0]), int(data["patch"][1]))
+	rooted = int(data["rooted"])
 	dug = int(data["dug"])
 	emptying = data["emptying"]
 	dismantling = data["dismantling"]
@@ -455,6 +480,7 @@ func from_dict(data: Dictionary) -> void:
 	wear = int(data["wear"])
 	ruined = data["ruined"]
 	broken = data["broken"]
+	built_on = int(data["built_on"])
 	mended = int(data["mended"])
 	ale = int(data["ale"])
 	is_dry = data["is_dry"]

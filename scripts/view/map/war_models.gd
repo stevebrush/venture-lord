@@ -102,6 +102,36 @@ static func trench(maker: Maker) -> void:
 	maker.box(Vector3(-0.42, 0.15, 0.17), Vector3(0.04, 0.34, 0.04), HEWN)
 
 
+## The cannon on a bulwark, on its carriage, looking out over the logs.
+static func cannon(maker: Maker) -> void:
+	const BRONZE := Color(0.23, 0.155, 0.065)
+	var lying := Basis(Vector3.RIGHT, PI / 2.0 - 0.05)
+	var at := Vector3(0, BULWARK_FLOOR + 0.47, 0.10)
+	maker.tube([[-0.52, 0.03, 0.03], [-0.47, 0.050, 0.050], [-0.42, 0.125, 0.125], [0.05, 0.110, 0.110], [0.85, 0.080, 0.080], [0.90, 0.105, 0.105], [0.97, 0.098, 0.098], [0.971, 0.045, 0.045]], 12, BRONZE, lying, at)
+	for ring: float in [-0.20, 0.30]:
+		maker.tube([[ring, 0.128, 0.128], [ring + 0.05, 0.126, 0.126]], 12, BRONZE * 1.35, lying, at)
+	for side: float in [-1.0, 1.0]:
+		maker.box(Vector3(side * 0.15, BULWARK_FLOOR + 0.27, -0.05), Vector3(0.07, 0.30, 0.72), BuildingModels.TIMBER)
+		for z: float in [-0.28, 0.20]:
+			maker.tube([[-0.035, 0.11, 0.11], [0.035, 0.11, 0.11]], 10, BuildingModels.TIMBER_DARK, Basis(Vector3.FORWARD, PI / 2.0), Vector3(side * 0.23, BULWARK_FLOOR + 0.11, z))
+
+
+## One that raiders have burned: black logs, eaten down unevenly round scorched earth.
+static func burned_bulwark(maker: Maker) -> void:
+	const COUNT := 24
+	const SOOT := Color(0.040, 0.033, 0.029)
+	for i in COUNT:
+		var turn := TAU * i / COUNT
+		if absf(angle_difference(turn, -PI / 2.0)) < 0.42:
+			continue
+		var way := Vector2.from_angle(turn) * BULWARK_WIDE
+		var tall := TALL * (0.30 + absi(hash(i * 31)) % 9 * 0.075)
+		maker.tube([[-0.2, 0.115, 0.115], [tall * 0.8, 0.105, 0.105], [tall, 0.03, 0.05]], 6, SOOT * (0.8 + i % 3 * 0.35), Basis(), Vector3(way.x, 0, way.y))
+	maker.tube([[-0.2, BULWARK_WIDE, BULWARK_WIDE], [BULWARK_FLOOR * 0.45, BULWARK_WIDE * 0.9, BULWARK_WIDE * 0.9]], 16, Color(0.075, 0.060, 0.048))
+	for i in 4:  # What was the floor.
+		maker.box(Vector3(-0.42 + i * 0.27, BULWARK_FLOOR * 0.5, 0.12 * (i % 2)), Vector3(0.10, 0.06, 1.0 - i % 2 * 0.3), SOOT, Basis(Vector3.UP, 0.5 - i * 0.37))
+
+
 ## A short piece of it with a gate and a bulwark, for the picture in the Build window.
 static func sample(maker: Maker) -> void:
 	for x: int in [-1, 1]:

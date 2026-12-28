@@ -2,6 +2,7 @@ extends Node3D
 ## Every building, the goods lying about, and the corn in the fields.
 
 const Repairs := preload("res://scripts/sim/repairs.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
@@ -22,7 +23,7 @@ const BARRELS_SHOWN := 8  ## How many barrels each one drawn at the landing plac
 const LOADS_PER_LOG := 4.0
 const CORN_VARIANTS := 4
 const DRY_ENOUGH_TO_SHOW := 60  ## Percent of the rain it needs.
-const CHIMNEYS := {Defs.BUNKHOUSE: Vector3(0.75, 2.12, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0), Defs.PUBLIC_HOUSE: Vector3(-0.59, 2.08, 0)}  ## Where smoke leaves a home in winter, or a public house.
+const CHIMNEYS := {Defs.HUT: Vector3(-0.35, 1.62, 0), Defs.BUNKHOUSE: Vector3(0.75, 2.12, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0), Defs.PUBLIC_HOUSE: Vector3(-0.59, 2.08, 0)}  ## Where smoke leaves a home in winter, or a public house.
 const FLAT: Array[String] = [Defs.FIELD, Defs.LUMBER_CAMP]  ## Nothing to click on but the ground.
 
 
@@ -55,6 +56,7 @@ var _models: BuildingModels
 var _noise: Texture2D
 var _piles: Dictionary[Vector3i, MeshInstance3D] = {}
 var _corn: Dictionary[String, ArrayMesh] = {}
+var _bulwarks: Dictionary[int, Drawn] = {}  ## Only the boards before those that are shut. palisade_view.gd draws the rest.
 var _barred: ArrayMesh  ## See _bar().
 var _bodies: Dictionary[String, ArrayMesh] = {}
 var _boards := 0  ## Loads of clapboard, the same.
@@ -76,6 +78,8 @@ func show_state(sim: Colony) -> void:
 	var there: Dictionary[int, bool] = {}
 	for building in sim.buildings:
 		if building.kind in [Defs.PALISADE, Defs.BULWARK]:  # See palisade_view.gd.
+			if building.kind == Defs.BULWARK:
+				_show_bulwark(sim, building)
 			continue
 		there[building.id] = true
 		if drawn.has(building.id) and drawn[building.id].kind != building.kind:  # A cook fire made into a kitchen.
@@ -88,6 +92,22 @@ func show_state(sim: Colony) -> void:
 		if not there.has(id):
 			drawn[id].root.queue_free()
 			drawn.erase(id)
+	for id: int in _bulwarks.keys():
+		if sim.building_by_id(id) == null:
+			_bulwarks[id].root.queue_free()
+			_bulwarks.erase(id)
+
+
+func _show_bulwark(sim: Colony, building: Building) -> void:
+	var is_shut := sim.picks_work and building.is_shut()
+	if not _bulwarks.has(building.id):
+		if not is_shut:
+			return
+		var made := Drawn.new()
+		made.root.position = middle_of(building.rect())
+		add_child(made.root)
+		_bulwarks[building.id] = made
+	_bar(building, _bulwarks[building.id], is_shut, Vector2(2, 2))
 
 
 ## The dead lying where they fell. Whoever is carrying one is drawn with it.
@@ -273,6 +293,10 @@ func _raise(building: Building) -> Drawn:
 		smoke.amount = 26
 		smoke.color_ramp.set_color(0, Color(0.42, 0.42, 0.43, 0.55))
 		made.body.add_child(made.fire)
+	if building.kind == Defs.HOMESTEAD:
+		made.fire = fire(Vector3.ZERO, 0.0, BuildingModels.HOMESTEAD_CHIMNEY)
+		made.fire.get_child(0).hide()
+		made.body.add_child(made.fire)
 	if CHIMNEYS.has(building.kind):  # Its smoke, and its light in the windows. See Winter.
 		made.fire = fire(Vector3.ZERO, 0.0, CHIMNEYS[building.kind])
 		made.fire.get_child(0).hide()
@@ -342,12 +366,11 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 
 ## Boards across the way in, and a sign, before and behind a building, so that one of them shows whichever way the map is
 ## turned.
-func _bar(building: Building, made: Drawn, is_shut: bool) -> void:
+func _bar(building: Building, made: Drawn, is_shut: bool, size := Vector2(Defs.size_of(building.kind))) -> void:
 	if is_shut and made.bars == null:
 		made.bars = Node3D.new()
 		made.bars.rotation.y = building.facing * PI / 2.0
 		made.root.add_child(made.bars)
-		var size := Vector2(Defs.size_of(building.kind))
 		if _barred == null:
 			_barred = _models.barred_way()
 		var lift := _lift(building.rect())
@@ -417,6 +440,8 @@ func _goods(sim: Colony, building: Building) -> int:
 			return clampi(ceili(_boards / 5.0), 0, 8) if building.done else 0
 		Defs.WELL:  # Whether it is lined with stone.
 			return int(building.fitted)
+		Defs.HOMESTEAD:  # What is growing: 0 in winter, then sprouts, tall, ripe and stubble.
+			return [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 0, 0][int(Calendar.date(sim.day())["month"]) - 1] if building.done else 0
 		Defs.BUNKHOUSE:  # Whether its walls are boarded.
 			return int(building.boarded)
 		Defs.WORKSHOP:  # Lumber by the saw pit.

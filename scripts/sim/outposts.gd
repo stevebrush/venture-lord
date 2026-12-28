@@ -60,9 +60,18 @@ static func take_food(sim: Colony, count: int) -> Dictionary[B.Good, int]:
 	return taken
 
 
-static func food_problem(sim: Colony) -> String:
-	var there := food_in_store(sim)
-	return "You need %d barrels of food in store, and have %d." % [B.OUTPOST_FOOD, there] if there < B.OUTPOST_FOOD else ""
+## Barrels of food that go into a kind of building as it is begun. Only where food is what it is for, and never
+## for what gets a hungry colony out of trouble.
+static func food_for(sim: Colony, kind: String) -> int:
+	if kind == Defs.OUTPOST:
+		return B.OUTPOST_FOOD
+	return {Defs.HOG_PEN: B.HOG_PEN_FOOD, Defs.PUBLIC_HOUSE: B.PUBLIC_HOUSE_FOOD}.get(kind, 0) if sim.picks_work else 0
+
+
+static func food_problem(sim: Colony, kind: String) -> String:
+	var wanted := food_for(sim, kind)
+	var there := food_in_store(sim) if wanted > 0 else 0
+	return "You need %d barrels of food in store, and have %d." % [wanted, there] if there < wanted else ""
 
 
 # --- Putting one up ----------------------------------------------------------

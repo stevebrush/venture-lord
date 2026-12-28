@@ -66,6 +66,7 @@ const CLOTHES := {
 	Defs.Job.BREW: Color(0.52, 0.44, 0.30),  # An apron.
 	Defs.Job.MEND: Color(0.36, 0.215, 0.095),
 	Defs.Job.NURSE: Color(0.62, 0.60, 0.55),  # White linen.
+	Defs.Job.HERD: Color(0.27, 0.19, 0.12), Defs.Job.TEND: Color(0.20, 0.24, 0.12),
 	Defs.Job.GUARD: Color(0.10, 0.135, 0.21),
 	Defs.Job.WATER: Color(0.13, 0.20, 0.24),
 }
@@ -86,7 +87,7 @@ const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-0.62, 0.30), Vector2(0.35
 const WORK := {
 	Settler.Task.CHOP: ["chop", "axe"], Settler.Task.BUILD: ["hammer", "hammer"], Settler.Task.COOK: ["stir", ""],
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
-	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"],
+	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"], Settler.Task.HERD: ["stand", ""], Settler.Task.TEND: ["hoe", "hoe"],
 	Settler.Task.SMOKE: ["stir", ""], Settler.Task.BREW: ["stir", ""], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
 	Settler.Task.SPLIT: ["hammer", "hammer"], Settler.Task.GUARD: ["stand", "musket"], Settler.Task.DRILL: ["stand", "musket"], Settler.Task.MEND: ["hammer", "hammer"],
 }
@@ -348,10 +349,10 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	# The idle are in their tent or bunkhouse, but for a few whose trouble should be seen.
 	var in_despair := settler.morale < B.DESERTS_BELOW and settler.sick == 0
 	figure.root.visible = in_despair or sim.tick_count < settler.bandit_until or _keepers.has(settler.id) or not Camp.is_inside(sim, settler, tents)
-	if Needs.is_indoors(sim, settler) or BoatsView.is_out_of_sight(sim, settler) or battles != null and battles.is_hidden(sim, settler):
+	if Needs.is_indoors(sim, settler) or Needs.works_inside(sim, settler) or BoatsView.is_out_of_sight(sim, settler) or battles != null and battles.is_hidden(sim, settler):
 		figure.root.visible = false
 	var is_retching := retches(sim, settler) and figure.root.visible
-	if retches(sim, settler) and not is_retching and settler.path.is_empty() and settler.meal == 0 and not Needs.is_indoors(sim, settler) and (battles == null or not battles.is_hidden(sim, settler)) and not BoatsView.is_out_of_sight(sim, settler):
+	if retches(sim, settler) and not is_retching and settler.path.is_empty() and settler.meal == 0 and not Needs.is_indoors(sim, settler) and not Needs.works_inside(sim, settler) and (battles == null or not battles.is_hidden(sim, settler)) and not BoatsView.is_out_of_sight(sim, settler):
 		is_retching = true  # They come out of their tent or bunkhouse for it.
 		figure.root.visible = true
 	var shoved := settler.pos - figure.before

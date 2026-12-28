@@ -167,6 +167,8 @@ static func fetch_wood(sim: Colony, settler: Settler) -> bool:
 	if settler.home == 0 or settler.site < 0 or settler.sick > 0 or settler.refuses or not is_season(sim) or sim.needs_off:
 		return false
 	var home := sim.building_by_id(settler.home)
+	if not home.def().has("hearth"):  # A homestead sees to its own.
+		return false
 	var have := home.amount(B.Good.TIMBER)
 	var most := woodpile(home)
 	if have > most - B.LOAD[B.Good.TIMBER]:

@@ -39,8 +39,6 @@ func test_shifts_end() -> void:
 	_run_until(sim, func() -> bool: return cook.site != fire.id, 8)
 	check(cook.site != fire.id, "the shift never ends")
 	check(Shifts.is_off(sim, cook), "they aren't let go")
-	cook.stints = 5
-	check(Shifts.draw(cook, fire, false, 100) < Shifts.draw(cook, fire, true, 100), "nobody tires of a job")
 
 
 func test_shifts_starve_nobody() -> void:

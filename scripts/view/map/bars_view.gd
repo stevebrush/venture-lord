@@ -1,7 +1,7 @@
 extends CanvasLayer
-## Thin bars over buildings, drawn on the screen. The blue one is how far along the work is, on one that is being built, built anew
-## or fixed, and otherwise what state it is in. The gold one under it is for whatever is being added to it, such as carts.
-## Neither shows when there is nothing to tell.
+## Thin bars over buildings, drawn on the screen, while there is work being done on them. The blue one is how far along it is, on one
+## that is being built, built anew or fixed. The gold one is for whatever is being added to it, such as carts.
+## None says what state a building is in: that shows on the building itself.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -17,7 +17,6 @@ const WIDE := 44.0  ## Points.
 const HIGH := 5.0
 const THIN := 3.0
 const UNDER_SIGN := 19.0  ## How far below where a sign would hang.
-const AS_NEW := 90  ## Percent. In a better state than this, a bar would only be clutter.
 const BLUE := Color(0.27, 0.56, 0.86)
 const GOLD := Color(0.93, 0.72, 0.22)
 const EMPTY := Color(0.10, 0.08, 0.06, 0.72)
@@ -35,8 +34,8 @@ func show_state(sim: Colony, camera: Camera3D, over: Callable) -> void:
 	shown.clear()
 	var area := get_viewport().get_visible_rect().grow(WIDE)
 	for building in sim.buildings:
-		var parts := parts_of(sim, building)
-		if parts.x == NONE:
+		var parts := parts_of(building)
+		if parts == Vector2(NONE, NONE):
 			continue
 		var at := camera.unproject_position(over.call(building)) + Vector2(0, UNDER_SIGN)
 		if area.has_point(at):
@@ -44,22 +43,16 @@ func show_state(sim: Colony, camera: Camera3D, over: Callable) -> void:
 	_paper.queue_redraw()
 
 
-## How full the blue and the gold one are. If there is any gold, both show.
-static func parts_of(sim: Colony, building: Building) -> Vector2:
+## How full the blue and the gold one are.
+static func parts_of(building: Building) -> Vector2:
 	var gold := _added(building)
-	var blue := 1.0
+	var blue := NONE
 	if building.dismantling or building.is_ruin():
 		return Vector2(NONE, NONE)
 	if not building.done:
 		blue = building.progress()
-	elif building.renewing or building.broken:
+	elif building.renewing or building.broken and building.renewed > 0:
 		blue = building.renewed / float(Repairs.FULL)
-	elif sim.picks_work and Repairs.wears(building):
-		blue = Repairs.condition(building) / 100.0
-		if gold == NONE and blue * 100.0 >= AS_NEW:
-			return Vector2(NONE, NONE)
-	elif gold == NONE:
-		return Vector2(NONE, NONE)
 	return Vector2(blue, gold)
 
 
@@ -80,7 +73,8 @@ static func _added(building: Building) -> float:
 func _draw_all() -> void:
 	for each in shown:
 		var corner: Vector2 = each["at"] - Vector2(WIDE / 2.0, 0)
-		_bar(corner, HIGH, each["blue"], BLUE)
+		if each["blue"] != NONE:
+			_bar(corner, HIGH, each["blue"], BLUE)
 		if each["gold"] != NONE:
 			_bar(corner + Vector2(0, HIGH + 3.0), THIN, each["gold"], GOLD)
 

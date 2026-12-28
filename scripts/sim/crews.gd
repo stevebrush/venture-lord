@@ -2,6 +2,7 @@ extends RefCounted
 ## Who works where: how many a place takes, who is best for it, and sending people
 ## there or letting them go. Nobody is taken off one job for another.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -33,7 +34,7 @@ const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSK
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "digging for gold": 0, "splitting": 0, "mending": 0, "nursing": 0, "brewing": 0, "serving": 0, "taking a break": 0, "in the infirmary": 0, "fishing": 0, "hunting": 0, "on watch": 0, "on guard": 0, "drilling": 0, "reading prayers": 0,
+		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "digging for gold": 0, "splitting": 0, "mending": 0, "nursing": 0, "brewing": 0, "serving": 0, "minding the hogs": 0, "taking a break": 0, "in the infirmary": 0, "fishing": 0, "hunting": 0, "on watch": 0, "on guard": 0, "drilling": 0, "reading prayers": 0,
 		"planting": 0, "hoeing": 0, "picking": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"sick": 0, "waiting": 0, "refusing to work": 0,
 	}
@@ -78,7 +79,7 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 			Settler.Task.EAT:
 				counts["eating"] += 1
 			_:
-				var tends: String = {Defs.Job.SERVE: "reading prayers", Defs.Job.NURSE: "nursing", Defs.Job.BREW: "serving"}.get(building.job(), "")
+				var tends: String = {Defs.Job.SERVE: "reading prayers", Defs.Job.NURSE: "nursing", Defs.Job.BREW: "serving", Defs.Job.HERD: "minding the hogs"}.get(building.job(), "")
 				counts["refusing to work" if settler.refuses else (tends if tends != "" and (settler.sick == 0 or tends == "reading prayers") else ("sick" if settler.sick > 0 else "waiting"))] += 1
 	return counts
 
@@ -92,7 +93,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 		match building.job():
 			Defs.Job.FELL:
 				return Colony.Stage.FELL if Woodcutting.marked_count(sim, building.id) > 0 else Colony.Stage.DONE
-			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE, Defs.Job.SPLIT, Defs.Job.BOARD, Defs.Job.GUARD, Defs.Job.WATER, Defs.Job.NURSE, Defs.Job.MEND, Defs.Job.BREW:
+			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE, Defs.Job.SPLIT, Defs.Job.BOARD, Defs.Job.GUARD, Defs.Job.WATER, Defs.Job.NURSE, Defs.Job.MEND, Defs.Job.BREW, Defs.Job.HERD:
 				return Colony.Stage.TEND
 			Defs.Job.BURY:
 				return Colony.Stage.TEND if not sim.bodies.is_empty() and Burial.has_room(building) else Colony.Stage.DONE
@@ -170,7 +171,7 @@ static func crew_to_choose(sim: Colony, building: Building) -> int:
 ## are idle people who could take their place.
 static func needs_people(sim: Colony, building: Building) -> bool:
 	if sim.picks_work:
-		return Choosing.is_wanted(sim, building) and building.job() != Defs.Job.MOVE and sim.workers_at(building.id).is_empty()
+		return building.missed >= Choosing.MISSED and Choosing.is_wanted(sim, building) and sim.workers_at(building.id).is_empty()
 	if building.job() == Defs.Job.GUARD:
 		return Militia.wants_men(sim, building)
 	if not has_use_for_people(sim, building):
@@ -386,7 +387,7 @@ static func can_be_called(sim: Colony, settler: Settler) -> bool:
 		return true
 	var site := sim.building_by_id(settler.site)
 	return (
-		sim.picks_work and site != null and settler.sick == 0 and not settler.refuses and settler.carrying == B.Good.NONE
+		sim.picks_work and site != null and not Homesteads.is_one(site) and settler.sick == 0 and not settler.refuses and settler.carrying == B.Good.NONE
 		and site.job() not in [Defs.Job.COOK, Defs.Job.GUARD, Defs.Job.BURY]
 	)
 

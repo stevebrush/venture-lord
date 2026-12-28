@@ -10,6 +10,7 @@ extends RefCounted
 ## player says which, as far as there are hands. A building burns for a day and is gone, with
 ## whatever is in it. The real fire left about three buildings.
 ##
+## Where people choose their own work, what raiders burn is not lost: it is shut until carpenters have fixed it.
 ## Raiders set buildings alight too, one or two at a time, in the summer, when it only jumps to a
 ## roof right beside. See fighting.gd.
 
@@ -19,6 +20,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 
@@ -52,11 +54,16 @@ static func spread(sim: Colony, first: Building, saved: Array) -> Array[Array]:
 	while i < burning.size():
 		var from := sim.building_by_id(burning[i][0])
 		for other in near(sim, from.rect(), sim.fire["reach"]):
-			if not reached.has(other.id) and not saved.has(other.id):
+			if not reached.has(other.id) and not saved.has(other.id) and (not only_scorches(sim) or Repairs.wears(other)):
 				reached[other.id] = true
 				burning.append([other.id, int(burning[i][1]) + 1])
 		i += 1
 	return burning
+
+
+## Whether what burns now can be fixed afterward. That is only so of what raiders burn, where there are carpenters.
+static func only_scorches(sim: Colony) -> bool:
+	return sim.picks_work and sim.fire.get("by_raiders", false)
 
 
 static func is_burning(sim: Colony) -> bool:
@@ -166,7 +173,7 @@ static func update(sim: Colony) -> void:
 	if is_over:
 		sim.tell({
 			"kind": "burned", "lost": sim.fire["lost"], "saved": sim.fire["saved"].size(), "pulled": sim.fire["pulled"].size(), "tools": sim.fire["tools"],
-			"food": sim.fire["food"], "homeless": sim.fire["homeless"],
+			"can_be_fixed": only_scorches(sim), "food": sim.fire["food"], "homeless": sim.fire["homeless"],
 		})
 		sim.fire = {}
 
@@ -175,6 +182,9 @@ static func _fall(sim: Colony, building: Building) -> void:
 	if building == null:  # Taken down since.
 		return
 	sim.fire["lost"] += 1
+	if only_scorches(sim):
+		Repairs.burn(sim, building)
+		return
 	sim.fire["food"] += building.food()
 	for tool: B.Good in TOOLS:
 		sim.fire["tools"] += building.amount(tool)

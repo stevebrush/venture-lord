@@ -4,6 +4,9 @@ extends "res://tests/test_colony.gd"
 const Cards := preload("res://scripts/sim/cards.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
+const Trading := preload("res://scripts/sim/trading.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -31,13 +34,31 @@ func _dealt(sim: Colony) -> Array:
 	return sim.hand.map(func(each: Dictionary) -> int: return each["card"])
 
 
+func _built_near(sim: Colony, kind: String) -> Building:
+	var made := Building.new()
+	made.id = 700
+	made.kind = kind
+	made.cell = sim.map.landing + sim.map.inland() * 6
+	made.done = true
+	sim.buildings.append(made)
+	return made
+
+
 func test_cards_what_there_is_at_the_landing() -> void:
 	var sim := _survival()
-	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE, Defs.WELL, Defs.FIELD, Defs.OUTPOST]:
+	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.HUT, Defs.FISHING_STAGE]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for" % kind)
-	for kind: String in [Defs.HUNTING_CAMP, Defs.WORKSHOP, Defs.SAIL_CHURCH, Defs.HOUSE]:
+	check_eq(Construction.waits_for(sim, Defs.HOUSE), Defs.Unlock.LATER, "what a house waits for")
+	for kind: String in [Defs.WELL, Defs.FIELD, Defs.OUTPOST]:
+		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.STORE, "what a %s waits for" % kind)
+	var store := _built_near(sim, Defs.STOREHOUSE)
+	Construction.note_opened(sim)
+	sim.buildings.erase(store)
+	for kind: String in [Defs.WELL, Defs.FIELD, Defs.OUTPOST]:
+		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for once there has been a storehouse" % kind)
+	for kind: String in [Defs.HUNTING_CAMP, Defs.WORKSHOP, Defs.SAIL_CHURCH]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
-	for kind: String in [Defs.SMOKEHOUSE, Defs.INFIRMARY, Defs.PUBLIC_HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE]:
+	for kind: String in [Defs.SMOKEHOUSE, Defs.INFIRMARY, Defs.PUBLIC_HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.CARD, "what a %s waits for" % kind)
 	for seed_value: int in [42, 3, 7]:
 		var map := _survival(seed_value).map
@@ -184,3 +205,145 @@ func test_cards_wells() -> void:
 	check_eq([at.call(61), at.call(425), at.call(60 + 3 * Fittings.LINED_LASTS)], [B.Water.SWEET, B.Water.SWEET, B.Water.SWEET], "a lined one in a hollow")
 	well.fitted = false
 	check_eq([at.call(61), at.call(425), at.call(60 + Fittings.LINED_LASTS)], [B.Water.SWEET, B.Water.SWEET, B.Water.FOUL], "one in a hollow with no lining")
+
+
+## The second set comes only once four of the first are here, and only where they would be of use.
+func test_cards_second_set() -> void:
+	var sim := _survival()
+	sim.hands = 2
+	sim.neighbors.is_met = true
+	check(not Cards._is_of_use(sim, Cards.Card.SWINEHERD) and not Cards._is_of_use(sim, Cards.Card.INTERPRETER), "they offer too soon")
+	for card: int in [Cards.Card.SMOKER, Cards.Card.MASON, Cards.Card.BREWER, Cards.Card.SURGEON]:
+		sim.cards.append(card)
+	check(Cards._is_of_use(sim, Cards.Card.SWINEHERD), "the swineherd never offers")
+	check(not Cards._is_of_use(sim, Cards.Card.GUNNER), "a gunner offers where there is no bulwark")
+	check_eq(Cards._is_of_use(sim, Cards.Card.INTERPRETER), sim.war.is_on, "whether the interpreter offers")
+
+
+func test_cards_swineherd() -> void:
+	var sim := _survival()
+	check_eq(Construction.waits_for(sim, Defs.HOG_PEN), Defs.Unlock.CARD, "what a hog pen waits for")
+	Cards.take(sim, Cards.Card.SWINEHERD, "Tom")
+	check_eq(sim.hogs, Cards.SOWS, "the sows")
+	check_eq(Construction.waits_for(sim, Defs.HOG_PEN), Defs.Unlock.NONE, "what a hog pen waits for now")
+	var pen := Building.new()
+	pen.id = 9001
+	pen.kind = Defs.HOG_PEN
+	pen.cell = sim.map.landing
+	sim.buildings.append(pen)
+	Construction.finish(sim, pen)
+	check(pen.job() == Defs.Job.HERD and pen.workers_full() == 1, "nobody can work there")
+	check(Hogs.are_left_alone(sim) and not Hogs.are_breeding(sim), "they breed with nobody to mind them")
+	sim.settlers[0].site = pen.id
+	check_eq(Crews.work_under_way(sim, pen).get("minding the hogs"), 1, "what they are doing")
+	check(not Hogs.are_left_alone(sim) and Hogs.are_breeding(sim), "they don't breed")
+	for i in 90:
+		sim.tick_count += B.TICKS_PER_DAY
+		Hogs.new_day(sim)
+	check_eq(sim.hogs, B.HOGS_IN_ONE_PEN, "hogs after three months")
+	check(sim.apply_command({"type": "slaughter", "count": 1}) != "", "they can be eaten")
+	Hogs.raid(sim)
+	check(sim.hogs < B.HOGS_IN_ONE_PEN and sim.hogs >= B.HOGS_FEWEST, "%d after a raid" % sim.hogs)
+	sim.hogs = B.HOGS_FEWEST
+	Hogs.raid(sim)
+	check_eq(sim.hogs, B.HOGS_FEWEST, "the last are taken")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.to_json(), sim.to_json(), "the same after loading")
+
+
+## A patch of ground good for hogs, near a place and with nothing on it.
+func _patch_near(sim: Colony, pen: Building) -> Rect2i:
+	for cell in WorldMap.cells_in(pen.rect().grow(18)):
+		var patch := Hogs.patch_round(sim, cell)
+		if WorldMap.distance(cell, pen.cell) > 6 and Hogs.patch_problem(sim, pen, patch) == "" and Construction.placement_problem(sim, Defs.FIELD, patch.position) == "":
+			return patch
+	return Rect2i()
+
+
+## Played day by day: a pen is paid for and built, somebody comes to mind it, and the hogs clear a patch and come home.
+## Then a field there does better, corn wears it out, and they mend it.
+func test_cards_hogs_at_work() -> void:
+	var sim := _survival()
+	sim.apply_command({"type": "dev_reveal"})
+	Cards.take(sim, Cards.Card.SWINEHERD, "Tom")
+	sim.buildings[0].add(B.Good.TIMBER, 200)
+	var food := sim.total_food()
+	var pen: Building = null
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing + sim.map.inland() * 7, Vector2i.ONE).grow(6)):
+		if sim.apply_command({"type": "place_building", "kind": Defs.HOG_PEN, "cell": cell, "workers": [] as Array[int], "trees": [] as Array[Vector2i]}) == "":
+			pen = sim.buildings.back()
+			break
+	check(pen != null, "there is no room for a pen")
+	check_eq(food - sim.total_food(), B.HOG_PEN_FOOD, "food it took")
+	sim.apply_command({"type": "dev_finish", "id": pen.id})
+	_run_until(sim, func() -> bool: return Hogs.is_kept(sim, pen), 10)
+	check(not sim.workers_at(pen.id).is_empty(), "nobody comes to mind them")
+	var patch := _patch_near(sim, pen)
+	check(patch.size != Vector2i.ZERO, "nowhere to send them")
+	var stump := patch.position
+	sim.map.stumps[stump] = true
+	check(sim.apply_command({"type": "send_hogs", "id": pen.id, "cell": pen.cell}) != "", "they can be sent into their own pen")
+	check_eq(sim.apply_command({"type": "send_hogs", "id": pen.id, "cell": patch.position}), "", "sending them")
+	_run(sim, 12)
+	var some := WorldMap.cells_in(patch).filter(func(cell: Vector2i) -> bool: return sim.map.dark.has(cell)).size()
+	check(some > 0 and some < 16, "%d cells after twelve days" % some)
+	var began := sim.day()
+	_run_until(sim, func() -> bool: return not Hogs.is_out(pen), 120)
+	check(not Hogs.is_out(pen), "they never come home")
+	check(sim.day() - began < 90, "it took %d days more" % (sim.day() - began))
+	check(sim.map.dark.has(stump) and not sim.map.stumps.has(stump), "the ground is no better")
+	check(Hogs.patch_problem(sim, pen, patch) != "", "they can do it twice")
+	var field := Construction.plan_building(sim, Defs.FIELD, patch.position, 0)
+	check(field.crop.soil >= B.GOOD_SOIL, "soil of %d there" % field.crop.soil)
+	field.id = 9002
+	field.done = true
+	Crops.lay_out(sim, field)
+	sim.buildings.append(field)
+	field.crop.soil = 60
+	field.crop.state = 2
+	check(Hogs.patch_problem(sim, pen, patch) != "", "they can be sent into a crop")
+	field.crop.state = 0
+	check_eq(sim.apply_command({"type": "send_hogs", "id": pen.id, "cell": patch.position}), "", "sending them to a worn field")
+	check(not Crops.has_choice(sim, field) and not Crops.undecided(sim).has(field), "it can be sown with hogs in it")
+	for i in 100:
+		if Hogs.is_out(pen):
+			sim.settlers[0].site = pen.id
+			sim.settlers[0].sick = 0
+			Hogs._send_to_work(sim)
+	check_eq([field.crop.soil, field.crop.natural, Hogs.is_out(pen)], [B.SOIL_DARK, B.SOIL_DARK, false], "the field after")
+
+
+## A public house takes food to open with, and isn't begun without it.
+func test_cards_food_to_build() -> void:
+	var sim := _survival()
+	sim.apply_command({"type": "dev_reveal"})
+	Cards.take(sim, Cards.Card.BREWER, "Tom")
+	sim.buildings[0].add(B.Good.TIMBER, 200)
+	var order := {"type": "place_building", "kind": Defs.PUBLIC_HOUSE, "workers": [] as Array[int], "trees": [] as Array[Vector2i]}
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing + sim.map.inland() * 8, Vector2i.ONE).grow(12)):
+		if Construction.placement_problem(sim, Defs.PUBLIC_HOUSE, cell) == "":
+			order["cell"] = cell
+			break
+	var landing := sim.buildings[0]
+	var had := {}
+	for good: int in B.FRESH:
+		had[good] = landing.amount(good)
+		landing.add(good, -had[good])
+	check(sim.apply_command(order).contains("food"), "it can be begun with no food")
+	for good: int in had:
+		landing.add(good, had[good])
+	var food := sim.total_food()
+	check_eq(sim.apply_command(order), "", "beginning it")
+	check_eq(food - sim.total_food(), B.PUBLIC_HOUSE_FOOD, "food it took")
+
+
+## They live with the neighbors, and aren't one of the settlers.
+func test_cards_interpreter() -> void:
+	var sim := _survival()
+	var before := sim.settlers.size()
+	Cards.take(sim, Cards.Card.INTERPRETER, "Ann")
+	check(sim.settlers.size() == before and sim.interpreter == "Ann", "they came ashore")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.interpreter, "Ann", "who it is after loading")

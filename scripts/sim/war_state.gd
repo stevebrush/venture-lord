@@ -6,7 +6,7 @@ const Place := preload("res://scripts/sim/place.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 
 ## Things the player is told. Most of them stop the game.
-enum Notice { QUARREL, STRANGERS, RESULT, TALKS, WARNING, BROKE_WORD, LEFT, FRIENDS, TOWER }
+enum Notice { QUARREL, STRANGERS, RESULT, TALKS, WARNING, BROKE_WORD, LEFT, FRIENDS, TOWER, WALL }
 ## Those that bring nothing new to build or to do, and are only told on the Advice page.
 const ADVICE_ONLY: Array[Notice] = [Notice.STRANGERS, Notice.BROKE_WORD, Notice.LEFT, Notice.FRIENDS]
 ## What has become of the neighbors' town. See town.gd.
@@ -18,6 +18,7 @@ var quarrel := -1  ## The day it began, or less than 0.
 var attacks := 0  ## How many times they have come, but for a few arrows out of the grass.
 var next_raid := -1  ## The day of it, or less than 0.
 var last_raid := -100
+var last_great := -1000  ## The day they last came in force, where people choose their own work.
 var snipes := 0  ## How many more times they will shoot from the grass.
 var next_snipe := -1
 var is_truce := false  ## Whether peace has been made since the first attack.
@@ -51,12 +52,10 @@ var ahead_for := ""
 var lay: RefCounted = null  ## What the walls shut in, or null until it is asked for. Not saved. See approach.gd.
 
 
-## Whether the player only finds it on the Advice page. The first strangers are what makes people think of a palisade.
+## Whether the game doesn't stop for it. How a small raid ended is said at the foot of the screen.
 func is_only_advice(place: int) -> bool:
 	var kind := int(notices[place]["kind"])
-	if kind == Notice.STRANGERS and notices[place].get("is_first", false):
-		return false
-	return kind in ADVICE_ONLY
+	return kind in ADVICE_ONLY or kind == Notice.RESULT and notices[place].get("quiet", false)
 
 
 func skill_of(id: int) -> int:
@@ -77,7 +76,7 @@ func to_dict() -> Dictionary:
 	var ids := skill.keys()
 	ids.sort()
 	return {
-		"is_on": is_on, "temper": temper, "quarrel": quarrel, "attacks": attacks, "next_raid": next_raid, "last_raid": last_raid,
+		"is_on": is_on, "temper": temper, "quarrel": quarrel, "attacks": attacks, "next_raid": next_raid, "last_raid": last_raid, "last_great": last_great,
 		"snipes": snipes, "next_snipe": next_snipe, "is_truce": is_truce, "blood": blood, "taken": taken,
 		"arms": arms, "drills": drills, "skill": ids.map(func(id: int) -> Array: return [id, skill[id]]),
 		"fighters": fighters, "fighters_most": fighters_most, "town": town, "burnings": burnings, "burned_on": burned_on,
@@ -95,7 +94,7 @@ func from_dict(data: Dictionary, whole: Callable) -> void:
 		set(key, data[key])
 	lay = null
 	temper = int(data["temper"]) as Place.Temper
-	for key: String in ["quarrel", "attacks", "next_raid", "last_raid", "snipes", "next_snipe", "blood", "taken", "arms", "killed", "lost",
+	for key: String in ["quarrel", "attacks", "next_raid", "last_raid", "last_great", "snipes", "next_snipe", "blood", "taken", "arms", "killed", "lost",
 			"fighters", "fighters_most", "burnings", "burned_on", "gone_on", "friends_on", "asked", "asked_on", "settled_until", "refused_on", "broke"]:
 		set(key, int(data[key]))
 	town = int(data["town"]) as Town

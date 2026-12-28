@@ -4,6 +4,7 @@ extends RefCounted
 ## into parts. Whatever part their town is in, they can walk to all of it. They have to climb to the
 ## rest, or force a gate, or come round by water. See palisade.gd for the walls themselves.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -170,7 +171,7 @@ static func worth(sim: Colony, building: Building) -> int:
 	var people := sim.settlers.filter(func(each: Settler) -> bool: return each.home == building.id).size()
 	if building == sim.buildings[0]:
 		people = sim.settlers.filter(func(each: Settler) -> bool: return each.home == 0 and each.site >= 0).size()
-	return people + (15 + mini(30, building.food() / 10) if building.is_food_store() else 1)
+	return people + (15 + mini(30, building.food() / 10) if building.is_food_store() else Homesteads.RAIDERS_WANT if building.kind == Defs.HOMESTEAD else 1)
 
 
 ## Where to stand by a building. For the landing place, it is the middle of the camp.

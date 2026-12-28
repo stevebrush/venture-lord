@@ -40,6 +40,9 @@ func show_rows(rows: Array[Dictionary]) -> void:
 		Widgets.tint(parts["text"], row.get("tint", Widgets.INK))
 		parts["picture"].visible = row.has("picture")
 		parts["picture"].texture = row.get("picture")
+		if row.has("picture"):  # Several in a row, such as those of a rating, are as wide as they are.
+			var size: Vector2 = row["picture"].get_size()
+			parts["picture"].custom_minimum_size.x = maxf(Widgets.ICON_SIZE, Widgets.ICON_SIZE * size.x / size.y)
 		parts["side"].text = row.get("side", "")
 		parts["button"].visible = row.has("button")
 		parts["button"].text = row.get("button", "")

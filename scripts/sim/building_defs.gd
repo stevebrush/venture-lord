@@ -30,6 +30,8 @@ const WATCHTOWER := "watchtower"
 const PUBLIC_HOUSE := "public_house"
 const INFIRMARY := "infirmary"
 const WORKSHOP := "workshop"
+const HUT := "hut"
+const HOMESTEAD := "homestead"
 const BULWARK := "bulwark"  ## At a corner of a palisade, which it goes up and comes down with.
 
 ## What the player can build, in the order it is offered.
@@ -41,10 +43,11 @@ const CAN_BUILD: Array[String] = [
 const FOR_WAR: Array[String] = [PALISADE, WATCHTOWER]
 
 ## The same, only where people choose their own work, and have needs. See needs.gd and repairs.gd.
-const FOR_NEEDS: Array[String] = [WORKSHOP, PUBLIC_HOUSE, INFIRMARY]
+const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, INFIRMARY]
 
 ## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.
-const NOT_THERE: Array[String] = [KITCHEN, WATER_HOUSE, CLAPBOARD_YARD]
+## Huts and homesteads take the place of houses.
+const NOT_THERE: Array[String] = [KITCHEN, WATER_HOUSE, CLAPBOARD_YARD, HOUSE]
 
 ## What stands at the water's edge. Everything else keeps back from it.
 const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
@@ -58,7 +61,10 @@ const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE, BULWAR
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again. BOARD is only
 ## for as long as it takes to put clapboard on the walls, or build carts at a lumber camp.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW }
+## Whoever works in one of these is inside it, and isn't drawn, where people choose their own work.
+const INDOORS: Array[String] = ["kitchen", "chapel", "public_house", "infirmary"]
+
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW, HERD, TEND }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -70,9 +76,9 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## engineer having PLANS for it. GOLD is a ship waiting to be loaded with it. LATER is for what has no use in the game yet.
 ## TOLD is an adviser bringing it up, when it takes no engineer. RAID is a few of the neighbors shooting or robbing.
 ## WAR is trouble with the neighbors. HOGS is having some. SPRING is knowing of clean water to fetch.
-## CARD is somebody off a ship who knows how, in Survival. See cards.gd.
+## CARD is somebody off a ship who knows how, in Survival, and STORE a storehouse. See cards.gd.
 ## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, TOLD, WAR, HOGS, SPRING, RAID, CARD }
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, TOLD, WAR, HOGS, SPRING, RAID, CARD, STORE }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -244,6 +250,38 @@ const DEFS := {
 		"covered": true,
 		"homes": 30,
 		"hearth": 100,
+	},
+	# Posts and daub under thatch, as they put up in the autumn of 1607. A small bunkhouse, for work far out.
+	HUT: {
+		"name": "Hut",
+		"size": Vector2i(2, 2),
+		"timber": 12,
+		"work": 40 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 6,
+		"hearth": 25,
+	},
+	# A house in one corner of a garden, which people can walk through. Only the couple whose it is builds it or
+	# works there. See homesteads.gd.
+	HOMESTEAD: {
+		"name": "Homestead",
+		"size": Vector2i(4, 4),
+		"timber": 20,
+		"work": 30 * B.TICKS_PER_DAY,
+		"workers": 2,
+		"job": Job.TEND,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 2,
+		"open": true,
 	},
 	# Framed timber with a corn loft under the roof, like the two rows Hamor described, which
 	# were built in 1611. What is in the loft is the household's, so it keeps nothing for the
@@ -452,12 +490,13 @@ const DEFS := {
 		"unlock": Unlock.TOLD,
 		"open": true,
 	},
-	# Rails round a patch of mud, with a low shelter. Nobody has to work there. See hogs.gd.
+	# Rails round a patch of mud, with a low shelter. Nobody has to work there, but where people choose
+	# their own work somebody keeps them (Building.has_keeper). See hogs.gd.
 	HOG_PEN: {
 		"name": "Hog pen",
 		"size": Vector2i(3, 3),
-		"timber": 6,
-		"work": 4 * B.TICKS_PER_DAY,
+		"timber": 12,
+		"work": 8 * B.TICKS_PER_DAY,
 		"workers": 4,
 		"workers_fewest": 1,
 		"job": Job.NONE,

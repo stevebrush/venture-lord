@@ -4,6 +4,7 @@ extends RefCounted
 ## bed, a public house, or somewhere to pray. Whoever is sick goes to an infirmary, if there is
 ## a bed in one, and stays until they are well.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
@@ -21,6 +22,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
+const War := preload("res://scripts/sim/war.gd")
 
 enum Need { REST, COMPANY, FAITH, CARE }  ## CARE is only for the sick, and isn't counted.
 
@@ -37,7 +39,7 @@ const HOME_RESTS := 70  ## The same for getting tired, for those with a house of
 const LASTS := [30, 24, 16]  ## Ticks of it.
 const WITHIN := 30.0  ## Cells that anyone goes for it, or for a bed when they are sick.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
-const REST_IN := {"": 60, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100}  ## "" is a tent.
+const REST_IN := {"": 60, Defs.BUNKHOUSE: 80, Defs.HUT: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
 const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.CHAPEL: 24, Defs.INFIRMARY: 10}
 
 const WARM := Vector2i(4, 10)  ## Months that half of those at a public house sit outside, if it is dry.
@@ -56,7 +58,7 @@ const KEEP_AT := [
 
 
 static func new_day(sim: Colony, settler: Settler) -> void:
-	if not sim.picks_work or settler.site < 0:
+	if not sim.picks_work or settler.site < 0 or Homesteads.is_planter(sim, settler):
 		return
 	for need: int in WEARS.size():
 		settler.needs[need] = maxi(0, settler.needs[need] - _wears(sim, settler, need))
@@ -82,7 +84,7 @@ static func _wears(sim: Colony, settler: Settler, need: int) -> int:
 static func see_to(sim: Colony, settler: Settler) -> bool:
 	if not sim.picks_work or sim.needs_off or settler.site < 0 or settler.carrying != B.Good.NONE or settler.task in KEEP_AT:
 		return false
-	if sim.war.battle != null or Militia.must_stay(sim, settler):
+	if War.keeps_everyone(sim) or Militia.must_stay(sim, settler):
 		return false
 	if settler.sick > 0:
 		var ward := _closest(sim, settler, [Defs.INFIRMARY])
@@ -228,6 +230,16 @@ static func is_indoors(sim: Colony, settler: Settler) -> bool:
 		if month >= WARM.x and month <= WARM.y:
 			return false  # On the benches.
 	return settler.seeks == Need.REST or place != null and not place.is_open()
+
+
+## Whether someone is at work inside a building, behind its door.
+static func works_inside(sim: Colony, settler: Settler) -> bool:
+	if not sim.picks_work or settler.site <= 0 or settler.carrying != B.Good.NONE or not settler.path.is_empty() or settler.meal > 0 or settler.refuses:
+		return false
+	var place := sim.building_by_id(settler.site)
+	if place == null or place.kind not in Defs.INDOORS or not place.done or place.is_shut() or place.dismantling:
+		return false
+	return settler.task in [Settler.Task.NONE, Settler.Task.WANDER, Settler.Task.COOK, Settler.Task.BREW] and place.rect().grow(1).has_point(settler.cell())
 
 
 ## Whether anyone well works somewhere.

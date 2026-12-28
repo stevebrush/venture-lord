@@ -58,7 +58,7 @@ var hidden := 0  ## The id of a wall that is being changed, and is drawn as a pl
 func setup(land: LandView, models: BuildingModels) -> void:
 	_land = land
 	_models = models
-	for name: String in ["wall0", "wall1", "wall2", "wall3", "half", "corner", "bulwark", "gate", "trench"]:
+	for name: String in ["wall0", "wall1", "wall2", "wall3", "half", "corner", "bulwark", "gate", "trench", "burned", "cannon"]:
 		var maker := Maker.new()
 		match name:
 			"corner":
@@ -71,6 +71,10 @@ func setup(land: LandView, models: BuildingModels) -> void:
 				WarModels.gate_frame(maker)
 			"trench":
 				WarModels.trench(maker)
+			"burned":
+				WarModels.burned_bulwark(maker)
+			"cannon":
+				WarModels.cannon(maker)
 			_:
 				WarModels.wall(maker, name.right(1).to_int())
 		var part := MultiMeshInstance3D.new()
@@ -127,7 +131,7 @@ func _many(maker: Maker, is_tinted := false) -> MultiMesh:
 func show_state(sim: Colony, delta: float) -> void:
 	var look := "%d;" % hidden
 	for made in Palisade.standing(sim):
-		look += "%d %d %d %d %s;" % [made.id, made.up.size(), made.rising.size(), made.falling.size(), made.corners]
+		look += "%d %d %d %d %s %s %s;" % [made.id, made.up.size(), made.rising.size(), made.falling.size(), made.corners, burned_in(sim, made), with_cannon(sim, made)]
 	if look != _shown:
 		_shown = look
 		_raise(sim)
@@ -239,6 +243,19 @@ func _halves(made: Building, outs: Dictionary[Vector2i, Vector2]) -> Dictionary[
 	return found
 
 
+## The bulwarks that are shut until someone has fixed them.
+static func burned_in(sim: Colony, made: Building) -> Array:
+	return made.bulwarks.filter(func(cell: Vector2i) -> bool:
+		var bulwark := Palisade.bulwark_at(sim, cell)
+		return bulwark != null and bulwark.broken)
+
+
+static func with_cannon(sim: Colony, made: Building) -> Array:
+	return made.bulwarks.filter(func(cell: Vector2i) -> bool:
+		var bulwark := Palisade.bulwark_at(sim, cell)
+		return bulwark != null and bulwark.fitted)
+
+
 func _raise(sim: Colony) -> void:
 	var spots: Dictionary[String, Array] = {}
 	for name in _parts:
@@ -266,7 +283,10 @@ func _raise(sim: Colony) -> void:
 			match entry[Palisade.Up.PART]:
 				Palisade.Part.BULWARK:
 					at.basis = at.basis.orthonormalized()
-					spots["bulwark"].append(at)
+					var bulwark := Palisade.bulwark_at(sim, cell)
+					spots["burned" if bulwark != null and bulwark.broken else "bulwark"].append(at)
+					if bulwark != null and bulwark.fitted:
+						spots["cannon"].append(at)
 				Palisade.Part.GATE:
 					spots["gate"].append(at)
 					_hang_leaves(cell, long, at, outs[cell], were_shut.get(cell, 0.0))

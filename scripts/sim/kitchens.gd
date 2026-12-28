@@ -406,6 +406,7 @@ static func build_ovens(sim: Colony, settler: Settler, fire: Building) -> void:
 			fire.number = maxi(fire.number, other.number + 1)
 	fire.kind = Defs.KITCHEN
 	fire.wear = 0
+	fire.built_on = sim.day()
 	fire.mended = 0
 	fire.work = int(fire.def()["work"])
 	fire.delivered = int(fire.def()["timber"])

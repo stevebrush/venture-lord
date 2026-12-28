@@ -38,6 +38,7 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 	var far := 0
 	var built := 0
 	var wall := 0
+	var cannon := 0
 	for each in sim.buildings:
 		if each.kind == Defs.OUTPOST:
 			outposts += 1
@@ -45,9 +46,13 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 			fields += 1
 		elif each.kind == Defs.PALISADE:
 			wall += each.up.size()
-		elif each.kind not in [Defs.LANDING, Defs.BULWARK]:
+		elif each.kind == Defs.BULWARK:
+			cannon += W.CANNON_ANGERS if each.fitted else 0
+		elif each.kind != Defs.LANDING:
 			built += 1
 			far += int(is_far_out(sim, each.kind, each.cell))
+			if each.kind == Defs.HOG_PEN and each.patch.x >= 0:  # Loose in their woods, and soon in their corn.
+				far += int(is_far_out(sim, each.kind, each.patch))
 	return {
 		War.Cause.OUTPOSTS: outposts * W.OUTPOST_ANGERS,
 		War.Cause.WOODS: mini(W.TREES_MOST, (sim.trees_felled - W.TREES_BEFORE) / W.TREES_A_POINT),
@@ -55,7 +60,7 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 		War.Cause.NUMBERS: mini(W.SHIPS_MOST, sim.ship.landings.size() * (1 if sim.ship.is_often else W.SHIP_ANGERS)),
 		War.Cause.SPREAD: mini(W.FAR_MOST, far * W.FAR_ANGERS),
 		War.Cause.BUILDINGS: built * W.BUILDING_ANGERS if sim.picks_work else 0,
-		War.Cause.WALL: ceili(wall / float(W.WALL_EVERY)) if sim.picks_work else 0,
+		War.Cause.WALL: ceili(wall / float(W.WALL_EVERY)) + cannon if sim.picks_work else 0,
 	}
 
 

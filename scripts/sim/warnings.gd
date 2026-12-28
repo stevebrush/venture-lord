@@ -153,7 +153,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.SICK:
 			return Health.count_ill(sim) >= B.WARN_SICK
 		Kind.WATER:
-			if has(sim, Defs.WELL, true):
+			if has(sim, Defs.WELL, true) or sim.picks_work and not has(sim, Defs.STOREHOUSE):  # Nobody could build one yet.
 				return false
 			if was_said(sim, kind) and not sim.ship.keeps_waiting(Defs.WELL):  # They remember the summer.
 				return true
@@ -187,7 +187,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return Health.deaths_lately(sim) >= B.WARN_DEATHS and not has(sim, Defs.CHAPEL, true)
 		Kind.HOMES:
 			var are_families := sim.settlers.any(func(each: Settler) -> bool: return each.is_woman)
-			return (are_families or Health.causes(sim).get(Settler.Cause.CAUGHT, 0) >= B.WARN_CAUGHT) and not has(sim, Defs.HOUSE, true)
+			return not sim.picks_work and (are_families or Health.causes(sim).get(Settler.Cause.CAUGHT, 0) >= B.WARN_CAUGHT) and not has(sim, Defs.HOUSE, true)
 		Kind.GLOOM:
 			var total := 0
 			for settler in sim.settlers:

@@ -3,6 +3,8 @@ extends CanvasLayer
 ## player asks for. Never changes the sim itself.
 
 signal speed_chosen(speed: int)
+signal zoomed(by: int)  ## 1 is closer.
+signal raid_shown  ## The player wants to see where the raiders are.
 signal build_toggled
 signal building_chosen(kind: String)
 signal building_turned
@@ -22,7 +24,7 @@ signal people_toggled
 signal explore_toggled
 signal stores_toggled
 
-enum Tool { LOOK, BUILD, WALL }
+enum Tool { LOOK, BUILD, WALL, HOGS }
 
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -75,6 +77,7 @@ const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
 	Tool.BUILD: "Click where it should go. Right-click to stop.",
 	Tool.WALL: "",
+	Tool.HOGS: "Click the ground they should clear. Right-click to stop.",
 }
 ## News from the fields, and whether it is bad.
 const FIELD_NEWS := {
@@ -84,6 +87,8 @@ const FIELD_NEWS := {
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0  ## Real ones, however fast the game goes.
 const NEWS_MOST := 5  ## Things told at once.
+const ZOOM_AT := Vector2(12.0, -50.0)  ## From the bottom left corner of the screen.
+const ZOOM_BUTTON := 34.0
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
 const COUNT_PICTURE := 26.0
 const FIGHT_TOP := 62.0
@@ -128,6 +133,8 @@ var _mood: Label
 var _mood_bar: ProgressBar
 var _hint: Ticker
 var _turn_button: Button
+var _raid_button: Button  ## Says that people are being attacked, while everything goes on.
+var _zoom_buttons: Dictionary[int, Button] = {}  ## By which way each goes.
 var _under_mouse: Ticker
 var _tools: HBoxContainer
 var _dev_button: Button
@@ -196,6 +203,7 @@ func _ready() -> void:
 		_dev_button.pressed.connect(toggle_dev)
 		_tools.add_child(_dev_button)
 	_make_news(root)
+	_make_zoom(root)
 	trade = TradeWindow.new()
 	root.add_child(trade)
 	welcome = WelcomeWindow.new()
@@ -273,6 +281,9 @@ func show_state(sim: Colony) -> void:
 	if _fight.visible:
 		_fight_line.text = WarWords.strip(sim)
 		_fight.reset_size()
+	_raid_button.visible = sim.war.battle != null and sim.war.battle.goes_on
+	if _raid_button.visible:
+		_raid_button.text = WarWords.under_attack(sim)
 	_show_news(sim)
 	window.refresh()
 
@@ -354,6 +365,9 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "raid":
 			lines.append(WarWords.raid(sim))
+			bad = true
+		elif item["kind"] == "raided":
+			lines.append(WarWords.raided(sim, item["result"]))
 			bad = true
 		elif item["kind"] == "peace":
 			lines.append("There is peace again with the %s." % item["name"])
@@ -449,6 +463,16 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "hog_gone":
 			lines.append("%s %s" % ["Somebody has killed a hog in the night, and eaten it." if item["why"] == "stolen" else "A hog has wandered off into the woods, as there is no pen.", "That was the last." if item["left"] == 0 else "%d left." % item["left"]])
 			bad = true
+		elif item["kind"] == "hogs_done":
+			lines.append("The hogs have come home. %s as good as dark earth now." % ("The field they were in is" if item["is_field"] else "The ground they were on is"))
+		elif item["kind"] == "homestead_sends":
+			lines.append("Your homesteads have sent in %s of corn that they had left over." % Widgets.barrels(item["count"]))
+		elif item["kind"] == "homestead_burned":
+			lines.append("The %s has burned to the ground. Its couple will build it again." % item["name"].to_lower())
+			bad = true
+		elif item["kind"] == "homestead_left":
+			lines.append("%s is alone now, and has left the %s for the town." % [item["name"], item["place"].to_lower()])
+			bad = true
 		elif item["kind"] == "sailors_had":
 			lines.append("The sailors have had %s more from your people, for %s of food." % ["a tool" if item["tools"] == 1 else "%d tools" % item["tools"], Widgets.barrels(item["food"])])
 			bad = true
@@ -471,7 +495,7 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "ship_full":
 			lines.append("The ship's hold is full, and she will sail for home.")
 		elif item["kind"] == "burned":
-			var gone := "The fire has burned itself out. It took %s" % ("1 building" if item["lost"] == 1 else "%d buildings" % item["lost"])
+			var gone := ("The fire is out. Carpenters will have to fix %s" if item["can_be_fixed"] else "The fire has burned itself out. It took %s") % ("1 building" if item["lost"] == 1 else "%d buildings" % item["lost"])
 			if item["food"] > 0:
 				gone += ", with %s of food" % Widgets.barrels(item["food"])
 			if item["tools"] > 0:
@@ -488,7 +512,7 @@ func _show_news(sim: Colony) -> void:
 			lines.append(("The %s has gone bad for good. Dig another." if item["is_bad"] else "The water in the %s has begun to taste. It will be foul for good in a month.") % item["name"].to_lower())
 			bad = true
 		elif item["kind"] == "stayed":
-			lines.append("%s, a %s, has come to stay." % [item["name"], Cards.CARDS[int(item["card"])]["trade"]])
+			lines.append("%s has gone to live with the neighbors, and will speak for you there." % item["name"] if int(item["card"]) == Cards.Card.INTERPRETER else ("%s, a %s, has come to stay with his wife." if int(item["card"]) == Cards.Card.PLANTERS else "%s, a %s, has come to stay.") % [item["name"], Cards.CARDS[int(item["card"])]["trade"]])
 		elif item["kind"] == "broke":
 			var after := "has broken down, and leaks" if item["is_home"] else "has broken down, and is easy to climb" if item["is_wall"] else "has broken down, and has closed"
 			lines.append("The %s %s.%s" % [item["name"].to_lower(), after, "" if item["seen_to"] else " No carpenters reach it."])
@@ -646,7 +670,7 @@ func show_under_mouse(text: String) -> void:
 	_under_mouse.text = text
 	var is_busy := _message_left > 0.0 or _tool != Tool.LOOK
 	_hint.visible = is_busy
-	_under_mouse.visible = not is_busy or _tool in [Tool.BUILD, Tool.WALL]
+	_under_mouse.visible = not is_busy or _tool in [Tool.BUILD, Tool.WALL, Tool.HOGS]
 
 
 func _show_tool_hint() -> void:
@@ -748,6 +772,30 @@ func _make_bottom_bar(root: Control) -> void:
 	row.add_child(_date)
 
 
+## In the corner of the map, for those with no wheel on their mouse.
+func _make_zoom(root: Control) -> void:
+	var pair := VBoxContainer.new()
+	pair.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	pair.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pair.offset_left = ZOOM_AT.x
+	pair.offset_top = ZOOM_AT.y
+	pair.offset_bottom = ZOOM_AT.y
+	pair.add_theme_constant_override("separation", 4)
+	root.add_child(pair)
+	for by: int in [1, -1]:
+		var button := Widgets.button("+" if by > 0 else "−")
+		button.custom_minimum_size = Vector2.ONE * ZOOM_BUTTON
+		button.tooltip_text = "Closer" if by > 0 else "Farther off"
+		button.pressed.connect(func() -> void: zoomed.emit(by))
+		pair.add_child(button)
+		_zoom_buttons[by] = button
+
+
+func show_zoom(can_go_in: bool, can_go_out: bool) -> void:
+	_zoom_buttons[1].disabled = not can_go_in
+	_zoom_buttons[-1].disabled = not can_go_out
+
+
 func _make_news(root: Control) -> void:
 	var low := VBoxContainer.new()  # With the button to turn a building under any news.
 	low.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -762,6 +810,13 @@ func _make_news(root: Control) -> void:
 	_news.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_news.visible = false
 	low.add_child(_news)
+	_raid_button = Widgets.button("")
+	_raid_button.tooltip_text = "Show me"
+	_raid_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	Widgets.tint(_raid_button, Widgets.WAX)
+	_raid_button.pressed.connect(func() -> void: raid_shown.emit())
+	_raid_button.hide()
+	low.add_child(_raid_button)
 	_turn_button = Widgets.button("Turn it round (R)")
 	_turn_button.tooltip_text = "Turn the building a quarter of the way round"
 	_turn_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

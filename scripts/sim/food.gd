@@ -6,6 +6,7 @@ extends RefCounted
 ## the stores, which uses it up faster. Whoever works far from both takes cold food along, and
 ## comes back when it is gone.
 
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -69,7 +70,7 @@ static func days_of_meals(sim: Colony) -> float:
 static func eaten_a_day(sim: Colony) -> float:
 	var daily := 0.0
 	for settler in sim.settlers:
-		if settler.site >= 0:  # Explorers eat what they took with them.
+		if settler.site >= 0 and not Homesteads.is_settled(sim, settler):  # Explorers eat what they took with them.
 			daily += settler.effort() * B.TICKS_PER_DAY
 	return daily * mini(100, B.RATIONS[sim.ration]) / 100.0
 
