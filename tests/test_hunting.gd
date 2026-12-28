@@ -125,7 +125,7 @@ func test_hunting_geese_in_winter() -> void:
 	sim.tick_count = (Calendar.days_until(0, B.FOWL_COME) + 1) * B.TICKS_PER_DAY
 	check_eq(Hunting.prey(sim, camp), Hunting.Prey.FOWL, "in November")
 	_run(sim, 1.1)
-	check(Crews.needs_people(sim, camp), "the camp doesn't ask for people when the geese are here")
+	check(not sim.workers_at(camp.id).is_empty(), "nobody goes back to the camp when the geese are here")
 	_staff(sim, camp, 4)
 	check(Widgets.doing(sim, camp).begins_with("hunting geese"), "it says '%s'" % Widgets.doing(sim, camp))
 	_run(sim, 2)

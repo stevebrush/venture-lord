@@ -56,9 +56,10 @@ const TAB_OF := {
 	Defs.FIELD: Tab.FOOD,
 	Defs.PALISADE: Tab.ORDER, Defs.WATCHTOWER: Tab.ORDER,
 	Defs.SAIL_CHURCH: Tab.ORDER, Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
+	Defs.PUBLIC_HOUSE: Tab.SHELTER, Defs.INFIRMARY: Tab.SHELTER, Defs.WORKSHOP: Tab.SHELTER,
 }
 
-static var KINDS: Array[String] = Defs.CAN_BUILD + Defs.FOR_WAR
+static var KINDS: Array[String] = Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS
 
 var tiles: Dictionary[String, Dictionary] = {}  ## Kind to its "button" and "picture".
 var tabs: Dictionary[int, Button] = {}
@@ -254,8 +255,9 @@ func _offer_study() -> void:
 func _describe() -> void:
 	var plan := Building.new()  # Not anywhere yet.
 	plan.kind = chosen
-	_name.text = Defs.DEFS[chosen]["name"]
-	_text.text = Widgets.purpose(chosen)
+	var is_any_crop: bool = chosen == Defs.FIELD and _sim.picks_work
+	_name.text = "Field" if is_any_crop else Defs.DEFS[chosen]["name"]
+	_text.text = "Peas, corn, beans or wheat, each in its season. Dark earth is best." if is_any_crop else Widgets.purpose(chosen)
 	_show_needs(plan)
 	if Research.can_study(_sim, chosen):
 		_offer_study()
@@ -298,17 +300,18 @@ func _needs_of(plan: Building) -> Array:
 		list.append(["lumber", "1 for every %d feet" % roundi(2.0 / W.HALF_LOADS[Palisade.Part.POST] * B.FEET), true, "Lumber"])
 	elif lumber > 0:
 		list.append(["lumber", str(lumber), Construction.lumber_to_spare(_sim) >= lumber, "Lumber"])
-	if plan.is_field():
+	if plan.is_field() and not _sim.picks_work:
 		list.append([B.Good.SEED, str(B.SEED_PER_FIELD), Farming.seed_to_spare(_sim) >= B.SEED_PER_FIELD, "Seed corn"])
 	if chosen == Defs.OUTPOST:
 		list.append([B.Good.FOOD, str(B.OUTPOST_FOOD), Outposts.food_problem(_sim) == "", "Barrels of food"])
 	var fewest := plan.workers_fewest()
 	var crew := "%d–%d" % [fewest, plan.workers_full()] if plan.crew_varies() else str(plan.workers_full())
-	list.append(["idle", crew, _sim.free_count() >= fewest, "People"])
-	var tool := Tools.needed_at(plan)
+	if not _sim.picks_work:
+		list.append(["idle", crew, _sim.free_count() >= fewest, "People"])
+	var tool := Tools.needed_at(_sim, plan)
 	if tool != B.Good.NONE:
 		list.append([tool, str(plan.workers_full()), Tools.spare(_sim, tool, plan) >= fewest, TOOL_NAMES[tool]])
-	var going := clampi(_sim.free_count(), fewest, plan.workers_full())
+	var going := plan.workers_full() if _sim.picks_work else clampi(_sim.free_count(), fewest, plan.workers_full())
 	if chosen != Defs.PALISADE:
 		list.append(["time", Widgets.days(maxi(1, ceili(Construction.days_for(plan, going * _sim.work_speed / 100.0)))), true, "Time to build"])
 	return list

@@ -3,6 +3,7 @@ extends Node3D
 ## and asks what is under the mouse only through this. Places are given as points on the
 ## screen, or as cells.
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
@@ -86,6 +87,7 @@ var selection := Outline.new()  ## The building the player has chosen.
 var reach := ReachView.new()  ## How far the chosen building, or one being placed, reaches.
 var other_reaches: Array[ReachView] = []  ## The same for others of its kind.
 var well_reaches: Array[ReachView] = []
+var food_reaches: Array[ReachView] = []
 var spring := SpringView.new()
 var route := RouteView.new()  ## The way that water carriers go.
 var pointed_at := -1  ## The id of someone to point out, or -1.
@@ -153,7 +155,7 @@ func setup(sim: Colony) -> void:
 	_light()
 	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, _ghost, _pegs, selection, cursor, reach, route, eye, fog, signs]:
 		add_child(part)
-	for kind in Defs.CAN_BUILD + Defs.FOR_WAR:
+	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
 	_country = sim.map
 	_neighbors_met = func() -> bool: return sim.neighbors.is_met
@@ -229,7 +231,7 @@ func show_ghost(building: Building, has_drawback := false) -> void:
 	_pegs.hide()
 	if building == null:
 		return
-	_ghost.mesh = buildings.field_at(building.rect(), 16) if building.is_field() else buildings.finished(building.kind)
+	_ghost.mesh = buildings.field_at(building.rect(), 16, building.crop.on_hill) if building.is_field() else buildings.finished(building.kind)
 	_ghost.position = buildings.middle_of(building.rect())
 	_ghost.rotation.y = buildings.facing(building)
 	_tint.albedo_color = POOR_PLAN_TINT if has_drawback else PLAN_TINT
@@ -359,6 +361,11 @@ func show_wells(middles: Array[Vector2], radius: float) -> void:
 	_show_rings(well_reaches, middles, radius, ReachView.WATER)
 
 
+## Rings round where there are cooks, for choosing a place for anything else.
+func show_food(middles: Array[Vector2], radius: float) -> void:
+	_show_rings(food_reaches, middles, radius, ReachView.FOOD)
+
+
 func _show_rings(rings: Array[ReachView], middles: Array[Vector2], radius: float, color: Color) -> void:
 	while rings.size() < middles.size():
 		var ring := ReachView.new()
@@ -405,6 +412,7 @@ func sign_clicked(screen: Vector2) -> int:
 
 func _hang_signs(sim: Colony, camp_id: int) -> void:
 	var is_out_of_graves := Burial.needs_another(sim)
+	var neglected := Repairs.neglected(sim)
 	for building in sim.buildings:
 		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
 		if Crews.needs_people(sim, building):
@@ -421,6 +429,13 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("wood %d" % building.id, Signs.Kind.NEEDS_WOOD, eye, over, 1.0, true)
 		elif Water.is_foul_at(sim, building) and not watered.has(building.id):
 			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over, 1.0, true)
+	for building in neglected:
+		if ["people", "trees", "wood", "well", "redundant"].any(func(other: String) -> bool: return signs.is_wanted("%s %d" % [other, building.id])):
+			continue
+		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
+		if building.kind == Defs.PALISADE and not building.up.is_empty():
+			over = land.place(Vector2(building.up.keys()[building.up.size() / 2])) + Vector3.UP * WALL_SIGN
+		signs.hang("mend %d" % building.id, Signs.Kind.NEEDS_MENDING, eye, over, 1.0, true)
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
 	for spot in sim.map.fields:

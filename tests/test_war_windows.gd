@@ -202,7 +202,13 @@ func test_everything_waits_while_building() -> void:
 	_main.set_speed(10)
 	await _frames(10)
 	check(sim.tick_count > 0, "time goes by")
-	for plans: Callable in [_main.toggle_build, func() -> void: _main.set_tool(Hud.Tool.WALL, Defs.PALISADE), func() -> void: _main.set_tool(Hud.Tool.BUILD, Defs.STOREHOUSE)]:
+	_main.toggle_build()
+	await _frames(2)
+	var opened := sim.tick_count
+	await _frames(10)
+	check(_main._hud.build.visible and sim.tick_count > opened, "the clock stops while the Build window is only open")
+	_main._hud.build.hide()
+	for plans: Callable in [func() -> void: _main.set_tool(Hud.Tool.WALL, Defs.PALISADE), func() -> void: _main.set_tool(Hud.Tool.BUILD, Defs.STOREHOUSE)]:
 		plans.call()
 		await _frames(2)
 		var began := sim.tick_count
@@ -324,15 +330,11 @@ func test_the_alarm() -> void:
 	_main._send_raid(30, Vector2i.ZERO)
 	await _frames(3)
 	var window := _main._hud.war
-	check(window.visible, "it stops for the governor")
-	check_eq(window.choices.keys(), [Battle.Order.SHUT, Battle.Order.MEET, Battle.Order.PAY], "what can be done")
-	check_eq(window.choices[Battle.Order.SHUT].text, "Fall back to the houses", "with no palisade")
-	check(root.get_visible_rect().encloses(window.panel.get_global_rect()), "it runs off the screen")
+	check(not window.visible and sim.war.battle.order == Battle.Order.SHUT, "somebody is asked what to do")
+	check(_main._hud.news_text().contains("Raiders"), "nobody hears of it: %s" % _main._hud.news_text())
 	var ticks := sim.war.battle.tick
 	await _frames(10)
-	check_eq(sim.war.battle.tick, ticks, "nothing happens while it waits")
-	await _click(window.choices[Battle.Order.SHUT].get_global_rect().get_center())
-	check(not window.visible and sim.war.battle.order == Battle.Order.SHUT, "the order is given")
+	check(sim.war.battle.tick > ticks, "it goes on by itself")
 	check_eq(_main._speed, 1, "it goes on slowly enough to watch")
 	await _frames(3)
 	check(_main._hud._fight.visible, "a line says how it is going")
@@ -383,9 +385,9 @@ func test_there_are_words_for_it() -> void:
 			for lost: int in [0, 3]:
 				var result := {
 					"kind": WarState.Notice.RESULT, "fight": kind, "order": order, "size": 20, "down": lost * 2, "dead": ["A Man", "Another"].slice(0, lost),
-					"hurt": lost, "barrels": lost, "trampled": lost * 20, "paid": 10 if order == Battle.Order.PAY else 0, "guns": lost,
+					"hurt": lost, "barrels": lost, "trampled": lost * 20, "guns": lost,
 					"lit": lost / 2, "forced": lost / 3, "by_water": lost > 0, "barred": lost == 0, "over": lost, "back": lost > 0,
-					"broke": lost > 0, "refused": lost > 0, "target": 0, "day": 0,
+					"broke": lost > 0, "target": 0, "day": 0,
 					"burned": lost == 0 and kind == Battle.Kind.TOWN, "came_to_burn": lost == 0, "left": lost == 0, "revenge": kind == Battle.Kind.ATTACK and lost == 0,
 				}
 				var said := WarWords.notice(sim, result)
@@ -423,8 +425,8 @@ func test_drill_and_marching() -> void:
 	sim.war.blood = 30
 	sim.copper = 100
 	await _frames(2)
-	await _click(cards.pay.get_global_rect().get_center())
-	check_eq(sim.war.blood, 0, "peace is made")
+	check(cards._peace.is_visible_in_tree(), "now there is")
+	sim.war.blood = 0
 	sim.neighbors.visit = _main.Neighbors.Visit.AWAY
 	sim.neighbors.ticks_left = 90 * B.TICKS_PER_DAY
 	await _frames(2)
@@ -441,6 +443,34 @@ func test_drill_and_marching() -> void:
 	await _frames(2)
 	desk.switches["drill"].button_pressed = false
 	check(not sim.war.drills, "and can be stopped")
+	_main.queue_free()
+	await _frames(2)
+
+
+## They go to the town under a white flag, and the game stops for the governor to say what to offer.
+func test_talks() -> void:
+	var sim := await _open()
+	sim.war.is_truce = false
+	sim.war.notice(WarState.Notice.TALKS, sim.day())
+	_main.set_speed(1)
+	await _frames(3)
+	var window := _main._hud.war
+	check(window.visible and window.building.visible, "an adviser brings it up")
+	await _click(window.done.get_global_rect().get_center())
+	_main.toggle_explore()
+	await _frames(2)
+	await _click(_main._hud.explore.war.send.get_global_rect().get_center())
+	check(sim.parties.size() == 1 and sim.parties[0].aim == Expedition.Aim.PEACE, "they set out")
+	_main._close_windows()
+	for i in 30 * B.TICKS_PER_DAY:
+		if War.talks(sim) != null:
+			break
+		sim.tick()
+	await _frames(3)
+	check_eq(window.choices.keys(), [War.Terms.COPPER, War.Terms.HALF, War.Terms.WORD, -1], "what can be offered")
+	check(root.get_visible_rect().encloses(window.panel.get_global_rect()), "it runs off the screen")
+	await _click(window.choices[War.Terms.WORD].get_global_rect().get_center())
+	check(not window.visible and not War.is_at_war(sim) and not sim.war.word.is_empty(), "there is peace")
 	_main.queue_free()
 	await _frames(2)
 

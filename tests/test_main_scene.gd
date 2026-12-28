@@ -252,7 +252,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 		panel.hide()
 		await _build(kind)
 		if kind == Defs.LUMBER_CAMP:
-			_main._choose_trees(Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(12, 12)))
+			_main.command({"type": "mark_trees", "camp": _main._selected, "rect": Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(12, 12)), "marked": true})
 			_main.put_tool_away()
 		panel.show()
 		await _frames(2)
@@ -318,6 +318,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 ## What the Build window doesn't show at the landing.
 const LATER: Array[String] = [
 	Defs.SAIL_CHURCH, Defs.CLAPBOARD_YARD,
+	Defs.WORKSHOP, Defs.PUBLIC_HOUSE, Defs.INFIRMARY,  # Only where people have needs.
 	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.COOPERAGE,
 	Defs.DIGGINGS, Defs.HOG_PEN, Defs.PALISADE, Defs.WATER_HOUSE, Defs.WATCHTOWER,
 ]
@@ -481,7 +482,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 
 	# A camp and a storehouse use up what the ship left.
 	await _place_at(Defs.LUMBER_CAMP)
-	_main._choose_trees(Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(12, 12)))
+	_main.command({"type": "mark_trees", "camp": _main._selected, "rect": Rect2i(sim.map.landing - Vector2i(18, 8), Vector2i(12, 12)), "marked": true})
 	await _frames(2)
 	check_eq(_count("lumber"), B.START_LUMBER, "lumber after starting a camp")
 	await _place_at(Defs.STOREHOUSE)
@@ -643,6 +644,8 @@ func test_outlines_show_where_food_would_spoil() -> void:
 		await _click(_button("Build here"))
 		check_eq(sim.workers_at(sim.buildings.back().id).size(), team.size() - 1, "people who started it")
 		check(not _main._map._pegs.visible and not _main._map._ghost.visible, "the pegs are still there")
+		_main.open_building(sim.buildings.back().id)
+		await _frames(2)
 		await _click(_button("Cancel construction"))
 	_main.queue_free()
 	await _frames(2)
@@ -763,6 +766,8 @@ func test_wells_and_the_sick() -> void:
 		_main._place(Defs.WELL, spot)
 		await _frames(2)
 		await _click(_button("Build here"))
+		_main.open_building(sim.buildings.back().id)
+		await _frames(2)
 		check_eq(hud.window._drawback.visible, spot == ordinary, "the warning about July")
 		if spot == ordinary:
 			await _click(_button("Cancel construction"))
@@ -854,7 +859,7 @@ func test_turning_a_building_round() -> void:
 	await _frames(2)
 	check(is_equal_approx(_main._map.buildings.drawn[chapel.id].body.rotation.y, 3 * PI / 2.0), "it isn't drawn turned")
 	# The next one starts the same way, and what has no front can't be turned.
-	await _key(KEY_ESCAPE)
+	check(not _main._hud.window.visible, "its window opens by itself")
 	await _pick(Defs.BUNKHOUSE)
 	check_eq(_main._footprint(Vector2i(50, 50)).size, Vector2i(2, 4), "how the next one starts")
 	await _key(KEY_ESCAPE)
@@ -1269,8 +1274,8 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("i"))
 	await _click(_button("Okay"))
 	check(not spoilage.visible and not _main._map.eye.locked, "it stays open")
-	await _click(_button("Remove spoiled food"))
-	check_eq(sim.buildings[0].bad(), 0, "bad barrels once it was cleared")
+	Food.new_day(sim)
+	check_eq(sim.buildings[0].bad(), 0, "bad barrels the next day")
 	_main.open_building(0)
 
 	# A cook fire needs people and nothing else.
@@ -1495,6 +1500,7 @@ func _place_at(kind: String) -> void:
 	if _main._plan != null:
 		await _click(_button("Build here"))
 	check_eq(_main.sim.buildings.back().kind, kind, "what was started")
+	_main.open_building(_main.sim.buildings.back().id)
 	await _frames(2)
 
 
@@ -2057,18 +2063,10 @@ func _play(map_seed: int) -> void:
 	check_eq(there, best, "who was picked to start with")
 	for id in there:
 		check_eq(sim.settler_by_id(id).skill, B.Skill.WOODSMAN, "skill of who was picked")
-	check_eq(_main._tool, Hud.Tool.MARK, "tool after placing a camp")
-	check(_main._hud.trees.visible and not _main._hud.window.visible and _main._selected == camp.id, "the window for its trees isn't open")
-	check(_button_named("Reset").disabled, "there is nothing to reset yet")
 	var corner := _woods(Vector2i(6, 5))
-	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
-	check(Woodcutting.marked_count(sim, camp.id) > 0, "dragging chose no trees")
-	for cell: Vector2i in sim.map.marked:
-		check(Rect2i(corner, Vector2i(6, 5)).has_point(cell), "chose %s, outside the box" % cell)
-	await _drag(_on_screen(corner), _main._hud.trees.get_global_rect().get_center())
-	check(not _main._dragging, "letting go over the window left the drag going")
-	await _click(_button("Done"))
-	check_eq(_main._tool, Hud.Tool.LOOK, "tool after Done")
+	var box := Rect2i(corner, Vector2i(6, 5))
+	sim.apply_command({"type": "mark_trees", "camp": camp.id, "rect": box, "marked": true})
+	check(Woodcutting.marked_count(sim, camp.id) > 0, "no trees for the camp")
 
 	# The player can choose other people, or back out of it.
 	await _click(_button("Choose workers"))
@@ -2085,13 +2083,6 @@ func _play(map_seed: int) -> void:
 	check_eq(_main._tool, Hud.Tool.LOOK, "tool after choosing people")
 	_main.open_building(camp.id)
 	await _frames(2)
-	await _click(_button("Choose trees"))
-	await _click(_button("Reset"))
-	check_eq(Woodcutting.marked_count(sim, camp.id), 0, "trees for the camp after a reset")
-	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
-	await _click(_button("Done"))
-	check(Woodcutting.marked_count(sim, camp.id) > 0, "the camp got no trees after a reset")
-
 	# Its trees are only marked while it is being looked at.
 	var forest := _main._map.forest
 	await _frames(2)
@@ -2100,15 +2091,9 @@ func _play(map_seed: int) -> void:
 	await _frames(2)
 	check_eq(forest.marked.size(), 0, "marks with nothing selected")
 
-	# A second camp can't have those trees.
+	# A second camp asks for none until it is up.
 	await _build(Defs.LUMBER_CAMP)
-	await _drag(_on_screen(corner), _on_screen(corner + Vector2i(5, 4)))
-	check_eq(Woodcutting.marked_count(sim, sim.buildings.back().id), 0, "trees of the first camp that the second took")
-	await _frames(2)
-	check(forest.marked.size() > 0 and forest.marked.values()[0] < 0.5, "no sign that those trees are taken")
-	await _click(_button("×"))
-	check(_main._tool == Hud.Tool.LOOK and not _main._hud.trees.visible, "closing the window left the tool out")
-	check(Woodcutting.needs_trees(sim, sim.buildings.back()), "nothing says that it needs trees")
+	check(not Woodcutting.needs_trees(sim, sim.buildings.back()), "it asks for trees before it is there")
 
 	# A storehouse: pick people by name, and be held to the limits.
 	await _build(Defs.STOREHOUSE)
@@ -2341,6 +2326,9 @@ func _build(kind: String) -> Vector2i:
 	if _main._plan != null:
 		await _click(_button("Build here"))
 	check_eq(_main.sim.buildings.back().kind, kind, "what was started")
+	check(not _main._hud.window.visible and _main._tool == Hud.Tool.LOOK, "the window stays open once a %s is started" % kind)
+	_main.open_building(_main.sim.buildings.back().id)
+	await _frames(2)
 	return spot
 
 

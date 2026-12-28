@@ -33,7 +33,6 @@ const CAUSES := {
 	War.Cause.WOODS: "The woods you have felled",
 	War.Cause.BLOOD: "The blood of their people",
 	War.Cause.WEAK: "They see how few of you can fight",
-	War.Cause.PAID: "You have paid them to go away",
 	War.Cause.LAND: "They want their land back",
 	War.Cause.FIELDS: "Your fields of corn",
 	War.Cause.NUMBERS: "More of you with every ship",
@@ -46,7 +45,6 @@ const REASONS := {
 	War.Cause.WOODS: "It's the trees, I think. They hunted in those woods, and we've cut them down.",
 	War.Cause.BLOOD: "We have killed men of theirs. They'll want blood for it.",
 	War.Cause.WEAK: "They can count. They've seen how few of us can stand up.",
-	War.Cause.PAID: "We've paid them to go home before, and they've learned that we will.",
 	War.Cause.LAND: "It's their country, and they've wanted us out of it since we landed.",
 	War.Cause.FIELDS: "It's the fields, I think. Men who mean to go home don't plant corn.",
 	War.Cause.NUMBERS: "They've counted the ships. There are more of us every time.",
@@ -63,8 +61,6 @@ const COMPLAINTS := {
 }
 ## What he makes of each choice, from hopeless to good.
 const OUTLOOKS := {
-	Battle.Order.SHUT: ["I doubt we can hold them.", "It could go either way.", "We should hold.", "We'll hold, and lose very few."],
-	Battle.Order.MEET: ["That's throwing men away.", "It could go either way, and it will cost us.", "We'd likely drive them off, but men will be hurt.", "We'd drive them off."],
 	Battle.Order.STORM: ["They'd cut us to pieces.", "It could go either way.", "We'd likely get in, but men will be hurt.", "We'd get in, and out again."],
 }
 const DRILLED := ["Hardly any of them has fired a gun", "They know one end of a gun from the other", "Fairly well drilled", "Well drilled"]
@@ -98,46 +94,26 @@ static func leader(sim: Colony) -> String:
 # --- The alarm ---------------------------------------------------------------
 
 
+## Only before their town. Nobody is asked anything when they come here.
 static func alarm_title(sim: Colony) -> String:
-	match sim.war.battle.kind:
-		Battle.Kind.TOWN:
-			return "At their town" if sim.war.battle.burns_town else "They won't give you corn"
-		Battle.Kind.ATTACK:
-			return "To arms!"
-	return "Raiders in the woods"
+	return "At their town" if sim.war.battle.burns_town else "They won't give you corn"
 
 
-## What has been seen, by Captain Hale.
 static func alarm(sim: Colony) -> String:
+	return "They've sent their women and children into the woods, and there are some %d men between us and the houses, with arrows on the string. Say the word, or we'll come home." % _about(sim.war.battle.size)
+
+
+## The news that they are coming, while they do.
+static func raid(sim: Colony) -> String:
 	var fight := sim.war.battle
-	var fit := Militia.fighters(sim).size()
-	var arms := _arms(sim, fight)
+	if fight == null:
+		return "Raiders have come, and gone."
 	var whence := "coming ashore from their canoes" if fight.by_water else "coming out of the trees"
-	match fight.kind:
-		Battle.Kind.TOWN:
-			return "They've sent their women and children into the woods, and there are some %d men between us and the houses, with arrows on the string. Say the word, or we'll come home." % _about(fight.size)
-		Battle.Kind.ATTACK when fight.is_revenge:
-			return "%d of them, or near it, %s, and not all of one people. They've come for what we did to %s. We've %s fit to fight, and %s." % [_about(fight.size), whence, they(sim), Widgets.people(fit), arms]
-		Battle.Kind.ATTACK:
-			return "Two hundred of them, %s. %s have called in every friend they have. We've %s fit to fight, and %s." % [whence, Widgets.sentence(they(sim)).trim_suffix("."), Widgets.people(fit), arms] if fight.size > 150 else "A hundred of them and more, %s with their bows strung. This is what they promised us. We've %s fit to fight, and %s." % [whence, Widgets.people(fit), arms]
-	var after := "the camp"
+	if fight.kind == Battle.Kind.ATTACK:
+		return "To arms! %s of them, %s. Everyone is falling back." % ["Two hundred" if fight.size > 150 else "A hundred", whence]
 	var target := sim.building_by_id(fight.target)
-	if target != null:
-		after = "the corn" if target.is_field() else "the %s" % target.title().to_lower()
-	if not Militia.has_arms_near(sim, fight.place):
-		return "About %d of them, making for %s. That's too far for us to get to. Whoever is there has only what he took with him: %s." % [_about(fight.size), after, arms]
-	return "About %d of them, %smaking for %s. We've %s fit to fight, and %s." % [_about(fight.size), "come in canoes and " if fight.by_water else "", after, Widgets.people(fit), arms]
-
-
-## The guns there are to hand.
-static func _arms(sim: Colony, fight: Battle) -> String:
-	var parts: Array[String] = []
-	if Militia.has_arms_near(sim, fight.place) and sim.war.arms > 0:
-		parts.append("%d matchlocks" % sim.war.arms)
-	var own := fight.men.filter(func(man: Battle.Man) -> bool: return Militia.has_gun(sim.settler_by_id(man.id))).size()
-	if own > 0:
-		parts.append(Widgets.tools(B.Good.MUSKET, own))
-	return "no guns" if parts.is_empty() else Widgets.listed(parts)
+	var after := "the camp" if target == null else "the corn" if target.is_field() else "the %s" % target.title().to_lower()
+	return "Raiders! About %d of them, %s and making for %s." % [_about(fight.size), whence, after]
 
 
 ## Nobody counts them exactly.
@@ -146,41 +122,55 @@ static func _about(count: int) -> int:
 
 
 static func choice(sim: Colony, order: Battle.Order) -> String:
-	match order:
-		Battle.Order.SHUT:
-			if Fighting.guarded(sim) != Approach.Way.WALK:
-				return "Shut the gates"
-			var target := sim.building_by_id(sim.war.battle.target)
-			return "Stand by the %s" % target.title().to_lower() if target != null and target != sim.buildings[0] and Fighting.can_help(sim) else "Fall back to the houses"
-		Battle.Order.MEET:
-			return "Go out to meet them"
-		Battle.Order.PAY:
-			return "Offer %d copper" % Fighting.price(sim.war.battle)
-		Battle.Order.STORM:
-			return "Burn the town" if sim.war.battle.burns_town else "Take the corn"
+	if order == Battle.Order.STORM:
+		return "Burn the town" if sim.war.battle.burns_town else "Take the corn"
 	return "Come home"
 
 
 static func opinion(sim: Colony, order: Battle.Order) -> String:
-	if Fighting.problem(sim, order) != "":
-		return Fighting.problem(sim, order)
-	match order:
-		Battle.Order.PAY:
-			return "They may take it and go. They may take it for fear, too."
-		Battle.Order.LEAVE:
-			return "Nobody gets hurt. They'll remember that we came."
-	var said: String = OUTLOOKS[order][Fighting.outlook(sim, order)]
-	if order == Battle.Order.SHUT and Fighting.outlook(sim, order) == 0 and sim.war.battle.is_all_out() and sim.ship.at == Ship.At.HERE:
-		said = "We can't hold against so many. Pray that the ship gets her guns out in time."
-	if order == Battle.Order.STORM and sim.war.battle.burns_town:
-		said += " They have friends, sir, and those will hear of it."
-	if order == Battle.Order.SHUT:
-		var target := sim.building_by_id(sim.war.battle.target)
-		if target != null and not Fighting.can_help(sim):
-			said += " The %s would be left to them." % target.title().to_lower()
-		elif Fighting.guarded(sim) == Approach.Way.CLIMB:
-			said += " There's wall that no bulwark protects, and they'll come over it."
-	return said
+	if order == Battle.Order.LEAVE:
+		return "Nobody gets hurt. They'll remember that we came."
+	var said: String = OUTLOOKS[order][Fighting.outlook(sim)]
+	return said + (" They have friends, sir, and those will hear of it." if sim.war.battle.burns_town else "")
+
+
+# --- Peace -------------------------------------------------------------------
+
+
+## What whoever speaks for them says to those who came under a white flag.
+static func talks(sim: Colony) -> String:
+	if War.talks(sim).was_refused:
+		return "You come to ask for peace, and you count your beads in front of us. No. Offer what it is worth, or go home."
+	var said := "You came with open hands, so nobody will hurt you here."
+	if sim.war.taken > 0:
+		said += " But you took corn out of our houses."
+	elif sim.war.blood > 0:
+		said += " But there is blood between us."
+	else:
+		said += " But this is our land, and nobody asked you to it."
+	return said + " What will you give, so that we can forget it?"
+
+
+static func terms(sim: Colony, given: War.Terms) -> String:
+	match given:
+		War.Terms.COPPER, War.Terms.HALF:
+			return "Give %d copper" % War.peace_price(sim, given)
+		War.Terms.CORN:
+			return "Give back %s of corn" % Widgets.barrels(War.peace_price(sim, given))
+	return "Give your word"
+
+
+static func terms_mean(sim: Colony, given: War.Terms) -> String:
+	if War.peace_problem(sim, given) != "":
+		return War.peace_problem(sim, given)
+	match given:
+		War.Terms.COPPER:
+			return "They would take it, and be content. You have %d." % sim.copper
+		War.Terms.HALF:
+			return "They may take it, or be insulted."
+		War.Terms.CORN:
+			return "It is what you took from them."
+	return "No new fields or outposts until %s, and nothing built far from the landing place." % Calendar.text(sim.day() + W.WORD_LASTS)
 
 
 # --- What they ask for -------------------------------------------------------
@@ -269,17 +259,17 @@ static func notice(sim: Colony, given: Dictionary) -> Dictionary:
 		WarState.Notice.STRANGERS:
 			return {
 				"title": "Strangers at the edge of the woods", "facts": none, "build": Defs.PALISADE if Palisade.standing(sim).is_empty() else "",
-				"say": "There are men in the trees who don't come in, and don't answer. They're looking us over. %s I'd expect them back within days, with more. We might still make our peace." % REASONS[int(given["cause"])],
+				"say": "There are men in the trees who don't come in, and don't answer. They're looking us over. %s I'd expect them back within days, with more." % REASONS[int(given["cause"])],
 			}
 		WarState.Notice.TOWER:
 			return {
 				"title": "Nobody saw them coming", "facts": none, "build": Defs.WATCHTOWER,
 				"say": "They lay in the long grass, and were on us before anyone looked up. I want a watchtower: a platform on tall posts, out where our people work or walk, with two men on it and matchlocks. It would keep off a few like these. It wouldn't stop hundreds.",
 			}
-		WarState.Notice.TRUCE:
+		WarState.Notice.TALKS:
 			return {
-				"title": "They want peace", "facts": none, "build": "",
-				"say": "Some of them are at the edge of the trees, with their hands open. They say that %s would be friends with us, and come to trade. I'd take it, sir. But I'd keep the guard." % leader(sim),
+				"title": "They won't stop by themselves", "facts": none, "build": "",
+				"say": "They'll come again, sir, for as long as this lasts, and nobody will trade with us. If you want peace, somebody has to go and ask for it. A few of ours could walk into their town with a white cloth on a staff, and a hand on the heart, as Captain Newport does. They'd want something for it.",
 			}
 	return {"title": _how_it_ended(given), "say": _account(sim, given), "facts": _losses(sim, given), "build": Defs.PALISADE if given["fight"] != Battle.Kind.TOWN and Palisade.standing(sim).is_empty() else ""}
 
@@ -294,9 +284,7 @@ static func _how_it_ended(given: Dictionary) -> String:
 		if given["order"] == Battle.Order.LEAVE:
 			return "You came away"
 		return "You were driven off" if given["broke"] else "Their town is burned" if given["burned"] else "You have their corn"
-	if given["paid"] > 0:
-		return "They have gone home"
-	return "They have gone" if given["broke"] or given["barrels"] + given["trampled"] > 0 else "They are driven off"
+	return "They have gone" if given["barrels"] + given["trampled"] > 0 else "They are driven off"
 
 
 static func _account(sim: Colony, given: Dictionary) -> String:
@@ -311,13 +299,6 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 			return "The houses went up like straw, and we have what corn we could carry. They stood and fought for them, longer than I'd have thought.%s" % ("" if given["left"] else " They'll build again, and they won't forgive this.")
 		return "We have what we came for, out of their own houses. They'll go hungry for it, and they'll make us pay. I'd want a wall round us before then, and every man at it."
 	var said: Array[String] = []
-	if given["refused"]:
-		said.append("They looked at your copper, and laughed.")
-	if given["paid"] > 0:
-		said.append("They took %d copper, and went. It was cheap, today. They'll know now that we pay." % given["paid"])
-		return " ".join(said)
-	if given["broke"]:
-		said.append("Our men broke and ran for the houses.")
 	if given.get("over", 0) > 0:
 		said.append("%s over the wall." % ("One of them got" if given["over"] == 1 else "Some of them got"))
 	if given.get("forced", 0) > 0:
@@ -523,6 +504,8 @@ static func advice(sim: Colony) -> Array[String]:
 		said.append("We gave our word that the outpost would be gone by %s. They'll come to look." % Calendar.text(sim.war.word["until"]))
 	elif Patience.is_uneasy(sim) and War.anger(sim) < War.comes_at(sim):
 		said.append("They're watching us grow, and they don't like it. A gift might help, or going slower. If they ask us for something, think before you say no.")
+	if War.wants_peace(sim) and War.is_at_war(sim):
+		said.append("We're at war with %s, and they'll keep coming. If you want peace, send people to their town to ask for it." % they(sim))
 	if not War.is_at_war(sim) and War.anger(sim) >= War.comes_at(sim) and sim.war.demand.is_empty():
 		said.append("Keep an eye on the woods. %s Mend it, or be ready." % REASONS[War.main_cause(sim)])
 	return said
@@ -551,6 +534,8 @@ static func sniped(item: Dictionary) -> String:
 static func march(sim: Colony, report: Dictionary) -> String:
 	if int(report.get("aim", Expedition.Aim.TRADE)) == Expedition.Aim.TRADE:
 		return ""
+	if int(report["aim"]) == Expedition.Aim.PEACE:
+		return "They made peace with %s." % they(sim) if report["peace"] else "There is still no peace with %s." % they(sim)
 	if report["food"] == 0:
 		return "The town still stands." if int(report["aim"]) == Expedition.Aim.BURN else "They brought no corn home."
 	if int(report["aim"]) == Expedition.Aim.BURN:

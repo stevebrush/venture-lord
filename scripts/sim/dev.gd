@@ -1,12 +1,14 @@
 extends RefCounted
 ## Orders for testing, from the dev panel.
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const Arrival := preload("res://scripts/sim/arrival.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
@@ -67,6 +69,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_ambush"}  on whoever is fetching it, if anyone is in the open
 ##   {"type": "dev_return"}  explorers come back now
 ##   {"type": "dev_ripen"}  every field that has been sown
+##   {"type": "dev_wear", "percent": int}  how worn every building is
 ##   {"type": "dev_finish", "id": int}  or 0 for every site
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
 ##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
@@ -88,6 +91,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_burn"}  their town, as if it had been stormed
 ##   {"type": "dev_drill", "skill": int}  how well drilled everyone is, out of 100
 ##   {"type": "dev_work", "percent": int}  how fast everyone works, against the usual
+##   {"type": "dev_picks_work", "on": bool}  whether people choose their own work
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
 	match command["type"]:
@@ -206,7 +210,14 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			sim.weather.bring_rain()
 			return ""
 		"dev_stock":
+			if command["good"] == B.Good.SEED and sim.picks_work:
+				for kind: int in Crops.KINDS:
+					sim.seeds[kind] = maxi(0, sim.seeds[kind] + int(command["count"]))
+				return ""
 			return _stock(sim, command["good"], command["count"])
+		"dev_casks":
+			sim.casks = maxi(0, sim.casks + int(command["count"]))
+			return ""
 		"dev_axes":
 			return _stock(sim, B.Good.AXE, maxi(-Tools.to_give(sim, B.Good.AXE), int(command["count"])))
 		"dev_finish":
@@ -286,10 +297,21 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return "" if sim.war.battle != null else "There is no way for them to come."
 		"dev_return":
 			return _return(sim)
+		"dev_wear":
+			for building in sim.buildings:
+				if Repairs.wears(building):
+					Repairs.wear_to(sim, building, int(command["percent"]) * Repairs.FULL / 100)
+			return ""
 		"dev_ripen":
 			return _ripen(sim)
 		"dev_work":
 			sim.work_speed = maxi(10, int(command["percent"]))
+			return ""
+		"dev_picks_work":
+			sim.picks_work = command["on"]
+			if sim.picks_work:
+				Crops.start(sim)
+			sim.revision += 1
 			return ""
 		"dev_needs":
 			sim.needs_off = not command["on"]
@@ -365,7 +387,7 @@ static func _stock(sim: Colony, good: B.Good, count: int) -> String:
 
 static func _finish(sim: Colony, id: int) -> String:
 	var sites := sim.buildings.filter(func(site: Building) -> bool:
-		return not site.done and (id == 0 or site.id == id)
+		return not site.done and not site.is_ruin() and (id == 0 or site.id == id)
 	)
 	if sites.is_empty():
 		return "There's nothing to finish."
@@ -426,5 +448,5 @@ static func _ripen(sim: Colony) -> String:
 			Farming.stop_farming(sim, field)
 			field.crop.ripen()
 			ripened += 1
-			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size})
+			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size, "crop": field.crop.kind})
 	return "" if ripened > 0 else "No field has been sown."

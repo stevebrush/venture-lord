@@ -5,9 +5,9 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER, VISIT, MEND, BREW }
 enum Hunger { FED, HUNGRY, STARVING }
-enum Meal { NONE, HOT, COLD, BAKED }  ## BAKED is from a kitchen, and hot too.
+enum Meal { NONE, HOT, COLD, BAKED, GOOD, HEARTY }  ## BAKED is from a kitchen, and hot too. GOOD and HEARTY are in meals.gd.
 ## What makes people sick. CAUGHT is from someone they live with, and WOUND from fighting.
 enum Cause { WATER, FOOD, MARSH, COLD, BODIES, CAUGHT, WOUND }
 
@@ -69,6 +69,18 @@ var hunger := 0  ## Since they were last full. See Balance.MEAL.
 var burned := 0  ## The same, but since their last meal.
 var since_meal := 0  ## Ticks since their last meal.
 var meal := 0  ## Ticks of eating left.
+## How much rest, company and faith they have, out of 100, by Needs.Need. What they have gone to get, how many ticks
+## longer they stay, and how much of it they will have then. See needs.gd.
+var needs: Array[int] = [80, 60, 60]
+var seeks := 0
+var ale_until := 0  ## The day that the good of the ale they last drank wears off. See public_house.gd.
+var staying := 0
+var finds := 0
+## Where people work in shifts. See shifts.gd. How many ticks of this one are left, and until when they are free after one.
+var shift := 0
+var off_until := 0
+var last_site := 0  ## Where they worked last, and how many shifts running.
+var stints := 0
 var packed := 0  ## Food they have with them, for work far from any. See Food.pack_first().
 var packed_bad := 0  ## How bad it is, like `ate`.
 
@@ -120,7 +132,7 @@ func prefers() -> Defs.Work:
 
 ## Whether the last thing they ate was cooked.
 func ate_hot() -> bool:
-	return last_meal in [Meal.HOT, Meal.BAKED]
+	return last_meal in [Meal.HOT, Meal.BAKED, Meal.GOOD, Meal.HEARTY]
 
 
 ## Whether a kind of work makes them miserable. Their own trade never does.
@@ -139,6 +151,7 @@ func clear_task() -> void:
 	load = 0
 	wait = 0
 	meal = 0
+	staying = 0
 
 
 ## True when walking, cutting, carrying or building, not idling about.
@@ -153,20 +166,22 @@ func is_working() -> bool:
 
 ## True when at work, or on the way to it.
 func has_work() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE, Task.COOPER, Task.DIG, Task.SPLIT, Task.GUARD, Task.DRILL]
+	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE, Task.COOPER, Task.DIG, Task.SPLIT, Task.BREW, Task.GUARD, Task.DRILL, Task.MEND]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.
 func is_toiling() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM, Task.MARCH, Task.BURY, Task.HUNT, Task.SPLIT, Task.DRILL]
+	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM, Task.MARCH, Task.BURY, Task.HUNT, Task.SPLIT, Task.DRILL, Task.MEND]
 
 
-## One tick of getting hungrier, and better or worse for it.
-func live() -> void:
+## One tick of getting hungrier, though no more than `most`, unless it is less than 0.
+func live(most := -1) -> void:
+	since_meal += 1
+	if most >= 0 and hunger >= most:
+		return
 	var spent := B.TOIL if is_toiling() else 1
 	hunger += spent
 	burned += spent
-	since_meal += 1
 
 
 func hunger_state() -> Hunger:
@@ -268,7 +283,16 @@ func to_dict() -> Dictionary:
 		"burned": burned,
 		"since_meal": since_meal,
 		"meal": meal,
+		"needs": needs.duplicate(),
+		"seeks": seeks,
+		"ale_until": ale_until,
+		"staying": staying,
+		"finds": finds,
 		"packed": packed,
+		"shift": shift,
+		"off_until": off_until,
+		"last_site": last_site,
+		"stints": stints,
 		"packed_bad": packed_bad,
 	}
 
@@ -327,5 +351,15 @@ func from_dict(data: Dictionary) -> void:
 	burned = int(data["burned"])
 	since_meal = int(data["since_meal"])
 	meal = int(data["meal"])
+	for i in needs.size():
+		needs[i] = int(data["needs"][i])
+	seeks = int(data["seeks"])
+	ale_until = int(data["ale_until"])
+	staying = int(data["staying"])
+	shift = int(data["shift"])
+	off_until = int(data["off_until"])
+	last_site = int(data["last_site"])
+	stints = int(data["stints"])
+	finds = int(data["finds"])
 	packed = int(data["packed"])
 	packed_bad = int(data["packed_bad"])

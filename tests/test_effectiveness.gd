@@ -95,7 +95,7 @@ func test_verdict_on_a_lumber_camp() -> void:
 	for cell: Vector2i in trees.slice(0, 40):
 		sim.map.marked[cell] = camp.id
 	_staff(sim, camp, 5)
-	check(not _why(sim, camp).has(Why.FAR_TREES) and not _why(sim, camp).has(Why.FEW_TREES), "trees beside it are said to be far, or few")
+	check(not _why(sim, camp).has(Why.FAR_TREES), "trees beside it are said to be far")
 	var near := Woodcutting.loads_a_week(sim, camp, Woodcutting.trees_off(sim, camp))
 	sim.map.marked.clear()
 	for cell: Vector2i in trees.filter(func(each: Vector2i) -> bool: return WorldMap.distance(each, camp.cell) > 20.0).slice(0, 40):

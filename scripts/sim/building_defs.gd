@@ -27,6 +27,9 @@ const PALISADE := "palisade"
 const WATER_HOUSE := "water_house"
 const SAIL_CHURCH := "sail_church"
 const WATCHTOWER := "watchtower"
+const PUBLIC_HOUSE := "public_house"
+const INFIRMARY := "infirmary"
+const WORKSHOP := "workshop"
 const BULWARK := "bulwark"  ## At a corner of a palisade, which it goes up and comes down with.
 
 ## What the player can build, in the order it is offered.
@@ -36,6 +39,12 @@ const CAN_BUILD: Array[String] = [
 
 ## The same, only where there is fighting. See war.gd.
 const FOR_WAR: Array[String] = [PALISADE, WATCHTOWER]
+
+## The same, only where people choose their own work, and have needs. See needs.gd and repairs.gd.
+const FOR_NEEDS: Array[String] = [WORKSHOP, PUBLIC_HOUSE, INFIRMARY]
+
+## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.
+const NOT_THERE: Array[String] = [KITCHEN, WATER_HOUSE, CLAPBOARD_YARD]
 
 ## What stands at the water's edge. Everything else keeps back from it.
 const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
@@ -48,8 +57,8 @@ const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE, BULWAR
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
 ## storehouse, and whoever does it is finished when there are no more to take.
 ## FARM is the same once the harvest is in, until it is time to plant again. BOARD is only
-## for as long as it takes to put clapboard on the walls.
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER }
+## for as long as it takes to put clapboard on the walls, or build carts at a lumber camp.
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -89,7 +98,7 @@ const DEFS := {
 		"workers_fewest": 1,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.TIMBER, B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
+		"keeps": [B.Good.TIMBER, B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.VEGETABLES, B.Good.WHEAT, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
 		"slots": -1,
 		"covered": false,
 		"homes": 0,
@@ -110,13 +119,13 @@ const DEFS := {
 	},
 	COOK_FIRE: {
 		"name": "Cook fire",
-		"size": Vector2i(2, 2),
+		"size": Vector2i(3, 2),  # As a kitchen, which it can be made into.
 		"timber": 10,
 		"work": 2 * B.TICKS_PER_DAY,
 		"workers": 4,
 		"job": Job.COOK,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.VEGETABLES, B.Good.WHEAT, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
 		"slots": 12,
 		"covered": false,
 		"homes": 0,
@@ -136,7 +145,7 @@ const DEFS := {
 		"workers_fewest": 4,
 		"job": Job.COOK,
 		"skill": B.Skill.BAKER,
-		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.VEGETABLES, B.Good.WHEAT, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
 		"slots": 24,
 		"covered": true,
 		"homes": 0,
@@ -168,7 +177,7 @@ const DEFS := {
 		"workers_fewest": 10,
 		"job": Job.NONE,
 		"skill": B.Skill.CARPENTER,
-		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.VEGETABLES, B.Good.WHEAT, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET],
 		"slots": 200,
 		"covered": true,
 		"homes": 0,
@@ -212,7 +221,7 @@ const DEFS := {
 		"workers": 5,
 		"job": Job.FARM,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.CORN, B.Good.SEED],
+		"keeps": [B.Good.CORN, B.Good.VEGETABLES, B.Good.WHEAT, B.Good.SEED],
 		"slots": -1,
 		"covered": false,
 		"unlock": Unlock.SEED,
@@ -294,6 +303,57 @@ const DEFS := {
 		"covered": true,
 		"homes": 0,
 	},
+	# A bench, a saw pit, and ladders. See repairs.gd.
+	WORKSHOP: {
+		"name": "Carpenter's workshop",
+		"size": Vector2i(3, 2),
+		"timber": 20,
+		"work": 30 * B.TICKS_PER_DAY,
+		"workers": 8,
+		"workers_fewest": 2,
+		"staff": 4,
+		"staff_skill": B.Skill.CARPENTER,
+		"job": Job.MEND,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
+	},
+	# Mud and stud with a big hearth, and a leafy bush on a pole over the door, as English alehouses had. See public_house.gd.
+	PUBLIC_HOUSE: {
+		"name": "Public house",
+		"size": Vector2i(3, 2),
+		"timber": 25,
+		"work": 60 * B.TICKS_PER_DAY,
+		"workers": 10,
+		"workers_fewest": 2,
+		"staff": 2,
+		"staff_skill": B.Skill.NONE,
+		"job": Job.BREW,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [B.Good.WHEAT],
+		"slots": 3,
+		"covered": true,
+		"homes": 0,
+	},
+	# A long room of beds. In 1611 they built one at Henrico with eighty of them. See needs.gd.
+	INFIRMARY: {
+		"name": "Infirmary",
+		"size": Vector2i(3, 2),
+		"timber": 30,
+		"work": 70 * B.TICKS_PER_DAY,
+		"workers": 10,
+		"workers_fewest": 2,
+		"staff": 3,
+		"staff_skill": B.Skill.NONE,
+		"job": Job.NURSE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
+	},
 	# Inside the fort, as the Company wanted, so that the neighbors would not see how
 	# many had died. See burial.gd.
 	GRAVEYARD: {
@@ -369,7 +429,7 @@ const DEFS := {
 		"workers_fewest": 4,
 		"job": Job.MOVE,
 		"skill": B.Skill.NONE,
-		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
+		"keeps": [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.VEGETABLES, B.Good.WHEAT, B.Good.SEED, B.Good.BAD, B.Good.BAD_CATCH, B.Good.BAD_CORN],
 		"slots": 60,
 		"covered": false,
 		"homes": 0,

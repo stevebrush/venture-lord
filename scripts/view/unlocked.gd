@@ -48,6 +48,12 @@ func show_trip(sim: Colony, goal: int) -> void:
 		_show("New expedition unlocked", trip_picture, goal, "%s. %s" % [Widgets.goal_title(sim, goal as Expedition.Goal), Widgets.goal_purpose(sim, goal as Expedition.Goal)])
 
 
+## For something else that a party can go to do there.
+func show_errand(goal: Expedition.Goal, text: String) -> void:
+	show()
+	_show("New expedition unlocked", trip_picture, goal, text)
+
+
 func _show(heading: String, pictures: Callable, which: Variant, text: String) -> void:
 	_heading.text = heading
 	_picture.texture = pictures.call(which) if pictures.is_valid() else null

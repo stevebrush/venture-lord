@@ -1,6 +1,7 @@
 extends Node3D
 ## Every building, the goods lying about, and the corn in the fields.
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
@@ -11,6 +12,8 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -19,23 +22,28 @@ const BARRELS_SHOWN := 8  ## How many barrels each one drawn at the landing plac
 const LOADS_PER_LOG := 4.0
 const CORN_VARIANTS := 4
 const DRY_ENOUGH_TO_SHOW := 60  ## Percent of the rain it needs.
-const CHIMNEYS := {Defs.BUNKHOUSE: Vector3(0.75, 1.75, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0)}  ## Where smoke leaves a home in winter.
+const CHIMNEYS := {Defs.BUNKHOUSE: Vector3(0.75, 2.12, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0), Defs.PUBLIC_HOUSE: Vector3(-0.59, 2.08, 0)}  ## Where smoke leaves a home in winter, or a public house.
 const FLAT: Array[String] = [Defs.FIELD, Defs.LUMBER_CAMP]  ## Nothing to click on but the ground.
 
 
 ## One building as drawn.
 class Drawn:
+	var kind := ""
 	var root := Node3D.new()
 	var body := MeshInstance3D.new()
 	var lumber := MeshInstance3D.new()  ## Waiting to be built in, or landed.
 	var fire: Node3D
 	var blaze: Node3D  ## Its roof burning.
+	var bars: Node3D  ## Across the way in, while it is closed.
 	var corn: Array[MeshInstance3D] = []  ## One for each tile of a field.
 	var look := ""
 	var logs := 0
+	var worn := 0  ## As it is drawn. See Repairs.
 
 
 const ALL := 1 << 40
+const BARS_OUT := 0.22  ## How far before a building they stand.
+const RUIN := 0.7  ## How much of a building is left when it is one.
 const POINTED_OUT := Color(1.0, 0.96, 0.82, 0.9)
 
 var drawn: Dictionary[int, Drawn] = {}
@@ -47,6 +55,7 @@ var _models: BuildingModels
 var _noise: Texture2D
 var _piles: Dictionary[Vector3i, MeshInstance3D] = {}
 var _corn: Dictionary[String, ArrayMesh] = {}
+var _barred: ArrayMesh  ## See _bar().
 var _bodies: Dictionary[String, ArrayMesh] = {}
 var _boards := 0  ## Loads of clapboard, the same.
 var _staves := 0  ## Made, and waiting for a ship.
@@ -69,6 +78,9 @@ func show_state(sim: Colony) -> void:
 		if building.kind in [Defs.PALISADE, Defs.BULWARK]:  # See palisade_view.gd.
 			continue
 		there[building.id] = true
+		if drawn.has(building.id) and drawn[building.id].kind != building.kind:  # A cook fire made into a kitchen.
+			drawn[building.id].root.queue_free()
+			drawn.erase(building.id)
 		if not drawn.has(building.id):
 			drawn[building.id] = _raise(building)
 		_show(sim, building, drawn[building.id])
@@ -206,10 +218,10 @@ func point_out(ids: Array[int]) -> void:
 
 
 ## A field as it lies on the land, dug as far as `dug`.
-func field_at(rect: Rect2i, dug: int) -> ArrayMesh:
+func field_at(rect: Rect2i, dug: int, in_rows := false) -> ArrayMesh:
 	if _land.map.is_level(rect):
 		return _body(Defs.FIELD, dug, 0)
-	return _models.field_on(_lift(rect), dug)
+	return _models.field_on(_lift(rect), dug, in_rows)
 
 
 ## The pegs round where a building will go.
@@ -225,7 +237,7 @@ func _lift(rect: Rect2i) -> Callable:
 
 ## A model of a kind of building, finished.
 func finished(kind: String) -> ArrayMesh:
-	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4, Defs.WATER_HOUSE: BuildingModels.CASKS, Defs.DIGGINGS: 3, Defs.CLAPBOARD_YARD: 5}.get(kind, 0))
+	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4, Defs.WORKSHOP: 6, Defs.WATER_HOUSE: BuildingModels.CASKS, Defs.DIGGINGS: 3, Defs.CLAPBOARD_YARD: 5}.get(kind, 0))
 
 
 ## The way a building faces, in radians, which the player chose. A fishing stage reaches out to its spot.
@@ -240,6 +252,7 @@ func facing(building: Building) -> float:
 
 func _raise(building: Building) -> Drawn:
 	var made := Drawn.new()
+	made.kind = building.kind
 	made.root.position = middle_of(building.rect())
 	made.body.rotation.y = facing(building)
 	made.root.add_child(made.body)
@@ -285,13 +298,22 @@ func _raise(building: Building) -> Drawn:
 func _show(sim: Colony, building: Building, made: Drawn) -> void:
 	_staves = sim.staves
 	_boards = sim.clapboard
+	var look_kind := building.kind
 	var stage := BuildingModels.STAGES if building.done else int(building.progress() * BuildingModels.STAGES)
+	if building.upgrading:
+		look_kind = Defs.KITCHEN
+		stage = building.making * BuildingModels.STAGES / Kitchens.UPGRADE_TICKS
+	if building.is_ruin():
+		stage = int(BuildingModels.STAGES * RUIN)
 	if building.is_field():
 		stage = 16 if building.done else int(building.progress() * 16)
-	var look := "%s %d %d" % [building.kind, stage, _goods(sim, building)]
+	var look := "%s %d %d" % [look_kind, stage, _goods(sim, building)]
 	if look != made.look:
 		made.look = look
-		made.body.mesh = field_at(building.rect(), stage) if building.is_field() else _body(building.kind, stage, _goods(sim, building))
+		made.body.mesh = field_at(building.rect(), stage, building.crop.on_hill) if building.is_field() else _body(look_kind, stage, _goods(sim, building))
+	if made.worn != building.wear:
+		made.worn = building.wear
+		made.body.set_instance_shader_parameter("worn", building.wear / float(Repairs.FULL))
 	var loads := building.amount(B.Good.TIMBER) if building.kind == Defs.LANDING or building.dismantling and building.kind != Defs.LUMBER_CAMP else building.timber_unused()
 	var logs := mini(ceili(loads / LOADS_PER_LOG), 9)
 	if logs != made.logs:
@@ -303,11 +325,14 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 			is_tended = Smoking.can_smoke(building)
 		if CHIMNEYS.has(building.kind):
 			is_tended = not building.is_cold and Winter.burns(building, sim.day()) > 0 and Winter.is_lived_in(sim, building)
-		made.fire.visible = building.done and is_tended
+		if building.kind == Defs.PUBLIC_HOUSE:
+			is_tended = Needs.is_kept(sim, building)
+		made.fire.visible = building.done and not building.is_shut() and is_tended and not building.upgrading
 	var is_lit_now := sim.war.battle != null and sim.war.battle.lit.has(building.id)  # Raiders have just set it alight.
 	if (is_lit_now or Fire.is_alight(sim, building)) and made.blaze == null:
 		made.blaze = _set_alight(building)
 		made.root.add_child(made.blaze)
+	_bar(building, made, sim.picks_work and building.is_shut())
 	if building.is_field() and building.done:
 		_show_corn(building, made)
 	elif building.dismantling:
@@ -315,16 +340,51 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 			tile.mesh = null
 
 
+## Boards across the way in, and a sign, before and behind a building, so that one of them shows whichever way the map is
+## turned.
+func _bar(building: Building, made: Drawn, is_shut: bool) -> void:
+	if is_shut and made.bars == null:
+		made.bars = Node3D.new()
+		made.bars.rotation.y = building.facing * PI / 2.0
+		made.root.add_child(made.bars)
+		var size := Vector2(Defs.size_of(building.kind))
+		if _barred == null:
+			_barred = _models.barred_way()
+		var lift := _lift(building.rect())
+		for side: float in [-1.0, 1.0]:
+			var stand := MeshInstance3D.new()
+			stand.mesh = _barred
+			var at := Vector3(0, 0, side * (size.y / 2.0 + BARS_OUT))
+			var there := made.bars.basis * at
+			at.y = lift.call(there.x, there.z)
+			stand.position = at
+			made.bars.add_child(stand)
+			for face: float in [0.0, PI]:
+				var words := Label3D.new()
+				words.text = "CLOSED"
+				words.font_size = 64
+				words.outline_size = 0
+				words.pixel_size = 0.0038
+				words.modulate = Color(0.16, 0.05, 0.03)
+				words.double_sided = false
+				words.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+				words.rotation.y = face
+				words.position = Vector3(0, 0.90, 0.035 if face == 0.0 else -0.035)
+				stand.add_child(words)
+	if made.bars != null:
+		made.bars.visible = is_shut
+
+
 func _show_corn(field: Building, made: Drawn) -> void:
 	var looks := CornLook.looks(field)
 	var is_weedy := CornLook.is_weedy(field)
-	var is_parched := field.crop.state == Crop.State.GROWING and field.crop.days > 20
+	var is_parched := field.crop.state == Crop.State.GROWING and field.crop.days * 5 > field.crop.grow_days()
 	is_parched = is_parched and field.crop.rain() < DRY_ENOUGH_TO_SHOW
 	for i in looks.size():
 		var variant := i * 7 % CORN_VARIANTS
-		var key := "%d %s %s %d" % [looks[i], is_weedy, is_parched, variant]
+		var key := "%d %d %s %s %d" % [field.crop.kind, looks[i], is_weedy, is_parched, variant]
 		if not _corn.has(key):
-			_corn[key] = _models.corn(looks[i], is_weedy, is_parched, variant)
+			_corn[key] = _models.corn(looks[i], is_weedy, is_parched, variant, field.crop.kind)
 		made.corn[i].mesh = _corn[key]
 
 
@@ -357,6 +417,8 @@ func _goods(sim: Colony, building: Building) -> int:
 			return clampi(ceili(_boards / 5.0), 0, 8) if building.done else 0
 		Defs.BUNKHOUSE:  # Whether its walls are boarded.
 			return int(building.boarded)
+		Defs.WORKSHOP:  # Lumber by the saw pit.
+			return mini(building.amount(B.Good.TIMBER), 6)
 		Defs.COOPERAGE:  # Stacks of staves.
 			return clampi(ceili(_staves / 7.0), 0, 6) if building.done else 0
 		Defs.WATER_HOUSE:  # Casks with water in them.
@@ -375,7 +437,7 @@ func _pile(good: int, count: int) -> ArrayMesh:
 	var is_timber := good == B.Good.TIMBER
 	if good in B.TOOLS:
 		return _models.dropped_tool(good)
-	return _models.pile(is_timber, good in [B.Good.CORN, B.Good.SEED], mini(count if is_timber else ceili(count / 2.0), 9 if is_timber else 4))
+	return _models.pile(is_timber, good in [B.Good.CORN, B.Good.SEED, B.Good.VEGETABLES, B.Good.WHEAT], mini(count if is_timber else ceili(count / 2.0), 9 if is_timber else 4))
 
 
 ## Flames, and smoke drifting off them.

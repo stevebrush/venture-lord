@@ -11,6 +11,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -78,6 +79,8 @@ static func bed(sim: Colony, settler: Settler) -> Vector2i:
 ## Whether someone is out of sight, in their tent or bunkhouse. `pitched` is what
 ## tents() gives.
 static func is_inside(sim: Colony, settler: Settler, pitched: Dictionary[Vector2i, Array]) -> bool:
+	if Needs.is_indoors(sim, settler):
+		return true
 	if settler.site != 0 or settler.is_busy() or not settler.path.is_empty() or settler.refuses:
 		return false
 	var home := sim.building_by_id(settler.home)

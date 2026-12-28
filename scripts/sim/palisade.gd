@@ -486,10 +486,17 @@ static func raise(sim: Colony, corners: Array[Vector2i], gates: Array[Vector2i],
 	sim.buildings.append(made)
 	_clear_way(sim, made)
 	sim.revision += 1
-	return preload("res://scripts/sim/crews.gd").send_workers(sim, made.id, workers)
+	return _put_to(sim, made.id, workers)
 
 
 ## Changes one that is there already, or partly there.
+static func _put_to(sim: Colony, id: int, workers: Array[int]) -> String:
+	if sim.picks_work:
+		preload("res://scripts/sim/choosing.gd").look_round(sim)
+		return ""
+	return preload("res://scripts/sim/crews.gd").send_workers(sim, id, workers)
+
+
 static func modify(sim: Colony, id: int, corners: Array[Vector2i], gates: Array[Vector2i], bulwarks: Array[Vector2i], workers: Array[int]) -> String:
 	var wall := sim.building_by_id(id)
 	if wall == null or wall.kind != Defs.PALISADE or wall.dismantling:
@@ -512,7 +519,7 @@ static func modify(sim: Colony, id: int, corners: Array[Vector2i], gates: Array[
 		wall.done = true
 		return ""
 	wall.done = false
-	return "" if workers.is_empty() else preload("res://scripts/sim/crews.gd").send_workers(sim, id, workers)
+	return "" if workers.is_empty() and not sim.picks_work else _put_to(sim, id, workers)
 
 
 ## Cuts down whatever stands in the way at once, so that nobody has to wait for a lumber camp. The wood is
@@ -747,6 +754,11 @@ static func tear_down(sim: Colony, made: Building, rate: int) -> int:
 	var loads := made.halves / 2
 	made.halves %= 2
 	return loads
+
+
+## Whether there is a gate up anywhere to be shut.
+static func has_gate(sim: Colony) -> bool:
+	return standing(sim).any(func(wall: Building) -> bool: return wall.gates.any(func(gate: Vector2i) -> bool: return is_up(wall, gate)))
 
 
 ## Shuts gates, or opens them again.

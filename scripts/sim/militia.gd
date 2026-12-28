@@ -136,10 +136,13 @@ static func find_guard_work(sim: Colony, settler: Settler, bulwark: Building) ->
 	return true
 
 
-static func stand_guard(settler: Settler) -> void:
+## Returns whether it is time to look round for something else to do.
+static func stand_guard(settler: Settler) -> bool:
 	settler.load += 1
-	if settler.load >= W.GUARD_STINT:
-		settler.clear_task()
+	if settler.load < W.GUARD_STINT:
+		return false
+	settler.clear_task()
+	return true
 
 
 ## They go to eat one at a time, so that a bulwark is never left empty for it.

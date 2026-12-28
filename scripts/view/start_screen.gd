@@ -146,6 +146,7 @@ func _show_survival(seed_value: int) -> void:
 		_launch(func(game: Node) -> void:
 			game.place = WarWords.allow(Place.survival(_run_seed))
 			game.place.temper = temper
+			game.place.picks_work = true
 			game.game_seed = _run_seed
 			game.opening = true
 		)

@@ -8,6 +8,7 @@ extends RefCounted
 ## the trees all along it: see ambush.gd. There is nothing to say that Jamestown had one. The casks are those of a
 ## ship, and every English town had men who carried water from its conduit to people's doors.
 
+const Ambush := preload("res://scripts/sim/ambush.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -20,6 +21,7 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Town := preload("res://scripts/sim/town.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -90,7 +92,7 @@ static func drink(sim: Colony, place: Building, meal: int) -> void:
 # --- Carrying it -------------------------------------------------------------
 
 
-## Where its people fetch water now: the cleanest that anyone knows of, and the closest of that. The "cell", how good
+## Where its people fetch water now: the cleanest that anyone knows of, and the easiest and safest of that to get to. The "cell", how good
 ## the "water" is, the "well" or null, and whether it "is_spring" or the "is_shore". Empty if all there is is foul.
 static func source(sim: Colony, house: Building) -> Dictionary:
 	var all: Array[Dictionary] = []
@@ -105,11 +107,25 @@ static func source(sim: Colony, house: Building) -> Dictionary:
 	var best := {}
 	var least := INF
 	for each in all:
-		var score := int(each["water"]) * 10000.0 + WorldMap.distance(each["cell"], house.cell)
+		var score := int(each["water"]) * 100000.0 + _toil(sim, house, each)
 		if each["water"] < B.Water.FOUL and score < least:
 			least = score
 			best = each
 	return best
+
+
+## What it costs to go there: the steps, more for those where someone could be shot at, and most of all if the way goes
+## through the neighbors' town.
+static func _toil(sim: Colony, house: Building, from: Dictionary) -> float:
+	var way := _way_to(sim, house, from)
+	if way.is_empty():
+		return WorldMap.distance(from["cell"], house.cell)
+	var toil := float(way.size())
+	if Ambush.is_possible(sim):
+		toil += Ambush.open_part(sim, way).size() * B.OPEN_WAY_COSTS
+	if Town.stands(sim) and way.any(func(cell: Vector2i) -> bool: return WorldMap.distance(cell, sim.map.town) <= B.TOWN_KEEPS):
+		toil += B.THROUGH_TOWN_COSTS
+	return toil
 
 
 ## Its people fetch water until the casks are full.
@@ -129,7 +145,7 @@ static func eat_on_the_way(sim: Colony, settler: Settler) -> void:
 	var house := sim.building_by_id(settler.to_id)
 	if not is_one(house) or settler.burned < B.EATS_ON_THE_WAY or sim.needs_off:
 		return
-	var wanted := settler.portion(Food.ration_for(sim, settler))
+	var wanted := Food.portion(sim, settler)
 	while house.opened < wanted and Outposts.food_in_store(sim) > 0:
 		Outposts.take_food(sim, 1)
 		house.opened += B.COLD_BARREL
@@ -147,8 +163,12 @@ static func eat_on_the_way(sim: Colony, settler: Settler) -> void:
 static func route(sim: Colony, house: Building) -> Array[Vector2i]:
 	var from := source(sim, house)
 	var nowhere: Array[Vector2i] = []
-	if from.is_empty():
-		return nowhere
+	return nowhere if from.is_empty() else _way_to(sim, house, from)
+
+
+## The same to any of the places that source() weighs up.
+static func _way_to(sim: Colony, house: Building, from: Dictionary) -> Array[Vector2i]:
+	var nowhere: Array[Vector2i] = []
 	var well: Building = from["well"]
 	var start := _beside(sim, house, from["cell"])
 	var goal: Vector2i = from["cell"] if well == null else _beside(sim, well, house.cell)

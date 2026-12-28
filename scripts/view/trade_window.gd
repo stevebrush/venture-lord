@@ -268,6 +268,8 @@ func _refresh() -> void:
 	if is_choosing:
 		return
 	_seed_row["line"].visible = Trading.sells_seed(_sim)
+	if _sim.picks_work:
+		_seed_row["line"].get_child(0).text = "Seed for a field each of corn and beans, for copper"
 	_their_seed.visible = Trading.sells_seed(_sim)
 	_gift_button.visible = _party == null
 	var bargain := Trading.quote(_sim, _party, _seeds, _barrels, _axes)

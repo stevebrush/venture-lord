@@ -2,6 +2,7 @@ extends RefCounted
 ## How well a building works, and what holds it back, the worst first. Nothing here is a
 ## score to be brought to 100: some of it comes with the place, and may be worth it.
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -30,7 +31,7 @@ enum Verdict { NONE, WELL, BETTER, STRUGGLING }
 enum Why {
 	SHORT, NO_TOOLS, SICK, GLOOMY, NO_SKILL,  # Who works there.
 	FAR_FOOD, FAR_WATER, FAR_WOOD, FOUL_WATER, ATE_FAR, ATE_COLD, NOT_ENOUGH, NOT_NEEDED, ONLY_NEAR,  # Cooking.
-	FAR_TREES, FEW_TREES, NO_TREES_NEAR,  # Lumber camps.
+	FAR_TREES, NO_TREES_NEAR,  # Lumber camps.
 	SOIL, WEEDS, DROUGHT, FROST,  # Fields.
 	MARSH, SICK_BEDS, RATS, NO_HEARTH,  # Bunkhouses and houses.
 	FAR_STORE,  # Smokehouses.
@@ -41,9 +42,10 @@ enum Why {
 	NO_WATER, NO_COOKS, TOO_LITTLE, DRY, UNGUARDED,  # Water houses.
 	GUARDS_NOTHING,  # Watchtowers.
 	THATCH,  # Roofs close together.
+	WORN, FALLING_BEHIND, NOTHING_NEAR,  # Whatever wears out, and workshops. See repairs.gd.
 }
 
-const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE]
+const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WORKSHOP]
 const MOST := 3  ## Reasons given at once.
 const TELLS := 10  ## Percent it has to cost, to be worth a word.
 const STRUGGLES := 40  ## Percent from which it is more than that it could be better.
@@ -62,7 +64,7 @@ const BEHIND := 6  ## Barrels to spare, from which a smokehouse isn't keeping up
 static func of(sim: Colony, building: Building) -> Dictionary:
 	var reasons: Array[Dictionary] = []
 	var verdict := Verdict.WELL
-	if not building.done or building.kind not in KINDS:
+	if not building.done or building.broken or building.upgrading or building.kind not in KINDS:
 		return {"verdict": Verdict.NONE, "reasons": reasons}
 	var is_empty := sim.workers_at(building.id).is_empty()
 	match building.kind:
@@ -115,6 +117,15 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 				verdict = Verdict.NONE
 			else:
 				_add_carrying(reasons, sim, building)
+		Defs.WORKSHOP:
+			if is_empty:
+				verdict = Verdict.NONE
+			elif Repairs.lacks_wood(sim, building):
+				verdict = Verdict.STRUGGLING
+			else:
+				_add_mending(reasons, sim, building)
+	if verdict != Verdict.NONE:
+		_add(reasons, Why.WORN, 100 - Repairs.works(building), {"seen_to": Repairs.is_seen_to(sim, building)})
 	var worst: int = reasons.reduce(func(most: int, each: Dictionary) -> int: return maxi(most, each["cost"]), 0)
 	reasons.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a["why"] == Why.NOT_ENOUGH) != (b["why"] == Why.NOT_ENOUGH):
@@ -158,6 +169,8 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			_add_stores(reasons, sim, plan)
 		Defs.WATER_HOUSE:
 			_add_carrying(reasons, sim, plan)
+		Defs.WORKSHOP:
+			_add_mending(reasons, sim, plan)
 		Defs.WATCHTOWER:
 			var open := _ways_in_the_open(sim)
 			if not open.is_empty() and Ambush.open_part(sim, open, plan).size() == open.size():
@@ -190,7 +203,8 @@ static func _cooking(sim: Colony, place: Building) -> Array[Dictionary]:
 	var people: int = maxi(1, now["people"])
 	var cold := Kitchens.ate_cold(sim, place)
 	_add(reasons, Why.ATE_FAR, cold["far"] * 100 / people, {"count": cold["far"]})
-	_add_water(reasons, sim, place)
+	if not sim.picks_work:  # It is part of how good the meals are: see meals.gd.
+		_add_water(reasons, sim, place)
 	var total := 0
 	for each in sim.buildings:
 		if each.job() == Defs.Job.COOK:
@@ -202,7 +216,8 @@ static func _cooking(sim: Colony, place: Building) -> Array[Dictionary]:
 			_add(reasons, Why.ATE_COLD, cold["near"] * 100 / people, {"count": cold["near"]})
 		return reasons
 	_add_crew(reasons, sim, place, func(cooks: float) -> int: return _with(place, now, "cooks", cooks))
-	_add_distances(reasons, place, now)
+	if not sim.picks_work:
+		_add_distances(reasons, place, now)
 	# Only if that couldn't be made up for here.
 	var gains: int = reasons.reduce(func(sum: int, each: Dictionary) -> int: return sum + each.get("gain", 0), 0)
 	if total + gains < people:
@@ -244,9 +259,6 @@ static func _felling(sim: Colony, camp: Building) -> Array[Dictionary]:
 	_add_crew(reasons, sim, camp, func(wanted: float) -> int: return roundi(now * wanted / maxf(0.1, hands)))
 	if far > CLOSE:
 		_add_gain(reasons, Why.FAR_TREES, now, Woodcutting.loads_a_week(sim, camp, CLOSE), {"far": roundi(far)})
-	var left := Woodcutting.marked_count(sim, camp.id)
-	if left <= sim.workers_at(camp.id).size():
-		_add(reasons, Why.FEW_TREES, TELLS, {"count": left})
 	var unskilled := sim.workers_at(camp.id).filter(func(id: int) -> bool: return sim.settler_by_id(id).skill != B.Skill.WOODSMAN).size()
 	var idle := sim.settlers.filter(func(each: Settler) -> bool: return each.is_idle() and each.sick == 0 and each.skill == B.Skill.WOODSMAN).size()
 	if mini(unskilled, idle) > 0:
@@ -359,6 +371,15 @@ static func _add_stores(reasons: Array[Dictionary], sim: Colony, house: Building
 		reasons.append({"why": Why.NO_STORES, "cost": 60})
 
 
+## Whether there is anything for carpenters to mend, and whether they keep up with it.
+static func _add_mending(reasons: Array[Dictionary], sim: Colony, shop: Building) -> void:
+	var near := Repairs.in_reach(sim, shop.rect()).filter(func(each: Building) -> bool: return each != shop)
+	if near.is_empty():
+		reasons.append({"why": Why.NOTHING_NEAR, "cost": 60})
+	var behind := near.filter(func(each: Building) -> bool: return each.wear >= Repairs.LEAKS).size() if shop.done else 0
+	_add(reasons, Why.FALLING_BEHIND, behind * 100 / maxi(1, near.size()), {"count": behind, "is_full": sim.workers_at(shop.id).size() >= shop.workers_full()})
+
+
 ## Whether the cooks near a water house get enough, and what the way to the water is like. One that is only planned has
 ## nobody to bring too little.
 static func _add_carrying(reasons: Array[Dictionary], sim: Colony, house: Building) -> void:
@@ -393,7 +414,7 @@ static func _ways_in_the_open(sim: Colony) -> Array[Vector2i]:
 ## Measured against the least that is called good.
 static func _add_soil(reasons: Array[Dictionary], field: Building) -> void:
 	_add(reasons, Why.SOIL, 100 - field.crop.soil * 100 / B.GOOD_SOIL, {
-		"soil": field.crop.soil, "gain": B.FIELD_HARVEST * (B.SOIL_DARK - field.crop.soil) / 100,
+		"soil": field.crop.soil, "gain": field.crop.full * (B.SOIL_DARK - field.crop.soil) / 100,
 	})
 
 
@@ -445,7 +466,7 @@ static func _add_crew(reasons: Array[Dictionary], sim: Colony, building: Buildin
 	var gloomy := 0
 	var lost_sick := 0.0
 	var lost_gloomy := 0.0
-	var full := sim.work_speed / 100.0
+	var full := sim.work_speed * Repairs.works(building) / 10000.0  # Its own wear is told apart.
 	for id in ids:
 		var settler := sim.settler_by_id(id)
 		var pace := 0.0 if settler.refuses else Morale.pace(sim, settler) / 100.0

@@ -1,0 +1,258 @@
+extends RefCounted
+## On trial, in Survival (`sim.picks_work`): what people want besides food. Rest, company and faith wear away
+## day by day. Between shifts they go wherever what runs low can be had: their
+## bed, a public house, or somewhere to pray. Whoever is sick goes to an infirmary, if there is
+## a bed in one, and stays until they are well.
+
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Camp := preload("res://scripts/sim/camp.gd")
+const Claims := preload("res://scripts/sim/claims.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
+const Militia := preload("res://scripts/sim/militia.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
+
+enum Need { REST, COMPANY, FAITH, CARE }  ## CARE is only for the sick, and isn't counted.
+
+const FULL := 100
+const LOW := 40  ## Below this they are short of it.
+const IDLE_LOW := 50  ## Below this they go and do something about it, once their shift is over.
+const WORTH_GOING := 25  ## Nobody goes for less than this.
+const BARE := 15  ## Below this they complain.
+const GLAD := 70  ## From here on they are glad of it.
+const WEARS := [7, 6, 4]  ## A day, by Need.
+const IDLE_RESTS := 30  ## What a day with no work gives back.
+const TABLE_TALK := 45  ## As much company as there is to be had over a hot meal.
+const LASTS := [30, 24, 16]  ## Ticks of it.
+const WITHIN := 30.0  ## Cells that anyone goes for it, or for a bed when they are sick.
+const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
+const REST_IN := {"": 75, Defs.BUNKHOUSE: 90, Defs.HOUSE: 100}  ## "" is a tent.
+const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.CHAPEL: 24, Defs.INFIRMARY: 10}
+
+const WARM := Vector2i(4, 10)  ## Months that half of those at a public house sit outside, if it is dry.
+
+const BED_DIES := 70  ## The danger to someone in an infirmary, as a percentage,
+const NURSED_DIES := 45  ## and with somebody there to nurse them. They get well twice as fast too.
+
+## What nobody leaves for it.
+const KEEP_AT := [
+	Settler.Task.EAT, Settler.Task.HAUL, Settler.Task.VISIT, Settler.Task.HUNT, Settler.Task.DESERT, Settler.Task.STEAL,
+	Settler.Task.STOCKS, Settler.Task.DRILL, Settler.Task.MARCH, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.BURY,
+]
+
+
+# --- Day by day ----------------------------------------------------------------
+
+
+static func new_day(sim: Colony, settler: Settler) -> void:
+	if not sim.picks_work or settler.site < 0:
+		return
+	for need: int in WEARS.size():
+		settler.needs[need] = maxi(0, settler.needs[need] - _wears(settler, need))
+	if settler.site == 0 or settler.sick > 0:
+		settler.needs[Need.REST] = mini(FULL, settler.needs[Need.REST] + IDLE_RESTS)
+	if settler.ate_hot() and settler.since_meal < B.MEAL_ENJOYED:
+		settler.needs[Need.COMPANY] = maxi(settler.needs[Need.COMPANY], TABLE_TALK)
+	if Worship.is_rest_day(sim):
+		settler.needs[Need.FAITH] = FULL
+
+
+static func _wears(settler: Settler, need: int) -> int:
+	var wears: int = WEARS[need]
+	if need == Need.COMPANY:
+		return wears * (140 if settler.demeanor == B.Demeanor.JOLLY else 70 if settler.demeanor == B.Demeanor.MOODY else 100) / 100
+	return wears
+
+
+## Sends someone off to see to whatever they are shortest of, if they can be spared and there is anywhere to go.
+static func see_to(sim: Colony, settler: Settler) -> bool:
+	if not sim.picks_work or sim.needs_off or settler.site < 0 or settler.carrying != B.Good.NONE or settler.task in KEEP_AT:
+		return false
+	if sim.war.battle != null or Militia.must_stay(sim, settler):
+		return false
+	if settler.sick > 0:
+		var ward := _closest(sim, settler, [Defs.INFIRMARY])
+		return ward != null and _go(sim, settler, Need.CARE, ward)
+	if settler.site > 0:  # It waits until their shift is over.
+		return false
+	return _go_out(sim, settler, IDLE_LOW, WITHIN)
+
+
+## Goes for whatever they have least of, if it is below `low` and to be had this close.
+static func _go_out(sim: Colony, settler: Settler, low: int, within: float) -> bool:
+	var order := [Need.REST, Need.COMPANY, Need.FAITH].filter(func(need: int) -> bool: return settler.needs[need] < low)
+	order.sort_custom(func(a: int, b: int) -> bool: return settler.needs[a] < settler.needs[b] or settler.needs[a] == settler.needs[b] and a < b)
+	for need: int in order:
+		if need == Need.REST:
+			if _go_to_bed(sim, settler, within):
+				return true
+			continue
+		var place := _closest(sim, settler, [Defs.PUBLIC_HOUSE] if need == Need.COMPANY else [Defs.CHAPEL, Defs.SAIL_CHURCH], within)
+		if place != null and settler.needs[need] + WORTH_GOING <= gives(sim, place) and _go(sim, settler, need, place):
+			return true
+	return false
+
+
+## The closest place of some kind with room in it, or null.
+static func _closest(sim: Colony, settler: Settler, kinds: Array, within := WITHIN) -> Building:
+	var best: Building = null
+	var best_gap := within
+	for place in sim.buildings:
+		if not place.done or place.is_shut() or place.kind not in kinds:
+			continue
+		var gap := WorldMap.distance(settler.cell(), place.cell)
+		if gap <= best_gap and visitors(sim, place).size() < int(SEATS[place.kind]):
+			best = place
+			best_gap = gap
+	return best
+
+
+static func _go(sim: Colony, settler: Settler, need: int, place: Building) -> bool:
+	settler.clear_task()
+	settler.task = Settler.Task.VISIT
+	settler.seeks = need
+	settler.to_id = place.id
+	return Tasks.set_off(sim, settler)
+
+
+static func _go_to_bed(sim: Colony, settler: Settler, within: float) -> bool:
+	var bed := _bed(sim, settler)
+	if bed == Colony.NOWHERE or WorldMap.distance(settler.cell(), bed) > within:
+		return false
+	settler.clear_task()
+	settler.task = Settler.Task.VISIT
+	settler.seeks = Need.REST
+	settler.target = bed
+	return Tasks.set_off(sim, settler)
+
+
+static func _bed(sim: Colony, settler: Settler) -> Vector2i:
+	if settler.home == 0 or not Camp.sleeps_out(sim, settler):
+		return Camp.bed(sim, settler)
+	var tents := Camp.tents(sim)
+	for cell in tents:
+		if tents[cell].has(settler.id):
+			return cell
+	return Colony.NOWHERE
+
+
+## Where someone goes in: beside a building, or to a place under the sail.
+static func goal(sim: Colony, settler: Settler) -> Vector2i:
+	var place := sim.building_by_id(settler.to_id)
+	if settler.seeks == Need.REST:
+		return settler.target
+	if place == null:
+		return Colony.NOWHERE
+	var here := settler.cell()
+	var spots := WorldMap.cells_in(place.rect()) if place.is_open() else sim.map.cells_beside(place.rect())
+	spots = spots.filter(func(cell: Vector2i) -> bool: return sim.map.is_walkable(cell) and sim.map.reachable(here, cell))
+	return spots[settler.id % spots.size()] if not spots.is_empty() else Colony.NOWHERE
+
+
+## One tick of being there.
+static func stay(sim: Colony, settler: Settler) -> void:
+	var place := sim.building_by_id(settler.to_id)
+	if settler.seeks != Need.REST and (place == null or not place.done or place.is_shut()):
+		settler.clear_task()
+		return
+	if settler.seeks == Need.CARE:
+		settler.staying = 1
+		if settler.sick == 0:
+			settler.clear_task()
+		return
+	if settler.staying == 0:
+		settler.staying = LASTS[settler.seeks]
+		settler.finds = _finds(sim, settler, place)
+	settler.staying -= 1
+	if settler.staying == 0:
+		settler.needs[settler.seeks] = maxi(settler.needs[settler.seeks], settler.finds)
+		settler.clear_task()
+		if not Food.wants_meal(sim, settler):
+			_go_out(sim, settler, IDLE_LOW, NEAR)
+
+
+static func _finds(sim: Colony, settler: Settler, place: Building) -> int:
+	if settler.seeks == Need.REST:
+		var home := sim.building_by_id(settler.home)
+		var is_out := home == null or home.is_cold or Camp.sleeps_out(sim, settler)
+		return REST_IN[""] if is_out else int(REST_IN[home.kind]) * Repairs.works(home) / 100
+	var found := gives(sim, place)
+	if PublicHouse.is_one(place):
+		PublicHouse.drink(sim, settler, place)
+	return found
+
+
+## How much of what they came for people find at a place, as it is now.
+static func gives(sim: Colony, place: Building) -> int:
+	if PublicHouse.is_one(place):
+		return PublicHouse.gives(sim, place) * Repairs.works(place) / 100
+	var found := 60
+	if Worship.read_by_chaplain(sim, place):
+		found = 100
+	elif Worship.is_read(sim, place):
+		found = 85
+	return (found - (10 if place.kind == Defs.SAIL_CHURCH else 0)) * Repairs.works(place) / 100
+
+
+# --- Places --------------------------------------------------------------------
+
+
+## Whoever is at a place, or on the way to it.
+static func visitors(sim: Colony, place: Building) -> Array[Settler]:
+	return sim.settlers.filter(func(each: Settler) -> bool:
+		return each.task == Settler.Task.VISIT and each.to_id == place.id and each.seeks != Need.REST
+	)
+
+
+## Whether someone is out of sight, behind a door or in a tent.
+static func is_indoors(sim: Colony, settler: Settler) -> bool:
+	if settler.task != Settler.Task.VISIT or settler.staying == 0:
+		return false
+	var place := sim.building_by_id(settler.to_id)
+	if place != null and PublicHouse.is_one(place) and settler.id % 2 == 0 and not sim.weather.raining:
+		var month := int(Calendar.date(sim.day())["month"])
+		if month >= WARM.x and month <= WARM.y:
+			return false  # On the benches.
+	return settler.seeks == Need.REST or place != null and not place.is_open()
+
+
+## Whether anyone well works somewhere.
+static func is_kept(sim: Colony, place: Building) -> bool:
+	return sim.settlers.any(func(each: Settler) -> bool: return each.site == place.id and each.sick == 0 and not each.refuses)
+
+
+static func in_a_ward(settler: Settler) -> bool:
+	return settler.task == Settler.Task.VISIT and settler.seeks == Need.CARE and settler.staying > 0
+
+
+## Whether someone is in an infirmary with a nurse.
+static func is_nursed(sim: Colony, settler: Settler) -> bool:
+	return in_a_ward(settler) and is_kept(sim, sim.building_by_id(settler.to_id))
+
+
+## How much of the usual danger there is to someone who is sick, as a percentage.
+static func danger(sim: Colony, settler: Settler) -> int:
+	if not in_a_ward(settler):
+		return 100
+	return mini(100, (NURSED_DIES if is_nursed(sim, settler) else BED_DIES) * 100 / Repairs.works(sim.building_by_id(settler.to_id)))
+
+
+# --- For the player --------------------------------------------------------------
+
+
+## How many people are short of each need, by Need.
+static func short_of(sim: Colony) -> Array[int]:
+	var counts: Array[int] = [0, 0, 0]
+	for settler in sim.settlers:
+		for need in counts.size():
+			counts[need] += int(settler.site >= 0 and settler.needs[need] < LOW)
+	return counts

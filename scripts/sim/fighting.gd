@@ -12,6 +12,7 @@ extends RefCounted
 ## A palisade has no platform behind it. Nobody shoots over it but from a bulwark, and nobody outside can see those
 ## behind it, so that with no bulwarks it only means that they come over a few at a time.
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
@@ -34,6 +35,7 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
+const War := preload("res://scripts/sim/war.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -87,6 +89,8 @@ static func begin(sim: Colony, kind: Battle.Kind, size: int, burns := 0, from :=
 	for settler: Settler in sim.settlers.duplicate():
 		if settler.site >= 0 and not Boats.is_afloat(sim, settler) and WorldMap.distance(settler.cell(), fight.place) <= W.CALLED:
 			_call_in(sim, fight, settler)
+	sim.tell({"kind": "raid"})
+	_give(sim, fight, Order.SHUT)
 	sim.revision += 1
 
 
@@ -305,62 +309,39 @@ static func choices(sim: Colony) -> Array[Order]:
 		return []
 	if fight.kind == Battle.Kind.TOWN:
 		return [Order.STORM, Order.LEAVE]
-	return [Order.SHUT, Order.MEET, Order.PAY]
-
-
-## Pieces of copper that might send them home.
-static func price(fight: Battle) -> int:
-	return clampi(fight.size / 3, 8, 40)
+	return []
 
 
 static func problem(sim: Colony, order: Order) -> String:
-	if not choices(sim).has(order):
-		return "It's too late for that."
-	if order == Order.PAY and sim.copper < price(sim.war.battle):
-		return "You don't have enough copper."
-	if order == Order.MEET and _how_many_fight(sim, order) == 0:
-		return "Nobody has a gun who isn't at a bulwark." if not Militia.guards(sim).is_empty() else "Nobody is fit to fight."
-	return ""
+	return "" if choices(sim).has(order) else "It's too late for that."
 
 
 static func choose(sim: Colony, order: Order) -> String:
 	var wrong := problem(sim, order)
 	if wrong != "":
 		return wrong
-	var fight := sim.war.battle
+	_give(sim, sim.war.battle, order)
+	return ""
+
+
+static func _give(sim: Colony, fight: Battle, order: Order) -> void:
 	fight.order = order
 	fight.tick = 0
 	fight.shut_by = W.SHUTS_AFTER
 	match order:
-		Order.PAY:
-			var odds := 15 if fight.kind == Battle.Kind.ATTACK else 45 + sim.neighbors.regard / 2
-			if sim.rng.randi_range(1, 100) <= odds:
-				fight.paid = price(fight)
-				sim.copper -= fight.paid
-				sim.war.paid += 1
-			else:
-				fight.was_refused = true
-				fight.order = Order.SHUT
 		Order.LEAVE:
 			if fight.burns_town:
-				preload("res://scripts/sim/war.gd").turned_back(sim)
+				War.turned_back(sim)
 			_finish(sim, fight)
-			return ""
+			return
 		Order.STORM:
-			preload("res://scripts/sim/war.gd").stormed(sim)
+			War.stormed(sim)
 	_deploy(sim, fight)
-	if fight.paid > 0:
-		_break_off(sim, fight)
-	return ""
-
-
-static func _how_many_fight(sim: Colony, order: Order) -> int:
-	return _who_fights(sim, order).size()
 
 
 ## Those who would, the best first: whoever has a gun or can be given one, and a few with
-## halberds to go out with or to push people off a wall. The men at the bulwarks have a gun each, and stay there.
-static func _who_fights(sim: Colony, order: Order) -> Array[Settler]:
+## halberds to push people off a wall. The men at the bulwarks have a gun each, and stay there.
+static func _who_fights(sim: Colony) -> Array[Settler]:
 	var fight := sim.war.battle
 	var there: Dictionary[int, bool] = {}
 	for man in fight.men:
@@ -373,13 +354,10 @@ static func _who_fights(sim: Colony, order: Order) -> Array[Settler]:
 	fit = Militia.fighters(sim).filter(func(each: Settler) -> bool: return there.get(each.id, false))
 	var guards := Militia.guards(sim)
 	var arms := Militia.arms_free(sim) if Militia.has_arms_near(sim, fight.place) else 0
-	var halberds := W.HALBERDS if arms > 0 and (order == Order.MEET or guarded(sim) != Approach.Way.WALK) else 0
+	var halberds := W.HALBERDS if arms > 0 and guarded(sim) != Approach.Way.WALK else 0
 	var found: Array[Settler] = []
 	for each in fit:
-		if guards.has(each):
-			if order != Order.MEET:
-				found.append(each)
-		elif Militia.has_gun(each):
+		if guards.has(each) or Militia.has_gun(each):
 			found.append(each)
 		elif arms > 0:
 			arms -= 1
@@ -403,25 +381,15 @@ static func can_help(sim: Colony) -> bool:
 	return WorldMap.distance(sim.war.battle.place, middle(sim)) <= W.HELPS_WITHIN
 
 
-## How an old soldier would put it: 0 is hopeless, 1 is doubtful, 2 is fair and 3 is good. He
-## goes by numbers, drill, and what there is to stand behind.
-static func outlook(sim: Colony, order: Order) -> int:
+## How an old soldier would put it, before their town: 0 is hopeless, 1 is doubtful, 2 is fair and 3 is good. He
+## goes by numbers and drill.
+static func outlook(sim: Colony) -> int:
 	var fight := sim.war.battle
-	var those := _who_fights(sim, order)
+	var those := _who_fights(sim)
 	var count := those.size()
 	var guns := mini(count, sim.war.arms + those.filter(Militia.has_gun).size())
 	var ours := guns * (1.0 + Militia.average_skill(sim) / 80.0) + (count - guns) * 0.6
-	match order:
-		Order.SHUT:
-			ours *= {Approach.Way.WALK: 1.6, Approach.Way.CLIMB: 1.9}.get(guarded(sim), 3.0)
-		Order.STORM:
-			ours *= 0.9
-		Order.MEET:
-			ours *= 0.7
-	if fight.kind == Battle.Kind.ATTACK and sim.ship.at == Ship.At.HERE:
-		ours *= 1.6
-	var theirs := minf(fight.size, W.ENGAGED + fight.size * (0.5 if fight.is_all_out() else 0.1)) * 0.7
-	var odds := ours / theirs
+	var odds := ours * 0.9 / (minf(fight.size, W.ENGAGED + fight.size * 0.1) * 0.7)
 	return 0 if odds < 0.55 else (1 if odds < 0.95 else (2 if odds < 1.6 else 3))
 
 
@@ -432,7 +400,7 @@ static func _deploy(sim: Colony, fight: Battle) -> void:
 	if fight.kind != Battle.Kind.TOWN:
 		guards = Militia.guards(sim)
 	var arms := sim.war.arms if fight.kind == Battle.Kind.TOWN else Militia.arms_free(sim)
-	var who := _who_fights(sim, fight.order)
+	var who := _who_fights(sim)
 	for settler in guards:  # They keep to their places whatever the others do.
 		if not who.has(settler) and fight.man(settler.id) != null:
 			who.append(settler)
@@ -593,24 +561,6 @@ static func _posts(sim: Colony, fight: Battle, count: int) -> Array[Vector2i]:
 	var wall := land.between(land.part_at(fight.from), into)
 	var spots: Array[Vector2i] = []
 	match fight.order:
-		Order.MEET:
-			var way := Vector2(fight.from - base).normalized()
-			var front := Vector2(base) + way * LINE
-			var gates := wall.keys().filter(func(cell: Vector2i) -> bool: return Palisade.standing(sim).any(func(made: Building) -> bool: return Palisade.is_up(made, cell, Palisade.Part.GATE)))
-			if fight.target != 0 and can_help(sim):  # Between them and what they are after.
-				front = Vector2(fight.place) + Vector2(fight.from - fight.place).normalized() * GUARDS_FROM
-			elif not gates.is_empty():  # Before the gate that is nearest to them.
-				var gate: Vector2i = gates[0]
-				for each: Vector2i in gates:
-					if WorldMap.distance(each, fight.from) < WorldMap.distance(gate, fight.from):
-						gate = each
-				front = Vector2(wall[gate][1])
-			var across := way.orthogonal()
-			for i in count * 3:  # In ranks, one behind the other.
-				var place := i % RANK
-				var spot := Vector2i((front - way * (i / RANK) + across * ((place + 1) / 2) * (1.0 if place % 2 == 0 else -1.0)).round())
-				if not spots.has(spot) and sim.map.is_walkable(spot) and sim.map.reachable(base, spot) and not sim.map.is_water(spot) and spots.size() < maxi(8, count):
-					spots.append(spot)
 		Order.STORM:
 			for man in fight.men:
 				spots.append(man.post)
@@ -991,7 +941,7 @@ static func _man_acts(sim: Colony, fight: Battle, field: Field, man: Battle.Man,
 	if man.weapon == Weapon.NONE or fight.is_over:
 		return
 	var keeps := man.bulwark != Battle.NOWHERE
-	var goes_out := fight.order in [Order.MEET, Order.STORM] and not keeps
+	var goes_out := fight.order == Order.STORM and not keeps
 	var is_at_hand := man.weapon == Weapon.HALBERD or goes_out or not field.over.is_empty()
 	if is_at_hand:
 		var close := _closest_foe(field, settler.pos, W.REACH)
@@ -1021,7 +971,7 @@ static func _man_acts(sim: Colony, fight: Battle, field: Field, man: Battle.Man,
 		_mind_the_wall(sim, field, man, settler)
 		return
 	if goes_out:
-		var seen := _closest_foe(field, settler.pos, 60.0 if fight.order == Order.STORM else 13.0)
+		var seen := _closest_foe(field, settler.pos, 60.0)
 		if seen != null:
 			var gap := 1.0 if man.weapon == Weapon.HALBERD else W.MUSKET_RANGE - 3.0
 			var spot := _spot(sim, settler.cell(), Vector2i(seen.pos.round()), gap)
@@ -1136,7 +1086,7 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 			_give_up_climbing(foe)
 		elif foe.path.is_empty() and foe.pos.distance_to(Vector2(foe.over)) <= 1.6:
 			foe.does = Does.CLIMBS
-			foe.load = W.FORCES if fight.shut.has(foe.over) else W.CLIMB
+			foe.load = (W.FORCES if fight.shut.has(foe.over) else W.CLIMB) * Repairs.works(Palisade.wall_at(sim, foe.over)) / 100
 			return
 		elif foe.path.is_empty():  # There is no way to it.
 			_give_up_climbing(foe)
@@ -1150,7 +1100,8 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 				foe.load = W.TORCHING
 			else:
 				var beside := sim.map.cells_beside(target.rect())
-				foe.path = sim.map.find_path(here, beside[foe.id % beside.size()]) if not beside.is_empty() else [] as Array[Vector2i]
+				if not beside.is_empty():  # Otherwise his path stays empty, as it is here.
+					foe.path = sim.map.find_path(here, beside[foe.id % beside.size()])
 				if foe.path.is_empty():
 					fight.torch = 0
 	elif _robs(sim, fight, field, foe):
@@ -1290,7 +1241,7 @@ static func _look_for_something_to_burn(sim: Colony, fight: Battle, field: Field
 	if lead == null:
 		return
 	var here := Vector2i(lead.pos.round())
-	var is_open := field.wall.is_empty() or fight.gates_shut or fight.order == Order.MEET
+	var is_open := field.wall.is_empty() or fight.gates_shut
 	var near := sim.buildings.filter(func(each: Building) -> bool:
 		if fight.lit.has(each.id) or WorldMap.distance(each.cell, here) > W.TORCH_WITHIN:
 			return false
@@ -1600,19 +1551,14 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 			fight.men_broke = true
 		_break_off(sim, fight)
 		return
-	if fight.men_broke or fight.order not in [Order.MEET, Order.STORM]:
+	if fight.men_broke or fight.order != Order.STORM:
 		return
 	var armed := fight.men.filter(func(man: Battle.Man) -> bool: return man.weapon != Weapon.NONE)
 	var fallen := armed.filter(func(man: Battle.Man) -> bool: return man.is_hurt).size() + fight.dead.size()
 	if fallen * 100 < (armed.size() + fight.dead.size()) * W.MEN_BREAK:
 		return
 	fight.men_broke = true
-	if fight.kind == Battle.Kind.TOWN:
-		_break_off(sim, fight)
-		return
-	fight.order = Order.SHUT  # Back behind whatever there is.
-	fight.shut_by = fight.tick + W.GETS_BACK
-	_send_to_posts(sim, fight)
+	_break_off(sim, fight)
 
 
 ## Percent of them down when they give up. They hold on longest to their own homes.
@@ -1660,11 +1606,11 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 		if party != null and party.by_boat:
 			Boats.board_again(party, sim.settlers.filter(func(each: Settler) -> bool: return each.site == party.site()))
 		if party != null and fight.order == Order.STORM and not fight.men_broke:
-			preload("res://scripts/sim/war.gd").sack(sim, party)
+			War.sack(sim, party)
 			fight.barrels = party.bought
 			burned = fight.burns_town
 	elif fight.kind != Battle.Kind.ATTACK:  # They have had something for what was done to them.
-		war.blood = war.blood * 60 / 100
+		war.blood = maxi(War.comes_at(sim) if War.is_at_war(sim) else 0, war.blood * 60 / 100)  # But only peace ends a war.
 	war.blood += fight.foe_dead / 2
 	var lit := fight.lit.filter(func(id: int) -> bool: return sim.building_by_id(id) != null)
 	if not lit.is_empty() and not Fire.is_burning(sim):
@@ -1675,19 +1621,20 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 	war.notice(WarState.Notice.RESULT, sim.day(), {
 		"hogs": hogs,
 		"fight": fight.kind, "order": fight.order, "size": fight.size, "down": fight.down, "dead": fight.dead.duplicate(),
-		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled, "paid": fight.paid,
-		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "refused": fight.was_refused, "lit": lit.size() - towers, "towers": towers, "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
+		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled,
+		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "lit": lit.size() - towers, "towers": towers, "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
 		"burned": burned, "came_to_burn": fight.burns_town, "left": burned and Town.would_leave(sim), "revenge": fight.is_revenge,
 	})
 	if fight.kind in [Battle.Kind.STORES, Battle.Kind.FIELDS]:
 		_think_of_towers(sim)
 	if burned:
 		Town.burn(sim)
+	War.think_of_peace(sim)
 
 
 ## After the first of the smaller raids, somebody says that a lookout would have helped.
 static func _think_of_towers(sim: Colony) -> void:
-	if not preload("res://scripts/sim/war.gd").knows_towers(sim):
+	if not War.knows_towers(sim):
 		sim.war.notice(WarState.Notice.TOWER, sim.day())
 
 

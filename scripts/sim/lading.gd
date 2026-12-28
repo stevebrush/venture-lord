@@ -50,14 +50,7 @@ static func load_lumber(sim: Colony, count: int) -> String:
 	count = mini(count, room(sim))
 	if count <= 0 or Construction.lumber_to_spare(sim) < count:
 		return "There isn't that much lumber to spare."
-	var claims := Claims.of(sim)
-	var left := count
-	for building in sim.buildings:
-		if not building.keeps(B.Good.TIMBER):
-			continue
-		var taken := clampi(building.amount(B.Good.TIMBER) - int(claims.stock.get(Vector2i(building.id, B.Good.TIMBER), 0)), 0, left)
-		building.add(B.Good.TIMBER, -taken)
-		left -= taken
+	var left := count - Construction.take_lumber(sim, count)
 	if left == count:
 		return "The lumber has to be brought in first."
 	if wants_gold(sim):

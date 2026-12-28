@@ -3,15 +3,18 @@ extends Node3D
 ## body, visitors another, and all of them one set of movements. What they wear and
 ## carry is put on it.
 
+const Needs := preload("res://scripts/sim/needs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
+const Carts := preload("res://scripts/sim/carts.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const Pace := preload("res://scripts/view/pace.gd")
@@ -59,6 +62,9 @@ const CLOTHES := {
 	Defs.Job.SPLIT: Color(0.40, 0.30, 0.16), Defs.Job.BOARD: Color(0.46, 0.265, 0.060),
 	Defs.Job.PATROL: Color(0.30, 0.035, 0.025),  # A soldier's red.
 	Defs.Job.SERVE: Color(0.055, 0.050, 0.055),  # A black gown.
+	Defs.Job.BREW: Color(0.52, 0.44, 0.30),  # An apron.
+	Defs.Job.MEND: Color(0.36, 0.215, 0.095),
+	Defs.Job.NURSE: Color(0.62, 0.60, 0.55),  # White linen.
 	Defs.Job.GUARD: Color(0.10, 0.135, 0.21),
 	Defs.Job.WATER: Color(0.13, 0.20, 0.24),
 }
@@ -78,8 +84,8 @@ const WORK := {
 	Settler.Task.CHOP: ["chop", "axe"], Settler.Task.BUILD: ["hammer", "hammer"], Settler.Task.COOK: ["stir", ""],
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
 	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"],
-	Settler.Task.SMOKE: ["stir", ""], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
-	Settler.Task.SPLIT: ["hammer", "hammer"], Settler.Task.GUARD: ["stand", "musket"], Settler.Task.DRILL: ["stand", "musket"],
+	Settler.Task.SMOKE: ["stir", ""], Settler.Task.BREW: ["stir", ""], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
+	Settler.Task.SPLIT: ["hammer", "hammer"], Settler.Task.GUARD: ["stand", "musket"], Settler.Task.DRILL: ["stand", "musket"], Settler.Task.MEND: ["hammer", "hammer"],
 }
 
 ## Each bone, what it hangs from and where it is when standing. Left is +X, and
@@ -109,6 +115,8 @@ class Figure:
 	var worn: Dictionary[String, Node3D] = {}  ## Armor, and shields. See give().
 	var lift := 0.0  ## How far off the ground they stand.
 	var load: MeshInstance3D
+	var cart: MeshInstance3D  ## Behind those from a camp that has them, and what is in it. Only made when it is wanted.
+	var cartload: MeshInstance3D
 	var pack: MeshInstance3D  ## On the backs of explorers.
 	var muffler: MeshInstance3D  ## Over the faces of those who bury the dead.
 	var mask: MeshInstance3D  ## Over the eyes of a thief, for a while.
@@ -137,6 +145,8 @@ var _builders: Dictionary[Vector2i, Array] = {}  ## Those at work on a building,
 var _keepers: Dictionary[int, int] = {}  ## Who keeps house. See Households.keepers().
 var settler_body := ArrayMesh.new()
 var _loads: Dictionary[int, ArrayMesh] = {}
+var _cart := ArrayMesh.new()
+var _cartload := ArrayMesh.new()
 var _pack := ArrayMesh.new()
 var _muffler := ArrayMesh.new()
 var _mask := ArrayMesh.new()
@@ -273,6 +283,25 @@ func hold(figure: Figure, tool: String) -> void:
 		figure.tools[each].visible = each == tool
 
 
+## The cart that someone pulls, or has beside them at a tree.
+func _draw_cart(figure: Figure, is_there: bool, is_full: bool) -> void:
+	if figure.cart == null:
+		if not is_there:
+			return
+		figure.cart = MeshInstance3D.new()
+		figure.cart.mesh = _cart
+		figure.root.add_child(figure.cart)
+		figure.cartload = MeshInstance3D.new()
+		figure.cartload.mesh = _cartload
+		figure.cart.add_child(figure.cartload)
+	figure.cart.visible = is_there
+	figure.cartload.visible = is_full
+	if is_there and is_full:
+		figure.load.visible = false
+	elif not is_there:
+		figure.load.visible = figure.good > B.Good.NONE
+
+
 ## What someone has in their arms.
 func burden(figure: Figure, good: int) -> void:
 	if figure.good != good:
@@ -311,7 +340,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	# The idle are in their tent or bunkhouse, but for a few whose trouble should be seen.
 	var in_despair := settler.morale < B.DESERTS_BELOW and settler.sick == 0
 	figure.root.visible = in_despair or sim.tick_count < settler.bandit_until or _keepers.has(settler.id) or not Camp.is_inside(sim, settler, tents)
-	if BoatsView.is_out_of_sight(sim, settler) or battles != null and battles.is_hidden(sim, settler):
+	if Needs.is_indoors(sim, settler) or BoatsView.is_out_of_sight(sim, settler) or battles != null and battles.is_hidden(sim, settler):
 		figure.root.visible = false
 	var shoved := settler.pos - figure.before
 	if shoved.length() > SHOVED.x and shoved.length() < SHOVED.y:  # They step there, and aren't there at once.
@@ -357,6 +386,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		is_walking = false
 
 	var is_loaded := settler.carrying != B.Good.NONE
+	var has_cart := settler.task in [Settler.Task.CHOP, Settler.Task.HAUL] and Carts.has_one(sim, settler)
 	var move := "stand"
 	var tool := ""
 	var rate := 0.8 + settler.id % 7 * 0.07
@@ -365,7 +395,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	elif settler.sick > 0 and not is_walking and settler.meal == 0 and not settler.is_working():
 		move = "lie"
 	elif is_walking:
-		move = "carry" if is_loaded else "walk"
+		move = "carry" if is_loaded and not has_cart else "walk"
 		rate = way.length() * Pace.ticks_per_second() * STRIDES * speed
 	elif settler.meal > 0:
 		move = "eat"
@@ -374,6 +404,10 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		tool = WORK[settler.task][1]
 		if settler.sick > 0:
 			rate *= SICK_RATE
+	elif settler.task == Settler.Task.VISIT:  # On the logs under the sail, or outside a public house.
+		var place := sim.building_by_id(settler.to_id)
+		var is_drinking := place != null and place.kind == Defs.PUBLIC_HOUSE and settler.id % 3 != 0
+		move = "eat" if is_drinking else "sit"
 	elif Discipline.in_stocks(settler):
 		var house := sim.building_by_id(settler.to_id)
 		var at_post := settler.id % 2 == 1
@@ -393,6 +427,8 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	var job := site.job() if site != null else Defs.Job.NONE
 	if tool == "" and site != null and settler.tool in [B.Good.AXE, B.Good.MUSKET] and not is_loaded:  # They keep it by them.
 		tool = "axe" if settler.tool == B.Good.AXE else "musket"
+	if settler.site < 0 and Exploring.holds_the_flag(sim, settler):
+		tool = "flag"
 	if stance.has("move") and seat == null:
 		move = stance["move"]
 		tool = stance["tool"]
@@ -415,6 +451,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	figure.muffler.visible = job == Defs.Job.BURY
 	figure.mask.visible = sim.tick_count < settler.bandit_until
 	burden(figure, settler.carrying)
+	_draw_cart(figure, has_cart, settler.carrying == B.Good.TIMBER)
 
 
 ## Finds who is at work on a building, so that those who share a cell can stand in line.
@@ -699,6 +736,11 @@ func _make_tools() -> void:
 	maker.box(Vector3(0, 0.012, 0.42), Vector3(0.014, 0.014, 0.82), IRON * 0.6)
 	maker.box(Vector3(0.016, 0.01, 0.06), Vector3(0.012, 0.03, 0.07), IRON)
 	_keep_tool("musket", maker)
+	# A white cloth on a staff, for those who go to ask for peace.
+	maker.box(Vector3(0, 0.42, 0), Vector3(0.024, 1.30, 0.024), shaft)
+	for i in 4:
+		maker.box(Vector3(0.012 * (i % 2), 0.86 - 0.012 * i, -0.06 - 0.10 * i), Vector3(0.012, 0.34, 0.11), Color(0.92, 0.91, 0.86))
+	_keep_tool("flag", maker)
 	# A bow nearly as long as a man, bent by its string.
 	for i in 8:
 		var low := Vector2(sin(PI * i / 8.0) * 0.11, i / 8.0 * 0.98 - 0.40)
@@ -722,6 +764,20 @@ func _make_tools() -> void:
 		maker.normals[i + 1] = normal
 	maker.finish(log, painted())
 	_loads[B.Good.TIMBER] = log
+	# A handcart: two wheels, a bed with a rail each side, and shafts forward to the hands.
+	var plank := BuildingModels.CUT_WOOD * 0.75
+	maker.box(Vector3(0, 0.36, -0.78), Vector3(0.44, 0.04, 0.80), plank)
+	for side: float in [-1.0, 1.0]:
+		maker.box(Vector3(side * 0.21, 0.45, -0.78), Vector3(0.03, 0.05, 0.80), plank)
+		for along: float in [-1.12, -0.78, -0.44]:
+			maker.box(Vector3(side * 0.21, 0.41, along), Vector3(0.03, 0.10, 0.03), plank * 0.8)
+		maker.box(Vector3(side * 0.19, 0.39, -0.15), Vector3(0.035, 0.035, 0.56), plank * 0.8)
+		maker.tube([[-0.025, 0.27, 0.27], [0.025, 0.27, 0.27]], 14, plank * 0.55, Basis(Vector3.BACK, PI / 2.0), Vector3(side * 0.28, 0.27, -0.78))
+		maker.tube([[-0.04, 0.05, 0.05], [0.04, 0.05, 0.05]], 8, IRON, Basis(Vector3.BACK, PI / 2.0), Vector3(side * 0.28, 0.27, -0.78))
+	maker.finish(_cart, painted())
+	for spot: Vector2 in [Vector2(-0.12, 0.45), Vector2(0.01, 0.45), Vector2(0.13, 0.45), Vector2(-0.06, 0.55), Vector2(0.07, 0.55)]:
+		BuildingModels.trunk(maker, Vector3(spot.x, spot.y, -0.78), 1.05, 0.06, Basis(Vector3.UP, PI / 2.0))
+	maker.finish(_cartload, painted())
 	var pail := ArrayMesh.new()
 	for side: float in [-1.0, 1.0]:
 		maker.tube([[-0.13, 0.05, 0.05], [0.0, 0.065, 0.065]], 8, BuildingModels.CUT_WOOD * 0.6, Basis(), Vector3(side * 0.20, -0.10, 0.12))
@@ -733,6 +789,8 @@ func _make_tools() -> void:
 	maker.finish(basket, painted())
 	_loads[B.Good.CORN] = basket
 	_loads[B.Good.SEED] = basket
+	_loads[B.Good.VEGETABLES] = basket
+	_loads[B.Good.WHEAT] = basket
 	var barrel := ArrayMesh.new()
 	BuildingModels.barrel(maker, Vector3(0, -0.17, 0.22))
 	maker.finish(barrel, painted())

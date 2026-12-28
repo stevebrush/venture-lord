@@ -55,6 +55,8 @@ extends SceneTree
 ## With --houses-of-water=2 there are two, each by a fire of its own and with that many people.
 ## With --spring=20 they only look for it on day 20, and otherwise on day 6.
 ##
+## Add --picks=yes to have people choose their own work, as in Survival. The governor then only builds.
+##
 ## Add --regard=60 to hold what the neighbors think of the colony at that or more, as if by a good diplomat.
 ##
 ## Add --bad=keep or --bad=throw to always do that with food that has gone bad.
@@ -163,6 +165,7 @@ func _play(seed_value: int, days: int) -> void:
 		if _options.has("temper"):
 			place.fighting = true
 			place.temper = Place.Temper[_options["temper"].to_upper()]
+		place.picks_work = _options.get("picks", "") == "yes"
 		sim.setup(seed_value, place)
 	if _options.has("load"):
 		sim = Colony.new()
@@ -185,6 +188,10 @@ func _play(seed_value: int, days: int) -> void:
 			_govern(sim)
 		if Trading.party_in_town(sim) != null:  # It won't wait long.
 			_trade(sim)
+		if War.talks(sim) != null:
+			for terms: War.Terms in [War.Terms.CORN, War.Terms.COPPER, War.Terms.WORD]:
+				if sim.apply_command({"type": "offer_peace", "terms": terms}) == "":
+					break
 		if _options.get("burn", "") == "yes" and Battle.Order.STORM in Fighting.choices(sim):
 			sim.apply_command({"type": "alarm", "order": Battle.Order.STORM})
 		var fetching := sim.settlers.filter(func(each: Settler) -> bool: return each.carrying == B.Good.WATER and each.path.is_empty() and each.site > 0 and sim.building_by_id(each.site).job() == Defs.Job.COOK)
@@ -312,6 +319,8 @@ func _govern(sim: Colony) -> void:
 	_answer(sim)
 	if _options.get("burn", "") == "yes":
 		_burn(sim)
+	elif sim.war.snipes == 0 and War.is_at_war(sim):
+		sim.apply_command({"type": "send_envoys"})
 	if _options.get("war", "") == "wall":
 		if _wall == null and sim.day() >= _looks_again and Palisade.standing(sim).is_empty():
 			_looks_again = sim.day() + 3

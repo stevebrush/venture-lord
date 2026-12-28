@@ -64,6 +64,8 @@ func open(sim: Colony, report: Dictionary) -> void:
 
 ## What to call the trip that a report is of.
 static func title(sim: Colony, report: Dictionary) -> String:
+	if int(report.get("aim", Expedition.Aim.TRADE)) == Expedition.Aim.PEACE:
+		return "Talks with the %s" % sim.neighbors.people()["name"]
 	if WarWords.march(sim, report) != "":
 		return "The march on the %s" % sim.neighbors.people()["name"]
 	if report["goal"] == Expedition.Goal.TOWN and not report["traded"]:
@@ -88,7 +90,7 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 	if report["traded"]:
 		var carried: Array[String] = []
 		if report["seed"] > 0:
-			carried.append("%s of seed corn" % Widgets.barrels(report["seed"]))
+			carried.append(("seed for %d fields of corn, and as many of beans and squash" % report["seed"]) if sim.picks_work else "%s of seed corn" % Widgets.barrels(report["seed"]))
 		if report["food"] > 0:
 			carried.append("%s of corn" % Widgets.barrels(report["food"]))
 		said.append("They carried home %s." % " and ".join(carried) if not carried.is_empty() else "They brought nothing home from the town.")

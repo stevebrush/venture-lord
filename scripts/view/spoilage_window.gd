@@ -58,7 +58,13 @@ static func so_far(sim: Colony) -> String:
 
 
 ## Each with the thing to show beside it.
-static func causes(_sim: Colony) -> Array[Array]:
+static func causes(sim: Colony) -> Array[Array]:
+	if sim.picks_work:
+		return [
+			[B.Good.CATCH, "Fresh fish and meat don't keep in any store."],
+			[B.Good.FOOD, "Other food lasts for months under a roof, but not in the open, nor in the damp beside a marsh."],
+			[B.Good.BAD, "Rats, leaking roofs and the unburied dead cost food too."],
+		]
 	return [
 		[B.Good.BAD_CATCH, "Fresh fish and meat go bad within days in any store. Nothing goes bad at a cook fire or kitchen."],
 		[B.Good.BAD, "Other food lasts for months under a roof, but not on open ground, and rain is worse. Marsh makes a storehouse damp."],
@@ -67,12 +73,13 @@ static func causes(_sim: Colony) -> Array[Array]:
 
 
 static func remedies(sim: Colony) -> Array[Array]:
-	var said: Array[Array] = [
-		[B.Good.CATCH, "Don't catch more fish and meat than your cooks can use. They always take it first."],
-		[B.Good.FOOD, "Keep the rest in a storehouse on dry ground, away from marsh."],
-		[B.Good.BAD, "People throw out bad barrels every day, before the rot spreads. When food is short they keep them, as you may have to eat them."],
-		[B.Good.BAD_CATCH, "If there is nothing else to eat, have it cooked. Spoiled food makes people far more ill when it is eaten cold."],
-	]
+	var said: Array[Array] = []
+	if sim.picks_work:
+		said.append([B.Good.FOOD, "Keep food in storehouses on dry ground, and not all in one."])
+	else:
+		said.append([B.Good.CATCH, "Don't catch more fish and meat than your cooks can use. They always take it first."])
+		said.append([B.Good.FOOD, "Keep the rest in a storehouse on dry ground, away from marsh."])
+		said.append([B.Good.BAD, "People throw out bad barrels every day, before the rot spreads."])
 	if _can_have(sim, Defs.SMOKEHOUSE):
 		said.append([B.Good.CATCH, "Smoke the fish and meat that are left over, and they will keep."])
 	if _can_have(sim, Defs.COOPERAGE):

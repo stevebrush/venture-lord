@@ -5,7 +5,9 @@ const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -27,6 +29,7 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 	Tools.drop(sim, settler)
 	sim.settlers.erase(settler)
 	Burial.lay_out(sim, settler)
+	Crews.tell_of_loss(sim, sim.building_by_id(settler.site))
 	sim.dead.append({"name": settler.name, "day": sim.day(), "of": cause})
 	sim.tell({"kind": "death", "name": settler.name, "of": cause})
 	mourn(sim, settler)
@@ -42,14 +45,14 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	if home != null and home.is_boggy_home() and not Camp.sleeps_out(sim, settler):
 		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)
 	var is_roofless := home == null or camps_in_the_cold(sim, settler)
-	var is_exposed := is_roofless or home.is_cold
+	var is_exposed := (is_roofless or home.is_cold) and not Needs.in_a_ward(settler)
 	if is_exposed and settler.site >= 0:
 		taint(settler, Settler.Cause.COLD, cold(sim))
 	if settler.site >= 0 and not Burial.tends_graves(sim, settler):
 		taint(settler, Settler.Cause.BODIES, B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH)))
 	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
 	if settler.sick > 0:
-		settler.sick -= 1
+		settler.sick = maxi(0, settler.sick - (2 if Needs.is_nursed(sim, settler) else 1))
 		if settler.sick > 0:
 			return
 		var danger := B.SICK_DIES + (B.SICK_DIES_OUTSIDE if is_exposed else 0)
@@ -62,6 +65,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 			danger = danger * B.ROOT_SAVES / 100
 		if settler.sick_of == Settler.Cause.WOUND:
 			danger = danger * W.WOUND_KILLS / 100
+		danger = danger * Needs.danger(sim, settler) / 100
 		if sim.rng.randi_range(1, 100) <= danger:
 			die(sim, settler, "wounds" if settler.sick_of == Settler.Cause.WOUND else "sickness")
 		else:
@@ -190,7 +194,7 @@ static func sick_at_home(sim: Colony, settler: Settler) -> int:
 		return 0
 	var count := 0
 	for other in sim.settlers:
-		if other.sick > 0 and other != settler and (other.home == place or other.site == place):
+		if other.sick > 0 and other != settler and not Needs.in_a_ward(other) and (other.home == place or other.site == place):
 			count += int(Camp.sleeps_at(sim, other) == place)
 	return count
 

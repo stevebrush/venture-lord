@@ -229,8 +229,8 @@ func test_discipline_no_work_no_food() -> void:
 
 
 
-## Under the rule, the idle go where people are missing, but not where the player sent them
-## home from, nor to what they can't stand.
+## The idle go where people are missing, but not where the player sent them home from, nor to what they
+## can't stand. In low spirits they only go under the rule.
 func test_discipline_the_idle_fill_places() -> void:
 	var sim := _colony()
 	_watch(sim, sim.map.landing - Vector2i(6, 0))
@@ -241,8 +241,10 @@ func test_discipline_the_idle_fill_places() -> void:
 	fire.fewer = 0
 	_send(sim, camp, Crews.suggest_workers(sim, camp))
 	_send(sim, camp, [])
-	_run(sim, 2)
-	check_eq(sim.workers_at(fire.id).size(), 1, "cooks before there is a rule")
+	for settler in sim.settlers:
+		settler.morale = 10
+	Crews.fill_places(sim)
+	check_eq(sim.workers_at(fire.id).size(), 1, "cooks before there is a rule, with everyone in low spirits")
 	sim.apply_command({"type": "no_work_no_food", "on": true})
 	_run(sim, 1.1)
 	check_eq(sim.workers_at(fire.id).size(), fire.workers_fewest(), "cooks once there is")

@@ -3,6 +3,7 @@ extends RefCounted
 ## there, and passing the time when there is nothing. The work itself is in the file
 ## for that kind of work.
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
@@ -23,7 +24,9 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Mining := preload("res://scripts/sim/mining.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const War := preload("res://scripts/sim/war.gd")
@@ -41,7 +44,7 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 ## What is put down when the Sabbath begins, unless they have something in their hands
 ## to take where it is going.
-const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT, Settler.Task.SPLIT]
+const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT, Settler.Task.SPLIT, Settler.Task.MEND]
 
 
 ## Has someone in a field move along to another part of it every so often.
@@ -71,9 +74,8 @@ static func update(sim: Colony, settler: Settler) -> void:
 		return
 	if settler.task == Settler.Task.DRILL and not Militia.is_drill_day(sim):
 		settler.clear_task()
-	if (sim.tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and Food.can_stop_to_eat(settler) and not Militia.must_stay(sim, settler):
-		if Food.go_to_eat(sim, settler):
-			return
+	if (sim.tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and (Food.see_to_meal(sim, settler) or Needs.see_to(sim, settler)):
+		return
 	if not settler.path.is_empty():
 		settler.pos = sim.map.walk(settler.pos, settler.path, _walks(sim, settler))
 		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
@@ -118,6 +120,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Smoking.smoke(sim, settler)
 		Settler.Task.COOPER:
 			Coopering.work(sim, settler)
+		Settler.Task.BREW:
+			PublicHouse.brew(sim, settler)
 		Settler.Task.DIG:
 			Mining.dig(sim, settler)
 		Settler.Task.SPLIT:
@@ -131,11 +135,16 @@ static func _act(sim: Colony, settler: Settler) -> void:
 		Settler.Task.DESERT:
 			Discipline.desert(sim, settler)
 		Settler.Task.GUARD:
-			Militia.stand_guard(settler)
+			if Militia.stand_guard(settler):  # At once, or he would be seen to step down and up again.
+				_look_for_work(sim, settler)
 		Settler.Task.DRILL:
 			Militia.drill(sim, settler)
 		Settler.Task.EAT:
 			Food.eat(sim, settler)
+		Settler.Task.VISIT:
+			Needs.stay(sim, settler)
+		Settler.Task.MEND:
+			Repairs.mend(sim, settler)
 		Settler.Task.MARCH:
 			pass  # See exploring.gd.
 		_:
@@ -149,12 +158,14 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 	if settler.wait > 0 and not _drills_today(sim, settler):
 		settler.wait -= 1
 		return
-	if Food.can_stop_to_eat(settler) and not Militia.must_stay(sim, settler) and Food.go_to_eat(sim, settler):
+	if Food.see_to_meal(sim, settler):
 		return
 	if (settler.sick == 0 or settler.site > 0) and Tools.see_to(sim, settler):
 		return
 	if settler.site < 0:
 		Exploring.muster(sim, settler)
+		return
+	if settler.sick > 0 and Needs.see_to(sim, settler):
 		return
 	if settler.sick > 0 and settler.site == 0:
 		_rest(sim, settler)
@@ -229,7 +240,7 @@ static func _stroll(sim: Colony, settler: Settler, around: Vector2i, reach: int)
 
 static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool:
 	var claims := Claims.of(sim)
-	if site.dismantling:
+	if site.dismantling or site.is_ruin():
 		return Dismantling.find_work(sim, settler, claims, site)
 	match site.job():
 		Defs.Job.FELL:
@@ -263,6 +274,12 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 				return Discipline.find_patrol_work(sim, settler, site)
 		Defs.Job.GUARD:
 			return Militia.find_guard_work(sim, settler, site)
+		Defs.Job.MEND:
+			return Repairs.find_work(sim, settler, claims, site)
+		Defs.Job.BREW:
+			return PublicHouse.find_work(sim, settler, claims, site)
+		Defs.Job.NURSE:
+			return false  # They are there, which is all it takes.
 		Defs.Job.WATER:
 			return WaterHouse.find_work(sim, settler, claims, site)
 	if site.kind == Defs.PALISADE:
@@ -292,16 +309,20 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 				goal = _cell_beside_building(sim, settler, settler.to_id)
 			elif settler.from_id != Settler.FROM_GROUND:
 				goal = _cell_beside_building(sim, settler, settler.from_id)
-		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER, Settler.Task.DIG, Settler.Task.SPLIT:
+		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER, Settler.Task.DIG, Settler.Task.SPLIT, Settler.Task.MEND, Settler.Task.BREW:
 			var place := sim.building_by_id(settler.to_id)
 			if place.is_field():
 				goal = Farming.cell_in_field(sim, settler, place)
+			elif place.kind == Defs.PALISADE and settler.task == Settler.Task.MEND:
+				goal = Repairs.wall_cell(sim, settler, place)
 			elif place.kind == Defs.PALISADE:
 				goal = Palisade.work_cell(sim, settler, place)
 			else:
 				goal = _cell_beside_building(sim, settler, settler.to_id)
 		Settler.Task.EAT:
 			goal = Food.seat(sim, settler, settler.to_id)
+	if settler.task == Settler.Task.VISIT:
+		goal = Needs.goal(sim, settler)
 	if not sim.map.is_walkable(goal) or not sim.map.reachable(here, goal):
 		give_up(sim, settler)
 		return false

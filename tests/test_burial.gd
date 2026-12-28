@@ -175,3 +175,24 @@ func test_burial_a_full_graveyard() -> void:
 	check(_staff(sim, yard, 1).contains("no room"), "people can be sent to it")
 	_place(sim, sim.map.landing - Vector2i(14, 8), Defs.GRAVEYARD)
 	check(not Burial.needs_another(sim), "another is still wanted with one being built")
+
+
+## A graveyard that has lost its crew asks for people while there is someone to bury, and the idle go to it.
+func test_burial_the_crew_is_replaced() -> void:
+	var sim := _colony()
+	var yard := _place(sim, sim.map.landing + sim.map.inland() * 14, Defs.GRAVEYARD)
+	sim.apply_command({"type": "dev_finish", "id": yard.id})
+	_staff(sim, yard, 4)
+	var crew := sim.workers_at(yard.id).size()
+	check(crew > 0 and not Crews.needs_people(sim, yard), "it asks for people with nobody to bury")
+	for settler in sim.settlers:
+		settler.morale = 10  # Nobody would go.
+	var before := sim.news_count
+	for id in sim.workers_at(yard.id):
+		Health.die(sim, sim.settler_by_id(id), "sickness")
+	check(Crews.needs_people(sim, yard), "it doesn't ask for anyone")
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "short_handed" and item["left"] == 0) and sim.news_count > before, "nobody says that they are gone")
+	for settler in sim.settlers:
+		settler.morale = 80
+	Crews.fill_places(sim)
+	check_eq(sim.workers_at(yard.id).size(), crew, "people there once the idle are willing")

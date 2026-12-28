@@ -203,7 +203,7 @@ static func a_week(sim: Colony, hands: float) -> float:
 
 ## The most people who can go on fishing a spot for ever.
 static func steady(sim: Colony) -> int:
-	return int(B.FISH_A_WEEK / float(B.FISH) / a_week(sim, 1.0))
+	return int(B.FISH_A_WEEK * sim.plenty() / float(B.FISH) / a_week(sim, 1.0))
 
 
 static func fish(sim: Colony, settler: Settler) -> void:

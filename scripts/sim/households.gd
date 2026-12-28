@@ -102,7 +102,7 @@ static func eating_at(sim: Colony, house: Building) -> int:
 ## harvest, or null. They see to themselves before the colony.
 static func harvest_home(sim: Colony, settler: Settler, claims: Claims, field: Building) -> Building:
 	var house := house_of(sim, settler)
-	if house == null or Kitchens.middle(house.rect()).distance_to(Kitchens.middle(field.rect())) > B.EATS_WITHIN:
+	if sim.picks_work or house == null or Kitchens.middle(house.rect()).distance_to(Kitchens.middle(field.rect())) > B.EATS_WITHIN:
 		return null
 	return house if B.LOFT - house.food() - Hauling.goods_coming(house, claims) >= B.LOAD[B.Good.CORN] else null
 
@@ -120,7 +120,7 @@ static func in_lofts(sim: Colony) -> int:
 ## keep, if it has room and there is plenty. One goes at a time.
 static func fill_loft(sim: Colony, settler: Settler) -> bool:
 	var house := house_of(sim, settler)
-	if house == null or settler.site < 0 or settler.sick > 0 or settler.refuses:
+	if sim.picks_work or house == null or settler.site < 0 or settler.sick > 0 or settler.refuses:
 		return false
 	var room := B.LOFT - house.food()
 	if room < B.LOAD[B.Good.CORN] or (sim.keeps_sabbath and Worship.is_sabbath(sim)):

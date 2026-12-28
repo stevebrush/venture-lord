@@ -6,6 +6,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const CornLook := preload("res://scripts/view/map/corn_look.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
@@ -34,7 +35,13 @@ const CORN := Color(0.66, 0.42, 0.06)
 const WATER := Color(0.05, 0.10, 0.12)
 const TENTS: Array[float] = [90.0, 35.0, 145.0, -35.0, 215.0]  ## Which way each tent of an outpost is from its middle, in degrees. The front is open.
 const HOUSE_WINDOWS: Array[Vector2] = [Vector2(-0.36, 0.28), Vector2(-0.36, 0.76), Vector2(0.36, 0.28), Vector2(0.36, 0.76)]  ## Along each side, and up it.
-const BUNK_WINDOWS: Array[Vector2] = [Vector2(-0.45, 0.36), Vector2(0.45, 0.36)]
+const BUNK_WINDOWS: Array[Vector2] = [
+	Vector2(-1.15, 0.28), Vector2(-0.40, 0.28), Vector2(0.40, 0.28), Vector2(1.15, 0.28),
+	Vector2(-1.15, 0.80), Vector2(-0.40, 0.80), Vector2(0.40, 0.80), Vector2(1.15, 0.80),
+]
+const PUB_WINDOWS: Array[Vector2] = [Vector2(-0.80, 0.40), Vector2(0.0, 0.40), Vector2(0.80, 0.40)]
+const BUNK_EAVE := 1.02
+const BUNK_RIDGE := 1.70
 const WINDOW := 0.17  ## How wide and high a small one is.
 const CASKS := 3  ## In a water house.
 const TOWER_FLOOR := 1.42  ## How high the men in a watchtower stand.
@@ -43,6 +50,9 @@ const HILLS: Array[Vector2] = [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vect
 
 var wood := ShaderMaterial.new()  ## Grained wood, for anything else made of it.
 var _thatch := ShaderMaterial.new()
+const BARRED := Color(0.42, 0.05, 0.03)  ## Red paint on boards nailed across a way in,
+const CHALKED := Color(0.80, 0.72, 0.55)  ## and the sign over them.
+
 var bare := ShaderMaterial.new()
 var _leaf := StandardMaterial3D.new()
 var _hearth := ShaderMaterial.new()
@@ -88,15 +98,32 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 		Defs.SAIL_CHURCH:
 			_sail_church(maker, size, stage)
 		Defs.BUNKHOUSE:
-			_house(maker, thatch, size, 0.62, 1.34, DAUB if goods == 0 else BOARDS, stage, false, 1.0, goods > 0)
+			_house(maker, thatch, size, BUNK_EAVE, BUNK_RIDGE, DAUB if goods == 0 else BOARDS, stage, false, 1.0, goods > 0)
+			if stage >= 3:  # The floor of the upper story.
+				var frame := size / 2.0 - Vector2(INSET, INSET)
+				for side: float in [-1.0, 1.0]:
+					maker.box(Vector3(0, BUNK_EAVE * 0.55, side * (frame.y + 0.015)), Vector3(frame.x * 2.0 + 0.1, 0.07, 0.06), TIMBER_DARK)
+					maker.box(Vector3(side * (frame.x + 0.015), BUNK_EAVE * 0.55, 0), Vector3(0.06, 0.07, frame.y * 2.0 + 0.1), TIMBER_DARK)
 			if stage >= 4:
 				for side: float in [-1.0, 1.0]:
 					for at in BUNK_WINDOWS:
 						_window(maker, Vector3(at.x, at.y, side * (size.y / 2.0 - INSET)), side)
 			if stage == STAGES:  # A fire at each end.
 				var half := size / 2.0 - Vector2(INSET, INSET)
-				maker.box(Vector3(half.x * 0.45, 1.36, 0.0), Vector3(0.22, 0.5, 0.22), Color(0.33, 0.27, 0.215))
-				maker.box(Vector3(half.x * 0.45, 1.61, 0.0), Vector3(0.14, 0.02, 0.14), BAND)
+				maker.box(Vector3(half.x * 0.45, BUNK_RIDGE + 0.02, 0.0), Vector3(0.22, 0.5, 0.22), Color(0.33, 0.27, 0.215))
+				maker.box(Vector3(half.x * 0.45, BUNK_RIDGE + 0.27, 0.0), Vector3(0.14, 0.02, 0.14), BAND)
+		Defs.PUBLIC_HOUSE:
+			_public_house(maker, thatch, size, stage)
+		Defs.INFIRMARY:
+			_house(maker, thatch, size, 0.68, 1.40, Color(0.80, 0.77, 0.69), stage, false)
+			_side_windows(maker, size, stage, [-0.80, 0.0, 0.80])
+			if stage == STAGES:  # A bed outside, for the sun.
+				var at := Vector3(0.62, 0.0, size.y / 2.0 + 0.02)
+				maker.box(at + Vector3(0, 0.15, 0), Vector3(0.62, 0.05, 0.28), TIMBER)
+				maker.box(at + Vector3(0.04, 0.20, 0), Vector3(0.52, 0.06, 0.25), Color(0.72, 0.70, 0.64))
+				maker.box(at + Vector3(-0.24, 0.23, 0), Vector3(0.13, 0.06, 0.20), Color(0.86, 0.84, 0.79))
+				for x: float in [-0.28, 0.28]:
+					maker.box(at + Vector3(x, 0.10, 0), Vector3(0.04, 0.22, 0.26), TIMBER_DARK)
 		Defs.HOUSE:
 			_family_house(maker, thatch, size, stage)
 		Defs.LANDING:
@@ -116,6 +143,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_hunting_camp(maker, thatch, stage, goods)
 		Defs.SMOKEHOUSE:
 			_smokehouse(maker, thatch, stage, goods)
+		Defs.WORKSHOP:
+			_workshop(maker, thatch, size, stage, goods)
 		Defs.COOPERAGE:
 			_cooperage(maker, thatch, stage, goods)
 		Defs.WATER_HOUSE:
@@ -158,7 +187,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 
 ## A field on ground that isn't level. `lift` says how much higher than its middle the land
 ## is at a point.
-func field_on(lift: Callable, dug: int) -> ArrayMesh:
+func field_on(lift: Callable, dug: int, in_rows := false) -> ArrayMesh:
 	var size := Vector2(Defs.DEFS[Defs.FIELD]["size"])
 	var mesh := ArrayMesh.new()
 	var maker := Maker.new()
@@ -167,7 +196,10 @@ func field_on(lift: Callable, dug: int) -> ArrayMesh:
 			_fan(maker, Vector2(x, z) - size / 2.0, 0.012, Color.WHITE, Vector2(x, z) / size, Vector2.ONE / size)
 	_raise_by(maker, lift)
 	maker.finish(mesh, bare)
-	_field(maker, dug)
+	if in_rows:
+		_hill_rows(maker, dug, absf(lift.call(1.9, 0.0) - lift.call(-1.9, 0.0)) > absf(lift.call(0.0, 1.9) - lift.call(0.0, -1.9)))
+	else:
+		_field(maker, dug)
 	_raise_by(maker, lift)
 	maker.finish(mesh, wood)
 	return mesh
@@ -239,6 +271,19 @@ func broken_barrel() -> ArrayMesh:
 	return mesh
 
 
+## Two posts with boards nailed across them and a sign on top, for the way into somewhere that is closed. It faces both ways.
+func barred_way() -> ArrayMesh:
+	var maker := Maker.new()
+	for side: float in [-1.0, 1.0]:
+		maker.box(Vector3(side * 0.50, 0.50, 0), Vector3(0.08, 1.0, 0.08), TIMBER_DARK)
+		var turn := Basis(Vector3.BACK, side * atan2(0.42, 1.0))
+		maker.box(Vector3(0, 0.33, side * 0.045), Vector3(1.10, 0.11, 0.03), BARRED, turn)
+	maker.box(Vector3(0, 0.90, 0), Vector3(1.16, 0.34, 0.06), CHALKED)
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, wood)
+	return mesh
+
+
 ## An axe, or a box of fish hooks, lying where someone left it.
 func dropped_tool(good: int) -> ArrayMesh:
 	var maker := Maker.new()
@@ -256,7 +301,7 @@ func dropped_tool(good: int) -> ArrayMesh:
 
 
 ## The corn on one tile: a hill in each quarter of it, with a few stalks on each.
-func corn(look: CornLook.Look, is_weedy: bool, is_parched: bool, variant: int) -> ArrayMesh:
+func corn(look: CornLook.Look, is_weedy: bool, is_parched: bool, variant: int, kind := Crops.Kind.MAIZE) -> ArrayMesh:
 	const HIGH := {
 		CornLook.Look.SPROUTS: 0.12, CornLook.Look.KNEE_HIGH: 0.30, CornLook.Look.TALL: 0.55, CornLook.Look.TASSELS: 0.74,
 		CornLook.Look.RIPE: 0.72, CornLook.Look.STUBBLE: 0.09,
@@ -270,7 +315,9 @@ func corn(look: CornLook.Look, is_weedy: bool, is_parched: bool, variant: int) -
 	elif is_parched:
 		green = Color(0.33, 0.32, 0.085)
 	for hill in HILLS:
-		if look != CornLook.Look.BARE:
+		if look != CornLook.Look.BARE and kind != Crops.Kind.MAIZE:
+			_other_crop(maker, kind, look, Vector3(hill.x, 0.05, hill.y), green, dice)
+		elif look != CornLook.Look.BARE:
 			for i in 4:
 				var foot := Vector3(hill.x, 0.05, hill.y) + Vector3(dice.randf_range(-0.07, 0.07), 0, dice.randf_range(-0.07, 0.07))
 				var high: float = HIGH[look] * dice.randf_range(0.85, 1.12)
@@ -283,6 +330,49 @@ func corn(look: CornLook.Look, is_weedy: bool, is_parched: bool, variant: int) -
 	if not maker.points.is_empty():
 		maker.finish(mesh, _leaf)
 	return mesh
+
+
+## Peas climb sticks, beans and squash sprawl over the ground, and wheat stands thick.
+func _other_crop(maker: Maker, kind: int, look: CornLook.Look, foot: Vector3, color: Color, dice: RandomNumberGenerator) -> void:
+	var grown: float = {
+		CornLook.Look.SPROUTS: 0.25, CornLook.Look.KNEE_HIGH: 0.5, CornLook.Look.TALL: 0.8, CornLook.Look.STUBBLE: 0.2,
+	}.get(look, 1.0)
+	var is_ripe := look == CornLook.Look.RIPE
+	var is_cut := look == CornLook.Look.STUBBLE
+	if kind == Crops.Kind.WHEAT:
+		var straw := Color(0.60, 0.43, 0.13) if is_ripe or is_cut else Color(0.17, 0.29, 0.07)
+		for i in 16:
+			var from := foot + Vector3(dice.randf_range(-0.24, 0.24), -0.03, dice.randf_range(-0.24, 0.24))
+			var to := from + Vector3(dice.randf_range(-0.05, 0.05), 0.46 * grown * dice.randf_range(0.85, 1.1), dice.randf_range(-0.05, 0.05))
+			_blade(maker, from, to, 0.022, straw * dice.randf_range(0.85, 1.15))
+			if is_ripe or look == CornLook.Look.TASSELS:
+				maker.box(to, Vector3(0.022, 0.085, 0.022), straw * 1.2)
+		return
+	if is_cut:
+		for i in 4:
+			_blade(maker, foot, foot + Vector3(dice.randf_range(-0.12, 0.12), 0.05, dice.randf_range(-0.12, 0.12)), 0.02, color * 0.8)
+		return
+	var leaf := Color(0.13, 0.27, 0.06) if kind == Crops.Kind.PEAS else Color(0.08, 0.20, 0.045)
+	if color.r > 0.3 and not is_ripe:  # Parched.
+		leaf = color * 0.9
+	var high := (0.42 if kind == Crops.Kind.PEAS else 0.13) * grown
+	var wide := (0.17 if kind == Crops.Kind.PEAS else 0.23) * (0.5 + grown / 2.0)
+	if kind == Crops.Kind.PEAS and grown >= 0.5:
+		maker.box(foot + Vector3(0, 0.23, 0), Vector3(0.018, 0.50, 0.018), CUT_WOOD * 0.55)
+	for i in 26 if kind == Crops.Kind.PEAS else 14:
+		var angle := i * 2.4 + dice.randf()
+		var at := foot + Vector3(cos(angle) * wide * dice.randf(), high * (i % 14 + 1) / 14.0, sin(angle) * wide * dice.randf())
+		var out := Vector3(cos(angle), 0.25, sin(angle)) * (0.075 if kind == Crops.Kind.PEAS else 0.085)
+		_blade(maker, at, at + out, 0.085 if kind == Crops.Kind.PEAS else 0.10, leaf * dice.randf_range(0.8, 1.3))
+	if look == CornLook.Look.TASSELS or is_ripe:
+		for i in 3:
+			var angle := i * 2.1 + dice.randf()
+			var at := foot + Vector3(cos(angle) * wide, high * dice.randf_range(0.4, 0.9), sin(angle) * wide)
+			if kind == Crops.Kind.PEAS:
+				maker.box(at, Vector3(0.025, 0.085, 0.025), Color(0.30, 0.45, 0.10) if is_ripe else Color(0.80, 0.76, 0.70))
+			elif is_ripe:
+				at.y = 0.04
+				maker.tube([[-0.045, 0.03, 0.03], [0.0, 0.065, 0.065], [0.045, 0.03, 0.03]], 7, Color(0.72, 0.27, 0.035), Basis(), at)
 
 
 func _stalk(maker: Maker, foot: Vector3, high: float, color: Color, dice: RandomNumberGenerator, look: CornLook.Look) -> void:
@@ -326,8 +416,17 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 			var size := 0.13 + i * 7 % 5 * 0.012
 			maker.box(Vector3(cos(angle) * 0.34, 0.05, sin(angle) * 0.34), Vector3(size, 0.11, size), STONE * (0.85 + i % 4 * 0.1), Basis(Vector3.UP, angle))
 	if stage < STAGES:
-		_stakes(maker, Vector2(2, 2))
+		_stakes(maker, Vector2(3, 2))
 		return
+	# A block to cut on, and a rack for the pots, to one side.
+	maker.tube([[0.0, 0.15, 0.15], [0.26, 0.15, 0.15]], 9, TIMBER, Basis(), Vector3(1.02, 0.0, 0.34))
+	maker.tube([[0.26, 0.15, 0.15], [0.262, 0.0, 0.0]], 9, CUT_WOOD, Basis(), Vector3(1.02, 0.0, 0.34))
+	for z: float in [-0.62, 0.0]:
+		beam(maker, Vector3(1.10, 0.0, z), Vector3(1.10, 0.66, z), 0.032, TIMBER_DARK)
+	beam(maker, Vector3(1.10, 0.62, -0.70), Vector3(1.10, 0.62, 0.08), 0.026, TIMBER)
+	for i in 2:
+		maker.tube([[0.34, 0.03, 0.03], [0.37, 0.08, 0.08], [0.47, 0.085, 0.085]], 9, IRON, Basis(), Vector3(1.10, 0.0, -0.46 + i * 0.28))
+		beam(maker, Vector3(1.10, 0.46, -0.46 + i * 0.28), Vector3(1.10, 0.62, -0.46 + i * 0.28), 0.010, BAND)
 	for i in 4:
 		trunk(maker, Vector3(0, 0.05 + i % 2 * 0.04, 0), 0.42, 0.035, Basis(Vector3.UP, i * 0.8))
 	for i in 3:
@@ -341,7 +440,7 @@ func _cook_fire(maker: Maker, stage: int, goods: int) -> void:
 	for x: float in [-0.45, 0.35]:
 		maker.box(Vector3(x, 0.13, 0.74), Vector3(0.05, 0.26, 0.2), TIMBER_DARK)
 	for i in mini(goods, 4):
-		barrel(maker, Vector3(-0.72, 0, -0.62 + i * 0.32))
+		barrel(maker, Vector3(-1.05, 0, -0.62 + i * 0.32))
 
 
 ## A low roof over a cellar, with the earth out of it banked against the walls, and a brick
@@ -425,6 +524,15 @@ func _family_house(maker: Maker, thatch: Maker, size: Vector2, stage: int) -> vo
 
 
 ## A small window in a wall of daub, with its shutters open.
+## Windows down both long sides, once there are walls.
+func _side_windows(maker: Maker, size: Vector2, stage: int, along: Array) -> void:
+	if stage < 4:
+		return
+	for side: float in [-1.0, 1.0]:
+		for x: float in along:
+			_window(maker, Vector3(x, 0.38, side * (size.y / 2.0 - INSET)), side)
+
+
 func _window(maker: Maker, at: Vector3, side: float) -> void:
 	maker.box(at + Vector3(0, 0, side * 0.02), Vector3(WINDOW, WINDOW, 0.03), Color(0.03, 0.024, 0.02))
 	for shutter: float in [-1.0, 1.0]:
@@ -440,7 +548,7 @@ func hearth_light(kind: String) -> ArrayMesh:
 	var number := 0
 	for side: float in [-1.0, 1.0]:
 		var out := Vector3(0, 0, side)
-		for window: Vector2 in HOUSE_WINDOWS if kind == Defs.HOUSE else BUNK_WINDOWS:
+		for window: Vector2 in {Defs.HOUSE: HOUSE_WINDOWS, Defs.PUBLIC_HOUSE: PUB_WINDOWS}.get(kind, BUNK_WINDOWS):
 			var at := Vector3(window.x, window.y, side * (half.y + 0.040))
 			number += 1
 			_lit(maker, at, Vector2(WINDOW, WINDOW), out, Color(number / 16.0, 0, 1.0, 1.0))
@@ -661,6 +769,43 @@ func _cooperage(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 			maker.box(at + (Vector3(along, 0, 0) if i % 2 == 0 else Vector3(0, 0, along)), Vector3(0.05, 0.06, 0.34) if i % 2 == 0 else Vector3(0.34, 0.06, 0.05), CUT_WOOD * (0.85 + j % 2 * 0.12))
 
 
+## A boarded shop, open in front, with a bench under its roof, ladders against the wall, and a log on trestles
+## outside that is half sawn into planks. `goods` is how much lumber lies by it.
+func _workshop(maker: Maker, thatch: Maker, size: Vector2, stage: int, goods: int) -> void:
+	const EAVE := 0.72
+	const RIDGE := 1.24
+	var shed := Vector2(size.x - 0.05, size.y - 0.50)
+	_house(maker, thatch, shed, EAVE, RIDGE, BOARDS, mini(stage, 3), true)
+	if stage < 4:
+		return
+	var half := shed / 2.0 - Vector2(INSET, INSET)
+	for row in 7:
+		maker.box(Vector3(0, 0.05 + row * 0.1, -half.y - 0.02), Vector3(half.x * 2.0, 0.092, 0.03), BOARDS * (0.80 + row * 3 % 5 * 0.07))
+		maker.box(Vector3(-half.x - 0.02, 0.05 + row * 0.1, 0), Vector3(0.03, 0.092, half.y * 2.0), BOARDS * (0.82 + row * 2 % 5 * 0.06))
+	if stage < STAGES:
+		return
+	_roof(thatch, half, EAVE, RIDGE)
+	maker.box(Vector3(-0.70, 0.29, 0.28), Vector3(0.90, 0.06, 0.26), CUT_WOOD * 0.8)  # The bench.
+	for x: float in [-1.08, -0.32]:
+		for z: float in [0.18, 0.38]:
+			maker.box(Vector3(x, 0.14, z), Vector3(0.045, 0.28, 0.045), TIMBER_DARK)
+	maker.box(Vector3(-0.60, 0.34, 0.27), Vector3(0.22, 0.05, 0.06), TIMBER)
+	for x: float in [-0.05, 1.05]:  # The trestles, and the log on them.
+		for lean: float in [-1.0, 1.0]:
+			maker.box(Vector3(x, 0.17, 0.86 + lean * 0.09), Vector3(0.05, 0.38, 0.05), TIMBER_DARK, Basis(Vector3.RIGHT, -lean * 0.45))
+	trunk(maker, Vector3(0.50, 0.42, 0.86), 1.45, 0.085)
+	maker.box(Vector3(0.82, 0.515, 0.86), Vector3(0.80, 0.025, 0.15), CUT_WOOD)
+	maker.box(Vector3(0.44, 0.60, 0.86), Vector3(0.012, 0.40, 0.07), IRON, Basis(Vector3.BACK, 0.25))
+	var leans := Basis(Vector3.BACK, 0.20)  # A ladder against the end wall.
+	var foot := Vector3(half.x + 0.20, 0.52, -0.10)
+	for z: float in [-0.12, 0.12]:
+		maker.box(foot + Vector3(0, 0, z), Vector3(0.035, 1.10, 0.035), CUT_WOOD * 0.75, leans)
+	for i in 5:
+		maker.box(foot + leans * Vector3(0, -0.40 + i * 0.20, 0), Vector3(0.025, 0.025, 0.24), CUT_WOOD * 0.8, leans)
+	for i in mini(goods, 6):  # Planks, under the roof.
+		maker.box(Vector3(0.62, 0.03 + i * 0.05, 0.02), Vector3(0.95, 0.04, 0.34), CUT_WOOD * (0.78 + i % 3 * 0.1), Basis(Vector3.UP, (i % 2) * 0.06))
+
+
 ## A little thatched roof on posts, open in front, over a few great ship's casks on a stand, each with a tap. `goods`
 ## of them have water in them, and drip into the tubs below.
 func _water_house(maker: Maker, thatch: Maker, size: Vector2, stage: int, goods: int) -> void:
@@ -802,6 +947,26 @@ func _field(maker: Maker, dug: int) -> void:
 		_fan(maker, Vector2(x - 0.5, z - 0.5), 0.02, EARTH, Vector2(x, z), Vector2.ONE)
 		for hill in HILLS:
 			maker.tube([[0.0, 0.19, 0.19], [0.055, 0.12, 0.12], [0.075, 0.02, 0.02]], 7, MOUND * (0.9 + (i * 5 + int(hill.x * 4)) % 4 * 0.06), Basis(), Vector3(x + hill.x, 0.01, z + hill.y))
+	if dug < SIDE * SIDE:
+		_stakes(maker, Vector2(SIDE, SIDE))
+
+
+## The same on a steep slope: ridges that follow the hill, `along_z` if it falls away along x, each held up by a low
+## bank of stones and turf.
+func _hill_rows(maker: Maker, dug: int, along_z: bool) -> void:
+	const SIDE := 4
+	for i in mini(dug, SIDE * SIDE):
+		var at := Vector2(i % SIDE - 1.5, i / SIDE - 1.5)
+		_fan(maker, at - Vector2.ONE / 2.0, 0.02, EARTH, at, Vector2.ONE)
+		for across: float in [-0.25, 0.25]:
+			for part in 3:
+				var along := (part - 1) / 3.0
+				var spot := at + (Vector2(across, along) if along_z else Vector2(along, across))
+				var long := Vector3(0.20, 0.10, 0.36) if along_z else Vector3(0.36, 0.10, 0.20)
+				maker.box(Vector3(spot.x, 0.05, spot.y), long, MOUND * (0.9 + (i * 3 + part) % 4 * 0.06))
+				if (i + part) % 2 == 0:
+					var stone := spot + (Vector2(0.17, 0.05) if along_z else Vector2(0.05, 0.17))
+					maker.box(Vector3(stone.x, 0.04, stone.y), Vector3(0.09, 0.08, 0.09), STONE * (0.8 + part * 0.12))
 	if dug < SIDE * SIDE:
 		_stakes(maker, Vector2(SIDE, SIDE))
 
@@ -982,6 +1147,48 @@ func _roof(maker: Maker, half: Vector2, eave: float, ridge: float, over := 0.17)
 	for side: float in [-1.0, 1.0]:  # A second layer pegged over the ridge.
 		var turn := Basis(Vector3.RIGHT, side * atan(fall))
 		maker.box(Vector3(0, ridge + THICK - 0.035, side * 0.085), Vector3(half.x * 2.0 + over * 2.0 + 0.03, 0.05, 0.24), THATCH * 0.80, turn)
+
+
+## A hearth big enough to brew at, windows with a red lattice, and a leafy bush hung out over the door, so that people know
+## what the house is. Dale found men bowling in the streets in 1611, so there are some bowls on the grass too.
+func _public_house(maker: Maker, thatch: Maker, size: Vector2, stage: int) -> void:
+	const EAVE := 0.76
+	const RIDGE := 1.52
+	_house(maker, thatch, size, EAVE, RIDGE, DAUB, stage, false)
+	var half := size / 2.0 - Vector2(INSET, INSET)
+	if stage < 4:
+		return
+	const RED := Color(0.40, 0.035, 0.02)
+	for side: float in [-1.0, 1.0]:
+		for window in PUB_WINDOWS:
+			var at := Vector3(window.x, window.y, side * half.y)
+			_window(maker, at, side)
+			for lean: float in [-1.0, 1.0]:
+				for i in 3:
+					maker.box(at + Vector3((i - 1) * 0.055, 0, side * 0.040), Vector3(0.012, WINDOW * 1.15, 0.008), RED, Basis(Vector3.BACK, lean * 0.6))
+	if stage < STAGES:
+		return
+	var stone := Color(0.33, 0.27, 0.215)
+	maker.box(Vector3(-half.x * 0.45, RIDGE + 0.12, 0.0), Vector3(0.34, 0.80, 0.34), stone)
+	maker.box(Vector3(-half.x * 0.45, RIDGE + 0.50, 0.0), Vector3(0.40, 0.06, 0.40), stone * 0.8)
+	maker.box(Vector3(-half.x * 0.45, RIDGE + 0.535, 0.0), Vector3(0.22, 0.02, 0.22), BAND)
+	var end := Vector3(half.x + 0.82, 1.24, 0.0)
+	beam(maker, Vector3(half.x - 0.10, 0.98, 0.0), end, 0.026, TIMBER_DARK)
+	for i in 34:  # The bush.
+		var dice := hash(Vector2i(i, 41))
+		var out := Vector3(dice % 200 - 100, (dice >> 8) % 200 - 100, (dice >> 16) % 200 - 100).normalized()
+		var leaf := Color(0.060, 0.135, 0.030) if i % 3 != 0 else Color(0.105, 0.195, 0.045)
+		maker.box(end + Vector3(-0.05, -0.15, 0) + out * 0.14, Vector3(0.12, 0.09, 0.12), leaf, Basis(Vector3.UP, dice % 7) * Basis(Vector3.RIGHT, dice % 5))
+	var ball := func(at: Vector2, wide: float, color: Color) -> void:
+		var rings := []
+		for i in 7:
+			var turn := PI * i / 6.0
+			rings.append([wide * (1.0 - cos(turn)), wide * sin(turn), wide * sin(turn)])
+		maker.tube(rings, 10, color, Basis(), Vector3(at.x, 0.0, at.y))
+	var lawn := size.y / 2.0
+	ball.call(Vector2(1.10, lawn - 0.03), 0.030, Color(0.85, 0.80, 0.66))
+	for at: Vector2 in [Vector2(0.98, lawn + 0.06), Vector2(1.24, lawn + 0.02), Vector2(0.86, lawn - 0.06)]:
+		ball.call(at, 0.052, Color(0.20, 0.10, 0.04))
 
 
 ## An old sail, patched, slung from four trees that were left standing, with rails between them, logs

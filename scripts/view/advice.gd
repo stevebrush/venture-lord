@@ -2,6 +2,7 @@ extends RefCounted
 ## What the governor's two advisers make of how the colony is doing, and what the engineer says. They point
 ## at what is wrong and hint at what to do, and leave the numbers to the player.
 
+const Shifts := preload("res://scripts/sim/shifts.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -182,6 +183,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "We know nothing past those trees. I'd sooner go and look than wait for it to come and look at us."])
 	if not _has(sim, Defs.KITCHEN) and Research.is_heard_of(sim, Defs.KITCHEN) and not Water.wells(sim).is_empty() and _count(sim, Defs.STOREHOUSE) > 0:
 		said.append([Widgets.SAILOR, "There's a well, so there could be a proper kitchen%s, with ovens. Men will do a deal for bread." % _plans(sim, Defs.KITCHEN, "", ", once our engineer has worked it out")])
+	if not _has(sim, Defs.KITCHEN) and sim.buildings.any(func(each: Building) -> bool: return Kitchens.may_upgrade(sim, each) and not each.upgrading and Kitchens.is_by_a_well(sim, each.rect())):
+		said.append([Widgets.SAILOR, "There's a well by that cook fire. Put ovens and a roof there, and we'd have a proper kitchen. Men will do a deal for bread."])
 	if not _has(sim, Defs.HOUSE) and Research.is_heard_of(sim, Defs.HOUSE) and sim.settlers.any(func(each: Settler) -> bool: return each.is_woman):
 		said.append([Widgets.SAILOR, "There are wives come out now, and a bunkhouse is no place for them. %s" % _plans(sim, Defs.HOUSE, "I'd build them houses.", "Have our engineer work out how to frame them a house.")])
 	if sim.seed_bought > 0 and not sim.buildings.any(func(each: Building) -> bool:
@@ -194,7 +197,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		)])
 	if is_roofless and not is_cold:
 		said.append([Widgets.SOLDIER, "Sleeping out is no hardship in summer. It won't be summer for ever."])
-	if sim.idle_count() > MANY_IDLE:
+	if sim.settlers.filter(func(each: Settler) -> bool: return each.site == 0 and not Shifts.is_off(sim, each)).size() > MANY_IDLE:
 		said.append([Widgets.SOLDIER, "There's a good many men with nothing to do. They eat the same as the ones who work."])
 	if said.is_empty():
 		said.append([Widgets.SAILOR, NOTHING])
@@ -290,7 +293,9 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.BOARDS:
 			return _says("London would like something to sell", Widgets.SAILOR, "The heat's gone, and there's men on their feet again with little to do. When Captain Newport sailed, he said they'd be better pleased at home with something to sell than with any letter. There's good oak here. Split it into clapboard, if you've hands to spare, and the next ship can carry it.")
 		Warnings.Kind.PLANS:
-			var told: Array = PLANS[given["building"]]
+			var told: Array = PLANS[given["building"]].duplicate()
+			if sim.picks_work:
+				told[1] = told[1].replace(", and fowling pieces", "")
 			return _says(told[0], Widgets.ENGINEER, told[1])
 	return _says("London will not be pleased", Widgets.SOLDIER, "If a ship came in today, I'd not care to carry that letter to you. They can send for you, and put another man at this desk. Look at their orders again.")
 
@@ -316,7 +321,7 @@ static func _better_water(sim: Colony) -> String:
 	if Exploring.party_to(sim, Expedition.Goal.SPRING) != null:
 		return "The men we sent may find us better."
 	if not WaterHouse.knows_a_spring(sim):
-		return "There must be springs somewhere in those woods. Send a party to look for one." if WaterHouse.spring_to_find(sim) != Colony.NOWHERE else "Keep them fed, and under a roof. It's all we can do."
+		return "There must be springs somewhere in those woods. Send a party to look for one." if not sim.picks_work and WaterHouse.spring_to_find(sim) != Colony.NOWHERE else "Keep them fed, and under a roof. It's all we can do."
 	if not _has(sim, Defs.WATER_HOUSE):
 		return "There's a clean spring off in the woods, and we drink this. It's a cruel long way, but build a water house by the cooks, and have it carried in."
 	var houses := sim.buildings.filter(func(each: Building) -> bool: return each.done and WaterHouse.is_one(each) and not each.dismantling)
@@ -411,7 +416,7 @@ static func _geese(sim: Colony) -> String:
 	if by_water.is_empty():
 		return "The marsh is covered with geese this morning, thousands of them. %s" % ("A hunter's camp out there would keep us in meat." if camps.is_empty() else "Our hunters are too far from it to get at them. I'd put a camp beside it.")
 	if by_water.all(func(each: Building) -> bool: return sim.workers_at(each.id).is_empty()):
-		return "The marsh is covered with geese, and there's nobody at the hunter's camp by the water. Send some men out there, with fowling pieces."
+		return "The marsh is covered with geese, and there's nobody at the hunter's camp by the water. Send some men out there%s." % ("" if sim.picks_work else ", with fowling pieces")
 	return ""
 
 

@@ -130,9 +130,9 @@ static func _is_shunned(sim: Colony, middle: Vector2i) -> bool:
 static func a_week(sim: Colony, camp: Building, hands: float) -> int:
 	match prey(sim, camp):
 		Prey.FOWL:
-			return roundi(hands * 7 * B.TICKS_PER_DAY / ticks_for_fowl(sim, camp))
+			return roundi(sim.plenty() * hands * 7 * B.TICKS_PER_DAY / ticks_for_fowl(sim, camp))
 		Prey.DEER:
-			return roundi(hands * 7 * B.TICKS_PER_DAY / ticks_for_a_deer(sim, camp))
+			return roundi(sim.plenty() * hands * 7 * B.TICKS_PER_DAY / ticks_for_a_deer(sim, camp))
 	return 0
 
 
@@ -273,7 +273,7 @@ static func hunt(sim: Colony, settler: Settler) -> void:
 	settler.load += 1
 	if camp.making >= (ticks_for_fowl(sim, camp) if game == Prey.FOWL else ticks_for_a_deer(sim, camp)):
 		camp.making = 0
-		camp.add(B.Good.CATCH, 1)
+		camp.add(B.Good.CATCH, mini(sim.plenty(), camp.room()))
 		if game == Prey.FOWL:
 			sim.fowl_taken += 1
 		else:

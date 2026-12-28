@@ -22,8 +22,10 @@ signal people_toggled
 signal explore_toggled
 signal stores_toggled
 
-enum Tool { LOOK, BUILD, MARK, WALL }
+enum Tool { LOOK, BUILD, WALL }
 
+const Shifts := preload("res://scripts/sim/shifts.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const BuildWindow := preload("res://scripts/view/build_window.gd")
@@ -44,13 +46,13 @@ const SpoilageWindow := preload("res://scripts/view/spoilage_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const PalisadeWindow := preload("res://scripts/view/palisade_window.gd")
 const WallMenu := preload("res://scripts/view/wall_menu.gd")
-const TreesWindow := preload("res://scripts/view/trees_window.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
 const WarningWindow := preload("res://scripts/view/warning_window.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WarWindow := preload("res://scripts/view/war_window.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
+const PersonWindow := preload("res://scripts/view/person_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const DeskWindow := preload("res://scripts/view/desk_window.gd")
@@ -71,12 +73,11 @@ const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
 	Tool.BUILD: "Click where it should go. Right-click to stop.",
 	Tool.WALL: "",
-	Tool.MARK: "Drag across the trees this camp should cut. Right-click when done.",
 }
 ## News from the fields, and whether it is bad.
 const FIELD_NEWS := {
 	"plant": false, "plant_soon": true, "plant_late": true, "ripe": false, "harvest": false,
-	"frost_soon": true, "frost": true,
+	"sow": true, "frost_soon": true, "frost": true,
 }
 const MESSAGE_SECONDS := 4.0
 const NEWS_SECONDS := 8.0  ## Real ones, however fast the game goes.
@@ -89,13 +90,13 @@ const DEV_POSITION := Vector2(12, 52)
 
 var window: BuildingWindow
 var build: BuildWindow
-var trees: TreesWindow
 var palisade: PalisadeWindow
 var wall_menu: WallMenu
 var stores: StoresWindow
 var desk: DeskWindow
 var menu: MenuWindow
 var people: PeopleWindow
+var person: PersonWindow  ## Whoever was clicked on the map.
 var overview: OverviewMap
 var trade: TradeWindow
 var welcome: WelcomeWindow
@@ -158,6 +159,8 @@ func _ready() -> void:
 	people = PeopleWindow.new()
 	people.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
 	root.add_child(people)
+	person = PersonWindow.new()
+	root.add_child(person)
 	stores = StoresWindow.new()
 	stores.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
 	root.add_child(stores)
@@ -171,8 +174,6 @@ func _ready() -> void:
 	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)
-	trees = TreesWindow.new()
-	root.add_child(trees)
 	palisade = PalisadeWindow.new()
 	root.add_child(palisade)
 	wall_menu = WallMenu.new()
@@ -250,6 +251,7 @@ func show_state(sim: Colony) -> void:
 		now = "Snow coming" if Winter.is_season(sim) and Calendar.season(sim.day()) == "Winter" else "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
 	_show_counts(sim)
+	person.refresh(sim)
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
 	desk.refresh(sim)
@@ -279,7 +281,8 @@ func _show_counts(sim: Colony) -> void:
 		Widgets.days(left) + "\n" + Widgets.whereabouts(sim, B.FRESH, sim.total_food()),
 		"" if bad == 0 else "\nAnother %s gone bad: %s" % ["1 has" if bad == 1 else "%d have" % bad, Widgets.whereabouts(sim, B.ROTTEN.values(), bad)]
 	], left < B.WARN_FOOD)
-	_count("idle", sim.idle_count(), "People with no work", false)
+	var off := sim.settlers.filter(func(each: Settler) -> bool: return Shifts.is_off(sim, each)).size()
+	_count("idle", sim.idle_count() - off, "People with no work%s" % ("\nAnother %d are between shifts" % off if off > 0 else ""), false)
 
 
 func _count(what: String, number: int, meaning: String, is_low: bool) -> void:
@@ -344,6 +347,9 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "sniped":
 			lines.append(WarWords.sniped(item))
 			bad = true
+		elif item["kind"] == "raid":
+			lines.append(WarWords.raid(sim))
+			bad = true
 		elif item["kind"] == "peace":
 			lines.append("There is peace again with the %s." % item["name"])
 		elif item["kind"] == "word_kept":
@@ -378,6 +384,9 @@ func _show_news(sim: Colony) -> void:
 			lines.append("The fish are back. Your fishing stages can be worked again.")
 		elif item["kind"] == "fowl_come":
 			lines.append("Geese and ducks have come down on the marshes and creeks, thousands of them.")
+		elif item["kind"] == "short_handed":
+			lines.append("The %s has %s, and nobody idle will take the places of the dead." % [String(item["name"]).to_lower(), "nobody left" if item["left"] == 0 else "only %d of its %d people left" % [item["left"], item["of"]]])
+			bad = true
 		elif item["kind"] == "graves_full":
 			lines.append("The graveyard is full. Its crew are idle.")
 		elif item["kind"] == "fowl_leave":
@@ -410,12 +419,14 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "well":
 			lines.append("The well is dug. %s" % ("The water is cold and clear." if item["sweet"] else "The water is good enough."))
-			if item["is_first"] and Research.is_known(sim, Defs.KITCHEN):
+			if item["is_first"] and sim.picks_work:
+				lines.append("A cook fire within %d feet of a well can be made into a kitchen." % (B.KITCHEN_REACH * B.FEET))
+			elif item["is_first"] and Research.is_known(sim, Defs.KITCHEN):
 				lines.append("You can build a kitchen near it now.")
 		elif item["kind"] == "traded":
 			var bought: Array[String] = []
 			if item["seed"] > 0:
-				bought.append("%s of seed corn" % Widgets.barrels(item["seed"]))
+				bought.append(("seed for %d fields of corn, and %d of beans and squash" % [item["seed"], item["seed"]]) if sim.picks_work else "%s of seed corn" % Widgets.barrels(item["seed"]))
 			if item["food"] > 0:
 				bought.append("%s of corn" % Widgets.barrels(item["food"]))
 			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
@@ -443,7 +454,7 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "families":
 			lines.append("The first families are here. A woman with no other work keeps the house she lives in, and those in it are the healthier for it.")
 		elif FIELD_NEWS.has(item["kind"]):
-			lines.append(_field_news(item))
+			lines.append(_field_news(item, sim.picks_work))
 			bad = bad or FIELD_NEWS[item["kind"]]
 		elif item["kind"] == "ship_due":
 			lines.append("There is talk of a ship. It might come %s." % Widgets.between(item["from"], item["to"]))
@@ -465,6 +476,19 @@ func _show_news(sim: Colony) -> void:
 			bad = true
 		elif item["kind"] == "sailors_built":
 			lines.append("Newport's sailors have finished the %s." % String(Defs.DEFS[item["building"]]["name"]).to_lower())
+		elif item["kind"] == "failing":
+			lines.append(("The %s will have to close within two weeks unless somebody mends it." if item["shuts"] else "The %s will fall in within two weeks unless somebody mends it.") % item["name"].to_lower())
+			bad = true
+		elif item["kind"] == "shut":
+			lines.append("The %s needs repairs and has closed." % item["name"].to_lower())
+			bad = true
+		elif item["kind"] == "opened":
+			lines.append("The %s is mended, and open again." % item["name"].to_lower())
+		elif item["kind"] == "kitchen":
+			lines.append("The kitchen is ready, and the ovens are lit.")
+		elif item["kind"] == "ruin":
+			lines.append("The %s has fallen to ruin. It has to be rebuilt." % item["name"].to_lower())
+			bad = true
 		elif item["kind"] == "ship_left":
 			lines.append("The ship has sailed for England.")
 		elif item["kind"] == "trader_away":
@@ -513,7 +537,7 @@ func news_text() -> String:
 	return "\n".join(_news_lines.get_children().map(func(each: Label) -> String: return each.text))
 
 
-func _field_news(item: Dictionary) -> String:
+func _field_news(item: Dictionary, is_chosen: bool) -> String:
 	var field := String(item.get("name", "")).to_lower()
 	var count: int = item.get("fields", 0)
 	var fields := "1 field" if count == 1 else "%d fields" % count
@@ -524,17 +548,21 @@ func _field_news(item: Dictionary) -> String:
 			return "Corn has to be planted by %s. %s still to do." % [Calendar.day_text(B.PLANT_BY), fields]
 		"plant_late":
 			return "It's too late to plant corn this year. %s will have to wait for spring." % fields
+		"sow":
+			return "It's time to sow %s. %s nothing in %s." % [Widgets.CROPS[item["crop"]].to_lower(), "1 field has" if count == 1 else fields + " have", "it" if count == 1 else "them"]
 		"frost_soon":
-			return "Frost comes on %s. Corn is still standing in %s." % [Calendar.day_text(B.FROST), fields]
+			return "Frost comes on %s. %s still standing in %s." % [Calendar.day_text(B.FROST), "Crops are" if is_chosen else "Corn is", fields] if is_chosen else "Frost comes on %s. Corn is still standing in %s." % [Calendar.day_text(B.FROST), fields]
 		"ripe":
 			return "The %s is ripe, with %s to pick." % [field, Widgets.barrels(item["corn"])]
 		"harvest":
+			if is_chosen:
+				return "The harvest is in: %s from the %s, and seed for 2 more fields. You can choose what it has next." % [Widgets.barrels(item["corn"]), field]
 			return "The harvest is in: %s from the %s, with seed kept to plant it again, and another field." % [
 				Widgets.barrels(item["corn"]), field
 			]
 	if item["corn"] == 0:
-		return "Frost has killed the corn in the %s before it was ripe." % field
-	return "Frost has killed the last of the corn in the %s. %s lost." % [field, Widgets.barrels(item["corn"])]
+		return "Frost has killed %s in the %s before it was ripe." % ["everything" if is_chosen else "the corn", field]
+	return "Frost has killed the last of %s in the %s. %s lost." % ["what stood" if is_chosen else "the corn", field, Widgets.barrels(item["corn"])]
 
 
 ## Brings the testing controls up to date, if there are any.

@@ -15,9 +15,10 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
-## What each person needs to work at a building, or NONE. Anyone can take one down.
-static func needed_at(building: Building) -> B.Good:
-	return B.Good.NONE if building.dismantling else building.def().get("tool", B.Good.NONE)
+## What each person needs to work at a building, or NONE. Anyone can take one down. Nobody needs any where people
+## choose their own work: see choosing.gd.
+static func needed_at(sim: Colony, building: Building) -> B.Good:
+	return B.Good.NONE if building.dismantling or sim.picks_work else building.def().get("tool", B.Good.NONE)
 
 
 ## Every one the colony has: in store, lying about, being carried or in someone's hands.
@@ -34,7 +35,7 @@ static func total(sim: Colony, tool: B.Good) -> int:
 static func spare(sim: Colony, tool: B.Good, building: Building = null) -> int:
 	var count := total(sim, tool)
 	for other in sim.buildings:
-		if needed_at(other) == tool and other != building:
+		if needed_at(sim, other) == tool and other != building:
 			count -= sim.workers_at(other.id).size()
 	return count
 
@@ -75,7 +76,7 @@ static func _holders(sim: Colony, tool: B.Good) -> Array[Settler]:
 
 static func _needs(sim: Colony, settler: Settler, tool: B.Good) -> bool:
 	var site := sim.building_by_id(settler.site)
-	return site != null and needed_at(site) == tool
+	return site != null and needed_at(sim, site) == tool
 
 
 ## Takes this many: out of the stores first, then those that nobody needs, wherever they are, and
@@ -149,7 +150,7 @@ static func _take_lying(sim: Colony, tool: B.Good, wanted: int) -> int:
 ## if they have what they should.
 static func see_to(sim: Colony, settler: Settler) -> bool:
 	var site := sim.building_by_id(settler.site)
-	var wanted := needed_at(site) if site != null else B.Good.NONE
+	var wanted := needed_at(sim, site) if site != null else B.Good.NONE
 	if settler.tool == wanted:
 		return false
 	if settler.tool != B.Good.NONE:

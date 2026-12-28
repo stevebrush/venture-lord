@@ -1,5 +1,5 @@
 extends RefCounted
-## Corn fields and seed corn. People at a field see it through from digging to
+## Fields and seed corn. What else can be grown is in crops.gd. People at a field see it through from digging to
 ## harvest, and then they are free.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -9,8 +9,10 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Households := preload("res://scripts/sim/households.gd")
@@ -26,7 +28,7 @@ static func farm_work(field: Building) -> String:
 		Crop.State.GROWING:
 			return "hoeing"
 		Crop.State.RIPE:
-			return "picking corn"
+			return "picking"
 	return "planting"
 
 
@@ -35,8 +37,10 @@ static func season_corn(sim: Colony) -> int:
 	return maxi(sim.corn_grown - sim.corn_before_season, sim.last_season_corn)
 
 
-## Whether it is the time of year for it.
-static func can_plant(sim: Colony) -> bool:
+## Whether it is the time of year for it. Where the player chooses crops it depends on the `field`, and its seed too.
+static func can_plant(sim: Colony, field: Building = null) -> bool:
+	if sim.picks_work:
+		return field != null and Crops.can_sow(sim, field)
 	return Calendar.is_between(sim.day(), B.PLANT_FROM, B.PLANT_BY)
 
 
@@ -50,6 +54,8 @@ static func unplanted(sim: Colony) -> Array[Building]:
 ## Whether a field dug here could still be planted before it is too late this
 ## year, if everyone who fits were put to digging it.
 static func grows_this_year(sim: Colony, plan: Building) -> bool:
+	if sim.picks_work:
+		return Crops.days_left(sim, plan.crop.kind) >= Crops.digging_left(sim, plan)
 	var digging := ceili(Construction.days_for(plan, plan.workers_full() * sim.work_speed / 100.0))
 	return can_plant(sim) and Calendar.days_until(sim.day(), B.PLANT_BY) >= digging
 
@@ -97,7 +103,7 @@ static func extra_seed(field: Building) -> int:
 ## Whether a field waits for seed corn, with none on its way. It can be brought at
 ## any time of year, and lies there until it can be planted.
 static func lacks_seed(sim: Colony, field: Building) -> bool:
-	if field.job() != Defs.Job.FARM or field.crop.state != Crop.State.NONE:
+	if sim.picks_work or field.job() != Defs.Job.FARM or field.crop.state != Crop.State.NONE:
 		return false
 	return field.amount(B.Good.SEED) + sim.on_the_way(field, B.Good.SEED) < B.SEED_PER_FIELD
 
@@ -137,15 +143,18 @@ static func new_farm_day(sim: Colony) -> void:
 		sim.corn_before_season = sim.corn_grown
 	for field in sim.buildings:
 		if field.is_field() and field.crop.new_day(sim.weather.raining):
-			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size})
+			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size, "crop": field.crop.kind})
 	if Calendar.is_on(sim.day(), B.FROST):
 		_freeze_fields(sim)
 	elif Calendar.is_on(sim.day(), B.FROST_REMINDER):
 		var standing := sim.buildings.filter(func(each: Building) -> bool:
-			return each.crop.state != Crop.State.NONE
+			return each.crop.state != Crop.State.NONE and not each.crop.is_hardy()
 		).size()
 		if standing > 0:
 			sim.tell({"kind": "frost_soon", "fields": standing})
+	if sim.picks_work:
+		Crops.new_day(sim)
+		return
 	var waiting := unplanted(sim).size()
 	if waiting == 0:
 		return
@@ -159,9 +168,9 @@ static func new_farm_day(sim: Colony) -> void:
 
 static func _freeze_fields(sim: Colony) -> void:
 	for field in sim.buildings:
-		if field.crop.state == Crop.State.NONE:
+		if field.crop.state == Crop.State.NONE or field.crop.is_hardy():
 			continue
-		sim.tell({"kind": "frost", "name": field.title(), "corn": field.crop.freeze()})
+		sim.tell({"kind": "frost", "name": field.title(), "corn": field.crop.freeze(), "crop": field.crop.kind})
 		stop_farming(sim, field)
 
 
@@ -170,16 +179,20 @@ static func _freeze_fields(sim: Colony) -> void:
 ## they are free to go.
 static func find_farm_work(sim: Colony, settler: Settler, claims: Claims, field: Building) -> bool:
 	var state := field.crop.state
-	var corn := field.amount(B.Good.CORN)
-	corn -= claims.stock.get(Vector2i(field.id, B.Good.CORN), 0)
+	var good := Food.first_food(field) if sim.picks_work and field.food() > 0 else B.Good.CORN
+	var corn := field.amount(good)
+	corn -= claims.stock.get(Vector2i(field.id, good), 0)
 	if corn >= B.LOAD[B.Good.CORN] or (corn > 0 and state == Crop.State.NONE):
-		var store := Households.harvest_home(sim, settler, claims, field)
+		var store := Households.harvest_home(sim, settler, claims, field) if good == B.Good.CORN else null
 		if store == null:
 			store = Hauling.closest_storehouse(sim, field, claims, mini(corn, B.LOAD[B.Good.CORN]))
 		if store == null:
 			store = sim.buildings[0]
-		return Hauling.start_haul(sim, settler, B.Good.CORN, corn, field.cell, field.id, store.id)
-	if state == Crop.State.NONE:
+		return Hauling.start_haul(sim, settler, good, corn, field.cell, field.id, store.id)
+	if state == Crop.State.NONE and sim.picks_work:
+		if Crops.can_sow(sim, field):
+			return Tasks.start_at(sim, settler, Settler.Task.FARM, field.id)
+	elif state == Crop.State.NONE:
 		var spare := extra_seed(field) - int(claims.stock.get(Vector2i(field.id, B.Good.SEED), 0))
 		if spare > 0:
 			var store := Hauling.closest_storehouse(sim, field, claims, mini(spare, B.LOAD[B.Good.SEED]))
@@ -210,12 +223,15 @@ static func farm(sim: Colony, settler: Settler) -> void:
 	var crop := field.crop
 	match crop.state:
 		Crop.State.NONE:
-			if not can_plant(sim) or field.amount(B.Good.SEED) < B.SEED_PER_FIELD:
+			if not can_plant(sim, field) or (not sim.picks_work and field.amount(B.Good.SEED) < B.SEED_PER_FIELD):
 				settler.clear_task()
 				return
-			field.add(B.Good.SEED, -B.SEED_PER_FIELD)
+			if sim.picks_work:
+				sim.seeds[crop.kind] -= 1
+			else:
+				field.add(B.Good.SEED, -B.SEED_PER_FIELD)
 			field.making = 0
-			crop.sow(Gifts.knows(sim, Gifts.Gift.BEANS))
+			crop.sow(crop.kind == Crops.Kind.MAIZE and Gifts.knows(sim, Gifts.Gift.BEANS))
 		Crop.State.SOWING:
 			field.making += 1
 			if field.making >= B.SOW_TICKS:
@@ -233,11 +249,13 @@ static func farm(sim: Colony, settler: Settler) -> void:
 			if field.making >= B.PICK_TICKS:
 				field.making = 0
 				# The first of it is kept for seed, to plant this field next year and another.
-				var kept := field.amount(B.Good.SEED) < B.SEED_KEPT
-				field.add(B.Good.SEED if kept else B.Good.CORN, 1)
+				var kept := not sim.picks_work and field.amount(B.Good.SEED) < B.SEED_KEPT
+				field.add(B.Good.SEED if kept else crop.good(), 1)
 				sim.corn_grown += 1
 				if crop.pick():
-					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last})
+					if sim.picks_work:
+						Crops.harvested(sim, field)
+					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last, "crop": crop.kind})
 					sim.last_harvest = sim.day()
 					stop_farming(sim, field)
 				settler.clear_task()

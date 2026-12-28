@@ -6,9 +6,9 @@ const Place := preload("res://scripts/sim/place.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 
 ## Things the player is told. Most of them stop the game.
-enum Notice { QUARREL, STRANGERS, RESULT, TRUCE, WARNING, BROKE_WORD, LEFT, FRIENDS, TOWER }
+enum Notice { QUARREL, STRANGERS, RESULT, TALKS, WARNING, BROKE_WORD, LEFT, FRIENDS, TOWER }
 ## Those that bring nothing new to build or to do, and are only told on the Advice page.
-const ADVICE_ONLY: Array[Notice] = [Notice.STRANGERS, Notice.TRUCE, Notice.BROKE_WORD, Notice.LEFT, Notice.FRIENDS]
+const ADVICE_ONLY: Array[Notice] = [Notice.STRANGERS, Notice.BROKE_WORD, Notice.LEFT, Notice.FRIENDS]
 ## What has become of the neighbors' town. See town.gd.
 enum Town { STANDS, BURNED, GONE }
 
@@ -20,9 +20,8 @@ var next_raid := -1  ## The day of it, or less than 0.
 var last_raid := -100
 var snipes := 0  ## How many more times they will shoot from the grass.
 var next_snipe := -1
-var is_truce := false  ## Whether they have come in peace since the first attack.
+var is_truce := false  ## Whether peace has been made since the first attack.
 var blood := 0  ## What the colony has done to them.
-var paid := 0  ## Times they were bought off. It wears off.
 var taken := 0  ## Barrels of their corn that were taken.
 var fighters := 40  ## Men they can fight with, now and at most.
 var fighters_most := 40
@@ -71,7 +70,7 @@ func to_dict() -> Dictionary:
 	ids.sort()
 	return {
 		"is_on": is_on, "temper": temper, "quarrel": quarrel, "attacks": attacks, "next_raid": next_raid, "last_raid": last_raid,
-		"snipes": snipes, "next_snipe": next_snipe, "is_truce": is_truce, "blood": blood, "paid": paid, "taken": taken,
+		"snipes": snipes, "next_snipe": next_snipe, "is_truce": is_truce, "blood": blood, "taken": taken,
 		"arms": arms, "drills": drills, "skill": ids.map(func(id: int) -> Array: return [id, skill[id]]),
 		"fighters": fighters, "fighters_most": fighters_most, "town": town, "burnings": burnings, "burned_on": burned_on,
 		"gone_on": gone_on, "friends_on": friends_on, "demand": demand.duplicate(), "word": word.duplicate(), "asked": asked, "asked_on": asked_on,
@@ -88,7 +87,7 @@ func from_dict(data: Dictionary, whole: Callable) -> void:
 		set(key, data[key])
 	lay = null
 	temper = int(data["temper"]) as Place.Temper
-	for key: String in ["quarrel", "attacks", "next_raid", "last_raid", "snipes", "next_snipe", "blood", "paid", "taken", "arms", "killed", "lost",
+	for key: String in ["quarrel", "attacks", "next_raid", "last_raid", "snipes", "next_snipe", "blood", "taken", "arms", "killed", "lost",
 			"fighters", "fighters_most", "burnings", "burned_on", "gone_on", "friends_on", "asked", "asked_on", "settled_until", "refused_on", "broke"]:
 		set(key, int(data[key]))
 	town = int(data["town"]) as Town

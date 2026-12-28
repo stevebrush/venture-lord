@@ -13,8 +13,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 static func homes(sim: Colony) -> int:
 	var total := 0
 	for building in sim.buildings:
-		if building.done:
-			total += int(building.def()["homes"])
+		total += building.homes()
 	return total
 
 
@@ -25,8 +24,8 @@ static func homes(sim: Colony) -> int:
 static func house_people(sim: Colony) -> void:
 	var room: Dictionary[int, int] = {}
 	for building in sim.buildings:
-		if building.done and int(building.def()["homes"]) > 0:
-			room[building.id] = building.def()["homes"]
+		if building.homes() > 0:
+			room[building.id] = building.homes()
 	for settler in sim.settlers:
 		if room.has(settler.home):
 			room[settler.home] -= 1

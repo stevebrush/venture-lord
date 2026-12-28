@@ -242,7 +242,7 @@ func test_water_being_sick() -> void:
 	# Only the dead leave a place.
 	var lost_cook := sim.settler_by_id(sim.workers_at(fire.id)[0])
 	Health.die(sim, lost_cook, "sickness")
-	check_eq(sim.workers_at(fire.id).size(), 2, "cooks once one has died and one was sent home")
+	check_eq(sim.workers_at(fire.id).size(), 3, "cooks once one was sent home, another came in his place, and one has died")
 
 	# Being without a home or hungry makes it likelier to kill.
 	var lost := {}

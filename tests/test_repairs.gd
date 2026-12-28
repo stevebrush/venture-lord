@@ -1,0 +1,331 @@
+extends "res://tests/test_colony.gd"
+## Buildings that wear out, and the carpenters who mend them, where people choose their own work.
+
+const Choosing := preload("res://scripts/sim/choosing.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
+const Place := preload("res://scripts/sim/place.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const Rings := preload("res://tools/rings.gd")
+
+
+func _runs(method_name: String) -> bool:
+	return method_name.begins_with("test_repairs_")
+
+
+## A workshop with four carpenters and plenty of lumber, near the landing place, and a storehouse by it.
+func _shop(sim: Colony) -> Array[Building]:
+	sim.unlock_all = true
+	sim.picks_work = true
+	sim.needs_off = false
+	sim.apply_command({"type": "dev_reveal"})
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 400})
+	var found: Array[Building] = []
+	for kind: String in [Defs.WORKSHOP, Defs.STOREHOUSE]:
+		found.append(_place(sim, sim.map.landing + sim.map.inland() * (5 + found.size() * 6), kind))
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	return found
+
+
+func test_repairs_wear_and_mend() -> void:
+	var sim := _colony()
+	var made := _shop(sim)
+	var store := made[1]
+	made[0].closed = true
+	var fresh := Food.place_rate(sim, store)
+	_run(sim, 10)
+	check(store.wear >= 10 * Repairs.WEARS[Defs.STOREHOUSE] - 5, "ten days wore it only %d" % store.wear)
+	check_eq(sim.buildings[0].wear, 0, "how worn the landing place is")
+	store.wear = 950
+	check(Food.place_rate(sim, store) > fresh * 2, "it doesn't leak")
+	check(Repairs.neglected(sim).has(store), "nobody asks for it to be mended")
+	sim.apply_command({"type": "open_place", "id": made[0].id, "on": true})
+	_run_until(sim, func() -> bool: return store.wear < Repairs.FELT, 40)
+	check(store.wear < Repairs.FELT, "it is still worn: %d" % store.wear)
+	check(store.mended > 0 and Repairs.age(store) > 100, "mending it cost it nothing")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	_run(sim, 2)
+	_run(loaded, 2)
+	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
+
+
+## The lumber goes by how worn it is, and the time by how often it has been mended too.
+func test_repairs_age_costs_time() -> void:
+	var sim := _colony()
+	var store := _shop(sim)[1]
+	store.wear = 300
+	var lumber := Repairs.lumber_to_mend(store)
+	var work := Repairs._part_work(store)
+	check_eq(Repairs.days_to_mend(store).x, Repairs.days_to_mend(store).y, "how long it takes when new")
+	store.mended = 4000
+	check_eq(Repairs.lumber_to_mend(store), lumber, "lumber for an old one")
+	var lost := 0
+	var lost_new := 0
+	for day in 40:
+		sim.tick_count = day * B.TICKS_PER_DAY
+		lost += Repairs._wear_today(sim, store, 100)
+		store.mended = 0
+		lost_new += Repairs._wear_today(sim, store, 100)
+		store.mended = 4000
+	check_eq([lost_new, lost], [200, 400], "what a new and an old one lose in 40 days")
+	check(Repairs._part_work(store) >= work * 2 and Repairs.days_to_mend(store).x > Repairs.days_to_mend(store).y, "an old one takes no longer")
+	store.wear = 600
+	check(Repairs.lumber_to_mend(store) >= lumber * 2 - 1, "leaving it costs no more")
+
+
+func test_repairs_reach_and_order() -> void:
+	var sim := _colony()
+	var made := _shop(sim)
+	var shop := made[0]
+	var store := made[1]
+	shop.wear = 900
+	store.wear = 200
+	check_eq(Repairs._next(sim, shop), shop, "what is mended first")
+	sim.apply_command({"type": "mend_first", "id": store.id, "on": true})
+	check_eq(Repairs._next(sim, shop), store, "what the player wants first")
+	store.cell += sim.map.inland() * int(Repairs.REACH * 2)
+	check(not Repairs.reaches(shop.rect(), store), "it reaches too far")
+
+
+func test_repairs_rebuild() -> void:
+	var sim := _colony()
+	var store := _shop(sim)[1]
+	check(sim.apply_command({"type": "renew", "id": store.id, "on": true}) != "", "a new one can be rebuilt")
+	store.mended = 3000
+	check_eq(sim.apply_command({"type": "renew", "id": store.id, "on": true}), "", "rebuilding an old one")
+	_run_until(sim, func() -> bool: return not store.renewing, 60)
+	check(not store.renewing and store.mended < 100, "it is still old: %d" % store.mended)
+
+
+func test_repairs_a_wall() -> void:
+	var sim := _colony()
+	var shop := _shop(sim)[0]
+	var along := Vector2i(sim.map.leftward())
+	var none: Array[Vector2i] = []
+	var nobody: Array[int] = []
+	sim.war.is_on = true
+	var why := ""
+	for off: int in [5, -5, 7, -7, 9, -9]:  # Wherever there is room for one.
+		var from := shop.cell + sim.map.inland() * off
+		var corners: Array[Vector2i] = [from - along * 4, from + along * 4]
+		Rings.clear(sim, Palisade.plan(sim, corners))
+		why = Palisade.raise(sim, corners, none, none, nobody)
+		if why == "":
+			break
+	if why != "":
+		check(false, "no wall: %s" % why)
+		return
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	var wall: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.PALISADE)[0]
+	check(wall.done and Repairs.wears(wall) and Repairs.reaches(shop.rect(), wall), "the wall isn't one to mend")
+	wall.wear = 600
+	_run_until(sim, func() -> bool: return wall.wear < 100, 40)
+	check(wall.wear < 100, "nobody mended the wall: %d" % wall.wear)
+
+
+func test_repairs_only_in_survival() -> void:
+	var sim := _colony()
+	var made := _shop(sim)
+	sim.picks_work = false
+	_run(sim, 3)
+	check_eq(made[1].wear, 0, "how worn it is where people don't choose their work")
+
+
+func test_repairs_ruin() -> void:
+	var sim := _colony()
+	var shop := _shop(sim)[0]
+	var bunkhouse := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.BUNKHOUSE)
+	var store: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE)[0]
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	_run(sim, 2)
+	check(sim.settlers.any(func(each: Settler) -> bool: return each.home == bunkhouse.id), "nobody lives in the bunkhouse")
+	store.add(B.Good.FOOD, 20)
+	var food := sim.total_stored(B.Good.FOOD)
+	var lumber := sim.total_stored(B.Good.TIMBER)
+	for building: Building in [store, bunkhouse, shop]:
+		Repairs.wear_to(sim, building, Repairs.FULL)
+		check(building.is_ruin() and not building.done, "a %s still works when worn out" % building.kind)
+		check(sim.workers_at(building.id).is_empty(), "people work in a ruin")
+	check_eq(Housing.homes(sim), 0, "beds in a ruin")
+	check(sim.settlers.all(func(each: Settler) -> bool: return each.home == 0), "people live in a ruin")
+	check_eq(sim.total_stored(B.Good.FOOD), food, "food after the storehouse fell in")
+	check(sim.total_stored(B.Good.TIMBER) >= lumber, "lumber was lost with the workshop")
+	check(Food.place_rate(sim, store) >= B.SPOIL_OPEN, "food keeps in a ruin")
+	check_eq(Choosing.limit(sim, bunkhouse), 0, "work in an empty ruin")
+	check(Repairs.neglected(sim).has(bunkhouse), "nobody asks for it to be rebuilt")
+	check_eq(Dismantling.lumber_back(bunkhouse), 0, "lumber to be had from a ruin")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	_run(sim, 3)
+	_run(loaded, 3)
+	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
+	check(bunkhouse.is_ruin(), "it was mended by itself")
+	check_eq(sim.apply_command({"type": "renew", "id": store.id, "on": true}), "", "rebuilding a storehouse")
+	check(store.is_ruin() or not store.holds_anything(), "it was begun with food still inside")
+	_run_until(sim, func() -> bool: return not store.is_ruin(), 30)
+	check(not store.is_ruin(), "nobody emptied the ruin")
+	sim.apply_command({"type": "cancel_building", "id": store.id})
+	check(sim.apply_command({"type": "cancel_building", "id": bunkhouse.id}) != "", "a ruin was cancelled")
+	# With no workshop left either.
+	check_eq(sim.apply_command({"type": "renew", "id": bunkhouse.id, "on": true}), "", "rebuilding a ruin")
+	_run_until(sim, func() -> bool: return bunkhouse.done, 60)
+	check(bunkhouse.done and bunkhouse.wear < 100 and bunkhouse.mended == 0, "it wasn't rebuilt")
+	check_eq(sim.apply_command({"type": "dismantle", "id": shop.id}), "", "clearing a ruin away")
+	_run_until(sim, func() -> bool: return not sim.buildings.has(shop), 40)
+	check(not sim.buildings.has(shop), "the ruin is still there")
+
+
+func test_repairs_no_hooks() -> void:
+	var place := Place.survival(3)
+	place.picks_work = true
+	var sim := Colony.new()
+	sim.setup(3, place)
+	for tool: B.Good in [B.Good.HOOKS, B.Good.MUSKET]:
+		check_eq(sim.total_stored(tool), 0, "tools nobody uses")
+
+
+## The player hears of it about two weeks before a building has to close, once.
+func test_repairs_warned() -> void:
+	var sim := _colony()
+	_shop(sim)[0].closed = true
+	var home := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	home.wear = Repairs.SHUTS - 25 * int(Repairs.WEARS[Defs.BUNKHOUSE])
+	var told := [-1, -1, 0]
+	for day in 40:
+		sim.news.clear()
+		_run(sim, 1)
+		for item in sim.news:
+			if item["kind"] == "failing":
+				told[0] = day
+				told[2] += 1
+			elif item["kind"] == "shut":
+				told[1] = day
+		if home.broken:
+			break
+	check_eq(told[2], 1, "times it was said")
+	check(told[1] - told[0] >= 9 and told[1] - told[0] <= 16, "warned %d days ahead" % (told[1] - told[0]))
+
+
+## A badly worn building is shut, and does nothing for anyone until carpenters have mended it.
+func test_repairs_shut() -> void:
+	var sim := _colony()
+	var made := _shop(sim)
+	var shop := made[0]
+	var store := made[1]
+	var home := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.BUNKHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	_run(sim, 1)
+	shop.closed = true
+	store.add(B.Good.FOOD, 20)
+	for building in [home, store, shop]:
+		Repairs.wear_to(sim, building, Repairs.SHUTS + 50)
+	check(home.broken and store.broken and not shop.broken, "what is shut")
+	check(home.is_shut() and home.done and Housing.homes(sim) == 0, "it still has beds")
+	check(sim.settlers.all(func(each: Settler) -> bool: return each.home != home.id), "people live in it")
+	check(store.is_food_store() and store.food() >= 20 and store.room() == 0, "what a shut store keeps")
+	check(Food.place_rate(sim, store) >= B.SPOIL_OPEN, "food keeps there as well as ever")
+	_run(sim, 2)
+	check(home.broken and Repairs.neglected(sim).has(home), "it opened by itself, or nobody asks for it")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
+	sim.apply_command({"type": "open_place", "id": shop.id, "on": true})
+	_run_until(sim, func() -> bool: return not home.broken and not store.broken, 40)
+	check(not home.broken and not store.broken, "nobody mended them")
+	_run(sim, 1)
+	check(sim.settlers.any(func(each: Settler) -> bool: return each.home == home.id), "nobody moved back in")
+
+
+## A cook fire becomes a kitchen where it stands, if there is a well by it.
+func test_repairs_kitchen() -> void:
+	var sim := _colony()
+	_shop(sim)
+	var fire := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.COOK_FIRE)
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	sim.buildings[0].add(B.Good.TIMBER, 80)
+	check(sim.apply_command({"type": "make_kitchen", "id": fire.id, "on": true}) != "", "a kitchen with no well")
+	check(Construction.waits_for(sim, Defs.KITCHEN) == Defs.Unlock.LATER and Construction.waits_for(sim, Defs.WATER_HOUSE) == Defs.Unlock.LATER, "they can be built there")
+	var well: Building
+	for cell in WorldMap.cells_in(fire.rect().grow(8)):
+		if Construction.placement_problem(sim, Defs.WELL, cell) == "":
+			well = _place(sim, cell, Defs.WELL)
+			sim.apply_command({"type": "dev_finish", "id": 0})
+			break
+	check(well != null and Kitchens.is_by_a_well(sim, fire.rect()), "there is no well by it")
+	var lumber := sim.total_stored(B.Good.TIMBER)
+	check_eq(sim.apply_command({"type": "make_kitchen", "id": fire.id, "on": true}), "", "making a kitchen")
+	check_eq(sim.apply_command({"type": "make_kitchen", "id": fire.id, "on": false}), "", "thinking better of it")
+	check_eq(sim.total_stored(B.Good.TIMBER), lumber, "lumber after giving it up")
+	sim.apply_command({"type": "make_kitchen", "id": fire.id, "on": true})
+	check(fire.job() != Defs.Job.COOK, "they cook in the middle of it")
+	_run_until(sim, func() -> bool: return fire.kind == Defs.KITCHEN, 40)
+	check(fire.kind == Defs.KITCHEN and fire.done and not fire.upgrading, "it never became a kitchen")
+	_run_until(sim, func() -> bool: return fire.cooked > 0, 10)
+	check(fire.cooked > 0, "nobody cooks in it")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
+
+
+## People go to serve a church when many long for one, and to nurse when there are sick.
+func test_repairs_served() -> void:
+	var sim := _colony()
+	_shop(sim)
+	var chapel := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.CHAPEL)
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	for settler in sim.settlers:
+		settler.needs[Needs.Need.FAITH] = 100
+	var before := Choosing.need(sim, chapel)
+	for settler in sim.settlers:
+		settler.needs[Needs.Need.FAITH] = 10
+	check(Choosing.need(sim, chapel) >= before + 30, "nobody minds that there is no one to read prayers")
+	_run_until(sim, func() -> bool: return not sim.workers_at(chapel.id).is_empty(), 8)
+	check(not sim.workers_at(chapel.id).is_empty(), "nobody serves the chapel")
+
+
+## Company is to be had at a public house, but only once somebody keeps it. They brew ale out of wheat.
+func test_repairs_ale() -> void:
+	var sim := _colony()
+	_shop(sim)
+	sim.casks = 0
+	var house := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.PUBLIC_HOUSE)
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	check_eq(PublicHouse.gives(sim, house), 0, "company with nobody there")
+	_run_until(sim, func() -> bool: return Needs.is_kept(sim, house), 8)
+	check(Needs.is_kept(sim, house), "nobody keeps it")
+	check_eq(PublicHouse.gives(sim, house), PublicHouse.WITHOUT, "company with no ale")
+	sim.casks = 1
+	check_eq(PublicHouse.gives(sim, house), PublicHouse.WITH_ALE, "company with ale")
+	for settler in sim.settlers:
+		settler.needs[Needs.Need.COMPANY] = 5
+	_run_until(sim, func() -> bool: return sim.settlers.any(func(each: Settler) -> bool: return each.ale_until > 0), 6)
+	check_eq(sim.casks, 0, "casks left")
+	var drinker: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.ale_until > 0).front()
+	check(drinker != null, "nobody came to drink")
+	if drinker != null:
+		check_eq(PublicHouse.harm_left(sim, drinker, 10), 5, "harm that bad water does to someone who drinks ale")
+	house.ale = 0
+	sim.buildings[0].add(B.Good.WHEAT, 6)
+	_run_until(sim, func() -> bool: return house.ale > 0, 10)
+	check(house.ale > 0, "nobody brewed")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
+
+
+## The stores keep their wheat for a public house, unless the player says not to brew.
+func test_repairs_wheat() -> void:
+	var sim := _colony()
+	_shop(sim)
+	var house := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.PUBLIC_HOUSE)
+	check(not PublicHouse.wants_wheat(sim), "one that isn't built keeps wheat")
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	check(PublicHouse.wants_wheat(sim), "the cooks use the wheat")
+	check_eq(sim.apply_command({"type": "brew", "id": house.id, "on": false}), "", "stopping")
+	check(not PublicHouse.wants_wheat(sim), "wheat is kept for nobody")
+	check(sim.apply_command({"type": "brew", "id": 0, "on": false}) != "", "brewing stops at the landing place")

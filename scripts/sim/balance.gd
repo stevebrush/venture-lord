@@ -4,7 +4,7 @@ extends RefCounted
 ## FOOD is what the player reads as provisions: what the ships bring, and what has been smoked. CORN is
 ## grown or had from the neighbors. BAD is provisions that have gone bad, and the two after CATCH are the
 ## same for that and for corn. HOOKS are what one person needs to fish with.
-enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH, BAD_CATCH, BAD_CORN }
+enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH, BAD_CATCH, BAD_CORN, VEGETABLES, WHEAT }
 enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER, COOPER }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -178,21 +178,23 @@ const SKILL_RATE := 2
 const CUT_TICKS := 4 * TICKS_PER_DAY / 3  ## For one load.
 const TIMBER_PER_TREE := 9
 const CHOP_TICKS := CUT_TICKS * TIMBER_PER_TREE
+const CAMP_REACH := 30  ## Cells from a lumber camp to the trees that its people find for themselves,
+const TREES_AT_ONCE := 12  ## and how many of those they settle on at a time.
 const FELL_TOGETHER := 4  ## People at one tree, if there are no others to cut.
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4, Good.CATCH: 3, Good.BAD_CATCH: 3, Good.BAD_CORN: 3}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4, Good.CATCH: 3, Good.BAD_CATCH: 3, Good.BAD_CORN: 3, Good.VEGETABLES: 3, Good.WHEAT: 3}
 
 ## What people can eat, in the order cooks use it. Seed corn isn't food, and keeps
 ## until it is planted. Nobody touches what has gone bad while there is any FRESH.
 ## The fresh CATCH, fish and venison, goes first, as it won't keep.
-const FOODS: Array[Good] = [Good.CATCH, Good.FOOD, Good.CORN, Good.BAD_CATCH, Good.BAD, Good.BAD_CORN]
-const FRESH: Array[Good] = [Good.CATCH, Good.FOOD, Good.CORN]
+const FOODS: Array[Good] = [Good.CATCH, Good.VEGETABLES, Good.FOOD, Good.CORN, Good.WHEAT, Good.BAD_CATCH, Good.BAD, Good.BAD_CORN]
+const FRESH: Array[Good] = [Good.CATCH, Good.VEGETABLES, Good.FOOD, Good.CORN, Good.WHEAT]
 const ROTTEN := {Good.CATCH: Good.BAD_CATCH, Good.FOOD: Good.BAD, Good.CORN: Good.BAD_CORN}  ## What each of those turns into.
-const FOR_THE_ROAD: Array[Good] = [Good.FOOD, Good.CORN, Good.CATCH]  ## What parties take, the best to travel with first.
+const FOR_THE_ROAD: Array[Good] = [Good.FOOD, Good.CORN, Good.WHEAT, Good.VEGETABLES, Good.CATCH]  ## What parties take, the best to travel with first.
 const TOOLS: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET]
 ## What takes up slots: one for each barrel or tool.
-const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET, Good.CATCH, Good.FOOD, Good.CORN, Good.SEED, Good.BAD_CATCH, Good.BAD, Good.BAD_CORN]
+const SLOTTED: Array[Good] = [Good.AXE, Good.HOOKS, Good.MUSKET, Good.CATCH, Good.VEGETABLES, Good.FOOD, Good.CORN, Good.WHEAT, Good.SEED, Good.BAD_CATCH, Good.BAD, Good.BAD_CORN]
 
 ## Weather, in days: the shortest and longest spells. It rains about one day in
 ## six. The sky gives a day's warning.
@@ -234,7 +236,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -243,7 +245,7 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
-	Complaint.PRIVATE_STORE: -12,
+	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10,
 }
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -284,7 +286,7 @@ const WARN_COLD := 25  ## Percent of everyone who still eat cold, before they ta
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME, LIKES_IT, SHARED }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME, LIKES_IT, SHARED, GOOD_MEAL, HEARTY_MEAL, REFRESHED, COMPANY, FAITH, NURSED }
 
 ## The chapel. Within so many tiles of one, grief, mourning and sickness weigh this
 ## much, as a percentage, or less while the chaplain serves it.
@@ -312,6 +314,8 @@ const GLAD := {
 	Pleasure.HOT_MEAL: 3, Pleasure.BREAD: 5, Pleasure.ROOF: 2, Pleasure.GOOD_AT_IT: 3, Pleasure.HARVEST: 4,
 	Pleasure.EXPLORERS: 2, Pleasure.PRAYERS: 3, Pleasure.SABBATH: 6, Pleasure.RESTED: 4,
 	Pleasure.OWN_HOME: 5, Pleasure.LIKES_IT: 2, Pleasure.SHARED: 3,
+	Pleasure.GOOD_MEAL: 5, Pleasure.HEARTY_MEAL: 8,
+	Pleasure.REFRESHED: 2, Pleasure.COMPANY: 4, Pleasure.FAITH: 3, Pleasure.NURSED: 4,
 }
 ## Low spirits bring on sickness and kill: at morale 0, the odds of falling sick are
 ## GLOOM_SICKENS percent higher, and of dying of it GLOOM_KILLS points higher. Each point
@@ -410,6 +414,7 @@ const HATES_A_JOB := 20  ## People in a hundred who can't stand one kind of work
 
 ## How fast people work, as a percentage, with morale at 0. At 100 it is 100.
 const SLOWEST := 75
+const WILLING_FROM := 30  ## Below this the idle don't go where people are missing unless they are made to.
 const REFUSES_AT := 5  ## Below this people won't work, until they are back to
 const WORKS_AGAIN_AT := 12  ## this.
 
@@ -593,6 +598,9 @@ const FISH_BACK := 8 * FISH  ## and asks for them again with this many.
 const MOST_FISH := 28 * FISH  ## At one spot.
 const FISH_A_WEEK := 7 * FISH / 5
 const FEWEST_A_DAY := FISH / 14  ## What comes in from the sea, however few are left.
+## In Survival, how much faster than that they breed, and barrels to a deer, or to the time it takes to fill one with fowl.
+## Jamestown has it as hard as it was.
+const PLENTY := 2
 ## The seasons for fish, as (month, day). While the sturgeon run, people catch RUN_CATCH
 ## percent, and it takes nothing from what a spot has, as more keep coming in. In winter there are none at all.
 const RUN_FROM := Vector2i(6, 15)
@@ -626,6 +634,10 @@ const TOWN_AWAY := Vector2i(38, 50)  ## Tiles from the landing place.
 const TOWN_INLAND := 24.0
 const TOWN_SIZE := 7  ## Tiles from the middle of the clearing to its edge.
 const HOUSES_IN_TOWN := 6
+## What those who carry water make of a way to it, in steps: more for each where they could be shot at, and for
+## going by the neighbors' town.
+const OPEN_WAY_COSTS := 3
+const THROUGH_TOWN_COSTS := 2000
 const TOWN_KEEPS := 13  ## Nobody else can build this near the middle.
 
 ## Exploring. Each trip has a price that is paid when they leave: so many people, and food
@@ -683,9 +695,9 @@ const SPOIL_OUT_OF := 10000
 ## The same for fish and venison that nobody has smoked, wherever they are kept: half of it
 ## within five days.
 const SPOIL_CATCH := 1500
+const CATCH_LOSES := 300  ## Where people choose their own work: about a fifth of it in a week.
 ## That is how much goes bad. This much of what is bad already is lost for good.
 const SPOIL_BAD := 400
-const KEEPS_BAD_BELOW := 15  ## Days of food left, below which people don't throw out what has gone bad.
 ## Bad barrels turn the ones beside them: with nothing but bad ones round it, a barrel
 ## goes this many percent faster.
 const SPOIL_SPREADS := 1500

@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Until there is one, an old sail hung between trees does about half as much for a few logs, as it did
 ## for Robert Hunt in the summer of 1607. The Sabbath can be kept under it too. It comes down when a
-## chapel is up.
+## chapel is up, but in Survival (`sim.picks_work`) it stands until the player takes it down.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -20,13 +20,13 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const KEEP_WORKING: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.PATROL, Defs.Job.SMOKE, Defs.Job.SERVE, Defs.Job.GUARD, Defs.Job.WATER]  ## On the Sabbath.
+const KEEP_WORKING: Array[Defs.Job] = [Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.PATROL, Defs.Job.SMOKE, Defs.Job.SERVE, Defs.Job.GUARD, Defs.Job.WATER, Defs.Job.NURSE]  ## On the Sabbath.
 
 
 static func chapels(sim: Colony) -> Array[Building]:
 	var found: Array[Building] = []
 	for building in sim.buildings:
-		if building.done and building.kind == Defs.CHAPEL:
+		if building.done and not building.broken and building.kind == Defs.CHAPEL:
 			found.append(building)
 	return found
 
@@ -35,7 +35,7 @@ static func chapels(sim: Colony) -> Array[Building]:
 static func churches(sim: Colony) -> Array[Building]:
 	var found := chapels(sim)
 	for building in sim.buildings:
-		if building.done and building.kind == Defs.SAIL_CHURCH:
+		if building.done and not building.broken and building.kind == Defs.SAIL_CHURCH:
 			found.append(building)
 	return found
 
@@ -92,9 +92,9 @@ static func _readers(sim: Colony, chapel: Building) -> Array[Settler]:
 	return sim.settlers.filter(func(each: Settler) -> bool: return each.site == chapel.id and each.sick == 0 and not each.refuses)
 
 
-## Sends the chaplain to a new chapel, if he has no other work. The sail comes down once there is a proper one.
+## Sends the chaplain to a new chapel, if he has no other work. At Jamestown the sail comes down once there is a proper one.
 static func open(sim: Colony, chapel: Building) -> void:
-	if chapel.kind == Defs.CHAPEL:
+	if chapel.kind == Defs.CHAPEL and not sim.picks_work:
 		for old: Building in sim.buildings.duplicate():
 			if old.kind == Defs.SAIL_CHURCH and old.done:
 				Dismantling.start(sim, old.id)
@@ -109,10 +109,11 @@ static func open(sim: Colony, chapel: Building) -> void:
 static func eased_to(sim: Colony, settler: Settler) -> int:
 	if settler.site < 0:
 		return 100
-	var chapel := closest_chapel(sim, settler.cell())
-	if chapel == null or WorldMap.distance(chapel.rect().get_center(), settler.cell()) > reach(chapel):
-		return 100
-	return eases_to(sim, chapel)
+	var best := 100
+	for chapel in churches(sim):
+		if WorldMap.distance(chapel.rect().get_center(), settler.cell()) <= reach(chapel):
+			best = mini(best, eases_to(sim, chapel))
+	return best
 
 
 static func is_sabbath(sim: Colony) -> bool:

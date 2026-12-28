@@ -6,9 +6,13 @@ extends RefCounted
 ## aside for building, even what the homes will need to burn before spring: that is for the
 ## governor to watch. London is glad of it before the first ship, and orders it after that.
 ## Once a ship has come it can go on the walls of a bunkhouse too, which keep the warmth in.
+##
+## Where people choose their own work, there is no yard and nobody orders any: once a carpenter's workshop stands, the walls
+## of a bunkhouse take lumber and time.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Carts := preload("res://scripts/sim/carts.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -81,7 +85,7 @@ static func is_bonus(sim: Colony) -> bool:
 ## Whether to bring it up: at Jamestown in the autumn, once the worst of the first summer is over and there are hands to spare, or
 ## as soon as London orders it.
 static func is_time(sim: Colony) -> bool:
-	if not sim.ship.has_sailed():
+	if not sim.ship.has_sailed() or sim.picks_work:
 		return false
 	return sim.day() >= (B.BOARDS_FROM if sim.ship.is_real else B.BOARDS_FROM_ELSEWHERE) or Orders.current(sim).has(Orders.Order.CLAPBOARD)
 
@@ -124,6 +128,8 @@ static func load_boards(sim: Colony, count: int) -> String:
 static func walls_problem(sim: Colony, home: Building) -> String:
 	if home == null or not may_board(sim, home) or home.boarding:
 		return "Its walls can't be boarded."
+	if sim.picks_work:
+		return Construction.in_hand_problem(sim, B.WALL_BOARDS)
 	if sim.clapboard < B.WALL_BOARDS:
 		return "It takes %d loads of clapboard, and you have %d." % [B.WALL_BOARDS, sim.clapboard]
 	return ""
@@ -131,11 +137,11 @@ static func walls_problem(sim: Colony, home: Building) -> String:
 
 ## Whether it is a building with walls worth boarding, and people here have thought of it.
 static func may_board(sim: Colony, home: Building) -> bool:
-	var has_come := not sim.ship.landings.is_empty() or sim.unlock_all
-	return has_come and home.kind == Defs.BUNKHOUSE and home.done and not home.boarded and not home.dismantling
+	var is_thought_of := Carts.has_shop(sim) if sim.picks_work else not sim.ship.landings.is_empty() or sim.unlock_all
+	return is_thought_of and home.kind == Defs.BUNKHOUSE and home.done and not home.broken and not home.boarded and not home.dismantling
 
 
-## Sets the clapboard aside and sends some of the idle, or gives it up and takes that back.
+## Sets the clapboard or lumber aside and sends some of the idle, or gives it up and takes that back.
 static func board_walls(sim: Colony, id: int, on: bool) -> String:
 	var home := sim.building_by_id(id)
 	if not on:
@@ -148,10 +154,17 @@ static func board_walls(sim: Colony, id: int, on: bool) -> String:
 	var problem := walls_problem(sim, home)
 	if problem != "":
 		return problem
-	sim.clapboard -= B.WALL_BOARDS
+	home.boarded_with_lumber = sim.picks_work
+	if sim.picks_work:
+		Construction.take_lumber(sim, B.WALL_BOARDS)
+	else:
+		sim.clapboard -= B.WALL_BOARDS
 	home.boarding = true
 	home.making = 0
 	home.closed = false
+	if sim.picks_work:  # Whoever likes comes and does it.
+		sim.revision += 1
+		return ""
 	var able := Crews.able_to_carry(sim)
 	var crew := Crews.suggest_workers(sim, home).filter(func(each: int) -> bool: return able.has(each))
 	if not crew.is_empty():
@@ -162,7 +175,10 @@ static func board_walls(sim: Colony, id: int, on: bool) -> String:
 
 static func give_up(sim: Colony, home: Building) -> void:
 	if home.boarding:
-		sim.clapboard += B.WALL_BOARDS
+		if home.boarded_with_lumber:
+			sim.buildings[0].add(B.Good.TIMBER, B.WALL_BOARDS)  # Back at the landing place.
+		else:
+			sim.clapboard += B.WALL_BOARDS
 		home.boarding = false
 		home.making = 0
 

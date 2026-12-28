@@ -71,10 +71,13 @@ var _muskets: Label
 var _corn: Label
 var _seed: Label
 var _copper: Label
+var _casks: Label
 var _staves: Label
 var _boards: Label
 var _meals: Label
 var _needs: Button
+var _picks_work: Button
+var _water: Control
 var _finish_one: Button
 var _unlock: Button
 var _fighting: Button
@@ -250,6 +253,13 @@ func _add_pace() -> void:
 	_work_text = Widgets.label()
 	line.add_child(_work_text)
 
+	_picks_work = Widgets.button("People choose their own", true)
+	_picks_work.tooltip_text = "On trial, for this game. You open and close places, and say how many may work in each. No tools are needed. Meals are plain, good or hearty, and spoiled food is gone at once"
+	_picks_work.pressed.connect(func() -> void:
+		ordered.emit({"type": "dev_picks_work", "on": _picks_work.button_pressed})
+	)
+	_row("Work on trial").add_child(_picks_work)
+
 
 func _add_slider(line: HBoxContainer, ends: Vector2, step: float, value: float) -> HSlider:
 	var slider := HSlider.new()
@@ -329,6 +339,9 @@ func _add_goods() -> void:
 	_copper = _stock_row("Copper", 20, func(count: int) -> void:
 		ordered.emit({"type": "dev_copper", "count": count})
 	)
+	_casks = _stock_row("Casks of ale", 2, func(count: int) -> void:
+		ordered.emit({"type": "dev_casks", "count": count})
+	)
 	_staves = _stock_row("Staves", 10, func(count: int) -> void:
 		ordered.emit({"type": "dev_staves", "count": count})
 	)
@@ -343,6 +356,9 @@ func _add_goods() -> void:
 		_add_button(fish, "%d%%" % percent, func() -> void:
 			ordered.emit({"type": "dev_fish", "percent": percent})
 		)
+	var worn := _row("Wear")
+	for percent: int in [0, 30, 60, 100]:
+		_add_button(worn, "%d%%" % percent, func() -> void: ordered.emit({"type": "dev_wear", "percent": percent}))
 	var rats := _row("Rats")
 	for count: int in [0, 60, 200]:
 		_add_button(rats, str(count), func() -> void:
@@ -383,6 +399,7 @@ func _add_people() -> void:
 func _add_neighbors() -> void:
 	var near := _row("Neighbors")
 	var water := _row("Clean water")
+	_water = water
 	_add_button(water, "Find a spring", func() -> void: ordered.emit({"type": "dev_spring"})).tooltip_text = "As if a party had come back from the closest"
 	_add_button(water, "Fill the casks", func() -> void: ordered.emit({"type": "dev_water"})).tooltip_text = "Of every water house"
 	_add_button(water, "Ambush", func() -> void: ordered.emit({"type": "dev_ambush"})).tooltip_text = "On whoever is carrying water, where nobody guards them"
@@ -452,17 +469,23 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_lumber.text = str(Construction.lumber_to_spare(sim))
 	_food.text = str(sim.total_stored(B.Good.FOOD))
 	_catch.text = str(sim.total_stored(B.Good.CATCH))
+	_water.visible = not sim.picks_work
+	_hooks.get_parent().visible = not sim.picks_work
+	_muskets.get_parent().visible = not sim.picks_work
 	_axes.text = str(Tools.total(sim, B.Good.AXE))
 	_hooks.text = str(Tools.total(sim, B.Good.HOOKS))
 	_muskets.text = str(Tools.total(sim, B.Good.MUSKET))
 	_corn.text = str(sim.total_stored(B.Good.CORN))
-	_seed.text = str(sim.total_stored(B.Good.SEED))
+	_seed.text = str(sim.seeds.min() if sim.picks_work else sim.total_stored(B.Good.SEED))
 	_copper.text = str(sim.copper)
 	_staves.text = str(sim.staves)
+	_casks.text = str(sim.casks)
+	_casks.get_parent().visible = sim.picks_work
 	_boards.text = str(sim.clapboard)
 	_people.text = str(sim.settlers.size())
 	_meals.text = str(Food.meals_ready(sim))
 	_needs.set_pressed_no_signal(sim.needs_off)
+	_picks_work.set_pressed_no_signal(sim.picks_work)
 	_finish_one.disabled = not can_finish
 	_unlock.set_pressed_no_signal(sim.unlock_all)
 	_fighting.set_pressed_no_signal(sim.war.is_on)

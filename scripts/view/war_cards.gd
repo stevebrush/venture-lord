@@ -17,8 +17,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 var demand: Button
 var seize: Button
 var burn: Button
-var pay: Button
-var give_back: Button
+var send: Button  ## Those who ask for peace.
 var _sizes: Dictionary[int, Button] = {}
 var _count: int = W.MARCHERS[0]
 var _marching: VBoxContainer
@@ -27,6 +26,7 @@ var _cost: Label
 var _problem: Label
 var _peace: VBoxContainer
 var _asked: Label
+var _why_not: Label
 
 
 func _init(width: float) -> void:
@@ -58,16 +58,18 @@ func _init(width: float) -> void:
 	_marching.add_child(HSeparator.new())
 
 	_peace = _column()
-	var heading := Widgets.label("Make peace")
+	var top := HBoxContainer.new()
+	_peace.add_child(top)
+	var heading := Widgets.label("Ask for peace")
 	heading.add_theme_font_size_override("font_size", 17)
-	_peace.add_child(heading)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(heading)
+	send = _order(top, "Send them", func() -> Dictionary: return {"type": "send_envoys"})
 	_asked = Widgets.paragraph(width)
 	_peace.add_child(_asked)
-	var terms := HBoxContainer.new()
-	terms.add_theme_constant_override("separation", 10)
-	_peace.add_child(terms)
-	pay = _order(terms, "", func() -> Dictionary: return {"type": "make_peace", "in_corn": false})
-	give_back = _order(terms, "", func() -> Dictionary: return {"type": "make_peace", "in_corn": true})
+	_why_not = Widgets.paragraph(width)
+	Widgets.tint(_why_not, Widgets.WAX)
+	_peace.add_child(_why_not)
 	_peace.add_child(HSeparator.new())
 
 
@@ -101,13 +103,13 @@ func refresh(sim: Colony) -> void:
 		demand.disabled = problem != ""
 		seize.disabled = problem != ""
 		burn.disabled = problem != ""
-	_peace.visible = War.wants_peace(sim)
+	_peace.visible = War.wants_peace(sim) and not is_marching
 	if _peace.visible:
-		_asked.text = "The %s hold it against you that blood was spilled. They would let it rest for a price." % sim.neighbors.people()["name"]
-		pay.text = "Give %d copper" % War.peace_price(sim, false)
-		pay.disabled = War.peace_problem(sim, false) != ""
-		pay.tooltip_text = War.peace_problem(sim, false)
-		give_back.visible = War.peace_price(sim, true) > 0
-		give_back.text = "Give back %s of corn" % Widgets.barrels(War.peace_price(sim, true))
-		give_back.disabled = War.peace_problem(sim, true) != ""
-		give_back.tooltip_text = War.peace_problem(sim, true)
+		var problem := War.envoys_problem(sim)
+		var food := War.march_food(sim, W.ENVOYS)
+		_asked.text = "%d people under a white flag, for about %s%s. The %s will say what they want for it, and you have %d copper." % [
+			W.ENVOYS, Widgets.days(War.march_days(sim, W.ENVOYS)), " and %s of food" % Widgets.barrels(food) if food > 0 else "", sim.neighbors.people()["name"], sim.copper,
+		]
+		send.disabled = problem != ""
+		_why_not.text = problem
+		_why_not.visible = problem != ""

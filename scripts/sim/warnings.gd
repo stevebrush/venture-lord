@@ -65,7 +65,7 @@ static func new_day(sim: Colony) -> void:
 		if BUILDS.has(kind) and kind not in [Kind.THEFT, Kind.DEAD] and Research.is_suggested(sim, BUILDS[kind]):
 			continue
 		var given := {"kind": kind, "day": sim.day(), "had_store": int(has(sim, Defs.STOREHOUSE)), "sick_of": Health.main_cause(sim)}
-		if kind == Kind.WATER and not WaterHouse.knows_a_spring(sim) and WaterHouse.spring_to_find(sim) != Colony.NOWHERE:
+		if kind == Kind.WATER and not sim.picks_work and not WaterHouse.knows_a_spring(sim) and WaterHouse.spring_to_find(sim) != Colony.NOWHERE:
 			given["goal"] = Expedition.Goal.SPRING
 		if BUILDS.has(kind) and not sim.ship.keeps_waiting(BUILDS[kind]):
 			given["building"] = BUILDS[kind]
@@ -118,7 +118,7 @@ static func has(sim: Colony, kind: String, soon := false) -> bool:
 
 
 static func is_coming(sim: Colony, kind: String) -> bool:
-	return sim.buildings.any(func(each: Building) -> bool: return each.kind == kind and not each.done and not each.dismantling)
+	return sim.buildings.any(func(each: Building) -> bool: return each.kind == kind and not each.done and not each.dismantling and not each.ruined)
 
 
 ## How many could sleep under a roof once all that is being built is up.
@@ -164,7 +164,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.CATCH:  # In the first summer at Jamestown, it is the sturgeon that make anyone think of it.
 			return not _is_first_summer(sim) and sim.catch_gone_bad >= B.WARN_ROT and not has(sim, Defs.SMOKEHOUSE, true)
 		Kind.COLD_MEALS:  # Though there is a cook fire. A kitchen has to stand by a well.
-			if not has(sim, Defs.COOK_FIRE) or not has(sim, Defs.WELL) or has(sim, Defs.KITCHEN, true):
+			if sim.picks_work or not has(sim, Defs.COOK_FIRE) or not has(sim, Defs.WELL) or has(sim, Defs.KITCHEN, true):
 				return false
 			var cold := sim.settlers.filter(func(each: Settler) -> bool: return each.last_meal == Settler.Meal.COLD).size()
 			return cold * 100 > sim.settlers.size() * B.WARN_COLD or sim.buildings.any(func(each: Building) -> bool: return Kitchens.lacks_wood(sim, each))

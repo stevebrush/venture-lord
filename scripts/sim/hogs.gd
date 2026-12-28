@@ -18,7 +18,7 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 
 
 static func pens(sim: Colony) -> Array[Building]:
-	return sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOG_PEN and each.done and not each.dismantling)
+	return sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HOG_PEN and each.done and not each.broken and not each.dismantling)
 
 
 ## How many there is room for.

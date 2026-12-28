@@ -5,6 +5,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Carts := preload("res://scripts/sim/carts.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -12,6 +13,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -21,7 +23,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 ## What people move from one store to another, in the order they take it. Where there isn't
 ## room for everything, it is the barrels that have gone bad that stay behind.
-const MOVED: Array[B.Good] = [B.Good.CATCH, B.Good.FOOD, B.Good.CORN, B.Good.SEED, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET, B.Good.BAD_CATCH, B.Good.BAD, B.Good.BAD_CORN]
+const MOVED: Array[B.Good] = [B.Good.CATCH, B.Good.VEGETABLES, B.Good.FOOD, B.Good.CORN, B.Good.WHEAT, B.Good.SEED, B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET, B.Good.BAD_CATCH, B.Good.BAD, B.Good.BAD_CORN]
 
 
 ## The barrels (x) and the tools (y) at the landing place, or at an outpost, that there is
@@ -174,7 +176,7 @@ static func closest_storehouse(sim: Colony, from: Building, claims: Claims, leas
 
 
 ## The closest pile of something that nobody is fetching yet.
-static func nearest_pile(sim: Colony, settler: Settler, claims: Claims, good: int) -> Vector2i:
+static func nearest_pile(sim: Colony, settler: Settler, claims: Claims, good: int, but: Dictionary[Vector2i, bool] = {}) -> Vector2i:
 	var here := settler.cell()
 	var best := Colony.NOWHERE
 	var best_gap := INF
@@ -182,6 +184,8 @@ static func nearest_pile(sim: Colony, settler: Settler, claims: Claims, good: in
 		if key.z != good or sim.piles[key] <= claims.piles.get(key, 0):
 			continue
 		var cell := Vector2i(key.x, key.y)
+		if but.has(cell):
+			continue
 		var gap := WorldMap.distance(here, cell)
 		if gap < best_gap or (gap == best_gap and cell < best):
 			if sim.map.reachable(here, cell):
@@ -249,7 +253,8 @@ static func start_haul(
 	settler.clear_task()
 	settler.task = Settler.Task.HAUL
 	settler.good = good as B.Good
-	settler.load = mini(count, Smoking.load_size(sim, settler, good))
+	var most := Carts.HOLDS if good == B.Good.TIMBER and Carts.has_one(sim, settler) else Smoking.load_size(sim, settler, good)
+	settler.load = mini(count, most)
 	settler.target = from
 	settler.from_id = from_id
 	settler.to_id = to_id
@@ -289,6 +294,8 @@ static func haul(sim: Colony, settler: Settler) -> void:
 			Tasks.set_off(sim, settler)
 		if source != null and source.dismantling:
 			Dismantling.remove_if_clear(sim, source)
+		elif source != null and source.is_ruin():
+			Repairs.begin_again(sim, source)
 		return
 	var building := sim.building_by_id(settler.to_id)
 	if settler.carrying == B.Good.WATER:

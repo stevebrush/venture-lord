@@ -17,6 +17,7 @@ const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const WarWords := preload("res://scripts/view/war_words.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -132,7 +133,7 @@ func test_there_is_none_unless_it_is_turned_on() -> void:
 
 
 ## As in 1607: a visit that ends badly in the middle of May, two hundred men about the 26th, some
-## arrows after that, and peace in June.
+## arrows after that. It goes on until somebody is sent to ask for peace.
 func test_the_first_war() -> void:
 	var sim := _jamestown()
 	var days := {}
@@ -145,21 +146,19 @@ func test_the_first_war() -> void:
 			check(sim.ship.at != 0, "the ship is still there")
 		if sim.war.notices.size() > before:
 			days[_last(sim)["kind"]] = sim.day()
-	var last := Calendar.text(days.get(WarState.Notice.TRUCE, 0))
 	check(days.get(WarState.Notice.QUARREL, 0) in range(4, 10), "when it begins: %s" % days)
 	check(days.get("attack", 0) in range(12, 20), "when they attack: %s" % days)
-	check(last.ends_with("June 1607"), "when they make peace: %s" % last)
-	check(sim.war.attacks == 1 and sim.war.is_truce, "how it stands then")
+	check(days.get(WarState.Notice.TALKS, 0) >= days.get("attack", 0), "when somebody thinks of peace: %s" % days)
+	check(War.is_at_war(sim) and not sim.war.is_truce, "it is over by itself")
 	check(sim.war.snipes == 0, "they stop shooting")
 
 
 func test_everything_waits_for_a_fight() -> void:
 	var sim := _at_peace()
 	check_eq(sim.apply_command({"type": "dev_raid", "size": 30}), "", "a raid")
-	check_eq(Fighting.choices(sim).size(), 3, "what can be done")
 	var now := sim.tick_count
-	check_eq(sim.apply_command({"type": "alarm", "order": Battle.Order.MEET}), "", "going out")
-	check(sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT}) != "", "it is too late to choose again")
+	check(Fighting.choices(sim).is_empty() and sim.war.battle.order == Battle.Order.SHUT, "somebody is asked what to do")
+	check(sim.apply_command({"type": "alarm", "order": Battle.Order.STORM}) != "", "there is something to choose")
 	_fight_out(sim)
 	check_eq(sim.tick_count, now, "the time")
 	check_eq(_last(sim)["kind"], WarState.Notice.RESULT, "the player is told")
@@ -172,7 +171,6 @@ func test_a_fight_can_be_saved() -> void:
 	var sim := _at_peace(3)
 	_fort(sim)
 	sim.apply_command({"type": "dev_raid", "size": 200})
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	for i in 250:
 		sim.tick()
 	var again := Colony.new()
@@ -191,9 +189,6 @@ func test_the_great_attack() -> void:
 	var sim := _jamestown()
 	sim.apply_command({"type": "dev_raid", "size": 200})
 	var fight := sim.war.battle
-	for order: Battle.Order in [Battle.Order.SHUT, Battle.Order.MEET]:
-		check_eq(Fighting.outlook(sim, order), 0, "it is hopeless to %d" % order)
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	var most := 0
 	var crowd := 0
 	while not fight.is_over and sim.war.battle != null:
@@ -400,7 +395,6 @@ func test_nobody_walks_through_a_gate() -> void:
 		for i in 200:
 			sim.tick()
 		sim.apply_command({"type": "dev_raid", "size": 30})
-		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 		var fight := sim.war.battle
 		var through := 0
 		while sim.war.battle != null:
@@ -539,7 +533,6 @@ func test_shutting_the_gates() -> void:
 		var made := _fort(sim, 5)
 		check_eq(Approach.way_to(sim, sim.map.start), Approach.Way.HELD, "all of it is protected")
 		sim.apply_command({"type": "dev_raid", "size": size})
-		check_eq(sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT}), "", "shutting the gates")
 		var was_shut := false
 		var got_in := 0
 		var alive := sim.settlers.size()
@@ -568,7 +561,6 @@ func test_climbing_over() -> void:
 		for settler in sim.settlers.slice(3):
 			settler.sick = 100
 		sim.apply_command({"type": "dev_raid", "size": size})
-		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 		var over := 0
 		for i in LONGEST:
 			if sim.war.battle == null:
@@ -590,7 +582,6 @@ func test_a_rush() -> void:
 				settler.sick = 100
 		sim.ship.at = Ship.At.SEA  # Its guns would end it first.
 		sim.apply_command({"type": "dev_raid", "size": 200})
-		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 		for i in LONGEST:
 			if sim.war.battle == null:
 				break
@@ -618,7 +609,6 @@ func test_going_round() -> void:
 				_put_up(sim, made)
 	check(spot != Colony.NOWHERE, "somewhere for it")
 	sim.apply_command({"type": "dev_raid", "size": 30, "from": from})
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	var over := 0
 	var near := 0
 	for i in LONGEST:
@@ -642,7 +632,6 @@ func test_over_the_water() -> void:
 	sim.apply_command({"type": "dev_raid", "size": 30})
 	check(sim.war.battle != null and sim.war.battle.by_water, "they come by water")
 	check(sim.map.reachable(sim.war.battle.from, sim.map.start), "and land on this side")
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	_fight_out(sim)
 
 
@@ -688,7 +677,6 @@ func test_torches() -> void:
 		check_eq(home.kind, Defs.BUNKHOUSE, "somewhere to burn")
 		var fires := sim.fires
 		sim.apply_command({"type": "dev_raid", "size": 30})
-		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 		_fight_out(sim)
 		if not sim.fire.is_empty():
 			lit += 1
@@ -712,7 +700,6 @@ func test_a_wall_within_a_wall() -> void:
 		for settler in sim.settlers.slice(5):
 			settler.sick = 100
 		sim.apply_command({"type": "dev_raid", "size": 200})
-		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 		var gate := inner.gates[0]
 		var is_front: bool = Approach.lay(sim).beside[gate].has(Approach.lay(sim).beyond)
 		for i in LONGEST:
@@ -745,7 +732,6 @@ func test_a_divided_town() -> void:
 	sim.buildings[0].add(B.Good.FOOD, 90)
 	sim.apply_command({"type": "dev_raid", "size": 30})
 	check_eq(sim.war.battle.target, out[0].id, "they go for the store in the open, though there is more in the other")
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	_fight_out(sim)
 	sim.war.last_raid = -100
 	out[0].stock.clear()
@@ -754,7 +740,6 @@ func test_a_divided_town() -> void:
 	sim.apply_command({"type": "dev_raid", "size": 200})
 	var fight := sim.war.battle
 	check_eq(Approach.way_to(sim, fight.place), Approach.Way.WALK, "and so do two hundred")
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	var most := 0
 	while sim.war.battle != null and not fight.is_over:
 		sim.tick()
@@ -773,7 +758,6 @@ func test_hiding() -> void:
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	var home: Building = sim.buildings.back()
 	sim.apply_command({"type": "dev_raid", "size": 30})
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	var fight := sim.war.battle
 	var those := fight.men.filter(func(man: Battle.Man) -> bool: return man.hides == home.id)
 	check_eq(those.size(), 30, "as many as it has beds for")
@@ -800,7 +784,6 @@ func test_two_kinds_of_gun() -> void:
 	var hunter := sim.settlers[5]
 	hunter.tool = B.Good.MUSKET
 	sim.apply_command({"type": "dev_raid", "size": 30})
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	var armed := sim.war.battle.men.filter(func(each: Battle.Man) -> bool: return each.weapon == Battle.Weapon.MUSKET)
 	check(armed.size() == 1 and armed[0].id == hunter.id, "the only one with a gun")
 
@@ -843,8 +826,8 @@ func test_tempers() -> void:
 			check(War.has_begun(sim), "until they have met them")
 		else:
 			check(sim.war.notices.size() > 1 and sim.war.notices[0]["kind"] == WarState.Notice.WARNING, "the others tell it to go")
-			check(sim.war.attacks == 1, "and then they come")
-			check(sim.war.is_truce and sim.neighbors.is_met, "and then make their peace: %s" % sim.neighbors.visit)
+			check(sim.war.attacks >= 1, "and then they come")
+			check(War.is_at_war(sim) and not sim.neighbors.is_about(), "and it goes on: %s" % sim.neighbors.visit)
 			check(War.causes(sim).has(War.Cause.LAND), "but they want their land back")
 		var again := Colony.new()
 		again.from_dict(JSON.parse_string(sim.to_json()))
@@ -877,16 +860,92 @@ func test_drill() -> void:
 
 
 ## It is worth building even before anyone attacks it again.
-func test_a_wall_ends_the_first_war() -> void:
+func test_a_wall_stops_the_arrows() -> void:
 	var sim := _at_peace()
 	sim.war.is_truce = false
 	sim.war.snipes = W.SNIPES
 	sim.war.next_snipe = sim.day() + 30
 	_wall(sim)
 	sim.apply_command({"type": "dev_finish", "id": 0})
-	for i in (W.SUES_AFTER + 3) * B.TICKS_PER_DAY:
+	for i in 2 * B.TICKS_PER_DAY:
 		sim.tick()
-	check(sim.war.is_truce and sim.war.snipes == 0, "they come to terms once it is up")
+	check(sim.war.snipes == 0 and War.is_at_war(sim), "they go on shooting, or the wall ends the war")
+
+
+## Sends people to ask for peace, and has them get there.
+func _send_envoys(sim: Colony) -> void:
+	sim.buildings[0].add(B.Good.FOOD, 100)
+	check_eq(sim.apply_command({"type": "send_envoys"}), "", "sending them")
+	check_eq(sim.parties.back().members.size(), W.ENVOYS, "how many go")
+	for i in 30 * B.TICKS_PER_DAY:
+		if War.talks(sim) != null:
+			return
+		sim.tick()
+	check(false, "they never get there")
+
+
+func _come_home(sim: Colony) -> void:
+	for i in 30 * B.TICKS_PER_DAY:
+		if sim.parties.is_empty():
+			return
+		sim.tick()
+	check(false, "they never come home")
+
+
+## Nobody makes peace but those who go to their town to ask for it.
+func test_asking_for_peace() -> void:
+	var sim := _at_peace()
+	check(sim.apply_command({"type": "send_envoys"}) != "", "there is nothing to ask for")
+	for terms: War.Terms in War.Terms.values():
+		sim = _at_peace()
+		sim.neighbors.is_met = terms != War.Terms.WORD  # They can go to people they have only fought.
+		sim.war.is_truce = false
+		sim.war.attacks = 0
+		check(sim.apply_command({"type": "send_envoys"}) != "", "before anyone has fought")
+		sim.war.attacks = 1
+		sim.war.last_raid = sim.day()
+		sim.war.blood = 30
+		sim.war.taken = 5
+		sim.neighbors.regard = 10
+		sim.copper = 100
+		sim.buildings[0].add(B.Good.CORN, 40)
+		check(sim.apply_command({"type": "offer_peace", "terms": terms}) != "", "nobody is there yet")
+		_send_envoys(sim)
+		var again := Colony.new()
+		again.from_dict(JSON.parse_string(sim.to_json()))
+		check_eq(again.to_json(), sim.to_json(), "what was saved")
+		var price := War.peace_price(sim, terms)
+		var corn := sim.total_stored(B.Good.CORN)
+		check_eq(sim.apply_command({"type": "offer_peace", "terms": terms}), "", "offering %d" % terms)
+		if terms == War.Terms.HALF and War.talks(sim) != null:
+			check(sim.copper == 100 and War.is_at_war(sim), "they said no, and took it all the same")
+			check(sim.apply_command({"type": "offer_peace", "terms": terms}) != "", "they can be asked again")
+			sim.apply_command({"type": "leave_talks"})
+		else:
+			check(not War.is_at_war(sim) and sim.war.is_truce and sim.war.blood == 0, "there is no peace after %d" % terms)
+			check(sim.neighbors.regard >= W.PEACE_REGARD, "what they think of the colony")
+			match terms:
+				War.Terms.CORN:
+					check_eq([price, corn - sim.total_stored(B.Good.CORN)], [5, 5], "corn given back")
+				War.Terms.WORD:
+					check(not sim.war.word.is_empty() and sim.copper == 100, "their word is all they gave")
+				_:
+					check_eq(100 - sim.copper, price, "copper paid")
+		check(War.talks(sim) == null, "they are still talking")
+		_come_home(sim)
+		check(not sim.reports.is_empty() and WarWords.march(sim, sim.reports.back()) != "", "they tell of it")
+
+
+## With no peace they come again, and again.
+func test_a_war_goes_on() -> void:
+	var sim := _at_peace()
+	sim.war.is_truce = false
+	var raids := 0
+	for i in 160 * B.TICKS_PER_DAY:
+		var before := sim.war.attacks
+		sim.tick()
+		raids += sim.war.attacks - before
+	check(raids >= 2, "they came %d times" % raids)
 
 
 ## There is always a reason for it, and a warning.
@@ -911,16 +970,14 @@ func test_raids_have_reasons() -> void:
 	check(warned >= 0, "someone sees them first")
 	check(sim.war.attacks == 2 and sim.day() - warned in range(W.SIGNS_FIRST.x, W.SIGNS_FIRST.y + 1), "and then they come")
 	_fight_out(sim)
-	sim.copper = 200
-	check_eq(sim.apply_command({"type": "make_peace", "in_corn": false}), "", "making peace")
-	check_eq(sim.war.blood, 0, "what is owed")
-	check(sim.neighbors.regard >= W.PEACE_REGARD, "what they think of the colony")
 
 
 func test_marching_for_corn() -> void:
 	for aim: Expedition.Aim in [Expedition.Aim.DEMAND, Expedition.Aim.SEIZE]:
 		var won := 0
-		for seed_value in 4:
+		for seed_value in 12:  # They win it four times in ten.
+			if won > 0:
+				break
 			var sim := _at_peace(seed_value)
 			check(War.march_problem(sim, 18) != "", "without a guard")
 			_fort(sim, 5)
@@ -960,7 +1017,6 @@ func test_a_wall_that_shuts_in_nothing() -> void:
 	check(not Approach.is_walled(sim), "they can walk to the camp")
 	sim.apply_command({"type": "dev_raid", "size": 30})
 	check_eq(Fighting.guarded(sim), Approach.Way.WALK, "so there is no wall to stand at")
-	sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 	_fight_out(sim)
 	check(_last(sim)["down"] >= 3, "and shoot at them: %s" % _last(sim))
 
@@ -976,7 +1032,32 @@ func test_stores_are_not_burned() -> void:
 		var store: Building = sim.buildings.back()
 		check_eq(store.kind, Defs.STOREHOUSE, "a storehouse")
 		sim.apply_command({"type": "dev_raid", "size": 200})
-		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 		_fight_out(sim)
 		check_eq(_last(sim)["lit"], 0, "nothing else is there to burn")
 		check(sim.building_by_id(store.id) != null, "and it still stands")
+
+
+## A guard who has been at his post for a while stays there, and isn't seen to leave it for a moment.
+func test_guards_keep_still() -> void:
+	var sim := _at_peace()
+	_fort(sim, 4)
+	var men := Militia.guards(sim)
+	check(men.size() >= 4, "nobody is on guard")
+	for i in 5 * B.TICKS_PER_DAY:
+		sim.tick()
+		if men.all(func(man: Settler) -> bool: return man.task == Settler.Task.GUARD and man.path.is_empty()):
+			break
+	var left := 0
+	for i in W.GUARD_STINT * 3:
+		sim.tick()
+		left += men.filter(func(man: Settler) -> bool: return man.task != Settler.Task.GUARD or not man.path.is_empty()).size()
+	check_eq(left, 0, "times that one of them was away from his post")
+
+
+## The gates can be shut with nobody at the bulwarks, whatever the raiders are after.
+func test_gates_can_be_shut_without_guards() -> void:
+	var sim := _at_peace()
+	_fort(sim, 0)
+	check(Palisade.has_gate(sim), "there is no gate to test with")
+	check_eq(sim.apply_command({"type": "dev_raid", "size": 30}), "", "a raid")
+	sim.war.battle.place = sim.war.battle.from  # Something outside the wall.

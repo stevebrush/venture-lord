@@ -98,7 +98,7 @@ static func new_day(sim: Colony) -> void:
 ## Whether they would sooner ask for something than come to fight: if they haven't lately, and it would be enough.
 static func would_ask(sim: Colony) -> bool:
 	var war := sim.war
-	if not war.demand.is_empty() or has_peace_of_mind(sim) or war.asked > 0 and sim.day() - war.asked_on < W.ASKS_AGAIN:
+	if War.is_at_war(sim) or not war.demand.is_empty() or has_peace_of_mind(sim) or war.asked > 0 and sim.day() - war.asked_on < W.ASKS_AGAIN:
 		return false
 	return growth(sim)[worst(sim)] > 0 and War.anger(sim) - W.WORD_CALMS < War.comes_at(sim)
 

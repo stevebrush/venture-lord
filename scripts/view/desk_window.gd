@@ -340,7 +340,7 @@ func _show_rules(sim: Colony) -> void:
 	_show_rule("sabbath", sim.keeps_sabbath, not Worship.churches(sim).is_empty())
 	_show_rule("drill", sim.war.drills, not Militia.on_walls(sim).is_empty())
 	_show_rule("sailors", sim.ship.forbids_trade, Sailors.are_here(sim) and (Sailors.has_watch(sim) or sim.ship.forbids_trade))
-	_show_rule("idle", sim.no_work_no_food, Discipline.has_watch(sim))
+	_show_rule("idle", sim.no_work_no_food, Discipline.has_watch(sim) and not sim.picks_work)
 	_no_rules.visible = not switches.values().any(func(each: CheckButton) -> bool: return each.visible)
 
 

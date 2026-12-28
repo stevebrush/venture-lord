@@ -2,6 +2,7 @@ extends RefCounted
 ## One building, or the site where one is going up.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
@@ -24,6 +25,8 @@ var ruin := 0  ## The same for bad ones, since the last was lost.
 var rats := 0  ## Living on the food here.
 var gnawed := 0  ## What they have eaten since the last whole barrel.
 var cooked := 0  ## Meals ready at a kitchen, counted in ticks of rest.
+var pot: Array[int] = []  ## The last few foods cooked here, and how good that makes the meals: a Meals.Grade.
+var grade := 0
 var opened := 0  ## Left in a barrel people are eating from, counted the same way.
 var rancid := 0  ## How bad the food in either is: up to Balance.BAD_COOKED or BAD_COLD.
 var making := 0  ## Work done on the next barrel cooked, or caught.
@@ -33,6 +36,7 @@ var foul := 0  ## How bad the water at a kitchen is: the Balance.Water of each m
 var taint := 0  ## The same for the meals that are ready, as a hundred times the average.
 var boggy := false  ## Whether any of it stands on marsh.
 var fewer := 0  ## How many people the player wants here, if not as many as it takes.
+var places := 0  ## How many may work here, where people choose for themselves, or 0 for all it takes. See choosing.gd.
 var closed := false  ## The player sent its people home, so nobody else goes there unasked.
 var emptying := false  ## A storehouse that people are to take everything out of.
 var dismantling := false  ## Being taken down: not `done`, with `work` running back to nothing. See dismantling.gd.
@@ -42,7 +46,22 @@ var graves := 0  ## Dug in a graveyard.
 var embers := 0  ## Left of the load that is burning at a home, in hundredths.
 var boarding := false  ## Its walls are being covered with clapboard, with `making` for how far.
 var boarded := false  ## They have been, and it burns less. See clapboard.gd.
+var boarded_with_lumber := false  ## Not with clapboard split at a yard, as in Survival.
+var carting := false  ## A lumber camp whose people are building carts, with `making` for how far. See carts.gd.
+var carted := false  ## They have them.
+var upgrading := false  ## A cook fire that is being made into a kitchen, with `making` for how far. See kitchens.gd.
 var is_cold := false  ## A home that had no wood to burn today.
+var wear := 0  ## How worn out it is, up to Repairs.FULL.
+var mended := 0  ## All the wear that has been put right since it was built, which is what makes it old.
+var ruined := false  ## Worn right out, so that it is no use until it is built again. It isn't `done` then.
+var ale := 0  ## Drinks ready at a public house,
+var is_dry := false  ## where the player has said not to brew any more.
+var broken := false  ## So worn that it is shut until carpenters have mended it. See repairs.gd.
+var patching := 0  ## Work done on the next bit of that.
+var sawn := 0  ## At a workshop, what is left of the load they are using, in hundredths.
+var mend_first := false  ## The player wants it seen to before the rest.
+var renewing := false  ## It is being built anew, with `renewed` for how far.
+var renewed := 0
 var spent := false  ## A fishing stage or hunter's camp with nothing left to catch, for now.
 
 ## Only for a palisade: the corners it is drawn through, and which cells are to be gates, bulwarks and
@@ -59,7 +78,7 @@ var rising: Array[Vector2i] = []
 var own := {}
 var edits := 0  ## The id of the wall that this one, which is only planned, would change.
 
-var manned := 0  ## How many the player sent to a bulwark. Fewer than that, and some have been lost.
+var manned := 0  ## How many the player sent here. Fewer than that, and some have been lost. See Crews.fill_places().
 
 
 func def() -> Dictionary:
@@ -68,25 +87,32 @@ func def() -> Dictionary:
 
 ## "Bunkhouse", "Bunkhouse 2" and so on.
 func title() -> String:
-	return def()["name"] if number == 1 else "%s %d" % [def()["name"], number]
+	var called: String = Crops.KINDS[crop.kind]["title"] if is_field() else def()["name"]
+	return called if number == 1 else "%s %d" % [called, number]
 
 
 ## What people do here now that it is built, or NONE before then.
 func job() -> Defs.Job:
-	if emptying or dismantling:
+	if emptying or dismantling or is_ruin() and holds_anything():
 		return Defs.Job.MOVE
-	if boarding:
+	if broken:
+		return Defs.Job.NONE
+	if boarding or carting or upgrading:
 		return Defs.Job.BOARD
 	return def()["job"] if done else Defs.Job.NONE
 
 
 ## Whether this is somewhere that food is kept, not just passing through.
 func is_food_store() -> bool:
-	return keeps(B.Good.FOOD) and job() in [Defs.Job.NONE, Defs.Job.MOVE]
+	if broken and def()["job"] != Defs.Job.NONE:
+		return false
+	return keeps(B.Good.FOOD) and (upgrading or job() in [Defs.Job.NONE, Defs.Job.MOVE])
 
 
 ## How many slots are free. Places without a limit always have some.
 func room() -> int:
+	if broken:
+		return 0
 	var most: int = def()["slots"]
 	return 1000000 if most < 0 else most - slots_taken()
 
@@ -128,15 +154,19 @@ func work_kind() -> Defs.Work:
 		return Defs.Work.FELLING
 	if is_field():
 		return Defs.Work.FARMING
-	if not done or boarding:
+	if is_ruin():
+		return Defs.Work.NONE
+	if not done or boarding or upgrading:
 		return Defs.Work.BUILDING
 	match job():
-		Defs.Job.COOK, Defs.Job.SMOKE:
+		Defs.Job.COOK, Defs.Job.SMOKE, Defs.Job.BREW:
 			return Defs.Work.COOKING
 		Defs.Job.FISH:
 			return Defs.Work.FISHING
 		Defs.Job.HUNT:
 			return Defs.Work.HUNTING
+		Defs.Job.MEND:
+			return Defs.Work.BUILDING
 	return Defs.Work.NONE
 
 
@@ -179,7 +209,26 @@ func is_beyond(spot: Vector2i, side: Vector2) -> bool:
 
 ## Whether there is, or could be, anything here for people to do.
 func takes_workers() -> bool:
-	return not done or job() != Defs.Job.NONE
+	return holds_anything() if is_ruin() else not done or job() != Defs.Job.NONE
+
+
+## Whether it stands there of no use to anyone. See repairs.gd.
+func is_ruin() -> bool:
+	return ruined and not dismantling
+
+
+## Whether nobody can use it for now: the player shut it, or it is too worn.
+func is_shut() -> bool:
+	return closed or broken or is_ruin()
+
+
+## How many people can live here.
+func homes() -> int:
+	return int(def()["homes"]) if done and not broken else 0
+
+
+func holds_anything() -> bool:
+	return stock.values().any(func(count: int) -> bool: return count > 0)
 
 
 ## Everyone it takes.
@@ -207,15 +256,17 @@ func workers_fewest() -> int:
 ## Emptying a storehouse takes the same people as emptying the landing place, and so does
 ## moving what is at an outpost, or taking anything down.
 func _crew() -> Dictionary:
+	if upgrading:
+		return {"workers": Defs.DEFS[Defs.KITCHEN]["workers"], "workers_fewest": 1}
 	if boarding:
 		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
 	if done and def().has("staff"):
 		return {"workers": def()["staff"], "workers_fewest": 1}
-	return Defs.DEFS[Defs.LANDING] if emptying or dismantling or (done and kind == Defs.OUTPOST) else def()
+	return Defs.DEFS[Defs.LANDING] if emptying or dismantling or is_ruin() or (done and kind == Defs.OUTPOST) else def()
 
 
 func keeps(good: int) -> bool:
-	if dismantling:  # Only what hasn't been carried out yet.
+	if dismantling or is_ruin():  # Only what hasn't been carried out yet.
 		return amount(good) > 0
 	return done and good in def()["keeps"]
 
@@ -289,6 +340,8 @@ func to_dict() -> Dictionary:
 		"rot": rot,
 		"turned": turned,
 		"cooked": cooked,
+		"pot": pot.duplicate(),
+		"grade": grade,
 		"opened": opened,
 		"rancid": rancid,
 		"ruin": ruin,
@@ -301,16 +354,32 @@ func to_dict() -> Dictionary:
 		"taint": taint,
 		"boggy": boggy,
 		"fewer": fewer,
+		"places": places,
 		"closed": closed,
 		"embers": embers,
 		"is_cold": is_cold,
 		"boarding": boarding,
 		"boarded": boarded,
+		"boarded_with_lumber": boarded_with_lumber,
+		"carting": carting,
+		"upgrading": upgrading,
+		"carted": carted,
 		"emptying": emptying,
 		"dismantling": dismantling,
 		"sweet": sweet,
 		"graves": graves,
 		"spent": spent,
+		"wear": wear,
+		"ruined": ruined,
+		"broken": broken,
+		"mended": mended,
+		"ale": ale,
+		"is_dry": is_dry,
+		"patching": patching,
+		"sawn": sawn,
+		"mend_first": mend_first,
+		"renewing": renewing,
+		"renewed": renewed,
 		"crop": crop.to_dict(),
 		"manned": manned,
 	}
@@ -337,6 +406,8 @@ func from_dict(data: Dictionary) -> void:
 	rot = int(data["rot"])
 	turned = int(data["turned"])
 	cooked = int(data["cooked"])
+	pot.assign(data["pot"].map(func(each: float) -> int: return int(each)))
+	grade = int(data["grade"])
 	opened = int(data["opened"])
 	rancid = int(data["rancid"])
 	ruin = int(data["ruin"])
@@ -349,16 +420,32 @@ func from_dict(data: Dictionary) -> void:
 	taint = int(data["taint"])
 	boggy = data["boggy"]
 	fewer = int(data["fewer"])
+	places = int(data["places"])
 	closed = data["closed"]
 	embers = int(data["embers"])
 	is_cold = data["is_cold"]
 	boarding = data["boarding"]
 	boarded = data["boarded"]
+	boarded_with_lumber = data["boarded_with_lumber"]
+	carting = data["carting"]
+	upgrading = data["upgrading"]
+	carted = data["carted"]
 	emptying = data["emptying"]
 	dismantling = data["dismantling"]
 	sweet = data["sweet"]
 	graves = int(data["graves"])
 	spent = data["spent"]
+	wear = int(data["wear"])
+	ruined = data["ruined"]
+	broken = data["broken"]
+	mended = int(data["mended"])
+	ale = int(data["ale"])
+	is_dry = data["is_dry"]
+	patching = int(data["patching"])
+	sawn = int(data["sawn"])
+	mend_first = data["mend_first"]
+	renewing = data["renewing"]
+	renewed = int(data["renewed"])
 	crop.from_dict(data["crop"])
 	stock.clear()
 	for entry: Array in data["stock"]:

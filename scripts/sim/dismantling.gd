@@ -6,6 +6,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
+const Carts := preload("res://scripts/sim/carts.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -30,7 +31,7 @@ static func problem(building: Building) -> String:
 		return "It is part of the palisade. Change that instead."
 	if building.dismantling:
 		return "It is being taken down already."
-	if not building.done:
+	if not building.done and not building.ruined:
 		return "It isn't finished. Abandon it instead."
 	return ""
 
@@ -39,7 +40,12 @@ static func problem(building: Building) -> String:
 static func lumber_back(building: Building) -> int:
 	if building.kind == Defs.PALISADE:
 		return Palisade.lumber_back(building)
-	return int(building.def()["timber"]) * B.DISMANTLE_RETURNS / 100
+	if building.ruined:
+		return 0
+	var used := int(building.def()["timber"]) + (Carts.COST if building.carted else 0)
+	if building.boarded and building.boarded_with_lumber:
+		used += B.WALL_BOARDS
+	return used * B.DISMANTLE_RETURNS / 100
 
 
 ## Where what is in a building, or comes off it, would be taken: lumber to a lumber camp and
@@ -82,7 +88,7 @@ static func start(sim: Colony, id: int) -> String:
 ## Gives up a site that isn't finished. Any lumber already there is carried off.
 static func abandon(sim: Colony, id: int) -> String:
 	var building := sim.building_by_id(id)
-	if building == null or building.done or building.dismantling:
+	if building == null or building.done or building.dismantling or building.ruined:
 		return "Only unfinished buildings can be cancelled."
 	if building.kind == Defs.PALISADE:
 		Palisade.give_up(building)
@@ -99,26 +105,8 @@ static func abandon(sim: Colony, id: int) -> String:
 
 
 static func _begin(sim: Colony, building: Building) -> void:
-	Clapboard.give_up(sim, building)
-	building.done = false
 	building.dismantling = true
-	building.emptying = false
-	building.spent = false
-	building.fewer = 0
-	building.cooked = 0
-	building.opened = 0
-	building.rats = 0
-	building.stock.erase(B.Good.WATER)
-	for cell: Vector2i in sim.map.marked.keys():
-		if sim.map.marked[cell] == building.id:
-			sim.map.marked.erase(cell)
-	for settler in sim.settlers:
-		if settler.home == building.id:
-			settler.home = 0
-		if settler.is_busy() and building.id in [settler.to_id, settler.from_id]:
-			_send_on(sim, settler, building)
-		elif settler.site == building.id and settler.task != Settler.Task.HAUL:
-			Tasks.give_up(sim, settler)
+	_put_out_of_use(sim, building)
 	if not remove_if_clear(sim, building):
 		var free := Crews.able_to_carry(sim)
 		var loads := building.slots_taken() + building.amount(B.Good.TIMBER) + (lumber_back(building) if building.work > 0 else 0)
@@ -134,6 +122,53 @@ static func _begin(sim: Colony, building: Building) -> void:
 	sim.revision += 1
 
 
+## Leaves a building standing, but of no use, with nobody in it. What was inside lies there in the open until people have
+## carried it off.
+static func fall_to_ruin(sim: Colony, building: Building) -> void:
+	var meals := Kitchens.barrels_back(sim, building)
+	if meals > 0:
+		building.add(Kitchens.good_back(building), meals)
+	_put_out_of_use(sim, building)
+	building.ruined = true
+	building.boarded = false
+	building.boarded_with_lumber = false
+	building.mend_first = false
+	building.renewing = false
+	building.is_cold = false
+	building.delivered = int(building.def()["timber"])
+	building.work = int(building.def()["work"])
+	Crews.release(sim, building)
+	sim.revision += 1
+
+
+## Nobody works there, lives there or goes there any more.
+static func _put_out_of_use(sim: Colony, building: Building) -> void:
+	Clapboard.give_up(sim, building)
+	Carts.give_up(sim, building)
+	Kitchens.give_up(sim, building)
+	building.done = false
+	building.broken = false
+	building.emptying = false
+	building.spent = false
+	building.fewer = 0
+	building.places = 0
+	building.closed = building.closed and not sim.picks_work
+	building.cooked = 0
+	building.opened = 0
+	building.rats = 0
+	building.stock.erase(B.Good.WATER)
+	for cell: Vector2i in sim.map.marked.keys():
+		if sim.map.marked[cell] == building.id:
+			sim.map.marked.erase(cell)
+	for settler in sim.settlers:
+		if settler.home == building.id:
+			settler.home = 0
+		if settler.is_busy() and building.id in [settler.to_id, settler.from_id]:
+			_send_on(sim, settler, building)
+		elif settler.site == building.id and settler.task != Settler.Task.HAUL:
+			Tasks.give_up(sim, settler)
+
+
 ## Whoever was bringing something to a building that is coming down takes it elsewhere.
 static func _send_on(sim: Colony, settler: Settler, building: Building) -> void:
 	var is_carrying := settler.carrying != B.Good.NONE
@@ -145,7 +180,7 @@ static func _send_on(sim: Colony, settler: Settler, building: Building) -> void:
 	Tasks.give_up(sim, settler)
 
 
-## Carries things out, takes the building down, and carries off the lumber.
+## Carries things out, takes the building down, and carries off the lumber. A ruin is only emptied.
 static func find_work(sim: Colony, settler: Settler, claims: Claims, site: Building) -> bool:
 	var is_clear := true
 	for good: int in Hauling.MOVED:
@@ -154,9 +189,9 @@ static func find_work(sim: Colony, settler: Settler, claims: Claims, site: Build
 			return true
 	if not is_clear:
 		return false  # Others are seeing to the last of it.
-	if _carry(sim, settler, claims, site, B.Good.TIMBER, 1 if site.work == 0 else B.LOAD[B.Good.TIMBER]):
+	if _carry(sim, settler, claims, site, B.Good.TIMBER, 1 if site.work == 0 or site.is_ruin() else B.LOAD[B.Good.TIMBER]):
 		return true
-	return site.work > 0 and Tasks.start_at(sim, settler, Settler.Task.BUILD, site.id)
+	return site.work > 0 and not site.is_ruin() and Tasks.start_at(sim, settler, Settler.Task.BUILD, site.id)
 
 
 ## Whether there was at least this much of something to be carried off.
@@ -230,6 +265,12 @@ static func finish_now(sim: Colony, building: Building) -> void:
 	elif building.work > 0:
 		building.add(B.Good.TIMBER, lumber_back(building) - _freed(building))
 	building.work = 0
+	_empty(sim, building)
+	remove_if_clear(sim, building)
+
+
+## Puts what is inside in the stores at once.
+static func _empty(sim: Colony, building: Building) -> void:
 	var claims := Claims.of(sim)
 	for good: int in building.stock:
 		if good == B.Good.TIMBER:
@@ -237,4 +278,3 @@ static func finish_now(sim: Colony, building: Building) -> void:
 		elif building.amount(good) > 0:
 			Hauling.take_in(sim, good as B.Good, building.amount(good), building.cell)
 	building.stock.clear()
-	remove_if_clear(sim, building)

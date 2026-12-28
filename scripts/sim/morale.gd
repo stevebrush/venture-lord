@@ -2,11 +2,15 @@ extends RefCounted
 ## How people feel, and how fast that makes them work. complaints() says what is
 ## wrong, if anything.
 
+const Shifts := preload("res://scripts/sim/shifts.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Meals := preload("res://scripts/sim/meals.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -20,6 +24,10 @@ const Rats := preload("res://scripts/sim/rats.gd")
 
 ## What a chapel nearby makes easier to bear.
 const EASED_AT_CHAPEL: Array[B.Complaint] = [B.Complaint.GRIEF, B.Complaint.DEATHS, B.Complaint.SICK, B.Complaint.SICKLY, B.Complaint.UNBURIED]
+
+## By Needs.Need: what they say when they have none of it, and when they have plenty.
+const WANTING: Array[B.Complaint] = [B.Complaint.WEARY, B.Complaint.LONELY, B.Complaint.NO_PRAYERS]
+const GLAD_OF: Array[B.Pleasure] = [B.Pleasure.REFRESHED, B.Pleasure.COMPANY, B.Pleasure.FAITH]
 
 
 ## Everything someone has to complain about, as a Complaint and the points it costs
@@ -87,6 +95,12 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		add.call(B.Complaint.NO_TRADE, B.COMPLAINTS[B.Complaint.NO_TRADE])
 	if PrivateStore.is_resented(sim):
 		add.call(B.Complaint.PRIVATE_STORE, B.COMPLAINTS[B.Complaint.PRIVATE_STORE])
+	if sim.picks_work and settler.site >= 0:
+		for need: int in WANTING.size():
+			if settler.needs[need] < Needs.BARE:
+				add.call(WANTING[need], B.COMPLAINTS[WANTING[need]])
+		if home != null and home.wear >= Repairs.LEAKS:
+			add.call(B.Complaint.LEAKS, B.COMPLAINTS[B.Complaint.LEAKS])
 	return found
 
 
@@ -95,7 +109,9 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 	var found: Array[B.Pleasure] = []
 	if settler.ate_hot() and settler.since_meal < B.MEAL_ENJOYED:
-		found.append(B.Pleasure.BREAD if settler.last_meal == Settler.Meal.BAKED else B.Pleasure.HOT_MEAL)
+		found.append({
+			Settler.Meal.BAKED: B.Pleasure.BREAD, Settler.Meal.GOOD: B.Pleasure.GOOD_MEAL, Settler.Meal.HEARTY: B.Pleasure.HEARTY_MEAL,
+		}.get(settler.last_meal, B.Pleasure.HOT_MEAL))
 	if Households.house_of(sim, settler) != null:
 		found.append(B.Pleasure.OWN_HOME)
 	elif settler.home != 0 and not sim.building_by_id(settler.home).is_cold:
@@ -117,6 +133,12 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 		found.append(B.Pleasure.PRAYERS)
 	if PrivateStore.is_cheered(sim):
 		found.append(B.Pleasure.SHARED)
+	if sim.picks_work and settler.site >= 0:
+		for need: int in GLAD_OF.size():
+			if settler.needs[need] >= Needs.GLAD:
+				found.append(GLAD_OF[need])
+		if settler.sick > 0 and Needs.is_nursed(sim, settler):
+			found.append(B.Pleasure.NURSED)
 	if Worship.is_rest_day(sim):
 		found.append(B.Pleasure.SABBATH)
 	elif Worship.rested_boost(sim) > 0 and settler.site >= 0:
@@ -148,7 +170,8 @@ static func pace(sim: Colony, settler: Settler) -> int:
 	if sim.needs_off:
 		return sim.work_speed
 	var rested := Worship.rested_boost(sim) if settler.site >= 0 else 0
-	return settler.pace() * (100 + rested) / 100 * sim.work_speed / 100
+	var pace := settler.pace() * (100 + rested) / 100 * sim.work_speed / 100
+	return pace * Repairs.works(sim.building_by_id(settler.site)) / 100 * (Shifts.PACE if Shifts.is_on(sim) else 100) / 100 if sim.picks_work and settler.site > 0 else pace
 
 
 ## One day's change of heart. Those at the end of their tether down tools.
@@ -156,6 +179,8 @@ static func update_morale(sim: Colony, settler: Settler) -> void:
 	var is_fed_well := settler.ate_hot() and settler.since_meal < B.MEAL_REMEMBERED
 	settler.grief = maxi(0, settler.grief - (2 if is_fed_well else 1))
 	var regains := B.REGAINS_A_DAY + (B.MEAL_CHEERS if is_fed_well else 0)
+	if is_fed_well and settler.last_meal in Meals.SERVED:
+		regains += Meals.CHEERS[Meals.SERVED.find(settler.last_meal)]
 	if sim.day() - maxi(sim.last_harvest, sim.last_safe_return) < B.NEWS_REMEMBERED:
 		regains += B.NEWS_CHEERS
 	if Worship.is_rest_day(sim):

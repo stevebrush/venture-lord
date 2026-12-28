@@ -4,6 +4,7 @@ extends "res://scripts/view/modal.gd"
 
 signal read
 
+const Crops := preload("res://scripts/sim/crops.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -71,9 +72,14 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	if int(landing.get("bonus", 0)) > 0:
 		_column.add_child(Widgets.ticked_row(Widgets.BONUS, true, "", WIDTH))
 	_column.add_child(Widgets.section("What it has brought"))
-	_say("%s of provisions, %d axes, %d sets of fish hooks, %d fowling pieces, %d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
-		Widgets.barrels(landing["food"]), landing["axes"], landing["hooks"], landing.get("muskets", 0), landing["copper"], landing["people"]
+	var tools := "%d axes" % landing["axes"]
+	if not sim.picks_work:
+		tools += ", %d sets of fish hooks, %d fowling pieces" % [landing["hooks"], landing.get("muskets", 0)]
+	_say("%s of provisions, %s, %d pieces of copper and %d new settlers, who have nowhere to live yet. It is all at the landing place, and won't keep there." % [
+		Widgets.barrels(landing["food"]), tools, landing["copper"], landing["people"]
 	])
+	if sim.picks_work:
+		_say("There is seed too, for %d fields of peas and %d of wheat." % [Crops.BY_SHIP[Crops.Kind.PEAS], Crops.BY_SHIP[Crops.Kind.WHEAT]])
 	var wives: int = landing["wives"]
 	if wives > 0 and not (is_real and number == 2):
 		_say("Among them are %s." % ("a woman and her husband" if wives == 1 else "%d women and their husbands" % wives))

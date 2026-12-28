@@ -6,10 +6,11 @@ const Crop := preload("res://scripts/sim/crop.gd")
 
 ## How the corn on one tile looks.
 enum Look { BARE, SPROUTS, KNEE_HIGH, TALL, TASSELS, RIPE, STUBBLE }
-## Days of growing before it looks like this.
+## How far it has grown before it looks like this, as a percentage.
 const GROWN := {
 	Look.TASSELS: 70, Look.TALL: 42, Look.KNEE_HIGH: 18, Look.SPROUTS: 4,
 }
+const WHEAT_GROWN := {Look.TASSELS: 88, Look.TALL: 76, Look.KNEE_HIGH: 62, Look.SPROUTS: 4}  ## It is low all winter.
 const WEEDY := 70  ## Hoeing this poor lets the weeds show.
 
 
@@ -21,7 +22,7 @@ static func looks(field: Building) -> Array[Look]:
 	var crop := field.crop
 	if crop.state == Crop.State.GROWING:
 		for each: Look in GROWN:
-			if look == Look.BARE and crop.days >= GROWN[each]:
+			if look == Look.BARE and crop.days * 100 / crop.grow_days() >= (WHEAT_GROWN if crop.is_hardy() else GROWN)[each]:
 				look = each
 	var standing := 0
 	if crop.state == Crop.State.RIPE:

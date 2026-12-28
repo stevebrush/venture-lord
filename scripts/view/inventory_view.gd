@@ -5,6 +5,7 @@ extends VBoxContainer
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const InventoryView := preload("res://scripts/view/inventory_view.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
@@ -29,6 +30,9 @@ const RATS_A_PICTURE := 14  ## Rats for each that is drawn among the barrels.
 const FISH := Color(0.62, 0.72, 0.76)
 
 ## Every kind of thing, in the order they are shown, with what to call one and many.
+const PEAS := Color(0.50, 0.68, 0.26)
+const SQUASH := Color(0.88, 0.52, 0.16)
+const WHEAT := Color(0.90, 0.76, 0.42)
 const KINDS := {
 	B.Good.AXE: ["axe", "axes"],
 	B.Good.HOOKS: ["set of fish hooks", "sets of fish hooks"],
@@ -36,11 +40,17 @@ const KINDS := {
 	B.Good.CATCH: ["barrel of fresh fish and meat", "barrels of fresh fish and meat"],
 	B.Good.FOOD: ["barrel of provisions", "barrels of provisions"],
 	B.Good.CORN: ["barrel of corn", "barrels of corn"],
+	B.Good.VEGETABLES: ["barrel of vegetables", "barrels of vegetables"],
+	B.Good.WHEAT: ["barrel of wheat", "barrels of wheat"],
 	B.Good.SEED: ["barrel of seed corn", "barrels of seed corn"],
 	B.Good.BAD_CATCH: ["barrel of rotten fish and meat", "barrels of rotten fish and meat"],
 	B.Good.BAD: ["barrel of rotten provisions", "barrels of rotten provisions"],
 	B.Good.BAD_CORN: ["barrel of rotten corn", "barrels of rotten corn"],
 }
+
+const PEAS_PICTURE := -1  ## Not a good, but what the pictures of crops are called here.
+const SQUASH_PICTURE := -2
+const CROP_PICTURES := {Crops.Kind.MAIZE: B.Good.CORN, Crops.Kind.PEAS: PEAS_PICTURE, Crops.Kind.BEANS: SQUASH_PICTURE, Crops.Kind.WHEAT: B.Good.WHEAT}
 
 static var _rat: Texture2D
 static var _pictures: Dictionary[int, Texture2D] = {}
@@ -109,6 +119,22 @@ static func picture(good: int) -> Texture2D:
 				_draw_barrel(pen, Color(0.62, 0.43, 0.25))
 				for x: float in [-4.2, 0.0, 4.2]:
 					pen.ellipse(Vector2(x, -8.6), Vector2(2.2, 3.0), CORN)
+			B.Good.VEGETABLES, PEAS_PICTURE:  # Pods, and among all of them a squash.
+				_draw_barrel(pen, Color(0.58, 0.42, 0.25))
+				for x: float in [-4.4, 0.4, 4.6]:
+					pen.ellipse(Vector2(x, -8.4), Vector2(2.6, 2.4), PEAS.darkened(0.25))
+					pen.ellipse(Vector2(x, -8.8), Vector2(1.8, 1.6), PEAS)
+				if good == B.Good.VEGETABLES:
+					pen.ellipse(Vector2(1.6, -8.8), Vector2(3.0, 2.6), SQUASH)
+			SQUASH_PICTURE:
+				_draw_barrel(pen, Color(0.58, 0.42, 0.25))
+				for x: float in [-3.6, 3.4]:
+					pen.ellipse(Vector2(x, -8.6), Vector2(3.4, 3.0), SQUASH.darkened(0.25))
+					pen.ellipse(Vector2(x, -8.8), Vector2(2.4, 2.4), SQUASH)
+			B.Good.WHEAT:  # Ears of it, standing up.
+				_draw_barrel(pen, Color(0.64, 0.46, 0.27))
+				for x: float in [-4.6, -1.5, 1.5, 4.6]:
+					pen.ellipse(Vector2(x, -9.0), Vector2(1.2, 3.0), WHEAT)
 			B.Good.CATCH:  # A tail and a head over the edge.
 				_draw_barrel(pen, Color(0.68, 0.47, 0.28))
 				_draw_catch(pen, FISH)

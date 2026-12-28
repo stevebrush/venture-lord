@@ -6,10 +6,14 @@ const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Meals := preload("res://scripts/sim/meals.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -46,7 +50,7 @@ static func find_kitchen_work(sim: Colony, settler: Settler, claims: Claims, kit
 		return true
 	var water: int = kitchen.amount(B.Good.WATER)
 	water += claims.inbound.get(Vector2i(kitchen.id, B.Good.WATER), 0)
-	if water < B.LOW_WATER and _fetch_water(sim, settler, kitchen):
+	if water < B.LOW_WATER and fetch_water(sim, settler, kitchen):
 		return true
 	if room >= load_size and raw + coming < load_size * 2:
 		if _fetch_food(sim, settler, claims, kitchen, room):
@@ -54,7 +58,7 @@ static func find_kitchen_work(sim: Colony, settler: Settler, claims: Claims, kit
 	if can_cook(kitchen):
 		return Tasks.start_at(sim, settler, Settler.Task.COOK, kitchen.id)
 	# Nothing to do at the fire, so lay in more of everything.
-	if water < B.MOST_WATER and _fetch_water(sim, settler, kitchen):
+	if water < B.MOST_WATER and fetch_water(sim, settler, kitchen):
 		return true
 	if wood < B.MOST_FIREWOOD and fetch_wood(sim, settler, claims, kitchen):
 		return true
@@ -236,6 +240,8 @@ static func has_baker(sim: Colony, kitchen: Building) -> bool:
 
 ## How many meals a barrel makes here.
 static func barrel_meals(sim: Colony, kitchen: Building) -> int:
+	if sim.picks_work:
+		return Meals.MEALS
 	return int(kitchen.def()["barrel_meals"]) + (B.BAKER_MEALS if has_baker(sim, kitchen) else 0)
 
 
@@ -256,8 +262,8 @@ static func barrel_lasts(sim: Colony) -> int:
 	return B.BARREL if has_place else B.COLD_BARREL
 
 
-## Sends a cook for water. There is always the shore, so they never go without.
-static func _fetch_water(sim: Colony, settler: Settler, kitchen: Building) -> bool:
+## Sends a cook, or whoever brews, for water. There is always the shore, so they never go without.
+static func fetch_water(sim: Colony, settler: Settler, kitchen: Building) -> bool:
 	var source := Water.water_for(sim, kitchen)
 	if source.is_empty():
 		return false
@@ -276,10 +282,24 @@ static func fetch_wood(sim: Colony, settler: Settler, claims: Claims, kitchen: B
 
 ## Food for a kitchen: the fresh catch, then the ship's provisions, corn after that, and what has gone bad only when there is nothing else.
 static func _fetch_food(sim: Colony, settler: Settler, claims: Claims, kitchen: Building, room: int) -> bool:
-	for good in B.FOODS:
+	for good in Meals.in_turn(sim, kitchen) if sim.picks_work else B.FOODS:
+		if good == B.Good.WHEAT and PublicHouse.wants_wheat(sim) and (kitchen.food() > 0 or _has_other(sim, kitchen)):
+			continue  # It is for ale.
+		if sim.picks_work and good in B.FRESH and kitchen.amount(good) > 0 and _has_other(sim, kitchen):
+			continue  # Something else first, so that there is more than one thing in the pot.
 		if Hauling.fetch(sim, settler, claims, kitchen, good, room):
 			return true
 	return false
+
+
+## Whether the stores have some food that this place has none of.
+static func _has_other(sim: Colony, kitchen: Building) -> bool:
+	var for_ale := PublicHouse.wants_wheat(sim)
+	return B.FRESH.any(func(good: B.Good) -> bool:
+		return not (good == B.Good.WHEAT and for_ale) and kitchen.amount(good) == 0 and sim.on_the_way(kitchen, good) == 0 and sim.buildings.any(func(store: Building) -> bool:
+			return store.is_food_store() and store.amount(good) > 0
+		)
+	)
 
 
 static func cook(sim: Colony, settler: Settler) -> void:
@@ -291,6 +311,12 @@ static func cook(sim: Colony, settler: Settler) -> void:
 	if kitchen.making >= int(kitchen.def()["cook_ticks"]):
 		kitchen.making = 0
 		var food := Food.first_food(kitchen)
+		if sim.picks_work:
+			for each in Meals.in_turn(sim, kitchen):
+				if kitchen.amount(each) > 0:
+					food = each
+					break
+			Meals.cooked(sim, kitchen, food)
 		var made := barrel_meals(sim, kitchen) * B.MEAL
 		kitchen.add(food, -1)
 		Food.mix_in(kitchen, B.BAD_COOKED if food not in B.FRESH else 0, kitchen.cooked, made)
@@ -309,3 +335,79 @@ static func cook(sim: Colony, settler: Settler) -> void:
 		kitchen.cooked += made
 		sim.barrels_cooked += 1
 		settler.clear_task()
+
+
+# --- Making a cook fire into a kitchen ---------------------------------------------
+
+
+const UPGRADE_TICKS := 60 * B.TICKS_PER_DAY  ## Work, for one person.
+
+
+## Whether this is something that could be made into a kitchen, where people choose their own work.
+static func may_upgrade(sim: Colony, fire: Building) -> bool:
+	return sim.picks_work and fire.kind == Defs.COOK_FIRE and fire.done and not fire.broken and not fire.dismantling
+
+
+## Why it can't be now, or "" if it can.
+static func upgrade_problem(sim: Colony, fire: Building) -> String:
+	if fire == null or not may_upgrade(sim, fire) or fire.upgrading:
+		return "That can't be made into a kitchen."
+	if not is_by_a_well(sim, fire.rect()):
+		return "It needs a well within %d feet." % (B.KITCHEN_REACH * B.FEET)
+	return Construction.in_hand_problem(sim, Defs.DEFS[Defs.KITCHEN]["timber"])
+
+
+## Takes the lumber and has people come and build it, or gives it up and takes that back. Nobody cooks there meanwhile.
+static func set_upgrading(sim: Colony, id: int, on: bool) -> String:
+	var fire := sim.building_by_id(id)
+	if not on:
+		if fire == null or not fire.upgrading:
+			return "Nobody is building a kitchen there."
+		give_up(sim, fire)
+		Crews.release(sim, fire)
+		sim.revision += 1
+		return ""
+	var why := upgrade_problem(sim, fire)
+	if why != "":
+		return why
+	var meals := barrels_back(sim, fire)
+	if meals > 0:
+		fire.add(good_back(fire), meals)
+	fire.cooked = 0
+	Construction.take_lumber(sim, Defs.DEFS[Defs.KITCHEN]["timber"])
+	Crews.release(sim, fire)
+	fire.upgrading = true
+	fire.making = 0
+	fire.closed = false
+	fire.places = 0
+	sim.revision += 1
+	Choosing.look_round(sim)
+	return ""
+
+
+static func give_up(sim: Colony, fire: Building) -> void:
+	if fire.upgrading:
+		sim.buildings[0].add(B.Good.TIMBER, Defs.DEFS[Defs.KITCHEN]["timber"])  # Back at the landing place.
+		fire.upgrading = false
+		fire.making = 0
+
+
+## A tick of building it.
+static func build_ovens(sim: Colony, settler: Settler, fire: Building) -> void:
+	fire.making += settler.build_rate()
+	if fire.making < UPGRADE_TICKS:
+		return
+	fire.upgrading = false
+	fire.making = 0
+	fire.number = 1
+	for other in sim.buildings:
+		if other.kind == Defs.KITCHEN:
+			fire.number = maxi(fire.number, other.number + 1)
+	fire.kind = Defs.KITCHEN
+	fire.wear = 0
+	fire.mended = 0
+	fire.work = int(fire.def()["work"])
+	fire.delivered = int(fire.def()["timber"])
+	Crews.release(sim, fire)
+	sim.tell({"kind": "kitchen"})
+	sim.revision += 1

@@ -9,9 +9,12 @@ signal building_chosen(id: int)
 enum Filter { EVERYONE, IDLE, WORKING, HUNGRY, SICK, THOUGHTS, JOBS, DEAD }
 enum Order { NAME, TRADE, DOING, FOOD, MORALE }
 
+const Shifts := preload("res://scripts/sim/shifts.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -302,12 +305,15 @@ func _fill_rows() -> void:
 	for settler in _sim.settlers:
 		unhappy += int(settler.morale < UNHAPPY_AT)
 	var away := _sim.away_count()
+	var off := _sim.settlers.filter(func(each: Settler) -> bool: return Shifts.is_off(_sim, each)).size()
 	_summary.text = "%s: %d idle, %d at work, %d sick. %d hungry, %d unhappy, %d housed. %d died." % [
-		Widgets.people(_sim.settlers.size()), _sim.idle_count(),
+		Widgets.people(_sim.settlers.size()), _sim.idle_count() - off,
 		_sim.settlers.size() - _sim.idle_count() - Health.count_sick(_sim), Health.count_sick(_sim),
 		Food.count_hungry(_sim), unhappy,
 		Housing.housed(_sim), _sim.dead.size(),
 	]
+	if off > 0:
+		_summary.text += " %d are between shifts." % off
 	if away > 0:
 		_summary.text += " %d of them are out exploring." % away
 	var is_people := not _is_grouped() and _filter not in [Filter.JOBS, Filter.DEAD]
@@ -324,9 +330,14 @@ func _fill_rows() -> void:
 		_chosen_line.text = "Complaints come first, the worst for morale at the top. Click one to see who says it."
 	elif _filter == Filter.SICK and Health.count_sick(_sim) > 0:
 		_chosen_line.text = Widgets.sentence(Widgets.sick_counts(_sim)) + "."
+	elif _sim.picks_work and _filter == Filter.EVERYONE:
+		var short := Needs.short_of(_sim)
+		_chosen_line.text = "Short of rest: %d. Of company: %d. Of prayer: %d." % [short[0], short[1], short[2]]
 	_mood.text = ""
 	if who != null:
 		_chosen_line.text = "%s: %s" % [who.name, Widgets.person_doing(_sim, who)]
+		if _sim.picks_work and who.site > 0:
+			_chosen_line.text += ". “%s”" % Widgets.WORK_WHY.get(Choosing.why(_sim, who), "")
 		if who.sick > 0 and who.site != 0:
 			_chosen_line.text += ", and %s" % Widgets.sick_from(who)
 		var says: Array[String] = []

@@ -9,12 +9,17 @@ extends RefCounted
 ## Everything else is in a file for each system, such as farming.gd, as static
 ## functions that are given the colony. They change it, and keep nothing themselves.
 
+const Shifts := preload("res://scripts/sim/shifts.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Arrival := preload("res://scripts/sim/arrival.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Carts := preload("res://scripts/sim/carts.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dev := preload("res://scripts/sim/dev.gd")
@@ -30,6 +35,7 @@ const Hogs := preload("res://scripts/sim/hogs.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -57,7 +63,9 @@ const Burial := preload("res://scripts/sim/burial.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -70,7 +78,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 76
+const SAVE_VERSION := 89
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -150,7 +158,9 @@ var seed_bought := 0
 var store_answer := 0  ## Of PrivateStore.Answer, and the day it was given. See private_store.gd.
 var store_answered := 0
 var root_until := 0  ## The day that the root the neighbors gave for the sick runs out.
+var seeds: Array[int] = [0, 0, 0, 0]  ## Fields there is enough for, by Crops.Kind, where the player chooses what to sow.
 var has_had_seed := false
+var casks := 0  ## Of ale out of a ship, for the public houses. See public_house.gd.
 var is_tidal := false  ## See Place. The shore is deadly in summer and fresh from autumn.
 ## Every kind of building that can be built, in the order that they could be.
 var opened: Array[String] = []
@@ -205,6 +215,9 @@ var news: Array[Dictionary] = []
 var news_count := 0  ## Ever, so a view can tell when there is more.
 ## For testing: nobody gets hungry and nothing spoils.
 var needs_off := false
+## On trial, in Survival: people choose their own work, and need no tools for it. See choosing.gd.
+var picks_work := false
+## Pay, where they do. See shifts.gd.
 var work_speed := 100  ## For testing: percent of how fast people usually work. They walk as they always do.
 var unlock_all := false  ## For testing: everything can be built from the start.
 ## Goes up whenever trees, marks, piles or buildings change, so a view can tell
@@ -221,6 +234,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	map.generate(rng, place)
 	neighbors.who = place.neighbors
 	is_tidal = place.is_tidal
+	picks_work = place.picks_work
 	War.set_out(self, place)
 	neighbors.bargains_hard = place.bargains_hard
 	neighbors.relief_from = B.RELIEF_FROM if place.bargains_hard else -1
@@ -234,9 +248,12 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	landing.add(B.Good.FOOD, place.food)
 	landing.add(B.Good.TIMBER, B.START_LUMBER)
 	landing.add(B.Good.AXE, place.axes)
-	landing.add(B.Good.HOOKS, place.hooks)
-	landing.add(B.Good.MUSKET, place.muskets)
+	if not picks_work:  # Nobody needs any there.
+		landing.add(B.Good.HOOKS, place.hooks)
+		landing.add(B.Good.MUSKET, place.muskets)
 	copper = place.copper
+	if picks_work:
+		Crops.start(self)
 	landed = place.settlers
 	ship.food_sent = place.ship_food
 	ship.is_real = place.keeps_history
@@ -294,7 +311,7 @@ func tick() -> void:
 	weather.tick(rng)
 	Winter.update(self)
 	if tick_count % B.TICKS_PER_DAY == 0:
-		map.breed_fish(B.WEIR_BREEDS if Gifts.knows(self, Gifts.Gift.WEIRS) else 100)
+		map.breed_fish((B.WEIR_BREEDS if Gifts.knows(self, Gifts.Gift.WEIRS) else 100) * plenty())
 		neighbors.new_day(day(), weather.raining)
 		for goal in others:
 			others[goal].new_day(day(), weather.raining)
@@ -323,10 +340,14 @@ func tick() -> void:
 		Construction.note_opened(self)
 		Food.new_day(self)
 		Rats.new_day(self)
+		Repairs.new_day(self)
 		Hogs.new_day(self)
 		Dismantling.new_day(self)
+		Woodcutting.new_day(self)
 		Crews.fill_places(self)
 		Discipline.new_day(self)
+	Shifts.update(self)
+	Choosing.update(self)
 	if weather.raining and not Winter.is_snowing(self):
 		last_rain = day()
 	Trading.update_neighbors(self)
@@ -344,10 +365,11 @@ func tick() -> void:
 		Food.spoil(self, building)
 	for settler: Settler in settlers.duplicate():
 		if not Exploring.is_away(self, settler):
-			settler.live()
+			settler.live(Shifts.hungriest(self, settler))
 		if settler.is_dead():
 			Health.die(self, settler, "hunger")
 		elif (tick_count + settler.id) % B.TICKS_PER_DAY == 0:
+			Needs.new_day(self, settler)
 			Morale.update_morale(self, settler)
 			Discipline.update(self, settler)
 			Health.update_health(self, settler)
@@ -367,6 +389,11 @@ func _ordain(place: Place) -> void:
 
 
 # --- Reading the state -------------------------------------------------------
+
+
+## How many times as much fish and game there is as at Jamestown.
+func plenty() -> int:
+	return 1 if ship.is_real else B.PLENTY
 
 
 func day() -> int:
@@ -487,7 +514,9 @@ func is_lost() -> bool:
 ## The only way for the player to change anything. Returns "" if it worked, or
 ## the reason it didn't. Commands:
 ##   {"type": "place_building", "kind": String, "cell": Vector2i,
-##       "workers": Array[int], "trees": Array[Vector2i]}  trees are for a camp
+##       "workers": Array[int], "trees": Array[Vector2i], "crop": int}  trees are for a camp, and
+##       the crop, a Crops.Kind, for a field where the player chooses it
+##   {"type": "choose_crop", "id": int, "crop": int}  what a field is to have next
 ##   {"type": "cancel_building", "id": int}  one that isn't finished
 ##   {"type": "empty_store", "id": int, "on": bool}  stops using a storehouse, so that
 ##       people sent there carry everything out of it, or takes it back into use
@@ -497,6 +526,10 @@ func is_lost() -> bool:
 ##   {"type": "dismantle", "id": int}  one that is finished
 ##   {"type": "send_workers", "id": int, "workers": Array[int]}  everyone there,
 ##       out of those who are there already and the idle
+##   {"type": "open_place", "id": int, "on": bool}  where people choose their own work, whether they can choose this
+##   {"type": "mend_first", "id": int, "on": bool}  has carpenters see to a building before the rest
+##   {"type": "renew", "id": int, "on": bool}  has them build an old one anew, or starts on a ruin. See repairs.gd
+##   {"type": "set_places", "id": int, "count": int}  how many of them may
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "cut_rations", "on": bool}
@@ -507,6 +540,9 @@ func is_lost() -> bool:
 ##       that way now, for the price of it. See Exploring.offer()
 ##   {"type": "load_lumber", "count": int}  on a ship that waits to be filled
 ##   {"type": "load_boards", "count": int}  the same, of clapboard
+##   {"type": "build_carts", "id": int, "on": bool}  at a lumber camp
+##   {"type": "make_kitchen", "id": int, "on": bool}  out of a cook fire, where people choose their own work
+##   {"type": "brew", "id": int, "on": bool}  whether a public house brews ale
 ##   {"type": "board_walls", "id": int, "on": bool}  puts clapboard on the walls of a
 ##       bunkhouse, or stops, which gives it all back
 ##   {"type": "fight_fire", "saved": Array[int], "pulled": Array[int]}  which buildings to keep a fire from, and to pull down before it
@@ -528,7 +564,7 @@ func apply_command(command: Dictionary) -> String:
 		"place_building":
 			return Construction.place_building(
 				self, command["kind"], command["cell"], command["workers"], command["trees"],
-				command.get("facing", 0)
+				command.get("facing", 0), command.get("crop", -1)
 			)
 		"cancel_building":
 			return Dismantling.abandon(self, command["id"])
@@ -538,6 +574,20 @@ func apply_command(command: Dictionary) -> String:
 			return Crews.move_goods(self, command["id"])
 		"dismantle":
 			return Dismantling.start(self, command["id"])
+		"open_place":
+			return Choosing.open_place(self, command["id"], command["on"])
+		"brew":
+			return PublicHouse.set_brewing(self, command["id"], command["on"])
+		"make_kitchen":
+			return Kitchens.set_upgrading(self, command["id"], command["on"])
+		"mend_first":
+			return Repairs.mend_first(self, command["id"], command["on"])
+		"renew":
+			return Repairs.renew(self, command["id"], command["on"])
+		"set_places":
+			return Choosing.set_places(self, command["id"], command["count"])
+		"send_workers", "free_people" when picks_work:
+			return "People choose their own work here."
 		"send_workers":
 			return Crews.send_workers(self, command["id"], command["workers"])
 		"free_people":
@@ -558,6 +608,8 @@ func apply_command(command: Dictionary) -> String:
 			return Exploring.explore(self, command["goal"])
 		"board_walls":
 			return Clapboard.board_walls(self, command["id"], command["on"])
+		"build_carts":
+			return Carts.set_building(self, command["id"], command["on"])
 		"load_boards":
 			return Clapboard.load_boards(self, command["count"])
 		"load_lumber":
@@ -574,6 +626,8 @@ func apply_command(command: Dictionary) -> String:
 			return Arrival.set_to_build(self, command["kind"])
 		"fight_fire":
 			return Fire.fight(self, command["saved"], command.get("pulled", []))
+		"choose_crop":
+			return Crops.choose(self, command["id"], command["crop"])
 		"eat_seed":
 			return Farming.eat_seed(self)
 		"trade":
@@ -655,6 +709,8 @@ func to_dict() -> Dictionary:
 		"seed_bought": seed_bought,
 		"root_until": root_until, "store_answer": store_answer, "store_answered": store_answered,
 		"has_had_seed": has_had_seed,
+		"seeds": seeds.duplicate(),
+		"casks": casks,
 		"is_tidal": is_tidal,
 		"opened": opened.duplicate(),
 		"learned": learned.duplicate(),
@@ -691,6 +747,7 @@ func to_dict() -> Dictionary:
 		"news": news.duplicate(true),
 		"news_count": news_count,
 		"needs_off": needs_off,
+		"picks_work": picks_work,
 		"work_speed": work_speed,
 		"next_building_id": next_building_id,
 		"map": map.to_dict(),
@@ -765,6 +822,8 @@ func from_dict(data: Dictionary) -> void:
 	store_answer = int(data["store_answer"])
 	store_answered = int(data["store_answered"])
 	has_had_seed = data["has_had_seed"]
+	casks = int(data["casks"])
+	seeds.assign(data["seeds"].map(func(each: float) -> int: return int(each)))
 	is_tidal = data["is_tidal"]
 	opened.assign(data["opened"])
 	learned.clear()
@@ -815,6 +874,7 @@ func from_dict(data: Dictionary) -> void:
 	news.assign(_whole_numbers(data["news"]))
 	news_count = int(data["news_count"])
 	needs_off = data["needs_off"]
+	picks_work = data["picks_work"]
 	work_speed = int(data["work_speed"])
 	next_building_id = int(data["next_building_id"])
 	map.from_dict(data["map"])

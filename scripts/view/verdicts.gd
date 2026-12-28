@@ -1,6 +1,7 @@
 extends RefCounted
 ## How the player reads what Effectiveness says of a building.
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -52,8 +53,6 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "%s here %s too far from any other cooks." % [Widgets.people(count), "is" if count == 1 else "are"]
 		Why.FAR_TREES:
 			return "The trees are %s away. %s" % [Widgets.feet(far), _gain(building, reason, "A new camp beside them would do better:")]
-		Why.FEW_TREES:
-			return "Only %s left to cut." % ("1 tree is" if count == 1 else "%d trees are" % count)
 		Why.NO_TREES_NEAR:
 			return "%s close by. Its people would walk a long way for each load." % ("No trees" if count == 0 else "Only 1 tree" if count == 1 else "Only %d trees" % count)
 		Why.SOIL:
@@ -99,6 +98,13 @@ static func text(building: Building, reason: Dictionary) -> String:
 			return "It is too far from the way to the water to guard any of it."
 		Why.THATCH:
 			return "%s within %s of here. It is all thatch, and a fire could jump from one to the next." % ["Another roof stands" if count == 1 else "%d other roofs stand" % count, Widgets.feet(B.FIRE_BLOWN)]
+		Why.WORN:
+			var harm: String = {Defs.BUNKHOUSE: "It is drafty, and burns more wood", Defs.HOUSE: "It is drafty, and burns more wood"}.get(building.kind, "Everything takes longer there")
+			return "It is worn. %s. %s" % [harm, "Carpenters will get to it." if reason["seen_to"] else "No carpenters reach it."]
+		Why.FALLING_BEHIND:
+			return "%s in bad repair. %s" % ["1 building near it is" if count == 1 else "%d buildings near it are" % count, "Another workshop would share the work." if reason["is_full"] else "More people here would catch up."]
+		Why.NOTHING_NEAR:
+			return "There is nothing close enough for its carpenters to mend."
 		Why.SICK_BEDS:
 			return "%d of the %d here %s sick, and sickness goes round." % [count, reason["living"], "is" if count == 1 else "are"]
 	return ""

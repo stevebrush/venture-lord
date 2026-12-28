@@ -38,7 +38,13 @@ const JAMESTOWN_LISTS: Array[Array] = [
 
 
 static func lists(sim: Colony) -> Array[Array]:
-	return JAMESTOWN_LISTS if sim.ship.is_real else LISTS
+	var all := JAMESTOWN_LISTS if sim.ship.is_real else LISTS
+	if not sim.picks_work:
+		return all
+	var found: Array[Array] = []  # Nobody splits clapboard there. See clapboard.gd.
+	for each in all:
+		found.append(each.filter(func(order: Order) -> bool: return order != Order.CLAPBOARD))
+	return found
 
 
 ## The building that each of these takes. The ship that brings the order brings the means to

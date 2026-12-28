@@ -173,3 +173,13 @@ func test_more_and_fewer_people() -> void:
 	var again := Colony.new()
 	again.from_dict(JSON.parse_string(sim.to_json()))
 	check_eq(again.to_json(), sim.to_json(), "it can be saved")
+
+
+## Survival, where people choose their own work, hides some of it but not the rest.
+func test_it_is_there_in_survival() -> void:
+	var sim := _survival(Place.Temper.FRIENDLY)
+	sim.picks_work = true
+	await _show(sim)
+	check(_button("Wear them") == null or _button("Wear them").is_visible_in_tree(), "wearing buildings out")
+	var shown := _panel.find_children("*", "Button", true, false).filter(func(each: Button) -> bool: return each.is_visible_in_tree()).size()
+	check(shown > 20, "only %d buttons show" % shown)

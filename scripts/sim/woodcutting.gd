@@ -3,6 +3,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Carts := preload("res://scripts/sim/carts.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -40,20 +41,22 @@ static func trees_off(sim: Colony, camp: Building) -> float:
 
 
 ## About how many loads of lumber a camp's people bring in, with trees this far off. They
-## carry each load in before they cut another.
+## carry each load in before they cut another, or a cartful at a time.
 static func loads_a_week(sim: Colony, camp: Building, far: float) -> int:
 	var total := 0.0
+	var trips := 2.0 / B.TIMBER_PER_TREE if camp.carted else 1.0  # For each load.
 	for settler in sim.settlers:
 		if settler.site == camp.id and not settler.refuses:
-			var labor := B.CUT_TICKS / float(settler.chop_rate()) + far * 2.0 / B.WALK_SPEED
+			var labor := B.CUT_TICKS / float(settler.chop_rate()) + far * 2.0 / B.WALK_SPEED * trips
 			total += Morale.pace(sim, settler) / 100.0 * 7 * B.TICKS_PER_DAY / labor
 	return roundi(total)
 
 
-## Whether people are standing about at a lumber camp with nothing to cut.
+## Whether people are standing about at a lumber camp with nothing to cut, as there is nothing in reach.
 static func needs_trees(sim: Colony, building: Building) -> bool:
 	return (
 		building.kind == Defs.LUMBER_CAMP
+		and building.done
 		and marked_count(sim, building.id) == 0
 		and not sim.workers_at(building.id).is_empty()
 	)
@@ -90,6 +93,36 @@ static func trees_problem(sim: Colony, camp: Building, area: Rect2i) -> String:
 	return "No trees there to mark."
 
 
+## The closest trees to a camp become its own, a few at a time. Returns whether there were any.
+static func find_trees(sim: Colony, camp: Building) -> bool:
+	var near: Array[Vector2i] = []
+	for cell in trees_for(sim, camp, camp.rect().grow(B.CAMP_REACH)):
+		if not sim.map.marked.has(cell) and WorldMap.distance(camp.cell, cell) <= B.CAMP_REACH:
+			near.append(cell)
+	near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var gaps := [WorldMap.distance(camp.cell, a), WorldMap.distance(camp.cell, b)]
+		return gaps[0] < gaps[1] or (gaps[0] == gaps[1] and a < b)
+	)
+	var from := Tasks.gathering_cell(sim)
+	var count := 0
+	for cell in near:
+		if count >= B.TREES_AT_ONCE:
+			break
+		if sim.map.reachable(from, cell):
+			sim.map.marked[cell] = camp.id
+			count += 1
+	if count > 0:
+		sim.revision += 1
+	return count > 0
+
+
+## Once a day, a camp with nothing left to cut looks for more, so that it can ask for people if it has none.
+static func new_day(sim: Colony) -> void:
+	for camp in sim.buildings:
+		if camp.kind == Defs.LUMBER_CAMP and camp.done and not camp.dismantling and marked_count(sim, camp.id) == 0:
+			find_trees(sim, camp)
+
+
 static func mark_trees(sim: Colony, camp_id: int, rect: Rect2i, want_marked: bool) -> String:
 	var camp := sim.building_by_id(camp_id)
 	if camp == null or camp.kind != Defs.LUMBER_CAMP:
@@ -119,11 +152,16 @@ static func _stop_wrong_felling(sim: Colony) -> void:
 
 
 ## Woodcutters bring in timber lying about, then fell more of their camp's
-## trees. When both run out, they wait at the camp for more.
+## trees: those the player chose, and then the closest. With none in reach, they wait at the camp.
 static func find_camp_work(sim: Colony, settler: Settler, claims: Claims, camp: Building) -> bool:
 	var here := settler.cell()
 	var tree := _nearest_tree(sim, settler, claims, camp)
-	var pile := Hauling.nearest_pile(sim, settler, claims, B.Good.TIMBER)
+	if tree == Colony.NOWHERE and marked_count(sim, camp.id) == 0 and find_trees(sim, camp):
+		tree = _nearest_tree(sim, settler, claims, camp)
+	var waiting: Dictionary[Vector2i, bool] = {}
+	if tree != Colony.NOWHERE:
+		waiting = Carts.not_yet_full(sim, claims, camp)
+	var pile := Hauling.nearest_pile(sim, settler, claims, B.Good.TIMBER, waiting)
 	if pile != Colony.NOWHERE:
 		var pull := WorldMap.distance(here, pile) - LOOSE_TIMBER_PULL
 		if tree == Colony.NOWHERE or pull < WorldMap.distance(here, tree):
@@ -173,7 +211,7 @@ static func _nearest_camp(sim: Colony, from: Vector2i) -> Building:
 
 
 ## Cuts away at a tree. Each load that comes off it is carried in before cutting
-## the next, and the tree falls with the last.
+## the next, or each cartful, and the tree falls with the last.
 static func chop(sim: Colony, settler: Settler) -> void:
 	if not sim.map.trees.has(settler.target):  # The others have felled it.
 		settler.clear_task()
@@ -191,4 +229,7 @@ static func chop(sim: Colony, settler: Settler) -> void:
 		sim.trees_felled += 1
 	Hauling.add_pile(sim, settler.target, B.Good.TIMBER, loads)
 	sim.loads_cut += loads
+	if Carts.has_one(sim, settler) and sim.map.trees.has(settler.target):
+		if sim.piles.get(Vector3i(settler.target.x, settler.target.y, B.Good.TIMBER), 0) < Carts.HOLDS:
+			return  # Not a cartful yet.
 	settler.clear_task()

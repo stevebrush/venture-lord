@@ -146,7 +146,6 @@ func test_water_towers_burn() -> void:
 		check(not Approach.manned(sim).has(tower.cell), "it keeps canoes off")
 		sim.ship.at = Ship.At.SEA
 		check_eq(sim.apply_command({"type": "dev_raid", "size": size}), "", "a raid of %d" % size)
-		sim.apply_command({"type": "alarm", "order": Battle.Order.SHUT})
 		var fight := sim.war.battle
 		for tick in 12 * B.TICKS_PER_DAY:
 			sim.tick()
@@ -299,3 +298,17 @@ func test_water_verdicts() -> void:
 	check(not why.call().has(Effectiveness.Why.TOO_LITTLE) and not why.call().has(Effectiveness.Why.DRY), "too little in a full one")
 	fire.cell += sim.map.inland() * int(B.WATER_HOUSE_REACH + 4)
 	check(why.call().has(Effectiveness.Why.NO_COOKS), "it doesn't say that no cooks are near")
+
+
+## Of two places with water as clean, they go to the one that is easier to get to, and never by the neighbors' town.
+func test_water_isnt_fetched_by_way_of_the_town() -> void:
+	var made := _with_a_house()
+	var sim: Colony = made[0]
+	var house: Building = made[2]
+	var spring := WaterHouse.source(sim, house)
+	var way := WaterHouse.route(sim, house)
+	check(spring["is_spring"] and way.size() > 20, "there is no way to test with")
+	var toil := WaterHouse._toil(sim, house, spring)
+	check(toil > way.size() * 2, "ground where they could be shot at counts for no more")
+	sim.map.town = way[way.size() / 2]
+	check(WaterHouse._toil(sim, house, spring) > toil + B.THROUGH_TOWN_COSTS / 2, "the way through the town is as good as any")

@@ -9,6 +9,7 @@ extends RefCounted
 ## walk slowly in it. Each winter has a few hard frosts of some days, which begin with snow.
 ## When they come is settled by the map's seed, so nothing about them has to be saved.
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -108,6 +109,7 @@ static func burns(home: Building, day: int, is_hard := false) -> int:
 	var burned: int = B.HEARTH[_month(day) - 1] * int(home.def().get("hearth", 0)) / 100
 	if home.boarded:
 		burned = burned * B.BOARDED_BURNS / 100
+	burned = burned * Repairs.adds(home, Repairs.DRAFTY) / 100
 	return burned * B.FROST_BURNS / 100 if is_hard else burned
 
 
@@ -117,7 +119,7 @@ static func is_lived_in(sim: Colony, home: Building) -> bool:
 
 static func _burn(sim: Colony, home: Building, is_hard: bool) -> void:
 	home.is_cold = false
-	if not home.done or not home.def().has("hearth"):
+	if not home.done or home.broken or not home.def().has("hearth"):
 		return
 	var wanted := burns(home, sim.day(), is_hard)
 	if wanted == 0 or not is_lived_in(sim, home):

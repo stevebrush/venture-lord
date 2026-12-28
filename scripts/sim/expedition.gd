@@ -13,8 +13,8 @@ enum Goal { TOWN, LEFT, RIGHT, RIVER, UP_RIVER, SPRING }
 enum Phase { MUSTER, OUT, THERE, BACK }
 
 ## What those who go to a town want: to deal, to be given corn on pain of war, to take it, or to
-## burn the town as well.
-enum Aim { TRADE, DEMAND, SEIZE, BURN }
+## burn the town as well. PEACE is to ask for it, under a white flag.
+enum Aim { TRADE, DEMAND, SEIZE, BURN, PEACE }
 
 const FIRST_SITE := -10  ## Below every building's id, and Building.PLANNED.
 
@@ -42,6 +42,8 @@ var muskets := 0
 var offered := Vector2i.ZERO
 var is_first := false  ## Whether they were the first to meet the neighbors.
 var is_bargaining := false  ## Whether the town is waiting to hear what they want.
+var was_refused := false  ## They offered too little for peace,
+var made_peace := false  ## or made it.
 var seed := 0
 var bought := 0
 var given := 0  ## Barrels they were given on top, which the townsmen help to carry.
@@ -102,7 +104,7 @@ func to_dict() -> Dictionary:
 		"days": days, "risk": risk, "muskets": muskets, "lost": lost.duplicate(), "fish": fish,
 		"knew": knew, "knew_fields": knew_fields, "knew_greens": knew_greens,
 		"offered": [offered.x, offered.y], "is_bargaining": is_bargaining, "is_first": is_first,
-		"seed": seed, "bought": bought, "given": given, "aim": aim,
+		"seed": seed, "bought": bought, "given": given, "aim": aim, "was_refused": was_refused, "made_peace": made_peace,
 	}
 
 
@@ -136,6 +138,8 @@ func from_dict(data: Dictionary) -> void:
 	bought = int(data["bought"])
 	given = int(data["given"])
 	aim = int(data.get("aim", Aim.TRADE)) as Aim
+	was_refused = data["was_refused"]
+	made_peace = data["made_peace"]
 
 
 static func _numbers(cells: Array[Vector2i]) -> Array:

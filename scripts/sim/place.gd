@@ -72,6 +72,7 @@ var axes := B.START_AXES
 var hooks := B.START_HOOKS
 var muskets := B.START_MUSKETS
 var copper := B.START_COPPER
+var picks_work := false  ## Whether people choose their own work. Only the start screen turns it on, for Survival. See choosing.gd.
 ## For a run of Survival: how it differs from the usual, such as "lean" or "many", for the
 ## start screen to put into words. See survival().
 var qualities: Array[String] = []

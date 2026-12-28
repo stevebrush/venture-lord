@@ -8,11 +8,14 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Carts := preload("res://scripts/sim/carts.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
@@ -88,6 +91,37 @@ static func lumber_to_spare(sim: Colony) -> int:
 	return spare
 
 
+## Lumber to spare that is in the stores already, and that nobody is on the way for.
+static func lumber_in_hand(sim: Colony) -> int:
+	var claims := Claims.of(sim)
+	var there := 0
+	for building in sim.buildings:
+		there += _unclaimed(building, claims)
+	return clampi(there, 0, maxi(0, lumber_to_spare(sim)))
+
+
+static func _unclaimed(building: Building, claims: Claims) -> int:
+	return maxi(0, building.amount(B.Good.TIMBER) - int(claims.stock.get(Vector2i(building.id, B.Good.TIMBER), 0))) if building.keeps(B.Good.TIMBER) else 0
+
+
+## Why so much can't be taken from the stores at once, or "" if it can.
+static func in_hand_problem(sim: Colony, count: int) -> String:
+	var there := lumber_in_hand(sim)
+	return "It takes %d lumber, and you have %d." % [count, there] if there < count else ""
+
+
+## Takes lumber from the stores at once. Returns how much there was.
+static func take_lumber(sim: Colony, count: int) -> int:
+	var claims := Claims.of(sim)
+	var left := count
+	for building in sim.buildings:
+		var taken := mini(_unclaimed(building, claims), left)
+		if taken > 0:
+			building.add(B.Good.TIMBER, -taken)
+			left -= taken
+	return count - left
+
+
 ## Whether there is lumber, but none of it for burning, as it is all for sites already
 ## started.
 static func is_all_set_aside(sim: Colony) -> bool:
@@ -112,6 +146,10 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	var unlock: Defs.Unlock = Defs.DEFS[kind].get("unlock", Defs.Unlock.NONE)
 	if kind in Defs.FOR_WAR and not sim.war.is_on:
 		return Defs.Unlock.WAR  # Whatever else is so.
+	if kind in Defs.FOR_NEEDS and not sim.picks_work or kind in Defs.NOT_THERE and sim.picks_work:
+		return Defs.Unlock.LATER
+	if kind == Defs.SAIL_CHURCH and sim.picks_work:
+		return Defs.Unlock.NONE
 	if sim.unlock_all:
 		return Defs.Unlock.NONE
 	if sim.ship.keeps_waiting(kind):
@@ -146,7 +184,7 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 
 ## Remembers when each kind of building could first be built, so that the newest come last.
 static func note_opened(sim: Colony) -> void:
-	for kind in Defs.CAN_BUILD + Defs.FOR_WAR:
+	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		if not sim.opened.has(kind) and waits_for(sim, kind) == Defs.Unlock.NONE:
 			sim.opened.append(kind)
 
@@ -159,7 +197,7 @@ static func _touches_water(sim: Colony, rect: Rect2i) -> bool:
 ## Why a building can't go here, or "" if it can. With `if_all_known`, it is as if the
 ## whole country had been explored, and every fishing spot found.
 static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_known := false, facing := 0) -> String:
-	if not Defs.CAN_BUILD.has(kind) and not Defs.FOR_WAR.has(kind) or kind == Defs.PALISADE:
+	if not Defs.CAN_BUILD.has(kind) and not Defs.FOR_WAR.has(kind) and not Defs.FOR_NEEDS.has(kind) or kind == Defs.PALISADE:
 		return "That can't be built."
 	var rect := Rect2i(cell, Defs.size_of(kind, facing))
 	var planned: Array[Rect2i] = []
@@ -180,7 +218,7 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 		if kind == Defs.WELL and sim.map.terrain_at(spot) == WorldMap.Terrain.MARSH:
 			return "The water in a marsh isn't fit to drink."
 		if kind == Defs.FIELD and sim.map.terrain_at(spot) == WorldMap.Terrain.SAND:
-			return "Corn won't grow in sand."
+			return "Nothing will grow in sand."
 		if kind == Defs.WELL and sim.map.terrain_at(spot) == WorldMap.Terrain.SAND:
 			return "There is only salt water under the beach."
 	if not Town.is_gone(sim) and WorldMap.distance(sim.map.town, rect.get_center()) < B.TOWN_KEEPS:
@@ -190,8 +228,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 	if kind not in Defs.BY_THE_WATER and _touches_water(sim, rect):
 		return "Too close to the water."
 	if kind == Defs.FIELD:
-		if not sim.map.is_gentle(rect, B.FIELD_SLOPE):
-			return "It's too steep here for corn."
+		if not sim.map.is_gentle(rect, Crops.HILL_SLOPE if sim.picks_work else B.FIELD_SLOPE):
+			return "It's too steep to plant here."
 	elif not sim.map.is_level(rect):
 		return "The ground isn't level."
 	var trees := Woodcutting.trees_for(sim, null, rect).size()
@@ -250,6 +288,8 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i, facing := 0
 		for spot in WorldMap.cells_in(building.rect()):
 			total += sim.map.soil_at(spot) if sim.map.in_bounds(spot) else 0
 		building.crop.soil = total / building.rect().get_area()
+		if sim.picks_work:
+			Crops.lay_out(sim, building)
 	if kind == Defs.WELL:
 		var inside := WorldMap.cells_in(building.rect()).filter(func(spot: Vector2i) -> bool: return sim.map.hollows.has(spot))
 		building.sweet = inside.size() * 2 >= building.rect().get_area()
@@ -267,9 +307,9 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i, facing := 0
 ## camp, these trees, which can also be chosen later. Returns "" if it can. Doesn't check the ground it is on.
 static func start_problem(sim: Colony, plan: Building, workers: Array[int], trees: Array[Vector2i]) -> String:
 	var problem := _lumber_needed(sim, plan.def()["timber"]) if plan.kind != Defs.PALISADE else ""
-	if problem == "":
+	if problem == "" and not sim.picks_work:
 		problem = Crews.workers_problem(sim, plan, workers)
-	if problem == "" and plan.is_field() and Farming.seed_to_spare(sim) < B.SEED_PER_FIELD:
+	if problem == "" and plan.is_field() and not sim.picks_work and Farming.seed_to_spare(sim) < B.SEED_PER_FIELD:
 		problem = "You need seed corn to plant here."
 	if problem == "" and plan.kind == Defs.OUTPOST:
 		problem = Outposts.food_problem(sim)
@@ -283,7 +323,7 @@ static func start_problem(sim: Colony, plan: Building, workers: Array[int], tree
 
 static func place_building(
 	sim: Colony, kind: String, cell: Vector2i, workers: Array[int], trees: Array[Vector2i],
-	facing := 0
+	facing := 0, crop := -1
 ) -> String:
 	var problem := placement_problem(sim, kind, cell, false, facing)
 	if problem == "" and waits_for(sim, kind) != Defs.Unlock.NONE:
@@ -298,6 +338,8 @@ static func place_building(
 		for spot in trees:
 			sim.map.marked[spot] = building.id
 	sim.map.clear_stumps(building.rect())
+	if building.is_field() and sim.picks_work and Crops.KINDS.has(crop):
+		Crops.set_kind(building, crop)
 	if building.is_field():  # Any trees are girdled, and die where they stand.
 		for spot in WorldMap.cells_in(building.rect()):
 			if sim.map.trees.has(spot):
@@ -305,6 +347,9 @@ static func place_building(
 	if kind == Defs.OUTPOST:
 		Outposts.found(sim, building)
 	_use_timber_on_site(sim, building)
+	if sim.picks_work:
+		Choosing.look_round(sim)
+		return ""
 	return Crews.send_workers(sim, building.id, workers)
 
 
@@ -319,6 +364,12 @@ static func build(sim: Colony, settler: Settler) -> void:
 	var site := sim.building_by_id(settler.to_id)
 	if site.dismantling:
 		Dismantling.tear_down(sim, settler, site)
+		return
+	if site.carting:
+		Carts.build(sim, settler, site)
+		return
+	if site.upgrading:
+		Kitchens.build_ovens(sim, settler, site)
 		return
 	if site.boarding:
 		Clapboard.nail_up(sim, settler, site)
@@ -346,7 +397,7 @@ static func finish(sim: Colony, site: Building) -> void:
 	for settler in sim.settlers:
 		if settler.task == Settler.Task.BUILD and settler.to_id == site.id:
 			settler.clear_task()
-	if site.job() in [Defs.Job.COOK, Defs.Job.SMOKE]:
+	if site.job() in [Defs.Job.COOK, Defs.Job.SMOKE, Defs.Job.BREW]:
 		site.add(B.Good.TIMBER, B.START_FIREWOOD)
 	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST or site.def().has("staff"):
 		Crews.release(sim, site)

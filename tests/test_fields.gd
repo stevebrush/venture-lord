@@ -92,7 +92,7 @@ func test_field_needs_good_ground() -> void:
 			if sim.map.terrain_at(spot) not in [WorldMap.Terrain.GRASS, WorldMap.Terrain.MARSH]:
 				check(false, "a field can go at %s" % spot)
 			check(not sim.map.trees.has(spot), "a tree in a field at %s" % spot)
-	check(told.has("Corn won't grow in sand."), "nothing said about sand")
+	check(told.has("Nothing will grow in sand."), "nothing said about sand")
 
 
 func test_field_year() -> void:
@@ -148,7 +148,8 @@ func test_field_year() -> void:
 	# In spring it can be sown again, with seed that was kept.
 	_run_until(sim, func() -> bool: return Farming.can_plant(sim), 250)
 	check_eq(Calendar.text(sim.day()), "1 April 1608", "planting time")
-	check(Crews.needs_people(sim, field), "it doesn't ask for people in spring")
+	_run(sim, 1.1)
+	check(not sim.workers_at(field.id).is_empty(), "nobody goes back to it in spring")
 	check_eq(_news(sim, "plant").size(), 1, "news that it is time to plant")
 	check_eq(_staff(sim, field, 5), "", "sending people back")
 	_run_to(sim, field, Crop.State.GROWING, 8)
@@ -354,7 +355,8 @@ func test_field_dug_too_late_waits_for_spring() -> void:
 	check(not Crews.needs_people(sim, field), "it asks for people in summer")
 	_run_until(sim, func() -> bool: return Farming.can_plant(sim), 330)
 	check_eq(field.amount(B.Good.SEED), B.SEED_PER_FIELD, "seed after the winter")
-	check(Crews.needs_people(sim, field), "it doesn't ask for people in spring")
+	_run(sim, 1.1)
+	check(not sim.workers_at(field.id).is_empty(), "nobody goes back to it in spring")
 	_staff(sim, field, 4)
 	_run_to(sim, field, Crop.State.GROWING, 5)
 

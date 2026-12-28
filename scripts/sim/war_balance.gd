@@ -49,8 +49,6 @@ const FIRST_ATTACK := Vector2i(10, 14)  ## 24 to 28 May. It was the 26th.
 const FIRST_AFTER := 8  ## At least so many days after the quarrel.
 const FIRST_SIZE := 200
 const SNIPES := 5  ## Times they shoot from the grass, after it, unless a palisade puts an end to it.
-const SUES_AFTER := 6  ## Days from when it is up until they come in peace. That was in the middle of June.
-const PEACE_BY := 28  ## Days after the great attack at Jamestown, wall or none. Word of it came on 25 June.
 const SNIPES_APART := Vector2i(4, 7)
 const SNIPE_SIZE := Vector2i(5, 8)
 const SNIPE_FAR := 11.0  ## Cells from the middle of things that someone has to be.
@@ -76,7 +74,6 @@ const TREES_A_POINT := 25
 const TREES_MOST := 14
 const WEAK_BELOW := 25  ## People fit to fight.
 const WEAK_TEMPTS := 6
-const PAID_TEMPTS := 6  ## For each time they were bought off, for a while.
 const GUARDS_PUT_OFF := 8
 const WALL_PUTS_OFF := 8
 const BLOOD_FADES := 4  ## Days for a point of it.
@@ -124,10 +121,13 @@ const LAND_REGARD := 50  ## At this they no longer mind so much, and at 100 not 
 const WARNS := Vector2i(8, 11)  ## The day they tell the colony to go,
 const COMES_AFTER := Vector2i(9, 13)  ## and how many days later they come.
 const AGGRESSIVE_SIZE := 110
-const PEACE_AFTER := Vector2i(16, 24)  ## Days until they come to talk. Sooner, if there is a wall.
 
 # --- Peace ---
+const WAR_ODDS := 7  ## Percent each day, at least, that they get ready to come again while there is a war.
 const PEACE_COPPER := 12
+const WAR_COPPER := 8  ## More than that, to end a war that has never been settled.
+const HALF_ODDS := 20  ## Percent, and half of what they think of the colony, that they would take half.
+const ENVOYS := 6  ## People who go to ask for it.
 const PEACE_REGARD := 38
 
 # --- Marching on their town ---
@@ -216,7 +216,6 @@ const BREAKS_FOR_HOME := 55  ## With their town about to burn.
 const LASTS := {0: 780, 1: 560, 2: 560, 3: 120, 4: 900}
 const MEN_BREAK := 34
 const NOTHING_FOR_THEM := 260  ## When all there is to rob is behind the wall.
-const GETS_BACK := 150
 const TOO_LONG := 1500
 const EACH_TAKES := 2  ## Barrels.
 const LOOTING := 45

@@ -386,6 +386,7 @@ func _show_quests() -> void:
 				quest[part].visible = trip["risk"] > 0
 		quest["state"].visible = quest["state"].text != ""
 	war.refresh(_sim)
+	_page.move_child(war, 0 if War.is_at_war(_sim) and War.wants_peace(_sim) else _nowhere.get_index() - 1)
 	_nowhere.visible = left == 0
 	_by_land.visible = _sim.unlock_all or not _sim.ship.keeps_waiting(Defs.OUTPOST)
 
@@ -395,6 +396,6 @@ func _risk(trip: Dictionary) -> String:
 	if risk == 0:
 		return "None"
 	var said := "%s: a %d%% chance of losing up to %d people" % ["Low" if risk <= LOW else ("Fair" if risk <= FAIR else "High"), risk, B.MOST_LOST]
-	if trip["muskets"] == 0:
+	if trip["muskets"] == 0 and not _sim.picks_work:
 		said += ". Less with %d fowling pieces to spare" % B.MUSKETS_TAKEN
 	return said

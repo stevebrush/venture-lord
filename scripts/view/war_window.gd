@@ -1,10 +1,12 @@
 extends "res://scripts/view/modal.gd"
-## Stops the game when they come, for the governor to say what is to be done, and again to hear
-## how it ended. Captain Hale does the talking. It stands to one side, with the place in sight.
+## Stops the game before their town, or while people talk peace there, for the governor to say what is to be done, and to
+## hear how each fight ended. Captain Hale does the talking. It stands to one side, with the place in sight.
 
 signal ordered(order: Battle.Order)
 ## What to say to the neighbors, who have come with a demand.
 signal answered(answer: Patience.Answer)
+## What to offer for peace: one of War.Terms, or less than 0 to come away without it.
+signal offered(terms: int)
 signal read
 ## The player wants the Build window, at this kind of building.
 signal build_wanted(kind: String)
@@ -12,11 +14,14 @@ signal build_wanted(kind: String)
 const Battle := preload("res://scripts/sim/battle.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const Trader := preload("res://scripts/view/portrait.gd")
 const Portrait := preload("res://scripts/view/adviser_portrait.gd")
 const Unlocked := preload("res://scripts/view/unlocked.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
+const War := preload("res://scripts/sim/war.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 
@@ -90,7 +95,7 @@ func _init() -> void:
 	buttons.add_child(done)
 
 
-## They are coming: a button for each thing that can be done, with what he thinks of it.
+## The men are before their town: a button for each thing that can be done, with what he thinks of it.
 func open_alarm(sim: Colony) -> void:
 	_title.text = WarWords.alarm_title(sim)
 	_words.text = "“%s”" % WarWords.alarm(sim)
@@ -98,6 +103,19 @@ func open_alarm(sim: Colony) -> void:
 	_clear_choices()
 	for order in Fighting.choices(sim):
 		_add_choice(order, WarWords.choice(sim, order), WarWords.opinion(sim, order), Fighting.problem(sim, order) == "", func() -> void: ordered.emit(order))
+	visible = true
+
+
+## Those who were sent to ask for peace are in their town.
+func open_talks(sim: Colony) -> void:
+	_title.text = "In the town of the %s" % sim.neighbors.people()["name"]
+	_words.text = "“%s”" % WarWords.talks(sim)
+	_speaks(Trader.trader(), sim.neighbors.people()["leader"])
+	_clear_choices()
+	for terms: War.Terms in War.Terms.values():
+		if terms != War.Terms.CORN or sim.war.taken > 0:
+			_add_choice(terms, WarWords.terms(sim, terms), WarWords.terms_mean(sim, terms), War.peace_problem(sim, terms) == "", func() -> void: offered.emit(terms))
+	_add_choice(-1, "Come home", "There would be no peace.", true, func() -> void: offered.emit(-1))
 	visible = true
 
 
@@ -152,6 +170,8 @@ func open_notice(sim: Colony, given: Dictionary) -> void:
 	_list.hide()
 	_build = said["build"]
 	building.show_building(sim, _build if int(given["kind"]) in FIRST_HEARD else "")
+	if int(given["kind"]) == WarState.Notice.TALKS:
+		building.show_errand(Expedition.Goal.TOWN, "Ask for peace. %d people go to their town. Send them from Explore." % W.ENVOYS)
 	go.visible = _build != ""
 	if go.visible:
 		go.text = "Build a %s" % String(Defs.DEFS[_build]["name"]).to_lower()

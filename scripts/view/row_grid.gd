@@ -7,6 +7,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const HEADING_WIDTH := 72.0
 const INFO_WIDTH := 30.0
 
+var wraps := false  ## Whether long lines go on below, so that what they say never makes the table wider.
 var _rows: Array[Dictionary] = []  ## Each row's controls, made as needed.
 
 
@@ -18,7 +19,7 @@ func _init() -> void:
 
 ## Each row has "heading", and may have "mark" (see Widgets.icon), "text" and its "tint",
 ## with a "picture" before it (a texture),
-## "side", and "button" with an "action", "dot" if that needs doing, and "info" to call for a
+## "side", and "button" with an "action", "shut" if it can't be done now, "dot" if it needs doing, and "info" to call for a
 ## small button beside it that explains. Keeps the controls it has, so a button
 ## isn't replaced in the middle of a click.
 func show_rows(rows: Array[Dictionary]) -> void:
@@ -42,6 +43,7 @@ func show_rows(rows: Array[Dictionary]) -> void:
 		parts["side"].text = row.get("side", "")
 		parts["button"].visible = row.has("button")
 		parts["button"].text = row.get("button", "")
+		parts["button"].disabled = row.get("shut", false)
 		parts["dot"].visible = row.get("dot", false)
 		parts["action"] = row.get("action", Callable())
 		parts["info"].visible = row.has("info")
@@ -55,6 +57,8 @@ func _add_row(index: int) -> Dictionary:
 	Widgets.tint(heading, Widgets.INK_FADED)
 	var text := Widgets.label()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if wraps:
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var picture := Widgets.picture()
 	picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var said := HBoxContainer.new()

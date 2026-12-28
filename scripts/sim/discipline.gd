@@ -252,6 +252,8 @@ static func goes_without(sim: Colony, settler: Settler) -> bool:
 
 ## John Smith's rule, which needs a watch to see it kept.
 static func rule_idle(sim: Colony, on: bool) -> String:
+	if on and sim.picks_work:
+		return "People eat what they earn."
 	if on and not has_watch(sim):
 		return "Build a watch house first, to see it kept."
 	sim.no_work_no_food = on

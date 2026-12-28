@@ -4,8 +4,8 @@ extends RefCounted
 ##
 ## At Jamestown it begins as it did. The first visit, on 18 May 1607, ended in anger over a stolen
 ## hatchet, and about the 26th some two hundred men of several peoples attacked the camp, until
-## the ships' guns broke them up. For a few weeks after that arrows came out of the long grass,
-## and then in June they sent word that they wanted peace, and came to trade.
+## the ships' guns broke them up. For a few weeks after that arrows came out of the long grass. In truth they
+## sent word in June that they wanted peace. Here the player has to send people to their town to ask for it.
 ##
 ## In Survival the player says what the neighbors are like (Place.Temper). Aggressive ones tell the
 ## colony to go in its second week, and come some days later with all their friends. Friendly ones never
@@ -41,7 +41,7 @@ const W := preload("res://scripts/sim/war_balance.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 
 ## Why they are angry.
-enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, PAID, LAND, FIELDS, NUMBERS, SPREAD, BROKE_WORD }
+enum Cause { DISLIKE, OUTPOSTS, WOODS, BLOOD, WEAK, LAND, FIELDS, NUMBERS, SPREAD, BROKE_WORD }
 
 
 ## Whether people think of walls yet: once there has been any trouble, or once they have met the
@@ -80,15 +80,13 @@ static func is_at_war(sim: Colony) -> bool:
 	return sim.war.quarrel >= 0 and not sim.war.is_truce or sim.war.blood >= comes_at(sim)
 
 
-## Whether they won't come near for now, not even to make peace.
+## Whether they won't come near for now to trade.
 static func keeps_away(sim: Colony) -> bool:
 	if not sim.war.is_on:
 		return false
 	if not Town.stands(sim):
 		return true
-	if sim.war.quarrel >= 0 and not sim.war.is_truce:
-		return sim.war.next_raid >= 0 or sim.war.next_snipe >= 0 or sim.war.battle != null
-	return sim.war.blood >= comes_at(sim) or sim.war.next_raid >= 0 or sim.war.battle != null
+	return is_at_war(sim) or sim.war.next_raid >= 0 or sim.war.battle != null
 
 
 ## Whether everything else waits while a fight goes on.
@@ -109,16 +107,15 @@ static func new_day(sim: Colony) -> void:
 	if not war.is_on or sim.settlers.is_empty():
 		return
 	Militia.new_day(sim)
-	if sim.day() % W.BLOOD_FADES == 0:
+	if sim.day() % W.BLOOD_FADES == 0 and not is_at_war(sim):
 		war.blood = maxi(0, war.blood - 1)
-	if war.paid > 0 and sim.day() % 60 == 0:
-		war.paid -= 1
 	Town.new_day(sim)
 	if Town.is_gone(sim):
 		return
 	_begin(sim)
-	_make_truce(sim)
-	_see_the_wall(sim)
+	if war.snipes > 0 and Approach.is_walled(sim):  # There is little to be had by it then.
+		war.snipes = 0
+		war.next_snipe = -1
 	Patience.new_day(sim)
 	if war.battle != null or Ambush.new_day(sim):
 		return
@@ -165,35 +162,6 @@ static func warn_off(sim: Colony) -> void:
 	sim.war.notice(WarState.Notice.WARNING, sim.day())
 
 
-## When they come again after that, it is in peace.
-static func _make_truce(sim: Colony) -> void:
-	var near := sim.neighbors
-	if sim.war.quarrel < 0 or sim.war.is_truce or sim.war.attacks == 0 or near.visit != Neighbors.Visit.COMING:
-		return
-	sim.war.is_truce = true
-	sim.war.blood = 0  # That is over and done with.
-	sim.war.snipes = 0
-	sim.war.next_snipe = -1
-	sim.war.notice(WarState.Notice.TRUCE, sim.day())
-
-
-## Once there is a palisade there is little to be had by shooting out of the grass, and they
-## come to terms. At Jamestown it was finished, and peace offered, in the same week.
-##
-## With no wall they have had enough of it in the end, at Jamestown. Whoever came to look at the
-## colony has to be home again first, as that is when their next visit is planned.
-static func _see_the_wall(sim: Colony) -> void:
-	if sim.war.quarrel < 0 or sim.war.is_truce or sim.war.attacks == 0 or sim.neighbors.visit != Neighbors.Visit.AWAY:
-		return
-	if sim.ship.is_real and sim.day() - sim.war.last_raid >= W.PEACE_BY:
-		sim.neighbors.ticks_left = mini(sim.neighbors.ticks_left, 1)
-	if not Approach.is_walled(sim) or sim.war.snipes == 0:
-		return
-	sim.war.snipes = 0
-	sim.war.next_snipe = -1
-	sim.neighbors.ticks_left = mini(sim.neighbors.ticks_left, W.SUES_AFTER * B.TICKS_PER_DAY)
-
-
 ## What they have against the colony, each with how much it weighs.
 static func causes(sim: Colony) -> Dictionary[Cause, int]:
 	var found: Dictionary[Cause, int] = {}
@@ -205,7 +173,6 @@ static func causes(sim: Colony) -> Dictionary[Cause, int]:
 		Cause.BROKE_WORD: war.broke * W.BROKE_ANGERS,
 		Cause.BLOOD: war.blood,
 		Cause.WEAK: W.WEAK_TEMPTS if Militia.fighters(sim).size() < W.WEAK_BELOW else 0,
-		Cause.PAID: W.PAID_TEMPTS * war.paid,
 		Cause.LAND: _wants_us_gone(sim),
 	}
 	points.merge(Patience.growth(sim))
@@ -237,7 +204,7 @@ static func anger(sim: Colony) -> int:
 
 static func main_cause(sim: Colony) -> Cause:
 	var found := causes(sim)
-	var worst := Cause.DISLIKE
+	var worst := Cause.LAND if is_at_war(sim) else Cause.DISLIKE
 	for cause in found:
 		if found[cause] > found.get(worst, 0):
 			worst = cause
@@ -245,13 +212,14 @@ static func main_cause(sim: Colony) -> Cause:
 
 
 static func may_raid(sim: Colony) -> bool:
-	if sim.war.quarrel >= 0 and not sim.war.is_truce:
+	var is_war := is_at_war(sim)
+	if is_war and (sim.war.attacks == 0 or sim.war.snipes > 0):
 		return false  # What comes then is set already.
 	if Town.is_too_weak_to_raid(sim):
 		return false
 	return (
-		sim.neighbors.is_met and not sim.neighbors.is_about() and sim.day() - sim.war.last_raid >= W.APART
-		and anger(sim) >= comes_at(sim) and not sim.parties.any(func(each: Expedition) -> bool: return each.goal == Expedition.Goal.TOWN)
+		(sim.neighbors.is_met or is_war) and not sim.neighbors.is_about() and sim.day() - sim.war.last_raid >= W.APART
+		and (is_war or anger(sim) >= comes_at(sim)) and not sim.parties.any(func(each: Expedition) -> bool: return each.goal == Expedition.Goal.TOWN)
 	)
 
 
@@ -260,6 +228,8 @@ static func _look_for_a_raid(sim: Colony) -> void:
 	var odds := maxi(2, (anger(sim) - comes_at(sim)) / 4)
 	if sim.day() - sim.war.refused_on < W.REFUSED_LASTS:
 		odds = maxi(odds, W.REFUSED_ODDS)
+	if is_at_war(sim):
+		odds = maxi(odds, W.WAR_ODDS)
 	if sim.rng.randi_range(1, 100) > odds:
 		return
 	sim.war.next_raid = sim.day() + sim.rng.randi_range(W.SIGNS_FIRST.x, W.SIGNS_FIRST.y)
@@ -270,15 +240,13 @@ static func _look_for_a_raid(sim: Colony) -> void:
 static func raid(sim: Colony) -> void:
 	sim.war.attacks += 1
 	sim.war.last_raid = sim.day()
-	if sim.war.quarrel >= 0 and not sim.war.is_truce:
+	if sim.war.quarrel >= 0 and not sim.war.is_truce and sim.war.attacks == 1:
 		sim.war.snipes = W.SNIPES
 		sim.war.next_snipe = sim.day() + sim.rng.randi_range(W.SNIPES_APART.x, W.SNIPES_APART.y)
 		if sim.war.temper == Place.Temper.AGGRESSIVE:
 			Fighting.begin(sim, Battle.Kind.ATTACK, W.AGGRESSIVE_SIZE, burns(W.AGGRESSIVE_SIZE))
 		else:  # They burned nothing that time, with the ship's guns on them. They would have.
 			Fighting.begin(sim, Battle.Kind.ATTACK, W.FIRST_SIZE, 0 if Approach.is_walled(sim) else W.GREAT_BURNS)
-		if not sim.neighbors.is_met:  # They have been to the colony now, and may come in peace.
-			sim.neighbors.plan_visit(W.PEACE_AFTER, sim.rng)
 		return
 	var fields := sim.buildings.filter(func(each: Building) -> bool: return each.is_field() and each.crop.state in [Crop.State.GROWING, Crop.State.RIPE])
 	var kind := Battle.Kind.FIELDS if not fields.is_empty() and sim.rng.randi_range(0, 1) == 0 else Battle.Kind.STORES
@@ -332,7 +300,7 @@ static func _way_there(sim: Colony, count: int) -> Array[Vector2i]:
 ## The guards go first, and then whoever is idle.
 static func _marchers(sim: Colony, count: int) -> Array[int]:
 	var ids: Array[int] = []
-	for settler in Militia.guards(sim) + Militia.fighters(sim).filter(func(each: Settler) -> bool: return each.site == 0):
+	for settler in Militia.guards(sim) + Militia.fighters(sim).filter(func(each: Settler) -> bool: return each.site == 0 or Crews.can_be_called(sim, each)):
 		if ids.size() < count:
 			ids.append(settler.id)
 	return ids
@@ -349,14 +317,20 @@ static func march_food(sim: Colony, count: int) -> int:
 
 
 static func march(sim: Colony, aim: Expedition.Aim, count: int) -> String:
-	var problem := march_problem(sim, count) if aim != Expedition.Aim.TRADE and W.MARCHERS.has(count) else "That can't be done."
+	var problem := march_problem(sim, count) if aim not in [Expedition.Aim.TRADE, Expedition.Aim.PEACE] and W.MARCHERS.has(count) else "That can't be done."
 	if problem != "":
 		return problem
+	_set_out(sim, aim, _marchers(sim, count))
+	return ""
+
+
+static func _set_out(sim: Colony, aim: Expedition.Aim, people: Array[int]) -> void:
+	var count := people.size()
 	var party := Expedition.new()
 	party.goal = Expedition.Goal.TOWN
 	party.aim = aim
 	party.stage = Exploring.trips_done(sim, Expedition.Goal.TOWN)
-	party.members = _marchers(sim, count)
+	party.members = people
 	party.went = count
 	party.by_boat = goes_by_boat(sim, count)
 	party.route = _way_there(sim, count)
@@ -369,7 +343,6 @@ static func march(sim: Colony, aim: Expedition.Aim, count: int) -> String:
 		Crews.send_home(sim, settler)
 		settler.site = party.site()
 	sim.revision += 1
-	return ""
 
 
 ## Barrels of corn in their houses.
@@ -384,6 +357,9 @@ static func reach_town(sim: Colony, party: Expedition) -> void:
 	var there := corn_in_town(sim)
 	near.is_met = true
 	sim.map.explore(sim.map.town, B.TOWN_SIZE + party.sees())
+	if party.aim == Expedition.Aim.PEACE:
+		party.is_bargaining = true
+		return
 	if party.aim == Expedition.Aim.DEMAND:
 		_anger(sim, W.DEMAND_BLOOD, 18)
 		var odds := 20 + men + Militia.average_skill(sim) / 5 + near.regard / 5
@@ -424,49 +400,134 @@ static func stormed(sim: Colony) -> void:
 # --- Peace -------------------------------------------------------------------
 
 
-## Whether there is anything to make peace about.
+## Peace is only ever made in their town, by a few people who go there under a white flag. Nobody in Virginia is
+## known to have carried one, but Captain Newport went among the Kecoughtan in 1607 with his hand on his heart.
+##
+## What they might take: copper, half of it if they can be talked down, their own corn back, or the governor's word not to
+## spread.
+enum Terms { COPPER, HALF, CORN, WORD }
+
+
+## Whether there is anything to make peace about. They won't hear of it before they have attacked.
 static func wants_peace(sim: Colony) -> bool:
-	return sim.war.is_on and not Town.is_gone(sim) and sim.war.attacks > 0 and sim.war.blood > 0 and (sim.war.quarrel < 0 or sim.war.is_truce)
+	return sim.war.is_on and Town.stands(sim) and sim.war.attacks > 0 and (is_at_war(sim) or sim.war.blood > 0)
 
 
-## Pieces of copper that it takes, or barrels of corn, which have to be what was taken.
-static func peace_price(sim: Colony, in_corn: bool) -> int:
-	return sim.war.taken if in_corn else W.PEACE_COPPER + sim.war.blood / 3
+## The first time that somebody could go, the player is told.
+static func think_of_peace(sim: Colony) -> void:
+	if wants_peace(sim) and is_at_war(sim) and not sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.TALKS):
+		sim.war.notice(WarState.Notice.TALKS, sim.day())
 
 
-static func peace_problem(sim: Colony, in_corn: bool) -> String:
-	if sim.war.blood == 0:
-		return "They have nothing against you."
+static func envoys_problem(sim: Colony) -> String:
+	if not wants_peace(sim):
+		return "There is nothing to make peace about."
+	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null:
+		return "A party has already gone there."
+	if sim.neighbors.is_about():
+		return "Some of them are on the way to you, or here."
 	if sim.war.battle != null:
 		return "There is fighting already."
-	var price := peace_price(sim, in_corn)
-	if in_corn and price == 0:
+	if goes_by_boat(sim, W.ENVOYS) and Boats.problem(sim) != "":
+		return Boats.problem(sim)
+	var fit := Exploring.pick(sim, W.ENVOYS).size()
+	if fit < W.ENVOYS:
+		return "Only %d can be spared, and fit to go." % fit
+	if march_food(sim, W.ENVOYS) > Outposts.food_in_store(sim):
+		return "There isn't that much food in store."
+	return "" if not _way_there(sim, W.ENVOYS).is_empty() else "There is no way there."
+
+
+static func send_envoys(sim: Colony) -> String:
+	var problem := envoys_problem(sim)
+	if problem != "":
+		return problem
+	_set_out(sim, Expedition.Aim.PEACE, Exploring.pick(sim, W.ENVOYS))
+	return ""
+
+
+## Those who stand in the town now and wait to be told what to offer, or null.
+static func talks(sim: Colony) -> Expedition:
+	for party in sim.parties:
+		if party.aim == Expedition.Aim.PEACE and party.is_bargaining:
+			return party
+	return null
+
+
+## Pieces of copper that it takes, or barrels of corn for CORN.
+static func peace_price(sim: Colony, terms: Terms) -> int:
+	var copper := W.PEACE_COPPER + (0 if sim.war.is_truce else W.WAR_COPPER) + sim.war.blood / 3
+	return {Terms.COPPER: copper, Terms.HALF: (copper + 1) / 2, Terms.CORN: sim.war.taken, Terms.WORD: 0}[terms]
+
+
+static func peace_problem(sim: Colony, terms: Terms) -> String:
+	var party := talks(sim)
+	if party == null:
+		return "Nobody is there to talk to them."
+	if terms == Terms.HALF and party.was_refused:
+		return "They have said no to that already."
+	if terms == Terms.CORN and sim.war.taken == 0:
 		return "You have taken nothing from them."
-	if in_corn and sim.total_stored(B.Good.CORN) < price:
+	if terms == Terms.CORN and sim.total_stored(B.Good.CORN) < sim.war.taken:
 		return "You don't have that much corn."
-	if not in_corn and sim.copper < price:
+	if terms in [Terms.COPPER, Terms.HALF] and sim.copper < peace_price(sim, terms):
 		return "You don't have enough copper."
 	return ""
 
 
-static func make_peace(sim: Colony, in_corn: bool) -> String:
-	var problem := peace_problem(sim, in_corn)
+## Percent of the times that they would take half.
+static func half_odds(sim: Colony) -> int:
+	return clampi(W.HALF_ODDS + sim.neighbors.regard / 2, 0, 90)
+
+
+static func offer_peace(sim: Colony, terms: Terms) -> String:
+	var problem := peace_problem(sim, terms)
 	if problem != "":
 		return problem
-	var left := peace_price(sim, in_corn)
-	if in_corn:
-		for store in sim.buildings:
-			var gone := mini(left, store.amount(B.Good.CORN))
-			store.add(B.Good.CORN, -gone)
-			left -= gone
-	else:
-		sim.copper -= left
-	sim.war.blood = 0
-	sim.war.taken = 0
-	sim.war.next_raid = -1
+	var party := talks(sim)
+	if terms == Terms.HALF and sim.rng.randi_range(1, 100) > half_odds(sim):
+		party.was_refused = true
+		sim.revision += 1
+		return ""
+	var left := peace_price(sim, terms)
+	match terms:
+		Terms.CORN:
+			for store in sim.buildings:
+				var gone := mini(left, store.amount(B.Good.CORN))
+				store.add(B.Good.CORN, -gone)
+				left -= gone
+		Terms.WORD:
+			sim.war.word = {"asks": Patience.Asks.STAY, "id": 0, "until": sim.day() + W.WORD_LASTS}
+		_:
+			sim.copper -= left
+			sim.neighbors.copper_had += left * 100
+	party.made_peace = true
+	_make_peace(sim)
+	leave_talks(sim)
+	return ""
+
+
+static func _make_peace(sim: Colony) -> void:
+	var war := sim.war
+	war.is_truce = true
+	war.blood = 0
+	war.taken = 0
+	war.snipes = 0
+	war.next_snipe = -1
+	war.next_raid = -1
 	sim.neighbors.regard = maxi(sim.neighbors.regard, W.PEACE_REGARD)
 	sim.neighbors.plan_visit(Vector2i(8, 16), sim.rng)
 	sim.tell({"kind": "peace", "name": sim.neighbors.people()["name"]})
+
+
+## The party starts for home, with peace or without it.
+static func leave_talks(sim: Colony) -> String:
+	var party := talks(sim)
+	if party == null:
+		return "Nobody is there to talk to them."
+	party.is_bargaining = false
+	party.stop = mini(party.stop, 1)
+	sim.revision += 1
 	return ""
 
 
@@ -477,9 +538,11 @@ static func make_peace(sim: Colony, in_corn: bool) -> String:
 ##   {"type": "raise_palisade", "corners": Array[Vector2i], "gates": Array[Vector2i], "bulwarks": Array[Vector2i], "workers": Array[int]}
 ##   {"type": "modify_palisade", "id": int, and the same}
 ##   {"type": "drill", "on": bool}  the men at the bulwarks, on Saturdays
-##   {"type": "alarm", "order": Battle.Order}  what to do, when they come
+##   {"type": "alarm", "order": Battle.Order}  what to do before their town
 ##   {"type": "march", "aim": Expedition.Aim, "count": int}  on their town, for corn
-##   {"type": "make_peace", "in_corn": bool}  or in copper
+##   {"type": "send_envoys"}  to their town, to ask for peace
+##   {"type": "offer_peace", "terms": War.Terms}  once they are there
+##   {"type": "leave_talks"}  without any
 ##   {"type": "answer", "answer": Patience.Answer}  to what they have asked for
 static func apply(sim: Colony, command: Dictionary) -> String:
 	if not sim.war.is_on:
@@ -497,9 +560,13 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return march(sim, command["aim"], command["count"])
 		"answer":
 			return Patience.answer(sim, command["answer"])
-		"make_peace":
-			return make_peace(sim, command["in_corn"])
+		"send_envoys":
+			return send_envoys(sim)
+		"offer_peace":
+			return offer_peace(sim, command["terms"])
+		"leave_talks":
+			return leave_talks(sim)
 	return "Unknown command."
 
 
-const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "drill", "alarm", "march", "make_peace", "answer"]
+const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "drill", "alarm", "march", "send_envoys", "offer_peace", "leave_talks", "answer"]

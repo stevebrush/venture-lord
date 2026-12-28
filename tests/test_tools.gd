@@ -188,9 +188,11 @@ func test_bad_food_comes_before_none() -> void:
 
 	# With nothing else, they eat it. It tastes bad, and makes them ill.
 	beach.add(B.Good.FOOD, -beach.amount(B.Good.FOOD))
-	beach.add(B.Good.BAD, 60)
 	var tainted := _taint(sim)
-	_run(sim, 14)
+	for day in 14:
+		beach.add(B.Good.FOOD, -beach.amount(B.Good.FOOD))
+		beach.add(B.Good.BAD, 60 - beach.amount(B.Good.BAD))
+		_run(sim, 1)
 	ate_bad = sim.settlers.filter(func(each: Settler) -> bool: return each.ate > 0).size()
 	check(ate_bad > 50, "only %d ate what there was" % ate_bad)
 	check(_taint(sim) > tainted + 300, "it did them no harm: %d, from %d" % [_taint(sim), tainted])
@@ -236,7 +238,7 @@ func test_bad_food_is_told_apart() -> void:
 			check(beach.amount(B.Good.BAD) > 0, "no food went bad")
 			beach.add(B.Good.FOOD, -beach.amount(B.Good.FOOD))
 	beach.add(B.Good.FOOD, 40)
-	for good: B.Good in B.FRESH:
+	for good: B.Good in B.ROTTEN:
 		var bad: B.Good = B.ROTTEN[good]
 		check(beach.amount(bad) > 0 and beach.amount(good) + beach.amount(bad) <= 60, "kind %d: %d good and %d bad" % [good, beach.amount(good), beach.amount(bad)])
 	check(beach.amount(B.Good.BAD_CATCH) > beach.amount(B.Good.BAD) * 2, "the catch doesn't go first")
@@ -244,16 +246,15 @@ func test_bad_food_is_told_apart() -> void:
 	check_eq([beach.bad(), beach.food()], [0, beach.fresh()], "bad barrels left, and barrels")
 
 
-## With plenty to eat people throw out what has gone bad. When there is little, they keep it.
-func test_bad_food_is_thrown_out_unless_food_is_short() -> void:
+## People throw out what has gone bad, however little there is to eat.
+func test_bad_food_is_thrown_out() -> void:
 	for plenty: bool in [true, false]:
 		var sim := _colony()
 		_empty_the_stores(sim)
 		sim.buildings[0].add(B.Good.FOOD, 400 if plenty else 10)
 		sim.buildings[0].add(B.Good.BAD, 6)
-		check_eq(Food.days_of_food(sim) >= B.KEEPS_BAD_BELOW, plenty, "whether there is plenty")
 		Food.new_day(sim)
-		check_eq(sim.buildings[0].bad(), 0 if plenty else 6, "bad barrels left, with plenty %s" % plenty)
+		check_eq(sim.buildings[0].bad(), 0, "bad barrels left, with plenty %s" % plenty)
 
 
 ## Food only goes bad in stores, and what the cooks have stays as it was when they fetched it.
@@ -288,23 +289,6 @@ func test_bad_food_comes_as_fast_as_is_told() -> void:
 	check(absf(beach.amount(B.Good.BAD) - told * 2) <= 1.5, "%d went bad in two days, and %.1f a day was told" % [beach.amount(B.Good.BAD), told])
 
 
-func test_bad_food_keeps_people_alive_longer() -> void:
-	var lived := {}
-	for keeps: bool in [true, false]:
-		var sim := _colony()
-		sim.apply_command({"type": "dev_needs", "on": true})
-		_empty_the_stores(sim)
-		sim.buildings[0].add(B.Good.FOOD, 20)
-		sim.buildings[0].add(B.Good.BAD, 15)
-		if not keeps:
-			sim.apply_command({"type": "clear_bad", "id": sim.buildings[0].id})
-		lived[keeps] = 0
-		for i in 60 * B.TICKS_PER_DAY:
-			sim.tick()
-			lived[keeps] += sim.settlers.size()
-	check(lived[true] > lived[false] + 200 * B.TICKS_PER_DAY, "ticks lived: %s" % lived)
-
-
 func _taint(sim: Colony) -> int:
 	var total := 0
 	for settler in sim.settlers:
@@ -321,8 +305,10 @@ func test_bad_food_is_less_bad_cooked() -> void:
 		if is_cooked:
 			var fire := _kitchen(sim, sim.map.landing - Vector2i(6, 0))
 			_staff(sim, fire, 4)
-		_run(sim, 16)
-		harm[is_cooked] = sim.settlers.map(func(each: Settler) -> int: return each.ate).max()
+		for day in 16:  # What is left is thrown out every day.
+			sim.buildings[0].add(B.Good.BAD, 80 - sim.buildings[0].amount(B.Good.BAD))
+			_run(sim, 1)
+		harm[is_cooked] = sim.settlers.map(func(each: Settler) -> int: return each.ate).filter(func(each: int) -> bool: return each > 0).min()
 	check_eq(harm[false], B.BAD_COLD, "eaten cold")
 	check(harm[true] > 0 and harm[true] <= B.BAD_COOKED, "eaten cooked: %d" % harm[true])
 
@@ -335,12 +321,10 @@ func test_bad_food_spreads_until_it_is_thrown_out() -> void:
 		for settler in sim.settlers:  # Only the food is to be watched.
 			settler.site = 0
 		for i in 40 * B.TICKS_PER_DAY:
-			sim.tick()  # Nobody eats, so nobody throws anything out unasked.
+			sim.tick_count += 1
+			Food.spoil(sim, sim.buildings[0])
 			if not keeps:
 				sim.apply_command({"type": "clear_bad", "id": sim.buildings[0].id})
-			for settler in sim.settlers:
-				settler.burned = 0
-				settler.hunger = 0
 		left[keeps] = sim.buildings[0].amount(B.Good.FOOD)
 		check(keeps or sim.buildings[0].amount(B.Good.BAD) <= 3, "%d bad barrels kept" % sim.buildings[0].amount(B.Good.BAD))
 	print("fresh left after 40 days, by whether bad food is kept: %s" % left)

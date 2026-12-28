@@ -1150,6 +1150,19 @@ In 1608 about four acres were cleared. In 1609 Smith claimed 30 to 40 acres plan
 
 **Religion.** Daily prayers and Sunday service were required, though from Hunt's death in early 1608 until Bucke's arrival in 1610 there was little or no regular ministry.
 
+**Drink and company.**
+
+- **No alehouse is recorded in 1607–1617.** Smith says that once the ships left in 1607 there was neither tavern nor beer-house, nor anywhere to turn but the common kettle. [A] Nothing found so far shows one before the 1620s. [B]
+- **Brewing.** Later colonists brewed for themselves, with barley for choice, but also corn, oats, wheat and rye, and much of it was women's work at home. Complaints of bad beer are recorded. (National Park Service) [B] In the fort, the Factory may have been used for malting. A building with ovens dug at the later town, in use about 1625–1660, and another of about 1623–1650 may have been brewhouses. [C]
+- **Pastimes.** About 70 dice have been dug up at the fort, with gaming pieces, probably for tables games such as Irish, and chessmen. (HJ) [A] Hamor's bowlers of May 1611 are the only game that a text describes.
+
+**What an English alehouse or ordinary was like, for comparison.** None of this describes Virginia before 1617.
+
+- **The words.** An *alehouse* sold ale, a *tavern* wine, and an *ordinary* a meal at a set hour and price. "Public house" seems to date only from the late 17th century. [B]
+- **An ordinary in London, 1609.** Dekker mocks one in *The Gull's Hornbook*: guests come at about half past eleven, talk and smoke until the meat is served, pay a set price, twelve pence at a good one, and stay for dice and cards. A woman runs the house. It is satire. [B]
+- **The sign.** A pole with a bush of leaves or hops over the door told people that there was ale. Painted signs came beside it. [B]
+- **In Virginia, later.** From the 1640s the Assembly licensed the keepers of ordinaries, fixed prices, required English measures and punished watered drink. One that was probably an ordinary, of the 1670s, was dug up at Jamestown: four rooms in a row, a cold one in the middle, and a cellar with bottle glass, charred timber and a brass spigot. [B] Widows and other women kept many of them later in the colonial period. [B]
+
 **Clothes and arms.** Wool, linen, canvas and leather; helmets and breastplates on guard. Matchlocks and snaphances, swords, pikes, halberds, small round shields. Wool and armor were miserable in summer.
 
 **Women.** Two in autumn 1608, then some dozens at most from August 1609. Many died that winter. About 20 more came with Gates in August 1611. In 1616 there were 65 women and children together.
@@ -1184,6 +1197,8 @@ These do not belong at all:
 | "Brides" sent by the Company | 1620 |
 | Large private plantations | Agreed from 1617, mostly settled from 1618–19 |
 | The great attack on the colony | 1622 |
+| An alehouse, tavern or ordinary | None recorded in these years. Licensed ordinaries from the 1640s |
+| The words "public house" | Late 17th century |
 | Log cabins, glass windows, brick houses | Not used |
 | Turkeys and corn as "Thanksgiving" with pilgrims | Plymouth, 1621 |
 | Plains-style feather headdresses, tipis, horses ridden by native people | Wrong region and period |
@@ -1198,6 +1213,7 @@ These are open. Choose freely, but do not present the choice as fact.
 
 - The exact shape of the 1608 five-sided fort.
 - The size, number and arrangement of ordinary houses.
+- Whether anyone kept a house for drinking in the first ten years, and who brewed what. A letter of the 1620s is said to blame the colony for drinking water, and Smith is said to mention two brewhouses by 1629, but neither was found and read for this document.
 - How water was carried and stored, and whether anyone ever fetched it from a spring.
 - Whether the fort had a real watchtower, and what it looked like.
 - What became of the grain sown in 1607.
@@ -1300,6 +1316,17 @@ These are open. Choose freely, but do not present the choice as fact.
 - Green Spring: <https://www.nps.gov/jame/learn/historyculture/green-spring-plantation.htm>
 - Springs in the Virginia coastal plain: <https://www.nps.gov/colo/learn/nature/groundwater.htm>
 - London's water-bearers, their petition of about 1600: <https://mapoflondon.uvic.ca/PETI1.htm>. How they carried it, from a modern local history: <https://pasttense.co.uk/2020/09/29/today-in-london-financial-history-1613-north-londons-new-river-opens-the-earliest-pfi/>
+
+### Drink, ordinaries and pastimes
+
+- Smith on 1607, *Generall Historie*, book 3, chapter 2: <https://encyclopediavirginia.org/primary-documents/smith-chapter-2-book-3-of-the-generall-historie-of-virginia-new-england-and-the-summer-isles-by-john-1624/>
+- Dekker, *The Gull's Hornbook* (1609), chapter 5: <https://gutenberg.org/cache/epub/44855/pg44855-images.html>
+- A tavern of the 1670s at Jamestown, and the laws on ordinaries: <https://www.nps.gov/jame/learn/historyculture/new-towne-a-jamestown-tavern-site-1670s.htm>
+- Brewing: <https://www.nps.gov/jame/learn/historyculture/brewing-in-the-seventeenth-century.htm>. The Factory: <https://historicjamestowne.org/archaeology/map-of-discoveries/the-factory/>
+- The possible brewhouses of the later town: <https://gutenberg.org/files/16277/16277-h/16277-h.htm> and <https://gutenberg.org/cache/epub/40080/pg40080-images.html>
+- Alehouse signs: <https://warwick.ac.uk/fac/cross_fac/iatl/reinvention/archive/volume4issue1/dent/>. The words for them: <https://www.wikipedia.org/wiki/Pub>
+- Women who kept taverns, known here through its summary: <https://www.researchgate.net/publication/236718235_Keeping_the_Trade_The_Persistence_of_Tavernkeeping_among_Middling_Women_in_Colonial_Virginia>
+- Dice: <https://historicjamestowne.org/?p=41014>. Gaming pieces: <https://historicjamestowne.org/collections/artifacts/gaming-pieces-2/>. Chessmen: <https://historicjamestowne.org/collections/artifacts/gaming-pieces/>
 
 ### Animals
 

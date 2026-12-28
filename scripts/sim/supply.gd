@@ -6,11 +6,13 @@ const Boats := preload("res://scripts/sim/boats.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
 const Planters := preload("res://scripts/sim/planters.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
@@ -96,10 +98,15 @@ static func _unload(sim: Colony) -> void:
 		sim.staves -= B.ORDER_STAVES
 	sim.buildings[0].add(B.Good.FOOD, food)
 	sim.buildings[0].add(B.Good.AXE, cargo["axes"])
-	sim.buildings[0].add(B.Good.HOOKS, cargo["hooks"])
-	sim.buildings[0].add(B.Good.MUSKET, cargo["muskets"])
+	var hooks: int = 0 if sim.picks_work else cargo["hooks"]
+	var muskets: int = 0 if sim.picks_work else cargo["muskets"]
+	sim.buildings[0].add(B.Good.HOOKS, hooks)
+	sim.buildings[0].add(B.Good.MUSKET, muskets)
 	sim.copper += int(cargo["copper"])
 	sim.war.arms += W.ARMS_SENT
+	if sim.picks_work:
+		Crops.take_in(sim, Crops.BY_SHIP)
+		sim.casks += PublicHouse.CASKS_BY_SHIP
 	var wives := 0
 	if sim.ship.landings.size() + 1 >= B.FAMILIES_FROM:
 		wives = ceili(cargo["people"] / float(B.WIVES_SENT))
@@ -113,7 +120,7 @@ static func _unload(sim: Colony) -> void:
 	Rats.come_ashore(sim)
 	sim.ship.landings.append({
 		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": cargo["axes"],
-		"hooks": cargo["hooks"], "muskets": cargo["muskets"],
+		"hooks": hooks, "muskets": muskets,
 		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "bonus": given,
 	})
 	sim.ship.hold = voyage.get("hold", 0)

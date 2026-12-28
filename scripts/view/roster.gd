@@ -220,7 +220,7 @@ func _refresh() -> void:
 	if count >= most:
 		_needs.text += " Untick someone to choose another%s." % (", or do with fewer" if varies else "")
 	elif count >= Crews.workers_max(_sim, _building):
-		_needs.text += " There are no %s left for more." % Crews.TOOL_NAMES.get(Tools.needed_at(_building), "tools")
+		_needs.text += " There are no %s left for more." % Crews.TOOL_NAMES.get(Tools.needed_at(_sim, _building), "tools")
 	elif not _rows.keys().any(func(id: int) -> bool: return not _picked.has(id) and _can_add(id)):
 		_needs.text += " Nobody else is idle."
 

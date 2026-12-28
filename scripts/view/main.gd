@@ -5,6 +5,8 @@ extends Node3D
 ## Start on a chosen map with:  Godot --path . -- --seed=42
 ## and the sea on other sides with:  --sea=west  or, for a cape,  --sea=south,east
 
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -61,6 +63,7 @@ const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.SAIL_CHURCH: B.SAIL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
+	Defs.PUBLIC_HOUSE: Needs.WITHIN, Defs.INFIRMARY: Needs.WITHIN, Defs.WORKSHOP: Repairs.REACH,
 	Defs.WATER_HOUSE: B.WATER_HOUSE_REACH, Defs.WATCHTOWER: W.GUARDS_COVER,
 }
 
@@ -128,8 +131,6 @@ var _mouse := Vector2.ZERO  ## Where it last moved to.
 var _grabbed := -1  ## The corner of it that the mouse went down on, or -1,
 var _grabbed_at := Vector2.ZERO  ## and where that was.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
-var _dragging := false
-var _drag_from := Vector2i.ZERO
 ## Checking a spot searches the whole map, so only do it when something changes.
 var _checked_cell := Vector2i(-1, -1)
 var _checked_revision := -1
@@ -218,9 +219,6 @@ func _ready() -> void:
 			_walls.open(sim)
 	)
 	_hud.wall_menu.chosen.connect(_change_corner)
-	_hud.window.marking_started.connect(func() -> void: set_tool(Hud.Tool.MARK))
-	_hud.trees.trees_reset.connect(_reset_trees)
-	_hud.trees.finished.connect(put_tool_away)
 	_hud.window.workers_opened.connect(put_tool_away)
 	_hud.window.workers_finished.connect(_on_workers_finished)
 	_hud.window.ordered.connect(command)
@@ -233,6 +231,12 @@ func _ready() -> void:
 			_hud.war.hide()
 			_map.eye.locked = false
 			_watch_the_fight()
+			_stop_for_player()
+	)
+	_hud.war.offered.connect(func(terms: int) -> void:
+		if command({"type": "leave_talks"} if terms < 0 else {"type": "offer_peace", "terms": terms}):
+			_hud.war.hide()
+			_map.eye.locked = false
 			_stop_for_player()
 	)
 	_hud.war.answered.connect(func(answer: int) -> void:
@@ -264,6 +268,8 @@ func _ready() -> void:
 	_hud.people_toggled.connect(toggle_people)
 	_hud.people.closed.connect(toggle_people)
 	_hud.people.person_chosen.connect(_find_person)
+	_hud.person.find_wanted.connect(func(id: int) -> void: _find_person(id, _hud.person))
+	_hud.person.closed.connect(_hud.person.hide)
 	_hud.overview.show_map(sim)
 	_hud.building_turned.connect(turn_building)
 	_hud.overview.place_chosen.connect(func(cell: Vector2) -> void: _map.eye.look_at_place(cell))
@@ -362,7 +368,7 @@ func _process(delta: float) -> void:
 	if sim.war.battle == null:
 		_is_watching = false
 	elif not _is_watching and not _is_stopped() and sim.war.battle.order != Battle.Order.WAITING:
-		_watch_the_fight()  # One that nobody had to be asked about, in their town.
+		_watch_the_fight()  # Nobody is asked about one, unless it is in their town.
 	if not _is_stopped() and not _stop_for_player():
 		_clock += delta * _speed * Pace.ticks_per_second()
 	var ticks := int(_clock)
@@ -377,7 +383,7 @@ func _process(delta: float) -> void:
 			break
 	var shown_speed := 0 if _is_stopped() else mini(_speed, FASTEST_SHOWN)
 	var animation_delta := delta * mini(_speed, FASTEST_SHOWN)
-	var is_choosing := _tool == Hud.Tool.MARK or (_tool == Hud.Tool.BUILD and _kind == Defs.LUMBER_CAMP)
+	var is_choosing := _tool == Hud.Tool.BUILD and _kind == Defs.LUMBER_CAMP
 	_map.show_grid = _tool != Hud.Tool.LOOK
 	_map.show_state(sim, _clock, delta, shown_speed, _camp_in_view(), is_choosing)
 	_map.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
@@ -387,8 +393,6 @@ func _process(delta: float) -> void:
 	_weather.show_state(sim.weather, Winter.is_snowing(sim), delta, animation_delta)
 	if sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
-	_hud.trees.visible = _tool == Hud.Tool.MARK and _selected != 0
-	_hud.trees.refresh(sim, _selected)
 	_hud.palisade.visible = _tool == Hud.Tool.WALL
 	_hud.wall_menu.visible = _hud.wall_menu.visible and _tool == Hud.Tool.WALL
 	_hud.window.visible = _tool == Hud.Tool.LOOK and not _hud.build.visible and (_selected != 0 or _plan != null)
@@ -397,7 +401,7 @@ func _process(delta: float) -> void:
 	_hud.show_planning(_is_planning())
 	_hud.overview.refresh(_map.eye, delta)
 	var shown := sim.building_by_id(_selected)
-	_hud.show_dev(sim, shown != null and not shown.done)
+	_hud.show_dev(sim, shown != null and not shown.done and not shown.is_ruin())
 	_show_mouse(get_viewport().get_mouse_position())
 
 
@@ -422,7 +426,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.pressed:
 				_press(event.position)
 			else:
-				_release(_map.cell_at(event.position))
+				_release()
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			if _tool != Hud.Tool.WALL:
 				put_tool_away()
@@ -486,9 +490,9 @@ func _is_stopped() -> bool:
 	)
 
 
-## Whether the player is choosing what to build, or where. Nothing happens meanwhile, and nobody interrupts.
+## Whether the player is placing a building or planning a wall. Nothing happens meanwhile, and nobody interrupts.
 func _is_planning() -> bool:
-	return _tool != Hud.Tool.LOOK or _plan != null or _hud.build.visible
+	return _tool != Hud.Tool.LOOK or _plan != null
 
 
 func _has_ended() -> bool:
@@ -522,6 +526,9 @@ func _stop_for_player() -> bool:
 	elif sim.war.battle != null and sim.war.battle.order == Battle.Order.WAITING:
 		_stop_for_war(Vector2(sim.war.battle.place).lerp(Vector2(sim.war.battle.from), 0.35))
 		_hud.war.open_alarm(sim)
+	elif War.talks(sim) != null:
+		_stop_for_war(Vector2(sim.map.town))
+		_hud.war.open_talks(sim)
 	elif not sim.war.demand.is_empty():
 		_stop_for_war(Vector2.INF)
 		_hud.war.open_demand(sim)
@@ -623,7 +630,6 @@ func set_tool(tool: Hud.Tool, kind := "") -> void:
 	_tool = tool
 	_kind = kind
 	_checked_revision = -1
-	_dragging = false
 	_grabbed = -1
 	_hud.wall_menu.hide()
 	if tool == Hud.Tool.WALL:
@@ -666,6 +672,8 @@ func _back_out() -> void:
 		toggle_stores()
 	elif _hud.people.visible:
 		toggle_people()
+	elif _hud.person.visible:
+		_hud.person.hide()
 	elif _hud.window.visible:
 		close_window()
 	else:
@@ -688,6 +696,7 @@ func open_building(id: int) -> void:
 	put_tool_away()
 	_hud.explore.hide()
 	_hud.build.hide()
+	_hud.person.hide()
 	_selected = id
 	_plan = null
 	_hud.window.show_overview()
@@ -862,18 +871,15 @@ func _place(kind: String, cell: Vector2i) -> void:
 	_check_plan()
 
 
-## Starts a building, and opens its window. A lumber camp needs to be told which trees to
-## cut, so that comes next.
+## Starts a building, and closes the window: its people see to the rest.
 func _start(plan: Building, workers: Array[int]) -> void:
 	var trees: Array[Vector2i] = []
 	if not command({
 		"type": "place_building", "kind": plan.kind, "cell": plan.cell, "trees": trees,
-		"facing": plan.facing, "workers": workers,
+		"facing": plan.facing, "workers": workers, "crop": plan.crop.kind,
 	}):
 		return
-	open_building(sim.buildings.back().id)
-	if plan.kind == Defs.LUMBER_CAMP:
-		set_tool(Hud.Tool.MARK)
+	close_window()
 
 
 func _start_plan() -> void:
@@ -902,16 +908,6 @@ func _on_workers_finished(workers: Array[int], chosen: bool) -> void:
 		command({"type": "send_workers", "id": _selected, "workers": workers})
 
 
-## Chooses trees for the camp in the window.
-func _choose_trees(area: Rect2i) -> void:
-	command({"type": "mark_trees", "camp": _selected, "rect": area, "marked": true})
-
-
-## Drops every tree chosen for the camp, to start again.
-func _reset_trees() -> void:
-	command({"type": "mark_trees", "camp": _selected, "rect": WorldMap.WHOLE, "marked": false})
-
-
 ## The camp whose trees should stand out, or 0.
 func _camp_in_view() -> int:
 	var building := sim.building_by_id(_selected)
@@ -931,9 +927,6 @@ func _press(at: Vector2) -> void:
 		_go_to(_map.sign_clicked(at))
 		return
 	match _tool:
-		Hud.Tool.MARK:
-			_dragging = true
-			_drag_from = cell
 		Hud.Tool.WALL:
 			_press_wall(cell, at)
 		Hud.Tool.BUILD:
@@ -943,7 +936,12 @@ func _press(at: Vector2) -> void:
 				_place(_kind, _footprint(cell).position)
 		_:
 			var building := _map.building_at(sim, at)
-			if _map.are_visitors_at(at):
+			var who := _map.settler_at(sim, at) if sim.picks_work and (building == null or building.is_open() or building.kind == Defs.LANDING) else null
+			if who != null and not _hud.window.is_choosing_workers():
+				open_building(0)
+				_close_windows()
+				_hud.person.open(sim, who.id)
+			elif _map.are_visitors_at(at):
 				open_building(Trading.meeting_place(sim).id)
 			elif building != null:
 				open_building(building.id)
@@ -951,14 +949,9 @@ func _press(at: Vector2) -> void:
 				open_building(0)
 
 
-func _release(cell: Vector2i) -> void:
+func _release() -> void:
 	if _grabbed >= 0:
 		_let_go_of_corner()
-		return
-	if not _dragging:
-		return
-	_dragging = false
-	_choose_trees(_span(_drag_from, cell))
 
 
 # --- Planning a palisade -----------------------------------------------------
@@ -1051,8 +1044,7 @@ func _agree_on_wall() -> void:
 		open_building(id)
 
 
-## The palisade that is planned, or the one in the window, with what a bulwark protects of it. While
-## trees are being chosen for a lumber camp, a plan stays in sight, to show which are in its way.
+## The palisade that is planned, or the one in the window, with what a bulwark protects of it.
 func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
 	_map.wall_sides.clear()
 	var selected := sim.building_by_id(_selected)
@@ -1066,7 +1058,7 @@ func _show_walls(cell: Vector2i, mouse: Vector2) -> void:
 		if _hud.wall_menu.visible:
 			_hud.wall_menu.follow(_map.screen_at(Vector2(_hud.wall_menu.spot["cell"])), _hud.palisade.get_global_rect())
 		_hud.palisade.refresh(sim, _walls, _crew_for_wall().size())
-	if _tool == Hud.Tool.WALL or _tool == Hud.Tool.MARK and _walls.made != null:
+	if _tool == Hud.Tool.WALL:
 		var is_drawing := _walls.doing == WallTool.Doing.DRAWING
 		var held := Colony.NOWHERE
 		if _walls.doing == WallTool.Doing.MOVING:
@@ -1125,8 +1117,6 @@ func _show_mouse(mouse: Vector2) -> void:
 	_show_walls(_map.cell_at(_mouse), _mouse)
 	if _tool == Hud.Tool.WALL:
 		pass
-	elif _dragging:
-		_map.outline(_map.cursor, _span(_drag_from, cell), Outline.AREA)
 	elif _tool == Hud.Tool.BUILD:
 		var rect := _footprint(cell)
 		if rect.position != _checked_cell or sim.revision != _checked_revision:
@@ -1137,8 +1127,6 @@ func _show_mouse(mouse: Vector2) -> void:
 			_spot_color = _color_for(plan)
 			_map.show_ghost(plan if _spot_problem == "" else null, _has_drawback(plan))
 		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
-	elif _tool == Hud.Tool.MARK:
-		_map.outline(_map.cursor, Rect2i(cell, Vector2i.ONE), Outline.AREA)
 	else:
 		_map.cursor.clear_area()
 	_hud.show_under_mouse(_describe(cell, mouse))
@@ -1171,7 +1159,8 @@ func _middle_of(rect: Rect2i) -> Vector2:
 
 ## A ring for how far a building reaches, while one is being placed or is chosen, and
 ## for a watch house, which stores it would guard, and for a well, who gets water from it or
-## would. Others of its kind have fainter ones.
+## would. Others of its kind have fainter ones. Whatever is being placed, there are rings round the cook fires and
+## kitchens too, to show where people would get hot meals.
 func _show_reach(cell: Vector2i) -> void:
 	var kind := ""
 	var rect := Rect2i()
@@ -1189,6 +1178,11 @@ func _show_reach(cell: Vector2i) -> void:
 	_map.guarded.clear()
 	_map.watered.clear()
 	_map.show_wells([], 0.0)
+	var is_placing := _tool == Hud.Tool.BUILD or _plan != null
+	var cooking: Array[Vector2] = []
+	if is_placing or kind in COOKING:
+		cooking = _where_they_cook(Rect2i() if _tool == Hud.Tool.BUILD else rect)
+	_map.show_food(cooking, B.EATS_WITHIN)
 	if radius <= 0.0:
 		_map.reach.hide_ring()
 		_map.show_other_reaches([], 0.0)
@@ -1197,14 +1191,15 @@ func _show_reach(cell: Vector2i) -> void:
 	_map.show_reach(middle, radius)
 	var others: Array[Vector2] = []
 	for other in sim.buildings:
-		if kind != Defs.HOUSE and (other.kind == kind or (other.kind in COOKING and kind in COOKING)) and other.rect() != rect:
+		if kind != Defs.HOUSE and kind not in COOKING and other.kind == kind and other.rect() != rect:
 			others.append(_middle_of(other.rect()))
 	_map.show_other_reaches(others, radius)
-	if (_tool == Hud.Tool.BUILD or _plan != null) and kind in [Defs.KITCHEN, Defs.HOUSE]:  # A kitchen has to be inside one of these, and a house had better be.
+	var may_be_a_kitchen: bool = kind == Defs.KITCHEN or kind == Defs.COOK_FIRE and sim.picks_work
+	if is_placing and (may_be_a_kitchen or kind == Defs.HOUSE):  # A kitchen has to be inside one of these, and a house had better be.
 		var wells := Water.wells(sim).map(func(each: Building) -> Vector2: return _middle_of(each.rect()))
 		if kind == Defs.KITCHEN:
 			wells.append_array(sim.buildings.filter(func(each: Building) -> bool: return each.done and WaterHouse.is_one(each)).map(func(each: Building) -> Vector2: return _middle_of(each.rect())))
-		_map.show_wells(Array(wells, TYPE_VECTOR2, "", null), B.KITCHEN_REACH if kind == Defs.KITCHEN else float(B.WELL_REACH))
+		_map.show_wells(Array(wells, TYPE_VECTOR2, "", null), B.KITCHEN_REACH if may_be_a_kitchen else float(B.WELL_REACH))
 	if kind in [Defs.WELL, Defs.WATER_HOUSE]:
 		var well := _plan if _plan != null else selected
 		if _tool == Hud.Tool.BUILD:
@@ -1215,6 +1210,15 @@ func _show_reach(cell: Vector2i) -> void:
 		for store in sim.buildings:
 			if store.is_food_store() and Vector2(store.rect().get_center()).distance_to(Vector2(rect.get_center())) <= radius:
 				_map.guarded.append(store.id)
+
+
+## The middles of the cook fires and kitchens that have cooks or are being built, but for one that stands at `but_for`.
+func _where_they_cook(but_for: Rect2i) -> Array[Vector2]:
+	var found: Array[Vector2] = []
+	for each in sim.buildings:
+		if each.kind in COOKING and not each.dismantling and each.rect() != but_for and not Kitchens.is_unmanned(sim, each):
+			found.append(_middle_of(each.rect()))
+	return found
 
 
 ## The way to the water, while a water house is being placed or is chosen, and the ways that a watchtower could guard.
@@ -1249,8 +1253,8 @@ func _color_for(plan: Building) -> Color:
 ## food would spoil, or corn would do badly or not grow this year.
 func _has_drawback(plan: Building) -> bool:
 	return plan.is_damp_store() or plan.is_boggy_home() or (plan.kind == Defs.WELL and not plan.sweet) or (
-		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or not Farming.grows_this_year(sim, plan))
-	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER] and Effectiveness.of_spot(sim, plan).any(
+		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
+	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
 	))
 
@@ -1310,6 +1314,9 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var sharing := Hunting.camps_sharing(sim, camp)
 			var deer := "About %d deer within reach, and %s" % [Hunting.deer_near(sim, camp) / B.DEER, Widgets.fowl_state(camp.wet)]
 			return deer if sharing == 0 else "%s. Shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
+		if _kind == Defs.WORKSHOP:
+			var close := Repairs.in_reach(sim, _plan_at(cell).rect()).size()
+			return "%s close enough to mend" % ("Nothing is" if close == 0 else "1 building is" if close == 1 else "%d buildings are" % close)
 		if _kind == Defs.COOPERAGE:
 			var near := Coopering.stores_near(sim, _plan_at(cell).rect())
 			if near.is_empty():
@@ -1323,10 +1330,12 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		if _kind == Defs.FISHING_STAGE:
 			var dock := _plan_at(cell)
 			return "Here: %s" % Widgets.spot_state(sim, Fishing.fish_left(sim, dock))
-		if _kind == Defs.FIELD and _spot_color == Outline.GOOD:
+		if _kind == Defs.FIELD and _spot_color == Outline.GOOD and not sim.picks_work:
 			return "Dark earth, the best for corn"
 		if _kind == Defs.FIELD:
 			var field := _plan_at(cell)
+			if sim.picks_work:
+				return "%s%s" % [{"ordinary": "Thin soil", "marsh": "Marsh, where everything does badly"}.get(Widgets.soil(field.crop.soil), "Dark earth, the best there is"), ". A hillside, so it would be dug in rows" if field.crop.on_hill else ""]
 			if not Farming.can_plant(sim):
 				return "Corn won't grow here until next year"
 			if not Farming.grows_this_year(sim, field):
@@ -1417,13 +1426,6 @@ func turn_building() -> void:
 	if _tool == Hud.Tool.BUILD and Defs.can_turn(_kind):
 		_facing = (_facing + 1) % 4
 		_checked_revision = -1
-
-
-## The part of the map between two cells, whichever way it was dragged.
-func _span(a: Vector2i, b: Vector2i) -> Rect2i:
-	var low := a.min(b)
-	var rect := Rect2i(low, a.max(b) - low + Vector2i.ONE)
-	return rect.intersection(WorldMap.WHOLE)
 
 
 ## Jamestown, unless other land has been asked for: with "--sea" to say where the sea is, or

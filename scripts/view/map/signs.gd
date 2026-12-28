@@ -4,7 +4,7 @@ extends RefCounted
 
 const Pen := preload("res://scripts/view/pen.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING }
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -43,6 +43,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _needs_well()
 			Kind.NEEDS_WOOD:
 				_made[kind] = _needs_wood()
+			Kind.NEEDS_MENDING:
+				_made[kind] = _needs_mending()
 			Kind.SPOILED:
 				_made[kind] = _spoiled()
 			Kind.GRAVES_FULL:
@@ -199,6 +201,16 @@ static func _needs_wood() -> Dictionary:
 	for i in 3:  # A snowflake over them.
 		var arm := Vector2.from_angle(PI * i / 3.0 + PI / 6.0) * 4.6
 		pen.line(Vector2(0, -4) - arm, Vector2(0, -4) + arm, 1.4, ICE)
+	return pen.finish()
+
+
+## Hangs over a building that is falling to pieces, and that nobody will get to: a hammer.
+static func _needs_mending() -> Dictionary:
+	var pen := _warning()
+	pen.line(Vector2(-5.5, 7), Vector2(2.5, -2), 2.6, Color(0.55, 0.35, 0.17))
+	const IRON := Color(0.20, 0.20, 0.22)
+	pen.poly([Vector2(-3.2, -4.6), Vector2(1.2, -8.6), Vector2(8.2, -1.0), Vector2(4.6, 2.2)], IRON)
+	pen.line(Vector2(-1.4, -5.6), Vector2(1.0, -7.6), 1.0, IRON.lightened(0.45))
 	return pen.finish()
 
 

@@ -10,6 +10,7 @@ const Burial := preload("res://scripts/sim/burial.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
@@ -32,7 +33,7 @@ const Voyages := preload("res://scripts/sim/voyages.gd")
 ## The party that is waiting to trade in the neighbors' town, or null.
 static func party_in_town(sim: Colony) -> Expedition:
 	for party in sim.parties:
-		if party.is_bargaining:
+		if party.is_bargaining and party.aim == Expedition.Aim.TRADE:
 			return party
 	return null
 
@@ -135,6 +136,9 @@ static func _whose_turn(sim: Colony) -> Expedition:
 ## Puts something that was bought or given where the neighbors come, if it has room.
 static func bring_in(sim: Colony, good: B.Good, count: int) -> void:
 	if count <= 0:
+		return
+	if good == B.Good.SEED and sim.picks_work:
+		Crops.from_neighbors(sim, count)
 		return
 	Hauling.take_in(sim, good, count, meeting_place(sim).cell)
 	if good == B.Good.SEED and not sim.has_had_seed:

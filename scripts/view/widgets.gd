@@ -1,14 +1,19 @@
 extends RefCounted
 ## The look of the game's panels, and the small controls they are made from.
 
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -146,10 +151,25 @@ static func scene_picture(size: Vector2) -> TextureRect:
 	return shown
 
 
+## How worn a building is, in a word or two.
+static func condition(building: Building) -> String:
+	if Repairs.is_spent(building):
+		return "a ruin"
+	for each: Array in [[Repairs.SHUTS, "falling to pieces"], [Repairs.LEAKS, "in bad repair"], [Repairs.FELT, "worn"], [Repairs.MENDS_FROM, "a little worn"]]:
+		if building.wear >= each[0]:
+			return each[1]
+	return "in good repair"
+
+
 ## What is going on at a building, in a few words, or "" if nothing is. Says if it
 ## is short of people.
 static func doing(sim: Colony, site: Building) -> String:
 	var now := _doing(sim, site)
+	if sim.picks_work and site.takes_workers() and sim.workers_at(site.id).is_empty():
+		if site.closed:
+			return "closed"
+		if Choosing.is_wanted(sim, site):
+			return "nobody has come to %s yet" % ("move it" if site.job() == Defs.Job.MOVE else "work here" if site.done else "take it down" if site.dismantling else "build it")
 	if now == "" or sim.workers_at(site.id).is_empty():
 		return now
 	var short := Crews.people_short(sim, site)
@@ -158,6 +178,10 @@ static func doing(sim: Colony, site: Building) -> String:
 
 
 static func _doing(sim: Colony, site: Building) -> String:
+	if Repairs.is_spent(site) and not site.renewing:
+		return "closed, as it is a ruin"
+	if site.broken:
+		return "closed until it is mended"
 	if site.dismantling:
 		var is_full := Hauling.MOVED.any(func(good: B.Good) -> bool: return site.amount(good) > 0)
 		if sim.workers_at(site.id).is_empty():
@@ -184,6 +208,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if site.kind == Defs.LANDING and Hauling.needs_a_storehouse(sim):
 			return "food in the open, and no storehouse with room for it"
 		if site.is_field():
+			if sim.picks_work:
+				return _resting(sim, site)
 			if site.amount(B.Good.SEED) >= B.SEED_PER_FIELD:
 				return "seeded, and waiting until %s" % Calendar.day_text(B.PLANT_FROM)
 			return "has no seed for next year"
@@ -224,6 +250,16 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "hunting geese and ducks" if Hunting.prey(sim, site) == Hunting.Prey.FOWL else "hunting deer"
 	if site.job() == Defs.Job.SERVE:
 		return "prayers are read here"
+	if site.job() == Defs.Job.MEND:
+		if Repairs.lacks_wood(sim, site):
+			return "no lumber to mend with"
+		return "mending what is near it" if Repairs.in_reach(sim, site.rect()).any(Repairs.needs_work) else "nothing near it needs mending"
+	if site.job() == Defs.Job.BREW:
+		if site.is_dry or PublicHouse.lacks_wheat(sim, site):
+			return "serving ale" if PublicHouse.has_ale(sim, site) else "open, with no ale"
+		return "serving ale" if PublicHouse.is_full(site) else "brewing ale"
+	if site.job() == Defs.Job.NURSE:
+		return "nursing the sick"
 	if site.job() == Defs.Job.PATROL:
 		return "guarding the stores"
 	if site.job() == Defs.Job.GUARD:
@@ -245,7 +281,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.SPLIT:
 		return "no lumber to split" if Clapboard.lacks_wood(sim, site) else "splitting clapboard"
 	if site.job() == Defs.Job.BOARD:
-		return "clapboard is going on its walls"
+		return "becoming a kitchen" if site.upgrading else "building carts" if site.carting else "clapboard is going on its walls"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -266,23 +302,34 @@ static func _farming(sim: Colony, field: Building) -> String:
 	var empty := sim.workers_at(field.id).is_empty()
 	match field.crop.state:
 		Crop.State.GROWING:
-			if empty:
+			if empty and field.crop.hoeing() > 0:
 				return "needs people to hoe it"
-			return "growing, ripe in %s" % days(B.GROW_DAYS - field.crop.days)
+			return "growing, ripe in %s" % days(field.crop.grow_days() - field.crop.days)
 		Crop.State.RIPE:
 			if empty:
-				return "needs people to pick the corn"
-			return "picking corn, %s left" % barrels(field.crop.left)
+				return "needs people to pick it"
+			return "picking, %s left" % barrels(field.crop.left)
 		Crop.State.NONE:
 			if field.food() > 0 or Farming.extra_seed(field) > 0:
-				return "carrying in the corn" if not empty else "needs people to carry in the corn"
+				return "carrying in the harvest" if not empty else "needs people to carry in the harvest"
+			if sim.picks_work and not Farming.can_plant(sim, field):
+				return _resting(sim, field)
 			if is_short_of_seed(sim, field):
 				return "needs seed corn"
 			if Farming.lacks_seed(sim, field):
 				return "fetching seed corn" if not empty else "needs people to bring the seed"
-			if not Farming.can_plant(sim):
+			if not Farming.can_plant(sim, field):
 				return "waiting until %s" % Calendar.day_text(B.PLANT_FROM)
 	return "needs people to plant it" if empty else "planting"
+
+
+## Why nothing is sown in a field, where the player chooses what is.
+static func _resting(sim: Colony, field: Building) -> String:
+	if field.crop.state == Crop.State.GROWING:
+		return "%s is growing, and needs nobody until it is ripe" % CROPS[field.crop.kind].to_lower()
+	if sim.seeds[field.crop.kind] == 0:
+		return "no seed for %s" % CROPS[field.crop.kind].to_lower()
+	return "nobody is needed until %s is sown, from %s" % [CROPS[field.crop.kind].to_lower(), Calendar.day_text(Crops.next_season(sim, field.crop.kind))]
 
 
 ## Whether a field can't be planted because there isn't enough corn for it.
@@ -322,15 +369,16 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 ## Whether something is wrong that the player should see to.
 static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
-		Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site)
+		Repairs.is_spent(site) or Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site)
 		or Kitchens.lacks_wood(sim, site) or Kitchens.lacks_food(sim, site) or is_short_of_seed(sim, site)
-		or Smoking.lacks_wood(sim, site) or Clapboard.lacks_wood(sim, site)
+		or Repairs.lacks_wood(sim, site) or Smoking.lacks_wood(sim, site) or Clapboard.lacks_wood(sim, site)
 	)
 
 
 ## What a kind of building is for, in a few words. The rest is for the player to find out.
+const CROPS := {Crops.Kind.MAIZE: "Corn", Crops.Kind.PEAS: "Peas", Crops.Kind.BEANS: "Beans and squash", Crops.Kind.WHEAT: "Wheat"}
 const PURPOSES := {
-	Defs.LUMBER_CAMP: "Fells the trees you choose, for lumber.",
+	Defs.LUMBER_CAMP: "Fells the closest trees, for lumber.",
 	Defs.COOK_FIRE: "Hot meals, which make food go further than eating it cold.",
 	Defs.KITCHEN: "Bread ovens, close to clean water. Feeds everyone, and wastes less.",
 	Defs.FISHING_STAGE: "Brings in fish from the water beside it.",
@@ -344,6 +392,9 @@ const PURPOSES := {
 	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
 	Defs.CHAPEL: "Somewhere to pray, which eases grief.",
 	Defs.SAIL_CHURCH: "An old sail between trees, to pray under until there is a church.",
+	Defs.WORKSHOP: "Its carpenters mend the buildings near it, which wear out. With one, lumber camps can have carts, and bunkhouses clapboard walls.",
+	Defs.PUBLIC_HOUSE: "Ale and good company. Its keepers brew the ale out of wheat.",
+	Defs.INFIRMARY: "Beds for the sick. Fewer die there, and fewer still with somebody to nurse them.",
 	Defs.WATCH_HOUSE: "Armed men, to guard the stores near it.",
 	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
 	Defs.COOPERAGE: "Keeps the casks tight in stores near it, and makes barrel staves.",
@@ -506,8 +557,12 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "eating"
 	if settler.task == Settler.Task.EAT:
 		return "going to eat"
+	if settler.task == Settler.Task.VISIT:
+		return visiting(sim, settler)
 	if settler.site < 0:
 		var party := Exploring.party_of(sim, settler)
+		if party.aim == Expedition.Aim.PEACE:
+			return "gone to ask for peace"
 		if party.aim != Expedition.Aim.TRADE:
 			return "gone with the armed men"
 		return "exploring" if party.is_out() else "setting out to explore"
@@ -526,7 +581,12 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	if site == null:
 		if settler.sick > 0:
 			return sick_from(settler)
-		return "keeping house" if Households.keeps_house(sim, settler) else "idle"
+		if Households.keeps_house(sim, settler):
+			return "keeping house"
+		if not sim.picks_work or settler.refuses:
+			return "idle"
+		var why := Choosing.why(sim, settler)
+		return IDLE_WHY[why] if why == Choosing.Why.OFF else "idle: %s" % IDLE_WHY.get(why, "")
 	if settler.good == B.Good.WATER:
 		return "fetching water, %s" % site.title().to_lower()
 	var place := site.title().to_lower()
@@ -536,6 +596,10 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "serving the chapel"
 	match settler.task:
 		Settler.Task.BUILD:
+			if site.carting:
+				return "building carts, %s" % place
+			if site.upgrading:
+				return "building ovens, %s" % place
 			if site.boarding:
 				return "boarding the walls of the %s" % place
 			return "%s the %s" % ["taking down" if site.dismantling else "digging" if site.is_field() else "building", place]
@@ -545,6 +609,11 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "carrying, %s" % place
 		Settler.Task.COOK:
 			return "cooking"
+		Settler.Task.MEND:
+			var worn := sim.building_by_id(settler.to_id)
+			return "%s the %s" % ["rebuilding" if worn != null and worn.renewing else "mending", worn.title().to_lower() if worn != null else "place"]
+		Settler.Task.BREW:
+			return "brewing ale"
 		Settler.Task.SMOKE:
 			return "smoking fish and meat"
 		Settler.Task.COOPER:
@@ -557,13 +626,43 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "fishing"
 		Settler.Task.FARM:
 			return "%s, %s" % [Farming.farm_work(site), place]
+	if site.job() == Defs.Job.BREW and settler.sick == 0:
+		return "serving at the public house"
+	if site.job() == Defs.Job.NURSE and settler.sick == 0:
+		return "nursing the sick"
 	return "%s, %s" % ["sick" if settler.sick > 0 else "waiting", place]
+
+
+## Where someone has gone for what they need, such as "at the public house".
+static func visiting(sim: Colony, settler: Settler) -> String:
+	var is_there := settler.staying > 0
+	if settler.seeks == Needs.Need.REST:
+		return "asleep" if is_there else "going to bed"
+	var place := sim.building_by_id(settler.to_id)
+	var there := place.title().to_lower() if place != null else "door"
+	if settler.seeks == Needs.Need.CARE:
+		return "%s, %s the %s" % [sick_from(settler), "in" if is_there else "going to", there]
+	if settler.seeks == Needs.Need.FAITH:
+		return "at prayer" if is_there else "going to pray"
+	return "%s the %s" % ["at" if is_there else "going to", there]
 
 
 ## How many more a graveyard has room for.
 static func graves_left(graveyard: Building) -> String:
 	var left := Burial.room(graveyard)
 	return "full" if left == 0 else "room for %d more" % left
+
+
+## Why people have no work, where they choose their own.
+const IDLE_WHY := {
+	Choosing.Why.NO_PLACES: "every place is taken", Choosing.Why.NO_HEART: "no heart for it",
+	Choosing.Why.NOTHING_LIKED: "nothing worth doing", Choosing.Why.OFF: "between shifts",
+}
+## And why they do what they do.
+const WORK_WHY := {
+	Choosing.Why.TRADE: "It's my trade.", Choosing.Why.LIKES: "I like this work.", Choosing.Why.FRIEND: "My friend works here.",
+	Choosing.Why.HUNGER: "We have to eat.", Choosing.Why.NEEDED: "It needs doing.", Choosing.Why.MUST: "I hate it, but somebody must.",
+}
 
 
 ## What made someone sick, for after "from".
@@ -657,11 +756,18 @@ const COMPLAINTS := {
 	B.Complaint.NO_WORK_NO_FOOD: "No work, so no food",
 	B.Complaint.NO_TRADE: "The sailors have butter and cheese, and we may not buy it",
 	B.Complaint.PRIVATE_STORE: "The governor dines well, and we starve",
+	B.Complaint.LEAKS: "The roof leaks over my bed",
+	B.Complaint.WEARY: "I could sleep for a week",
+	B.Complaint.LONELY: "There's nothing to do here but work",
+	B.Complaint.NO_PRAYERS: "It's long since I heard a prayer",
 	B.Complaint.RATS: "Rats ran over me in the night",
 }
+const GRADES: Array[String] = ["Plain", "Good", "Hearty"]  ## By Meals.Grade.
 const PLEASURES := {
 	B.Pleasure.HOT_MEAL: "That was a good hot meal",
 	B.Pleasure.BREAD: "Fresh bread, as good as at home",
+	B.Pleasure.GOOD_MEAL: "We eat well here",
+	B.Pleasure.HEARTY_MEAL: "I haven't eaten so well since England",
 	B.Pleasure.ROOF: "It's good to have a roof over my head",
 	B.Pleasure.GOOD_AT_IT: "This is the work I was made for",
 	B.Pleasure.HARVEST: "The harvest is in",
@@ -671,6 +777,10 @@ const PLEASURES := {
 	B.Pleasure.RESTED: "I'm the better for Sunday's rest",
 	B.Pleasure.OWN_HOME: "It's good to have a home, and corn in the loft",
 	B.Pleasure.LIKES_IT: "I like this work",
+	B.Pleasure.REFRESHED: "I slept well",
+	B.Pleasure.COMPANY: "Good company",
+	B.Pleasure.FAITH: "I have said my prayers",
+	B.Pleasure.NURSED: "They are taking good care of me",
 	B.Pleasure.SHARED: "The governor shared his own wine with us",
 }
 ## What someone would be doing, if they could choose. See Settler.prefers().
@@ -791,13 +901,17 @@ static func site_line(sim: Colony, site: Building) -> String:
 	if now == "":
 		return site.title()
 	var line := "%s: %s" % [site.title(), now]
-	if not site.done and site.work > 0 and not site.dismantling:
+	if not site.done and site.work > 0 and not site.dismantling and not site.ruined:
 		line += ", %d%% %s" % [int(site.progress() * 100.0), "dug" if site.is_field() else "built"]
 	return line
 
 
 static func meals(count: int) -> String:
 	return "1 meal" if count == 1 else "%d meals" % count
+
+
+static func casks(count: int) -> String:
+	return "1 cask" if count == 1 else "%d casks" % count
 
 
 static func days(count: int) -> String:

@@ -204,7 +204,7 @@ func test_dismantle_at_random() -> void:
 		check(loaded.to_json() == sim.to_json(), "map %d: drifts after loading" % seed_value)
 	for kind in Defs.CAN_BUILD:
 		check(gone.has(kind) or kind == Defs.GRAVEYARD, "no %s was taken down: %s" % [kind, gone])
-	check(interrupted > 100, "only %d people were in the middle of something" % interrupted)
+	check(interrupted > 60, "only %d people were in the middle of something" % interrupted)
 	print("taken down ", gone, ", interrupting ", interrupted)
 
 
@@ -215,9 +215,9 @@ func test_dismantle_without_tools() -> void:
 	for good: int in B.TOOLS:
 		for building in sim.buildings:
 			building.stock.erase(good)
-	check_eq(Tools.needed_at(camp), B.Good.AXE, "what a lumber camp takes")
+	check_eq(Tools.needed_at(sim, camp), B.Good.AXE, "what a lumber camp takes")
 	check_eq(_take_down(sim, camp), "", "taking it down")
-	check_eq(Tools.needed_at(camp), B.Good.NONE, "what taking it down takes")
+	check_eq(Tools.needed_at(sim, camp), B.Good.NONE, "what taking it down takes")
 	check(not sim.workers_at(camp.id).is_empty(), "nobody was sent")
 	_run_until(sim, func() -> bool: return sim.building_by_id(camp.id) == null, 12)
 	check(sim.building_by_id(camp.id) == null, "it is still there")

@@ -87,7 +87,7 @@ static func shore_trips(sim: Colony) -> int:
 
 ## Whether anyone has thought of looking for better water. An adviser brings it up, when the river goes foul.
 static func looks_for_water(sim: Colony) -> bool:
-	return sim.unlock_all or Warnings.was_said(sim, Warnings.Kind.WATER)
+	return not sim.picks_work and (sim.unlock_all or Warnings.was_said(sim, Warnings.Kind.WATER))  # Nobody could carry it home there.
 
 
 ## Whether people would go to the closest neighbors to trade. Where they come first, that is once they have been here
@@ -198,8 +198,8 @@ static func pick(sim: Colony, wanted: int) -> Array[int]:
 	var order := []
 	var busy := Crews.own_work(sim)
 	for settler in sim.settlers:
-		if settler.is_idle() and not settler.is_starving():
-			order.append([int(busy.has(settler.id)), int(settler.is_woman), int(settler.skill != B.Skill.NONE), -settler.morale, settler.burned, settler.id])
+		if Crews.can_be_called(sim, settler) and not settler.is_starving():
+			order.append([int(not settler.is_idle()), int(busy.has(settler.id)), int(settler.is_woman), int(settler.skill != B.Skill.NONE), -settler.morale, settler.burned, settler.id])
 	order.sort()
 	var ids: Array[int] = []
 	for entry: Array in order.slice(0, wanted):
@@ -240,12 +240,14 @@ static func explore_problem(sim: Colony, goal: Expedition.Goal, trip: Dictionary
 	if goal == Expedition.Goal.TOWN and sim.neighbors.visit in [Neighbors.Visit.COMING, Neighbors.Visit.HERE]:
 		return "Some of them are on the way to you."
 	if goal == Expedition.Goal.TOWN and War.is_at_war(sim):
-		return "They are at war with you."
+		return "They are at war with you. Make peace first."
 	var no_boat := Boats.problem(sim) if trip["boat"] else ""
 	if no_boat != "":
 		return no_boat
 	var fit := pick(sim, trip["people"]).size()
 	if fit < trip["people"]:
+		if sim.picks_work:
+			return "Only %d can be spared, and fit to go." % fit
 		return "Only %d %s idle and fit to go." % [fit, "person is" if fit == 1 else "people are"]
 	if trip["food"] > Outposts.food_in_store(sim):
 		return "There isn't that much food in store."
@@ -430,6 +432,11 @@ static func _arrive(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		party.stop = B.BEYOND_TICKS
 
 
+## Whether they carry the white flag of those who go to ask for peace.
+static func holds_the_flag(sim: Colony, settler: Settler) -> bool:
+	return sim.parties.any(func(each: Expedition) -> bool: return each.aim == Expedition.Aim.PEACE and each.members.front() == settler.id)
+
+
 ## Out of sight, past the edge of the map. The first who go there only say who they are.
 static func _reach_the_far_town(sim: Colony, party: Expedition, people: Array[Settler]) -> void:
 	var near := Trading.whose_town(sim, party)
@@ -560,7 +567,7 @@ static func _finish(sim: Colony, party: Expedition, people: Array[Settler]) -> v
 		"days": party.ticks / B.TICKS_PER_DAY, "seen": sim.map.explored_count - party.knew, "fish": party.fish,
 		"fields": _seen_of(sim, sim.map.fields) - party.knew_fields,
 		"greens": _seen_of(sim, sim.map.greens) - party.knew_greens,
-		"aim": party.aim,
+		"aim": party.aim, "peace": party.made_peace,
 		"traded": Expedition.is_town(party.goal) and not party.is_first and party.aim == Expedition.Aim.TRADE, "seed": party.seed, "food": party.bought + party.given,
 	})
 	if party.lost.is_empty() and not people.is_empty():

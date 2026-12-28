@@ -239,18 +239,21 @@ func test_a_camp_needs_people_and_axes_before_it_is_placed() -> void:
 	check(camp.done and sim.trees_felled > 0, "no tree was felled")
 	check_eq(sim.workers_at(camp.id), team, "people at the camp once they are cutting")
 
-	# The trees can be chosen later too. Its people lay it out and wait for them.
+	# Nobody has to choose them. Its people lay it out, and find the closest.
 	var other := _colony()
 	order["trees"] = Array([], TYPE_VECTOR2I, "", null)
 	order["workers"] = Crews.suggest_workers(other, plan)
 	check_eq(other.apply_command(order), "", "placing one with no trees")
 	camp = other.building_at(cell)
-	check(Woodcutting.needs_trees(other, camp), "nothing says it needs trees")
-	_run_until(other, func() -> bool: return camp.done, 20)
-	check(camp.done and other.loads_cut == 0, "what they did with no trees chosen")
-	check_eq(other.apply_command({"type": "mark_trees", "camp": camp.id, "rect": Rect2i(cell - Vector2i(4, 4), Vector2i(9, 9)), "marked": true}), "", "choosing them afterwards")
+	check(not Woodcutting.needs_trees(other, camp), "it asks for trees before it is there")
+	_run_until(other, func() -> bool: return Woodcutting.marked_count(other, camp.id) > 0, 20)
+	var closest := INF
+	for tree in other.map.trees:
+		closest = minf(closest, WorldMap.distance(tree, camp.cell))
+	check(other.map.marked.keys().any(func(tree: Vector2i) -> bool: return WorldMap.distance(tree, camp.cell) == closest), "they passed over the closest tree")
+	check(other.map.marked.size() <= B.TREES_AT_ONCE, "they settled on %d trees" % other.map.marked.size())
 	_run_until(other, func() -> bool: return other.loads_cut > 0, 10)
-	check(other.loads_cut > 0, "nobody cut the trees chosen afterwards")
+	check(other.loads_cut > 0, "nobody cut any with no trees chosen")
 
 
 func test_sending_people_to_a_site() -> void:
@@ -409,24 +412,27 @@ func test_a_camp_is_laid_out_and_then_fells_its_trees() -> void:
 		check(sim.trees_felled == 0, "a tree was felled before the camp was ready")
 	check_eq(sim.workers_at(camp.id), team, "people once the camp is ready")
 	check(not Woodcutting.needs_trees(sim, camp), "a camp with trees asked for more")
-	_run_until(sim, func() -> bool: return camp.amount(B.Good.TIMBER) == wanted * B.TIMBER_PER_TREE, 90)
-	check_eq(sim.trees_felled, wanted, "trees felled")
-	check_eq(sim.map.trees.size(), outside, "trees left alone")
-	check_eq(camp.amount(B.Good.TIMBER), wanted * B.TIMBER_PER_TREE, "timber at the camp")
-	check_eq(sim.total_on_ground(B.Good.TIMBER), 0, "timber left lying")
+	var others := sim.map.trees.keys().filter(func(tree: Vector2i) -> bool: return not sim.map.marked.has(tree))
+	_run_until(sim, func() -> bool: return others.size() < outside or sim.trees_felled >= wanted, 90)
+	check(sim.trees_felled >= wanted and sim.trees_felled < wanted + 5, "they cut others while there were some chosen for them")
 
-	# The same people wait by the camp, and carry on once there is more to cut.
+	# When those are gone they go on with the closest, and only wait by the camp when none are in reach.
 	_run(sim, 6)
 	check_eq(sim.workers_at(camp.id), team, "people once the trees are gone")
+	check(not Woodcutting.needs_trees(sim, camp) and Woodcutting.marked_count(sim, camp.id) > 0, "they found no more by themselves")
+	var stands := sim.map.trees.duplicate()
+	sim.map.trees.clear()
+	sim.map.marked.clear()
+	_run(sim, 6)
 	check(Woodcutting.needs_trees(sim, camp), "a camp with people and no trees should ask for some")
 	for id in team:
 		var gap := WorldMap.distance(sim.settler_by_id(id).cell(), camp.cell)
 		check(gap < 9.0, "someone is waiting %.1f tiles from the camp" % gap)
-	var more := Rect2i(camp.cell - Vector2i(8, 8), Vector2i(17, 17))
-	_mark(sim, camp, more)
-	check(not Woodcutting.needs_trees(sim, camp), "still asking for trees")
+	sim.map.trees.assign(stands)
+	var cut := sim.loads_cut
 	_run(sim, 10)
-	check(sim.loads_cut > wanted * B.TIMBER_PER_TREE, "nobody went back to cutting")
+	check(not Woodcutting.needs_trees(sim, camp), "still asking for trees")
+	check(sim.loads_cut > cut, "nobody went back to cutting")
 
 	# With nobody there, it asks for people.
 	_send(sim, camp, [])
@@ -462,7 +468,7 @@ func test_each_camp_cuts_only_its_own_trees() -> void:
 	check(Woodcutting.marked_count(sim, first.id) > 0 and for_second > 0, "no trees to test with")
 	_staff(sim, first, 5)
 	_run(sim, 60)
-	check_eq(Woodcutting.marked_count(sim, first.id), 0, "trees left for the first camp")
+	check(sim.trees_felled > 8, "the first camp didn't go on to others")
 	check_eq(Woodcutting.marked_count(sim, second.id), for_second, "trees left for the second camp")
 
 
@@ -474,6 +480,7 @@ func test_a_camp_cannot_take_another_camps_trees() -> void:
 	_mark(sim, second, woods)
 	var count := Woodcutting.marked_count(sim, second.id)
 	check(count > 0, "no trees to test with")
+	_mark(sim, first, WHOLE_MAP, false)
 	check(_mark(sim, first, woods).contains("lumber camp 2"), "it should say whose trees they are")
 	check_eq(Woodcutting.marked_count(sim, first.id), 0, "trees the first camp took")
 
@@ -502,8 +509,11 @@ func test_timber_goes_to_the_nearest_camp() -> void:
 	_mark(sim, far, Rect2i(near.cell - Vector2i(3, 3), Vector2i(7, 7)))
 	_staff(sim, far, 5)
 	_run(sim, 30)
-	check(near.amount(B.Good.TIMBER) > 0, "nothing was brought in")
-	check_eq(far.amount(B.Good.TIMBER), 0, "timber carried past the nearest camp")
+	check(near.amount(B.Good.TIMBER) + far.amount(B.Good.TIMBER) > 0, "nothing was brought in")
+	for key in sim.piles:
+		var pile := Vector2i(key.x, key.y)
+		var closest := near if WorldMap.distance(pile, near.cell) <= WorldMap.distance(pile, far.cell) else far
+		check_eq(Woodcutting._nearest_camp(sim, pile), closest, "where timber at %s goes" % pile)
 
 
 func test_axes_limit_the_camps() -> void:
@@ -536,10 +546,10 @@ func test_chopping_is_not_lost_when_someone_leaves() -> void:
 	_mark(sim, camp, Rect2i(tree, Vector2i.ONE))
 	_staff(sim, camp, 1)
 	_run_until(sim, func() -> bool: return sim.map.cuts.get(tree, 0) >= 300, 30)
-	_mark(sim, camp, Rect2i(tree, Vector2i.ONE), false)
+	_send(sim, camp, [])
 	_run(sim, 1)
 	check_eq(sim.map.cuts.get(tree, 0), 300, "chopping done so far")
-	_mark(sim, camp, Rect2i(tree, Vector2i.ONE))
+	_staff(sim, camp, 1)
 	_run(sim, 1.5)
 	check(sim.map.cuts.get(tree, 0) > 300, "started again from nothing")
 
@@ -866,7 +876,7 @@ func test_timber_already_on_a_site_is_used_there() -> void:
 		check(not store.rect().has_point(Vector2i(key.x, key.y)), "timber left in the way")
 	_run(sim, 25)
 	check_eq(store.delivered, 40, "timber on site later")
-	check_eq(camp.amount(B.Good.TIMBER), 17, "the rest, brought to the camp")
+	check_eq(_everywhere(sim, B.Good.TIMBER), 57 + sim.loads_cut, "the rest, and what they cut since")
 
 
 func test_buildings_need_good_ground() -> void:
@@ -1287,6 +1297,7 @@ func test_fishing_too_hard_empties_a_spot() -> void:
 		var dock := _dock(sim)
 		_staff(sim, dock, count)
 		check_eq(Fishing.fish_left(sim, dock), 1.0, "fish at first")
+		sim.map.fish[dock.spot] = 8 * B.FISH  # As if it had been fished for a while.
 		_run(sim, 100)
 		left.append(Fishing.fish_left(sim, dock))
 		caught.append(sim.barrels_caught)
@@ -1466,7 +1477,7 @@ func test_a_death_leaves_no_loose_ends() -> void:
 	check_eq(sim.dead.size(), gone.size(), "people who died")
 	for id in gone:
 		check_eq(sim.settler_by_id(id), null, "someone who died")
-	check_eq(sim.workers_at(store.id).size(), 30 - gone.size(), "people left at the site")
+	check_eq(sim.workers_at(store.id).size(), 30, "people at the site, once idle ones have come")
 	_run(sim, 12)
 	check_eq(_everywhere(sim, B.Good.TIMBER), 540, "timber lost or made")
 	check(camp.done, "the camp")
@@ -1674,7 +1685,7 @@ func test_woodcutters_share_a_tree() -> void:
 	var most := 0
 	for tick in 12 * B.TICKS_PER_DAY:
 		sim.tick()
-		most = maxi(most, sim.settlers.filter(func(each: Settler) -> bool: return each.is_working() and each.task == Settler.Task.CHOP).size())
+		most = maxi(most, sim.settlers.filter(func(each: Settler) -> bool: return each.is_working() and each.task == Settler.Task.CHOP and each.target == trees[0]).size())
 	check(most > 1 and most <= B.FELL_TOGETHER, "%d worked at one tree" % most)
 	check(not sim.map.trees.has(trees[0]), "it still stands")
-	check_eq(sim.loads_cut, B.TIMBER_PER_TREE, "loads that came off it")
+	check(sim.loads_cut >= B.TIMBER_PER_TREE, "only %d loads came off it" % sim.loads_cut)

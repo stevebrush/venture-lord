@@ -104,6 +104,11 @@ func finish() -> void:
 	_wanted.clear()
 
 
+## Whether it has been asked for since the last finish().
+func is_wanted(what: String) -> bool:
+	return _wanted.has(what)
+
+
 func has(what: String) -> bool:
 	return _signs.has(what)
 

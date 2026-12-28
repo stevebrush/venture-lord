@@ -110,7 +110,7 @@ func test_nothing_can_be_walled_in() -> void:
 	fire.done = true
 	sim.map.block(fire.rect())
 	var said := ""
-	for cell: Vector2i in [Vector2i(46, 50), Vector2i(52, 50), Vector2i(50, 48), Vector2i(50, 52)]:
+	for cell: Vector2i in [Vector2i(46, 50), Vector2i(53, 50), Vector2i(50, 48), Vector2i(50, 52)]:
 		said = Construction.placement_problem(sim, Defs.BUNKHOUSE, cell)
 		if said == "":
 			var bunkhouse := Construction.add_building(sim, Defs.BUNKHOUSE, cell)

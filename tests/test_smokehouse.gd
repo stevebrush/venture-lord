@@ -157,7 +157,7 @@ func test_smoke_fish_have_seasons() -> void:
 	_until(sim, B.FISH_RETURN)
 	check_eq(Fishing.season(sim), Fishing.Season.USUAL, "in March")
 	_run(sim, 1.1)
-	check(not dock.spent and Crews.needs_people(sim, dock), "the stage doesn't ask for people in spring")
+	check(not dock.spent and sim.workers_at(dock.id).size() == 6, "nobody goes back to the stage in spring")
 
 
 func test_smoke_verdicts() -> void:
