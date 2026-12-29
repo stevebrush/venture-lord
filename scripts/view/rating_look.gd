@@ -22,6 +22,8 @@ const SMALL := 0.62  ## in a row of another.
 const ACROSS := 31.0  ## From one picture to the next.
 const OUT := 14.0  ## From the middle of one to its edge.
 const BLUE := Color(0.20, 0.47, 0.76)
+## Why a place has no use for anyone now.
+const NOT_NEEDED := {Defs.Job.PINS: "Nobody plays in winter", Defs.Job.NURSE: "Nobody is sick", Defs.Job.MEND: "Nothing needs looking over"}
 const GRAY := Color(0.60, 0.59, 0.56)
 const EDGE := Color(0.26, 0.17, 0.07)
 const RED := Color(0.86, 0.16, 0.10)  ## Round what is too far off.
@@ -67,13 +69,13 @@ static func why_so_few(sim: Colony, building: Building) -> String:
 		Choosing.Held.NO_GUNS:
 			return "Needs more guns"
 		Choosing.Held.NOT_NEEDED:
-			return "You gave your word to fell no trees" if building.job() == Defs.Job.FELL and Patience.spares_the_woods(sim) else "There is lumber enough" if building.job() == Defs.Job.FELL else "Nobody plays in winter" if building.job() == Defs.Job.PINS else "There are no hogs to mind"
+			return "You gave your word to fell no trees" if building.job() == Defs.Job.FELL and Patience.spares_the_woods(sim) else "There is lumber enough" if building.job() == Defs.Job.FELL else NOT_NEEDED.get(building.job(), "There are no hogs to mind")
 		Choosing.Held.FAR:
 			return "Nobody comes to so remote a place"
 		Choosing.Held.OFF:
 			return "%d are between shifts, and may come" % Shifts.idle_and_off(sim).y
 		Choosing.Held.BUSY:
-			return "Everyone is at better places, or urgent work"
+			return "Everyone is at urgent work" if Choosing.comes_first(building) else "Everyone is at better places, or urgent work"
 	return ""
 
 

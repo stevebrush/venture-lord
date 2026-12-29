@@ -74,7 +74,7 @@ const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.SAIL_CHURCH: B.SAIL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
-	Defs.PUBLIC_HOUSE: Needs.WITHIN, Defs.INFIRMARY: Needs.CARE_WITHIN, Defs.NINE_PINS: NinePins.REACH, Defs.WORKSHOP: Repairs.REACH,
+	Defs.PUBLIC_HOUSE: Needs.WITHIN, Defs.NINE_PINS: NinePins.REACH, Defs.WORKSHOP: Repairs.REACH,
 	Defs.WATER_HOUSE: B.WATER_HOUSE_REACH, Defs.WATCHTOWER: W.GUARDS_COVER,
 }
 
@@ -1447,7 +1447,7 @@ func _show_placing(cell: Vector2i, mouse: Vector2) -> void:
 		return  # The mouse is on its way to a button, and not to a place.
 	var plan := _plan_at(cell)
 	var says := _describe(cell, mouse) + (". " + _way_text if _way_text != "" else "")
-	_hud.placing.show_place(plan.def()["name"], _near, JobRating.rated_for(plan), _too_far, _serves_text(plan), says, _spot_problem != "" or Widgets.too_close(sim, plan) != "")
+	_hud.placing.show_place(plan.def()["name"], _near, JobRating.rated_for(plan), _too_far, _serves_text(plan), says, _spot_problem != "" or _is_too_close(plan))
 
 
 ## How many places a building would give something that they have none of now.
@@ -1455,7 +1455,10 @@ func _serves_text(plan: Building) -> String:
 	var part := JobRating.part_of(plan.kind)
 	if part < 0:
 		return ""
-	var more := _helped.filter(func(id: int) -> bool: return id in _lacking[part]).size()
+	var more := _helped.filter(func(id: int) -> bool:
+		var place := sim.building_by_id(id)
+		return place != null and part not in JobRating.parts(sim, place.rect(), true)
+	).size()
 	return "Serves no more places than now" if more == 0 else "Serves %s more" % ("1 place" if more == 1 else "%d places" % more)
 
 
@@ -1483,13 +1486,16 @@ func _show_effects(cell: Vector2i) -> void:
 		for each in Reach.cells(rect, within):
 			reached[each] = 1
 	_map.show_reach_of(reached, nuisance != Nuisance.Kind.NONE)
-	_show_bands(place, is_placing)
+	_show_bands(place)
 	var pulls: Dictionary[int, float] = {}
 	for id in _helped:
 		var other := sim.building_by_id(id)
 		if other != null:
 			pulls[id] = Reach.gap(rect, other.rect()) / maxf(1.0, _reach_of(place.kind))
 	_map.show_arcs(rect, hash([place.id, place.kind]), pulls, _harmed, _harmed_by)
+	if not is_placing and _map.bands.visible:
+		_map.show_icons(Rect2i(), [], [], false)  # The bands and the window say it.
+		return
 	if is_placing:
 		_map.show_icons(Rect2i(), [], [], false)  # The window says it.
 		for id in _helped:  # They would have it.
@@ -1498,18 +1504,17 @@ func _show_effects(cell: Vector2i) -> void:
 	_map.show_icons(rect, _near, JobRating.rated_for(place), not _map.troubled_plan.is_empty() or _map.troubled.has(place.id) or _map.gaps.has(place.id))
 
 
-## On trial: while a place of work is being placed, a rubber band to the closest of each of the four that there is.
-func _show_bands(place: Building, is_placing: bool) -> void:
+## On trial: while a place of work is being placed or is chosen, a rubber band to the closest of each of the four that there is.
+func _show_bands(place: Building) -> void:
 	var to: Dictionary[int, Array] = {}
 	_too_far.clear()
-	if is_placing and JobRating.part_of(place.kind) < 0:
-		for part in JobRating.wants(place):
-			var closest := JobRating.closest(sim, place.rect(), part, true)
-			if closest == null:
-				continue
-			to[part] = [closest.id, Reach.gap(closest.rect(), place.rect()) / JobRating.within(closest.kind)]
-			if part not in _near:
-				_too_far.append(part)
+	for part in JobRating.wants(place):
+		var closest := JobRating.closest(sim, place.rect(), part, not place.done)
+		if closest == null:
+			continue
+		to[part] = [closest.id, Reach.gap(closest.rect(), place.rect()) / JobRating.within(closest.kind)]
+		if part not in _near:
+			_too_far.append(part)
 	_map.show_bands(place.rect(), to)
 
 
@@ -1613,15 +1618,20 @@ func _color_for(plan: Building) -> Color:
 
 
 ## Whether a building could go where it is, but wouldn't do as well as it might:
-## food would spoil, or corn would do badly or not grow this year.
+## food would spoil, or corn would do badly or not grow this year. Foul water is no fault of the ground for a cook fire, as a well mends it.
 func _has_drawback(plan: Building) -> bool:
-	return Widgets.too_close(sim, plan) != "" or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet and not sim.picks_work) or (
+	return _is_too_close(plan) or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet and not sim.picks_work) or (
 		plan.kind == Defs.HOMESTEAD and not Homesteads.is_good_place(sim, plan)
 	) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
 	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP] and Effectiveness.of_spot(sim, plan).any(
-		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
+		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT and not (each["why"] == Effectiveness.Why.FOUL_WATER and plan.kind in COOKING)
 	))
+
+
+## Whether something too close makes a place worse. Rats don't, as they come and go, and another store mends it: they are only told of.
+func _is_too_close(plan: Building) -> bool:
+	return Nuisance.at(sim, plan, true).any(func(each: Nuisance.Kind) -> bool: return each != Nuisance.Kind.RATS) or not Nuisance.harmed_by(sim, plan.kind, plan.rect()).is_empty()
 
 
 func _describe(cell: Vector2i, mouse: Vector2) -> String:

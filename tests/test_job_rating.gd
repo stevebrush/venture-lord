@@ -38,12 +38,12 @@ func _stands(sim: Colony, kind: String, near: Vector2i) -> Building:
 func test_rating_parts() -> void:
 	var sim := _choosers()
 	var town := sim.map.landing + sim.map.inland() * 6
-	var shop := _stands(sim, Defs.WORKSHOP, town)
+	var shop := _stands(sim, Defs.SMOKEHOUSE, town)
 	check(JobRating.parts(sim, shop.rect()).is_empty(), "what tents and barrels give")
 	_stands(sim, Defs.COOK_FIRE, town)
 	check_eq(JobRating.parts(sim, shop.rect()), [JobRating.Part.FOOD] as Array[JobRating.Part], "what a cook fire gives")
 	check(JobRating.served(sim, Defs.BUNKHOUSE, shop.rect().grow(1)).has(shop), "a bunkhouse there would serve nobody")
-	_stands(sim, Defs.BUNKHOUSE, town)
+	var bunks := _stands(sim, Defs.BUNKHOUSE, town)
 	var sail := _stands(sim, Defs.SAIL_CHURCH, town)
 	var house := _stands(sim, Defs.PUBLIC_HOUSE, town)
 	check_eq(Choosing.rating(sim, shop), 4, "with a church and a public house")
@@ -148,12 +148,42 @@ func test_rating_lines() -> void:
 	check_eq(JobRating.closest(sim, house.rect(), JobRating.Part.BED), null, "a bed that isn't built")
 	check_eq(JobRating.closest(sim, house.rect(), JobRating.Part.BED, true), bunks, "one that is being built, for the lines")
 	check(not JobRating.parts_for(sim, house).has(JobRating.Part.BED) and JobRating.parts_for(sim, house, true).has(JobRating.Part.BED), "the rating to come")
-	check(JobRating.served(sim, Defs.BUNKHOUSE, bunks.rect()).has(house), "it serves nobody itself")
-	check(JobRating.wants(bunks).is_empty() and not JobRating.wants(house).has(JobRating.Part.COMPANY), "what has a line to it")
+	check(not JobRating.served(sim, Defs.BUNKHOUSE, bunks.rect()).has(house), "a bunkhouse serves a public house")
+	check(JobRating.wants(bunks).is_empty() and JobRating.wants(house).is_empty(), "a service needs something near it")
 	check_eq(JobRating.closest(sim, house.rect(), JobRating.Part.FOOD), null, "the landing place counts as a meal")
 	var fire := _stands(sim, Defs.COOK_FIRE, house.cell + sim.map.inland() * 8)
 	check_eq(JobRating.closest(sim, house.rect(), JobRating.Part.FOOD), fire, "where they eat with a fire near")
 	check(JobRating.is_rated(_stands(sim, Defs.HOG_PEN, town)), "a hog pen has no rating")
+
+
+## Services need nothing near them, and get their staff before any work site. Carpenters and nurses only come when they are needed.
+func test_rating_services() -> void:
+	var sim := _choosers()
+	var landing := sim.buildings[0]
+	landing.add(B.Good.FOOD, 900)
+	landing.add(B.Good.TIMBER, -landing.amount(B.Good.TIMBER) + 40)
+	landing.closed = true
+	var town := sim.map.landing + sim.map.inland() * 7
+	var camp := _stands(sim, Defs.LUMBER_CAMP, town)
+	var bunks := _stands(sim, Defs.BUNKHOUSE, town)
+	var house := _stands(sim, Defs.PUBLIC_HOUSE, sim.map.landing + sim.map.inland() * FAR_OFF)
+	var shop := _stands(sim, Defs.WORKSHOP, town)
+	var ward := _stands(sim, Defs.INFIRMARY, town)
+	check(JobRating.is_rated(camp) and not JobRating.is_service(camp), "a lumber camp is a service")
+	check(JobRating.is_service(house) and not JobRating.is_rated(house), "a public house is a work site")
+	check(not Choosing.is_too_far(sim, house), "a public house can be too remote")
+	for settler in sim.settlers:
+		settler.refuses = settler.id != sim.settlers[0].id
+		settler.sick = 0
+	Choosing.look_round(sim)
+	check_eq(sim.settlers[0].site, house.id, "the only one who works goes to the public house")
+	check_eq(Choosing.in_services(sim), 1, "how many run the services")
+	check(not Choosing.is_needed(sim, ward) and Choosing.held(sim, ward) == Choosing.Held.NOT_NEEDED, "nurses come with nobody sick")
+	check(not Choosing.is_needed(sim, shop), "carpenters come with nothing to do")
+	sim.settlers[1].sick = 5
+	bunks.mend_first = true
+	check(Choosing.is_needed(sim, ward), "no nurses for the sick")
+	check(Choosing.is_needed(sim, shop), "no carpenters for what they are sent to")
 
 
 ## Whoever takes up work on their way to bed turns round at once, and a shift begins when they get there.

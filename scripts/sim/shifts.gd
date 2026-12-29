@@ -5,6 +5,7 @@ extends RefCounted
 
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
+const Beds := preload("res://scripts/sim/beds.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -53,6 +54,7 @@ static func update(sim: Colony) -> void:
 		if settler.shift <= 0 and settler.carrying == B.Good.NONE and settler.task not in FINISHES and not Militia.must_stay(sim, settler):
 			Crews.send_home(sim, settler)
 			settler.off_until = sim.tick_count + FREE
+			Beds.after_shift(sim, settler)
 			sim.revision += 1
 
 

@@ -1,7 +1,7 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): people choose their own work. The player only builds, opens and
 ## closes places, and says how many may work in each. Four times a day whoever has nothing to do goes to urgent work
-## first, and then to the best-rated place, by what is near it (see job_rating.gd). A place counts for less the
+## first, then to the services, wherever they stand, and then to the best-rated work site, by what is near it (see job_rating.gd). A place counts for less the
 ## fuller it is, so the best get the most people and not all of them. Where there is nothing near, nobody goes unless it is urgent.
 ##
 ## The player has to be able to see why nobody comes to a place, so keep this to what its window can say in a line.
@@ -36,6 +36,7 @@ const MOVERS := 8  ## The most who do in a day.
 const EACH := 25  ## Points for each of the four things near a place.
 const ASKED := 3  ## What work that the player asked for counts as having, wherever it is: building, mending, carrying things off.
 const URGENT := 1000  ## More than all the rest together.
+const SERVICE := 500  ## For the staff of a service, which comes before any work site.
 const FULL := 50  ## What a place that is all but full loses, and one that is half full loses half of.
 const TRADE := 25  ## For someone whose trade it is.
 const LAST := 5  ## For where they worked last, which only decides between places that are as good.
@@ -44,7 +45,7 @@ const PLENTY_OF_LUMBER := 200  ## To spare, above which nobody fells any more.
 const MISSED := 3  ## Days with nobody at a place before a sign says so.
 
 ## Why someone works where they do, or has no work.
-enum Why { TRADE, URGENT, ASKED, GOOD, POOR, NO_PLACES, FAR, OFF, OWN }
+enum Why { TRADE, URGENT, ASKED, GOOD, POOR, NO_PLACES, FAR, OFF, OWN, SERVICE }
 ## Why nobody else comes to a place.
 enum Held { NOTHING, NO_GUNS, NOT_NEEDED, FAR, OFF, BUSY }
 
@@ -107,6 +108,10 @@ static func is_needed(sim: Colony, building: Building) -> bool:
 			return sim.hogs > 0
 		Defs.Job.PINS:
 			return NinePins.in_season(sim) or not building.done
+		Defs.Job.NURSE:
+			return not building.done or sim.settlers.any(func(each: Settler) -> bool: return each.sick > 0)
+		Defs.Job.MEND:
+			return not building.done or Repairs.in_reach(sim, building.rect()).any(func(each: Building) -> bool: return Repairs.needs_work(sim, each))
 	return true
 
 
@@ -140,14 +145,27 @@ static func is_urgent(sim: Colony, building: Building) -> bool:
 	return false
 
 
-## How many of the four things there are near a place, or as many as work that was asked for counts as.
+## Whether a place's staff comes before any work site. Men at a bulwark or a watchtower only do in a war.
+static func comes_first(building: Building) -> bool:
+	return JobRating.is_service(building) and not is_asked_for(building) and building.job() != Defs.Job.GUARD
+
+
+## How many of the four things there are near a place, or as many as a service or work that was asked for counts as.
 static func rating(sim: Colony, building: Building) -> int:
-	return ASKED if is_asked_for(building) else JobRating.parts_for(sim, building).size()
+	return ASKED if is_asked_for(building) or JobRating.is_service(building) else JobRating.parts_for(sim, building).size()
 
 
 ## Whether it is so far from everything that nobody goes there.
 static func is_too_far(sim: Colony, building: Building) -> bool:
 	return not is_urgent(sim, building) and rating(sim, building) == 0
+
+
+## How many people run the services, and don't bring anything in.
+static func in_services(sim: Colony) -> int:
+	return sim.settlers.filter(func(each: Settler) -> bool:
+		var site := sim.building_by_id(each.site)
+		return site != null and site.done and JobRating.is_service(site)
+	).size()
 
 
 ## How many may work somewhere now.
@@ -207,6 +225,8 @@ static func score(sim: Colony, settler: Settler, place: Dictionary, is_there := 
 	var points: int = place["rating"] * EACH - FULL * others / maxi(1, place["most"])
 	if place["urgent"]:
 		points += URGENT
+	elif comes_first(building):
+		points += SERVICE
 	if is_trade(settler, building):
 		points += TRADE
 	if settler.last_site == building.id:
@@ -329,6 +349,8 @@ static func why(sim: Colony, settler: Settler) -> Why:
 			return Why.TRADE
 		if is_asked_for(site):
 			return Why.ASKED
+		if JobRating.is_service(site):
+			return Why.SERVICE
 		return Why.GOOD if rating(sim, site) >= ASKED else Why.POOR
 	if Shifts.is_off(sim, settler):
 		return Why.OFF

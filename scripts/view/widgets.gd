@@ -722,7 +722,7 @@ const IDLE_WHY := {
 ## And why they do what they do.
 const WORK_WHY := {
 	Choosing.Why.TRADE: "It's my trade.", Choosing.Why.URGENT: "It can't wait.", Choosing.Why.ASKED: "You asked for it.",
-	Choosing.Why.OWN: "It's our own place.",
+	Choosing.Why.OWN: "It's our own place.", Choosing.Why.SERVICE: "The town needs someone here.",
 	Choosing.Why.GOOD: "It's a good place to work.", Choosing.Why.POOR: "The better places were taken.",
 }
 

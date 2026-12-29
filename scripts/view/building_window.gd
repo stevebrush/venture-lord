@@ -251,7 +251,7 @@ func _source_text() -> String:
 ## Who sleeps here, for want of a bed near enough, or "" if nobody does.
 func _camped_text() -> String:
 	var count := _sim.workers_at(_building.id).filter(func(id: int) -> bool:
-		return Camp.sleeps_at(_sim, _sim.settler_by_id(id)) == _building.id
+		return Camp.sleeps_out(_sim, _sim.settler_by_id(id))
 	).size()
 	if count == 0:
 		return ""
@@ -741,9 +741,12 @@ func _finished_rows() -> Array[Dictionary]:
 		elif Worship.is_read(_sim, _building):
 			how = "Grief and sickness are easier to bear near it, and\nwould be more so with a chaplain here"
 		rows.append({"heading": "Prayers", "text": "%s\n%s" % [Widgets.prayers_text(_sim, _building), how]})
-	if int(def["homes"]) > 0:
+	if int(def["homes"]) > 0 or _building.has_cabin():
 		var living := _sim.settlers.filter(func(each: Settler) -> bool: return each.home == _building.id).size()
-		rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})
+		if _sim.picks_work and _building.kind != Defs.HOMESTEAD:
+			rows.append({"heading": "Beds" if not _building.has_cabin() else "Cabin", "text": "%d of %d beds taken" % [living, _building.homes()]})
+		else:
+			rows.append({"heading": "Houses", "text": "%d of the %d people it has room for" % [living, def["homes"]]})
 	if _sim.picks_work and int(def["homes"]) > 0:
 		rows.append({"heading": "Comfort", "text": _comfort_text()})
 	if def.has("hearth"):
@@ -1425,9 +1428,13 @@ func _workers_row() -> Dictionary:
 
 ## How good a place it is to work at, and whether the work there can't wait, where people choose their own.
 func _rating_rows() -> Array[Dictionary]:
-	if not _sim.picks_work or not JobRating.is_rated(_building) or _building.dismantling or _building.is_ruin():
+	if not _sim.picks_work or _building.dismantling or _building.is_ruin():
 		return []
-	var rows: Array[Dictionary] = [RatingLook.row(_sim, _building)]
+	var rows: Array[Dictionary] = []
+	if JobRating.is_rated(_building):
+		rows.append(RatingLook.row(_sim, _building))
+	elif Choosing.comes_first(_building):
+		rows.append({"heading": "Service", "text": "Staffed before any work site"})
 	var urgent := RatingLook.why_urgent(_sim, _building) if not _is_plan() else ""
 	if urgent != "":
 		rows.append({"heading": "Urgent", "text": urgent})

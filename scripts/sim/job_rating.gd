@@ -1,6 +1,7 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): how good a place is to work at, which is how many of four things are near
-## it: a bed, food, somewhere to pray and company. People choose the better places. See choosing.gd.
+## it: a bed, food, somewhere to pray and company. People choose the better places. See choosing.gd. Only work sites, which bring
+## something in, need the four. Services look after people and buildings, and need nothing but their staff.
 ## It only asks, and never changes anything.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -11,7 +12,12 @@ const Reach := preload("res://scripts/sim/reach.gd")
 
 enum Part { BED, FOOD, FAITH, COMPANY }
 
-const WITHIN := B.NEEDS_WITHIN  ## Cells, for all but food and a nine-pin court. See reach.gd.
+## The work of a work site, besides minding hogs, and that of a service.
+const WORK: Array[Defs.Job] = [Defs.Job.FELL, Defs.Job.FISH, Defs.Job.FARM, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.SPLIT, Defs.Job.DIG]
+const SERVICE: Array[Defs.Job] = [
+	Defs.Job.COOK, Defs.Job.SERVE, Defs.Job.MEND, Defs.Job.BREW, Defs.Job.PINS, Defs.Job.NURSE, Defs.Job.PATROL, Defs.Job.GUARD, Defs.Job.BURY, Defs.Job.WATER,
+]
+const WITHIN := B.NEEDS_WITHIN  ## Cells, for all but food, a chapel and a nine-pin court. See reach.gd.
 ## What gives each, by Part. A tent is no bed, nor are the barrels at the landing place a meal, but there is food at an outpost.
 const GIVEN_BY := [
 	[Defs.BUNKHOUSE, Defs.HOUSE],
@@ -32,6 +38,8 @@ static func gives(building: Building, part: Part, planned := false) -> bool:
 static func within(kind: String) -> float:
 	if kind in GIVEN_BY[Part.FOOD]:
 		return B.EATS_WITHIN
+	if kind == Defs.CHAPEL:
+		return B.CHAPEL_WITHIN
 	return B.PINS_WITHIN if kind == Defs.NINE_PINS else WITHIN
 
 
@@ -107,14 +115,17 @@ static func gives_itself(building: Building, part: Part) -> bool:
 	return building.kind in GIVEN_BY[part] or part == Part.BED and building.has_cabin()
 
 
-## Whether a building is a place of work once it stands, and so is rated. Men are posted at a palisade by the player.
+## Whether a building is a work site once it stands, and so is rated.
 static func is_rated(building: Building) -> bool:
-	if building.kind == Defs.HOMESTEAD:  # Only a couple works there, and wants for nothing.
-		return false
-	return (building.def()["job"] != Defs.Job.NONE or building.kind == Defs.HOG_PEN) and building.kind not in [Defs.PALISADE, Defs.BULWARK, Defs.LANDING, Defs.OUTPOST]
+	return building.def()["job"] in WORK or building.kind == Defs.HOG_PEN
 
 
-## The places of work near enough to a building of some kind to have what it gives, if it stands here, and don't give
+## Whether it is a service with a staff, which comes wherever it stands.
+static func is_service(building: Building) -> bool:
+	return building.def()["job"] in SERVICE
+
+
+## The work sites near enough to a building of some kind to have what it gives, if it stands here, and don't give
 ## it themselves. A church is for the couples of homesteads too.
 static func served(sim: Colony, kind: String, rect: Rect2i) -> Array[Building]:
 	var given := Part.values().filter(func(part: Part) -> bool: return kind in GIVEN_BY[part])

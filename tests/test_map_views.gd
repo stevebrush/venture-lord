@@ -1,18 +1,24 @@
 extends "res://tests/test_case.gd"
 ## What the map draws in Survival for the building that is chosen or being placed.
 
+const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Hud := preload("res://scripts/view/hud.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Main := preload("res://scripts/view/main.gd")
 const NeedToggles := preload("res://scripts/view/need_toggles.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
+const Outline := preload("res://scripts/view/map/outline.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Water := preload("res://scripts/sim/water.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const REACH: Array[String] = [Defs.COOK_FIRE, Defs.BUNKHOUSE, Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.WELL, Defs.SMOKEHOUSE, Defs.WATCH_HOUSE, Defs.PUBLIC_HOUSE, Defs.INFIRMARY, Defs.HOG_PEN]
+const REACH: Array[String] = [Defs.COOK_FIRE, Defs.BUNKHOUSE, Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.WELL, Defs.SMOKEHOUSE, Defs.WATCH_HOUSE, Defs.PUBLIC_HOUSE, Defs.HOG_PEN]
 
 
 ## Whatever else the map is showing, a building that reaches others has a line round how far.
@@ -70,6 +76,7 @@ func test_map_lines() -> void:
 	check(main._map.arcs.visible, "no arrows from the food")
 	main._view = NeedToggles.NONE
 	await _look_at_bands(main)
+	_look_at_colors(main)
 	main.queue_free()
 
 
@@ -89,7 +96,42 @@ func _look_at_bands(main: Main) -> void:
 	main.set_tool(Hud.Tool.BUILD, Defs.COOK_FIRE)
 	main._show_effects(fire.cell + sim.map.inland() * 3)
 	check(not main._map.bands.visible, "a cook fire has bands")
+	main.set_tool(Hud.Tool.LOOK)
+	main._selected = _put(sim, Defs.LUMBER_CAMP).id
+	main._show_effects(Vector2i.ZERO)
+	check(main._map.bands.visible, "a work site that is chosen has no bands")
+	main._selected = fire.id
+	main._show_effects(Vector2i.ZERO)
+	check(not main._map.bands.visible, "a cook fire that is chosen has bands")
 	main.set_process(true)
+
+
+## A place is only yellow for what is wrong with the ground or what stands there: not for rats, nor for foul water, which a well mends.
+func _look_at_colors(main: Main) -> void:
+	var sim := main.sim
+	var store := _put(sim, Defs.STOREHOUSE)
+	sim.rats_from = maxi(sim.rats_from, 0)
+	for each in sim.buildings:
+		each.dismantling = each.kind in [Defs.WELL, Defs.HOG_PEN, Defs.SMOKEHOUSE]
+	var plan := Building.new()
+	plan.kind = Defs.BUNKHOUSE
+	plan.cell = store.cell + Vector2i(store.rect().size.x + 1, 0)
+	check(Widgets.too_close(sim, plan) != "" and Nuisance.at(sim, plan, true).has(Nuisance.Kind.RATS), "there are no rats by the store")
+	check_eq(main._color_for(plan), Outline.GOOD, "a bunkhouse on dry ground, with rats")
+	plan.boggy = true
+	check_eq(main._color_for(plan), Outline.POOR, "a bunkhouse on marsh")
+	plan.kind = Defs.COOK_FIRE
+	check_eq(main._color_for(plan), Outline.POOR, "a cook fire on marsh")
+	plan.boggy = false
+	sim.tick_count = 75 * B.TICKS_PER_DAY  # The end of July.
+	for far in range(2, 20):  # By the shore, where the water is salt, and with food near enough.
+		plan.cell = sim.map.landing + sim.map.inland() * far
+		var source := Water.water_for(sim, plan)
+		if not source.is_empty() and source["water"] >= B.Water.FOUL:
+			break
+	var reasons := Effectiveness.of_spot(sim, plan)
+	check(reasons.any(func(each: Dictionary) -> bool: return each["why"] == Effectiveness.Why.FOUL_WATER), "the water is good")
+	check_eq(main._color_for(plan), Outline.GOOD, "a cook fire with foul water")
 
 
 func _put(sim: Colony, kind: String) -> Building:

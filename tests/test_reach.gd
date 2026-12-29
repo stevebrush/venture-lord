@@ -108,6 +108,7 @@ func test_reach_of_the_four() -> void:
 func test_reach_of_food() -> void:
 	check_eq(JobRating.within(Defs.COOK_FIRE), B.EATS_WITHIN, "a cook fire reaches as far as people go to eat")
 	check_eq(JobRating.within(Defs.BUNKHOUSE), B.NEEDS_WITHIN, "a bunkhouse")
+	check(JobRating.within(Defs.CHAPEL) >= JobRating.within(Defs.SAIL_CHURCH) * 2, "a chapel reaches little farther than a sail")
 	var sim := _survival()
 	var at := sim.map.landing + sim.map.inland() * 30
 	var camp := _put(sim, Defs.LUMBER_CAMP, at)

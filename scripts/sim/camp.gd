@@ -3,10 +3,10 @@ extends RefCounted
 ## do: into their tent, or their bunkhouse. Tents are pitched round the landing place or
 ## the storehouses, wherever their people gather, and take no room: anything can be built
 ## there, and they are pitched somewhere else. Those who work too far from their beds to
-## go home to them pitch theirs by their work.
+## go home to them pitch theirs by their work, but not where people choose their own work: there
+## tents only mean that there are too few beds, and all stand in one place. See beds.gd.
 
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
-const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -26,12 +26,12 @@ const FARTHEST := 600  ## Cells looked at before giving up on finding room.
 ## Where someone sleeps, by its id: at their bunkhouse or house, or by their work if that is
 ## further off than they would come to eat. It is 0 for a tent in the middle of things.
 static func sleeps_at(sim: Colony, settler: Settler) -> int:
+	if sim.picks_work:  # People sleep between shifts there, and never at their work.
+		return settler.home
 	var work := Housing.work_of(sim, settler)
 	if work == null or work.job() == Defs.Job.MOVE or work.kind == Defs.LANDING:  # Only for a while.
 		return settler.home
 	var usual := sim.building_by_id(settler.home if settler.home != 0 else settler.gathers_at)
-	if sim.picks_work and usual != null:  # As for the rating of a place: see job_rating.gd.
-		return settler.home if Reach.touches(usual.rect(), Reach.daily(sim), work.rect()) else work.id
 	var from := Vector2(Tasks.gathering_cell(sim)) if usual == null else Kitchens.middle(usual.rect())
 	return work.id if Kitchens.middle(work.rect()).distance_to(from) > Reach.daily(sim) else settler.home
 
@@ -44,10 +44,13 @@ static func sleeps_out(sim: Colony, settler: Settler) -> bool:
 ## Who sleeps in each tent, by its cell.
 static func tents(sim: Colony) -> Dictionary[Vector2i, Array]:
 	var groups: Dictionary[int, Array] = {}  # By where they gather.
+	var middle := _main_store(sim) if sim.picks_work else 0
 	for settler in sim.settlers:
 		var sleeps := sleeps_at(sim, settler)
 		if settler.home == 0 or sleeps != settler.home:
 			var place := sleeps if sleeps != 0 else settler.gathers_at
+			if sim.picks_work:
+				place = middle
 			if sim.building_by_id(place) == null:
 				place = 0
 			if not groups.has(place):
@@ -64,6 +67,15 @@ static func tents(sim: Colony) -> Dictionary[Vector2i, Array]:
 		for i in spots.size():
 			pitched[spots[i]] = people.slice(i * PER_TENT, (i + 1) * PER_TENT)
 	return pitched
+
+
+## The storehouse closest to where they landed, by its id, or 0 if there is none yet.
+static func _main_store(sim: Colony) -> int:
+	var best: Building = null
+	for building in sim.buildings:
+		if building.done and building.kind == Defs.STOREHOUSE and (best == null or WorldMap.distance(building.cell, sim.map.start) < WorldMap.distance(best.cell, sim.map.start)):
+			best = building
+	return best.id if best != null else 0
 
 
 ## Where someone stays when they have nothing to do, or NOWHERE if there is no place

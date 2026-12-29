@@ -2,7 +2,7 @@ extends RefCounted
 ## Who lives in which bunkhouse or house.
 
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
-const B := preload("res://scripts/sim/balance.gd")
+const Beds := preload("res://scripts/sim/beds.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -26,17 +26,17 @@ static func homes(sim: Colony) -> int:
 ## is room, the unhappiest first. People move by themselves, and stay unless they can live
 ## closer to their work, get off the marsh, or get out of a bunkhouse into a house.
 static func house_people(sim: Colony) -> void:
-	var in_cabins := _fill_cabins(sim)
+	if sim.picks_work:  # Nobody has a bed of their own there.
+		Beds.new_day(sim)
+		return
 	var room: Dictionary[int, int] = {}
 	for building in sim.buildings:
-		if building.homes() > 0 and building.kind != Defs.HOMESTEAD and not building.has_cabin():  # Those have their own. See homesteads.gd.
+		if building.homes() > 0:
 			room[building.id] = building.homes()
 	for settler in sim.settlers:
-		if in_cabins.has(settler.id):
-			continue
 		if room.has(settler.home):
 			room[settler.home] -= 1
-		elif not Homesteads.is_settled(sim, settler):
+		else:
 			settler.home = 0
 	if room.is_empty():
 		return
@@ -64,22 +64,6 @@ static func house_people(sim: Colony) -> void:
 		if best != 0:
 			_move_in(sim, settler, best, room)
 	_move_near_work(sim, houses, room)
-
-
-## Whoever works where there is a cabin sleeps in it, until they work somewhere else. Gives their ids.
-static func _fill_cabins(sim: Colony) -> Dictionary[int, bool]:
-	var found: Dictionary[int, bool] = {}
-	for cabin in sim.buildings:
-		if not cabin.has_cabin():
-			continue
-		var crew := sim.settlers.filter(func(each: Settler) -> bool: return usual_work(sim, each) == cabin)
-		crew.sort_custom(func(a: Settler, b: Settler) -> bool: return [int(a.site != cabin.id), int(a.home != cabin.id), a.id] < [int(b.site != cabin.id), int(b.home != cabin.id), b.id])
-		for settler: Settler in crew.slice(0, cabin.homes()):
-			if settler.home != cabin.id:
-				settler.home = cabin.id
-				settler.moved_in = sim.day()
-			found[settler.id] = true
-	return found
 
 
 ## Whether a home is being built while people lie out in the cold, so that it comes before other work.
@@ -169,7 +153,7 @@ static func work_of(sim: Colony, settler: Settler) -> Building:
 	return site if site != null and (site.done or site.is_field()) else null
 
 
-## The same, or for those between shifts, where they last worked, so that they keep the home that is near it.
+## The same, or for those between shifts, where they last worked, so that its crew keep their cabin.
 static func usual_work(sim: Colony, settler: Settler) -> Building:
 	if settler.site == 0 and Shifts.is_on(sim):
 		var last := sim.building_by_id(settler.last_site)
@@ -185,9 +169,6 @@ static func _far(sim: Colony, settler: Settler, id: int) -> float:
 
 ## Whether it is too far to come home from work to eat.
 static func _is_too_far(sim: Colony, settler: Settler, id: int) -> bool:
-	if sim.picks_work:  # As for the rating of a place: see job_rating.gd.
-		var work := usual_work(sim, settler)
-		return work != null and not Reach.touches(sim.building_by_id(id).rect(), Reach.daily(sim), work.rect())
 	return _far(sim, settler, id) > Reach.daily(sim)
 
 

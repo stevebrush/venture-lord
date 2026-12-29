@@ -123,7 +123,7 @@ var ending: EndingWindow
 var rank: RankWindow
 const RANK_LOOKS := 4  ## Times a day, as it takes a while to work out what a wall protects.
 var _rank_seen := -Vector3i.ONE
-var _rank: Button  ## What the colony is, where it can become more.
+var _rank_text := ""  ## What the colony is, where it can become more, for the desk's tooltip.
 var explore: ExploreWindow
 var report: ReportWindow
 var seeds: SeedWindow
@@ -285,7 +285,7 @@ func show_state(sim: Colony) -> void:
 	_desk_dot.visible = desk.has_new_advice(sim)
 	_build_dot.visible = Research.is_idle(sim)
 	_build_button.tooltip_text = "See what can be built (B)%s" % ("\nThe engineer is waiting to be asked for something" if _build_dot.visible else "")
-	_desk_button.tooltip_text = "Orders, rules and advice (O)%s" % ("\nYour advisers have something new to say" if _desk_dot.visible else "")
+	_desk_button.tooltip_text = "%s%s" % [_rank_text if sim.picks_work else "Orders, rules and advice (O)", "\nYour advisers have something new to say" if _desk_dot.visible else ""]
 	stores.refresh(sim)
 	_stores_button.set_pressed_no_signal(stores.visible)
 	_show_people(sim)
@@ -310,13 +310,13 @@ func _show_counts(sim: Colony) -> void:
 		Widgets.days(left) + "\n" + Widgets.whereabouts(sim, B.FRESH, sim.total_food()),
 		"" if bad == 0 else "\nAnother %s gone bad: %s" % ["1 has" if bad == 1 else "%d have" % bad, Widgets.whereabouts(sim, B.ROTTEN.values(), bad)]
 	], left < B.WARN_FOOD)
-	_rank.visible = sim.picks_work
 	var now := Vector3i(sim.tick_count * RANK_LOOKS / B.TICKS_PER_DAY, sim.ranked_on.size(), sim.revision)
 	if sim.picks_work and now != _rank_seen:
 		_rank_seen = now
 		var goals := Ranks.goals(sim)
-		_rank.text = Widgets.RANKS[Ranks.rank(sim)]
-		_rank.tooltip_text = "You have your charter" if goals.is_empty() else "%s: %d of %d done" % [Widgets.next_rank(sim), goals.filter(func(goal: Ranks.Goal) -> bool: return Ranks.is_met(sim, goal)).size(), goals.size()]
+		_rank_text = "Your town, rules and advice (O)\n%s" % Widgets.RANKS[Ranks.rank(sim)]
+		if not goals.is_empty():
+			_rank_text += "\n%s: %d of %d done" % [Widgets.next_rank(sim), goals.filter(func(goal: Ranks.Goal) -> bool: return Ranks.is_met(sim, goal)).size(), goals.size()]
 	var idle := Shifts.idle_and_off(sim)
 	_count("idle", idle.x, "People with no work%s" % ("\nAnother %d are between shifts" % idle.y if idle.y > 0 else ""), false)
 
@@ -753,9 +753,6 @@ func _make_top_bar(root: Control) -> void:
 	_stores = HBoxContainer.new()
 	_stores.add_theme_constant_override("separation", 22)
 	row.add_child(_stores)
-	_rank = Widgets.button("")
-	_rank.pressed.connect(func() -> void: desk_toggled.emit())
-	_stores.add_child(_rank)
 	for what: String in ["lumber", "food", "idle"]:
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 6)

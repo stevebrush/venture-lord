@@ -16,7 +16,6 @@ const LEAST := 0.8  ## but at least and at most so many cells.
 const MOST := 3.0
 const GROWS := 0.35  ## Seconds.
 const RADIUS := 1.9  ## Points.
-const FACES := 0.25  ## How far the cone may point at the camera or away from it, or it would only be a disc.
 const HEAD := Vector2(20, 7.5)  ## How long the cone is, and its radius.
 
 var _grown := 0.0
@@ -90,14 +89,6 @@ func _add(lines: ImmediateMesh, from: Vector3, to: Vector3, color: Color, camera
 	var radius := HEAD.y * size * minf(1.0, long / (HEAD.x * size))
 	var edge := Tubes.EDGE_WIDE * size
 	var way := (tip - points[-1]).normalized()
-	var back := camera.global_basis.z
-	var away := way.dot(back)
-	if absf(away) > FACES:
-		var flat := way - back * away
-		if flat.length() < 0.05:
-			flat = (to - from).slide(back)
-		way = (flat.normalized() * sqrt(1.0 - FACES * FACES) + back * FACES * signf(away)).normalized()
-		points[-1] = tip - way * long
 	Tubes.add_tube(lines, points, edges, RADIUS * size + edge, camera)
 	Tubes.add_cone(lines, points[-1] - way * edge, tip + way * edge * 2.5, radius + edge * 1.4, Tubes.EDGE, camera)
 	Tubes.add_tube(lines, points, colors, RADIUS * size, camera)

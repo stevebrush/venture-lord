@@ -389,7 +389,7 @@ func _fill_rows() -> void:
 	if off > 0 and not _sim.picks_work:
 		_summary.text += " %d are between shifts." % off
 	if _sim.picks_work:
-		_summary.text = "%s: %d idle, %d sick" % [Widgets.people(_sim.settlers.size()), idle.x, Health.count_sick(_sim)]
+		_summary.text = "%s: %d idle, %d sick, %d in services" % [Widgets.people(_sim.settlers.size()), idle.x, Health.count_sick(_sim), Choosing.in_services(_sim)]
 		if not _sim.children.is_empty():
 			_summary.text += ". %s" % ("1 child" if _sim.children.size() == 1 else "%d children" % _sim.children.size())
 	elif away > 0:

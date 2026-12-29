@@ -2,7 +2,9 @@ extends "res://tests/test_homesteads.gd"
 ## Children, the nine-pin court, sharing food out between storehouses, marsh, and where people walk, where people choose
 ## their own work.
 
+const Beds := preload("res://scripts/sim/beds.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Camp := preload("res://scripts/sim/camp.gd")
 const Children := preload("res://scripts/sim/children.gd")
 const Footfall := preload("res://scripts/sim/footfall.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
@@ -173,15 +175,50 @@ func test_life_marsh() -> void:
 	check_eq(Needs.danger(sim, ill), 85, "in a bed on marsh")
 
 
-## The sick only go so far for a bed, which is what the map shows.
+## The sick go to the closest infirmary with a bed, however far off it is.
 func test_life_ward_reach() -> void:
 	var sim := _survival()
-	var ward := _stand(sim, Defs.INFIRMARY)
+	var ward := _stand(sim, Defs.INFIRMARY, 30)
 	var ill := sim.settlers[0]
 	ill.sick = 5
-	for far: int in [int(Needs.CARE_WITHIN) - 2, int(Needs.CARE_WITHIN) + 3]:
-		ill.pos = Vector2(ward.cell) + Vector2(sim.map.inland()) * far
-		check_eq(Needs._closest(sim, ill, [Defs.INFIRMARY], Needs.CARE_WITHIN) == ward, far < Needs.CARE_WITHIN, "a bed %d cells off" % far)
+	ill.pos = Vector2(sim.map.start)
+	check(Needs.see_to(sim, ill) and ill.to_id == ward.id, "it is too far for the sick")
+	check_eq(Needs.visitors(sim, ward).size(), 1, "who goes there")
+
+
+## After a shift, people take the nearest bed that nobody is using, and no fewer have one for it.
+func test_life_beds() -> void:
+	var sim := _survival()
+	var far := _stand(sim, Defs.BUNKHOUSE, 30)
+	var near := _stand(sim, Defs.BUNKHOUSE, 5)
+	var camp := _stand(sim, Defs.LUMBER_CAMP, 12)
+	Housing.house_people(sim)
+	check_eq(Housing.housed(sim), mini(60, sim.settlers.size()), "as many as there are beds")
+	check_eq(Camp.tents(sim).size(), ceili((sim.settlers.size() - 60) / 5.0), "a tent for every five of the rest")
+	var tired: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.home == far.id)[0]
+	tired.pos = Vector2(near.cell)
+	var others := sim.settlers.filter(func(each: Settler) -> bool: return each.home == near.id)
+	Beds.after_shift(sim, tired)
+	check_eq(tired.home, far.id, "a bed that somebody is using was taken")
+	others[0].site = camp.id
+	Beds.after_shift(sim, tired)
+	check_eq(tired.home, near.id, "the bed of someone at work")
+	check_eq(others[0].home, far.id, "who has the other one now")
+	var outside: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.home == 0)[0]
+	outside.pos = Vector2(far.cell)
+	Beds.after_shift(sim, outside)
+	check(outside.home == far.id and others[0].home == 0, "nobody without a bed can get one")
+	check_eq(Housing.housed(sim), mini(60, sim.settlers.size()), "as many as before")
+	check(not Camp.sleeps_out(sim, others[0]) and Camp.sleeps_at(sim, others[0]) == 0, "somebody sleeps at their work")
+	camp.fitted = true
+	Housing.house_people(sim)
+	check_eq(others[0].home, camp.id, "the crew's cabin")
+	var holders := func() -> int: return sim.settlers.filter(func(each: Settler) -> bool: return each.home == camp.id).size()
+	check_eq(holders.call(), 1, "others sleep in it")
+	camp.closed = true
+	Housing.house_people(sim)
+	check_eq(holders.call(), 0, "a cabin at a place that is shut has people in it")
+	_same_after_loading(sim)
 
 
 func test_life_footfall() -> void:

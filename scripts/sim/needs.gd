@@ -42,7 +42,6 @@ const TABLE_TALK := 50  ## Percent: how fast they get lonely with hot meals, whi
 const HOME_RESTS := 70  ## The same for getting tired, for those with a house of their own.
 const LASTS := [30, 24, 16]  ## Ticks of it.
 const WITHIN := 30.0  ## Cells that anyone goes for it.
-const CARE_WITHIN := 15.0  ## Cells that the sick go for a bed in an infirmary, from its middle, so that a town needs more than one.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
 const REST_IN := {"": 60, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
 const REST_IN_A_CABIN := 80
@@ -93,7 +92,7 @@ static func see_to(sim: Colony, settler: Settler) -> bool:
 	if War.keeps_everyone(sim) or Militia.must_stay(sim, settler):
 		return false
 	if settler.sick > 0:
-		var ward := _closest(sim, settler, [Defs.INFIRMARY], CARE_WITHIN)
+		var ward := _closest(sim, settler, [Defs.INFIRMARY], INF)  # They go however far it is.
 		return ward != null and _go(sim, settler, Need.CARE, ward)
 	var court := NinePins.calls(sim, settler)
 	if court != null:
@@ -109,7 +108,7 @@ static func _go_out(sim: Colony, settler: Settler, low: int, within: float) -> b
 	order.sort_custom(func(a: int, b: int) -> bool: return settler.needs[a] < settler.needs[b] or settler.needs[a] == settler.needs[b] and a < b)
 	for need: int in order:
 		if need == Need.REST:
-			if _go_to_bed(sim, settler, within):
+			if _go_to_bed(sim, settler, INF if within == WITHIN else within):  # However far, if that is what they set out for.
 				return true
 			continue
 		var place := _closest(sim, settler, [Defs.PUBLIC_HOUSE] if need == Need.COMPANY else [Defs.CHAPEL, Defs.SAIL_CHURCH], within)
@@ -143,7 +142,7 @@ static func _go(sim: Colony, settler: Settler, need: int, place: Building) -> bo
 
 
 static func _go_to_bed(sim: Colony, settler: Settler, within: float) -> bool:
-	var bed := _bed(sim, settler)
+	var bed := Camp.bed(sim, settler)
 	if bed == Colony.NOWHERE or WorldMap.distance(settler.cell(), bed) > within:
 		return false
 	settler.clear_task()
@@ -151,16 +150,6 @@ static func _go_to_bed(sim: Colony, settler: Settler, within: float) -> bool:
 	settler.seeks = Need.REST
 	settler.target = bed
 	return Tasks.set_off(sim, settler)
-
-
-static func _bed(sim: Colony, settler: Settler) -> Vector2i:
-	if settler.home == 0 or not Camp.sleeps_out(sim, settler):
-		return Camp.bed(sim, settler)
-	var tents := Camp.tents(sim)
-	for cell in tents:
-		if tents[cell].has(settler.id):
-			return cell
-	return Colony.NOWHERE
 
 
 ## Where someone goes in: beside a building, or to a place under the sail.
@@ -203,7 +192,7 @@ static func stay(sim: Colony, settler: Settler) -> void:
 static func _finds(sim: Colony, settler: Settler, place: Building) -> int:
 	if settler.seeks == Need.REST:
 		var home := sim.building_by_id(settler.home)
-		var is_out := home == null or home.is_cold or Camp.sleeps_out(sim, settler)
+		var is_out := home == null or home.is_cold
 		return REST_IN[""] if is_out else int(REST_IN.get(home.kind, REST_IN_A_CABIN)) * Repairs.works(home) / 100 * (B.SMOKED_REST if Nuisance.is_at(sim, home, Nuisance.Kind.SMOKE) else 100) / 100
 	var found := gives(sim, place)
 	if PublicHouse.is_one(place):

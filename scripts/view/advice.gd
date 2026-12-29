@@ -131,7 +131,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "I've slept out in the cold on campaign. It sickens men, and then it buries them. They need walls before anything else you've a mind to build."])
 	var camped := _camped_out(sim)
 	if camped != "" and is_cold and not sickness.contains("the cold"):
-		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, too far from their beds. I'd bring them in before it turns cold, or %s." % [camped, "have a cabin put up where they work" if Cards.has(sim, Cards.Card.THATCHER) and sim.picks_work else "build them a roof out there, within %d feet" % ((B.NEEDS_WITHIN if sim.picks_work else B.EATS_WITHIN) * B.FEET)]])
+		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, too far from their beds. I'd bring them in before it turns cold, or %s." % [camped, "build them a roof out there, within %d feet" % (B.EATS_WITHIN * B.FEET)]])
 	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
 		said.append([Widgets.SAILOR, "Captain Nelson has shared his stores with us like an honest man, and he'll go home empty. If there's cedar to spare, I'd put it aboard. London would take it kindly."])
 	elif Lading.is_loading(sim):
