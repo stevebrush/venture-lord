@@ -11,7 +11,7 @@ const Reach := preload("res://scripts/sim/reach.gd")
 
 enum Part { BED, FOOD, FAITH, COMPANY }
 
-const WITHIN := B.EATS_WITHIN  ## Cells. See reach.gd.
+const WITHIN := B.NEEDS_WITHIN  ## Cells, for all but food and a nine-pin court. See reach.gd.
 ## What gives each, by Part. A tent is no bed, nor are the barrels at the landing place a meal, but there is food at an outpost.
 const GIVEN_BY := [
 	[Defs.BUNKHOUSE, Defs.HOUSE],
@@ -30,6 +30,8 @@ static func gives(building: Building, part: Part, planned := false) -> bool:
 
 ## How far off a kind of building still counts.
 static func within(kind: String) -> float:
+	if kind in GIVEN_BY[Part.FOOD]:
+		return B.EATS_WITHIN
 	return B.PINS_WITHIN if kind == Defs.NINE_PINS else WITHIN
 
 
@@ -109,7 +111,7 @@ static func gives_itself(building: Building, part: Part) -> bool:
 static func is_rated(building: Building) -> bool:
 	if building.kind == Defs.HOMESTEAD:  # Only a couple works there, and wants for nothing.
 		return false
-	return (building.def()["job"] != Defs.Job.NONE or building.kind == Defs.HOG_PEN) and building.kind not in [Defs.PALISADE, Defs.LANDING, Defs.OUTPOST]
+	return (building.def()["job"] != Defs.Job.NONE or building.kind == Defs.HOG_PEN) and building.kind not in [Defs.PALISADE, Defs.BULWARK, Defs.LANDING, Defs.OUTPOST]
 
 
 ## The places of work near enough to a building of some kind to have what it gives, if it stands here, and don't give
@@ -123,6 +125,41 @@ static func served(sim: Colony, kind: String, rect: Rect2i) -> Array[Building]:
 			return given.has(Part.FAITH)
 		return is_rated(each) and given.any(func(part: Part) -> bool: return not gives_itself(each, part))
 	)
+
+
+## Whatever gives one of the four, now or once it is built.
+static func givers(sim: Colony, part: Part) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool: return gives(each, part, true))
+
+
+## The cells that one of the four reaches, now or once it is built.
+static func covered(sim: Colony, part: Part) -> Dictionary[Vector2i, int]:
+	var found: Dictionary[Vector2i, int] = {}
+	for each in givers(sim, part):
+		for cell in Reach.cells(each.rect(), within(each.kind)):
+			found[cell] = 1
+	return found
+
+
+## How many of the four reach each cell that any does.
+static func worth(sim: Colony) -> Dictionary[Vector2i, int]:
+	var found: Dictionary[Vector2i, int] = {}
+	for part: Part in Part.values():
+		for cell in covered(sim, part):
+			found[cell] = found.get(cell, 0) + 1
+	return found
+
+
+## The places that want one of the four: open ones where people work, and the homesteads for a church.
+static func wanting(sim: Colony, part: Part) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool:
+		return (each.done or each.is_field()) and not each.dismantling and not each.closed and not each.is_ruin() and wants(each).has(part)
+	)
+
+
+## Those of them that will have none, even once all that has been begun is built.
+static func lacking(sim: Colony, part: Part) -> Array[Building]:
+	return wanting(sim, part).filter(func(each: Building) -> bool: return not parts(sim, each.rect(), true).has(part))
 
 
 ## The part that a kind of building is there to give to the places near it, or -1.

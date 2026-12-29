@@ -8,6 +8,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 
@@ -184,7 +185,10 @@ static func _far(sim: Colony, settler: Settler, id: int) -> float:
 
 ## Whether it is too far to come home from work to eat.
 static func _is_too_far(sim: Colony, settler: Settler, id: int) -> bool:
-	return _far(sim, settler, id) > B.EATS_WITHIN
+	if sim.picks_work:  # As for the rating of a place: see job_rating.gd.
+		var work := usual_work(sim, settler)
+		return work != null and not Reach.touches(sim.building_by_id(id).rect(), Reach.daily(sim), work.rect())
+	return _far(sim, settler, id) > Reach.daily(sim)
 
 
 static func work_near(sim: Colony, settler: Settler, house: Building) -> bool:
@@ -237,7 +241,7 @@ static func workers_near(sim: Colony, house: Building) -> int:
 	var here := Kitchens.middle(house.rect())
 	return sim.settlers.filter(func(each: Settler) -> bool:
 		var work := usual_work(sim, each)
-		return work != null and Kitchens.middle(work.rect()).distance_to(here) <= B.EATS_WITHIN
+		return work != null and Kitchens.middle(work.rect()).distance_to(here) <= Reach.daily(sim)
 	).size()
 
 

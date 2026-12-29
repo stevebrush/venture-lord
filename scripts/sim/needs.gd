@@ -20,6 +20,8 @@ const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
+const JobRating := preload("res://scripts/sim/job_rating.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -39,7 +41,8 @@ const IDLE_RESTS := 30  ## What a day with no work gives back.
 const TABLE_TALK := 50  ## Percent: how fast they get lonely with hot meals, which only slow it down.
 const HOME_RESTS := 70  ## The same for getting tired, for those with a house of their own.
 const LASTS := [30, 24, 16]  ## Ticks of it.
-const WITHIN := 30.0  ## Cells that anyone goes for it, or for a bed when they are sick.
+const WITHIN := 30.0  ## Cells that anyone goes for it.
+const CARE_WITHIN := 15.0  ## Cells that the sick go for a bed in an infirmary, from its middle, so that a town needs more than one.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
 const REST_IN := {"": 60, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
 const REST_IN_A_CABIN := 80
@@ -90,7 +93,7 @@ static func see_to(sim: Colony, settler: Settler) -> bool:
 	if War.keeps_everyone(sim) or Militia.must_stay(sim, settler):
 		return false
 	if settler.sick > 0:
-		var ward := _closest(sim, settler, [Defs.INFIRMARY])
+		var ward := _closest(sim, settler, [Defs.INFIRMARY], CARE_WITHIN)
 		return ward != null and _go(sim, settler, Need.CARE, ward)
 	var court := NinePins.calls(sim, settler)
 	if court != null:
@@ -124,7 +127,7 @@ static func _closest(sim: Colony, settler: Settler, kinds: Array, within := WITH
 	for place in sim.buildings:
 		if not place.done or place.is_shut() or place.kind not in kinds:
 			continue
-		var gap := WorldMap.distance(settler.cell(), place.cell)
+		var gap := Reach.middle(place.rect()).distance_to(Vector2(settler.cell()))
 		if gap <= best_gap and visitors(sim, place).size() < (NinePins.seats(sim) if NinePins.is_one(place) else int(SEATS[place.kind])):
 			best = place
 			best_gap = gap
@@ -287,3 +290,13 @@ static func short_of(sim: Colony) -> Array[int]:
 		for need in counts.size():
 			counts[need] += int(settler.site >= 0 and settler.needs[need] < LOW)
 	return counts
+
+
+## The homes and places of work that an infirmary standing here is near enough to for whoever falls sick there.
+static func cared_for(sim: Colony, rect: Rect2i) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool:
+		return (
+			each.rect() != rect and each.kind != Defs.INFIRMARY and not each.dismantling and not each.is_ruin()
+			and (each.kind == Defs.BUNKHOUSE or JobRating.is_rated(each)) and Reach.touches(rect, CARE_WITHIN, each.rect())
+		)
+	)

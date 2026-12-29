@@ -172,6 +172,7 @@ var _moves := AnimationLibrary.new()
 var _children: Dictionary[int, Figure] = {}  ## By their own ids. See children.gd.
 var _play_time := 0.0
 var _figures: Dictionary[int, Figure] = {}
+var is_quiet := false  ## Whether to leave out the lines round those behind trees.
 var _hidden := HiddenLook.over(HiddenLook.PERSON, HIDDEN)
 var _in_the_open := HiddenLook.mask(HiddenLook.PERSON)
 var _hiders: Array[Dictionary] = []  ## By cell: what can stand in front of someone.
@@ -224,7 +225,7 @@ func look_for_hiders(figure: Figure) -> void:
 	if spot == figure.looked_from:
 		return
 	figure.looked_from = spot
-	figure.body.material_overlay = _hidden if _may_be_hidden(at) else _in_the_open
+	figure.body.material_overlay = _hidden if not is_quiet and _may_be_hidden(at) else _in_the_open
 
 
 func _may_be_hidden(at: Vector2) -> bool:

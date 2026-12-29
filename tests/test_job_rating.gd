@@ -47,10 +47,10 @@ func test_rating_parts() -> void:
 	var sail := _stands(sim, Defs.SAIL_CHURCH, town)
 	var house := _stands(sim, Defs.PUBLIC_HOUSE, town)
 	check_eq(Choosing.rating(sim, shop), 4, "with a church and a public house")
-	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "4 of 4", "in words")
+	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "Prime", "in words")
 	house.closed = true
 	check_eq(Choosing.rating(sim, shop), 3, "with the public house shut")
-	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "3 of 4. No public house nearby", "in words")
+	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "Good. No public house nearby", "in words")
 	sail.closed = true
 	check_eq(RatingLook.missing(JobRating.parts(sim, shop.rect())), "church or public house", "what is missing")
 

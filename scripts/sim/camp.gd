@@ -31,9 +31,9 @@ static func sleeps_at(sim: Colony, settler: Settler) -> int:
 		return settler.home
 	var usual := sim.building_by_id(settler.home if settler.home != 0 else settler.gathers_at)
 	if sim.picks_work and usual != null:  # As for the rating of a place: see job_rating.gd.
-		return settler.home if Reach.touches(usual.rect(), B.EATS_WITHIN, work.rect()) else work.id
+		return settler.home if Reach.touches(usual.rect(), Reach.daily(sim), work.rect()) else work.id
 	var from := Vector2(Tasks.gathering_cell(sim)) if usual == null else Kitchens.middle(usual.rect())
-	return work.id if Kitchens.middle(work.rect()).distance_to(from) > B.EATS_WITHIN else settler.home
+	return work.id if Kitchens.middle(work.rect()).distance_to(from) > Reach.daily(sim) else settler.home
 
 
 ## Whether someone keeps a bed, or a place among the tents, and sleeps by their work instead.

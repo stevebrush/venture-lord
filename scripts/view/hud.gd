@@ -59,6 +59,8 @@ const WarWindow := preload("res://scripts/view/war_window.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
 const PersonWindow := preload("res://scripts/view/person_window.gd")
+const NeedToggles := preload("res://scripts/view/need_toggles.gd")
+const PlaceWindow := preload("res://scripts/view/place_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const DeskWindow := preload("res://scripts/view/desk_window.gd")
@@ -107,6 +109,8 @@ var menu: MenuWindow
 var people: PeopleWindow
 var person: PersonWindow  ## Whoever was clicked on the map.
 var overview: OverviewMap
+var needs := NeedToggles.new()
+var placing := PlaceWindow.new()
 var trade: TradeWindow
 var welcome: WelcomeWindow
 var warning: WarningWindow
@@ -169,6 +173,7 @@ func _ready() -> void:
 	add_child(root)
 	_make_top_bar(root)
 	_make_bottom_bar(root)
+	root.add_child(placing)
 	overview = OverviewMap.new()
 	overview.hide()
 	root.add_child(overview)
@@ -705,7 +710,7 @@ func show_under_mouse(text: String) -> void:
 	_under_mouse.text = text
 	var is_busy := _message_left > 0.0 or _tool != Tool.LOOK
 	_hint.visible = is_busy
-	_under_mouse.visible = not is_busy or _tool in [Tool.BUILD, Tool.WALL, Tool.HOGS]
+	_under_mouse.visible = (not is_busy or _tool in [Tool.BUILD, Tool.WALL, Tool.HOGS]) and not placing.visible
 
 
 func _show_tool_hint() -> void:
@@ -820,9 +825,11 @@ func _make_zoom(root: Control) -> void:
 	pair.offset_bottom = ZOOM_AT.y
 	pair.add_theme_constant_override("separation", 4)
 	root.add_child(pair)
+	pair.add_child(needs)
 	for by: int in [1, -1]:
 		var button := Widgets.button("+" if by > 0 else "−")
 		button.custom_minimum_size = Vector2.ONE * ZOOM_BUTTON
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		button.tooltip_text = "Closer" if by > 0 else "Farther off"
 		button.pressed.connect(func() -> void: zoomed.emit(by))
 		pair.add_child(button)

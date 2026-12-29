@@ -265,9 +265,9 @@ func _patch_near(sim: Colony, pen: Building) -> Rect2i:
 ## Then a field there does better, corn wears it out, and they mend it.
 ## Somewhere for a bunkhouse near a pen, but not too close.
 func _bed_place(sim: Colony, pen: Building) -> Vector2i:
-	for cell in WorldMap.cells_in(pen.rect().grow(12)):
+	for cell in WorldMap.cells_in(pen.rect().grow(9)):
 		var rect := Rect2i(cell, Defs.DEFS[Defs.BUNKHOUSE]["size"])
-		if not rect.intersects(pen.rect().grow(7)) and Construction.placement_problem(sim, Defs.BUNKHOUSE, cell) == "":
+		if not rect.intersects(pen.rect().grow(5)) and Construction.placement_problem(sim, Defs.BUNKHOUSE, cell) == "":
 			return cell
 	return Colony.NOWHERE
 

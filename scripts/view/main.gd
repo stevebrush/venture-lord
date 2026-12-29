@@ -7,9 +7,9 @@ extends Node3D
 
 const Footfall := preload("res://scripts/sim/footfall.gd")
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
+const NeedToggles := preload("res://scripts/view/need_toggles.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
-const LinksView := preload("res://scripts/view/map/links_view.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
@@ -70,13 +70,11 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
-const SHOWS_TRACKS := false  ## Where people walk, while a building is being placed. Off, as it was one thing too many to read.
-const FAR_LINES := 45.0  ## Cells, beyond which a line from what is too far would only be in the way.
 ## How far each kind of building reaches, for the ring drawn round it.
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.SAIL_CHURCH: B.SAIL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
-	Defs.PUBLIC_HOUSE: Needs.WITHIN, Defs.INFIRMARY: Needs.WITHIN, Defs.NINE_PINS: NinePins.REACH, Defs.WORKSHOP: Repairs.REACH,
+	Defs.PUBLIC_HOUSE: Needs.WITHIN, Defs.INFIRMARY: Needs.CARE_WITHIN, Defs.NINE_PINS: NinePins.REACH, Defs.WORKSHOP: Repairs.REACH,
 	Defs.WATER_HOUSE: B.WATER_HOUSE_REACH, Defs.WATCHTOWER: W.GUARDS_COVER,
 }
 
@@ -157,10 +155,21 @@ var _spot_color := Outline.GOOD
 @onready var _weather: WeatherView = $Weather
 @onready var _hud: Hud = $Hud
 
-var _links: Array[Dictionary] = []  ## To the building that is chosen or being placed. See LinksView.show_links().
-var _stars: Array[JobRating.Part] = []  ## What of the four it has near.
+var _near: Array[JobRating.Part] = []  ## What the building that is chosen or being placed has near, of the four.
+var _view := NeedToggles.NONE  ## What the map shows of the four: a part, or all of them.
+var _view_before := NeedToggles.NONE  ## What it did before the player began to place something,
+var _view_for := ""  ## and what that is, or "".
+var _shows_tracks := false  ## Where people walk, while something is being placed.
+var _needs_for := 0  ## What the next few were worked out for.
+var _lacking: Dictionary[int, Array] = {}  ## The places with none of each part.
+var _covered: Dictionary[int, Array] = {}  ## Those that have it, and those that give it.
+var _worth: Dictionary[int, Dictionary] = {}  ## The cells that each reaches, by the view.
+var _gap_shown := 0  ## The last that the player was taken to, by its id.
 var _helped: Array[int] = []  ## Those that it does good to, by their ids,
-var _harmed: Array[int] = []  ## and harm.
+var _harmed: Array[int] = []  ## and harm,
+var _harmed_by: Array[int] = []  ## those that harm it,
+var _givers: Array[int] = []  ## and those that give what the map is showing.
+var _too_far: Array[JobRating.Part] = []  ## What the red lines go to.
 var _effects_for := []  ## What all that was worked out for.
 var _ways := []  ## To the water, for a water house or a watchtower that is chosen,
 var _ways_open := {}  ## the cells of them that nobody guards,
@@ -194,6 +203,9 @@ func _ready() -> void:
 	_hud.speed_chosen.connect(set_speed)
 	_hud.zoomed.connect(func(by: int) -> void: _map.eye.change_zoom(by, get_viewport().get_visible_rect().size / 2.0))
 	_hud.raid_shown.connect(_show_the_raid)
+	_hud.needs.chosen.connect(func(view: int) -> void: _view = view)
+	_hud.needs.gap_wanted.connect(_go_to_gap)
+	_hud.placing.walking_shown.connect(func(on: bool) -> void: _shows_tracks = on)
 	_hud.build_toggled.connect(toggle_build)
 	_hud.build.closed.connect(toggle_build)
 	_hud.build.set_pictures(_map.picture_of)
@@ -1218,16 +1230,21 @@ func _show_mouse(mouse: Vector2) -> void:
 	else:
 		_map.cursor.clear_area()
 	_show_tracks(cell)
-	_hud.show_under_mouse(_describe(cell, mouse) + _rated(cell) + (". " + _way_text if _tool == Hud.Tool.BUILD and _way_text != "" else ""))
+	_hud.show_under_mouse(_describe(cell, mouse))
 	_map.signs.avoid = _hud.overview.get_global_rect() if _hud.overview.is_visible_in_tree() else Rect2()
 
 	_show_reach(cell)
+	_show_needs(cell)
 	_show_effects(cell)
+	if _effects_for.is_empty() and sim.picks_work and _view in _covered:  # Nothing is chosen: those that have what the map is showing.
+		_helped.assign(_covered[_view][0])
+	_show_placing(cell, mouse)
 	_show_ways(cell)
 	var selected := sim.building_by_id(_selected)
 	var is_over_map := _tool == Hud.Tool.LOOK and get_viewport().gui_get_hovered_control() == null
 	var pointed := _map.building_at(sim, mouse) if is_over_map else null
-	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0], _helped, _harmed)
+	var none: Array[int] = []
+	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0], _helped if _effects_for.is_empty() else none, none, _givers)  # What is chosen has arcs instead.
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
 	elif _tool == Hud.Tool.WALL:
@@ -1243,10 +1260,10 @@ func _show_mouse(mouse: Vector2) -> void:
 		_map.selection.clear_area()
 
 
-## Where people walk, while a building is being placed, and whose way it would be in. Turned off by SHOWS_TRACKS.
+## Where people walk, while a building is being placed, and whose way it would be in. Only if the player asks.
 func _show_tracks(cell: Vector2i) -> void:
 	var is_choosing := _tool == Hud.Tool.BUILD
-	if not SHOWS_TRACKS or not sim.picks_work or not is_choosing and _plan == null:
+	if not _shows_tracks or not sim.picks_work or not is_choosing and _plan == null:
 		_map.tracks.hide_tracks()
 		_way_text = ""
 		_way_for = Rect2i()
@@ -1340,9 +1357,105 @@ func _show_reach(cell: Vector2i) -> void:
 				_map.guarded.append(store.id)
 
 
-## What reaches where, while people choose their own work: the cells that the building which is chosen or being placed reaches,
-## the others that it helps in green or harms in red, and for itself, stars for how good it is to work at, with lines from
-## what makes it so and from what harms it.
+## Where people choose their own work: the four things that make a good place to work, one at a time or all together, for as long as
+## the player likes. Placing something shows the one that it gives, or all of them if it is only a place to work.
+func _show_needs(cell: Vector2i) -> void:
+	_hud.needs.visible = sim.picks_work
+	if not sim.picks_work:
+		return
+	var placing := _kind if _tool == Hud.Tool.BUILD else _plan.kind if _plan != null else ""
+	if placing != _view_for:
+		if _view_for == "":
+			_view_before = _view
+		_view_for = placing
+		_view = _view_before if placing == "" else _view_for_placing(placing)
+	_work_out_needs()
+	var counts: Dictionary[int, int] = {}
+	for part in _lacking:
+		counts[part] = _lacking[part].size()
+	_hud.needs.show_state(_view, counts)
+	_map.gaps.clear()
+	_givers.clear()
+	_map.is_quiet = placing != "" or _view != NeedToggles.NONE
+	_map.worth.hide()
+	_map.reached.hide()
+	if _view == NeedToggles.NONE or _shows_chosen():  # One thing at a time: what is chosen comes first.
+		return
+	if _view == NeedToggles.ALL:
+		_map.worth.show_worth(_worth[_view], JobRating.Part.size(), _needs_for)
+		return
+	_map.show_reached(_worth[_view])
+	_map.gap_part = _view as JobRating.Part
+	_map.gaps.assign(_lacking[_view])
+	_givers.assign(_covered[_view][1])
+
+
+## Whether a building that stands is chosen, so that the map shows what it does and not where one of the four things is.
+func _shows_chosen() -> bool:
+	var chosen := sim.building_by_id(_selected) if _tool == Hud.Tool.LOOK and _plan == null else null
+	return chosen != null and not chosen.dismantling and not chosen.is_ruin()
+
+
+## What the map shows by itself while a kind of building is being placed.
+func _view_for_placing(kind: String) -> int:
+	if kind == Defs.HOMESTEAD:
+		return JobRating.Part.FAITH
+	if JobRating.part_of(kind) >= 0:
+		return JobRating.part_of(kind)
+	return NeedToggles.NONE  # What has a place to work at gets lines instead: see _show_far().
+
+
+## It takes a moment, so only when something has been built, taken down, opened or closed.
+func _work_out_needs() -> void:
+	var there := []
+	for each in sim.buildings:
+		there.append([each.id, each.kind, each.done, each.dismantling, each.closed, each.is_shut(), each.has_cabin()])
+	var now := hash(there)
+	if now == _needs_for:
+		return
+	_needs_for = now
+	var ids := func(those: Array[Building]) -> Array: return those.map(func(each: Building) -> int: return each.id)
+	for part: JobRating.Part in JobRating.Part.values():
+		_lacking[part] = ids.call(JobRating.lacking(sim, part))
+		var has: Array = ids.call(JobRating.wanting(sim, part)).filter(func(id: int) -> bool: return id not in _lacking[part])
+		_covered[part] = [has, ids.call(JobRating.givers(sim, part))]
+		_worth[part] = JobRating.covered(sim, part)
+	_worth[NeedToggles.ALL] = JobRating.worth(sim)
+
+
+## Takes the player to the next place that has none of something, with the map showing where there is some.
+func _go_to_gap(part: JobRating.Part) -> void:
+	var those: Array = _lacking.get(part, [])
+	if those.is_empty():
+		return
+	_gap_shown = those[(those.find(_gap_shown) + 1) % those.size()]
+	_view = part
+	_map.eye.look_at_place(sim.building_by_id(_gap_shown).cell)
+
+
+## The window for finding a place.
+func _show_placing(cell: Vector2i, mouse: Vector2) -> void:
+	if not sim.picks_work or _tool != Hud.Tool.BUILD:
+		_hud.placing.hide()
+		return
+	if get_viewport().gui_get_hovered_control() != null and _hud.placing.visible:
+		return  # The mouse is on its way to a button, and not to a place.
+	var plan := _plan_at(cell)
+	var says := _describe(cell, mouse) + (". " + _way_text if _way_text != "" else "")
+	_hud.placing.show_place(plan.def()["name"], _near, JobRating.rated_for(plan), _too_far, _serves_text(plan), says, _spot_problem != "" or Widgets.too_close(sim, plan) != "")
+
+
+## How many places a building would give something that they have none of now.
+func _serves_text(plan: Building) -> String:
+	var part := JobRating.part_of(plan.kind)
+	if part < 0:
+		return ""
+	var more := _helped.filter(func(id: int) -> bool: return id in _lacking[part]).size()
+	return "Serves no more places than now" if more == 0 else "Serves %s more" % ("1 place" if more == 1 else "%d places" % more)
+
+
+## What the building that is chosen or being placed does, while people choose their own work: the cells that it reaches, the others
+## that it helps in green or harms in red, and over itself, a picture for each of the four things, gold if it has that near.
 func _show_effects(cell: Vector2i) -> void:
 	var place := _plan if _plan != null else sim.building_by_id(_selected)
 	if _tool == Hud.Tool.BUILD:
@@ -1354,34 +1467,56 @@ func _show_effects(cell: Vector2i) -> void:
 		return
 	var is_placing := _tool == Hud.Tool.BUILD or _plan != null
 	var rect := place.rect()
-	var kind := place.kind
-	var now := [place.id, kind, rect, is_placing, sim.revision, sim.day()]
+	var now := [place.id, place.kind, rect, is_placing, sim.revision, sim.day(), _view, _needs_for]
 	if now != _effects_for:
 		_effects_for = now
 		_work_out_effects(place, is_placing)
-	var nuisance := Nuisance.of(sim, kind)
-	var within := Nuisance.within(nuisance) if nuisance != Nuisance.Kind.NONE else _reach_of(kind)
-	var others: Array[Rect2i] = []
-	var wells: Array[Rect2i] = []
-	for each in sim.buildings:
-		if is_placing and nuisance == Nuisance.Kind.NONE and each.rect() != rect and (each.kind == kind or kind == Defs.COOK_FIRE and each.kind == Defs.KITCHEN):
-			others.append(each.rect())
-		if is_placing and kind == Defs.COOK_FIRE and each.kind == Defs.WELL:
-			wells.append(each.rect())
-	_map.show_lit([rect], within, nuisance != Nuisance.Kind.NONE, others, wells, B.WELL_SERVES)
-	_map.show_links(_links)
-	_map.show_stars(rect, _stars, JobRating.rated_for(place), not _map.troubled_plan.is_empty() or _map.troubled.has(place.id))
+	var nuisance := Nuisance.of(sim, place.kind)
+	var within := Nuisance.within(nuisance) if nuisance != Nuisance.Kind.NONE else _reach_of(place.kind)
+	var reached: Dictionary[Vector2i, int] = {}
+	if within > 0.0:
+		for each in Reach.cells(rect, within):
+			reached[each] = 1
+	_map.show_reach_of(reached, nuisance != Nuisance.Kind.NONE)
+	_show_far(place, is_placing)
+	var part := JobRating.part_of(place.kind)
+	var gaining: Array[int] = _helped.duplicate()
+	if is_placing and part >= 0:
+		gaining.assign(_helped.filter(func(id: int) -> bool: return id in _lacking[part]))
+	_map.show_arcs(rect, hash([place.id, place.kind]), _helped, gaining, _harmed, _harmed_by)
+	if is_placing:
+		_map.show_icons(Rect2i(), [], [], false)  # The window says it.
+		for id in _helped:  # They would have it.
+			_map.gaps.erase(id)
+		return
+	_map.show_icons(rect, _near, JobRating.rated_for(place), not _map.troubled_plan.is_empty() or _map.troubled.has(place.id) or _map.gaps.has(place.id))
+
+
+## On trial: while a place of work is being placed, a red line to the closest of each of the four that would be too far off.
+func _show_far(place: Building, is_placing: bool) -> void:
+	var to: Array[Vector2] = []
+	_too_far.clear()
+	if is_placing and JobRating.part_of(place.kind) < 0:
+		for part in JobRating.wants(place):
+			var closest := JobRating.closest(sim, place.rect(), part, true) if part not in _near else null
+			if closest != null:
+				_too_far.append(part)
+				to.append(Reach.middle(closest.rect()))
+	_map.show_far(Reach.middle(place.rect()), to)
 
 
 func _clear_effects() -> void:
 	_effects_for = []
+	_too_far.clear()
 	_helped.clear()
 	_harmed.clear()
+	_harmed_by.clear()
+	_map.far_lines.hide()
+	_map.arcs.show_arcs([], 0, _map.eye, 0.0, 0.0)
 	_map.troubled.clear()
 	_map.troubled_plan = []
-	_map.show_links([])
-	_map.show_lit([], 0.0, false, [], [], 0.0)
-	_map.show_stars(Rect2i(), [], [], false)
+	_map.lit.hide()
+	_map.show_icons(Rect2i(), [], [], false)
 
 
 func _work_out_effects(place: Building, is_placing: bool) -> void:
@@ -1389,27 +1524,19 @@ func _work_out_effects(place: Building, is_placing: bool) -> void:
 	var ids := func(those: Array[Building]) -> Array: return those.filter(func(each: Building) -> bool: return each.rect() != rect).map(func(each: Building) -> int: return each.id)
 	_helped.assign(ids.call(_helped_by(place)))
 	_harmed.clear()
+	_harmed_by.clear()
 	_map.troubled.clear()
 	_map.troubled_plan = []
+	# What isn't there yet counts what else is still being built.
+	_near = JobRating.parts_for(sim, place, not place.done)
 	var nuisance := Nuisance.of(sim, place.kind)
 	if nuisance != Nuisance.Kind.RATS or is_placing or place.rats >= B.RATS_BOTHER:
 		_harmed.assign(ids.call(Nuisance.harmed_by(sim, place.kind, rect)))
 	for id in _harmed:
 		_map.troubled[id] = nuisance
-	# What isn't there yet counts what else is still being built.
-	_stars = JobRating.parts_for(sim, place, not place.done)
-	_links = []
-	for part in JobRating.wants(place):
-		var closest := JobRating.closest(sim, rect, part, not place.done)
-		if closest == null or closest.rect() == rect:
-			continue
-		var is_near := JobRating.is_near(rect, closest)
-		if is_near or Reach.gap(closest.rect(), rect) <= FAR_LINES:
-			_links.append({"from": closest.rect(), "to": rect, "kind": LinksView.Kind.HELPS if is_near else LinksView.Kind.TOO_FAR})
 	var sources := Nuisance.sources(sim, place.kind, rect, not place.done)
-	for source in sources:
-		_links.append({"from": source.rect(), "to": rect, "kind": LinksView.Kind.HARMS})
 	if not sources.is_empty():
+		_harmed_by.assign(ids.call(sources))
 		if is_placing:
 			_map.troubled_plan = [rect, Nuisance.FROM[sources[0].kind]]
 		else:
@@ -1422,6 +1549,8 @@ func _helped_by(place: Building) -> Array[Building]:
 		return Repairs.in_reach(sim, place.rect())
 	if place.kind == Defs.WELL:
 		return Water.in_reach(sim, place.rect())
+	if place.kind == Defs.INFIRMARY:
+		return Needs.cared_for(sim, place.rect())
 	if place.kind == Defs.WATCH_HOUSE:
 		return sim.buildings.filter(func(each: Building) -> bool:
 			return each.is_food_store() and Vector2(each.rect().get_center()).distance_to(Vector2(place.rect().get_center())) <= B.WATCH_REACH
@@ -1484,13 +1613,6 @@ func _has_drawback(plan: Building) -> bool:
 	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT
 	))
-
-
-## How good a place it would be to work at, while it is being placed.
-func _rated(cell: Vector2i) -> String:
-	if _tool != Hud.Tool.BUILD or not sim.picks_work or _spot_problem != "" or not JobRating.is_rated(_plan_at(cell)):
-		return ""
-	return ". Rating: %d of 4" % JobRating.parts_for(sim, _plan_at(cell), true).size()
 
 
 func _describe(cell: Vector2i, mouse: Vector2) -> String:

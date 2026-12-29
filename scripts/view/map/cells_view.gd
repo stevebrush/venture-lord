@@ -1,17 +1,15 @@
 extends MeshInstance3D
-## Lights the cells that a building reaches, each a little smaller than it is so that they can be counted, with a line round them all.
-## The light lies on the ground, under whatever stands there. The line shows through trees.
+## The cells that something reaches, as a line round them all that shows through trees, or how good each cell is, as a color on the ground.
 
 const LandView := preload("res://scripts/view/map/land_view.gd")
-const Reach := preload("res://scripts/sim/reach.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const HELPS := Color(1.0, 0.92, 0.62)
-const HARMS := Color(1.0, 0.36, 0.24)
-const OTHERS := Color(0.98, 0.66, 0.34)  ## What others of the same kind reach already.
-const WATER := Color(0.45, 0.78, 1.0)
-const LIGHT := 0.08
-const GAP := 0.05
+const HELPS := Color(1.0, 0.97, 0.85)
+const HARMS := Color(1.0, 0.30, 0.20)
+const REACHED := Color(0.28, 0.62, 1.0)  ## What there is already reaches this far.
+const WORTH := Color(1.0, 0.76, 0.22)  ## How good each place is. In blue it looked like a flood.
+const FAINTEST := 0.05  ## How strong the color of the worst place is,
+const STRONGEST := 0.55  ## and of the best.
 
 var _land: LandView
 var _shown := 0
@@ -35,35 +33,16 @@ static func _material(is_over: bool) -> StandardMaterial3D:
 	return made
 
 
-## What all of `rects` reach together. `wide` is how thick the line is.
-func show_cells(rects: Array[Rect2i], within: float, color: Color, wide: float, is_lit := true) -> void:
-	visible = not rects.is_empty() and within > 0.0
-	var now := hash([rects, within, color, snappedf(wide, 0.01), is_lit])
+## A line round cells. `wide` is how thick it is.
+func show_edge(there: Dictionary[Vector2i, int], color: Color, wide: float) -> void:
+	visible = not there.is_empty()
+	var now := hash([there, color, snappedf(wide, 0.01)])
 	if not visible or now == _shown:
 		return
 	_shown = now
-	var there: Dictionary[Vector2i, bool] = {}
-	for rect in rects:
-		for cell in Reach.cells(rect, within):
-			if WorldMap.WHOLE.has_point(cell):
-				there[cell] = true
-	if there.is_empty():
-		visible = false
-		return
 	var lines := ImmediateMesh.new()
-	if is_lit:
-		lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(false))
-		lines.surface_set_color(Color(color, LIGHT))
-		for cell in there:
-			var low := Vector2(cell) - Vector2.ONE * (0.5 - GAP)
-			var high := Vector2(cell) + Vector2.ONE * (0.5 - GAP)
-			var round_it: Array[Vector2] = [low, Vector2(high.x, low.y), high, Vector2(low.x, high.y)]
-			for i in 4:  # By way of its middle, as a hillside may fold there.
-				for at: Vector2 in [Vector2(cell), round_it[i], round_it[(i + 1) % 4]]:
-					lines.surface_add_vertex(_above(at, 0.04))
-		lines.surface_end()
 	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(true))
-	lines.surface_set_color(Color(color, 0.65))
+	lines.surface_set_color(Color(color, 0.9))
 	for cell in there:
 		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			if there.has(cell + way):
@@ -75,6 +54,38 @@ func show_cells(rects: Array[Rect2i], within: float, color: Color, wide: float, 
 				lines.surface_add_vertex(_above(at, 0.05))
 	lines.surface_end()
 	mesh = lines
+
+
+## Colors cells, the stronger the more each is worth, up to `most`. The water has none. `now` stands for all of it, as looking
+## through so many cells each frame would take too long.
+func show_worth(worth: Dictionary[Vector2i, int], most: int, now: int) -> void:
+	visible = not worth.is_empty()
+	if not visible or now == _shown:
+		return
+	_shown = now
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	for cell in worth:
+		if not WorldMap.WHOLE.has_point(cell) or _land.map.is_water(cell):
+			continue
+		var strong := Color(WORTH, lerpf(FAINTEST, STRONGEST, worth[cell] / float(most)))
+		var middle := _above(Vector2(cell), 0.035)
+		var corners: Array[Vector3] = []
+		for out: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			corners.append(_above(Vector2(cell) + out * 0.5, 0.035))
+		for i in 4:
+			points.append_array([middle, corners[i], corners[(i + 1) % 4]])
+			for k in 3:
+				colors.append(strong)
+	var made := ArrayMesh.new()
+	if not points.is_empty():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_COLOR] = colors
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		made.surface_set_material(0, _material(false))
+	mesh = made
 
 
 func _above(at: Vector2, by: float) -> Vector3:

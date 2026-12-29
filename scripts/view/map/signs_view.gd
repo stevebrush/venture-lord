@@ -11,6 +11,10 @@ const BOBS := 3.0  ## Points up and down, to catch the eye.
 const EDGES := [24.0, 88.0, 24.0, 74.0]
 const APART := 34.0  ## Points between those along an edge.
 const CLICKED_WITHIN := 18.0
+## Those that still hang while the map shows where something reaches, or a place for something is being looked for.
+const SAID_IN_QUIET: Array[String] = ["gap", "troubled", "earth", "green", "spring"]
+
+var is_quiet := false
 
 var _signs: Dictionary[String, Sprite2D] = {}
 var avoid := Rect2()  ## The small map in the corner, which signs at the edge keep clear of.
@@ -23,6 +27,8 @@ var _arrows: Dictionary[String, Polygon2D] = {}
 ## Call for each sign there should be, then finish(). One that `stays` keeps to the edge of
 ## the screen when what it hangs over is out of sight, pointing the way.
 func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, strength := 1.0, stays := false) -> void:
+	if is_quiet and what.get_slice(" ", 0) not in SAID_IN_QUIET:
+		return
 	_wanted[what] = true
 	if not _signs.has(what):
 		var art := Signs.of(kind)

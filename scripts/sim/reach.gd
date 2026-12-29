@@ -2,7 +2,13 @@ extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): how far buildings reach, in whole cells. A building reaches the cells within so far of its
 ## middle, and any other that stands on one of them is near enough. The map lights those cells, so what counts can be seen.
 
-const Building := preload("res://scripts/sim/building.gd")
+const B := preload("res://scripts/sim/balance.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+
+
+## How far from their work people will sleep.
+static func daily(sim: Colony) -> float:
+	return B.NEEDS_WITHIN if sim.picks_work else B.EATS_WITHIN
 
 
 static func middle(rect: Rect2i) -> Vector2:

@@ -733,7 +733,10 @@ const OUTPOST_REACH := 15
 
 ## People would sooner eat cold food this close to them than walk farther to a cook fire.
 const EATS_WITHIN := 15.0
-const PINS_WITHIN := 10.0  ## The same for a nine-pin court, on trial: who comes to it, and which places it counts for.
+## On trial: how far a bed, a church and a public house count for a place of work, and how far from it people will sleep. Food is as far as
+## anyone goes to eat.
+const NEEDS_WITHIN := 10.0
+const PINS_WITHIN := 7.0  ## The same for a nine-pin court, on trial: who comes to it, and which places it counts for.
 const PACKS := 2 * EAT_AFTER  ## Food that people take along to work farther than that from any. Two meals.
 const IDLE_EATS_WITHIN := 30.0  ## The same for those with no work, who have the time.
 ## What cooks could turn out feeds only this many in a hundred of the people it might, as

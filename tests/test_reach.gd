@@ -86,3 +86,31 @@ func test_reach_of_a_well() -> void:
 	var near := _put(sim, Defs.WELL, at + sim.map.leftward() * 14)
 	check(Water.in_reach(sim, near.rect()).has(fire), "one near enough doesn't serve it")
 	check(not Water.reaches(Rect2i(at + sim.map.leftward() * 19, near.rect().size), fire), "one too far off does")
+
+
+## What the map shows for each of the four: where it reaches, and which places have none.
+func test_reach_of_the_four() -> void:
+	var sim := _survival()
+	var at := sim.map.landing + sim.map.inland() * 30
+	var camp := _put(sim, Defs.LUMBER_CAMP, at)
+	check(JobRating.lacking(sim, JobRating.Part.FAITH).has(camp), "a camp with no church has one")
+	var sail := _put(sim, Defs.SAIL_CHURCH, at + sim.map.leftward() * 8)
+	check(not JobRating.lacking(sim, JobRating.Part.FAITH).has(camp), "one by a church has none")
+	check(JobRating.wanting(sim, JobRating.Part.FAITH).has(camp) and not JobRating.wanting(sim, JobRating.Part.FAITH).has(sail), "who wants one")
+	check_eq(JobRating.covered(sim, JobRating.Part.FAITH).size(), Reach.cells(sail.rect(), B.NEEDS_WITHIN).size(), "cells that it reaches")
+	var fire := _put(sim, Defs.COOK_FIRE, at + sim.map.leftward() * 4)
+	check_eq(JobRating.worth(sim).get(fire.cell, 0), 2, "what a cell that both reach is worth")
+	camp.closed = true
+	check(not JobRating.lacking(sim, JobRating.Part.BED).has(camp), "a closed place wants something")
+
+
+## A meal is worth a longer walk than the rest, or the first cook fire wouldn't reach the first fishing stages.
+func test_reach_of_food() -> void:
+	check_eq(JobRating.within(Defs.COOK_FIRE), B.EATS_WITHIN, "a cook fire reaches as far as people go to eat")
+	check_eq(JobRating.within(Defs.BUNKHOUSE), B.NEEDS_WITHIN, "a bunkhouse")
+	var sim := _survival()
+	var at := sim.map.landing + sim.map.inland() * 30
+	var camp := _put(sim, Defs.LUMBER_CAMP, at)
+	_put(sim, Defs.COOK_FIRE, at + sim.map.leftward() * 13)
+	_put(sim, Defs.SAIL_CHURCH, at - sim.map.leftward() * 13)
+	check_eq(JobRating.parts(sim, camp.rect()), [JobRating.Part.FOOD] as Array[JobRating.Part], "what reaches a camp 13 cells off")

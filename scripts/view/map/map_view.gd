@@ -40,10 +40,11 @@ const Outline := preload("res://scripts/view/map/outline.gd")
 const ReachView := preload("res://scripts/view/map/reach_view.gd")
 const SpringView := preload("res://scripts/view/map/spring_view.gd")
 const CellsView := preload("res://scripts/view/map/cells_view.gd")
-const LinksView := preload("res://scripts/view/map/links_view.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
-const StarsView := preload("res://scripts/view/map/stars_view.gd")
+const IconsView := preload("res://scripts/view/map/icons_view.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
+const ArcsView := preload("res://scripts/view/map/arcs_view.gd")
+const FarLinesView := preload("res://scripts/view/map/far_lines_view.gd")
 const RouteView := preload("res://scripts/view/map/route_view.gd")
 const BandView := preload("res://scripts/view/map/band_view.gd")
 const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
@@ -103,11 +104,14 @@ var other_reaches: Array[ReachView] = []  ## The same for others of its kind.
 var well_reaches: Array[ReachView] = []
 var food_reaches: Array[ReachView] = []
 var spring := SpringView.new()
-var links := LinksView.new()  ## To the chosen building, or one being placed, from what matters to it.
 var lit := CellsView.new()  ## The cells that it reaches,
-var lit_others := CellsView.new()  ## that others of its kind reach,
-var lit_wells := CellsView.new()  ## and that wells do.
-var stars := StarsView.new()
+var reached := CellsView.new()  ## and those that others like it reach.
+var arcs := ArcsView.new()  ## On trial: to those that it helps or harms.
+var far_lines := FarLinesView.new()  ## On trial: to what a place of work would be too far from.
+var icons := IconsView.new()
+var worth := CellsView.new()  ## How good each cell is.
+var gaps: Array[int] = []  ## Places that have none of `gap_part`, by their ids.
+var gap_part := JobRating.Part.BED
 var route := RouteView.new()  ## The way that water carriers go.
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
@@ -119,6 +123,7 @@ var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
 var troubled: Dictionary[int, Nuisance.Kind] = {}  ## Buildings to say of what stands too close to them, by their ids,
 var troubled_plan := []  ## and the rect of the one being placed, and what that is, or nothing.
+var is_quiet := false  ## Whether to leave out the grid, and the signs and lines that have nothing to do with what the map shows.
 var show_grid := false
 
 var _sun := DirectionalLight3D.new()
@@ -168,7 +173,7 @@ func setup(sim: Colony) -> void:
 	reach.setup(land)
 	route.setup(land)
 	route.material_override = reach.material_override
-	for each: Node3D in [links, lit, lit_others, lit_wells]:
+	for each: Node3D in [worth, reached, lit, far_lines]:
 		each.setup(land)
 	nine_pins.setup()
 	tracks.setup(land, reach.material_override)
@@ -178,7 +183,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, lit_others, lit_wells, lit, links, eye, fog, bars, hearts, stars, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, reached, lit, far_lines, arcs, eye, fog, bars, hearts, icons, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -236,6 +241,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	people.tents = camp.tents
 	palisade.show_state(sim, delta)
 	battles.show_state(sim, between, delta, speed)
+	people.is_quiet = is_quiet
 	people.show_state(sim, between, delta, speed)
 	band.show_state(sim, camp.tents, between, delta, speed)
 	hogs.show_state(sim, delta, speed)
@@ -246,8 +252,9 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	sea.show_state(sim)
 	var at_sea: Variant = Vector2(sea.ship.position.x, sea.ship.position.z) if sea.ship.visible else null
 	fog.show_state(sim, people, at_sea)
+	signs.is_quiet = is_quiet
 	_hang_signs(sim, camp_id)
-	land.ground.set_shader_parameter("grid", GRID if show_grid else 0.0)
+	land.ground.set_shader_parameter("grid", GRID if show_grid and not is_quiet else 0.0)
 	_sun.directional_shadow_max_distance = eye.far
 
 
@@ -382,22 +389,41 @@ func show_ways(ways: Array, open: Dictionary) -> void:
 	route.show_ways(ways, open, maxf(RouteView.WIDE, eye.size * LINE * 1.5))
 
 
-## Lines to the chosen building, or one being placed: see links_view.gd.
-func show_links(all: Array[Dictionary]) -> void:
-	links.show_links(all, maxf(LinksView.WIDE, eye.size * LINE * 1.3))
+## A line round what one building reaches, for good or ill.
+func show_reach_of(cells: Dictionary[Vector2i, int], is_harm: bool) -> void:
+	lit.show_edge(cells, CellsView.HARMS if is_harm else CellsView.HELPS, maxf(0.07, eye.size * LINE * 1.5))
 
 
-## The cells that a building reaches, from here, and others of its kind, for good or ill, and the wells.
-func show_lit(rects: Array[Rect2i], within: float, is_harm: bool, others: Array[Rect2i], wells: Array[Rect2i], wells_within: float) -> void:
-	var wide := maxf(0.05, eye.size * LINE)
-	lit.show_cells(rects, within, CellsView.HARMS if is_harm else CellsView.HELPS, wide)
-	lit_others.show_cells(others, within, CellsView.OTHERS, wide, false)
-	lit_wells.show_cells(wells, wells_within, CellsView.WATER, wide, false)
+## And round what others like it reach already.
+func show_reached(cells: Dictionary[Vector2i, int]) -> void:
+	reached.show_edge(cells, CellsView.REACHED, maxf(0.05, eye.size * LINE))
 
 
-## The stars over a building, or none if `of` is empty. They keep clear of a sign over it.
-func show_stars(rect: Rect2i, has: Array[JobRating.Part], of: Array[JobRating.Part], is_under_sign: bool) -> void:
-	stars.show_stars(eye, buildings.middle_of(rect) + Vector3.UP * (2.3 if is_under_sign else 1.7), has, of)
+## Arcs from a building, or a place for one, to those that it helps, in green, and harms, in red, and to it from those that harm it. Those
+## of the `helped` that aren't `gaining` anything new are fainter.
+func show_arcs(rect: Rect2i, what: int, helped: Array[int], gaining: Array[int], harmed: Array[int], harmed_by: Array[int]) -> void:
+	var here := buildings.middle_of(rect) + Vector3.UP * 0.6
+	var made: Array[Array] = []
+	for id in helped:
+		if buildings.drawn.has(id) and id not in harmed:
+			made.append([here, buildings.roof_of(id), Color(ArcsView.HELPS, 1.0 if id in gaining else ArcsView.FAINT)])
+	for id in harmed:
+		if buildings.drawn.has(id):
+			made.append([here, buildings.roof_of(id), ArcsView.HARMS])
+	for id in harmed_by:
+		if buildings.drawn.has(id):
+			made.append([buildings.roof_of(id), here, ArcsView.HARMS])
+	arcs.show_arcs(made, what, eye, maxf(0.05, eye.size * LINE), get_process_delta_time())
+
+
+## Lines to what a place would be too far from.
+func show_far(from: Vector2, to: Array[Vector2]) -> void:
+	far_lines.show_lines(from, to, maxf(0.04, eye.size * LINE * 0.75))
+
+
+## The pictures over a building, or none if `of` is empty. They keep clear of a sign over it.
+func show_icons(rect: Rect2i, has: Array[JobRating.Part], of: Array[JobRating.Part], is_under_sign: bool) -> void:
+	icons.show_icons(eye, buildings.middle_of(rect) + Vector3.UP * (2.3 if is_under_sign else 1.7), has, of)
 
 
 ## Rings round the wells, for what has to stand near one.
@@ -512,6 +538,10 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		var place := sim.building_by_id(id)
 		if place != null:
 			signs.hang("troubled %d" % id, Signs.TROUBLE[troubled[id]], eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
+	for id in gaps:
+		var place := sim.building_by_id(id)
+		if place != null and not troubled.has(id):
+			signs.hang("gap %d %d" % [gap_part, id], Signs.LACKS[gap_part], eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
 	if not troubled_plan.is_empty():
 		signs.hang("troubled plan", Signs.TROUBLE[troubled_plan[1]], eye, buildings.middle_of(troubled_plan[0]) + Vector3.UP * 1.6)
 	for id in watered if not sim.picks_work else []:

@@ -635,6 +635,12 @@ And after it, once Steve had agreed:
 - *Yellow* for cold food went, as it still counts for the rating. So did the rings round every cook fire while anything was placed: the star for food says it.
 - *Bad effects* of buildings on each other: hogs, graves and smoke, besides the rats there were. Without them hardly anything was ever red. They change no rating, which stays at four things.
 - *Played once:* the tint flickered, as it was drawn at the same depth as the building; now it is held a little nearer to the camera. The lines became round pipes, whose arrows had pointed backward, and the lit cells are half as bright. Tracks were soft pale marks, which looked like fog, and then footprints in bordered cells. Now they are off (`SHOWS_TRACKS`): with foot traffic, reach and appeal all shown at once, none could be read.
+- *Played twice:* pipes looked as if the people of the other buildings used this one, and "rating" as if it were how well a place works. Both went. Now "location" is worth from Remote to Prime, the map shows it like the price of land, and buttons show each of the four things alone, with how many places have none.
+- *Still a mess, played a third time:* tinted buildings, a grid, jagged lines, footprints and signs all at once. What has nothing to do with what the map shows now goes while it does. Fading the country to gray, as other city builders do, looked worse, and coloring all the ground that something reaches was still too much. A line round it, with those it helps in green, was enough. Only the four together color the ground.
+- *Arrows* that fly from a building to those it helps or harms took the place of tinting them, and Steve kept them. They show which way it goes, which pipes along the ground never did.
+- *The infirmary* was gone to from 30 cells off, so that one was enough for any town. Now 15.
+- *Red lines*, on trial: from a place of work being placed to the closest of each thing it would be too far from.
+- *Shorter reach:* 10 cells for beds, churches and public houses, from 15, and 7 for nine-pins, from 10, so that a town needs about twice as many of each. Food was cut too, and put back to 15: the first cook fire couldn't reach the first fishing stages. Workshops and wells reach 15. Not balanced yet.
 - *The landing place* no longer counts as food for a rating. Until there is a cook fire, a bunkhouse or a church, nobody takes up work that isn't urgent or asked for by hand.
 - *Wells* served cooks at any distance, so there was nothing true to light. Now it is 15 cells, for a kitchen too, where it was 10.
 

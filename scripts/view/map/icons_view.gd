@@ -1,6 +1,6 @@
 extends CanvasLayer
-## The stars over the building that is chosen or being placed, drawn on the screen: one for each thing that makes it a good place to
-## work, gold for what is near and gray for what isn't. See rating_look.gd.
+## The pictures over the building that is chosen or being placed, drawn on the screen: one for each thing that makes it a good place to
+## work, blue for what is near and gray for what isn't. See rating_look.gd.
 
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
@@ -16,8 +16,8 @@ func _init() -> void:
 	add_child(row)
 
 
-func show_stars(camera: Camera3D, over: Vector3, has: Array[JobRating.Part], of: Array[JobRating.Part]) -> void:
+func show_icons(camera: Camera3D, over: Vector3, has: Array[JobRating.Part], of: Array[JobRating.Part]) -> void:
 	row.visible = not of.is_empty()
 	if row.visible:
-		row.texture = RatingLook.stars(has, of, RatingLook.BIG)
+		row.texture = RatingLook.icons(has, of, RatingLook.BIG)
 		row.position = camera.unproject_position(over) - Vector2(0, OVER)

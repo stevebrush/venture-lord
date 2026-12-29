@@ -2,13 +2,18 @@ extends RefCounted
 ## The small signs that hang over things on the map. Drawn by code, as stand-ins for
 ## real artwork.
 
+const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Pen := preload("res://scripts/view/pen.gd")
+const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, BY_HOGS, BY_GRAVES, BY_SMOKE, BY_RATS }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, BY_HOGS, BY_GRAVES, BY_SMOKE, BY_RATS, NO_BED, NO_FOOD, NO_CHURCH, NO_COMPANY }
 
 ## Over a building that another stands too close to, while either is chosen or being placed: what that is.
 const TROUBLE := {Nuisance.Kind.HOGS: Kind.BY_HOGS, Nuisance.Kind.GRAVES: Kind.BY_GRAVES, Nuisance.Kind.SMOKE: Kind.BY_SMOKE, Nuisance.Kind.RATS: Kind.BY_RATS}
+
+## Over a place of work that has none of one of the four nearby, while the map shows that one.
+const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH, JobRating.Part.COMPANY: Kind.NO_COMPANY}
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -71,6 +76,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _unprotected()
 			Kind.PARTY:
 				_made[kind] = _banner()
+			Kind.NO_BED, Kind.NO_FOOD, Kind.NO_CHURCH, Kind.NO_COMPANY:
+				_made[kind] = _lacks(LACKS.find_key(kind))
 	return _made[kind]
 
 
@@ -96,6 +103,12 @@ static func _watered() -> Dictionary:
 	pen.ellipse(Vector2(0, 2.4), Vector2(5.2, 5.2), water)
 	pen.poly([Vector2(0, -8.5), Vector2(4.9, 0.8), Vector2(-4.9, 0.8)], water)
 	pen.ellipse(Vector2(-1.9, 3.2), Vector2(1.2, 1.9), Color(0.40, 0.66, 0.84))
+	return pen.finish()
+
+
+static func _lacks(part: JobRating.Part) -> Dictionary:
+	var pen := _warning()
+	RatingLook.draw(pen, part, Vector2.ZERO, 1.9, Color(0.45, 0.43, 0.41))
 	return pen.finish()
 
 

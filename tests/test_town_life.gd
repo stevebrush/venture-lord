@@ -96,7 +96,7 @@ func test_life_nine_pins() -> void:
 	sim.settlers[0].site = court.id
 	check_eq(NinePins.gives(sim, court), 0 if Calendar.weekday(sim.day()) == Calendar.SUNDAY and sim.keeps_sabbath else NinePins.GIVES, "on an ordinary day")
 	var by := func(cells: int) -> Rect2i: return Rect2i(court.rect().position + Vector2i(cells, 0), court.rect().size)
-	var far := 10 + court.rect().size.x / 2  # Where the last cell that it reaches is the first of the other's.
+	var far := int(B.PINS_WITHIN) + court.rect().size.x / 2  # Where the last cell that it reaches is the first of the other's.
 	check(JobRating.parts(sim, by.call(far)).has(JobRating.Part.COMPANY), "it counts for no rating")
 	check(not JobRating.parts(sim, by.call(far + 1)).has(JobRating.Part.COMPANY), "it counts as far as a public house")
 	sim.weather.raining = true
@@ -171,6 +171,17 @@ func test_life_marsh() -> void:
 	check_eq(Needs.danger(sim, ill), Needs.BED_DIES, "in a bed")
 	ward.boggy = true
 	check_eq(Needs.danger(sim, ill), 85, "in a bed on marsh")
+
+
+## The sick only go so far for a bed, which is what the map shows.
+func test_life_ward_reach() -> void:
+	var sim := _survival()
+	var ward := _stand(sim, Defs.INFIRMARY)
+	var ill := sim.settlers[0]
+	ill.sick = 5
+	for far: int in [int(Needs.CARE_WITHIN) - 2, int(Needs.CARE_WITHIN) + 3]:
+		ill.pos = Vector2(ward.cell) + Vector2(sim.map.inland()) * far
+		check_eq(Needs._closest(sim, ill, [Defs.INFIRMARY], Needs.CARE_WITHIN) == ward, far < Needs.CARE_WITHIN, "a bed %d cells off" % far)
 
 
 func test_life_footfall() -> void:
