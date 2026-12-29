@@ -10,6 +10,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 
 ## What they go for first. Seed corn is kept out of their reach.
 const EATEN: Array[B.Good] = [B.Good.CORN, B.Good.WHEAT, B.Good.VEGETABLES, B.Good.FOOD, B.Good.CATCH, B.Good.BAD_CORN, B.Good.BAD, B.Good.BAD_CATCH]
@@ -50,6 +51,10 @@ static func weekly(sim: Colony, building: Building) -> int:
 
 ## Whether there are enough of them in a store near here to run about it at night.
 static func bother(sim: Colony, place: Building) -> bool:
+	if sim.picks_work:
+		return sim.buildings.any(func(store: Building) -> bool:
+			return store.rats >= B.RATS_BOTHER and Reach.touches(store.rect(), B.RATS_ROAM, place.rect())
+		)
 	return sim.buildings.any(func(store: Building) -> bool:
 		return store.rats >= B.RATS_BOTHER and store.middle().distance_to(place.middle()) <= B.RATS_ROAM
 	)

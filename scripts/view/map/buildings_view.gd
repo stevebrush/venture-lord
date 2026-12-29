@@ -49,6 +49,13 @@ const POINTED_OUT := Color(1.0, 0.96, 0.82, 0.9)
 
 var drawn: Dictionary[int, Drawn] = {}
 var lying_until := ALL  ## The id of the first body not to show yet, as a fight is still going on round it.
+const HELPED := Color(0.30, 0.95, 0.25)
+const HARMED := Color(1.0, 0.12, 0.06)
+const TINT := preload("res://scripts/view/map/tint.gdshader")
+const TINTED := 0.32
+
+var _helped := _tint(HELPED)
+var _harmed := _tint(HARMED)
 var hidden := HiddenLook.over(HiddenLook.BUILDING, POINTED_OUT)
 
 var _land: LandView
@@ -231,10 +238,20 @@ func hit_by(sim: Colony, from: Vector3, along: Vector3) -> Dictionary:
 	return best
 
 
-## Draws a line round these buildings wherever trees hide them, and round no others.
-func point_out(ids: Array[int]) -> void:
+## Draws a line round these buildings wherever trees hide them, and round no others but those that are tinted: green for the ones that
+## the chosen building helps, and red for those that it harms.
+func point_out(ids: Array[int], helped: Array[int] = [], harmed: Array[int] = []) -> void:
 	for id: int in drawn:
-		drawn[id].body.material_overlay = hidden if id in ids else null
+		drawn[id].body.material_overlay = _harmed if id in harmed else _helped if id in helped else hidden if id in ids else null
+
+
+static func _tint(color: Color) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = TINT
+	made.render_priority = -1  # Before the sea and the mist, so that it never changes places with them.
+	made.set_shader_parameter("color", Color(color, TINTED))
+	made.next_pass = HiddenLook.over(HiddenLook.BUILDING, color)
+	return made
 
 
 ## A field as it lies on the land, dug as far as `dug`.
@@ -247,6 +264,10 @@ func field_at(rect: Rect2i, dug: int, in_rows := false) -> ArrayMesh:
 ## The pegs round where a building will go.
 func pegs(rect: Rect2i) -> ArrayMesh:
 	return _models.pegs(Vector2(rect.size), _lift(rect))
+
+
+func rope_fence(rect: Rect2i) -> ArrayMesh:
+	return _models.rope_fence(Vector2(rect.size), _lift(rect))
 
 
 ## How much higher the land is at a point of an area than in its middle.

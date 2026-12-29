@@ -69,6 +69,18 @@ static func of_a_woman(rng: RandomNumberGenerator, taken: Array[String]) -> Stri
 	return ""
 
 
+## One for a child, with the father's last name, that nobody has yet.
+static func of_a_child(rng: RandomNumberGenerator, father: String, is_girl: bool, taken: Array[String]) -> String:
+	var last := father.get_slice(" ", 1)
+	var firsts: Array = WOMEN if is_girl else FIRST.keys()
+	var from := rng.randi_range(0, firsts.size() - 1)
+	for i in firsts.size():
+		var full := "%s %s" % [firsts[(from + i) % firsts.size()], last]
+		if not taken.has(full) and not AVOID.has(full):
+			return full
+	return "%s %s" % [firsts[from], last]
+
+
 ## A name for the wife of someone with this one.
 static func wife_of(rng: RandomNumberGenerator, husband: String, taken: Array[String]) -> String:
 	var last := husband.get_slice(" ", 1)

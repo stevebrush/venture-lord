@@ -166,6 +166,14 @@ static func are_in(sim: Colony, field: Building) -> bool:
 	return sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HOG_PEN and is_out(each) and patch_of(each) == field.rect())
 
 
+## The pen whose hogs are at work anywhere in an area, or null. Nothing can be built there until they are done.
+static func at_work_in(sim: Colony, area: Rect2i) -> Building:
+	for each in sim.buildings:
+		if each.kind == Defs.HOG_PEN and is_out(each) and patch_of(each).intersects(area):
+			return each
+	return null
+
+
 ## Cells of a patch that they can do something for.
 static func _ground(sim: Colony, patch: Rect2i) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []

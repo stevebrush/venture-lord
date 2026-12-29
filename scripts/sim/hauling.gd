@@ -225,6 +225,52 @@ static func fetch_timber(sim: Colony, settler: Settler, claims: Claims, to: Buil
 	)
 
 
+## Where people choose their own work, those with nothing to do carry food from the fullest storehouse to the emptiest once
+## there are rats, as fewer live where there is less to eat.
+static func even_out(sim: Colony, settler: Settler) -> bool:
+	if not sim.picks_work or not Rats.are_ashore(sim) or settler.site != 0 or settler.sick > 0:
+		return false
+	var claims := Claims.of(sim)
+	var full: Building = null
+	var empty: Building = null
+	var most := 0
+	var least := 0
+	var eveners := 0
+	for each in sim.settlers:
+		eveners += int(each.site == 0 and each.task == Settler.Task.HAUL)
+	if eveners >= B.EVENERS:
+		return false
+	var stores := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done and not each.is_shut() and not each.emptying and not each.dismantling)
+	for store: Building in stores:
+		var food := store.food() - _leaving(store, claims)
+		if full == null or food > most:
+			full = store
+			most = food
+	for store: Building in stores:
+		var food := store.food() + goods_coming(store, claims)
+		if store != full and store.room() > goods_coming(store, claims) and WorldMap.distance(store.cell, full.cell) <= B.EVEN_WITHIN and (empty == null or food < least):
+			empty = store
+			least = food
+	if empty == null or most - least < B.EVEN_OUT or WorldMap.distance(settler.cell(), full.cell) > B.EVEN_WITHIN:
+		return false
+	var good := B.Good.NONE
+	var count := 0
+	for each in Rats.EATEN:
+		var there := full.amount(each) - int(claims.stock.get(Vector2i(full.id, each), 0))
+		if there > count:
+			good = each
+			count = there
+	return count > 0 and start_haul(sim, settler, good, count, full.cell, full.id, empty.id)
+
+
+## Barrels of food that people are on their way to take from a store.
+static func _leaving(store: Building, claims: Claims) -> int:
+	var total := 0
+	for good in Rats.EATEN:
+		total += int(claims.stock.get(Vector2i(store.id, good), 0))
+	return total
+
+
 ## Takes everything from the landing place, an outpost or a storehouse that is being emptied,
 ## to the closest storehouse with room. What there is no room for goes from a
 ## storehouse to the landing place. Once there is nothing left that someone isn't already

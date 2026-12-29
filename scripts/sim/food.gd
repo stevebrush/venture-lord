@@ -17,6 +17,7 @@ const Coopering := preload("res://scripts/sim/coopering.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const Health := preload("res://scripts/sim/health.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
@@ -471,6 +472,10 @@ static func _serve(sim: Colony, settler: Settler, kitchen: Building) -> bool:
 		settler.last_meal = Meals.SERVED[kitchen.grade]
 		harm = harm * Meals.HARMS[kitchen.grade] / 100
 	_swallow(sim, settler, served, wanted, harm, kitchen.rancid)
+	if kitchen.job() == Defs.Job.COOK and kitchen.is_bad_on_marsh(sim.picks_work):
+		Health.taint(settler, Settler.Cause.MARSH, B.MARSH_AIR * B.MARSH_MEALS / 100 * served / B.TICKS_PER_DAY)
+	if kitchen.job() == Defs.Job.COOK and Nuisance.is_at(sim, kitchen, Nuisance.Kind.HOGS):
+		Health.taint(settler, Settler.Cause.HOGS, B.HOG_AIR * B.HOG_MEALS / 100 * served / B.TICKS_PER_DAY)
 	if is_cold:
 		kitchen.opened -= served
 		WaterHouse.drink(sim, kitchen, served)

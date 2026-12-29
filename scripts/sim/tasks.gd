@@ -27,6 +27,8 @@ const Mining := preload("res://scripts/sim/mining.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const NinePins := preload("res://scripts/sim/nine_pins.gd")
+const Footfall := preload("res://scripts/sim/footfall.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
@@ -79,7 +81,10 @@ static func update(sim: Colony, settler: Settler) -> void:
 	if (sim.tick_count + settler.id) % B.THINKS_OF_FOOD == 0 and (Food.see_to_meal(sim, settler) or Needs.see_to(sim, settler)):
 		return
 	if not settler.path.is_empty():
+		var was := settler.cell()
 		settler.pos = sim.map.walk(settler.pos, settler.path, _walks(sim, settler))
+		if sim.picks_work and settler.site >= 0 and settler.cell() != was:
+			Footfall.tread(sim, settler.cell())
 		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
 			Discipline.desert(sim, settler)
 		return
@@ -175,6 +180,8 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		return
 	if settler.sick > 0 and settler.site == 0:
 		_rest(sim, settler)
+		return
+	if Hauling.even_out(sim, settler):
 		return
 	if Winter.fetch_wood(sim, settler) or Households.fill_loft(sim, settler):
 		return
@@ -296,6 +303,8 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 			return Hogs.find_work(sim, settler, site)
 		Defs.Job.TEND:
 			return Homesteads.find_work(sim, settler, site)
+		Defs.Job.PINS:
+			return site.done and NinePins.find_work(sim, settler, site)
 		Defs.Job.NURSE:
 			return false  # They are there, which is all it takes.
 		Defs.Job.WATER:

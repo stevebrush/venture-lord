@@ -1,6 +1,7 @@
 extends RefCounted
 ## Orders for testing, from the dev panel.
 
+const Children := preload("res://scripts/sim/children.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
@@ -90,6 +91,8 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##       start: nobody dies or grieves
 ##   {"type": "dev_families", "count": int}  this many couples come ashore
 ##   {"type": "dev_women", "count": int}  this many single women do
+##   {"type": "dev_birth"}  a child is born at the first homestead with a couple
+##   {"type": "dev_grow"}  all the children are grown up
 ##   {"type": "dev_fish", "percent": int}  left at every spot
 ##   {"type": "dev_war", "on": bool}  whether there is any fighting in this game
 ##   {"type": "dev_raid", "size": int, "from": Vector2i}  so many come now, from near there. Leave out
@@ -289,6 +292,10 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			Newcomers.bring_settlers(sim, int(command["count"]) * 2, command["count"])
 			sim.revision += 1
 			return ""
+		"dev_birth":
+			return Children.dev_bear(sim)
+		"dev_grow":
+			return Children.dev_grow(sim)
 		"dev_women":
 			Newcomers.bring_women(sim, command["count"])
 			sim.revision += 1
@@ -335,6 +342,12 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			for building in sim.buildings:
 				if Repairs.wears(building):
 					building.wear = int(command["percent"]) * Repairs.FULL / 100
+			sim.revision += 1
+			return ""
+		"dev_age":
+			for building in sim.buildings:
+				if Repairs.wears(building):
+					building.built_on -= int(command["days"])
 			sim.revision += 1
 			return ""
 		"dev_break":

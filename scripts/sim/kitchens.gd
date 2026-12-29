@@ -15,6 +15,8 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const Meals := preload("res://scripts/sim/meals.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -230,6 +232,8 @@ static func far_to(sim: Colony, place: Building, goods: Array) -> float:
 ## Whether there is a well or a water house close enough for a kitchen here.
 static func is_by_a_well(sim: Colony, rect: Rect2i) -> bool:
 	var places := sim.buildings.filter(func(each: Building) -> bool: return each.done and each.kind in [Defs.WELL, Defs.WATER_HOUSE])
+	if sim.picks_work:
+		return places.any(func(well: Building) -> bool: return Reach.touches(well.rect(), B.WELL_SERVES, rect))
 	return places.any(func(well: Building) -> bool: return middle(rect).distance_to(middle(well.rect())) <= B.KITCHEN_REACH)
 
 
@@ -359,7 +363,7 @@ static func upgrade_problem(sim: Colony, fire: Building) -> String:
 	if fire == null or not may_upgrade(sim, fire) or fire.upgrading:
 		return "That can't be made into a kitchen."
 	if not is_by_a_well(sim, fire.rect()):
-		return "It needs a well within %d feet." % (B.KITCHEN_REACH * B.FEET)
+		return "It needs a well within %d feet." % (B.WELL_SERVES * B.FEET)
 	return Construction.in_hand_problem(sim, Defs.DEFS[Defs.KITCHEN]["timber"])
 
 
@@ -410,9 +414,7 @@ static func build_ovens(sim: Colony, settler: Settler, fire: Building) -> void:
 		if other.kind == Defs.KITCHEN:
 			fire.number = maxi(fire.number, other.number + 1)
 	fire.kind = Defs.KITCHEN
-	fire.wear = 0
-	fire.built_on = sim.day()
-	fire.mended = 0
+	Repairs.as_new(sim, fire)
 	fire.work = int(fire.def()["work"])
 	fire.delivered = int(fire.def()["timber"])
 	Crews.release(sim, fire)

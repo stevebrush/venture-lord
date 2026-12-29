@@ -28,7 +28,7 @@ const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
 ## Whoever knows something, and then what there is instead.
-enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER }
+enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER }
 ## What each is an answer to.
 enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS }
 
@@ -48,10 +48,11 @@ const CARDS := {
 	Card.SWINEHERD: {"for": Trouble.FOOD, "trade": "swineherd", "opens": Defs.HOG_PEN},
 	Card.GUNNER: {"for": Trouble.NEIGHBORS, "trade": "gunner"},
 	Card.INTERPRETER: {"for": Trouble.NEIGHBORS, "trade": "interpreter"},
+	Card.TURNER: {"for": Trouble.SPIRITS, "trade": "turner", "skill": B.Skill.CARPENTER, "opens": Defs.NINE_PINS},
 	Card.PLANTERS: {"for": Trouble.FOOD, "trade": "planter", "opens": Defs.HOMESTEAD},
 }
 ## Those who only offer to a settlement (see ranks.gd), so that what keeps people alive comes first.
-const SECOND: Array[Card] = [Card.SWINEHERD, Card.GUNNER, Card.INTERPRETER, Card.PLANTERS]
+const SECOND: Array[Card] = [Card.SWINEHERD, Card.GUNNER, Card.INTERPRETER, Card.PLANTERS, Card.TURNER]
 const SOWS := 3  ## That the swineherd brings.
 const GOODS: Array[Card] = [Card.SEED, Card.COPPER, Card.ALE, Card.HANDS]
 const SEED := 2  ## Fields of each crop.

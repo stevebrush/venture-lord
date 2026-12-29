@@ -9,6 +9,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
@@ -103,6 +104,18 @@ static func served_by(sim: Colony, well: Building) -> Array[Building]:
 	)
 
 
+## Whether cooks somewhere would come to a well here, where people choose their own work.
+static func reaches(well: Rect2i, kitchen: Building) -> bool:
+	return Reach.touches(well, B.WELL_SERVES, kitchen.rect())
+
+
+## The cooking places that a well here reaches, whether or not they need it.
+static func in_reach(sim: Colony, well: Rect2i) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool:
+		return each.job() == Defs.Job.COOK and not each.dismantling and not each.is_ruin() and reaches(well, each)
+	)
+
+
 ## Whether the people who eat at a place bring their water with them, in bottles and casks,
 ## from the best well there is, however far off.
 static func carries_water(place: Building) -> bool:
@@ -128,6 +141,8 @@ static func water_for(sim: Colony, kitchen: Building, planned: Building = null) 
 			best = {"well": null, "cell": bank, "water": water, "far": far, "is_river": is_river}
 			best_score = far + B.WATER_MINDED[water]
 	for well in _wells_with(sim, planned, kitchen):
+		if sim.picks_work and not reaches(well.rect(), kitchen):
+			continue
 		var far := WorldMap.distance(kitchen.cell, well.cell)
 		var score := far + B.WATER_MINDED[well_water(sim, well)]
 		if score <= best_score:

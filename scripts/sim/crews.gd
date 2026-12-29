@@ -34,7 +34,7 @@ const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSK
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "digging for gold": 0, "splitting": 0, "mending": 0, "nursing": 0, "brewing": 0, "serving": 0, "minding the hogs": 0, "taking a break": 0, "in the infirmary": 0, "fishing": 0, "hunting": 0, "on watch": 0, "on guard": 0, "drilling": 0, "reading prayers": 0,
+		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "digging for gold": 0, "splitting": 0, "mending": 0, "nursing": 0, "brewing": 0, "serving": 0, "minding the hogs": 0, "setting up the pins": 0, "taking a break": 0, "in the infirmary": 0, "fishing": 0, "hunting": 0, "on watch": 0, "on guard": 0, "drilling": 0, "reading prayers": 0,
 		"planting": 0, "hoeing": 0, "picking": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"sick": 0, "waiting": 0, "refusing to work": 0,
 	}
@@ -79,7 +79,7 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 			Settler.Task.EAT:
 				counts["eating"] += 1
 			_:
-				var tends: String = {Defs.Job.SERVE: "reading prayers", Defs.Job.NURSE: "nursing", Defs.Job.BREW: "serving", Defs.Job.HERD: "minding the hogs"}.get(building.job(), "")
+				var tends: String = {Defs.Job.SERVE: "reading prayers", Defs.Job.NURSE: "nursing", Defs.Job.BREW: "serving", Defs.Job.HERD: "minding the hogs", Defs.Job.PINS: "setting up the pins"}.get(building.job(), "")
 				counts["refusing to work" if settler.refuses else (tends if tends != "" and (settler.sick == 0 or tends == "reading prayers") else ("sick" if settler.sick > 0 else "waiting"))] += 1
 	return counts
 
@@ -93,7 +93,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 		match building.job():
 			Defs.Job.FELL:
 				return Colony.Stage.FELL if Woodcutting.has_trees(sim, building) else Colony.Stage.DONE
-			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE, Defs.Job.SPLIT, Defs.Job.BOARD, Defs.Job.GUARD, Defs.Job.WATER, Defs.Job.NURSE, Defs.Job.MEND, Defs.Job.BREW, Defs.Job.HERD:
+			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE, Defs.Job.SPLIT, Defs.Job.BOARD, Defs.Job.GUARD, Defs.Job.WATER, Defs.Job.NURSE, Defs.Job.MEND, Defs.Job.BREW, Defs.Job.HERD, Defs.Job.PINS:
 				return Colony.Stage.TEND
 			Defs.Job.BURY:
 				return Colony.Stage.TEND if not sim.bodies.is_empty() and Burial.has_room(building) else Colony.Stage.DONE

@@ -19,6 +19,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
 const CABIN := 10  ## Loads of lumber,
@@ -143,7 +144,7 @@ static func has_gone_bad(sim: Colony, well: Building) -> bool:
 
 ## How good its water is in a month, from 0 for January.
 static func well_water(sim: Colony, well: Building, month: int) -> B.Water:
-	if has_gone_bad(sim, well):
+	if has_gone_bad(sim, well) or Nuisance.is_at(sim, well, Nuisance.Kind.GRAVES):
 		return B.Water.FOUL
 	if well.sweet:
 		return B.Water.SWEET

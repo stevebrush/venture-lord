@@ -443,7 +443,7 @@ func _show_news(sim: Colony) -> void:
 			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else ("A smokehouse would keep it." if Research.is_known(sim, Defs.SMOKEHOUSE) else "")))
 			bad = true
 		elif item["kind"] == "rats":
-			lines.append("The %s is infested with rats. They eat %s." % [item["name"].to_lower(), Widgets.weekly(item["weekly"])])
+			lines.append("The %s is infested with rats. They eat %s.%s" % [item["name"].to_lower(), Widgets.weekly(item["weekly"]), " Only another storehouse, to share the food with, will thin them out." if sim.picks_work else ""])
 			bad = true
 		elif item["kind"] == "hunted_out":
 			lines.append("There are no deer left near the %s, and its hunters are idle." % item["name"].to_lower())
@@ -471,7 +471,7 @@ func _show_news(sim: Colony) -> void:
 		elif item["kind"] == "well":
 			lines.append("The well is dug. %s" % ("The water is cold and clear." if item["sweet"] or sim.picks_work else "The water is good enough."))
 			if item["is_first"] and sim.picks_work and Cards.has(sim, Cards.Card.BAKER):
-				lines.append("A cook fire within %d feet of a well can be made into a kitchen." % (B.KITCHEN_REACH * B.FEET))
+				lines.append("A cook fire within %d feet of a well can be made into a kitchen." % (B.WELL_SERVES * B.FEET))
 			elif item["is_first"] and not sim.picks_work and Research.is_known(sim, Defs.KITCHEN):
 				lines.append("You can build a kitchen near it now.")
 		elif item["kind"] == "traded":
@@ -496,6 +496,10 @@ func _show_news(sim: Colony) -> void:
 			lines.append("The hogs have come home. %s as good as dark earth now." % ("The field they were in is" if item["is_field"] else "The ground they were on is"))
 		elif item["kind"] == "wedding":
 			lines.append("%s and %s were married in the chapel this morning." % [item["wife"], item["husband"]])
+		elif item["kind"] == "birth":
+			lines.append("A %s is born! %s and his wife have named %s %s." % ["girl" if item["is_girl"] else "boy", item["father"], "her" if item["is_girl"] else "him", String(item["name"]).get_slice(" ", 0)])
+		elif item["kind"] == "grown":
+			lines.append("%s has grown up on a homestead, and comes to work in the town." % item["name"])
 		elif item["kind"] == "homestead_sends":
 			lines.append("Your homesteads have sent in %s of corn that they had left over." % Widgets.barrels(item["count"]))
 		elif item["kind"] == "homestead_burned":

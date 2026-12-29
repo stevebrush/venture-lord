@@ -468,6 +468,7 @@ const OVEN_MEALS := 8  ## From a barrel.
 const BAKER_MEALS := 1  ## More from each, while there is a baker.
 const MOST_OVEN_MEALS := 240
 const KITCHEN_REACH := 10.0  ## Tiles. It has to be this near a well.
+const WELL_SERVES := 15.0  ## The same where people choose their own work, for a cook fire too: nobody goes farther to a well there.
 const FISH_TICKS := 80 * TICKS_PER_DAY / 7  ## For a barrel.
 const SMOKE_TICKS := TICKS_PER_DAY / 3  ## The same, at a smokehouse.
 const SMOKED_PER_LOAD := 2  ## Barrels smoked over each load of timber.
@@ -532,6 +533,11 @@ const RILL := 9  ## Tiles that its water runs before the ground drinks it.
 ## Sickness comes from bad water, a little with each meal: see WATER_HARMS. It wears off
 ## slowly. Above SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
 const MARSH_AIR := 35  ## Added each day for anyone living on marsh.
+const MARSH_MEALS := 50  ## Percent of that for each day's worth of food eaten at a fire on marsh, where people choose their own work.
+const MARSH_WARD := 50  ## Percent of the good that an infirmary does, on marsh.
+const EVEN_OUT := 20  ## Barrels more in one storehouse than in another, from which people even them out,
+const EVENERS := 4  ## so many at once,
+const EVEN_WITHIN := 40.0  ## between stores no farther apart than this.
 ## The same for the cold, for anyone with no roof or no fire at home, by month from January.
 ## Those who sleep in a tent by their work count as having no roof while this is more than 0.
 const COLD: Array[int] = [24, 22, 10, 0, 0, 0, 0, 0, 0, 4, 14, 22]
@@ -727,6 +733,7 @@ const OUTPOST_REACH := 15
 
 ## People would sooner eat cold food this close to them than walk farther to a cook fire.
 const EATS_WITHIN := 15.0
+const PINS_WITHIN := 10.0  ## The same for a nine-pin court, on trial: who comes to it, and which places it counts for.
 const PACKS := 2 * EAT_AFTER  ## Food that people take along to work farther than that from any. Two meals.
 const IDLE_EATS_WITHIN := 30.0  ## The same for those with no work, who have the time.
 ## What cooks could turn out feeds only this many in a hundred of the people it might, as
@@ -792,6 +799,10 @@ const RATS_EAT_OUT_OF := 10000
 const RATS_SHUN := 10
 ## Rats trouble the sleep of those in a bunkhouse this close to a store with this many.
 const RATS_ROAM := 8.0
+const NUISANCE_WITHIN := 5.0  ## Cells that hogs, graves and smoke bother others within, where people choose their own work. See nuisance.gd.
+const HOG_AIR := 35  ## Added each day for anyone living by hogs, as on marsh,
+const HOG_MEALS := 50  ## and percent of that for each day's worth of food eaten by them.
+const SMOKED_REST := 75  ## Percent of the rest that they get in a bunkhouse in the smoke.
 const RATS_BOTHER := 50
 
 ## Houses. The loft of each holds so many barrels, which are the household's own.

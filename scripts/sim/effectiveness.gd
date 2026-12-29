@@ -18,6 +18,7 @@ const Hunting := preload("res://scripts/sim/hunting.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
@@ -42,6 +43,7 @@ enum Why {
 	NO_WATER, NO_COOKS, TOO_LITTLE, DRY, UNGUARDED,  # Water houses.
 	GUARDS_NOTHING,  # Watchtowers.
 	THATCH,  # Roofs close together.
+	HOGS_NEAR, SMOKE_NEAR,  # What stands too close. See nuisance.gd.
 	FALLING_BEHIND, NOTHING_NEAR,  # Whatever wears out, and workshops. See repairs.gd.
 }
 
@@ -141,6 +143,7 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 	var reasons: Array[Dictionary] = []
 	match plan.kind:
 		Defs.COOK_FIRE, Defs.KITCHEN:
+			_add_ground(reasons, sim, plan)
 			_add_distances(reasons, plan, spot_workings(sim, plan))
 			_add_water(reasons, sim, plan)
 		Defs.LUMBER_CAMP:
@@ -150,7 +153,7 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 		Defs.FIELD:
 			_add_soil(reasons, plan)
 		Defs.BUNKHOUSE, Defs.HOUSE:
-			_add_marsh(reasons, plan)
+			_add_ground(reasons, sim, plan)
 			_add_rats(reasons, sim, plan)
 			if plan.kind == Defs.HOUSE and not Households.has_cooks_near(sim, Kitchens.middle(plan.rect())):
 				_add_home_water(reasons, sim, plan)
@@ -199,6 +202,7 @@ static func _cooking(sim: Colony, place: Building) -> Array[Dictionary]:
 	var reasons: Array[Dictionary] = []
 	var now := Kitchens.workings(sim, place)
 	var people: int = maxi(1, now["people"])
+	_add_ground(reasons, sim, place)
 	var cold := Kitchens.ate_cold(sim, place)
 	_add(reasons, Why.ATE_FAR, cold["far"] * 100 / people, {"count": cold["far"]})
 	if not sim.picks_work:  # It is part of how good the meals are: see meals.gd.
@@ -286,7 +290,7 @@ static func _housing(sim: Colony, house: Building) -> Array[Dictionary]:
 	var sick := living.filter(func(each: Settler) -> bool: return each.sick > 0).size()
 	if house.is_cold:
 		reasons.append({"why": Why.NO_HEARTH, "cost": 60, "none_left": Winter.needs_wood(sim, house)})
-	_add_marsh(reasons, house)
+	_add_ground(reasons, sim, house)
 	_add_rats(reasons, sim, house)
 	if house.kind == Defs.HOUSE and Households.eating_at(sim, house) > 0:
 		_add_home_water(reasons, sim, house)
@@ -374,7 +378,7 @@ static func _add_mending(reasons: Array[Dictionary], sim: Colony, shop: Building
 	var near := Repairs.in_reach(sim, shop.rect()).filter(func(each: Building) -> bool: return each != shop)
 	if near.is_empty():
 		reasons.append({"why": Why.NOTHING_NEAR, "cost": 60})
-	var behind := near.filter(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.stays(each) + Repairs.DUE * 3).size() if shop.done else 0
+	var behind := Repairs.behind(sim, shop) if shop.done else 0
 	_add(reasons, Why.FALLING_BEHIND, behind * 100 / maxi(1, near.size()), {"count": behind, "is_full": sim.workers_at(shop.id).size() >= shop.workers_full()})
 
 
@@ -416,9 +420,14 @@ static func _add_soil(reasons: Array[Dictionary], field: Building) -> void:
 	})
 
 
-static func _add_marsh(reasons: Array[Dictionary], house: Building) -> void:
-	if house.is_boggy_home():
+static func _add_ground(reasons: Array[Dictionary], sim: Colony, house: Building) -> void:
+	if house.is_bad_on_marsh(sim.picks_work):
 		reasons.append({"why": Why.MARSH, "cost": 30})
+	var close := Nuisance.at(sim, house, not house.done)
+	if close.has(Nuisance.Kind.HOGS):
+		reasons.append({"why": Why.HOGS_NEAR, "cost": 30})
+	if close.has(Nuisance.Kind.SMOKE):
+		reasons.append({"why": Why.SMOKE_NEAR, "cost": 25})
 
 
 ## What people drink at home. The shore is bad enough at any time of year to be worth a well.

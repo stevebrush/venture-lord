@@ -27,6 +27,7 @@ const LOOKS := {
 	Cards.Card.SWINEHERD: {"skin": Color(0.72, 0.50, 0.38), "hair": Color(0.42, 0.28, 0.16), "coat": Color(0.36, 0.30, 0.20), "hat": Hat.BROAD, "color": Color(0.46, 0.38, 0.24), "beard": Beard.SHORT},
 	Cards.Card.GUNNER: {"skin": Color(0.70, 0.49, 0.38), "hair": Color(0.24, 0.20, 0.18), "coat": Color(0.24, 0.28, 0.36), "hat": Hat.FLAT, "color": Color(0.40, 0.14, 0.12), "beard": Beard.FULL},
 	Cards.Card.INTERPRETER: {"skin": Color(0.84, 0.64, 0.50), "hair": Color(0.66, 0.46, 0.24), "coat": Color(0.55, 0.40, 0.25), "hat": Hat.NONE, "color": Color.BLACK, "beard": Beard.NONE},
+	Cards.Card.TURNER: {"skin": Color(0.82, 0.61, 0.48), "hair": Color(0.30, 0.19, 0.11), "coat": Color(0.27, 0.33, 0.42), "hat": Hat.CAP, "color": Color(0.52, 0.20, 0.15), "beard": Beard.SHORT},
 	Cards.Card.PLANTERS: {"skin": Color(0.77, 0.55, 0.42), "hair": Color(0.52, 0.34, 0.18), "coat": Color(0.33, 0.40, 0.24), "hat": Hat.BROAD, "color": Color(0.62, 0.50, 0.28), "beard": Beard.SHORT},
 }
 
@@ -150,6 +151,11 @@ static func _tool(pen: Pen, card: int) -> void:
 			pen.ellipse(Vector2(-77, 73), Vector2(3.6, 4.4), Color(0.62, 0.38, 0.33))
 			pen.poly([Vector2(-67, 64), Vector2(-60, 57), Vector2(-59, 67)], Color(0.62, 0.40, 0.34))
 			pen.ellipse(Vector2(-70, 69), Vector2(1.5, 1.5), Color(0.12, 0.08, 0.07))
+		Cards.Card.TURNER:  # A pin, and a ball.
+			pen.poly([Vector2(-60, 92), Vector2(-64, 66), Vector2(-54, 36), Vector2(-57, 24), Vector2(-50, 16), Vector2(-43, 24), Vector2(-46, 36), Vector2(-36, 66), Vector2(-40, 92)], Color(0.80, 0.64, 0.40))
+			pen.line(Vector2(-55, 38), Vector2(-45, 38), 2.5, WOOD.darkened(0.2))
+			pen.ellipse(Vector2(-22, 82), Vector2(14, 14), WOOD.darkened(0.45))
+			pen.ellipse(Vector2(-26, 77), Vector2(4, 3.5), WOOD)
 		Cards.Card.PLANTERS:  # A hoe.
 			pen.line(Vector2(-40, 94), Vector2(-54, -8), 4.5, WOOD)
 			pen.poly([Vector2(-58, -14), Vector2(-28, -18), Vector2(-26, -4), Vector2(-55, -4)], STEEL)

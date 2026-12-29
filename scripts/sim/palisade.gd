@@ -17,6 +17,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
@@ -330,6 +331,8 @@ static func wrong(sim: Colony, made: Building) -> Dictionary[Vector2i, String]:
 			found[cell] = "It can't go up a bluff."
 		elif there != null and not is_part(there):
 			found[cell] = "It would run through the %s." % there.title().to_lower()
+		elif Hogs.at_work_in(sim, Rect2i(cell, Vector2i.ONE)) != null:
+			found[cell] = "The hogs are still at work here."
 		elif not beside.is_empty():
 			found[cell] = "Leave room to walk round the %s." % beside[0].title().to_lower()
 		elif WorldMap.distance(sim.map.town, cell) < B.TOWN_KEEPS:

@@ -2,14 +2,13 @@ extends RefCounted
 ## The small signs that hang over things on the map. Drawn by code, as stand-ins for
 ## real artwork.
 
-const JobRating := preload("res://scripts/sim/job_rating.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Pen := preload("res://scripts/view/pen.gd")
-const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, HAS_BED, HAS_FOOD, HAS_CHURCH, HAS_COMPANY, HAS_CARPENTERS }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, BY_HOGS, BY_GRAVES, BY_SMOKE, BY_RATS }
 
-## Over the places that a building serves, while it is placed or chosen, by JobRating.Part.
-const SERVED: Array[Kind] = [Kind.HAS_BED, Kind.HAS_FOOD, Kind.HAS_CHURCH, Kind.HAS_COMPANY]
+## Over a building that another stands too close to, while either is chosen or being placed: what that is.
+const TROUBLE := {Nuisance.Kind.HOGS: Kind.BY_HOGS, Nuisance.Kind.GRAVES: Kind.BY_GRAVES, Nuisance.Kind.SMOKE: Kind.BY_SMOKE, Nuisance.Kind.RATS: Kind.BY_RATS}
 
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
@@ -40,14 +39,14 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _lantern_sign()
 			Kind.WATERED:
 				_made[kind] = _watered()
-			Kind.HAS_BED, Kind.HAS_FOOD, Kind.HAS_CHURCH, Kind.HAS_COMPANY:
-				var pen := _served()
-				RatingLook.draw(pen, SERVED.find(kind) as JobRating.Part, Vector2.ZERO, 1.8)
-				_made[kind] = pen.finish()
-			Kind.HAS_CARPENTERS:
-				var pen := _served()
-				_hammer(pen, RatingLook.PAPER, RatingLook.PAPER)
-				_made[kind] = pen.finish()
+			Kind.BY_HOGS:
+				_made[kind] = _by_hogs()
+			Kind.BY_GRAVES:
+				_made[kind] = _by_graves()
+			Kind.BY_SMOKE:
+				_made[kind] = _by_smoke()
+			Kind.BY_RATS:
+				_made[kind] = _by_rats()
 			Kind.NEEDS_STORE:
 				_made[kind] = _needs_store()
 			Kind.NOT_NEEDED:
@@ -100,12 +99,50 @@ static func _watered() -> Dictionary:
 	return pen.finish()
 
 
-## The round green board behind what a place has, as in its rating.
-static func _served() -> Pen:
-	var pen := Pen.new(Vector2i(32, 32), Vector2(16, 16))
-	pen.ellipse(Vector2.ZERO, Vector2(13, 13), RatingLook.PAPER)
-	pen.ellipse(Vector2.ZERO, Vector2(11.5, 11.5), RatingLook.LIT)
-	return pen
+static func _by_hogs() -> Dictionary:
+	var pen := _warning()
+	const HIDE := Color(0.72, 0.42, 0.36)
+	pen.ellipse(Vector2(1.0, 0.0), Vector2(6.8, 4.4), HIDE)
+	pen.ellipse(Vector2(-5.6, -0.4), Vector2(3.3, 3.0), HIDE)
+	pen.poly([Vector2(-6.0, -2.2), Vector2(-4.0, -5.8), Vector2(-3.0, -2.0)], HIDE.darkened(0.25))
+	pen.line(Vector2(-9.2, 0.2), Vector2(-9.2, 2.4), 1.4, HIDE.darkened(0.35))
+	for x: float in [-3.0, -0.6, 3.4, 5.8]:
+		pen.line(Vector2(x, 2.6), Vector2(x, 7.4), 1.8, HIDE.darkened(0.25))
+	pen.line(Vector2(7.4, -1.6), Vector2(9.4, -4.2), 1.2, HIDE.darkened(0.25))
+	pen.ellipse(Vector2(-6.4, -1.0), Vector2(0.7, 0.7), WOOD_DARK)
+	return pen.finish()
+
+
+static func _by_graves() -> Dictionary:
+	var pen := _warning()
+	var ink := Color(0.24, 0.20, 0.17)
+	pen.line(Vector2(0, -8.4), Vector2(0, 5.0), 2.8, ink)
+	pen.line(Vector2(-4.8, -4.2), Vector2(4.8, -4.2), 2.8, ink)
+	pen.ellipse(Vector2(0, 6.4), Vector2(7.4, 2.6), Color(0.36, 0.23, 0.12))
+	return pen.finish()
+
+
+static func _by_smoke() -> Dictionary:
+	var pen := _warning()
+	var smoke := Color(0.42, 0.42, 0.44)
+	pen.poly([Vector2(-3.0, 8.6), Vector2(3.0, 8.6), Vector2(2.2, 3.4), Vector2(-2.2, 3.4)], WOOD_DARK)
+	for puff: Array in [[Vector2(0.4, 0.8), 2.6], [Vector2(-2.4, -2.6), 3.4], [Vector2(2.2, -4.0), 3.8], [Vector2(-1.6, -7.0), 2.8]]:
+		pen.ellipse(puff[0], Vector2.ONE * float(puff[1]), smoke)
+	return pen.finish()
+
+
+static func _by_rats() -> Dictionary:
+	var pen := _warning()
+	var fur := Color(0.30, 0.25, 0.21)
+	pen.ellipse(Vector2(1.0, 1.0), Vector2(5.6, 3.8), fur)
+	pen.poly([Vector2(-9.0, 2.6), Vector2(-3.4, -2.4), Vector2(-2.6, 4.0)], fur)
+	pen.ellipse(Vector2(-3.8, -2.6), Vector2(1.8, 1.8), fur)
+	pen.line(Vector2(6.0, 2.4), Vector2(9.0, 0.0), 1.1, fur)
+	pen.line(Vector2(9.0, 0.0), Vector2(7.6, -4.6), 1.1, fur)
+	for x: float in [-1.4, 3.8]:
+		pen.line(Vector2(x, 4.0), Vector2(x - 1.2, 6.4), 1.3, fur)
+	pen.ellipse(Vector2(-6.0, 0.8), Vector2(0.7, 0.7), Color(0.95, 0.88, 0.71))
+	return pen.finish()
 
 
 ## Hangs over the landing place while food lies there that should be in a storehouse: a barrel

@@ -615,6 +615,29 @@ And after it, once Steve had agreed:
 
 **Breakdowns in place of wear (on trial in Survival, December 2026, not yet judged).** Steve asked for it to be random and without warning, as nobody in life is told two weeks ahead, and for carpenters to inspect. So the slow slide to 70% worn, with its warning, is gone. What nobody looks after gets likelier to break down, by the square of how neglected it is, and is shut until it is fixed, which takes two to four carpenters a day or two. Age leaves a part of the risk that no inspection takes away, up to where one in a hundred or so breaks down each day, which is what makes rebuilding worth it. The old sign "No carpenters reach it" went by whether anyone was at the workshop just then, and so came and went; it now goes by the distance alone. Homes and walls don't close, as turning thirty people out for two days would be worse than the leak.
 
+**Reliability and down-time (on trial in Survival, December 2026, not yet judged).** Steve asked for repairs to be closer to RollerCoaster Tycoon's. One number, "condition", had stood for both age and neglect. Now a building has a page of its own for upkeep, with its reliability, its down-time, its last inspection and what fixing it has cost, and the player sets how often carpenters come to each. A setting for the whole town was built and taken out, as Steve pointed out that there may be many workshops. Three rules went, as they were hard to see: a repair cost more the longer a building was let go, took longer the older it was, and rain wore buildings faster. Neglect and age now only make breakdowns likelier. It also means that what raiders burn costs no more to fix than any breakdown.
+- *As measured*, with 16 buildings, one workshop of 4 and 150 days, once each, so roughly: new buildings broke down 2, 0, 6 and 20 times in all when inspected every 10, 20 and 40 days and never. At two and a half years old they broke down 29, 34 and 40 times at 10, 20 and 40 days, and stood broken 7%, 13% and 14% of the time. One workshop couldn't keep to 10 days there.
+- *Few words:* the page first explained each number in a sentence, which Steve found too much. It has only the numbers now.
+- *Actions and thoughts:* the People window groups what everyone does and thinks, with a row of faces for each, also as in RollerCoaster Tycoon. That took the place of its lists of the idle, working, hungry and sick.
+- *From playing it:* the ring round a public house was 30 cells, as far as anyone goes for company, but it only counts for places of work within 15, so the ring is 15 now for everything that a rating counts, and a bunkhouse has one. A homestead laid half on dark earth showed yellow, which read as a mistake: half is enough now, with a church near. Ground that hogs are at work on is roped off, and can't be built on.
+- *Quicker repairs:* at first a repair took twice the work, and in an old town the four carpenters fell so far behind that a third of it stood broken.
+
+**Children, nine-pins, marsh, tracks and shared stores (on trial in Survival, December 2026, not yet judged).** All from Steve's playing.
+- *Children* are the colony's own way to grow, and give a reason to build homesteads near a church. 65 in 100 are girls, as Steve wanted wives for the single men. A year is short for growing up, but a game lasts only a few.
+- *The nine-pin court* gives a second thing to do besides the public house, and a lesser one. It counted for no job rating at first, but Steve wanted it to, with a smaller reach than a public house: 10 cells and not 15, both for ratings and for who comes to it. Dale found the settlers bowling in the streets in May 1611. Only the match on Saturdays takes people from their work.
+- *Marsh* did nothing to a cook fire, kitchen or infirmary, though it did to homes.
+- *A second storehouse* stood empty, as nobody moved anything into it. Now the idle do, once there are rats, 20 barrels' difference at a time.
+- *Tracks:* it was hard to see whose way a building would be in. They were drawn like the rings at first, through everything, and looked like fog.
+
+**Reach and appeal (on trial in Survival, December 2026, not yet judged).** Steve found that signs meant alerts and good news alike, and that rings, thin lines and signs were three ways of saying one thing.
+- *His design:* lit cells and tints for what a building does to others, and stars and lines for what others do to it. The stars have the four pictures in them, as four plain ones don't say what is missing. Gray lines don't move, as nothing comes along them.
+- *Near enough* was measured from middle to middle, so that a big building could stand on lit ground and not count. Now it only has to touch a lit cell, which reaches 1 or 2 cells farther than before.
+- *Yellow* for cold food went, as it still counts for the rating. So did the rings round every cook fire while anything was placed: the star for food says it.
+- *Bad effects* of buildings on each other: hogs, graves and smoke, besides the rats there were. Without them hardly anything was ever red. They change no rating, which stays at four things.
+- *Played once:* the tint flickered, as it was drawn at the same depth as the building; now it is held a little nearer to the camera. The lines became round pipes, whose arrows had pointed backward, and the lit cells are half as bright. Tracks were soft pale marks, which looked like fog, and then footprints in bordered cells. Now they are off (`SHOWS_TRACKS`): with foot traffic, reach and appeal all shown at once, none could be read.
+- *The landing place* no longer counts as food for a rating. Until there is a cook fire, a bunkhouse or a church, nobody takes up work that isn't urgent or asked for by hand.
+- *Wells* served cooks at any distance, so there was nothing true to light. Now it is 15 cells, for a kitchen too, where it was 10.
+
 **Bars over buildings (on trial in Survival).** Blue for how far along the work is, or for the condition when nobody is at work on it, and a thinner gold one for what is being added. They hide from 90% on, or every building in the colony would have one after a week.
 
 **Planting by hand (on trial in Survival, December 2026, not yet judged).** Fields used to sow the same crop again by themselves. Now each crop is chosen in a window, with how much it should bring in, how much seed there is and what it does to the soil, and nothing can be chosen that the frost would take. An empty field gets back what crops took out of it, a point in 30 days, up to what it was when it was dug. Beans can bring ordinary ground up to 100, and never to the 130 of dark earth, so that dark earth keeps its worth.
@@ -632,7 +655,7 @@ And after it, once Steve had agreed:
 - *Bands of 15 to 40* are gone in about two days, with 0 or 1 dead and 4 to 40 barrels taken.
 - *Mood* was "Cheerful" with half the colony dead. Without a chapel it now stops at "Content", and with one in ten sick or lately dead at "Grumbling". Deaths and sickness count by share.
 - *Measured* with `balance.gd`'s governor, friendly neighbors, maps 0 to 3. Given homes for everyone, 337 were alive after 270 days in all four, against 369 before: harder, but no collapse. With hardly a roof, which is how he plays by himself, 162 against 283 after 300 days: low spirits make people run off, the neighbors hold that against the colony, and raids follow. The first numbers were harsher still, so what deaths and sickness take from mood has a limit (`DEATHS_WEIGH_MOST`, `SICKLY_WEIGHS_MOST`).
-- *Buildings* don't break down in their first 30 days, nor above 90% condition.
+- *Buildings* don't break down in their first 30 days, nor above 95% reliability.
 
 ### The smokehouse in the first summer
 

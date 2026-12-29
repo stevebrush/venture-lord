@@ -5,6 +5,10 @@ extends Node3D
 
 const Needs := preload("res://scripts/sim/needs.gd")
 const B := preload("res://scripts/sim/balance.gd")
+const Children := preload("res://scripts/sim/children.gd")
+const Calendar := preload("res://scripts/sim/calendar.gd")
+const NinePins := preload("res://scripts/sim/nine_pins.gd")
+const NinePinsView := preload("res://scripts/view/map/nine_pins_view.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -67,7 +71,7 @@ const CLOTHES := {
 	Defs.Job.MEND: Color(0.36, 0.215, 0.095),
 	Defs.Job.NURSE: Color(0.62, 0.60, 0.55),  # White linen.
 	Defs.Job.HERD: Color(0.27, 0.19, 0.12), Defs.Job.TEND: Color(0.20, 0.24, 0.12),
-	Defs.Job.GUARD: Color(0.10, 0.135, 0.21),
+	Defs.Job.GUARD: Color(0.10, 0.135, 0.21), Defs.Job.PINS: Color(0.30, 0.19, 0.08),
 	Defs.Job.WATER: Color(0.13, 0.20, 0.24),
 }
 const SICK := Color(0.55, 0.55, 0.42)
@@ -81,6 +85,9 @@ const HAIR := Color(0.018, 0.014, 0.012)
 const STOCKS := Vector2(-0.05, 0.66)
 const POST := Vector2(0.62, 0.64)
 const RETCHES_EVERY := 200  ## Ticks from one time that someone sick is sick to the next,
+const TODDLES := 40  ## Days old, before a child is seen out of doors.
+const PLAYS := 6.0  ## Seconds that one goes from one end of the garden to the other, with a rest,
+const RUNS := 0.55  ## and the part of that spent running.
 const RETCHES_FOR := 24  ## and how long it takes.
 const PARTY: Array[Vector2] = [Vector2(0, 0), Vector2(-0.62, 0.30), Vector2(0.35, 0.62)]  ## How visitors stand.
 ## What people do with their hands at each task, and what they hold.
@@ -162,6 +169,8 @@ var armed_body := ArrayMesh.new()  ## The same, for those who come armed. See ba
 var _tools: Dictionary[String, ArrayMesh] = {}
 var _gear: Dictionary[String, ArrayMesh] = {}  ## The same for war, which few people need.
 var _moves := AnimationLibrary.new()
+var _children: Dictionary[int, Figure] = {}  ## By their own ids. See children.gd.
+var _play_time := 0.0
 var _figures: Dictionary[int, Figure] = {}
 var _hidden := HiddenLook.over(HiddenLook.PERSON, HIDDEN)
 var _in_the_open := HiddenLook.mask(HiddenLook.PERSON)
@@ -248,6 +257,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 		if not there.has(id):
 			_figures[id].root.queue_free()
 			_figures.erase(id)
+	_show_children(sim, delta, speed)
 	_show_visitors(sim.neighbors, between, delta, speed)
 	_show_town(delta, speed)
 
@@ -425,6 +435,20 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		var place := sim.building_by_id(settler.to_id)
 		var is_drinking := place != null and place.kind == Defs.PUBLIC_HOUSE and settler.id % 3 != 0
 		move = "eat" if is_drinking else "sit"
+		if NinePins.is_one(place):
+			var court := place.turned_round(Vector2.RIGHT)  # Along the alley.
+			var across := place.turned_round(Vector2.DOWN)
+			var row := (Vector2(settler.cell()) - place.middle()).dot(across)
+			var look := court * 1.2 - across * signf(row)
+			if NinePinsView.bowler(sim, place) == settler:
+				figure.root.position = _land.place(place.middle() + place.turned_round(NinePins.BOWLER))
+				look = court
+				move = "bowl"
+			elif row < 0.0:
+				figure.root.position += Vector3(-across.x, 0.0, -across.y) * 0.12 + Vector3.UP * 0.22  # Up on the benches.
+			else:
+				move = "cheer" if NinePins.is_match(sim) and settler.id % 3 == 0 else "stand"
+			figure.root.rotation.y = atan2(look.x, look.y)
 	elif Discipline.in_stocks(settler):
 		var house := sim.building_by_id(settler.to_id)
 		var at_post := settler.id % 2 == 1
@@ -465,6 +489,8 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	figure.cloth.albedo_color = color.linear_to_srgb()  # Unlike those in the body, which are linear.
 	hold(figure, tool)
 	figure.pack.visible = settler.site < 0 and seat == null  # Stowed under the benches.
+	if move == "bowl" and speed > 0.0:
+		figure.player.seek(NinePinsView.clock, true)
 	figure.muffler.visible = job == Defs.Job.BURY
 	figure.mask.visible = sim.tick_count < settler.bandit_until
 	burden(figure, settler.carrying)
@@ -564,6 +590,43 @@ func settle_town(map: WorldMap) -> void:
 
 
 ## They go from house to house and to the fire. All of that is open ground.
+## The children of the homesteads, who run about the garden from spring to autumn, bigger as they get older.
+func _show_children(sim: Colony, delta: float, speed: float) -> void:
+	var month := int(Calendar.date(sim.day())["month"])
+	var is_winter := month >= 11 or month <= 2
+	_play_time += delta * minf(speed, 2.0)
+	var there: Dictionary[int, bool] = {}
+	for child: Dictionary in sim.children:
+		var place := sim.building_by_id(child["place"])
+		var age := sim.day() - int(child["born"])
+		if place == null or not place.done or age < TODDLES:
+			continue
+		var id: int = child["id"]
+		there[id] = true
+		if not _children.has(id):
+			_children[id] = new_figure(id + 5000, _woman_body if child["is_girl"] else settler_body)
+			_children[id].cloth.albedo_color = Color(IDLE[id % IDLE.size()]).lightened(0.12).linear_to_srgb()
+			_children[id].pack.visible = false
+			hold(_children[id], "")
+		var figure := _children[id]
+		figure.root.visible = not is_winter
+		figure.root.scale = Vector3.ONE * TALL * lerpf(0.45, 0.82, clampf(age / float(Children.GROWN), 0.0, 1.0))
+		var turn := _play_time / PLAYS + id * 0.37  # Along the front of the garden and back, with a rest at each end.
+		var part := fposmod(turn, 1.0)
+		var goes := smoothstep(0.0, 1.0, clampf(part / RUNS, 0.0, 1.0))
+		var is_back := int(floorf(turn)) % 2 != 0
+		var along := lerpf(-1.5, 1.5, 1.0 - goes if is_back else goes)
+		var at := place.middle() + place.turned_round(Vector2(along, 1.35 + id % 3 * 0.12))
+		figure.root.position = _land.place(at)
+		var way := place.turned_round(Vector2.LEFT if is_back else Vector2.RIGHT) if part < RUNS else place.turned_round(Vector2.DOWN)
+		figure.root.rotation.y = lerp_angle(figure.root.rotation.y, atan2(way.x, way.y), clampf(delta * TURNS * maxf(speed, 1.0), 0.0, 1.0))
+		move(figure, "walk" if part < RUNS else "cheer" if id % 2 == 0 else "sit", (1.7 if part < RUNS else 0.8) * minf(speed, 2.0))
+	for id: int in _children.keys():
+		if not there.has(id):
+			_children[id].root.queue_free()
+			_children.erase(id)
+
+
 func _show_town(delta: float, speed: float) -> void:
 	for person in townspeople:
 		var figure := person.figure
@@ -925,6 +988,17 @@ func _make_moves() -> void:
 		"ForeR": [-0.35, -0.20, -0.35], "Spine": [0.18, 0.28, 0.18], "Head": [0.10, 0.05, 0.10],
 	}, [0.0, -0.005, 0.0])
 	# Bent double, hands on the knees, heaving.
+	# The arm back, a step, and the ball away along the ground. As long as NinePinsView.TURN.
+	add_move("bowl", 5.0, {
+		"ArmR": [-0.4, 1.0, -1.1, -0.3, 0.0, -0.4], "ForeR": [-0.4, -0.05, -0.1, -0.2, -0.2, -0.4], "ArmL": [0.0, -0.4, 0.4, 0.1, 0.0, 0.0],
+		"Spine": [0.1, 0.45, 0.65, 0.15, 0.0, 0.1], "Head": [0.0, -0.35, -0.45, 0.0, 0.0, 0.0],
+		"LegL": [0.0, -0.45, -0.75, -0.1, 0.0, 0.0], "LegR": [0.0, 0.35, 0.60, 0.05, 0.0, 0.0],
+		"ShinL": [0.0, 0.3, 0.75, 0.1, 0.0, 0.0], "ShinR": [0.0, 0.2, 0.45, 0.05, 0.0, 0.0],
+	}, [0.0, -0.03, -0.10, -0.01, 0.0, 0.0], [0.0, 0.45, 0.75, 1.4, 4.2, 5.0])
+	add_move("cheer", 1.1, {
+		"ArmL": [-2.7, -2.3, -2.7], "ArmR": [-2.4, -2.8, -2.4], "ForeL": [-0.2, -0.6, -0.2], "ForeR": [-0.6, -0.2, -0.6],
+		"Head": [-0.15, -0.05, -0.15],
+	}, [0.0, 0.03, 0.0])
 	add_move("retch", 1.2, {
 		"Spine": [0.95, 1.20, 0.90, 1.22, 0.95], "Head": [0.35, 0.10, 0.40, 0.05, 0.35], "ArmL": [-0.75, -0.85, -0.75, -0.85, -0.75],
 		"ArmR": [-0.75, -0.85, -0.75, -0.85, -0.75], "ForeL": [-0.25, -0.35, -0.25, -0.35, -0.25], "ForeR": [-0.25, -0.35, -0.25, -0.35, -0.25],

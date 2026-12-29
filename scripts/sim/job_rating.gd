@@ -7,17 +7,17 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
-const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 
 enum Part { BED, FOOD, FAITH, COMPANY }
 
-const WITHIN := B.EATS_WITHIN  ## Cells, from the middle of one to the middle of the other.
-## What gives each, by Part. A tent is no bed, but there is food at the landing place and at an outpost.
+const WITHIN := B.EATS_WITHIN  ## Cells. See reach.gd.
+## What gives each, by Part. A tent is no bed, nor are the barrels at the landing place a meal, but there is food at an outpost.
 const GIVEN_BY := [
 	[Defs.BUNKHOUSE, Defs.HOUSE],
-	[Defs.COOK_FIRE, Defs.KITCHEN, Defs.LANDING, Defs.OUTPOST],
+	[Defs.COOK_FIRE, Defs.KITCHEN, Defs.OUTPOST],
 	[Defs.SAIL_CHURCH, Defs.CHAPEL],
-	[Defs.PUBLIC_HOUSE],
+	[Defs.PUBLIC_HOUSE, Defs.NINE_PINS],
 ]
 
 
@@ -25,19 +25,25 @@ const GIVEN_BY := [
 static func gives(building: Building, part: Part, planned := false) -> bool:
 	if building.kind not in GIVEN_BY[part] or not (building.done or planned) or building.dismantling:
 		return false
-	return building.kind == Defs.LANDING or not building.is_shut()  # Shutting that only stops people carrying from it.
+	return not building.is_shut()
 
 
-static func gap(from: Rect2i, to: Rect2i) -> float:
-	return Kitchens.middle(from).distance_to(Kitchens.middle(to))
+## How far off a kind of building still counts.
+static func within(kind: String) -> float:
+	return B.PINS_WITHIN if kind == Defs.NINE_PINS else WITHIN
 
 
-## The closest place that gives one of them, however far off, or null. For food it is a cook fire or kitchen, if one is near
+## Whether a building is near enough to count for a place of work.
+static func is_near(rect: Rect2i, building: Building) -> bool:
+	return Reach.touches(building.rect(), within(building.kind), rect)
+
+
+## The closest place that gives one of them, however far off, or null. Any that is near enough comes before one that isn't. For food it is a cook fire or kitchen, if one is near
 ## enough, as nobody eats cold food from a store who can walk to a hot meal: see Food.go_to_eat().
 static func closest(sim: Colony, rect: Rect2i, part: Part, planned := false) -> Building:
 	if part == Part.FOOD:
 		var cooks := _closest_of(sim, rect, part, planned, true)
-		if cooks != null and gap(rect, cooks.rect()) <= WITHIN:
+		if cooks != null and is_near(rect, cooks):
 			return cooks
 	return _closest_of(sim, rect, part, planned, false)
 
@@ -47,7 +53,11 @@ static func _closest_of(sim: Colony, rect: Rect2i, part: Part, planned: bool, on
 	for each in sim.buildings:
 		if each.rect() == rect or only_cooks and each.kind not in [Defs.COOK_FIRE, Defs.KITCHEN]:
 			continue
-		if gives(each, part, planned) and (best == null or gap(rect, each.rect()) < gap(rect, best.rect())):
+		if not gives(each, part, planned):
+			continue
+		if best == null or is_near(rect, each) and not is_near(rect, best) or (
+			is_near(rect, each) == is_near(rect, best) and Reach.gap(each.rect(), rect) < Reach.gap(best.rect(), rect)
+		):
 			best = each
 	return best
 
@@ -56,7 +66,7 @@ static func _closest_of(sim: Colony, rect: Rect2i, part: Part, planned: bool, on
 static func parts(sim: Colony, rect: Rect2i, planned := false) -> Array[Part]:
 	var found: Array[Part] = []
 	for part: Part in Part.values():
-		if sim.buildings.any(func(each: Building) -> bool: return gives(each, part, planned) and gap(rect, each.rect()) <= WITHIN):
+		if sim.buildings.any(func(each: Building) -> bool: return gives(each, part, planned) and is_near(rect, each)):
 			found.append(part)
 	return found
 
@@ -83,6 +93,13 @@ static func wants(building: Building) -> Array[Part]:
 	return found
 
 
+## What its stars are for, those that it gives itself among them.
+static func rated_for(building: Building) -> Array[Part]:
+	var found: Array[Part] = []
+	found.assign(Part.values())
+	return found if is_rated(building) else wants(building)
+
+
 ## Whether nobody who works at a building lacks something, as they have it there. A cabin is only for its own crew.
 static func gives_itself(building: Building, part: Part) -> bool:
 	return building.kind in GIVEN_BY[part] or part == Part.BED and building.has_cabin()
@@ -100,7 +117,7 @@ static func is_rated(building: Building) -> bool:
 static func served(sim: Colony, kind: String, rect: Rect2i) -> Array[Building]:
 	var given := Part.values().filter(func(part: Part) -> bool: return kind in GIVEN_BY[part])
 	return sim.buildings.filter(func(each: Building) -> bool:
-		if each.dismantling or each.is_ruin() or each.rect() == rect or gap(rect, each.rect()) > WITHIN:
+		if each.dismantling or each.is_ruin() or each.rect() == rect or not Reach.touches(rect, within(kind), each.rect()):
 			return false
 		if each.kind == Defs.HOMESTEAD:
 			return given.has(Part.FAITH)
@@ -111,6 +128,6 @@ static func served(sim: Colony, kind: String, rect: Rect2i) -> Array[Building]:
 ## The part that a kind of building is there to give to the places near it, or -1.
 static func part_of(kind: String) -> int:
 	for part: Part in Part.values():
-		if kind in GIVEN_BY[part] and kind not in [Defs.LANDING, Defs.OUTPOST]:
+		if kind in GIVEN_BY[part] and kind != Defs.OUTPOST:
 			return part
 	return -1

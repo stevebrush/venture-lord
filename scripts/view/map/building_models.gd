@@ -121,6 +121,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				maker.box(Vector3(half.x * 0.45, BUNK_RIDGE + 0.27, 0.0), Vector3(0.14, 0.02, 0.14), BAND)
 		Defs.PUBLIC_HOUSE:
 			_public_house(maker, thatch, size, stage)
+		Defs.NINE_PINS:
+			_nine_pins(maker, stage)
 		Defs.INFIRMARY:
 			_house(maker, thatch, size, 0.68, 1.40, Color(0.80, 0.77, 0.69), stage, false)
 			_side_windows(maker, size, stage, [-0.80, 0.0, 0.80])
@@ -1318,6 +1320,33 @@ func _sail_church(maker: Maker, size: Vector2, stage: int) -> void:
 			maker.quad(at, Vector3.DOWN, CANVAS * 0.45, uv)
 
 
+## An alley of beaten earth between two logs, a backboard for the ball, and benches down one side. The pins are in nine_pins_view.gd.
+func _nine_pins(maker: Maker, stage: int) -> void:
+	if stage == 0:
+		_stakes(maker, Vector2(5, 3))
+		return
+	maker.box(Vector3(0.1, 0.03, 0), Vector3(4.3, 0.06, 0.72), Color(0.30, 0.225, 0.14))
+	if stage < 2:
+		return
+	for z: float in [-0.42, 0.42]:
+		trunk(maker, Vector3(0.1, 0.07, z), 4.3, 0.07)
+	maker.box(Vector3(2.28, 0.22, 0), Vector3(0.07, 0.44, 0.92), BOARDS)
+	if stage < 3:
+		return
+	for row in 2:  # The one behind is higher.
+		var z := -0.88 - row * 0.40
+		var high := 0.22 + row * 0.20
+		maker.box(Vector3(0, high, z), Vector3(4.2, 0.05, 0.24), CUT_WOOD * 0.8)
+		for x: float in [-1.9, -0.65, 0.65, 1.9]:
+			maker.box(Vector3(x, high / 2.0, z), Vector3(0.08, high, 0.18), TIMBER)
+	if stage < STAGES:
+		return
+	for x: float in [-2.2, 2.2]:  # A pole at each end, with a pennant.
+		beam(maker, Vector3(x, 0, -1.32), Vector3(x, 1.35, -1.32), 0.028, TIMBER_DARK)
+		for side: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+			maker.quad([Vector3(x, 1.33, -1.32), Vector3(x + 0.42, 1.24, -1.30), Vector3(x + 0.42, 1.20, -1.30), Vector3(x, 1.08, -1.32)], side, Color(0.42, 0.07, 0.045), [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
+
+
 func _awning(maker: Maker, goods: int) -> void:
 	for x: float in [-0.8, 0.8]:
 		for z: float in [-0.75, 0.75]:
@@ -1576,6 +1605,32 @@ func pegs(size: Vector2, lift: Callable) -> ArrayMesh:
 			var a := from.lerp(to, float(part) / parts)
 			var b := from.lerp(to, float(part + 1) / parts)
 			beam(maker, Vector3(a.x, 0.2 + lift.call(a.x, a.y), a.y), Vector3(b.x, 0.2 + lift.call(b.x, b.y), b.y), 0.022, ROPE)
+	var mesh := ArrayMesh.new()
+	maker.finish(mesh, wood)
+	return mesh
+
+
+## A rope on posts round ground that the hogs are at work on, as they need no more than that to be kept out of the way.
+func rope_fence(size: Vector2, lift: Callable) -> ArrayMesh:
+	const ROPE := Color(0.72, 0.62, 0.43)
+	const HIGH := 0.52
+	var maker := Maker.new()
+	var half := size / 2.0
+	var corners := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]
+	for i in 4:
+		var from: Vector2 = corners[i]
+		var to: Vector2 = corners[(i + 1) % 4]
+		var parts := maxi(1, roundi(from.distance_to(to) / 1.35))
+		for part in parts:
+			var a := from.lerp(to, float(part) / parts)
+			var b := from.lerp(to, float(part + 1) / parts)
+			var foot := Vector3(a.x, lift.call(a.x, a.y), a.y)
+			var next := Vector3(b.x, lift.call(b.x, b.y), b.y)
+			maker.box(foot + Vector3.UP * HIGH / 2.0, Vector3(0.07, HIGH + 0.08, 0.07), CUT_WOOD)
+			for high: float in [HIGH - 0.04, HIGH * 0.5]:
+				var sag := (foot + next) / 2.0 + Vector3.UP * (high - 0.07)
+				beam(maker, foot + Vector3.UP * high, sag, 0.032, ROPE)
+				beam(maker, sag, next + Vector3.UP * high, 0.032, ROPE)
 	var mesh := ArrayMesh.new()
 	maker.finish(mesh, wood)
 	return mesh

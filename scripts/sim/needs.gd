@@ -6,6 +6,8 @@ extends RefCounted
 
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
+const NinePins := preload("res://scripts/sim/nine_pins.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -90,6 +92,9 @@ static func see_to(sim: Colony, settler: Settler) -> bool:
 	if settler.sick > 0:
 		var ward := _closest(sim, settler, [Defs.INFIRMARY])
 		return ward != null and _go(sim, settler, Need.CARE, ward)
+	var court := NinePins.calls(sim, settler)
+	if court != null:
+		return _go(sim, settler, Need.COMPANY, court)
 	if settler.site > 0:  # It waits until their shift is over.
 		return false
 	return _go_out(sim, settler, IDLE_LOW, WITHIN)
@@ -105,6 +110,8 @@ static func _go_out(sim: Colony, settler: Settler, low: int, within: float) -> b
 				return true
 			continue
 		var place := _closest(sim, settler, [Defs.PUBLIC_HOUSE] if need == Need.COMPANY else [Defs.CHAPEL, Defs.SAIL_CHURCH], within)
+		if need == Need.COMPANY and (place == null or gives(sim, place) == 0):
+			place = _closest(sim, settler, [Defs.NINE_PINS], minf(within, NinePins.REACH))
 		if place != null and settler.needs[need] + WORTH_GOING <= gives(sim, place) and _go(sim, settler, need, place):
 			return true
 	return false
@@ -118,7 +125,7 @@ static func _closest(sim: Colony, settler: Settler, kinds: Array, within := WITH
 		if not place.done or place.is_shut() or place.kind not in kinds:
 			continue
 		var gap := WorldMap.distance(settler.cell(), place.cell)
-		if gap <= best_gap and visitors(sim, place).size() < int(SEATS[place.kind]):
+		if gap <= best_gap and visitors(sim, place).size() < (NinePins.seats(sim) if NinePins.is_one(place) else int(SEATS[place.kind])):
 			best = place
 			best_gap = gap
 	return best
@@ -161,6 +168,8 @@ static func goal(sim: Colony, settler: Settler) -> Vector2i:
 	if place == null:
 		return Colony.NOWHERE
 	var here := settler.cell()
+	if NinePins.is_one(place):
+		return NinePins.spot(place, settler)
 	var spots := WorldMap.cells_in(place.rect()) if place.is_open() else sim.map.cells_beside(place.rect())
 	spots = spots.filter(func(cell: Vector2i) -> bool: return sim.map.is_walkable(cell) and sim.map.reachable(here, cell))
 	return spots[settler.id % spots.size()] if not spots.is_empty() else Colony.NOWHERE
@@ -178,13 +187,13 @@ static func stay(sim: Colony, settler: Settler) -> void:
 			settler.clear_task()
 		return
 	if settler.staying == 0:
-		settler.staying = LASTS[settler.seeks]
+		settler.staying = NinePins.MATCH_LASTS if NinePins.is_one(place) and NinePins.is_match(sim) else int(LASTS[settler.seeks])
 		settler.finds = _finds(sim, settler, place)
 	settler.staying -= 1
 	if settler.staying == 0:
 		settler.needs[settler.seeks] = maxi(settler.needs[settler.seeks], settler.finds)
 		settler.clear_task()
-		if not Food.wants_meal(sim, settler):
+		if settler.site == 0 and not Food.wants_meal(sim, settler):
 			_go_out(sim, settler, IDLE_LOW, NEAR)
 
 
@@ -192,7 +201,7 @@ static func _finds(sim: Colony, settler: Settler, place: Building) -> int:
 	if settler.seeks == Need.REST:
 		var home := sim.building_by_id(settler.home)
 		var is_out := home == null or home.is_cold or Camp.sleeps_out(sim, settler)
-		return REST_IN[""] if is_out else int(REST_IN.get(home.kind, REST_IN_A_CABIN)) * Repairs.works(home) / 100
+		return REST_IN[""] if is_out else int(REST_IN.get(home.kind, REST_IN_A_CABIN)) * Repairs.works(home) / 100 * (B.SMOKED_REST if Nuisance.is_at(sim, home, Nuisance.Kind.SMOKE) else 100) / 100
 	var found := gives(sim, place)
 	if PublicHouse.is_one(place):
 		PublicHouse.drink(sim, settler, place)
@@ -203,6 +212,8 @@ static func _finds(sim: Colony, settler: Settler, place: Building) -> int:
 static func gives(sim: Colony, place: Building) -> int:
 	if PublicHouse.is_one(place):
 		return PublicHouse.gives(sim, place) * Repairs.works(place) / 100
+	if NinePins.is_one(place):
+		return NinePins.gives(sim, place)
 	var found := 60
 	if Worship.read_by_chaplain(sim, place):
 		found = 100
@@ -261,7 +272,9 @@ static func is_nursed(sim: Colony, settler: Settler) -> bool:
 static func danger(sim: Colony, settler: Settler) -> int:
 	if not in_a_ward(settler):
 		return 100
-	return mini(100, (NURSED_DIES if is_nursed(sim, settler) else BED_DIES) * 100 / Repairs.works(sim.building_by_id(settler.to_id)))
+	var ward := sim.building_by_id(settler.to_id)
+	var left := mini(100, (NURSED_DIES if is_nursed(sim, settler) else BED_DIES) * 100 / Repairs.works(ward))
+	return 100 - (100 - left) * B.MARSH_WARD / 100 if ward.is_bad_on_marsh(true) else left
 
 
 # --- For the player --------------------------------------------------------------

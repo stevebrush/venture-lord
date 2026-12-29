@@ -16,6 +16,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -84,6 +85,7 @@ const SICKNESS := {
 	Settler.Cause.MARSH: "It's the air on that marsh. I'd have them sleep on firm ground.",
 	Settler.Cause.COLD: "It's the cold. They need roofs, and fires under them.",
 	Settler.Cause.BODIES: "It's the dead lying about. Get them buried.",
+	Settler.Cause.HOGS: "It's the hogs. Nobody should sleep or eat beside a pen.",
 	Settler.Cause.CAUGHT: "They catch it from each other, lying so close.",
 	Settler.Cause.WOUND: "They're hurt, and only rest will mend them.",
 }
@@ -174,7 +176,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if sim.ration == B.Ration.SHORT and Food.days_of_food(sim) >= WELL_STOCKED:
 		said.append([Widgets.SOLDIER, "There's food enough again. Put them back on full rations, before they learn to hate you for it."])
 	if sim.buildings.any(func(each: Building) -> bool: return each.rats >= MANY_RATS):
-		said.append([Widgets.SAILOR, "You can hear the rats at night. They breed where the barrels are stacked deepest. %s" % ("I'd not keep them all in one place." if _count(sim, Defs.STOREHOUSE) < 2 else "I'd set the cooper on those casks." if _wants_a_cooper(sim) else "I'd not hoard what we could eat or trade.")])
+		said.append([Widgets.SAILOR, "You can hear the rats at night. They breed where the barrels are stacked deepest. %s" % ("There's one cure: more than one storehouse. Two that are half full keep half the rats of one that's packed. Build another, and we'll share the barrels out." if sim.picks_work else "I'd not keep them all in one place." if _count(sim, Defs.STOREHOUSE) < 2 else "I'd set the cooper on those casks." if _wants_a_cooper(sim) else "I'd not hoard what we could eat or trade.")])
 	for dock in sim.buildings:
 		if dock.done and Fishing.season(sim) == Fishing.Season.USUAL and dock.kind == Defs.FISHING_STAGE and Fishing.fish_left(sim, dock) < FEW_FISH:
 			said.append([Widgets.SAILOR, "The nets are coming up light. I'd rest that water a good while."])
@@ -249,7 +251,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.ROT:
 			return _says("Food has begun to rot", Widgets.SAILOR, "There's barrels gone bad. We heave out the ones that have turned, or the rot would run from one to the next, but it's food lost all the same. %s" % ("And get whatever is still on the beach into the storehouse." if given["had_store"] else "And we need a storehouse. Nothing keeps in the open."))
 		Warnings.Kind.RATS:
-			return _says("Rats are in the stores", Widgets.SAILOR, "They came off the ship, same as us, and they're eating better. They breed where there's most to eat. I'd not keep all of it in one place.")
+			return _says("Rats are in the stores", Widgets.SAILOR, "They came off the ship, same as us, and they're eating better. They breed where there's most to eat. %s" % ("There's one cure: build more than one storehouse, and we'll share the barrels out between them." if sim.picks_work else "I'd not keep all of it in one place."))
 		Warnings.Kind.NO_FIRE:
 			return _says("Nobody is cooking", Widgets.SAILOR, "They're eating out of the barrels, cold, and wasting a good part of it. Build a cook fire and put cooks to it.")
 		Warnings.Kind.THEFT:
@@ -355,6 +357,8 @@ static func _sickness(sim: Colony) -> String:
 				return "It was the river did this. What comes from the water house is clean, so keep it coming, and it should pass."
 			if wells.is_empty():
 				return "I think it's the water. I've seen it empty a camp faster than any enemy. %s" % _plans(sim, Defs.WELL, "Dig a well.", "Set our engineer on to a well, and let nothing else come before it.", _better_water(sim))
+			if wells.any(func(well: Building) -> bool: return Nuisance.is_at(sim, well, Nuisance.Kind.GRAVES)):
+				return "It's the water. That well is too close to the graves. Dig another, well away from them."
 			if sim.picks_work and wells.any(func(well: Building) -> bool: return Fittings.has_gone_bad(sim, well)):
 				return "It's the water. That old well has gone bad for good, and nothing will bring it back. Dig another."
 			if sim.picks_work and wells.any(func(well: Building) -> bool: return Water.well_water(sim, well) >= B.Water.FOUL):
@@ -380,6 +384,8 @@ static func _sickness(sim: Colony) -> String:
 			if not sim.bodies.is_empty():
 				return ""  # That is said already.
 			return "I'd say it was the dead that sickened them, lying where they fell. Keep a crew at the graveyard."
+		Settler.Cause.HOGS:
+			return "It's the hogs. Nobody should sleep or eat that close to a pen. Move one or the other."
 	return "They're catching it from each other, bed to bed. Keep them fed and in good heart."
 
 

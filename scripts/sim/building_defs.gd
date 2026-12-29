@@ -29,6 +29,7 @@ const SAIL_CHURCH := "sail_church"
 const WATCHTOWER := "watchtower"
 const PUBLIC_HOUSE := "public_house"
 const INFIRMARY := "infirmary"
+const NINE_PINS := "nine_pins"
 const WORKSHOP := "workshop"
 const HOMESTEAD := "homestead"
 const BULWARK := "bulwark"  ## At a corner of a palisade, which it goes up and comes down with.
@@ -44,7 +45,7 @@ const FOR_WAR: Array[String] = [PALISADE, WATCHTOWER]
 ## The same, only where people choose their own work, and have needs. See needs.gd and repairs.gd.
 ## Where a crew can have a cabin of its own to sleep in, for the most who work there. See fittings.gd.
 const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
-const FOR_NEEDS: Array[String] = [HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, INFIRMARY]
+const FOR_NEEDS: Array[String] = [HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, INFIRMARY]
 
 ## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.
 ## Homesteads, and cabins for those who work far out, take the place of houses.
@@ -65,7 +66,7 @@ const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE, BULWAR
 ## Whoever works in one of these is inside it, and isn't drawn, where people choose their own work.
 const INDOORS: Array[String] = ["kitchen", "chapel", "public_house", "infirmary"]
 
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW, HERD, TEND }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW, HERD, TEND, PINS }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -360,6 +361,24 @@ const DEFS := {
 		"slots": 3,
 		"covered": true,
 		"homes": 0,
+	},
+	# A bowling alley under the sky, with benches. See nine_pins.gd.
+	NINE_PINS: {
+		"name": "Nine-pin court",
+		"size": Vector2i(5, 3),
+		"timber": 12,
+		"work": 20 * B.TICKS_PER_DAY,
+		"workers": 6,
+		"workers_fewest": 2,
+		"staff": 1,
+		"staff_skill": B.Skill.NONE,
+		"job": Job.PINS,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
+		"open": true,
 	},
 	# A long room of beds. In 1611 they built one at Henrico with eighty of them. See needs.gd.
 	INFIRMARY: {

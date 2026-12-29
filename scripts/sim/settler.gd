@@ -9,7 +9,7 @@ enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY,
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD, BAKED, GOOD, HEARTY }  ## BAKED is from a kitchen, and hot too. GOOD and HEARTY are in meals.gd.
 ## What makes people sick. CAUGHT is from someone they live with, and WOUND from fighting.
-enum Cause { WATER, FOOD, MARSH, COLD, BODIES, CAUGHT, WOUND }
+enum Cause { WATER, FOOD, MARSH, COLD, BODIES, HOGS, CAUGHT, WOUND }
 
 const FROM_GROUND := -1
 const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for themselves.
@@ -58,7 +58,7 @@ var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
 var ate := 0  ## How bad the food was, the same way.
 var tainted := 0  ## What all the bad water and food so far has done to them.
-var taints: Array[int] = [0, 0, 0, 0, 0]  ## How much of that each Cause has done, but for CAUGHT.
+var taints: Array[int] = [0, 0, 0, 0, 0, 0]  ## How much of that each Cause has done, but for CAUGHT.
 var sick_of := Cause.WATER  ## What made them sick, the last time they were.
 var came := 0  ## The day they landed.
 var idle_days := 0  ## In a row with nothing to do. See Discipline.goes_without().

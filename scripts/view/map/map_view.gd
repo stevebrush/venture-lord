@@ -27,6 +27,9 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const BarsView := preload("res://scripts/view/map/bars_view.gd")
+const NinePinsView := preload("res://scripts/view/map/nine_pins_view.gd")
+const TracksView := preload("res://scripts/view/map/tracks_view.gd")
+const HeartsView := preload("res://scripts/view/map/hearts_view.gd")
 const FogView := preload("res://scripts/view/map/fog_view.gd")
 const ForestView := preload("res://scripts/view/map/forest_view.gd")
 const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
@@ -36,6 +39,11 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
 const ReachView := preload("res://scripts/view/map/reach_view.gd")
 const SpringView := preload("res://scripts/view/map/spring_view.gd")
+const CellsView := preload("res://scripts/view/map/cells_view.gd")
+const LinksView := preload("res://scripts/view/map/links_view.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
+const StarsView := preload("res://scripts/view/map/stars_view.gd")
+const JobRating := preload("res://scripts/sim/job_rating.gd")
 const RouteView := preload("res://scripts/view/map/route_view.gd")
 const BandView := preload("res://scripts/view/map/band_view.gd")
 const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
@@ -68,6 +76,9 @@ var eye := Eye.new()
 var land := LandView.new()
 var forest := ForestView.new()
 var buildings := BuildingsView.new()
+var hearts := HeartsView.new()  ## Over the chapel when there is a wedding, and a homestead when there is a birth.
+var nine_pins := NinePinsView.new()
+var tracks := TracksView.new()  ## Where people walk, while a building is being placed.
 var bars := BarsView.new()  ## How far along work on a building is, and what state it is in.
 var people := PeopleView.new()
 var band: BandView  ## The armed men who come with the neighbors the first time.
@@ -92,7 +103,11 @@ var other_reaches: Array[ReachView] = []  ## The same for others of its kind.
 var well_reaches: Array[ReachView] = []
 var food_reaches: Array[ReachView] = []
 var spring := SpringView.new()
-var links := RouteView.new()  ## From a place of work to what is near it.
+var links := LinksView.new()  ## To the chosen building, or one being placed, from what matters to it.
+var lit := CellsView.new()  ## The cells that it reaches,
+var lit_others := CellsView.new()  ## that others of its kind reach,
+var lit_wells := CellsView.new()  ## and that wells do.
+var stars := StarsView.new()
 var route := RouteView.new()  ## The way that water carriers go.
 var pointed_at := -1  ## The id of someone to point out, or -1.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
@@ -101,9 +116,9 @@ var show_greens := false  ## of green hollows, for placing a well.
 var show_spring := false  ## of the spring, for placing a water house.
 var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.stretches().
 var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
-var served: Array[int] = []  ## Places to show as having something from the building that is chosen,
-var served_with := Signs.Kind.HAS_BED  ## and the sign for what that is.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
+var troubled: Dictionary[int, Nuisance.Kind] = {}  ## Buildings to say of what stands too close to them, by their ids,
+var troubled_plan := []  ## and the rect of the one being placed, and what that is, or nothing.
 var show_grid := false
 
 var _sun := DirectionalLight3D.new()
@@ -135,7 +150,7 @@ func setup(sim: Colony) -> void:
 	palisade.setup(land, models)
 	battles.setup(people, land, buildings, sea)
 	birds.setup(land)
-	hogs.setup(land)
+	hogs.setup(land, buildings)
 	rats.setup(land)
 	wildfowl.setup(sim.map)
 	camp.setup(land, models)
@@ -153,16 +168,17 @@ func setup(sim: Colony) -> void:
 	reach.setup(land)
 	route.setup(land)
 	route.material_override = reach.material_override
-	links.setup(land)
-	links.material_override = reach.material_override
-	links.dash = 1.0
+	for each: Node3D in [links, lit, lit_others, lit_wells]:
+		each.setup(land)
+	nine_pins.setup()
+	tracks.setup(land, reach.material_override)
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.material_overlay = buildings.hidden
 	_ghost.hide()
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, _ghost, _pegs, selection, cursor, reach, route, links, eye, fog, bars, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, lit_others, lit_wells, lit, links, eye, fog, bars, hearts, stars, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -223,6 +239,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	people.show_state(sim, between, delta, speed)
 	band.show_state(sim, camp.tents, between, delta, speed)
 	hogs.show_state(sim, delta, speed)
+	nine_pins.show_state(sim, buildings, delta, speed)
 	rats.show_state(sim, delta, speed)
 	birds.show_state(sim, delta, speed)
 	wildfowl.show_state(sim, delta, speed)
@@ -365,13 +382,22 @@ func show_ways(ways: Array, open: Dictionary) -> void:
 	route.show_ways(ways, open, maxf(RouteView.WIDE, eye.size * LINE * 1.5))
 
 
-## Lines from a place of work to what is near it, and red ones to what is too far.
-func show_links(near: Array, fair: Array, far: Array) -> void:
-	var colors: Array[Color] = []
-	for some: Array in [[near, RouteView.NEAR], [fair, RouteView.FAIR], [far, RouteView.OPEN]]:
-		for way: Array in some[0]:
-			colors.append(some[1])
-	links.show_ways(near + fair + far, {}, maxf(RouteView.THIN, eye.size * LINE * 0.5), colors)
+## Lines to the chosen building, or one being placed: see links_view.gd.
+func show_links(all: Array[Dictionary]) -> void:
+	links.show_links(all, maxf(LinksView.WIDE, eye.size * LINE * 1.3))
+
+
+## The cells that a building reaches, from here, and others of its kind, for good or ill, and the wells.
+func show_lit(rects: Array[Rect2i], within: float, is_harm: bool, others: Array[Rect2i], wells: Array[Rect2i], wells_within: float) -> void:
+	var wide := maxf(0.05, eye.size * LINE)
+	lit.show_cells(rects, within, CellsView.HARMS if is_harm else CellsView.HELPS, wide)
+	lit_others.show_cells(others, within, CellsView.OTHERS, wide, false)
+	lit_wells.show_cells(wells, wells_within, CellsView.WATER, wide, false)
+
+
+## The stars over a building, or none if `of` is empty. They keep clear of a sign over it.
+func show_stars(rect: Rect2i, has: Array[JobRating.Part], of: Array[JobRating.Part], is_under_sign: bool) -> void:
+	stars.show_stars(eye, buildings.middle_of(rect) + Vector3.UP * (2.3 if is_under_sign else 1.7), has, of)
 
 
 ## Rings round the wells, for what has to stand near one.
@@ -478,15 +504,17 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		var kind := Signs.Kind.PROTECTED if wall_sides[i]["covered"] else Signs.Kind.UNPROTECTED
 		var over: Vector3 = land.place(wall_sides[i]["middle"]) + Vector3.UP * WALL_SIGN
 		signs.hang("wall_%s %d" % ["safe" if wall_sides[i]["covered"] else "bare", i], kind, eye, over)
-	for id in guarded:
+	for id in guarded if not sim.picks_work else []:
 		var store := sim.building_by_id(id)
 		if store != null:
 			signs.hang("guarded %d" % id, Signs.Kind.GUARDED, eye, buildings.middle_of(store.rect()) + Vector3.UP * 1.6)
-	for id in served:
+	for id in troubled:
 		var place := sim.building_by_id(id)
 		if place != null:
-			signs.hang("served %d" % id, served_with, eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
-	for id in watered:
+			signs.hang("troubled %d" % id, Signs.TROUBLE[troubled[id]], eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
+	if not troubled_plan.is_empty():
+		signs.hang("troubled plan", Signs.TROUBLE[troubled_plan[1]], eye, buildings.middle_of(troubled_plan[0]) + Vector3.UP * 1.6)
+	for id in watered if not sim.picks_work else []:
 		var place := sim.building_by_id(id)
 		if place != null:
 			signs.hang("watered %d" % id, Signs.Kind.WATERED, eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
@@ -503,6 +531,7 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 	if sim.settler_by_id(pointed_at) != null:
 		signs.hang("pointer", Signs.Kind.POINTER, eye, people.middle_of(pointed_at) + Vector3.UP * 0.5)
 	signs.finish()
+	hearts.show_state(sim, eye, buildings, get_process_delta_time())
 	bars.show_state(sim, eye, func(building: Building) -> Vector3: return buildings.middle_of(building.rect()) + Vector3.UP * 1.35)
 
 

@@ -5,6 +5,7 @@ extends RefCounted
 ## A building is paid for when it is started: the lumber it costs is set aside, and
 ## nobody else can use it. What can be built grows with what the colony has done.
 
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
@@ -211,6 +212,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "The palisade is in the way."
 		if not building.done and not building.is_open():
 			planned.append(building.rect())
+	if Hogs.at_work_in(sim, rect) != null:
+		return "The hogs are still at work here."
 	for spot in WorldMap.cells_in(rect):
 		if not sim.map.in_bounds(spot):
 			return "That's off the edge of the map."

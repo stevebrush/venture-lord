@@ -11,6 +11,8 @@ extends RefCounted
 
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
+const Children := preload("res://scripts/sim/children.gd")
+const Footfall := preload("res://scripts/sim/footfall.gd")
 const Weddings := preload("res://scripts/sim/weddings.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
@@ -84,7 +86,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 99
+const SAVE_VERSION := 102
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -177,6 +179,9 @@ var food_bought := 0
 var seed_bought := 0
 var store_answer := 0  ## Of PrivateStore.Answer, and the day it was given. See private_store.gd.
 var store_answered := 0
+var children: Array[Dictionary] = []  ## Each with an "id", "name", "is_girl", the day they were "born" and the id of their homestead, "place". See children.gd.
+var next_child_id := 1
+var trod: Dictionary[int, int] = {}  ## How much people have walked over each cell lately, by its index. See footfall.gd.
 var wed_on := -1  ## The day of the last wedding, or -1. See weddings.gd.
 var root_until := 0  ## The day that the root the neighbors gave for the sick runs out.
 var seeds: Array[int] = [0, 0, 0, 0]  ## Fields there is enough for, by Crops.Kind, where the player chooses what to sow.
@@ -238,7 +243,6 @@ var news_count := 0  ## Ever, so a view can tell when there is more.
 var needs_off := false
 ## On trial, in Survival: people choose their own work, and need no tools for it. See choosing.gd.
 var picks_work := false
-## Pay, where they do. See shifts.gd.
 var work_speed := 100  ## For testing: percent of how fast people usually work. They walk as they always do.
 var unlock_all := false  ## For testing: everything can be built from the start.
 ## Goes up whenever trees, marks, piles or buildings change, so a view can tell
@@ -370,6 +374,8 @@ func tick() -> void:
 		Hogs.new_day(self)
 		Weddings.new_day(self)
 		Homesteads.new_day(self)
+		Children.new_day(self)
+		Footfall.new_day(self)
 		Dismantling.new_day(self)
 		Woodcutting.new_day(self)
 		Crews.fill_places(self)
@@ -557,6 +563,7 @@ func is_lost() -> bool:
 ##       out of those who are there already and the idle
 ##   {"type": "open_place", "id": int, "on": bool}  where people choose their own work, whether they can choose this
 ##   {"type": "mend_first", "id": int, "on": bool}  has carpenters see to a building before the rest
+##   {"type": "inspect_every", "id": int, "days": int}  how often they look one over
 ##   {"type": "renew", "id": int, "on": bool}  has them build an old one anew, or starts on a ruin. See repairs.gd
 ##   {"type": "set_places", "id": int, "count": int}  how many of them may
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
@@ -619,6 +626,8 @@ func apply_command(command: Dictionary) -> String:
 			return Cards.choose(self, command["place"])
 		"mend_first":
 			return Repairs.mend_first(self, command["id"], command["on"])
+		"inspect_every":
+			return Repairs.set_every(self, command["id"], command["days"])
 		"renew":
 			return Repairs.renew(self, command["id"], command["on"])
 		"set_places":
@@ -698,6 +707,15 @@ func to_json() -> String:
 	return JSON.stringify(to_dict(), "", true, true)
 
 
+## Each cell and how much, one after the other.
+func _trod_to_save() -> Array[int]:
+	var flat: Array[int] = []
+	for at in trod:
+		flat.append(at)
+		flat.append(trod[at])
+	return flat
+
+
 func to_dict() -> Dictionary:
 	var settler_list := []
 	for settler in settlers:
@@ -751,7 +769,7 @@ func to_dict() -> Dictionary:
 		"buried": buried,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
-		"root_until": root_until, "wed_on": wed_on, "store_answer": store_answer, "store_answered": store_answered,
+		"root_until": root_until, "wed_on": wed_on, "children": children.duplicate(true), "next_child_id": next_child_id, "trod": _trod_to_save(), "store_answer": store_answer, "store_answered": store_answered,
 		"has_had_seed": has_had_seed,
 		"seeds": seeds.duplicate(),
 		"casks": casks,
@@ -871,6 +889,13 @@ func from_dict(data: Dictionary) -> void:
 	food_bought = int(data["food_bought"])
 	seed_bought = int(data["seed_bought"])
 	wed_on = int(data["wed_on"])
+	children.clear()
+	for child: Dictionary in data["children"]:
+		children.append({"id": int(child["id"]), "name": child["name"], "is_girl": child["is_girl"], "born": int(child["born"]), "place": int(child["place"])})
+	next_child_id = int(data["next_child_id"])
+	trod.clear()
+	for i in data["trod"].size() / 2:
+		trod[int(data["trod"][i * 2])] = int(data["trod"][i * 2 + 1])
 	root_until = int(data["root_until"])
 	store_answer = int(data["store_answer"])
 	store_answered = int(data["store_answered"])

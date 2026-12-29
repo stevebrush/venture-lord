@@ -85,6 +85,7 @@ var _plenty: Label  ## When the sturgeon and the geese come next, or are here un
 var _picks_work: Button
 var _water: Control
 var _cards: Control
+var _children: Button
 var _women: Button
 var _finish_one: Button
 var _unlock: Button
@@ -366,9 +367,10 @@ func _add_goods() -> void:
 		_add_button(fish, "%d%%" % percent, func() -> void:
 			ordered.emit({"type": "dev_fish", "percent": percent})
 		)
-	var worn := _row("Wear")
-	for percent: int in [0, 50, 100]:
-		_add_button(worn, "%d%%" % percent, func() -> void: ordered.emit({"type": "dev_wear", "percent": percent}))
+	var worn := _row("Reliability")
+	for percent: int in [100, 50, 0]:
+		_add_button(worn, "%d%%" % percent, func() -> void: ordered.emit({"type": "dev_wear", "percent": 100 - percent}))
+	_add_button(worn, "Age", func() -> void: ordered.emit({"type": "dev_age", "days": 365})).tooltip_text = "Every building is a year older"
 	_add_button(worn, "Break", func() -> void: ordered.emit({"type": "dev_break", "id": 0, "ruin": false})).tooltip_text = "One building breaks down"
 	_add_button(worn, "Ruin", func() -> void: ordered.emit({"type": "dev_break", "id": 0, "ruin": true})).tooltip_text = "One building falls in"
 	var rats := _row("Rats")
@@ -384,6 +386,9 @@ func _add_people() -> void:
 	)
 	_add_button(_people.get_parent(), "Bring a family", func() -> void: ordered.emit({"type": "dev_families", "count": 1})).tooltip_text = "A couple, sent from England"
 	_women = _add_button(_people.get_parent(), "3 single women", func() -> void: ordered.emit({"type": "dev_women", "count": 3}))
+	_children = _add_button(_people.get_parent(), "A birth", func() -> void: ordered.emit({"type": "dev_birth"}))
+	_children.tooltip_text = "At a homestead with a couple on it"
+	_add_button(_people.get_parent(), "Grow up", func() -> void: ordered.emit({"type": "dev_grow"})).tooltip_text = "Every child is grown, and comes to town"
 	_women.tooltip_text = "They marry on Sundays, a month from now, if there is a chapel"
 	var hunger := _row("Hunger")
 	for days: Array in [["Fed", 0], ["Hungry", 16], ["Starving", 30]]:

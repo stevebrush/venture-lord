@@ -47,16 +47,25 @@ static func grumbles(sim: Colony, settler: Settler) -> bool:
 static func new_day(sim: Colony) -> void:
 	if not sim.picks_work or Calendar.weekday(sim.day()) != Calendar.SUNDAY or not has_chapel(sim):
 		return
-	var bride: Settler = null
-	var groom: Settler = null
+	var brides: Array[Settler] = []
+	var men: Array[Settler] = []
 	for settler in sim.settlers:
 		if not is_single(sim, settler) or settler.sick > 0 or settler.site < 0 or settler.refuses or sim.day() - settler.came < SETTLES or Homesteads.is_planter(sim, settler) or War.has_hold_of(sim, settler):
 			continue
 		if settler.is_woman:
-			bride = settler if bride == null else bride
-		elif groom == null or settler.morale > groom.morale:
-			groom = settler
-	if bride == null or groom == null:
+			brides.append(settler)
+		else:
+			men.append(settler)
+	var bride: Settler = null
+	var groom: Settler = null
+	for woman in brides:
+		for man in men:  # Not her own brother.
+			if man.name.get_slice(" ", 1) != woman.name.get_slice(" ", 1) and (groom == null or man.morale > groom.morale):
+				bride = woman
+				groom = man
+		if groom != null:
+			break
+	if groom == null:
 		return
 	var was := bride.name
 	Newcomers.wed(sim, groom, bride)

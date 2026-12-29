@@ -13,6 +13,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -29,6 +30,8 @@ static func sleeps_at(sim: Colony, settler: Settler) -> int:
 	if work == null or work.job() == Defs.Job.MOVE or work.kind == Defs.LANDING:  # Only for a while.
 		return settler.home
 	var usual := sim.building_by_id(settler.home if settler.home != 0 else settler.gathers_at)
+	if sim.picks_work and usual != null:  # As for the rating of a place: see job_rating.gd.
+		return settler.home if Reach.touches(usual.rect(), B.EATS_WITHIN, work.rect()) else work.id
 	var from := Vector2(Tasks.gathering_cell(sim)) if usual == null else Kitchens.middle(usual.rect())
 	return work.id if Kitchens.middle(work.rect()).distance_to(from) > B.EATS_WITHIN else settler.home
 

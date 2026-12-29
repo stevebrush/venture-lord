@@ -65,7 +65,11 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.FROST:
 			return "The frost will take about %s before they are picked. More hands would save some." % Widgets.barrels(reason["gain"])
 		Why.MARSH:
-			return "It stands on marsh, so those who live here fall sick more often."
+			return "It stands on marsh, so those who %s here fall sick more often." % ("eat" if building.kind in [Defs.COOK_FIRE, Defs.KITCHEN] else "live")
+		Why.HOGS_NEAR:
+			return "It is too close to the hogs, so those who %s here fall sick more often." % ("eat" if building.kind in [Defs.COOK_FIRE, Defs.KITCHEN] else "live")
+		Why.SMOKE_NEAR:
+			return "Smoke from the smokehouse keeps them awake, so they rest less."
 		Why.FELLED:
 			return "Felling the trees round here has driven off about %d deer." % count
 		Why.BUILT_NEAR:
@@ -99,7 +103,7 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.THATCH:
 			return "%s within %s of here. It is all thatch, and a fire could jump from one to the next." % ["Another roof stands" if count == 1 else "%d other roofs stand" % count, Widgets.feet(B.FIRE_BLOWN)]
 		Why.FALLING_BEHIND:
-			return "%s been looked over for too long. %s" % ["1 building near it hasn't" if count == 1 else "%d buildings near it haven't" % count, "Another workshop would share the work." if reason["is_full"] else "More people here would catch up."]
+			return "Behind on %s. %s, or inspect less often." % ["1 inspection" if count == 1 else "%d inspections" % count, "Build another workshop" if reason["is_full"] else "Add a carpenter"]
 		Why.NOTHING_NEAR:
 			return "There is nothing close enough for its carpenters to look after."
 		Why.SICK_BEDS:

@@ -6,6 +6,7 @@ const Carts := preload("res://scripts/sim/carts.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
+const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
@@ -262,6 +263,15 @@ func _patch_near(sim: Colony, pen: Building) -> Rect2i:
 
 ## Played day by day: a pen is paid for and built, somebody comes to mind it, and the hogs clear a patch and come home.
 ## Then a field there does better, corn wears it out, and they mend it.
+## Somewhere for a bunkhouse near a pen, but not too close.
+func _bed_place(sim: Colony, pen: Building) -> Vector2i:
+	for cell in WorldMap.cells_in(pen.rect().grow(12)):
+		var rect := Rect2i(cell, Defs.DEFS[Defs.BUNKHOUSE]["size"])
+		if not rect.intersects(pen.rect().grow(7)) and Construction.placement_problem(sim, Defs.BUNKHOUSE, cell) == "":
+			return cell
+	return Colony.NOWHERE
+
+
 func test_cards_hogs_at_work() -> void:
 	var sim := _survival()
 	sim.apply_command({"type": "dev_reveal"})
@@ -276,6 +286,9 @@ func test_cards_hogs_at_work() -> void:
 	check(pen != null, "there is no room for a pen")
 	check_eq(food - sim.total_food(), B.HOG_PEN_FOOD, "food it took")
 	sim.apply_command({"type": "dev_finish", "id": pen.id})
+	var bunks := Construction.add_building(sim, Defs.BUNKHOUSE, _bed_place(sim, pen), 0)  # Or nobody would work there.
+	bunks.delivered = int(bunks.def()["timber"])
+	Construction.finish(sim, bunks)
 	_run_until(sim, func() -> bool: return Hogs.is_kept(sim, pen), 10)
 	check(not sim.workers_at(pen.id).is_empty(), "nobody comes to mind them")
 	var patch := _patch_near(sim, pen)
@@ -284,6 +297,7 @@ func test_cards_hogs_at_work() -> void:
 	sim.map.stumps[stump] = true
 	check(sim.apply_command({"type": "send_hogs", "id": pen.id, "cell": pen.cell}) != "", "they can be sent into their own pen")
 	check_eq(sim.apply_command({"type": "send_hogs", "id": pen.id, "cell": patch.position}), "", "sending them")
+	check(Construction.placement_problem(sim, Defs.BUNKHOUSE, patch.position).contains("hogs"), "a bunkhouse can go where they are at work")
 	_run(sim, 12)
 	var some := WorldMap.cells_in(patch).filter(func(cell: Vector2i) -> bool: return sim.map.dark.has(cell)).size()
 	check(some > 0 and some < 16, "%d cells after twelve days" % some)
@@ -293,6 +307,12 @@ func test_cards_hogs_at_work() -> void:
 	check(sim.day() - began < 90, "it took %d days more" % (sim.day() - began))
 	check(sim.map.dark.has(stump) and not sim.map.stumps.has(stump), "the ground is no better")
 	check(Hogs.patch_problem(sim, pen, patch) != "", "they can do it twice")
+	check(not Construction.placement_problem(sim, Defs.HOMESTEAD, patch.position).contains("hogs"), "nothing can go there once they are done")
+	var home := Construction.plan_building(sim, Defs.HOMESTEAD, patch.position)
+	check(not Homesteads.is_good_place(sim, home), "it is good for a homestead with no church")
+	var chapel := Construction.add_building(sim, Defs.CHAPEL, patch.position + Vector2i(0, 6), 0)
+	check(Homesteads.is_good_place(sim, home), "it is no good for a homestead with a church by it")
+	sim.buildings.erase(chapel)
 	var field := Construction.plan_building(sim, Defs.FIELD, patch.position, 0)
 	check(field.crop.soil >= B.GOOD_SOIL, "soil of %d there" % field.crop.soil)
 	field.id = 9002

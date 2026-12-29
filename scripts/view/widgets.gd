@@ -1,6 +1,8 @@
 extends RefCounted
 ## The look of the game's panels, and the small controls they are made from.
 
+const NinePins := preload("res://scripts/sim/nine_pins.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
@@ -258,13 +260,15 @@ static func _doing(sim: Colony, site: Building) -> String:
 		var near := Repairs.in_reach(sim, site.rect())
 		if near.any(func(each: Building) -> bool: return each.broken):
 			return "fixing what has broken down"
-		return "inspecting what is near it" if near.any(Repairs.needs_work) else "nothing near it needs looking over"
+		return "inspecting what is near it" if near.any(func(each: Building) -> bool: return Repairs.needs_work(sim, each)) else "nothing near it needs looking over"
 	if site.job() == Defs.Job.BREW:
 		if site.is_dry or PublicHouse.lacks_wheat(sim, site):
 			return "serving ale" if PublicHouse.has_ale(sim, site) else "open, with no ale"
 		return "serving ale" if PublicHouse.is_full(site) else "brewing ale"
 	if site.job() == Defs.Job.NURSE:
 		return "nursing the sick"
+	if site.job() == Defs.Job.PINS:
+		return "nobody plays until April" if not NinePins.in_season(sim) else "a match is on" if NinePins.is_match(sim) else "open for a game" if NinePins.can_play(sim) else "nobody plays today"
 	if site.job() == Defs.Job.HERD:
 		return "minding the hogs"
 	if site.job() == Defs.Job.PATROL:
@@ -420,6 +424,7 @@ const PURPOSES := {
 	Defs.SAIL_CHURCH: "An old sail between trees, to pray under until there is a church.",
 	Defs.WORKSHOP: "Its carpenters look over the buildings near it, and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.PUBLIC_HOUSE: "Ale and good company. Its keepers brew the ale out of wheat.",
+	Defs.NINE_PINS: "Company for those near it, when it is dry and warm. On Saturdays there is a match, and all who are near stop to watch.",
 	Defs.INFIRMARY: "Beds for the sick. Fewer die there, and fewer still with somebody to nurse them.",
 	Defs.WATCH_HOUSE: "Armed men, to guard the stores near it.",
 	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
@@ -669,9 +674,24 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "serving at the public house"
 	if site.job() == Defs.Job.NURSE and settler.sick == 0:
 		return "nursing the sick"
+	if site.job() == Defs.Job.PINS and settler.sick == 0:
+		return "setting up the pins"
 	if site.job() == Defs.Job.HERD and settler.sick == 0:
 		return "minding the hogs"
 	return "%s, %s" % ["sick" if settler.sick > 0 else "waiting", place]
+
+
+## The same, but only by where they are or what for, so that many share it: "at the storehouse", "between shifts".
+static func activity(sim: Colony, settler: Settler) -> String:
+	if settler.meal > 0 or settler.task == Settler.Task.EAT:
+		return "eating"
+	if settler.sick > 0 and settler.site >= 0:
+		return sick_from(settler)
+	var site := sim.building_by_id(settler.site) if settler.site > 0 else null
+	if site == null or settler.task in [Settler.Task.VISIT, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.DRILL]:
+		return person_doing(sim, settler)
+	var place := ("the %s" if site.number == 1 else "%s") % site.title().to_lower()
+	return "%s %s" % ["taking down" if site.dismantling else "at" if site.done else "building", place]
 
 
 ## Where someone has gone for what they need, such as "at the public house".
@@ -710,9 +730,31 @@ const WORK_WHY := {
 ## What made someone sick, for after "from".
 const CAUSES := {
 	Settler.Cause.WATER: "foul water", Settler.Cause.FOOD: "bad food", Settler.Cause.MARSH: "the marsh air",
-	Settler.Cause.COLD: "the cold", Settler.Cause.BODIES: "the unburied dead", Settler.Cause.CAUGHT: "someone they live with",
+	Settler.Cause.COLD: "the cold", Settler.Cause.BODIES: "the unburied dead", Settler.Cause.HOGS: "living by the hogs", Settler.Cause.CAUGHT: "someone they live with",
 	Settler.Cause.WOUND: "wounds",
 }
+
+
+## What the four do to a building, and what a building that does it would do to so many.
+const SUFFERS := {
+	Nuisance.Kind.HOGS: "Too close to the hogs. People here would fall sick more often", Nuisance.Kind.GRAVES: "Too close to the graves. The water would be foul",
+	Nuisance.Kind.SMOKE: "In the smoke of the smokehouse. People would rest less", Nuisance.Kind.RATS: "Rats would come over from the stores",
+}
+const DOES := {
+	Nuisance.Kind.HOGS: "The hogs would sicken people at %s", Nuisance.Kind.GRAVES: "The graves would foul %s",
+	Nuisance.Kind.SMOKE: "The smoke would keep people awake at %s", Nuisance.Kind.RATS: "Its rats would get into %s",
+}
+
+
+## What is too close to a building that is being placed, whichever of them it harms, or "".
+static func too_close(sim: Colony, plan: Building) -> String:
+	var suffers := Nuisance.at(sim, plan, true)
+	if not suffers.is_empty():
+		return SUFFERS[suffers[0]]
+	var harmed := Nuisance.harmed_by(sim, plan.kind, plan.rect())
+	if harmed.is_empty():
+		return ""
+	return DOES[Nuisance.of(sim, plan.kind)] % ("the %s" % harmed[0].title().to_lower() if harmed.size() == 1 else "%d buildings" % harmed.size())
 
 
 static func sick_from(settler: Settler) -> String:
@@ -1188,7 +1230,7 @@ static func order_text(sim: Colony, order: int) -> String:
 ## What the colony is called, by Ranks.Rank, and what each brings.
 const RANKS: Array[String] = ["Camp", "Settlement", "Town", "Chartered town"]
 const RANK_BRINGS: Array[String] = [
-	"", "Word of it will bring others. A swineherd, a gunner, an interpreter or planters may offer to stay off the next ships.",
+	"", "Word of it will bring others. A swineherd, a gunner, an interpreter, a turner or planters may offer to stay off the next ships.",
 	"London will send bigger ships, with twice as many people and as much copper. A town like this is worth a palisade.", "You have won.",
 ]
 

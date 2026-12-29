@@ -3,7 +3,9 @@ extends Node3D
 ## each, or loose round the landing place if they have none.
 
 const Building := preload("res://scripts/sim/building.gd")
+const BuildingsView := preload("res://scripts/view/map/buildings_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
@@ -20,16 +22,19 @@ const DARK := Color(0.10, 0.070, 0.055)
 const SNOUT := Color(0.36, 0.20, 0.155)
 
 var _land: LandView
+var _buildings: BuildingsView
 var _crowd := MultiMeshInstance3D.new()
 var _time := 0.0
 var _patches: Dictionary[int, Rect2i] = {}  ## Where those of each pen were last sent,
 var _gone: Dictionary[int, float] = {}  ## and how far they have got, from 0 at home to 1.
+var _ropes: Dictionary[Rect2i, MeshInstance3D] = {}  ## Round each patch that they are at work on.
 var _open: Array[Vector2] = []  ## Where the loose ones can go.
 var _open_at := -1  ## The state of the map that was worked out for.
 
 
-func setup(land: LandView) -> void:
+func setup(land: LandView, buildings: BuildingsView) -> void:
 	_land = land
+	_buildings = buildings
 	var maker := Maker.new()
 	var lying := Basis(Vector3.RIGHT, PI / 2.0)
 	maker.tube([[-0.25, 0.02, 0.02], [-0.22, 0.085, 0.095], [-0.10, 0.110, 0.120], [0.05, 0.108, 0.118], [0.15, 0.080, 0.095]], 9, HIDE, lying, Vector3(0, 0.175, 0))
@@ -57,6 +62,7 @@ func setup(land: LandView) -> void:
 func show_state(sim: Colony, delta: float, speed: float) -> void:
 	if speed > 0.0:
 		_time += delta
+	_rope_off(sim)
 	var places: Array[Transform3D] = []
 	if sim.hogs > 0:
 		var pens := Hogs.pens(sim)
@@ -73,6 +79,24 @@ func show_state(sim: Colony, delta: float, speed: float) -> void:
 	_crowd.multimesh.visible_instance_count = places.size()
 	for i in places.size():
 		_crowd.multimesh.set_instance_transform(i, places[i])
+
+
+func _rope_off(sim: Colony) -> void:
+	var wanted: Array[Rect2i] = []
+	for pen in sim.buildings:
+		if pen.kind == Defs.HOG_PEN and Hogs.is_out(pen):
+			wanted.append(Hogs.patch_of(pen))
+	for patch: Rect2i in _ropes.keys():
+		if patch not in wanted:
+			_ropes[patch].queue_free()
+			_ropes.erase(patch)
+	for patch in wanted:
+		if not _ropes.has(patch):
+			var rope := MeshInstance3D.new()
+			rope.mesh = _buildings.rope_fence(patch)
+			rope.position = _buildings.middle_of(patch)
+			add_child(rope)
+			_ropes[patch] = rope
 
 
 ## Where one is now, worked out from the time: `spot` gives where it goes for each roll of the dice.

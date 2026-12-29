@@ -63,9 +63,15 @@ var rooted := 0  ## How far along that is, out of HOGS_ROOT.
 var has_keeper := false  ## Only for a hog pen: somebody works there.
 var fitted := false  ## It has been.
 var dug := 0  ## The day a well was dug, or lined, where they go bad in time.
+var next_child := 0  ## The day that one is due at a homestead, or 0,
+var children_had := 0  ## and how many its couple have had. See children.gd.
 var is_cold := false  ## A home that had no wood to burn today.
-var wear := 0  ## How worn out it is, up to Repairs.FULL.
-var mended := 0  ## All the wear that has been put right since it was built, which is what makes it old.
+var wear := 0  ## How much of its reliability it has lost, up to Repairs.FULL.
+var inspected_on := -1000  ## The day carpenters last looked it over, or fixed it,
+var inspect_every := 20  ## and how often the player wants that. See Repairs.OFTEN.
+var down_days: Array[int] = []  ## The days it stood broken, of the last Repairs.LATELY.
+var breakdowns := 0  ## Since it was built,
+var used_up := 0  ## and the lumber that went into fixing it, in hundredths of a load.
 var ruined := false  ## Worn right out, so that it is no use until it is built again. It isn't `done` then.
 var ale := 0  ## Drinks ready at a public house,
 var is_dry := false  ## where the player has said not to brew any more.
@@ -311,6 +317,11 @@ func is_boggy_home() -> bool:
 	return boggy and int(def()["homes"]) > 0
 
 
+## Whether marsh does harm here to whoever lives, eats or lies sick in it. The last two only count where people choose their work.
+func is_bad_on_marsh(picks_work: bool) -> bool:
+	return is_boggy_home() or boggy and picks_work and kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.INFIRMARY]
+
+
 ## Whether this is a storehouse on ground where food goes off sooner.
 func is_damp_store() -> bool:
 	return kind == Defs.STOREHOUSE and damp > 0
@@ -389,6 +400,8 @@ func to_dict() -> Dictionary:
 		"places": places,
 		"closed": closed,
 		"missed": missed,
+		"next_child": next_child,
+		"children_had": children_had,
 		"embers": embers,
 		"is_cold": is_cold,
 		"boarding": boarding,
@@ -412,7 +425,11 @@ func to_dict() -> Dictionary:
 		"ruined": ruined,
 		"broken": broken,
 		"built_on": built_on,
-		"mended": mended,
+		"inspected_on": inspected_on,
+		"inspect_every": inspect_every,
+		"down_days": down_days.duplicate(),
+		"breakdowns": breakdowns,
+		"used_up": used_up,
 		"ale": ale,
 		"is_dry": is_dry,
 		"patching": patching,
@@ -465,6 +482,8 @@ func from_dict(data: Dictionary) -> void:
 	places = int(data["places"])
 	closed = data["closed"]
 	missed = int(data["missed"])
+	next_child = int(data["next_child"])
+	children_had = int(data["children_had"])
 	embers = int(data["embers"])
 	is_cold = data["is_cold"]
 	boarding = data["boarding"]
@@ -488,7 +507,11 @@ func from_dict(data: Dictionary) -> void:
 	ruined = data["ruined"]
 	broken = data["broken"]
 	built_on = int(data["built_on"])
-	mended = int(data["mended"])
+	inspected_on = int(data["inspected_on"])
+	inspect_every = int(data["inspect_every"])
+	down_days.assign(Array(data["down_days"]).map(func(day: float) -> int: return int(day)))
+	breakdowns = int(data["breakdowns"])
+	used_up = int(data["used_up"])
 	ale = int(data["ale"])
 	is_dry = data["is_dry"]
 	patching = int(data["patching"])

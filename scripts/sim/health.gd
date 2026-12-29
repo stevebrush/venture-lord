@@ -8,6 +8,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -44,6 +45,8 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home() and not Camp.sleeps_out(sim, settler):
 		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)
+	if home != null and not Camp.sleeps_out(sim, settler) and Nuisance.is_at(sim, home, Nuisance.Kind.HOGS):
+		taint(settler, Settler.Cause.HOGS, B.HOG_AIR)
 	var is_roofless := home == null or camps_in_the_cold(sim, settler)
 	var is_exposed := (is_roofless or home.is_cold) and not Needs.in_a_ward(settler)
 	if is_exposed and settler.site >= 0:

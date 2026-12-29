@@ -26,6 +26,7 @@ func _shop(sim: Colony) -> Array[Building]:
 	var found: Array[Building] = []
 	for kind: String in [Defs.WORKSHOP, Defs.STOREHOUSE]:
 		found.append(_place(sim, sim.map.landing + sim.map.inland() * (5 + found.size() * 6), kind))
+	_place(sim, found[0].cell + sim.map.leftward() * 6, Defs.COOK_FIRE)  # Or nobody would work there.
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	return found
 
@@ -40,12 +41,12 @@ func test_repairs_wear_and_inspect() -> void:
 	check_eq(sim.buildings[0].wear, 0, "how worn the landing place is")
 	check(Repairs.is_shop_closed(sim, store) and not Repairs.is_seen_to(sim, store), "a closed workshop sees to it")
 	store.wear = 500
-	check_eq(Repairs.condition(store), 50, "its condition")
+	check_eq(Repairs.reliability(store), 50, "its reliability")
 	check(Repairs.risk(store) * 3 < Repairs.RISK and Repairs.risk(store) > 0, "the risk half way")
 	sim.apply_command({"type": "open_place", "id": made[0].id, "on": true})
 	check(Repairs.is_seen_to(sim, store), "nobody reaches it, as nobody is at the workshop just now")
-	_run_until(sim, func() -> bool: return store.wear < Repairs.DUE, 20)
-	check(store.wear < Repairs.DUE and store.mended > 300, "nobody inspected it: %d" % store.wear)
+	_run_until(sim, func() -> bool: return store.wear < 80, 30)
+	check(store.wear < 80, "nobody inspected it: %d" % store.wear)
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	_run(sim, 2)
@@ -53,38 +54,75 @@ func test_repairs_wear_and_inspect() -> void:
 	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
 
 
-## The lumber goes by how long it was let go, and the time and the risk by its age.
+## Fixing always costs the same. Age only lowers what an inspection can bring it back to.
 func test_repairs_age() -> void:
 	var sim := _colony()
 	var store := _shop(sim)[1]
 	store.wear = 300
 	var lumber := Repairs.lumber_to_mend(store)
-	var work := Repairs._part_work(store)
-	check_eq(Repairs.days_to_mend(store).x, Repairs.days_to_mend(store).y, "how long it takes when new")
-	store.mended = 4000
-	check_eq(Repairs.lumber_to_mend(store), lumber, "lumber for an old one")
-	check(Repairs._part_work(store) >= work * 2 and Repairs.days_to_mend(store).x > Repairs.days_to_mend(store).y, "an old one takes no longer")
-	check_eq(Repairs.stays(store), Repairs.MOST_STAYS, "what no carpenter can put right")
-	var lost := 0
-	var lost_new := 0
-	for day in 40:
-		sim.tick_count = day * B.TICKS_PER_DAY
-		lost += Repairs._wear_today(sim, store, 100)
-		store.mended = 0
-		lost_new += Repairs._wear_today(sim, store, 100)
-		store.mended = 4000
-	check_eq([lost_new, lost], [200, 400], "what a new and an old one lose in 40 days")
-	store.wear = 600
-	check(Repairs.lumber_to_mend(store) >= lumber * 2 - 1, "leaving it costs no more")
+	check_eq([Repairs.age(sim, store), Repairs.best(sim, store)], [0, 100], "a new one")
+	sim.apply_command({"type": "dev_age", "days": Repairs.OLD_AFTER * 2})
+	store.wear = 900
+	check_eq(Repairs.lumber_to_mend(store), lumber, "lumber for an old one that was let go")
+	check_eq(Repairs.stays(sim, store), Repairs.MOST_STAYS, "what no carpenter can put right")
+	Repairs._look_after(sim, store)
+	check_eq(Repairs.reliability(store), Repairs.best(sim, store), "after an inspection")
+	check(Repairs.may_renew(sim, store) and Repairs.risk(store) > 0, "an old one is as good as new")
+
+
+## The player says how often, for each building.
+func test_repairs_every() -> void:
+	var sim := _colony()
+	var made := _shop(sim)
+	var store := made[1]
+	made[0].closed = true
+	check(sim.apply_command({"type": "inspect_every", "id": store.id, "days": 7}) != "", "any number of days will do")
+	check_eq(sim.apply_command({"type": "inspect_every", "id": store.id, "days": 40}), "", "seldom")
+	store.built_on = sim.day() - 26
+	check(not Repairs.needs_work(sim, store), "it is seen to too soon")
+	check_eq(sim.apply_command({"type": "inspect_every", "id": store.id, "days": 20}), "", "more often")
+	check_eq([Repairs.overdue(sim, store), Repairs.behind(sim, made[0])], [6, 1], "one that is late")
+	check_eq(sim.apply_command({"type": "inspect_every", "id": store.id, "days": Repairs.NEVER}), "", "never")
+	check(not Repairs.needs_work(sim, store) and Repairs.behind(sim, made[0]) == 0, "it is seen to all the same")
+	sim.apply_command({"type": "mend_first", "id": store.id, "on": true})
+	check(Repairs.needs_work(sim, store), "nobody can be sent")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.building_by_id(store.id).inspect_every, Repairs.NEVER, "after loading")
+
+
+## The days it stood broken, and the lumber it took, are counted until it is built anew.
+func test_repairs_down_time() -> void:
+	var sim := _colony()
+	var made := _shop(sim)
+	var store := made[1]
+	made[0].closed = true
+	store.built_on = sim.day() - 200
+	Repairs.break_down(sim, store)
+	_run(sim, 9)
+	check(Repairs.down_time(sim, store) in [9, 10], "down-time: %d" % Repairs.down_time(sim, store))
+	made[0].closed = false
+	_run_until(sim, func() -> bool: return not store.broken, 20)
+	check_eq([store.breakdowns, Repairs.lumber_used(store)], [1, Repairs.lumber_to_mend(store)], "what it took")
+	var down := store.down_days.size()
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.building_by_id(store.id).down_days, store.down_days, "after loading")
+	sim.tick_count += 60 * B.TICKS_PER_DAY
+	Repairs.new_day(sim)
+	check(store.down_days.size() >= down, "it is forgotten too soon")
+	Repairs.as_new(sim, store)
+	check_eq([store.breakdowns, Repairs.lumber_used(store), Repairs.down_time(sim, store)], [0, 0, 0], "once it is new")
 
 
 ## They break down by chance, and seldom if somebody looks them over.
 func test_repairs_chance() -> void:
 	var risks: Dictionary[bool, int] = {}
 	var broke := 0
-	for is_open: bool in [true, false]:
-		risks[is_open] = 0
-		var sim := _colony(2)
+	for world in 4:  # Two of each, as one alone goes without a breakdown once in a hundred times.
+		var is_open := world % 2 == 0
+		risks[is_open] = risks.get(is_open, 0)
+		var sim := _colony(2 + world)
 		_shop(sim)[0].closed = not is_open
 		for i in 6:
 			_place(sim, sim.map.landing + sim.map.inland() * 6 + Vector2i(sim.map.leftward()) * (i * 3 - 7), Defs.COOK_FIRE)
@@ -107,8 +145,8 @@ func test_repairs_reach_and_order() -> void:
 	var store := made[1]
 	var fire := _place(sim, shop.cell + Vector2i(sim.map.leftward()) * 5, Defs.COOK_FIRE)
 	sim.apply_command({"type": "dev_finish", "id": 0})
-	fire.wear = 900
-	store.wear = 200
+	fire.built_on = sim.day() - 90
+	store.built_on = sim.day() - 30
 	check_eq(Repairs._next(sim, shop), fire, "what is inspected first")
 	sim.apply_command({"type": "mend_first", "id": store.id, "on": true})
 	check_eq(Repairs._next(sim, shop), store, "what the player wants first")
@@ -120,10 +158,10 @@ func test_repairs_rebuild() -> void:
 	var sim := _colony()
 	var store := _shop(sim)[1]
 	check(sim.apply_command({"type": "renew", "id": store.id, "on": true}) != "", "a new one can be rebuilt")
-	store.mended = 3000
+	store.built_on = sim.day() - 700
 	check_eq(sim.apply_command({"type": "renew", "id": store.id, "on": true}), "", "rebuilding an old one")
 	_run_until(sim, func() -> bool: return not store.renewing, 60)
-	check(not store.renewing and store.mended < 100, "it is still old: %d" % store.mended)
+	check(not store.renewing and Repairs.age(sim, store) < 5, "it is still old: %d" % Repairs.age(sim, store))
 
 
 func test_repairs_a_wall() -> void:
@@ -200,7 +238,7 @@ func test_repairs_ruin() -> void:
 	# With no workshop left either.
 	check_eq(sim.apply_command({"type": "renew", "id": bunkhouse.id, "on": true}), "", "rebuilding a ruin")
 	_run_until(sim, func() -> bool: return bunkhouse.done, 60)
-	check(bunkhouse.done and bunkhouse.wear < 100 and bunkhouse.mended == 0, "it wasn't rebuilt")
+	check(bunkhouse.done and bunkhouse.wear < 100 and Repairs.age(sim, bunkhouse) < 5, "it wasn't rebuilt")
 	check_eq(sim.apply_command({"type": "dismantle", "id": shop.id}), "", "clearing a ruin away")
 	_run_until(sim, func() -> bool: return not sim.buildings.has(shop), 40)
 	check(not sim.buildings.has(shop), "the ruin is still there")
