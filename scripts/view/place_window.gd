@@ -48,7 +48,7 @@ func _init() -> void:
 	body.add_child(walking)
 
 
-## `of` is which of the four matter to it, and `has` those that it would have near. The map has a red line to each that is `too_far`. `is_bad` is whether what it `says` is a warning.
+## `of` is which of the four matter to it, and `has` those that it would have near. The band on the map to each that is `too_far` has snapped. `is_bad` is whether what it `says` is a warning.
 func show_place(title: String, has: Array[JobRating.Part], of: Array[JobRating.Part], too_far: Array[JobRating.Part], serves: String, says: String, is_bad: bool) -> void:
 	show()
 	_title.text = title

@@ -162,14 +162,14 @@ var _view_for := ""  ## and what that is, or "".
 var _shows_tracks := false  ## Where people walk, while something is being placed.
 var _needs_for := 0  ## What the next few were worked out for.
 var _lacking: Dictionary[int, Array] = {}  ## The places with none of each part.
-var _covered: Dictionary[int, Array] = {}  ## Those that have it, and those that give it.
+var _covered: Dictionary[int, Array] = {}  ## Those that have it, and those that give it. See _work_out_needs().
 var _worth: Dictionary[int, Dictionary] = {}  ## The cells that each reaches, by the view.
 var _gap_shown := 0  ## The last that the player was taken to, by its id.
 var _helped: Array[int] = []  ## Those that it does good to, by their ids,
 var _harmed: Array[int] = []  ## and harm,
 var _harmed_by: Array[int] = []  ## those that harm it,
 var _givers: Array[int] = []  ## and those that give what the map is showing.
-var _too_far: Array[JobRating.Part] = []  ## What the red lines go to.
+var _too_far: Array[JobRating.Part] = []  ## What a band is stretched too far to.
 var _effects_for := []  ## What all that was worked out for.
 var _ways := []  ## To the water, for a water house or a watchtower that is chosen,
 var _ways_open := {}  ## the cells of them that nobody guards,
@@ -1236,15 +1236,14 @@ func _show_mouse(mouse: Vector2) -> void:
 	_show_reach(cell)
 	_show_needs(cell)
 	_show_effects(cell)
-	if _effects_for.is_empty() and sim.picks_work and _view in _covered:  # Nothing is chosen: those that have what the map is showing.
-		_helped.assign(_covered[_view][0])
+	if _effects_for.is_empty():  # Nothing is chosen: from what gives the thing that the map is showing, to those that have it.
+		_map.show_arcs_between(_covered[_view][0] if sim.picks_work and _view in _covered else [], hash(["view", _view]))
 	_show_placing(cell, mouse)
 	_show_ways(cell)
 	var selected := sim.building_by_id(_selected)
 	var is_over_map := _tool == Hud.Tool.LOOK and get_viewport().gui_get_hovered_control() == null
 	var pointed := _map.building_at(sim, mouse) if is_over_map else null
-	var none: Array[int] = []
-	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0], _helped if _effects_for.is_empty() else none, none, _givers)  # What is chosen has arcs instead.
+	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0], _givers)
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
 	elif _tool == Hud.Tool.WALL:
@@ -1402,7 +1401,7 @@ func _view_for_placing(kind: String) -> int:
 		return JobRating.Part.FAITH
 	if JobRating.part_of(kind) >= 0:
 		return JobRating.part_of(kind)
-	return NeedToggles.NONE  # What has a place to work at gets lines instead: see _show_far().
+	return NeedToggles.NONE  # What has a place to work at gets bands instead: see _show_bands().
 
 
 ## It takes a moment, so only when something has been built, taken down, opened or closed.
@@ -1417,8 +1416,14 @@ func _work_out_needs() -> void:
 	var ids := func(those: Array[Building]) -> Array: return those.map(func(each: Building) -> int: return each.id)
 	for part: JobRating.Part in JobRating.Part.values():
 		_lacking[part] = ids.call(JobRating.lacking(sim, part))
-		var has: Array = ids.call(JobRating.wanting(sim, part)).filter(func(id: int) -> bool: return id not in _lacking[part])
-		_covered[part] = [has, ids.call(JobRating.givers(sim, part))]
+		var pairs := []
+		for each in sim.buildings:  # Those still being built will have it too.
+			if each.dismantling or each.closed or each.is_ruin() or part not in JobRating.wants(each):
+				continue
+			var from := JobRating.closest(sim, each.rect(), part, true)
+			if from != null and JobRating.is_near(each.rect(), from):
+				pairs.append([from.id, each.id, Reach.gap(from.rect(), each.rect()) / JobRating.within(from.kind)])
+		_covered[part] = [pairs, ids.call(JobRating.givers(sim, part))]
 		_worth[part] = JobRating.covered(sim, part)
 	_worth[NeedToggles.ALL] = JobRating.worth(sim)
 
@@ -1478,12 +1483,13 @@ func _show_effects(cell: Vector2i) -> void:
 		for each in Reach.cells(rect, within):
 			reached[each] = 1
 	_map.show_reach_of(reached, nuisance != Nuisance.Kind.NONE)
-	_show_far(place, is_placing)
-	var part := JobRating.part_of(place.kind)
-	var gaining: Array[int] = _helped.duplicate()
-	if is_placing and part >= 0:
-		gaining.assign(_helped.filter(func(id: int) -> bool: return id in _lacking[part]))
-	_map.show_arcs(rect, hash([place.id, place.kind]), _helped, gaining, _harmed, _harmed_by)
+	_show_bands(place, is_placing)
+	var pulls: Dictionary[int, float] = {}
+	for id in _helped:
+		var other := sim.building_by_id(id)
+		if other != null:
+			pulls[id] = Reach.gap(rect, other.rect()) / maxf(1.0, _reach_of(place.kind))
+	_map.show_arcs(rect, hash([place.id, place.kind]), pulls, _harmed, _harmed_by)
 	if is_placing:
 		_map.show_icons(Rect2i(), [], [], false)  # The window says it.
 		for id in _helped:  # They would have it.
@@ -1492,17 +1498,19 @@ func _show_effects(cell: Vector2i) -> void:
 	_map.show_icons(rect, _near, JobRating.rated_for(place), not _map.troubled_plan.is_empty() or _map.troubled.has(place.id) or _map.gaps.has(place.id))
 
 
-## On trial: while a place of work is being placed, a red line to the closest of each of the four that would be too far off.
-func _show_far(place: Building, is_placing: bool) -> void:
-	var to: Array[Vector2] = []
+## On trial: while a place of work is being placed, a rubber band to the closest of each of the four that there is.
+func _show_bands(place: Building, is_placing: bool) -> void:
+	var to: Dictionary[int, Array] = {}
 	_too_far.clear()
 	if is_placing and JobRating.part_of(place.kind) < 0:
 		for part in JobRating.wants(place):
-			var closest := JobRating.closest(sim, place.rect(), part, true) if part not in _near else null
-			if closest != null:
+			var closest := JobRating.closest(sim, place.rect(), part, true)
+			if closest == null:
+				continue
+			to[part] = [closest.id, Reach.gap(closest.rect(), place.rect()) / JobRating.within(closest.kind)]
+			if part not in _near:
 				_too_far.append(part)
-				to.append(Reach.middle(closest.rect()))
-	_map.show_far(Reach.middle(place.rect()), to)
+	_map.show_bands(place.rect(), to)
 
 
 func _clear_effects() -> void:
@@ -1511,8 +1519,7 @@ func _clear_effects() -> void:
 	_helped.clear()
 	_harmed.clear()
 	_harmed_by.clear()
-	_map.far_lines.hide()
-	_map.arcs.show_arcs([], 0, _map.eye, 0.0, 0.0)
+	_map.show_bands(Rect2i(), {})
 	_map.troubled.clear()
 	_map.troubled_plan = []
 	_map.lit.hide()
@@ -1543,17 +1550,19 @@ func _work_out_effects(place: Building, is_placing: bool) -> void:
 			_map.troubled[place.id] = Nuisance.FROM[sources[0].kind]
 
 
-## Those that a building does good to by being where it is.
+## Those that a building does good to by being where it is, or will once they are built.
 func _helped_by(place: Building) -> Array[Building]:
 	if place.kind == Defs.WORKSHOP:
-		return Repairs.in_reach(sim, place.rect())
+		return sim.buildings.filter(func(each: Building) -> bool:
+			return Repairs.WEARS.has(each.kind) and not each.dismantling and Repairs.reaches(place.rect(), each)
+		)
 	if place.kind == Defs.WELL:
-		return Water.in_reach(sim, place.rect())
-	if place.kind == Defs.INFIRMARY:
-		return Needs.cared_for(sim, place.rect())
+		return sim.buildings.filter(func(each: Building) -> bool:
+			return each.def()["job"] == Defs.Job.COOK and not each.dismantling and not each.is_ruin() and Water.reaches(place.rect(), each)
+		)
 	if place.kind == Defs.WATCH_HOUSE:
 		return sim.buildings.filter(func(each: Building) -> bool:
-			return each.is_food_store() and Vector2(each.rect().get_center()).distance_to(Vector2(place.rect().get_center())) <= B.WATCH_REACH
+			return (each.is_food_store() or each.kind == Defs.STOREHOUSE and not each.dismantling) and Vector2(each.rect().get_center()).distance_to(Vector2(place.rect().get_center())) <= B.WATCH_REACH
 		)
 	return JobRating.served(sim, place.kind, place.rect())
 
@@ -1692,7 +1701,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var deer := "About %d deer within reach, and %s" % [Hunting.deer_near(sim, camp) / B.DEER, Widgets.fowl_state(camp.wet)]
 			return deer if sharing == 0 else "%s. Shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
 		if _kind == Defs.WORKSHOP:
-			var close := Repairs.in_reach(sim, _plan_at(cell).rect()).size()
+			var close := _helped_by(_plan_at(cell)).size()
 			return "%s close enough to look after" % ("Nothing is" if close == 0 else "1 building is" if close == 1 else "%d buildings are" % close)
 		if _kind == Defs.COOPERAGE:
 			var near := Coopering.stores_near(sim, _plan_at(cell).rect())

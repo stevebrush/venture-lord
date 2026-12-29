@@ -290,13 +290,3 @@ static func short_of(sim: Colony) -> Array[int]:
 		for need in counts.size():
 			counts[need] += int(settler.site >= 0 and settler.needs[need] < LOW)
 	return counts
-
-
-## The homes and places of work that an infirmary standing here is near enough to for whoever falls sick there.
-static func cared_for(sim: Colony, rect: Rect2i) -> Array[Building]:
-	return sim.buildings.filter(func(each: Building) -> bool:
-		return (
-			each.rect() != rect and each.kind != Defs.INFIRMARY and not each.dismantling and not each.is_ruin()
-			and (each.kind == Defs.BUNKHOUSE or JobRating.is_rated(each)) and Reach.touches(rect, CARE_WITHIN, each.rect())
-		)
-	)

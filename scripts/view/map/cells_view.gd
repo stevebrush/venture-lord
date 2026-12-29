@@ -42,15 +42,15 @@ func show_edge(there: Dictionary[Vector2i, int], color: Color, wide: float) -> v
 	_shown = now
 	var lines := ImmediateMesh.new()
 	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(true))
-	lines.surface_set_color(Color(color, 0.9))
+	lines.surface_set_color(color)
 	for cell in there:
 		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			if there.has(cell + way):
 				continue
 			var out := Vector2(cell) + Vector2(way) * 0.5
-			var along := Vector2(way).orthogonal() * 0.5
-			var inward := -Vector2(way) * wide
-			for at: Vector2 in [out - along, out + along, out + along + inward, out - along, out + along + inward, out - along + inward]:
+			var along := Vector2(way).orthogonal() * (0.5 + wide / 2.0)  # A little over the end, to fill the corners.
+			var aside := Vector2(way) * wide / 2.0
+			for at: Vector2 in [out - along - aside, out + along - aside, out + along + aside, out - along - aside, out + along + aside, out - along + aside]:
 				lines.surface_add_vertex(_above(at, 0.05))
 	lines.surface_end()
 	mesh = lines

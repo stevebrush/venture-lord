@@ -49,14 +49,10 @@ const POINTED_OUT := Color(1.0, 0.96, 0.82, 0.9)
 
 var drawn: Dictionary[int, Drawn] = {}
 var lying_until := ALL  ## The id of the first body not to show yet, as a fight is still going on round it.
-const HELPED := Color(0.30, 0.95, 0.25)
-const HARMED := Color(1.0, 0.12, 0.06)
 const GIVER := Color(0.16, 0.50, 1.0)
 const TINT := preload("res://scripts/view/map/tint.gdshader")
 const TINTED := 0.3
 
-var _helped := _tint(HELPED)
-var _harmed := _tint(HARMED)
 var _givers := _tint(GIVER)  ## What gives the thing that the map is showing.
 var hidden := HiddenLook.over(HiddenLook.BUILDING, POINTED_OUT)
 
@@ -242,16 +238,9 @@ func hit_by(sim: Colony, from: Vector3, along: Vector3) -> Dictionary:
 
 ## Draws a line round these buildings wherever trees hide them, and round no others but those that are tinted: green for the ones that
 ## the chosen building helps, and red for those that it harms.
-## About where the roof of a building is, for an arrow to come down on it.
-func roof_of(id: int) -> Vector3:
-	var body: MeshInstance3D = drawn[id].body
-	var box := body.global_transform * body.get_aabb()
-	return Vector3(box.get_center().x, lerpf(box.position.y, box.end.y, 0.8), box.get_center().z)
-
-
-func point_out(ids: Array[int], helped: Array[int] = [], harmed: Array[int] = [], givers: Array[int] = []) -> void:
+func point_out(ids: Array[int], givers: Array[int] = []) -> void:
 	for id: int in drawn:
-		drawn[id].body.material_overlay = _harmed if id in harmed else _helped if id in helped else _givers if id in givers else hidden if id in ids else null
+		drawn[id].body.material_overlay = _givers if id in givers else hidden if id in ids else null
 
 
 static func _tint(color: Color) -> ShaderMaterial:

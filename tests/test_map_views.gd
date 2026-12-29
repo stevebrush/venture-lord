@@ -64,7 +64,32 @@ func test_map_lines() -> void:
 	await process_frame
 	await process_frame
 	check(not main._map.arcs.visible, "arrows with nothing chosen")
+	main._view = JobRating.Part.FOOD
+	await process_frame
+	await process_frame
+	check(main._map.arcs.visible, "no arrows from the food")
+	main._view = NeedToggles.NONE
+	await _look_at_bands(main)
 	main.queue_free()
+
+
+## A place of work has a band to each thing it needs, which has snapped if that is out of reach. What only gives has none.
+func _look_at_bands(main: Main) -> void:
+	var sim := main.sim
+	var fire: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.COOK_FIRE)[0]
+	main.set_process(false)
+	main.set_tool(Hud.Tool.BUILD, Defs.LUMBER_CAMP)
+	for far: int in [3, 40]:
+		main._show_effects(fire.cell + sim.map.inland() * far)
+		var band: Dictionary = main._map.bands._bands[JobRating.Part.FOOD]
+		check_eq(band["torn"] >= 0.0, far == 40, "whether a band %d cells long has snapped" % far)
+		check_eq(main._too_far.has(JobRating.Part.FOOD), far == 40, "whether food %d cells away is too far" % far)
+	main._show_effects(fire.cell + sim.map.inland() * 3)
+	check(main._map.bands._bands[JobRating.Part.FOOD]["torn"] < 0.0, "a band doesn't catch again")
+	main.set_tool(Hud.Tool.BUILD, Defs.COOK_FIRE)
+	main._show_effects(fire.cell + sim.map.inland() * 3)
+	check(not main._map.bands.visible, "a cook fire has bands")
+	main.set_process(true)
 
 
 func _put(sim: Colony, kind: String) -> Building:

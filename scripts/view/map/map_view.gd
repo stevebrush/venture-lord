@@ -44,7 +44,7 @@ const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const IconsView := preload("res://scripts/view/map/icons_view.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const ArcsView := preload("res://scripts/view/map/arcs_view.gd")
-const FarLinesView := preload("res://scripts/view/map/far_lines_view.gd")
+const BandsView := preload("res://scripts/view/map/bands_view.gd")
 const RouteView := preload("res://scripts/view/map/route_view.gd")
 const BandView := preload("res://scripts/view/map/band_view.gd")
 const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
@@ -71,7 +71,9 @@ const POOR_PLAN_TINT := Color(0.88, 0.72, 0.32, 0.70)
 const PERSON_REACH := 0.35  ## How close to someone the mouse has to be, in cells.
 const LINE := 0.0045  ## How thick outlines are, as a part of the height of the screen.
 const PICTURE := Vector2i(256, 192)
+const HEART := 0.5  ## Cells over the ground that arrows and bands take hold of a building.
 const GRID := 0.65
+const FAINT_GRID := 0.6  ## While there is a lot else to see.
 
 var eye := Eye.new()
 var land := LandView.new()
@@ -107,7 +109,7 @@ var spring := SpringView.new()
 var lit := CellsView.new()  ## The cells that it reaches,
 var reached := CellsView.new()  ## and those that others like it reach.
 var arcs := ArcsView.new()  ## On trial: to those that it helps or harms.
-var far_lines := FarLinesView.new()  ## On trial: to what a place of work would be too far from.
+var bands := BandsView.new()  ## On trial: from a place of work being placed to what it needs.
 var icons := IconsView.new()
 var worth := CellsView.new()  ## How good each cell is.
 var gaps: Array[int] = []  ## Places that have none of `gap_part`, by their ids.
@@ -123,7 +125,7 @@ var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
 var troubled: Dictionary[int, Nuisance.Kind] = {}  ## Buildings to say of what stands too close to them, by their ids,
 var troubled_plan := []  ## and the rect of the one being placed, and what that is, or nothing.
-var is_quiet := false  ## Whether to leave out the grid, and the signs and lines that have nothing to do with what the map shows.
+var is_quiet := false  ## Whether to keep the grid faint, and leave out the signs and lines that have nothing to do with what the map shows.
 var show_grid := false
 
 var _sun := DirectionalLight3D.new()
@@ -173,7 +175,7 @@ func setup(sim: Colony) -> void:
 	reach.setup(land)
 	route.setup(land)
 	route.material_override = reach.material_override
-	for each: Node3D in [worth, reached, lit, far_lines]:
+	for each: Node3D in [worth, reached, lit]:
 		each.setup(land)
 	nine_pins.setup()
 	tracks.setup(land, reach.material_override)
@@ -183,7 +185,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, reached, lit, far_lines, arcs, eye, fog, bars, hearts, icons, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, reached, lit, eye, fog, bands, arcs, bars, hearts, icons, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -254,7 +256,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	fog.show_state(sim, people, at_sea)
 	signs.is_quiet = is_quiet
 	_hang_signs(sim, camp_id)
-	land.ground.set_shader_parameter("grid", GRID if show_grid and not is_quiet else 0.0)
+	land.ground.set_shader_parameter("grid", (FAINT_GRID if is_quiet else GRID) if show_grid else 0.0)
 	_sun.directional_shadow_max_distance = eye.far
 
 
@@ -391,34 +393,57 @@ func show_ways(ways: Array, open: Dictionary) -> void:
 
 ## A line round what one building reaches, for good or ill.
 func show_reach_of(cells: Dictionary[Vector2i, int], is_harm: bool) -> void:
-	lit.show_edge(cells, CellsView.HARMS if is_harm else CellsView.HELPS, maxf(0.07, eye.size * LINE * 1.5))
+	lit.show_edge(cells, CellsView.HARMS if is_harm else CellsView.HELPS, maxf(0.04, eye.size * LINE * 0.8))
 
 
 ## And round what others like it reach already.
 func show_reached(cells: Dictionary[Vector2i, int]) -> void:
-	reached.show_edge(cells, CellsView.REACHED, maxf(0.05, eye.size * LINE))
+	reached.show_edge(cells, CellsView.REACHED, maxf(0.04, eye.size * LINE * 0.8))
 
 
-## Arcs from a building, or a place for one, to those that it helps, in green, and harms, in red, and to it from those that harm it. Those
-## of the `helped` that aren't `gaining` anything new are fainter.
-func show_arcs(rect: Rect2i, what: int, helped: Array[int], gaining: Array[int], harmed: Array[int], harmed_by: Array[int]) -> void:
-	var here := buildings.middle_of(rect) + Vector3.UP * 0.6
+## Arcs from a building, or a place for one, to those that it helps, and harms, in red, and to it from those that harm it. `helped`
+## has how much of its reach the way to each is.
+func show_arcs(rect: Rect2i, what: int, helped: Dictionary[int, float], harmed: Array[int], harmed_by: Array[int]) -> void:
+	var here := _heart(rect)
 	var made: Array[Array] = []
 	for id in helped:
 		if buildings.drawn.has(id) and id not in harmed:
-			made.append([here, buildings.roof_of(id), Color(ArcsView.HELPS, 1.0 if id in gaining else ArcsView.FAINT)])
+			made.append([here, _heart_of(id), ArcsView.color_for(helped[id])])
 	for id in harmed:
 		if buildings.drawn.has(id):
-			made.append([here, buildings.roof_of(id), ArcsView.HARMS])
+			made.append([here, _heart_of(id), ArcsView.HARMS])
 	for id in harmed_by:
 		if buildings.drawn.has(id):
-			made.append([buildings.roof_of(id), here, ArcsView.HARMS])
-	arcs.show_arcs(made, what, eye, maxf(0.05, eye.size * LINE), get_process_delta_time())
+			made.append([_heart_of(id), here, ArcsView.HARMS])
+	arcs.show_arcs(made, what, eye, get_process_delta_time())
 
 
-## Lines to what a place would be too far from.
-func show_far(from: Vector2, to: Array[Vector2]) -> void:
-	far_lines.show_lines(from, to, maxf(0.04, eye.size * LINE * 0.75))
+## Arcs for what one of the buttons shows. Each of `pairs` has the building that gives it, the one that has it, and how much of its reach
+## the way is.
+func show_arcs_between(pairs: Array, what: int) -> void:
+	var made: Array[Array] = []
+	for pair: Array in pairs:
+		if buildings.drawn.has(pair[0]) and buildings.drawn.has(pair[1]):
+			made.append([_heart_of(pair[0]), _heart_of(pair[1]), ArcsView.color_for(pair[2])])
+	arcs.show_arcs(made, what, eye, get_process_delta_time())
+
+
+## Bands from a place to the closest of each of the four, by Part: the building's id, and how much of its reach the way there is.
+func show_bands(rect: Rect2i, to: Dictionary[int, Array]) -> void:
+	var wanted: Dictionary[int, Dictionary] = {}
+	for part in to:
+		if buildings.drawn.has(to[part][0]):
+			wanted[part] = {"from": _heart(rect), "to": _heart_of(to[part][0]), "pull": to[part][1]}
+	bands.show_bands(wanted, eye, get_process_delta_time())
+
+
+## The middle of a building, where arrows and bands take hold of it.
+func _heart(rect: Rect2i) -> Vector3:
+	return buildings.middle_of(rect) + Vector3.UP * HEART
+
+
+func _heart_of(id: int) -> Vector3:
+	return buildings.drawn[id].root.position + Vector3.UP * HEART
 
 
 ## The pictures over a building, or none if `of` is empty. They keep clear of a sign over it.

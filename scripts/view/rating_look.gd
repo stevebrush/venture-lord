@@ -24,7 +24,7 @@ const OUT := 14.0  ## From the middle of one to its edge.
 const BLUE := Color(0.20, 0.47, 0.76)
 const GRAY := Color(0.60, 0.59, 0.56)
 const EDGE := Color(0.26, 0.17, 0.07)
-const RED := Color(0.86, 0.16, 0.10)  ## Round what a red line on the map goes to.
+const RED := Color(0.86, 0.16, 0.10)  ## Round what is too far off.
 const INK := Color(0.97, 0.96, 0.92)
 const FADED := Color(0.86, 0.85, 0.82)
 
