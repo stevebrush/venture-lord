@@ -4,6 +4,7 @@ extends Node3D
 
 const Colony := preload("res://scripts/sim/colony.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
+const Plenty := preload("res://scripts/sim/plenty.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -61,6 +62,8 @@ func show_state(sim: Colony, delta: float, speed: float) -> void:
 	visible = Hunting.is_fowl_season(sim)
 	if not visible:
 		return
+	var all := _rafts.multimesh.instance_count
+	_rafts.multimesh.visible_instance_count = all / 3 if Plenty.geese(sim, sim.day()).size == Plenty.Size.FEW else all
 	if speed > 0.0:
 		_time += delta
 	_rafts.position.y = sin(_time * 1.1) * 0.012

@@ -22,6 +22,7 @@ const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -30,6 +31,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Plenty := preload("res://scripts/sim/plenty.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
@@ -563,7 +565,7 @@ static func regard(value: int) -> String:
 static func spot_state(sim: Colony, left: float) -> String:
 	match Fishing.season(sim):
 		Fishing.Season.RUN:
-			return "the sturgeon are running"
+			return ["a few sturgeon are running", "the sturgeon are running", "more sturgeon than ever are running"][Plenty.sturgeon(sim, sim.day()).size]
 		Fishing.Season.NONE:
 			return "none at this time of year"
 	return fish_state(left)
@@ -1178,11 +1180,55 @@ static func order_text(sim: Colony, order: int) -> String:
 	match order:
 		Orders.Order.RIVER:
 			return "Explore up and down the %s River" % sim.map.water if sim.map.upstream != Vector2i.ZERO else "Explore the river"
-		Orders.Order.FIELDS when sim.picks_work:
-			return "Have %d fields" % B.ORDER_FIELDS
 		Orders.Order.SURVIVORS:
 			return ORDERS[order] % (Orders.survivors_wanted(sim) - 1)
 	return ORDERS[order]
+
+
+## What the colony is called, by Ranks.Rank, and what each brings.
+const RANKS: Array[String] = ["Camp", "Settlement", "Town", "Chartered town"]
+const RANK_BRINGS: Array[String] = [
+	"", "Word of it will bring others. A swineherd, a gunner, an interpreter or planters may offer to stay off the next ships.",
+	"London will send bigger ships, with twice as many people and as much copper. A town like this is worth a palisade.", "You have won.",
+]
+
+
+## Such as "To become a town".
+static func next_rank(sim: Colony) -> String:
+	return "To become a %s" % RANKS[Ranks.rank(sim) + 1].to_lower()
+
+
+static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
+	var wanted := Ranks.progress(sim, goal).y
+	match goal:
+		Ranks.Goal.STOREHOUSE:
+			return "A storehouse"
+		Ranks.Goal.BEDS:
+			return "A bed for everyone"
+		Ranks.Goal.PRAYER:
+			return "Somewhere to pray"
+		Ranks.Goal.FOOD:
+			return "Food for %d days" % wanted
+		Ranks.Goal.PEOPLE:
+			return "%d people" % wanted
+		Ranks.Goal.CHAPEL:
+			return "A chapel"
+		Ranks.Goal.PUBLIC_HOUSE:
+			return "A public house"
+		Ranks.Goal.HOMESTEADS:
+			return "%d homesteads, each with a couple" % wanted
+		Ranks.Goal.NOBODY_STARVED:
+			return "A year in which nobody starves"
+	return "A guarded palisade that protects your storehouses, bunkhouses and chapel"
+
+
+## The list for the next rank, each ticked or with how far along it is.
+static func fill_goals(list: VBoxContainer, sim: Colony, width: float) -> void:
+	clear(list)
+	for goal in Ranks.goals(sim):
+		var count := Ranks.progress(sim, goal)
+		var is_done := count.x >= count.y
+		list.add_child(ticked_row(goal_text(sim, goal), is_done, "" if is_done or count.y == 1 else "%d of %d" % [count.x, count.y], width))
 
 
 ## What would please London before it is an order.

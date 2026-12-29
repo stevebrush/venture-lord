@@ -11,6 +11,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Plenty := preload("res://scripts/sim/plenty.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -24,6 +25,21 @@ static func know_the_near(sim: Colony) -> void:
 			sim.map.known_fish[spot] = true
 
 
+## Once a day, where people choose their own work: whoever has seen the water has seen the fish in it.
+static func find_what_is_seen(sim: Colony) -> void:
+	if not sim.picks_work:
+		return
+	var found := 0
+	for spot in sim.map.fish:
+		if not sim.map.known_fish.has(spot) and sim.map.is_explored(spot):
+			sim.map.known_fish[spot] = true
+			found += 1
+	if found > 0:
+		sim.revision += 1
+		if sim.day() > 1:  # What they saw from the ship is no news.
+			sim.tell({"kind": "fish_found", "count": found})
+
+
 static func knows_fish(sim: Colony, spot: Vector2i) -> bool:
 	return sim.unlock_all or sim.map.known_fish.has(spot)
 
@@ -33,7 +49,7 @@ enum Season { USUAL, RUN, NONE }
 
 ## Whether the sturgeon are running, or there are no fish for the winter.
 static func season(sim: Colony) -> Season:
-	if Calendar.is_between(sim.day(), B.RUN_FROM, B.RUN_TO):
+	if Plenty.sturgeon(sim, sim.day()).has(sim.day()):
 		return Season.RUN
 	return Season.NONE if Calendar.is_in_season(sim.day(), B.FISH_LEAVE, B.FISH_RETURN) else Season.USUAL
 
@@ -51,8 +67,11 @@ static func can_catch(sim: Colony, dock: Building) -> bool:
 ## Once a day: word of the seasons as they come round.
 static func tell_season(sim: Colony) -> void:
 	var has_stage := sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.FISHING_STAGE and each.done)
-	if Calendar.is_on(sim.day(), B.RUN_FROM):
-		sim.tell({"kind": "run_begins", "has_stage": has_stage})
+	var run := Plenty.sturgeon(sim, sim.day())
+	if sim.day() == run.from:
+		sim.tell({"kind": "run_begins", "has_stage": has_stage, "size": run.size})
+	elif has_stage and sim.picks_work and sim.day() == run.until:
+		sim.tell({"kind": "run_ends"})
 	elif has_stage and Calendar.is_on(sim.day(), B.FISH_LEAVE):
 		sim.tell({"kind": "fish_leave"})
 	elif has_stage and Calendar.is_on(sim.day(), B.FISH_RETURN):
@@ -193,7 +212,8 @@ static func find_fishing_work(sim: Colony, settler: Settler, claims: Claims, doc
 ## How long one person takes over a barrel.
 static func ticks_for_a_barrel(sim: Colony) -> int:
 	var ticks := B.FISH_TICKS * 100 / (B.WEIR_CATCH if Gifts.knows(sim, Gifts.Gift.WEIRS) else 100)
-	return ticks * 100 / B.RUN_CATCH if season(sim) == Season.RUN else ticks
+	var run := Plenty.sturgeon(sim, sim.day())
+	return ticks * 100 / B.RUN_SIZES[run.size] if run.has(sim.day()) else ticks
 
 
 ## Barrels so many people catch in a week.

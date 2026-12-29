@@ -280,7 +280,7 @@ static func word_kept(item: Dictionary) -> String:
 
 ## How near they are to doing something about it.
 static func patience(sim: Colony) -> String:
-	return _patience(sim) + ("\n%d against you. At %d they come" % [War.anger(sim), W.SMALL_AT if War.are_bold(sim) else War.raids_at(sim)] if sim.interpreter != "" else "")
+	return _patience(sim) + ("\n%d against you. At %d they come" % [War.anger(sim), War.raids_at(sim)] if sim.interpreter != "" else "")
 
 
 ## What they have against the colony, the worst first, and with an interpreter how much, and what weighs against it.
@@ -297,11 +297,9 @@ static func for_you(sim: Colony) -> String:
 
 
 static func _patience(sim: Colony) -> String:
-	var part := War.anger(sim) * 100 / W.SMALL_AT
-	if part >= 200:
-		return "Gone. They come in strength"
+	var part := War.anger(sim) * 100 / W.RAIDS_AT
 	if part >= 100:
-		return "Gone. They will come for your stores" if War.are_bold(sim) else "Nearly gone"
+		return "Gone. They will come for your stores" if sim.picks_work else "Nearly gone"
 	return "Wearing thin" if part >= 55 else "They put up with you"
 
 

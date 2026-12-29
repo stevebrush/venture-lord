@@ -75,6 +75,7 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers", B.Skill.COOPER: "coopers"}
+const MANY_TREES := 101  ## Nobody needs to know of more in reach of a lumber camp than this.
 const WIDTH := 440.0
 const OPEN_WIDTH := 84.0  ## So that the buttons after these stay where they are, whatever these say.
 const PLACES_WIDTH := 104.0
@@ -529,7 +530,7 @@ func _site_rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = [_workers_row() if not Homesteads.is_one(_building) else _couple_row()]
 	rows.append_array(_rating_rows())
 	if _building.kind == Defs.LUMBER_CAMP:
-		rows.append(_trees_row(Woodcutting.marked_count(_sim, _building.id), "The closest ones", "%d to cut first"))
+		rows.append(_trees_row("The closest ones", "%d to cut first"))
 	if int(def["timber"]) > 0:
 		var timber := "%d of %d loads here" % [_building.delivered, def["timber"]]
 		var coming := _sim.on_the_way(_building, B.Good.TIMBER)
@@ -561,7 +562,7 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append(_workers_row())
 		rows.append_array(_rating_rows())
 	if _building.kind == Defs.LUMBER_CAMP:
-		rows.append(_trees_row(Woodcutting.marked_count(_sim, _building.id), "None in reach", "%d to cut next"))
+		rows.append(_trees_row("None in reach", "%d to cut next"))
 	if _building.kind == Defs.LUMBER_CAMP or _building.amount(B.Good.TIMBER) > 0 and _building.keeps(B.Good.TIMBER):
 		var lumber := "%d loads" % _building.amount(B.Good.TIMBER)
 		if _building.kind == Defs.LUMBER_CAMP and Woodcutting.trees_off(_sim, _building) > 0.0 and not _sim.workers_at(_building.id).is_empty():
@@ -1174,7 +1175,7 @@ func _cooper_rows() -> Array[Dictionary]:
 func _fishing_advice(count: int) -> String:
 	match Fishing.season(_sim):
 		Fishing.Season.RUN:
-			return "More than anyone could ever catch"
+			return "The sturgeon will be gone in some weeks. Until then, nobody can fish it out" if _sim.picks_work else "More than anyone could ever catch"
 		Fishing.Season.NONE:
 			return ""
 	if count > Fishing.steady(_sim):
@@ -1476,9 +1477,12 @@ func _change_places(by: int) -> void:
 	ordered.emit({"type": "set_places", "id": _building.id, "count": now + by})
 
 
-func _trees_row(count: int, none: String, some: String) -> Dictionary:
-	var row := {"heading": "Trees", "text": none if count == 0 else some % count}
-	return row
+func _trees_row(none: String, some: String) -> Dictionary:
+	if _sim.picks_work:
+		var near := Woodcutting.next_trees(_sim, _building, MANY_TREES).size()
+		return {"heading": "Trees", "text": "None in reach" if near == 0 else "%s in reach. They cut the closest first" % (str(near) if near < MANY_TREES else "More than %d" % (MANY_TREES - 1))}
+	var count := Woodcutting.marked_count(_sim, _building.id)
+	return {"heading": "Trees", "text": none if count == 0 else some % count}
 
 
 ## The list opens with whoever is there already, or for what isn't started yet, whoever has been

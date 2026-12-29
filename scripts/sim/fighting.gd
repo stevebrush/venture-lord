@@ -29,6 +29,7 @@ const Fire := preload("res://scripts/sim/fire.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
@@ -1778,7 +1779,7 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 
 ## After the first raid that nobody saw coming, somebody says that there should be a wall.
 static func _think_of_walls(sim: Colony) -> void:
-	if Palisade.standing(sim).is_empty() and not sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.WALL):
+	if Ranks.rank(sim) < Ranks.Rank.TOWN and Palisade.standing(sim).is_empty() and not sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.WALL):
 		sim.war.notice(WarState.Notice.WALL, sim.day(), {"cause": War.main_cause(sim)})
 
 

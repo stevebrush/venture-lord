@@ -55,7 +55,9 @@ func open(sim: Colony, meeting: Dictionary) -> void:
 	_title.text = "The %s" % people["name"]
 	var leader: String = "%s, their weroance, or leader," % people["leader"] if people.has("history") else people["leader"]
 	_welcome.text = "The smoke was from their town. %s shares a pipe with your party and gives them food. Then he asks why they have come." % leader
-	if meeting["went"] == 0:
+	if meeting["went"] == 0 and sim.picks_work:
+		_welcome.text = "A few of them walk into your camp, with their leader. They have watched your smoke for weeks, and want to see who is making it. They have brought things to trade."
+	elif meeting["went"] == 0:
 		_welcome.text = "%s walks into your camp with a hundred armed men. You have landed on his country. He makes signs that you may have some of it, and that you should lay down your weapons." % leader
 	elif people.has("welcome"):
 		_welcome.text = people["welcome"]

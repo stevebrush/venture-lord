@@ -19,6 +19,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Plenty := preload("res://scripts/sim/plenty.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -169,7 +170,7 @@ static func ticks_for_a_deer(sim: Colony, camp: Building) -> int:
 
 
 static func is_fowl_season(sim: Colony) -> bool:
-	return Calendar.is_in_season(sim.day(), B.FOWL_COME, B.FOWL_LEAVE)
+	return Plenty.geese(sim, sim.day()).has(sim.day())
 
 
 ## Percent of the country about a camp that is marsh or water, where fowl settle.
@@ -192,7 +193,7 @@ static func ticks_for_fowl(sim: Colony, camp: Building) -> int:
 			and WorldMap.distance(other.cell, camp.cell) < B.FOWL_REACH and not sim.workers_at(other.id).is_empty()
 		)
 	).size()
-	var ticks := B.FOWL_TICKS * B.WETTEST / clampi(camp.wet, B.DRIEST, B.WETTEST) * (1 + others)
+	var ticks := B.FOWL_TICKS * B.WETTEST / clampi(camp.wet, B.DRIEST, B.WETTEST) * (1 + others) * 100 / B.FOWL_SIZES[Plenty.geese(sim, sim.day()).size]
 	return ticks * 100 / (B.GUIDE_HUNTS if Gifts.knows(sim, Gifts.Gift.GUIDE) else 100)
 
 
@@ -207,9 +208,10 @@ static func prey(sim: Colony, camp: Building) -> Prey:
 ## Once a day: word of the fowl as they come and go.
 static func tell_season(sim: Colony) -> void:
 	var camps := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP and each.done)
-	if Calendar.is_on(sim.day(), B.FOWL_COME):
-		sim.tell({"kind": "fowl_come", "has_camp": camps.any(func(camp: Building) -> bool: return camp.wet >= B.DRIEST)})
-	elif Calendar.is_on(sim.day(), B.FOWL_LEAVE) and camps.any(func(camp: Building) -> bool: return camp.wet >= B.DRIEST):
+	var geese := Plenty.geese(sim, sim.day())
+	if sim.day() == geese.from:
+		sim.tell({"kind": "fowl_come", "size": geese.size, "has_camp": camps.any(func(camp: Building) -> bool: return camp.wet >= B.DRIEST)})
+	elif sim.day() == geese.until and camps.any(func(camp: Building) -> bool: return camp.wet >= B.DRIEST):
 		sim.tell({"kind": "fowl_leave"})
 
 

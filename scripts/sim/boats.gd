@@ -34,8 +34,13 @@ static func is_free(sim: Colony) -> bool:
 	return is_ready(sim) and party_in_it(sim) == null
 
 
+## Whether there is any use for one. Where people choose their own work, nobody goes along the shore.
+static func is_needed(sim: Colony) -> bool:
+	return not sim.picks_work or sim.map.upstream != Vector2i.ZERO
+
+
 static func is_ready(sim: Colony) -> bool:
-	return sim.boat_from >= 0 and sim.day() >= sim.boat_from
+	return is_needed(sim) and sim.boat_from >= 0 and sim.day() >= sim.boat_from
 
 
 static func party_in_it(sim: Colony) -> Expedition:
@@ -64,7 +69,7 @@ static func problem(sim: Colony) -> String:
 
 ## Once a day.
 static func new_day(sim: Colony) -> void:
-	if sim.day() == sim.boat_from:
+	if sim.day() == sim.boat_from and is_needed(sim):
 		sim.tell({"kind": "boat"})
 
 

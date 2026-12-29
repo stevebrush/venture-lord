@@ -10,6 +10,7 @@ extends RefCounted
 ## functions that are given the colony. They change it, and keep nothing themselves.
 
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Weddings := preload("res://scripts/sim/weddings.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
@@ -83,7 +84,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 97
+const SAVE_VERSION := 99
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -119,6 +120,11 @@ var evaluations: Array[Dictionary] = []
 var last_look := {"dead": 0, "corn": 0, "deserted": 0}  ## What there had been when they last judged.
 var deserted: Array[Dictionary] = []  ## {"name", "day", "took"}, of those who ran off.
 var ending := Standing.Ending.PLAYING
+## The day that the colony came to each rank after the first, what has been ticked of the list for the next (Ranks.Goal),
+## and how much of that since the last ship. See ranks.gd.
+var ranked_on: Array[int] = []
+var ticked: Array[int] = []
+var ticked_lately := 0
 var tick_count := 0
 ## The day from which the shallop is ready, or less than 0 if it is lost. See boats.gd.
 var boat_from := B.BOAT_BUILT
@@ -345,12 +351,14 @@ func tick() -> void:
 		Hunting.new_day(self)
 		Hunting.dismiss_if_hunted_out(self)
 		Fishing.tell_season(self)
+		Fishing.find_what_is_seen(self)
 		Hunting.tell_season(self)
 		Fishing.dismiss_if_fished_out(self)
 		if Worship.is_rest_day(self):
 			rested_on = day()
 		Boats.new_day(self)
 		Standing.new_day(self)
+		Ranks.new_day(self)
 		Research.new_day(self)
 		PrivateStore.new_day(self)
 		Warnings.new_day(self)
@@ -768,6 +776,7 @@ func to_dict() -> Dictionary:
 		"evaluations": evaluations.duplicate(true),
 		"last_look": last_look.duplicate(),
 		"ending": ending,
+		"ranked_on": ranked_on.duplicate(), "ticked": ticked.duplicate(), "ticked_lately": ticked_lately,
 		"unlock_all": unlock_all,
 		"copper": copper,
 		"staves": staves,
@@ -898,6 +907,13 @@ func from_dict(data: Dictionary) -> void:
 	evaluations.assign(_whole_numbers(data["evaluations"]))
 	last_look = _whole(data["last_look"])
 	ending = int(data["ending"]) as Standing.Ending
+	ranked_on.clear()
+	for on: Variant in data["ranked_on"]:
+		ranked_on.append(int(on))
+	ticked.clear()
+	for goal: Variant in data["ticked"]:
+		ticked.append(int(goal))
+	ticked_lately = int(data["ticked_lately"])
 	copper = int(data["copper"])
 	staves = int(data["staves"])
 	clapboard = int(data["clapboard"])

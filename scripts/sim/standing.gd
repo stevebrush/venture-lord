@@ -8,17 +8,18 @@ const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 
 ## What is weighed. Each goes with a number, for the letter to quote.
 ## MEMORY is that what was praised last time is expected this time, and old faults fade.
-enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER, BONUS, BURNED, CEDAR, HURRIED, SEARCHED }
+enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER, BONUS, BURNED, CEDAR, HURRIED, SEARCHED, PROGRESS, NO_PROGRESS }
 ## How the governor stands with them.
 enum Standing { RECALLED, WARNED, DOUBTED, TRUSTED, FAVORED }
 ## How a game can end. PLAYING until it has.
-enum Ending { PLAYING, RECALLED, SERVED, PRAISED }
+enum Ending { PLAYING, RECALLED, SERVED, PRAISED, CHARTERED }
 
 
 static func standing_at(reputation: int) -> Standing:
@@ -46,6 +47,9 @@ static func weigh(sim: Colony, news_from_home := false) -> Array[Array]:
 	var done := orders.filter(func(order: Orders.Order) -> bool: return Orders.is_met(sim, order)).size()
 	add.call(Matter.ORDERS_DONE, done * B.FOR_AN_ORDER, done)
 	add.call(Matter.ORDERS_MISSED, (orders.size() - done) * B.AGAINST_AN_ORDER, orders.size() - done)
+	if not Ranks.goals(sim).is_empty():
+		add.call(Matter.PROGRESS, B.FOR_PROGRESS if sim.ticked_lately > 0 else 0, sim.ticked_lately)
+		add.call(Matter.NO_PROGRESS, B.AGAINST_NO_PROGRESS if sim.ticked_lately == 0 else 0, 0)
 	var bonus := Orders.bonus(sim)
 	add.call(Matter.BONUS, B.FOR_BONUS if bonus.y > 0 and bonus.x >= bonus.y else 0, bonus.y)
 	add.call(Matter.DEATHS, _for_deaths(sim), deaths_since(sim))
@@ -135,9 +139,9 @@ static func judge(sim: Colony, is_last := false) -> void:
 		sim.ending = Ending.PRAISED if sim.reputation >= B.FAVORED_FROM else Ending.SERVED
 
 
-## The end of the three years.
+## The end of the three years. There is no term where the colony works its way up instead: see ranks.gd.
 static func new_day(sim: Colony) -> void:
-	if sim.day() == B.TERM_DAYS:
+	if sim.day() == B.TERM_DAYS and not sim.picks_work:
 		judge(sim, true)
 
 

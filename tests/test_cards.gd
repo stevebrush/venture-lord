@@ -64,7 +64,7 @@ func test_cards_what_there_is_at_the_landing() -> void:
 		var map := _survival(seed_value).map
 		check(map.greens.size() >= 3 and not map.hollows.is_empty(), "map %d has %d green hollows" % [seed_value, map.greens.size()])
 		check(map.hollows.keys().all(func(cell: Vector2i) -> bool: return WorldMap.distance(cell, map.landing) >= B.HOLLOWS_FAR_OUT - 5), "map %d has a hollow by the landing place" % seed_value)
-	check_eq(Orders.current(sim).size(), 2, "orders to begin with")
+	check(Orders.current(sim).is_empty(), "there are orders, and not only the next rank")
 	for card: int in Cards.Card.values():
 		check(CardRow.SAYS.has(card) and (Cards.CARDS.has(card) == Faces.LOOKS.has(card)), "nothing to show for %s" % Cards.Card.find_key(card))
 
@@ -207,14 +207,13 @@ func test_cards_wells() -> void:
 	check_eq([at.call(61), at.call(425), at.call(60 + Fittings.LINED_LASTS)], [B.Water.SWEET, B.Water.SWEET, B.Water.FOUL], "one in a hollow with no lining")
 
 
-## The second set comes only once four of the first are here, and only where they would be of use.
+## The second set comes only to a settlement, and only where they would be of use.
 func test_cards_second_set() -> void:
 	var sim := _survival()
 	sim.hands = 2
 	sim.neighbors.is_met = true
 	check(not Cards._is_of_use(sim, Cards.Card.SWINEHERD) and not Cards._is_of_use(sim, Cards.Card.INTERPRETER), "they offer too soon")
-	for card: int in [Cards.Card.SMOKER, Cards.Card.MASON, Cards.Card.BREWER, Cards.Card.SURGEON]:
-		sim.cards.append(card)
+	sim.apply_command({"type": "dev_rank"})
 	check(Cards._is_of_use(sim, Cards.Card.SWINEHERD), "the swineherd never offers")
 	check(not Cards._is_of_use(sim, Cards.Card.GUNNER), "a gunner offers where there is no bulwark")
 	check_eq(Cards._is_of_use(sim, Cards.Card.INTERPRETER), sim.war.is_on, "whether the interpreter offers")

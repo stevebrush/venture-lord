@@ -6,7 +6,11 @@ const Militia := preload("res://scripts/sim/militia.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
+const Boats := preload("res://scripts/sim/boats.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
+const Expedition := preload("res://scripts/sim/expedition.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
+const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -117,25 +121,58 @@ func test_growing_angers() -> void:
 	check_eq(War.causes(sim).get(War.Cause.BUILDINGS, 0) + War.causes(sim).get(War.Cause.WALL, 0), 0, "none of it anywhere else")
 
 
-## In the first autumn a few come for the stores, and more of them the more the colony has grown.
+## Nobody goes along the shore. Whoever has seen the water knows of the fish in it.
+func test_growing_fish() -> void:
+	var sim := _survival()
+	for goal: Expedition.Goal in [Expedition.Goal.LEFT, Expedition.Goal.RIGHT, Expedition.Goal.RIVER]:
+		check(Exploring.offer(sim, goal).is_empty(), "a trip that way: %d" % goal)
+		check(sim.apply_command({"type": "explore", "goal": goal}) != "", "they go that way: %d" % goal)
+	check(not Boats.is_ready(sim), "a boat with nowhere to go")
+	sim.neighbors.is_met = false
+	check(not Exploring.offer(sim, Expedition.Goal.TOWN).is_empty(), "nobody can go to the smoke")
+	Fishing.find_what_is_seen(sim)
+	check_eq(sim.map.known_fish.size(), sim.map.fish.size(), "fish, once the whole country has been seen")
+
+
+## Friendly neighbors come to see who is there, if nobody has been to see them.
+func test_growing_met() -> void:
+	var sim := _survival()
+	sim.neighbors.is_met = false
+	sim.neighbors.ticks_left = 0
+	sim.tick_count = (B.COMES_LOOKING - 1) * B.TICKS_PER_DAY
+	for i in B.TICKS_PER_DAY - 1:
+		sim.tick()
+	check_eq(sim.neighbors.visit, Neighbors.Visit.AWAY, "the day before")
+	for i in 12 * B.TICKS_PER_DAY:
+		if sim.neighbors.is_met:
+			break
+		sim.tick()
+	check(sim.neighbors.is_met and sim.neighbors.visit == Neighbors.Visit.HERE, "they never come")
+	check(sim.day() >= 58 and sim.day() <= 64, "they come on day %d" % sim.day())
+	check_eq(sim.meetings.size(), 1, "how often they are introduced")
+	check_eq(sim.meetings[0]["went"], 0, "who went to them")
+
+
+## A few come for the stores once they are angry enough, whatever the time of year.
 func test_growing_small_raids() -> void:
 	var sim := _survival()
 	sim.neighbors.regard = 50
+	sim.tick_count = 60 * B.TICKS_PER_DAY
+	check(War.anger(sim) < W.RAIDS_AT and not War.may_raid(sim), "they come for nothing")
+	War.new_day(sim)
+	check_eq(sim.war.due, 60 + W.COMES_AFTER.x, "how long it would take them")
 	for i in 22:
 		_built(sim, Defs.STOREHOUSE)
-	sim.tick_count = 60 * B.TICKS_PER_DAY
-	check(not War.are_bold(sim) and War.raids_at(sim) == W.FRIENDLY_FROM and not War.may_raid(sim), "they come in July")
-	sim.tick_count = 115 * B.TICKS_PER_DAY
-	check(War.are_bold(sim) and War.may_raid(sim) and not War.is_at_war(sim), "they don't come in September")
+	sim.war.asked = 1  # They have asked for something lately, so there is no more to say.
+	sim.war.asked_on = 60
+	check(War.may_raid(sim) and not War.is_at_war(sim), "they don't mind twenty buildings")
 	check(not War.has_begun(sim), "people think of walls with nothing to fear")
-	var few := War.small_band(sim)
-	check(few >= W.SMALL_SIZE and few <= 15, "%d of them" % few)
-	for i in 30:
-		_built(sim, Defs.STOREHOUSE)
-	check(War.small_band(sim) >= few + 7, "no more of them for a bigger colony")
-	for i in 400:
-		if sim.war.battle == null:
-			War._look_for_a_raid(sim)
+	War.new_day(sim)
+	check(sim.war.battle == null, "they come at once")
+	sim.tick_count = sim.war.due * B.TICKS_PER_DAY
+	War.new_day(sim)
+	check_eq(sim.war.battle.size, W.RAID_SIZES[0], "how many come first")
+	check(sim.war.due >= sim.day() + W.RAIDS_APART.x and sim.war.due <= sim.day() + W.RAIDS_APART.y, "when they come next")
 	check(sim.war.notices.is_empty() and sim.war.next_raid < 0, "somebody sees them coming")
 	check(War.has_begun(sim), "nobody thinks of a palisade once they are here")
 	check(sim.war.battle.goes_on and not War.stops_the_clock(sim), "everything stops for so few")
@@ -155,21 +192,30 @@ func test_growing_small_raids() -> void:
 	check(not WarWords.raided(sim, sim.war.notices[0]).is_empty(), "nothing is said of how it ended")
 
 
-## Once they have had enough, and not before the spring, they come in force.
+## Each raid is bigger than the last, for friendly neighbors and aggressive ones alike, however few men they have left themselves.
 func test_growing_in_force() -> void:
-	var sim := _survival()
-	sim.neighbors.regard = 40
-	for i in 70:
-		_built(sim, Defs.STOREHOUSE)
-	sim.tick_count = 200 * B.TICKS_PER_DAY
-	check(War.anger(sim) >= W.GREAT_AT and not War.is_furious(sim), "they come in force in the first winter")
-	sim.tick_count = 320 * B.TICKS_PER_DAY
-	check(War.is_furious(sim), "they never do")
-	for i in 20:
-		if sim.war.last_great < 0:
+	for temper: Place.Temper in [Place.Temper.FRIENDLY, Place.Temper.AGGRESSIVE]:
+		var sim := _survival()
+		sim.war.temper = temper
+		if temper == Place.Temper.AGGRESSIVE:
+			sim.tick_count = 5 * B.TICKS_PER_DAY
+			sim.neighbors.regard = 30
+			check(War.anger(sim) >= W.RAIDS_AT, "they are angry from the start")
+			check(not War.may_raid(sim), "they come before they have said a word")
+			War.warn_off(sim)
+		sim.war.fighters = 0
+		var last := 0
+		for i in W.RAID_SIZES.size() + 3:
 			sim.war.battle = null
 			War.raid(sim)
-	check(sim.war.battle.size >= W.GREAT_SIZE.x and sim.war.battle.wall_burns > 0 and War.stops_the_clock(sim), "how they come")
+			var fight := sim.war.battle
+			check(fight.size > last or fight.size >= W.RAIDS_IN_THE_END.x, "%d after %d" % [fight.size, last])
+			check_eq(War.stops_the_clock(sim), fight.size >= W.WATCHED_FROM, "whether the player watches %d" % fight.size)
+			check(fight.goes_on or fight.wall_burns > 0, "nothing for the bulwarks")
+			last = fight.size
+		check(last >= 150 and last <= 200, "%d in the end" % last)
+		check_eq(sim.war.snipes, 0, "arrows out of the grass after a few raiders")
+		check(War.may_raid(sim) == false, "again at once")
 
 
 ## What raiders burn is shut until it is fixed, and a wall can be climbed by a bulwark that is.

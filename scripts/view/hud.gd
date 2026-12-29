@@ -36,6 +36,8 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const OverviewMap := preload("res://scripts/view/overview_map.gd")
+const RankWindow := preload("res://scripts/view/rank_window.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const EndingWindow := preload("res://scripts/view/ending_window.gd")
 const EvaluationWindow := preload("res://scripts/view/evaluation_window.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
@@ -114,6 +116,10 @@ var _fight: PanelContainer  ## How a fight is going, while there is one.
 var _fight_line: Label
 var evaluation: EvaluationWindow
 var ending: EndingWindow
+var rank: RankWindow
+const RANK_LOOKS := 4  ## Times a day, as it takes a while to work out what a wall protects.
+var _rank_seen := -Vector3i.ONE
+var _rank: Button  ## What the colony is, where it can become more.
 var explore: ExploreWindow
 var report: ReportWindow
 var seeds: SeedWindow
@@ -212,6 +218,8 @@ func _ready() -> void:
 	root.add_child(evaluation)
 	ending = EndingWindow.new()
 	root.add_child(ending)
+	rank = RankWindow.new()
+	root.add_child(rank)
 	report = ReportWindow.new()
 	root.add_child(report)
 	ship = ShipWindow.new()
@@ -297,6 +305,13 @@ func _show_counts(sim: Colony) -> void:
 		Widgets.days(left) + "\n" + Widgets.whereabouts(sim, B.FRESH, sim.total_food()),
 		"" if bad == 0 else "\nAnother %s gone bad: %s" % ["1 has" if bad == 1 else "%d have" % bad, Widgets.whereabouts(sim, B.ROTTEN.values(), bad)]
 	], left < B.WARN_FOOD)
+	_rank.visible = sim.picks_work
+	var now := Vector3i(sim.tick_count * RANK_LOOKS / B.TICKS_PER_DAY, sim.ranked_on.size(), sim.revision)
+	if sim.picks_work and now != _rank_seen:
+		_rank_seen = now
+		var goals := Ranks.goals(sim)
+		_rank.text = Widgets.RANKS[Ranks.rank(sim)]
+		_rank.tooltip_text = "You have your charter" if goals.is_empty() else "%s: %d of %d done" % [Widgets.next_rank(sim), goals.filter(func(goal: Ranks.Goal) -> bool: return Ranks.is_met(sim, goal)).size(), goals.size()]
 	var idle := Shifts.idle_and_off(sim)
 	_count("idle", idle.x, "People with no work%s" % ("\nAnother %d are between shifts" % idle.y if idle.y > 0 else ""), false)
 
@@ -331,10 +346,13 @@ func _show_exploring(sim: Colony) -> void:
 	var note := "send a party"
 	if not sim.parties.is_empty():
 		note = Widgets.journey(sim, sim.parties[0]) if sim.parties.size() == 1 else "%d parties are out" % sim.parties.size()
+	elif sim.picks_work:
+		note = "who lives here, and sending people to them"
 	elif Expedition.Goal.values().all(func(goal: Expedition.Goal) -> bool: return Exploring.has_explored(sim, goal)):
 		note = "all explored"
 	elif not sim.reports.is_empty():
 		note = "more to find"
+	_explore_button.text = "Neighbors" if sim.picks_work else "Explore"
 	_explore_button.tooltip_text = "%s (X)" % Widgets.sentence(note).trim_suffix(".")
 	_explore_button.set_pressed_no_signal(explore.visible)
 	explore.refresh()
@@ -342,7 +360,7 @@ func _show_exploring(sim: Colony) -> void:
 
 ## Whether a window is up that the player has to answer before anything else.
 func is_telling() -> bool:
-	return [trade, welcome, report, evaluation, ending, ship, warning, fire, war, spoilage, seeds].any(func(each: Control) -> bool: return each.visible)
+	return [trade, welcome, report, evaluation, ending, rank, ship, warning, fire, war, spoilage, seeds].any(func(each: Control) -> bool: return each.visible)
 
 
 ## Tells the player what has happened since the last time.
@@ -394,15 +412,26 @@ func _show_news(sim: Colony) -> void:
 			if item["exposed"] > 0:
 				lines[-1] += " %s with no roof or no fire tonight." % ("One person is" if item["exposed"] == 1 else "%d people are" % item["exposed"])
 				bad = true
+		elif item["kind"] == "fish_found":
+			lines.append("There are fish in the water out there. A new fishing spot is on the map." if item["count"] == 1 else "There are fish in the water out there. %d new fishing spots are on the map." % item["count"])
 		elif item["kind"] == "run_begins":
-			lines.append("The river is full of sturgeon.")
+			lines.append([
+				"A few sturgeon have come in this year, not many.", "The river is full of sturgeon." if not sim.picks_work else "The sturgeon are running.",
+				"The water is alive with sturgeon, more than anyone has ever seen.",
+			][item["size"]])
+		elif item["kind"] == "run_ends":
+			lines.append("The sturgeon have gone. Your fishers are back to their usual catch.")
 		elif item["kind"] == "fish_leave":
 			lines.append("The fish have gone, and your fishers are idle.")
 			bad = true
 		elif item["kind"] == "fish_return":
 			lines.append("The fish are back. Your fishing stages can be worked again.")
 		elif item["kind"] == "fowl_come":
-			lines.append("Geese and ducks have come down on the marshes and creeks, thousands of them.")
+			lines.append([
+				"A few geese and ducks have come down on the marshes and creeks. There are not many this year.",
+				"Geese and ducks have come down on the marshes and creeks, thousands of them.",
+				"Geese and ducks darken the sky, and cover every marsh and creek. Nobody has seen so many.",
+			][item["size"]])
 		elif item["kind"] == "short_handed":
 			lines.append("The %s has %s, and nobody idle will take the places of the dead." % [String(item["name"]).to_lower(), "nobody left" if item["left"] == 0 else "only %d of its %d people left" % [item["left"], item["of"]]])
 			bad = true
@@ -715,6 +744,9 @@ func _make_top_bar(root: Control) -> void:
 	_stores = HBoxContainer.new()
 	_stores.add_theme_constant_override("separation", 22)
 	row.add_child(_stores)
+	_rank = Widgets.button("")
+	_rank.pressed.connect(func() -> void: desk_toggled.emit())
+	_stores.add_child(_rank)
 	for what: String in ["lumber", "food", "idle"]:
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 6)

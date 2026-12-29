@@ -22,6 +22,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
+const Plenty := preload("res://scripts/sim/plenty.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
@@ -208,7 +209,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.GLUT:
 			return _is_first_summer(sim) and Fishing.season(sim) == Fishing.Season.RUN
 		Kind.STURGEON:
-			return not _is_first_summer(sim) and Fishing.season(sim) == Fishing.Season.RUN
+			return not _is_first_summer(sim) and Fishing.season(sim) == Fishing.Season.RUN and Plenty.sturgeon(sim, sim.day()).size != Plenty.Size.FEW
 		Kind.ENGINEER:
 			return sim.studying == "" and not Research.has_begun(sim) and _to_study(sim) != ""
 		Kind.BOARDS:

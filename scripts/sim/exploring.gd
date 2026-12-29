@@ -53,8 +53,11 @@ static func trips_done(sim: Colony, goal: Expedition.Goal) -> int:
 	return sim.reports.filter(func(report: Dictionary) -> bool: return report["goal"] == goal and report["end"]).size()
 
 
-## Whether there is nothing more to find that way.
+## Whether there is nothing more to find that way. Where people choose their own work there never is along the shore or up a
+## river: people find what is there by building near it.
 static func has_explored(sim: Colony, goal: Expedition.Goal) -> bool:
+	if sim.picks_work and (Expedition.is_shore(goal) or goal == Expedition.Goal.RIVER):
+		return true
 	match goal:
 		Expedition.Goal.TOWN:
 			return sim.neighbors.is_met

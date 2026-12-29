@@ -1,6 +1,7 @@
 extends RefCounted
 ## Orders for testing, from the dev panel.
 
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const Arrival := preload("res://scripts/sim/arrival.gd")
@@ -67,6 +68,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_card", "card": Cards.Card}  that one stays, whether or not a ship is in
 ##   {"type": "dev_cards"}  people offer to stay, as if a ship were in
 ##   {"type": "dev_wells"}  every well is about to go bad for good
+##   {"type": "dev_rank"}  the colony has the next rank, whatever it lacks
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
 ##   {"type": "dev_reveal"}  the whole country has been seen
 ##   {"type": "dev_boat"}  a shallop, ready to go
@@ -211,6 +213,11 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_visit":
 			return _visit(sim)
+		"dev_rank":
+			if not sim.picks_work or Ranks.rank(sim) == Ranks.Rank.CHARTERED:
+				return "There is no higher rank here."
+			Ranks.promote(sim)
+			return ""
 		"dev_term":
 			Standing.judge(sim, true)
 			return ""

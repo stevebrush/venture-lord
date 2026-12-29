@@ -37,8 +37,8 @@ const SEAS := {
 ## How the neighbors can be in Survival, and what that means.
 const TEMPERS := {Place.Temper.FRIENDLY: "Friendly", Place.Temper.AGGRESSIVE: "Aggressive"}
 const ABOUT_TEMPERS := {
-	Place.Temper.FRIENDLY: "They mean you no harm, and will trade once you find them. Give them cause, and they will fight.",
-	Place.Temper.AGGRESSIVE: "They want you gone. Expect them within weeks, and build walls. Peace can be made, and will need keeping.",
+	Place.Temper.FRIENDLY: "They mean you no harm, and will trade once you find them. The more you grow, the less they like it. Then they raid, with more men each time.",
+	Place.Temper.AGGRESSIVE: "They want you gone. Expect a few within weeks, and more each time. Peace can be made, and will need keeping.",
 }
 
 static var temper := Place.Temper.FRIENDLY  ## What was chosen last.

@@ -1,6 +1,6 @@
 extends "res://scripts/view/modal.gd"
-## How the game has ended: everyone is dead, the governor has been recalled, or the three
-## years are up.
+## How the game has ended: everyone is dead, the governor has been recalled, the three years are up, or the colony has
+## its charter.
 
 signal restarted
 ## Back to the colony: to go on playing after the three years, or only to look.
@@ -65,6 +65,9 @@ func open(sim: Colony) -> void:
 			Standing.Ending.RECALLED:
 				_title.text = "You have been recalled"
 				_text.text = "You go home by the same ship that brought the letter. The colony goes on under someone else, and it is their name that will be remembered."
+			Standing.Ending.CHARTERED:
+				_title.text = "A chartered town"
+				_text.text = "The King has set his seal to it. What began as a camp on a strange shore is a town in its own right, with its own council, and people who call it home. You have won."
 			Standing.Ending.PRAISED:
 				_title.text = "A governor to remember"
 				_text.text = "You brought a colony through its first three years, and London can't praise you enough. There is talk of a knighthood. What so many had failed at, you have done."

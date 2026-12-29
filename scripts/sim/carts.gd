@@ -14,6 +14,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const COST := 15  ## Loads of lumber, for as many as work at a camp.
 const TICKS := 8 * B.TICKS_PER_DAY  ## Work, for one person.
@@ -89,7 +90,12 @@ static func has_one(sim: Colony, settler: Settler) -> bool:
 ## Cells where a tree of a camp's still stands, with less than a cartful cut. It can lie there until there is more.
 static func not_yet_full(sim: Colony, claims: Claims, camp: Building) -> Dictionary[Vector2i, bool]:
 	var found: Dictionary[Vector2i, bool] = {}
-	if camp.carted:
+	if camp.carted and sim.picks_work:
+		for key: Vector3i in sim.piles:
+			var cell := Vector2i(key.x, key.y)
+			if key.z == B.Good.TIMBER and sim.map.trees.has(cell) and sim.piles[key] - claims.piles.get(key, 0) < HOLDS and WorldMap.distance(camp.cell, cell) <= B.CAMP_REACH:
+				found[cell] = true
+	elif camp.carted:
 		for cell in sim.map.marked:
 			var key := Vector3i(cell.x, cell.y, B.Good.TIMBER)
 			if sim.map.marked[cell] == camp.id and sim.map.trees.has(cell) and sim.piles.get(key, 0) - claims.piles.get(key, 0) < HOLDS:

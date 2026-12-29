@@ -37,20 +37,9 @@ const JAMESTOWN_LISTS: Array[Array] = [
 ]
 
 
-## The same where small ships come often: one thing or two, none of which waits for somebody off a ship. The last two take turns.
-const SHORT_LISTS: Array[Array] = [
-	[Order.STOREHOUSE, Order.RIVER],
-	[Order.HOUSES],
-	[Order.STORES, Order.FRIENDS],
-	[Order.HOUSES, Order.SURVIVORS],
-	[Order.FIELDS, Order.STORES],
-	[Order.HOUSES, Order.FRIENDS],
-]
-
-
 static func lists(sim: Colony) -> Array[Array]:
-	if sim.ship.is_often or sim.picks_work:
-		return SHORT_LISTS
+	if sim.picks_work:  # There are none there, but only what the next rank takes. See ranks.gd.
+		return [[]]
 	return JAMESTOWN_LISTS if sim.ship.is_real else LISTS
 
 
@@ -86,8 +75,6 @@ static func current(sim: Colony) -> Array[Order]:
 	var list: Array[Order] = []
 	var all := lists(sim)
 	var letters := sim.ship.with_letters().size()
-	if all == SHORT_LISTS and letters >= all.size():
-		letters = all.size() - 2 + (letters - all.size()) % 2
 	list.assign(all[mini(letters, all.size() - 1)])
 	var river := list.find(Order.RIVER)
 	if river >= 0 and sim.map.course.is_empty() and sim.map.upstream == Vector2i.ZERO:  # There is none to discover, so the country instead.

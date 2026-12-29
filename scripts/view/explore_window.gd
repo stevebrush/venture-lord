@@ -202,7 +202,11 @@ func refresh() -> void:
 	if not visible:
 		return
 	stay_on_screen()
-	_title.text = "Explore"
+	_title.text = "Neighbors" if _sim.picks_work else "Explore"
+	_tabs[Tab.EXPEDITIONS].text = "Send people" if _sim.picks_work else TABS[Tab.EXPEDITIONS]
+	_tabs[Tab.NEIGHBORS].text = "About them" if _sim.picks_work else TABS[Tab.NEIGHBORS]
+	_nowhere.text = "There is nobody to go to now." if _sim.picks_work else "There are no expeditions left to send."
+	_by_land.text = "To see more of the country, and find more fish, build an outpost." if _sim.picks_work else "To see the country inland, build an outpost."
 	for tab in _tabs:
 		_tabs[tab].set_pressed_no_signal(tab == _tab)
 	var known := _known()
@@ -358,7 +362,7 @@ func _show_quests() -> void:
 		var trip := _trips[goal]
 		var party := Exploring.party_to(_sim, goal)
 		# London wants a river that nobody has found yet.
-		var is_hidden := goal == Expedition.Goal.RIVER and goal == Exploring.river_goal(_sim) and not Exploring.knows_river(_sim) and not _sim.map.course.is_empty()
+		var is_hidden := goal == Expedition.Goal.RIVER and goal == Exploring.river_goal(_sim) and not Exploring.has_explored(_sim, goal) and not Exploring.knows_river(_sim) and not _sim.map.course.is_empty()
 		quest["row"].visible = party != null or is_hidden or not trip.is_empty()
 		if not quest["row"].visible:
 			continue

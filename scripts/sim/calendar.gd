@@ -40,6 +40,20 @@ static func date(days_since_start: int) -> Dictionary:
 	return {"day": day, "month": month, "year": year}
 
 
+## Days from the landing to a (month, day) of some year, which is less than 0 before it.
+static func day_of(year: int, when: Vector2i) -> int:
+	var days := when.y - B.START_DAY
+	for month in range(1, when.x):
+		days += days_in_month(month, year)
+	for month in range(1, B.START_MONTH):
+		days -= days_in_month(month, B.START_YEAR)
+	for each in range(B.START_YEAR, year):
+		days += 366 if days_in_month(2, each) == 29 else 365
+	for each in range(year, B.START_YEAR):
+		days -= 366 if days_in_month(2, each) == 29 else 365
+	return days
+
+
 ## Whether a day falls between two dates, each given as (month, day). Both count.
 static func is_between(days_since_start: int, from: Vector2i, to: Vector2i) -> bool:
 	var now := date(days_since_start)

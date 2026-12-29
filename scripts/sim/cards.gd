@@ -21,6 +21,7 @@ const Militia := preload("res://scripts/sim/militia.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const War := preload("res://scripts/sim/war.gd")
@@ -49,9 +50,8 @@ const CARDS := {
 	Card.INTERPRETER: {"for": Trouble.NEIGHBORS, "trade": "interpreter"},
 	Card.PLANTERS: {"for": Trouble.FOOD, "trade": "planter", "opens": Defs.HOMESTEAD},
 }
-## Those who only offer once SECOND_FROM of the others are here, so that what keeps people alive comes first.
+## Those who only offer to a settlement (see ranks.gd), so that what keeps people alive comes first.
 const SECOND: Array[Card] = [Card.SWINEHERD, Card.GUNNER, Card.INTERPRETER, Card.PLANTERS]
-const SECOND_FROM := 4
 const SOWS := 3  ## That the swineherd brings.
 const GOODS: Array[Card] = [Card.SEED, Card.COPPER, Card.ALE, Card.HANDS]
 const SEED := 2  ## Fields of each crop.
@@ -117,7 +117,7 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 
 ## Whether someone could be of use here now, and isn't here yet.
 static func _is_of_use(sim: Colony, card: Card) -> bool:
-	if sim.cards.has(card) or card in SECOND and sim.cards.filter(func(each: int) -> bool: return each not in SECOND).size() < SECOND_FROM:
+	if sim.cards.has(card) or card in SECOND and Ranks.rank(sim) < Ranks.Rank.SETTLEMENT:
 		return false
 	match card:
 		Card.BAKER:

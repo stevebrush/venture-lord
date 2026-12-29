@@ -92,7 +92,7 @@ static func stage(sim: Colony, building: Building) -> Colony.Stage:
 	if building.done:
 		match building.job():
 			Defs.Job.FELL:
-				return Colony.Stage.FELL if Woodcutting.marked_count(sim, building.id) > 0 else Colony.Stage.DONE
+				return Colony.Stage.FELL if Woodcutting.has_trees(sim, building) else Colony.Stage.DONE
 			Defs.Job.COOK, Defs.Job.FISH, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.PATROL, Defs.Job.SERVE, Defs.Job.SPLIT, Defs.Job.BOARD, Defs.Job.GUARD, Defs.Job.WATER, Defs.Job.NURSE, Defs.Job.MEND, Defs.Job.BREW, Defs.Job.HERD:
 				return Colony.Stage.TEND
 			Defs.Job.BURY:

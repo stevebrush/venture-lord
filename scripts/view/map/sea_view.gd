@@ -3,6 +3,7 @@ extends Node3D
 
 const B := preload("res://scripts/sim/balance.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Plenty := preload("res://scripts/sim/plenty.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
@@ -26,6 +27,7 @@ const LIES := Vector2(3.0, -1.5)  ## From the first deep water, the same way.
 
 var ship := MeshInstance3D.new()
 var shoals: Dictionary[Vector2i, MeshInstance3D] = {}
+var leapers := LEAPERS  ## Fewer in a poor year.
 var sturgeon: Dictionary[Vector2i, Array] = {}  ## Those that leap at each spot while they run, as [fish, splash].
 
 var _fish := ArrayMesh.new()
@@ -71,6 +73,7 @@ func show_state(sim: Colony) -> void:
 
 func _show_shoals(sim: Colony) -> void:
 	var season := Fishing.season(sim)
+	leapers = 1 if Plenty.sturgeon(sim, sim.day()).size == Plenty.Size.FEW else LEAPERS
 	for cell in sim.map.fish:
 		if not shoals.has(cell):
 			var shoal := MeshInstance3D.new()
@@ -117,7 +120,7 @@ func _show_leaping(cell: Vector2i, at: Vector2, is_running: bool) -> void:
 		var leap := floorf(time / LEAPS_EVERY) + i * 5
 		var turn := Basis(Vector3.UP, leap * 2.4 + cell.x)
 		var from := Vector3(at.x, LandView.SEA_LEVEL, at.y) + turn * Vector3(0.75 * i, 0, 0)
-		_show_leap(sturgeon[cell][i][0], sturgeon[cell][i][1], from, turn, since, is_running)
+		_show_leap(sturgeon[cell][i][0], sturgeon[cell][i][1], from, turn, since, is_running and i < leapers)
 
 
 ## One leap, `since` seconds after it began.

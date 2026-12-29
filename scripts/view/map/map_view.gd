@@ -417,6 +417,10 @@ func _points(cells: float) -> float:
 func _mark_trees(sim: Colony, camp_id: int, is_choosing: bool) -> void:
 	var marked: Dictionary[Vector2i, float] = {}
 	var others := ForestView.CLAIMED if camp_id == 0 else ForestView.TAKEN
+	if sim.picks_work and camp_id > 0:  # Those that its people are cutting now, or are on their way to.
+		for settler in sim.settlers:
+			if settler.site == camp_id and settler.task == Settler.Task.CHOP:
+				marked[settler.target] = 1.0
 	for cell in sim.map.marked:
 		if is_choosing or sim.map.marked[cell] == camp_id:
 			marked[cell] = 1.0 if sim.map.marked[cell] == camp_id else others

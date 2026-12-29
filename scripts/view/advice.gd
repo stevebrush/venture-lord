@@ -168,7 +168,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	elif cold > sim.settlers.size() / 4 and not Warnings.is_coming(sim, Defs.COOK_FIRE) and not Warnings.is_coming(sim, Defs.KITCHEN):
 		said.append([Widgets.SAILOR, "There's still men eating cold out of the barrels. More cooks, or more firewood, or another fire. One of them will cure it."])
 	if Standing.would_be(sim) < B.WARNED_BELOW and sim.day() > SETTLED_BY:
-		said.append([Widgets.SOLDIER, "I know how councils think. If a ship came today, that letter would be hard reading. Look to their orders, and keep men alive."])
+		said.append([Widgets.SOLDIER, "I know how councils think. If a ship came today, that letter would be hard reading. %s, and keep men alive." % ("Show them the place is growing" if sim.picks_work else "Look to their orders")])
 	if sim.buildings.any(func(each: Building) -> bool: return each.is_boggy_home()):
 		said.append([Widgets.SOLDIER, "We've got men living on a marsh. No army camps in one twice."])
 	if sim.ration == B.Ration.SHORT and Food.days_of_food(sim) >= WELL_STOCKED:
@@ -185,7 +185,7 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SOLDIER, "The neighbors have no love for us. Deal fairly when they come, and don't send them home with nothing."])
 	if not Exploring.has_explored(sim, Exploring.river_goal(sim)) and Exploring.party_to(sim, Exploring.river_goal(sim)) == null:
 		said.append([Widgets.SOLDIER, "London wants to know where that river goes, and so do I. Send the shallop up it, before somebody comes down it to look at us."])
-	if sim.map.course.is_empty() and not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null):
+	if sim.map.course.is_empty() and not (sim.picks_work and sim.neighbors.is_met) and not Expedition.Goal.values().any(func(goal: Expedition.Goal) -> bool: return Exploring.trips_done(sim, goal) > 0 or Exploring.party_to(sim, goal) != null):
 		said.append([Widgets.SOLDIER, "We know nothing past those trees. I'd sooner go and look than wait for it to come and look at us."])
 	if not _has(sim, Defs.KITCHEN) and Research.is_heard_of(sim, Defs.KITCHEN) and not Water.wells(sim).is_empty() and _count(sim, Defs.STOREHOUSE) > 0:
 		said.append([Widgets.SAILOR, "There's a well, so there could be a proper kitchen%s, with ovens. Men will do a deal for bread." % _plans(sim, Defs.KITCHEN, "", ", once our engineer has worked it out")])
@@ -307,7 +307,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			if sim.picks_work:
 				told[1] = told[1].replace(", and fowling pieces", "")
 			return _says(told[0], Widgets.ENGINEER, told[1])
-	return _says("London will not be pleased", Widgets.SOLDIER, "If a ship came in today, I'd not care to carry that letter to you. They can send for you, and put another man at this desk. Look at their orders again.")
+	return _says("London will not be pleased", Widgets.SOLDIER, "If a ship came in today, I'd not care to carry that letter to you. They can send for you, and put another man at this desk. %s." % ("Show them something new before then" if sim.picks_work else "Look at their orders again"))
 
 
 static func _says(title: String, who: String, words: String) -> Dictionary:

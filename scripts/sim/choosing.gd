@@ -25,7 +25,6 @@ const Patience := preload("res://scripts/sim/patience.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
-const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const EVERY := B.TICKS_PER_DAY / 4  ## Ticks between looking round for work.
@@ -62,9 +61,6 @@ static func update(sim: Colony) -> void:
 static func look_round(sim: Colony, is_morning := false) -> void:
 	if not sim.picks_work or War.keeps_everyone(sim):
 		return
-	for camp in sim.buildings:
-		if camp.kind == Defs.LUMBER_CAMP and camp.done and not camp.closed and Woodcutting.marked_count(sim, camp.id) == 0:
-			Woodcutting.find_trees(sim, camp)
 	_let_go(sim)
 	var places := _places(sim)
 	if is_morning and not Shifts.is_on(sim):  # Whoever works in shifts looks round after each.

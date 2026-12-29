@@ -98,6 +98,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Town := preload("res://scripts/sim/town.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
@@ -247,6 +248,10 @@ func _play(seed_value: int, days: int) -> void:
 			Militia.bulwarks(sim).map(func(each: Building) -> int: return sim.workers_at(each.id).size()),
 		])
 	print("  suggested and worked out ", sim.warnings.filter(func(given: Dictionary) -> bool: return given.has("building")).map(func(given: Dictionary) -> String: return "%s%s %d" % [given["building"], " ready" if given["kind"] == Warnings.Kind.PLANS else "", given["day"]]), "; %d rotted, not counting the catch, and %d staves" % [sim.barrels_gone_bad, sim.staves])
+	if sim.picks_work:
+		print("  ranked on %s, next %s" % [sim.ranked_on, Ranks.goals(sim).map(func(goal: Ranks.Goal) -> String: return "%s %s" % [Ranks.Goal.find_key(goal), Ranks.progress(sim, goal)])])
+	if sim.war.is_on:
+		print("  raids ", sim.war.notices.filter(func(given: Dictionary) -> bool: return given.has("size")).map(func(given: Dictionary) -> String: return "day %d: %d, %d killed" % [given["day"], given["size"], given["dead"].size()]))
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
 	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d; %d in lofts, %d houses, %d bunkhouses, %d with a roof" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,

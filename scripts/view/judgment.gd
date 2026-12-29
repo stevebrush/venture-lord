@@ -67,6 +67,10 @@ func _in_words(matter: int, change: int, number: int) -> String:
 			return "%d of %s orders carried out" % [number, our]
 		Matter.ORDERS_MISSED:
 			return "%d of %s orders not carried out" % [number, our]
+		Matter.PROGRESS:
+			return "The colony has got further since the last ship"
+		Matter.NO_PROGRESS:
+			return "Nothing new to show since the last ship"
 		Matter.DEATHS:
 			return "Nobody has died" if number == 0 else "%s dead" % Widgets.people(number)
 		Matter.STORES:

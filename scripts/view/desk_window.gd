@@ -9,6 +9,7 @@ signal drill_ruled(on: bool)
 signal sailors_ruled(on: bool)
 signal lumber_loaded(count: int)  ## On the ship that waits.
 signal boards_loaded(count: int)  ## The same, of clapboard.
+signal building_chosen(id: int)
 signal ordered(order: Dictionary)  ## Anything else, as a command.
 
 enum Tab { ORDERS, STANDING, RULES, ADVICE }
@@ -25,6 +26,7 @@ const Militia := preload("res://scripts/sim/militia.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Judgment := preload("res://scripts/view/judgment.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
@@ -54,6 +56,11 @@ var load_button: Button
 var load_boards_button: Button
 var send_button: Button  ## Home, before her time.
 var _orders: VBoxContainer
+var _heading: Label
+var _open: Label  ## What the palisade doesn't protect yet, for a chartered town.
+var open_button: Button  ## Goes to each of those by turns.
+var _open_ids: Array[int] = []
+var _next_open := -1
 var _shown := ""  ## What the list of orders was last made for.
 var _thinks: Label
 var _opinion: ProgressBar
@@ -134,6 +141,7 @@ func refresh(sim: Colony) -> void:
 	stay_on_screen()
 	for tab in _tabs:
 		_tabs[tab].set_pressed_no_signal(tab == _tab)
+		_tabs[tab].text = "Town" if tab == Tab.ORDERS and sim.picks_work else TABS[tab]
 		_pages[tab].visible = tab == _tab
 	match _tab:
 		Tab.ORDERS:
@@ -212,10 +220,24 @@ func _write_letter(page: VBoxContainer) -> void:
 	cargo.add_child(send_button)
 	page.add_child(cargo)
 	page.add_child(HSeparator.new())
-	page.add_child(_line(LETTER))
+	_heading = _line(LETTER)
+	page.add_child(_heading)
 	_orders = VBoxContainer.new()
 	_orders.add_theme_constant_override("separation", 10)
 	page.add_child(_orders)
+	_open = _line("")
+	Widgets.tint(_open, Widgets.WAX)
+	page.add_child(_open)
+	open_button = Widgets.button("Show me")
+	open_button.tooltip_text = "One of those that raiders could get to"
+	open_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	open_button.pressed.connect(func() -> void:
+		_next_open += 1
+		building_chosen.emit(_open_ids[_next_open % _open_ids.size()])
+	)
+	page.add_child(open_button)
+	for each: Control in [_open, open_button]:
+		each.hide()
 
 
 ## The list is only made again when something about it changes.
@@ -229,6 +251,9 @@ func _show_orders(sim: Colony) -> void:
 	send_button.visible = Sailors.keep_her(sim)
 	load_boards_button.text = "Load %d clapboard" % mini(LUMBER_LOAD, sim.clapboard)
 	load_boards_button.tooltip_text = "You have %d. It sells for twice as much as lumber" % sim.clapboard
+	if sim.picks_work:
+		_show_goals(sim)
+		return
 	var list := []
 	for order in Orders.current(sim):
 		var count := Orders.progress(sim, order)
@@ -249,6 +274,29 @@ func _show_orders(sim: Colony) -> void:
 			_orders.add_child(Widgets.ticked_row(Widgets.BONUS, entry[1], entry[2], WIDTH))
 			continue
 		_orders.add_child(Widgets.order_row(sim, entry[0], entry[1], entry[2], WIDTH))
+
+
+## What the next rank takes, where that is in place of orders.
+func _show_goals(sim: Colony) -> void:
+	var now := str(sim.tick_count * 4 / B.TICKS_PER_DAY, sim.revision, sim.ranked_on)
+	if now == _shown:
+		return
+	_shown = now
+	var goals := Ranks.goals(sim)
+	_heading.text = Widgets.next_rank(sim) + ", you need all of these at once:" if not goals.is_empty() else "You have your charter. London asks nothing more of you."
+	Widgets.fill_goals(_orders, sim, WIDTH)
+	var open: Array[Building] = []
+	if goals.has(Ranks.Goal.WALLED):
+		open = Ranks.unprotected(sim)
+	_open_ids.assign(open.map(func(each: Building) -> int: return each.id))
+	_open.visible = not open.is_empty()
+	open_button.visible = not open.is_empty()
+	if not open.is_empty():
+		var names: Array[String] = []
+		names.assign(open.slice(0, 4).map(func(each: Building) -> String: return each.title().to_lower()))
+		if open.size() > 4:
+			names.append("%d more" % (open.size() - 4))
+		_open.text = "Raiders could still get to the %s." % Widgets.listed(names)
 
 
 func _ship_text(sim: Colony) -> String:
@@ -309,7 +357,9 @@ func _show_standing(sim: Colony) -> void:
 	if Standing.standing_at(after) == Standing.Standing.RECALLED:
 		_would_be.text = "They would send for you, and put another in your place."
 	Widgets.tint(_would_be, Widgets.WAX if after < B.WARNED_BELOW else Widgets.INK)
-	if sim.ending == Standing.Ending.PLAYING:
+	if sim.picks_work:
+		_term.text = "They judge you when a ship comes."
+	elif sim.ending == Standing.Ending.PLAYING:
 		_term.text = "Your term ends on %s, in %s. They judge you when a ship comes, and then." % [
 			Calendar.text(B.TERM_DAYS), Widgets.days(B.TERM_DAYS - sim.day())
 		]

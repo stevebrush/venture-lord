@@ -339,7 +339,7 @@ static func place_building(
 		return problem
 	Patience.note_begun(sim, kind, cell)
 	var building := add_building(sim, kind, cell, facing)
-	if kind == Defs.LUMBER_CAMP:
+	if kind == Defs.LUMBER_CAMP and not sim.picks_work:
 		for spot in trees:
 			sim.map.marked[spot] = building.id
 	sim.map.clear_stumps(building.rect())

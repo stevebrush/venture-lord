@@ -301,6 +301,8 @@ static func update_neighbors(sim: Colony) -> void:
 	if Town.is_gone(sim):
 		return
 	if not sim.neighbors.is_met and sim.neighbors.visit == Neighbors.Visit.AWAY and sim.war.attacks == 0:
+		if sim.picks_work and sim.day() >= B.COMES_LOOKING and sim.tick_count % B.TICKS_PER_DAY == 0 and _would_come(sim):
+			invite(sim)  # They have seen the colony's smoke too.
 		return
 	if not sim.neighbors.path.is_empty():
 		var far := sim.neighbors.path.size()

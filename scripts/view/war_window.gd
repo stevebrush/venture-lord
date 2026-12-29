@@ -171,7 +171,7 @@ func open_notice(sim: Colony, given: Dictionary) -> void:
 	_build = said["build"]
 	building.show_building(sim, _build if int(given["kind"]) in FIRST_HEARD else "")
 	if int(given["kind"]) == WarState.Notice.TALKS:
-		building.show_errand(Expedition.Goal.TOWN, "Ask for peace. %d people go to their town. Send them from Explore." % W.ENVOYS)
+		building.show_errand(Expedition.Goal.TOWN, "Ask for peace. %d people go to their town. Send them from %s." % [W.ENVOYS, "Neighbors" if sim.picks_work else "Explore"])
 	go.visible = _build != ""
 	if go.visible:
 		go.text = "Build a %s" % String(Defs.DEFS[_build]["name"]).to_lower()

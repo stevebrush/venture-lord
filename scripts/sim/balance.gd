@@ -39,7 +39,7 @@ const SHIP_UNSURE := 6  ## It is expected to within a day either way for each of
 const SHIP_NEWS := 60  ## Days beforehand that people begin to talk of it.
 const SHIP_STAYS := 10  ## Days.
 ## The same in Survival, where small ships come often: the first about 80 days after the landing, and then one every 50 or
-## so, until this many have come. After that it is about every 75. What each brings is for none, some or all of the orders.
+## so, until this many have come. After that it is about every 75. What each brings goes by what London thinks, and whether the colony has got any further. See ranks.gd.
 const OFTEN_FIRST := Vector2i(76, 82)
 const OFTEN_NEXT := Vector2i(36, 41)
 const OFTEN_LATER := Vector2i(60, 66)
@@ -142,6 +142,8 @@ const WARNED_BELOW := 35
 const TRUSTED_FROM := 55
 const FAVORED_FROM := 75
 const TERM_DAYS := 1096  ## Three years, to 14 May 1610.
+const FOR_PROGRESS := 5  ## Something new ticked since the last ship, on the way to the next rank.
+const AGAINST_NO_PROGRESS := -5
 const FOR_AN_ORDER := 3
 const AGAINST_AN_ORDER := -6
 const FOR_NO_DEATHS := 3
@@ -628,6 +630,8 @@ const THINNEST := 25  ## Percent: however few deer are left, it takes no longer 
 ## less water it is slower, and under DRIEST percent there are none to speak of.
 const FOWL_COME := Vector2i(11, 1)
 const FOWL_LEAVE := Vector2i(2, 15)
+const FOWL_SHIFTS := 21  ## Where people choose their own work, how many days sooner or later they come, and go.
+const FOWL_SIZES: Array[int] = [60, 100, 160]  ## Percent of what a hunter takes, by Plenty.Size.
 const FOWL_REACH := 12
 const FOWL_TICKS := 3 * TICKS_PER_DAY / 2
 const WETTEST := 60
@@ -646,6 +650,13 @@ const PLENTY := 2
 const RUN_FROM := Vector2i(6, 15)
 const RUN_TO := Vector2i(7, 31)
 const RUN_CATCH := 300
+## Where people choose their own work it begins up to so many days sooner or later each year, and lasts for so long. Some years
+## few come and some years many, of the sturgeon as of the geese.
+const RUN_SHIFTS := 21
+const RUN_DAYS := Vector2i(30, 75)
+const RUN_SIZES: Array[int] = [180, RUN_CATCH, 450]  ## By Plenty.Size.
+const FEW_COME := 25  ## Percent of the years.
+const MANY_COME := 25
 const FISH_LEAVE := Vector2i(11, 15)
 const FISH_RETURN := Vector2i(3, 1)
 const WARN_FISH_LEAVE := Vector2i(9, 15)  ## When an adviser says to have hunters ready.
@@ -862,6 +873,7 @@ const GLUT_LASTS := 98  ## Percent left after a day.
 
 ## Days before they set out: once explorers have reached their town, and after they are home again.
 ## The walk takes them another three to six each way.
+const COMES_LOOKING := 56  ## The day they set out by themselves, to be there about day 60, where people choose their own work, if nobody has been to them.
 const FIRST_VISIT := Vector2i(6, 9)
 const DAYS_BETWEEN_VISITS := Vector2i(50, 65)
 const VISITORS := 3  ## How many come, any other time.

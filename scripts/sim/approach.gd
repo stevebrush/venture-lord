@@ -174,11 +174,17 @@ static func worth(sim: Colony, building: Building) -> int:
 	return people + (15 + mini(30, building.food() / 10) if building.is_food_store() else Homesteads.RAIDERS_WANT if building.kind == Defs.HOMESTEAD else 1)
 
 
-## Where to stand by a building. For the landing place, it is the middle of the camp.
-static func place_by(sim: Colony, building: Building) -> Vector2i:
+## Where to stand by a building, and not in a gate right beside it, with the walls as in `land`, or as they are now. For the
+## landing place, it is the middle of the camp.
+static func place_by(sim: Colony, building: Building, land: Lay = null) -> Vector2i:
 	if building == sim.buildings[0]:
 		return Tasks.gathering_cell(sim)
 	var cells := sim.map.cells_beside(building.rect())
+	if land == null:
+		land = lay(sim)
+	for cell in cells:
+		if land.part_at(cell) != NO_LAND:
+			return cell
 	return cells[0] if not cells.is_empty() else Tasks.gathering_cell(sim)
 
 
@@ -267,7 +273,7 @@ static func with_wall(sim: Colony, made: Building) -> Dictionary:
 	var open: Array[Building] = []
 	var by_water := false
 	for each: Building in those:
-		var place := place_by(sim, each)
+		var place := place_by(sim, each, land)
 		if not land.is_behind(place):
 			open.append(each)
 		elif not by_water:

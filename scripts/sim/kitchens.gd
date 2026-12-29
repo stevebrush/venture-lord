@@ -18,6 +18,7 @@ const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 
@@ -143,6 +144,10 @@ static func only_near(sim: Colony, place: Building) -> int:
 	for cell in sim.map.marked:
 		if not sites.has(sim.map.marked[cell]) and is_only.call(Vector2(cell)):
 			sites[sim.map.marked[cell]] = true
+	if sim.picks_work:
+		for camp in sim.buildings:
+			if camp.kind == Defs.LUMBER_CAMP and camp.done and not sites.has(camp.id) and Woodcutting.next_trees(sim, camp, camp.workers_full()).any(func(cell: Vector2i) -> bool: return is_only.call(Vector2(cell))):
+				sites[camp.id] = true
 	var count := 0
 	for settler in sim.settlers:
 		if settler.site > 0:

@@ -72,8 +72,9 @@ static func defenders(sim: Colony) -> int:
 	return maxi(W.DEFENDERS_LEAST, sim.war.fighters * sim.rng.randi_range(W.AT_HOME.x, W.AT_HOME.y) / 100)
 
 
+## Where people choose their own work, others come along with them.
 static func is_too_weak_to_raid(sim: Colony) -> bool:
-	return is_gone(sim) or sim.war.fighters < W.RAID_LEAST
+	return is_gone(sim) or not sim.picks_work and sim.war.fighters < W.RAID_LEAST
 
 
 ## Whether they would leave if their town burned now.

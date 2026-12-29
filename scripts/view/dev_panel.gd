@@ -9,6 +9,8 @@ signal days_skipped(count: int)
 ## Finish the building in the window, or every site.
 signal finish_chosen(all: bool)
 
+const Boats := preload("res://scripts/sim/boats.gd")
+const Plenty := preload("res://scripts/sim/plenty.gd")
 const Arrival := preload("res://scripts/sim/arrival.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -77,6 +79,9 @@ var _staves: Label
 var _boards: Label
 var _meals: Label
 var _needs: Button
+const PLENTY := ["few", "as usual", "many"]
+var _boat: Button
+var _plenty: Label  ## When the sturgeon and the geese come next, or are here until.
 var _picks_work: Button
 var _water: Control
 var _cards: Control
@@ -194,7 +199,7 @@ func _add_survival(sim: Colony) -> void:
 
 func _add_term() -> void:
 	_add_event(_row("14 May 1610"), "The term ends", {"type": "dev_term"}, "London judges the governor", func(sim: Colony) -> bool:
-		return sim.ending == Standing.Ending.PLAYING
+		return sim.ending == Standing.Ending.PLAYING and not sim.picks_work
 	)
 
 
@@ -286,6 +291,8 @@ func _add_time(is_jamestown: bool) -> void:
 	var time := _row("Skip")
 	for count: int in [1, 10, 30]:
 		_add_button(time, Widgets.days(count), func() -> void: days_skipped.emit(count))
+	_plenty = Widgets.label("")
+	_row("Coming").add_child(_plenty)
 	var sites := _row("Finish")
 	_finish_one = _add_button(sites, "This building", func() -> void: finish_chosen.emit(false))
 	_add_button(sites, "Every site", func() -> void: finish_chosen.emit(true))
@@ -444,6 +451,7 @@ func _add_england() -> void:
 	_add_button(_cards, "Offer to stay", func() -> void: ordered.emit({"type": "dev_cards"})).tooltip_text = "Four to choose from, as when a ship is in and London is pleased"
 	for card: int in Cards.SECOND + [Cards.Card.THATCHER, Cards.Card.CHAPLAIN]:
 		_add_button(_cards, Cards.CARDS[card]["trade"].capitalize(), func() -> void: ordered.emit({"type": "dev_card", "card": card})).tooltip_text = "They come to stay"
+	_add_button(_cards, "Next rank", func() -> void: ordered.emit({"type": "dev_rank"})).tooltip_text = "From camp to settlement, town and chartered town"
 	_add_button(_cards, "Wells go bad", func() -> void: ordered.emit({"type": "dev_wells"})).tooltip_text = "Tomorrow, for good"
 	var london := _row("London")
 	for thinks: Array in [["Delighted", 85], ["Ill content", 30]]:
@@ -452,7 +460,8 @@ func _add_england() -> void:
 		)
 	var explorers := _row("Explorers")
 	_add_button(explorers, "Bring back now", func() -> void: ordered.emit({"type": "dev_return"}))
-	_add_button(explorers, "Shallop", func() -> void: ordered.emit({"type": "dev_boat"})).tooltip_text = "One that is ready to go"
+	_boat = _add_button(explorers, "Shallop", func() -> void: ordered.emit({"type": "dev_boat"}))
+	_boat.tooltip_text = "One that is ready to go"
 	_add_button(explorers, "Show the whole map", func() -> void: ordered.emit({"type": "dev_reveal"}))
 
 
@@ -501,6 +510,17 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_meals.text = str(Food.meals_ready(sim))
 	_needs.set_pressed_no_signal(sim.needs_off)
 	_picks_work.set_pressed_no_signal(sim.picks_work)
+	_plenty.get_parent().visible = sim.picks_work
+	_boat.visible = Boats.is_needed(sim)
+	var run := Plenty.sturgeon(sim, sim.day())
+	var geese := Plenty.geese(sim, sim.day())
+	if run.until <= sim.day():
+		run = Plenty.sturgeon(sim, sim.day() + 200)
+	if geese.until <= sim.day():
+		geese = Plenty.geese(sim, sim.day() + 200)
+	_plenty.text = "Sturgeon from %s to %s, %s\nGeese from %s to %s, %s" % [
+		Calendar.text(run.from), Calendar.text(run.until), PLENTY[run.size], Calendar.text(geese.from), Calendar.text(geese.until), PLENTY[geese.size],
+	]
 	_finish_one.disabled = not can_finish
 	_unlock.set_pressed_no_signal(sim.unlock_all)
 	_fighting.set_pressed_no_signal(sim.war.is_on)

@@ -76,12 +76,11 @@ const WALL_EVERY := 10
 const FADES_EVERY := 10
 const FADES_BY := 20
 const FRIENDS_ABOVE := 50  ## Each point of regard above this calms them by one there.
-## There, small bands come for the stores from the first autumn on, with less to be angry about than would make them go to war.
-const SMALL_FROM := Vector2i(9, 1)
-const SMALL_AT := 18
-const SMALL_SIZE := 6
-const SMALL_GROWS := 4  ## One more of them for so many points of anger beyond that,
-const SMALL_PEOPLE := 25  ## and for so many people in the colony.
+## There they raid as long as they are this angry, which is less than would make them go to war. Each raid is bigger than the last.
+const RAIDS_AT := 18
+const RAIDS_APART := Vector2i(30, 50)  ## Days from one to the next.
+const RAID_SIZES: Array[int] = [8, 14, 22, 34, 50, 75, 110]  ## The first, the second and so on,
+const RAIDS_IN_THE_END := Vector2i(150, 200)  ## and all after those.
 ## There, one with fewer than WATCHED_FROM goes on while everything else does, and only those near it come to it.
 const WATCHED_FROM := 60
 const TICKS_AT_ONCE := 2  ## Of the fight, to each of the colony's.
@@ -89,13 +88,6 @@ const CALLED_NEAR := 14.0  ## Cells from what they are after within which everyo
 const ANSWERS_WITHIN := 30.0  ## and from where a few with guns come to help.
 const RUN_INTO := 7.0  ## Cells from a raider at which someone going about their work sees what is happening.
 const LOOKS_UP := 12  ## Ticks between looking for those.
-## There they also come in force, with others, once they are as angry as can be. Nobody sees them beforehand.
-const GREAT_FROM := Vector2i(3, 1)  ## Not before the first spring.
-const GREAT_AT := 36
-const GREAT_ODDS := 60  ## Percent of the raids that are such a one, if there has been none for so many days.
-const GREAT_APART := 100
-const GREAT_SIZE := Vector2i(100, 160)
-const GREAT_GROWS := 2  ## More of them for each point of anger beyond GREAT_AT.
 const GREAT_FIRES := 45  ## Buildings that they burn: one for each so many of them.
 const WALL_FIRES := 80  ## The same for bulwarks, in a palisade that is in their way.
 const WALL_TORCHING := 105  ## Ticks that someone with fire has to stay alive beside one,

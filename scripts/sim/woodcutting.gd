@@ -18,6 +18,60 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const LOOSE_TIMBER_PULL := 10.0
 
 
+# --- Where people choose their own work, no camp has any trees of its own ------
+
+
+## Every tree within reach of a camp, the closest to it first. Camps that stand near each other share them.
+static func woods(sim: Colony, camp: Building) -> Array[Vector2i]:
+	if camp.woods_had == sim.map.trees.size():
+		return camp.woods
+	var gaps: Dictionary[Vector2i, float] = {}
+	for cell in WorldMap.cells_in(camp.rect().grow(B.CAMP_REACH)):
+		if sim.map.trees.has(cell):
+			var gap := WorldMap.distance(camp.cell, cell)
+			if gap <= B.CAMP_REACH:
+				gaps[cell] = gap
+	camp.woods = gaps.keys()
+	camp.woods.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return gaps[a] < gaps[b] or gaps[a] == gaps[b] and a < b)
+	camp.woods_had = sim.map.trees.size()
+	return camp.woods
+
+
+## The closest few that people have seen and can get to.
+static func next_trees(sim: Colony, camp: Building, count: int) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	var from := Tasks.gathering_cell(sim)
+	for cell in woods(sim, camp):
+		if found.size() >= count:
+			break
+		if sim.map.is_explored(cell) and sim.map.reachable(from, cell):
+			found.append(cell)
+	return found
+
+
+## The closest one to the camp that nobody is cutting, whoever they work for, or else the closest that the fewest are.
+static func _closest_free(sim: Colony, settler: Settler, claims: Claims, camp: Building) -> Vector2i:
+	var here := settler.cell()
+	var best := Colony.NOWHERE
+	var fewest: int = B.FELL_TOGETHER
+	for cell in woods(sim, camp):
+		var others: int = claims.trees.get(cell, 0)
+		if others < fewest and sim.map.is_explored(cell) and sim.map.reachable(here, cell):
+			best = cell
+			fewest = others
+			if others == 0:
+				break
+	return best
+
+
+# --- Elsewhere each has some marked for it -----------------------------------
+
+
+## Whether a camp's people have anything to cut.
+static func has_trees(sim: Colony, camp: Building) -> bool:
+	return not next_trees(sim, camp, 1).is_empty() if sim.picks_work else marked_count(sim, camp.id) > 0
+
+
 ## How many trees a building's people still have to cut.
 static func marked_count(sim: Colony, building_id: int) -> int:
 	var count := 0
@@ -30,6 +84,9 @@ static func marked_count(sim: Colony, building_id: int) -> int:
 ## How far off the trees are that a camp's people will cut next, or 0 if there are none.
 static func trees_off(sim: Colony, camp: Building) -> float:
 	var gaps: Array[float] = []
+	if sim.picks_work:
+		for cell in next_trees(sim, camp, camp.workers_full()):
+			gaps.append(WorldMap.distance(camp.cell, cell))
 	for cell in sim.map.marked:
 		if sim.map.marked[cell] == camp.id:
 			gaps.append(WorldMap.distance(camp.cell, cell))
@@ -57,7 +114,7 @@ static func needs_trees(sim: Colony, building: Building) -> bool:
 	return (
 		building.kind == Defs.LUMBER_CAMP
 		and building.done
-		and marked_count(sim, building.id) == 0
+		and not has_trees(sim, building)
 		and not sim.workers_at(building.id).is_empty()
 	)
 
@@ -118,6 +175,8 @@ static func find_trees(sim: Colony, camp: Building) -> bool:
 
 ## Once a day, a camp with nothing left to cut looks for more, so that it can ask for people if it has none.
 static func new_day(sim: Colony) -> void:
+	if sim.picks_work:
+		return
 	for camp in sim.buildings:
 		if camp.kind == Defs.LUMBER_CAMP and camp.done and not camp.dismantling and marked_count(sim, camp.id) == 0:
 			find_trees(sim, camp)
@@ -127,6 +186,8 @@ static func mark_trees(sim: Colony, camp_id: int, rect: Rect2i, want_marked: boo
 	var camp := sim.building_by_id(camp_id)
 	if camp == null or camp.kind != Defs.LUMBER_CAMP:
 		return "Trees are marked for a lumber camp."
+	if sim.picks_work:
+		return "Woodcutters choose their own trees."
 	var cells := trees_for(sim, camp, rect)
 	if want_marked:
 		if cells.is_empty():
@@ -156,7 +217,7 @@ static func _stop_wrong_felling(sim: Colony) -> void:
 static func find_camp_work(sim: Colony, settler: Settler, claims: Claims, camp: Building) -> bool:
 	var here := settler.cell()
 	var tree := _nearest_tree(sim, settler, claims, camp)
-	if tree == Colony.NOWHERE and marked_count(sim, camp.id) == 0 and find_trees(sim, camp):
+	if tree == Colony.NOWHERE and not sim.picks_work and marked_count(sim, camp.id) == 0 and find_trees(sim, camp):
 		tree = _nearest_tree(sim, settler, claims, camp)
 	var waiting: Dictionary[Vector2i, bool] = {}
 	if tree != Colony.NOWHERE:
@@ -177,6 +238,8 @@ static func find_camp_work(sim: Colony, settler: Settler, claims: Claims, camp: 
 ## The closest tree marked for this building that nobody is cutting yet, or else the one
 ## that the fewest are, as several can work on the same tree.
 static func _nearest_tree(sim: Colony, settler: Settler, claims: Claims, owner: Building) -> Vector2i:
+	if sim.picks_work:
+		return _closest_free(sim, settler, claims, owner)
 	var here := settler.cell()
 	var best := Colony.NOWHERE
 	var best_gap := INF

@@ -17,6 +17,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 
 const WIDTH := 640.0
@@ -160,21 +161,22 @@ func _open_small(sim: Colony, landing: Dictionary) -> void:
 		Widgets.fill_bar(bar, after / 100.0, Judgment.state_of(after))
 		row.add_child(bar)
 		_column.add_child(row)
-	for order: int in landing["met"] + landing["missed"]:
-		_column.add_child(Widgets.order_row(sim, order, landing["met"].has(order), "", _width))
 	var things: Array[String] = ["%s of provisions" % Widgets.barrels(landing["food"]), Widgets.people(landing["people"]), "%d copper" % landing["copper"]]
 	if int(landing.get("women", 0)) > 0:
 		things.insert(2, "%d single women" % landing["women"])
 	things.append("%s of ale" % Widgets.casks(PublicHouse.CASKS_BY_SHIP))
 	things.append("seed for a field of peas and one of wheat")
 	_say("It has brought %s." % Widgets.listed(things))
-	_column.add_child(Widgets.section("Orders for the next ship"))
-	for order in Orders.current(sim):
-		_column.add_child(Widgets.order_row(sim, order, Orders.is_met(sim, order) and not Orders.waits_for_ship(order), "", _width))
+	if not Ranks.goals(sim).is_empty():
+		_column.add_child(Widgets.section(Widgets.next_rank(sim)))
+		var goals := VBoxContainer.new()
+		goals.add_theme_constant_override("separation", 7)
+		_column.add_child(goals)
+		Widgets.fill_goals(goals, sim, _width)
 	if not sim.hand.is_empty():
 		_column.add_child(Widgets.section("Who is to stay?"))
-		if landing["missed"].is_empty():
-			_say("London is pleased, and has sent you one more to choose from.")
+		if landing["progress"] > 0:
+			_say("The colony has got further since the last ship, so there is one more to choose from.")
 	_scroll.scroll_vertical = 0
 	visible = true
 

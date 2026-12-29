@@ -67,7 +67,12 @@ That is a little under ten hours at 1x, at 13.5 seconds a day, and much less at 
 
 **Why not go on to 1624.** It would need its own research, as the history file stops at 1617. It is also a different game, about an assembly, slavery and a plantation economy.
 
-**Survival** stays as it is: random land, invented neighbors, ships about every four months. It gets each new building and system where they fit, but none of the story.
+**Survival** has gone its own way since December 2026, and is where new rules are tried first: random land, invented neighbors, people who choose their own work, and small ships about every 50 days. There are no orders from London and no term. A colony works its way from a camp to a chartered town, which wins. Its rules are in [CLAUDE.md](CLAUDE.md), and why in the [prototype notes](docs/prototype-notes.md). All of it is built, and it is to be played through to the charter before any more systems are added. What is left:
+
+- *To settle by playing:* whether a town (150 people, 60 days of food) and a chartered town (220 people) can be reached in good time, whether the first spring is too hungry, whether raids of 150 to 200 can be beaten behind a good wall, and whether killing raiders brings on a war too often.
+- *Proposed, if the first spring is too hungry:* a line in Stores that says how long the food will last.
+- *Proposed, if sickness feels out of the player's hands:* an apothecary off a ship, with a physic garden that helps the infirmary.
+- *Then:* which of these rules Jamestown should have. That is Steve's to decide.
 
 ## Decisions beyond the design
 
@@ -294,9 +299,9 @@ He was Wahunsenacawh, the paramount chief (*mamanatowick*) of Tsenacomoco: 28 to
 
 | What | Now | Change |
 |---|---|---|
-| The three-year term | A last judgment on 14 May 1610 (`TERM_DAYS`) | Goes when Act 2's ending is built |
+| The three-year term | A last judgment on 14 May 1610 (`TERM_DAYS`) | Goes when Act 2's ending is built. Survival has none |
 | Driving the Paspahegh off for good | No more raids, but for one attack by their friends | Still allowed. But from Act 2 it doesn't end the danger: Powhatan has heard, and the other peoples are his |
-| The engineer | Works out every finer building | Stays for Act 1 and Survival. From Act 2 on, people and orders bring buildings |
+| The engineer | Works out every finer building, but not in Survival, where those who offer to stay off a ship bring them | Stays for Act 1. From Act 2 on, people and orders bring buildings |
 | Food, barrel by barrel | Rot, sharing out and clearing, by hand | From Act 3, great storehouses and farms see to it. The player decides about land, labor and law |
 | Tar kiln and glasshouse | Planned as buildings | Freight instead: people and lumber for some months, for a sample that pleases London. Only small trials were ever sent |
 | Blacksmith | Planned as a workshop | Not built, unless Act 2 shows that it needs a way to make hatchets to trade |

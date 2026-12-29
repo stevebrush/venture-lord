@@ -28,6 +28,7 @@ const Smoking := preload("res://scripts/sim/smoking.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
 const RouteView := preload("res://scripts/view/map/route_view.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
@@ -124,6 +125,7 @@ var _plan_revision := -1
 var _plan_is_poor := false
 var _saved_at := -1  ## The tick when it was last saved, or -1.
 var _evaluations_read := 0  ## How many judgments the player has seen.
+var _ranks_seen := 0
 var _knows_ending := false  ## Whether the player has been told how it ended.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
@@ -173,7 +175,8 @@ func _ready() -> void:
 		_fire_seen = sim.fire.get("began", -1)
 		_notices_read = sim.war.notices.size()
 		_evaluations_read = sim.evaluations.size()
-		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED]
+		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED, Standing.Ending.CHARTERED]
+		_ranks_seen = sim.ranked_on.size()
 		_hud.skip_news(sim)
 	_map.setup(sim)
 	_map.eye.look_at_place(sim.map.landing + sim.map.inland() * 3)
@@ -385,6 +388,12 @@ func _ready() -> void:
 	_hud.ending.closed.connect(func() -> void:
 		_hud.ending.hide()
 		_map.eye.locked = false
+	)
+	_hud.desk.building_chosen.connect(_go_to)
+	_hud.rank.read.connect(func() -> void:
+		_hud.rank.hide()
+		_map.eye.locked = false
+		_stop_for_player()
 	)
 	_hud.evaluation.read.connect(func() -> void:
 		_hud.evaluation.hide()
@@ -611,6 +620,12 @@ func _stop_for_player() -> bool:
 		_map.eye.locked = true
 		_knows_ending = true
 		_hud.ending.open(sim)
+	elif sim.ranked_on.size() > _ranks_seen and Ranks.rank(sim) != Ranks.Rank.CHARTERED:  # The last is an ending.
+		put_tool_away()
+		_clock = 0.0
+		_map.eye.locked = true
+		_ranks_seen = sim.ranked_on.size()
+		_hud.rank.open(sim)
 	elif sim.ship.landings.size() > _ships_met:
 		put_tool_away()
 		_clock = 0.0
