@@ -458,7 +458,7 @@ func _add_england() -> void:
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	_cards = _row("People aboard")
 	_add_button(_cards, "Offer to stay", func() -> void: ordered.emit({"type": "dev_cards"})).tooltip_text = "Four to choose from, as when a ship is in and London is pleased"
-	for card: int in Cards.SECOND + [Cards.Card.THATCHER, Cards.Card.CHAPLAIN]:
+	for card: int in Cards.SECOND + [Cards.Card.HUNTSMAN, Cards.Card.THATCHER, Cards.Card.CHAPLAIN]:
 		_add_button(_cards, Cards.CARDS[card]["trade"].capitalize(), func() -> void: ordered.emit({"type": "dev_card", "card": card})).tooltip_text = "They come to stay"
 	_add_button(_cards, "Next rank", func() -> void: ordered.emit({"type": "dev_rank"})).tooltip_text = "From camp to settlement, town and chartered town"
 	_add_button(_cards, "Wells go bad", func() -> void: ordered.emit({"type": "dev_wells"})).tooltip_text = "Tomorrow, for good"

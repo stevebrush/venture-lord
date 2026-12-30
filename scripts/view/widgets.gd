@@ -377,6 +377,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["needs a ship", "Nobody here knows how to make one. Somebody off a ship might."]
 		Defs.Unlock.STORE:
 			return ["needs a storehouse", "Build a storehouse first."]
+		Defs.Unlock.FIRE:
+			return ["needs a cook fire", "Build a cook fire first."]
 		Defs.Unlock.WAR, Defs.Unlock.RAID:
 			return ["not needed", "Nobody has given you cause to."]
 		Defs.Unlock.SPRING:

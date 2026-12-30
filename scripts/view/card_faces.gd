@@ -14,6 +14,7 @@ const WOOD := Color(0.60, 0.44, 0.26)
 const STEEL := Color(0.62, 0.65, 0.68)
 const LOOKS := {
 	Cards.Card.SMOKER: {"skin": Color(0.66, 0.44, 0.33), "hair": Color(0.20, 0.15, 0.12), "coat": Color(0.38, 0.27, 0.20), "hat": Hat.CAP, "color": Color(0.36, 0.33, 0.28), "beard": Beard.FULL},
+	Cards.Card.HUNTSMAN: {"skin": Color(0.73, 0.51, 0.39), "hair": Color(0.40, 0.25, 0.14), "coat": Color(0.26, 0.34, 0.21), "hat": Hat.BROAD, "color": Color(0.33, 0.26, 0.17), "beard": Beard.FULL},
 	Cards.Card.STOREKEEPER: {"skin": Color(0.83, 0.63, 0.50), "hair": Color(0.50, 0.36, 0.20), "coat": Color(0.30, 0.36, 0.30), "hat": Hat.FLAT, "color": Color(0.22, 0.24, 0.22), "beard": Beard.SHORT},
 	Cards.Card.BAKER: {"skin": Color(0.87, 0.67, 0.55), "hair": Color(0.62, 0.42, 0.22), "coat": LINEN, "hat": Hat.COIF, "color": LINEN, "beard": Beard.NONE},
 	Cards.Card.MASON: {"skin": Color(0.76, 0.56, 0.44), "hair": Color(0.55, 0.52, 0.48), "coat": Color(0.52, 0.48, 0.42), "hat": Hat.CAP, "color": Color(0.32, 0.38, 0.46), "beard": Beard.FULL},
@@ -104,6 +105,9 @@ static func _tool(pen: Pen, card: int) -> void:
 			pen.line(Vector2(-72, 58), Vector2(-22, 54), 3.0, WOOD)
 			for i in 3:
 				pen.ellipse(Vector2(-63 + i * 15, 70), Vector2(4.4, 13), Color(0.62, 0.42, 0.20).darkened(i * 0.06))
+		Cards.Card.HUNTSMAN:  # A fowling piece over the shoulder.
+			pen.line(Vector2(-34, 92), Vector2(-60, -30), 3.4, STEEL.darkened(0.35))
+			pen.line(Vector2(-30, 94), Vector2(-50, 4), 5.0, WOOD.darkened(0.2))
 		Cards.Card.STOREKEEPER:  # Keys.
 			pen.ellipse(Vector2(-34, 66), Vector2(8, 8), STEEL)
 			pen.ellipse(Vector2(-34, 66), Vector2(5.4, 5.4), Color(0.30, 0.36, 0.30))

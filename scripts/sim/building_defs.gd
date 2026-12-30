@@ -81,7 +81,7 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## WAR is trouble with the neighbors. HOGS is having some. SPRING is knowing of clean water to fetch.
 ## CARD is somebody off a ship who knows how, in Survival, and STORE a storehouse. See cards.gd.
 ## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, TOLD, WAR, HOGS, SPRING, RAID, CARD, STORE }
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, TOLD, WAR, HOGS, SPRING, RAID, CARD, STORE, FIRE }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest

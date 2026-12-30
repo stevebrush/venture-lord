@@ -28,13 +28,14 @@ const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
 ## Whoever knows something, and then what there is instead.
-enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER }
+enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER, HUNTSMAN }
 ## What each is an answer to.
 enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS }
 
 ## "opens" is a kind of building. The rest open a button in the window of one that stands.
 const CARDS := {
 	Card.SMOKER: {"for": Trouble.FOOD, "trade": "smoker", "opens": Defs.SMOKEHOUSE},
+	Card.HUNTSMAN: {"for": Trouble.FOOD, "trade": "huntsman", "opens": Defs.HUNTING_CAMP},
 	Card.STOREKEEPER: {"for": Trouble.FOOD, "trade": "storekeeper"},
 	Card.BAKER: {"for": Trouble.FOOD, "trade": "baker", "skill": B.Skill.BAKER},
 	Card.MASON: {"for": Trouble.HEALTH, "trade": "mason", "skill": B.Skill.CARPENTER},
@@ -68,10 +69,10 @@ const COOL := Vector2i(9, 1)
 const LAY_IN_FROM := Vector2i(10, 1)  ## and when there should be something to do about food for the winter.
 const LAY_IN_BY := Vector2i(12, 1)
 
-## What waits for the first storehouse, so that the first days have only a few things to build.
-const AFTER_A_STORE: Array[String] = [Defs.WELL, Defs.OUTPOST, Defs.FIELD, Defs.TAR_KILN]
+## What waits for the first of something else to stand, so that the first days have only a few things to build.
+const AFTER := {Defs.WELL: Defs.COOK_FIRE, Defs.OUTPOST: Defs.STOREHOUSE, Defs.FIELD: Defs.STOREHOUSE, Defs.TAR_KILN: Defs.STOREHOUSE}
 ## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
-const THOUGHT_OF: Array[String] = [Defs.HUNTING_CAMP, Defs.SAIL_CHURCH, Defs.WORKSHOP]
+const THOUGHT_OF: Array[String] = [Defs.SAIL_CHURCH, Defs.WORKSHOP]
 
 
 static func has(sim: Colony, card: Card) -> bool:
@@ -98,9 +99,9 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	if kind in THOUGHT_OF:
 		var is_thought_of := sim.warnings.any(func(given: Dictionary) -> bool: return given.get("building", "") == kind)
 		return Defs.Unlock.NONE if is_thought_of else Defs.Unlock.TROUBLE
-	if kind in AFTER_A_STORE and not sim.opened.has(kind):  # Once open, they stay so.
-		var has_store := sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done)
-		return Defs.Unlock.NONE if has_store else Defs.Unlock.STORE
+	if AFTER.has(kind) and not sim.opened.has(kind):  # Once open, they stay so.
+		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == AFTER[kind] and each.done):
+			return Defs.Unlock.FIRE if AFTER[kind] == Defs.COOK_FIRE else Defs.Unlock.STORE
 	match kind:
 		Defs.GRAVEYARD:
 			return Defs.Unlock.DEATH if sim.dead.is_empty() else Defs.Unlock.NONE
@@ -149,6 +150,12 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 	}
 
 
+## The huntsman is always there on the first day and then every autumn, until the player takes him: with no fish from November to
+## March, nobody should starve only because he never came.
+static func _must_offer_huntsman(sim: Colony) -> bool:
+	return _is_of_use(sim, Card.HUNTSMAN) and (sim.hands == 0 or Calendar.is_in_season(sim.day(), LAY_IN_FROM, LAY_IN_BY))
+
+
 ## Two who answer the worst trouble in different ways, someone who answers another, and one more if London is pleased.
 ## Has its own dice, so that the rest of a game doesn't depend on it.
 static func deal(sim: Colony, are_pleased: bool) -> void:
@@ -176,9 +183,15 @@ static func deal(sim: Colony, are_pleased: bool) -> void:
 		left[trouble] = those
 	var picked: Array[int] = []
 	var wanted := DEALT + (FOR_ORDERS if are_pleased else 0)
+	var from_the_worst := 2
+	if _must_offer_huntsman(sim):
+		left[Trouble.FOOD].erase(Card.HUNTSMAN)
+		picked.append(Card.HUNTSMAN)
+		if sim.hands > 0:  # The first three are all about food.
+			from_the_worst = 1
 	for trouble in order:  # The worst that anyone can do something about.
 		if not left[trouble].is_empty():
-			for i in mini(2, left[trouble].size()):
+			for i in mini(from_the_worst, left[trouble].size()):
 				picked.append(left[trouble].pop_front())
 			break
 	var needed: Array[Card] = []  # So that nobody waits for years for what would mend it.

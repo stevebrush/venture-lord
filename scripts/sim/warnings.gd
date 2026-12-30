@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT, GAME, WORN }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT, WORN }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -37,7 +37,7 @@ const BUILDS := {
 	Kind.WATER: Defs.WELL, Kind.THEFT: Defs.WATCH_HOUSE, Kind.CATCH: Defs.SMOKEHOUSE,
 	Kind.COLD_MEALS: Defs.KITCHEN, Kind.GRIEF: Defs.CHAPEL, Kind.HOMES: Defs.HOUSE,
 	Kind.SAIL: Defs.SAIL_CHURCH, Kind.DEAD: Defs.GRAVEYARD, Kind.BOARDS: Defs.CLAPBOARD_YARD,
-	Kind.GLUT: Defs.SMOKEHOUSE, Kind.GAME: Defs.HUNTING_CAMP, Kind.WORN: Defs.WORKSHOP,
+	Kind.GLUT: Defs.SMOKEHOUSE, Kind.WORN: Defs.WORKSHOP,
 }
 ## Those that bring nothing new to build or to do. They don't stop the game, and are only on the Advice page.
 const ADVICE_ONLY: Array[Kind] = [
@@ -180,8 +180,6 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			if has(sim, Defs.SAIL_CHURCH, true) or has(sim, Defs.CHAPEL, true) or Research.is_heard_of(sim, Defs.CHAPEL):
 				return false
 			return Morale.average_morale(sim) < B.WARN_SPIRITS
-		Kind.GAME:  # The stores are safe, so somebody thinks of the woods.
-			return sim.picks_work and has(sim, Defs.STOREHOUSE)
 		Kind.WORN:
 			return sim.picks_work and sim.buildings.any(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.LOOKS_WORN)
 		Kind.GRIEF:

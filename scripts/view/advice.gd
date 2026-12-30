@@ -235,6 +235,9 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.HUNGRY:
 			return _says("Men are going hungry", Widgets.SOLDIER, "Hungry men work slowly, then not at all, and after that you bury them. Put every idle hand to finding food, and see that there are cooks at a fire.")
 		Warnings.Kind.LOW_FOOD:
+			if sim.picks_work:  # There are no rations to cut.
+				var can_hunt := Construction.waits_for(sim, Defs.HUNTING_CAMP) == Defs.Unlock.NONE
+				return _says("The food is running out", Widgets.SAILOR, "I can see the bottom of the stores from here, and there's no ship I'd swear to. Get more men fishing%s while they've strength for it." % (" and hunting" if can_hunt else ""))
 			return _says("The food is running out", Widgets.SAILOR, "I can see the bottom of the stores from here, and there's no ship I'd swear to. Get more men fishing and hunting while they've strength for it. %s" % ("Or cut the rations, and stretch what we have." if given["had_store"] else "With a storehouse, we could keep count, and cut the rations."))
 		Warnings.Kind.DEAD:
 			return _says("The dead lie unburied", Widgets.SOLDIER, "We can't leave him lying there. The men won't go near the place, and I don't blame them. Mark out a graveyard, before there are more.")
@@ -288,8 +291,6 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.SAIL:
 			var priest := Worship.chaplain(sim)
 			return _says("A few of the men are disgruntled", Widgets.SOLDIER, "A few of the men are out of sorts. It's nothing yet, but I've seen where it goes. %s an old sail to hang between some trees, with logs to sit on, so that they've somewhere to stand together and hear a psalm. I'd give %s it." % (["%s has asked me for" % priest.name, "him"] if priest != null else ["Some of the men ask for", "them"]))
-		Warnings.Kind.GAME:
-			return _says("There are deer in those woods", Widgets.SOLDIER, "The stores have a roof over them now, so I took a walk in the trees. There's deer in there that have never heard a gun. Put up a hunter's camp, and we'd have meat.")
 		Warnings.Kind.WORN:
 			return _says("Things are wearing out", Widgets.SAILOR, "We put it all up in green wood, and it shows. There's boards working loose already, and one day something will give. Build a workshop. Its carpenters will look over whatever stands near it, and fix what breaks.")
 		Warnings.Kind.STORE:
@@ -446,6 +447,8 @@ static func _geese(sim: Colony) -> String:
 		return ""
 	var camps := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP)
 	var by_water := camps.filter(func(each: Building) -> bool: return each.wet >= B.DRIEST)
+	if camps.is_empty() and Construction.waits_for(sim, Defs.HUNTING_CAMP) != Defs.Unlock.NONE:
+		return "The marsh is covered with geese this morning, thousands of them, and not a man here knows how to get near one. We want a huntsman."
 	if by_water.is_empty():
 		return "The marsh is covered with geese this morning, thousands of them. %s" % ("A hunter's camp out there would keep us in meat." if camps.is_empty() else "Our hunters are too far from it to get at them. I'd put a camp beside it.")
 	if by_water.all(func(each: Building) -> bool: return sim.workers_at(each.id).is_empty()):

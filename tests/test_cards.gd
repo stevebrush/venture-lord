@@ -50,16 +50,21 @@ func test_cards_what_there_is_at_the_landing() -> void:
 	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for" % kind)
 	check_eq(Construction.waits_for(sim, Defs.HOUSE), Defs.Unlock.LATER, "what a house waits for")
-	for kind: String in [Defs.WELL, Defs.FIELD, Defs.OUTPOST]:
+	for kind: String in [Defs.FIELD, Defs.OUTPOST]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.STORE, "what a %s waits for" % kind)
+	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.FIRE, "what a well waits for")
+	var fire := _built_near(sim, Defs.COOK_FIRE)
+	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.NONE, "what a well waits for once there is a cook fire")
+	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.STORE, "what a field waits for with only a cook fire")
 	var store := _built_near(sim, Defs.STOREHOUSE)
 	Construction.note_opened(sim)
 	sim.buildings.erase(store)
+	sim.buildings.erase(fire)
 	for kind: String in [Defs.WELL, Defs.FIELD, Defs.OUTPOST]:
-		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for once there has been a storehouse" % kind)
-	for kind: String in [Defs.HUNTING_CAMP, Defs.WORKSHOP, Defs.SAIL_CHURCH]:
+		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for once there has been a storehouse and a cook fire" % kind)
+	for kind: String in [Defs.WORKSHOP, Defs.SAIL_CHURCH]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
-	for kind: String in [Defs.SMOKEHOUSE, Defs.INFIRMARY, Defs.PUBLIC_HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:
+	for kind: String in [Defs.HUNTING_CAMP, Defs.SMOKEHOUSE, Defs.INFIRMARY, Defs.PUBLIC_HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.CARD, "what a %s waits for" % kind)
 	for seed_value: int in [42, 3, 7]:
 		var map := _survival(seed_value).map
@@ -77,6 +82,7 @@ func test_cards_first_hand() -> void:
 	check(sim.hand.is_empty(), "somebody offers before she sails")
 	_run_until(sim, func() -> bool: return not sim.hand.is_empty(), 3)
 	check_eq(sim.hand.size(), 3, "how many offer")
+	check(_dealt(sim).has(Cards.Card.HUNTSMAN), "the huntsman isn't among the first")
 	check(_dealt(sim).has(Cards.Card.SMOKER) and _dealt(sim).has(Cards.Card.STOREKEEPER), "nobody has an answer to food that spoils")
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
@@ -117,6 +123,23 @@ func test_cards_deals() -> void:
 	for card in Cards.GOODS:
 		Cards.take(sim, card, "")
 	check_eq([sim.copper, sim.casks, sim.seeds[0], sim.settlers.size()], [had[0] + Cards.COPPER, had[1] + Cards.CASKS, had[2] + Cards.SEED, had[3] + Cards.HANDS], "what the goods bring")
+
+
+## The huntsman is there on the first day and with every ship in October and November, until he is taken.
+func test_cards_huntsman() -> void:
+	for seed_value in 12:
+		var sim := _survival(seed_value)
+		Cards.deal(sim, false)
+		check(_dealt(sim).has(Cards.Card.HUNTSMAN) and sim.hand.size() == 3, "map %d: the first are %s" % [seed_value, _dealt(sim)])
+		for day: int in [141, 170, 200]:  # From 1 October to 30 November.
+			sim.tick_count = day * B.TICKS_PER_DAY
+			for are_pleased: bool in [false, true]:
+				Cards.deal(sim, are_pleased)
+				check(_dealt(sim).has(Cards.Card.HUNTSMAN) and sim.hand.size() == (4 if are_pleased else 3), "map %d, %s: they are %s" % [seed_value, "day %d" % day, _dealt(sim)])
+		sim.apply_command({"type": "choose_card", "place": _dealt(sim).find(Cards.Card.HUNTSMAN)})
+		check_eq(Construction.waits_for(sim, Defs.HUNTING_CAMP), Defs.Unlock.NONE, "what a hunter's camp waits for once he has come")
+		Cards.deal(sim, false)
+		check(not _dealt(sim).has(Cards.Card.HUNTSMAN), "he comes twice")
 
 
 ## Small ships, about every fifty days, and one window for each.
