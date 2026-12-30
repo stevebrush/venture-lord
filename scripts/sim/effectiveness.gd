@@ -16,6 +16,7 @@ const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
@@ -325,7 +326,10 @@ static func is_far_from_meals(sim: Colony, place: Building) -> bool:
 	return not Households.has_cooks_near(sim, here) and sim.buildings.any(func(each: Building) -> bool:
 		return each.job() == Defs.Job.COOK and not Kitchens.is_unmanned(sim, each)
 	) and not sim.buildings.any(func(each: Building) -> bool:
-		return each.is_food_store() and each.fresh() > 0 and Kitchens.middle(each.rect()).distance_to(here) <= B.EATS_WITHIN
+		var by_road := Reach.by_road(sim.map, each.rect(), place.rect()) <= B.EATS_WITHIN
+		if each.job() == Defs.Job.COOK:
+			return by_road and not Kitchens.is_unmanned(sim, each)
+		return each.is_food_store() and each.fresh() > 0 and (by_road or Kitchens.middle(each.rect()).distance_to(here) <= B.EATS_WITHIN)
 	)
 
 

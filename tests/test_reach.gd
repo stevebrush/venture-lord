@@ -85,7 +85,7 @@ func test_reach_of_a_well() -> void:
 	var fire := _put(sim, Defs.COOK_FIRE, at)
 	var near := _put(sim, Defs.WELL, at + sim.map.leftward() * 14)
 	check(Water.in_reach(sim, near.rect()).has(fire), "one near enough doesn't serve it")
-	check(not Water.reaches(Rect2i(at + sim.map.leftward() * 19, near.rect().size), fire), "one too far off does")
+	check(not Water.reaches(sim, Rect2i(at + sim.map.leftward() * 19, near.rect().size), fire), "one too far off does")
 
 
 ## What the map shows for each of the four: where it reaches, and which places have none.

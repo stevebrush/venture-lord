@@ -18,6 +18,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
@@ -191,15 +192,15 @@ static func go_to_eat(sim: Colony, settler: Settler) -> bool:
 	if kitchen == null:
 		kitchen = _kitchen_for(sim, settler)
 		# A hot meal at home is better than a long walk to another.
-		if home != null and (kitchen == null or _gap(settler, kitchen) > B.EATS_WITHIN) and not _waits_for_cooks(sim, settler):
+		if home != null and (kitchen == null or _gap(sim, settler, kitchen) > B.EATS_WITHIN) and not _waits_for_cooks(sim, settler):
 			kitchen = home
-	if kitchen == null or _is_far(settler, kitchen):
+	if kitchen == null or _is_far(sim, settler, kitchen):
 		var store := _cold_store_for(sim, settler)
-		if store != null and (kitchen == null or not _is_far(settler, store)):
+		if store != null and (kitchen == null or not _is_far(sim, settler, store)):
 			kitchen = store
 	if kitchen == null and Households.loft_feeds(sim, settler):
 		kitchen = Households.house_of(sim, settler)
-	if settler.packed > 0 and (kitchen == null or _gap(settler, kitchen) > B.EATS_WITHIN or not _works_far_off(sim, settler)):
+	if settler.packed > 0 and (kitchen == null or _gap(sim, settler, kitchen) > B.EATS_WITHIN or not _works_far_off(sim, settler)):
 		_eat_what_they_brought(sim, settler)
 		return true
 	if kitchen == null:
@@ -250,9 +251,9 @@ static func _store_to_pack_from(sim: Colony, settler: Settler) -> Building:
 	for foods: Array[B.Good] in [B.FRESH, B.FOODS]:
 		var best: Building = null
 		for store in sim.buildings:
-			if not store.is_food_store() or not store.done or _cold_food(store, claims) not in foods or _gap(settler, store) > B.EATS_WITHIN:
+			if not store.is_food_store() or not store.done or _cold_food(store, claims) not in foods or _gap(sim, settler, store) > B.EATS_WITHIN:
 				continue
-			if (best == null or _gap(settler, store) < _gap(settler, best)) and sim.map.reachable(settler.cell(), seat(sim, settler, store.id)):
+			if (best == null or _gap(sim, settler, store) < _gap(sim, settler, best)) and sim.map.reachable(settler.cell(), seat(sim, settler, store.id)):
 				best = store
 		if best != null:
 			return best
@@ -304,13 +305,13 @@ static func _own_table(sim: Colony, settler: Settler) -> Building:
 	if not Households.loft_feeds(sim, settler):
 		return null
 	var home := Households.house_of(sim, settler)
-	return home if not _is_far(settler, home) and sim.map.reachable(settler.cell(), seat(sim, settler, home.id)) else null
+	return home if not _is_far(sim, settler, home) and sim.map.reachable(settler.cell(), seat(sim, settler, home.id)) else null
 
 
 ## Whether cooks close by will soon have a meal for someone who isn't really hungry yet.
 static func _waits_for_cooks(sim: Colony, settler: Settler) -> bool:
 	return settler.hunger < B.HUNGRY_AT and sim.buildings.any(func(each: Building) -> bool:
-		return each.job() == Defs.Job.COOK and not sim.workers_at(each.id).is_empty() and Kitchens.can_cook(each) and _gap(settler, each) <= B.EATS_WITHIN
+		return each.job() == Defs.Job.COOK and not sim.workers_at(each.id).is_empty() and Kitchens.can_cook(each) and _gap(sim, settler, each) <= B.EATS_WITHIN
 	)
 
 
@@ -352,15 +353,15 @@ static func _kitchen_for(sim: Colony, settler: Settler) -> Building:
 			continue
 		if kitchen.cooked - promised.get(kitchen.id, 0) < maxi(1, least):
 			continue
-		var gap := _gap(settler, kitchen) - (kitchen.grade * Meals.WORTH_WALKING if sim.picks_work else 0.0)
+		var gap := _gap(sim, settler, kitchen) - (kitchen.grade * Meals.WORTH_WALKING if sim.picks_work else 0.0)
 		if gap < best_gap and sim.map.reachable(settler.cell(), seat(sim, settler, kitchen.id)):
 			best = kitchen
 			best_gap = gap
 	return best
 
 
-static func _is_far(settler: Settler, place: Building) -> bool:
-	return _gap(settler, place) > (goes_to_eat(settler) if settler.hunger < B.HUNGRY_AT else B.EATS_WITHIN)
+static func _is_far(sim: Colony, settler: Settler, place: Building) -> bool:
+	return _gap(sim, settler, place) > (goes_to_eat(settler) if settler.hunger < B.HUNGRY_AT else B.EATS_WITHIN)
 
 
 ## How far someone will walk to a hot meal, sooner than eat cold food that is closer. The
@@ -369,8 +370,8 @@ static func goes_to_eat(settler: Settler) -> float:
 	return B.IDLE_EATS_WITHIN if settler.site == 0 else B.EATS_WITHIN
 
 
-static func _gap(settler: Settler, place: Building) -> float:
-	return Kitchens.middle(place.rect()).distance_to(Vector2(settler.cell()))
+static func _gap(sim: Colony, settler: Settler, place: Building) -> float:
+	return Reach.for_someone(sim, settler, place)
 
 
 ## The closest store with something to eat as it comes, or null. Nobody settles for
@@ -383,7 +384,7 @@ static func _cold_store_for(sim: Colony, settler: Settler) -> Building:
 		cooking = sim.buildings.filter(func(each: Building) -> bool:
 			return each.job() == Defs.Job.COOK and not sim.workers_at(each.id).is_empty() and Kitchens.can_cook(each)
 		)
-	if cooking.any(func(each: Building) -> bool: return not _is_far(settler, each)):
+	if cooking.any(func(each: Building) -> bool: return not _is_far(sim, settler, each)):
 		return null
 	var claims := Claims.of(sim)
 	for foods: Array[B.Good] in [B.FRESH, B.FOODS]:
@@ -397,7 +398,7 @@ static func _cold_store_for(sim: Colony, settler: Settler) -> Building:
 				best = store
 				best_gap = gap
 		if best != null:
-			return best if cooking.is_empty() or not _is_far(settler, best) else null
+			return best if cooking.is_empty() or not _is_far(sim, settler, best) else null
 	return null
 
 

@@ -114,6 +114,9 @@ static func _kept_clear(sim: Colony) -> Dictionary[Vector2i, bool]:
 	for burned in sim.ashes:
 		for cell in WorldMap.cells_in(Rect2i(burned[0], burned[1], burned[2], burned[3])):
 			cells[cell] = true
+	cells.merge(sim.map.roads)
+	for cell in sim.map.road_plan:
+		cells[cell] = true
 	return cells
 
 

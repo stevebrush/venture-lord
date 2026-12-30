@@ -96,7 +96,7 @@ const WORK := {
 	Settler.Task.CHOP: ["chop", "axe"], Settler.Task.BUILD: ["hammer", "hammer"], Settler.Task.COOK: ["stir", ""],
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
 	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"], Settler.Task.HERD: ["stand", ""], Settler.Task.TEND: ["hoe", "hoe"],
-	Settler.Task.SMOKE: ["stir", ""], Settler.Task.BREW: ["stir", ""], Settler.Task.TAR: ["stir", ""], Settler.Task.GRUB: ["hoe", "hoe"], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
+	Settler.Task.SMOKE: ["stir", ""], Settler.Task.BREW: ["stir", ""], Settler.Task.TAR: ["stir", ""], Settler.Task.GRUB: ["hoe", "hoe"], Settler.Task.ROAD: ["hoe", "hoe"], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
 	Settler.Task.SPLIT: ["hammer", "hammer"], Settler.Task.GUARD: ["stand", "musket"], Settler.Task.DRILL: ["stand", "musket"], Settler.Task.MEND: ["hammer", "hammer"],
 }
 

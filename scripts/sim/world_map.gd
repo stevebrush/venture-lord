@@ -72,6 +72,13 @@ var river_name := ""
 
 var walled: Dictionary[Vector2i, bool] = {}  ## Inside a graveyard. People go round it. Not saved.
 
+## On trial, in Survival: roads, and those that are only planned, with the work done so far on each cell. See roads.gd.
+var roads: Dictionary[Vector2i, bool] = {}
+var road_plan: Dictionary[Vector2i, int] = {}
+var road_changes := 0  ## Goes up with each change to either, so that a view can tell when to look again. Not saved.
+
+var road_reach: Dictionary[Rect2i, Dictionary] = {}  ## How far each building is from the cells of its road. See reach.gd. Not saved.
+
 var _astar := AStarGrid2D.new()
 var _water: AStarGrid2D = null  ## The same for a boat. Made when it is first wanted.
 var _slopes := PackedByteArray()  ## See slope_at().
@@ -254,6 +261,8 @@ func is_ground(cell: Vector2i) -> bool:
 
 
 func move_cost(cell: Vector2i) -> float:
+	if roads.has(cell):
+		return (B.COST_OPEN + _slopes[index_of(cell)] * B.COST_SLOPE) * B.COST_ROAD
 	var kind := terrain_at(cell)
 	var cost := B.COST_MARSH if kind == Terrain.MARSH else (B.COST_FORD if kind == Terrain.FORD else B.COST_OPEN)
 	if trees.has(cell):
@@ -267,13 +276,41 @@ func _path_cost(cell: Vector2i) -> float:
 	return move_cost(cell) + (B.COST_WALLED if walled.has(cell) else 0.0)
 
 
+## The same as path-finding needs it. It never looks for a way easier than 1 a cell, so once there are roads, all costs go up alike.
+func _weight(cell: Vector2i) -> float:
+	return _path_cost(cell) if roads.is_empty() else _path_cost(cell) / B.COST_ROAD
+
+
+func lay_road(cell: Vector2i) -> void:
+	road_plan.erase(cell)
+	trees.erase(cell)
+	stumps.erase(cell)
+	roads[cell] = true
+	_change_road(cell, roads.size() == 1)
+
+
+## Takes up a road, or a plan for one.
+func drop_road(cell: Vector2i) -> void:
+	if road_plan.erase(cell):
+		road_changes += 1
+	if roads.erase(cell):
+		_change_road(cell, roads.is_empty())
+
+
+func _change_road(cell: Vector2i, is_all: bool) -> void:
+	road_changes += 1
+	road_reach.clear()
+	for each: Vector2i in cells_in(WHOLE) if is_all else [cell]:
+		_astar.set_point_weight_scale(each, _weight(each))
+
+
 func fell_tree(cell: Vector2i) -> void:
 	trees.erase(cell)
 	marked.erase(cell)
 	cuts.erase(cell)
 	girdled.erase(cell)
 	stumps[cell] = true
-	_astar.set_point_weight_scale(cell, _path_cost(cell))
+	_astar.set_point_weight_scale(cell, _weight(cell))
 
 
 func clear_stumps(rect: Rect2i) -> void:
@@ -284,6 +321,7 @@ func clear_stumps(rect: Rect2i) -> void:
 func block(rect: Rect2i) -> void:
 	for cell in cells_in(rect):
 		solid[cell] = true
+		drop_road(cell)
 		_open[index_of(cell)] = 0
 		stumps.erase(cell)
 		_astar.set_point_solid(cell, true)
@@ -297,7 +335,7 @@ func wall_in(rect: Rect2i, is_walled := true) -> void:
 			walled[cell] = true
 		else:
 			walled.erase(cell)
-		_astar.set_point_weight_scale(cell, _path_cost(cell))
+		_astar.set_point_weight_scale(cell, _weight(cell))
 
 
 ## Opens ground up again once what stood on it is gone.
@@ -306,7 +344,7 @@ func unblock(rect: Rect2i) -> void:
 		solid.erase(cell)
 		_open[index_of(cell)] = int(terrain_at(cell) > Terrain.SHALLOW and slope_at(cell) < B.STEEP)
 		_astar.set_point_solid(cell, not is_walkable(cell))
-		_astar.set_point_weight_scale(cell, _path_cost(cell))
+		_astar.set_point_weight_scale(cell, _weight(cell))
 	_region = _label_regions()
 
 
@@ -315,11 +353,12 @@ func set_solid(cells: Array[Vector2i], is_solid: bool) -> void:
 	for cell in cells:
 		if is_solid:
 			solid[cell] = true
+			drop_road(cell)
 		else:
 			solid.erase(cell)
 		_open[index_of(cell)] = int(not is_solid and terrain_at(cell) > Terrain.SHALLOW and slope_at(cell) < B.STEEP)
 		_astar.set_point_solid(cell, not is_walkable(cell))
-		_astar.set_point_weight_scale(cell, _path_cost(cell))
+		_astar.set_point_weight_scale(cell, _weight(cell))
 	_region = _label_regions()
 
 
@@ -502,7 +541,7 @@ func rebuild_paths() -> void:
 	_astar.fill_weight_scale_region(WHOLE, 1.0)
 	for cell in cells_in(WHOLE):
 		if is_walkable(cell):
-			_astar.set_point_weight_scale(cell, _path_cost(cell))
+			_astar.set_point_weight_scale(cell, _weight(cell))
 		else:
 			_astar.set_point_solid(cell, true)
 	_region = _label_regions()
@@ -522,6 +561,8 @@ func to_dict() -> Dictionary:
 		"explored": explored.hex_encode(),
 		"marked": _number_list(marked),
 		"stumps": _cell_list(stumps.keys()),
+		"roads": _cell_list(roads.keys()),
+		"road_plan": _number_list(road_plan),
 		"girdled": _cell_list(girdled.keys()),
 		"solid": _cell_list(solid.keys()),
 		"landing": [landing.x, landing.y],
@@ -559,6 +600,10 @@ func from_dict(data: Dictionary) -> void:
 	explored_count = explored.count(1)
 	_read_cells(data["stumps"], stumps)
 	_read_cells(data["girdled"], girdled)
+	_read_cells(data["roads"], roads)
+	_read_numbers(data["road_plan"], road_plan)
+	road_changes += 1
+	road_reach.clear()
 	_read_cells(data["solid"], solid)
 	landing = Vector2i(int(data["landing"][0]), int(data["landing"][1]))
 	seaward = Vector2i(int(data["seaward"][0]), int(data["seaward"][1]))

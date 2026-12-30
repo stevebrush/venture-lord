@@ -126,7 +126,7 @@ static func _closest(sim: Colony, settler: Settler, kinds: Array, within := WITH
 	for place in sim.buildings:
 		if not place.done or place.is_shut() or place.kind not in kinds:
 			continue
-		var gap := Reach.middle(place.rect()).distance_to(Vector2(settler.cell()))
+		var gap := Reach.for_someone(sim, settler, place)
 		if gap <= best_gap and visitors(sim, place).size() < (NinePins.seats(sim) if NinePins.is_one(place) else int(SEATS[place.kind])):
 			best = place
 			best_gap = gap

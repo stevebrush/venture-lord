@@ -32,6 +32,7 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
 const Footfall := preload("res://scripts/sim/footfall.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Roads := preload("res://scripts/sim/roads.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const War := preload("res://scripts/sim/war.gd")
@@ -50,7 +51,7 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 ## What is put down when the Sabbath begins, unless they have something in their hands
 ## to take where it is going.
-const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT, Settler.Task.SPLIT, Settler.Task.MEND, Settler.Task.GRUB]
+const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT, Settler.Task.SPLIT, Settler.Task.MEND, Settler.Task.GRUB, Settler.Task.ROAD]
 
 
 ## Has someone in a field move along to another part of it every so often.
@@ -72,7 +73,7 @@ static func _rest(sim: Colony, settler: Settler) -> void:
 ## How fast someone walks, as a percentage: sick people are slow, and so is everyone in snow.
 static func _walks(sim: Colony, settler: Settler) -> int:
 	var pace := B.SICK_WALKS if settler.sick > 0 else 100
-	return pace * B.SNOW_WALKS / 100 if Winter.is_deep(sim) else pace
+	return pace * B.SNOW_WALKS / 100 if Winter.is_deep(sim) and not sim.map.roads.has(settler.cell()) else pace
 
 
 static func update(sim: Colony, settler: Settler) -> void:
@@ -137,6 +138,8 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Exports.burn(sim, settler)
 		Settler.Task.GRUB:
 			Exports.dig(sim, settler)
+		Settler.Task.ROAD:
+			Roads.lay(sim, settler)
 		Settler.Task.DIG:
 			Mining.dig(sim, settler)
 		Settler.Task.SPLIT:
@@ -190,6 +193,8 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 		_rest(sim, settler)
 		return
 	if Hauling.even_out(sim, settler):
+		return
+	if not _rests_today(sim, settler) and Roads.find_work(sim, settler):
 		return
 	if Winter.fetch_wood(sim, settler) or Households.fill_loft(sim, settler):
 		return

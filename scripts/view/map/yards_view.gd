@@ -70,7 +70,7 @@ func show_state(sim: Colony) -> void:
 	if sim.revision == _seen_revision:
 		return
 	_seen_revision = sim.revision
-	var now := hash(sim.buildings.map(func(each: Building) -> Array: return [each.id, each.done]))
+	var now := sim.map.road_changes + hash(sim.buildings.map(func(each: Building) -> Array: return [each.id, each.done]))
 	if now != _seen_buildings:
 		_seen_buildings = now
 		_lay_out(sim)
@@ -86,7 +86,9 @@ func _lay_out(sim: Colony) -> void:
 		things[cell].queue_free()
 	things.clear()
 	trodden.clear()
-	var built_on: Dictionary[Vector2i, bool] = {}
+	var built_on: Dictionary[Vector2i, bool] = sim.map.roads.duplicate()
+	for cell in sim.map.road_plan:
+		built_on[cell] = true
 	var finished: Array[Building] = []
 	for building in sim.buildings:
 		for cell in WorldMap.cells_in(building.rect()):

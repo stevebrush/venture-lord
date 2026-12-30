@@ -105,14 +105,14 @@ static func served_by(sim: Colony, well: Building) -> Array[Building]:
 
 
 ## Whether cooks somewhere would come to a well here, where people choose their own work.
-static func reaches(well: Rect2i, kitchen: Building) -> bool:
-	return Reach.touches(well, B.WELL_SERVES, kitchen.rect())
+static func reaches(sim: Colony, well: Rect2i, kitchen: Building) -> bool:
+	return Reach.touches(well, B.WELL_SERVES, kitchen.rect(), sim.map)
 
 
 ## The cooking places that a well here reaches, whether or not they need it.
 static func in_reach(sim: Colony, well: Rect2i) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool:
-		return each.job() == Defs.Job.COOK and not each.dismantling and not each.is_ruin() and reaches(well, each)
+		return each.job() == Defs.Job.COOK and not each.dismantling and not each.is_ruin() and reaches(sim, well, each)
 	)
 
 
@@ -141,9 +141,9 @@ static func water_for(sim: Colony, kitchen: Building, planned: Building = null) 
 			best = {"well": null, "cell": bank, "water": water, "far": far, "is_river": is_river}
 			best_score = far + B.WATER_MINDED[water]
 	for well in _wells_with(sim, planned, kitchen):
-		if sim.picks_work and not reaches(well.rect(), kitchen):
+		if sim.picks_work and not reaches(sim, well.rect(), kitchen):
 			continue
-		var far := WorldMap.distance(kitchen.cell, well.cell)
+		var far := minf(WorldMap.distance(kitchen.cell, well.cell), Reach.by_road(sim.map, well.rect(), kitchen.rect()))
 		var score := far + B.WATER_MINDED[well_water(sim, well)]
 		if score <= best_score:
 			best = {"well": well, "cell": well.cell, "water": well_water(sim, well), "far": far, "is_river": false}

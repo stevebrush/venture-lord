@@ -151,7 +151,7 @@ func test_repairs_reach_and_order() -> void:
 	sim.apply_command({"type": "mend_first", "id": store.id, "on": true})
 	check_eq(Repairs._next(sim, shop), store, "what the player wants first")
 	store.cell += sim.map.inland() * int(Repairs.REACH * 2)
-	check(not Repairs.reaches(shop.rect(), store), "it reaches too far")
+	check(not Repairs.reaches(sim, shop.rect(), store), "it reaches too far")
 
 
 func test_repairs_rebuild() -> void:
@@ -184,7 +184,7 @@ func test_repairs_a_wall() -> void:
 		return
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	var wall: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.PALISADE)[0]
-	check(wall.done and Repairs.wears(wall) and Repairs.reaches(shop.rect(), wall), "the wall isn't one to mend")
+	check(wall.done and Repairs.wears(wall) and Repairs.reaches(sim, shop.rect(), wall), "the wall isn't one to mend")
 	wall.wear = 600
 	Repairs.break_down(sim, wall)
 	check(wall.broken and not wall.is_shut() and Repairs.works(wall) < 100, "what a broken wall is good for")

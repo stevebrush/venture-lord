@@ -484,7 +484,7 @@ func _plan_rows() -> Array[Dictionary]:
 	if Patience.breaks_word(_sim, _building.kind, _building.cell):
 		rows.append({"heading": "Your word", "text": "You told the %s that you\nwouldn't build this. They will see it" % _sim.neighbors.people()["name"]})
 	if _sim.picks_work and Repairs.WEARS.has(_building.kind) and _building.kind != Defs.PALISADE and _sim.buildings.any(func(each: Building) -> bool: return each.done and each.kind == Defs.WORKSHOP):
-		var reached := _sim.buildings.any(func(each: Building) -> bool: return each.done and each.kind == Defs.WORKSHOP and Repairs.reaches(each.rect(), _building))
+		var reached := _sim.buildings.any(func(each: Building) -> bool: return each.done and each.kind == Defs.WORKSHOP and Repairs.reaches(_sim, each.rect(), _building))
 		rows.append({"heading": "Repairs", "text": "A workshop reaches here" if reached else "No workshop reaches here"})
 	if _sim.picks_work and int(def["homes"]) > 0 and _building.kind != Defs.HOMESTEAD:
 		rows.append({"heading": "Comfort", "text": _comfort_text()})

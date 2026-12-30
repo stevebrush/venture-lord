@@ -190,6 +190,8 @@ static func patch_problem(sim: Colony, pen: Building, patch: Rect2i) -> String:
 	for cell in WorldMap.cells_in(patch):
 		if not sim.map.in_bounds(cell) or not sim.map.is_explored(cell):
 			return "Nobody has been there"
+		if sim.map.roads.has(cell) or sim.map.road_plan.has(cell):
+			return "There is a road there"
 	for each in sim.buildings:
 		if each != pen and each.kind == Defs.HOG_PEN and is_out(each) and patch_of(each).intersects(patch):
 			return "Other hogs are at work there"

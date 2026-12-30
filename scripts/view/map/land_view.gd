@@ -25,6 +25,7 @@ var ground := ShaderMaterial.new()
 var _tops := PackedFloat32Array()  ## The height of each corner in tiles, sea bed included.
 var _chunks: Dictionary[Vector2i, MeshInstance3D] = {}
 var _edge := MeshInstance3D.new()
+var _seen_roads := -1
 var _kinds: Image  ## What each cell is, as the shader sees it.
 var _kinds_shown: ImageTexture
 
@@ -244,6 +245,27 @@ func _add_stones() -> void:
 ## Call when the ground has changed.
 func show_kinds() -> void:
 	ground.set_shader_parameter("kinds", _picture_of_kinds())
+
+
+## Call when anything may have changed about the roads.
+func show_roads() -> void:
+	if map.road_changes == _seen_roads:
+		return
+	_seen_roads = map.road_changes
+	var picture := Image.create_empty(WorldMap.SIZE, WorldMap.SIZE, false, Image.FORMAT_RGBA8)
+	var ways := Image.create_empty(WorldMap.SIZE, WorldMap.SIZE, false, Image.FORMAT_RGBA8)
+	for cell in map.road_plan:
+		picture.set_pixelv(cell, Color(0, 0, 1, 1))
+	for cell in map.roads:
+		var is_wet := map.terrain_at(cell) == WorldMap.Terrain.MARSH
+		picture.set_pixelv(cell, Color(1, float(is_wet), 0, 1))
+		# Which way the ruts go: along x, along y, or neither where roads meet or turn.
+		var across := map.roads.has(cell + Vector2i.LEFT) or map.roads.has(cell + Vector2i.RIGHT)
+		var down := map.roads.has(cell + Vector2i.UP) or map.roads.has(cell + Vector2i.DOWN)
+		ways.set_pixelv(cell, Color(float(across and not down), float(down and not across), 0, 1))
+	ground.set_shader_parameter("roads", ImageTexture.create_from_image(picture))
+	ground.set_shader_parameter("ways", ImageTexture.create_from_image(ways))
+	ground.set_shader_parameter("has_roads", 0.0 if map.roads.is_empty() and map.road_plan.is_empty() else 1.0)
 
 
 ## Call when there is more dark earth, which is quicker.

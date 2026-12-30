@@ -275,25 +275,25 @@ static func _part_work(building: Building) -> int:
 
 
 ## Whether a workshop that covers `rect` reaches a building.
-static func reaches(rect: Rect2i, building: Building) -> bool:
+static func reaches(sim: Colony, rect: Rect2i, building: Building) -> bool:
 	var from := Kitchens.middle(rect)
 	if building.kind == Defs.PALISADE:
 		return building.up.keys().any(func(cell: Vector2i) -> bool: return Vector2(cell).distance_to(from) <= REACH)
-	return Reach.touches(rect, REACH, building.rect())
+	return Reach.touches(rect, REACH, building.rect(), sim.map)
 
 
 static func in_reach(sim: Colony, rect: Rect2i) -> Array[Building]:
-	return sim.buildings.filter(func(each: Building) -> bool: return wears(each) and reaches(rect, each))
+	return sim.buildings.filter(func(each: Building) -> bool: return wears(each) and reaches(sim, rect, each))
 
 
 ## Whether a workshop's carpenters come to a building, whoever happens to be at it just now.
 static func is_seen_to(sim: Colony, building: Building) -> bool:
-	return sim.buildings.any(func(shop: Building) -> bool: return shop.job() == Defs.Job.MEND and not shop.closed and reaches(shop.rect(), building))
+	return sim.buildings.any(func(shop: Building) -> bool: return shop.job() == Defs.Job.MEND and not shop.closed and reaches(sim, shop.rect(), building))
 
 
 ## Whether one that the player has closed would reach it.
 static func is_shop_closed(sim: Colony, building: Building) -> bool:
-	return sim.buildings.any(func(shop: Building) -> bool: return shop.job() == Defs.Job.MEND and shop.closed and reaches(shop.rect(), building))
+	return sim.buildings.any(func(shop: Building) -> bool: return shop.job() == Defs.Job.MEND and shop.closed and reaches(sim, shop.rect(), building))
 
 
 ## How much of its reliability is lost for good, at its age.

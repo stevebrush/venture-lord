@@ -7,6 +7,7 @@ signal zoomed(by: int)  ## 1 is closer.
 signal news_followed(entry: Dictionary)  ## The player wants to see what some news is about.
 signal raid_shown  ## The player wants to see where the raiders are.
 signal build_toggled
+signal roads_toggled
 signal building_chosen(kind: String)
 signal building_turned
 ## The engineer is to work out how to build this.
@@ -25,7 +26,7 @@ signal people_toggled
 signal explore_toggled
 signal stores_toggled
 
-enum Tool { LOOK, BUILD, WALL, HOGS }
+enum Tool { LOOK, BUILD, WALL, HOGS, ROAD }
 
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -52,6 +53,7 @@ const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const SeedWindow := preload("res://scripts/view/seed_window.gd")
 const SpoilageWindow := preload("res://scripts/view/spoilage_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
+const RoadWindow := preload("res://scripts/view/road_window.gd")
 const PalisadeWindow := preload("res://scripts/view/palisade_window.gd")
 const WallMenu := preload("res://scripts/view/wall_menu.gd")
 const TradeWindow := preload("res://scripts/view/trade_window.gd")
@@ -83,6 +85,7 @@ const TOOL_HINTS := {
 	Tool.BUILD: "Click where it should go. Right-click to stop.",
 	Tool.WALL: "",
 	Tool.HOGS: "Click the ground they should clear. Right-click to stop.",
+	Tool.ROAD: "",
 }
 const MESSAGE_SECONDS := 4.0
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
@@ -94,6 +97,7 @@ const DEV_POSITION := Vector2(12, 52)
 var window: BuildingWindow
 var build: BuildWindow
 var palisade: PalisadeWindow
+var road := RoadWindow.new()
 var wall_menu: WallMenu
 var stores: StoresWindow
 var desk: DeskWindow
@@ -131,6 +135,7 @@ var _speed_buttons: Dictionary[int, Button] = {}
 var _speed := 0
 var _is_planning := false
 var _build_button: Button
+var _roads_button: Button  ## Only where people choose their own work.
 var _mood: Label
 var _mood_bar: ProgressBar
 var _hint: Ticker
@@ -191,6 +196,7 @@ func _ready() -> void:
 	root.add_child(window)
 	palisade = PalisadeWindow.new()
 	root.add_child(palisade)
+	root.add_child(road)
 	wall_menu = WallMenu.new()
 	root.add_child(wall_menu)
 	build = BuildWindow.new()
@@ -269,6 +275,8 @@ func show_state(sim: Colony) -> void:
 	person.refresh(sim)
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
+	_roads_button.visible = sim.picks_work
+	_roads_button.set_pressed_no_signal(_tool == Tool.ROAD)
 	desk.refresh(sim)
 	_desk_button.set_pressed_no_signal(desk.visible)
 	_desk_dot.visible = desk.has_new_advice(sim)
@@ -452,7 +460,7 @@ func show_under_mouse(text: String) -> void:
 	_under_mouse.text = text
 	var is_busy := _message_left > 0.0 or _tool != Tool.LOOK
 	_hint.visible = is_busy
-	_under_mouse.visible = (not is_busy or _tool in [Tool.BUILD, Tool.WALL, Tool.HOGS]) and not placing.visible
+	_under_mouse.visible = (not is_busy or _tool in [Tool.BUILD, Tool.WALL, Tool.HOGS]) and not placing.visible and not road.visible
 
 
 func _show_tool_hint() -> void:
@@ -485,6 +493,8 @@ func _make_top_bar(root: Control) -> void:
 	row.add_child(VSeparator.new())
 	_build_button = _add_tool("Build", func() -> void: build_toggled.emit())
 	_build_dot = Widgets.dot(_build_button)
+	_roads_button = _add_tool("Roads", func() -> void: roads_toggled.emit())
+	_roads_button.tooltip_text = "Draw roads, or remove them (R)"
 	_people_button = _add_tool("People", func() -> void: people_toggled.emit())
 	_stores_button = _add_tool("Stores", func() -> void: stores_toggled.emit())
 	_stores_button.tooltip_text = "Goods, and everything that is built (G)"

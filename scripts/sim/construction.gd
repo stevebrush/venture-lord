@@ -219,6 +219,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "That's off the edge of the map."
 		if not if_all_known and not sim.map.is_explored(spot):
 			return "Nobody has been there yet."
+		if sim.map.roads.has(spot) or sim.map.road_plan.has(spot):
+			return "There is a road here."
 		if sim.map.is_water(spot):
 			return "Can't build on water."
 		if kind == Defs.WELL and sim.map.terrain_at(spot) == WorldMap.Terrain.MARSH:

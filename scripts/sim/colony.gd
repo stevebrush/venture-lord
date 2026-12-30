@@ -52,6 +52,7 @@ const Rats := preload("res://scripts/sim/rats.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Roads := preload("res://scripts/sim/roads.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
@@ -87,7 +88,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 106
+const SAVE_VERSION := 107
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -600,6 +601,8 @@ func is_lost() -> bool:
 ##   {"type": "fit", "id": int, "on": bool}  tight casks at a storehouse, or stone round a well. See fittings.gd
 ##   {"type": "slaughter", "count": int}  so many hogs
 ##   {"type": "send_hogs", "id": int, "cell": Vector2i}  those of a pen to a patch, by its corner, in Survival
+##   {"type": "plan_road", "cells": Array[Vector2i]}  people clear one there, in Survival. What is in the way is left out
+##   {"type": "take_up_road", "cells": Array[Vector2i]}  or gives up the plan for one
 ##   {"type": "call_hogs", "id": int}  home again
 ##   {"type": "forbid_sailors", "on": bool}  whether people may trade with a ship's sailors
 ##   {"type": "send_ship_home"}  before she has done what she came for
@@ -669,6 +672,10 @@ func apply_command(command: Dictionary) -> String:
 			return Clapboard.load_boards(self, command["count"])
 		"load_lumber":
 			return Lading.load_lumber(self, command["count"])
+		"plan_road":
+			return Roads.plan(self, command["cells"])
+		"take_up_road":
+			return Roads.take_up(self, command["cells"])
 		"send_hogs":
 			return Hogs.send(self, command["id"], command["cell"])
 		"call_hogs":

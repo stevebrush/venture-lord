@@ -64,6 +64,7 @@ const WarState := preload("res://scripts/sim/war_state.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WallMenu := preload("res://scripts/view/wall_menu.gd")
+const Roads := preload("res://scripts/sim/roads.gd")
 const WallTool := preload("res://scripts/view/wall_tool.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -142,6 +143,8 @@ var _walls := WallTool.new()  ## The palisade that is being planned.
 var _wall_crew: Array[int] = []  ## Who would begin on it,
 var _wall_crew_for := []  ## and what they were picked for.
 var _mouse := Vector2.ZERO  ## Where it last moved to.
+var _road_from := Colony.NOWHERE  ## Where the road that is being drawn begins,
+var _road_wide := 1  ## and how many cells across it is.
 var _grabbed := -1  ## The corner of it that the mouse went down on, or -1,
 var _grabbed_at := Vector2.ZERO  ## and where that was.
 var _reports_read := 0  ## How many explorers' reports the player has seen.
@@ -210,6 +213,7 @@ func _ready() -> void:
 	_hud.needs.gap_wanted.connect(_go_to_gap)
 	_hud.placing.walking_shown.connect(func(on: bool) -> void: _shows_tracks = on)
 	_hud.build_toggled.connect(toggle_build)
+	_hud.roads_toggled.connect(toggle_roads)
 	_hud.build.closed.connect(toggle_build)
 	_hud.build.set_pictures(_map.picture_of)
 	Unlocked.building_picture = _map.picture_of
@@ -240,6 +244,7 @@ func _ready() -> void:
 	)
 	_hud.window.wall_changed.connect(_change_wall)
 	_hud.palisade.closed.connect(put_tool_away)
+	_hud.road.closed.connect(put_tool_away)
 	_hud.palisade.agreed.connect(_agree_on_wall)
 	_hud.palisade.drawing_turned.connect(func() -> void:
 		_hud.wall_menu.hide()
@@ -472,6 +477,7 @@ func _process(delta: float) -> void:
 	if sim.building_by_id(_selected) == null:
 		_selected = 0  # It was abandoned.
 	_hud.palisade.visible = _tool == Hud.Tool.WALL
+	_hud.road.visible = _tool == Hud.Tool.ROAD
 	_hud.wall_menu.visible = _hud.wall_menu.visible and _tool == Hud.Tool.WALL
 	_hud.window.visible = _tool == Hud.Tool.LOOK and not _hud.build.visible and (_selected != 0 or _plan != null)
 	_check_plan()
@@ -487,6 +493,9 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_mouse = event.position
+	# Wherever the button is let go, over a window too, or the road would go on following the mouse.
+	if _road_from != Colony.NOWHERE and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_draw_road()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -510,7 +519,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				_release()
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-			if _tool != Hud.Tool.WALL:
+			if _road_from != Colony.NOWHERE:
+				_road_from = Colony.NOWHERE  # Only the stretch being drawn is dropped.
+			elif _tool != Hud.Tool.WALL:
 				put_tool_away()
 			elif _walls.doing == WallTool.Doing.DRAWING and not _walls.corners.is_empty():
 				_walls.back(sim)
@@ -537,7 +548,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_X:
 				toggle_explore()
 			KEY_R:
-				turn_building()
+				if sim.picks_work and _plan == null and _tool in [Hud.Tool.LOOK, Hud.Tool.ROAD]:  # There is nothing to turn.
+					toggle_roads()
+				else:
+					turn_building()
 			KEY_BACKSLASH:
 				_hud.toggle_dev()
 			KEY_ESCAPE:
@@ -757,6 +771,7 @@ func set_tool(tool: Hud.Tool, kind := "") -> void:
 	_kind = kind
 	_checked_revision = -1
 	_grabbed = -1
+	_road_from = Colony.NOWHERE
 	_hud.wall_menu.hide()
 	if tool == Hud.Tool.WALL:
 		_walls.open(sim)
@@ -764,7 +779,7 @@ func set_tool(tool: Hud.Tool, kind := "") -> void:
 		_walls.put_down(sim)
 	_map.cursor.clear_area()
 	_map.show_ghost(null)
-	if tool in [Hud.Tool.BUILD, Hud.Tool.WALL]:
+	if tool in [Hud.Tool.BUILD, Hud.Tool.WALL, Hud.Tool.ROAD]:
 		_hud.window.show_overview()
 		_hud.explore.hide()
 	_hud.show_tool(tool, tool == Hud.Tool.BUILD and Defs.can_turn(kind))
@@ -860,6 +875,15 @@ func toggle_people() -> void:
 
 
 ## Opens or closes the list of what can be built.
+## Starts drawing roads, or goes back to the game.
+func toggle_roads() -> void:
+	if _tool == Hud.Tool.ROAD:
+		put_tool_away()
+		return
+	_close_windows()
+	set_tool(Hud.Tool.ROAD)
+
+
 func toggle_build() -> void:
 	if _hud.build.visible:
 		_hud.build.hide()
@@ -1060,6 +1084,9 @@ func _press(at: Vector2) -> void:
 				open_building(sim.building_at(cell).id)
 			else:
 				_place(_kind, _footprint(cell).position)
+		Hud.Tool.ROAD:
+			if WorldMap.WHOLE.has_point(cell):
+				_road_from = cell
 		Hud.Tool.HOGS:
 			if command({"type": "send_hogs", "id": _selected, "cell": Hogs.patch_round(sim, cell).position}):
 				put_tool_away()
@@ -1074,6 +1101,8 @@ func _press(at: Vector2) -> void:
 				open_building(Trading.meeting_place(sim).id)
 			elif building != null:
 				open_building(building.id)
+			elif _plan == null and (sim.map.roads.has(cell) or sim.map.road_plan.has(cell)) and not _hud.window.is_choosing_workers():
+				toggle_roads()
 			elif not _hud.window.is_choosing_workers():
 				open_building(0)
 
@@ -1081,6 +1110,47 @@ func _press(at: Vector2) -> void:
 func _release() -> void:
 	if _grabbed >= 0:
 		_let_go_of_corner()
+
+
+# --- Drawing a road ----------------------------------------------------------
+
+
+## The cells between where the button went down and the mouse, or the one under it.
+func _road_cells() -> Array[Vector2i]:
+	var cell := _map.cell_at(_mouse)
+	return Roads.line(_road_from if _road_from != Colony.NOWHERE else cell, cell, _road_wide)
+
+
+func _is_removing_road() -> bool:
+	return _hud.road.removes.button_pressed or Input.is_key_pressed(KEY_SHIFT)
+
+
+func _draw_road() -> void:
+	command({"type": "take_up_road" if _is_removing_road() else "plan_road", "cells": _road_cells()})
+	_road_from = Colony.NOWHERE
+
+
+## Green where there will be a road, and red where something is in the way, which is left out, or where one would be taken up.
+func _show_road() -> void:
+	var is_drawing := _road_from != Colony.NOWHERE
+	var good: Array[Vector2i] = []
+	var bad: Array[Vector2i] = []
+	var why := ""
+	if is_drawing or get_viewport().gui_get_hovered_control() == null:  # The mouse may be on its way to a button.
+		var cells := _road_cells()
+		if _is_removing_road():
+			bad = cells.filter(func(cell: Vector2i) -> bool: return sim.map.roads.has(cell) or sim.map.road_plan.has(cell))
+		else:
+			good = Roads.can_have(sim, cells)
+			bad = cells.filter(func(cell: Vector2i) -> bool: return Roads.problem(sim, cell) != "")
+			why = "There is a road here already." if bad.is_empty() else Roads.problem(sim, bad[0])
+			if Roads.lumber_for(sim, good) > Construction.lumber_to_spare(sim):
+				why = "Logs for the marsh take %d lumber, and there isn't so much to spare." % Roads.lumber_for(sim, good)
+				bad = cells
+				good = []
+	_map.outline_cells(_map.cursor, good, Outline.GOOD)
+	_map.outline_cells(_map.selection, bad, Outline.BAD)
+	_hud.road.refresh(sim, good, is_drawing, _is_removing_road(), why)
 
 
 # --- Planning a palisade -----------------------------------------------------
@@ -1256,6 +1326,8 @@ func _show_mouse(mouse: Vector2) -> void:
 			_spot_color = _color_for(plan)
 			_map.show_ghost(plan if _spot_problem == "" else null, _has_drawback(plan))
 		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
+	elif _tool == Hud.Tool.ROAD:
+		_show_road()
 	elif _tool == Hud.Tool.HOGS and sim.building_by_id(_selected) != null:
 		var patch := Hogs.patch_round(sim, cell)
 		_map.outline(_map.cursor, patch, Outline.GOOD if Hogs.patch_problem(sim, sim.building_by_id(_selected), patch) == "" else Outline.BAD)
@@ -1280,7 +1352,7 @@ func _show_mouse(mouse: Vector2) -> void:
 	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0], _givers)
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
-	elif _tool == Hud.Tool.WALL:
+	elif _tool in [Hud.Tool.WALL, Hud.Tool.ROAD]:
 		pass
 	elif _plan != null:
 		_map.show_marked_out(_plan, _plan_is_poor, get_process_delta_time())
@@ -1295,6 +1367,9 @@ func _show_mouse(mouse: Vector2) -> void:
 
 ## Where people walk, while a building is being placed, and whose way it would be in. Only if the player asks.
 func _show_tracks(cell: Vector2i) -> void:
+	if _tool == Hud.Tool.ROAD:  # So that the player sees where one is wanted.
+		_map.tracks.show_tracks(sim, Rect2i())
+		return
 	var is_choosing := _tool == Hud.Tool.BUILD
 	if not _shows_tracks or not sim.picks_work or not is_choosing and _plan == null:
 		_map.tracks.hide_tracks()
@@ -1443,6 +1518,7 @@ func _work_out_needs() -> void:
 	var there := []
 	for each in sim.buildings:
 		there.append([each.id, each.kind, each.done, each.dismantling, each.closed, each.is_shut(), each.has_cabin()])
+	there.append(sim.map.road_changes)
 	var now := hash(there)
 	if now == _needs_for:
 		return
@@ -1455,8 +1531,8 @@ func _work_out_needs() -> void:
 			if each.dismantling or each.closed or each.is_ruin() or part not in JobRating.wants(each):
 				continue
 			var from := JobRating.closest(sim, each.rect(), part, true)
-			if from != null and JobRating.is_near(each.rect(), from):
-				pairs.append([from.id, each.id, Reach.gap(from.rect(), each.rect()) / JobRating.within(from.kind)])
+			if from != null and JobRating.is_near(sim, each.rect(), from):
+				pairs.append([from.id, each.id, Reach.gap(from.rect(), each.rect(), sim.map) / JobRating.within(from.kind)])
 		_covered[part] = [pairs, ids.call(JobRating.givers(sim, part))]
 		_worth[part] = JobRating.covered(sim, part)
 	_worth[NeedToggles.ALL] = JobRating.worth(sim)
@@ -1525,7 +1601,7 @@ func _show_effects(cell: Vector2i) -> void:
 	var within := Nuisance.within(nuisance) if nuisance != Nuisance.Kind.NONE else _reach_of(place.kind)
 	var reached: Dictionary[Vector2i, int] = {}
 	if within > 0.0:
-		for each in Reach.cells(rect, within):
+		for each in Reach.cells(rect, within, sim.map if nuisance == Nuisance.Kind.NONE and _goes_by_road(place.kind) else null):
 			reached[each] = 1
 	_map.show_reach_of(reached, nuisance != Nuisance.Kind.NONE)
 	var stumps: Array[Vector2i] = []
@@ -1537,7 +1613,7 @@ func _show_effects(cell: Vector2i) -> void:
 	for id in _helped:
 		var other := sim.building_by_id(id)
 		if other != null:
-			pulls[id] = Reach.gap(rect, other.rect()) / maxf(1.0, _reach_of(place.kind))
+			pulls[id] = Reach.gap(rect, other.rect(), sim.map if _goes_by_road(place.kind) else null) / maxf(1.0, _reach_of(place.kind))
 	_map.show_arcs(rect, hash([place.id, place.kind]), pulls, _harmed, _harmed_by)
 	if not is_placing and _map.bands.visible:
 		_map.show_icons(Rect2i(), [], [], false)  # The bands and the window say it.
@@ -1558,7 +1634,7 @@ func _show_bands(place: Building) -> void:
 		var closest := JobRating.closest(sim, place.rect(), part, not place.done)
 		if closest == null:
 			continue
-		to[part] = [closest.id, Reach.gap(closest.rect(), place.rect()) / JobRating.within(closest.kind)]
+		to[part] = [closest.id, Reach.gap(closest.rect(), place.rect(), sim.map) / JobRating.within(closest.kind)]
 		if part not in _near:
 			_too_far.append(part)
 	_map.show_bands(place.rect(), to)
@@ -1606,17 +1682,22 @@ func _work_out_effects(place: Building, is_placing: bool) -> void:
 func _helped_by(place: Building) -> Array[Building]:
 	if place.kind == Defs.WORKSHOP:
 		return sim.buildings.filter(func(each: Building) -> bool:
-			return Repairs.WEARS.has(each.kind) and not each.dismantling and Repairs.reaches(place.rect(), each)
+			return Repairs.WEARS.has(each.kind) and not each.dismantling and Repairs.reaches(sim, place.rect(), each)
 		)
 	if place.kind == Defs.WELL:
 		return sim.buildings.filter(func(each: Building) -> bool:
-			return each.def()["job"] == Defs.Job.COOK and not each.dismantling and not each.is_ruin() and Water.reaches(place.rect(), each)
+			return each.def()["job"] == Defs.Job.COOK and not each.dismantling and not each.is_ruin() and Water.reaches(sim, place.rect(), each)
 		)
 	if place.kind == Defs.WATCH_HOUSE:
 		return sim.buildings.filter(func(each: Building) -> bool:
 			return (each.is_food_store() or each.kind == Defs.STOREHOUSE and not each.dismantling or sim.picks_work and each.kind == Defs.PUBLIC_HOUSE and not each.dismantling) and Vector2(each.rect().get_center()).distance_to(Vector2(place.rect().get_center())) <= B.WATCH_REACH
 		)
 	return JobRating.served(sim, place.kind, place.rect())
+
+
+## Whether it reaches farther along a road. See reach.gd.
+func _goes_by_road(kind: String) -> bool:
+	return kind in [Defs.WELL, Defs.WORKSHOP] or JobRating.part_of(kind) >= 0
 
 
 ## How far a building reaches. Where people choose their own work, what gives them a bed, food, a church or company counts
@@ -1684,6 +1765,8 @@ func _is_too_close(plan: Building) -> bool:
 func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	if _tool == Hud.Tool.WALL:
 		return _describe_wall(cell)
+	if _tool == Hud.Tool.ROAD:
+		return ""  # Its window says it.
 	if _tool == Hud.Tool.HOGS:
 		var pen := sim.building_by_id(_selected)
 		var why_not := Hogs.patch_problem(sim, pen, Hogs.patch_round(sim, cell)) if pen != null else ""
@@ -1815,6 +1898,10 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	var pen_out := Hogs.at_work_in(sim, Rect2i(cell, Vector2i.ONE))
 	if pen_out != null:
 		return "Hogs at work: dark earth in about %s" % Widgets.days(Hogs.days_for(sim, pen_out, pen_out.rooted))
+	if sim.map.roads.has(cell):
+		return "Road: people walk twice as fast"
+	if sim.map.road_plan.has(cell):
+		return "A road is to go here"
 	if sim.map.marked.has(cell):
 		var owner := sim.building_by_id(sim.map.marked[cell])
 		return "Tree, marked for the %s" % owner.title().to_lower()

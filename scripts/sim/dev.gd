@@ -463,7 +463,11 @@ static func _finish(sim: Colony, id: int) -> String:
 	var sites := sim.buildings.filter(func(site: Building) -> bool:
 		return not site.done and not site.is_ruin() and (id == 0 or site.id == id)
 	)
-	if sites.is_empty():
+	if id == 0:
+		for cell: Vector2i in sim.map.road_plan.keys():
+			sim.map.lay_road(cell)
+			sim.revision += 1
+	if sites.is_empty() and (id != 0 or sim.map.roads.is_empty()):
 		return "There's nothing to finish."
 	for site: Building in sites:
 		if site.dismantling:

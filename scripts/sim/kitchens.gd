@@ -134,14 +134,18 @@ static func good_back(place: Building) -> B.Good:
 static func only_near(sim: Colony, place: Building) -> int:
 	var here := middle(place.rect())
 	var others: Array[Vector2] = []
+	var other_places: Array[Rect2i] = []
 	for each in sim.buildings:
 		if each != place and each.job() == Defs.Job.COOK and not is_unmanned(sim, each):
 			others.append(middle(each.rect()))
+			other_places.append(each.rect())
 	var is_only := func(at: Vector2, reach := B.EATS_WITHIN) -> bool:
 		return at.distance_to(here) <= reach and not others.any(func(other: Vector2) -> bool: return at.distance_to(other) <= reach)
+	var eats_at := func(cooks: Rect2i, site: Rect2i) -> bool:
+		return middle(cooks).distance_to(middle(site)) <= B.EATS_WITHIN or Reach.by_road(sim.map, cooks, site) <= B.EATS_WITHIN
 	var sites: Dictionary[int, bool] = {}  # By id, those whose people count.
 	for site in sim.buildings:
-		if site != place and is_only.call(middle(site.rect())):
+		if site != place and eats_at.call(place.rect(), site.rect()) and not other_places.any(func(other: Rect2i) -> bool: return eats_at.call(other, site.rect())):
 			sites[site.id] = true
 	for cell in sim.map.marked:
 		if not sites.has(sim.map.marked[cell]) and is_only.call(Vector2(cell)):
@@ -233,7 +237,7 @@ static func far_to(sim: Colony, place: Building, goods: Array) -> float:
 static func is_by_a_well(sim: Colony, rect: Rect2i) -> bool:
 	var places := sim.buildings.filter(func(each: Building) -> bool: return each.done and each.kind in [Defs.WELL, Defs.WATER_HOUSE])
 	if sim.picks_work:
-		return places.any(func(well: Building) -> bool: return Reach.touches(well.rect(), B.WELL_SERVES, rect))
+		return places.any(func(well: Building) -> bool: return Reach.touches(well.rect(), B.WELL_SERVES, rect, sim.map))
 	return places.any(func(well: Building) -> bool: return middle(rect).distance_to(middle(well.rect())) <= B.KITCHEN_REACH)
 
 

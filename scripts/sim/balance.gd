@@ -190,6 +190,7 @@ const COST_MARSH := 1.5
 const COST_FORD := 1.5  ## Knee deep.
 const COST_TREE := 1.0  ## Added to the ground's own cost.
 const COST_WALLED := 30.0  ## Added, when choosing a way, inside a graveyard's wall.
+const COST_ROAD := 0.5  ## On trial: of what the bare ground would cost, on a road.
 const COST_SLOPE := 0.5  ## The same, for each step from the bottom of a slope to the top.
 const FIELD_SLOPE := 1  ## Steps in one cell that corn can still be planted on.
 const STEEP := 3  ## Steps in one cell that nobody can climb.

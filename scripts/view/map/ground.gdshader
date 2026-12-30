@@ -3,6 +3,9 @@ render_mode diffuse_lambert, specular_disabled;
 
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D kinds : repeat_disable, filter_linear;
+uniform sampler2D roads : repeat_disable, filter_linear;  // Red is road, green its logs, blue where one is planned.
+uniform sampler2D ways : repeat_disable, filter_nearest;  // Red runs along x and green along z.
+uniform float has_roads = 0.0;
 uniform float size = 96.0;
 uniform float grid = 0.0;  // How strongly the edges of tiles are drawn.
 
@@ -61,6 +64,32 @@ void fragment() {
 	float steep = 1.0 - smoothstep(0.76, 0.85, lean + (fine - 0.5) * 0.10);
 	color = mix(color, bank, steep);
 
+	// Roads: trodden earth with ruts, and logs side by side over a marsh.
+	vec3 road = vec3(0.0);
+	vec2 in_cell = fract(p + 0.5) - 0.5;
+	if (has_roads > 0.5) {
+		road = texture(roads, (p + 0.5 + warp * 0.35) / size).rgb;
+		vec2 way = texture(ways, (p + 0.5) / size).rg;
+		float worn = smoothstep(0.40, 0.62, road.r + (fine - 0.5) * 0.25);
+		vec3 earth = mix(vec3(0.300, 0.225, 0.135), vec3(0.420, 0.330, 0.210), fine) * (0.80 + grain * 0.35);
+		vec2 off = abs(abs(in_cell) - 0.19);
+		float rut = max(way.r * (1.0 - smoothstep(0.02, 0.075, off.y)), way.g * (1.0 - smoothstep(0.02, 0.075, off.x)));
+		earth *= 1.0 - rut * (0.25 + patchy * 0.25);
+		float along = way.g > 0.5 ? p.y : p.x;  // Each log lies across the road.
+		float across = way.g > 0.5 ? in_cell.x : in_cell.y;
+		float log_at = fract(along * 5.0) - 0.5;
+		float number = floor(along * 5.0);
+		float tone = fract(sin(number * 12.99) * 43758.5);
+		vec3 logs = mix(vec3(0.200, 0.140, 0.085), vec3(0.330, 0.245, 0.155), tone) * (0.35 + 0.75 * sqrt(max(0.0, 1.0 - 4.0 * log_at * log_at))) * (0.8 + grain * 0.4);
+		float ends = 1.0 - step(0.43 + tone * 0.06, abs(across));
+		float is_wet = texture(roads, (p + 0.5) / size).g * texture(roads, (p + 0.5) / size).r;
+		color = mix(color, earth, worn * (1.0 - smoothstep(0.35, 0.6, road.g)));
+		color = mix(color, logs, step(0.5, is_wet) * ends);
+		float planned = smoothstep(0.45, 0.55, road.b);
+		color = mix(color, vec3(0.62, 0.54, 0.36), planned * (0.25 + 0.30 * step(0.5, fract((p.x + p.y) * 2.0))));
+		road.r = worn;
+	}
+
 	// Snow lies thinnest in green hollows, where springs rise, on dark earth and in the wet of
 	// a marsh, so that all three can still be told apart, and doesn't lie on banks or where the tide comes.
 	float lies = season_snow * 1.7 - (1.0 - fine * 0.55 - patchy * 0.45) * 0.75;
@@ -70,6 +99,7 @@ void fragment() {
 	float cover = smoothstep(0.05, 0.55, lies) * 0.94;
 	cover *= 1.0 - kind.b * mix(0.95, 0.35, smoothstep(0.35, 0.65, fine));
 	cover *= 1.0 - kind.a * mix(0.85, 0.15, smoothstep(0.35, 0.65, fine));
+	cover *= 1.0 - road.r * mix(0.85, 0.35, fine);  // It is trodden away.
 	color = mix(color, vec3(0.80, 0.83, 0.87) * (0.90 + fine * 0.10 + grain * 0.10), cover);
 
 	vec2 to_edge = abs(fract(p + 0.5) - 0.5);

@@ -84,7 +84,7 @@ static func _go_and_dig(sim: Colony, settler: Settler, claims: Claims, kiln: Bui
 static func dig(sim: Colony, settler: Settler) -> void:
 	var kiln := sim.building_by_id(settler.site)
 	if kiln == null or not kiln.done or not sim.map.stumps.has(settler.target):
-		_carry_in(sim, settler, kiln)
+		carry_in(sim, settler, kiln)
 		return
 	var dug: int = sim.map.cuts.get(settler.target, 0) + 1
 	if dug < DIG:
@@ -97,10 +97,10 @@ static func dig(sim: Colony, settler: Settler) -> void:
 	settler.carrying = B.Good.STUMP
 	if settler.load < Carts.HOLDS and Carts.has_one(sim, settler) and _go_and_dig(sim, settler, Claims.of(sim), kiln):
 		return
-	_carry_in(sim, settler, kiln)
+	carry_in(sim, settler, kiln)
 
 
-static func _carry_in(sim: Colony, settler: Settler, kiln: Building) -> void:
+static func carry_in(sim: Colony, settler: Settler, kiln: Building) -> void:
 	if settler.carrying == B.Good.NONE or kiln == null or not kiln.done:
 		Tasks.give_up(sim, settler)
 		return

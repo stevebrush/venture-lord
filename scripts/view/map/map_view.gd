@@ -222,7 +222,10 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		if sim.map.dark.size() != _seen_dark:  # The neighbors have left their clearing, or hogs have rooted it up.
 			_seen_dark = sim.map.dark.size()
 			land.show_dark()
-		forest.refresh(_built_on)
+		var bare := _built_on.duplicate()
+		bare.merge(sim.map.roads)
+		forest.refresh(bare)
+		land.show_roads()
 		_mark_trees(sim, camp_id, is_choosing)
 		buildings.show_piles(sim)
 		buildings.show_dead(sim)

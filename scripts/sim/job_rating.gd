@@ -44,8 +44,8 @@ static func within(kind: String) -> float:
 
 
 ## Whether a building is near enough to count for a place of work.
-static func is_near(rect: Rect2i, building: Building) -> bool:
-	return Reach.touches(building.rect(), within(building.kind), rect)
+static func is_near(sim: Colony, rect: Rect2i, building: Building) -> bool:
+	return Reach.touches(building.rect(), within(building.kind), rect, sim.map)
 
 
 ## The closest place that gives one of them, however far off, or null. Any that is near enough comes before one that isn't. For food it is a cook fire or kitchen, if one is near
@@ -53,7 +53,7 @@ static func is_near(rect: Rect2i, building: Building) -> bool:
 static func closest(sim: Colony, rect: Rect2i, part: Part, planned := false) -> Building:
 	if part == Part.FOOD:
 		var cooks := _closest_of(sim, rect, part, planned, true)
-		if cooks != null and is_near(rect, cooks):
+		if cooks != null and is_near(sim, rect, cooks):
 			return cooks
 	return _closest_of(sim, rect, part, planned, false)
 
@@ -65,8 +65,8 @@ static func _closest_of(sim: Colony, rect: Rect2i, part: Part, planned: bool, on
 			continue
 		if not gives(each, part, planned):
 			continue
-		if best == null or is_near(rect, each) and not is_near(rect, best) or (
-			is_near(rect, each) == is_near(rect, best) and Reach.gap(each.rect(), rect) < Reach.gap(best.rect(), rect)
+		if best == null or is_near(sim, rect, each) and not is_near(sim, rect, best) or (
+			is_near(sim, rect, each) == is_near(sim, rect, best) and Reach.gap(each.rect(), rect, sim.map) < Reach.gap(best.rect(), rect, sim.map)
 		):
 			best = each
 	return best
@@ -76,7 +76,7 @@ static func _closest_of(sim: Colony, rect: Rect2i, part: Part, planned: bool, on
 static func parts(sim: Colony, rect: Rect2i, planned := false) -> Array[Part]:
 	var found: Array[Part] = []
 	for part: Part in Part.values():
-		if sim.buildings.any(func(each: Building) -> bool: return gives(each, part, planned) and is_near(rect, each)):
+		if sim.buildings.any(func(each: Building) -> bool: return gives(each, part, planned) and is_near(sim, rect, each)):
 			found.append(part)
 	return found
 
@@ -130,7 +130,7 @@ static func is_service(building: Building) -> bool:
 static func served(sim: Colony, kind: String, rect: Rect2i) -> Array[Building]:
 	var given := Part.values().filter(func(part: Part) -> bool: return kind in GIVEN_BY[part])
 	return sim.buildings.filter(func(each: Building) -> bool:
-		if each.dismantling or each.is_ruin() or each.rect() == rect or not Reach.touches(rect, within(kind), each.rect()):
+		if each.dismantling or each.is_ruin() or each.rect() == rect or not Reach.touches(rect, within(kind), each.rect(), sim.map):
 			return false
 		if each.kind == Defs.HOMESTEAD:
 			return given.has(Part.FAITH)
@@ -147,7 +147,7 @@ static func givers(sim: Colony, part: Part) -> Array[Building]:
 static func covered(sim: Colony, part: Part) -> Dictionary[Vector2i, int]:
 	var found: Dictionary[Vector2i, int] = {}
 	for each in givers(sim, part):
-		for cell in Reach.cells(each.rect(), within(each.kind)):
+		for cell in Reach.cells(each.rect(), within(each.kind), sim.map):
 			found[cell] = 1
 	return found
 

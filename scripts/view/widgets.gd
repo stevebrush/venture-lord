@@ -668,6 +668,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "burning tar"
 		Settler.Task.GRUB:
 			return "digging up stumps"
+		Settler.Task.ROAD:
+			return "clearing a road"
 		Settler.Task.SMOKE:
 			return "smoking fish and meat"
 		Settler.Task.COOPER:

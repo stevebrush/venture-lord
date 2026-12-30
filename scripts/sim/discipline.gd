@@ -72,7 +72,7 @@ static func _store_to_rob(sim: Colony, settler: Settler) -> Building:
 
 ## Once a day for each person: whether they set out to steal, or run off.
 static func update(sim: Colony, settler: Settler) -> void:
-	settler.idle_days = settler.idle_days + 1 if settler.is_idle() and not Crews.has_own_work(sim, settler) else 0
+	settler.idle_days = settler.idle_days + 1 if settler.is_idle() and settler.task != Settler.Task.ROAD and not Crews.has_own_work(sim, settler) else 0
 	settler.low_days = settler.low_days + 1 if settler.morale < B.DESERTS_BELOW else 0
 	if _may_desert(sim, settler):
 		return
