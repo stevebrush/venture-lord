@@ -112,7 +112,7 @@ static func tell_of_places(sim: Colony) -> void:
 		sim.map.explore(spot, ceili(B.HOLLOW_SIZE) + 2)
 	for spot: Vector2i in earth + greens:
 		sim.map.told[spot] = true
-	sim.tell({"kind": "told", "fields": earth.size(), "greens": greens.size()})
+	sim.tell({"kind": "told", "fields": earth.size(), "greens": greens.size()}, (earth + greens)[0] if not (earth + greens).is_empty() else Colony.NOWHERE)
 
 
 static func _shuffle(sim: Colony, list: Array[int]) -> void:

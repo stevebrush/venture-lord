@@ -258,5 +258,5 @@ static func take(sim: Colony, card: Card, name: String) -> void:
 			who.hates = Defs.Work.NONE
 			if card == Card.CHAPLAIN:
 				who.demeanor = B.Demeanor.STEADY
-			sim.tell({"kind": "stayed", "name": name, "card": card})
+			sim.tell({"kind": "stayed", "name": name, "card": card}, who)
 	sim.revision += 1

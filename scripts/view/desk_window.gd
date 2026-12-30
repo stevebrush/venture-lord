@@ -10,10 +10,12 @@ signal sailors_ruled(on: bool)
 signal lumber_loaded(count: int)  ## On the ship that waits.
 signal boards_loaded(count: int)  ## The same, of clapboard.
 signal building_chosen(id: int)
+signal news_followed(entry: Dictionary)
 signal ordered(order: Dictionary)  ## Anything else, as a command.
 
-enum Tab { ORDERS, STANDING, RULES, ADVICE }
+enum Tab { ORDERS, STANDING, RULES, ADVICE, MESSAGES }
 
+const NewsWords := preload("res://scripts/view/news_words.gd")
 const Advice := preload("res://scripts/view/advice.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -34,11 +36,12 @@ const Food := preload("res://scripts/sim/food.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 
-const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice"}
+const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice", Tab.MESSAGES: "Messages"}
 const WIDTH := 460.0
 const LUMBER_LOAD := 5  ## Put aboard at a time.
 const ADVICE_FADES := 30  ## Days until something said before is news again.
 const HEIGHT := 372.0
+const SHOW := 100.0  ## Room for the button beside a message.
 const BAR := 20.0  ## Room for the scroll bar.
 const FACE := Vector2(60, 72)
 const BONUS := -1  ## In place of an order, for what London would be glad of.
@@ -67,6 +70,9 @@ var _opinion: ProgressBar
 var _term: Label
 var _would_be: Label
 var _matters: Judgment
+var told: Array[Dictionary] = []  ## The news of late, as news_words.gd gives it.
+var _messages: VBoxContainer
+var _messages_for := []  ## What the list of it was last made for.
 var _advice: Array[Label] = []
 var _advisers: Array[Dictionary] = []  ## The "row" for each of those, the "face" and its "dot".
 var _advice_fresh: Dictionary[String, bool] = {}  ## What was new when the page was opened.
@@ -96,6 +102,7 @@ func _init() -> void:
 	var advice := _scrolling(_pages[Tab.ADVICE])
 	for i in Advice.MOST:
 		_add_adviser(advice)
+	_messages = _scrolling(_pages[Tab.MESSAGES])
 
 
 ## A list that can be longer than the page.
@@ -159,6 +166,40 @@ func refresh(sim: Colony) -> void:
 					_advice[i].text = Widgets.says(said[i][0], said[i][1])
 					_advisers[i]["face"].texture = Portrait.of(said[i][0])
 					_advisers[i]["dot"].visible = _advice_fresh.has(said[i][1])
+		Tab.MESSAGES:
+			_show_messages(sim)
+
+
+## Everything that the bar at the foot of the screen has said of late, the newest first.
+func _show_messages(sim: Colony) -> void:
+	var now := [sim.news_count, sim.buildings.size(), sim.settlers.size(), sim.war.battle != null, told.size()]
+	if now == _messages_for:
+		return
+	_messages_for = now
+	Widgets.clear(_messages)
+	if told.is_empty():
+		var nothing := _line("Nothing has happened yet.")
+		Widgets.tint(nothing, Widgets.INK_FADED)
+		_messages.add_child(nothing)
+	for i in range(told.size() - 1, -1, -1):
+		var entry := told[i]
+		var can_show := NewsWords.can_show(sim, entry)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		_messages.add_child(row)
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_theme_constant_override("separation", 0)
+		row.add_child(words)
+		words.add_child(Widgets.small(Calendar.text(entry["day"])))
+		var said := _line(entry["text"], WIDTH - BAR - (SHOW if can_show else 0.0))
+		Widgets.tint(said, Widgets.WAX if entry["bad"] else Widgets.INK)
+		words.add_child(said)
+		if can_show:
+			var button := Widgets.button("Show me")
+			button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			button.pressed.connect(func() -> void: news_followed.emit(entry))
+			row.add_child(button)
 
 
 ## What they say, with what they have only just begun to say at the top. What they began to say

@@ -23,6 +23,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const NewsWords := preload("res://scripts/view/news_words.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
@@ -204,6 +205,7 @@ func _ready() -> void:
 	_hud.speed_chosen.connect(set_speed)
 	_hud.zoomed.connect(func(by: int) -> void: _map.eye.change_zoom(by, get_viewport().get_visible_rect().size / 2.0))
 	_hud.raid_shown.connect(_show_the_raid)
+	_hud.news_followed.connect(_show_news_of)
 	_hud.needs.chosen.connect(func(view: int) -> void: _view = view)
 	_hud.needs.gap_wanted.connect(_go_to_gap)
 	_hud.placing.walking_shown.connect(func(on: bool) -> void: _shows_tracks = on)
@@ -700,6 +702,30 @@ func _watch_the_fight() -> void:
 func _show_the_raid() -> void:
 	if sim.war.battle != null and not _map.eye.locked:
 		_map.eye.glide_to(Vector2(sim.war.battle.place), TOWN_ZOOM)
+
+
+## Shows the player what some news is about.
+func _show_news_of(entry: Dictionary) -> void:
+	var item: Dictionary = entry["item"]
+	if _map.eye.locked or not NewsWords.can_show(sim, entry):
+		return
+	if item["kind"] == "raid":
+		_show_the_raid()
+	elif item["kind"] == "far_smoke":
+		if not _hud.explore.visible:
+			toggle_explore()
+	elif item.has("id"):
+		_go_to(item["id"])
+	elif item.has("who"):
+		var who := sim.settler_by_id(item["who"])
+		open_building(0)
+		_close_windows()
+		if sim.picks_work:
+			_hud.person.open(sim, who.id)
+		_map.eye.look_at_place(who.cell())
+	else:
+		put_tool_away()
+		_map.eye.look_at_place(Vector2i(item["x"], item["y"]))
 
 
 ## Everything stops until the player has dealt with the visitors.

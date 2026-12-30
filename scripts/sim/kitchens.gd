@@ -418,5 +418,5 @@ static func build_ovens(sim: Colony, settler: Settler, fire: Building) -> void:
 	fire.work = int(fire.def()["work"])
 	fire.delivered = int(fire.def()["timber"])
 	Crews.release(sim, fire)
-	sim.tell({"kind": "kitchen"})
+	sim.tell({"kind": "kitchen"}, fire)
 	sim.revision += 1

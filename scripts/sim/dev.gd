@@ -515,5 +515,5 @@ static func _ripen(sim: Colony) -> String:
 			Farming.stop_farming(sim, field)
 			field.crop.ripen()
 			ripened += 1
-			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size, "crop": field.crop.kind})
+			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size, "crop": field.crop.kind}, field)
 	return "" if ripened > 0 else "No field has been sown."

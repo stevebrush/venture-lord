@@ -56,7 +56,7 @@ static func bear(sim: Colony, place: Building) -> void:
 	sim.children.append(child)
 	place.children_had += 1
 	place.next_child = _next(sim)
-	sim.tell({"kind": "birth", "name": child["name"], "is_girl": is_girl, "father": father.name, "place": place.title()})
+	sim.tell({"kind": "birth", "name": child["name"], "is_girl": is_girl, "father": father.name, "place": place.title()}, place)
 	sim.revision += 1
 
 
@@ -78,7 +78,7 @@ static func _grow_up(sim: Colony, child: Dictionary) -> void:
 	if place != null:
 		var beside := Tasks.cells_around(sim, place.rect(), 1)
 		who.pos = Vector2(beside[0]) if not beside.is_empty() else who.pos
-	sim.tell({"kind": "grown", "name": who.name, "is_girl": who.is_woman})
+	sim.tell({"kind": "grown", "name": who.name, "is_girl": who.is_woman}, who)
 	sim.revision += 1
 
 

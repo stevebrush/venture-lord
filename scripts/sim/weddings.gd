@@ -5,6 +5,7 @@ extends RefCounted
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
@@ -70,5 +71,6 @@ static func new_day(sim: Colony) -> void:
 	var was := bride.name
 	Newcomers.wed(sim, groom, bride)
 	sim.wed_on = sim.day()
-	sim.tell({"kind": "wedding", "wife": was, "husband": groom.name})
+	var chapel: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.CHAPEL and each.done).front()
+	sim.tell({"kind": "wedding", "wife": was, "husband": groom.name}, chapel)
 	sim.revision += 1

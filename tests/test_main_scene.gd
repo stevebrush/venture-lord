@@ -710,29 +710,76 @@ func _know_everything(sim: Colony) -> void:
 		sim.studied[kind] = int(Defs.DEFS[kind]["study"])
 
 
-## Whatever is told stays as long as ever, however soon something else is told after it.
-func test_news_stays_long_enough() -> void:
+## News comes one thing at a time, in order, stays long enough to be read, and is kept on the desk.
+func test_news_one_at_a_time() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
 	root.add_child(_main)
 	await _frames(3)
-	_hold_still()
+	await _hold_still()
 	var hud := _main._hud
-	hud.skip_news(_main.sim)
-	_main.sim.tell({"kind": "ship_left"})
-	hud._show_news(_main.sim)
-	hud._process(hud.NEWS_SECONDS / 2.0)
-	_main.sim.tell({"kind": "fowl_leave"})
-	hud._show_news(_main.sim)
-	check(hud.news_text().contains("sailed") and hud.news_text().contains("geese"), "the news is '%s'" % hud.news_text())
-	hud._process(hud.NEWS_SECONDS * 0.6)
-	check(not hud.news_text().contains("sailed") and hud.news_text().contains("geese"), "then the news is '%s'" % hud.news_text())
-	hud._process(hud.NEWS_SECONDS)
-	check(not hud._news.visible, "it never goes")
-	for i in hud.NEWS_MOST + 3:
-		_main.sim.tell({"kind": "ship_left"})
-		hud._show_news(_main.sim)
-	check_eq(hud._news_lines.get_child_count(), hud.NEWS_MOST, "things told at once")
+	var sim := _main.sim
+	var bar := hud.messages
+	hud.skip_news(sim)
+	bar.set_process(false)
+	sim.tell({"kind": "ship_left"})
+	sim.tell({"kind": "food_bad", "at": sim.buildings[0].title()}, sim.buildings[0])
+	hud._show_news(sim)
+	check(bar.visible and String(bar.now["text"]).contains("sailed") and bar.waiting.size() == 1, "the first is '%s'" % bar.now)
+	check(not bar.button.visible, "there is something to show of a ship that has gone")
+	for part: float in [bar.MOVES, bar.HURRIES * 0.9]:
+		bar._process(part)
+	check(String(bar.now["text"]).contains("sailed"), "it goes too soon")
+	bar._process(bar.HURRIES * 0.2)
+	bar._process(bar.MOVES)
+	check(String(bar.now["text"]).contains("go bad") and bar.waiting.is_empty(), "the next is '%s'" % bar.now)
+	check(bar.button.visible, "it can't be shown")
+	bar._process(bar.MOVES)
+	bar.is_held = true
+	bar._process(bar.STAYS * 3.0)
+	check(bar.visible, "it goes while a window covers the game")
+	bar.is_held = false
+	await _frames(2)
+	await _click(_middle(bar.button))
+	check_eq(_main._selected, sim.buildings[0].id, "what it shows")
+	bar._process(bar.MOVES)
+	check(not bar.visible, "it never goes")
+
+	# What is too long slides along, and stays until its end has shown.
+	sim.tell({"kind": "families"})
+	hud._show_news(sim)
+	check(bar._line.overrun() > 0.0 and bar._panel.size.x < bar.WIDEST + 60.0, "it is %d wide" % bar._panel.size.x)
+	bar._process(bar.MOVES)
+	bar._process(bar.STAYS * 1.1)
+	check(bar.visible and bar._phase == bar.Phase.STAYING, "it goes before its end has shown")
+	bar.clear()
+
+	# Too many at once are left to the desk, the good news first.
+	sim.tell({"kind": "rats", "name": "Storehouse", "weekly": 3})
+	for i in bar.MOST + 4:
+		sim.tell({"kind": "ship_left"})
+	sim.tell({"kind": "food_bad", "at": "Storehouse"})
+	hud._show_news(sim)
+	check_eq(bar.waiting.size(), bar.MOST, "how many wait")
+	check(String(bar.now["text"]).contains("rats") and String(bar.waiting.back()["text"]).contains("go bad"), "bad news is left out")
+	bar.clear()
+
+	# All of it is on the desk, the newest first, with a button where there is something to show.
+	hud.desk._tab = hud.desk.Tab.MESSAGES
+	if not hud.desk.visible:
+		_main.toggle_desk()
+	hud.desk._tab = hud.desk.Tab.MESSAGES
+	await _frames(3)
+	check_eq(hud.desk._messages.get_child_count(), hud.told.size(), "messages on the desk")
+	check(hud.told.size() >= bar.MOST + 9, "some are missing: %d" % hud.told.size())
+	check(root.get_visible_rect().encloses(hud.desk.get_global_rect()), "the desk runs off the screen")
+	var shown: Array[Dictionary] = []
+	hud.news_followed.connect(func(entry: Dictionary) -> void: shown.append(entry))
+	for row in hud.desk._messages.get_children():
+		if row.get_child_count() > 1:
+			(row.get_child(1) as Button).pressed.emit()
+			break
+	check(shown.size() == 1 and shown[0]["item"].has("id"), "the button on the desk does nothing")
 	_main.queue_free()
 	await _frames(2)
 
@@ -1934,7 +1981,7 @@ func test_saving_and_loading() -> void:
 	await _swapped()
 	check(_main.sim != sim, "the old game is still running")
 	check(_main.sim.to_json() == kept, "the loaded game isn't the one that was saved")
-	check(not _main._hud.report.visible and not _main._hud._news.visible, "old news is told again")
+	check(not _main._hud.report.visible and not _main._hud.messages.visible, "old news is told again")
 	check_eq(_main._map.people.count(), 100, "people drawn after loading")
 	_main.skip_days(2)
 	await _frames(2)

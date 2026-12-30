@@ -136,7 +136,7 @@ static func bury(sim: Colony, settler: Settler) -> void:
 		for each in sim.settlers:
 			if each.site == site.id:
 				Crews.send_home(sim, each)
-		sim.tell({"kind": "graves_full"})
+		sim.tell({"kind": "graves_full"}, site)
 	settler.task = Settler.Task.WANDER
 	settler.path = _way_out(sim, settler.cell(), site)
 	sim.revision += 1

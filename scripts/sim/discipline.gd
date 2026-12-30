@@ -110,12 +110,12 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		settler.punished_until = sim.day() + B.PUNISHED_DAYS
 		sim.deterred_until = sim.day() + B.DETERRED_DAYS
 		sim.thieves_caught += 1
-		sim.tell({"kind": "caught", "name": settler.name, "store": store.title()})
+		sim.tell({"kind": "caught", "name": settler.name, "store": store.title()}, store)
 		_lead_to_stocks(sim, settler, guard)
 		return
 	store.add(Food.first_food(store), -1)
 	sim.thefts += 1
-	sim.tell({"kind": "theft", "store": store.title()})
+	sim.tell({"kind": "theft", "store": store.title()}, store)
 	settler.carrying = B.Good.FOOD
 	settler.load = 1
 	settler.bandit_until = sim.tick_count + B.BANDIT_TICKS

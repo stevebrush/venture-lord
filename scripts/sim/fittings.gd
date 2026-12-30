@@ -162,4 +162,4 @@ static func new_day(sim: Colony) -> void:
 			continue
 		var gone := building.dug + lasts(building)
 		if sim.day() in [gone - WARNED, gone]:
-			sim.tell({"kind": "well_bad", "name": building.title(), "is_bad": sim.day() == gone})
+			sim.tell({"kind": "well_bad", "name": building.title(), "is_bad": sim.day() == gone}, building)

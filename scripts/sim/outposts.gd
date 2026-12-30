@@ -104,5 +104,5 @@ static func look_round(sim: Colony, post: Building) -> void:
 		if not sim.map.known_fish.has(spot) and WorldMap.distance(spot, middle) <= B.OUTPOST_SEES:
 			sim.map.known_fish[spot] = true
 			fish += 1
-	sim.tell({"kind": "outpost", "name": post.title(), "fish": fish})
+	sim.tell({"kind": "outpost", "name": post.title(), "fish": fish}, post)
 	sim.revision += 1

@@ -93,7 +93,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		if sim.rng.randi_range(1, 100000) <= catching:
 			fall_sick(sim, settler, Settler.Cause.CAUGHT)
 			if sick_beside == 1:  # Once for each time it starts to go round.
-				sim.tell({"kind": "going_round", "name": settler.name, "home": sim.building_by_id(Camp.sleeps_at(sim, settler)).title(), "is_out": Camp.sleeps_out(sim, settler)})
+				sim.tell({"kind": "going_round", "name": settler.name, "home": sim.building_by_id(Camp.sleeps_at(sim, settler)).title(), "is_out": Camp.sleeps_out(sim, settler)}, settler)
 			return
 	if settler.tainted <= B.SICKENS_AT:
 		return
@@ -206,7 +206,7 @@ static func sick_at_home(sim: Colony, settler: Settler) -> int:
 ## when nobody else has it from the same cause.
 static func fall_sick(sim: Colony, settler: Settler, cause: Settler.Cause, lasts := B.SICK_DAYS) -> void:
 	if cause not in [Settler.Cause.CAUGHT, Settler.Cause.WOUND] and not causes(sim).has(cause):
-		sim.tell({"kind": "sick", "name": settler.name, "of": cause})
+		sim.tell({"kind": "sick", "name": settler.name, "of": cause}, settler)
 	settler.sick_of = cause
 	if settler.site == 0 or settler.task in [Settler.Task.STEAL, Settler.Task.STOCKS, Settler.Task.DESERT]:
 		Tasks.give_up(sim, settler)

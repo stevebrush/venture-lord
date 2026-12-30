@@ -211,7 +211,7 @@ static func tell_of_loss(sim: Colony, building: Building) -> void:
 		return
 	var left := sim.workers_at(building.id).size()
 	if left == 0 or left == building.manned / 2:
-		sim.tell({"kind": "short_handed", "name": building.title(), "left": left, "of": maxi(building.manned, building.workers_fewest())})
+		sim.tell({"kind": "short_handed", "name": building.title(), "left": left, "of": maxi(building.manned, building.workers_fewest())}, building)
 
 
 ## Once a day the idle go wherever people are missing, the cooks' places first and then where food is

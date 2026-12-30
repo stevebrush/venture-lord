@@ -297,7 +297,7 @@ static func _root(sim: Colony, pen: Building) -> void:
 			sim.map.stumps.erase(ground[i])
 			sim.revision += 1
 	if pen.rooted >= B.HOGS_ROOT:
-		sim.tell({"kind": "hogs_done", "is_field": field != null})
+		sim.tell({"kind": "hogs_done", "is_field": field != null}, patch.get_center())
 		_go_home(sim, pen)
 
 

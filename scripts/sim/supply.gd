@@ -38,7 +38,7 @@ static func update_ship(sim: Colony) -> void:
 		if sim.day() >= sim.ship.due and not sim.is_lost():
 			sim.ship.at = Ship.At.SIGHTED
 			sim.ship.ticks_left = B.TICKS_PER_DAY
-			sim.tell({"kind": "sail"})
+			sim.tell({"kind": "sail"}, sim.map.landing)
 		return
 	sim.ship.ticks_left -= 1
 	if sim.ship.ticks_left > 0:

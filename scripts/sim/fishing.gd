@@ -30,14 +30,16 @@ static func find_what_is_seen(sim: Colony) -> void:
 	if not sim.picks_work:
 		return
 	var found := 0
+	var last := Colony.NOWHERE
 	for spot in sim.map.fish:
 		if not sim.map.known_fish.has(spot) and sim.map.is_explored(spot):
+			last = spot
 			sim.map.known_fish[spot] = true
 			found += 1
 	if found > 0:
 		sim.revision += 1
 		if sim.day() > 1:  # What they saw from the ship is no news.
-			sim.tell({"kind": "fish_found", "count": found})
+			sim.tell({"kind": "fish_found", "count": found}, last)
 
 
 static func knows_fish(sim: Colony, spot: Vector2i) -> bool:
@@ -258,4 +260,4 @@ static func dismiss_if_fished_out(sim: Colony) -> void:
 			Crews.free_people(sim, sim.workers_at(dock.id))
 			dock.closed = false  # It was not the player who sent them home.
 			if now == Season.USUAL:  # Everyone knows that there are none in winter.
-				sim.tell({"kind": "fished_out", "name": dock.title()})
+				sim.tell({"kind": "fished_out", "name": dock.title()}, dock)

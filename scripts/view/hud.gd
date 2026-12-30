@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal speed_chosen(speed: int)
 signal zoomed(by: int)  ## 1 is closer.
+signal news_followed(entry: Dictionary)  ## The player wants to see what some news is about.
 signal raid_shown  ## The player wants to see where the raiders are.
 signal build_toggled
 signal building_chosen(kind: String)
@@ -35,6 +36,8 @@ const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const MessageBar := preload("res://scripts/view/message_bar.gd")
+const NewsWords := preload("res://scripts/view/news_words.gd")
 const OverviewMap := preload("res://scripts/view/overview_map.gd")
 const RankWindow := preload("res://scripts/view/rank_window.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
@@ -43,7 +46,6 @@ const EvaluationWindow := preload("res://scripts/view/evaluation_window.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const FireWindow := preload("res://scripts/view/fire_window.gd")
-const Cards := preload("res://scripts/sim/cards.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
@@ -62,7 +64,6 @@ const PersonWindow := preload("res://scripts/view/person_window.gd")
 const NeedToggles := preload("res://scripts/view/need_toggles.gd")
 const PlaceWindow := preload("res://scripts/view/place_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
-const Defs := preload("res://scripts/sim/building_defs.gd")
 const DeskWindow := preload("res://scripts/view/desk_window.gd")
 const MenuWindow := preload("res://scripts/view/menu_window.gd")
 const DevPanel := preload("res://scripts/view/dev_panel.gd")
@@ -83,14 +84,7 @@ const TOOL_HINTS := {
 	Tool.WALL: "",
 	Tool.HOGS: "Click the ground they should clear. Right-click to stop.",
 }
-## News from the fields, and whether it is bad.
-const FIELD_NEWS := {
-	"plant": false, "plant_soon": true, "plant_late": true, "ripe": false, "harvest": false,
-	"sow": false, "sow_missed": true, "frost_soon": true, "frost": true,
-}
 const MESSAGE_SECONDS := 4.0
-const NEWS_SECONDS := 8.0  ## Real ones, however fast the game goes.
-const NEWS_MOST := 5  ## Things told at once.
 const ZOOM_AT := Vector2(12.0, -50.0)  ## From the bottom left corner of the screen.
 const ZOOM_BUTTON := 34.0
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
@@ -156,10 +150,10 @@ var _desk_dot: Control  ## Shown while the advisers have something new to say.
 var _people_button: Button
 var _wanting := 0  ## Places that need something from the player.
 var _explore_button: Button
-var _news: PanelContainer
-var _news_lines: VBoxContainer  ## A label for each thing told, with the oldest at the top.
-var _news_left: Array[float] = []  ## How long each of them stays.
+var messages := MessageBar.new()
+var told: Array[Dictionary] = []  ## All the news of late, as news_words.gd gives it.
 var _news_seen := 0
+var _sim: Colony
 
 var _tool := Tool.LOOK
 var _message_left := 0.0
@@ -192,6 +186,7 @@ func _ready() -> void:
 	desk.drill_ruled.connect(func(on: bool) -> void: drill_ruled.emit(on))
 	desk.lumber_loaded.connect(func(count: int) -> void: lumber_loaded.emit(count))
 	desk.boards_loaded.connect(func(count: int) -> void: boards_loaded.emit(count))
+	desk.news_followed.connect(func(entry: Dictionary) -> void: news_followed.emit(entry))
 	root.add_child(desk)
 	window = BuildingWindow.new()
 	root.add_child(window)
@@ -260,10 +255,6 @@ func _process(delta: float) -> void:
 			_message_left = 0.01
 		if _message_left <= 0.0:
 			_show_tool_hint()
-	for i in range(_news_left.size() - 1, -1, -1):
-		_news_left[i] -= delta
-		if _news_left[i] <= 0.0:
-			_drop_news(i)
 	people.refresh(delta)
 
 
@@ -370,276 +361,23 @@ func is_telling() -> bool:
 
 ## Tells the player what has happened since the last time.
 func _show_news(sim: Colony) -> void:
+	_sim = sim
 	var fresh := mini(sim.news_count - _news_seen, sim.news.size())
 	_news_seen = sim.news_count
+	messages.is_held = is_telling()
 	if fresh <= 0:
 		return
-	var died: Dictionary[String, Array] = {}  ## What of, to who.
-	var lines: Array[String] = []
-	var bad := false
-	for item: Dictionary in sim.news.slice(-fresh):
-		if item["kind"] == "death":
-			died.get_or_add(item["of"], []).append(item["name"])
-		elif item["kind"] == "sick":
-			lines.append("%s has fallen sick from %s. The sick get little done." % [item["name"], Widgets.CAUSES[item["of"]]])
-			bad = true
-		elif item["kind"] == "sniped":
-			lines.append(WarWords.sniped(item))
-			bad = true
-		elif item["kind"] == "raid":
-			lines.append(WarWords.raid(sim))
-			bad = true
-		elif item["kind"] == "raided":
-			lines.append(WarWords.raided(sim, item["result"]))
-			bad = true
-		elif item["kind"] == "peace":
-			lines.append("There is peace again with the %s." % item["name"])
-		elif item["kind"] == "word_kept":
-			lines.append(WarWords.word_kept(item))
-		elif item["kind"] == "town_rebuilt":
-			lines.append("There is smoke again where the town of the %s was. They have built it up." % item["name"])
-		elif item["kind"] == "boat":
-			lines.append("The shallop is put together, and lies by the landing place. It can go along the shore, or up a river.")
-		elif item["kind"] == "theft":
-			lines.append("A barrel of food has gone from the %s. Nobody saw who took it." % item["store"].to_lower())
-			bad = true
-		elif item["kind"] == "caught":
-			lines.append("The watch caught %s stealing from the %s, and had the thief whipped." % [item["name"], item["store"].to_lower()])
-		elif item["kind"] == "deserted":
-			var took: String = {B.Good.AXE: ", taking an axe", B.Good.MUSKET: ", taking a fowling piece", B.Good.HOOKS: ", taking fish hooks"}.get(item["took"], "")
-			lines.append("%s has run off to the %s%s. They will hear how things are with us." % [item["name"], item["to"], took])
-			bad = true
-		elif item["kind"] == "fished_out":
-			lines.append("The fish at the %s are gone, and its people are idle. They will come back in time." % item["name"].to_lower())
-			bad = true
-		elif item["kind"] == "hard_frost":
-			lines.append("A hard frost has set in, with snow.")
-			if item["exposed"] > 0:
-				lines[-1] += " %s with no roof or no fire tonight." % ("One person is" if item["exposed"] == 1 else "%d people are" % item["exposed"])
-				bad = true
-		elif item["kind"] == "fish_found":
-			lines.append("There are fish in the water out there. A new fishing spot is on the map." if item["count"] == 1 else "There are fish in the water out there. %d new fishing spots are on the map." % item["count"])
-		elif item["kind"] == "run_begins":
-			lines.append([
-				"A few sturgeon have come in this year, not many.", "The river is full of sturgeon." if not sim.picks_work else "The sturgeon are running.",
-				"The water is alive with sturgeon, more than anyone has ever seen.",
-			][item["size"]])
-		elif item["kind"] == "run_ends":
-			lines.append("The sturgeon have gone. Your fishers are back to their usual catch.")
-		elif item["kind"] == "fish_leave":
-			lines.append("The fish have gone, and your fishers are idle.")
-			bad = true
-		elif item["kind"] == "fish_return":
-			lines.append("The fish are back. Your fishing stages can be worked again.")
-		elif item["kind"] == "fowl_come":
-			lines.append([
-				"A few geese and ducks have come down on the marshes and creeks. There are not many this year.",
-				"Geese and ducks have come down on the marshes and creeks, thousands of them.",
-				"Geese and ducks darken the sky, and cover every marsh and creek. Nobody has seen so many.",
-			][item["size"]])
-		elif item["kind"] == "short_handed":
-			lines.append("The %s has %s, and nobody idle will take the places of the dead." % [String(item["name"]).to_lower(), "nobody left" if item["left"] == 0 else "only %d of its %d people left" % [item["left"], item["of"]]])
-			bad = true
-		elif item["kind"] == "graves_full":
-			lines.append("The graveyard is full. Its crew are idle.")
-		elif item["kind"] == "fowl_leave":
-			lines.append("The geese are flying north, and the marshes are quiet.")
-		elif item["kind"] == "catch_bad":
-			lines.append("More fish and venison is coming in than your cooks can use, and it is going bad. %s" % ("The smokehouse can't keep up." if item["has_smokehouse"] else ("A smokehouse would keep it." if Research.is_known(sim, Defs.SMOKEHOUSE) else "")))
-			bad = true
-		elif item["kind"] == "rats":
-			lines.append("The %s is infested with rats. They eat %s.%s" % [item["name"].to_lower(), Widgets.weekly(item["weekly"]), " Only another storehouse, to share the food with, will thin them out." if sim.picks_work else ""])
-			bad = true
-		elif item["kind"] == "hunted_out":
-			lines.append("There are no deer left near the %s, and its hunters are idle." % item["name"].to_lower())
-			bad = true
-		elif item["kind"] == "saw_dead":
-			lines.append("The %s saw your dead lying unburied, and think you the weaker for it." % item["name"])
-			bad = true
-		elif item["kind"] == "going_round":
-			var where := "camped by the %s" if item["is_out"] else "in the %s"
-			lines.append("%s has caught it from the sick %s. It is going round." % [item["name"], where % item["home"].to_lower()])
-			bad = true
-		elif item["kind"] == "set_upon":
-			lines.append("The party on its way to explore was set upon, and %s died." % ("someone" if item["lost"] == 1 else "%d people" % item["lost"]))
-			bad = true
-		elif item["kind"] == "told":
-			var places: Array[String] = []
-			if item["fields"] > 0:
-				places.append("black earth for corn in %s" % ("1 place" if item["fields"] == 1 else "%d places" % item["fields"]))
-			if item["greens"] > 0:
-				places.append("a green hollow, where a well is always sweet" if item["greens"] == 1 else "%d green hollows, where a well is always sweet" % item["greens"])
-			lines.append("The %s have told you of %s. Look for the signs on the map." % [sim.neighbors.people()["name"], " and ".join(places)])
-		elif item["kind"] == "food_bad":
-			lines.append("Food has begun to go bad at the %s. People throw out what they find." % String(item["at"]).to_lower())
-			bad = true
-		elif item["kind"] == "well":
-			lines.append("The well is dug. %s" % ("The water is cold and clear." if item["sweet"] or sim.picks_work else "The water is good enough."))
-			if item["is_first"] and sim.picks_work and Cards.has(sim, Cards.Card.BAKER):
-				lines.append("A cook fire within %d feet of a well can be made into a kitchen." % (B.WELL_SERVES * B.FEET))
-			elif item["is_first"] and not sim.picks_work and Research.is_known(sim, Defs.KITCHEN):
-				lines.append("You can build a kitchen near it now.")
-		elif item["kind"] == "traded":
-			var bought: Array[String] = []
-			if item["seed"] > 0:
-				bought.append(("seed for %d fields of corn, and %d of beans and squash" % [item["seed"], item["seed"]]) if sim.picks_work else "%s of seed corn" % Widgets.barrels(item["seed"]))
-			if item["food"] > 0:
-				bought.append("%s of corn" % Widgets.barrels(item["food"]))
-			lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
-		elif item["kind"] == "armed_men":
-			lines.append("Men are coming out of the woods, a hundred of them, and every one has a bow.")
-			bad = true
-		elif item["kind"] == "far_smoke":
-			lines.append("There is smoke far up the %s. A party could go to see whose it is." % (sim.map.river_name if Exploring.knows_river(sim) else "smaller river"))
-		elif item["kind"] == "copper_falls":
-			lines.append("The sailors are trading copper with the %s as they please. Yours will buy less." % sim.neighbors.people()["name"])
-			bad = true
-		elif item["kind"] == "hog_gone":
-			lines.append("%s %s" % ["Somebody has killed a hog in the night, and eaten it." if item["why"] == "stolen" else "A hog has wandered off into the woods, as there is no pen.", "That was the last." if item["left"] == 0 else "%d left." % item["left"]])
-			bad = true
-		elif item["kind"] == "hogs_done":
-			lines.append("The hogs have come home. %s as good as dark earth now." % ("The field they were in is" if item["is_field"] else "The ground they were on is"))
-		elif item["kind"] == "wedding":
-			lines.append("%s and %s were married in the chapel this morning." % [item["wife"], item["husband"]])
-		elif item["kind"] == "birth":
-			lines.append("A %s is born! %s and his wife have named %s %s." % ["girl" if item["is_girl"] else "boy", item["father"], "her" if item["is_girl"] else "him", String(item["name"]).get_slice(" ", 0)])
-		elif item["kind"] == "grown":
-			lines.append("%s has grown up on a homestead, and comes to work in the town." % item["name"])
-		elif item["kind"] == "homestead_sends":
-			lines.append("Your homesteads have sent in %s of corn that they had left over." % Widgets.barrels(item["count"]))
-		elif item["kind"] == "homestead_burned":
-			lines.append("The %s has burned to the ground. Its couple will build it again." % item["name"].to_lower())
-			bad = true
-		elif item["kind"] == "homestead_left":
-			lines.append("%s is alone now, and has left the %s for the town." % [item["name"], item["place"].to_lower()])
-			bad = true
-		elif item["kind"] == "sailors_had":
-			lines.append("The sailors have had %s more from your people, for %s of food." % ["a tool" if item["tools"] == 1 else "%d tools" % item["tools"], Widgets.barrels(item["food"])])
-			bad = true
-		elif item["kind"] == "river_fresh":
-			lines.append("The river tastes sweet again.")
-		elif item["kind"] == "river_salt":
-			lines.append("The river is starting to taste of salt.")
-			bad = true
-		elif item["kind"] == "unlocked":
-			lines.append("You have seed corn. Now you can dig corn fields and plant it.")
-		elif item["kind"] == "families":
-			lines.append("The first families are here. A woman with no other work keeps the house she lives in, and those in it are the healthier for it.")
-		elif FIELD_NEWS.has(item["kind"]):
-			lines.append(_field_news(item, sim.picks_work))
-			bad = bad or FIELD_NEWS[item["kind"]]
-		elif item["kind"] == "ship_due":
-			lines.append("There is talk of a ship. It might come %s." % Widgets.between(item["from"], item["to"]))
-		elif item["kind"] == "sail":
-			lines.append("A sail! A ship from England is coming in.")
-		elif item["kind"] == "ship_full":
-			lines.append("The ship's hold is full, and she will sail for home.")
-		elif item["kind"] == "burned":
-			var gone := ("The fire is out. Carpenters will have to fix %s" if item["can_be_fixed"] else "The fire has burned itself out. It took %s") % ("1 building" if item["lost"] == 1 else "%d buildings" % item["lost"])
-			if item["food"] > 0:
-				gone += ", with %s of food" % Widgets.barrels(item["food"])
-			if item["tools"] > 0:
-				gone += " and %s" % ("a tool" if item["tools"] == 1 else "%d tools" % item["tools"])
-			lines.append(gone + ".")
-			if item["pulled"] > 0:
-				lines[-1] += " %s pulled down in its way." % ("1 was" if item["pulled"] == 1 else "%d were" % item["pulled"])
-			if item["homeless"] > 0:
-				lines[-1] += " %s lost the roof over them." % Widgets.sentence(Widgets.people(item["homeless"])).trim_suffix(".")
-			bad = true
-		elif item["kind"] == "sailors_built":
-			lines.append("Newport's sailors have finished the %s." % String(Defs.DEFS[item["building"]]["name"]).to_lower())
-		elif item["kind"] == "well_bad":
-			lines.append(("The %s has gone bad for good. Dig another." if item["is_bad"] else "The water in the %s has begun to taste. It will be foul for good in a month.") % item["name"].to_lower())
-			bad = true
-		elif item["kind"] == "stayed":
-			lines.append("%s has gone to live with the neighbors, and will speak for you there." % item["name"] if int(item["card"]) == Cards.Card.INTERPRETER else ("%s, a %s, has come to stay with his wife." if int(item["card"]) == Cards.Card.PLANTERS else "%s, a %s, has come to stay.") % [item["name"], Cards.CARDS[int(item["card"])]["trade"]])
-		elif item["kind"] == "broke":
-			var after := "has broken down, and leaks" if item["is_home"] else "has broken down, and is easy to climb" if item["is_wall"] else "has broken down, and has closed"
-			lines.append("The %s %s.%s" % [item["name"].to_lower(), after, "" if item["seen_to"] else " No carpenters reach it."])
-			bad = true
-		elif item["kind"] == "opened":
-			lines.append(("The %s is fixed, and open again." if item["was_shut"] else "The %s is fixed.") % item["name"].to_lower())
-		elif item["kind"] == "kitchen":
-			lines.append("The kitchen is ready, and the ovens are lit.")
-		elif item["kind"] == "ruin":
-			lines.append("The %s has fallen to ruin. It has to be rebuilt." % item["name"].to_lower())
-			bad = true
-		elif item["kind"] == "ship_left":
-			lines.append("The ship has sailed for England.")
-		elif item["kind"] == "trader_away":
-			lines.append("%s and the others will not be coming for a while." % item["name"])
-			bad = true
-		elif item["kind"] == "outpost":
-			var line := "The %s is up, and the country round it is known." % item["name"].to_lower()
-			if item["fish"] > 0:
-				line += " There is %s." % ("a fishing spot" if item["fish"] == 1 else "good fishing at %d spots" % item["fish"])
-			lines.append(line)
-		elif item["kind"] == "storehouse":
-			var line := "The %s is ready." % item["name"].to_lower()
-			if item["barrels"] > 0:
-				line += " %s still at the landing place. Click there to move them." % (
-					Widgets.barrels(item["barrels"]) + (" is" if item["barrels"] == 1 else " are")
-				)
-			lines.append(line)
-	for cause in died:
-		if died[cause].size() == 1:
-			lines.append("%s has died of %s." % [died[cause][0], cause])
-		else:
-			lines.append("%s and %d more have died of %s." % [died[cause][0], died[cause].size() - 1, cause])
-	if lines.is_empty():
-		return
-	var said := Widgets.label("\n".join(lines))
-	said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Widgets.tint(said, Widgets.WAX if bad or not died.is_empty() else Widgets.INK)
-	_news_lines.add_child(said)
-	_news_left.append(NEWS_SECONDS)
-	if _news_left.size() > NEWS_MOST:
-		_drop_news(0)
-	_news.visible = true
+	for entry in NewsWords.of(sim, sim.news.slice(-fresh)):
+		told.append(entry)
+		messages.push(entry)
+	if told.size() > Colony.MOST_NEWS:
+		told = told.slice(-Colony.MOST_NEWS)
+	desk.told = told
 
 
-func _drop_news(at: int) -> void:
-	var gone := _news_lines.get_child(at)
-	_news_lines.remove_child(gone)
-	gone.queue_free()
-	_news_left.remove_at(at)
-	_news.visible = not _news_left.is_empty()
-	_news.reset_size()
-
-
-## All that the news at the bottom says now.
+## All that the news at the bottom says, or is about to.
 func news_text() -> String:
-	return "\n".join(_news_lines.get_children().map(func(each: Label) -> String: return each.text))
-
-
-func _field_news(item: Dictionary, is_chosen: bool) -> String:
-	var field := String(item.get("name", "")).to_lower()
-	var count: int = item.get("fields", 0)
-	var fields := "1 field" if count == 1 else "%d fields" % count
-	match item["kind"]:
-		"plant":
-			return "It's time to plant corn. %s can be planted." % fields
-		"plant_soon":
-			return "Corn has to be planted by %s. %s still to do." % [Calendar.day_text(B.PLANT_BY), fields]
-		"plant_late":
-			return "It's too late to plant corn this year. %s will have to wait for spring." % fields
-		"sow":
-			return "It's time to sow %s. %s nothing in %s." % [Widgets.CROPS[item["crop"]].to_lower(), "1 field has" if count == 1 else fields + " have", "it" if count == 1 else "them"]
-		"sow_missed":
-			return "It is too late now to sow %s. Choose something else for the field." % Widgets.CROPS[item["crop"]].to_lower()
-		"frost_soon":
-			return "Frost comes on %s. %s still standing in %s." % [Calendar.day_text(B.FROST), "Crops are" if is_chosen else "Corn is", fields] if is_chosen else "Frost comes on %s. Corn is still standing in %s." % [Calendar.day_text(B.FROST), fields]
-		"ripe":
-			return "The %s is ripe, with %s to pick." % [field, Widgets.barrels(item["corn"])]
-		"harvest":
-			if is_chosen:
-				return "The harvest is in: %s from the %s, and seed for 2 more fields. Choose what it has next." % [Widgets.barrels(item["corn"]), field]
-			return "The harvest is in: %s from the %s, with seed kept to plant it again, and another field." % [
-				Widgets.barrels(item["corn"]), field
-			]
-	if item["corn"] == 0:
-		return "Frost has killed %s in the %s before it was ripe." % ["everything" if is_chosen else "the corn", field]
-	return "Frost has killed the last of %s in the %s. %s lost." % ["what stood" if is_chosen else "the corn", field, Widgets.barrels(item["corn"])]
+	return messages.text()
 
 
 ## Brings the testing controls up to date, if there are any.
@@ -702,7 +440,11 @@ func show_note(text: String) -> void:
 
 ## For a game that has been loaded: what it has told the player already isn't news.
 func skip_news(sim: Colony) -> void:
+	_sim = sim
 	_news_seen = sim.news_count
+	told = NewsWords.of(sim, sim.news)
+	desk.told = told
+	messages.clear()
 
 
 ## Only while there is nothing more important to say.
@@ -822,6 +564,7 @@ func _make_zoom(root: Control) -> void:
 	pair.offset_bottom = ZOOM_AT.y
 	pair.add_theme_constant_override("separation", 4)
 	root.add_child(pair)
+	root.move_child(pair, 0)  # Under every window.
 	pair.add_child(needs)
 	for by: int in [1, -1]:
 		var button := Widgets.button("+" if by > 0 else "−")
@@ -847,11 +590,9 @@ func _make_news(root: Control) -> void:
 	low.offset_bottom = NEWS_BOTTOM
 	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(low)
-	_news = PanelContainer.new()
-	_news.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_news.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_news.visible = false
-	low.add_child(_news)
+	messages.can_show = func(entry: Dictionary) -> bool: return NewsWords.can_show(_sim, entry)
+	messages.followed.connect(func(entry: Dictionary) -> void: news_followed.emit(entry))
+	low.add_child(messages)
 	_raid_button = Widgets.button("")
 	_raid_button.tooltip_text = "Show me"
 	_raid_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -865,6 +606,3 @@ func _make_news(root: Control) -> void:
 	_turn_button.pressed.connect(func() -> void: building_turned.emit())
 	_turn_button.hide()
 	low.add_child(_turn_button)
-	_news_lines = VBoxContainer.new()
-	_news_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_news.add_child(_news_lines)

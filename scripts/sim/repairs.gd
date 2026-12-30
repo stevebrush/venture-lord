@@ -159,7 +159,7 @@ static func break_down(sim: Colony, building: Building) -> void:
 	if building.broken or not wears(building) or _is_busy(building):
 		return
 	_shut_down(sim, building)
-	sim.tell({"kind": "broke", "name": building.title(), "is_home": building.def().has("homes") and int(building.def()["homes"]) > 0, "is_wall": building.kind == Defs.PALISADE, "seen_to": is_seen_to(sim, building)})
+	sim.tell({"kind": "broke", "name": building.title(), "is_home": building.def().has("homes") and int(building.def()["homes"]) > 0, "is_wall": building.kind == Defs.PALISADE, "seen_to": is_seen_to(sim, building)}, building)
 
 
 ## Raiders have burned it. It stands, but all of it has to be put right. With a bulwark shut, anyone can climb the wall beside it.
@@ -201,7 +201,7 @@ static func _open_again(sim: Colony, building: Building) -> void:
 		return
 	building.broken = false
 	building.is_cold = false
-	sim.tell({"kind": "opened", "name": building.title(), "was_shut": building.kind not in Building.NEVER_SHUT})
+	sim.tell({"kind": "opened", "name": building.title(), "was_shut": building.kind not in Building.NEVER_SHUT}, building)
 	sim.revision += 1
 
 
@@ -211,7 +211,7 @@ static func fall_in(sim: Colony, building: Building) -> void:
 	building.broken = false
 	building.renewing = false
 	building.renewed = 0
-	sim.tell({"kind": "ruin", "name": building.title()})
+	sim.tell({"kind": "ruin", "name": building.title()}, building)
 	Dismantling.fall_to_ruin(sim, building)
 
 

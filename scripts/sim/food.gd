@@ -512,7 +512,7 @@ static func spoil(sim: Colony, building: Building) -> void:
 			_turn(sim, building, good)
 			sim.barrels_gone_bad += 1
 			if sim.barrels_gone_bad == B.WARN_ROT:
-				sim.tell({"kind": "food_bad", "at": building.title()})
+				sim.tell({"kind": "food_bad", "at": building.title()}, building)
 	if building.ruin >= a_barrel:
 		building.ruin -= a_barrel
 		for bad: B.Good in B.ROTTEN.values():

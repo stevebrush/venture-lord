@@ -143,15 +143,15 @@ static func new_farm_day(sim: Colony) -> void:
 		sim.corn_before_season = sim.corn_grown
 	for field in sim.buildings:
 		if field.is_field() and field.crop.new_day(sim.weather.raining):
-			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size, "crop": field.crop.kind})
+			sim.tell({"kind": "ripe", "name": field.title(), "corn": field.crop.size, "crop": field.crop.kind}, field)
 	if Calendar.is_on(sim.day(), B.FROST):
 		_freeze_fields(sim)
 	elif Calendar.is_on(sim.day(), B.FROST_REMINDER):
 		var standing := sim.buildings.filter(func(each: Building) -> bool:
 			return each.crop.state != Crop.State.NONE and not each.crop.is_hardy()
-		).size()
-		if standing > 0:
-			sim.tell({"kind": "frost_soon", "fields": standing})
+		)
+		if not standing.is_empty():
+			sim.tell({"kind": "frost_soon", "fields": standing.size()}, standing[0])
 	if sim.picks_work:
 		Crops.new_day(sim)
 		return
@@ -159,18 +159,18 @@ static func new_farm_day(sim: Colony) -> void:
 	if waiting == 0:
 		return
 	if Calendar.is_on(sim.day(), B.PLANT_FROM):
-		sim.tell({"kind": "plant", "fields": waiting})
+		sim.tell({"kind": "plant", "fields": waiting}, unplanted(sim)[0])
 	elif Calendar.is_on(sim.day(), B.PLANT_REMINDER):
-		sim.tell({"kind": "plant_soon", "fields": waiting})
+		sim.tell({"kind": "plant_soon", "fields": waiting}, unplanted(sim)[0])
 	elif Calendar.is_on(sim.day() - 1, B.PLANT_BY):
-		sim.tell({"kind": "plant_late", "fields": waiting})
+		sim.tell({"kind": "plant_late", "fields": waiting}, unplanted(sim)[0])
 
 
 static func _freeze_fields(sim: Colony) -> void:
 	for field in sim.buildings:
 		if field.crop.state == Crop.State.NONE or field.crop.is_hardy():
 			continue
-		sim.tell({"kind": "frost", "name": field.title(), "corn": field.crop.freeze(), "crop": field.crop.kind})
+		sim.tell({"kind": "frost", "name": field.title(), "corn": field.crop.freeze(), "crop": field.crop.kind}, field)
 		if sim.picks_work:
 			Crops.clear(field)
 		stop_farming(sim, field)
@@ -255,7 +255,7 @@ static func farm(sim: Colony, settler: Settler) -> void:
 				field.add(B.Good.SEED if kept else crop.good(), 1)
 				sim.corn_grown += 1
 				if crop.pick():
-					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last, "crop": crop.kind})
+					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last, "crop": crop.kind}, field)
 					if sim.picks_work:
 						Crops.harvested(sim, field)
 					sim.last_harvest = sim.day()

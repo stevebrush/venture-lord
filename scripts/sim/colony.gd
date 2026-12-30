@@ -87,10 +87,10 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 103
+const SAVE_VERSION := 104
 const NOWHERE := Vector2i(-1, -1)
 
-const MOST_NEWS := 40
+const MOST_NEWS := 60
 
 var rng := RandomNumberGenerator.new()
 var parties: Array[Expedition] = []  ## Out exploring, or about to be.
@@ -702,7 +702,16 @@ func apply_command(command: Dictionary) -> String:
 	return "Unknown command."
 
 
-func tell(item: Dictionary) -> void:
+## `where` is what it is about, if the player can be shown it: a building, one of the settlers, or a cell.
+func tell(item: Dictionary, where: Variant = null) -> void:
+	item["day"] = day()
+	if where is Building:
+		item["id"] = where.id
+	elif where is Settler:
+		item["who"] = where.id
+	elif where is Vector2i and where != NOWHERE:
+		item["x"] = where.x
+		item["y"] = where.y
 	news.append(item)
 	news_count += 1
 	if news.size() > MOST_NEWS:

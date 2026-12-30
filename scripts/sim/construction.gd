@@ -427,12 +427,12 @@ static func finish(sim: Colony, site: Building) -> void:
 	if site.kind == Defs.STOREHOUSE:
 		sim.tell({
 			"kind": "storehouse", "name": site.title(), "barrels": sim.buildings[0].fresh(),
-		})
+		}, sim.buildings[0] if sim.buildings[0].fresh() > 0 else site)
 	if site.kind == Defs.OUTPOST:
 		Outposts.look_round(sim, site)
 	if site.kind == Defs.WELL:
 		site.dug = sim.day()
-		sim.tell({"kind": "well", "sweet": site.sweet, "is_first": Water.wells(sim).size() == 1})
+		sim.tell({"kind": "well", "sweet": site.sweet, "is_first": Water.wells(sim).size() == 1}, site)
 	Hauling.move_piles_off(sim, site)
 
 	if sim.neighbors.path.any(func(step: Vector2i) -> bool: return not sim.map.is_walkable(step)):

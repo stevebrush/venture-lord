@@ -234,7 +234,7 @@ static func _rest(sim: Colony, field: Building) -> void:
 		crop.soil += 1
 	if crop.planned and days_left(sim, crop.kind) < 0 and Calendar.days_until(sim.day(), next_season(sim, crop.kind)) > AHEAD:
 		clear(field)
-		sim.tell({"kind": "sow_missed", "crop": crop.kind, "fields": 1})
+		sim.tell({"kind": "sow_missed", "crop": crop.kind, "fields": 1}, field)
 		sim.revision += 1
 
 
@@ -245,9 +245,9 @@ static func new_day(sim: Colony) -> void:
 			_rest(sim, field)
 	var empty := sim.buildings.filter(func(each: Building) -> bool:
 		return each.is_field() and each.done and not each.dismantling and each.crop.is_undecided()
-	).size()
-	if empty == 0:
+	)
+	if empty.is_empty():
 		return
 	for kind: int in KINDS:
 		if sim.seeds[kind] > 0 and KINDS[kind]["sow"].any(func(each: Array) -> bool: return Calendar.is_on(sim.day(), each[0])):
-			sim.tell({"kind": "sow", "crop": kind, "fields": empty})
+			sim.tell({"kind": "sow", "crop": kind, "fields": empty.size()}, empty[0])

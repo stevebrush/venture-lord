@@ -78,7 +78,7 @@ func test_trade_copper_for_corn() -> void:
 	check_eq(sim.copper, copper - cost, "copper left")
 	check_eq([post.amount(B.Good.CORN), post.amount(B.Good.FOOD)], [3, 0], "corn at the post, and provisions")
 	check_eq(near.visit, Neighbors.Visit.GOING, "the traders afterwards")
-	check_eq(sim.news.back(), {"kind": "traded", "food": 3, "seed": 0}, "the news")
+	check_eq(sim.news.back(), {"kind": "traded", "food": 3, "seed": 0, "day": sim.day()}, "the news")
 	check(_trade(sim, 1) != "", "traded twice in one visit")
 
 	# The more copper they have had, the less it buys, until that wears off.
@@ -244,7 +244,7 @@ func test_trade_seed_corn() -> void:
 	check(cost > near.quote(sim.day(), 0, 5, 0, near.food)["copper"], "seed is no dearer than food in spring")
 	check_eq(_buy_seed(sim, 3, 2), "", "buying seed and food together")
 	check_eq(copper - sim.copper, cost, "copper spent")
-	check_eq(sim.news.back(), {"kind": "traded", "food": 2, "seed": 3}, "the news")
+	check_eq(sim.news.back(), {"kind": "traded", "food": 2, "seed": 3, "day": sim.day()}, "the news")
 	check_eq([post.amount(B.Good.SEED), post.amount(B.Good.CORN)], [3, 2], "in the storehouse")
 
 	# It is cheap once it is too late to plant.

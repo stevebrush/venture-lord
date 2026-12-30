@@ -87,7 +87,7 @@ static func new_day(sim: Colony) -> void:
 			var left := sim.settler_by_id(there[0])
 			Crews.send_home(sim, left)
 			left.home = 0
-			sim.tell({"kind": "homestead_left", "name": left.name, "place": place.title()})
+			sim.tell({"kind": "homestead_left", "name": left.name, "place": place.title()}, place)
 		elif place.done:
 			for id in there:
 				_live_well(sim.settler_by_id(id))
@@ -144,7 +144,7 @@ static func burn(sim: Colony, place: Building) -> void:
 		if settler.home == place.id:
 			settler.home = 0
 			settler.clear_task()
-	sim.tell({"kind": "homestead_burned", "name": place.title()})
+	sim.tell({"kind": "homestead_burned", "name": place.title()}, place)
 	sim.revision += 1
 
 

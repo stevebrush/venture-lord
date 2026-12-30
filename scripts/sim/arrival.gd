@@ -57,7 +57,7 @@ static func _sailors_build(sim: Colony) -> void:
 	if site.work >= int(site.def()["work"]):
 		Construction.finish(sim, site)
 		sim.ship.builds = DONE
-		sim.tell({"kind": "sailors_built", "building": site.kind})
+		sim.tell({"kind": "sailors_built", "building": site.kind}, site)
 
 
 ## Whether these weeks are now.

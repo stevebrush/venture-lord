@@ -34,6 +34,19 @@ func _get_minimum_size() -> Vector2:
 	return Vector2(0, _label.get_combined_minimum_size().y)
 
 
+## Says something from the start, even if it is what it says already.
+func begin(what: String) -> void:
+	text = what
+	_since = 0.0
+	_has_ended = false
+	_lay_out()
+
+
+## How much room all of it takes.
+func wide() -> float:
+	return ceilf(_label.get_combined_minimum_size().x)
+
+
 func tint(color: Color) -> void:
 	Widgets.tint(_label, color)
 

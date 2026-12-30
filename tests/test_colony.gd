@@ -587,7 +587,7 @@ func test_people_supply_and_build_a_storehouse() -> void:
 	check_eq(camp.amount(B.Good.TIMBER), 10, "timber left at the camp")
 	check_eq(sim.idle_count(), 100, "idle as soon as it is built")
 	check_eq(store.amount(B.Good.FOOD), 0, "food nobody asked to have moved")
-	check_eq(sim.news.back(), {"kind": "storehouse", "name": "Storehouse", "barrels": B.START_FOOD}, "the news")
+	check_eq(sim.news.back(), {"kind": "storehouse", "name": "Storehouse", "barrels": B.START_FOOD, "day": sim.day(), "id": sim.buildings[0].id}, "the news")
 	check_eq(_everywhere(sim, B.Good.TIMBER), 50, "timber lost or made")
 
 
