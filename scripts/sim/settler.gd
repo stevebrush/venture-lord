@@ -51,6 +51,7 @@ var morale := 100
 var spirits := 0  ## Good spirits on top of that. See Balance.GLAD.
 var refuses := false  ## Morale is so low that they won't work.
 var bandit_until := 0  ## The tick until which they look like a bandit, having stolen.
+var robbed_until := 0  ## The day until which they mind that somebody is stealing. See crime.gd.
 var punished_until := 0  ## The day until which they hold their whipping against you.
 var held_until := 0  ## The tick until which they are held in the stocks, once there.
 var low_days := 0  ## Days in a row they have been in despair. See discipline.gd.
@@ -266,6 +267,7 @@ func to_dict() -> Dictionary:
 		"refuses": refuses,
 		"bandit_until": bandit_until,
 		"punished_until": punished_until,
+		"robbed_until": robbed_until,
 		"held_until": held_until,
 		"low_days": low_days,
 		"last_meal": last_meal,
@@ -333,6 +335,7 @@ func from_dict(data: Dictionary) -> void:
 	refuses = data["refuses"]
 	bandit_until = int(data["bandit_until"])
 	punished_until = int(data["punished_until"])
+	robbed_until = int(data["robbed_until"])
 	held_until = int(data["held_until"])
 	low_days = int(data["low_days"])
 	last_meal = int(data["last_meal"]) as Meal

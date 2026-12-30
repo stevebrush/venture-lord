@@ -21,6 +21,7 @@ const Weddings := preload("res://scripts/sim/weddings.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Crime := preload("res://scripts/sim/crime.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
@@ -112,6 +113,8 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 			add.call(B.Complaint.NO_HOME, B.COMPLAINTS[B.Complaint.NO_HOME])
 		if misses_chapel(sim) and Worship.has_sail(sim):  # Those with nowhere at all to pray long for it anyway.
 			add.call(B.Complaint.NO_CHAPEL, B.COMPLAINTS[B.Complaint.NO_CHAPEL])
+		if Crime.weighs(sim, settler) > 0:
+			add.call(B.Complaint.ROBBED, B.COMPLAINTS[B.Complaint.ROBBED] * Crime.weighs(sim, settler))
 		if Weddings.grumbles(sim, settler):
 			add.call(B.Complaint.UNWED, B.COMPLAINTS[B.Complaint.UNWED])
 		if home != null and home.broken:

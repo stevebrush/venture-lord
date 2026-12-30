@@ -12,6 +12,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Crime := preload("res://scripts/sim/crime.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -23,9 +24,11 @@ const Worship := preload("res://scripts/sim/worship.gd")
 
 ## The chance, in 10,000, that someone sets out to steal today.
 static func theft_odds(sim: Colony, settler: Settler) -> int:
-	if settler.site < 0 or settler.sick > 0 or settler.morale >= B.STEALS_BELOW or settler.skill == B.Skill.CHAPLAIN:
+	if settler.site < 0 or settler.sick > 0 or settler.skill == B.Skill.CHAPLAIN:
 		return 0
-	var odds := B.THEFT_ODDS * (B.STEALS_BELOW - settler.morale) / B.STEALS_BELOW
+	var odds := B.THEFT_ODDS * maxi(0, B.STEALS_BELOW - settler.morale) / B.STEALS_BELOW + Crime.odds(sim, settler)
+	if odds == 0:
+		return 0
 	if settler.hunger_state() != Settler.Hunger.FED:
 		odds = odds * B.HUNGRY_STEALS / 100
 	if sim.keeps_sabbath and not Worship.churches(sim).is_empty():
@@ -55,6 +58,8 @@ static func _store_to_rob(sim: Colony, settler: Settler) -> Building:
 		if not store.is_food_store() or store.food() == 0 or not sim.map.reachable(settler.cell(), Food.seat(sim, settler, store.id)):
 			continue
 		var score := WorldMap.distance(settler.cell(), store.cell)
+		if sim.picks_work and score > Crime.WALKS:
+			continue
 		if store.kind == Defs.LANDING:
 			score /= 2.0
 		if guard_of(sim, store) != null:
@@ -81,10 +86,19 @@ static func update(sim: Colony, settler: Settler) -> void:
 		odds = odds * B.GUARDED_ODDS / 100
 	if sim.rng.randi_range(1, 10000) > odds:
 		return
+	set_out(sim, settler)
+
+
+## Sends somebody off to steal, if there is anything to be had.
+static func set_out(sim: Colony, settler: Settler) -> bool:
+	var store := _store_to_rob(sim, settler)
+	if store == null:
+		return false
 	settler.clear_task()
 	settler.task = Settler.Task.STEAL
 	settler.to_id = store.id
 	settler.path = sim.map.find_path(settler.cell(), Food.seat(sim, settler, store.id))
+	return true
 
 
 ## Once they get there: caught, or away with a barrel; and once they are somewhere quiet,
@@ -98,7 +112,7 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		settler.since_meal = 0
 		settler.last_meal = Settler.Meal.COLD
 		settler.clear_task()
-		sim.wrecks.append(Vector3i(settler.cell().x, settler.cell().y, sim.day() + B.WRECK_DAYS))
+		sim.wrecks.append(Vector3i(settler.cell().x, settler.cell().y, sim.day() + (Crime.LIES if sim.picks_work else B.WRECK_DAYS)))
 		sim.revision += 1
 		return
 	if store == null or store.food() == 0:
@@ -110,7 +124,7 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		settler.punished_until = sim.day() + B.PUNISHED_DAYS
 		sim.deterred_until = sim.day() + B.DETERRED_DAYS
 		sim.thieves_caught += 1
-		sim.tell({"kind": "caught", "name": settler.name, "store": store.title()}, store)
+		sim.tell({"kind": "caught", "name": settler.name, "store": store.title(), "why": Crime.why(sim, settler) if sim.picks_work else -1}, store)
 		_lead_to_stocks(sim, settler, guard)
 		return
 	store.add(Food.first_food(store), -1)
@@ -173,8 +187,12 @@ static func _hideout(sim: Colony, settler: Settler, store: Building) -> Vector2i
 	return settler.cell()
 
 
-## Patrolmen walk round the stores their watch house guards, stopping at each a while.
+## Patrolmen walk round the stores their watch house guards, stopping at each a while. What thieves have left lying comes first.
 static func find_patrol_work(sim: Colony, settler: Settler, house: Building) -> bool:
+	var mess := Crime.to_clear(sim, settler, house)
+	if mess != Colony.NOWHERE:
+		_patrol_to(sim, settler, house, mess)
+		return true
 	var rounds: Array[Building] = []
 	for store in sim.buildings:
 		if store.is_food_store() and WorldMap.distance(house.rect().get_center(), store.rect().get_center()) <= B.WATCH_REACH:
@@ -184,17 +202,23 @@ static func find_patrol_work(sim: Colony, settler: Settler, house: Building) -> 
 	for attempt in 8:
 		var cell := around.position + Vector2i(sim.rng.randi_range(0, around.size.x - 1), sim.rng.randi_range(0, around.size.y - 1))
 		if sim.map.is_walkable(cell) and sim.map.reachable(settler.cell(), cell):
-			settler.task = Settler.Task.PATROL
-			settler.to_id = house.id
-			settler.target = cell
-			settler.path = sim.map.find_path(settler.cell(), cell)
+			_patrol_to(sim, settler, house, cell)
 			return true
 	return false
+
+
+static func _patrol_to(sim: Colony, settler: Settler, house: Building, cell: Vector2i) -> void:
+	settler.task = Settler.Task.PATROL
+	settler.to_id = house.id
+	settler.target = cell
+	settler.path = sim.map.find_path(settler.cell(), cell)
 
 
 static func patrol(sim: Colony, settler: Settler) -> void:
 	settler.load += 1
 	if settler.load >= B.PATROL_STINT:
+		if sim.picks_work:
+			Crime.clear(sim, settler.target)
 		settler.clear_task()
 
 

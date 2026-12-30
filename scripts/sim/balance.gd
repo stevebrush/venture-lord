@@ -262,7 +262,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS, NO_HOME, NO_CHAPEL, UNWED,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS, NO_HOME, NO_CHAPEL, UNWED, ROBBED,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -271,7 +271,7 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
-	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10,
+	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10, Complaint.ROBBED: -8,
 }
 ## With no company they mind it a point more for every so many days, up to a most. Where people choose their own work.
 const LONELIER_EVERY := 4

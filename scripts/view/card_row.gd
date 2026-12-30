@@ -28,7 +28,7 @@ const SAYS := {
 	Cards.Card.SURGEON: ["", "An infirmary, with beds for the sick. Fewer of them die.", Defs.INFIRMARY],
 	Cards.Card.BREWER: ["", "A public house. Ale and good company lift people's spirits.", Defs.PUBLIC_HOUSE],
 	Cards.Card.CHAPLAIN: ["", "A chapel, which eases grief, and someone to read the prayers in it.", Defs.CHAPEL],
-	Cards.Card.CONSTABLE: ["", "A watch house, to guard the stores and catch thieves.", Defs.WATCH_HOUSE],
+	Cards.Card.CONSTABLE: ["", "A watch house. Its men guard the stores near it, catch thieves, and clear up after them.", Defs.WATCH_HOUSE],
 	Cards.Card.WHEELWRIGHT: ["", "Carts for a lumber camp or tar kiln, which bring in five loads at a time. They take a workshop.", Defs.LUMBER_CAMP],
 	Cards.Card.JOINER: ["", "Clapboard walls for a bunkhouse, which then burns a third less wood. They take a workshop.", Defs.BUNKHOUSE],
 	Cards.Card.THATCHER: ["", "Cabins for stages and camps far from town. With beds there, more people choose the work, and they sleep warm in winter.", Defs.HUNTING_CAMP],

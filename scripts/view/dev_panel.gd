@@ -411,6 +411,7 @@ func _add_people() -> void:
 			ordered.emit({"type": "dev_morale", "percent": percent})
 		)
 
+	_add_button(_row("Crime"), "Someone steals", func() -> void: ordered.emit({"type": "dev_steal"})).tooltip_text = "They set out for the closest store that nobody guards"
 	var health := _row("Sickness")
 	for sick: Array in [["All well", 0], ["5 more sick", 5]]:
 		_add_button(health, sick[0], func() -> void:

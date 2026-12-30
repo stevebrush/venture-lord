@@ -150,10 +150,15 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 	}
 
 
-## The huntsman is always there on the first day and then every autumn, until the player takes him: with no fish from November to
-## March, nobody should starve only because he never came.
-static func _must_offer_huntsman(sim: Colony) -> bool:
-	return _is_of_use(sim, Card.HUNTSMAN) and (sim.hands == 0 or Calendar.is_in_season(sim.day(), LAY_IN_FROM, LAY_IN_BY))
+## Those who are always there, until the player takes them, so that nobody waits for them in vain. The huntsman is on the first day
+## and then every autumn, as there are no fish from November to March, and the constable is once anything has been stolen.
+static func _must_offer(sim: Colony) -> Array[Card]:
+	var those: Array[Card] = []
+	if _is_of_use(sim, Card.HUNTSMAN) and (sim.hands == 0 or Calendar.is_in_season(sim.day(), LAY_IN_FROM, LAY_IN_BY)):
+		those.append(Card.HUNTSMAN)
+	if _is_of_use(sim, Card.CONSTABLE) and sim.hands > 0:
+		those.append(Card.CONSTABLE)
+	return those
 
 
 ## Two who answer the worst trouble in different ways, someone who answers another, and one more if London is pleased.
@@ -184,11 +189,11 @@ static func deal(sim: Colony, are_pleased: bool) -> void:
 	var picked: Array[int] = []
 	var wanted := DEALT + (FOR_ORDERS if are_pleased else 0)
 	var from_the_worst := 2
-	if _must_offer_huntsman(sim):
-		left[Trouble.FOOD].erase(Card.HUNTSMAN)
-		picked.append(Card.HUNTSMAN)
+	for card in _must_offer(sim):
+		left[CARDS[card]["for"]].erase(card)
+		picked.append(card)
 		if sim.hands > 0:  # The first three are all about food.
-			from_the_worst = 1
+			from_the_worst -= 1
 	for trouble in order:  # The worst that anyone can do something about.
 		if not left[trouble].is_empty():
 			for i in mini(from_the_worst, left[trouble].size()):

@@ -1614,7 +1614,7 @@ func _helped_by(place: Building) -> Array[Building]:
 		)
 	if place.kind == Defs.WATCH_HOUSE:
 		return sim.buildings.filter(func(each: Building) -> bool:
-			return (each.is_food_store() or each.kind == Defs.STOREHOUSE and not each.dismantling) and Vector2(each.rect().get_center()).distance_to(Vector2(place.rect().get_center())) <= B.WATCH_REACH
+			return (each.is_food_store() or each.kind == Defs.STOREHOUSE and not each.dismantling or sim.picks_work and each.kind == Defs.PUBLIC_HOUSE and not each.dismantling) and Vector2(each.rect().get_center()).distance_to(Vector2(place.rect().get_center())) <= B.WATCH_REACH
 		)
 	return JobRating.served(sim, place.kind, place.rect())
 

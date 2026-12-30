@@ -17,6 +17,7 @@ const Water := preload("res://scripts/sim/water.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
+const Discipline := preload("res://scripts/sim/discipline.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -85,6 +86,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_meals", "count": int}  ready at the first kitchen
 ##   {"type": "dev_hunger", "days": int}  of rest since everyone was full
 ##   {"type": "dev_morale", "percent": int}  for everyone, for now
+##   {"type": "dev_steal"}  somebody sets out to steal a barrel
 ##   {"type": "dev_sick", "count": int}  this many more, or 0 to make everyone well
 ##   {"type": "dev_kill", "count": int}  this many die where they stand
 ##   {"type": "dev_rats", "count": int}  in every store with food, brought ashore if need be
@@ -278,6 +280,11 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 		"dev_boat":
 			sim.boat_from = sim.day()
 			return ""
+		"dev_steal":
+			for settler in sim.settlers:
+				if settler.site >= 0 and settler.sick == 0 and settler.carrying == B.Good.NONE and Discipline.set_out(sim, settler):
+					return ""
+			return "There is nothing to steal."
 		"dev_sick":
 			return _sick(sim, command["count"])
 		"dev_kill":

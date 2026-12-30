@@ -62,7 +62,7 @@ func test_tar_burning() -> void:
 	sim.tar = Exports.ENOUGH
 	check(not Choosing.is_needed(sim, kiln), "they go on for ever")
 	sim.apply_command({"type": "dismantle", "id": kiln.id})
-	_run(sim, 18)
+	_run_until(sim, func() -> bool: return sim.building_by_id(kiln.id) == null, 40)
 	check(sim.building_by_id(kiln.id) == null, "it can't be taken down with stumps in it")
 
 

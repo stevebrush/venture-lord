@@ -14,6 +14,7 @@ const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Crime := preload("res://scripts/sim/crime.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
@@ -86,6 +87,8 @@ static func update(sim: Colony, settler: Settler) -> void:
 		settler.pos = sim.map.walk(settler.pos, settler.path, _walks(sim, settler))
 		if sim.picks_work and settler.site >= 0 and settler.cell() != was:
 			Footfall.tread(sim, settler.cell())
+			if not sim.wrecks.is_empty():
+				Crime.notice(sim, settler)
 		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
 			Discipline.desert(sim, settler)
 		return

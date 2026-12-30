@@ -852,6 +852,7 @@ const COMPLAINTS := {
 	B.Complaint.PRIVATE_STORE: "The governor dines well, and we starve",
 	B.Complaint.LEAKS: "The roof leaks over my bed",
 	B.Complaint.NO_HOME: "A couple wants a homestead of its own",
+	B.Complaint.ROBBED: "Someone is stealing from us",
 	B.Complaint.UNWED: "There are women here to marry, and no chapel to be married in",
 	B.Complaint.NO_CHAPEL: "A sail in the trees is no church",
 	B.Complaint.WEARY: "I could sleep for a week",

@@ -4,6 +4,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
+const Crime := preload("res://scripts/sim/crime.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
@@ -16,6 +17,13 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const FIELD_NEWS := {
 	"plant": false, "plant_soon": true, "plant_late": true, "ripe": false, "harvest": false,
 	"sow": false, "sow_missed": true, "frost_soon": true, "frost": true,
+}
+
+
+## What a thief who was caught had to say.
+const WHY_STOLEN := {
+	Crime.Why.NEED: " Hunger and misery drove them to it.", Crime.Why.DRINK: " They were drunk.",
+	Crime.Why.IDLE: " They have had no work for days.", Crime.Why.CHANCE: " They thought nobody was looking.",
 }
 
 
@@ -78,7 +86,7 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 		lines.append("A barrel of food has gone from the %s. Nobody saw who took it." % item["store"].to_lower())
 		bad = true
 	elif item["kind"] == "caught":
-		lines.append("The watch caught %s stealing from the %s, and had the thief whipped." % [item["name"], item["store"].to_lower()])
+		lines.append("The watch caught %s stealing from the %s, and had the thief whipped.%s" % [item["name"], item["store"].to_lower(), WHY_STOLEN.get(int(item.get("why", -1)), "")])
 	elif item["kind"] == "deserted":
 		var took: String = {B.Good.AXE: ", taking an axe", B.Good.MUSKET: ", taking a fowling piece", B.Good.HOOKS: ", taking fish hooks"}.get(item["took"], "")
 		lines.append("%s has run off to the %s%s. They will hear how things are with us." % [item["name"], item["to"], took])
