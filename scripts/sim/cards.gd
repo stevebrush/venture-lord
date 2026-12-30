@@ -70,7 +70,7 @@ const LAY_IN_FROM := Vector2i(10, 1)  ## and when there should be something to d
 const LAY_IN_BY := Vector2i(12, 1)
 
 ## What waits for the first of something else to stand, so that the first days have only a few things to build.
-const AFTER := {Defs.WELL: Defs.COOK_FIRE, Defs.OUTPOST: Defs.STOREHOUSE, Defs.FIELD: Defs.STOREHOUSE, Defs.TAR_KILN: Defs.STOREHOUSE}
+const AFTER := {Defs.WELL: Defs.COOK_FIRE, Defs.OUTPOST: Defs.STOREHOUSE, Defs.FIELD: Defs.STOREHOUSE}
 ## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
 const THOUGHT_OF: Array[String] = [Defs.SAIL_CHURCH, Defs.WORKSHOP]
 
@@ -103,6 +103,8 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == AFTER[kind] and each.done):
 			return Defs.Unlock.FIRE if AFTER[kind] == Defs.COOK_FIRE else Defs.Unlock.STORE
 	match kind:
+		Defs.TAR_KILN:  # London only asks what it gets for its money once there is a town to ask.
+			return Defs.Unlock.NONE if Ranks.rank(sim) >= Ranks.Rank.TOWN else Defs.Unlock.TOWN
 		Defs.GRAVEYARD:
 			return Defs.Unlock.DEATH if sim.dead.is_empty() else Defs.Unlock.NONE
 		Defs.PALISADE:

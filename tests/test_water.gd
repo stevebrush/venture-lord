@@ -75,7 +75,8 @@ func test_water_where_wells_can_go() -> void:
 	var ordinary := _place_at(sim, Defs.WELL, near)
 	var sweet := _place(sim, _first_hollow(sim), Defs.WELL)
 	check(sweet.sweet, "a well in a hollow is ordinary")
-	check_eq(ordinary.def()["timber"], 0, "lumber for a well")
+	check_eq(ordinary.def()["timber"], 10, "lumber for a well")
+	ordinary.delivered = 10
 	check_eq(ordinary.workers_full(), 10, "people for a well")
 
 	# Ten people take about four days, and are free again afterwards.

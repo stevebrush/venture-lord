@@ -12,7 +12,7 @@ const WIDTH := 480.0
 
 var _title: Label
 var _brings: Label
-var _building: Unlocked
+var _buildings: Array[Unlocked] = []
 var _next: Label
 var _goals: VBoxContainer
 
@@ -26,8 +26,9 @@ func _init() -> void:
 	column.add_child(_title)
 	_brings = Widgets.paragraph(WIDTH)
 	column.add_child(_brings)
-	_building = Unlocked.new(WIDTH)
-	column.add_child(_building)
+	for i in 2:
+		_buildings.append(Unlocked.new(WIDTH))
+		column.add_child(_buildings[i])
 	column.add_child(HSeparator.new())
 	_next = Widgets.label("")
 	column.add_child(_next)
@@ -45,7 +46,9 @@ func open(sim: Colony) -> void:
 	var rank := Ranks.rank(sim)
 	_title.text = "Your %s is now a %s" % [Widgets.RANKS[rank - 1].to_lower(), Widgets.RANKS[rank].to_lower()]
 	_brings.text = Widgets.RANK_BRINGS[rank]
-	_building.show_building(sim, Defs.PALISADE if rank == Ranks.Rank.TOWN and sim.war.is_on and sim.war.attacks == 0 else "")
+	var is_town := rank == Ranks.Rank.TOWN
+	_buildings[0].show_building(sim, Defs.TAR_KILN if is_town else "")
+	_buildings[1].show_building(sim, Defs.PALISADE if is_town and sim.war.is_on and sim.war.attacks == 0 else "")
 	_next.text = Widgets.next_rank(sim)
 	Widgets.fill_goals(_goals, sim, WIDTH)
 	visible = true

@@ -1380,6 +1380,7 @@ func test_rations_and_the_people_window() -> void:
 	# Nobody with a job can be given another, until they are made idle.
 	var cook := sim.settler_by_id(found)
 	_main.open_building(sim.buildings[1].id)
+	sim.buildings[0].add(B.Good.TIMBER, 10)
 	await _place_at(Defs.WELL)
 	await _click(_button("Choose workers"))
 	var list := _main._hud.window._roster

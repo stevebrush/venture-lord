@@ -62,6 +62,10 @@ func test_cards_what_there_is_at_the_landing() -> void:
 	sim.buildings.erase(fire)
 	for kind: String in [Defs.WELL, Defs.FIELD, Defs.OUTPOST]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for once there has been a storehouse and a cook fire" % kind)
+	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.TOWN, "what a tar kiln waits for")
+	sim.ranked_on = [1, 2]
+	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.NONE, "what a tar kiln waits for in a town")
+	sim.ranked_on.clear()
 	for kind: String in [Defs.WORKSHOP, Defs.SAIL_CHURCH]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
 	for kind: String in [Defs.HUNTING_CAMP, Defs.SMOKEHOUSE, Defs.INFIRMARY, Defs.PUBLIC_HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:

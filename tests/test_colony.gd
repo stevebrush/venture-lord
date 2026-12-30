@@ -1607,7 +1607,7 @@ func test_finishing_sites_at_once() -> void:
 		)
 	for site in sim.buildings:  # Their own trees would give them all they need.
 		if not site.done:
-			_run(sim, 4)
+			_run(sim, 2)
 	_run_until(sim, carrying, 20)
 	check(carrying.call(), "nobody is bringing timber, so this tests too little")
 	var sites := sim.buildings.filter(func(site: Building) -> bool: return not site.done)

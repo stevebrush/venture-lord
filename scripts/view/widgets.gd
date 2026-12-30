@@ -377,6 +377,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["needs a ship", "Nobody here knows how to make one. Somebody off a ship might."]
 		Defs.Unlock.STORE:
 			return ["needs a storehouse", "Build a storehouse first."]
+		Defs.Unlock.TOWN:
+			return ["needs a town", "London will want tar once your colony is a town."]
 		Defs.Unlock.FIRE:
 			return ["needs a cook fire", "Build a cook fire first."]
 		Defs.Unlock.WAR, Defs.Unlock.RAID:
@@ -1285,7 +1287,7 @@ static func order_text(sim: Colony, order: int) -> String:
 const RANKS: Array[String] = ["Camp", "Settlement", "Town", "Chartered town"]
 const RANK_BRINGS: Array[String] = [
 	"", "Word of it will bring others. A swineherd, a gunner, an interpreter, a turner or planters may offer to stay off the next ships.",
-	"London will send bigger ships, with twice as many people and as much copper. A town like this is worth a palisade.", "You have won.",
+	"London will send bigger ships, with twice as many people and as much copper. But the investors now want a profit, and tar sells well.", "You have won.",
 ]
 
 
