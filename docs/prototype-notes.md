@@ -241,6 +241,13 @@ What the player ran into, in their first long game on random land. "Done" means 
 
 Not proposed: keeping buildings back until the second year, which takes choices away in the very months that have too few of them (problems bring them up instead, and at Jamestown ships do); and slower building, which is only more waiting. The whole fort went up in about a month.
 
+### Huts, brick walls and one setup for every window (December 2026)
+
+- **Why huts:** a town of nothing but bunkhouses looked the same everywhere. A thatched hut is a real choice beside one: 18 lumber for 8 beds against 45 for 30, with the same rest, but sickness goes round among 8 and not 30. No rule was needed for that. Each sick person gives it to each of those they sleep beside with a chance of 1 in 500 a day, for some 15 days, so one case leads to about 0.9 more in a full bunkhouse and 0.2 in a full hut. (Worked out, not measured.)
+- **Walls** go from mud to clapboard, with a joiner, and then to brick, with the mason who also lines wells. Nobody at Jamestown lived in brick by 1617, so this is only in Survival.
+- **Windows:** each kind of building had grown a window of its own. Now all have the same five tabs, as in RollerCoaster Tycoon. "How well it is liked" is how full it was and what people there think, and not a score, as a score would hide its reasons.
+- **What people think of a place** is only what has to do with it: sleep for a home, food for a cook fire, and why they chose the work for a place of work.
+
 ## Notes from playing Jamestown's first year (December 2026)
 
 Balanced well, with real tension in August. What to change, as asked. `[x]` is done.

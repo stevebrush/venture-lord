@@ -158,7 +158,7 @@ func _show_survival(seed_value: int) -> void:
 
 func _add_tempers() -> void:
 	_page.add_child(Widgets.section("The neighbors"))
-	tempers = Widgets.tabs(_page, TEMPERS, _choose_temper)
+	tempers = Widgets.choices(_page, TEMPERS, _choose_temper)
 	_about = _say("")
 	_about.custom_minimum_size.y = 44
 	_choose_temper(temper)

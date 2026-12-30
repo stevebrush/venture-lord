@@ -1,6 +1,7 @@
 extends RefCounted
 ## The fishing spots along the shore, and the work of the fishing stages.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -239,6 +240,7 @@ static func fish(sim: Colony, settler: Settler) -> void:
 		if season(sim) != Season.RUN:
 			sim.map.fish[dock.spot] -= B.FISH
 		dock.add(B.Good.CATCH, 1)
+		Tally.add(dock, Tally.What.CATCH)
 		sim.barrels_caught += 1
 		settler.clear_task()
 

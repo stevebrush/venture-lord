@@ -6,6 +6,7 @@ extends RefCounted
 ## They go round inspecting the rest as often as the player says for each building.
 ## One left broken for too long is a ruin, and only the player can have it built again.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -28,7 +29,7 @@ const REACH := 15.0  ## Cells from a workshop that its carpenters go.
 ## What each kind loses in a day. Whatever isn't here doesn't break down.
 const WEARS := {
 	Defs.FISHING_STAGE: 8, Defs.SAIL_CHURCH: 10, Defs.HOG_PEN: 7, Defs.NINE_PINS: 7, Defs.PUBLIC_HOUSE: 5,
-	Defs.COOK_FIRE: 5, Defs.STOREHOUSE: 5, Defs.BUNKHOUSE: 5, Defs.HOUSE: 5, Defs.SMOKEHOUSE: 5, Defs.COOPERAGE: 5, Defs.WATER_HOUSE: 5,
+	Defs.COOK_FIRE: 5, Defs.STOREHOUSE: 5, Defs.BUNKHOUSE: 5, Defs.HUT: 6, Defs.HOUSE: 5, Defs.SMOKEHOUSE: 5, Defs.COOPERAGE: 5, Defs.WATER_HOUSE: 5,
 	Defs.HUNTING_CAMP: 5, Defs.WATCHTOWER: 5, Defs.INFIRMARY: 5, Defs.CLAPBOARD_YARD: 5, Defs.TAR_KILN: 5, Defs.WATCH_HOUSE: 5,
 	Defs.KITCHEN: 4, Defs.CHAPEL: 4, Defs.PALISADE: 4,
 	Defs.BULWARK: 0,  # Whoever looks after the wall sees to those. They only close if raiders burn them.
@@ -386,6 +387,7 @@ static func mend(sim: Colony, settler: Settler) -> void:
 	if not building.broken and not building.renewing:
 		if building.patching >= INSPECTS:
 			_look_after(sim, building)
+			Tally.add(shop, Tally.What.INSPECTED)
 			_finish(sim, settler, building)
 		return
 	if building.patching < _part_work(building):
@@ -397,6 +399,7 @@ static func mend(sim: Colony, settler: Settler) -> void:
 			settler.clear_task()
 			return
 		shop.add(B.Good.TIMBER, -1)
+		Tally.add(shop, Tally.What.REPAIRS)
 		shop.sawn += 100
 	building.patching = 0
 	shop.sawn -= takes
@@ -409,6 +412,7 @@ static func mend(sim: Colony, settler: Settler) -> void:
 		as_new(sim, building)
 	else:
 		_look_after(sim, building)
+		Tally.add(shop, Tally.What.FIXED)
 	_finish(sim, settler, building)
 
 

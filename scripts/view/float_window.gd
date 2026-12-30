@@ -33,21 +33,47 @@ func _init(from_right: bool, corner: Vector2) -> void:
 	set_anchors_preset(Control.PRESET_TOP_RIGHT if from_right else Control.PRESET_TOP_LEFT)
 	if from_right:
 		grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 8)
-	add_child(body)
+	var frame := Widgets.box(Widgets.PARCHMENT, 2, 2)
+	frame.set_content_margin_all(2)
+	add_theme_stylebox_override("panel", frame)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	add_child(column)
 
-	var bar := HBoxContainer.new()
+	var bar := PanelContainer.new()
+	var dark := Widgets.box(Widgets.HEADER, 0, 0)
+	dark.set_corner_radius_all(0)
+	dark.content_margin_left = Widgets.WINDOW_SIDE
+	dark.content_margin_right = 4
+	dark.content_margin_top = 4
+	dark.content_margin_bottom = 4
+	bar.add_theme_stylebox_override("panel", dark)
 	bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
 	bar.gui_input.connect(_on_bar_input)
-	body.add_child(bar)
+	column.add_child(bar)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(line)
 	_title = Widgets.title()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(_title)
+	_title.add_theme_color_override("font_color", Color.WHITE)
+	line.add_child(_title)
 	var close_button := Widgets.button("×")
+	close_button.theme_type_variation = "CloseButton"
+	close_button.add_theme_font_size_override("font_size", 20)
 	close_button.tooltip_text = "Close"
 	close_button.pressed.connect(func() -> void: closed.emit())
-	bar.add_child(close_button)
+	line.add_child(close_button)
+
+	var room := MarginContainer.new()
+	for side: String in ["left", "right"]:
+		room.add_theme_constant_override("margin_" + side, int(Widgets.WINDOW_SIDE))
+	for side: String in ["top", "bottom"]:
+		room.add_theme_constant_override("margin_" + side, int(Widgets.WINDOW_TOP))
+	column.add_child(room)
+	body = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	room.add_child(body)
 
 
 ## Every window with tabs opens on the first, whatever was last looked at.

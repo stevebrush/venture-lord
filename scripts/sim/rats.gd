@@ -4,6 +4,7 @@ extends RefCounted
 ## full store than in two that are half full, and leave when it is gone. The loft of a house
 ## holds too little to keep any.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -89,4 +90,5 @@ static func _eat_one(sim: Colony, building: Building) -> void:
 		if building.amount(good) > int(claims.stock.get(Vector2i(building.id, good), 0)):
 			building.add(good, -1)
 			sim.barrels_gnawed += 1
+			Tally.add(building, Tally.What.GNAWED)
 			return

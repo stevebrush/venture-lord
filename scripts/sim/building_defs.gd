@@ -12,6 +12,7 @@ const WELL := "well"
 const FIELD := "field"
 const STOREHOUSE := "storehouse"
 const BUNKHOUSE := "bunkhouse"
+const HUT := "hut"
 const HOUSE := "house"
 const CHAPEL := "chapel"
 const GRAVEYARD := "graveyard"
@@ -49,7 +50,7 @@ const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
 ## How many may work in some places where people choose their own work, in place of "workers". Fishing stages and hunter's camps
 ## aren't among them, as more people there would only take the last of the fish and the deer.
 const CREWS := {LUMBER_CAMP: 12, TAR_KILN: 8, FIELD: 8}
-const FOR_NEEDS: Array[String] = [HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, INFIRMARY, TAR_KILN]
+const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, INFIRMARY, TAR_KILN]
 
 ## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.
 ## Homesteads, and cabins for those who work far out, take the place of houses.
@@ -61,6 +62,9 @@ const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
 ## What can't be turned round as it is placed: a fishing stage reaches out to its fish, a
 ## field has no front, and the landing place is there already.
 const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE, BULWARK]
+
+## Where people sleep crowded together, whoever they are. Their walls can be made better: see clapboard.gd.
+const SHARED_HOMES: Array[String] = [BUNKHOUSE, HUT]
 
 ## Work that goes on once a place is built. Its people stay until they are sent
 ## elsewhere, except for MOVE: that is taking barrels from the landing place to a
@@ -256,6 +260,23 @@ const DEFS := {
 		"covered": true,
 		"homes": 30,
 		"hearth": 100,
+	},
+	# What people put up in the autumn of 1607: stakes and clay under a roof of thatch. It is as good to sleep in as a
+	# bunkhouse and dearer for each of them, but sickness goes round among eight and not among thirty.
+	HUT: {
+		"name": "Thatched hut",
+		"size": Vector2i(2, 2),
+		"timber": 18,
+		"work": 45 * B.TICKS_PER_DAY,
+		"workers": 6,
+		"workers_fewest": 2,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 8,
+		"hearth": 35,
 	},
 	# A house in one corner of a garden, which people can walk through. Only the couple whose it is builds it or
 	# works there. See homesteads.gd.

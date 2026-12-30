@@ -41,6 +41,9 @@ const BUNK_WINDOWS: Array[Vector2] = [
 	Vector2(-1.15, 0.28), Vector2(-0.40, 0.28), Vector2(0.40, 0.28), Vector2(1.15, 0.28),
 	Vector2(-1.15, 0.80), Vector2(-0.40, 0.80), Vector2(0.40, 0.80), Vector2(1.15, 0.80),
 ]
+const HUT_WINDOWS: Array[Vector2] = [Vector2(0.25, 0.36)]
+const HUT_EAVE := 0.58
+const HUT_RIDGE := 1.24
 const PUB_WINDOWS: Array[Vector2] = [Vector2(-0.80, 0.40), Vector2(0.0, 0.40), Vector2(0.80, 0.40)]
 const BUNK_EAVE := 1.02
 const BUNK_RIDGE := 1.70
@@ -105,7 +108,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 		Defs.SAIL_CHURCH:
 			_sail_church(maker, size, stage)
 		Defs.BUNKHOUSE:
-			_house(maker, thatch, size, BUNK_EAVE, BUNK_RIDGE, DAUB if goods == 0 else BOARDS, stage, false, 1.0, goods > 0)
+			_house(maker, thatch, size, BUNK_EAVE, BUNK_RIDGE, [DAUB, BOARDS, BRICK][goods], stage, false, 1.0, goods == 1)
 			if stage >= 3:  # The floor of the upper story.
 				var frame := size / 2.0 - Vector2(INSET, INSET)
 				for side: float in [-1.0, 1.0]:
@@ -119,6 +122,12 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				var half := size / 2.0 - Vector2(INSET, INSET)
 				maker.box(Vector3(half.x * 0.45, BUNK_RIDGE + 0.02, 0.0), Vector3(0.22, 0.5, 0.22), Color(0.33, 0.27, 0.215))
 				maker.box(Vector3(half.x * 0.45, BUNK_RIDGE + 0.27, 0.0), Vector3(0.14, 0.02, 0.14), BAND)
+		Defs.HUT:
+			_house(maker, thatch, size, HUT_EAVE, HUT_RIDGE, [DAUB, BOARDS, BRICK][goods], stage, false, 1.0, goods == 1)
+			if stage >= 4:
+				for side: float in [-1.0, 1.0]:
+					for at in HUT_WINDOWS:
+						_window(maker, Vector3(at.x, at.y, side * (size.y / 2.0 - INSET)), side)
 		Defs.PUBLIC_HOUSE:
 			_public_house(maker, thatch, size, stage)
 		Defs.NINE_PINS:
@@ -631,7 +640,7 @@ func hearth_light(kind: String) -> ArrayMesh:
 	var number := 0
 	for side: float in [-1.0, 1.0]:
 		var out := Vector3(0, 0, side)
-		for window: Vector2 in {Defs.HOUSE: HOUSE_WINDOWS, Defs.PUBLIC_HOUSE: PUB_WINDOWS}.get(kind, BUNK_WINDOWS):
+		for window: Vector2 in {Defs.HOUSE: HOUSE_WINDOWS, Defs.HUT: HUT_WINDOWS, Defs.PUBLIC_HOUSE: PUB_WINDOWS}.get(kind, BUNK_WINDOWS):
 			var at := Vector3(window.x, window.y, side * (half.y + 0.040))
 			number += 1
 			_lit(maker, at, Vector2(WINDOW, WINDOW), out, Color(number / 16.0, 0, 1.0, 1.0))
@@ -1209,6 +1218,9 @@ func _walls(maker: Maker, half: Vector2, eave: float, ridge: float, wall: Color,
 	if not clad:  # The triangle over the wall, and braces across the daub.
 		for side: float in [-1.0, 1.0]:
 			_gable_board(maker, half, eave, ridge, eave, ridge, side, wall, false)
+			if wall == BRICK:
+				_courses(maker, half, eave, ridge, side)
+				continue
 			for end: float in [-1.0, 1.0] if eave < 0.9 else []:  # Upstairs has windows there.
 				maker.box(
 					Vector3(half.x * 0.62 * end, eave * 0.5, side * (half.y + 0.012)), Vector3(eave * 0.95, 0.05, 0.03),
@@ -1226,6 +1238,18 @@ func _walls(maker: Maker, half: Vector2, eave: float, ridge: float, wall: Color,
 		maker.box(Vector3(x + side * 0.012, tall, 0), Vector3(0.055, 0.055, wide + 0.1), TIMBER)
 	if boards:  # One leaf of the door stands open.
 		maker.box(Vector3(front * (half.x + 0.17), tall / 2.0, wide / 2.0 + 0.07), Vector3(0.27, tall * 0.96, 0.03), BOARDS * 0.9, Basis(Vector3.UP, -0.5 * front))
+
+
+## Lines of mortar along a long wall and up a gable.
+func _courses(maker: Maker, half: Vector2, eave: float, ridge: float, side: float) -> void:
+	const COURSE := 0.062
+	const MORTAR := Color(0.40, 0.27, 0.19)
+	for row in range(1, floori(ridge / COURSE)):
+		var y := row * COURSE
+		if y < eave:
+			maker.box(Vector3(0, y, side * (half.y + 0.002)), Vector3(half.x * 2.0, 0.009, 0.008), MORTAR)
+		var wide := half.y * clampf((ridge - y) / (ridge - eave), 0.0, 1.0) * 2.0
+		maker.box(Vector3(side * (half.x + 0.002), y, 0), Vector3(0.008, 0.009, wide), MORTAR)
 
 
 func _gable_board(

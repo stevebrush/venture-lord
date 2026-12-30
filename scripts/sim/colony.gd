@@ -9,6 +9,7 @@ extends RefCounted
 ## Everything else is in a file for each system, such as farming.gd, as static
 ## functions that are given the colony. They change it, and keep nothing themselves.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
 const Children := preload("res://scripts/sim/children.gd")
@@ -88,7 +89,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 109
+const SAVE_VERSION := 110
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -415,6 +416,7 @@ func _step() -> void:
 		Food.new_day(self)
 		Rats.new_day(self)
 		Repairs.new_day(self)
+		Tally.new_day(self)
 		Fittings.new_day(self)
 		Hogs.new_day(self)
 		Weddings.new_day(self)
@@ -426,6 +428,7 @@ func _step() -> void:
 		Crews.fill_places(self)
 		Discipline.new_day(self)
 	Shifts.update(self)
+	Tally.update(self)
 	Choosing.update(self)
 	if weather.raining and not Winter.is_snowing(self):
 		last_rain = day()

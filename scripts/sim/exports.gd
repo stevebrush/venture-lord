@@ -4,6 +4,7 @@ extends RefCounted
 ## she pays with. So is tobacco, which any field can grow once somebody has shown them how (crops.gd), and a ship takes more of that.
 ## The colony has to have sent some before it gets its charter. See ranks.gd.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
@@ -127,6 +128,8 @@ static func burn(sim: Colony, settler: Settler) -> void:
 	kiln.making = 0
 	kiln.add(B.Good.STUMP, -1)
 	sim.tar += GIVES
+	Tally.add(kiln, Tally.What.TAR, GIVES)
+	Tally.add(kiln, Tally.What.STUMPS)
 	settler.clear_task()
 
 

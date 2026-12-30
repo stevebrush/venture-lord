@@ -1,0 +1,165 @@
+extends "res://tests/test_colony.gd"
+## The pages of a building's window where people choose their own work, what is counted for them, and huts and brick walls.
+
+const BuildingWindow := preload("res://scripts/view/building_window.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
+const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
+const PeoplePage := preload("res://scripts/view/people_page.gd")
+const Tally := preload("res://scripts/sim/tally.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
+
+const Tab := BuildingWindow.Tab
+
+
+func _runs(method_name: String) -> bool:
+	return method_name.begins_with("test_pages_")
+
+
+func _with(kinds: Array[String]) -> Colony:
+	var sim := _colony()
+	sim.unlock_all = true
+	sim.picks_work = true
+	sim.needs_off = false
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 300})
+	for i in kinds.size():
+		_place(sim, sim.map.landing + sim.map.inland() * (6 + i * 6), kinds[i])
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	return sim
+
+
+func _of(sim: Colony, kind: String) -> Building:
+	return sim.buildings.filter(func(each: Building) -> bool: return each.kind == kind)[0]
+
+
+func _window(sim: Colony, building: Building) -> BuildingWindow:
+	var window := BuildingWindow.new()
+	root.add_child(window)
+	window.show()
+	window.show_building(sim, building)
+	window.refresh()
+	return window
+
+
+func _shown(window: BuildingWindow) -> Array:
+	return window._tabs.keys().filter(func(tab: int) -> bool: return window._tabs[tab].visible)
+
+
+func test_pages_huts() -> void:
+	var hut: Dictionary = Defs.DEFS[Defs.HUT]
+	var bunkhouse: Dictionary = Defs.DEFS[Defs.BUNKHOUSE]
+	check(hut["timber"] * bunkhouse["homes"] > bunkhouse["timber"] * hut["homes"], "a hut is no dearer for each person")
+	check_eq(Needs.REST_IN[Defs.HUT], Needs.REST_IN[Defs.BUNKHOUSE], "how well they sleep")
+	var sim := _with([Defs.HUT, Defs.WORKSHOP])
+	var home := _of(sim, Defs.HUT)
+	check_eq(home.homes(), 8, "beds")
+	var mud := Winter.burns(home, 250, false)
+	for walls: Array in [["clapboard", Clapboard.BOARDS], ["brick", Clapboard.BRICKS]]:
+		var had := sim.total_stored(B.Good.TIMBER)
+		check_eq(sim.apply_command({"type": "board_walls", "id": home.id, "on": true}), "", "beginning with %s" % walls[0])
+		check_eq(had - sim.total_stored(B.Good.TIMBER), walls[1][Defs.HUT], "the lumber for %s" % walls[0])
+		_run_until(sim, func() -> bool: return not home.boarding, 40)
+		check_eq([home.boarded, home.bricked], [true, walls[0] == "brick"], "the walls after %s" % walls[0])
+	check(not Clapboard.may_board(sim, home), "there is something better than brick")
+	check(not Fire.can_burn(home), "brick burns")
+	check(absi(Winter.burns(home, 250, false) * 2 - mud) <= 2, "it burns %d and not half of %d" % [Winter.burns(home, 250, false), mud])
+	check_eq(Dismantling.lumber_back(home), hut["timber"] / 2 + Clapboard.BOARDS[Defs.HUT] / 2, "lumber back")
+
+
+func test_pages_brick_takes_a_mason() -> void:
+	var sim := _with([Defs.BUNKHOUSE, Defs.WORKSHOP])
+	var home := _of(sim, Defs.BUNKHOUSE)
+	home.boarded = true
+	sim.unlock_all = false
+	check(not Clapboard.may_board(sim, home), "nobody knows how to lay bricks")
+	sim.cards.append(Cards.Card.MASON)
+	check(Clapboard.may_board(sim, home), "the mason doesn't")
+
+
+func test_pages_count() -> void:
+	var sim := _with([Defs.COOK_FIRE, Defs.LUMBER_CAMP])
+	var fire := _of(sim, Defs.COOK_FIRE)
+	var camp := _of(sim, Defs.LUMBER_CAMP)
+	var cut := sim.loads_cut
+	_run(sim, 6)
+	check(Tally.of(fire, Tally.What.MEALS, Tally.When.EVER) > 0 and Tally.of(fire, Tally.What.FOOD, Tally.When.EVER) > 0, "no meals are counted")
+	check_eq(Tally.of(camp, Tally.What.LUMBER, Tally.When.EVER), sim.loads_cut - cut, "lumber cut")
+	check(not fire.guests.is_empty() and fire.guests.size() <= Tally.GUESTS, "%d who ate there" % fire.guests.size())
+	check(Tally.fullness(fire, Tally.When.THIS_MONTH) > 0, "nobody was ever seen cooking")
+	var before := Tally.of(camp, Tally.What.LUMBER, Tally.When.EVER)
+	_run(sim, 30)
+	check(Tally.of(camp, Tally.What.LUMBER, Tally.When.LAST_MONTH) >= before, "last month")
+	check(Tally.of(camp, Tally.What.LUMBER, Tally.When.THIS_MONTH) < Tally.of(camp, Tally.What.LUMBER, Tally.When.EVER), "this month")
+	var again := Building.new()
+	again.from_dict(JSON.parse_string(JSON.stringify(camp.to_dict())))
+	check_eq([again.tally, again.guests], [camp.tally, camp.guests], "what is saved")
+
+
+func test_pages_in_the_window() -> void:
+	var sim := _with([Defs.COOK_FIRE, Defs.BUNKHOUSE, Defs.WORKSHOP, Defs.STOREHOUSE])
+	_run(sim, 3)
+	var window := _window(sim, _of(sim, Defs.BUNKHOUSE))
+	check_eq(_shown(window), [Tab.OVERVIEW, Tab.PEOPLE, Tab.OUTPUT, Tab.SETTINGS, Tab.UPKEEP], "pages of a bunkhouse")
+	check(window._about.visible, "it doesn't say what it is")
+	check(not window._buttons.has("Install clapboard walls"), "the walls are on the first page")
+	window._tab = Tab.SETTINGS
+	window.refresh()
+	check(window._buttons["Install clapboard walls"].visible and not window._about.visible, "they aren't with the settings")
+	window._tab = Tab.PEOPLE
+	window.refresh()
+	check(window._people._who.rows.has("Living here"), "nobody lives there: %s" % [window._people._who.rows.keys()])
+	var shown: Array[int] = []
+	window.person_shown.connect(func(id: int) -> void: shown.append(id))
+	for i in 2:
+		window._people._who.chosen.emit("Living here")
+	check(shown.size() == 2 and shown[0] != shown[1], "a click doesn't go on to the next")
+	window._tab = Tab.SETTINGS
+	window.show_building(sim, _of(sim, Defs.STOREHOUSE))
+	window.refresh()
+	check_eq(_shown(window), [Tab.OVERVIEW, Tab.OUTPUT, Tab.SETTINGS, Tab.UPKEEP], "pages of a storehouse")
+	window.show_building(sim, _of(sim, Defs.COOK_FIRE))
+	window.refresh()
+	check(window._staffed.visible, "nowhere to say how many may cook")
+	window.show_building(sim, sim.buildings[0])
+	window.refresh()
+	check(not _shown(window).has(Tab.PEOPLE) and not _shown(window).has(Tab.UPKEEP), "pages of the landing place: %s" % [_shown(window)])
+	window.queue_free()
+
+
+func test_pages_for_every_kind() -> void:
+	var sim := _with([])
+	var window: BuildingWindow = null
+	for kind: String in Defs.DEFS:
+		if kind in Defs.NOT_THERE or kind in [Defs.LANDING, Defs.PALISADE, Defs.BULWARK]:
+			continue
+		var building := Building.new()
+		building.id = 900 + sim.buildings.size()
+		building.kind = kind
+		building.cell = sim.map.landing + sim.map.inland() * 10
+		building.done = true
+		if building.is_field() or kind == Defs.HOMESTEAD:
+			building.crop = Crop.new()
+		sim.buildings.append(building)
+		if window == null:
+			window = _window(sim, building)
+		window.show_building(sim, building)
+		for tab in Tab.values():
+			window._tab = tab
+			window.refresh()
+			check(window._tabs[Tab.OVERVIEW].visible or _shown(window).is_empty() or window._tab == tab, "%s" % kind)
+	window.queue_free()
+
+
+func test_pages_dot_for_a_field() -> void:
+	var sim := _with([Defs.FIELD])
+	sim.seeds[Crops.Kind.MAIZE] = 2
+	var field := _of(sim, Defs.FIELD)
+	var window := _window(sim, field)
+	check(window._tab_dots[Tab.SETTINGS].visible, "nothing says that it wants a crop")
+	window.turn_to_need()
+	check(window._tab == Tab.SETTINGS and window._buttons["Plant seeds"].visible, "a sign doesn't lead to the seeds")
+	window.queue_free()

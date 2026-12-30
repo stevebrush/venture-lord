@@ -49,7 +49,7 @@ enum Why {
 	FALLING_BEHIND, NOTHING_NEAR,  # Whatever wears out, and workshops. See repairs.gd.
 }
 
-const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WORKSHOP]
+const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WORKSHOP]
 const MOST := 3  ## Reasons given at once.
 const TELLS := 10  ## Percent it has to cost, to be worth a word.
 const STRUGGLES := 40  ## Percent from which it is more than that it could be better.
@@ -92,7 +92,7 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 				reasons = _felling(sim, building)
 		Defs.FIELD:
 			reasons = _farming(sim, building)
-		Defs.BUNKHOUSE, Defs.HOUSE:
+		Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE:
 			reasons = _housing(sim, building)
 		Defs.SMOKEHOUSE:
 			if is_empty or Smoking.has_nothing(sim, building):
@@ -154,7 +154,7 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 				reasons.append({"why": Why.NO_TREES_NEAR, "cost": 50, "count": count})
 		Defs.FIELD:
 			_add_soil(reasons, plan)
-		Defs.BUNKHOUSE, Defs.HOUSE:
+		Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE:
 			_add_ground(reasons, sim, plan)
 			_add_rats(reasons, sim, plan)
 			if plan.kind == Defs.HOUSE and not Households.has_cooks_near(sim, Kitchens.middle(plan.rect())):
@@ -446,7 +446,7 @@ static func _add_home_water(reasons: Array[Dictionary], sim: Colony, house: Buil
 
 ## They leave houses alone, as each has little to eat in it.
 static func _add_rats(reasons: Array[Dictionary], sim: Colony, house: Building) -> void:
-	if house.kind == Defs.BUNKHOUSE and Rats.bother(sim, house):
+	if house.kind in Defs.SHARED_HOMES and Rats.bother(sim, house):
 		reasons.append({"why": Why.RATS, "cost": 15})
 
 

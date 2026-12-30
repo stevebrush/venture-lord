@@ -1,7 +1,7 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): what buildings do to others that stand too close. There are four, each with one reason and
 ## one distance: hogs sicken those who sleep or eat by them, graves foul a well, smoke spoils sleep, and rats leave the stores
-## for the bunkhouses at night. None of them counts for the rating of a place of work.
+## for the bunkhouses and huts at night. None of them counts for the rating of a place of work.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -14,8 +14,8 @@ enum Kind { NONE, HOGS, GRAVES, SMOKE, RATS }
 
 const FROM := {Defs.HOG_PEN: Kind.HOGS, Defs.GRAVEYARD: Kind.GRAVES, Defs.SMOKEHOUSE: Kind.SMOKE, Defs.TAR_KILN: Kind.SMOKE, Defs.STOREHOUSE: Kind.RATS}
 const HARMS := {
-	Kind.HOGS: [Defs.BUNKHOUSE, Defs.COOK_FIRE, Defs.KITCHEN], Kind.GRAVES: [Defs.WELL],
-	Kind.SMOKE: [Defs.BUNKHOUSE], Kind.RATS: [Defs.BUNKHOUSE],
+	Kind.HOGS: [Defs.BUNKHOUSE, Defs.HUT, Defs.COOK_FIRE, Defs.KITCHEN], Kind.GRAVES: [Defs.WELL],
+	Kind.SMOKE: Defs.SHARED_HOMES, Kind.RATS: Defs.SHARED_HOMES,
 }
 
 

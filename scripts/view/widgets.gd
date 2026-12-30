@@ -50,8 +50,13 @@ const Worship := preload("res://scripts/sim/worship.gd")
 
 const PARCHMENT := Color(0.91, 0.85, 0.70)
 const PARCHMENT_DARK := Color(0.81, 0.72, 0.54)
+const HEADER := Color(0.25, 0.17, 0.10)  ## Behind the title of a window.
+const EDGE := Color(0.36, 0.26, 0.16)
+const BAND := Color(0.74, 0.64, 0.46)  ## Behind its tabs.
 const INK := Color(0.20, 0.14, 0.09)
 const INK_FADED := Color(0.43, 0.33, 0.22)
+const WINDOW_SIDE := 10.0  ## Room between the edge of a window and what is in it,
+const WINDOW_TOP := 8.0  ## and between its header and that.
 const GOLD := Color(0.86, 0.64, 0.16)
 const GO := Color(0.60, 0.68, 0.34)
 const DOT := Color(0.80, 0.13, 0.08)
@@ -401,12 +406,12 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 	)
 
 
-## How many still want a bed, counting those in what is being built, and how many a bunkhouse has.
-static func beds_text(sim: Colony) -> String:
+## How many still want a bed, counting those in what is being built, and how many a kind of home has.
+static func beds_text(sim: Colony, kind := Defs.BUNKHOUSE) -> String:
 	var without := maxi(0, sim.settlers.size() - maxi(Housing.housed(sim), Warnings.homes_soon(sim)))
 	if without == 0:
 		return "Everyone has a bed already"
-	return "%s no bed, and this sleeps %d" % ["1 person has" if without == 1 else "%d people have" % without, Defs.DEFS[Defs.BUNKHOUSE]["homes"]]
+	return "%s no bed, and this sleeps %d" % ["1 person has" if without == 1 else "%d people have" % without, Defs.DEFS[kind]["homes"]]
 
 
 ## What a kind of building is for, in a few words. The rest is for the player to find out.
@@ -423,7 +428,8 @@ const PURPOSES := {
 	Defs.WATER_HOUSE: "Casks of clean water for the cooks near it. Somebody has to carry it there.",
 	Defs.WATCHTOWER: "A lookout with matchlocks. It gives warning, and keeps off a few. It is no wall.",
 	Defs.WELL: "Better water than the shore's, for those near it.",
-	Defs.BUNKHOUSE: "A cheap roof for thirty men, packed close.",
+	Defs.BUNKHOUSE: "A cheap roof for thirty men, packed close, so that sickness spreads.",
+	Defs.HUT: "Beds for eight, of clay and thatch. Dearer than a bunkhouse, but sickness spreads far less.",
 	Defs.HOMESTEAD: "A couple lives here for good, feeds itself and sends you what is left over.",
 	Defs.HOUSE: "A home for six. Dearer than a bunkhouse, but people live better.",
 	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
@@ -447,8 +453,15 @@ const PURPOSES := {
 }
 
 
-static func purpose(kind: String) -> String:
-	return PURPOSES.get(kind, "")
+## Those that are for something else where people choose their own work.
+const PURPOSES_THERE := {
+	Defs.FIELD: "Peas, corn, beans or wheat, each in its season. Dark earth is best.",
+	Defs.HOG_PEN: "Send its hogs out to clear stumps and make ground rich, over and over. At home they give a little pork.",
+}
+
+
+static func purpose(kind: String, picks_work := false) -> String:
+	return PURPOSES_THERE[kind] if picks_work and PURPOSES_THERE.has(kind) else PURPOSES.get(kind, "")
 
 
 ## Those the governor can ask. All are made up.
@@ -653,7 +666,7 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			if site.fitting:
 				return "%s, %s" % [FITTING[site.kind], place]
 			if site.boarding:
-				return "boarding the walls of the %s" % place
+				return "%s the walls of the %s" % ["bricking up" if site.boarded else "boarding", place]
 			return "%s the %s" % ["taking down" if site.dismantling else "digging" if site.is_field() else "building", place]
 		Settler.Task.CHOP:
 			return "felling trees, %s" % place
@@ -932,6 +945,24 @@ static func thoughts(sim: Colony, settler: Settler) -> Array[String]:
 	return lines
 
 
+## What someone says about a few things only, such as those that have to do with where they sleep.
+static func minds(sim: Colony, settler: Settler, about: Array) -> Array[String]:
+	var found := Morale.complaints(sim, settler)
+	var lines: Array[String] = []
+	for complaint: B.Complaint in about:
+		if -int(found.get(complaint, 0)) >= B.SPEAKS_UP:
+			lines.append(_in_words(settler, complaint))
+	return lines
+
+
+static func likes(sim: Colony, settler: Settler, about: Array) -> Array[String]:
+	var lines: Array[String] = []
+	for pleasure in Morale.pleasures(sim, settler):
+		if about.has(pleasure):
+			lines.append(PLEASURES[pleasure])
+	return lines
+
+
 ## Everything someone minds enough to complain of, the worst first.
 static func complaints(sim: Colony, settler: Settler) -> Array[String]:
 	var found := Morale.complaints(sim, settler)
@@ -1142,13 +1173,38 @@ static func paragraph(width: float) -> Label:
 ## A button for each page of a window. `names` is what to call each, and `chosen`
 ## is told which was pressed.
 static func tabs(list: Container, names: Dictionary, chosen: Callable) -> Dictionary[int, Button]:
+	var line := tab_line()
+	list.add_child(line)
+	return _one_of(line, names, chosen, "TabButton")
+
+
+## Buttons in a line, of which one stays pressed, for a choice that isn't a page of a window.
+static func choices(list: Container, names: Dictionary, chosen: Callable) -> Dictionary[int, Button]:
 	var line := HBoxContainer.new()
 	list.add_child(line)
+	return _one_of(line, names, chosen, "")
+
+
+static func _one_of(line: Container, names: Dictionary, chosen: Callable, look: String) -> Dictionary[int, Button]:
 	var made: Dictionary[int, Button] = {}
-	for tab: int in names:
-		made[tab] = button(names[tab], true)
-		made[tab].pressed.connect(chosen.bind(tab))
-		line.add_child(made[tab])
+	for each: int in names:
+		made[each] = button(names[each], true)
+		made[each].theme_type_variation = look
+		made[each].size_flags_vertical = Control.SIZE_SHRINK_END
+		made[each].pressed.connect(chosen.bind(each))
+		line.add_child(made[each])
+	return made
+
+
+## Where the tabs of a window go, right under its header: a darker band from side to side, with a line that the open one breaks.
+static func tab_line() -> HBoxContainer:
+	var made := HBoxContainer.new()
+	made.add_theme_constant_override("separation", 3)
+	made.draw.connect(func() -> void:
+		var wide := Rect2(-WINDOW_SIDE, -WINDOW_TOP, made.size.x + WINDOW_SIDE * 2.0, made.size.y + WINDOW_TOP)
+		made.draw_rect(wide, BAND)
+		made.draw_rect(Rect2(wide.position.x, made.size.y - 1.0, wide.size.x, 1.0), EDGE)
+	)
 	return made
 
 
@@ -1344,7 +1400,7 @@ static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
 			return "A year in which nobody starves"
 		Ranks.Goal.CARGOES:
 			return "%d cargoes of tar or tobacco sent to England" % wanted
-	return "A guarded palisade that protects your storehouses, bunkhouses and chapel"
+	return "A guarded palisade that protects your storehouses, bunkhouses, huts and chapel"
 
 
 ## The list for the next rank, each ticked or with how far along it is.
@@ -1499,6 +1555,23 @@ static func make_theme() -> Theme:
 		theme.set_color(color, "CheckButton", INK)
 	theme.set_icon("checked", "CheckButton", _switch_picture(true))
 	theme.set_icon("unchecked", "CheckButton", _switch_picture(false))
+	# The tabs of a window. The open one is part of the page below it.
+	theme.set_type_variation("TabButton", "Button")
+	theme.set_stylebox("normal", "TabButton", _tab(PARCHMENT_DARK, 4))
+	theme.set_stylebox("hover", "TabButton", _tab(PARCHMENT_DARK.lightened(0.25), 4))
+	for state: String in ["pressed", "hover_pressed"]:
+		theme.set_stylebox(state, "TabButton", _tab(PARCHMENT, 7))
+	theme.set_color("font_color", "TabButton", INK_FADED)
+	theme.set_color("font_pressed_color", "TabButton", INK)
+	theme.set_color("font_hover_pressed_color", "TabButton", INK)
+	# What closes a window, on its dark header.
+	theme.set_type_variation("CloseButton", "Button")
+	theme.set_stylebox("normal", "CloseButton", box(Color(Color.WHITE, 0.0), 0, 8))
+	theme.set_stylebox("hover", "CloseButton", box(WAX.lightened(0.1), 0, 8))
+	theme.set_stylebox("pressed", "CloseButton", box(WAX.darkened(0.2), 0, 8))
+	theme.set_color("font_color", "CloseButton", Color(Color.WHITE, 0.75))
+	theme.set_color("font_hover_color", "CloseButton", Color.WHITE)
+	theme.set_color("font_pressed_color", "CloseButton", Color.WHITE)
 	# Rows in a list: plain until pointed at, and only lightly shaded when ticked.
 	theme.set_type_variation("RowButton", "Button")
 	theme.set_stylebox("normal", "RowButton", _row(Color(PARCHMENT_DARK, 0.0)))
@@ -1524,6 +1597,20 @@ static func make_theme() -> Theme:
 	return theme
 
 
+## `high` is the room above and below what it says.
+static func _tab(color: Color, high: int) -> StyleBoxFlat:
+	var made := box(color, 1, 12)
+	made.corner_radius_bottom_left = 0
+	made.corner_radius_bottom_right = 0
+	made.corner_radius_top_left = 6
+	made.corner_radius_top_right = 6
+	made.content_margin_top = high
+	made.content_margin_bottom = 5
+	if color == PARCHMENT:
+		made.border_width_bottom = 0
+	return made
+
+
 static func _row(color: Color) -> StyleBoxFlat:
 	var made := box(color, 0, 8)
 	made.set_corner_radius_all(2)
@@ -1533,7 +1620,7 @@ static func _row(color: Color) -> StyleBoxFlat:
 static func box(color: Color, border: int, side: int) -> StyleBoxFlat:
 	var made := StyleBoxFlat.new()
 	made.bg_color = color
-	made.border_color = Color(0.36, 0.26, 0.16)
+	made.border_color = EDGE
 	made.set_border_width_all(border)
 	made.set_corner_radius_all(3)
 	made.content_margin_left = side

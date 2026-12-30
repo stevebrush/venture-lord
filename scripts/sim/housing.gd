@@ -68,7 +68,7 @@ static func house_people(sim: Colony) -> void:
 
 ## Whether a home is being built while people lie out in the cold, so that it comes before other work.
 static func is_urgent(sim: Colony, building: Building) -> bool:
-	if building.done or building.dismantling or building.ruined or building.kind != Defs.BUNKHOUSE:
+	if building.done or building.dismantling or building.ruined or building.kind not in Defs.SHARED_HOMES:
 		return false
 	var month := int(Calendar.date(sim.day())["month"])
 	return (month >= 10 or month <= 3) and sim.settlers.any(func(each: Settler) -> bool: return each.home == 0 and each.site >= 0)

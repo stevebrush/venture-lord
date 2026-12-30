@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -64,7 +65,7 @@ static func _added(building: Building) -> float:
 	elif building.upgrading:
 		whole = Kitchens.UPGRADE_TICKS
 	elif building.boarding:
-		whole = B.WALL_TICKS
+		whole = Clapboard.TICKS[building.kind]
 	elif building.fitting:
 		whole = Fittings.TICKS[building.kind]
 	return clampf(building.making / float(whole), 0.0, 1.0) if whole > 0 else NONE

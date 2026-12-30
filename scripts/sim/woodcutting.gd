@@ -1,6 +1,7 @@
 extends RefCounted
 ## Lumber camps: which trees are theirs, and the work of felling them.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
@@ -273,6 +274,12 @@ static func _nearest_camp(sim: Colony, from: Vector2i) -> Building:
 	return best
 
 
+## The lumber camp that someone fells trees for, or null.
+static func _camp_of(sim: Colony, settler: Settler) -> Building:
+	var camp := sim.building_by_id(settler.site)
+	return camp if camp != null and camp.kind == Defs.LUMBER_CAMP else null
+
+
 ## Cuts away at a tree. Each load that comes off it is carried in before cutting
 ## the next, or each cartful, and the tree falls with the last.
 static func chop(sim: Colony, settler: Settler) -> void:
@@ -290,8 +297,10 @@ static func chop(sim: Colony, settler: Settler) -> void:
 		if sim.building_at(settler.target) != null:  # In a field, or among the tents of an outpost.
 			sim.map.stumps.erase(settler.target)
 		sim.trees_felled += 1
+		Tally.add(_camp_of(sim, settler), Tally.What.TREES)
 	Hauling.add_pile(sim, settler.target, B.Good.TIMBER, loads)
 	sim.loads_cut += loads
+	Tally.add(_camp_of(sim, settler), Tally.What.LUMBER, loads)
 	if Carts.has_one(sim, settler) and sim.map.trees.has(settler.target):
 		if sim.piles.get(Vector3i(settler.target.x, settler.target.y, B.Good.TIMBER), 0) < Carts.HOLDS:
 			return  # Not a cartful yet.

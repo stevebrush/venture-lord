@@ -6,6 +6,7 @@ extends RefCounted
 ## the stores, which uses it up faster. Whoever works far from both takes cold food along, and
 ## comes back when it is gone.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
@@ -486,6 +487,7 @@ static func _serve(sim: Colony, settler: Settler, kitchen: Building) -> bool:
 		WaterHouse.drink(sim, kitchen, served)
 	else:
 		kitchen.cooked -= served
+		Tally.welcome(kitchen, settler.id)
 	return true
 
 
@@ -532,6 +534,7 @@ static func _turn(sim: Colony, building: Building, good: B.Good) -> void:
 	building.add(good, -1)
 	if sim.picks_work:
 		sim.barrels_spoiled += 1
+		Tally.add(building, Tally.What.SPOILED)
 		return
 	building.add(B.ROTTEN.get(good, B.Good.BAD), 1)
 

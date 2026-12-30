@@ -8,6 +8,7 @@ extends RefCounted
 ## puts thieves off, and catch most of those who try. Those caught are whipped, which
 ## puts the rest off for a while. Keeping the Sabbath makes all of it rarer.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -124,11 +125,13 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		settler.punished_until = sim.day() + B.PUNISHED_DAYS
 		sim.deterred_until = sim.day() + B.DETERRED_DAYS
 		sim.thieves_caught += 1
+		Tally.add(guard, Tally.What.CAUGHT)
 		sim.tell({"kind": "caught", "name": settler.name, "store": store.title(), "why": Crime.why(sim, settler) if sim.picks_work else -1}, store)
 		_lead_to_stocks(sim, settler, guard)
 		return
 	store.add(Food.first_food(store), -1)
 	sim.thefts += 1
+	Tally.add(store, Tally.What.STOLEN)
 	sim.tell({"kind": "theft", "store": store.title()}, store)
 	settler.carrying = B.Good.FOOD
 	settler.load = 1

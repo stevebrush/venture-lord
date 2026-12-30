@@ -15,6 +15,7 @@ extends RefCounted
 ## pork goes to the stores. Somebody has to mind them, or nothing comes of either. As in early Virginia, they find their
 ## own food, and it is the crops that are kept from them.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -280,6 +281,7 @@ static func _send_to_work(sim: Colony) -> void:
 		if pen.making >= B.HOGS_PORK:
 			pen.making -= B.HOGS_PORK
 			Hauling.take_in(sim, B.Good.FOOD, 1, pen.cell)
+			Tally.add(pen, Tally.What.PORK)
 
 
 ## They do it cell by cell, always in the same order.

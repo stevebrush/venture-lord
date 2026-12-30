@@ -23,7 +23,7 @@ const NEEDS := {
 	Rank.CHARTERED: {Goal.PEOPLE: 220, Goal.HOMESTEADS: 5, Goal.NOBODY_STARVED: 365, Goal.CARGOES: 3, Goal.WALLED: 0},
 }
 ## What the palisade of a chartered town has to protect. Farms and camps belong outside it.
-const TO_PROTECT: Array[String] = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.CHAPEL]
+const TO_PROTECT: Array[String] = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.HUT, Defs.CHAPEL]
 ## Percent of what a ship usually brings, for a town and for a chartered one.
 const SENT_TO_A_TOWN := {"people": 200, "copper": 200, "food": 150}
 

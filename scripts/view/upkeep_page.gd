@@ -4,6 +4,7 @@ extends VBoxContainer
 
 signal ordered(command: Dictionary)
 
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const IntervalRow := preload("res://scripts/view/interval_row.gd")
@@ -109,7 +110,9 @@ static func rows_for(sim: Colony, building: Building, order: Callable) -> Array[
 	rows.append({"heading": "Broken down", "text": "Never" if building.breakdowns == 0 else "Once" if building.breakdowns == 1 else "%d times" % building.breakdowns})
 	rows.append({"heading": "Repairs", "text": "%d lumber" % Repairs.lumber_used(building)})
 	if has_inspections(building):
-		var age := {"heading": "Age", "text": _age_text(Repairs.age(sim, building))}
+		var age := {"heading": "Built", "text": "%s, %s ago" % [Calendar.text(building.built_on), _age_text(Repairs.age(sim, building))]}
+		if Repairs.age(sim, building) == 0:
+			age["text"] = "Today"
 		if Repairs.may_renew(sim, building):
 			var on := not building.renewing
 			age["button"] = "Rebuild it (%d lumber)" % Repairs.lumber_to_renew(building) if on else "Stop rebuilding"

@@ -10,6 +10,7 @@ extends RefCounted
 ## In winter geese and ducks cover the marshes and creeks. A camp near enough to water goes
 ## after them when it is quicker than hunting deer. They can't be thinned out: more fly in.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -279,7 +280,9 @@ static func hunt(sim: Colony, settler: Settler) -> void:
 	settler.load += 1
 	if camp.making >= (ticks_for_fowl(sim, camp) if game == Prey.FOWL else ticks_for_a_deer(sim, camp)):
 		camp.making = 0
-		camp.add(B.Good.CATCH, mini(sim.plenty(), camp.room()))
+		var brought := mini(sim.plenty(), camp.room())
+		camp.add(B.Good.CATCH, brought)
+		Tally.add(camp, Tally.What.CATCH, brought)
 		if game == Prey.FOWL:
 			sim.fowl_taken += 1
 		else:

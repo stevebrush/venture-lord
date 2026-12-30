@@ -27,9 +27,9 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const TOOLS: Array[B.Good] = [B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET]
 
 
-## Whether it has a roof that would burn.
+## Whether it would burn. What is built of brick doesn't, whatever its roof is.
 static func can_burn(building: Building) -> bool:
-	return building.done and building.def()["covered"]
+	return building.done and building.def()["covered"] and not building.bricked
 
 
 ## Whether a fire could jump from one of these to the other.

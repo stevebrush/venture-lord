@@ -7,6 +7,7 @@ extends RefCounted
 ## the dead to it and dig their graves, and who come to no harm by it. Those who die out exploring are buried where
 ## they fell by the rest of the party.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Body := preload("res://scripts/sim/body.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -128,6 +129,7 @@ static func bury(sim: Colony, settler: Settler) -> void:
 		return
 	site.making = 0
 	site.graves += 1
+	Tally.add(site, Tally.What.BURIED)
 	sim.bodies.erase(body)
 	sim.buried += 1
 	settler.carrying = B.Good.NONE

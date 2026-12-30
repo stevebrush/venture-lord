@@ -1,6 +1,7 @@
 extends RefCounted
 ## The work of cooks: fetching food, firewood and water, and turning them into meals.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -342,6 +343,7 @@ static func cook(sim: Colony, settler: Settler) -> void:
 			kitchen.burned = 0
 			kitchen.add(B.Good.TIMBER, -1)
 			sim.loads_burned += 1
+			Tally.add(kitchen, Tally.What.WOOD)
 		# A measure of the water goes in, as good or bad as all of it together.
 		var bad := roundi(float(kitchen.foul) / kitchen.amount(B.Good.WATER))
 		kitchen.foul = maxi(0, kitchen.foul - bad)
@@ -351,6 +353,8 @@ static func cook(sim: Colony, settler: Settler) -> void:
 		kitchen.taint = (kitchen.taint * kitchen.cooked + Water.harm(sim, bad) * made) / (kitchen.cooked + made)
 		kitchen.cooked += made
 		sim.barrels_cooked += 1
+		Tally.add(kitchen, Tally.What.MEALS, made / B.MEAL)
+		Tally.add(kitchen, Tally.What.FOOD)
 		settler.clear_task()
 
 

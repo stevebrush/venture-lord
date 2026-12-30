@@ -8,7 +8,8 @@ extends RefCounted
 ## Once a ship has come it can go on the walls of a bunkhouse too, which keep the warmth in.
 ##
 ## Where people choose their own work, there is no yard and nobody orders any: once a joiner has come and a carpenter's workshop stands, the walls
-## of a bunkhouse take lumber and time.
+## of a bunkhouse or a hut take lumber and time. Then, once there is a mason, they can be built up in brick, which burns still less and
+## which no fire can take. The lumber for that is what the bricks are fired with, so none of it comes back.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -26,6 +27,11 @@ const Orders := preload("res://scripts/sim/orders.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
+
+
+const BOARDS := {Defs.BUNKHOUSE: B.WALL_BOARDS, Defs.HUT: 10}  ## Loads for the walls of each kind,
+const BRICKS := {Defs.BUNKHOUSE: 30, Defs.HUT: 15}  ## and to fire the bricks.
+const TICKS := {Defs.BUNKHOUSE: B.WALL_TICKS, Defs.HUT: 24 * B.TICKS_PER_DAY}  ## Work, for one person, for either.
 
 
 # --- Splitting it ----------------------------------------------------------------
@@ -125,21 +131,30 @@ static func load_boards(sim: Colony, count: int) -> String:
 # --- On the walls ----------------------------------------------------------------
 
 
+## What the next thing to be done to its walls takes.
+static func cost(home: Building) -> int:
+	return BRICKS[home.kind] if home.boarded else BOARDS[home.kind]
+
+
 ## Why the walls of a building can't be boarded now, or "" if they can.
 static func walls_problem(sim: Colony, home: Building) -> String:
 	if home == null or not may_board(sim, home) or home.boarding:
 		return "Its walls can't be boarded."
 	if sim.picks_work:
-		return Construction.in_hand_problem(sim, B.WALL_BOARDS)
+		return Construction.in_hand_problem(sim, cost(home))
 	if sim.clapboard < B.WALL_BOARDS:
 		return "It takes %d loads of clapboard, and you have %d." % [B.WALL_BOARDS, sim.clapboard]
 	return ""
 
 
-## Whether it is a building with walls worth boarding, and people here have thought of it.
+## Whether it is a building whose walls could be made better, and people here have thought of it: first with clapboard, then with brick.
 static func may_board(sim: Colony, home: Building) -> bool:
+	if home.kind not in Defs.SHARED_HOMES or not home.done or home.broken or home.dismantling:
+		return false
+	if home.boarded:
+		return sim.picks_work and not home.bricked and Cards.has(sim, Cards.Card.MASON)
 	var is_thought_of := Carts.has_shop(sim) and Cards.has(sim, Cards.Card.JOINER) if sim.picks_work else not sim.ship.landings.is_empty() or sim.unlock_all
-	return is_thought_of and home.kind == Defs.BUNKHOUSE and home.done and not home.broken and not home.boarded and not home.dismantling
+	return is_thought_of
 
 
 ## Sets the clapboard or lumber aside and sends some of the idle, or gives it up and takes that back.
@@ -157,7 +172,7 @@ static func board_walls(sim: Colony, id: int, on: bool) -> String:
 		return problem
 	home.boarded_with_lumber = sim.picks_work
 	if sim.picks_work:
-		Construction.take_lumber(sim, B.WALL_BOARDS)
+		Construction.take_lumber(sim, cost(home))
 	else:
 		sim.clapboard -= B.WALL_BOARDS
 	home.boarding = true
@@ -177,7 +192,7 @@ static func board_walls(sim: Colony, id: int, on: bool) -> String:
 static func give_up(sim: Colony, home: Building) -> void:
 	if home.boarding:
 		if home.boarded_with_lumber:
-			sim.buildings[0].add(B.Good.TIMBER, B.WALL_BOARDS)  # Back at the landing place.
+			sim.buildings[0].add(B.Good.TIMBER, cost(home))  # Back at the landing place.
 		else:
 			sim.clapboard += B.WALL_BOARDS
 		home.boarding = false
@@ -187,10 +202,11 @@ static func give_up(sim: Colony, home: Building) -> void:
 ## A tick of nailing it up.
 static func nail_up(sim: Colony, settler: Settler, home: Building) -> void:
 	home.making += settler.build_rate()
-	if home.making < B.WALL_TICKS:
+	if home.making < TICKS[home.kind]:
 		return
 	home.making = 0
 	home.boarding = false
+	home.bricked = home.boarded
 	home.boarded = true
 	for other in sim.settlers:
 		if other.task == Settler.Task.BUILD and other.to_id == home.id:

@@ -45,7 +45,7 @@ static func lumber_back(building: Building) -> int:
 		return 0
 	var used := int(building.def()["timber"]) + (Carts.COST if building.carted else 0)
 	if building.boarded and building.boarded_with_lumber:
-		used += B.WALL_BOARDS
+		used += Clapboard.BOARDS[building.kind]
 	return used * B.DISMANTLE_RETURNS / 100
 
 
@@ -132,6 +132,7 @@ static func fall_to_ruin(sim: Colony, building: Building) -> void:
 	_put_out_of_use(sim, building)
 	building.ruined = true
 	building.boarded = false
+	building.bricked = false
 	building.boarded_with_lumber = false
 	building.mend_first = false
 	building.renewing = false

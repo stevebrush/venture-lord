@@ -4,6 +4,7 @@ extends RefCounted
 ## bed, a public house, or somewhere to pray. Whoever is sick goes to an infirmary, if there is
 ## a bed in one, and stays until they are well.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
@@ -43,7 +44,7 @@ const HOME_RESTS := 70  ## The same for getting tired, for those with a house of
 const LASTS := [30, 24, 16]  ## Ticks of it.
 const WITHIN := 30.0  ## Cells that anyone goes for it.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
-const REST_IN := {"": 60, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
+const REST_IN := {"": 60, Defs.HUT: 80, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
 const REST_IN_A_CABIN := 80
 const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.CHAPEL: 24, Defs.INFIRMARY: 10}
 
@@ -174,6 +175,9 @@ static func stay(sim: Colony, settler: Settler) -> void:
 		settler.clear_task()
 		return
 	if settler.seeks == Need.CARE:
+		if settler.staying == 0:
+			Tally.add(place, Tally.What.PATIENTS)
+			Tally.welcome(place, settler.id)
 		settler.staying = 1
 		if settler.sick == 0:
 			settler.clear_task()
@@ -181,6 +185,9 @@ static func stay(sim: Colony, settler: Settler) -> void:
 	if settler.staying == 0:
 		settler.staying = NinePins.MATCH_LASTS if NinePins.is_one(place) and NinePins.is_match(sim) else int(LASTS[settler.seeks])
 		settler.finds = _finds(sim, settler, place)
+		if settler.seeks != Need.REST:
+			Tally.add(place, Tally.What.VISITS)
+			Tally.welcome(place, settler.id)
 	settler.staying -= 1
 	if settler.staying == 0:
 		settler.needs[settler.seeks] = maxi(settler.needs[settler.seeks], settler.finds)

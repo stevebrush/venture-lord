@@ -70,9 +70,9 @@ func _init() -> void:
 	super(false, PLACE)
 	_title.text = "People"
 	_summary = Widgets.label()
-	body.add_child(_summary)
-	var tabs := HBoxContainer.new()
+	var tabs := Widgets.tab_line()
 	body.add_child(tabs)
+	body.add_child(_summary)
 	for filter: int in FILTERS:
 		var button := Widgets.button(FILTERS[filter], true)
 		button.pressed.connect(func() -> void:
@@ -80,6 +80,8 @@ func _init() -> void:
 			_thought = ""
 			_make_rows()
 		)
+		button.theme_type_variation = "TabButton"
+		button.size_flags_vertical = Control.SIZE_SHRINK_END
 		tabs.add_child(button)
 		_filter_buttons[filter] = button
 

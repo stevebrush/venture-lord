@@ -20,7 +20,7 @@ const SERVICE: Array[Defs.Job] = [
 const WITHIN := B.NEEDS_WITHIN  ## Cells, for all but food, a chapel and a nine-pin court. See reach.gd.
 ## What gives each, by Part. A tent is no bed, nor are the barrels at the landing place a meal, but there is food at an outpost.
 const GIVEN_BY := [
-	[Defs.BUNKHOUSE, Defs.HOUSE],
+	[Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE],
 	[Defs.COOK_FIRE, Defs.KITCHEN, Defs.OUTPOST],
 	[Defs.SAIL_CHURCH, Defs.CHAPEL],
 	[Defs.PUBLIC_HOUSE, Defs.NINE_PINS],

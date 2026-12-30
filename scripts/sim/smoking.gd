@@ -3,6 +3,7 @@ extends RefCounted
 ## food that keeps like any other. Cooks use the fresh catch first, so only what they won't
 ## get to is worth smoking, and that is all its people take.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -121,7 +122,9 @@ static func smoke(sim: Colony, settler: Settler) -> void:
 		house.burned = 0
 		house.add(B.Good.TIMBER, -1)
 		sim.loads_burned += 1
+		Tally.add(house, Tally.What.WOOD)
 	sim.barrels_smoked += 1
+	Tally.add(house, Tally.What.SMOKED)
 	settler.clear_task()
 
 

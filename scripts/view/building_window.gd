@@ -14,6 +14,7 @@ signal ordered(command: Dictionary)
 signal wall_changed(wall: Building)
 signal patch_asked(pen: Building)  ## The player wants to choose where its hogs go.
 signal seeds_asked(field: Building)  ## The player wants to choose what is sown in a field, or in a plan of one.
+signal person_shown(id: int)  ## The player wants to know who someone there is.
 signal spoilage_asked  ## The player wants to know why food goes bad.
 
 const Children := preload("res://scripts/sim/children.gd")
@@ -61,6 +62,8 @@ const Health := preload("res://scripts/sim/health.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Meals := preload("res://scripts/sim/meals.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const OutputPage := preload("res://scripts/view/output_page.gd")
+const PeoplePage := preload("res://scripts/view/people_page.gd")
 const Roster := preload("res://scripts/view/roster.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
@@ -81,9 +84,10 @@ const Worship := preload("res://scripts/sim/worship.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers", B.Skill.COOPER: "coopers"}
 const MANY_TREES := 101  ## Nobody needs to know of more in reach of a lumber camp than this.
-enum Tab { OVERVIEW, UPKEEP }
+enum Tab { OVERVIEW, PEOPLE, OUTPUT, SETTINGS, UPKEEP }
 
-const TABS := {Tab.OVERVIEW: "Overview", Tab.UPKEEP: "Upkeep"}
+## Always in this order, for every building that has something to say on each.
+const TABS := {Tab.OVERVIEW: "Overview", Tab.PEOPLE: "People", Tab.OUTPUT: "Output", Tab.SETTINGS: "Settings", Tab.UPKEEP: "Upkeep"}
 const WIDTH := 440.0
 const OPEN_WIDTH := 84.0  ## So that the buttons after these stay where they are, whatever these say.
 const PLACES_WIDTH := 104.0
@@ -104,8 +108,12 @@ var _overview: VBoxContainer
 var _tab := Tab.OVERVIEW
 var _tabs: Dictionary[int, Button] = {}
 var _tab_line: Container
-var _tab_dot: Control
+var _tab_dots: Dictionary[int, Control] = {}
+var _about: Label  ## What it is for.
 var _page: VBoxContainer  ## Everything on the first tab that isn't a button.
+var _people: PeoplePage
+var _output: OutputPage
+var _settings: RowGrid
 var _upkeep: UpkeepPage
 var _status: Label
 var _verdict: Label  ## How well it works, at the end of the same line.
@@ -127,6 +135,7 @@ var change: Button  ## For a palisade,
 var _free: Button
 var staffing: HBoxContainer  ## Where people choose their own work: whether it is open to them, and to how many.
 var _open: Button
+var _staffed: HBoxContainer  ## How many may work there.
 var _fewer: Button
 var _more: Button
 var _places: Label
@@ -173,9 +182,39 @@ func _turn_to_first_tab() -> void:
 	_tab = Tab.OVERVIEW
 
 
-## Only what can break down has a second page.
-func _has_upkeep() -> bool:
-	return _sim.picks_work and not _is_plan() and Repairs.wears(_building)
+## Which pages there are for this building, given everything there is to say of it.
+func _pages(rows: Array[Dictionary]) -> Array[Tab]:
+	var found: Array[Tab] = [Tab.OVERVIEW]
+	if not _has_tabs():
+		return found
+	if PeoplePage.has_any(_building):
+		found.append(Tab.PEOPLE)
+	if OutputPage.has_any(_building):
+		found.append(Tab.OUTPUT)
+	if _has_places() or rows.any(func(row: Dictionary) -> bool: return row.get("tab") == Tab.SETTINGS):
+		found.append(Tab.SETTINGS)
+	if Repairs.wears(_building):
+		found.append(Tab.UPKEEP)
+	return found
+
+
+## Only what is finished has pages. Whatever is planned, being built or in ruins has one thing to say.
+func _has_tabs() -> bool:
+	return _sim.picks_work and not _is_plan() and _building.done and not _building.dismantling and not _building.is_ruin()
+
+
+func _has_places() -> bool:
+	return _building.takes_workers() and Choosing.most_places(_building) > 1
+
+
+## Turns to the first page with a red dot, for whoever clicked a sign over it.
+func turn_to_need() -> void:
+	refresh()
+	for tab: Tab in _tab_dots:
+		if _tab_dots[tab].visible and _tabs[tab].visible:
+			_tab = tab
+			refresh()
+			return
 
 
 func _is_plan() -> bool:
@@ -348,7 +387,6 @@ func _show_building_state() -> void:
 		_status.text = Widgets.sentence(doing)
 		var wanting := not _is_plan() and Widgets.is_wanting(_sim, _building)
 		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
-	_show_verdict()
 	_progress.value = floorf((1.0 - _building.progress() if _building.dismantling else _building.progress()) * 100.0)
 	_drawback.text = _ground_text() if not _building.done and not _building.dismantling and not _building.ruined else ""
 	_drawback.visible = _drawback.text != ""
@@ -362,14 +400,25 @@ func _show_building_state() -> void:
 	_nearby.visible = not others.is_empty()
 	change.visible = Palisade.is_part(_building) and not _building.dismantling
 	var rows := _plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else _ruin_rows() if _building.is_ruin() else _finished_rows() if _building.done else _site_rows()
-	_show_tabs()
+	_show_tabs(rows)
+	_status.visible = _status.visible and _tab == Tab.OVERVIEW
+	_show_verdict()
 	if _tab == Tab.UPKEEP:
 		rows = UpkeepPage.rows_for(_sim, _building, func(command: Dictionary) -> void: ordered.emit(command))
+	elif _has_tabs():
+		rows = rows.filter(func(row: Dictionary) -> bool: return row.get("tab", Tab.OVERVIEW) == _tab)
 	_show_buttons(rows)
-	if _tab == Tab.UPKEEP:
-		_upkeep.show_state(_sim, _building, rows)
-	else:
-		_rows.show_rows(rows)
+	match _tab:
+		Tab.OVERVIEW:
+			_rows.show_rows(rows)
+		Tab.PEOPLE:
+			_people.show_state(_sim, _building)
+		Tab.OUTPUT:
+			_output.show_state(_building, rows)
+		Tab.SETTINGS:
+			_settings.show_rows(rows)
+		Tab.UPKEEP:
+			_upkeep.show_state(_sim, _building, rows)
 	_planning.visible = _is_plan()
 	_problem.visible = _is_plan() and problem != ""
 	_problem.text = problem
@@ -392,15 +441,23 @@ func _show_building_state() -> void:
 		_question_text.text = _dismantling_text()
 
 
-func _show_tabs() -> void:
-	_tab_line.visible = _has_upkeep()
-	if not _tab_line.visible:
+func _show_tabs(rows: Array[Dictionary]) -> void:
+	var pages := _pages(rows)
+	_tab_line.visible = pages.size() > 1
+	if not pages.has(_tab):
 		_tab = Tab.OVERVIEW
 	for each in _tabs:
+		_tabs[each].visible = pages.has(each)
 		_tabs[each].set_pressed_no_signal(each == _tab)
-	_tab_dot.visible = _tab_line.visible and UpkeepPage.is_wanting(_sim, _building)
+	_tab_dots[Tab.UPKEEP].visible = pages.has(Tab.UPKEEP) and UpkeepPage.is_wanting(_sim, _building)
+	_tab_dots[Tab.SETTINGS].visible = rows.any(func(row: Dictionary) -> bool: return row.get("tab") == Tab.SETTINGS and row.get("dot", false))
 	_page.visible = _tab == Tab.OVERVIEW
+	_people.visible = _tab == Tab.PEOPLE
+	_output.visible = _tab == Tab.OUTPUT
+	_settings.visible = _tab == Tab.SETTINGS
 	_upkeep.visible = _tab == Tab.UPKEEP
+	_about.text = Widgets.purpose(_building.kind, true) if _has_tabs() and _tab == Tab.OVERVIEW else ""
+	_about.visible = _about.text != ""
 
 
 ## Every button that the rows have goes under the title, where nothing they say can move it.
@@ -460,7 +517,7 @@ func _ruin_rows() -> Array[Dictionary]:
 func _show_verdict() -> void:
 	var found := Effectiveness.of(_sim, _building)
 	_verdict.text = Verdicts.NAMES[found["verdict"]]
-	_verdict.visible = _verdict.text != "" and (_tab == Tab.OVERVIEW or not _has_upkeep())  # Its reasons are only there.
+	_verdict.visible = _verdict.text != "" and _tab == Tab.OVERVIEW  # Its reasons are only there.
 	_verdict_gap.visible = _status.visible
 	Widgets.tint(_verdict, Verdicts.COLORS[found["verdict"]])
 	var reasons: Array[Dictionary] = found["reasons"]
@@ -486,8 +543,8 @@ func _plan_rows() -> Array[Dictionary]:
 		days = Construction.days_for(_building, _building.workers_full() * _sim.work_speed / 100.0)
 	if days >= 0:
 		rows.append({"heading": "Time", "text": Widgets.sentence(Widgets.about(days)) + (", plus carrying the lumber" if int(def["timber"]) > 0 else "")})
-	if _sim.picks_work and _building.kind == Defs.BUNKHOUSE:
-		rows.append({"heading": "Beds", "text": Widgets.beds_text(_sim)})
+	if _sim.picks_work and _building.kind in Defs.SHARED_HOMES:
+		rows.append({"heading": "Beds", "text": Widgets.beds_text(_sim, _building.kind)})
 	rows.append_array(_place_rows())
 	if Patience.breaks_word(_sim, _building.kind, _building.cell):
 		rows.append({"heading": "Your word", "text": "You told the %s that you\nwouldn't build this. They will see it" % _sim.neighbors.people()["name"]})
@@ -626,11 +683,11 @@ func _finished_rows() -> Array[Dictionary]:
 			lumber += "\nAbout %d more a week" % Woodcutting.loads_a_week(_sim, _building, Woodcutting.trees_off(_sim, _building))
 		rows.append({"heading": "Lumber", "text": lumber})
 	if _building.carted or _building.carting or Carts.may_build(_sim, _building):
-		rows.append(_carts_row())
+		rows.append(_setting(_carts_row()))
 	if _building.fitting or _building.fitted or Fittings.may_fit(_sim, _building):
-		rows.append(_fitting_row())
+		rows.append(_setting(_fitting_row()))
 	if Kitchens.may_upgrade(_sim, _building):
-		rows.append(_kitchen_row())
+		rows.append(_setting(_kitchen_row()))
 	if _building.job() == Defs.Job.FARM:
 		rows.append_array(_field_rows())
 	if _building.kind == Defs.HOMESTEAD:
@@ -686,7 +743,7 @@ func _finished_rows() -> Array[Dictionary]:
 				]})
 			Defs.Job.FISH:
 				var count := _sim.workers_at(_building.id).size()
-				rows.append({"heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
+				rows.append({"tab": Tab.OUTPUT, "heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
 					Widgets.barrels(Fishing.a_week(_sim, count)), Widgets.barrels(_building.amount(B.Good.CATCH))
 				]})
 				rows.append_array(_waste_rows())
@@ -695,7 +752,7 @@ func _finished_rows() -> Array[Dictionary]:
 				]})
 			Defs.Job.HUNT:
 				var hunters := _sim.workers_at(_building.id).size()
-				rows.append({"heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
+				rows.append({"tab": Tab.OUTPUT, "heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
 					Widgets.barrels(Hunting.a_week(_sim, _building, hunters)), Widgets.barrels(_building.amount(B.Good.CATCH))
 				]})
 				rows.append_array(_waste_rows())
@@ -730,7 +787,7 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Tar", "text": Widgets.tar_text(_sim)})
 		rows.append({"heading": "Stumps", "text": "%s, and %d here to burn\nEach makes %d barrels" % [Widgets.stumps_text(Exports.stumps_near(_sim, _building).size()), _building.amount(B.Good.STUMP), Exports.GIVES]})
 	if PublicHouse.is_one(_building):
-		rows.append(_ale_row())
+		rows.append_array(_ale_rows())
 	if _building.job() == Defs.Job.NURSE:
 		var lying := Needs.visitors(_sim, _building).filter(func(each: Settler) -> bool: return each.staying > 0).size()
 		rows.append({"heading": "Beds", "text": "%d of %d taken" % [lying, Needs.SEATS[_building.kind]]})
@@ -764,7 +821,7 @@ func _finished_rows() -> Array[Dictionary]:
 	if def.has("hearth"):
 		rows.append({"heading": "Fire", "text": _hearth_text()})
 	if _building.boarding or _building.boarded or Clapboard.may_board(_sim, _building):
-		rows.append(_walls_row())
+		rows.append(_setting(_walls_row()))
 	if _building.kind == Defs.HOUSE:
 		var near := _sim.settlers.filter(func(each: Settler) -> bool:
 			return each.home == _building.id and Housing.work_near(_sim, each, _building)
@@ -786,6 +843,12 @@ func _yard_rows() -> Array[Dictionary]:
 	if to_burn > 0:
 		left += "\nHomes will burn about %d more this winter" % to_burn
 	return [{"heading": "Clapboard", "text": made}, {"heading": "Lumber", "text": left}]
+
+
+## Marks a row as one for the page of settings.
+func _setting(row: Dictionary) -> Dictionary:
+	row["tab"] = Tab.SETTINGS
+	return row
 
 
 ## Carts for the people of a lumber camp, once there is a workshop.
@@ -858,7 +921,7 @@ func _kitchen_row() -> Dictionary:
 
 
 ## What there is to drink at a public house, and whether they brew more.
-func _ale_row() -> Dictionary:
+func _ale_rows() -> Array[Dictionary]:
 	var id := _building.id
 	var text := "%d drinks ready" % _building.ale if _building.ale > 0 else "None ready"
 	if _sim.casks > 0:
@@ -871,26 +934,32 @@ func _ale_row() -> Dictionary:
 		text += "\nThere is no wheat to brew with. A barrel makes %d" % PublicHouse.DRINKS
 	else:
 		text += "\n%s of wheat kept to brew with. Each makes %d" % [Widgets.barrels(_sim.total_stored(B.Good.WHEAT)), PublicHouse.DRINKS]
-	return {
-		"heading": "Ale", "text": text, "button": "Brew ale" if _building.is_dry else "Stop brewing",
+	return [{"heading": "Ale", "text": text}, _setting({
+		"heading": "Brewing", "text": "No. The cooks use the wheat" if _building.is_dry else "Yes, with any wheat in the stores",
+		"button": "Brew ale" if _building.is_dry else "Stop brewing",
 		"action": func() -> void: ordered.emit({"type": "brew", "id": id, "on": _building.is_dry}),
-	}
+	})]
 
 
-## Clapboard on the walls of a bunkhouse, once people have thought of it.
+## Clapboard on the walls of a bunkhouse or a hut, and then brick, once people have thought of it.
 func _walls_row() -> Dictionary:
 	var id := _building.id
-	if _building.boarded:
-		return {"heading": "Walls", "text": "Clapboard, which keeps the warmth in"}
+	if _building.bricked:
+		return {"heading": "Walls", "text": "Brick. Warm, and no fire can take it"}
 	if _building.boarding:
 		return {
-			"heading": "Walls", "text": "%d%% boarded" % (_building.making * 100 / B.WALL_TICKS), "button": "Stop the walls",
+			"heading": "Walls", "text": "%s, %d%% done" % ["Brick" if _building.boarded else "Clapboard", _building.making * 100 / Clapboard.TICKS[_building.kind]], "button": "Stop the walls",
 			"action": func() -> void: ordered.emit({"type": "board_walls", "id": id, "on": false}),
 		}
 	var row := {"heading": "Walls", "text": "Mud, and drafty. %d loads of clapboard would\ncover them, and you have %d" % [B.WALL_BOARDS, _sim.clapboard]}
-	if _sim.picks_work:
-		row["text"] = "Mud, and drafty. Clapboard takes %d lumber" % B.WALL_BOARDS
-	row["button"] = "Install clapboard walls"
+	if _building.boarded:
+		row["text"] = "Clapboard, which keeps the warmth in"
+		if not Clapboard.may_board(_sim, _building):
+			return row
+		row["text"] = "Clapboard. Brick burns still less wood, and no fire can take it. It takes %d lumber to fire the bricks" % Clapboard.cost(_building)
+	elif _sim.picks_work:
+		row["text"] = "Mud, and drafty. Clapboard takes %d lumber" % Clapboard.cost(_building)
+	row["button"] = "Build brick walls" if _building.boarded else "Install clapboard walls"
 	row["shut"] = Clapboard.walls_problem(_sim, _building) != ""
 	row["action"] = func() -> void: ordered.emit({"type": "board_walls", "id": id, "on": true})
 	return row
@@ -927,7 +996,7 @@ func _children_text(has_church: bool) -> String:
 func _comfort_text() -> String:
 	if _building.kind == Defs.HOUSE:
 		return "People rest well here, tire more slowly,\nand put up with more"
-	return "Crowded. People sleep, but not well"
+	return "%s sleep close together, so sickness %s" % (["Thirty", "spreads fast"] if _building.kind == Defs.BUNKHOUSE else ["Only eight", "spreads little"])
 
 
 ## The wood people have at home, how long it will last, and what they burn.
@@ -936,7 +1005,9 @@ func _hearth_text() -> String:
 	for month: int in [11, 12, 1, 2, 3]:
 		a_winter += B.HEARTH[month - 1] * Calendar.MONTH_DAYS[month - 1]
 	a_winter = a_winter * int(_building.def()["hearth"]) / 10000
-	if _building.boarded:
+	if _building.bricked:
+		a_winter = a_winter * B.BRICK_BURNS / 100
+	elif _building.boarded:
 		a_winter = a_winter * B.BOARDED_BURNS / 100
 	if not Winter.is_season(_sim):
 		return "Burns about %d loads of lumber a winter" % a_winter
@@ -1009,7 +1080,7 @@ func _field_rows() -> Array[Dictionary]:
 	match crop.state:
 		Crop.State.NONE:
 			if crop.last >= 0:
-				rows.append({"heading": "Last harvest", "text": Widgets.barrels(crop.last)})
+				rows.append({"tab": Tab.OUTPUT, "heading": "Last harvest", "text": Widgets.barrels(crop.last)})
 			if _sim.picks_work:
 				rows.append_array(_crop_rows())
 			elif Farming.can_plant(_sim):
@@ -1444,9 +1515,10 @@ func _rating_rows() -> Array[Dictionary]:
 		return []
 	var rows: Array[Dictionary] = []
 	if JobRating.is_rated(_building):
+		rows.append({"heading": "Type", "text": "Work site"})
 		rows.append(RatingLook.row(_sim, _building))
 	elif Choosing.comes_first(_building):
-		rows.append({"heading": "Service", "text": "Staffed before any work site"})
+		rows.append({"heading": "Type", "text": "Service. Staffed before any work site"})
 	var urgent := RatingLook.why_urgent(_sim, _building) if not _is_plan() else ""
 	if urgent != "":
 		rows.append({"heading": "Urgent", "text": urgent})
@@ -1457,13 +1529,13 @@ func _rating_rows() -> Array[Dictionary]:
 func _show_staffing() -> void:
 	staffing.visible = _sim.picks_work and not _is_plan() and _building.takes_workers() and not _building.dismantling
 	if not staffing.visible:
+		_staffed.visible = false
 		return
 	var most := Choosing.most_places(_building)
 	var places := mini(most, _building.places) if _building.places > 0 else most
 	_open.text = "Open it" if _building.closed else "Close it"
 	_places.text = "Room for %d" % places
-	for part: Control in [_fewer, _places, _more]:
-		part.visible = most > 1 and not _building.closed
+	_staffed.visible = most > 1 and (_tab == Tab.SETTINGS if _has_tabs() else not _building.closed)
 	_fewer.disabled = places <= 1
 	_more.disabled = places >= most
 
@@ -1491,7 +1563,11 @@ func _crop_rows() -> Array[Dictionary]:
 		next["picture"] = InventoryView.picture(InventoryView.CROP_PICTURES[crop.kind])
 	elif not Crops.has_choice(_sim, _building):
 		next["text"] = "Nothing can be planted now"
-	rows.append(next)
+	var told := next.duplicate()  # Without the button, which is with the settings.
+	for part: String in ["button", "action", "dot"]:
+		told.erase(part)
+	rows.append(told)
+	rows.append(_setting(next))
 	if crop.planned:
 		rows.append({"heading": "Harvest", "text": "About %s of %s, %s after sowing" % [
 			Widgets.barrels(Crops.expected(_building, crop.kind)), FOOD_NAMES.get(Crops.KINDS[crop.kind]["good"], "tobacco"), Widgets.days(Crops.KINDS[crop.kind]["days"]),
@@ -1508,13 +1584,16 @@ func _add_staffing() -> void:
 	_open.custom_minimum_size.x = OPEN_WIDTH
 	_open.pressed.connect(func() -> void: ordered.emit({"type": "open_place", "id": _building.id, "on": _building.closed}))
 	staffing.add_child(_open)
+	_staffed = HBoxContainer.new()
+	_staffed.add_theme_constant_override("separation", 8)
+	_overview.add_child(_staffed)
 	_fewer = Widgets.button("−")
 	_places = Widgets.label()
 	_places.custom_minimum_size.x = PLACES_WIDTH
 	_places.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_more = Widgets.button("+")
 	for part: Control in [_fewer, _places, _more]:
-		staffing.add_child(part)
+		_staffed.add_child(part)
 	_fewer.pressed.connect(_change_places.bind(-1))
 	_more.pressed.connect(_change_places.bind(1))
 
@@ -1553,8 +1632,11 @@ func _make_overview() -> void:
 		_asking = false
 	)
 	_tab_line = _tabs[Tab.OVERVIEW].get_parent()
-	_tab_dot = Widgets.dot(_tabs[Tab.UPKEEP])
+	for tab: Tab in [Tab.SETTINGS, Tab.UPKEEP]:
+		_tab_dots[tab] = Widgets.dot(_tabs[tab])
 	_add_buttons()
+	_about = _paragraph()
+	_overview.add_child(_about)
 	var top := HBoxContainer.new()
 	_overview.add_child(top)
 	_status = Widgets.label()
@@ -1566,6 +1648,14 @@ func _make_overview() -> void:
 	_page = VBoxContainer.new()
 	_page.add_theme_constant_override("separation", 8)
 	_overview.add_child(_page)
+	_people = PeoplePage.new()
+	_people.person_shown.connect(func(id: int) -> void: person_shown.emit(id))
+	_overview.add_child(_people)
+	_output = OutputPage.new()
+	_overview.add_child(_output)
+	_settings = RowGrid.new()
+	_settings.wraps = true
+	_overview.add_child(_settings)
 	_upkeep = UpkeepPage.new()
 	_upkeep.ordered.connect(func(command: Dictionary) -> void: ordered.emit(command))
 	_overview.add_child(_upkeep)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Fields and seed corn. What else can be grown is in crops.gd. People at a field see it through from digging to
 ## harvest, and then they are free.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -257,6 +258,7 @@ static func farm(sim: Colony, settler: Settler) -> void:
 					sim.corn_grown += 1
 				else:
 					sim.leaf += 1
+				Tally.add(field, Tally.What.HARVEST)
 				if crop.pick():
 					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last, "crop": crop.kind}, field)
 					if sim.picks_work:

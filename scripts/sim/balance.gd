@@ -776,6 +776,7 @@ const WALL_BOARDS := 20
 const WALL_TICKS := 60 * TICKS_PER_DAY
 const WALL_HANDS := 8
 const BOARDED_BURNS := 67
+const BRICK_BURNS := 50
 ## Loads of it that would please London with the first ship, what that is worth, and what is
 ## ordered after that.
 const BONUS_CLAPBOARD := 20

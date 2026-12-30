@@ -6,6 +6,7 @@ extends RefCounted
 ## While one brews, the stores keep the wheat for it: the player says whether it is to be ale or bread. The colony lands
 ## with a few casks, and each ship brings more.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
@@ -55,6 +56,7 @@ static func drink(sim: Colony, settler: Settler, house: Building) -> void:
 	if house.ale == 0:
 		return
 	house.ale -= 1
+	Tally.add(house, Tally.What.DRINKS)
 	settler.ale_until = sim.day() + DOES_GOOD
 
 
@@ -102,6 +104,7 @@ static func brew(sim: Colony, settler: Settler) -> void:
 		return
 	house.making = 0
 	house.add(B.Good.WHEAT, -1)
+	Tally.add(house, Tally.What.WHEAT)
 	house.add(B.Good.WATER, -1)
 	if house.amount(B.Good.WATER) == 0:
 		house.foul = 0
@@ -110,6 +113,7 @@ static func brew(sim: Colony, settler: Settler) -> void:
 		house.burned = 0
 		house.add(B.Good.TIMBER, -1)
 		sim.loads_burned += 1
+		Tally.add(house, Tally.What.WOOD)
 	house.ale += DRINKS
 	settler.clear_task()
 

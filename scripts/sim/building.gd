@@ -9,7 +9,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const PLANNED := -1  ## The id of a building that is still only being planned.
 
 ## A wall still stands in the way when it has broken down, and people go on living in a home.
-const NEVER_SHUT: Array[String] = [Defs.PALISADE, Defs.BUNKHOUSE, Defs.HOUSE]
+const NEVER_SHUT: Array[String] = [Defs.PALISADE, Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE]
 
 var id := PLANNED
 var kind := ""
@@ -51,6 +51,7 @@ var graves := 0  ## Dug in a graveyard.
 var embers := 0  ## Left of the load that is burning at a home, in hundredths.
 var boarding := false  ## Its walls are being covered with clapboard, with `making` for how far.
 var boarded := false  ## They have been, and it burns less. See clapboard.gd.
+var bricked := false  ## And then built up in brick, with `boarding` for that too while it goes on.
 var boarded_with_lumber := false  ## Not with clapboard split at a yard, as in Survival.
 var carting := false  ## A lumber camp whose people are building carts, with `making` for how far. See carts.gd.
 var woods: Array[Vector2i] = []  ## For a lumber camp: see Woodcutting.woods(). Never saved.
@@ -69,6 +70,8 @@ var is_cold := false  ## A home that had no wood to burn today.
 var wear := 0  ## How much of its reliability it has lost, up to Repairs.FULL.
 var inspected_on := -1000  ## The day carpenters last looked it over, or fixed it,
 var inspect_every := 20  ## and how often the player wants that. See Repairs.OFTEN.
+var tally: Dictionary[int, Array] = {}  ## What it has made, used and lost. See tally.gd.
+var guests: Array[int] = []  ## The ids of the last who ate, drank or prayed there.
 var down_days: Array[int] = []  ## The days it stood broken, of the last Repairs.LATELY.
 var breakdowns := 0  ## Since it was built,
 var used_up := 0  ## and the lumber that went into fixing it, in hundredths of a load.
@@ -406,6 +409,7 @@ func to_dict() -> Dictionary:
 		"is_cold": is_cold,
 		"boarding": boarding,
 		"boarded": boarded,
+		"bricked": bricked,
 		"boarded_with_lumber": boarded_with_lumber,
 		"carting": carting,
 		"upgrading": upgrading,
@@ -427,6 +431,8 @@ func to_dict() -> Dictionary:
 		"built_on": built_on,
 		"inspected_on": inspected_on,
 		"inspect_every": inspect_every,
+		"tally": tally.keys().map(func(what: int) -> Array: return [what] + tally[what]),
+		"guests": guests.duplicate(),
 		"down_days": down_days.duplicate(),
 		"breakdowns": breakdowns,
 		"used_up": used_up,
@@ -488,6 +494,7 @@ func from_dict(data: Dictionary) -> void:
 	is_cold = data["is_cold"]
 	boarding = data["boarding"]
 	boarded = data["boarded"]
+	bricked = data["bricked"]
 	boarded_with_lumber = data["boarded_with_lumber"]
 	carting = data["carting"]
 	upgrading = data["upgrading"]
@@ -509,6 +516,10 @@ func from_dict(data: Dictionary) -> void:
 	built_on = int(data["built_on"])
 	inspected_on = int(data["inspected_on"])
 	inspect_every = int(data["inspect_every"])
+	tally.clear()
+	for each: Array in data["tally"]:
+		tally[int(each[0])] = [int(each[1]), int(each[2]), int(each[3])] as Array[int]
+	guests.assign(Array(data["guests"]).map(func(who: float) -> int: return int(who)))
 	down_days.assign(Array(data["down_days"]).map(func(day: float) -> int: return int(day)))
 	breakdowns = int(data["breakdowns"])
 	used_up = int(data["used_up"])

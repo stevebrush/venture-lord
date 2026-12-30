@@ -50,7 +50,7 @@ enum Tab { SHELTER, FOOD, ORDER }
 
 const TABS := {Tab.SHELTER: "Shelter", Tab.FOOD: "Food", Tab.ORDER: "Order"}
 const TAB_OF := {
-	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER, Defs.HOMESTEAD: Tab.SHELTER,
+	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER, Defs.HUT: Tab.SHELTER, Defs.HOMESTEAD: Tab.SHELTER,
 	Defs.CLAPBOARD_YARD: Tab.SHELTER, Defs.DIGGINGS: Tab.SHELTER, Defs.OUTPOST: Tab.SHELTER, Defs.HOUSE: Tab.SHELTER,
 	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.WATER_HOUSE: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
 	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
@@ -258,7 +258,7 @@ func _describe() -> void:
 	plan.kind = chosen
 	var is_any_crop: bool = chosen == Defs.FIELD and _sim.picks_work
 	_name.text = "Field" if is_any_crop else Defs.DEFS[chosen]["name"]
-	_text.text = "Peas, corn, beans or wheat, each in its season. Dark earth is best." if is_any_crop else "Send its hogs out to clear stumps and make ground rich, over and over. At home they give a little pork." if chosen == Defs.HOG_PEN and _sim.picks_work else Widgets.purpose(chosen)
+	_text.text = Widgets.purpose(chosen, _sim.picks_work)
 	_show_needs(plan)
 	if Research.can_study(_sim, chosen):
 		_offer_study()

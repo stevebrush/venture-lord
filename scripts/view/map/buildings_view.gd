@@ -23,7 +23,7 @@ const BARRELS_SHOWN := 8  ## How many barrels each one drawn at the landing plac
 const LOADS_PER_LOG := 4.0
 const CORN_VARIANTS := 4
 const DRY_ENOUGH_TO_SHOW := 60  ## Percent of the rain it needs.
-const CHIMNEYS := {Defs.BUNKHOUSE: Vector3(0.75, 2.12, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0), Defs.PUBLIC_HOUSE: Vector3(-0.59, 2.08, 0)}  ## Where smoke leaves a home in winter, or a public house.
+const CHIMNEYS := {Defs.BUNKHOUSE: Vector3(0.75, 2.12, 0), Defs.HUT: Vector3(-0.35, 1.66, 0), Defs.HOUSE: Vector3(-0.93, 2.3, 0), Defs.PUBLIC_HOUSE: Vector3(-0.59, 2.08, 0)}  ## Where smoke leaves a home in winter, or a public house.
 const FLAT: Array[String] = [Defs.FIELD, Defs.LUMBER_CAMP]  ## Nothing to click on but the ground.
 
 
@@ -476,8 +476,8 @@ func _goods_there(sim: Colony, building: Building) -> int:
 			return int(building.fitted)
 		Defs.HOMESTEAD:  # What is growing: 0 in winter, then sprouts, tall, ripe and stubble.
 			return [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 0, 0][int(Calendar.date(sim.day())["month"]) - 1] if building.done else 0
-		Defs.BUNKHOUSE:  # Whether its walls are boarded.
-			return int(building.boarded)
+		Defs.BUNKHOUSE, Defs.HUT:  # What its walls are made of.
+			return int(building.boarded) + int(building.bricked)
 		Defs.WORKSHOP:  # Lumber by the saw pit.
 			return mini(building.amount(B.Good.TIMBER), 6)
 		Defs.COOPERAGE:  # Stacks of staves.

@@ -266,6 +266,7 @@ func _ready() -> void:
 	_hud.window.workers_opened.connect(put_tool_away)
 	_hud.window.workers_finished.connect(_on_workers_finished)
 	_hud.window.ordered.connect(command)
+	_hud.window.person_shown.connect(func(id: int) -> void: _hud.person.open(sim, id))
 	_hud.rations_cut.connect(func(on: bool) -> void: command({"type": "cut_rations", "on": on}))
 	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
 	_hud.drill_ruled.connect(func(on: bool) -> void: command({"type": "drill", "on": on}))
@@ -1076,6 +1077,7 @@ func _press(at: Vector2) -> void:
 	var cell := _map.cell_at(at)
 	if _tool == Hud.Tool.LOOK and _map.sign_clicked(at) != 0:  # It is over something out of sight.
 		_go_to(_map.sign_clicked(at))
+		_hud.window.turn_to_need()
 		return
 	match _tool:
 		Hud.Tool.WALL:
@@ -1793,11 +1795,11 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return "%s, %s. About %s a year for you" % [
 				"Partly dark earth" if home.crop.soil >= Homesteads.GOOD_GROUND and home.crop.soil < B.GOOD_SOIL else Widgets.sentence(Widgets.soil(home.crop.soil)), "with a church near" if Homesteads.has_church(sim, home, true) else "but no church near", Widgets.barrels(Homesteads.a_year(sim, home, true))
 			]
-		if _kind == Defs.BUNKHOUSE:
+		if _kind in Defs.SHARED_HOMES:
 			if not sim.picks_work and _spot_color != Outline.POOR and Rats.bother(sim, _plan_at(cell)):
 				return "Dry ground, but close enough to the stores for their rats to run about it"
 			var ground := "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
-			return ground + (". " + Widgets.beds_text(sim) if sim.picks_work else "")
+			return ground + (". " + Widgets.beds_text(sim, _kind) if sim.picks_work else "")
 		if _kind == Defs.WELL and sim.picks_work:
 			return "A green hollow: always sweet, and it lasts twice as long" if _plan_at(cell).sweet else "Sweet water, but foul in the heat of summer"
 		if _kind == Defs.WELL:

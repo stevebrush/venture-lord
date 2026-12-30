@@ -3,6 +3,7 @@ extends RefCounted
 ## good, feed themselves and send what is left over to the stores each autumn. They take nothing else from the colony, and do
 ## nothing else for it, but they send only half as much if there is no church near. Planters bring the idea (see cards.gd). If raiders burn it, the couple builds it again.
 
+const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -129,6 +130,7 @@ static func _send_in(sim: Colony) -> void:
 		if is_one(place) and place.done and sim.day() - place.built_on >= GROWS and not sim.workers_at(place.id).is_empty():
 			Hauling.take_in(sim, B.Good.CORN, a_year(sim, place), place.cell)
 			total += a_year(sim, place)
+			Tally.add(place, Tally.What.HARVEST, a_year(sim, place))
 	if total > 0:
 		sim.tell({"kind": "homestead_sends", "count": total})
 		sim.revision += 1
