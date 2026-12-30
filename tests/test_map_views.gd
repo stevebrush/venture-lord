@@ -116,10 +116,17 @@ func _look_at_colors(main: Main) -> void:
 	var plan := Building.new()
 	plan.kind = Defs.BUNKHOUSE
 	plan.cell = store.cell + Vector2i(store.rect().size.x + 1, 0)
-	check(Widgets.too_close(sim, plan) != "" and Nuisance.at(sim, plan, true).has(Nuisance.Kind.RATS), "there are no rats by the store")
+	check(Widgets.too_close(sim, plan) == "" and Widgets.nearby(sim, plan) != "" and Nuisance.at(sim, plan, true).has(Nuisance.Kind.RATS), "there are no rats by the store")
 	check_eq(main._color_for(plan), Outline.GOOD, "a bunkhouse on dry ground, with rats")
 	plan.boggy = true
 	check_eq(main._color_for(plan), Outline.POOR, "a bunkhouse on marsh")
+	plan.boggy = false
+	plan.kind = Defs.STOREHOUSE
+	plan.cell = _put(sim, Defs.BUNKHOUSE).cell + Vector2i(0, 5)
+	check(not Nuisance.harmed_by(sim, plan.kind, plan.rect()).is_empty() and Widgets.nearby(sim, plan) != "", "its rats would get into nothing")
+	check_eq(main._color_for(plan), Outline.GOOD, "a store on dry ground whose rats would harm others")
+	plan.kind = Defs.BUNKHOUSE
+	plan.boggy = true
 	plan.kind = Defs.COOK_FIRE
 	check_eq(main._color_for(plan), Outline.POOR, "a cook fire on marsh")
 	plan.boggy = false

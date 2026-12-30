@@ -752,19 +752,27 @@ const CAUSES := {
 ## What the four do to a building, and what a building that does it would do to so many.
 const SUFFERS := {
 	Nuisance.Kind.HOGS: "Too close to the hogs. People here would fall sick more often", Nuisance.Kind.GRAVES: "Too close to the graves. The water would be foul",
-	Nuisance.Kind.SMOKE: "Too close to the smoke. People would rest less", Nuisance.Kind.RATS: "Rats would come over from the stores",
+	Nuisance.Kind.SMOKE: "Too close to the smoke. People would rest less", Nuisance.Kind.RATS: "rats would come over from the stores",
 }
 const DOES := {
-	Nuisance.Kind.HOGS: "The hogs would sicken people at %s", Nuisance.Kind.GRAVES: "The graves would foul %s",
-	Nuisance.Kind.SMOKE: "The smoke would keep people awake at %s", Nuisance.Kind.RATS: "Its rats would get into %s",
+	Nuisance.Kind.HOGS: "the hogs would sicken people at %s", Nuisance.Kind.GRAVES: "the graves would foul %s",
+	Nuisance.Kind.SMOKE: "the smoke would keep people awake at %s", Nuisance.Kind.RATS: "its rats would get into %s",
 }
 
 
-## What is too close to a building that is being placed, whichever of them it harms, or "".
+## What stands too close for a place to be any good to a building that is being placed, or "". Rats aren't that, as they come and
+## go, and another store mends it: see `nearby()`.
 static func too_close(sim: Colony, plan: Building) -> String:
-	var suffers := Nuisance.at(sim, plan, true)
-	if not suffers.is_empty():
-		return SUFFERS[suffers[0]]
+	for each in Nuisance.at(sim, plan, true):
+		if each != Nuisance.Kind.RATS:
+			return SUFFERS[each]
+	return ""
+
+
+## What a building that is being placed would do to others, or their rats to it, or "". It says nothing against the place itself.
+static func nearby(sim: Colony, plan: Building) -> String:
+	if Nuisance.at(sim, plan, true).has(Nuisance.Kind.RATS):
+		return SUFFERS[Nuisance.Kind.RATS]
 	var harmed := Nuisance.harmed_by(sim, plan.kind, plan.rect())
 	if harmed.is_empty():
 		return ""

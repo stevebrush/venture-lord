@@ -18,6 +18,7 @@ var _icons: TextureRect
 var _worth: Label
 var _serves: Label
 var _says: Label
+var _nearby: Label
 
 
 func _init() -> void:
@@ -43,13 +44,17 @@ func _init() -> void:
 	body.add_child(_serves)
 	_says = Widgets.paragraph(WIDE)
 	body.add_child(_says)
+	_nearby = Widgets.paragraph(WIDE)
+	Widgets.tint(_nearby, Widgets.WAX)
+	body.add_child(_nearby)
 	walking = Widgets.switch("Show where people walk", "Cells that people cross often. Red if the building would be in their way")
 	walking.toggled.connect(func(on: bool) -> void: walking_shown.emit(on))
 	body.add_child(walking)
 
 
-## `of` is which of the four matter to it, and `has` those that it would have near. The band on the map to each that is `too_far` has snapped. `is_bad` is whether what it `says` is a warning.
-func show_place(title: String, has: Array[JobRating.Part], of: Array[JobRating.Part], too_far: Array[JobRating.Part], serves: String, says: String, is_bad: bool) -> void:
+## `of` is which of the four matter to it, and `has` those that it would have near. The band on the map to each that is `too_far` has snapped. What it `says` is of the place itself, in
+## the color of the outline on the map, and `nearby` what it would do to others.
+func show_place(title: String, has: Array[JobRating.Part], of: Array[JobRating.Part], too_far: Array[JobRating.Part], serves: String, says: String, look: Color, nearby: String) -> void:
 	show()
 	_title.text = title
 	_icons.visible = not of.is_empty()
@@ -63,5 +68,7 @@ func show_place(title: String, has: Array[JobRating.Part], of: Array[JobRating.P
 	_serves.text = serves
 	_says.visible = says != ""
 	_says.text = says
-	Widgets.tint(_says, Widgets.WAX if is_bad else Widgets.INK)
+	Widgets.tint(_says, look)
+	_nearby.visible = nearby != ""
+	_nearby.text = "Nearby: " + nearby
 	reset_size()

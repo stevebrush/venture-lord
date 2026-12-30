@@ -113,6 +113,8 @@ var _verdict_gap: Control
 var _reasons: Array[Label] = []  ## What would make it work better.
 var _progress: ProgressBar
 var _drawback: Label
+var _nearby: Label  ## What it would do to others.
+var is_poor_spot := false  ## Whether the ground is outlined in yellow, while a building is being placed.
 var way_text := ""  ## While a building is being placed: whose way it would be in. See Footfall.detour().
 var _rows: RowGrid
 var _inventory: InventoryView
@@ -349,9 +351,15 @@ func _show_building_state() -> void:
 	_show_verdict()
 	_progress.value = floorf((1.0 - _building.progress() if _building.dismantling else _building.progress()) * 100.0)
 	_drawback.text = _ground_text() if not _building.done and not _building.dismantling and not _building.ruined else ""
-	if _is_plan() and way_text != "":
-		_drawback.text = "\n".join([_drawback.text, way_text + "."]).strip_edges()
 	_drawback.visible = _drawback.text != ""
+	Widgets.tint(_drawback, Widgets.INK if _is_plan() and _sim.picks_work and not is_poor_spot else Widgets.AMBER)
+	var others: Array[String] = []
+	if not _building.done and not _building.dismantling and not _building.ruined:
+		others.append(Widgets.nearby(_sim, _building))
+		others.append(way_text if _is_plan() else "")
+	others = others.filter(func(each: String) -> bool: return each != "")
+	_nearby.text = "Nearby: %s." % ". ".join(others)
+	_nearby.visible = not others.is_empty()
 	change.visible = Palisade.is_part(_building) and not _building.dismantling
 	var rows := _plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else _ruin_rows() if _building.is_ruin() else _finished_rows() if _building.done else _site_rows()
 	_show_tabs()
@@ -1570,6 +1578,9 @@ func _make_overview() -> void:
 	_drawback = _paragraph()
 	Widgets.tint(_drawback, Widgets.AMBER)
 	_page.add_child(_drawback)
+	_nearby = _paragraph()
+	Widgets.tint(_nearby, Widgets.WAX)
+	_page.add_child(_nearby)
 	_rows = RowGrid.new()
 	_rows.wraps = true
 	_page.add_child(_rows)

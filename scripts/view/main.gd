@@ -1046,6 +1046,7 @@ func _check_plan() -> void:
 		_plan_revision = sim.revision
 		_plan_problem = Construction.placement_problem(sim, _plan.kind, _plan.cell, false, _plan.facing)
 		_plan_is_poor = _has_drawback(_plan)
+		_hud.window.is_poor_spot = _plan_is_poor
 	_hud.window.crew.assign(_hud.window.crew.filter(func(id: int) -> bool: return sim.settler_by_id(id) != null))
 	var none: Array[Vector2i] = []
 	_hud.window.problem = _plan_problem if _plan_problem != "" else Construction.start_problem(sim, _plan, _hud.window.crew, none)
@@ -1564,8 +1565,9 @@ func _show_placing(cell: Vector2i, mouse: Vector2) -> void:
 	if get_viewport().gui_get_hovered_control() != null and _hud.placing.visible:
 		return  # The mouse is on its way to a button, and not to a place.
 	var plan := _plan_at(cell)
-	var says := _describe(cell, mouse) + (". " + _way_text if _way_text != "" else "")
-	_hud.placing.show_place(plan.def()["name"], _near, JobRating.rated_for(plan), _too_far, _serves_text(plan), says, _spot_problem != "" or _is_too_close(plan))
+	var others := [Widgets.nearby(sim, plan), _way_text].filter(func(each: String) -> bool: return each != "")
+	var look := Widgets.WAX if _spot_problem != "" else Widgets.AMBER if _spot_color == Outline.POOR else Widgets.INK
+	_hud.placing.show_place(plan.def()["name"], _near, JobRating.rated_for(plan), _too_far, _serves_text(plan), _describe(cell, mouse), look, ". ".join(others))
 
 
 ## How many places a building would give something that they have none of now.
@@ -1746,20 +1748,16 @@ func _color_for(plan: Building) -> Color:
 
 
 ## Whether a building could go where it is, but wouldn't do as well as it might:
-## food would spoil, or corn would do badly or not grow this year. Foul water is no fault of the ground for a cook fire, as a well mends it.
+## food would spoil, or corn would do badly or not grow this year. What it would do to others is no fault of the place either: red
+## arrows and a line in the window say that. Foul water is no fault of the ground for a cook fire, as a well mends it.
 func _has_drawback(plan: Building) -> bool:
-	return _is_too_close(plan) or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet and not sim.picks_work) or (
+	return Widgets.too_close(sim, plan) != "" or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet and not sim.picks_work) or (
 		plan.kind == Defs.HOMESTEAD and not Homesteads.is_good_place(sim, plan)
 	) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
 	) or (plan.kind == Defs.TAR_KILN and Exports.stumps_near(sim, plan).size() * Exports.GIVES < Exports.CARGO) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT and not (each["why"] == Effectiveness.Why.FOUL_WATER and plan.kind in COOKING)
 	))
-
-
-## Whether something too close makes a place worse. Rats don't, as they come and go, and another store mends it: they are only told of.
-func _is_too_close(plan: Building) -> bool:
-	return Nuisance.at(sim, plan, true).any(func(each: Nuisance.Kind) -> bool: return each != Nuisance.Kind.RATS) or not Nuisance.harmed_by(sim, plan.kind, plan.rect()).is_empty()
 
 
 func _describe(cell: Vector2i, mouse: Vector2) -> String:
@@ -1796,7 +1794,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 				"Partly dark earth" if home.crop.soil >= Homesteads.GOOD_GROUND and home.crop.soil < B.GOOD_SOIL else Widgets.sentence(Widgets.soil(home.crop.soil)), "with a church near" if Homesteads.has_church(sim, home, true) else "but no church near", Widgets.barrels(Homesteads.a_year(sim, home, true))
 			]
 		if _kind == Defs.BUNKHOUSE:
-			if _spot_color != Outline.POOR and Rats.bother(sim, _plan_at(cell)):
+			if not sim.picks_work and _spot_color != Outline.POOR and Rats.bother(sim, _plan_at(cell)):
 				return "Dry ground, but close enough to the stores for their rats to run about it"
 			var ground := "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 			return ground + (". " + Widgets.beds_text(sim) if sim.picks_work else "")
