@@ -475,7 +475,7 @@ func _process(delta: float) -> void:
 	_map.show_state(sim, _clock, delta, shown_speed, _camp_in_view(), is_choosing)
 	_map.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
 	_map.show_earth = _tool == Hud.Tool.BUILD and _kind in [Defs.FIELD, Defs.HOMESTEAD]
-	_map.show_greens = _tool == Hud.Tool.BUILD and _kind == Defs.WELL
+	_map.show_greens = _tool == Hud.Tool.BUILD and _kind == Defs.WELL and not sim.picks_work  # There the ground is colored.
 	_map.show_spring = _tool == Hud.Tool.BUILD and _kind == Defs.WATER_HOUSE
 	_weather.show_state(sim.weather, Winter.is_snowing(sim), delta, animation_delta)
 	if sim.building_by_id(_selected) == null:
@@ -1503,6 +1503,9 @@ func _show_needs(cell: Vector2i) -> void:
 			_view_before = _view
 		_view_for = placing
 		_view = _view_before if placing == "" else _view_for_placing(placing)
+	_map.water.hide()
+	if placing in [Defs.WELL, Defs.COOK_FIRE, Defs.KITCHEN]:
+		_map.water.show_water(sim.map, placing != Defs.WELL)
 	_work_out_needs()
 	var counts: Dictionary[int, int] = {}
 	for part in _lacking:
@@ -1757,7 +1760,7 @@ func _color_for(plan: Building) -> Color:
 ## food would spoil, or corn would do badly or not grow this year. What it would do to others is no fault of the place either: red
 ## arrows and a line in the window say that. Foul water is no fault of the ground for a cook fire, as a well mends it.
 func _has_drawback(plan: Building) -> bool:
-	return Widgets.too_close(sim, plan) != "" or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet and not sim.picks_work) or (
+	return Widgets.too_close(sim, plan) != "" or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.kind == Defs.HOMESTEAD and not Homesteads.is_good_place(sim, plan)
 	) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
@@ -1805,7 +1808,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var ground := "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 			return ground + (". " + Widgets.beds_text(sim, _kind) if sim.picks_work else "")
 		if _kind == Defs.WELL and sim.picks_work:
-			return "A green hollow: always sweet, and it lasts twice as long" if _plan_at(cell).sweet else "Sweet water, but foul in the heat of summer"
+			return "Good water: sweet all year, and it lasts two years" if _plan_at(cell).sweet else "Fair water: foul in July and August, and for good after a year"
 		if _kind == Defs.WELL:
 			if _plan_at(cell).sweet:
 				return "A green hollow: sweet water all the year round"

@@ -522,8 +522,9 @@ const HOLLOWS := 18
 const HOLLOW_SIZE := 2.6  ## Tiles from the middle to the edge, more or less.
 const HOLLOW_INLAND := Vector2i(13, 115)  ## Tiles from the shore.
 const FIRST_HOLLOW := Vector2i(15, 20)  ## The closest one, from the landing place.
-const HOLLOWS_FAR_OUT := 30  ## How far from the landing place they all are, where people choose their own work.
 const HOLLOWS_APART := 14
+const MANY_HOLLOWS := 40  ## Where people choose their own work, and good water decides where a town goes,
+const MANY_APART := 12  ## and how far apart they are there.
 ## The one spring that runs all year. It is far off on purpose, so that a well is still worth digging.
 const SPRING_AWAY := Vector2i(75, 100)  ## Tiles from the landing place.
 const SPRING_ALONE := 13  ## No green hollow is this close to it.

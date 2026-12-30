@@ -42,6 +42,10 @@ const POOR_GHOST := Color(0.88, 0.72, 0.32, 0.70)
 
 ## Laid on the ground, the stronger the better a place is. It has to be seen on grass and on snow, where white and a duller green can't.
 const GOOD_GROUND := Color(0.40, 0.95, 0.20)
+## The same for where a well could go.
+const GOOD_WATER := Color(0.40, 0.95, 0.20, 0.46)
+const POOR_GROUND := Color(1.0, 0.78, 0.15, 0.16)
+const BAD_GROUND := Color(0.90, 0.16, 0.10, 0.26)
 const RIM := Color(0.05, 0.07, 0.03, 0.55)  ## Round lines on the map, so that pale ones show on snow.
 
 const STRETCHED_FROM := 0.5

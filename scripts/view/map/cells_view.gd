@@ -3,11 +3,17 @@ extends MeshInstance3D
 
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Palette := preload("res://scripts/view/palette.gd")
+const WaterTable := preload("res://scripts/sim/water_table.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const WORTH := Palette.GOOD_GROUND
 const FAINTEST := 0.05  ## How strong the color of the worst place is,
 const STRONGEST := 0.55  ## and of the best.
+
+## How each kind of ground looks for a well.
+const GROUND := {
+	WaterTable.Ground.NONE: Palette.BAD_GROUND, WaterTable.Ground.ORDINARY: Palette.POOR_GROUND, WaterTable.Ground.GOOD: Palette.GOOD_WATER,
+}
 
 var _land: LandView
 var _shown := 0
@@ -59,19 +65,44 @@ func _add_edge(lines: ImmediateMesh, there: Dictionary[Vector2i, int], color: Co
 				lines.surface_add_vertex(_above(at, 0.05))
 
 
-## Colors cells, the stronger the more each is worth, up to `most`. The water has none. `now` stands for all of it, as looking
-## through so many cells each frame would take too long.
+## Colors cells, the stronger the more each is worth, up to `most`. `now` stands for all of it, as looking through so many cells
+## each frame would take too long.
 func show_worth(worth: Dictionary[Vector2i, int], most: int, now: int) -> void:
 	visible = not worth.is_empty()
 	if not visible or now == _shown:
 		return
+	var colors: Dictionary[Vector2i, Color] = {}
+	for cell in worth:
+		colors[cell] = Color(WORTH, lerpf(FAINTEST, STRONGEST, worth[cell] / float(most)))
+	show_colors(colors, now)
+
+
+## What water lies under the ground, wherever anyone has been. Only the good, if it isn't a well that is being placed.
+func show_water(map: WorldMap, only_good: bool) -> void:
+	var now := hash([map.explored_count, only_good, map.get_instance_id()])
+	visible = true
+	if now == _shown:
+		return
+	var colors: Dictionary[Vector2i, Color] = {}
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		if not map.is_explored(cell) or map.is_water(cell):
+			continue
+		var ground := WaterTable.at(map, cell)
+		if ground == WaterTable.Ground.GOOD or not only_good:
+			colors[cell] = GROUND[ground]
+	show_colors(colors, now)
+
+
+## The water has no color.
+func show_colors(shown: Dictionary[Vector2i, Color], now: int) -> void:
+	visible = true
 	_shown = now
 	var points := PackedVector3Array()
 	var colors := PackedColorArray()
-	for cell in worth:
+	for cell in shown:
 		if not WorldMap.WHOLE.has_point(cell) or _land.map.is_water(cell):
 			continue
-		var strong := Color(WORTH, lerpf(FAINTEST, STRONGEST, worth[cell] / float(most)))
+		var strong := shown[cell]
 		var middle := _above(Vector2(cell), 0.035)
 		var corners: Array[Vector3] = []
 		for out: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:

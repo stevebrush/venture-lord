@@ -459,6 +459,17 @@ house. A watchman who sees 9 cells: 1 man caught 16% of them, 2 caught 58%, 3 ca
 Pay is taken from the fullest store, then an outpost, and then the cooks. When it was only from the stores, carpenters left a town that
 had 68 barrels, all of them at the cook fires.
 
+### The water table in Survival (December 2026)
+
+Steve saw that a well always went right beside the cook fire, as any ground was as good. At Jamestown the water lay 14 to 16 ft down nearly
+everywhere, and what differed was how good it was: the first well was fouled in a year or two, with a brackish swamp and the river close by.
+So the ground says how good the water is, and not whether there is any, except by marsh and sea and up on hills.
+
+There is no view of what is underground, as only wells would use it. The colors show while a well or a cook fire is placed.
+
+**Measured** on 18 maps: 55 to 60% of the land is red, 35 to 40% yellow and 3 to 5% green. The closest ground for a fair well is 5 to 8 cells
+from the landing place, and for a good one 13 to 18. One to three green patches lie within 30 cells.
+
 ### Clean water
 
 Built in December 2026. Nine in ten of the dead of the first summer died of the river, and the player could do nothing about it. Steve's idea: a building that stores water, which people carry from a spring that a party finds, with ambushes on the way and towers to guard it. A camp by the springs for the summer was planned first, and dropped: it was a button to send people away, and nothing to play.

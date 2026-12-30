@@ -259,8 +259,8 @@ func _well_text() -> String:
 	if _sim.picks_work:
 		if not _building.done:
 			if _building.sweet:
-				return "Always sweet, as this is a green hollow.\nIt lasts about two years, and for good once it is lined with stone"
-			return "Sweet when it is new, but foul in July and August.\nWithout a stone lining it lasts about a year.\nOne in a green hollow, farther inland, is always sweet"
+				return "Sweet all year, as there is good water here.\nIt lasts about two years, and for good once it is lined with stone"
+			return "Sweet when it is new, but foul in July and August.\nWithout a stone lining it lasts about a year.\nOne on green ground is always sweet"
 		if Nuisance.is_at(_sim, _building, Nuisance.Kind.GRAVES):
 			return "Foul. It is too close to the graves"
 		var left := Fittings.days_left(_sim, _building)

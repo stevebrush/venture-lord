@@ -116,6 +116,7 @@ var bands := BandsView.new()  ## On trial: from a place of work being placed to 
 var icons := IconsView.new()
 var picked := CellsView.new()  ## What a building would use up, each on its own.
 var worth := CellsView.new()  ## How good each cell is.
+var water := CellsView.new()  ## What water lies under it.
 var gaps: Array[int] = []  ## Places that have none of `gap_part`, by their ids.
 var gap_part := JobRating.Part.BED
 var route := RouteView.new()  ## The way that water carriers go.
@@ -181,7 +182,7 @@ func setup(sim: Colony) -> void:
 	reach.setup(land)
 	route.setup(land)
 	route.material_override = reach.material_override
-	for each: Node3D in [worth, reached, lit, picked]:
+	for each: Node3D in [worth, water, reached, lit, picked]:
 		each.setup(land)
 	nine_pins.setup()
 	tracks.setup(land, reach.material_override)
@@ -191,7 +192,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, reached, lit, picked, eye, fog, bands, arcs, bars, hearts, icons, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, water, reached, lit, picked, eye, fog, bands, arcs, bars, hearts, icons, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)

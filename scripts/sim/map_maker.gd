@@ -62,7 +62,7 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 		_map.rebuild_paths()
 		_ford_where_cut_off()
 		_sink_islets()
-	_make_hollows(rng.seed)
+	_make_hollows(rng.seed, place.picks_work)
 	_make_dark_earth(rng.seed)
 	if _drawn == null:
 		_settle_town(rng.seed, place)
@@ -77,8 +77,6 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 		if _map.slope_at(cell) >= B.STEEP:
 			_map.trees.erase(cell)
 	_run_from_spring()
-	if place.picks_work:  # There they are only found farther out. See fittings.gd.
-		_dry_up_near(_map.landing)
 	for i in place.sea[0]:
 		_turn()
 	for house in _map.houses:
@@ -348,7 +346,9 @@ func _sink_islets() -> void:
 ## Scatters the green hollows inland, the first of them not too far from the
 ## landing place. They have their own dice, so the rest of a map doesn't depend on
 ## them. Nothing but ferns grows in one.
-func _make_hollows(seed_value: int) -> void:
+func _make_hollows(seed_value: int, are_many: bool) -> void:
+	var most := B.MANY_HOLLOWS if are_many else B.HOLLOWS  # Where people choose their own work, wells go by them: see water_table.gd.
+	var apart := B.MANY_APART if are_many else B.HOLLOWS_APART
 	# There are none on an island, and on drawn land creeks count as the shore.
 	var first := B.FIRST_HOLLOW if _island.is_empty() else B.ISLAND_HOLLOW
 	var least_inland := B.HOLLOW_INLAND.x if _drawn == null else B.DRAWN_INLAND
@@ -358,7 +358,7 @@ func _make_hollows(seed_value: int) -> void:
 	dice.seed = seed_value * 31 + 7
 	var middles: Array[Vector2i] = []
 	for attempt in 4000:
-		if middles.size() >= B.HOLLOWS:
+		if middles.size() >= most:
 			break
 		var middle := _somewhere(dice, 3, first.y if middles.is_empty() else WorldMap.SIZE)
 		var inland := behind(middle.x, middle.y)
@@ -369,7 +369,7 @@ func _make_hollows(seed_value: int) -> void:
 			continue
 		if _island.has(middle) or gap < B.FIRST_HOLLOW.x or not _map.reachable(_map.landing - Vector2i(1, 0), middle):
 			continue
-		if middles.any(func(other: Vector2i) -> bool: return WorldMap.distance(middle, other) < B.HOLLOWS_APART):
+		if middles.any(func(other: Vector2i) -> bool: return WorldMap.distance(middle, other) < apart):
 			continue
 		var cells: Array[Vector2i] = []
 		for cell in WorldMap.cells_in(Rect2i(middle - Vector2i(3, 3), Vector2i(7, 7))):
@@ -383,15 +383,6 @@ func _make_hollows(seed_value: int) -> void:
 			_map.hollows[cell] = true
 			_map.trees.erase(cell)
 		_map.greens.append(middle)
-
-
-## Leaves no hollow within easy reach of the landing place, so that a well that is always sweet means moving inland.
-func _dry_up_near(landing: Vector2i) -> void:
-	for middle: Vector2i in _map.greens.duplicate():
-		if WorldMap.distance(middle, landing) < B.HOLLOWS_FAR_OUT:
-			_map.greens.erase(middle)
-			for cell in WorldMap.cells_in(Rect2i(middle, Vector2i.ONE).grow(ceili(B.HOLLOW_SIZE) + 1)):
-				_map.hollows.erase(cell)
 
 
 ## The one place where water comes up by itself all the year round, a long way from the landing place. `drawn` says

@@ -44,6 +44,7 @@ const Trading := preload("res://scripts/sim/trading.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+const WaterTable := preload("res://scripts/sim/water_table.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
@@ -224,6 +225,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 			return "There is a road here."
 		if sim.map.is_water(spot):
 			return "Can't build on water."
+		if kind == Defs.WELL and sim.picks_work and WaterTable.problem(sim.map, spot) != "":
+			return WaterTable.problem(sim.map, spot)
 		if kind == Defs.WELL and sim.map.terrain_at(spot) == WorldMap.Terrain.MARSH:
 			return "The water in a marsh isn't fit to drink."
 		if kind == Defs.FIELD and sim.map.terrain_at(spot) == WorldMap.Terrain.SAND:
