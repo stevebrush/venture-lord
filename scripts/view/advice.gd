@@ -296,8 +296,6 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("Things are wearing out", Widgets.SAILOR, "We put it all up in green wood, and it shows. There's boards working loose already, and one day something will give. Build a workshop. Hire carpenters for it, and they will look over the town, and fix what breaks.")
 		Warnings.Kind.HUNT:
 			return _says("The woods are full of deer", Widgets.SAILOR, "The fish go deep when the water turns cold, and then the nets come up empty. The deer don't leave, and there'll be geese on the marsh. Put a hunter's camp out by the woods.")
-		Warnings.Kind.SICK_HOUSE:
-			return _says("Somebody has fallen sick", Widgets.SOLDIER, "Get the sick out from among the rest, or they'll all have it. Build a house for them, off by itself if you like, for they'll walk to it. Hire nurses, and they'll be up again sooner.")
 		Warnings.Kind.STORE:
 			return _says("They say you keep a private store", Widgets.SOLDIER, "I'll say it to your face, as nobody else will. They're saying that you dine on beef and good wine behind that door, while they bury each other. I know what's in there: a dozen barrels, that you'd put by. Share it out, and they'll drink your health. Keep it for the sick, and more of them will get up again, but nobody will believe you. Or open the door and let the council look. They'd have no more to say here. They would in London.")
 		Warnings.Kind.REBUILD:

@@ -43,17 +43,24 @@ func test_sickness_meals_are_blamed() -> void:
 	check(tainted.all(func(each: Settler) -> bool: return sim.building_by_id(each.taint_from[Settler.Cause.WATER]) != null), "no place to blame")
 
 
-## An adviser brings up the sick house once anyone is sick, and nobody has to come off a ship for it.
-func test_sickness_opens_the_sick_house() -> void:
+## However many are sick, the sick house takes a surgeon off a ship. One always offers while there are many.
+func test_sickness_waits_for_a_surgeon() -> void:
 	var sim := _survival()
-	sim.needs_off = false
-	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.TROUBLE, "before anyone is sick")
-	Health.fall_sick(sim, sim.settlers[0], Settler.Cause.WATER, Vector2i(60, 60))
-	_run_until(sim, func() -> bool: return Construction.waits_for(sim, Defs.SICK_HOUSE) == Defs.Unlock.NONE, 25)
-	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.NONE, "once someone is")
+	for i in sim.settlers.size() / 4:
+		sim.settlers[i].sick = 99
+	_run(sim, 2)
+	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.CARD, "with many sick, and no surgeon")
+	sim.hands = 0
+	Cards.deal(sim, false)
+	check(not _dealt(sim).has(Cards.Card.SURGEON), "one comes with the first three")
+	sim.tick_count = 230 * B.TICKS_PER_DAY
+	for i in 4:
+		Cards.deal(sim, false)
+		check(_dealt(sim).has(Cards.Card.SURGEON) and sim.hand.size() <= 4, "none offers, with many sick")
+	Cards.take(sim, Cards.Card.SURGEON, "Somebody New")
+	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.NONE, "once there is one")
 
 
-## The sick go there, so that they aren't among those at home, until it is full.
 func test_sickness_beds() -> void:
 	var sim := _town()
 	var ward := _built(sim, Defs.SICK_HOUSE, 20)

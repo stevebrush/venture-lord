@@ -29,7 +29,7 @@ const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
 ## Whoever knows something, and then what there is instead.
-enum Card { SMOKER, STOREKEEPER, BAKER, MASON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER, GROWER }
+enum Card { SMOKER, STOREKEEPER, BAKER, MASON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER, GROWER, SURGEON }
 ## What each is an answer to.
 enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS, WORK }
 
@@ -39,6 +39,7 @@ const CARDS := {
 	Card.STOREKEEPER: {"for": Trouble.FOOD, "trade": "storekeeper"},
 	Card.BAKER: {"for": Trouble.FOOD, "trade": "baker", "skill": B.Skill.BAKER},
 	Card.MASON: {"for": Trouble.HEALTH, "trade": "mason", "skill": B.Skill.CARPENTER},
+	Card.SURGEON: {"for": Trouble.HEALTH, "trade": "surgeon", "opens": Defs.SICK_HOUSE},
 	Card.BREWER: {"for": Trouble.SPIRITS, "trade": "brewer", "opens": Defs.PUBLIC_HOUSE},
 	Card.CHAPLAIN: {"for": Trouble.SPIRITS, "trade": "chaplain", "skill": B.Skill.CHAPLAIN, "opens": Defs.CHAPEL},
 	Card.CONSTABLE: {"for": Trouble.SPIRITS, "trade": "constable", "opens": Defs.WATCH_HOUSE},
@@ -63,6 +64,7 @@ const HANDS := 6
 
 const DEALT := 3
 const LONELY := 40  ## Percent of everyone who has no company, with which a brewer is always one of those who offer.
+const STRICKEN := 10  ## Percent of everyone who is sick, with which a surgeon is.
 const FOR_ORDERS := 1  ## More, when all of them were carried out.
 const HOT := Vector2i(6, 1)  ## The months when water sickens people, with time to do something about it,
 const COOL := Vector2i(9, 1)
@@ -72,7 +74,7 @@ const LAY_IN_BY := Vector2i(12, 1)
 ## What waits for the first of something else to stand, so that the first days have only a few things to build.
 const AFTER := {Defs.WELL: Defs.COOK_FIRE, Defs.OUTPOST: Defs.STOREHOUSE, Defs.FIELD: Defs.STOREHOUSE}
 ## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
-const THOUGHT_OF: Array[String] = [Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.SICK_HOUSE, Defs.HUNTING_CAMP]
+const THOUGHT_OF: Array[String] = [Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.HUNTING_CAMP]
 
 
 static func has(sim: Colony, card: Card) -> bool:
@@ -155,12 +157,15 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 
 ## Those who are always there, until the player takes them, so that nobody waits for them in vain. The constable is once
 ## anything has been stolen, and whoever grows tobacco once there is a town, with more people than work.
+## A surgeon is while many are sick, so that a colony that turned one down can have another.
 static func _must_offer(sim: Colony) -> Array[Card]:
 	var those: Array[Card] = []
 	if _is_of_use(sim, Card.CONSTABLE) and sim.hands > 0:
 		those.append(Card.CONSTABLE)
 	if _is_of_use(sim, Card.GROWER) and Ranks.rank(sim) >= Ranks.Rank.TOWN:
 		those.append(Card.GROWER)
+	if _is_of_use(sim, Card.SURGEON) and sim.hands > 0 and those.size() < 2 and Health.count_ill(sim) * 100 >= STRICKEN * sim.settlers.size():
+		those.append(Card.SURGEON)
 	return those
 
 

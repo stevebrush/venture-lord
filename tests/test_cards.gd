@@ -108,7 +108,7 @@ func test_cards_deals() -> void:
 	sim.hands = 1
 	sim.tick_count = 80 * B.TICKS_PER_DAY
 	Cards.deal(sim, false)
-	check(_dealt(sim).has(Cards.Card.MASON), "nobody has an answer to the sickness of August")
+	check(_dealt(sim).has(Cards.Card.MASON) and _dealt(sim).has(Cards.Card.SURGEON), "nobody has an answer to the sickness of August")
 	check(not _dealt(sim).has(Cards.Card.CONSTABLE), "a constable offers where nobody has stolen")
 	check(not _dealt(sim).has(Cards.Card.WHEELWRIGHT) and not _dealt(sim).has(Cards.Card.JOINER), "someone offers who needs a workshop")
 	sim.tick_count = 150 * B.TICKS_PER_DAY

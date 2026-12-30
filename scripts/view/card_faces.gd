@@ -17,6 +17,7 @@ const LOOKS := {
 	Cards.Card.STOREKEEPER: {"skin": Color(0.83, 0.63, 0.50), "hair": Color(0.50, 0.36, 0.20), "coat": Color(0.30, 0.36, 0.30), "hat": Hat.FLAT, "color": Color(0.22, 0.24, 0.22), "beard": Beard.SHORT},
 	Cards.Card.BAKER: {"skin": Color(0.87, 0.67, 0.55), "hair": Color(0.62, 0.42, 0.22), "coat": LINEN, "hat": Hat.COIF, "color": LINEN, "beard": Beard.NONE},
 	Cards.Card.MASON: {"skin": Color(0.76, 0.56, 0.44), "hair": Color(0.55, 0.52, 0.48), "coat": Color(0.52, 0.48, 0.42), "hat": Hat.CAP, "color": Color(0.32, 0.38, 0.46), "beard": Beard.FULL},
+	Cards.Card.SURGEON: {"skin": Color(0.84, 0.66, 0.55), "hair": Color(0.22, 0.17, 0.14), "coat": Color(0.17, 0.17, 0.20), "hat": Hat.FLAT, "color": Color(0.12, 0.12, 0.14), "beard": Beard.POINTED, "ruff": true},
 	Cards.Card.BREWER: {"skin": Color(0.86, 0.60, 0.48), "hair": Color(0.60, 0.33, 0.16), "coat": Color(0.55, 0.34, 0.18), "hat": Hat.NONE, "color": Color.BLACK, "beard": Beard.FULL},
 	Cards.Card.CHAPLAIN: {"skin": Color(0.84, 0.66, 0.54), "hair": Color(0.60, 0.58, 0.55), "coat": Color(0.11, 0.11, 0.12), "hat": Hat.FLAT, "color": Color(0.09, 0.09, 0.10), "beard": Beard.SHORT, "bands": true},
 	Cards.Card.CONSTABLE: {"skin": Color(0.78, 0.57, 0.45), "hair": Color(0.30, 0.21, 0.15), "coat": Color(0.44, 0.17, 0.14), "hat": Hat.BROAD, "color": Color(0.24, 0.18, 0.14), "beard": Beard.POINTED},
@@ -116,6 +117,9 @@ static func _tool(pen: Pen, card: int) -> void:
 		Cards.Card.MASON:  # A mallet.
 			pen.line(Vector2(-40, 92), Vector2(-48, 56), 4.5, WOOD)
 			pen.poly([Vector2(-66, 46), Vector2(-34, 40), Vector2(-31, 57), Vector2(-62, 63)], WOOD.darkened(0.2))
+		Cards.Card.SURGEON:  # A bottle.
+			pen.poly([Vector2(-50, 92), Vector2(-50, 70), Vector2(-43, 63), Vector2(-43, 54), Vector2(-35, 54), Vector2(-35, 63), Vector2(-28, 70), Vector2(-28, 92)], Color(0.42, 0.55, 0.42))
+			pen.poly([Vector2(-44, 48), Vector2(-34, 48), Vector2(-35, 56), Vector2(-43, 56)], WOOD)
 		Cards.Card.BREWER:  # A tankard.
 			pen.poly([Vector2(-54, 60), Vector2(-30, 60), Vector2(-28, 92), Vector2(-56, 92)], WOOD)
 			for y: float in [66.0, 84.0]:
