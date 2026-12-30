@@ -7,6 +7,7 @@ const WaterTable := preload("res://scripts/sim/water_table.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const WORTH := Palette.GOOD_GROUND
+const FADES := 3.0  ## Cells from its edge that the color of a kind of ground takes to fade away.
 const FAINTEST := 0.05  ## How strong the color of the worst place is,
 const STRONGEST := 0.55  ## and of the best.
 
@@ -83,14 +84,66 @@ func show_water(map: WorldMap, only_good: bool) -> void:
 	visible = true
 	if now == _shown:
 		return
-	var colors: Dictionary[Vector2i, Color] = {}
+	var kinds: Dictionary[Vector2i, int] = {}
 	for cell in WorldMap.cells_in(WorldMap.WHOLE):
 		if not map.is_explored(cell) or map.is_water(cell):
 			continue
 		var ground := WaterTable.at(map, cell)
-		if ground == WaterTable.Ground.GOOD or not only_good:
-			colors[cell] = GROUND[ground]
-	show_colors(colors, now)
+		kinds[cell] = ground if ground == WaterTable.Ground.GOOD or not only_good else -1
+	_shown = now
+	var deep := _depths(kinds)
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	for cell in kinds:
+		if kinds[cell] < 0 or deep.get(cell, INF) > FADES + 1.0:
+			continue
+		var color: Color = GROUND[kinds[cell]]
+		var middle := _above(Vector2(cell), 0.035)
+		var corners: Array[Vector3] = []
+		var strong: Array[Color] = []
+		for out: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+			corners.append(_above(Vector2(cell) + Vector2(out) * 0.5, 0.035))
+			var least: float = deep.get(cell, INF)
+			for beside: Vector2i in [cell + Vector2i(out.x, 0), cell + Vector2i(0, out.y), cell + out]:
+				if kinds.has(beside):
+					least = minf(least, deep.get(beside, INF)) if kinds[beside] == kinds[cell] else 0.0
+				if least == 0.0:
+					break
+			strong.append(_faded(color, least - 0.5 if least > 0.0 else 0.0))
+		for i in 4:
+			points.append_array([middle, corners[i], corners[(i + 1) % 4]])
+			colors.append_array([_faded(color, deep[cell]), strong[i], strong[(i + 1) % 4]])
+	_lay(points, colors)
+
+
+## How far each cell is from the edge of its kind of ground, in cells, as far as the colors go. The sea and what nobody has seen are no edge.
+static func _depths(kinds: Dictionary[Vector2i, int]) -> Dictionary[Vector2i, float]:
+	var deep: Dictionary[Vector2i, float] = {}
+	var edge: Array[Vector2i] = []
+	const ROUND: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
+	for cell in kinds:
+		for way in ROUND:
+			if kinds.get(cell + way, kinds[cell]) != kinds[cell]:
+				deep[cell] = 0.5
+				edge.append(cell)
+				break
+	var far := 0.5
+	while far <= FADES:
+		far += 1.0
+		var next: Array[Vector2i] = []
+		for cell in edge:
+			for way in ROUND:
+				var beside := cell + way
+				if not deep.has(beside) and kinds.get(beside, -2) == kinds[cell]:
+					deep[beside] = far
+					next.append(beside)
+		edge = next
+	return deep
+
+
+static func _faded(color: Color, far: float) -> Color:
+	var left := clampf(1.0 - far / FADES, 0.0, 1.0)
+	return Color(color, color.a * left * left)
 
 
 ## The water has no color.
@@ -111,6 +164,10 @@ func show_colors(shown: Dictionary[Vector2i, Color], now: int) -> void:
 			points.append_array([middle, corners[i], corners[(i + 1) % 4]])
 			for k in 3:
 				colors.append(strong)
+	_lay(points, colors)
+
+
+func _lay(points: PackedVector3Array, colors: PackedColorArray) -> void:
 	var made := ArrayMesh.new()
 	if not points.is_empty():
 		var arrays := []

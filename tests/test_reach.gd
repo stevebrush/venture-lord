@@ -115,3 +115,31 @@ func test_reach_of_food() -> void:
 	_put(sim, Defs.COOK_FIRE, at + sim.map.leftward() * 13)
 	_put(sim, Defs.SAIL_CHURCH, at - sim.map.leftward() * 13)
 	check_eq(JobRating.parts(sim, camp.rect()), [JobRating.Part.FOOD] as Array[JobRating.Part], "what reaches a camp 13 cells off")
+
+
+func test_reach_sick_house_spreads() -> void:
+	var sim := _survival()
+	var home := _put(sim, Defs.BUNKHOUSE, sim.map.landing + sim.map.inland() * 20)
+	var ward := Building.new()
+	ward.id = 900
+	ward.kind = Defs.SICK_HOUSE
+	ward.done = true
+	ward.cell = home.cell + Vector2i(home.rect().size.x + 2, 0)
+	sim.buildings.append(ward)
+	check_eq(Nuisance.at(sim, home), [Nuisance.Kind.SICK] as Array[Nuisance.Kind], "a home by a sick house")
+	var one := sim.settlers[0]
+	var caught := func() -> int:
+		one.home = home.id
+		one.taints[Settler.Cause.CAUGHT] = 0
+		Health.update_health(sim, one)
+		return one.taints[Settler.Cause.CAUGHT]
+	check_eq(caught.call(), 0, "with nobody in it")
+	var ill := sim.settlers[1]
+	ill.sick = 5
+	ill.task = Settler.Task.VISIT
+	ill.seeks = Needs.Need.CARE
+	ill.staying = 5
+	ill.to_id = ward.id
+	check(caught.call() > 0 and one.taint_from[Settler.Cause.CAUGHT] == ward.id, "with someone sick in it")
+	ward.cell += Vector2i(8, 0)
+	check(Nuisance.at(sim, home).is_empty(), "one that is far enough off")

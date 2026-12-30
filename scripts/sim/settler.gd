@@ -8,8 +8,8 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER, VISIT, MEND, BREW, HERD, TEND, TAR, GRUB, ROAD }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD, BAKED, GOOD, HEARTY }  ## BAKED is from a kitchen, and hot too. GOOD and HEARTY are in meals.gd.
-## What makes people sick. CAUGHT is from someone they live with, and WOUND from fighting.
-enum Cause { WATER, FOOD, MARSH, COLD, BODIES, HOGS, CAUGHT, WOUND }
+## What makes people sick. CAUGHT is from someone they live with, WOUND from fighting, and CHANCE a fever that nobody could have helped.
+enum Cause { WATER, FOOD, MARSH, COLD, BODIES, HOGS, CAUGHT, WOUND, CHANCE }
 
 const FROM_GROUND := -1
 const TO_HAND := -2  ## For `to_id`, when it is a tool they are fetching for themselves.
@@ -71,7 +71,9 @@ var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
 var ate := 0  ## How bad the food was, the same way.
 var tainted := 0  ## What all the bad water and food so far has done to them.
-var taints: Array[int] = [0, 0, 0, 0, 0, 0]  ## How much of that each Cause has done, but for CAUGHT.
+var taints: Array[int] = [0, 0, 0, 0, 0, 0, 0]  ## How much of that each Cause has done, up to CAUGHT, which only counts what comes from a sick house.
+var taint_from: Array[int] = [0, 0, 0, 0, 0, 0, 0]  ## The building that each of those last came from, by its id, or 0.
+var sick_at := 0  ## The building that made them sick, the last time they were, or 0 for the tents and the dead lying about.
 var sick_of := Cause.WATER  ## What made them sick, the last time they were.
 var came := 0  ## The day they landed.
 var idle_days := 0  ## In a row with nothing to do. See Discipline.goes_without().
@@ -291,6 +293,8 @@ func to_dict() -> Dictionary:
 		"ate": ate,
 		"tainted": tainted,
 		"taints": taints.duplicate(),
+		"taint_from": taint_from.duplicate(),
+		"sick_at": sick_at,
 		"sick_of": sick_of,
 		"came": came,
 		"idle_days": idle_days,
@@ -358,8 +362,10 @@ func from_dict(data: Dictionary) -> void:
 	drank = int(data["drank"])
 	ate = int(data["ate"])
 	tainted = int(data["tainted"])
-	for i in taints.size():
+	for i in mini(taints.size(), data["taints"].size()):  # Some games were saved with one fewer.
 		taints[i] = int(data["taints"][i])
+		taint_from[i] = int(data["taint_from"][i])
+	sick_at = int(data["sick_at"])
 	sick_of = int(data["sick_of"]) as Cause
 	came = int(data["came"])
 	idle_days = int(data["idle_days"])

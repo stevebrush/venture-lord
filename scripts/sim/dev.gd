@@ -109,7 +109,6 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_burn"}  their town, as if it had been stormed
 ##   {"type": "dev_drill", "skill": int}  how well drilled everyone is, out of 100
 ##   {"type": "dev_work", "percent": int}  how fast everyone works, against the usual
-##   {"type": "dev_picks_work", "on": bool}  whether people choose their own work
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
 	match command["type"]:
@@ -382,12 +381,6 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return _ripen(sim)
 		"dev_work":
 			sim.work_speed = maxi(10, int(command["percent"]))
-			return ""
-		"dev_picks_work":
-			sim.picks_work = command["on"]
-			if sim.picks_work:
-				Crops.start(sim)
-			sim.revision += 1
 			return ""
 		"dev_needs":
 			sim.needs_off = not command["on"]

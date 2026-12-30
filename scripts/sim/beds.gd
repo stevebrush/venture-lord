@@ -101,7 +101,7 @@ static func _in_use(sim: Colony, place: Building) -> int:
 	return _holders(sim, place).filter(_is_using).size()
 
 
-## Whether someone needs their bed now, and isn't at work, away, or lying in an infirmary.
+## Whether someone needs their bed now, and isn't at work, away, or lying in a sick house.
 static func _is_using(settler: Settler) -> bool:
 	return not Needs.in_a_ward(settler) and (settler.site == 0 or settler.sick > 0)
 

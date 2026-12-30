@@ -362,7 +362,7 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 			var place := sim.building_by_id(settler.to_id)
 			if place.is_field():
 				goal = Farming.cell_in_field(sim, settler, place)
-			elif place.kind == Defs.PALISADE and settler.task == Settler.Task.MEND:
+			elif place.kind == Defs.PALISADE and (settler.task == Settler.Task.MEND or place.renewing):
 				goal = Repairs.wall_cell(sim, settler, place)
 			elif place.kind == Defs.PALISADE:
 				goal = Palisade.work_cell(sim, settler, place)

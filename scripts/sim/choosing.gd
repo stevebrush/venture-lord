@@ -44,13 +44,15 @@ const FULL := 50  ## What a place that is all but full loses, and one that is ha
 const TRADE := 25  ## For someone whose trade it is.
 const LAST := 5  ## For where they worked last, which only decides between places that are as good.
 const LOW_FOOD := 20.0  ## Days of it, below which getting more is urgent.
+const LOW_LUMBER := 20  ## To spare, below which felling is urgent, so that a colony with none can always build a cook fire.
+const FEEDS: Array[String] = [Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.FIELD, Defs.COOK_FIRE, Defs.KITCHEN]
 const PLENTY_OF_LUMBER := 200  ## To spare for building, on top of the firewood worth having, above which nobody fells any more.
 const MISSED := 3  ## Days with nobody at a place before a sign says so.
 
 ## Why someone works where they do, or has no work.
 enum Why { TRADE, URGENT, ASKED, GOOD, POOR, NO_PLACES, FAR, OFF, OWN, SERVICE, HIRED }
 ## Why nobody else comes to a place.
-enum Held { NOTHING, NO_GUNS, NOT_NEEDED, FAR, OFF, BUSY }
+enum Held { NOTHING, NOT_NEEDED, FAR, OFF, BUSY }
 
 
 ## Everything that has to do with it, each tick.
@@ -124,13 +126,13 @@ static func plenty_of_lumber(sim: Colony) -> int:
 static func is_asked_for(building: Building) -> bool:
 	return (
 		not building.done or building.dismantling or building.is_ruin() or building.emptying or building.kind == Defs.PALISADE
-		or building.boarding or building.carting or building.upgrading or building.fitting
+		or building.boarding or building.carting or building.upgrading or building.fitting or building.renewing
 	)
 
 
 ## Work that can't wait, whatever is near it.
 static func is_urgent(sim: Colony, building: Building) -> bool:
-	if Housing.is_urgent(sim, building):
+	if Housing.is_urgent(sim, building) or is_food_wanted(sim, building):
 		return true
 	if is_asked_for(building) and building.job() != Defs.Job.GUARD:
 		return false
@@ -139,11 +141,18 @@ static func is_urgent(sim: Colony, building: Building) -> bool:
 			return true
 		Defs.Job.FARM:
 			return building.crop.state == Crop.State.RIPE or building.crop.state == Crop.State.NONE and Farming.can_plant(sim, building) or Crops.is_food(building.crop.kind) and Food.days_of_food(sim) < LOW_FOOD
+		Defs.Job.FELL:
+			return Construction.lumber_to_spare(sim) < LOW_LUMBER
 		Defs.Job.FISH, Defs.Job.HUNT:
 			return Food.days_of_food(sim) < LOW_FOOD
 		Defs.Job.GUARD:
 			return War.is_at_war(sim)  # Nothing here may hint that a raid is coming.
 	return false
+
+
+## Whether a place that brings in food, or cooks it, is being built or built anew while there is little left.
+static func is_food_wanted(sim: Colony, building: Building) -> bool:
+	return building.kind in FEEDS and (building.renewing or not building.done and not building.dismantling and not building.ruined) and Food.days_of_food(sim) < LOW_FOOD
 
 
 ## Whether a place's staff comes before any work site. Men at a bulwark or a watchtower only do in a war.
@@ -159,14 +168,6 @@ static func rating(sim: Colony, building: Building) -> int:
 ## Whether it is so far from everything that nobody goes there.
 static func is_too_far(sim: Colony, building: Building) -> bool:
 	return not is_urgent(sim, building) and rating(sim, building) == 0
-
-
-## How many people run the services, and don't bring anything in.
-static func in_services(sim: Colony) -> int:
-	return sim.settlers.filter(func(each: Settler) -> bool:
-		var site := sim.building_by_id(each.site)
-		return site != null and site.done and JobRating.is_service(site)
-	).size()
 
 
 ## How many may work somewhere now.
@@ -216,7 +217,7 @@ static func _best_for(sim: Colony, settler: Settler, places: Array[Dictionary], 
 		var building: Building = place["building"]
 		if place["there"] >= place["most"] or building.id == besides:
 			continue
-		if building.job() == Defs.Job.GUARD and (not Militia.bears_arms(settler) or Militia.arms_free(sim) <= 0):
+		if building.job() == Defs.Job.GUARD and not Militia.bears_arms(settler):
 			continue
 		var points := score(sim, settler, place)
 		if best.is_empty() or points > best["score"]:
@@ -308,7 +309,7 @@ static func _make_way(sim: Colony, places: Array[Dictionary], keepers: Dictionar
 static func _go(sim: Colony, settler: Settler, place: Dictionary) -> void:
 	settler.site = place["building"].id
 	settler.wait = 0
-	if settler.task == Settler.Task.WANDER:  # From where they are, and not only once they have got to bed.
+	if settler.task in [Settler.Task.WANDER, Settler.Task.ROAD]:  # From where they are, and not only once they have got to bed or laid a cell of road.
 		settler.clear_task()
 	Shifts.begin(sim, settler, place["building"])
 	place["there"] += 1
@@ -377,8 +378,6 @@ static func _has_far_places(sim: Colony) -> bool:
 static func held(sim: Colony, building: Building) -> Held:
 	if building.closed or Staff.is_place(sim, building):
 		return Held.NOTHING
-	if building.job() == Defs.Job.GUARD and Militia.arms_free(sim, building) <= sim.workers_at(building.id).size() and sim.workers_at(building.id).size() < building.workers_full():
-		return Held.NO_GUNS
 	if sim.workers_at(building.id).size() >= limit(sim, building):
 		return Held.NOTHING
 	if not is_needed(sim, building):

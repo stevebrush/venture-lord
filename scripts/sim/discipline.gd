@@ -107,18 +107,21 @@ static func update(sim: Colony, settler: Settler) -> void:
 	if odds == 0 or settler.carrying != B.Good.NONE:
 		return
 	var store := _store_to_rob(sim, settler)
+	if sim.picks_work and store != null and Crime.why(sim, settler) != Crime.Why.NEED and sim.rng.randi_range(1, 100) <= Crime.VANDALS and Crime.to_smash(sim, settler) != null:
+		store = Crime.to_smash(sim, settler)
 	if store == null:
 		return
 	if guard_of(sim, store) != null:
 		odds = odds * B.GUARDED_ODDS / 100
 	if sim.rng.randi_range(1, 10000) > odds:
 		return
-	set_out(sim, settler)
+	set_out(sim, settler, store)
 
 
 ## Sends somebody off to steal, if there is anything to be had.
-static func set_out(sim: Colony, settler: Settler) -> bool:
-	var store := _store_to_rob(sim, settler)
+## Off to a store, or in Survival to anything they would smash.
+static func set_out(sim: Colony, settler: Settler, what: Building = null) -> bool:
+	var store := what if what != null else _store_to_rob(sim, settler)
 	if store == null:
 		return false
 	settler.clear_task()
@@ -142,7 +145,8 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		sim.wrecks.append(Vector3i(settler.cell().x, settler.cell().y, sim.day() + (Crime.LIES if sim.picks_work else B.WRECK_DAYS)))
 		sim.revision += 1
 		return
-	if store == null or store.food() == 0:
+	var is_to_smash := sim.picks_work and store != null and not store.is_food_store()
+	if store == null or store.food() == 0 and not is_to_smash:
 		settler.clear_task()
 		return
 	var guard := guard_of(sim, store)
@@ -152,10 +156,16 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		sim.deterred_until = sim.day() + B.DETERRED_DAYS
 		sim.thieves_caught += 1
 		Tally.add(guard, Tally.What.CAUGHT)
-		sim.tell({"kind": "caught", "name": settler.name, "store": store.title(), "why": Crime.why(sim, settler) if sim.picks_work else -1}, store)
+		sim.tell({"kind": "caught", "name": settler.name, "store": store.title(), "why": Crime.why(sim, settler) if sim.picks_work else -1, "smashed": is_to_smash}, store)
 		_lead_to_stocks(sim, settler, guard)
 		return
+	if is_to_smash:
+		settler.clear_task()
+		Crime.smash(sim, store)
+		return
 	store.add(Food.first_food(store), -1)
+	if sim.picks_work:
+		Crime.shake(sim)
 	sim.thefts += 1
 	Tally.add(store, Tally.What.STOLEN)
 	sim.tell({"kind": "theft", "store": store.title()}, store)

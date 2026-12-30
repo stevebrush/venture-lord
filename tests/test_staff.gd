@@ -1,5 +1,5 @@
 extends "res://tests/test_cards.gd"
-## People whom the player hires in Survival, for a watch house, a workshop or an infirmary.
+## People whom the player hires in Survival, for a watch house, a workshop or a sick house.
 
 const Crime := preload("res://scripts/sim/crime.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
@@ -83,7 +83,7 @@ func test_staff_pay() -> void:
 ## Someone who dies leaves a place, and the player is told.
 func test_staff_lost() -> void:
 	var sim := _town()
-	var ward := _built(sim, Defs.INFIRMARY, 8)
+	var ward := _built(sim, Defs.SICK_HOUSE, 8)
 	_hire(sim, ward)
 	sim.settlers.erase(sim.settler_by_id(sim.workers_at(ward.id)[0]))
 	sim.revision += 1

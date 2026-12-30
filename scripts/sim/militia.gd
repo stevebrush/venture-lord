@@ -32,7 +32,7 @@ static func on_walls(sim: Colony) -> Array[Building]:
 
 ## The men who put a watchtower up stay to keep watch in it: as many as there are matchlocks for, and would bear them.
 static func take_post(sim: Colony, tower: Building) -> void:
-	var free := arms_free(sim, tower)
+	var free := arms_for(sim, tower)
 	for id in sim.workers_at(tower.id):
 		if free > 0 and bears_arms(sim.settler_by_id(id)):
 			free -= 1
@@ -62,15 +62,23 @@ static func guards_at(sim: Colony, cell: Vector2i) -> Array[Settler]:
 
 ## Matchlocks that nobody at a bulwark has, but for those at `besides`.
 static func arms_free(sim: Colony, besides: Building = null) -> int:
+	if sim.picks_work:
+		return sim.war.arms
 	var ids := bulwarks(sim).map(func(each: Building) -> int: return each.id)
 	var held := sim.settlers.filter(func(each: Settler) -> bool: return ids.has(each.site) and (besides == null or each.site != besides.id)).size()
 	return maxi(0, sim.war.arms - held)
 
 
+## Guns for the men at a bulwark or a watchtower. Where people choose their own work each of them has one, and only those who
+## answer the alarm have to share what there is.
+static func arms_for(sim: Colony, place: Building) -> int:
+	return place.workers_full() if sim.picks_work else arms_free(sim, place)
+
+
 ## Whether men have been lost from a bulwark, or nobody was ever sent, and there are matchlocks for some.
 static func wants_men(sim: Colony, bulwark: Building) -> bool:
 	var there := sim.workers_at(bulwark.id).size()
-	return bulwark.job() == Defs.Job.GUARD and not bulwark.closed and there < maxi(1, bulwark.manned) and arms_free(sim, bulwark) > there
+	return bulwark.job() == Defs.Job.GUARD and not bulwark.closed and there < maxi(1, bulwark.manned) and arms_for(sim, bulwark) > there
 
 
 ## Whether there are matchlocks to be had where the alarm is: in the camp, or with the guards.

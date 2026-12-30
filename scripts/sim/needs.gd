@@ -1,7 +1,7 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): what people want besides food. Rest, company and faith wear away
 ## day by day. Between shifts they go wherever what runs low can be had: their
-## bed, a public house, or somewhere to pray. Whoever is sick goes to an infirmary, if there is
+## bed, a public house, or somewhere to pray. Whoever is sick goes to a sick house, if there is
 ## a bed in one, and stays until they are well.
 
 const Tally := preload("res://scripts/sim/tally.gd")
@@ -47,11 +47,11 @@ const WITHIN := 30.0  ## Cells that anyone goes for it.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
 const REST_IN := {"": 60, Defs.HUT: 80, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
 const REST_IN_A_CABIN := 80
-const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.CHAPEL: 24, Defs.INFIRMARY: 10}
+const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.CHAPEL: 24, Defs.SICK_HOUSE: 10}
 
 const WARM := Vector2i(4, 10)  ## Months that half of those at a public house sit outside, if it is dry.
 
-const BED_DIES := 70  ## The danger to someone in an infirmary, as a percentage,
+const BED_DIES := 70  ## The danger to someone in a sick house, as a percentage,
 const NURSED_DIES := 45  ## and with somebody there to nurse them. They get well twice as fast too.
 
 ## What nobody leaves for it.
@@ -94,7 +94,7 @@ static func see_to(sim: Colony, settler: Settler) -> bool:
 	if War.keeps_everyone(sim) or Militia.must_stay(sim, settler):
 		return false
 	if settler.sick > 0:
-		var ward := _closest(sim, settler, [Defs.INFIRMARY], INF)  # They go however far it is.
+		var ward := _closest(sim, settler, [Defs.SICK_HOUSE], INF)  # They go however far it is.
 		return ward != null and _go(sim, settler, Need.CARE, ward)
 	var court := NinePins.calls(sim, settler)
 	if court != null:
@@ -259,13 +259,23 @@ static func is_kept(sim: Colony, place: Building) -> bool:
 	return sim.has_hands(place.id)
 
 
+## How many lie sick in a sick house now.
+static func patients(sim: Colony, ward: Building) -> int:
+	return sim.once([&"patients", ward.id], func() -> int: return sim.settlers.filter(func(each: Settler) -> bool: return in_a_ward(each) and each.to_id == ward.id).size())
+
+
 static func in_a_ward(settler: Settler) -> bool:
 	return settler.task == Settler.Task.VISIT and settler.seeks == Need.CARE and settler.staying > 0
 
 
-## Whether someone is in an infirmary with a nurse.
+## Whether someone is in a sick house with a nurse.
 static func is_nursed(sim: Colony, settler: Settler) -> bool:
 	return in_a_ward(settler) and is_kept(sim, sim.building_by_id(settler.to_id))
+
+
+## How many of the sick have no bed in a sick house, nor are on their way to one, and so may give it to those they live with.
+static func sick_at_home(sim: Colony) -> int:
+	return sim.settlers.filter(func(each: Settler) -> bool: return each.sick > 0 and not (each.task == Settler.Task.VISIT and each.seeks == Need.CARE)).size()
 
 
 ## How much of the usual danger there is to someone who is sick, as a percentage.

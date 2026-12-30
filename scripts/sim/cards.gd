@@ -29,18 +29,16 @@ const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
 ## Whoever knows something, and then what there is instead.
-enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER, HUNTSMAN, GROWER }
+enum Card { SMOKER, STOREKEEPER, BAKER, MASON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER, GROWER }
 ## What each is an answer to.
 enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS, WORK }
 
 ## "opens" is a kind of building. The rest open a button in the window of one that stands.
 const CARDS := {
 	Card.SMOKER: {"for": Trouble.FOOD, "trade": "smoker", "opens": Defs.SMOKEHOUSE},
-	Card.HUNTSMAN: {"for": Trouble.FOOD, "trade": "huntsman", "opens": Defs.HUNTING_CAMP},
 	Card.STOREKEEPER: {"for": Trouble.FOOD, "trade": "storekeeper"},
 	Card.BAKER: {"for": Trouble.FOOD, "trade": "baker", "skill": B.Skill.BAKER},
 	Card.MASON: {"for": Trouble.HEALTH, "trade": "mason", "skill": B.Skill.CARPENTER},
-	Card.SURGEON: {"for": Trouble.HEALTH, "trade": "surgeon", "opens": Defs.INFIRMARY},
 	Card.BREWER: {"for": Trouble.SPIRITS, "trade": "brewer", "opens": Defs.PUBLIC_HOUSE},
 	Card.CHAPLAIN: {"for": Trouble.SPIRITS, "trade": "chaplain", "skill": B.Skill.CHAPLAIN, "opens": Defs.CHAPEL},
 	Card.CONSTABLE: {"for": Trouble.SPIRITS, "trade": "constable", "opens": Defs.WATCH_HOUSE},
@@ -74,7 +72,7 @@ const LAY_IN_BY := Vector2i(12, 1)
 ## What waits for the first of something else to stand, so that the first days have only a few things to build.
 const AFTER := {Defs.WELL: Defs.COOK_FIRE, Defs.OUTPOST: Defs.STOREHOUSE, Defs.FIELD: Defs.STOREHOUSE}
 ## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
-const THOUGHT_OF: Array[String] = [Defs.SAIL_CHURCH, Defs.WORKSHOP]
+const THOUGHT_OF: Array[String] = [Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.SICK_HOUSE, Defs.HUNTING_CAMP]
 
 
 static func has(sim: Colony, card: Card) -> bool:
@@ -155,13 +153,10 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 	}
 
 
-## Those who are always there, until the player takes them, so that nobody waits for them in vain. The huntsman is on the first day
-## and then every autumn, as there are no fish from November to March, the constable is once anything has been
-## stolen, and whoever grows tobacco once there is a town, with more people than work.
+## Those who are always there, until the player takes them, so that nobody waits for them in vain. The constable is once
+## anything has been stolen, and whoever grows tobacco once there is a town, with more people than work.
 static func _must_offer(sim: Colony) -> Array[Card]:
 	var those: Array[Card] = []
-	if _is_of_use(sim, Card.HUNTSMAN) and (sim.hands == 0 or Calendar.is_in_season(sim.day(), LAY_IN_FROM, LAY_IN_BY)):
-		those.append(Card.HUNTSMAN)
 	if _is_of_use(sim, Card.CONSTABLE) and sim.hands > 0:
 		those.append(Card.CONSTABLE)
 	if _is_of_use(sim, Card.GROWER) and Ranks.rank(sim) >= Ranks.Rank.TOWN:

@@ -499,7 +499,8 @@ static func _men_wanted(sim: Colony, made: Building) -> String:
 	if made.bulwarks.is_empty():
 		return "No bulwarks, so nobody can shoot from it"
 	var men := made.bulwarks.size() * W.MEN_TO_COVER
-	return "%d men, %d at %s\nYou have %d matchlocks that nobody has" % [men, W.MEN_TO_COVER, "the bulwark" if made.bulwarks.size() == 1 else "each of %d bulwarks" % made.bulwarks.size(), Militia.arms_free(sim)]
+	var words := "%d men, %d at %s" % [men, W.MEN_TO_COVER, "the bulwark" if made.bulwarks.size() == 1 else "each of %d bulwarks" % made.bulwarks.size()]
+	return words if sim.picks_work else words + "\nYou have %d matchlocks that nobody has" % Militia.arms_free(sim)
 
 
 static func _protected(stretches: Array[Dictionary]) -> Dictionary:
@@ -545,21 +546,23 @@ static func wall_rows(sim: Colony, made: Building) -> Array[Dictionary]:
 ## For a bulwark.
 static func guard_rows(sim: Colony, bulwark: Building) -> Array[Dictionary]:
 	if bulwark.kind == Defs.WATCHTOWER:
-		return [
-			{"heading": "Protects", "text": "Whoever is within %s" % Widgets.feet(W.GUARDS_COVER) if not sim.workers_at(bulwark.id).is_empty() else "Nothing, with nobody here"},
-			{"heading": "Matchlocks", "text": "%d that nobody has" % Militia.arms_free(sim)},
-		]
+		return _with_arms(sim, [{"heading": "Protects", "text": "Whoever is within %s" % Widgets.feet(W.GUARDS_COVER) if not sim.workers_at(bulwark.id).is_empty() else "Nothing, with nobody here"}])
 	var men := Militia.guards_at(sim, bulwark.cell).size()
 	var reach := Palisade.reach_of(men)
 	var covers := "Nothing, with nobody here"
 	if men > 0:
 		covers = "%s of wall, each way" % Widgets.sentence(Widgets.feet(reach)).trim_suffix(".")
 		covers += "\nMore men would only make it stronger" if men >= W.MEN_TO_COVER else "\n%d men would keep people off twice as much" % W.MEN_TO_COVER
-	return [
-		{"heading": "Protects", "text": covers},
-		{"heading": "Matchlocks", "text": "%d that nobody has" % Militia.arms_free(sim)},
-		{"heading": "Drill", "text": drill(sim)},
-	]
+	var rows := _with_arms(sim, [{"heading": "Protects", "text": covers}])
+	rows.append({"heading": "Drill", "text": drill(sim)})
+	return rows
+
+
+## Guns are only counted where people don't choose their own work.
+static func _with_arms(sim: Colony, rows: Array[Dictionary]) -> Array[Dictionary]:
+	if not sim.picks_work:
+		rows.append({"heading": "Matchlocks", "text": "%d that nobody has" % Militia.arms_free(sim)})
+	return rows
 
 
 static func drill(sim: Colony) -> String:

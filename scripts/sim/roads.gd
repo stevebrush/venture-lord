@@ -1,7 +1,7 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): roads. The player draws one, and people with nothing else to do clear the ground for it,
 ## the part nearest the town first. On dry land it takes only work: trees are cut down, stumps dug up and the earth trodden hard. A marsh
-## takes logs as well. People walk twice as fast on a road, and snow doesn't slow them there. Nothing can be built on one.
+## takes logs as well, taken as each cell is laid, so that a road can be drawn with no lumber for it. People walk twice as fast on a road, and snow doesn't slow them there. Nothing can be built on one.
 ##
 ## Where they are is kept in the map (`map.roads`, `map.road_plan`), as path-finding goes by it.
 
@@ -19,9 +19,9 @@ const Town := preload("res://scripts/sim/town.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const CREW := 8  ## People at it at once, one to a cell.
-const FELL := 2 * B.TICKS_PER_DAY  ## Work for one person to cut a tree down and drag it off. Its wood is lost, as with a palisade.
-const DIG := B.TICKS_PER_DAY  ## To get a stump out,
-const LAY := B.TICKS_PER_DAY / 2  ## and to level a cell and tread it down.
+const FELL := 4 * B.TICKS_PER_DAY  ## Work for one person to cut a tree down and drag it off. Its wood is lost, as with a palisade.
+const DIG := 2 * B.TICKS_PER_DAY  ## To get a stump out,
+const LAY := 2 * B.TICKS_PER_DAY  ## and to level a cell and tread it down.
 const AS_MEASURED := 2  ## Days that it really takes for each day of work, with the walking, meals and nights between.
 const LOGS := 1  ## Loads of lumber for a cell of marsh.
 
@@ -87,7 +87,7 @@ static func lumber_for(sim: Colony, cells: Array[Vector2i]) -> int:
 	return cells.filter(func(cell: Vector2i) -> bool: return sim.map.terrain_at(cell) == WorldMap.Terrain.MARSH).size() * LOGS
 
 
-## The player has drawn one. Whatever is in its way is left out, and the logs are taken at once.
+## The player has drawn one. Whatever is in its way is left out.
 static func plan(sim: Colony, cells: Array[Vector2i]) -> String:
 	if not sim.picks_work:
 		return "There are no roads here."
@@ -97,10 +97,6 @@ static func plan(sim: Colony, cells: Array[Vector2i]) -> String:
 			if problem(sim, cell) != "":
 				return problem(sim, cell)
 		return "There is a road here already."
-	var lumber := lumber_for(sim, fit)
-	if lumber > Construction.lumber_to_spare(sim):
-		return "Logs for the marsh take %d lumber, and there isn't so much to spare." % lumber
-	Construction.take_lumber(sim, lumber)
 	for cell in fit:
 		sim.map.road_plan[cell] = 0
 	sim.map.road_changes += 1
@@ -111,19 +107,14 @@ static func plan(sim: Colony, cells: Array[Vector2i]) -> String:
 	return ""
 
 
-## Takes up a road, or gives up the plan for one. The logs for what was never begun come back.
+## Takes up a road, or gives up the plan for one.
 static func take_up(sim: Colony, cells: Array[Vector2i]) -> String:
-	var back := 0
 	var count := 0
 	for cell in cells:
-		if sim.map.road_plan.has(cell):
-			back += LOGS * int(sim.map.terrain_at(cell) == WorldMap.Terrain.MARSH)
 		count += int(sim.map.road_plan.has(cell) or sim.map.roads.has(cell))
 		sim.map.drop_road(cell)
 	if count == 0:
 		return "There is no road there."
-	if back > 0:
-		sim.buildings[0].add(B.Good.TIMBER, back)
 	sim.revision += 1
 	return ""
 
@@ -144,6 +135,14 @@ static func days_for(sim: Colony, cells: Array[Vector2i]) -> int:
 	return maxi(1, ceili(AS_MEASURED * work / float(clampi(sim.idle_count(), 1, CREW) * B.TICKS_PER_DAY)))
 
 
+## Whether a planned cell can't be worked on for want of logs, given how many cells of marsh people are at already.
+static func _lacks_logs(sim: Colony, cell: Vector2i, under_way: int) -> bool:
+	if sim.map.terrain_at(cell) != WorldMap.Terrain.MARSH:
+		return false
+	var spare: int = sim.once(&"logs for roads", func() -> int: return Construction.lumber_to_spare(sim))
+	return spare < (under_way + 1) * LOGS
+
+
 ## For those with nothing else to do.
 static func find_work(sim: Colony, settler: Settler) -> bool:
 	if sim.map.road_plan.is_empty() or settler.site != 0 or settler.sick > 0:
@@ -154,11 +153,12 @@ static func find_work(sim: Colony, settler: Settler) -> bool:
 			taken[each.target] = true
 	if taken.size() >= CREW:
 		return false
+	var in_marsh := taken.keys().filter(func(cell: Vector2i) -> bool: return sim.map.terrain_at(cell) == WorldMap.Terrain.MARSH).size()
 	var town := Tasks.gathering_cell(sim)
 	var here := settler.cell()
 	var best := Colony.NOWHERE
 	for cell in sim.map.road_plan:
-		if taken.has(cell) or not sim.map.reachable(here, cell):
+		if taken.has(cell) or _lacks_logs(sim, cell, in_marsh) or not sim.map.reachable(here, cell):
 			continue
 		if best == Colony.NOWHERE or WorldMap.distance(town, cell) < WorldMap.distance(town, best):
 			best = cell
@@ -182,6 +182,12 @@ static func lay(sim: Colony, settler: Settler) -> void:
 	sim.map.road_plan[cell] += 1
 	if sim.map.road_plan[cell] < (FELL if has_tree else DIG if has_stump else LAY):
 		return
+	if not has_tree and not has_stump and sim.map.terrain_at(cell) == WorldMap.Terrain.MARSH:
+		if Construction.lumber_to_spare(sim) < LOGS:  # It has gone on something else meanwhile. The work isn't lost.
+			sim.map.road_plan[cell] = LAY - 1
+			settler.clear_task()
+			return
+		Construction.take_lumber(sim, LOGS)
 	sim.map.road_plan[cell] = 0
 	sim.revision += 1
 	if has_tree:

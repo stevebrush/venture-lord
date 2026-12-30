@@ -171,6 +171,25 @@ func test_repairs_rebuild() -> void:
 	check(not store.renewing and Repairs.age(sim, store) < 5, "it is still old: %d" % Repairs.age(sim, store))
 
 
+## Anyone will build again what has broken down, with no workshop, and what brings in food before anything else.
+func test_repairs_rebuild_without_carpenters() -> void:
+	var sim := _colony()
+	sim.unlock_all = true
+	sim.picks_work = true
+	sim.needs_off = false
+	sim.apply_command({"type": "dev_reveal"})
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 400})
+	var made := _place(sim, sim.map.landing + sim.map.inland() * 8, Defs.HUT)
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	made.wear = 700
+	Repairs.break_down(sim, made)
+	var lumber := Construction.lumber_in_hand(sim)
+	check_eq(sim.apply_command({"type": "renew", "id": made.id, "on": true}), "", "rebuilding a broken one")
+	check_eq(lumber - Construction.lumber_in_hand(sim), Repairs.lumber_to_renew(made), "the lumber for it")
+	_run_until(sim, func() -> bool: return not made.renewing, 40)
+	check(not made.renewing and not made.broken and made.wear < 100, "nobody rebuilt it")
+
+
 func test_repairs_a_wall() -> void:
 	var sim := _colony()
 	var shop := _shop(sim)[0]

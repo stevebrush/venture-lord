@@ -32,13 +32,22 @@ func _two_camps() -> Colony:
 		camp.cell = spot
 		camp.done = true
 		sim.buildings.append(camp)
+	for kind in [Defs.BUNKHOUSE, Defs.COOK_FIRE]:  # Or nobody would come for a second shift.
+		for cell in Tasks.cells_around(sim, sim.buildings[1].rect(), 400):
+			if sim.buildings[-1].kind != kind and Construction.placement_problem(sim, kind, cell) == "":
+				var near := Building.new()
+				near.id = 500 + sim.buildings.size()
+				near.kind = kind
+				near.cell = cell
+				near.done = true
+				sim.buildings.append(near)
 	return sim
 
 
 func test_woods_shared() -> void:
 	var sim := _two_camps()
-	var first := sim.buildings[-2]
-	var second := sim.buildings[-1]
+	var first := sim.buildings[1]
+	var second := sim.buildings[2]
 	check(Woodcutting.has_trees(sim, first) and Woodcutting.has_trees(sim, second), "no trees to test with")
 	for i in 12:
 		sim.settlers[i].site = first.id if i < 6 else second.id
@@ -74,7 +83,7 @@ func test_woods_shared() -> void:
 
 func test_woods_run_out() -> void:
 	var sim := _two_camps()
-	var camp := sim.buildings[-1]
+	var camp := sim.buildings[2]
 	sim.settlers[0].site = camp.id
 	check(not Woodcutting.needs_trees(sim, camp), "it asks for trees with woods all round")
 	sim.map.trees.clear()

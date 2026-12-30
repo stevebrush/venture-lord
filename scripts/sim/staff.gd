@@ -1,5 +1,5 @@
 extends RefCounted
-## On trial, in Survival (`sim.picks_work`): people that the player hires. A watch house, a workshop and an infirmary have a few
+## On trial, in Survival (`sim.picks_work`): people that the player hires. A watch house, a workshop and a sick house have a few
 ## places each, and nobody comes to them unasked. Whoever is hired lives there, eats there and does nothing else until the player lets
 ## them go, and it costs a barrel of food a week for each. They go anywhere in the town, so only the time that it takes to walk
 ## there holds them back. If the stores can't pay for them, they go back to town.
@@ -19,7 +19,7 @@ const Tally := preload("res://scripts/sim/tally.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const KINDS: Array[String] = [Defs.WATCH_HOUSE, Defs.WORKSHOP, Defs.INFIRMARY]
+const KINDS: Array[String] = [Defs.WATCH_HOUSE, Defs.WORKSHOP, Defs.SICK_HOUSE]
 const WEEK := 7  ## Days that one of them works for a barrel.
 const STEP := 100  ## What walking over a cell once counts for,
 const STAYS := 90  ## the percent of it that is left a day later,
@@ -28,7 +28,7 @@ const FAINT := 30  ## and the least that shows, which is about eleven days after
 
 ## Whether a building's people are hired, now that it stands. It goes on being one while it is broken down.
 static func is_place(sim: Colony, building: Building) -> bool:
-	return sim.picks_work and building != null and building.kind in KINDS and building.done and not building.dismantling and not building.ruined
+	return sim.picks_work and building != null and building.kind in KINDS and building.done and not building.dismantling and not building.ruined and not building.renewing
 
 
 static func is_hired(sim: Colony, settler: Settler) -> bool:

@@ -39,6 +39,8 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const MessageBar := preload("res://scripts/view/message_bar.gd")
 const NewsWords := preload("res://scripts/view/news_words.gd")
+const FloatWindow := preload("res://scripts/view/float_window.gd")
+const Housing := preload("res://scripts/sim/housing.gd")
 const OverviewMap := preload("res://scripts/view/overview_map.gd")
 const RankWindow := preload("res://scripts/view/rank_window.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
@@ -79,6 +81,7 @@ const Health := preload("res://scripts/sim/health.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 
 const SPEEDS := {0: "Pause", 1: "1×", 5: "5×", 10: "10×"}
+const SPEED_SIZE := Vector2(40, 24)
 const SPEED_KEYS := {0: "Stop the clock, or start it again (~ or Space)", 1: "Normal speed (1)", 5: "Faster (2)", 10: "Fastest (3)"}
 const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
@@ -135,6 +138,7 @@ var _date: Label
 var _stores: HBoxContainer
 var _counts: Dictionary[String, Label] = {}  ## For each thing counted in the top bar.
 var _speed_buttons: Dictionary[int, Button] = {}
+var _speeds := HBoxContainer.new()
 var _speed := 0
 var _is_planning := false
 var _build_button: Button
@@ -155,6 +159,7 @@ var _desk_dot: Control  ## Shown while the advisers have something new to say.
 var _people_button: Button
 var _wanting := 0  ## Places that need something from the player.
 var _explore_button: Button
+var _said_on: Dictionary[String, int] = {}  ## The day that the foot of the screen last said each kind of thing.
 var messages := MessageBar.new()
 var told: Array[Dictionary] = []  ## All the news of late, as news_words.gd gives it.
 var _news_seen := 0
@@ -178,6 +183,7 @@ func _ready() -> void:
 	needs = overview.needs
 	root.add_child(overview)
 	root.move_child(overview, 0)  # Under every window.
+	_make_speeds(root)
 	people = PeopleWindow.new()
 	people.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
 	root.add_child(people)
@@ -334,6 +340,8 @@ func _show_counts(sim: Colony) -> void:
 			_rank_plate.tooltip_text = "%s: %d of %d done" % [Widgets.next_rank(sim), goals.filter(func(goal: Ranks.Goal) -> bool: return Ranks.is_met(sim, goal)).size(), goals.size()]
 	_rank_plate.visible = sim.picks_work
 	var idle := Shifts.idle_and_off(sim)
+	var outside := sim.settlers.size() - Housing.housed(sim)
+	_count("beds", outside, "Everyone has a bed" if outside == 0 else "%s no bed" % ("1 person has" if outside == 1 else "%d people have" % outside), outside > 0)
 	_count("idle", idle.x, "People with no work%s" % ("\nAnother %d are between shifts" % idle.y if idle.y > 0 else ""), false)
 
 
@@ -394,7 +402,9 @@ func _show_news(sim: Colony) -> void:
 		return
 	for entry in NewsWords.of(sim, sim.news.slice(-fresh)):
 		told.append(entry)
-		messages.push(entry)
+		if NewsWords.is_message(sim, entry["item"], _said_on):
+			_said_on[entry["item"]["kind"]] = sim.day()
+			messages.push(entry)
 	if told.size() > Colony.MOST_NEWS:
 		told = told.slice(-Colony.MOST_NEWS)
 	desk.told = told
@@ -501,13 +511,6 @@ func _make_top_bar(root: Control) -> void:
 	row.add_theme_constant_override("separation", 6)
 	panel.add_child(row)
 	_tools = row
-	for speed: int in SPEEDS:
-		var button := Widgets.button(SPEEDS[speed], true)
-		button.pressed.connect(func() -> void: speed_chosen.emit(speed))
-		row.add_child(button)
-		button.tooltip_text = SPEED_KEYS[speed]
-		_speed_buttons[speed] = button
-	row.add_child(VSeparator.new())
 	_build_button = _add_tool("Build", func() -> void: build_toggled.emit())
 	_build_dot = Widgets.dot(_build_button)
 	_roads_button = _add_tool("Roads", func() -> void: roads_toggled.emit())
@@ -534,7 +537,7 @@ func _make_top_bar(root: Control) -> void:
 	_stores = HBoxContainer.new()
 	_stores.add_theme_constant_override("separation", 22)
 	row.add_child(_stores)
-	for what: String in ["lumber", "food", "idle"]:
+	for what: String in ["lumber", "food", "idle", "beds"]:
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 6)
 		_stores.add_child(pair)
@@ -550,6 +553,36 @@ func _make_top_bar(root: Control) -> void:
 	menu_button.tooltip_text = "Save, load or leave (Esc)"
 	menu_button.pressed.connect(func() -> void: menu_opened.emit())
 	row.add_child(menu_button)
+
+
+## How fast the clock runs, right above the small map.
+func _make_speeds(root: Control) -> void:
+	_speeds.add_theme_constant_override("separation", 4)
+	_speeds.alignment = BoxContainer.ALIGNMENT_END
+	_speeds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_speeds)
+	root.move_child(_speeds, 0)  # Under every window, as the map is.
+	for speed: int in SPEEDS:
+		var button := Widgets.button(SPEEDS[speed], true)
+		button.add_theme_font_size_override("font_size", 13)
+		button.custom_minimum_size = SPEED_SIZE
+		button.pressed.connect(func() -> void: speed_chosen.emit(speed))
+		button.tooltip_text = SPEED_KEYS[speed]
+		_speeds.add_child(button)
+		_speed_buttons[speed] = button
+	overview.item_rect_changed.connect(_put_speeds)
+	_speeds.minimum_size_changed.connect(_put_speeds)
+
+
+## What the small map and the buttons over it cover.
+func corner() -> Rect2:
+	return overview.get_global_rect().merge(_speeds.get_global_rect())
+
+
+func _put_speeds() -> void:
+	_speeds.reset_size()
+	_speeds.position = Vector2(overview.position.x + overview.size.x - _speeds.size.x, overview.position.y - _speeds.size.y - 4.0)
+	FloatWindow.corner = corner()
 
 
 func _add_tool(text: String, action: Callable) -> Button:

@@ -30,7 +30,7 @@ const A_DAYS_WALK := 12.0  ## Cells. Carpenters weigh how late a building is aga
 const WEARS := {
 	Defs.FISHING_STAGE: 8, Defs.SAIL_CHURCH: 10, Defs.HOG_PEN: 7, Defs.NINE_PINS: 7, Defs.PUBLIC_HOUSE: 5,
 	Defs.COOK_FIRE: 5, Defs.STOREHOUSE: 5, Defs.BUNKHOUSE: 5, Defs.HUT: 6, Defs.HOUSE: 5, Defs.SMOKEHOUSE: 5, Defs.COOPERAGE: 5, Defs.WATER_HOUSE: 5,
-	Defs.HUNTING_CAMP: 5, Defs.WATCHTOWER: 5, Defs.INFIRMARY: 5, Defs.CLAPBOARD_YARD: 5, Defs.TAR_KILN: 5, Defs.WATCH_HOUSE: 5,
+	Defs.HUNTING_CAMP: 5, Defs.WATCHTOWER: 5, Defs.SICK_HOUSE: 5, Defs.CLAPBOARD_YARD: 5, Defs.TAR_KILN: 5, Defs.WATCH_HOUSE: 5,
 	Defs.KITCHEN: 4, Defs.CHAPEL: 4, Defs.PALISADE: 4,
 	Defs.BULWARK: 0,  # Whoever looks after the wall sees to those. They only close if raiders burn them.
 }
@@ -76,7 +76,7 @@ static func new_day(sim: Colony) -> void:
 				building.down_days.remove_at(0)
 			if building.broken:
 				_count_down(sim, building)
-				if sim.day() >= building.broke_on + RUIN_AFTER and building.kind not in NEVER_FALL and building.renewed == 0:
+				if sim.day() >= building.broke_on + RUIN_AFTER and building.kind not in NEVER_FALL and building.renewed == 0 and not building.renewing:
 					fall_in(sim, building)
 			elif sim.day() - building.built_on >= NEW_FOR and not _is_busy(building) and sim.rng.randi_range(1, 100000) <= risk(building):
 				break_down(sim, building)
@@ -171,7 +171,6 @@ static func burn(sim: Colony, building: Building) -> void:
 	if not wears(building):
 		return
 	building.wear = FULL
-	building.renewing = false
 	if not building.broken:
 		_shut_down(sim, building)
 	Staff.close(sim, building)
@@ -263,10 +262,10 @@ static func _fix_ticks(building: Building) -> int:
 	return B.TICKS_PER_DAY * 2 + B.TICKS_PER_DAY * _timber(building) / 20
 
 
-## Hundredths of a load, and ticks of work, for each PART of fixing it or building it anew.
+## Hundredths of a load, and ticks of work, for each PART of fixing it. Building it anew only takes work, as its lumber was
+## taken when that began.
 static func _part_lumber(building: Building) -> int:
-	var loads := lumber_to_renew(building) if building.renewing else lumber_to_mend(building)
-	return ceili(loads * 100 * PART / float(FULL))
+	return ceili(lumber_to_mend(building) * 100 * PART / float(FULL))
 
 
 static func _part_work(building: Building) -> int:
@@ -303,22 +302,22 @@ static func stays(sim: Colony, building: Building) -> int:
 	return 0 if int(WEARS.get(building.kind, 0)) == 0 else mini(MOST_STAYS, age(sim, building) * MOST_STAYS / OLD_AFTER)
 
 
-## Whether carpenters would come to it now.
+## Whether carpenters would come to it now. What is being built anew is for whoever will build.
 static func needs_work(sim: Colony, building: Building) -> bool:
-	return building.renewing or building.broken or building.mend_first or overdue(sim, building) >= 0
+	return not building.renewing and (building.broken or building.mend_first or overdue(sim, building) >= 0)
 
 
 ## The buildings that the player has to do something about, or nobody will: ruins, and what has broken down out of reach.
 static func neglected(sim: Colony) -> Array[Building]:
 	if not sim.picks_work:
 		return []
-	return sim.buildings.filter(func(each: Building) -> bool: return each.is_ruin() and not each.renewing or each.broken and not is_seen_to(sim))
+	return sim.buildings.filter(func(each: Building) -> bool: return each.is_ruin() and not each.renewing or each.broken and not each.renewing and not is_seen_to(sim))
 
 
 static func lacks_wood(sim: Colony, shop: Building) -> bool:
 	return (
 		shop.job() == Defs.Job.MEND and shop.amount(B.Good.TIMBER) == 0 and sim.on_the_way(shop, B.Good.TIMBER) == 0
-		and Construction.lumber_to_spare(sim) <= 0 and looked_after(sim).any(func(each: Building) -> bool: return each.broken or each.renewing)
+		and Construction.lumber_to_spare(sim) <= 0 and looked_after(sim).any(func(each: Building) -> bool: return each.broken and not each.renewing)
 	)
 
 
@@ -341,7 +340,7 @@ static func _in_order(sim: Colony, settler: Settler, shop: Building) -> Array[Bu
 		if each.task == Settler.Task.MEND:
 			hands[each.to_id] = hands.get(each.to_id, 0) + 1
 	for building in looked_after(sim):
-		var takes_wood := building.renewing or building.broken
+		var takes_wood := building.broken
 		if not needs_work(sim, building) or hands.get(building.id, 0) >= (URGENT_HANDS if takes_wood else HANDS):
 			continue
 		if takes_wood and shop.amount(B.Good.TIMBER) == 0 and shop.sawn < _part_lumber(building):
@@ -354,7 +353,7 @@ static func _in_order(sim: Colony, settler: Settler, shop: Building) -> Array[Bu
 
 ## What is most overdue comes first, but for what is broken, and what the player wants before anything.
 static func _rank(sim: Colony, building: Building) -> int:
-	return clampi(overdue(sim, building), 0, FULL - 1) + (3 * FULL if building.mend_first else 0) + (2 * FULL if building.broken else 0) + (FULL if building.renewing else 0)
+	return clampi(overdue(sim, building), 0, FULL - 1) + (3 * FULL if building.mend_first else 0) + (2 * FULL if building.broken else 0)
 
 
 ## Where to stand to mend a palisade: by some part of it, and another after a while.
@@ -375,7 +374,7 @@ static func wall_cell(sim: Colony, settler: Settler, made: Building) -> Vector2i
 	return Colony.NOWHERE
 
 
-## One tick of it: fixing one, building it anew or looking it over. The lumber comes out of the workshop, a hundredth of a
+## One tick of it: fixing one or looking it over. The lumber comes out of the workshop, a hundredth of a
 ## load at a time.
 static func mend(sim: Colony, settler: Settler) -> void:
 	var shop := sim.building_by_id(settler.site)
@@ -384,7 +383,7 @@ static func mend(sim: Colony, settler: Settler) -> void:
 		settler.clear_task()
 		return
 	building.patching += settler.build_rate()
-	if not building.broken and not building.renewing:
+	if not building.broken:
 		if building.patching >= INSPECTS:
 			_look_after(sim, building)
 			Tally.add(shop, Tally.What.INSPECTED)
@@ -403,17 +402,49 @@ static func mend(sim: Colony, settler: Settler) -> void:
 		shop.sawn += 100
 	building.patching = 0
 	shop.sawn -= takes
-	if not building.renewing:
-		building.used_up += takes
+	building.used_up += takes
 	building.renewed += PART
 	if building.renewed < FULL:
 		return
-	if building.renewing:
-		as_new(sim, building)
-	else:
-		_look_after(sim, building)
-		Tally.add(shop, Tally.What.FIXED)
+	_look_after(sim, building)
+	Tally.add(shop, Tally.What.FIXED)
 	_finish(sim, settler, building)
+
+
+## One tick of building it anew, by anyone.
+static func rebuild(sim: Colony, settler: Settler, building: Building) -> void:
+	building.patching += settler.build_rate()
+	if building.patching < _part_work(building):
+		return
+	building.patching = 0
+	building.renewed += PART
+	if building.renewed < FULL:
+		return
+	as_new(sim, building)
+	building.renewing = false
+	building.renewed = 0
+	building.mend_first = false
+	_open_again(sim, building)
+	_send_builders_off(sim, building)
+	Choosing.look_round(sim)
+
+
+static func _send_builders_off(sim: Colony, building: Building) -> void:
+	for other in sim.settlers:
+		if other.task == Settler.Task.BUILD and other.to_id == building.id:
+			other.clear_task()
+	Crews.release(sim, building)
+	sim.revision += 1
+
+
+## Leaves it as it was, with its lumber back at the landing place.
+static func give_up(sim: Colony, building: Building) -> void:
+	if building.renewing and not building.ruined:
+		sim.buildings[0].add(B.Good.TIMBER, lumber_to_renew(building))
+		building.renewing = false
+		building.renewed = 0
+		building.patching = 0
+		_send_builders_off(sim, building)
 
 
 ## It is as good as it can be at its age.
@@ -446,18 +477,36 @@ static func mend_first(sim: Colony, id: int, on: bool) -> String:
 	return ""
 
 
-## Has an old building built anew, bit by bit, while people go on using it. Stopping leaves it as it was.
+## Has an old or a broken building built anew by whoever will build, with no carpenters. The lumber is taken at once. Homes and
+## stores stay in use. Stopping leaves it as it was.
 static func renew(sim: Colony, id: int, on: bool) -> String:
 	var building := sim.building_by_id(id)
 	if building != null and building.is_ruin():
 		return _rebuild(sim, building, on)
 	if building == null or not wears(building):
 		return "There's nothing there to rebuild."
-	if on and not may_renew(sim, building):
+	if not on:
+		give_up(sim, building)
+		return ""
+	if building.renewing:
+		return ""
+	if not may_renew(sim, building):
 		return "It isn't old enough to be worth it."
-	building.renewing = on
+	var problem := Construction.in_hand_problem(sim, lumber_to_renew(building))
+	if problem != "":
+		return problem
+	Construction.take_lumber(sim, lumber_to_renew(building))
+	Staff.close(sim, building)
+	Crews.release(sim, building)
+	building.renewing = true
 	building.renewed = 0
+	building.patching = 0
+	building.closed = false
+	for settler in sim.settlers:  # The carpenters leave it to the others.
+		if settler.task == Settler.Task.MEND and settler.to_id == building.id:
+			settler.clear_task()
 	sim.revision += 1
+	Choosing.look_round(sim)
 	return ""
 
 

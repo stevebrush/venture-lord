@@ -17,6 +17,12 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ## Woodcutters go this much further for timber already lying about than for
 ## another tree to cut.
 const LOOSE_TIMBER_PULL := 10.0
+const SLOWER := 2  ## Times the work for each load, where people choose their own.
+
+
+## Work for one load, for one person without the skill for it.
+static func cut_ticks(sim: Colony) -> int:
+	return B.CUT_TICKS * (SLOWER if sim.picks_work else 1)
 
 
 # --- Where people choose their own work, no camp has any trees of its own ------
@@ -105,7 +111,7 @@ static func loads_a_week(sim: Colony, camp: Building, far: float, has_carts := t
 	var trips := 2.0 / B.TIMBER_PER_TREE if camp.carted and has_carts else 1.0  # For each load.
 	for settler in sim.settlers:
 		if settler.site == camp.id and not settler.refuses:
-			var labor := B.CUT_TICKS / float(settler.chop_rate()) + far * 2.0 / B.WALK_SPEED * trips
+			var labor := cut_ticks(sim) / float(settler.chop_rate()) + far * 2.0 / B.WALK_SPEED * trips
 			total += Morale.pace(sim, settler) / 100.0 * 7 * B.TICKS_PER_DAY / labor
 	return roundi(total)
 
@@ -289,10 +295,10 @@ static func chop(sim: Colony, settler: Settler) -> void:
 	var before: int = sim.map.cuts.get(settler.target, 0)
 	var cuts := before + settler.chop_rate()
 	sim.map.cuts[settler.target] = cuts
-	var loads := cuts / B.CUT_TICKS - before / B.CUT_TICKS
+	var loads := cuts / cut_ticks(sim) - before / cut_ticks(sim)
 	if loads == 0:
 		return
-	if cuts >= B.CHOP_TICKS:
+	if cuts >= cut_ticks(sim) * B.TIMBER_PER_TREE:
 		sim.map.fell_tree(settler.target)
 		if sim.building_at(settler.target) != null:  # In a field, or among the tents of an outpost.
 			sim.map.stumps.erase(settler.target)

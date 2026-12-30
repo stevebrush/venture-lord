@@ -9,6 +9,7 @@ const Footfall := preload("res://scripts/sim/footfall.gd")
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
 const NeedToggles := preload("res://scripts/view/need_toggles.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
@@ -153,6 +154,7 @@ var _reports_read := 0  ## How many explorers' reports the player has seen.
 ## Checking a spot searches the whole map, so only do it when something changes.
 var _checked_cell := Vector2i(-1, -1)
 var _checked_revision := -1
+var _shift_let_go := false
 var _spot_problem := ""
 var _way_text := ""  ## Whose way a building would be in, where it is being placed,
 var _way_for := Rect2i()  ## and the place that was worked out for.
@@ -175,6 +177,7 @@ var _gap_shown := 0  ## The last that the player was taken to, by its id.
 var _helped: Array[int] = []  ## Those that it does good to, by their ids,
 var _harmed: Array[int] = []  ## and harm,
 var _harmed_by: Dictionary[int, Nuisance.Kind] = {}  ## those that harm it, and how,
+var _sickening: Array[int] = []  ## What makes people sick, while it is showing that,
 var _givers: Array[int] = []  ## and those that give what the map is showing.
 var _effects_for := []  ## What all that was worked out for.
 var _ways := []  ## To the water, for a water house or a watchtower that is chosen,
@@ -446,8 +449,13 @@ func _ready() -> void:
 		)
 
 
+## Whether Shift is down now. Letting it go is missed if another window has the keyboard, but the mouse always knows.
+func _is_shift_held() -> bool:
+	return Input.is_key_pressed(KEY_SHIFT) and not _shift_let_go
+
+
 func _process(delta: float) -> void:
-	if _is_repeating and not Input.is_key_pressed(KEY_SHIFT):
+	if _is_repeating and not _is_shift_held():
 		put_tool_away()
 	if opening and _desk_was_shown and not _hud.desk.visible:
 		_set_off()
@@ -497,6 +505,9 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_mouse = event.position
+		_shift_let_go = not event.shift_pressed
+	elif event is InputEventKey and event.keycode == KEY_SHIFT:
+		_shift_let_go = not event.pressed
 	# Wherever the button is let go, over a window too, or the road would go on following the mouse.
 	if _road_from != Colony.NOWHERE and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		_draw_road()
@@ -1017,7 +1028,7 @@ func _place(kind: String, cell: Vector2i) -> void:
 		return
 	var plan := Construction.plan_building(sim, kind, cell, _facing)
 	var workers := Crews.suggest_workers(sim, plan)
-	if kind in STARTED_AT_ONCE or Input.is_key_pressed(KEY_SHIFT):
+	if kind in STARTED_AT_ONCE or _is_shift_held():
 		_start(plan, workers)
 		return
 	open_building(0)
@@ -1028,7 +1039,7 @@ func _place(kind: String, cell: Vector2i) -> void:
 
 
 ## Starts a building, and closes the window: its people see to the rest. With Shift held, the player goes on to place
-## another, if the colony can pay for it.
+## another. It shows red while the colony can't pay for it.
 func _start(plan: Building, workers: Array[int]) -> void:
 	var trees: Array[Vector2i] = []
 	if not command({
@@ -1037,12 +1048,7 @@ func _start(plan: Building, workers: Array[int]) -> void:
 	}):
 		return
 	close_window()
-	if not Input.is_key_pressed(KEY_SHIFT) or Construction.waits_for(sim, plan.kind) != Defs.Unlock.NONE:
-		return
-	var another := Construction.plan_building(sim, plan.kind, plan.cell, plan.facing)
-	var problem := Construction.start_problem(sim, another, Crews.suggest_workers(sim, another), trees)
-	if problem != "":
-		_hud.show_problem(problem)
+	if not _is_shift_held() or Construction.waits_for(sim, plan.kind) != Defs.Unlock.NONE:
 		return
 	set_tool(Hud.Tool.BUILD, plan.kind)
 	_is_repeating = true
@@ -1144,7 +1150,7 @@ func _road_cells() -> Array[Vector2i]:
 
 
 func _is_removing_road() -> bool:
-	return _hud.road.removes.button_pressed or Input.is_key_pressed(KEY_SHIFT)
+	return _hud.road.removes.button_pressed or _is_shift_held()
 
 
 func _draw_road() -> void:
@@ -1166,10 +1172,6 @@ func _show_road() -> void:
 			good = Roads.can_have(sim, cells)
 			bad = cells.filter(func(cell: Vector2i) -> bool: return Roads.problem(sim, cell) != "")
 			why = "There is a road here already." if bad.is_empty() else Roads.problem(sim, bad[0])
-			if Roads.lumber_for(sim, good) > Construction.lumber_to_spare(sim):
-				why = "Logs for the marsh take %d lumber, and there isn't so much to spare." % Roads.lumber_for(sim, good)
-				bad = cells
-				good = []
 	_map.outline_cells(_map.cursor, good, Outline.GOOD)
 	_map.outline_cells(_map.selection, bad, Outline.BAD)
 	_hud.road.refresh(sim, good, is_drawing, _is_removing_road(), why)
@@ -1346,7 +1348,12 @@ func _show_mouse(mouse: Vector2) -> void:
 			_spot_problem = Construction.placement_problem(sim, _kind, rect.position, false, _facing)
 			var plan := Construction.plan_building(sim, _kind, rect.position, _facing)
 			_spot_color = _color_for(plan)
-			_map.show_ghost(plan if _spot_problem == "" else null, _has_drawback(plan))
+			var is_poor_colony := false
+			if _spot_problem == "" and _is_repeating:  # The Build window lets nobody begin with too little, but they may run out.
+				var none: Array[Vector2i] = []
+				_spot_problem = Construction.start_problem(sim, plan, Crews.suggest_workers(sim, plan), none)
+				is_poor_colony = _spot_problem != ""
+			_map.show_ghost(plan if _spot_problem == "" or is_poor_colony else null, _has_drawback(plan), is_poor_colony)
 		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
 	elif _tool == Hud.Tool.ROAD:
 		_show_road()
@@ -1359,7 +1366,7 @@ func _show_mouse(mouse: Vector2) -> void:
 		_map.cursor.clear_area()
 	_show_tracks(cell)
 	_hud.show_under_mouse(_describe(cell, mouse))
-	_map.signs.avoid = _hud.overview.get_global_rect() if _hud.overview.is_visible_in_tree() else Rect2()
+	_map.signs.avoid = _hud.corner() if _hud.overview.is_visible_in_tree() else Rect2()
 
 	_show_reach(cell)
 	_show_needs(cell)
@@ -1371,7 +1378,7 @@ func _show_mouse(mouse: Vector2) -> void:
 	var selected := sim.building_by_id(_selected)
 	var is_over_map := _tool == Hud.Tool.LOOK and get_viewport().gui_get_hovered_control() == null
 	var pointed := _map.building_at(sim, mouse) if is_over_map else null
-	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0], _givers)
+	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0], _givers, _sickening)
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
 	elif _tool in [Hud.Tool.WALL, Hud.Tool.ROAD]:
@@ -1389,12 +1396,15 @@ func _show_mouse(mouse: Vector2) -> void:
 
 ## Where people walk, while a building is being placed, and whose way it would be in. Only if the player asks.
 func _show_tracks(cell: Vector2i) -> void:
+	_map.on_rounds.clear()
 	if _tool == Hud.Tool.ROAD:  # So that the player sees where one is wanted.
 		_map.tracks.show_tracks(sim, Rect2i())
 		return
 	var chosen := sim.building_by_id(_selected)
 	if _tool == Hud.Tool.LOOK and _plan == null and Staff.is_place(sim, chosen):  # Where its people have been lately.
 		_map.tracks.show_rounds(chosen, sim.tick_count)
+		if chosen.kind != Defs.SICK_HOUSE:  # Nurses stay in.
+			_map.on_rounds.assign(sim.workers_at(chosen.id))
 		return
 	var is_choosing := _tool == Hud.Tool.BUILD
 	if not _shows_tracks or not sim.picks_work or not is_choosing and _plan == null:
@@ -1510,13 +1520,21 @@ func _show_needs(cell: Vector2i) -> void:
 	var counts: Dictionary[int, int] = {}
 	for part in _lacking:
 		counts[part] = _lacking[part].size()
+	counts[NeedToggles.SICK] = Health.count_ill(sim)
 	_hud.needs.show_state(_view, counts)
 	_map.gaps.clear()
+	_map.sick_from.clear()
+	_sickening.clear()
 	_givers.clear()
 	_map.is_quiet = placing != "" or _view != NeedToggles.NONE
 	_map.worth.hide()
 	_map.reached.hide()
 	if _view == NeedToggles.NONE or _shows_chosen():  # One thing at a time: what is chosen comes first.
+		return
+	if _view == NeedToggles.SICK:
+		_map.sick_from.assign(Health.sources(sim))
+		for source in _map.sick_from:
+			_sickening.append(source["place"])
 		return
 	if _view == NeedToggles.ALL:
 		_map.worth.show_worth(_worth[_view], JobRating.Part.size(), _needs_for)
@@ -1567,9 +1585,12 @@ func _work_out_needs() -> void:
 	_worth[NeedToggles.ALL] = JobRating.worth(sim)
 
 
-## Takes the player to the next place that has none of something, with the map showing where there is some.
-func _go_to_gap(part: JobRating.Part) -> void:
+## Takes the player to the next place that has none of something, or makes people sick, with the map showing where there is some.
+func _go_to_gap(part: int) -> void:
 	var those: Array = _lacking.get(part, [])
+	if part == NeedToggles.SICK:
+		_view = part
+		those = Health.sources(sim).map(func(each: Dictionary) -> int: return each["place"]).filter(func(id: int) -> bool: return id != 0)
 	if those.is_empty():
 		return
 	_gap_shown = those[(those.find(_gap_shown) + 1) % those.size()]
@@ -1608,6 +1629,10 @@ func _serves_text(plan: Building) -> String:
 		return place != null and part not in JobRating.parts(sim, place.rect(), true)
 	).size()
 	return "Serves no more places than now" if more == 0 else "Serves %s more" % ("1 place" if more == 1 else "%d places" % more)
+
+
+static func _months(days: int) -> String:
+	return "about %d months" % maxi(1, roundi(days / 30.0))
 
 
 ## What the building that is chosen or being placed does, while people choose their own work: the cells that it reaches, the others
@@ -1693,6 +1718,14 @@ func _work_out_effects(place: Building) -> void:
 	for source in Nuisance.sources(sim, place.kind, rect, true):
 		if source.rect() != rect:
 			_harmed_by[source.id] = Nuisance.FROM[source.kind]
+	# What a town does to its wells. See fittings.gd.
+	if place.kind == Defs.WELL and Fittings.ages(sim, place) > 1:
+		for source in Fittings.fouled_by(sim, rect):
+			_harmed_by[source.id] = Nuisance.Kind.FILTH
+	elif place.kind in Fittings.FILTHY and _tool == Hud.Tool.BUILD:
+		for well in Water.wells(sim):
+			if Reach.touches(well.rect(), Fittings.SEEPS, rect):
+				_harmed.append(well.id)
 
 
 ## Those that a building does good to by being where it is, or will once they are built.
@@ -1808,12 +1841,12 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var ground := "Marsh: whoever lives here will fall sick more often" if _spot_color == Outline.POOR else "Dry ground, healthy to live on"
 			return ground + (". " + Widgets.beds_text(sim, _kind) if sim.picks_work else "")
 		if _kind == Defs.WELL and sim.picks_work:
-			return "Good water: sweet all year, and it lasts two years" if _plan_at(cell).sweet else "Fair water: foul in July and August, and for good after a year"
+			return "%s. It would last %s" % ["Good water" if _plan_at(cell).sweet else "Fair water, and foul in July and August", _months(Fittings.days_left(sim, _plan_at(cell)))]
 		if _kind == Defs.WELL:
 			if _plan_at(cell).sweet:
 				return "A green hollow: sweet water all the year round"
 			return "Ordinary ground: better than the shore, but it may turn in hot weather"
-		if _kind == Defs.INFIRMARY:
+		if _kind == Defs.SICK_HOUSE:
 			return "Marsh: the beds would do half as much good" if _plan_at(cell).boggy else "Dry ground, healthy to lie sick on"
 		if _kind == Defs.NINE_PINS:
 			return "Those on the lit ground would come to play"
@@ -1907,7 +1940,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	if sim.map.roads.has(cell):
 		return "Road: people walk twice as fast"
 	if sim.map.road_plan.has(cell):
-		return "A road is to go here"
+		return "A road is to go here%s" % (", once there is lumber for it" if sim.map.terrain_at(cell) == WorldMap.Terrain.MARSH and Construction.lumber_to_spare(sim) < Roads.LOGS else "")
 	if sim.map.marked.has(cell):
 		var owner := sim.building_by_id(sim.map.marked[cell])
 		return "Tree, marked for the %s" % owner.title().to_lower()

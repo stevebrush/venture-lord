@@ -3,6 +3,8 @@ extends "res://tests/test_cards.gd"
 
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
 const Roads := preload("res://scripts/sim/roads.gd")
 
 const LONG := Vector2i(34, 9)
@@ -89,3 +91,36 @@ func test_roads_saved() -> void:
 	var again := Colony.new()
 	again.from_dict(JSON.parse_string(sim.to_json()))
 	check_eq([again.map.roads.size(), again.map.road_plan.size()], [6, 7], "roads and plans after loading")
+
+
+func test_roads_in_marsh_wait_for_lumber() -> void:
+	var sim := _survival(3)
+	sim.apply_command({"type": "dev_reveal"})
+	var cells: Array[Vector2i] = []
+	for cell in Tasks.cells_around(sim, Rect2i(sim.map.landing, Vector2i.ONE), 4000):
+		if cells.size() < 3 and sim.map.terrain_at(cell) == WorldMap.Terrain.MARSH and Roads.problem(sim, cell) == "" and sim.map.reachable(sim.map.start, cell):
+			cells.append(cell)
+	check_eq(cells.size(), 3, "marsh to test with")
+	Construction.take_lumber(sim, 10000)
+	check_eq(sim.apply_command({"type": "plan_road", "cells": cells}), "", "drawing one with no lumber")
+	_run(sim, 12)
+	check(sim.map.roads.is_empty() and sim.map.road_plan.size() == 3, "it was laid with no logs")
+	sim.buildings[0].add(B.Good.TIMBER, 2)
+	_run(sim, 12)
+	check_eq(sim.map.roads.size(), 2, "cells laid with two loads")
+	check_eq(sim.total_stored(B.Good.TIMBER), 0, "lumber left")
+	sim.buildings[0].add(B.Good.TIMBER, 5)
+	_run(sim, 12)
+	check_eq(sim.map.roads.size(), 3, "cells laid with plenty")
+	check_eq(sim.total_stored(B.Good.TIMBER), 4, "lumber left over")
+
+
+## Whoever is on a road goes at once when a lumber camp needs them.
+func test_roads_let_people_go() -> void:
+	var sim := _survival(3)
+	var someone := sim.settlers[0]
+	someone.task = Settler.Task.ROAD
+	someone.target = sim.map.landing
+	var camp := _stand(sim, Defs.LUMBER_CAMP, sim.map.landing + sim.map.inland() * 8)
+	Choosing._go(sim, someone, {"building": camp, "there": 0, "names": {}})
+	check(someone.task != Settler.Task.ROAD, "they finish the road first")

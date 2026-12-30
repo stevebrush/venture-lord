@@ -168,7 +168,7 @@ func test_rating_services() -> void:
 	_stands(sim, Defs.BUNKHOUSE, town)
 	var house := _stands(sim, Defs.PUBLIC_HOUSE, sim.map.landing + sim.map.inland() * FAR_OFF)
 	var shop := _stands(sim, Defs.WORKSHOP, town)
-	var ward := _stands(sim, Defs.INFIRMARY, town)
+	var ward := _stands(sim, Defs.SICK_HOUSE, town)
 	check(JobRating.is_rated(camp) and not JobRating.is_service(camp), "a lumber camp is a service")
 	check(JobRating.is_service(house) and not JobRating.is_rated(house), "a public house is a work site")
 	check(not Choosing.is_too_far(sim, house), "a public house can be too remote")
@@ -177,7 +177,6 @@ func test_rating_services() -> void:
 		settler.sick = 0
 	Choosing.look_round(sim)
 	check_eq(sim.settlers[0].site, house.id, "the only one who works goes to the public house")
-	check_eq(Choosing.in_services(sim), 1, "how many run the services")
 	check(sim.workers_at(shop.id).is_empty() and sim.workers_at(ward.id).is_empty(), "somebody goes where the player hires")
 
 
@@ -199,3 +198,17 @@ func test_rating_sets_off_at_once() -> void:
 	someone.path.clear()
 	Shifts.update(sim)
 	check_eq(someone.shift, whole - 1, "a shift, once there")
+
+
+## Whoever spends all the lumber before there is a cook fire can still get more, however remote the camp is.
+func test_rating_low_lumber_is_urgent() -> void:
+	var sim := _choosers()
+	sim.buildings[0].add(B.Good.FOOD, 600)
+	var camp := _stands(sim, Defs.LUMBER_CAMP, sim.map.landing + sim.map.inland() * 12)
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": -9999})
+	check_eq(Choosing.rating(sim, camp), 0, "what is near the camp")
+	check(Choosing.is_urgent(sim, camp), "felling can wait, with no lumber at all")
+	Choosing.look_round(sim)
+	check(not sim.workers_at(camp.id).is_empty(), "nobody fells trees")
+	sim.buildings[0].add(B.Good.TIMBER, Choosing.LOW_LUMBER)
+	check(Choosing.is_too_far(sim, camp), "it is urgent with lumber to spare")

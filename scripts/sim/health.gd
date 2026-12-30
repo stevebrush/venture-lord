@@ -2,6 +2,7 @@ extends RefCounted
 ## Sickness and death.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -16,6 +17,23 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
+
+
+## What the player reads, where people choose their own work: four causes, each with one thing to do about it.
+enum Group { WATER, AIR, COLD, CAUGHT }
+
+const GROUPS := {
+	Settler.Cause.WATER: Group.WATER, Settler.Cause.FOOD: Group.WATER, Settler.Cause.MARSH: Group.AIR, Settler.Cause.HOGS: Group.AIR,
+	Settler.Cause.BODIES: Group.AIR, Settler.Cause.COLD: Group.COLD, Settler.Cause.CAUGHT: Group.CAUGHT,
+}
+
+
+## Where people choose their own work, whatever the player does: chances in 100,000 each day of a fever that comes from nowhere,
+const FEVER := 80
+## and of falling sick from the cold in a home with mud walls and a fire in it, by month from January. Twice as much in a hard frost.
+const CHILL: Array[int] = [250, 250, 100, 0, 0, 0, 0, 0, 0, 0, 100, 200]
+const CHILL_BOARDED := 50  ## Percent of it with clapboard on the walls,
+const CHILL_BRICKED := 25  ## and with brick.
 
 
 static func count_sick(sim: Colony) -> int:
@@ -48,13 +66,17 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 	_fade(settler, B.TIDAL_LASTS if sim.is_tidal else B.TAINT_LASTS)
 	var home := sim.building_by_id(settler.home)
 	if home != null and home.is_boggy_home() and not Camp.sleeps_out(sim, settler):
-		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR)
+		taint(settler, Settler.Cause.MARSH, B.MARSH_AIR, home.id)
 	if home != null and not Camp.sleeps_out(sim, settler) and Nuisance.is_at(sim, home, Nuisance.Kind.HOGS):
-		taint(settler, Settler.Cause.HOGS, B.HOG_AIR)
+		taint(settler, Settler.Cause.HOGS, B.HOG_AIR, Nuisance.source_of(sim, home, Nuisance.Kind.HOGS))
+	if home != null and not Needs.in_a_ward(settler):
+		var ward := sim.building_by_id(Nuisance.source_of(sim, home, Nuisance.Kind.SICK))
+		if ward != null and Needs.patients(sim, ward) > 0:
+			taint(settler, Settler.Cause.CAUGHT, B.WARD_AIR, ward.id)
 	var is_roofless := home == null or camps_in_the_cold(sim, settler)
 	var is_exposed := (is_roofless or home.is_cold) and not Needs.in_a_ward(settler)
 	if is_exposed and settler.site >= 0:
-		taint(settler, Settler.Cause.COLD, cold(sim))
+		taint(settler, Settler.Cause.COLD, cold(sim), settler.home)
 	if settler.site >= 0 and not Burial.tends_graves(sim, settler):
 		taint(settler, Settler.Cause.BODIES, B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH)))
 	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
@@ -84,6 +106,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		var bitten := B.FROST_SICKENS * in_spirits(settler) / 100
 		bitten = bitten * B.SICK_HUNGRY / 100 if is_hungry else bitten
 		if sim.rng.randi_range(1, 100000) <= bitten:
+			settler.taint_from[Settler.Cause.COLD] = settler.home
 			fall_sick(sim, settler, Settler.Cause.COLD, B.FROST_SICK_DAYS)
 			return
 	# Clean linen, and somebody to see to things.
@@ -95,9 +118,18 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		catching = catching * B.SICK_HUNGRY / 100 if is_hungry else catching
 		catching = catching * in_spirits(settler) / 100 * kept / 100
 		if sim.rng.randi_range(1, 100000) <= catching:
+			settler.taint_from[Settler.Cause.CAUGHT] = Camp.sleeps_at(sim, settler)
 			fall_sick(sim, settler, Settler.Cause.CAUGHT)
 			if sick_beside == 1:  # Once for each time it starts to go round.
 				sim.tell({"kind": "going_round", "name": settler.name, "home": sim.building_by_id(Camp.sleeps_at(sim, settler)).title(), "is_out": Camp.sleeps_out(sim, settler)}, settler)
+			return
+	if sim.picks_work:
+		if sim.rng.randi_range(1, 100000) <= FEVER * in_spirits(settler) / 100:
+			fall_sick(sim, settler, Settler.Cause.CHANCE)
+			return
+		if not is_exposed and not Needs.in_a_ward(settler) and sim.rng.randi_range(1, 100000) <= chill(sim, home) * in_spirits(settler) / 100:
+			settler.taint_from[Settler.Cause.COLD] = home.id
+			fall_sick(sim, settler, Settler.Cause.COLD)
 			return
 	if settler.tainted <= B.SICKENS_AT:
 		return
@@ -126,8 +158,10 @@ static func count_new(sim: Colony) -> int:
 	return sim.settlers.filter(func(each: Settler) -> bool: return is_new(sim, each)).size()
 
 
-## Something bad for someone, which may make them sick in time.
-static func taint(settler: Settler, cause: Settler.Cause, amount: int) -> void:
+## Something bad for someone, which may make them sick in time. `from` is the building that does it.
+static func taint(settler: Settler, cause: Settler.Cause, amount: int, from := 0) -> void:
+	if amount > 0:
+		settler.taint_from[cause] = from
 	settler.tainted += amount
 	settler.taints[cause] += amount
 
@@ -162,6 +196,43 @@ static func causes(sim: Colony) -> Dictionary[Settler.Cause, int]:
 	return sorted
 
 
+## Where those who are sick now got it: a "place", by its id, or 0 for the tents and the dead lying about, the "group" of
+## causes, and the "count", the most first.
+static func sources(sim: Colony) -> Array[Dictionary]:
+	return sim.once(&"sick from", func() -> Array[Dictionary]: return _sources(sim))
+
+
+static func _sources(sim: Colony) -> Array[Dictionary]:
+	var found: Dictionary[Vector2i, Dictionary] = {}
+	for settler in sim.settlers:
+		if settler.sick == 0 or not GROUPS.has(settler.sick_of):
+			continue
+		var place := settler.sick_at if sim.building_by_id(settler.sick_at) != null else 0
+		var key := Vector2i(place, settler.sick_of if place == 0 else GROUPS[settler.sick_of])
+		if not found.has(key):
+			found[key] = {"place": place, "group": GROUPS[settler.sick_of], "of": settler.sick_of, "count": 0}
+		found[key]["count"] += 1
+	var those: Array[Dictionary] = []
+	those.assign(found.values())
+	those.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["count"] > b["count"] or a["count"] == b["count"] and (a["place"] < b["place"] or a["place"] == b["place"] and a["of"] < b["of"])
+	)
+	return those
+
+
+## How many of the sick each Group has, the commonest first.
+static func groups(sim: Colony) -> Dictionary[Group, int]:
+	var counts: Dictionary[Group, int] = {}
+	for each in sources(sim):
+		counts[each["group"]] = counts.get(each["group"], 0) + int(each["count"])
+	var order := counts.keys()
+	order.sort_custom(func(a: Group, b: Group) -> bool: return counts[a] > counts[b] or counts[a] == counts[b] and a < b)
+	var sorted: Dictionary[Group, int] = {}
+	for group: Group in order:
+		sorted[group] = counts[group]
+	return sorted
+
+
 ## How many deaths people still have on their minds.
 static func deaths_lately(sim: Colony) -> int:
 	return sim.deaths_lately.filter(func(when: int) -> bool: return sim.day() - when < B.DEATHS_REMEMBERED).size()
@@ -171,7 +242,7 @@ static func deaths_lately(sim: Colony) -> int:
 ## from someone, so that only counts if it is all there is.
 static func main_cause(sim: Colony) -> Settler.Cause:
 	for cause in causes(sim):
-		if cause not in [Settler.Cause.CAUGHT, Settler.Cause.WOUND]:
+		if cause not in [Settler.Cause.CAUGHT, Settler.Cause.WOUND, Settler.Cause.CHANCE]:
 			return cause
 	return Settler.Cause.CAUGHT
 
@@ -180,6 +251,12 @@ static func main_cause(sim: Colony) -> Settler.Cause:
 static func cold(sim: Colony) -> int:
 	var bites: int = B.COLD[int(Calendar.date(sim.day())["month"]) - 1]
 	return bites * B.FROST_BITES / 100 if Winter.is_frost(sim) else bites
+
+
+## The chance, in 100,000, that somebody who sleeps in a warm home falls sick from the cold all the same today.
+static func chill(sim: Colony, home: Building) -> int:
+	var odds := CHILL[int(Calendar.date(sim.day())["month"]) - 1] * (2 if Winter.is_frost(sim) else 1)
+	return odds * (CHILL_BRICKED if home.bricked else CHILL_BOARDED if home.boarded else 100) / 100
 
 
 ## Whether someone with a bed sleeps in a tent by their work, too far from it, at a time of
@@ -209,9 +286,10 @@ static func sick_at_home(sim: Colony, settler: Settler) -> int:
 ## Those with work stay at it, and get little done. Everyone else lies down. It is news
 ## when nobody else has it from the same cause.
 static func fall_sick(sim: Colony, settler: Settler, cause: Settler.Cause, lasts := B.SICK_DAYS) -> void:
-	if cause not in [Settler.Cause.CAUGHT, Settler.Cause.WOUND] and not causes(sim).has(cause):
+	if cause not in [Settler.Cause.CAUGHT, Settler.Cause.WOUND, Settler.Cause.CHANCE] and not causes(sim).has(cause):
 		sim.tell({"kind": "sick", "name": settler.name, "of": cause}, settler)
 	settler.sick_of = cause
+	settler.sick_at = settler.taint_from[cause] if cause < settler.taint_from.size() else 0
 	if settler.site == 0 or settler.task in [Settler.Task.STEAL, Settler.Task.STOCKS, Settler.Task.DESERT]:
 		Tasks.give_up(sim, settler)
 	settler.sick = sim.rng.randi_range(lasts.x, lasts.y)

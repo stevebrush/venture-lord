@@ -35,7 +35,7 @@ const TOOL_NAMES := {B.Good.AXE: "axes", B.Good.HOOKS: "fish hooks", B.Good.MUSK
 ## How many of the people at a building are doing what.
 static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 	var counts := {
-		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "digging for gold": 0, "splitting": 0, "mending": 0, "nursing": 0, "brewing": 0, "burning tar": 0, "digging up stumps": 0, "serving": 0, "minding the hogs": 0, "setting up the pins": 0, "taking a break": 0, "in the infirmary": 0, "fishing": 0, "hunting": 0, "on watch": 0, "on guard": 0, "drilling": 0, "reading prayers": 0,
+		"building": 0, "taking it down": 0, "digging": 0, "felling trees": 0, "cooking": 0, "smoking": 0, "coopering": 0, "digging for gold": 0, "splitting": 0, "mending": 0, "nursing": 0, "brewing": 0, "burning tar": 0, "digging up stumps": 0, "serving": 0, "minding the hogs": 0, "setting up the pins": 0, "taking a break": 0, "in the sick house": 0, "fishing": 0, "hunting": 0, "on watch": 0, "on guard": 0, "drilling": 0, "reading prayers": 0,
 		"planting": 0, "hoeing": 0, "picking": 0, "carrying": 0, "fetching tools": 0, "eating": 0,
 		"sick": 0, "waiting": 0, "refusing to work": 0,
 	}
@@ -80,7 +80,7 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 			Settler.Task.BREW:
 				counts["brewing"] += 1
 			Settler.Task.VISIT:
-				counts["in the infirmary" if settler.sick > 0 else "taking a break"] += 1
+				counts["in the sick house" if settler.sick > 0 else "taking a break"] += 1
 			Settler.Task.EAT:
 				counts["eating"] += 1
 			_:
@@ -127,7 +127,7 @@ static func workers_max(sim: Colony, building: Building) -> int:
 	if Burial.is_full(building):
 		return 0
 	if building.job() == Defs.Job.GUARD:
-		return clampi(Militia.arms_free(sim, building), 0, most)
+		return clampi(Militia.arms_for(sim, building), 0, most)
 	var tool := Tools.needed_at(sim, building)
 	return most if tool == B.Good.NONE else clampi(Tools.spare(sim, tool, building), 0, most)
 
@@ -239,6 +239,8 @@ static func fill_places(sim: Colony) -> void:
 
 ## Whether there is anything for people to do somewhere that is worth asking them for.
 static func has_use_for_people(sim: Colony, building: Building) -> bool:
+	if building.job() == Defs.Job.BOARD and building.renewing:
+		return true
 	if not building.takes_workers() or stage(sim, building) == Colony.Stage.DONE or building.spent:
 		return false
 	if building.done and building.kind == Defs.OUTPOST and not (sim.picks_work and building.emptying):

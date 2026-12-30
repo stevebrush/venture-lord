@@ -177,7 +177,7 @@ static func doing(sim: Colony, site: Building) -> String:
 		if Choosing.limit(sim, site) > 0 and not Choosing.is_needed(sim, site):
 			return "not needed now"
 		if Choosing.limit(sim, site) > 0 and Choosing.is_too_far(sim, site):
-			return "too remote for anyone to come"
+			return "too remote for anyone to come. Build a cook fire near it"
 		if Choosing.is_wanted(sim, site):
 			return "nobody is hired" if Staff.is_place(sim, site) else "nobody has come to %s yet" % ("move it" if site.job() == Defs.Job.MOVE else "work here" if site.done else "take it down" if site.dismantling else "build it")
 	if now == "" or sim.workers_at(site.id).is_empty():
@@ -190,6 +190,8 @@ static func doing(sim: Colony, site: Building) -> String:
 static func _doing(sim: Colony, site: Building) -> String:
 	if site.is_ruin() and not site.renewing:
 		return "closed, as it is a ruin"
+	if site.renewing and not site.ruined:
+		return "being rebuilt, %d%% done" % (site.renewed * 100 / Repairs.FULL)
 	if site.broken:
 		var how := "%d%% fixed" % (site.renewed * 100 / Repairs.FULL) if site.renewed > 0 else "waiting for a carpenter" if Repairs.is_seen_to(sim) else "with no carpenter to fix it"
 		return "broken down, %s" % how
@@ -439,7 +441,7 @@ const PURPOSES := {
 	Defs.WORKSHOP: "Carpenters who look over every building in town, and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.PUBLIC_HOUSE: "Ale and good company. Its keepers brew the ale out of wheat.",
 	Defs.NINE_PINS: "Company for those near it, when it is dry and warm. On Saturdays there is a match, and all who are near stop to watch.",
-	Defs.INFIRMARY: "Beds for the sick. Fewer die there, and fewer still with somebody to nurse them.",
+	Defs.SICK_HOUSE: "Beds for the sick. Fewer die there, and fewer still with somebody to nurse them.",
 	Defs.WATCH_HOUSE: "Armed men, to guard the stores near it.",
 	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
 	Defs.COOPERAGE: "Keeps the casks tight in stores near it, and makes barrel staves.",
@@ -457,7 +459,7 @@ const PURPOSES := {
 ## Those that are for something else where people choose their own work.
 const PURPOSES_THERE := {
 	Defs.WATCH_HOUSE: "Hire men to walk rounds of the stores and public houses. They catch the thieves that they see.",
-	Defs.INFIRMARY: "Beds for the sick, however far off they are. Fewer die there, and fewer still with nurses, whom you hire.",
+	Defs.SICK_HOUSE: "The sick come here from anywhere in town, so that nobody at home catches it. Keep it away from homes and wells. Fewer die, and nurses, whom you hire, get them well sooner.",
 	Defs.WORKSHOP: "Hire carpenters, who look over every building in town and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.FIELD: "Peas, corn, beans or wheat, each in its season. Dark earth is best.",
 	Defs.HOG_PEN: "Send its hogs out to clear stumps and make ground rich, over and over. At home they give a little pork.",
@@ -663,6 +665,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 		return "serving the chapel"
 	match settler.task:
 		Settler.Task.BUILD:
+			if site.renewing:
+				return "rebuilding the %s" % site.title().to_lower()
 			if site.carting:
 				return "building carts, %s" % place
 			if site.upgrading:
@@ -680,7 +684,7 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "cooking"
 		Settler.Task.MEND:
 			var worn := sim.building_by_id(settler.to_id)
-			return "%s the %s" % ["rebuilding" if worn != null and worn.renewing else "fixing" if worn != null and worn.broken else "inspecting", worn.title().to_lower() if worn != null else "place"]
+			return "%s the %s" % ["fixing" if worn != null and worn.broken else "inspecting", worn.title().to_lower() if worn != null else "place"]
 		Settler.Task.BREW:
 			return "brewing ale"
 		Settler.Task.TAR:
@@ -762,18 +766,24 @@ const WORK_WHY := {
 const CAUSES := {
 	Settler.Cause.WATER: "foul water", Settler.Cause.FOOD: "bad food", Settler.Cause.MARSH: "the marsh air",
 	Settler.Cause.COLD: "the cold", Settler.Cause.BODIES: "the unburied dead", Settler.Cause.HOGS: "living by the hogs", Settler.Cause.CAUGHT: "someone they live with",
-	Settler.Cause.WOUND: "wounds",
+	Settler.Cause.WOUND: "wounds", Settler.Cause.CHANCE: "a fever",
 }
+
+
+## And where people choose their own work, where there are only four.
+const GROUPS := {Health.Group.WATER: "foul water", Health.Group.AIR: "bad air", Health.Group.COLD: "the cold", Health.Group.CAUGHT: "each other"}
 
 
 ## What the four do to a building, and what a building that does it would do to so many.
 const SUFFERS := {
 	Nuisance.Kind.HOGS: "Too close to the hogs. People here would fall sick more often", Nuisance.Kind.GRAVES: "Too close to the graves. The water would be foul",
 	Nuisance.Kind.SMOKE: "Too close to the smoke. People would rest less", Nuisance.Kind.RATS: "rats would come over from the stores",
+	Nuisance.Kind.SICK: "Too close to the sick house. Sickness would spread from it",
 }
 const DOES := {
 	Nuisance.Kind.HOGS: "the hogs would sicken people at %s", Nuisance.Kind.GRAVES: "the graves would foul %s",
 	Nuisance.Kind.SMOKE: "the smoke would keep people awake at %s", Nuisance.Kind.RATS: "its rats would get into %s",
+	Nuisance.Kind.SICK: "sickness would spread to %s",
 }
 
 
@@ -805,9 +815,17 @@ static func sick_from(settler: Settler) -> String:
 ## What made everyone who is sick so, as "8 sick from foul water, 2 from the cold".
 static func sick_counts(sim: Colony) -> String:
 	var parts: Array[String] = []
-	var counts := Health.causes(sim)
+	var counts: Dictionary = Health.causes(sim)
+	if sim.picks_work:
+		counts = Health.groups(sim)
 	for cause in counts:
-		parts.append("%d %sfrom %s" % [counts[cause], "sick " if parts.is_empty() else "", CAUSES[cause]])
+		parts.append("%d %sfrom %s" % [counts[cause], "sick " if parts.is_empty() else "", GROUPS[cause] if sim.picks_work else CAUSES[cause]])
+	var by_chance: int = Health.causes(sim).get(Settler.Cause.CHANCE, 0)
+	if sim.picks_work and by_chance > 0:
+		parts.append("%d with a fever" % by_chance)
+	var hurt: int = Health.causes(sim).get(Settler.Cause.WOUND, 0)
+	if sim.picks_work and hurt > 0:
+		parts.append("%d wounded" % hurt)
 	return ", ".join(parts)
 
 
@@ -881,7 +899,7 @@ const COMPLAINTS := {
 	B.Complaint.PRIVATE_STORE: "The governor dines well, and we starve",
 	B.Complaint.LEAKS: "The roof leaks over my bed",
 	B.Complaint.NO_HOME: "A couple wants a homestead of its own",
-	B.Complaint.ROBBED: "Someone is stealing from us",
+	B.Complaint.ROBBED: "There are thieves about, and nobody is safe",
 	B.Complaint.UNWED: "There are women here to marry, and no chapel to be married in",
 	B.Complaint.NO_CHAPEL: "A sail in the trees is no church",
 	B.Complaint.WEARY: "I could sleep for a week",
@@ -1264,7 +1282,7 @@ static func weekly(tenths: int) -> String:
 
 
 ## "box", "box_ticked", "tick", "cross" or "dot", or for what is counted in the top bar,
-## "lumber" and "idle".
+## "lumber", "idle" and "beds".
 static func icon(kind: String) -> Texture2D:
 	if not _icons.has(kind):
 		var pen := Pen.new(Vector2i(20, 20), Vector2(10, 10))
@@ -1292,6 +1310,13 @@ static func icon(kind: String) -> Texture2D:
 			pen.ellipse(Vector2(0, -2.6), Vector2(3.7, 4.2), Color(0.85, 0.66, 0.50))
 			pen.poly([Vector2(-7.4, -4.4), Vector2(7.4, -4.4), Vector2(7.4, -5.9), Vector2(-7.4, -5.9)], Color(0.20, 0.15, 0.12))
 			pen.poly([Vector2(-3.9, -5), Vector2(-3.1, -9.8), Vector2(3.1, -9.8), Vector2(3.9, -5)], Color(0.20, 0.15, 0.12))
+		elif kind == "beds":
+			var wood := Color(0.36, 0.24, 0.13)
+			pen.line(Vector2(-8.4, -6.5), Vector2(-8.4, 7.5), 2.2, wood)
+			pen.line(Vector2(8.4, -1.0), Vector2(8.4, 7.5), 2.2, wood)
+			pen.line(Vector2(-8.4, 4.0), Vector2(8.4, 4.0), 2.4, wood)
+			pen.poly([Vector2(-7.4, -0.6), Vector2(7.4, -0.6), Vector2(7.4, 3.0), Vector2(-7.4, 3.0)], Color(0.62, 0.24, 0.20))
+			pen.ellipse(Vector2(-4.6, -1.6), Vector2(2.8, 2.0), Color(0.96, 0.93, 0.85))
 		elif kind == "copper":  # Beads, on a string.
 			var edge := Color(0.36, 0.17, 0.08)
 			for at: Vector2 in [Vector2(-5.2, 2.6), Vector2(5.2, 2.6), Vector2(0, -4.2)]:
@@ -1391,7 +1416,7 @@ static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
 		Ranks.Goal.PRAYER:
 			return "Somewhere to pray"
 		Ranks.Goal.FOOD:
-			return "Food for %d days" % wanted
+			return "%d barrels of food in store" % wanted
 		Ranks.Goal.PEOPLE:
 			return "%d people" % wanted
 		Ranks.Goal.CHAPEL:
@@ -1593,6 +1618,14 @@ static func make_theme() -> Theme:
 		var chosen := box(PARCHMENT_DARK.lightened(0.25), 4, 4)
 		chosen.border_color = INK
 		theme.set_stylebox(state, "TileButton", chosen)
+	# A picture that does something when it is clicked: it stands out while the mouse is on it.
+	theme.set_type_variation("UpgradeButton", "Button")
+	theme.set_stylebox("normal", "UpgradeButton", box(PARCHMENT_DARK.lightened(0.12), 2, 4))
+	for state: String in ["hover", "pressed", "hover_pressed"]:
+		var lit := box(PARCHMENT.lightened(0.45) if state == "hover" else INK_FADED, 3, 4)
+		lit.border_color = GO
+		theme.set_stylebox(state, "UpgradeButton", lit)
+	theme.set_color("icon_hover_color", "UpgradeButton", Color(1.12, 1.12, 1.12))
 	# The one that sets something going.
 	theme.set_type_variation("GoButton", "Button")
 	theme.set_stylebox("normal", "GoButton", box(GO, 1, 8))

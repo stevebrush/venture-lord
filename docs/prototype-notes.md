@@ -459,6 +459,28 @@ house. A watchman who sees 9 cells: 1 man caught 16% of them, 2 caught 58%, 3 ca
 Pay is taken from the fullest store, then an outpost, and then the cooks. When it was only from the stores, carpenters left a town that
 had 68 barrels, all of them at the cook fires.
 
+### Sickness in Survival (December 2026, not yet judged)
+
+Nearly everyone who died in Survival died of sickness, and the player couldn't see where it came from. Now:
+
+- *Four causes* instead of eight, each with one thing to do about it: foul water, bad air, the cold, and each other. The sim still counts them apart.
+- *Where it came from.* Each of the sick keeps the building that did it. A button by the small map tints those red, with how many each has made sick.
+- *The sick house* was the infirmary. That was too grand a word: Jamestown had none, but Mount Malady, a guest house for the sick, stood across from Henrico in Dale's time, so it is only a few years early. It needs nobody off a ship, so the surgeon's card is gone. The sick leave home for it, so it does what a pest house would.
+- *It harms what is close.* Sickness spreads from it to homes within 5 cells, and it fouls a well there, so that it belongs outside the town, as pest houses did. As it has no other reach, and the sick come from anywhere, that costs only the walk.
+- *Nurses stay in it.* If they went from home to home, the sick would lie among the rest. It counts for no rating, as distance doesn't matter to it.
+- *Measured* over 110 days from June on three maps, 80 to 120 people in four bunkhouses, with no well: 64 dead with no sick house, 45 with one and 33 with two, all with 3 nurses.
+- *Left out:* bloodletting, scurvy, and chests of medicine. *Not built:* the apothecary, and the sexton.
+
+### Nineteen points from a year of Survival (December 2026, not yet judged)
+
+- **Nobody rebuilt a fishing stage in winter.** "Rebuild it" on a broken building was left to hired carpenters, whom a colony with no food can't pay, and a stage with no fish took nobody at all. Now anyone rebuilds, and food places come first when food is short. The hunter's camp no longer waits for a ship.
+- **671 lumber by September was too much.** Felling takes twice the work. A camp of 12 near a bed and a fire cut 261 loads in 60 days, where it cut 338, and with carts 377, where it cut 602, as walking takes the same time as before.
+- **Nobody fell sick before winter** as a well in a hollow was sweet for ever. No well lasts for ever now, and filth near it wears it out, as at Jamestown, where the first well was foul within two years and was filled with rubbish. Fevers come by chance, and chills in winter even to those with a bed.
+- **Crime was too rare**, about one in three of what it is now. Vandals were added, and each crime shakes the town.
+- **Messages:** some 60 kinds of news were read at the foot of the screen. Twelve are left. The rule is in CLAUDE.md, under "Telling the player".
+- **"Food for 60 days"** went up and down with the number of people. It is barrels now: 250 for a settlement and 500 for a town.
+- **Open:** nobody goes hungry in the first year, and so the neighbors aren't needed.
+
 ### The water table in Survival (December 2026)
 
 Steve saw that a well always went right beside the cook fire, as any ground was as good. At Jamestown the water lay 14 to 16 ft down nearly

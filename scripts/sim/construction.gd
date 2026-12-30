@@ -36,6 +36,7 @@ const Patience := preload("res://scripts/sim/patience.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Research := preload("res://scripts/sim/research.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -381,6 +382,9 @@ static func build(sim: Colony, settler: Settler) -> void:
 	var site := sim.building_by_id(settler.to_id)
 	if site.dismantling:
 		Dismantling.tear_down(sim, settler, site)
+		return
+	if site.renewing:
+		Repairs.rebuild(sim, settler, site)
 		return
 	if site.carting:
 		Carts.build(sim, settler, site)

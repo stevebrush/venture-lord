@@ -6,9 +6,7 @@ extends RefCounted
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
 
-enum Thing { WOODPILE, BLOCK, BENCH, TABLE, BARRELS, CHESTS, WASHING, TROUGH, HIDE, SAWHORSE, CAT }
-
-const HIDE_COLOR := Color(0.30, 0.19, 0.105)
+enum Thing { WOODPILE, BLOCK, BENCH, TABLE, BARRELS, CHESTS, WASHING, TROUGH, SAWHORSE, CAT }
 
 var _models: BuildingModels
 var _made: Dictionary[Thing, ArrayMesh] = {}
@@ -53,8 +51,6 @@ func _make(thing: Thing) -> ArrayMesh:
 			_washing(maker)
 		Thing.TROUGH:
 			_trough(maker)
-		Thing.HIDE:
-			_hide(maker)
 		Thing.SAWHORSE:
 			_sawhorse(maker)
 		Thing.CAT:
@@ -123,20 +119,6 @@ func _trough(maker: Maker) -> void:
 	for at: Vector3 in [Vector3(0.24, 0, 0.14), Vector3(0.02, 0, 0.20)]:
 		maker.tube([[0.0, 0.065, 0.065], [0.14, 0.085, 0.085]], 10, BuildingModels.BOARDS, Basis(), at)
 		maker.tube([[0.141, 0.068, 0.068], [0.143, 0.068, 0.068]], 10, BuildingModels.WATER, Basis(), at)
-
-
-## A deer's hide laced in a frame to dry.
-func _hide(maker: Maker) -> void:
-	var lean := Basis(Vector3.RIGHT, -0.22)
-	var put := func(x: float, y: float) -> Vector3: return lean * Vector3(x, y, 0) + Vector3(0, 0, 0.06)
-	for side: float in [-0.36, 0.36]:
-		BuildingModels.beam(maker, put.call(side, 0.0), put.call(side, 0.86), 0.03, BuildingModels.TIMBER)
-	for y: float in [0.10, 0.80]:
-		BuildingModels.beam(maker, put.call(-0.42, y), put.call(0.42, y), 0.026, BuildingModels.TIMBER)
-	maker.box(put.call(0.0, 0.45), Vector3(0.34, 0.50, 0.012), HIDE_COLOR, lean)
-	for y: float in [0.25, 0.65]:  # Its legs, pulled out to the sides.
-		maker.box(put.call(0.0, y), Vector3(0.62, 0.07, 0.012), HIDE_COLOR * 0.9, lean)
-	maker.box(put.call(0.0, 0.74), Vector3(0.10, 0.12, 0.012), HIDE_COLOR * 0.9, lean)
 
 
 ## A log up on trestles, half sawn.

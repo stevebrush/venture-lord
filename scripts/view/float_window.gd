@@ -10,6 +10,9 @@ const TOP := 62.0  ## Room for the bars at the top and bottom of the screen.
 const BOTTOM := 52.0
 const SIDE := 12.0
 
+## The small map and the buttons for the clock over it, which windows that the player hasn't moved keep clear of.
+static var corner := Rect2()
+
 ## What goes under the title.
 var body: VBoxContainer
 
@@ -19,16 +22,20 @@ var _title: Label
 var _from_right: bool
 ## Where the player wants that corner, from the same corner of the screen.
 var _corner: Vector2
+var _first_corner: Vector2
+var _is_aside := false  ## Moved over to the left, so as not to cover the small map. It stays there until it is closed.
 var _grabbed := false
 var _fitted: Array[Array] = []  ## See fit().
 var _grab := Vector2.ZERO  ## From that corner to the mouse, while dragging.
 
 
-func _init(from_right: bool, corner: Vector2) -> void:
+func _init(from_right: bool, at: Vector2) -> void:
 	visible = false
 	_from_right = from_right
-	_corner = corner
+	_corner = at
+	_first_corner = at
 	visibility_changed.connect(func() -> void:
+		_is_aside = false
 		if visible:
 			_turn_to_first_tab()
 	)
@@ -108,6 +115,10 @@ func stay_on_screen() -> void:
 			scroll.custom_minimum_size.y = maxf(0.0, minf(each[1].get_combined_minimum_size().y, minf(each[2], room)))
 	var slack := maxf(0.0, screen.x - size.x - SIDE * 2.0)
 	var at := _corner
+	if _from_right and _corner == _first_corner and corner.has_area():
+		_is_aside = _is_aside or at.y + size.y > corner.position.y
+		if _is_aside:
+			at.x = corner.position.x - SIDE - screen.x
 	if _from_right:
 		at.x = clampf(at.x, -SIDE - slack, -SIDE)
 	else:

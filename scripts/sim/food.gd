@@ -289,17 +289,17 @@ static func _use_up_packed(sim: Colony, settler: Settler, place: Building) -> vo
 	var wanted := portion(sim, settler)
 	var served := mini(wanted, settler.packed)
 	settler.packed -= served
-	_swallow(sim, settler, served, wanted, Water.harm(sim, Water.water_near(sim, place)), settler.packed_bad)
+	_swallow(sim, settler, served, wanted, Water.harm(sim, Water.water_near(sim, place)), settler.packed_bad, place)
 
 
 ## What they eat and drink, and the harm that it does.
-static func _swallow(sim: Colony, settler: Settler, served: int, wanted: int, drank: int, ate: int) -> void:
+static func _swallow(sim: Colony, settler: Settler, served: int, wanted: int, drank: int, ate: int, place: Building) -> void:
 	settler.drank = drank
 	settler.ate = ate
 	var harm := (drank + ate) * served / B.MEAL
 	var from_food := ate * served / B.MEAL
-	Health.taint(settler, Settler.Cause.WATER, PublicHouse.harm_left(sim, settler, harm - from_food))
-	Health.taint(settler, Settler.Cause.FOOD, from_food)
+	Health.taint(settler, Settler.Cause.WATER, PublicHouse.harm_left(sim, settler, harm - from_food), place.id)
+	Health.taint(settler, Settler.Cause.FOOD, from_food, place.id)
 	settler.eat(served, wanted)
 
 
@@ -478,11 +478,11 @@ static func _serve(sim: Colony, settler: Settler, kitchen: Building) -> bool:
 	if sim.picks_work and not is_cold:
 		settler.last_meal = Meals.SERVED[kitchen.grade]
 		harm = harm * Meals.HARMS[kitchen.grade] / 100
-	_swallow(sim, settler, served, wanted, harm, kitchen.rancid)
+	_swallow(sim, settler, served, wanted, harm, kitchen.rancid, kitchen)
 	if kitchen.job() == Defs.Job.COOK and kitchen.is_bad_on_marsh(sim.picks_work):
-		Health.taint(settler, Settler.Cause.MARSH, B.MARSH_AIR * B.MARSH_MEALS / 100 * served / B.TICKS_PER_DAY)
+		Health.taint(settler, Settler.Cause.MARSH, B.MARSH_AIR * B.MARSH_MEALS / 100 * served / B.TICKS_PER_DAY, kitchen.id)
 	if kitchen.job() == Defs.Job.COOK and Nuisance.is_at(sim, kitchen, Nuisance.Kind.HOGS):
-		Health.taint(settler, Settler.Cause.HOGS, B.HOG_AIR * B.HOG_MEALS / 100 * served / B.TICKS_PER_DAY)
+		Health.taint(settler, Settler.Cause.HOGS, B.HOG_AIR * B.HOG_MEALS / 100 * served / B.TICKS_PER_DAY, Nuisance.source_of(sim, kitchen, Nuisance.Kind.HOGS))
 	if is_cold:
 		kitchen.opened -= served
 		WaterHouse.drink(sim, kitchen, served)

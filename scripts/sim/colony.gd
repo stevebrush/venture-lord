@@ -90,7 +90,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 111
+const SAVE_VERSION := 113
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -665,7 +665,7 @@ func is_lost() -> bool:
 ##   {"type": "inspect_every", "id": int, "days": int}  how often they look one over
 ##   {"type": "renew", "id": int, "on": bool}  has them build an old one anew, or starts on a ruin. See repairs.gd
 ##   {"type": "set_places", "id": int, "count": int}  how many of them may
-##   {"type": "hire", "id": int}  one more person at a watch house, workshop or infirmary, in Survival
+##   {"type": "hire", "id": int}  one more person at a watch house, workshop or sick house, in Survival
 ##   {"type": "let_go", "id": int}  one of them
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}

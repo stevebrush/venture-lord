@@ -6,9 +6,9 @@ extends RefCounted
 ## camp or a lumber camp gets a cabin, where its crew sleep and nobody else.
 ##
 ## How long a well lasts is here too, where people choose their own work. It is sweet when it is dug. Without
-## a lining it turns foul in the heat of every summer, and after about a year it is foul for good, as the first
-## at Jamestown was. One lined with stone is only poor in summer, and lasts two years from when it was lined. In a green
-## hollow, a long way inland, a well is sweet all the year round and lasts two years, and one lined with stone never fails.
+## a lining it turns foul in the heat of every summer, and is only poor then with one, or in a green hollow, and sweet with both.
+## Out on its own it lasts a year, or two in a hollow, and twice as long with a lining. But the filth of a town seeps into it, as it did at
+## Jamestown, where the first was foul within two years: every home, cook and pen close by makes it go bad sooner, and stone keeps most of that out.
 ## Nothing brings one back that has gone bad: another has to be dug.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -20,6 +20,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
 const CABIN := 10  ## Loads of lumber,
@@ -36,7 +37,11 @@ const TICKS := {
 
 const LASTS := 365  ## Days.
 const LINED_LASTS := 730
-const FOR_EVER := 1000000
+const HOLLOW_LASTS := 2  ## Times as long, in a green hollow.
+const FILTHY: Array[String] = [Defs.BUNKHOUSE, Defs.HUT, Defs.COOK_FIRE, Defs.KITCHEN, Defs.HOG_PEN, Defs.PUBLIC_HOUSE]
+const SEEPS := 8.0  ## Cells that their filth does.
+const FOR_A_DAY := 2  ## Of these near a well, for it to age a day more every day,
+const FOR_A_DAY_LINED := 6  ## or with a lining.
 const WARNED := 30  ## Days before a well goes bad that people hear of it.
 
 
@@ -128,27 +133,42 @@ static func fit(sim: Colony, settler: Settler, building: Building) -> void:
 
 ## Days that it lasts from when it was dug, or lined.
 static func lasts(well: Building) -> int:
-	if well.sweet:
-		return FOR_EVER if well.fitted else LINED_LASTS
-	return LINED_LASTS if well.fitted else LASTS
+	return (LINED_LASTS if well.fitted else LASTS) * (HOLLOW_LASTS if well.sweet else 1)
 
 
-## Days until a well is foul for good, and 0 once it is.
-static func days_left(sim: Colony, well: Building) -> int:
+## What stands close enough to foul a well, or one that would be dug here.
+static func fouled_by(sim: Colony, rect: Rect2i) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool:
+		return each.kind in FILTHY and each.done and not each.dismantling and not each.is_ruin() and Reach.touches(rect, SEEPS, each.rect())
+	)
+
+
+## Days that a well ages in one, with what stands round it.
+static func ages(sim: Colony, well: Building) -> int:
+	return 1 + fouled_by(sim, well.rect()).size() / (FOR_A_DAY_LINED if well.fitted else FOR_A_DAY)
+
+
+## The same if nothing stood near it, and 0 once it is foul for good.
+static func _left(sim: Colony, well: Building) -> int:
 	return maxi(0, well.dug + lasts(well) - sim.day()) if well.done else lasts(well)
 
 
+## Days until a well is foul for good, with the town as it is, and 0 once it is.
+static func days_left(sim: Colony, well: Building) -> int:
+	return ceili(_left(sim, well) / float(ages(sim, well)))
+
+
 static func has_gone_bad(sim: Colony, well: Building) -> bool:
-	return days_left(sim, well) == 0
+	return _left(sim, well) == 0
 
 
 ## How good its water is in a month, from 0 for January.
 static func well_water(sim: Colony, well: Building, month: int) -> B.Water:
-	if has_gone_bad(sim, well) or Nuisance.is_at(sim, well, Nuisance.Kind.GRAVES):
+	if has_gone_bad(sim, well) or Nuisance.in_well(sim, well) != Nuisance.Kind.NONE:
 		return B.Water.FOUL
-	if well.sweet:
+	if well.sweet and well.fitted:
 		return B.Water.SWEET
-	if well.fitted and B.WELL_WATER[month] > B.Water.POOR:
+	if (well.fitted or well.sweet) and B.WELL_WATER[month] > B.Water.POOR:
 		return B.Water.POOR
 	return B.WELL_WATER[month]
 
@@ -160,6 +180,9 @@ static func new_day(sim: Colony) -> void:
 	for building in sim.buildings:
 		if building.kind != Defs.WELL or not building.done:
 			continue
-		var gone := building.dug + lasts(building)
-		if sim.day() in [gone - WARNED, gone]:
-			sim.tell({"kind": "well_bad", "name": building.title(), "is_bad": sim.day() == gone}, building)
+		var before := building.dug + lasts(building) - sim.day() + 1  # As it was yesterday.
+		building.dug -= ages(sim, building) - 1  # What stands round it ages it by more than the one day.
+		var left := _left(sim, building)
+		var warned := WARNED * ages(sim, building)
+		if before > 0 and left == 0 or left > 0 and left <= warned and before > warned:
+			sim.tell({"kind": "well_bad", "name": building.title(), "is_bad": left == 0}, building)

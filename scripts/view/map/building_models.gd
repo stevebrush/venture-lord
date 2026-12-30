@@ -132,7 +132,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_public_house(maker, thatch, size, stage)
 		Defs.NINE_PINS:
 			_nine_pins(maker, stage)
-		Defs.INFIRMARY:
+		Defs.SICK_HOUSE:
 			_house(maker, thatch, size, 0.68, 1.40, Color(0.80, 0.77, 0.69), stage, false)
 			_side_windows(maker, size, stage, [-0.80, 0.0, 0.80])
 			if stage == STAGES:  # A bed outside, for the sun.
@@ -771,35 +771,91 @@ func _watch_house(maker: Maker, thatch: Maker, stage: int) -> void:
 	maker.box(Vector3(0.62, 0.6, 0.84), Vector3(0.09, 0.03, 0.09), IRON)
 
 
-## A lean-to of poles roofed with brush, a fire before it, and a rack with the meat
-## hung up to dry, a side of venison for each barrel there.
+## A small open-fronted hut with antlers over it, a deer hide stretched on a frame to dry, and a pole between two forked
+## posts that the deer hang from, one for each barrel there.
 func _hunting_camp(maker: Maker, thatch: Maker, stage: int, goods: int, has_cabin: bool) -> void:
-	if stage < 2:
+	if stage == 0:
 		_stakes(maker, Vector2(2, 2))
 		return
-	const BACK := -0.55
-	for x: float in [-0.55, 0.0, 0.55] if not has_cabin else []:
-		beam(maker, Vector3(x, 0, BACK - 0.25), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
-		beam(maker, Vector3(x, 0, BACK + 0.35), Vector3(x, 0.9, BACK + 0.35), 0.03, TIMBER)
+	const HUT := Vector3(-0.15, 0, -0.52)
+	const SIZE := Vector2(1.70, 1.15)
+	const EAVE := 0.56
+	const RIDGE := 0.98
+	var half := SIZE / 2.0 - Vector2(INSET, INSET)
 	if not has_cabin:
-		beam(maker, Vector3(-0.62, 0.9, BACK + 0.35), Vector3(0.62, 0.9, BACK + 0.35), 0.03, TIMBER_DARK)
-	if stage >= 4 and not has_cabin:  # The brush laid over it.
-		var slope := Vector2(0.6, 0.9)
-		thatch.box(Vector3(0, 0.45, BACK + 0.05), Vector3(1.3, 0.05, slope.length()), THATCH, Basis(Vector3.RIGHT, -slope.angle_to(Vector2.RIGHT)))
+		var hut := Maker.new()
+		var roof := Maker.new()
+		_house(hut, roof, SIZE, EAVE, RIDGE, BOARDS, mini(stage, 3), true)
+		if stage >= 4:  # Logs at the back and the ends. The front is open.
+			for row in 5:
+				hut.box(Vector3(0, 0.06 + row * 0.11, -half.y - 0.02), Vector3(half.x * 2.0 + 0.1, 0.10, 0.07), TIMBER * (0.85 + row % 2 * 0.2))
+				for side: float in [-1.0, 1.0]:
+					hut.box(Vector3(side * half.x, 0.06 + row * 0.11, 0), Vector3(0.07, 0.10, half.y * 2.0), TIMBER * (0.85 + (row + 1) % 2 * 0.2))
+		if stage == STAGES:
+			_roof(roof, half, EAVE, RIDGE, 0.12)
+		for each: Maker in [hut, roof]:
+			for i in each.points.size():
+				each.points[i] += HUT
+			var into := maker if each == hut else thatch
+			into.points.append_array(each.points)
+			into.normals.append_array(each.normals)
+			into.colors.append_array(each.colors)
+			into.uvs.append_array(each.uvs)
 	if stage < STAGES:
 		return
-	for i in 7:  # The fire, ringed with stones.
-		var angle := TAU * i / 7.0
-		maker.box(Vector3(0.1 + cos(angle) * 0.2, 0.04, 0.35 + sin(angle) * 0.2), Vector3(0.09, 0.08, 0.09), STONE, Basis(Vector3.UP, angle))
-	for i in 3:
-		trunk(maker, Vector3(0.1, 0.05, 0.35), 0.28, 0.03, Basis(Vector3.UP, i * 1.1))
-	for x: float in [0.45, 0.85]:  # The rack.
-		beam(maker, Vector3(x, 0, -0.05), Vector3(x, 0.75, -0.05), 0.025, TIMBER)
-		beam(maker, Vector3(x, 0, 0.75), Vector3(x, 0.75, 0.75), 0.025, TIMBER)
-		beam(maker, Vector3(x, 0.72, -0.05), Vector3(x, 0.72, 0.75), 0.02, TIMBER_DARK)
-	for i in mini(goods, 6):
-		var at := Vector3(0.45 + i % 2 * 0.4, 0.52, 0.05 + i / 2 * 0.25)
-		maker.box(at, Vector3(0.06, 0.3, 0.12), VENISON)
+	var antler := Color(0.62, 0.53, 0.38)
+	var skull := HUT + Vector3(half.x + 0.20, (0.94 if has_cabin else RIDGE) + 0.02, 0)
+	maker.box(skull, Vector3(0.06, 0.16, 0.09), antler)
+	for side: float in [-1.0, 1.0]:
+		var bend := skull + Vector3(0.02, 0.20, side * 0.20)
+		var tip := bend + Vector3(0.02, 0.22, side * 0.02)
+		beam(maker, skull + Vector3(0, 0.06, 0), bend, 0.030, antler)
+		beam(maker, bend, tip, 0.026, antler)
+		beam(maker, bend, bend + Vector3(0.02, 0.11, side * 0.13), 0.022, antler)
+		beam(maker, bend.lerp(tip, 0.5), bend.lerp(tip, 0.5) + Vector3(0.02, 0.10, -side * 0.09), 0.020, antler)
+	# The hide, laced to its frame and leaning back.
+	var lean := Basis(Vector3.UP, 0.25) * Basis(Vector3.RIGHT, -0.22)
+	var foot := Vector3(-0.50, 0, 0.62)
+	var on := func(x: float, y: float) -> Vector3: return foot + lean * Vector3(x, y, 0)
+	for x: float in [-0.30, 0.30]:
+		beam(maker, on.call(x, 0.0), on.call(x, 0.86), 0.035, TIMBER_DARK)
+	for y: float in [0.08, 0.80]:
+		beam(maker, on.call(-0.36, y), on.call(0.36, y), 0.030, TIMBER_DARK)
+	var hide: Array[Vector2] = [  # Its neck at the top, and a leg toward each corner.
+		Vector2(0.05, 0.75), Vector2(0.09, 0.65), Vector2(0.25, 0.73), Vector2(0.16, 0.55), Vector2(0.17, 0.36), Vector2(0.25, 0.14),
+		Vector2(0.09, 0.22), Vector2(0.0, 0.14), Vector2(-0.09, 0.22), Vector2(-0.25, 0.14), Vector2(-0.17, 0.36), Vector2(-0.16, 0.55),
+		Vector2(-0.25, 0.73), Vector2(-0.09, 0.65), Vector2(-0.05, 0.75),
+	]
+	for i in hide.size():
+		var next := hide[(i + 1) % hide.size()]
+		for face: float in [-1.0, 1.0]:
+			var three: Array[Vector3] = [on.call(0.0, 0.45), on.call(hide[i].x, hide[i].y), on.call(next.x, next.y)]
+			if (three[2] - three[0]).cross(three[1] - three[0]).dot(lean * Vector3(0, 0, face)) < 0.0:
+				three.reverse()
+			for point in three:
+				maker.corner(point, lean * Vector3(0, 0, face), Color(0.80, 0.66, 0.46) if face > 0.0 else Color(0.36, 0.20, 0.10))
+	for i: int in [2, 5, 9, 12]:
+		beam(maker, on.call(hide[i].x, hide[i].y), on.call(signf(hide[i].x) * 0.30, hide[i].y + signf(hide[i].y - 0.4) * 0.07), 0.010, CANVAS)
+	# The pole for the deer.
+	const POLE := 0.84
+	for x: float in [0.10, 0.90]:
+		beam(maker, Vector3(x, 0, 0.62), Vector3(x, POLE, 0.62), 0.045, TIMBER)
+		for side: float in [-1.0, 1.0]:
+			beam(maker, Vector3(x, POLE - 0.04, 0.62), Vector3(x, POLE + 0.08, 0.62 + side * 0.07), 0.028, TIMBER)
+	beam(maker, Vector3(0.02, POLE, 0.62), Vector3(0.98, POLE, 0.62), 0.038, TIMBER_DARK)
+	for i in mini(ceili(goods / 2.0), 3):
+		_hung_deer(maker, Vector3(0.26 + i * 0.24, POLE, 0.62))
+
+
+## Head down, by its hind legs.
+func _hung_deer(maker: Maker, from: Vector3) -> void:
+	const COAT := Color(0.34, 0.19, 0.09)
+	const BELLY := Color(0.58, 0.48, 0.34)
+	for side: float in [-1.0, 1.0]:
+		beam(maker, from + Vector3(side * 0.02, 0, 0), from + Vector3(side * 0.045, -0.20, 0), 0.022, COAT)
+		beam(maker, from + Vector3(side * 0.04, -0.46, 0.03), from + Vector3(side * 0.05, -0.66, 0.05), 0.018, COAT)
+	maker.tube([[-0.66, 0.020, 0.030], [-0.58, 0.036, 0.046], [-0.50, 0.036, 0.040], [-0.42, 0.070, 0.090], [-0.28, 0.062, 0.080], [-0.17, 0.075, 0.085], [-0.13, 0.030, 0.030]], 8, COAT, Basis(), from)
+	maker.box(from + Vector3(0, -0.32, 0.075), Vector3(0.05, 0.22, 0.03), BELLY)
 
 
 ## A tall, narrow house of sooty boards, with no windows and gaps under the ridge for the

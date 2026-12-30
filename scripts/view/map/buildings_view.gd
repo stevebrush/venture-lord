@@ -54,6 +54,7 @@ const GIVER := Palette.NEWS
 const TINT := preload("res://scripts/view/map/tint.gdshader")
 const TINTED := 0.3
 
+var _harmful := _tint(Palette.BAD)  ## What makes people sick, while it is showing that.
 var _givers := _tint(GIVER)  ## What gives the thing that the map is showing.
 var hidden := HiddenLook.over(HiddenLook.BUILDING, POINTED_OUT)
 
@@ -239,9 +240,9 @@ func hit_by(sim: Colony, from: Vector3, along: Vector3) -> Dictionary:
 
 ## Draws a line round these buildings wherever trees hide them, and round no others but those that are tinted: green for the ones that
 ## the chosen building helps, and red for those that it harms.
-func point_out(ids: Array[int], givers: Array[int] = []) -> void:
+func point_out(ids: Array[int], givers: Array[int] = [], harmful: Array[int] = []) -> void:
 	for id: int in drawn:
-		drawn[id].body.material_overlay = _givers if id in givers else hidden if id in ids else null
+		drawn[id].body.material_overlay = _harmful if id in harmful else _givers if id in givers else hidden if id in ids else null
 
 
 static func _tint(color: Color) -> ShaderMaterial:

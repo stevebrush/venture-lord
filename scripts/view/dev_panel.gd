@@ -84,7 +84,6 @@ var _needs: Button
 const PLENTY := ["few", "as usual", "many"]
 var _boat: Button
 var _plenty: Label  ## When the sturgeon and the geese come next, or are here until.
-var _picks_work: Button
 var _water: Control
 var _cards: Control
 var _children: Button
@@ -263,13 +262,6 @@ func _add_pace() -> void:
 	_add_button(line, "Usual", func() -> void: _work_slider.value = 100)
 	_work_text = Widgets.label()
 	line.add_child(_work_text)
-
-	_picks_work = Widgets.button("People choose their own", true)
-	_picks_work.tooltip_text = "On trial, for this game. You open and close places, and say how many may work in each. No tools are needed. Meals are plain, good or hearty, and spoiled food is gone at once"
-	_picks_work.pressed.connect(func() -> void:
-		ordered.emit({"type": "dev_picks_work", "on": _picks_work.button_pressed})
-	)
-	_row("Work on trial").add_child(_picks_work)
 
 
 func _add_slider(line: HBoxContainer, ends: Vector2, step: float, value: float) -> HSlider:
@@ -463,7 +455,7 @@ func _add_england() -> void:
 	_add_button(ship, "Next thing now", func() -> void: ordered.emit({"type": "dev_ship"})).tooltip_text = "It comes into sight, lands or sails"
 	_cards = _row("People aboard")
 	_add_button(_cards, "Offer to stay", func() -> void: ordered.emit({"type": "dev_cards"})).tooltip_text = "Four to choose from, as when a ship is in and London is pleased"
-	for card: int in Cards.SECOND + [Cards.Card.HUNTSMAN, Cards.Card.THATCHER, Cards.Card.CHAPLAIN]:
+	for card: int in Cards.SECOND + [Cards.Card.THATCHER, Cards.Card.CHAPLAIN]:
 		_add_button(_cards, Cards.CARDS[card]["trade"].capitalize(), func() -> void: ordered.emit({"type": "dev_card", "card": card})).tooltip_text = "They come to stay"
 	_add_button(_cards, "Next rank", func() -> void: ordered.emit({"type": "dev_rank"})).tooltip_text = "From camp to settlement, town and chartered town"
 	_add_button(_cards, "Wells go bad", func() -> void: ordered.emit({"type": "dev_wells"})).tooltip_text = "Tomorrow, for good"
@@ -527,7 +519,6 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_people.text = str(sim.settlers.size())
 	_meals.text = str(Food.meals_ready(sim))
 	_needs.set_pressed_no_signal(sim.needs_off)
-	_picks_work.set_pressed_no_signal(sim.picks_work)
 	_plenty.get_parent().visible = sim.picks_work
 	_boat.visible = Boats.is_needed(sim)
 	var run := Plenty.sturgeon(sim, sim.day())

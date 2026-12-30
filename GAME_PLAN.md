@@ -69,10 +69,11 @@ That is a little under ten hours at 1x, at 13.5 seconds a day, and much less at 
 
 **Survival** has gone its own way since December 2026, and is where new rules are tried first: random land, invented neighbors, people who choose their own work, and small ships about every 50 days. There are no orders from London and no term. A colony works its way from a camp to a chartered town, which wins. Its rules are in [CLAUDE.md](CLAUDE.md), and why in the [prototype notes](docs/prototype-notes.md). All of it is built, and it is to be played through to the charter before any more systems are added. What is left:
 
-- *To settle by playing:* whether a town (150 people, 60 days of food) and a chartered town (220 people) can be reached in good time, whether the first spring is too hungry, whether raids of 150 to 200 can be beaten behind a good wall, and whether killing raiders brings on a war too often.
+- *To settle by playing:* whether a town (150 people, 500 barrels of food) and a chartered town (220 people) can be reached in good time, whether the first spring is too hungry, whether raids of 150 to 200 can be beaten behind a good wall, and whether killing raiders brings on a war too often.
+- *Proposed, as nobody goes hungry in the first year:* smaller harvests from new ground, a store that can't carry the town through to spring, and the neighbors as the main source of winter corn.
 - *Proposed, if the first spring is too hungry:* a line in Stores that says how long the food will last.
-- *On hold:* how far an infirmary reaches, which Steve wants to spend time on by itself; a row house, as a third kind of home; and a "Design" tab in the window of a building, to change how it looks, so that a town isn't all the same.
-- *Proposed, if sickness feels out of the player's hands:* an apothecary off a ship, with a physic garden that helps the infirmary.
+- *On hold:* a row house, as a third kind of home; and a "Design" tab in the window of a building, to change how it looks, so that a town isn't all the same.
+- *Proposed, if sickness feels out of the player's hands:* an apothecary off a ship, with a physic garden that helps the sick house; and a sexton, so that whoever works in a chapel buries the dead first.
 - *Proposed, if sending tar home is fun:* a glasshouse by the shore for a settlement and an ironworks in the marsh for a town, sold the same way. A brickyard, whose bricks would be needed for the brick walls that a mason builds now, and a blacksmith, near whom work goes faster, if tobacco is fun.
 - *Then:* which of these rules Jamestown should have. That is Steve's to decide.
 

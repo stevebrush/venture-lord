@@ -86,6 +86,7 @@ const SICKNESS := {
 	Settler.Cause.COLD: "It's the cold. They need roofs, and fires under them.",
 	Settler.Cause.BODIES: "It's the dead lying about. Get them buried.",
 	Settler.Cause.HOGS: "It's the hogs. Nobody should sleep or eat beside a pen.",
+	Settler.Cause.CHANCE: "It's only the fever, and it comes to every town. Rest is all that will mend them.",
 	Settler.Cause.CAUGHT: "They catch it from each other, lying so close.",
 	Settler.Cause.WOUND: "They're hurt, and only rest will mend them.",
 }
@@ -293,6 +294,10 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			return _says("A few of the men are disgruntled", Widgets.SOLDIER, "A few of the men are out of sorts. It's nothing yet, but I've seen where it goes. %s an old sail to hang between some trees, with logs to sit on, so that they've somewhere to stand together and hear a psalm. I'd give %s it." % (["%s has asked me for" % priest.name, "him"] if priest != null else ["Some of the men ask for", "them"]))
 		Warnings.Kind.WORN:
 			return _says("Things are wearing out", Widgets.SAILOR, "We put it all up in green wood, and it shows. There's boards working loose already, and one day something will give. Build a workshop. Hire carpenters for it, and they will look over the town, and fix what breaks.")
+		Warnings.Kind.HUNT:
+			return _says("The woods are full of deer", Widgets.SAILOR, "The fish go deep when the water turns cold, and then the nets come up empty. The deer don't leave, and there'll be geese on the marsh. Put a hunter's camp out by the woods.")
+		Warnings.Kind.SICK_HOUSE:
+			return _says("Somebody has fallen sick", Widgets.SOLDIER, "Get the sick out from among the rest, or they'll all have it. Build a house for them, off by itself if you like, for they'll walk to it. Hire nurses, and they'll be up again sooner.")
 		Warnings.Kind.STORE:
 			return _says("They say you keep a private store", Widgets.SOLDIER, "I'll say it to your face, as nobody else will. They're saying that you dine on beef and good wine behind that door, while they bury each other. I know what's in there: a dozen barrels, that you'd put by. Share it out, and they'll drink your health. Keep it for the sick, and more of them will get up again, but nobody will believe you. Or open the door and let the council look. They'd have no more to say here. They would in London.")
 		Warnings.Kind.REBUILD:
@@ -360,10 +365,12 @@ static func _sickness(sim: Colony) -> String:
 				return "I think it's the water. I've seen it empty a camp faster than any enemy. %s" % _plans(sim, Defs.WELL, "Dig a well.", "Set our engineer on to a well, and let nothing else come before it.", _better_water(sim))
 			if wells.any(func(well: Building) -> bool: return Nuisance.is_at(sim, well, Nuisance.Kind.GRAVES)):
 				return "It's the water. That well is too close to the graves. Dig another, well away from them."
+			if wells.any(func(well: Building) -> bool: return Nuisance.is_at(sim, well, Nuisance.Kind.SICK)):
+				return "It's the water. That well is too close to the sick house. Dig another, well away from it."
 			if sim.picks_work and wells.any(func(well: Building) -> bool: return Fittings.has_gone_bad(sim, well)):
 				return "It's the water. That old well has gone bad for good, and nothing will bring it back. Dig another."
 			if sim.picks_work and wells.any(func(well: Building) -> bool: return Water.well_water(sim, well) >= B.Water.FOUL):
-				return "It's the water. Even the well's turned bad in this heat. %s" % ("Have it lined with stone." if Cards.has(sim, Cards.Card.MASON) else "I've seen wells lined with stone that stayed sweet, but it takes a mason.")
+				return "It's the water. Even the well's turned bad in this heat. %s" % ("Have it lined with stone." if Cards.has(sim, Cards.Card.MASON) else "I've seen wells lined with stone that kept far longer, but it takes a mason.")
 			if wells.any(func(well: Building) -> bool: return Water.well_water(sim, well) >= B.Water.FOUL):
 				return "It's the water. Even the well's turned bad in this heat. Look for low green ground with ferns in it. That's where a spring lies close."
 			var thirsty := _far_from_a_well(sim)
@@ -380,6 +387,8 @@ static func _sickness(sim: Colony) -> String:
 			var out := _camped_out(sim)
 			if out != "":
 				return "It's the cold, not the water. Those at %s sleep in tents, too far from their beds. Bring them in, or build them a roof out there." % out
+			if sim.picks_work and not sim.buildings.any(func(each: Building) -> bool: return each.is_cold):
+				return "It's the cold. It comes straight through mud walls, fire or no fire. %s" % ("Board them, or build them up in brick." if Cards.has(sim, Cards.Card.JOINER) or Cards.has(sim, Cards.Card.MASON) else "A joiner could board them.")
 			return "It's the cold, not the water. They've roofs, but there's been no fire under them. Keep them in wood."
 		Settler.Cause.BODIES:
 			if not sim.bodies.is_empty():

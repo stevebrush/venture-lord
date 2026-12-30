@@ -3,16 +3,20 @@ extends RefCounted
 ## real artwork.
 
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Health := preload("res://scripts/sim/health.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, NO_COMPANY }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, NO_COMPANY, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT }
 
 ## Over a place of work that has none of one of the four nearby, while the map shows that one.
 const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH, JobRating.Part.COMPANY: Kind.NO_COMPANY}
+
+## Over what makes people sick, while the map shows that.
+const SICKENS := {Health.Group.WATER: Kind.SICK_WATER, Health.Group.AIR: Kind.SICK_AIR, Health.Group.COLD: Kind.SICK_COLD, Health.Group.CAUGHT: Kind.SICK_CAUGHT}
 
 const WHITE := Palette.ON_SIGN
 const GOOD := Palette.GOOD_SIGN
@@ -74,14 +78,33 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _unprotected()
 			Kind.PARTY:
 				_made[kind] = _banner()
+			Kind.SICK_WATER, Kind.SICK_AIR, Kind.SICK_COLD, Kind.SICK_CAUGHT:
+				_made[kind] = _sickens(kind)
 			Kind.NO_BED, Kind.NO_FOOD, Kind.NO_CHURCH, Kind.NO_COMPANY:
 				_made[kind] = _part(LACKS.find_key(kind), Palette.MISSING_SIGN)
 	return _made[kind]
 
 
+static func _sickens(kind: Kind) -> Dictionary:
+	var pen := _board(BAD)
+	match kind:
+		Kind.SICK_WATER:
+			_drop(pen)
+		Kind.SICK_AIR:
+			_stink(pen, [-4.6, 0.0, 4.6], 7.0)
+			_stink(pen, [-4.6, 0.0, 4.6], 1.0)
+		Kind.SICK_COLD:
+			for i in 3:
+				var arm := Vector2.from_angle(PI * i / 3.0 + PI / 6.0) * 8.4
+				pen.line(-arm, arm, 2.0, WHITE)
+		Kind.SICK_CAUGHT:
+			RatingLook.draw_sick(pen, BAD)
+	return pen.finish()
+
+
 ## What an arrow by the sign has to match.
 static func color_of(kind: Kind) -> Color:
-	return POOR if kind in WASTEFUL else BAD
+	return Palette.CHOSEN if kind == Kind.POINTER else POOR if kind in WASTEFUL else BAD
 
 
 ## Where the green arrows from a kind of building begin: what it gives.
@@ -121,6 +144,10 @@ static func harming(nuisance: Nuisance.Kind) -> Texture2D:
 				_smoke(pen)
 			Nuisance.Kind.RATS:
 				_rat(pen)
+			Nuisance.Kind.FILTH:
+				_muck(pen)
+			Nuisance.Kind.SICK:
+				RatingLook.draw_sick(pen, BAD)
 		_sources[key] = pen.finish()["texture"]
 	return _sources[key]
 
@@ -176,6 +203,12 @@ static func _grave(pen: Pen) -> void:
 	pen.line(Vector2(0, -8.6), Vector2(0, 4.6), 2.8, WHITE)
 	pen.line(Vector2(-4.8, -4.4), Vector2(4.8, -4.4), 2.8, WHITE)
 	pen.ellipse(Vector2(0, 6.4), Vector2(7.4, 2.4), WHITE)
+
+
+## A heap of refuse, and its smell. A drop on red looks like blood.
+static func _muck(pen: Pen) -> void:
+	pen.poly([Vector2(-8.4, 7.4), Vector2(-4.6, 2.6), Vector2(-0.4, 0.4), Vector2(4.4, 2.8), Vector2(8.4, 7.4)], WHITE)
+	_stink(pen, [-4.2, 0.4, 5.0], -1.6)
 
 
 static func _smoke(pen: Pen) -> void:

@@ -318,7 +318,7 @@ func test_the_dev_panel_and_the_rain() -> void:
 ## What the Build window doesn't show at the landing.
 const LATER: Array[String] = [
 	Defs.SAIL_CHURCH, Defs.CLAPBOARD_YARD,
-	Defs.HUT, Defs.HOMESTEAD, Defs.WORKSHOP, Defs.PUBLIC_HOUSE, Defs.INFIRMARY, Defs.TAR_KILN, Defs.NINE_PINS,  # Only where people have needs.
+	Defs.HUT, Defs.HOMESTEAD, Defs.WORKSHOP, Defs.PUBLIC_HOUSE, Defs.SICK_HOUSE, Defs.TAR_KILN, Defs.NINE_PINS,  # Only where people have needs.
 	Defs.FIELD, Defs.GRAVEYARD, Defs.WELL, Defs.KITCHEN, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.COOPERAGE,
 	Defs.DIGGINGS, Defs.HOG_PEN, Defs.PALISADE, Defs.WATER_HOUSE, Defs.WATCHTOWER,
 ]
@@ -878,7 +878,7 @@ func test_news_of_frost() -> void:
 	await _frames(2)
 
 
-## With Shift held, a click starts one at once and leaves the next in hand, until there is no lumber or it is let go.
+## With Shift held, a click starts one at once and leaves the next in hand, until it is let go. With no lumber left it shows red.
 func test_placing_more_with_shift() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_main.map_seed = 1
@@ -886,6 +886,7 @@ func test_placing_more_with_shift() -> void:
 	await _frames(3)
 	_hold_still()
 	var sim := _main.sim
+	sim.apply_command({"type": "dev_reveal"})
 	var landing := sim.buildings[0]
 	var cost: int = Defs.DEFS[Defs.STOREHOUSE]["timber"]
 	landing.add(B.Good.TIMBER, cost * 3 - Construction.lumber_to_spare(sim))
@@ -898,7 +899,21 @@ func test_placing_more_with_shift() -> void:
 		await _click(_on_screen(_free_spot(Defs.STOREHOUSE) + Vector2i(1, 1)))
 		await _frames(2)
 		check(_main._plan == null and sim.buildings.size() == before + i + 1, "number %d wasn't started" % (i + 1))
-	check_eq(_main._tool, Hud.Tool.LOOK, "what is in hand with no lumber left")
+	var spot := Vector2i(-1, -1)
+	for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(25)):
+		if spot.x < 0 and Construction.placement_problem(sim, Defs.STOREHOUSE, cell) == "":
+			spot = cell
+	_look(spot + Vector2i(1, 1))
+	await _frames(2)
+	await _click(_on_screen(spot + Vector2i(1, 1)))
+	await _frames(2)
+	check_eq(_main._tool, Hud.Tool.BUILD, "what is in hand with no lumber left")
+	_main._show_mouse(_on_screen(spot + Vector2i(1, 1)))
+	check(_main._spot_problem.contains("lumber") and _main._map._ghost.visible and sim.buildings.size() == before + 3, "it doesn't say that there is no lumber: %s" % _main._spot_problem)
+	_hold_shift(false)
+	await _frames(2)
+	check_eq(_main._tool, Hud.Tool.LOOK, "what is in hand once it is let go")
+	_hold_shift(true)
 	sim.apply_command({"type": "dev_finish", "id": 0})  # Or there would be nobody left to build it.
 	landing.add(B.Good.TIMBER, cost * 2)
 	await _frames(2)
@@ -2344,6 +2359,7 @@ func _move(to: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
 	event.position = to
 	event.global_position = to
+	event.shift_pressed = Input.is_key_pressed(KEY_SHIFT)
 	root.push_input(event, true)
 	await process_frame
 
@@ -2366,6 +2382,7 @@ func _press(at: Vector2, pressed: bool) -> void:
 	event.pressed = pressed
 	event.position = at
 	event.global_position = at
+	event.shift_pressed = Input.is_key_pressed(KEY_SHIFT)
 	root.push_input(event, true)
 
 

@@ -55,9 +55,12 @@ func refresh(sim: Colony, stretch: Array[Vector2i], is_drawing: bool, is_removin
 			{"heading": "Time", "text": "about %s" % Widgets.days(Roads.days_for(sim, cells))},
 			{"heading": "Trees", "text": "%d to clear" % trees if trees > 0 else "None in the way"},
 		]
-		if is_drawing:  # For the rest it has been taken already.
-			var lumber := Roads.lumber_for(sim, cells)
-			rows.append({"heading": "Lumber", "text": "%d, for the marsh" % lumber if lumber > 0 else "None"})
+		var lumber := Roads.lumber_for(sim, cells)
+		var spare := maxi(0, Construction.lumber_to_spare(sim))
+		rows.append({
+			"heading": "Lumber", "text": "None" if lumber == 0 else "%d for the marsh, as it is laid" % lumber if lumber <= spare else "%d for the marsh. The rest waits, with %d to spare" % [lumber, spare],
+			"tint": Widgets.INK if lumber <= spare else Widgets.AMBER,
+		})
 		rows.append({
 			"heading": "Workers", "text": "%d of up to %d" % [mini(idle, Roads.CREW), Roads.CREW] if idle > 0 else "Nobody is idle to clear it",
 			"tint": Widgets.INK if idle > 0 else Widgets.WAX,

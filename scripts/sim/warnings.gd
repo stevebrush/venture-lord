@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT, WORN }
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT, WORN, SICK_HOUSE, HUNT }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -37,7 +37,8 @@ const BUILDS := {
 	Kind.WATER: Defs.WELL, Kind.THEFT: Defs.WATCH_HOUSE, Kind.CATCH: Defs.SMOKEHOUSE,
 	Kind.COLD_MEALS: Defs.KITCHEN, Kind.GRIEF: Defs.CHAPEL, Kind.HOMES: Defs.HOUSE,
 	Kind.SAIL: Defs.SAIL_CHURCH, Kind.DEAD: Defs.GRAVEYARD, Kind.BOARDS: Defs.CLAPBOARD_YARD,
-	Kind.GLUT: Defs.SMOKEHOUSE, Kind.WORN: Defs.WORKSHOP,
+	Kind.GLUT: Defs.SMOKEHOUSE, Kind.WORN: Defs.WORKSHOP, Kind.SICK_HOUSE: Defs.SICK_HOUSE,
+	Kind.HUNT: Defs.HUNTING_CAMP,
 }
 ## Those that bring nothing new to build or to do. They don't stop the game, and are only on the Advice page.
 const ADVICE_ONLY: Array[Kind] = [
@@ -47,6 +48,8 @@ const ADVICE_ONLY: Array[Kind] = [
 ## Where people choose their own work, only these bring up something new. The rest is there from the start, or comes with
 ## somebody off a ship. See cards.gd.
 const BROUGHT_UP: Array[String] = Cards.THOUGHT_OF + [Defs.GRAVEYARD]
+const HUNT_FROM := Vector2i(9, 1)  ## When somebody thinks of hunting, or with fewer days of food than this.
+const HUNT_BELOW := 20.0
 ## News, and not trouble, that comes before any of it.
 const FIRST: Array[Kind] = [Kind.GLUT, Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
 ## Those that are news even when what would help has to wait for a ship. The rest are kept
@@ -182,6 +185,10 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return Morale.average_morale(sim) < B.WARN_SPIRITS
 		Kind.WORN:
 			return sim.picks_work and sim.buildings.any(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.LOOKS_WORN)
+		Kind.HUNT:  # Before the fish go, or sooner if there is little else.
+			return sim.picks_work and (Calendar.is_in_season(sim.day(), HUNT_FROM, B.FISH_RETURN) or Food.days_of_food(sim) < HUNT_BELOW)
+		Kind.SICK_HOUSE:
+			return sim.picks_work and Health.count_ill(sim) > 0
 		Kind.GRIEF:
 			return Health.deaths_lately(sim) >= B.WARN_DEATHS and not has(sim, Defs.CHAPEL, true)
 		Kind.HOMES:

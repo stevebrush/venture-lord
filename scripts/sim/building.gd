@@ -126,6 +126,8 @@ func title() -> String:
 func job() -> Defs.Job:
 	if emptying or dismantling or is_ruin() and holds_anything():
 		return Defs.Job.MOVE
+	if renewing and not ruined:
+		return Defs.Job.BOARD
 	if broken:
 		return Defs.Job.NONE
 	if boarding or carting or upgrading or fitting:
@@ -139,7 +141,7 @@ func job() -> Defs.Job:
 func is_food_store() -> bool:
 	if broken and def()["job"] != Defs.Job.NONE:
 		return false
-	return keeps(B.Good.FOOD) and (upgrading or fitting or job() in [Defs.Job.NONE, Defs.Job.MOVE])
+	return keeps(B.Good.FOOD) and (upgrading or fitting or renewing or job() in [Defs.Job.NONE, Defs.Job.MOVE])
 
 
 ## How many slots are free. Places without a limit always have some.
@@ -189,7 +191,7 @@ func work_kind() -> Defs.Work:
 		return Defs.Work.FARMING
 	if is_ruin():
 		return Defs.Work.NONE
-	if not done or boarding or upgrading or fitting:
+	if not done or boarding or upgrading or fitting or renewing:
 		return Defs.Work.BUILDING
 	match job():
 		Defs.Job.COOK, Defs.Job.SMOKE, Defs.Job.BREW:
@@ -303,7 +305,7 @@ func workers_fewest() -> int:
 func _crew() -> Dictionary:
 	if upgrading:
 		return {"workers": Defs.DEFS[Defs.KITCHEN]["workers"], "workers_fewest": 1}
-	if boarding or fitting:
+	if boarding or fitting or renewing and not ruined:
 		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
 	if done and def().has("staff"):
 		return {"workers": def()["staff"], "workers_fewest": 1}
@@ -329,7 +331,7 @@ func is_boggy_home() -> bool:
 
 ## Whether marsh does harm here to whoever lives, eats or lies sick in it. The last two only count where people choose their work.
 func is_bad_on_marsh(picks_work: bool) -> bool:
-	return is_boggy_home() or boggy and picks_work and kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.INFIRMARY]
+	return is_boggy_home() or boggy and picks_work and kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.SICK_HOUSE]
 
 
 ## Whether this is a storehouse on ground where food goes off sooner.

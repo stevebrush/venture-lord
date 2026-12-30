@@ -62,12 +62,10 @@ static func missing(has: Array[JobRating.Part]) -> String:
 ## Why nobody else comes to work somewhere, or "".
 static func why_so_few(sim: Colony, building: Building) -> String:
 	match Choosing.held(sim, building):
-		Choosing.Held.NO_GUNS:
-			return "Needs more guns"
 		Choosing.Held.NOT_NEEDED:
 			return "You gave your word to fell no trees" if building.job() == Defs.Job.FELL and Patience.spares_the_woods(sim) else "There is lumber enough" if building.job() == Defs.Job.FELL else ("There is tar enough" if Exports.has_enough(sim) else "No stumps in reach") if building.job() == Defs.Job.TAR else NOT_NEEDED.get(building.job(), "There are no hogs to mind")
 		Choosing.Held.FAR:
-			return "Nobody comes to so remote a place"
+			return "Nobody comes to so remote a place. Build a cook fire near it"
 		Choosing.Held.OFF:
 			return "%d are between shifts, and may come" % Shifts.idle_and_off(sim).y
 		Choosing.Held.BUSY:
@@ -84,6 +82,8 @@ static func why_urgent(sim: Colony, building: Building) -> String:
 	match building.job():
 		Defs.Job.BURY:
 			return "The dead lie unburied"
+		Defs.Job.FELL:
+			return "Lumber is low"
 		Defs.Job.COOK:
 			return "Everyone has to eat"
 		Defs.Job.NURSE:
@@ -130,6 +130,27 @@ static func all_icon() -> Texture2D:
 		pen.ellipse(Vector2(0, -2.4), Vector2(2.2, 2.2), Palette.NEWS_SIGN)
 		_made[["all"]] = pen.finish()["texture"]
 	return _made[["all"]]
+
+
+## The face of somebody who is sick.
+static func sick_icon() -> Texture2D:
+	if not _made.has(["sick"]):
+		var pen := Pen.new(Vector2i(33, 31), Vector2(16.5, 15.5), 2.0)
+		pen.ellipse(Vector2.ZERO, Vector2.ONE * OUT, Palette.NEWS_SIGN)
+		draw_sick(pen, Palette.NEWS_SIGN)
+		_made[["sick"]] = pen.finish()["texture"]
+	return _made[["sick"]]
+
+
+static func draw_sick(pen: Pen, ground: Color) -> void:
+	pen.ellipse(Vector2.ZERO, Vector2(8.8, 8.8), Palette.ON_SIGN)
+	for side: float in [-1.0, 1.0]:
+		var eye := Vector2(side * 3.6, -2.2)
+		pen.line(eye - Vector2(1.7, 1.7), eye + Vector2(1.7, 1.7), 1.3, ground)
+		pen.line(eye + Vector2(1.7, -1.7), eye + Vector2(-1.7, 1.7), 1.3, ground)
+	for i in 4:
+		var way := 1.0 if i % 2 == 0 else -1.0
+		pen.line(Vector2(-4.8 + i * 2.4, 4.4 + way), Vector2(-2.4 + i * 2.4, 4.4 - way), 1.4, ground)
 
 
 static func disc(pen: Pen, part: JobRating.Part, at: Vector2, size: float, ground: Color) -> void:

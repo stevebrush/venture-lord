@@ -1,0 +1,230 @@
+extends VBoxContainer
+## What can be added to a building, under "Upgrades" on the first page of its window: a picture to click, with its name and what it costs beside it. Once
+## it is begun, a bar shows how far along it is instead, with a × to stop it.
+
+## Something for the sim to do. See Colony.apply_command().
+signal ordered(command: Dictionary)
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Carts := preload("res://scripts/sim/carts.gd")
+const Clapboard := preload("res://scripts/sim/clapboard.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Pen := preload("res://scripts/view/pen.gd")
+const W := preload("res://scripts/sim/war_balance.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+
+const NOT_BEGUN := -1.0
+const SIDE := 48.0  ## Of a picture.
+const SAYS := 160.0  ## How wide what it costs may be, before it takes another line.
+const BAR := Vector2(130, 14)
+const WOOD := Color(0.47, 0.32, 0.18)
+const PALE := Color(0.80, 0.63, 0.41)
+const IRON := Color(0.25, 0.25, 0.27)
+const STONE := Color(0.60, 0.59, 0.56)
+const BRICK := Color(0.64, 0.29, 0.19)
+const THATCH := Color(0.78, 0.64, 0.36)
+
+static var _pictures: Dictionary[String, Texture2D] = {}
+
+var buttons: Dictionary[String, Button] = {}  ## By the name of what each adds.
+var bars: Dictionary[String, ProgressBar] = {}
+var _lines: Dictionary[String, Dictionary] = {}
+var _side_by_side := GridContainer.new()
+
+
+func _init() -> void:
+	add_theme_constant_override("separation", 6)
+	add_child(Widgets.section("Upgrades"))
+	_side_by_side.columns = 2
+	_side_by_side.add_theme_constant_override("h_separation", 16)
+	_side_by_side.add_theme_constant_override("v_separation", 6)
+	add_child(_side_by_side)
+
+
+## Everything that can be added to a building now, or is being. Each has a "name", a "picture", what it "costs", what it "does",
+## the "command" that begins or stops it, how far along it is as a "part" of 1, and "why" it can't be begun, or "".
+static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if not building.done or building.dismantling or building.is_ruin():
+		return found
+	if building.carting or Carts.may_build(sim, building):
+		found.append({
+			"name": "Handcarts", "picture": "carts", "costs": _lumber(Carts.COST), "does": "Everyone here brings in %d loads at a time" % Carts.HOLDS,
+			"part": building.making / float(Carts.TICKS) if building.carting else NOT_BEGUN, "why": Carts.problem(sim, building),
+			"command": {"type": "build_carts"},
+		})
+	if building.fitting or Fittings.may_fit(sim, building):
+		found.append(_fitting(sim, building))
+	if building.upgrading or Kitchens.may_upgrade(sim, building):
+		found.append({
+			"name": "Kitchen", "picture": "kitchen", "costs": _lumber(Defs.DEFS[Defs.KITCHEN]["timber"]),
+			"does": "Ovens and a roof, for better meals.\nNobody can cook here until it is done",
+			"part": building.making / float(Kitchens.UPGRADE_TICKS) if building.upgrading else NOT_BEGUN, "why": Kitchens.upgrade_problem(sim, building),
+			"command": {"type": "make_kitchen"},
+		})
+	if building.boarding or Clapboard.may_board(sim, building):
+		var cost := _lumber(Clapboard.cost(building)) if sim.picks_work else "%d clapboard" % B.WALL_BOARDS
+		found.append({
+			"name": "Brick walls" if building.boarded else "Clapboard walls", "picture": "brick" if building.boarded else "boards", "costs": cost,
+			"does": "Warm: far fewer fall sick in winter, it burns half the\nwood of mud walls, and no fire can take it" if building.boarded else "Warmer: fewer fall sick in winter, and it burns less wood",
+			"part": building.making / float(Clapboard.TICKS[building.kind]) if building.boarding else NOT_BEGUN, "why": Clapboard.walls_problem(sim, building),
+			"command": {"type": "board_walls"},
+		})
+	return found
+
+
+static func _fitting(sim: Colony, building: Building) -> Dictionary:
+	var kind := building.kind
+	var is_moved := kind == Defs.BULWARK and Fittings.cannon_at(sim) != null
+	return {
+		"name": {Defs.STOREHOUSE: "Tight casks and cats", Defs.WELL: "Stone lining", Defs.BULWARK: "Move the cannon here" if is_moved else "Cannon"}.get(kind, "Cabin"),
+		"picture": {Defs.STOREHOUSE: "casks", Defs.WELL: "stone", Defs.BULWARK: "cannon"}.get(kind, "cabin"),
+		"costs": "Nothing, but nobody can fire it meanwhile" if is_moved else _lumber(Fittings.COST[kind]),
+		"does": {
+			Defs.STOREHOUSE: "Half as much spoils, and rats eat half as much", Defs.WELL: "The water stays better, and the well lasts far longer",
+			Defs.BULWARK: "It takes %d men to fire it, and the neighbors won't like it" % W.CANNON_CREW,
+		}.get(kind, "Its crew sleep here, warm, and need no other bed near"),
+		"part": building.making / float(Fittings.TICKS[kind]) if building.fitting else NOT_BEGUN, "why": Fittings.problem(sim, building),
+		"command": {"type": "fit"},
+	}
+
+
+static func _lumber(count: int) -> String:
+	return "%d lumber" % count
+
+
+func show_state(sim: Colony, building: Building) -> void:
+	var now := offers(sim, building)  # There are none for what is only planned.
+	visible = not now.is_empty()
+	for each in _lines:
+		_lines[each]["line"].hide()
+	for offer in now:
+		var key: String = offer["name"]
+		if not _lines.has(key):
+			_add_line(key, offer["picture"])
+		var line := _lines[key]
+		var is_begun: bool = offer["part"] != NOT_BEGUN
+		line["line"].show()
+		line["command"] = offer["command"].merged({"id": building.id, "on": not is_begun})
+		buttons[key].visible = not is_begun
+		buttons[key].disabled = offer["why"] != ""
+		buttons[key].mouse_default_cursor_shape = Control.CURSOR_ARROW if buttons[key].disabled else Control.CURSOR_POINTING_HAND
+		buttons[key].modulate.a = 0.5 if buttons[key].disabled else 1.0
+		buttons[key].tooltip_text = offer["does"] + ("\n" + offer["why"] if buttons[key].disabled else "")
+		var is_short: bool = offer["why"] != ""
+		# Too little lumber shows as the price in red. Anything else has to be said.
+		var is_price: bool = is_short and offer["why"].begins_with("You need") or not is_short or offer["why"].begins_with("It takes")
+		line["costs"].text = offer["costs"] if is_price else offer["why"]
+		Widgets.tint(line["costs"], Widgets.WAX if is_short else Widgets.INK_FADED)
+		line["costs"].visible = not is_begun
+		line["working"].visible = is_begun
+		bars[key].value = clampf(offer["part"], 0.0, 1.0) * 100.0
+
+
+func _add_line(key: String, picture_of: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_by_side.add_child(row)
+	var button := Widgets.button("")
+	button.icon = picture(picture_of)
+	button.expand_icon = true
+	button.theme_type_variation = "UpgradeButton"
+	button.custom_minimum_size = Vector2.ONE * SIDE
+	button.pressed.connect(func() -> void: ordered.emit(_lines[key]["command"]))
+	row.add_child(button)
+	var said := VBoxContainer.new()
+	said.add_theme_constant_override("separation", 2)
+	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(said)
+	var title := Widgets.label()
+	title.text = key
+	said.add_child(title)
+	var costs := Widgets.label()
+	costs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	costs.custom_minimum_size.x = SAYS
+	said.add_child(costs)
+	var working := HBoxContainer.new()
+	said.add_child(working)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = BAR
+	bar.show_percentage = false
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	working.add_child(bar)
+	var stop := Widgets.button("×")
+	stop.tooltip_text = "Stop, and have the lumber back"
+	stop.pressed.connect(func() -> void: ordered.emit(_lines[key]["command"]))
+	working.add_child(stop)
+	buttons[key] = button
+	bars[key] = bar
+	_lines[key] = {"line": row, "costs": costs, "working": working, "command": {}, "stop": stop}
+
+
+# --- The pictures -------------------------------------------------------------
+
+
+static func picture(of: String) -> Texture2D:
+	if not _pictures.has(of):
+		var pen := Pen.new(Vector2i(24, 24), Vector2(12, 12), 4.0)
+		match of:
+			"carts":
+				pen.line(Vector2(-11, 3), Vector2(4, -1), 1.4, WOOD)
+				pen.poly([Vector2(-5, -6), Vector2(10, -6), Vector2(8, 3), Vector2(-3, 3)], PALE)
+				pen.line(Vector2(-4.4, -3), Vector2(9.4, -3), 0.6, WOOD)
+				_wheel(pen, Vector2(3, 5), 5.0)
+			"casks":
+				_cask(pen, Vector2(-5, 2))
+				_cask(pen, Vector2(5, 2))
+			"stone", "brick":
+				_courses(pen, STONE if of == "stone" else BRICK)
+			"boards":
+				for i in 5:
+					pen.poly([Vector2(-10, -9 + i * 4), Vector2(10, -9 + i * 4), Vector2(10, -5.6 + i * 4), Vector2(-10, -5.6 + i * 4)], PALE.darkened(0.06 * (i % 2)))
+					pen.line(Vector2(-10, -5.4 + i * 4), Vector2(10, -5.4 + i * 4), 0.7, WOOD)
+			"cannon":
+				pen.poly([Vector2(-10, -4), Vector2(9, -7), Vector2(9, -3), Vector2(-10, 2)], IRON)
+				pen.ellipse(Vector2(-10, -1), Vector2(2.0, 3.0), IRON)
+				pen.poly([Vector2(-9, 2), Vector2(3, 0), Vector2(5, 5), Vector2(-9, 5)], WOOD)
+				_wheel(pen, Vector2(-1, 5), 4.4)
+			"kitchen":
+				pen.poly([Vector2(-10, 9), Vector2(-10, -2), Vector2(-6, -8), Vector2(6, -8), Vector2(10, -2), Vector2(10, 9)], BRICK)
+				pen.ellipse(Vector2(0, 5), Vector2(5.6, 6.4), IRON)
+				pen.poly([Vector2(-4, 9), Vector2(0, 0), Vector2(4, 9)], Color(0.93, 0.55, 0.17))
+				pen.poly([Vector2(-2, 9), Vector2(0, 4), Vector2(2, 9)], Color(1.0, 0.82, 0.36))
+				pen.poly([Vector2(-12, 9), Vector2(12, 9), Vector2(12, 12), Vector2(-12, 12)], STONE)
+			_:  # A cabin.
+				pen.poly([Vector2(-8, 9), Vector2(-8, -1), Vector2(8, -1), Vector2(8, 9)], PALE)
+				pen.poly([Vector2(-11, 0), Vector2(0, -10), Vector2(11, 0)], THATCH)
+				pen.poly([Vector2(-2, 9), Vector2(-2, 2), Vector2(2, 2), Vector2(2, 9)], WOOD)
+		_pictures[of] = pen.finish()["texture"]
+	return _pictures[of]
+
+
+static func _wheel(pen: Pen, at: Vector2, wide: float) -> void:
+	pen.ellipse(at, Vector2.ONE * wide, WOOD)
+	pen.ellipse(at, Vector2.ONE * wide * 0.72, PALE)
+	for i in 3:
+		var spoke := Vector2.from_angle(PI * i / 3.0) * wide * 0.8
+		pen.line(at - spoke, at + spoke, 0.9, WOOD)
+
+
+static func _cask(pen: Pen, at: Vector2) -> void:
+	pen.poly([at + Vector2(-3.6, -9), at + Vector2(3.6, -9), at + Vector2(4.8, -1), at + Vector2(3.6, 7), at + Vector2(-3.6, 7), at + Vector2(-4.8, -1)], WOOD.lightened(0.15))
+	for y: float in [-6.0, 4.0]:
+		pen.line(at + Vector2(-4.4, y), at + Vector2(4.4, y), 1.5, IRON)
+
+
+static func _courses(pen: Pen, color: Color) -> void:
+	pen.poly([Vector2(-10, -9), Vector2(10, -9), Vector2(10, 9), Vector2(-10, 9)], color.darkened(0.45))
+	for row in 4:
+		var from := -10.0 - (4.0 if row % 2 == 1 else 0.0)
+		for i in 4:
+			var left := maxf(-10.0, from + i * 7.0) + 0.4
+			var right := minf(10.0, from + i * 7.0 + 6.4)
+			if right > left + 0.6:
+				pen.poly([Vector2(left, -8.6 + row * 4.5), Vector2(right, -8.6 + row * 4.5), Vector2(right, -4.9 + row * 4.5), Vector2(left, -4.9 + row * 4.5)], color.lightened(0.07 * ((row + i) % 3)))

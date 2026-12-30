@@ -39,13 +39,14 @@ const ON_SIGN := Color(0.97, 0.96, 0.92)  ## The picture on any sign.
 ## Laid over a building that is only planned, which is lit like any other.
 const GOOD_GHOST := Color(0.62, 0.78, 0.45, 0.70)
 const POOR_GHOST := Color(0.88, 0.72, 0.32, 0.70)
+const BAD_GHOST := Color(0.86, 0.30, 0.22, 0.70)
 
 ## Laid on the ground, the stronger the better a place is. It has to be seen on grass and on snow, where white and a duller green can't.
 const GOOD_GROUND := Color(0.40, 0.95, 0.20)
-## The same for where a well could go.
-const GOOD_WATER := Color(0.40, 0.95, 0.20, 0.46)
-const POOR_GROUND := Color(1.0, 0.78, 0.15, 0.16)
-const BAD_GROUND := Color(0.90, 0.16, 0.10, 0.26)
+## The same for where a well could go, at the edge of each kind of ground. It fades away farther in. Duller than the outline of the well.
+const GOOD_WATER := Color(0.30, 0.62, 0.22, 0.62)
+const POOR_GROUND := Color(0.85, 0.68, 0.22, 0.42)
+const BAD_GROUND := Color(0.72, 0.18, 0.12, 0.42)
 const RIM := Color(0.05, 0.07, 0.03, 0.55)  ## Round lines on the map, so that pale ones show on snow.
 
 const STRETCHED_FROM := 0.5

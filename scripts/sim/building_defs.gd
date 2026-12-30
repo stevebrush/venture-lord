@@ -30,7 +30,7 @@ const WATER_HOUSE := "water_house"
 const SAIL_CHURCH := "sail_church"
 const WATCHTOWER := "watchtower"
 const PUBLIC_HOUSE := "public_house"
-const INFIRMARY := "infirmary"
+const SICK_HOUSE := "sick_house"
 const NINE_PINS := "nine_pins"
 const WORKSHOP := "workshop"
 const HOMESTEAD := "homestead"
@@ -50,7 +50,7 @@ const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
 ## How many may work in some places where people choose their own work, in place of "workers". Fishing stages and hunter's camps
 ## aren't among them, as more people there would only take the last of the fish and the deer.
 const CREWS := {LUMBER_CAMP: 12, TAR_KILN: 8, FIELD: 8, WATCH_HOUSE: 4}
-const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, INFIRMARY, TAR_KILN]
+const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, SICK_HOUSE, TAR_KILN]
 
 ## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.
 ## Homesteads, and cabins for those who work far out, take the place of houses.
@@ -72,7 +72,7 @@ const SHARED_HOMES: Array[String] = [BUNKHOUSE, HUT]
 ## FARM is the same once the harvest is in, until it is time to plant again. BOARD is only
 ## for as long as it takes to put clapboard on the walls, or build carts at a lumber camp.
 ## Whoever works in one of these is inside it, and isn't drawn, where people choose their own work.
-const INDOORS: Array[String] = ["kitchen", "chapel", "public_house", "infirmary"]
+const INDOORS: Array[String] = ["kitchen", "chapel", "public_house", "sick_house"]
 
 enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW, HERD, TEND, PINS, TAR }
 
@@ -406,8 +406,8 @@ const DEFS := {
 		"open": true,
 	},
 	# A long room of beds. In 1611 they built one at Henrico with eighty of them. See needs.gd.
-	INFIRMARY: {
-		"name": "Infirmary",
+	SICK_HOUSE: {
+		"name": "Sick house",
 		"size": Vector2i(3, 2),
 		"timber": 30,
 		"work": 70 * B.TICKS_PER_DAY,

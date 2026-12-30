@@ -103,12 +103,15 @@ func test_pages_in_the_window() -> void:
 	var sim := _with([Defs.COOK_FIRE, Defs.BUNKHOUSE, Defs.WORKSHOP, Defs.STOREHOUSE])
 	_run(sim, 3)
 	var window := _window(sim, _of(sim, Defs.BUNKHOUSE))
-	check_eq(_shown(window), [Tab.OVERVIEW, Tab.PEOPLE, Tab.OUTPUT, Tab.SETTINGS, Tab.UPKEEP], "pages of a bunkhouse")
+	check_eq(_shown(window), [Tab.OVERVIEW, Tab.PEOPLE, Tab.OUTPUT, Tab.UPKEEP], "pages of a bunkhouse")
 	check(window._about.visible, "it doesn't say what it is")
-	check(not window._buttons.has("Install clapboard walls"), "the walls are on the first page")
-	window._tab = Tab.SETTINGS
+	check(window.upgrades.visible and window.upgrades.buttons["Clapboard walls"].visible, "the walls aren't among the upgrades")
+	sim.buildings[0].add(B.Good.TIMBER, 100)
+	window.ordered.connect(sim.apply_command)
 	window.refresh()
-	check(window._buttons["Install clapboard walls"].visible and not window._about.visible, "they aren't with the settings")
+	window.upgrades.buttons["Clapboard walls"].pressed.emit()
+	window.refresh()
+	check(_of(sim, Defs.BUNKHOUSE).boarding and not window.upgrades.buttons["Clapboard walls"].visible and window.upgrades.bars["Clapboard walls"].get_parent().visible, "no bar in its place")
 	window._tab = Tab.PEOPLE
 	window.refresh()
 	check(window._people._who.rows.has("Living here"), "nobody lives there: %s" % [window._people._who.rows.keys()])
@@ -120,9 +123,11 @@ func test_pages_in_the_window() -> void:
 	window._tab = Tab.SETTINGS
 	window.show_building(sim, _of(sim, Defs.STOREHOUSE))
 	window.refresh()
-	check_eq(_shown(window), [Tab.OVERVIEW, Tab.OUTPUT, Tab.SETTINGS, Tab.UPKEEP], "pages of a storehouse")
+	check_eq(_shown(window), [Tab.OVERVIEW, Tab.OUTPUT, Tab.UPKEEP], "pages of a storehouse")
 	window.show_building(sim, _of(sim, Defs.COOK_FIRE))
+	window._tab = Tab.SETTINGS
 	window.refresh()
+	check_eq(_shown(window), [Tab.OVERVIEW, Tab.SETTINGS, Tab.PEOPLE, Tab.OUTPUT, Tab.UPKEEP], "pages of a cook fire")
 	check(window._staffed.visible, "nowhere to say how many may cook")
 	window.show_building(sim, sim.buildings[0])
 	window.refresh()

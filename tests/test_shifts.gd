@@ -75,6 +75,8 @@ func test_shifts_board_the_walls() -> void:
 func test_shifts_carts() -> void:
 	var sim := _with(Defs.LUMBER_CAMP)
 	var camp: Building = sim.buildings[-1]
+	_place(sim, camp.cell + Vector2i(3, 3), Defs.BUNKHOUSE)  # Or nobody would come for a second shift.
+	_place(sim, camp.cell + Vector2i(-3, 3), Defs.COOK_FIRE)
 	check(sim.apply_command({"type": "build_carts", "id": camp.id, "on": true}) != "", "carts with no workshop")
 	_shop(sim)
 	var had := sim.total_stored(B.Good.TIMBER)

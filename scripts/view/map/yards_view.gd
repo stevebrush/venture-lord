@@ -25,7 +25,7 @@ const THINGS := {
 	Defs.HOUSE: {Vector2(-0.5, 1.5): Thing.WASHING, Vector2(0.5, 1.5): Thing.CAT, Vector2(-1.5, 0.5): Thing.WOODPILE},
 	Defs.KITCHEN: {Vector2(0, 1.5): Thing.TABLE, Vector2(2, -0.5): Thing.WOODPILE, Vector2(-1, -1.5): Thing.BLOCK},
 	Defs.PUBLIC_HOUSE: {Vector2(-1, 1.5): Thing.TABLE, Vector2(0, 1.5): Thing.BENCH, Vector2(-2, 0.5): Thing.BARRELS, Vector2(0, -1.5): Thing.WOODPILE},
-	Defs.INFIRMARY: {Vector2(-1, -1.5): Thing.WASHING, Vector2(1, -1.5): Thing.WASHING, Vector2(0, 1.5): Thing.BENCH},
+	Defs.SICK_HOUSE: {Vector2(-1, -1.5): Thing.WASHING, Vector2(1, -1.5): Thing.WASHING, Vector2(0, 1.5): Thing.BENCH},
 	Defs.CHAPEL: {Vector2(-1, 1.5): Thing.BENCH, Vector2(1, 1.5): Thing.BENCH},
 	Defs.WELL: {Vector2(1.5, 0.5): Thing.TROUGH},
 	Defs.WATER_HOUSE: {Vector2(-1.5, 0): Thing.TROUGH},
@@ -34,14 +34,14 @@ const THINGS := {
 	Defs.TAR_KILN: {Vector2(-1.5, 0.5): Thing.WOODPILE, Vector2(-0.5, -1.5): Thing.WOODPILE},
 	Defs.WORKSHOP: {Vector2(-2, 0.5): Thing.SAWHORSE, Vector2(-1, -1.5): Thing.WOODPILE, Vector2(1, -1.5): Thing.CHESTS},
 	Defs.COOPERAGE: {Vector2(-1.5, 0.5): Thing.SAWHORSE, Vector2(1.5, -0.5): Thing.BARRELS, Vector2(-0.5, -1.5): Thing.WOODPILE},
-	Defs.HUNTING_CAMP: {Vector2(-1.5, 0.5): Thing.HIDE, Vector2(-0.5, -1.5): Thing.WOODPILE},
+	Defs.HUNTING_CAMP: {Vector2(-0.5, -1.5): Thing.WOODPILE},
 	Defs.COOK_FIRE: {Vector2(0, -1.5): Thing.BENCH, Vector2(1, 1.5): Thing.BENCH, Vector2(-2, 0.5): Thing.WOODPILE},
 	Defs.LUMBER_CAMP: {Vector2(1.5, 0.5): Thing.SAWHORSE, Vector2(-1.5, 0.5): Thing.BLOCK},
 }
 ## The side the way in is on, before it is turned. The rest are open at the front.
 const DOORS := {
 	Defs.STOREHOUSE: Vector2(1, 0), Defs.BUNKHOUSE: Vector2(1, 0), Defs.HUT: Vector2(1, 0), Defs.HOUSE: Vector2(1, 0), Defs.SMOKEHOUSE: Vector2(1, 0),
-	Defs.INFIRMARY: Vector2(1, 0), Defs.PUBLIC_HOUSE: Vector2(1, 0), Defs.WATCH_HOUSE: Vector2(1, 0), Defs.CHAPEL: Vector2(-1, 0), Defs.KITCHEN: Vector2(-1, 0),
+	Defs.SICK_HOUSE: Vector2(1, 0), Defs.PUBLIC_HOUSE: Vector2(1, 0), Defs.WATCH_HOUSE: Vector2(1, 0), Defs.CHAPEL: Vector2(-1, 0), Defs.KITCHEN: Vector2(-1, 0),
 }
 const FARTHEST := 25  ## Cells from one building to the next that a path is worn between.
 const HALF_WIDE := 0.30

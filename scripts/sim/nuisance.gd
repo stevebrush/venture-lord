@@ -1,6 +1,7 @@
 extends RefCounted
-## On trial, in Survival (`sim.picks_work`): what buildings do to others that stand too close. There are four, each with one reason and
-## one distance: hogs sicken those who sleep or eat by them, graves foul a well, smoke spoils sleep, and rats leave the stores
+## On trial, in Survival (`sim.picks_work`): what buildings do to others that stand too close. FILTH is only how the map shows what
+## seeps into a well: see fittings.gd. There are five others, each with one reason and
+## one distance: sickness gets out of a sick house with anyone in it, and into a well by one; hogs sicken those who sleep or eat by them, graves foul a well, smoke spoils sleep, and rats leave the stores
 ## for the bunkhouses and huts at night. None of them counts for the rating of a place of work.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -10,12 +11,12 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
 
-enum Kind { NONE, HOGS, GRAVES, SMOKE, RATS }
+enum Kind { NONE, HOGS, GRAVES, SMOKE, RATS, FILTH, SICK }
 
-const FROM := {Defs.HOG_PEN: Kind.HOGS, Defs.GRAVEYARD: Kind.GRAVES, Defs.SMOKEHOUSE: Kind.SMOKE, Defs.TAR_KILN: Kind.SMOKE, Defs.STOREHOUSE: Kind.RATS}
+const FROM := {Defs.HOG_PEN: Kind.HOGS, Defs.GRAVEYARD: Kind.GRAVES, Defs.SMOKEHOUSE: Kind.SMOKE, Defs.TAR_KILN: Kind.SMOKE, Defs.STOREHOUSE: Kind.RATS, Defs.SICK_HOUSE: Kind.SICK}
 const HARMS := {
 	Kind.HOGS: [Defs.BUNKHOUSE, Defs.HUT, Defs.COOK_FIRE, Defs.KITCHEN], Kind.GRAVES: [Defs.WELL],
-	Kind.SMOKE: Defs.SHARED_HOMES, Kind.RATS: Defs.SHARED_HOMES,
+	Kind.SMOKE: Defs.SHARED_HOMES, Kind.RATS: Defs.SHARED_HOMES, Kind.SICK: [Defs.BUNKHOUSE, Defs.HUT, Defs.WELL],
 }
 
 
@@ -64,5 +65,21 @@ static func at(sim: Colony, building: Building, planned := false) -> Array[Kind]
 	return found
 
 
+## The building that does it, by its id, or 0.
+static func source_of(sim: Colony, building: Building, nuisance: Kind) -> int:
+	for source in sources(sim, building.kind, building.rect()):
+		if FROM[source.kind] == nuisance:
+			return source.id
+	return 0
+
+
 static func is_at(sim: Colony, building: Building, nuisance: Kind) -> bool:
 	return building != null and at(sim, building).has(nuisance)
+
+
+## Which of them has fouled a well, or NONE.
+static func in_well(sim: Colony, well: Building) -> Kind:
+	for each in at(sim, well):
+		if each in [Kind.GRAVES, Kind.SICK]:
+			return each
+	return Kind.NONE

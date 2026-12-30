@@ -45,7 +45,7 @@ enum Why {
 	NO_WATER, NO_COOKS, TOO_LITTLE, DRY, UNGUARDED,  # Water houses.
 	GUARDS_NOTHING,  # Watchtowers.
 	THATCH,  # Roofs close together.
-	HOGS_NEAR, SMOKE_NEAR,  # What stands too close. See nuisance.gd.
+	HOGS_NEAR, SMOKE_NEAR, SICK_NEAR,  # What stands too close. See nuisance.gd.
 	FALLING_BEHIND,  # Whatever wears out, and workshops. See repairs.gd.
 }
 
@@ -427,6 +427,8 @@ static func _add_ground(reasons: Array[Dictionary], sim: Colony, house: Building
 	var close := Nuisance.at(sim, house, not house.done)
 	if close.has(Nuisance.Kind.HOGS):
 		reasons.append({"why": Why.HOGS_NEAR, "cost": 30})
+	if close.has(Nuisance.Kind.SICK):
+		reasons.append({"why": Why.SICK_NEAR, "cost": 30})
 	if close.has(Nuisance.Kind.SMOKE):
 		reasons.append({"why": Why.SMOKE_NEAR, "cost": 25})
 

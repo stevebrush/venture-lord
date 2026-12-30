@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const Signs := preload("res://scripts/view/map/signs.gd")
 const Pen := preload("res://scripts/view/pen.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 
 const BOBS := 3.0  ## Points up and down, to catch the eye.
 ## How far in from each side of the screen a sign stops, when what it hangs over is out of
@@ -12,7 +13,7 @@ const EDGES := [24.0, 88.0, 24.0, 74.0]
 const APART := 34.0  ## Points between those along an edge.
 const CLICKED_WITHIN := 18.0
 ## Those that still hang while the map shows where something reaches, or a place for something is being looked for.
-const SAID_IN_QUIET: Array[String] = ["gap", "earth", "green", "spring"]
+const SAID_IN_QUIET: Array[String] = ["gap", "earth", "green", "spring", "sick", "rounds"]
 
 var is_quiet := false
 
@@ -25,8 +26,8 @@ var _arrows: Dictionary[String, Polygon2D] = {}
 
 
 ## Call for each sign there should be, then finish(). One that `stays` keeps to the edge of
-## the screen when what it hangs over is out of sight, pointing the way.
-func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, strength := 1.0, stays := false) -> void:
+## the screen when what it hangs over is out of sight, pointing the way. A `number` stands at its corner.
+func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, strength := 1.0, stays := false, number := 0) -> void:
 	if is_quiet and what.get_slice(" ", 0) not in SAID_IN_QUIET:
 		return
 	_wanted[what] = true
@@ -40,6 +41,8 @@ func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, stren
 		add_child(sign)
 		_signs[what] = sign
 	_signs[what].modulate.a = strength
+	if number > 0:
+		_show_number(_signs[what], str(number))
 	var bob := 0.0 if kind == Signs.Kind.MARK else sin(Time.get_ticks_msec() * 0.004) * BOBS
 	var at := camera.unproject_position(over)
 	_pinned.erase(what)
@@ -53,6 +56,27 @@ func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, stren
 	if not _pinned.has(what) and _arrows.has(what):
 		_arrows[what].hide()
 	_signs[what].position = at - Vector2(0, bob)
+
+
+func _show_number(sign: Sprite2D, number: String) -> void:
+	var label: Label = sign.get_node_or_null("Number")
+	if label == null:
+		label = Label.new()
+		label.name = "Number"
+		label.add_theme_font_size_override("font_size", 13)
+		label.add_theme_color_override("font_color", Widgets.INK)
+		var look := StyleBoxFlat.new()
+		look.set_corner_radius_all(7)
+		look.bg_color = Widgets.PARCHMENT
+		look.content_margin_left = 5
+		look.content_margin_right = 5
+		label.add_theme_stylebox_override("normal", look)
+		label.scale = Vector2.ONE * Pen.DETAIL  # The sign itself is shrunk.
+		label.position = Vector2(5, 2) * Pen.DETAIL
+		sign.add_child(label)
+	if label.text != number:
+		label.text = number
+		label.reset_size()
 
 
 ## The closest place inside the edge, clear of the other signs there.

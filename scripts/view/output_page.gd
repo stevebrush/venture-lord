@@ -29,7 +29,7 @@ const TELLS := {
 	Defs.WORKSHOP: {DONE: {Tally.What.FIXED: "Breakdowns fixed", Tally.What.INSPECTED: "Inspections"}, USED: {Tally.What.FOOD: "Barrels of food", Tally.What.REPAIRS: "Lumber"}},
 	Defs.GRAVEYARD: {DONE: {Tally.What.BURIED: "Burials"}},
 	Defs.WATCH_HOUSE: {DONE: {Tally.What.CAUGHT: "Thieves caught"}, USED: {Tally.What.FOOD: "Barrels of food"}},
-	Defs.INFIRMARY: {DONE: {Tally.What.PATIENTS: "Patients"}, USED: {Tally.What.FOOD: "Barrels of food"}},
+	Defs.SICK_HOUSE: {DONE: {Tally.What.PATIENTS: "Patients"}, USED: {Tally.What.FOOD: "Barrels of food"}},
 	Defs.STOREHOUSE: IN_A_STORE, Defs.OUTPOST: IN_A_STORE, Defs.LANDING: IN_A_STORE,
 	Defs.BUNKHOUSE: AT_HOME, Defs.HUT: AT_HOME,
 }

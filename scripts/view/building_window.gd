@@ -17,6 +17,7 @@ signal seeds_asked(field: Building)  ## The player wants to choose what is sown 
 signal person_shown(id: int)  ## The player wants to know who someone there is.
 signal spoilage_asked  ## The player wants to know why food goes bad.
 
+const UpgradeStrip := preload("res://scripts/view/upgrade_strip.gd")
 const Children := preload("res://scripts/sim/children.gd")
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
@@ -86,10 +87,10 @@ const Worship := preload("res://scripts/sim/worship.gd")
 
 const SKILLED := {B.Skill.CARPENTER: "carpenters", B.Skill.WOODSMAN: "woodsmen", B.Skill.CHAPLAIN: "chaplains", B.Skill.BAKER: "bakers", B.Skill.COOPER: "coopers"}
 const MANY_TREES := 101  ## Nobody needs to know of more in reach of a lumber camp than this.
-enum Tab { OVERVIEW, PEOPLE, OUTPUT, SETTINGS, UPKEEP }
+enum Tab { OVERVIEW, SETTINGS, PEOPLE, OUTPUT, UPKEEP }
 
 ## Always in this order, for every building that has something to say on each.
-const TABS := {Tab.OVERVIEW: "Overview", Tab.PEOPLE: "People", Tab.OUTPUT: "Output", Tab.SETTINGS: "Settings", Tab.UPKEEP: "Upkeep"}
+const TABS := {Tab.OVERVIEW: "Overview", Tab.SETTINGS: "Settings", Tab.PEOPLE: "People", Tab.OUTPUT: "Output", Tab.UPKEEP: "Upkeep"}
 const WIDTH := 440.0
 const OPEN_WIDTH := 84.0  ## So that the buttons after these stay where they are, whatever these say.
 const PLACES_WIDTH := 104.0
@@ -110,6 +111,7 @@ var _overview: VBoxContainer
 var _tab := Tab.OVERVIEW
 var _tabs: Dictionary[int, Button] = {}
 var _tab_line: Container
+var upgrades := UpgradeStrip.new()  ## What can be added to it.
 var _tab_dots: Dictionary[int, Control] = {}
 var _about: Label  ## What it is for.
 var _page: VBoxContainer  ## Everything on the first tab that isn't a button.
@@ -189,12 +191,12 @@ func _pages(rows: Array[Dictionary]) -> Array[Tab]:
 	var found: Array[Tab] = [Tab.OVERVIEW]
 	if not _has_tabs():
 		return found
+	if _has_places() or rows.any(func(row: Dictionary) -> bool: return row.get("tab") == Tab.SETTINGS):
+		found.append(Tab.SETTINGS)
 	if PeoplePage.has_any(_building):
 		found.append(Tab.PEOPLE)
 	if OutputPage.has_any(_building):
 		found.append(Tab.OUTPUT)
-	if _has_places() or rows.any(func(row: Dictionary) -> bool: return row.get("tab") == Tab.SETTINGS):
-		found.append(Tab.SETTINGS)
 	if Repairs.wears(_building):
 		found.append(Tab.UPKEEP)
 	return found
@@ -258,23 +260,33 @@ func refresh() -> void:
 func _well_text() -> String:
 	if _sim.picks_work:
 		if not _building.done:
-			if _building.sweet:
-				return "Sweet all year, as there is good water here.\nIt lasts about two years, and for good once it is lined with stone"
-			return "Sweet when it is new, but foul in July and August.\nWithout a stone lining it lasts about a year.\nOne on green ground is always sweet"
-		if Nuisance.is_at(_sim, _building, Nuisance.Kind.GRAVES):
-			return "Foul. It is too close to the graves"
+			return "%s in July and August.\nIt would last %s here%s" % [
+				"Sweet, but poor" if _building.sweet else "Sweet when it is new, but foul", _well_time(), _filth_text(),
+			]
+		if Nuisance.in_well(_sim, _building) != Nuisance.Kind.NONE:
+			return "Foul. It is too close to the %s" % ("graves" if Nuisance.in_well(_sim, _building) == Nuisance.Kind.GRAVES else "sick house")
 		var left := Fittings.days_left(_sim, _building)
 		if left == 0:
 			return "Foul for good. Dig another, and take this one down"
 		var text := Widgets.sentence(Widgets.WATERS[Water.well_water(_sim, _building)])
 		if _building.sweet:
-			text += ", all the year round"
-			if _building.fitted:
-				return text + ".\nLined with stone, it will never fail"
-			return "%s.\nIt will last %s more" % [text, "about %d months" % roundi(left / 30.0) if left >= 60 else Widgets.days(left)]
-		text += ". Never foul, only poor in July and August" if _building.fitted else ". Foul every July and August"
-		return "%s.\nIt will last %s more" % [text, "about %d months" % roundi(left / 30.0) if left >= 60 else Widgets.days(left)]
+			text += ", all the year round" if _building.fitted else ". Only poor in July and August"
+		else:
+			text += ". Never foul, only poor in July and August" if _building.fitted else ". Foul every July and August"
+		return "%s.\nIt will last %s more%s" % [text, _well_time(), _filth_text()]
 	return "Sweet, from a spring" if _building.sweet else "Good enough, but it may turn in hot weather"
+
+
+func _well_time() -> String:
+	var left := Fittings.days_left(_sim, _building)
+	return "about %d months" % roundi(left / 30.0) if left >= 60 else Widgets.days(left)
+
+
+## What the town does to a well, or "" if it is far enough from everything.
+func _filth_text() -> String:
+	if Fittings.ages(_sim, _building) == 1:
+		return ""
+	return ".\nFilth from %d buildings seeps into it%s" % [Fittings.fouled_by(_sim, _building.rect()).size(), "" if _building.fitted else ". Stone would keep most out"]
 
 
 ## Where the water for a kitchen or a house comes from, and how good it is.
@@ -327,7 +339,7 @@ func _ground() -> String:
 	if _building.kind == Defs.OUTPOST:
 		return "In the open: food would spoil %s as in a dry storehouse." % _times_as_fast()
 	if _building.is_bad_on_marsh(_sim.picks_work) and _building.kind not in [Defs.COOK_FIRE, Defs.KITCHEN]:
-		return "This is marsh: %s" % ("the beds would do half as much good." if _building.kind == Defs.INFIRMARY else "whoever lives here will fall sick more often.")
+		return "This is marsh: %s" % ("the beds would do half as much good." if _building.kind == Defs.SICK_HOUSE else "whoever lives here will fall sick more often.")
 	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP, Defs.WATER_HOUSE, Defs.WATCHTOWER]:
 		return Verdicts.of_spot(_building, Effectiveness.of_spot(_sim, _building))
 	if _building.kind == Defs.WELL and _sim.picks_work:
@@ -402,6 +414,7 @@ func _show_building_state() -> void:
 	_nearby.visible = not others.is_empty()
 	change.visible = Palisade.is_part(_building) and not _building.dismantling
 	var rows := _plan_rows() if _is_plan() else _clearing_rows() if _building.dismantling else _ruin_rows() if _building.is_ruin() else _finished_rows() if _building.done else _site_rows()
+	upgrades.show_state(_sim, _building)
 	_show_tabs(rows)
 	_status.visible = _status.visible and _tab == Tab.OVERVIEW
 	_show_verdict()
@@ -610,7 +623,7 @@ func _place_rows() -> Array[Dictionary]:
 		return [{"heading": "Water", "text": _source_text()}]
 	if _building.kind == Defs.WATER_HOUSE:
 		return _carrying_rows()
-	if _building.kind == Defs.WATCHTOWER:
+	if _building.kind == Defs.WATCHTOWER and not _sim.picks_work:
 		return [{"heading": "Matchlocks", "text": "%d that nobody has, and each man here needs one" % Militia.arms_free(_sim)}]
 	return []
 
@@ -683,12 +696,7 @@ func _finished_rows() -> Array[Dictionary]:
 		if _building.kind == Defs.LUMBER_CAMP and Woodcutting.trees_off(_sim, _building) > 0.0 and not _sim.workers_at(_building.id).is_empty():
 			lumber += "\nAbout %d more a week" % Woodcutting.loads_a_week(_sim, _building, Woodcutting.trees_off(_sim, _building))
 		rows.append({"heading": "Lumber", "text": lumber})
-	if _building.carted or _building.carting or Carts.may_build(_sim, _building):
-		rows.append(_setting(_carts_row()))
-	if _building.fitting or _building.fitted or Fittings.may_fit(_sim, _building):
-		rows.append(_setting(_fitting_row()))
-	if Kitchens.may_upgrade(_sim, _building):
-		rows.append(_setting(_kitchen_row()))
+	rows.append_array(_added_rows())
 	if _building.job() == Defs.Job.FARM:
 		rows.append_array(_field_rows())
 	if _building.kind == Defs.HOMESTEAD:
@@ -777,6 +785,12 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Water", "text": _source_text()})
 	if _camped_text() != "":
 		rows.append({"heading": "Sleep", "text": _camped_text()})
+	var sickened: Array[String] = []
+	for each in Health.sources(_sim) if _sim.picks_work else []:
+		if each["place"] == _building.id:
+			sickened.append("%d caught it here" % each["count"] if each["group"] == Health.Group.CAUGHT else "%d sick from %s" % [each["count"], Widgets.GROUPS[each["group"]]])
+	if not sickened.is_empty():
+		rows.append({"heading": "Sickness", "text": ", ".join(sickened), "tint": Widgets.WAX})
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text()})
 	if _building.job() == Defs.Job.MEND:
@@ -792,8 +806,9 @@ func _finished_rows() -> Array[Dictionary]:
 	if PublicHouse.is_one(_building):
 		rows.append_array(_ale_rows())
 	if _building.job() == Defs.Job.NURSE:
+		var at_home := Needs.sick_at_home(_sim)
 		var lying := Needs.visitors(_sim, _building).filter(func(each: Settler) -> bool: return each.staying > 0).size()
-		rows.append({"heading": "Beds", "text": "%d of %d taken" % [lying, Needs.SEATS[_building.kind]]})
+		rows.append({"heading": "Beds", "text": "%d of %d taken%s" % [lying, Needs.SEATS[_building.kind], "" if at_home == 0 else "\n%d sick at home, where others may catch it" % at_home], "tint": Widgets.WAX if at_home > 0 and lying >= Needs.SEATS[_building.kind] else Widgets.INK})
 		rows.append({"heading": "Nursing", "text": "The sick get well twice as fast, and half as many die" if Needs.is_kept(_sim, _building) else "Nobody nurses them. Only the beds help"})
 		if _building.boggy:
 			rows.append({"heading": "Ground", "text": "Marsh. The beds do half as much good", "tint": Widgets.WAX})
@@ -823,8 +838,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Comfort", "text": _comfort_text()})
 	if def.has("hearth"):
 		rows.append({"heading": "Fire", "text": _hearth_text()})
-	if _building.boarding or _building.boarded or Clapboard.may_board(_sim, _building):
-		rows.append(_setting(_walls_row()))
+	if _building.kind in Defs.SHARED_HOMES and (_sim.picks_work or _building.boarded or Clapboard.may_board(_sim, _building)):
+		rows.append(_walls_row())
 	if _building.kind == Defs.HOUSE:
 		var near := _sim.settlers.filter(func(each: Settler) -> bool:
 			return each.home == _building.id and Housing.work_near(_sim, each, _building)
@@ -854,73 +869,21 @@ func _setting(row: Dictionary) -> Dictionary:
 	return row
 
 
-## Carts for the people of a lumber camp, once there is a workshop.
-func _carts_row() -> Dictionary:
-	var id := _building.id
+## What has been added to it. What still could be is in the strip above the tabs: see upgrade_strip.gd.
+func _added_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
 	if _building.carted:
-		return {"heading": "Carts", "text": "Everyone here has one"}
-	if _building.carting:
-		return {
-			"heading": "Carts", "text": "%d%% built" % (_building.making * 100 / Carts.TICKS), "button": "Stop the carts",
-			"action": func() -> void: ordered.emit({"type": "build_carts", "id": id, "on": false}),
-		}
-	return {
-		"heading": "Carts", "text": "None. They take %d lumber" % Carts.COST, "button": "Build carts",
-		"shut": Carts.problem(_sim, _building) != "",
-		"action": func() -> void: ordered.emit({"type": "build_carts", "id": id, "on": true}),
-	}
-
-
-## Tight casks and cats for a storehouse, stone round a well, or a cabin for a crew.
-func _fitting_row() -> Dictionary:
-	var id := _building.id
-	var kind := _building.kind
-	var heading: String = {Defs.STOREHOUSE: "Casks", Defs.WELL: "Lining", Defs.BULWARK: "Cannon"}.get(kind, "Cabin")
-	if kind == Defs.BULWARK and _building.fitted and Fittings.is_cannon_moving(_sim):
-		return {"heading": heading, "text": "Being moved to another bulwark"}
+		rows.append({"heading": "Carts", "text": "Everyone here has one"})
 	if _building.fitted:
-		return {"heading": heading, "text": {Defs.STOREHOUSE: "Tight, with cats about. Half as much spoils", Defs.WELL: "Stone", Defs.BULWARK: "Mounted. It takes %d men to fire it" % W.CANNON_CREW}.get(kind, "Its crew sleep here. %d beds, and nobody else can have one" % _building.homes())}
-	if _building.fitting:
-		return {
-			"heading": heading, "text": "%d%% done" % (_building.making * 100 / Fittings.TICKS[kind]), "button": "Stop the work",
-			"action": func() -> void: ordered.emit({"type": "fit", "id": id, "on": false}),
-		}
-	if kind == Defs.BULWARK and Fittings.cannon_at(_sim) != null:
-		return {
-			"heading": heading, "text": "At another bulwark. Nobody can fire it\nwhile it is moved", "button": "Move the cannon here",
-			"shut": Fittings.problem(_sim, _building) != "",
-			"action": func() -> void: ordered.emit({"type": "fit", "id": id, "on": true}),
-		}
-	return {
-		"heading": heading,
-		"text": {
-			Defs.STOREHOUSE: "Loose. Tight ones, and cats, take %d lumber,\nand halve what spoils and what rats eat",
-			Defs.WELL: "None. Stone takes %d lumber for the frame.\nIt keeps the water fit to drink, and lasts two years",
-			Defs.BULWARK: "Not mounted. It takes %d lumber,\nand the neighbors won't like it",
-		}.get(kind, "None. One takes %d lumber. With beds here,\nmore people choose the work, and sleep warm") % Fittings.COST[kind],
-		"button": {Defs.STOREHOUSE: "Tighten the casks", Defs.WELL: "Line it with stone", Defs.BULWARK: "Mount the cannon"}.get(kind, "Add a cabin"),
-		"shut": Fittings.problem(_sim, _building) != "",
-		"action": func() -> void: ordered.emit({"type": "fit", "id": id, "on": true}),
-	}
-
-
-## Making a cook fire into a kitchen.
-func _kitchen_row() -> Dictionary:
-	var id := _building.id
-	if _building.upgrading:
-		return {
-			"heading": "Kitchen", "text": "%d%% built. Nobody can cook here until it is done" % (_building.making * 100 / Kitchens.UPGRADE_TICKS),
-			"button": "Stop the kitchen",
-			"action": func() -> void: ordered.emit({"type": "make_kitchen", "id": id, "on": false}),
-		}
-	var text := "Ovens and a roof, for better meals. It takes %d lumber,\nand nobody can cook here until it is done" % Defs.DEFS[Defs.KITCHEN]["timber"]
-	if not Kitchens.is_by_a_well(_sim, _building.rect()):
-		text = "It needs a well within %d feet" % (B.WELL_SERVES * B.FEET)
-	return {
-		"heading": "Kitchen", "text": text, "button": "Make it a kitchen",
-		"shut": Kitchens.upgrade_problem(_sim, _building) != "",
-		"action": func() -> void: ordered.emit({"type": "make_kitchen", "id": id, "on": true}),
-	}
+		var is_moving := _building.kind == Defs.BULWARK and Fittings.is_cannon_moving(_sim)
+		rows.append({
+			"heading": {Defs.STOREHOUSE: "Casks", Defs.WELL: "Lining", Defs.BULWARK: "Cannon"}.get(_building.kind, "Cabin"),
+			"text": {
+				Defs.STOREHOUSE: "Tight, with cats about. Half as much spoils", Defs.WELL: "Stone",
+				Defs.BULWARK: "Being moved to another bulwark" if is_moving else "Mounted. It takes %d men to fire it" % W.CANNON_CREW,
+			}.get(_building.kind, "Its crew sleep here. %d beds, and nobody else can have one" % _building.homes()),
+		})
+	return rows
 
 
 ## What there is to drink at a public house, and whether they brew more.
@@ -944,28 +907,8 @@ func _ale_rows() -> Array[Dictionary]:
 	})]
 
 
-## Clapboard on the walls of a bunkhouse or a hut, and then brick, once people have thought of it.
 func _walls_row() -> Dictionary:
-	var id := _building.id
-	if _building.bricked:
-		return {"heading": "Walls", "text": "Brick. Warm, and no fire can take it"}
-	if _building.boarding:
-		return {
-			"heading": "Walls", "text": "%s, %d%% done" % ["Brick" if _building.boarded else "Clapboard", _building.making * 100 / Clapboard.TICKS[_building.kind]], "button": "Stop the walls",
-			"action": func() -> void: ordered.emit({"type": "board_walls", "id": id, "on": false}),
-		}
-	var row := {"heading": "Walls", "text": "Mud, and drafty. %d loads of clapboard would\ncover them, and you have %d" % [B.WALL_BOARDS, _sim.clapboard]}
-	if _building.boarded:
-		row["text"] = "Clapboard, which keeps the warmth in"
-		if not Clapboard.may_board(_sim, _building):
-			return row
-		row["text"] = "Clapboard. Brick burns still less wood, and no fire can take it. It takes %d lumber to fire the bricks" % Clapboard.cost(_building)
-	elif _sim.picks_work:
-		row["text"] = "Mud, and drafty. Clapboard takes %d lumber" % Clapboard.cost(_building)
-	row["button"] = "Build brick walls" if _building.boarded else "Install clapboard walls"
-	row["shut"] = Clapboard.walls_problem(_sim, _building) != ""
-	row["action"] = func() -> void: ordered.emit({"type": "board_walls", "id": id, "on": true})
-	return row
+	return {"heading": "Walls", "text": "Brick. Warm, and no fire can take it" if _building.bricked else "Clapboard, which keeps some warmth in" if _building.boarded else "Mud, and drafty"}
 
 
 ## Whose homestead it is, or will be.
@@ -1508,7 +1451,7 @@ func _hired_rows() -> Array[Dictionary]:
 			"heading": "This month", "tint": Widgets.WAX if month.x > month.y else Widgets.INK,
 			"text": "No thefts" if month.x == 0 else "%s, %d caught" % ["1 theft" if month.x == 1 else "%d thefts" % month.x, month.y],
 		})
-	if _building.trod.is_empty() and count > 0 and _building.kind != Defs.INFIRMARY:
+	if _building.trod.is_empty() and count > 0 and _building.kind != Defs.SICK_HOUSE:
 		rows.append({"heading": "Rounds", "text": "Nobody has walked a round yet"})
 	return rows
 
@@ -1555,7 +1498,7 @@ func _rating_rows() -> Array[Dictionary]:
 
 ## The player only says whether people can come here, and how many.
 func _show_staffing() -> void:
-	staffing.visible = _sim.picks_work and not _is_plan() and _building.takes_workers() and not _building.dismantling and not Staff.is_place(_sim, _building)
+	staffing.visible = _sim.picks_work and _building.done and _building.takes_workers() and not _building.dismantling and not Staff.is_place(_sim, _building)
 	if not staffing.visible:
 		_staffed.visible = false
 		return
@@ -1563,7 +1506,7 @@ func _show_staffing() -> void:
 	var places := mini(most, _building.places) if _building.places > 0 else most
 	_open.text = "Open it" if _building.closed else "Close it"
 	_places.text = "Room for %d" % places
-	_staffed.visible = most > 1 and (_tab == Tab.SETTINGS if _has_tabs() else not _building.closed)
+	_staffed.visible = most > 1 and _has_tabs() and _tab == Tab.SETTINGS
 	_fewer.disabled = places <= 1
 	_more.disabled = places >= most
 
@@ -1702,6 +1645,8 @@ func _make_overview() -> void:
 	_rows = RowGrid.new()
 	_rows.wraps = true
 	_page.add_child(_rows)
+	upgrades.ordered.connect(func(command: Dictionary) -> void: ordered.emit(command))
+	_page.add_child(upgrades)
 	_inventory = InventoryView.new()
 	_page.add_child(_inventory)
 	_problem = _paragraph()

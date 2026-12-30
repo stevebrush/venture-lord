@@ -118,9 +118,11 @@ var picked := CellsView.new()  ## What a building would use up, each on its own.
 var worth := CellsView.new()  ## How good each cell is.
 var water := CellsView.new()  ## What water lies under it.
 var gaps: Array[int] = []  ## Places that have none of `gap_part`, by their ids.
+var sick_from: Array[Dictionary] = []  ## What makes people sick, as Health.sources() has it.
 var gap_part := JobRating.Part.BED
 var route := RouteView.new()  ## The way that water carriers go.
 var pointed_at := -1  ## The id of someone to point out, or -1.
+var on_rounds: Array[int] = []  ## Those who go their rounds from the building that is chosen, to point out.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
 var show_earth := false  ## The same of dark earth, for placing a field, and
 var show_greens := false  ## of green hollows, for placing a well.
@@ -272,7 +274,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 
 
 ## Shows a building as it would stand where the player is pointing, or null for none.
-func show_ghost(building: Building, has_drawback := false) -> void:
+func show_ghost(building: Building, has_drawback := false, is_refused := false) -> void:
 	_ghost.visible = building != null
 	_pegs.hide()
 	if building == null:
@@ -280,7 +282,7 @@ func show_ghost(building: Building, has_drawback := false) -> void:
 	_ghost.mesh = buildings.field_at(building.rect(), 16, building.crop.on_hill) if building.is_field() else buildings.finished(building.kind)
 	_ghost.position = buildings.middle_of(building.rect())
 	_ghost.rotation.y = buildings.facing(building)
-	_tint.albedo_color = POOR_PLAN_TINT if has_drawback else PLAN_TINT
+	_tint.albedo_color = Palette.BAD_GHOST if is_refused else POOR_PLAN_TINT if has_drawback else PLAN_TINT
 	for i in _ghost.mesh.get_surface_count():
 		_ghost.set_surface_override_material(i, _tint)
 	if _ghost.mesh.get_surface_count() > 1:  # Leave out the ground under it. The outline shows that.
@@ -434,7 +436,7 @@ func show_arcs(rect: Rect2i, kind: String, what: int, helped: Dictionary[int, fl
 		sources[here - aside] = Signs.giving(kind)
 	for id: int in bad:
 		made.append([here + aside, _heart_of(id), ArcsView.HARMS])
-		sources[here + aside] = Signs.harming(Nuisance.FROM[kind])
+		sources[here + aside] = Signs.harming(Nuisance.FROM.get(kind, Nuisance.Kind.FILTH))
 	for id in harmed_by:
 		if buildings.drawn.has(id):
 			made.append([_heart_of(id), here + aside, ArcsView.HARMS])
@@ -611,6 +613,20 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		var place := sim.building_by_id(id)
 		if place != null:
 			signs.hang("gap %d %d" % [gap_part, id], Signs.LACKS[gap_part], eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
+	var above: Dictionary[int, int] = {}  # More than one of them over the same place.
+	for source in sick_from:
+		var id: int = source["place"]
+		var at: Array[Vector3] = []
+		if id != 0:
+			at.append(buildings.middle_of(sim.building_by_id(id).rect()))
+		elif source["of"] == Settler.Cause.BODIES:
+			for body in sim.bodies:
+				at.append(land.place(Vector2(Burial.where(sim, body))))
+		elif not camp.tents.is_empty():
+			at.append(land.place(Vector2(camp.tents.keys()[0])))
+		for i in at.size():
+			signs.hang("sick %d %d %d" % [id, source["of"], i], Signs.SICKENS[source["group"]], eye, at[i] + Vector3.UP * (1.6 + 1.5 * above.get(id, 0)), 1.0, false, source["count"])
+		above[id] = above.get(id, 0) + 1
 	for id in watered if not sim.picks_work else []:
 		var place := sim.building_by_id(id)
 		if place != null:
@@ -627,6 +643,9 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		signs.hang("trade", Signs.Kind.TRADE, eye, people.visitors[0].root.position + Vector3.UP * 1.2)
 	if sim.settler_by_id(pointed_at) != null:
 		signs.hang("pointer", Signs.Kind.POINTER, eye, people.middle_of(pointed_at) + Vector3.UP * 0.5)
+	for id in on_rounds:
+		if sim.settler_by_id(id) != null and people.middle_of(id) != Vector3.ZERO:
+			signs.hang("rounds %d" % id, Signs.Kind.POINTER, eye, people.middle_of(id) + Vector3.UP * 0.5, 1.0, true)
 	signs.finish()
 	hearts.show_state(sim, eye, buildings, get_process_delta_time())
 	bars.show_state(sim, eye, func(building: Building) -> Vector3: return buildings.middle_of(building.rect()) + Vector3.UP * 1.35)

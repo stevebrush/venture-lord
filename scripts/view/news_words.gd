@@ -11,7 +11,24 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
+
+## What the foot of the screen says where people choose their own work: only what has just happened, that the player should do something
+## about, and that no sign on the map says already. Everything else is only on the desk's Messages page. With each is how many days
+## must pass before the same thing is said again. See "Telling the player" in CLAUDE.md.
+const MESSAGES := {
+	"raid": 0,  ## They are here.
+	"well_bad": 0,  ## Dig another.
+	"staff_unpaid": 0, "staff_lost": 0,  ## Hire someone.
+	"theft": 20, "vandals": 20,  ## Hire a watchman, or another.
+	"sick": 20,  ## Something new makes people sick, and can be put right.
+	"hard_frost": 0,  ## Only if anyone is without a roof or a fire.
+	"fished_out": 0, "hunted_out": 0,  ## Move them.
+	"catch_bad": 60,  ## A smokehouse, or fewer people fishing.
+	"far_smoke": 0,  ## Somewhere new to go.
+}
+
 
 ## News from the fields, and whether it is bad.
 const FIELD_NEWS := {
@@ -46,6 +63,16 @@ static func of(sim: Colony, items: Array[Dictionary]) -> Array[Dictionary]:
 		for line in _lines(sim, item, bad):
 			told.append({"text": line, "day": on, "bad": bad[0], "item": item})
 	return told
+
+
+## Whether to say something at the foot of the screen, given the day that each kind was last said.
+static func is_message(sim: Colony, item: Dictionary, said_on: Dictionary[String, int]) -> bool:
+	var kind: String = item["kind"]
+	if not sim.picks_work:
+		return true
+	if not MESSAGES.has(kind) or kind == "hard_frost" and item["exposed"] == 0 or kind == "sick" and int(item["of"]) == Settler.Cause.CHANCE:
+		return false
+	return not said_on.has(kind) or MESSAGES[kind] == 0 or sim.day() - said_on[kind] >= MESSAGES[kind]
 
 
 ## Whether there is still something to show the player.
@@ -85,8 +112,11 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 	elif item["kind"] == "theft":
 		lines.append("A barrel of food has gone from the %s. Nobody saw who took it." % item["store"].to_lower())
 		bad = true
+	elif item["kind"] == "vandals":
+		lines.append("Somebody has smashed up the %s in the night. Nobody saw who." % item["name"].to_lower())
+		bad = true
 	elif item["kind"] == "caught":
-		lines.append("The watch caught %s stealing from the %s, and had the thief whipped.%s" % [item["name"], item["store"].to_lower(), WHY_STOLEN.get(int(item.get("why", -1)), "")])
+		lines.append("The watch caught %s %s the %s, and had them whipped.%s" % [item["name"], "smashing up" if item.get("smashed", false) else "stealing from", item["store"].to_lower(), WHY_STOLEN.get(int(item.get("why", -1)), "")])
 	elif item["kind"] == "deserted":
 		var took: String = {B.Good.AXE: ", taking an axe", B.Good.MUSKET: ", taking a fowling piece", B.Good.HOOKS: ", taking fish hooks"}.get(item["took"], "")
 		lines.append("%s has run off to the %s%s. They will hear how things are with us." % [item["name"], item["to"], took])

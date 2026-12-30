@@ -157,13 +157,13 @@ func test_life_stores_even_out() -> void:
 
 func test_life_marsh() -> void:
 	var sim := _survival()
-	for kind: String in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.INFIRMARY, Defs.BUNKHOUSE, Defs.STOREHOUSE]:
+	for kind: String in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.SICK_HOUSE, Defs.BUNKHOUSE, Defs.STOREHOUSE]:
 		var place := Building.new()
 		place.kind = kind
 		place.boggy = true
 		check_eq(place.is_bad_on_marsh(true), kind != Defs.STOREHOUSE, "%s on marsh" % kind)
 		check_eq(place.is_bad_on_marsh(false), kind == Defs.BUNKHOUSE, "%s on marsh at Jamestown" % kind)
-	var ward := _stand(sim, Defs.INFIRMARY)
+	var ward := _stand(sim, Defs.SICK_HOUSE)
 	var ill := sim.settlers[0]
 	ill.sick = 5
 	ill.task = Settler.Task.VISIT
@@ -175,10 +175,10 @@ func test_life_marsh() -> void:
 	check_eq(Needs.danger(sim, ill), 85, "in a bed on marsh")
 
 
-## The sick go to the closest infirmary with a bed, however far off it is.
+## The sick go to the closest sick house with a bed, however far off it is.
 func test_life_ward_reach() -> void:
 	var sim := _survival()
-	var ward := _stand(sim, Defs.INFIRMARY, 30)
+	var ward := _stand(sim, Defs.SICK_HOUSE, 30)
 	var ill := sim.settlers[0]
 	ill.sick = 5
 	ill.pos = Vector2(sim.map.start)

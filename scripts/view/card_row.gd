@@ -21,11 +21,9 @@ const PADDING := 12.0
 ## What each is called, if it isn't somebody, what they bring, and the building to show.
 const SAYS := {
 	Cards.Card.SMOKER: ["", "A smokehouse, where fish and venison are made to keep.", Defs.SMOKEHOUSE],
-	Cards.Card.HUNTSMAN: ["", "A hunter's camp. Deer from the woods, and geese in winter, when there are no fish.", Defs.HUNTING_CAMP],
 	Cards.Card.STOREKEEPER: ["", "Tight casks and cats for your storehouses. Half as much spoils, and rats get half as much.", Defs.STOREHOUSE],
 	Cards.Card.BAKER: ["", "Ovens. A cook fire by a well can become a kitchen, with better meals.", Defs.KITCHEN],
 	Cards.Card.MASON: ["", "Stone round wells, which keeps them fit to drink in summer. And brick, for homes with clapboard walls.", Defs.WELL],
-	Cards.Card.SURGEON: ["", "An infirmary, with beds for the sick. Fewer of them die.", Defs.INFIRMARY],
 	Cards.Card.BREWER: ["", "A public house. Ale and good company lift people's spirits.", Defs.PUBLIC_HOUSE],
 	Cards.Card.CHAPLAIN: ["", "A chapel, which eases grief, and someone to read the prayers in it.", Defs.CHAPEL],
 	Cards.Card.CONSTABLE: ["", "A watch house. Its men go round the stores, catch thieves, and clear up after them.", Defs.WATCH_HOUSE],

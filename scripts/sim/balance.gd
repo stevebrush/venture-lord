@@ -272,7 +272,7 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
-	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10, Complaint.ROBBED: -8,
+	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10, Complaint.ROBBED: -12,
 }
 ## With no company they mind it a point more for every so many days, up to a most. Where people choose their own work.
 const LONELIER_EVERY := 4
@@ -536,7 +536,7 @@ const RILL := 9  ## Tiles that its water runs before the ground drinks it.
 ## slowly. Above SICKENS_AT, each day has SICK_ODDS chances in 100,000 for every point over.
 const MARSH_AIR := 35  ## Added each day for anyone living on marsh.
 const MARSH_MEALS := 50  ## Percent of that for each day's worth of food eaten at a fire on marsh, where people choose their own work.
-const MARSH_WARD := 50  ## Percent of the good that an infirmary does, on marsh.
+const MARSH_WARD := 50  ## Percent of the good that a sick house does, on marsh.
 const EVEN_OUT := 20  ## Barrels more in one storehouse than in another, from which people even them out,
 const EVENERS := 4  ## so many at once,
 const EVEN_WITHIN := 40.0  ## between stores no farther apart than this.
@@ -810,6 +810,7 @@ const RATS_SHUN := 10
 const RATS_ROAM := 8.0
 const NUISANCE_WITHIN := 5.0  ## Cells that hogs, graves and smoke bother others within, where people choose their own work. See nuisance.gd.
 const HOG_AIR := 35  ## Added each day for anyone living by hogs, as on marsh,
+const WARD_AIR := 35  ## The same for a home by a sick house with anyone in it,
 const HOG_MEALS := 50  ## and percent of that for each day's worth of food eaten by them.
 const SMOKED_REST := 75  ## Percent of the rest that they get in a bunkhouse in the smoke.
 const RATS_BOTHER := 50

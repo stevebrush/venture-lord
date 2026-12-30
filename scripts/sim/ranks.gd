@@ -16,10 +16,10 @@ const Standing := preload("res://scripts/sim/standing.gd")
 enum Rank { CAMP, SETTLEMENT, TOWN, CHARTERED }
 enum Goal { STOREHOUSE, BEDS, PRAYER, FOOD, PEOPLE, CHAPEL, PUBLIC_HOUSE, HOMESTEADS, NOBODY_STARVED, WALLED, CARGOES }
 
-## What each rank takes, and how much of it. 0 for BEDS is one for everyone, and for WALLED all that should be.
+## What each rank takes, and how much of it. FOOD is in barrels. 0 for BEDS is one for everyone, and for WALLED all that should be.
 const NEEDS := {
-	Rank.SETTLEMENT: {Goal.STOREHOUSE: 1, Goal.BEDS: 0, Goal.PRAYER: 1, Goal.FOOD: 30},
-	Rank.TOWN: {Goal.PEOPLE: 150, Goal.CHAPEL: 1, Goal.PUBLIC_HOUSE: 1, Goal.FOOD: 60},
+	Rank.SETTLEMENT: {Goal.STOREHOUSE: 1, Goal.BEDS: 0, Goal.PRAYER: 1, Goal.FOOD: 250},
+	Rank.TOWN: {Goal.PEOPLE: 150, Goal.CHAPEL: 1, Goal.PUBLIC_HOUSE: 1, Goal.FOOD: 500},
 	Rank.CHARTERED: {Goal.PEOPLE: 220, Goal.HOMESTEADS: 5, Goal.NOBODY_STARVED: 365, Goal.CARGOES: 3, Goal.WALLED: 0},
 }
 ## What the palisade of a chartered town has to protect. Farms and camps belong outside it.
@@ -58,7 +58,7 @@ static func progress(sim: Colony, goal: Goal) -> Vector2i:
 		Goal.PRAYER:
 			return Vector2i(mini(1, _count(sim, Defs.SAIL_CHURCH) + _count(sim, Defs.CHAPEL)), wanted)
 		Goal.FOOD:
-			return Vector2i(int(Food.days_of_food(sim)), wanted)
+			return Vector2i(sim.total_food(), wanted)
 		Goal.PEOPLE:
 			return Vector2i(sim.settlers.size(), wanted)
 		Goal.CHAPEL:

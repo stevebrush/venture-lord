@@ -2,6 +2,7 @@ extends "res://tests/test_colony.gd"
 ## Those who offer to stay off each ship, what they bring, and how long wells last, where people choose their own work.
 
 const Cards := preload("res://scripts/sim/cards.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
@@ -66,9 +67,9 @@ func test_cards_what_there_is_at_the_landing() -> void:
 	sim.ranked_on = [1, 2]
 	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.NONE, "what a tar kiln waits for in a town")
 	sim.ranked_on.clear()
-	for kind: String in [Defs.WORKSHOP, Defs.SAIL_CHURCH]:
+	for kind: String in [Defs.WORKSHOP, Defs.SAIL_CHURCH, Defs.HUNTING_CAMP]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
-	for kind: String in [Defs.HUNTING_CAMP, Defs.SMOKEHOUSE, Defs.INFIRMARY, Defs.PUBLIC_HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:
+	for kind: String in [Defs.SMOKEHOUSE, Defs.PUBLIC_HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.CARD, "what a %s waits for" % kind)
 	for seed_value: int in [42, 3, 7]:
 		var map := _survival(seed_value).map
@@ -87,7 +88,6 @@ func test_cards_first_hand() -> void:
 	check(sim.hand.is_empty(), "somebody offers before she sails")
 	_run_until(sim, func() -> bool: return not sim.hand.is_empty(), 3)
 	check_eq(sim.hand.size(), 3, "how many offer")
-	check(_dealt(sim).has(Cards.Card.HUNTSMAN), "the huntsman isn't among the first")
 	check(_dealt(sim).has(Cards.Card.SMOKER) and _dealt(sim).has(Cards.Card.STOREKEEPER), "nobody has an answer to food that spoils")
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
@@ -108,7 +108,7 @@ func test_cards_deals() -> void:
 	sim.hands = 1
 	sim.tick_count = 80 * B.TICKS_PER_DAY
 	Cards.deal(sim, false)
-	check(_dealt(sim).has(Cards.Card.MASON) and _dealt(sim).has(Cards.Card.SURGEON), "nobody has an answer to the sickness of August")
+	check(_dealt(sim).has(Cards.Card.MASON), "nobody has an answer to the sickness of August")
 	check(not _dealt(sim).has(Cards.Card.CONSTABLE), "a constable offers where nobody has stolen")
 	check(not _dealt(sim).has(Cards.Card.WHEELWRIGHT) and not _dealt(sim).has(Cards.Card.JOINER), "someone offers who needs a workshop")
 	sim.tick_count = 150 * B.TICKS_PER_DAY
@@ -130,21 +130,17 @@ func test_cards_deals() -> void:
 	check_eq([sim.copper, sim.casks, sim.seeds[0], sim.settlers.size()], [had[0] + Cards.COPPER, had[1] + Cards.CASKS, had[2] + Cards.SEED, had[3] + Cards.HANDS], "what the goods bring")
 
 
-## The huntsman is there on the first day and with every ship in October and November, until he is taken.
-func test_cards_huntsman() -> void:
-	for seed_value in 12:
-		var sim := _survival(seed_value)
-		Cards.deal(sim, false)
-		check(_dealt(sim).has(Cards.Card.HUNTSMAN) and sim.hand.size() == 3, "map %d: the first are %s" % [seed_value, _dealt(sim)])
-		for day: int in [141, 170, 200]:  # From 1 October to 30 November.
-			sim.tick_count = day * B.TICKS_PER_DAY
-			for are_pleased: bool in [false, true]:
-				Cards.deal(sim, are_pleased)
-				check(_dealt(sim).has(Cards.Card.HUNTSMAN) and sim.hand.size() == (4 if are_pleased else 3), "map %d, %s: they are %s" % [seed_value, "day %d" % day, _dealt(sim)])
-		sim.apply_command({"type": "choose_card", "place": _dealt(sim).find(Cards.Card.HUNTSMAN)})
-		check_eq(Construction.waits_for(sim, Defs.HUNTING_CAMP), Defs.Unlock.NONE, "what a hunter's camp waits for once he has come")
-		Cards.deal(sim, false)
-		check(not _dealt(sim).has(Cards.Card.HUNTSMAN), "he comes twice")
+## A hunter's camp takes no card: an adviser brings it up before the fish leave, or once food runs short.
+func test_cards_hunters_camp() -> void:
+	var sim := _survival()
+	sim.needs_off = false
+	check(Construction.waits_for(sim, Defs.HUNTING_CAMP) != Defs.Unlock.NONE, "it is there from the start")
+	sim.buildings[0].add(B.Good.FOOD, 2000)
+	check(not Warnings.is_so(sim, Warnings.Kind.HUNT), "it is brought up in May, with plenty to eat")
+	sim.tick_count = 115 * B.TICKS_PER_DAY
+	check(Warnings.is_so(sim, Warnings.Kind.HUNT), "nobody brings it up in September")
+	Warnings.say(sim, Warnings.Kind.HUNT, Defs.HUNTING_CAMP)
+	check_eq(Construction.waits_for(sim, Defs.HUNTING_CAMP), Defs.Unlock.NONE, "what it waits for after that")
 
 
 ## Small ships, about every fifty days, and one window for each.
@@ -231,9 +227,26 @@ func test_cards_wells() -> void:
 	well.dug = 60
 	check_eq([at.call(61), at.call(150), at.call(425), at.call(500), at.call(60 + Fittings.LINED_LASTS)], [B.Water.POOR, B.Water.SWEET, B.Water.POOR, B.Water.SWEET, B.Water.FOUL], "a lined one, in July, October, the next July, October and two years on")
 	well.sweet = true
-	check_eq([at.call(61), at.call(425), at.call(60 + 3 * Fittings.LINED_LASTS)], [B.Water.SWEET, B.Water.SWEET, B.Water.SWEET], "a lined one in a hollow")
+	check_eq([at.call(61), at.call(425), at.call(60 + 2 * Fittings.LINED_LASTS)], [B.Water.SWEET, B.Water.SWEET, B.Water.FOUL], "a lined one in a hollow")
 	well.fitted = false
-	check_eq([at.call(61), at.call(425), at.call(60 + Fittings.LINED_LASTS)], [B.Water.SWEET, B.Water.SWEET, B.Water.FOUL], "one in a hollow with no lining")
+	check_eq([at.call(61), at.call(425), at.call(60 + Fittings.LINED_LASTS)], [B.Water.POOR, B.Water.POOR, B.Water.FOUL], "one in a hollow with no lining")
+	var before := Fittings.days_left(sim, well)
+	sim.tick_count = 100 * B.TICKS_PER_DAY
+	before = Fittings.days_left(sim, well)
+	for i in 4:
+		_put_by(sim, Defs.HUT, well.cell + Vector2i(3 * i - 4, 4), 910 + i)
+	check_eq(Fittings.days_left(sim, well), ceili(before / 3.0), "with four huts beside it")
+	well.fitted = true
+	check_eq(Fittings.ages(sim, well), 1, "how fast one lined with stone ages by them")
+
+
+func _put_by(sim: Colony, kind: String, cell: Vector2i, id: int) -> void:
+	var made := Building.new()
+	made.id = id
+	made.kind = kind
+	made.cell = cell
+	made.done = true
+	sim.buildings.append(made)
 
 
 ## The second set comes only to a settlement, and only where they would be of use.

@@ -83,7 +83,7 @@ static func has_inspections(building: Building) -> bool:
 
 ## Whether there is something here that the player should see to, for a dot on its tab.
 static func is_wanting(sim: Colony, building: Building) -> bool:
-	return building.broken and not Repairs.is_seen_to(sim) or not building.renewing and Repairs.down_time(sim, building) >= Repairs.MUCH_DOWN
+	return not building.renewing and (building.broken and not Repairs.is_seen_to(sim) or Repairs.down_time(sim, building) >= Repairs.MUCH_DOWN)
 
 
 ## What it says, with the "button" that each may have, which goes in the bar at the top of the window.
