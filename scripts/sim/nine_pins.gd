@@ -15,6 +15,7 @@ const Needs := preload("res://scripts/sim/needs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 const REACH := B.PINS_WITHIN  ## Cells that anyone comes from.
@@ -65,7 +66,7 @@ static func calls(sim: Colony, settler: Settler) -> Building:
 	if not is_match(sim) or settler.needs[Needs.Need.COMPANY] + Needs.WORTH_GOING > MATCH_GIVES:
 		return null
 	var site := sim.building_by_id(settler.site)
-	if site != null and (is_one(site) or Homesteads.is_one(site) or site.job() in Worship.KEEP_WORKING):
+	if site != null and (is_one(site) or Homesteads.is_one(site) or Staff.is_place(sim, site) or site.job() in Worship.KEEP_WORKING):
 		return null
 	for court in sim.buildings:
 		if (

@@ -17,6 +17,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const RowGrid := preload("res://scripts/view/row_grid.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
@@ -26,7 +27,7 @@ const Winter := preload("res://scripts/sim/winter.gd")
 const TABS := {Tab.GOODS: "Goods", Tab.BUILDINGS: "Buildings"}
 const WIDTH := 560.0
 const JUDGE_EVERY := 500  ## Milliseconds.
-const HEIGHT := 300.0
+const LONGEST := 372.0  ## How tall the list is before it scrolls.
 
 var buildings: Dictionary[int, Dictionary] = {}  ## Building id to its row.
 
@@ -43,16 +44,17 @@ func _init() -> void:
 	_title.text = "Stores"
 	_tabs = Widgets.tabs(body, TABS, func(tab: int) -> void: _tab = tab as Tab)
 	_goods = RowGrid.new()
-	_goods.custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	_goods.custom_minimum_size.x = WIDTH
 	body.add_child(_goods)
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	_scroll.custom_minimum_size.x = WIDTH
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(_scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 1)
 	_scroll.add_child(_list)
+	fit(_scroll, _list, LONGEST)
 
 
 func _turn_to_first_tab() -> void:
@@ -98,6 +100,8 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 		{"heading": "Lumber", "text": lumber},
 		{"heading": "Food", "text": food},
 	]
+	if Staff.all(sim) > 0:
+		rows.append({"heading": "Pay", "text": "%s a week, for those you have hired" % Widgets.barrels(Staff.all(sim))})
 	if sim.picks_work:  # One number for all that is lost. Each store says why.
 		rows.append({"heading": "Loses", "text": Widgets.sentence(Widgets.weekly(roundi(Food.lost_a_week(sim) * 10.0)))})
 	var bad := 0 if sim.picks_work else sim.total_bad()
@@ -181,6 +185,8 @@ func _state(sim: Colony, building: Building) -> String:
 		if building.kind == Defs.FISHING_STAGE and Fishing.season(sim) == Fishing.Season.NONE:
 			return "No fish at this time of year"
 		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "Nothing to hunt, for now"
+	if Staff.is_place(sim, building):
+		return "%d of %d hired" % [sim.workers_at(building.id).size(), Staff.places(building)]
 	if building.done and building.kind == Defs.WATCH_HOUSE:
 		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]
 	if building.done and building.kind == Defs.WATER_HOUSE:

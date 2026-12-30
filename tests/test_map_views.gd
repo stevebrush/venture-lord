@@ -13,12 +13,20 @@ const Main := preload("res://scripts/view/main.gd")
 const NeedToggles := preload("res://scripts/view/need_toggles.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Outline := preload("res://scripts/view/map/outline.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const REACH: Array[String] = [Defs.COOK_FIRE, Defs.BUNKHOUSE, Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.WELL, Defs.SMOKEHOUSE, Defs.WATCH_HOUSE, Defs.PUBLIC_HOUSE, Defs.HOG_PEN]
+const REACH: Array[String] = [Defs.COOK_FIRE, Defs.BUNKHOUSE, Defs.SAIL_CHURCH, Defs.WELL, Defs.SMOKEHOUSE, Defs.PUBLIC_HOUSE, Defs.HOG_PEN]
+
+
+## A white picture has to stand out on every color that a sign can have.
+func test_signs_can_be_read() -> void:
+	for ground: Color in [Palette.GOOD_SIGN, Palette.POOR_SIGN, Palette.BAD_SIGN, Palette.MISSING_SIGN, Palette.NEWS_SIGN]:
+		var contrast := (Palette.ON_SIGN.srgb_to_linear().get_luminance() + 0.05) / (ground.srgb_to_linear().get_luminance() + 0.05)
+		check(contrast >= 3.0, "white on %s is only %.1f times as bright" % [ground, contrast])
 
 
 ## Whatever else the map is showing, a building that reaches others has a line round how far.
@@ -60,11 +68,26 @@ func test_map_lines() -> void:
 	main._shows_tracks = false
 	main.put_tool_away()
 	main._view = NeedToggles.NONE
-	for kind: String in [Defs.COOK_FIRE, Defs.WORKSHOP]:
+	for kind: String in [Defs.COOK_FIRE]:
 		main._selected = sim.buildings.filter(func(each: Building) -> bool: return each.kind == kind)[0].id
 		await process_frame
 		await process_frame
 		check(not main._helped.is_empty() and main._map.arcs.visible, "no arrows from a %s" % kind)
+	# A store with next to no rats yet says whom they will bother, with one picture where its arrows begin.
+	sim.rats_from = maxi(sim.rats_from, 0)
+	var store := _put(sim, Defs.STOREHOUSE)
+	var home := _put(sim, Defs.BUNKHOUSE, store.cell)
+	for each: Building in [store, home]:
+		main._selected = each.id
+		main._effects_for = []
+		await process_frame
+		await process_frame
+		var other := home if each == store else store
+		if Nuisance.harmed_by(sim, store.kind, store.rect()).has(home):
+			check(main._harmed.has(other.id) or main._harmed_by.has(other.id), "no red arrow between a store and a bunkhouse, with the %s chosen" % each.kind)
+			check(main._map.arcs._pictures.any(func(picture: Sprite3D) -> bool: return picture.visible), "nothing says what the arrows are for")
+		else:
+			check(false, "the store and the bunkhouse are too far apart to test")
 	main.put_tool_away()
 	main._selected = 0
 	await process_frame
@@ -90,7 +113,6 @@ func _look_at_bands(main: Main) -> void:
 		main._show_effects(fire.cell + sim.map.inland() * far)
 		var band: Dictionary = main._map.bands._bands[JobRating.Part.FOOD]
 		check_eq(band["torn"] >= 0.0, far == 40, "whether a band %d cells long has snapped" % far)
-		check_eq(main._too_far.has(JobRating.Part.FOOD), far == 40, "whether food %d cells away is too far" % far)
 	main._show_effects(fire.cell + sim.map.inland() * 3)
 	check(main._map.bands._bands[JobRating.Part.FOOD]["torn"] < 0.0, "a band doesn't catch again")
 	main.set_tool(Hud.Tool.BUILD, Defs.COOK_FIRE)
@@ -99,7 +121,21 @@ func _look_at_bands(main: Main) -> void:
 	main.set_tool(Hud.Tool.LOOK)
 	main._selected = _put(sim, Defs.LUMBER_CAMP).id
 	main._show_effects(Vector2i.ZERO)
-	check(main._map.bands.visible, "a work site that is chosen has no bands")
+	check_eq(main._map.bands._bands.size(), 4, "how many bands a work site that is chosen has")
+	sim.buildings.assign(sim.buildings.filter(func(each: Building) -> bool: return each.kind != Defs.PUBLIC_HOUSE))
+	sim.revision += 1
+	main._show_effects(Vector2i.ZERO)
+	check(main._map.bands._bands[JobRating.Part.COMPANY]["torn"] >= 0.0, "a public house that isn't there has no snapped band")
+	# With none of the four anywhere, all of them can still be told apart.
+	sim.buildings.assign(sim.buildings.filter(func(each: Building) -> bool: return JobRating.part_of(each.kind) < 0))
+	sim.revision += 1
+	main._show_effects(Vector2i.ZERO)
+	var angles := main._map.bands._bands.values().map(func(band: Dictionary) -> float: return band["angle"])
+	check_eq(angles.size(), 4, "how many bands there are with none of the four")
+	for i in angles.size():
+		for j in i:
+			check(absf(angle_difference(angles[i], angles[j])) > 0.5, "two bands cover each other: %s" % [angles])
+	sim.buildings.append(fire)
 	main._selected = fire.id
 	main._show_effects(Vector2i.ZERO)
 	check(not main._map.bands.visible, "a cook fire that is chosen has bands")
@@ -141,8 +177,10 @@ func _look_at_colors(main: Main) -> void:
 	check_eq(main._color_for(plan), Outline.GOOD, "a cook fire with foul water")
 
 
-func _put(sim: Colony, kind: String) -> Building:
-	for cell in WorldMap.cells_in(Rect2i(sim.map.landing + sim.map.inland() * 14, Vector2i.ONE).grow(16)):
+## Close by some cell, or else anywhere inland.
+func _put(sim: Colony, kind: String, by := -Vector2i.ONE) -> Building:
+	var round_it := Rect2i(sim.map.landing + sim.map.inland() * 14, Vector2i.ONE).grow(16) if by == -Vector2i.ONE else Rect2i(by, Vector2i.ONE).grow(7)
+	for cell in WorldMap.cells_in(round_it):
 		if Construction.placement_problem(sim, kind, cell) == "":
 			var built := Construction.add_building(sim, kind, cell, 0)
 			built.delivered = int(built.def()["timber"])

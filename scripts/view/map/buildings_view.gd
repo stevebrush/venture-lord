@@ -1,6 +1,7 @@
 extends Node3D
 ## Every building, the goods lying about, and the corn in the fields.
 
+const Palette := preload("res://scripts/view/palette.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -45,11 +46,11 @@ class Drawn:
 const ALL := 1 << 40
 const BARS_OUT := 0.22  ## How far before a building they stand.
 const RUIN := 0.7  ## How much of a building is left when it is one.
-const POINTED_OUT := Color(1.0, 0.96, 0.82, 0.9)
+const POINTED_OUT := Color(Palette.CHOSEN, 0.9)
 
 var drawn: Dictionary[int, Drawn] = {}
 var lying_until := ALL  ## The id of the first body not to show yet, as a fight is still going on round it.
-const GIVER := Color(0.16, 0.50, 1.0)
+const GIVER := Palette.NEWS
 const TINT := preload("res://scripts/view/map/tint.gdshader")
 const TINTED := 0.3
 

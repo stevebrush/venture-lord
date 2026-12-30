@@ -237,7 +237,13 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 		lines.append("%s has gone to live with the neighbors, and will speak for you there." % item["name"] if int(item["card"]) == Cards.Card.INTERPRETER else ("%s, a %s, has come to stay with his wife." if int(item["card"]) == Cards.Card.PLANTERS else "%s, a %s, has come to stay.") % [item["name"], Cards.CARDS[int(item["card"])]["trade"]])
 	elif item["kind"] == "broke":
 		var after := "has broken down, and leaks" if item["is_home"] else "has broken down, and is easy to climb" if item["is_wall"] else "has broken down, and has closed"
-		lines.append("The %s %s.%s" % [item["name"].to_lower(), after, "" if item["seen_to"] else " No carpenters reach it."])
+		lines.append("The %s %s.%s" % [item["name"].to_lower(), after, "" if item["seen_to"] else " There are no carpenters to fix it."])
+		bad = true
+	elif item["kind"] == "staff_lost":
+		lines.append("The %s has lost someone, and %s. You can hire another." % [item["place"].to_lower(), "nobody is left" if item["left"] == 0 else "%d of %d are left" % [item["left"], item["of"]]])
+		bad = true
+	elif item["kind"] == "staff_unpaid":
+		lines.append("There is no food to pay those at the %s, and they have gone back to town." % item["place"].to_lower())
 		bad = true
 	elif item["kind"] == "opened":
 		lines.append(("The %s is fixed, and open again." if item["was_shut"] else "The %s is fixed.") % item["name"].to_lower())

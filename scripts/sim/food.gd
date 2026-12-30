@@ -26,6 +26,7 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Meals := preload("res://scripts/sim/meals.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -77,9 +78,9 @@ static func days_of_meals(sim: Colony) -> float:
 static func eaten_a_day(sim: Colony) -> float:
 	var daily := 0.0
 	for settler in sim.settlers:
-		if settler.site >= 0 and not Homesteads.is_settled(sim, settler):  # Explorers eat what they took with them.
+		if settler.site >= 0 and not Homesteads.is_settled(sim, settler) and not Staff.is_hired(sim, settler):  # Explorers eat what they took with them.
 			daily += settler.effort() * B.TICKS_PER_DAY
-	return daily * mini(100, B.RATIONS[sim.ration]) / 100.0
+	return daily * mini(100, B.RATIONS[sim.ration]) / 100.0 + Staff.all(sim) * Kitchens.barrel_lasts(sim) / float(Staff.WEEK)
 
 
 static func count_hungry(sim: Colony) -> int:

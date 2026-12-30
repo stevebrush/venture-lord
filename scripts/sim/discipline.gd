@@ -8,6 +8,7 @@ extends RefCounted
 ## puts thieves off, and catch most of those who try. Those caught are whipped, which
 ## puts the rest off for a while. Keeping the Sabbath makes all of it rarer.
 
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -21,6 +22,10 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
+
+
+const SEES := 9.0  ## Cells that a watchman sees a thief from, where they go round the whole town,
+const LATELY := 3  ## and days that a place is the quieter for one having been there.
 
 
 ## The chance, in 10,000, that someone sets out to steal today.
@@ -40,7 +45,10 @@ static func theft_odds(sim: Colony, settler: Settler) -> int:
 
 
 ## A staffed watch house close enough to a store to guard it, or null.
+## Where people are hired it is one whose man is close by just now, as they walk round the whole town.
 static func guard_of(sim: Colony, store: Building) -> Building:
+	if sim.picks_work:
+		return _man_near(sim, store)
 	for house in sim.buildings:
 		if house.kind != Defs.WATCH_HOUSE or not house.done:
 			continue
@@ -48,6 +56,24 @@ static func guard_of(sim: Colony, store: Building) -> Building:
 		if on_watch and WorldMap.distance(house.rect().get_center(), store.rect().get_center()) <= B.WATCH_REACH:
 			return house
 	return null
+
+
+static func _man_near(sim: Colony, store: Building) -> Building:
+	for house in sim.buildings:
+		if house.kind != Defs.WATCH_HOUSE or not Staff.is_place(sim, house) or house.broken:
+			continue
+		for id in sim.workers_at(house.id):
+			var man := sim.settler_by_id(id)
+			if man.sick == 0 and not man.refuses and Vector2(man.cell()).distance_to(store.middle()) <= SEES:
+				return house
+	return null
+
+
+## Whether the watch keeps an eye on a building, or where they go round the whole town, whether they have been there lately.
+static func is_watched(sim: Colony, building: Building) -> bool:
+	if sim.picks_work:
+		return sim.tick_count - building.watched_on <= LATELY * B.TICKS_PER_DAY
+	return guard_of(sim, building) != null
 
 
 ## The store a thief would go for: one with food, unguarded if there is one, the landing
@@ -139,6 +165,16 @@ static func steal(sim: Colony, settler: Settler) -> void:
 	settler.path = sim.map.find_path(settler.cell(), _hideout(sim, settler, store))
 
 
+## This month's thieves, and how many of them were caught.
+static func this_month(sim: Colony) -> Vector2i:
+	var got_away := 0
+	var caught := 0
+	for building in sim.buildings:
+		got_away += Tally.of(building, Tally.What.STOLEN, Tally.When.THIS_MONTH)
+		caught += Tally.of(building, Tally.What.CAUGHT, Tally.When.THIS_MONTH)
+	return Vector2i(got_away + caught, caught)
+
+
 ## The watch house takes the thief to its stocks, or its whipping post, to be seen there.
 static func _lead_to_stocks(sim: Colony, settler: Settler, house: Building) -> void:
 	# The stocks stand before it, on the side away from the lookout.
@@ -192,10 +228,12 @@ static func _hideout(sim: Colony, settler: Settler, store: Building) -> Vector2i
 
 ## Patrolmen walk round the stores their watch house guards, stopping at each a while. What thieves have left lying comes first.
 static func find_patrol_work(sim: Colony, settler: Settler, house: Building) -> bool:
-	var mess := Crime.to_clear(sim, settler, house)
+	var mess := Crime.to_clear(sim, settler)
 	if mess != Colony.NOWHERE:
 		_patrol_to(sim, settler, house, mess)
 		return true
+	if sim.picks_work:
+		return _go_the_rounds(sim, settler, house)
 	var rounds: Array[Building] = []
 	for store in sim.buildings:
 		if store.is_food_store() and WorldMap.distance(house.rect().get_center(), store.rect().get_center()) <= B.WATCH_REACH:
@@ -210,6 +248,27 @@ static func find_patrol_work(sim: Colony, settler: Settler, house: Building) -> 
 	return false
 
 
+## They go wherever none of them has been for longest: the stores with food in them, public houses and hog pens.
+static func _go_the_rounds(sim: Colony, settler: Settler, house: Building) -> bool:
+	var stops: Array = []
+	for place in sim.buildings:
+		if not place.done or place.dismantling or place.kind == Defs.OUTPOST:
+			continue
+		if not (place.is_food_store() and place.food() > 0 or place.kind in [Defs.PUBLIC_HOUSE, Defs.HOG_PEN]):
+			continue
+		if not sim.settlers.any(func(each: Settler) -> bool: return each != settler and each.task == Settler.Task.PATROL and each.from_id == place.id):
+			stops.append([place.watched_on, WorldMap.distance(settler.cell(), place.cell), place.id])
+	stops.sort()
+	stops.append([0, 0.0, house.id])
+	for stop: Array in stops:
+		var beside := sim.map.cells_beside(sim.building_by_id(stop[2]).rect()).filter(func(cell: Vector2i) -> bool: return sim.map.is_walkable(cell) and sim.map.reachable(settler.cell(), cell))
+		if not beside.is_empty():
+			_patrol_to(sim, settler, house, beside[sim.rng.randi_range(0, beside.size() - 1)])
+			settler.from_id = stop[2]
+			return true
+	return false
+
+
 static func _patrol_to(sim: Colony, settler: Settler, house: Building, cell: Vector2i) -> void:
 	settler.task = Settler.Task.PATROL
 	settler.to_id = house.id
@@ -219,6 +278,10 @@ static func _patrol_to(sim: Colony, settler: Settler, house: Building, cell: Vec
 
 static func patrol(sim: Colony, settler: Settler) -> void:
 	settler.load += 1
+	if sim.picks_work and settler.from_id > 0:
+		var place := sim.building_by_id(settler.from_id)
+		if place != null:
+			place.watched_on = sim.tick_count
 	if settler.load >= B.PATROL_STINT:
 		if sim.picks_work:
 			Crime.clear(sim, settler.target)

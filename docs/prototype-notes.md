@@ -445,6 +445,20 @@ Steve asked that the player be limited before the first supply, "but only just",
 - *The smokehouse* used to come in March 1608, and has come with the sturgeon on 15 June 1607 since December 2026. See "The smokehouse in the first summer".
 - *History:* the well comes a year early, and the smokehouse and cooperage are the game's. The chapel is about right, as Newport's sailors helped to build a church early in 1608, but the two rough ones of 1607 are missing. The numbers of tools are the game's.
 
+### Hired staff in Survival (December 2026)
+
+Steve saw that there are two kinds of service. A chapel, a cook fire or a bunkhouse matters by where it stands, and has arrows. A watch
+house, a workshop, an infirmary and a graveyard don't: only the walk holds their people back. So those have no reach and no arrows.
+The first three have people whom the player hires, and the building feeds and houses them, which leaves one rule to explain. A barrel a
+week each is about what eight others eat, so that hiring everyone isn't free.
+
+**Measured:** a thief sent out each day for 60 days, in a town with three storehouses up to 32 cells apart, the landing place and a public
+house. A watchman who sees 9 cells: 1 man caught 16% of them, 2 caught 58%, 3 caught 77%, 4 caught 75% and 8 (in two houses) 80%. With
+6 cells, one man caught next to nobody. The chance that anybody sets out to steal was left alone.
+
+Pay is taken from the fullest store, then an outpost, and then the cooks. When it was only from the stores, carpenters left a town that
+had 68 barrels, all of them at the cook fires.
+
 ### Clean water
 
 Built in December 2026. Nine in ten of the dead of the first summer died of the river, and the player could do nothing about it. Steve's idea: a building that stores water, which people carry from a spring that a party finds, with ambushes on the way and towers to guard it. A camp by the springs for the summer was planned first, and dropped: it was a button to send people away, and nothing to play.
@@ -1042,6 +1056,7 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
   - *People:* everyone, their thoughts, how they are and where they work, and a **Jobs** tab: every place with work, how it is going and what it needs. It takes over from the list on the left of the map. The People button shows in red how many places need something.
   - *Stores:* two tabs. Goods (lumber, food, corn, seed, axes, copper) and Buildings. Clicking a building goes to it.
   - *Governor's desk:* the letter of orders from England, rations and other rules, and advice from Captain Hale and Ned Pascoe.
+- **Colors were given one meaning each (December 2026).** They had been doing two jobs, what a thing is (blue for the four needs) and how it is (green for good), so that bread was blue in one place and green in another, and there were some ten reds. Now a color only says how something is; the table is in CLAUDE.md, under "What colors mean", and the colors in `palette.gd`. Brown and gold lost their meanings. For the ground in the view of all four needs, white was tried first: it looked like fog on grass and was gone in snow. A vivid green could be seen on both.
 - **The clock stops only when the player is committing to something:** placing a building, choosing people, trading, or reading a report. Otherwise it runs on while windows are open.
 
 ### Technical Direction

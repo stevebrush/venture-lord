@@ -12,7 +12,7 @@ const EDGES := [24.0, 88.0, 24.0, 74.0]
 const APART := 34.0  ## Points between those along an edge.
 const CLICKED_WITHIN := 18.0
 ## Those that still hang while the map shows where something reaches, or a place for something is being looked for.
-const SAID_IN_QUIET: Array[String] = ["gap", "troubled", "earth", "green", "spring"]
+const SAID_IN_QUIET: Array[String] = ["gap", "earth", "green", "spring"]
 
 var is_quiet := false
 
@@ -47,7 +47,7 @@ func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, stren
 		var shown := get_viewport().get_visible_rect().grow_individual(-EDGES[0], -EDGES[1], -EDGES[2], -EDGES[3])
 		if not shown.has_point(at):
 			_pinned[what] = _place_at_edge(at, shown)
-			_point(what, (at - _pinned[what]).angle())
+			_point(what, (at - _pinned[what]).angle(), Signs.color_of(kind))
 			at = _pinned[what]
 			bob = 0.0
 	if not _pinned.has(what) and _arrows.has(what):
@@ -75,11 +75,11 @@ func _place_at_edge(at: Vector2, shown: Rect2) -> Vector2:
 	return found
 
 
-func _point(what: String, angle: float) -> void:
+func _point(what: String, angle: float, color: Color) -> void:
 	if not _arrows.has(what):
 		var arrow := Polygon2D.new()
 		arrow.polygon = PackedVector2Array([Vector2(23, 0), Vector2(14, -6), Vector2(14, 6)])
-		arrow.color = Color(0.40, 0.09, 0.06)
+		arrow.color = color
 		arrow.scale = Vector2.ONE * Pen.DETAIL  # The sign itself is shrunk.
 		_signs[what].add_child(arrow)
 		_arrows[what] = arrow

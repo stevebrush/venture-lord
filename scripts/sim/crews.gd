@@ -22,6 +22,7 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const Planters := preload("res://scripts/sim/planters.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -174,6 +175,8 @@ static func crew_to_choose(sim: Colony, building: Building) -> int:
 ## Whether there is work here and nobody to do it, or some are missing and there
 ## are idle people who could take their place.
 static func needs_people(sim: Colony, building: Building) -> bool:
+	if Staff.is_place(sim, building):
+		return not building.was_staffed and not building.broken and sim.workers_at(building.id).is_empty()
 	if sim.picks_work:
 		return building.missed >= Choosing.MISSED and Choosing.is_wanted(sim, building) and sim.workers_at(building.id).is_empty()
 	if building.job() == Defs.Job.GUARD:
@@ -391,7 +394,7 @@ static func can_be_called(sim: Colony, settler: Settler) -> bool:
 		return true
 	var site := sim.building_by_id(settler.site)
 	return (
-		sim.picks_work and site != null and not Homesteads.is_one(site) and settler.sick == 0 and not settler.refuses and settler.carrying == B.Good.NONE
+		sim.picks_work and site != null and not Homesteads.is_one(site) and not Staff.is_place(sim, site) and settler.sick == 0 and not settler.refuses and settler.carrying == B.Good.NONE
 		and site.job() not in [Defs.Job.COOK, Defs.Job.GUARD, Defs.Job.BURY]
 	)
 

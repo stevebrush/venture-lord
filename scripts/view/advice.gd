@@ -292,7 +292,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			var priest := Worship.chaplain(sim)
 			return _says("A few of the men are disgruntled", Widgets.SOLDIER, "A few of the men are out of sorts. It's nothing yet, but I've seen where it goes. %s an old sail to hang between some trees, with logs to sit on, so that they've somewhere to stand together and hear a psalm. I'd give %s it." % (["%s has asked me for" % priest.name, "him"] if priest != null else ["Some of the men ask for", "them"]))
 		Warnings.Kind.WORN:
-			return _says("Things are wearing out", Widgets.SAILOR, "We put it all up in green wood, and it shows. There's boards working loose already, and one day something will give. Build a workshop. Its carpenters will look over whatever stands near it, and fix what breaks.")
+			return _says("Things are wearing out", Widgets.SAILOR, "We put it all up in green wood, and it shows. There's boards working loose already, and one day something will give. Build a workshop. Hire carpenters for it, and they will look over the town, and fix what breaks.")
 		Warnings.Kind.STORE:
 			return _says("They say you keep a private store", Widgets.SOLDIER, "I'll say it to your face, as nobody else will. They're saying that you dine on beef and good wine behind that door, while they bury each other. I know what's in there: a dozen barrels, that you'd put by. Share it out, and they'll drink your health. Keep it for the sick, and more of them will get up again, but nobody will believe you. Or open the door and let the council look. They'd have no more to say here. They would in London.")
 		Warnings.Kind.REBUILD:

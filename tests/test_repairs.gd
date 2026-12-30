@@ -8,6 +8,7 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Rings := preload("res://tools/rings.gd")
 
@@ -28,23 +29,29 @@ func _shop(sim: Colony) -> Array[Building]:
 		found.append(_place(sim, sim.map.landing + sim.map.inland() * (5 + found.size() * 6), kind))
 	_place(sim, found[0].cell + sim.map.leftward() * 6, Defs.COOK_FIRE)  # Or nobody would work there.
 	sim.apply_command({"type": "dev_finish", "id": 0})
+	_fill(sim, found[0])
 	return found
+
+
+func _fill(sim: Colony, shop: Building) -> void:
+	for i in 4:
+		sim.apply_command({"type": "hire", "id": shop.id})
 
 
 func test_repairs_wear_and_inspect() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
 	var store := made[1]
-	made[0].closed = true
+	Staff.close(sim, made[0])
 	_run(sim, 10)
 	check(store.wear >= 10 * Repairs.WEARS[Defs.STOREHOUSE] - 5, "ten days wore it only %d" % store.wear)
 	check_eq(sim.buildings[0].wear, 0, "how worn the landing place is")
-	check(Repairs.is_shop_closed(sim, store) and not Repairs.is_seen_to(sim, store), "a closed workshop sees to it")
+	check(not Repairs.is_seen_to(sim), "an empty workshop sees to it")
 	store.wear = 500
 	check_eq(Repairs.reliability(store), 50, "its reliability")
 	check(Repairs.risk(store) * 3 < Repairs.RISK and Repairs.risk(store) > 0, "the risk half way")
-	sim.apply_command({"type": "open_place", "id": made[0].id, "on": true})
-	check(Repairs.is_seen_to(sim, store), "nobody reaches it, as nobody is at the workshop just now")
+	_fill(sim, made[0])
+	check(Repairs.is_seen_to(sim), "nobody sees to it")
 	_run_until(sim, func() -> bool: return store.wear < 80, 30)
 	check(store.wear < 80, "nobody inspected it: %d" % store.wear)
 	var loaded := Colony.new()
@@ -75,15 +82,15 @@ func test_repairs_every() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
 	var store := made[1]
-	made[0].closed = true
+	Staff.close(sim, made[0])
 	check(sim.apply_command({"type": "inspect_every", "id": store.id, "days": 7}) != "", "any number of days will do")
 	check_eq(sim.apply_command({"type": "inspect_every", "id": store.id, "days": 40}), "", "seldom")
 	store.built_on = sim.day() - 26
 	check(not Repairs.needs_work(sim, store), "it is seen to too soon")
 	check_eq(sim.apply_command({"type": "inspect_every", "id": store.id, "days": 20}), "", "more often")
-	check_eq([Repairs.overdue(sim, store), Repairs.behind(sim, made[0])], [6, 1], "one that is late")
+	check_eq([Repairs.overdue(sim, store), Repairs.behind(sim)], [6, 1], "one that is late")
 	check_eq(sim.apply_command({"type": "inspect_every", "id": store.id, "days": Repairs.NEVER}), "", "never")
-	check(not Repairs.needs_work(sim, store) and Repairs.behind(sim, made[0]) == 0, "it is seen to all the same")
+	check(not Repairs.needs_work(sim, store) and Repairs.behind(sim) == 0, "it is seen to all the same")
 	sim.apply_command({"type": "mend_first", "id": store.id, "on": true})
 	check(Repairs.needs_work(sim, store), "nobody can be sent")
 	var loaded := Colony.new()
@@ -96,12 +103,12 @@ func test_repairs_down_time() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
 	var store := made[1]
-	made[0].closed = true
+	Staff.close(sim, made[0])
 	store.built_on = sim.day() - 200
 	Repairs.break_down(sim, store)
 	_run(sim, 9)
 	check(Repairs.down_time(sim, store) in [9, 10], "down-time: %d" % Repairs.down_time(sim, store))
-	made[0].closed = false
+	_fill(sim, made[0])
 	_run_until(sim, func() -> bool: return not store.broken, 20)
 	check_eq([store.breakdowns, Repairs.lumber_used(store)], [1, Repairs.lumber_to_mend(store)], "what it took")
 	var down := store.down_days.size()
@@ -123,7 +130,9 @@ func test_repairs_chance() -> void:
 		var is_open := world % 2 == 0
 		risks[is_open] = risks.get(is_open, 0)
 		var sim := _colony(2 + world)
-		_shop(sim)[0].closed = not is_open
+		var shop := _shop(sim)[0]
+		if not is_open:
+			Staff.close(sim, shop)
 		for i in 6:
 			_place(sim, sim.map.landing + sim.map.inland() * 6 + Vector2i(sim.map.leftward()) * (i * 3 - 7), Defs.COOK_FIRE)
 		sim.apply_command({"type": "dev_finish", "id": 0})
@@ -138,7 +147,7 @@ func test_repairs_chance() -> void:
 	check(risks[true] * 5 <= risks[false], "the risk with carpenters and without: %s" % risks)
 
 
-func test_repairs_reach_and_order() -> void:
+func test_repairs_order() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
 	var shop := made[0]
@@ -147,11 +156,9 @@ func test_repairs_reach_and_order() -> void:
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	fire.built_on = sim.day() - 90
 	store.built_on = sim.day() - 30
-	check_eq(Repairs._next(sim, shop), fire, "what is inspected first")
+	check_eq(Repairs._in_order(sim, sim.settler_by_id(sim.workers_at(shop.id)[0]), shop)[0], fire, "what is inspected first")
 	sim.apply_command({"type": "mend_first", "id": store.id, "on": true})
-	check_eq(Repairs._next(sim, shop), store, "what the player wants first")
-	store.cell += sim.map.inland() * int(Repairs.REACH * 2)
-	check(not Repairs.reaches(sim, shop.rect(), store), "it reaches too far")
+	check_eq(Repairs._in_order(sim, sim.settler_by_id(sim.workers_at(shop.id)[0]), shop)[0], store, "what the player wants first")
 
 
 func test_repairs_rebuild() -> void:
@@ -184,7 +191,7 @@ func test_repairs_a_wall() -> void:
 		return
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	var wall: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.PALISADE)[0]
-	check(wall.done and Repairs.wears(wall) and Repairs.reaches(sim, shop.rect(), wall), "the wall isn't one to mend")
+	check(wall.done and Repairs.wears(wall), "the wall isn't one to mend")
 	wall.wear = 600
 	Repairs.break_down(sim, wall)
 	check(wall.broken and not wall.is_shut() and Repairs.works(wall) < 100, "what a broken wall is good for")
@@ -262,7 +269,7 @@ func test_repairs_break_down() -> void:
 	var home := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.BUNKHOUSE)
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	_run(sim, 1)
-	shop.closed = true
+	Staff.close(sim, shop)
 	store.add(B.Good.FOOD, 20)
 	for building in [home, store, shop]:
 		building.wear = 300
@@ -277,7 +284,7 @@ func test_repairs_break_down() -> void:
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
-	sim.apply_command({"type": "open_place", "id": shop.id, "on": true})
+	_fill(sim, shop)
 	check(not Repairs.neglected(sim).has(home), "the player is asked for what carpenters will see to")
 	var began := sim.day()
 	_run_until(sim, func() -> bool: return not home.broken and not store.broken, 40)
@@ -289,7 +296,7 @@ func test_repairs_break_down() -> void:
 func test_repairs_left_broken() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
-	made[0].closed = true
+	Staff.close(sim, made[0])
 	Repairs.break_down(sim, made[1])
 	_run(sim, Repairs.RUIN_AFTER - 2)
 	check(made[1].broken and not made[1].is_ruin(), "it fell in too soon")

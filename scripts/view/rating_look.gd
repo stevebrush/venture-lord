@@ -1,6 +1,6 @@
 extends RefCounted
 ## How the rating of a place to work at is shown: a picture for each of four things,
-## blue for what is near and gray for what isn't, and a word for how many there are. The player reads "location", as "rating" sounded like how well a building works.
+## green for what is near and gray for what isn't, and a word for how many there are. The player reads "location", as "rating" sounded like how well a building works.
 ## See job_rating.gd.
 
 const Building := preload("res://scripts/sim/building.gd")
@@ -11,6 +11,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
@@ -22,15 +23,8 @@ const IN_WINDOW := 1.0  ## Those in the window for finding a place, and
 const SMALL := 0.62  ## in a row of another.
 const ACROSS := 31.0  ## From one picture to the next.
 const OUT := 14.0  ## From the middle of one to its edge.
-const BLUE := Color(0.20, 0.47, 0.76)
 ## Why a place has no use for anyone now.
 const NOT_NEEDED := {Defs.Job.PINS: "Nobody plays in winter", Defs.Job.NURSE: "Nobody is sick", Defs.Job.MEND: "Nothing needs looking over"}
-const GOLD := Color(0.86, 0.64, 0.16)
-const GRAY := Color(0.60, 0.59, 0.56)
-const EDGE := Color(0.26, 0.17, 0.07)
-const RED := Color(0.86, 0.16, 0.10)  ## Round what is too far off.
-const INK := Color(0.97, 0.96, 0.92)
-const FADED := Color(0.86, 0.85, 0.82)
 
 static var _made: Dictionary[Array, Texture2D] = {}
 
@@ -105,48 +99,58 @@ static func why_urgent(sim: Colony, building: Building) -> String:
 	return "Food is low"
 
 
-## A round picture for each of `of`, blue with those that a place `has` and gray without. Those that are `too_far` have a red edge.
-static func icons(has: Array, of: Array, size: float, too_far: Array = []) -> Texture2D:
-	var key := [has.duplicate(), of.duplicate(), size, too_far.duplicate()]
+## A round picture for each of `of`, green with those that a place `has` and gray without.
+static func icons(has: Array, of: Array, size: float) -> Texture2D:
+	var key := [has.duplicate(), of.duplicate(), size]
 	if not _made.has(key):
 		var across := ceili(ACROSS * size)
 		var pen := Pen.new(Vector2i(across * of.size() + 2, ceili(ACROSS * size)), Vector2(ACROSS / 2.0 + 1.0, ACROSS / 2.0) * size, 2.0)
 		for i in of.size():
-			disc(pen, of[i], Vector2(across * i, 0), size, has.has(of[i]), too_far.has(of[i]))
+			disc(pen, of[i], Vector2(across * i, 0), size, Palette.GOOD_SIGN if has.has(of[i]) else Palette.MISSING_SIGN)
 		_made[key] = pen.finish()["texture"]
 	return _made[key]
 
 
-## For all four together: gold, as they color the ground.
+## For a button that shows one of them on the map. It says nothing of how things are, so it is blue.
+static func button_icon(part: JobRating.Part) -> Texture2D:
+	if not _made.has(["button", part]):
+		var pen := Pen.new(Vector2i(33, 31), Vector2(16.5, 15.5), 2.0)
+		disc(pen, part, Vector2.ZERO, 1.0, Palette.NEWS_SIGN)
+		_made[["button", part]] = pen.finish()["texture"]
+	return _made[["button", part]]
+
+
+## The same for all four together: a place marked on a map.
 static func all_icon() -> Texture2D:
 	if not _made.has(["all"]):
 		var pen := Pen.new(Vector2i(33, 31), Vector2(16.5, 15.5), 2.0)
-		pen.ellipse(Vector2.ZERO, Vector2.ONE * OUT, EDGE)
-		for ring: Array in [[1.8, 0.45], [5.0, 0.2], [8.6, -0.15]]:
-			var gold := GOLD.lightened(ring[1]) if ring[1] > 0.0 else GOLD.darkened(-ring[1])
-			pen.ellipse(Vector2.ZERO, Vector2.ONE * (OUT - ring[0]), gold)
+		pen.ellipse(Vector2.ZERO, Vector2.ONE * OUT, Palette.NEWS_SIGN)
+		pen.ellipse(Vector2(0, -2.4), Vector2(5.6, 5.6), Palette.ON_SIGN)
+		pen.poly([Vector2(-5.0, 0.2), Vector2(5.0, 0.2), Vector2(0, 9.0)], Palette.ON_SIGN)
+		pen.ellipse(Vector2(0, -2.4), Vector2(2.2, 2.2), Palette.NEWS_SIGN)
 		_made[["all"]] = pen.finish()["texture"]
 	return _made[["all"]]
 
 
-static func disc(pen: Pen, part: JobRating.Part, at: Vector2, size: float, is_lit: bool, is_too_far := false) -> void:
-	pen.ellipse(at, Vector2.ONE * OUT * size, RED if is_too_far else EDGE)
-	pen.ellipse(at, Vector2.ONE * (OUT - (3.2 if is_too_far else 1.8)) * size, BLUE if is_lit else GRAY)
-	draw(pen, part, at, 2.0 * size, INK if is_lit else FADED)
+static func disc(pen: Pen, part: JobRating.Part, at: Vector2, size: float, ground: Color) -> void:
+	pen.ellipse(at, Vector2.ONE * OUT * size, ground)
+	draw(pen, part, at, 2.0 * size, Palette.ON_SIGN, ground)
 
 
-## `by` is how many times the usual size.
-static func draw(pen: Pen, part: JobRating.Part, at: Vector2, by: float, color: Color) -> void:
+## `by` is how many times the usual size, and `ground` the color that it is drawn on.
+static func draw(pen: Pen, part: JobRating.Part, at: Vector2, by: float, color: Color, ground: Color) -> void:
 	match part:
 		JobRating.Part.BED:
 			pen.line(at + Vector2(-3.8, -2.2) * by, at + Vector2(-3.8, 3.0) * by, 1.1 * by, color)
 			pen.line(at + Vector2(3.8, 0.4) * by, at + Vector2(3.8, 3.0) * by, 1.1 * by, color)
 			pen.line(at + Vector2(-3.8, 1.2) * by, at + Vector2(3.8, 1.2) * by, 1.6 * by, color)
 			pen.ellipse(at + Vector2(-1.9, -0.5) * by, Vector2(1.3, 0.9) * by, color)
-		JobRating.Part.FOOD:
-			pen.poly([at + Vector2(-3.8, -0.4) * by, at + Vector2(3.8, -0.4) * by, at + Vector2(2.4, 3.0) * by, at + Vector2(-2.4, 3.0) * by], color)
-			for x: float in [-1.4, 1.4]:
-				pen.line(at + Vector2(x, -3.6) * by, at + Vector2(x, -1.4) * by, 0.9 * by, color)
+		JobRating.Part.FOOD:  # A loaf, with cuts across its crust.
+			for x: float in [-2.5, 0.0, 2.5]:
+				pen.ellipse(at + Vector2(x, -0.7 if x == 0.0 else -0.3) * by, Vector2(2.1, 2.2) * by, color)
+			pen.poly([at + Vector2(-4.3, -0.4) * by, at + Vector2(4.3, -0.4) * by, at + Vector2(3.8, 2.9) * by, at + Vector2(-3.8, 2.9) * by], color)
+			for x: float in [-2.3, 0.0, 2.3]:
+				pen.line(at + Vector2(x + 0.6, -1.7) * by, at + Vector2(x - 0.6, 0.7) * by, 0.6 * by, ground)
 		JobRating.Part.FAITH:
 			pen.line(at + Vector2(0, -4.0) * by, at + Vector2(0, 4.0) * by, 1.5 * by, color)
 			pen.line(at + Vector2(-2.6, -1.4) * by, at + Vector2(2.6, -1.4) * by, 1.5 * by, color)

@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## The pictures over the building that is chosen or being placed, drawn on the screen: one for each thing that makes it a good place to
-## work, blue for what is near and gray for what isn't. See rating_look.gd.
+## work, green for what is near and gray for what isn't. See rating_look.gd.
 
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")

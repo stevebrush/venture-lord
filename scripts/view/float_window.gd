@@ -1,5 +1,6 @@
 extends PanelContainer
-## A window the player can drag about by its title, and close.
+## A window the player can drag about by its title, and close. It is always just as tall as what is in it: give nothing in it a height to fill,
+## and have lists that could be long scroll with fit().
 
 signal closed
 
@@ -19,6 +20,7 @@ var _from_right: bool
 ## Where the player wants that corner, from the same corner of the screen.
 var _corner: Vector2
 var _grabbed := false
+var _fitted: Array[Array] = []  ## See fit().
 var _grab := Vector2.ZERO  ## From that corner to the mouse, while dragging.
 
 
@@ -91,9 +93,19 @@ func _on_bar_input(event: InputEvent) -> void:
 		stay_on_screen()
 
 
-## Puts the window where the player left it, or as near as fits.
+## Has something that scrolls be as tall as the list in it, but no taller than `most` or than there is room for on the screen.
+func fit(scroll: ScrollContainer, list: Control, most: float) -> void:
+	_fitted.append([scroll, list, most])
+
+
+## Puts the window where the player left it, or as near as fits, and makes it as tall as what is in it.
 func stay_on_screen() -> void:
 	var screen := get_viewport_rect().size
+	for each in _fitted:
+		var scroll: ScrollContainer = each[0]
+		if scroll.is_visible_in_tree():
+			var room := screen.y - TOP - BOTTOM - (get_combined_minimum_size().y - scroll.get_combined_minimum_size().y)
+			scroll.custom_minimum_size.y = maxf(0.0, minf(each[1].get_combined_minimum_size().y, minf(each[2], room)))
 	var slack := maxf(0.0, screen.x - size.x - SIDE * 2.0)
 	var at := _corner
 	if _from_right:

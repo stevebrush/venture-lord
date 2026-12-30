@@ -447,14 +447,15 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(_main._hud._counts["food"].get_parent().tooltip_text.contains("days"), "nothing says how long the food would last")
 
 	# Choosing one says what it takes. The button only works for what can be started.
-	var size := build.size
+	var wide := build.size.x
 	for kind: String in build.tiles:
 		if kind in LATER:
 			continue
 		await _describe(kind)
 		check_eq(build._name.text, Defs.DEFS[kind]["name"], "what is described")
 		check(not build.build_button.disabled, "a %s is locked at the start: '%s'" % [kind, build.problem.text])
-		check_eq(build.size, size, "the size of the window for a %s" % kind)
+		check_eq(build.size.x, wide, "how wide the window is for a %s" % kind)
+		check_eq(build.size.y, build.get_combined_minimum_size().y, "how tall it is, against what is in it")
 	await _key(KEY_ESCAPE)
 
 	# There are more than fit, and the wheel scrolls to them. The button is always in reach.
@@ -466,7 +467,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 		await _wheel(_middle(build._strip), MOUSE_BUTTON_WHEEL_DOWN)
 	check(build._strip.scroll_horizontal > 100, "the wheel doesn't scroll it")
 	await _describe(Defs.FIELD)
-	check_eq(build.size, size, "the size of the window with every building in it")
+	check_eq(build.size.x, wide, "how wide the window is with every building in it")
 	check(root.get_visible_rect().encloses(build.build_button.get_global_rect()), "the Build button is off the screen")
 	sim.apply_command({"type": "dev_unlock", "on": false})
 	await _key(KEY_ESCAPE)
@@ -875,6 +876,76 @@ func test_news_of_frost() -> void:
 		check(hud.news_text().contains(told[1]), "of %s, the news is '%s'" % [told[0], hud.news_text()])
 	_main.queue_free()
 	await _frames(2)
+
+
+## With Shift held, a click starts one at once and leaves the next in hand, until there is no lumber or it is let go.
+func test_placing_more_with_shift() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var landing := sim.buildings[0]
+	var cost: int = Defs.DEFS[Defs.STOREHOUSE]["timber"]
+	landing.add(B.Good.TIMBER, cost * 3 - Construction.lumber_to_spare(sim))
+	await _frames(2)
+	var before := sim.buildings.size()
+	await _pick(Defs.STOREHOUSE)
+	_hold_shift(true)
+	for i in 3:
+		check_eq([_main._tool, _main._kind], [Hud.Tool.BUILD, Defs.STOREHOUSE], "what is in hand before number %d" % (i + 1))
+		await _click(_on_screen(_free_spot(Defs.STOREHOUSE) + Vector2i(1, 1)))
+		await _frames(2)
+		check(_main._plan == null and sim.buildings.size() == before + i + 1, "number %d wasn't started" % (i + 1))
+	check_eq(_main._tool, Hud.Tool.LOOK, "what is in hand with no lumber left")
+	sim.apply_command({"type": "dev_finish", "id": 0})  # Or there would be nobody left to build it.
+	landing.add(B.Good.TIMBER, cost * 2)
+	await _frames(2)
+	await _pick(Defs.STOREHOUSE)
+	await _click(_on_screen(_free_spot(Defs.STOREHOUSE) + Vector2i(1, 1)))
+	await _frames(2)
+	check_eq(_main._tool, Hud.Tool.BUILD, "what is in hand while it is held")
+	_hold_shift(false)
+	await _frames(2)
+	check_eq(_main._tool, Hud.Tool.LOOK, "what is in hand once it is let go")
+
+
+## Two clicks in one place put up a building, as if by "Build here". One that can't be paid for stays marked out.
+func test_placing_with_a_double_click() -> void:
+	_main = load("res://scenes/main.tscn").instantiate()
+	_main.map_seed = 1
+	root.add_child(_main)
+	await _frames(3)
+	_hold_still()
+	var sim := _main.sim
+	var landing := sim.buildings[0]
+	landing.add(B.Good.TIMBER, 100)
+	await _frames(2)
+	var before := sim.buildings.size()
+	await _pick(Defs.STOREHOUSE)
+	var at := _on_screen(_free_spot(Defs.STOREHOUSE) + Vector2i(1, 1))
+	await _click(at)
+	await _frames(2)
+	check(_main._plan != null and sim.buildings.size() == before, "the first click doesn't mark it out")
+	var had := landing.amount(B.Good.TIMBER)
+	landing.add(B.Good.TIMBER, -had)
+	await _click(at)
+	await _frames(2)
+	check(_main._plan != null and sim.buildings.size() == before, "it was started with no lumber")
+	landing.add(B.Good.TIMBER, had)
+	await _click(at)
+	await _frames(2)
+	check(_main._plan == null and sim.buildings.size() == before + 1, "the second click doesn't start it")
+	check(not _main._hud.window.visible and _main._tool == Hud.Tool.LOOK, "the window stays open")
+
+
+func _hold_shift(on: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_SHIFT
+	event.pressed = on
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func test_turning_a_building_round() -> void:

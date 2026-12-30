@@ -24,6 +24,7 @@ const Militia := preload("res://scripts/sim/militia.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
@@ -64,7 +65,7 @@ const KEEP_AT := [
 
 
 static func new_day(sim: Colony, settler: Settler) -> void:
-	if not sim.picks_work or settler.site < 0 or Homesteads.is_planter(sim, settler):
+	if not sim.picks_work or settler.site < 0 or Homesteads.is_planter(sim, settler) or Staff.is_hired(sim, settler):
 		return
 	for need: int in WEARS.size():
 		settler.needs[need] = maxi(0, settler.needs[need] - _wears(sim, settler, need))
@@ -248,7 +249,7 @@ static func works_inside(sim: Colony, settler: Settler) -> bool:
 	if not sim.picks_work or settler.site <= 0 or settler.carrying != B.Good.NONE or not settler.path.is_empty() or settler.meal > 0 or settler.refuses:
 		return false
 	var place := sim.building_by_id(settler.site)
-	if place == null or place.kind not in Defs.INDOORS or not place.done or place.is_shut() or place.dismantling:
+	if place == null or place.kind not in Defs.INDOORS and not Staff.is_place(sim, place) or not place.done or place.is_shut() or place.dismantling:
 		return false
 	return settler.task in [Settler.Task.NONE, Settler.Task.WANDER, Settler.Task.COOK, Settler.Task.BREW] and place.rect().grow(1).has_point(settler.cell())
 

@@ -11,6 +11,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const War := preload("res://scripts/sim/war.gd")
 
 const LENGTH := 3 * B.TICKS_PER_DAY
@@ -46,7 +47,7 @@ static func update(sim: Colony) -> void:
 	for settler in sim.settlers:
 		if War.has_hold_of(sim, settler) or settler.site <= 0 or settler.sick > 0 or settler.refuses or settler.task in [Settler.Task.EAT, Settler.Task.VISIT]:
 			continue
-		if sim.building_by_id(settler.site) == null or Homesteads.is_planter(sim, settler):
+		if sim.building_by_id(settler.site) == null or Homesteads.is_planter(sim, settler) or Staff.is_hired(sim, settler):
 			continue
 		if settler.task in IN_ONE_SPOT and not settler.path.is_empty():
 			continue
@@ -90,7 +91,7 @@ static func idle_and_off(sim: Colony) -> Vector2i:
 static func hungriest(sim: Colony, settler: Settler) -> int:
 	if settler.site <= 0:
 		return -1
-	if Homesteads.is_settled(sim, settler):
+	if Homesteads.is_settled(sim, settler) or Staff.is_hired(sim, settler):
 		return 0
 	return AT_WORK if settler.site > 0 and is_on(sim) else -1
 

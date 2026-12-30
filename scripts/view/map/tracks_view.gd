@@ -1,13 +1,16 @@
 extends MeshInstance3D
-## Where people walk, while a building is being placed: a white border round each cell, with two footprints in it. Those under
+## Where people walk, while a building is being placed, or where those who are hired at the chosen one have been: a blue border round each cell, with two footprints in it. Those under
 ## the building are red if it would be in the way. See footfall.gd.
 
+const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Footfall := preload("res://scripts/sim/footfall.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 
-const WHITE := Color(1.0, 1.0, 1.0, 0.85)
-const BLOCKED := Color(1.0, 0.16, 0.08, 1.0)
+const WALKED := Color(Palette.NEWS, 0.85)
+const BLOCKED := Palette.BAD
 const GAP := 0.05  ## Cells, from the edge of a cell to its border,
 const LINE := 0.035  ## and how thick that is.
 const EDGES := 10
@@ -18,6 +21,7 @@ var _land: LandView
 var _cells: Dictionary[Vector2i, float] = {}
 var _day := -1
 var _rect := Rect2i(-1, -1, 0, 0)
+var _rounds_of := Vector2i(-1, -1)  ## The building whose people's rounds these are, and when they were last looked up.
 
 
 func setup(land: LandView, like: StandardMaterial3D) -> void:
@@ -33,7 +37,8 @@ func setup(land: LandView, like: StandardMaterial3D) -> void:
 
 ## `rect` is where the building would stand, or nothing if it would be in nobody's way.
 func show_tracks(sim: Colony, rect: Rect2i) -> void:
-	if not visible or sim.day() != _day:
+	if not visible or sim.day() != _day or _rounds_of.x >= 0:
+		_rounds_of = Vector2i(-1, -1)
 		_day = sim.day()
 		_cells = Footfall.tracks(sim)
 		_rect = Rect2i(-1, -1, 0, 0)
@@ -44,11 +49,24 @@ func show_tracks(sim: Colony, rect: Rect2i) -> void:
 		var others: Array[Vector2i] = []
 		for cell in _cells:
 			(under if rect.has_point(cell) else others).append(cell)
-		mesh = _marks(others, WHITE)
+		mesh = _marks(others, WALKED)
 		blocked.mesh = _marks(under, BLOCKED)
 
 
+## Where the people of a watch house or a workshop have walked lately.
+func show_rounds(place: Building, tick: int) -> void:
+	var now := Vector2i(place.id, tick / 20)
+	if visible and now == _rounds_of:
+		return
+	visible = true
+	_rounds_of = now
+	_cells = Staff.rounds(place)
+	mesh = _marks(_cells.keys(), WALKED)
+	blocked.mesh = null
+
+
 func hide_tracks() -> void:
+	_rounds_of = Vector2i(-1, -1)
 	visible = false
 
 

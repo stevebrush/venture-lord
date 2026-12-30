@@ -4,6 +4,7 @@ extends RefCounted
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
@@ -29,6 +30,7 @@ const Ranks := preload("res://scripts/sim/ranks.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Hunting := preload("res://scripts/sim/hunting.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -57,12 +59,11 @@ const INK := Color(0.20, 0.14, 0.09)
 const INK_FADED := Color(0.43, 0.33, 0.22)
 const WINDOW_SIDE := 10.0  ## Room between the edge of a window and what is in it,
 const WINDOW_TOP := 8.0  ## and between its header and that.
-const GOLD := Color(0.86, 0.64, 0.16)
 const GO := Color(0.60, 0.68, 0.34)
-const DOT := Color(0.80, 0.13, 0.08)
-const WAX := Color(0.58, 0.16, 0.11)  ## For anything the player has to see to.
-const AMBER := Color(0.63, 0.38, 0.04)  ## For a drawback that stops nothing.
-const LEAF := Color(0.29, 0.42, 0.16)  ## For anything that is ready.
+const DOT := Palette.BAD_SIGN
+const WAX := Palette.BAD_INK  ## For anything the player has to see to.
+const AMBER := Palette.POOR_INK  ## For a drawback that stops nothing.
+const LEAF := Palette.GOOD_INK  ## For anything that is ready.
 const ICON_SIZE := 18.0
 const NOTE_WIDTH := 80.0
 
@@ -178,7 +179,7 @@ static func doing(sim: Colony, site: Building) -> String:
 		if Choosing.limit(sim, site) > 0 and Choosing.is_too_far(sim, site):
 			return "too remote for anyone to come"
 		if Choosing.is_wanted(sim, site):
-			return "nobody has come to %s yet" % ("move it" if site.job() == Defs.Job.MOVE else "work here" if site.done else "take it down" if site.dismantling else "build it")
+			return "nobody is hired" if Staff.is_place(sim, site) else "nobody has come to %s yet" % ("move it" if site.job() == Defs.Job.MOVE else "work here" if site.done else "take it down" if site.dismantling else "build it")
 	if now == "" or sim.workers_at(site.id).is_empty():
 		return now
 	var short := Crews.people_short(sim, site)
@@ -190,7 +191,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.is_ruin() and not site.renewing:
 		return "closed, as it is a ruin"
 	if site.broken:
-		var how := "%d%% fixed" % (site.renewed * 100 / Repairs.FULL) if site.renewed > 0 else "waiting for a carpenter" if Repairs.is_seen_to(sim, site) else "with no carpenter near enough to fix it"
+		var how := "%d%% fixed" % (site.renewed * 100 / Repairs.FULL) if site.renewed > 0 else "waiting for a carpenter" if Repairs.is_seen_to(sim) else "with no carpenter to fix it"
 		return "broken down, %s" % how
 	if site.dismantling:
 		var is_full := Hauling.MOVED.any(func(good: B.Good) -> bool: return site.amount(good) > 0)
@@ -263,10 +264,10 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.MEND:
 		if Repairs.lacks_wood(sim, site):
 			return "no lumber to fix things with"
-		var near := Repairs.in_reach(sim, site.rect())
-		if near.any(func(each: Building) -> bool: return each.broken):
+		var all := Repairs.looked_after(sim)
+		if all.any(func(each: Building) -> bool: return each.broken):
 			return "fixing what has broken down"
-		return "inspecting what is near it" if near.any(func(each: Building) -> bool: return Repairs.needs_work(sim, each)) else "nothing near it needs looking over"
+		return "inspecting the town" if all.any(func(each: Building) -> bool: return Repairs.needs_work(sim, each)) else "nothing needs looking over"
 	if site.job() == Defs.Job.BREW:
 		if site.is_dry or PublicHouse.lacks_wheat(sim, site):
 			return "serving ale" if PublicHouse.has_ale(sim, site) else "open, with no ale"
@@ -280,7 +281,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.HERD:
 		return "minding the hogs"
 	if site.job() == Defs.Job.PATROL:
-		return "guarding the stores"
+		return "going the rounds" if sim.picks_work else "guarding the stores"
 	if site.job() == Defs.Job.GUARD:
 		return "keeping watch over the wall" if site.kind == Defs.BULWARK else "keeping watch"
 	if site.job() == Defs.Job.WATER:
@@ -400,7 +401,7 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 ## Whether something is wrong that the player should see to.
 static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
-		site.is_ruin() or site.broken and not Repairs.is_seen_to(sim, site) or Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site)
+		site.is_ruin() or site.broken and not Repairs.is_seen_to(sim) or Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site)
 		or Kitchens.lacks_wood(sim, site) or Kitchens.lacks_food(sim, site) or is_short_of_seed(sim, site)
 		or Repairs.lacks_wood(sim, site) or Smoking.lacks_wood(sim, site) or Clapboard.lacks_wood(sim, site) or Exports.lacks_stumps(sim, site) and not Exports.has_enough(sim)
 	)
@@ -435,7 +436,7 @@ const PURPOSES := {
 	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
 	Defs.CHAPEL: "Somewhere to pray, which eases grief.",
 	Defs.SAIL_CHURCH: "An old sail between trees, to pray under until there is a church.",
-	Defs.WORKSHOP: "Its carpenters look over the buildings near it, and fix what breaks down. A wheelwright or a joiner needs one too.",
+	Defs.WORKSHOP: "Carpenters who look over every building in town, and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.PUBLIC_HOUSE: "Ale and good company. Its keepers brew the ale out of wheat.",
 	Defs.NINE_PINS: "Company for those near it, when it is dry and warm. On Saturdays there is a match, and all who are near stop to watch.",
 	Defs.INFIRMARY: "Beds for the sick. Fewer die there, and fewer still with somebody to nurse them.",
@@ -455,6 +456,9 @@ const PURPOSES := {
 
 ## Those that are for something else where people choose their own work.
 const PURPOSES_THERE := {
+	Defs.WATCH_HOUSE: "Hire men to walk rounds of the stores and public houses. They catch the thieves that they see.",
+	Defs.INFIRMARY: "Beds for the sick, however far off they are. Fewer die there, and fewer still with nurses, whom you hire.",
+	Defs.WORKSHOP: "Hire carpenters, who look over every building in town and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.FIELD: "Peas, corn, beans or wheat, each in its season. Dark earth is best.",
 	Defs.HOG_PEN: "Send its hogs out to clear stumps and make ground rich, over and over. At home they give a little pork.",
 }
@@ -749,7 +753,7 @@ const IDLE_WHY := {
 ## And why they do what they do.
 const WORK_WHY := {
 	Choosing.Why.TRADE: "It's my trade.", Choosing.Why.URGENT: "It can't wait.", Choosing.Why.ASKED: "You asked for it.",
-	Choosing.Why.OWN: "It's our own place.", Choosing.Why.SERVICE: "The town needs someone here.",
+	Choosing.Why.OWN: "It's our own place.", Choosing.Why.HIRED: "I was hired for this.", Choosing.Why.SERVICE: "The town needs someone here.",
 	Choosing.Why.GOOD: "It's a good place to work.", Choosing.Why.POOR: "The better places were taken.",
 }
 
@@ -1532,7 +1536,7 @@ static func make_theme() -> Theme:
 	rule.color = Color(INK_FADED, 0.6)
 	theme.set_stylebox("separator", "HSeparator", rule)
 	theme.set_stylebox("background", "ProgressBar", box(PARCHMENT_DARK, 1, 4))
-	theme.set_stylebox("fill", "ProgressBar", box(Color(0.60, 0.62, 0.34), 1, 4))
+	theme.set_stylebox("fill", "ProgressBar", box(Palette.NEWS_SIGN.lightened(0.25), 1, 4))
 	theme.set_color("font_color", "ProgressBar", INK)
 	theme.set_stylebox("normal", "Button", box(PARCHMENT_DARK, 1, 8))
 	theme.set_stylebox("hover", "Button", box(PARCHMENT_DARK.lightened(0.2), 1, 8))
@@ -1544,7 +1548,7 @@ static func make_theme() -> Theme:
 	theme.set_color("font_pressed_color", "Button", PARCHMENT)
 	theme.set_color("font_hover_pressed_color", "Button", PARCHMENT)
 	theme.set_color("font_disabled_color", "Button", Color(INK_FADED, 0.6))
-	var colors := {"GoodBar": Color(0.50, 0.58, 0.28), "PoorBar": Color(0.84, 0.60, 0.20), "BadBar": WAX}
+	var colors := {"GoodBar": Palette.GOOD_SIGN, "PoorBar": Palette.POOR_SIGN, "BadBar": Palette.BAD_SIGN}
 	for kind: String in colors:
 		theme.set_type_variation(kind, "ProgressBar")
 		theme.set_stylebox("background", kind, box(PARCHMENT_DARK.darkened(0.12), 1, 0))
@@ -1581,13 +1585,13 @@ static func make_theme() -> Theme:
 	theme.set_stylebox("hover_pressed", "RowButton", _row(PARCHMENT_DARK))
 	theme.set_color("font_pressed_color", "RowButton", INK)
 	theme.set_color("font_hover_pressed_color", "RowButton", INK)
-	# Pictures to choose from: gold round the one that is chosen.
+	# Pictures to choose from: dark ink round the one that is chosen.
 	theme.set_type_variation("TileButton", "Button")
 	theme.set_stylebox("normal", "TileButton", box(PARCHMENT_DARK.lightened(0.12), 1, 4))
 	theme.set_stylebox("hover", "TileButton", box(PARCHMENT_DARK.lightened(0.25), 1, 4))
 	for state: String in ["pressed", "hover_pressed"]:
 		var chosen := box(PARCHMENT_DARK.lightened(0.25), 4, 4)
-		chosen.border_color = GOLD
+		chosen.border_color = INK
 		theme.set_stylebox(state, "TileButton", chosen)
 	# The one that sets something going.
 	theme.set_type_variation("GoButton", "Button")

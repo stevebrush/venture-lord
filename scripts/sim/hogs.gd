@@ -98,7 +98,7 @@ static func new_day(sim: Colony) -> void:
 		sim.hogs = mini(sim.hogs + sim.hog_growth / B.HOG_WHOLE, maxi(sim.hogs, room(sim)))
 		sim.hog_growth %= B.HOG_WHOLE
 	var odds := Food.count_hungry(sim) * B.HOG_THEFT / maxi(1, sim.settlers.size())
-	if not all.is_empty() and all.all(func(pen: Building) -> bool: return Discipline.guard_of(sim, pen) != null):
+	if not all.is_empty() and all.all(func(pen: Building) -> bool: return Discipline.is_watched(sim, pen)):
 		odds = odds * B.GUARDED_ODDS / 100
 	if all.any(func(pen: Building) -> bool: return is_out(pen)):  # In the open, anyone can get at them.
 		odds *= 2

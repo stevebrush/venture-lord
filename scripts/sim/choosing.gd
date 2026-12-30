@@ -9,7 +9,6 @@ extends RefCounted
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
-const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -26,6 +25,7 @@ const NinePins := preload("res://scripts/sim/nine_pins.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -48,7 +48,7 @@ const PLENTY_OF_LUMBER := 200  ## To spare for building, on top of the firewood 
 const MISSED := 3  ## Days with nobody at a place before a sign says so.
 
 ## Why someone works where they do, or has no work.
-enum Why { TRADE, URGENT, ASKED, GOOD, POOR, NO_PLACES, FAR, OFF, OWN, SERVICE }
+enum Why { TRADE, URGENT, ASKED, GOOD, POOR, NO_PLACES, FAR, OFF, OWN, SERVICE, HIRED }
 ## Why nobody else comes to a place.
 enum Held { NOTHING, NO_GUNS, NOT_NEEDED, FAR, OFF, BUSY }
 
@@ -60,7 +60,7 @@ static func update(sim: Colony) -> void:
 		look_round(sim, is_morning)
 		if is_morning:
 			for building in sim.buildings:
-				building.missed = building.missed + 1 if is_wanted(sim, building) and building.job() != Defs.Job.MOVE and sim.workers_at(building.id).is_empty() else 0
+				building.missed = building.missed + 1 if is_wanted(sim, building) and not Staff.is_place(sim, building) and building.job() != Defs.Job.MOVE and sim.workers_at(building.id).is_empty() else 0
 
 
 static func look_round(sim: Colony, is_morning := false) -> void:
@@ -88,7 +88,7 @@ static func look_round(sim: Colony, is_morning := false) -> void:
 static func _let_go(sim: Colony) -> void:
 	for building in sim.buildings:
 		var there := sim.workers_at(building.id)
-		if there.is_empty() or Homesteads.is_one(building):
+		if there.is_empty() or Homesteads.is_one(building) or Staff.is_place(sim, building):
 			continue
 		for id in there.slice(limit(sim, building)):
 			if War.has_hold_of(sim, sim.settler_by_id(id)):
@@ -113,10 +113,6 @@ static func is_needed(sim: Colony, building: Building) -> bool:
 			return not building.done or building.carting or not Exports.has_enough(sim) and not Exports.lacks_stumps(sim, building)
 		Defs.Job.PINS:
 			return NinePins.in_season(sim) or not building.done
-		Defs.Job.NURSE:
-			return not building.done or sim.settlers.any(func(each: Settler) -> bool: return each.sick > 0)
-		Defs.Job.MEND:
-			return not building.done or Repairs.in_reach(sim, building.rect()).any(func(each: Building) -> bool: return Repairs.needs_work(sim, each))
 	return true
 
 
@@ -141,14 +137,10 @@ static func is_urgent(sim: Colony, building: Building) -> bool:
 	match building.job():
 		Defs.Job.BURY, Defs.Job.COOK:
 			return true
-		Defs.Job.NURSE:
-			return sim.settlers.any(func(each: Settler) -> bool: return each.sick > 0)
 		Defs.Job.FARM:
 			return building.crop.state == Crop.State.RIPE or building.crop.state == Crop.State.NONE and Farming.can_plant(sim, building) or Crops.is_food(building.crop.kind) and Food.days_of_food(sim) < LOW_FOOD
 		Defs.Job.FISH, Defs.Job.HUNT:
 			return Food.days_of_food(sim) < LOW_FOOD
-		Defs.Job.MEND:
-			return Repairs.in_reach(sim, building.rect()).any(func(each: Building) -> bool: return each.broken)
 		Defs.Job.GUARD:
 			return War.is_at_war(sim)  # Nothing here may hint that a raid is coming.
 	return false
@@ -181,6 +173,8 @@ static func in_services(sim: Colony) -> int:
 static func limit(sim: Colony, building: Building) -> int:
 	if building.closed or not Crews.has_use_for_people(sim, building):
 		return 0
+	if Staff.is_place(sim, building):
+		return Staff.places(building)
 	var most := Crews.workers_max(sim, building)
 	if building.job() == Defs.Job.MOVE:
 		most = mini(CARRIERS, ceili((building.slots_taken() + (building.amount(B.Good.TIMBER) if building.is_ruin() else 0)) / 6.0) + 1)
@@ -204,7 +198,7 @@ static func _places(sim: Colony) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for building in sim.buildings:
 		var most := limit(sim, building)
-		if most <= 0 or not is_needed(sim, building):
+		if most <= 0 or Staff.is_place(sim, building) or not is_needed(sim, building):
 			continue
 		var is_first := is_urgent(sim, building)
 		var good := rating(sim, building)
@@ -329,6 +323,8 @@ static func open_place(sim: Colony, id: int, on: bool) -> String:
 	var building := sim.building_by_id(id)
 	if building == null:
 		return "There's nothing there."
+	if Staff.is_place(sim, building):
+		return "Hire people, or let them go."
 	building.closed = not on
 	sim.revision += 1
 	look_round(sim)
@@ -355,6 +351,8 @@ static func why(sim: Colony, settler: Settler) -> Why:
 	if site != null:
 		if Homesteads.is_one(site):
 			return Why.OWN
+		if Staff.is_place(sim, site):
+			return Why.HIRED
 		if is_urgent(sim, site):
 			return Why.URGENT
 		if is_trade(settler, site):
@@ -377,7 +375,7 @@ static func _has_far_places(sim: Colony) -> bool:
 
 ## Why there aren't more people at a place.
 static func held(sim: Colony, building: Building) -> Held:
-	if building.closed:
+	if building.closed or Staff.is_place(sim, building):
 		return Held.NOTHING
 	if building.job() == Defs.Job.GUARD and Militia.arms_free(sim, building) <= sim.workers_at(building.id).size() and sim.workers_at(building.id).size() < building.workers_full():
 		return Held.NO_GUNS

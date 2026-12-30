@@ -46,7 +46,7 @@ enum Why {
 	GUARDS_NOTHING,  # Watchtowers.
 	THATCH,  # Roofs close together.
 	HOGS_NEAR, SMOKE_NEAR,  # What stands too close. See nuisance.gd.
-	FALLING_BEHIND, NOTHING_NEAR,  # Whatever wears out, and workshops. See repairs.gd.
+	FALLING_BEHIND,  # Whatever wears out, and workshops. See repairs.gd.
 }
 
 const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WORKSHOP]
@@ -172,8 +172,6 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			_add_stores(reasons, sim, plan)
 		Defs.WATER_HOUSE:
 			_add_carrying(reasons, sim, plan)
-		Defs.WORKSHOP:
-			_add_mending(reasons, sim, plan)
 		Defs.WATCHTOWER:
 			var open := _ways_in_the_open(sim)
 			if not open.is_empty() and Ambush.open_part(sim, open, plan).size() == open.size():
@@ -379,13 +377,10 @@ static func _add_stores(reasons: Array[Dictionary], sim: Colony, house: Building
 		reasons.append({"why": Why.NO_STORES, "cost": 60})
 
 
-## Whether there is anything for carpenters to mend, and whether they keep up with it.
+## Whether the carpenters keep up.
 static func _add_mending(reasons: Array[Dictionary], sim: Colony, shop: Building) -> void:
-	var near := Repairs.in_reach(sim, shop.rect()).filter(func(each: Building) -> bool: return each != shop)
-	if near.is_empty():
-		reasons.append({"why": Why.NOTHING_NEAR, "cost": 60})
-	var behind := Repairs.behind(sim, shop) if shop.done else 0
-	_add(reasons, Why.FALLING_BEHIND, behind * 100 / maxi(1, near.size()), {"count": behind, "is_full": sim.workers_at(shop.id).size() >= shop.workers_full()})
+	var behind := Repairs.behind(sim)
+	_add(reasons, Why.FALLING_BEHIND, behind * 100 / maxi(1, Repairs.looked_after(sim).size()), {"count": behind, "is_full": sim.workers_at(shop.id).size() >= shop.workers_full()})
 
 
 ## Whether the cooks near a water house get enough, and what the way to the water is like. One that is only planned has

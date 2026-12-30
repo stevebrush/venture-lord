@@ -47,6 +47,7 @@ func test_crime_why() -> void:
 	check_eq(Crime.why(sim, settler), Crime.Why.DRINK, "why, after a night out")
 	var watch := _built(sim, Defs.WATCH_HOUSE, house.cell + Vector2i(0, 6))
 	sim.settlers[5].site = watch.id
+	house.watched_on = sim.tick_count
 	check(not Crime.is_drunk(sim, settler), "they are drunk with the watch by the door")
 	settler.ale_until = sim.day() + 1
 	settler.morale = 0
@@ -82,6 +83,7 @@ func test_crime_the_barrel() -> void:
 func test_crime_the_watch_clears_up() -> void:
 	var sim := _town()
 	var watch := _built(sim, Defs.WATCH_HOUSE, sim.map.landing + sim.map.inland() * 8)
+	sim.apply_command({"type": "hire", "id": watch.id})
 	var at := Colony.NOWHERE
 	for cell in WorldMap.cells_in(watch.rect().grow(6)):
 		if sim.map.is_walkable(cell) and sim.map.reachable(sim.settlers[0].cell(), cell):

@@ -2,12 +2,10 @@ extends MeshInstance3D
 ## The cells that something reaches, as a line round them all that shows through trees, or how good each cell is, as a color on the ground.
 
 const LandView := preload("res://scripts/view/map/land_view.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const HELPS := Color(1.0, 0.97, 0.85)
-const HARMS := Color(1.0, 0.30, 0.20)
-const REACHED := Color(0.28, 0.62, 1.0)  ## What there is already reaches this far.
-const WORTH := Color(1.0, 0.76, 0.22)  ## How good each place is. In blue it looked like a flood.
+const WORTH := Palette.GOOD_GROUND
 const FAINTEST := 0.05  ## How strong the color of the worst place is,
 const STRONGEST := 0.55  ## and of the best.
 
@@ -42,6 +40,13 @@ func show_edge(there: Dictionary[Vector2i, int], color: Color, wide: float) -> v
 	_shown = now
 	var lines := ImmediateMesh.new()
 	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _material(true))
+	_add_edge(lines, there, Palette.RIM, wide * 1.8)
+	_add_edge(lines, there, color, wide)
+	lines.surface_end()
+	mesh = lines
+
+
+func _add_edge(lines: ImmediateMesh, there: Dictionary[Vector2i, int], color: Color, wide: float) -> void:
 	lines.surface_set_color(color)
 	for cell in there:
 		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
@@ -52,8 +57,6 @@ func show_edge(there: Dictionary[Vector2i, int], color: Color, wide: float) -> v
 			var aside := Vector2(way) * wide / 2.0
 			for at: Vector2 in [out - along - aside, out + along - aside, out + along + aside, out - along - aside, out + along + aside, out - along + aside]:
 				lines.surface_add_vertex(_above(at, 0.05))
-	lines.surface_end()
-	mesh = lines
 
 
 ## Colors cells, the stronger the more each is worth, up to `most`. The water has none. `now` stands for all of it, as looking

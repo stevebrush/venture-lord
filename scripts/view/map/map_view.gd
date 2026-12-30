@@ -3,6 +3,7 @@ extends Node3D
 ## and asks what is under the mouse only through this. Places are given as points on the
 ## screen, or as cells.
 
+const Palette := preload("res://scripts/view/palette.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -44,6 +45,7 @@ const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const IconsView := preload("res://scripts/view/map/icons_view.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const ArcsView := preload("res://scripts/view/map/arcs_view.gd")
+const Tubes := preload("res://scripts/view/map/tubes.gd")
 const BandsView := preload("res://scripts/view/map/bands_view.gd")
 const RouteView := preload("res://scripts/view/map/route_view.gd")
 const BandView := preload("res://scripts/view/map/band_view.gd")
@@ -67,8 +69,8 @@ const YardsView := preload("res://scripts/view/map/yards_view.gd")
 const PULSE := 1.6  ## Seconds for a planned building to fade and come back.
 const ASKS_EVERY := 200  ## Milliseconds between finding out what the buildings ask for.
 const WALL_SIGN := 2.1  ## How high over the ground those hang.
-const PLAN_TINT := Color(0.62, 0.78, 0.45, 0.70)
-const POOR_PLAN_TINT := Color(0.88, 0.72, 0.32, 0.70)
+const PLAN_TINT := Palette.GOOD_GHOST
+const POOR_PLAN_TINT := Palette.POOR_GHOST
 const PERSON_REACH := 0.35  ## How close to someone the mouse has to be, in cells.
 const LINE := 0.0045  ## How thick outlines are, as a part of the height of the screen.
 const PICTURE := Vector2i(256, 192)
@@ -129,8 +131,6 @@ var _asked: Array[Array] = []  ## See _find_asked(), and when it was and for wha
 var _asked_as_of := -Vector2i.ONE
 var _asked_at := -ASKS_EVERY
 var _asked_watered: Array[int] = []
-var troubled: Dictionary[int, Nuisance.Kind] = {}  ## Buildings to say of what stands too close to them, by their ids,
-var troubled_plan := []  ## and the rect of the one being placed, and what that is, or nothing.
 var is_quiet := false  ## Whether to keep the grid faint, and leave out the signs and lines that have nothing to do with what the map shows.
 var show_grid := false
 
@@ -403,7 +403,7 @@ func show_ways(ways: Array, open: Dictionary) -> void:
 
 ## A line round what one building reaches, for good or ill.
 func show_reach_of(cells: Dictionary[Vector2i, int], is_harm: bool) -> void:
-	lit.show_edge(cells, CellsView.HARMS if is_harm else CellsView.HELPS, maxf(0.04, eye.size * LINE * 0.8))
+	lit.show_edge(cells, Palette.BAD if is_harm else Palette.CHOSEN, maxf(0.04, eye.size * LINE * 0.8))
 
 
 ## A square round each thing that a building uses up, such as stumps.
@@ -416,41 +416,51 @@ func show_picked(cells: Array[Vector2i]) -> void:
 
 ## And round what others like it reach already.
 func show_reached(cells: Dictionary[Vector2i, int]) -> void:
-	reached.show_edge(cells, CellsView.REACHED, maxf(0.04, eye.size * LINE * 0.8))
+	reached.show_edge(cells, Palette.NEWS, maxf(0.04, eye.size * LINE * 0.8))
 
 
-## Arcs from a building, or a place for one, to those that it helps, and harms, in red, and to it from those that harm it. `helped`
-## has how much of its reach the way to each is.
-func show_arcs(rect: Rect2i, what: int, helped: Dictionary[int, float], harmed: Array[int], harmed_by: Array[int]) -> void:
+## Arcs from a building of some kind, or a place for one, to those that it helps, and harms, in red, and to it from those that harm it, by
+## what they do. `helped` has how much of its reach the way to each is. The red ones keep to one side of the green.
+func show_arcs(rect: Rect2i, kind: String, what: int, helped: Dictionary[int, float], harmed: Array[int], harmed_by: Dictionary[int, Nuisance.Kind]) -> void:
 	var here := _heart(rect)
+	var good := helped.keys().filter(func(id: int) -> bool: return buildings.drawn.has(id) and id not in harmed)
+	var bad := harmed.filter(func(id: int) -> bool: return buildings.drawn.has(id))
+	var aside := Vector3.ZERO if good.is_empty() or bad.is_empty() and harmed_by.is_empty() else eye.global_basis.x * ArcsView.APART * Tubes.point(eye)
 	var made: Array[Array] = []
-	for id in helped:
-		if buildings.drawn.has(id) and id not in harmed:
-			made.append([here, _heart_of(id), ArcsView.color_for(helped[id])])
-	for id in harmed:
-		if buildings.drawn.has(id):
-			made.append([here, _heart_of(id), ArcsView.HARMS])
+	var sources: Dictionary[Vector3, Texture2D] = {}
+	for id: int in good:
+		made.append([here - aside, _heart_of(id), Palette.within_reach(helped[id])])
+		sources[here - aside] = Signs.giving(kind)
+	for id: int in bad:
+		made.append([here + aside, _heart_of(id), ArcsView.HARMS])
+		sources[here + aside] = Signs.harming(Nuisance.FROM[kind])
 	for id in harmed_by:
 		if buildings.drawn.has(id):
-			made.append([_heart_of(id), here, ArcsView.HARMS])
-	arcs.show_arcs(made, what, eye, get_process_delta_time())
+			made.append([_heart_of(id), here + aside, ArcsView.HARMS])
+			sources[_heart_of(id)] = Signs.harming(harmed_by[id])
+	arcs.show_arcs(made, sources, what, eye, get_process_delta_time())
 
 
 ## Arcs for what one of the buttons shows. Each of `pairs` has the building that gives it, the one that has it, and how much of its reach
 ## the way is.
-func show_arcs_between(pairs: Array, what: int) -> void:
+func show_arcs_between(pairs: Array, part: int, what: int) -> void:
 	var made: Array[Array] = []
+	var sources: Dictionary[Vector3, Texture2D] = {}
 	for pair: Array in pairs:
 		if buildings.drawn.has(pair[0]) and buildings.drawn.has(pair[1]):
-			made.append([_heart_of(pair[0]), _heart_of(pair[1]), ArcsView.color_for(pair[2])])
-	arcs.show_arcs(made, what, eye, get_process_delta_time())
+			made.append([_heart_of(pair[0]), _heart_of(pair[1]), Palette.within_reach(pair[2])])
+			sources[_heart_of(pair[0])] = Signs.giving_part(part as JobRating.Part)
+	arcs.show_arcs(made, sources, what, eye, get_process_delta_time())
 
 
 ## Bands from a place to the closest of each of the four, by Part: the building's id, and how much of its reach the way there is.
+## The id is 0 if there is none.
 func show_bands(rect: Rect2i, to: Dictionary[int, Array]) -> void:
 	var wanted: Dictionary[int, Dictionary] = {}
 	for part in to:
-		if buildings.drawn.has(to[part][0]):
+		if not buildings.drawn.has(to[part][0]):  # There is none, so its stub only points up.
+			wanted[part] = {"from": _heart(rect), "to": _heart(rect) + Vector3.UP * 20.0, "pull": 2.0}
+		else:
 			wanted[part] = {"from": _heart(rect), "to": _heart_of(to[part][0]), "pull": to[part][1]}
 	bands.show_bands(wanted, eye, get_process_delta_time())
 
@@ -471,12 +481,12 @@ func show_icons(rect: Rect2i, has: Array[JobRating.Part], of: Array[JobRating.Pa
 
 ## Rings round the wells, for what has to stand near one.
 func show_wells(middles: Array[Vector2], radius: float) -> void:
-	_show_rings(well_reaches, middles, radius, ReachView.WATER)
+	_show_rings(well_reaches, middles, radius, ReachView.OTHERS)
 
 
 ## Rings round where there are cooks, for choosing a place for anything else.
 func show_food(middles: Array[Vector2], radius: float) -> void:
-	_show_rings(food_reaches, middles, radius, ReachView.FOOD)
+	_show_rings(food_reaches, middles, radius, ReachView.OTHERS)
 
 
 func _show_rings(rings: Array[ReachView], middles: Array[Vector2], radius: float, color: Color) -> void:
@@ -596,16 +606,10 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 		var store := sim.building_by_id(id)
 		if store != null:
 			signs.hang("guarded %d" % id, Signs.Kind.GUARDED, eye, buildings.middle_of(store.rect()) + Vector3.UP * 1.6)
-	for id in troubled:
-		var place := sim.building_by_id(id)
-		if place != null:
-			signs.hang("troubled %d" % id, Signs.TROUBLE[troubled[id]], eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
 	for id in gaps:
 		var place := sim.building_by_id(id)
-		if place != null and not troubled.has(id):
+		if place != null:
 			signs.hang("gap %d %d" % [gap_part, id], Signs.LACKS[gap_part], eye, buildings.middle_of(place.rect()) + Vector3.UP * 1.6)
-	if not troubled_plan.is_empty():
-		signs.hang("troubled plan", Signs.TROUBLE[troubled_plan[1]], eye, buildings.middle_of(troubled_plan[0]) + Vector3.UP * 1.6)
 	for id in watered if not sim.picks_work else []:
 		var place := sim.building_by_id(id)
 		if place != null:

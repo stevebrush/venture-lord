@@ -106,7 +106,7 @@ func test_life_nine_pins() -> void:
 	_saturday(sim)
 	check_eq(NinePins.gives(sim, court), NinePins.MATCH_GIVES, "at a match")
 	var worker := sim.settlers[1]
-	var store := _stand(sim, Defs.WORKSHOP)
+	var store := _stand(sim, Defs.LUMBER_CAMP)
 	worker.site = store.id
 	worker.pos = Vector2(court.cell + Vector2i(0, 4))
 	worker.needs[Needs.Need.COMPANY] = 50

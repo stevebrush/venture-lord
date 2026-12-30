@@ -4,11 +4,10 @@ extends MeshInstance3D
 ## hills, a little dashed, so the ground shows through.
 
 const LandView := preload("res://scripts/view/map/land_view.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 
-const COLOR := Color(1.0, 0.93, 0.70, 0.85)
-const OTHERS := Color(0.98, 0.62, 0.30, 0.75)  ## For others of the same kind.
-const FOOD := Color(0.62, 0.92, 0.42, 0.85)  ## Round cook fires and kitchens, as far as people come to eat.
-const WATER := Color(0.45, 0.78, 1.0, 0.85)  ## Round a well.
+const COLOR := Palette.CHOSEN
+const OTHERS := Palette.NEWS  ## For what there is already.
 const SEGMENTS := 120
 const WIDE := 0.09  ## Cells.
 

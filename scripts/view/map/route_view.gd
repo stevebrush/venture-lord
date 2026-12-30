@@ -3,10 +3,10 @@ extends MeshInstance3D
 ## lie in wait for them with nobody to see it.
 
 const LandView := preload("res://scripts/view/map/land_view.gd")
-const ReachView := preload("res://scripts/view/map/reach_view.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 
-const SAFE := ReachView.WATER
-const OPEN := Color(0.95, 0.20, 0.13, 0.9)
+const SAFE := Palette.NEWS
+const OPEN := Palette.BAD
 const WIDE := 0.10  ## Cells, to either side.
 const DASH := 0.62  ## Of each cell. The rest is a gap.
 

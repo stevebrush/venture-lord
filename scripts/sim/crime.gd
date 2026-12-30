@@ -14,6 +14,7 @@ const Discipline := preload("res://scripts/sim/discipline.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 ## Why somebody did it, the plainest reason first.
@@ -22,7 +23,7 @@ enum Why { NEED, DRINK, IDLE, CHANCE }
 const FROM := 30  ## The first day that anyone thinks of it.
 const CHANCE := 3  ## In 10,000 each day, for someone in good heart with work to do, and up to twice that in despair.
 const IDLE := 2  ## Times as often, after B.IDLE_FED days with no work,
-const DRUNK := 2  ## and the day after a night at a public house that no watch is near.
+const DRUNK := 2  ## and the day after a night at a public house that the watch hasn't been to lately.
 const WALKS := 25.0  ## Cells that a thief would go to a store.
 const LIES := 14  ## Days that a broken barrel does, if nobody clears it away.
 const SEEN_WITHIN := 3.0  ## Cells from one, for whoever walks past,
@@ -32,7 +33,7 @@ const COUNTS := 2  ## Barrels, past which it is no worse.
 
 ## The chance, in 10,000, that someone who wants for nothing sets out to steal today.
 static func odds(sim: Colony, settler: Settler) -> int:
-	if not sim.picks_work or sim.day() < FROM or Homesteads.is_planter(sim, settler):
+	if not sim.picks_work or sim.day() < FROM or Homesteads.is_planter(sim, settler) or Staff.is_hired(sim, settler):
 		return 0
 	var chance := CHANCE * (200 - settler.morale) / 100
 	if is_drunk(sim, settler):
@@ -46,7 +47,7 @@ static func odds(sim: Colony, settler: Settler) -> int:
 static func is_drunk(sim: Colony, settler: Settler) -> bool:
 	if settler.ale_until < sim.day() + PublicHouse.DOES_GOOD - 1:
 		return false
-	return sim.buildings.any(func(house: Building) -> bool: return PublicHouse.is_one(house) and house.done and Discipline.guard_of(sim, house) == null)
+	return sim.buildings.any(func(house: Building) -> bool: return PublicHouse.is_one(house) and house.done and not Discipline.is_watched(sim, house))
 
 
 static func _is_idle(settler: Settler) -> bool:
@@ -75,11 +76,11 @@ static func weighs(sim: Colony, settler: Settler) -> int:
 
 
 ## The closest broken barrel for the watch to clear away that none of them is going to yet, or NOWHERE.
-static func to_clear(sim: Colony, settler: Settler, house: Building) -> Vector2i:
+static func to_clear(sim: Colony, settler: Settler) -> Vector2i:
 	var best := Colony.NOWHERE
 	for wreck in sim.wrecks:
 		var cell := Vector2i(wreck.x, wreck.y)
-		if not sim.picks_work or WorldMap.distance(house.rect().get_center(), cell) > B.WATCH_REACH or not sim.map.reachable(settler.cell(), cell):
+		if not sim.picks_work or not sim.map.reachable(settler.cell(), cell):
 			continue
 		if sim.settlers.any(func(each: Settler) -> bool: return each != settler and each.task == Settler.Task.PATROL and each.target == cell):
 			continue

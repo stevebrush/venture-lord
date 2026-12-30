@@ -32,7 +32,7 @@ func _init() -> void:
 	for view: int in NAMES:
 		var button := Widgets.round_button("", ICON)
 		button.toggle_mode = true
-		button.icon = RatingLook.all_icon() if view == ALL else RatingLook.icons([view], [view], RatingLook.IN_WINDOW)
+		button.icon = RatingLook.all_icon() if view == ALL else RatingLook.button_icon(view)
 		button.expand_icon = true
 		button.tooltip_text = "%s\n%s" % [NAMES[view], "How good each place is to work at" if view == ALL else "Where there is %s nearby" % RatingLook.NAMES[view]]
 		button.pressed.connect(func() -> void: chosen.emit(view if button.button_pressed else NONE))

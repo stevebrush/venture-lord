@@ -21,6 +21,7 @@ const Children := preload("res://scripts/sim/children.gd")
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
@@ -47,6 +48,7 @@ const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
+const Discipline := preload("res://scripts/sim/discipline.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
@@ -204,7 +206,7 @@ func _has_tabs() -> bool:
 
 
 func _has_places() -> bool:
-	return _building.takes_workers() and Choosing.most_places(_building) > 1
+	return _building.takes_workers() and Choosing.most_places(_building) > 1 and not Staff.is_place(_sim, _building)
 
 
 ## Turns to the first page with a red dot, for whoever clicked a sign over it.
@@ -326,7 +328,7 @@ func _ground() -> String:
 		return "In the open: food would spoil %s as in a dry storehouse." % _times_as_fast()
 	if _building.is_bad_on_marsh(_sim.picks_work) and _building.kind not in [Defs.COOK_FIRE, Defs.KITCHEN]:
 		return "This is marsh: %s" % ("the beds would do half as much good." if _building.kind == Defs.INFIRMARY else "whoever lives here will fall sick more often.")
-	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP]:
+	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP, Defs.WATER_HOUSE, Defs.WATCHTOWER]:
 		return Verdicts.of_spot(_building, Effectiveness.of_spot(_sim, _building))
 	if _building.kind == Defs.WELL and _sim.picks_work:
 		return ""
@@ -548,9 +550,6 @@ func _plan_rows() -> Array[Dictionary]:
 	rows.append_array(_place_rows())
 	if Patience.breaks_word(_sim, _building.kind, _building.cell):
 		rows.append({"heading": "Your word", "text": "You told the %s that you\nwouldn't build this. They will see it" % _sim.neighbors.people()["name"]})
-	if _sim.picks_work and Repairs.WEARS.has(_building.kind) and _building.kind != Defs.PALISADE and _sim.buildings.any(func(each: Building) -> bool: return each.done and each.kind == Defs.WORKSHOP):
-		var reached := _sim.buildings.any(func(each: Building) -> bool: return each.done and each.kind == Defs.WORKSHOP and Repairs.reaches(_sim, each.rect(), _building))
-		rows.append({"heading": "Repairs", "text": "A workshop reaches here" if reached else "No workshop reaches here"})
 	if _sim.picks_work and int(def["homes"]) > 0 and _building.kind != Defs.HOMESTEAD:
 		rows.append({"heading": "Comfort", "text": _comfort_text()})
 	if _building.kind == Defs.HOUSE:
@@ -672,6 +671,8 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append(_emptying_row())
 	elif _building.job() == Defs.Job.MOVE:
 		rows.append(_moving_row())
+	elif Staff.is_place(_sim, _building):
+		rows.append_array(_hired_rows())
 	elif _building.takes_workers():
 		rows.append(_workers_row())
 		rows.append_array(_rating_rows())
@@ -779,9 +780,11 @@ func _finished_rows() -> Array[Dictionary]:
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text()})
 	if _building.job() == Defs.Job.MEND:
-		var near := Repairs.in_reach(_sim, _building.rect())
-		var worn := near.filter(func(each: Building) -> bool: return Repairs.needs_work(_sim, each)).size()
-		rows.append({"heading": "In reach", "text": "%d buildings, %s" % [near.size(), "none of which needs looking over" if worn == 0 else "%d to look over" % worn]})
+		var waiting := Repairs.waiting(_sim)
+		rows.append({
+			"heading": "Waiting", "tint": Widgets.WAX if waiting.x > 0 else Widgets.INK,
+			"text": "No buildings" if waiting.x == 0 else "%s, the longest for %s" % ["1 building" if waiting.x == 1 else "%d buildings" % waiting.x, Widgets.days(waiting.y)],
+		})
 		rows.append({"heading": "Lumber", "text": "%d loads here" % _building.amount(B.Good.TIMBER)})
 	if _building.job() == Defs.Job.TAR:
 		rows.append({"heading": "Tar", "text": Widgets.tar_text(_sim)})
@@ -1485,6 +1488,31 @@ func _to_cook_row(food: String) -> Dictionary:
 	}
 
 
+## Those whom the player has hired, with buttons for one more or fewer, and what they cost.
+func _hired_rows() -> Array[Dictionary]:
+	var id := _building.id
+	var count := _sim.workers_at(id).size()
+	var problem_now := Staff.problem(_sim, _building)
+	var rows: Array[Dictionary] = [{
+		"heading": "Hired", "text": "%d of %d" % [count, Staff.places(_building)] + ("" if problem_now == "" else "\n" + problem_now),
+		"button": "Hire", "shut": problem_now != "", "dot": Crews.needs_people(_sim, _building),
+		"action": func() -> void: ordered.emit({"type": "hire", "id": id}),
+	}, {
+		"heading": "Pay", "text": "%s a week%s. Bed and meals included" % [Widgets.barrels(maxi(1, count)), " each" if count == 0 else ""],
+		"button": "Let one go", "shut": count == 0,
+		"action": func() -> void: ordered.emit({"type": "let_go", "id": id}),
+	}]
+	if _building.kind == Defs.WATCH_HOUSE:
+		var month := Discipline.this_month(_sim)
+		rows.append({
+			"heading": "This month", "tint": Widgets.WAX if month.x > month.y else Widgets.INK,
+			"text": "No thefts" if month.x == 0 else "%s, %d caught" % ["1 theft" if month.x == 1 else "%d thefts" % month.x, month.y],
+		})
+	if _building.trod.is_empty() and count > 0 and _building.kind != Defs.INFIRMARY:
+		rows.append({"heading": "Rounds", "text": "Nobody has walked a round yet"})
+	return rows
+
+
 func _workers_row() -> Dictionary:
 	var ids := _sim.workers_at(_building.id)
 	var takes_anyone := _building.workers_full() >= int(Defs.DEFS[Defs.LANDING]["workers"])
@@ -1518,7 +1546,7 @@ func _rating_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Type", "text": "Work site"})
 		rows.append(RatingLook.row(_sim, _building))
 	elif Choosing.comes_first(_building):
-		rows.append({"heading": "Type", "text": "Service. Staffed before any work site"})
+		rows.append({"heading": "Type", "text": "Service. You hire its people" if _building.kind in Staff.KINDS else "Service. Staffed before any work site"})
 	var urgent := RatingLook.why_urgent(_sim, _building) if not _is_plan() else ""
 	if urgent != "":
 		rows.append({"heading": "Urgent", "text": urgent})
@@ -1527,7 +1555,7 @@ func _rating_rows() -> Array[Dictionary]:
 
 ## The player only says whether people can come here, and how many.
 func _show_staffing() -> void:
-	staffing.visible = _sim.picks_work and not _is_plan() and _building.takes_workers() and not _building.dismantling
+	staffing.visible = _sim.picks_work and not _is_plan() and _building.takes_workers() and not _building.dismantling and not Staff.is_place(_sim, _building)
 	if not staffing.visible:
 		_staffed.visible = false
 		return

@@ -9,6 +9,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Maker := preload("res://scripts/view/map/maker.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WarModels := preload("res://scripts/view/map/war_models.gd")
@@ -19,11 +20,11 @@ const STEPS_NEARER := 5  ## Half cells that its top hides behind it.
 const SWINGS := 3.0  ## How fast the gates turn.
 const LOADS_PER_LOG := 4.0
 ## A wall that is only drawn, as a pale likeness of itself.
-const DRAWN := Color(0.90, 0.84, 0.66, 0.72)
-const IN_TREES := Color(0.98, 0.80, 0.16, 0.80)  ## A tree would be cut down for it.
-const WRONG := Color(0.88, 0.10, 0.08, 0.90)  ## It can't go here.
-const KNOB := Color(1.0, 0.82, 0.30)
-const KNOB_HELD := Color(1.0, 1.0, 0.92)
+const DRAWN := Color(Palette.CHOSEN, 0.72)
+const IN_TREES := Color(Palette.POOR, 0.80)  ## A tree would be cut down for it.
+const WRONG := Color(Palette.BAD, 0.90)  ## It can't go here.
+const KNOB := Palette.NEWS
+const KNOB_HELD := Palette.CHOSEN
 const KNOB_AT := 0.34  ## Over the top of the wall.
 
 ## One color all over, given for each part, and still lit by the sun.

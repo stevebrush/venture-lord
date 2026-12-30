@@ -3,12 +3,13 @@ extends MeshInstance3D
 ## building would go, or the building that is selected.
 
 const LandView := preload("res://scripts/view/map/land_view.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 
-const AREA := Color(0.98, 0.83, 0.42)
-const GOOD := Color(0.66, 0.90, 0.46)
-const POOR := Color(1.0, 0.80, 0.20)  ## It can go here, but there is a drawback.
-const BAD := Color(0.93, 0.32, 0.22)
-const SELECTED := Color(1.0, 0.96, 0.82)
+const AREA := Palette.CHOSEN
+const GOOD := Palette.GOOD
+const POOR := Palette.POOR  ## It can go here, but there is a drawback.
+const BAD := Palette.BAD
+const SELECTED := Palette.CHOSEN
 const FILL := 0.22
 const MOST_FILLED := 1600  ## Cells. A bigger area is only outlined.
 
@@ -86,8 +87,7 @@ func _draw() -> void:
 		while from != to:
 			var a := _above(from) + Vector3.UP * 0.01
 			var b := _above(from + step) + Vector3.UP * 0.01
-			for point: Vector3 in [a, b, b + inward, a, b + inward, a + inward]:
-				lines.surface_add_vertex(point)
+			_add_line(lines, a, b, inward)
 			from += step
 	lines.surface_end()
 	mesh = lines
@@ -117,10 +117,17 @@ func _draw_cells() -> void:
 			var a: Vector3 = at[i] + Vector3.UP * 0.01
 			var b: Vector3 = at[(i + 1) % 4] + Vector3.UP * 0.01
 			var inward := Vector3(-step.y, 0.0, step.x) * _wide
-			for point: Vector3 in [a, b, b + inward, a, b + inward, a + inward]:
-				lines.surface_add_vertex(point)
+			_add_line(lines, a, b, inward)
 	lines.surface_end()
 	mesh = lines
+
+
+## With a thinner dark one outside it.
+func _add_line(lines: ImmediateMesh, a: Vector3, b: Vector3, inward: Vector3) -> void:
+	for side: Array in [[inward * -0.5, Palette.RIM], [inward, Color(color, 0.95)]]:
+		lines.surface_set_color(side[1])
+		for point: Vector3 in [a, b, b + side[0], a, b + side[0], a + side[0]]:
+			lines.surface_add_vertex(point)
 
 
 func _above(corner: Vector2i) -> Vector3:

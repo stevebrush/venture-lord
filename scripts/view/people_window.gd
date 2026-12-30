@@ -35,7 +35,7 @@ const COLUMNS := {
 ## Which of them there are where people choose their own work. The groups under "Actions" and "Thoughts" say the rest.
 const SIMPLE: Array[Filter] = [Filter.EVERYONE, Filter.DOING, Filter.THOUGHTS, Filter.JOBS, Filter.DEAD]
 const SIMPLE_WIDTH := 460.0
-const LIST_HEIGHT := 330.0
+const LONGEST := 372.0  ## How tall the list is before it scrolls.
 const ROW_HEIGHT := 26.0
 const GAP := 10
 const SCROLL_ROOM := 20.0
@@ -107,24 +107,23 @@ func _init() -> void:
 	var scroll := ScrollContainer.new()
 	_scroll = scroll
 	_width = width
-	scroll.custom_minimum_size = Vector2(width + SCROLL_ROOM, LIST_HEIGHT)
+	scroll.custom_minimum_size.x = width + SCROLL_ROOM
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 1)
 	scroll.add_child(_list)
+	fit(scroll, _list, LONGEST)
 	_nobody = Widgets.label("Nobody.")
 	Widgets.tint(_nobody, Widgets.INK_FADED)
 	body.add_child(_nobody)
-	var bottom := HBoxContainer.new()
-	body.add_child(bottom)
 	_chosen_line = Widgets.label()
 	_chosen_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(_chosen_line)
+	body.add_child(_chosen_line)
 	_mood = Widgets.label()
 	_mood.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_mood.custom_minimum_size = Vector2(width, 42.0)  # Two lines, so the window keeps its size.
+	_mood.custom_minimum_size.x = width
 	Widgets.tint(_mood, Widgets.INK_FADED)
 	body.add_child(_mood)
 
@@ -405,8 +404,7 @@ func _say_all() -> void:
 	var is_people := not _is_grouped() and _filter not in [Filter.JOBS, Filter.DEAD]
 	var who := _sim.settler_by_id(chosen) if is_people else null
 	_headings.modulate.a = 1.0 if is_people else 0.0  # Keeps its room,
-	for part: Control in [_headings, _chosen_line, _mood]:
-		part.visible = is_people or not _sim.picks_work  # but not where the lists are of faces.
+	_headings.visible = is_people or not _sim.picks_work  # but not where the lists are of faces.
 	_chosen_line.text = "Click someone to find them on the map."
 	if _crowds != null:
 		_crowds.show_groups(_groups())
@@ -442,6 +440,8 @@ func _say_all() -> void:
 			Widgets.trade_note(who), "Never had a summer here, and sickens easily. " if Health.is_first_summer(_sim, who) else "",
 			"Married to %s. " % spouse.name if spouse != null else "", Widgets.sentence(Widgets.DEMEANORS[who.demeanor]), Widgets.mood(who.morale, who.spirits), " ".join(says)
 		]
+	for line: Label in [_chosen_line, _mood]:
+		line.visible = line.text != "" and (is_people or not _sim.picks_work)
 	for id in _rows:
 		var settler := _sim.settler_by_id(id)
 		var parts := _rows[id]

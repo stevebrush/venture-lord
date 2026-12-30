@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Thin bars over buildings, drawn on the screen, while there is work being done on them. The blue one is how far along it is, on one
-## that is being built, built anew or fixed. The gold one is for whatever is being added to it, such as carts.
+## Thin bars over buildings, drawn on the screen, while there is work being done on them. The thick one is how far along it is, on one
+## that is being built, built anew or fixed. The thin one is for whatever is being added to it, such as carts.
 ## None says what state a building is in: that shows on the building itself.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -11,6 +11,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 
 const NONE := -1.0
@@ -18,11 +19,9 @@ const WIDE := 44.0  ## Points.
 const HIGH := 5.0
 const THIN := 3.0
 const UNDER_SIGN := 19.0  ## How far below where a sign would hang.
-const BLUE := Color(0.27, 0.56, 0.86)
-const GOLD := Color(0.93, 0.72, 0.22)
 const EMPTY := Color(0.10, 0.08, 0.06, 0.72)
 
-var shown: Array[Dictionary] = []  ## Each with "at", "blue" and "gold", from 0 to 1 or NONE.
+var shown: Array[Dictionary] = []  ## Each with "at", "built" and "added", from 0 to 1 or NONE.
 var _paper := Node2D.new()
 
 
@@ -40,21 +39,21 @@ func show_state(sim: Colony, camera: Camera3D, over: Callable) -> void:
 			continue
 		var at := camera.unproject_position(over.call(building)) + Vector2(0, UNDER_SIGN)
 		if area.has_point(at):
-			shown.append({"at": at.round(), "blue": parts.x, "gold": parts.y, "id": building.id})
+			shown.append({"at": at.round(), "built": parts.x, "added": parts.y, "id": building.id})
 	_paper.queue_redraw()
 
 
-## How full the blue and the gold one are.
+## How full the thick and the thin one are.
 static func parts_of(building: Building) -> Vector2:
-	var gold := _added(building)
-	var blue := NONE
+	var added := _added(building)
+	var built := NONE
 	if building.dismantling or building.is_ruin():
 		return Vector2(NONE, NONE)
 	if not building.done:
-		blue = building.progress()
+		built = building.progress()
 	elif building.renewing or building.broken and building.renewed > 0:
-		blue = building.renewed / float(Repairs.FULL)
-	return Vector2(blue, gold)
+		built = building.renewed / float(Repairs.FULL)
+	return Vector2(built, added)
 
 
 ## What is being added to it, and how far along that is.
@@ -74,10 +73,10 @@ static func _added(building: Building) -> float:
 func _draw_all() -> void:
 	for each in shown:
 		var corner: Vector2 = each["at"] - Vector2(WIDE / 2.0, 0)
-		if each["blue"] != NONE:
-			_bar(corner, HIGH, each["blue"], BLUE)
-		if each["gold"] != NONE:
-			_bar(corner + Vector2(0, HIGH + 3.0), THIN, each["gold"], GOLD)
+		if each["built"] != NONE:
+			_bar(corner, HIGH, each["built"], Palette.NEWS)
+		if each["added"] != NONE:
+			_bar(corner + Vector2(0, HIGH + 3.0), THIN, each["added"], Palette.NEWS)
 
 
 func _bar(corner: Vector2, high: float, part: float, color: Color) -> void:

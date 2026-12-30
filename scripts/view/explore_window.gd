@@ -34,7 +34,7 @@ const WIDTH := 440.0
 const HEADING := 42.0
 const PICTURE := Vector2(110, 79)
 const BESIDE := WIDTH - PICTURE.x - 12.0  ## Room for the words next to it.
-const REPORTS_HEIGHT := 300.0
+const LONGEST := 372.0  ## How tall the reports are before they scroll.
 const PORTRAIT_SIZE := Vector2(100, 120)
 const LOW := 10  ## Percent.
 const FAIR := 20
@@ -178,12 +178,13 @@ func _make_neighbors() -> void:
 
 func _make_reports() -> void:
 	_reports = ScrollContainer.new()
-	_reports.custom_minimum_size = Vector2(WIDTH + 14.0, REPORTS_HEIGHT)
+	_reports.custom_minimum_size.x = WIDTH + 14.0
 	_reports.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(_reports)
 	_report_list = VBoxContainer.new()
 	_report_list.add_theme_constant_override("separation", 8)
 	_reports.add_child(_report_list)
+	fit(_reports, _report_list, LONGEST)
 
 
 func _turn_to_first_tab() -> void:

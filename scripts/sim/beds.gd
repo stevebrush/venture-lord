@@ -11,6 +11,7 @@ const Housing := preload("res://scripts/sim/housing.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 
 
 ## Each day: crews into their cabins, and whoever has no bed into any that nobody has.
@@ -71,9 +72,10 @@ static func _fill_cabins(sim: Colony) -> void:
 				settler.home = 0
 
 
+## Whether they still have the bed that they had. Whoever is hired has theirs where they work.
 static func _still_has(sim: Colony, settler: Settler) -> bool:
 	var home := sim.building_by_id(settler.home)
-	return home != null and home.homes() > 0 and (home.kind != Defs.HOMESTEAD or Homesteads.is_settled(sim, settler))
+	return home != null and Staff.is_hired(sim, settler) and home.id == settler.site or home != null and home.homes() > 0 and (home.kind != Defs.HOMESTEAD or Homesteads.is_settled(sim, settler))
 
 
 ## The nearest bed that nobody has at all.

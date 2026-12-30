@@ -82,7 +82,7 @@ const SPEEDS := {0: "Pause", 1: "1×", 5: "5×", 10: "10×"}
 const SPEED_KEYS := {0: "Stop the clock, or start it again (~ or Space)", 1: "Normal speed (1)", 5: "Faster (2)", 10: "Fastest (3)"}
 const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
-	Tool.BUILD: "Click where it should go. Right-click to stop.",
+	Tool.BUILD: "Click where it should go. Hold Shift to place more. Right-click to stop.",
 	Tool.WALL: "",
 	Tool.HOGS: "Click the ground they should clear. Right-click to stop.",
 	Tool.ROAD: "",

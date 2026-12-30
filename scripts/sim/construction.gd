@@ -37,6 +37,7 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
@@ -420,7 +421,7 @@ static func finish(sim: Colony, site: Building) -> void:
 			settler.clear_task()
 	if site.job() in [Defs.Job.COOK, Defs.Job.SMOKE, Defs.Job.BREW]:
 		site.add(B.Good.TIMBER, B.START_FIREWOOD)
-	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST or site.def().has("staff") or site.has_keeper:
+	if site.job() == Defs.Job.NONE or site.kind == Defs.OUTPOST or site.def().has("staff") or site.has_keeper or Staff.is_place(sim, site):
 		Crews.release(sim, site)
 	if site.kind == Defs.WATCHTOWER:
 		Militia.take_post(sim, site)

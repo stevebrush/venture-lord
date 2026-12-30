@@ -12,6 +12,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Faces := preload("res://scripts/view/faces.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tally := preload("res://scripts/sim/tally.gd")
 const TallyTable := preload("res://scripts/view/tally_table.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -76,7 +77,9 @@ func show_state(sim: Colony, building: Building) -> void:
 	var workers: Array[Settler] = []
 	for id in sim.workers_at(building.id):
 		workers.append(sim.settler_by_id(id))
-	var living := sim.residents_of(building.id)
+	var living: Array[Settler] = []
+	if not Staff.is_place(sim, building):  # Those live where they work.
+		living = sim.residents_of(building.id)
 	var inside: Array[Settler] = []
 	if Needs.SEATS.has(building.kind) or building.kind == Defs.NINE_PINS:
 		inside = Needs.visitors(sim, building).filter(func(each: Settler) -> bool: return each.staying > 0)

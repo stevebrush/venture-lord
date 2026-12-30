@@ -10,6 +10,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 
 const RESTS := -1
@@ -19,7 +20,7 @@ const PICTURE := Vector2i(132, 74)
 const HEADINGS := 58.0
 const PAPER := Color(0.93, 0.87, 0.73)
 const CHOSEN := Color(0.99, 0.95, 0.83)
-const GAIN := Color(0.24, 0.40, 0.14)
+const GAIN := Palette.GOOD_INK
 
 static var _pictures: Dictionary[int, Texture2D] = {}
 

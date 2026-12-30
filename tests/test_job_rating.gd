@@ -165,7 +165,7 @@ func test_rating_services() -> void:
 	landing.closed = true
 	var town := sim.map.landing + sim.map.inland() * 7
 	var camp := _stands(sim, Defs.LUMBER_CAMP, town)
-	var bunks := _stands(sim, Defs.BUNKHOUSE, town)
+	_stands(sim, Defs.BUNKHOUSE, town)
 	var house := _stands(sim, Defs.PUBLIC_HOUSE, sim.map.landing + sim.map.inland() * FAR_OFF)
 	var shop := _stands(sim, Defs.WORKSHOP, town)
 	var ward := _stands(sim, Defs.INFIRMARY, town)
@@ -178,12 +178,7 @@ func test_rating_services() -> void:
 	Choosing.look_round(sim)
 	check_eq(sim.settlers[0].site, house.id, "the only one who works goes to the public house")
 	check_eq(Choosing.in_services(sim), 1, "how many run the services")
-	check(not Choosing.is_needed(sim, ward) and Choosing.held(sim, ward) == Choosing.Held.NOT_NEEDED, "nurses come with nobody sick")
-	check(not Choosing.is_needed(sim, shop), "carpenters come with nothing to do")
-	sim.settlers[1].sick = 5
-	bunks.mend_first = true
-	check(Choosing.is_needed(sim, ward), "no nurses for the sick")
-	check(Choosing.is_needed(sim, shop), "no carpenters for what they are sent to")
+	check(sim.workers_at(shop.id).is_empty() and sim.workers_at(ward.id).is_empty(), "somebody goes where the player hires")
 
 
 ## Whoever takes up work on their way to bed turns round at once, and a shift begins when they get there.

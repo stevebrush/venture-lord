@@ -102,6 +102,13 @@ var rising: Array[Vector2i] = []
 var own := {}
 var edits := 0  ## The id of the wall that this one, which is only planned, would change.
 
+## Where people are hired: whether the player has seen to it, the days of work that haven't been paid for, the tick that the watch was
+## last here, for any building, and where its people walk, by the index of a cell. See staff.gd.
+var was_staffed := false
+var board_owed := 0
+var watched_on := -100000
+var trod: Dictionary[int, int] = {}
+
 var manned := 0  ## How many the player sent here. Fewer than that, and some have been lost. See Crews.fill_places().
 
 
@@ -433,6 +440,10 @@ func to_dict() -> Dictionary:
 		"inspect_every": inspect_every,
 		"tally": tally.keys().map(func(what: int) -> Array: return [what] + tally[what]),
 		"guests": guests.duplicate(),
+		"was_staffed": was_staffed,
+		"board_owed": board_owed,
+		"watched_on": watched_on,
+		"trod": trod.keys().map(func(at: int) -> Array: return [at, trod[at]]),
 		"down_days": down_days.duplicate(),
 		"breakdowns": breakdowns,
 		"used_up": used_up,
@@ -520,6 +531,12 @@ func from_dict(data: Dictionary) -> void:
 	for each: Array in data["tally"]:
 		tally[int(each[0])] = [int(each[1]), int(each[2]), int(each[3])] as Array[int]
 	guests.assign(Array(data["guests"]).map(func(who: float) -> int: return int(who)))
+	was_staffed = data["was_staffed"]
+	board_owed = int(data["board_owed"])
+	watched_on = int(data["watched_on"])
+	trod.clear()
+	for each: Array in data["trod"]:
+		trod[int(each[0])] = int(each[1])
 	down_days.assign(Array(data["down_days"]).map(func(day: float) -> int: return int(day)))
 	breakdowns = int(data["breakdowns"])
 	used_up = int(data["used_up"])

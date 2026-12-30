@@ -12,6 +12,7 @@ const Exploring := preload("res://scripts/sim/exploring.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const NeedToggles := preload("res://scripts/view/need_toggles.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
@@ -19,20 +20,20 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const WIDTH := 280.0
 const BUTTON := 26.0
 const WOOD := Color(0.30, 0.21, 0.13)  ## Round the map.
-const TROUBLE := Color(0.95, 0.16, 0.10)
+const TROUBLE := Palette.BAD
 const BLINKS := 1.6  ## Times a second, for a fight.
 const N_SIZE := 14
 const MARGIN := Vector2(-12, -50)  ## From the bottom right corner of the screen.
 const REFRESH_SECONDS := 0.5
 const TREE := Color(0.20, 0.31, 0.15)
 const PERSON := Color(0.98, 0.95, 0.86)
-const BUILT := Color(0.78, 0.36, 0.20)
-const SITE := Color(0.95, 0.74, 0.30)
-const VISITORS := Color(0.96, 0.55, 0.18)
-const FISH := Color(0.66, 0.87, 0.93)
+const BUILT := Color(0.80, 0.68, 0.44)  ## As thatch.
+const SITE := Palette.NEWS
+const VISITORS := Palette.NEWS
+const FISH := Palette.GOOD
 const HOUSE := Color(0.42, 0.31, 0.17)
-const SPRING := Color(0.36, 0.72, 0.86)
-const EARTH := Color(0.95, 0.76, 0.26)
+const SPRING := Palette.GOOD  ## Round, as the green hollows are, and dark earth square.
+const EARTH := Palette.GOOD
 const SMOKE := Color(0.86, 0.87, 0.88)
 const SMOKE_TALL := 13.0
 const NORTH := Vector2(0.5, -0.045)  ## Where its letter goes, as a part of the map across and down.
@@ -183,11 +184,13 @@ func _draw_map() -> void:
 		if _sim.map.is_explored(house.position):
 			_dot(Vector2(house.get_center()), 3.0, HOUSE)
 	if _sim.map.is_explored(_sim.map.spring):
-		_dot(_sim.map.spring, 5.4, Widgets.INK)
-		_dot(_sim.map.spring, 3.8, SPRING)
+		_round_dot(_sim.map.spring)
 	for spot in _sim.map.told:
+		if _sim.map.greens.has(spot):
+			_round_dot(spot)
+			continue
 		_dot(spot, 5.4, Widgets.INK)
-		_dot(spot, 3.8, SPRING if _sim.map.greens.has(spot) else EARTH)
+		_dot(spot, 3.8, EARTH)
 	if _far_smoke.is_empty() and Exploring.knows_far_towns(_sim):
 		_far_smoke = Exploring.far_smoke(_sim)
 	for town: Vector2i in [_sim.map.town] + _far_smoke:
@@ -217,6 +220,11 @@ func _draw_map() -> void:
 	var middle := _to_canvas(NORTH * WorldMap.SIZE)
 	var letter := font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_SIZE)
 	_canvas.draw_string(font, middle + Vector2(-letter.x, letter.y * 0.6) / 2.0, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_SIZE, Widgets.PARCHMENT)
+
+
+func _round_dot(cell: Vector2) -> void:
+	_canvas.draw_circle(_to_canvas(cell), 3.2, Widgets.INK)
+	_canvas.draw_circle(_to_canvas(cell), 2.2, SPRING)
 
 
 func _dot(cell: Vector2, size: float, color: Color) -> void:

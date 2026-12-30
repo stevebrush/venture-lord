@@ -15,6 +15,7 @@ const Hauling := preload("res://scripts/sim/hauling.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
 
@@ -49,7 +50,7 @@ static func couple_free(sim: Colony) -> Array[Settler]:
 	var best_key := []
 	for wife in sim.settlers:
 		var husband := sim.settler_by_id(wife.spouse) if wife.is_woman and wife.spouse >= 0 else null
-		if husband == null or [wife, husband].any(func(each: Settler) -> bool: return each.site < 0 or each.refuses or is_planter(sim, each) or War.has_hold_of(sim, each)):
+		if husband == null or [wife, husband].any(func(each: Settler) -> bool: return each.site < 0 or each.refuses or is_planter(sim, each) or Staff.is_hired(sim, each) or War.has_hold_of(sim, each)):
 			continue
 		var key := [int(husband.trade != Cards.CARDS[Cards.Card.PLANTERS]["trade"]), int(husband.site != 0) + int(wife.site != 0), wife.id]
 		if best.is_empty() or key < best_key:
@@ -91,7 +92,7 @@ static func new_day(sim: Colony) -> void:
 			sim.tell({"kind": "homestead_left", "name": left.name, "place": place.title()}, place)
 		elif place.done:
 			for id in there:
-				_live_well(sim.settler_by_id(id))
+				live_well(sim.settler_by_id(id))
 	settle(sim)
 	var date := Calendar.date(sim.day())
 	if Vector2i(date["month"], date["day"]) == PICKED_ON:
@@ -99,7 +100,7 @@ static func new_day(sim: Colony) -> void:
 
 
 ## They have all that they need.
-static func _live_well(settler: Settler) -> void:
+static func live_well(settler: Settler) -> void:
 	settler.hunger = 0
 	settler.burned = 0
 	settler.since_meal = 0

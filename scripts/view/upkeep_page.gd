@@ -83,20 +83,20 @@ static func has_inspections(building: Building) -> bool:
 
 ## Whether there is something here that the player should see to, for a dot on its tab.
 static func is_wanting(sim: Colony, building: Building) -> bool:
-	return building.broken and not Repairs.is_seen_to(sim, building) or not building.renewing and Repairs.down_time(sim, building) >= Repairs.MUCH_DOWN
+	return building.broken and not Repairs.is_seen_to(sim) or not building.renewing and Repairs.down_time(sim, building) >= Repairs.MUCH_DOWN
 
 
 ## What it says, with the "button" that each may have, which goes in the bar at the top of the window.
 static func rows_for(sim: Colony, building: Building, order: Callable) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var id := building.id
-	var is_reached := Repairs.is_seen_to(sim, building)
+	var is_reached := Repairs.is_seen_to(sim)
 	if building.renewing:
 		rows.append({"heading": "Rebuilding", "text": "%d%%" % (building.renewed * 100 / Repairs.FULL)})
 	elif building.broken:
 		rows.append({"heading": "To fix", "text": "%d lumber" % Repairs.lumber_to_mend(building)})
 	if not is_reached:
-		rows.append({"heading": "Carpenters", "text": "Workshop closed" if Repairs.is_shop_closed(sim, building) else "None in reach", "tint": Widgets.WAX})
+		rows.append({"heading": "Carpenters", "text": "None hired", "tint": Widgets.WAX})
 	if has_inspections(building):
 		var ago := Repairs.since_inspected(sim, building)
 		var row := {"heading": "Inspected", "text": "Not yet" if building.inspected_on <= building.built_on else "Today" if ago == 0 else "%s ago" % Widgets.days(ago)}

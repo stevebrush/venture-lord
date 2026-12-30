@@ -1,15 +1,14 @@
 extends MeshInstance3D
-## Rubber bands from where a place of work would go to the closest of each of the four things. One hangs slack and deep blue while it is near,
-## and is straight and pale at the edge of its reach, where it twangs for a while at each tug. Past that it snaps, and leaves a stub that
+## Rubber bands from where a place of work would go to the closest of each of the four things. One hangs slack and green while it is near,
+## and is straight and yellow at the edge of its reach, where it twangs for a while at each tug. Past that it snaps, and leaves a gray stub that
 ## points the way.
 
 const JobRating := preload("res://scripts/sim/job_rating.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
 const Tubes := preload("res://scripts/view/map/tubes.gd")
 
-const SLACK := Color(0.10, 0.34, 0.88)
-const TAUT := Color(0.74, 0.90, 1.0)
 const PLUCKED_FROM := 0.8  ## Of its reach, from where it is tight enough to twang.
 const STUB := 52.0  ## Points.
 const SPRINGS := 0.28  ## Seconds for the ends to fly back when it snaps.
@@ -104,7 +103,7 @@ func _add(lines: ImmediateMesh, part: int, camera: Camera3D) -> void:
 	var from: Vector3 = band["from"]
 	var to: Vector3 = band["to"]
 	var pull: float = band["pull"]
-	var color := SLACK.lerp(TAUT, clampf(pull, 0.0, 1.0))
+	var color := Palette.within_reach(pull)
 	var side := (to - from).cross(camera.global_basis.z).normalized() * size
 	var down: Vector3 = -camera.global_basis.y * band["sag"] * size
 	# As a string does: all of it to and fro, and in halves twice as fast, which dies away sooner.
@@ -131,24 +130,38 @@ func _add_tube(lines: ImmediateMesh, points: PackedVector3Array, colors: PackedC
 
 
 func _show_picture(part: int, at: Vector3, size: float, is_far: bool) -> void:
-	_pictures[part].texture = RatingLook.icons([] if is_far else [part], [part], RatingLook.IN_WINDOW, [part] if is_far else [])
+	_pictures[part].texture = RatingLook.icons([] if is_far else [part], [part], RatingLook.IN_WINDOW)
 	_pictures[part].pixel_size = size / Pen.DETAIL
 	_pictures[part].global_position = at
 
 
-## Turns stubs that point nearly the same way a little apart.
+## Turns stubs that point nearly the same way apart, those that point just the same way too, so that each picture can be seen.
 func _fan_out(camera: Camera3D) -> void:
-	var torn := _bands.values().filter(func(band: Dictionary) -> bool: return band["torn"] >= 0.0)
-	for band: Dictionary in torn:
-		band["angle"] = _on_screen(band["way"], camera).angle()
-	torn.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["angle"] < b["angle"])
-	for again in 12:
-		for i in torn.size():
-			var next: Dictionary = torn[(i + 1) % torn.size()]
-			var short: float = APART - angle_difference(torn[i]["angle"], next["angle"])
-			if torn.size() > 1 and short > 0.001 and short <= APART:
-				torn[i]["angle"] -= short / 2.0
-				next["angle"] += short / 2.0
+	var torn: Array = []  # The angle, and the Part.
+	for part in _bands:
+		if _bands[part]["torn"] >= 0.0:
+			torn.append([_on_screen(_bands[part]["way"], camera).angle(), part])
+	torn.sort()
+	var count := torn.size()
+	# Begins after the widest gap, so that the rest only ever get larger.
+	var first := 0
+	var widest := -1.0
+	for i in count:
+		var gap: float = torn[i][0] - torn[i - 1][0] + (TAU if i == 0 else 0.0)
+		if gap > widest:
+			widest = gap
+			first = i
+	var angles: Array[float] = []
+	for i in count:
+		angles.append(torn[(first + i) % count][0] + (TAU if first + i >= count else 0.0))
+	for again in 40:
+		for i in count - 1:
+			var short := APART - (angles[i + 1] - angles[i])
+			if short > 0.001:
+				angles[i] -= short / 2.0
+				angles[i + 1] += short / 2.0
+	for i in count:
+		_bands[torn[(first + i) % count][1]]["angle"] = angles[i]
 
 
 ## Which way that goes as the camera sees it: right and up.
@@ -163,7 +176,7 @@ func _add_torn(lines: ImmediateMesh, part: int, camera: Camera3D) -> void:
 	var gone := ease(band["torn"] / SPRINGS, 0.4)
 	var way := _on_screen(band["way"], camera)
 	var half := way.length() / 2.0
-	var color := TAUT.lerp(SLACK, gone)  # It isn't stretched any more.
+	var color := Palette.POOR.lerp(Palette.MISSING, gone)
 	var colors := PackedColorArray([color, color])
 	var radius := lerpf(THINNEST, WIDEST, gone) / 2.0 * size
 	var out := Vector2.from_angle(lerp_angle(way.angle(), band["angle"], gone)) * lerpf(half, minf(STUB * size, half), gone)

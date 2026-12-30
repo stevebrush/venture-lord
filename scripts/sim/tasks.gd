@@ -34,6 +34,7 @@ const Footfall := preload("res://scripts/sim/footfall.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Roads := preload("res://scripts/sim/roads.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
@@ -88,6 +89,7 @@ static func update(sim: Colony, settler: Settler) -> void:
 		settler.pos = sim.map.walk(settler.pos, settler.path, _walks(sim, settler))
 		if sim.picks_work and settler.site >= 0 and settler.cell() != was:
 			Footfall.tread(sim, settler.cell())
+			Staff.tread(sim, settler)
 			if not sim.wrecks.is_empty():
 				Crime.notice(sim, settler)
 		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
@@ -225,7 +227,7 @@ static func _look_for_work(sim: Colony, settler: Settler) -> void:
 	else:
 		settler.wait = B.RETRY_TICKS
 		# Those with nothing to do for now wait by their own site, or inside.
-		if sim.picks_work and site.done and site.kind in Defs.INDOORS:
+		if sim.picks_work and site.done and (site.kind in Defs.INDOORS or Staff.is_place(sim, site)):
 			var door := _cell_beside_building(sim, settler, site.id)
 			if door != Colony.NOWHERE and not site.rect().grow(1).has_point(settler.cell()):
 				settler.task = Settler.Task.WANDER
@@ -279,6 +281,8 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 	var claims := Claims.of(sim)
 	if site.dismantling or site.is_ruin():
 		return Dismantling.find_work(sim, settler, claims, site)
+	if site.broken and Staff.is_place(sim, site):
+		return false  # They wait until it is fixed.
 	match site.job():
 		Defs.Job.FELL:
 			return Woodcutting.find_camp_work(sim, settler, claims, site)

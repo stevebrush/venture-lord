@@ -12,8 +12,7 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const NAMES := ["Food", "Rest", "Company", "Faith", "Morale"]  ## All but the first and last by Needs.Need.
 const WIDTH := 330.0
 const BAR := Vector2(200, 13)
-const THOUGHTS := 4  ## The most shown, so that the window stays the same size.
-const LINE := 21.0
+const THOUGHTS := 4  ## The most shown.
 
 var chosen := -1
 
@@ -25,7 +24,6 @@ var _says: Label
 func _init() -> void:
 	super(false, Vector2(SIDE, TOP))
 	_doing = Widgets.paragraph(WIDTH)
-	_doing.custom_minimum_size.y = LINE * 2.0
 	body.add_child(_doing)
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -41,7 +39,6 @@ func _init() -> void:
 		grid.add_child(bar)
 		_bars.append(bar)
 	_says = Widgets.paragraph(WIDTH)
-	_says.custom_minimum_size.y = LINE * THOUGHTS
 	body.add_child(_says)
 	var find := Widgets.button("Find")
 	find.tooltip_text = "Show where they are"

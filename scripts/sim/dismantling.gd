@@ -18,6 +18,7 @@ const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -106,6 +107,7 @@ static func abandon(sim: Colony, id: int) -> String:
 
 
 static func _begin(sim: Colony, building: Building) -> void:
+	Staff.close(sim, building)
 	building.dismantling = true
 	_put_out_of_use(sim, building)
 	if not remove_if_clear(sim, building):

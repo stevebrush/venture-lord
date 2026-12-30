@@ -2,7 +2,7 @@ extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): buildings break down, without warning, like the rides in RollerCoaster Tycoon.
 ## Its reliability drops a little every day (`Building.wear` is what it has lost), and the lower it is the likelier it breaks
 ## down. An inspection puts it back, but never above what it can be at its age (`stays()`). One that has broken down is
-## shut, with everyone sent home, until the carpenters of a workshop near it have fixed it, which always takes the same.
+## shut, with everyone sent home, until carpenters from a workshop have fixed it, which always takes the same.
 ## They go round inspecting the rest as often as the player says for each building.
 ## One left broken for too long is a ruin, and only the player can have it built again.
 
@@ -19,13 +19,13 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
-const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 
 const FULL := 1000  ## Nothing left of its reliability.
 const PART := 10  ## How much is fixed, or built anew, at a time.
-const REACH := 15.0  ## Cells from a workshop that its carpenters go.
+const A_DAYS_WALK := 12.0  ## Cells. Carpenters weigh how late a building is against how long it takes to get there.
 ## What each kind loses in a day. Whatever isn't here doesn't break down.
 const WEARS := {
 	Defs.FISHING_STAGE: 8, Defs.SAIL_CHURCH: 10, Defs.HOG_PEN: 7, Defs.NINE_PINS: 7, Defs.PUBLIC_HOUSE: 5,
@@ -139,9 +139,9 @@ static func overdue(sim: Colony, building: Building) -> int:
 	return since_inspected(sim, building) - building.inspect_every if building.inspect_every != NEVER and int(WEARS.get(building.kind, 0)) > 0 else -FULL
 
 
-## What a workshop's carpenters don't get round to.
-static func behind(sim: Colony, shop: Building) -> int:
-	return in_reach(sim, shop.rect()).filter(func(each: Building) -> bool: return not each.broken and overdue(sim, each) >= LATE).size()
+## How many inspections the carpenters don't get round to.
+static func behind(sim: Colony) -> int:
+	return looked_after(sim).filter(func(each: Building) -> bool: return not each.broken and overdue(sim, each) >= LATE).size()
 
 
 static func set_every(sim: Colony, id: int, days: int) -> String:
@@ -160,7 +160,7 @@ static func break_down(sim: Colony, building: Building) -> void:
 	if building.broken or not wears(building) or _is_busy(building):
 		return
 	_shut_down(sim, building)
-	sim.tell({"kind": "broke", "name": building.title(), "is_home": building.def().has("homes") and int(building.def()["homes"]) > 0, "is_wall": building.kind == Defs.PALISADE, "seen_to": is_seen_to(sim, building)}, building)
+	sim.tell({"kind": "broke", "name": building.title(), "is_home": building.def().has("homes") and int(building.def()["homes"]) > 0, "is_wall": building.kind == Defs.PALISADE, "seen_to": is_seen_to(sim)}, building)
 
 
 ## Raiders have burned it. It stands, but all of it has to be put right. With a bulwark shut, anyone can climb the wall beside it.
@@ -174,6 +174,7 @@ static func burn(sim: Colony, building: Building) -> void:
 	building.renewing = false
 	if not building.broken:
 		_shut_down(sim, building)
+	Staff.close(sim, building)
 	sim.revision += 1
 
 
@@ -190,7 +191,8 @@ static func _shut_down(sim: Colony, building: Building) -> void:
 			building.add(Kitchens.good_back(building), meals)
 		building.cooked = 0
 		building.opened = 0
-		Crews.release(sim, building)
+		if not Staff.is_place(sim, building):  # Whoever is hired there waits.
+			Crews.release(sim, building)
 	for settler in sim.settlers:  # Whoever was looking it over sees to this instead.
 		if settler.task == Settler.Task.MEND and settler.to_id == building.id:
 			settler.clear_task()
@@ -208,6 +210,7 @@ static func _open_again(sim: Colony, building: Building) -> void:
 
 ## It is a ruin now, as nobody came to fix it.
 static func fall_in(sim: Colony, building: Building) -> void:
+	Staff.close(sim, building)
 	building.wear = FULL
 	building.broken = false
 	building.renewing = false
@@ -275,26 +278,24 @@ static func _part_work(building: Building) -> int:
 # --- Who mends it --------------------------------------------------------------
 
 
-## Whether a workshop that covers `rect` reaches a building.
-static func reaches(sim: Colony, rect: Rect2i, building: Building) -> bool:
-	var from := Kitchens.middle(rect)
-	if building.kind == Defs.PALISADE:
-		return building.up.keys().any(func(cell: Vector2i) -> bool: return Vector2(cell).distance_to(from) <= REACH)
-	return Reach.touches(rect, REACH, building.rect(), sim.map)
+## All that carpenters look after. They go anywhere in the town.
+static func looked_after(sim: Colony) -> Array[Building]:
+	return sim.buildings.filter(wears)
 
 
-static func in_reach(sim: Colony, rect: Rect2i) -> Array[Building]:
-	return sim.buildings.filter(func(each: Building) -> bool: return wears(each) and reaches(sim, rect, each))
+## Whether there are any carpenters to come to a building.
+static func is_seen_to(sim: Colony) -> bool:
+	return sim.buildings.any(func(shop: Building) -> bool: return shop.job() == Defs.Job.MEND and not sim.workers_at(shop.id).is_empty())
 
 
-## Whether a workshop's carpenters come to a building, whoever happens to be at it just now.
-static func is_seen_to(sim: Colony, building: Building) -> bool:
-	return sim.buildings.any(func(shop: Building) -> bool: return shop.job() == Defs.Job.MEND and not shop.closed and reaches(sim, shop.rect(), building))
-
-
-## Whether one that the player has closed would reach it.
-static func is_shop_closed(sim: Colony, building: Building) -> bool:
-	return sim.buildings.any(func(shop: Building) -> bool: return shop.job() == Defs.Job.MEND and shop.closed and reaches(sim, shop.rect(), building))
+## What is waiting for them, and how many days the longest of it has been: (count, days). What is only just due doesn't count.
+static func waiting(sim: Colony) -> Vector2i:
+	var found := Vector2i.ZERO
+	for building in looked_after(sim):
+		var late := sim.day() - building.broke_on if building.broken else overdue(sim, building)
+		if building.broken or late >= LATE:
+			found = Vector2i(found.x + 1, maxi(found.y, late))
+	return found
 
 
 ## How much of its reliability is lost for good, at its age.
@@ -311,45 +312,44 @@ static func needs_work(sim: Colony, building: Building) -> bool:
 static func neglected(sim: Colony) -> Array[Building]:
 	if not sim.picks_work:
 		return []
-	return sim.buildings.filter(func(each: Building) -> bool: return each.is_ruin() and not each.renewing or each.broken and not is_seen_to(sim, each))
+	return sim.buildings.filter(func(each: Building) -> bool: return each.is_ruin() and not each.renewing or each.broken and not is_seen_to(sim))
 
 
 static func lacks_wood(sim: Colony, shop: Building) -> bool:
 	return (
 		shop.job() == Defs.Job.MEND and shop.amount(B.Good.TIMBER) == 0 and sim.on_the_way(shop, B.Good.TIMBER) == 0
-		and Construction.lumber_to_spare(sim) <= 0 and in_reach(sim, shop.rect()).any(func(each: Building) -> bool: return each.broken or each.renewing)
+		and Construction.lumber_to_spare(sim) <= 0 and looked_after(sim).any(func(each: Building) -> bool: return each.broken or each.renewing)
 	)
-
-
-## How bad the worst that a workshop reaches is.
-static func worst(sim: Colony, shop: Building) -> int:
-	return in_reach(sim, shop.rect()).filter(func(each: Building) -> bool: return needs_work(sim, each)).reduce(func(most: int, each: Building) -> int: return maxi(most, FULL if each.broken else each.wear), 0)
 
 
 static func find_work(sim: Colony, settler: Settler, claims: Claims, shop: Building) -> bool:
 	var wood := shop.amount(B.Good.TIMBER) + int(claims.inbound.get(Vector2i(shop.id, B.Good.TIMBER), 0))
 	if wood < KEEPS_BY and Kitchens.fetch_wood(sim, settler, claims, shop):
 		return true
-	var target := _next(sim, shop)
-	return target != null and Tasks.start_at(sim, settler, Settler.Task.MEND, target.id)
+	for target in _in_order(sim, settler, shop):
+		if Tasks.start_at(sim, settler, Settler.Task.MEND, target.id):
+			return true
+	return false
 
 
-## What most needs one more person. Only inspecting takes no lumber.
-static func _next(sim: Colony, shop: Building) -> Building:
-	var best: Building = null
+## All that needs one more person, what matters most first. Only inspecting takes no lumber.
+static func _in_order(sim: Colony, settler: Settler, shop: Building) -> Array[Building]:
+	var found: Array[Building] = []
+	var ranks: Dictionary[int, float] = {}
 	var hands: Dictionary[int, int] = {}
 	for each in sim.settlers:
 		if each.task == Settler.Task.MEND:
 			hands[each.to_id] = hands.get(each.to_id, 0) + 1
-	for building in in_reach(sim, shop.rect()):
+	for building in looked_after(sim):
 		var takes_wood := building.renewing or building.broken
 		if not needs_work(sim, building) or hands.get(building.id, 0) >= (URGENT_HANDS if takes_wood else HANDS):
 			continue
 		if takes_wood and shop.amount(B.Good.TIMBER) == 0 and shop.sawn < _part_lumber(building):
 			continue
-		if best == null or _rank(sim, building) > _rank(sim, best):
-			best = building
-	return best
+		found.append(building)
+		ranks[building.id] = _rank(sim, building) - Vector2(settler.cell()).distance_to(building.middle()) / A_DAYS_WALK
+	found.sort_custom(func(a: Building, b: Building) -> bool: return ranks[a.id] > ranks[b.id] or ranks[a.id] == ranks[b.id] and a.id < b.id)
+	return found
 
 
 ## What is most overdue comes first, but for what is broken, and what the player wants before anything.
@@ -357,11 +357,11 @@ static func _rank(sim: Colony, building: Building) -> int:
 	return clampi(overdue(sim, building), 0, FULL - 1) + (3 * FULL if building.mend_first else 0) + (2 * FULL if building.broken else 0) + (FULL if building.renewing else 0)
 
 
-## Where to stand to mend a palisade: by some part of it near the workshop, and another after a while.
+## Where to stand to mend a palisade: by some part of it, and another after a while.
 static func wall_cell(sim: Colony, settler: Settler, made: Building) -> Vector2i:
 	var shop := sim.building_by_id(settler.site)
 	var from := Kitchens.middle(shop.rect()) if shop != null else Vector2(settler.cell())
-	var parts := made.up.keys().filter(func(cell: Vector2i) -> bool: return Vector2(cell).distance_to(from) <= REACH)
+	var parts := made.up.keys()
 	for i in parts.size():
 		var part: Vector2i = parts[(settler.id * 7 + made.wear / 50 + i) % parts.size()]
 		var best := Colony.NOWHERE

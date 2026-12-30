@@ -52,15 +52,15 @@ func _init() -> void:
 	body.add_child(walking)
 
 
-## `of` is which of the four matter to it, and `has` those that it would have near. The band on the map to each that is `too_far` has snapped. What it `says` is of the place itself, in
+## `of` is which of the four matter to it, and `has` those that it would have near. What it `says` is of the place itself, in
 ## the color of the outline on the map, and `nearby` what it would do to others.
-func show_place(title: String, has: Array[JobRating.Part], of: Array[JobRating.Part], too_far: Array[JobRating.Part], serves: String, says: String, look: Color, nearby: String) -> void:
+func show_place(title: String, has: Array[JobRating.Part], of: Array[JobRating.Part], serves: String, says: String, look: Color, nearby: String) -> void:
 	show()
 	_title.text = title
 	_icons.visible = not of.is_empty()
 	_worth.visible = of.size() == JobRating.Part.size()
 	if _icons.visible:
-		_icons.texture = RatingLook.icons(has, of, RatingLook.IN_WINDOW, too_far)
+		_icons.texture = RatingLook.icons(has, of, RatingLook.IN_WINDOW)
 		_icons.custom_minimum_size = _icons.texture.get_size() / 2.0  # Drawn larger, for sharp screens.
 	if _worth.visible:
 		_worth.text = RatingLook.words(has)

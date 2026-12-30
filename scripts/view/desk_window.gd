@@ -40,7 +40,7 @@ const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules
 const WIDTH := 460.0
 const LUMBER_LOAD := 5  ## Put aboard at a time.
 const ADVICE_FADES := 30  ## Days until something said before is news again.
-const HEIGHT := 372.0
+const LONGEST := 372.0  ## How tall a list is before it scrolls.
 const SHOW := 100.0  ## Room for the button beside a message.
 const BAR := 20.0  ## Room for the scroll bar.
 const FACE := Vector2(60, 72)
@@ -92,7 +92,7 @@ func _init() -> void:
 	sailors_ruled.connect(func(on: bool) -> void: ordered.emit({"type": "forbid_sailors", "on": on}))
 	for tab: int in TABS:
 		var page := VBoxContainer.new()
-		page.custom_minimum_size = Vector2(WIDTH, HEIGHT)
+		page.custom_minimum_size = Vector2(WIDTH, 0)
 		page.add_theme_constant_override("separation", 10)
 		body.add_child(page)
 		_pages[tab] = page
@@ -108,13 +108,13 @@ func _init() -> void:
 ## A list that can be longer than the page.
 func _scrolling(page: VBoxContainer) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 10)
 	scroll.add_child(list)
+	fit(scroll, list, LONGEST)
 	return list
 
 
@@ -290,6 +290,7 @@ func _show_orders(sim: Colony) -> void:
 	load_button.tooltip_text = "You have %d to spare" % spare
 	load_boards_button.visible = Lading.is_loading(sim) and Lading.wants_gold(sim) and sim.clapboard > 0
 	send_button.visible = Sailors.keep_her(sim)
+	load_button.get_parent().visible = load_button.visible or load_boards_button.visible or send_button.visible
 	load_boards_button.text = "Load %d clapboard" % mini(LUMBER_LOAD, sim.clapboard)
 	load_boards_button.tooltip_text = "You have %d. It sells for twice as much as lumber" % sim.clapboard
 	if sim.picks_work:

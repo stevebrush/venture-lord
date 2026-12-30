@@ -13,7 +13,7 @@ const HIGH := 78.0  ## and points that it goes up.
 const WIDE := 20.0  ## Points to either side.
 const LASTS := COUNT * APART + RISES
 const SIZE := 9.0
-const RED := Color(0.84, 0.16, 0.24)
+const PINK := Color(0.95, 0.45, 0.62)  ## Red would be bad news.
 const RIM := Color(1.0, 0.94, 0.90)
 
 const CHAPEL_HIGH := 2.9  ## Over the middle of a chapel,
@@ -87,7 +87,7 @@ func _draw_hearts(from: Vector2, since: float) -> void:
 		var seen := 1.0 - smoothstep(0.65, 1.0, part)
 		if big > 0.5:
 			_paper.draw_colored_polygon(_heart(at, big * 1.22), Color(RIM, seen))
-			_paper.draw_colored_polygon(_heart(at, big), Color(RED, seen))
+			_paper.draw_colored_polygon(_heart(at, big), Color(PINK, seen))
 
 
 static func _heart(at: Vector2, big: float) -> PackedVector2Array:

@@ -32,8 +32,6 @@ const GAP := 6
 const WIDTH := 640.0  ## The strip shows four, and part of the next.
 const STRIP_HEIGHT := TILE.y + 18.0  ## With its scroll bar.
 const BUTTON := Vector2(220, 44)
-const LINES := 2  ## Of what it is for, so that the window stays the same size.
-const LINE_HEIGHT := 21.0
 const FACE := Vector2(45, 54)
 const ICON := 26.0
 const TOOL_NAMES := {B.Good.AXE: "Axes", B.Good.HOOKS: "Fish hooks", B.Good.MUSKET: "Fowling pieces"}
@@ -46,9 +44,9 @@ const STUDIED := {
 	Defs.COOPERAGE: "a cooperage",
 }
 
-enum Tab { SHELTER, FOOD, ORDER }
+enum Tab { SHELTER, FOOD, ORDER, SERVICES }
 
-const TABS := {Tab.SHELTER: "Shelter", Tab.FOOD: "Food", Tab.ORDER: "Order"}
+const TABS := {Tab.SHELTER: "Shelter", Tab.FOOD: "Food", Tab.ORDER: "Order", Tab.SERVICES: "Services"}
 const TAB_OF := {
 	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER, Defs.HUT: Tab.SHELTER, Defs.HOMESTEAD: Tab.SHELTER,
 	Defs.CLAPBOARD_YARD: Tab.SHELTER, Defs.DIGGINGS: Tab.SHELTER, Defs.OUTPOST: Tab.SHELTER, Defs.HOUSE: Tab.SHELTER,
@@ -56,8 +54,8 @@ const TAB_OF := {
 	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
 	Defs.FIELD: Tab.FOOD,
 	Defs.PALISADE: Tab.ORDER, Defs.WATCHTOWER: Tab.ORDER,
-	Defs.SAIL_CHURCH: Tab.ORDER, Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.ORDER, Defs.WATCH_HOUSE: Tab.ORDER,
-	Defs.PUBLIC_HOUSE: Tab.FOOD, Defs.NINE_PINS: Tab.ORDER, Defs.INFIRMARY: Tab.SHELTER, Defs.WORKSHOP: Tab.SHELTER, Defs.TAR_KILN: Tab.SHELTER,
+	Defs.SAIL_CHURCH: Tab.ORDER, Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.SERVICES, Defs.WATCH_HOUSE: Tab.SERVICES,
+	Defs.PUBLIC_HOUSE: Tab.FOOD, Defs.NINE_PINS: Tab.ORDER, Defs.INFIRMARY: Tab.SERVICES, Defs.WORKSHOP: Tab.SERVICES, Defs.TAR_KILN: Tab.SHELTER,
 }
 
 static var KINDS: Array[String] = Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS
@@ -97,7 +95,6 @@ func _init() -> void:
 	_name.add_theme_font_size_override("font_size", 19)
 	body.add_child(_name)
 	_text = Widgets.paragraph(WIDTH)
-	_text.custom_minimum_size.y = LINES * LINE_HEIGHT
 	body.add_child(_text)
 	problem = Widgets.paragraph(WIDTH)
 	Widgets.tint(problem, Widgets.INK_FADED)
@@ -237,7 +234,6 @@ func _add_engineer() -> void:
 	beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(beside)
 	engineer = Widgets.paragraph(WIDTH - FACE.x - 12.0)
-	engineer.custom_minimum_size.y = 2 * LINE_HEIGHT  # So that the window stays the same size.
 	beside.add_child(engineer)
 	_done = Widgets.bar()
 	beside.add_child(_done)
