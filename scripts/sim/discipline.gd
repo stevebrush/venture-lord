@@ -43,7 +43,7 @@ static func guard_of(sim: Colony, store: Building) -> Building:
 	for house in sim.buildings:
 		if house.kind != Defs.WATCH_HOUSE or not house.done:
 			continue
-		var on_watch := sim.settlers.any(func(each: Settler) -> bool: return each.site == house.id and each.sick == 0)
+		var on_watch := sim.workers_at(house.id).any(func(id: int) -> bool: return sim.settler_by_id(id).sick == 0)
 		if on_watch and WorldMap.distance(house.rect().get_center(), store.rect().get_center()) <= B.WATCH_REACH:
 			return house
 	return null
@@ -55,7 +55,7 @@ static func _store_to_rob(sim: Colony, settler: Settler) -> Building:
 	var best: Building = null
 	var best_score := INF
 	for store in sim.buildings:
-		if not store.is_food_store() or store.food() == 0 or not sim.map.reachable(settler.cell(), Food.seat(sim, settler, store.id)):
+		if not store.is_food_store() or store.food() == 0:
 			continue
 		var score := WorldMap.distance(settler.cell(), store.cell)
 		if sim.picks_work and score > Crime.WALKS:
@@ -64,7 +64,7 @@ static func _store_to_rob(sim: Colony, settler: Settler) -> Building:
 			score /= 2.0
 		if guard_of(sim, store) != null:
 			score += 1000.0
-		if score < best_score:
+		if score < best_score and sim.map.reachable(settler.cell(), Food.seat(sim, settler, store.id)):
 			best = store
 			best_score = score
 	return best

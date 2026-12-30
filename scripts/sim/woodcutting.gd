@@ -114,8 +114,8 @@ static func needs_trees(sim: Colony, building: Building) -> bool:
 	return (
 		building.kind == Defs.LUMBER_CAMP
 		and building.done
-		and not has_trees(sim, building)
 		and not sim.workers_at(building.id).is_empty()
+		and not has_trees(sim, building)
 	)
 
 

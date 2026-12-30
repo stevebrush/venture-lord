@@ -169,7 +169,7 @@ static func used_at(sim: Colony, place: Building) -> Dictionary:
 		return {}
 	if place.job() == Defs.Job.COOK and not sim.workers_at(place.id).is_empty():
 		return water_for(sim, place)
-	if place.kind == Defs.HOUSE and sim.settlers.any(func(each: Settler) -> bool: return each.home == place.id):
+	if place.kind == Defs.HOUSE and not sim.residents_of(place.id).is_empty():
 		return drunk_at(sim, place)
 	return {}
 

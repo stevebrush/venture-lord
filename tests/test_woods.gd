@@ -2,8 +2,10 @@ extends "res://tests/test_colony.gd"
 ## Where people choose their own work, lumber camps share the woods, and whoever is free cuts the closest tree to their camp.
 
 const Claims := preload("res://scripts/sim/claims.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -77,3 +79,23 @@ func test_woods_run_out() -> void:
 	check(not Woodcutting.needs_trees(sim, camp), "it asks for trees with woods all round")
 	sim.map.trees.clear()
 	check(Woodcutting.needs_trees(sim, camp) and Woodcutting.trees_off(sim, camp) == 0.0, "it doesn't say that they are gone")
+
+
+## The more homes there are, the more wood is laid in for them before the winter.
+func test_woods_for_the_winter() -> void:
+	var sim := _two_camps()
+	sim.tick_count = 60 * B.TICKS_PER_DAY  # In July.
+	var with_none := Choosing.plenty_of_lumber(sim)
+	for i in 3:
+		var home := Building.new()
+		home.id = 700 + i
+		home.kind = Defs.BUNKHOUSE
+		home.done = true
+		sim.buildings.append(home)
+		sim.settlers[i].home = home.id
+	var more := Choosing.plenty_of_lumber(sim) - with_none
+	print("  each bunkhouse adds ", more / 3)
+	check(more / 3 >= 90 and more / 3 <= 170, "%d loads for three bunkhouses" % more)
+	sim.tick_count = 340 * B.TICKS_PER_DAY  # In April.
+	check(Choosing.plenty_of_lumber(sim) < with_none, "as much in spring")
+	check_eq(Choosing.most_places(sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.LUMBER_CAMP)[0]), 12, "places at a lumber camp")

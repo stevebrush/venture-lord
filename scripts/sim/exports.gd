@@ -1,7 +1,8 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): what the colony sends home. A tar kiln burns the stumps near it into tar, which is a number,
 ## like copper, and nobody carries it. Each ship from England takes one full cargo of it, if there is one, and the player says what
-## she pays with. The colony has to have sent some before it gets its charter. See ranks.gd.
+## she pays with. So is tobacco, which any field can grow once somebody has shown them how (crops.gd), and a ship takes more of that.
+## The colony has to have sent some before it gets its charter. See ranks.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -17,6 +18,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Pay { PEOPLE, FOOD, COPPER, CHOICE }  ## CHOICE is one more of those who offer to stay.
 
 const CARGO := 20  ## Barrels. A ship takes no fewer, and one cargo is all she has room for.
+const LEAF_MOST := 3  ## Cargoes of tobacco that one ship takes.
 const ENOUGH := CARGO * 2  ## Nobody burns any more than this.
 const GIVES := 2  ## Barrels from one stump.
 const REACH := B.CAMP_REACH  ## Cells from a kiln that its people go for them, as from a lumber camp.
@@ -133,13 +135,16 @@ static func burn(sim: Colony, settler: Settler) -> void:
 
 ## When a ship lands. What she pays waits for the player to say.
 static func take_aboard(sim: Colony) -> void:
-	if not sim.picks_work or sim.tar < CARGO:
+	if not sim.picks_work:
 		return
-	sim.tar -= CARGO
-	sim.cargoes += 1
-	sim.owed += 1
+	var tar := mini(1, sim.tar / CARGO)
+	var leaf := mini(LEAF_MOST, sim.leaf / CARGO)
+	sim.tar -= tar * CARGO
+	sim.leaf -= leaf * CARGO
+	sim.cargoes += tar + leaf
+	sim.owed += tar + leaf
 	if not sim.ship.landings.is_empty():
-		sim.ship.landings.back()["tar"] = CARGO
+		sim.ship.landings.back().merge({"tar": tar, "leaf": leaf}, true)
 
 
 static func can_pay(sim: Colony, what: Pay) -> bool:

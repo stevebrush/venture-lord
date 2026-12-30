@@ -125,6 +125,8 @@ static func _unload(sim: Colony) -> void:
 	sim.war.arms += W.ARMS_SENT_OFTEN if sim.ship.is_often else W.ARMS_SENT
 	if sim.picks_work:
 		Crops.take_in(sim, Crops.BY_SHIP)
+		if Cards.has(sim, Cards.Card.GROWER):
+			Crops.take_in(sim, Crops.BY_SHIP_AFTER)
 		sim.casks += PublicHouse.CASKS_BY_SHIP
 	var wives := 0
 	if sim.ship.landings.size() + 1 >= B.FAMILIES_FROM:

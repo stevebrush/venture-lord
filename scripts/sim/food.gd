@@ -42,6 +42,10 @@ const KEEP_IT_FRESH: Array[Defs.Job] = [Defs.Job.HUNT, Defs.Job.FISH, Defs.Job.S
 ## How many more days the colony's food would last if everyone went on as they
 ## are and nothing spoiled.
 static func days_of_food(sim: Colony) -> float:
+	return sim.once(&"days_of_food", func() -> float: return _days_of_food(sim))
+
+
+static func _days_of_food(sim: Colony) -> float:
 	var food := sim.total_food() * Kitchens.barrel_lasts(sim)
 	for building in sim.buildings:
 		food += building.cooked + building.opened

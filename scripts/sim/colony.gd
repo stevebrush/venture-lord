@@ -88,7 +88,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 107
+const SAVE_VERSION := 109
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -142,6 +142,15 @@ var ship := Ship.new()
 var war := WarState.new()  ## Raids, and the militia. See war.gd.
 var settlers: Array[Settler] = []
 var buildings: Array[Building] = []
+## Where in those lists each was when last asked, by id, so that nobody has to go through them. Checked each
+## time, so the lists can be changed freely. Not saved.
+var _settler_at: Dictionary[int, int] = {}
+var _building_at: Dictionary[int, int] = {}
+var _workers: Dictionary[int, Array] = {}  ## Ids of those who work at each building, and those who live in it. Not saved.
+var _residents: Dictionary[int, Array] = {}
+var _counted := Vector2i(-1, -1)  ## What Settler.moves was then, and how many people there were.
+var _answers: Dictionary[Variant, Variant] = {}  ## See once().
+var _is_ticking := false
 ## Goods lying on the ground. The key is (x, y, good).
 var piles: Dictionary[Vector3i, int] = {}
 var copper := B.START_COPPER
@@ -186,11 +195,12 @@ var next_child_id := 1
 var trod: Dictionary[int, int] = {}  ## How much people have walked over each cell lately, by its index. See footfall.gd.
 var wed_on := -1  ## The day of the last wedding, or -1. See weddings.gd.
 var root_until := 0  ## The day that the root the neighbors gave for the sick runs out.
-var seeds: Array[int] = [0, 0, 0, 0]  ## Fields there is enough for, by Crops.Kind, where the player chooses what to sow.
+var seeds: Array[int] = [0, 0, 0, 0, 0]  ## Fields there is enough for, by Crops.Kind, where the player chooses what to sow.
 var has_had_seed := false
 var casks := 0  ## Of ale out of a ship, for the public houses. See public_house.gd.
 ## Barrels ready for a ship, the cargoes sent home, those not paid for yet, and how many more of those in `hand` may stay. See exports.gd.
 var tar := 0
+var leaf := 0  ## The same, of tobacco.
 var cargoes := 0
 var owed := 0
 var choices := 0
@@ -338,6 +348,34 @@ func setup(seed_value: int, place := Place.new()) -> void:
 
 
 func tick() -> void:
+	_answers.clear()
+	_is_ticking = true
+	_step()
+	_is_ticking = false
+
+
+## Something about the whole colony that many people ask in the same tick, such as how many are sick, is only worked
+## out for the first of them. Between ticks it is always worked out anew, but for at_a_glance().
+func once(what: Variant, work_out: Callable) -> Variant:
+	if not _is_ticking:
+		return work_out.call()
+	if not _answers.has(what):
+		_answers[what] = work_out.call()
+	return _answers[what]
+
+
+## The same for whoever only looks, such as a window that lists everyone. Nothing may change while it does.
+func at_a_glance(look: Callable) -> Variant:
+	if _is_ticking:
+		return look.call()
+	_answers.clear()
+	_is_ticking = true
+	var found: Variant = look.call()
+	_is_ticking = false
+	return found
+
+
+func _step() -> void:
 	if War.stops_the_clock(self):  # No time passes while the player watches a fight.
 		Fighting.fight(self)
 		return
@@ -406,7 +444,7 @@ func tick() -> void:
 	for building in buildings:
 		Food.spoil(self, building)
 	for settler: Settler in settlers.duplicate():
-		if not Exploring.is_away(self, settler):
+		if settler.site >= 0 or not Exploring.is_away(self, settler):
 			settler.live(Shifts.hungriest(self, settler))
 		if settler.is_dead():
 			Health.die(self, settler, "hunger")
@@ -476,8 +514,16 @@ func total_carried(good: int) -> int:
 
 
 func settler_by_id(id: int) -> Settler:
+	var at: int = _settler_at.get(id, -1)
+	if at >= 0 and at < settlers.size() and settlers[at].id == id:
+		return settlers[at]
+	if id < 0:  # As for whoever has nobody.
+		return null
 	for settler in settlers:
-		if settler.id == id:
+		if settler.id == id:  # Someone has come or gone since.
+			_settler_at.clear()
+			for i in settlers.size():
+				_settler_at[settlers[i].id] = i
 			return settler
 	return null
 
@@ -495,13 +541,46 @@ func free_count() -> int:
 ## their own are not.
 func workers_at(building_id: int) -> Array[int]:
 	var ids: Array[int] = []
-	var busy: Dictionary[int, bool] = {}
-	if building_id == 0:
-		busy = Crews.own_work(self)
+	if building_id != 0:
+		_count_heads()
+		ids.assign(_workers.get(building_id, []))
+		return ids
+	var busy := Crews.own_work(self)
 	for settler in settlers:
-		if settler.site == building_id and (building_id != 0 or (settler.is_idle() and not busy.has(settler.id))):
+		if settler.is_idle() and not busy.has(settler.id):
 			ids.append(settler.id)
 	return ids
+
+
+## Whether anyone who is well and willing is at work somewhere.
+func has_hands(building_id: int) -> bool:
+	return workers_at(building_id).any(func(id: int) -> bool: return settler_by_id(id).sick == 0 and not settler_by_id(id).refuses)
+
+
+## Everyone whose home a building is.
+func residents_of(building_id: int) -> Array[Settler]:
+	var found: Array[Settler] = []
+	_count_heads()
+	found.assign(_residents.get(building_id, []))
+	return found
+
+
+func _count_heads() -> void:
+	var now := Vector2i(Settler.moves, settlers.size())
+	if now == _counted:
+		return
+	_counted = now
+	_workers.clear()
+	_residents.clear()
+	for settler in settlers:
+		if settler.site != 0:
+			if not _workers.has(settler.site):
+				_workers[settler.site] = []
+			_workers[settler.site].append(settler.id)
+		if settler.home != 0:
+			if not _residents.has(settler.home):
+				_residents[settler.home] = []
+			_residents[settler.home].append(settler)
 
 
 ## How much of something people are bringing here now.
@@ -514,8 +593,16 @@ func on_the_way(building: Building, good: int) -> int:
 
 
 func building_by_id(id: int) -> Building:
+	var at: int = _building_at.get(id, -1)
+	if at >= 0 and at < buildings.size() and buildings[at].id == id:
+		return buildings[at]
+	if id <= 0:  # As for whoever has no work.
+		return null
 	for building in buildings:
 		if building.id == id:
+			_building_at.clear()
+			for i in buildings.size():
+				_building_at[buildings[i].id] = i
 			return building
 	return null
 
@@ -597,7 +684,7 @@ func is_lost() -> bool:
 ##       to eat, for copper, axes for more corn, and a gift of copper
 ##   {"type": "choose_gift", "gift": Gifts.Gift}  one of those the visitors brought
 ##   {"type": "choose_card", "place": int}  whoever is there in `hand` stays, in Survival
-##   {"type": "choose_pay", "pay": Exports.Pay}  what a ship pays for a cargo of tar
+##   {"type": "choose_pay", "pay": Exports.Pay}  what a ship pays for a cargo of tar or tobacco
 ##   {"type": "fit", "id": int, "on": bool}  tight casks at a storehouse, or stone round a well. See fittings.gd
 ##   {"type": "slaughter", "count": int}  so many hogs
 ##   {"type": "send_hogs", "id": int, "cell": Vector2i}  those of a pen to a patch, by its corner, in Survival
@@ -797,7 +884,7 @@ func to_dict() -> Dictionary:
 		"root_until": root_until, "wed_on": wed_on, "children": children.duplicate(true), "next_child_id": next_child_id, "trod": _trod_to_save(), "store_answer": store_answer, "store_answered": store_answered,
 		"has_had_seed": has_had_seed,
 		"seeds": seeds.duplicate(),
-		"casks": casks, "tar": tar, "cargoes": cargoes, "owed": owed, "choices": choices,
+		"casks": casks, "tar": tar, "leaf": leaf, "cargoes": cargoes, "owed": owed, "choices": choices,
 		"is_tidal": is_tidal,
 		"opened": opened.duplicate(),
 		"learned": learned.duplicate(),
@@ -927,6 +1014,7 @@ func from_dict(data: Dictionary) -> void:
 	has_had_seed = data["has_had_seed"]
 	casks = int(data["casks"])
 	tar = int(data["tar"])
+	leaf = int(data["leaf"])
 	cargoes = int(data["cargoes"])
 	owed = int(data["owed"])
 	choices = int(data["choices"])

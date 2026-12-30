@@ -46,6 +46,7 @@ const Order := Battle.Order
 const Weapon := Battle.Weapon
 
 const THINKS := 6  ## Ticks between looking for someone to shoot at.
+const GROUPS := 6  ## Of the closest buildings, that a great raid spreads out over.
 const REROUTES := 30
 const RANK := 11  ## How many stand side by side.
 const LINE := 6.0  ## How far out they go to meet them,
@@ -59,6 +60,7 @@ class Field:
 	var out := 0  ## The part of the land that raiders can walk to without passing a wall.
 	var parts: Dictionary[int, int] = {}  ## Which part each of ours is in, by id.
 	var hidden: Dictionary[int, bool] = {}  ## Those of ours who are behind a door.
+	var houses: Dictionary[int, int] = {}  ## How many of them are in each building that raiders would break into, by its id.
 	var torchers: Dictionary[int, bool] = {}  ## Those of them who carry fire.
 	var wall: Dictionary[Vector2i, bool] = {}  ## Every cell of any wall that nobody can walk through now.
 	var gates: Dictionary[Vector2i, bool] = {}  ## Those that are up, open or shut.
@@ -81,6 +83,8 @@ static func begin(sim: Colony, kind: Battle.Kind, size: int, burns := 0, from :=
 	if sim.picks_work and fight.is_all_out():
 		fight.wall_burns = maxi(1, size / W.WALL_FIRES)
 	_choose_target(sim, fight)
+	if _goes_house_to_house(sim, fight) and Approach.way_to(sim, fight.place) == Approach.Way.WALK:
+		fight.burns = maxi(burns, size / W.HOUSE_FIRES)
 	var far := W.SEEN_AT + (W.GUARDS_SEE if not Militia.guards(sim, fight.place).is_empty() else 0.0)
 	fight.from = _where_from(sim, fight, far) if from == Colony.NOWHERE else _open_near(sim, from)
 	if fight.from == Colony.NOWHERE and from != Colony.NOWHERE:
@@ -584,6 +588,59 @@ static func _drive_out(sim: Colony, fight: Battle, house: int) -> void:
 		_send(sim, down, _posts(sim, fight, down.size()))
 
 
+# --- From house to house -----------------------------------------------------
+
+
+## Whether they break into the buildings that people hide in, and not only shoot at whoever is outside.
+static func _goes_house_to_house(sim: Colony, fight: Battle) -> bool:
+	return sim.picks_work and fight.is_all_out()
+
+
+## By the door of one of the closest buildings with people in it that he can walk to, or NOWHERE. They don't all go to the same.
+static func _house_to_break_into(sim: Colony, field: Field, foe: Battle.Foe, part: int) -> Vector2i:
+	var near: Array[Array] = []
+	for id in field.houses:
+		var house := sim.building_by_id(id)
+		if house != null and field.land.part_at(Approach.place_by(sim, house)) == part:
+			near.append([foe.pos.distance_to(house.middle()), id])
+	if near.is_empty():
+		return Colony.NOWHERE
+	near.sort()
+	var doors := sim.map.cells_beside(sim.building_by_id(near[foe.id % mini(near.size(), GROUPS)][1]).rect())
+	return doors[foe.id % doors.size()] if not doors.is_empty() else Colony.NOWHERE
+
+
+## Enough of them at a door get in after a while. They kill some of those inside, drive out the rest, and burn the place if
+## they have fire left, but no food.
+static func _break_into_houses(sim: Colony, fight: Battle, field: Field) -> void:
+	if field.houses.is_empty() or fight.is_over or fight.tick % W.LOOKS_AT_DOORS != 0:
+		return
+	for id: int in field.houses.keys():
+		var house := sim.building_by_id(id)
+		if house == null:
+			continue
+		var part := field.land.part_at(Approach.place_by(sim, house))
+		var reach := Rect2(house.rect()).grow(W.AT_THE_DOOR)
+		var there := 0
+		for foe in field.standing:
+			there += int(foe.does in [Does.COMES, Does.SHOOTS] and reach.has_point(foe.pos) and field.land.part_at(Vector2i(foe.pos.round())) == part)
+		if there < W.BREAK_IN:
+			continue
+		fight.doors[id] = fight.doors.get(id, 0) + W.LOOKS_AT_DOORS
+		if fight.doors[id] < W.BREAKING_IN:
+			continue
+		fight.doors.erase(id)
+		fight.sacked += 1
+		for man: Battle.Man in fight.men.duplicate():
+			if man.hides == id and field.hidden.has(man.id) and sim.rng.randi_range(1, 100) <= W.BREAK_IN_KILLS:
+				_kill(sim, fight, field, man.id)
+		if fight.burns > 0 and Fire.can_burn(house) and not house.is_food_store() and (Repairs.wears(house) or house.kind == Defs.HOMESTEAD) and not house.broken and not fight.lit.has(id):
+			fight.lit.append(id)
+			fight.burns -= 1
+		_drive_out(sim, fight, id)
+		sim.revision += 1
+
+
 # --- Where those with guns stand ---------------------------------------------
 
 
@@ -667,6 +724,7 @@ static func fight(sim: Colony) -> void:
 		if fight.tick % W.CLIMBS_EVERY == 0:
 			_send_over(sim, fight, field)
 	_look_for_something_to_burn(sim, fight, field)
+	_break_into_houses(sim, fight, field)
 	for man: Battle.Man in fight.men.duplicate():
 		if field.by_id.has(man.id):
 			_man_acts(sim, fight, field, man, field.by_id[man.id])
@@ -692,6 +750,8 @@ static func _look_over(sim: Colony, fight: Battle) -> Field:
 			field.parts[man.id] = field.land.part_at(field.by_id[man.id].cell())
 			if is_hidden(sim, man):
 				field.hidden[man.id] = true
+				if _goes_house_to_house(sim, fight):
+					field.houses[man.hides] = field.houses.get(man.hides, 0) + 1
 	for made in Palisade.standing(sim):
 		for cell in made.up:
 			if not sim.map.is_walkable(cell):
@@ -1214,7 +1274,13 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 			if near < 0 and field.land.part_at(fight.place) != part:  # Not anyone they could walk to.
 				near = _closest_man(fight, field, foe.pos, 80.0)
 			var to := field.by_id[near].cell() if near >= 0 else fight.place
-			if not is_open:
+			var house := _house_to_break_into(sim, field, foe, part)
+			if house != Colony.NOWHERE and (near < 0 or WorldMap.distance(here, house) < WorldMap.distance(here, to)):
+				foe.path = sim.map.find_path(here, house)
+				to = here
+			if to == here:
+				pass
+			elif not is_open:
 				foe.path = _as_far_as_the_wall(sim, field, here, to, _range_of(fight, foe) - 0.8)
 			elif field.wall.is_empty():
 				var spot := _room_to_shoot(sim, field, here, to, _range_of(fight, foe) - 0.8) if fight.is_all_out() else _spot(sim, here, to, _range_of(fight, foe) - 0.8)
@@ -1547,6 +1613,12 @@ static func _hurt(sim: Colony, fight: Battle, field: Field, id: int, in_the_open
 		Health.fall_sick(sim, settler, Settler.Cause.WOUND, W.WOUND_DAYS)
 		settler.task = Settler.Task.SHELTER
 		return
+	_kill(sim, fight, field, id)
+
+
+static func _kill(sim: Colony, fight: Battle, field: Field, id: int) -> void:
+	var settler := field.by_id[id]
+	var man := fight.man(id)
 	fight.dead.append(settler.name)
 	fight.men.erase(man)
 	field.by_id.erase(id)
@@ -1763,7 +1835,7 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 		"hogs": hogs, "quiet": fight.goes_on, "bulwarks": fight.bulwarks, "from": took_from.title() if took_from != null else "",
 		"fight": fight.kind, "order": fight.order, "size": fight.size, "down": fight.down, "dead": fight.dead.duplicate(),
 		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled,
-		"guns": fight.guns, "broke": fight.men_broke, "over": fight.got_over, "lit": lit.size() - towers, "towers": towers, "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
+		"guns": fight.guns, "broke": fight.men_broke, "sacked": fight.sacked, "over": fight.got_over, "lit": lit.size() - towers, "towers": towers, "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
 		"burned": burned, "came_to_burn": fight.burns_town, "left": burned and Town.would_leave(sim), "revenge": fight.is_revenge,
 	}
 	war.notice(WarState.Notice.RESULT, sim.day(), result)

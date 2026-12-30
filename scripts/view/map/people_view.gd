@@ -35,6 +35,7 @@ const BLEND := 0.18  ## Seconds to go from one movement to another.
 const TURNS := 9.0  ## How quickly they face a new way.
 const AT_THE_WALL := 0.3  ## How near builders stand to what they are building, from the middle of their cell.
 const DIAGONAL: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
+const MARGIN := 3.0  ## Cells past the edge of the screen, for shadows and those who stand tall.
 const SHOVED := Vector2(0.5, 4.0)  ## Cells in one tick, from and to, that are somebody made to step out of the way of a new post.
 const STEPS_ASIDE := 5.0  ## How quickly someone moves within their cell,
 const STEPS_UP := 2.0  ## and up onto the ledge of a wall.
@@ -173,6 +174,8 @@ var _moves := AnimationLibrary.new()
 var _children: Dictionary[int, Figure] = {}  ## By their own ids. See children.gd.
 var _play_time := 0.0
 var _figures: Dictionary[int, Figure] = {}
+var _eye := Transform3D()  ## From the world to the camera, and how much of it can be seen, from the middle.
+var _in_view := Vector2.INF
 var is_quiet := false  ## Whether to leave out the lines round those behind trees.
 var _hidden := HiddenLook.over(HiddenLook.PERSON, HIDDEN)
 var _in_the_open := HiddenLook.mask(HiddenLook.PERSON)
@@ -239,6 +242,18 @@ func _may_be_hidden(at: Vector2) -> bool:
 					return true
 		far += 0.7
 	return false
+
+
+## Nobody has to be posed whom the camera can't see.
+func look_from(eye: Camera3D) -> void:
+	var screen := eye.get_viewport().get_visible_rect().size
+	_eye = eye.global_transform.affine_inverse()
+	_in_view = Vector2(eye.size * screen.x / maxf(1.0, screen.y), eye.size) / 2.0 + Vector2.ONE * MARGIN
+
+
+func _is_seen(at: Vector3) -> bool:
+	var there := _eye * at
+	return absf(there.x) <= _in_view.x and absf(there.y) <= _in_view.y
 
 
 ## `between` is how far it is from the last tick to the next. `speed` is that of the
@@ -409,6 +424,11 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		figure.root.position = seat
 		figure.root.rotation.y = boats.facing()
 		is_walking = false
+	var is_shown := figure.root.visible and _is_seen(figure.root.position)
+	if figure.player.active != is_shown:
+		figure.player.active = is_shown
+	if not is_shown:
+		return
 
 	var is_loaded := settler.carrying != B.Good.NONE
 	var has_cart := settler.task in [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.GRUB] and Carts.has_one(sim, settler)

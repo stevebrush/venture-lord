@@ -364,6 +364,19 @@ func _other_crop(maker: Maker, kind: int, look: CornLook.Look, foot: Vector3, co
 			if is_ripe or look == CornLook.Look.TASSELS:
 				maker.box(to, Vector3(0.022, 0.085, 0.022), straw * 1.2)
 		return
+	if kind == Crops.Kind.TOBACCO:  # Broad leaves, up a stem.
+		var green := Color(0.27, 0.33, 0.055) if is_ripe else color * 0.9 if color.r > 0.3 and not is_cut else Color(0.12, 0.29, 0.06)
+		var tall := 0.62 * grown
+		_blade(maker, foot, foot + Vector3(0, tall, 0), 0.03, green * 0.8)
+		for i in 0 if is_cut else 4 + int(grown * 8.0):
+			var up := (i + 1) / (5.0 + grown * 8.0)
+			var angle := i * 2.4 + dice.randf() * 0.5
+			var from := foot + Vector3(0, tall * up, 0)
+			var out := Vector3(cos(angle), 0.35 - up * 0.2, sin(angle)) * (0.27 - up * 0.13) * (0.4 + grown * 0.6)
+			_broad_leaf(maker, from, from + out, 0.13 * (0.4 + grown * 0.6), green * dice.randf_range(0.8, 1.25))
+		if look == CornLook.Look.TASSELS:
+			maker.box(foot + Vector3(0, tall + 0.03, 0), Vector3(0.07, 0.06, 0.07), Color(0.72, 0.42, 0.46))
+		return
 	if is_cut:
 		for i in 4:
 			_blade(maker, foot, foot + Vector3(dice.randf_range(-0.12, 0.12), 0.05, dice.randf_range(-0.12, 0.12)), 0.02, color * 0.8)
@@ -389,6 +402,14 @@ func _other_crop(maker: Maker, kind: int, look: CornLook.Look, foot: Vector3, co
 			elif is_ripe:
 				at.y = 0.04
 				maker.tube([[-0.045, 0.03, 0.03], [0.0, 0.065, 0.065], [0.045, 0.03, 0.03]], 7, Color(0.72, 0.27, 0.035), Basis(), at)
+
+
+## Widest in the middle, and hanging a little at the tip.
+func _broad_leaf(maker: Maker, from: Vector3, to: Vector3, wide: float, color: Color) -> void:
+	var side := (to - from).cross(Vector3.UP).normalized() * wide / 2.0
+	var middle := from.lerp(to, 0.5) + Vector3(0, wide * 0.25, 0)
+	for point: Vector3 in [from, middle + side, middle - side, middle - side, middle + side, to]:
+		maker.corner(point, (Vector3.UP * 1.4 + to - from).normalized(), color if point != to else color * 0.85)
 
 
 func _stalk(maker: Maker, foot: Vector3, high: float, color: Color, dice: RandomNumberGenerator, look: CornLook.Look) -> void:

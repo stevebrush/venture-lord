@@ -32,6 +32,10 @@ static func is_single(sim: Colony, settler: Settler) -> bool:
 
 
 static func single_women(sim: Colony) -> int:
+	return sim.once(&"single_women", func() -> int: return _single_women(sim))
+
+
+static func _single_women(sim: Colony) -> int:
 	return sim.settlers.filter(func(each: Settler) -> bool: return each.is_woman and is_single(sim, each)).size()
 
 

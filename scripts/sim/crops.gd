@@ -5,6 +5,7 @@ extends RefCounted
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -13,11 +14,12 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 
-enum Kind { MAIZE, PEAS, BEANS, WHEAT }
+enum Kind { MAIZE, PEAS, BEANS, WHEAT, TOBACCO }
 
 ## "sow" is each time of year for it, from one date to another. "harvest" is in barrels, from a field well hoed, in a
 ## normal year, on soil of 100. "hoeing" is a percentage of what maize takes. "soil" is what a harvest does to the
-## ground, in points. "hardy" crops live through the frost.
+## ground, in points. "hardy" crops live through the frost. Tobacco is no good to eat: it is a number, `sim.leaf`, that ships
+## buy. See exports.gd.
 const KINDS := {
 	Kind.MAIZE: {
 		"title": "Corn field", "good": B.Good.CORN, "sow": [[Vector2i(4, 1), Vector2i(6, 30)]],
@@ -35,11 +37,18 @@ const KINDS := {
 		"title": "Wheat field", "good": B.Good.WHEAT, "sow": [[Vector2i(9, 15), Vector2i(11, 30)]],
 		"days": 260, "harvest": 50, "hoeing": 0, "soil": -7, "hardy": true,
 	},
+	Kind.TOBACCO: {
+		"title": "Tobacco field", "good": B.Good.NONE, "sow": [[Vector2i(4, 1), Vector2i(6, 15)]],
+		"days": 110, "harvest": 20, "hoeing": 140, "soil": -20,
+	},
 }
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const FROM_ENGLAND := {Kind.PEAS: 3, Kind.WHEAT: 2}  ## Fields' worth, that they land with.
 const BY_SHIP := {Kind.PEAS: 1, Kind.WHEAT: 1}  ## With each ship.
+const WITH_GROWER := {Kind.TOBACCO: 3}  ## What whoever can grow it brings,
+const BY_SHIP_AFTER := {Kind.TOBACCO: 1}  ## and each ship from then on.
 const SEED_BACK := 2  ## Fields' worth from each harvest: to sow it again, and another.
+const PACE := 55  ## Percent of the day that someone gets to hoe, with walking, meals and the odd sick day.
 const POOREST := 30  ## Soil never gets worse than this.
 const AHEAD := 30  ## Days before its season that something can be chosen for a field.
 const HANDS := B.FIELD_HANDS  ## Who sow it, for working out how long that takes.
@@ -73,6 +82,24 @@ static func take_in(sim: Colony, seeds: Dictionary) -> void:
 ## The neighbors grow beans and squash among their corn, and sell the seed of them all together.
 static func from_neighbors(sim: Colony, count: int) -> void:
 	take_in(sim, {Kind.MAIZE: count, Kind.BEANS: count})
+
+
+static func is_food(kind: int) -> bool:
+	return KINDS[kind]["good"] != B.Good.NONE
+
+
+## What the player can know of. Nobody grows tobacco until somebody has shown them how.
+static func known(sim: Colony) -> Array[int]:
+	var found: Array[int] = []
+	for kind: int in KINDS:
+		if is_food(kind) or sim.seeds[kind] > 0 or Cards.has(sim, Cards.Card.GROWER):
+			found.append(kind)
+	return found
+
+
+## How many people it takes to keep the weeds down.
+static func hands(kind: int) -> int:
+	return ceili(B.FIELD_HANDS * int(KINDS[kind]["hoeing"]) / float(PACE))
 
 
 static func is_season(sim: Colony, kind: int) -> bool:
@@ -140,11 +167,11 @@ static func undecided(sim: Colony) -> Array[Building]:
 	)
 
 
-## What a sensible governor would sow: the most of what there would be a harvest from now, or -1.
+## What a sensible governor would sow to eat: the most of what there would be a harvest from now, or -1.
 static func suggest(sim: Colony, field: Building) -> int:
 	var best := -1
 	for kind: int in KINDS:
-		if problem(sim, field, kind) == "" and (best < 0 or KINDS[kind]["harvest"] > KINDS[best]["harvest"]):
+		if is_food(kind) and problem(sim, field, kind) == "" and (best < 0 or KINDS[kind]["harvest"] > KINDS[best]["harvest"]):
 			best = kind
 	return best
 

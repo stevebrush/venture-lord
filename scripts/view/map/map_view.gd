@@ -65,6 +65,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 const YardsView := preload("res://scripts/view/map/yards_view.gd")
 
 const PULSE := 1.6  ## Seconds for a planned building to fade and come back.
+const ASKS_EVERY := 200  ## Milliseconds between finding out what the buildings ask for.
 const WALL_SIGN := 2.1  ## How high over the ground those hang.
 const PLAN_TINT := Color(0.62, 0.78, 0.45, 0.70)
 const POOR_PLAN_TINT := Color(0.88, 0.72, 0.32, 0.70)
@@ -124,6 +125,10 @@ var show_spring := false  ## of the spring, for placing a water house.
 var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.stretches().
 var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
+var _asked: Array[Array] = []  ## See _find_asked(), and when it was and for what.
+var _asked_as_of := -Vector2i.ONE
+var _asked_at := -ASKS_EVERY
+var _asked_watered: Array[int] = []
 var troubled: Dictionary[int, Nuisance.Kind] = {}  ## Buildings to say of what stands too close to them, by their ids,
 var troubled_plan := []  ## and the rect of the one being placed, and what that is, or nothing.
 var is_quiet := false  ## Whether to keep the grid faint, and leave out the signs and lines that have nothing to do with what the map shows.
@@ -248,6 +253,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	palisade.show_state(sim, delta)
 	battles.show_state(sim, between, delta, speed)
 	people.is_quiet = is_quiet
+	people.look_from(eye)
 	people.show_state(sim, between, delta, speed)
 	band.show_state(sim, camp.tents, between, delta, speed)
 	hogs.show_state(sim, delta, speed)
@@ -521,38 +527,57 @@ func sign_clicked(screen: Vector2) -> int:
 	return signs.clicked(screen).get_slice(" ", 1).to_int()
 
 
-func _hang_signs(sim: Colony, camp_id: int) -> void:
+## What the buildings ask for, as the name of a sign, its kind and the building. Working it out takes long in a big
+## town, so while time passes it is only done a few times a second.
+func _find_asked(sim: Colony) -> void:
+	var now := Vector2i(sim.tick_count, sim.revision)
+	var is_same_tick := now.x == _asked_as_of.x and now.y != _asked_as_of.y
+	if not is_same_tick and Time.get_ticks_msec() - _asked_at < ASKS_EVERY and watered == _asked_watered:
+		return
+	_asked_as_of = now
+	_asked_at = Time.get_ticks_msec()
+	_asked_watered = watered.duplicate()
+	_asked.clear()
 	var is_out_of_graves := Burial.needs_another(sim)
-	var neglected := Repairs.neglected(sim)
 	var unsown := Crops.undecided(sim)
 	var wasteful := Food.most_wasteful(sim)
+	var busy: Dictionary[int, bool] = {}
 	for building in sim.buildings:
-		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
+		var found: Array = []
 		if Crews.needs_people(sim, building):
-			signs.hang("people %d" % building.id, Signs.Kind.NEEDS_PEOPLE, eye, over, 1.0, true)
+			found = ["people", Signs.Kind.NEEDS_PEOPLE]
 		elif Woodcutting.needs_trees(sim, building):
-			signs.hang("trees %d" % building.id, Signs.Kind.NEEDS_TREES, eye, over, 1.0, true)
+			found = ["trees", Signs.Kind.NEEDS_TREES]
 		elif building.kind == Defs.LANDING and Hauling.is_left_out(sim):
-			signs.hang("store %d" % building.id, Signs.Kind.NEEDS_STORE, eye, over, 1.0, true)
+			found = ["store", Signs.Kind.NEEDS_STORE]
 		elif is_out_of_graves and Burial.is_full(building):
-			signs.hang("graves %d" % building.id, Signs.Kind.GRAVES_FULL, eye, over, 1.0, true)
+			found = ["graves", Signs.Kind.GRAVES_FULL]
 		elif Kitchens.is_redundant(sim, building):
-			signs.hang("redundant %d" % building.id, Signs.Kind.NOT_NEEDED, eye, over, 1.0, true)
+			found = ["redundant", Signs.Kind.NOT_NEEDED]
 		elif Winter.needs_wood(sim, building):
-			signs.hang("wood %d" % building.id, Signs.Kind.NEEDS_WOOD, eye, over, 1.0, true)
+			found = ["wood", Signs.Kind.NEEDS_WOOD]
 		elif unsown.has(building):
-			signs.hang("sow %d" % building.id, Signs.Kind.NEEDS_SEED, eye, over, 1.0, true)
+			found = ["sow", Signs.Kind.NEEDS_SEED]
 		elif building == wasteful:
-			signs.hang("much %d" % building.id, Signs.Kind.TOO_MUCH, eye, over, 1.0, true)
+			found = ["much", Signs.Kind.TOO_MUCH]
 		elif Water.is_foul_at(sim, building) and not watered.has(building.id):
-			signs.hang("well %d" % building.id, Signs.Kind.NEEDS_WELL, eye, over, 1.0, true)
-	for building in neglected:
-		if ["people", "trees", "wood", "well", "redundant"].any(func(other: String) -> bool: return signs.is_wanted("%s %d" % [other, building.id])):
-			continue
+			found = ["well", Signs.Kind.NEEDS_WELL]
+		if not found.is_empty():
+			_asked.append(["%s %d" % [found[0], building.id], found[1], building])
+			busy[building.id] = found[0] in ["people", "trees", "wood", "well", "redundant"]
+	for building in Repairs.neglected(sim):
+		if not busy.get(building.id, false):
+			_asked.append(["mend %d" % building.id, Signs.Kind.NEEDS_MENDING, building])
+
+
+func _hang_signs(sim: Colony, camp_id: int) -> void:
+	sim.at_a_glance(func() -> void: _find_asked(sim))
+	for each: Array in _asked:
+		var building: Building = each[2]
 		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
-		if building.kind == Defs.PALISADE and not building.up.is_empty():
+		if each[1] == Signs.Kind.NEEDS_MENDING and building.kind == Defs.PALISADE and not building.up.is_empty():
 			over = land.place(Vector2(building.up.keys()[building.up.size() / 2])) + Vector3.UP * WALL_SIGN
-		signs.hang("mend %d" % building.id, Signs.Kind.NEEDS_MENDING, eye, over, 1.0, true)
+		signs.hang(each[0], each[1], eye, over, 1.0, true)
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
 	for spot in sim.map.fields:

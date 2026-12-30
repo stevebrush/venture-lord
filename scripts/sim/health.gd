@@ -19,6 +19,10 @@ const Burial := preload("res://scripts/sim/burial.gd")
 
 
 static func count_sick(sim: Colony) -> int:
+	return sim.once(&"sick", func() -> int: return _count_sick(sim))
+
+
+static func _count_sick(sim: Colony) -> int:
 	var count := 0
 	for settler in sim.settlers:
 		count += int(settler.sick > 0)

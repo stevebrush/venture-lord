@@ -388,6 +388,10 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 		said.append("%s over the wall." % ("One of them got" if given["over"] == 1 else "Some of them got"))
 	if given.get("forced", 0) > 0:
 		said.append("They broke in a gate that nobody was protecting." if given["forced"] == 1 else "They broke in the gates.")
+	if given.get("sacked", 0) > 0:
+		said.append("They broke into %s and killed whoever they found.%s" % [
+			"a house" if given["sacked"] == 1 else "%d houses" % given["sacked"], "" if given.get("over", 0) + given.get("forced", 0) > 0 or given.get("by_water", false) else " There was no wall to stop them."
+		])
 	if given.get("by_water", false):
 		said.append("They came in canoes, round the end of our wall.")
 	if given.get("bulwarks", 0) > 0:

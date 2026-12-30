@@ -212,6 +212,14 @@ const TORCHERS := 6  ## Others take over from those who fall.
 const TORCHING := 70
 const PEOPLE_FIRST := 2.5  ## Cells. With someone this close, they see to him before any building.
 const TORCH_WITHIN := 45.0
+## In Survival, a great raid goes from house to house. So many of them at a building that people hide in, with no wall between,
+## break in within so many ticks. So many percent of those inside die, and the rest have to run for another.
+const BREAK_IN := 5
+const BREAKING_IN := 60
+const BREAK_IN_KILLS := 35
+const LOOKS_AT_DOORS := 6  ## Ticks between counting who stands at each.
+const AT_THE_DOOR := 3.0  ## Cells from its walls.
+const HOUSE_FIRES := 15  ## Buildings they burn if there is no wall round the place they come to: one for each so many of them.
 const HIDES_IN := 10  ## People that a building with no beds has room for, while there is fighting.
 const OPEN_DOOR := 25.0  ## Cells farther that people run to hide where raiders can't walk to,
 const NO_ROOF := 10.0  ## and that they run to get under a roof there.

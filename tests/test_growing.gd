@@ -16,6 +16,7 @@ const Patience := preload("res://scripts/sim/patience.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Rings := preload("res://tools/rings.gd")
+const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
@@ -307,3 +308,31 @@ func test_growing_words() -> void:
 		check(WarWords.CAUSES.has(cause) and WarWords.REASONS.has(cause), "nothing said of %s" % War.Cause.find_key(cause))
 	for cause in Patience.GROWTH:
 		check(WarWords.COMPLAINTS.has(cause), "they say nothing of %s" % War.Cause.find_key(cause))
+
+
+## A great raid goes from house to house where no wall keeps it out.
+func test_growing_house_to_house() -> void:
+	var sim := _survival()
+	sim.buildings[0].add(B.Good.TIMBER, 300)
+	for i in 4:
+		for cell in Tasks.cells_around(sim, Rect2i(sim.map.start, Vector2i.ONE), 900):
+			if sim.apply_command({"type": "place_building", "kind": Defs.BUNKHOUSE, "cell": cell, "workers": [] as Array[int], "trees": [] as Array[Vector2i]}) == "":
+				break
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	check_eq(sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.BUNKHOUSE and each.done).size(), 4, "bunkhouses to hide in")
+	var before := sim.settlers.size()
+	War.come_in_force(sim, 200)
+	var loaded: Colony = null
+	for i in 4000:
+		if sim.war.battle == null:
+			break
+		if loaded == null and not sim.war.battle.doors.is_empty():
+			loaded = Colony.new()
+			loaded.from_dict(JSON.parse_string(sim.to_json()))
+			check(loaded.to_json() == sim.to_json(), "the same after loading, as they break in")
+		sim.tick()
+	check(loaded != null, "nobody tried a door")
+	var result: Dictionary = sim.war.notices.filter(func(given: Dictionary) -> bool: return given.has("sacked"))[-1]
+	print("  killed ", before - sim.settlers.size(), " of ", before, ", broke into ", result["sacked"], ", burned ", result["lit"])
+	check(result["sacked"] >= 2 and result["lit"] >= 2, "they broke into %d and burned %d" % [result["sacked"], result["lit"]])
+	check((before - sim.settlers.size()) * 100 / before >= 15, "only %d of %d died" % [before - sim.settlers.size(), before])

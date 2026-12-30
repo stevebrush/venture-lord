@@ -30,6 +30,7 @@ const LOOKS := {
 	Cards.Card.INTERPRETER: {"skin": Color(0.84, 0.64, 0.50), "hair": Color(0.66, 0.46, 0.24), "coat": Color(0.55, 0.40, 0.25), "hat": Hat.NONE, "color": Color.BLACK, "beard": Beard.NONE},
 	Cards.Card.TURNER: {"skin": Color(0.82, 0.61, 0.48), "hair": Color(0.30, 0.19, 0.11), "coat": Color(0.27, 0.33, 0.42), "hat": Hat.CAP, "color": Color(0.52, 0.20, 0.15), "beard": Beard.SHORT},
 	Cards.Card.PLANTERS: {"skin": Color(0.77, 0.55, 0.42), "hair": Color(0.52, 0.34, 0.18), "coat": Color(0.33, 0.40, 0.24), "hat": Hat.BROAD, "color": Color(0.62, 0.50, 0.28), "beard": Beard.SHORT},
+	Cards.Card.GROWER: {"skin": Color(0.79, 0.57, 0.44), "hair": Color(0.28, 0.18, 0.11), "coat": Color(0.45, 0.25, 0.20), "hat": Hat.BROAD, "color": Color(0.20, 0.16, 0.13), "beard": Beard.POINTED},
 }
 
 static var _made: Dictionary[int, Texture2D] = {}
@@ -163,6 +164,13 @@ static func _tool(pen: Pen, card: int) -> void:
 		Cards.Card.PLANTERS:  # A hoe.
 			pen.line(Vector2(-40, 94), Vector2(-54, -8), 4.5, WOOD)
 			pen.poly([Vector2(-58, -14), Vector2(-28, -18), Vector2(-26, -4), Vector2(-55, -4)], STEEL)
+		Cards.Card.GROWER:  # A hand of leaves, tied at the top.
+			for i in 5:
+				var tip := Vector2(-68 + i * 11, 90 - absi(i - 2) * 4)
+				var side := Vector2(6.5, 0)
+				var middle := Vector2(-46, 46).lerp(tip, 0.55)
+				pen.poly([Vector2(-46, 46), middle + side, tip, middle - side], Color(0.62, 0.45, 0.19).darkened(i % 3 * 0.12))
+			pen.line(Vector2(-51, 47), Vector2(-41, 47), 5.0, WOOD.darkened(0.3))
 		Cards.Card.GUNNER:  # A rammer, and a ball.
 			pen.line(Vector2(-40, 94), Vector2(-56, 0), 4.5, WOOD)
 			pen.poly([Vector2(-65, -16), Vector2(-52, -19), Vector2(-48, 3), Vector2(-61, 6)], LINEN.darkened(0.25))

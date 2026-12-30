@@ -230,7 +230,6 @@ static func fetch_timber(sim: Colony, settler: Settler, claims: Claims, to: Buil
 static func even_out(sim: Colony, settler: Settler) -> bool:
 	if not sim.picks_work or not Rats.are_ashore(sim) or settler.site != 0 or settler.sick > 0:
 		return false
-	var claims := Claims.of(sim)
 	var full: Building = null
 	var empty: Building = null
 	var most := 0
@@ -240,6 +239,7 @@ static func even_out(sim: Colony, settler: Settler) -> bool:
 		eveners += int(each.site == 0 and each.task == Settler.Task.HAUL)
 	if eveners >= B.EVENERS:
 		return false
+	var claims := Claims.of(sim)
 	var stores := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.STOREHOUSE and each.done and not each.is_shut() and not each.emptying and not each.dismantling)
 	for store: Building in stores:
 		var food := store.food() - _leaving(store, claims)

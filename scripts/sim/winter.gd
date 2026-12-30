@@ -16,6 +16,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Food := preload("res://scripts/sim/food.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Weather := preload("res://scripts/sim/weather.gd")
@@ -113,7 +114,7 @@ static func burns(home: Building, day: int, is_hard := false) -> int:
 
 
 static func is_lived_in(sim: Colony, home: Building) -> bool:
-	return sim.settlers.any(func(each: Settler) -> bool: return each.home == home.id)
+	return not sim.residents_of(home.id).is_empty()
 
 
 static func _burn(sim: Colony, home: Building, is_hard: bool) -> void:
@@ -202,6 +203,29 @@ static func until_spring(sim: Colony) -> int:
 	if not Calendar.is_in_season(sim.day(), B.HEARTH_TOLD, B.HEARTH_UNTIL):
 		return 0
 	return will_need(sim, Calendar.days_until(sim.day(), B.HEARTH_UNTIL))
+
+
+## Loads worth having by, from B.LAYS_IN on, where people choose their own work: what the homes and the cooks burn
+## until spring, and something for the frosts. For the rest of the year only what the cooks burn in a month.
+static func worth_keeping(sim: Colony) -> int:
+	return sim.once(&"wood_worth_keeping", func() -> int: return _worth_keeping(sim))
+
+
+static func _worth_keeping(sim: Colony) -> int:
+	var a_day := Food.eaten_a_day(sim) / maxi(1, Kitchens.barrel_lasts(sim)) / B.BARRELS_PER_LOAD  # For the cooks.
+	if not Calendar.is_in_season(sim.day(), B.LAYS_IN, B.HEARTH_UNTIL):
+		return ceili(a_day * 30)
+	var left := Calendar.days_until(sim.day(), B.HEARTH_UNTIL)
+	var homes := sim.buildings.filter(func(each: Building) -> bool: return each.done and each.def().has("hearth") and is_lived_in(sim, each))
+	var total := 0
+	var day := sim.day()
+	while day < sim.day() + left:  # A month at a time, as every day of one is alike.
+		var date := Calendar.date(day)
+		var days := mini(Calendar.days_in_month(date["month"], date["year"]) - int(date["day"]) + 1, sim.day() + left - day)
+		for home: Building in homes:
+			total += burns(home, day) * days
+		day += days
+	return ceili(a_day * left + total * B.FROST_SPARE / 10000.0)
 
 
 ## Whether there is too little wood for the weeks ahead.

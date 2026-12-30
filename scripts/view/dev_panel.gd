@@ -76,6 +76,7 @@ var _seed: Label
 var _copper: Label
 var _casks: Label
 var _tar: Label
+var _leaf: Label
 var _staves: Label
 var _boards: Label
 var _meals: Label
@@ -357,6 +358,9 @@ func _add_goods() -> void:
 	_tar = _stock_row("Tar", 10, func(count: int) -> void:
 		ordered.emit({"type": "dev_tar", "count": count})
 	)
+	_leaf = _stock_row("Tobacco", 10, func(count: int) -> void:
+		ordered.emit({"type": "dev_leaf", "count": count})
+	)
 	_staves = _stock_row("Staves", 10, func(count: int) -> void:
 		ordered.emit({"type": "dev_staves", "count": count})
 	)
@@ -517,6 +521,8 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_casks.get_parent().visible = sim.picks_work
 	_tar.text = str(sim.tar)
 	_tar.get_parent().visible = sim.picks_work
+	_leaf.text = str(sim.leaf)
+	_leaf.get_parent().visible = sim.picks_work
 	_boards.text = str(sim.clapboard)
 	_people.text = str(sim.settlers.size())
 	_meals.text = str(Food.meals_ready(sim))

@@ -22,15 +22,16 @@ const Morale := preload("res://scripts/sim/morale.gd")
 const Names := preload("res://scripts/sim/names.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
+const Shifts := preload("res://scripts/sim/shifts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
 ## Whoever knows something, and then what there is instead.
-enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER, HUNTSMAN }
+enum Card { SMOKER, STOREKEEPER, BAKER, MASON, SURGEON, BREWER, CHAPLAIN, CONSTABLE, WHEELWRIGHT, JOINER, SEED, COPPER, ALE, HANDS, SWINEHERD, GUNNER, INTERPRETER, PLANTERS, THATCHER, TURNER, HUNTSMAN, GROWER }
 ## What each is an answer to.
-enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS }
+enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS, WORK }
 
 ## "opens" is a kind of building. The rest open a button in the window of one that stands.
 const CARDS := {
@@ -51,9 +52,10 @@ const CARDS := {
 	Card.INTERPRETER: {"for": Trouble.NEIGHBORS, "trade": "interpreter"},
 	Card.TURNER: {"for": Trouble.SPIRITS, "trade": "turner", "skill": B.Skill.CARPENTER, "opens": Defs.NINE_PINS},
 	Card.PLANTERS: {"for": Trouble.FOOD, "trade": "planter", "opens": Defs.HOMESTEAD},
+	Card.GROWER: {"for": Trouble.WORK, "trade": "tobacco grower"},
 }
 ## Those who only offer to a settlement (see ranks.gd), so that what keeps people alive comes first.
-const SECOND: Array[Card] = [Card.SWINEHERD, Card.GUNNER, Card.INTERPRETER, Card.PLANTERS, Card.TURNER]
+const SECOND: Array[Card] = [Card.SWINEHERD, Card.GUNNER, Card.INTERPRETER, Card.PLANTERS, Card.TURNER, Card.GROWER]
 const SOWS := 3  ## That the swineherd brings.
 const GOODS: Array[Card] = [Card.SEED, Card.COPPER, Card.ALE, Card.HANDS]
 const SEED := 2  ## Fields of each crop.
@@ -148,18 +150,22 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 		Trouble.HEALTH: mini(60, Health.count_ill(sim) * 200 / people) + (30 if month >= 5 and month <= 8 else 0),
 		Trouble.SPIRITS: 100 - Morale.average_morale(sim) + (15 if sim.thefts > sim.thieves_caught else 0),
 		Trouble.NEIGHBORS: mini(70, War.anger(sim) * 2) + (15 if sim.war.attacks > 0 else 0) if sim.war.is_on else 0,
+		Trouble.WORK: Shifts.idle_and_off(sim).x * 100 / people if sim.picks_work else 0,
 		Trouble.WOOD: 40 if month >= 8 and month <= 11 else 20,
 	}
 
 
 ## Those who are always there, until the player takes them, so that nobody waits for them in vain. The huntsman is on the first day
-## and then every autumn, as there are no fish from November to March, and the constable is once anything has been stolen.
+## and then every autumn, as there are no fish from November to March, the constable is once anything has been
+## stolen, and whoever grows tobacco once there is a town, with more people than work.
 static func _must_offer(sim: Colony) -> Array[Card]:
 	var those: Array[Card] = []
 	if _is_of_use(sim, Card.HUNTSMAN) and (sim.hands == 0 or Calendar.is_in_season(sim.day(), LAY_IN_FROM, LAY_IN_BY)):
 		those.append(Card.HUNTSMAN)
 	if _is_of_use(sim, Card.CONSTABLE) and sim.hands > 0:
 		those.append(Card.CONSTABLE)
+	if _is_of_use(sim, Card.GROWER) and Ranks.rank(sim) >= Ranks.Rank.TOWN:
+		those.append(Card.GROWER)
 	return those
 
 
@@ -258,7 +264,8 @@ static func take(sim: Colony, card: Card, name: String) -> void:
 	match card:
 		Card.SEED:
 			for crop: int in sim.seeds.size():
-				Crops.take_in(sim, {crop: SEED})
+				if Crops.is_food(crop) or has(sim, Card.GROWER):
+					Crops.take_in(sim, {crop: SEED})
 		Card.COPPER:
 			sim.copper += COPPER
 		Card.ALE:
@@ -272,6 +279,8 @@ static func take(sim: Colony, card: Card, name: String) -> void:
 		_:
 			sim.cards.append(card)
 			sim.hogs += SOWS if card == Card.SWINEHERD else 0
+			if card == Card.GROWER:
+				Crops.take_in(sim, Crops.WITH_GROWER)
 			var who := Newcomers.bring_one(sim, name) if card != Card.PLANTERS else Newcomers.bring_couple(sim, name)
 			who.trade = CARDS[card]["trade"]
 			who.skill = CARDS[card].get("skill", B.Skill.NONE)

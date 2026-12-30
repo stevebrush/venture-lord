@@ -92,7 +92,7 @@ static func _is_shared(place: Building) -> bool:
 
 
 static func _holders(sim: Colony, place: Building) -> Array[Settler]:
-	return sim.settlers.filter(func(each: Settler) -> bool: return each.home == place.id)
+	return sim.residents_of(place.id)
 
 
 static func _in_use(sim: Colony, place: Building) -> int:

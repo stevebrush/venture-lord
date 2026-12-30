@@ -252,8 +252,11 @@ static func farm(sim: Colony, settler: Settler) -> void:
 				field.making = 0
 				# The first of it is kept for seed, to plant this field next year and another.
 				var kept := not sim.picks_work and field.amount(B.Good.SEED) < B.SEED_KEPT
-				field.add(B.Good.SEED if kept else crop.good(), 1)
-				sim.corn_grown += 1
+				if Crops.is_food(crop.kind):
+					field.add(B.Good.SEED if kept else crop.good(), 1)
+					sim.corn_grown += 1
+				else:
+					sim.leaf += 1
 				if crop.pick():
 					sim.tell({"kind": "harvest", "name": field.title(), "corn": crop.last, "crop": crop.kind}, field)
 					if sim.picks_work:
@@ -285,7 +288,7 @@ static func cell_in_field(sim: Colony, settler: Settler, field: Building) -> Vec
 	if here >= 0:
 		return rows[(here + 1) % rows.size()]
 	var place := maxi(0, sim.workers_at(field.id).find(settler.id))
-	return rows[place * rows.size() / field.workers_full()]
+	return rows[place * rows.size() / maxi(field.workers_full(), sim.workers_at(field.id).size())]
 
 
 ## When there is nothing else left, the seed corn becomes food.

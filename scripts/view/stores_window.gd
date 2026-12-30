@@ -134,8 +134,12 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 		]})
 	if sim.picks_work:
 		rows.append({"heading": "Copper", "text": "%d pieces" % sim.copper})
-		if sim.tar > 0 or sim.cargoes > 0:
+		if sim.tar > 0:
 			rows.append({"heading": "Tar", "text": Widgets.tar_text(sim)})
+		if sim.leaf > 0:
+			rows.append({"heading": "Tobacco", "text": Widgets.leaf_text(sim)})
+		if sim.cargoes > 0:
+			rows.append({"heading": "Sent home", "text": Widgets.cargoes(sim.cargoes)})
 		return rows
 	rows.append({"heading": "Axes", "text": "%d, of which %d to spare\nOne for each person at a lumber camp" % [
 		Tools.total(sim, B.Good.AXE), Tools.spare(sim, B.Good.AXE)

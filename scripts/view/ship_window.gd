@@ -5,11 +5,12 @@ extends "res://scripts/view/modal.gd"
 signal read
 ## The player has chosen who is to stay, by their place in Colony.hand.
 signal chosen(place: int)
-## And what she is to pay for a cargo of tar, as an Exports.Pay.
+## And what she is to pay for a cargo of tar or tobacco, as an Exports.Pay.
 signal paid(pay: int)
 
 const CardRow := preload("res://scripts/view/card_row.gd")
 const Judgment := preload("res://scripts/view/judgment.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -184,7 +185,7 @@ func _open_small(sim: Colony, landing: Dictionary) -> void:
 	if int(landing.get("women", 0)) > 0:
 		things.insert(2, "%d single women" % landing["women"])
 	things.append("%s of ale" % Widgets.casks(PublicHouse.CASKS_BY_SHIP))
-	things.append("seed for a field of peas and one of wheat")
+	things.append("seed for a field of peas and one of wheat" if not Cards.has(sim, Cards.Card.GROWER) else "seed for a field each of peas, wheat and tobacco")
 	_say("It has brought %s." % Widgets.listed(things))
 	if not Ranks.goals(sim).is_empty():
 		_column.add_child(Widgets.section(Widgets.next_rank(sim)))
@@ -193,10 +194,14 @@ func _open_small(sim: Colony, landing: Dictionary) -> void:
 		_column.add_child(goals)
 		Widgets.fill_goals(goals, sim, _width)
 	if sim.owed > 0:
-		_column.add_child(Widgets.section("Your tar goes to London"))
-		_say("%d barrels are going aboard. The Company is pleased. What should it send you?" % Exports.CARGO)
-	elif sim.tar > 0 and not landing.has("tar") and sim.tar < Exports.CARGO:
-		_say("She only takes a full cargo of tar, and you have %s." % Widgets.tar_text(sim).get_slice("\n", 0))
+		var aboard: Array[String] = []
+		for what: Array in [["tar", "tar"], ["leaf", "tobacco"]]:
+			if int(landing.get(what[0], 0)) > 0:
+				aboard.append("%d barrels of %s" % [int(landing[what[0]]) * Exports.CARGO, what[1]])
+		_column.add_child(Widgets.section("Your goods go to London"))
+		_say("%s are going aboard. What should the Company send you?%s" % [Widgets.sentence(Widgets.listed(aboard)), "" if sim.owed == 1 else " There are %s to be paid for." % Widgets.cargoes(sim.owed)])
+	elif int(landing.get("tar", 0)) + int(landing.get("leaf", 0)) == 0 and sim.tar + sim.leaf > 0:
+		_say("She only takes full cargoes of %d barrels, so your goods wait for the next ship." % Exports.CARGO)
 	if not sim.hand.is_empty() and sim.owed == 0:
 		_column.add_child(Widgets.section("Who is to stay?" if sim.choices == 0 else "Which two are to stay?"))
 		if landing["progress"] > 0:

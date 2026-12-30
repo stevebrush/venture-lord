@@ -72,8 +72,11 @@ static func is_off(sim: Colony, settler: Settler) -> bool:
 ## How many are looking for work, and how many of the idle aren't, as they are between shifts.
 static func idle_and_off(sim: Colony) -> Vector2i:
 	var found := Vector2i.ZERO
-	for id in sim.workers_at(0):
-		if is_off(sim, sim.settler_by_id(id)):
+	var busy := Crews.own_work(sim)
+	for settler in sim.settlers:
+		if settler.site != 0 or not settler.is_idle() or busy.has(settler.id):
+			continue
+		if is_off(sim, settler):
 			found.y += 1
 		else:
 			found.x += 1
@@ -85,6 +88,8 @@ static func idle_and_off(sim: Colony) -> Vector2i:
 
 ## How hungry someone can get where they are now, or -1 if there is no end to it.
 static func hungriest(sim: Colony, settler: Settler) -> int:
+	if settler.site <= 0:
+		return -1
 	if Homesteads.is_settled(sim, settler):
 		return 0
 	return AT_WORK if settler.site > 0 and is_on(sim) else -1

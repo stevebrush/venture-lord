@@ -374,6 +374,10 @@ func _add_row(id: int) -> Dictionary:
 
 
 func _fill_rows() -> void:
+	_sim.at_a_glance(_say_all)
+
+
+func _say_all() -> void:
 	var unhappy := 0
 	for settler in _sim.settlers:
 		unhappy += int(settler.morale < UNHAPPY_AT)

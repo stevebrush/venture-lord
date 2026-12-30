@@ -1486,7 +1486,7 @@ func _crop_rows() -> Array[Dictionary]:
 	rows.append(next)
 	if crop.planned:
 		rows.append({"heading": "Harvest", "text": "About %s of %s, %s after sowing" % [
-			Widgets.barrels(Crops.expected(_building, crop.kind)), FOOD_NAMES[Crops.KINDS[crop.kind]["good"]], Widgets.days(Crops.KINDS[crop.kind]["days"]),
+			Widgets.barrels(Crops.expected(_building, crop.kind)), FOOD_NAMES.get(Crops.KINDS[crop.kind]["good"], "tobacco"), Widgets.days(Crops.KINDS[crop.kind]["days"]),
 		]})
 	rows.append({"heading": "Ground", "text": Widgets.sentence(Widgets.ground(crop))})
 	return rows

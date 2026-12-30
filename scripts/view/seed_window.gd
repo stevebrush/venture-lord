@@ -69,7 +69,7 @@ func open(sim: Colony, field: Building) -> void:
 	_ground.text = "The ground here is %s" % Widgets.ground(field.crop).replace(".\n", ". ")
 	Widgets.clear(_row)
 	cards.clear()
-	for each: int in Crops.KINDS:
+	for each in Crops.known(sim):
 		_add(each)
 	_add_rest()
 	choose(field.crop.kind if field.crop.planned else RESTS if field.crop.fallow else NOTHING)
@@ -93,8 +93,9 @@ func _add(which: int) -> void:
 	var seed := Crops.spare_seed(_sim, _field, which)
 	var column := _card(which, Widgets.CROPS[which])
 	_line(column, "Seed", "None" if seed <= 0 else "1 field" if seed == 1 else "%d fields" % seed, Widgets.WAX if seed <= 0 else Widgets.INK)
-	_line(column, "Harvest", Widgets.barrels(Crops.expected(_field, which)))
+	_line(column, "To eat" if Crops.is_food(which) else "To sell", Widgets.barrels(Crops.expected(_field, which)))
 	_line(column, "Takes", Widgets.days(about["days"]))
+	_line(column, "Needs", "Nobody" if Crops.hands(which) == 0 else Widgets.people(Crops.hands(which)))
 	_line(column, "Plant", "\n".join(about["sow"].map(func(each: Array) -> String: return "%s – %s" % [_date(each[0]), _date(each[1])])), Widgets.WAX if problem != "" and seed > 0 else Widgets.INK, 2)
 	var gain := clampi(_field.crop.soil + int(about["soil"]), Crops.POOREST, _field.crop.richest()) - _field.crop.soil
 	_line(column, "Ground", "No change" if gain == 0 else "%+d%%" % gain, GAIN if gain > 0 else Widgets.WAX if gain < 0 else Widgets.INK)
@@ -199,6 +200,14 @@ static func _plant(pen: Pen, which: int, at: Vector2, i: int) -> void:
 				var sway := sin(x + i) * 1.6
 				pen.line(at + Vector2(x, 0), at + Vector2(x + sway, -19), 1.0, Color(0.74, 0.62, 0.28))
 				pen.ellipse(at + Vector2(x + sway, -22), Vector2(1.4, 4.0), Color(0.88, 0.72, 0.32))
+		Crops.Kind.TOBACCO:
+			pen.line(at, at + Vector2(0, -26), 1.8, leaf.lightened(0.15))
+			for up in 4:
+				var from := at + Vector2(0, -3.0 - up * 6.0)
+				var out := 9.5 - up * 1.6
+				for side: float in [-1.0, 1.0]:
+					pen.poly([from, from + Vector2(side * out * 0.5, -5.0), from + Vector2(side * out, -1.5), from + Vector2(side * out * 0.5, 1.5)], leaf.lightened(0.05 * up))
+			pen.ellipse(at + Vector2(0, -28), Vector2(2.6, 2.0), Color(0.86, 0.62, 0.66))
 		RESTS:
 			if i % 2 == 0:
 				for x: float in [-3.0, 0.0, 3.0]:

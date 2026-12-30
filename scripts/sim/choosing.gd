@@ -15,6 +15,7 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
@@ -27,11 +28,12 @@ const Patience := preload("res://scripts/sim/patience.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const EVERY := B.TICKS_PER_DAY / 4  ## Ticks between looking round for work.
 const CARRIERS := 15  ## The most who carry goods from one place to the stores.
-const FELLERS := 12  ## The most at one lumber camp, as nobody needs an axe.
+const FITTERS := 12  ## The most who build carts at a lumber camp.
 const MOVE_ON := 35  ## How much better other work has to be before anyone leaves theirs for it.
 const MOVERS := 8  ## The most who do in a day.
 const EACH := 25  ## Points for each of the four things near a place.
@@ -42,7 +44,7 @@ const FULL := 50  ## What a place that is all but full loses, and one that is ha
 const TRADE := 25  ## For someone whose trade it is.
 const LAST := 5  ## For where they worked last, which only decides between places that are as good.
 const LOW_FOOD := 20.0  ## Days of it, below which getting more is urgent.
-const PLENTY_OF_LUMBER := 200  ## To spare, above which nobody fells any more.
+const PLENTY_OF_LUMBER := 200  ## To spare for building, on top of the firewood worth having, above which nobody fells any more.
 const MISSED := 3  ## Days with nobody at a place before a sign says so.
 
 ## Why someone works where they do, or has no work.
@@ -104,7 +106,7 @@ static func is_wanted(sim: Colony, building: Building) -> bool:
 static func is_needed(sim: Colony, building: Building) -> bool:
 	match building.job():
 		Defs.Job.FELL:
-			return Construction.lumber_to_spare(sim) < PLENTY_OF_LUMBER and not Patience.spares_the_woods(sim)
+			return Construction.lumber_to_spare(sim) < plenty_of_lumber(sim) and not Patience.spares_the_woods(sim)
 		Defs.Job.HERD:
 			return sim.hogs > 0
 		Defs.Job.TAR:
@@ -116,6 +118,10 @@ static func is_needed(sim: Colony, building: Building) -> bool:
 		Defs.Job.MEND:
 			return not building.done or Repairs.in_reach(sim, building.rect()).any(func(each: Building) -> bool: return Repairs.needs_work(sim, each))
 	return true
+
+
+static func plenty_of_lumber(sim: Colony) -> int:
+	return PLENTY_OF_LUMBER + Winter.worth_keeping(sim)
 
 
 ## Work that the player asked for, which people do wherever it is.
@@ -138,7 +144,7 @@ static func is_urgent(sim: Colony, building: Building) -> bool:
 		Defs.Job.NURSE:
 			return sim.settlers.any(func(each: Settler) -> bool: return each.sick > 0)
 		Defs.Job.FARM:
-			return building.crop.state == Crop.State.RIPE or building.crop.state == Crop.State.NONE and Farming.can_plant(sim, building) or Food.days_of_food(sim) < LOW_FOOD
+			return building.crop.state == Crop.State.RIPE or building.crop.state == Crop.State.NONE and Farming.can_plant(sim, building) or Crops.is_food(building.crop.kind) and Food.days_of_food(sim) < LOW_FOOD
 		Defs.Job.FISH, Defs.Job.HUNT:
 			return Food.days_of_food(sim) < LOW_FOOD
 		Defs.Job.MEND:
@@ -178,32 +184,35 @@ static func limit(sim: Colony, building: Building) -> int:
 	var most := Crews.workers_max(sim, building)
 	if building.job() == Defs.Job.MOVE:
 		most = mini(CARRIERS, ceili((building.slots_taken() + (building.amount(B.Good.TIMBER) if building.is_ruin() else 0)) / 6.0) + 1)
-	elif building.job() == Defs.Job.FELL or building.carting:
-		most = FELLERS
+	elif building.carting:
+		most = FITTERS
+	elif building.done and not building.dismantling and not building.is_ruin() and Defs.CREWS.has(building.kind):
+		most = Defs.CREWS[building.kind]
 	return mini(most, building.places) if building.places > 0 else most
 
 
 ## How many the player can let work there.
 static func most_places(building: Building) -> int:
 	if building.carting:
-		return FELLERS
-	match building.job():
-		Defs.Job.MOVE:
-			return CARRIERS
-		Defs.Job.FELL:
-			return FELLERS
-	return building.workers_full()
+		return FITTERS
+	if building.job() == Defs.Job.MOVE:
+		return CARRIERS
+	return Defs.CREWS[building.kind] if building.done and Defs.CREWS.has(building.kind) else building.workers_full()
 
 
 static func _places(sim: Colony) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for building in sim.buildings:
 		var most := limit(sim, building)
-		if most > 0 and is_needed(sim, building) and not is_too_far(sim, building):
+		if most <= 0 or not is_needed(sim, building):
+			continue
+		var is_first := is_urgent(sim, building)
+		var good := rating(sim, building)
+		if is_first or good > 0:
 			var names: Dictionary[int, bool] = {}
 			for id in sim.workers_at(building.id):
 				names[id] = true
-			found.append({"building": building, "most": most, "there": names.size(), "names": names, "urgent": is_urgent(sim, building), "rating": rating(sim, building)})
+			found.append({"building": building, "most": most, "there": names.size(), "names": names, "urgent": is_first, "rating": good})
 	return found
 
 
@@ -357,10 +366,13 @@ static func why(sim: Colony, settler: Settler) -> Why:
 		return Why.GOOD if rating(sim, site) >= ASKED else Why.POOR
 	if Shifts.is_off(sim, settler):
 		return Why.OFF
-	var is_far := sim.buildings.any(func(each: Building) -> bool:
+	return Why.FAR if sim.once(&"has_far_places", func() -> bool: return _has_far_places(sim)) else Why.NO_PLACES
+
+
+static func _has_far_places(sim: Colony) -> bool:
+	return sim.buildings.any(func(each: Building) -> bool:
 		return is_wanted(sim, each) and is_too_far(sim, each) and sim.workers_at(each.id).size() < limit(sim, each)
 	)
-	return Why.FAR if is_far else Why.NO_PLACES
 
 
 ## Why there aren't more people at a place.

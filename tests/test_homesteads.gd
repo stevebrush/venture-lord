@@ -138,7 +138,7 @@ func test_homesteads_cabins() -> void:
 		settler.site = camp.id
 	Housing.house_people(sim)
 	var there := sim.settlers.filter(func(each: Settler) -> bool: return each.home == camp.id)
-	check_eq(there.size(), 12, "who sleeps there")
+	check_eq(there.size(), Defs.CABINS[Defs.LUMBER_CAMP], "who sleeps there")
 	check(there.all(func(each: Settler) -> bool: return each.site == camp.id), "others do")
 	_run(sim, 2)
 	there = sim.settlers.filter(func(each: Settler) -> bool: return each.home == camp.id)

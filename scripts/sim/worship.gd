@@ -76,6 +76,10 @@ static func serves(sim: Colony, settler: Settler) -> bool:
 ## How much of their grief and sickness still weighs on people near a chapel, as a percentage:
 ## less if someone well reads the prayers there, and least if that is a chaplain.
 static func eases_to(sim: Colony, chapel: Building) -> int:
+	return sim.once([&"eases", chapel.id], func() -> int: return _eases_to(sim, chapel))
+
+
+static func _eases_to(sim: Colony, chapel: Building) -> int:
 	var is_sail := chapel.kind == Defs.SAIL_CHURCH
 	if read_by_chaplain(sim, chapel):
 		return B.CHAPLAIN_SAIL_EASES if is_sail else B.CHAPLAIN_EASES
@@ -94,7 +98,12 @@ static func is_read(sim: Colony, chapel: Building) -> bool:
 
 
 static func _readers(sim: Colony, chapel: Building) -> Array[Settler]:
-	return sim.settlers.filter(func(each: Settler) -> bool: return each.site == chapel.id and each.sick == 0 and not each.refuses)
+	var found: Array[Settler] = []
+	for id in sim.workers_at(chapel.id):
+		var settler := sim.settler_by_id(id)
+		if settler.sick == 0 and not settler.refuses:
+			found.append(settler)
+	return found
 
 
 ## Sends the chaplain to a new chapel, if he has no other work. At Jamestown the sail comes down once there is a proper one.

@@ -46,6 +46,9 @@ const FOR_WAR: Array[String] = [PALISADE, WATCHTOWER]
 ## The same, only where people choose their own work, and have needs. See needs.gd and repairs.gd.
 ## Where a crew can have a cabin of its own to sleep in, for the most who work there. See fittings.gd.
 const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
+## How many may work in some places where people choose their own work, in place of "workers". Fishing stages and hunter's camps
+## aren't among them, as more people there would only take the last of the fish and the deer.
+const CREWS := {LUMBER_CAMP: 12, TAR_KILN: 8, FIELD: 8}
 const FOR_NEEDS: Array[String] = [HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, INFIRMARY, TAR_KILN]
 
 ## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.

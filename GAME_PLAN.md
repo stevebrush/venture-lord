@@ -72,7 +72,7 @@ That is a little under ten hours at 1x, at 13.5 seconds a day, and much less at 
 - *To settle by playing:* whether a town (150 people, 60 days of food) and a chartered town (220 people) can be reached in good time, whether the first spring is too hungry, whether raids of 150 to 200 can be beaten behind a good wall, and whether killing raiders brings on a war too often.
 - *Proposed, if the first spring is too hungry:* a line in Stores that says how long the food will last.
 - *Proposed, if sickness feels out of the player's hands:* an apothecary off a ship, with a physic garden that helps the infirmary.
-- *Proposed, if sending tar home is fun:* a glasshouse by the shore for a settlement and an ironworks in the marsh for a town, sold the same way. Tobacco waits for the changes to farming.
+- *Proposed, if sending tar home is fun:* a glasshouse by the shore for a settlement and an ironworks in the marsh for a town, sold the same way. A brickyard, whose bricks keep raiders from burning a building, and a blacksmith, near whom work goes faster, if tobacco is fun.
 - *Then:* which of these rules Jamestown should have. That is Steve's to decide.
 
 ## Decisions beyond the design

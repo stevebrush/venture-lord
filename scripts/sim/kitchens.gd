@@ -103,11 +103,13 @@ static func has_cooks_near(sim: Colony, place: Building) -> bool:
 ## Whether a cook fire does nothing that a kitchen close by won't, so that the player could
 ## take it down.
 static func is_redundant(sim: Colony, fire: Building) -> bool:
-	if fire.kind != Defs.COOK_FIRE or not fire.done or only_near(sim, fire) > 0:
+	if fire.kind != Defs.COOK_FIRE or not fire.done:
 		return false
 	var kitchens := sim.buildings.filter(func(each: Building) -> bool:
 		return each.kind == Defs.KITCHEN and each.done and are_close(each, fire) and not is_unmanned(sim, each)
 	)
+	if kitchens.is_empty() or only_near(sim, fire) > 0:
+		return false
 	# One that has only just opened needs time to fill, while the fire still cooks.
 	if not is_unmanned(sim, fire) and not kitchens.any(func(each: Building) -> bool:
 		return each.cooked >= int(each.def()["most_meals"]) * B.MEAL / 2
@@ -116,7 +118,7 @@ static func is_redundant(sim: Colony, fire: Building) -> bool:
 	var fed := 0
 	for each: Building in kitchens:
 		fed += feeds(sim, each)
-	return not kitchens.is_empty() and fed >= sim.settlers.size() - sim.away_count()
+	return fed >= sim.settlers.size() - sim.away_count()
 
 
 ## Barrels that the meals ready at a place go back into, if it is taken down.
@@ -179,8 +181,9 @@ static func feeds(sim: Colony, place: Building) -> int:
 ## "people" there are and what they eat "daily".
 static func workings(sim: Colony, place: Building) -> Dictionary:
 	var cooks := 0.0
-	for settler in sim.settlers:
-		if place.id > 0 and settler.site == place.id and not settler.refuses:
+	for id in sim.workers_at(place.id) if place.id > 0 else []:
+		var settler := sim.settler_by_id(id)
+		if not settler.refuses:
 			cooks += Morale.pace(sim, settler) / 100.0
 	return {
 		"cooks": cooks,

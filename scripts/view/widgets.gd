@@ -410,7 +410,7 @@ static func beds_text(sim: Colony) -> String:
 
 
 ## What a kind of building is for, in a few words. The rest is for the player to find out.
-const CROPS := {Crops.Kind.MAIZE: "Corn", Crops.Kind.PEAS: "Peas", Crops.Kind.BEANS: "Beans and squash", Crops.Kind.WHEAT: "Wheat"}
+const CROPS := {Crops.Kind.MAIZE: "Corn", Crops.Kind.PEAS: "Peas", Crops.Kind.BEANS: "Beans and squash", Crops.Kind.WHEAT: "Wheat", Crops.Kind.TOBACCO: "Tobacco"}
 ## What is being done to them. See fittings.gd.
 const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone", Defs.BULWARK: "mounting the cannon", Defs.FISHING_STAGE: "building a cabin", Defs.HUNTING_CAMP: "building a cabin", Defs.LUMBER_CAMP: "building a cabin"}
 const PURPOSES := {
@@ -730,7 +730,7 @@ static func graves_left(graveyard: Building) -> String:
 
 ## Why people have no work, where they choose their own.
 const IDLE_WHY := {
-	Choosing.Why.NO_PLACES: "every place is taken", Choosing.Why.FAR: "only places too remote are left",
+	Choosing.Why.NO_PLACES: "every place is taken", Choosing.Why.FAR: "only remote places left",
 	Choosing.Why.OFF: "between shifts",
 }
 ## And why they do what they do.
@@ -1286,8 +1286,8 @@ static func order_text(sim: Colony, order: int) -> String:
 ## What the colony is called, by Ranks.Rank, and what each brings.
 const RANKS: Array[String] = ["Camp", "Settlement", "Town", "Chartered town"]
 const RANK_BRINGS: Array[String] = [
-	"", "Word of it will bring others. A swineherd, a gunner, an interpreter, a turner or planters may offer to stay off the next ships.",
-	"London will send bigger ships, with twice as many people and as much copper. But the investors now want a profit, and tar sells well.", "You have won.",
+	"", "Word of it will bring others. A swineherd, a gunner, an interpreter, a turner, planters or a tobacco grower may offer to stay off the next ships.",
+	"London will send bigger ships, with twice as many people and as much copper. But the investors now want a profit, and tar and tobacco sell well.", "You have won.",
 ]
 
 
@@ -1300,10 +1300,17 @@ static func stumps_text(count: int) -> String:
 	return "No stumps in reach" if count == 0 else "1 stump in reach" if count == 1 else "%d stumps in reach" % count
 
 
-## How much is ready for the next ship, and what has gone.
+## How much is ready for the next ship.
 static func tar_text(sim: Colony) -> String:
-	var sent := "" if sim.cargoes == 0 else "\n%s sent home" % ("1 cargo" if sim.cargoes == 1 else "%d cargoes" % sim.cargoes)
-	return "%d of the %d barrels that a ship takes%s" % [sim.tar, Exports.CARGO, sent]
+	return "%d of the %d barrels that a ship takes" % [sim.tar, Exports.CARGO]
+
+
+static func leaf_text(sim: Colony) -> String:
+	return "%s. Ships take %d at a time" % [barrels(sim.leaf), Exports.CARGO]
+
+
+static func cargoes(count: int) -> String:
+	return "1 cargo" if count == 1 else "%d cargoes" % count
 
 
 static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
@@ -1328,7 +1335,7 @@ static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
 		Ranks.Goal.NOBODY_STARVED:
 			return "A year in which nobody starves"
 		Ranks.Goal.CARGOES:
-			return "%d cargoes of tar sent to England" % wanted
+			return "%d cargoes of tar or tobacco sent to England" % wanted
 	return "A guarded palisade that protects your storehouses, bunkhouses and chapel"
 
 

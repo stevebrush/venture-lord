@@ -125,7 +125,7 @@ func forecast(people: int) -> int:
 ## all the hoeing it wants until now. The other is as it is.
 func at_best(all_rain: bool, all_hoeing: bool) -> int:
 	var days_left := grow_days() - days
-	var pace := mini(_hoeing_a_day(), B.FIELD_HANDS * B.TICKS_PER_DAY)
+	var pace := _hoeing_a_day()
 	var wet := wet_wanted() if all_rain else wet_days + roundi(days_left * wet_wanted() / float(grow_days()))
 	return harvest_for((days if all_hoeing else 0) * _hoeing_a_day() + (0 if all_hoeing else hoed) + days_left * pace, wet) * soil / 100
 

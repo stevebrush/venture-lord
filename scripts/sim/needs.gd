@@ -248,7 +248,7 @@ static func works_inside(sim: Colony, settler: Settler) -> bool:
 
 ## Whether anyone well works somewhere.
 static func is_kept(sim: Colony, place: Building) -> bool:
-	return sim.settlers.any(func(each: Settler) -> bool: return each.site == place.id and each.sick == 0 and not each.refuses)
+	return sim.has_hands(place.id)
 
 
 static func in_a_ward(settler: Settler) -> bool:

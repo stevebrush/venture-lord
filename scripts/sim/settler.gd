@@ -22,7 +22,15 @@ var is_woman := false
 var spouse := -1  ## The id of the husband or wife who came with them, or less than 0.
 ## The building they have been sent to, or 0 when idle. Less than 0 while they are with
 ## an exploring party. See Expedition.site().
-var site := 0
+var site := 0:
+	set(value):
+		if value != site:
+			moves += 1
+		site = value
+
+## How often anyone anywhere has changed their work or their bed, so that Colony.workers_at() knows when what it
+## found last time is out of date. Not saved.
+static var moves := 0
 
 ## Position in grid units. Whole numbers are the middle of a cell.
 var pos := Vector2.ZERO
@@ -45,7 +53,11 @@ var hates := Defs.Work.NONE  ## The one kind of work they can't stand, if any.
 var friends: Array[int] = []
 var mourns := ""  ## The friend they lost last.
 var grief := 0  ## Days of it left.
-var home := 0  ## The bunkhouse or house they live in, or 0 for none.
+var home := 0:  ## The bunkhouse or house they live in, or 0 for none.
+	set(value):
+		if value != home:
+			moves += 1
+		home = value
 var moved_in := 0  ## The day they did.
 var morale := 100
 var spirits := 0  ## Good spirits on top of that. See Balance.GLAD.
@@ -84,6 +96,10 @@ var off_until := 0
 var last_site := 0  ## Where they worked last.
 var packed := 0  ## Food they have with them, for work far from any. See Food.pack_first().
 var packed_bad := 0  ## How bad it is, like `ate`.
+
+
+func _init() -> void:
+	moves += 1
 
 
 func cell() -> Vector2i:

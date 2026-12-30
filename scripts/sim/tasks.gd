@@ -93,6 +93,9 @@ static func update(sim: Colony, settler: Settler) -> void:
 		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
 			Discipline.desert(sim, settler)
 		return
+	if settler.task == Settler.Task.NONE or settler.task == Settler.Task.WANDER:  # As most of the idle are.
+		_look_for_work(sim, settler)
+		return
 	if not settler.is_working():
 		_act(sim, settler)
 		return

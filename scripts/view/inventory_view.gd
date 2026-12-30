@@ -50,7 +50,8 @@ const KINDS := {
 
 const PEAS_PICTURE := -1  ## Not a good, but what the pictures of crops are called here.
 const SQUASH_PICTURE := -2
-const CROP_PICTURES := {Crops.Kind.MAIZE: B.Good.CORN, Crops.Kind.PEAS: PEAS_PICTURE, Crops.Kind.BEANS: SQUASH_PICTURE, Crops.Kind.WHEAT: B.Good.WHEAT}
+const LEAF_PICTURE := -3
+const CROP_PICTURES := {Crops.Kind.MAIZE: B.Good.CORN, Crops.Kind.PEAS: PEAS_PICTURE, Crops.Kind.BEANS: SQUASH_PICTURE, Crops.Kind.WHEAT: B.Good.WHEAT, Crops.Kind.TOBACCO: LEAF_PICTURE}
 
 static var _rat: Texture2D
 static var _pictures: Dictionary[int, Texture2D] = {}
@@ -131,6 +132,10 @@ static func picture(good: int) -> Texture2D:
 				for x: float in [-3.6, 3.4]:
 					pen.ellipse(Vector2(x, -8.6), Vector2(3.4, 3.0), SQUASH.darkened(0.25))
 					pen.ellipse(Vector2(x, -8.8), Vector2(2.4, 2.4), SQUASH)
+			LEAF_PICTURE:
+				_draw_barrel(pen, Color(0.58, 0.42, 0.25))
+				for x: float in [-4.0, 0.0, 4.0]:
+					pen.poly([Vector2(x, -6.0), Vector2(x - 2.4, -9.0), Vector2(x, -12.0), Vector2(x + 2.4, -9.0)], Color(0.62, 0.45, 0.19).darkened(absf(x) * 0.04))
 			B.Good.WHEAT:  # Ears of it, standing up.
 				_draw_barrel(pen, Color(0.64, 0.46, 0.27))
 				for x: float in [-4.6, -1.5, 1.5, 4.6]:

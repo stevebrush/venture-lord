@@ -2,6 +2,9 @@ extends "res://tests/test_colony.gd"
 ## What the player chooses to plant, where people choose their own work: nothing is sown again without being asked.
 
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -120,7 +123,7 @@ func test_crops_window() -> void:
 	var window := SeedWindow.new()
 	root.add_child(window)
 	window.open(made[0], made[1])
-	check(window.visible and window.cards.size() == Crops.KINDS.size() + 1 and window.done.disabled, "how it opens")
+	check(window.visible and window.cards.size() == Crops.known(made[0]).size() + 1 and window.done.disabled, "how it opens")
 	window.cards[Crops.Kind.MAIZE].pressed.emit()
 	check(window.done.disabled, "corn with no seed can be planted")
 	var said := []
@@ -132,3 +135,34 @@ func test_crops_window() -> void:
 	window.cards[SeedWindow.RESTS].pressed.emit()
 	check(not window.done.disabled, "it can't be left to rest")
 	window.free()
+
+
+## Nobody knows of tobacco until somebody brings it. It takes many hands, is no food, and ships buy it.
+func test_crops_tobacco() -> void:
+	var made := _with_field()
+	var sim: Colony = made[0]
+	var field: Building = made[1]
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	check(not Crops.known(sim).has(Crops.Kind.TOBACCO), "they know of it already")
+	Cards.take(sim, Cards.Card.SEED, "")
+	check_eq(sim.seeds[Crops.Kind.TOBACCO], 0, "seed of it before anyone can grow it")
+	Cards.take(sim, Cards.Card.GROWER, "John Rolfe")
+	check(Crops.known(sim).has(Crops.Kind.TOBACCO) and sim.seeds[Crops.Kind.TOBACCO] == 3, "and with whoever can")
+	check(Crops.hands(Crops.Kind.TOBACCO) == Choosing.most_places(field), "a field has room for all it takes")
+	check(Crops.suggest(sim, field) != Crops.Kind.TOBACCO, "it is no food")
+	check_eq(sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.Kind.TOBACCO}), "", "choosing it in May")
+	var soil := field.crop.soil
+	_run_until(sim, func() -> bool: return field.crop.state == Crop.State.GROWING, 25)
+	var food := sim.corn_grown
+	_run_until(sim, func() -> bool: return field.crop.state == Crop.State.NONE, 160)
+	print("  tobacco: ", sim.leaf, " barrels, from soil of ", soil)
+	check(sim.leaf >= 10, "only %d barrels" % sim.leaf)
+	check(sim.corn_grown == food and field.food() == 0, "it counts as food")
+	check_eq(field.crop.soil, maxi(Crops.POOREST, soil - 20), "the soil after it")
+	sim.leaf = Exports.CARGO * 4 + 5
+	sim.tar = Exports.CARGO
+	Exports.take_aboard(sim)
+	check_eq([sim.owed, sim.cargoes, sim.leaf, sim.tar], [4, 4, Exports.CARGO + 5, 0], "what one ship takes")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check(loaded.to_json() == sim.to_json(), "the same after loading")

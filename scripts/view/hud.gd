@@ -117,7 +117,10 @@ var _fight_line: Label
 var evaluation: EvaluationWindow
 var ending: EndingWindow
 var rank: RankWindow
+const COUNTS_EVERY := 200  ## Milliseconds.
 const RANK_LOOKS := 4  ## Times a day, as it takes a while to work out what a wall protects.
+var _counted := -Vector2i.ONE
+var _counted_at := -COUNTS_EVERY
 var _rank_seen := -Vector3i.ONE
 var _rank := Widgets.label()  ## What the colony is, where it can become more.
 var _rank_plate := PanelContainer.new()
@@ -271,7 +274,9 @@ func show_state(sim: Colony) -> void:
 	elif sim.weather.rain_coming():
 		now = "Snow coming" if Winter.is_season(sim) and Calendar.season(sim.day()) == "Winter" else "Rain coming"
 	_date.text = "%s  ·  %s" % [Calendar.text(sim.day()), now]
-	_show_counts(sim)
+	var counts := _is_time_to_count(sim)
+	if counts:
+		sim.at_a_glance(func() -> void: _show_counts(sim))
 	person.refresh(sim)
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
@@ -285,7 +290,8 @@ func show_state(sim: Colony) -> void:
 	_desk_button.tooltip_text = "%s%s" % ["Your town, rules and advice (O)" if sim.picks_work else "Orders, rules and advice (O)", "\nYour advisers have something new to say" if _desk_dot.visible else ""]
 	stores.refresh(sim)
 	_stores_button.set_pressed_no_signal(stores.visible)
-	_show_people(sim)
+	if counts:
+		sim.at_a_glance(func() -> void: _show_people(sim))
 	_show_exploring(sim)
 	_fight.visible = War.stops_the_clock(sim) and not is_telling()
 	if _fight.visible:
@@ -299,6 +305,17 @@ func show_state(sim: Colony) -> void:
 
 
 ## Lumber, food and idle people, by their pictures.
+## Counting everyone and everything takes a while in a big town, so while time passes it is only done a few times a second.
+func _is_time_to_count(sim: Colony) -> bool:
+	var now := Vector2i(sim.tick_count, sim.revision)
+	var is_order := now.x == _counted.x and now.y != _counted.y
+	if not is_order and Time.get_ticks_msec() - _counted_at < COUNTS_EVERY:
+		return false
+	_counted = now
+	_counted_at = Time.get_ticks_msec()
+	return true
+
+
 func _show_counts(sim: Colony) -> void:
 	var left := int(Food.days_of_food(sim))
 	var bad := sim.total_bad()

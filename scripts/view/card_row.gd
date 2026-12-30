@@ -37,6 +37,7 @@ const SAYS := {
 	Cards.Card.INTERPRETER: ["", "Lives with the neighbors, and says what they hold against you. Gifts please them twice as much.", ""],
 	Cards.Card.TURNER: ["", "A nine-pin court. Half as good as a public house, but with no ale to brew, and a match every Saturday.", Defs.NINE_PINS],
 	Cards.Card.PLANTERS: ["", "Comes with his wife. They, and any couple after them, can build a homestead and live off it.", Defs.HOMESTEAD],
+	Cards.Card.GROWER: ["", "Tobacco, for your fields. It takes 8 people to a field and nobody can eat it, but every ship buys it.", Defs.FIELD],
 	Cards.Card.SEED: ["Seed", "Enough of every crop for %d more fields." % Cards.SEED, Defs.FIELD],
 	Cards.Card.COPPER: ["Copper", "%d more pieces, to trade with the neighbors." % Cards.COPPER, Defs.LANDING],
 	Cards.Card.ALE: ["Ale", "%d more casks of it, for your public houses." % Cards.CASKS, Defs.PUBLIC_HOUSE],

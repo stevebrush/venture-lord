@@ -43,10 +43,14 @@ static func room_for_deer(sim: Colony) -> Dictionary[Vector2i, int]:
 	for cell in sim.map.trees:
 		var block := block_of(cell)
 		trees[block] = trees.get(block, 0) + 1
+	var shunned: Array[Vector2i] = []
+	for building in sim.buildings:
+		if building.kind != Defs.HUNTING_CAMP:
+			shunned.append(building.rect().get_center())
 	var room: Dictionary[Vector2i, int] = {}
 	for block in trees:
 		var middle := block * B.DEER_BLOCK + Vector2i.ONE * (B.DEER_BLOCK / 2)
-		if not _is_shunned(sim, middle):
+		if not shunned.any(func(place: Vector2i) -> bool: return WorldMap.distance(place, middle) < B.DEER_SHY):
 			room[block] = _room_with(trees[block])
 	return room
 

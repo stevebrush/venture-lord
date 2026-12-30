@@ -73,6 +73,8 @@ var bulwarks := 0  ## Those that they have burned.
 var torch := 0  ## The one that some of them are making for, or 0.
 var lit: Array[int] = []  ## Those that are burning.
 var broke_in := 0  ## Gates they have forced.
+var doors: Dictionary[int, int] = {}  ## Buildings that they are breaking into, by id, and for how many ticks so far.
+var sacked := 0  ## Those that they have broken into.
 var got_over := 0  ## How many times one of them has got over a wall.
 var is_revenge := false  ## They are friends of neighbors who were driven out. See town.gd.
 var burns_town := false  ## The party has come to burn the town, and not only for corn.
@@ -127,7 +129,7 @@ func to_dict() -> Dictionary:
 		"target": target, "gates_shut": gates_shut, "is_over": is_over, "men_broke": men_broke, "guns": guns, "down": down,
 		"foe_dead": foe_dead, "dead": dead.duplicate(), "hurt": hurt, "barrels": barrels, "trampled": trampled,
 		"on_water": on_water, "is_revenge": is_revenge, "burns_town": burns_town, "shut_by": shut_by, "shut": _pairs(shut), "broken": _pairs(broken), "got_over": got_over,
-		"way": way, "ways": _pairs([into, into_out, into_in]), "by_water": by_water, "burns": burns, "goes_on": goes_on, "wall_burns": wall_burns, "bulwarks": bulwarks, "broke_in": broke_in, "torch": torch, "lit": lit.duplicate(),
+		"way": way, "ways": _pairs([into, into_out, into_in]), "by_water": by_water, "burns": burns, "goes_on": goes_on, "wall_burns": wall_burns, "bulwarks": bulwarks, "broke_in": broke_in, "torch": torch, "sacked": sacked, "doors": doors.keys().map(func(id: int) -> Array: return [id, doors[id]]), "lit": lit.duplicate(),
 		"foes": foes.map(func(each: Foe) -> Array: return [
 			each.id, each.pos.x, each.pos.y, _pairs(each.path), each.does, each.at, each.load, each.shots, each.barrels, each.carries, int(each.is_dead),
 			each.over.x, each.over.y, each.onto.x, each.onto.y, int(each.is_in),
@@ -141,7 +143,7 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	kind = int(data["kind"]) as Kind
 	order = int(data["order"]) as Order
-	for key: String in ["tick", "size", "target", "guns", "down", "foe_dead", "hurt", "barrels", "trampled", "shut_by", "got_over", "way", "burns", "wall_burns", "bulwarks", "torch", "broke_in"]:
+	for key: String in ["tick", "size", "target", "guns", "down", "foe_dead", "hurt", "barrels", "trampled", "shut_by", "got_over", "way", "burns", "wall_burns", "bulwarks", "torch", "broke_in", "sacked"]:
 		set(key, int(data[key]))
 	for key: String in ["gates_shut", "is_over", "men_broke", "on_water", "is_revenge", "burns_town", "by_water", "goes_on"]:
 		set(key, data[key])
@@ -156,6 +158,9 @@ func from_dict(data: Dictionary) -> void:
 	lit.clear()
 	for id in data["lit"]:
 		lit.append(int(id))
+	doors.clear()
+	for entry: Array in data["doors"]:
+		doors[int(entry[0])] = int(entry[1])
 	dead.assign(data["dead"])
 	foes.clear()
 	for entry: Array in data["foes"]:
