@@ -1,19 +1,26 @@
 extends PanelContainer
-## The whole map in the corner of the screen, turned the same way as the view of it.
-## Click or drag on it to look there.
+## The whole map in the corner of the screen, turned the same way as the view of it, with buttons in its own corners. Click or drag on it
+## to look there. What is on fire, broken or under attack shows in red.
 
 signal place_chosen(cell: Vector2)
 signal turned(by: int)  ## Quarter turns clockwise.
+signal zoomed(by: int)
 
 const Colony := preload("res://scripts/sim/colony.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Fire := preload("res://scripts/sim/fire.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
+const NeedToggles := preload("res://scripts/view/need_toggles.gd")
 const Sight := preload("res://scripts/sim/sight.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const WIDTH := 224.0
+const WIDTH := 280.0
+const BUTTON := 26.0
+const WOOD := Color(0.30, 0.21, 0.13)  ## Round the map.
+const TROUBLE := Color(0.95, 0.16, 0.10)
+const BLINKS := 1.6  ## Times a second, for a fight.
 const N_SIZE := 14
 const MARGIN := Vector2(-12, -50)  ## From the bottom right corner of the screen.
 const REFRESH_SECONDS := 0.5
@@ -40,6 +47,8 @@ const LIGHTER := 0.035  ## For each step up.
 const UNKNOWN := Color(0.12, 0.115, 0.11)  ## As dark as the mist.
 const BLUFF := Color(0.55, 0.45, 0.32)
 
+var needs := NeedToggles.new()
+var _zoom_buttons: Dictionary[int, Button] = {}  ## By which way each goes.
 var _sim: Colony
 var _picture: Image
 var _texture: ImageTexture
@@ -68,17 +77,26 @@ func _init() -> void:
 	_canvas.draw.connect(_draw_map)
 	_canvas.gui_input.connect(_on_input)
 	add_child(_canvas)
-	for side: Array in [["↺", 1, "Turn the map (E)", Control.SIZE_SHRINK_BEGIN], ["↻", -1, "Turn the map (Q)", Control.SIZE_SHRINK_END]]:
-		var button := Button.new()
-		button.text = side[0]
-		button.tooltip_text = side[2]
-		button.focus_mode = Control.FOCUS_NONE
-		button.flat = true
-		button.add_theme_font_size_override("font_size", 18)
-		button.size_flags_horizontal = side[3]
-		button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		button.pressed.connect(func() -> void: turned.emit(side[1]))
-		add_child(button)
+	add_child(needs)
+	var corners := Control.new()
+	corners.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(corners)
+	for each: Array in [
+		["↺", "Turn the map (E)", 0, 1, turned, 1], ["↻", "Turn the map (Q)", 0, 0, turned, -1],
+		["−", "Farther off", 1, 1, zoomed, -1], ["+", "Closer", 1, 0, zoomed, 1],
+	]:
+		var button := Widgets.round_button(each[0], BUTTON)
+		button.tooltip_text = each[1]
+		button.pressed.connect(func() -> void: each[4].emit(each[5]))
+		corners.add_child(button)
+		Widgets.pin(button, Vector2(1, each[2]), Vector2(-BUTTON - each[3] * (BUTTON + 5.0), -each[2] * BUTTON), Vector2.ONE * BUTTON)
+		if each[2] == 1:
+			_zoom_buttons[each[5]] = button
+
+
+func show_zoom(can_go_in: bool, can_go_out: bool) -> void:
+	_zoom_buttons[1].disabled = not can_go_in
+	_zoom_buttons[-1].disabled = not can_go_out
 
 
 func show_map(sim: Colony) -> void:
@@ -151,10 +169,14 @@ func _to_canvas(cell: Vector2) -> Vector2:
 func _draw_map() -> void:
 	if _sim == null:
 		return
-	_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Widgets.PARCHMENT_DARK.darkened(0.35))
+	_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), WOOD)
 	_canvas.draw_set_transform_matrix(_turning())
 	_canvas.draw_texture(_texture, Vector2(-0.5, -0.5))
 	_canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var edge := PackedVector2Array()
+	for corner: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2.ONE, Vector2(0, 1), Vector2.ZERO]:
+		edge.append(_to_canvas(corner * WorldMap.SIZE - Vector2.ONE * 0.5))
+	_canvas.draw_polyline(edge, Widgets.PARCHMENT_DARK, 1.5, true)
 	for cell in _sim.map.fish.keys().filter(func(spot: Vector2i) -> bool: return Fishing.knows_fish(_sim, spot)):
 		_canvas.draw_circle(_to_canvas(cell), 1.8, FISH)
 	for house in _sim.map.houses:
@@ -181,6 +203,15 @@ func _draw_map() -> void:
 		var middle := Vector2(building.rect().position) + Vector2(building.rect().size - Vector2i.ONE) * 0.5
 		_dot(middle, 4.6, Widgets.INK)
 		_dot(middle, 3.2, BUILT if building.done else SITE)
+	for building in _sim.buildings:  # Over all the others.
+		if building.broken or building.is_ruin() or Fire.is_alight(_sim, building):
+			_dot(Vector2(building.rect().get_center()), 7.6, Widgets.PARCHMENT)
+			_dot(Vector2(building.rect().get_center()), 5.6, TROUBLE)
+	if _sim.war.battle != null:
+		var beat := fmod(Time.get_ticks_msec() / 1000.0 * BLINKS, 1.0)
+		var at := _to_canvas(Vector2(_sim.war.battle.place))
+		_canvas.draw_circle(at, 3.5, TROUBLE)
+		_canvas.draw_arc(at, 4.0 + 9.0 * beat, 0.0, TAU, 24, Color(TROUBLE, 1.0 - beat), 2.0, true)
 	_canvas.draw_rect(_view, VIEW, false, 1.0)
 	var font := get_theme_default_font()
 	var middle := _to_canvas(NORTH * WorldMap.SIZE)

@@ -25,6 +25,7 @@ const OUT := 14.0  ## From the middle of one to its edge.
 const BLUE := Color(0.20, 0.47, 0.76)
 ## Why a place has no use for anyone now.
 const NOT_NEEDED := {Defs.Job.PINS: "Nobody plays in winter", Defs.Job.NURSE: "Nobody is sick", Defs.Job.MEND: "Nothing needs looking over"}
+const GOLD := Color(0.86, 0.64, 0.16)
 const GRAY := Color(0.60, 0.59, 0.56)
 const EDGE := Color(0.26, 0.17, 0.07)
 const RED := Color(0.86, 0.16, 0.10)  ## Round what is too far off.
@@ -114,6 +115,18 @@ static func icons(has: Array, of: Array, size: float, too_far: Array = []) -> Te
 			disc(pen, of[i], Vector2(across * i, 0), size, has.has(of[i]), too_far.has(of[i]))
 		_made[key] = pen.finish()["texture"]
 	return _made[key]
+
+
+## For all four together: gold, as they color the ground.
+static func all_icon() -> Texture2D:
+	if not _made.has(["all"]):
+		var pen := Pen.new(Vector2i(33, 31), Vector2(16.5, 15.5), 2.0)
+		pen.ellipse(Vector2.ZERO, Vector2.ONE * OUT, EDGE)
+		for ring: Array in [[1.8, 0.45], [5.0, 0.2], [8.6, -0.15]]:
+			var gold := GOLD.lightened(ring[1]) if ring[1] > 0.0 else GOLD.darkened(-ring[1])
+			pen.ellipse(Vector2.ZERO, Vector2.ONE * (OUT - ring[0]), gold)
+		_made[["all"]] = pen.finish()["texture"]
+	return _made[["all"]]
 
 
 static func disc(pen: Pen, part: JobRating.Part, at: Vector2, size: float, is_lit: bool, is_too_far := false) -> void:

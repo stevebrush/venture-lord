@@ -8,7 +8,7 @@ signal followed(entry: Dictionary)  ## The player wants to see what it is about.
 const Ticker := preload("res://scripts/view/ticker.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
-const WIDEST := 560.0  ## Of the words, before they have to slide.
+const WIDEST := 530.0  ## Of the words, before they have to slide. More would run under the small map.
 const STAYS := 6.0  ## Real seconds, however fast the game goes,
 const HURRIES := 3.0  ## and while others wait.
 const MOVES := 0.25  ## Seconds to come or go.

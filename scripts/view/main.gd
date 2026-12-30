@@ -477,7 +477,7 @@ func _process(delta: float) -> void:
 	_check_plan()
 	_hud.show_state(sim)
 	_hud.show_planning(_is_planning())
-	_hud.show_zoom(_map.eye.can_zoom(1), _map.eye.can_zoom(-1))
+	_hud.overview.show_zoom(_map.eye.can_zoom(1), _map.eye.can_zoom(-1))
 	_hud.overview.refresh(_map.eye, delta)
 	var shown := sim.building_by_id(_selected)
 	_hud.show_dev(sim, shown != null and not shown.done and not shown.is_ruin())

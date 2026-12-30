@@ -85,8 +85,6 @@ const TOOL_HINTS := {
 	Tool.HOGS: "Click the ground they should clear. Right-click to stop.",
 }
 const MESSAGE_SECONDS := 4.0
-const ZOOM_AT := Vector2(12.0, -50.0)  ## From the bottom left corner of the screen.
-const ZOOM_BUTTON := 34.0
 const NEWS_BOTTOM := -44.0  ## Just above the bar, clear of the windows' titles.
 const COUNT_PICTURE := 26.0
 const FIGHT_TOP := 62.0
@@ -103,7 +101,7 @@ var menu: MenuWindow
 var people: PeopleWindow
 var person: PersonWindow  ## Whoever was clicked on the map.
 var overview: OverviewMap
-var needs := NeedToggles.new()
+var needs: NeedToggles  ## Round the small map.
 var placing := PlaceWindow.new()
 var trade: TradeWindow
 var welcome: WelcomeWindow
@@ -117,7 +115,8 @@ var ending: EndingWindow
 var rank: RankWindow
 const RANK_LOOKS := 4  ## Times a day, as it takes a while to work out what a wall protects.
 var _rank_seen := -Vector3i.ONE
-var _rank_text := ""  ## What the colony is, where it can become more, for the desk's tooltip.
+var _rank := Widgets.label()  ## What the colony is, where it can become more.
+var _rank_plate := PanelContainer.new()
 var explore: ExploreWindow
 var report: ReportWindow
 var seeds: SeedWindow
@@ -132,13 +131,11 @@ var _speed_buttons: Dictionary[int, Button] = {}
 var _speed := 0
 var _is_planning := false
 var _build_button: Button
-var _map_button: Button
 var _mood: Label
 var _mood_bar: ProgressBar
 var _hint: Ticker
 var _turn_button: Button
 var _raid_button: Button  ## Says that people are being attacked, while everything goes on.
-var _zoom_buttons: Dictionary[int, Button] = {}  ## By which way each goes.
 var _under_mouse: Ticker
 var _tools: HBoxContainer
 var _dev_button: Button
@@ -169,8 +166,10 @@ func _ready() -> void:
 	_make_bottom_bar(root)
 	root.add_child(placing)
 	overview = OverviewMap.new()
-	overview.hide()
+	overview.zoomed.connect(func(by: int) -> void: zoomed.emit(by))
+	needs = overview.needs
 	root.add_child(overview)
+	root.move_child(overview, 0)  # Under every window.
 	people = PeopleWindow.new()
 	people.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
 	root.add_child(people)
@@ -209,7 +208,6 @@ func _ready() -> void:
 		_dev_button.pressed.connect(toggle_dev)
 		_tools.add_child(_dev_button)
 	_make_news(root)
-	_make_zoom(root)
 	trade = TradeWindow.new()
 	root.add_child(trade)
 	welcome = WelcomeWindow.new()
@@ -276,7 +274,7 @@ func show_state(sim: Colony) -> void:
 	_desk_dot.visible = desk.has_new_advice(sim)
 	_build_dot.visible = Research.is_idle(sim)
 	_build_button.tooltip_text = "See what can be built (B)%s" % ("\nThe engineer is waiting to be asked for something" if _build_dot.visible else "")
-	_desk_button.tooltip_text = "%s%s" % [_rank_text if sim.picks_work else "Orders, rules and advice (O)", "\nYour advisers have something new to say" if _desk_dot.visible else ""]
+	_desk_button.tooltip_text = "%s%s" % ["Your town, rules and advice (O)" if sim.picks_work else "Orders, rules and advice (O)", "\nYour advisers have something new to say" if _desk_dot.visible else ""]
 	stores.refresh(sim)
 	_stores_button.set_pressed_no_signal(stores.visible)
 	_show_people(sim)
@@ -305,9 +303,11 @@ func _show_counts(sim: Colony) -> void:
 	if sim.picks_work and now != _rank_seen:
 		_rank_seen = now
 		var goals := Ranks.goals(sim)
-		_rank_text = "Your town, rules and advice (O)\n%s" % Widgets.RANKS[Ranks.rank(sim)]
+		_rank.text = Widgets.RANKS[Ranks.rank(sim)]
+		_rank_plate.tooltip_text = ""
 		if not goals.is_empty():
-			_rank_text += "\n%s: %d of %d done" % [Widgets.next_rank(sim), goals.filter(func(goal: Ranks.Goal) -> bool: return Ranks.is_met(sim, goal)).size(), goals.size()]
+			_rank_plate.tooltip_text = "%s: %d of %d done" % [Widgets.next_rank(sim), goals.filter(func(goal: Ranks.Goal) -> bool: return Ranks.is_met(sim, goal)).size(), goals.size()]
+	_rank_plate.visible = sim.picks_work
 	var idle := Shifts.idle_and_off(sim)
 	_count("idle", idle.x, "People with no work%s" % ("\nAnother %d are between shifts" % idle.y if idle.y > 0 else ""), false)
 
@@ -492,6 +492,18 @@ func _make_top_bar(root: Control) -> void:
 	_desk_button = _add_tool("Desk", func() -> void: desk_toggled.emit())
 	_desk_dot = Widgets.dot(_desk_button)
 	row.add_child(Widgets.gap())
+	var wood := StyleBoxFlat.new()
+	wood.bg_color = OverviewMap.WOOD
+	wood.set_corner_radius_all(3)
+	wood.content_margin_left = 16.0
+	wood.content_margin_right = 16.0
+	_rank_plate.add_theme_stylebox_override("panel", wood)
+	_rank_plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_rank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Widgets.tint(_rank, Widgets.PARCHMENT)
+	_rank_plate.add_child(_rank)
+	row.add_child(_rank_plate)
+	row.add_child(Widgets.gap())
 	_stores = HBoxContainer.new()
 	_stores.add_theme_constant_override("separation", 22)
 	row.add_child(_stores)
@@ -507,8 +519,6 @@ func _make_top_bar(root: Control) -> void:
 		_counts[what] = Widgets.label()
 		pair.add_child(_counts[what])
 	row.add_child(Widgets.gap())
-	_map_button = _add_tool("Map", func() -> void: overview.visible = _map_button.button_pressed)
-	_map_button.tooltip_text = "Show or hide the small map"
 	var menu_button := Widgets.button("Menu")
 	menu_button.tooltip_text = "Save, load or leave (Esc)"
 	menu_button.pressed.connect(func() -> void: menu_opened.emit())
@@ -552,33 +562,6 @@ func _make_bottom_bar(root: Control) -> void:
 	_date.custom_minimum_size.x = SIDE_WIDTH
 	_date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(_date)
-
-
-## In the corner of the map, for those with no wheel on their mouse.
-func _make_zoom(root: Control) -> void:
-	var pair := VBoxContainer.new()
-	pair.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	pair.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	pair.offset_left = ZOOM_AT.x
-	pair.offset_top = ZOOM_AT.y
-	pair.offset_bottom = ZOOM_AT.y
-	pair.add_theme_constant_override("separation", 4)
-	root.add_child(pair)
-	root.move_child(pair, 0)  # Under every window.
-	pair.add_child(needs)
-	for by: int in [1, -1]:
-		var button := Widgets.button("+" if by > 0 else "−")
-		button.custom_minimum_size = Vector2.ONE * ZOOM_BUTTON
-		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		button.tooltip_text = "Closer" if by > 0 else "Farther off"
-		button.pressed.connect(func() -> void: zoomed.emit(by))
-		pair.add_child(button)
-		_zoom_buttons[by] = button
-
-
-func show_zoom(can_go_in: bool, can_go_out: bool) -> void:
-	_zoom_buttons[1].disabled = not can_go_in
-	_zoom_buttons[-1].disabled = not can_go_out
 
 
 func _make_news(root: Control) -> void:

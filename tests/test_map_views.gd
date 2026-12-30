@@ -142,3 +142,31 @@ func _put(sim: Colony, kind: String) -> Building:
 			Construction.finish(sim, built)
 			return built
 	return null
+
+
+## The pictures round the small map choose what the big one shows, and the numbers on them go to the places with none.
+func test_buttons_round_the_small_map() -> void:
+	var main: Main = load("res://scenes/main.tscn").instantiate()
+	main.place = Place.survival(1)
+	main.place.picks_work = true
+	root.add_child(main)
+	for i in 3:
+		await process_frame
+	var needs := main._hud.needs
+	var small := main._hud.overview
+	check(needs.is_visible_in_tree(), "there are no buttons round the map")
+	check(root.get_visible_rect().encloses(small.get_global_rect()), "the small map runs off the screen")
+	for view: int in needs.buttons:
+		check(small.get_global_rect().encloses(needs.buttons[view].get_global_rect()), "%s isn't on the map" % needs.NAMES[view])
+		needs.buttons[view].button_pressed = true
+		needs.buttons[view].pressed.emit()
+		check_eq(main._view, view, "what the map shows")
+	needs.buttons[main._view].button_pressed = false
+	needs.buttons[main._view].pressed.emit()
+	check_eq(main._view, NeedToggles.NONE, "after a second click")
+	needs.show_state(NeedToggles.NONE, {JobRating.Part.FOOD: 2} as Dictionary[int, int])
+	check(needs.gaps[JobRating.Part.FOOD].visible and needs.gaps[JobRating.Part.FOOD].text == "2" and not needs.gaps[JobRating.Part.BED].visible, "the numbers are wrong")
+	check_eq(main._hud._rank.text, "Camp", "the rank at the top")
+	main.queue_free()
+	for i in 2:
+		await process_frame

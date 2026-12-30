@@ -1045,6 +1045,47 @@ static func button(text: String, stays_down := false) -> Button:
 	return made
 
 
+## A small round one, for the corners of the small map. It has a light ring round it while it is down.
+static func round_button(text: String, size: float) -> Button:
+	var made := button(text)
+	made.add_theme_font_size_override("font_size", 17)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var look := StyleBoxFlat.new()
+		look.set_corner_radius_all(ceili(size))
+		look.bg_color = PARCHMENT if state.contains("pressed") else PARCHMENT_DARK if text != "" or state == "hover" else Color.TRANSPARENT
+		if state == "hover" and text != "":
+			look.bg_color = PARCHMENT
+		look.set_expand_margin_all(3.0 if state.contains("pressed") and text == "" else 0.0)
+		made.add_theme_stylebox_override(state, look)
+	return made
+
+
+## A number on the corner of a picture, which can be clicked.
+static func badge() -> Button:
+	var made := button("")
+	made.add_theme_font_size_override("font_size", 11)
+	for state: String in ["normal", "hover", "pressed"]:
+		var look := StyleBoxFlat.new()
+		look.set_corner_radius_all(7)
+		look.bg_color = PARCHMENT if state == "normal" else Color.WHITE
+		look.border_color = INK
+		look.set_border_width_all(1)
+		made.add_theme_stylebox_override(state, look)
+	return made
+
+
+## Keeps something at a place measured from one corner of what it is in: (0, 0) is the top left one and (1, 1) the bottom right.
+static func pin(what: Control, corner: Vector2, at: Vector2, size: Vector2) -> void:
+	what.anchor_left = corner.x
+	what.anchor_right = corner.x
+	what.anchor_top = corner.y
+	what.anchor_bottom = corner.y
+	what.offset_left = at.x
+	what.offset_top = at.y
+	what.offset_right = at.x + size.x
+	what.offset_bottom = at.y + size.y
+
+
 static func label(text := "") -> Label:
 	var made := Label.new()
 	made.text = text

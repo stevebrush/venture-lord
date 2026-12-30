@@ -1,7 +1,7 @@
-extends VBoxContainer
-## In the corner of the map, where people choose their own work: a button for each of the four things that make a good place to work,
-## which shows where it reaches, and one for all of them together. Beside each is how many places have none, and clicking that goes to
-## the next of them. main.gd decides what the map shows.
+extends Control
+## Round the small map, where people choose their own work: a picture for each of the four things that make a good place to work, which
+## shows where it reaches, and one for all of them together. On each is how many places have none, and clicking that number goes to the
+## next of them. main.gd decides what the map shows.
 
 signal chosen(view: int)
 signal gap_wanted(part: JobRating.Part)
@@ -13,35 +13,40 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const NONE := -1
 const ALL := 4  ## After the parts.
 const NAMES := {ALL: "All", JobRating.Part.FOOD: "Food", JobRating.Part.BED: "Housing", JobRating.Part.FAITH: "Faith", JobRating.Part.COMPANY: "Company"}
-const WIDE := 112.0
-const ICON := 18  ## Points across.
+const ICON := 26.0
+const NEXT := 41.0  ## From one to the one beside it, with room for its number.
+const GAP := Vector2(19, 15)
+const GAP_AT := Vector2(17, -5)  ## From the corner of its picture.
+## The corner of the map that each is in, and how many pictures along it is.
+const PLACES := {
+	ALL: [Vector2(0, 0), 0], JobRating.Part.FOOD: [Vector2(0, 0), 1],
+	JobRating.Part.BED: [Vector2(0, 1), 0], JobRating.Part.FAITH: [Vector2(0, 1), 1], JobRating.Part.COMPANY: [Vector2(0, 1), 2],
+}
 
 var buttons: Dictionary[int, Button] = {}
 var gaps: Dictionary[int, Button] = {}
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 4)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for view: int in NAMES:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 4)
-		add_child(row)
-		var button := Widgets.button(NAMES[view], true)
-		button.custom_minimum_size.x = WIDE
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.tooltip_text = "How good each place is to work at" if view == ALL else "Where there is %s nearby" % RatingLook.NAMES[view]
-		if view != ALL:
-			button.icon = RatingLook.icons([view], [view], RatingLook.SMALL)
-			button.add_theme_constant_override("icon_max_width", ICON)
+		var button := Widgets.round_button("", ICON)
+		button.toggle_mode = true
+		button.icon = RatingLook.all_icon() if view == ALL else RatingLook.icons([view], [view], RatingLook.IN_WINDOW)
+		button.expand_icon = true
+		button.tooltip_text = "%s\n%s" % [NAMES[view], "How good each place is to work at" if view == ALL else "Where there is %s nearby" % RatingLook.NAMES[view]]
 		button.pressed.connect(func() -> void: chosen.emit(view if button.button_pressed else NONE))
-		row.add_child(button)
+		add_child(button)
+		var at := Vector2(PLACES[view][1] * NEXT, -PLACES[view][0].y * ICON)
+		Widgets.pin(button, PLACES[view][0], at, Vector2.ONE * ICON)
 		buttons[view] = button
 		if view == ALL:
 			continue
-		var gap := Widgets.button("")
+		var gap := Widgets.badge()
 		gap.tooltip_text = "Places of work with no %s nearby. Click to go to the next" % RatingLook.NAMES[view]
 		gap.pressed.connect(func() -> void: gap_wanted.emit(view))
-		row.add_child(gap)
+		add_child(gap)
+		Widgets.pin(gap, PLACES[view][0], at + GAP_AT, GAP)
 		gaps[view] = gap
 
 

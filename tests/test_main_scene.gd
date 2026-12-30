@@ -2040,9 +2040,7 @@ func test_the_overview_map() -> void:
 	await _frames(3)
 	_hold_still()
 	var overview := _main._hud.overview
-	check(not overview.visible, "the map is there before anyone asks for it")
-	await _click(_button("Map"))
-	await _frames(2)
+	check(overview.is_visible_in_tree() and not overview.needs.visible, "the map isn't there, or has buttons for what nobody needs here")
 	var canvas := overview._canvas
 	check(root.get_visible_rect().encloses(overview.get_global_rect()), "the overview runs off the screen")
 	for cell: Vector2i in [_main.sim.map.landing, Vector2i(20, 60), Vector2i(50, 12)]:
