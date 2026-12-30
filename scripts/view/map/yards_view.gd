@@ -30,6 +30,7 @@ const THINGS := {
 	Defs.WATER_HOUSE: {Vector2(-1.5, 0): Thing.TROUGH},
 	Defs.WATCH_HOUSE: {Vector2(0.5, -1.5): Thing.WOODPILE, Vector2(1.5, -0.5): Thing.BENCH},
 	Defs.SMOKEHOUSE: {Vector2(-1.5, 0.5): Thing.BLOCK, Vector2(0.5, -1.5): Thing.BARRELS},
+	Defs.TAR_KILN: {Vector2(-1.5, 0.5): Thing.WOODPILE, Vector2(-0.5, -1.5): Thing.WOODPILE},
 	Defs.WORKSHOP: {Vector2(-2, 0.5): Thing.SAWHORSE, Vector2(-1, -1.5): Thing.WOODPILE, Vector2(1, -1.5): Thing.CHESTS},
 	Defs.COOPERAGE: {Vector2(-1.5, 0.5): Thing.SAWHORSE, Vector2(1.5, -0.5): Thing.BARRELS, Vector2(-0.5, -1.5): Thing.WOODPILE},
 	Defs.HUNTING_CAMP: {Vector2(-1.5, 0.5): Thing.HIDE, Vector2(-0.5, -1.5): Thing.WOODPILE},

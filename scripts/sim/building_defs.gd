@@ -17,6 +17,7 @@ const CHAPEL := "chapel"
 const GRAVEYARD := "graveyard"
 const HUNTING_CAMP := "hunting_camp"
 const SMOKEHOUSE := "smokehouse"
+const TAR_KILN := "tar_kiln"
 const WATCH_HOUSE := "watch_house"
 const COOPERAGE := "cooperage"
 const OUTPOST := "outpost"
@@ -45,7 +46,7 @@ const FOR_WAR: Array[String] = [PALISADE, WATCHTOWER]
 ## The same, only where people choose their own work, and have needs. See needs.gd and repairs.gd.
 ## Where a crew can have a cabin of its own to sleep in, for the most who work there. See fittings.gd.
 const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
-const FOR_NEEDS: Array[String] = [HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, INFIRMARY]
+const FOR_NEEDS: Array[String] = [HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, INFIRMARY, TAR_KILN]
 
 ## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.
 ## Homesteads, and cabins for those who work far out, take the place of houses.
@@ -66,7 +67,7 @@ const STAY_PUT: Array[String] = [LANDING, FIELD, FISHING_STAGE, PALISADE, BULWAR
 ## Whoever works in one of these is inside it, and isn't drawn, where people choose their own work.
 const INDOORS: Array[String] = ["kitchen", "chapel", "public_house", "infirmary"]
 
-enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW, HERD, TEND, PINS }
+enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW, HERD, TEND, PINS, TAR }
 
 ## Kinds of work that someone might not be able to stand. The first three after NONE
 ## are hard labor.
@@ -444,6 +445,21 @@ const DEFS := {
 		"keeps": [B.Good.CATCH, B.Good.FOOD],
 		"slots": 12,
 		"covered": true,
+		"homes": 0,
+	},
+	# A mound of turf over a slow fire of pine, with the tar run off into barrels. Samples went home in 1608. See exports.gd.
+	TAR_KILN: {
+		"name": "Tar kiln",
+		"size": Vector2i(2, 2),
+		"timber": 15,
+		"work": 10 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"job": Job.TAR,
+		"skill": B.Skill.NONE,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
 		"homes": 0,
 	},
 	# An open workshop, with a cooper's bench and casks. See coopering.gd.

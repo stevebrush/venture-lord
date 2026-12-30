@@ -20,6 +20,7 @@ const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
@@ -265,6 +266,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 		if site.is_dry or PublicHouse.lacks_wheat(sim, site):
 			return "serving ale" if PublicHouse.has_ale(sim, site) else "open, with no ale"
 		return "serving ale" if PublicHouse.is_full(site) else "brewing ale"
+	if site.job() == Defs.Job.TAR:
+		return "tar enough for now" if Exports.has_enough(sim) else "no stumps in reach" if Exports.lacks_stumps(sim, site) else "burning tar"
 	if site.job() == Defs.Job.NURSE:
 		return "nursing the sick"
 	if site.job() == Defs.Job.PINS:
@@ -390,7 +393,7 @@ static func is_wanting(sim: Colony, site: Building) -> bool:
 	return (
 		site.is_ruin() or site.broken and not Repairs.is_seen_to(sim, site) or Crews.needs_people(sim, site) or Woodcutting.needs_trees(sim, site)
 		or Kitchens.lacks_wood(sim, site) or Kitchens.lacks_food(sim, site) or is_short_of_seed(sim, site)
-		or Repairs.lacks_wood(sim, site) or Smoking.lacks_wood(sim, site) or Clapboard.lacks_wood(sim, site)
+		or Repairs.lacks_wood(sim, site) or Smoking.lacks_wood(sim, site) or Clapboard.lacks_wood(sim, site) or Exports.lacks_stumps(sim, site) and not Exports.has_enough(sim)
 	)
 
 
@@ -432,6 +435,7 @@ const PURPOSES := {
 	Defs.CLAPBOARD_YARD: "Splits lumber into thin boards. London has a use for them.",
 	Defs.HOG_PEN: "Hogs breed in it, up to %d, if they are left be." % B.HOGS_IN_PEN,
 	Defs.DIGGINGS: "Pits where the refiners think there is gold.",
+	Defs.TAR_KILN: "Burns stumps into tar, so build it where trees were felled. Each ship from England buys %d barrels, if you have them." % Exports.CARGO,
 	Defs.SMOKEHOUSE: "Smokes fish and venison, so that they keep.",
 	Defs.GRAVEYARD: "Its crew bring in the dead, and bury them.",
 	Defs.PALISADE: "A wall of logs, as long as you like. Men with matchlocks at its bulwarks keep anyone from climbing it.",
@@ -658,6 +662,10 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "%s the %s" % ["rebuilding" if worn != null and worn.renewing else "fixing" if worn != null and worn.broken else "inspecting", worn.title().to_lower() if worn != null else "place"]
 		Settler.Task.BREW:
 			return "brewing ale"
+		Settler.Task.TAR:
+			return "burning tar"
+		Settler.Task.GRUB:
+			return "digging up stumps"
 		Settler.Task.SMOKE:
 			return "smoking fish and meat"
 		Settler.Task.COOPER:
@@ -738,7 +746,7 @@ const CAUSES := {
 ## What the four do to a building, and what a building that does it would do to so many.
 const SUFFERS := {
 	Nuisance.Kind.HOGS: "Too close to the hogs. People here would fall sick more often", Nuisance.Kind.GRAVES: "Too close to the graves. The water would be foul",
-	Nuisance.Kind.SMOKE: "In the smoke of the smokehouse. People would rest less", Nuisance.Kind.RATS: "Rats would come over from the stores",
+	Nuisance.Kind.SMOKE: "Too close to the smoke. People would rest less", Nuisance.Kind.RATS: "Rats would come over from the stores",
 }
 const DOES := {
 	Nuisance.Kind.HOGS: "The hogs would sicken people at %s", Nuisance.Kind.GRAVES: "The graves would foul %s",
@@ -1240,6 +1248,16 @@ static func next_rank(sim: Colony) -> String:
 	return "To become a %s" % RANKS[Ranks.rank(sim) + 1].to_lower()
 
 
+static func stumps_text(count: int) -> String:
+	return "No stumps in reach" if count == 0 else "1 stump in reach" if count == 1 else "%d stumps in reach" % count
+
+
+## How much is ready for the next ship, and what has gone.
+static func tar_text(sim: Colony) -> String:
+	var sent := "" if sim.cargoes == 0 else "\n%s sent home" % ("1 cargo" if sim.cargoes == 1 else "%d cargoes" % sim.cargoes)
+	return "%d of the %d barrels that a ship takes%s" % [sim.tar, Exports.CARGO, sent]
+
+
 static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
 	var wanted := Ranks.progress(sim, goal).y
 	match goal:
@@ -1261,6 +1279,8 @@ static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
 			return "%d homesteads, each with a couple" % wanted
 		Ranks.Goal.NOBODY_STARVED:
 			return "A year in which nobody starves"
+		Ranks.Goal.CARGOES:
+			return "%d cargoes of tar sent to England" % wanted
 	return "A guarded palisade that protects your storehouses, bunkhouses and chapel"
 
 

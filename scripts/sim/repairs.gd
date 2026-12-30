@@ -29,7 +29,7 @@ const REACH := 15.0  ## Cells from a workshop that its carpenters go.
 const WEARS := {
 	Defs.FISHING_STAGE: 8, Defs.SAIL_CHURCH: 10, Defs.HOG_PEN: 7, Defs.NINE_PINS: 7, Defs.PUBLIC_HOUSE: 5,
 	Defs.COOK_FIRE: 5, Defs.STOREHOUSE: 5, Defs.BUNKHOUSE: 5, Defs.HOUSE: 5, Defs.SMOKEHOUSE: 5, Defs.COOPERAGE: 5, Defs.WATER_HOUSE: 5,
-	Defs.HUNTING_CAMP: 5, Defs.WATCHTOWER: 5, Defs.INFIRMARY: 5, Defs.CLAPBOARD_YARD: 5, Defs.WATCH_HOUSE: 5,
+	Defs.HUNTING_CAMP: 5, Defs.WATCHTOWER: 5, Defs.INFIRMARY: 5, Defs.CLAPBOARD_YARD: 5, Defs.TAR_KILN: 5, Defs.WATCH_HOUSE: 5,
 	Defs.KITCHEN: 4, Defs.CHAPEL: 4, Defs.PALISADE: 4,
 	Defs.BULWARK: 0,  # Whoever looks after the wall sees to those. They only close if raiders burn them.
 }

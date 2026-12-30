@@ -9,6 +9,7 @@ const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
@@ -154,6 +155,7 @@ static func _unload(sim: Colony) -> void:
 	sim.ship.had_lately = 0
 	sim.ship.leak = 0
 	if sim.picks_work:
+		Exports.take_aboard(sim)
 		Cards.deal(sim, sim.ticked_lately > 0)
 		sim.ticked_lately = 0
 	sim.revision += 1

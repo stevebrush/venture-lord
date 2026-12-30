@@ -157,6 +157,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_hunting_camp(maker, thatch, stage, goods, has_cabin)
 		Defs.SMOKEHOUSE:
 			_smokehouse(maker, thatch, stage, goods)
+		Defs.TAR_KILN:
+			_tar_kiln(maker, stage, goods)
 		Defs.WORKSHOP:
 			_workshop(maker, thatch, size, stage, goods)
 		Defs.COOPERAGE:
@@ -794,6 +796,25 @@ func _smokehouse(maker: Maker, thatch: Maker, stage: int, goods: int) -> void:
 			maker.box(at + Vector3(0, 0.46, 0), Vector3(0.10, 0.28, 0.06), VENISON)
 		else:  # A fish by its tail.
 			maker.tube([[0.24, 0.008, 0.012], [0.36, 0.030, 0.048], [0.52, 0.020, 0.030], [0.58, 0.006, 0.010], [0.63, 0.012, 0.040]], 6, Color(0.30, 0.31, 0.29), Basis(), at)
+
+
+## A mound of turf, open at the top, with a gutter that the tar runs down into a barrel.
+func _tar_kiln(maker: Maker, stage: int, goods: int) -> void:
+	if stage == 0:
+		_stakes(maker, Vector2(2, 2))
+		return
+	var tall := stage / float(STAGES)
+	var turf := Color(0.115, 0.095, 0.055)
+	maker.tube([[0.0, 0.78, 0.78], [0.26 * tall, 0.72, 0.72], [0.52 * tall, 0.52, 0.52], [0.74 * tall, 0.27, 0.27], [0.76 * tall, 0.17, 0.17], [0.60 * tall, 0.13, 0.13]], 14, turf)
+	for i in 10:  # Stones round its foot.
+		var angle := TAU * i / 10.0
+		maker.box(Vector3(cos(angle) * 0.78, 0.05, sin(angle) * 0.78), Vector3(0.20, 0.13, 0.20), Color(0.30, 0.29, 0.27) * (0.85 + i * 3 % 4 * 0.08))
+	if stage < STAGES:
+		return
+	maker.box(Vector3(0.0, 0.10, 0.78), Vector3(0.24, 0.20, 0.10), Color(0.015, 0.012, 0.010))  # Its mouth.
+	beam(maker, Vector3(0.0, 0.13, 0.72), Vector3(0.30, 0.05, 0.98), 0.05, TIMBER_DARK)
+	for i in goods:
+		barrel(maker, Vector3(0.88 - (i % 2) * 0.30, 0.0, 0.92 - i / 2 * 0.30))
 
 
 ## A roof on posts, boarded only at the back, with the cooper's work before it: a bench, a

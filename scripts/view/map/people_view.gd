@@ -62,6 +62,7 @@ const CLOTHES := {
 	Defs.Job.BURY: Color(0.035, 0.032, 0.03),  # Mourning black.
 	Defs.Job.HUNT: Color(0.085, 0.12, 0.035),  # Green, for the woods.
 	Defs.Job.SMOKE: Color(0.21, 0.175, 0.145),  # Sooty.
+	Defs.Job.TAR: Color(0.10, 0.085, 0.075),  # Black with it.
 	Defs.Job.COOPER: Color(0.29, 0.155, 0.070),  # A leather apron.
 	Defs.Job.DIG: Color(0.33, 0.23, 0.10),  # Mud.
 	Defs.Job.SPLIT: Color(0.40, 0.30, 0.16), Defs.Job.BOARD: Color(0.46, 0.265, 0.060),
@@ -95,7 +96,7 @@ const WORK := {
 	Settler.Task.CHOP: ["chop", "axe"], Settler.Task.BUILD: ["hammer", "hammer"], Settler.Task.COOK: ["stir", ""],
 	Settler.Task.FISH: ["fish", "rod"], Settler.Task.FARM: ["hoe", "hoe"], Settler.Task.BURY: ["hoe", "hoe"],
 	Settler.Task.HUNT: ["stand", "musket"], Settler.Task.PATROL: ["stand", "musket"], Settler.Task.HERD: ["stand", ""], Settler.Task.TEND: ["hoe", "hoe"],
-	Settler.Task.SMOKE: ["stir", ""], Settler.Task.BREW: ["stir", ""], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
+	Settler.Task.SMOKE: ["stir", ""], Settler.Task.BREW: ["stir", ""], Settler.Task.TAR: ["stir", ""], Settler.Task.GRUB: ["hoe", "hoe"], Settler.Task.COOPER: ["hammer", "hammer"], Settler.Task.DIG: ["hoe", "hoe"],
 	Settler.Task.SPLIT: ["hammer", "hammer"], Settler.Task.GUARD: ["stand", "musket"], Settler.Task.DRILL: ["stand", "musket"], Settler.Task.MEND: ["hammer", "hammer"],
 }
 
@@ -396,7 +397,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	elif settler.is_working() or settler.meal > 0:
 		var place := sim.building_by_id(settler.to_id)
 		var middle := Vector2(settler.target)
-		if settler.task != Settler.Task.CHOP and place != null:
+		if settler.task not in [Settler.Task.CHOP, Settler.Task.GRUB] and place != null:
 			middle = place.middle()
 		facing = atan2(middle.x - at.x, middle.y - at.y)
 		if site_ahead != Vector2.ZERO:
@@ -410,7 +411,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		is_walking = false
 
 	var is_loaded := settler.carrying != B.Good.NONE
-	var has_cart := settler.task in [Settler.Task.CHOP, Settler.Task.HAUL] and Carts.has_one(sim, settler)
+	var has_cart := settler.task in [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.GRUB] and Carts.has_one(sim, settler)
 	var move := "stand"
 	var tool := ""
 	var rate := 0.8 + settler.id % 7 * 0.07
@@ -495,7 +496,7 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	figure.muffler.visible = job == Defs.Job.BURY
 	figure.mask.visible = sim.tick_count < settler.bandit_until
 	burden(figure, settler.carrying)
-	_draw_cart(figure, has_cart, settler.carrying == B.Good.TIMBER)
+	_draw_cart(figure, has_cart, settler.carrying in [B.Good.TIMBER, B.Good.STUMP])
 
 
 ## Whether someone who is sick is bent over just now.
@@ -861,6 +862,7 @@ func _make_tools() -> void:
 		maker.normals[i + 1] = normal
 	maker.finish(log, painted())
 	_loads[B.Good.TIMBER] = log
+	_loads[B.Good.STUMP] = log
 	# A handcart: two wheels, a bed with a rail each side, and shafts forward to the hands.
 	var plank := BuildingModels.CUT_WOOD * 0.75
 	maker.box(Vector3(0, 0.36, -0.78), Vector3(0.44, 0.04, 0.80), plank)

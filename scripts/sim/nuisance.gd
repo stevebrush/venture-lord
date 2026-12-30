@@ -12,7 +12,7 @@ const Reach := preload("res://scripts/sim/reach.gd")
 
 enum Kind { NONE, HOGS, GRAVES, SMOKE, RATS }
 
-const FROM := {Defs.HOG_PEN: Kind.HOGS, Defs.GRAVEYARD: Kind.GRAVES, Defs.SMOKEHOUSE: Kind.SMOKE, Defs.STOREHOUSE: Kind.RATS}
+const FROM := {Defs.HOG_PEN: Kind.HOGS, Defs.GRAVEYARD: Kind.GRAVES, Defs.SMOKEHOUSE: Kind.SMOKE, Defs.TAR_KILN: Kind.SMOKE, Defs.STOREHOUSE: Kind.RATS}
 const HARMS := {
 	Kind.HOGS: [Defs.BUNKHOUSE, Defs.COOK_FIRE, Defs.KITCHEN], Kind.GRAVES: [Defs.WELL],
 	Kind.SMOKE: [Defs.BUNKHOUSE], Kind.RATS: [Defs.BUNKHOUSE],

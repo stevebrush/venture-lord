@@ -69,6 +69,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_card", "card": Cards.Card}  that one stays, whether or not a ship is in
 ##   {"type": "dev_cards"}  people offer to stay, as if a ship were in
 ##   {"type": "dev_wells"}  every well is about to go bad for good
+##   {"type": "dev_tar", "count": int}  barrels of tar, ready for a ship
 ##   {"type": "dev_rank"}  the colony has the next rank, whatever it lacks
 ##   {"type": "dev_unlock", "on": bool}  everything that can be built
 ##   {"type": "dev_reveal"}  the whole country has been seen
@@ -250,6 +251,9 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return _stock(sim, command["good"], command["count"])
 		"dev_casks":
 			sim.casks = maxi(0, sim.casks + int(command["count"]))
+			return ""
+		"dev_tar":
+			sim.tar = maxi(0, sim.tar + int(command["count"]))
 			return ""
 		"dev_axes":
 			return _stock(sim, B.Good.AXE, maxi(-Tools.to_give(sim, B.Good.AXE), int(command["count"])))

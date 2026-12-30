@@ -8,6 +8,7 @@ const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
@@ -69,7 +70,7 @@ static func why_so_few(sim: Colony, building: Building) -> String:
 		Choosing.Held.NO_GUNS:
 			return "Needs more guns"
 		Choosing.Held.NOT_NEEDED:
-			return "You gave your word to fell no trees" if building.job() == Defs.Job.FELL and Patience.spares_the_woods(sim) else "There is lumber enough" if building.job() == Defs.Job.FELL else NOT_NEEDED.get(building.job(), "There are no hogs to mind")
+			return "You gave your word to fell no trees" if building.job() == Defs.Job.FELL and Patience.spares_the_woods(sim) else "There is lumber enough" if building.job() == Defs.Job.FELL else ("There is tar enough" if Exports.has_enough(sim) else "No stumps in reach") if building.job() == Defs.Job.TAR else NOT_NEEDED.get(building.job(), "There are no hogs to mind")
 		Choosing.Held.FAR:
 			return "Nobody comes to so remote a place"
 		Choosing.Held.OFF:

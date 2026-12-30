@@ -17,6 +17,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
@@ -106,6 +107,8 @@ static func is_needed(sim: Colony, building: Building) -> bool:
 			return Construction.lumber_to_spare(sim) < PLENTY_OF_LUMBER and not Patience.spares_the_woods(sim)
 		Defs.Job.HERD:
 			return sim.hogs > 0
+		Defs.Job.TAR:
+			return not building.done or building.carting or not Exports.has_enough(sim) and not Exports.lacks_stumps(sim, building)
 		Defs.Job.PINS:
 			return NinePins.in_season(sim) or not building.done
 		Defs.Job.NURSE:

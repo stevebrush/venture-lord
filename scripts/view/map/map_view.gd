@@ -111,6 +111,7 @@ var reached := CellsView.new()  ## and those that others like it reach.
 var arcs := ArcsView.new()  ## On trial: to those that it helps or harms.
 var bands := BandsView.new()  ## On trial: from a place of work being placed to what it needs.
 var icons := IconsView.new()
+var picked := CellsView.new()  ## What a building would use up, each on its own.
 var worth := CellsView.new()  ## How good each cell is.
 var gaps: Array[int] = []  ## Places that have none of `gap_part`, by their ids.
 var gap_part := JobRating.Part.BED
@@ -175,7 +176,7 @@ func setup(sim: Colony) -> void:
 	reach.setup(land)
 	route.setup(land)
 	route.material_override = reach.material_override
-	for each: Node3D in [worth, reached, lit]:
+	for each: Node3D in [worth, reached, lit, picked]:
 		each.setup(land)
 	nine_pins.setup()
 	tracks.setup(land, reach.material_override)
@@ -185,7 +186,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, reached, lit, eye, fog, bands, arcs, bars, hearts, icons, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, reached, lit, picked, eye, fog, bands, arcs, bars, hearts, icons, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -394,6 +395,14 @@ func show_ways(ways: Array, open: Dictionary) -> void:
 ## A line round what one building reaches, for good or ill.
 func show_reach_of(cells: Dictionary[Vector2i, int], is_harm: bool) -> void:
 	lit.show_edge(cells, CellsView.HARMS if is_harm else CellsView.HELPS, maxf(0.04, eye.size * LINE * 0.8))
+
+
+## A square round each thing that a building uses up, such as stumps.
+func show_picked(cells: Array[Vector2i]) -> void:
+	var there: Dictionary[Vector2i, int] = {}
+	for cell in cells:
+		there[cell] = 1
+	picked.show_edge(there, Outline.GOOD, maxf(0.03, eye.size * LINE * 0.5))
 
 
 ## And round what others like it reach already.

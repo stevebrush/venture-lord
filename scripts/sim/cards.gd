@@ -69,7 +69,7 @@ const LAY_IN_FROM := Vector2i(10, 1)  ## and when there should be something to d
 const LAY_IN_BY := Vector2i(12, 1)
 
 ## What waits for the first storehouse, so that the first days have only a few things to build.
-const AFTER_A_STORE: Array[String] = [Defs.WELL, Defs.OUTPOST, Defs.FIELD]
+const AFTER_A_STORE: Array[String] = [Defs.WELL, Defs.OUTPOST, Defs.FIELD, Defs.TAR_KILN]
 ## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
 const THOUGHT_OF: Array[String] = [Defs.HUNTING_CAMP, Defs.SAIL_CHURCH, Defs.WORKSHOP]
 
@@ -153,6 +153,7 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 ## Has its own dice, so that the rest of a game doesn't depend on it.
 static func deal(sim: Colony, are_pleased: bool) -> void:
 	sim.hand.clear()
+	sim.choices = 0
 	if sim.settlers.is_empty():
 		return
 	var dice := RandomNumberGenerator.new()
@@ -223,7 +224,11 @@ static func choose(sim: Colony, place: int) -> String:
 	if place < 0 or place >= sim.hand.size():
 		return "Nobody like that offers to stay."
 	var given := sim.hand[place]
-	sim.hand.clear()
+	if sim.choices > 0:  # A cargo of tar paid for another.
+		sim.choices -= 1
+		sim.hand.remove_at(place)
+	else:
+		sim.hand.clear()
 	take(sim, int(given["card"]) as Card, given["name"])
 	Construction.note_opened(sim)
 	return ""

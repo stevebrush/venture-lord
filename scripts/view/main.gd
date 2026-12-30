@@ -23,6 +23,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
@@ -322,9 +323,16 @@ func _ready() -> void:
 	)
 	_hud.ship.chosen.connect(func(place: int) -> void:
 		if command({"type": "choose_card", "place": place}):
+			if not sim.hand.is_empty():  # A cargo of tar paid for another.
+				_reopen_ship()
+				return
 			_hud.ship.hide()
 			_map.eye.locked = false
 			_stop_for_player()
+	)
+	_hud.ship.paid.connect(func(pay: int) -> void:
+		if command({"type": "choose_pay", "pay": pay}):
+			_reopen_ship()
 	)
 	_hud.welcome.closed.connect(func() -> void:
 		_hud.welcome.hide()
@@ -653,12 +661,12 @@ func _stop_for_player() -> bool:
 		_map.eye.look_at_place(sim.map.landing)
 		_hud.ship.open(sim, sim.ship.landings[_ships_met])
 		_ships_met += 1
-	elif not sim.hand.is_empty() and not is_quiet:  # The ship that brought everyone is leaving, or a game was saved before the player chose.
+	elif (not sim.hand.is_empty() or sim.owed > 0) and not is_quiet:  # The ship that brought everyone is leaving, or a game was saved before the player chose.
 		put_tool_away()
 		_clock = 0.0
 		_map.eye.locked = true
 		_map.eye.look_at_place(sim.map.landing)
-		_hud.ship.open_farewell(sim)
+		_reopen_ship()
 	elif sim.warnings.size() > _warnings_heard and not is_quiet:
 		put_tool_away()
 		_clock = 0.0
@@ -1438,6 +1446,14 @@ func _go_to_gap(part: JobRating.Part) -> void:
 	_map.eye.look_at_place(sim.building_by_id(_gap_shown).cell)
 
 
+## The same window again, with what is still to be chosen.
+func _reopen_ship() -> void:
+	if sim.ship.landings.is_empty():
+		_hud.ship.open_farewell(sim)
+	else:
+		_hud.ship.open(sim, sim.ship.landings.back())
+
+
 ## The window for finding a place.
 func _show_placing(cell: Vector2i, mouse: Vector2) -> void:
 	if not sim.picks_work or _tool != Hud.Tool.BUILD:
@@ -1486,6 +1502,10 @@ func _show_effects(cell: Vector2i) -> void:
 		for each in Reach.cells(rect, within):
 			reached[each] = 1
 	_map.show_reach_of(reached, nuisance != Nuisance.Kind.NONE)
+	var stumps: Array[Vector2i] = []
+	if place.kind == Defs.TAR_KILN:
+		stumps = Exports.stumps_near(sim, place)
+	_map.show_picked(stumps)
 	_show_bands(place)
 	var pulls: Dictionary[int, float] = {}
 	for id in _helped:
@@ -1528,6 +1548,7 @@ func _clear_effects() -> void:
 	_map.troubled.clear()
 	_map.troubled_plan = []
 	_map.lit.hide()
+	_map.picked.hide()
 	_map.show_icons(Rect2i(), [], [], false)
 
 
@@ -1624,7 +1645,7 @@ func _has_drawback(plan: Building) -> bool:
 		plan.kind == Defs.HOMESTEAD and not Homesteads.is_good_place(sim, plan)
 	) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
-	) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP] and Effectiveness.of_spot(sim, plan).any(
+	) or (plan.kind == Defs.TAR_KILN and Exports.stumps_near(sim, plan).size() * Exports.GIVES < Exports.CARGO) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER, Defs.WORKSHOP] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT and not (each["why"] == Effectiveness.Why.FOUL_WATER and plan.kind in COOKING)
 	))
 
@@ -1703,6 +1724,9 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			if all == 0:
 				return "Nobody could creep up on people inside the ring"
 			return "The way to the water would be safe" if _ways_open.is_empty() else "%s of the way to the water would still be open to attack" % Widgets.sentence(Widgets.feet(_ways_open.size())).trim_suffix(".")
+		if _kind == Defs.TAR_KILN:
+			var stumps := Exports.stumps_near(sim, _plan_at(cell)).size()
+			return "%s, for %d barrels of tar" % [Widgets.stumps_text(stumps), stumps * Exports.GIVES]
 		if _kind == Defs.LUMBER_CAMP:
 			return "%d trees close by" % Effectiveness.trees_near(sim, _plan_at(cell))
 		if _kind == Defs.HUNTING_CAMP:

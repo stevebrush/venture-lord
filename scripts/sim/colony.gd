@@ -28,6 +28,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Dev := preload("res://scripts/sim/dev.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
@@ -86,7 +87,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 102
+const SAVE_VERSION := 103
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 40
@@ -187,6 +188,11 @@ var root_until := 0  ## The day that the root the neighbors gave for the sick ru
 var seeds: Array[int] = [0, 0, 0, 0]  ## Fields there is enough for, by Crops.Kind, where the player chooses what to sow.
 var has_had_seed := false
 var casks := 0  ## Of ale out of a ship, for the public houses. See public_house.gd.
+## Barrels ready for a ship, the cargoes sent home, those not paid for yet, and how many more of those in `hand` may stay. See exports.gd.
+var tar := 0
+var cargoes := 0
+var owed := 0
+var choices := 0
 var is_tidal := false  ## See Place. The shore is deadly in summer and fresh from autumn.
 ## Every kind of building that can be built, in the order that they could be.
 var opened: Array[String] = []
@@ -590,6 +596,7 @@ func is_lost() -> bool:
 ##       to eat, for copper, axes for more corn, and a gift of copper
 ##   {"type": "choose_gift", "gift": Gifts.Gift}  one of those the visitors brought
 ##   {"type": "choose_card", "place": int}  whoever is there in `hand` stays, in Survival
+##   {"type": "choose_pay", "pay": Exports.Pay}  what a ship pays for a cargo of tar
 ##   {"type": "fit", "id": int, "on": bool}  tight casks at a storehouse, or stone round a well. See fittings.gd
 ##   {"type": "slaughter", "count": int}  so many hogs
 ##   {"type": "send_hogs", "id": int, "cell": Vector2i}  those of a pen to a patch, by its corner, in Survival
@@ -624,6 +631,8 @@ func apply_command(command: Dictionary) -> String:
 			return Fittings.set_fitting(self, command["id"], command["on"])
 		"choose_card":
 			return Cards.choose(self, command["place"])
+		"choose_pay":
+			return Exports.choose_pay(self, command["pay"])
 		"mend_first":
 			return Repairs.mend_first(self, command["id"], command["on"])
 		"inspect_every":
@@ -772,7 +781,7 @@ func to_dict() -> Dictionary:
 		"root_until": root_until, "wed_on": wed_on, "children": children.duplicate(true), "next_child_id": next_child_id, "trod": _trod_to_save(), "store_answer": store_answer, "store_answered": store_answered,
 		"has_had_seed": has_had_seed,
 		"seeds": seeds.duplicate(),
-		"casks": casks,
+		"casks": casks, "tar": tar, "cargoes": cargoes, "owed": owed, "choices": choices,
 		"is_tidal": is_tidal,
 		"opened": opened.duplicate(),
 		"learned": learned.duplicate(),
@@ -901,6 +910,10 @@ func from_dict(data: Dictionary) -> void:
 	store_answered = int(data["store_answered"])
 	has_had_seed = data["has_had_seed"]
 	casks = int(data["casks"])
+	tar = int(data["tar"])
+	cargoes = int(data["cargoes"])
+	owed = int(data["owed"])
+	choices = int(data["choices"])
 	seeds.assign(data["seeds"].map(func(each: float) -> int: return int(each)))
 	is_tidal = data["is_tidal"]
 	opened.assign(data["opened"])

@@ -45,6 +45,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
@@ -717,6 +718,9 @@ func _finished_rows() -> Array[Dictionary]:
 		var worn := near.filter(func(each: Building) -> bool: return Repairs.needs_work(_sim, each)).size()
 		rows.append({"heading": "In reach", "text": "%d buildings, %s" % [near.size(), "none of which needs looking over" if worn == 0 else "%d to look over" % worn]})
 		rows.append({"heading": "Lumber", "text": "%d loads here" % _building.amount(B.Good.TIMBER)})
+	if _building.job() == Defs.Job.TAR:
+		rows.append({"heading": "Tar", "text": Widgets.tar_text(_sim)})
+		rows.append({"heading": "Stumps", "text": "%s, and %d here to burn\nEach makes %d barrels" % [Widgets.stumps_text(Exports.stumps_near(_sim, _building).size()), _building.amount(B.Good.STUMP), Exports.GIVES]})
 	if PublicHouse.is_one(_building):
 		rows.append(_ale_row())
 	if _building.job() == Defs.Job.NURSE:

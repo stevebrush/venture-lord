@@ -276,7 +276,7 @@ func _lift(rect: Rect2i) -> Callable:
 
 ## A model of a kind of building, finished.
 func finished(kind: String) -> ArrayMesh:
-	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.COOPERAGE: 4, Defs.WORKSHOP: 6, Defs.WATER_HOUSE: BuildingModels.CASKS, Defs.DIGGINGS: 3, Defs.CLAPBOARD_YARD: 5}.get(kind, 0))
+	return _body(kind, 16 if kind == Defs.FIELD else BuildingModels.STAGES, {Defs.LUMBER_CAMP: 12, Defs.LANDING: 8, Defs.OUTPOST: 16, Defs.SMOKEHOUSE: 6, Defs.TAR_KILN: 4, Defs.COOPERAGE: 4, Defs.WORKSHOP: 6, Defs.WATER_HOUSE: BuildingModels.CASKS, Defs.DIGGINGS: 3, Defs.CLAPBOARD_YARD: 5}.get(kind, 0))
 
 
 ## The way a building faces, in radians, which the player chose. A fishing stage reaches out to its spot.
@@ -311,6 +311,12 @@ func _raise(building: Building) -> Drawn:
 		var smoke: CPUParticles3D = made.fire.get_child(1)
 		smoke.amount = 26
 		smoke.color_ramp.set_color(0, Color(0.42, 0.42, 0.43, 0.55))
+		made.body.add_child(made.fire)
+	if building.kind == Defs.TAR_KILN:  # Thick and black, out of the top.
+		made.fire = fire(Vector3(0, 0.5, 0), 0.3, Vector3(0, 0.95, 0))
+		var smoke: CPUParticles3D = made.fire.get_child(1)
+		smoke.amount = 30
+		smoke.color_ramp.set_color(0, Color(0.16, 0.15, 0.15, 0.6))
 		made.body.add_child(made.fire)
 	if building.kind == Defs.HOMESTEAD:
 		made.fire = fire(Vector3.ZERO, 0.0, BuildingModels.HOMESTEAD_CHIMNEY)
@@ -366,6 +372,8 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		var is_tended := building.cooked > 0 or not sim.workers_at(building.id).is_empty()
 		if building.kind == Defs.SMOKEHOUSE:
 			is_tended = Smoking.can_smoke(building)
+		if building.kind == Defs.TAR_KILN:
+			is_tended = is_tended and building.amount(B.Good.STUMP) > 0
 		if CHIMNEYS.has(building.kind):
 			is_tended = not building.is_cold and Winter.burns(building, sim.day()) > 0 and Winter.is_lived_in(sim, building)
 		if building.kind == Defs.PUBLIC_HOUSE:
@@ -458,6 +466,8 @@ func _goods_there(sim: Colony, building: Building) -> int:
 			return clampi(building.food(), 0, 6)
 		Defs.SMOKEHOUSE:
 			return clampi(building.food(), 0, 6) if building.done else 0
+		Defs.TAR_KILN:  # Barrels of it.
+			return clampi(ceili(sim.tar / 5.0), 0, 4) if building.done else 0
 		Defs.DIGGINGS:  # Heaps of ore.
 			return clampi(sim.ship.ore / 4, 0, 4) if building.done else 0
 		Defs.CLAPBOARD_YARD:  # Stacks of boards, the first as soon as there are any.

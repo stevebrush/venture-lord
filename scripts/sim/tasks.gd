@@ -15,6 +15,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
@@ -48,7 +49,7 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const WAITING_REACH := 6.0  ## How far from their site people will stand about.
 ## What is put down when the Sabbath begins, unless they have something in their hands
 ## to take where it is going.
-const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT, Settler.Task.SPLIT, Settler.Task.MEND]
+const LABOR: Array[Settler.Task] = [Settler.Task.CHOP, Settler.Task.HAUL, Settler.Task.BUILD, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.BURY, Settler.Task.HUNT, Settler.Task.SPLIT, Settler.Task.MEND, Settler.Task.GRUB]
 
 
 ## Has someone in a field move along to another part of it every so often.
@@ -129,6 +130,10 @@ static func _act(sim: Colony, settler: Settler) -> void:
 			Coopering.work(sim, settler)
 		Settler.Task.BREW:
 			PublicHouse.brew(sim, settler)
+		Settler.Task.TAR:
+			Exports.burn(sim, settler)
+		Settler.Task.GRUB:
+			Exports.dig(sim, settler)
 		Settler.Task.DIG:
 			Mining.dig(sim, settler)
 		Settler.Task.SPLIT:
@@ -299,6 +304,8 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 			return Repairs.find_work(sim, settler, claims, site)
 		Defs.Job.BREW:
 			return PublicHouse.find_work(sim, settler, claims, site)
+		Defs.Job.TAR:
+			return Exports.find_work(sim, settler, claims, site)
 		Defs.Job.HERD:
 			return Hogs.find_work(sim, settler, site)
 		Defs.Job.TEND:
@@ -336,7 +343,7 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 				goal = _cell_beside_building(sim, settler, settler.to_id)
 			elif settler.from_id != Settler.FROM_GROUND:
 				goal = _cell_beside_building(sim, settler, settler.from_id)
-		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER, Settler.Task.DIG, Settler.Task.SPLIT, Settler.Task.MEND, Settler.Task.BREW:
+		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER, Settler.Task.DIG, Settler.Task.SPLIT, Settler.Task.MEND, Settler.Task.BREW, Settler.Task.TAR:
 			var place := sim.building_by_id(settler.to_id)
 			if place.is_field():
 				goal = Farming.cell_in_field(sim, settler, place)
@@ -354,7 +361,7 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 		give_up(sim, settler)
 		return false
 	settler.path = sim.map.find_path(here, goal)
-	if settler.task == Settler.Task.CHOP and not settler.path.is_empty():
+	if settler.task in [Settler.Task.CHOP, Settler.Task.GRUB] and not settler.path.is_empty():
 		settler.path.pop_back()  # Stand beside the tree, not under it.
 	return true
 
@@ -415,7 +422,7 @@ static func _drills_today(sim: Colony, settler: Settler) -> bool:
 static func give_up(sim: Colony, settler: Settler) -> void:
 	Burial.put_down(sim, settler)
 	if settler.carrying != B.Good.NONE:
-		if settler.carrying != B.Good.WATER:  # That just runs away.
+		if settler.carrying not in [B.Good.WATER, B.Good.STUMP]:  # That just runs away, and nobody else wants a stump.
 			Hauling.add_pile(sim, settler.cell(), settler.carrying, settler.load)
 		settler.carrying = B.Good.NONE
 	settler.clear_task()

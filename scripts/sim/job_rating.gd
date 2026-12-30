@@ -13,7 +13,7 @@ const Reach := preload("res://scripts/sim/reach.gd")
 enum Part { BED, FOOD, FAITH, COMPANY }
 
 ## The work of a work site, besides minding hogs, and that of a service.
-const WORK: Array[Defs.Job] = [Defs.Job.FELL, Defs.Job.FISH, Defs.Job.FARM, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.SPLIT, Defs.Job.DIG]
+const WORK: Array[Defs.Job] = [Defs.Job.FELL, Defs.Job.FISH, Defs.Job.FARM, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.SPLIT, Defs.Job.DIG, Defs.Job.TAR]
 const SERVICE: Array[Defs.Job] = [
 	Defs.Job.COOK, Defs.Job.SERVE, Defs.Job.MEND, Defs.Job.BREW, Defs.Job.PINS, Defs.Job.NURSE, Defs.Job.PATROL, Defs.Job.GUARD, Defs.Job.BURY, Defs.Job.WATER,
 ]

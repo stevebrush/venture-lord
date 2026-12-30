@@ -5,6 +5,8 @@ extends "res://scripts/view/modal.gd"
 signal read
 ## The player has chosen who is to stay, by their place in Colony.hand.
 signal chosen(place: int)
+## And what she is to pay for a cargo of tar, as an Exports.Pay.
+signal paid(pay: int)
 
 const CardRow := preload("res://scripts/view/card_row.gd")
 const Judgment := preload("res://scripts/view/judgment.gd")
@@ -14,6 +16,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
@@ -44,6 +47,11 @@ var _column: VBoxContainer
 var _scroll: ScrollContainer
 var _width := WIDTH
 var _done: Button
+const PAY := {
+	Exports.Pay.PEOPLE: "%d settlers", Exports.Pay.FOOD: "%d barrels of food", Exports.Pay.COPPER: "%d copper", Exports.Pay.CHOICE: "Two may stay",
+}
+
+var pay: HBoxContainer  ## What she could pay with, before who is to stay.
 var cards: CardRow  ## Those who offer to stay, where people choose their own work.
 
 
@@ -59,6 +67,9 @@ func _init() -> void:
 	_scroll.add_child(_column)
 	all.add_child(_scroll)
 	_column.minimum_size_changed.connect(_fit)
+	pay = HBoxContainer.new()
+	pay.add_theme_constant_override("separation", 10)
+	all.add_child(pay)
 	cards = CardRow.new()
 	cards.chosen.connect(func(place: int) -> void: chosen.emit(place))
 	all.add_child(cards)
@@ -142,8 +153,16 @@ func open_farewell(sim: Colony) -> void:
 
 func _show_hand(sim: Colony) -> void:
 	cards.show_hand(sim, _width)
-	cards.visible = not sim.hand.is_empty()
-	_done.visible = sim.hand.is_empty()  # It takes one of them to go on.
+	cards.visible = not sim.hand.is_empty() and sim.owed == 0
+	_done.visible = sim.hand.is_empty() and sim.owed == 0  # It takes one of them to go on.
+	pay.visible = sim.owed > 0
+	Widgets.clear(pay)
+	for what: Exports.Pay in PAY:
+		if Exports.can_pay(sim, what):
+			var button := Widgets.button(PAY[what] % Exports.PAYS[what] if Exports.PAYS.has(what) else PAY[what])
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.pressed.connect(func() -> void: paid.emit(what))
+			pay.add_child(button)
 
 
 ## One of the small ships that come often, with London's letter in the same window, so that the game only stops once.
@@ -173,8 +192,13 @@ func _open_small(sim: Colony, landing: Dictionary) -> void:
 		goals.add_theme_constant_override("separation", 7)
 		_column.add_child(goals)
 		Widgets.fill_goals(goals, sim, _width)
-	if not sim.hand.is_empty():
-		_column.add_child(Widgets.section("Who is to stay?"))
+	if sim.owed > 0:
+		_column.add_child(Widgets.section("Your tar goes to London"))
+		_say("%d barrels are going aboard. The Company is pleased. What should it send you?" % Exports.CARGO)
+	elif sim.tar > 0 and not landing.has("tar") and sim.tar < Exports.CARGO:
+		_say("She only takes a full cargo of tar, and you have %s." % Widgets.tar_text(sim).get_slice("\n", 0))
+	if not sim.hand.is_empty() and sim.owed == 0:
+		_column.add_child(Widgets.section("Who is to stay?" if sim.choices == 0 else "Which two are to stay?"))
 		if landing["progress"] > 0:
 			_say("The colony has got further since the last ship, so there is one more to choose from.")
 	_scroll.scroll_vertical = 0

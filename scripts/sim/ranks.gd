@@ -14,13 +14,13 @@ const Settler := preload("res://scripts/sim/settler.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 
 enum Rank { CAMP, SETTLEMENT, TOWN, CHARTERED }
-enum Goal { STOREHOUSE, BEDS, PRAYER, FOOD, PEOPLE, CHAPEL, PUBLIC_HOUSE, HOMESTEADS, NOBODY_STARVED, WALLED }
+enum Goal { STOREHOUSE, BEDS, PRAYER, FOOD, PEOPLE, CHAPEL, PUBLIC_HOUSE, HOMESTEADS, NOBODY_STARVED, WALLED, CARGOES }
 
 ## What each rank takes, and how much of it. 0 for BEDS is one for everyone, and for WALLED all that should be.
 const NEEDS := {
 	Rank.SETTLEMENT: {Goal.STOREHOUSE: 1, Goal.BEDS: 0, Goal.PRAYER: 1, Goal.FOOD: 30},
 	Rank.TOWN: {Goal.PEOPLE: 150, Goal.CHAPEL: 1, Goal.PUBLIC_HOUSE: 1, Goal.FOOD: 60},
-	Rank.CHARTERED: {Goal.PEOPLE: 220, Goal.HOMESTEADS: 5, Goal.NOBODY_STARVED: 365, Goal.WALLED: 0},
+	Rank.CHARTERED: {Goal.PEOPLE: 220, Goal.HOMESTEADS: 5, Goal.NOBODY_STARVED: 365, Goal.CARGOES: 3, Goal.WALLED: 0},
 }
 ## What the palisade of a chartered town has to protect. Farms and camps belong outside it.
 const TO_PROTECT: Array[String] = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.CHAPEL]
@@ -71,6 +71,8 @@ static func progress(sim: Colony, goal: Goal) -> Vector2i:
 			).size(), wanted)
 		Goal.NOBODY_STARVED:
 			return Vector2i(sim.day() - last_starved(sim), wanted)
+		Goal.CARGOES:
+			return Vector2i(sim.cargoes, wanted)
 		Goal.WALLED:
 			var all := _to_protect(sim)
 			return Vector2i(all.size() - unprotected(sim).size(), maxi(1, all.size()))

@@ -1,5 +1,5 @@
 extends RefCounted
-## Handcarts, on trial in Survival (`sim.picks_work`). Once a wheelwright has come (see cards.gd) and a carpenter's workshop stands, the people of a lumber camp can build
+## Handcarts, on trial in Survival (`sim.picks_work`). Once a wheelwright has come (see cards.gd) and a carpenter's workshop stands, the people of a lumber camp or a tar kiln can build
 ## some for lumber. They belong to the camp: whoever works there has one, stays at a tree until there is a cartful, and brings
 ## it all in at once. They go with the camp when it is taken down, for half the lumber that is in them.
 ##
@@ -16,9 +16,10 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
+const FOR: Array[String] = [Defs.LUMBER_CAMP, Defs.TAR_KILN]
 const COST := 15  ## Loads of lumber, for as many as work at a camp.
 const TICKS := 8 * B.TICKS_PER_DAY  ## Work, for one person.
-const HOLDS := 5  ## Loads of lumber. A tree gives 9, so they go to it twice.
+const HOLDS := 5  ## Loads of lumber. A tree gives 9, so they go to it twice. Or stumps.
 
 
 static func has_shop(sim: Colony) -> bool:
@@ -27,7 +28,7 @@ static func has_shop(sim: Colony) -> bool:
 
 ## Whether a camp could have some, and has none yet.
 static func may_build(sim: Colony, camp: Building) -> bool:
-	return camp.kind == Defs.LUMBER_CAMP and camp.done and not camp.carted and not camp.fitting and has_shop(sim) and Cards.has(sim, Cards.Card.WHEELWRIGHT)
+	return camp.kind in FOR and camp.done and not camp.carted and not camp.fitting and has_shop(sim) and Cards.has(sim, Cards.Card.WHEELWRIGHT)
 
 
 ## Why a camp can't have any now, or "" if it can.

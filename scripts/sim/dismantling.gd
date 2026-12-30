@@ -160,6 +160,7 @@ static func _put_out_of_use(sim: Colony, building: Building) -> void:
 	building.opened = 0
 	building.rats = 0
 	building.stock.erase(B.Good.WATER)
+	building.stock.erase(B.Good.STUMP)
 	for cell: Vector2i in sim.map.marked.keys():
 		if sim.map.marked[cell] == building.id:
 			sim.map.marked.erase(cell)
@@ -175,7 +176,7 @@ static func _put_out_of_use(sim: Colony, building: Building) -> void:
 ## Whoever was bringing something to a building that is coming down takes it elsewhere.
 static func _send_on(sim: Colony, settler: Settler, building: Building) -> void:
 	var is_carrying := settler.carrying != B.Good.NONE
-	if settler.task == Settler.Task.HAUL and is_carrying and settler.carrying not in [B.Good.WATER, B.Good.BODY]:
+	if settler.task == Settler.Task.HAUL and is_carrying and settler.carrying not in [B.Good.WATER, B.Good.BODY, B.Good.STUMP]:
 		if settler.to_id == building.id:
 			settler.to_id = place_for(sim, building, settler.carrying, Claims.of(sim)).id
 			Tasks.set_off(sim, settler)

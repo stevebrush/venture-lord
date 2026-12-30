@@ -4,7 +4,7 @@ extends RefCounted
 ## FOOD is what the player reads as provisions: what the ships bring, and what has been smoked. CORN is
 ## grown or had from the neighbors. BAD is provisions that have gone bad, and the two after CATCH are the
 ## same for that and for corn. HOOKS are what one person needs to fish with.
-enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH, BAD_CATCH, BAD_CORN, VEGETABLES, WHEAT }
+enum Good { NONE, TIMBER, FOOD, CORN, SEED, WATER, BAD, AXE, HOOKS, BODY, MUSKET, CATCH, BAD_CATCH, BAD_CORN, VEGETABLES, WHEAT, STUMP }
 enum Skill { NONE, CARPENTER, WOODSMAN, CHAPLAIN, BAKER, COOPER }
 
 ## Time. The calendar and walking speed are deliberately not to scale: people
@@ -209,7 +209,7 @@ const TREES_AT_ONCE := 12  ## and how many of those they settle on at a time.
 const FELL_TOGETHER := 4  ## People at one tree, if there are no others to cut.
 
 ## How much of each good one person carries at a time.
-const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4, Good.CATCH: 3, Good.BAD_CATCH: 3, Good.BAD_CORN: 3, Good.VEGETABLES: 3, Good.WHEAT: 3}
+const LOAD := {Good.TIMBER: 2, Good.FOOD: 3, Good.CORN: 3, Good.SEED: 2, Good.WATER: 3, Good.BAD: 3, Good.AXE: 5, Good.HOOKS: 10, Good.MUSKET: 4, Good.CATCH: 3, Good.BAD_CATCH: 3, Good.BAD_CORN: 3, Good.VEGETABLES: 3, Good.WHEAT: 3, Good.STUMP: 1}
 
 ## What people can eat, in the order cooks use it. Seed corn isn't food, and keeps
 ## until it is planted. Nobody touches what has gone bad while there is any FRESH.
