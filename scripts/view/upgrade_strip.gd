@@ -1,5 +1,5 @@
-extends VBoxContainer
-## What can be added to a building, under "Upgrades" on the first page of its window: a picture to click, with its name and what it costs beside it. Once
+extends PanelContainer
+## What can be added to a building, in a dark box at the top of the first page of its window: a picture to click, with its name and what it costs beside it. Once
 ## it is begun, a bar shows how far along it is instead, with a × to stop it.
 
 ## Something for the sim to do. See Colony.apply_command().
@@ -22,7 +22,8 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 
 const NOT_BEGUN := -1.0
 const SIDE := 48.0  ## Of a picture.
-const SAYS := 160.0  ## How wide what it costs may be, before it takes another line.
+const PAD := 12
+const SAYS := 145.0  ## How wide what it costs may be, before it takes another line.
 const BAR := Vector2(130, 14)
 const WOOD := Color(0.47, 0.32, 0.18)
 const PALE := Color(0.80, 0.63, 0.41)
@@ -40,12 +41,18 @@ var _side_by_side := GridContainer.new()
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 6)
-	add_child(Widgets.section("Upgrades"))
+	var dark := Widgets.box(Widgets.PARCHMENT_DARK.darkened(0.1), 1, PAD)
+	dark.content_margin_top = PAD
+	dark.content_margin_bottom = PAD
+	add_theme_stylebox_override("panel", dark)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	add_child(column)
+	column.add_child(Widgets.label("Upgrades"))
 	_side_by_side.columns = 2
 	_side_by_side.add_theme_constant_override("h_separation", 16)
 	_side_by_side.add_theme_constant_override("v_separation", 6)
-	add_child(_side_by_side)
+	column.add_child(_side_by_side)
 
 
 ## Everything that can be added to a building now, or is being. Each has a "name", a "picture", what it "costs", what it "does",
@@ -131,7 +138,7 @@ func show_state(sim: Colony, building: Building) -> void:
 		# Too little lumber shows as the price in red. Anything else has to be said.
 		var is_price: bool = is_short and offer["why"].begins_with("You need") or not is_short or offer["why"].begins_with("It takes")
 		line["costs"].text = offer["costs"] if is_price else offer["why"]
-		Widgets.tint(line["costs"], Widgets.WAX if is_short else Widgets.INK_FADED)
+		Widgets.tint(line["costs"], Widgets.WAX if is_short else Widgets.INK)
 		line["costs"].visible = not is_begun
 		line["working"].visible = is_begun
 		bars[key].value = clampf(offer["part"], 0.0, 1.0) * 100.0

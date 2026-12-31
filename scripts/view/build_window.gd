@@ -92,7 +92,7 @@ func _init() -> void:
 	for kind in KINDS:
 		tiles[kind] = _add_tile(line, kind)
 	_name = Widgets.label()
-	_name.add_theme_font_size_override("font_size", 19)
+	_name.add_theme_font_size_override("font_size", 15)
 	body.add_child(_name)
 	_text = Widgets.paragraph(WIDTH)
 	body.add_child(_text)

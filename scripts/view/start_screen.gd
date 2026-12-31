@@ -99,7 +99,7 @@ func _button(text: String, action: Callable) -> Button:
 func _show_title() -> void:
 	_clear()
 	var title := Widgets.title("Venture Lord")
-	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_font_size_override("font_size", 36)
 	_page.add_child(title)
 	_say("Govern an English colony in Virginia for three years, and keep it alive.")
 	for slot: String in [Saves.SAVED, Saves.AUTO]:

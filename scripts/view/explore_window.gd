@@ -111,7 +111,7 @@ func _add_quest(goal: Expedition.Goal) -> Dictionary:
 	var line := HBoxContainer.new()
 	column.add_child(line)
 	var title := Widgets.label("")
-	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_font_size_override("font_size", 14)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
 	var send := Widgets.button("Send them")

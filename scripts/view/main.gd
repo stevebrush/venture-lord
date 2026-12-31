@@ -440,6 +440,15 @@ func _ready() -> void:
 		_map.eye.locked = false
 	)
 	_hud.desk.building_chosen.connect(_go_to)
+	_hud.rank_asked.connect(func() -> void:
+		if _hud.is_telling():
+			return
+		put_tool_away()
+		_close_windows()
+		_clock = 0.0
+		_map.eye.locked = true
+		_hud.rank.show_next(sim)
+	)
 	_hud.rank.read.connect(func() -> void:
 		_hud.rank.hide()
 		_map.eye.locked = false

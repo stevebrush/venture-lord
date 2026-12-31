@@ -1129,7 +1129,7 @@ static func button(text: String, stays_down := false) -> Button:
 ## A small round one, for the corners of the small map. It has a light ring round it while it is down.
 static func round_button(text: String, size: float) -> Button:
 	var made := button(text)
-	made.add_theme_font_size_override("font_size", 17)
+	made.add_theme_font_size_override("font_size", 15)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var look := StyleBoxFlat.new()
 		look.set_corner_radius_all(ceili(size))
@@ -1144,7 +1144,7 @@ static func round_button(text: String, size: float) -> Button:
 ## A number on the corner of a picture, which can be clicked.
 static func badge() -> Button:
 	var made := button("")
-	made.add_theme_font_size_override("font_size", 11)
+	made.add_theme_font_size_override("font_size", 10)
 	for state: String in ["normal", "hover", "pressed"]:
 		var look := StyleBoxFlat.new()
 		look.set_corner_radius_all(7)
@@ -1175,7 +1175,7 @@ static func label(text := "") -> Label:
 
 static func title(text := "") -> Label:
 	var made := label(text)
-	made.add_theme_font_size_override("font_size", 20)
+	made.add_theme_font_size_override("font_size", 16)
 	return made
 
 
@@ -1184,7 +1184,7 @@ static func section(text: String) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
 	var heading := label(text)
-	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_font_size_override("font_size", 14)
 	column.add_child(heading)
 	column.add_child(HSeparator.new())
 	return column
@@ -1192,7 +1192,7 @@ static func section(text: String) -> Control:
 
 static func small(text := "") -> Label:
 	var made := label(text)
-	made.add_theme_font_size_override("font_size", 12)
+	made.add_theme_font_size_override("font_size", 11)
 	tint(made, INK_FADED)
 	return made
 
@@ -1602,7 +1602,7 @@ static func make_theme() -> Theme:
 	font.font_names = PackedStringArray(["Avenir Next", "Segoe UI", "Helvetica Neue", "Noto Sans", "Liberation Sans", "Arial", "sans-serif"])
 	theme.default_font = font
 	font.font_weight = 500  # Dark letters on parchment look thin otherwise.
-	theme.default_font_size = 15
+	theme.default_font_size = 13
 	theme.set_color("font_color", "Label", INK)
 	theme.set_stylebox("panel", "PanelContainer", box(PARCHMENT, 2, 10))
 	theme.set_stylebox("panel", "TooltipPanel", box(PARCHMENT.lightened(0.3), 1, 10))
@@ -1645,9 +1645,9 @@ static func make_theme() -> Theme:
 	theme.set_color("font_hover_pressed_color", "TabButton", INK)
 	# What closes a window, on its dark header.
 	theme.set_type_variation("CloseButton", "Button")
-	theme.set_stylebox("normal", "CloseButton", box(Color(Color.WHITE, 0.0), 0, 8))
-	theme.set_stylebox("hover", "CloseButton", box(WAX.lightened(0.1), 0, 8))
-	theme.set_stylebox("pressed", "CloseButton", box(WAX.darkened(0.2), 0, 8))
+	theme.set_stylebox("normal", "CloseButton", box(Color(Color.WHITE, 0.0), 0, 5))
+	theme.set_stylebox("hover", "CloseButton", box(WAX.lightened(0.1), 0, 5))
+	theme.set_stylebox("pressed", "CloseButton", box(WAX.darkened(0.2), 0, 5))
 	theme.set_color("font_color", "CloseButton", Color(Color.WHITE, 0.75))
 	theme.set_color("font_hover_color", "CloseButton", Color.WHITE)
 	theme.set_color("font_pressed_color", "CloseButton", Color.WHITE)

@@ -173,7 +173,7 @@ func _show_gifts() -> void:
 		words.add_theme_constant_override("separation", 1)
 		row.add_child(words)
 		var heading := Widgets.label(LOOKS[gift][0])
-		heading.add_theme_font_size_override("font_size", 17)
+		heading.add_theme_font_size_override("font_size", 14)
 		words.add_child(heading)
 		var about := Widgets.paragraph(WIDTH - 100.0)
 		about.text = LOOKS[gift][1]
@@ -193,7 +193,7 @@ func _add_total(line: HBoxContainer, what: String, image: Texture2D, meaning: St
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pair.add_child(picture)
 	_totals[what] = Widgets.label()
-	_totals[what].add_theme_font_size_override("font_size", 19)
+	_totals[what].add_theme_font_size_override("font_size", 15)
 	pair.add_child(_totals[what])
 	return pair
 

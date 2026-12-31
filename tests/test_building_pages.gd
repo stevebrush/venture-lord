@@ -179,3 +179,26 @@ func test_pages_dot_for_a_field() -> void:
 	window.turn_to_need()
 	check(window._tab == Tab.SETTINGS and window._buttons["Plant seeds"].visible, "a sign doesn't lead to the seeds")
 	window.queue_free()
+
+
+## What it says changes from tick to tick, but the window mustn't jump about.
+func test_pages_keep_their_height() -> void:
+	var sim := _with([Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.LUMBER_CAMP, Defs.WORKSHOP])
+	_run(sim, 3)
+	for kind: String in [Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.LUMBER_CAMP, Defs.WORKSHOP]:
+		var window := _window(sim, _of(sim, kind))
+		for i in 10:
+			window.refresh()
+			await process_frame
+		var before := window.size.y
+		var shrank := 0
+		for i in 40:
+			for each in 20:
+				sim.tick()
+			window.refresh()
+			await process_frame
+			shrank += int(window.size.y < before)
+			before = window.size.y
+		check_eq(shrank, 0, "how often the window of a %s shrank" % kind)
+		check_eq(window.upgrades.get_index(), 1, "the upgrades come right under the tabs")
+		window.queue_free()

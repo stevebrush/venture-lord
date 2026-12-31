@@ -14,7 +14,9 @@ var _title: Label
 var _brings: Label
 var _buildings: Array[Unlocked] = []
 var _next: Label
+var _line := HSeparator.new()
 var _goals: VBoxContainer
+var done := Widgets.button("")
 
 
 func _init() -> void:
@@ -29,20 +31,39 @@ func _init() -> void:
 	for i in 5:
 		_buildings.append(Unlocked.new(WIDTH))
 		column.add_child(_buildings[i])
-	column.add_child(HSeparator.new())
+	column.add_child(_line)
 	_next = Widgets.label("")
 	column.add_child(_next)
 	_goals = VBoxContainer.new()
 	_goals.add_theme_constant_override("separation", 7)
 	column.add_child(_goals)
-	var done := Widgets.button("Very good")
 	done.custom_minimum_size.x = 130
 	done.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	done.pressed.connect(func() -> void: read.emit())
 	column.add_child(done)
 
 
+## What the next rank takes, when the player asks.
+func show_next(sim: Colony) -> void:
+	_title.text = Widgets.RANKS[Ranks.rank(sim)]
+	_brings.hide()
+	for building in _buildings:
+		building.show_building(sim, "")
+	_line.hide()
+	_next.show()
+	if not Ranks.goals(sim).is_empty():
+		_next.text = Widgets.next_rank(sim) + ", you need all of these at once:"
+	else:
+		_next.text = "This is as far as it goes." if Ranks.rank(sim) >= Ranks.last(sim) else "See to the objectives first."
+	Widgets.fill_goals(_goals, sim, WIDTH)
+	done.text = "Close"
+	visible = true
+
+
 func open(sim: Colony) -> void:
+	_brings.show()
+	_line.show()
+	done.text = "Very good"
 	var rank := Ranks.rank(sim)
 	_title.text = "Your %s is now a %s" % [Widgets.RANKS[rank - 1].to_lower(), Widgets.RANKS[rank].to_lower()]
 	_brings.text = Widgets.RANK_BRINGS[rank].replace("a turner, ", "" if sim.ship.is_real else "a turner, ").replace("A chaplain, a swineherd", "A swineherd" if sim.ship.is_real else "A chaplain, a swineherd") if rank != Ranks.Rank.TOWN or not sim.ship.is_real else "The investors now want a profit. Tar and tobacco sell well, and every ship will take some."

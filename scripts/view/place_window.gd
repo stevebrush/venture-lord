@@ -9,6 +9,7 @@ const RatingLook := preload("res://scripts/view/rating_look.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const WIDE := 300.0
+const TWO_LINES := 38.0
 const AT := Vector2(-12, 62)  ## From the top right corner of the screen.
 
 var walking: CheckButton
@@ -44,9 +45,11 @@ func _init() -> void:
 	body.add_child(_serves)
 	_says = Widgets.paragraph(WIDE)
 	body.add_child(_says)
+	_says.custom_minimum_size.y = TWO_LINES  # Both are always there, so that the window keeps its height as the mouse moves.
 	_nearby = Widgets.paragraph(WIDE)
 	Widgets.tint(_nearby, Widgets.WAX)
 	body.add_child(_nearby)
+	_nearby.custom_minimum_size.y = TWO_LINES
 	walking = Widgets.switch("Show where people walk", "Cells that people cross often. Red if the building would be in their way")
 	walking.toggled.connect(func(on: bool) -> void: walking_shown.emit(on))
 	body.add_child(walking)
@@ -66,9 +69,8 @@ func show_place(title: String, has: Array[JobRating.Part], of: Array[JobRating.P
 		_worth.text = RatingLook.words(has)
 	_serves.visible = serves != ""
 	_serves.text = serves
-	_says.visible = says != ""
-	_says.text = says
+	_says.text = says if says != "" else "Nothing wrong with the place"
 	Widgets.tint(_says, look)
-	_nearby.visible = nearby != ""
-	_nearby.text = "Nearby: " + nearby
+	_nearby.text = "Nearby: " + (nearby if nearby != "" else "nothing that it would harm")
+	Widgets.tint(_nearby, Widgets.WAX if nearby != "" else Widgets.INK_FADED)
 	reset_size()

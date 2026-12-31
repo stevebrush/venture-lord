@@ -3,6 +3,9 @@ extends "res://tests/test_case.gd"
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+const GrumblesView := preload("res://scripts/view/map/grumbles_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -212,6 +215,28 @@ func test_buttons_round_the_small_map() -> void:
 	needs.show_state(NeedToggles.NONE, {JobRating.Part.FOOD: 2} as Dictionary[int, int])
 	check(needs.gaps[JobRating.Part.FOOD].visible and needs.gaps[JobRating.Part.FOOD].text == "2" and not needs.gaps[JobRating.Part.BED].visible, "the numbers are wrong")
 	check_eq(main._hud._rank.text, "Camp", "the rank at the top")
+	# A click on it says what the next takes, and stops the game until it is closed.
+	var at: Vector2 = main._hud._rank_plate.get_global_rect().get_center()
+	for is_down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = is_down
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		await process_frame
+	check(main._hud.rank.visible and main._hud.rank._goals.get_child_count() == Ranks.goals(main.sim).size(), "nothing says what the next rank takes")
+	main._hud.rank.done.pressed.emit()
+	check(not main._hud.rank.visible and not main._map.eye.locked, "it can't be closed")
+	# Whoever has something to complain of may have a cloud, but not while something is being placed.
+	var one: Settler = main.sim.settlers[0]
+	one.site = 0
+	one.hunger = B.HUNGRY_AT
+	check(GrumblesView.has_a_complaint(main.sim, one), "nobody minds being hungry")
+	var grumbles: GrumblesView = main._map.grumbles
+	grumbles.show_over(one.id)
+	grumbles.show_state(main.sim, main._map.eye, main._map.people, 0.1, true, false)
+	check(grumbles.shown.is_empty(), "there are clouds while something is being placed")
 	main.queue_free()
 	for i in 2:
 		await process_frame

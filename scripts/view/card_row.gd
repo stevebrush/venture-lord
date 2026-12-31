@@ -79,7 +79,7 @@ func _add(card: int, person: String, place: int, width: float) -> void:
 	picture.texture = Portrait.trader() if SAYS[card][2] == "" else Unlocked.building_picture.call(SAYS[card][2]) if Unlocked.building_picture.is_valid() else null
 	across.add_child(picture)
 	var heading := Widgets.label(Widgets.sentence(Cards.CARDS[card]["trade"]) if Cards.CARDS.has(card) else SAYS[card][0])
-	heading.add_theme_font_size_override("font_size", 18)
+	heading.add_theme_font_size_override("font_size", 15)
 	column.add_child(heading)
 	var name_line := Widgets.label(person)
 	Widgets.tint(name_line, Widgets.INK_FADED)

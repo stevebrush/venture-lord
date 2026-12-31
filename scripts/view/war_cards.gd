@@ -35,7 +35,7 @@ func _init(width: float) -> void:
 	var line := HBoxContainer.new()
 	_marching.add_child(line)
 	_title = Widgets.label()
-	_title.add_theme_font_size_override("font_size", 17)
+	_title.add_theme_font_size_override("font_size", 14)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(_title)
 	for count in W.MARCHERS:
@@ -61,7 +61,7 @@ func _init(width: float) -> void:
 	var top := HBoxContainer.new()
 	_peace.add_child(top)
 	var heading := Widgets.label("Ask for peace")
-	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_font_size_override("font_size", 14)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
 	send = _order(top, "Send them", func() -> Dictionary: return {"type": "send_envoys"})

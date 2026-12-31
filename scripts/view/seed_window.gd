@@ -132,7 +132,7 @@ func _card(which: int, title: String) -> VBoxContainer:
 	image.texture = picture(which)
 	column.add_child(image)
 	var heading := Widgets.label(title)
-	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_font_size_override("font_size", 14)
 	column.add_child(heading)
 	return column
 

@@ -7,6 +7,7 @@ signal zoomed(by: int)  ## 1 is closer.
 signal news_followed(entry: Dictionary)  ## The player wants to see what some news is about.
 signal raid_shown  ## The player wants to see where the raiders are.
 signal build_toggled
+signal rank_asked  ## The player wants to know what the next rank takes.
 signal roads_toggled
 signal building_chosen(kind: String)
 signal building_turned
@@ -541,6 +542,13 @@ func _make_top_bar(root: Control) -> void:
 	wood.content_margin_right = 16.0
 	_rank_plate.add_theme_stylebox_override("panel", wood)
 	_rank_plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_rank_plate.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_rank_plate.mouse_entered.connect(func() -> void: wood.bg_color = OverviewMap.WOOD.lightened(0.12))
+	_rank_plate.mouse_exited.connect(func() -> void: wood.bg_color = OverviewMap.WOOD)
+	_rank_plate.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			rank_asked.emit()
+	)
 	_rank.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Widgets.tint(_rank, Widgets.PARCHMENT)
 	_rank_plate.add_child(_rank)
@@ -576,7 +584,7 @@ func _make_speeds(root: Control) -> void:
 	root.move_child(_speeds, 0)  # Under every window, as the map is.
 	for speed: int in SPEEDS:
 		var button := Widgets.button(SPEEDS[speed], true)
-		button.add_theme_font_size_override("font_size", 13)
+		button.add_theme_font_size_override("font_size", 12)
 		button.custom_minimum_size = SPEED_SIZE
 		button.pressed.connect(func() -> void: speed_chosen.emit(speed))
 		button.tooltip_text = SPEED_KEYS[speed]

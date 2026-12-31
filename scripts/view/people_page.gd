@@ -89,10 +89,11 @@ func show_state(sim: Colony, building: Building) -> void:
 		if who != null and not inside.has(who):
 			guests.append(who)
 	var groups: Array[Dictionary] = []
-	_add_group(groups, "At work here", workers)
-	_add_group(groups, "Living here", living)
-	_add_group(groups, "Here now", inside)
-	_add_group(groups, "Ate here last" if OF_GUESTS.get(building.kind) == OF_MEALS else "Here lately", guests)
+	# Each has its line even with nobody in it, so that they don't jump about.
+	_add_group(groups, "At work here", workers, Widgets.INK, building.takes_workers())
+	_add_group(groups, "Living here", living, Widgets.INK, building.homes() > 0)
+	_add_group(groups, "Here now", inside, Widgets.INK, Needs.SEATS.has(building.kind) or building.kind == Defs.NINE_PINS)
+	_add_group(groups, "Ate here last" if OF_GUESTS.get(building.kind) == OF_MEALS else "Here lately", guests, Widgets.INK, OF_GUESTS.has(building.kind))
 	if groups.is_empty():
 		groups.append({"what": "Nobody here", "looks": [] as Array[Faces.Look]})
 	_who.show_groups(groups)
@@ -135,8 +136,8 @@ func _say(said: Dictionary[String, Array], line: String, who: Settler) -> void:
 		said[line].append(who)
 
 
-func _add_group(groups: Array[Dictionary], what: String, those: Array[Settler], tint := Widgets.INK) -> void:
-	if those.is_empty():
+func _add_group(groups: Array[Dictionary], what: String, those: Array[Settler], tint := Widgets.INK, is_always := false) -> void:
+	if those.is_empty() and not is_always:
 		return
 	var looks: Array[Faces.Look] = []
 	for who in those:

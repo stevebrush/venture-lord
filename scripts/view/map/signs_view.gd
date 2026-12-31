@@ -63,7 +63,7 @@ func _show_number(sign: Sprite2D, number: String) -> void:
 	if label == null:
 		label = Label.new()
 		label.name = "Number"
-		label.add_theme_font_size_override("font_size", 13)
+		label.add_theme_font_size_override("font_size", 12)
 		label.add_theme_color_override("font_color", Widgets.INK)
 		var look := StyleBoxFlat.new()
 		look.set_corner_radius_all(7)

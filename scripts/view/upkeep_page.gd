@@ -91,12 +91,11 @@ static func rows_for(sim: Colony, building: Building, order: Callable) -> Array[
 	var rows: Array[Dictionary] = []
 	var id := building.id
 	var is_reached := Repairs.is_seen_to(sim)
-	if building.renewing:
-		rows.append({"heading": "Rebuilding", "text": "%d%%" % (building.renewed * 100 / Repairs.FULL)})
-	elif building.broken:
-		rows.append({"heading": "To fix", "text": "%d lumber" % Repairs.lumber_to_mend(building)})
-	if not is_reached:
-		rows.append({"heading": "Carpenters", "text": "None hired", "tint": Widgets.WAX})
+	rows.append({
+		"heading": "Now", "tint": Widgets.WAX if building.broken and not building.renewing else Widgets.INK,
+		"text": "Being rebuilt, %d%% done" % (building.renewed * 100 / Repairs.FULL) if building.renewing else "Broken. It takes %d lumber to fix" % Repairs.lumber_to_mend(building) if building.broken else "Working",
+	})
+	rows.append({"heading": "Carpenters", "text": "Hired" if is_reached else "None hired", "tint": Widgets.INK if is_reached else Widgets.WAX})
 	if has_inspections(building):
 		var ago := Repairs.since_inspected(sim, building)
 		var row := {"heading": "Inspected", "text": "Not yet" if building.inspected_on <= building.built_on else "Today" if ago == 0 else "%s ago" % Widgets.days(ago)}

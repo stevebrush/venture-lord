@@ -35,6 +35,7 @@ const Fishing := preload("res://scripts/sim/fishing.gd")
 const BarsView := preload("res://scripts/view/map/bars_view.gd")
 const NinePinsView := preload("res://scripts/view/map/nine_pins_view.gd")
 const TracksView := preload("res://scripts/view/map/tracks_view.gd")
+const GrumblesView := preload("res://scripts/view/map/grumbles_view.gd")
 const HeartsView := preload("res://scripts/view/map/hearts_view.gd")
 const FogView := preload("res://scripts/view/map/fog_view.gd")
 const ForestView := preload("res://scripts/view/map/forest_view.gd")
@@ -89,6 +90,8 @@ var eye := Eye.new()
 var land := LandView.new()
 var forest := ForestView.new()
 var buildings := BuildingsView.new()
+var grumbles := GrumblesView.new()  ## Over those who have something to complain of.
+var is_still := false  ## Whether the clock stands still.
 var hearts := HeartsView.new()  ## Over the chapel when there is a wedding, and a homestead when there is a birth.
 var nine_pins := NinePinsView.new()
 var tracks := TracksView.new()  ## Where people walk, while a building is being placed.
@@ -204,7 +207,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, dust, tracks, selection, cursor, reach, route, worth, water, shore, reached, lit, picked, eye, fog, bands, arcs, bars, hearts, icons, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, dust, tracks, selection, cursor, reach, route, worth, water, shore, reached, lit, picked, eye, fog, bands, arcs, grumbles, bars, hearts, icons, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -274,6 +277,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	people.look_from(eye)
 	people.show_state(sim, between, delta, speed)
 	band.show_state(sim, camp.tents, between, delta, speed)
+	is_still = speed == 0.0
 	hogs.show_state(sim, delta, speed)
 	nine_pins.show_state(sim, buildings, delta, speed)
 	rats.show_state(sim, delta, speed)
@@ -683,6 +687,7 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			signs.hang("rounds %d" % id, Signs.Kind.POINTER, eye, people.middle_of(id) + Vector3.UP * 0.5, 1.0, true)
 	signs.finish()
 	hearts.show_state(sim, eye, buildings, get_process_delta_time())
+	grumbles.show_state(sim, eye, people, get_process_delta_time(), is_quiet, is_still)
 	bars.show_state(sim, eye, func(building: Building) -> Vector3: return buildings.middle_of(building.rect()) + Vector3.UP * 1.35)
 
 
