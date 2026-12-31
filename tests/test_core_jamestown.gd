@@ -9,6 +9,9 @@ const Building := preload("res://scripts/sim/building.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
+const Crime := preload("res://scripts/sim/crime.gd")
+const Discipline := preload("res://scripts/sim/discipline.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
@@ -238,7 +241,33 @@ func test_objectives() -> void:
 	sim.needs_off = true
 	sim.ship.ticks_left = 1
 	sim.tick()
-	check_eq(Orders.current(sim), [Orders.Order.COOK_FIRE, Orders.Order.STOREHOUSE, Orders.Order.HOUSES] as Array[Orders.Order], "and what comes next, whatever became of those")
+	check_eq(Orders.current(sim), [Orders.Order.COOK_FIRE, Orders.Order.STOREHOUSE, Orders.Order.HOUSES, Orders.Order.SURVIVORS] as Array[Orders.Order], "and what comes next, whatever became of those")
+
+
+## Ships are few there, so the player can do something about a thief with no ship, and isn't robbed every day.
+func test_core_thieves() -> void:
+	var sim := _jamestown()
+	check(sim.keeps_sabbath, "the Sabbath isn't kept from the start")
+	_land_nobody(sim, Crime.FROM_AT_JAMESTOWN - 1)
+	var settler := sim.settlers[5]
+	settler.morale = 0
+	check_eq(Discipline.theft_odds(sim, settler), 0, "the odds before there is anything to be done")
+	check_eq(Construction.waits_for(sim, Defs.WATCH_HOUSE), Defs.Unlock.TROUBLE, "what a watch house waits for")
+	_land_nobody(sim, Crime.FROM_AT_JAMESTOWN)
+	check(Discipline.theft_odds(sim, settler) > 0, "nobody ever steals")
+	sim.thefts = 1
+	sim.stolen_on = sim.day()
+	check_eq(Discipline.theft_odds(sim, settler), 0, "the odds the same day")
+	Warnings.new_day(sim)
+	check_eq(Construction.waits_for(sim, Defs.WATCH_HOUSE), Defs.Unlock.NONE, "what a watch house waits for after a theft")
+	_land_nobody(sim, Crime.FROM_AT_JAMESTOWN + Crime.APART)
+	check(Discipline.theft_odds(sim, settler) > 0, "nobody steals again")
+
+
+## On a day after Newport has sailed.
+func _land_nobody(sim: Colony, day: int) -> void:
+	sim.tick_count = day * B.TICKS_PER_DAY
+	sim.ship.at = Ship.At.SEA
 
 
 ## Buildings only go along the cells, so one wall does too.

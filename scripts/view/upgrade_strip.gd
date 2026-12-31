@@ -111,8 +111,9 @@ static func _lumber(count: int) -> String:
 func show_state(sim: Colony, building: Building) -> void:
 	var now := offers(sim, building)  # There are none for what is only planned.
 	visible = not now.is_empty()
-	for each in _lines:
-		_lines[each]["line"].hide()
+	for each in _lines:  # Never one that is about to be shown again: hiding a button while it is held down undoes the click.
+		if not now.any(func(offer: Dictionary) -> bool: return offer["name"] == each):
+			_lines[each]["line"].hide()
 	for offer in now:
 		var key: String = offer["name"]
 		if not _lines.has(key):

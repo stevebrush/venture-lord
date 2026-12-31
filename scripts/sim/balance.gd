@@ -272,7 +272,7 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
-	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10, Complaint.ROBBED: -12,
+	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10, Complaint.ROBBED: -6,
 }
 const HOME_LIFTS := 10  ## Morale that a house of their own makes up for, there.
 ## Sleeping outside, by month from January. Nothing much in spring.

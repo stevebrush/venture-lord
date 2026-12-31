@@ -92,7 +92,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 121
+const SAVE_VERSION := 122
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -222,6 +222,7 @@ var loads_burned := 0
 
 var ration := B.Ration.FULL
 var landed := 0  ## How many came ashore on the first day.
+var stolen_on := -1000  ## The last day that anything was stolen or smashed.
 var keeps_sabbath := false  ## Nobody works on Sundays but the cooks. See worship.gd.
 var no_work_no_food := false  ## Those without work, or who won't, get starvation rations.
 var rested_on := -100  ## The last day the Sabbath was kept.
@@ -284,6 +285,7 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	neighbors.who = place.neighbors
 	is_tidal = place.is_tidal
 	picks_work = place.picks_work
+	keeps_sabbath = picks_work  # It does nothing until there is somewhere to pray.
 	War.set_out(self, place)
 	neighbors.bargains_hard = place.bargains_hard
 	neighbors.relief_from = B.RELIEF_FROM if place.bargains_hard else -1
@@ -900,6 +902,7 @@ func to_dict() -> Dictionary:
 		"barrels_spoiled": barrels_spoiled,
 		"landed": landed,
 		"keeps_sabbath": keeps_sabbath,
+		"stolen_on": stolen_on,
 		"no_work_no_food": no_work_no_food,
 		"rested_on": rested_on,
 		"bodies": bodies.map(func(body: Body) -> Dictionary: return body.to_dict()),
@@ -1015,6 +1018,7 @@ func from_dict(data: Dictionary) -> void:
 	barrels_spoiled = int(data["barrels_spoiled"])
 	landed = int(data["landed"])
 	keeps_sabbath = data["keeps_sabbath"]
+	stolen_on = int(data["stolen_on"])
 	no_work_no_food = data["no_work_no_food"]
 	rested_on = data["rested_on"]
 	bodies.clear()

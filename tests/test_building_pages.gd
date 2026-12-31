@@ -109,7 +109,18 @@ func test_pages_in_the_window() -> void:
 	sim.buildings[0].add(B.Good.TIMBER, 100)
 	window.ordered.connect(sim.apply_command)
 	window.refresh()
-	window.upgrades.buttons["Clapboard walls"].pressed.emit()
+	# With a real click: the window is brought up to date while the button is down, which mustn't undo it.
+	for i in 3:
+		await process_frame
+	var at := window.upgrades.buttons["Clapboard walls"].get_global_rect().get_center()
+	for is_down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = is_down
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		window.refresh()
 	window.refresh()
 	check(_of(sim, Defs.BUNKHOUSE).boarding and not window.upgrades.buttons["Clapboard walls"].visible and window.upgrades.bars["Clapboard walls"].get_parent().visible, "no bar in its place")
 	window._tab = Tab.PEOPLE

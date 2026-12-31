@@ -24,16 +24,18 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 enum Why { NEED, DRINK, IDLE, CHANCE }
 
 const FROM := 30  ## The first day that anyone thinks of it.
+const FROM_AT_JAMESTOWN := 60  ## The same there, for the hungry too: three weeks after Newport has sailed.
 const CHANCE := 10  ## In 10,000 each day, for someone in good heart with work to do, and up to twice that in despair.
 const IDLE := 2  ## Times as often, after B.IDLE_FED days with no work,
 const DRUNK := 2  ## and the day after a night at a public house that the watch hasn't been to lately.
 const VANDALS := 40  ## In a hundred who aren't in need, and who break something and steal nothing,
 const BREAKS := 200  ## which takes this much off its reliability, out of 1000.
 const WALKS := 25.0  ## Cells that a thief would go to a store.
-const LIES := 14  ## Days that a broken barrel does, if nobody clears it away.
+const APART := 5  ## Days from one time to the next, at the least, so that a town in low spirits isn't robbed every day.
+const LIES := 7  ## Days that a broken barrel does, if nobody clears it away.
 const SEEN_WITHIN := 3.0  ## Cells from one, for whoever walks past,
-const MINDED_FOR := 5  ## and the days that they mind it.
-const SHAKEN_FOR := 4  ## The same for the whole town, each time that somebody gets away with it.
+const MINDED_FOR := 3  ## and the days that they mind it.
+const SHAKEN_FOR := 2  ## The same for the whole town, each time that somebody gets away with it.
 const COUNTS := 2  ## Barrels, past which it is no worse.
 
 
@@ -107,6 +109,7 @@ static func to_smash(sim: Colony, settler: Settler) -> Building:
 static func smash(sim: Colony, building: Building) -> void:
 	building.wear = mini(Repairs.FULL, building.wear + BREAKS)
 	sim.thefts += 1
+	sim.stolen_on = sim.day()
 	shake(sim)
 	sim.tell({"kind": "vandals", "name": building.title()}, building)
 	sim.revision += 1

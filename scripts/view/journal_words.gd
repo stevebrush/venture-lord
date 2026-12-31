@@ -67,7 +67,7 @@ static func _words(sim: Colony, entry: Dictionary) -> Dictionary:
 		Story.Page.PEACE:
 			return {
 				"title": "Word of peace",
-				"say": "A man walked out of the woods today with his hands empty. The great chief, Powhatan, has sent him. There has been blood on both sides, he says, and it is to end. Powhatan wants us for friends, and we may sow and reap in peace. The %s will keep to it, or he will make war on them himself." % them,
+				"say": "A man walked out of the woods today with his hands empty. We have only a few words of each other's tongue, and the rest was signs. As near as we can make out, the great chief, Powhatan, has sent him, and wants us for friends. We may sow and reap in peace. The %s will keep to it, or he will make war on them himself." % them,
 				"after": "He looked at the wall and said nothing of it. They know why it is there.",
 			}
 	return {}

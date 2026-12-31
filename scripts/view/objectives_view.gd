@@ -36,7 +36,7 @@ func show_state(sim: Colony) -> void:
 	if Story.is_told(sim):
 		for order in Orders.current(sim):
 			var note := Widgets.order_note(sim, order)
-			now.append([Widgets.order_text(sim, order) + ("" if note == "" else ": " + note), Orders.is_met(sim, order)])
+			now.append([Widgets.order_text(sim, order) + ("" if note == "" else ": " + note), Orders.is_met(sim, order) and not Orders.waits_for_ship(order)])
 	visible = not now.is_empty()
 	if now == _shown:
 		return

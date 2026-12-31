@@ -51,8 +51,8 @@ const ADVICE_ONLY: Array[Kind] = [
 const BROUGHT_UP: Array[String] = Cards.THOUGHT_OF + [Defs.GRAVEYARD]
 const HUNT_FROM := Vector2i(9, 1)  ## When somebody thinks of hunting, or with fewer days of food than this.
 const HUNT_BELOW := 20.0
-## News, and not trouble, that comes before any of it.
-const FIRST: Array[Kind] = [Kind.GLUT, Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
+## What comes before the rest: a thief, as each day without a watch costs more, and then news that is no trouble.
+const FIRST: Array[Kind] = [Kind.THEFT, Kind.GLUT, Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
 ## Those that are news even when what would help has to wait for a ship. The rest are kept
 ## until it has come.
 const TOLD_ANYWAY: Array[Kind] = [Kind.WATER]
@@ -69,7 +69,7 @@ static func new_day(sim: Colony) -> void:
 			continue
 		if BUILDS.has(kind) and sim.ship.keeps_waiting(BUILDS[kind]) and not TOLD_ANYWAY.has(kind):
 			continue
-		if sim.picks_work and BUILDS.has(kind) and BUILDS[kind] not in BROUGHT_UP:
+		if sim.picks_work and BUILDS.has(kind) and BUILDS[kind] not in BROUGHT_UP and not (kind == Kind.THEFT and sim.ship.is_real):
 			continue
 		if not is_so(sim, kind):
 			continue

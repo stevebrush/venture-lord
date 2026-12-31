@@ -31,7 +31,7 @@ const LATELY := 3  ## and days that a place is the quieter for one having been t
 
 ## The chance, in 10,000, that someone sets out to steal today.
 static func theft_odds(sim: Colony, settler: Settler) -> int:
-	if settler.site < 0 or settler.sick > 0 or settler.skill == B.Skill.CHAPLAIN or Story.is_opening(sim):
+	if settler.site < 0 or settler.sick > 0 or settler.skill == B.Skill.CHAPLAIN or Story.is_told(sim) and sim.day() < Crime.FROM_AT_JAMESTOWN or sim.picks_work and sim.day() < sim.stolen_on + Crime.APART:
 		return 0
 	var odds := B.THEFT_ODDS * maxi(0, B.STEALS_BELOW - settler.morale) / B.STEALS_BELOW + Crime.odds(sim, settler)
 	if odds == 0:
@@ -168,6 +168,7 @@ static func steal(sim: Colony, settler: Settler) -> void:
 	if sim.picks_work:
 		Crime.shake(sim)
 	sim.thefts += 1
+	sim.stolen_on = sim.day()
 	Tally.add(store, Tally.What.STOLEN)
 	sim.tell({"kind": "theft", "store": store.title()}, store)
 	settler.carrying = B.Good.FOOD

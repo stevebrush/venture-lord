@@ -44,7 +44,7 @@ const JAMESTOWN_LISTS: Array[Array] = [
 ## The same where people choose their own work, and there are no trips along the river, coopers or clapboard. The
 ## second supply brought men from Germany and Poland to make pitch and tar.
 const CORE_LISTS: Array[Array] = [
-	[Order.COOK_FIRE, Order.STOREHOUSE, Order.HOUSES],
+	[Order.COOK_FIRE, Order.STOREHOUSE, Order.HOUSES, Order.SURVIVORS],
 	[Order.GOLD, Order.HOUSES, Order.FIELDS, Order.SABBATH],
 	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.WATCH, Order.TAR],
 ]
@@ -53,6 +53,7 @@ const CORE_LISTS: Array[Array] = [
 ## What there is to do there before Newport sails. Nobody in London judges it: what comes of the wall is his cannon.
 const OPENING: Array[Order] = [Order.LUMBER_CAMPS, Order.FORT]
 const LUMBER_CAMPS := 2
+const ALIVE := 50  ## Settlers when the first ship from England comes, which also tells the player to wait for her.
 
 
 ## Whether London gives any. In Survival there is only what the next rank takes. See ranks.gd.
@@ -119,9 +120,9 @@ static func bonus(sim: Colony) -> Vector2i:
 	return Vector2i(sim.clapboard, B.BONUS_CLAPBOARD) if Clapboard.is_bonus(sim) else Vector2i.ZERO
 
 
-## More than half of those who landed.
+## More than half of those who landed, or a round number where people choose their own work.
 static func survivors_wanted(sim: Colony) -> int:
-	return sim.landed / 2 + 1
+	return ALIVE if sim.picks_work else sim.landed / 2 + 1
 
 
 ## Whether nobody can say that it is done until the ship is here.

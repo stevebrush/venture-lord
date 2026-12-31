@@ -94,6 +94,11 @@ static func who_brings(kind: String) -> int:
 	return -1
 
 
+## Whether an adviser has brought it up.
+static func _is_thought_of(sim: Colony, kind: String) -> bool:
+	return sim.warnings.any(func(given: Dictionary) -> bool: return given.get("building", "") == kind)
+
+
 ## What has to happen before a kind of building can be started, or NONE.
 static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	if kind in Defs.NOT_THERE or kind == Defs.COOPERAGE or kind in [Defs.PUBLIC_HOUSE, Defs.NINE_PINS] and not PublicHouse.are_there(sim):
@@ -104,14 +109,15 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.LATER
 	if kind == Defs.CHAPEL and Ranks.rank(sim) < Ranks.Rank.SETTLEMENT and not Orders.current(sim).has(Orders.Order.SABBATH) and not sim.opened.has(kind):
 		return Defs.Unlock.RANK  # A sail does for a camp.
+	if kind == Defs.WATCH_HOUSE and sim.ship.is_real:  # Ships are so few there that nobody could do anything about a thief for months.
+		return Defs.Unlock.NONE if _is_thought_of(sim, kind) or sim.opened.has(kind) or Orders.current(sim).has(Orders.Order.WATCH) else Defs.Unlock.TROUBLE
 	var who := who_brings(kind)
 	if who >= 0:
 		return Defs.Unlock.NONE if has(sim, who as Card) else Defs.Unlock.CARD
 	if kind == Defs.WORKSHOP and not sim.opened.has(kind) and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BUNKHOUSE and each.done):
 		return Defs.Unlock.TROUBLE
 	if kind in THOUGHT_OF:
-		var is_thought_of := sim.warnings.any(func(given: Dictionary) -> bool: return given.get("building", "") == kind)
-		return Defs.Unlock.NONE if is_thought_of else Defs.Unlock.TROUBLE
+		return Defs.Unlock.NONE if _is_thought_of(sim, kind) else Defs.Unlock.TROUBLE
 	if AFTER.has(kind) and not sim.opened.has(kind):  # Once open, they stay so.
 		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == AFTER[kind] and each.done):
 			return Defs.Unlock.FIRE if AFTER[kind] == Defs.COOK_FIRE else Defs.Unlock.STORE
@@ -144,7 +150,7 @@ static func _is_of_use(sim: Colony, card: Card) -> bool:
 		Card.BAKER:
 			return not Water.wells(sim).is_empty()
 		Card.CONSTABLE:
-			return sim.thefts > 0
+			return sim.thefts > 0 and not sim.ship.is_real
 		Card.SURGEON:  # Mount Malady wasn't built at Jamestown until about 1611, so only the tent is known there.
 			return not sim.ship.is_real and waits_for(sim, Defs.SICK_TENT) == Defs.Unlock.NONE
 		Card.WHEELWRIGHT, Card.JOINER:

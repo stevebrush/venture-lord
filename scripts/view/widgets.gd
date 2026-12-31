@@ -1384,6 +1384,8 @@ static func order_text(sim: Colony, order: int) -> String:
 	match order:
 		Orders.Order.RIVER:
 			return "Explore up and down the %s River" % sim.map.water if sim.map.upstream != Vector2i.ZERO else "Explore the river"
+		Orders.Order.SURVIVORS when sim.picks_work:
+			return "Have at least %d settlers alive when the next ship arrives" % Orders.survivors_wanted(sim)
 		Orders.Order.SURVIVORS:
 			return ORDERS[order] % (Orders.survivors_wanted(sim) - 1)
 		Orders.Order.FORT:
