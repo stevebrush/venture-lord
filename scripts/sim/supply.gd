@@ -7,6 +7,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
@@ -21,6 +22,7 @@ const Ranks := preload("res://scripts/sim/ranks.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Weddings := preload("res://scripts/sim/weddings.gd")
@@ -41,6 +43,7 @@ static func update_ship(sim: Colony) -> void:
 			sim.tell({"kind": "sail"}, sim.map.landing)
 		return
 	sim.ship.ticks_left -= 1
+	Story.see_him_off(sim)
 	if sim.ship.ticks_left > 0:
 		return
 	match sim.ship.at:
@@ -56,9 +59,12 @@ static func update_ship(sim: Colony) -> void:
 			sim.ship.at = Ship.At.LEAVING
 			sim.ship.ticks_left = B.TICKS_PER_DAY
 			sim.tell({"kind": "ship_left"})
-			if sim.picks_work and sim.ship.landings.is_empty():
+			if Story.is_first_year(sim):
+				Story.sailed(sim)
+				Construction.note_opened(sim)
+			elif sim.picks_work and sim.ship.landings.is_empty():
 				Cards.deal(sim, false)
-			if sim.ship.is_real and sim.ship.landings.is_empty():
+			if sim.ship.is_real and sim.ship.landings.is_empty() and not sim.picks_work:
 				sim.hogs += B.HOGS_LEFT
 				Warnings.say(sim, Warnings.Kind.HOGS, Defs.HOG_PEN)
 		Ship.At.LEAVING:
@@ -127,17 +133,20 @@ static func _unload(sim: Colony) -> void:
 		Crops.take_in(sim, Crops.BY_SHIP)
 		if Cards.has(sim, Cards.Card.GROWER):
 			Crops.take_in(sim, Crops.BY_SHIP_AFTER)
-		sim.casks += PublicHouse.CASKS_BY_SHIP
+		sim.casks += PublicHouse.CASKS_BY_SHIP if PublicHouse.are_there(sim) else 0
 	var wives := 0
 	if sim.ship.landings.size() + 1 >= B.FAMILIES_FROM:
 		wives = ceili(cargo["people"] / float(B.WIVES_SENT))
 	if not voyage.is_empty():
-		wives = voyage["wives"]
+		wives = voyage["wives"] - Weddings.aboard(sim)
 	var is_first := wives > 0 and not Households.have_come(sim)
-	Newcomers.bring_settlers(sim, cargo["people"], wives, not sim.picks_work, Planters.aboard(sim.ship.landings.size()) if sim.ship.is_real else {})
+	var real: Dictionary = Planters.aboard(sim.ship.landings.size()) if sim.ship.is_real else {}
+	Newcomers.bring_settlers(sim, cargo["people"], wives, not sim.picks_work, Planters.without_cards(real) if sim.picks_work else real)
 	var women := Weddings.aboard(sim)
 	if women > 0:
 		Newcomers.bring_women(sim, women)
+		if sim.ship.is_real and women == 1:
+			sim.settlers.back().name = Planters.FIRST_SINGLE
 	if is_first:
 		sim.tell({"kind": "families"})
 	Boats.replace(sim)
@@ -151,13 +160,13 @@ static func _unload(sim: Colony) -> void:
 	sim.ship.sails_by = voyage.get("sails_by", 0)
 	sim.ship.boards += given if sim.ship.hold > 0 else 0
 	sim.ship.eaten = 0
-	sim.ship.trades = voyage.get("trades", false)
+	sim.ship.trades = voyage.get("trades", false) and not sim.picks_work  # Nobody has any tools to sell them there.
 	sim.ship.forbids_trade = false
 	sim.ship.tools_had = 0
 	sim.ship.had_lately = 0
 	sim.ship.leak = 0
 	if sim.picks_work:
 		Exports.take_aboard(sim)
-		Cards.deal(sim, sim.ticked_lately > 0)
+		Cards.deal(sim, missed.is_empty() if Orders.are_given(sim) and not is_silent else sim.ticked_lately > 0)
 		sim.ticked_lately = 0
 	sim.revision += 1

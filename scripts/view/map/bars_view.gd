@@ -10,7 +10,8 @@ const Carts := preload("res://scripts/sim/carts.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
-const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Weirs := preload("res://scripts/sim/weirs.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
 const Palette := preload("res://scripts/view/palette.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 
@@ -61,8 +62,10 @@ static func _added(building: Building) -> float:
 	var whole := 0
 	if building.carting:
 		whole = Carts.TICKS
+	elif building.staking:
+		whole = Weirs.TICKS
 	elif building.upgrading:
-		whole = Kitchens.UPGRADE_TICKS
+		whole = Upgrades.work(building)
 	elif building.boarding:
 		whole = Clapboard.TICKS[building.kind]
 	elif building.fitting:

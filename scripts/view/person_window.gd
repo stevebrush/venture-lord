@@ -9,7 +9,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
-const NAMES := ["Food", "Rest", "Company", "Faith", "Morale"]  ## All but the first and last by Needs.Need.
+const NAMES := ["Food", "Rest", "Faith", "Morale"]  ## All but the first and last by Needs.Need.
 const WIDTH := 330.0
 const BAR := Vector2(200, 13)
 const THOUGHTS := 4  ## The most shown.

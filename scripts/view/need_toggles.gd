@@ -1,5 +1,5 @@
 extends Control
-## Round the small map, where people choose their own work: a picture for each of the four things that make a good place to work, which
+## Round the small map, where people choose their own work: a picture for each of the three things that make a good place to work, which
 ## shows where it reaches, and one for all of them together. On each is how many places have none, and clicking that number goes to the
 ## next of them. main.gd decides what the map shows.
 
@@ -11,9 +11,9 @@ const RatingLook := preload("res://scripts/view/rating_look.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const NONE := -1
-const ALL := 4  ## After the parts.
-const SICK := 5  ## Where people fall sick. Its number is how many are.
-const NAMES := {ALL: "All", JobRating.Part.FOOD: "Food", JobRating.Part.BED: "Housing", JobRating.Part.FAITH: "Faith", JobRating.Part.COMPANY: "Company", SICK: "Sickness"}
+const ALL := 3  ## After the parts.
+const SICK := 4  ## Where people fall sick. Its number is how many are.
+const NAMES := {ALL: "All", JobRating.Part.FOOD: "Food", JobRating.Part.BED: "Housing", JobRating.Part.FAITH: "Faith", SICK: "Sickness"}
 const ICON := 26.0
 const NEXT := 41.0  ## From one to the one beside it, with room for its number.
 const GAP := Vector2(19, 15)
@@ -21,7 +21,7 @@ const GAP_AT := Vector2(17, -5)  ## From the corner of its picture.
 ## The corner of the map that each is in, and how many pictures along it is.
 const PLACES := {
 	ALL: [Vector2(0, 0), 0], JobRating.Part.FOOD: [Vector2(0, 0), 1], SICK: [Vector2(0, 0), 2],
-	JobRating.Part.BED: [Vector2(0, 1), 0], JobRating.Part.FAITH: [Vector2(0, 1), 1], JobRating.Part.COMPANY: [Vector2(0, 1), 2],
+	JobRating.Part.BED: [Vector2(0, 1), 0], JobRating.Part.FAITH: [Vector2(0, 1), 1],
 }
 
 var buttons: Dictionary[int, Button] = {}

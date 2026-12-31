@@ -68,6 +68,8 @@ const YardsView := preload("res://scripts/view/map/yards_view.gd")
 
 const PULSE := 1.6  ## Seconds for a planned building to fade and come back.
 const ASKS_EVERY := 200  ## Milliseconds between finding out what the buildings ask for.
+const SALUTE := 3  ## Guns.
+const CHEERS_FOR := 7000  ## Milliseconds.
 const WALL_SIGN := 2.1  ## How high over the ground those hang.
 const PLAN_TINT := Palette.GOOD_GHOST
 const POOR_PLAN_TINT := Palette.POOR_GHOST
@@ -117,6 +119,7 @@ var icons := IconsView.new()
 var picked := CellsView.new()  ## What a building would use up, each on its own.
 var worth := CellsView.new()  ## How good each cell is.
 var water := CellsView.new()  ## What water lies under it.
+var shore := CellsView.new()  ## Where nothing can go, as it is too close to the water.
 var gaps: Array[int] = []  ## Places that have none of `gap_part`, by their ids.
 var sick_from: Array[Dictionary] = []  ## What makes people sick, as Health.sources() has it.
 var gap_part := JobRating.Part.BED
@@ -127,6 +130,7 @@ var show_fishing := false  ## Whether to point out the fishing spots, for placin
 var show_earth := false  ## The same of dark earth, for placing a field, and
 var show_greens := false  ## of green hollows, for placing a well.
 var show_spring := false  ## of the spring, for placing a water house.
+var _saluted := -1  ## As Colony.saluted_on was when last seen.
 var wall_sides: Array[Dictionary] = []  ## The stretches of a palisade to say of whether anyone could climb them. See Palisade.stretches().
 var guarded: Array[int] = []  ## Stores to show as guarded, by their ids.
 var watered: Array[int] = []  ## Places to show as getting their water from the chosen well.
@@ -184,7 +188,7 @@ func setup(sim: Colony) -> void:
 	reach.setup(land)
 	route.setup(land)
 	route.material_override = reach.material_override
-	for each: Node3D in [worth, water, reached, lit, picked]:
+	for each: Node3D in [worth, water, shore, reached, lit, picked]:
 		each.setup(land)
 	nine_pins.setup()
 	tracks.setup(land, reach.material_override)
@@ -194,7 +198,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, water, reached, lit, picked, eye, fog, bands, arcs, bars, hearts, icons, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, water, shore, reached, lit, picked, eye, fog, bands, arcs, bars, hearts, icons, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -254,6 +258,11 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	camp.show_state(sim)
 	people.tents = camp.tents
 	palisade.show_state(sim, delta)
+	if _saluted != sim.saluted_on and sim.saluted_on >= 0 and sim.saluted_on == sim.day() and is_node_ready():  # Not for a game that is loaded later on.
+		for i in SALUTE:
+			battles.salute(0.3 + i * 0.9)
+		people.cheers_until = Time.get_ticks_msec() + CHEERS_FOR
+	_saluted = sim.saluted_on
 	battles.show_state(sim, between, delta, speed)
 	people.is_quiet = is_quiet
 	people.look_from(eye)
@@ -436,7 +445,7 @@ func show_arcs(rect: Rect2i, kind: String, what: int, helped: Dictionary[int, fl
 		sources[here - aside] = Signs.giving(kind)
 	for id: int in bad:
 		made.append([here + aside, _heart_of(id), ArcsView.HARMS])
-		sources[here + aside] = Signs.harming(Nuisance.FROM.get(kind, Nuisance.Kind.FILTH))
+		sources[here + aside] = Signs.harming(Nuisance.FROM[kind])
 	for id in harmed_by:
 		if buildings.drawn.has(id):
 			made.append([_heart_of(id), here + aside, ArcsView.HARMS])
@@ -456,7 +465,7 @@ func show_arcs_between(pairs: Array, part: int, what: int) -> void:
 	arcs.show_arcs(made, sources, what, eye, get_process_delta_time())
 
 
-## Bands from a place to the closest of each of the four, by Part: the building's id, and how much of its reach the way there is.
+## Bands from a place to the closest of each of the three, by Part: the building's id, and how much of its reach the way there is.
 ## The id is 0 if there is none.
 func show_bands(rect: Rect2i, to: Dictionary[int, Array]) -> void:
 	var wanted: Dictionary[int, Dictionary] = {}
@@ -573,7 +582,7 @@ func _find_asked(sim: Colony) -> void:
 			found = ["sow", Signs.Kind.NEEDS_SEED]
 		elif building == wasteful:
 			found = ["much", Signs.Kind.TOO_MUCH]
-		elif Water.is_foul_at(sim, building) and not watered.has(building.id):
+		elif Water.needs_a_well(sim, building) and not watered.has(building.id):
 			found = ["well", Signs.Kind.NEEDS_WELL]
 		if not found.is_empty():
 			_asked.append(["%s %d" % [found[0], building.id], found[1], building])

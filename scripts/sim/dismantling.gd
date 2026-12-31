@@ -15,6 +15,8 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Weirs := preload("res://scripts/sim/weirs.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
@@ -150,7 +152,9 @@ static func fall_to_ruin(sim: Colony, building: Building) -> void:
 static func _put_out_of_use(sim: Colony, building: Building) -> void:
 	Clapboard.give_up(sim, building)
 	Carts.give_up(sim, building)
-	Kitchens.give_up(sim, building)
+	Weirs.give_up(sim, building)
+	building.has_weir = false
+	Upgrades.give_up(sim, building)
 	Fittings.give_up(sim, building)
 	Repairs.give_up(sim, building)
 	building.fitted = false

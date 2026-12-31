@@ -99,8 +99,7 @@ func test_life_nine_pins() -> void:
 	check_eq(NinePins.gives(sim, court), 0 if Calendar.weekday(sim.day()) == Calendar.SUNDAY and sim.keeps_sabbath else NinePins.GIVES, "on an ordinary day")
 	var by := func(cells: int) -> Rect2i: return Rect2i(court.rect().position + Vector2i(cells, 0), court.rect().size)
 	var far := int(B.PINS_WITHIN) + court.rect().size.x / 2  # Where the last cell that it reaches is the first of the other's.
-	check(JobRating.parts(sim, by.call(far)).has(JobRating.Part.COMPANY), "it counts for no rating")
-	check(not JobRating.parts(sim, by.call(far + 1)).has(JobRating.Part.COMPANY), "it counts as far as a public house")
+	check(JobRating.parts(sim, by.call(far)).is_empty(), "it counts for a rating")
 	sim.weather.raining = true
 	check_eq(NinePins.gives(sim, court), 0, "in the rain")
 	_saturday(sim)
@@ -109,11 +108,11 @@ func test_life_nine_pins() -> void:
 	var store := _stand(sim, Defs.LUMBER_CAMP)
 	worker.site = store.id
 	worker.pos = Vector2(court.cell + Vector2i(0, 4))
-	worker.needs[Needs.Need.COMPANY] = 50
+	worker.cheered_until = 0
 	check(NinePins.calls(sim, worker) == court, "nobody leaves their work to watch")
-	worker.needs[Needs.Need.COMPANY] = 80
+	worker.cheered_until = sim.day() + Needs.CHEERS_FOR
 	check(NinePins.calls(sim, worker) == null, "someone who has had enough goes")
-	worker.needs[Needs.Need.COMPANY] = 50
+	worker.cheered_until = 0
 	worker.pos = Vector2(court.cell + Vector2i(0, 25))
 	check(NinePins.calls(sim, worker) == null, "someone far away goes")
 
@@ -125,7 +124,7 @@ func test_life_a_crowd_watches() -> void:
 	_saturday(sim)
 	sim.tick_count -= 100
 	for settler in sim.settlers:
-		settler.needs[Needs.Need.COMPANY] = 30
+		settler.cheered_until = 0
 		settler.pos = Vector2(court.cell + Vector2i(1, 4))
 	var most := 0
 	var is_kept := false
@@ -136,7 +135,7 @@ func test_life_a_crowd_watches() -> void:
 		most = maxi(most, Needs.visitors(sim, court).filter(func(each: Settler) -> bool: return each.staying > 0).size())
 	check(is_kept, "nobody set up the pins")
 	check(most >= 12, "only %d came to watch" % most)
-	check(sim.settlers.any(func(each: Settler) -> bool: return each.needs[Needs.Need.COMPANY] >= 80), "it did nobody any good")
+	check(sim.settlers.any(func(each: Settler) -> bool: return each.cheer == NinePins.MATCH_GIVES), "it did nobody any good")
 
 
 func test_life_stores_even_out() -> void:

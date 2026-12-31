@@ -6,6 +6,8 @@ const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
+const Weirs := preload("res://scripts/sim/weirs.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 
 
@@ -108,3 +110,25 @@ func test_shifts_saved() -> void:
 	_run(sim, 3)
 	_run(loaded, 3)
 	check(loaded.to_json() == sim.to_json(), "it goes on differently after loading")
+
+
+func test_shifts_weir() -> void:
+	var sim := _with(Defs.FISHING_STAGE)
+	var dock: Building = sim.buildings[-1]
+	var order := {"type": "build_weir", "id": dock.id, "on": true}
+	check(sim.apply_command(order) != "", "a weir that nobody has taught them")
+	var net := Fishing.ticks_for_a_barrel(sim)
+	sim.apply_command({"type": "dev_learn", "gift": Gifts.Gift.WEIRS})
+	check_eq(Fishing.ticks_for_a_barrel(sim), net, "a lesson alone does nothing for the nets")
+	var had := sim.total_stored(B.Good.TIMBER)
+	check_eq(sim.apply_command(order), "", "beginning")
+	check_eq(had - sim.total_stored(B.Good.TIMBER), Weirs.COST, "the lumber it takes")
+	_run_until(sim, func() -> bool: return dock.has_weir, 20)
+	check(dock.has_weir and not dock.staking, "nobody builds it")
+	_run_until(sim, func() -> bool: return not sim.workers_at(dock.id).is_empty(), 5)
+	check(sim.workers_at(dock.id).size() <= B.WEIR_HANDS, "%d work it" % sim.workers_at(dock.id).size())
+	var again := Colony.new()
+	again.from_dict(JSON.parse_string(JSON.stringify(sim.to_dict())))
+	check(again.building_by_id(dock.id).has_weir, "it isn't saved")
+	sim.apply_command({"type": "dismantle", "id": dock.id})
+	check(not dock.has_weir, "it outlasts the landing")

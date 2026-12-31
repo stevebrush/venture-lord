@@ -26,7 +26,7 @@ func _init() -> void:
 	column.add_child(_title)
 	_brings = Widgets.paragraph(WIDTH)
 	column.add_child(_brings)
-	for i in 2:
+	for i in 5:
 		_buildings.append(Unlocked.new(WIDTH))
 		column.add_child(_buildings[i])
 	column.add_child(HSeparator.new())
@@ -45,10 +45,14 @@ func _init() -> void:
 func open(sim: Colony) -> void:
 	var rank := Ranks.rank(sim)
 	_title.text = "Your %s is now a %s" % [Widgets.RANKS[rank - 1].to_lower(), Widgets.RANKS[rank].to_lower()]
-	_brings.text = Widgets.RANK_BRINGS[rank]
+	_brings.text = Widgets.RANK_BRINGS[rank].replace("a turner, ", "" if sim.ship.is_real else "a turner, ").replace("A chaplain, a swineherd", "A swineherd" if sim.ship.is_real else "A chaplain, a swineherd") if rank != Ranks.Rank.TOWN or not sim.ship.is_real else "The investors now want a profit. Tar and tobacco sell well, and every ship will take some."
 	var is_town := rank == Ranks.Rank.TOWN
-	_buildings[0].show_building(sim, Defs.TAR_KILN if is_town else "")
-	_buildings[1].show_building(sim, Defs.PALISADE if is_town and sim.war.is_on and sim.war.attacks == 0 else "")
-	_next.text = Widgets.next_rank(sim)
+	_buildings[0].show_building(sim, "" if is_town else Defs.CHAPEL if sim.opened.has(Defs.CHAPEL) else "")
+	_buildings[1].show_building(sim, Defs.TAR_KILN if rank == Ranks.Rank.SETTLEMENT else Defs.PALISADE if is_town and sim.war.is_on and sim.war.attacks == 0 else "")
+	_buildings[2].show_building(sim, Defs.HUT if is_town else "")
+	_buildings[3].show_building(sim, Defs.OUTPOST if is_town else "")
+	_buildings[4].show_building(sim, Defs.WATCHTOWER if is_town and sim.war.is_on else "")
+	_next.visible = not Ranks.goals(sim).is_empty()
+	_next.text = Widgets.next_rank(sim) if _next.visible else ""
 	Widgets.fill_goals(_goals, sim, WIDTH)
 	visible = true

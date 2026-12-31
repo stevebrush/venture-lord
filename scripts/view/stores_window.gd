@@ -148,7 +148,7 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 	rows.append({"heading": "Axes", "text": "%d, of which %d to spare\nOne for each person at a lumber camp" % [
 		Tools.total(sim, B.Good.AXE), Tools.spare(sim, B.Good.AXE)
 	]})
-	rows.append({"heading": "Fish hooks", "text": "%d sets, of which %d to spare\nOne for each person at a fishing stage" % [
+	rows.append({"heading": "Fish hooks", "text": "%d sets, of which %d to spare\nOne for each person at a seine landing" % [
 		Tools.total(sim, B.Good.HOOKS), Tools.spare(sim, B.Good.HOOKS)
 	]})
 	rows.append({"heading": "Fowling pieces", "text": "%d, of which %d to spare\nOne for each hunter" % [

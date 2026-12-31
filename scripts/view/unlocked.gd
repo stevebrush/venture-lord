@@ -38,7 +38,7 @@ func _init(width: float) -> void:
 func show_building(sim: Colony, kind: String) -> void:
 	visible = kind != "" and Construction.waits_for(sim, kind) == Defs.Unlock.NONE
 	if visible:
-		_show("New building unlocked", building_picture, kind, "%s. %s" % [Defs.DEFS[kind]["name"], Widgets.PURPOSES[kind]])
+		_show("New building unlocked", building_picture, kind, "%s. %s" % [Defs.DEFS[kind]["name"], Widgets.purpose(kind, sim.picks_work)])
 
 
 ## For an Expedition.Goal, or less than 0 for none.

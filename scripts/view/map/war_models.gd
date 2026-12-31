@@ -102,6 +102,15 @@ static func trench(maker: Maker) -> void:
 	maker.box(Vector3(-0.42, 0.15, 0.17), Vector3(0.04, 0.34, 0.04), HEWN)
 
 
+## St George's cross on a pole, over a bulwark.
+static func flag(maker: Maker) -> void:
+	const FOOT := BULWARK_FLOOR
+	maker.box(Vector3(0, FOOT + 1.25, -0.42), Vector3(0.06, 2.5, 0.06), HEWN)
+	maker.box(Vector3(0.50, FOOT + 2.15, -0.42), Vector3(0.94, 0.60, 0.02), Color(0.86, 0.84, 0.78))
+	maker.box(Vector3(0.50, FOOT + 2.15, -0.42), Vector3(0.94, 0.13, 0.03), RED)
+	maker.box(Vector3(0.42, FOOT + 2.15, -0.42), Vector3(0.13, 0.60, 0.03), RED)
+
+
 ## The cannon on a bulwark, on its carriage, looking out over the logs.
 static func cannon(maker: Maker) -> void:
 	const BRONZE := Color(0.23, 0.155, 0.065)

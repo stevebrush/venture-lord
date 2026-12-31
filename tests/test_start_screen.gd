@@ -2,6 +2,7 @@ extends "res://tests/test_case.gd"
 ## The start screen, played through the mouse: a scenario, back to the start, and a
 ## run of Survival.
 
+const Calendar := preload("res://scripts/sim/calendar.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Saves := preload("res://scripts/view/saves.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -26,16 +27,16 @@ func test_start_screen() -> void:
 	check_eq(game.name, "Main", "the scene after Begin")
 	check(not game.sim.map.creek.is_empty(), "that isn't Jamestown")
 
-	# It opens on London's orders, with the clock stopped and the ship at anchor.
-	check(game._hud.desk.visible, "the orders aren't shown")
-	check_eq(game._speed, 0, "the speed with the orders open")
+	# It opens on the first page of the journal, with the clock stopped and the ship at anchor.
+	check(game._hud.journal.visible and not game._hud.desk.visible, "the opening isn't told")
+	check_eq(game._speed, 0, "the speed with the page open")
 	await _frames(10)
-	check_eq(game.sim.tick_count, 0, "ticks with the orders open")
+	check_eq(Calendar.text(game.sim.day()), "8 June 1607", "the day it opens, and stays while the page is open")
 	check(game._map.sea.ship.visible and game._map.sea.ship.transparency < 0.01, "the ship isn't at anchor")
-	await _press_button("Desk")
+	game._hud.journal.go_button.pressed.emit()
 	await _frames(4)
-	check(not game._hud.desk.visible, "the orders didn't close")
-	check_eq(game._speed, 1, "the speed once the orders are read")
+	check(not game._hud.journal.visible, "the page didn't close")
+	check_eq(game._speed, 1, "the speed once it is read")
 	check(game._map.sea.ship.visible, "the ship sailed at once")
 	check(not game.opening, "it is still opening")
 

@@ -3,6 +3,7 @@ extends RefCounted
 ## takes one. Some can be eaten or planted, and some teach the colony something for good.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Health := preload("res://scripts/sim/health.gd")
@@ -77,6 +78,9 @@ static func choose_offers(sim: Colony) -> Array[int]:
 	if has_places and sim.neighbors.gifts_had <= 1:  # What anyone would ask first.
 		lessons.erase(Gift.PLACES)
 		lessons.push_front(Gift.PLACES)
+	elif sim.picks_work and lessons.has(Gift.WEIRS):  # They have watched the colony haul its nets, and laughed.
+		lessons.erase(Gift.WEIRS)
+		lessons.push_front(Gift.WEIRS)
 	var offers := lessons.slice(0, 2 if sim.neighbors.regard >= B.GOOD_FRIENDS else 1)
 	if Health.count_sick(sim) >= B.ROOT_FOR and sim.day() >= sim.root_until:  # They see how it is.
 		offers.push_front(Gift.ROOT)
@@ -86,6 +90,8 @@ static func choose_offers(sim: Colony) -> Array[int]:
 
 
 static func _is_of_use(sim: Colony, gift: Gift) -> bool:
+	if gift == Gift.WEIRS and sim.picks_work and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.FISHING_STAGE and each.done):
+		return false
 	if gift == Gift.SMOKING and sim.ship.is_real and not Research.is_heard_of(sim, Defs.SMOKEHOUSE):
 		return sim.unlock_all
 	if gift == Gift.SMOKING and sim.picks_work:

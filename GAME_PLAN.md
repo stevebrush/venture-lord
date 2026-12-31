@@ -27,8 +27,9 @@ What the game is to become, and in what order. It looks forward only.
 10. [What to cut or change](#what-to-cut-or-change)
 11. [Roadmap](#roadmap)
 12. [History for the player to read](#history-for-the-player-to-read)
-13. [Open questions](#open-questions)
-14. [Ideas set aside](#ideas-set-aside)
+13. [The fishery](#the-fishery)
+14. [Open questions](#open-questions)
+15. [Ideas set aside](#ideas-set-aside)
 
 ---
 
@@ -70,12 +71,19 @@ That is a little under ten hours at 1x, at 13.5 seconds a day, and much less at 
 **Survival** has gone its own way since December 2026, and is where new rules are tried first: random land, invented neighbors, people who choose their own work, and small ships about every 50 days. There are no orders from London and no term. A colony works its way from a camp to a chartered town, which wins. Its rules are in [CLAUDE.md](CLAUDE.md), and why in the [prototype notes](docs/prototype-notes.md). All of it is built, and it is to be played through to the charter before any more systems are added. What is left:
 
 - *To settle by playing:* whether a town (150 people, 500 barrels of food) and a chartered town (220 people) can be reached in good time, whether the first spring is too hungry, whether raids of 150 to 200 can be beaten behind a good wall, and whether killing raiders brings on a war too often.
-- *Proposed, as nobody goes hungry in the first year:* smaller harvests from new ground, a store that can't carry the town through to spring, and the neighbors as the main source of winter corn.
 - *Proposed, if the first spring is too hungry:* a line in Stores that says how long the food will last.
 - *On hold:* a row house, as a third kind of home; and a "Design" tab in the window of a building, to change how it looks, so that a town isn't all the same.
 - *Proposed, if sickness feels out of the player's hands:* an apothecary off a ship, with a physic garden that helps the sick house; and a sexton, so that whoever works in a chapel buries the dead first.
 - *Proposed, if sending tar home is fun:* a glasshouse by the shore for a settlement and an ironworks in the marsh for a town, sold the same way. A brickyard, whose bricks would be needed for the brick walls that a mason builds now, and a blacksmith, near whom work goes faster, if tobacco is fun.
-- *Then:* which of these rules Jamestown should have. That is Steve's to decide.
+
+**Scenarios are Survival with a story** (Steve, December 2026). Every scenario uses Survival's rules, and adds land, people, events, special rules and goals of its own. Jamestown has been switched over, and is to be played and judged. After that, each on Steve's word:
+
+1. *Proposed:* **one home for a scenario** in the code, with its land, people, cards, events, rules and goals together, so that a new one such as Roanoke is mostly writing.
+2. *Proposed, once Jamestown is liked:* **take out the old rules**: the engineer, axes and hooks, rations and packed meals, choosing crews by hand, house lofts, bad barrels, the water house and the clapboard yard.
+3. *Proposed:* **balance Jamestown again,** so that careless play ends near the real number of dead and good play does much better.
+4. *Proposed:* **make each act a scenario of its own,** in place of one linked campaign.
+
+What is planned below for the acts was written for the old rules, and has to be read with that in mind.
 
 ## Decisions beyond the design
 
@@ -339,6 +347,12 @@ Each step can be played as it lands. Run all the tests before each is committed,
 - Each note is short, says who wrote it, and says what is known and what is only the game's.
 - The text comes from `JAMESTOWN_HISTORY.md`. Quotations and sources that go beyond it are in the [prototype notes](docs/prototype-notes.md#history-notes-for-the-player-to-read).
 - It opens up as the acts go by, so that it doesn't give away what is coming. The end of each act shows what the player changed.
+
+## The fishery
+
+*Proposed, December 2026, from Steve's design; not agreed.* Seine landings and fish weirs are built: see docs/prototype-notes.md. What is left:
+
+- *A sturgeon wharf,* a third export beside tar and tobacco, for a town. At Jamestown it belongs after 1610. No salt or hoops as goods.
 
 ## Open questions
 

@@ -15,7 +15,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 const GAP := 10
 const FACE := Vector2(70, 84)
 const LINES := 5  ## Of what each says, so that the buttons are in line.
-const LINE_HEIGHT := 21.0
+const LINE_HEIGHT := 25.0
 const PADDING := 12.0
 
 ## What each is called, if it isn't somebody, what they bring, and the building to show.
@@ -24,8 +24,8 @@ const SAYS := {
 	Cards.Card.STOREKEEPER: ["", "Tight casks and cats for your storehouses. Half as much spoils, and rats get half as much.", Defs.STOREHOUSE],
 	Cards.Card.BAKER: ["", "Ovens. A cook fire by a well can become a kitchen, with better meals.", Defs.KITCHEN],
 	Cards.Card.MASON: ["", "Stone round wells, which keeps them fit to drink in summer. And brick, for homes with clapboard walls.", Defs.WELL],
-	Cards.Card.SURGEON: ["", "A sick house, with beds for the sick. Fewer of them die, and nobody at home catches it.", Defs.SICK_HOUSE],
-	Cards.Card.BREWER: ["", "A public house. Ale and good company lift people's spirits.", Defs.PUBLIC_HOUSE],
+	Cards.Card.SURGEON: ["", "Can make a sick tent into a sick house, with nurses. Fewer of the sick die there.", Defs.SICK_HOUSE],
+	Cards.Card.BREWER: ["", "A public house. Ale and good company lift the spirits of all who live near.", Defs.PUBLIC_HOUSE],
 	Cards.Card.CHAPLAIN: ["", "A chapel, which eases grief, and someone to read the prayers in it.", Defs.CHAPEL],
 	Cards.Card.CONSTABLE: ["", "A watch house. Its men go round the stores, catch thieves, and clear up after them.", Defs.WATCH_HOUSE],
 	Cards.Card.WHEELWRIGHT: ["", "Carts for a lumber camp or tar kiln, which bring in five loads at a time. They take a workshop.", Defs.LUMBER_CAMP],

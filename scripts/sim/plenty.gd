@@ -8,6 +8,10 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Story := preload("res://scripts/sim/story.gd")
+
+const FIRST_RUN := Vector2i(6, 27)  ## Not before this in the summer of 1607, so that nothing leaps about while the fort is being closed.
+const FIRST_LASTS := 30  ## Days, at the least.
 
 enum Size { FEW, USUAL, MANY }
 
@@ -33,6 +37,9 @@ static func sturgeon(sim: Colony, day: int) -> Season:
 		found.from += dice.randi_range(-B.RUN_SHIFTS, B.RUN_SHIFTS)
 		found.until = found.from + dice.randi_range(B.RUN_DAYS.x, B.RUN_DAYS.y)
 		found.size = _size(dice)
+		if Story.is_told(sim) and year == B.START_YEAR:
+			found.from = maxi(found.from, Calendar.day_of(year, FIRST_RUN))
+			found.until = maxi(found.until, found.from + FIRST_LASTS)
 	return found
 
 

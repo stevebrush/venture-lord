@@ -1,5 +1,5 @@
 extends "res://tests/test_colony.gd"
-## What it takes to grow where people choose their own work: company, homes, and neighbors who mind every roof.
+## What it takes to grow where people choose their own work: homes, and neighbors who mind every roof.
 
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
@@ -9,6 +9,7 @@ const Fire := preload("res://scripts/sim/fire.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -52,24 +53,21 @@ func _built(sim: Colony, kind: String) -> Building:
 	return made
 
 
-func test_growing_lonely() -> void:
+## Nobody minds that there is no public house. An evening at one lifts their spirits for a week.
+func test_growing_treat() -> void:
 	var sim := _survival()
 	var someone := sim.settlers[0]
-	someone.demeanor = B.Demeanor.STEADY
-	someone.last_meal = Settler.Meal.HOT
-	someone.needs[Needs.Need.COMPANY] = 60
-	for day in 30:
-		someone.since_meal = 0
-		Needs.new_day(sim, someone)
-	check(Morale.complaints(sim, someone).has(B.Complaint.LONELY), "hot meals are all the company anyone wants")
-	var at_first: int = Morale.complaints(sim, someone)[B.Complaint.LONELY]
-	for day in 80:
-		Needs.new_day(sim, someone)
-	check_eq(Morale.complaints(sim, someone)[B.Complaint.LONELY], B.LONELY_MOST, "after months of it")
-	check(at_first > B.LONELY_MOST + 5, "it is as bad at once: %d" % at_first)
-	someone.needs[Needs.Need.COMPANY] = 90
-	Needs.new_day(sim, someone)
-	check_eq(someone.lonely_for, 0, "days, once they have had company")
+	someone.home = 0
+	someone.grief = B.GRIEVES_FOR
+	var before := Morale.morale_ahead(sim, someone)
+	check(before < 100 - PublicHouse.WITH_ALE, "someone who grieves is content: %d" % before)
+	check(Needs.wants_a_treat(sim, someone), "nobody would go to one")
+	someone.cheer = PublicHouse.WITH_ALE
+	someone.cheered_until = sim.day() + Needs.CHEERS_FOR
+	check_eq(Morale.morale_ahead(sim, someone), before + PublicHouse.WITH_ALE, "morale after an evening there")
+	check(not Needs.wants_a_treat(sim, someone), "they go again the next day")
+	someone.cheered_until = sim.day()
+	check_eq(Morale.morale_ahead(sim, someone), before, "morale once it has worn off")
 
 
 func test_growing_homes() -> void:
@@ -288,6 +286,8 @@ func test_growing_mood() -> void:
 	check(not Morale.misses_chapel(sim), "they want a church in the first weeks")
 	sim.tick_count = 70 * B.TICKS_PER_DAY
 	var sail := _built(sim, Defs.SAIL_CHURCH)
+	check(not Morale.misses_chapel(sim), "a camp wants more than a sail")
+	sim.ranked_on = [60]
 	check(Morale.complaints(sim, one).has(B.Complaint.NO_CHAPEL) and Morale.morale_ahead(sim, one) <= B.NO_CHAPEL_MOST, "a sail is enough")
 	check(Widgets.mood(B.NO_CHAPEL_MOST) != "cheerful", "they are cheerful")
 	var chapel := _built(sim, Defs.CHAPEL)

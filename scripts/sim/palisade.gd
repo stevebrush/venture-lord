@@ -322,7 +322,7 @@ static func wrong(sim: Colony, made: Building) -> Dictionary[Vector2i, String]:
 		if made.up.has(cell):  # It has been good enough so far.
 			continue
 		var there := sim.building_at(cell)
-		var beside := kept.filter(func(each: Building) -> bool: return each.rect().grow(1).has_point(cell))
+		var beside := kept.filter(func(each: Building) -> bool: return each.rect().grow(1).has_point(cell) if made.bulwarks.has(cell) else made.gates.has(cell) and is_beside(each.rect(), cell))
 		if not sim.map.is_explored(cell):
 			found[cell] = "Nobody has been there yet."
 		elif sim.map.is_water(cell):
@@ -482,6 +482,15 @@ static func raise(sim: Colony, corners: Array[Vector2i], gates: Array[Vector2i],
 		why = Construction.start_problem(sim, made, workers, [] as Array[Vector2i])
 	if why != "":
 		return why
+	return _put_to(sim, _begin(sim, made).id, workers)
+
+
+## Begins one without asking whether it can be, for the fort that stands half built as Jamestown opens.
+static func start(sim: Colony, corners: Array[Vector2i], gates: Array[Vector2i], bulwarks: Array[Vector2i]) -> Building:
+	return _begin(sim, plan(sim, corners, gates, bulwarks))
+
+
+static func _begin(sim: Colony, made: Building) -> Building:
 	made.id = sim.next_building_id
 	sim.next_building_id += 1
 	for other in standing(sim):
@@ -489,7 +498,7 @@ static func raise(sim: Colony, corners: Array[Vector2i], gates: Array[Vector2i],
 	sim.buildings.append(made)
 	_clear_way(sim, made)
 	sim.revision += 1
-	return _put_to(sim, made.id, workers)
+	return made
 
 
 ## Changes one that is there already, or partly there.
@@ -536,7 +545,7 @@ static func _clear_way(sim: Colony, made: Building) -> void:
 
 ## Lumber that isn't wanted for anything else, nor to keep homes warm.
 static func lumber_free(sim: Colony) -> int:
-	return Construction.lumber_to_spare(sim) - Winter.until_spring(sim)
+	return Construction.lumber_to_spare(sim, true) - Winter.until_spring(sim)
 
 
 ## Whether there is something to do there now, with what lumber there is.
@@ -603,6 +612,7 @@ static func _finish_if_done(sim: Colony, made: Building) -> void:
 	if left > 0:
 		Hauling.add_pile(sim, _free_cell(sim, made.cell, Tasks.gathering_cell(sim)), B.Good.TIMBER, left)
 	preload("res://scripts/sim/crews.gd").release(sim, made)
+	preload("res://scripts/sim/fort.gd").wall_done(sim, made)
 	sim.revision += 1
 
 
@@ -676,6 +686,16 @@ static func _free_cell(sim: Colony, from: Vector2i, camp: Vector2i) -> Vector2i:
 	return camp
 
 
+## So much of it at once, in percent, with lumber that comes from nowhere.
+static func put_up_some(sim: Colony, made: Building, percent: int) -> void:
+	var count := cells(made).size() * percent / 100
+	while made.up.size() < count:
+		var cell := made.rising[0]
+		while _in_hand(made) < W.HALF_LOADS[part_at(made, cell)]:
+			made.delivered += 1
+		_put_up(sim, made, cell)
+
+
 ## All of it at once, for testing.
 static func finish_now(sim: Colony, made: Building) -> void:
 	while not made.falling.is_empty():
@@ -687,11 +707,23 @@ static func finish_now(sim: Colony, made: Building) -> void:
 	_finish_if_done(sim, made)
 
 
-## Whether something built here would stand in the way of the wall, or leave no room beside it.
-static func is_in_the_way(made: Building, rect: Rect2i, is_open := false) -> bool:
+## Why nothing can be built here, or "" if this wall doesn't mind. Buildings can stand right against it, but not where people
+## go through a gate or up to a bulwark.
+static func in_the_way(made: Building, rect: Rect2i) -> String:
 	if made.dismantling:
-		return false
-	return cells(made).any((rect if is_open else rect.grow(1)).has_point) or made.gates.any(rect.grow(1).has_point)
+		return ""
+	if cells(made).any(rect.has_point):
+		return "The palisade is in the way."
+	if made.gates.any(func(gate: Vector2i) -> bool: return is_beside(rect, gate)):
+		return "That would block a gate."
+	if made.bulwarks.any(rect.grow(1).has_point):
+		return "Leave room round the bulwark."
+	return ""
+
+
+## Whether a cell shares an edge with it.
+static func is_beside(rect: Rect2i, cell: Vector2i) -> bool:
+	return WorldMap.ORTHOGONAL.any(func(step: Vector2i) -> bool: return rect.has_point(cell + step))
 
 
 ## Where a builder stands: by the part of it that is going up now, on the side toward the camp.

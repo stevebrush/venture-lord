@@ -1,7 +1,7 @@
 extends RefCounted
-## On trial, in Survival (`sim.picks_work`): a house with benches, a hearth and somebody to serve, where people go for
-## company. Its keepers brew ale out of wheat, and people think much more of it with ale than without. Whoever drinks
-## that is better off when the water is foul.
+## On trial, in Survival (`sim.picks_work`): a house with benches, a hearth and somebody to serve, where those who live near
+## go for a treat, which lifts their spirits for a week. Its keepers brew ale out of wheat, and it lifts them more with ale than without. Whoever drinks
+## that is better off when the water is foul. There is none at Jamestown.
 ##
 ## While one brews, the stores keep the wheat for it: the player says whether it is to be ale or bread. The colony lands
 ## with a few casks, and each ship brings more.
@@ -18,8 +18,8 @@ const Needs := preload("res://scripts/sim/needs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 
-const WITH_ALE := 90  ## As much company as there is to be had there,
-const WITHOUT := 60  ## and with nothing to drink.
+const WITH_ALE := 15  ## Morale that an evening there is worth,
+const WITHOUT := 8  ## and with nothing to drink.
 const DRINKS := 40  ## From a barrel of wheat, or a cask out of a ship.
 const HOLDS := 120  ## Drinks, before nobody brews any more.
 const BREW_TICKS := 80
@@ -31,6 +31,11 @@ const DOES_GOOD := 7  ## Days that ale goes on doing someone good.
 const WATER_HARMS := 50  ## What bad water then does to them, as a percentage.
 
 
+## Whether there can be any in this game, or ale, or a nine-pin court. Jamestown had none by 1610.
+static func are_there(sim: Colony) -> bool:
+	return not sim.ship.is_real
+
+
 static func is_one(building: Building) -> bool:
 	return building.kind == Defs.PUBLIC_HOUSE
 
@@ -39,7 +44,7 @@ static func has_ale(sim: Colony, house: Building) -> bool:
 	return house.ale > 0 or sim.casks > 0
 
 
-## How much company people find there now. With nobody to open the door it is none.
+## How much good an evening there does now. With nobody to open the door it is none.
 static func gives(sim: Colony, house: Building) -> int:
 	if not Needs.is_kept(sim, house):
 		return 0

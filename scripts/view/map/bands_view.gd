@@ -1,5 +1,5 @@
 extends MeshInstance3D
-## Rubber bands from where a place of work would go to the closest of each of the four things. One hangs slack and green while it is near,
+## Rubber bands from where a place of work would go to the closest of each of the three things. One hangs slack and green while it is near,
 ## and is straight and yellow at the edge of its reach, where it twangs for a while at each tug. Past that it snaps, and leaves a gray stub that
 ## points the way.
 

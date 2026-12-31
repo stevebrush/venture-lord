@@ -7,7 +7,7 @@ extends RefCounted
 ## engineer can be asked to work it out. When he has, he stops the game too, with PLANS for
 ## that "building". See research.gd.
 
-enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT, WORN, UNUSED, HUNT }  # UNUSED was for the sick house, which a surgeon brings now. It keeps the numbers in saved games right.
+enum Kind { HUNGRY, LOW_FOOD, DEAD, SICK, WATER, ROT, RATS, NO_FIRE, THEFT, CATCH, COLD_MEALS, GRIEF, HOMES, GLOOM, WINTER, FIREWOOD, LONDON, PLANS, FISH_LEAVE, STURGEON, ENGINEER, BOARDS, SAILORS, NEWCOMERS, HOGS, GOLD, SMOKE, PLANTING, REBUILD, SAIL, STORE, GLUT, WORN, MANY_SICK, HUNT }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -27,6 +27,7 @@ const Repairs := preload("res://scripts/sim/repairs.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
@@ -38,7 +39,7 @@ const BUILDS := {
 	Kind.COLD_MEALS: Defs.KITCHEN, Kind.GRIEF: Defs.CHAPEL, Kind.HOMES: Defs.HOUSE,
 	Kind.SAIL: Defs.SAIL_CHURCH, Kind.DEAD: Defs.GRAVEYARD, Kind.BOARDS: Defs.CLAPBOARD_YARD,
 	Kind.GLUT: Defs.SMOKEHOUSE, Kind.WORN: Defs.WORKSHOP,
-	Kind.HUNT: Defs.HUNTING_CAMP,
+	Kind.HUNT: Defs.HUNTING_CAMP, Kind.MANY_SICK: Defs.SICK_TENT,
 }
 ## Those that bring nothing new to build or to do. They don't stop the game, and are only on the Advice page.
 const ADVICE_ONLY: Array[Kind] = [
@@ -61,7 +62,7 @@ const AGAIN := {Kind.HUNGRY: 120, Kind.LOW_FOOD: 120, Kind.WINTER: 300, Kind.FIR
 
 
 static func new_day(sim: Colony) -> void:
-	if sim.needs_off or sim.settlers.is_empty() or sim.day() < B.ADVISERS_FROM:
+	if sim.needs_off or sim.settlers.is_empty() or sim.day() < B.ADVISERS_FROM or Story.is_opening(sim):
 		return
 	for kind: Kind in FIRST + Kind.values():
 		if not _may_say(sim, kind):
@@ -153,7 +154,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 		Kind.LOW_FOOD:
 			return Food.days_of_food(sim) < B.WARN_FOOD
 		Kind.DEAD:
-			return not sim.bodies.is_empty() and not has(sim, Defs.GRAVEYARD, true)
+			return not Story.is_first_year(sim) and not sim.bodies.is_empty() and not has(sim, Defs.GRAVEYARD, true)
 		Kind.SICK:
 			return Health.count_ill(sim) >= B.WARN_SICK
 		Kind.WATER:
@@ -180,13 +181,15 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			var cold := sim.settlers.filter(func(each: Settler) -> bool: return each.last_meal == Settler.Meal.COLD).size()
 			return cold * 100 > sim.settlers.size() * B.WARN_COLD or sim.buildings.any(func(each: Building) -> bool: return Kitchens.lacks_wood(sim, each))
 		Kind.SAIL:  # Before anyone can build a proper one.
-			if has(sim, Defs.SAIL_CHURCH, true) or has(sim, Defs.CHAPEL, true) or Research.is_heard_of(sim, Defs.CHAPEL):
+			if has(sim, Defs.SAIL_CHURCH, true) or has(sim, Defs.CHAPEL, true) or not sim.picks_work and Research.is_heard_of(sim, Defs.CHAPEL):
 				return false
 			return Morale.average_morale(sim) < B.WARN_SPIRITS
 		Kind.WORN:
-			return sim.picks_work and sim.buildings.any(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.LOOKS_WORN)
+			return sim.picks_work and has(sim, Defs.BUNKHOUSE) and sim.buildings.any(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.LOOKS_WORN)
 		Kind.HUNT:  # Before the fish go, or sooner if there is little else.
 			return sim.picks_work and (Calendar.is_in_season(sim.day(), HUNT_FROM, B.FISH_RETURN) or Food.days_of_food(sim) < HUNT_BELOW)
+		Kind.MANY_SICK:
+			return sim.picks_work and Health.count_ill(sim) * 100 >= Cards.STRICKEN * sim.settlers.size()
 		Kind.GRIEF:
 			return Health.deaths_lately(sim) >= B.WARN_DEATHS and not has(sim, Defs.CHAPEL, true)
 		Kind.HOMES:

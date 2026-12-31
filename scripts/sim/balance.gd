@@ -263,7 +263,7 @@ const DEAD_AT := 40 * TICKS_PER_DAY
 ## complaints leave by a few points a day.
 enum Complaint {
 	HUNGRY, STARVING, SHORT_RATIONS, COLD_FOOD, OUTSIDE, RAIN, HATED_JOB,
-	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, LONELY, NO_PRAYERS, LEAKS, NO_HOME, NO_CHAPEL, UNWED, ROBBED,
+	HARD_LABOR, GRIEF, DEATHS, FOUL_WATER, SICK, MARSH_AIR, BAD_FOOD, NO_SABBATH, UNBURIED, WHIPPED, NO_WORK_NO_FOOD, RATS, NO_HEARTH, SICKLY, NO_TRADE, PRIVATE_STORE, WEARY, NO_PRAYERS, LEAKS, NO_HOME, NO_CHAPEL, UNWED, ROBBED,
 }
 const COMPLAINTS := {
 	Complaint.HUNGRY: -25, Complaint.STARVING: -50, Complaint.SHORT_RATIONS: -10,
@@ -272,11 +272,8 @@ const COMPLAINTS := {
 	Complaint.DEATHS: -1, Complaint.FOUL_WATER: -12, Complaint.SICK: -20, Complaint.MARSH_AIR: -8,
 	Complaint.BAD_FOOD: -18, Complaint.NO_SABBATH: -5, Complaint.UNBURIED: -15, Complaint.WHIPPED: -30, Complaint.NO_WORK_NO_FOOD: -20,
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
-	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.LONELY: -8, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10, Complaint.ROBBED: -12,
+	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10, Complaint.ROBBED: -12,
 }
-## With no company they mind it a point more for every so many days, up to a most. Where people choose their own work.
-const LONELIER_EVERY := 4
-const LONELY_MOST := -20
 const HOME_LIFTS := 10  ## Morale that a house of their own makes up for, there.
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -328,7 +325,7 @@ const WARN_COLD := 25  ## Percent of everyone who still eat cold, before they ta
 const WARN_LONDON := 150  ## Days before anyone expects much to have been done.
 
 ## Good things that people say. They only tell the player what is going well.
-enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME, LIKES_IT, SHARED, GOOD_MEAL, HEARTY_MEAL, REFRESHED, COMPANY, FAITH, NURSED }
+enum Pleasure { HOT_MEAL, ROOF, GOOD_AT_IT, HARVEST, EXPLORERS, PRAYERS, SABBATH, RESTED, BREAD, OWN_HOME, LIKES_IT, SHARED, GOOD_MEAL, HEARTY_MEAL, REFRESHED, TREAT, FAITH, NURSED }
 
 ## The chapel. Within so many tiles of one, grief, mourning and sickness weigh this
 ## much, as a percentage, or less while the chaplain serves it.
@@ -357,7 +354,7 @@ const GLAD := {
 	Pleasure.EXPLORERS: 2, Pleasure.PRAYERS: 3, Pleasure.SABBATH: 6, Pleasure.RESTED: 4,
 	Pleasure.OWN_HOME: 6, Pleasure.LIKES_IT: 2, Pleasure.SHARED: 3,
 	Pleasure.GOOD_MEAL: 5, Pleasure.HEARTY_MEAL: 8,
-	Pleasure.REFRESHED: 2, Pleasure.COMPANY: 4, Pleasure.FAITH: 3, Pleasure.NURSED: 4,
+	Pleasure.REFRESHED: 2, Pleasure.TREAT: 4, Pleasure.FAITH: 3, Pleasure.NURSED: 4,
 }
 ## Low spirits bring on sickness and kill: at morale 0, the odds of falling sick are
 ## GLOOM_SICKENS percent higher, and of dying of it GLOOM_KILLS points higher. Each point
@@ -737,11 +734,12 @@ const OUTPOST_REACH := 15
 
 ## People would sooner eat cold food this close to them than walk farther to a cook fire.
 const EATS_WITHIN := 15.0
-## On trial: how far a bed, a church and a public house count for a place of work, and how far from it people will sleep. Food is as far as
+## On trial: how far a bed and a church count for a place of work, and how far from it people will sleep. Food is as far as
 ## anyone goes to eat.
 const NEEDS_WITHIN := 10.0
 const CHAPEL_WITHIN := 20.0  ## The same for a chapel, so that it is worth building once there is a sail to pray under.
-const PINS_WITHIN := 7.0  ## The same for a nine-pin court, on trial: who comes to it, and which places it counts for.
+const PUBLIC_HOUSE_WITHIN := 20.0  ## On trial: how far people come to a public house,
+const PINS_WITHIN := 7.0  ## and to a nine-pin court.
 const PACKS := 2 * EAT_AFTER  ## Food that people take along to work farther than that from any. Two meals.
 const IDLE_EATS_WITHIN := 30.0  ## The same for those with no work, who have the time.
 ## What cooks could turn out feeds only this many in a hundred of the people it might, as
@@ -976,6 +974,8 @@ const ROOT_FOR := 5  ## They think of it when so many are sick.
 
 ## What they teach.
 const WEIR_CATCH := 150  ## Percent.
+const WEIR_HANDS := 2  ## Where people choose their own work, so many work a weir,
+const WEIR_TIMES := 3  ## each catching as much as this many with a net.
 const WEIR_BREEDS := 140  ## Percent. A weir lets the small ones through.
 const BEANS_HARVEST := 120  ## Percent.
 const BEANS_HOEING := 70  ## Percent. Beans shade out the weeds.

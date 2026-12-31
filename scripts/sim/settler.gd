@@ -84,10 +84,11 @@ var hunger := 0  ## Since they were last full. See Balance.MEAL.
 var burned := 0  ## The same, but since their last meal.
 var since_meal := 0  ## Ticks since their last meal.
 var meal := 0  ## Ticks of eating left.
-## How much rest, company and faith they have, out of 100, by Needs.Need. What they have gone to get, how many ticks
+## How much rest and faith they have, out of 100, by Needs.Need. What they have gone to get, how many ticks
 ## longer they stay, and how much of it they will have then. See needs.gd.
-var needs: Array[int] = [80, 60, 60]
-var lonely_for := 0  ## Days that they have had no company to speak of.
+var needs: Array[int] = [80, 60]
+var cheer := 0  ## Morale that the last treat they had is worth, such as an evening at a public house,
+var cheered_until := 0  ## and the day that it wears off.
 var seeks := 0
 var ale_until := 0  ## The day that the good of the ale they last drank wears off. See public_house.gd.
 var staying := 0
@@ -306,7 +307,8 @@ func to_dict() -> Dictionary:
 		"since_meal": since_meal,
 		"meal": meal,
 		"needs": needs.duplicate(),
-		"lonely_for": lonely_for,
+		"cheer": cheer,
+		"cheered_until": cheered_until,
 		"seeks": seeks,
 		"ale_until": ale_until,
 		"staying": staying,
@@ -376,7 +378,8 @@ func from_dict(data: Dictionary) -> void:
 	burned = int(data["burned"])
 	since_meal = int(data["since_meal"])
 	meal = int(data["meal"])
-	lonely_for = int(data["lonely_for"])
+	cheer = int(data["cheer"])
+	cheered_until = int(data["cheered_until"])
 	for i in needs.size():
 		needs[i] = int(data["needs"][i])
 	seeks = int(data["seeks"])

@@ -52,7 +52,7 @@ func _init() -> void:
 	body.add_child(walking)
 
 
-## `of` is which of the four matter to it, and `has` those that it would have near. What it `says` is of the place itself, in
+## `of` is which of the three matter to it, and `has` those that it would have near. What it `says` is of the place itself, in
 ## the color of the outline on the map, and `nearby` what it would do to others.
 func show_place(title: String, has: Array[JobRating.Part], of: Array[JobRating.Part], serves: String, says: String, look: Color, nearby: String) -> void:
 	show()

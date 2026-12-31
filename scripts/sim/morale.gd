@@ -25,6 +25,7 @@ const Crime := preload("res://scripts/sim/crime.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Households := preload("res://scripts/sim/households.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 
 
 ## What a chapel nearby makes easier to bear.
@@ -34,8 +35,8 @@ const EASED_AT_CHAPEL: Array[B.Complaint] = [B.Complaint.GRIEF, B.Complaint.DEAT
 const ON_THEIR_OWN: Array[B.Complaint] = [B.Complaint.SICK, B.Complaint.GRIEF, B.Complaint.MARSH_AIR, B.Complaint.HUNGRY, B.Complaint.STARVING]
 
 ## By Needs.Need: what they say when they have none of it, and when they have plenty.
-const WANTING: Array[B.Complaint] = [B.Complaint.WEARY, B.Complaint.LONELY, B.Complaint.NO_PRAYERS]
-const GLAD_OF: Array[B.Pleasure] = [B.Pleasure.REFRESHED, B.Pleasure.COMPANY, B.Pleasure.FAITH]
+const WANTING: Array[B.Complaint] = [B.Complaint.WEARY, B.Complaint.NO_PRAYERS]
+const GLAD_OF: Array[B.Pleasure] = [B.Pleasure.REFRESHED, B.Pleasure.FAITH]
 
 
 ## Everything someone has to complain about, as a Complaint and the points it costs
@@ -107,8 +108,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	if sim.picks_work and settler.site >= 0:
 		for need: int in WANTING.size():
 			if settler.needs[need] < Needs.BARE:
-				var more := settler.lonely_for / B.LONELIER_EVERY if need == Needs.Need.COMPANY else 0
-				add.call(WANTING[need], maxi(B.LONELY_MOST, B.COMPLAINTS[WANTING[need]] - more))
+				add.call(WANTING[need], B.COMPLAINTS[WANTING[need]])
 		if Cards.has(sim, Cards.Card.PLANTERS) and not Homesteads.is_planter(sim, settler) and sim.settler_by_id(settler.spouse) != null:
 			add.call(B.Complaint.NO_HOME, B.COMPLAINTS[B.Complaint.NO_HOME])
 		if misses_chapel(sim) and Worship.has_sail(sim):  # Those with nowhere at all to pray long for it anyway.
@@ -159,6 +159,8 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 		for need: int in GLAD_OF.size():
 			if settler.needs[need] >= Needs.GLAD:
 				found.append(GLAD_OF[need])
+		if Needs.is_cheered(sim, settler):
+			found.append(B.Pleasure.TREAT)
 		if settler.sick > 0 and Needs.is_nursed(sim, settler):
 			found.append(B.Pleasure.NURSED)
 	if Worship.is_rest_day(sim):
@@ -180,6 +182,8 @@ static func morale_ahead(sim: Colony, settler: Settler) -> int:
 		return clampi(total + B.HOME_LIFTS, 0, 100)
 	if sim.picks_work and Households.house_of(sim, settler) != null:
 		total += B.HOME_LIFTS
+	if Needs.is_cheered(sim, settler):
+		total += settler.cheer
 	var most := 100
 	if sim.picks_work and is_stricken(sim):
 		most = B.STRICKEN_MOST
@@ -199,9 +203,9 @@ static func is_stricken(sim: Colony) -> bool:
 	return dead_share(sim) > B.STRICKEN or Health.count_sick(sim) * 100 / maxi(1, sim.settlers.size()) > B.STRICKEN
 
 
-## Whether people have been here long enough to want a proper church, and there is none that they can use.
+## Whether people have been here long enough, in what is more than a camp, to want a proper church, and there is none that they can use.
 static func misses_chapel(sim: Colony) -> bool:
-	if not sim.picks_work or sim.day() < B.CHAPEL_FROM:
+	if not sim.picks_work or sim.day() < B.CHAPEL_FROM or Ranks.rank(sim) < Ranks.Rank.SETTLEMENT:
 		return false
 	return not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.CHAPEL and each.done and not each.is_shut())
 

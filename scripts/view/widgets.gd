@@ -97,6 +97,10 @@ const ORDERS := {
 	Orders.Order.HARVEST: "Harvest %d barrels of corn" % B.ORDER_HARVEST,
 	Orders.Order.STORES: "Have %d barrels of food in store" % B.ORDER_STORES,
 	Orders.Order.GOLD: "Load the ship with %d loads of gold ore" % B.ORDER_ORE,
+	Orders.Order.LUMBER_CAMPS: "Build %d lumber camps" % Orders.LUMBER_CAMPS,
+	Orders.Order.FORT: "Finish the palisade by %s",
+	Orders.Order.COOK_FIRE: "Build a cook fire",
+	Orders.Order.TAR: "Have %d barrels of tar ready for the supply ship" % Exports.CARGO,
 	Orders.Order.SABBATH: "Build a chapel, and keep the Sabbath",
 }
 
@@ -303,7 +307,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.SPLIT:
 		return "no lumber to split" if Clapboard.lacks_wood(sim, site) else "splitting clapboard"
 	if site.job() == Defs.Job.BOARD:
-		return "becoming a kitchen" if site.upgrading else FITTING[site.kind] if site.fitting else "building carts" if site.carting else "clapboard is going on its walls"
+		return ("becoming a %s" % Defs.DEFS[Defs.BECOMES[site.kind]]["name"].to_lower()) if site.upgrading else FITTING[site.kind] if site.fitting else "building carts" if site.carting else "building a weir" if site.staking else "clapboard is going on its walls"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -385,8 +389,8 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["needs a ship", "Nobody here knows how to make one. Somebody off a ship might."]
 		Defs.Unlock.STORE:
 			return ["needs a storehouse", "Build a storehouse first."]
-		Defs.Unlock.TOWN:
-			return ["needs a town", "London will want tar once your colony is a town."]
+		Defs.Unlock.RANK:
+			return ["needs a town", "Your colony isn't a town yet."]
 		Defs.Unlock.FIRE:
 			return ["needs a cook fire", "Build a cook fire first."]
 		Defs.Unlock.WAR, Defs.Unlock.RAID:
@@ -439,8 +443,9 @@ const PURPOSES := {
 	Defs.CHAPEL: "Somewhere to pray, which eases grief.",
 	Defs.SAIL_CHURCH: "An old sail between trees, to pray under until there is a church.",
 	Defs.WORKSHOP: "Carpenters who look over every building in town, and fix what breaks down. A wheelwright or a joiner needs one too.",
-	Defs.PUBLIC_HOUSE: "Ale and good company. Its keepers brew the ale out of wheat.",
-	Defs.NINE_PINS: "Company for those near it, when it is dry and warm. On Saturdays there is a match, and all who are near stop to watch.",
+	Defs.PUBLIC_HOUSE: "An evening here lifts people's spirits for a week. Its keepers brew ale out of wheat.",
+	Defs.NINE_PINS: "A game lifts people's spirits for a week, when it is dry and warm. On Saturdays there is a match, and all who are near stop to watch.",
+	Defs.SICK_TENT: "Somewhere for the sick to lie, away from the rest.",
 	Defs.SICK_HOUSE: "Beds for the sick. Fewer die there, and fewer still with somebody to nurse them.",
 	Defs.WATCH_HOUSE: "Armed men, to guard the stores near it.",
 	Defs.HUNTING_CAMP: "Hunts whatever lives in the woods and marshes near it.",
@@ -459,6 +464,7 @@ const PURPOSES := {
 ## Those that are for something else where people choose their own work.
 const PURPOSES_THERE := {
 	Defs.WATCH_HOUSE: "Hire men to walk rounds of the stores and public houses. They catch the thieves that they see.",
+	Defs.SICK_TENT: "The sick come here from anywhere in town, so that nobody at home catches it. Keep it away from homes and wells. It cures nobody.",
 	Defs.SICK_HOUSE: "The sick come here from anywhere in town, so that nobody at home catches it. Keep it away from homes and wells. Fewer die, and nurses, whom you hire, get them well sooner.",
 	Defs.WORKSHOP: "Hire carpenters, who look over every building in town and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.FIELD: "Peas, corn, beans or wheat, each in its season. Dark earth is best.",
@@ -475,6 +481,8 @@ const SOLDIER := "Captain Hale, an old soldier"
 const SAILOR := "Ned Pascoe, ship's master"
 const ENGINEER := "Tobias Reeve, engineer"
 const NEWPORT := "Captain Christopher Newport"
+const SMITH := "Captain John Smith"
+const KENDALL := "Captain George Kendall"
 
 
 ## What a party is doing, as "18 people on the way out, home in about 5 days".
@@ -669,8 +677,10 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 				return "rebuilding the %s" % site.title().to_lower()
 			if site.carting:
 				return "building carts, %s" % place
+			if site.staking:
+				return "building a weir, %s" % place
 			if site.upgrading:
-				return "building ovens, %s" % place
+				return ("building ovens, %s" if site.kind == Defs.COOK_FIRE else "building walls and beds, %s") % place
 			if site.fitting:
 				return "%s, %s" % [FITTING[site.kind], place]
 			if site.boarding:
@@ -776,12 +786,13 @@ const GROUPS := {Health.Group.WATER: "foul water", Health.Group.AIR: "bad air", 
 
 ## What the four do to a building, and what a building that does it would do to so many.
 const SUFFERS := {
-	Nuisance.Kind.HOGS: "Too close to the hogs. People here would fall sick more often", Nuisance.Kind.GRAVES: "Too close to the graves. The water would be foul",
+	Nuisance.Kind.HOGS: "Too close to the hogs. People here would fall sick more often",
 	Nuisance.Kind.SMOKE: "Too close to the smoke. People would rest less", Nuisance.Kind.RATS: "rats would come over from the stores",
-	Nuisance.Kind.SICK: "Too close to the sick house. Sickness would spread from it",
+	Nuisance.Kind.SICK: "Too close to the sick. Sickness would spread from it",
 }
+const FOULS := {Nuisance.Kind.HOGS: "hogs", Nuisance.Kind.SICK: "sick"}  ## What gets into a well.
 const DOES := {
-	Nuisance.Kind.HOGS: "the hogs would sicken people at %s", Nuisance.Kind.GRAVES: "the graves would foul %s",
+	Nuisance.Kind.HOGS: "the hogs would sicken people at %s",
 	Nuisance.Kind.SMOKE: "the smoke would keep people awake at %s", Nuisance.Kind.RATS: "its rats would get into %s",
 	Nuisance.Kind.SICK: "sickness would spread to %s",
 }
@@ -792,7 +803,7 @@ const DOES := {
 static func too_close(sim: Colony, plan: Building) -> String:
 	for each in Nuisance.at(sim, plan, true):
 		if each != Nuisance.Kind.RATS:
-			return SUFFERS[each]
+			return SUFFERS[each] if plan.kind != Defs.WELL else "Too close to the %s. The water would be foul" % FOULS[each]
 	return ""
 
 
@@ -803,7 +814,10 @@ static func nearby(sim: Colony, plan: Building) -> String:
 	var harmed := Nuisance.harmed_by(sim, plan.kind, plan.rect())
 	if harmed.is_empty():
 		return ""
-	return DOES[Nuisance.of(sim, plan.kind)] % ("the %s" % harmed[0].title().to_lower() if harmed.size() == 1 else "%d buildings" % harmed.size())
+	var nuisance := Nuisance.of(sim, plan.kind)
+	if FOULS.has(nuisance) and harmed.all(func(each: Building) -> bool: return each.kind == Defs.WELL):
+		return "the %s would foul the well" % FOULS[nuisance]
+	return DOES[nuisance] % ("the %s" % harmed[0].title().to_lower() if harmed.size() == 1 else "%d buildings" % harmed.size())
 
 
 static func sick_from(settler: Settler) -> String:
@@ -903,7 +917,6 @@ const COMPLAINTS := {
 	B.Complaint.UNWED: "There are women here to marry, and no chapel to be married in",
 	B.Complaint.NO_CHAPEL: "A sail in the trees is no church",
 	B.Complaint.WEARY: "I could sleep for a week",
-	B.Complaint.LONELY: "There's nothing to do here but work",
 	B.Complaint.NO_PRAYERS: "It's long since I heard a prayer",
 	B.Complaint.RATS: "Rats ran over me in the night",
 }
@@ -923,7 +936,7 @@ const PLEASURES := {
 	B.Pleasure.OWN_HOME: "It's good to have a home, and corn in the loft",
 	B.Pleasure.LIKES_IT: "I like this work",
 	B.Pleasure.REFRESHED: "I slept well",
-	B.Pleasure.COMPANY: "Good company",
+	B.Pleasure.TREAT: "That was a merry evening",
 	B.Pleasure.FAITH: "I have said my prayers",
 	B.Pleasure.NURSED: "They are taking good care of me",
 	B.Pleasure.SHARED: "The governor shared his own wine with us",
@@ -1373,13 +1386,21 @@ static func order_text(sim: Colony, order: int) -> String:
 			return "Explore up and down the %s River" % sim.map.water if sim.map.upstream != Vector2i.ZERO else "Explore the river"
 		Orders.Order.SURVIVORS:
 			return ORDERS[order] % (Orders.survivors_wanted(sim) - 1)
+		Orders.Order.FORT:
+			return ORDERS[order] % Calendar.text((sim.tick_count + sim.ship.ticks_left) / B.TICKS_PER_DAY).trim_suffix(" 1607")
+		Orders.Order.HOUSES when sim.picks_work:
+			return "Have a bed for every man"
+		Orders.Order.FIELDS when sim.picks_work:  # Of whatever the player likes.
+			return "Have %d fields" % B.ORDER_FIELDS
+		Orders.Order.HARVEST when sim.picks_work:
+			return "Harvest %d barrels from your fields" % B.ORDER_HARVEST
 	return ORDERS[order]
 
 
 ## What the colony is called, by Ranks.Rank, and what each brings.
 const RANKS: Array[String] = ["Camp", "Settlement", "Town", "Chartered town"]
 const RANK_BRINGS: Array[String] = [
-	"", "Word of it will bring others. A swineherd, a gunner, an interpreter, a turner, planters or a tobacco grower may offer to stay off the next ships.",
+	"", "You can lay roads now, on which people walk twice as fast. Word of the place will bring others. A chaplain, a swineherd, a gunner, an interpreter, a turner, planters or a tobacco grower may offer to stay off the next ships.",
 	"London will send bigger ships, with twice as many people and as much copper. But the investors now want a profit, and tar and tobacco sell well.", "You have won.",
 ]
 
@@ -1433,9 +1454,11 @@ static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
 
 
 ## The list for the next rank, each ticked or with how far along it is.
-static func fill_goals(list: VBoxContainer, sim: Colony, width: float) -> void:
+static func fill_goals(list: VBoxContainer, sim: Colony, width: float, without: Array[Ranks.Goal] = []) -> void:
 	clear(list)
 	for goal in Ranks.goals(sim):
+		if without.has(goal):
+			continue
 		var count := Ranks.progress(sim, goal)
 		var is_done := count.x >= count.y
 		list.add_child(ticked_row(goal_text(sim, goal), is_done, "" if is_done or count.y == 1 else "%d of %d" % [count.x, count.y], width))
@@ -1447,19 +1470,44 @@ const BONUS := "Have %d loads of clapboard ready for the supply ship" % B.BONUS_
 
 ## One of them, ticked if it is done, with a note of how far it is.
 static func order_row(sim: Colony, order: int, is_met: bool, note: String, width: float) -> HBoxContainer:
-	return ticked_row(order_text(sim, order), is_met, note, width)
+	return ticked_row(order_text(sim, order), is_met, note, width, is_met)
 
 
-static func ticked_row(words: String, is_met: bool, note: String, width: float) -> HBoxContainer:
+## What there is to say of how far along one is, such as "3 of 10".
+static func order_note(sim: Colony, order: int) -> String:
+	var count := Orders.progress(sim, order)
+	if order == Orders.Order.SURVIVORS:
+		return "%d alive" % count.x
+	return "" if count.y == 1 else "%d of %d" % [mini(count.x, count.y), count.y]
+
+
+## Words with a line through them, once what they ask for is done.
+static func struck(words: String, color: Color, width: float) -> RichTextLabel:
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.fit_content = true
+	text.scroll_active = false
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.custom_minimum_size.x = width
+	text.add_theme_color_override("default_color", color)
+	text.text = "[s]%s[/s]" % words
+	return text
+
+
+static func ticked_row(words: String, is_met: bool, note: String, width: float, is_struck := false) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	var mark := picture()
 	mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	mark.texture = icon("box_ticked" if is_met else "box")
 	row.add_child(mark)
-	var text := paragraph(width - ICON_SIZE - 10.0 - (NOTE_WIDTH + 10.0 if note != "" else 0.0))
-	text.text = words
-	row.add_child(text)
+	var room := width - ICON_SIZE - 10.0 - (NOTE_WIDTH + 10.0 if note != "" else 0.0)
+	if is_struck:
+		row.add_child(struck(words, INK_FADED, room))
+	else:
+		var text := paragraph(room)
+		text.text = words
+		row.add_child(text)
 	if note != "":
 		var beside := label(note)
 		beside.custom_minimum_size.x = NOTE_WIDTH

@@ -47,7 +47,7 @@ static func weigh(sim: Colony, news_from_home := false) -> Array[Array]:
 	var done := orders.filter(func(order: Orders.Order) -> bool: return Orders.is_met(sim, order)).size()
 	add.call(Matter.ORDERS_DONE, done * B.FOR_AN_ORDER, done)
 	add.call(Matter.ORDERS_MISSED, (orders.size() - done) * B.AGAINST_AN_ORDER, orders.size() - done)
-	if not Ranks.goals(sim).is_empty():
+	if not Orders.are_given(sim) and not Ranks.goals(sim).is_empty():
 		add.call(Matter.PROGRESS, B.FOR_PROGRESS if sim.ticked_lately > 0 else 0, sim.ticked_lately)
 		add.call(Matter.NO_PROGRESS, B.AGAINST_NO_PROGRESS if sim.ticked_lately == 0 else 0, 0)
 	var bonus := Orders.bonus(sim)
@@ -141,7 +141,7 @@ static func judge(sim: Colony, is_last := false) -> void:
 
 ## The end of the three years. There is no term where the colony works its way up instead: see ranks.gd.
 static func new_day(sim: Colony) -> void:
-	if sim.day() == B.TERM_DAYS and not sim.picks_work:
+	if sim.day() == B.TERM_DAYS and Orders.are_given(sim):
 		judge(sim, true)
 
 

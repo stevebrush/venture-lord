@@ -21,6 +21,10 @@ static func of(who: String) -> Texture2D:
 			return engineer()
 		Widgets.NEWPORT:
 			return captain()
+		Widgets.SMITH:
+			return smith()
+		Widgets.KENDALL:
+			return kendall()
 	return soldier()
 
 
@@ -159,6 +163,61 @@ static func captain() -> Texture2D:
 			pen.ellipse(Vector2(20 + i * 3.2, -50 - i * 2.6 + i * i * 0.42), Vector2(5.6 - i * 0.4, 4.6 - i * 0.3), LINEN.darkened(0.04 * (i % 2)))
 		_made["captain"] = pen.finish()["texture"]
 	return _made["captain"]
+
+
+## Captain Smith: 27, a farmer's son and a soldier, bareheaded, with a full brown beard and a steel gorget.
+static func smith() -> Texture2D:
+	if not _made.has("smith"):
+		var pen := Pen.new(SIZE, Vector2(SIZE) * 0.5)
+		const SKIN := Color(0.80, 0.58, 0.45)
+		const HAIR := Color(0.45, 0.26, 0.14)
+		const COAT := Color(0.42, 0.33, 0.20)
+		const STEEL := Color(0.55, 0.58, 0.61)
+		_palisade(pen)
+		_coat(pen, SKIN, COAT)
+		pen.poly([Vector2(-20, 30), Vector2(20, 30), Vector2(33, 44), Vector2(18, 58), Vector2(0, 63), Vector2(-18, 58), Vector2(-33, 44)], STEEL.darkened(0.28))
+		pen.poly([Vector2(-19, 30), Vector2(17, 30), Vector2(29, 43), Vector2(15, 55), Vector2(0, 60), Vector2(-17, 55), Vector2(-31, 43)], STEEL)
+		pen.poly([Vector2(-26, -20), Vector2(-30, -44), Vector2(-18, -62), Vector2(2, -67), Vector2(20, -61), Vector2(30, -43), Vector2(26, -20)], HAIR.darkened(0.12))
+		_face(pen, SKIN, HAIR)
+		pen.poly([Vector2(-26, -30), Vector2(-27, -46), Vector2(-14, -60), Vector2(6, -62), Vector2(22, -54), Vector2(27, -30), Vector2(18, -39), Vector2(2, -43), Vector2(-14, -38)], HAIR)
+		pen.poly([Vector2(-25, -6), Vector2(-18, 7), Vector2(-9, 9), Vector2(9, 9), Vector2(18, 7), Vector2(25, -6), Vector2(24, 17), Vector2(14, 34), Vector2(0, 40), Vector2(-14, 34), Vector2(-24, 17)], HAIR)
+		for i in 6:
+			pen.line(Vector2(-13 + i * 5, 18), Vector2(-10 + i * 4, 33), 1.0, HAIR.lightened(0.14))
+		_mouth(pen, HAIR.lightened(0.1))
+		_made["smith"] = pen.finish()["texture"]
+	return _made["smith"]
+
+
+## Captain Kendall, of the council, who had the boughs laid: neat, dark and thin, in black and a plain collar.
+static func kendall() -> Texture2D:
+	if not _made.has("kendall"):
+		var pen := Pen.new(SIZE, Vector2(SIZE) * 0.5)
+		const SKIN := Color(0.85, 0.68, 0.57)
+		const HAIR := Color(0.17, 0.13, 0.12)
+		const COAT := Color(0.17, 0.18, 0.22)
+		const LINEN := Color(0.92, 0.89, 0.82)
+		_sea(pen)
+		_coat(pen, SKIN, COAT)
+		for side: float in [-1.0, 1.0]:
+			pen.poly([Vector2(3 * side, 30), Vector2(20 * side, 30), Vector2(33 * side, 46), Vector2(8 * side, 56)], LINEN.darkened(0.05 + 0.08 * float(side > 0.0)))
+			pen.poly([Vector2(20 * side, -36), Vector2(29 * side, -30), Vector2(30 * side, 0), Vector2(23 * side, 12), Vector2(18 * side, 8)], HAIR.darkened(0.1))
+		pen.poly([Vector2(-26, -26), Vector2(-28, -46), Vector2(-16, -62), Vector2(4, -65), Vector2(21, -58), Vector2(28, -42), Vector2(26, -26)], HAIR)
+		_face(pen, SKIN, HAIR)
+		pen.poly([Vector2(-26, -28), Vector2(-24, -48), Vector2(-4, -56), Vector2(16, -52), Vector2(26, -28), Vector2(12, -41), Vector2(-8, -42)], HAIR)
+		pen.poly([Vector2(-5, 18), Vector2(5, 18), Vector2(4, 27), Vector2(0, 34), Vector2(-4, 27)], HAIR)
+		_mouth(pen, HAIR)
+		_made["kendall"] = pen.finish()["texture"]
+	return _made["kendall"]
+
+
+## A neck, and a coat buttoned down the front.
+static func _coat(pen: Pen, skin: Color, coat: Color) -> void:
+	pen.poly([Vector2(-14, 14), Vector2(14, 14), Vector2(17, 44), Vector2(-17, 44)], skin.darkened(0.2))
+	pen.poly([Vector2(-18, 36), Vector2(18, 36), Vector2(46, 48), Vector2(58, 66), Vector2(62, 92), Vector2(-62, 92), Vector2(-58, 66), Vector2(-46, 48)], coat)
+	pen.poly([Vector2(18, 36), Vector2(46, 48), Vector2(58, 66), Vector2(62, 92), Vector2(38, 92), Vector2(33, 60)], coat.darkened(0.25))
+	pen.line(Vector2(0, 46), Vector2(0, 92), 1.5, coat.darkened(0.4))
+	for i in 4:
+		pen.ellipse(Vector2(4, 62 + i * 9), Vector2(1.8, 1.8), Color(0.72, 0.62, 0.38))
 
 
 ## Tobias Reeve: bareheaded and bald on top, with a ruff, a square and a roll of plans, and

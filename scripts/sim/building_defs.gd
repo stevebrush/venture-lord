@@ -31,6 +31,7 @@ const SAIL_CHURCH := "sail_church"
 const WATCHTOWER := "watchtower"
 const PUBLIC_HOUSE := "public_house"
 const SICK_HOUSE := "sick_house"
+const SICK_TENT := "sick_tent"
 const NINE_PINS := "nine_pins"
 const WORKSHOP := "workshop"
 const HOMESTEAD := "homestead"
@@ -50,11 +51,16 @@ const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
 ## How many may work in some places where people choose their own work, in place of "workers". Fishing stages and hunter's camps
 ## aren't among them, as more people there would only take the last of the fish and the deer.
 const CREWS := {LUMBER_CAMP: 12, TAR_KILN: 8, FIELD: 8, WATCH_HOUSE: 4}
-const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, SICK_HOUSE, TAR_KILN]
+const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, SICK_TENT, SICK_HOUSE, TAR_KILN]
 
-## What nobody builds there: a cook fire is made into a kitchen, water comes from wells, and clapboard is lumber.
+## What some buildings are made into where they stand, once somebody knows how. See upgrades.gd.
+const BECOMES := {COOK_FIRE: KITCHEN, SICK_TENT: SICK_HOUSE}
+## Where the sick lie.
+const WARDS: Array[String] = [SICK_TENT, SICK_HOUSE]
+
+## What nobody builds there: a cook fire is made into a kitchen and a sick tent into a sick house, water comes from wells, and clapboard is lumber.
 ## Homesteads, and cabins for those who work far out, take the place of houses.
-const NOT_THERE: Array[String] = [KITCHEN, WATER_HOUSE, CLAPBOARD_YARD, HOUSE]
+const NOT_THERE: Array[String] = [KITCHEN, SICK_HOUSE, WATER_HOUSE, CLAPBOARD_YARD, HOUSE]
 
 ## What stands at the water's edge. Everything else keeps back from it.
 const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
@@ -88,7 +94,7 @@ const HARD_LABOR: Array[Work] = [Work.FELLING, Work.BUILDING, Work.FARMING]
 ## WAR is trouble with the neighbors. HOGS is having some. SPRING is knowing of clean water to fetch.
 ## CARD is somebody off a ship who knows how, in Survival, and STORE a storehouse. See cards.gd.
 ## SHIP is one that hasn't come yet, at Jamestown. See OPENS in voyages.gd.
-enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, TOLD, WAR, HOGS, SPRING, RAID, CARD, STORE, FIRE, TOWN }
+enum Unlock { NONE, SEED, DEATH, LATER, TROUBLE, PLANS, GOLD, SHIP, TOLD, WAR, HOGS, SPRING, RAID, CARD, STORE, FIRE, RANK }
 
 ## timber: loads it costs, which the colony must have before starting. work: person-ticks to build.
 ## workers: how many people it takes to start it. If it loses some later, the rest
@@ -172,7 +178,7 @@ const DEFS := {
 		"load_barrels": B.OVEN_BARRELS_PER_LOAD,
 	},
 	FISHING_STAGE: {
-		"name": "Fishing stage",
+		"name": "Seine landing",
 		"size": Vector2i(2, 2),
 		"timber": 15,
 		"work": 20 * B.TICKS_PER_DAY,
@@ -404,6 +410,21 @@ const DEFS := {
 		"covered": false,
 		"homes": 0,
 		"open": true,
+	},
+	# Somewhere for the sick to lie away from everyone else, and no more than that. It is made into a sick house. See upgrades.gd.
+	SICK_TENT: {
+		"name": "Sick tent",
+		"size": Vector2i(3, 2),
+		"timber": 6,
+		"work": 6 * B.TICKS_PER_DAY,
+		"workers": 4,
+		"workers_fewest": 1,
+		"job": Job.NONE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": false,
+		"homes": 0,
 	},
 	# A long room of beds. In 1611 they built one at Henrico with eighty of them. See needs.gd.
 	SICK_HOUSE: {

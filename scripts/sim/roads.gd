@@ -13,6 +13,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Town := preload("res://scripts/sim/town.gd")
@@ -24,6 +25,14 @@ const DIG := 2 * B.TICKS_PER_DAY  ## To get a stump out,
 const LAY := 2 * B.TICKS_PER_DAY  ## and to level a cell and tread it down.
 const AS_MEASURED := 2  ## Days that it really takes for each day of work, with the walking, meals and nights between.
 const LOGS := 1  ## Loads of lumber for a cell of marsh.
+
+
+## Whether anyone lays them yet. A camp only has the paths that people wear. It takes a settlement, or at Jamestown the first
+## ship from England.
+static func are_known(sim: Colony) -> bool:
+	if not sim.picks_work:
+		return false
+	return sim.unlock_all or Ranks.rank(sim) >= Ranks.Rank.SETTLEMENT or sim.ship.is_real and not sim.ship.landings.is_empty()
 
 
 # --- Planning ------------------------------------------------------------------
@@ -89,8 +98,8 @@ static func lumber_for(sim: Colony, cells: Array[Vector2i]) -> int:
 
 ## The player has drawn one. Whatever is in its way is left out.
 static func plan(sim: Colony, cells: Array[Vector2i]) -> String:
-	if not sim.picks_work:
-		return "There are no roads here."
+	if not are_known(sim):
+		return "Nobody lays roads for a camp." if sim.picks_work else "There are no roads here."
 	var fit := can_have(sim, cells)
 	if fit.is_empty():
 		for cell in cells:

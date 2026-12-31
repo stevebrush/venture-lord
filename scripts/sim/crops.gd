@@ -64,7 +64,7 @@ static func start(sim: Colony) -> void:
 	if sim.seeds.any(func(each: int) -> bool: return each > 0):
 		return
 	take_in(sim, FROM_ENGLAND)
-	sim.casks = PublicHouse.CASKS_FROM_ENGLAND
+	sim.casks = PublicHouse.CASKS_FROM_ENGLAND if PublicHouse.are_there(sim) else 0
 	for building in sim.buildings:
 		if building.amount(B.Good.SEED) > 0:
 			from_neighbors(sim, building.amount(B.Good.SEED))

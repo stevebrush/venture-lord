@@ -7,7 +7,7 @@ extends RefCounted
 ## set in order, and the river discovered; then a watch kept, corn sown, trade with
 ## the people of the country, and clapboard and barrel staves sent home to pay for it all.
 
-enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD, SURVIVORS, CLAPBOARD }
+enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD, SURVIVORS, CLAPBOARD, TAR, LUMBER_CAMPS, FORT, COOK_FIRE }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -15,7 +15,11 @@ const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Exports := preload("res://scripts/sim/exports.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Fort := preload("res://scripts/sim/fort.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
@@ -37,9 +41,30 @@ const JAMESTOWN_LISTS: Array[Array] = [
 ]
 
 
+## The same where people choose their own work, and there are no trips along the river, coopers or clapboard. The
+## second supply brought men from Germany and Poland to make pitch and tar.
+const CORE_LISTS: Array[Array] = [
+	[Order.COOK_FIRE, Order.STOREHOUSE, Order.HOUSES],
+	[Order.GOLD, Order.HOUSES, Order.FIELDS, Order.SABBATH],
+	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.WATCH, Order.TAR],
+]
+
+
+## What there is to do there before Newport sails. Nobody in London judges it: what comes of the wall is his cannon.
+const OPENING: Array[Order] = [Order.LUMBER_CAMPS, Order.FORT]
+const LUMBER_CAMPS := 2
+
+
+## Whether London gives any. In Survival there is only what the next rank takes. See ranks.gd.
+static func are_given(sim: Colony) -> bool:
+	return sim.ship.is_real or not sim.picks_work
+
+
 static func lists(sim: Colony) -> Array[Array]:
-	if sim.picks_work:  # There are none there, but only what the next rank takes. See ranks.gd.
+	if not are_given(sim):
 		return [[]]
+	if sim.picks_work:
+		return CORE_LISTS
 	return JAMESTOWN_LISTS if sim.ship.is_real else LISTS
 
 
@@ -73,6 +98,9 @@ static func newly_asked(sim: Colony) -> Array[String]:
 ## The orders to be carried out before the next ship.
 static func current(sim: Colony) -> Array[Order]:
 	var list: Array[Order] = []
+	if Story.is_opening(sim):
+		list.assign(OPENING.filter(func(order: Order) -> bool: return order != Order.FORT or Fort.is_told(sim)))
+		return list
 	var all := lists(sim)
 	var letters := sim.ship.with_letters().size()
 	list.assign(all[mini(letters, all.size() - 1)])
@@ -111,6 +139,12 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 	match order:
 		Order.STOREHOUSE:
 			return Vector2i(_count(sim, Defs.STOREHOUSE), 1)
+		Order.LUMBER_CAMPS:
+			return Vector2i(_count(sim, Defs.LUMBER_CAMP), LUMBER_CAMPS)
+		Order.FORT:
+			return Vector2i(int(Palisade.standing(sim).any(Fort.is_closed)), 1)
+		Order.COOK_FIRE:
+			return Vector2i(mini(1, _count(sim, Defs.COOK_FIRE) + _count(sim, Defs.KITCHEN)), 1)
 		Order.COUNTRY:
 			return Vector2i(int(Exploring.has_explored(sim, Expedition.Goal.TOWN)), 1)
 		Order.HOUSES:
@@ -138,6 +172,8 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 			return Vector2i(sim.settlers.size(), survivors_wanted(sim))
 		Order.STAVES:  # For the ship to take home.
 			return Vector2i(sim.staves, B.ORDER_STAVES)
+		Order.TAR:
+			return Vector2i(sim.tar, Exports.CARGO)
 		Order.CLAPBOARD:  # With what is aboard already, if a ship is waiting to be filled.
 			return Vector2i(sim.clapboard + Clapboard.sent(sim), B.ORDER_CLAPBOARD)
 		Order.GOLD:  # As far as anyone here can tell.

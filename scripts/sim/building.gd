@@ -57,7 +57,9 @@ var carting := false  ## A lumber camp whose people are building carts, with `ma
 var woods: Array[Vector2i] = []  ## For a lumber camp: see Woodcutting.woods(). Never saved.
 var woods_had := -1  ## How many trees there were on the map when that was worked out.
 var carted := false  ## They have them.
-var upgrading := false  ## A cook fire that is being made into a kitchen, with `making` for how far. See kitchens.gd.
+var staking := false  ## A seine landing whose people are building a weir, with `making` for how far. See weirs.gd.
+var has_weir := false
+var upgrading := false  ## Being made into something better, with `making` for how far. See upgrades.gd.
 var fitting := false  ## A storehouse or a well that is having what is in fittings.gd done to it, with `making` for how far.
 var patch := Vector2i(-1, -1)  ## Where the hogs of this pen are at work: its corner, or (-1, -1) while they are at home.
 var rooted := 0  ## How far along that is, out of HOGS_ROOT.
@@ -130,7 +132,7 @@ func job() -> Defs.Job:
 		return Defs.Job.BOARD
 	if broken:
 		return Defs.Job.NONE
-	if boarding or carting or upgrading or fitting:
+	if boarding or carting or staking or upgrading or fitting:
 		return Defs.Job.BOARD
 	if has_keeper and done:
 		return Defs.Job.HERD
@@ -304,11 +306,13 @@ func workers_fewest() -> int:
 ## moving what is at an outpost, or taking anything down.
 func _crew() -> Dictionary:
 	if upgrading:
-		return {"workers": Defs.DEFS[Defs.KITCHEN]["workers"], "workers_fewest": 1}
-	if boarding or fitting or renewing and not ruined:
+		return {"workers": Defs.DEFS[Defs.BECOMES[kind]]["workers"], "workers_fewest": 1}
+	if boarding or fitting or staking or renewing and not ruined:
 		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
 	if done and def().has("staff"):
 		return {"workers": def()["staff"], "workers_fewest": 1}
+	if has_weir and done and not dismantling and not emptying:
+		return {"workers": B.WEIR_HANDS, "workers_fewest": 1}
 	if done and has_keeper and not dismantling and not is_ruin():
 		return {"workers": 1, "workers_fewest": 1}
 	return Defs.DEFS[Defs.LANDING] if emptying or dismantling or is_ruin() or (done and kind == Defs.OUTPOST) else def()
@@ -331,7 +335,7 @@ func is_boggy_home() -> bool:
 
 ## Whether marsh does harm here to whoever lives, eats or lies sick in it. The last two only count where people choose their work.
 func is_bad_on_marsh(picks_work: bool) -> bool:
-	return is_boggy_home() or boggy and picks_work and kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.SICK_HOUSE]
+	return is_boggy_home() or boggy and picks_work and kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.SICK_TENT, Defs.SICK_HOUSE]
 
 
 ## Whether this is a storehouse on ground where food goes off sooner.
@@ -421,6 +425,8 @@ func to_dict() -> Dictionary:
 		"bricked": bricked,
 		"boarded_with_lumber": boarded_with_lumber,
 		"carting": carting,
+		"staking": staking,
+		"has_weir": has_weir,
 		"upgrading": upgrading,
 		"carted": carted,
 		"fitting": fitting,
@@ -510,6 +516,8 @@ func from_dict(data: Dictionary) -> void:
 	bricked = data["bricked"]
 	boarded_with_lumber = data["boarded_with_lumber"]
 	carting = data["carting"]
+	staking = data["staking"]
+	has_weir = data["has_weir"]
 	upgrading = data["upgrading"]
 	carted = data["carted"]
 	fitting = data["fitting"]

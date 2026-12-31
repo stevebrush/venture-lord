@@ -57,6 +57,7 @@ var told: Dictionary[Vector2i, bool] = {}
 ## Where the one spring comes up, far off, and the cells that its water runs down before the ground drinks it.
 var spring := Vector2i(-1, -1)
 var rill: Array[Vector2i] = []
+var fort: Array[Vector2i] = []  ## The corners of ground that is marked out for one, or none. See fort.gd.
 var glade := Vector2i(-1, -1)  ## Open ground behind the landing place. Only while the map is made.
 var explored := PackedByteArray()  ## 1 for each cell that anyone has ever seen.
 var explored_count := 0  ## Goes up as more is, so a view can tell when to look again.
@@ -580,6 +581,7 @@ func to_dict() -> Dictionary:
 		"rill": _as_pairs(rill),
 		"told": _cell_list(told.keys()),
 		"town": [town.x, town.y],
+		"fort": fort.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y]),
 		"houses": houses.map(func(each: Rect2i) -> Array:
 			return [each.position.x, each.position.y, each.size.x, each.size.y]),
 	}
@@ -624,6 +626,9 @@ func from_dict(data: Dictionary) -> void:
 	_read_pairs(data["rill"], rill)
 	_read_cells(data["told"], told)
 	town = Vector2i(int(data["town"][0]), int(data["town"][1]))
+	fort.clear()
+	for each: Array in data["fort"]:
+		fort.append(Vector2i(int(each[0]), int(each[1])))
 	houses.clear()
 	for each: Array in data["houses"]:
 		houses.append(Rect2i(int(each[0]), int(each[1]), int(each[2]), int(each[3])))

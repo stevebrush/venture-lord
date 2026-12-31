@@ -22,8 +22,9 @@ func _town() -> Colony:
 
 
 func _built(sim: Colony, kind: String, cells: int) -> Building:
-	var made := _place(sim, sim.map.landing + sim.map.inland() * cells, kind)
+	var made := _place(sim, sim.map.landing + sim.map.inland() * cells, Defs.SICK_TENT if kind == Defs.SICK_HOUSE else kind)
 	sim.apply_command({"type": "dev_finish", "id": made.id})
+	made.kind = kind  # Nobody builds a sick house but from a tent.
 	return made
 
 

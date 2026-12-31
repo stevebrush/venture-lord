@@ -121,17 +121,17 @@ func _look_at_bands(main: Main) -> void:
 	main.set_tool(Hud.Tool.LOOK)
 	main._selected = _put(sim, Defs.LUMBER_CAMP).id
 	main._show_effects(Vector2i.ZERO)
-	check_eq(main._map.bands._bands.size(), 4, "how many bands a work site that is chosen has")
-	sim.buildings.assign(sim.buildings.filter(func(each: Building) -> bool: return each.kind != Defs.PUBLIC_HOUSE))
+	check_eq(main._map.bands._bands.size(), 3, "how many bands a work site that is chosen has")
+	sim.buildings.assign(sim.buildings.filter(func(each: Building) -> bool: return each.kind != Defs.SAIL_CHURCH))
 	sim.revision += 1
 	main._show_effects(Vector2i.ZERO)
-	check(main._map.bands._bands[JobRating.Part.COMPANY]["torn"] >= 0.0, "a public house that isn't there has no snapped band")
-	# With none of the four anywhere, all of them can still be told apart.
+	check(main._map.bands._bands[JobRating.Part.FAITH]["torn"] >= 0.0, "a church that isn't there has no snapped band")
+	# With none of the three anywhere, all of them can still be told apart.
 	sim.buildings.assign(sim.buildings.filter(func(each: Building) -> bool: return JobRating.part_of(each.kind) < 0))
 	sim.revision += 1
 	main._show_effects(Vector2i.ZERO)
 	var angles := main._map.bands._bands.values().map(func(band: Dictionary) -> float: return band["angle"])
-	check_eq(angles.size(), 4, "how many bands there are with none of the four")
+	check_eq(angles.size(), 3, "how many bands there are with none of the three")
 	for i in angles.size():
 		for j in i:
 			check(absf(angle_difference(angles[i], angles[j])) > 0.5, "two bands cover each other: %s" % [angles])

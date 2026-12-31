@@ -9,6 +9,8 @@ const Crops := preload("res://scripts/sim/crops.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Place := preload("res://scripts/sim/place.gd")
@@ -51,25 +53,42 @@ func test_cards_what_there_is_at_the_landing() -> void:
 	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for" % kind)
 	check_eq(Construction.waits_for(sim, Defs.HOUSE), Defs.Unlock.LATER, "what a house waits for")
-	for kind: String in [Defs.FIELD, Defs.OUTPOST]:
-		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.STORE, "what a %s waits for" % kind)
+	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.STORE, "what a field waits for")
+	check_eq(Construction.waits_for(sim, Defs.OUTPOST), Defs.Unlock.RANK, "what an outpost waits for")
+	sim.war.is_on = true
+	check_eq(Construction.waits_for(sim, Defs.WATCHTOWER), Defs.Unlock.RANK, "what a watchtower waits for")
 	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.FIRE, "what a well waits for")
 	var fire := _built_near(sim, Defs.COOK_FIRE)
 	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.NONE, "what a well waits for once there is a cook fire")
 	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.STORE, "what a field waits for with only a cook fire")
 	var store := _built_near(sim, Defs.STOREHOUSE)
+	sim.tick_count = 1
 	Construction.note_opened(sim)
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "can_build" and item["kinds"].has(Defs.WELL)), "nobody says that there can be a well")
 	sim.buildings.erase(store)
 	sim.buildings.erase(fire)
-	for kind: String in [Defs.WELL, Defs.FIELD, Defs.OUTPOST]:
+	for kind: String in [Defs.WELL, Defs.FIELD]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for once there has been a storehouse and a cook fire" % kind)
-	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.TOWN, "what a tar kiln waits for")
+	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.RANK, "what a tar kiln waits for")
+	sim.ranked_on = [1]
+	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.NONE, "what a tar kiln waits for in a settlement")
 	sim.ranked_on = [1, 2]
-	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.NONE, "what a tar kiln waits for in a town")
+	check_eq(Construction.waits_for(sim, Defs.OUTPOST), Defs.Unlock.NONE, "what an outpost waits for in a town")
+	check_eq(Construction.waits_for(sim, Defs.WATCHTOWER), Defs.Unlock.NONE, "what a watchtower waits for in a town")
 	sim.ranked_on.clear()
-	for kind: String in [Defs.WORKSHOP, Defs.SAIL_CHURCH, Defs.HUNTING_CAMP]:
+	for kind: String in [Defs.WORKSHOP, Defs.SAIL_CHURCH, Defs.HUNTING_CAMP, Defs.SICK_TENT]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
-	for kind: String in [Defs.SMOKEHOUSE, Defs.PUBLIC_HOUSE, Defs.CHAPEL, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:
+	var home := _built_near(sim, Defs.BUNKHOUSE)
+	sim.warnings.append({"kind": Warnings.Kind.WORN, "day": 0, "building": Defs.WORKSHOP})
+	check_eq(Construction.waits_for(sim, Defs.WORKSHOP), Defs.Unlock.NONE, "a workshop, once there is a bunkhouse")
+	sim.buildings.erase(home)
+	check_eq(Construction.waits_for(sim, Defs.WORKSHOP), Defs.Unlock.TROUBLE, "and with none")
+	sim.warnings.clear()
+	check_eq(Construction.waits_for(sim, Defs.CHAPEL), Defs.Unlock.RANK, "what a chapel waits for in a camp")
+	sim.ranked_on = [1]
+	check_eq(Construction.waits_for(sim, Defs.CHAPEL), Defs.Unlock.CARD, "and in a settlement")
+	sim.ranked_on.clear()
+	for kind: String in [Defs.SMOKEHOUSE, Defs.PUBLIC_HOUSE, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.CARD, "what a %s waits for" % kind)
 	for seed_value: int in [42, 3, 7]:
 		var map := _survival(seed_value).map
@@ -107,6 +126,7 @@ func test_cards_deals() -> void:
 	var sim := _survival()
 	sim.hands = 1
 	sim.tick_count = 80 * B.TICKS_PER_DAY
+	Warnings.say(sim, Warnings.Kind.MANY_SICK, Defs.SICK_TENT)
 	Cards.deal(sim, false)
 	check(_dealt(sim).has(Cards.Card.MASON) and _dealt(sim).has(Cards.Card.SURGEON), "nobody has an answer to the sickness of August")
 	check(not _dealt(sim).has(Cards.Card.CONSTABLE), "a constable offers where nobody has stolen")
@@ -181,11 +201,11 @@ func test_cards_buttons() -> void:
 		made[kind] = _place(sim, sim.map.landing + sim.map.inland() * (5 + made.size() * 5), kind)
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	sim.unlock_all = false
-	check(not Carts.may_build(sim, made[Defs.LUMBER_CAMP]) and not Kitchens.may_upgrade(sim, made[Defs.COOK_FIRE]), "it can be done before anyone has come who knows how")
+	check(not Carts.may_build(sim, made[Defs.LUMBER_CAMP]) and not Upgrades.may_begin(sim, made[Defs.COOK_FIRE]), "it can be done before anyone has come who knows how")
 	check(not Fittings.may_fit(sim, made[Defs.STOREHOUSE]) and not Fittings.may_fit(sim, made[Defs.WELL]), "it can be fitted before anyone has come who knows how")
 	for card: int in [Cards.Card.WHEELWRIGHT, Cards.Card.BAKER, Cards.Card.STOREKEEPER, Cards.Card.MASON]:
 		Cards.take(sim, card as Cards.Card, "Somebody New")
-	check(Carts.may_build(sim, made[Defs.LUMBER_CAMP]) and Kitchens.may_upgrade(sim, made[Defs.COOK_FIRE]), "it still can't be done")
+	check(Carts.may_build(sim, made[Defs.LUMBER_CAMP]) and Upgrades.may_begin(sim, made[Defs.COOK_FIRE]), "it still can't be done")
 	var store := made[Defs.STOREHOUSE]
 	var rate := Food.spoil_rate(sim, store)
 	var lumber := Construction.lumber_in_hand(sim)
@@ -230,14 +250,19 @@ func test_cards_wells() -> void:
 	check_eq([at.call(61), at.call(425), at.call(60 + 2 * Fittings.LINED_LASTS)], [B.Water.SWEET, B.Water.SWEET, B.Water.FOUL], "a lined one in a hollow")
 	well.fitted = false
 	check_eq([at.call(61), at.call(425), at.call(60 + Fittings.LINED_LASTS)], [B.Water.POOR, B.Water.POOR, B.Water.FOUL], "one in a hollow with no lining")
-	var before := Fittings.days_left(sim, well)
 	sim.tick_count = 100 * B.TICKS_PER_DAY
-	before = Fittings.days_left(sim, well)
-	for i in 4:
-		_put_by(sim, Defs.HUT, well.cell + Vector2i(3 * i - 4, 4), 910 + i)
-	check_eq(Fittings.days_left(sim, well), ceili(before / 3.0), "with four huts beside it")
-	well.fitted = true
-	check_eq(Fittings.ages(sim, well), 1, "how fast one lined with stone ages by them")
+	var before := Fittings.days_left(sim, well)
+	var kinds: Array[String] = [Defs.BUNKHOUSE, Defs.COOK_FIRE, Defs.GRAVEYARD]
+	for i in kinds.size():
+		_put_by(sim, kinds[i], well.cell + Vector2i(3 * i - 4, 3), 910 + i)
+	check_eq(Fittings.days_left(sim, well), before, "how long it lasts with a town round it")
+	check_eq(Nuisance.in_well(sim, well), Nuisance.Kind.NONE, "what they do to its water")
+	_put_by(sim, Defs.HOG_PEN, well.cell + Vector2i(2, -3), 920)
+	check_eq(Nuisance.in_well(sim, well), Nuisance.Kind.HOGS, "what a hog pen does")
+	check_eq(Water.well_water(sim, well), B.Water.FOUL, "how good it is then")
+	sim.buildings.erase(sim.building_by_id(920))
+	_put_by(sim, Defs.SICK_TENT, well.cell + Vector2i(2, -3), 921)
+	check_eq(Nuisance.in_well(sim, well), Nuisance.Kind.SICK, "what a sick tent does")
 
 
 func _put_by(sim: Colony, kind: String, cell: Vector2i, id: int) -> void:

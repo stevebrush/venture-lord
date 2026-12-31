@@ -1,7 +1,7 @@
 extends RefCounted
-## On trial, in Survival (`sim.picks_work`): how good a place is to work at, which is how many of four things are near
-## it: a bed, food, somewhere to pray and company. People choose the better places. See choosing.gd. Only work sites, which bring
-## something in, need the four. Services look after people and buildings, and need nothing but their staff.
+## On trial, in Survival (`sim.picks_work`): how good a place is to work at, which is how many of three things are near
+## it: a bed, food and somewhere to pray. People choose the better places. See choosing.gd. Only work sites, which bring
+## something in, need the three. Services look after people and buildings, and need nothing but their staff.
 ## It only asks, and never changes anything.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -10,20 +10,19 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
 
-enum Part { BED, FOOD, FAITH, COMPANY }
+enum Part { BED, FOOD, FAITH }
 
 ## The work of a work site, besides minding hogs, and that of a service.
 const WORK: Array[Defs.Job] = [Defs.Job.FELL, Defs.Job.FISH, Defs.Job.FARM, Defs.Job.HUNT, Defs.Job.SMOKE, Defs.Job.COOPER, Defs.Job.SPLIT, Defs.Job.DIG, Defs.Job.TAR]
 const SERVICE: Array[Defs.Job] = [
 	Defs.Job.COOK, Defs.Job.SERVE, Defs.Job.MEND, Defs.Job.BREW, Defs.Job.PINS, Defs.Job.NURSE, Defs.Job.PATROL, Defs.Job.GUARD, Defs.Job.BURY, Defs.Job.WATER,
 ]
-const WITHIN := B.NEEDS_WITHIN  ## Cells, for all but food, a chapel and a nine-pin court. See reach.gd.
+const WITHIN := B.NEEDS_WITHIN  ## Cells, for all but food and a chapel. See reach.gd.
 ## What gives each, by Part. A tent is no bed, nor are the barrels at the landing place a meal, but there is food at an outpost.
 const GIVEN_BY := [
 	[Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE],
 	[Defs.COOK_FIRE, Defs.KITCHEN, Defs.OUTPOST],
 	[Defs.SAIL_CHURCH, Defs.CHAPEL],
-	[Defs.PUBLIC_HOUSE, Defs.NINE_PINS],
 ]
 
 
@@ -40,7 +39,7 @@ static func within(kind: String) -> float:
 		return B.EATS_WITHIN
 	if kind == Defs.CHAPEL:
 		return B.CHAPEL_WITHIN
-	return B.PINS_WITHIN if kind == Defs.NINE_PINS else WITHIN
+	return WITHIN
 
 
 ## Whether a building is near enough to count for a place of work.
@@ -72,7 +71,7 @@ static func _closest_of(sim: Colony, rect: Rect2i, part: Part, planned: bool, on
 	return best
 
 
-## Those of the four that whoever works there has near.
+## Those of the three that whoever works there has near.
 static func parts(sim: Colony, rect: Rect2i, planned := false) -> Array[Part]:
 	var found: Array[Part] = []
 	for part: Part in Part.values():
@@ -81,7 +80,7 @@ static func parts(sim: Colony, rect: Rect2i, planned := false) -> Array[Part]:
 	return found
 
 
-## Those that whoever works at a building has, with what it gives them itself: nobody at a public house lacks one.
+## Those that whoever works at a building has, with what it gives them itself: nobody at a cook fire lacks food.
 static func parts_for(sim: Colony, building: Building, planned := false) -> Array[Part]:
 	var near := parts(sim, building.rect(), planned)
 	var found: Array[Part] = []
@@ -138,12 +137,12 @@ static func served(sim: Colony, kind: String, rect: Rect2i) -> Array[Building]:
 	)
 
 
-## Whatever gives one of the four, now or once it is built.
+## Whatever gives one of the three, now or once it is built.
 static func givers(sim: Colony, part: Part) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool: return gives(each, part, true))
 
 
-## The cells that one of the four reaches, now or once it is built.
+## The cells that one of the three reaches, now or once it is built.
 static func covered(sim: Colony, part: Part) -> Dictionary[Vector2i, int]:
 	var found: Dictionary[Vector2i, int] = {}
 	for each in givers(sim, part):
@@ -152,7 +151,7 @@ static func covered(sim: Colony, part: Part) -> Dictionary[Vector2i, int]:
 	return found
 
 
-## How many of the four reach each cell that any does.
+## How many of the three reach each cell that any does.
 static func worth(sim: Colony) -> Dictionary[Vector2i, int]:
 	var found: Dictionary[Vector2i, int] = {}
 	for part: Part in Part.values():
@@ -161,7 +160,7 @@ static func worth(sim: Colony) -> Dictionary[Vector2i, int]:
 	return found
 
 
-## The places that want one of the four: open ones where people work, and the homesteads for a church.
+## The places that want one of the three: open ones where people work, and the homesteads for a church.
 static func wanting(sim: Colony, part: Part) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool:
 		return (each.done or each.is_field()) and not each.dismantling and not each.closed and not each.is_ruin() and wants(each).has(part)

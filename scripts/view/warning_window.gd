@@ -125,7 +125,7 @@ func open(sim: Colony, given: Dictionary) -> void:
 	forbid_button.tooltip_text = "It takes a watch house, with people in it" if forbid_button.disabled else "Most of it will stop, and people will mind"
 	send_button.visible = is_trade
 	_hogs = sim.hogs
-	eat_button.visible = what == Warnings.Kind.HOGS and _hogs > 0
+	eat_button.visible = what == Warnings.Kind.HOGS and _hogs > 0 and not sim.picks_work
 	eat_button.tooltip_text = "%s of pork" % Widgets.barrels(_hogs * B.HOG_BARRELS)
 	_offer(_answers(what))
 	_done.text = "None of them" if what == Warnings.Kind.REBUILD else "Let it be" if is_trade else ("Not now" if eat_button.visible else "Okay")

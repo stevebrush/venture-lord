@@ -16,8 +16,11 @@ const JAMES: PackedVector2Array = [
 	# Sandy Bay.
 	Vector2(63, 80.5), Vector2(65.5, 80), Vector2(67, 81.5), Vector2(67.3, 84), Vector2(66, 86),
 	# The island, from the west end, where the fort was, round to Black Point.
-	Vector2(65.5, 88), Vector2(66.3, 92), Vector2(67, 95), Vector2(68.5, 97.5), Vector2(69.5, 102),
-	Vector2(72.5, 107.5), Vector2(79.5, 113), Vector2(87, 117.5), Vector2(94, 119.8),
+	# Its bank ran southeast from there. Here it winds south past the fort, whose river side can so lie along the cells: a
+	# little cove below the landing place, a blunt point by the gate, and a longer cove before it turns east.
+	Vector2(65.5, 88), Vector2(66.3, 92), Vector2(67.4, 95), Vector2(69, 97.2), Vector2(68.8, 99.2),
+	Vector2(66.6, 101.4), Vector2(64.6, 103.6), Vector2(64.3, 105.6), Vector2(66, 107.8), Vector2(68.3, 109.6), Vector2(69.4, 112),
+	Vector2(69, 114.6), Vector2(70.6, 117.2), Vector2(74.5, 118), Vector2(78, 116.8), Vector2(82, 117.4), Vector2(87, 119.6), Vector2(94, 119.8),
 	Vector2(102, 120.7), Vector2(108, 122), Vector2(112.8, 122.1), Vector2(118.6, 120.7),
 	Vector2(123.7, 115.6), Vector2(129.5, 109.8), Vector2(132.4, 104.7), Vector2(134, 103),
 	# Across the mouth of the Thorofare, and on down the north bank.
@@ -87,6 +90,7 @@ const MARSH: Array[Array] = [
 	[Vector2(88, 99), Vector2(10, 4), 25.0],  # Pitch and Tar Swamp.
 	[Vector2(102, 114), Vector2(13, 5), 20.0],  # About Passmore Creek.
 	[Vector2(116, 111), Vector2(7, 6), 0.0],
+	[Vector2(111, 117.5), Vector2(11, 5), 5.0],  # The bank by the fort was dry, and this is well east of it.
 	[Vector2(126, 104), Vector2(7, 5), 40.0],  # Black Point.
 	[Vector2(120, 98), Vector2(6, 5), 0.0],
 	[Vector2(74, 79), Vector2(7, 5), 0.0],  # By the Glasshouse.
@@ -101,4 +105,9 @@ const DRY: Array[Array] = [
 ## that they were tied to the trees. The colony's first open ground is just inland.
 const LANDING := Vector2i(67, 93)
 const GLADE := Vector2i(73, 94)
+## Where the fort stood, or near enough: a triangle with its longest side to the river, open ground inside it, and no trees in
+## the way. Its sides were 420, 300 and 300 feet, and are shorter here, so that men at the corners can guard all of it. The river
+## side lies along the cells, as buildings do, so that a town can be laid out against it.
+const FORT: Array[Vector2i] = [Vector2i(72, 91), Vector2i(72, 113), Vector2i(90, 102)]
+const FORT_ROOM := 2.5  ## Cells round it that are clear too.
 const DEEP_WITHIN := 9.0  ## Cells of the landing place where the river is deep right up to the bank.

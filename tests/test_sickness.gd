@@ -43,13 +43,19 @@ func test_sickness_meals_are_blamed() -> void:
 	check(tainted.all(func(each: Settler) -> bool: return sim.building_by_id(each.taint_from[Settler.Cause.WATER]) != null), "no place to blame")
 
 
-## However many are sick, the sick house takes a surgeon off a ship. One always offers while there are many.
-func test_sickness_waits_for_a_surgeon() -> void:
+## With one in ten sick, an adviser thinks of a tent for them. It takes a surgeon off a ship to make it a sick house, and one
+## always offers while there are many sick.
+func test_sickness_tent() -> void:
 	var sim := _survival()
+	check_eq(Construction.waits_for(sim, Defs.SICK_TENT), Defs.Unlock.TROUBLE, "before anyone is sick")
+	sim.tick_count = 12 * B.TICKS_PER_DAY
+	sim.needs_off = false
 	for i in sim.settlers.size() / 4:
 		sim.settlers[i].sick = 99
-	_run(sim, 2)
-	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.CARD, "with many sick, and no surgeon")
+	_run(sim, 8)
+	sim.needs_off = true
+	check_eq(Construction.waits_for(sim, Defs.SICK_TENT), Defs.Unlock.NONE, "with many sick")
+	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.LATER, "nobody builds a sick house from nothing")
 	sim.hands = 0
 	Cards.deal(sim, false)
 	check(not _dealt(sim).has(Cards.Card.SURGEON), "one comes with the first three")
@@ -57,8 +63,40 @@ func test_sickness_waits_for_a_surgeon() -> void:
 	for i in 4:
 		Cards.deal(sim, false)
 		check(_dealt(sim).has(Cards.Card.SURGEON) and sim.hand.size() <= 4, "none offers, with many sick")
+	sim.ship.is_real = true
+	Cards.deal(sim, false)
+	check(not _dealt(sim).has(Cards.Card.SURGEON), "one offers at Jamestown")
+
+
+## The tent takes in the sick and saves none of them. Once it is a sick house, it does.
+func test_sickness_tent_becomes_a_house() -> void:
+	var sim := _town()
+	var tent := _built(sim, Defs.SICK_TENT, 12)
+	sim.unlock_all = false
+	sim.needs_off = false
+	for i in 3:
+		Health.fall_sick(sim, sim.settlers[i], Settler.Cause.WATER, Vector2i(60, 60))
+	_run(sim, 4)
+	var lying := sim.settlers.filter(Needs.in_a_ward)
+	check(not lying.is_empty() and lying.all(func(each: Settler) -> bool: return each.to_id == tent.id), "nobody lies there")
+	check(lying.all(func(each: Settler) -> bool: return Needs.danger(sim, each) == 100), "it saves them")
+	check(not Staff.is_place(sim, tent) and not tent.takes_workers(), "a tent wants nurses")
+	sim.buildings[0].add(B.Good.TIMBER, 100)
+	check(sim.apply_command({"type": "upgrade", "id": tent.id, "on": true}) != "", "with no surgeon")
 	Cards.take(sim, Cards.Card.SURGEON, "Somebody New")
-	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.NONE, "once there is one")
+	var lumber := sim.total_stored(B.Good.TIMBER)
+	check_eq(sim.apply_command({"type": "upgrade", "id": tent.id, "on": true}), "", "with one")
+	check_eq(lumber - sim.total_stored(B.Good.TIMBER), Upgrades.cost(tent), "what it takes")
+	sim.tick()
+	check(Needs.visitors(sim, tent).is_empty(), "somebody lies there while it is built")
+	var loaded := Colony.new()
+	loaded.from_dict(JSON.parse_string(sim.to_json()))
+	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
+	_run(sim, 40)
+	check_eq(tent.kind, Defs.SICK_HOUSE, "what it is now")
+	check(tent.done and not tent.upgrading and Staff.is_place(sim, tent), "it isn't open")
+	check(Needs.danger(sim, sim.settlers[0]) < 100 or not Needs.in_a_ward(sim.settlers[0]), "it saves nobody")
+	check_eq(Staff.next(sim, tent).trade, "surgeon", "who nurses first")
 
 
 func test_sickness_beds() -> void:

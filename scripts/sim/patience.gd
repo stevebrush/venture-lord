@@ -15,6 +15,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const War := preload("res://scripts/sim/war.gd")
@@ -63,8 +64,16 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 		War.Cause.NUMBERS: _up_to(sim, W.SHIPS_MOST, sim.ship.landings.size() * (1 if sim.ship.is_often else W.SHIP_ANGERS)),
 		War.Cause.SPREAD: _up_to(sim, W.FAR_MOST, far * W.FAR_ANGERS),
 		War.Cause.BUILDINGS: built * W.BUILDING_ANGERS if sim.picks_work else 0,
-		War.Cause.WALL: ceili(wall / float(W.WALL_EVERY)) + cannon if sim.picks_work else 0,
+		War.Cause.WALL: ceili(maxi(0, wall - _fort_round(sim)) / float(W.WALL_EVERY)) + cannon if sim.picks_work else 0,
 	}
+
+
+## Cells of wall that the fort of 1607 takes. They know what that was built for, as they had just attacked.
+static func _fort_round(sim: Colony) -> int:
+	var along := 0.0
+	for i in sim.map.fort.size():
+		along += WorldMap.distance(sim.map.fort[i], sim.map.fort[(i + 1) % sim.map.fort.size()])
+	return ceili(along) if Story.is_told(sim) else 0
 
 
 static func _up_to(sim: Colony, most: int, points: int) -> int:

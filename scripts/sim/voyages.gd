@@ -27,17 +27,18 @@ const JAMESTOWN: Array[Dictionary] = [
 		"food": 200, "axes": 10, "hooks": 12, "muskets": 4, "copper": 40, "people": 50, "wives": 0,
 	},
 	{  # Newport again, from 15 September 1608 to 15 October. He lay there about two months, while his
-		# sailors traded.
+		# sailors traded. "single": how many of the women have no husband, where people choose their own work. Of the
+		# first two, Anne Burras had none, and was married that winter.
 		"from": 490, "until": 520, "trades": true, "sails_by": 567,
-		"food": 120, "axes": 10, "hooks": 6, "muskets": 8, "copper": 60, "people": 70, "wives": 2,
+		"food": 120, "axes": 10, "hooks": 6, "muskets": 8, "copper": 60, "people": 70, "wives": 2, "single": 1,
 	},
 	{  # What the hurricane left of nine ships, in August 1609.
 		"from": 810, "until": 840,
-		"food": 200, "axes": 20, "hooks": 12, "muskets": 20, "copper": 40, "people": 200, "wives": 30,
+		"food": 200, "axes": 20, "hooks": 12, "muskets": 20, "copper": 40, "people": 200, "wives": 30, "single": 20,
 	},
 	{  # Gates, from 15 May 1610 to 5 June. After the governor's term.
 		"from": 1097, "until": 1118,
-		"food": 300, "axes": 20, "hooks": 12, "muskets": 12, "copper": 60, "people": 120, "wives": 20,
+		"food": 300, "axes": 20, "hooks": 12, "muskets": 12, "copper": 60, "people": 120, "wives": 20, "single": 12,
 	},
 ]
 ## What the first supply brings doesn't all come on the day she lands, but one thing after

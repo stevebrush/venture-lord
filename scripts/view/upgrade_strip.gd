@@ -13,7 +13,9 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
-const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
+const Weirs := preload("res://scripts/sim/weirs.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -58,14 +60,22 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 			"part": building.making / float(Carts.TICKS) if building.carting else NOT_BEGUN, "why": Carts.problem(sim, building),
 			"command": {"type": "build_carts"},
 		})
+	if building.staking or Weirs.may_build(sim, building):
+		found.append({
+			"name": "Fish weir", "picture": "weir", "costs": _lumber(Weirs.COST), "does": "Reed fences that fish swim into.
+%d people catch what %d do with a net" % [B.WEIR_HANDS, B.WEIR_HANDS * B.WEIR_TIMES],
+			"part": building.making / float(Weirs.TICKS) if building.staking else NOT_BEGUN, "why": Weirs.problem(sim, building),
+			"command": {"type": "build_weir"},
+		})
 	if building.fitting or Fittings.may_fit(sim, building):
 		found.append(_fitting(sim, building))
-	if building.upgrading or Kitchens.may_upgrade(sim, building):
+	if building.upgrading or Upgrades.may_begin(sim, building):
+		var is_fire := building.kind == Defs.COOK_FIRE
 		found.append({
-			"name": "Kitchen", "picture": "kitchen", "costs": _lumber(Defs.DEFS[Defs.KITCHEN]["timber"]),
-			"does": "Ovens and a roof, for better meals.\nNobody can cook here until it is done",
-			"part": building.making / float(Kitchens.UPGRADE_TICKS) if building.upgrading else NOT_BEGUN, "why": Kitchens.upgrade_problem(sim, building),
-			"command": {"type": "make_kitchen"},
+			"name": "Kitchen" if is_fire else "Sick house", "picture": "kitchen" if is_fire else "ward", "costs": _lumber(Upgrades.cost(building)),
+			"does": "Ovens and a roof, for better meals.\nNobody can cook here until it is done" if is_fire else "%d beds, and places for nurses. Fewer of the sick die.\nNobody can lie here until it is done" % Needs.SEATS[Defs.SICK_HOUSE],
+			"part": Upgrades.progress(building) if building.upgrading else NOT_BEGUN, "why": Upgrades.problem(sim, building),
+			"command": {"type": "upgrade"},
 		})
 	if building.boarding or Clapboard.may_board(sim, building):
 		var cost := _lumber(Clapboard.cost(building)) if sim.picks_work else "%d clapboard" % B.WALL_BOARDS
@@ -80,11 +90,11 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 
 static func _fitting(sim: Colony, building: Building) -> Dictionary:
 	var kind := building.kind
-	var is_moved := kind == Defs.BULWARK and Fittings.cannon_at(sim) != null
+	var is_moved := kind == Defs.BULWARK and not Fittings.has_cannon_to_spare(sim)
 	return {
 		"name": {Defs.STOREHOUSE: "Tight casks and cats", Defs.WELL: "Stone lining", Defs.BULWARK: "Move the cannon here" if is_moved else "Cannon"}.get(kind, "Cabin"),
 		"picture": {Defs.STOREHOUSE: "casks", Defs.WELL: "stone", Defs.BULWARK: "cannon"}.get(kind, "cabin"),
-		"costs": "Nothing, but nobody can fire it meanwhile" if is_moved else _lumber(Fittings.COST[kind]),
+		"costs": "Nothing, but it can't be fired meanwhile" if is_moved else _lumber(Fittings.COST[kind]),
 		"does": {
 			Defs.STOREHOUSE: "Half as much spoils, and rats eat half as much", Defs.WELL: "The water stays better, and the well lasts far longer",
 			Defs.BULWARK: "It takes %d men to fire it, and the neighbors won't like it" % W.CANNON_CREW,
@@ -177,6 +187,15 @@ static func picture(of: String) -> Texture2D:
 				pen.poly([Vector2(-5, -6), Vector2(10, -6), Vector2(8, 3), Vector2(-3, 3)], PALE)
 				pen.line(Vector2(-4.4, -3), Vector2(9.4, -3), 0.6, WOOD)
 				_wheel(pen, Vector2(3, 5), 5.0)
+			"weir":
+				for i in 6:
+					for side: float in [-1.0, 1.0]:
+						pen.line(Vector2(-10 + i * 2.6, side * (9 - i * 1.4) - 3), Vector2(-10 + i * 2.6, side * (9 - i * 1.4) + 3), 1.3, WOOD)
+				for side: float in [-1.0, 1.0]:
+					pen.line(Vector2(-10, side * 9), Vector2(3, side * 2), 1.1, PALE)
+				for i in 8:
+					var at := Vector2(7, 0) + Vector2.from_angle(TAU * i / 8.0) * 4.6
+					pen.line(at - Vector2(0, 2.4), at + Vector2(0, 2.4), 1.3, WOOD)
 			"casks":
 				_cask(pen, Vector2(-5, 2))
 				_cask(pen, Vector2(5, 2))
@@ -197,6 +216,12 @@ static func picture(of: String) -> Texture2D:
 				pen.poly([Vector2(-4, 9), Vector2(0, 0), Vector2(4, 9)], Color(0.93, 0.55, 0.17))
 				pen.poly([Vector2(-2, 9), Vector2(0, 4), Vector2(2, 9)], Color(1.0, 0.82, 0.36))
 				pen.poly([Vector2(-12, 9), Vector2(12, 9), Vector2(12, 12), Vector2(-12, 12)], STONE)
+			"ward":  # A bed.
+				pen.poly([Vector2(-11, -8), Vector2(-9, -8), Vector2(-9, 9), Vector2(-11, 9)], WOOD)
+				pen.poly([Vector2(9, -2), Vector2(11, -2), Vector2(11, 9), Vector2(9, 9)], WOOD)
+				pen.poly([Vector2(-9, 1), Vector2(9, 1), Vector2(9, 5), Vector2(-9, 5)], PALE)
+				pen.ellipse(Vector2(-5.5, -1), Vector2(3.0, 2.2), Color(0.95, 0.93, 0.88))
+				pen.poly([Vector2(-2, -2), Vector2(9, -2), Vector2(9, 3), Vector2(-2, 3)], BRICK)
 			_:  # A cabin.
 				pen.poly([Vector2(-8, 9), Vector2(-8, -1), Vector2(8, -1), Vector2(8, 9)], PALE)
 				pen.poly([Vector2(-11, 0), Vector2(0, -10), Vector2(11, 0)], THATCH)

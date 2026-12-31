@@ -26,8 +26,8 @@ const MOST_EATEN := 18 * B.TICKS_PER_DAY  ## At one sitting.
 const LEAST_EATEN := 6 * B.TICKS_PER_DAY  ## Nobody walks to a fire with less than this to be had.
 const AT_WORK := 13 * B.TICKS_PER_DAY  ## Nobody gets any hungrier than this at work, so work never starves anyone.
 
-## Done in one spot, so that whoever walks with one of these to do is on their way there, and their shift hasn't begun.
-const IN_ONE_SPOT: Array[Settler.Task] = [Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.SMOKE, Settler.Task.BREW, Settler.Task.TAR]
+## Done in one spot, or at the closest tree, so that whoever walks with one of these to do is on their way there, and their shift hasn't begun.
+const IN_ONE_SPOT: Array[Settler.Task] = [Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.SMOKE, Settler.Task.BREW, Settler.Task.TAR, Settler.Task.CHOP]
 
 ## In the middle of these, a shift isn't over.
 const FINISHES: Array[Settler.Task] = [Settler.Task.HAUL, Settler.Task.HUNT, Settler.Task.BURY, Settler.Task.DRILL, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.STEAL, Settler.Task.STOCKS]

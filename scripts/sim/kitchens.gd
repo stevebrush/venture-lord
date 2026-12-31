@@ -5,11 +5,8 @@ const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
-const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
-const Choosing := preload("res://scripts/sim/choosing.gd")
-const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -17,7 +14,6 @@ const Meals := preload("res://scripts/sim/meals.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
-const Repairs := preload("res://scripts/sim/repairs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Water := preload("res://scripts/sim/water.gd")
@@ -356,78 +352,3 @@ static func cook(sim: Colony, settler: Settler) -> void:
 		Tally.add(kitchen, Tally.What.MEALS, made / B.MEAL)
 		Tally.add(kitchen, Tally.What.FOOD)
 		settler.clear_task()
-
-
-# --- Making a cook fire into a kitchen ---------------------------------------------
-
-
-const UPGRADE_TICKS := 60 * B.TICKS_PER_DAY  ## Work, for one person.
-
-
-## Whether this is something that could be made into a kitchen, where people choose their own work, and a baker has come.
-static func may_upgrade(sim: Colony, fire: Building) -> bool:
-	return sim.picks_work and Cards.has(sim, Cards.Card.BAKER) and fire.kind == Defs.COOK_FIRE and fire.done and not fire.broken and not fire.dismantling
-
-
-## Why it can't be now, or "" if it can.
-static func upgrade_problem(sim: Colony, fire: Building) -> String:
-	if fire == null or not may_upgrade(sim, fire) or fire.upgrading:
-		return "That can't be made into a kitchen."
-	if not is_by_a_well(sim, fire.rect()):
-		return "It needs a well within %d feet." % (B.WELL_SERVES * B.FEET)
-	return Construction.in_hand_problem(sim, Defs.DEFS[Defs.KITCHEN]["timber"])
-
-
-## Takes the lumber and has people come and build it, or gives it up and takes that back. Nobody cooks there meanwhile.
-static func set_upgrading(sim: Colony, id: int, on: bool) -> String:
-	var fire := sim.building_by_id(id)
-	if not on:
-		if fire == null or not fire.upgrading:
-			return "Nobody is building a kitchen there."
-		give_up(sim, fire)
-		Crews.release(sim, fire)
-		sim.revision += 1
-		return ""
-	var why := upgrade_problem(sim, fire)
-	if why != "":
-		return why
-	var meals := barrels_back(sim, fire)
-	if meals > 0:
-		fire.add(good_back(fire), meals)
-	fire.cooked = 0
-	Construction.take_lumber(sim, Defs.DEFS[Defs.KITCHEN]["timber"])
-	Crews.release(sim, fire)
-	fire.upgrading = true
-	fire.making = 0
-	fire.closed = false
-	fire.places = 0
-	sim.revision += 1
-	Choosing.look_round(sim)
-	return ""
-
-
-static func give_up(sim: Colony, fire: Building) -> void:
-	if fire.upgrading:
-		sim.buildings[0].add(B.Good.TIMBER, Defs.DEFS[Defs.KITCHEN]["timber"])  # Back at the landing place.
-		fire.upgrading = false
-		fire.making = 0
-
-
-## A tick of building it.
-static func build_ovens(sim: Colony, settler: Settler, fire: Building) -> void:
-	fire.making += settler.build_rate()
-	if fire.making < UPGRADE_TICKS:
-		return
-	fire.upgrading = false
-	fire.making = 0
-	fire.number = 1
-	for other in sim.buildings:
-		if other.kind == Defs.KITCHEN:
-			fire.number = maxi(fire.number, other.number + 1)
-	fire.kind = Defs.KITCHEN
-	Repairs.as_new(sim, fire)
-	fire.work = int(fire.def()["work"])
-	fire.delivered = int(fire.def()["timber"])
-	Crews.release(sim, fire)
-	sim.tell({"kind": "kitchen"}, fire)
-	sim.revision += 1

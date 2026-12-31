@@ -46,6 +46,7 @@ var skill: Dictionary[int, int] = {}  ## How well each is drilled, out of 100, b
 var killed := 0  ## Of theirs,
 var lost := 0  ## and of ours.
 var battle: Battle = null
+var leaving: Battle = null  ## The last one, while those who broke are still running off. Only to be seen: nothing hangs on it. Not saved.
 var notices: Array[Dictionary] = []  ## Each with its "kind" and "day".
 var ahead: RefCounted = null  ## The same, with one more wall that is only drawn. See Approach.lay_with().
 var ahead_for := ""
@@ -105,6 +106,7 @@ func from_dict(data: Dictionary, whole: Callable) -> void:
 		skill[int(entry[0])] = int(entry[1])
 	notices.assign(data["notices"].map(whole))
 	battle = null
+	leaving = null
 	if not data["battle"].is_empty():
 		battle = Battle.new()
 		battle.from_dict(data["battle"])

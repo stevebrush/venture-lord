@@ -59,7 +59,7 @@ var hidden := 0  ## The id of a wall that is being changed, and is drawn as a pl
 func setup(land: LandView, models: BuildingModels) -> void:
 	_land = land
 	_models = models
-	for name: String in ["wall0", "wall1", "wall2", "wall3", "half", "corner", "bulwark", "gate", "trench", "burned", "cannon"]:
+	for name: String in ["wall0", "wall1", "wall2", "wall3", "half", "corner", "bulwark", "gate", "trench", "burned", "cannon", "flag"]:
 		var maker := Maker.new()
 		match name:
 			"corner":
@@ -76,6 +76,8 @@ func setup(land: LandView, models: BuildingModels) -> void:
 				WarModels.burned_bulwark(maker)
 			"cannon":
 				WarModels.cannon(maker)
+			"flag":
+				WarModels.flag(maker)
 			_:
 				WarModels.wall(maker, name.right(1).to_int())
 		var part := MultiMeshInstance3D.new()
@@ -288,6 +290,8 @@ func _raise(sim: Colony) -> void:
 					spots["burned" if bulwark != null and bulwark.broken else "bulwark"].append(at)
 					if bulwark != null and bulwark.fitted:
 						spots["cannon"].append(at)
+						if sim.saluted_on >= 0 and spots["flag"].is_empty():
+							spots["flag"].append(Transform3D(Basis(), at.origin))
 				Palisade.Part.GATE:
 					spots["gate"].append(at)
 					_hang_leaves(cell, long, at, outs[cell], were_shut.get(cell, 0.0))

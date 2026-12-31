@@ -104,4 +104,5 @@ static func go_on(sim: Colony) -> void:
 			sim.tell({"kind": "far_smoke"})
 			Warnings.say(sim, Warnings.Kind.SMOKE, "", Expedition.Goal.UP_RIVER)
 		Step.PLANTING:
-			Warnings.say(sim, Warnings.Kind.PLANTING, Defs.FIELD)
+			if not sim.picks_work:  # They have been able to all along there.
+				Warnings.say(sim, Warnings.Kind.PLANTING, Defs.FIELD)

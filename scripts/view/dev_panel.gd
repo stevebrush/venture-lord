@@ -9,6 +9,7 @@ signal days_skipped(count: int)
 ## Finish the building in the window, or every site.
 signal finish_chosen(all: bool)
 
+const Orders := preload("res://scripts/sim/orders.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
 const Plenty := preload("res://scripts/sim/plenty.gd")
 const Arrival := preload("res://scripts/sim/arrival.gd")
@@ -21,6 +22,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Food := preload("res://scripts/sim/food.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Pace := preload("res://scripts/view/pace.gd")
@@ -152,12 +154,12 @@ func _add_jamestown() -> void:
 	_add_event(may, "The first visit", {"type": "dev_visit"}, "A hundred armed men come to see who has landed", Trading.comes_first)
 	_add_event(may, "The great attack", {"type": "dev_attack"}, "Two hundred, who burn nothing", _can_attack)
 	var june := _row("June 1607")
-	_add_event(june, "The sturgeon", {"type": "dev_bring_up", "kind": Warnings.Kind.GLUT}, "An adviser brings up the smokehouse, as he does on 15 June", func(sim: Colony) -> bool: return sim.ship.landings.is_empty() and not Warnings.was_said(sim, Warnings.Kind.GLUT))
-	_add_event(june, "Newport sails", {"type": "dev_ship"}, "The ship that brought the colony goes home, and leaves three sows", _can_sail)
-	_add_event(june, "Three sows", {"type": "dev_hogs", "count": 3}, "As he leaves them. Again for three more", func(_sim: Colony) -> bool: return true)
+	_add_event(june, "The sturgeon", {"type": "dev_bring_up", "kind": Warnings.Kind.GLUT}, "An adviser brings up the smokehouse, as he does on 15 June", func(sim: Colony) -> bool: return not sim.picks_work and sim.ship.landings.is_empty() and not Warnings.was_said(sim, Warnings.Kind.GLUT))
+	_add_event(june, "Newport sails", {"type": "dev_ship"}, "The ship that brought the colony goes home", _can_sail)
+	_add_event(june, "Three sows", {"type": "dev_hogs", "count": 3}, "As he left them. Again for three more", func(_sim: Colony) -> bool: return true)
 	_add_event(_row("Summer 1607"), "A sail to pray under", {"type": "dev_bring_up", "kind": Warnings.Kind.SAIL}, "An adviser brings it up when spirits begin to drop", func(sim: Colony) -> bool: return not Warnings.was_said(sim, Warnings.Kind.SAIL))
 	_add_event(_row("September 1607"), "The private store", {"type": "dev_store"}, "Men say that the governor keeps food back, as they said of Wingfield", func(sim: Colony) -> bool: return not PrivateStore.is_asked(sim))
-	_add_event(_row("October 1607"), "Clapboard", {"type": "dev_bring_up", "kind": Warnings.Kind.BOARDS}, "A sailor says what London would be glad of", func(sim: Colony) -> bool: return not Warnings.was_said(sim, Warnings.Kind.BOARDS))
+	_add_event(_row("October 1607"), "Clapboard", {"type": "dev_bring_up", "kind": Warnings.Kind.BOARDS}, "A sailor says what London would be glad of", func(sim: Colony) -> bool: return not sim.picks_work and not Warnings.was_said(sim, Warnings.Kind.BOARDS))
 	var year := 0
 	for i in Voyages.JAMESTOWN.size():
 		var when := Calendar.date((int(Voyages.JAMESTOWN[i]["from"]) + int(Voyages.JAMESTOWN[i]["until"])) / 2)
@@ -201,7 +203,7 @@ func _add_survival(sim: Colony) -> void:
 
 func _add_term() -> void:
 	_add_event(_row("14 May 1610"), "The term ends", {"type": "dev_term"}, "London judges the governor", func(sim: Colony) -> bool:
-		return sim.ending == Standing.Ending.PLAYING and not sim.picks_work
+		return sim.ending == Standing.Ending.PLAYING and Orders.are_given(sim)
 	)
 
 
@@ -424,6 +426,7 @@ func _add_neighbors() -> void:
 	_add_button(water, "Fill the casks", func() -> void: ordered.emit({"type": "dev_water"})).tooltip_text = "Of every water house"
 	_add_button(water, "Ambush", func() -> void: ordered.emit({"type": "dev_ambush"})).tooltip_text = "On whoever is carrying water, where nobody guards them"
 	_add_button(near, "Visit now", func() -> void: ordered.emit({"type": "dev_visit"}))
+	_add_button(near, "Teach weirs", func() -> void: ordered.emit({"type": "dev_learn", "gift": Gifts.Gift.WEIRS}))
 	for liked: Array in [["Friends", 90], ["Angry", 10]]:
 		_add_button(near, liked[0], func() -> void:
 			ordered.emit({"type": "dev_regard", "regard": liked[1]})
@@ -510,7 +513,7 @@ func refresh(sim: Colony, can_finish: bool) -> void:
 	_copper.text = str(sim.copper)
 	_staves.text = str(sim.staves)
 	_casks.text = str(sim.casks)
-	_casks.get_parent().visible = sim.picks_work
+	_casks.get_parent().visible = sim.picks_work and not sim.ship.is_real
 	_tar.text = str(sim.tar)
 	_tar.get_parent().visible = sim.picks_work
 	_leaf.text = str(sim.leaf)

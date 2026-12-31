@@ -116,6 +116,23 @@ func show_water(map: WorldMap, only_good: bool) -> void:
 	_lay(points, colors)
 
 
+## The strip along all water that is too close to it to build on, wherever anyone has been.
+func show_shore(map: WorldMap) -> void:
+	var now := hash([map.explored_count, map.get_instance_id()])
+	visible = true
+	if now == _shown:
+		return
+	var there: Dictionary[Vector2i, Color] = {}
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		if map.is_water(cell) or not map.is_explored(cell):
+			continue
+		for beside in WorldMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i(3, 3))):
+			if map.in_bounds(beside) and map.is_water(beside):
+				there[cell] = Palette.BAD_GROUND
+				break
+	show_colors(there, now)
+
+
 ## How far each cell is from the edge of its kind of ground, in cells, as far as the colors go. The sea and what nobody has seen are no edge.
 static func _depths(kinds: Dictionary[Vector2i, int]) -> Dictionary[Vector2i, float]:
 	var deep: Dictionary[Vector2i, float] = {}

@@ -59,6 +59,8 @@ const WeatherView := preload("res://scripts/view/weather_view.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Pace := preload("res://scripts/view/pace.gd")
+const Story := preload("res://scripts/sim/story.gd")
+const Fort := preload("res://scripts/sim/fort.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
 const Unlocked := preload("res://scripts/view/unlocked.gd")
@@ -79,7 +81,7 @@ const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const REACHES := {
 	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.SAIL_CHURCH: B.SAIL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
-	Defs.PUBLIC_HOUSE: Needs.WITHIN, Defs.NINE_PINS: NinePins.REACH,
+	Defs.PUBLIC_HOUSE: B.PUBLIC_HOUSE_WITHIN, Defs.NINE_PINS: NinePins.REACH,
 	Defs.WATER_HOUSE: B.WATER_HOUSE_REACH, Defs.WATCHTOWER: W.GUARDS_COVER,
 }
 
@@ -87,7 +89,9 @@ const GRABS := 13.0  ## Points on the screen from a corner of a palisade that st
 const DRAGS := 5.0  ## Points the mouse has to move before it is dragging one.
 const RAID_FROM := 50  ## Cells from the camp, for testing.
 const POOR_SPOT := 25  ## Percent a place has to cost a building, to be worth marking.
+const TREATS: Array[String] = [Defs.PUBLIC_HOUSE, Defs.NINE_PINS]
 const COOKING: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN]
+const LOOKS_AT_SHIP := 2.0  ## Seconds, before the page about her opens.
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
 const MAX_TICKS_PER_FRAME := 40
 const FASTEST_SHOWN := 3  ## However fast the game runs, people don't move their legs faster than this.
@@ -138,6 +142,8 @@ var _ranks_seen := 0
 var _knows_ending := false  ## Whether the player has been told how it ended.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
+var _pages_read := 0  ## Of the journal.
+var _page_due := 0.0  ## Seconds until the last of them opens, while the camera goes there.
 var _warnings_heard := 0  ## How many times the advisers have stopped the game to say something.
 var _fire_seen := -1  ## The tick when the last fire that the player has been asked about began.
 var _is_watching := false  ## The fight there is now.
@@ -164,8 +170,8 @@ var _spot_color := Outline.GOOD
 @onready var _weather: WeatherView = $Weather
 @onready var _hud: Hud = $Hud
 
-var _near: Array[JobRating.Part] = []  ## What the building that is chosen or being placed has near, of the four.
-var _view := NeedToggles.NONE  ## What the map shows of the four: a part, or all of them.
+var _near: Array[JobRating.Part] = []  ## What the building that is chosen or being placed has near, of the three.
+var _view := NeedToggles.NONE  ## What the map shows of the three: a part, or all of them.
 var _view_before := NeedToggles.NONE  ## What it did before the player began to place something,
 var _view_for := ""  ## and what that is, or "".
 var _shows_tracks := false  ## Where people walk, while something is being placed.
@@ -203,11 +209,15 @@ func _ready() -> void:
 		_evaluations_read = sim.evaluations.size()
 		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED, Standing.Ending.CHARTERED]
 		_ranks_seen = sim.ranked_on.size()
+		_pages_read = sim.journal.size()
 		_hud.skip_news(sim)
 	_map.setup(sim)
 	_map.eye.look_at_place(sim.map.landing + sim.map.inland() * 3)
 	if opening:
-		_open_on_orders.call_deferred()
+		if Story.is_told(sim):
+			_map.eye.look_at_place(Fort.middle_of(sim))
+		else:
+			_open_on_orders.call_deferred()
 
 	_hud.speed_chosen.connect(set_speed)
 	_hud.zoomed.connect(func(by: int) -> void: _map.eye.change_zoom(by, get_viewport().get_visible_rect().size / 2.0))
@@ -264,7 +274,7 @@ func _ready() -> void:
 		if wall != null:
 			_walls.change(sim, wall)
 		else:
-			_walls.open(sim)
+			_walls.draw_anew(sim)
 	)
 	_hud.wall_menu.chosen.connect(_change_corner)
 	_hud.window.workers_opened.connect(put_tool_away)
@@ -435,6 +445,14 @@ func _ready() -> void:
 		_map.eye.locked = false
 		_stop_for_player()
 	)
+	_hud.journal.read.connect(func() -> void:
+		_hud.journal.hide()
+		_map.eye.locked = false
+		if opening:
+			_set_off()
+			_map.eye.look_at_place(Fort.middle_of(sim))
+		_stop_for_player()
+	)
 	_hud.evaluation.read.connect(func() -> void:
 		_hud.evaluation.hide()
 		_map.eye.locked = false
@@ -460,6 +478,10 @@ func _process(delta: float) -> void:
 	if opening and _desk_was_shown and not _hud.desk.visible:
 		_set_off()
 	_desk_was_shown = _desk_was_shown or _hud.desk.visible
+	if _page_due > 0.0:
+		_page_due -= delta
+		if _page_due <= 0.0:
+			_hud.journal.open(sim, sim.journal[_pages_read - 1])
 	if sim.war.battle == null:
 		_is_watching = false
 	elif War.stops_the_clock(sim) and not _is_watching and not _is_stopped() and sim.war.battle.order != Battle.Order.WAITING:
@@ -563,7 +585,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_X:
 				toggle_explore()
 			KEY_R:
-				if sim.picks_work and _plan == null and _tool in [Hud.Tool.LOOK, Hud.Tool.ROAD]:  # There is nothing to turn.
+				if Roads.are_known(sim) and _plan == null and _tool in [Hud.Tool.LOOK, Hud.Tool.ROAD]:  # There is nothing to turn.
 					toggle_roads()
 				else:
 					turn_building()
@@ -595,7 +617,7 @@ func skip_days(count: int) -> void:
 ## Whether the clock waits for the player to decide something.
 func _is_stopped() -> bool:
 	return (
-		_hud.window.is_choosing_workers()
+		_hud.window.is_choosing_workers() or _page_due > 0.0
 		or _hud.is_telling() or _hud.menu.visible or _is_planning()
 		or sim.ending == Standing.Ending.RECALLED
 	)
@@ -622,6 +644,8 @@ func _stop_for_player() -> bool:
 		_warnings_heard += 1
 	while _evaluations_read < sim.evaluations.size() and sim.ship.is_often and not sim.evaluations[_evaluations_read]["last"] and Standing.standing_at(sim.evaluations[_evaluations_read]["after"]) != Standing.Standing.RECALLED:
 		_evaluations_read += 1
+	while _pages_read < sim.journal.size() and int(sim.journal[_pages_read]["page"]) not in Story.STOPS:
+		_pages_read += 1
 	while _notices_read < sim.war.notices.size() and sim.war.is_only_advice(_notices_read):
 		_notices_read += 1
 	if sim.meetings.size() > _meetings_seen:
@@ -645,7 +669,7 @@ func _stop_for_player() -> bool:
 	elif not sim.war.demand.is_empty():
 		_stop_for_war(Vector2.INF)
 		_hud.war.open_demand(sim)
-	elif sim.war.notices.size() > _notices_read:
+	elif sim.war.notices.size() > _notices_read and sim.war.leaving == null:  # Let them run off first.
 		_stop_for_war(Vector2.INF)
 		_hud.war.open_notice(sim, sim.war.notices[_notices_read])
 		_notices_read += 1
@@ -679,6 +703,20 @@ func _stop_for_player() -> bool:
 		_map.eye.locked = true
 		_knows_ending = true
 		_hud.ending.open(sim)
+	elif sim.journal.size() > _pages_read and not is_quiet:
+		put_tool_away()
+		_clock = 0.0
+		_map.eye.locked = true
+		var entry := sim.journal[_pages_read]
+		var screen := get_viewport().get_visible_rect().size
+		var aside := screen.x * (_hud.journal.FROM - 1.0) / 2.0
+		if entry["page"] == Story.Page.SAILED:  # The player sees the ship before reading of her.
+			_map.eye.glide_to(SeaView.berth(sim), TOWN_ZOOM, aside)
+			_page_due = LOOKS_AT_SHIP
+		else:
+			_map.eye.look_at_place(Fort.middle_of(sim), aside)
+			_hud.journal.open(sim, entry)
+		_pages_read += 1
 	elif sim.ranked_on.size() > _ranks_seen and Ranks.rank(sim) != Ranks.Rank.CHARTERED:  # The last is an ending.
 		put_tool_away()
 		_clock = 0.0
@@ -740,6 +778,9 @@ func _show_news_of(entry: Dictionary) -> void:
 		return
 	if item["kind"] == "raid":
 		_show_the_raid()
+	elif item["kind"] == "can_build":
+		_close_windows()
+		_hud.build.open(item["kinds"][0])
 	elif item["kind"] == "far_smoke":
 		if not _hud.explore.visible:
 			toggle_explore()
@@ -976,8 +1017,11 @@ func _open_on_orders() -> void:
 	toggle_desk()
 	await get_tree().process_frame
 	var screen := get_viewport().get_visible_rect().size
-	var between := (Vector2(sim.map.landing) + SeaView.berth(sim)) / 2.0
-	_map.eye.look_at_place(between, (_hud.desk.get_rect().end.x + screen.x) * 0.5 - screen.x * 0.5)
+	_map.eye.look_at_place(_berth_and_camp(), (_hud.desk.get_rect().end.x + screen.x) * 0.5 - screen.x * 0.5)
+
+
+func _berth_and_camp() -> Vector2:
+	return (Vector2(sim.map.landing) + SeaView.berth(sim)) / 2.0
 
 
 ## Once the orders are read the clock starts.
@@ -988,7 +1032,8 @@ func _set_off() -> void:
 	if sim.ship.at == Ship.At.HERE:
 		var sails := (sim.tick_count + sim.ship.ticks_left) / B.TICKS_PER_DAY
 		note = "The men are ashore. The ship sails for England on %s." % Calendar.text(sails).trim_suffix(" 1607")
-	_hud.show_note(note)
+	if not Story.is_opening(sim):  # The objectives say it there.
+		_hud.show_note(note)
 
 
 ## Back to the start screen.
@@ -1230,7 +1275,7 @@ func _change_corner(what: WallMenu.What) -> void:
 		WallMenu.What.REMOVE_CORNER:
 			_walls.remove_corner(sim, spot["index"])
 			if _walls.corners.is_empty():
-				_walls.open(sim)
+				_walls.draw_anew(sim)
 		WallMenu.What.ADD_CORNER:
 			var index := _walls.add_corner(sim, spot["cell"])
 			if index >= 0:
@@ -1501,7 +1546,7 @@ func _show_reach(cell: Vector2i) -> void:
 				_map.guarded.append(store.id)
 
 
-## Where people choose their own work: the four things that make a good place to work, one at a time or all together, for as long as
+## Where people choose their own work: the three things that make a good place to work, one at a time or all together, for as long as
 ## the player likes. Placing something shows the one that it gives, or all of them if it is only a place to work.
 func _show_needs(cell: Vector2i) -> void:
 	_hud.needs.visible = sim.picks_work
@@ -1514,6 +1559,9 @@ func _show_needs(cell: Vector2i) -> void:
 		_view_for = placing
 		_view = _view_before if placing == "" else _view_for_placing(placing)
 	_map.water.hide()
+	_map.shore.hide()
+	if placing not in ["", Defs.WELL, Defs.PALISADE] and placing not in Defs.BY_THE_WATER:  # A well has red of its own there.
+		_map.shore.show_shore(sim.map)
 	if placing in [Defs.WELL, Defs.COOK_FIRE, Defs.KITCHEN]:
 		_map.water.show_water(sim.map, placing != Defs.WELL)
 	_work_out_needs()
@@ -1545,7 +1593,7 @@ func _show_needs(cell: Vector2i) -> void:
 	_givers.assign(_covered[_view][1])
 
 
-## Whether a building that stands is chosen, so that the map shows what it does and not where one of the four things is.
+## Whether a building that stands is chosen, so that the map shows what it does and not where one of the three things is.
 func _shows_chosen() -> bool:
 	var chosen := sim.building_by_id(_selected) if _tool == Hud.Tool.LOOK and _plan == null else null
 	return chosen != null and not chosen.dismantling and not chosen.is_ruin()
@@ -1600,7 +1648,7 @@ func _go_to_gap(part: int) -> void:
 
 ## The same window again, with what is still to be chosen.
 func _reopen_ship() -> void:
-	if sim.ship.landings.is_empty():
+	if sim.ship.landings.is_empty() or not sim.ship.is_often:
 		_hud.ship.open_farewell(sim)
 	else:
 		_hud.ship.open(sim, sim.ship.landings.back())
@@ -1636,7 +1684,7 @@ static func _months(days: int) -> String:
 
 
 ## What the building that is chosen or being placed does, while people choose their own work: the cells that it reaches, the others
-## that it helps in green or harms in red, and over itself, a picture for each of the four things, green if it has that near.
+## that it helps in green or harms in red, and over itself, a picture for each of the three things, green if it has that near.
 func _show_effects(cell: Vector2i) -> void:
 	var place := _plan if _plan != null else sim.building_by_id(_selected)
 	if _tool == Hud.Tool.BUILD:
@@ -1681,7 +1729,7 @@ func _show_effects(cell: Vector2i) -> void:
 	_map.show_icons(rect, _near, JobRating.rated_for(place), _map.gaps.has(place.id))
 
 
-## On trial: while a place of work is being placed or is chosen, a rubber band to the closest of each of the four that it
+## On trial: while a place of work is being placed or is chosen, a rubber band to the closest of each of the three that it
 ## needs. What there is none of anywhere has a snapped one, so that nothing it lacks is left out.
 func _show_bands(place: Building) -> void:
 	var to: Dictionary[int, Array] = {}
@@ -1718,14 +1766,6 @@ func _work_out_effects(place: Building) -> void:
 	for source in Nuisance.sources(sim, place.kind, rect, true):
 		if source.rect() != rect:
 			_harmed_by[source.id] = Nuisance.FROM[source.kind]
-	# What a town does to its wells. See fittings.gd.
-	if place.kind == Defs.WELL and Fittings.ages(sim, place) > 1:
-		for source in Fittings.fouled_by(sim, rect):
-			_harmed_by[source.id] = Nuisance.Kind.FILTH
-	elif place.kind in Fittings.FILTHY and _tool == Hud.Tool.BUILD:
-		for well in Water.wells(sim):
-			if Reach.touches(well.rect(), Fittings.SEEPS, rect):
-				_harmed.append(well.id)
 
 
 ## Those that a building does good to by being where it is, or will once they are built.
@@ -1734,15 +1774,17 @@ func _helped_by(place: Building) -> Array[Building]:
 		return sim.buildings.filter(func(each: Building) -> bool:
 			return each.def()["job"] == Defs.Job.COOK and not each.dismantling and not each.is_ruin() and Water.reaches(sim, place.rect(), each)
 		)
+	if place.kind in TREATS:
+		return Needs.treats(sim, place.kind, place.rect())
 	return JobRating.served(sim, place.kind, place.rect())
 
 
 ## Whether it reaches farther along a road. See reach.gd.
 func _goes_by_road(kind: String) -> bool:
-	return kind == Defs.WELL or JobRating.part_of(kind) >= 0
+	return kind == Defs.WELL or kind in TREATS or JobRating.part_of(kind) >= 0
 
 
-## How far a building reaches. Where people choose their own work, what gives them a bed, food, a church or company counts
+## How far a building reaches. Where people choose their own work, what gives them a bed, food or a church counts
 ## for the places of work within one distance, whichever it is, and that is what is lit.
 func _reach_of(kind: String) -> float:
 	if sim.picks_work and kind in Staff.KINDS:
@@ -1846,10 +1888,12 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			if _plan_at(cell).sweet:
 				return "A green hollow: sweet water all the year round"
 			return "Ordinary ground: better than the shore, but it may turn in hot weather"
-		if _kind == Defs.SICK_HOUSE:
-			return "Marsh: the beds would do half as much good" if _plan_at(cell).boggy else "Dry ground, healthy to lie sick on"
+		if _kind in Defs.WARDS:
+			return "Marsh: a sick house here would do half as much good" if _plan_at(cell).boggy else "Dry ground, healthy to lie sick on"
 		if _kind == Defs.NINE_PINS:
-			return "Those on the lit ground would come to play"
+			return "Those who sleep inside the line would come to play"
+		if _kind == Defs.PUBLIC_HOUSE:
+			return "Those who sleep inside the line would come here"
 		if _kind in [Defs.COOK_FIRE, Defs.KITCHEN]:
 			var plan := _plan_at(cell)
 			if plan.is_bad_on_marsh(sim.picks_work):

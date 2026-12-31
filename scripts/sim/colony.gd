@@ -23,6 +23,7 @@ const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
+const Weirs := preload("res://scripts/sim/weirs.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -59,6 +60,7 @@ const Sight := preload("res://scripts/sim/sight.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Supply := preload("res://scripts/sim/supply.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
@@ -77,7 +79,7 @@ const Discipline := preload("res://scripts/sim/discipline.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
-const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -90,7 +92,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 113
+const SAVE_VERSION := 121
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -192,6 +194,9 @@ var food_bought := 0
 var seed_bought := 0
 var store_answer := 0  ## Of PrivateStore.Answer, and the day it was given. See private_store.gd.
 var store_answered := 0
+var journal: Array[Dictionary] = []  ## The pages written so far, each a "page" (Story.Page), its "day" and what they say. See story.gd.
+var guns := 0  ## Cannon that Captain Newport has left, and the day he did, or less than 0. See fort.gd.
+var saluted_on := -1
 var children: Array[Dictionary] = []  ## Each with an "id", "name", "is_girl", the day they were "born" and the id of their homestead, "place". See children.gd.
 var next_child_id := 1
 var trod: Dictionary[int, int] = {}  ## How much people have walked over each cell lately, by its index. See footfall.gd.
@@ -296,12 +301,13 @@ func setup(seed_value: int, place := Place.new()) -> void:
 		landing.add(B.Good.HOOKS, place.hooks)
 		landing.add(B.Good.MUSKET, place.muskets)
 	copper = place.copper
+	ship.is_real = place.keeps_history
 	if picks_work:
 		Crops.start(self)
 	landed = place.settlers
 	ship.food_sent = place.ship_food
-	ship.is_real = place.keeps_history
-	ship.is_often = place.picks_work
+	ship.is_often = place.picks_work and not place.keeps_history
+	ship.brings_cards = place.picks_work
 	map.block(landing.rect())
 
 	var spots := Tasks.cells_around(self, landing.rect(), 45)
@@ -328,8 +334,10 @@ func setup(seed_value: int, place := Place.new()) -> void:
 		settler.burned = settler.hunger
 		settler.since_meal = settler.hunger
 	Newcomers.make_characters(self, settlers)
-	if not picks_work:  # There the chaplain comes by ship.
+	if place.keeps_history or not picks_work:  # In Survival the chaplain comes by ship.
 		_ordain(place)
+		if picks_work:
+			cards.append(Cards.Card.CHAPLAIN)
 	if place.keeps_history:
 		Planters.name_them(settlers, Planters.LANDED)
 	next_settler_id = settlers.size()
@@ -344,9 +352,10 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	if place.ship_stays > 0:  # The ship that brought them lies at the landing place a while.
 		ship.at = Ship.At.HERE
 		ship.ticks_left = place.ship_stays * B.TICKS_PER_DAY
-	Construction.note_opened(self)
 	Sight.look_from_the_ship(self)
 	Sight.update(self)
+	Story.begin(self)
+	Construction.note_opened(self)
 
 
 func tick() -> void:
@@ -385,7 +394,7 @@ func _step() -> void:
 	weather.tick(rng)
 	Winter.update(self)
 	if tick_count % B.TICKS_PER_DAY == 0:
-		map.breed_fish((B.WEIR_BREEDS if Gifts.knows(self, Gifts.Gift.WEIRS) else 100) * plenty())
+		map.breed_fish((B.WEIR_BREEDS if not picks_work and Gifts.knows(self, Gifts.Gift.WEIRS) else 100) * plenty())
 		neighbors.new_day(day(), weather.raining)
 		for goal in others:
 			others[goal].new_day(day(), weather.raining)
@@ -396,6 +405,7 @@ func _step() -> void:
 		Fire.new_day(self)
 		Arrival.new_day(self)
 		War.new_day(self)
+		Story.new_day(self)
 		Farming.new_farm_day(self)
 		Housing.house_people(self)
 		Burial.tidy(self)
@@ -438,9 +448,11 @@ func _step() -> void:
 	Exploring.update_parties(self)
 	Supply.update_ship(self)
 	Fire.update(self)
-	for i in W.TICKS_AT_ONCE if war.battle != null and war.battle.goes_on else 1:
+	for i in W.TICKS_AT_ONCE if war.battle != null and (war.battle.goes_on or picks_work) else 1:
 		if war.battle != null and war.battle.is_small():
 			Fighting.fight(self)
+	for i in W.TICKS_AT_ONCE if picks_work else 1:
+		Fighting.see_off(self)
 	for settler: Settler in settlers.duplicate():  # Someone may run off.
 		Tasks.update(self, settler)
 	Sight.update(self)
@@ -678,7 +690,8 @@ func is_lost() -> bool:
 ##   {"type": "load_lumber", "count": int}  on a ship that waits to be filled
 ##   {"type": "load_boards", "count": int}  the same, of clapboard
 ##   {"type": "build_carts", "id": int, "on": bool}  at a lumber camp
-##   {"type": "make_kitchen", "id": int, "on": bool}  out of a cook fire, where people choose their own work
+##   {"type": "build_weir", "id": int, "on": bool}  at a seine landing, once the neighbors have taught how
+##   {"type": "upgrade", "id": int, "on": bool}  a cook fire into a kitchen or a sick tent into a sick house, where people choose their own work
 ##   {"type": "brew", "id": int, "on": bool}  whether a public house brews ale
 ##   {"type": "board_walls", "id": int, "on": bool}  puts clapboard on the walls of a
 ##       bunkhouse, or stops, which gives it all back
@@ -722,8 +735,8 @@ func apply_command(command: Dictionary) -> String:
 			return Choosing.open_place(self, command["id"], command["on"])
 		"brew":
 			return PublicHouse.set_brewing(self, command["id"], command["on"])
-		"make_kitchen":
-			return Kitchens.set_upgrading(self, command["id"], command["on"])
+		"upgrade":
+			return Upgrades.set_upgrading(self, command["id"], command["on"])
 		"fit":
 			return Fittings.set_fitting(self, command["id"], command["on"])
 		"choose_card":
@@ -766,6 +779,8 @@ func apply_command(command: Dictionary) -> String:
 			return Clapboard.board_walls(self, command["id"], command["on"])
 		"build_carts":
 			return Carts.set_building(self, command["id"], command["on"])
+		"build_weir":
+			return Weirs.set_building(self, command["id"], command["on"])
 		"load_boards":
 			return Clapboard.load_boards(self, command["count"])
 		"load_lumber":
@@ -892,7 +907,7 @@ func to_dict() -> Dictionary:
 		"buried": buried,
 		"food_bought": food_bought,
 		"seed_bought": seed_bought,
-		"root_until": root_until, "wed_on": wed_on, "children": children.duplicate(true), "next_child_id": next_child_id, "trod": _trod_to_save(), "store_answer": store_answer, "store_answered": store_answered,
+		"root_until": root_until, "wed_on": wed_on, "children": children.duplicate(true), "next_child_id": next_child_id, "trod": _trod_to_save(), "store_answer": store_answer, "store_answered": store_answered, "journal": journal.duplicate(true), "guns": guns, "saluted_on": saluted_on,
 		"has_had_seed": has_had_seed,
 		"seeds": seeds.duplicate(),
 		"casks": casks, "tar": tar, "leaf": leaf, "cargoes": cargoes, "owed": owed, "choices": choices,
@@ -1022,6 +1037,9 @@ func from_dict(data: Dictionary) -> void:
 	root_until = int(data["root_until"])
 	store_answer = int(data["store_answer"])
 	store_answered = int(data["store_answered"])
+	guns = int(data["guns"])
+	journal.assign(_whole_numbers(data["journal"]))
+	saluted_on = int(data["saluted_on"])
 	has_had_seed = data["has_had_seed"]
 	casks = int(data["casks"])
 	tar = int(data["tar"])

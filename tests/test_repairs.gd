@@ -330,7 +330,7 @@ func test_repairs_kitchen() -> void:
 	var fire := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.COOK_FIRE)
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	sim.buildings[0].add(B.Good.TIMBER, 80)
-	check(sim.apply_command({"type": "make_kitchen", "id": fire.id, "on": true}) != "", "a kitchen with no well")
+	check(sim.apply_command({"type": "upgrade", "id": fire.id, "on": true}) != "", "a kitchen with no well")
 	check(Construction.waits_for(sim, Defs.KITCHEN) == Defs.Unlock.LATER and Construction.waits_for(sim, Defs.WATER_HOUSE) == Defs.Unlock.LATER, "they can be built there")
 	var well: Building
 	for cell in WorldMap.cells_in(fire.rect().grow(8)):
@@ -340,10 +340,10 @@ func test_repairs_kitchen() -> void:
 			break
 	check(well != null and Kitchens.is_by_a_well(sim, fire.rect()), "there is no well by it")
 	var lumber := sim.total_stored(B.Good.TIMBER)
-	check_eq(sim.apply_command({"type": "make_kitchen", "id": fire.id, "on": true}), "", "making a kitchen")
-	check_eq(sim.apply_command({"type": "make_kitchen", "id": fire.id, "on": false}), "", "thinking better of it")
+	check_eq(sim.apply_command({"type": "upgrade", "id": fire.id, "on": true}), "", "making a kitchen")
+	check_eq(sim.apply_command({"type": "upgrade", "id": fire.id, "on": false}), "", "thinking better of it")
 	check_eq(sim.total_stored(B.Good.TIMBER), lumber, "lumber after giving it up")
-	sim.apply_command({"type": "make_kitchen", "id": fire.id, "on": true})
+	sim.apply_command({"type": "upgrade", "id": fire.id, "on": true})
 	check(fire.job() != Defs.Job.COOK, "they cook in the middle of it")
 	_run_until(sim, func() -> bool: return fire.kind == Defs.KITCHEN, 40)
 	check(fire.kind == Defs.KITCHEN and fire.done and not fire.upgrading, "it never became a kitchen")
@@ -364,27 +364,31 @@ func test_repairs_served() -> void:
 	check(not sim.workers_at(chapel.id).is_empty(), "nobody serves the chapel")
 
 
-## Company is to be had at a public house, but only once somebody keeps it. They brew ale out of wheat.
+## An evening at a public house does people good, but only once somebody keeps it. They brew ale out of wheat.
 func test_repairs_ale() -> void:
 	var sim := _colony()
 	_shop(sim)
 	sim.casks = 0
 	var house := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.PUBLIC_HOUSE)
 	sim.apply_command({"type": "dev_finish", "id": 0})
-	check_eq(PublicHouse.gives(sim, house), 0, "company with nobody there")
+	check_eq(PublicHouse.gives(sim, house), 0, "what it is worth with nobody there")
 	_run_until(sim, func() -> bool: return Needs.is_kept(sim, house), 8)
 	check(Needs.is_kept(sim, house), "nobody keeps it")
-	check_eq(PublicHouse.gives(sim, house), PublicHouse.WITHOUT, "company with no ale")
+	check_eq(PublicHouse.gives(sim, house), PublicHouse.WITHOUT, "what it is worth with no ale")
 	sim.casks = 1
-	check_eq(PublicHouse.gives(sim, house), PublicHouse.WITH_ALE, "company with ale")
-	for settler in sim.settlers:
-		settler.needs[Needs.Need.COMPANY] = 5
+	check_eq(PublicHouse.gives(sim, house), PublicHouse.WITH_ALE, "what it is worth with ale")
 	_run_until(sim, func() -> bool: return sim.settlers.any(func(each: Settler) -> bool: return each.ale_until > 0), 6)
 	check_eq(sim.casks, 0, "casks left")
 	var drinker: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.ale_until > 0).front()
 	check(drinker != null, "nobody came to drink")
 	if drinker != null:
 		check_eq(PublicHouse.harm_left(sim, drinker, 10), 5, "harm that bad water does to someone who drinks ale")
+		_run_until(sim, func() -> bool: return drinker.cheer > 0, 2)  # Once they get up again.
+		check(drinker.cheer > 0 and Needs.is_cheered(sim, drinker), "it lifted nobody's spirits")
+		var with_it := Morale.morale_ahead(sim, drinker)
+		drinker.cheered_until = 0
+		drinker.cheer = 0
+		check(Morale.morale_ahead(sim, drinker) <= with_it and not Morale.pleasures(sim, drinker).has(B.Pleasure.TREAT), "it goes on for good")
 	house.ale = 0
 	sim.buildings[0].add(B.Good.WHEAT, 6)
 	_run_until(sim, func() -> bool: return house.ale > 0, 10)

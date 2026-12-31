@@ -16,7 +16,7 @@ const GAME := "res://scenes/main.tscn"
 const SCENARIOS := [
 	{
 		"name": "Jamestown, 1607",
-		"about": "A hundred men on a marshy island far up the James, among the Paspahegh, with a supply ship expected before the winter. The land is as it was, and so is the drought, the worst in centuries.",
+		"about": "A hundred men on a marshy island far up the James, among the Paspahegh, with half a fort. A supply ship is expected before the winter. The land is as it was, and so is the drought, the worst in centuries.",
 		"place": "jamestown",
 	},
 ]
@@ -180,6 +180,7 @@ func _show_scenarios() -> void:
 		_button("Begin", func() -> void:
 			_launch(func(game: Node) -> void:
 				game.place = WarWords.allow(Place.jamestown())
+				game.place.picks_work = true
 				game.opening = true
 			)
 		)

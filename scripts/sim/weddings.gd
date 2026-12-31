@@ -22,6 +22,8 @@ const ONE_IN := 4  ## Of the single men, who grumbles.
 ## How many come with the next ship to land.
 static func aboard(sim: Colony) -> int:
 	var number := sim.ship.landings.size() + 1
+	if sim.ship.is_real:
+		return int(sim.ship.voyage().get("single", 0)) if sim.picks_work else 0
 	if not sim.picks_work or number < FIRST_SHIP or (number - FIRST_SHIP) % EVERY != 0:
 		return 0
 	return sim.rng.randi_range(ABOARD.x, ABOARD.y)

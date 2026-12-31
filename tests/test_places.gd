@@ -155,7 +155,8 @@ func test_places_jamestown() -> void:
 				queue.append(next)
 	check(island.size() > 400 and island.size() < 2000, "an island of %d cells" % island.size())
 	check(not island.has(first.town) and first.reachable(first.start, first.town), "the town is on the island, or can't be reached")
-	check(marsh * 100 > island.size() * 40, "only %d of %d cells of the island are marsh" % [marsh, island.size()])
+	check(marsh * 100 > island.size() * 38,  # Less by what is dry for the fort.
+		 "only %d of %d cells of the island are marsh" % [marsh, island.size()])
 	check(first.greens.all(func(cell: Vector2i) -> bool: return not island.has(cell)), "a spring on the island")
 	check(first.fish.keys().all(func(cell: Vector2i) -> bool: return not first.creek.has(cell)), "fish in the creek")
 	var neck := first.creek.keys().filter(func(cell: Vector2i) -> bool:

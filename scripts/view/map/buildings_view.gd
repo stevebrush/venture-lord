@@ -14,7 +14,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
-const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const LandView := preload("res://scripts/view/map/land_view.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -352,8 +352,8 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 	var look_kind := building.kind
 	var stage := BuildingModels.STAGES if building.done else int(building.progress() * BuildingModels.STAGES)
 	if building.upgrading:
-		look_kind = Defs.KITCHEN
-		stage = building.making * BuildingModels.STAGES / Kitchens.UPGRADE_TICKS
+		look_kind = Defs.BECOMES[building.kind]
+		stage = int(Upgrades.progress(building) * BuildingModels.STAGES)
 	if building.is_ruin():
 		stage = int(BuildingModels.STAGES * RUIN)
 	if building.is_field():
@@ -443,7 +443,7 @@ func _show_corn(field: Building, made: Drawn) -> void:
 ## How many barrels, baskets or logs to show with a building.
 ## With BuildingModels.CABIN more if there is a cabin beside it.
 func _goods(sim: Colony, building: Building) -> int:
-	return _goods_there(sim, building) + (BuildingModels.CABIN if building.has_cabin() else 0)
+	return _goods_there(sim, building) + (BuildingModels.CABIN if building.has_cabin() else 0) + (BuildingModels.WEIR if building.has_weir else 0)
 
 
 func _goods_there(sim: Colony, building: Building) -> int:

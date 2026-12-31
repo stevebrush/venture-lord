@@ -26,6 +26,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Fort := preload("res://scripts/sim/fort.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
@@ -33,6 +34,7 @@ const Patience := preload("res://scripts/sim/patience.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Place := preload("res://scripts/sim/place.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Town := preload("res://scripts/sim/town.gd")
@@ -59,6 +61,8 @@ static func has_begun(sim: Colony) -> bool:
 ## Whether anyone has thought of watchtowers yet. That takes a few arrows out of the grass, or a small raid. The
 ## great attack says nothing for them.
 static func knows_towers(sim: Colony) -> bool:
+	if sim.picks_work:  # A camp has no men to spare for one.
+		return sim.war.is_on and (Ranks.rank(sim) >= Ranks.Rank.TOWN or sim.opened.has(Defs.WATCHTOWER))
 	return sim.war.is_on and sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.TOWER)
 
 
@@ -103,10 +107,10 @@ static func stops_the_clock(sim: Colony) -> bool:
 	return sim.war.battle != null and not sim.war.battle.is_small()
 
 
-## Whether nobody looks for work or sees to themselves until it is over. They do while a small raid goes on, but for those
+## Whether nobody looks for work or sees to themselves until it is over. They do while a few raiders are about, but for those
 ## who are in it.
 static func keeps_everyone(sim: Colony) -> bool:
-	return sim.war.battle != null and not sim.war.battle.goes_on
+	return stops_the_clock(sim)
 
 
 ## Whether someone has other things to think of than their work.
@@ -128,7 +132,7 @@ static func new_day(sim: Colony) -> void:
 	if Town.is_gone(sim):
 		return
 	_begin(sim)
-	if war.snipes > 0 and Approach.is_walled(sim):  # There is little to be had by it then.
+	if war.snipes > 0 and (Fort.is_closed_now(sim) if Fort.is_besieged(sim) else Approach.is_walled(sim)):  # There is little to be had by it then.
 		war.snipes = 0
 		war.next_snipe = -1
 	Patience.new_day(sim)
@@ -140,8 +144,9 @@ static func new_day(sim: Colony) -> void:
 		war.next_raid = -1
 		raid(sim)
 	elif war.next_snipe >= 0 and sim.day() >= war.next_snipe:
-		war.snipes -= 1
-		war.next_snipe = sim.day() + sim.rng.randi_range(W.SNIPES_APART.x, W.SNIPES_APART.y) if war.snipes > 0 else -1
+		var apart := Fort.SNIPES_APART if Fort.is_besieged(sim) else W.SNIPES_APART
+		war.snipes -= 0 if Fort.is_besieged(sim) else 1  # There, only a wall ends it.
+		war.next_snipe = sim.day() + sim.rng.randi_range(apart.x, apart.y) if war.snipes > 0 else -1
 		Fighting.begin_sniping(sim)
 	elif war.next_raid < 0 and may_raid(sim):
 		if Patience.would_ask(sim):
@@ -165,6 +170,16 @@ static func _begin(sim: Colony) -> void:
 	sim.war.quarrel = sim.day()
 	sim.war.next_raid = maxi(sim.day() + W.FIRST_AFTER, sim.rng.randi_range(W.FIRST_ATTACK.x, W.FIRST_ATTACK.y))
 	sim.war.notice(WarState.Notice.QUARREL, sim.day())
+
+
+## The great attack at Jamestown was before the game began. They are still in the grass.
+static func was_attacked(sim: Colony, quarrel: int, attack: int) -> void:
+	sim.war.quarrel = quarrel
+	sim.war.attacks = 1
+	sim.war.last_raid = attack
+	sim.war.due = sim.day() + sim.rng.randi_range(W.RAIDS_APART.x, W.RAIDS_APART.y)
+	sim.war.snipes = W.SNIPES
+	sim.war.next_snipe = sim.day() + sim.rng.randi_range(Fort.SNIPES_APART.x, Fort.SNIPES_APART.y)
 
 
 ## Some of them come to the edge of the trees, and say that the colony has to go.
@@ -241,7 +256,7 @@ static func main_cause(sim: Colony) -> Cause:
 
 static func may_raid(sim: Colony) -> bool:
 	var is_war := is_at_war(sim)
-	if is_war and (sim.war.attacks == 0 or sim.war.snipes > 0):
+	if is_war and (sim.war.attacks == 0 or sim.war.snipes > 0) or Story.is_quiet(sim):
 		return false  # What comes then is set already.
 	if Town.is_too_weak_to_raid(sim):
 		return false
@@ -271,10 +286,13 @@ static func _look_for_a_raid(sim: Colony) -> void:
 static func raid(sim: Colony) -> void:
 	sim.war.attacks += 1
 	sim.war.last_raid = sim.day()
-	if sim.picks_work:
+	var is_great := sim.war.quarrel >= 0 and not sim.war.is_truce and sim.war.attacks == 1 and (sim.ship.is_real or not sim.picks_work)
+	if sim.picks_work and not is_great:
 		_come_with_more(sim)
 		return
-	if sim.war.quarrel >= 0 and not sim.war.is_truce and sim.war.attacks == 1:
+	if is_great:
+		if sim.picks_work:
+			sim.war.due = sim.day() + sim.rng.randi_range(W.RAIDS_APART.x, W.RAIDS_APART.y)
 		sim.war.snipes = W.SNIPES
 		sim.war.next_snipe = sim.day() + sim.rng.randi_range(W.SNIPES_APART.x, W.SNIPES_APART.y)
 		if sim.war.temper == Place.Temper.AGGRESSIVE:
@@ -296,7 +314,7 @@ static func _stores_or_fields(sim: Colony) -> Battle.Kind:
 
 static func _come_with_more(sim: Colony) -> void:
 	sim.war.due = sim.day() + sim.rng.randi_range(W.RAIDS_APART.x, W.RAIDS_APART.y)
-	var size := raid_size(sim, sim.war.attacks)
+	var size := raid_size(sim, sim.war.attacks - int(Fort.is_told(sim) and sim.war.quarrel >= 0))  # The great attack isn't among them.
 	if size >= W.WATCHED_FROM:
 		come_in_force(sim, size)
 	else:
@@ -476,11 +494,13 @@ static func wants_peace(sim: Colony) -> bool:
 
 ## The first time that somebody could go, the player is told.
 static func think_of_peace(sim: Colony) -> void:
-	if wants_peace(sim) and is_at_war(sim) and not sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.TALKS):
+	if wants_peace(sim) and is_at_war(sim) and not Story.is_opening(sim) and not sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.TALKS):
 		sim.war.notice(WarState.Notice.TALKS, sim.day())
 
 
 static func envoys_problem(sim: Colony) -> String:
+	if Story.is_opening(sim):
+		return "They are too angry to listen yet."
 	if not wants_peace(sim):
 		return "There is nothing to make peace about."
 	if Exploring.party_to(sim, Expedition.Goal.TOWN) != null:
@@ -563,12 +583,13 @@ static func offer_peace(sim: Colony, terms: Terms) -> String:
 			sim.copper -= left
 			sim.neighbors.copper_had += left * 100
 	party.made_peace = true
-	_make_peace(sim)
+	settle(sim)
 	leave_talks(sim)
 	return ""
 
 
-static func _make_peace(sim: Colony) -> void:
+## There is peace from now on.
+static func settle(sim: Colony) -> void:
 	var war := sim.war
 	war.is_truce = true
 	war.blood = 0

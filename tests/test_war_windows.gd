@@ -344,6 +344,8 @@ func test_the_alarm() -> void:
 			break
 		sim.tick()
 	check_eq(sim.tick_count, day, "no time passes in the colony")
+	while sim.war.leaving != null and sim.tick_count < day + 4000:  # They run off first.
+		sim.tick()
 	await _frames(3)
 	check(window.visible and window.done.visible, "then he says how it ended")
 	check(not _main._hud._fight.visible, "and the line is gone")

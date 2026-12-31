@@ -17,6 +17,7 @@ var due := 0  ## The day it comes into sight.
 var lean := 0  ## How far off the middle of what is expected that is, in hundredths.
 var ticks_left := 0  ## Of coming in, lying at the landing place, or going.
 var is_often := false  ## Whether small ones come every seven weeks or so, as in Survival. See cards.gd.
+var brings_cards := false  ## Whether people off them bring what they know, so that no building waits for a ship by itself. See cards.gd.
 var is_real := false  ## Whether the ships are those that came to Jamestown. See voyages.gd.
 ## For a ship that waits to be filled: how many loads she takes, and the day she goes anyway.
 var hold := 0
@@ -77,7 +78,7 @@ func with_letters() -> Array[Dictionary]:
 
 ## Whether this kind of building has to wait for a ship that hasn't come yet.
 func keeps_waiting(kind: String) -> bool:
-	if not is_real:
+	if not is_real or brings_cards:
 		return false
 	if landings.size() < int(Voyages.OPENS.get(kind, 0)):
 		return true
@@ -127,7 +128,7 @@ func how_near() -> float:
 func to_dict() -> Dictionary:
 	return {
 		"at": at, "due": due, "lean": lean, "ticks_left": ticks_left, "food_sent": food_sent,
-		"is_real": is_real, "is_often": is_often, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "boards": boards, "eaten": eaten, "cedar": cedar,
+		"is_real": is_real, "is_often": is_often, "brings_cards": brings_cards, "hold": hold, "sails_by": sails_by, "ore": ore, "lumber": lumber, "boards": boards, "eaten": eaten, "cedar": cedar,
 		"step": step, "builds": builds, "stepped": stepped, "trades": trades, "forbids_trade": forbids_trade, "was_hurried": was_hurried, "tools_had": tools_had, "had_lately": had_lately, "leak": leak,
 		"landings": landings.duplicate(true),
 	}
@@ -139,6 +140,7 @@ func from_dict(data: Dictionary) -> void:
 	food_sent = int(data["food_sent"])
 	is_real = data["is_real"]
 	is_often = data["is_often"]
+	brings_cards = data["brings_cards"]
 	hold = int(data["hold"])
 	sails_by = int(data["sails_by"])
 	ore = int(data["ore"])

@@ -23,11 +23,19 @@ const SCUTES := Color(0.52, 0.50, 0.42)
 const BELLY := Color(0.50, 0.48, 0.42)
 const LEAPS_OFF := 1.7  ## Cells out to sea from a spot, clear of any stage.
 const SAILS_FROM := Vector2(22, 20)  ## From where it lies, in cells out to sea and to the left.
+const WAYS := 24  ## That it tries, all round.
+const STEPS := 24  ## Places along each that have to be deep water,
+const CLEAR := 2.5  ## with this many cells of it on all sides.
+const AGROUND := 100.0
+const TIGHT := 0.15
+const TURNS_BY := 0.12  ## How far along it has come round.
 const LIES := Vector2(3.0, -1.5)  ## From the first deep water, the same way.
 
 var ship := MeshInstance3D.new()
 var shoals: Dictionary[Vector2i, MeshInstance3D] = {}
 var leapers := LEAPERS  ## Fewer in a poor year.
+var _course: Array[Vector2] = []  ## See course().
+var _course_for: WorldMap
 var sturgeon: Dictionary[Vector2i, Array] = {}  ## Those that leap at each spot while they run, as [fish, splash].
 
 var _fish := ArrayMesh.new()
@@ -148,6 +156,31 @@ static func berth(sim: Colony) -> Vector2:
 	return Vector2(deep) + Vector2(sim.map.seaward) * LIES.x + Vector2(sim.map.leftward()) * LIES.y
 
 
+## The way it comes in and out, from where it lies: where it is first seen, and a place on the way that it bends towards. It keeps to
+## deep water. The way straight out is tried first, and then others farther and farther from it.
+static func course(sim: Colony) -> Array[Vector2]:
+	var from := berth(sim)
+	var out := Vector2(sim.map.seaward) * SAILS_FROM.x + Vector2(sim.map.leftward()) * SAILS_FROM.y
+	var best: Array[Vector2] = [from + out, from + out / 2.0]
+	var least := INF
+	for i in WAYS:
+		var turn := ceilf(i / 2.0) * (1.0 if i % 2 == 0 else -1.0) * TAU / WAYS
+		for bend: float in [0.0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.0, -1.0]:
+			var end := from + out.rotated(turn)
+			var by := from.lerp(end, 0.5) + (end - from).orthogonal() * bend
+			var cost := absf(turn) * 4.0 + absf(bend)
+			for step in range(1, STEPS + 1):
+				var at := from.bezier_interpolate(from.lerp(by, 0.667), end.lerp(by, 0.667), end, step / float(STEPS))
+				for near: Vector2 in [Vector2.ZERO, Vector2(CLEAR, 0), Vector2(-CLEAR, 0), Vector2(0, CLEAR), Vector2(0, -CLEAR)]:
+					var cell := Vector2i((at + near).round())
+					if sim.map.in_bounds(cell) and sim.map.terrain_at(cell) != WorldMap.Terrain.DEEP:
+						cost += AGROUND if near == Vector2.ZERO else TIGHT
+			if cost < least:
+				least = cost
+				best = [end, by]
+	return best
+
+
 ## Comes in from the open sea, lies off the landing place, and goes the same way.
 func _show_ship(sim: Colony) -> void:
 	var at_state := sim.ship.at
@@ -155,19 +188,22 @@ func _show_ship(sim: Colony) -> void:
 	ship.visible = at_state != Ship.At.SEA
 	if not ship.visible:
 		return
-	var out := Vector2(sim.map.seaward)
 	var left := Vector2(sim.map.leftward())
 	var berth := berth(sim)
-	var from := berth + out * SAILS_FROM.x + left * SAILS_FROM.y
-	var at := berth.lerp(from, pow(1.0 - near, 1.4))
+	if _course.is_empty() or _course_for != sim.map:
+		_course = course(sim)
+		_course_for = sim.map
+	var from := _course[0]
+	var bent := [berth.lerp(_course[1], 0.667), from.lerp(_course[1], 0.667)]
+	var gone := pow(1.0 - near, 1.4)
+	var at := berth.bezier_interpolate(bent[0], bent[1], from, gone)
 	ship.mesh = _at_anchor if at_state == Ship.At.HERE else _at_sea
-	# At anchor it lies along the shore.
-	var way := (berth - from).normalized()
+	# At anchor it lies along the shore, and it comes round slowly to the way it sails.
+	var way := -berth.bezier_derivative(bent[0], bent[1], from, gone).normalized()
 	if at_state == Ship.At.LEAVING:
 		way = -way
-	elif at_state == Ship.At.HERE:
-		way = -left
+	var angle := lerp_angle(atan2(left.y, -left.x), atan2(-way.y, way.x), smoothstep(0.0, TURNS_BY, gone))
 	var time := Time.get_ticks_msec() * 0.001
 	ship.position = Vector3(at.x, LandView.SEA_LEVEL + sin(time * 0.9) * 0.03, at.y)
-	ship.rotation = Vector3(sin(time * 0.7) * 0.025, atan2(-way.y, way.x), sin(time * 0.55) * 0.015)
+	ship.rotation = Vector3(sin(time * 0.7) * 0.025, angle, sin(time * 0.55) * 0.015)
 	ship.transparency = 1.0 - clampf(near * 5.0, 0.0, 1.0)

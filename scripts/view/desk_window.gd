@@ -13,7 +13,7 @@ signal building_chosen(id: int)
 signal news_followed(entry: Dictionary)
 signal ordered(order: Dictionary)  ## Anything else, as a command.
 
-enum Tab { ORDERS, STANDING, RULES, ADVICE, MESSAGES }
+enum Tab { ORDERS, STANDING, RULES, ADVICE, MESSAGES, JOURNAL }
 
 const NewsWords := preload("res://scripts/view/news_words.gd")
 const Advice := preload("res://scripts/view/advice.gd")
@@ -27,6 +27,8 @@ const Lading := preload("res://scripts/sim/lading.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const JournalWords := preload("res://scripts/view/journal_words.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Judgment := preload("res://scripts/view/judgment.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
@@ -36,7 +38,7 @@ const Food := preload("res://scripts/sim/food.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 
-const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice", Tab.MESSAGES: "Messages"}
+const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice", Tab.MESSAGES: "Messages", Tab.JOURNAL: "Journal"}
 const WIDTH := 460.0
 const LUMBER_LOAD := 5  ## Put aboard at a time.
 const ADVICE_FADES := 30  ## Days until something said before is news again.
@@ -45,6 +47,8 @@ const SHOW := 100.0  ## Room for the button beside a message.
 const BAR := 20.0  ## Room for the scroll bar.
 const FACE := Vector2(60, 72)
 const BONUS := -1  ## In place of an order, for what London would be glad of.
+## Orders that ask for the same as a goal of the next rank.
+const SAME := {Orders.Order.STOREHOUSE: Ranks.Goal.STOREHOUSE, Orders.Order.HOUSES: Ranks.Goal.BEDS, Orders.Order.SABBATH: Ranks.Goal.CHAPEL}
 const LETTER := "From the Council in London. Before our next ship comes, see to these things:"
 
 ## For each rule there can be, once there is a way to keep it.
@@ -73,6 +77,8 @@ var _matters: Judgment
 var told: Array[Dictionary] = []  ## The news of late, as news_words.gd gives it.
 var _messages: VBoxContainer
 var _messages_for := []  ## What the list of it was last made for.
+var _journal: VBoxContainer
+var _journal_for := -1  ## How many of its pages are shown.
 var _advice: Array[Label] = []
 var _advisers: Array[Dictionary] = []  ## The "row" for each of those, the "face" and its "dot".
 var _advice_fresh: Dictionary[String, bool] = {}  ## What was new when the page was opened.
@@ -103,6 +109,7 @@ func _init() -> void:
 	for i in Advice.MOST:
 		_add_adviser(advice)
 	_messages = _scrolling(_pages[Tab.MESSAGES])
+	_journal = _scrolling(_pages[Tab.JOURNAL])
 
 
 ## A list that can be longer than the page.
@@ -148,8 +155,9 @@ func refresh(sim: Colony) -> void:
 	stay_on_screen()
 	for tab in _tabs:
 		_tabs[tab].set_pressed_no_signal(tab == _tab)
-		_tabs[tab].text = "Town" if tab == Tab.ORDERS and sim.picks_work else TABS[tab]
+		_tabs[tab].text = "Town" if tab == Tab.ORDERS and not Orders.are_given(sim) else "Objectives" if tab == Tab.ORDERS and Story.is_told(sim) else TABS[tab]
 		_pages[tab].visible = tab == _tab
+	_tabs[Tab.JOURNAL].visible = Story.is_told(sim)
 	match _tab:
 		Tab.ORDERS:
 			_show_orders(sim)
@@ -168,6 +176,24 @@ func refresh(sim: Colony) -> void:
 					_advisers[i]["dot"].visible = _advice_fresh.has(said[i][1])
 		Tab.MESSAGES:
 			_show_messages(sim)
+		Tab.JOURNAL:
+			_show_journal(sim)
+
+
+## All its pages, the newest first.
+func _show_journal(sim: Colony) -> void:
+	if sim.journal.size() == _journal_for:
+		return
+	_journal_for = sim.journal.size()
+	Widgets.clear(_journal)
+	for i in range(sim.journal.size() - 1, -1, -1):
+		var page := JournalWords.page(sim, sim.journal[i])
+		_journal.add_child(Widgets.section("%s: %s" % [page["date"], page["title"]]))
+		var lines: Array[String] = [page["say"]]
+		for each: Array in page["speaks"]:
+			lines.append("%s: “%s”" % each)
+		lines.append(page["after"])
+		_journal.add_child(_line("\n".join(lines.filter(func(line: String) -> bool: return line != "")), WIDTH - BAR))
 
 
 ## Everything that the bar at the foot of the screen has said of late, the newest first.
@@ -293,22 +319,21 @@ func _show_orders(sim: Colony) -> void:
 	load_button.get_parent().visible = load_button.visible or load_boards_button.visible or send_button.visible
 	load_boards_button.text = "Load %d clapboard" % mini(LUMBER_LOAD, sim.clapboard)
 	load_boards_button.tooltip_text = "You have %d. It sells for twice as much as lumber" % sim.clapboard
-	if sim.picks_work:
+	if not Orders.are_given(sim):
 		_show_goals(sim)
 		return
+	_heading.text = LETTER if not Story.is_told(sim) else "Before Captain Newport sails:" if Story.is_opening(sim) else "Before the next ship comes:"
 	var list := []
 	for order in Orders.current(sim):
 		var count := Orders.progress(sim, order)
-		var note := "" if count.y == 1 else "%d of %d" % [mini(count.x, count.y), count.y]
-		if order == Orders.Order.SURVIVORS:
-			note = "%d alive" % count.x
-		list.append([order, count.x >= count.y and not Orders.waits_for_ship(order), note])
+		list.append([order, count.x >= count.y and not Orders.waits_for_ship(order), Widgets.order_note(sim, order)])
 	var bonus := Orders.bonus(sim)
 	if bonus.y > 0:
 		list.append([BONUS, bonus.x >= bonus.y, "%d of %d" % [mini(bonus.x, bonus.y), bonus.y]])
-	if str(list) == _shown:
+	var now := str(list, sim.tick_count * 4 / B.TICKS_PER_DAY if sim.picks_work else 0, sim.revision if sim.picks_work else 0)
+	if now == _shown:
 		return
-	_shown = str(list)
+	_shown = now
 	Widgets.clear(_orders)
 	for entry: Array in list:
 		if entry[0] == BONUS:
@@ -316,6 +341,17 @@ func _show_orders(sim: Colony) -> void:
 			_orders.add_child(Widgets.ticked_row(Widgets.BONUS, entry[1], entry[2], WIDTH))
 			continue
 		_orders.add_child(Widgets.order_row(sim, entry[0], entry[1], entry[2], WIDTH))
+	if not Ranks.goals(sim).is_empty():
+		_orders.add_child(HSeparator.new())
+		var said: Array[Ranks.Goal] = []  # Nothing is on the page twice.
+		for order in Orders.current(sim):
+			if SAME.has(order):
+				said.append(SAME[order])
+		_orders.add_child(_line(Widgets.next_rank(sim) + (", you need these too:" if Ranks.goals(sim).any(func(goal: Ranks.Goal) -> bool: return said.has(goal)) else ", you need all of these at once:")))
+		var goals := VBoxContainer.new()
+		goals.add_theme_constant_override("separation", 10)
+		_orders.add_child(goals)
+		Widgets.fill_goals(goals, sim, WIDTH, said)
 
 
 ## What the next rank takes, where that is in place of orders.
@@ -349,8 +385,8 @@ func _ship_text(sim: Colony) -> String:
 			if Lading.is_loading(sim) and not Lading.wants_gold(sim):
 				return "The Phoenix lies here until %s, and would be glad of cedar to take home. She has %d of %d loads." % [Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold]
 			if Lading.is_loading(sim):
-				return "The ship waits to be filled with gold ore, lumber or clapboard, until %s. She has %d of %d loads. Her sailors have eaten %s of your food, and eat %s more every day." % [
-					Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold, Widgets.barrels(sim.ship.eaten), Widgets.barrels(B.SAILORS_EAT)
+				return "The ship waits to be filled with %s, until %s. She has %d of %d loads. Her sailors have eaten %s of your food, and eat %s more every day." % [
+					"gold ore or lumber" if sim.picks_work else "gold ore, lumber or clapboard", Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold, Widgets.barrels(sim.ship.eaten), Widgets.barrels(B.SAILORS_EAT)
 				]
 			if Sailors.are_here(sim) and sim.ship.tools_had > 0:
 				return "The ship lies here until %s. Her sailors have had %d of your tools, for %s of food." % [
@@ -399,7 +435,7 @@ func _show_standing(sim: Colony) -> void:
 	if Standing.standing_at(after) == Standing.Standing.RECALLED:
 		_would_be.text = "They would send for you, and put another in your place."
 	Widgets.tint(_would_be, Widgets.WAX if after < B.WARNED_BELOW else Widgets.INK)
-	if sim.picks_work:
+	if not Orders.are_given(sim):
 		_term.text = "They judge you when a ship comes."
 	elif sim.ending == Standing.Ending.PLAYING:
 		_term.text = "Your term ends on %s, in %s. They judge you when a ship comes, and then." % [

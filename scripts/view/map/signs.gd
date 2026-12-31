@@ -10,10 +10,10 @@ const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, NO_COMPANY, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT }
 
-## Over a place of work that has none of one of the four nearby, while the map shows that one.
-const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH, JobRating.Part.COMPANY: Kind.NO_COMPANY}
+## Over a place of work that has none of one of the three nearby, while the map shows that one.
+const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH}
 
 ## Over what makes people sick, while the map shows that.
 const SICKENS := {Health.Group.WATER: Kind.SICK_WATER, Health.Group.AIR: Kind.SICK_AIR, Health.Group.COLD: Kind.SICK_COLD, Health.Group.CAUGHT: Kind.SICK_CAUGHT}
@@ -80,7 +80,7 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _banner()
 			Kind.SICK_WATER, Kind.SICK_AIR, Kind.SICK_COLD, Kind.SICK_CAUGHT:
 				_made[kind] = _sickens(kind)
-			Kind.NO_BED, Kind.NO_FOOD, Kind.NO_CHURCH, Kind.NO_COMPANY:
+			Kind.NO_BED, Kind.NO_FOOD, Kind.NO_CHURCH:
 				_made[kind] = _part(LACKS.find_key(kind), Palette.MISSING_SIGN)
 	return _made[kind]
 
@@ -119,6 +119,8 @@ static func giving(kind: String) -> Texture2D:
 				_drop(pen)
 			Defs.WATCH_HOUSE:
 				_lantern(pen, GOOD)
+			Defs.PUBLIC_HOUSE, Defs.NINE_PINS:
+				_mug(pen)
 		_sources[kind] = pen.finish()["texture"]
 	return _sources[kind]
 
@@ -138,14 +140,10 @@ static func harming(nuisance: Nuisance.Kind) -> Texture2D:
 		match nuisance:
 			Nuisance.Kind.HOGS:
 				_hog(pen)
-			Nuisance.Kind.GRAVES:
-				_grave(pen)
 			Nuisance.Kind.SMOKE:
 				_smoke(pen)
 			Nuisance.Kind.RATS:
 				_rat(pen)
-			Nuisance.Kind.FILTH:
-				_muck(pen)
 			Nuisance.Kind.SICK:
 				RatingLook.draw_sick(pen, BAD)
 		_sources[key] = pen.finish()["texture"]
@@ -168,6 +166,13 @@ static func _part(part: JobRating.Part, ground: Color) -> Dictionary:
 static func _drop(pen: Pen) -> void:
 	pen.ellipse(Vector2(0, 2.4), Vector2(5.2, 5.2), WHITE)
 	pen.poly([Vector2(0, -8.8), Vector2(4.9, 0.8), Vector2(-4.9, 0.8)], WHITE)
+
+
+static func _mug(pen: Pen) -> void:
+	pen.poly([Vector2(-5.6, -5.4), Vector2(3.0, -5.4), Vector2(3.0, 5.8), Vector2(-5.6, 5.8)], WHITE)
+	pen.line(Vector2(3.0, -2.6), Vector2(7.0, -2.6), 1.9, WHITE)
+	pen.line(Vector2(6.6, -2.6), Vector2(6.6, 3.2), 1.9, WHITE)
+	pen.line(Vector2(3.0, 2.8), Vector2(7.0, 2.8), 1.9, WHITE)
 
 
 static func _cross_out(pen: Pen, ground: Color) -> void:
@@ -203,12 +208,6 @@ static func _grave(pen: Pen) -> void:
 	pen.line(Vector2(0, -8.6), Vector2(0, 4.6), 2.8, WHITE)
 	pen.line(Vector2(-4.8, -4.4), Vector2(4.8, -4.4), 2.8, WHITE)
 	pen.ellipse(Vector2(0, 6.4), Vector2(7.4, 2.4), WHITE)
-
-
-## A heap of refuse, and its smell. A drop on red looks like blood.
-static func _muck(pen: Pen) -> void:
-	pen.poly([Vector2(-8.4, 7.4), Vector2(-4.6, 2.6), Vector2(-0.4, 0.4), Vector2(4.4, 2.8), Vector2(8.4, 7.4)], WHITE)
-	_stink(pen, [-4.2, 0.4, 5.0], -1.6)
 
 
 static func _smoke(pen: Pen) -> void:

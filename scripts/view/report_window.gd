@@ -138,7 +138,7 @@ func _what_next(sim: Colony, report: Dictionary) -> String:
 	if report["goal"] == Expedition.Goal.SPRING:
 		return "People can carry the water home from there, if there is somewhere to keep it."
 	if report["fish"] > 0:
-		return "You can now build fishing stages there. Look for ripples in the water."
+		return "You can now build seine landings there. Look for ripples in the water."
 	return "The country they saw is on your map."
 
 

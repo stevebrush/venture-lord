@@ -4,6 +4,7 @@ extends RefCounted
 ## plan is kept until it is built or begun again, so that the player can look at other things first.
 
 const Approach := preload("res://scripts/sim/approach.gd")
+const Fort := preload("res://scripts/sim/fort.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -59,6 +60,13 @@ func open(sim: Colony) -> void:
 	if edits != 0:
 		clear()
 	doing = Doing.DRAWING if corners.is_empty() else Doing.LOOKING
+	work_out(sim)
+
+
+## Begins with nothing.
+func draw_anew(sim: Colony) -> void:
+	clear()
+	doing = Doing.DRAWING
 	work_out(sim)
 
 
@@ -191,6 +199,9 @@ func press(sim: Colony, cell: Vector2i) -> void:
 	if is_round() or corners.size() > 1 and Palisade.wall_at(sim, to, edits) != null:
 		doing = Doing.LOOKING
 	work_out(sim)
+	if is_round() and doing == Doing.LOOKING and gates.is_empty() and Fort.is_told(sim):  # The gates it needs go in by themselves.
+		gates = Fort.gates(sim, corners)
+		work_out(sim)
 
 
 ## Leaves it as it is, unless that is no more than a corner.

@@ -69,7 +69,7 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.HOGS_NEAR:
 			return "It is too close to the hogs, so those who %s here fall sick more often." % ("eat" if building.kind in [Defs.COOK_FIRE, Defs.KITCHEN] else "live")
 		Why.SICK_NEAR:
-			return "It is too close to the sick house, so sickness spreads here."
+			return "It is too close to the sick, so sickness spreads here."
 		Why.SMOKE_NEAR:
 			return "Smoke from the smokehouse keeps them awake, so they rest less."
 		Why.FELLED:

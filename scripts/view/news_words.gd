@@ -26,6 +26,7 @@ const MESSAGES := {
 	"hard_frost": 0,  ## Only if anyone is without a roof or a fire.
 	"fished_out": 0, "hunted_out": 0,  ## Move them.
 	"catch_bad": 60,  ## A smokehouse, or fewer people fishing.
+	"can_build": 0,  ## A new building, where no window says so.
 	"far_smoke": 0,  ## Somewhere new to go.
 }
 
@@ -80,7 +81,7 @@ static func can_show(sim: Colony, entry: Dictionary) -> bool:
 	var item: Dictionary = entry["item"]
 	if item["kind"] == "raid":
 		return sim.war.battle != null
-	if item["kind"] == "far_smoke" or item.has("x"):
+	if item["kind"] in ["far_smoke", "can_build"] or item.has("x"):
 		return true
 	return item.has("id") and sim.building_by_id(item["id"]) != null or item.has("who") and sim.settler_by_id(item["who"]) != null
 
@@ -142,7 +143,7 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 		lines.append("The fish have gone, and your fishers are idle.")
 		bad = true
 	elif item["kind"] == "fish_return":
-		lines.append("The fish are back. Your fishing stages can be worked again.")
+		lines.append("The fish are back. Your seine landings can be worked again.")
 	elif item["kind"] == "fowl_come":
 		lines.append([
 			"A few geese and ducks have come down on the marshes and creeks. There are not many this year.",
@@ -233,6 +234,9 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 	elif item["kind"] == "river_salt":
 		lines.append("The river is starting to taste of salt.")
 		bad = true
+	elif item["kind"] == "can_build":
+		var names: Array = item["kinds"].map(func(kind: String) -> String: return String(Defs.DEFS[kind]["name"]).to_lower())
+		lines.append("New to build: %s." % ", ".join(names))
 	elif item["kind"] == "unlocked":
 		lines.append("You have seed corn. Now you can dig corn fields and plant it.")
 	elif item["kind"] == "families":
@@ -265,6 +269,9 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 		bad = true
 	elif item["kind"] == "stayed":
 		lines.append("%s has gone to live with the neighbors, and will speak for you there." % item["name"] if int(item["card"]) == Cards.Card.INTERPRETER else ("%s, a %s, has come to stay with his wife." if int(item["card"]) == Cards.Card.PLANTERS else "%s, a %s, has come to stay.") % [item["name"], Cards.CARDS[int(item["card"])]["trade"]])
+	elif item["kind"] == "broke" and item["name"].begins_with("Seine landing"):
+		lines.append("The nets at the %s are torn, and nobody can fish there.%s" % [item["name"].to_lower(), "" if item["seen_to"] else " There are no carpenters to mend them."])
+		bad = true
 	elif item["kind"] == "broke":
 		var after := "has broken down, and leaks" if item["is_home"] else "has broken down, and is easy to climb" if item["is_wall"] else "has broken down, and has closed"
 		lines.append("The %s %s.%s" % [item["name"].to_lower(), after, "" if item["seen_to"] else " There are no carpenters to fix it."])
@@ -277,8 +284,8 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 		bad = true
 	elif item["kind"] == "opened":
 		lines.append(("The %s is fixed, and open again." if item["was_shut"] else "The %s is fixed.") % item["name"].to_lower())
-	elif item["kind"] == "kitchen":
-		lines.append("The kitchen is ready, and the ovens are lit.")
+	elif item["kind"] == "upgraded":
+		lines.append("The kitchen is ready, and the ovens are lit." if item["into"] == Defs.KITCHEN else "The sick house is ready. You can hire nurses for it.")
 	elif item["kind"] == "ruin":
 		lines.append("The %s has fallen to ruin. It has to be rebuilt." % item["name"].to_lower())
 		bad = true

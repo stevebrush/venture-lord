@@ -19,6 +19,8 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
+const Fort := preload("res://scripts/sim/fort.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
@@ -29,6 +31,8 @@ const Hunting := preload("res://scripts/sim/hunting.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Weirs := preload("res://scripts/sim/weirs.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
@@ -47,7 +51,11 @@ const Water := preload("res://scripts/sim/water.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const WaterTable := preload("res://scripts/sim/water_table.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
+const Warnings := preload("res://scripts/sim/warnings.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+
+## What comes with a rank, or with a quarrel, whose windows show it.
+const WITH_A_RANK: Array[String] = [Defs.HUT, Defs.OUTPOST, Defs.TAR_KILN, Defs.CHAPEL, Defs.PALISADE, Defs.WATCHTOWER]
 const Worship := preload("res://scripts/sim/worship.gd")
 
 
@@ -78,8 +86,9 @@ static func food_to_build(sim: Colony, building: Building, workers: Array[int]) 
 
 
 ## Loads of timber that aren't set aside for a building already started. Logs
-## still lying about count, since people go and get them if they have to.
-static func lumber_to_spare(sim: Colony) -> int:
+## still lying about count, since people go and get them if they have to. The fort that Jamestown is waiting for has its lumber
+## set aside too, unless that is `with_the_forts`.
+static func lumber_to_spare(sim: Colony, with_the_forts := false) -> int:
 	var spare := sim.total_stored(B.Good.TIMBER) + sim.total_on_ground(B.Good.TIMBER)
 	for site in sim.buildings:
 		if not site.done and site.kind != Defs.PALISADE:  # A wall only takes what nothing else wants.
@@ -95,6 +104,10 @@ static func lumber_to_spare(sim: Colony) -> int:
 			spare += settler.load if to.keeps(B.Good.TIMBER) or not to.done else 0
 		elif to.done and not to.keeps(B.Good.TIMBER):
 			spare -= settler.load  # Firewood that cooks are on their way for.
+	if not with_the_forts:
+		for wall in Palisade.standing(sim):
+			if Fort.is_race(sim, wall):
+				spare -= clampi(wall.timber_missing() - sim.on_the_way(wall, B.Good.TIMBER), 0, maxi(0, spare))
 	return spare
 
 
@@ -189,11 +202,21 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	return unlock
 
 
-## Remembers when each kind of building could first be built, so that the newest come last.
+## Remembers when each kind of building could first be built, so that the newest come last, and says so where no window does.
 static func note_opened(sim: Colony) -> void:
+	var fresh: Array[String] = []
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		if not sim.opened.has(kind) and waits_for(sim, kind) == Defs.Unlock.NONE:
 			sim.opened.append(kind)
+			if not _has_a_window(sim, kind):
+				fresh.append(kind)
+	if sim.picks_work and sim.tick_count > 0 and not sim.unlock_all and not fresh.is_empty():
+		sim.tell({"kind": "can_build", "kinds": fresh})
+
+
+## Whether a window that stops the game shows it as new: the one for a ship, a rank or an adviser.
+static func _has_a_window(sim: Colony, kind: String) -> bool:
+	return kind in WITH_A_RANK or kind in Warnings.BROUGHT_UP or Cards.who_brings(kind) >= 0
 
 
 ## Whether there is water right beside an area, at its corners too.
@@ -211,8 +234,13 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 	for building in sim.buildings:
 		if building.rect().intersects(rect):
 			return "Something is already there."
-		if building.kind == Defs.PALISADE and Palisade.is_in_the_way(building, rect, not Defs.DEFS[kind]["covered"]):
-			return "The palisade is in the way."
+		if building.kind == Defs.PALISADE:
+			var why := Palisade.in_the_way(building, rect)
+			if why != "":
+				return why
+			if not building.done and not building.dismantling:  # What isn't up yet will be in the way.
+				for part in building.posts + building.bulwarks:
+					planned.append(Rect2i(part, Vector2i.ONE))
 		if not building.done and not building.is_open():
 			planned.append(building.rect())
 	if Hogs.at_work_in(sim, rect) != null:
@@ -258,6 +286,8 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 		if not Fishing.is_by_the_water(sim, rect):
 			return "It has to be at the water's edge."
 		if Fishing.spot_beside(sim, rect, if_all_known) == Colony.NOWHERE:
+			if sim.picks_work and Fishing.spot_beside(sim, rect, if_all_known, true) != Colony.NOWHERE:
+				return "These fish have a seine landing already."
 			return "There are no fish here that you know of. Look for ripples in the water."
 	# Such as across a river, from where they live.
 	var from := Tasks.gathering_cell(sim)
@@ -389,8 +419,11 @@ static func build(sim: Colony, settler: Settler) -> void:
 	if site.carting:
 		Carts.build(sim, settler, site)
 		return
+	if site.staking:
+		Weirs.build(sim, settler, site)
+		return
 	if site.upgrading:
-		Kitchens.build_ovens(sim, settler, site)
+		Upgrades.build(sim, settler, site)
 		return
 	if site.fitting:
 		Fittings.fit(sim, settler, site)
@@ -414,7 +447,10 @@ static func build(sim: Colony, settler: Settler) -> void:
 static func finish(sim: Colony, site: Building) -> void:
 	site.done = true
 	site.built_on = sim.day()
+	if site.kind != Defs.PALISADE:  # What stood there from the start had none brought to it, and people went on bringing it some.
+		site.delivered = int(site.def()["timber"])
 	site.has_keeper = sim.picks_work and site.kind == Defs.HOG_PEN
+	note_opened(sim)  # Some wait for another to stand.
 	if not site.is_open():
 		sim.map.block(site.rect())
 	elif site.kind == Defs.GRAVEYARD:

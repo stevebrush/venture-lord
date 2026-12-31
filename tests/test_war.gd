@@ -284,7 +284,10 @@ func test_paying_as_they_go() -> void:
 	sim.buildings[0].add(B.Good.TIMBER, 10)
 	for i in 8 * B.TICKS_PER_DAY:
 		sim.tick()
-	check(made.up.size() >= 8 and not made.done, "they put up what they can: %d" % made.up.size())
+	var used := 0  # A bulwark takes more than a stretch of wall.
+	for cell in made.up:
+		used += W.HALF_LOADS[Palisade.part_at(made, cell)]
+	check(used >= 16 and used <= 20 and not made.done, "they put up what 10 lumber makes: %d half loads, in %d places" % [used, made.up.size()])
 	var before := made.up.size()
 	sim.buildings[0].add(B.Good.TIMBER, 60)
 	for i in 6 * B.TICKS_PER_DAY:
@@ -670,7 +673,8 @@ func test_torches() -> void:
 	for seed_value in 3:
 		var sim := _at_peace(seed_value)
 		for cell in Tasks.cells_around(sim, sim.buildings[0].rect(), 3000):
-			if WorldMap.distance(cell, sim.map.start) > 17.0 and sim.apply_command({"type": "place_building", "kind": Defs.BUNKHOUSE, "cell": cell, "workers": _some(sim, 6), "trees": [] as Array[Vector2i]}) == "":
+			var is_on_their_side := WorldMap.distance(cell, sim.map.town) < WorldMap.distance(sim.map.start, sim.map.town)  # They burn what they come past.
+			if is_on_their_side and WorldMap.distance(cell, sim.map.start) > 17.0 and sim.apply_command({"type": "place_building", "kind": Defs.BUNKHOUSE, "cell": cell, "workers": _some(sim, 6), "trees": [] as Array[Vector2i]}) == "":
 				break
 		sim.apply_command({"type": "dev_finish", "id": 0})
 		var home: Building = sim.buildings.back()

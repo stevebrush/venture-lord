@@ -166,6 +166,7 @@ func _play(seed_value: int, days: int) -> void:
 		var place := Place.jamestown()
 		place.map_seed = _options["james"].to_int() if _options["james"] != "0" else place.map_seed
 		place.fighting = _options.get("war", "no") != "no"
+		place.picks_work = _options.get("picks", "") == "yes"
 		sim.setup(seed_value, place)
 	else:
 		var place: Place = Place.survival(seed_value) if _options.get("picks", "") == "yes" else Place.new()
@@ -478,6 +479,10 @@ func _choose_card(sim: Colony) -> void:
 			var kind: String = Cards.CARDS[card].get("opens", "")
 			if kind != "" and Construction.waits_for(sim, kind) == Defs.Unlock.NONE and not sim.buildings.any(func(each: Building) -> bool: return each.kind == kind):
 				_build(sim, kind)
+	if Construction.waits_for(sim, Defs.SICK_TENT) == Defs.Unlock.NONE and not sim.buildings.any(func(each: Building) -> bool: return each.kind in Defs.WARDS):
+		_build(sim, Defs.SICK_TENT)
+	for tent: Building in sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.SICK_TENT):
+		sim.apply_command({"type": "upgrade", "id": tent.id, "on": true})  # Refused until there is a surgeon, and the lumber.
 	for well in Water.wells(sim):  # One that has gone bad makes way for another.
 		if Fittings.has_gone_bad(sim, well):
 			sim.apply_command({"type": "dismantle", "id": well.id})

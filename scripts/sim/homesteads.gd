@@ -105,7 +105,6 @@ static func live_well(settler: Settler) -> void:
 	settler.burned = 0
 	settler.since_meal = 0
 	settler.last_meal = Settler.Meal.GOOD
-	settler.lonely_for = 0
 	for need: int in settler.needs.size():
 		settler.needs[need] = Needs.FULL
 

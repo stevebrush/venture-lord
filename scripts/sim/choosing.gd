@@ -19,6 +19,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Fort := preload("res://scripts/sim/fort.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
@@ -33,11 +34,13 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 const EVERY := B.TICKS_PER_DAY / 4  ## Ticks between looking round for work.
 const CARRIERS := 15  ## The most who carry goods from one place to the stores.
+const TAKE_DOWN := 6  ## The most who take a building down.
 const FITTERS := 12  ## The most who build carts at a lumber camp.
 const MOVE_ON := 35  ## How much better other work has to be before anyone leaves theirs for it.
 const MOVERS := 8  ## The most who do in a day.
-const EACH := 25  ## Points for each of the four things near a place.
-const ASKED := 3  ## What work that the player asked for counts as having, wherever it is: building, mending, carrying things off.
+const EACH := 25  ## Points for each of the three things near a place.
+const ASKED := 3  ## What work that the player asked for counts as having, wherever it is: building, mending, carrying things off. As much as the best place.
+const GOOD_FROM := 2  ## Things near a place, from which people think it a good one.
 const URGENT := 1000  ## More than all the rest together.
 const SERVICE := 500  ## For the staff of a service, which comes before any work site.
 const FULL := 50  ## What a place that is all but full loses, and one that is half full loses half of.
@@ -86,13 +89,14 @@ static func look_round(sim: Colony, is_morning := false) -> void:
 
 
 ## Whoever is somewhere that has been shut, has no use for them now or has fewer places goes home, the last to have
-## come first.
+## come first. So does whoever refuses to work, who would only keep others out.
 static func _let_go(sim: Colony) -> void:
 	for building in sim.buildings:
 		var there := sim.workers_at(building.id)
 		if there.is_empty() or Homesteads.is_one(building) or Staff.is_place(sim, building):
 			continue
-		for id in there.slice(limit(sim, building)):
+		var refuses := there.filter(func(id: int) -> bool: return sim.settler_by_id(id).refuses)
+		for id: int in refuses + there.filter(func(id: int) -> bool: return not refuses.has(id)).slice(limit(sim, building)):
 			if War.has_hold_of(sim, sim.settler_by_id(id)):
 				continue
 			Crews.send_home(sim, sim.settler_by_id(id))
@@ -126,13 +130,15 @@ static func plenty_of_lumber(sim: Colony) -> int:
 static func is_asked_for(building: Building) -> bool:
 	return (
 		not building.done or building.dismantling or building.is_ruin() or building.emptying or building.kind == Defs.PALISADE
-		or building.boarding or building.carting or building.upgrading or building.fitting or building.renewing
+		or building.boarding or building.carting or building.staking or building.upgrading or building.fitting or building.renewing
 	)
 
 
 ## Work that can't wait, whatever is near it.
 static func is_urgent(sim: Colony, building: Building) -> bool:
-	if Housing.is_urgent(sim, building) or is_food_wanted(sim, building):
+	if building.dismantling:  # Soon done, and whoever asked for it is waiting for the ground.
+		return true
+	if Housing.is_urgent(sim, building) or is_food_wanted(sim, building) or Fort.is_race(sim, building):
 		return true
 	if is_asked_for(building) and building.job() != Defs.Job.GUARD:
 		return false
@@ -160,7 +166,7 @@ static func comes_first(building: Building) -> bool:
 	return JobRating.is_service(building) and not is_asked_for(building) and building.job() != Defs.Job.GUARD
 
 
-## How many of the four things there are near a place, or as many as a service or work that was asked for counts as.
+## How many of the three things there are near a place, or as many as a service or work that was asked for counts as.
 static func rating(sim: Colony, building: Building) -> int:
 	return ASKED if is_asked_for(building) or JobRating.is_service(building) else JobRating.parts_for(sim, building).size()
 
@@ -176,8 +182,10 @@ static func limit(sim: Colony, building: Building) -> int:
 		return 0
 	if Staff.is_place(sim, building):
 		return Staff.places(building)
-	var most := Crews.workers_max(sim, building)
-	if building.job() == Defs.Job.MOVE:
+	var most := Crews.workers_max(sim, building) if not Fort.is_race(sim, building) else Fort.BUILDERS
+	if building.dismantling:
+		most = TAKE_DOWN
+	elif building.job() == Defs.Job.MOVE:
 		most = mini(CARRIERS, ceili((building.slots_taken() + (building.amount(B.Good.TIMBER) if building.is_ruin() else 0)) / 6.0) + 1)
 	elif building.carting:
 		most = FITTERS
@@ -190,6 +198,8 @@ static func limit(sim: Colony, building: Building) -> int:
 static func most_places(building: Building) -> int:
 	if building.carting:
 		return FITTERS
+	if building.dismantling:
+		return TAKE_DOWN
 	if building.job() == Defs.Job.MOVE:
 		return CARRIERS
 	return Defs.CREWS[building.kind] if building.done and Defs.CREWS.has(building.kind) else building.workers_full()
@@ -362,7 +372,7 @@ static func why(sim: Colony, settler: Settler) -> Why:
 			return Why.ASKED
 		if JobRating.is_service(site):
 			return Why.SERVICE
-		return Why.GOOD if rating(sim, site) >= ASKED else Why.POOR
+		return Why.GOOD if rating(sim, site) >= GOOD_FROM else Why.POOR
 	if Shifts.is_off(sim, settler):
 		return Why.OFF
 	return Why.FAR if sim.once(&"has_far_places", func() -> bool: return _has_far_places(sim)) else Why.NO_PLACES

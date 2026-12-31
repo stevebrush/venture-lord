@@ -46,13 +46,14 @@ func test_rating_parts() -> void:
 	var bunks := _stands(sim, Defs.BUNKHOUSE, town)
 	var sail := _stands(sim, Defs.SAIL_CHURCH, town)
 	var house := _stands(sim, Defs.PUBLIC_HOUSE, town)
-	check_eq(Choosing.rating(sim, shop), 4, "with a church and a public house")
+	check_eq(Choosing.rating(sim, shop), 3, "with a bed, a fire and a sail to pray under")
+	check(house.done and JobRating.part_of(Defs.PUBLIC_HOUSE) < 0, "a public house counts")
 	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "Prime", "in words")
-	house.closed = true
-	check_eq(Choosing.rating(sim, shop), 3, "with the public house shut")
-	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "Good. No public house nearby", "in words")
 	sail.closed = true
-	check_eq(RatingLook.missing(JobRating.parts(sim, shop.rect())), "church or public house", "what is missing")
+	check_eq(Choosing.rating(sim, shop), 2, "with the sail shut")
+	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "Good. No church nearby", "in words")
+	bunks.closed = true
+	check_eq(RatingLook.missing(JobRating.parts(sim, shop.rect())), "bed or church", "what is missing")
 
 
 ## Nobody goes where there is nothing, until something is built there, and a sign says so after some days.
@@ -139,10 +140,11 @@ func test_rating_lines() -> void:
 	var sim := _choosers()
 	var town := sim.map.landing + sim.map.inland() * 6
 	var house := _stands(sim, Defs.PUBLIC_HOUSE, town)
-	check(JobRating.parts_for(sim, house).has(JobRating.Part.COMPANY), "a public house has none nearby")
-	house.done = false
-	check(JobRating.parts_for(sim, house).has(JobRating.Part.COMPANY), "nor while it is being built")
-	house.done = true
+	var kitchen := _stands(sim, Defs.OUTPOST, town)
+	check(JobRating.parts_for(sim, kitchen).has(JobRating.Part.FOOD), "an outpost has no food nearby")
+	kitchen.done = false
+	check(JobRating.parts_for(sim, kitchen).has(JobRating.Part.FOOD), "nor while it is being built")
+	sim.buildings.erase(kitchen)
 	var bunks := _stands(sim, Defs.BUNKHOUSE, town)
 	bunks.done = false
 	check_eq(JobRating.closest(sim, house.rect(), JobRating.Part.BED), null, "a bed that isn't built")

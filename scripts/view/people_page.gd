@@ -26,13 +26,13 @@ const OF_MEALS := [
 	[B.Complaint.BAD_FOOD, B.Complaint.FOUL_WATER],
 	[B.Pleasure.HOT_MEAL, B.Pleasure.BREAD, B.Pleasure.GOOD_MEAL, B.Pleasure.HEARTY_MEAL],
 ]
-const OF_COMPANY := [[B.Complaint.LONELY], [B.Pleasure.COMPANY]]
+const OF_TREATS := [[], [B.Pleasure.TREAT]]
 const OF_PRAYER := [[B.Complaint.NO_PRAYERS, B.Complaint.NO_CHAPEL], [B.Pleasure.FAITH, B.Pleasure.PRAYERS]]
 const OF_CARE := [[B.Complaint.SICK], [B.Pleasure.NURSED]]
 const OF_WORK := [[B.Complaint.HARD_LABOR], [B.Pleasure.GOOD_AT_IT]]
 const OF_GUESTS := {
-	Defs.COOK_FIRE: OF_MEALS, Defs.KITCHEN: OF_MEALS, Defs.PUBLIC_HOUSE: OF_COMPANY, Defs.NINE_PINS: OF_COMPANY,
-	Defs.CHAPEL: OF_PRAYER, Defs.SAIL_CHURCH: OF_PRAYER, Defs.SICK_HOUSE: OF_CARE,
+	Defs.COOK_FIRE: OF_MEALS, Defs.KITCHEN: OF_MEALS, Defs.PUBLIC_HOUSE: OF_TREATS, Defs.NINE_PINS: OF_TREATS,
+	Defs.CHAPEL: OF_PRAYER, Defs.SAIL_CHURCH: OF_PRAYER, Defs.SICK_TENT: OF_CARE, Defs.SICK_HOUSE: OF_CARE,
 }
 
 var _table: TallyTable
@@ -59,7 +59,7 @@ func _init() -> void:
 
 
 static func has_any(building: Building) -> bool:
-	return building.kind != Defs.LANDING and (building.takes_workers() or building.homes() > 0)
+	return building.kind != Defs.LANDING and (building.takes_workers() or building.homes() > 0 or building.kind == Defs.SICK_TENT)
 
 
 ## Each click on a line goes on to the next of those in it.
@@ -146,14 +146,14 @@ func _add_group(groups: Array[Dictionary], what: String, those: Array[Settler], 
 
 
 func _numbers(building: Building) -> Array[Array]:
-	var full: Array = ["Beds taken" if building.kind in Defs.SHARED_HOMES or building.kind == Defs.SICK_HOUSE else "Seats taken" if OF_GUESTS.has(building.kind) and OF_GUESTS[building.kind] != OF_MEALS else "Places filled"]
+	var full: Array = ["Beds taken" if building.kind in Defs.SHARED_HOMES or building.kind in Defs.WARDS else "Seats taken" if OF_GUESTS.has(building.kind) and OF_GUESTS[building.kind] != OF_MEALS else "Places filled"]
 	for when: Tally.When in Tally.When.values():
 		var part := Tally.fullness(building, when)
 		full.append("%d%%" % part if part >= 0 else "–")
 	var lines: Array[Array] = [full]
-	var came: Dictionary = {Defs.SICK_HOUSE: [Tally.What.PATIENTS, "Patients"]}
+	var came: Dictionary = {Defs.SICK_TENT: [Tally.What.PATIENTS, "Patients"], Defs.SICK_HOUSE: [Tally.What.PATIENTS, "Patients"]}
 	for kind: String in OF_GUESTS:
-		if kind != Defs.SICK_HOUSE and OF_GUESTS[kind] != OF_MEALS:
+		if kind not in Defs.WARDS and OF_GUESTS[kind] != OF_MEALS:
 			came[kind] = [Tally.What.VISITS, "Visits"]
 	if came.has(building.kind):
 		var what: Tally.What = came[building.kind][0]

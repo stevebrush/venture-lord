@@ -28,7 +28,6 @@ class Foe:
 	var load := 0  ## Ticks until he can shoot again, or for a looter, until he has what he came for.
 	var shots := 0
 	var barrels := 0
-	var carries := -1  ## The id of a friend he is carrying off.
 	var over := NOWHERE  ## The post of a wall that he means to get over, and where to: see Approach.Lay.between().
 	var onto := NOWHERE
 	var is_dead := false
@@ -66,6 +65,7 @@ var into := NOWHERE  ## The part of a wall they go for,
 var into_out := NOWHERE  ## with where they stand before it,
 var into_in := NOWHERE  ## and where they come down.
 var by_water := false  ## They came in canoes, as a wall kept them from coming any other way.
+var is_creeping := false  ## They are still on their way to someone, and nobody has seen them. See Fighting.creep_up().
 var goes_on := false  ## Everything else goes on meanwhile. See War.stops_the_clock().
 var burns := 0  ## How many more buildings they mean to set alight,
 var wall_burns := 0  ## and how many more bulwarks.
@@ -129,9 +129,9 @@ func to_dict() -> Dictionary:
 		"target": target, "gates_shut": gates_shut, "is_over": is_over, "men_broke": men_broke, "guns": guns, "down": down,
 		"foe_dead": foe_dead, "dead": dead.duplicate(), "hurt": hurt, "barrels": barrels, "trampled": trampled,
 		"on_water": on_water, "is_revenge": is_revenge, "burns_town": burns_town, "shut_by": shut_by, "shut": _pairs(shut), "broken": _pairs(broken), "got_over": got_over,
-		"way": way, "ways": _pairs([into, into_out, into_in]), "by_water": by_water, "burns": burns, "goes_on": goes_on, "wall_burns": wall_burns, "bulwarks": bulwarks, "broke_in": broke_in, "torch": torch, "sacked": sacked, "doors": doors.keys().map(func(id: int) -> Array: return [id, doors[id]]), "lit": lit.duplicate(),
+		"way": way, "ways": _pairs([into, into_out, into_in]), "by_water": by_water, "burns": burns, "goes_on": goes_on, "is_creeping": is_creeping, "wall_burns": wall_burns, "bulwarks": bulwarks, "broke_in": broke_in, "torch": torch, "sacked": sacked, "doors": doors.keys().map(func(id: int) -> Array: return [id, doors[id]]), "lit": lit.duplicate(),
 		"foes": foes.map(func(each: Foe) -> Array: return [
-			each.id, each.pos.x, each.pos.y, _pairs(each.path), each.does, each.at, each.load, each.shots, each.barrels, each.carries, int(each.is_dead),
+			each.id, each.pos.x, each.pos.y, _pairs(each.path), each.does, each.at, each.load, each.shots, each.barrels, int(each.is_dead),
 			each.over.x, each.over.y, each.onto.x, each.onto.y, int(each.is_in),
 		]),
 		"men": men.map(func(each: Man) -> Array: return [
@@ -145,7 +145,7 @@ func from_dict(data: Dictionary) -> void:
 	order = int(data["order"]) as Order
 	for key: String in ["tick", "size", "target", "guns", "down", "foe_dead", "hurt", "barrels", "trampled", "shut_by", "got_over", "way", "burns", "wall_burns", "bulwarks", "torch", "broke_in", "sacked"]:
 		set(key, int(data[key]))
-	for key: String in ["gates_shut", "is_over", "men_broke", "on_water", "is_revenge", "burns_town", "by_water", "goes_on"]:
+	for key: String in ["gates_shut", "is_over", "men_broke", "on_water", "is_revenge", "burns_town", "by_water", "goes_on", "is_creeping"]:
 		set(key, data[key])
 	place = Vector2i(int(data["place"][0]), int(data["place"][1]))
 	from = Vector2i(int(data["from"][0]), int(data["from"][1]))
@@ -173,11 +173,10 @@ func from_dict(data: Dictionary) -> void:
 		foe.load = int(entry[6])
 		foe.shots = int(entry[7])
 		foe.barrels = int(entry[8])
-		foe.carries = int(entry[9])
-		foe.is_dead = int(entry[10]) == 1
-		foe.over = Vector2i(int(entry[11]), int(entry[12]))
-		foe.onto = Vector2i(int(entry[13]), int(entry[14]))
-		foe.is_in = int(entry[15]) == 1
+		foe.is_dead = int(entry[9]) == 1
+		foe.over = Vector2i(int(entry[10]), int(entry[11]))
+		foe.onto = Vector2i(int(entry[12]), int(entry[13]))
+		foe.is_in = int(entry[14]) == 1
 		foes.append(foe)
 	men.clear()
 	for entry: Array in data["men"]:

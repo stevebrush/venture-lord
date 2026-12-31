@@ -3,12 +3,14 @@ extends RefCounted
 ## from high ground. What has been seen once stays on the map, though nobody may be
 ## there to see what goes on.
 
+const Fort := preload("res://scripts/sim/fort.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Story := preload("res://scripts/sim/story.gd")
 
 const FOUND := 3  ## Cells from a place that someone was told of.
 const STRIDE := 4  ## Cells between looks along a way that is seen all at once.
@@ -37,12 +39,16 @@ static func look_from_the_ship(sim: Colony) -> void:
 	for far in range(0, B.SEEN_AT_SEA.x, STRIDE):
 		var aside := far * B.SEEN_AT_SEA.y / B.SEEN_AT_SEA.x
 		map.explore(map.landing + map.seaward * far + map.leftward() * aside, B.SEEN_ASHORE)
+	if sim.picks_work and not map.fort.is_empty():  # The open ground, where the fort was.
+		map.explore((map.fort[0] + map.fort[1] + map.fort[2]) / 3, Fort.SEEN)
+	if Story.is_told(sim):  # Only the landing, with nothing across the water to look at.
+		return
 	# And right across to the far bank, where the water they came up is a river.
 	var shore := map.landing
 	while map.in_bounds(shore) and not map.is_sea(shore):
 		shore += map.seaward
 	var across := shore
-	while map.in_bounds(across) and map.is_water(across):
+	while map.in_bounds(across) and (map.is_water(across) or map.reachable(map.start, across)):  # Not a point on their own side.
 		across += map.seaward
 	if map.in_bounds(across):
 		across += map.seaward * B.SEEN_ASHORE / 2
@@ -61,6 +67,23 @@ static func update(sim: Colony) -> void:
 			for spot: Vector2i in sim.map.told.keys():  # They have found what they were told of.
 				if (spot - cell).length_squared() <= FOUND * FOUND:
 					sim.map.told.erase(spot)
+
+
+## Every cell that anyone can see now, for asking about many of them.
+static func all_seen(sim: Colony) -> Dictionary[Vector2i, bool]:
+	var seen: Dictionary[Vector2i, bool] = {}
+	var eyes: Dictionary[Vector2i, int] = {}
+	for settler in sim.settlers:
+		eyes[settler.cell()] = maxi(eyes.get(settler.cell(), 0), reach_of(sim, settler))
+	for building in sim.buildings:
+		eyes[building.cell] = maxi(eyes.get(building.cell, 0), B.SIGHT)
+	for eye in eyes:
+		var reach := eyes[eye]
+		for y in range(-reach, reach + 1):
+			for x in range(-reach, reach + 1):
+				if x * x + y * y <= reach * reach:
+					seen[eye + Vector2i(x, y)] = true
+	return seen
 
 
 ## Whether anyone can see a cell now, from where they are or from a building.

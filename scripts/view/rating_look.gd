@@ -1,5 +1,5 @@
 extends RefCounted
-## How the rating of a place to work at is shown: a picture for each of four things,
+## How the rating of a place to work at is shown: a picture for each of three things,
 ## green for what is near and gray for what isn't, and a word for how many there are. The player reads "location", as "rating" sounded like how well a building works.
 ## See job_rating.gd.
 
@@ -16,8 +16,8 @@ const Patience := preload("res://scripts/sim/patience.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 
-const NAMES := {JobRating.Part.BED: "bed", JobRating.Part.FOOD: "food", JobRating.Part.FAITH: "church", JobRating.Part.COMPANY: "public house"}
-const WORTH: Array[String] = ["Remote", "Poor", "Fair", "Good", "Prime"]  ## By how many of the four are near.
+const NAMES := {JobRating.Part.BED: "bed", JobRating.Part.FOOD: "food", JobRating.Part.FAITH: "church"}
+const WORTH: Array[String] = ["Remote", "Poor", "Good", "Prime"]  ## By how many of the three are near.
 const BIG := 0.9
 const IN_WINDOW := 1.0  ## Those in the window for finding a place, and
 const SMALL := 0.62  ## in a row of another.
@@ -37,7 +37,7 @@ static func row(sim: Colony, building: Building) -> Dictionary:
 	return {"heading": "Location", "picture": icons(has, JobRating.Part.values(), SMALL), "text": words(has) + then}
 
 
-## For a homestead, whose couple wants only one of the four.
+## For a homestead, whose couple wants only one of the three.
 static func church_row(has_one: bool) -> Dictionary:
 	var has: Array = [JobRating.Part.FAITH] if has_one else []
 	return {"heading": "Church", "picture": icons(has, [JobRating.Part.FAITH], SMALL), "text": "Near enough to walk to on Sundays" if has_one else "None nearby. With one they would send twice as much"}
@@ -49,7 +49,7 @@ static func words(has: Array[JobRating.Part]) -> String:
 	return "%s. No %s nearby" % [WORTH[has.size()], missing(has)]
 
 
-## Such as "food, church or public house".
+## Such as "bed, food or church".
 static func missing(has: Array[JobRating.Part]) -> String:
 	var names: Array[String] = []
 	for part: JobRating.Part in NAMES:
@@ -120,7 +120,7 @@ static func button_icon(part: JobRating.Part) -> Texture2D:
 	return _made[["button", part]]
 
 
-## The same for all four together: a place marked on a map.
+## The same for all three together: a place marked on a map.
 static func all_icon() -> Texture2D:
 	if not _made.has(["all"]):
 		var pen := Pen.new(Vector2i(33, 31), Vector2(16.5, 15.5), 2.0)
@@ -175,8 +175,3 @@ static func draw(pen: Pen, part: JobRating.Part, at: Vector2, by: float, color: 
 		JobRating.Part.FAITH:
 			pen.line(at + Vector2(0, -4.0) * by, at + Vector2(0, 4.0) * by, 1.5 * by, color)
 			pen.line(at + Vector2(-2.6, -1.4) * by, at + Vector2(2.6, -1.4) * by, 1.5 * by, color)
-		JobRating.Part.COMPANY:
-			pen.poly([at + Vector2(-2.8, -2.6) * by, at + Vector2(1.6, -2.6) * by, at + Vector2(1.6, 3.2) * by, at + Vector2(-2.8, 3.2) * by], color)
-			pen.line(at + Vector2(1.6, -1.2) * by, at + Vector2(3.6, -1.2) * by, 1.0 * by, color)
-			pen.line(at + Vector2(3.4, -1.2) * by, at + Vector2(3.4, 1.8) * by, 1.0 * by, color)
-			pen.line(at + Vector2(1.6, 1.6) * by, at + Vector2(3.6, 1.6) * by, 1.0 * by, color)

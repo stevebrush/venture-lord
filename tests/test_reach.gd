@@ -62,13 +62,13 @@ func test_reach_of_hogs_and_smoke() -> void:
 	check(Nuisance.at(sim, home).is_empty(), "it is so at Jamestown")
 
 
-func test_reach_of_graves_and_rats() -> void:
+func test_reach_of_rats_and_not_of_graves() -> void:
 	var sim := _survival()
 	var at := sim.map.landing + sim.map.inland() * 20
 	var well := _put(sim, Defs.WELL, at)
 	check(Fittings.well_water(sim, well, 0) < B.Water.FOUL, "a new well is foul")
 	_put(sim, Defs.GRAVEYARD, at + Vector2i(0, 4))
-	check_eq(Fittings.well_water(sim, well, 0), B.Water.FOUL, "one by the graves")
+	check(Fittings.well_water(sim, well, 0) < B.Water.FOUL, "graves foul one")
 	var home := _put(sim, Defs.BUNKHOUSE, at + Vector2i(10, 0))
 	var store := _put(sim, Defs.STOREHOUSE, at + Vector2i(10, 7))
 	check(Nuisance.harmed_by(sim, Defs.STOREHOUSE, store.rect()).is_empty(), "before there are rats")
@@ -88,7 +88,7 @@ func test_reach_of_a_well() -> void:
 	check(not Water.reaches(sim, Rect2i(at + sim.map.leftward() * 19, near.rect().size), fire), "one too far off does")
 
 
-## What the map shows for each of the four: where it reaches, and which places have none.
+## What the map shows for each of the three: where it reaches, and which places have none.
 func test_reach_of_the_four() -> void:
 	var sim := _survival()
 	var at := sim.map.landing + sim.map.inland() * 30

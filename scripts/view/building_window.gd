@@ -260,11 +260,11 @@ func refresh() -> void:
 func _well_text() -> String:
 	if _sim.picks_work:
 		if not _building.done:
-			return "%s in July and August.\nIt would last %s here%s" % [
-				"Sweet, but poor" if _building.sweet else "Sweet when it is new, but foul", _well_time(), _filth_text(),
+			return "%s in July and August.\nIt would last %s here" % [
+				"Sweet, but poor" if _building.sweet else "Sweet when it is new, but foul", _well_time(),
 			]
 		if Nuisance.in_well(_sim, _building) != Nuisance.Kind.NONE:
-			return "Foul. It is too close to the %s" % ("graves" if Nuisance.in_well(_sim, _building) == Nuisance.Kind.GRAVES else "sick house")
+			return "Foul. It is too close to the %s" % Widgets.FOULS[Nuisance.in_well(_sim, _building)]
 		var left := Fittings.days_left(_sim, _building)
 		if left == 0:
 			return "Foul for good. Dig another, and take this one down"
@@ -273,20 +273,13 @@ func _well_text() -> String:
 			text += ", all the year round" if _building.fitted else ". Only poor in July and August"
 		else:
 			text += ". Never foul, only poor in July and August" if _building.fitted else ". Foul every July and August"
-		return "%s.\nIt will last %s more%s" % [text, _well_time(), _filth_text()]
+		return "%s.\nIt will last %s more" % [text, _well_time()]
 	return "Sweet, from a spring" if _building.sweet else "Good enough, but it may turn in hot weather"
 
 
 func _well_time() -> String:
 	var left := Fittings.days_left(_sim, _building)
 	return "about %d months" % roundi(left / 30.0) if left >= 60 else Widgets.days(left)
-
-
-## What the town does to a well, or "" if it is far enough from everything.
-func _filth_text() -> String:
-	if Fittings.ages(_sim, _building) == 1:
-		return ""
-	return ".\nFilth from %d buildings seeps into it%s" % [Fittings.fouled_by(_sim, _building.rect()).size(), "" if _building.fitted else ". Stone would keep most out"]
 
 
 ## Where the water for a kitchen or a house comes from, and how good it is.
@@ -339,7 +332,7 @@ func _ground() -> String:
 	if _building.kind == Defs.OUTPOST:
 		return "In the open: food would spoil %s as in a dry storehouse." % _times_as_fast()
 	if _building.is_bad_on_marsh(_sim.picks_work) and _building.kind not in [Defs.COOK_FIRE, Defs.KITCHEN]:
-		return "This is marsh: %s" % ("the beds would do half as much good." if _building.kind == Defs.SICK_HOUSE else "whoever lives here will fall sick more often.")
+		return "This is marsh: %s" % ("a sick house here would do half as much good." if _building.kind in Defs.WARDS else "whoever lives here will fall sick more often.")
 	if _building.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.HUNTING_CAMP, Defs.WATER_HOUSE, Defs.WATCHTOWER]:
 		return Verdicts.of_spot(_building, Effectiveness.of_spot(_sim, _building))
 	if _building.kind == Defs.WELL and _sim.picks_work:
@@ -753,7 +746,7 @@ func _finished_rows() -> Array[Dictionary]:
 			Defs.Job.FISH:
 				var count := _sim.workers_at(_building.id).size()
 				rows.append({"tab": Tab.OUTPUT, "heading": "Catch", "text": "Up to %s a week\n%s waiting to be carried" % [
-					Widgets.barrels(Fishing.a_week(_sim, count)), Widgets.barrels(_building.amount(B.Good.CATCH))
+					Widgets.barrels(Fishing.a_week(_sim, count * Fishing.times(_building))), Widgets.barrels(_building.amount(B.Good.CATCH))
 				]})
 				rows.append_array(_waste_rows())
 				rows.append({"heading": "Fish", "text": "%s\n%s" % [
@@ -805,18 +798,20 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Stumps", "text": "%s, and %d here to burn\nEach makes %d barrels" % [Widgets.stumps_text(Exports.stumps_near(_sim, _building).size()), _building.amount(B.Good.STUMP), Exports.GIVES]})
 	if PublicHouse.is_one(_building):
 		rows.append_array(_ale_rows())
-	if _building.job() == Defs.Job.NURSE:
+	if _building.kind in Defs.WARDS and _building.done and not _building.upgrading:
 		var at_home := Needs.sick_at_home(_sim)
-		var lying := Needs.visitors(_sim, _building).filter(func(each: Settler) -> bool: return each.staying > 0).size()
-		rows.append({"heading": "Beds", "text": "%d of %d taken%s" % [lying, Needs.SEATS[_building.kind], "" if at_home == 0 else "\n%d sick at home, where others may catch it" % at_home], "tint": Widgets.WAX if at_home > 0 and lying >= Needs.SEATS[_building.kind] else Widgets.INK})
-		rows.append({"heading": "Nursing", "text": "The sick get well twice as fast, and half as many die" if Needs.is_kept(_sim, _building) else "Nobody nurses them. Only the beds help"})
-		if _building.boggy:
+		var coming := Needs.visitors(_sim, _building).size()
+		var lying := Needs.patients(_sim, _building)
+		rows.append({"heading": "Beds", "text": "%d of %d taken%s%s" % [lying, Needs.SEATS[_building.kind], ", and %d on the way" % (coming - lying) if coming > lying else "", "" if at_home == 0 else "\n%d sick at home, where others may catch it" % at_home], "tint": Widgets.WAX if at_home > 0 and coming >= Needs.SEATS[_building.kind] else Widgets.INK})
+		if _building.kind == Defs.SICK_HOUSE:
+			rows.append({"heading": "Nursing", "text": "The sick get well twice as fast, and half as many die" if Needs.is_kept(_sim, _building) else "Nobody nurses them. Only the beds help"})
+		if _building.boggy and _building.kind == Defs.SICK_HOUSE:
 			rows.append({"heading": "Ground", "text": "Marsh. The beds do half as much good", "tint": Widgets.WAX})
 	elif NinePins.is_one(_building):
 		var here := Needs.visitors(_sim, _building).filter(func(each: Settler) -> bool: return each.staying > 0).size()
 		rows.append({"heading": "Watching", "text": Widgets.people(here) if here > 0 else "Nobody just now"})
 		rows.append({"heading": "Matches", "text": "Saturday afternoons, if it is dry" if NinePins.in_season(_sim) else "None until April"})
-	elif _sim.picks_work and Needs.SEATS.has(_building.kind):
+	elif _sim.picks_work and Needs.SEATS.has(_building.kind) and not _building.upgrading:
 		var inside := Needs.visitors(_sim, _building).filter(func(each: Settler) -> bool: return each.staying > 0).size()
 		rows.append({"heading": "Visitors", "text": "%d now, with room for %d" % [inside, Needs.SEATS[_building.kind]]})
 	if _building.kind in [Defs.CHAPEL, Defs.SAIL_CHURCH]:
@@ -875,7 +870,7 @@ func _added_rows() -> Array[Dictionary]:
 	if _building.carted:
 		rows.append({"heading": "Carts", "text": "Everyone here has one"})
 	if _building.fitted:
-		var is_moving := _building.kind == Defs.BULWARK and Fittings.is_cannon_moving(_sim)
+		var is_moving := _building.kind == Defs.BULWARK and Fittings.is_cannon_moving(_sim, _building)
 		rows.append({
 			"heading": {Defs.STOREHOUSE: "Casks", Defs.WELL: "Lining", Defs.BULWARK: "Cannon"}.get(_building.kind, "Cabin"),
 			"text": {
@@ -1073,6 +1068,8 @@ func _dismantling_text() -> String:
 		lines.append("All %d loads kept here would go to the %s. None are lost." % [
 			_building.amount(B.Good.TIMBER), Dismantling.place_for(_sim, _building, B.Good.TIMBER, claims).title().to_lower()
 		])
+	if _building.has_weir:
+		lines.append("The weir here would be lost.")
 	if _building.carted:
 		lines.append("The carts here would be lost.")
 	if _building.kind == Defs.CLAPBOARD_YARD and _sim.clapboard > 0:
@@ -1272,7 +1269,9 @@ func _fishing_advice(count: int) -> String:
 			return "The sturgeon will be gone in some weeks. Until then, nobody can fish it out" if _sim.picks_work else "More than anyone could ever catch"
 		Fishing.Season.NONE:
 			return ""
-	if count > Fishing.steady(_sim):
+	if count * Fishing.times(_building) > Fishing.steady(_sim) and _building.has_weir:
+		return "They will run out in time, and then come back"
+	if count > Fishing.steady(_sim) and not _building.has_weir:
 		return "They will run out in time, and then come back.\nWith %s here, they never would" % Widgets.people(Fishing.steady(_sim))
 	return "So few people will never fish it out"
 

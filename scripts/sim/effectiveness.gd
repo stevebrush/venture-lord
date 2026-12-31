@@ -351,10 +351,10 @@ static func _add_woods(reasons: Array[Dictionary], sim: Colony, camp: Building) 
 
 static func _fishing(sim: Colony, dock: Building) -> Array[Dictionary]:
 	var reasons: Array[Dictionary] = []
-	_add_crew(reasons, sim, dock, func(hands: float) -> int: return roundi(Fishing.a_week(sim, hands)))
+	_add_crew(reasons, sim, dock, func(hands: float) -> int: return roundi(Fishing.a_week(sim, hands * Fishing.times(dock))))
 	_add_meals(reasons, sim, dock)
 	var steady := Fishing.steady(sim)
-	if Fishing.season(sim) == Fishing.Season.USUAL and sim.workers_at(dock.id).size() > steady:
+	if Fishing.season(sim) == Fishing.Season.USUAL and sim.workers_at(dock.id).size() * Fishing.times(dock) > steady:
 		_add(reasons, Why.FISHED_DOWN, 50 - roundi(Fishing.fish_left(sim, dock) * 50.0), {"count": steady})
 	return reasons
 

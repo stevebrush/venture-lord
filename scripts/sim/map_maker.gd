@@ -79,12 +79,31 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 	_run_from_spring()
 	for i in place.sea[0]:
 		_turn()
+	if _drawn != null:
+		_clear_for_fort(place.land)
 	for house in _map.houses:
 		for cell in WorldMap.cells_in(house):
 			_map.solid[cell] = true
 	_map.solid[_map.spring] = true
 	_map.rebuild_paths()
 	_open_town()
+
+
+## The ground that is marked out for a fort is dry, level and has no trees on it. The map is turned as it should be by now.
+func _clear_for_fort(land: GDScript) -> void:
+	_map.fort.assign(land.FORT)
+	var ring := PackedVector2Array()
+	for corner in _map.fort:
+		ring.append(Vector2(corner))
+	ring = Geometry2D.offset_polygon(ring, land.FORT_ROOM)[0]
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		if not Geometry2D.is_point_in_polygon(Vector2(cell), ring) or _map.is_water(cell):
+			continue
+		_map.trees.erase(cell)
+		if _map.terrain_at(cell) == WorldMap.Terrain.MARSH:
+			_map.terrain[WorldMap.index_of(cell)] = WorldMap.Terrain.GRASS
+		for corner: Vector2i in [cell, cell + Vector2i.RIGHT, cell + Vector2i.DOWN, cell + Vector2i.ONE]:
+			_map.steps[corner.y * (WorldMap.SIZE + 1) + corner.x] = 0
 
 
 ## How far behind the landing place somewhere is, or behind another shore if that is

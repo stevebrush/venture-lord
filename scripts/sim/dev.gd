@@ -54,6 +54,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_stock", "good": B.Good, "count": int}  less than 0 takes away
 ##   {"type": "dev_axes", "count": int}  the same
 ##   {"type": "dev_copper", "count": int}  the same
+##   {"type": "dev_learn", "gift": Gifts.Gift}  the neighbors have taught it
 ##   {"type": "dev_visit"}  the neighbors come to trade now
 ##   {"type": "dev_staves", "count": int}  and again
 ##   {"type": "dev_boards", "count": int}  of clapboard
@@ -218,10 +219,16 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 				return "There is nothing to burn."
 			Fire.start(sim, roofs[0])
 			return ""
+		"dev_learn":
+			if sim.learned.has(command["gift"]):
+				return "The colony knows that already."
+			sim.learned.append(int(command["gift"]))
+			sim.revision += 1
+			return ""
 		"dev_visit":
 			return _visit(sim)
 		"dev_rank":
-			if not sim.picks_work or Ranks.rank(sim) == Ranks.Rank.CHARTERED:
+			if not sim.picks_work or Ranks.rank(sim) >= Ranks.last(sim):
 				return "There is no higher rank here."
 			Ranks.promote(sim)
 			return ""

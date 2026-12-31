@@ -25,7 +25,6 @@ window/stretch/aspect="expand"
 [rendering]
 
 renderer/rendering_method="mobile"
-renderer/rendering_method.mobile="mobile"
 environment/defaults/default_clear_color=Color(0.09, 0.13, 0.16, 1)
 
 [shader_globals]

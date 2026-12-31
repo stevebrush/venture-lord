@@ -8,6 +8,7 @@ extends RefCounted
 ## of two Anthony Gosnolds. The spelling is the usual one now, or else one of the lists'.
 
 const B := preload("res://scripts/sim/balance.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
 ## Those of each trade, the same list for everyone who came together. "" is for those whose
@@ -86,12 +87,17 @@ const PHOENIX := {
 }
 const SHIPS: Array[Dictionary] = [FIRST_SUPPLY, PHOENIX]  ## In the order they come. See voyages.gd.
 
+## Those who offer to stay off a ship where people choose their own work (see cards.gd), by what they do, with the
+## first ship they can come off. Thomas Savage was left with Powhatan as a boy, to learn the language.
+const ON_CARDS := {"interpreter": ["Thomas Savage", 1], "gunner": ["Peter Keffer", 1], "surgeon": ["Post Gittnat", 2]}
+
 ## The trades that make someone good at something here. Laborers fell trees, if any are to be
 ## good at that. Nobody else gets one of these skills with a real name.
 const SKILLS := {
 	"carpenter": B.Skill.CARPENTER, "bricklayer": B.Skill.CARPENTER, "mason": B.Skill.CARPENTER,
 	"cooper": B.Skill.COOPER, "laborer": B.Skill.WOODSMAN,
 }
+const FIRST_SINGLE := "Anne Burras"  ## Mistress Forrest's maid, who married John Laydon.
 const OUTDOORS := "laborer"
 const IDLE_HANDS := "gentleman"  ## Who never held an axe, and are the last sent to hard labor.
 
@@ -99,6 +105,24 @@ const IDLE_HANDS := "gentleman"  ## Who never held an axe, and are the last sent
 ## Those the next ship brings, if this many have come.
 static func aboard(landed: int) -> Dictionary:
 	return SHIPS[landed] if landed < SHIPS.size() else {}
+
+
+## Who it really was that did this at Jamestown, or "".
+static func who_is(sim: Colony, trade: String) -> String:
+	if not sim.ship.is_real or not ON_CARDS.has(trade) or sim.ship.landings.size() < int(ON_CARDS[trade][1]):
+		return ""
+	var name: String = ON_CARDS[trade][0]
+	var is_here := sim.settlers.any(func(each: Settler) -> bool: return each.name == name) or sim.dead.any(func(who: Dictionary) -> bool: return who["name"] == name)
+	return "" if is_here else name
+
+
+## The same list, without those who are to offer to stay.
+static func without_cards(list: Dictionary) -> Dictionary:
+	var left := {}
+	var those := ON_CARDS.values().map(func(each: Array) -> String: return each[0])
+	for trade: String in list:
+		left[trade] = list[trade].filter(func(name: String) -> bool: return not those.has(name))
+	return left
 
 
 ## Every name here, which nobody with a made-up one may have.

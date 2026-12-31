@@ -11,6 +11,8 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Story := preload("res://scripts/sim/story.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 
 enum Rank { CAMP, SETTLEMENT, TOWN, CHARTERED }
@@ -32,11 +34,18 @@ static func rank(sim: Colony) -> Rank:
 	return mini(sim.ranked_on.size(), Rank.CHARTERED) as Rank
 
 
-## The list for the next rank. Empty once there is none, and where London gives orders instead.
+## The highest there is. Jamestown has London's orders and the governor's term to live up to, and no charter.
+static func last(sim: Colony) -> Rank:
+	return Rank.TOWN if sim.ship.is_real else Rank.CHARTERED
+
+
+## The list for the next rank. Empty once there is none.
 static func goals(sim: Colony) -> Array[Goal]:
 	var found: Array[Goal] = []
-	if sim.picks_work and rank(sim) < Rank.CHARTERED:
+	if sim.picks_work and rank(sim) < last(sim) and not Story.is_opening(sim):
 		found.assign(NEEDS[rank(sim) + 1].keys())
+		if not PublicHouse.are_there(sim):
+			found.erase(Goal.PUBLIC_HOUSE)
 		if not sim.war.is_on:  # There is nothing to keep out.
 			found.erase(Goal.WALLED)
 	return found
@@ -127,7 +136,7 @@ static func new_day(sim: Colony) -> void:
 
 
 static func promote(sim: Colony) -> void:
-	if rank(sim) == Rank.CHARTERED:
+	if rank(sim) >= last(sim):
 		return
 	sim.ranked_on.append(sim.day())
 	sim.ticked.clear()

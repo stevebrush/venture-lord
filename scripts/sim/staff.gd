@@ -49,7 +49,7 @@ static func all(sim: Colony) -> int:
 
 ## Whoever would be hired next, or null: someone whose trade it is, wherever they work, and then the idle.
 static func next(sim: Colony, place: Building) -> Settler:
-	var trades := Cards.CARDS.values().filter(func(card: Dictionary) -> bool: return card.get("opens", "") == place.kind).map(func(card: Dictionary) -> String: return card["trade"])
+	var trades := Cards.CARDS.values().filter(func(card: Dictionary) -> bool: return place.kind in [card.get("opens", ""), card.get("makes", "")]).map(func(card: Dictionary) -> String: return card["trade"])
 	var best: Settler = null
 	var best_key := []
 	for settler in sim.settlers:

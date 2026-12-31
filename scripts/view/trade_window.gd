@@ -17,6 +17,7 @@ const Outposts := preload("res://scripts/sim/outposts.gd")
 const Portrait := preload("res://scripts/view/portrait.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 
@@ -30,7 +31,7 @@ const LOOKS := {
 	Gifts.Gift.CORN: ["Corn from their stores", "8 barrels, ready to cook."],
 	Gifts.Gift.SEED: ["Seed corn", "2 barrels, enough to plant 2 fields."],
 	Gifts.Gift.GIRDLING: ["How to kill a tree", "Cut a ring round the bark and plant beneath it when it dies. You can dig fields among trees, and still fell them later."],
-	Gifts.Gift.WEIRS: ["How to build a weir", "A fence of reeds that fish swim into and can't leave. Fishing stages catch half as much again, and small fish slip through to breed."],
+	Gifts.Gift.WEIRS: ["How to build a weir", "A fence of reeds that fish swim into and can't leave. Add one to any seine landing from its window. Two people then catch what six did."],
 	Gifts.Gift.BEANS: ["Beans among the corn", "They climb the stalks and shade out the weeds. Fields sown from now on give a fifth more, and need less hoeing."],
 	Gifts.Gift.PLACES: ["Where the good land is", "They draw it for you in the dirt: black earth for corn, and hollows where a well is always sweet. The closest that you haven't seen are marked on your map."],
 	Gifts.Gift.SMOKING: ["How to smoke fish", "Split, and laid on racks of sticks over a low fire. A smokehouse gets through twice as much, on the same wood."],
@@ -270,6 +271,9 @@ func _refresh() -> void:
 		_title.text = "%s has brought you corn" % people["speaker"]
 		var why := "Their harvest is in. They can see how thin your men are" if _sim.day() < B.HELP_FROM else "They have heard that you are starving"
 		_offer.text = "%s, and bring %s of corn and bread. They ask for nothing." % [why, Widgets.barrels(near.given)]
+	if _party == null and near.given == 0 and Story.is_first_visit(_sim):
+		_title.text = "%s has come in peace" % people["speaker"]
+		_offer.text = "“We shot at your men, and your great guns killed ours. That is over. Powhatan has said so, and I say it too. Let us trade.”"
 	if _offer.text == "" and _party == null and Patience.is_uneasy(_sim):
 		_offer.text = "“%s”" % WarWords.COMPLAINTS[Patience.worst(_sim)]
 	if _offer.text == "" and _party == null and Gifts.is_tired_of_copper(_sim):

@@ -210,7 +210,7 @@ func _draw_map() -> void:
 		if building.broken or building.is_ruin() or Fire.is_alight(_sim, building):
 			_dot(Vector2(building.rect().get_center()), 7.6, Widgets.PARCHMENT)
 			_dot(Vector2(building.rect().get_center()), 5.6, TROUBLE)
-	if _sim.war.battle != null:
+	if _sim.war.battle != null and not _sim.war.battle.is_creeping:
 		var beat := fmod(Time.get_ticks_msec() / 1000.0 * BLINKS, 1.0)
 		var at := _to_canvas(Vector2(_sim.war.battle.place))
 		_canvas.draw_circle(at, 3.5, TROUBLE)

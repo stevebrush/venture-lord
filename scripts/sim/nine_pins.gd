@@ -1,9 +1,8 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): an alley of beaten earth with nine pins, and benches to watch from. Somebody sets
-## the pins up. It gives about half as much company as a public house, to those closer by, and only in dry weather
+## the pins up. It lifts spirits about half as much as a public house, to those closer by, and only in dry weather
 ## from April to October. On Saturday afternoons there is a match: whoever is near leaves their work to watch, and it does them as
 ## much good as ale. English settlers did play: in 1611 Dale found them bowling in the streets of Jamestown.
-## For the rating of places of work it counts as a public house, all year, but not as far: see job_rating.gd.
 
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -19,8 +18,8 @@ const Staff := preload("res://scripts/sim/staff.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 
 const REACH := B.PINS_WITHIN  ## Cells that anyone comes from.
-const GIVES := 45  ## Company,
-const MATCH_GIVES := 90  ## and at a match.
+const GIVES := 8  ## Morale that a game is worth,
+const MATCH_GIVES := 15  ## and at a match.
 const SEATS := 8
 const MATCH_SEATS := 40
 const MATCH_LASTS := 50  ## Ticks that people watch one for.
@@ -50,7 +49,7 @@ static func is_match(sim: Colony) -> bool:
 	return can_play(sim) and Calendar.weekday(sim.day()) == SATURDAY and sim.tick_count % B.TICKS_PER_DAY >= FROM
 
 
-## How much company there is to be had there now.
+## How much good it does people now.
 static func gives(sim: Colony, court: Building) -> int:
 	if not can_play(sim) or not Needs.is_kept(sim, court):
 		return 0
@@ -63,7 +62,7 @@ static func seats(sim: Colony) -> int:
 
 ## The match that someone would go to now, or null. Those who are needed where they are stay there.
 static func calls(sim: Colony, settler: Settler) -> Building:
-	if not is_match(sim) or settler.needs[Needs.Need.COMPANY] + Needs.WORTH_GOING > MATCH_GIVES:
+	if not is_match(sim) or not Needs.wants_a_treat(sim, settler):
 		return null
 	var site := sim.building_by_id(settler.site)
 	if site != null and (is_one(site) or Homesteads.is_one(site) or Staff.is_place(sim, site) or site.job() in Worship.KEEP_WORKING):

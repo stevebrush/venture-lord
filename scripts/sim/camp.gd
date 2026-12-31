@@ -10,11 +10,13 @@ const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fort := preload("res://scripts/sim/fort.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -60,13 +62,20 @@ static func tents(sim: Colony) -> Dictionary[Vector2i, Array]:
 	var kept_clear := _kept_clear(sim)
 	for place: int in groups:
 		var people: Array = groups[place]
-		var around := Rect2i(Tasks.gathering_cell(sim), Vector2i.ONE)
+		var around := Rect2i(_middle(sim), Vector2i.ONE)
 		if place != 0:
 			around = sim.building_by_id(place).rect()
 		var spots := _spots(sim, around, ceili(people.size() / float(PER_TENT)), pitched, kept_clear)
 		for i in spots.size():
 			pitched[spots[i]] = people.slice(i * PER_TENT, (i + 1) * PER_TENT)
 	return pitched
+
+
+## Where the tents are before there is a storehouse: at the landing place, or inside the fort at Jamestown.
+static func _middle(sim: Colony) -> Vector2i:
+	if Story.is_told(sim) and not sim.map.fort.is_empty():
+		return Vector2i(Fort.middle_of(sim).round())
+	return Tasks.gathering_cell(sim)
 
 
 ## The storehouse closest to where they landed, by its id, or 0 if there is none yet.
@@ -111,6 +120,9 @@ static func _kept_clear(sim: Colony) -> Dictionary[Vector2i, bool]:
 	for building in sim.buildings:
 		for cell in WorldMap.cells_in(building.rect().grow(1)):
 			cells[cell] = true
+		for gate in building.gates:  # Nor in anyone's way.
+			for cell in WorldMap.cells_in(Rect2i(gate, Vector2i.ONE).grow(2)):
+				cells[cell] = true
 	for burned in sim.ashes:
 		for cell in WorldMap.cells_in(Rect2i(burned[0], burned[1], burned[2], burned[3])):
 			cells[cell] = true

@@ -515,7 +515,7 @@ static func _still_open(made: Building, found: Dictionary) -> Dictionary:
 	var open: Array[Building] = found["walk"]
 	var text := "Nothing" + ("" if made.gates.is_empty() else ", once the gates are shut")
 	if open.size() == found["all"]:
-		text = "Everything. They can walk round it"
+		text = "Everything. They can walk round it" if made.corners.is_empty() or made.corners[0] != made.corners[-1] else "Everything. It is all outside the wall"
 	elif open.size() > NAMED:
 		text = "%d of your %d buildings" % [open.size(), found["all"]]
 	elif not open.is_empty():

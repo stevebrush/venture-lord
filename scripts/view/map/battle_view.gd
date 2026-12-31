@@ -19,6 +19,7 @@ const PalisadeView := preload("res://scripts/view/map/palisade_view.gd")
 const PeopleView := preload("res://scripts/view/map/people_view.gd")
 const SeaView := preload("res://scripts/view/map/sea_view.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Sight := preload("res://scripts/sim/sight.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
 const WarModels := preload("res://scripts/view/map/war_models.gd")
@@ -29,10 +30,16 @@ const MOST_PUFFS := 700
 const MOST_ARROWS := 260
 const LIGHTS := 4
 const FLASH := 0.09  ## Seconds.
+const CANNON_HIGH := 0.95  ## On a bulwark.
 const FLIGHT := 13.0  ## Cells a second, for an arrow.
 const HANDS := 0.56  ## How high a gun is held, in tiles.
 const KICKS := 7  ## Ticks after a shot before he starts to load again.
 const READY_IN := 14  ## Ticks before he can shoot that he takes aim.
+const COMES_CLEAR := 0.6  ## Seconds that one of them takes to come out of the mist.
+const LIES_FOR := 4.0  ## Seconds that one of theirs lies there before he fades,
+const FADES_IN := 3.0  ## and how long that takes.
+const FADE_STEPS := 16
+const LOOKS_EVERY := 8  ## Frames between working out what can be seen.
 const STRIKES := 10  ## Ticks that a blow takes.
 const HUNTS_EVERY := 60  ## Ticks from one shot of a hunter's to the next,
 const AIMS_FROM := 38  ## and when he takes aim.
@@ -63,6 +70,12 @@ class Arrow:
 	var sticks := false
 
 
+## One of theirs who is down.
+class Lying:
+	var figure: PeopleView.Figure
+	var age := 0.0
+
+
 var figures: Dictionary[int, PeopleView.Figure] = {}  ## Of those who came, by their ids in the fight.
 var fallen: Array[PeopleView.Figure] = []  ## Of ours who have died in it.
 var puffs: Array[Puff] = []
@@ -72,7 +85,14 @@ var _people: PeopleView
 var _land: LandView
 var _buildings: BuildingsView
 var _sea: SeaView
+var lying: Array[Lying] = []  ## Theirs who are down, until they have faded away.
+
 var _fight: Battle = null
+var _shown: Battle = null  ## The same, or the last one while they are still running off from it.
+var _laid: Dictionary[int, bool] = {}  ## Those of them who are lying there, or have been, by id.
+var _pale := {}  ## Materials that are partly see-through, by the material and the step.
+var _in_sight: Dictionary[Vector2i, bool] = {}  ## The cells that somebody sees now.
+var _clear: Dictionary[int, float] = {}  ## How plainly each of them is seen, from 0 to 1, by id.
 var _before: Dictionary[int, Vector2] = {}
 var _strikes: Dictionary[int, int] = {}  ## Until which tick each of them is striking someone.
 var _standing: Dictionary[int, Transform3D] = {}  ## Where each of ours was last seen, by id.
@@ -155,8 +175,8 @@ static func _many(mesh: Mesh, most: int, has_colors: bool) -> MultiMesh:
 
 
 func remember_positions(sim: Colony) -> void:
-	if sim.war.battle != null:
-		for foe in sim.war.battle.foes:
+	if _shown != null:
+		for foe in _shown.foes:
 			_before[foe.id] = foe.pos
 
 
@@ -165,11 +185,18 @@ func show_state(sim: Colony, between: float, delta: float, speed: float) -> void
 	if sim.revision != _seen_revision:
 		_seen_revision = sim.revision
 		_find_posts(sim)
-	if sim.war.battle != _fight:
+	var now := sim.war.battle if sim.war.battle != null else sim.war.leaving
+	if now != _shown:
+		_shown = now
 		_begin(sim)
+	if sim.war.battle != _fight:
+		_fight = sim.war.battle
+		_see_to_ours(sim)
+	if _shown != null:
+		_show_shots(sim)
+		_show_foes(sim, between, delta, speed)
+	_fade_the_dead(delta * minf(speed, 4.0))
 	if _fight != null:
-		_show_shots()
-		_show_foes(between, delta, speed)
 		_show_fallen(sim)
 	else:
 		_show_hunting(sim)
@@ -183,18 +210,22 @@ func _begin(sim: Colony) -> void:
 	for id in figures:
 		_people.others.erase(figures[id])
 		figures[id].root.queue_free()
+	figures.clear()
+	_before.clear()
+	_strikes.clear()
+	_laid.clear()
+	_clear.clear()
+	arrows.clear()
+	_show_canoes(sim)
+	_count = _shown.shot_count if _shown != null else 0
+
+
+func _see_to_ours(sim: Colony) -> void:
 	for figure in fallen:
 		_people.others.erase(figure)
 		figure.root.queue_free()
-	figures.clear()
 	fallen.clear()
-	_before.clear()
-	_strikes.clear()
 	_standing.clear()
-	arrows.clear()
-	_fight = sim.war.battle
-	_show_canoes(sim)
-	_count = _fight.shot_count if _fight != null else 0
 	_buildings.lying_until = sim.next_body_id if _fight != null else BuildingsView.ALL
 	_buildings.show_dead(sim)
 
@@ -203,12 +234,12 @@ func _show_canoes(sim: Colony) -> void:
 	for each in _canoes:
 		each.queue_free()
 	_canoes.clear()
-	if _fight == null or not _fight.by_water:
+	if _shown == null or not _shown.by_water:
 		return
 	if _canoe == null:
 		_canoe = WarModels.canoe(_people.painted())
-	var most := clampi(ceili(_fight.foes.size() / float(IN_A_CANOE)), 1, MOST_CANOES)
-	for cell in WorldMap.cells_in(Rect2i(_fight.from, Vector2i.ONE).grow(9)):
+	var most := clampi(ceili(_shown.foes.size() / float(IN_A_CANOE)), 1, MOST_CANOES)
+	for cell in WorldMap.cells_in(Rect2i(_shown.from, Vector2i.ONE).grow(9)):
 		if _canoes.size() >= most:
 			break
 		if not WorldMap.WHOLE.has_point(cell) or not sim.map.is_water(cell) or _canoes.any(func(each: MeshInstance3D) -> bool: return Vector2(each.position.x, each.position.z).distance_to(Vector2(cell)) < 1.6):
@@ -244,7 +275,7 @@ func _find_posts(sim: Colony) -> void:
 ## How someone who fights, guards, drills or hides is to be drawn, or an empty dictionary for
 ## anyone else. `aside` is how far from the middle of their cell, and `face` a way to look.
 func stance(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
-	if settler.task == Settler.Task.HUNT and settler.is_working() and _fight == null:
+	if settler.task == Settler.Task.HUNT and settler.is_working() and (_fight == null or _fight.is_creeping):
 		return _hunting(sim, settler)
 	if not sim.war.is_on:
 		return {}
@@ -382,23 +413,70 @@ func _show_fallen(sim: Colony) -> void:
 # --- Theirs ------------------------------------------------------------------
 
 
-func _show_foes(between: float, delta: float, speed: float) -> void:
+func _show_foes(sim: Colony, between: float, delta: float, speed: float) -> void:
 	var made := 0
-	for foe in _fight.foes:
+	if Engine.get_process_frames() % LOOKS_EVERY == 0 or _in_sight.is_empty():
+		_in_sight = Sight.all_seen(sim)
+	for foe in _shown.foes:
+		if _laid.has(foe.id):
+			continue
 		if not figures.has(foe.id):
 			if made >= MADE_AT_ONCE or foe.does == Battle.Does.GONE:
 				continue
 			made += 1
 			figures[foe.id] = _people.new_figure(4000 + foe.id, _people.armed_body)
 			_people.others.append(figures[foe.id])
-			figures[foe.id].root.rotation.y = atan2(_fight.place.x - foe.pos.x, _fight.place.y - foe.pos.y)
+			figures[foe.id].root.rotation.y = atan2(_shown.place.x - foe.pos.x, _shown.place.y - foe.pos.y)
 			if foe.id % 4 == 1:
 				_people.give(figures[foe.id], "shield").show()
+			_clear[foe.id] = 0.0
+			_fade_to(figures[foe.id], 0.0)
+		var is_seen := foe.does != Battle.Does.GONE and _in_sight.has(Vector2i(foe.pos.round()))
+		if _clear[foe.id] != float(is_seen):
+			_clear[foe.id] = move_toward(_clear[foe.id], float(is_seen), delta * maxf(speed, 1.0) / COMES_CLEAR)
+			_fade_to(figures[foe.id], _clear[foe.id])
 		_show_foe(foe, figures[foe.id], between, delta, speed)
+		if foe.does == Battle.Does.DOWN:
+			var down := Lying.new()
+			down.figure = figures[foe.id]
+			lying.append(down)
+			_laid[foe.id] = true
+			figures.erase(foe.id)
+
+
+## They come out of the mist, and go back into it. 1 is plain to see.
+func _fade_to(figure: PeopleView.Figure, clear: float) -> void:
+	figure.root.visible = clear > 0.0
+	var step := roundi(clear * FADE_STEPS)
+	for part: MeshInstance3D in figure.root.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count() if part.mesh != null else 0:
+			part.set_surface_override_material(i, null if step == FADE_STEPS else _faded(part.mesh.surface_get_material(i), step))
+
+
+## The same material, partly see-through. They share them.
+func _faded(material: Material, step: int) -> Material:
+	var key := [material, step]
+	if not _pale.has(key) and material is BaseMaterial3D:
+		var made: BaseMaterial3D = material.duplicate()
+		made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		made.albedo_color.a = step / float(FADE_STEPS)
+		_pale[key] = made
+	return _pale.get(key)
+
+
+## Nobody carries them off. They lie there for a while, and then fade.
+func _fade_the_dead(time: float) -> void:
+	for down in lying.duplicate():
+		down.age += time
+		if down.age >= LIES_FOR + FADES_IN:
+			_people.others.erase(down.figure)
+			down.figure.root.queue_free()
+			lying.erase(down)
+		elif down.age > LIES_FOR:
+			_fade_to(down.figure, 1.0 - (down.age - LIES_FOR) / FADES_IN)
 
 
 func _show_foe(foe: Battle.Foe, figure: PeopleView.Figure, between: float, delta: float, speed: float) -> void:
-	figure.root.visible = foe.does != Battle.Does.GONE
 	if not figure.root.visible:
 		return
 	var before: Vector2 = _before.get(foe.id, foe.pos)
@@ -416,16 +494,13 @@ func _show_foe(foe: Battle.Foe, figure: PeopleView.Figure, between: float, delta
 	if foe.does == Battle.Does.DOWN:
 		move = "fall"
 		tool = ""
-		if foe.at == -2:  # On a friend's back.
-			figure.root.position.y += 0.44
-			move = "lie"
-	elif _strikes.get(foe.id, -1) > _fight.tick:
+	elif _strikes.get(foe.id, -1) > _shown.tick:
 		move = "strike"
 		tool = "club"
 	elif is_moving:
 		move = "carry" if foe.barrels > 0 else "run"
 		good = B.Good.FOOD if foe.barrels > 0 else B.Good.NONE
-		tool = "" if foe.barrels > 0 or foe.carries >= 0 else "bow"
+		tool = "" if foe.barrels > 0 else "bow"
 		rate = way.length() * Pace.ticks_per_second() * PeopleView.STRIDES * speed * (0.62 if move == "run" else 1.0)
 	elif foe.does == Battle.Does.SHOOTS:
 		var mark := _people.figure_of(foe.at) if _people.is_drawn(foe.at) else null
@@ -463,21 +538,21 @@ func _put_on_wall(foe: Battle.Foe, figure: PeopleView.Figure, at: Vector2) -> Ve
 # --- Shooting ----------------------------------------------------------------
 
 
-func _show_shots() -> void:
-	var fresh := mini(_fight.shot_count - _count, _fight.shots.size())
-	_count = _fight.shot_count
-	for shot in _fight.shots.slice(_fight.shots.size() - fresh):
+func _show_shots(sim: Colony) -> void:
+	var fresh := mini(_shown.shot_count - _count, _shown.shots.size())
+	_count = _shown.shot_count
+	for shot in _shown.shots.slice(_shown.shots.size() - fresh):
 		match shot["what"]:
 			Battle.Shot.ARROW:
 				_loose(shot["from"], shot["to"], shot["hit"])
 			Battle.Shot.MUSKET:
 				_shoot(shot["from"], shot["to"], shot["hit"])
 			Battle.Shot.CANNON:
-				_fire_cannon(shot["to"])
+				_fire_cannon(shot["to"], _mouth_of(sim, shot["from"]))
 			Battle.Shot.BLOW:
-				for foe in _fight.foes:
+				for foe in _shown.foes:
 					if foe.pos == shot["from"]:
-						_strikes[foe.id] = _fight.tick + STRIKES
+						_strikes[foe.id] = _shown.tick + STRIKES
 
 
 func _ledge(at: Vector2) -> Vector3:
@@ -521,8 +596,23 @@ func _shoot(from: Vector2, to: Vector2, did_hit: bool) -> void:
 			_puff(earth, Vector3.UP * randf_range(0.6, 1.3) + _any() * 0.4, 0.6, 0.06, 0.26, Color(0.33, 0.25, 0.16, 0.6), 3.0)
 
 
-func _fire_cannon(to: Vector2) -> void:
-	var ship := _sea.ship.position + Vector3.UP * 0.45
+## Where a cannon is that fires from here: on a bulwark, or on the ship.
+func _mouth_of(sim: Colony, from: Vector2) -> Vector3:
+	return _land.place(from) + Vector3.UP * CANNON_HIGH if Palisade.bulwark_at(sim, Vector2i(from.round())) != null else _sea.ship.position + Vector3.UP * 0.45
+
+
+## The ship fires over the water, with no shot, for whoever has something to be proud of. `after` is in seconds.
+func salute(after: float) -> void:
+	await get_tree().create_timer(after).timeout
+	var from := _sea.ship.position + Vector3.UP * 0.45 + _any() * Vector3(0.7, 0.0, 0.7)
+	var way := Vector3(-1, 0.1, 0.4).normalized()
+	_flash(from + way, 1.7)
+	for i in 30:
+		var pale := randf_range(0.76, 0.95)
+		_puff(from + way * randf_range(0.6, 2.2), way * randf_range(0.4, 5.0) + _any() * 1.3, randf_range(4.0, 8.0), 0.35, randf_range(1.2, 2.4), Color(pale, pale * 0.99, pale * 0.95, 0.40))
+
+
+func _fire_cannon(to: Vector2, ship: Vector3) -> void:
 	var end := _land.place(to)
 	var way := (end - ship)
 	way.y = 0.0

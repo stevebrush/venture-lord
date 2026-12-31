@@ -2,7 +2,7 @@ extends RefCounted
 ## Models of buildings and goods, made by code as stand-ins for ones from Blender.
 ##
 ## Each stands on level ground with its middle at zero. One that faces some way, such as
-## a fishing stage, faces +X.
+## a seine landing, faces +X.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -31,9 +31,11 @@ const CRUST := Color(0.36, 0.17, 0.05)
 const EARTH := Color(0.20, 0.140, 0.080)
 const MOUND := Color(0.29, 0.205, 0.125)
 const BASKET := Color(0.45, 0.315, 0.16)
+const NET := Color(0.23, 0.155, 0.085)  ## Tarred, or steeped in bark.
 const CORN := Color(0.66, 0.42, 0.06)
 const WATER := Color(0.05, 0.10, 0.12)
 const TENTS: Array[float] = [90.0, 35.0, 145.0, -35.0, 215.0]  ## Which way each tent of an outpost is from its middle, in degrees. The front is open.
+const WEIR := 500  ## The same for a seine landing with one.
 const CABIN := 1000  ## Added to `goods` for a place whose crew have one.
 const HOMESTEAD_CHIMNEY := Vector3(-1.93, 2.1, -1.0)
 const HOUSE_WINDOWS: Array[Vector2] = [Vector2(-0.36, 0.28), Vector2(-0.36, 0.76), Vector2(0.36, 0.28), Vector2(0.36, 0.76)]  ## Along each side, and up it.
@@ -90,6 +92,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 	var thatch := Maker.new()
 	var has_cabin := goods >= CABIN
 	goods %= CABIN
+	var has_weir := goods >= WEIR
+	goods %= WEIR
 	if has_cabin:
 		_cabin(mesh, kind)
 		goods = mini(goods, 6) if kind == Defs.LUMBER_CAMP else goods  # To leave it room.
@@ -132,6 +136,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_public_house(maker, thatch, size, stage)
 		Defs.NINE_PINS:
 			_nine_pins(maker, stage)
+		Defs.SICK_TENT:
+			_sick_tent(maker, size, stage)
 		Defs.SICK_HOUSE:
 			_house(maker, thatch, size, 0.68, 1.40, Color(0.80, 0.77, 0.69), stage, false)
 			_side_windows(maker, size, stage, [-0.80, 0.0, 0.80])
@@ -159,7 +165,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			if not brick.points.is_empty():
 				brick.finish(mesh, _leaf)
 		Defs.FISHING_STAGE:
-			_fishing_stage(maker, stage, goods)
+			_seine_landing(maker, stage, goods, has_cabin, has_weir)
 		Defs.WELL:
 			_well(maker, thatch, stage, goods > 0)
 		Defs.HUNTING_CAMP:
@@ -1050,34 +1056,102 @@ func _watchtower(maker: Maker, stage: int) -> void:
 
 
 ## A boarded platform on posts, reaching out over the water.
-func _fishing_stage(maker: Maker, stage: int, goods: int) -> void:
-	const FROM := -0.75
-	const TO := 2.35
-	const WIDE := 0.62
-	const HIGH := 0.20
-	var posts := 5
-	for i in ceili(posts * minf(1.0, stage / 2.0)):
-		var x := lerpf(FROM + 0.1, TO - 0.1, i / float(posts - 1))
-		for side: float in [-1.0, 1.0]:
-			maker.box(Vector3(x, -0.35, side * WIDE), Vector3(0.075, 1.25, 0.075), TIMBER_DARK)
+## Where people haul a net up the bank: a stout post to tie its end to, nets hung up to dry, the boat that rows it out, and baskets
+## for the catch. The water is at +X. With a weir there are fences in it as well. See weirs.gd.
+func _seine_landing(maker: Maker, stage: int, goods: int, has_cabin: bool, has_weir: bool) -> void:
 	if stage < 2:
+		_stakes(maker, Vector2(2, 2))
+	if stage == 0:
 		return
-	for side: float in [-1.0, 1.0]:
-		maker.box(Vector3((FROM + TO) / 2.0, HIGH - 0.05, side * WIDE * 0.9), Vector3(TO - FROM, 0.06, 0.06), TIMBER_DARK)
-	var boards := 21
-	for i in boards * mini(stage - 1, 3) / 3:
-		var x := lerpf(FROM, TO, (i + 0.5) / boards)
-		maker.box(Vector3(x, HIGH, 0), Vector3((TO - FROM) / boards * 0.9, 0.035, WIDE * 2.1), BOARDS * (0.85 + i * 7 % 5 * 0.07))
+	const POST := Vector3(0.72, 0, 0.62)
+	maker.tube([[-0.2, 0.085, 0.085], [0.52, 0.075, 0.075]], 8, TIMBER_DARK, Basis(Vector3.BACK, 0.16), POST)
+	for y: float in [0.24, 0.29, 0.34]:
+		maker.tube([[y, 0.105, 0.105], [y + 0.035, 0.105, 0.105]], 8, NET, Basis(Vector3.BACK, 0.16), POST)
+	if stage < 3:
+		return
+	# Two frames, with nets over the pole between them.
+	for x: float in [-0.70] if has_cabin else [-0.70, -0.05]:
+		var z := -0.62
+		var far := 0.55 if not has_cabin else 0.2
+		for end: float in [z, far]:
+			for lean: float in [-1.0, 1.0]:
+				beam(maker, Vector3(x + lean * 0.17, 0, end), Vector3(x - lean * 0.03, 0.86, end), 0.045, TIMBER)
+		beam(maker, Vector3(x, 0.80, z - 0.10), Vector3(x, 0.80, far + 0.10), 0.045, TIMBER_DARK)
+		if stage < STAGES:
+			continue
+		_net(maker, x, z + 0.05, far - 0.05)
 	if stage < STAGES:
 		return
-	# A rack for drying, a net hung on it, and the catch.
-	for z: float in [-0.5, 0.5]:
-		beam(maker, Vector3(-0.15, HIGH, z), Vector3(-0.15, 0.85, z), 0.045, TIMBER)
-	beam(maker, Vector3(-0.15, 0.83, -0.58), Vector3(-0.15, 0.83, 0.58), 0.04, TIMBER)
-	for i in 7:
-		maker.tube([[0.0, 0.006, 0.012], [0.07, 0.020, 0.034], [0.17, 0.010, 0.016]], 5, Color(0.33, 0.35, 0.34), Basis(), Vector3(-0.15, 0.63, -0.42 + i * 0.14))
+	# The boat, half out of the water.
+	var boat := Basis(Vector3.UP, 0.18) * Basis(Vector3.BACK, -0.07)
+	var at := Vector3(1.28, 0.10, -0.35)
+	const HULL := [[-0.62, 0.17, 0.15], [-0.30, 0.23, 0.13], [0.10, 0.23, 0.13], [0.42, 0.15, 0.16], [0.66, 0.01, 0.21]]
+	for i in HULL.size() - 1:
+		var a: Array = HULL[i]
+		var b: Array = HULL[i + 1]
+		for side: float in [-1.0, 1.0]:
+			var points := [Vector3(a[0], -0.08, side * a[1] * 0.5), Vector3(b[0], -0.08, side * b[1] * 0.5), Vector3(b[0], b[2], side * b[1]), Vector3(a[0], a[2], side * a[1])].map(func(point: Vector3) -> Vector3: return at + boat * point)
+			maker.quad(points, boat * Vector3(0, 0.2, side), BOARDS * 0.75)
+			maker.quad(points, boat * Vector3(0, 0.2, -side), BOARDS * 0.5)
+			beam(maker, points[3], points[2], 0.03, TIMBER_DARK)
+		maker.quad([Vector3(a[0], -0.05, -a[1] * 0.6), Vector3(b[0], -0.05, -b[1] * 0.6), Vector3(b[0], -0.05, b[1] * 0.6), Vector3(a[0], -0.05, a[1] * 0.6)].map(func(point: Vector3) -> Vector3: return at + boat * point), Vector3.UP, BOARDS * 0.55)
+	maker.box(at + boat * Vector3(-0.62, 0.04, 0), Vector3(0.03, 0.22, 0.32), BOARDS * 0.65, boat)
+	for x: float in [-0.25, 0.15]:
+		maker.box(at + boat * Vector3(x, 0.09, 0), Vector3(0.09, 0.02, 0.42), BOARDS, boat)
+	for side: float in [-1.0, 1.0]:  # Oars.
+		beam(maker, at + boat * Vector3(-0.45, 0.14, side * 0.10), at + boat * Vector3(0.52, 0.18, side * 0.05), 0.022, CUT_WOOD)
 	for i in mini(goods, 6):
-		barrel(maker, Vector3(0.45 + i / 2 * 0.34, HIGH + 0.02, (i % 2 - 0.5) * 0.75))
+		var place := Vector3(0.28 + i / 2 * 0.27, 0, 0.32 + i % 2 * 0.27)
+		maker.tube([[0.0, 0.09, 0.09], [0.17, 0.125, 0.125]], 9, BASKET, Basis(), place)
+		maker.tube([[0.14, 0.115, 0.115], [0.21, 0.04, 0.04]], 7, Color(0.33, 0.35, 0.34), Basis(), place)
+	if has_weir:
+		_weir(maker)
+
+
+## A brown net over a pole, hanging in curves, with corks along its edge.
+func _net(maker: Maker, x: float, from: float, to: float) -> void:
+	const ROWS := 6
+	var across := roundi((to - from) / 0.10)
+	for side: float in [-1.0, 1.0]:
+		var on := func(i: int, row: int) -> Vector3:
+			var down := row / float(ROWS)
+			var low := 0.20 + sin(i * 0.9) * 0.04
+			return Vector3(x + side * (0.03 + down * (0.09 + sin(i * 1.3) * 0.025)), lerpf(0.84, low, down), lerpf(from, to, i / float(across)))
+		for i in across:
+			for row in ROWS:
+				if (i + row) % 2 == 0:
+					beam(maker, on.call(i, row), on.call(i + 1, row + 1), 0.016, NET)
+				else:
+					beam(maker, on.call(i + 1, row), on.call(i, row + 1), 0.016, NET)
+			beam(maker, on.call(i, ROWS), on.call(i + 1, ROWS), 0.024, NET)
+			if i % 2 == 0:
+				maker.box(on.call(i, ROWS), Vector3(0.05, 0.05, 0.05), CUT_WOOD)
+
+
+## Two fences of stakes and reeds that close in on a round pen.
+func _weir(maker: Maker) -> void:
+	const PEN := Vector3(4.0, 0, 0.35)
+	const REEDS := Color(0.44, 0.35, 0.19)
+	const TOP := 0.30
+	var rows: Array[Array] = []
+	for side: float in [-1.0, 1.0]:
+		rows.append([Vector3(2.0, 0, PEN.z + side * 1.55), PEN + Vector3(-0.62, 0, side * 0.20)])
+	const SIDES := 10
+	for i in SIDES:
+		if i != SIDES / 2:  # Where they swim in, on the side of the shore.
+			var a := TAU * (i - 0.5) / SIDES
+			var b := TAU * (i + 0.5) / SIDES
+			rows.append([PEN + Vector3(cos(a), 0, sin(a)) * 0.65, PEN + Vector3(cos(b), 0, sin(b)) * 0.65])
+	for row: Array in rows:
+		var from: Vector3 = row[0]
+		var to: Vector3 = row[1]
+		var posts := maxi(1, roundi(from.distance_to(to) / 0.26))
+		for i in posts + 1:
+			var at := from.lerp(to, i / float(posts))
+			maker.box(at + Vector3(0, -0.1, 0), Vector3(0.05, 0.88 + i * 5 % 3 * 0.05, 0.05), TIMBER_DARK)
+		var along := (to - from).normalized()
+		for level: float in [0.04, 0.13, 0.22]:
+			beam(maker, from + Vector3(0, level, 0) - along * 0.03, to + Vector3(0, level, 0) + along * 0.03, 0.055, REEDS * (0.8 + level))
 
 
 ## A counter under a canvas roof, with whatever was bought behind it.
@@ -1157,10 +1231,10 @@ func _stacked_log(maker: Maker, i: int) -> void:
 	trunk(maker, Vector3(-0.25 + stack * 0.04, 0.085 + row * 0.148, -0.55 + stack * 0.55 + across), 1.15, 0.082)
 
 
-## Where a crew sleeps by its work: at the end of a fishing stage, at the back of a hunter's camp or beside the logs.
+## Where a crew sleeps by its work: on the bank by the nets, at the back of a hunter's camp or beside the logs.
 func _cabin(mesh: ArrayMesh, kind: String) -> void:
 	var place: Array = {
-		Defs.FISHING_STAGE: [Vector3(1.78, 0.20, 0), Vector2(1.35, 1.45)], Defs.HUNTING_CAMP: [Vector3(-0.15, 0, -0.55), Vector2(1.75, 1.25)],
+		Defs.FISHING_STAGE: [Vector3(-0.02, 0, -0.42), Vector2(1.10, 1.10)], Defs.HUNTING_CAMP: [Vector3(-0.15, 0, -0.55), Vector2(1.75, 1.25)],
 	}.get(kind, [Vector3(0, 0, 0.48), Vector2(1.85, 1.25)])
 	var maker := Maker.new()
 	var thatch := Maker.new()
@@ -1440,6 +1514,55 @@ func _sail_church(maker: Maker, size: Vector2, stage: int) -> void:
 			var color := CANVAS * (0.80 if (i == 1 and j == 2) or (i == 4 and j == 4) else 0.96)
 			maker.quad(at, Vector3.UP, color, uv)
 			maker.quad(at, Vector3.DOWN, CANVAS * 0.45, uv)
+
+
+
+## A long tent of sailcloth on a ridge pole, its front tied back, with pallets on the ground inside.
+func _sick_tent(maker: Maker, size: Vector2, stage: int) -> void:
+	if stage == 0:
+		_stakes(maker, size)
+		return
+	const HIGH := 1.05
+	const WALL := 0.42
+	var half := size / 2.0 - Vector2(0.24, 0.22)
+	for x: float in [-1.0, 0.0, 1.0]:
+		beam(maker, Vector3(x * half.x, 0.0, 0.0), Vector3(x * half.x, HIGH + 0.06, 0.0), 0.035, TIMBER)
+	if stage < 2:
+		return
+	beam(maker, Vector3(-half.x - 0.08, HIGH, 0.0), Vector3(half.x + 0.08, HIGH, 0.0), 0.030, TIMBER_DARK)
+	for side: float in [-1.0, 1.0]:
+		beam(maker, Vector3(-half.x, WALL, side * half.y), Vector3(half.x, WALL, side * half.y), 0.022, TIMBER_DARK)
+		for x: float in [-1.0, 0.0, 1.0]:
+			beam(maker, Vector3(x * half.x, 0.0, side * half.y), Vector3(x * half.x, WALL + 0.03, side * half.y), 0.025, TIMBER)
+	if stage < 3:
+		return
+	for i in 3:  # The pallets, of which the ones by the front show.
+		for side: float in [-1.0, 1.0]:
+			var at := Vector3(half.x * (0.72 - i * 0.62), 0.0, side * half.y * 0.55)
+			maker.box(at + Vector3(0.0, 0.06, 0.0), Vector3(0.62, 0.08, 0.26), Color(0.72, 0.70, 0.64))
+			maker.box(at + Vector3(-0.22, 0.12, 0.0), Vector3(0.14, 0.06, 0.20), Color(0.88, 0.86, 0.81))
+	if stage < STAGES:
+		return
+	var cloth := func(corners: Array, out: Vector3, shade: float) -> void:
+		var uv := corners.map(func(point: Vector3) -> Vector2: return Vector2(point.y * 0.15, point.x * 0.9))
+		maker.quad(corners, out, CANVAS * shade, uv)
+		maker.quad(corners, -out, CANVAS * 0.45, uv)
+	const PANELS := 4
+	for side: float in [-1.0, 1.0]:
+		var slope := Vector3(0.0, half.y, side * (HIGH - WALL)).normalized()
+		for i in PANELS:
+			var from := lerpf(-half.x, half.x, i / float(PANELS))
+			var to := lerpf(-half.x, half.x, (i + 1) / float(PANELS))
+			var shade := 0.96 if i % 2 == 0 else 0.90
+			var eave := side * (half.y + 0.06)
+			cloth.call([Vector3(from, HIGH, 0.0), Vector3(to, HIGH, 0.0), Vector3(to, WALL - 0.03, eave), Vector3(from, WALL - 0.03, eave)], slope, shade)
+			if side < 0.0 or i in [0, 3]:  # The side is open in the middle, for the air.
+				cloth.call([Vector3(from, WALL, side * half.y), Vector3(to, WALL, side * half.y), Vector3(to, 0.0, side * half.y), Vector3(from, 0.0, side * half.y)], Vector3(0.0, 0.0, side), shade * 0.92)
+		var back := -half.x
+		cloth.call([Vector3(back, HIGH, 0.0), Vector3(back, WALL, side * half.y), Vector3(back, 0.0, side * half.y), Vector3(back, 0.0, 0.0)], Vector3.LEFT, 0.84)
+		cloth.call([Vector3(half.x, HIGH, 0.0), Vector3(half.x, WALL, side * half.y), Vector3(half.x, 0.0, side * half.y), Vector3(half.x, 0.0, side * half.y * 0.62)], Vector3.RIGHT, 0.88)
+		for x: float in [-1.0, 0.0, 1.0]:  # Ropes to pegs.
+			beam(maker, Vector3(x * half.x, WALL, side * half.y), Vector3(x * half.x, 0.02, side * (half.y + 0.24)), 0.008, Color(0.62, 0.56, 0.44))
 
 
 ## An alley of beaten earth between two logs, a backboard for the ball, and benches down one side. The pins are in nine_pins_view.gd.

@@ -9,6 +9,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -185,6 +186,15 @@ static func is_foul_at(sim: Colony, place: Building) -> bool:
 	if place.kind == Defs.HOUSE and (place.food() == 0 or Households.eating_at(sim, place) == 0):
 		return false
 	return int(used_at(sim, place).get("water", B.Water.SWEET)) >= B.Water.FOUL
+
+
+## Whether that is something the player could mend. Where people choose their own work a well is the best that they can do, and
+## most are foul in high summer: only a well that is spoiled is worth another.
+static func needs_a_well(sim: Colony, place: Building) -> bool:
+	if not is_foul_at(sim, place):
+		return false
+	var well: Building = used_at(sim, place)["well"]
+	return not sim.picks_work or well == null or Fittings.has_gone_bad(sim, well) or Nuisance.in_well(sim, well) != Nuisance.Kind.NONE
 
 
 ## Where that comes from: the "well" or null, whether it "is_river", and how good the "water"

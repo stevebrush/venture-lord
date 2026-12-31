@@ -176,6 +176,7 @@ var _play_time := 0.0
 var _figures: Dictionary[int, Figure] = {}
 var _eye := Transform3D()  ## From the world to the camera, and how much of it can be seen, from the middle.
 var _in_view := Vector2.INF
+var cheers_until := 0  ## In milliseconds, when there is something to cheer.
 var is_quiet := false  ## Whether to leave out the lines round those behind trees.
 var _hidden := HiddenLook.over(HiddenLook.PERSON, HIDDEN)
 var _in_the_open := HiddenLook.mask(HiddenLook.PERSON)
@@ -499,6 +500,9 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 	for armor: String in ["morion", "corselet"]:
 		if stance.get("armed", false) or figure.worn.has(armor):
 			give(figure, armor).visible = stance.get("armed", false)
+	if move in ["stand", "sit", "build"] and Time.get_ticks_msec() < cheers_until and settler.sick == 0 and seat == null:
+		move = "cheer"
+		tool = ""
 	move(figure, move, rate if speed > 0.0 else 0.0)
 
 	var color: Color = IDLE[settler.id % IDLE.size()]

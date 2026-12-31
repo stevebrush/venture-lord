@@ -26,6 +26,7 @@ const Voyages := preload("res://scripts/sim/voyages.gd")
 
 const WIDTH := 640.0
 const WIDE := 780.0  ## With people to choose from.
+const EACH := 195.0  ## For each of them, if there are many.
 const HEIGHT := 610.0  ## The most of it that shows at once. The rest scrolls.
 ## What comes with an order, so that it can be carried out, and what that is for.
 const BROUGHT := {
@@ -85,11 +86,14 @@ func _init() -> void:
 ## `landing` is one of Ship.landings.
 func open(sim: Colony, landing: Dictionary) -> void:
 	Widgets.clear(_column)
-	_width = WIDTH if sim.hand.is_empty() else WIDE
+	_width = WIDTH if sim.hand.is_empty() or not sim.ship.is_often else WIDE
 	_show_hand(sim)
 	if sim.ship.is_often:
 		_open_small(sim, landing)
 		return
+	cards.hide()  # There is too much to tell already. They have a window of their own, after this one.
+	pay.hide()
+	_done.show()
 	var number := sim.ship.landings.find(landing)
 	var is_real := sim.ship.is_real and number < REAL.size()
 	_column.add_child(Widgets.title(REAL[number][0] if is_real else "A ship from England"))
@@ -108,17 +112,19 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		Widgets.barrels(landing["food"]), tools, landing["copper"], landing["people"]
 	])
 	if sim.picks_work:
-		_say("There is seed too, for %d fields of peas and %d of wheat." % [Crops.BY_SHIP[Crops.Kind.PEAS], Crops.BY_SHIP[Crops.Kind.WHEAT]])
+		_say("There is seed too, for a field of peas and one of wheat%s." % (", and %s of ale" % Widgets.casks(PublicHouse.CASKS_BY_SHIP) if PublicHouse.are_there(sim) else ""))
 	var wives: int = landing["wives"]
 	if wives > 0 and not (is_real and number == 2):
 		_say("Among them are %s." % ("a woman and her husband" if wives == 1 else "%d women and their husbands" % wives))
+	if int(landing["women"]) > 0 and number != 2:
+		_say("%d single women have come too." % landing["women"])
 	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
 		_column.add_child(Widgets.section("She would take cedar home"))
 		_say("Captain Nelson lies here until %s, and his men eat what he brought for them. If you can spare %d loads of lumber, he will sell it for the Company. Load it from your desk." % [Calendar.text(sim.ship.sails_by), sim.ship.hold])
 	elif Lading.is_loading(sim):
 		_column.add_child(Widgets.section("She won't sail empty"))
-		_say("Newport waits until she has %d loads of gold ore, lumber or clapboard aboard, or until %s. Till then his sailors eat %s of your food every day. %sHis refiners will be some weeks looking for gold, and will tell you where to dig if they find it. You can load wood now, from your desk, and see him gone the sooner." % [
-			sim.ship.hold, Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT),
+		_say("Newport waits until she has %d loads of %s aboard, or until %s. Till then his sailors eat %s of your food every day. %sHis refiners will be some weeks looking for gold, and will tell you where to dig if they find it. You can load wood now, from your desk, and see him gone the sooner." % [
+			sim.ship.hold, "gold ore or lumber" if sim.picks_work else "gold ore, lumber or clapboard", Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT),
 			"Your clapboard makes %d of them already. " % sim.ship.boards if sim.ship.boards > 0 else ""
 		])
 	var things: Array[String] = []
@@ -132,7 +138,7 @@ func open(sim: Colony, landing: Dictionary) -> void:
 			kinds.append(BROUGHT[kind][1])
 	if not things.is_empty():
 		_say("It also brought %s. You can now ask the engineer to work out %s." % [Widgets.listed(things), Widgets.listed(kinds)])
-	if opened.has(Defs.OUTPOST):
+	if opened.has(Defs.OUTPOST) and not sim.picks_work:
 		_say("You can build outposts now too, to live on what there is farther out.")
 	_column.add_child(Widgets.section("Orders that still stand" if is_silent else "New orders from the Council"))
 	for order in Orders.current(sim):
@@ -144,9 +150,14 @@ func open(sim: Colony, landing: Dictionary) -> void:
 ## The ship that brought everyone is about to sail, and some of those aboard would sooner stay.
 func open_farewell(sim: Colony) -> void:
 	Widgets.clear(_column)
-	_width = WIDE
+	_width = maxf(WIDE, sim.hand.size() * EACH)
 	_show_hand(sim)
-	_column.add_child(Widgets.title("The ship sails for England" if sim.ship.landings.is_empty() else "People off the ship"))
+	_column.add_child(Widgets.title("The ship sails for England" if sim.ship.landings.is_empty() else "Off the ship"))
+	if not sim.ship.landings.is_empty():
+		_show_choice(sim, sim.ship.landings.back())
+		_scroll.scroll_vertical = 0
+		visible = true
+		return
 	_say("%s of those aboard would sooner stay here. There is room for one, and more will come with the next ships." % ["Nobody", "One", "Two", "Three", "Four"][mini(4, sim.hand.size())])
 	_scroll.scroll_vertical = 0
 	visible = true
@@ -160,7 +171,7 @@ func _show_hand(sim: Colony) -> void:
 	Widgets.clear(pay)
 	for what: Exports.Pay in PAY:
 		if Exports.can_pay(sim, what):
-			var button := Widgets.button(PAY[what] % Exports.PAYS[what] if Exports.PAYS.has(what) else PAY[what])
+			var button := Widgets.button(PAY[what] % Exports.PAYS[what] if Exports.PAYS.has(what) else PAY[what] if sim.choices == 0 else "One more may stay")
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.pressed.connect(func() -> void: paid.emit(what))
 			pay.add_child(button)
@@ -193,6 +204,13 @@ func _open_small(sim: Colony, landing: Dictionary) -> void:
 		goals.add_theme_constant_override("separation", 7)
 		_column.add_child(goals)
 		Widgets.fill_goals(goals, sim, _width)
+	_show_choice(sim, landing)
+	_scroll.scroll_vertical = 0
+	visible = true
+
+
+## What she pays for what she takes home, and then who is to stay.
+func _show_choice(sim: Colony, landing: Dictionary) -> void:
 	if sim.owed > 0:
 		var aboard: Array[String] = []
 		for what: Array in [["tar", "tar"], ["leaf", "tobacco"]]:
@@ -203,11 +221,9 @@ func _open_small(sim: Colony, landing: Dictionary) -> void:
 	elif int(landing.get("tar", 0)) + int(landing.get("leaf", 0)) == 0 and sim.tar + sim.leaf > 0:
 		_say("She only takes full cargoes of %d barrels, so your goods wait for the next ship." % Exports.CARGO)
 	if not sim.hand.is_empty() and sim.owed == 0:
-		_column.add_child(Widgets.section("Who is to stay?" if sim.choices == 0 else "Which two are to stay?"))
-		if landing["progress"] > 0:
+		_column.add_child(Widgets.section("Who is to stay?" if sim.choices == 0 else "Which %s are to stay?" % ["two", "three", "four", "five"][mini(3, sim.choices - 1)]))
+		if landing["progress"] > 0 and sim.ship.is_often:
 			_say("The colony has got further since the last ship, so there is one more to choose from.")
-	_scroll.scroll_vertical = 0
-	visible = true
 
 
 ## As tall as what is in it, as far as there is room. The scroll bar has its own place.

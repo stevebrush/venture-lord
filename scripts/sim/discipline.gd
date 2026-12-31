@@ -8,6 +8,7 @@ extends RefCounted
 ## puts thieves off, and catch most of those who try. Those caught are whipped, which
 ## puts the rest off for a while. Keeping the Sabbath makes all of it rarer.
 
+const Story := preload("res://scripts/sim/story.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
 const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -30,7 +31,7 @@ const LATELY := 3  ## and days that a place is the quieter for one having been t
 
 ## The chance, in 10,000, that someone sets out to steal today.
 static func theft_odds(sim: Colony, settler: Settler) -> int:
-	if settler.site < 0 or settler.sick > 0 or settler.skill == B.Skill.CHAPLAIN:
+	if settler.site < 0 or settler.sick > 0 or settler.skill == B.Skill.CHAPLAIN or Story.is_opening(sim):
 		return 0
 	var odds := B.THEFT_ODDS * maxi(0, B.STEALS_BELOW - settler.morale) / B.STEALS_BELOW + Crime.odds(sim, settler)
 	if odds == 0:

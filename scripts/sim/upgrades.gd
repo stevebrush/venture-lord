@@ -1,0 +1,105 @@
+extends RefCounted
+## On trial, where people choose their own work: buildings that are made into a better one where they stand, with a button in
+## their window. A cook fire becomes a kitchen, and a sick tent a sick house, each once somebody off a ship knows how. The lumber
+## is taken at once, people come and build it, and the place is no use to anyone until it is done.
+
+const B := preload("res://scripts/sim/balance.gd")
+const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Construction := preload("res://scripts/sim/construction.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const Settler := preload("res://scripts/sim/settler.gd")
+
+## Who has to have come, by the kind of building that it is now, what it takes, and the work for one person.
+const NEEDS := {
+	Defs.COOK_FIRE: {"card": Cards.Card.BAKER, "timber": 35, "work": 60 * B.TICKS_PER_DAY},
+	Defs.SICK_TENT: {"card": Cards.Card.SURGEON, "timber": 25, "work": 50 * B.TICKS_PER_DAY},
+}
+
+
+static func cost(building: Building) -> int:
+	return NEEDS[building.kind]["timber"]
+
+
+static func work(building: Building) -> int:
+	return NEEDS[building.kind]["work"]
+
+
+## How far along it is, as a part of 1.
+static func progress(building: Building) -> float:
+	return building.making / float(work(building))
+
+
+## Whether this is something that could be made into a better one, now that somebody knows how.
+static func may_begin(sim: Colony, building: Building) -> bool:
+	return sim.picks_work and NEEDS.has(building.kind) and Cards.has(sim, NEEDS[building.kind]["card"]) and building.done and not building.broken and not building.dismantling and not building.is_ruin()
+
+
+## Why it can't be now, or "" if it can.
+static func problem(sim: Colony, building: Building) -> String:
+	if building == null or not may_begin(sim, building) or building.upgrading:
+		return "That can't be made into anything better."
+	if building.kind == Defs.COOK_FIRE and not Kitchens.is_by_a_well(sim, building.rect()):
+		return "It needs a well within %d feet." % (B.WELL_SERVES * B.FEET)
+	return Construction.in_hand_problem(sim, cost(building))
+
+
+## Takes the lumber and has people come and build it, or gives it up and takes that back.
+static func set_upgrading(sim: Colony, id: int, on: bool) -> String:
+	var building := sim.building_by_id(id)
+	if not on:
+		if building == null or not building.upgrading:
+			return "Nobody is building anything there."
+		give_up(sim, building)
+		Crews.release(sim, building)
+		sim.revision += 1
+		return ""
+	var why := problem(sim, building)
+	if why != "":
+		return why
+	var meals := Kitchens.barrels_back(sim, building)
+	if meals > 0:
+		building.add(Kitchens.good_back(building), meals)
+	building.cooked = 0
+	Construction.take_lumber(sim, cost(building))
+	Crews.release(sim, building)
+	building.upgrading = true
+	building.making = 0
+	building.closed = false
+	building.places = 0
+	sim.revision += 1
+	Choosing.look_round(sim)
+	return ""
+
+
+static func give_up(sim: Colony, building: Building) -> void:
+	if building.upgrading:
+		sim.buildings[0].add(B.Good.TIMBER, cost(building))  # Back at the landing place.
+		building.upgrading = false
+		building.making = 0
+
+
+## A tick of building it.
+static func build(sim: Colony, settler: Settler, building: Building) -> void:
+	building.making += settler.build_rate()
+	if building.making < work(building):
+		return
+	var becomes: String = Defs.BECOMES[building.kind]
+	building.upgrading = false
+	building.making = 0
+	building.number = 1
+	for other in sim.buildings:
+		if other.kind == becomes:
+			building.number = maxi(building.number, other.number + 1)
+	building.kind = becomes
+	Repairs.as_new(sim, building)
+	building.work = int(building.def()["work"])
+	building.delivered = int(building.def()["timber"])
+	Crews.release(sim, building)
+	sim.tell({"kind": "upgraded", "name": building.title(), "into": becomes}, building)
+	sim.revision += 1

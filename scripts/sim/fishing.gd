@@ -88,8 +88,14 @@ static func fish_left(sim: Colony, dock: Building) -> float:
 
 ## The fishing spot a stage would use if it stood here, or NOWHERE. It reaches out over
 ## the water from any side that is beside it.
-## Only counts those that have been found, unless told to count them `all`.
-static func spot_beside(sim: Colony, rect: Rect2i, all := false) -> Vector2i:
+## Only counts those that have been found, unless told to count them `all`. Where people choose their own work each has room for
+## one landing, so those that have one are left out, unless `even_taken`.
+static func spot_beside(sim: Colony, rect: Rect2i, all := false, even_taken := false) -> Vector2i:
+	var taken: Dictionary[Vector2i, bool] = {}
+	if sim.picks_work and not even_taken:
+		for dock in sim.buildings:
+			if dock.kind == Defs.FISHING_STAGE:
+				taken[dock.spot] = true
 	var best := Colony.NOWHERE
 	var best_gap := INF
 	for way in WorldMap.ORTHOGONAL:
@@ -97,7 +103,7 @@ static func spot_beside(sim: Colony, rect: Rect2i, all := false) -> Vector2i:
 			continue
 		var reach := _beside(rect, way, B.STAGE_REACH, 1)
 		for cell in sim.map.fish:
-			if reach.has_point(cell) and (all or knows_fish(sim, cell)):
+			if reach.has_point(cell) and not taken.has(cell) and (all or knows_fish(sim, cell)):
 				var gap := WorldMap.distance(cell, cell.clamp(rect.position, rect.end - Vector2i.ONE))
 				if gap < best_gap:
 					best = cell
@@ -214,12 +220,17 @@ static func find_fishing_work(sim: Colony, settler: Settler, claims: Claims, doc
 
 ## How long one person takes over a barrel.
 static func ticks_for_a_barrel(sim: Colony) -> int:
-	var ticks := B.FISH_TICKS * 100 / (B.WEIR_CATCH if Gifts.knows(sim, Gifts.Gift.WEIRS) else 100)
+	var ticks := B.FISH_TICKS * 100 / (B.WEIR_CATCH if not sim.picks_work and Gifts.knows(sim, Gifts.Gift.WEIRS) else 100)
 	var run := Plenty.sturgeon(sim, sim.day())
 	return ticks * 100 / B.RUN_SIZES[run.size] if run.has(sim.day()) else ticks
 
 
-## Barrels so many people catch in a week.
+## How many people with a net each of those at a stage is worth. See weirs.gd.
+static func times(dock: Building) -> int:
+	return B.WEIR_TIMES if dock.has_weir else 1
+
+
+## Barrels so many people catch in a week, with nets.
 static func a_week(sim: Colony, hands: float) -> float:
 	return hands * 7.0 * B.TICKS_PER_DAY / ticks_for_a_barrel(sim)
 
@@ -234,7 +245,7 @@ static func fish(sim: Colony, settler: Settler) -> void:
 	if dock.room() <= 0 or not can_catch(sim, dock):
 		settler.clear_task()
 		return
-	dock.making += 1
+	dock.making += times(dock)
 	if dock.making >= ticks_for_a_barrel(sim):
 		dock.making = 0
 		if season(sim) != Season.RUN:

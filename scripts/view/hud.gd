@@ -28,6 +28,8 @@ signal stores_toggled
 
 enum Tool { LOOK, BUILD, WALL, HOGS, ROAD }
 
+const Roads := preload("res://scripts/sim/roads.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -42,6 +44,8 @@ const NewsWords := preload("res://scripts/view/news_words.gd")
 const FloatWindow := preload("res://scripts/view/float_window.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const OverviewMap := preload("res://scripts/view/overview_map.gd")
+const JournalWindow := preload("res://scripts/view/journal_window.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const RankWindow := preload("res://scripts/view/rank_window.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
 const EndingWindow := preload("res://scripts/view/ending_window.gd")
@@ -65,6 +69,7 @@ const WarWindow := preload("res://scripts/view/war_window.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
 const PersonWindow := preload("res://scripts/view/person_window.gd")
+const ObjectivesView := preload("res://scripts/view/objectives_view.gd")
 const NeedToggles := preload("res://scripts/view/need_toggles.gd")
 const PlaceWindow := preload("res://scripts/view/place_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
@@ -120,10 +125,12 @@ var _fight_line: Label
 var evaluation: EvaluationWindow
 var ending: EndingWindow
 var rank: RankWindow
+var journal: JournalWindow
 const COUNTS_EVERY := 200  ## Milliseconds.
 const RANK_LOOKS := 4  ## Times a day, as it takes a while to work out what a wall protects.
 var _counted := -Vector2i.ONE
 var _counted_at := -COUNTS_EVERY
+var objectives := ObjectivesView.new()
 var _rank_seen := -Vector3i.ONE
 var _rank := Widgets.label()  ## What the colony is, where it can become more.
 var _rank_plate := PanelContainer.new()
@@ -178,6 +185,8 @@ func _ready() -> void:
 	_make_top_bar(root)
 	_make_bottom_bar(root)
 	root.add_child(placing)
+	root.add_child(objectives)
+	root.move_child(objectives, 0)
 	overview = OverviewMap.new()
 	overview.zoomed.connect(func(by: int) -> void: zoomed.emit(by))
 	needs = overview.needs
@@ -249,6 +258,8 @@ func _ready() -> void:
 	root.add_child(war)
 	fire = FireWindow.new()
 	root.add_child(fire)
+	journal = JournalWindow.new()
+	root.add_child(journal)
 	warning = WarningWindow.new()
 	root.add_child(warning)
 	spoilage = SpoilageWindow.new()
@@ -283,17 +294,18 @@ func show_state(sim: Colony) -> void:
 	var counts := _is_time_to_count(sim)
 	if counts:
 		sim.at_a_glance(func() -> void: _show_counts(sim))
+		objectives.show_state(sim)
 	person.refresh(sim)
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
-	_roads_button.visible = sim.picks_work
+	_roads_button.visible = Roads.are_known(sim)
 	_roads_button.set_pressed_no_signal(_tool == Tool.ROAD)
 	desk.refresh(sim)
 	_desk_button.set_pressed_no_signal(desk.visible)
 	_desk_dot.visible = desk.has_new_advice(sim)
 	_build_dot.visible = Research.is_idle(sim)
 	_build_button.tooltip_text = "See what can be built (B)%s" % ("\nThe engineer is waiting to be asked for something" if _build_dot.visible else "")
-	_desk_button.tooltip_text = "%s%s" % ["Your town, rules and advice (O)" if sim.picks_work else "Orders, rules and advice (O)", "\nYour advisers have something new to say" if _desk_dot.visible else ""]
+	_desk_button.tooltip_text = "%s%s" % ["Your town, rules and advice (O)" if not Orders.are_given(sim) else "%s, rules and advice (O)" % ("Objectives" if Story.is_told(sim) else "Orders"), "\nYour advisers have something new to say" if _desk_dot.visible else ""]
 	stores.refresh(sim)
 	_stores_button.set_pressed_no_signal(stores.visible)
 	if counts:
@@ -389,7 +401,7 @@ func _show_exploring(sim: Colony) -> void:
 
 ## Whether a window is up that the player has to answer before anything else.
 func is_telling() -> bool:
-	return [trade, welcome, report, evaluation, ending, rank, ship, warning, fire, war, spoilage, seeds].any(func(each: Control) -> bool: return each.visible)
+	return [trade, welcome, report, evaluation, ending, rank, journal, ship, warning, fire, war, spoilage, seeds].any(func(each: Control) -> bool: return each.visible)
 
 
 ## Tells the player what has happened since the last time.
