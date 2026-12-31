@@ -835,10 +835,10 @@ func _finished_rows() -> Array[Dictionary]:
 	elif _sim.picks_work and Needs.SEATS.has(_building.kind) and not _building.upgrading:
 		var inside := Needs.visitors(_sim, _building).filter(func(each: Settler) -> bool: return each.staying > 0).size()
 		rows.append({"heading": "Visitors", "text": "%d now, with room for %d" % [inside, Needs.SEATS[_building.kind]]})
-	if _building.kind in [Defs.CHAPEL, Defs.SAIL_CHURCH]:
+	if _building.kind in Defs.CHURCHES and not _building.upgrading:
 		var how := "Grief and sickness are a little easier to bear near it.\nIf someone read the prayers it would help more, a chaplain most"
-		if _building.kind == Defs.SAIL_CHURCH and Worship.is_read(_sim, _building):
-			how = "Grief and sickness are a little easier to bear near it.\nThe proper church that comes later, a chapel, would do about twice as much"
+		if _building.kind in Defs.LESSER_CHURCHES and Worship.is_read(_sim, _building):
+			how = "Grief and sickness are a little easier to bear near it.\nA proper chapel would do about twice as much"
 		elif Worship.read_by_chaplain(_sim, _building):
 			how = "Grief and sickness are far easier to bear near it"
 		elif Worship.is_read(_sim, _building):
@@ -951,7 +951,7 @@ func _children_text(has_church: bool) -> String:
 	for child in Children.at(_sim, _building):
 		names.append(String(child["name"]).get_slice(" ", 0))
 	if names.is_empty():
-		return "None yet" if has_church else "None. They want a church first"
+		return "None yet" if has_church else "None. They want somewhere to pray first"
 	return "%s, who will come to town at a year old" % Widgets.listed(names)
 
 

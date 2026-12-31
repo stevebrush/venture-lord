@@ -127,17 +127,17 @@ func open(sim: Colony, given: Dictionary) -> void:
 	_hogs = sim.hogs
 	eat_button.visible = what == Warnings.Kind.HOGS and _hogs > 0 and not sim.picks_work
 	eat_button.tooltip_text = "%s of pork" % Widgets.barrels(_hogs * B.HOG_BARRELS)
-	_offer(_answers(what))
+	_offer(_answers(sim, what))
 	_done.text = "None of them" if what == Warnings.Kind.REBUILD else "Let it be" if is_trade else ("Not now" if eat_button.visible else "Okay")
 	_done.visible = what not in [Warnings.Kind.DEAD, Warnings.Kind.STORE]  # Those can't wait.
 	visible = true
 
 
 ## The answers to one that asks for more than a yes or no: [what the button says, the command, more about it].
-static func _answers(what: Warnings.Kind) -> Array[Array]:
+static func _answers(sim: Colony, what: Warnings.Kind) -> Array[Array]:
 	var found: Array[Array] = []
 	if what == Warnings.Kind.REBUILD:
-		for kind in Arrival.HELPED:
+		for kind in Arrival.helped(sim):
 			found.append([Defs.DEFS[kind]["name"], {"type": "sailors_build", "kind": kind}, "%d lumber, and they do the building" % Defs.DEFS[kind]["timber"]])
 	elif what == Warnings.Kind.STORE:
 		found.append(["Share it out", {"type": "answer_store", "answer": PrivateStore.Answer.SHARE}, "%s, and better spirits for some weeks" % Widgets.barrels(B.STORE_BARRELS)])

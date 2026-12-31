@@ -56,7 +56,7 @@ func test_ranks_settlement() -> void:
 	check_eq(Ranks.rank(sim), Ranks.Rank.CAMP, "what it is at first")
 	check(Orders.current(sim).is_empty(), "London gives orders too")
 	_built(sim, Defs.STOREHOUSE)
-	var sail := _built(sim, Defs.SAIL_CHURCH)
+	var sail := _built(sim, Defs.MEETING_HOUSE)
 	sim.buildings[0].add(B.Good.FOOD, 900)
 	Ranks.new_day(sim)
 	check_eq(Ranks.rank(sim), Ranks.Rank.CAMP, "with nowhere to sleep")

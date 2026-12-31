@@ -8,8 +8,9 @@ extends RefCounted
 ## Not keeping it, with a chapel there, is a grumble on the day.
 ##
 ## Until there is one, an old sail hung between trees does about half as much for a few logs, as it did
-## for Robert Hunt in the summer of 1607. The Sabbath can be kept under it too. It comes down when a
-## chapel is up, but in Survival (`sim.picks_work`) it stands until the player takes it down.
+## for Robert Hunt in the summer of 1607. The Sabbath can be kept under it too. It comes down when anything
+## better is up. Where people choose their own work, that is a meeting house, which does no more, and which is
+## made into a chapel (`Defs.CHAPEL`) where it stands. See upgrades.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -31,18 +32,18 @@ static func chapels(sim: Colony) -> Array[Building]:
 	return found
 
 
-## Those, and the sail that comes before them: anywhere that prayers are read.
+## Those, and what comes before them: anywhere that prayers are read.
 static func churches(sim: Colony) -> Array[Building]:
 	var found := chapels(sim)
 	for building in sim.buildings:
-		if building.done and not building.broken and building.kind == Defs.SAIL_CHURCH:
+		if building.done and not building.broken and not building.upgrading and building.kind in Defs.LESSER_CHURCHES:
 			found.append(building)
 	return found
 
 
 ## How far from it people come to pray.
 static func reach(chapel: Building) -> float:
-	return B.SAIL_REACH if chapel.kind == Defs.SAIL_CHURCH else B.CHAPEL_REACH
+	return B.SAIL_REACH if chapel.kind in Defs.LESSER_CHURCHES else B.CHAPEL_REACH
 
 
 ## The closest finished chapel, or the sail, or null.
@@ -54,9 +55,9 @@ static func closest_chapel(sim: Colony, cell: Vector2i) -> Building:
 	return best
 
 
-## Whether there is an old sail to pray under.
-static func has_sail(sim: Colony) -> bool:
-	return sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SAIL_CHURCH and each.done)
+## Whether there is somewhere to pray that is no proper church.
+static func has_lesser(sim: Colony) -> bool:
+	return sim.buildings.any(func(each: Building) -> bool: return each.kind in Defs.LESSER_CHURCHES and each.done)
 
 
 ## Whoever is the colony's chaplain, alive, whether or not he is serving.
@@ -80,7 +81,7 @@ static func eases_to(sim: Colony, chapel: Building) -> int:
 
 
 static func _eases_to(sim: Colony, chapel: Building) -> int:
-	var is_sail := chapel.kind == Defs.SAIL_CHURCH
+	var is_sail := chapel.kind in Defs.LESSER_CHURCHES
 	if read_by_chaplain(sim, chapel):
 		return B.CHAPLAIN_SAIL_EASES if is_sail else B.CHAPLAIN_EASES
 	if not _readers(sim, chapel).is_empty():
@@ -106,15 +107,17 @@ static func _readers(sim: Colony, chapel: Building) -> Array[Settler]:
 	return found
 
 
-## Sends the chaplain to a new chapel, if he has no other work. At Jamestown the sail comes down once there is a proper one.
+## Sends the chaplain to a new church, if he has no other work or serves a poorer one. The old sail comes down.
 static func open(sim: Colony, chapel: Building) -> void:
-	if chapel.kind == Defs.CHAPEL and not sim.picks_work:
+	if chapel.kind != Defs.SAIL_CHURCH:
 		for old: Building in sim.buildings.duplicate():
 			if old.kind == Defs.SAIL_CHURCH and old.done:
 				Dismantling.start(sim, old.id)
 	var priest := chaplain(sim)
-	var is_free := priest != null and (priest.is_idle() or sim.building_by_id(priest.site) != null and sim.building_by_id(priest.site).kind == Defs.SAIL_CHURCH)
-	if is_free and priest.sick == 0:
+	if priest == null or priest.sick > 0:
+		return
+	var now := sim.building_by_id(priest.site)
+	if priest.is_idle() or now != null and Defs.CHURCHES.find(now.kind) > Defs.CHURCHES.find(chapel.kind):
 		priest.clear_task()
 		priest.site = chapel.id
 

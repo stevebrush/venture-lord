@@ -198,7 +198,7 @@ func test_discipline_the_rule_is_fair() -> void:
 	var man: Settler = sim.settlers.filter(func(each: Settler) -> bool: return each.is_idle() and each != priest)[0]
 	check(Worship.serves(sim, priest) and not sim.workers_at(0).has(priest.id), "the chaplain at his chapel counts as idle")
 	check(not Crews.able_to_carry(sim).has(priest.id), "he'd be sent to carry barrels")
-	check_eq(Widgets.person_doing(sim, priest), "serving the chapel", "what he is doing")
+	check_eq(Widgets.person_doing(sim, priest), "leading the prayers", "what he is doing")
 	sim.apply_command({"type": "dev_needs", "on": true})
 	_run(sim, B.IDLE_FED - 2)
 	check(not Discipline.goes_without(sim, man), "someone goes without after %d days" % man.idle_days)

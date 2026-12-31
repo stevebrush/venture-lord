@@ -22,7 +22,7 @@ const WITHIN := B.NEEDS_WITHIN  ## Cells, for all but food and a chapel. See rea
 const GIVEN_BY := [
 	[Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE],
 	[Defs.COOK_FIRE, Defs.KITCHEN, Defs.OUTPOST],
-	[Defs.SAIL_CHURCH, Defs.CHAPEL],
+	Defs.CHURCHES,
 ]
 
 

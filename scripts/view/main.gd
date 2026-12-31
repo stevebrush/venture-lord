@@ -79,7 +79,7 @@ const W := preload("res://scripts/sim/war_balance.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
 ## How far each kind of building reaches, for the ring drawn round it.
 const REACHES := {
-	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.SAIL_CHURCH: B.SAIL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
+	Defs.WATCH_HOUSE: B.WATCH_REACH, Defs.COOPERAGE: B.COOPER_REACH, Defs.CHAPEL: B.CHAPEL_REACH, Defs.SAIL_CHURCH: B.SAIL_REACH, Defs.MEETING_HOUSE: B.SAIL_REACH, Defs.HUNTING_CAMP: B.HUNT_REACH, Defs.OUTPOST: B.OUTPOST_SEES,
 	Defs.COOK_FIRE: B.EATS_WITHIN, Defs.KITCHEN: B.EATS_WITHIN, Defs.HOUSE: B.EATS_WITHIN, Defs.WELL: B.WELL_REACH,
 	Defs.PUBLIC_HOUSE: B.PUBLIC_HOUSE_WITHIN, Defs.NINE_PINS: NinePins.REACH,
 	Defs.WATER_HOUSE: B.WATER_HOUSE_REACH, Defs.WATCHTOWER: W.GUARDS_COVER,
@@ -126,7 +126,7 @@ var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
 var _tool := Hud.Tool.LOOK
 ## Buildings that do as well in one place as in another, and are started as soon as they are placed.
 ## The rest are only marked out, so that the player can see what the place would cost first.
-const STARTED_AT_ONCE: Array[String] = [Defs.CHAPEL, Defs.SAIL_CHURCH, Defs.GRAVEYARD, Defs.WATCH_HOUSE, Defs.OUTPOST, Defs.FISHING_STAGE, Defs.LUMBER_CAMP]
+const STARTED_AT_ONCE: Array[String] = [Defs.CHAPEL, Defs.SAIL_CHURCH, Defs.MEETING_HOUSE, Defs.GRAVEYARD, Defs.WATCH_HOUSE, Defs.OUTPOST, Defs.FISHING_STAGE, Defs.LUMBER_CAMP]
 
 var _kind := ""  ## What the build tool places.
 var _is_repeating := false  ## Whether the last building was put up with Shift held, so that the next one of its kind is in hand until it is let go.
@@ -1885,7 +1885,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		if _kind == Defs.HOMESTEAD:
 			var home := _plan_at(cell)
 			return "%s, %s. About %s a year for you" % [
-				"Partly dark earth" if home.crop.soil >= Homesteads.GOOD_GROUND and home.crop.soil < B.GOOD_SOIL else Widgets.sentence(Widgets.soil(home.crop.soil)), "with a church near" if Homesteads.has_church(sim, home, true) else "but no church near", Widgets.barrels(Homesteads.a_year(sim, home, true))
+				"Partly dark earth" if home.crop.soil >= Homesteads.GOOD_GROUND and home.crop.soil < B.GOOD_SOIL else Widgets.sentence(Widgets.soil(home.crop.soil)), "with somewhere to pray near" if Homesteads.has_church(sim, home, true) else "but nowhere to pray near", Widgets.barrels(Homesteads.a_year(sim, home, true))
 			]
 		if _kind in Defs.SHARED_HOMES:
 			if not sim.picks_work and _spot_color != Outline.POOR and Rats.bother(sim, _plan_at(cell)):

@@ -157,7 +157,6 @@ func _add_jamestown() -> void:
 	_add_event(june, "The sturgeon", {"type": "dev_bring_up", "kind": Warnings.Kind.GLUT}, "An adviser brings up the smokehouse, as he does on 15 June", func(sim: Colony) -> bool: return not sim.picks_work and sim.ship.landings.is_empty() and not Warnings.was_said(sim, Warnings.Kind.GLUT))
 	_add_event(june, "Newport sails", {"type": "dev_ship"}, "The ship that brought the colony goes home", _can_sail)
 	_add_event(june, "Three sows", {"type": "dev_hogs", "count": 3}, "As he left them. Again for three more", func(_sim: Colony) -> bool: return true)
-	_add_event(_row("Summer 1607"), "A sail to pray under", {"type": "dev_bring_up", "kind": Warnings.Kind.SAIL}, "An adviser brings it up when spirits begin to drop", func(sim: Colony) -> bool: return not Warnings.was_said(sim, Warnings.Kind.SAIL))
 	_add_event(_row("September 1607"), "The private store", {"type": "dev_store"}, "Men say that the governor keeps food back, as they said of Wingfield", func(sim: Colony) -> bool: return not PrivateStore.is_asked(sim))
 	_add_event(_row("October 1607"), "Clapboard", {"type": "dev_bring_up", "kind": Warnings.Kind.BOARDS}, "A sailor says what London would be glad of", func(sim: Colony) -> bool: return not sim.picks_work and not Warnings.was_said(sim, Warnings.Kind.BOARDS))
 	var year := 0

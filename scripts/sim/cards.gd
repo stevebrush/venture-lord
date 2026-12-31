@@ -45,7 +45,7 @@ const CARDS := {
 	Card.MASON: {"for": Trouble.HEALTH, "trade": "mason", "skill": B.Skill.CARPENTER},
 	Card.SURGEON: {"for": Trouble.HEALTH, "trade": "surgeon", "makes": Defs.SICK_HOUSE},
 	Card.BREWER: {"for": Trouble.SPIRITS, "trade": "brewer", "opens": Defs.PUBLIC_HOUSE},
-	Card.CHAPLAIN: {"for": Trouble.SPIRITS, "trade": "chaplain", "skill": B.Skill.CHAPLAIN, "opens": Defs.CHAPEL},
+	Card.CHAPLAIN: {"for": Trouble.SPIRITS, "trade": "chaplain", "skill": B.Skill.CHAPLAIN, "makes": Defs.CHAPEL},
 	Card.CONSTABLE: {"for": Trouble.SPIRITS, "trade": "constable", "opens": Defs.WATCH_HOUSE},
 	Card.WHEELWRIGHT: {"for": Trouble.WOOD, "trade": "wheelwright", "skill": B.Skill.CARPENTER},
 	Card.JOINER: {"for": Trouble.WOOD, "trade": "joiner", "skill": B.Skill.CARPENTER},
@@ -77,9 +77,9 @@ const LAY_IN_FROM := Vector2i(10, 1)  ## and when there should be something to d
 const LAY_IN_BY := Vector2i(12, 1)
 
 ## What waits for the first of something else to stand, so that the first days have only a few things to build.
-const AFTER := {Defs.WELL: Defs.COOK_FIRE, Defs.FIELD: Defs.STOREHOUSE}
+const AFTER := {Defs.WELL: Defs.COOK_FIRE, Defs.FIELD: Defs.STOREHOUSE, Defs.MEETING_HOUSE: Defs.STOREHOUSE}
 ## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
-const THOUGHT_OF: Array[String] = [Defs.SAIL_CHURCH, Defs.WORKSHOP, Defs.HUNTING_CAMP, Defs.SICK_TENT]
+const THOUGHT_OF: Array[String] = [Defs.WORKSHOP, Defs.HUNTING_CAMP, Defs.SICK_TENT]
 
 
 static func has(sim: Colony, card: Card) -> bool:
@@ -107,8 +107,6 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 		return Defs.Unlock.NONE
 	if Story.is_opening(sim) and kind not in Story.EARLY:
 		return Defs.Unlock.LATER
-	if kind == Defs.CHAPEL and Ranks.rank(sim) < Ranks.Rank.SETTLEMENT and not Orders.current(sim).has(Orders.Order.SABBATH) and not sim.opened.has(kind):
-		return Defs.Unlock.RANK  # A sail does for a camp.
 	if kind == Defs.WATCH_HOUSE and sim.ship.is_real:  # Ships are so few there that nobody could do anything about a thief for months.
 		return Defs.Unlock.NONE if _is_thought_of(sim, kind) or sim.opened.has(kind) or Orders.current(sim).has(Orders.Order.WATCH) else Defs.Unlock.TROUBLE
 	var who := who_brings(kind)

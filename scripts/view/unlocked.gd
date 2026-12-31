@@ -41,6 +41,13 @@ func show_building(sim: Colony, kind: String) -> void:
 		_show("New building unlocked", building_picture, kind, "%s. %s" % [Defs.DEFS[kind]["name"], Widgets.purpose(kind, sim.picks_work)])
 
 
+## What a building that stands can now be made into, or nothing with "".
+func show_upgrade(kind: String, text: String) -> void:
+	visible = kind != ""
+	if visible:
+		_show("New upgrade unlocked", building_picture, kind, text)
+
+
 ## For an Expedition.Goal, or less than 0 for none.
 func show_trip(sim: Colony, goal: int) -> void:
 	visible = goal >= 0

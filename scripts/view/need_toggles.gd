@@ -35,7 +35,7 @@ func _init() -> void:
 		button.toggle_mode = true
 		button.icon = RatingLook.all_icon() if view == ALL else RatingLook.sick_icon() if view == SICK else RatingLook.button_icon(view)
 		button.expand_icon = true
-		button.tooltip_text = "%s\n%s" % [NAMES[view], "How good each place is to work at" if view == ALL else "Where people fall sick, and what from" if view == SICK else "Where there is %s nearby" % RatingLook.NAMES.get(view, "")]
+		button.tooltip_text = "%s\n%s" % [NAMES[view], "How good each place is to work at" if view == ALL else "Where people fall sick, and what from" if view == SICK else "Where there is %s nearby" % RatingLook.NAMES.get(view, "").replace("place", "a place")]
 		button.pressed.connect(func() -> void: chosen.emit(view if button.button_pressed else NONE))
 		add_child(button)
 		var at := Vector2(PLACES[view][1] * NEXT, -PLACES[view][0].y * ICON)

@@ -109,6 +109,20 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 				_chapel_windows(maker, size / 2.0 - Vector2(INSET, INSET), 0.72)
 			if stage == STAGES:
 				_bells(maker, Vector3(-(size.x / 2.0 - INSET) + 0.12, 1.62, 0.0))
+		Defs.MEETING_HOUSE:  # A small place at the back of its ground, with its door to the yard before it.
+			var inside := Vector2(size.x / 2.0, size.y)
+			if stage == 0:
+				_stakes(maker, size)
+			else:
+				_house(maker, thatch, inside, 0.54, 1.22, DAUB * 0.85, stage, true, -1.0, false)
+				_side_windows(maker, inside, stage, [-0.42, 0.42], 0.31)
+				if stage >= 3:
+					_cross(maker, Vector3(-(inside.x / 2.0 - INSET) + 0.04, 1.20, 0.0), 0.42)
+				for each: Maker in [maker, thatch]:
+					for i in each.points.size():
+						each.points[i].x += inside.x / 2.0
+			if stage >= 4:
+				_meeting_yard(maker, size / 2.0 - Vector2(0.12, 0.14), INSET)
 		Defs.SAIL_CHURCH:
 			_sail_church(maker, size, stage)
 		Defs.BUNKHOUSE:
@@ -623,12 +637,12 @@ func _homestead(maker: Maker, thatch: Maker, garden: Maker, size: Vector2, stage
 
 ## A small window in a wall of daub, with its shutters open.
 ## Windows down both long sides, once there are walls.
-func _side_windows(maker: Maker, size: Vector2, stage: int, along: Array) -> void:
+func _side_windows(maker: Maker, size: Vector2, stage: int, along: Array, high := 0.38) -> void:
 	if stage < 4:
 		return
 	for side: float in [-1.0, 1.0]:
 		for x: float in along:
-			_window(maker, Vector3(x, 0.38, side * (size.y / 2.0 - INSET)), side)
+			_window(maker, Vector3(x, high, side * (size.y / 2.0 - INSET)), side)
 
 
 func _window(maker: Maker, at: Vector3, side: float) -> void:
@@ -1282,6 +1296,33 @@ func _bells(maker: Maker, at: Vector3) -> void:
 	# A little roof over them.
 	for side: float in [-1.0, 1.0]:
 		maker.box(at + Vector3(0, 0.52, side * 0.13), Vector3(0.16, 0.025, 0.3), BOARDS * 0.85, Basis(Vector3.RIGHT, side * 0.5))
+
+
+## The ground before a meeting house, for whoever can't get in: log benches that face its door, a post to read from, and a low
+## rail fence round it with a way in.
+func _meeting_yard(maker: Maker, half: Vector2, to: float) -> void:
+	const HIGH := 0.34
+	const GATE := 0.34
+	var left := -half.x
+	var posts: Array[Vector2] = [Vector2(left, -half.y), Vector2(left, -GATE), Vector2(left, GATE), Vector2(left, half.y)]
+	for side: float in [-1.0, 1.0]:
+		posts.append_array([Vector2(lerpf(left, to, 0.5), side * half.y), Vector2(to, side * half.y)])
+		for y: float in [0.15, 0.29]:
+			beam(maker, Vector3(left, y, side * half.y), Vector3(to, y, side * half.y), 0.032, TIMBER * 1.1)
+			beam(maker, Vector3(left, y, side * GATE), Vector3(left, y, side * half.y), 0.032, TIMBER * 1.1)
+	for post in posts:
+		maker.box(Vector3(post.x, HIGH / 2.0, post.y), Vector3(0.06, HIGH, 0.06), TIMBER)
+	for row in 3:  # With a way up the middle.
+		for side: float in [-1.0, 1.0]:
+			trunk(maker, Vector3(left + 0.42 + row * 0.42, 0.09, side * 0.45), 0.52, 0.075, Basis(Vector3.UP, PI / 2.0))
+	maker.box(Vector3(to - 0.38, 0.24, 0.40), Vector3(0.06, 0.48, 0.06), TIMBER)
+	maker.box(Vector3(to - 0.38, 0.50, 0.40), Vector3(0.20, 0.035, 0.26), CUT_WOOD, Basis(Vector3.BACK, 0.35))
+
+
+## A cross on a roof, seen from the front.
+func _cross(maker: Maker, at: Vector3, tall: float) -> void:
+	maker.box(at + Vector3(0, tall / 2.0, 0), Vector3(0.045, tall, 0.045), TIMBER_DARK)
+	maker.box(at + Vector3(0, tall * 0.68, 0), Vector3(0.045, 0.045, tall * 0.62), TIMBER_DARK)
 
 
 ## `boards` makes it a barn of a place with a big door, and `clad` puts boards on the walls.

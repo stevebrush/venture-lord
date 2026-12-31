@@ -42,7 +42,7 @@ const THINGS := {
 ## The side the way in is on, before it is turned. The rest are open at the front.
 const DOORS := {
 	Defs.STOREHOUSE: Vector2(1, 0), Defs.BUNKHOUSE: Vector2(1, 0), Defs.HUT: Vector2(1, 0), Defs.HOUSE: Vector2(1, 0), Defs.SMOKEHOUSE: Vector2(1, 0),
-	Defs.SICK_TENT: Vector2(1, 0), Defs.SICK_HOUSE: Vector2(1, 0), Defs.PUBLIC_HOUSE: Vector2(1, 0), Defs.WATCH_HOUSE: Vector2(1, 0), Defs.CHAPEL: Vector2(-1, 0), Defs.KITCHEN: Vector2(-1, 0),
+	Defs.SICK_TENT: Vector2(1, 0), Defs.SICK_HOUSE: Vector2(1, 0), Defs.PUBLIC_HOUSE: Vector2(1, 0), Defs.WATCH_HOUSE: Vector2(1, 0), Defs.CHAPEL: Vector2(-1, 0), Defs.MEETING_HOUSE: Vector2(-1, 0), Defs.KITCHEN: Vector2(-1, 0),
 }
 const FARTHEST := 25  ## Cells from one building to the next that a path is worn between.
 const HALF_WIDE := 0.30

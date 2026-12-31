@@ -77,10 +77,14 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 	if building.fitting or Fittings.may_fit(sim, building):
 		found.append(_fitting(sim, building))
 	if building.upgrading or Upgrades.may_begin(sim, building):
-		var is_fire := building.kind == Defs.COOK_FIRE
+		var into: String = Defs.BECOMES[building.kind]
 		found.append({
-			"name": "Kitchen" if is_fire else "Sick house", "picture": "kitchen" if is_fire else "ward", "costs": _lumber(Upgrades.cost(building)),
-			"does": "Ovens and a roof, for better meals.\nNobody can cook here until it is done" if is_fire else "%d beds, and places for nurses. Fewer of the sick die.\nNobody can lie here until it is done" % Needs.SEATS[Defs.SICK_HOUSE],
+			"name": Defs.DEFS[into]["name"], "picture": into, "costs": _lumber(Upgrades.cost(building)),
+			"does": {
+				Defs.KITCHEN: "Ovens and a roof, for better meals.\nNobody can cook here until it is done",
+				Defs.SICK_HOUSE: "%d beds, and places for nurses. Fewer of the sick die.\nNobody can lie here until it is done" % Needs.SEATS[Defs.SICK_HOUSE],
+				Defs.CHAPEL: "It reaches twice as far, and people can marry in it.\nNobody can pray here until it is done",
+			}[into],
 			"part": Upgrades.progress(building) if building.upgrading else NOT_BEGUN, "why": Upgrades.problem(sim, building),
 			"command": {"type": "upgrade"},
 		})
@@ -224,12 +228,23 @@ static func picture(of: String) -> Texture2D:
 				pen.poly([Vector2(-4, 9), Vector2(0, 0), Vector2(4, 9)], Color(0.93, 0.55, 0.17))
 				pen.poly([Vector2(-2, 9), Vector2(0, 4), Vector2(2, 9)], Color(1.0, 0.82, 0.36))
 				pen.poly([Vector2(-12, 9), Vector2(12, 9), Vector2(12, 12), Vector2(-12, 12)], STONE)
-			"ward":  # A bed.
+			"sick_house":  # A bed.
 				pen.poly([Vector2(-11, -8), Vector2(-9, -8), Vector2(-9, 9), Vector2(-11, 9)], WOOD)
 				pen.poly([Vector2(9, -2), Vector2(11, -2), Vector2(11, 9), Vector2(9, 9)], WOOD)
 				pen.poly([Vector2(-9, 1), Vector2(9, 1), Vector2(9, 5), Vector2(-9, 5)], PALE)
 				pen.ellipse(Vector2(-5.5, -1), Vector2(3.0, 2.2), Color(0.95, 0.93, 0.88))
 				pen.poly([Vector2(-2, -2), Vector2(9, -2), Vector2(9, 3), Vector2(-2, 3)], BRICK)
+			"chapel":  # Two bells in a frame on the end of its roof.
+				pen.poly([Vector2(-10, 10), Vector2(-10, 1), Vector2(10, 1), Vector2(10, 10)], PALE)
+				pen.poly([Vector2(-12, 2), Vector2(-9, -5), Vector2(9, -5), Vector2(12, 2)], THATCH)
+				for x: float in [-9.0, 0.0]:
+					pen.line(Vector2(x, -5), Vector2(x, -11), 1.2, WOOD)
+				pen.line(Vector2(-10.5, -11), Vector2(1.5, -11), 1.6, WOOD)
+				for x: float in [-6.4, -2.6]:
+					pen.ellipse(Vector2(x, -7.8), Vector2(1.5, 2.0), IRON)
+				for x: float in [-7.0, 4.0]:
+					pen.poly([Vector2(x, 7), Vector2(x, 4), Vector2(x + 3, 4), Vector2(x + 3, 7)], IRON)
+				pen.poly([Vector2(-1.8, 10), Vector2(-1.8, 4), Vector2(1.8, 4), Vector2(1.8, 10)], WOOD)
 			_:  # A cabin.
 				pen.poly([Vector2(-8, 9), Vector2(-8, -1), Vector2(8, -1), Vector2(8, 9)], PALE)
 				pen.poly([Vector2(-11, 0), Vector2(0, -10), Vector2(11, 0)], THATCH)

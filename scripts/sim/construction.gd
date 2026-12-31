@@ -55,7 +55,7 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 ## What comes with a rank, or with a quarrel, whose windows show it.
-const WITH_A_RANK: Array[String] = [Defs.HUT, Defs.OUTPOST, Defs.TAR_KILN, Defs.CHAPEL, Defs.PALISADE, Defs.WATCHTOWER]
+const WITH_A_RANK: Array[String] = [Defs.HUT, Defs.OUTPOST, Defs.TAR_KILN, Defs.PALISADE, Defs.WATCHTOWER]
 const Worship := preload("res://scripts/sim/worship.gd")
 
 
@@ -468,7 +468,7 @@ static func finish(sim: Colony, site: Building) -> void:
 		Crews.release(sim, site)
 	if site.kind == Defs.WATCHTOWER:
 		Militia.take_post(sim, site)
-	if site.kind in [Defs.CHAPEL, Defs.SAIL_CHURCH]:
+	if site.kind in Defs.CHURCHES:
 		Worship.open(sim, site)
 	if site.kind == Defs.STOREHOUSE:
 		sim.tell({

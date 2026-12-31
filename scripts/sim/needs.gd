@@ -49,7 +49,7 @@ const WITHIN := 30.0  ## Cells that anyone goes for it.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
 const REST_IN := {"": 60, Defs.HUT: 80, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
 const REST_IN_A_CABIN := 80
-const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.CHAPEL: 24, Defs.SICK_TENT: 6, Defs.SICK_HOUSE: 10}
+const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.MEETING_HOUSE: 18, Defs.CHAPEL: 24, Defs.SICK_TENT: 6, Defs.SICK_HOUSE: 10}
 
 const WARM := Vector2i(4, 10)  ## Months that half of those at a public house sit outside, if it is dry.
 
@@ -131,7 +131,7 @@ static func _go_out(sim: Colony, settler: Settler, low: int, within: float) -> b
 			if _go_to_bed(sim, settler, INF if within == WITHIN else within):  # However far, if that is what they set out for.
 				return true
 			continue
-		var place := _closest(sim, settler, [Defs.CHAPEL, Defs.SAIL_CHURCH], within)
+		var place := _closest(sim, settler, Defs.CHURCHES, within)
 		if place != null and settler.needs[need] + WORTH_GOING <= gives(sim, place) and _go(sim, settler, need, place):
 			return true
 	return wants_a_treat(sim, settler) and _go_for_a_treat(sim, settler)
@@ -248,7 +248,7 @@ static func gives(sim: Colony, place: Building) -> int:
 		found = 100
 	elif Worship.is_read(sim, place):
 		found = 85
-	return (found - (10 if place.kind == Defs.SAIL_CHURCH else 0)) * Repairs.works(place) / 100
+	return (found - (10 if place.kind in Defs.LESSER_CHURCHES else 0)) * Repairs.works(place) / 100
 
 
 # --- Places --------------------------------------------------------------------

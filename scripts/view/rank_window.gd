@@ -6,6 +6,7 @@ signal read
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
 const Unlocked := preload("res://scripts/view/unlocked.gd")
 
 const WIDTH := 480.0
@@ -68,7 +69,7 @@ func open(sim: Colony) -> void:
 	_title.text = "Your %s is now a %s" % [Widgets.RANKS[rank - 1].to_lower(), Widgets.RANKS[rank].to_lower()]
 	_brings.text = Widgets.RANK_BRINGS[rank].replace("a turner, ", "" if sim.ship.is_real else "a turner, ").replace("A chaplain, a swineherd", "A swineherd" if sim.ship.is_real else "A chaplain, a swineherd") if rank != Ranks.Rank.TOWN or not sim.ship.is_real else "The investors now want a profit. Tar and tobacco sell well, and every ship will take some."
 	var is_town := rank == Ranks.Rank.TOWN
-	_buildings[0].show_building(sim, "" if is_town else Defs.CHAPEL if sim.opened.has(Defs.CHAPEL) else "")
+	_buildings[0].show_upgrade(Defs.CHAPEL if rank == Ranks.Rank.SETTLEMENT and Upgrades.is_known(sim, Defs.MEETING_HOUSE) else "", "Chapel. A meeting house can be made into one, which reaches twice as far, and where people can marry.")
 	_buildings[1].show_building(sim, Defs.TAR_KILN if rank == Ranks.Rank.SETTLEMENT else Defs.PALISADE if is_town and sim.war.is_on and sim.war.attacks == 0 else "")
 	_buildings[2].show_building(sim, Defs.HUT if is_town else "")
 	_buildings[3].show_building(sim, Defs.OUTPOST if is_town else "")

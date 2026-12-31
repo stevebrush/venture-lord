@@ -26,7 +26,7 @@ const SAYS := {
 	Cards.Card.MASON: ["", "Stone round wells, which keeps them fit to drink in summer. And brick, for homes with clapboard walls.", Defs.WELL],
 	Cards.Card.SURGEON: ["", "Can make a sick tent into a sick house, with nurses. Fewer of the sick die there.", Defs.SICK_HOUSE],
 	Cards.Card.BREWER: ["", "A public house. Ale and good company lift the spirits of all who live near.", Defs.PUBLIC_HOUSE],
-	Cards.Card.CHAPLAIN: ["", "A chapel, which eases grief, and someone to read the prayers in it.", Defs.CHAPEL],
+	Cards.Card.CHAPLAIN: ["", "Can make a meeting house into a chapel, where people can marry, and reads the prayers in it.", Defs.CHAPEL],
 	Cards.Card.CONSTABLE: ["", "A watch house. Its men go round the stores, catch thieves, and clear up after them.", Defs.WATCH_HOUSE],
 	Cards.Card.WHEELWRIGHT: ["", "Carts for a lumber camp or tar kiln, which bring in five loads at a time. They take a workshop.", Defs.LUMBER_CAMP],
 	Cards.Card.JOINER: ["", "Clapboard walls for bunkhouses and huts, which then burn a third less wood. They take a workshop.", Defs.BUNKHOUSE],

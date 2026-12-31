@@ -197,7 +197,7 @@ func _state(sim: Colony, building: Building) -> String:
 		return "%s, %d loads ready" % [Widgets.doing(sim, building), sim.clapboard]
 	if building.done and building.kind == Defs.GRAVEYARD:
 		return "%d buried, %s" % [building.graves, Widgets.graves_left(building)]
-	if building.done and building.kind in [Defs.CHAPEL, Defs.SAIL_CHURCH]:
+	if building.done and building.kind in Defs.CHURCHES:
 		return Widgets.prayers_text(sim, building)
 	if building.done and building.kind in [Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE] and not building.boarding:
 		var living := sim.settlers.filter(func(each: Object) -> bool: return each.home == building.id).size()

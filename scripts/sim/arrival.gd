@@ -21,6 +21,11 @@ const DONE := "done"  ## In place of the kind, once they have helped.
 
 ## What Newport's sailors could help to put up. The real ones built a church and a storehouse.
 const HELPED: Array[String] = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.CHAPEL]
+const HELPED_THERE: Array[String] = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.MEETING_HOUSE]  ## Where people choose their own work.
+
+
+static func helped(sim: Colony) -> Array[String]:
+	return HELPED_THERE if sim.picks_work else HELPED
 
 
 ## The player says what her sailors are to help with, once. They know how a church is framed, so the
@@ -28,7 +33,7 @@ const HELPED: Array[String] = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.CHAPEL]
 static func set_to_build(sim: Colony, kind: String) -> String:
 	if not Lading.is_loading(sim) or not Lading.wants_gold(sim) or not sim.ship.has_reached(Step.REBUILD):
 		return "There are no sailors to help."
-	if sim.ship.builds != "" or not HELPED.has(kind):
+	if sim.ship.builds != "" or not helped(sim).has(kind):
 		return "They won't help with that."
 	sim.ship.builds = kind
 	if kind == Defs.CHAPEL:

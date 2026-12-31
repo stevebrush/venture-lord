@@ -16,7 +16,7 @@ const Patience := preload("res://scripts/sim/patience.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 
-const NAMES := {JobRating.Part.BED: "bed", JobRating.Part.FOOD: "food", JobRating.Part.FAITH: "church"}
+const NAMES := {JobRating.Part.BED: "bed", JobRating.Part.FOOD: "food", JobRating.Part.FAITH: "place to pray"}
 const WORTH: Array[String] = ["Remote", "Poor", "Good", "Prime"]  ## By how many of the three are near.
 const BIG := 0.9
 const IN_WINDOW := 1.0  ## Those in the window for finding a place, and
@@ -40,7 +40,7 @@ static func row(sim: Colony, building: Building) -> Dictionary:
 ## For a homestead, whose couple wants only one of the three.
 static func church_row(has_one: bool) -> Dictionary:
 	var has: Array = [JobRating.Part.FAITH] if has_one else []
-	return {"heading": "Church", "picture": icons(has, [JobRating.Part.FAITH], SMALL), "text": "Near enough to walk to on Sundays" if has_one else "None nearby. With one they would send twice as much"}
+	return {"heading": "Prayers", "picture": icons(has, [JobRating.Part.FAITH], SMALL), "text": "Near enough to walk to on Sundays" if has_one else "None nearby. With one they would send twice as much"}
 
 
 static func words(has: Array[JobRating.Part]) -> String:
@@ -49,7 +49,7 @@ static func words(has: Array[JobRating.Part]) -> String:
 	return "%s. No %s nearby" % [WORTH[has.size()], missing(has)]
 
 
-## Such as "bed, food or church".
+## Such as "bed, food or place to pray".
 static func missing(has: Array[JobRating.Part]) -> String:
 	var names: Array[String] = []
 	for part: JobRating.Part in NAMES:

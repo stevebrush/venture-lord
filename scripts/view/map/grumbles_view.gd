@@ -15,7 +15,7 @@ const LOOKS := 0.25  ## a few of them this often.
 const LASTS := 3.2  ## Seconds that a cloud stays,
 const COMES := 0.18  ## and that it takes to come up, and to go.
 const MOST := 24  ## At once.
-const OVER_HEAD := 0.46  ## Cells over the middle of someone.
+const OVER_HEAD := 0.42  ## Cells over the middle of someone.
 const FULL_SIZE := 18.0  ## Cells from top to bottom of the screen, past which clouds are smaller.
 const CLOUD := Color(0.93, 0.90, 0.82)
 const INK := Color(0.17, 0.14, 0.12)
@@ -54,7 +54,7 @@ func show_state(sim: Colony, camera: Camera3D, people: PeopleView, delta: float,
 		var cloud := _clouds[id]
 		var up := smoothstep(0.0, COMES, shown[id]) * (1.0 - smoothstep(LASTS - COMES, LASTS, shown[id]))
 		cloud.position = camera.unproject_position(people.middle_of(id) + Vector3.UP * OVER_HEAD)
-		cloud.scale = Vector2.ONE / Pen.DETAIL * clampf(FULL_SIZE / camera.size * 0.72, 0.42, 0.85) * maxf(up, 0.01)
+		cloud.scale = Vector2.ONE / Pen.DETAIL * clampf(FULL_SIZE / camera.size * 0.36, 0.21, 0.42) * maxf(up, 0.01)
 
 
 func _think(sim: Colony, camera: Camera3D, people: PeopleView, area: Rect2) -> void:

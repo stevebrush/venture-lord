@@ -28,6 +28,7 @@ const HOG_PEN := "hog_pen"
 const PALISADE := "palisade"
 const WATER_HOUSE := "water_house"
 const SAIL_CHURCH := "sail_church"
+const MEETING_HOUSE := "meeting_house"
 const WATCHTOWER := "watchtower"
 const PUBLIC_HOUSE := "public_house"
 const SICK_HOUSE := "sick_house"
@@ -51,16 +52,19 @@ const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
 ## How many may work in some places where people choose their own work, in place of "workers". Fishing stages and hunter's camps
 ## aren't among them, as more people there would only take the last of the fish and the deer.
 const CREWS := {LUMBER_CAMP: 12, TAR_KILN: 8, FIELD: 8, WATCH_HOUSE: 4}
-const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, SICK_TENT, SICK_HOUSE, TAR_KILN]
+const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, MEETING_HOUSE, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, SICK_TENT, SICK_HOUSE, TAR_KILN]
 
 ## What some buildings are made into where they stand, once somebody knows how. See upgrades.gd.
-const BECOMES := {COOK_FIRE: KITCHEN, SICK_TENT: SICK_HOUSE}
+const BECOMES := {COOK_FIRE: KITCHEN, SICK_TENT: SICK_HOUSE, MEETING_HOUSE: CHAPEL}
 ## Where the sick lie.
 const WARDS: Array[String] = [SICK_TENT, SICK_HOUSE]
+## Where people pray, the best first, and those that do until there is a proper church. See worship.gd.
+const CHURCHES: Array[String] = [CHAPEL, MEETING_HOUSE, SAIL_CHURCH]
+const LESSER_CHURCHES: Array[String] = [MEETING_HOUSE, SAIL_CHURCH]
 
-## What nobody builds there: a cook fire is made into a kitchen and a sick tent into a sick house, water comes from wells, and clapboard is lumber.
-## Homesteads, and cabins for those who work far out, take the place of houses.
-const NOT_THERE: Array[String] = [KITCHEN, SICK_HOUSE, WATER_HOUSE, CLAPBOARD_YARD, HOUSE]
+## What nobody builds there: a cook fire is made into a kitchen, a sick tent into a sick house and a meeting house into a chapel, water comes from wells, and clapboard is lumber.
+## Homesteads, and cabins for those who work far out, take the place of houses. Jamestown has an old sail to pray under from the start.
+const NOT_THERE: Array[String] = [KITCHEN, SICK_HOUSE, CHAPEL, SAIL_CHURCH, WATER_HOUSE, CLAPBOARD_YARD, HOUSE]
 
 ## What stands at the water's edge. Everything else keeps back from it.
 const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
@@ -78,7 +82,7 @@ const SHARED_HOMES: Array[String] = [BUNKHOUSE, HUT]
 ## FARM is the same once the harvest is in, until it is time to plant again. BOARD is only
 ## for as long as it takes to put clapboard on the walls, or build carts at a lumber camp.
 ## Whoever works in one of these is inside it, and isn't drawn, where people choose their own work.
-const INDOORS: Array[String] = ["kitchen", "chapel", "public_house", "sick_house"]
+const INDOORS: Array[String] = ["kitchen", "chapel", "meeting_house", "public_house", "sick_house"]
 
 enum Job { NONE, FELL, COOK, FISH, MOVE, FARM, BURY, HUNT, PATROL, SMOKE, SERVE, COOPER, DIG, SPLIT, BOARD, GUARD, WATER, NURSE, MEND, BREW, HERD, TEND, PINS, TAR }
 
@@ -338,6 +342,23 @@ const DEFS := {
 		"open": true,
 		"homes": 0,
 		"unlock": Unlock.TOLD,
+	},
+	# What came after it in the summer of 1607: "a homely thing like a barn", covered with rafts, sedge and earth. Half its ground is a yard, and it and is made into a chapel where it stands.
+	MEETING_HOUSE: {
+		"name": "Meeting house",
+		"size": Vector2i(5, 2),
+		"timber": 12,
+		"work": 30 * B.TICKS_PER_DAY,
+		"workers": 8,
+		"workers_fewest": 2,
+		"staff": 1,
+		"staff_skill": B.Skill.CHAPLAIN,
+		"job": Job.SERVE,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [],
+		"slots": 0,
+		"covered": true,
+		"homes": 0,
 	},
 	# The "pretty chapel" of 1608, which Strachey saw in 1610: 64 feet by 24 as dug up,
 	# with cedar pews, broad windows that shut, and two bells at the west end. See

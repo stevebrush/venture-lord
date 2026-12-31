@@ -65,7 +65,7 @@ static func progress(sim: Colony, goal: Goal) -> Vector2i:
 		Goal.BEDS:
 			return Vector2i(Housing.housed(sim), maxi(1, sim.settlers.size()))
 		Goal.PRAYER:
-			return Vector2i(mini(1, _count(sim, Defs.SAIL_CHURCH) + _count(sim, Defs.CHAPEL)), wanted)
+			return Vector2i(mini(1, _count(sim, Defs.SAIL_CHURCH) + _count(sim, Defs.MEETING_HOUSE) + _count(sim, Defs.CHAPEL)), wanted)
 		Goal.FOOD:
 			return Vector2i(sim.total_food(), wanted)
 		Goal.PEOPLE:

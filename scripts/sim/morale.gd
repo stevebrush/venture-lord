@@ -111,7 +111,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 				add.call(WANTING[need], B.COMPLAINTS[WANTING[need]])
 		if Cards.has(sim, Cards.Card.PLANTERS) and not Homesteads.is_planter(sim, settler) and sim.settler_by_id(settler.spouse) != null:
 			add.call(B.Complaint.NO_HOME, B.COMPLAINTS[B.Complaint.NO_HOME])
-		if misses_chapel(sim) and Worship.has_sail(sim):  # Those with nowhere at all to pray long for it anyway.
+		if misses_chapel(sim) and Worship.has_lesser(sim):  # Those with nowhere at all to pray long for it anyway.
 			add.call(B.Complaint.NO_CHAPEL, B.COMPLAINTS[B.Complaint.NO_CHAPEL])
 		if Crime.weighs(sim, settler) > 0:
 			add.call(B.Complaint.ROBBED, B.COMPLAINTS[B.Complaint.ROBBED] * Crime.weighs(sim, settler))

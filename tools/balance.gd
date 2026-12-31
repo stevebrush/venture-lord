@@ -368,8 +368,8 @@ func _govern(sim: Colony) -> void:
 		_build(sim, Defs.GRAVEYARD)
 	if sim.warnings.any(func(given: Dictionary) -> bool: return given["kind"] == Warnings.Kind.STORE):  # Unless told, the governor shares it.
 		sim.apply_command({"type": "answer_store", "answer": {"share": 1, "keep": 2, "look": 3}[_options.get("store", "share")]})
-	if _options.get("sail", "") == "yes" and sim.dead.size() >= 5 and not sim.buildings.any(func(each: Building) -> bool: return each.kind in [Defs.SAIL_CHURCH, Defs.CHAPEL]):
-		_build(sim, Defs.SAIL_CHURCH)
+	if _options.get("sail", "") == "yes" and sim.dead.size() >= 5 and not sim.buildings.any(func(each: Building) -> bool: return each.kind in Defs.CHURCHES):
+		_build(sim, Defs.MEETING_HOUSE if sim.picks_work else Defs.SAIL_CHURCH)
 	if _options.has("sail"):
 		sim.apply_command({"type": "keep_sabbath", "on": _options["sail"] == "yes" and _options.get("sabbath", "") == "yes"})
 	if _options.get("watch", "") == "early" and Construction.waits_for(sim, Defs.WATCH_HOUSE) == Defs.Unlock.NONE and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WATCH_HOUSE):

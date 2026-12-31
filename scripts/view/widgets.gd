@@ -441,7 +441,8 @@ const PURPOSES := {
 	Defs.HOUSE: "A home for six. Dearer than a bunkhouse, but people live better.",
 	Defs.OUTPOST: "Shows the country round it, and feeds those who work nearby.",
 	Defs.CHAPEL: "Somewhere to pray, which eases grief.",
-	Defs.SAIL_CHURCH: "An old sail between trees, to pray under until there is a church.",
+	Defs.MEETING_HOUSE: "Somewhere to pray, with benches and a thatched roof. A chaplain can make it into a chapel.",
+	Defs.SAIL_CHURCH: "An old sail between trees, to pray under until there is something better.",
 	Defs.WORKSHOP: "Carpenters who look over every building in town, and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.PUBLIC_HOUSE: "An evening here lifts people's spirits for a week. Its keepers brew ale out of wheat.",
 	Defs.NINE_PINS: "A game lifts people's spirits for a week, when it is dry and warm. On Saturdays there is a match, and all who are near stop to watch.",
@@ -670,7 +671,7 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 	if settler.task == Settler.Task.HAUL and settler.to_id == Settler.TO_HAND:
 		return "fetching %s, %s" % [tools(settler.good, 1), place]
 	if Worship.serves(sim, settler) and not settler.is_working():
-		return "serving the chapel"
+		return "leading the prayers"
 	match settler.task:
 		Settler.Task.BUILD:
 			if site.renewing:
@@ -915,7 +916,7 @@ const COMPLAINTS := {
 	B.Complaint.NO_HOME: "A couple wants a homestead of its own",
 	B.Complaint.ROBBED: "There are thieves about, and nobody is safe",
 	B.Complaint.UNWED: "There are women here to marry, and no chapel to be married in",
-	B.Complaint.NO_CHAPEL: "A sail in the trees is no church",
+	B.Complaint.NO_CHAPEL: "We have no proper chapel",
 	B.Complaint.WEARY: "I could sleep for a week",
 	B.Complaint.NO_PRAYERS: "It's long since I heard a prayer",
 	B.Complaint.RATS: "Rats ran over me in the night",

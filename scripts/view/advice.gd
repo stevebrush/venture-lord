@@ -198,6 +198,8 @@ static func for_colony(sim: Colony) -> Array[Array]:
 		said.append([Widgets.SAILOR, "There's a well by that cook fire. Put ovens and a roof there, and we'd have a proper kitchen. Men will do a deal for bread."])
 	if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SICK_TENT and Upgrades.may_begin(sim, each) and not each.upgrading):
 		said.append([Widgets.SOLDIER, "The surgeon can do little in a tent. Put up proper walls and beds there, and more of the sick will get up again."])
+	if not _has(sim, Defs.CHAPEL) and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.MEETING_HOUSE and Upgrades.may_begin(sim, each) and not each.upgrading):
+		said.append([Widgets.SOLDIER, "The meeting house was well enough for a camp. Give it tall windows and a bell, and it would be a proper chapel. People would come from farther off, and could marry in it."])
 	if not _has(sim, Defs.HOUSE) and Research.is_heard_of(sim, Defs.HOUSE) and sim.settlers.any(func(each: Settler) -> bool: return each.is_woman):
 		said.append([Widgets.SAILOR, "There are wives come out now, and a bunkhouse is no place for them. %s" % _plans(sim, Defs.HOUSE, "I'd build them houses.", "Have our engineer work out how to frame them a house.")])
 	if sim.seed_bought > 0 and not sim.buildings.any(func(each: Building) -> bool:
@@ -305,7 +307,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 		Warnings.Kind.STORE:
 			return _says("They say you keep a private store", Widgets.SOLDIER, "I'll say it to your face, as nobody else will. They're saying that you dine on beef and good wine behind that door, while they bury each other. I know what's in there: a dozen barrels, that you'd put by. Share it out, and they'll drink your health. Keep it for the sick, and more of them will get up again, but nobody will believe you. Or open the door and let the council look. They'd have no more to say here. They would in London.")
 		Warnings.Kind.REBUILD:
-			return _says("Newport offers his sailors", Widgets.NEWPORT, "%s My men lie idle, and eat your bread, and I'm ashamed of it. I have carpenters among them. I can spare them for one thing, and one only: a roof for your stores, or for your people, or a church. Mark out the ground, and bring them the lumber." % ("God knows it is a hard thing to cross the sea with bread for you, and see a town burn." if sim.fires > 0 else "This is a poor place to have crossed the sea for."))
+			return _says("Newport offers his sailors", Widgets.NEWPORT, "%s My men lie idle, and eat your bread, and I'm ashamed of it. I have carpenters among them. I can spare them for one thing, and one only: a roof for your stores, or for your people, or somewhere to pray. Mark out the ground, and bring them the lumber." % ("God knows it is a hard thing to cross the sea with bread for you, and see a town burn." if sim.fires > 0 else "This is a poor place to have crossed the sea for."))
 		Warnings.Kind.GOLD:
 			return _says("The refiners say it is gold", Widgets.NEWPORT, "Look at that! It lies in the bank by the river, and it shines when you wash it. My refiners will swear to it. Give me men to dig, and I'll carry it home to London, and they will bless your name. Or fill my hold with lumber, if you have no faith in it. I sail when I'm full, or when the spring is come.")
 		Warnings.Kind.SMOKE:
@@ -407,8 +409,8 @@ static func _sickness(sim: Colony) -> String:
 static func _weddings(sim: Colony) -> Array[Array]:
 	var found: Array[Array] = []
 	if Weddings.single_women(sim) > 0 and not Weddings.has_chapel(sim):
-		found.append([Widgets.SOLDIER, "There are women here who'd marry, and men who talk of nothing else. They'll not do it under an old sail. %s" % (
-			"The chapel can't be done soon enough." if Warnings.is_coming(sim, Defs.CHAPEL) else "Build them a chapel." if Cards.has(sim, Cards.Card.CHAPLAIN) else "When a ship has a chaplain aboard, ask him to stay, and build him a chapel."
+		found.append([Widgets.SOLDIER, "There are women here who'd marry, and men who talk of nothing else. They'll not do it without a proper chapel. %s" % (
+			"It can't be done soon enough." if sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.MEETING_HOUSE and each.upgrading) else "Make a chapel of the meeting house." if Upgrades.is_known(sim, Defs.MEETING_HOUSE) else "When a ship has a chaplain aboard, ask him to stay, and he can make a chapel of the meeting house."
 		)])
 	var couple := Homesteads.couple_free(sim)
 	if sim.wed_on >= 0 and not couple.is_empty():

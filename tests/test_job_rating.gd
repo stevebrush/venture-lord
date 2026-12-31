@@ -51,9 +51,9 @@ func test_rating_parts() -> void:
 	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "Prime", "in words")
 	sail.closed = true
 	check_eq(Choosing.rating(sim, shop), 2, "with the sail shut")
-	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "Good. No church nearby", "in words")
+	check_eq(RatingLook.words(JobRating.parts(sim, shop.rect())), "Good. No place to pray nearby", "in words")
 	bunks.closed = true
-	check_eq(RatingLook.missing(JobRating.parts(sim, shop.rect())), "bed or church", "what is missing")
+	check_eq(RatingLook.missing(JobRating.parts(sim, shop.rect())), "bed or place to pray", "what is missing")
 
 
 ## Nobody goes where there is nothing, until something is built there, and a sign says so after some days.

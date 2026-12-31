@@ -29,7 +29,7 @@ const PART := 10  ## How much is fixed, or built anew, at a time.
 const A_DAYS_WALK := 12.0  ## Cells. Carpenters weigh how late a building is against how long it takes to get there.
 ## What each kind loses in a day. Whatever isn't here doesn't break down.
 const WEARS := {
-	Defs.FISHING_STAGE: 8, Defs.SAIL_CHURCH: 10, Defs.HOG_PEN: 7, Defs.NINE_PINS: 7, Defs.PUBLIC_HOUSE: 5,
+	Defs.FISHING_STAGE: 8, Defs.SAIL_CHURCH: 10, Defs.MEETING_HOUSE: 6, Defs.HOG_PEN: 7, Defs.NINE_PINS: 7, Defs.PUBLIC_HOUSE: 5,
 	Defs.COOK_FIRE: 5, Defs.STOREHOUSE: 5, Defs.BUNKHOUSE: 5, Defs.HUT: 6, Defs.HOUSE: 5, Defs.SMOKEHOUSE: 5, Defs.COOPERAGE: 5, Defs.WATER_HOUSE: 5,
 	Defs.HUNTING_CAMP: 5, Defs.WATCHTOWER: 5, Defs.SICK_HOUSE: 5, Defs.CLAPBOARD_YARD: 5, Defs.TAR_KILN: 5, Defs.WATCH_HOUSE: 5,
 	Defs.KITCHEN: 4, Defs.CHAPEL: 4, Defs.PALISADE: 4,

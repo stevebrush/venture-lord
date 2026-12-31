@@ -377,7 +377,7 @@ func test_repairs_kitchen() -> void:
 func test_repairs_served() -> void:
 	var sim := _colony()
 	_shop(sim)
-	var chapel := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.CHAPEL)
+	var chapel := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.MEETING_HOUSE)
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	_run_until(sim, func() -> bool: return not sim.workers_at(chapel.id).is_empty(), 8)
 	check(not sim.workers_at(chapel.id).is_empty(), "nobody serves the chapel")

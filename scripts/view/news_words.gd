@@ -285,7 +285,9 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 	elif item["kind"] == "opened":
 		lines.append(("The %s is fixed, and open again." if item["was_shut"] else "The %s is fixed.") % item["name"].to_lower())
 	elif item["kind"] == "upgraded":
-		lines.append("The kitchen is ready, and the ovens are lit." if item["into"] == Defs.KITCHEN else "The sick house is ready. You can hire nurses for it.")
+		lines.append({
+			Defs.KITCHEN: "The kitchen is ready, and the ovens are lit.", Defs.CHAPEL: "The chapel is ready, and its bells can be heard all over town.",
+		}.get(item["into"], "The sick house is ready. You can hire nurses for it."))
 	elif item["kind"] == "ruin":
 		lines.append("The %s has fallen to ruin. It has to be rebuilt." % item["name"].to_lower())
 		bad = true

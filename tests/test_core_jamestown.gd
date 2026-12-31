@@ -31,6 +31,10 @@ const Standing := preload("res://scripts/sim/standing.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 const War := preload("res://scripts/sim/war.gd")
+const JobRating := preload("res://scripts/sim/job_rating.gd")
+const Upgrades := preload("res://scripts/sim/upgrades.gd")
+const Weddings := preload("res://scripts/sim/weddings.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 
 func _jamestown(fighting := false) -> Colony:
@@ -81,7 +85,7 @@ func test_core_ships() -> void:
 	sim.tick()
 	check(sim.hand.is_empty() and sim.hogs == 0, "Newport sails, and leaves no more than he did")
 	check_eq(Construction.waits_for(sim, Defs.STOREHOUSE), Defs.Unlock.NONE, "after which there can be what a camp needs")
-	check_eq(Construction.waits_for(sim, Defs.CHAPEL), Defs.Unlock.RANK, "but no chapel yet")
+	check_eq(Construction.waits_for(sim, Defs.MEETING_HOUSE), Defs.Unlock.STORE, "but no meeting house before a storehouse")
 	_land(sim)
 	check_eq(sim.hand.size(), Cards.OFF_A_BIG_SHIP, "five off the first supply")
 	check_eq(sim.choices, Cards.STAY - 1, "of whom three may stay")
@@ -344,6 +348,32 @@ func test_core_sail_comes_down() -> void:
 	for i in 5 * B.TICKS_PER_DAY:
 		sim.tick()
 	check(not sim.buildings.has(sail), "nobody comes to take it down")
+
+
+## The old sail comes down for a meeting house, where the chaplain goes. As a settlement they can make a church of it with no
+## one off a ship, as he has been there from the start, and nobody prays there meanwhile.
+func test_core_a_chapel() -> void:
+	var sim := _jamestown()
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 100})
+	var sail: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.SAIL_CHURCH)[0]
+	var priest := Worship.chaplain(sim)
+	var house := Construction.add_building(sim, Defs.MEETING_HOUSE, sim.map.landing + sim.map.inland() * 12, 0)
+	Construction.finish(sim, house)
+	check(sail.dismantling, "the sail stays up")
+	check_eq(priest.site, house.id, "where the chaplain goes")
+	check(not Upgrades.may_begin(sim, house), "a camp builds a church")
+	sim.ranked_on = [1]
+	check(Upgrades.may_begin(sim, house), "a settlement can't")
+	check_eq(sim.apply_command({"type": "upgrade", "id": house.id, "on": true}), "", "beginning it")
+	check(not Worship.churches(sim).has(house), "people pray while it is built")
+	check(not Weddings.has_chapel(sim), "they marry in it already")
+	priest.clear_task()
+	priest.site = 0
+	house.making = Upgrades.work(house)
+	Upgrades.build(sim, priest, house)
+	check(house.kind == Defs.CHAPEL and Worship.chapels(sim) == [house], "what it is made into")
+	check_eq(priest.site, house.id, "where he is then")
+	check(Weddings.has_chapel(sim) and JobRating.within(house.kind) == 2 * JobRating.within(Defs.MEETING_HOUSE), "what is better about it")
 
 
 func test_core_building_against_the_wall() -> void:
