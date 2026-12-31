@@ -16,6 +16,8 @@ const VISIT_TIME := 0.9
 const EDGE := 6.0
 const TRACKPAD_PAN := 0.022
 const PINCH_STEP := 1.2
+const SHAKES := 0.0045  ## How far shake() moves it, in screens,
+const SHAKES_FOR := 0.28  ## and the seconds until it is still.
 
 var focus := Vector3.ZERO  ## What is in the middle of the screen.
 var edge_pans := true
@@ -26,6 +28,7 @@ var _zoom := START
 var _side := 0  ## Quarter turns, counted on past four so that it turns the short way.
 var _yaw := 45.0
 var _pinch := 1.0
+var _shaking := 0.0  ## Seconds left of it.
 var _left := {}  ## Where it was looking before visit().
 
 
@@ -37,6 +40,7 @@ func setup(land: LandView) -> void:
 
 
 func _process(delta: float) -> void:
+	_shaking = maxf(0.0, _shaking - delta)
 	if locked:
 		_settle()
 		return
@@ -166,6 +170,11 @@ func turned() -> float:
 	return deg_to_rad(_yaw)
 
 
+## A small jolt, as when something is driven into the ground.
+func shake() -> void:
+	_shaking = SHAKES_FOR
+
+
 func is_turning() -> bool:
 	return absf(_yaw - 45.0 - 90.0 * _side) > 0.01
 
@@ -183,6 +192,9 @@ func look(at: Vector3, zoom_step: int, side: int) -> void:
 func _settle() -> void:
 	basis = Basis.from_euler(Vector3(deg_to_rad(-PITCH), deg_to_rad(_yaw), 0.0))
 	position = focus + basis.z * FAR_OFF
+	if _shaking > 0.0:
+		var much := size * SHAKES * pow(_shaking / SHAKES_FOR, 2.0)
+		position += (basis.y * cos(_shaking * 95.0) + basis.x * sin(_shaking * 70.0) * 0.6) * much
 	# Only as deep as what is on the screen, since shadows are spread over all of it.
 	var deep := size * 0.9 + 9.0
 	near = maxf(0.5, FAR_OFF - deep)

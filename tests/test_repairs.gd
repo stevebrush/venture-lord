@@ -156,9 +156,9 @@ func test_repairs_order() -> void:
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	fire.built_on = sim.day() - 90
 	store.built_on = sim.day() - 30
-	check_eq(Repairs._in_order(sim, sim.settler_by_id(sim.workers_at(shop.id)[0]), shop)[0], fire, "what is inspected first")
+	check_eq(Repairs._in_order(sim, sim.settler_by_id(sim.workers_at(shop.id)[0]))[0], fire, "what is inspected first")
 	sim.apply_command({"type": "mend_first", "id": store.id, "on": true})
-	check_eq(Repairs._in_order(sim, sim.settler_by_id(sim.workers_at(shop.id)[0]), shop)[0], store, "what the player wants first")
+	check_eq(Repairs._in_order(sim, sim.settler_by_id(sim.workers_at(shop.id)[0]))[0], store, "what the player wants first")
 
 
 func test_repairs_rebuild() -> void:
@@ -309,6 +309,25 @@ func test_repairs_break_down() -> void:
 	_run_until(sim, func() -> bool: return not home.broken and not store.broken, 40)
 	check(not home.broken and not store.broken and sim.day() - began <= 15, "it took %d days to fix them" % (sim.day() - began))
 	check(home.wear < 60, "fixing it left it as it was")
+
+
+## The lumber goes straight from the stores to what they fix, never by way of the workshop, and no more of it than it takes.
+func test_repairs_lumber_goes_straight_there() -> void:
+	var sim := _colony()
+	var made := _shop(sim)
+	_run(sim, 1)
+	var store := made[1]
+	Repairs.break_down(sim, store)
+	var brought := 0
+	for i in 20 * B.TICKS_PER_DAY:
+		var was := store.to_fix
+		sim.tick()
+		brought += maxi(0, store.to_fix - was) / 100
+		check_eq(made[0].amount(B.Good.TIMBER), 0, "lumber at the workshop")
+		if not store.broken:
+			break
+	check(not store.broken, "nobody fixed it")
+	check_eq([brought, store.to_fix], [Repairs.lumber_to_mend(store), 0], "loads brought, and left over")
 
 
 ## Nobody comes to fix it, and it falls in.

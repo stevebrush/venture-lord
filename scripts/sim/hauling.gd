@@ -344,6 +344,9 @@ static func haul(sim: Colony, settler: Settler) -> void:
 			Repairs.begin_again(sim, source)
 		return
 	var building := sim.building_by_id(settler.to_id)
+	if Repairs.is_carrying_to(sim, settler, building):
+		Repairs.bring(sim, settler, building)
+		return
 	if settler.carrying == B.Good.WATER:
 		building.foul += settler.load * settler.water
 	if building.done:

@@ -1093,6 +1093,7 @@ func _start(plan: Building, workers: Array[int]) -> void:
 	}):
 		return
 	close_window()
+	_map.drive_pegs(plan.rect())
 	if not _is_shift_held() or Construction.waits_for(sim, plan.kind) != Defs.Unlock.NONE:
 		return
 	set_tool(Hud.Tool.BUILD, plan.kind)

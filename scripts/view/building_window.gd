@@ -792,7 +792,6 @@ func _finished_rows() -> Array[Dictionary]:
 			"heading": "Waiting", "tint": Widgets.WAX if waiting.x > 0 else Widgets.INK,
 			"text": "No buildings" if waiting.x == 0 else "%s, the longest for %s" % ["1 building" if waiting.x == 1 else "%d buildings" % waiting.x, Widgets.days(waiting.y)],
 		})
-		rows.append({"heading": "Lumber", "text": "%d loads here" % _building.amount(B.Good.TIMBER)})
 	if _building.job() == Defs.Job.TAR:
 		rows.append({"heading": "Tar", "text": Widgets.tar_text(_sim)})
 		rows.append({"heading": "Stumps", "text": "%s, and %d here to burn\nEach makes %d barrels" % [Widgets.stumps_text(Exports.stumps_near(_sim, _building).size()), _building.amount(B.Good.STUMP), Exports.GIVES]})

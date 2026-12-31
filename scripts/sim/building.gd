@@ -84,7 +84,7 @@ var broken := false  ## It has broken down, and is shut until carpenters have fi
 var broke_on := 0  ## The day that it did.
 var built_on := -1000  ## The day it was finished, or built anew.
 var patching := 0  ## Work done on the next bit of that.
-var sawn := 0  ## At a workshop, what is left of the load they are using, in hundredths.
+var to_fix := 0  ## Lumber that carpenters have brought to fix it with, in hundredths of a load. See repairs.gd.
 var mend_first := false  ## The player wants it seen to before the rest.
 var renewing := false  ## It is being built anew, with `renewed` for how far.
 var renewed := 0  ## The same for fixing one that has broken down.
@@ -458,7 +458,7 @@ func to_dict() -> Dictionary:
 		"ale": ale,
 		"is_dry": is_dry,
 		"patching": patching,
-		"sawn": sawn,
+		"to_fix": to_fix,
 		"mend_first": mend_first,
 		"broke_on": broke_on,
 		"renewing": renewing,
@@ -553,7 +553,7 @@ func from_dict(data: Dictionary) -> void:
 	ale = int(data["ale"])
 	is_dry = data["is_dry"]
 	patching = int(data["patching"])
-	sawn = int(data["sawn"])
+	to_fix = int(data["to_fix"])
 	mend_first = data["mend_first"]
 	broke_on = int(data["broke_on"])
 	renewing = data["renewing"]

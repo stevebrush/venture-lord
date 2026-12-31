@@ -48,6 +48,7 @@ const BARS_OUT := 0.22  ## How far before a building they stand.
 const RUIN := 0.7  ## How much of a building is left when it is one.
 const POINTED_OUT := Color(Palette.CHOSEN, 0.9)
 
+var unseen: Array[Rect2i] = []  ## New sites whose pegs haven't hit the ground yet.
 var drawn: Dictionary[int, Drawn] = {}
 var lying_until := ALL  ## The id of the first body not to show yet, as a fight is still going on round it.
 const GIVER := Palette.NEWS
@@ -95,6 +96,7 @@ func show_state(sim: Colony) -> void:
 		if not drawn.has(building.id):
 			drawn[building.id] = _raise(building)
 		_show(sim, building, drawn[building.id])
+		drawn[building.id].root.visible = unseen.is_empty() or building.rect() not in unseen
 	for id: int in drawn.keys():
 		if not there.has(id):
 			drawn[id].root.queue_free()
@@ -480,8 +482,8 @@ func _goods_there(sim: Colony, building: Building) -> int:
 			return [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 0, 0][int(Calendar.date(sim.day())["month"]) - 1] if building.done else 0
 		Defs.BUNKHOUSE, Defs.HUT:  # What its walls are made of.
 			return int(building.boarded) + int(building.bricked)
-		Defs.WORKSHOP:  # Lumber by the saw pit.
-			return mini(building.amount(B.Good.TIMBER), 6)
+		Defs.WORKSHOP:  # Lumber by the saw pit, only for looks: what they fix things with goes straight there.
+			return 4 if building.done else 0
 		Defs.COOPERAGE:  # Stacks of staves.
 			return clampi(ceili(_staves / 7.0), 0, 6) if building.done else 0
 		Defs.WATER_HOUSE:  # Casks with water in them.

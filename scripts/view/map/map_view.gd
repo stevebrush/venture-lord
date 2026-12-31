@@ -25,6 +25,11 @@ const Households := preload("res://scripts/sim/households.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const DustView := preload("res://scripts/view/map/dust_view.gd")
+const PEGS_HANG := Vector2(0.9, 0.12)  ## How high new pegs hang to begin with, and for how many seconds,
+const PEGS_LIFT := Vector2(2.1, 0.22)  ## how high they are then lifted, and how long that takes,
+const PEGS_FALL := 0.16  ## how long they take to come down,
+const PEGS_STAY := 0.75  ## and how long they show after that.
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const BarsView := preload("res://scripts/view/map/bars_view.gd")
@@ -144,6 +149,7 @@ var show_grid := false
 var _sun := DirectionalLight3D.new()
 var _ghost := MeshInstance3D.new()
 var _tint := StandardMaterial3D.new()
+var dust := DustView.new()
 var _pegs := MeshInstance3D.new()  ## Round a site that is only marked out.
 var _pulse := 0.0
 var _seen_revision := -1
@@ -198,7 +204,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, tracks, selection, cursor, reach, route, worth, water, shore, reached, lit, picked, eye, fog, bands, arcs, bars, hearts, icons, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, dust, tracks, selection, cursor, reach, route, worth, water, shore, reached, lit, picked, eye, fog, bands, arcs, bars, hearts, icons, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -311,6 +317,26 @@ func show_marked_out(plan: Building, has_drawback: bool, delta: float) -> void:
 		_pulse = 0.0
 	_pulse += delta
 	_tint.albedo_color.a = PLAN_TINT.a * (0.55 + 0.45 * cos(_pulse * TAU / PULSE))
+
+
+## Once a site is started, and not while it is only marked out, its pegs hang in the air for a moment, are lifted, and are thrown
+## at the ground, with dust all round it and a jolt. Then they give way to what is drawn there, which isn't seen until they hit.
+func drive_pegs(rect: Rect2i) -> void:
+	var driven := MeshInstance3D.new()
+	driven.mesh = buildings.pegs(rect)
+	add_child(driven)
+	buildings.unseen.append(rect)
+	var down := buildings.middle_of(rect)
+	driven.position = down + Vector3.UP * PEGS_HANG.x
+	var fall := driven.create_tween()
+	fall.tween_property(driven, "position", down + Vector3.UP * PEGS_LIFT.x, PEGS_LIFT.y).set_delay(PEGS_HANG.y).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	fall.tween_property(driven, "position", down, PEGS_FALL).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	fall.tween_callback(func() -> void:
+		buildings.unseen.erase(rect)
+		eye.shake()
+		dust.rise(rect, land)
+	)
+	fall.tween_callback(driven.queue_free).set_delay(PEGS_STAY)
 
 
 ## A picture of a kind of building, for the list of what can be built.

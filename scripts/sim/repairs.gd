@@ -18,6 +18,7 @@ const Choosing := preload("res://scripts/sim/choosing.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
@@ -56,7 +57,6 @@ const WHOLE_WORK := 2  ## Times the work of mending all of it when new.
 const TOO_OLD := 100  ## Once this much is lost for good, the player can have it built anew.
 const HANDS := 1  ## Inspecting one building,
 const URGENT_HANDS := 4  ## or fixing it, or building it anew.
-const KEEPS_BY := 6  ## Loads of lumber, below which they fetch more.
 
 
 static func wears(building: Building) -> bool:
@@ -210,6 +210,7 @@ static func _open_again(sim: Colony, building: Building) -> void:
 ## It is a ruin now, as nobody came to fix it.
 static func fall_in(sim: Colony, building: Building) -> void:
 	Staff.close(sim, building)
+	_give_back(sim, building)
 	building.wear = FULL
 	building.broken = false
 	building.renewing = false
@@ -315,35 +316,73 @@ static func neglected(sim: Colony) -> Array[Building]:
 
 
 static func lacks_wood(sim: Colony, shop: Building) -> bool:
-	return (
-		shop.job() == Defs.Job.MEND and shop.amount(B.Good.TIMBER) == 0 and sim.on_the_way(shop, B.Good.TIMBER) == 0
-		and Construction.lumber_to_spare(sim) <= 0 and looked_after(sim).any(func(each: Building) -> bool: return each.broken and not each.renewing)
+	return shop.job() == Defs.Job.MEND and Construction.lumber_to_spare(sim) <= 0 and looked_after(sim).any(func(each: Building) -> bool:
+		return each.broken and not each.renewing and each.to_fix < _part_lumber(each) and _coming(sim, each) == 0
 	)
 
 
-static func find_work(sim: Colony, settler: Settler, claims: Claims, shop: Building) -> bool:
-	var wood := shop.amount(B.Good.TIMBER) + int(claims.inbound.get(Vector2i(shop.id, B.Good.TIMBER), 0))
-	if wood < KEEPS_BY and Kitchens.fetch_wood(sim, settler, claims, shop):
-		return true
-	for target in _in_order(sim, settler, shop):
+## Whether someone is carrying lumber to fix a building with, and not firewood for a home.
+static func is_carrying_to(sim: Colony, settler: Settler, building: Building) -> bool:
+	if building == null or settler.task != Settler.Task.HAUL or settler.good != B.Good.TIMBER or settler.to_id != building.id:
+		return false
+	var shop := sim.building_by_id(settler.site)
+	return shop != null and shop.job() == Defs.Job.MEND
+
+
+## Loads that carpenters are on their way with, or gone to fetch.
+static func _coming(sim: Colony, building: Building) -> int:
+	var loads := 0
+	for settler in sim.settlers:
+		loads += settler.load if is_carrying_to(sim, settler, building) else 0
+	return loads
+
+
+## Loads that somebody still has to fetch before it can be finished.
+static func _still_wanted(sim: Colony, building: Building) -> int:
+	return ceili(((FULL - building.renewed) / PART * _part_lumber(building) - building.to_fix) / 100.0) - _coming(sim, building)
+
+
+## A carpenter has brought some. If it isn't wanted any more, it is left lying there.
+static func bring(sim: Colony, settler: Settler, building: Building) -> void:
+	if not building.broken or building.renewing:
+		Tasks.give_up(sim, settler)
+		return
+	building.to_fix += settler.load * 100
+	Tally.add(sim.building_by_id(settler.site), Tally.What.REPAIRS, settler.load)
+	settler.carrying = B.Good.NONE
+	settler.clear_task()
+
+
+## What was brought and not used goes to the landing place.
+static func _give_back(sim: Colony, building: Building) -> void:
+	sim.buildings[0].add(B.Good.TIMBER, building.to_fix / 100)
+	building.to_fix = 0
+
+
+## They take the lumber straight from where it lies to what they fix, all of it before they begin, as builders do.
+static func find_work(sim: Colony, settler: Settler, claims: Claims) -> bool:
+	for target in _in_order(sim, settler):
+		if target.broken:
+			var wanted := mini(_still_wanted(sim, target), Construction.lumber_to_spare(sim))
+			if wanted > 0 and Hauling.fetch_timber(sim, settler, claims, target, mini(wanted, B.LOAD[B.Good.TIMBER])):
+				return true
+			if target.to_fix < _part_lumber(target):
+				continue
 		if Tasks.start_at(sim, settler, Settler.Task.MEND, target.id):
 			return true
 	return false
 
 
 ## All that needs one more person, what matters most first. Only inspecting takes no lumber.
-static func _in_order(sim: Colony, settler: Settler, shop: Building) -> Array[Building]:
+static func _in_order(sim: Colony, settler: Settler) -> Array[Building]:
 	var found: Array[Building] = []
 	var ranks: Dictionary[int, float] = {}
 	var hands: Dictionary[int, int] = {}
 	for each in sim.settlers:
-		if each.task == Settler.Task.MEND:
+		if each.task == Settler.Task.MEND or each.task == Settler.Task.HAUL and is_carrying_to(sim, each, sim.building_by_id(each.to_id)):
 			hands[each.to_id] = hands.get(each.to_id, 0) + 1
 	for building in looked_after(sim):
-		var takes_wood := building.broken
-		if not needs_work(sim, building) or hands.get(building.id, 0) >= (URGENT_HANDS if takes_wood else HANDS):
-			continue
-		if takes_wood and shop.amount(B.Good.TIMBER) == 0 and shop.sawn < _part_lumber(building):
+		if not needs_work(sim, building) or hands.get(building.id, 0) >= (URGENT_HANDS if building.broken else HANDS):
 			continue
 		found.append(building)
 		ranks[building.id] = _rank(sim, building) - Vector2(settler.cell()).distance_to(building.middle()) / A_DAYS_WALK
@@ -374,8 +413,8 @@ static func wall_cell(sim: Colony, settler: Settler, made: Building) -> Vector2i
 	return Colony.NOWHERE
 
 
-## One tick of it: fixing one or looking it over. The lumber comes out of the workshop, a hundredth of a
-## load at a time.
+## One tick of it: fixing one or looking it over. What was brought for it is used up a hundredth of a load
+## at a time.
 static func mend(sim: Colony, settler: Settler) -> void:
 	var shop := sim.building_by_id(settler.site)
 	var building := sim.building_by_id(settler.to_id)
@@ -392,16 +431,12 @@ static func mend(sim: Colony, settler: Settler) -> void:
 	if building.patching < _part_work(building):
 		return
 	var takes := _part_lumber(building)
-	while shop.sawn < takes:
-		if shop.amount(B.Good.TIMBER) == 0:
-			building.patching = _part_work(building)  # It is only waiting for the lumber.
-			settler.clear_task()
-			return
-		shop.add(B.Good.TIMBER, -1)
-		Tally.add(shop, Tally.What.REPAIRS)
-		shop.sawn += 100
+	if building.to_fix < takes:
+		building.patching = _part_work(building)  # It is only waiting for the lumber.
+		settler.clear_task()
+		return
 	building.patching = 0
-	shop.sawn -= takes
+	building.to_fix -= takes
 	building.used_up += takes
 	building.renewed += PART
 	if building.renewed < FULL:
@@ -495,6 +530,7 @@ static func renew(sim: Colony, id: int, on: bool) -> String:
 	var problem := Construction.in_hand_problem(sim, lumber_to_renew(building))
 	if problem != "":
 		return problem
+	_give_back(sim, building)
 	Construction.take_lumber(sim, lumber_to_renew(building))
 	Staff.close(sim, building)
 	Crews.release(sim, building)

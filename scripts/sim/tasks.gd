@@ -316,7 +316,7 @@ static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool
 		Defs.Job.GUARD:
 			return Militia.find_guard_work(sim, settler, site)
 		Defs.Job.MEND:
-			return Repairs.find_work(sim, settler, claims, site)
+			return Repairs.find_work(sim, settler, claims)
 		Defs.Job.BREW:
 			return PublicHouse.find_work(sim, settler, claims, site)
 		Defs.Job.TAR:
