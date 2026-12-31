@@ -428,3 +428,37 @@ func test_repairs_wheat() -> void:
 	check_eq(sim.apply_command({"type": "brew", "id": house.id, "on": false}), "", "stopping")
 	check(not PublicHouse.wants_wheat(sim), "wheat is kept for nobody")
 	check(sim.apply_command({"type": "brew", "id": 0, "on": false}) != "", "brewing stops at the landing place")
+
+
+## Carpenters who are only inspecting something leave it for what breaks down, but not if the player sent them.
+func test_repairs_breakdown_calls_them() -> void:
+	var sim := _colony()
+	var made := _shop(sim)
+	var store := made[1]
+	var fire: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.COOK_FIRE)[0]
+	var ids := sim.workers_at(made[0].id)
+	var on_it := func(building: Building) -> int:
+		return ids.filter(func(id: int) -> bool:
+			var each := sim.settler_by_id(id)
+			return each.to_id == building.id and each.task in [Settler.Task.MEND, Settler.Task.HAUL]
+		).size()
+	for sent: bool in [false, true]:
+		fire.mend_first = sent
+		fire.built_on = sim.day() - 90
+		fire.inspected_on = 0
+		for id: int in ids:
+			var each := sim.settler_by_id(id)
+			each.clear_task()
+			each.task = Settler.Task.MEND
+			each.to_id = fire.id
+		store.broken = false
+		Repairs.break_down(sim, store)
+		check_eq(on_it.call(fire), 4 if sent else 0, "still inspecting, with it sent by the player %s" % sent)
+	for id: int in ids:
+		sim.settler_by_id(id).clear_task()
+	fire.mend_first = false
+	store.broken = false
+	Repairs.break_down(sim, store)
+	for i in 30:
+		sim.tick()
+	check(on_it.call(store) > 0, "nobody has come to what broke down")

@@ -785,7 +785,7 @@ const CAUSES := {
 const GROUPS := {Health.Group.WATER: "foul water", Health.Group.AIR: "bad air", Health.Group.COLD: "the cold", Health.Group.CAUGHT: "each other"}
 
 
-const CURES := {Health.Group.WATER: "a good well", Health.Group.AIR: "keeping off marsh, away from hogs, and burying the dead", Health.Group.COLD: "a roof and a fire"}
+const CURES := {Health.Group.WATER: "hot meals by a good well", Health.Group.AIR: "keeping off marsh, away from hogs, and burying the dead", Health.Group.COLD: "a roof and a fire"}
 
 
 ## What the four do to a building, and what a building that does it would do to so many.

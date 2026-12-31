@@ -255,6 +255,7 @@ const RATIONS := {Ration.FULL: 150, Ration.SHORT: 80, Ration.STARVATION: 50}
 ## Days of rest without food before someone is hungry, then starving. Hard work
 ## gets there twice as fast.
 const HUNGRY_AT := 14 * TICKS_PER_DAY
+const WAITS_UNTIL := 24 * TICKS_PER_DAY  ## Where people choose their own work, they wait this long for a hot meal if cooks are at work near, and then eat cold.
 const STARVING_AT := 28 * TICKS_PER_DAY  ## From here on, people work at half speed.
 const DEAD_AT := 40 * TICKS_PER_DAY
 

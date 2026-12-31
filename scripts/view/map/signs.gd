@@ -10,7 +10,7 @@ const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS }
 
 ## Over a place of work that has none of one of the three nearby, while the map shows that one.
 const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH}
@@ -80,6 +80,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _banner()
 			Kind.SICK_WATER, Kind.SICK_AIR, Kind.SICK_COLD, Kind.SICK_CAUGHT:
 				_made[kind] = _sickens(kind)
+			Kind.NO_MEALS:
+				_made[kind] = _no_meals()
 			Kind.NO_SICK_BED:
 				_made[kind] = _part(JobRating.Part.BED, BAD)
 			Kind.NO_BED, Kind.NO_FOOD, Kind.NO_CHURCH:
@@ -264,12 +266,23 @@ static func _needs_store() -> Dictionary:
 ## Over a cook fire that a kitchen has made unnecessary: a pot, crossed out.
 static func _not_needed() -> Dictionary:
 	var pen := _board(POOR)
+	_pot(pen)
+	_cross_out(pen, POOR)
+	return pen.finish()
+
+
+## Over one that hungry people wait at, as its cooks can't keep up: a pot.
+static func _no_meals() -> Dictionary:
+	var pen := _board(BAD)
+	_pot(pen)
+	return pen.finish()
+
+
+static func _pot(pen: Pen) -> void:
 	pen.ellipse(Vector2(0, 0.6), Vector2(6.0, 5.0), WHITE)
 	pen.poly([Vector2(-7.0, -4.4), Vector2(7.0, -4.4), Vector2(6.0, -1.4), Vector2(-6.0, -1.4)], WHITE)
 	for x: float in [-3.6, 3.6]:
 		pen.line(Vector2(x, 4.0), Vector2(x * 1.3, 8.2), 1.8, WHITE)
-	_cross_out(pen, POOR)
-	return pen.finish()
 
 
 ## Over wherever people drink foul water with their meals: a drop, crossed out.

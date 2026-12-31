@@ -195,7 +195,24 @@ static func _shut_down(sim: Colony, building: Building) -> void:
 	for settler in sim.settlers:  # Whoever was looking it over sees to this instead.
 		if settler.task == Settler.Task.MEND and settler.to_id == building.id:
 			settler.clear_task()
+	_call_carpenters(sim, building)
 	sim.revision += 1
+
+
+## The closest who are only inspecting something leave it, and what they did there is kept. They choose anew, and what is broken
+## comes first, or if there is no lumber to fix it they go back. Whoever is fixing something, or was sent by the player, goes on.
+static func _call_carpenters(sim: Colony, building: Building) -> void:
+	var inspecting := sim.settlers.filter(func(each: Settler) -> bool:
+		var at := sim.building_by_id(each.to_id) if each.task == Settler.Task.MEND else null
+		return at != null and not at.broken and not at.mend_first
+	)
+	inspecting.sort_custom(func(a: Settler, b: Settler) -> bool:
+		var from_a := Vector2(a.cell()).distance_to(building.middle())
+		var from_b := Vector2(b.cell()).distance_to(building.middle())
+		return from_a < from_b or from_a == from_b and a.id < b.id
+	)
+	for settler: Settler in inspecting.slice(0, URGENT_HANDS):
+		settler.clear_task()
 
 
 static func _open_again(sim: Colony, building: Building) -> void:

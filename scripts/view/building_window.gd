@@ -814,12 +814,13 @@ func _finished_rows() -> Array[Dictionary]:
 	if _camped_text() != "":
 		rows.append({"heading": "Sleep", "text": _camped_text()})
 	var sickened: Array[String] = []
+	var signs := Asks.of(_sim, _building)
 	for each in Health.sources(_sim) if _sim.picks_work else []:
-		if each["place"] == _building.id and each["count"] < Asks.MANY_SICK:  # More of them have a sign.
-			sickened.append("%d caught it here" % each["count"] if each["group"] == Health.Group.CAUGHT else "%d sick from %s" % [each["count"], Widgets.GROUPS[each["group"]]])
+		if each["place"] == _building.id and not signs.has(Signs.SICKENS[each["group"]]) and not (each["group"] == Health.Group.WATER and signs.has(Signs.Kind.NEEDS_WELL)):
+			sickened.append("%d caught it here" % each["count"] if each["group"] == Health.Group.CAUGHT else "%d still sick from %s" % [each["count"], Widgets.GROUPS[each["group"]]])
 	if not sickened.is_empty():
 		rows.append({"heading": "Sickness", "text": ", ".join(sickened)})
-	elif _sim.picks_work and _building.kind in Defs.SHARED_HOMES and not Asks.of(_sim, _building).any(func(kind: Signs.Kind) -> bool: return kind in Signs.SICKENS.values()):
+	elif _sim.picks_work and _building.kind in Defs.SHARED_HOMES and not signs.any(func(kind: Signs.Kind) -> bool: return kind in Signs.SICKENS.values()):
 		rows.append({"heading": "Sickness", "text": "Nobody has caught any here"})
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text()})

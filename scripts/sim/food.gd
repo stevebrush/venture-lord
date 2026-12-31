@@ -386,7 +386,10 @@ static func _gap(sim: Colony, settler: Settler, place: Building) -> float:
 ## eats what has gone bad while there is anything else.
 static func _cold_store_for(sim: Colony, settler: Settler) -> Building:
 	var cooking: Array[Building] = []
-	if settler.hunger < B.HUNGRY_AT:
+	if Shifts.is_on(sim):
+		if settler.hunger < B.WAITS_UNTIL:
+			cooking = sim.buildings.filter(Kitchens.is_at_work.bind(sim))
+	elif settler.hunger < B.HUNGRY_AT:
 		cooking = sim.buildings.filter(func(each: Building) -> bool:
 			return each.job() == Defs.Job.COOK and not sim.workers_at(each.id).is_empty() and Kitchens.can_cook(each)
 		)

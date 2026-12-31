@@ -75,6 +75,30 @@ static func can_cook(kitchen: Building) -> bool:
 	)
 
 
+## Whether there are cooks there who will have meals ready before long.
+static func is_at_work(place: Building, sim: Colony) -> bool:
+	return place.done and place.job() == Defs.Job.COOK and not place.is_shut() and not is_unmanned(sim, place) and not lacks_wood(sim, place) and not lacks_food(sim, place)
+
+
+## How many hungry people wait at each place that cooks for a meal that isn't ready, by its id. Each counts at the closest in reach.
+static func waiting(sim: Colony) -> Dictionary[int, int]:
+	var counts: Dictionary[int, int] = {}
+	var cooking := sim.buildings.filter(is_at_work.bind(sim))
+	for settler in sim.settlers:
+		if settler.site < 0 or settler.hunger < B.HUNGRY_AT or settler.task == Settler.Task.EAT or settler.carrying != B.Good.NONE:
+			continue
+		var closest: Building = null
+		var gap := B.EATS_WITHIN
+		for place: Building in cooking:
+			var far := Reach.for_someone(sim, settler, place)
+			if far <= gap:
+				gap = far
+				closest = place
+		if closest != null:
+			counts[closest.id] = counts.get(closest.id, 0) + 1
+	return counts
+
+
 ## Whether it has all the meals ready that it can hold.
 static func is_full(kitchen: Building) -> bool:
 	return kitchen.cooked >= int(kitchen.def()["most_meals"]) * B.MEAL

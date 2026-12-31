@@ -228,15 +228,15 @@ func test_pages_say_what_the_sign_is_for() -> void:
 	for count: int in [Asks.MANY_SICK - 1, Asks.MANY_SICK]:
 		for i in count:
 			sim.settlers[i].sick = 5
-			sim.settlers[i].sick_of = Settler.Cause.WATER
+			sim.settlers[i].sick_of = Settler.Cause.MARSH
 			sim.settlers[i].sick_at = home.id
 		sim.revision += 1
-		var is_on_map := Asks.all(sim, []).any(func(one: Array) -> bool: return one == [Signs.Kind.SICK_WATER, home, count])
+		var is_on_map := Asks.all(sim, []).any(func(one: Array) -> bool: return one == [Signs.Kind.SICK_AIR, home, count])
 		var with_them := _window(sim, home)
 		check_eq([is_on_map, with_them.asks.says().size()], [count == Asks.MANY_SICK, int(count == Asks.MANY_SICK)], "a sign on the map, and in the window, with %d sick" % count)
 		with_them.free()
 	var window := _window(sim, home)
-	check(window.asks.says()[0].contains("fell sick here from foul water"), "of the sick it says %s" % [window.asks.says()])
+	check(window.asks.says()[0].contains("fell sick here from bad air"), "of the sick it says %s" % [window.asks.says()])
 	for i in Asks.MANY_SICK:
 		sim.settlers[i].sick = 0
 	sim.revision += 1
@@ -263,3 +263,72 @@ func test_pages_landing_is_emptied() -> void:
 	check_eq(sim.workers_at(landing.id).size(), Choosing.CARRIERS, "people carrying from it a day later")
 	_run(sim, 5)
 	check(landing.fresh() <= had * 3 / 4, "%d of %d barrels still lie at the landing place" % [landing.fresh(), had])
+
+
+## People who ate cold food at the landing place are sick for weeks, but the sign goes as soon as they eat hot.
+func test_pages_cold_food_sign_goes_with_the_cause() -> void:
+	var sim := _with([] as Array[String])
+	var landing := sim.buildings[0]
+	for i in Asks.MANY_SICK:
+		var eater := sim.settlers[i]
+		eater.sick = 9
+		eater.sick_of = Settler.Cause.WATER
+		eater.sick_at = landing.id
+		eater.taint_from[Settler.Cause.WATER] = landing.id
+		eater.last_meal = Settler.Meal.COLD
+	sim.revision += 1
+	check(Asks.of(sim, landing).has(Signs.Kind.SICK_WATER), "no sign while they eat cold")
+	check(Asks.why(sim, landing, Signs.Kind.SICK_WATER).contains("cold food"), "it doesn't say why")
+	for i in Asks.MANY_SICK:
+		sim.settlers[i].last_meal = Settler.Meal.HOT
+	sim.revision += 1
+	check(not Asks.of(sim, landing).has(Signs.Kind.SICK_WATER), "a sign though they eat hot meals now")
+
+
+## Nor does it hang over a cook fire once there is a well, though those who drank from the shore are still sick.
+func test_pages_well_takes_the_sign_away() -> void:
+	var sim := _with([Defs.COOK_FIRE, Defs.WELL] as Array[String])
+	sim.tick_count = 60 * B.TICKS_PER_DAY
+	var fire := _of(sim, Defs.COOK_FIRE)
+	sim.settlers[9].site = fire.id
+	for i in Asks.MANY_SICK:
+		sim.settlers[i].sick = 9
+		sim.settlers[i].sick_of = Settler.Cause.WATER
+		sim.settlers[i].sick_at = fire.id
+	sim.revision += 1
+	check(not Asks.still_sickens(sim, fire), "it still asks for a well")
+	var window := _window(sim, fire)
+	check(window.asks.says().is_empty(), "the window says %s" % [window.asks.says()])
+	window.free()
+	sim.buildings.erase(_of(sim, Defs.WELL))
+	sim.revision += 1
+	check(Asks.still_sickens(sim, fire), "nothing is wrong with the shore in July")
+
+
+## While cooks are at work near, people wait for a hot meal and leave the store alone, and the sign over the fire counts them. Those
+## who have waited too long eat cold, and so does everyone if nobody cooks.
+func test_pages_hungry_wait_for_the_cooks() -> void:
+	var sim := _with([Defs.COOK_FIRE, Defs.STOREHOUSE] as Array[String])
+	var fire := _of(sim, Defs.COOK_FIRE)
+	var store := _of(sim, Defs.STOREHOUSE)
+	store.add(B.Good.FOOD, 40)
+	sim.settlers[9].site = fire.id
+	fire.add(B.Good.FOOD, 4)
+	fire.add(B.Good.TIMBER, 2)
+	fire.cooked = 0
+	for i in Asks.MANY_HUNGRY:
+		sim.settlers[i].hunger = B.HUNGRY_AT + 10
+		sim.settlers[i].pos = Vector2(fire.cell) + Vector2(-1, -1)
+	sim.revision += 1
+	check(not Food.go_to_eat(sim, sim.settlers[0]), "they eat cold beside a fire that is at work")
+	check(Asks.of(sim, fire).has(Signs.Kind.NO_MEALS), "no sign over the fire")
+	check(Asks.why(sim, fire, Signs.Kind.NO_MEALS).contains("%d hungry people are waiting" % Asks.MANY_HUNGRY), "it says %s" % Asks.why(sim, fire, Signs.Kind.NO_MEALS))
+	sim.settlers[0].hunger = B.WAITS_UNTIL
+	check(Food.go_to_eat(sim, sim.settlers[0]), "nobody ever gives up waiting")
+	sim.settlers[0].clear_task()
+	Crews.release(sim, fire)
+	sim.revision += 1
+	check(not Asks.of(sim, fire).has(Signs.Kind.NO_MEALS), "a sign with no cooks")
+	Food.go_to_eat(sim, sim.settlers[1])  # It says whether they walk, and they may be there already.
+	var place := sim.building_by_id(sim.settlers[1].to_id)
+	check(sim.settlers[1].task == Settler.Task.EAT and place != null, "they wait though nobody cooks: task %d, to %d" % [sim.settlers[1].task, sim.settlers[1].to_id])
