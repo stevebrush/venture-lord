@@ -93,7 +93,8 @@ func test_cards_what_there_is_at_the_landing() -> void:
 		var map := _survival(seed_value).map
 		check(map.greens.size() >= 3 and not map.hollows.is_empty(), "map %d has %d green hollows" % [seed_value, map.greens.size()])
 		var away := map.greens.map(func(cell: Vector2i) -> float: return WorldMap.distance(cell, map.landing))
-		check(away.min() >= B.FIRST_HOLLOW.x and away.min() <= B.FIRST_HOLLOW.y, "map %d has its first good water %.0f cells from the landing place" % [seed_value, away.min()])
+		check(away.min() >= B.FAR_HOLLOW.x and away.min() <= B.FAR_HOLLOW.y, "map %d has its first good water %.0f cells from the landing place" % [seed_value, away.min()])
+		check(map.fields.all(func(cell: Vector2i) -> bool: return WorldMap.distance(cell, map.landing) >= B.FAR_DARK.x), "map %d has dark earth by the landing place" % seed_value)
 	check(Orders.current(sim).is_empty(), "there are orders, and not only the next rank")
 	for card: int in Cards.Card.values():
 		check(CardRow.SAYS.has(card) and (Cards.CARDS.has(card) == Faces.LOOKS.has(card)), "nothing to show for %s" % Cards.Card.find_key(card))

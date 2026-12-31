@@ -28,13 +28,13 @@ func test_table_ground() -> void:
 		check(seen.get(ground, 0) > 200 and CellsView.GROUND.has(ground), "hardly any ground of kind %d: %d" % [ground, seen.get(ground, 0)])
 
 
-## A town by the landing place can have one fair well at once, and a good one that its cooks can reach.
+## A town by the landing place can have a fair well at once, but has to move out for a good one.
 func test_table_near_the_landing() -> void:
 	for seed_value: int in [1, 5, 42]:
 		var sim := _survival(seed_value)
 		sim.apply_command({"type": "dev_reveal"})
 		var closest: Dictionary[bool, float] = {true: INF, false: INF}
-		for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(25)):
+		for cell in WorldMap.cells_in(Rect2i(sim.map.landing, Vector2i.ONE).grow(45)):
 			if not sim.map.in_bounds(cell):
 				continue
 			var problem := Construction.placement_problem(sim, Defs.WELL, cell)
@@ -42,4 +42,4 @@ func test_table_near_the_landing() -> void:
 				var is_good := Construction.plan_building(sim, Defs.WELL, cell).sweet
 				closest[is_good] = minf(closest[is_good], WorldMap.distance(cell, sim.map.landing))
 		check(closest[false] <= 12.0, "on map %d a fair well is %.0f cells off" % [seed_value, closest[false]])
-		check(closest[true] > 10.0 and closest[true] <= 22.0, "on map %d a good well is %.0f cells off" % [seed_value, closest[true]])
+		check(closest[true] >= B.FAR_HOLLOW.x - B.HOLLOW_SIZE - 1.0 and closest[true] <= B.FAR_HOLLOW.y, "on map %d a good well is %.0f cells off" % [seed_value, closest[true]])

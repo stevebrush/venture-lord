@@ -63,7 +63,7 @@ func make(map: WorldMap, rng: RandomNumberGenerator, place: Place) -> void:
 		_ford_where_cut_off()
 		_sink_islets()
 	_make_hollows(rng.seed, place.picks_work)
-	_make_dark_earth(rng.seed)
+	_make_dark_earth(rng.seed, place.picks_work)
 	if _drawn == null:
 		_settle_town(rng.seed, place)
 	else:
@@ -369,7 +369,9 @@ func _make_hollows(seed_value: int, are_many: bool) -> void:
 	var most := B.MANY_HOLLOWS if are_many else B.HOLLOWS  # Where people choose their own work, wells go by them: see water_table.gd.
 	var apart := B.MANY_APART if are_many else B.HOLLOWS_APART
 	# There are none on an island, and on drawn land creeks count as the shore.
-	var first := B.FIRST_HOLLOW if _island.is_empty() else B.ISLAND_HOLLOW
+	var is_far := are_many and _drawn == null
+	var first := B.ISLAND_HOLLOW if not _island.is_empty() else B.FAR_HOLLOW if is_far else B.FIRST_HOLLOW
+	var least_off := B.FAR_HOLLOW.x if is_far else B.FIRST_HOLLOW.x
 	var least_inland := B.HOLLOW_INLAND.x if _drawn == null else B.DRAWN_INLAND
 	_map.hollows.clear()
 	_map.greens.clear()
@@ -386,7 +388,7 @@ func _make_hollows(seed_value: int, are_many: bool) -> void:
 		var gap := WorldMap.distance(middle, _map.landing)
 		if middles.is_empty() and (gap < first.x or gap > first.y):
 			continue
-		if _island.has(middle) or gap < B.FIRST_HOLLOW.x or not _map.reachable(_map.landing - Vector2i(1, 0), middle):
+		if _island.has(middle) or gap < least_off or not _map.reachable(_map.landing - Vector2i(1, 0), middle):
 			continue
 		if middles.any(func(other: Vector2i) -> bool: return WorldMap.distance(middle, other) < apart):
 			continue
@@ -473,20 +475,21 @@ func _run_from_spring() -> void:
 ## Scatters the patches of dark earth inland, the first of them near the closest
 ## hollow, so that every map has a good place for a town. Someone has farmed each
 ## of them before, and left the middle of it open.
-func _make_dark_earth(seed_value: int) -> void:
+func _make_dark_earth(seed_value: int, picks_work: bool) -> void:
 	_map.dark.clear()
 	_map.fields.clear()
 	if _map.hollows.is_empty():
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = seed_value * 53 + 11
+	var first := B.FAR_DARK if picks_work and _drawn == null else B.FIRST_DARK
 	var spring: Vector2i = _map.hollows.keys()[0]  # The first made is the closest.
 	var least_inland := B.DARK_INLAND.x if _drawn == null else B.DRAWN_INLAND
 	var middles: Array[Vector2i] = []
 	for attempt in 8000:
 		if middles.size() >= B.DARK_PATCHES:
 			break
-		var reach := B.FIRST_DARK.y if attempt < 4000 else B.FIRST_DARK.y * 2
+		var reach := first.y if attempt < 4000 else first.y * 2
 		var middle := _somewhere(dice, 6, reach if middles.is_empty() else WorldMap.SIZE)
 		var inland := behind(middle.x, middle.y)
 		if inland < least_inland or inland > B.DARK_INLAND.y:
@@ -499,7 +502,7 @@ func _make_dark_earth(seed_value: int) -> void:
 			continue
 		# Where there is no room for it there, the first goes wherever it fits.
 		var is_fussy := middles.is_empty() and attempt < 4000
-		if off < B.FIRST_DARK.x or (is_fussy and (off > B.FIRST_DARK.y or gap > B.DARK_BY_HOLLOW)):
+		if off < first.x or (is_fussy and (off > first.y or gap > B.DARK_BY_HOLLOW)):
 			continue
 		if middles.any(func(other: Vector2i) -> bool: return WorldMap.distance(middle, other) < B.DARK_APART):
 			continue

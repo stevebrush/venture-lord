@@ -73,7 +73,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 	if home != null and is_there and home.is_boggy_home():
 		add.call(B.Complaint.MARSH_AIR, B.COMPLAINTS[B.Complaint.MARSH_AIR])
 	if home != null and is_there and home.kind in Defs.SHARED_HOMES and Rats.bother(sim, home):
-		add.call(B.Complaint.RATS, B.COMPLAINTS[B.Complaint.RATS])
+		add.call(B.Complaint.RATS, B.RATS_WEIGH if sim.picks_work else B.COMPLAINTS[B.Complaint.RATS])
 	if home != null and home.is_cold:
 		add.call(B.Complaint.NO_HEARTH, B.COMPLAINTS[B.Complaint.NO_HEARTH])
 	if settler.home == 0:

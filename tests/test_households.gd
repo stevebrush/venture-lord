@@ -5,6 +5,7 @@ const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Households := preload("res://scripts/sim/households.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Water := preload("res://scripts/sim/water.gd")
 
@@ -170,6 +171,10 @@ func test_households_bunks_near_rats() -> void:
 		check_eq(Morale.complaints(sim, sleeper).has(B.Complaint.RATS), count > 0, "whether they complain of %d rats" % count)
 		var reasons: Array = Effectiveness.of(sim, bunkhouse)["reasons"]
 		check_eq(reasons.any(func(each: Dictionary) -> bool: return each["why"] == Effectiveness.Why.RATS), count > 0, "whether the bunkhouse's window says so")
+	sim.picks_work = true
+	var minds := int(B.MINDS[sleeper.demeanor].get(B.Complaint.RATS, 100))
+	check_eq(Morale.complaints(sim, sleeper).get(B.Complaint.RATS, 0), B.RATS_WEIGH * minds / 100, "what rats cost where people choose their own work")
+	check(100 + B.RATS_WEIGH + PublicHouse.WITH_ALE < B.SPIRITS_FROM, "ale makes up for the rats")
 	check(sleeper.home == bunkhouse.id, "")
 
 

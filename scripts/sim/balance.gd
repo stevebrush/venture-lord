@@ -274,6 +274,7 @@ const COMPLAINTS := {
 	Complaint.RATS: -8, Complaint.NO_HEARTH: -20, Complaint.SICKLY: -40, Complaint.NO_TRADE: -8,
 	Complaint.PRIVATE_STORE: -12, Complaint.WEARY: -10, Complaint.NO_PRAYERS: -8, Complaint.LEAKS: -10, Complaint.NO_HOME: -8, Complaint.NO_CHAPEL: -8, Complaint.UNWED: -10, Complaint.ROBBED: -6,
 }
+const RATS_WEIGH := -30  ## In place of RATS, where people choose their own work, so that nobody with rats in their bed is in high spirits, ale or no ale.
 const HOME_LIFTS := 10  ## Morale that a house of their own makes up for, there.
 ## Sleeping outside, by month from January. Nothing much in spring.
 const OUTSIDE: Array[int] = [-30, -28, -16, -6, -4, -4, -4, -5, -10, -16, -24, -28]
@@ -519,6 +520,7 @@ const HOLLOWS := 18
 const HOLLOW_SIZE := 2.6  ## Tiles from the middle to the edge, more or less.
 const HOLLOW_INLAND := Vector2i(13, 115)  ## Tiles from the shore.
 const FIRST_HOLLOW := Vector2i(15, 20)  ## The closest one, from the landing place.
+const FAR_HOLLOW := Vector2i(30, 40)  ## The same in Survival, so that good water is worth moving out for.
 const HOLLOWS_APART := 14
 const MANY_HOLLOWS := 40  ## Where people choose their own work, and good water decides where a town goes,
 const MANY_APART := 12  ## and how far apart they are there.
@@ -860,8 +862,9 @@ const SOIL_RESTS := 30  ## Days in which empty ground gets a point of it back, u
 const DARK_PATCHES := 12
 const DARK_SIZE := 5.6  ## Tiles from the middle to the edge, more or less.
 const DARK_INLAND := Vector2i(14, 115)  ## Tiles from the shore.
-const FIRST_DARK := Vector2i(16, 28)  ## The closest one, from the landing place, and
-const DARK_BY_HOLLOW := 18  ## no further than this from the closest hollow.
+const FIRST_DARK := Vector2i(16, 28)  ## The closest one, from the landing place.
+const FAR_DARK := Vector2i(38, 54)  ## The same in Survival.
+const DARK_BY_HOLLOW := 18  ## It is no further than this from the closest hollow.
 const OLD_FIELD := Vector2i(5, 5)  ## The open ground in the middle of each.
 const DARK_APART := 20
 const OAKS := 50  ## In a hundred tiles of it.
