@@ -61,7 +61,7 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 		War.Cause.OUTPOSTS: outposts * W.OUTPOST_ANGERS,
 		War.Cause.WOODS: _up_to(sim, W.TREES_MOST, (sim.trees_felled - W.TREES_BEFORE) / W.TREES_A_POINT),
 		War.Cause.FIELDS: _up_to(sim, W.FIELDS_MOST, fields * W.FIELD_ANGERS),
-		War.Cause.NUMBERS: _up_to(sim, W.SHIPS_MOST, sim.ship.landings.size() * (1 if sim.ship.is_often else W.SHIP_ANGERS)),
+		War.Cause.NUMBERS: _up_to(sim, W.SHIPS_MOST, sim.ship.landings.size() * (W.SHIP_ANGERS_OFTEN if sim.ship.is_often else W.SHIP_ANGERS)),
 		War.Cause.SPREAD: _up_to(sim, W.FAR_MOST, far * W.FAR_ANGERS),
 		War.Cause.BUILDINGS: built * W.BUILDING_ANGERS if sim.picks_work else 0,
 		War.Cause.WALL: ceili(maxi(0, wall - _fort_round(sim)) / float(W.WALL_EVERY)) + cannon if sim.picks_work else 0,
