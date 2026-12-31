@@ -18,6 +18,7 @@ const Camp := preload("res://scripts/sim/camp.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Exploring := preload("res://scripts/sim/exploring.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Households := preload("res://scripts/sim/households.gd")
@@ -304,7 +305,46 @@ static func is_nursed(sim: Colony, settler: Settler) -> bool:
 
 ## How many of the sick have no bed in a sick house, nor are on their way to one, and so may give it to those they live with.
 static func sick_at_home(sim: Colony) -> int:
-	return sim.settlers.filter(func(each: Settler) -> bool: return each.sick > 0 and not (each.task == Settler.Task.VISIT and each.seeks == Need.CARE)).size()
+	return sim.settlers.filter(func(each: Settler) -> bool: return each.sick > 0 and each.site >= 0 and not (each.task == Settler.Task.VISIT and each.seeks == Need.CARE)).size()
+
+
+## How many of the sick have nowhere to go because every sick tent and sick house is full, or 0 if one has room or there are none.
+static func without_a_bed(sim: Colony) -> int:
+	var wards := open_wards(sim)
+	return 0 if wards.is_empty() or wards.any(func(each: Building) -> bool: return visitors(sim, each).size() < SEATS[each.kind]) else sick_at_home(sim)
+
+
+static func open_wards(sim: Colony) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool: return each.kind in Defs.WARDS and each.done and not each.is_shut() and not each.upgrading)
+
+
+## How many days the sick take to walk to a sick tent or sick house from the middle of where everyone sleeps, or -1 if nobody can.
+static func walk_to_ward(sim: Colony, rect: Rect2i) -> float:
+	var beds: Dictionary[Vector2i, int] = {}
+	for home in sim.buildings:
+		var count := sim.residents_of(home.id).size()
+		if count > 0:
+			var beside := sim.map.cells_beside(home.rect())
+			if not beside.is_empty():
+				beds[beside[0]] = count
+	var pitched := Camp.tents(sim)
+	for cell in pitched:
+		beds[cell] = beds.get(cell, 0) + pitched[cell].size()
+	var ends := sim.map.cells_beside(rect)
+	if beds.is_empty() or ends.is_empty():
+		return -1.0
+	var middle := Vector2.ZERO
+	var count := 0
+	for cell in beds:
+		middle += Vector2(cell * beds[cell])
+		count += beds[cell]
+	middle /= maxf(1.0, count)
+	var from: Vector2i = beds.keys()[0]
+	for cell in beds:
+		if Vector2(cell).distance_squared_to(middle) < Vector2(from).distance_squared_to(middle):
+			from = cell
+	var way := sim.map.find_path(from, ends[0])
+	return -1.0 if way.is_empty() and from != ends[0] else Exploring.days_along(sim, way) * 100.0 / B.SICK_WALKS
 
 
 ## How much of the usual danger there is to someone who is sick, as a percentage. A tent only keeps them from the rest.

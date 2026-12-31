@@ -465,8 +465,8 @@ const PURPOSES := {
 ## Those that are for something else where people choose their own work.
 const PURPOSES_THERE := {
 	Defs.WATCH_HOUSE: "Hire men to walk rounds of the stores and public houses. They catch the thieves that they see.",
-	Defs.SICK_TENT: "The sick come here from anywhere in town, so that nobody at home catches it. Keep it away from homes and wells. It cures nobody.",
-	Defs.SICK_HOUSE: "The sick come here from anywhere in town, so that nobody at home catches it. Keep it away from homes and wells. Fewer die, and nurses, whom you hire, get them well sooner.",
+	Defs.SICK_TENT: "The sick walk here and stay until they are well, so that others don't catch it. It cures nobody. Sickness spreads from it to homes and wells within 60 feet, but farther than that is no safer, and the sick walk slowly.",
+	Defs.SICK_HOUSE: "The sick walk here and stay until they are well. Fewer die, and nurses, whom you hire, get them well sooner. Sickness spreads from it to homes and wells within 60 feet, but farther than that is no safer.",
 	Defs.WORKSHOP: "Hire carpenters, who look over every building in town and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.FIELD: "Peas, corn, beans or wheat, each in its season. Dark earth is best.",
 	Defs.HOG_PEN: "Send its hogs out to clear stumps and make ground rich, over and over. At home they give a little pork.",
@@ -785,6 +785,9 @@ const CAUSES := {
 const GROUPS := {Health.Group.WATER: "foul water", Health.Group.AIR: "bad air", Health.Group.COLD: "the cold", Health.Group.CAUGHT: "each other"}
 
 
+const CURES := {Health.Group.WATER: "a good well", Health.Group.AIR: "keeping off marsh, away from hogs, and burying the dead", Health.Group.COLD: "a roof and a fire"}
+
+
 ## What the four do to a building, and what a building that does it would do to so many.
 const SUFFERS := {
 	Nuisance.Kind.HOGS: "Too close to the hogs. People here would fall sick more often",
@@ -819,6 +822,21 @@ static func nearby(sim: Colony, plan: Building) -> String:
 	if FOULS.has(nuisance) and harmed.all(func(each: Building) -> bool: return each.kind == Defs.WELL):
 		return "the %s would foul the well" % FOULS[nuisance]
 	return DOES[nuisance] % ("the %s" % harmed[0].title().to_lower() if harmed.size() == 1 else "%d buildings" % harmed.size())
+
+
+## Those with no bed in a sick tent, and how many more tents would take them.
+static func bedless(count: int) -> String:
+	var tents := ceili(count / float(Needs.SEATS[Defs.SICK_TENT]))
+	return "Full. %s sick %s no bed. Build %s" % ["1 more" if count == 1 else "%d more" % count, "has" if count == 1 else "have", "another tent" if tents == 1 else "%d more tents" % tents]
+
+
+## What made most of the sick so, if no tent can stop it, and what could, or "".
+static func not_for_a_tent(sim: Colony) -> String:
+	var counts := Health.groups(sim)
+	if counts.is_empty():
+		return ""
+	var worst: Health.Group = counts.keys()[0]
+	return "" if worst == Health.Group.CAUGHT or counts[worst] * 2 <= Health.count_sick(sim) else "Most of the sick got it from %s. A tent can't stop that, but %s can" % [GROUPS[worst], CURES[worst]]
 
 
 static func sick_from(settler: Settler) -> String:

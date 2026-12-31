@@ -3,9 +3,8 @@ extends Node3D
 ## and asks what is under the mouse only through this. Places are given as points on the
 ## screen, or as cells.
 
+const Asks := preload("res://scripts/view/asks.gd")
 const Palette := preload("res://scripts/view/palette.gd")
-const Repairs := preload("res://scripts/sim/repairs.gd")
-const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const BuildingModels := preload("res://scripts/view/map/building_models.gd")
@@ -18,12 +17,6 @@ const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Crews := preload("res://scripts/sim/crews.gd")
-const Crops := preload("res://scripts/sim/crops.gd")
-const Food := preload("res://scripts/sim/food.gd")
-const Households := preload("res://scripts/sim/households.gd")
-const Kitchens := preload("res://scripts/sim/kitchens.gd")
-const Hauling := preload("res://scripts/sim/hauling.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const DustView := preload("res://scripts/view/map/dust_view.gd")
 const PEGS_HANG := Vector2(0.9, 0.12)  ## How high new pegs hang to begin with, and for how many seconds,
@@ -65,9 +58,6 @@ const Sight := preload("res://scripts/sim/sight.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
 const SeasonView := preload("res://scripts/view/map/season_view.gd")
 const SignsView := preload("res://scripts/view/map/signs_view.gd")
-const Water := preload("res://scripts/sim/water.gd")
-const Winter := preload("res://scripts/sim/winter.gd")
-const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 const YardsView := preload("res://scripts/view/map/yards_view.gd")
@@ -584,7 +574,7 @@ func sign_clicked(screen: Vector2) -> int:
 	return signs.clicked(screen).get_slice(" ", 1).to_int()
 
 
-## What the buildings ask for, as the name of a sign, its kind and the building. Working it out takes long in a big
+## What the buildings ask for. See Asks.all(). Working it out takes long in a big
 ## town, so while time passes it is only done a few times a second.
 func _find_asked(sim: Colony) -> void:
 	var now := Vector2i(sim.tick_count, sim.revision)
@@ -594,47 +584,20 @@ func _find_asked(sim: Colony) -> void:
 	_asked_as_of = now
 	_asked_at = Time.get_ticks_msec()
 	_asked_watered = watered.duplicate()
-	_asked.clear()
-	var is_out_of_graves := Burial.needs_another(sim)
-	var unsown := Crops.undecided(sim)
-	var wasteful := Food.most_wasteful(sim)
-	var busy: Dictionary[int, bool] = {}
-	for building in sim.buildings:
-		var found: Array = []
-		if Crews.needs_people(sim, building):
-			found = ["people", Signs.Kind.NEEDS_PEOPLE]
-		elif Woodcutting.needs_trees(sim, building):
-			found = ["trees", Signs.Kind.NEEDS_TREES]
-		elif building.kind == Defs.LANDING and Hauling.is_left_out(sim):
-			found = ["store", Signs.Kind.NEEDS_STORE]
-		elif is_out_of_graves and Burial.is_full(building):
-			found = ["graves", Signs.Kind.GRAVES_FULL]
-		elif Kitchens.is_redundant(sim, building):
-			found = ["redundant", Signs.Kind.NOT_NEEDED]
-		elif Winter.needs_wood(sim, building):
-			found = ["wood", Signs.Kind.NEEDS_WOOD]
-		elif unsown.has(building):
-			found = ["sow", Signs.Kind.NEEDS_SEED]
-		elif building == wasteful:
-			found = ["much", Signs.Kind.TOO_MUCH]
-		elif Water.needs_a_well(sim, building) and not watered.has(building.id):
-			found = ["well", Signs.Kind.NEEDS_WELL]
-		if not found.is_empty():
-			_asked.append(["%s %d" % [found[0], building.id], found[1], building])
-			busy[building.id] = found[0] in ["people", "trees", "wood", "well", "redundant"]
-	for building in Repairs.neglected(sim):
-		if not busy.get(building.id, false):
-			_asked.append(["mend %d" % building.id, Signs.Kind.NEEDS_MENDING, building])
+	_asked = Asks.all(sim, watered)
 
 
 func _hang_signs(sim: Colony, camp_id: int) -> void:
 	sim.at_a_glance(func() -> void: _find_asked(sim))
+	var over_it: Dictionary[int, int] = {}  # One above another, if a building has more than one.
 	for each: Array in _asked:
-		var building: Building = each[2]
+		var building: Building = each[1]
 		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
-		if each[1] == Signs.Kind.NEEDS_MENDING and building.kind == Defs.PALISADE and not building.up.is_empty():
+		if each[0] == Signs.Kind.NEEDS_MENDING and building.kind == Defs.PALISADE and not building.up.is_empty():
 			over = land.place(Vector2(building.up.keys()[building.up.size() / 2])) + Vector3.UP * WALL_SIGN
-		signs.hang(each[0], each[1], eye, over, 1.0, true)
+		over += Vector3.UP * 1.5 * over_it.get(building.id, 0)
+		over_it[building.id] = over_it.get(building.id, 0) + 1
+		signs.hang("%s %d" % [Asks.NAMES[each[0]], building.id], each[0], eye, over, 1.0, true, each[2])
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
 	for spot in sim.map.fields:

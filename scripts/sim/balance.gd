@@ -588,6 +588,7 @@ const SICK_DAYS := Vector2i(10, 20)
 ## and walking.
 const SICK_WORKS := 25
 const SICK_WALKS := 50
+const WARD_FAR := 3.5  ## Days that the sick may take to a sick tent or sick house before the player is told that it is too far. The player reads whole days, so this is where 3 becomes 4.
 ## Chances in a hundred of dying of it, and how much more without a home or food.
 const SICK_DIES := 20
 const SICK_DIES_OUTSIDE := 10  ## Or in a home with no fire in winter.

@@ -435,7 +435,7 @@ const DEFS := {
 	# Somewhere for the sick to lie away from everyone else, and no more than that. It is made into a sick house. See upgrades.gd.
 	SICK_TENT: {
 		"name": "Sick tent",
-		"size": Vector2i(3, 2),
+		"size": Vector2i(2, 2),
 		"timber": 6,
 		"work": 6 * B.TICKS_PER_DAY,
 		"workers": 4,
@@ -450,7 +450,7 @@ const DEFS := {
 	# A long room of beds. In 1611 they built one at Henrico with eighty of them. See needs.gd.
 	SICK_HOUSE: {
 		"name": "Sick house",
-		"size": Vector2i(3, 2),
+		"size": Vector2i(2, 2),
 		"timber": 30,
 		"work": 70 * B.TICKS_PER_DAY,
 		"workers": 10,

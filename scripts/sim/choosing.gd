@@ -143,7 +143,7 @@ static func is_urgent(sim: Colony, building: Building) -> bool:
 	if is_asked_for(building) and building.job() != Defs.Job.GUARD:
 		return false
 	match building.job():
-		Defs.Job.BURY, Defs.Job.COOK:
+		Defs.Job.BURY, Defs.Job.COOK, Defs.Job.MOVE:  # Food left at the landing place spoils in the open.
 			return true
 		Defs.Job.FARM:
 			return building.crop.state == Crop.State.RIPE or building.crop.state == Crop.State.NONE and Farming.can_plant(sim, building) or Crops.is_food(building.crop.kind) and Food.days_of_food(sim) < LOW_FOOD

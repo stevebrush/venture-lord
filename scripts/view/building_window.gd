@@ -17,6 +17,9 @@ signal seeds_asked(field: Building)  ## The player wants to choose what is sown 
 signal person_shown(id: int)  ## The player wants to know who someone there is.
 signal spoilage_asked  ## The player wants to know why food goes bad.
 
+const Asks := preload("res://scripts/view/asks.gd")
+const Signs := preload("res://scripts/view/map/signs.gd")
+const AskNotes := preload("res://scripts/view/ask_notes.gd")
 const UpgradeStrip := preload("res://scripts/view/upgrade_strip.gd")
 const Children := preload("res://scripts/sim/children.gd")
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
@@ -112,6 +115,7 @@ var _tab := Tab.OVERVIEW
 var _tabs: Dictionary[int, Button] = {}
 var _tab_line: Container
 var upgrades := UpgradeStrip.new()  ## What can be added to it.
+var asks := AskNotes.new(WIDTH)  ## The signs that hang over it, and why.
 var _tab_dots: Dictionary[int, Control] = {}
 var _about: Label  ## What it is for.
 var _page: VBoxContainer  ## Everything on the first tab that isn't a button.
@@ -416,7 +420,11 @@ func _show_building_state() -> void:
 	upgrades.show_state(_sim, _building)
 	_show_tabs(rows)
 	upgrades.visible = upgrades.visible and _tab == Tab.OVERVIEW
-	_status.visible = _status.visible and _tab == Tab.OVERVIEW
+	if _is_plan() or _tab != Tab.OVERVIEW:
+		asks.hide()
+	else:
+		asks.show_state(_sim, _building)
+	_status.visible = _status.visible and _tab == Tab.OVERVIEW and not (_sim.picks_work and asks.visible and _is_said_above())
 	_show_verdict()
 	if _tab == Tab.UPKEEP:
 		rows = UpkeepPage.rows_for(_sim, _building, func(command: Dictionary) -> void: ordered.emit(command))
@@ -455,6 +463,11 @@ func _show_building_state() -> void:
 	_asked.visible = _asked.visible and not _asking
 	if _asking:
 		_question_text.text = _dismantling_text()
+
+
+## Whether a sign's own words already say what the building is doing, or why it isn't.
+func _is_said_above() -> bool:
+	return Asks.of(_sim, _building).any(func(kind: Signs.Kind) -> bool: return kind in [Signs.Kind.NEEDS_PEOPLE, Signs.Kind.NEEDS_TREES, Signs.Kind.NEEDS_MENDING, Signs.Kind.NOT_NEEDED])
 
 
 func _show_tabs(rows: Array[Dictionary]) -> void:
@@ -602,6 +615,8 @@ func _clearing_rows() -> Array[Dictionary]:
 func _waste_rows() -> Array[Dictionary]:
 	if not Food.wastes_catch(_sim):
 		return [{"heading": "Waste", "text": "None. The cooks can use all of it"}] if _sim.picks_work else []
+	if _sim.picks_work and Asks.of(_sim, _building).has(Signs.Kind.TOO_MUCH):  # The sign at the top says it.
+		return []
 	return [{"heading": "Waste", "tint": Widgets.WAX, "text": "More fish and venison is coming in than the cooks can use.\nHave fewer people here, or a smokehouse near the stores"}]
 
 
@@ -800,12 +815,12 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Sleep", "text": _camped_text()})
 	var sickened: Array[String] = []
 	for each in Health.sources(_sim) if _sim.picks_work else []:
-		if each["place"] == _building.id:
+		if each["place"] == _building.id and each["count"] < Asks.MANY_SICK:  # More of them have a sign.
 			sickened.append("%d caught it here" % each["count"] if each["group"] == Health.Group.CAUGHT else "%d sick from %s" % [each["count"], Widgets.GROUPS[each["group"]]])
-	if sickened.is_empty() and _sim.picks_work and _building.kind in Defs.SHARED_HOMES:
+	if not sickened.is_empty():
+		rows.append({"heading": "Sickness", "text": ", ".join(sickened)})
+	elif _sim.picks_work and _building.kind in Defs.SHARED_HOMES and not Asks.of(_sim, _building).any(func(kind: Signs.Kind) -> bool: return kind in Signs.SICKENS.values()):
 		rows.append({"heading": "Sickness", "text": "Nobody has caught any here"})
-	elif not sickened.is_empty():
-		rows.append({"heading": "Sickness", "text": ", ".join(sickened), "tint": Widgets.WAX})
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text()})
 	if _building.job() == Defs.Job.MEND:
@@ -820,10 +835,16 @@ func _finished_rows() -> Array[Dictionary]:
 	if PublicHouse.is_one(_building):
 		rows.append_array(_ale_rows())
 	if _building.kind in Defs.WARDS and _building.done and not _building.upgrading:
-		var at_home := Needs.sick_at_home(_sim)
+		var bedless := Needs.without_a_bed(_sim)
 		var coming := Needs.visitors(_sim, _building).size()
 		var lying := Needs.patients(_sim, _building)
-		rows.append({"heading": "Beds", "text": "%d of %d taken%s%s" % [lying, Needs.SEATS[_building.kind], ", and %d on the way" % (coming - lying) if coming > lying else "", "\nNobody is sick at home" if at_home == 0 else "\n%d sick at home, where others may catch it" % at_home], "tint": Widgets.WAX if at_home > 0 and coming >= Needs.SEATS[_building.kind] else Widgets.INK})
+		rows.append({"heading": "Beds", "text": "%d in bed, %d walking here, %d free%s" % [lying, coming - lying, Needs.SEATS[_building.kind] - coming, "\n" + Widgets.bedless(bedless) if bedless > 0 and not Asks.of(_sim, _building).has(Signs.Kind.NO_SICK_BED) else ""]})
+		var walk := Needs.walk_to_ward(_sim, _building.rect())
+		var is_far := walk < 0.0 or walk > B.WARD_FAR
+		rows.append({"heading": "Walk", "text": "The sick can't get here" if walk < 0.0 else "%s from the middle of town, for the sick%s" % [Widgets.sentence(Widgets.about(walk)), ".\nToo far: they can infect others until they arrive" if is_far else ""], "tint": Widgets.AMBER if is_far else Widgets.INK})
+		var cause := Widgets.not_for_a_tent(_sim)
+		if cause != "":
+			rows.append({"heading": "Cause", "text": cause, "tint": Widgets.AMBER})
 		if _building.kind == Defs.SICK_HOUSE:
 			rows.append({"heading": "Nursing", "text": "The sick get well twice as fast, and half as many die" if Needs.is_kept(_sim, _building) else "Nobody nurses them. Only the beds help"})
 		if _building.boggy and _building.kind == Defs.SICK_HOUSE:
@@ -1634,6 +1655,7 @@ func _make_overview() -> void:
 		_tab_dots[tab] = Widgets.dot(_tabs[tab])
 	_overview.add_child(upgrades)
 	_add_buttons()
+	_overview.add_child(asks)  # Under the buttons, which it would move as it comes and goes.
 	_about = _paragraph()
 	_overview.add_child(_about)
 	var top := HBoxContainer.new()

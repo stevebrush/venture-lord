@@ -3,6 +3,9 @@ extends "res://tests/test_staff.gd"
 
 const Health := preload("res://scripts/sim/health.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
+const Asks := preload("res://scripts/view/asks.gd")
+const Signs := preload("res://scripts/view/map/signs.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -109,3 +112,26 @@ func test_sickness_beds() -> void:
 	_run(sim, 3)
 	check_eq(Needs.visitors(sim, ward).size(), beds, "beds taken")
 	check(Needs.sick_at_home(sim) >= 3, "nobody is sick at home")
+
+
+## Once every tent is full, one sign says how many have no bed. How long the walk is goes by how far off a tent is.
+func test_sickness_full_tents_ask_for_more() -> void:
+	var sim := _town()
+	var near := _built(sim, Defs.SICK_TENT, 12)
+	var far := _built(sim, Defs.SICK_TENT, 30)
+	sim.needs_off = false
+	check(Needs.walk_to_ward(sim, near.rect()) > 0.0, "it takes the sick no time")
+	check(Needs.walk_to_ward(sim, far.rect()) > Needs.walk_to_ward(sim, near.rect()), "the farther one is no longer a walk")
+	var beds: int = Needs.SEATS[Defs.SICK_TENT] * 2
+	for i in beds:
+		Health.fall_sick(sim, sim.settlers[i], Settler.Cause.WATER, Vector2i(30, 30))
+	_run(sim, 1)
+	check_eq(Needs.without_a_bed(sim), 0, "without a bed while there is room")
+	for i in 4:
+		Health.fall_sick(sim, sim.settlers[beds + i], Settler.Cause.WATER, Vector2i(30, 30))
+	sim.revision += 1
+	var asked := Asks.all(sim, []).filter(func(one: Array) -> bool: return one[0] == Signs.Kind.NO_SICK_BED)
+	check_eq(asked, [[Signs.Kind.NO_SICK_BED, near, Needs.without_a_bed(sim)]], "the signs")
+	check(Needs.without_a_bed(sim) >= 4, "everyone has a bed")
+	check_eq(Widgets.bedless(12), "Full. 12 more sick have no bed. Build 2 more tents", "what it says")
+	check(Widgets.not_for_a_tent(sim).contains("foul water"), "it doesn't say what a tent can't stop")

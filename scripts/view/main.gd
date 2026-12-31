@@ -165,6 +165,8 @@ var _spot_problem := ""
 var _way_text := ""  ## Whose way a building would be in, where it is being placed,
 var _way_for := Rect2i()  ## and the place that was worked out for.
 var _spot_color := Outline.GOOD
+var _ward_walk := 0.0  ## Days that the sick would take to the sick tent being placed,
+var _ward_walk_for := []  ## and what that was worked out for.
 
 @onready var _map: MapView = $Map
 @onready var _weather: WeatherView = $Weather
@@ -1585,7 +1587,7 @@ func _show_needs(cell: Vector2i) -> void:
 	_map.sick_from.clear()
 	_sickening.clear()
 	_givers.clear()
-	_map.is_quiet = placing != "" or _view != NeedToggles.NONE
+	_map.is_quiet = placing != "" or _view != NeedToggles.NONE and not _shows_chosen()  # The signs over what is chosen are in its window too.
 	_map.worth.hide()
 	_map.reached.hide()
 	if _view == NeedToggles.NONE or _shows_chosen():  # One thing at a time: what is chosen comes first.
@@ -1842,10 +1844,21 @@ func _color_for(plan: Building) -> Color:
 	return Outline.POOR if _has_drawback(plan) else Outline.GOOD
 
 
+## Whether the sick would take too long to a sick tent here. It is kept, as finding the way takes a moment.
+func _is_ward_far(plan: Building) -> bool:
+	var now := [plan.rect(), sim.revision, sim.day()]
+	if now != _ward_walk_for:
+		_ward_walk_for = now
+		_ward_walk = Needs.walk_to_ward(sim, plan.rect())
+	return _ward_walk < 0.0 or _ward_walk > B.WARD_FAR
+
+
 ## Whether a building could go where it is, but wouldn't do as well as it might:
 ## food would spoil, or corn would do badly or not grow this year. What it would do to others is no fault of the place either: red
 ## arrows and a line in the window say that. Foul water is no fault of the ground for a cook fire, as a well mends it.
 func _has_drawback(plan: Building) -> bool:
+	if plan.kind in Defs.WARDS and sim.picks_work and (_is_ward_far(plan) or not Nuisance.harmed_by(sim, plan.kind, plan.rect()).is_empty()):
+		return true
 	return Widgets.too_close(sim, plan) != "" or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.kind == Defs.HOMESTEAD and not Homesteads.is_good_place(sim, plan)
 	) or (
@@ -1900,7 +1913,16 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 				return "A green hollow: sweet water all the year round"
 			return "Ordinary ground: better than the shore, but it may turn in hot weather"
 		if _kind in Defs.WARDS:
-			return "Marsh: a sick house here would do half as much good" if _plan_at(cell).boggy else "Dry ground, healthy to lie sick on"
+			var ward := _plan_at(cell)
+			var is_far := _is_ward_far(ward)
+			var walk := "%s for the sick to walk here" % Widgets.sentence(Widgets.about(_ward_walk))
+			if ward.boggy:
+				return "Marsh: a sick house here would do half as much good"
+			if not Nuisance.harmed_by(sim, ward.kind, ward.rect()).is_empty():
+				return "Too close to a home or a well. Just outside the line is far enough"
+			if is_far:
+				return "The sick can't get here" if _ward_walk < 0.0 else walk + ". That is too long. Come closer to town"
+			return walk + ". Far enough from homes and wells"
 		if _kind == Defs.NINE_PINS:
 			return "Those who sleep inside the line would come to play"
 		if _kind == Defs.PUBLIC_HOUSE:

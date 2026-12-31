@@ -86,6 +86,8 @@ static func why_urgent(sim: Colony, building: Building) -> String:
 			return "Lumber is low"
 		Defs.Job.COOK:
 			return "Everyone has to eat"
+		Defs.Job.MOVE:
+			return "Food is spoiling in the open"
 		Defs.Job.NURSE:
 			return "People are sick"
 		Defs.Job.MEND:

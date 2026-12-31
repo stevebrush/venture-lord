@@ -1,0 +1,171 @@
+extends RefCounted
+## What buildings ask of the player: the sign that hangs over each on the map, and why it does, for its window. Both come from
+## here, so that they always agree. A new sign over a building goes here, with its reason.
+
+const Building := preload("res://scripts/sim/building.gd")
+const Burial := preload("res://scripts/sim/burial.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
+const Colony := preload("res://scripts/sim/colony.gd")
+const Crews := preload("res://scripts/sim/crews.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
+const Defs := preload("res://scripts/sim/building_defs.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
+const Food := preload("res://scripts/sim/food.gd")
+const Hauling := preload("res://scripts/sim/hauling.gd")
+const Health := preload("res://scripts/sim/health.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
+const Nuisance := preload("res://scripts/sim/nuisance.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const Signs := preload("res://scripts/view/map/signs.gd")
+const Staff := preload("res://scripts/sim/staff.gd")
+const Water := preload("res://scripts/sim/water.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+const Winter := preload("res://scripts/sim/winter.gd")
+const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
+
+## What each sign is called on the map. One that is broken shows that too, unless it has one of BUSY.
+const NAMES := {
+	Signs.Kind.NEEDS_PEOPLE: "people", Signs.Kind.NEEDS_TREES: "trees", Signs.Kind.NEEDS_STORE: "store", Signs.Kind.GRAVES_FULL: "graves",
+	Signs.Kind.NOT_NEEDED: "redundant", Signs.Kind.NEEDS_WOOD: "wood", Signs.Kind.NEEDS_SEED: "sow", Signs.Kind.TOO_MUCH: "much",
+	Signs.Kind.NEEDS_WELL: "well", Signs.Kind.NEEDS_MENDING: "mend",
+	Signs.Kind.SICK_WATER: "ill_water", Signs.Kind.SICK_AIR: "ill_air", Signs.Kind.SICK_COLD: "ill_cold", Signs.Kind.SICK_CAUGHT: "ill_caught",
+	Signs.Kind.NO_SICK_BED: "no_sick_bed",
+}
+const MANY_SICK := 3  ## So many who fell sick at one place, of one thing, before a sign says so. The map has all of them when asked.
+const BUSY: Array[Signs.Kind] = [Signs.Kind.NEEDS_PEOPLE, Signs.Kind.NEEDS_TREES, Signs.Kind.NEEDS_WOOD, Signs.Kind.NEEDS_WELL, Signs.Kind.NOT_NEEDED]
+const SICKENED := {
+	Health.Group.WATER: "from foul water. A well with good water would stop it",
+	Health.Group.AIR: "from bad air. Marsh, hogs and the unburied dead all foul it",
+	Health.Group.COLD: "from the cold. They need a roof and a fire",
+	Health.Group.CAUGHT: "from others they were with. A sick tent takes them in, so that fewer catch it",
+}
+
+
+## Every sign there should be, as its kind, the building and a number to go with it, or 0. Those `watered` have a sign of their own while a well is placed.
+static func all(sim: Colony, watered: Array[int]) -> Array[Array]:
+	var asked: Array[Array] = []
+	var known := _known(sim)
+	for building in sim.buildings:
+		for kind in _of(sim, building, known):
+			if kind != Signs.Kind.NEEDS_WELL or not watered.has(building.id):
+				asked.append([kind, building, known["bedless"] if kind == Signs.Kind.NO_SICK_BED else _sick_there(sim, building, kind)])
+	return asked
+
+
+## Those over one building.
+static func of(sim: Colony, building: Building) -> Array[Signs.Kind]:
+	return _of(sim, building, _known(sim))
+
+
+## What is worked out for the whole colony at once.
+static func _known(sim: Colony) -> Dictionary:
+	return {"graves": Burial.needs_another(sim), "unsown": Crops.undecided(sim), "wasteful": Food.most_wasteful(sim), "neglected": Repairs.neglected(sim), "bedless": Needs.without_a_bed(sim) if sim.picks_work else 0}
+
+
+static func _of(sim: Colony, building: Building, known: Dictionary) -> Array[Signs.Kind]:
+	var found: Array[Signs.Kind] = []
+	if Crews.needs_people(sim, building):
+		found.append(Signs.Kind.NEEDS_PEOPLE)
+	elif Woodcutting.needs_trees(sim, building):
+		found.append(Signs.Kind.NEEDS_TREES)
+	elif building.kind == Defs.LANDING and Hauling.is_left_out(sim):
+		found.append(Signs.Kind.NEEDS_STORE)
+	elif known["graves"] and Burial.is_full(building):
+		found.append(Signs.Kind.GRAVES_FULL)
+	elif Kitchens.is_redundant(sim, building):
+		found.append(Signs.Kind.NOT_NEEDED)
+	elif Winter.needs_wood(sim, building):
+		found.append(Signs.Kind.NEEDS_WOOD)
+	elif known["unsown"].has(building):
+		found.append(Signs.Kind.NEEDS_SEED)
+	elif building == known["wasteful"]:
+		found.append(Signs.Kind.TOO_MUCH)
+	elif Water.needs_a_well(sim, building):
+		found.append(Signs.Kind.NEEDS_WELL)
+	if known["neglected"].has(building) and (found.is_empty() or found[0] not in BUSY):
+		found.append(Signs.Kind.NEEDS_MENDING)
+	if known["bedless"] >= MANY_SICK and building.kind in Defs.WARDS and Needs.open_wards(sim)[0] == building:  # Over one is enough.
+		found.append(Signs.Kind.NO_SICK_BED)
+	for group: Health.Group in Signs.SICKENS:
+		var kind: Signs.Kind = Signs.SICKENS[group]
+		if _sick_there(sim, building, kind) >= MANY_SICK and not (kind == Signs.Kind.SICK_WATER and found.has(Signs.Kind.NEEDS_WELL)):  # One drop is enough.
+			found.append(kind)
+	return found
+
+
+## How many who are sick now fell sick at a place of what a sign stands for.
+static func _sick_there(sim: Colony, building: Building, kind: Signs.Kind) -> int:
+	if not sim.picks_work or kind not in Signs.SICKENS.values():
+		return 0
+	var count := 0
+	for source in Health.sources(sim):
+		if source["place"] == building.id and Signs.SICKENS[source["group"]] == kind:
+			count += int(source["count"])
+	return count
+
+
+## Everything to say of one building, as a "sign" and a "text".
+static func notes(sim: Colony, building: Building) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for kind in of(sim, building):
+		found.append({"sign": kind, "text": why(sim, building, kind)})
+	return found
+
+
+## What is wrong, and what the player could do about it.
+static func why(sim: Colony, building: Building, kind: Signs.Kind) -> String:
+	match kind:
+		Signs.Kind.NEEDS_PEOPLE:
+			return _why_nobody(sim, building)
+		Signs.Kind.NEEDS_TREES:
+			return "No trees left in reach. Take this camp down, and build one closer to the woods"
+		Signs.Kind.NEEDS_STORE:
+			if Hauling.needs_a_storehouse(sim):
+				return "Food lies in the open here and spoils fast, and every storehouse is full. Build another"
+			return "Food lies in the open here and spoils fast. Nobody is free yet to carry it to a storehouse"
+		Signs.Kind.GRAVES_FULL:
+			return "Every grave is taken, and the dead lie about. Build another graveyard"
+		Signs.Kind.NOT_NEEDED:
+			return "The kitchen feeds everyone near here. Take this fire down, as it only burns wood"
+		Signs.Kind.NEEDS_WOOD:
+			return "No firewood, so people here are cold and fall sick. There is no lumber to spare for it"
+		Signs.Kind.NEEDS_SEED:
+			return "Nothing is planted. Choose the seeds under Settings"
+		Signs.Kind.TOO_MUCH:
+			return "More fish and meat comes in than the cooks can use, and it goes bad. Have fewer people here, or build a smokehouse"
+		Signs.Kind.NEEDS_WELL:
+			return _why_foul(sim, building)
+		Signs.Kind.NEEDS_MENDING:
+			if building.is_ruin():
+				return "It has fallen in. Rebuild it, or take it down"
+			return "Broken down, and there is no carpenter to fix it. Hire one at a workshop"
+		Signs.Kind.NO_SICK_BED:
+			return Widgets.bedless(Needs.without_a_bed(sim))
+		_ when kind in Signs.SICKENS.values():
+			return "%s fell sick here %s" % [Widgets.sentence(Widgets.people(_sick_there(sim, building, kind))), SICKENED[Signs.SICKENS.find_key(kind)]]
+	return ""
+
+
+static func _why_nobody(sim: Colony, building: Building) -> String:
+	if Staff.is_place(sim, building):
+		return "Nobody works here. People don't come by themselves: you have to hire them"
+	if not sim.picks_work:
+		return "It needs more people" if not sim.workers_at(building.id).is_empty() else "Nobody works here"
+	var nobody := "Nobody has come to %s" % ("take it down" if building.dismantling else "work here" if building.done else "build it")
+	match Choosing.held(sim, building):
+		Choosing.Held.FAR:
+			return "%s, as it is too remote. Build somewhere to eat, sleep or pray near it" % nobody
+		Choosing.Held.OFF:
+			return "%s. Those with no work are resting after a shift" % nobody
+	return "%s. Everyone is busy elsewhere. Close another place, or have fewer work there" % nobody
+
+
+static func _why_foul(sim: Colony, building: Building) -> String:
+	var well: Building = Water.used_at(sim, building).get("well")
+	if well == null:
+		return "People here drink foul water, and fall sick from it. Dig a well nearby"
+	var fouled := Nuisance.in_well(sim, well)
+	if fouled != Nuisance.Kind.NONE:
+		return "The well they use here is foul, as it is too close to the %s. Dig one farther from there" % Widgets.FOULS[fouled]
+	return "The well they use here has gone bad. Dig another nearby"

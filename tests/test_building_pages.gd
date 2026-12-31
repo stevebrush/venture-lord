@@ -1,6 +1,9 @@
 extends "res://tests/test_colony.gd"
 ## The pages of a building's window where people choose their own work, what is counted for them, and huts and brick walls.
 
+const Asks := preload("res://scripts/view/asks.gd")
+const Choosing := preload("res://scripts/sim/choosing.gd")
+const Signs := preload("res://scripts/view/map/signs.gd")
 const BuildingWindow := preload("res://scripts/view/building_window.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
@@ -202,3 +205,61 @@ func test_pages_keep_their_height() -> void:
 		check_eq(shrank, 0, "how often the window of a %s shrank" % kind)
 		check_eq(window.upgrades.get_index(), 1, "the upgrades come right under the tabs")
 		window.queue_free()
+
+
+## Whatever sign hangs over a building, its window shows the same one, and says why.
+func test_pages_say_what_the_sign_is_for() -> void:
+	var sim := _with([Defs.WORKSHOP, Defs.COOK_FIRE, Defs.BUNKHOUSE])
+	var shop := _of(sim, Defs.WORKSHOP)
+	var fire := _of(sim, Defs.COOK_FIRE)
+	var home := _of(sim, Defs.BUNKHOUSE)
+	home.broken = true
+	fire.missed = Choosing.MISSED
+	for id in sim.workers_at(fire.id):
+		sim.settler_by_id(id).site = 0
+	sim.revision += 1
+	for each: Array in [[shop, Signs.Kind.NEEDS_PEOPLE, "hire"], [home, Signs.Kind.NEEDS_MENDING, "carpenter"], [fire, Signs.Kind.NEEDS_PEOPLE, "Nobody has come"]]:
+		check_eq(Asks.of(sim, each[0]), [each[1]] as Array[Signs.Kind], "the sign over the %s" % each[0].kind)
+		check(Asks.all(sim, []).any(func(one: Array) -> bool: return one[0] == each[1] and one[1] == each[0]), "the map has none over the %s" % each[0].kind)
+		var window := _window(sim, each[0])
+		check(window.asks.says().size() == 1 and window.asks.says()[0].contains(each[2]), "the %s's window says %s" % [each[0].kind, window.asks.says()])
+		window.free()
+	home.broken = false
+	for count: int in [Asks.MANY_SICK - 1, Asks.MANY_SICK]:
+		for i in count:
+			sim.settlers[i].sick = 5
+			sim.settlers[i].sick_of = Settler.Cause.WATER
+			sim.settlers[i].sick_at = home.id
+		sim.revision += 1
+		var is_on_map := Asks.all(sim, []).any(func(one: Array) -> bool: return one == [Signs.Kind.SICK_WATER, home, count])
+		var with_them := _window(sim, home)
+		check_eq([is_on_map, with_them.asks.says().size()], [count == Asks.MANY_SICK, int(count == Asks.MANY_SICK)], "a sign on the map, and in the window, with %d sick" % count)
+		with_them.free()
+	var window := _window(sim, home)
+	check(window.asks.says()[0].contains("fell sick here from foul water"), "of the sick it says %s" % [window.asks.says()])
+	for i in Asks.MANY_SICK:
+		sim.settlers[i].sick = 0
+	sim.revision += 1
+	sim.tick()
+	window.refresh()
+	check(window.asks.says().is_empty(), "with nothing wrong it says %s" % [window.asks.says()])
+	window.free()
+	for kind: Signs.Kind in Asks.NAMES:
+		check(Asks.why(sim, fire, kind) != "", "no reason for %s" % Signs.Kind.find_key(kind))
+
+
+## However remote the landing place is, people empty it as soon as there is a storehouse with room.
+func test_pages_landing_is_emptied() -> void:
+	var sim := _with([Defs.LUMBER_CAMP])
+	var landing := sim.buildings[0]
+	landing.add(B.Good.FOOD, 60)
+	_run(sim, 2)
+	check(sim.workers_at(landing.id).is_empty(), "they carry food with nowhere to take it")
+	_place(sim, sim.map.landing + sim.map.inland() * 20, Defs.STOREHOUSE)
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	var had := landing.fresh()
+	check(Choosing.is_urgent(sim, landing) and not Choosing.is_too_far(sim, landing), "it can wait, or is too remote")
+	_run(sim, 1)
+	check_eq(sim.workers_at(landing.id).size(), Choosing.CARRIERS, "people carrying from it a day later")
+	_run(sim, 5)
+	check(landing.fresh() <= had * 3 / 4, "%d of %d barrels still lie at the landing place" % [landing.fresh(), had])

@@ -154,7 +154,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_sick_tent(maker, size, stage)
 		Defs.SICK_HOUSE:
 			_house(maker, thatch, size, 0.68, 1.40, Color(0.80, 0.77, 0.69), stage, false)
-			_side_windows(maker, size, stage, [-0.80, 0.0, 0.80])
+			_side_windows(maker, size, stage, [-0.42, 0.42])
 			if stage == STAGES:  # A bed outside, for the sun.
 				var at := Vector3(0.62, 0.0, size.y / 2.0 + 0.02)
 				maker.box(at + Vector3(0, 0.15, 0), Vector3(0.62, 0.05, 0.28), TIMBER)
@@ -1579,9 +1579,9 @@ func _sick_tent(maker: Maker, size: Vector2, stage: int) -> void:
 		return
 	for i in 3:  # The pallets, of which the ones by the front show.
 		for side: float in [-1.0, 1.0]:
-			var at := Vector3(half.x * (0.72 - i * 0.62), 0.0, side * half.y * 0.55)
-			maker.box(at + Vector3(0.0, 0.06, 0.0), Vector3(0.62, 0.08, 0.26), Color(0.72, 0.70, 0.64))
-			maker.box(at + Vector3(-0.22, 0.12, 0.0), Vector3(0.14, 0.06, 0.20), Color(0.88, 0.86, 0.81))
+			var at := Vector3(half.x * (0.68 - i * 0.62), 0.0, side * half.y * 0.54)
+			maker.box(at + Vector3(0.0, 0.06, 0.0), Vector3(0.28, 0.08, 0.60), Color(0.72, 0.70, 0.64))
+			maker.box(at + Vector3(0.0, 0.12, -side * 0.21), Vector3(0.21, 0.06, 0.14), Color(0.88, 0.86, 0.81))
 	if stage < STAGES:
 		return
 	var cloth := func(corners: Array, out: Vector3, shade: float) -> void:
