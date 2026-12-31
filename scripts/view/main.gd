@@ -232,6 +232,7 @@ func _ready() -> void:
 	_hud.build.set_pictures(_map.picture_of)
 	Unlocked.building_picture = _map.picture_of
 	Unlocked.trip_picture = _map.picture_of_trip
+	Unlocked.road_picture = _map.picture_of_road
 	_hud.building_chosen.connect(func(kind: String) -> void:
 		_hud.build.hide()
 		_choose_place_for(kind)

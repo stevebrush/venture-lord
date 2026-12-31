@@ -353,6 +353,11 @@ func picture_of_trip(goal: Expedition.Goal) -> Texture2D:
 	return _trips.of(_country, goal, _neighbors_met.call(), self)
 
 
+## And of a road.
+func picture_of_road() -> Texture2D:
+	return _trips.of_road(buildings.finished(Defs.HUT), self)
+
+
 # --- What is where -----------------------------------------------------------
 
 

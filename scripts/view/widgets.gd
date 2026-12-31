@@ -1403,7 +1403,7 @@ static func order_text(sim: Colony, order: int) -> String:
 ## What the colony is called, by Ranks.Rank, and what each brings.
 const RANKS: Array[String] = ["Camp", "Settlement", "Town", "Chartered town"]
 const RANK_BRINGS: Array[String] = [
-	"", "You can lay roads now, on which people walk twice as fast. Word of the place will bring others. A chaplain, a swineherd, a gunner, an interpreter, a turner, planters or a tobacco grower may offer to stay off the next ships.",
+	"", "Word of the place will bring others. A chaplain, a swineherd, a gunner, an interpreter, a turner, planters or a tobacco grower may offer to stay off the next ships.",
 	"London will send bigger ships, with twice as many people and as much copper. But the investors now want a profit, and tar and tobacco sell well.", "You have won.",
 ]
 
