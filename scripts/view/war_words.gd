@@ -70,7 +70,6 @@ const COMPLAINTS := {
 const OUTLOOKS := {
 	Battle.Order.STORM: ["They'd cut us to pieces.", "It could go either way.", "We'd likely get in, but men will be hurt.", "We'd get in, and out again."],
 }
-const DRILLED := ["Hardly any of them has fired a gun", "They know one end of a gun from the other", "Fairly well drilled", "Well drilled"]
 
 
 ## Lets there be fighting at a place, unless the game was started with --fighting=no.
@@ -558,7 +557,6 @@ static func guard_rows(sim: Colony, bulwark: Building) -> Array[Dictionary]:
 		covers = "%s of wall, each way" % Widgets.sentence(Widgets.feet(reach)).trim_suffix(".")
 		covers += "\nMore men would only make it stronger" if men >= W.MEN_TO_COVER else "\n%d men would keep people off twice as much" % W.MEN_TO_COVER
 	var rows := _with_arms(sim, [{"heading": "Protects", "text": covers}])
-	rows.append({"heading": "Drill", "text": drill(sim)})
 	return rows
 
 
@@ -567,11 +565,6 @@ static func _with_arms(sim: Colony, rows: Array[Dictionary]) -> Array[Dictionary
 	if not sim.picks_work:
 		rows.append({"heading": "Matchlocks", "text": "%d that nobody has" % Militia.arms_free(sim)})
 	return rows
-
-
-static func drill(sim: Colony) -> String:
-	var skill := Militia.average_skill(sim)
-	return DRILLED[0 if skill < 10 else 1 if skill < 35 else 2 if skill < 65 else 3]
 
 
 # --- The desk and the news ---------------------------------------------------
@@ -594,8 +587,9 @@ static func advice(sim: Colony) -> Array[String]:
 			said.append("They can walk round that wall to where we live. It has to go on until it's right round, or down into the water.")
 	elif Approach.way_to(sim, Approach.best_place(sim)) == Approach.Way.CLIMB:
 		said.append("There's wall that nobody protects, and they'll come over it there. It wants a bulwark, with two men on it who do nothing else." if Militia.on_walls(sim).size() < 2 or not Militia.guards(sim).is_empty() else "We've bulwarks, and nobody on them. A wall is only as good as the men who shoot from it.")
-	if not Militia.guards(sim).is_empty() and not Militia.on_walls(sim).is_empty() and not sim.war.drills and Militia.average_skill(sim) < 20:
-		said.append("Half of them couldn't hit the ship from the beach. Give me their Saturdays, and I'll drill them.")
+	var on_walls := Militia.on_walls(sim)
+	if sim.picks_work and not on_walls.is_empty() and not on_walls.any(func(each: Building) -> bool: return each.trained or each.training):
+		said.append("Half of them couldn't hit the ship from the beach. Put up something to shoot at by a bulwark, and I'll train the men there.")
 	if not _unguarded(sim).is_empty():
 		said.append("Nobody has a gun at the %s but what they hunt with, and it's too far for us to get to. A short wall there, with a bulwark, would give two men something to stand behind." % _unguarded(sim)[0].title().to_lower())
 	if Ambush.odds(sim) > 0 and sim.buildings.any(func(each: Building) -> bool:

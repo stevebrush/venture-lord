@@ -42,8 +42,6 @@ var settled_until := -1  ## The day until which they have been paid for the land
 var refused_on := -1000  ## The day the governor last refused them, or broke their word.
 var broke := 0  ## Times the governor's word was broken. It wears off.
 var arms := W.ARMS  ## Matchlocks.
-var drills := false  ## The men at the bulwarks drill on Saturdays.
-var skill: Dictionary[int, int] = {}  ## How well each is drilled, out of 100, by id.
 var killed := 0  ## Of theirs,
 var lost := 0  ## and of ours.
 var battle: Battle = null
@@ -60,14 +58,6 @@ func is_only_advice(place: int) -> bool:
 	return kind in ADVICE_ONLY or kind == Notice.RESULT and notices[place].get("quiet", false)
 
 
-func skill_of(id: int) -> int:
-	return skill.get(id, 0)
-
-
-func learn(id: int, gain: int) -> void:
-	skill[id] = mini(100, skill_of(id) + gain)
-
-
 func notice(kind: Notice, day: int, more := {}) -> void:
 	var given := {"kind": kind, "day": day}
 	given.merge(more)
@@ -75,12 +65,10 @@ func notice(kind: Notice, day: int, more := {}) -> void:
 
 
 func to_dict() -> Dictionary:
-	var ids := skill.keys()
-	ids.sort()
 	return {
 		"is_on": is_on, "temper": temper, "quarrel": quarrel, "attacks": attacks, "next_raid": next_raid, "last_raid": last_raid, "due": due,
 		"snipes": snipes, "next_snipe": next_snipe, "is_truce": is_truce, "peace_until": peace_until, "blood": blood, "taken": taken,
-		"arms": arms, "drills": drills, "skill": ids.map(func(id: int) -> Array: return [id, skill[id]]),
+		"arms": arms,
 		"fighters": fighters, "fighters_most": fighters_most, "town": town, "burnings": burnings, "burned_on": burned_on,
 		"gone_on": gone_on, "friends_on": friends_on, "demand": demand.duplicate(), "word": word.duplicate(), "asked": asked, "asked_on": asked_on,
 		"settled_until": settled_until, "refused_on": refused_on, "broke": broke,
@@ -92,7 +80,7 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary, whole: Callable) -> void:
 	if data.is_empty():  # Saved before there was any fighting.
 		return
-	for key: String in ["is_on", "is_truce", "drills"]:
+	for key: String in ["is_on", "is_truce"]:
 		set(key, data[key])
 	lay = null
 	temper = int(data["temper"]) as Place.Temper
@@ -103,9 +91,6 @@ func from_dict(data: Dictionary, whole: Callable) -> void:
 	town = int(data["town"]) as Town
 	demand = whole.call(data["demand"])
 	word = whole.call(data["word"])
-	skill.clear()
-	for entry: Array in data["skill"]:
-		skill[int(entry[0])] = int(entry[1])
 	notices.assign(data["notices"].map(whole))
 	battle = null
 	leaving = null

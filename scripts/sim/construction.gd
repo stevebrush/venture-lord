@@ -5,6 +5,7 @@ extends RefCounted
 ## A building is paid for when it is started: the lumber it costs is set aside, and
 ## nobody else can use it. What can be built grows with what the colony has done.
 
+const Training := preload("res://scripts/sim/training.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -432,6 +433,9 @@ static func build(sim: Colony, settler: Settler) -> void:
 		return
 	if site.upgrading:
 		Upgrades.build(sim, settler, site)
+		return
+	if site.training:
+		Training.build(sim, settler, site)
 		return
 	if site.fitting:
 		Fittings.fit(sim, settler, site)

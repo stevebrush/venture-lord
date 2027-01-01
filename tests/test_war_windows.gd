@@ -414,7 +414,7 @@ func test_there_are_words_for_it() -> void:
 	await _frames(2)
 
 
-func test_drill_and_marching() -> void:
+func test_marching() -> void:
 	var sim := await _open()
 	_main.toggle_explore()
 	await _frames(2)
@@ -436,15 +436,6 @@ func test_drill_and_marching() -> void:
 	var party := Exploring.party_to(sim, Expedition.Goal.TOWN)
 	check(party != null and party.aim == Expedition.Aim.DEMAND, "they set out")
 	_main._close_windows()
-	_main.toggle_desk()
-	await _frames(2)
-	var desk := _main._hud.desk
-	check(not desk.switches["drill"].disabled, "the switch for drilling")
-	desk.switches["drill"].button_pressed = true
-	check(sim.war.drills, "it is kept")
-	await _frames(2)
-	desk.switches["drill"].button_pressed = false
-	check(not sim.war.drills, "and can be stopped")
 	_main.queue_free()
 	await _frames(2)
 

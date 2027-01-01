@@ -9,6 +9,7 @@ extends RefCounted
 ## Everything else is in a file for each system, such as farming.gd, as static
 ## functions that are given the colony. They change it, and keep nothing themselves.
 
+const Training := preload("res://scripts/sim/training.gd")
 const Tally := preload("res://scripts/sim/tally.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
@@ -93,7 +94,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 130
+const SAVE_VERSION := 131
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -707,6 +708,7 @@ func is_lost() -> bool:
 ##   {"type": "choose_gift", "gift": Gifts.Gift}  one of those the visitors brought
 ##   {"type": "choose_card", "place": int}  whoever is there in `hand` stays, in Survival
 ##   {"type": "choose_pay", "pay": Exports.Pay}  what a ship pays for a cargo of tar or tobacco
+##   {"type": "train", "id": int, "on": bool}  the men at a bulwark
 ##   {"type": "fit", "id": int, "on": bool}  tight casks at a storehouse, or stone round a well. See fittings.gd
 ##   {"type": "slaughter", "count": int}  so many hogs
 ##   {"type": "send_hogs", "id": int, "cell": Vector2i}  those of a pen to a patch, by its corner, in Survival
@@ -739,6 +741,8 @@ func apply_command(command: Dictionary) -> String:
 			return PublicHouse.set_brewing(self, command["id"], command["on"])
 		"upgrade":
 			return Upgrades.set_upgrading(self, command["id"], command["on"])
+		"train":
+			return Training.set_training(self, command["id"], command["on"])
 		"fit":
 			return Fittings.set_fitting(self, command["id"], command["on"])
 		"choose_card":

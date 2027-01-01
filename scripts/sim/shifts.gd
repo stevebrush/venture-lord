@@ -30,7 +30,7 @@ const AT_WORK := 13 * B.TICKS_PER_DAY  ## Nobody gets any hungrier than this at 
 const IN_ONE_SPOT: Array[Settler.Task] = [Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.SMOKE, Settler.Task.BREW, Settler.Task.TAR, Settler.Task.CHOP, Settler.Task.REPORT]
 
 ## In the middle of these, a shift isn't over.
-const FINISHES: Array[Settler.Task] = [Settler.Task.HAUL, Settler.Task.HUNT, Settler.Task.BURY, Settler.Task.DRILL, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.STEAL, Settler.Task.STOCKS]
+const FINISHES: Array[Settler.Task] = [Settler.Task.HAUL, Settler.Task.HUNT, Settler.Task.BURY, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.STEAL, Settler.Task.STOCKS]
 
 
 static func is_on(sim: Colony) -> bool:

@@ -133,7 +133,7 @@ func test_sickness_tent_becomes_a_house() -> void:
 	Cards.take(sim, Cards.Card.SURGEON, "Somebody New")
 	var lumber := sim.total_stored(B.Good.TIMBER)
 	check_eq(sim.apply_command({"type": "upgrade", "id": tent.id, "on": true}), "", "with one")
-	check_eq(lumber - sim.total_stored(B.Good.TIMBER), Upgrades.cost(tent), "what it takes")
+	check_eq(lumber - sim.total_stored(B.Good.TIMBER), Upgrades.price(tent)["lumber"], "what it takes")
 	sim.tick()
 	check(Needs.visitors(sim, tent).is_empty(), "somebody lies there while it is built")
 	var loaded := Colony.new()

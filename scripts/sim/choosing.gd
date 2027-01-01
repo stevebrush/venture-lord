@@ -155,14 +155,14 @@ static func plenty_of_lumber(sim: Colony) -> int:
 static func is_asked_for(building: Building) -> bool:
 	return (
 		not building.done or building.dismantling or building.is_ruin() or building.emptying or building.kind == Defs.PALISADE
-		or building.boarding or building.carting or building.staking or building.upgrading or building.fitting or building.renewing
+		or building.boarding or building.carting or building.staking or building.upgrading or building.fitting or building.training or building.renewing
 	)
 
 
 ## Whether something is being built there, or added. A wall waits for its lumber as it comes in, and would keep people standing about.
 static func is_building(building: Building) -> bool:
 	return building.kind != Defs.PALISADE and not building.dismantling and not building.is_ruin() and (
-		not building.done or building.renewing or building.upgrading or building.fitting or building.boarding or building.carting or building.staking
+		not building.done or building.renewing or building.upgrading or building.fitting or building.training or building.boarding or building.carting or building.staking
 	)
 
 

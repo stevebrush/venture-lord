@@ -6,6 +6,7 @@ extends CanvasLayer
 ## as long as either isn't full, and neither once both are. The last is for whatever is being added to it, such as carts.
 ## None says what state a building is in: that shows on the building itself.
 
+const Training := preload("res://scripts/sim/training.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
@@ -121,6 +122,8 @@ static func _added(building: Building) -> float:
 		whole = Upgrades.work(building)
 	elif building.boarding:
 		whole = Clapboard.TICKS[building.kind]
+	elif building.training:
+		whole = Training.TICKS
 	elif building.fitting:
 		whole = Fittings.TICKS[building.kind]
 	return clampf(building.making / float(whole), 0.0, 1.0) if whole > 0 else NONE

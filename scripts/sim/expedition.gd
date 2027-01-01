@@ -24,6 +24,7 @@ var aim := Aim.TRADE
 var by_boat := false  ## In the shallop, and not on foot. See boats.gd.
 var phase := Phase.MUSTER
 var members: Array[int] = []  ## Their ids, in the order they walk.
+var trained: Array[int] = []  ## Those of them from a bulwark where men are trained.
 var went := 0  ## How many, at the start.
 var ticks := 0  ## Since they left.
 
@@ -99,7 +100,7 @@ func room(people: int) -> int:
 
 func to_dict() -> Dictionary:
 	return {
-		"goal": goal, "stage": stage, "by_boat": by_boat, "phase": phase, "members": members.duplicate(), "went": went,
+		"goal": goal, "stage": stage, "by_boat": by_boat, "phase": phase, "members": members.duplicate(), "trained": trained.duplicate(), "went": went,
 		"ticks": ticks, "route": _numbers(route), "leg": _numbers(leg), "gone": gone, "front": front, "stop": stop,
 		"days": days, "risk": risk, "muskets": muskets, "lost": lost.duplicate(), "fish": fish,
 		"knew": knew, "knew_fields": knew_fields, "knew_greens": knew_greens,
@@ -127,6 +128,7 @@ func from_dict(data: Dictionary) -> void:
 	risk = int(data["risk"])
 	muskets = int(data["muskets"])
 	lost.assign(data["lost"])
+	trained.assign(data["trained"].map(func(id: float) -> int: return int(id)))
 	fish = int(data["fish"])
 	knew = int(data["knew"])
 	knew_fields = int(data["knew_fields"])

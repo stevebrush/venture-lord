@@ -1,5 +1,5 @@
 extends RefCounted
-## What can be done to a building that stands, for lumber and some days' work, once somebody has come who knows how
+## What can be done to a building that stands, for a price (see prices.gd) and some days' work, once somebody has come who knows how
 ## (see cards.gd): a storehouse gets tight casks and cats, so that half as much spoils and rats get half as much,
 ## a well is lined with stone, and a bulwark gets the one cannon there is. That can be
 ## moved to another for no lumber, but can't be fired from when the work begins until it is done. A fishing stage, a hunter's
@@ -12,12 +12,12 @@ extends RefCounted
 ## only hogs and the sick foul one, for as long as they are too close (nuisance.gd).
 ## Nothing brings one back that has gone bad: another has to be dug.
 
+const Prices := preload("res://scripts/sim/prices.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
@@ -30,7 +30,10 @@ const TAKES := {
 	Defs.STOREHOUSE: Cards.Card.STOREKEEPER, Defs.WELL: Cards.Card.MASON, Defs.BULWARK: Cards.Card.GUNNER,
 	Defs.FISHING_STAGE: Cards.Card.THATCHER, Defs.HUNTING_CAMP: Cards.Card.THATCHER, Defs.LUMBER_CAMP: Cards.Card.THATCHER, Defs.CHAPEL: NOBODY,
 }
-const COST := {Defs.STOREHOUSE: 15, Defs.WELL: 20, Defs.BULWARK: 10, Defs.FISHING_STAGE: CABIN, Defs.HUNTING_CAMP: CABIN, Defs.LUMBER_CAMP: CABIN, Defs.CHAPEL: 15}  ## Loads of lumber: for hoops and shelves, or a frame to build the wall round.
+const PRICE := {
+	Defs.STOREHOUSE: {"lumber": 15}, Defs.WELL: {"lumber": 10, "food": 10}, Defs.BULWARK: {"lumber": 10, "copper": 10}, Defs.CHAPEL: {"lumber": 5, "copper": 15},
+	Defs.FISHING_STAGE: {"lumber": CABIN}, Defs.HUNTING_CAMP: {"lumber": CABIN}, Defs.LUMBER_CAMP: {"lumber": CABIN},
+}
 const TICKS := {
 	Defs.STOREHOUSE: 12 * B.TICKS_PER_DAY, Defs.WELL: 16 * B.TICKS_PER_DAY, Defs.BULWARK: 8 * B.TICKS_PER_DAY,
 	Defs.FISHING_STAGE: CABIN_TICKS, Defs.HUNTING_CAMP: CABIN_TICKS, Defs.LUMBER_CAMP: CABIN_TICKS, Defs.CHAPEL: 10 * B.TICKS_PER_DAY,
@@ -46,7 +49,7 @@ const WARNED := 30  ## Days before a well goes bad that people hear of it.
 static func may_fit(sim: Colony, building: Building) -> bool:
 	return (
 		sim.picks_work and TAKES.has(building.kind) and building.done and not building.fitted and not building.broken
-		and not building.dismantling and not building.emptying and not building.carting and not building.staking and (TAKES[building.kind] == NOBODY or Cards.has(sim, TAKES[building.kind]) or building.kind == Defs.BULWARK and sim.guns > 0)
+		and not building.dismantling and not building.emptying and not building.carting and not building.staking and not building.training and (TAKES[building.kind] == NOBODY or Cards.has(sim, TAKES[building.kind]) or building.kind == Defs.BULWARK and sim.guns > 0)
 		and not (building.kind == Defs.WELL and has_gone_bad(sim, building))
 		and not (building.kind == Defs.BULWARK and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BULWARK and each.fitting and each != building))  # One at a time.
 	)
@@ -77,15 +80,15 @@ static func is_cannon_moving(sim: Colony, from: Building = null) -> bool:
 	return sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BULWARK and each.fitting)
 
 
-## Loads of lumber that it takes. The cannon brings its carriage along.
-static func cost(sim: Colony, building: Building) -> int:
-	return 0 if building.kind == Defs.BULWARK and not has_cannon_to_spare(sim) else COST[building.kind]
+## What it takes. A cannon that is only moved brings its carriage along.
+static func price(sim: Colony, building: Building) -> Dictionary:
+	return {} if building.kind == Defs.BULWARK and not has_cannon_to_spare(sim) else PRICE[building.kind]
 
 
 static func problem(sim: Colony, building: Building) -> String:
 	if building == null or not may_fit(sim, building) or building.fitting:
 		return "That can't be done there."
-	return Construction.in_hand_problem(sim, cost(sim, building))
+	return Prices.problem(sim, price(sim, building))
 
 
 ## Takes the lumber and has people come and do it, or gives it up and takes that back. The place is in use meanwhile.
@@ -101,7 +104,7 @@ static func set_fitting(sim: Colony, id: int, on: bool) -> String:
 	var why := problem(sim, building)
 	if why != "":
 		return why
-	Construction.take_lumber(sim, cost(sim, building))
+	Prices.take(sim, price(sim, building))
 	building.fitting = true
 	building.making = 0
 	building.closed = false
@@ -112,7 +115,7 @@ static func set_fitting(sim: Colony, id: int, on: bool) -> String:
 
 static func give_up(sim: Colony, building: Building) -> void:
 	if building.fitting:
-		sim.buildings[0].add(B.Good.TIMBER, cost(sim, building))  # Back at the landing place.
+		Prices.give_back(sim, price(sim, building))
 		building.fitting = false
 		building.making = 0
 

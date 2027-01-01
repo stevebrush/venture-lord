@@ -1397,7 +1397,7 @@ func test_rations_and_the_people_window() -> void:
 	await _frames(2)
 	var desk := _main._hud.desk
 	await _click(_button("Desk"))
-	await _click(_button("Rules"))
+	await _click(_button("Standing"))
 	await _frames(2)
 	check(not _main._hud._desk_dot.visible, "there is advice from the start")
 	sim.tick_count += B.ADVISERS_FROM * B.TICKS_PER_DAY
@@ -1406,9 +1406,6 @@ func test_rations_and_the_people_window() -> void:
 	await _click(_button("Advice"))
 	await _frames(2)
 	check(not _main._hud._desk_dot.visible and not desk._advice_dot.visible, "the dot stays once the advice is read")
-	await _click(_button("Rules"))
-	await _frames(2)
-	check(desk._no_rules.visible, "there are rules before any can be kept")
 	check(root.get_visible_rect().encloses(desk.get_global_rect()), "the desk runs off the screen")
 	await _click(_button("Desk"))
 	check(not desk.visible, "the button didn't close the desk")
@@ -1445,24 +1442,12 @@ func test_rations_and_the_people_window() -> void:
 	check(fire.done, "the fire at %s isn't built, by %s" % [fire.cell, Crews.work_under_way(sim, fire)])
 	check(Food.meals_ready(sim) > 0, "no meals after eight days, %s" % Crews.work_under_way(sim, fire))
 
-	# The desk says how long the meals will last, and sets the rations.
+	# The desk opens at its orders.
 	_main.open_building(0)
 	await _key(KEY_O)
 	await _frames(2)
 	check_eq(desk._tab, desk.Tab.ORDERS, "the page it opens at")
-	await _click(_button("Rules"))
-	await _frames(2)
-	check_eq(desk.switches["rations"].visible, Food.can_cut_rations(sim), "whether rations can be cut")
 	_give_storehouse(sim)
-	await _frames(2)
-	check(desk.switches["rations"].visible and not desk.switches["sabbath"].visible, "the rules there are, with a storehouse and no chapel")
-	var before := Food.days_of_meals(sim)
-	for wanted: bool in [true, false]:
-		await _click(_middle(desk.switches["rations"]))
-		await _frames(2)
-		check_eq(sim.ration, B.Ration.SHORT if wanted else B.Ration.FULL, "the rations")
-		check_eq(desk.switches["rations"].button_pressed, wanted, "how the switch stands")
-		check(not wanted or Food.days_of_meals(sim) > before, "meals last no longer when rations are cut")
 	_main.skip_days(6)
 	await _frames(2)
 	check(sim.settlers.any(func(each: Settler) -> bool: return each.since_meal < 6 * B.TICKS_PER_DAY), "nobody has eaten")
@@ -1765,7 +1750,7 @@ func test_the_desk_and_the_neighbors() -> void:
 	await _click(_button("Desk"))
 	await _frames(2)
 	check_eq(ticked.call(), [], "orders met on the first day")
-	for tab: String in ["Orders", "Standing", "Rules", "Advice"]:
+	for tab: String in ["Orders", "Standing", "Advice"]:
 		await _click(_button(tab))
 		await _frames(2)
 		check(screen.encloses(desk.get_global_rect()), "%s runs off the screen" % tab)

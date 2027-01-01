@@ -3,12 +3,12 @@ extends RefCounted
 ## when raiders are seen. There are two kinds of gun. The matchlocks out of the ships' chests are kept
 ## for this, and each man at a bulwark has one. Nobody hunts with one: deer smell and see the burning match. The hunting
 ## guns are goods in store like any other, that hunters and the watch have (Good.MUSKET), and whoever is near enough
-## to hear the alarm comes with the one he has. At Jamestown it was John Smith who had them drill, every Saturday, on a field by the fort.
+## to hear the alarm comes with the one he has.
 
+const Training := preload("res://scripts/sim/training.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
-const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -17,7 +17,6 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const SATURDAY := (Calendar.SUNDAY + 6) % 7
 
 
 ## Every bulwark that is up, and every watchtower, which men guard in the same way.
@@ -100,13 +99,13 @@ static func bears_arms(settler: Settler) -> bool:
 	return not settler.is_woman and settler.skill != B.Skill.CHAPLAIN
 
 
-## Everyone at the colony who could, the best first: guards, then the best drilled, and those in good heart.
+## Everyone at the colony who could, the best first: guards, then the best trained, and those in good heart.
 static func fighters(sim: Colony) -> Array[Settler]:
 	var on_guard := guards(sim)
 	var order := []
 	for settler in sim.settlers:
 		if settler.site >= 0 and can_fight(settler):
-			order.append([0 if on_guard.has(settler) else 1, -sim.war.skill_of(settler.id) - settler.morale / 2, settler.id])
+			order.append([0 if on_guard.has(settler) else 1, -Training.skill_of(sim, settler) - settler.morale / 2, settler.id])
 	order.sort()
 	var found: Array[Settler] = []
 	for entry: Array in order:
@@ -163,80 +162,9 @@ static func must_stay(sim: Colony, settler: Settler) -> bool:
 	return sim.settlers.any(func(each: Settler) -> bool: return each != settler and each.site == settler.site and each.task == Settler.Task.EAT)
 
 
-# --- Drill -------------------------------------------------------------------
-
-
-static func rule_drill(sim: Colony, on: bool) -> String:
-	if on and on_walls(sim).is_empty():
-		return "Only men at a bulwark drill."
-	sim.war.drills = on
-	return ""
-
-
-static func is_drill_day(sim: Colony) -> bool:
-	return sim.war.is_on and sim.war.drills and Calendar.weekday(sim.day()) == SATURDAY and not on_walls(sim).is_empty()
-
-
-## The men from the bulwarks, but for those in watchtowers and those too far off, who would only get there as it was over.
-static func can_drill(sim: Colony, settler: Settler) -> bool:
-	if not can_fight(settler) or settler.site <= 0:
-		return false
-	var site := sim.building_by_id(settler.site)
-	return site != null and site.kind == Defs.BULWARK and site.job() == Defs.Job.GUARD and WorldMap.distance(site.cell, on_walls(sim)[0].cell) <= W.DRILLS_WITHIN
-
-
-## Finds someone a place in the ranks. Returns false if there is none.
-static func fall_in(sim: Colony, settler: Settler) -> bool:
-	if not is_drill_day(sim) or not can_drill(sim, settler):
-		return false
-	var ranks := parade(sim)
-	if ranks.is_empty():
-		return false
-	var those := sim.settlers.filter(func(each: Settler) -> bool: return can_drill(sim, each))
-	var cell := ranks[maxi(0, those.find(settler)) % ranks.size()]
-	if not sim.map.reachable(settler.cell(), cell):
-		return false
-	settler.clear_task()
-	settler.task = Settler.Task.DRILL
-	settler.target = cell
-	settler.path = sim.map.find_path(settler.cell(), cell)
-	return true
-
-
-## Open ground behind the first bulwark, in rows with room between them.
-static func parade(sim: Colony) -> Array[Vector2i]:
-	var found: Array[Vector2i] = []
-	var from := place_at(sim, on_walls(sim)[0].cell)
-	if from == Colony.NOWHERE:
-		return found
-	var land := Approach.lay(sim)
-	for cell in Tasks.cells_around(sim, Rect2i(from, Vector2i.ONE), 420):
-		if land.part_at(cell) == land.part_at(from) and cell.y % 2 == 0 and not sim.map.trees.has(cell) and not sim.map.is_water(cell) and sim.building_at(cell) == null:
-			found.append(cell)
-		if found.size() >= 40:
-			break
-	return found
-
-
-## They stand to it until the day is over.
-static func drill(sim: Colony, settler: Settler) -> void:
-	if not is_drill_day(sim):
-		settler.clear_task()
-
-
-## Once a day, for the day before.
-static func new_day(sim: Colony) -> void:
-	for settler in guards(sim):
-		sim.war.learn(settler.id, W.GUARD_GAIN)
-	for settler in sim.settlers:
-		if settler.task == Settler.Task.DRILL:
-			sim.war.learn(settler.id, W.DRILL_GAIN)
-
-
-## How well drilled those who would fight are, out of 100.
-static func average_skill(sim: Colony) -> int:
-	var those := fighters(sim).slice(0, sim.war.arms)
+## How well trained those who would fight are, out of 100.
+static func average_skill(sim: Colony, those: Array[Settler] = fighters(sim).slice(0, sim.war.arms)) -> int:
 	var total := 0
 	for each in those:
-		total += sim.war.skill_of(each.id)
+		total += Training.skill_of(sim, each)
 	return total / maxi(1, those.size())

@@ -11,6 +11,7 @@ extends RefCounted
 ## of a bunkhouse or a hut take lumber and time. Then, once there is a mason, they can be built up in brick, which burns still less and
 ## which no fire can take. The lumber for that is what the bricks are fired with, so none of it comes back.
 
+const Prices := preload("res://scripts/sim/prices.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
@@ -30,7 +31,8 @@ const Warnings := preload("res://scripts/sim/warnings.gd")
 
 
 const BOARDS := {Defs.BUNKHOUSE: B.WALL_BOARDS, Defs.HUT: 10}  ## Loads for the walls of each kind,
-const BRICKS := {Defs.BUNKHOUSE: 30, Defs.HUT: 15}  ## and to fire the bricks.
+const BRICKS := {Defs.BUNKHOUSE: 20, Defs.HUT: 10}  ## and to fire the bricks,
+const BRICKMAKERS_EAT := {Defs.BUNKHOUSE: 10, Defs.HUT: 5}  ## with barrels of food, as it is long work.
 const TICKS := {Defs.BUNKHOUSE: B.WALL_TICKS, Defs.HUT: 24 * B.TICKS_PER_DAY}  ## Work, for one person, for either.
 
 
@@ -132,8 +134,8 @@ static func load_boards(sim: Colony, count: int) -> String:
 
 
 ## What the next thing to be done to its walls takes.
-static func cost(home: Building) -> int:
-	return BRICKS[home.kind] if home.boarded else BOARDS[home.kind]
+static func price(home: Building) -> Dictionary:
+	return {"lumber": BRICKS[home.kind], "food": BRICKMAKERS_EAT[home.kind]} if home.boarded else {"lumber": BOARDS[home.kind]}
 
 
 ## Why the walls of a building can't be boarded now, or "" if they can.
@@ -141,7 +143,7 @@ static func walls_problem(sim: Colony, home: Building) -> String:
 	if home == null or not may_board(sim, home) or home.boarding:
 		return "Its walls can't be boarded."
 	if sim.picks_work:
-		return Construction.in_hand_problem(sim, cost(home))
+		return Prices.problem(sim, price(home))
 	if sim.clapboard < B.WALL_BOARDS:
 		return "It takes %d loads of clapboard, and you have %d." % [B.WALL_BOARDS, sim.clapboard]
 	return ""
@@ -172,7 +174,7 @@ static func board_walls(sim: Colony, id: int, on: bool) -> String:
 		return problem
 	home.boarded_with_lumber = sim.picks_work
 	if sim.picks_work:
-		Construction.take_lumber(sim, cost(home))
+		Prices.take(sim, price(home))
 	else:
 		sim.clapboard -= B.WALL_BOARDS
 	home.boarding = true
@@ -192,7 +194,7 @@ static func board_walls(sim: Colony, id: int, on: bool) -> String:
 static func give_up(sim: Colony, home: Building) -> void:
 	if home.boarding:
 		if home.boarded_with_lumber:
-			sim.buildings[0].add(B.Good.TIMBER, cost(home))  # Back at the landing place.
+			Prices.give_back(sim, price(home))
 		else:
 			sim.clapboard += B.WALL_BOARDS
 		home.boarding = false

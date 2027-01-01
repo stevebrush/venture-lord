@@ -6,14 +6,12 @@ extends RefCounted
 ## it is ever offered. A game that was saved with it keeps it.
 const ON := true
 
-# --- Arms and drill ---
+# --- Arms and training ---
 const ARMS := 20  ## Matchlocks in the ships' chests. Those in the stores are for hunting.
 const ARMS_SENT := 6  ## More with each ship that brings settlers,
 const ARMS_SENT_OFTEN := 2  ## or where small ones come often.
 const HALBERDS := 10  ## Those who fight with these once the matchlocks are given out.
-const DRILL_GAIN := 10  ## Of 100, for a Saturday.
-const DRILLS_WITHIN := 45.0  ## Cells between the bulwarks of those who drill together.
-const GUARD_GAIN := 1  ## For a day on guard.
+const UNTRAINED := 40  ## How well the men at a bulwark fight, where the trained are 100 and anyone else 0. See training.gd.
 const GUARD_STINT := 45  ## Ticks before they look round for something else to do.
 const WORTH_GUARDING := 20  ## Barrels.
 const GUARDS_COVER := 12.0  ## Cells from their bulwark or tower within which nobody creeps up on people.
@@ -192,8 +190,8 @@ const REAR_RANKS := 10.5  ## How far off those behind them shoot, over their hea
 const BOW_LOADS := Vector2i(20, 36)
 const ARROW_HITS := 62  ## In 1,000, close to, at someone in the open.
 const MUSKET_RANGE := 9.0
-const MUSKET_LOADS := 78  ## For someone who has never drilled.
-const DRILL_SAVES := 30
+const MUSKET_LOADS := 78  ## For someone who knows nothing of it.
+const TRAINING_SAVES := 30
 const MUSKET_HITS := 250  ## In 1,000, close to.
 const ARMING := 110  ## To get a gun and light the match, for those who aren't on guard.
 const ARMING_AT_WORK := 40  ## The same for a small raid where people choose their own work: they keep them by them.
@@ -253,7 +251,7 @@ const BLOW_EVERY := 14
 const CLUBS_HIT := 8  ## Percent of blows,
 const HALBERDS_HIT := 34
 const BUTTS_HIT := 20  ## and those of a musket used as a club.
-const DRILL_STEADIES := 35  ## Percent fewer hits on those who know how to stand together.
+const TRAINING_STEADIES := 35  ## Percent fewer hits on those who know how to stand together.
 const KILLS := 12  ## Percent of those hit who die there and then.
 const KILLS_IN_THE_OPEN := 32  ## The same, with no wall between, at a great attack.
 const FOE_KILLS := 25

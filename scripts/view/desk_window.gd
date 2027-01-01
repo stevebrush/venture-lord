@@ -2,18 +2,13 @@ extends "res://scripts/view/float_window.gd"
 ## The governor's desk: the orders from London, the rules the colony lives by,
 ## and what the advisers think.
 
-signal rations_cut(on: bool)
-signal sabbath_ruled(keep: bool)
-signal idle_ruled(on: bool)
-signal drill_ruled(on: bool)
-signal sailors_ruled(on: bool)
 signal lumber_loaded(count: int)  ## On the ship that waits.
 signal boards_loaded(count: int)  ## The same, of clapboard.
 signal building_chosen(id: int)
 signal news_followed(entry: Dictionary)
 signal ordered(order: Dictionary)  ## Anything else, as a command.
 
-enum Tab { ORDERS, STANDING, RULES, ADVICE, MESSAGES, JOURNAL }
+enum Tab { ORDERS, STANDING, ADVICE, MESSAGES, JOURNAL }
 
 const NewsWords := preload("res://scripts/view/news_words.gd")
 const Advice := preload("res://scripts/view/advice.gd")
@@ -24,7 +19,6 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
-const Militia := preload("res://scripts/sim/militia.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const JournalWords := preload("res://scripts/view/journal_words.gd")
@@ -34,11 +28,8 @@ const Ranks := preload("res://scripts/sim/ranks.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
-const Food := preload("res://scripts/sim/food.gd")
-const Worship := preload("res://scripts/sim/worship.gd")
-const Discipline := preload("res://scripts/sim/discipline.gd")
 
-const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.RULES: "Rules", Tab.ADVICE: "Advice", Tab.MESSAGES: "Messages", Tab.JOURNAL: "Journal"}
+const TABS := {Tab.ORDERS: "Orders", Tab.STANDING: "Standing", Tab.ADVICE: "Advice", Tab.MESSAGES: "Messages", Tab.JOURNAL: "Journal"}
 const WIDTH := 460.0
 const LUMBER_LOAD := 5  ## Put aboard at a time.
 const ADVICE_FADES := 30  ## Days until something said before is news again.
@@ -52,8 +43,6 @@ const SAME := {Orders.Order.STOREHOUSE: Ranks.Goal.STOREHOUSE, Orders.Order.HOUS
 const LETTER := "From the Council in London. Before our next ship comes, see to these things:"
 
 ## For each rule there can be, once there is a way to keep it.
-var switches: Dictionary[String, CheckButton] = {}
-var _no_rules: Label
 
 var _tab := Tab.ORDERS
 var _tabs: Dictionary[int, Button] = {}
@@ -95,7 +84,6 @@ func _init() -> void:
 	_title.text = "Governor's desk"
 	_tabs = Widgets.tabs(body, TABS, func(tab: int) -> void: _tab = tab as Tab)
 	_advice_dot = Widgets.dot(_tabs[Tab.ADVICE])
-	sailors_ruled.connect(func(on: bool) -> void: ordered.emit({"type": "forbid_sailors", "on": on}))
 	for tab: int in TABS:
 		var page := VBoxContainer.new()
 		page.custom_minimum_size = Vector2(WIDTH, 0)
@@ -104,7 +92,6 @@ func _init() -> void:
 		_pages[tab] = page
 	_write_letter(_pages[Tab.ORDERS])
 	_write_standing(_pages[Tab.STANDING])
-	_write_rules(_pages[Tab.RULES])
 	var advice := _scrolling(_pages[Tab.ADVICE])
 	for i in Advice.MOST:
 		_add_adviser(advice)
@@ -164,8 +151,6 @@ func refresh(sim: Colony) -> void:
 			_show_orders(sim)
 		Tab.STANDING:
 			_show_standing(sim)
-		Tab.RULES:
-			_show_rules(sim)
 		Tab.ADVICE:
 			has_new_advice(sim)
 			var said := _advice_now
@@ -455,38 +440,6 @@ func _show_standing(sim: Colony) -> void:
 		]
 	else:
 		_term.text = "Your term is over. They still write with each ship."
-
-
-func _write_rules(page: VBoxContainer) -> void:
-	_no_rules = _line("There are no rules to make yet.")
-	Widgets.tint(_no_rules, Widgets.INK_FADED)
-	page.add_child(_no_rules)
-	_add_rule(page, "rations", "Short rations", "Food lasts longer, and people grumble", rations_cut)
-	_add_rule(page, "sabbath", "Keep the Sabbath", "A day of rest on Sundays", sabbath_ruled)
-	_add_rule(page, "idle", "No work, no food", "Those who won't work get half of what they need", idle_ruled)
-	_add_rule(page, "drill", "Drill on Saturdays", "The men at the bulwarks learn to shoot and to stand, and leave their posts for the day", drill_ruled)
-	_add_rule(page, "sailors", "No trading with the sailors", "Fewer tools go to the ship, and people mind", sailors_ruled)
-
-
-func _add_rule(page: VBoxContainer, rule: String, name: String, meaning: String, ruled: Signal) -> void:
-	switches[rule] = Widgets.switch(name, meaning)
-	switches[rule].toggled.connect(func(on: bool) -> void: ruled.emit(on))
-	page.add_child(switches[rule])
-
-
-## Only those that can be kept are shown.
-func _show_rules(sim: Colony) -> void:
-	_show_rule("rations", sim.ration == B.Ration.SHORT, Food.can_cut_rations(sim))
-	_show_rule("sabbath", sim.keeps_sabbath, not sim.picks_work and not Worship.churches(sim).is_empty())
-	_show_rule("drill", sim.war.drills, not Militia.on_walls(sim).is_empty())
-	_show_rule("sailors", sim.ship.forbids_trade, Sailors.are_here(sim) and (Sailors.has_watch(sim) or sim.ship.forbids_trade))
-	_show_rule("idle", sim.no_work_no_food, Discipline.has_watch(sim) and not sim.picks_work)
-	_no_rules.visible = not switches.values().any(func(each: CheckButton) -> bool: return each.visible)
-
-
-func _show_rule(rule: String, is_on: bool, can_keep: bool) -> void:
-	switches[rule].visible = can_keep
-	switches[rule].set_pressed_no_signal(is_on)
 
 
 func _line(text: String, width := WIDTH) -> Label:

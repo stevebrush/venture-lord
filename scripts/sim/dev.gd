@@ -109,7 +109,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_demand"}  the neighbors come with one now
 ##   {"type": "dev_fighters", "count": int}  how many men they have left to fight with
 ##   {"type": "dev_burn"}  their town, as if it had been stormed
-##   {"type": "dev_drill", "skill": int}  how well drilled everyone is, out of 100
+##   {"type": "dev_train"}  the men at every bulwark
 ##   {"type": "dev_work", "percent": int}  how fast everyone works, against the usual
 ##   {"type": "dev_needs", "on": bool}  whether people get hungry and food spoils
 static func apply(sim: Colony, command: Dictionary) -> String:
@@ -147,9 +147,10 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			sim.neighbors.is_met = true
 			Town.burn(sim)
 			return ""
-		"dev_drill":
-			for settler in sim.settlers:
-				sim.war.skill[settler.id] = int(command["skill"])
+		"dev_train":
+			for building in sim.buildings:
+				building.trained = building.trained or building.kind == Defs.BULWARK and building.done
+			sim.revision += 1
 			return ""
 		"dev_copper":
 			sim.copper = maxi(0, sim.copper + int(command["count"]))

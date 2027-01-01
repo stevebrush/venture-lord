@@ -113,7 +113,7 @@ static func risk(building: Building) -> int:
 
 ## Whether people are at work on it already.
 static func _is_busy(building: Building) -> bool:
-	return building.boarding or building.carting or building.staking or building.upgrading or building.fitting or building.renewing
+	return building.boarding or building.carting or building.staking or building.upgrading or building.fitting or building.training or building.renewing
 
 
 ## Its reliability, as a percentage.

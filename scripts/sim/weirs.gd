@@ -3,17 +3,17 @@ extends RefCounted
 ## added to any seine landing for lumber: fences of reeds in the water, which the fish swim into and can't leave. Two people then
 ## catch what six did with a net. It stays with the landing, and is lost with it.
 
+const Prices := preload("res://scripts/sim/prices.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
-const COST := 10  ## Loads of lumber, for stakes.
+const PRICE := {"lumber": 10, "copper": 5}  ## For stakes, and for the neighbors who show how.
 const TICKS := 8 * B.TICKS_PER_DAY  ## Work, for one person.
 
 
@@ -28,7 +28,7 @@ static func may_build(sim: Colony, dock: Building) -> bool:
 static func problem(sim: Colony, dock: Building) -> String:
 	if dock == null or not may_build(sim, dock) or dock.staking:
 		return "No weir can be built there."
-	return Construction.in_hand_problem(sim, COST)
+	return Prices.problem(sim, PRICE)
 
 
 ## Takes the lumber and has people come and build it, or gives it up and takes that back.
@@ -42,7 +42,7 @@ static func set_building(sim: Colony, id: int, on: bool) -> String:
 	var why := problem(sim, dock)
 	if why != "":
 		return why
-	Construction.take_lumber(sim, COST)
+	Prices.take(sim, PRICE)
 	dock.staking = true
 	dock.closed = false
 	dock.spent = false  # It can be built in winter too.
@@ -54,7 +54,7 @@ static func set_building(sim: Colony, id: int, on: bool) -> String:
 
 static func give_up(sim: Colony, dock: Building) -> void:
 	if dock.staking:
-		sim.buildings[0].add(B.Good.TIMBER, COST)  # Back at the landing place.
+		Prices.give_back(sim, PRICE)
 		_finish(sim, dock)
 
 

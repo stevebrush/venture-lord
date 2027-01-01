@@ -1,14 +1,14 @@
 extends RefCounted
 ## On trial, where people choose their own work: buildings that are made into a better one where they stand, with a button in
 ## their window. A cook fire becomes a kitchen, a sick tent a sick house, and a meeting house a chapel, each once somebody off a
-## ship knows how. The lumber is taken at once, people come and build it, and the place is no use to anyone until it is done.
+## ship knows how. What it takes (see prices.gd) is taken at once, people come and build it, and the place is no use to anyone until it is done.
 
+const Prices := preload("res://scripts/sim/prices.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
-const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
@@ -20,14 +20,14 @@ const Worship := preload("res://scripts/sim/worship.gd")
 
 ## Who has to have come, by the kind of building that it is now, what it takes, and the work for one person.
 const NEEDS := {
-	Defs.COOK_FIRE: {"card": Cards.Card.BAKER, "timber": 35, "work": 60 * B.TICKS_PER_DAY},
-	Defs.SICK_TENT: {"card": Cards.Card.SURGEON, "timber": 25, "work": 50 * B.TICKS_PER_DAY},
-	Defs.MEETING_HOUSE: {"card": Cards.Card.CHAPLAIN, "timber": 35, "work": 100 * B.TICKS_PER_DAY},
+	Defs.COOK_FIRE: {"card": Cards.Card.BAKER, "price": {"lumber": 30, "copper": 10}, "work": 60 * B.TICKS_PER_DAY},
+	Defs.SICK_TENT: {"card": Cards.Card.SURGEON, "price": {"lumber": 20, "food": 10, "copper": 5}, "work": 50 * B.TICKS_PER_DAY},
+	Defs.MEETING_HOUSE: {"card": Cards.Card.CHAPLAIN, "price": {"lumber": 30, "food": 15}, "work": 100 * B.TICKS_PER_DAY},
 }
 
 
-static func cost(building: Building) -> int:
-	return NEEDS[building.kind]["timber"]
+static func price(building: Building) -> Dictionary:
+	return NEEDS[building.kind]["price"]
 
 
 static func work(building: Building) -> int:
@@ -58,7 +58,7 @@ static func problem(sim: Colony, building: Building) -> String:
 		return "That can't be made into anything better."
 	if building.kind == Defs.COOK_FIRE and not Kitchens.is_by_a_well(sim, building.rect()):
 		return "It needs a well within %d feet." % (B.WELL_SERVES * B.FEET)
-	return Construction.in_hand_problem(sim, cost(building))
+	return Prices.problem(sim, price(building))
 
 
 ## Takes the lumber and has people come and build it, or gives it up and takes that back.
@@ -78,7 +78,7 @@ static func set_upgrading(sim: Colony, id: int, on: bool) -> String:
 	if meals > 0:
 		building.add(Kitchens.good_back(building), meals)
 	building.cooked = 0
-	Construction.take_lumber(sim, cost(building))
+	Prices.take(sim, price(building))
 	Crews.release(sim, building)
 	building.upgrading = true
 	building.making = 0
@@ -91,7 +91,7 @@ static func set_upgrading(sim: Colony, id: int, on: bool) -> String:
 
 static func give_up(sim: Colony, building: Building) -> void:
 	if building.upgrading:
-		sim.buildings[0].add(B.Good.TIMBER, cost(building))  # Back at the landing place.
+		Prices.give_back(sim, price(building))
 		building.upgrading = false
 		building.making = 0
 

@@ -320,7 +320,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.SPLIT:
 		return "no lumber to split" if Clapboard.lacks_wood(sim, site) else "splitting clapboard"
 	if site.job() == Defs.Job.BOARD:
-		return ("becoming a %s" % Defs.DEFS[Defs.BECOMES[site.kind]]["name"].to_lower()) if site.upgrading else FITTING[site.kind] if site.fitting else "building carts" if site.carting else "building a weir" if site.staking else "clapboard is going on its walls"
+		return ("becoming a %s" % Defs.DEFS[Defs.BECOMES[site.kind]]["name"].to_lower()) if site.upgrading else FITTING[site.kind] if site.fitting else "putting up targets" if site.training else "building carts" if site.carting else "building a weir" if site.staking else "clapboard is going on its walls"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
@@ -450,7 +450,7 @@ static func beds_text(sim: Colony, kind := Defs.BUNKHOUSE) -> String:
 ## What a kind of building is for, in a few words. The rest is for the player to find out.
 const CROPS := {Crops.Kind.MAIZE: "Corn", Crops.Kind.PEAS: "Peas", Crops.Kind.BEANS: "Beans and squash", Crops.Kind.WHEAT: "Wheat", Crops.Kind.TOBACCO: "Tobacco"}
 ## What is being done to them. See fittings.gd.
-const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone", Defs.BULWARK: "mounting the cannon", Defs.FISHING_STAGE: "building a cabin", Defs.HUNTING_CAMP: "building a cabin", Defs.LUMBER_CAMP: "building a cabin"}
+const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone", Defs.BULWARK: "mounting the cannon", Defs.FISHING_STAGE: "building a cabin", Defs.HUNTING_CAMP: "building a cabin", Defs.LUMBER_CAMP: "building a cabin", Defs.CHAPEL: "hanging the bells"}
 const PURPOSES := {
 	Defs.LUMBER_CAMP: "Fells the closest trees, for lumber.",
 	Defs.COOK_FIRE: "Hot meals, which make food go further than eating it cold.",
@@ -678,8 +678,6 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "fighting"
 		Settler.Task.SHELTER:
 			return "keeping out of the way"
-		Settler.Task.DRILL:
-			return "drilling"
 		Settler.Task.GUARD:
 			return "on guard"
 	if settler.task == Settler.Task.HAUL and settler.to_id == settler.home and Households.house_of(sim, settler) != null and Households.house_of(sim, settler).done:
@@ -713,6 +711,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 				return "building a weir, %s" % place
 			if site.upgrading:
 				return ("building ovens, %s" if site.kind == Defs.COOK_FIRE else "building walls and beds, %s") % place
+			if site.training:
+				return "putting up targets, %s" % place
 			if site.fitting:
 				return "%s, %s" % [FITTING[site.kind], place]
 			if site.boarding:
@@ -767,7 +767,7 @@ static func activity(sim: Colony, settler: Settler) -> String:
 	if settler.sick > 0 and settler.site >= 0:
 		return sick_from(settler)
 	var site := sim.building_by_id(settler.site) if settler.site > 0 else null
-	if site == null or settler.task in [Settler.Task.VISIT, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.DRILL]:
+	if site == null or settler.task in [Settler.Task.VISIT, Settler.Task.FIGHT, Settler.Task.SHELTER]:
 		return person_doing(sim, settler)
 	var place := ("the %s" if site.number == 1 else "%s") % site.title().to_lower()
 	return "%s %s" % ["taking down" if site.dismantling else "at" if site.done else "building", place]

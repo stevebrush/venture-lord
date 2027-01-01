@@ -14,6 +14,7 @@ extends RefCounted
 ## After that they only come for a reason: see causes(). The colony can march on their town for
 ## corn too, and has to live with what comes of it. Nobody can win outright, or destroy anyone.
 
+const Training := preload("res://scripts/sim/training.gd")
 const Ambush := preload("res://scripts/sim/ambush.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -136,7 +137,6 @@ static func new_day(sim: Colony) -> void:
 	var war := sim.war
 	if not war.is_on or sim.settlers.is_empty():
 		return
-	Militia.new_day(sim)
 	if sim.day() % W.BLOOD_FADES == 0 and not is_at_war(sim):
 		war.blood = maxi(0, war.blood - 1)
 	Town.new_day(sim)
@@ -424,6 +424,7 @@ static func _set_out(sim: Colony, aim: Expedition.Aim, people: Array[int]) -> vo
 	party.aim = aim
 	party.stage = Exploring.trips_done(sim, Expedition.Goal.TOWN)
 	party.members = people
+	party.trained.assign(people.filter(func(id: int) -> bool: return Training.has(sim, sim.settler_by_id(id))))
 	party.went = count
 	party.by_boat = goes_by_boat(sim, count)
 	party.route = _way_there(sim, count)
@@ -455,7 +456,7 @@ static func reach_town(sim: Colony, party: Expedition) -> void:
 		return
 	if party.aim == Expedition.Aim.DEMAND:
 		_anger(sim, W.DEMAND_BLOOD, 18)
-		var odds := 20 + men + Militia.average_skill(sim) / 5 + near.regard / 5
+		var odds := 20 + men + Militia.average_skill(sim, sim.settlers.filter(func(each: Settler) -> bool: return each.site == party.site())) / 5 + near.regard / 5
 		if sim.rng.randi_range(1, 100) <= odds:
 			party.bought = mini(there / 2, party.room(men))
 			sim.war.taken += party.bought
@@ -641,7 +642,6 @@ static func leave_talks(sim: Colony) -> String:
 ## Commands:
 ##   {"type": "raise_palisade", "corners": Array[Vector2i], "gates": Array[Vector2i], "bulwarks": Array[Vector2i], "workers": Array[int]}
 ##   {"type": "modify_palisade", "id": int, and the same}
-##   {"type": "drill", "on": bool}  the men at the bulwarks, on Saturdays
 ##   {"type": "alarm", "order": Battle.Order}  what to do before their town
 ##   {"type": "march", "aim": Expedition.Aim, "count": int}  on their town, for corn
 ##   {"type": "send_envoys"}  to their town, to ask for peace
@@ -656,8 +656,6 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return Palisade.raise(sim, command["corners"], command["gates"], command["bulwarks"], command["workers"])
 		"modify_palisade":
 			return Palisade.modify(sim, command["id"], command["corners"], command["gates"], command["bulwarks"], command["workers"])
-		"drill":
-			return Militia.rule_drill(sim, command["on"])
 		"alarm":
 			return Fighting.choose(sim, command["order"])
 		"march":
@@ -673,4 +671,4 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 	return "Unknown command."
 
 
-const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "drill", "alarm", "march", "send_envoys", "offer_peace", "leave_talks", "answer"]
+const COMMANDS: Array[String] = ["raise_palisade", "modify_palisade", "alarm", "march", "send_envoys", "offer_peace", "leave_talks", "answer"]

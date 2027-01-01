@@ -5,7 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER, VISIT, MEND, BREW, HERD, TEND, TAR, GRUB, ROAD, REPORT }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, FIGHT, SHELTER, VISIT, MEND, BREW, HERD, TEND, TAR, GRUB, ROAD, REPORT }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD, BAKED, GOOD, HEARTY }  ## BAKED is from a kitchen, and hot too. GOOD and HEARTY are in meals.gd.
 ## What makes people sick. CAUGHT is from someone they live with, WOUND from fighting, and CHANCE a fever that nobody could have helped.
@@ -189,12 +189,12 @@ func is_working() -> bool:
 
 ## True when at work, or on the way to it.
 func has_work() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE, Task.COOPER, Task.DIG, Task.SPLIT, Task.BREW, Task.GUARD, Task.DRILL, Task.MEND, Task.TEND, Task.TAR, Task.GRUB, Task.ROAD]
+	return task in [Task.CHOP, Task.BUILD, Task.COOK, Task.FISH, Task.FARM, Task.BURY, Task.HUNT, Task.PATROL, Task.SMOKE, Task.COOPER, Task.DIG, Task.SPLIT, Task.BREW, Task.GUARD, Task.MEND, Task.TEND, Task.TAR, Task.GRUB, Task.ROAD]
 
 
 ## Hard work takes more food than the rest. So does the walk to it.
 func is_toiling() -> bool:
-	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM, Task.MARCH, Task.BURY, Task.HUNT, Task.SPLIT, Task.DRILL, Task.MEND, Task.GRUB, Task.ROAD]
+	return task in [Task.CHOP, Task.BUILD, Task.HAUL, Task.FARM, Task.MARCH, Task.BURY, Task.HUNT, Task.SPLIT, Task.MEND, Task.GRUB, Task.ROAD]
 
 
 ## One tick of getting hungrier, though no more than `most`, unless it is less than 0.

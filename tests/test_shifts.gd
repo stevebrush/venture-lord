@@ -122,7 +122,7 @@ func test_shifts_weir() -> void:
 	check_eq(Fishing.ticks_for_a_barrel(sim), net, "a lesson alone does nothing for the nets")
 	var had := sim.total_stored(B.Good.TIMBER)
 	check_eq(sim.apply_command(order), "", "beginning")
-	check_eq(had - sim.total_stored(B.Good.TIMBER), Weirs.COST, "the lumber it takes")
+	check_eq(had - sim.total_stored(B.Good.TIMBER), Weirs.PRICE["lumber"], "the lumber it takes")
 	_run_until(sim, func() -> bool: return dock.has_weir, 20)
 	check(dock.has_weir and not dock.staking, "nobody builds it")
 	_run_until(sim, func() -> bool: return not sim.workers_at(dock.id).is_empty(), 5)

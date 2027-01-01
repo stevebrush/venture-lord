@@ -61,6 +61,8 @@ var carted := false  ## They have them.
 var staking := false  ## A seine landing whose people are building a weir, with `making` for how far. See weirs.gd.
 var has_weir := false
 var upgrading := false  ## Being made into something better, with `making` for how far. See upgrades.gd.
+var training := false  ## Targets are being put up at a bulwark, with `making` for how far. See training.gd.
+var trained := false  ## They have been.
 var fitting := false  ## A storehouse or a well that is having what is in fittings.gd done to it, with `making` for how far.
 var patch := Vector2i(-1, -1)  ## Where the hogs of this pen are at work: its corner, or (-1, -1) while they are at home.
 var rooted := 0  ## How far along that is, out of HOGS_ROOT.
@@ -130,7 +132,7 @@ func job() -> Defs.Job:
 		return Defs.Job.BOARD
 	if broken:
 		return Defs.Job.NONE
-	if boarding or carting or staking or upgrading or fitting:
+	if boarding or carting or staking or upgrading or fitting or training:
 		return Defs.Job.BOARD
 	if has_keeper and done:
 		return Defs.Job.HERD
@@ -191,7 +193,7 @@ func work_kind() -> Defs.Work:
 		return Defs.Work.FARMING
 	if is_ruin():
 		return Defs.Work.NONE
-	if not done or boarding or upgrading or fitting or renewing:
+	if not done or boarding or upgrading or fitting or training or renewing:
 		return Defs.Work.BUILDING
 	match job():
 		Defs.Job.COOK, Defs.Job.SMOKE, Defs.Job.BREW:
@@ -305,7 +307,7 @@ func workers_fewest() -> int:
 func _crew() -> Dictionary:
 	if upgrading:
 		return {"workers": Defs.DEFS[Defs.BECOMES[kind]]["workers"], "workers_fewest": 1}
-	if boarding or fitting or staking or renewing and not ruined:
+	if boarding or fitting or training or staking or renewing and not ruined:
 		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
 	if done and def().has("staff"):
 		return {"workers": def()["staff"], "workers_fewest": 1}
@@ -427,6 +429,8 @@ func to_dict() -> Dictionary:
 		"has_weir": has_weir,
 		"upgrading": upgrading,
 		"carted": carted,
+		"training": training,
+		"trained": trained,
 		"fitting": fitting,
 		"fitted": fitted,
 		"has_keeper": has_keeper,
@@ -515,6 +519,8 @@ func from_dict(data: Dictionary) -> void:
 	has_weir = data["has_weir"]
 	upgrading = data["upgrading"]
 	carted = data["carted"]
+	training = data["training"]
+	trained = data["trained"]
 	fitting = data["fitting"]
 	fitted = data["fitted"]
 	has_keeper = data["has_keeper"]

@@ -12,6 +12,7 @@ extends RefCounted
 ## A palisade has no platform behind it. Nobody shoots over it but from a bulwark, and nobody outside can see those
 ## behind it, so that with no bulwarks it only means that they come over a few at a time.
 
+const Training := preload("res://scripts/sim/training.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const B := preload("res://scripts/sim/balance.gd")
@@ -572,13 +573,13 @@ static func can_help(sim: Colony) -> bool:
 
 
 ## How an old soldier would put it, before their town: 0 is hopeless, 1 is doubtful, 2 is fair and 3 is good. He
-## goes by numbers and drill.
+## goes by numbers and training.
 static func outlook(sim: Colony) -> int:
 	var fight := sim.war.battle
 	var those := _who_fights(sim)
 	var count := those.size()
 	var guns := mini(count, sim.war.arms + those.filter(Militia.has_gun).size())
-	var ours := guns * (1.0 + Militia.average_skill(sim) / 80.0) + (count - guns) * 0.6
+	var ours := guns * (1.0 + Militia.average_skill(sim, those) / 80.0) + (count - guns) * 0.6
 	var odds := ours * 0.9 / (minf(fight.size, W.ENGAGED + fight.size * 0.1) * 0.7)
 	return 0 if odds < 0.55 else (1 if odds < 0.95 else (2 if odds < 1.6 else 3))
 
@@ -1274,11 +1275,11 @@ static func _mind_the_wall(sim: Colony, field: Field, man: Battle.Man, settler: 
 
 
 static func _fire(sim: Colony, fight: Battle, man: Battle.Man, settler: Settler, foe: Battle.Foe, reach: float) -> void:
-	var drill := sim.war.skill_of(man.id)
-	man.load = W.MUSKET_LOADS - W.DRILL_SAVES * drill / 100 + sim.rng.randi_range(0, 10)
+	var skill := Training.skill_of(sim, settler)
+	man.load = W.MUSKET_LOADS - W.TRAINING_SAVES * skill / 100 + sim.rng.randi_range(0, 10)
 	man.fired = fight.tick
 	var cover := W.COVER_TREE if sim.map.trees.has(Vector2i(foe.pos.round())) else 0
-	var odds := W.MUSKET_HITS * (70 + drill * 6 / 10) / 100
+	var odds := W.MUSKET_HITS * (70 + skill * 6 / 10) / 100
 	var did_hit := _hits(sim, odds, settler.pos.distance_to(foe.pos), reach, cover)
 	fight.shoot(Battle.Shot.MUSKET, settler.pos, foe.pos, did_hit)
 	if did_hit:
@@ -1731,9 +1732,9 @@ static func _is_overrun(fight: Battle, field: Field, foe: Battle.Foe, settler: S
 	return fight.is_all_out() and not _is_walled_off(field, foe.pos, settler.pos)
 
 
-## How easily someone is hit, as a percentage: less if he is drilled.
+## How easily someone is hit, as a percentage: less if he is trained.
 static func _steady(sim: Colony, id: int) -> int:
-	return 100 - W.DRILL_STEADIES * sim.war.skill_of(id) / 100
+	return 100 - W.TRAINING_STEADIES * Training.skill_of(sim, sim.settler_by_id(id)) / 100
 
 
 ## What someone has to stand behind, as a percentage of arrows stopped.

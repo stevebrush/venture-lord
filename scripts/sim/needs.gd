@@ -60,7 +60,7 @@ const NURSED_DIES := 45  ## and with somebody there to nurse them. They get well
 ## What nobody leaves for it.
 const KEEP_AT := [
 	Settler.Task.EAT, Settler.Task.HAUL, Settler.Task.VISIT, Settler.Task.HUNT, Settler.Task.DESERT, Settler.Task.STEAL,
-	Settler.Task.STOCKS, Settler.Task.DRILL, Settler.Task.MARCH, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.BURY,
+	Settler.Task.STOCKS, Settler.Task.MARCH, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.BURY,
 ]
 
 

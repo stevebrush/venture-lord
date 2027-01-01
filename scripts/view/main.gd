@@ -299,10 +299,6 @@ func _ready() -> void:
 	_hud.window.workers_finished.connect(_on_workers_finished)
 	_hud.window.ordered.connect(command)
 	_hud.window.person_shown.connect(func(id: int) -> void: _hud.person.open(sim, id))
-	_hud.rations_cut.connect(func(on: bool) -> void: command({"type": "cut_rations", "on": on}))
-	_hud.sabbath_ruled.connect(func(keep: bool) -> void: command({"type": "keep_sabbath", "on": keep}))
-	_hud.drill_ruled.connect(func(on: bool) -> void: command({"type": "drill", "on": on}))
-	_hud.idle_ruled.connect(func(on: bool) -> void: command({"type": "no_work_no_food", "on": on}))
 	_hud.war.ordered.connect(func(order: Battle.Order) -> void:
 		if command({"type": "alarm", "order": order}):
 			_hud.war.hide()

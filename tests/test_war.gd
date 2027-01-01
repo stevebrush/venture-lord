@@ -2,6 +2,9 @@ extends "res://tests/test_case.gd"
 ## Fighting: the switch for it, the first attack as it was in 1607, the palisade and the guard,
 ## and marching on the neighbors' town.
 
+const Outposts := preload("res://scripts/sim/outposts.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const Training := preload("res://scripts/sim/training.gd")
 const Approach := preload("res://scripts/sim/approach.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
@@ -124,7 +127,7 @@ func test_there_is_none_unless_it_is_turned_on() -> void:
 	for i in 40 * B.TICKS_PER_DAY:
 		sim.tick()
 	check(sim.war.notices.is_empty() and sim.war.attacks == 0 and sim.war.battle == null, "nothing happens")
-	check_eq(sim.apply_command({"type": "drill", "on": true}), "Unknown command.", "orders to do with it")
+	check_eq(sim.apply_command({"type": "alarm", "on": true}), "Unknown command.", "orders to do with it")
 	var data: Dictionary = JSON.parse_string(sim.to_json())
 	data.erase("war")
 	var old := Colony.new()
@@ -840,29 +843,38 @@ func test_tempers() -> void:
 		check_eq(again.war.temper, temper, "it is saved")
 
 
-func test_drill() -> void:
+## Training belongs to the bulwark: whoever serves there has it, on a march too, and nobody else.
+func test_training() -> void:
 	var sim := _at_peace()
-	check(sim.apply_command({"type": "drill", "on": true}) != "", "without a bulwark")
 	_fort(sim, 3)
 	for i in 2 * B.TICKS_PER_DAY:
 		sim.tick()
-	var all := Militia.bulwarks(sim).size() * 3
-	check_eq(Militia.guards(sim).size(), all, "the men at the bulwarks")
-	check_eq(sim.apply_command({"type": "drill", "on": true}), "", "drilling on Saturdays")
-	for i in 8 * B.TICKS_PER_DAY:
-		if Militia.is_drill_day(sim):
-			break
-		sim.tick()
-	for i in B.TICKS_PER_DAY / 2:
-		sim.tick()
-	var there := sim.settlers.filter(func(each: Settler) -> bool: return each.task == Settler.Task.DRILL)
-	check_eq(there.size(), all, "who turns out")
-	var before := Militia.average_skill(sim)
-	for i in B.TICKS_PER_DAY:
-		sim.tick()
-	check(not sim.settlers.any(func(each: Settler) -> bool: return each.task == Settler.Task.DRILL), "they go back to their posts")
-	check(Militia.average_skill(sim) > before, "they learn from it")
-	check(Militia.bulwarks(sim).all(func(each: Building) -> bool: return sim.workers_at(each.id).size() == 3), "and keep their places")
+	var bulwark := Militia.bulwarks(sim)[0]
+	check(sim.apply_command({"type": "train", "id": bulwark.id, "on": true}) != "", "it is there under the old rules")
+	var man := sim.settler_by_id(sim.workers_at(bulwark.id)[0])
+	check_eq(Training.skill_of(sim, man), W.UNTRAINED, "a man at a bulwark")
+	sim.picks_work = true
+	sim.buildings[0].add(B.Good.TIMBER, 40)
+	var lumber := Construction.lumber_in_hand(sim)
+	var food := Outposts.food_in_store(sim)
+	check_eq(sim.apply_command({"type": "train", "id": bulwark.id, "on": true}), "", "putting up targets")
+	check_eq(Construction.lumber_in_hand(sim), lumber - Training.PRICE["lumber"], "what it takes")
+	check_eq(Outposts.food_in_store(sim), food - Training.PRICE["food"], "and the food")
+	check_eq(sim.apply_command({"type": "train", "id": bulwark.id, "on": false}), "", "giving it up")
+	check_eq([Construction.lumber_in_hand(sim), Outposts.food_in_store(sim)], [lumber, food], "and having it back")
+	sim.apply_command({"type": "train", "id": bulwark.id, "on": true})
+	bulwark.making = Training.TICKS
+	Training.build(sim, sim.settlers[0], bulwark)
+	check(bulwark.trained and not bulwark.training and not Training.may_begin(sim, bulwark), "it isn't done once")
+	man.site = bulwark.id
+	check_eq(Training.skill_of(sim, man), 100, "a man there now")
+	man.site = 0
+	check_eq(Training.skill_of(sim, man), 0, "once he has left")
+	var again := Colony.new()
+	again.from_dict(JSON.parse_string(sim.to_json()))
+	check(again.building_by_id(bulwark.id).trained, "it is saved")
+	Repairs.burn(sim, bulwark)
+	check(bulwark.trained, "it burns with the bulwark")
 
 
 ## It is worth building even before anyone attacks it again.

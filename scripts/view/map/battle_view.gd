@@ -47,8 +47,6 @@ const LEDGE := 0.50  ## How far behind the wall they stand on a bulwark.
 const SPREAD := 0.62  ## Between one man at a bulwark and the next, as a part of a turn round it.
 const IN_A_CANOE := 14.0
 const MOST_CANOES := 9
-const DRILL_BEAT := 24  ## Ticks for each posture.
-const POSTURES: Array[Array] = [["ready", "musket"], ["load", "musket"], ["aim", "aimed"], ["recoil", "aimed"]]
 
 
 class Puff:
@@ -272,7 +270,7 @@ func _find_posts(sim: Colony) -> void:
 # --- Ours --------------------------------------------------------------------
 
 
-## How someone who fights, guards, drills or hides is to be drawn, or an empty dictionary for
+## How someone who fights, guards or hides is to be drawn, or an empty dictionary for
 ## anyone else. `aside` is how far from the middle of their cell, and `face` a way to look.
 func stance(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 	if settler.task == Settler.Task.HUNT and settler.is_working() and (_fight == null or _fight.is_creeping):
@@ -345,13 +343,10 @@ func _show_hunting(sim: Colony) -> void:
 		_hunts[settler.id] = turn
 
 
-## Guards on their rounds, and everyone on a Saturday.
+## Guards on their rounds.
 func _on_duty(sim: Colony, settler: Settler, is_walking: bool) -> Dictionary:
 	var site := sim.building_by_id(settler.site)
 	var is_guard := site != null and site.job() == Defs.Job.GUARD
-	if settler.task == Settler.Task.DRILL and not is_walking and settler.path.is_empty():
-		var posture := POSTURES[sim.tick_count / DRILL_BEAT % POSTURES.size()]
-		return {"armed": is_guard, "move": posture[0], "tool": posture[1], "rate": 1.0, "lift": 0.0, "face": Vector2(sim.map.inland())}
 	if not is_guard or settler.sick > 0:
 		return {}
 	if is_walking or settler.task != Settler.Task.GUARD:

@@ -934,6 +934,8 @@ func _added_rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if _building.carted:
 		rows.append({"heading": "Carts", "text": "Everyone here has one"})
+	if _building.trained:
+		rows.append({"heading": "Training", "text": "Whoever serves here fights better"})
 	if _building.fitted:
 		var is_moving := _building.kind == Defs.BULWARK and Fittings.is_cannon_moving(_sim, _building)
 		rows.append({

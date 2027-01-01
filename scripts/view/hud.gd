@@ -15,10 +15,6 @@ signal building_turned
 signal study_chosen(kind: String)
 ## The player wants to see a building that is already in the colony.
 signal building_opened(id: int)
-signal rations_cut(on: bool)
-signal sabbath_ruled(keep: bool)
-signal idle_ruled(on: bool)
-signal drill_ruled(on: bool)
 signal lumber_loaded(count: int)
 signal boards_loaded(count: int)
 signal desk_toggled
@@ -217,10 +213,6 @@ func _ready() -> void:
 	stores.building_chosen.connect(func(id: int) -> void: building_opened.emit(id))
 	root.add_child(stores)
 	desk = DeskWindow.new()
-	desk.rations_cut.connect(func(on: bool) -> void: rations_cut.emit(on))
-	desk.sabbath_ruled.connect(func(keep: bool) -> void: sabbath_ruled.emit(keep))
-	desk.idle_ruled.connect(func(on: bool) -> void: idle_ruled.emit(on))
-	desk.drill_ruled.connect(func(on: bool) -> void: drill_ruled.emit(on))
 	desk.lumber_loaded.connect(func(count: int) -> void: lumber_loaded.emit(count))
 	desk.boards_loaded.connect(func(count: int) -> void: boards_loaded.emit(count))
 	desk.news_followed.connect(func(entry: Dictionary) -> void: news_followed.emit(entry))
@@ -341,7 +333,7 @@ func show_state(sim: Colony) -> void:
 	window.refresh()
 
 
-## Lumber, food and idle people, by their pictures.
+## Lumber, food, copper and idle people, by their pictures.
 ## Counting everyone and everything takes a while in a big town, so while time passes it is only done a few times a second.
 func _is_time_to_count(sim: Colony) -> bool:
 	var now := Vector2i(sim.tick_count, sim.revision)
@@ -361,6 +353,7 @@ func _show_counts(sim: Colony) -> void:
 		Widgets.days(left) + "\n" + Widgets.whereabouts(sim, B.FRESH, sim.total_food()),
 		"" if bad == 0 else "\nAnother %s gone bad: %s" % ["1 has" if bad == 1 else "%d have" % bad, Widgets.whereabouts(sim, B.ROTTEN.values(), bad)]
 	], left < B.WARN_FOOD)
+	_count("copper", sim.copper, "Copper, for trade, gifts and some upgrades", false)
 	var now := Vector3i(sim.tick_count * RANK_LOOKS / B.TICKS_PER_DAY, sim.ranked_on.size(), sim.revision)
 	if sim.picks_work and now != _rank_seen:
 		_rank_seen = now
@@ -606,7 +599,7 @@ func _make_top_bar(root: Control) -> void:
 	_stores = HBoxContainer.new()
 	_stores.add_theme_constant_override("separation", 22)
 	row.add_child(_stores)
-	for what: String in ["lumber", "food", "idle", "beds"]:
+	for what: String in ["lumber", "food", "copper", "idle", "beds"]:
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 6)
 		_stores.add_child(pair)

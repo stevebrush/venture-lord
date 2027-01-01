@@ -195,7 +195,15 @@ func test_cards_bells() -> void:
 	chapel.kind = Defs.CHAPEL
 	check(not Worship.is_rest_day(sim) and Worship.is_slighted(sim), "nobody minds working on Sundays with no bells")
 	sim.buildings[0].add(B.Good.TIMBER, 60)
+	sim.copper = 14
+	check(sim.apply_command({"type": "fit", "id": chapel.id, "on": true}).contains("copper"), "bells for less copper than they take")
+	sim.copper = 20
 	check_eq(sim.apply_command({"type": "fit", "id": chapel.id, "on": true}), "", "hanging them")
+	check_eq(sim.copper, 5, "the copper left")
+	sim.apply_command({"type": "fit", "id": chapel.id, "on": false})
+	check_eq(sim.copper, 20, "the copper given back")
+	sim.apply_command({"type": "fit", "id": chapel.id, "on": true})
+	check(Fittings.TAKES.keys().all(func(kind: String) -> bool: return Widgets.FITTING.has(kind)), "there are no words for the work")
 	chapel.making = Fittings.TICKS[Defs.CHAPEL]
 	Fittings.fit(sim, sim.settlers[0], chapel)
 	check(chapel.fitted and Worship.is_rest_day(sim) and not Worship.is_slighted(sim), "the Sabbath isn't kept")
@@ -268,9 +276,9 @@ func test_cards_buttons() -> void:
 	for kind: String in [Defs.STOREHOUSE, Defs.WELL]:
 		check_eq(sim.apply_command({"type": "fit", "id": made[kind].id, "on": true}), "", "starting on the %s" % kind)
 	check(store.is_food_store() and Water.wells(sim).has(made[Defs.WELL]), "they can't be used meanwhile")
-	check_eq(Construction.lumber_in_hand(sim), lumber - Fittings.COST[Defs.STOREHOUSE] - Fittings.COST[Defs.WELL], "lumber left")
+	check_eq(Construction.lumber_in_hand(sim), lumber - Fittings.PRICE[Defs.STOREHOUSE]["lumber"] - Fittings.PRICE[Defs.WELL]["lumber"], "lumber left")
 	sim.apply_command({"type": "fit", "id": made[Defs.WELL].id, "on": false})
-	check_eq(Construction.lumber_in_hand(sim), lumber - Fittings.COST[Defs.STOREHOUSE], "lumber left once one is given up")
+	check_eq(Construction.lumber_in_hand(sim), lumber - Fittings.PRICE[Defs.STOREHOUSE]["lumber"], "lumber left once one is given up")
 	sim.apply_command({"type": "fit", "id": made[Defs.WELL].id, "on": true})
 	_run_until(sim, func() -> bool: return store.fitted and made[Defs.WELL].fitted, 40)
 	check(store.fitted and made[Defs.WELL].fitted, "nobody did it")

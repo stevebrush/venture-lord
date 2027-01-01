@@ -125,6 +125,18 @@ static func cannon(maker: Maker) -> void:
 			maker.tube([[-0.035, 0.11, 0.11], [0.035, 0.11, 0.11]], 10, BuildingModels.TIMBER_DARK, Basis(Vector3.FORWARD, PI / 2.0), Vector3(side * 0.23, BULWARK_FLOOR + 0.11, z))
 
 
+## A man of straw on a post, inside the wall, for those at a bulwark to shoot at.
+static func target(maker: Maker) -> void:
+	const STRAW := Color(0.50, 0.36, 0.12)
+	var at := Vector3(0.95, 0, -BULWARK_WIDE - 0.75)
+	maker.tube([[-0.1, 0.035, 0.035], [0.86, 0.03, 0.03]], 6, BuildingModels.TIMBER_DARK, Basis(), at)
+	maker.box(at + Vector3(0, 0.62, 0), Vector3(0.62, 0.05, 0.05), BuildingModels.TIMBER)
+	maker.tube([[0.30, 0.09, 0.07], [0.45, 0.14, 0.10], [0.66, 0.13, 0.10], [0.71, 0.05, 0.05]], 8, STRAW, Basis(), at)
+	maker.tube([[0.72, 0.05, 0.05], [0.79, 0.09, 0.09], [0.87, 0.08, 0.08], [0.92, 0.03, 0.03]], 8, STRAW * 1.15, Basis(), at)
+	for side: float in [-1.0, 1.0]:
+		maker.box(at + Vector3(side * 0.20, 0.62, 0), Vector3(0.17, 0.10, 0.10), STRAW)
+
+
 ## One that raiders have burned: black logs, eaten down unevenly round scorched earth.
 static func burned_bulwark(maker: Maker) -> void:
 	const COUNT := 24

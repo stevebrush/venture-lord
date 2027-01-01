@@ -44,7 +44,7 @@ extends SceneTree
 ##
 ## Add --war=yes for fighting, at Jamestown, or --war=wall for a governor who then builds a
 ## palisade with two men at each bulwark. When they come, people keep to the houses, or behind it.
-## With --burn=yes the governor of a --war=wall also drills men, and burns the neighbors' town when
+## With --burn=yes the governor of a --war=wall also trains men, and burns the neighbors' town when
 ## there are enough of them, again and again until they leave. Otherwise the neighbors get what they
 ## ask for: --answer=agree gives them the colony's word and keeps it, --answer=pay gives copper, or
 ## the word if there is too little, and --answer=refuse sends them away.
@@ -127,7 +127,6 @@ const WANTED := [
 const HOUSES_FROM := 102
 const MARCH_WITH := 18  ## As many as the shallop holds.
 const BURNS_WITH := 12  ## At the bulwarks, before a town is marched on.
-const DRILLED := 25  ## Out of 100, on average.
 const BURN_FOOD := 12.0  ## Days of it that must be left.
 ## Cuts the rations when there are fewer days of food than this.
 const WORRIED := 25.0
@@ -240,8 +239,8 @@ func _play(seed_value: int, days: int) -> void:
 		print("  fights ", sim.war.notices.filter(func(given: Dictionary) -> bool: return given.has("fight")).map(func(given: Dictionary) -> String:
 			return "day %d %s of %d: %d dead %d hurt, %d barrels, %d over" % [given["day"], Battle.Kind.keys()[given["fight"]].to_lower(), given["size"], given["dead"].size(), given["hurt"], given["barrels"], given["over"]]
 		), "; regard %d, causes %s" % [sim.neighbors.regard, War.causes(sim)])
-		print("  asked %d, broke %d, burned %d on day %d, gone %s, %d of %d fighters left, drilled %d" % [
-			sim.war.asked, sim.war.broke, sim.war.burnings, sim.war.burned_on, "day %d" % sim.war.gone_on if Town.is_gone(sim) else "no", sim.war.fighters, sim.war.fighters_most, _drilled(sim),
+		print("  asked %d, broke %d, burned %d on day %d, gone %s, %d of %d fighters left, trained %d" % [
+			sim.war.asked, sim.war.broke, sim.war.burnings, sim.war.burned_on, "day %d" % sim.war.gone_on if Town.is_gone(sim) else "no", sim.war.fighters, sim.war.fighters_most, _trained(sim),
 		])
 	var causes := {}
 	for each in sim.dead:
@@ -757,19 +756,17 @@ func _answer(sim: Colony) -> void:
 	sim.apply_command({"type": "answer", "answer": said})
 
 
-func _drilled(sim: Colony) -> int:
-	var guards := Militia.guards(sim)
-	var skill := 0
-	for guard in guards:
-		skill += sim.war.skill.get(guard.id, 0)
-	return skill / maxi(1, guards.size())
+func _trained(sim: Colony) -> int:
+	return Militia.average_skill(sim, Militia.guards(sim))
 
 
-## Marches on their town, as soon as there are enough men for it who have drilled.
+## Marches on their town, as soon as there are enough men for it who can go.
 func _burn(sim: Colony) -> void:
-	if not sim.war.drills and Militia.guards(sim).size() >= W.MARCHERS[0]:
-		sim.apply_command({"type": "drill", "on": true})
-	if War.has_begun(sim) and _drilled(sim) >= DRILLED and Food.days_of_food(sim) > BURN_FOOD:
+	if Militia.guards(sim).size() >= W.MARCHERS[0]:
+		for bulwark in Militia.bulwarks(sim):
+			if not bulwark.trained and not bulwark.training:
+				sim.apply_command({"type": "train", "id": bulwark.id, "on": true})
+	if War.has_begun(sim) and Food.days_of_food(sim) > BURN_FOOD:
 		sim.apply_command({"type": "march", "aim": Expedition.Aim.BURN, "count": MARCH_WITH})
 
 

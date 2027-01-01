@@ -6,6 +6,8 @@ extends PanelContainer
 ## Something for the sim to do. See Colony.apply_command().
 signal ordered(command: Dictionary)
 
+const Prices := preload("res://scripts/sim/prices.gd")
+const Training := preload("res://scripts/sim/training.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
@@ -67,7 +69,7 @@ func _init() -> void:
 	column.add_child(_list)
 
 
-## Everything that can be added to a building now, or is being. Each has a "name", a "picture", what it "costs", what it "does",
+## Everything that can be added to a building now, or is being. Each has a "name", a "picture", its "price" (see prices.gd), or what it "costs" in words if that is something else, what it "does",
 ## the "command" that begins or stops it, how far along it is as a "part" of 1, and "why" it can't be begun, or "".
 static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
@@ -75,22 +77,28 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 		return found
 	if building.carting or Carts.may_build(sim, building):
 		found.append({
-			"name": "Handcarts", "picture": "carts", "costs": _lumber(Carts.COST), "does": "Everyone here brings in %d loads at a time." % Carts.HOLDS,
+			"name": "Handcarts", "picture": "carts", "price": {"lumber": Carts.COST}, "does": "Everyone here brings in %d loads at a time." % Carts.HOLDS,
 			"part": building.making / float(Carts.TICKS) if building.carting else NOT_BEGUN, "why": Carts.problem(sim, building),
 			"command": {"type": "build_carts"},
 		})
 	if building.staking or Weirs.may_build(sim, building):
 		found.append({
-			"name": "Fish weir", "picture": "weir", "costs": _lumber(Weirs.COST), "does": "Fish swim into it. %d people catch what %d do with a net." % [B.WEIR_HANDS, B.WEIR_HANDS * B.WEIR_TIMES],
+			"name": "Fish weir", "picture": "weir", "price": Weirs.PRICE, "does": "Fish swim into it. %d people catch what %d do with a net." % [B.WEIR_HANDS, B.WEIR_HANDS * B.WEIR_TIMES],
 			"part": building.making / float(Weirs.TICKS) if building.staking else NOT_BEGUN, "why": Weirs.problem(sim, building),
 			"command": {"type": "build_weir"},
+		})
+	if building.training or Training.may_begin(sim, building):
+		found.append({
+			"name": "Train the men", "picture": "target", "price": Training.PRICE, "does": "Whoever serves here loads faster, shoots straighter and is hit less.",
+			"part": building.making / float(Training.TICKS) if building.training else NOT_BEGUN, "why": Training.problem(sim, building),
+			"command": {"type": "train"},
 		})
 	if building.fitting or Fittings.may_fit(sim, building):
 		found.append(_fitting(sim, building))
 	if building.upgrading or Upgrades.may_begin(sim, building):
 		var into: String = Defs.BECOMES[building.kind]
 		found.append({
-			"name": Defs.DEFS[into]["name"], "picture": into, "costs": _lumber(Upgrades.cost(building)),
+			"name": Defs.DEFS[into]["name"], "picture": into, "price": Upgrades.price(building),
 			"does": {
 				Defs.KITCHEN: "Ovens make better meals, which lift spirits. Nobody can cook here until it is done.",
 				Defs.SICK_HOUSE: "%d beds, and nurses. Fewer of the sick die. Nobody can lie here until it is done." % Needs.SEATS[Defs.SICK_HOUSE],
@@ -100,9 +108,8 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 			"command": {"type": "upgrade"},
 		})
 	if building.boarding or Clapboard.may_board(sim, building):
-		var cost := _lumber(Clapboard.cost(building)) if sim.picks_work else "%d clapboard" % B.WALL_BOARDS
 		found.append({
-			"name": "Brick walls" if building.boarded else "Clapboard walls", "picture": "brick" if building.boarded else "boards", "costs": cost,
+			"name": "Brick walls" if building.boarded else "Clapboard walls", "picture": "brick" if building.boarded else "boards", "price": Clapboard.price(building) if sim.picks_work else {}, "costs": "" if sim.picks_work else "%d clapboard" % B.WALL_BOARDS,
 			"does": "Far fewer fall sick in winter, it burns half the wood of mud walls, and no fire can take it." if building.boarded else "Fewer fall sick in winter, and it burns less wood.",
 			"part": building.making / float(Clapboard.TICKS[building.kind]) if building.boarding else NOT_BEGUN, "why": Clapboard.walls_problem(sim, building),
 			"command": {"type": "board_walls"},
@@ -112,9 +119,8 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 
 ## Whether something new could be added, even if there isn't the lumber for it yet. A cannon that would only be moved is nothing new.
 static func is_offered(sim: Colony, building: Building) -> bool:
-	if building.kind == Defs.BULWARK and not Fittings.has_cannon_to_spare(sim):
-		return false
-	return offers(sim, building).any(func(offer: Dictionary) -> bool: return offer["part"] == NOT_BEGUN)
+	var is_moved := building.kind == Defs.BULWARK and not Fittings.has_cannon_to_spare(sim)
+	return offers(sim, building).any(func(offer: Dictionary) -> bool: return offer["part"] == NOT_BEGUN and not (is_moved and offer["command"]["type"] == "fit"))
 
 
 static func _fitting(sim: Colony, building: Building) -> Dictionary:
@@ -123,7 +129,7 @@ static func _fitting(sim: Colony, building: Building) -> Dictionary:
 	return {
 		"name": {Defs.STOREHOUSE: "Tight casks and cats", Defs.WELL: "Stone lining", Defs.BULWARK: "Move the cannon here" if is_moved else "Cannon", Defs.CHAPEL: "Keep the Sabbath"}.get(kind, "Cabin"),
 		"picture": {Defs.STOREHOUSE: "casks", Defs.WELL: "stone", Defs.BULWARK: "cannon", Defs.CHAPEL: "bell"}.get(kind, "cabin"),
-		"costs": "Nothing, but it can't be fired meanwhile" if is_moved else _lumber(Fittings.COST[kind]),
+		"price": Fittings.price(sim, building), "costs": "Nothing, but it can't be fired meanwhile" if is_moved else "",
 		"does": {
 			Defs.STOREHOUSE: "Half as much food spoils, and rats eat half as much.", Defs.WELL: "The water is better in summer, and the well lasts twice as long.",
 			Defs.BULWARK: "It breaks up big raids. It takes %d men to fire, and the neighbors won't like it." % W.CANNON_CREW,
@@ -132,10 +138,6 @@ static func _fitting(sim: Colony, building: Building) -> Dictionary:
 		"part": building.making / float(Fittings.TICKS[kind]) if building.fitting else NOT_BEGUN, "why": Fittings.problem(sim, building),
 		"command": {"type": "fit"},
 	}
-
-
-static func _lumber(count: int) -> String:
-	return "%d lumber" % count
 
 
 func show_state(sim: Colony, building: Building) -> void:
@@ -160,13 +162,28 @@ func show_state(sim: Colony, building: Building) -> void:
 		buttons[key].tooltip_text = offer["why"] if buttons[key].disabled else ""
 		line["does"].text = offer["does"]
 		var is_short: bool = offer["why"] != ""
-		# Too little lumber shows as the price in red. Anything else has to be said.
-		var is_price: bool = is_short and offer["why"].begins_with("You need") or not is_short or offer["why"].begins_with("It takes")
-		line["costs"].text = offer["costs"] if is_price else offer["why"]
-		Widgets.tint(line["costs"], Widgets.WAX if is_short else Widgets.INK)
+		_show_price(sim, line["costs"], offer, is_short)
 		line["costs"].visible = not is_begun
 		line["working"].visible = is_begun
 		bars[key].value = clampf(offer["part"], 0.0, 1.0) * 100.0
+
+
+## What there is too little of is in red. If something else is in the way, that is said in place of the price.
+func _show_price(sim: Colony, costs: HBoxContainer, offer: Dictionary, is_short: bool) -> void:
+	var price: Dictionary = offer["price"]
+	var is_in_the_way := is_short and Prices.problem(sim, price) == ""
+	var wanted := Prices.KINDS.filter(func(kind: String) -> bool: return price.get(kind, 0) > 0)
+	if is_in_the_way:
+		wanted = []
+	for i in costs.get_child_count():
+		var part: Label = costs.get_child(i)
+		part.visible = i < maxi(1, wanted.size())
+		if i < wanted.size():
+			part.text = "%d %s%s" % [price[wanted[i]], wanted[i], "," if i < wanted.size() - 1 else ""]
+			Widgets.tint(part, Widgets.WAX if Prices.is_short(sim, price, wanted[i]) else Widgets.INK)
+		elif i == 0:
+			part.text = offer["why"] if is_in_the_way else offer["costs"]
+			Widgets.tint(part, Widgets.WAX if is_short else Widgets.INK)
 
 
 func _add_line(key: String, picture_of: String) -> void:
@@ -189,10 +206,12 @@ func _add_line(key: String, picture_of: String) -> void:
 	var title := Widgets.label()
 	title.text = key
 	said.add_child(title)
-	var costs := Widgets.label()
-	costs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	costs.custom_minimum_size.x = SAYS
-	costs.add_theme_font_size_override("font_size", COSTS)
+	var costs := HBoxContainer.new()
+	costs.add_theme_constant_override("separation", 4)
+	for i in Prices.KINDS.size():
+		var part := Widgets.label()
+		part.add_theme_font_size_override("font_size", COSTS)
+		costs.add_child(part)
 	said.add_child(costs)
 	var working := HBoxContainer.new()
 	said.add_child(working)
@@ -242,6 +261,11 @@ static func picture(of: String) -> Texture2D:
 				for i in 5:
 					pen.poly([Vector2(-10, -9 + i * 4), Vector2(10, -9 + i * 4), Vector2(10, -5.6 + i * 4), Vector2(-10, -5.6 + i * 4)], PALE.darkened(0.06 * (i % 2)))
 					pen.line(Vector2(-10, -5.4 + i * 4), Vector2(10, -5.4 + i * 4), 0.7, WOOD)
+			"target":
+				pen.line(Vector2(0, -2), Vector2(0, 11), 1.8, WOOD)
+				for ring: Array in [[8.0, PALE], [5.4, BRICK], [2.6, PALE]]:
+					pen.ellipse(Vector2(0, -3), Vector2.ONE * ring[0], ring[1])
+				pen.ellipse(Vector2(0, -3), Vector2.ONE * 1.1, IRON)
 			"bell":
 				pen.poly([Vector2(-10, -11), Vector2(10, -11), Vector2(10, -8), Vector2(-10, -8)], WOOD)
 				pen.poly([Vector2(-3, -7), Vector2(3, -7), Vector2(5, 1), Vector2(8, 6), Vector2(-8, 6), Vector2(-5, 1)], BRONZE)

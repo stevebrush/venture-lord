@@ -3,6 +3,7 @@ extends RefCounted
 ## pull it down, and carry off what lumber is left of it, all to the nearest place that
 ## keeps it, so that nothing is left lying about. Then it is gone.
 
+const Training := preload("res://scripts/sim/training.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
@@ -154,6 +155,8 @@ static func _put_out_of_use(sim: Colony, building: Building) -> void:
 	building.has_weir = false
 	Upgrades.give_up(sim, building)
 	Fittings.give_up(sim, building)
+	Training.give_up(sim, building)
+	building.trained = false
 	Repairs.give_up(sim, building)
 	building.fitted = false
 	building.done = false

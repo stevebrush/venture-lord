@@ -445,7 +445,7 @@ func _add_neighbors() -> void:
 	_fighting.pressed.connect(func() -> void: ordered.emit({"type": "dev_war", "on": _fighting.button_pressed}))
 	war.add_child(_fighting)
 	_add_button(war, "Arrows", func() -> void: ordered.emit({"type": "dev_raid"})).tooltip_text = "A few shoot from the long grass"
-	_add_button(war, "Drilled", func() -> void: ordered.emit({"type": "dev_drill", "skill": 80}))
+	_add_button(war, "Trained", func() -> void: ordered.emit({"type": "dev_train"})).tooltip_text = "The men at every bulwark"
 	var raids := _row("Raiders")
 	for size: int in [3, 15, 30, 120, 200]:
 		_add_button(raids, str(size), func() -> void: raid_wanted.emit(size, SIDES[_side])).tooltip_text = "So many come now"
