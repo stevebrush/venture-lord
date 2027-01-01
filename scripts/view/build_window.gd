@@ -74,6 +74,7 @@ var _name: Label
 var _text: Label
 var _strip: ScrollContainer
 var _sim: Colony
+var _is_twice := false  ## Whether the last click was the second of two, which builds it at once.
 
 
 func _init() -> void:
@@ -320,7 +321,16 @@ func _add_tile(line: Container, kind: String) -> Dictionary:
 	var button := Widgets.button("", true)
 	button.theme_type_variation = "TileButton"
 	button.custom_minimum_size = TILE
-	button.pressed.connect(func() -> void: choose(kind))
+	button.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_is_twice = event.double_click
+	)
+	button.pressed.connect(func() -> void:  # As the button comes up again, so that the map never sees that.
+		choose(kind)
+		if _is_twice and build_button.text == "Build" and not build_button.disabled:
+			building_chosen.emit(kind)
+		_is_twice = false
+	)
 	line.add_child(button)
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)

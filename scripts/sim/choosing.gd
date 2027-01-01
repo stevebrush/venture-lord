@@ -25,12 +25,14 @@ const Housing := preload("res://scripts/sim/housing.gd")
 const NinePins := preload("res://scripts/sim/nine_pins.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
+const Roads := preload("res://scripts/sim/roads.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const War := preload("res://scripts/sim/war.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Worship := preload("res://scripts/sim/worship.gd")
 
 const EVERY := B.TICKS_PER_DAY / 4  ## Ticks between looking round for work.
 const CARRIERS := 15  ## The most who carry goods from one place to the stores.
@@ -85,8 +87,22 @@ static func look_round(sim: Colony, is_morning := false) -> void:
 		if War.has_hold_of(sim, settler) or not settler.is_idle() or settler.refuses or keepers.has(settler.id) or Shifts.is_off(sim, settler):
 			continue
 		var best := _best_for(sim, settler, places)
+		if _goes_to_a_road(sim, settler, best):
+			continue
 		if not best.is_empty():
 			_go(sim, settler, best["place"])
+
+
+## A road is something being built like any other, so it gets its people before the services do. They stay until it is done, unless
+## there is urgent work.
+static func _goes_to_a_road(sim: Colony, settler: Settler, best: Dictionary) -> bool:
+	if not best.is_empty() and best["place"]["urgent"]:
+		return false
+	if settler.task == Settler.Task.ROAD:
+		return true
+	if not best.is_empty() and is_building(best["place"]["building"]) or settler.sick > 0 or Worship.is_rest_day(sim):
+		return false
+	return Roads.find_work(sim, settler)
 
 
 ## Whoever is somewhere that has been shut, has no use for them now or has fewer places goes home, the last to have

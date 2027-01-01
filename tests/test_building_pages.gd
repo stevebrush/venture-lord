@@ -347,8 +347,8 @@ func test_pages_people_bar() -> void:
 	for i in most:
 		sim.settlers[9 + i].site = fire.id
 	sim.revision += 1
-	check_eq(BarsView.people_in(sim, fire), Vector2i.ZERO, "none when it is full")
-	check_eq([BarsView.cut_up(Vector2i(3, 12)), BarsView.cut_up(Vector2i(29, 30)), BarsView.cut_up(Vector2i(1, 30)), BarsView.cut_up(Vector2i(0, 30))], [Vector2i(3, 12), Vector2i(9, 10), Vector2i(1, 10), Vector2i(0, 10)], "the parts")
+	check_eq(BarsView.people_in(sim, fire), Vector2i(most, most), "all of it when it is full")
+	check_eq([BarsView.cut_up(Vector2i(3, 12)), BarsView.cut_up(Vector2i(29, 30)), BarsView.cut_up(Vector2i(1, 30)), BarsView.cut_up(Vector2i(0, 30))], [Vector2i(3, 12), Vector2i(14, 15), Vector2i(1, 15), Vector2i(0, 15)], "the parts")
 
 
 ## While cooks are at work near, people wait for a hot meal and leave the store alone, and the sign over the fire counts them. Those

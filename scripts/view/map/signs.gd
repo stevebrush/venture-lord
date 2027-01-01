@@ -97,7 +97,7 @@ static func _sickens(kind: Kind) -> Dictionary:
 	var pen := _board(BAD)
 	match kind:
 		Kind.SICK_WATER:
-			_drop(pen)
+			_tap(pen)
 		Kind.SICK_AIR:
 			_stink(pen, [-4.6, 0.0, 4.6], 7.0)
 			_stink(pen, [-4.6, 0.0, 4.6], 1.0)
@@ -124,7 +124,7 @@ static func giving(kind: String) -> Texture2D:
 		var pen := _board(GOOD)
 		match kind:
 			Defs.WELL:
-				_drop(pen)
+				_tap(pen)
 			Defs.WATCH_HOUSE:
 				_lantern(pen, GOOD)
 			Defs.PUBLIC_HOUSE, Defs.NINE_PINS:
@@ -171,9 +171,14 @@ static func _part(part: JobRating.Part, ground: Color) -> Dictionary:
 	return pen.finish()
 
 
-static func _drop(pen: Pen) -> void:
-	pen.ellipse(Vector2(0, 2.4), Vector2(5.2, 5.2), WHITE)
-	pen.poly([Vector2(0, -8.8), Vector2(4.9, 0.8), Vector2(-4.9, 0.8)], WHITE)
+## Water: a tap with a drop under it. A drop alone looked like blood on red.
+static func _tap(pen: Pen) -> void:
+	pen.line(Vector2(-4.0, -7.6), Vector2(4.0, -7.6), 2.2, WHITE)  # Its handle,
+	pen.line(Vector2(0, -7.6), Vector2(0, -3.0), 2.0, WHITE)
+	pen.poly([Vector2(-9.0, -5.2), Vector2(-7.0, -5.2), Vector2(-7.0, 3.0), Vector2(-9.0, 3.0)], WHITE)  # where it comes out of the wall,
+	pen.poly([Vector2(-7.0, -3.4), Vector2(3.6, -3.4), Vector2(6.4, -2.2), Vector2(7.4, 0.4), Vector2(7.4, 3.2), Vector2(3.2, 3.2), Vector2(3.2, 1.0), Vector2(-7.0, 1.0)], WHITE)  # and its spout.
+	pen.ellipse(Vector2(5.3, 7.2), Vector2(1.6, 1.7), WHITE)
+	pen.poly([Vector2(5.3, 4.2), Vector2(6.7, 6.8), Vector2(3.9, 6.8)], WHITE)
 
 
 static func _mug(pen: Pen) -> void:
@@ -246,14 +251,14 @@ static func _corn(pen: Pen, ground: Color) -> void:
 ## Over the spring, and over a green hollow, where a well is always sweet.
 static func _spring_sign() -> Dictionary:
 	var pen := _board(GOOD)
-	_drop(pen)
+	_tap(pen)
 	return pen.finish()
 
 
 ## Over a place that gets its water from the well that is chosen: blue, as it is neither good nor bad.
 static func _watered() -> Dictionary:
 	var pen := _board(NEWS)
-	_drop(pen)
+	_tap(pen)
 	return pen.finish()
 
 
@@ -307,10 +312,10 @@ static func _pot(pen: Pen) -> void:
 		pen.line(Vector2(x, 4.0), Vector2(x * 1.3, 8.2), 1.8, WHITE)
 
 
-## Over wherever people drink foul water with their meals: a drop, crossed out.
+## Over wherever people drink foul water with their meals: a tap, crossed out.
 static func _needs_well() -> Dictionary:
 	var pen := _board(BAD)
-	_drop(pen)
+	_tap(pen)
 	_cross_out(pen, BAD)
 	return pen.finish()
 
@@ -445,7 +450,7 @@ static func _needs_people() -> Dictionary:
 ## Over someone the player has picked out.
 static func _pointer() -> Dictionary:
 	var pen := Pen.new(Vector2i(20, 20), Vector2(10, 19))
-	pen.poly([Vector2(-8, -15), Vector2(8, -15), Vector2(0, -1)], Palette.CHOSEN)
+	pen.poly([Vector2(-4, -7), Vector2(4, -7), Vector2(0, -1)], Palette.CHOSEN)
 	return pen.finish()
 
 

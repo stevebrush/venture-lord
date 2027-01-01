@@ -267,6 +267,11 @@ static func stops(sim: Colony) -> Array[Building]:
 	)
 
 
+## Whether the watch will keep an eye on it once it is finished and has something in it.
+static func will_be_watched(place: Building) -> bool:
+	return place.kind in [Defs.STOREHOUSE, Defs.PUBLIC_HOUSE, Defs.HOG_PEN]
+
+
 ## They go wherever none of them has been for longest, of what is closer to their watch house than to another.
 static func _go_the_rounds(sim: Colony, settler: Settler, house: Building) -> bool:
 	var order: Array = []

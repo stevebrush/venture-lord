@@ -25,21 +25,23 @@ static func limits(kind: String) -> Vector2:
 	return Vector2(SICK_NEAR, B.WARD_FAR) if kind in Defs.WARDS else Vector2(Staff.NEAR, Staff.TOO_FAR)
 
 
-## Where they go from it, or come to it from. Of two alike, each building has to do with the closer one.
+## Where they go from it, or come to it from, what is still being built included. Of two alike, each building has to do with the closer one.
 static func _ends(sim: Colony, place: Building) -> Array[Rect2i]:
 	var found: Array[Rect2i] = []
 	if place.kind not in Defs.WARDS:
-		for each in Staff.served(sim, place):
+		for each in Staff.will_serve(sim, place):
 			if each.kind != Defs.PALISADE:  # It goes all round, so there is no one way to it.
 				found.append(each.rect())
 		return found
 	for home in sim.buildings:
-		if home.kind in Defs.SHARED_HOMES and home.done and not home.is_ruin():
+		if home.kind in Defs.SHARED_HOMES and not home.dismantling and not home.is_ruin():
 			found.append(home.rect())
 	for tent: Vector2i in Camp.tents(sim):  # They stand together.
 		found.append(Rect2i(tent, Vector2i.ONE))
 		break
 	var others := Needs.open_wards(sim).filter(func(each: Building) -> bool: return each.id != place.id)
+	if not place.done:
+		others.append_array(Staff.rising(sim, place, Defs.WARDS))
 	return found.filter(func(home: Rect2i) -> bool:
 		return not others.any(func(other: Building) -> bool: return _gap(home, other) < _gap(home, place))
 	)
@@ -47,6 +49,11 @@ static func _ends(sim: Colony, place: Building) -> Array[Rect2i]:
 
 static func _gap(rect: Rect2i, place: Building) -> float:
 	return (Vector2(rect.position) + Vector2(rect.size - Vector2i.ONE) / 2.0).distance_to(place.middle())
+
+
+## The same for a building that isn't finished, by the roads that are only planned too, as they may well be there by then.
+static func planned(sim: Colony, place: Building) -> Dictionary:
+	return sim.map.as_if_laid(func() -> Dictionary: return of(sim, place), true)
 
 
 ## All the walks, which run together where they can. "days" has how far each cell on them is from the place, "ways" which way people

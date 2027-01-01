@@ -145,6 +145,8 @@ var _plan: Building = null  ## What is marked out and not started yet, or null. 
 var _plan_problem := ""  ## Why it can't stand there any more.
 var _plan_revision := -1
 var _plan_is_poor := false
+var _needs_road := false  ## Whether a place is only as good as it looks once a planned road is laid, and
+var _needs_road_for := 0  ## what that was worked out for.
 var _saved_at := -1  ## The tick when it was last saved, or -1.
 var _evaluations_read := 0  ## How many judgments the player has seen.
 var _ranks_seen := 0
@@ -1241,6 +1243,7 @@ func _check_plan() -> void:
 		_plan_problem = Construction.placement_problem(sim, _plan.kind, _plan.cell, false, _plan.facing)
 		_plan_is_poor = _has_drawback(_plan)
 		_hud.window.is_poor_spot = _plan_is_poor
+		_hud.window.needs_road = _is_for_a_road(_plan)
 	_hud.window.crew.assign(_hud.window.crew.filter(func(id: int) -> bool: return sim.settler_by_id(id) != null))
 	var none: Array[Vector2i] = []
 	_hud.window.problem = _plan_problem if _plan_problem != "" else Construction.start_problem(sim, _plan, _hud.window.crew, none)
@@ -1634,12 +1637,34 @@ func _walked_from(cell: Vector2i) -> Building:
 	return place if place != null and Trails.has_any(sim, place.kind) and not place.dismantling and not place.is_ruin() else null
 
 
+## Answers something about a place, with the roads that are only planned if it isn't finished itself.
+func _as_it_will_be(place: Building, ask: Callable) -> Variant:
+	return ask.call() if place.done else sim.map.as_if_laid(ask)
+
+
+## Whether a place has something near, gives something to others or has short walks only because of a road that isn't laid yet.
+func _is_for_a_road(plan: Building) -> bool:
+	if not sim.picks_work or sim.map.road_plan.is_empty():
+		return false
+	var now := hash([plan.kind, plan.rect(), sim.revision, sim.day(), sim.map.road_changes])
+	if now != _needs_road_for:  # It takes a moment to work out.
+		_needs_road_for = now
+		var does := func() -> Array: return [JobRating.parts_for(sim, plan, true).size(), _helped_by(plan).size()]
+		_needs_road = does.call() != sim.map.as_if_laid(does)
+		if not _needs_road and Trails.has_any(sim, plan.kind):
+			var has_long := func(walks: Dictionary) -> bool:
+				var sum := Trails.sum_up(walks["trips"], plan.kind)
+				return sum["far"] > 0 or sum["average"] > Trails.limits(plan.kind).x
+			_needs_road = has_long.call(Trails.of(sim, plan)) and not has_long.call(Trails.planned(sim, plan))
+	return _needs_road
+
+
 ## Kept until something is built or a day has gone by, as it takes a moment to work out.
 func _trails_of(place: Building) -> Dictionary:
-	var now := hash([place.kind, place.rect(), sim.buildings.size(), sim.day(), sim.map.roads.size()])
+	var now := hash([place.kind, place.rect(), place.done, sim.buildings.size(), sim.day(), sim.map.road_changes])
 	if now != _trails_for:
 		_trails_for = now
-		_trails = Trails.of(sim, place)
+		_trails = Trails.of(sim, place) if place.done else Trails.planned(sim, place)
 	return _trails
 
 
@@ -1679,7 +1704,8 @@ func _show_reach(cell: Vector2i) -> void:
 		_map.show_other_reaches([], 0.0)
 		_map.show_food([], 0.0)
 		if kind == Defs.WELL and not (_plan == null and _tool == Hud.Tool.LOOK and selected.dismantling):  # Those it saves from foul water have no sign for that.
-			_map.watered.assign(Water.served_by(sim, _plan_at(cell) if _tool == Hud.Tool.BUILD else _plan if _plan != null else selected).map(func(each: Building) -> int: return each.id))
+			var well := _plan_at(cell) if _tool == Hud.Tool.BUILD else _plan if _plan != null else selected
+			_map.watered.assign(_as_it_will_be(well, func() -> Array[Building]: return Water.served_by(sim, well)).map(func(each: Building) -> int: return each.id))
 		if _tool == Hud.Tool.HOGS:
 			_map.show_reach(_middle_of(rect), radius)
 		return
@@ -1789,6 +1815,10 @@ func _work_out_needs() -> void:
 	if now == _needs_for:
 		return
 	_needs_for = now
+	sim.map.as_if_laid(_work_out_each_need)  # What is being built counts, so roads do too.
+
+
+func _work_out_each_need() -> void:
 	var ids := func(those: Array[Building]) -> Array: return those.map(func(each: Building) -> int: return each.id)
 	for part: JobRating.Part in JobRating.Part.values():
 		_lacking[part] = ids.call(JobRating.lacking(sim, part))
@@ -1836,7 +1866,8 @@ func _show_placing(cell: Vector2i, mouse: Vector2) -> void:
 	var others := [Widgets.nearby(sim, plan), _way_text].filter(func(each: String) -> bool: return each != "")
 	var look := Widgets.WAX if _spot_problem != "" else Widgets.AMBER if _spot_color == Outline.POOR else Widgets.INK
 	_hud.placing.walking.visible = not Trails.has_any(sim, plan.kind)  # Their own walks show instead.
-	_hud.placing.show_place(plan.def()["name"], _near, JobRating.rated_for(plan), _serves_text(plan), _describe(cell, mouse), look, ". ".join(others))
+	var says := func(text: String) -> String: return Widgets.with_road(text) if _spot_problem == "" and _is_for_a_road(plan) else text
+	_as_it_will_be(plan, func() -> void: _hud.placing.show_place(plan.def()["name"], _near, JobRating.rated_for(plan), _serves_text(plan), says.call(_describe(cell, mouse)), look, ". ".join(others)))
 
 
 ## How many places a building would give something that they have none of now.
@@ -1866,6 +1897,10 @@ func _show_effects(cell: Vector2i) -> void:
 	if place == null or not sim.picks_work or place.dismantling or place.is_ruin():
 		_clear_effects()
 		return
+	_as_it_will_be(place, _show_effects_of.bind(place))
+
+
+func _show_effects_of(place: Building) -> void:
 	var is_placing := _tool == Hud.Tool.BUILD or _plan != null
 	var rect := place.rect()
 	var now := [place.id, place.kind, rect, is_placing, sim.revision, sim.day(), _view, _needs_for]
@@ -2008,7 +2043,7 @@ func _is_ward_far(plan: Building) -> bool:
 	var now := [plan.rect(), sim.revision, sim.day()]
 	if now != _ward_walk_for:
 		_ward_walk_for = now
-		_ward_walk = Needs.walk_to_ward(sim, plan.rect())
+		_ward_walk = sim.map.as_if_laid(func() -> float: return Needs.walk_to_ward(sim, plan.rect()), true)
 	return _ward_walk < 0.0 or _ward_walk > B.WARD_FAR
 
 
@@ -2016,6 +2051,10 @@ func _is_ward_far(plan: Building) -> bool:
 ## food would spoil, or corn would do badly or not grow this year. What it would do to others is no fault of the place either: red
 ## arrows and a line in the window say that. Foul water is no fault of the ground for a cook fire, as a well mends it.
 func _has_drawback(plan: Building) -> bool:
+	return _as_it_will_be(plan, _finds_drawback.bind(plan))
+
+
+func _finds_drawback(plan: Building) -> bool:
 	if plan.kind in [Defs.WORKSHOP, Defs.WATCH_HOUSE] and sim.picks_work and Widgets.is_long_walk(Trails.sum_up(_trails_of(plan)["trips"], plan.kind)):
 		return true
 	if plan.kind in Defs.WARDS and sim.picks_work and (_is_ward_far(plan) or not Nuisance.harmed_by(sim, plan.kind, plan.rect()).is_empty()):

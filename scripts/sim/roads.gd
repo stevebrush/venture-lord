@@ -1,5 +1,5 @@
 extends RefCounted
-## On trial, in Survival (`sim.picks_work`): roads. The player draws one, and people with nothing else to do clear the ground for it,
+## On trial, in Survival (`sim.picks_work`): roads. The player draws one, and up to CREW people clear the ground for it, as for anything else that is being built,
 ## the part nearest the town first. On dry land it takes only work: trees are cut down, stumps dug up and the earth trodden hard. A marsh
 ## takes logs as well, taken as each cell is laid, so that a road can be drawn with no lumber for it. People walk twice as fast on a road, and snow doesn't slow them there. Nothing can be built on one.
 ##
@@ -18,7 +18,8 @@ const Tasks := preload("res://scripts/sim/tasks.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-const CREW := 8  ## People at it at once, one to a cell.
+const CREW := 8  ## People at it at once, one to a cell,
+const TOGETHER := 3  ## or up to so many where there are no more cells than people.
 const FELL := 4 * B.TICKS_PER_DAY  ## Work for one person to cut a tree down and drag it off. Its wood is lost, as with a palisade.
 const DIG := 2 * B.TICKS_PER_DAY  ## To get a stump out,
 const LAY := 2 * B.TICKS_PER_DAY  ## and to level a cell and tread it down.
@@ -104,9 +105,7 @@ static func plan(sim: Colony, cells: Array[Vector2i]) -> String:
 			if problem(sim, cell) != "":
 				return problem(sim, cell)
 		return "There is a road here already."
-	for cell in fit:
-		sim.map.road_plan[cell] = 0
-	sim.map.road_changes += 1
+	sim.map.plan_road(fit)
 	for settler in sim.settlers:
 		if settler.is_idle():
 			settler.wait = 0
@@ -150,25 +149,30 @@ static func _lacks_logs(sim: Colony, cell: Vector2i, under_way: int) -> bool:
 	return spare < (under_way + 1) * LOGS
 
 
-## For those with nothing else to do.
+## For those with nothing to do, and whoever choosing.gd sends.
 static func find_work(sim: Colony, settler: Settler) -> bool:
 	if sim.map.road_plan.is_empty() or settler.site != 0 or settler.sick > 0:
 		return false
-	var taken: Dictionary[Vector2i, bool] = {}
+	var taken: Dictionary[Vector2i, int] = {}
+	var crew := 0
 	for each in sim.settlers:
 		if each.task == Settler.Task.ROAD:
-			taken[each.target] = true
-	if taken.size() >= CREW:
+			taken[each.target] = taken.get(each.target, 0) + 1
+			crew += 1
+	if crew >= CREW:
 		return false
 	var in_marsh := taken.keys().filter(func(cell: Vector2i) -> bool: return sim.map.terrain_at(cell) == WorldMap.Terrain.MARSH).size()
 	var town := Tasks.gathering_cell(sim)
 	var here := settler.cell()
 	var best := Colony.NOWHERE
+	var fewest := TOGETHER
 	for cell in sim.map.road_plan:
-		if taken.has(cell) or _lacks_logs(sim, cell, in_marsh) or not sim.map.reachable(here, cell):
+		var there: int = taken.get(cell, 0)
+		if there > fewest or there == TOGETHER or _lacks_logs(sim, cell, in_marsh) or not sim.map.reachable(here, cell):
 			continue
-		if best == Colony.NOWHERE or WorldMap.distance(town, cell) < WorldMap.distance(town, best):
+		if best == Colony.NOWHERE or there < fewest or WorldMap.distance(town, cell) < WorldMap.distance(town, best):
 			best = cell
+			fewest = there
 	if best == Colony.NOWHERE:
 		return false
 	settler.clear_task()

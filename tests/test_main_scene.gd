@@ -472,6 +472,22 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	sim.apply_command({"type": "dev_unlock", "on": false})
 	await _key(KEY_ESCAPE)
 
+	# Two clicks on a picture do what the button does.
+	await _click(_button("Build"))
+	await _frames(3)
+	var built := sim.buildings.size()
+	var tile := _middle(build.tiles[Defs.STOREHOUSE]["button"])
+	await _click(tile)
+	check(build.visible, "one click closes it")
+	await _move(tile)
+	_press(tile, true, true)
+	await process_frame
+	_press(tile, false)
+	await _frames(3)
+	check(not build.visible and _main._tool == Hud.Tool.BUILD and _main._kind == Defs.STOREHOUSE, "a second click doesn't build it")
+	check_eq([sim.buildings.size(), _main._plan], [built, null], "what was put down by it")
+	await _key(KEY_ESCAPE)
+
 	# Opened again, it starts from the first tab.
 	await _click(_button("Build"))
 	await _describe(Defs.COOK_FIRE)
@@ -2402,8 +2418,9 @@ func _wheel(at: Vector2, way: MouseButton) -> void:
 	await process_frame
 
 
-func _press(at: Vector2, pressed: bool) -> void:
+func _press(at: Vector2, pressed: bool, is_second := false) -> void:
 	var event := InputEventMouseButton.new()
+	event.double_click = is_second
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = pressed
 	event.position = at

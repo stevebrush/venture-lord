@@ -131,6 +131,7 @@ var _reasons: Array[Label] = []  ## What would make it work better.
 var _progress: ProgressBar
 var _drawback: Label
 var _nearby: Label  ## What it would do to others.
+var needs_road := false  ## Whether the place is only as good as it looks once a planned road is laid.
 var is_poor_spot := false  ## Whether the ground is outlined in yellow, while a building is being placed.
 var way_text := ""  ## While a building is being placed: whose way it would be in. See Footfall.detour().
 var _rows: RowGrid
@@ -407,6 +408,8 @@ func _show_building_state() -> void:
 		Widgets.tint(_status, Widgets.WAX if wanting else Widgets.INK)
 	_progress.value = floorf((1.0 - _building.progress() if _building.dismantling else _building.progress()) * 100.0)
 	_drawback.text = _ground_text() if not _building.done and not _building.dismantling and not _building.ruined else ""
+	if _is_plan() and needs_road:
+		_drawback.text = Widgets.with_road(_drawback.text)
 	_drawback.visible = _drawback.text != ""
 	Widgets.tint(_drawback, Widgets.INK if _is_plan() and _sim.picks_work and not is_poor_spot else Widgets.AMBER)
 	var others: Array[String] = []

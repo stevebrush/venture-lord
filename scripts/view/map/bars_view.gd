@@ -1,7 +1,7 @@
 extends CanvasLayer
-## Thin bars over buildings, drawn on the screen, while there is work being done on them. The thick one is how far along it is, on one
-## that is being built, built anew or fixed. Right under it is a gold one in parts for how full the building is, of people at work or
-## of beds, and none once it is full. The last is for whatever is being added to it, such as carts.
+## Thin bars over buildings, drawn on the screen. The thick one is how much of it stands: less than all of it while it is being built or
+## built anew, or is broken. Right under it is a gold one in parts for how full the building is, of people at work or of beds. Both show
+## as long as either isn't full, and neither once both are. The last is for whatever is being added to it, such as carts.
 ## None says what state a building is in: that shows on the building itself.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -19,12 +19,12 @@ const Palette := preload("res://scripts/view/palette.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 
 const NONE := -1.0
-const WIDE := 44.0  ## Points.
+const WIDE := 60.0  ## Points.
 const HIGH := 5.0
 const THIN := 3.0
 const PEOPLE_HIGH := 2.5
-const MOST_PARTS := 15  ## More people than this, and each part of the gold one stands for several,
-const PARTS := 10  ## as there are then so many.
+const MOST_PARTS := 20  ## More people than this, and each part of the gold one stands for several,
+const PARTS := 15  ## as there are then so many.
 const UNDER_SIGN := 19.0  ## How far below where a sign would hang.
 const EMPTY := Color(0.10, 0.08, 0.06, 0.72)
 
@@ -43,15 +43,16 @@ func show_state(sim: Colony, camera: Camera3D, over: Callable, is_quiet := false
 	for building in sim.buildings:
 		var parts := parts_of(building)
 		var people := Vector2i.ZERO if is_quiet else people_in(sim, building)
-		if parts == Vector2(NONE, NONE) and people == Vector2i.ZERO:
+		var is_whole := parts.x in [NONE, 1.0] and people.x >= people.y
+		if is_whole and parts.y == NONE:
 			continue
 		var at := camera.unproject_position(over.call(building)) + Vector2(0, UNDER_SIGN)
 		if area.has_point(at):
-			shown.append({"at": at.round(), "built": parts.x, "added": parts.y, "people": people, "id": building.id})
+			shown.append({"at": at.round(), "built": NONE if is_whole else parts.x, "added": parts.y, "people": Vector2i.ZERO if is_whole else people, "id": building.id})
 	_paper.queue_redraw()
 
 
-## How many people a building has, and how many it could have, or nothing if it is full or has no use for any now.
+## How many people a building has, and how many it could have, or nothing if it has no use for any now.
 static func people_in(sim: Colony, building: Building) -> Vector2i:
 	if not sim.picks_work or Homesteads.is_one(building):
 		return Vector2i.ZERO
@@ -65,10 +66,10 @@ static func people_in(sim: Colony, building: Building) -> Vector2i:
 	elif building.homes() > 0 and not building.is_shut() and not building.dismantling:
 		most = building.homes()
 		there = sim.residents_of(building.id).size()
-	return Vector2i(there, most) if there < most else Vector2i.ZERO
+	return Vector2i(mini(there, most), most)
 
 
-## How many parts the gold bar has, and how many of them are filled: never all, as it isn't full.
+## How many parts the gold bar has, and how many of them are filled: never all unless it is full.
 static func cut_up(people: Vector2i) -> Vector2i:
 	if people.y <= MOST_PARTS:
 		return people
@@ -78,12 +79,12 @@ static func cut_up(people: Vector2i) -> Vector2i:
 ## How full the thick and the thin one are.
 static func parts_of(building: Building) -> Vector2:
 	var added := _added(building)
-	var built := NONE
+	var built := 1.0
 	if building.dismantling or building.is_ruin():
 		return Vector2(NONE, NONE)
 	if not building.done:
 		built = building.progress()
-	elif building.renewing or building.broken and building.renewed > 0:
+	elif building.renewing or building.broken:
 		built = building.renewed / float(Repairs.FULL)
 	return Vector2(built, added)
 

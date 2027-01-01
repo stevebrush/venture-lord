@@ -1152,6 +1152,11 @@ static func walks_text(walks: Dictionary) -> String:
 	return said + ("" if walks["far"] == 0 else ".\n%s too far to get to in a shift" % ("1 is" if walks["far"] == 1 else "%d are" % walks["far"]))
 
 
+## What is said of a place that is only as good as it looks once a planned road is laid.
+static func with_road(says: String) -> String:
+	return "Needs the planned road" if says == "" else "%s.\nNeeds the planned road" % says.trim_suffix(".")
+
+
 static func is_long_walk(walks: Dictionary) -> bool:
 	return walks["far"] > 0 or walks["average"] > Staff.NEAR
 

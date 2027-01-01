@@ -51,14 +51,37 @@ static func is_trade(settler: Settler, place: Building) -> bool:
 ## What a place looks after: whatever has no other of its kind closer that is open. One that is only planned counts too.
 static func served(sim: Colony, place: Building) -> Array[Building]:
 	return sim.once([&"served", place.id, place.cell], func() -> Array[Building]:
-		var all := Discipline.stops(sim) if place.kind == Defs.WATCH_HOUSE else Repairs.looked_after(sim)
-		var others := _alike(sim, place).filter(func(each: Building) -> bool: return each.id != place.id)
-		return all.filter(func(each: Building) -> bool:
-			var gap := each.middle().distance_squared_to(place.middle())
-			return not others.any(func(other: Building) -> bool:
-				var theirs := each.middle().distance_squared_to(other.middle())
-				return theirs < gap or theirs == gap and other.id < place.id
-			)
+		return _closest_to(place, Discipline.stops(sim) if place.kind == Defs.WATCH_HOUSE else Repairs.looked_after(sim), _alike(sim, place))
+	)
+
+
+## The same once all that is being built stands, for where to put one and how far its people will walk. While the place itself isn't
+## finished, others of its kind that are being built count as well.
+static func will_serve(sim: Colony, place: Building) -> Array[Building]:
+	var all := (Discipline.stops(sim) if place.kind == Defs.WATCH_HOUSE else Repairs.looked_after(sim)).duplicate()
+	for each in sim.buildings:
+		if each.id != place.id and not all.has(each) and not each.dismantling and not each.is_ruin():
+			if place.kind == Defs.WATCH_HOUSE and Discipline.will_be_watched(each) or place.kind == Defs.WORKSHOP and not each.done and Repairs.WEARS.has(each.kind):
+				all.append(each)
+	var others := _alike(sim, place)
+	if not place.done:
+		others.append_array(rising(sim, place, [place.kind]))
+	return _closest_to(place, all, others)
+
+
+## Others of some kinds that are being built.
+static func rising(sim: Colony, place: Building, kinds: Array) -> Array[Building]:
+	return sim.buildings.filter(func(each: Building) -> bool: return each.kind in kinds and each.id != place.id and not each.done and not each.dismantling)
+
+
+## Those that are closer to a place than to any other of its kind.
+static func _closest_to(place: Building, all: Array[Building], alike: Array[Building]) -> Array[Building]:
+	var others := alike.filter(func(each: Building) -> bool: return each.id != place.id)
+	return all.filter(func(each: Building) -> bool:
+		var gap := each.middle().distance_squared_to(place.middle())
+		return not others.any(func(other: Building) -> bool:
+			var theirs := each.middle().distance_squared_to(other.middle())
+			return theirs < gap or theirs == gap and other.id < place.id
 		)
 	)
 

@@ -81,6 +81,8 @@ var roads: Dictionary[Vector2i, bool] = {}
 var road_plan: Dictionary[Vector2i, int] = {}
 var road_changes := 0  ## Goes up with each change to either, so that a view can tell when to look again. Not saved.
 
+var _planned_reach: Dictionary[Rect2i, Dictionary] = {}  ## The same as if all that is planned were laid, and
+var _planned_for := -1  ## the `road_changes` that it was worked out for.
 var road_reach: Dictionary[Rect2i, Dictionary] = {}  ## How far each building is from the cells of its road. See reach.gd. Not saved.
 
 var _astar := AStarGrid2D.new()
@@ -287,32 +289,79 @@ func _path_cost(cell: Vector2i) -> float:
 	return move_cost(cell) + (B.COST_WALLED if walled.has(cell) else 0.0)
 
 
-## The same as path-finding needs it. It never looks for a way easier than 1 a cell, so once there are roads, all costs go up alike.
+## The same as path-finding needs it. It never looks for a way easier than 1 a cell, so once there are roads, or plans for any, all costs go up alike.
 func _weight(cell: Vector2i) -> float:
-	return _path_cost(cell) if roads.is_empty() else _path_cost(cell) / B.COST_ROAD
+	return _path_cost(cell) / B.COST_ROAD if _has_roads() else _path_cost(cell)
+
+
+func _has_roads() -> bool:
+	return not (roads.is_empty() and road_plan.is_empty())
+
+
+func plan_road(cells: Array[Vector2i]) -> void:
+	var is_first := not _has_roads()
+	for cell in cells:
+		road_plan[cell] = 0
+	road_changes += 1
+	if is_first and _has_roads():
+		_weigh_all()
+
+
+func _weigh_all() -> void:
+	for each in cells_in(WHOLE):
+		_astar.set_point_weight_scale(each, _weight(each))
+
+
+## Answers something as if every road that is planned were laid, for where to put a building, and leaves all as it was. Finding the way
+## takes a little longer to get ready, so say if it will be asked for.
+func as_if_laid(ask: Callable, finds_ways := false) -> Variant:
+	var added: Array[Vector2i] = []
+	for cell in road_plan:
+		if not roads.has(cell):
+			added.append(cell)
+	var weighed: Array = road_plan.keys() if finds_ways else []
+	var before := road_reach
+	if not added.is_empty():
+		if _planned_for != road_changes:
+			_planned_for = road_changes
+			_planned_reach = {}
+		road_reach = _planned_reach
+	for cell in added:
+		roads[cell] = true
+	for cell: Vector2i in weighed:
+		_astar.set_point_weight_scale(cell, _weight(cell))
+	var answer: Variant = ask.call()
+	for cell in added:
+		roads.erase(cell)
+	for cell: Vector2i in weighed:
+		_astar.set_point_weight_scale(cell, _weight(cell))
+	road_reach = before
+	return answer
 
 
 func lay_road(cell: Vector2i) -> void:
-	road_plan.erase(cell)
 	trees.erase(cell)
 	stumps.erase(cell)
+	var is_first := not _has_roads()
+	road_plan.erase(cell)
 	roads[cell] = true
-	_change_road(cell, roads.size() == 1)
+	_change_road(cell, is_first)
 
 
 ## Takes up a road, or a plan for one.
 func drop_road(cell: Vector2i) -> void:
-	if road_plan.erase(cell):
-		road_changes += 1
-	if roads.erase(cell):
-		_change_road(cell, roads.is_empty())
+	var was_planned := road_plan.erase(cell)
+	if roads.erase(cell) or was_planned:
+		_change_road(cell, not _has_roads())
 
 
 func _change_road(cell: Vector2i, is_all: bool) -> void:
 	road_changes += 1
 	road_reach.clear()
-	for each: Vector2i in cells_in(WHOLE) if is_all else [cell]:
-		_astar.set_point_weight_scale(each, _weight(each))
+	if is_all:
+		_weigh_all()
+	else:
+		_astar.set_point_weight_scale(cell, _weight(cell))
 
 
 func fell_tree(cell: Vector2i) -> void:

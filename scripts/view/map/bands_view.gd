@@ -13,9 +13,11 @@ const PLUCKED_FROM := 0.8  ## Of its reach, from where it is tight enough to twa
 const STUB := 52.0  ## Points.
 const SPRINGS := 0.28  ## Seconds for the ends to fly back when it snaps.
 const APART := 0.6  ## Radians between stubs, for their pictures not to cover each other.
-const SAGS := 46.0  ## Points, for one with no pull on it.
-const WIDEST := 4.2
-const THINNEST := 2.2
+const SAGS := 18.0  ## Points, for one with no pull on it.
+const WIDEST := 2.9
+const THINNEST := 1.5
+const EDGE_WIDE := 0.9  ## The dark edge.
+const END := 4.0  ## How far across half of the round end is, where one is fastened.
 const STIFF := 260.0  ## How fast it bounces,
 const DAMPED := 13.0  ## and how soon it stops.
 const STEPS := 24
@@ -61,6 +63,10 @@ func show_bands(wanted: Dictionary[int, Dictionary], camera: Camera3D, delta: fl
 			_add_torn(lines, part, camera)
 		else:
 			_add(lines, part, camera)
+	for part in wanted:  # Over all of the bands. They share the one where they begin, so it has no color of theirs.
+		if _bands[part]["torn"] < 0.0:
+			_add_end(lines, _bands[part]["to"], Palette.within_reach(_bands[part]["pull"]), camera)
+	_add_end(lines, wanted.values()[0]["from"], Palette.CHOSEN, camera)
 	lines.surface_end()
 	mesh = lines
 
@@ -120,12 +126,18 @@ func _add(lines: ImmediateMesh, part: int, camera: Camera3D) -> void:
 	_show_picture(part, points[STEPS / 2], size, false)
 
 
+func _add_end(lines: ImmediateMesh, at: Vector3, color: Color, camera: Camera3D) -> void:
+	var size := Tubes.point(camera)
+	Tubes.add_ball(lines, at, (END + EDGE_WIDE) * size, Tubes.EDGE, camera)
+	Tubes.add_ball(lines, at, END * size, color, camera)
+
+
 ## With a dark edge.
 func _add_tube(lines: ImmediateMesh, points: PackedVector3Array, colors: PackedColorArray, radius: float, camera: Camera3D) -> void:
 	var edges := PackedColorArray()
 	edges.resize(points.size())
 	edges.fill(Tubes.EDGE)
-	Tubes.add_tube(lines, points, edges, radius + Tubes.EDGE_WIDE * Tubes.point(camera), camera)
+	Tubes.add_tube(lines, points, edges, radius + EDGE_WIDE * Tubes.point(camera), camera)
 	Tubes.add_tube(lines, points, colors, radius, camera)
 
 

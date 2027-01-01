@@ -102,8 +102,30 @@ func test_map_lines() -> void:
 	check(main._map.arcs.visible, "no arrows from the food")
 	main._view = NeedToggles.NONE
 	await _look_at_bands(main)
+	_look_at_roads(main)
 	_look_at_colors(main)
 	main.queue_free()
+
+
+## A spot that is only good once a planned road is laid says so.
+func _look_at_roads(main: Main) -> void:
+	var sim := main.sim
+	var fire: Building = sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.COOK_FIRE)[0]
+	var plan := Building.new()
+	plan.kind = Defs.LUMBER_CAMP
+	plan.cell = fire.cell + Vector2i(20, 0)
+	check(not main._is_for_a_road(plan), "it needs a road that nobody has planned")
+	var cells: Array[Vector2i] = []
+	for x in range(fire.cell.x - 1, plan.cell.x + 6):
+		cells.append(Vector2i(x, fire.rect().end.y))
+	sim.map.plan_road(cells)
+	plan.cell.y = fire.rect().end.y + 1
+	check(main._is_for_a_road(plan), "nothing says that it needs the planned road")
+	for cell in cells:
+		sim.map.lay_road(cell)
+	check(not main._is_for_a_road(plan), "it still needs a road that is there")
+	for cell in cells:
+		sim.map.drop_road(cell)
 
 
 ## A place of work has a band to each thing it needs, which has snapped if that is out of reach. What only gives has none.

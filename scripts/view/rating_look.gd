@@ -32,7 +32,7 @@ static var _made: Dictionary[Array, Texture2D] = {}
 ## The row for a building's window: what is near, and what is missing.
 static func row(sim: Colony, building: Building) -> Dictionary:
 	var has := JobRating.parts_for(sim, building)
-	var soon := JobRating.parts_for(sim, building, true).size()
+	var soon: int = sim.map.as_if_laid(func() -> int: return JobRating.parts_for(sim, building, true).size())
 	var then := ". %s once what is being built nearby is done" % WORTH[soon] if soon > has.size() else ""
 	return {"heading": "Location", "picture": icons(has, JobRating.Part.values(), SMALL), "text": words(has) + then}
 

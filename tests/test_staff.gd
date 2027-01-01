@@ -183,6 +183,26 @@ func test_staff_trails() -> void:
 	check(Trails.of(sim, tent)["trips"].size() >= 4, "no walks to a sick tent")
 
 
+## What is still being built counts for where to put one, but nobody is sent there yet.
+func test_staff_trails_to_sites() -> void:
+	var sim := _town()
+	_built(sim, Defs.BUNKHOUSE, 14)
+	for kind: String in [Defs.WORKSHOP, Defs.WATCH_HOUSE, Defs.SICK_TENT]:
+		var plan := Building.new()
+		plan.kind = kind
+		plan.cell = sim.map.landing + sim.map.inland() * 8
+		var before: int = Trails.of(sim, plan)["trips"].size()
+		var site := _place(sim, sim.map.landing + sim.map.inland() * 20, Defs.STOREHOUSE if kind == Defs.WATCH_HOUSE else Defs.BUNKHOUSE)
+		check(not site.done, "it stands already")
+		check_eq(Trails.of(sim, plan)["trips"].size(), before + 1, "walks from a %s, with one to a site" % kind)
+		check(kind == Defs.SICK_TENT or not Staff.served(sim, plan).has(site), "a %s looks after a site" % kind)
+		var second := _place(sim, sim.map.landing + sim.map.inland() * 24, kind)
+		check_eq(Staff.will_serve(sim, plan).has(site) if kind != Defs.SICK_TENT else Trails.of(sim, plan)["trips"].size() > before, false, "one being built closer by doesn't take it")
+		sim.buildings.erase(site)
+		sim.buildings.erase(second)
+		sim.revision += 1
+
+
 ## One that breaks down sends them back to town.
 func test_staff_ruin() -> void:
 	var sim := _town()

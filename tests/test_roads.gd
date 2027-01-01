@@ -5,6 +5,7 @@ const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Reach := preload("res://scripts/sim/reach.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
+const Trails := preload("res://scripts/sim/trails.gd")
 const Roads := preload("res://scripts/sim/roads.gd")
 
 const LONG := Vector2i(34, 9)
@@ -70,6 +71,27 @@ func test_roads_neighbors_are_far() -> void:
 		check(WorldMap.distance(sim.map.town, sim.map.landing) >= 48.0, "they live %d cells off on map %d" % [WorldMap.distance(sim.map.town, sim.map.landing), seed_value])
 
 
+## A road is something being built like any other, so a town where there is work for everyone finishes one too.
+func test_roads_in_a_busy_town() -> void:
+	var sim := _survival(3)
+	sim.needs_off = false
+	var at := _strip(sim)
+	sim.apply_command({"type": "dev_stock", "good": B.Good.TIMBER, "count": 200})
+	for i in 8:
+		var camp := Building.new()
+		camp.id = 800 + i
+		camp.kind = Defs.LUMBER_CAMP
+		camp.cell = at + Vector2i(i * 2, 10)
+		camp.done = true
+		sim.buildings.append(camp)
+	sim.revision += 1
+	sim.unlock_all = true
+	_run(sim, 4)
+	check_eq(sim.apply_command({"type": "plan_road", "cells": Roads.line(at + Vector2i(0, 4), at + Vector2i(9, 4))}), "", "a road")
+	_run(sim, 14)
+	check(sim.map.road_plan.is_empty(), "%d cells aren't done" % sim.map.road_plan.size())
+
+
 func test_roads_reach() -> void:
 	var sim := _survival(3)
 	var at := _strip(sim) + Vector2i(0, 4)
@@ -87,6 +109,30 @@ func test_roads_reach() -> void:
 	var gap: Array[Vector2i] = [at + Vector2i(20, 0)]
 	sim.apply_command({"type": "take_up_road", "cells": gap})
 	check(not JobRating.parts(sim, camp.rect()).has(JobRating.Part.FOOD), "a road with a gap in it still reaches the camp")
+
+
+## Where to put a building goes by the roads that are planned too, and asking changes nothing.
+func test_roads_planned_count() -> void:
+	var sim := _survival(3)
+	var at := _strip(sim) + Vector2i(0, 4)
+	_stand(sim, Defs.COOK_FIRE, at + Vector2i(7, 0))
+	var camp := _stand(sim, Defs.LUMBER_CAMP, at + Vector2i(31, 0))
+	var shop := _stand(sim, Defs.WORKSHOP, at + Vector2i(24, 0))
+	var longest := func(walks: Dictionary) -> float: return walks["trips"].max()
+	var far: float = longest.call(Trails.of(sim, shop))
+	var with_food := func() -> bool: return JobRating.parts(sim, camp.rect()).has(JobRating.Part.FOOD)
+	sim.apply_command({"type": "plan_road", "cells": Roads.line(at, at + Vector2i(33, 0))})
+	var before := JSON.stringify(sim.to_dict())
+	var way := sim.map.find_path(at + Vector2i(0, 2), at + Vector2i(33, 2))
+	check(not with_food.call(), "a road that is only planned brings food near already")
+	check(sim.map.as_if_laid(with_food), "a planned road doesn't count for where to build")
+	var planned: float = longest.call(Trails.planned(sim, shop))
+	check(planned < far * 0.75, "the walk takes %.2f days by a planned road, and %.2f without" % [planned, far])
+	check_eq(longest.call(Trails.of(sim, shop)), far, "the walk now")
+	check(not with_food.call() and JSON.stringify(sim.to_dict()) == before, "asking changed something")
+	check_eq(sim.map.find_path(at + Vector2i(0, 2), at + Vector2i(33, 2)), way, "the way people go now")
+	sim.apply_command({"type": "dev_finish", "id": 0})
+	check_eq(longest.call(Trails.of(sim, shop)), planned, "the walk once it is laid")
 
 
 func test_roads_saved() -> void:

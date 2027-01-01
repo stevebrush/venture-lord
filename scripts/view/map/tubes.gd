@@ -53,6 +53,17 @@ static func add_tube(lines: ImmediateMesh, points: PackedVector3Array, colors: P
 				lines.surface_add_vertex(points[each[0]] + each[1] * radius)
 
 
+## A ball, which looks like a small round button from anywhere.
+static func add_ball(lines: ImmediateMesh, at: Vector3, radius: float, color: Color, camera: Camera3D) -> void:
+	var back := camera.global_basis.z
+	for i in SIDES:
+		var a := camera.global_basis.x * cos(TAU * i / SIDES) + camera.global_basis.y * sin(TAU * i / SIDES)
+		var b := camera.global_basis.x * cos(TAU * (i + 1) / SIDES) + camera.global_basis.y * sin(TAU * (i + 1) / SIDES)
+		for each: Array in [[at, back], [at + a * radius, a], [at + b * radius, b]]:
+			lines.surface_set_color(_lit(color, each[1], camera))
+			lines.surface_add_vertex(each[0])
+
+
 static func add_cone(lines: ImmediateMesh, base: Vector3, tip: Vector3, radius: float, color: Color, camera: Camera3D) -> void:
 	var back := camera.global_basis.z
 	var way := (tip - base).normalized()
