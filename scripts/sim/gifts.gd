@@ -6,12 +6,15 @@ const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const BuildTree := preload("res://scripts/sim/build_tree.gd")
+const Needs := preload("res://scripts/sim/needs.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Research := preload("res://scripts/sim/research.gd")
 
 ## PLACES can be given again and again, while there is anywhere the colony hasn't seen.
 ## The ROOT can be too, while there are sick.
-enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES, SMOKING, ROOT }
+enum Gift { DEER, CORN, SEED, GIRDLING, WEIRS, BEANS, GUIDE, PLACES, SMOKING, ROOT, FEAST }
 
 const LESSONS: Array[Gift] = [Gift.GIRDLING, Gift.WEIRS, Gift.BEANS, Gift.GUIDE, Gift.SMOKING]
 ## Barrels of each good.
@@ -21,6 +24,13 @@ const GOODS := {
 	Gift.SEED: {B.Good.SEED: 2},
 }
 const OFFERED := 3
+## Where people choose their own work, how many times as much food they give to a camp, a settlement and a town.
+const TIMES: Array[int] = [1, 2, 3, 3]
+## And what their lessons there are about: each is only taught once it can be built.
+const ABOUT := {
+	Gift.WEIRS: Defs.FISHING_STAGE, Gift.GUIDE: Defs.HUNTING_CAMP, Gift.GIRDLING: Defs.FIELD, Gift.BEANS: Defs.FIELD, Gift.SMOKING: Defs.SMOKEHOUSE,
+}
+const FEAST_CHEERS := 15  ## Morale for everyone, for as long as ale does.
 ## What is no use without a kind of building, and isn't given while that waits for a ship.
 const NEEDS := {
 	Gift.SEED: Defs.FIELD, Gift.GIRDLING: Defs.FIELD, Gift.BEANS: Defs.FIELD, Gift.SMOKING: Defs.SMOKEHOUSE,
@@ -62,6 +72,18 @@ static func pleases(sim: Colony) -> int:
 	return maxi(B.REGARD_GIFT_LEAST, B.REGARD_GIFT >> mini(lately(sim), 8)) if sim.picks_work else B.REGARD_GIFT
 
 
+## Barrels of a good that come with a gift of it.
+static func barrels(sim: Colony, gift: Gift, good: B.Good) -> int:
+	return GOODS[gift][good] * (TIMES[Ranks.rank(sim)] if sim.picks_work and gift != Gift.SEED else 1)
+
+
+## They come with drums and food, and dance.
+static func hold_feast(sim: Colony) -> void:
+	for settler in sim.settlers:
+		settler.cheer = maxi(FEAST_CHEERS, settler.cheer if Needs.is_cheered(sim, settler) else 0)
+		settler.cheered_until = maxi(settler.cheered_until, sim.day() + Needs.CHEERS_FOR)
+
+
 ## Three to choose from, or two if there is no use for more. Better friends have more to teach.
 static func choose_offers(sim: Colony) -> Array[int]:
 	var lessons: Array[int] = []
@@ -73,6 +95,8 @@ static func choose_offers(sim: Colony) -> Array[int]:
 		lessons.append(Gift.PLACES)
 	var goods: Array[int] = []
 	goods.assign(GOODS.keys().filter(func(gift: Gift) -> bool: return _is_of_use(sim, gift)))
+	if sim.picks_work and Ranks.rank(sim) >= Ranks.Rank.TOWN:
+		goods.append(Gift.FEAST)
 	_shuffle(sim, lessons)
 	_shuffle(sim, goods)
 	if has_places and sim.neighbors.gifts_had <= 1:  # What anyone would ask first.
@@ -81,6 +105,9 @@ static func choose_offers(sim: Colony) -> Array[int]:
 	elif sim.picks_work and lessons.has(Gift.WEIRS):  # They have watched the colony haul its nets, and laughed.
 		lessons.erase(Gift.WEIRS)
 		lessons.push_front(Gift.WEIRS)
+	if sim.picks_work and Ranks.rank(sim) > Ranks.Rank.CAMP:  # What has just become of use comes first.
+		var newest := lessons.filter(func(gift: int) -> bool: return BuildTree.rank_for(ABOUT.get(gift, "")) == Ranks.Rank.SETTLEMENT)
+		lessons.assign(newest + lessons.filter(func(gift: int) -> bool: return not newest.has(gift)))
 	var offers := lessons.slice(0, 2 if sim.neighbors.regard >= B.GOOD_FRIENDS else 1)
 	if Health.count_sick(sim) >= B.ROOT_FOR and sim.day() >= sim.root_until:  # They see how it is.
 		offers.push_front(Gift.ROOT)
@@ -94,8 +121,10 @@ static func _is_of_use(sim: Colony, gift: Gift) -> bool:
 		return false
 	if gift == Gift.SMOKING and sim.ship.is_real and not Research.is_heard_of(sim, Defs.SMOKEHOUSE):
 		return sim.unlock_all
-	if gift == Gift.SMOKING and sim.picks_work:
-		return Research.is_known(sim, Defs.SMOKEHOUSE)
+	if sim.picks_work and ABOUT.has(gift):
+		return BuildTree.waits_for(sim, ABOUT[gift]) == Defs.Unlock.NONE
+	if sim.picks_work and gift == Gift.SEED:  # A camp can lay it by. A town has its own.
+		return Ranks.rank(sim) < Ranks.Rank.TOWN and not sim.ship.keeps_waiting(Defs.FIELD)
 	return sim.unlock_all or not NEEDS.has(gift) or not sim.ship.keeps_waiting(NEEDS[gift])
 
 

@@ -269,7 +269,6 @@ func test_objectives() -> void:
 ## Ships are few there, so the player can do something about a thief with no ship, and isn't robbed every day.
 func test_core_thieves() -> void:
 	var sim := _jamestown()
-	check(sim.keeps_sabbath, "the Sabbath isn't kept from the start")
 	_land_nobody(sim, Crime.FROM_AT_JAMESTOWN - 1)
 	var settler := sim.settlers[5]
 	settler.morale = 0

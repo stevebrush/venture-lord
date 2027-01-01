@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ## Until there is one, an old sail hung between trees does about half as much for a few logs, as it did
 ## for Robert Hunt in the summer of 1607. The Sabbath can be kept under it too. It comes down when anything
-## better is up. Where people choose their own work, that is a meeting house, which does no more, and which is
+## better is up. Where people choose their own work the Sabbath is no rule: it is kept once a chapel has bells to call them (see
+## fittings.gd), and there is none before that. Where people choose their own work, that is a meeting house, which does no more, and which is
 ## made into a chapel (`Defs.CHAPEL`) where it stands. See upgrades.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -133,13 +134,20 @@ static func eased_to(sim: Colony, settler: Settler) -> int:
 	return best
 
 
+## Whether the colony keeps the Sabbath: with bells on a chapel that stands, where people choose their own work, and else if the player rules so.
+static func keeps(sim: Colony) -> bool:
+	if not sim.picks_work:
+		return sim.keeps_sabbath and not churches(sim).is_empty()
+	return sim.once(&"keeps the Sabbath", func() -> bool: return chapels(sim).any(func(each: Building) -> bool: return each.fitted))
+
+
 static func is_sabbath(sim: Colony) -> bool:
 	return Calendar.weekday(sim.day()) == Calendar.SUNDAY
 
 
 ## Whether today is a day of rest.
 static func is_rest_day(sim: Colony) -> bool:
-	return sim.keeps_sabbath and is_sabbath(sim) and not churches(sim).is_empty()
+	return is_sabbath(sim) and keeps(sim)
 
 
 ## Whether people stop work at a place today. Cooks never do: everyone has to eat. Nor do
@@ -150,7 +158,7 @@ static func rests_from(sim: Colony, site: Building) -> bool:
 
 ## Whether people grumble that today is the Sabbath and they are working through it.
 static func is_slighted(sim: Colony) -> bool:
-	return is_sabbath(sim) and not sim.keeps_sabbath and not chapels(sim).is_empty()
+	return is_sabbath(sim) and not keeps(sim) and not chapels(sim).is_empty()
 
 
 ## How much faster than usual people work for having kept the last Sabbath, as a
@@ -163,6 +171,8 @@ static func rested_boost(sim: Colony) -> int:
 
 
 static func keep_sabbath(sim: Colony, on: bool) -> String:
+	if sim.picks_work:
+		return "It takes bells on a chapel."
 	if on and churches(sim).is_empty():
 		return "There is nowhere to pray."
 	sim.keeps_sabbath = on

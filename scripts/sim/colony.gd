@@ -288,7 +288,6 @@ func setup(seed_value: int, place := Place.new()) -> void:
 	neighbors.who = place.neighbors
 	is_tidal = place.is_tidal
 	picks_work = place.picks_work
-	keeps_sabbath = picks_work  # It does nothing until there is somewhere to pray.
 	War.set_out(self, place)
 	neighbors.bargains_hard = place.bargains_hard
 	neighbors.relief_from = B.RELIEF_FROM if place.bargains_hard else -1

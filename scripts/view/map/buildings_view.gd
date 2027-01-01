@@ -529,6 +529,8 @@ func _goods_there(sim: Colony, building: Building) -> int:
 			return clampi(ceili(_boards / 5.0), 0, 8) if building.done else 0
 		Defs.WELL:  # Whether it is lined with stone.
 			return int(building.fitted)
+		Defs.CHAPEL:  # Whether it has bells.
+			return int(building.done and (building.fitted or not sim.picks_work))
 		Defs.HOMESTEAD:  # What is growing: 0 in winter, then sprouts, tall, ripe and stubble.
 			return [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 0, 0][int(Calendar.date(sim.day())["month"]) - 1] if building.done else 0
 		Defs.BUNKHOUSE, Defs.HUT:  # What its walls are made of.

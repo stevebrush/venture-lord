@@ -107,7 +107,7 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			_house(maker, thatch, size, 0.72, 1.62, BOARDS, stage, true, -1.0)
 			if stage >= 4:
 				_chapel_windows(maker, size / 2.0 - Vector2(INSET, INSET), 0.72)
-			if stage == STAGES:
+			if stage == STAGES and goods > 0:
 				_bells(maker, Vector3(-(size.x / 2.0 - INSET) + 0.12, 1.62, 0.0))
 		Defs.MEETING_HOUSE:  # A small place at the back of its ground, with its door to the yard before it.
 			var inside := Vector2(size.x / 2.0, size.y)

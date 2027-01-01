@@ -5,6 +5,7 @@ extends "res://tests/test_colony.gd"
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
+const Place := preload("res://scripts/sim/place.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -370,6 +371,35 @@ func test_trade_where_the_good_land_is() -> void:
 	check(not sim.map.told.has(closest[0]), "the sign is still there")
 	sim.apply_command({"type": "dev_reveal"})
 	check(not Gifts.choose_offers(sim).has(Gifts.Gift.PLACES), "there is nothing left to tell")
+
+
+## What they give goes by what the colony is, where people choose their own work, and seed can be bought before there can be fields.
+func test_trade_gifts_by_rank() -> void:
+	var place: Place = Place.survival(42)
+	place.picks_work = true
+	var sim := Colony.new()
+	sim.setup(42, place)
+	sim.neighbors.gifts_had = 3
+	sim.neighbors.regard = 90
+	sim.neighbors.seed = 4
+	sim.neighbors.food = 10
+	check_eq(Trading.on_offer(sim, null), Vector2i(4, 10), "what they sell a camp")
+	var farming := [Gifts.Gift.GIRDLING, Gifts.Gift.BEANS, Gifts.Gift.SMOKING, Gifts.Gift.GUIDE]
+	for rank in 3:
+		var seen := {}
+		for i in 60:
+			for gift in Gifts.choose_offers(sim):
+				seen[gift] = true
+		check_eq(farming.any(func(gift: int) -> bool: return seen.has(gift)), rank > 0, "lessons for a settlement, at rank %d" % rank)
+		check_eq(seen.has(Gifts.Gift.FEAST), rank == 2, "a feast, at rank %d" % rank)
+		check_eq(seen.has(Gifts.Gift.SEED), rank < 2, "seed, at rank %d: %s" % [rank, seen.keys()])
+		check_eq(Gifts.barrels(sim, Gifts.Gift.CORN, B.Good.CORN), 8 * (rank + 1), "corn, at rank %d" % rank)
+		sim.ranked_on.append(rank + 1)
+		sim.learned.assign([])
+	sim.neighbors.visit = Neighbors.Visit.HERE
+	sim.neighbors.gifts.assign([Gifts.Gift.FEAST])
+	check_eq(sim.apply_command({"type": "choose_gift", "gift": Gifts.Gift.FEAST}), "", "holding a feast")
+	check_eq(sim.settlers[0].cheer, Gifts.FEAST_CHEERS, "how glad of it they are")
 
 
 func test_trade_what_they_teach() -> void:

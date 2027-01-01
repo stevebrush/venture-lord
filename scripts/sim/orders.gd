@@ -9,6 +9,7 @@ extends RefCounted
 
 enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD, SURVIVORS, CLAPBOARD, TAR, LUMBER_CAMPS, FORT, COOK_FIRE, WELL, SPRING, LOAD }
 
+const Worship := preload("res://scripts/sim/worship.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Chapter := preload("res://scripts/sim/chapter.gd")
@@ -220,7 +221,7 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.GOLD:  # As far as anyone here can tell.
 			return Vector2i(sim.ship.ore, B.ORDER_ORE)
 		Order.SABBATH:  # A church built, and the Sabbath kept.
-			return Vector2i(int(_count(sim, Defs.CHAPEL) > 0) + int(sim.keeps_sabbath), 2)
+			return Vector2i(int(_count(sim, Defs.CHAPEL) > 0) + int(Worship.keeps(sim) if sim.picks_work else sim.keeps_sabbath), 2)
 	return Vector2i(0, 1)
 
 

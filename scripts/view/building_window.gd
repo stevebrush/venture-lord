@@ -937,10 +937,11 @@ func _added_rows() -> Array[Dictionary]:
 	if _building.fitted:
 		var is_moving := _building.kind == Defs.BULWARK and Fittings.is_cannon_moving(_sim, _building)
 		rows.append({
-			"heading": {Defs.STOREHOUSE: "Casks", Defs.WELL: "Lining", Defs.BULWARK: "Cannon"}.get(_building.kind, "Cabin"),
+			"heading": {Defs.STOREHOUSE: "Casks", Defs.WELL: "Lining", Defs.BULWARK: "Cannon", Defs.CHAPEL: "Bells"}.get(_building.kind, "Cabin"),
 			"text": {
 				Defs.STOREHOUSE: "Tight, with cats about. Half as much spoils", Defs.WELL: "Stone",
 				Defs.BULWARK: "Being moved to another bulwark" if is_moving else "Mounted. It takes %d men to fire it" % W.CANNON_CREW,
+				Defs.CHAPEL: "They ring for the Sabbath, a day of rest each Sunday",
 			}.get(_building.kind, "Its crew sleep here. %d beds, and nobody else can have one" % _building.homes()),
 		})
 	return rows

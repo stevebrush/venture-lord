@@ -97,23 +97,19 @@ func test_sickness_old_water_goes() -> void:
 	check(Kitchens.pour(sim, fire, best) and fire.cooked == B.MEAL, "good meals are thrown out")
 
 
-## Anyone can put up a tent. It takes a surgeon off a ship to make it a sick house, and one always offers while there are many sick and a
-## tent for them.
+## Anyone can put up a tent. It takes a surgeon off a ship to make it a sick house, who is never among the first three.
 func test_sickness_tent() -> void:
 	var sim := _survival()
 	check_eq(Construction.waits_for(sim, Defs.SICK_TENT), Defs.Unlock.NONE, "before anyone is sick")
 	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.LATER, "nobody builds a sick house from nothing")
 	for i in sim.settlers.size() / 4:
 		sim.settlers[i].sick = 99
-	check(not Cards._is_of_use(sim, Cards.Card.SURGEON), "one offers with no tent")
 	_built(sim, Defs.SICK_TENT, 12)
 	sim.hands = 0
 	Cards.deal(sim, false)
 	check(not _dealt(sim).has(Cards.Card.SURGEON), "one comes with the first three")
 	sim.tick_count = 230 * B.TICKS_PER_DAY
-	for i in 4:
-		Cards.deal(sim, false)
-		check(_dealt(sim).has(Cards.Card.SURGEON) and sim.hand.size() <= 4, "none offers, with many sick")
+	check(Cards._is_of_use(sim, Cards.Card.SURGEON), "none can offer")
 	sim.ship.is_real = true
 	Cards.deal(sim, false)
 	check(not _dealt(sim).has(Cards.Card.SURGEON), "one offers at Jamestown")

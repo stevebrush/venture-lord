@@ -27,8 +27,8 @@ const COUNT_WIDTH := 28.0
 const ICON := 28.0
 const OUT_OF_REACH := Color(1, 1, 1, 0.45)  ## For a gift there isn't enough for.
 const LOOKS := {
-	Gifts.Gift.DEER: ["A deer", "Killed this morning. 6 barrels of meat."],
-	Gifts.Gift.CORN: ["Corn from their stores", "8 barrels, ready to cook."],
+	Gifts.Gift.DEER: ["A deer", "Killed this morning. %d barrels of meat."],
+	Gifts.Gift.CORN: ["Corn from their stores", "%d barrels, ready to cook."],
 	Gifts.Gift.SEED: ["Seed corn", "2 barrels, enough to plant 2 fields."],
 	Gifts.Gift.GIRDLING: ["How to kill a tree", "Cut a ring round the bark and plant beneath it when it dies. You can dig fields among trees, and still fell them later."],
 	Gifts.Gift.WEIRS: ["How to build a weir", "A fence of reeds that fish swim into and can't leave. Add one to any seine landing from its window. Two people then catch what six did."],
@@ -36,6 +36,7 @@ const LOOKS := {
 	Gifts.Gift.PLACES: ["Where the good land is", "They draw it for you in the dirt: black earth for corn, and hollows where a well is always sweet. The closest that you haven't seen are marked on your map."],
 	Gifts.Gift.SMOKING: ["How to smoke fish", "Split, and laid on racks of sticks over a low fire. A smokehouse gets through twice as much, on the same wood."],
 	Gifts.Gift.ROOT: ["A root for the sick", "Wisacan, as they call it. They show you how to pound it. It is said to have saved many. There is enough for 40 days."],
+	Gifts.Gift.FEAST: ["A feast together", "They come with drums and food, and dance. It lifts everyone's spirits for a week."],
 	Gifts.Gift.GUIDE: ["Someone to guide you", "A guide who knows the paths and where the deer feed. Hunters bring in half as much again."],
 }
 
@@ -176,7 +177,7 @@ func _show_gifts() -> void:
 		heading.add_theme_font_size_override("font_size", 14)
 		words.add_child(heading)
 		var about := Widgets.paragraph(WIDTH - 100.0)
-		about.text = LOOKS[gift][1]
+		about.text = LOOKS[gift][1] % Gifts.barrels(_sim, gift, Gifts.GOODS[gift].keys()[0]) if gift in [Gifts.Gift.DEER, Gifts.Gift.CORN] else LOOKS[gift][1]
 		Widgets.tint(about, Widgets.INK_FADED)
 		words.add_child(about)
 

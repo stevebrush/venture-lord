@@ -1,6 +1,7 @@
 extends "res://tests/test_colony.gd"
 ## Those who offer to stay off each ship, what they bring, and how long wells last, where people choose their own work.
 
+const Worship := preload("res://scripts/sim/worship.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
@@ -93,18 +94,39 @@ func test_cards_first_hand() -> void:
 	check(sim.hand.is_empty(), "somebody offers before she sails")
 	_run_until(sim, func() -> bool: return not sim.hand.is_empty(), 3)
 	check_eq(sim.hand.size(), 3, "how many offer")
-	check(_dealt(sim).has(Cards.Card.STOREKEEPER) and not _dealt(sim).has(Cards.Card.SMOKER), "a smoker offers where there can be no smokehouse")
+	check(not _dealt(sim).has(Cards.Card.SMOKER), "a smoker offers where there can be no smokehouse")
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check_eq(loaded.to_json(), sim.to_json(), "the same after loading")
 	check(sim.apply_command({"type": "choose_card", "place": 3}) != "", "somebody was chosen who isn't there")
 	var before := sim.settlers.size()
-	var place := _dealt(sim).find(Cards.Card.STOREKEEPER)
-	var name: String = sim.hand[place]["name"]
-	check_eq(sim.apply_command({"type": "choose_card", "place": place}), "", "choosing the storekeeper")
+	sim.hand[1] = {"card": Cards.Card.STOREKEEPER, "name": "Thomas Studley"}
+	var name := "Thomas Studley"
+	check_eq(sim.apply_command({"type": "choose_card", "place": 1}), "", "choosing the storekeeper")
 	check(sim.hand.is_empty() and sim.settlers.size() == before + 1 and sim.settlers.back().name == name, "nobody came ashore")
 	check_eq(sim.settlers.back().trade, "storekeeper", "their trade")
 	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.RANK, "what a smokehouse waits for")
+
+
+## Who offers is drawn from everyone of use, so that games differ, and nobody is there nearly every time.
+func test_cards_are_random() -> void:
+	var sim := _survival()
+	var times := {}
+	for i in 200:
+		sim.hands = 0
+		sim.rng.seed = i * 7919
+		Cards.deal(sim, false)
+		check_eq(sim.hand.size(), 3, "how many offer")
+		for card: int in _dealt(sim):
+			times[card] = int(times.get(card, 0)) + 1
+	check(times.size() >= 6, "only %d could offer to a camp" % times.size())
+	check(times.values().max() < 130 and times.values().min() > 30, "how often each does in 200: %s" % [times])
+	check(not times.has(Cards.Card.SURGEON) and not times.has(Cards.Card.SMOKER) and not times.has(Cards.Card.CHAPLAIN), "who can't help a camp yet does")
+	sim.ranked_on = [1]
+	for i in 20:
+		sim.rng.seed = i * 7919
+		Cards.deal(sim, false)
+		check(_dealt(sim).has(Cards.Card.CHAPLAIN), "a settlement may wait for years for a chaplain")
 
 
 ## Some who stay bring nothing to build, but make better what there is.
@@ -126,16 +148,13 @@ func test_cards_deals() -> void:
 	var sim := _survival()
 	sim.hands = 1
 	sim.tick_count = 80 * B.TICKS_PER_DAY
-	_built_near(sim, Defs.SICK_TENT)
 	Cards.deal(sim, false)
-	check(_dealt(sim).has(Cards.Card.MASON) and _dealt(sim).has(Cards.Card.SURGEON), "nobody has an answer to the sickness of August")
 	check(not _dealt(sim).has(Cards.Card.CONSTABLE), "a constable offers where nobody has stolen")
 	check(not _dealt(sim).has(Cards.Card.WHEELWRIGHT) and not _dealt(sim).has(Cards.Card.JOINER), "someone offers who needs a workshop")
 	sim.tick_count = 150 * B.TICKS_PER_DAY
 	for i in 8:
 		Cards.deal(sim, true)
 		check_eq(sim.hand.size(), 4, "how many offer when London is pleased")
-		check(sim.hand.any(func(each: Dictionary) -> bool: return Cards.CARDS.has(each["card"]) and Cards.CARDS[each["card"]]["for"] == Cards.Trouble.FOOD), "nobody has an answer to hunger in October")
 		var seen := {}
 		for card: int in _dealt(sim):
 			seen[card] = true
@@ -161,6 +180,27 @@ func test_cards_church() -> void:
 	check(Upgrades.may_begin(sim, house), "he can't make one")
 	sim.settlers.pop_back()
 	check(Upgrades.may_begin(sim, house), "it was only his to build")
+
+
+## Bells on a chapel are what the Sabbath takes, and nobody has to come for them.
+func test_cards_bells() -> void:
+	var sim := _survival()
+	sim.ranked_on = [1, 2]
+	_built_near(sim, Defs.MEETING_HOUSE)
+	check(sim.apply_command({"type": "keep_sabbath", "on": true}) != "", "it is still a rule")
+	while not Worship.is_sabbath(sim):
+		sim.tick_count += B.TICKS_PER_DAY
+	check(not Worship.is_rest_day(sim) and not Worship.is_slighted(sim), "they keep it in a meeting house")
+	var chapel: Building = sim.buildings.back()
+	chapel.kind = Defs.CHAPEL
+	check(not Worship.is_rest_day(sim) and Worship.is_slighted(sim), "nobody minds working on Sundays with no bells")
+	sim.buildings[0].add(B.Good.TIMBER, 60)
+	check_eq(sim.apply_command({"type": "fit", "id": chapel.id, "on": true}), "", "hanging them")
+	chapel.making = Fittings.TICKS[Defs.CHAPEL]
+	Fittings.fit(sim, sim.settlers[0], chapel)
+	check(chapel.fitted and Worship.is_rest_day(sim) and not Worship.is_slighted(sim), "the Sabbath isn't kept")
+	chapel.broken = true
+	check(not Worship.is_rest_day(sim), "they ring while it is broken down")
 
 
 ## The advisers speak of hunting before the fish leave, or once food runs short, and never stop the game for a building.
@@ -298,7 +338,7 @@ func test_cards_second_set() -> void:
 	check(not Cards._is_of_use(sim, Cards.Card.SWINEHERD) and not Cards._is_of_use(sim, Cards.Card.INTERPRETER), "they offer too soon")
 	sim.apply_command({"type": "dev_rank"})
 	check(Cards._is_of_use(sim, Cards.Card.SWINEHERD), "the swineherd never offers")
-	check(not Cards._is_of_use(sim, Cards.Card.GUNNER), "a gunner offers where there is no bulwark")
+	check_eq(Cards._is_of_use(sim, Cards.Card.GUNNER), sim.war.is_on, "whether a gunner offers")
 	check_eq(Cards._is_of_use(sim, Cards.Card.INTERPRETER), sim.war.is_on, "whether the interpreter offers")
 
 

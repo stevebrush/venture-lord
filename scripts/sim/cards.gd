@@ -2,7 +2,9 @@ extends RefCounted
 ## The people aboard each ship who offer to stay, where people choose their own work (`sim.picks_work`). When a ship is in,
 ## three of them do, and the player takes one: whoever it is joins the colony, and brings the one thing they know, which
 ## stays with it for good. The first three are off the ship that brought everyone, as she sails for home. There is a
-## fourth to choose from when London's orders were all carried out.
+## fourth to choose from when London's orders were all carried out. In Survival they are drawn at random from everyone who could be of
+## use with what can be built by now, and goods are as likely as people, so that no two games open alike. At Jamestown they answer the
+## colony's troubles.
 ##
 ## This is instead of the engineer. What there is from the start, and what the colony's own troubles make people think of,
 ## is in waits_for(). When nobody is left who knows anything new, there are goods to choose from.
@@ -108,20 +110,20 @@ static func _is_of_use(sim: Colony, card: Card) -> bool:
 			return _can_build(sim, Defs.SMOKEHOUSE)
 		Card.PLANTERS:
 			return _can_build(sim, Defs.HOMESTEAD)
-		Card.SEED:
-			return _can_build(sim, Defs.FIELD)
+		Card.SEED:  # A camp can lay it by, as it keeps.
+			return not sim.ship.is_real or _can_build(sim, Defs.FIELD)
 		Card.BAKER:
-			return not Water.wells(sim).is_empty()
+			return not sim.ship.is_real or not Water.wells(sim).is_empty()
 		Card.CONSTABLE:
 			return sim.thefts > 0 and not sim.ship.is_real and _can_build(sim, Defs.WATCH_HOUSE)
 		Card.SURGEON:  # Mount Malady wasn't built at Jamestown until about 1611, so only the tent is known there.
-			return not sim.ship.is_real and sim.hands > 0 and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SICK_TENT and each.done)
+			return not sim.ship.is_real and sim.hands > 0 and _can_build(sim, Defs.SICK_TENT)
 		Card.WHEELWRIGHT, Card.JOINER:
 			return not Repairs.can_break_down(sim) or _can_build(sim, Defs.WORKSHOP)
 		Card.THATCHER:
-			return sim.buildings.any(func(each: Building) -> bool: return Defs.CABINS.has(each.kind) and each.done)
+			return not sim.ship.is_real or sim.buildings.any(func(each: Building) -> bool: return Defs.CABINS.has(each.kind) and each.done)
 		Card.GUNNER:
-			return not Militia.on_walls(sim).is_empty()
+			return sim.war.is_on and _can_build(sim, Defs.PALISADE) if not sim.ship.is_real else not Militia.on_walls(sim).is_empty()
 		Card.INTERPRETER:
 			return sim.war.is_on and sim.neighbors.is_met and Town.stands(sim) and not War.is_at_war(sim)
 	return true
@@ -145,19 +147,32 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 	}
 
 
-## Those who are always there, until the player takes them, so that nobody waits for them in vain. Whoever grows
-## tobacco is once there is a town, with more people than work.
-## A surgeon is while many are sick, so that a colony that turned one down can have another.
+## At Jamestown, those who are always there until the player takes them, so that nobody waits for them in vain. Whoever grows tobacco is
+## once there is a town, with more people than work.
 static func _must_offer(sim: Colony) -> Array[Card]:
 	var those: Array[Card] = []
 	if _is_of_use(sim, Card.GROWER) and Ranks.rank(sim) >= Ranks.Rank.TOWN:
 		those.append(Card.GROWER)
-	if _is_of_use(sim, Card.SURGEON) and sim.hands > 0 and those.size() < 2 and Health.count_ill(sim) * 100 >= STRICKEN * sim.settlers.size():
-		those.append(Card.SURGEON)
 	return those
 
 
-## Two who answer the worst trouble in different ways, someone who answers another, and one more if London is pleased.
+## Anyone at all who could be of use, all as likely. Only a chaplain is always among those who offer to a settlement until there is one,
+## as it can't become a town without a chapel.
+static func _draw(sim: Colony, dice: RandomNumberGenerator, wanted: int) -> Array[int]:
+	var all: Array[int] = []
+	for card: Card in CARDS.keys() + GOODS:
+		if _is_of_use(sim, card):
+			all.append(card)
+	var picked: Array[int] = []
+	if all.has(Card.CHAPLAIN):
+		all.erase(Card.CHAPLAIN)
+		picked.append(Card.CHAPLAIN)
+	while picked.size() < wanted and not all.is_empty():
+		picked.insert(dice.randi_range(0, picked.size()), all.pop_at(dice.randi_range(0, all.size() - 1)))
+	return picked
+
+
+## Who offers to stay off this ship, and one more if London is pleased.
 ## Has its own dice, so that the rest of a game doesn't depend on it.
 static func deal(sim: Colony, are_pleased: bool) -> void:
 	sim.hand.clear()
@@ -166,6 +181,26 @@ static func deal(sim: Colony, are_pleased: bool) -> void:
 		return
 	var dice := RandomNumberGenerator.new()
 	dice.seed = sim.rng.seed * 137 + sim.hands * 29 + 3
+	var is_big := sim.ship.is_real
+	var wanted := OFF_A_BIG_SHIP if is_big else DEALT + (FOR_ORDERS if are_pleased else 0)
+	var picked := _answer_troubles(sim, dice, wanted) if is_big else _draw(sim, dice, wanted)
+	var taken: Array[String] = []
+	for settler in sim.settlers:
+		taken.append(settler.name)
+	for who in sim.dead:
+		taken.append(who["name"])
+	var names := Names.pick(dice, picked.size(), taken)
+	for i in picked.size():
+		var known := Planters.who_is(sim, CARDS[picked[i]]["trade"]) if CARDS.has(picked[i]) else ""
+		sim.hand.append({"card": picked[i], "name": known if known != "" else names[i] if CARDS.has(picked[i]) else ""})
+	if is_big:
+		sim.choices = mini(STAY - 1, sim.hand.size() - 1)
+	sim.hands += 1
+	sim.revision += 1
+
+
+## Two who answer the worst trouble in different ways, and then those who answer others.
+static func _answer_troubles(sim: Colony, dice: RandomNumberGenerator, wanted: int) -> Array[int]:
 	var weights := troubles(sim)
 	if sim.hands == 0:  # By then everyone has seen food spoil.
 		weights[Trouble.FOOD] = 1000
@@ -182,8 +217,6 @@ static func deal(sim: Colony, are_pleased: bool) -> void:
 				those.insert(dice.randi_range(0, those.size()), card)
 		left[trouble] = those
 	var picked: Array[int] = []
-	var is_big := sim.ship.is_real
-	var wanted := OFF_A_BIG_SHIP if is_big else DEALT + (FOR_ORDERS if are_pleased else 0)
 	var from_the_worst := 2
 	for card in _must_offer(sim):
 		left[CARDS[card]["for"]].erase(card)
@@ -213,19 +246,7 @@ static func deal(sim: Colony, are_pleased: bool) -> void:
 	var goods := GOODS.filter(func(card: Card) -> bool: return _is_of_use(sim, card))
 	while picked.size() < wanted and not goods.is_empty():
 		picked.append(goods.pop_at(dice.randi_range(0, goods.size() - 1)))
-	var taken: Array[String] = []
-	for settler in sim.settlers:
-		taken.append(settler.name)
-	for who in sim.dead:
-		taken.append(who["name"])
-	var names := Names.pick(dice, picked.size(), taken)
-	for i in picked.size():
-		var known := Planters.who_is(sim, CARDS[picked[i]]["trade"]) if CARDS.has(picked[i]) else ""
-		sim.hand.append({"card": picked[i], "name": known if known != "" else names[i] if CARDS.has(picked[i]) else ""})
-	if is_big:
-		sim.choices = mini(STAY - 1, sim.hand.size() - 1)
-	sim.hands += 1
-	sim.revision += 1
+	return picked
 
 
 ## So that the odd one out isn't always about the same thing: the order, begun from another place each time.

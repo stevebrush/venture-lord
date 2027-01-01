@@ -419,7 +419,7 @@ static func replan(sim: Colony, settler: Settler) -> void:
 ## Drops the task, and puts down whatever was being carried.
 ## Whether someone stops what they are doing because the Sabbath has begun.
 static func _rests_today(sim: Colony, settler: Settler) -> bool:
-	if not sim.keeps_sabbath or not Worship.is_sabbath(sim):
+	if not Worship.is_rest_day(sim):
 		return false
 	var site := sim.building_by_id(settler.site)
 	return site != null and Worship.rests_from(sim, site)

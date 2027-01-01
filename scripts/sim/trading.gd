@@ -174,9 +174,11 @@ static func choose_gift(sim: Colony, gift: int) -> String:
 	sim.neighbors.gifts.clear()
 	if Gifts.GOODS.has(gift):
 		for good: B.Good in Gifts.GOODS[gift]:
-			bring_in(sim, good, Gifts.GOODS[gift][good])
+			bring_in(sim, good, Gifts.barrels(sim, gift, good))
 	elif gift == Gifts.Gift.ROOT:
 		sim.root_until = sim.day() + B.ROOT_LASTS
+	elif gift == Gifts.Gift.FEAST:
+		Gifts.hold_feast(sim)
 	elif gift == Gifts.Gift.PLACES:
 		Gifts.tell_of_places(sim)
 	else:

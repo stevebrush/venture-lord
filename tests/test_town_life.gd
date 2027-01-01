@@ -2,6 +2,7 @@ extends "res://tests/test_homesteads.gd"
 ## Children, the nine-pin court, sharing food out between storehouses, marsh, and where people walk, where people choose
 ## their own work.
 
+const Worship := preload("res://scripts/sim/worship.gd")
 const Beds := preload("res://scripts/sim/beds.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Camp := preload("res://scripts/sim/camp.gd")
@@ -96,7 +97,7 @@ func test_life_nine_pins() -> void:
 	sim.weather.raining = false
 	check_eq(NinePins.gives(sim, court), 0, "with nobody to set up the pins")
 	sim.settlers[0].site = court.id
-	check_eq(NinePins.gives(sim, court), 0 if Calendar.weekday(sim.day()) == Calendar.SUNDAY and sim.keeps_sabbath else NinePins.GIVES, "on an ordinary day")
+	check_eq(NinePins.gives(sim, court), 0 if Worship.is_rest_day(sim) else NinePins.GIVES, "on an ordinary day")
 	var by := func(cells: int) -> Rect2i: return Rect2i(court.rect().position + Vector2i(cells, 0), court.rect().size)
 	var far := int(B.PINS_WITHIN) + court.rect().size.x / 2  # Where the last cell that it reaches is the first of the other's.
 	check(JobRating.parts(sim, by.call(far)).is_empty(), "it counts for a rating")
