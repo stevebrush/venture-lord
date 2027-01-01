@@ -12,14 +12,20 @@ const Ranks := preload("res://scripts/sim/ranks.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Story := preload("res://scripts/sim/story.gd")
 
 ## What is weighed. Each goes with a number, for the letter to quote.
 ## MEMORY is that what was praised last time is expected this time, and old faults fade.
 enum Matter { MEMORY, ORDERS_DONE, ORDERS_MISSED, DEATHS, STORES, NEIGHBORS, SPIRITS, CORN, DESERTED, DIRT, LUMBER, BONUS, BURNED, CEDAR, HURRIED, SEARCHED, PROGRESS, NO_PROGRESS }
 ## How the governor stands with them.
 enum Standing { RECALLED, WARNED, DOUBTED, TRUSTED, FAVORED }
-## How a game can end. PLAYING until it has.
-enum Ending { PLAYING, RECALLED, SERVED, PRAISED, CHARTERED }
+## How a game can end. PLAYING until it has. The last two are for a chapter: see chapter.gd.
+enum Ending { PLAYING, RECALLED, SERVED, PRAISED, CHARTERED, WON, LOST }
+
+
+## Whether London judges the governor at all. Where the story is told in chapters, each has a goal instead.
+static func is_judged(sim: Colony) -> bool:
+	return not Story.is_told(sim)
 
 
 static func standing_at(reputation: int) -> Standing:
@@ -107,6 +113,8 @@ static func _for_neighbors(sim: Colony) -> int:
 ## What the reputation would come to if they looked now. Nobody is recalled without having
 ## been warned the time before.
 static func would_be(sim: Colony, news_from_home := false) -> int:
+	if not is_judged(sim):
+		return sim.reputation
 	var total := sim.reputation
 	for matter in weigh(sim, news_from_home):
 		total += int(matter[1])
@@ -115,7 +123,7 @@ static func would_be(sim: Colony, news_from_home := false) -> int:
 
 ## They look, and make up their minds. `is_last` is at the end of the governor's term.
 static func judge(sim: Colony, is_last := false) -> void:
-	if sim.ending == Ending.RECALLED or sim.is_lost():
+	if sim.ending == Ending.RECALLED or sim.is_lost() or not is_judged(sim):
 		return
 	var before := sim.reputation
 	var matters := weigh(sim, not is_last)

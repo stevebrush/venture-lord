@@ -16,6 +16,7 @@ const Repairs := preload("res://scripts/sim/repairs.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Chapter := preload("res://scripts/sim/chapter.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Coopering := preload("res://scripts/sim/coopering.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
@@ -91,7 +92,12 @@ const RAID_FROM := 50  ## Cells from the camp, for testing.
 const POOR_SPOT := 25  ## Percent a place has to cost a building, to be worth marking.
 const TREATS: Array[String] = [Defs.PUBLIC_HOUSE, Defs.NINE_PINS]
 const COOKING: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN]
+const FAREWELL := 11.0  ## Seconds. Half of it is on his ship, and then the camera draws back over the town.
+const LOOKS_AT_FIRE := 1.8  ## The same for the great fire.
+const BLAZE_ZOOM := 3
 const LOOKS_AT_SHIP := 2.0  ## Seconds, before the page about her opens.
+const BLAZES := 7.0  ## Seconds that the player watches the great fire, before it goes dark.
+const FADES := 1.5  ## Seconds, the last of those, and as long again to come back.
 const TOWN_ZOOM := 2  ## Step of the camera that shows all of a town. See Eye.SIZES.
 const MAX_TICKS_PER_FRAME := 40
 const FASTEST_SHOWN := 3  ## However fast the game runs, people don't move their legs faster than this.
@@ -143,6 +149,10 @@ var _knows_ending := false  ## Whether the player has been told how it ended.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
 var _pages_read := 0  ## Of the journal.
+var _farewell := 0.0  ## Seconds left of Newport sailing off, after a victory, before the window says so.
+var _has_waved := false
+var _blaze := 0.0  ## Seconds left of watching the great fire.
+var _is_dark := false  ## It has gone dark after that, until the player has read what happened.
 var _page_due := 0.0  ## Seconds until the last of them opens, while the camera goes there.
 var _warnings_heard := 0  ## How many times the advisers have stopped the game to say something.
 var _fire_seen := -1  ## The tick when the last fire that the player has been asked about began.
@@ -209,7 +219,7 @@ func _ready() -> void:
 		_fire_seen = sim.fire.get("began", -1)
 		_notices_read = sim.war.notices.size()
 		_evaluations_read = sim.evaluations.size()
-		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED, Standing.Ending.CHARTERED]
+		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED, Standing.Ending.CHARTERED, Standing.Ending.WON]
 		_ranks_seen = sim.ranked_on.size()
 		_pages_read = sim.journal.size()
 		_hud.skip_news(sim)
@@ -217,6 +227,7 @@ func _ready() -> void:
 	_map.eye.look_at_place(sim.map.landing + sim.map.inland() * 3)
 	if opening:
 		if Story.is_told(sim):
+			_map.eye.face(-1)  # North at the top, and the river in front, as in the books.
 			_map.eye.look_at_place(Fort.middle_of(sim))
 		else:
 			_open_on_orders.call_deferred()
@@ -442,6 +453,9 @@ func _ready() -> void:
 		_hud.ending.hide()
 		_map.eye.locked = false
 	)
+	_hud.chapter.restarted.connect(_start_over)
+	_hud.chapter.left.connect(_leave)
+	_hud.chapter.season_chosen.connect(func(season: Chapter.Season) -> void: _load_game(Saves.of_season(season)))
 	_hud.desk.building_chosen.connect(_go_to)
 	_hud.rank_asked.connect(func() -> void:
 		if _hud.is_telling():
@@ -463,6 +477,12 @@ func _ready() -> void:
 		if opening:
 			_set_off()
 			_map.eye.look_at_place(Fort.middle_of(sim))
+		if _is_dark:
+			_come_back()
+		elif Fire.is_great(sim):  # That was somebody calling for buckets.
+			_blaze = BLAZES
+			_map.eye.locked = true
+			_map.eye.glide_to(sim.building_by_id(sim.fire["first"]).middle(), BLAZE_ZOOM)
 		_stop_for_player()
 	)
 	_hud.evaluation.read.connect(func() -> void:
@@ -494,12 +514,15 @@ func _process(delta: float) -> void:
 		_page_due -= delta
 		if _page_due <= 0.0:
 			_hud.journal.open(sim, sim.journal[_pages_read - 1])
+	_wave_him_off(delta)
+	_watch_the_fire(delta)
+	_hud.is_farewell = _is_scene()
 	if sim.war.battle == null:
 		_is_watching = false
 	elif War.stops_the_clock(sim) and not _is_watching and not _is_stopped() and sim.war.battle.order != Battle.Order.WAITING:
 		_watch_the_fight()  # Nobody is asked about one, unless it is in their town.
 	if not _is_stopped() and not _stop_for_player():
-		_clock += delta * _speed * Pace.ticks_per_second()
+		_clock += delta * _pace() * Pace.ticks_per_second()
 	var ticks := int(_clock)
 	_clock -= ticks
 	ticks = mini(ticks, MAX_TICKS_PER_FRAME)  # Slow down rather than freeze.
@@ -510,8 +533,8 @@ func _process(delta: float) -> void:
 		_autosave()
 		if _stop_for_player():
 			break
-	var shown_speed := 0 if _is_stopped() else mini(_speed, FASTEST_SHOWN)
-	var animation_delta := delta * mini(_speed, FASTEST_SHOWN)
+	var shown_speed := 0 if _is_stopped() else mini(_pace(), FASTEST_SHOWN)
+	var animation_delta := delta * mini(_pace(), FASTEST_SHOWN)
 	var is_choosing := _tool == Hud.Tool.BUILD and _kind == Defs.LUMBER_CAMP
 	_map.show_grid = _tool != Hud.Tool.LOOK
 	_map.show_state(sim, _clock, delta, shown_speed, _camp_in_view(), is_choosing)
@@ -608,6 +631,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func set_speed(speed: int) -> void:
+	if speed > 0 and sim.ending == Standing.Ending.LOST and _knows_ending:  # There is no going on, so the ways back are shown again.
+		_close_windows()
+		_map.eye.locked = true
+		_hud.chapter.open(sim)
+		return
 	if _speed > 0:
 		_last_speed = _speed
 	_speed = speed
@@ -626,12 +654,67 @@ func skip_days(count: int) -> void:
 		_map.remember_positions(sim)
 
 
+## How fast the clock goes. It can't be changed while Newport sails off.
+func _pace() -> int:
+	return 1 if _farewell > 0.0 or _blaze > 0.0 else _speed
+
+
+## After a victory: his ship fires a salute and sails, the cannon on the wall answer, and the camera draws back over the town.
+func _wave_him_off(delta: float) -> void:
+	if _farewell > 0.0:
+		var before := _farewell
+		_farewell -= delta
+		if before > FAREWELL / 2.0 and _farewell <= FAREWELL / 2.0:
+			_map.eye.glide_to(Fort.middle_of(sim), TOWN_ZOOM - 1)
+
+
+## Whether something is being shown that nothing may draw the eye from.
+func _is_scene() -> bool:
+	return _farewell > 0.0 or _blaze > 0.0 or _is_dark or Fire.is_great(sim) and (_page_due > 0.0 or _hud.journal.visible)
+
+
+## Somebody has seen the great fire: everything stops but the flames, and the camera goes there before the page opens.
+func _see_the_fire() -> void:
+	put_tool_away()
+	_close_windows()
+	_clock = 0.0
+	_map.eye.locked = true
+	_pages_read = sim.journal.size()
+	_map.eye.glide_to(sim.building_by_id(sim.fire["first"]).middle(), BLAZE_ZOOM, get_viewport().get_visible_rect().size.x * (_hud.journal.FROM - 1.0) / 2.0)
+	_page_due = LOOKS_AT_FIRE
+
+
+## The player has read that, and watches it cross the town for some seconds. Then it goes dark, the rest of it burns, and a page tells what it took.
+func _watch_the_fire(delta: float) -> void:
+	if _blaze <= 0.0:
+		return
+	_blaze -= delta
+	_hud.set_veil(1.0 - _blaze / FADES)
+	if _blaze > 0.0:
+		return
+	_is_dark = true
+	_clock = 0.0
+	while Fire.is_burning(sim):
+		sim.tick()
+	_map.remember_positions(sim)
+	_map.eye.glide_to(Fort.middle_of(sim), TOWN_ZOOM)
+	for entry in sim.journal:
+		if int(entry["page"]) == Story.Page.FIRE:
+			_hud.journal.open(sim, entry, true)
+	_pages_read = sim.journal.size()
+
+
+func _come_back() -> void:
+	_is_dark = false
+	create_tween().tween_method(_hud.set_veil, 1.0, 0.0, FADES)
+
+
 ## Whether the clock waits for the player to decide something.
 func _is_stopped() -> bool:
 	return (
-		_hud.window.is_choosing_workers() or _page_due > 0.0
+		_hud.window.is_choosing_workers() or _page_due > 0.0 or _is_dark
 		or _hud.is_telling() or _hud.menu.visible or _is_planning()
-		or sim.ending == Standing.Ending.RECALLED
+		or sim.ending in [Standing.Ending.RECALLED, Standing.Ending.LOST]
 	)
 
 
@@ -652,6 +735,15 @@ func _is_trading() -> bool:
 ## first time, visitors, explorers who are back, a letter from London, how it all ended, or
 ## a ship. Returns false if there is nothing.
 func _stop_for_player() -> bool:
+	if sim.ending == Standing.Ending.WON and not _knows_ending and not _has_waved:
+		_has_waved = true
+		_farewell = FAREWELL
+		_close_windows()
+		put_tool_away()
+		_map.eye.locked = true
+		_map.eye.glide_to(SeaView.berth(sim), TOWN_ZOOM)
+	if _farewell > 0.0 or _blaze > 0.0 or _is_dark:
+		return false
 	while _warnings_heard < sim.warnings.size() and int(sim.warnings[_warnings_heard]["kind"]) in Warnings.ADVICE_ONLY:
 		_warnings_heard += 1
 	while _evaluations_read < sim.evaluations.size() and sim.ship.is_often and not sim.evaluations[_evaluations_read]["last"] and Standing.standing_at(sim.evaluations[_evaluations_read]["after"]) != Standing.Standing.RECALLED:
@@ -687,7 +779,10 @@ func _stop_for_player() -> bool:
 		_notices_read += 1
 	elif not sim.fire.is_empty() and sim.fire["began"] > _fire_seen and not (sim.fire["by_raiders"] and sim.war.battle != null):
 		_fire_seen = sim.fire["began"]
-		if not Fire.can_choose(sim) or Fire.only_scorches(sim):
+		if Fire.is_great(sim) and not is_quiet:
+			_see_the_fire()
+			return true
+		if not Fire.can_choose(sim) or Fire.only_scorches(sim) or Fire.is_great(sim):
 			return false
 		put_tool_away()
 		_clock = 0.0
@@ -714,7 +809,11 @@ func _stop_for_player() -> bool:
 		_clock = 0.0
 		_map.eye.locked = true
 		_knows_ending = true
-		_hud.ending.open(sim)
+		if sim.ending in [Standing.Ending.WON, Standing.Ending.LOST] or Chapter.is_on(sim):
+			_map.eye.look_at_place(Fort.middle_of(sim))
+			_hud.chapter.open(sim)
+		else:
+			_hud.ending.open(sim)
 	elif sim.journal.size() > _pages_read and not is_quiet:
 		put_tool_away()
 		_clock = 0.0
@@ -999,17 +1098,27 @@ func _load_game(slot: String) -> void:
 		_start_over(game)
 
 
-## Keeps a copy at the start of each month. Only in the real game: tests and tools
+## Keeps a copy at the start of each month, and another of each season of a chapter. Only in the real game: tests and tools
 ## put this scene inside something else.
 func _autosave() -> void:
 	if get_tree().current_scene != self or sim.is_lost() or War.stops_the_clock(sim):
 		return
 	if sim.tick_count % B.TICKS_PER_DAY == 0 and Calendar.date(sim.day())["day"] == 1:
 		Saves.write(Saves.AUTO, sim)
+		if Chapter.is_turning(sim):
+			Saves.write(Saves.of_season(Chapter.season(sim)), sim)
 
 
 ## Puts a new game in place of this one, or a saved one. Everything on screen is
 ## made afresh, so nothing is left over from the old colony.
+func _leave() -> void:
+	var tree := get_tree()
+	var start: Node = (load("res://scenes/start.tscn") as PackedScene).instantiate()
+	tree.root.add_child.call_deferred(start)
+	tree.set_deferred("current_scene", start)
+	queue_free()
+
+
 func _start_over(game := {}) -> void:
 	var tree := get_tree()
 	var was_current := tree.current_scene == self
@@ -1187,6 +1296,9 @@ func _press(at: Vector2) -> void:
 				open_building(Trading.meeting_place(sim).id)
 			elif building != null:
 				open_building(building.id)
+			elif _plan == null and _map.is_ship_at(at) and Story.is_told(sim) and not _hud.window.is_choosing_workers():
+				_close_windows()
+				_hud.desk.show_orders()
 			elif _plan == null and (sim.map.roads.has(cell) or sim.map.road_plan.has(cell)) and not _hud.window.is_choosing_workers():
 				toggle_roads()
 			elif not _hud.window.is_choosing_workers():
@@ -1587,7 +1699,7 @@ func _show_needs(cell: Vector2i) -> void:
 	_map.sick_from.clear()
 	_sickening.clear()
 	_givers.clear()
-	_map.is_quiet = placing != "" or _view != NeedToggles.NONE and not _shows_chosen()  # The signs over what is chosen are in its window too.
+	_map.is_quiet = _is_scene() or placing != "" or _view != NeedToggles.NONE and not _shows_chosen()  # The signs over what is chosen are in its window too.
 	_map.worth.hide()
 	_map.reached.hide()
 	if _view == NeedToggles.NONE or _shows_chosen():  # One thing at a time: what is chosen comes first.

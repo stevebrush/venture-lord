@@ -14,6 +14,7 @@ const Crops := preload("res://scripts/sim/crops.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Water := preload("res://scripts/sim/water.gd")
+const Chapter := preload("res://scripts/sim/chapter.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
@@ -68,6 +69,7 @@ const WorldMap := preload("res://scripts/sim/world_map.gd")
 ##   {"type": "dev_regard", "regard": int}  what they think of the colony, and those far off too
 ##   {"type": "dev_meet"}  those who live past the edge of the map
 ##   {"type": "dev_term"}  the governor's three years are up
+##   {"type": "dev_chapter", "won": bool}  the chapter ends like that
 ##   {"type": "dev_reputation", "reputation": int}  what London thinks of the governor
 ##   {"type": "dev_card", "card": Cards.Card}  that one stays, whether or not a ship is in
 ##   {"type": "dev_cards"}  people offer to stay, as if a ship were in
@@ -234,6 +236,11 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_term":
 			Standing.judge(sim, true)
+			return ""
+		"dev_chapter":
+			if not Chapter.is_on(sim):
+				return "There is no chapter to end."
+			Chapter.finish(sim, command["won"])
 			return ""
 		"dev_reputation":
 			sim.reputation = clampi(command["reputation"], 0, 100)

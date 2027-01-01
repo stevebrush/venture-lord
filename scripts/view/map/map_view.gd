@@ -17,6 +17,7 @@ const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const DustView := preload("res://scripts/view/map/dust_view.gd")
 const PEGS_HANG := Vector2(0.9, 0.12)  ## How high new pegs hang to begin with, and for how many seconds,
@@ -65,6 +66,7 @@ const YardsView := preload("res://scripts/view/map/yards_view.gd")
 const PULSE := 1.6  ## Seconds for a planned building to fade and come back.
 const ASKS_EVERY := 200  ## Milliseconds between finding out what the buildings ask for.
 const SALUTE := 3  ## Guns.
+const ANSWERS_AFTER := 6.0  ## Seconds, once the camera has come to them.
 const CHEERS_FOR := 7000  ## Milliseconds.
 const WALL_SIGN := 2.1  ## How high over the ground those hang.
 const PLAN_TINT := Palette.GOOD_GHOST
@@ -258,8 +260,10 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	people.tents = camp.tents
 	palisade.show_state(sim, delta)
 	if _saluted != sim.saluted_on and sim.saluted_on >= 0 and sim.saluted_on == sim.day() and is_node_ready():  # Not for a game that is loaded later on.
-		for i in SALUTE:
+		for i in SALUTE if sea.ship.visible else 0:
 			battles.salute(0.3 + i * 0.9)
+		if sim.ending == Standing.Ending.WON:
+			battles.answer(sim, ANSWERS_AFTER)
 		people.cheers_until = Time.get_ticks_msec() + CHEERS_FOR
 	_saluted = sim.saluted_on
 	battles.show_state(sim, between, delta, speed)

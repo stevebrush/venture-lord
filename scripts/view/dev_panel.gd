@@ -16,6 +16,7 @@ const Arrival := preload("res://scripts/sim/arrival.gd")
 const PrivateStore := preload("res://scripts/sim/private_store.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
+const Chapter := preload("res://scripts/sim/chapter.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -157,14 +158,14 @@ func _add_jamestown() -> void:
 	_add_event(june, "The sturgeon", {"type": "dev_bring_up", "kind": Warnings.Kind.GLUT}, "An adviser brings up the smokehouse, as he does on 15 June", func(sim: Colony) -> bool: return not sim.picks_work and sim.ship.landings.is_empty() and not Warnings.was_said(sim, Warnings.Kind.GLUT))
 	_add_event(june, "Newport sails", {"type": "dev_ship"}, "The ship that brought the colony goes home", _can_sail)
 	_add_event(june, "Three sows", {"type": "dev_hogs", "count": 3}, "As he left them. Again for three more", func(_sim: Colony) -> bool: return true)
-	_add_event(_row("September 1607"), "The private store", {"type": "dev_store"}, "Men say that the governor keeps food back, as they said of Wingfield", func(sim: Colony) -> bool: return not PrivateStore.is_asked(sim))
+	_add_event(_row("September 1607"), "The private store", {"type": "dev_store"}, "Men say that the governor keeps food back, as they said of Wingfield", func(sim: Colony) -> bool: return Standing.is_judged(sim) and not PrivateStore.is_asked(sim))
 	_add_event(_row("October 1607"), "Clapboard", {"type": "dev_bring_up", "kind": Warnings.Kind.BOARDS}, "A sailor says what London would be glad of", func(sim: Colony) -> bool: return not sim.picks_work and not Warnings.was_said(sim, Warnings.Kind.BOARDS))
 	var year := 0
 	for i in Voyages.JAMESTOWN.size():
 		var when := Calendar.date((int(Voyages.JAMESTOWN[i]["from"]) + int(Voyages.JAMESTOWN[i]["until"])) / 2)
 		var its_year := _year_of(when)
-		if its_year >= YEARS and year < YEARS:  # The term is up before the last of them.
-			_add_term()
+		if i == 1:
+			_add_chapter()
 		if its_year != year:
 			_list.add_child(Widgets.section(_year_name(its_year)))
 			year = its_year
@@ -177,7 +178,7 @@ func _add_jamestown() -> void:
 		elif i == 2:
 			_add_event(line, "Tools go to the ship", {"type": "dev_sailors"}, "Two of them, and an adviser speaks of it", Sailors.keep_her)
 		if i == 0:
-			_add_event(line, "Fire", {"type": "dev_fire"}, "In the building where most people sleep", _can_burn)
+			_add_event(line, "Fire", {"type": "dev_fire"}, "The great one, which takes the town", _can_burn)
 			_add_event(line, "What comes next", {"type": "dev_arrival"}, "One at a time: things to rebuild, gold, smoke up the river, and clearing land", Arrival.is_on)
 			_add_event(line, "Meet the Chickahominy", {"type": "dev_meet"}, "Their smoke is seen a month after the ship lands", func(sim: Colony) -> bool:
 				return sim.others.values().any(func(each: Neighbors) -> bool: return not each.is_met)
@@ -198,6 +199,12 @@ func _add_survival(sim: Colony) -> void:
 	)
 	_list.add_child(Widgets.section("Year 3"))
 	_add_term()
+
+
+func _add_chapter() -> void:
+	var line := _row("10 April 1608")
+	_add_event(line, "Victory", {"type": "dev_chapter", "won": true}, "The chapter ends well", Chapter.is_on)
+	_add_event(line, "Defeat", {"type": "dev_chapter", "won": false}, "Or badly", Chapter.is_on)
 
 
 func _add_term() -> void:
@@ -225,7 +232,7 @@ static func _year_of(when: Dictionary) -> int:
 
 static func _year_name(year: int) -> String:
 	if year >= YEARS:
-		return "After the term"
+		return "After May 1610"
 	return "Year %d, from May %d" % [year + 1, B.START_YEAR + year]
 
 

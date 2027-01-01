@@ -77,6 +77,7 @@ var guests: Array[int] = []  ## The ids of the last who ate, drank or prayed the
 var down_days: Array[int] = []  ## The days it stood broken, of the last Repairs.LATELY.
 var breakdowns := 0  ## Since it was built,
 var used_up := 0  ## and the lumber that went into fixing it, in hundredths of a load.
+var by_fire := false  ## Whether the great fire took it. See fire.gd.
 var ruined := false  ## Worn right out, so that it is no use until it is built again. It isn't `done` then.
 var ale := 0  ## Drinks ready at a public house,
 var is_dry := false  ## where the player has said not to brew any more.
@@ -441,7 +442,7 @@ func to_dict() -> Dictionary:
 		"graves": graves,
 		"spent": spent,
 		"wear": wear,
-		"ruined": ruined,
+		"by_fire": by_fire, "ruined": ruined,
 		"broken": broken,
 		"built_on": built_on,
 		"inspected_on": inspected_on,
@@ -532,6 +533,7 @@ func from_dict(data: Dictionary) -> void:
 	graves = int(data["graves"])
 	spent = data["spent"]
 	wear = int(data["wear"])
+	by_fire = data["by_fire"]
 	ruined = data["ruined"]
 	broken = data["broken"]
 	built_on = int(data["built_on"])

@@ -1,7 +1,7 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): people choose their own work. The player only builds, opens and
 ## closes places, and says how many may work in each. Four times a day whoever has nothing to do goes to urgent work
-## first, then to the services, wherever they stand, and then to the best-rated work site, by what is near it (see job_rating.gd). A place counts for less the
+## first, then to whatever is being built, then to the services, wherever they stand, and then to the best-rated work site, by what is near it (see job_rating.gd). A place counts for less the
 ## fuller it is, so the best get the most people and not all of them. Where there is nothing near, nobody goes unless it is urgent.
 ##
 ## The player has to be able to see why nobody comes to a place, so keep this to what its window can say in a line.
@@ -42,6 +42,7 @@ const EACH := 25  ## Points for each of the three things near a place.
 const ASKED := 3  ## What work that the player asked for counts as having, wherever it is: building, mending, carrying things off. As much as the best place.
 const GOOD_FROM := 2  ## Things near a place, from which people think it a good one.
 const URGENT := 1000  ## More than all the rest together.
+const BUILDING := 700  ## For building, which comes before everything that can wait.
 const SERVICE := 500  ## For the staff of a service, which comes before any work site.
 const FULL := 50  ## What a place that is all but full loses, and one that is half full loses half of.
 const TRADE := 25  ## For someone whose trade it is.
@@ -131,6 +132,13 @@ static func is_asked_for(building: Building) -> bool:
 	return (
 		not building.done or building.dismantling or building.is_ruin() or building.emptying or building.kind == Defs.PALISADE
 		or building.boarding or building.carting or building.staking or building.upgrading or building.fitting or building.renewing
+	)
+
+
+## Whether something is being built there, or added. A wall waits for its lumber as it comes in, and would keep people standing about.
+static func is_building(building: Building) -> bool:
+	return building.kind != Defs.PALISADE and not building.dismantling and not building.is_ruin() and (
+		not building.done or building.renewing or building.upgrading or building.fitting or building.boarding or building.carting or building.staking
 	)
 
 
@@ -242,6 +250,8 @@ static func score(sim: Colony, settler: Settler, place: Dictionary, is_there := 
 	var points: int = place["rating"] * EACH - FULL * others / maxi(1, place["most"])
 	if place["urgent"]:
 		points += URGENT
+	elif is_building(building):
+		points += BUILDING
 	elif comes_first(building):
 		points += SERVICE
 	if is_trade(settler, building):

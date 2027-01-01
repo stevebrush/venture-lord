@@ -5,6 +5,9 @@ extends RefCounted
 ## shut, with everyone sent home, until carpenters from a workshop have fixed it, which always takes the same.
 ## They go round inspecting the rest as often as the player says for each building.
 ## One left broken for too long is a ruin, and only the player can have it built again.
+##
+## None of it is so at Jamestown (`breaks_down()`): nothing wears out there and there are no carpenters to hire. What raiders burn is
+## shut until the player has it rebuilt, by whoever will build.
 
 const Tally := preload("res://scripts/sim/tally.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
@@ -59,6 +62,11 @@ const HANDS := 1  ## Inspecting one building,
 const URGENT_HANDS := 4  ## or fixing it, or building it anew.
 
 
+## Whether buildings break down by themselves in this game, and there are carpenters for it.
+static func breaks_down(sim: Colony) -> bool:
+	return sim.picks_work and not sim.ship.is_real
+
+
 static func wears(building: Building) -> bool:
 	return building.done and not building.dismantling and WEARS.has(building.kind)
 
@@ -70,7 +78,7 @@ static func new_day(sim: Colony) -> void:
 	for building in sim.buildings:
 		if building.is_ruin():
 			begin_again(sim, building)
-		elif wears(building):
+		elif wears(building) and breaks_down(sim):
 			building.wear = clampi(building.wear + int(WEARS[building.kind]), stays(sim, building), FULL)
 			while not building.down_days.is_empty() and building.down_days[0] <= sim.day() - LATELY:
 				building.down_days.remove_at(0)
@@ -226,13 +234,17 @@ static func _open_again(sim: Colony, building: Building) -> void:
 
 ## It is a ruin now, as nobody came to fix it.
 static func fall_in(sim: Colony, building: Building) -> void:
+	sim.tell({"kind": "ruin", "name": building.title()}, building)
+	to_ruin(sim, building)
+
+
+static func to_ruin(sim: Colony, building: Building) -> void:
 	Staff.close(sim, building)
 	_give_back(sim, building)
 	building.wear = FULL
 	building.broken = false
 	building.renewing = false
 	building.renewed = 0
-	sim.tell({"kind": "ruin", "name": building.title()}, building)
 	Dismantling.fall_to_ruin(sim, building)
 
 
@@ -563,8 +575,14 @@ static func renew(sim: Colony, id: int, on: bool) -> String:
 	return ""
 
 
-## Has a ruin built again, once people have carried off whatever is still inside.
+## Has a ruin built again, once people have carried off whatever is still inside. What burned of a palisade is put up again as its lumber
+## comes in, like any wall.
 static func _rebuild(sim: Colony, building: Building, on: bool) -> String:
+	if building.kind == Defs.PALISADE:
+		building.ruined = false
+		sim.revision += 1
+		Choosing.look_round(sim)
+		return ""
 	var problem := Construction.lumber_problem(sim, building.kind) if on else ""
 	if problem != "":
 		return problem

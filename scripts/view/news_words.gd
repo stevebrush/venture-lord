@@ -12,6 +12,8 @@ const Food := preload("res://scripts/sim/food.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const WarWords := preload("res://scripts/view/war_words.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 ## What the foot of the screen says where people choose their own work: only what has just happened, that the player should do something
@@ -252,9 +254,9 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 	elif item["kind"] == "sail":
 		lines.append("A sail! A ship from England is coming in.")
 	elif item["kind"] == "ship_full":
-		lines.append("The ship's hold is full, and she will sail for home.")
+		lines.append("The ship's hold is full, and her sailors will live on their own stores." if Story.is_told(sim) else "The ship's hold is full, and she will sail for home.")
 	elif item["kind"] == "burned":
-		var gone := ("The fire is out. Carpenters will have to fix %s" if item["can_be_fixed"] else "The fire has burned itself out. It took %s") % ("1 building" if item["lost"] == 1 else "%d buildings" % item["lost"])
+		var gone := (("The fire is out. Carpenters will have to fix %s" if Repairs.breaks_down(sim) else "The fire is out. You will have to rebuild %s") if item["can_be_fixed"] else "The fire has burned itself out. It took %s") % ("1 building" if item["lost"] == 1 else "%d buildings" % item["lost"])
 		if item["food"] > 0:
 			gone += ", with %s of food" % Widgets.barrels(item["food"])
 		if item["tools"] > 0:

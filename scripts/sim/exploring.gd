@@ -26,6 +26,7 @@ const War := preload("res://scripts/sim/war.gd")
 const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 
 const SHORE_TRIPS := 2  ## The near half of a shore, and then all of it. A great river takes one each way: see shore_trips().
@@ -102,9 +103,9 @@ static func trades_in_town(sim: Colony) -> bool:
 
 ## Whether anyone has seen the smoke of the towns past the edge of the map. That is only some
 ## weeks after the first ship from England came in (see arrival.gd), so that until then there are only the closest
-## neighbors to deal with.
+## neighbors to deal with. Nobody does where the winter is told as a story: there is a town to build again.
 static func knows_far_towns(sim: Colony) -> bool:
-	return not sim.others.is_empty() and sim.ship.has_reached(Voyages.Step.SMOKE)
+	return not sim.others.is_empty() and sim.ship.has_reached(Voyages.Step.SMOKE) and not Story.is_told(sim)
 
 
 ## Where the way to each of those towns leaves the map, once anyone has seen their smoke.

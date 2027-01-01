@@ -111,13 +111,19 @@ static func lumber_to_spare(sim: Colony, with_the_forts := false) -> int:
 	return spare
 
 
-## Lumber to spare that is in the stores already, and that nobody is on the way for.
+## Lumber to spare that nobody is on the way for: in the stores, or still lying where it was felled.
 static func lumber_in_hand(sim: Colony) -> int:
 	var claims := Claims.of(sim)
 	var there := 0
 	for building in sim.buildings:
 		there += _unclaimed(building, claims)
+	for key in sim.piles:
+		there += _unclaimed_pile(sim, key, claims)
 	return clampi(there, 0, maxi(0, lumber_to_spare(sim)))
+
+
+static func _unclaimed_pile(sim: Colony, key: Vector3i, claims: Claims) -> int:
+	return maxi(0, sim.piles[key] - int(claims.piles.get(key, 0))) if key.z == B.Good.TIMBER else 0
 
 
 static func _unclaimed(building: Building, claims: Claims) -> int:
@@ -130,7 +136,7 @@ static func in_hand_problem(sim: Colony, count: int) -> String:
 	return "It takes %d lumber, and you have %d." % [count, there] if there < count else ""
 
 
-## Takes lumber from the stores at once. Returns how much there was.
+## Takes lumber at once, from the stores and then from wherever it lies. Returns how much there was.
 static func take_lumber(sim: Colony, count: int) -> int:
 	var claims := Claims.of(sim)
 	var left := count
@@ -139,6 +145,13 @@ static func take_lumber(sim: Colony, count: int) -> int:
 		if taken > 0:
 			building.add(B.Good.TIMBER, -taken)
 			left -= taken
+	for key: Vector3i in sim.piles.keys():
+		var taken := mini(_unclaimed_pile(sim, key, claims), left)
+		if taken > 0:
+			sim.piles[key] -= taken
+			left -= taken
+			if sim.piles[key] == 0:
+				sim.piles.erase(key)
 	return count - left
 
 

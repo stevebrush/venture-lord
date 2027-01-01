@@ -104,7 +104,13 @@ static func keeps_away(sim: Colony) -> bool:
 		return false
 	if not Town.stands(sim):
 		return true
-	return is_at_war(sim) or sim.war.next_raid >= 0 or sim.war.battle != null
+	return is_at_war(sim) or sim.war.next_raid >= 0 or sim.war.battle != null or is_hostile(sim)
+
+
+## Whether they have raided, where people choose their own work, and would again. Then they don't come to trade until they have calmed down or
+## been paid for peace. Before the first raid they do, as nothing may hint at that.
+static func is_hostile(sim: Colony) -> bool:
+	return sim.picks_work and sim.war.attacks > 0 and not Story.is_quiet(sim) and not is_paid_off(sim) and sim.once(&"is_hostile", func() -> bool: return anger(sim) >= raids_at(sim))
 
 
 ## Whether everything else waits while a fight goes on.

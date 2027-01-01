@@ -201,7 +201,7 @@ func _pages(rows: Array[Dictionary]) -> Array[Tab]:
 		found.append(Tab.PEOPLE)
 	if OutputPage.has_any(_building):
 		found.append(Tab.OUTPUT)
-	if Repairs.wears(_building):
+	if Repairs.wears(_building) and Repairs.breaks_down(_sim):
 		found.append(Tab.UPKEEP)
 	return found
 
@@ -515,11 +515,28 @@ func _show_buttons(rows: Array[Dictionary]) -> void:
 	_asked.visible = not wanted.is_empty()
 
 
-## Worn right out. It can be built again where it stands, or cleared away.
+## What raiders have burned, where there are no carpenters to fix it.
+func _burned_row() -> Dictionary:
+	var id := _building.id
+	var on := not _building.renewing
+	var cost := Repairs.lumber_to_renew(_building)
+	return {
+		"heading": "Rebuild", "text": "It takes %d lumber, and you have %d to spare" % [cost, maxi(0, Construction.lumber_to_spare(_sim))] if on else "%d%% done" % (_building.renewed * 100 / Repairs.FULL),
+		"button": "Rebuild it" if on else "Stop rebuilding", "dot": on, "action": func() -> void: ordered.emit({"type": "renew", "id": id, "on": on}),
+	}
+
+
+## Worn right out, or burned. It can be built again where it stands, or cleared away.
 func _ruin_rows() -> Array[Dictionary]:
 	var id := _building.id
 	var cost := int(_building.def()["timber"])
 	var rows: Array[Dictionary] = []
+	if _building.kind == Defs.PALISADE:
+		rows.append({
+			"heading": "Rebuild", "text": "What burned takes %d lumber, as it comes in" % _building.timber_missing(), "button": "Rebuild it", "dot": true,
+			"action": func() -> void: ordered.emit({"type": "renew", "id": id, "on": true}),
+		})
+		return rows
 	if _building.holds_anything():
 		rows.append(_workers_row())
 		var inside: Array[String] = []
@@ -706,6 +723,8 @@ func _site_rows() -> Array[Dictionary]:
 func _finished_rows() -> Array[Dictionary]:
 	var def := _building.def()
 	var rows: Array[Dictionary] = []
+	if _building.broken and not Repairs.breaks_down(_sim):
+		rows.append(_burned_row())
 	if _building.emptying:
 		rows.append(_emptying_row())
 	elif _building.job() == Defs.Job.MOVE:

@@ -7,10 +7,11 @@ extends RefCounted
 ## set in order, and the river discovered; then a watch kept, corn sown, trade with
 ## the people of the country, and clapboard and barrel staves sent home to pay for it all.
 
-enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD, SURVIVORS, CLAPBOARD, TAR, LUMBER_CAMPS, FORT, COOK_FIRE }
+enum Order { STOREHOUSE, COUNTRY, HOUSES, FIELDS, FRIENDS, HARVEST, STORES, SABBATH, WATCH, RIVER, STAVES, GOLD, SURVIVORS, CLAPBOARD, TAR, LUMBER_CAMPS, FORT, COOK_FIRE, WELL, SPRING, LOAD }
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Chapter := preload("res://scripts/sim/chapter.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -42,13 +43,22 @@ const JAMESTOWN_LISTS: Array[Array] = [
 ]
 
 
-## The same where people choose their own work, and there are no trips along the river, coopers or clapboard. The
-## second supply brought men from Germany and Poland to make pitch and tar.
+## The same where people choose their own work, and there are no trips along the river, coopers or clapboard. While a chapter is on
+## CHAPTER has the first two instead. The second supply brought men from Germany and Poland to make pitch and tar.
 const CORE_LISTS: Array[Array] = [
 	[Order.COOK_FIRE, Order.STOREHOUSE, Order.HOUSES, Order.SURVIVORS],
-	[Order.GOLD, Order.HOUSES, Order.FIELDS, Order.SABBATH],
+	[Order.HOUSES, Order.FIELDS, Order.STORES],
 	[Order.HOUSES, Order.HARVEST, Order.STORES, Order.FRIENDS, Order.WATCH, Order.TAR],
 ]
+
+
+## While the first chapter is on: before the first supply comes, and then before Newport sails again. The first of each is the one
+## that the chapter is lost by.
+const CHAPTER: Array[Array] = [
+	[Order.SURVIVORS, Order.COOK_FIRE, Order.WELL, Order.STOREHOUSE, Order.HOUSES],
+	[Order.SPRING, Order.HOUSES, Order.FIELDS, Order.LOAD],
+]
+const CHAPTER_FIELDS := 2
 
 
 ## What there is to do there before Newport sails. Nobody in London judges it: what comes of the wall is his cannon.
@@ -103,6 +113,9 @@ static func current(sim: Colony) -> Array[Order]:
 	if Story.is_opening(sim):
 		list.assign(OPENING.filter(func(order: Order) -> bool: return order != Order.FORT or Fort.is_told(sim)))
 		return list
+	if Chapter.is_on(sim):
+		list.assign(CHAPTER[mini(sim.ship.landings.size(), 1)])
+		return list
 	var all := lists(sim)
 	var letters := sim.ship.with_letters().size()
 	list.assign(all[mini(letters, all.size() - 1)])
@@ -128,7 +141,12 @@ static func survivors_wanted(sim: Colony) -> int:
 
 ## Whether nobody can say that it is done until the ship is here.
 static func waits_for_ship(order: Order) -> bool:
-	return order == Order.SURVIVORS
+	return order in [Order.SURVIVORS, Order.SPRING]
+
+
+## Whether the chapter is lost without it.
+static func is_vital(sim: Colony, order: Order) -> bool:
+	return Chapter.is_on(sim) and order in [Order.SURVIVORS, Order.SPRING]
 
 
 static func is_met(sim: Colony, order: Order) -> bool:
@@ -144,8 +162,10 @@ static func is_failed(sim: Colony, order: Order) -> bool:
 	match order:
 		Order.GOLD:
 			return not sim.ship.landings.is_empty() and not (Lading.is_loading(sim) and Lading.wants_gold(sim))
-		Order.SURVIVORS:
+		Order.SURVIVORS:  # Until she is here, which is when it counts.
 			return sim.ship.landings.is_empty()
+		Order.SPRING:
+			return true
 	return false
 
 
@@ -165,7 +185,7 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.HOUSES:
 			return Vector2i(Housing.housed(sim), maxi(1, sim.settlers.size()))
 		Order.FIELDS:
-			return Vector2i(_count(sim, Defs.FIELD), B.ORDER_FIELDS)
+			return Vector2i(_count(sim, Defs.FIELD), CHAPTER_FIELDS if Chapter.is_on(sim) else B.ORDER_FIELDS)
 		Order.FRIENDS:
 			var best := sim.neighbors.regard
 			if Town.is_gone(sim):  # It is those farther off who matter then.
@@ -185,6 +205,12 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 			return Vector2i(up + int(Exploring.trips_done(sim, Exploring.down_goal(sim)) > 0), 2)
 		Order.SURVIVORS:
 			return Vector2i(sim.settlers.size(), survivors_wanted(sim))
+		Order.SPRING:
+			return Vector2i(sim.settlers.size(), Chapter.WANTED)
+		Order.WELL:
+			return Vector2i(mini(1, _count(sim, Defs.WELL)), 1)
+		Order.LOAD:
+			return Vector2i(Lading.aboard(sim), sim.ship.hold)
 		Order.STAVES:  # For the ship to take home.
 			return Vector2i(sim.staves, B.ORDER_STAVES)
 		Order.TAR:

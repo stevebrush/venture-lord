@@ -158,6 +158,7 @@ func refresh(sim: Colony) -> void:
 		_tabs[tab].text = "Town" if tab == Tab.ORDERS and not Orders.are_given(sim) else "Objectives" if tab == Tab.ORDERS and Story.is_told(sim) else TABS[tab]
 		_pages[tab].visible = tab == _tab
 	_tabs[Tab.JOURNAL].visible = Story.is_told(sim)
+	_tabs[Tab.STANDING].visible = Standing.is_judged(sim)
 	match _tab:
 		Tab.ORDERS:
 			_show_orders(sim)
@@ -307,10 +308,15 @@ func _write_letter(page: VBoxContainer) -> void:
 		each.hide()
 
 
+func show_orders() -> void:
+	_tab = Tab.ORDERS
+	visible = true
+
+
 ## The list is only made again when something about it changes.
 func _show_orders(sim: Colony) -> void:
 	_ship.text = _ship_text(sim)
-	var spare := maxi(0, Construction.lumber_to_spare(sim))
+	var spare := Construction.lumber_in_hand(sim) if visible and Lading.is_loading(sim) else 0
 	load_button.visible = Lading.is_loading(sim)
 	load_button.disabled = spare < mini(LUMBER_LOAD, Lading.room(sim))
 	load_button.tooltip_text = "You have %d to spare" % spare
@@ -322,7 +328,7 @@ func _show_orders(sim: Colony) -> void:
 	if not Orders.are_given(sim):
 		_show_goals(sim)
 		return
-	_heading.text = LETTER if not Story.is_told(sim) else "Before Captain Newport sails:" if Story.is_opening(sim) else "Before the next ship comes:"
+	_heading.text = LETTER if not Story.is_told(sim) else Widgets.orders_heading(sim)
 	var list := []
 	for order in Orders.current(sim):
 		var count := Orders.progress(sim, order)
@@ -385,9 +391,15 @@ func _ship_text(sim: Colony) -> String:
 			if Lading.is_loading(sim) and not Lading.wants_gold(sim):
 				return "The Phoenix lies here until %s, and would be glad of cedar to take home. She has %d of %d loads." % [Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold]
 			if Lading.is_loading(sim):
+				if Story.is_told(sim):
+					return "Captain Newport sails on %s. He has %d of %d loads of lumber aboard. Until he has them all, his sailors eat %s of your food every day. They have had %s." % [
+						Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold, Widgets.barrels(B.SAILORS_EAT), Widgets.barrels(sim.ship.eaten)
+					]
 				return "The ship waits to be filled with %s, until %s. She has %d of %d loads. Her sailors have eaten %s of your food, and eat %s more every day." % [
-					"gold ore or lumber" if sim.picks_work else "gold ore, lumber or clapboard", Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold, Widgets.barrels(sim.ship.eaten), Widgets.barrels(B.SAILORS_EAT)
+					"lumber" if sim.picks_work else "gold ore, lumber or clapboard", Calendar.text(sim.ship.sails_by), Lading.aboard(sim), sim.ship.hold, Widgets.barrels(sim.ship.eaten), Widgets.barrels(B.SAILORS_EAT)
 				]
+			if Lading.stays_on(sim):
+				return "Captain Newport sails on %s, with a full hold. His sailors live on their own stores now." % Calendar.text(sim.ship.sails_by)
 			if Sailors.are_here(sim) and sim.ship.tools_had > 0:
 				return "The ship lies here until %s. Her sailors have had %d of your tools, for %s of food." % [
 					Calendar.text(maxi(sim.ship.sails_by, (sim.tick_count + sim.ship.ticks_left) / B.TICKS_PER_DAY)), sim.ship.tools_had, Widgets.barrels(sim.ship.tools_had * B.TOOL_BUYS)

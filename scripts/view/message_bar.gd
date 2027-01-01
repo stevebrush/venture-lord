@@ -17,6 +17,7 @@ const MOST := 8  ## That wait. More than that only go to the desk, and good news
 enum Phase { NONE, COMING, STAYING, GOING }
 
 var is_held := false  ## While a window covers the game, nothing comes or goes.
+var is_hidden := false  ## While something is shown that nothing may draw the eye from.
 var can_show := func(_entry: Dictionary) -> bool: return false  ## Whether there is still something to see.
 var now: Dictionary = {}  ## What it says, as news_words.gd gives it.
 var waiting: Array[Dictionary] = []
@@ -71,7 +72,8 @@ func text() -> String:
 
 
 func _process(delta: float) -> void:
-	if _phase == Phase.NONE or is_held:
+	visible = _phase != Phase.NONE and not is_hidden
+	if _phase == Phase.NONE or is_held or is_hidden:
 		return
 	_since += delta
 	match _phase:

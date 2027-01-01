@@ -384,9 +384,13 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 			is_tended = Needs.is_kept(sim, building)
 		made.fire.visible = building.done and not building.is_shut() and is_tended and not building.upgrading
 	var is_lit_now := sim.war.battle != null and sim.war.battle.lit.has(building.id)  # Raiders have just set it alight.
-	if (is_lit_now or Fire.is_alight(sim, building)) and made.blaze == null:
+	var is_alight := is_lit_now or Fire.is_alight(sim, building)
+	if is_alight and made.blaze == null:
 		made.blaze = _set_alight(building)
 		made.root.add_child(made.blaze)
+	elif made.blaze != null and building.is_ruin() and not is_alight:  # What is left of it has burned out.
+		made.blaze.queue_free()
+		made.blaze = null
 	_bar(building, made, sim.picks_work and building.is_shut())
 	if building.is_field() and building.done:
 		_show_corn(building, made)

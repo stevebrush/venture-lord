@@ -53,7 +53,10 @@ static func die(sim: Colony, settler: Settler, cause: String) -> void:
 	sim.settlers.erase(settler)
 	Burial.lay_out(sim, settler)
 	Crews.tell_of_loss(sim, sim.building_by_id(settler.site))
-	sim.dead.append({"name": settler.name, "day": sim.day(), "of": cause})
+	var entry := {"name": settler.name, "day": sim.day(), "of": cause}
+	if cause == "sickness":
+		entry["group"] = GROUPS.get(settler.sick_of, -1)  # A fever that came from nowhere has none.
+	sim.dead.append(entry)
 	sim.tell({"kind": "death", "name": settler.name, "of": cause})
 	mourn(sim, settler)
 
@@ -293,6 +296,7 @@ static func fall_sick(sim: Colony, settler: Settler, cause: Settler.Cause, lasts
 	if settler.site == 0 or settler.task in [Settler.Task.STEAL, Settler.Task.STOCKS, Settler.Task.DESERT]:
 		Tasks.give_up(sim, settler)
 	settler.sick = sim.rng.randi_range(lasts.x, lasts.y)
+	sim.fell_sick += 1
 	sim.revision += 1
 
 

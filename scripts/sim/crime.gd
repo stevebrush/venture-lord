@@ -91,6 +91,8 @@ static func shake(sim: Colony) -> void:
 
 ## What somebody would smash, or null: the closest building of the town's that isn't broken already, sooner one that no watch has been to.
 static func to_smash(sim: Colony, settler: Settler) -> Building:
+	if not Repairs.breaks_down(sim):  # Nobody could put it right.
+		return null
 	var best: Building = null
 	var best_score := INF
 	for building in sim.buildings:

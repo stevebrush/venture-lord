@@ -21,6 +21,7 @@ const Exports := preload("res://scripts/sim/exports.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 
@@ -39,7 +40,7 @@ const BROUGHT := {
 ## The real ships, in the order they came. See Voyages.
 const REAL := [
 	["The first supply", "Captain Newport is back, with the first supply. A second ship, the Phoenix, was driven off by a storm within sight of the coast, and is given up for lost."],
-	["The Phoenix", "Everyone had given up the Phoenix for lost. Captain Nelson wintered her in the West Indies, and has brought all his people safe. He left England beside Newport, so he has no new orders for you, and London will judge you by the next ship."],
+	["The Phoenix", "Everyone had given up the Phoenix for lost. Captain Nelson wintered her in the West Indies, and has brought all his people safe. He left England beside Newport, so he has no new orders for you."],
 	["The second supply", "Captain Newport has come a third time. He brings many people, and little for them to eat. Among them are the first two women."],
 	["The third supply", "Nine ships sailed together, and a hurricane scattered them. The one with the new governor aboard, and much of the food, has not been seen since."],
 	["Ships from Bermuda", "Sir Thomas Gates was not drowned. Wrecked on Bermuda, his people built two ships out of the one, and have come at last."],
@@ -101,7 +102,7 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		_say(REAL[number][1])
 	var is_silent := sim.ship.is_silent(number)
 	if not is_silent:
-		_column.add_child(Widgets.section("Your orders"))
+		_column.add_child(Widgets.section("Your orders" if Standing.is_judged(sim) else "What you had done"))
 	for order: int in landing["met"] + landing["missed"]:
 		_column.add_child(Widgets.order_row(sim, order, landing["met"].has(order), "", WIDTH))
 	if int(landing.get("bonus", 0)) > 0:
@@ -121,10 +122,15 @@ func open(sim: Colony, landing: Dictionary) -> void:
 	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
 		_column.add_child(Widgets.section("She would take cedar home"))
 		_say("Captain Nelson lies here until %s, and his men eat what he brought for them. If you can spare %d loads of lumber, he will sell it for the Company. Load it from your desk." % [Calendar.text(sim.ship.sails_by), sim.ship.hold])
+	elif Lading.is_loading(sim) and sim.picks_work:
+		_column.add_child(Widgets.section("He stays until spring"))
+		_say("Newport sails on %s. Until you have loaded %d lumber for him, from your desk, his sailors eat %s of your food every day." % [
+			Calendar.text(sim.ship.sails_by), sim.ship.hold, Widgets.barrels(B.SAILORS_EAT)
+		])
 	elif Lading.is_loading(sim):
 		_column.add_child(Widgets.section("She won't sail empty"))
 		_say("Newport waits until she has %d loads of %s aboard, or until %s. Till then his sailors eat %s of your food every day. %sHis refiners will be some weeks looking for gold, and will tell you where to dig if they find it. You can load wood now, from your desk, and see him gone the sooner." % [
-			sim.ship.hold, "gold ore or lumber" if sim.picks_work else "gold ore, lumber or clapboard", Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT),
+			sim.ship.hold, "gold ore, lumber or clapboard", Calendar.text(sim.ship.sails_by), Widgets.barrels(B.SAILORS_EAT),
 			"Your clapboard makes %d of them already. " % sim.ship.boards if sim.ship.boards > 0 else ""
 		])
 	var things: Array[String] = []
@@ -140,7 +146,7 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		_say("It also brought %s. You can now ask the engineer to work out %s." % [Widgets.listed(things), Widgets.listed(kinds)])
 	if opened.has(Defs.OUTPOST) and not sim.picks_work:
 		_say("You can build outposts now too, to live on what there is farther out.")
-	_column.add_child(Widgets.section("Orders that still stand" if is_silent else "New orders from the Council"))
+	_column.add_child(Widgets.section("What to do now" if not Standing.is_judged(sim) else "Orders that still stand" if is_silent else "New orders from the Council"))
 	for order in Orders.current(sim):
 		_column.add_child(Widgets.order_row(sim, order, Orders.is_met(sim, order) and not Orders.waits_for_ship(order), "", WIDTH))
 	_scroll.scroll_vertical = 0

@@ -521,6 +521,7 @@ static func modify(sim: Colony, id: int, corners: Array[Vector2i], gates: Array[
 		wall.set(key, made.get(key))
 	wall.cell = made.cell
 	wall.work = 0
+	wall.ruined = false
 	for piece in pieces(wall.corners):  # What stays may face another way a little.
 		if wall.up.has(piece.cell):
 			wall.up[piece.cell] = _set_down(piece, wall.up[piece.cell][Up.PART])
@@ -541,6 +542,32 @@ static func _clear_way(sim: Colony, made: Building) -> void:
 		if sim.map.trees.has(cell):
 			sim.map.fell_tree(cell)
 		sim.map.clear_stumps(Rect2i(cell, Vector2i.ONE))
+
+
+## The logs and gates near something that burned go with it. The bulwarks are mostly earth, and stand, with their cannon. What
+## is left is a ruin until the player has it built up again on the same lines. Returns how many cells are gone.
+static func burn(sim: Colony, rect: Rect2i) -> int:
+	var gone := 0
+	for made in standing(sim):
+		if made.dismantling:
+			continue
+		var near := rect.grow(B.GREAT_FIRE_TO_WALL)
+		var lit: Array[Vector2i] = (made.posts + made.gates).filter(func(cell: Vector2i) -> bool: return made.up.has(cell) and near.has_point(cell))
+		for cell in lit:
+			_take_out(sim, made, cell)
+		if lit.is_empty():
+			continue
+		gone += lit.size()
+		made.halves = 0
+		made.delivered = 0
+		made.work = 0
+		if made.done:
+			made.ruined = true
+		made.done = false
+		made.by_fire = true
+		measure(made)
+		sim.revision += 1
+	return gone
 
 
 ## Lumber that isn't wanted for anything else, nor to keep homes warm.

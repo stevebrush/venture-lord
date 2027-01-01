@@ -52,7 +52,7 @@ static func update_ship(sim: Colony) -> void:
 			sim.ship.ticks_left = B.SHIP_STAYS * B.TICKS_PER_DAY
 			_unload(sim)
 		Ship.At.HERE:
-			if Lading.is_loading(sim) or Sailors.keep_her(sim):  # She waits, and they look again tomorrow.
+			if Lading.is_loading(sim) or Lading.stays_on(sim) or Sailors.keep_her(sim):  # She waits, and they look again tomorrow.
 				sim.ship.ticks_left = B.TICKS_PER_DAY
 				return
 			Lading.sail(sim)
@@ -109,6 +109,7 @@ static func _unload(sim: Colony) -> void:
 	if sim.ship.is_often:  # What was done lately counts at once.
 		cargo = small_cargo(sim)
 	var food: int = cargo["food"] * sim.ship.food_sent / 100
+	var found := sim.settlers.size()  # Whom she finds alive.
 	var voyage := sim.ship.voyage()
 	if not voyage.is_empty():
 		cargo = Voyages.cargo(voyage, Voyages.ALL_MET if sim.ship.landings.is_empty() or is_silent else pleased)
@@ -152,7 +153,7 @@ static func _unload(sim: Colony) -> void:
 	Boats.replace(sim)
 	Rats.come_ashore(sim)
 	sim.ship.landings.append({
-		"day": sim.day(), "met": met, "missed": missed, "food": food, "axes": axes,
+		"day": sim.day(), "found": found, "met": met, "missed": missed, "food": food, "axes": axes,
 		"hooks": hooks, "muskets": muskets,
 		"copper": cargo["copper"], "people": cargo["people"], "wives": wives, "women": women, "bonus": given, "progress": sim.ticked_lately,
 	})

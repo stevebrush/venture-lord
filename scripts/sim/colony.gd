@@ -12,6 +12,7 @@ extends RefCounted
 const Tally := preload("res://scripts/sim/tally.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
+const Chapter := preload("res://scripts/sim/chapter.gd")
 const Children := preload("res://scripts/sim/children.gd")
 const Footfall := preload("res://scripts/sim/footfall.gd")
 const Weddings := preload("res://scripts/sim/weddings.gd")
@@ -92,7 +93,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 124
+const SAVE_VERSION := 126
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -164,6 +165,8 @@ var trees_felled := 0
 var loads_cut := 0  ## Timber from all of them, and from those part cut.
 var barrels_caught := 0
 var deer_taken := 0
+var fell_sick := 0  ## Times that anyone did.
+var lumber_had := 0  ## What there was to begin with, and what the sailors have cut.
 var fowl_taken := 0  ## Barrels of geese and ducks.
 var barrels_smoked := 0
 var thefts := 0
@@ -421,6 +424,7 @@ func _step() -> void:
 			rested_on = day()
 		Boats.new_day(self)
 		Standing.new_day(self)
+		Chapter.new_day(self)
 		Ranks.new_day(self)
 		Research.new_day(self)
 		PrivateStore.new_day(self)
@@ -878,7 +882,7 @@ func to_dict() -> Dictionary:
 		"loads_cut": loads_cut,
 		"barrels_caught": barrels_caught,
 		"deer_taken": deer_taken,
-		"fowl_taken": fowl_taken,
+		"fowl_taken": fowl_taken, "fell_sick": fell_sick, "lumber_had": lumber_had,
 		"barrels_smoked": barrels_smoked,
 		"thefts": thefts,
 		"wrecks": wrecks.map(func(wreck: Vector3i) -> Array: return [wreck.x, wreck.y, wreck.z]),
@@ -993,6 +997,8 @@ func from_dict(data: Dictionary) -> void:
 	barrels_caught = int(data["barrels_caught"])
 	deer_taken = int(data["deer_taken"])
 	fowl_taken = int(data["fowl_taken"])
+	fell_sick = int(data["fell_sick"])
+	lumber_had = int(data["lumber_had"])
 	barrels_smoked = int(data["barrels_smoked"])
 	thefts = int(data["thefts"])
 	wrecks.clear()

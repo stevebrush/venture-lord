@@ -149,11 +149,11 @@ func _inside(building: Building) -> String:
 func _refresh() -> void:
 	var saved := chosen()
 	var gone := pulled()
-	var left := Fire.hands(_sim) - Fire.hands_for(saved.size(), gone.size())
+	var left := Fire.hands(_sim) - Fire.hands_for(_sim, saved.size(), gone.size())
 	_count.text = "%s to spare" % Widgets.sentence(Widgets.people(left)).trim_suffix(".") if left > 0 else "Nobody to spare"
 	var burning := Fire.spread(_sim, _sim.building_by_id(_sim.fire["first"]), saved + gone).map(func(each: Array) -> int: return each[0])
 	for id in boxes:
-		boxes[id].disabled = not boxes[id].button_pressed and left + (B.FIRE_HOOKS if gone.has(id) else 0) < B.FIRE_HANDS
+		boxes[id].disabled = not boxes[id].button_pressed and left + (B.FIRE_HOOKS if gone.has(id) else 0) < Fire.hands_each(_sim)
 		pulls[id].disabled = not pulls[id].button_pressed and left + (B.FIRE_HANDS if saved.has(id) else 0) < B.FIRE_HOOKS
 		var will_burn := burning.has(id)
 		_states[id].text = "Will burn" if will_burn else ("Kept wet" if saved.has(id) else ("Pulled down" if gone.has(id) else "Out of its reach"))

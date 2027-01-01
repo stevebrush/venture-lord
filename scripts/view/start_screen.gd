@@ -15,8 +15,8 @@ const GAME := "res://scenes/main.tscn"
 ## The scenarios there are, with what to say of each.
 const SCENARIOS := [
 	{
-		"name": "Jamestown, 1607",
-		"about": "A hundred men on a marshy island far up the James, among the Paspahegh, with half a fort. A supply ship is expected before the winter. The land is as it was, and so is the drought, the worst in centuries.",
+		"name": "Jamestown: The First Winter",
+		"about": "A hundred men on a marshy island far up the James, among the Paspahegh, with half a fort. Get enough of them through to the spring of 1608. The land is as it was, and so is the drought, the worst in centuries.",
 		"place": "jamestown",
 	},
 ]
@@ -101,7 +101,7 @@ func _show_title() -> void:
 	var title := Widgets.title("Venture Lord")
 	title.add_theme_font_size_override("font_size", 36)
 	_page.add_child(title)
-	_say("Govern an English colony in Virginia for three years, and keep it alive.")
+	_say("Govern an English colony in Virginia, and keep it alive.")
 	for slot: String in [Saves.SAVED, Saves.AUTO]:
 		var about := Saves.describe(slot)
 		if not about.is_empty() and about["fits"]:

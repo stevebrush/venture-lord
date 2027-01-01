@@ -11,6 +11,9 @@ extends RefCounted
 ## whatever is in it. The real fire left about three buildings.
 ##
 ## Where people choose their own work, what raiders burn is not lost: it is shut until carpenters have fixed it.
+## Where the winter is told as a story it is the great one: the wind takes it farther, it begins at a home and the fullest storehouse
+## at once, so that neither can be saved, and the palisade near it burns too. What it took stands in ruins, for the player to rebuild.
+##
 ## Raiders set buildings alight too, one or two at a time, in the summer, when it only jumps to a
 ## roof right beside. See fighting.gd.
 
@@ -21,7 +24,9 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
+const Palisade := preload("res://scripts/sim/palisade.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 
 const TOOLS: Array[B.Good] = [B.Good.AXE, B.Good.HOOKS, B.Good.MUSKET]
@@ -66,6 +71,21 @@ static func only_scorches(sim: Colony) -> bool:
 	return sim.picks_work and sim.fire.get("by_raiders", false)
 
 
+## Whether this is the one that takes the town.
+static func is_great(sim: Colony) -> bool:
+	return sim.fire.get("great", false)
+
+
+## Ticks for it to get from one roof to the next.
+static func catches(sim: Colony) -> int:
+	return B.GREAT_FIRE_CATCHES if is_great(sim) else B.FIRE_CATCHES
+
+
+## People to keep one roof wet.
+static func hands_each(sim: Colony) -> int:
+	return B.GREAT_FIRE_HANDS if is_great(sim) else B.FIRE_HANDS
+
+
 static func is_burning(sim: Colony) -> bool:
 	return not sim.fire.is_empty()
 
@@ -73,7 +93,7 @@ static func is_burning(sim: Colony) -> bool:
 ## Whether this building is alight now, so that it can be drawn so.
 static func is_alight(sim: Colony, building: Building) -> bool:
 	return is_burning(sim) and sim.fire["burning"].any(func(each: Array) -> bool:
-		return each[0] == building.id and _elapsed(sim) >= int(each[1]) * B.FIRE_CATCHES
+		return each[0] == building.id and _elapsed(sim) >= int(each[1]) * catches(sim)
 	)
 
 
@@ -91,12 +111,12 @@ static func at_risk(sim: Colony) -> Array[Building]:
 
 ## How many buildings there are people enough to keep wet, if none is pulled down.
 static func can_save(sim: Colony) -> int:
-	return hands(sim) / B.FIRE_HANDS
+	return hands(sim) / hands_each(sim)
 
 
 ## How many people it takes to keep so many wet, and pull so many down.
-static func hands_for(saved: int, pulled: int) -> int:
-	return saved * B.FIRE_HANDS + pulled * B.FIRE_HOOKS
+static func hands_for(sim: Colony, saved: int, pulled: int) -> int:
+	return saved * hands_each(sim) + pulled * B.FIRE_HOOKS
 
 
 static func hands(sim: Colony) -> int:
@@ -112,7 +132,9 @@ static func can_choose(sim: Colony) -> bool:
 static func fight(sim: Colony, saved: Array, pulled: Array = []) -> String:
 	if not can_choose(sim):
 		return "It is too late for that."
-	if hands_for(saved.size(), pulled.size()) > hands(sim):
+	if is_great(sim) and not pulled.is_empty():
+		return "It moves too fast for that."
+	if hands_for(sim, saved.size(), pulled.size()) > hands(sim):
 		return "There aren't people enough to save so many."
 	if pulled.any(saved.has):
 		return "It can't be saved and pulled down."
@@ -129,7 +151,20 @@ static func fight(sim: Colony, saved: Array, pulled: Array = []) -> String:
 ## of first: the food, and then the roofs over most heads.
 static func start(sim: Colony, first: Building) -> void:
 	sim.fires += 1
-	_light(sim, first, [], false, B.FIRE_BLOWN)
+	if not Story.is_told(sim):
+		_light(sim, first, [], false, B.FIRE_BLOWN)
+		return
+	var store := _fullest(sim)
+	_light(sim, first, [store.id] if store != null and store != first else [], false, B.GREAT_FIRE_BLOWN)
+	Story.sound_alarm(sim, first.title())
+
+
+static func _fullest(sim: Colony) -> Building:
+	var best: Building = null
+	for each in sim.buildings:
+		if each.kind == Defs.STOREHOUSE and can_burn(each) and (best == null or each.food() > best.food()):
+			best = each
+	return best
 
 
 ## Raiders have set these alight. It doesn't count as the fire of the first winter.
@@ -140,7 +175,7 @@ static func start_raid(sim: Colony, ids: Array) -> void:
 static func _light(sim: Colony, first: Building, also: Array, by_raiders: bool, reach: int) -> void:
 	sim.fire = {
 		"began": sim.tick_count, "first": first.id, "also": also, "by_raiders": by_raiders, "reach": reach,
-		"saved": [], "pulled": [], "burning": [], "food": 0, "tools": 0, "lost": 0, "homeless": 0,
+		"saved": [], "pulled": [], "burning": [], "food": 0, "tools": 0, "lost": 0, "homeless": 0, "great": Story.is_told(sim) and not by_raiders, "wall": 0,
 	}
 	var saved: Array[int] = []
 	for i in can_save(sim):
@@ -166,11 +201,14 @@ static func update(sim: Colony) -> void:
 			_pull_down(sim, sim.building_by_id(id))
 	var is_over := true
 	for each: Array in sim.fire["burning"]:
-		var burned := _elapsed(sim) - int(each[1]) * B.FIRE_CATCHES
+		var burned := _elapsed(sim) - int(each[1]) * catches(sim)
 		if burned == B.FIRE_LASTS:
 			_fall(sim, sim.building_by_id(each[0]))
 		is_over = is_over and burned >= B.FIRE_LASTS
-	if is_over:
+	if is_over and is_great(sim):
+		Story.tell_of_fire(sim, {"lost": sim.fire["lost"], "food": sim.fire["food"], "saved": sim.fire["saved"].size(), "wall": sim.fire["wall"], "left": sim.total_food()})
+		sim.fire = {}
+	elif is_over:
 		sim.tell({
 			"kind": "burned", "lost": sim.fire["lost"], "saved": sim.fire["saved"].size(), "pulled": sim.fire["pulled"].size(), "tools": sim.fire["tools"],
 			"can_be_fixed": only_scorches(sim), "food": sim.fire["food"], "homeless": sim.fire["homeless"],
@@ -191,6 +229,12 @@ static func _fall(sim: Colony, building: Building) -> void:
 	_turn_out(sim, building)
 	var rect := building.rect()
 	sim.ashes.append([rect.position.x, rect.position.y, rect.size.x, rect.size.y, sim.day() + B.ASHES_LIE])
+	if is_great(sim):
+		Repairs.to_ruin(sim, building)
+		building.stock.clear()
+		building.by_fire = true
+		sim.fire["wall"] += Palisade.burn(sim, rect)
+		return
 	building.stock.clear()
 	building.work = 0
 	Dismantling.remove_if_clear(sim, building)
@@ -226,10 +270,25 @@ static func new_day(sim: Colony) -> void:
 	if not sim.ship.is_real or sim.fires > 0 or sim.needs_off or sim.ship.landings.size() != 1:
 		return
 	var since := sim.day() - int(sim.ship.landings[0]["day"])
-	if since < B.FIRE_AFTER.x or (since < B.FIRE_AFTER.y and not Winter.is_frost(sim)):
+	if since < B.GREAT_FIRE_AFTER if Story.is_told(sim) else since < B.FIRE_AFTER.x or (since < B.FIRE_AFTER.y and not Winter.is_frost(sim)):
 		return
 	var lit := sim.buildings.filter(func(each: Building) -> bool:
 		return can_burn(each) and not each.is_cold and Winter.burns(each, sim.day()) > 0 and Winter.is_lived_in(sim, each)
 	)
-	if not lit.is_empty():
+	if Story.is_told(sim):
+		_begin_the_great(sim, lit)
+	elif not lit.is_empty():
 		start(sim, lit[sim.rng.randi_range(0, lit.size() - 1)])
+
+
+## At the home closest to the fullest storehouse, or at whatever has a roof if nobody has one with a fire in it.
+static func _begin_the_great(sim: Colony, homes: Array[Building]) -> void:
+	var from: Array[Building] = homes if not homes.is_empty() else sim.buildings.filter(can_burn)
+	if from.is_empty():
+		return
+	var store := _fullest(sim)
+	var best := from[0]
+	for each in from:
+		if store != null and each != store and each.cell.distance_squared_to(store.cell) < best.cell.distance_squared_to(store.cell):
+			best = each
+	start(sim, best)

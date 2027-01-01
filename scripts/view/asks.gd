@@ -156,7 +156,9 @@ static func why(sim: Colony, building: Building, kind: Signs.Kind) -> String:
 			return _why_foul(sim, building)
 		Signs.Kind.NEEDS_MENDING:
 			if building.is_ruin():
-				return "It has fallen in. Rebuild it, or take it down"
+				return ("It burned. Rebuild it, or take it down" if building.by_fire else "It has fallen in. Rebuild it, or take it down")
+			if not Repairs.breaks_down(sim):
+				return "Raiders burned it. Rebuild it"
 			return "Broken down, and there is no carpenter to fix it. Hire one at a workshop"
 		Signs.Kind.NO_MEALS:
 			var cooks := sim.workers_at(building.id)

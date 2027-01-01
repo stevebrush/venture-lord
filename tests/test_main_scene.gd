@@ -842,8 +842,8 @@ func test_wells_and_the_sick() -> void:
 	# The sick show up on the button, in a list of their own and on the map.
 	sim.apply_command({"type": "dev_sick", "count": 5})
 	await _frames(2)
-	check_eq(hud._people_button.text, "People: 5 sick", "the People button")
-	await _click(_button("People: 5 sick"))
+	check_eq(hud._people_button.text, "People", "the People button")
+	await _click(_button("People"))
 	await _click(_button("Sick"))
 	check_eq(hud.people._rows.size(), 5, "people listed as sick")
 	check(root.get_visible_rect().encloses(hud.people.get_global_rect()), "the people window runs off the screen")
@@ -1545,7 +1545,7 @@ func test_rations_and_the_people_window() -> void:
 	if not people.visible:
 		await _key(KEY_P)
 	await _click(_button("Died"))
-	check_eq(people._list.get_child_count(), 100, "people who died")
+	check_eq(people._list.get_child_count(), people._died_of().size() + 1 + 100, "people who died, under how many of what")
 	check_eq(_main._map.people.count(), 0, "people still drawn")
 	await _key(KEY_P)
 	check(not people.visible, "P didn't close the people window")
@@ -1699,7 +1699,7 @@ func test_stores_and_jobs() -> void:
 	for id in sim.workers_at(fire.id):
 		sim.settler_by_id(id).site = 0
 	await _frames(2)
-	check_eq(hud._people_button.text, "People (1)", "the People button")
+	check_eq(hud._people_button.text, "People", "the People button")
 	await _click(_button("Buildings"))
 	await _frames(2)
 	check_eq(hud.stores.buildings.size(), sim.buildings.size(), "buildings listed")
@@ -1711,7 +1711,7 @@ func test_stores_and_jobs() -> void:
 	check(hud.window.visible and not hud.stores.visible, "two windows are open at once")
 
 	# People still opens on everyone, with the job that needs someone one click away.
-	await _click(_button("People (1)"))
+	await _click(_button("People"))
 	await _frames(2)
 	check(not hud.people._is_grouped(), "it opened on jobs")
 	await _click(_button("Jobs"))

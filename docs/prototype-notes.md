@@ -475,6 +475,28 @@ The engineer was half a system: the player asked, waited and got everything in t
 - **Buildings can stand right against the wall.** They had to keep a cell away, which nothing on the screen explained, and room inside the fort is short. Only gates and bulwarks are kept clear.
 - **One landing to a fishing spot,** watchtowers only for a town, and only hog pens, sick tents and sick houses foul wells (all Steve's). Until then the filth of homes, cooks and pens near a well made it age faster, and graves fouled it.
 
+### The First Winter (December 2026)
+
+Jamestown became a chapter with one goal, an end and a way back, in place of three years judged by letters. Steve found a player could get far into a town that couldn't go on, and then have to start over.
+
+- **100 alive on 10 April 1608,** out of some 174 who come, and at least 50 before the first supply lands. It was 110 until the fire took the whole town. Of the real first 104, about 38 were alive when Newport came back.
+- **One list of objectives.** There was a goal with seasonal objectives under it, and Steve found two lists confusing. Now there is one, always for the next ship. What the chapter is lost without is the bold line at its top.
+- **The fire is the climax.** Five days after the first supply lands, relief turns into the loss of nearly everything: roofs within 6 cells of each other, the fullest storehouse, and the palisade near them, as in January 1608. Nothing can be pulled down, and 50 people can save one roof. What is at the landing place is safe. Newport's sailors help to build again, and the peace holds while the wall is down.
+- **It ends with a farewell:** Newport's ship fires, the cannon answer and she sails, and then VICTORY!
+- **Measured:** the governor in `tools/balance.gd`, who builds badly, ended 12 games with 48 to 109 alive, 95 on average (`--james=0 --picks=yes --war=yes --days=332`), but with only 30 to 51 before the ship, so most of them would have lost there. A full town of 154 lost 5 of 8 roofs, 53 cells of wall and about 145 barrels, and had 107 alive at the end.
+- **Nothing breaks down there.** Having to hire a carpenter for a failing cook fire in the first year was jarring, and the fire already asks for rebuilding. Wear, inspections, the workshop and smashing things up are only in Survival. What raiders burn is rebuilt by whoever will build. A wheelwright or a joiner needs no workshop there.
+- **Each death keeps what made them sick** (`"group"`), so that the summary can say what killed the most, and what to try.
+- **The gold went,** as an order nobody could see how to carry out, and work that helped nobody. So did the private store: with London not listening, letting them look cost nothing.
+
+**After Steve played it (December 2026).**
+
+- *The fire was jarring.* It snapped to a window, asked what to save, and snapped to the ruins. Now it is told as scenes, with no choice. It crosses the town in seconds, so that the player sees it.
+- *Rebuilding what burned* was an objective, and there was never the lumber for it. It is the player's choice now, and the sailors cut 3 loads a day until April.
+- *"Load 5 lumber" did nothing.* It counted logs still in the woods, but only took what was in a store. Now logs that nobody is fetching are used from where they lie, for that and for upgrades (`Construction.take_lumber()`).
+- *Building took too long,* as it came after every service. It is right after urgent work now.
+- *The neighbors came to trade between their raids.* Now they stay away while they are angry enough to raid.
+- *The map* starts a quarter turn round, with north at the top and the river in front, as in the books.
+
 ## Jamestown as built
 
 ### The limits of the first year

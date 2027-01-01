@@ -169,6 +169,7 @@ static func _put_out_of_use(sim: Colony, building: Building) -> void:
 	building.opened = 0
 	building.rats = 0
 	building.stock.erase(B.Good.WATER)
+	building.foul = 0
 	building.stock.erase(B.Good.STUMP)
 	for cell: Vector2i in sim.map.marked.keys():
 		if sim.map.marked[cell] == building.id:

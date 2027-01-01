@@ -11,6 +11,7 @@ const Needs := preload("res://scripts/sim/needs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
+const Chapter := preload("res://scripts/sim/chapter.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
@@ -24,6 +25,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Neighbors := preload("res://scripts/sim/neighbors.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
@@ -102,6 +104,9 @@ const ORDERS := {
 	Orders.Order.COOK_FIRE: "Build a cook fire",
 	Orders.Order.TAR: "Have %d barrels of tar ready for the supply ship" % Exports.CARGO,
 	Orders.Order.SABBATH: "Build a chapel, and keep the Sabbath",
+	Orders.Order.WELL: "Dig a well",
+	Orders.Order.SPRING: "Have at least %d settlers alive on %s",
+	Orders.Order.LOAD: "Load Newport's ship with %d lumber",
 }
 
 static var _icons: Dictionary[String, Texture2D] = {}
@@ -196,6 +201,8 @@ static func _doing(sim: Colony, site: Building) -> String:
 		return "closed, as it is a ruin"
 	if site.renewing and not site.ruined:
 		return "being rebuilt, %d%% done" % (site.renewed * 100 / Repairs.FULL)
+	if site.broken and not Repairs.breaks_down(sim):
+		return "closed, as raiders burned it"
 	if site.broken:
 		var how := "%d%% fixed" % (site.renewed * 100 / Repairs.FULL) if site.renewed > 0 else "waiting for a carpenter" if Repairs.is_seen_to(sim) else "with no carpenter to fix it"
 		return "broken down, %s" % how
@@ -784,6 +791,14 @@ const CAUSES := {
 ## And where people choose their own work, where there are only four.
 const GROUPS := {Health.Group.WATER: "foul water", Health.Group.AIR: "bad air", Health.Group.COLD: "the cold", Health.Group.CAUGHT: "each other"}
 
+
+## By Chapter.Season.
+## What somebody died of, as Chapter.died_of() gives it.
+static func died_of(what: Variant) -> String:
+	return sentence(GROUPS[what]) if what is int else {"sickness": "Fevers"}.get(what, sentence(what))
+
+
+const SEASONS: Array[String] = ["summer", "autumn", "winter", "spring"]
 
 const CURES := {Health.Group.WATER: "hot meals by a good well", Health.Group.AIR: "keeping off marsh, away from hogs, and burying the dead", Health.Group.COLD: "a roof and a fire"}
 
@@ -1410,9 +1425,13 @@ static func order_text(sim: Colony, order: int) -> String:
 		Orders.Order.FORT:
 			return ORDERS[order] % Calendar.text((sim.tick_count + sim.ship.ticks_left) / B.TICKS_PER_DAY).trim_suffix(" 1607")
 		Orders.Order.HOUSES when sim.picks_work:
-			return "Have a bed for every man"
+			return "Have a bed for everyone"
+		Orders.Order.SPRING:
+			return ORDERS[order] % [Chapter.WANTED, Calendar.text(Chapter.last_day()).trim_suffix(" 1608")]
+		Orders.Order.LOAD:
+			return ORDERS[order] % sim.ship.hold
 		Orders.Order.FIELDS when sim.picks_work:  # Of whatever the player likes.
-			return "Have %d fields" % B.ORDER_FIELDS
+			return "Have %d fields" % Orders.progress(sim, order).y
 		Orders.Order.HARVEST when sim.picks_work:
 			return "Harvest %d barrels from your fields" % B.ORDER_HARVEST
 	return ORDERS[order]
@@ -1497,12 +1516,19 @@ static func order_row(sim: Colony, order: int, is_met: bool, note: String, width
 	return row
 
 
+## What the list of them is for.
+static func orders_heading(sim: Colony) -> String:
+	if Story.is_opening(sim) or Chapter.is_on(sim) and not sim.ship.landings.is_empty():
+		return "Before Captain Newport sails:"
+	return "Before the next ship comes:"
+
+
 ## What there is to say of how far along one is, such as "3 of 10".
 static func order_note(sim: Colony, order: int) -> String:
 	var count := Orders.progress(sim, order)
 	if order == Orders.Order.GOLD and Orders.is_failed(sim, order):
 		return "too late"
-	if order == Orders.Order.SURVIVORS:
+	if order in [Orders.Order.SURVIVORS, Orders.Order.SPRING]:
 		return "%d alive" % count.x
 	return "" if count.y == 1 else "%d of %d" % [mini(count.x, count.y), count.y]
 

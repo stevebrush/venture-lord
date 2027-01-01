@@ -29,6 +29,8 @@ const JournalWords := preload("res://scripts/view/journal_words.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
+const Arrival := preload("res://scripts/sim/arrival.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 const War := preload("res://scripts/sim/war.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
@@ -134,7 +136,8 @@ func test_core_ranks_and_term() -> void:
 	check_eq(sim.ending, Standing.Ending.PLAYING, "so it can't be won that way")
 	sim.tick_count = B.TERM_DAYS * B.TICKS_PER_DAY
 	Standing.new_day(sim)
-	check(sim.ending != Standing.Ending.PLAYING, "it ends with the governor's term")
+	check_eq(sim.ending, Standing.Ending.PLAYING, "and the governor has no term there")
+	check(sim.evaluations.is_empty() and sim.reputation == B.REPUTATION, "nor is anyone judging")
 
 
 func test_core_save() -> void:
@@ -245,7 +248,7 @@ func test_objectives() -> void:
 	sim.needs_off = true
 	sim.ship.ticks_left = 1
 	sim.tick()
-	check_eq(Orders.current(sim), [Orders.Order.COOK_FIRE, Orders.Order.STOREHOUSE, Orders.Order.HOUSES, Orders.Order.SURVIVORS] as Array[Orders.Order], "and what comes next, whatever became of those")
+	check_eq(Orders.current(sim), [Orders.Order.SURVIVORS, Orders.Order.COOK_FIRE, Orders.Order.WELL, Orders.Order.STOREHOUSE, Orders.Order.HOUSES] as Array[Orders.Order], "and what comes next, whatever became of those")
 
 
 ## Ships are few there, so the player can do something about a thief with no ship, and isn't robbed every day.
@@ -319,9 +322,9 @@ func test_story_spares_its_captains() -> void:
 func test_journal_says_something() -> void:
 	var sim := _jamestown()
 	for page: int in Story.Page.values():
-		var entry := {"page": page, "day": 5, "alive": 100, "names": ["A", "B", "C"], "lumber": 51, "smith": 1, "hunt": 1, "guns": 0, "days": 20, "food": 60, "outside": 1, "walled": 0}
+		var entry := {"page": page, "day": 5, "alive": 100, "names": ["A", "B", "C"], "lumber": 51, "smith": 1, "hunt": 1, "guns": 0, "days": 20, "food": 60, "outside": 1, "walled": 0, "lost": 5, "saved": 2, "wall": 40, "left": 30, "where": "Storehouse"}
 		var words := JournalWords.page(sim, entry)
-		check(words["title"] != "" and words["say"].length() > 60, "a page for %s" % Story.Page.keys()[page])
+		check(words["title"] != "" and (words["say"].length() > 60 or not words["speaks"].is_empty()), "a page for %s" % Story.Page.keys()[page])
 
 
 func test_core_sturgeon_wait_for_the_ship() -> void:
@@ -422,17 +425,12 @@ func test_core_one_seine_to_a_spot() -> void:
 	check(taken.size() >= 2, "only %d can be built" % taken.size())
 
 
-## It is too late for the gold once the ship that wanted it has gone, and the list says so.
-func test_core_gold_can_fail() -> void:
+## Newport takes lumber, and the gold is only told of.
+func test_core_no_gold() -> void:
 	var sim := _jamestown()
-	check(not Orders.is_failed(sim, Orders.Order.GOLD), "it fails before anyone asked")
-	sim.ship.landings.append({"day": 227})
-	sim.ship.at = Ship.At.HERE
-	sim.ship.hold = 40
-	sim.ship.sails_by = sim.day() + 20
-	check(not Orders.is_failed(sim, Orders.Order.GOLD), "it fails while she loads")
-	sim.ship.ore = 7
-	sim.ship.at = Ship.At.SEA
-	check(Orders.is_failed(sim, Orders.Order.GOLD), "it can still be done with her gone")
-	sim.ship.ore = B.ORDER_ORE
-	check(not Orders.is_failed(sim, Orders.Order.GOLD), "it fails though it was done")
+	_land(sim)
+	check(not Orders.lists(sim).any(func(list: Array) -> bool: return list.has(Orders.Order.GOLD)), "gold is asked for")
+	while sim.ship.step < Voyages.Step.GOLD:
+		Arrival.go_on(sim)
+	check_eq(_pages(sim).back(), Story.Page.GOLD, "it is in the journal")
+	check(not Lading.takes_ore(sim) and Construction.waits_for(sim, Defs.DIGGINGS) != Defs.Unlock.NONE, "somebody can dig")

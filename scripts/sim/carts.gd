@@ -13,6 +13,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -22,8 +23,9 @@ const TICKS := 8 * B.TICKS_PER_DAY  ## Work, for one person.
 const HOLDS := 5  ## Loads of lumber. A tree gives 9, so they go to it twice. Or stumps.
 
 
+## Whether there is a workshop, where one can be built at all. At Jamestown a wheelwright or a joiner does without.
 static func has_shop(sim: Colony) -> bool:
-	return sim.picks_work and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WORKSHOP and each.done)
+	return sim.picks_work and (not Repairs.breaks_down(sim) or sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WORKSHOP and each.done))
 
 
 ## Whether a camp could have some, and has none yet.

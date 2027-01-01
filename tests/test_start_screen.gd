@@ -20,7 +20,7 @@ func test_start_screen() -> void:
 
 	# Jamestown, from the list of scenarios.
 	await _press_button("Scenarios")
-	check(_find("Jamestown, 1607", false, "Label") != null, "Jamestown isn't in the list")
+	check(_find("Jamestown: The First Winter", false, "Label") != null, "Jamestown isn't in the list")
 	await _press_button("Begin")
 	await _frames(4)
 	var game: Node = current_scene

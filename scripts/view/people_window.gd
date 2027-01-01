@@ -13,6 +13,7 @@ const Shifts := preload("res://scripts/sim/shifts.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Chapter := preload("res://scripts/sim/chapter.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -245,6 +246,11 @@ func _make_rows() -> void:
 		for place in places_with_work(_sim):
 			_jobs[place.id] = Widgets.place_row(_list, func() -> void: building_chosen.emit(place.id))
 	elif _filter == Filter.DEAD:
+		for line in _died_of():
+			var row := Widgets.label(line)
+			_list.add_child(row)
+		if not _sim.dead.is_empty():
+			_list.add_child(HSeparator.new())
 		for who in _sim.dead:
 			_list.add_child(Widgets.label("%s died %s on %s" % [
 				who["name"], who["of"] if who["of"] in ["exploring", "fighting"] else "of %s" % who["of"], Calendar.text(who["day"])
@@ -282,6 +288,16 @@ func _make_rows() -> void:
 	if _filter == Filter.JOBS:
 		_nobody.text = "Nobody has a job yet."
 	_fill_rows()
+
+
+## How many died, and of what, the commonest first.
+func _died_of() -> Array[String]:
+	var lines: Array[String] = []
+	if not _sim.dead.is_empty():
+		lines.append("%d dead" % _sim.dead.size())
+	for each in Chapter.died_of(_sim):
+		lines.append("%d: %s" % [each[1], Widgets.died_of(each[0])])
+	return lines
 
 
 ## What people are doing, those that most are at first, or what they think, complaints first.
@@ -401,6 +417,7 @@ func _say_all() -> void:
 		_summary.text += " %d of them are out exploring." % away
 	if _sim.day() < _sim.root_until:
 		_summary.text += "\nThe neighbors' root saves half of the sick who would die, for %s more." % Widgets.days(_sim.root_until - _sim.day())
+	_summary.visible = _filter == Filter.EVERYONE or not _sim.picks_work
 	var is_people := not _is_grouped() and _filter not in [Filter.JOBS, Filter.DEAD]
 	var who := _sim.settler_by_id(chosen) if is_people else null
 	_headings.modulate.a = 1.0 if is_people else 0.0  # Keeps its room,

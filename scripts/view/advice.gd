@@ -136,12 +136,12 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if camped != "" and is_cold and not sickness.contains("the cold"):
 		said.append([Widgets.SOLDIER, "The crews at %s sleep in tents, too far from their beds. I'd bring them in before it turns cold, or %s." % [camped, "build them a roof out there, within %d feet" % (B.EATS_WITHIN * B.FEET)]])
 	if Lading.is_loading(sim) and not Lading.wants_gold(sim):
-		said.append([Widgets.SAILOR, "Captain Nelson has shared his stores with us like an honest man, and he'll go home empty. If there's cedar to spare, I'd put it aboard. London would take it kindly."])
+		said.append([Widgets.SAILOR, "Captain Nelson has shared his stores with us like an honest man, and he'll go home empty. If there's cedar to spare, I'd put it aboard.%s" % (" London would take it kindly." if Standing.is_judged(sim) else "")])
 	elif Lading.is_loading(sim):
 		if sim.ship.ore > 0 and Lading.aboard(sim) * 2 < sim.ship.hold:
 			said.append([Widgets.SOLDIER, "No talk, no hope and no work but dig gold. If it is gold. I've seen its like in the Low Countries, and it bought nothing. Fill her with lumber and be rid of her."])
 		else:
-			said.append([Widgets.SAILOR, "That ship will lie here till she's full, with forty sailors eating from our stores. London wants gold in her. She'd go sooner with lumber."])
+			said.append([Widgets.SAILOR, "Forty sailors are eating from our stores. Fill her hold with lumber, and they'll live on their own." if sim.picks_work else "That ship will lie here till she's full, with forty sailors eating from our stores. London wants gold in her. She'd go sooner with lumber."])
 	if _can_fetch_corn(sim):
 		said.append([Widgets.SOLDIER, "The %s have their harvest in, by the look of their fields. I'd not wait for them to come to us. Send men up to their town in the shallop, with copper." % sim.neighbors.people()["name"]])
 	elif _knows_who_else(sim):

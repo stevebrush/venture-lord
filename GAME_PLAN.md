@@ -15,25 +15,143 @@ What the game is to become, and in what order. It looks forward only.
 
 ## Contents
 
-1. [Where the game is going](#where-the-game-is-going)
-2. [Decisions beyond the design](#decisions-beyond-the-design)
-3. [Putting Act 1 right](#putting-act-1-right)
-4. [Act 1: The landing](#act-1-the-landing)
-5. [Act 2: The Starving Time](#act-2-the-starving-time)
-6. [Act 3: Iron rule](#act-3-iron-rule)
-7. [Act 4: The peace](#act-4-the-peace)
-8. [Act 5: The leaf](#act-5-the-leaf)
-9. [Powhatan](#powhatan)
-10. [What to cut or change](#what-to-cut-or-change)
-11. [Roadmap](#roadmap)
-12. [History for the player to read](#history-for-the-player-to-read)
-13. [The fishery](#the-fishery)
-14. [Open questions](#open-questions)
-15. [Ideas set aside](#ideas-set-aside)
+1. [Jamestown in three chapters](#jamestown-in-three-chapters)
+2. [Where the game is going](#where-the-game-is-going)
+3. [Decisions beyond the design](#decisions-beyond-the-design)
+4. [Putting Act 1 right](#putting-act-1-right)
+5. [Act 1: The landing](#act-1-the-landing)
+6. [Act 2: The Starving Time](#act-2-the-starving-time)
+7. [Act 3: Iron rule](#act-3-iron-rule)
+8. [Act 4: The peace](#act-4-the-peace)
+9. [Act 5: The leaf](#act-5-the-leaf)
+10. [Powhatan](#powhatan)
+11. [What to cut or change](#what-to-cut-or-change)
+12. [Roadmap](#roadmap)
+13. [History for the player to read](#history-for-the-player-to-read)
+14. [The fishery](#the-fishery)
+15. [Open questions](#open-questions)
+16. [Ideas set aside](#ideas-set-aside)
 
 ---
 
+## Jamestown in three chapters
+
+*Agreed, December 2026: three separate sessions, each with its own start, goal, opening and ending; one map for all three, whose shape may be stretched for the sake of play; and no events that are only talk. The rest is proposed. This takes the place of the five linked acts, which are kept below only to borrow from.*
+
+**The rule.** History goes in only if it changes what the player builds, or how they feed and protect people. Anything else is a page of the journal, or nothing.
+
+| Chapter | Dates | At 1x | The question | The player wins with |
+|---|---|---|---|---|
+| 1. The First Winter | 8 June 1607 to 10 April 1608 | 69 min | Can you get through a winter? | 100 settlers alive on 10 April 1608. *Built* |
+| 2. Three Hundred Mouths | 1 April to 1 October 1609 | 41 min | Can you grow fast enough? | A bed for everyone, 300 barrels of food, and four in five still alive |
+| 3. The Starving Time | 1 October 1609 to 8 June 1610 | 56 min | Can you live behind a wall? | 120 of 250 alive when De La Warr comes. About 60 really were |
+
+The numbers to win with are first guesses, to be set by playing, but for chapter 1, which was measured (see the prototype notes). Careless play should end near the history, and lose.
+
+### What every chapter has
+
+- **An opening.** The camera moves over the land or the town with two or three captions, and stops at the first problem. It can be skipped.
+- **One list of objectives,** always for the next ship, with what the chapter is lost without at the top of it. The goal is never a second list.
+- **An ending.** The camera moves over what the player built, then VICTORY or DEFEAT, and a summary. That ends the session: "Continue" goes to the next chapter, once there is one, and until then there is only "Quit to main screen". It has what was gathered and lost, and how many lived beside how many really did, what killed the most, the size of the town, and after a defeat one thing to try.
+- **Defeat as soon as the goal is out of reach:** too few alive, and no ship still to come that could make up for it.
+- **A way back.** The game saves itself at the start of each season of a chapter, and a defeat offers all of them.
+- **All three open from the start.** Each ready-made town is sure to be able to win.
+- **No letters that judge, no recall and no term.** London's only part is what its ships bring. Ranks stay, for what they open.
+
+### The land
+
+*Measured in Steve's game of August 1608, with 173 people. A cell is 12 feet.*
+
+| | Now | What it means |
+|---|---|---|
+| Inside the fort | 198 cells, with 76 under buildings | No room for one more bunkhouse. Only 3 of 7 are inside. About two fifths of the ground is all that can be built on, as the rest is the way through |
+| Dry ground on the island | 1,109 cells of grass, and 590 of marsh | Room for 5 more fields, or 14 more bunkhouses, and not both. With every tree felled, 11 or 28 |
+| What 300 more people need | 10 bunkhouses, about 7 more fields, 2 storehouses, sick tents and wells | Some 850 cells outside the wall, out of about 800, with no woods left. **It doesn't fit** |
+
+**The fort, 25 cells a side** in place of 22, 21 and 21. That is 270 cells, a third more: enough for the 174 people there can be in chapter 1, if the player is careful. Three bulwarks still guard all of it, as each protects 12 cells of wall each way. The real one was 35 by 25 by 25, so this is nearer the truth. The wall is a sixth longer, and more of it stands as the game begins, so that the opening takes no longer.
+
+**The fort grows to the east,** as the real one did from the autumn of 1608. Living behind the wall with 250 people takes about 400 cells. Extending it is the great work of chapter 3, and can be begun in chapter 2.
+
+**The island gets about 400 more cells of dry ground,** to some 1,500: half by drying the swamp east of the fort, and half by moving the south shore out. Marsh stays between the fort and the far ridge, so that there is a choice to make: crowd in by the fort, build on bad ground, or go far out, where raiders come. The real island was ridges of dry land with marsh between them, so it can look natural.
+
+**A smaller map (proposed).** Steve never left the island but to fell and hunt just over the creek. Trim the far country, as long as the neighbors' town and the ground raiders come from still fit. Measure first what it would save.
+
+**To watch:** the neighbors mind buildings far from the camp. Once the island is meant to be filled, that line has to move out, or chapter 2 is a war by July.
+
+| | Chapter 1 | Chapter 2 | Chapter 3 |
+|---|---|---|---|
+| Land | Wild, thick woods | Cut back round the town, worn paths | Mostly cleared |
+| Town at the start | Half a fort and a sail | The triangle, 180 people, 6 bunkhouses, 5 fields, a well, a chapel | 250 people, half of them housed outside the wall, a harvest coming in |
+| Where the game is | In the fort | Out across the island | Back behind the wall |
+
+### Chapter 1: The First Winter
+
+*Built, December 2026, for Steve to play, but for the opening's camera. See "The First Winter" in docs/prototype-notes.md.* It ends on the fire and the building again after it, and its last objective, two fields, is where chapter 2 begins.
+
+### Chapter 2: Three Hundred Mouths
+
+*History:* the third supply of August 1609, some 300 people, many of them sick, with little food and no governor.
+
+| When | What happens | What the player builds for it |
+|---|---|---|
+| April | Rats have been at the corn, and the stores are nearly empty | Storehouses, seine landings, peas and corn |
+| June | The river turns foul, and the sturgeon run | Wells, a smokehouse |
+| 13 July | Argall brings word that a fleet is on its way | The last month to get ready |
+| 11 August | 150 people land, a third of them sick | Beds, sick tents well away from the homes |
+| 18 August | 150 more | More of the same, in a week |
+| September | The harvest, if there are hands for it | Food for the autumn |
+
+- **The goal says from the start that 300 are coming.** The player is never caught out by it, only too slow.
+- **The choice** is where to put them: close in, where sickness spreads, or far out, where raids come.
+- It asks for some 480 people, which the game was built to carry.
+
+### Chapter 3: The Starving Time
+
+*History:* from November 1609 to early May 1610 whoever left the fort was killed. About 240 to 300 were inside when it began, and some 60 when Gates came on 23 May.
+
+- **Six weeks to get ready.** The harvest is in the fields, half the town is outside the wall, and the goal says when the siege begins.
+- **One rule for the siege:** nobody is safe farther than 12 cells from a bulwark with men at it. This is the shooting out of the grass of the first weeks, all winter long. The safe ground shows on the map, and the player may still send people beyond it.
+- **What runs out, and what can be done:**
+
+| | What it takes | If there isn't enough |
+|---|---|---|
+| Food | About 500 barrels for 250 people, or 9 good fields of corn, in 3 storehouses inside | Hogs. Fishing under the guns from 1 March. Hunters, who may not come back |
+| Firewood | Piled up before November | Take down empty buildings for their lumber, as they really did |
+| Water | A good well inside the wall | Sickness |
+| Room | About 400 cells for everything | Leave homes outside to be burned, and crowd together |
+
+- **Two or three attacks in force,** at the weakest part of the wall.
+- **It ends with leaving, and turning back.** Gates comes on 23 May with too little food. On 7 June 1610 everyone left alive goes aboard, and the camera follows the ships past the empty town. Near Mulberry Island the next day they meet De La Warr's longboat, and turn round. VICTORY!
+- **Cannibalism** isn't shown, and isn't a choice. The last page says it plainly.
+
+### Carrying a town on
+
+*Proposed, and last.* After a victory the player can take their own town on, or the ready-made one. Their own is the harder and the better story: where the 300 were housed is what the siege then punishes. Two years are left out between chapters 1 and 2, so the town gets what those brought: people, some repairs and a harvest.
+
+### What goes
+
+The stolen tools, the captured party, the exchanged boy, Powhatan's crown, swords for corn, prisoners, sending people away to live off the land, and leaving with Gates. **Powhatan isn't somebody to deal with:** he is why the siege comes, and the journal says so.
+
+### Order to build in
+
+Each can be played as it lands, and goes on only on Steve's word.
+
+1. **Chapter 1's goal, ending, summary and way back.** Built, and waiting for Steve to play it.
+2. **The bigger fort and the stretched island.**
+3. **Chapter 3,** with its ready-made town. It is the heart of the story, and uses the shooting, raids and walls there are.
+4. **Chapter 2,** with its two landings.
+5. **The camera's openings and endings,** once the three are fun.
+6. **Carrying a town on.**
+
+### To settle
+
+- How many alive each chapter asks for.
+- Whether a colony of 480 that is carried into chapter 3 can be fed through the siege at all, or whether some leave first, as they did.
+- Whether the siege is tense or only long. If it drags, start it in December.
+
 ## Where the game is going
+
+*The five acts below were the plan until December 2026. [Jamestown in three chapters](#jamestown-in-three-chapters) takes their place, and wins wherever they differ. What is said here of Survival still holds.*
 
 *Agreed, December 2026: the ending, the five acts and the order to build them in. The details inside Acts 2 to 5 are proposed, unless they say otherwise.*
 
@@ -144,6 +262,8 @@ Act 1 is built and plays well. This is where it departs from `JAMESTOWN_HISTORY.
 **Right already:** the landing on 14 May with 104, the visit of 18 May, the great attack within a few days of 26 May, peace by about 25 June, the ambushes after it, Newport sailing on 22 June, the dying of August, the September corn, the ship that waits for gold until 10 April, copper losing its worth, and the *Phoenix* loading cedar until 2 June.
 
 ## Act 1: The landing
+
+*Set aside, with all five acts: see [Jamestown in three chapters](#jamestown-in-three-chapters).*
 
 *14 May 1607 to about 1 October 1608. Can you keep them alive?*
 
@@ -321,6 +441,8 @@ He was Wahunsenacawh, the paramount chief (*mamanatowick*) of Tsenacomoco: 28 to
 | Leader's legitimacy, councillors with agendas, title progression | Ideas | Not built. The changes of charter do this in the story |
 
 ## Roadmap
+
+*For Jamestown, go by the [order of the three chapters](#order-to-build-in). What follows is the old order, for the five acts.*
 
 Each step can be played as it lands. Run all the tests before each is committed, and measure the balance whenever numbers move.
 

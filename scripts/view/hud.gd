@@ -49,6 +49,7 @@ const JournalWindow := preload("res://scripts/view/journal_window.gd")
 const Story := preload("res://scripts/sim/story.gd")
 const RankWindow := preload("res://scripts/view/rank_window.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
+const ChapterWindow := preload("res://scripts/view/chapter_window.gd")
 const EndingWindow := preload("res://scripts/view/ending_window.gd")
 const EvaluationWindow := preload("res://scripts/view/evaluation_window.gd")
 const ExploreWindow := preload("res://scripts/view/explore_window.gd")
@@ -125,6 +126,7 @@ var _fight: PanelContainer  ## How a fight is going, while there is one.
 var _fight_line: Label
 var evaluation: EvaluationWindow
 var ending: EndingWindow
+var chapter: ChapterWindow
 var rank: RankWindow
 var journal: JournalWindow
 const COUNTS_EVERY := 200  ## Milliseconds.
@@ -132,6 +134,8 @@ const RANK_LOOKS := 4  ## Times a day, as it takes a while to work out what a wa
 var _counted := -Vector2i.ONE
 var _counted_at := -COUNTS_EVERY
 var objectives := ObjectivesView.new()
+var veil := ColorRect.new()  ## Black over everything but the windows that stop the game.
+var is_farewell := false  ## Newport is sailing off, and nothing is to draw the eye from it.
 var _rank_seen := -Vector3i.ONE
 var _rank := Widgets.label()  ## What the colony is, where it can become more.
 var _rank_plate := PanelContainer.new()
@@ -186,6 +190,10 @@ func _ready() -> void:
 	_make_top_bar(root)
 	_make_bottom_bar(root)
 	root.add_child(placing)
+	veil.color = Color(0, 0, 0, 0)
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.visible = false
+	root.add_child(veil)
 	root.add_child(objectives)
 	root.move_child(objectives, 0)
 	overview = OverviewMap.new()
@@ -241,6 +249,8 @@ func _ready() -> void:
 	root.add_child(evaluation)
 	ending = EndingWindow.new()
 	root.add_child(ending)
+	chapter = ChapterWindow.new()
+	root.add_child(chapter)
 	rank = RankWindow.new()
 	root.add_child(rank)
 	report = ReportWindow.new()
@@ -296,6 +306,7 @@ func show_state(sim: Colony) -> void:
 	if counts:
 		sim.at_a_glance(func() -> void: _show_counts(sim))
 		objectives.show_state(sim)
+	objectives.visible = objectives.visible and not is_farewell and not chapter.visible
 	person.refresh(sim)
 	build.refresh(sim)
 	_build_button.set_pressed_no_signal(build.visible or _tool == Tool.BUILD)
@@ -366,22 +377,11 @@ func _count(what: String, number: int, meaning: String, is_low: bool) -> void:
 
 ## How people are, and whether anything needs seeing to.
 func _show_people(sim: Colony) -> void:
-	var hungry := Food.count_hungry(sim)
-	# Red when something needs seeing to, and then it opens on the list of jobs.
+	# If something needs seeing to it opens on the list of jobs.
 	_wanting = sim.buildings.filter(func(each: Building) -> bool: return Widgets.is_wanting(sim, each)).size()
-	_people_button.text = "People" if _wanting == 0 else "People (%d)" % _wanting
-	_people_button.tooltip_text = "Everyone, what they think and where they work (P)"
-	if _wanting > 0:
-		_people_button.tooltip_text += "\n%s" % ("1 place needs something" if _wanting == 1 else "%d places need something" % _wanting)
-	var sick := Health.count_sick(sim)
-	if hungry > 0:
-		_people_button.text = "People: %d hungry" % hungry
-	elif sick > 0:
-		_people_button.text = "People: %d sick" % sick
 	var morale := Morale.average_morale(sim)
 	_mood.text = Widgets.sentence(Widgets.mood(morale, Morale.average_spirits(sim)))
 	Widgets.fill_bar(_mood_bar, morale / 100.0, 0 if morale >= 55 else (1 if morale >= 30 else 2))
-	Widgets.tint(_people_button, Widgets.WAX if hungry + sick + _wanting > 0 else Widgets.INK)
 
 
 func _show_exploring(sim: Colony) -> void:
@@ -402,7 +402,13 @@ func _show_exploring(sim: Colony) -> void:
 
 ## Whether a window is up that the player has to answer before anything else.
 func is_telling() -> bool:
-	return [trade, welcome, report, evaluation, ending, rank, journal, ship, warning, fire, war, spoilage, seeds].any(func(each: Control) -> bool: return each.visible)
+	return [trade, welcome, report, evaluation, ending, chapter, rank, journal, ship, warning, fire, war, spoilage, seeds].any(func(each: Control) -> bool: return each.visible)
+
+
+## How dark it is over the map, from 0 to 1.
+func set_veil(dark: float) -> void:
+	veil.color.a = clampf(dark, 0.0, 1.0)
+	veil.visible = dark > 0.0
 
 
 ## Tells the player what has happened since the last time.
@@ -411,6 +417,7 @@ func _show_news(sim: Colony) -> void:
 	var fresh := mini(sim.news_count - _news_seen, sim.news.size())
 	_news_seen = sim.news_count
 	messages.is_held = is_telling()
+	messages.is_hidden = is_farewell or chapter.visible
 	if fresh <= 0:
 		return
 	for entry in NewsWords.of(sim, sim.news.slice(-fresh)):
@@ -529,6 +536,7 @@ func _make_top_bar(root: Control) -> void:
 	_roads_button = _add_tool("Roads", func() -> void: roads_toggled.emit())
 	_roads_button.tooltip_text = "Draw roads, or remove them (R)"
 	_people_button = _add_tool("People", func() -> void: people_toggled.emit())
+	_people_button.tooltip_text = "Everyone, what they think and where they work (P)"
 	_stores_button = _add_tool("Stores", func() -> void: stores_toggled.emit())
 	_stores_button.tooltip_text = "Goods, and everything that is built (G)"
 	_explore_button = _add_tool("Explore", func() -> void: explore_toggled.emit())

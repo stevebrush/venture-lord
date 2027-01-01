@@ -15,6 +15,7 @@ const Construction := preload("res://scripts/sim/construction.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Mining := preload("res://scripts/sim/mining.gd")
 const Ship := preload("res://scripts/sim/ship.gd")
+const Story := preload("res://scripts/sim/story.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 
 
@@ -24,9 +25,16 @@ static func is_loading(sim: Colony) -> bool:
 	return ship.at == Ship.At.HERE and ship.hold > 0 and aboard(sim) < ship.hold and sim.day() < ship.sails_by
 
 
-## Whether there is one that takes ore from the diggings, now that her refiners have found some.
+## Whether Newport stays on with a full hold. Where the winter is told as a story he sails on the day it ends, and a full ship only
+## has his sailors eat what is theirs.
+static func stays_on(sim: Colony) -> bool:
+	return Story.is_told(sim) and sim.ship.at == Ship.At.HERE and sim.ship.hold > 0 and wants_gold(sim) and sim.day() < sim.ship.sails_by
+
+
+## Whether there is one that takes ore from the diggings, now that her refiners have found some. Where people choose their own
+## work she only wants lumber, and the gold is a page of the journal.
 static func takes_ore(sim: Colony) -> bool:
-	return is_loading(sim) and wants_gold(sim) and sim.ship.has_reached(Voyages.Step.GOLD)
+	return is_loading(sim) and wants_gold(sim) and not sim.picks_work and sim.ship.has_reached(Voyages.Step.GOLD)
 
 
 ## Whether she is the one that came for gold.
@@ -48,15 +56,13 @@ static func load_lumber(sim: Colony, count: int) -> String:
 	if not is_loading(sim):
 		return "There is no ship waiting to be loaded."
 	count = mini(count, room(sim))
-	if count <= 0 or Construction.lumber_to_spare(sim) < count:
+	if count <= 0 or Construction.lumber_in_hand(sim) < count:
 		return "There isn't that much lumber to spare."
-	var left := count - Construction.take_lumber(sim, count)
-	if left == count:
-		return "The lumber has to be brought in first."
+	count = Construction.take_lumber(sim, count)
 	if wants_gold(sim):
-		sim.ship.lumber += count - left
+		sim.ship.lumber += count
 	else:
-		sim.ship.cedar += count - left
+		sim.ship.cedar += count
 	sim.revision += 1
 	look_if_full(sim)
 	return ""
@@ -76,7 +82,7 @@ static func look_if_full(sim: Colony) -> void:
 
 ## Once a day, her sailors help themselves.
 static func new_day(sim: Colony) -> void:
-	if sim.needs_off or sim.ship.at != Ship.At.HERE or sim.ship.hold == 0 or not wants_gold(sim):
+	if sim.needs_off or not is_loading(sim) or not wants_gold(sim):
 		return
 	var claims := Claims.of(sim)
 	for i in B.SAILORS_EAT:

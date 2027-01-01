@@ -76,8 +76,8 @@ func test_each_game_has_its_own() -> void:
 	var last := -1
 	for heading: String in [
 		"Testing Jamestown", "Year 1, from May 1607", "The first visit", "The great attack", "Newport sails", "January 1608", "The first supply", "Fire",
-		"April 1608", "The Phoenix", "Year 2, from May 1608", "The second supply", "Year 3, from May 1609", "August 1609", "The third supply", "The term ends",
-		"After the term", "Gates", "Any year", "People",
+		"10 April 1608", "Victory", "Defeat", "The Phoenix", "Year 2, from May 1608", "The second supply", "Year 3, from May 1609", "August 1609", "The third supply",
+		"After May 1610", "Gates", "Any year", "People",
 	]:
 		var at := said.find(heading + "\n")
 		check(at > last, "%s, in its place" % heading)

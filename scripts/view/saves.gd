@@ -9,6 +9,12 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const SAVED := "saved"
 const AUTO := "autosave"
 
+
+## The one kept at the start of each season of a chapter: see chapter.gd.
+static func of_season(season: int) -> String:
+	return "season_%d" % season
+
+
 ## Tests keep theirs somewhere else, so they can't touch the player's.
 static var folder := "user://saves"
 

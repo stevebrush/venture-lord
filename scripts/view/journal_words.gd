@@ -70,5 +70,29 @@ static func _words(sim: Colony, entry: Dictionary) -> Dictionary:
 				"say": "A man walked out of the woods today with his hands empty. We have only a few words of each other's tongue, and the rest was signs. As near as we can make out, the great chief, Powhatan, has sent him, and wants us for friends. We may sow and reap in peace. The %s will keep to it, or he will make war on them himself." % them,
 				"after": "He looked at the wall and said nothing of it. They know why it is there.",
 			}
+		Story.Page.FIRE:
+			var took := "It took %s" % ("one building" if entry["lost"] == 1 else "%d buildings" % entry["lost"])
+			if entry["food"] > 0:
+				took += ", with %s of food" % Widgets.barrels(entry["food"])
+			took += " and much of the palisade." if entry["wall"] > 0 else "."
+			if entry["saved"] > 0:
+				took += " We saved %s." % ("one roof" if entry["saved"] == 1 else "%d roofs" % entry["saved"])
+			return {
+				"title": "The morning after the fire", "button": "Continue",
+				"say": "%s The ground is black with ash, and it is bitterly cold." % took,
+				"speaks": [[Widgets.NEWPORT, "I'll not leave you like this. My sailors will cut lumber, and help with whatever you build, until I sail in April."]],
+				"after": "We have %s of food left." % Widgets.barrels(entry["left"]) if entry["left"] > 0 else "We have no food left.",
+			}
+		Story.Page.ALARM:
+			return {
+				"title": "Fire!", "button": "Continue",
+				"speaks": [[Widgets.SMITH if entry["smith"] else Widgets.SAILOR, "Fire! Fire at the %s! Up, all of you! Get the buckets!" % entry["where"].to_lower()]],
+			}
+		Story.Page.GOLD:
+			return {
+				"title": "Dirt that shines",
+				"say": "Captain Newport's refiners have found dirt by the river that shines when it is washed, and swear that it is gold. His sailors dig it day and night. There is no talk, no hope and no work on that ship but gold.",
+				"after": "Captain Smith says it is dirt. We have a winter to live through, and have left them to it.",
+			}
 	return {}
 

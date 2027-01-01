@@ -612,6 +612,21 @@ func salute(after: float) -> void:
 		_puff(from + way * randf_range(0.6, 2.2), way * randf_range(0.4, 5.0) + _any() * 1.3, randf_range(4.0, 8.0), 0.35, randf_range(1.2, 2.4), Color(pale, pale * 0.99, pale * 0.95, 0.40))
 
 
+## The cannon on the walls answer, one after another, with no shot either.
+func answer(sim: Colony, after: float) -> void:
+	for bulwark: Building in sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.BULWARK and each.fitted):
+		_boom(_land.place(Vector2(bulwark.cell)) + Vector3.UP * CANNON_HIGH, Vector3(0.9, 0.15, -0.4).normalized(), after)
+		after += 0.9
+
+
+func _boom(from: Vector3, way: Vector3, after: float) -> void:
+	await get_tree().create_timer(after).timeout
+	_flash(from + way * 0.6, 1.4)
+	for i in 30:
+		var pale := randf_range(0.76, 0.95)
+		_puff(from + way * randf_range(0.4, 1.8), way * randf_range(0.4, 4.0) + _any() * 1.1, randf_range(4.0, 8.0), 0.35, randf_range(1.0, 2.0), Color(pale, pale * 0.99, pale * 0.95, 0.40))
+
+
 func _fire_cannon(to: Vector2, ship: Vector3) -> void:
 	var end := _land.place(to)
 	var way := (end - ship)

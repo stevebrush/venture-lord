@@ -6,11 +6,12 @@ extends RefCounted
 ## hears of it.
 ##
 ## Each answer costs something: shared out, there is nothing for the sick; kept for them, people
-## resent it; and if the accusers are let in to look, they write home about it.
+## resent it; and if the accusers are let in to look, they write home about it. Nobody asks where London doesn't judge.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Standing := preload("res://scripts/sim/standing.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 
@@ -18,7 +19,7 @@ enum Answer { NONE, SHARE, KEEP, LOOK }
 
 
 static func new_day(sim: Colony) -> void:
-	if not sim.ship.is_real or sim.needs_off or not sim.ship.landings.is_empty() or is_asked(sim):
+	if not sim.ship.is_real or not Standing.is_judged(sim) or sim.needs_off or not sim.ship.landings.is_empty() or is_asked(sim):
 		return
 	if not Calendar.is_in_season(sim.day(), B.STORE_ASKED[0], B.STORE_ASKED[1]):
 		return

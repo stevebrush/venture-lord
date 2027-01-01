@@ -24,6 +24,7 @@ const Orders := preload("res://scripts/sim/orders.gd")
 const Planters := preload("res://scripts/sim/planters.gd")
 const Newcomers := preload("res://scripts/sim/newcomers.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
@@ -101,7 +102,7 @@ static func _is_thought_of(sim: Colony, kind: String) -> bool:
 
 ## What has to happen before a kind of building can be started, or NONE.
 static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
-	if kind in Defs.NOT_THERE or kind == Defs.COOPERAGE or kind in [Defs.PUBLIC_HOUSE, Defs.NINE_PINS] and not PublicHouse.are_there(sim):
+	if kind in Defs.NOT_THERE or kind == Defs.COOPERAGE or kind == Defs.WORKSHOP and not Repairs.breaks_down(sim) or kind in [Defs.PUBLIC_HOUSE, Defs.NINE_PINS] and not PublicHouse.are_there(sim):
 		return Defs.Unlock.LATER
 	if sim.unlock_all:
 		return Defs.Unlock.NONE
@@ -152,7 +153,7 @@ static func _is_of_use(sim: Colony, card: Card) -> bool:
 		Card.SURGEON:  # Mount Malady wasn't built at Jamestown until about 1611, so only the tent is known there.
 			return not sim.ship.is_real and waits_for(sim, Defs.SICK_TENT) == Defs.Unlock.NONE
 		Card.WHEELWRIGHT, Card.JOINER:
-			return waits_for(sim, Defs.WORKSHOP) == Defs.Unlock.NONE
+			return not Repairs.breaks_down(sim) or waits_for(sim, Defs.WORKSHOP) == Defs.Unlock.NONE
 		Card.THATCHER:
 			return sim.buildings.any(func(each: Building) -> bool: return Defs.CABINS.has(each.kind) and each.done)
 		Card.GUNNER:

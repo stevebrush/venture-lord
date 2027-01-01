@@ -110,11 +110,11 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 	return found
 
 
-## Whether something new could be added now, with the lumber there is. A cannon that would only be moved is nothing new.
+## Whether something new could be added, even if there isn't the lumber for it yet. A cannon that would only be moved is nothing new.
 static func is_offered(sim: Colony, building: Building) -> bool:
 	if building.kind == Defs.BULWARK and not Fittings.has_cannon_to_spare(sim):
 		return false
-	return offers(sim, building).any(func(offer: Dictionary) -> bool: return offer["part"] == NOT_BEGUN and offer["why"] == "")
+	return offers(sim, building).any(func(offer: Dictionary) -> bool: return offer["part"] == NOT_BEGUN)
 
 
 static func _fitting(sim: Colony, building: Building) -> Dictionary:

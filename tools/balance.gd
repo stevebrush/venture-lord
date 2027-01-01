@@ -99,6 +99,9 @@ const Tools := preload("res://scripts/sim/tools.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Town := preload("res://scripts/sim/town.gd")
+const Orders := preload("res://scripts/sim/orders.gd")
+const Story := preload("res://scripts/sim/story.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Ranks := preload("res://scripts/sim/ranks.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Fighting := preload("res://scripts/sim/fighting.gd")
@@ -254,6 +257,9 @@ func _play(seed_value: int, days: int) -> void:
 		print("  ranked on %s, next %s" % [sim.ranked_on, Ranks.goals(sim).map(func(goal: Ranks.Goal) -> String: return "%s %s" % [Ranks.Goal.find_key(goal), Ranks.progress(sim, goal)])])
 	if sim.war.is_on:
 		print("  raids ", sim.war.notices.filter(func(given: Dictionary) -> bool: return given.has("size")).map(func(given: Dictionary) -> String: return "day %d: %d, %d killed" % [given["day"], given["size"], given["dead"].size()]))
+	for page in sim.journal:
+		if int(page["page"]) == Story.Page.FIRE:
+			print("  fire %s, %d before the ship, wall %s" % [page, sim.ship.landings[0].get("found", -1), Palisade.standing(sim).map(func(each: Building) -> bool: return each.done)])
 	print("  judged %s, ending %d" % [sim.evaluations.map(func(each: Dictionary) -> String: return "day %d %d>%d %s" % [each["day"], each["before"], each["after"], each["matters"].map(func(m: Array) -> int: return m[1])]), sim.ending])
 	print("map %2d: %3d alive, lived %3d of %d days, %3d dead (%d by New Year) of %s; %d barrels cooked, %d eaten cold, %d fish, %d corn, %d lost, %d deer, %d fowl, %d stolen, %d caught, %d ran off; %d barrels left; of the catch %d went bad, %d smoked; rats ate %d; %d in lofts, %d houses, %d bunkhouses, %d with a roof" % [
 		seed_value, sim.settlers.size(), mini(lived / B.START_SETTLERS, days), days, sim.dead.size(), first_year, causes,
@@ -447,6 +453,9 @@ func _govern(sim: Colony) -> void:
 		if _count(sim, Defs.STOREHOUSE) > 0 and _build(sim, Defs.WELL):
 			_staff_everything(sim)
 			return
+	if sim.picks_work and not _rebuild(sim):
+		_staff_everything(sim)
+		return
 	for wanted: Array in WANTED:
 		if _does_without(wanted[0]):
 			continue
@@ -461,6 +470,18 @@ func _govern(sim: Colony) -> void:
 			if Construction.lumber_problem(sim, wanted[0]) != "" and Construction.waits_for(sim, wanted[0]) == Defs.Unlock.NONE:
 				break  # Save up for it.
 	_staff_everything(sim)
+
+
+## Puts up again what has fallen in or burned, one at a time. Returns false while it has to wait for the lumber.
+func _rebuild(sim: Colony) -> bool:
+	for building in sim.buildings:
+		if building.broken and not building.renewing and not Repairs.breaks_down(sim):  # Raiders burned it.
+			sim.apply_command({"type": "renew", "id": building.id, "on": true})
+		if building.is_ruin() and not building.renewing:
+			if building.kind != Defs.PALISADE and Construction.lumber_problem(sim, building.kind) != "":
+				return false
+			sim.apply_command({"type": "renew", "id": building.id, "on": true})
+	return true
 
 
 ## In Survival, whoever offers first stays, and what they know is put to use. `--card=2` takes the third instead.

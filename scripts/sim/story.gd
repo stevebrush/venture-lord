@@ -11,6 +11,7 @@ extends RefCounted
 const Building := preload("res://scripts/sim/building.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
+const Chapter := preload("res://scripts/sim/chapter.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -26,9 +27,9 @@ const War := preload("res://scripts/sim/war.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-enum Page { LANDING, SAIL, QUARREL, ATTACK, FORT, SAILED, PEACE, HALF_BUILT }
+enum Page { LANDING, SAIL, QUARREL, ATTACK, FORT, SAILED, PEACE, HALF_BUILT, GOLD, FIRE, ALARM }
 ## Those that the game stops for. The rest are only written down.
-const STOPS: Array[Page] = [Page.HALF_BUILT, Page.SAILED, Page.PEACE]
+const STOPS: Array[Page] = [Page.HALF_BUILT, Page.SAILED, Page.PEACE, Page.FIRE, Page.ALARM]
 const STANDS := 60  ## Cells round the middle of the fort where people stand as it opens.
 const BEGINS := Vector2i(6, 8)  ## The day the game opens.
 ## What was written before that, and when.
@@ -96,6 +97,7 @@ static func begin(sim: Colony) -> void:
 		for settler in sim.settlers:
 			settler.pos = Vector2(spots[settler.id % spots.size()])
 	_write(sim, Page.HALF_BUILT)
+	sim.lumber_had = sim.total_stored(B.Good.TIMBER) + sim.total_on_ground(B.Good.TIMBER)
 
 
 static func new_day(sim: Colony) -> void:
@@ -135,6 +137,23 @@ static func is_first_visit(sim: Colony) -> bool:
 	return is_first_year(sim) and is_written(sim, Page.PEACE) and sim.neighbors.visits <= 2 and sim.neighbors.visit == Neighbors.Visit.HERE
 
 
+## Newport's refiners take the dirt by the river for gold. Nobody has to dig it.
+static func tell_of_gold(sim: Colony) -> void:
+	if is_told(sim):
+		_write(sim, Page.GOLD)
+
+
+## Somebody sees the great fire.
+static func sound_alarm(sim: Colony, where: String) -> void:
+	var smith := sim.settlers.any(func(each: Settler) -> bool: return each.name == "John Smith")
+	_write(sim, Page.ALARM, {"where": where, "smith": int(smith)})
+
+
+## The morning after the great fire, which took so many buildings and so much food.
+static func tell_of_fire(sim: Colony, more: Dictionary) -> void:
+	_write(sim, Page.FIRE, more)
+
+
 ## With no wall there is none, and the shooting goes on.
 static func _hear_of_peace(sim: Colony) -> void:
 	if is_opening(sim) or sim.war.attacks == 0 or sim.war.is_truce or sim.war.battle != null or not Fort.is_closed_now(sim):
@@ -144,9 +163,10 @@ static func _hear_of_peace(sim: Colony) -> void:
 		_write(sim, Page.PEACE)
 
 
-## Whether they leave the colony alone, as they did that summer and autumn, unless it has wronged them since.
+## Whether they leave the colony alone, as they did until the spring, unless it has wronged them since. That also gives time to close
+## the wall again after the fire.
 static func is_quiet(sim: Colony) -> bool:
-	return is_first_year(sim) and sim.war.is_truce and sim.war.blood == 0 and sim.war.burnings == 0
+	return (is_first_year(sim) or Chapter.is_on(sim)) and sim.war.is_truce and sim.war.blood == 0 and sim.war.burnings == 0
 
 
 # --- What stood there already ------------------------------------------------

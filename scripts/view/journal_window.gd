@@ -52,12 +52,14 @@ func _init() -> void:
 	buttons.add_child(go_button)
 
 
-## `entry` is one of Colony.journal.
-func open(sim: Colony, entry: Dictionary) -> void:
+## `entry` is one of Colony.journal. In the middle of the screen if there is nothing to see beside it.
+func open(sim: Colony, entry: Dictionary, is_alone := false) -> void:
+	middle.anchor_left = 0.0 if is_alone else FROM
 	var page := JournalWords.page(sim, entry)
 	_title.text = page["title"]
 	_date.text = page["date"]
 	_says.text = page["say"]
+	_says.visible = _says.text != ""
 	_after.text = page["after"]
 	_after.visible = _after.text != ""
 	go_button.text = page["button"]

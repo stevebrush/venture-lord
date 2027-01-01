@@ -315,6 +315,8 @@ func _about_neighbors() -> Array[Dictionary]:
 			rows.append({"heading": "Peace", "text": "Paid for until %s.\nThey won't raid before then" % Calendar.text(_sim.war.peace_until)})
 		else:
 			rows.append({"heading": "Patience", "text": WarWords.patience(_sim)})
+	if War.is_hostile(_sim):
+		rows.append({"heading": "Trade", "text": "They won't come to trade while they are this angry.\nSend people to make peace"})
 	if not against.is_empty():
 		rows.append({"heading": "Against you", "text": WarWords.against(_sim)})
 	if _sim.interpreter != "" and Town.stands(_sim):

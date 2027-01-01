@@ -185,7 +185,7 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 				return false
 			return Morale.average_morale(sim) < B.WARN_SPIRITS
 		Kind.WORN:
-			return sim.picks_work and has(sim, Defs.BUNKHOUSE) and sim.buildings.any(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.LOOKS_WORN)
+			return Repairs.breaks_down(sim) and has(sim, Defs.BUNKHOUSE) and sim.buildings.any(func(each: Building) -> bool: return each.broken or each.wear >= Repairs.LOOKS_WORN)
 		Kind.HUNT:  # Before the fish go, or sooner if there is little else.
 			return sim.picks_work and (Calendar.is_in_season(sim.day(), HUNT_FROM, B.FISH_RETURN) or Food.days_of_food(sim) < HUNT_BELOW)
 		Kind.MANY_SICK:
