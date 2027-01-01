@@ -10,6 +10,8 @@ const Repairs := preload("res://scripts/sim/repairs.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const BuildTree := preload("res://scripts/sim/build_tree.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
 const Chapter := preload("res://scripts/sim/chapter.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -398,12 +400,10 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 			return ["not thought of", "Nobody has thought of building one yet."]
 		Defs.Unlock.CARD:
 			return ["needs a ship", "Nobody here knows how to make one. Somebody off a ship might."]
-		Defs.Unlock.STORE:
-			return ["needs a storehouse", "Build a storehouse first."]
 		Defs.Unlock.RANK:
 			return ["needs a town", "Your colony isn't a town yet."]
-		Defs.Unlock.FIRE:
-			return ["needs a cook fire", "Build a cook fire first."]
+		Defs.Unlock.SAILING:
+			return ["not yet", "Captain Newport has to sail first."]
 		Defs.Unlock.WAR, Defs.Unlock.RAID:
 			return ["not needed", "Nobody has given you cause to."]
 		Defs.Unlock.SPRING:
@@ -413,6 +413,21 @@ static func waits_for(unlock: Defs.Unlock) -> Array[String]:
 		Defs.Unlock.LATER:
 			return ["not yet", "This isn't in the game yet."]
 	return ["", ""]
+
+
+## What a kind of building waits for in this game, in full, or "" if it can be built.
+static func opens_when(sim: Colony, kind: String) -> String:
+	var waits := Construction.waits_for(sim, kind)
+	match waits:
+		Defs.Unlock.RANK:
+			return "Opens when you are a %s." % RANKS[BuildTree.rank_for(kind)].to_lower()
+		Defs.Unlock.CARD:
+			return "Takes a %s, who may offer to stay off a ship once you are a %s." % [Cards.CARDS[Cards.who_brings(kind)]["trade"], "town" if kind == Defs.NINE_PINS else "settlement"]
+		Defs.Unlock.SHIP when sim.picks_work:
+			return "Opens when the first ship comes from England."
+		Defs.Unlock.SAILING:
+			return "Opens when Captain Newport has sailed."
+	return waits_for(waits)[1]
 
 
 ## Whether something is wrong that the player should see to.
@@ -623,6 +638,11 @@ static func spot_state(sim: Colony, left: float) -> String:
 	return fish_state(left)
 
 
+## Whether a landing would catch little there now. The sturgeon never run out.
+static func is_poor_fishing(sim: Colony, left: float) -> bool:
+	return Fishing.season(sim) != Fishing.Season.RUN and (Fishing.season(sim) == Fishing.Season.NONE or left < 0.6)
+
+
 ## How good a place is for wildfowl in winter.
 static func fowl_state(wet: int) -> String:
 	if wet < B.DRIEST:
@@ -788,14 +808,14 @@ const WORK_WHY := {
 
 ## What made someone sick, for after "from".
 const CAUSES := {
-	Settler.Cause.WATER: "foul water", Settler.Cause.FOOD: "bad food", Settler.Cause.MARSH: "the marsh air",
+	Settler.Cause.WATER: "bad water", Settler.Cause.FOOD: "bad food", Settler.Cause.MARSH: "the marsh air",
 	Settler.Cause.COLD: "the cold", Settler.Cause.BODIES: "the unburied dead", Settler.Cause.HOGS: "living by the hogs", Settler.Cause.CAUGHT: "someone they live with",
 	Settler.Cause.WOUND: "wounds", Settler.Cause.CHANCE: "a fever",
 }
 
 
 ## And where people choose their own work, where there are only four.
-const GROUPS := {Health.Group.WATER: "foul water", Health.Group.AIR: "bad air", Health.Group.COLD: "the cold", Health.Group.CAUGHT: "each other"}
+const GROUPS := {Health.Group.WATER: "bad water", Health.Group.AIR: "bad air", Health.Group.COLD: "the cold", Health.Group.CAUGHT: "each other"}
 
 
 ## By Chapter.Season.
@@ -866,7 +886,7 @@ static func sick_from(settler: Settler) -> String:
 	return "sick from %s" % CAUSES[settler.sick_of]
 
 
-## What made everyone who is sick so, as "8 sick from foul water, 2 from the cold".
+## What made everyone who is sick so, as "8 sick from bad water, 2 from the cold".
 static func sick_counts(sim: Colony) -> String:
 	var parts: Array[String] = []
 	var counts: Dictionary = Health.causes(sim)
@@ -1377,18 +1397,21 @@ static func icon(kind: String) -> Texture2D:
 				pen.line(at + Vector2(-7.0, -1.1), at + Vector2(4.4, -1.1), 0.9, bark.lightened(0.25))
 				pen.ellipse(at + Vector2(5.6, 0), Vector2(2.1, 2.8), bark.darkened(0.45))
 				pen.ellipse(at + Vector2(5.6, 0), Vector2(1.4, 2.1), Color(0.88, 0.71, 0.46))
-		elif kind == "idle":
-			pen.ellipse(Vector2(0, 9.0), Vector2(7.0, 8.4), Color(0.33, 0.27, 0.23))
-			pen.ellipse(Vector2(0, -2.6), Vector2(3.7, 4.2), Color(0.85, 0.66, 0.50))
-			pen.poly([Vector2(-7.4, -4.4), Vector2(7.4, -4.4), Vector2(7.4, -5.9), Vector2(-7.4, -5.9)], Color(0.20, 0.15, 0.12))
-			pen.poly([Vector2(-3.9, -5), Vector2(-3.1, -9.8), Vector2(3.1, -9.8), Vector2(3.9, -5)], Color(0.20, 0.15, 0.12))
-		elif kind == "beds":
+		elif kind == "idle":  # Somebody with time on their hands: a clock over their head.
+			var dark := Color(0.20, 0.15, 0.12)
+			pen.ellipse(Vector2(0, 10.4), Vector2(6.4, 5.0), Color(0.33, 0.27, 0.23))
+			pen.ellipse(Vector2(0, 3.4), Vector2(3.0, 3.3), Color(0.85, 0.66, 0.50))
+			pen.ellipse(Vector2(0, -4.9), Vector2.ONE * 5.0, dark)
+			pen.ellipse(Vector2(0, -4.9), Vector2.ONE * 4.0, Color(0.98, 0.95, 0.86))
+			pen.line(Vector2(0, -4.9), Vector2(0, -7.9), 1.1, dark)
+			pen.line(Vector2(0, -4.9), Vector2(2.1, -3.8), 1.3, dark)
+		elif kind == "beds":  # A house.
 			var wood := Color(0.36, 0.24, 0.13)
-			pen.line(Vector2(-8.4, -6.5), Vector2(-8.4, 7.5), 2.2, wood)
-			pen.line(Vector2(8.4, -1.0), Vector2(8.4, 7.5), 2.2, wood)
-			pen.line(Vector2(-8.4, 4.0), Vector2(8.4, 4.0), 2.4, wood)
-			pen.poly([Vector2(-7.4, -0.6), Vector2(7.4, -0.6), Vector2(7.4, 3.0), Vector2(-7.4, 3.0)], Color(0.62, 0.24, 0.20))
-			pen.ellipse(Vector2(-4.6, -1.6), Vector2(2.8, 2.0), Color(0.96, 0.93, 0.85))
+			pen.poly([Vector2(-6.4, -1.5), Vector2(6.4, -1.5), Vector2(6.4, 8.2), Vector2(-6.4, 8.2)], wood)
+			pen.poly([Vector2(-5.3, -1.5), Vector2(5.3, -1.5), Vector2(5.3, 7.2), Vector2(-5.3, 7.2)], Color(0.90, 0.84, 0.70))
+			pen.poly([Vector2(-1.7, 1.6), Vector2(1.7, 1.6), Vector2(1.7, 7.6), Vector2(-1.7, 7.6)], wood)
+			pen.poly([Vector2(-9.4, 0.0), Vector2(0, -9.0), Vector2(9.4, 0.0)], wood)
+			pen.poly([Vector2(-7.0, -0.9), Vector2(0, -7.5), Vector2(7.0, -0.9)], Color(0.72, 0.55, 0.28))
 		elif kind == "copper":  # Beads, on a string.
 			var edge := Color(0.36, 0.17, 0.08)
 			for at: Vector2 in [Vector2(-5.2, 2.6), Vector2(5.2, 2.6), Vector2(0, -4.2)]:
@@ -1465,7 +1488,7 @@ static func order_text(sim: Colony, order: int) -> String:
 ## What the colony is called, by Ranks.Rank, and what each brings.
 const RANKS: Array[String] = ["Camp", "Settlement", "Town", "Chartered town"]
 const RANK_BRINGS: Array[String] = [
-	"", "Word of the place will bring others. A chaplain, a swineherd, a gunner, an interpreter, a turner, planters or a tobacco grower may offer to stay off the next ships.",
+	"", "More people may offer to stay off the next ships.",
 	"London will send bigger ships, with twice as many people and as much copper. But the investors now want a profit, and tar and tobacco sell well.", "You have won.",
 ]
 
@@ -1500,7 +1523,7 @@ static func goal_text(sim: Colony, goal: Ranks.Goal) -> String:
 		Ranks.Goal.BEDS:
 			return "A bed for everyone"
 		Ranks.Goal.PRAYER:
-			return "Somewhere to pray"
+			return "A meeting house" if sim.buildings.all(func(each: Building) -> bool: return each.kind != Defs.SAIL_CHURCH) else "Somewhere to pray"
 		Ranks.Goal.FOOD:
 			return "%d barrels of food in store" % wanted
 		Ranks.Goal.PEOPLE:

@@ -50,7 +50,7 @@ const WITHIN := 30.0  ## Cells that anyone goes for it.
 const NEAR := 14.0  ## Cells that they go on to something else they are short of, while they are about it.
 const REST_IN := {"": 60, Defs.HUT: 80, Defs.BUNKHOUSE: 80, Defs.HOUSE: 100, Defs.HOMESTEAD: 100}  ## "" is a tent.
 const REST_IN_A_CABIN := 80
-const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.MEETING_HOUSE: 18, Defs.CHAPEL: 24, Defs.SICK_TENT: 6, Defs.SICK_HOUSE: 10}
+const SEATS := {Defs.PUBLIC_HOUSE: 16, Defs.SAIL_CHURCH: 12, Defs.MEETING_HOUSE: 18, Defs.CHAPEL: 24, Defs.SICK_TENT: 8, Defs.SICK_HOUSE: 16}
 
 const WARM := Vector2i(4, 10)  ## Months that half of those at a public house sit outside, if it is dry.
 

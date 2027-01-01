@@ -1,6 +1,13 @@
 extends "res://tests/test_colony.gd"
 ## Those who offer to stay off each ship, what they bring, and how long wells last, where people choose their own work.
 
+const Discipline := preload("res://scripts/sim/discipline.gd")
+const PublicHouse := preload("res://scripts/sim/public_house.gd")
+const Smoking := preload("res://scripts/sim/smoking.gd")
+const Advice := preload("res://scripts/view/advice.gd")
+const BuildWindow := preload("res://scripts/view/build_window.gd")
+const Widgets := preload("res://scripts/view/widgets.gd")
+const BuildTree := preload("res://scripts/sim/build_tree.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
@@ -48,47 +55,26 @@ func _built_near(sim: Colony, kind: String) -> Building:
 	return made
 
 
+## Nothing waits for anything but the colony's rank, and two for what somebody brings. All of it is known from the first day.
 func test_cards_what_there_is_at_the_landing() -> void:
 	var sim := _survival()
-	for kind: String in [Defs.LUMBER_CAMP, Defs.COOK_FIRE, Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.FISHING_STAGE]:
-		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for" % kind)
-	check_eq(Construction.waits_for(sim, Defs.HOUSE), Defs.Unlock.LATER, "what a house waits for")
-	for kind: String in [Defs.FIELD, Defs.MEETING_HOUSE]:
-		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.STORE, "what a %s waits for" % kind)
-	check_eq(Construction.waits_for(sim, Defs.OUTPOST), Defs.Unlock.RANK, "what an outpost waits for")
 	sim.war.is_on = true
-	check_eq(Construction.waits_for(sim, Defs.WATCHTOWER), Defs.Unlock.RANK, "what a watchtower waits for")
-	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.FIRE, "what a well waits for")
-	var fire := _built_near(sim, Defs.COOK_FIRE)
-	check_eq(Construction.waits_for(sim, Defs.WELL), Defs.Unlock.NONE, "what a well waits for once there is a cook fire")
-	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.STORE, "what a field waits for with only a cook fire")
-	var store := _built_near(sim, Defs.STOREHOUSE)
 	sim.tick_count = 1
-	Construction.note_opened(sim)
-	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "can_build" and item["kinds"].has(Defs.WELL)), "nobody says that there can be a well")
-	sim.buildings.erase(store)
-	sim.buildings.erase(fire)
-	for kind: String in [Defs.WELL, Defs.FIELD, Defs.MEETING_HOUSE]:
-		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE, "what a %s waits for once there has been a storehouse and a cook fire" % kind)
-	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.RANK, "what a tar kiln waits for")
-	sim.ranked_on = [1]
-	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.NONE, "what a tar kiln waits for in a settlement")
-	sim.ranked_on = [1, 2]
-	check_eq(Construction.waits_for(sim, Defs.OUTPOST), Defs.Unlock.NONE, "what an outpost waits for in a town")
-	check_eq(Construction.waits_for(sim, Defs.WATCHTOWER), Defs.Unlock.NONE, "what a watchtower waits for in a town")
+	for rank in BuildTree.BY_RANK.size():
+		for i in BuildTree.BY_RANK.size():
+			for kind: String in BuildTree.BY_RANK[i]:
+				check_eq(Construction.waits_for(sim, kind), Defs.Unlock.NONE if i <= rank else Defs.Unlock.RANK, "what a %s waits for with rank %d" % [kind, rank])
+				check(Widgets.opens_when(sim, kind) == "" or i > rank, "what is said of a %s" % kind)
+		Construction.note_opened(sim)
+		sim.ranked_on.append(rank)
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "can_build" and item["kinds"].has(Defs.FIELD)), "nobody says that there can be a field")
 	sim.ranked_on.clear()
-	for kind: String in [Defs.WORKSHOP, Defs.HUNTING_CAMP, Defs.SICK_TENT]:
-		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.TROUBLE, "what a %s waits for" % kind)
-	var home := _built_near(sim, Defs.BUNKHOUSE)
-	sim.warnings.append({"kind": Warnings.Kind.WORN, "day": 0, "building": Defs.WORKSHOP})
-	check_eq(Construction.waits_for(sim, Defs.WORKSHOP), Defs.Unlock.NONE, "a workshop, once there is a bunkhouse")
-	sim.buildings.erase(home)
-	check_eq(Construction.waits_for(sim, Defs.WORKSHOP), Defs.Unlock.TROUBLE, "and with none")
-	sim.warnings.clear()
-	for kind: String in [Defs.CHAPEL, Defs.SAIL_CHURCH]:
+	for kind: String in [Defs.HOUSE, Defs.CHAPEL, Defs.SAIL_CHURCH]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.LATER, "nobody builds a %s there" % kind)
-	for kind: String in [Defs.SMOKEHOUSE, Defs.PUBLIC_HOUSE, Defs.WATCH_HOUSE, Defs.HOMESTEAD]:
-		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.CARD, "what a %s waits for" % kind)
+	for kind in Defs.CAN_BUILD + Defs.FOR_NEEDS + Defs.FOR_WAR:
+		check(BuildWindow.TAB_OF.has(kind), "no tab for a %s" % kind)
+	sim.war.is_on = false
+	check(not BuildTree.is_there(sim, Defs.PALISADE), "a palisade with nobody to keep out")
 	for seed_value: int in [42, 3, 7]:
 		var map := _survival(seed_value).map
 		check(map.greens.size() >= 3 and not map.hollows.is_empty(), "map %d has %d green hollows" % [seed_value, map.greens.size()])
@@ -107,26 +93,40 @@ func test_cards_first_hand() -> void:
 	check(sim.hand.is_empty(), "somebody offers before she sails")
 	_run_until(sim, func() -> bool: return not sim.hand.is_empty(), 3)
 	check_eq(sim.hand.size(), 3, "how many offer")
-	check(_dealt(sim).has(Cards.Card.SMOKER) and _dealt(sim).has(Cards.Card.STOREKEEPER), "nobody has an answer to food that spoils")
+	check(_dealt(sim).has(Cards.Card.STOREKEEPER) and not _dealt(sim).has(Cards.Card.SMOKER), "a smoker offers where there can be no smokehouse")
 	var loaded := Colony.new()
 	loaded.from_dict(JSON.parse_string(sim.to_json()))
 	check_eq(loaded.to_json(), sim.to_json(), "the same after loading")
 	check(sim.apply_command({"type": "choose_card", "place": 3}) != "", "somebody was chosen who isn't there")
 	var before := sim.settlers.size()
-	var place := _dealt(sim).find(Cards.Card.SMOKER)
+	var place := _dealt(sim).find(Cards.Card.STOREKEEPER)
 	var name: String = sim.hand[place]["name"]
-	check_eq(sim.apply_command({"type": "choose_card", "place": place}), "", "choosing the smoker")
+	check_eq(sim.apply_command({"type": "choose_card", "place": place}), "", "choosing the storekeeper")
 	check(sim.hand.is_empty() and sim.settlers.size() == before + 1 and sim.settlers.back().name == name, "nobody came ashore")
-	check_eq(sim.settlers.back().trade, "smoker", "their trade")
-	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.NONE, "what a smokehouse waits for now")
-	check(sim.opened.has(Defs.SMOKEHOUSE), "it isn't the newest in the Build window")
+	check_eq(sim.settlers.back().trade, "storekeeper", "their trade")
+	check_eq(Construction.waits_for(sim, Defs.SMOKEHOUSE), Defs.Unlock.RANK, "what a smokehouse waits for")
+
+
+## Some who stay bring nothing to build, but make better what there is.
+func test_cards_do_more() -> void:
+	var sim := _survival()
+	sim.ranked_on = [1, 2]
+	for card: int in [Cards.Card.SMOKER, Cards.Card.BREWER, Cards.Card.PLANTERS]:
+		check(Cards._is_of_use(sim, card), "%s never offers to a town" % Cards.Card.find_key(card))
+	var smoked := Smoking.per_load(sim)
+	var seen := Discipline.sees(sim)
+	check(not PublicHouse.can_brew(sim), "they brew with no brewer")
+	for card: int in [Cards.Card.SMOKER, Cards.Card.BREWER, Cards.Card.CONSTABLE]:
+		Cards.take(sim, card, "Tom")
+	check_eq(Smoking.per_load(sim), smoked * 2, "what a load of wood smokes")
+	check(Discipline.sees(sim) > seen and PublicHouse.can_brew(sim), "the others do nothing")
 
 
 func test_cards_deals() -> void:
 	var sim := _survival()
 	sim.hands = 1
 	sim.tick_count = 80 * B.TICKS_PER_DAY
-	Warnings.say(sim, Warnings.Kind.MANY_SICK, Defs.SICK_TENT)
+	_built_near(sim, Defs.SICK_TENT)
 	Cards.deal(sim, false)
 	check(_dealt(sim).has(Cards.Card.MASON) and _dealt(sim).has(Cards.Card.SURGEON), "nobody has an answer to the sickness of August")
 	check(not _dealt(sim).has(Cards.Card.CONSTABLE), "a constable offers where nobody has stolen")
@@ -142,6 +142,7 @@ func test_cards_deals() -> void:
 		check_eq(seen.size(), 4, "different ones")
 	for card: int in Cards.CARDS:
 		sim.cards.append(card)
+	sim.ranked_on = [1, 2]
 	Cards.deal(sim, true)
 	check(_dealt(sim).all(func(card: int) -> bool: return Cards.GOODS.has(card)) and sim.hand.size() == 4, "what is offered when everyone has come: %s" % [_dealt(sim)])
 	var had := [sim.copper, sim.casks, sim.seeds[0], sim.settlers.size()]
@@ -162,17 +163,20 @@ func test_cards_church() -> void:
 	check(Upgrades.may_begin(sim, house), "it was only his to build")
 
 
-## A hunter's camp takes no card: an adviser brings it up before the fish leave, or once food runs short.
+## The advisers speak of hunting before the fish leave, or once food runs short, and never stop the game for a building.
 func test_cards_hunters_camp() -> void:
 	var sim := _survival()
 	sim.needs_off = false
-	check(Construction.waits_for(sim, Defs.HUNTING_CAMP) != Defs.Unlock.NONE, "it is there from the start")
+	sim.ranked_on = [1]
 	sim.buildings[0].add(B.Good.FOOD, 2000)
 	check(not Warnings.is_so(sim, Warnings.Kind.HUNT), "it is brought up in May, with plenty to eat")
 	sim.tick_count = 115 * B.TICKS_PER_DAY
 	check(Warnings.is_so(sim, Warnings.Kind.HUNT), "nobody brings it up in September")
-	Warnings.say(sim, Warnings.Kind.HUNT, Defs.HUNTING_CAMP)
-	check_eq(Construction.waits_for(sim, Defs.HUNTING_CAMP), Defs.Unlock.NONE, "what it waits for after that")
+	var words: String = Advice.warning(sim, {"kind": Warnings.Kind.HUNT})["say"]
+	check(Advice.for_colony(sim).any(func(each: Array) -> bool: return each[1] == words), "it isn't at the desk")
+	for i in 5:
+		Warnings.new_day(sim)
+	check(not sim.warnings.any(func(each: Dictionary) -> bool: return Warnings.BUILDS.has(int(each["kind"]))), "somebody stops the game for a building")
 
 
 ## Small ships, about every fifty days, and one window for each.
@@ -415,7 +419,7 @@ func test_cards_hogs_at_work() -> void:
 func test_cards_food_to_build() -> void:
 	var sim := _survival()
 	sim.apply_command({"type": "dev_reveal"})
-	Cards.take(sim, Cards.Card.BREWER, "Tom")
+	sim.ranked_on = [1, 2]
 	sim.buildings[0].add(B.Good.TIMBER, 200)
 	var order := {"type": "place_building", "kind": Defs.PUBLIC_HOUSE, "workers": [] as Array[int], "trees": [] as Array[Vector2i]}
 	for cell in WorldMap.cells_in(Rect2i(sim.map.landing + sim.map.inland() * 8, Vector2i.ONE).grow(12)):

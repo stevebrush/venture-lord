@@ -350,7 +350,7 @@ func test_building_what_an_adviser_suggests() -> void:
 	await _click(_button("Build"))
 	var plain: Array[String] = [Defs.COOK_FIRE, Defs.FISHING_STAGE, Defs.HUNTING_CAMP]
 	check_eq(await _tiles_on(tabs[Defs.WELL]), plain, "food at the landing")
-	check(not build.tabs[tabs[Defs.CHAPEL]].visible, "there is something for order at the landing")
+	check(not build.tiles[Defs.CHAPEL]["button"].visible and build.tabs[tabs[Defs.BUNKHOUSE]].visible, "what there is to live in at the landing")
 	check(not build.engineer.is_visible_in_tree() and not hud._build_dot.visible, "the engineer is there with nothing to do")
 	await _key(KEY_ESCAPE)
 
@@ -433,7 +433,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	sim.apply_command({"type": "dev_reveal"})
 	var build := _main._hud.build
 	await _click(_button("Build"))
-	for tab: int in [build.Tab.SHELTER, build.Tab.FOOD]:  # There is nothing under Order yet.
+	for tab: int in [build.Tab.LIVING, build.Tab.FOOD, build.Tab.WORK]:
 		await _click(_middle(build.tabs[tab]))
 		await _frames(2)
 		check_eq(build.TAB_OF[build.chosen], tab, "what is described on tab %d" % tab)
@@ -474,7 +474,9 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 
 	# Two clicks on a picture do what the button does.
 	await _click(_button("Build"))
-	await _frames(3)
+	await _describe(Defs.STOREHOUSE)
+	await _click(_middle(build.tiles[Defs.LUMBER_CAMP]["button"]))
+	await _frames(30)  # Long enough not to be a double click.
 	var built := sim.buildings.size()
 	var tile := _middle(build.tiles[Defs.STOREHOUSE]["button"])
 	await _click(tile)
@@ -495,7 +497,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	_main.toggle_build()
 	await _frames(2)
 	check_eq(build.tab, build.TABS.keys()[0], "the tab it opens at")
-	check_eq(build.chosen, Defs.LUMBER_CAMP, "what is described when it opens")
+	check_eq(build.chosen, Defs.COOK_FIRE, "what is described when it opens")
 
 	# A camp and a storehouse use up what the ship left.
 	await _place_at(Defs.LUMBER_CAMP)
@@ -606,7 +608,7 @@ func test_building_unlocks_a_step_at_a_time() -> void:
 	check(build.tiles[Defs.FIELD]["button"].visible and not build.build_button.disabled, "fields are still locked")
 	check(root.get_visible_rect().encloses(_main._hud._tools.get_global_rect()), "the toolbar runs off the screen")
 	check(build.needs.get_child_count() > 0, "nothing says what a field takes")
-	check(_main._hud.news_text().contains("corn fields"), "the news is '%s'" % _main._hud.news_text())
+	check(_main._hud.news_text().contains("dig fields"), "the news is '%s'" % _main._hud.news_text())
 	_main.queue_free()
 	await _frames(2)
 
@@ -1077,9 +1079,9 @@ func test_taking_buildings_down() -> void:
 	# It asks first, and says what it will cost.
 	await _click(_button("Dismantle"))
 	await _frames(2)
-	check(window._question_text.text.contains("20 of the 40 lumber"), "it asks '%s'" % window._question_text.text)
-	check(window._question_text.text.contains("only storehouse"), "it asks '%s'" % window._question_text.text)
-	check(root.get_visible_rect().encloses(window.get_global_rect()), "the window runs off the screen")
+	check(_main._hud.dismantling.text().contains("20 of the 40 lumber"), "it asks '%s'" % _main._hud.dismantling.text())
+	check(_main._hud.dismantling.text().contains("only storehouse"), "it asks '%s'" % _main._hud.dismantling.text())
+	check(_main._hud.is_telling(), "the clock goes on")
 	await _click(_button("Keep it"))
 	await _frames(2)
 	check(sim.building_by_id(store.id) != null and not _shows_button("Take it down"), "keeping it didn't work")
@@ -1087,6 +1089,9 @@ func test_taking_buildings_down() -> void:
 	await _frames(2)
 	await _click(_button("Take it down"))
 	await _frames(3)
+	check(not window.visible and _main._selected == 0, "its window stays open")
+	_main._go_to(store.id)
+	await _frames(2)
 	check(window.visible and window._status.text.contains("taken down") and not _shows_button("Dismantle"), "the window says '%s'" % window._status.text)
 	check(_main._map.buildings.drawn[store.id].look.contains(" 5 "), "it is drawn as '%s'" % _main._map.buildings.drawn[store.id].look)
 	_main.skip_days(6)

@@ -2,8 +2,6 @@ extends "res://tests/test_cards.gd"
 ## Why people steal in Survival, what the rest think of it, and what the watch does about it.
 
 const Crime := preload("res://scripts/sim/crime.gd")
-const Discipline := preload("res://scripts/sim/discipline.gd")
-const PublicHouse := preload("res://scripts/sim/public_house.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -92,16 +90,14 @@ func test_crime_the_watch_clears_up() -> void:
 	check(sim.wrecks.is_empty(), "nobody cleared the barrel away")
 
 
-## Once anything has been stolen, a constable is with every ship until he is taken, and never more than there is room for.
+## A constable is of use once anything has been stolen and there can be a watch, and his men see farther.
 func test_crime_constable() -> void:
 	var sim := _survival()
 	sim.hands = 1
 	sim.thefts = 1
-	for day: int in [80, 150, 170, 260]:
-		sim.tick_count = day * B.TICKS_PER_DAY
-		for are_pleased: bool in [false, true]:
-			Cards.deal(sim, are_pleased)
-			check(_dealt(sim).has(Cards.Card.CONSTABLE) and sim.hand.size() == (4 if are_pleased else 3), "on day %d they are %s" % [day, _dealt(sim)])
+	check(not Cards._is_of_use(sim, Cards.Card.CONSTABLE), "one offers to a camp")
+	sim.ranked_on = [1]
+	check(Cards._is_of_use(sim, Cards.Card.CONSTABLE), "none offers")
 	Cards.take(sim, Cards.Card.CONSTABLE, "John Dogge")
 	Cards.deal(sim, false)
 	check(not _dealt(sim).has(Cards.Card.CONSTABLE), "another one comes")

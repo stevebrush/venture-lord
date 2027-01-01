@@ -42,9 +42,10 @@ static func _ends(sim: Colony, place: Building) -> Array[Rect2i]:
 	var others := Needs.open_wards(sim).filter(func(each: Building) -> bool: return each.id != place.id)
 	if not place.done:
 		others.append_array(Staff.rising(sim, place, Defs.WARDS))
-	return found.filter(func(home: Rect2i) -> bool:
+	var closest := found.filter(func(home: Rect2i) -> bool:
 		return not others.any(func(other: Building) -> bool: return _gap(home, other) < _gap(home, place))
 	)
+	return found if closest.is_empty() else closest  # It takes the sick from anywhere once the closer ones are full.
 
 
 static func _gap(rect: Rect2i, place: Building) -> float:

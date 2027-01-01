@@ -6,6 +6,7 @@ extends RefCounted
 const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -50,9 +51,10 @@ static func lacks_wood(sim: Colony, house: Building) -> bool:
 	)
 
 
-## How many times as much is done once the neighbors have shown how.
+## How many times as much is done once the neighbors have shown how, or a smoker has come. Both together do three times as much.
 static func _racks(sim: Colony) -> int:
-	return B.RACKS if Gifts.knows(sim, Gifts.Gift.SMOKING) else 1
+	var racks := B.RACKS if Gifts.knows(sim, Gifts.Gift.SMOKING) else 1
+	return racks + 1 if sim.picks_work and Cards.has(sim, Cards.Card.SMOKER) else racks
 
 
 ## Barrels smoked over each load of timber.

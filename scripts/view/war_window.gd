@@ -29,7 +29,7 @@ const FROM := 0.42  ## How far across the screen the window's side of it begins.
 const SHADE := 0.12
 const WIDTH := 350.0
 const PICTURE := Vector2(110, 132)
-const FIRST_HEARD: Array[WarState.Notice] = [WarState.Notice.QUARREL, WarState.Notice.WARNING, WarState.Notice.TOWER, WarState.Notice.WALL]  ## Those that open a building.
+const FIRST_HEARD: Array[WarState.Notice] = [WarState.Notice.QUARREL, WarState.Notice.WARNING, WarState.Notice.TOWER]  ## Those that open a building.
 const CHOICE := Vector2(210, 44)
 
 var choices: Dictionary[int, Button] = {}  ## By Battle.Order, or by Patience.Answer for a demand.
@@ -169,7 +169,7 @@ func open_notice(sim: Colony, given: Dictionary) -> void:
 	_facts.visible = _facts.text != ""
 	_list.hide()
 	_build = said["build"]
-	building.show_building(sim, _build if int(given["kind"]) in FIRST_HEARD else "")
+	building.show_building(sim, _build if int(given["kind"]) in FIRST_HEARD and not sim.picks_work else "")
 	if int(given["kind"]) == WarState.Notice.TALKS:
 		building.show_errand(Expedition.Goal.TOWN, "Ask for peace. %d people go to their town. Send them from %s." % [W.ENVOYS, "Neighbors" if sim.picks_work else "Explore"])
 	go.visible = _build != ""

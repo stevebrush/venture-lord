@@ -17,6 +17,7 @@ const PeoplePage := preload("res://scripts/view/people_page.gd")
 const UpgradeStrip := preload("res://scripts/view/upgrade_strip.gd")
 const Tally := preload("res://scripts/sim/tally.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
+const Water := preload("res://scripts/sim/water.gd")
 
 const Tab := BuildingWindow.Tab
 
@@ -274,6 +275,8 @@ func test_pages_landing_is_emptied() -> void:
 func test_pages_cold_food_sign_goes_with_the_cause() -> void:
 	var sim := _with([] as Array[String])
 	var landing := sim.buildings[0]
+	var poor := Water.shore_water(sim) < B.Water.FOUL  # It says what the map says of the shore.
+	var sign := Signs.Kind.POOR_WATER if poor else Signs.Kind.SICK_WATER
 	for i in Asks.MANY_SICK:
 		var eater := sim.settlers[i]
 		eater.sick = 9
@@ -282,12 +285,12 @@ func test_pages_cold_food_sign_goes_with_the_cause() -> void:
 		eater.taint_from[Settler.Cause.WATER] = landing.id
 		eater.last_meal = Settler.Meal.COLD
 	sim.revision += 1
-	check(Asks.of(sim, landing).has(Signs.Kind.SICK_WATER), "no sign while they eat cold")
-	check(Asks.why(sim, landing, Signs.Kind.SICK_WATER).contains("cold food"), "it doesn't say why")
+	check(Asks.of(sim, landing).has(sign), "no sign while they eat cold")
+	check(poor and Asks.why(sim, landing, sign).contains("drank poor water"), "it says '%s'" % Asks.why(sim, landing, sign))
 	for i in Asks.MANY_SICK:
 		sim.settlers[i].last_meal = Settler.Meal.HOT
 	sim.revision += 1
-	check(not Asks.of(sim, landing).has(Signs.Kind.SICK_WATER), "a sign though they eat hot meals now")
+	check(not Asks.of(sim, landing).has(sign), "a sign though they eat hot meals now")
 
 
 ## Nor does it hang over a cook fire once there is a well, though those who drank from the shore are still sick.
@@ -350,6 +353,22 @@ func test_pages_people_bar() -> void:
 		sim.settlers[9 + i].site = fire.id
 	sim.revision += 1
 	check_eq(BarsView.people_in(sim, fire), Vector2i(most, most), "all of it when it is full")
+	var tent := Building.new()  # Beds there, and not people at work.
+	tent.kind = Defs.SICK_TENT
+	tent.id = 900
+	tent.done = true
+	sim.buildings.append(tent)
+	for i in 3:
+		sim.settlers[i].task = Settler.Task.VISIT
+		sim.settlers[i].seeks = Needs.Need.CARE
+		sim.settlers[i].to_id = tent.id
+	check_eq(BarsView.people_in(sim, tent), Vector2i(3, Needs.SEATS[Defs.SICK_TENT]), "beds taken in a sick tent")
+	check_eq([BarsView.counts(fire), BarsView.counts(tent)], [BarsView.Counts.PEOPLE, BarsView.Counts.BEDS], "what they count")
+	var store := Building.new()
+	store.kind = Defs.STOREHOUSE
+	store.done = true
+	store.add(B.Good.FOOD, 50)
+	check_eq([BarsView.counts(store), BarsView.people_in(sim, store)], [BarsView.Counts.GOODS, Vector2i(50, 200)], "how full a storehouse is")
 	check_eq([BarsView.cut_up(Vector2i(3, 12)), BarsView.cut_up(Vector2i(29, 30)), BarsView.cut_up(Vector2i(1, 30)), BarsView.cut_up(Vector2i(0, 30))], [Vector2i(3, 12), Vector2i(14, 15), Vector2i(1, 15), Vector2i(0, 15)], "the parts")
 
 

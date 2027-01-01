@@ -34,13 +34,14 @@ const NAMES := {
 	Signs.Kind.NOT_NEEDED: "redundant", Signs.Kind.NEEDS_WOOD: "wood", Signs.Kind.NEEDS_SEED: "sow", Signs.Kind.TOO_MUCH: "much",
 	Signs.Kind.NEEDS_WELL: "well", Signs.Kind.NEEDS_MENDING: "mend",
 	Signs.Kind.SICK_WATER: "ill_water", Signs.Kind.SICK_AIR: "ill_air", Signs.Kind.SICK_COLD: "ill_cold", Signs.Kind.SICK_CAUGHT: "ill_caught",
-	Signs.Kind.NO_SICK_BED: "no_sick_bed", Signs.Kind.NO_MEALS: "no_meals", Signs.Kind.OVERRUN: "overrun", Signs.Kind.FOUL_WELL: "foul_well", Signs.Kind.UPGRADE: "upgrade",
+	Signs.Kind.NO_SICK_BED: "no_sick_bed", Signs.Kind.NO_MEALS: "no_meals", Signs.Kind.OVERRUN: "overrun", Signs.Kind.FOUL_WELL: "foul_well", Signs.Kind.POOR_WATER: "poor_water", Signs.Kind.UPGRADE: "upgrade",
 }
 const MANY_HUNGRY := 3  ## So many who wait at a cook fire for a meal that isn't ready.
 const MANY_SICK := 3  ## So many who fell sick at one place, of one thing, before a sign says so. The map has all of them when asked.
 const BUSY: Array[Signs.Kind] = [Signs.Kind.NEEDS_PEOPLE, Signs.Kind.NEEDS_TREES, Signs.Kind.NEEDS_WOOD, Signs.Kind.NEEDS_WELL, Signs.Kind.FOUL_WELL, Signs.Kind.NOT_NEEDED]
+const _WATERS: Array[String] = ["sweet", "poor", "foul", "foul"]  ## By B.Water.
 const SICKENED := {
-	Health.Group.WATER: "from foul water. A well with good water would stop it",
+	Health.Group.WATER: "from the %s water. A well with good water would stop it",
 	Health.Group.AIR: "from bad air. Marsh, hogs and the unburied dead all foul it",
 	Health.Group.COLD: "from the cold. They need a roof and a fire",
 	Health.Group.CAUGHT: "from others they were with. A sick tent takes them in, so that fewer catch it",
@@ -116,7 +117,7 @@ static func _of(sim: Colony, building: Building, known: Dictionary) -> Array[Sig
 	for group: Health.Group in Signs.SICKENS:
 		var kind: Signs.Kind = Signs.SICKENS[group]
 		if _sick_there(sim, building, kind) >= MANY_SICK and (kind != Signs.Kind.SICK_WATER or not found.has(Signs.Kind.NEEDS_WELL) and still_sickens(sim, building)):  # One drop is enough.
-			found.append(kind)
+			found.append(Signs.Kind.POOR_WATER if kind == Signs.Kind.SICK_WATER and _drunk_at(sim, building) < B.Water.FOUL else kind)
 	return found
 
 
@@ -134,6 +135,11 @@ static func still_sickens(sim: Colony, building: Building) -> bool:
 	return sim.settlers.filter(func(each: Settler) -> bool:
 		return each.last_meal == Settler.Meal.COLD and each.taint_from[Settler.Cause.WATER] == building.id
 	).size() >= MANY_SICK
+
+
+## How good the water is that people drink at a place now. By a store they drink from the shore, or whatever is near.
+static func _drunk_at(sim: Colony, building: Building) -> int:
+	return (Water.used_at(sim, building) if building.job() == Defs.Job.COOK else Water.drunk_at(sim, building)).get("water", Water.shore_water(sim))  # With no cooks nobody fetches any.
 
 
 ## How many are sick from water that they drank at a place, or from a well, before it turned good. Foul water does its harm for weeks.
@@ -156,6 +162,8 @@ static func _ill_from_water(sim: Colony, places: Array) -> int:
 
 ## How many who are sick now fell sick at a place of what a sign stands for. Over a foul well, all those who drank from it, if many.
 static func _sick_there(sim: Colony, building: Building, kind: Signs.Kind) -> int:
+	if kind == Signs.Kind.POOR_WATER:
+		kind = Signs.Kind.SICK_WATER
 	if kind == Signs.Kind.FOUL_WELL:
 		var ill := _ill_from_water(sim, foul_wells(sim).get(building.id, []))
 		return ill if ill >= MANY_SICK else 0
@@ -220,9 +228,11 @@ static func why(sim: Colony, building: Building, kind: Signs.Kind) -> String:
 		Signs.Kind.FOUL_WELL:
 			var ill := _sick_there(sim, building, kind)
 			return _why_foul(sim, building) if ill == 0 else "%s fell sick from it. %s" % [Widgets.sentence(Widgets.people(ill)), _why_foul(sim, building)]
-		Signs.Kind.SICK_WATER when building.job() != Defs.Job.COOK:
+		Signs.Kind.SICK_WATER, Signs.Kind.POOR_WATER when building.job() != Defs.Job.COOK:
 			var cooks := sim.buildings.any(func(each: Building) -> bool: return each.done and each.job() == Defs.Job.COOK)
-			return "%s fell sick here. They ate cold food, and drank foul water with it. Hot meals would stop it: build %s cook fire, near a well" % [Widgets.sentence(Widgets.people(_sick_there(sim, building, kind))), "another" if cooks else "a"]
+			return "%s fell sick here. They ate cold food, and drank %s water with it. Hot meals would stop it: build %s cook fire, near a well" % [Widgets.sentence(Widgets.people(_sick_there(sim, building, kind))), _WATERS[_drunk_at(sim, building)], "another" if cooks else "a"]
+		Signs.Kind.SICK_WATER, Signs.Kind.POOR_WATER:
+			return "%s fell sick here %s" % [Widgets.sentence(Widgets.people(_sick_there(sim, building, kind))), SICKENED[Health.Group.WATER] % _WATERS[_drunk_at(sim, building)]]
 		_ when kind in Signs.SICKENS.values():
 			return "%s fell sick here %s" % [Widgets.sentence(Widgets.people(_sick_there(sim, building, kind))), SICKENED[Signs.SICKENS.find_key(kind)]]
 	return ""

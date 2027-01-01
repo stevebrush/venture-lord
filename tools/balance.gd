@@ -328,7 +328,7 @@ func _govern(sim: Colony) -> void:
 		sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.suggest(sim, field)})
 	_choose_card(sim)
 	if sim.picks_work:
-		for kind: String in [Defs.WORKSHOP, Defs.PUBLIC_HOUSE, Defs.CHAPEL]:
+		for kind: String in [Defs.MEETING_HOUSE, Defs.WORKSHOP, Defs.SMOKEHOUSE, Defs.WATCH_HOUSE, Defs.PUBLIC_HOUSE, Defs.CHAPEL]:
 			if _count(sim, kind) == 0:
 				_build(sim, kind)
 	if sim.hogs > 0 and _options.get("hogs", "") == "eat":

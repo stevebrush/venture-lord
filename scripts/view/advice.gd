@@ -51,6 +51,8 @@ const MOST := 6  ## Things said at once, the worst first.
 const DAYS_FOR_EACH := 4  ## Once they begin they say one thing, and one more after each so many days.
 const NEWS_LASTS := 14  ## Days that they go on saying what isn't in the list below.
 const NEWS: Array[Warnings.Kind] = [Warnings.Kind.GLOOM, Warnings.Kind.STURGEON, Warnings.Kind.NEWCOMERS, Warnings.Kind.FISH_LEAVE, Warnings.Kind.RATS]
+## Where people choose their own work, what they say for as long as it is so and nothing has been built for it.
+const SPEAK_OF: Array[Warnings.Kind] = [Warnings.Kind.MANY_SICK, Warnings.Kind.HUNT, Warnings.Kind.WORN]
 const FAR_WELL := 12.0  ## Tiles.
 const LITTLE_FOOD := 30  ## Days of it.
 const MANY_IDLE := 30
@@ -153,7 +155,13 @@ static func for_colony(sim: Colony) -> Array[Array]:
 	if sim.hogs > 0 and Hogs.pens(sim).is_empty() and not Warnings.is_coming(sim, Defs.HOG_PEN):
 		said.append([Widgets.SOLDIER, "The hogs are loose, and rooting further off every day. Give them a pen, or eat them while we have them."])
 	if sim.thefts > sim.thieves_caught and not _has(sim, Defs.WATCH_HOUSE):
-		said.append([Widgets.SOLDIER, "Food is going missing, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch.", "Have our engineer work out a watch house.", "We want a constable. One may come with the next ship.")])
+		said.append([Widgets.SOLDIER, "Food is going missing, and nobody is watching the stores. %s" % _plans(sim, Defs.WATCH_HOUSE, "Set a watch.", "Have our engineer work out a watch house.", "There's nobody to spare for a watch in a camp like this. Let us have beds and a meeting house, and be a proper settlement first.")])
+	if sim.picks_work:
+		for kind in SPEAK_OF:
+			var what: String = Warnings.BUILDS[kind]
+			if Construction.waits_for(sim, what) == Defs.Unlock.NONE and not _has(sim, what) and Warnings.is_so(sim, kind) and not (kind == Warnings.Kind.MANY_SICK and _has(sim, Defs.SICK_HOUSE)):
+				var told := warning(sim, {"kind": kind})
+				said.append([told["who"], told["say"]])
 	if sim.buildings[0].fresh() > 0 and not _has(sim, Defs.STOREHOUSE):
 		said.append([Widgets.SAILOR, "Barrels don't keep on a beach. Every damp night spoils a little more. I'd want a roof over them."])
 	var left_out := _left_out(sim)
@@ -414,7 +422,7 @@ static func _weddings(sim: Colony) -> Array[Array]:
 		)])
 	var couple := Homesteads.couple_free(sim)
 	if sim.wed_on >= 0 and not couple.is_empty():
-		found.append([Widgets.SAILOR, "%s and his wife lie in a bunkhouse, with the rest of us snoring. %s" % [couple[0].name, "Mark out a homestead. They'd build it themselves, and feed themselves off it." if Cards.has(sim, Cards.Card.PLANTERS) else "If planters ever offer to stay off a ship, take them. They'd show our couples how to live off a bit of ground."]])
+		found.append([Widgets.SAILOR, "%s and his wife lie in a bunkhouse, with the rest of us snoring. %s" % [couple[0].name, "Mark out a homestead. They'd build it themselves, and feed themselves off it." if Construction.waits_for(sim, Defs.HOMESTEAD) == Defs.Unlock.NONE else "Once this is a town, they could have a bit of ground of their own, and live off it."]])
 	return found
 
 
@@ -463,7 +471,7 @@ static func _geese(sim: Colony) -> String:
 	var camps := sim.buildings.filter(func(each: Building) -> bool: return each.kind == Defs.HUNTING_CAMP)
 	var by_water := camps.filter(func(each: Building) -> bool: return each.wet >= B.DRIEST)
 	if camps.is_empty() and Construction.waits_for(sim, Defs.HUNTING_CAMP) != Defs.Unlock.NONE:
-		return "The marsh is covered with geese this morning, thousands of them, and not a man here knows how to get near one. We want a huntsman."
+		return "The marsh is covered with geese this morning, thousands of them, and nobody to spare to go after them. A proper settlement would have hunters."
 	if by_water.is_empty():
 		return "The marsh is covered with geese this morning, thousands of them. %s" % ("A hunter's camp out there would keep us in meat." if camps.is_empty() else "Our hunters are too far from it to get at them. I'd put a camp beside it.")
 	if by_water.all(func(each: Building) -> bool: return sim.workers_at(each.id).is_empty()):

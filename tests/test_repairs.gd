@@ -70,6 +70,24 @@ func test_repairs_wear_and_inspect() -> void:
 	check_eq(loaded.to_json() == sim.to_json(), true, "the same after loading")
 
 
+## A camp can have no workshop, so nothing breaks down there, nor in the first weeks of a settlement.
+func test_repairs_not_in_a_camp() -> void:
+	var sim := _colony()
+	var store := _shop(sim)[1]
+	sim.unlock_all = false
+	store.broken = true
+	store.wear = 400
+	Repairs.new_day(sim)
+	check(not store.broken and store.wear == 0, "one from an older game stays broken")
+	sim.tick_count = 90 * B.TICKS_PER_DAY
+	Repairs.new_day(sim)
+	check_eq(store.wear, 0, "how worn it is in a camp")
+	sim.ranked_on = [90]
+	check_eq(Repairs._at_risk_for(sim, store), 0, "how long it has been at risk")
+	Repairs.new_day(sim)
+	check(store.wear > 0, "nothing wears out in a settlement")
+
+
 ## Fixing always costs the same. Age only lowers what an inspection can bring it back to.
 func test_repairs_age() -> void:
 	var sim := _colony()

@@ -243,7 +243,17 @@ static func _move_in(sim: Colony, settler: Settler, id: int, room: Dictionary[in
 	settler.moved_in = sim.day()
 
 
-## How many people have a roof over them.
+## How many beds there are for everyone, with those in cabins and homesteads that are taken.
+static func beds(sim: Colony) -> int:
+	var count := 0
+	for home in sim.buildings:
+		if home.done and not home.dismantling and not home.is_ruin() and home.homes() > 0:
+			# A crew's cabin and a homestead have no bed for anyone else.
+			count += home.homes() if not sim.picks_work or home.kind in Defs.SHARED_HOMES else sim.residents_of(home.id).size()
+	return count
+
+
+## How many people have a bed.
 static func housed(sim: Colony) -> int:
 	var count := 0
 	for settler in sim.settlers:

@@ -57,19 +57,18 @@ func test_ranks_settlement() -> void:
 	check(Orders.current(sim).is_empty(), "London gives orders too")
 	_built(sim, Defs.STOREHOUSE)
 	var sail := _built(sim, Defs.MEETING_HOUSE)
-	sim.buildings[0].add(B.Good.FOOD, 900)
 	Ranks.new_day(sim)
 	check_eq(Ranks.rank(sim), Ranks.Rank.CAMP, "with nowhere to sleep")
-	check_eq(sim.ticked_lately, 3, "how much is ticked")
+	check_eq(sim.ticked_lately, 2, "how much is ticked")
 	Ranks.new_day(sim)
-	check_eq(sim.ticked_lately, 3, "the same things again")
+	check_eq(sim.ticked_lately, 2, "the same things again")
 	_same_after_loading(sim)
 	check(not Cards._is_of_use(sim, Cards.Card.SWINEHERD), "the second set comes to a camp")
 	for settler in sim.settlers:
 		settler.home = sail.id
 	Ranks.new_day(sim)
 	check_eq(Ranks.rank(sim), Ranks.Rank.SETTLEMENT, "with everything")
-	check(Cards._is_of_use(sim, Cards.Card.SWINEHERD) and not War.has_begun(sim), "what it opens")
+	check(Cards._is_of_use(sim, Cards.Card.SWINEHERD), "what it opens")
 	sim.buildings.erase(sail)
 	Ranks.new_day(sim)
 	check_eq(Ranks.rank(sim), Ranks.Rank.SETTLEMENT, "with no church")
@@ -89,7 +88,6 @@ func test_ranks_and_london() -> void:
 	sim.apply_command({"type": "dev_rank"})
 	sim.apply_command({"type": "dev_rank"})
 	check_eq(Supply.small_cargo(sim)["people"], busy["people"] * 2, "how many come to a town")
-	check(War.has_begun(sim), "nobody there thinks of a palisade")
 	sim.tick_count = B.TERM_DAYS * B.TICKS_PER_DAY
 	Standing.new_day(sim)
 	check_eq(sim.ending, Standing.Ending.PLAYING, "after three years")
@@ -121,7 +119,7 @@ func test_ranks_charter() -> void:
 ## A wall counts once men guard all of it, for what is behind it. Having no neighbors left doesn't.
 func test_ranks_walled() -> void:
 	var sim := _survival()
-	sim.war.attacks = 1
+	sim.ranked_on = [1]
 	var store := _built(sim, Defs.STOREHOUSE)
 	store.cell = Tasks.gathering_cell(sim)
 	_built(sim, Defs.LUMBER_CAMP, 40)

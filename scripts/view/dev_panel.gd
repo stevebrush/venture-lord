@@ -349,7 +349,7 @@ func _add_goods() -> void:
 	_seed = _stock_row("Seed corn", 2, func(count: int) -> void:
 		ordered.emit({"type": "dev_stock", "good": B.Good.SEED, "count": count})
 	)
-	var fields := _row("Corn fields")
+	var fields := _row("Fields")
 	_add_button(fields, "Ripen now", func() -> void: ordered.emit({"type": "dev_ripen"}))
 	_copper = _stock_row("Copper", 20, func(count: int) -> void:
 		ordered.emit({"type": "dev_copper", "count": count})

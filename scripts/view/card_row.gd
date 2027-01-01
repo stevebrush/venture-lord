@@ -23,14 +23,14 @@ const SHOP := " They take a workshop."  ## What a wheelwright or a joiner brings
 
 ## What each is called, if it isn't somebody, what they bring, and the building to show.
 const SAYS := {
-	Cards.Card.SMOKER: ["", "A smokehouse, where fish and venison are made to keep.", Defs.SMOKEHOUSE],
+	Cards.Card.SMOKER: ["", "Your smokehouses do twice as much, for the same wood.", Defs.SMOKEHOUSE],
 	Cards.Card.STOREKEEPER: ["", "Tight casks and cats for your storehouses. Half as much spoils, and rats get half as much.", Defs.STOREHOUSE],
 	Cards.Card.BAKER: ["", "Ovens. A cook fire by a well can become a kitchen, with better meals.", Defs.KITCHEN],
 	Cards.Card.MASON: ["", "Stone round wells, which keeps them fit to drink in summer. And brick, for homes with clapboard walls.", Defs.WELL],
 	Cards.Card.SURGEON: ["", "Can make a sick tent into a sick house, with nurses. Fewer of the sick die there.", Defs.SICK_HOUSE],
-	Cards.Card.BREWER: ["", "A public house. Ale and good company lift the spirits of all who live near.", Defs.PUBLIC_HOUSE],
+	Cards.Card.BREWER: ["", "Brews ale from your wheat. An evening at a public house does twice as much good with it.", Defs.PUBLIC_HOUSE],
 	Cards.Card.CHAPLAIN: ["", "Can make a meeting house into a chapel, where people can marry, and reads the prayers in it.", Defs.CHAPEL],
-	Cards.Card.CONSTABLE: ["", "A watch house. Its men go round the stores, catch thieves, and clear up after them.", Defs.WATCH_HOUSE],
+	Cards.Card.CONSTABLE: ["", "Trains your watchmen, who then catch thieves from half as far off again.", Defs.WATCH_HOUSE],
 	Cards.Card.WHEELWRIGHT: ["", "Carts for a lumber camp or tar kiln, which bring in five loads at a time.", Defs.LUMBER_CAMP],
 	Cards.Card.JOINER: ["", "Clapboard walls for bunkhouses and huts, which then burn a third less wood.", Defs.BUNKHOUSE],
 	Cards.Card.THATCHER: ["", "Cabins for stages and camps far from town. With beds there, more people choose the work, and they sleep warm in winter.", Defs.HUNTING_CAMP],
@@ -38,7 +38,7 @@ const SAYS := {
 	Cards.Card.GUNNER: ["", "A cannon, for one of your bulwarks. It breaks up great raids, but the neighbors won't like it.", Defs.PALISADE],
 	Cards.Card.INTERPRETER: ["", "Lives with the neighbors, and says what they hold against you. Gifts please them twice as much.", ""],
 	Cards.Card.TURNER: ["", "A nine-pin court. Half as good as a public house, but with no ale to brew, and a match every Saturday.", Defs.NINE_PINS],
-	Cards.Card.PLANTERS: ["", "Comes with his wife. They, and any couple after them, can build a homestead and live off it.", Defs.HOMESTEAD],
+	Cards.Card.PLANTERS: ["", "Comes with his wife. They show others how, and every homestead sends half as much again to your stores.", Defs.HOMESTEAD],
 	Cards.Card.GROWER: ["", "Tobacco, for your fields. It takes 8 people to a field and nobody can eat it, but every ship buys it.", Defs.FIELD],
 	Cards.Card.SEED: ["Seed", "Enough of every crop for %d more fields." % Cards.SEED, Defs.FIELD],
 	Cards.Card.COPPER: ["Copper", "%d more pieces, to trade with the neighbors." % Cards.COPPER, Defs.LANDING],
@@ -58,7 +58,7 @@ func show_hand(sim: Colony, width: float) -> void:
 	buttons.clear()
 	var each_width := (width - GAP * (sim.hand.size() - 1)) / maxi(1, sim.hand.size())
 	for i in sim.hand.size():
-		_add(int(sim.hand[i]["card"]), sim.hand[i]["name"], i, each_width, Repairs.breaks_down(sim))
+		_add(int(sim.hand[i]["card"]), sim.hand[i]["name"], i, each_width, Repairs.can_break_down(sim))
 
 
 func _add(card: int, person: String, place: int, width: float, has_shops: bool) -> void:

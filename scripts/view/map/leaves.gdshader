@@ -35,6 +35,9 @@ void vertex() {
 	vec3 place = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float sway = sin(TIME * 1.1 + place.x * 0.7 + place.z * 0.9) + 0.5 * sin(TIME * 2.3 + VERTEX.y * 3.0 + place.x);
 	VERTEX.x += sway * 0.010 * VERTEX.y * VERTEX.y;
+	if (!is_grass) {
+		VERTEX.x += INSTANCE_CUSTOM.z * VERTEX.y;  // Somebody's axe has just struck it.
+	}
 	marked = INSTANCE_CUSTOM.x;
 	parted = is_grass ? 0.0 : INSTANCE_CUSTOM.y;
 	turned = 0.0;

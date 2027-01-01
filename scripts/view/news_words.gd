@@ -28,7 +28,6 @@ const MESSAGES := {
 	"hard_frost": 0,  ## Only if anyone is without a roof or a fire.
 	"fished_out": 0, "hunted_out": 0,  ## Move them.
 	"catch_bad": 60,  ## A smokehouse, or fewer people fishing.
-	"can_build": 0,  ## A new building, where no window says so.
 	"far_smoke": 0,  ## Somewhere new to go.
 }
 
@@ -76,6 +75,11 @@ static func is_message(sim: Colony, item: Dictionary, said_on: Dictionary[String
 	if not MESSAGES.has(kind) or kind == "hard_frost" and item["exposed"] == 0 or kind == "sick" and int(item["of"]) == Settler.Cause.CHANCE:
 		return false
 	return not said_on.has(kind) or MESSAGES[kind] == 0 or sim.day() - said_on[kind] >= MESSAGES[kind]
+
+
+static func ranked(item: Dictionary) -> String:
+	var rank := int(item["rank"])
+	return "Your %s is now a %s" % [Widgets.RANKS[rank - 1].to_lower(), Widgets.RANKS[rank].to_lower()]
 
 
 ## Whether there is still something to show the player.
@@ -238,11 +242,13 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 	elif item["kind"] == "river_salt":
 		lines.append("The river is starting to taste of salt.")
 		bad = true
+	elif item["kind"] == "ranked":
+		lines.append(" ".join([ranked(item) + ".", Widgets.RANK_BRINGS[int(item["rank"])]]))
 	elif item["kind"] == "can_build":
 		var names: Array = item["kinds"].map(func(kind: String) -> String: return String(Defs.DEFS[kind]["name"]).to_lower())
 		lines.append("New to build: %s." % ", ".join(names))
 	elif item["kind"] == "unlocked":
-		lines.append("You have seed corn. Now you can dig corn fields and plant it.")
+		lines.append("You have seed corn. Now you can dig fields and plant it.")
 	elif item["kind"] == "families":
 		lines.append("The first families are here. A woman with no other work keeps the house she lives in, and those in it are the healthier for it.")
 	elif FIELD_NEWS.has(item["kind"]):

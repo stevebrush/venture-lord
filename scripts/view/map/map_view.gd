@@ -275,6 +275,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	people.is_quiet = is_quiet
 	people.look_from(eye)
 	people.show_state(sim, between, delta, speed)
+	forest.shake(people.struck)
 	band.show_state(sim, camp.tents, between, delta, speed)
 	is_still = speed == 0.0
 	hogs.show_state(sim, delta, speed)

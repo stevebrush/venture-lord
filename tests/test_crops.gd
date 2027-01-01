@@ -22,7 +22,7 @@ func _with_field() -> Array:
 	sim.setup(42, place)
 	sim.needs_off = true
 	sim.apply_command({"type": "dev_reveal"})
-	sim.opened.append(Defs.FIELD)  # As if there had been a storehouse.
+	sim.ranked_on = [1]
 	var field: Building = null
 	for away in range(4, 24):
 		for along: int in [0, -8, 8, 16]:

@@ -260,6 +260,7 @@ func _is_seen(at: Vector3) -> bool:
 ## `between` is how far it is from the last tick to the next. `speed` is that of the
 ## game.
 func show_state(sim: Colony, between: float, delta: float, speed: float) -> void:
+	struck.clear()
 	var there: Dictionary[int, bool] = {}
 	_find_builders(sim)
 	mess.show_state(sim.tick_count)
@@ -504,6 +505,9 @@ func _show(sim: Colony, settler: Settler, figure: Figure, between: float, delta:
 		move = "cheer"
 		tool = ""
 	move(figure, move, rate if speed > 0.0 else 0.0)
+	if move == "chop" and settler.task == Settler.Task.CHOP and settler.path.is_empty() and figure.player.current_animation == "chop":
+		var since := fposmod(figure.player.current_animation_position - STRIKES_AT, figure.player.current_animation_length)
+		struck[settler.target] = struck.get(settler.target, 0.0) + LEANS * exp(-since * 7.0) * sin(since * 34.0)
 
 	var color: Color = IDLE[settler.id % IDLE.size()]
 	if sim.tick_count < settler.bandit_until:
@@ -561,6 +565,12 @@ func _toward_site(sim: Colony, settler: Settler) -> Vector2:
 		return Vector2.ZERO
 	var rect := site.rect()
 	return Vector2(settler.cell().clamp(rect.position, rect.end - Vector2i.ONE) - settler.cell())
+
+
+## How far a tree leans from a blow, for each unit of its height, and when in the swing the axe lands.
+const LEANS := 0.045
+const STRIKES_AT := 1.08
+var struck: Dictionary[Vector2i, float] = {}  ## The trees that are being cut, and how far each leans just now.
 
 
 func move(figure: Figure, move: String, rate: float) -> void:

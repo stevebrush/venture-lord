@@ -18,11 +18,12 @@ const Standing := preload("res://scripts/sim/standing.gd")
 enum Rank { CAMP, SETTLEMENT, TOWN, CHARTERED }
 enum Goal { STOREHOUSE, BEDS, PRAYER, FOOD, PEOPLE, CHAPEL, PUBLIC_HOUSE, HOMESTEADS, NOBODY_STARVED, WALLED, CARGOES }
 
-## What each rank takes, and how much of it. FOOD is in barrels. 0 for BEDS is one for everyone, and for WALLED all that should be.
+## What each rank takes, and how much of it: never anything that only opens with it (see build_tree.gd). So a settlement takes no food, as its
+## fields and hunters are what feeds it. FOOD is in barrels. 0 for BEDS is one for everyone, and for WALLED all that should be.
 const NEEDS := {
-	Rank.SETTLEMENT: {Goal.STOREHOUSE: 1, Goal.BEDS: 0, Goal.PRAYER: 1, Goal.FOOD: 250},
-	Rank.TOWN: {Goal.PEOPLE: 150, Goal.CHAPEL: 1, Goal.PUBLIC_HOUSE: 1, Goal.FOOD: 500},
-	Rank.CHARTERED: {Goal.PEOPLE: 220, Goal.HOMESTEADS: 5, Goal.NOBODY_STARVED: 365, Goal.CARGOES: 3, Goal.WALLED: 0},
+	Rank.SETTLEMENT: {Goal.STOREHOUSE: 1, Goal.BEDS: 0, Goal.PRAYER: 1},
+	Rank.TOWN: {Goal.PEOPLE: 150, Goal.CHAPEL: 1, Goal.FOOD: 500},
+	Rank.CHARTERED: {Goal.PEOPLE: 220, Goal.PUBLIC_HOUSE: 1, Goal.HOMESTEADS: 5, Goal.NOBODY_STARVED: 365, Goal.CARGOES: 3, Goal.WALLED: 0},
 }
 ## What the palisade of a chartered town has to protect. Farms and camps belong outside it.
 const TO_PROTECT: Array[String] = [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.HUT, Defs.CHAPEL]
@@ -143,6 +144,7 @@ static func promote(sim: Colony) -> void:
 	sim.ticked_lately += 1
 	if rank(sim) == Rank.CHARTERED and sim.ending == Standing.Ending.PLAYING:
 		sim.ending = Standing.Ending.CHARTERED
+	sim.tell({"kind": "ranked", "rank": rank(sim)})
 	Construction.note_opened(sim)
 	sim.revision += 1
 

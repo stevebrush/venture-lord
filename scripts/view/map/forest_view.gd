@@ -29,6 +29,7 @@ var _stumps: Dictionary[Vector2i, bool] = {}
 var _girdled: Dictionary[Vector2i, bool] = {}
 var _built_on: Dictionary[Vector2i, bool] = {}
 var _parted: Dictionary[Vector2i, bool] = {}  ## See part_for().
+var _shaken: Dictionary[Vector2i, float] = {}  ## How far each that is being cut leans just now, for its height.
 var marked: Dictionary[Vector2i, float] = {}  ## How strongly, from 0 to 1.
 
 
@@ -123,6 +124,17 @@ func part_for(rect: Rect2i, toward: Vector2) -> void:
 			_show_state(cell)
 
 
+## Has these trees lean so far, and no others. Call each frame.
+func shake(cells: Dictionary[Vector2i, float]) -> void:
+	var before := _shaken
+	_shaken = cells.duplicate()
+	for cell in before:
+		if not cells.has(cell):
+			_show_state(cell)
+	for cell in cells:
+		_show_state(cell)
+
+
 func top_of(cell: Vector2i) -> Vector3:
 	return _land.place(Vector2(cell)) + Vector3.UP * 1.3
 
@@ -142,7 +154,7 @@ func _show_state(cell: Vector2i) -> void:
 
 
 func _state_of(cell: Vector2i) -> Color:
-	return Color(marked.get(cell, 0.0), float(_parted.has(cell)), 0.0, 0.0)
+	return Color(marked.get(cell, 0.0), float(_parted.has(cell)), _shaken.get(cell, 0.0), 0.0)
 
 
 func _draw_chunk(chunk: Vector2i) -> void:

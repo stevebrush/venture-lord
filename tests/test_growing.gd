@@ -81,7 +81,7 @@ func test_growing_homes() -> void:
 	one.spouse = other.id
 	other.spouse = one.id
 	check(not Morale.complaints(sim, other).has(B.Complaint.NO_HOME), "a couple wants a homestead before anyone has thought of one")
-	sim.cards.append(Cards.Card.PLANTERS)
+	sim.ranked_on = [1, 2]
 	check(Morale.complaints(sim, other).has(B.Complaint.NO_HOME), "a couple doesn't want a homestead")
 	one.spouse = -1
 	other.spouse = -1
@@ -165,7 +165,6 @@ func test_growing_small_raids() -> void:
 	sim.war.asked = 1  # They have asked for something lately, so there is no more to say.
 	sim.war.asked_on = 60
 	check(War.may_raid(sim) and not War.is_at_war(sim), "they don't mind twenty buildings")
-	check(not War.has_begun(sim), "people think of walls with nothing to fear")
 	War.new_day(sim)
 	check(sim.war.battle == null, "they come at once")
 	sim.tick_count = sim.war.due * B.TICKS_PER_DAY
@@ -173,7 +172,6 @@ func test_growing_small_raids() -> void:
 	check_eq(sim.war.battle.size, W.RAID_SIZES[0], "how many come first")
 	check(sim.war.due >= sim.day() + W.RAIDS_APART.x and sim.war.due <= sim.day() + W.RAIDS_APART.y, "when they come next")
 	check(sim.war.notices.is_empty() and sim.war.next_raid < 0, "somebody sees them coming")
-	check(War.has_begun(sim), "nobody thinks of a palisade once they are here")
 	check(sim.war.battle.goes_on and not War.stops_the_clock(sim), "everything stops for so few")
 	check(sim.war.battle != null and sim.war.battle.kind != 0, "nobody comes")
 	check(not WarWords.under_attack(sim).is_empty(), "nothing is said")
@@ -186,7 +184,7 @@ func test_growing_small_raids() -> void:
 	check(sim.war.battle == null and sim.tick_count > began + 20, "no time passes while it goes on")
 	var given := sim.war.notices.map(func(each: Dictionary) -> int: return each["kind"])
 	check_eq(given, [WarState.Notice.RESULT, WarState.Notice.WALL], "what is said of it")
-	check(sim.war.is_only_advice(0) and not sim.war.is_only_advice(1), "which of them stops the game")
+	check(sim.war.is_only_advice(0) and sim.war.is_only_advice(1), "one of them stops the game")
 	check_eq(WarWords.notice(sim, sim.war.notices[1])["build"], Defs.PALISADE, "what it opens")
 	check(not WarWords.raided(sim, sim.war.notices[0]).is_empty(), "nothing is said of how it ended")
 
@@ -227,7 +225,7 @@ func test_growing_burned() -> void:
 		sim.tick_count += 1
 	check(sim.buildings.has(store) and store.broken and not Fire.is_burning(sim), "it is gone")
 	sim.buildings.erase(store)
-	sim.war.attacks = 1
+	sim.ranked_on = [1]
 	var made := Rings.round_the_camp(sim)
 	check_eq(sim.apply_command({"type": "raise_palisade", "corners": made.corners, "gates": made.gates, "bulwarks": made.bulwarks, "workers": [] as Array[int]}), "", "a wall")
 	var wall := Palisade.standing(sim)[0]

@@ -13,6 +13,7 @@ const Staff := preload("res://scripts/sim/staff.gd")
 const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Crime := preload("res://scripts/sim/crime.gd")
@@ -26,6 +27,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 
 
 const SEES := 9.0  ## Cells that a watchman sees a thief from, where they go round the whole town,
+const SEES_WITH_CONSTABLE := 14.0  ## The same once a constable has come.
 const LATELY := 3  ## and days that a place is the quieter for one having been there.
 
 
@@ -59,13 +61,17 @@ static func guard_of(sim: Colony, store: Building) -> Building:
 	return null
 
 
+static func sees(sim: Colony) -> float:
+	return SEES_WITH_CONSTABLE if Cards.has(sim, Cards.Card.CONSTABLE) else SEES
+
+
 static func _man_near(sim: Colony, store: Building) -> Building:
 	for house in sim.buildings:
 		if house.kind != Defs.WATCH_HOUSE or not Staff.is_place(sim, house) or house.broken:
 			continue
 		for id in sim.workers_at(house.id):
 			var man := sim.settler_by_id(id)
-			if man.sick == 0 and not man.refuses and Vector2(man.cell()).distance_to(store.middle()) <= SEES:
+			if man.sick == 0 and not man.refuses and Vector2(man.cell()).distance_to(store.middle()) <= sees(sim):
 				return house
 	return null
 

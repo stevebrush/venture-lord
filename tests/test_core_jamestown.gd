@@ -83,6 +83,8 @@ func test_core_start() -> void:
 	for kind: String in [Defs.CHAPEL, Defs.WELL, Defs.WORKSHOP]:
 		check(Construction.waits_for(sim, kind) != Defs.Unlock.NONE, "no %s while Newport is there" % kind)
 	check_eq(sim.opened, [Defs.LUMBER_CAMP] as Array[String], "only lumber camps")
+	check_eq([Construction.waits_for(sim, Defs.WELL), Construction.waits_for(sim, Defs.FIELD), Construction.waits_for(sim, Defs.HUT)], [Defs.Unlock.SAILING, Defs.Unlock.SHIP, Defs.Unlock.RANK], "what the others wait for")
+	check(not sim.news.any(func(each: Dictionary) -> bool: return each["kind"] == "can_build"), "it is told as news")
 	check(Ranks.goals(sim).is_empty(), "and nobody asks what rank it has")
 	check_eq(Orders.current(sim), [Orders.Order.LUMBER_CAMPS] as Array[Orders.Order], "what to do first, with no fort to finish")
 	var other := Colony.new()
@@ -99,7 +101,7 @@ func test_core_ships() -> void:
 	sim.tick()
 	check(sim.hand.is_empty() and sim.hogs == 0, "Newport sails, and leaves no more than he did")
 	check_eq(Construction.waits_for(sim, Defs.STOREHOUSE), Defs.Unlock.NONE, "after which there can be what a camp needs")
-	check_eq(Construction.waits_for(sim, Defs.MEETING_HOUSE), Defs.Unlock.STORE, "but no meeting house before a storehouse")
+	check_eq(Construction.waits_for(sim, Defs.FIELD), Defs.Unlock.SHIP, "but no field before the first ship")
 	_land(sim)
 	check_eq(sim.hand.size(), Cards.OFF_A_BIG_SHIP, "five off the first supply")
 	check_eq(sim.choices, Cards.STAY - 1, "of whom three may stay")
@@ -113,7 +115,8 @@ func test_core_ships() -> void:
 	check_eq(sim.ship.landings[2]["wives"], 1, "Mistress Forrest came with her husband")
 	check(sim.settlers.any(func(each: Settler) -> bool: return each.name == "Anne Burras" and each.is_woman), "and Anne Burras without one")
 	check(not sim.ship.trades, "nobody has tools for the sailors to buy")
-	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.RANK, "a camp burns no tar")
+	check_eq(Construction.waits_for(sim, Defs.TAR_KILN), Defs.Unlock.NONE, "what a settlement has comes with the first ship")
+	check_eq(Construction.waits_for(sim, Defs.HUT), Defs.Unlock.RANK, "what a town has comes with the rank")
 	sim.tar = 20
 	check(Orders.is_met(sim, Orders.Order.TAR), "and a cargo is enough")
 	var names := sim.settlers.map(func(each: Settler) -> String: return each.name)
@@ -271,14 +274,14 @@ func test_core_thieves() -> void:
 	var settler := sim.settlers[5]
 	settler.morale = 0
 	check_eq(Discipline.theft_odds(sim, settler), 0, "the odds before there is anything to be done")
-	check_eq(Construction.waits_for(sim, Defs.WATCH_HOUSE), Defs.Unlock.TROUBLE, "what a watch house waits for")
+	check_eq(Construction.waits_for(sim, Defs.WATCH_HOUSE), Defs.Unlock.NONE, "what a watch house waits for once Newport has gone")
 	_land_nobody(sim, Crime.FROM_AT_JAMESTOWN)
 	check(Discipline.theft_odds(sim, settler) > 0, "nobody ever steals")
 	sim.thefts = 1
 	sim.stolen_on = sim.day()
 	check_eq(Discipline.theft_odds(sim, settler), 0, "the odds the same day")
 	Warnings.new_day(sim)
-	check_eq(Construction.waits_for(sim, Defs.WATCH_HOUSE), Defs.Unlock.NONE, "what a watch house waits for after a theft")
+	check(not sim.warnings.any(func(each: Dictionary) -> bool: return int(each["kind"]) == Warnings.Kind.THEFT), "somebody stops the game for it")
 	_land_nobody(sim, Crime.FROM_AT_JAMESTOWN + Crime.APART)
 	check(Discipline.theft_odds(sim, settler) > 0, "nobody steals again")
 

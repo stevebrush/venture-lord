@@ -13,6 +13,7 @@ signal study_chosen(kind: String)
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const BuildTree := preload("res://scripts/sim/build_tree.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
@@ -44,25 +45,27 @@ const STUDIED := {
 	Defs.COOPERAGE: "a cooperage",
 }
 
-enum Tab { SHELTER, FOOD, ORDER, SERVICES }
+## By the trouble that they are an answer to.
+enum Tab { FOOD, WORK, LIVING, SAFETY }
 
-const TABS := {Tab.SHELTER: "Shelter", Tab.FOOD: "Food", Tab.ORDER: "Order", Tab.SERVICES: "Services"}
+const TABS := {Tab.FOOD: "Food", Tab.WORK: "Work", Tab.LIVING: "Living", Tab.SAFETY: "Safety"}
 const TAB_OF := {
-	Defs.LUMBER_CAMP: Tab.SHELTER, Defs.STOREHOUSE: Tab.SHELTER, Defs.BUNKHOUSE: Tab.SHELTER, Defs.HUT: Tab.SHELTER, Defs.HOMESTEAD: Tab.SHELTER,
-	Defs.CLAPBOARD_YARD: Tab.SHELTER, Defs.DIGGINGS: Tab.SHELTER, Defs.OUTPOST: Tab.SHELTER, Defs.HOUSE: Tab.SHELTER,
 	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.WATER_HOUSE: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
-	Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
-	Defs.FIELD: Tab.FOOD,
-	Defs.PALISADE: Tab.ORDER, Defs.WATCHTOWER: Tab.ORDER,
-	Defs.MEETING_HOUSE: Tab.ORDER, Defs.SAIL_CHURCH: Tab.ORDER, Defs.CHAPEL: Tab.ORDER, Defs.GRAVEYARD: Tab.SERVICES, Defs.WATCH_HOUSE: Tab.SERVICES,
-	Defs.PUBLIC_HOUSE: Tab.FOOD, Defs.NINE_PINS: Tab.ORDER, Defs.SICK_TENT: Tab.SERVICES, Defs.SICK_HOUSE: Tab.SERVICES, Defs.WORKSHOP: Tab.SERVICES, Defs.TAR_KILN: Tab.SHELTER,
+	Defs.FIELD: Tab.FOOD, Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
+	Defs.LUMBER_CAMP: Tab.WORK, Defs.STOREHOUSE: Tab.WORK, Defs.WORKSHOP: Tab.WORK, Defs.TAR_KILN: Tab.WORK, Defs.OUTPOST: Tab.WORK,
+	Defs.CLAPBOARD_YARD: Tab.WORK, Defs.DIGGINGS: Tab.WORK,
+	Defs.BUNKHOUSE: Tab.LIVING, Defs.HUT: Tab.LIVING, Defs.HOMESTEAD: Tab.LIVING, Defs.HOUSE: Tab.LIVING,
+	Defs.MEETING_HOUSE: Tab.LIVING, Defs.SAIL_CHURCH: Tab.LIVING, Defs.CHAPEL: Tab.LIVING, Defs.PUBLIC_HOUSE: Tab.LIVING, Defs.NINE_PINS: Tab.LIVING,
+	Defs.SICK_TENT: Tab.SAFETY, Defs.SICK_HOUSE: Tab.SAFETY, Defs.GRAVEYARD: Tab.SAFETY, Defs.WATCH_HOUSE: Tab.SAFETY, Defs.PALISADE: Tab.SAFETY, Defs.WATCHTOWER: Tab.SAFETY,
 }
 
 static var KINDS: Array[String] = Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS
 
-var tiles: Dictionary[String, Dictionary] = {}  ## Kind to its "button" and "picture".
+var tiles: Dictionary[String, Dictionary] = {}  ## Kind to its "button", "picture" and "dot".
 var tabs: Dictionary[int, Button] = {}
-var tab := Tab.SHELTER
+var _tab_dots: Dictionary[int, Control] = {}
+var tab := Tab.FOOD
+var fresh: Array[String] = []  ## What has opened since the player last looked, which has a red dot.
 var chosen := Defs.LUMBER_CAMP  ## The kind that is described.
 var build_button: Button
 var problem: Label  ## What has to happen before one can be thought of.
@@ -81,6 +84,8 @@ func _init() -> void:
 	super(true, Vector2(-SIDE, TOP))
 	_title.text = "Build"
 	tabs = Widgets.tabs(body, TABS, func(wanted: int) -> void: _turn_to(wanted as Tab))
+	for each in tabs:
+		_tab_dots[each] = Widgets.dot(tabs[each])
 	_add_engineer()
 	_strip = ScrollContainer.new()
 	_strip.custom_minimum_size = Vector2(WIDTH, STRIP_HEIGHT)
@@ -142,13 +147,23 @@ func _scroll_to_chosen() -> void:
 	_strip.ensure_control_visible(tiles[chosen]["button"])
 
 
-## Opens at the first tab, whatever was last looked at, or at a kind of building.
+## Opens at the first tab with something that can be built, whatever was last looked at, or at a kind of building. What is new goes first.
 func open(at := "") -> void:
 	show()
-	if at == "":
-		_turn_to(TABS.keys()[0])
+	if at == "" and not fresh.is_empty():
+		choose(_first_new())
+	elif at == "":
+		var ready := TABS.keys().filter(func(each: Tab) -> bool: return KINDS.any(func(kind: String) -> bool: return TAB_OF[kind] == each and Construction.waits_for(_sim, kind) == Defs.Unlock.NONE))
+		_turn_to(ready[0] if not ready.is_empty() else TABS.keys()[0])
 	else:
 		choose(at)
+
+
+## What is new and comes first, by the tabs.
+func _first_new() -> String:
+	var those := _in_order().filter(func(kind: String) -> bool: return fresh.has(kind))
+	var first := those.map(func(kind: String) -> int: return TAB_OF[kind]).min() as int
+	return those.filter(func(kind: String) -> bool: return TAB_OF[kind] == first)[0]
 
 
 func _turn_to(wanted: Tab) -> void:
@@ -158,22 +173,27 @@ func _turn_to(wanted: Tab) -> void:
 			return
 
 
-## What isn't shown at all yet: whatever there has been no cause to think of. So all that is
+## What isn't shown at all yet where there is an engineer: whatever there has been no cause to think of. So all that is
 ## grayed out is for the engineer to work out, or has been spoken of and needs a ship.
-const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.HOGS, Defs.Unlock.TOLD, Defs.Unlock.WAR, Defs.Unlock.SPRING, Defs.Unlock.RAID, Defs.Unlock.CARD, Defs.Unlock.RANK]
+const HIDDEN: Array[Defs.Unlock] = [Defs.Unlock.LATER, Defs.Unlock.SEED, Defs.Unlock.DEATH, Defs.Unlock.TROUBLE, Defs.Unlock.GOLD, Defs.Unlock.HOGS, Defs.Unlock.TOLD, Defs.Unlock.WAR, Defs.Unlock.SPRING, Defs.Unlock.RAID]
 
 
 func _is_offered(kind: String) -> bool:
 	var waits := Construction.waits_for(_sim, kind)
+	if _sim.picks_work:  # All that there will ever be, so that the player can plan for it.
+		return BuildTree.is_there(_sim, kind)
 	return waits not in HIDDEN and (waits != Defs.Unlock.SHIP or Research.is_suggested(_sim, kind))
 
 
-## Every kind of building: those that can be built, with the newest last, and then the rest.
+## Every kind of building: those that can be built, with the newest last, and then the rest. Where people choose their own work, the
+## order is always that of build_tree.gd.
 func _in_order() -> Array[String]:
 	var ready: Array[String] = []
 	var locked: Array[String] = []
-	for kind in KINDS:
+	for kind in BuildTree.kinds() + KINDS.filter(func(each: String) -> bool: return not BuildTree.kinds().has(each)) if _sim.picks_work else KINDS:
 		(ready if Construction.waits_for(_sim, kind) == Defs.Unlock.NONE else locked).append(kind)
+	if _sim.picks_work:
+		return ready + locked
 	var places: Dictionary[String, int] = {}
 	for i in KINDS.size():  # Whatever only the testing controls have opened comes after.
 		var opened := _sim.opened.find(KINDS[i])
@@ -189,6 +209,7 @@ func refresh(sim: Colony) -> void:
 	for each in tabs:
 		tabs[each].set_pressed_no_signal(each == tab)
 		tabs[each].visible = KINDS.any(func(kind: String) -> bool: return TAB_OF[kind] == each and _is_offered(kind))
+		_tab_dots[each].visible = fresh.any(func(kind: String) -> bool: return TAB_OF[kind] == each)
 	var order := _in_order()
 	for i in order.size():
 		var button: Button = tiles[order[i]]["button"]
@@ -199,6 +220,7 @@ func refresh(sim: Colony) -> void:
 		var is_locked := Construction.waits_for(sim, kind) != Defs.Unlock.NONE
 		tile["button"].visible = TAB_OF[kind] == tab and _is_offered(kind)
 		tile["button"].set_pressed_no_signal(kind == chosen)
+		tile["dot"].visible = fresh.has(kind)
 		tile["picture"].modulate = LOCKED if is_locked else Color.WHITE
 	_show_engineer()
 	_describe()
@@ -260,7 +282,7 @@ func _describe() -> void:
 	if Research.can_study(_sim, chosen):
 		_offer_study()
 		return
-	var waits: String = Widgets.waits_for(Construction.waits_for(_sim, chosen))[1]
+	var waits: String = Widgets.opens_when(_sim, chosen)
 	if waits == "" and chosen == Defs.HOMESTEAD and Homesteads.couple_free(_sim).is_empty():
 		waits = "It takes a couple with no homestead yet."
 	problem.text = waits
@@ -345,4 +367,4 @@ func _add_tile(line: Container, kind: String) -> Dictionary:
 	button.tooltip_text = Defs.DEFS[kind]["name"]
 	for part: Control in [column, picture]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return {"button": button, "picture": picture}
+	return {"button": button, "picture": picture, "dot": Widgets.dot(button)}

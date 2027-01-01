@@ -25,7 +25,7 @@ const HOLDS := 5  ## Loads of lumber. A tree gives 9, so they go to it twice. Or
 
 ## Whether there is a workshop, where one can be built at all. At Jamestown a wheelwright or a joiner does without.
 static func has_shop(sim: Colony) -> bool:
-	return sim.picks_work and (not Repairs.breaks_down(sim) or sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WORKSHOP and each.done))
+	return sim.picks_work and (not Repairs.can_break_down(sim) or sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.WORKSHOP and each.done))
 
 
 ## Whether a camp could have some, and has none yet.

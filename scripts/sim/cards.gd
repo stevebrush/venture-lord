@@ -11,6 +11,7 @@ const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const BuildTree := preload("res://scripts/sim/build_tree.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -38,16 +39,17 @@ enum Card { SMOKER, STOREKEEPER, BAKER, MASON, BREWER, CHAPLAIN, CONSTABLE, WHEE
 ## What each is an answer to.
 enum Trouble { FOOD, HEALTH, SPIRITS, WOOD, NEIGHBORS, WORK }
 
-## "opens" is a kind of building. The rest open a button in the window of one that stands, and "makes" is what that turns it into.
+## "opens" is a kind of building that there can't be without them. Everything else opens with the colony's rank: see build_tree.gd. The rest
+## make better what stands, by themselves or with a button in its window, and "makes" is what that turns it into.
 const CARDS := {
-	Card.SMOKER: {"for": Trouble.FOOD, "trade": "smoker", "opens": Defs.SMOKEHOUSE},
+	Card.SMOKER: {"for": Trouble.FOOD, "trade": "smoker"},
 	Card.STOREKEEPER: {"for": Trouble.FOOD, "trade": "storekeeper"},
 	Card.BAKER: {"for": Trouble.FOOD, "trade": "baker", "skill": B.Skill.BAKER},
 	Card.MASON: {"for": Trouble.HEALTH, "trade": "mason", "skill": B.Skill.CARPENTER},
 	Card.SURGEON: {"for": Trouble.HEALTH, "trade": "surgeon", "makes": Defs.SICK_HOUSE},
-	Card.BREWER: {"for": Trouble.SPIRITS, "trade": "brewer", "opens": Defs.PUBLIC_HOUSE},
+	Card.BREWER: {"for": Trouble.SPIRITS, "trade": "brewer"},
 	Card.CHAPLAIN: {"for": Trouble.SPIRITS, "trade": "chaplain", "skill": B.Skill.CHAPLAIN, "makes": Defs.CHAPEL},
-	Card.CONSTABLE: {"for": Trouble.SPIRITS, "trade": "constable", "opens": Defs.WATCH_HOUSE},
+	Card.CONSTABLE: {"for": Trouble.SPIRITS, "trade": "constable"},
 	Card.WHEELWRIGHT: {"for": Trouble.WOOD, "trade": "wheelwright", "skill": B.Skill.CARPENTER},
 	Card.JOINER: {"for": Trouble.WOOD, "trade": "joiner", "skill": B.Skill.CARPENTER},
 	Card.THATCHER: {"for": Trouble.WOOD, "trade": "thatcher", "skill": B.Skill.CARPENTER},
@@ -55,7 +57,7 @@ const CARDS := {
 	Card.GUNNER: {"for": Trouble.NEIGHBORS, "trade": "gunner"},
 	Card.INTERPRETER: {"for": Trouble.NEIGHBORS, "trade": "interpreter"},
 	Card.TURNER: {"for": Trouble.SPIRITS, "trade": "turner", "skill": B.Skill.CARPENTER, "opens": Defs.NINE_PINS},
-	Card.PLANTERS: {"for": Trouble.FOOD, "trade": "planter", "opens": Defs.HOMESTEAD},
+	Card.PLANTERS: {"for": Trouble.FOOD, "trade": "planter"},
 	Card.GROWER: {"for": Trouble.WORK, "trade": "tobacco grower"},
 }
 ## Those who only offer to a settlement (see ranks.gd), so that what keeps people alive comes first.
@@ -77,11 +79,6 @@ const COOL := Vector2i(9, 1)
 const LAY_IN_FROM := Vector2i(10, 1)  ## and when there should be something to do about food for the winter.
 const LAY_IN_BY := Vector2i(12, 1)
 
-## What waits for the first of something else to stand, so that the first days have only a few things to build.
-const AFTER := {Defs.WELL: Defs.COOK_FIRE, Defs.FIELD: Defs.STOREHOUSE, Defs.MEETING_HOUSE: Defs.STOREHOUSE}
-## What people think of for themselves once it is wanted: when an adviser brings it up. See warnings.gd.
-const THOUGHT_OF: Array[String] = [Defs.WORKSHOP, Defs.HUNTING_CAMP, Defs.SICK_TENT]
-
 
 static func has(sim: Colony, card: Card) -> bool:
 	return sim.unlock_all or sim.cards.has(card)
@@ -95,47 +92,6 @@ static func who_brings(kind: String) -> int:
 	return -1
 
 
-## Whether an adviser has brought it up.
-static func _is_thought_of(sim: Colony, kind: String) -> bool:
-	return sim.warnings.any(func(given: Dictionary) -> bool: return given.get("building", "") == kind)
-
-
-## What has to happen before a kind of building can be started, or NONE.
-static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
-	if kind in Defs.NOT_THERE or kind == Defs.COOPERAGE or kind == Defs.WORKSHOP and not Repairs.breaks_down(sim) or kind in [Defs.PUBLIC_HOUSE, Defs.NINE_PINS] and not PublicHouse.are_there(sim):
-		return Defs.Unlock.LATER
-	if sim.unlock_all:
-		return Defs.Unlock.NONE
-	if Story.is_opening(sim) and kind not in Story.EARLY:
-		return Defs.Unlock.LATER
-	if kind == Defs.WATCH_HOUSE and sim.ship.is_real:  # Ships are so few there that nobody could do anything about a thief for months.
-		return Defs.Unlock.NONE if _is_thought_of(sim, kind) or sim.opened.has(kind) or Orders.current(sim).has(Orders.Order.WATCH) else Defs.Unlock.TROUBLE
-	var who := who_brings(kind)
-	if who >= 0:
-		return Defs.Unlock.NONE if has(sim, who as Card) else Defs.Unlock.CARD
-	if kind == Defs.WORKSHOP and not sim.opened.has(kind) and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BUNKHOUSE and each.done):
-		return Defs.Unlock.TROUBLE
-	if kind in THOUGHT_OF:
-		return Defs.Unlock.NONE if _is_thought_of(sim, kind) else Defs.Unlock.TROUBLE
-	if AFTER.has(kind) and not sim.opened.has(kind):  # Once open, they stay so.
-		if not sim.buildings.any(func(each: Building) -> bool: return each.kind == AFTER[kind] and each.done):
-			return Defs.Unlock.FIRE if AFTER[kind] == Defs.COOK_FIRE else Defs.Unlock.STORE
-	match kind:
-		Defs.HUT, Defs.OUTPOST:  # Until then a bunkhouse is the one place to sleep, and a camp has enough to do where it is.
-			return Defs.Unlock.NONE if Ranks.rank(sim) >= Ranks.Rank.TOWN or sim.opened.has(kind) else Defs.Unlock.RANK
-		Defs.TAR_KILN:  # A camp has enough to do to feed itself.
-			return Defs.Unlock.NONE if Ranks.rank(sim) >= Ranks.Rank.SETTLEMENT or sim.opened.has(kind) else Defs.Unlock.RANK
-		Defs.GRAVEYARD:
-			return Defs.Unlock.DEATH if sim.dead.is_empty() else Defs.Unlock.NONE
-		Defs.PALISADE:
-			return Defs.Unlock.NONE if War.has_begun(sim) and not (Story.is_told(sim) and sim.war.attacks == 0) else Defs.Unlock.WAR
-		Defs.WATCHTOWER:
-			return Defs.Unlock.NONE if War.knows_towers(sim) else Defs.Unlock.RANK
-		Defs.DIGGINGS:
-			return Defs.Unlock.NONE if Lading.takes_ore(sim) else Defs.Unlock.GOLD
-	return Defs.Unlock.NONE
-
-
 # --- Dealing ---------------------------------------------------------------------
 
 
@@ -144,16 +100,24 @@ static func _is_of_use(sim: Colony, card: Card) -> bool:
 	if sim.cards.has(card) or card in SECOND and Ranks.rank(sim) < Ranks.Rank.SETTLEMENT:
 		return false
 	match card:
-		Card.BREWER, Card.TURNER, Card.ALE:
-			return PublicHouse.are_there(sim)
+		Card.BREWER, Card.ALE:
+			return _can_build(sim, Defs.PUBLIC_HOUSE)
+		Card.TURNER:  # Like a public house, for when there is time to play.
+			return PublicHouse.are_there(sim) and Ranks.rank(sim) >= Ranks.Rank.TOWN
+		Card.SMOKER:
+			return _can_build(sim, Defs.SMOKEHOUSE)
+		Card.PLANTERS:
+			return _can_build(sim, Defs.HOMESTEAD)
+		Card.SEED:
+			return _can_build(sim, Defs.FIELD)
 		Card.BAKER:
 			return not Water.wells(sim).is_empty()
 		Card.CONSTABLE:
-			return sim.thefts > 0 and not sim.ship.is_real
+			return sim.thefts > 0 and not sim.ship.is_real and _can_build(sim, Defs.WATCH_HOUSE)
 		Card.SURGEON:  # Mount Malady wasn't built at Jamestown until about 1611, so only the tent is known there.
-			return not sim.ship.is_real and waits_for(sim, Defs.SICK_TENT) == Defs.Unlock.NONE
+			return not sim.ship.is_real and sim.hands > 0 and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.SICK_TENT and each.done)
 		Card.WHEELWRIGHT, Card.JOINER:
-			return not Repairs.breaks_down(sim) or waits_for(sim, Defs.WORKSHOP) == Defs.Unlock.NONE
+			return not Repairs.can_break_down(sim) or _can_build(sim, Defs.WORKSHOP)
 		Card.THATCHER:
 			return sim.buildings.any(func(each: Building) -> bool: return Defs.CABINS.has(each.kind) and each.done)
 		Card.GUNNER:
@@ -161,6 +125,10 @@ static func _is_of_use(sim: Colony, card: Card) -> bool:
 		Card.INTERPRETER:
 			return sim.war.is_on and sim.neighbors.is_met and Town.stands(sim) and not War.is_at_war(sim)
 	return true
+
+
+static func _can_build(sim: Colony, kind: String) -> bool:
+	return BuildTree.waits_for(sim, kind) == Defs.Unlock.NONE
 
 
 ## How badly each trouble weighs on the colony, or soon will.
@@ -177,13 +145,11 @@ static func troubles(sim: Colony) -> Dictionary[Trouble, int]:
 	}
 
 
-## Those who are always there, until the player takes them, so that nobody waits for them in vain. The constable is once
-## anything has been stolen, and whoever grows tobacco once there is a town, with more people than work.
+## Those who are always there, until the player takes them, so that nobody waits for them in vain. Whoever grows
+## tobacco is once there is a town, with more people than work.
 ## A surgeon is while many are sick, so that a colony that turned one down can have another.
 static func _must_offer(sim: Colony) -> Array[Card]:
 	var those: Array[Card] = []
-	if _is_of_use(sim, Card.CONSTABLE) and sim.hands > 0:
-		those.append(Card.CONSTABLE)
 	if _is_of_use(sim, Card.GROWER) and Ranks.rank(sim) >= Ranks.Rank.TOWN:
 		those.append(Card.GROWER)
 	if _is_of_use(sim, Card.SURGEON) and sim.hands > 0 and those.size() < 2 and Health.count_ill(sim) * 100 >= STRICKEN * sim.settlers.size():
@@ -230,11 +196,9 @@ static func deal(sim: Colony, are_pleased: bool) -> void:
 				picked.append(left[trouble].pop_front())
 			break
 	var needed: Array[Card] = []  # So that nobody waits for years for what would mend it.
-	if Ranks.goals(sim).has(Ranks.Goal.PUBLIC_HOUSE) and left[Trouble.SPIRITS].has(Card.BREWER):
-		needed.append(Card.BREWER)
 	if sim.hands > 0 and left[Trouble.SPIRITS].has(Card.CHAPLAIN):
 		needed.append(Card.CHAPLAIN)
-	if not needed.is_empty() and not picked.has(Card.BREWER) and not picked.has(Card.CHAPLAIN):
+	if not needed.is_empty() and not picked.has(Card.CHAPLAIN):
 		var one := needed[sim.hands % needed.size()]
 		left[Trouble.SPIRITS].erase(one)
 		picked.append(one)

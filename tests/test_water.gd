@@ -198,7 +198,7 @@ func test_water_sickness_has_a_cause() -> void:
 	check_eq(sim.news.filter(func(each: Dictionary) -> bool: return each["kind"] == "sick").size(), 1, "news of two sick from one cause")
 	Health.fall_sick(sim, sim.settlers[2], Settler.Cause.WATER)
 	check_eq(sim.news.filter(func(each: Dictionary) -> bool: return each["kind"] == "sick").size(), 2, "news once there is another cause")
-	check_eq(Widgets.sick_counts(sim), "2 sick from the cold, 1 from foul water", "what it says of them")
+	check_eq(Widgets.sick_counts(sim), "2 sick from the cold, 1 from bad water", "what it says of them")
 
 
 func test_water_being_sick() -> void:

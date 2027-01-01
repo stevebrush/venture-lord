@@ -40,8 +40,9 @@ func _room(sim: Colony, kind: String, from := 10) -> Vector2i:
 
 
 func _begun(sim: Colony) -> Building:
+	sim.ranked_on = [1, 2]
 	Cards.take(sim, Cards.Card.PLANTERS, "Thomas Savage")
-	Construction.note_opened(sim)
+	sim.cards.clear()  # Only the two of them.
 	var none: Array[int] = []
 	var trees: Array[Vector2i] = []
 	check_eq(Construction.place_building(sim, Defs.HOMESTEAD, _room(sim, Defs.HOMESTEAD), none, trees), "", "placing one")

@@ -37,7 +37,6 @@ const Smoking := preload("res://scripts/sim/smoking.gd")
 const Health := preload("res://scripts/sim/health.gd")
 const Housing := preload("res://scripts/sim/housing.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
-const Ranks := preload("res://scripts/sim/ranks.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Hud := preload("res://scripts/view/hud.gd")
@@ -149,7 +148,6 @@ var _needs_road := false  ## Whether a place is only as good as it looks once a 
 var _needs_road_for := 0  ## what that was worked out for.
 var _saved_at := -1  ## The tick when it was last saved, or -1.
 var _evaluations_read := 0  ## How many judgments the player has seen.
-var _ranks_seen := 0
 var _knows_ending := false  ## Whether the player has been told how it ended.
 var _ships_met := 0  ## How many ships' arrivals the player has been told of.
 var _meetings_seen := 0  ## How many peoples the player has been introduced to.
@@ -229,7 +227,6 @@ func _ready() -> void:
 		_notices_read = sim.war.notices.size()
 		_evaluations_read = sim.evaluations.size()
 		_knows_ending = sim.ending in [Standing.Ending.SERVED, Standing.Ending.PRAISED, Standing.Ending.CHARTERED, Standing.Ending.WON]
-		_ranks_seen = sim.ranked_on.size()
 		_pages_read = sim.journal.size()
 		_hud.skip_news(sim)
 	_map.setup(sim)
@@ -398,6 +395,16 @@ func _ready() -> void:
 	_hud.window.spoilage_asked.connect(func() -> void:
 		_map.eye.locked = true
 		_hud.spoilage.open(sim)
+	)
+	_hud.window.dismantle_asked.connect(func(building: Building, words: String) -> void:
+		_map.eye.locked = true
+		_hud.dismantling.open(building.id, building.title(), words)
+	)
+	_hud.dismantling.answered.connect(func(id: int, yes: bool) -> void:
+		_map.eye.locked = false
+		if yes:
+			command({"type": "dismantle", "id": id})
+			close_window()
 	)
 	_hud.window.patch_asked.connect(func(pen: Building) -> void:
 		open_building(pen.id)
@@ -584,6 +591,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _hud.spoilage.visible and event.is_action_pressed("ui_cancel"):
 		_hud.spoilage.closed.emit()
+		return
+	if _hud.dismantling.visible and event.is_action_pressed("ui_cancel"):
+		_hud.dismantling.answer(false)
 		return
 	if _hud.seeds.visible and event.is_action_pressed("ui_cancel"):
 		_hud.seeds.closed.emit()
@@ -835,12 +845,6 @@ func _stop_for_player() -> bool:
 			_map.eye.look_at_place(Fort.middle_of(sim), aside)
 			_hud.journal.open(sim, entry)
 		_pages_read += 1
-	elif sim.ranked_on.size() > _ranks_seen and Ranks.rank(sim) != Ranks.Rank.CHARTERED:  # The last is an ending.
-		put_tool_away()
-		_clock = 0.0
-		_map.eye.locked = true
-		_ranks_seen = sim.ranked_on.size()
-		_hud.rank.open(sim)
 	elif sim.ship.landings.size() > _ships_met:
 		put_tool_away()
 		_clock = 0.0
@@ -2049,7 +2053,7 @@ func _is_ward_far(plan: Building) -> bool:
 
 ## Whether a building could go where it is, but wouldn't do as well as it might:
 ## food would spoil, or corn would do badly or not grow this year. What it would do to others is no fault of the place either: red
-## arrows and a line in the window say that. Foul water is no fault of the ground for a cook fire, as a well mends it.
+## arrows and a line in the window say that. Nor is a bed, food or church being far off, where people choose their own work: the bands show it. Foul water is no fault of the ground for a cook fire, as a well mends it.
 func _has_drawback(plan: Building) -> bool:
 	return _as_it_will_be(plan, _finds_drawback.bind(plan))
 
@@ -2063,7 +2067,9 @@ func _finds_drawback(plan: Building) -> bool:
 		plan.kind == Defs.HOMESTEAD and not Homesteads.is_good_place(sim, plan)
 	) or (
 		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
-	) or (plan.kind == Defs.TAR_KILN and Exports.stumps_near(sim, plan).size() * Exports.GIVES < Exports.CARGO) or (plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER] and Effectiveness.of_spot(sim, plan).any(
+	) or (plan.kind == Defs.TAR_KILN and Exports.stumps_near(sim, plan).size() * Exports.GIVES < Exports.CARGO) or (not sim.picks_work and plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (
+		sim.picks_work and plan.kind == Defs.FISHING_STAGE and Widgets.is_poor_fishing(sim, Fishing.fish_left(sim, plan))
+	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER] and Effectiveness.of_spot(sim, plan).any(
 		func(each: Dictionary) -> bool: return each["cost"] >= POOR_SPOT and not (each["why"] == Effectiveness.Why.FOUL_WATER and plan.kind in COOKING)
 	))
 

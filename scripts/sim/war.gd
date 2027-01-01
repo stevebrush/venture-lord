@@ -62,7 +62,7 @@ static func has_begun(sim: Colony) -> bool:
 ## great attack says nothing for them.
 static func knows_towers(sim: Colony) -> bool:
 	if sim.picks_work:  # A camp has no men to spare for one.
-		return sim.war.is_on and (Ranks.rank(sim) >= Ranks.Rank.TOWN or sim.opened.has(Defs.WATCHTOWER))
+		return sim.war.is_on and (Ranks.rank(sim) >= Ranks.Rank.TOWN or sim.unlock_all)
 	return sim.war.is_on and sim.war.notices.any(func(given: Dictionary) -> bool: return given["kind"] == WarState.Notice.TOWER)
 
 

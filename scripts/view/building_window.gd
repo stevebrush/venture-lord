@@ -9,6 +9,8 @@ signal plan_moved
 ## The list of people has closed. `chosen` is false if they backed out.
 signal workers_finished(workers: Array[int], chosen: bool)
 ## Something for the sim to do. See Colony.apply_command().
+## The player wants it taken down, and has to be asked. `words` say what becomes of it.
+signal dismantle_asked(building: Building, words: String)
 signal ordered(command: Dictionary)
 ## The player wants to change a palisade. See wall_tool.gd.
 signal wall_changed(wall: Building)
@@ -151,9 +153,6 @@ var _more: Button
 var _places: Label
 var _dismantle: Button
 var _bar_gap: Control
-var _question: VBoxContainer  ## Whether to take it down, in place of the buttons.
-var _question_text: Label
-var _asking := false
 var _roster: Roster
 var _planning: HBoxContainer
 var _build: Button
@@ -178,7 +177,6 @@ func _init() -> void:
 func show_building(sim: Colony, building: Building) -> void:
 	_sim = sim
 	_building = building
-	_asking = false
 	show_overview()
 
 
@@ -461,12 +459,7 @@ func _show_building_state() -> void:
 	_dismantle.visible = (_building.done or _building.is_ruin()) and _building.kind not in [Defs.LANDING, Defs.BULWARK]
 	_dismantle.disabled = why_not != ""
 	_dismantle.tooltip_text = why_not
-	_asking = _asking and why_not == ""
-	_question.visible = _asking
-	_bar.visible = _tab == Tab.OVERVIEW and not _asking and _bar.get_children().any(func(each: Control) -> bool: return each.visible and each != _bar_gap)
-	_asked.visible = _asked.visible and not _asking
-	if _asking:
-		_question_text.text = _dismantling_text()
+	_bar.visible = _tab == Tab.OVERVIEW and _bar.get_children().any(func(each: Control) -> bool: return each.visible and each != _bar_gap)
 
 
 ## Whether a sign's own words already say what the building is doing, or why it isn't.
@@ -841,15 +834,15 @@ func _finished_rows() -> Array[Dictionary]:
 	var signs := Asks.of(_sim, _building)
 	var before := Asks.drank_before(_sim, _building)
 	if before > 0:
-		sickened.append("%d still sick from foul water they drank earlier. The water is good now" % before)
+		sickened.append("%d still sick from bad water they drank earlier. The water is good now" % before)
 	for each in Health.sources(_sim) if _sim.picks_work else []:
 		if before > 0 and each["group"] == Health.Group.WATER:
 			continue
-		if each["place"] == _building.id and not signs.has(Signs.SICKENS[each["group"]]) and not (each["group"] == Health.Group.WATER and signs.has(Signs.Kind.NEEDS_WELL)):
+		if each["place"] == _building.id and not signs.has(Signs.SICKENS[each["group"]]) and not (each["group"] == Health.Group.WATER and (signs.has(Signs.Kind.NEEDS_WELL) or signs.has(Signs.Kind.POOR_WATER))):
 			sickened.append("%d caught it here" % each["count"] if each["group"] == Health.Group.CAUGHT else "%d still sick from %s" % [each["count"], Widgets.GROUPS[each["group"]]])
 	if not sickened.is_empty():
 		rows.append({"heading": "Sickness", "text": ", ".join(sickened)})
-	elif _sim.picks_work and _building.kind in Defs.SHARED_HOMES and not signs.any(func(kind: Signs.Kind) -> bool: return kind in Signs.SICKENS.values()):
+	elif _sim.picks_work and _building.kind in Defs.SHARED_HOMES and not signs.any(func(kind: Signs.Kind) -> bool: return kind in Signs.SICKENS.values() or kind == Signs.Kind.POOR_WATER):
 		rows.append({"heading": "Sickness", "text": "Nobody has caught any here"})
 	if _building.kind == Defs.WELL:
 		rows.append({"heading": "Water", "text": _well_text()})
@@ -961,6 +954,8 @@ func _ale_rows() -> Array[Dictionary]:
 		text += ", and %s from England" % Widgets.casks(_sim.casks)
 	elif _building.ale == 0:
 		text += ". People still come, for less"
+	if not PublicHouse.can_brew(_sim):
+		return [{"heading": "Ale", "text": text + "\nNobody knows how to brew more. A brewer may offer to stay off a ship"}]
 	if _building.is_dry:
 		text += "\nNobody brews, and the cooks use the wheat"
 	elif PublicHouse.lacks_wheat(_sim, _building):
@@ -1673,7 +1668,6 @@ func _open_workers() -> void:
 func _make_overview() -> void:
 	_tabs = Widgets.tabs(_overview, TABS, func(wanted: int) -> void:
 		_tab = wanted as Tab
-		_asking = false
 	)
 	_tab_line = _tabs[Tab.OVERVIEW].get_parent()
 	for tab: Tab in [Tab.SETTINGS, Tab.UPKEEP]:
@@ -1762,27 +1756,13 @@ func _add_buttons() -> void:
 	)
 	_bar.add_child(_stop)
 	_dismantle = Widgets.button("Dismantle")
-	_dismantle.pressed.connect(func() -> void: _asking = true)
+	_dismantle.pressed.connect(func() -> void: dismantle_asked.emit(_building, _dismantling_text()))
 	_bar.add_child(_dismantle)
 
 	_asked = HFlowContainer.new()
 	_asked.add_theme_constant_override("h_separation", 8)
 	_asked.add_theme_constant_override("v_separation", 8)
 	_overview.add_child(_asked)
-
-	_question = VBoxContainer.new()
-	_question.add_theme_constant_override("separation", 8)
-	_overview.add_child(_question)
-	_question_text = _paragraph()
-	_question.add_child(_question_text)
-	var answers := HBoxContainer.new()
-	_question.add_child(answers)
-	var yes := Widgets.button("Take it down")
-	yes.pressed.connect(func() -> void: ordered.emit({"type": "dismantle", "id": _building.id}))
-	answers.add_child(yes)
-	var no := Widgets.button("Keep it")
-	no.pressed.connect(func() -> void: _asking = false)
-	answers.add_child(no)
 
 
 ## A label that wraps to the width of the window.

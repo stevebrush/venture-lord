@@ -59,6 +59,7 @@ const Research := preload("res://scripts/sim/research.gd")
 const ReportWindow := preload("res://scripts/view/report_window.gd")
 const ShipWindow := preload("res://scripts/view/ship_window.gd")
 const SeedWindow := preload("res://scripts/view/seed_window.gd")
+const DismantleWindow := preload("res://scripts/view/dismantle_window.gd")
 const SpoilageWindow := preload("res://scripts/view/spoilage_window.gd")
 const StoresWindow := preload("res://scripts/view/stores_window.gd")
 const RoadWindow := preload("res://scripts/view/road_window.gd")
@@ -72,6 +73,7 @@ const WarWords := preload("res://scripts/view/war_words.gd")
 const WelcomeWindow := preload("res://scripts/view/welcome_window.gd")
 const PersonWindow := preload("res://scripts/view/person_window.gd")
 const ObjectivesView := preload("res://scripts/view/objectives_view.gd")
+const RankBanner := preload("res://scripts/view/rank_banner.gd")
 const NeedToggles := preload("res://scripts/view/need_toggles.gd")
 const PlaceWindow := preload("res://scripts/view/place_window.gd")
 const PeopleWindow := preload("res://scripts/view/people_window.gd")
@@ -134,6 +136,8 @@ const RANK_LOOKS := 4  ## Times a day, as it takes a while to work out what a wa
 var _counted := -Vector2i.ONE
 var _counted_at := -COUNTS_EVERY
 var objectives := ObjectivesView.new()
+var banner := RankBanner.new()
+var _opened_seen := -1  ## How many kinds of building there were when the player last looked at them.
 var veil := ColorRect.new()  ## Black over everything but the windows that stop the game.
 var is_farewell := false  ## Newport is sailing off, and nothing is to draw the eye from it.
 var _rank_seen := -Vector3i.ONE
@@ -143,6 +147,7 @@ var explore: ExploreWindow
 var report: ReportWindow
 var seeds: SeedWindow
 var spoilage: SpoilageWindow
+var dismantling := DismantleWindow.new()
 var ship: ShipWindow
 var dev: DevPanel  ## Null in builds for players.
 
@@ -196,6 +201,7 @@ func _ready() -> void:
 	root.add_child(veil)
 	root.add_child(objectives)
 	root.move_child(objectives, 0)
+	root.add_child(banner)
 	overview = OverviewMap.new()
 	overview.zoomed.connect(func(by: int) -> void: zoomed.emit(by))
 	needs = overview.needs
@@ -275,6 +281,7 @@ func _ready() -> void:
 	root.add_child(warning)
 	spoilage = SpoilageWindow.new()
 	root.add_child(spoilage)
+	root.add_child(dismantling)
 	seeds = SeedWindow.new()
 	root.add_child(seeds)
 	menu = MenuWindow.new()
@@ -315,8 +322,8 @@ func show_state(sim: Colony) -> void:
 	desk.refresh(sim)
 	_desk_button.set_pressed_no_signal(desk.visible)
 	_desk_dot.visible = desk.has_new_advice(sim)
-	_build_dot.visible = Research.is_idle(sim)
-	_build_button.tooltip_text = "See what can be built (B)%s" % ("\nThe engineer is waiting to be asked for something" if _build_dot.visible else "")
+	_mark_what_is_new(sim)
+	_build_button.tooltip_text = "See what can be built (B)%s" % (("\nThere is something new" if sim.picks_work else "\nThe engineer is waiting to be asked for something") if _build_dot.visible else "")
 	_desk_button.tooltip_text = "%s%s" % ["Your town, rules and advice (O)" if not Orders.are_given(sim) else "%s, rules and advice (O)" % ("Objectives" if Story.is_told(sim) else "Orders"), "\nYour advisers have something new to say" if _desk_dot.visible else ""]
 	stores.refresh(sim)
 	_stores_button.set_pressed_no_signal(stores.visible)
@@ -365,7 +372,8 @@ func _show_counts(sim: Colony) -> void:
 	_rank_plate.visible = sim.picks_work
 	var idle := Shifts.idle_and_off(sim)
 	var outside := sim.settlers.size() - Housing.housed(sim)
-	_count("beds", outside, "Everyone has a bed" if outside == 0 else "%s no bed" % ("1 person has" if outside == 1 else "%d people have" % outside), outside > 0)
+	_count("beds", sim.settlers.size(), "People, and beds. Everyone has one" if outside == 0 else "People, and beds. %s no bed" % ("1 person has" if outside == 1 else "%d people have" % outside), outside > 0)
+	_counts["beds"].text = "%d/%d" % [sim.settlers.size(), Housing.beds(sim)]
 	_count("idle", idle.x, "People with no work%s" % ("\nAnother %d are between shifts" % idle.y if idle.y > 0 else ""), false)
 
 
@@ -402,7 +410,7 @@ func _show_exploring(sim: Colony) -> void:
 
 ## Whether a window is up that the player has to answer before anything else.
 func is_telling() -> bool:
-	return [trade, welcome, report, evaluation, ending, chapter, rank, journal, ship, warning, fire, war, spoilage, seeds].any(func(each: Control) -> bool: return each.visible)
+	return [trade, welcome, report, evaluation, ending, chapter, rank, journal, ship, warning, fire, war, spoilage, dismantling, seeds].any(func(each: Control) -> bool: return each.visible)
 
 
 ## How dark it is over the map, from 0 to 1.
@@ -418,8 +426,11 @@ func _show_news(sim: Colony) -> void:
 	_news_seen = sim.news_count
 	messages.is_held = is_telling()
 	messages.is_hidden = is_farewell or chapter.visible
+	banner.is_held = is_telling() or is_farewell
 	if fresh <= 0:
 		return
+	if sim.picks_work:
+		_show_banner(sim, sim.news.slice(-fresh))
 	for entry in NewsWords.of(sim, sim.news.slice(-fresh)):
 		told.append(entry)
 		if NewsWords.is_message(sim, entry["item"], _said_on):
@@ -428,6 +439,36 @@ func _show_news(sim: Colony) -> void:
 	if told.size() > Colony.MOST_NEWS:
 		told = told.slice(-Colony.MOST_NEWS)
 	desk.told = told
+
+
+## A red dot for what has opened since the player last looked at what can be built.
+func _mark_what_is_new(sim: Colony) -> void:
+	if not sim.picks_work:
+		_build_dot.visible = Research.is_idle(sim)
+		return
+	if _opened_seen < 0 or _opened_seen > sim.opened.size():
+		_opened_seen = sim.opened.size()
+	_build_dot.visible = sim.opened.size() > _opened_seen
+	if build.visible and _build_dot.visible:  # They keep their dots until it is closed.
+		build.fresh.append_array(sim.opened.slice(_opened_seen))
+		_opened_seen = sim.opened.size()
+		_build_dot.hide()
+	elif not build.visible:
+		build.fresh.assign(sim.opened.slice(_opened_seen))
+
+
+## What the colony has become, or only what is new to build.
+func _show_banner(sim: Colony, items: Array[Dictionary]) -> void:
+	var title := ""
+	var kinds := 0
+	for item in items:
+		if item["kind"] == "ranked" and int(item["rank"]) < Ranks.Rank.CHARTERED:  # That one is an ending.
+			title = NewsWords.ranked(item)
+		elif item["kind"] == "can_build":
+			kinds += item["kinds"].size()
+			title = "New to build" if title == "" else title
+	if title != "":
+		banner.say(title, "" if kinds == 0 else "1 new building" if kinds == 1 else "%d new buildings" % kinds)
 
 
 ## All that the news at the bottom says, or is about to.

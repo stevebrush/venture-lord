@@ -13,6 +13,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const BuildTree := preload("res://scripts/sim/build_tree.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
@@ -28,7 +29,7 @@ const UNAIDED: Array[String] = [Defs.WATCH_HOUSE, Defs.SMOKEHOUSE]
 ## Whether this can be built as far as he is concerned.
 static func is_known(sim: Colony, kind: String) -> bool:
 	if sim.picks_work:  # There is no engineer. See cards.gd.
-		return Cards.waits_for(sim, kind) == Defs.Unlock.NONE
+		return BuildTree.waits_for(sim, kind) == Defs.Unlock.NONE
 	return sim.studied.get(kind, 0) >= _days(kind)
 
 

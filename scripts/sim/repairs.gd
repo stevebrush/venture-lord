@@ -6,7 +6,7 @@ extends RefCounted
 ## They go round inspecting the rest as often as the player says for each building.
 ## One left broken for too long is a ruin, and only the player can have it built again.
 ##
-## None of it is so at Jamestown (`breaks_down()`): nothing wears out there and there are no carpenters. What raiders burn is
+## None of it is so at Jamestown, nor in a camp (`breaks_down()`): nothing wears out there and there are no carpenters. What raiders burn is
 ## shut until the player has it rebuilt, by whoever will build.
 
 const Tally := preload("res://scripts/sim/tally.gd")
@@ -23,6 +23,7 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
+const Ranks := preload("res://scripts/sim/ranks.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
@@ -42,7 +43,7 @@ const WEARS := {
 }
 const RISK := 8000  ## Out of 100000: the chance in a day that one with no reliability left breaks down. It goes by the square of what is lost.
 const SOUND := 50  ## With no more lost than this it can't.
-const NEW_FOR := 30  ## Nor in so many days after it was built.
+const NEW_FOR := 30  ## Nor in so many days after it was built, or the camp became a settlement.
 const OFTEN: Array[int] = [10, 20, 40, NEVER]  ## Days between inspections that the player can choose from.
 const NEVER := 0
 const LATE := 5  ## Days past its time, before the workshop says that it is behind.
@@ -64,9 +65,19 @@ const HANDS := 1  ## Inspecting one building,
 const URGENT_HANDS := 4  ## or fixing it, or building it anew.
 
 
-## Whether buildings break down by themselves in this game, and there are carpenters for it.
-static func breaks_down(sim: Colony) -> bool:
+## Whether buildings ever break down by themselves in this game, and there can be carpenters for it.
+static func can_break_down(sim: Colony) -> bool:
 	return sim.picks_work and not sim.ship.is_real
+
+
+## Whether they do yet. A camp can have no workshop, so nothing wears out there, and what raiders burn is the player's to have rebuilt.
+static func breaks_down(sim: Colony) -> bool:
+	return can_break_down(sim) and (sim.unlock_all or Ranks.rank(sim) >= Ranks.Rank.SETTLEMENT)
+
+
+## Days since a building could first break down: since it was built, or since the camp became a settlement, so that there is time for a workshop.
+static func _at_risk_for(sim: Colony, building: Building) -> int:
+	return sim.day() - maxi(building.built_on, sim.ranked_on[0] if not sim.ranked_on.is_empty() else 0)
 
 
 static func wears(building: Building) -> bool:
@@ -80,6 +91,9 @@ static func new_day(sim: Colony) -> void:
 	for building in sim.buildings:
 		if building.is_ruin():
 			begin_again(sim, building)
+		elif building.broken and building.wear < FULL and can_break_down(sim) and not breaks_down(sim):  # From a game saved when a camp's did.
+			building.wear = 0
+			_open_again(sim, building)
 		elif wears(building) and breaks_down(sim):
 			building.wear = clampi(building.wear + int(WEARS[building.kind]), stays(sim, building), FULL)
 			while not building.down_days.is_empty() and building.down_days[0] <= sim.day() - LATELY:
@@ -88,7 +102,7 @@ static func new_day(sim: Colony) -> void:
 				_count_down(sim, building)
 				if sim.day() >= building.broke_on + RUIN_AFTER and building.kind not in NEVER_FALL and building.renewed == 0 and not building.renewing:
 					fall_in(sim, building)
-			elif sim.day() - building.built_on >= NEW_FOR and not _is_busy(building) and sim.rng.randi_range(1, 100000) <= risk(building):
+			elif _at_risk_for(sim, building) >= NEW_FOR and not _is_busy(building) and sim.rng.randi_range(1, 100000) <= risk(building):
 				break_down(sim, building)
 
 

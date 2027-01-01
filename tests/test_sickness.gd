@@ -4,7 +4,6 @@ extends "res://tests/test_staff.gd"
 const Health := preload("res://scripts/sim/health.gd")
 const Asks := preload("res://scripts/view/asks.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
-const Widgets := preload("res://scripts/view/widgets.gd")
 
 
 func _runs(method_name: String) -> bool:
@@ -98,19 +97,16 @@ func test_sickness_old_water_goes() -> void:
 	check(Kitchens.pour(sim, fire, best) and fire.cooked == B.MEAL, "good meals are thrown out")
 
 
-## With one in ten sick, an adviser thinks of a tent for them. It takes a surgeon off a ship to make it a sick house, and one
-## always offers while there are many sick.
+## Anyone can put up a tent. It takes a surgeon off a ship to make it a sick house, and one always offers while there are many sick and a
+## tent for them.
 func test_sickness_tent() -> void:
 	var sim := _survival()
-	check_eq(Construction.waits_for(sim, Defs.SICK_TENT), Defs.Unlock.TROUBLE, "before anyone is sick")
-	sim.tick_count = 12 * B.TICKS_PER_DAY
-	sim.needs_off = false
+	check_eq(Construction.waits_for(sim, Defs.SICK_TENT), Defs.Unlock.NONE, "before anyone is sick")
+	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.LATER, "nobody builds a sick house from nothing")
 	for i in sim.settlers.size() / 4:
 		sim.settlers[i].sick = 99
-	_run(sim, 8)
-	sim.needs_off = true
-	check_eq(Construction.waits_for(sim, Defs.SICK_TENT), Defs.Unlock.NONE, "with many sick")
-	check_eq(Construction.waits_for(sim, Defs.SICK_HOUSE), Defs.Unlock.LATER, "nobody builds a sick house from nothing")
+	check(not Cards._is_of_use(sim, Cards.Card.SURGEON), "one offers with no tent")
+	_built(sim, Defs.SICK_TENT, 12)
 	sim.hands = 0
 	Cards.deal(sim, false)
 	check(not _dealt(sim).has(Cards.Card.SURGEON), "one comes with the first three")
@@ -186,4 +182,4 @@ func test_sickness_full_tents_ask_for_more() -> void:
 	check_eq(asked, [[Signs.Kind.NO_SICK_BED, near, Needs.without_a_bed(sim)]], "the signs")
 	check(Needs.without_a_bed(sim) >= 4, "everyone has a bed")
 	check_eq(Widgets.bedless(12), "Full. 12 more sick have no bed. Build 2 more tents", "what it says")
-	check(Widgets.not_for_a_tent(sim).contains("foul water"), "it doesn't say what a tent can't stop")
+	check(Widgets.not_for_a_tent(sim).contains("bad water"), "it doesn't say what a tent can't stop")

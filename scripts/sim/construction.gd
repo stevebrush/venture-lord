@@ -38,6 +38,7 @@ const Militia := preload("res://scripts/sim/militia.gd")
 const Morale := preload("res://scripts/sim/morale.gd")
 const Patience := preload("res://scripts/sim/patience.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const BuildTree := preload("res://scripts/sim/build_tree.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Research := preload("res://scripts/sim/research.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
@@ -54,8 +55,6 @@ const WaterHouse := preload("res://scripts/sim/water_house.gd")
 const Warnings := preload("res://scripts/sim/warnings.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-## What comes with a rank, or with a quarrel, whose windows show it.
-const WITH_A_RANK: Array[String] = [Defs.HUT, Defs.OUTPOST, Defs.TAR_KILN, Defs.PALISADE, Defs.WATCHTOWER]
 const Worship := preload("res://scripts/sim/worship.gd")
 
 
@@ -182,7 +181,7 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	if kind in Defs.FOR_NEEDS and not sim.picks_work or kind in Defs.NOT_THERE and sim.picks_work:
 		return Defs.Unlock.LATER
 	if sim.picks_work:
-		return Cards.waits_for(sim, kind)
+		return BuildTree.waits_for(sim, kind)
 	if sim.unlock_all:
 		return Defs.Unlock.NONE
 	if sim.ship.keeps_waiting(kind):
@@ -215,21 +214,17 @@ static func waits_for(sim: Colony, kind: String) -> Defs.Unlock:
 	return unlock
 
 
-## Remembers when each kind of building could first be built, so that the newest come last, and says so where no window does.
+## Remembers when each kind of building could first be built, so that what is new can be marked, and says so.
 static func note_opened(sim: Colony) -> void:
+	var is_first := sim.opened.is_empty()  # What was there from the start is no news.
 	var fresh: Array[String] = []
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		if not sim.opened.has(kind) and waits_for(sim, kind) == Defs.Unlock.NONE:
 			sim.opened.append(kind)
-			if not _has_a_window(sim, kind):
+			if Cards.who_brings(kind) < 0:  # The window for the ship shows those.
 				fresh.append(kind)
-	if sim.picks_work and sim.tick_count > 0 and not sim.unlock_all and not fresh.is_empty():
+	if sim.picks_work and not is_first and not sim.unlock_all and not fresh.is_empty():
 		sim.tell({"kind": "can_build", "kinds": fresh})
-
-
-## Whether a window that stops the game shows it as new: the one for a ship, a rank or an adviser.
-static func _has_a_window(sim: Colony, kind: String) -> bool:
-	return kind in WITH_A_RANK or kind in Warnings.BROUGHT_UP or Cards.who_brings(kind) >= 0
 
 
 ## Whether there is water right beside an area, at its corners too.

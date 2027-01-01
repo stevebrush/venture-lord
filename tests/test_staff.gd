@@ -2,7 +2,6 @@ extends "res://tests/test_cards.gd"
 ## A watch house, a workshop and a sick house, whose people the game counts out by the work there is.
 
 const Crime := preload("res://scripts/sim/crime.gd")
-const Discipline := preload("res://scripts/sim/discipline.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Shifts := preload("res://scripts/sim/shifts.gd")

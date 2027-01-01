@@ -1,6 +1,6 @@
 extends RefCounted
 ## On trial, in Survival (`sim.picks_work`): a house with benches, a hearth and somebody to serve, where those who live near
-## go for a treat, which lifts their spirits for a week. Its keepers brew ale out of wheat, and it lifts them more with ale than without. Whoever drinks
+## go for a treat, which lifts their spirits for a week. Once a brewer has come off a ship, its keepers brew ale out of wheat, and it lifts them more with ale than without. Whoever drinks
 ## that is better off when the water is foul. There is none at Jamestown.
 ##
 ## While one brews, the stores keep the wheat for it: the player says whether it is to be ale or bread. The colony lands
@@ -9,6 +9,7 @@ extends RefCounted
 const Tally := preload("res://scripts/sim/tally.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
+const Cards := preload("res://scripts/sim/cards.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -70,9 +71,14 @@ static func harm_left(sim: Colony, settler: Settler, harm: int) -> int:
 	return harm * WATER_HARMS / 100 if sim.day() < settler.ale_until else harm
 
 
+## Whether anyone knows how to brew. Until a brewer has come, there are only the casks from England.
+static func can_brew(sim: Colony) -> bool:
+	return Cards.has(sim, Cards.Card.BREWER)
+
+
 ## Whether the stores keep their wheat for brewing, and the cooks use it only when there is nothing else.
 static func wants_wheat(sim: Colony) -> bool:
-	return sim.picks_work and sim.buildings.any(func(each: Building) -> bool: return is_one(each) and each.done and not each.is_shut() and not each.is_dry)
+	return sim.picks_work and can_brew(sim) and sim.buildings.any(func(each: Building) -> bool: return is_one(each) and each.done and not each.is_shut() and not each.is_dry)
 
 
 static func is_full(house: Building) -> bool:
@@ -86,7 +92,7 @@ static func lacks_wheat(sim: Colony, house: Building) -> bool:
 
 ## Its keepers fetch what they need and brew while there is room for more. The rest of the time they serve.
 static func find_work(sim: Colony, settler: Settler, claims: Claims, house: Building) -> bool:
-	if house.is_dry or is_full(house):
+	if house.is_dry or is_full(house) or not can_brew(sim):
 		return false
 	var wheat := house.amount(B.Good.WHEAT)
 	if wheat == 0:

@@ -10,7 +10,7 @@ const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS, UPGRADE, OVERRUN, FOUL_WELL }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS, UPGRADE, OVERRUN, FOUL_WELL, POOR_WATER }
 
 ## Over a place of work that has none of one of the three nearby, while the map shows that one.
 const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH}
@@ -23,7 +23,7 @@ const GOOD := Palette.GOOD_SIGN
 const POOR := Palette.POOR_SIGN
 const BAD := Palette.BAD_SIGN
 const NEWS := Palette.NEWS_SIGN
-const WASTEFUL: Array[Kind] = [Kind.NOT_NEEDED, Kind.TOO_MUCH, Kind.SPOILED, Kind.FOUL_WELL]  ## Those that nothing stops for.
+const WASTEFUL: Array[Kind] = [Kind.NOT_NEEDED, Kind.TOO_MUCH, Kind.SPOILED, Kind.FOUL_WELL, Kind.POOR_WATER]  ## Those that nothing stops for.
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
 static var _made: Dictionary[Kind, Dictionary] = {}
@@ -80,6 +80,10 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _unprotected()
 			Kind.PARTY:
 				_made[kind] = _banner()
+			Kind.POOR_WATER:  # It makes few people sick.
+				var pen := _board(POOR)
+				_tap(pen)
+				_made[kind] = pen.finish()
 			Kind.SICK_WATER, Kind.SICK_AIR, Kind.SICK_COLD, Kind.SICK_CAUGHT:
 				_made[kind] = _sickens(kind)
 			Kind.UPGRADE:

@@ -20,6 +20,7 @@ const War := preload("res://scripts/sim/war.gd")
 
 const SPARES := 8  ## Barrels that they send in a year, from ordinary ground.
 const GOOD_GROUND := 100  ## Soil from which its place is a good one: half of it dark earth.
+const WITH_PLANTERS := 150  ## Percent of that, once planters off a ship have shown everyone how.
 const NO_CHURCH := 50  ## Percent of that, if there is nowhere near to pray.
 const PICKED_ON := Vector2i(10, 1)  ## The month and day that they send it.
 const GROWS := 100  ## Days that it has to have stood by then.
@@ -115,7 +116,8 @@ static func has_church(sim: Colony, place: Building, planned := false) -> bool:
 
 ## Barrels that they send in a year, by the ground that it is on. With no church near they have less heart for it.
 static func a_year(sim: Colony, place: Building, planned := false) -> int:
-	return maxi(1, SPARES * place.crop.soil / B.SOIL_ORDINARY * (100 if has_church(sim, place, planned) else NO_CHURCH) / 100)
+	var percent := (100 if has_church(sim, place, planned) else NO_CHURCH) * (WITH_PLANTERS if Cards.has(sim, Cards.Card.PLANTERS) else 100) / 100
+	return maxi(1, SPARES * place.crop.soil / B.SOIL_ORDINARY * percent / 100)
 
 
 ## Whether a place would be as good for one as could be asked: dark earth under half of it or more, and a church near.

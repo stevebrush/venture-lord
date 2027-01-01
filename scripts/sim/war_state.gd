@@ -8,7 +8,7 @@ const W := preload("res://scripts/sim/war_balance.gd")
 ## Things the player is told. Most of them stop the game.
 enum Notice { QUARREL, STRANGERS, RESULT, TALKS, WARNING, BROKE_WORD, LEFT, FRIENDS, TOWER, WALL }
 ## Those that bring nothing new to build or to do, and are only told on the Advice page.
-const ADVICE_ONLY: Array[Notice] = [Notice.STRANGERS, Notice.BROKE_WORD, Notice.LEFT, Notice.FRIENDS]
+const ADVICE_ONLY: Array[Notice] = [Notice.WALL, Notice.STRANGERS, Notice.BROKE_WORD, Notice.LEFT, Notice.FRIENDS]
 ## What has become of the neighbors' town. See town.gd.
 enum Town { STANDS, BURNED, GONE }
 

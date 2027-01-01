@@ -109,7 +109,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		for need: int in WANTING.size():
 			if settler.needs[need] < Needs.BARE:
 				add.call(WANTING[need], B.COMPLAINTS[WANTING[need]])
-		if Cards.has(sim, Cards.Card.PLANTERS) and not Homesteads.is_planter(sim, settler) and sim.settler_by_id(settler.spouse) != null:
+		if Ranks.rank(sim) >= Ranks.Rank.TOWN and not Homesteads.is_planter(sim, settler) and sim.settler_by_id(settler.spouse) != null:
 			add.call(B.Complaint.NO_HOME, B.COMPLAINTS[B.Complaint.NO_HOME])
 		if misses_chapel(sim) and Worship.has_lesser(sim):  # Those with nowhere at all to pray long for it anyway.
 			add.call(B.Complaint.NO_CHAPEL, B.COMPLAINTS[B.Complaint.NO_CHAPEL])

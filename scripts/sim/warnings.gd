@@ -46,10 +46,7 @@ const ADVICE_ONLY: Array[Kind] = [
 	Kind.HUNGRY, Kind.LOW_FOOD, Kind.SICK, Kind.ROT, Kind.RATS, Kind.NO_FIRE, Kind.GLOOM, Kind.WINTER, Kind.FIREWOOD, Kind.LONDON,
 	Kind.FISH_LEAVE, Kind.STURGEON, Kind.NEWCOMERS,
 ]
-## Where people choose their own work, only these bring up something new. The rest is there from the start, or comes with
-## somebody off a ship. See cards.gd.
-const BROUGHT_UP: Array[String] = Cards.THOUGHT_OF + [Defs.GRAVEYARD]
-const HUNT_FROM := Vector2i(9, 1)  ## When somebody thinks of hunting, or with fewer days of food than this.
+const HUNT_FROM := Vector2i(9, 1)  ## When somebody speaks of hunting, or with fewer days of food than this.
 const HUNT_BELOW := 20.0
 ## What comes before the rest: a thief, as each day without a watch costs more, and then news that is no trouble.
 const FIRST: Array[Kind] = [Kind.THEFT, Kind.GLUT, Kind.STURGEON, Kind.SAILORS, Kind.NEWCOMERS, Kind.ENGINEER]
@@ -69,7 +66,7 @@ static func new_day(sim: Colony) -> void:
 			continue
 		if BUILDS.has(kind) and sim.ship.keeps_waiting(BUILDS[kind]) and not TOLD_ANYWAY.has(kind):
 			continue
-		if sim.picks_work and BUILDS.has(kind) and BUILDS[kind] not in BROUGHT_UP and not (kind == Kind.THEFT and sim.ship.is_real):
+		if sim.picks_work and BUILDS.has(kind):  # Nothing that can be built waits for them there. They say it at the desk: see advice.gd.
 			continue
 		if not is_so(sim, kind):
 			continue
@@ -206,6 +203,8 @@ static func is_so(sim: Colony, kind: Kind) -> bool:
 			return is_near and homes_soon(sim) < sim.settlers.size() * 3 / 4
 		Kind.FIREWOOD:
 			return Winter.is_short(sim)
+		Kind.FISH_LEAVE when sim.picks_work:
+			return false  # HUNT says it.
 		Kind.FISH_LEAVE:  # At Jamestown, where there is little else to eat that winter.
 			return sim.ship.is_real and Calendar.is_in_season(sim.day(), B.WARN_FISH_LEAVE, B.FISH_RETURN) and not has(sim, Defs.HUNTING_CAMP, true)
 		Kind.SAILORS:
