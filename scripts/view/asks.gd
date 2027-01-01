@@ -20,6 +20,7 @@ const Repairs := preload("res://scripts/sim/repairs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
+const UpgradeStrip := preload("res://scripts/view/upgrade_strip.gd")
 const Water := preload("res://scripts/sim/water.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
@@ -31,7 +32,7 @@ const NAMES := {
 	Signs.Kind.NOT_NEEDED: "redundant", Signs.Kind.NEEDS_WOOD: "wood", Signs.Kind.NEEDS_SEED: "sow", Signs.Kind.TOO_MUCH: "much",
 	Signs.Kind.NEEDS_WELL: "well", Signs.Kind.NEEDS_MENDING: "mend",
 	Signs.Kind.SICK_WATER: "ill_water", Signs.Kind.SICK_AIR: "ill_air", Signs.Kind.SICK_COLD: "ill_cold", Signs.Kind.SICK_CAUGHT: "ill_caught",
-	Signs.Kind.NO_SICK_BED: "no_sick_bed", Signs.Kind.NO_MEALS: "no_meals",
+	Signs.Kind.NO_SICK_BED: "no_sick_bed", Signs.Kind.NO_MEALS: "no_meals", Signs.Kind.UPGRADE: "upgrade",
 }
 const MANY_HUNGRY := 3  ## So many who wait at a cook fire for a meal that isn't ready.
 const MANY_SICK := 3  ## So many who fell sick at one place, of one thing, before a sign says so. The map has all of them when asked.
@@ -52,6 +53,8 @@ static func all(sim: Colony, watered: Array[int]) -> Array[Array]:
 		for kind in _of(sim, building, known):
 			if kind != Signs.Kind.NEEDS_WELL or not watered.has(building.id):
 				asked.append([kind, building, known["bedless"] if kind == Signs.Kind.NO_SICK_BED else known["waiting"][building.id] if kind == Signs.Kind.NO_MEALS else _sick_there(sim, building, kind)])
+		if sim.picks_work and UpgradeStrip.is_offered(sim, building):  # Its window has the arrow by what can be added.
+			asked.append([Signs.Kind.UPGRADE, building, 0])
 	return asked
 
 

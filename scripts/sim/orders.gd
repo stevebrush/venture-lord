@@ -18,6 +18,7 @@ const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Fort := preload("res://scripts/sim/fort.gd")
+const Lading := preload("res://scripts/sim/lading.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Story := preload("res://scripts/sim/story.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
@@ -133,6 +134,19 @@ static func waits_for_ship(order: Order) -> bool:
 static func is_met(sim: Colony, order: Order) -> bool:
 	var count := progress(sim, order)
 	return count.x >= count.y
+
+
+## Whether it is too late to carry one out before the next ship: the ship that wanted gold has sailed, or is full of something else, or
+## too few are alive, as nobody else comes before she does.
+static func is_failed(sim: Colony, order: Order) -> bool:
+	if is_met(sim, order):
+		return false
+	match order:
+		Order.GOLD:
+			return not sim.ship.landings.is_empty() and not (Lading.is_loading(sim) and Lading.wants_gold(sim))
+		Order.SURVIVORS:
+			return sim.ship.landings.is_empty()
+	return false
 
 
 ## How much of an order is done, out of how much there is to do.

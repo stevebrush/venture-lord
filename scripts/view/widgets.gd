@@ -1491,12 +1491,17 @@ const BONUS := "Have %d loads of clapboard ready for the supply ship" % B.BONUS_
 
 ## One of them, ticked if it is done, with a note of how far it is.
 static func order_row(sim: Colony, order: int, is_met: bool, note: String, width: float) -> HBoxContainer:
-	return ticked_row(order_text(sim, order), is_met, note, width, is_met)
+	var row := ticked_row(order_text(sim, order), is_met, note, width, is_met or Orders.is_failed(sim, order))
+	if Orders.is_failed(sim, order):
+		row.get_child(1).add_theme_color_override("default_color", WAX)
+	return row
 
 
 ## What there is to say of how far along one is, such as "3 of 10".
 static func order_note(sim: Colony, order: int) -> String:
 	var count := Orders.progress(sim, order)
+	if order == Orders.Order.GOLD and Orders.is_failed(sim, order):
+		return "too late"
 	if order == Orders.Order.SURVIVORS:
 		return "%d alive" % count.x
 	return "" if count.y == 1 else "%d of %d" % [mini(count.x, count.y), count.y]

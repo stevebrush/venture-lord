@@ -201,12 +201,16 @@ static func terms_mean(sim: Colony, given: War.Terms) -> String:
 		return War.peace_problem(sim, given)
 	match given:
 		War.Terms.COPPER:
-			return "They would take it, and be content. You have %d." % sim.copper
+			return "%s You have %d." % ["No raids until %s." % _paid_until(sim) if sim.picks_work else "They would take it, and be content.", sim.copper]
 		War.Terms.HALF:
-			return "They may take it, or be insulted."
+			return "They may take it, or be insulted." + (" The peace is the same." if sim.picks_work else "")
 		War.Terms.CORN:
-			return "It is what you took from them."
-	return "No new fields or outposts until %s, and nothing built far from the landing place." % Calendar.text(sim.day() + W.WORD_LASTS)
+			return "It is what you took from them." + (" No raids until %s." % _paid_until(sim) if sim.picks_work else "")
+	return ("They forget what is past, but may raid again if you are too big for them. " if sim.picks_work else "") + "No new fields or outposts until %s, and nothing built far from the landing place." % Calendar.text(sim.day() + W.WORD_LASTS)
+
+
+static func _paid_until(sim: Colony) -> String:
+	return Calendar.text(maxi(sim.day(), sim.war.peace_until) + W.PEACE_LASTS)
 
 
 # --- What they ask for -------------------------------------------------------
@@ -602,6 +606,12 @@ static func advice(sim: Colony) -> Array[String]:
 		said.append("We gave our word that the outpost would be gone by %s. They'll come to look." % Calendar.text(sim.war.word["until"]))
 	elif Patience.is_uneasy(sim) and War.anger(sim) < War.raids_at(sim):
 		said.append("They're watching us grow, and they don't like it. A gift might help, or going slower. If they ask us for something, think before you say no.")
+	if War.is_paid_off(sim):
+		if War.wants_peace(sim):
+			said.append("The peace we paid for runs out on %s. They'd take copper for more of it, if we send people to ask." % Calendar.text(sim.war.peace_until))
+		return said
+	if War.wants_peace(sim) and not War.is_at_war(sim) and sim.picks_work:
+		said.append("They won't leave us be, as big as we've grown. Send people to their town to ask for peace, with copper, and they'd hold off for %s." % Widgets.days(W.PEACE_LASTS))
 	if War.wants_peace(sim) and War.is_at_war(sim):
 		said.append("We're at war with %s, and they'll keep coming. If you want peace, send people to their town to ask for it." % they(sim))
 	if not War.is_at_war(sim) and War.anger(sim) >= War.raids_at(sim) and sim.war.demand.is_empty():

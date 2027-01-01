@@ -19,6 +19,7 @@ const Widgets := preload("res://scripts/view/widgets.gd")
 ## must pass before the same thing is said again. See "Telling the player" in CLAUDE.md.
 const MESSAGES := {
 	"raid": 0,  ## They are here.
+	"peace_over": 0,  ## Pay for more of it.
 	"well_bad": 0,  ## Dig another.
 	"staff_unpaid": 0, "staff_lost": 0,  ## Hire someone.
 	"theft": 20, "vandals": 20,  ## Hire a watchman, or another.
@@ -104,6 +105,8 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 		bad = true
 	elif item["kind"] == "peace":
 		lines.append("There is peace again with the %s." % item["name"])
+	elif item["kind"] == "peace_over":
+		lines.append("The peace that you paid the %s for has run out." % item["name"])
 	elif item["kind"] == "word_kept":
 		lines.append(WarWords.word_kept(item))
 	elif item["kind"] == "town_rebuilt":

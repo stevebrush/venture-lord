@@ -22,6 +22,7 @@ var due := 0  ## The day from which they may come again, where people choose the
 var snipes := 0  ## How many more times they will shoot from the grass.
 var next_snipe := -1
 var is_truce := false  ## Whether peace has been made since the first attack.
+var peace_until := -1  ## The day until which a peace that was paid for keeps every raid off, or less than 0.
 var blood := 0  ## What the colony has done to them.
 var taken := 0  ## Barrels of their corn that were taken.
 var fighters := 40  ## Men they can fight with, now and at most.
@@ -78,7 +79,7 @@ func to_dict() -> Dictionary:
 	ids.sort()
 	return {
 		"is_on": is_on, "temper": temper, "quarrel": quarrel, "attacks": attacks, "next_raid": next_raid, "last_raid": last_raid, "due": due,
-		"snipes": snipes, "next_snipe": next_snipe, "is_truce": is_truce, "blood": blood, "taken": taken,
+		"snipes": snipes, "next_snipe": next_snipe, "is_truce": is_truce, "peace_until": peace_until, "blood": blood, "taken": taken,
 		"arms": arms, "drills": drills, "skill": ids.map(func(id: int) -> Array: return [id, skill[id]]),
 		"fighters": fighters, "fighters_most": fighters_most, "town": town, "burnings": burnings, "burned_on": burned_on,
 		"gone_on": gone_on, "friends_on": friends_on, "demand": demand.duplicate(), "word": word.duplicate(), "asked": asked, "asked_on": asked_on,
@@ -98,6 +99,7 @@ func from_dict(data: Dictionary, whole: Callable) -> void:
 	for key: String in ["quarrel", "attacks", "next_raid", "last_raid", "due", "snipes", "next_snipe", "blood", "taken", "arms", "killed", "lost",
 			"fighters", "fighters_most", "burnings", "burned_on", "gone_on", "friends_on", "asked", "asked_on", "settled_until", "refused_on", "broke"]:
 		set(key, int(data[key]))
+	peace_until = int(data.get("peace_until", -1))  # Nobody could pay for it in older games.
 	town = int(data["town"]) as Town
 	demand = whole.call(data["demand"])
 	word = whole.call(data["word"])

@@ -10,7 +10,7 @@ const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS, UPGRADE }
 
 ## Over a place of work that has none of one of the three nearby, while the map shows that one.
 const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH}
@@ -80,6 +80,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _banner()
 			Kind.SICK_WATER, Kind.SICK_AIR, Kind.SICK_COLD, Kind.SICK_CAUGHT:
 				_made[kind] = _sickens(kind)
+			Kind.UPGRADE:
+				_made[kind] = _upgrade()
 			Kind.NO_MEALS:
 				_made[kind] = _no_meals()
 			Kind.NO_SICK_BED:
@@ -250,6 +252,14 @@ static func _spring_sign() -> Dictionary:
 static func _watered() -> Dictionary:
 	var pen := _board(NEWS)
 	_drop(pen)
+	return pen.finish()
+
+
+## Over a building that something can be added to now: an arrow up, in blue, as nothing is wrong.
+static func _upgrade() -> Dictionary:
+	var pen := _board(NEWS)
+	pen.poly([Vector2(0, -8.6), Vector2(7.4, -0.6), Vector2(-7.4, -0.6)], WHITE)
+	pen.poly([Vector2(-2.6, -1.0), Vector2(2.6, -1.0), Vector2(2.6, 7.6), Vector2(-2.6, 7.6)], WHITE)
 	return pen.finish()
 
 

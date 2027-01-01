@@ -158,6 +158,10 @@ const WAR_COPPER := 8  ## More than that, to end a war that has never been settl
 const HALF_ODDS := 20  ## Percent, and half of what they think of the colony, that they would take half.
 const ENVOYS := 6  ## People who go to ask for it.
 const PEACE_REGARD := 38
+## Where people choose their own work, a peace that was paid for keeps every raid off for so many days, however much the colony has grown.
+const PEACE_LASTS := 120
+const PEACE_GROWTH := 5  ## It costs a copper more for so many points of what they mind about its growth.
+const PEACE_AGAIN := 30  ## Days before it ends from which more can be paid for.
 
 # --- Marching on their town ---
 const MARCHERS: Array[int] = [10, 18, 30]  ## The shallop holds 18, and any more go on foot.

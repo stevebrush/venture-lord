@@ -110,6 +110,8 @@ func refresh(sim: Colony) -> void:
 		_asked.text = "%d people under a white flag, for about %s%s. The %s will say what they want for it, and you have %d copper." % [
 			W.ENVOYS, Widgets.days(War.march_days(sim, W.ENVOYS)), " and %s of food" % Widgets.barrels(food) if food > 0 else "", sim.neighbors.people()["name"], sim.copper,
 		]
+		if sim.picks_work:
+			_asked.text += " If you pay, they won't raid for %s. The bigger your town, the more they ask." % Widgets.days(W.PEACE_LASTS)
 		send.disabled = problem != ""
 		_why_not.text = problem
 		_why_not.visible = problem != ""

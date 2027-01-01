@@ -597,7 +597,7 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 			over = land.place(Vector2(building.up.keys()[building.up.size() / 2])) + Vector3.UP * WALL_SIGN
 		over += Vector3.UP * 1.5 * over_it.get(building.id, 0)
 		over_it[building.id] = over_it.get(building.id, 0) + 1
-		signs.hang("%s %d" % [Asks.NAMES[each[0]], building.id], each[0], eye, over, 1.0, true, each[2])
+		signs.hang("%s %d" % [Asks.NAMES[each[0]], building.id], each[0], eye, over, 1.0, each[0] != Signs.Kind.UPGRADE, each[2])  # Those that can wait don't crowd the edge of the screen.
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
 	for spot in sim.map.fields:

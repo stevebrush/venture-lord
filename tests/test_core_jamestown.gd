@@ -420,3 +420,19 @@ func test_core_one_seine_to_a_spot() -> void:
 			check(not taken.has(dock.spot), "two at %s" % dock.spot)
 			taken[dock.spot] = true
 	check(taken.size() >= 2, "only %d can be built" % taken.size())
+
+
+## It is too late for the gold once the ship that wanted it has gone, and the list says so.
+func test_core_gold_can_fail() -> void:
+	var sim := _jamestown()
+	check(not Orders.is_failed(sim, Orders.Order.GOLD), "it fails before anyone asked")
+	sim.ship.landings.append({"day": 227})
+	sim.ship.at = Ship.At.HERE
+	sim.ship.hold = 40
+	sim.ship.sails_by = sim.day() + 20
+	check(not Orders.is_failed(sim, Orders.Order.GOLD), "it fails while she loads")
+	sim.ship.ore = 7
+	sim.ship.at = Ship.At.SEA
+	check(Orders.is_failed(sim, Orders.Order.GOLD), "it can still be done with her gone")
+	sim.ship.ore = B.ORDER_ORE
+	check(not Orders.is_failed(sim, Orders.Order.GOLD), "it fails though it was done")

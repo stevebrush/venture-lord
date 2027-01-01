@@ -13,6 +13,7 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const PeoplePage := preload("res://scripts/view/people_page.gd")
+const UpgradeStrip := preload("res://scripts/view/upgrade_strip.gd")
 const Tally := preload("res://scripts/sim/tally.gd")
 const Winter := preload("res://scripts/sim/winter.gd")
 
@@ -245,6 +246,8 @@ func test_pages_say_what_the_sign_is_for() -> void:
 	check(window.asks.says().is_empty(), "with nothing wrong it says %s" % [window.asks.says()])
 	window.free()
 	for kind: Signs.Kind in Asks.NAMES:
+		if kind == Signs.Kind.UPGRADE:  # Nothing is wrong, and the box of upgrades has the arrow.
+			continue
 		check(Asks.why(sim, fire, kind) != "", "no reason for %s" % Signs.Kind.find_key(kind))
 
 
@@ -332,3 +335,19 @@ func test_pages_hungry_wait_for_the_cooks() -> void:
 	Food.go_to_eat(sim, sim.settlers[1])  # It says whether they walk, and they may be there already.
 	var place := sim.building_by_id(sim.settlers[1].to_id)
 	check(sim.settlers[1].task == Settler.Task.EAT and place != null, "they wait though nobody cooks: task %d, to %d" % [sim.settlers[1].task, sim.settlers[1].to_id])
+
+
+## A blue arrow hangs over what can be upgraded with the lumber there is, and is no complaint in its window.
+func test_pages_upgrade_sign() -> void:
+	var sim := _with([Defs.STOREHOUSE])
+	sim.unlock_all = false
+	var store := _of(sim, Defs.STOREHOUSE)
+	var has_arrow := func() -> bool: return Asks.all(sim, []).any(func(one: Array) -> bool: return one[0] == Signs.Kind.UPGRADE and one[1] == store)
+	check(not has_arrow.call(), "an arrow with nobody who knows how")
+	sim.apply_command({"type": "dev_card", "card": Cards.Card.STOREKEEPER})
+	sim.revision += 1
+	check_eq(has_arrow.call(), UpgradeStrip.is_offered(sim, store), "the map and the window agree")
+	check(has_arrow.call(), "no arrow once it can be done")
+	check(not Asks.of(sim, store).has(Signs.Kind.UPGRADE), "it is told as something wrong")
+	sim.apply_command({"type": "fit", "id": store.id, "on": true})
+	check(not has_arrow.call(), "an arrow though it is begun")

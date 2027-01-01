@@ -16,6 +16,7 @@ const Fittings := preload("res://scripts/sim/fittings.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Weirs := preload("res://scripts/sim/weirs.gd")
 const Upgrades := preload("res://scripts/sim/upgrades.gd")
+const Signs := preload("res://scripts/view/map/signs.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -25,6 +26,7 @@ const SIDE := 48.0  ## Of a picture.
 const PAD := 12
 const SAYS := 145.0  ## How wide what it costs may be, before it takes another line.
 const BAR := Vector2(130, 14)
+const ARROW := 22.0
 const WOOD := Color(0.47, 0.32, 0.18)
 const PALE := Color(0.80, 0.63, 0.41)
 const IRON := Color(0.25, 0.25, 0.27)
@@ -38,6 +40,7 @@ var buttons: Dictionary[String, Button] = {}  ## By the name of what each adds.
 var bars: Dictionary[String, ProgressBar] = {}
 var _lines: Dictionary[String, Dictionary] = {}
 var _side_by_side := GridContainer.new()
+var _arrow := TextureRect.new()  ## The sign that hangs over the building on the map.
 
 
 func _init() -> void:
@@ -48,7 +51,15 @@ func _init() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	add_child(column)
-	column.add_child(Widgets.label("Upgrades"))
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 8)
+	column.add_child(heading)
+	_arrow.custom_minimum_size = Vector2.ONE * ARROW
+	_arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_arrow.texture = Signs.of(Signs.Kind.UPGRADE)["texture"]
+	heading.add_child(_arrow)
+	heading.add_child(Widgets.label("Upgrades"))
 	_side_by_side.columns = 2
 	_side_by_side.add_theme_constant_override("h_separation", 16)
 	_side_by_side.add_theme_constant_override("v_separation", 6)
@@ -99,6 +110,13 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 	return found
 
 
+## Whether something new could be added now, with the lumber there is. A cannon that would only be moved is nothing new.
+static func is_offered(sim: Colony, building: Building) -> bool:
+	if building.kind == Defs.BULWARK and not Fittings.has_cannon_to_spare(sim):
+		return false
+	return offers(sim, building).any(func(offer: Dictionary) -> bool: return offer["part"] == NOT_BEGUN and offer["why"] == "")
+
+
 static func _fitting(sim: Colony, building: Building) -> Dictionary:
 	var kind := building.kind
 	var is_moved := kind == Defs.BULWARK and not Fittings.has_cannon_to_spare(sim)
@@ -122,6 +140,7 @@ static func _lumber(count: int) -> String:
 func show_state(sim: Colony, building: Building) -> void:
 	var now := offers(sim, building)  # There are none for what is only planned.
 	visible = not now.is_empty()
+	_arrow.modulate.a = 1.0 if is_offered(sim, building) else 0.0  # It keeps its place, so that nothing moves.
 	for each in _lines:  # Never one that is about to be shown again: hiding a button while it is held down undoes the click.
 		if not now.any(func(offer: Dictionary) -> bool: return offer["name"] == each):
 			_lines[each]["line"].hide()

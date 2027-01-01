@@ -93,6 +93,11 @@ static func is_at_war(sim: Colony) -> bool:
 	return sim.war.quarrel >= 0 and not sim.war.is_truce or sim.war.blood >= comes_at(sim)
 
 
+## Whether they have been paid to leave the colony alone, and do.
+static func is_paid_off(sim: Colony) -> bool:
+	return sim.war.peace_until >= sim.day()
+
+
 ## Whether they won't come near for now to trade.
 static func keeps_away(sim: Colony) -> bool:
 	if not sim.war.is_on:
@@ -136,7 +141,10 @@ static func new_day(sim: Colony) -> void:
 		war.snipes = 0
 		war.next_snipe = -1
 	Patience.new_day(sim)
-	if sim.picks_work and not is_at_war(sim) and anger(sim) < raids_at(sim):  # Once they are angry again it takes them some days.
+	if war.peace_until >= 0 and not is_paid_off(sim):
+		war.peace_until = -1
+		sim.tell({"kind": "peace_over", "name": sim.neighbors.people()["name"]})
+	if sim.picks_work and not is_at_war(sim) and (is_paid_off(sim) or anger(sim) < raids_at(sim)):  # Once they are angry again it takes them some days.
 		war.due = maxi(war.due, sim.day() + W.COMES_AFTER.x)
 	if war.battle != null or Ambush.new_day(sim):
 		return
@@ -256,7 +264,7 @@ static func main_cause(sim: Colony) -> Cause:
 
 static func may_raid(sim: Colony) -> bool:
 	var is_war := is_at_war(sim)
-	if is_war and (sim.war.attacks == 0 or sim.war.snipes > 0) or Story.is_quiet(sim):
+	if is_war and (sim.war.attacks == 0 or sim.war.snipes > 0) or Story.is_quiet(sim) or is_paid_off(sim):
 		return false  # What comes then is set already.
 	if Town.is_too_weak_to_raid(sim):
 		return false
@@ -453,6 +461,7 @@ static func reach_town(sim: Colony, party: Expedition) -> void:
 ## What it costs to have threatened or robbed them. Word of it goes round.
 static func _anger(sim: Colony, blood: int, regard: int) -> void:
 	sim.war.blood += blood
+	sim.war.peace_until = -1  # So much for what was paid.
 	sim.neighbors.regard = maxi(0, sim.neighbors.regard - regard)
 	sim.neighbors.ticks_left = maxi(sim.neighbors.ticks_left, B.STAYS_AWAY_DAYS * B.TICKS_PER_DAY)
 	for goal in sim.others:
@@ -488,8 +497,13 @@ enum Terms { COPPER, HALF, CORN, WORD }
 
 
 ## Whether there is anything to make peace about. They won't hear of it before they have attacked.
+## Where people choose their own work they raid without a war too, and can be paid to stop, and paid again before that ends.
 static func wants_peace(sim: Colony) -> bool:
-	return sim.war.is_on and Town.stands(sim) and sim.war.attacks > 0 and (is_at_war(sim) or sim.war.blood > 0)
+	if not sim.war.is_on or not Town.stands(sim) or sim.war.attacks == 0 or sim.war.peace_until - sim.day() > W.PEACE_AGAIN:
+		return false
+	if is_at_war(sim) or sim.war.blood > 0:
+		return true
+	return sim.picks_work and not Story.is_quiet(sim) and (is_paid_off(sim) or anger(sim) >= raids_at(sim))
 
 
 ## The first time that somebody could go, the player is told.
@@ -537,7 +551,7 @@ static func talks(sim: Colony) -> Expedition:
 
 ## Pieces of copper that it takes, or barrels of corn for CORN.
 static func peace_price(sim: Colony, terms: Terms) -> int:
-	var copper := W.PEACE_COPPER + (0 if sim.war.is_truce else W.WAR_COPPER) + sim.war.blood / 3
+	var copper := W.PEACE_COPPER + (0 if sim.war.is_truce else W.WAR_COPPER) + sim.war.blood / 3 + (Patience.grown(sim) / W.PEACE_GROWTH if sim.picks_work else 0)
 	return {Terms.COPPER: copper, Terms.HALF: (copper + 1) / 2, Terms.CORN: sim.war.taken, Terms.WORD: 0}[terms]
 
 
@@ -584,6 +598,8 @@ static func offer_peace(sim: Colony, terms: Terms) -> String:
 			sim.neighbors.copper_had += left * 100
 	party.made_peace = true
 	settle(sim)
+	if sim.picks_work and terms != Terms.WORD:
+		sim.war.peace_until = maxi(sim.day(), sim.war.peace_until) + W.PEACE_LASTS
 	leave_talks(sim)
 	return ""
 

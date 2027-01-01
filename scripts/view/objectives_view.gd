@@ -1,11 +1,12 @@
 extends PanelContainer
 ## What there is to do before the next ship, at the top left of the map, the same as at the desk: see orders.gd. What is done has a
-## line through it. It is only there to be read, and clicks go through it.
+## line through it, and so does what it is too late for, in red. It is only there to be read, and clicks go through it.
 
 const Colony := preload("res://scripts/sim/colony.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
 const Story := preload("res://scripts/sim/story.gd")
 const FloatWindow := preload("res://scripts/view/float_window.gd")
+const Palette := preload("res://scripts/view/palette.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
 
 const PLACE := Vector2(FloatWindow.SIDE, FloatWindow.TOP + 12.0)  ## Just where the desk opens, which then hides it.
@@ -36,7 +37,7 @@ func show_state(sim: Colony) -> void:
 	if Story.is_told(sim):
 		for order in Orders.current(sim):
 			var note := Widgets.order_note(sim, order)
-			now.append([Widgets.order_text(sim, order) + ("" if note == "" else ": " + note), Orders.is_met(sim, order) and not Orders.waits_for_ship(order)])
+			now.append([Widgets.order_text(sim, order) + ("" if note == "" else ": " + note), Orders.is_met(sim, order) and not Orders.waits_for_ship(order), Orders.is_failed(sim, order)])
 	visible = not now.is_empty()
 	if now == _shown:
 		return
@@ -49,6 +50,9 @@ func show_state(sim: Colony) -> void:
 	for each: Array in now:
 		if each[1]:
 			_list.add_child(Widgets.struck(each[0], DONE, WIDTH))
+			continue
+		if each[2]:
+			_list.add_child(Widgets.struck(each[0], Palette.BAD, WIDTH))
 			continue
 		var line := Widgets.paragraph(WIDTH)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE

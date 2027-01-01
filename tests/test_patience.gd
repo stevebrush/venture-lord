@@ -306,3 +306,50 @@ func test_who_they_are() -> void:
 		seen[place.neighbors] = true
 	check(seen.size() >= 4, "different ones")
 	check_eq(Place.jamestown().neighbors, Peoples.PASPAHEGH, "at Jamestown")
+
+
+## However big the colony is, nobody raids while a peace that was paid for lasts, and marching on them ends it.
+func test_paid_peace() -> void:
+	for terms: War.Terms in [War.Terms.COPPER, War.Terms.WORD]:
+		var sim := _at_peace(_survival(Place.Temper.FRIENDLY))
+		sim.picks_work = true
+		sim.copper = 100
+		sim.trees_felled = W.TREES_BEFORE + 200 * W.TREES_A_POINT
+		check(not War.wants_peace(sim), "before they have ever come")
+		sim.war.attacks = 3
+		sim.war.last_raid = sim.day() - W.APART
+		check(War.may_raid(sim) and War.wants_peace(sim), "a big colony has nobody to pay")
+		var price := War.peace_price(sim, War.Terms.COPPER)
+		sim.trees_felled += 50 * W.TREES_A_POINT
+		check_eq(War.peace_price(sim, War.Terms.COPPER) - price, 50 / W.PEACE_GROWTH, "what a bigger colony pays more")
+		var problem := sim.apply_command({"type": "send_envoys"})
+		check_eq(problem, "", "sending them")
+		for i in LONGEST:
+			if War.talks(sim) != null:
+				break
+			sim.tick()
+		check_eq(sim.apply_command({"type": "offer_peace", "terms": terms}), "", "what they offer")
+		sim.parties.clear()
+		if terms == War.Terms.WORD:
+			check(not War.is_paid_off(sim), "a promise is no payment")
+			continue
+		var ends := sim.war.peace_until
+		check_eq(ends, sim.day() + W.PEACE_LASTS, "how long it lasts")
+		check(not War.may_raid(sim) and not War.wants_peace(sim), "it holds, and nobody has to pay twice")
+		var again := Colony.new()
+		again.from_dict(JSON.parse_string(sim.to_json()))
+		check_eq(again.war.peace_until, ends, "what was saved")
+		var before := sim.war.attacks
+		while sim.day() <= ends - W.PEACE_AGAIN:
+			sim.tick()
+		check(War.wants_peace(sim), "more of it can't be bought as it runs out")
+		while sim.day() <= ends:
+			sim.tick()
+		check_eq(sim.war.attacks, before, "raids while it lasted")
+		check(not War.is_paid_off(sim) and sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "peace_over"), "nobody says that it is over")
+		for i in 30 * B.TICKS_PER_DAY:
+			sim.tick()
+		check(sim.war.attacks > before, "they never come back")
+		sim.war.peace_until = sim.day() + 50
+		War.turned_back(sim)
+		check(not War.is_paid_off(sim), "it holds though they were threatened")
