@@ -40,6 +40,7 @@ class Drawn:
 	var corn: Array[MeshInstance3D] = []  ## One for each tile of a field.
 	var look := ""
 	var logs := 0
+	var faint := 0.0  ## See choose().
 	var worn := 0  ## As it is drawn. See Repairs.
 
 
@@ -54,9 +55,15 @@ var lying_until := ALL  ## The id of the first body not to show yet, as a fight 
 const GIVER := Palette.NEWS
 const TINT := preload("res://scripts/view/map/tint.gdshader")
 const TINTED := 0.3
+const HIDES_BEHIND := 7  ## Cells that a tall building could hide.
+const SHAPES_KEPT := 400
+const FAINT := 0.5  ## How see-through what stands before the chosen building is.
+const FADES := 4.0  ## How fast it gets so, a second.
 
 var _harmful := _tint(Palette.BAD)  ## What makes people sick, while it is showing that.
 var _givers := _tint(GIVER)  ## What gives the thing that the map is showing.
+var _chosen := HiddenLook.round_it(HiddenLook.CHOSEN, Palette.CHOSEN, Palette.RIM)
+var _shapes: Dictionary[Mesh, TriangleMesh] = {}
 var hidden := HiddenLook.over(HiddenLook.BUILDING, POINTED_OUT)
 
 var _land: LandView
@@ -220,24 +227,64 @@ func middle_of(rect: Rect2i) -> Vector3:
 	return _land.place(Vector2(rect.position) + Vector2(rect.size - Vector2i.ONE) / 2.0)
 
 
-## The building this line from the camera meets first, and how far along it that is, or
-## an empty dictionary. The flat ones are left out.
-func hit_by(sim: Colony, from: Vector3, along: Vector3) -> Dictionary:
-	var best := {}
-	for building in sim.buildings:
+## The buildings whose walls or roofs this line from the camera meets, as "building" and how "far" along it, the nearest first. The
+## flat ones are left out.
+func hit_by(among: Array[Building], from: Vector3, along: Vector3) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for building in among:
 		if building.kind in FLAT or not drawn.has(building.id) or building.progress() < 0.3 and not building.done:
 			continue
 		var body := drawn[building.id].body
 		var turned := body.global_transform.affine_inverse()
 		var start := turned * from
-		var box := body.get_aabb()
-		var less := (box.size * 0.4).min(Vector3.ONE * 0.12)  # A little inside it, however thin.
-		var hit: Variant = AABB(box.position + less, box.size - less * 2.0).intersects_ray(start, turned.basis * along)
-		if hit != null:
-			var far: float = start.distance_to(hit)
-			if best.is_empty() or far < best["far"]:
-				best = {"building": building, "far": far}
-	return best
+		var way := turned.basis * along
+		if body.mesh == null or body.get_aabb().intersects_ray(start, way) == null:
+			continue
+		var hit := _shape(body.mesh).intersect_ray(start, way)
+		if not hit.is_empty():
+			found.append({"building": building, "far": start.distance_to(hit["position"])})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["far"] < b["far"])
+	return found
+
+
+## The triangles of a building's model, for finding what is clicked. Worked out once for each.
+func _shape(mesh: Mesh) -> TriangleMesh:
+	if not _shapes.has(mesh):
+		if _shapes.size() > SHAPES_KEPT:
+			_shapes.clear()
+		_shapes[mesh] = mesh.generate_triangle_mesh()
+	return _shapes[mesh]
+
+
+## The buildings that stand in front of one, and hide some of it.
+func in_front_of(sim: Colony, building: Building, camera: Camera3D) -> Array[int]:
+	var found: Array[int] = []
+	if not drawn.has(building.id) or building.kind in FLAT:
+		return found
+	var body := drawn[building.id].body
+	var box := body.global_transform * body.get_aabb()
+	var near := sim.buildings.filter(func(each: Building) -> bool: return each != building and each.rect().grow(HIDES_BEHIND).intersects(building.rect()))
+	for x in 5:
+		for y in 3:
+			for z in 5:
+				var at := box.position + box.size * Vector3(x / 4.0, y / 2.0, z / 4.0)
+				var from := camera.project_ray_origin(camera.unproject_position(at))
+				for hit in hit_by(near, from, -camera.global_basis.z):
+					if hit["far"] < from.distance_to(at) - 0.3 and hit["building"].id not in found:
+						found.append(hit["building"].id)
+	return found
+
+
+## The one that is chosen has a thick line all round it, over everything, and whatever is before it is faint.
+func choose(id: int, before: Array[int]) -> void:
+	for each: int in drawn:
+		var body := drawn[each].body
+		if each == id:
+			body.material_overlay = _chosen
+		var faint := FAINT if each in before else 0.0
+		if drawn[each].faint != faint:
+			drawn[each].faint = move_toward(drawn[each].faint, faint, get_process_delta_time() * FADES)
+			body.set_instance_shader_parameter("faint", drawn[each].faint)
 
 
 ## Draws a line round these buildings wherever trees hide them, and round no others but those that are tinted: green for the ones that

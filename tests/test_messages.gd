@@ -14,7 +14,7 @@ func test_only_what_needs_the_player() -> void:
 	sim.picks_work = true
 	for kind: String in ["wedding", "opened", "harvest", "sail", "death", "run_begins", "broke"]:
 		check(not NewsWords.is_message(sim, {"kind": kind}, said), "%s needs nothing of the player at once" % kind)
-	for kind: String in ["raid", "theft", "well_bad", "staff_unpaid"]:
+	for kind: String in ["raid", "theft", "well_bad"]:
 		check(NewsWords.is_message(sim, {"kind": kind}, said), "nobody hears of %s" % kind)
 	check(not NewsWords.is_message(sim, {"kind": "hard_frost", "exposed": 0}, said), "a frost that harms nobody")
 	check(NewsWords.is_message(sim, {"kind": "hard_frost", "exposed": 3}, said), "a frost with people out in it")

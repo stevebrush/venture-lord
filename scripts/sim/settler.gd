@@ -5,7 +5,7 @@ extends RefCounted
 const B := preload("res://scripts/sim/balance.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 
-enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER, VISIT, MEND, BREW, HERD, TEND, TAR, GRUB, ROAD }
+enum Task { NONE, WANDER, CHOP, HAUL, BUILD, COOK, FISH, EAT, FARM, MARCH, BURY, HUNT, STEAL, PATROL, DESERT, STOCKS, SMOKE, COOPER, DIG, SPLIT, GUARD, DRILL, FIGHT, SHELTER, VISIT, MEND, BREW, HERD, TEND, TAR, GRUB, ROAD, REPORT }
 enum Hunger { FED, HUNGRY, STARVING }
 enum Meal { NONE, HOT, COLD, BAKED, GOOD, HEARTY }  ## BAKED is from a kitchen, and hot too. GOOD and HEARTY are in meals.gd.
 ## What makes people sick. CAUGHT is from someone they live with, WOUND from fighting, and CHANCE a fever that nobody could have helped.
@@ -96,6 +96,8 @@ var finds := 0
 ## Where people work in shifts. See shifts.gd. How many ticks of this one are left, and until when they are free after one.
 var shift := 0
 var off_until := 0
+var reported := false  ## Whether they have been to the building that their shift starts from. See staff.gd.
+var fixing := 0  ## What a carpenter stays on for, until it is fixed.
 var last_site := 0  ## Where they worked last.
 var packed := 0  ## Food they have with them, for work far from any. See Food.pack_first().
 var packed_bad := 0  ## How bad it is, like `ate`.
@@ -315,7 +317,7 @@ func to_dict() -> Dictionary:
 		"finds": finds,
 		"packed": packed,
 		"shift": shift,
-		"off_until": off_until,
+		"off_until": off_until, "reported": reported, "fixing": fixing,
 		"last_site": last_site,
 		"packed_bad": packed_bad,
 	}
@@ -387,6 +389,8 @@ func from_dict(data: Dictionary) -> void:
 	staying = int(data["staying"])
 	shift = int(data["shift"])
 	off_until = int(data["off_until"])
+	reported = data["reported"]
+	fixing = int(data["fixing"])
 	last_site = int(data["last_site"])
 	finds = int(data["finds"])
 	packed = int(data["packed"])

@@ -36,7 +36,8 @@ const SPRING := Palette.GOOD  ## Round, as the green hollows are, and dark earth
 const EARTH := Palette.GOOD
 const SMOKE := Color(0.86, 0.87, 0.88)
 const SMOKE_TALL := 13.0
-const NORTH := Vector2(0.5, -0.045)  ## Where its letter goes, as a part of the map across and down.
+const NORTH := 0.545  ## How far from the middle its letter goes, as a part of the map,
+const NORTH_CORNER := 0.44  ## and if it is at a corner, where there is no room outside.
 const VIEW := Color(1.0, 1.0, 1.0, 0.95)
 
 const GROUND := {
@@ -217,7 +218,7 @@ func _draw_map() -> void:
 		_canvas.draw_arc(at, 4.0 + 9.0 * beat, 0.0, TAU, 24, Color(TROUBLE, 1.0 - beat), 2.0, true)
 	_canvas.draw_rect(_view, VIEW, false, 1.0)
 	var font := get_theme_default_font()
-	var middle := _to_canvas(NORTH * WorldMap.SIZE)
+	var middle := _to_canvas((Vector2.ONE * 0.5 + Vector2(_sim.map.north()) * (NORTH if _sim.map.north().x == 0 else NORTH_CORNER)) * WorldMap.SIZE)
 	var letter := font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_SIZE)
 	_canvas.draw_string(font, middle + Vector2(-letter.x, letter.y * 0.6) / 2.0, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_SIZE, Widgets.PARCHMENT)
 

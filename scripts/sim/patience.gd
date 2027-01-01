@@ -15,6 +15,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Fort := preload("res://scripts/sim/fort.gd")
 const Story := preload("res://scripts/sim/story.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const W := preload("res://scripts/sim/war_balance.gd")
@@ -87,7 +88,9 @@ static func grown(sim: Colony) -> int:
 
 ## Whether a building is out in their country, and not in the camp.
 static func is_far_out(sim: Colony, kind: String, cell: Vector2i) -> bool:
-	return kind not in [Defs.LANDING, Defs.PALISADE, Defs.BULWARK] and WorldMap.distance(cell, sim.map.landing) > W.FAR_OUT
+	return kind not in [Defs.LANDING, Defs.PALISADE, Defs.BULWARK] and (
+		WorldMap.distance(cell, sim.map.landing) > W.FAR_OUT if sim.map.fort.is_empty() else Vector2(cell).distance_to(Fort.middle_of(sim)) > W.FAR_FROM_FORT
+	)
 
 
 ## The part of it that troubles them most.

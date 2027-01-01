@@ -33,12 +33,13 @@ static func has_enough(sim: Colony) -> bool:
 	return sim.tar >= ENOUGH
 
 
-## The stumps within reach of a kiln that people have seen and can get to, or could if it stood there, the closest to it first.
+## The stumps that are a short walk from a kiln, that people have seen and can get to, or could if it stood there, the closest to it first.
 static func stumps_near(sim: Colony, kiln: Building) -> Array[Vector2i]:
 	var from := Tasks.gathering_cell(sim)
 	var gaps: Dictionary[Vector2i, float] = {}
+	var walks := sim.map.walks(kiln.rect(), REACH)
 	for cell in sim.map.stumps:
-		var gap := WorldMap.distance(kiln.cell, cell)
+		var gap: float = walks.get(cell, INF)
 		if gap <= REACH and not kiln.rect().has_point(cell) and sim.map.is_explored(cell) and sim.map.reachable(from, cell):
 			gaps[cell] = gap
 	var found: Array[Vector2i] = gaps.keys()

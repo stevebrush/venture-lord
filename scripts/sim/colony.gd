@@ -93,7 +93,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 126
+const SAVE_VERSION := 129
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -438,7 +438,6 @@ func _step() -> void:
 		Hogs.new_day(self)
 		Weddings.new_day(self)
 		Homesteads.new_day(self)
-		Staff.new_day(self)
 		Children.new_day(self)
 		Footfall.new_day(self)
 		Dismantling.new_day(self)
@@ -683,8 +682,6 @@ func is_lost() -> bool:
 ##   {"type": "inspect_every", "id": int, "days": int}  how often they look one over
 ##   {"type": "renew", "id": int, "on": bool}  has them build an old one anew, or starts on a ruin. See repairs.gd
 ##   {"type": "set_places", "id": int, "count": int}  how many of them may
-##   {"type": "hire", "id": int}  one more person at a watch house, workshop or sick house, in Survival
-##   {"type": "let_go", "id": int}  one of them
 ##   {"type": "free_people", "people": Array[int]}  makes them idle
 ##   {"type": "mark_trees", "camp": int, "rect": Rect2i, "marked": bool}
 ##   {"type": "cut_rations", "on": bool}
@@ -755,10 +752,6 @@ func apply_command(command: Dictionary) -> String:
 			return Repairs.set_every(self, command["id"], command["days"])
 		"renew":
 			return Repairs.renew(self, command["id"], command["on"])
-		"hire":
-			return Staff.hire(self, command["id"])
-		"let_go":
-			return Staff.let_go(self, command["id"])
 		"set_places":
 			return Choosing.set_places(self, command["id"], command["count"])
 		"send_workers", "free_people" when picks_work:

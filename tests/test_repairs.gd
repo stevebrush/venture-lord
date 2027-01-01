@@ -8,7 +8,6 @@ const Palisade := preload("res://scripts/sim/palisade.gd")
 const Place := preload("res://scripts/sim/place.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
-const Staff := preload("res://scripts/sim/staff.gd")
 const Repairs := preload("res://scripts/sim/repairs.gd")
 const Rings := preload("res://tools/rings.gd")
 
@@ -34,15 +33,25 @@ func _shop(sim: Colony) -> Array[Building]:
 
 
 func _fill(sim: Colony, shop: Building) -> void:
-	for i in 4:
-		sim.apply_command({"type": "hire", "id": shop.id})
+	shop.closed = false
+	for settler in sim.settlers:
+		if sim.workers_at(shop.id).size() < 4 and settler.site == 0:
+			settler.site = shop.id
+			sim.revision += 1
+
+
+## With nobody in it.
+func _empty(sim: Colony, shop: Building) -> void:
+	shop.closed = true
+	Crews.release(sim, shop)
+	sim.revision += 1
 
 
 func test_repairs_wear_and_inspect() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
 	var store := made[1]
-	Staff.close(sim, made[0])
+	_empty(sim, made[0])
 	_run(sim, 10)
 	check(store.wear >= 10 * Repairs.WEARS[Defs.STOREHOUSE] - 5, "ten days wore it only %d" % store.wear)
 	check_eq(sim.buildings[0].wear, 0, "how worn the landing place is")
@@ -82,7 +91,7 @@ func test_repairs_every() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
 	var store := made[1]
-	Staff.close(sim, made[0])
+	_empty(sim, made[0])
 	check(sim.apply_command({"type": "inspect_every", "id": store.id, "days": 7}) != "", "any number of days will do")
 	check_eq(sim.apply_command({"type": "inspect_every", "id": store.id, "days": 40}), "", "seldom")
 	store.built_on = sim.day() - 26
@@ -103,7 +112,7 @@ func test_repairs_down_time() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
 	var store := made[1]
-	Staff.close(sim, made[0])
+	_empty(sim, made[0])
 	store.built_on = sim.day() - 200
 	Repairs.break_down(sim, store)
 	_run(sim, 9)
@@ -132,7 +141,7 @@ func test_repairs_chance() -> void:
 		var sim := _colony(2 + world)
 		var shop := _shop(sim)[0]
 		if not is_open:
-			Staff.close(sim, shop)
+			_empty(sim, shop)
 		for i in 6:
 			_place(sim, sim.map.landing + sim.map.inland() * 6 + Vector2i(sim.map.leftward()) * (i * 3 - 7), Defs.COOK_FIRE)
 		sim.apply_command({"type": "dev_finish", "id": 0})
@@ -288,7 +297,7 @@ func test_repairs_break_down() -> void:
 	var home := _place(sim, sim.map.landing + sim.map.inland() * 5 + Vector2i(sim.map.leftward()) * 7, Defs.BUNKHOUSE)
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	_run(sim, 1)
-	Staff.close(sim, shop)
+	_empty(sim, shop)
 	store.add(B.Good.FOOD, 20)
 	for building in [home, store, shop]:
 		building.wear = 300
@@ -334,7 +343,7 @@ func test_repairs_lumber_goes_straight_there() -> void:
 func test_repairs_left_broken() -> void:
 	var sim := _colony()
 	var made := _shop(sim)
-	Staff.close(sim, made[0])
+	_empty(sim, made[0])
 	Repairs.break_down(sim, made[1])
 	_run(sim, Repairs.RUIN_AFTER - 2)
 	check(made[1].broken and not made[1].is_ruin(), "it fell in too soon")
@@ -449,6 +458,7 @@ func test_repairs_breakdown_calls_them() -> void:
 		for id: int in ids:
 			var each := sim.settler_by_id(id)
 			each.clear_task()
+			each.reported = true  # In the middle of a shift.
 			each.task = Settler.Task.MEND
 			each.to_id = fire.id
 		store.broken = false

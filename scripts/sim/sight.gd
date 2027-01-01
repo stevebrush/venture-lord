@@ -14,6 +14,10 @@ const Story := preload("res://scripts/sim/story.gd")
 
 const FOUND := 3  ## Cells from a place that someone was told of.
 const STRIDE := 4  ## Cells between looks along a way that is seen all at once.
+## At Jamestown, what they had seen of the country by the time they began the palisade, in cells to either side.
+const FROM_THE_RIVER := 6  ## Of the bank, and of the river along it, which the ships came up, and Newport's boat to the falls.
+const FROM_THE_PATH := 5  ## Of the way to the Paspahegh, which George Percy and a few others walked in May.
+const ROUND_A_TOWN := 3  ## More than the town itself.
 
 
 ## How far someone sees from a cell.
@@ -41,7 +45,8 @@ static func look_from_the_ship(sim: Colony) -> void:
 		map.explore(map.landing + map.seaward * far + map.leftward() * aside, B.SEEN_ASHORE)
 	if sim.picks_work and not map.fort.is_empty():  # The open ground, where the fort was.
 		map.explore((map.fort[0] + map.fort[1] + map.fort[2]) / 3, Fort.SEEN)
-	if Story.is_told(sim):  # Only the landing, with nothing across the water to look at.
+	if Story.is_told(sim):
+		_recall_may(sim)
 		return
 	# And right across to the far bank, where the water they came up is a river.
 	var shore := map.landing
@@ -55,6 +60,24 @@ static func look_from_the_ship(sim: Colony) -> void:
 		for far in range(0, roundi(WorldMap.distance(shore, across)), STRIDE):
 			map.explore(shore + map.seaward * far, B.SEEN_ASHORE)
 		map.explore(across, B.SEEN_ASHORE)
+
+
+## What they had seen at Jamestown by 28 May 1607: their own bank of the James, and the path to the closest town. Nobody had been
+## round the back of the island or up its creeks, as far as is known. The far bank had been seen too, but is left out, as it only
+## draws the eye to where nobody can go.
+static func _recall_may(sim: Colony) -> void:
+	var map := sim.map
+	for cell in WorldMap.cells_in(WorldMap.WHOLE):
+		if map.is_sea(cell) or not map.reachable(map.start, cell):
+			continue
+		for step in WorldMap.ORTHOGONAL:
+			if WorldMap.WHOLE.has_point(cell + step) and map.is_sea(cell + step):
+				map.explore(cell, FROM_THE_RIVER)
+				map.explore(cell + map.seaward * FROM_THE_RIVER, FROM_THE_RIVER)
+				break
+	for cell in map.find_path(map.start, map.town):
+		map.explore(cell, FROM_THE_PATH)
+	map.explore(map.town, B.TOWN_SIZE + ROUND_A_TOWN)
 
 
 ## Everyone who has moved looks round.

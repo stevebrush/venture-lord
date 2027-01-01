@@ -14,11 +14,17 @@ instance uniform float worn = 0.0;
 
 varying float up;
 
+// It stands before the building that is chosen, and lets the eye through, a dot at a time.
+instance uniform float faint = 0.0;
+
 void vertex() {
 	up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 }
 
 void fragment() {
+	if (faint > float((int(FRAGCOORD.x) + int(FRAGCOORD.y)) % 2 * 2 + int(FRAGCOORD.y) % 2) * 0.25 + 0.01) {
+		discard;
+	}
 	float line = texture(noise, UV * streak).r;
 	float fleck = texture(noise, UV * streak * 2.7 + 0.4).r;
 	ALBEDO = COLOR.rgb * (1.0 + strength * (line * 0.65 + fleck * 0.35 - 0.5) * 2.0);

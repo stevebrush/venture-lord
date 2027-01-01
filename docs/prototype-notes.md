@@ -497,6 +497,18 @@ Jamestown became a chapter with one goal, an end and a way back, in place of thr
 - *The neighbors came to trade between their raids.* Now they stay away while they are angry enough to raid.
 - *The map* starts a quarter turn round, with north at the top and the river in front, as in the books.
 
+### The island, drawn again (December 2026)
+
+Steve gave a map of Jamestown Island and asked for its shape, rivers and creeks to be true. `jamestown_land.gd` has it traced, in that map's dots, at some 28 cells to the mile (26 before).
+
+- *It is turned an eighth of the way round.* The real shore by the fort runs from northwest to southeast, so that now lies along the cells, and so do the fort's river side and the town. North is straight up on the screen, as on his map. Before, the shore by the fort had been bent to run north and south.
+- *The size:* 1,760 dry cells on the island, and 1,940 of marsh, where there were about 1,100 and 590. The ground by the fort is drier than it was, and the country west of Powhatan Creek is squeezed.
+- *The fort* is 25 cells a side in place of 22, 21 and 21. Six bunkhouses, a storehouse and a cook fire fit in it at once. 57% of it stands as the game begins, and it was closed on 17 June in three games, as before.
+- *A smaller map wasn't worth it.* With 128 cells a side and not 160, a game with 200 people took 224 MB and not 241, 9.9 ms a frame and not 10.8, and as long to load. So the map is as large as it was, and the island fills more of it.
+- *Until the first supply it takes 38 alive,* as many as there really were, and not 50. She brings about 70, so whoever has only just 38 can lose 8 more before 10 April, when it takes 100.
+- *The mist* is cleared from what the English had seen by 28 May 1607: their bank of the James, the fort's end of the island, and the path to the Paspahegh town. It was only the land round the fort before.
+- *Raiders milled about across the Back River,* some 20 cells off but 80 on foot. They now start only where the way is fairly straight (`Fighting._is_straight()`), if there is such a place.
+
 ## Jamestown as built
 
 ### The limits of the first year
@@ -1162,6 +1174,9 @@ Laid out like RollerCoaster Tycoon: two slim bars, and everything else in window
 - **Company was dropped from what makes a good place to work (December 2026).** Locations went by four things: a bed, food, a church and a public house. That suited an open-ended town, but Jamestown had no public house, so no place there could ever be Prime. Now there are three in both games, and nobody gets lonely. Public houses and nine-pin courts stay in Survival as a treat, which lifts the spirits of those who live near for a week. What the player asks for still counts as 3, which is now as much as the best place, as most places in a town had three of the four before. *Measured* over eight maps of 230 days with `--picks=yes`: 166 days lived on average, and 153 before, which is too few maps to tell apart.
 - **Colors were given one meaning each (December 2026).** They had been doing two jobs, what a thing is (blue for what a place of work needs) and how it is (green for good), so that bread was blue in one place and green in another, and there were some ten reds. Now a color only says how something is; the table is in CLAUDE.md, under "What colors mean", and the colors in `palette.gd`. Brown and gold lost their meanings. For the ground in the view of all of them together, white was tried first: it looked like fog on grass and was gone in snow. A vivid green could be seen on both.
 - **The meeting house took the place of the sail and the chapel to build (December 2026).** The sail was Jamestown's own, and in Survival a town had two unrelated places to pray. Now there is one, which a chaplain makes into a chapel where it stands, as a baker makes a kitchen of a cook fire. It follows what was there: a sail in May 1607, "a homely thing like a barn" that summer, and in 1608 the church that Strachey called a "pretty chapel". Jamestown begins with its sail, which comes down for the meeting house. Plymouth is to share the meeting house, but needs something else to make of it: look up how they met in their fort from 1622.
+- **Hiring was dropped (January 2027).** Watchmen, carpenters and nurses had been hired one at a time, and were fed and housed by their building, while everyone else chose their own work. Once their buildings had no reach, hiring was only a chore that the player could forget. The game now counts how many the work takes, and a sign says when there is too much for the buildings there are.
+- **Where a workshop or watch house stands matters (January 2027).** Carpenters and watchmen went from one job straight to the next, so their building could stand anywhere, and placing it felt flat. Now a shift starts there and walking uses it up. Going back between jobs was thought of, and would have been far too much walking. Lines or arrows to every building would have been a third way to show distance, so the footprints that were there already are used. *Measured* in a town of 16 buildings: with the workshop in the middle about 2 are late or broken at a time, at its edge 6, and far outside it 11.
+- **Work goes by the walk (January 2027).** At the redrawn Jamestown, woodcutters with a camp by a creek took the trees across it, as those were the closest in a straight line, and some died on the way round.
 - **The clock stops only when the player is committing to something:** placing a building, choosing people, trading, or reading a report. Otherwise it runs on while windows are open.
 
 ### Technical Direction

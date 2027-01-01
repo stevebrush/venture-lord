@@ -43,7 +43,7 @@ const EARLY: Array[String] = [Defs.LANDING, Defs.LUMBER_CAMP]
 const SAILS_AFTER := 40  ## Ticks from when the last of it is done.
 const PEACE_FROM := Vector2i(6, 25)  ## Word of it came three days after Newport had sailed.
 const LOOKS := 6  ## Cells that they looked for a place in.
-const BURIED := Vector2i(1, -7)  ## Where the graves are, from the south corner of the fort.
+const BURIED := Vector2i(6, -5)  ## Where the graves are, from the west corner of the fort.
 
 
 ## Whether this game tells it.
@@ -182,7 +182,7 @@ static func _hang_a_sail(sim: Colony) -> void:
 static func _dig_graves(sim: Colony) -> void:
 	if sim.map.fort.is_empty():
 		return
-	var yard := _put(sim, Defs.GRAVEYARD, sim.map.fort[1] + BURIED)
+	var yard := _put(sim, Defs.GRAVEYARD, sim.map.fort[0] + BURIED)
 	if yard != null:
 		yard.graves = GRAVES
 

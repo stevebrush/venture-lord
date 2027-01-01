@@ -32,7 +32,6 @@ const Place := preload("res://scripts/sim/place.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
-const Staff := preload("res://scripts/sim/staff.gd")
 const Standing := preload("res://scripts/sim/standing.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Town := preload("res://scripts/sim/town.gd")
@@ -300,7 +299,7 @@ static func apply(sim: Colony, command: Dictionary) -> String:
 			return ""
 		"dev_steal":
 			for settler in sim.settlers:
-				if settler.site >= 0 and settler.sick == 0 and settler.carrying == B.Good.NONE and not Staff.is_hired(sim, settler) and Discipline.set_out(sim, settler):
+				if settler.site >= 0 and settler.sick == 0 and settler.carrying == B.Good.NONE and Discipline.set_out(sim, settler):
 					return ""
 			return "There is nothing to steal."
 		"dev_sick":

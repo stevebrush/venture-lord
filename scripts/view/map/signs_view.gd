@@ -10,6 +10,9 @@ const BOBS := 3.0  ## Points up and down, to catch the eye.
 ## How far in from each side of the screen a sign stops, when what it hangs over is out of
 ## sight: left, top, right and bottom, clear of the bars.
 const EDGES := [24.0, 88.0, 24.0, 74.0]
+const HELD_AT := 60.0  ## Points under a hand of signs, where they would be held,
+const CLOSED := 0.26  ## and the angle between two of them, held together,
+const OPEN := 0.62  ## or spread out.
 const APART := 34.0  ## Points between those along an edge.
 const CLICKED_WITHIN := 18.0
 ## Those that still hang while the map shows where something reaches, or a place for something is being looked for.
@@ -22,12 +25,15 @@ var avoid := Rect2()  ## The small map in the corner, which signs at the edge ke
 
 var _wanted: Dictionary[String, bool] = {}
 var _pinned: Dictionary[String, Vector2] = {}  ## Where those at the edge of the screen are.
+var _held: Dictionary[String, bool] = {}  ## Those that are one of several over a building.
 var _arrows: Dictionary[String, Polygon2D] = {}
 
 
 ## Call for each sign there should be, then finish(). One that `stays` keeps to the edge of
 ## the screen when what it hangs over is out of sight, pointing the way. A `number` stands at its corner.
-func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, strength := 1.0, stays := false, number := 0) -> void:
+## Several over one building are held like a hand of cards: `card` is which this is, from the top, out of `cards`, and `spread`, from 0 to
+## 1, how far they are fanned out.
+func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, strength := 1.0, stays := false, number := 0, card := 0, cards := 1, spread := 0.0) -> void:
 	if is_quiet and what.get_slice(" ", 0) not in SAID_IN_QUIET:
 		return
 	_wanted[what] = true
@@ -42,7 +48,7 @@ func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, stren
 		_signs[what] = sign
 	_signs[what].modulate.a = strength
 	if number > 0:
-		_show_number(_signs[what], str(number))
+		_show_number(_signs[what], str(number), card == 0 or spread > 0.5)
 	var bob := 0.0 if kind == Signs.Kind.MARK else sin(Time.get_ticks_msec() * 0.004) * BOBS
 	var at := camera.unproject_position(over)
 	_pinned.erase(what)
@@ -56,9 +62,24 @@ func hang(what: String, kind: Signs.Kind, camera: Camera3D, over: Vector3, stren
 	if not _pinned.has(what) and _arrows.has(what):
 		_arrows[what].hide()
 	_signs[what].position = at - Vector2(0, bob)
+	_signs[what].rotation = 0.0
+	_signs[what].z_index = cards - card
+	_held.erase(what)
+	if cards > 1 and not _pinned.has(what):
+		var turn := _turn(card, cards, spread)
+		_held[what] = true
+		_signs[what].rotation = turn * lerpf(1.0, 0.25, spread)
+		_signs[what].position = at - Vector2(0, bob) + Vector2(0, HELD_AT) + Vector2(0, -HELD_AT).rotated(turn)
 
 
-func _show_number(sign: Sprite2D, number: String) -> void:
+## How far round a card is turned. The top one stays in the middle while they are held together, and the others show on either side.
+static func _turn(card: int, cards: int, spread: float) -> float:
+	var place := (card + 1) / 2 * (1 if card % 2 == 1 else -1)  # 0, and then right and left by turns.
+	var middle := 0.5 if cards % 2 == 0 else 0.0
+	return lerpf(place * CLOSED, (place - middle) * OPEN, spread)
+
+
+func _show_number(sign: Sprite2D, number: String, is_seen: bool) -> void:
 	var label: Label = sign.get_node_or_null("Number")
 	if label == null:
 		label = Label.new()
@@ -74,6 +95,7 @@ func _show_number(sign: Sprite2D, number: String) -> void:
 		label.scale = Vector2.ONE * Pen.DETAIL  # The sign itself is shrunk.
 		label.position = Vector2(5, 2) * Pen.DETAIL
 		sign.add_child(label)
+	label.visible = is_seen
 	if label.text != number:
 		label.text = number
 		label.reset_size()
@@ -119,6 +141,14 @@ func clicked(at: Vector2) -> String:
 	return ""
 
 
+## The building whose hand of signs is here, or 0.
+func hand_at(at: Vector2) -> int:
+	for what in _held:
+		if _signs[what].position.distance_to(at) <= CLICKED_WITHIN:
+			return what.get_slice(" ", 1).to_int()
+	return 0
+
+
 func is_pinned(what: String) -> bool:
 	return _pinned.has(what)
 
@@ -131,6 +161,7 @@ func finish() -> void:
 			_signs.erase(what)
 			_arrows.erase(what)
 			_pinned.erase(what)
+			_held.erase(what)
 	_wanted.clear()
 
 

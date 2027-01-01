@@ -79,7 +79,7 @@ func test_drawing_the_palisade() -> void:
 	var sim := await _open()
 	var made := Rings.round_the_camp(sim)
 	var line := made.corners
-	var middle := (line[0] + line[-1]) / 2
+	var middle := (line[0] + line[2]) / 2
 	_main.toggle_build()
 	_main._hud.build.choose(Defs.PALISADE)
 	await _frames(3)

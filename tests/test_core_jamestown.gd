@@ -64,6 +64,17 @@ func _land(sim: Colony) -> void:
 		sim.tick()
 
 
+## What the English had seen by 28 May 1607.
+func test_what_is_known_at_first() -> void:
+	var map := _jamestown(true).map
+	check(map.is_explored(map.town), "the town they had been to")
+	check(map.find_path(map.start, map.town).all(map.is_explored), "and the way there")
+	check(map.is_explored(Vector2i(map.landing.x + 40, map.landing.y + 2)), "the river")
+	check(not map.is_explored(map.spring), "but not the country inland")
+	check(not map.is_explored(Vector2i(130, 75)), "nor the back of the island")
+	check(not map.is_explored(Vector2i(80, 155)), "and nothing of the far bank")
+
+
 func test_core_start() -> void:
 	var sim := _jamestown()
 	check(sim.ship.is_real and not sim.ship.is_often, "the real ships")
@@ -162,7 +173,7 @@ func test_story_begins_with_half_a_fort() -> void:
 	check_eq(_pages(sim), [Story.Page.LANDING, Story.Page.SAIL, Story.Page.QUARREL, Story.Page.ATTACK, Story.Page.HALF_BUILT], "what is in the journal")
 	check_eq(_pages(sim).filter(func(page: int) -> bool: return page in Story.STOPS), [Story.Page.HALF_BUILT], "and what stops the game")
 	var wall := Palisade.standing(sim)[0]
-	check(not wall.done and absf(Palisade.progress(wall) - 0.5) < 0.05, "%d%% of the wall is up" % roundi(Palisade.progress(wall) * 100))
+	check(not wall.done and absf(Palisade.progress(wall) - Fort.UP / 100.0) < 0.03, "%d%% of the wall is up" % roundi(Palisade.progress(wall) * 100))
 	check_eq(wall.bulwarks, sim.map.fort, "with three corners")
 	check_eq(wall.gates.size(), 3, "and a gate in each side")
 	check(Palisade.lumber_free(sim) >= wall.timber_missing(), "the lumber for the rest is there")
@@ -178,10 +189,10 @@ func test_story_begins_with_half_a_fort() -> void:
 func test_story_town_fits_in_the_fort() -> void:
 	var sim := _jamestown(true)
 	var ring := PackedVector2Array(sim.map.fort)
-	for kind: String in [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.BUNKHOUSE, Defs.BUNKHOUSE, Defs.BUNKHOUSE, Defs.COOK_FIRE]:
+	for kind: String in [Defs.STOREHOUSE, Defs.BUNKHOUSE, Defs.BUNKHOUSE, Defs.BUNKHOUSE, Defs.BUNKHOUSE, Defs.BUNKHOUSE, Defs.BUNKHOUSE, Defs.COOK_FIRE]:
 		var is_in := false
-		for i in 25 * 25 * 2:
-			var cell := sim.map.fort[0] + Vector2i(-2 + i / 2 % 25, i / 50)
+		for i in 26 * 26 * 2:
+			var cell := Vector2i(sim.map.fort[0].x + i / 2 % 26, sim.map.fort[2].y + i / 52)
 			var rect := Rect2i(cell, Defs.size_of(kind, i % 2))
 			if WorldMap.cells_in(rect).all(func(each: Vector2i) -> bool: return Geometry2D.is_point_in_polygon(Vector2(each), ring)) and Construction.placement_problem(sim, kind, cell, false, i % 2) == "":
 				Construction.finish(sim, Construction.add_building(sim, kind, cell, i % 2))
@@ -280,7 +291,8 @@ func _land_nobody(sim: Colony, day: int) -> void:
 ## Buildings only go along the cells, so one wall does too.
 func test_fort_lies_along_the_cells() -> void:
 	var sim := _jamestown(true)
-	check_eq(sim.map.fort[0].x, sim.map.fort[1].x, "the river side")
+	check_eq(sim.map.fort[0].y, sim.map.fort[1].y, "the river side")
+	check_eq(sim.map.north(), Vector2i(-1, -1), "north")
 
 
 func test_story_with_no_wall() -> void:

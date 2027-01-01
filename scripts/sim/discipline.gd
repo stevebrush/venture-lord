@@ -46,7 +46,7 @@ static func theft_odds(sim: Colony, settler: Settler) -> int:
 
 
 ## A staffed watch house close enough to a store to guard it, or null.
-## Where people are hired it is one whose man is close by just now, as they walk round the whole town.
+## Where people choose their own work it is one whose man is close by just now, as they walk round the whole town.
 static func guard_of(sim: Colony, store: Building) -> Building:
 	if sim.picks_work:
 		return _man_near(sim, store)
@@ -260,19 +260,24 @@ static func find_patrol_work(sim: Colony, settler: Settler, house: Building) -> 
 	return false
 
 
-## They go wherever none of them has been for longest: the stores with food in them, public houses and hog pens.
+## All that the watch keeps an eye on.
+static func stops(sim: Colony) -> Array[Building]:
+	return sim.buildings.filter(func(place: Building) -> bool:
+		return place.done and not place.dismantling and place.kind != Defs.OUTPOST and (place.is_food_store() and place.food() > 0 or place.kind in [Defs.PUBLIC_HOUSE, Defs.HOG_PEN])
+	)
+
+
+## They go wherever none of them has been for longest, of what is closer to their watch house than to another.
 static func _go_the_rounds(sim: Colony, settler: Settler, house: Building) -> bool:
-	var stops: Array = []
-	for place in sim.buildings:
-		if not place.done or place.dismantling or place.kind == Defs.OUTPOST:
-			continue
-		if not (place.is_food_store() and place.food() > 0 or place.kind in [Defs.PUBLIC_HOUSE, Defs.HOG_PEN]):
-			continue
+	var order: Array = []
+	for place in Staff.served(sim, house):
 		if not sim.settlers.any(func(each: Settler) -> bool: return each != settler and each.task == Settler.Task.PATROL and each.from_id == place.id):
-			stops.append([place.watched_on, WorldMap.distance(settler.cell(), place.cell), place.id])
-	stops.sort()
-	stops.append([0, 0.0, house.id])
-	for stop: Array in stops:
+			order.append([place.watched_on, WorldMap.distance(settler.cell(), place.cell), place.id])
+	order.sort()
+	order.append([0, 0.0, house.id])
+	for stop: Array in order:
+		if stop[2] != house.id and not Staff.has_time(sim, settler, sim.building_by_id(stop[2])):
+			continue
 		var beside := sim.map.cells_beside(sim.building_by_id(stop[2]).rect()).filter(func(cell: Vector2i) -> bool: return sim.map.is_walkable(cell) and sim.map.reachable(settler.cell(), cell))
 		if not beside.is_empty():
 			_patrol_to(sim, settler, house, beside[sim.rng.randi_range(0, beside.size() - 1)])

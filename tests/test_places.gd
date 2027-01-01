@@ -153,7 +153,7 @@ func test_places_jamestown() -> void:
 			if first.in_bounds(next) and not island.has(next) and not first.is_water(next):
 				island[next] = true
 				queue.append(next)
-	check(island.size() > 400 and island.size() < 2000, "an island of %d cells" % island.size())
+	check(island.size() > 3000 and island.size() < 4500, "an island of %d cells" % island.size())
 	check(not island.has(first.town) and first.reachable(first.start, first.town), "the town is on the island, or can't be reached")
 	check(marsh * 100 > island.size() * 38,  # Less by what is dry for the fort.
 		 "only %d of %d cells of the island are marsh" % [marsh, island.size()])
@@ -162,7 +162,7 @@ func test_places_jamestown() -> void:
 	var neck := first.creek.keys().filter(func(cell: Vector2i) -> bool:
 		return first.terrain_at(cell) == WorldMap.Terrain.FORD and WorldMap.ORTHOGONAL.any(func(step: Vector2i) -> bool: return island.has(cell + step)))
 	check(neck.size() >= 3, "no neck")
-	check(neck.all(func(cell: Vector2i) -> bool: return WorldMap.distance(cell, first.landing) < 10), "the neck isn't by the fort")
+	check(neck.all(func(cell: Vector2i) -> bool: return WorldMap.distance(cell, first.landing) < 40), "the neck isn't by the fort")
 	# Across the James is land that nobody can get to, a little of which they saw coming in.
 	var far := Vector2i(first.landing.x, WorldMap.SIZE - 1)
 	check(first.is_walkable(far) and not first.reachable(first.start, far), "the far bank at %s" % far)

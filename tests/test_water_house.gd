@@ -308,6 +308,7 @@ func test_water_isnt_fetched_by_way_of_the_town() -> void:
 	var spring := WaterHouse.source(sim, house)
 	var way := WaterHouse.route(sim, house)
 	check(spring["is_spring"] and way.size() > 20, "there is no way to test with")
+	sim.map.town = Vector2i(150, 5)  # Far from it.
 	var toil := WaterHouse._toil(sim, house, spring)
 	check(toil > way.size() * 2, "ground where they could be shot at counts for no more")
 	sim.map.town = way[way.size() / 2]

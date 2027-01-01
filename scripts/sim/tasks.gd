@@ -89,7 +89,6 @@ static func update(sim: Colony, settler: Settler) -> void:
 		settler.pos = sim.map.walk(settler.pos, settler.path, _walks(sim, settler))
 		if sim.picks_work and settler.site >= 0 and settler.cell() != was:
 			Footfall.tread(sim, settler.cell())
-			Staff.tread(sim, settler)
 			if not sim.wrecks.is_empty():
 				Crime.notice(sim, settler)
 		if settler.task == Settler.Task.DESERT and WorldMap.distance(settler.cell(), sim.map.landing) >= B.GONE_AT:
@@ -278,11 +277,11 @@ static func _stroll(sim: Colony, settler: Settler, around: Vector2i, reach: int)
 
 
 static func _find_work_at(sim: Colony, settler: Settler, site: Building) -> bool:
+	if Staff.sets_out(sim, settler, site):
+		return true
 	var claims := Claims.of(sim)
 	if site.dismantling or site.is_ruin():
 		return Dismantling.find_work(sim, settler, claims, site)
-	if site.broken and Staff.is_place(sim, site):
-		return false  # They wait until it is fixed.
 	match site.job():
 		Defs.Job.FELL:
 			return Woodcutting.find_camp_work(sim, settler, claims, site)

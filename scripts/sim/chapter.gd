@@ -1,7 +1,7 @@
 extends RefCounted
 ## Jamestown is told in chapters, each a game of its own with one goal. So far there is the first, The First Winter: from 8 June
 ## 1607 to 10 April 1608, when Newport sailed for home. It is won with enough settlers alive on that day, and lost as soon as
-## too few are left: 50 until the first supply comes, and after that as many as it takes to win. Nobody in London judges the governor in one.
+## too few are left: 38 until the first supply comes, and after that as many as it takes to win. Nobody in London judges the governor in one.
 ##
 ## After a victory the colony can be played on, with no goal. See "Jamestown in three chapters" in GAME_PLAN.md.
 

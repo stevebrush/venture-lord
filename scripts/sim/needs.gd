@@ -68,7 +68,7 @@ const KEEP_AT := [
 
 
 static func new_day(sim: Colony, settler: Settler) -> void:
-	if not sim.picks_work or settler.site < 0 or Homesteads.is_planter(sim, settler) or Staff.is_hired(sim, settler):
+	if not sim.picks_work or settler.site < 0 or Homesteads.is_planter(sim, settler):
 		return
 	for need: int in WEARS.size():
 		settler.needs[need] = maxi(0, settler.needs[need] - _wears(sim, settler, need))

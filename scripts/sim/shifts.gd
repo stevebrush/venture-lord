@@ -10,8 +10,8 @@ const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Militia := preload("res://scripts/sim/militia.gd")
+const Repairs := preload("res://scripts/sim/repairs.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
-const Staff := preload("res://scripts/sim/staff.gd")
 const War := preload("res://scripts/sim/war.gd")
 
 const LENGTH := 3 * B.TICKS_PER_DAY
@@ -27,7 +27,7 @@ const LEAST_EATEN := 6 * B.TICKS_PER_DAY  ## Nobody walks to a fire with less th
 const AT_WORK := 13 * B.TICKS_PER_DAY  ## Nobody gets any hungrier than this at work, so work never starves anyone.
 
 ## Done in one spot, or at the closest tree, so that whoever walks with one of these to do is on their way there, and their shift hasn't begun.
-const IN_ONE_SPOT: Array[Settler.Task] = [Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.SMOKE, Settler.Task.BREW, Settler.Task.TAR, Settler.Task.CHOP]
+const IN_ONE_SPOT: Array[Settler.Task] = [Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.SMOKE, Settler.Task.BREW, Settler.Task.TAR, Settler.Task.CHOP, Settler.Task.REPORT]
 
 ## In the middle of these, a shift isn't over.
 const FINISHES: Array[Settler.Task] = [Settler.Task.HAUL, Settler.Task.HUNT, Settler.Task.BURY, Settler.Task.DRILL, Settler.Task.FIGHT, Settler.Task.SHELTER, Settler.Task.STEAL, Settler.Task.STOCKS]
@@ -47,12 +47,12 @@ static func update(sim: Colony) -> void:
 	for settler in sim.settlers:
 		if War.has_hold_of(sim, settler) or settler.site <= 0 or settler.sick > 0 or settler.refuses or settler.task in [Settler.Task.EAT, Settler.Task.VISIT]:
 			continue
-		if sim.building_by_id(settler.site) == null or Homesteads.is_planter(sim, settler) or Staff.is_hired(sim, settler):
+		if sim.building_by_id(settler.site) == null or Homesteads.is_planter(sim, settler):
 			continue
 		if settler.task in IN_ONE_SPOT and not settler.path.is_empty():
 			continue
 		settler.shift -= 1
-		if settler.shift <= 0 and settler.carrying == B.Good.NONE and settler.task not in FINISHES and not Militia.must_stay(sim, settler):
+		if settler.shift <= 0 and settler.carrying == B.Good.NONE and settler.task not in FINISHES and not Repairs.is_fixing(sim, settler) and not Militia.must_stay(sim, settler):
 			Crews.send_home(sim, settler)
 			settler.off_until = sim.tick_count + FREE
 			Beds.after_shift(sim, settler)
@@ -62,6 +62,8 @@ static func update(sim: Colony) -> void:
 ## When someone takes up work somewhere.
 static func begin(sim: Colony, settler: Settler, place: Building) -> void:
 	settler.last_site = place.id
+	settler.reported = false
+	settler.fixing = 0
 	settler.shift = LENGTH * (100 - VARIES + (settler.id * 37 + sim.day() * 11) % (VARIES * 2 + 1)) / 100
 
 
@@ -91,7 +93,7 @@ static func idle_and_off(sim: Colony) -> Vector2i:
 static func hungriest(sim: Colony, settler: Settler) -> int:
 	if settler.site <= 0:
 		return -1
-	if Homesteads.is_settled(sim, settler) or Staff.is_hired(sim, settler):
+	if Homesteads.is_settled(sim, settler):
 		return 0
 	return AT_WORK if settler.site > 0 and is_on(sim) else -1
 

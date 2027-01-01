@@ -3,7 +3,7 @@ extends RefCounted
 ## make it up: the water, marsh, sand and woods, a river and creeks, the landing place and
 ## where the neighbors live. map_maker.gd adds the rest, as it does to land it makes.
 ##
-## It draws on the finished map, with north at the top, and then hands it over turned the
+## It draws on the finished map, and then hands it over turned the
 ## way map_maker.gd works, as if the ships landed on an eastern shore.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -192,7 +192,8 @@ func _draw_creek(line: Array[Vector3], banks: float) -> void:
 		for cell in _cells_round(at, half + banks + 0.6):
 			var out := Vector2(cell).distance_to(at)
 			if out <= half:
-				_put(cell, WorldMap.Terrain.DEEP if out < half - 1.3 and half > 2.2 else WorldMap.Terrain.SHALLOW)
+				if _at(cell) != WorldMap.Terrain.DEEP:  # From the last place it was drawn round.
+					_put(cell, WorldMap.Terrain.DEEP if out < half - 1.3 and half > 2.2 else WorldMap.Terrain.SHALLOW)
 				creek[cell] = true
 				river[cell] = false
 				trees.erase(cell)
@@ -253,9 +254,9 @@ func _draw_up_river(line: Array[Vector3], fords: Array[Vector2i]) -> void:
 func _deepen(outline: PackedVector2Array) -> void:
 	var landing := Vector2(_land.LANDING)
 	for cell in WorldMap.cells_in(WorldMap.WHOLE):
-		if _at(cell) != WorldMap.Terrain.SHALLOW or river.has(cell):
+		if _at(cell) != WorldMap.Terrain.SHALLOW or river.has(cell) and not creek.has(cell):
 			continue
-		var reach := 1 if Vector2(cell).distance_to(landing) < _land.DEEP_WITHIN else 2
+		var reach := 1 if Vector2(cell).distance_to(landing) < _land.DEEP_WITHIN else (3 if creek.has(cell) else 2)
 		var is_open := true
 		for other in WorldMap.cells_in(Rect2i(cell, Vector2i.ONE).grow(reach)):
 			if _in_bounds(other) and not _is_water(other):

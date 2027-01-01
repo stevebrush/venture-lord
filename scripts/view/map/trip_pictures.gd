@@ -1,6 +1,6 @@
 extends RefCounted
 ## Pictures of the places that a party can be sent to: small landscapes put together out of what is on the map,
-## each drawn once in a world of its own. They show what such a place is like, and never where it is. There is one of a road too.
+## each drawn once in a world of its own. They show what such a place is like, and never where it is.
 
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const JourneysView := preload("res://scripts/view/map/journeys_view.gd")
@@ -10,13 +10,12 @@ const SpringView := preload("res://scripts/view/map/spring_view.gd")
 const TreeModels := preload("res://scripts/view/map/tree_models.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
-enum Scene { TOWN, WOODS, SMOKE, UP, DOWN, SPRING, ROAD }
+enum Scene { TOWN, WOODS, SMOKE, UP, DOWN, SPRING }
 
 const SIZE := Vector2i(300, 216)
 const SKY := Color(0.60, 0.70, 0.76)
 const GRASS := Color(0.150, 0.185, 0.060)
 const SAND := Color(0.42, 0.34, 0.20)
-const DIRT := Color(0.300, 0.215, 0.125)
 const WATER := Color(0.060, 0.120, 0.135)
 const SMOKE := Color(0.80, 0.80, 0.78, 0.42)
 
@@ -79,15 +78,6 @@ func of(map: WorldMap, goal: Expedition.Goal, is_met: bool, holder: Node) -> Tex
 	return _taken[scene].get_texture()
 
 
-## A road that goes by some buildings, for when the colony learns to lay them.
-func of_road(home: Mesh, holder: Node) -> Texture2D:
-	if not _taken.has(Scene.ROAD):
-		_taken[Scene.ROAD] = _take(Scene.ROAD, holder)
-		for at: Vector3 in [Vector3(-3.0, 0, 0.6), Vector3(3.3, 0, -2.6)]:
-			_put(_taken[Scene.ROAD], home, at).rotation.y = -PI / 2.0
-	return _taken[Scene.ROAD].get_texture()
-
-
 func _take(scene: Scene, holder: Node) -> SubViewport:
 	var studio := SubViewport.new()
 	studio.size = SIZE
@@ -136,13 +126,6 @@ func _take(scene: Scene, holder: Node) -> SubViewport:
 			for i in 14:
 				_put(studio, _reed, Vector3(-3.1 + _dice.randf_range(-0.5, 0.3), 0.03, _dice.randf_range(1.0, 5.0)))
 			_shallop(studio, Vector3(-0.2, 0, -0.4), 0.25)
-		Scene.ROAD:
-			camera.look_at_from_position(Vector3(0, 3.4, 8.0), Vector3(0, 0.3, 0))
-			_ground(studio, PackedVector2Array([Vector2(-60, 12), Vector2(60, 12), Vector2(60, -60), Vector2(-60, -60)]), GRASS)
-			_strip(studio, 0.0, 0.85, 1.0, DIRT, 0.02)
-			for side: float in [-0.42, 0.42]:  # Ruts.
-				_strip(studio, side, 0.10, 1.0, DIRT * 0.62, 0.03)
-			_woods(studio, 60, func(x: float, z: float) -> bool: return z < -5.5 and absf(x - _bend(z)) > 2.2 or absf(x) > 6.0 and z < 1.0)
 		Scene.SPRING:
 			camera.look_at_from_position(Vector3(0.2, 1.9, 3.6), Vector3(0.0, 0.18, -0.2))
 			_ground(studio, PackedVector2Array([Vector2(-60, 12), Vector2(60, 12), Vector2(60, -60), Vector2(-60, -60)]), GRASS * 0.8)

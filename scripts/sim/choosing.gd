@@ -54,7 +54,7 @@ const PLENTY_OF_LUMBER := 200  ## To spare for building, on top of the firewood 
 const MISSED := 3  ## Days with nobody at a place before a sign says so.
 
 ## Why someone works where they do, or has no work.
-enum Why { TRADE, URGENT, ASKED, GOOD, POOR, NO_PLACES, FAR, OFF, OWN, SERVICE, HIRED }
+enum Why { TRADE, URGENT, ASKED, GOOD, POOR, NO_PLACES, FAR, OFF, OWN, SERVICE }
 ## Why nobody else comes to a place.
 enum Held { NOTHING, NOT_NEEDED, FAR, OFF, BUSY }
 
@@ -66,7 +66,7 @@ static func update(sim: Colony) -> void:
 		look_round(sim, is_morning)
 		if is_morning:
 			for building in sim.buildings:
-				building.missed = building.missed + 1 if is_wanted(sim, building) and not Staff.is_place(sim, building) and building.job() != Defs.Job.MOVE and sim.workers_at(building.id).is_empty() else 0
+				building.missed = building.missed + 1 if is_wanted(sim, building) and building.job() != Defs.Job.MOVE and sim.workers_at(building.id).is_empty() else 0
 
 
 static func look_round(sim: Colony, is_morning := false) -> void:
@@ -94,14 +94,20 @@ static func look_round(sim: Colony, is_morning := false) -> void:
 static func _let_go(sim: Colony) -> void:
 	for building in sim.buildings:
 		var there := sim.workers_at(building.id)
-		if there.is_empty() or Homesteads.is_one(building) or Staff.is_place(sim, building):
+		if there.is_empty() or Homesteads.is_one(building):
 			continue
 		var refuses := there.filter(func(id: int) -> bool: return sim.settler_by_id(id).refuses)
-		for id: int in refuses + there.filter(func(id: int) -> bool: return not refuses.has(id)).slice(limit(sim, building)):
+		for id: int in refuses + there.filter(func(id: int) -> bool: return not refuses.has(id)).slice(_keeps(sim, building)):
 			if War.has_hold_of(sim, sim.settler_by_id(id)):
 				continue
 			Crews.send_home(sim, sim.settler_by_id(id))
 			sim.revision += 1
+
+
+## How many of those who are somewhere can stay. Where a place needs fewer than it did, they finish their shifts.
+static func _keeps(sim: Colony, building: Building) -> int:
+	var most := limit(sim, building)
+	return Staff.places(building) if most > 0 and Staff.is_place(sim, building) else most
 
 
 ## Whether people would go somewhere if they liked to: it is open, and there is work.
@@ -120,6 +126,8 @@ static func is_needed(sim: Colony, building: Building) -> bool:
 			return not building.done or building.carting or not Exports.has_enough(sim) and not Exports.lacks_stumps(sim, building)
 		Defs.Job.PINS:
 			return NinePins.in_season(sim) or not building.done
+		Defs.Job.MEND, Defs.Job.NURSE, Defs.Job.PATROL:
+			return not Staff.is_place(sim, building) or Staff.wanted(sim, building) > 0
 	return true
 
 
@@ -189,7 +197,7 @@ static func limit(sim: Colony, building: Building) -> int:
 	if building.closed or not Crews.has_use_for_people(sim, building):
 		return 0
 	if Staff.is_place(sim, building):
-		return Staff.places(building)
+		return maxi(1, Staff.wanted(sim, building))
 	var most := Crews.workers_max(sim, building) if not Fort.is_race(sim, building) else Fort.BUILDERS
 	if building.dismantling:
 		most = TAKE_DOWN
@@ -217,7 +225,7 @@ static func _places(sim: Colony) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for building in sim.buildings:
 		var most := limit(sim, building)
-		if most <= 0 or Staff.is_place(sim, building) or not is_needed(sim, building):
+		if most <= 0 or not is_needed(sim, building):
 			continue
 		var is_first := is_urgent(sim, building)
 		var good := rating(sim, building)
@@ -235,7 +243,7 @@ static func _best_for(sim: Colony, settler: Settler, places: Array[Dictionary], 
 		var building: Building = place["building"]
 		if place["there"] >= place["most"] or building.id == besides:
 			continue
-		if building.job() == Defs.Job.GUARD and not Militia.bears_arms(settler):
+		if building.job() in [Defs.Job.GUARD, Defs.Job.PATROL] and not Militia.bears_arms(settler):
 			continue
 		var points := score(sim, settler, place)
 		if best.is_empty() or points > best["score"]:
@@ -267,7 +275,7 @@ static func _from(sim: Colony, settler: Settler) -> Vector2i:
 
 
 static func is_trade(settler: Settler, building: Building) -> bool:
-	return building.skill() != B.Skill.NONE and settler.skill == building.skill() or settler.is_good_at(building.work_kind())
+	return building.skill() != B.Skill.NONE and settler.skill == building.skill() or settler.is_good_at(building.work_kind()) or Staff.is_trade(settler, building)
 
 
 ## A few of those with work leave it for something that matters more. Nobody drops what they are carrying.
@@ -344,8 +352,6 @@ static func open_place(sim: Colony, id: int, on: bool) -> String:
 	var building := sim.building_by_id(id)
 	if building == null:
 		return "There's nothing there."
-	if Staff.is_place(sim, building):
-		return "Hire people, or let them go."
 	building.closed = not on
 	sim.revision += 1
 	look_round(sim)
@@ -372,8 +378,6 @@ static func why(sim: Colony, settler: Settler) -> Why:
 	if site != null:
 		if Homesteads.is_one(site):
 			return Why.OWN
-		if Staff.is_place(sim, site):
-			return Why.HIRED
 		if is_urgent(sim, site):
 			return Why.URGENT
 		if is_trade(settler, site):
@@ -396,7 +400,7 @@ static func _has_far_places(sim: Colony) -> bool:
 
 ## Why there aren't more people at a place.
 static func held(sim: Colony, building: Building) -> Held:
-	if building.closed or Staff.is_place(sim, building):
+	if building.closed:
 		return Held.NOTHING
 	if sim.workers_at(building.id).size() >= limit(sim, building):
 		return Held.NOTHING

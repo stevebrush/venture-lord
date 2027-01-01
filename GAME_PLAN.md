@@ -60,23 +60,11 @@ The numbers to win with are first guesses, to be set by playing, but for chapter
 
 ### The land
 
-*Measured in Steve's game of August 1608, with 173 people. A cell is 12 feet.*
+*Built, December 2026: a fort of 25 cells a side, and an island with 1,760 dry cells, drawn from the real one. See "The island, drawn again" in docs/prototype-notes.md.* It should hold what 300 more people need, some 850 cells outside the wall.
 
-| | Now | What it means |
-|---|---|---|
-| Inside the fort | 198 cells, with 76 under buildings | No room for one more bunkhouse. Only 3 of 7 are inside. About two fifths of the ground is all that can be built on, as the rest is the way through |
-| Dry ground on the island | 1,109 cells of grass, and 590 of marsh | Room for 5 more fields, or 14 more bunkhouses, and not both. With every tree felled, 11 or 28 |
-| What 300 more people need | 10 bunkhouses, about 7 more fields, 2 storehouses, sick tents and wells | Some 850 cells outside the wall, out of about 800, with no woods left. **It doesn't fit** |
+**The fort grows to the east,** as the real one did from the autumn of 1608. Living behind the wall with 250 people takes about 400 cells, and there are about 270. Extending it is the great work of chapter 3, and can be begun in chapter 2.
 
-**The fort, 25 cells a side** in place of 22, 21 and 21. That is 270 cells, a third more: enough for the 174 people there can be in chapter 1, if the player is careful. Three bulwarks still guard all of it, as each protects 12 cells of wall each way. The real one was 35 by 25 by 25, so this is nearer the truth. The wall is a sixth longer, and more of it stands as the game begins, so that the opening takes no longer.
-
-**The fort grows to the east,** as the real one did from the autumn of 1608. Living behind the wall with 250 people takes about 400 cells. Extending it is the great work of chapter 3, and can be begun in chapter 2.
-
-**The island gets about 400 more cells of dry ground,** to some 1,500: half by drying the swamp east of the fort, and half by moving the south shore out. Marsh stays between the fort and the far ridge, so that there is a choice to make: crowd in by the fort, build on bad ground, or go far out, where raiders come. The real island was ridges of dry land with marsh between them, so it can look natural.
-
-**A smaller map (proposed).** Steve never left the island but to fell and hunt just over the creek. Trim the far country, as long as the neighbors' town and the ground raiders come from still fit. Measure first what it would save.
-
-**To watch:** the neighbors mind buildings far from the camp. Once the island is meant to be filled, that line has to move out, or chapter 2 is a war by July.
+**To watch:** the neighbors mind buildings more than 32 cells from the middle of the fort (`W.FAR_FROM_FORT`). That may still be too near for chapter 2.
 
 | | Chapter 1 | Chapter 2 | Chapter 3 |
 |---|---|---|---|
@@ -137,7 +125,7 @@ The stolen tools, the captured party, the exchanged boy, Powhatan's crown, sword
 Each can be played as it lands, and goes on only on Steve's word.
 
 1. **Chapter 1's goal, ending, summary and way back.** Built, and waiting for Steve to play it.
-2. **The bigger fort and the stretched island.**
+2. **The bigger fort and the stretched island.** Built, and waiting for Steve to play it.
 3. **Chapter 3,** with its ready-made town. It is the heart of the story, and uses the shooting, raids and walls there are.
 4. **Chapter 2,** with its two landings.
 5. **The camera's openings and endings,** once the three are fun.

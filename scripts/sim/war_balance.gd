@@ -68,6 +68,7 @@ const SHIP_ANGERS := 3  ## each ship that has brought more people,
 const SHIP_ANGERS_OFTEN := 4  ## The same in Survival. By the third, in November, even friends who have had gifts begin to press.
 const SHIPS_MOST := 12
 const FAR_OUT := 22.0  ## and each building farther than this from the landing place, in cells.
+const FAR_FROM_FORT := 32.0  ## The same from the middle of the fort at Jamestown, where there is an island to fill.
 const FAR_ANGERS := 2
 const FAR_MOST := 10
 ## Where people choose their own work, each building counts, and each so many cells of palisade, with no most to it.

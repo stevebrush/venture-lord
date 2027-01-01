@@ -19,8 +19,8 @@ const CANNON := 3  ## That Newport leaves, one to a bulwark.
 const BUILDERS := 45  ## The most who work on it at once, until it is up.
 const SNIPES_APART := Vector2i(2, 4)  ## Days between arrows out of the grass until then.
 const MOST_GATES := 3
-const SEEN := 25  ## Cells round the middle of it that everyone has seen.
-const UP := 50  ## Percent of it that stands as the game begins: the side along the river, and some of the next.
+const SEEN := 28  ## Cells round the middle of it that everyone has seen.
+const UP := 57  ## Percent of it that stands as the game begins: the side along the river, and some of the next.
 
 
 ## Whether the game tells this story.

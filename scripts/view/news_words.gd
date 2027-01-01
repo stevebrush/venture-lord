@@ -23,8 +23,7 @@ const MESSAGES := {
 	"raid": 0,  ## They are here.
 	"peace_over": 0,  ## Pay for more of it.
 	"well_bad": 0,  ## Dig another.
-	"staff_unpaid": 0, "staff_lost": 0,  ## Hire someone.
-	"theft": 20, "vandals": 20,  ## Hire a watchman, or another.
+	"theft": 20, "vandals": 20,  ## Build a watch house, or another.
 	"sick": 20,  ## Something new makes people sick, and can be put right.
 	"hard_frost": 0,  ## Only if anyone is without a roof or a fire.
 	"fished_out": 0, "hunted_out": 0,  ## Move them.
@@ -281,18 +280,12 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 		var after := "has broken down, and leaks" if item["is_home"] else "has broken down, and is easy to climb" if item["is_wall"] else "has broken down, and has closed"
 		lines.append("The %s %s.%s" % [item["name"].to_lower(), after, "" if item["seen_to"] else " There are no carpenters to fix it."])
 		bad = true
-	elif item["kind"] == "staff_lost":
-		lines.append("The %s has lost someone, and %s. You can hire another." % [item["place"].to_lower(), "nobody is left" if item["left"] == 0 else "%d of %d are left" % [item["left"], item["of"]]])
-		bad = true
-	elif item["kind"] == "staff_unpaid":
-		lines.append("There is no food to pay those at the %s, and they have gone back to town." % item["place"].to_lower())
-		bad = true
 	elif item["kind"] == "opened":
 		lines.append(("The %s is fixed, and open again." if item["was_shut"] else "The %s is fixed.") % item["name"].to_lower())
 	elif item["kind"] == "upgraded":
 		lines.append({
 			Defs.KITCHEN: "The kitchen is ready, and the ovens are lit.", Defs.CHAPEL: "The chapel is ready, and its bells can be heard all over town.",
-		}.get(item["into"], "The sick house is ready. You can hire nurses for it."))
+		}.get(item["into"], "The sick house is ready."))
 	elif item["kind"] == "ruin":
 		lines.append("The %s has fallen to ruin. It has to be rebuilt." % item["name"].to_lower())
 		bad = true

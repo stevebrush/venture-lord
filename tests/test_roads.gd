@@ -43,12 +43,10 @@ func _stand(sim: Colony, kind: String, at: Vector2i) -> Building:
 	return made
 
 
-func test_roads_for_a_settlement() -> void:
+func test_roads_from_the_start() -> void:
 	var sim := _survival(3)
 	var at := _strip(sim)
 	var cells := Roads.line(at + Vector2i(0, 4), at + Vector2i(9, 4))
-	check(sim.apply_command({"type": "plan_road", "cells": cells}) != "", "a camp lays roads")
-	sim.ranked_on = [0]
 	check_eq(sim.apply_command({"type": "plan_road", "cells": cells}), "", "a road before anything is built")
 	check_eq(sim.map.road_plan.size(), 10, "cells that are planned")
 	var days := 0
@@ -65,9 +63,15 @@ func test_roads_for_a_settlement() -> void:
 	check(sim.map.road_plan.is_empty(), "a road that is only planned can't be called off")
 
 
+## The neighbors live far enough off for a town to grow.
+func test_roads_neighbors_are_far() -> void:
+	for seed_value in 6:
+		var sim := _survival(seed_value)
+		check(WorldMap.distance(sim.map.town, sim.map.landing) >= 48.0, "they live %d cells off on map %d" % [WorldMap.distance(sim.map.town, sim.map.landing), seed_value])
+
+
 func test_roads_reach() -> void:
 	var sim := _survival(3)
-	sim.ranked_on = [0]  # Only a settlement lays roads.
 	var at := _strip(sim) + Vector2i(0, 4)
 	var fire := _stand(sim, Defs.COOK_FIRE, at + Vector2i(7, 0))
 	var pen := _stand(sim, Defs.HOG_PEN, at + Vector2i(16, 0))
@@ -87,7 +91,6 @@ func test_roads_reach() -> void:
 
 func test_roads_saved() -> void:
 	var sim := _survival(3)
-	sim.ranked_on = [0]  # Only a settlement lays roads.
 	var at := _strip(sim) + Vector2i(0, 4)
 	sim.apply_command({"type": "plan_road", "cells": Roads.line(at, at + Vector2i(5, 0))})
 	sim.apply_command({"type": "dev_finish", "id": 0})
@@ -99,7 +102,6 @@ func test_roads_saved() -> void:
 
 func test_roads_in_marsh_wait_for_lumber() -> void:
 	var sim := _survival(3)
-	sim.ranked_on = [0]  # Only a settlement lays roads.
 	sim.apply_command({"type": "dev_reveal"})
 	var cells: Array[Vector2i] = []
 	for cell in Tasks.cells_around(sim, Rect2i(sim.map.landing, Vector2i.ONE), 4000):
@@ -123,7 +125,6 @@ func test_roads_in_marsh_wait_for_lumber() -> void:
 ## Whoever is on a road goes at once when a lumber camp needs them.
 func test_roads_let_people_go() -> void:
 	var sim := _survival(3)
-	sim.ranked_on = [0]  # Only a settlement lays roads.
 	var someone := sim.settlers[0]
 	someone.task = Settler.Task.ROAD
 	someone.target = sim.map.landing

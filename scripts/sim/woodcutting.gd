@@ -28,19 +28,18 @@ static func cut_ticks(sim: Colony) -> int:
 # --- Where people choose their own work, no camp has any trees of its own ------
 
 
-## Every tree within reach of a camp, the closest to it first. Camps that stand near each other share them.
+## Every tree that is a short walk from a camp, the closest to it first. What is across a creek is as far off as the way round it. Camps that stand near each other share them.
 static func woods(sim: Colony, camp: Building) -> Array[Vector2i]:
-	if camp.woods_had == sim.map.trees.size():
+	var gaps := sim.map.walks(camp.rect(), B.CAMP_REACH)
+	if camp.woods_had == sim.map.trees.size() and is_same(camp.walks, gaps):
 		return camp.woods
-	var gaps: Dictionary[Vector2i, float] = {}
-	for cell in WorldMap.cells_in(camp.rect().grow(B.CAMP_REACH)):
+	camp.woods.clear()
+	for cell: Vector2i in gaps:
 		if sim.map.trees.has(cell):
-			var gap := WorldMap.distance(camp.cell, cell)
-			if gap <= B.CAMP_REACH:
-				gaps[cell] = gap
-	camp.woods = gaps.keys()
+			camp.woods.append(cell)
 	camp.woods.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return gaps[a] < gaps[b] or gaps[a] == gaps[b] and a < b)
 	camp.woods_had = sim.map.trees.size()
+	camp.walks = gaps
 	return camp.woods
 
 
@@ -93,7 +92,7 @@ static func trees_off(sim: Colony, camp: Building) -> float:
 	var gaps: Array[float] = []
 	if sim.picks_work:
 		for cell in next_trees(sim, camp, camp.workers_full()):
-			gaps.append(WorldMap.distance(camp.cell, cell))
+			gaps.append(sim.map.walks(camp.rect(), B.CAMP_REACH)[cell])
 	for cell in sim.map.marked:
 		if sim.map.marked[cell] == camp.id:
 			gaps.append(WorldMap.distance(camp.cell, cell))
@@ -229,11 +228,16 @@ static func find_camp_work(sim: Colony, settler: Settler, claims: Claims, camp: 
 	var waiting: Dictionary[Vector2i, bool] = {}
 	if tree != Colony.NOWHERE:
 		waiting = Carts.not_yet_full(sim, claims, camp)
+	if sim.picks_work:  # Nor do they go for any that is a long walk off.
+		var near := sim.map.walks(camp.rect(), B.CAMP_REACH)
+		for key in sim.piles:
+			if key.z == B.Good.TIMBER and not near.has(Vector2i(key.x, key.y)):
+				waiting[Vector2i(key.x, key.y)] = true
 	var pile := Hauling.nearest_pile(sim, settler, claims, B.Good.TIMBER, waiting)
 	if pile != Colony.NOWHERE:
 		var pull := WorldMap.distance(here, pile) - LOOSE_TIMBER_PULL
 		if tree == Colony.NOWHERE or pull < WorldMap.distance(here, tree):
-			var store := _nearest_camp(sim, pile)
+			var store := camp if sim.picks_work else _nearest_camp(sim, pile)
 			var key := Vector3i(pile.x, pile.y, B.Good.TIMBER)
 			var count: int = sim.piles[key] - claims.piles.get(key, 0)
 			return Hauling.start_haul(

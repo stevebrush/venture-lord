@@ -44,7 +44,7 @@ func test_tar_burning() -> void:
 	check_eq(Nuisance.of(sim, Defs.TAR_KILN), Nuisance.Kind.SMOKE, "what it does to others")
 	check_eq(Exports.stumps_near(sim, kiln).size(), 12, "stumps in reach")
 	check(not Exports.lacks_stumps(sim, kiln), "there is nothing to burn")
-	var gaps := Exports.stumps_near(sim, kiln).map(func(cell: Vector2i) -> float: return WorldMap.distance(kiln.cell, cell))
+	var gaps := Exports.stumps_near(sim, kiln).map(func(cell: Vector2i) -> float: return sim.map.walks(kiln.rect(), Exports.REACH)[cell])
 	var sorted := gaps.duplicate()
 	sorted.sort()
 	check_eq(gaps, sorted, "the closest to the kiln first")

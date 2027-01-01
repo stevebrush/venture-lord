@@ -218,8 +218,8 @@ func test_ship_the_river_at_jamestown() -> void:
 	sim.setup(1, Place.jamestown())
 	var up := Exploring.river_goal(sim)
 	check(Orders.current(sim).has(Orders.Order.RIVER), "they aren't told to discover the river")
-	check_eq(Widgets.goal_title(sim, up), "Up the James, westward", "what the way is called")
-	check_eq(Widgets.goal_title(sim, Expedition.Goal.LEFT), "Down the James, eastward", "and the other")
+	check_eq(Widgets.goal_title(sim, up), "Up the James, northwestward", "what the way is called")
+	check_eq(Widgets.goal_title(sim, Expedition.Goal.LEFT), "Down the James, southeastward", "and the other")
 	check(not Exploring.knows_river(sim), "they know of the Chickahominy already")
 	var way := Exploring.way_to(sim, up)
 	var days: int = Exploring.offer(sim, up)["days"]
@@ -233,7 +233,7 @@ func test_ship_the_river_at_jamestown() -> void:
 	check(Exploring.knows_river(sim), "they don't know of the Chickahominy, having been to its mouth")
 	var loaded := Colony.new()
 	loaded.from_dict(sim.to_dict())
-	check_eq(Widgets.goal_title(loaded, up), "Up the James, westward", "what it is called once loaded")
+	check_eq(Widgets.goal_title(loaded, up), "Up the James, northwestward", "what it is called once loaded")
 
 
 ## At Jamestown the ship that brought them lies at the landing place until 22 June, as

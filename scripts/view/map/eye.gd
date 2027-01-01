@@ -99,13 +99,6 @@ func turn(by: int) -> void:
 	create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT).tween_property(self, "_yaw", 45.0 + 90.0 * _side, TURN_TIME)
 
 
-## Turned so many quarters from the start, at once.
-func face(side: int) -> void:
-	_side = side
-	_yaw = 45.0 + 90.0 * side
-	_settle()
-
-
 ## Whether it can go any closer, for 1, or farther off, for -1.
 func can_zoom(by: int) -> bool:
 	return not locked and _zoom + by >= 0 and _zoom + by < SIZES.size()

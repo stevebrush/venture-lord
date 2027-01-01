@@ -21,6 +21,9 @@ const ORTHOGONAL: Array[Vector2i] = [
 ]
 const CUT_OFF := -1
 
+const WALKS_KEPT := 24  ## Places.
+const FAR_OFF := 1 << 30
+
 var terrain := PackedByteArray()
 ## How high the ground is, in steps, at each corner of a cell. There is one more of
 ## them each way than there are cells.
@@ -83,8 +86,14 @@ var road_reach: Dictionary[Rect2i, Dictionary] = {}  ## How far each building is
 var _astar := AStarGrid2D.new()
 var _water: AStarGrid2D = null  ## The same for a boat. Made when it is first wanted.
 var _slopes := PackedByteArray()  ## See slope_at().
+var _walks: Dictionary[Rect2i, Dictionary] = {}  ## See walks().
 var _open := PackedByteArray()  ## 1 for each cell that can be walked on.
 var _region := PackedInt32Array()  ## Cells that can reach each other share a number.
+
+
+## Which way north is, as a step: up, or on land that was drawn for a fort, to the corner at the top left.
+func north() -> Vector2i:
+	return Vector2i.UP if fort.is_empty() else Vector2i(-1, -1)
 
 
 ## Makes new land. `place` says what sort.
@@ -245,6 +254,7 @@ func _find_slopes() -> void:
 
 
 func _find_open() -> void:
+	_walks.clear()
 	_open.resize(SIZE * SIZE)
 	for at in SIZE * SIZE:
 		_open[at] = int(terrain[at] > Terrain.SHALLOW and _slopes[at] < B.STEEP)
@@ -327,6 +337,7 @@ func block(rect: Rect2i) -> void:
 		stumps.erase(cell)
 		_astar.set_point_solid(cell, true)
 	_region = _label_regions()
+	_walks.clear()
 
 
 ## Has people go round a place that only its own crew have any business in.
@@ -341,6 +352,7 @@ func wall_in(rect: Rect2i, is_walled := true) -> void:
 
 ## Opens ground up again once what stood on it is gone.
 func unblock(rect: Rect2i) -> void:
+	_walks.clear()
 	for cell in cells_in(rect):
 		solid.erase(cell)
 		_open[index_of(cell)] = int(terrain_at(cell) > Terrain.SHALLOW and slope_at(cell) < B.STEEP)
@@ -351,6 +363,7 @@ func unblock(rect: Rect2i) -> void:
 
 ## Blocks or opens single cells, such as those of a palisade, all at once.
 func set_solid(cells: Array[Vector2i], is_solid: bool) -> void:
+	_walks.clear()
 	for cell in cells:
 		if is_solid:
 			solid[cell] = true
@@ -400,6 +413,52 @@ func reachable(from: Vector2i, to: Vector2i) -> bool:
 		return false
 	var region := _region[index_of(from)]
 	return region != CUT_OFF and region == _region[index_of(to)]
+
+
+## How far people walk from a place to each cell round it, in cells, for those within `most` of it that way. What lies across a
+## creek is as far off as the way round. `most` is always the same for a place. Worked out once, until something else is in the way or gone from it.
+func walks(rect: Rect2i, most: int) -> Dictionary:
+	if _walks.has(rect):
+		return _walks[rect]
+	if _walks.size() > WALKS_KEPT:  # Each spot that the player thought of for a camp.
+		_walks.clear()
+	# In sevenths of a cell, so that going slantwise is ten of them, and nearly right.
+	var far: Dictionary[int, int] = {}
+	var rings: Array[PackedInt32Array] = []
+	rings.resize(most * 7 + 11)
+	for cell in cells_in(rect.grow(1)):
+		if is_walkable(cell):
+			far[index_of(cell)] = 0
+			rings[0].append(index_of(cell))
+	for ring in most * 7 + 1:
+		var i := 0
+		while i < rings[ring].size():
+			var at := rings[ring][i]
+			i += 1
+			if far[at] < ring:
+				continue
+			var x := at % SIZE
+			var west := x > 0 and _open[at - 1] == 1
+			var east := x < SIZE - 1 and _open[at + 1] == 1
+			var north_of := at >= SIZE and _open[at - SIZE] == 1
+			var south_of := at < SIZE * (SIZE - 1) and _open[at + SIZE] == 1
+			for way: Array in [
+				[west, -1, 7], [east, 1, 7], [north_of, -SIZE, 7], [south_of, SIZE, 7],
+				[west and north_of, -SIZE - 1, 10], [east and north_of, 1 - SIZE, 10], [west and south_of, SIZE - 1, 10], [east and south_of, SIZE + 1, 10],
+			]:
+				if not way[0]:
+					continue
+				var to: int = at + way[1]
+				var gap: int = ring + way[2]
+				if _open[to] == 1 and gap < far.get(to, FAR_OFF):
+					far[to] = gap
+					rings[gap].append(to)
+	var found := {}
+	for at in far:
+		if far[at] <= most * 7:
+			found[Vector2i(at % SIZE, at / SIZE)] = far[at] / 7.0
+	_walks[rect] = found
+	return found
 
 
 ## Steps from one cell to another, leaving out the starting cell. Empty when

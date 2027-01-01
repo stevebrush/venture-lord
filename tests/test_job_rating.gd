@@ -158,7 +158,7 @@ func test_rating_lines() -> void:
 	check(JobRating.is_rated(_stands(sim, Defs.HOG_PEN, town)), "a hog pen has no rating")
 
 
-## Services need nothing near them, and get their staff before any work site. Carpenters and nurses only come when they are needed.
+## Services need nothing near them, and get their staff before any work site. Nurses only come when somebody is sick.
 func test_rating_services() -> void:
 	var sim := _choosers()
 	var landing := sim.buildings[0]
@@ -169,7 +169,6 @@ func test_rating_services() -> void:
 	var camp := _stands(sim, Defs.LUMBER_CAMP, town)
 	_stands(sim, Defs.BUNKHOUSE, town)
 	var house := _stands(sim, Defs.PUBLIC_HOUSE, sim.map.landing + sim.map.inland() * FAR_OFF)
-	var shop := _stands(sim, Defs.WORKSHOP, town)
 	var ward := _stands(sim, Defs.SICK_HOUSE, town)
 	check(JobRating.is_rated(camp) and not JobRating.is_service(camp), "a lumber camp is a service")
 	check(JobRating.is_service(house) and not JobRating.is_rated(house), "a public house is a work site")
@@ -179,7 +178,7 @@ func test_rating_services() -> void:
 		settler.sick = 0
 	Choosing.look_round(sim)
 	check_eq(sim.settlers[0].site, house.id, "the only one who works goes to the public house")
-	check(sim.workers_at(shop.id).is_empty() and sim.workers_at(ward.id).is_empty(), "somebody goes where the player hires")
+	check(sim.workers_at(ward.id).is_empty() and not Choosing.is_wanted(sim, ward), "somebody nurses nobody")
 
 
 ## Whoever takes up work on their way to bed turns round at once, and a shift begins when they get there.

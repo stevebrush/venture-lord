@@ -2,7 +2,6 @@ extends "res://tests/test_staff.gd"
 ## Where sickness comes from in Survival, and the sick house.
 
 const Health := preload("res://scripts/sim/health.gd")
-const Needs := preload("res://scripts/sim/needs.gd")
 const Asks := preload("res://scripts/view/asks.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
 const Widgets := preload("res://scripts/view/widgets.gd")
@@ -99,7 +98,7 @@ func test_sickness_tent_becomes_a_house() -> void:
 	check_eq(tent.kind, Defs.SICK_HOUSE, "what it is now")
 	check(tent.done and not tent.upgrading and Staff.is_place(sim, tent), "it isn't open")
 	check(Needs.danger(sim, sim.settlers[0]) < 100 or not Needs.in_a_ward(sim.settlers[0]), "it saves nobody")
-	check_eq(Staff.next(sim, tent).trade, "surgeon", "who nurses first")
+	check(sim.settlers.any(func(each: Settler) -> bool: return Staff.is_trade(each, tent)), "nobody knows nursing")
 
 
 func test_sickness_beds() -> void:

@@ -43,8 +43,12 @@ static func round_the_town(sim: Colony) -> Building:
 static func _round_it(sim: Colony, size: Vector2i, step: int) -> Building:
 	var camp := sim.map.start
 	for across in range(1, size.x - 1, step):
-		for down in range(1, size.y - 1, step):
+		for i in range(1, size.y - 1, step):
+			# As far inland as it goes first, and not a strip along the shore.
+			var down := size.y - 1 - i if sim.map.inland() == Vector2i.UP else i
 			var lines := _on_land(sim, corners(Rect2i(camp - Vector2i(across, down), size)))
+			if sim.map.inland() == Vector2i.UP and not lines.is_empty() and lines[0].size() > 4:
+				continue  # An end that catches on a bit of the bank would want more men than there are guns.
 			if lines.size() == 1 and _is_clear(sim, lines[0]):
 				var made := _if_it_will_do(sim, lines[0])
 				if made != null:

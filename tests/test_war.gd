@@ -209,12 +209,12 @@ func test_the_great_attack() -> void:
 ## A wall round the camp that stops the way over the neck too, so that they can walk to nothing on the island.
 func test_what_a_wall_is_in_the_way_of() -> void:
 	var sim := _at_peace()
-	for line: Array in [[Vector2i(64, 88), Vector2i(80, 92), Vector2i(68, 102)], [Vector2i(64, 91), Vector2i(76, 90), Vector2i(76, 102), Vector2i(66, 102)]]:
+	for line: Array in [[Vector2i(62, 109), Vector2i(71, 93), Vector2i(88, 109)], [Vector2i(64, 109), Vector2i(71, 93), Vector2i(84, 94), Vector2i(84, 109)]]:
 		var corners: Array[Vector2i] = []
 		corners.assign(line)
 		var made := Palisade.plan(sim, corners, [] as Array[Vector2i], corners)
 		var land := Approach.lay_with(sim, made)
-		var far := Vector2i(100, 105)
+		var far := Vector2i(98, 104)
 		check(land.is_behind(sim.map.start) and land.is_behind(far) and land.part_at(far) != land.part_at(sim.map.start), "it stands before the camp and the rest of the island")
 		check(not land.between(land.beyond, land.part_at(sim.map.start)).is_empty(), "they would come up against it")
 		check(Approach.with_wall(sim, made)["walk"].is_empty(), "there is nothing left that they can walk to")
@@ -287,7 +287,7 @@ func test_paying_as_they_go() -> void:
 	var used := 0  # A bulwark takes more than a stretch of wall.
 	for cell in made.up:
 		used += W.HALF_LOADS[Palisade.part_at(made, cell)]
-	check(used >= 16 and used <= 20 and not made.done, "they put up what 10 lumber makes: %d half loads, in %d places" % [used, made.up.size()])
+	check(used > 20 - W.HALF_LOADS[Palisade.Part.BULWARK] and used <= 20 and not made.done, "they put up what 10 lumber makes: %d half loads, in %d places" % [used, made.up.size()])
 	var before := made.up.size()
 	sim.buildings[0].add(B.Good.TIMBER, 60)
 	for i in 6 * B.TICKS_PER_DAY:
@@ -350,7 +350,7 @@ func test_nobody_climbs_out_of_the_water() -> void:
 func test_where_gates_go() -> void:
 	var sim := _jamestown()
 	sim.apply_command({"type": "dev_reveal"})
-	var line: Array[Vector2i] = [Vector2i(66, 90), Vector2i(81, 91)]
+	var line: Array[Vector2i] = [Vector2i(60, 108), Vector2i(74, 92)]
 	var made := Palisade.plan(sim, line)
 	Rings.clear(sim, made)
 	check_eq(Palisade.problem(sim, made), Palisade.NEEDS_GATE, "it shuts off the only way to the mainland")
@@ -375,12 +375,12 @@ func test_where_gates_go() -> void:
 func test_one_side_is_out() -> void:
 	var sim := _jamestown()
 	sim.apply_command({"type": "dev_reveal"})
-	for line: Array in [[Vector2i(66, 90), Vector2i(75, 93), Vector2i(82, 89)], [Vector2i(82, 89), Vector2i(75, 93), Vector2i(66, 90)], [Vector2i(66, 90), Vector2i(74, 91), Vector2i(83, 91)]]:
+	for line: Array in [[Vector2i(64, 109), Vector2i(68, 102), Vector2i(72, 92)], [Vector2i(72, 92), Vector2i(68, 102), Vector2i(64, 109)], [Vector2i(62, 109), Vector2i(67, 100), Vector2i(72, 93)]]:
 		var corners: Array[Vector2i] = []
 		corners.assign(line)
 		var made := Palisade.plan(sim, corners)
 		var outs := PalisadeView.ways_out(sim, made, Approach.lay_with(sim, made))
-		check(Palisade.pieces(corners).all(func(piece: Palisade.Piece) -> bool: return outs[piece.cell].y < 0.0), "out is toward the creek: %s" % [line])
+		check(Palisade.pieces(corners).all(func(piece: Palisade.Piece) -> bool: return outs[piece.cell].x < 0.0), "out is toward the creek: %s" % [line])
 
 
 ## Whoever had set out for somewhere inside when the gate shut stops at it.
@@ -390,8 +390,8 @@ func test_nobody_walks_through_a_gate() -> void:
 		sim.apply_command({"type": "dev_reveal"})
 		sim.needs_off = true
 		sim.war.quarrel = 0
-		var line: Array[Vector2i] = [Vector2i(66, 90), Vector2i(75, 93), Vector2i(82, 89)]
-		var made := Palisade.plan(sim, line, [Vector2i(70, 91)] as Array[Vector2i], [line[0], line[2]] as Array[Vector2i])
+		var line: Array[Vector2i] = [Vector2i(64, 109), Vector2i(68, 102), Vector2i(72, 92)]
+		var made := Palisade.plan(sim, line, [Palisade.gate_near(sim, Palisade.plan(sim, line), Vector2i(66, 105), 6.0)] as Array[Vector2i], [line[0], line[2]] as Array[Vector2i])
 		_put_up(sim, made)
 		var wall := Palisade.standing(sim)[0]
 		sim.apply_command({"type": "send_workers", "id": Militia.bulwarks(sim)[0].id, "workers": _some(sim, 6)})
@@ -699,8 +699,10 @@ func test_a_wall_within_a_wall() -> void:
 	for seed_value in 4:  # It is down to luck how many get over.
 		var sim := _at_peace(seed_value)
 		var inner: Building = null
-		for size: int in [22, 12]:
-			inner = _put_up(sim, Rings.round_the_camp(sim, size))
+		for line: Array in [[Vector2i(67, 109), Vector2i(72, 97), Vector2i(72, 90), Vector2i(95, 90), Vector2i(95, 109)], [Vector2i(74, 109), Vector2i(74, 98), Vector2i(85, 98), Vector2i(85, 108)]]:
+			var corners: Array[Vector2i] = []
+			corners.assign(line)
+			inner = _put_up(sim, Rings.with_gates(sim, corners))
 		for settler in sim.settlers.slice(5):
 			settler.sick = 100
 		sim.apply_command({"type": "dev_raid", "size": 200})
@@ -1009,13 +1011,13 @@ func test_raids_from_every_side() -> void:
 		var from := (sim.map.landing + side * 50).clamp(WorldMap.WHOLE.position, WorldMap.WHOLE.end - Vector2i.ONE)
 		check_eq(sim.apply_command({"type": "dev_raid", "size": 30, "from": from}), "", "they come from %s" % side)
 		check(sim.war.battle != null and sim.map.is_walkable(sim.war.battle.from), "and can walk from there")
-		check_eq(sim.war.battle.by_water, side in [Vector2i.DOWN, Vector2i.LEFT], "in canoes, if that is over the James")
+		check_eq(sim.war.battle.by_water, side == Vector2i.DOWN, "in canoes, if that is over the James")
 
 
 ## A wall that shuts in nothing but an empty corner is no reason to leave the camp to them.
 func test_a_wall_that_shuts_in_nothing() -> void:
 	var sim := _at_peace()
-	var made := Rings.with_gates(sim, [Vector2i(83, 87), Vector2i(83, 108)] as Array[Vector2i])
+	var made := Rings.with_gates(sim, [Vector2i(98, 92), Vector2i(98, 109)] as Array[Vector2i])
 	Rings.clear(sim, made)
 	_put_up(sim, made)
 	check(not Approach.is_walled(sim), "they can walk to the camp")

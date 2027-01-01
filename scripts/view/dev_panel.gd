@@ -63,6 +63,7 @@ var _day_slider: HSlider
 var _day_length: Label
 var _work_slider: HSlider
 var _work_text: Label
+var _compass := Widgets.COMPASS  ## What the sides of the map are called.
 var _side := 0  ## Which of those raiders come from.
 var _from: Button
 var _map: Label
@@ -110,6 +111,7 @@ func _make(sim: Colony) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	add_child(column)
+	_compass = Widgets.COMPASS if sim.map.north() == Vector2i.UP else Widgets.COMPASS_ASLANT
 	_add_bar(column, "Testing Jamestown" if sim.ship.is_real else "Testing Survival")
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -573,4 +575,4 @@ func _add_button(line: HBoxContainer, text: String, action: Callable) -> Button:
 
 
 func _name_side() -> void:
-	_from.text = "From anywhere" if _side == 0 else "From the %s" % Widgets.COMPASS[SIDES[_side]].trim_suffix("ward")
+	_from.text = "From anywhere" if _side == 0 else "From the %s" % _compass[SIDES[_side]].trim_suffix("ward")

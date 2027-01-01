@@ -96,7 +96,6 @@ const Research := preload("res://scripts/sim/research.gd")
 const Sailors := preload("res://scripts/sim/sailors.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tools := preload("res://scripts/sim/tools.gd")
-const Staff := preload("res://scripts/sim/staff.gd")
 const Trading := preload("res://scripts/sim/trading.gd")
 const Town := preload("res://scripts/sim/town.gd")
 const Orders := preload("res://scripts/sim/orders.gd")
@@ -332,9 +331,6 @@ func _govern(sim: Colony) -> void:
 		for kind: String in [Defs.WORKSHOP, Defs.PUBLIC_HOUSE, Defs.CHAPEL]:
 			if _count(sim, kind) == 0:
 				_build(sim, kind)
-		for place in sim.buildings:  # Two are enough for the towns that this governor builds.
-			if Staff.is_place(sim, place) and sim.workers_at(place.id).size() < 2:
-				sim.apply_command({"type": "hire", "id": place.id})
 	if sim.hogs > 0 and _options.get("hogs", "") == "eat":
 		sim.apply_command({"type": "slaughter", "count": sim.hogs})
 	elif sim.hogs > 0 and _options.get("hogs", "") == "keep" and not sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HOG_PEN):

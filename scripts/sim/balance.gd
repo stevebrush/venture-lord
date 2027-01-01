@@ -699,6 +699,7 @@ const ISLAND_HOLLOW := Vector2i(24, 50)  ## The closest hollow, from a landing p
 
 ## The neighbors' town.
 const TOWN_AWAY := Vector2i(38, 50)  ## Tiles from the landing place.
+const TOWN_FAR_AWAY := Vector2i(62, 78)  ## The same where people choose their own work, as a town there grows some 40 tiles across.
 const TOWN_INLAND := 24.0
 const TOWN_SIZE := 7  ## Tiles from the middle of the clearing to its edge.
 const HOUSES_IN_TOWN := 6

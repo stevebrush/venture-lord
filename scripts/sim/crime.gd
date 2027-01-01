@@ -17,7 +17,6 @@ const Repairs := preload("res://scripts/sim/repairs.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
-const Staff := preload("res://scripts/sim/staff.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
 ## Why somebody did it, the plainest reason first.
@@ -41,7 +40,7 @@ const COUNTS := 2  ## Barrels, past which it is no worse.
 
 ## The chance, in 10,000, that someone who wants for nothing sets out to steal today.
 static func odds(sim: Colony, settler: Settler) -> int:
-	if not sim.picks_work or sim.day() < FROM or Homesteads.is_planter(sim, settler) or Staff.is_hired(sim, settler):
+	if not sim.picks_work or sim.day() < FROM or Homesteads.is_planter(sim, settler) or _is_watchman(sim, settler):
 		return 0
 	var chance := CHANCE * (200 - settler.morale) / 100
 	if is_drunk(sim, settler):
@@ -49,6 +48,11 @@ static func odds(sim: Colony, settler: Settler) -> int:
 	if _is_idle(settler):
 		chance *= IDLE
 	return chance
+
+
+static func _is_watchman(sim: Colony, settler: Settler) -> bool:
+	var site := sim.building_by_id(settler.site)
+	return site != null and site.kind == Defs.WATCH_HOUSE
 
 
 ## Whether someone had ale in the last day where no watch could see them home.

@@ -11,6 +11,7 @@ const VARIANTS := 3
 const BARE := WorldMap.TREE_KINDS + 1  ## Those that were girdled, after all the kinds of tree.
 const TUFTS := 5  ## For each cell of open grass, at most.
 const CLAIMED := 0.8  ## The same while a new camp is being placed, when there are no others to tell them from.
+const HIDES_BEHIND := 6  ## Cells that a tree hides behind it.
 const TAKEN := 0.35  ## How strongly trees that another camp has are marked.
 
 var _land: LandView
@@ -27,6 +28,7 @@ var _shown: Dictionary[Vector2i, int] = {}  ## The trees drawn now.
 var _stumps: Dictionary[Vector2i, bool] = {}
 var _girdled: Dictionary[Vector2i, bool] = {}
 var _built_on: Dictionary[Vector2i, bool] = {}
+var _parted: Dictionary[Vector2i, bool] = {}  ## See part_for().
 var marked: Dictionary[Vector2i, float] = {}  ## How strongly, from 0 to 1.
 
 
@@ -103,6 +105,24 @@ func mark(cells: Dictionary[Vector2i, float]) -> void:
 			_show_state(cell)
 
 
+## Has the trees that hide a building that is chosen let the eye through, and no others. `toward` is the way to the camera.
+func part_for(rect: Rect2i, toward: Vector2) -> void:
+	var before := _parted
+	_parted = {}
+	if rect.has_area():
+		for cell in WorldMap.cells_in(rect.grow(1)):
+			for i in HIDES_BEHIND:
+				var at := Vector2i((Vector2(cell) + toward * i).round())
+				if _shown.has(at):
+					_parted[at] = true
+	for cell in before:
+		if not _parted.has(cell):
+			_show_state(cell)
+	for cell in _parted:
+		if not before.has(cell):
+			_show_state(cell)
+
+
 func top_of(cell: Vector2i) -> Vector3:
 	return _land.place(Vector2(cell)) + Vector3.UP * 1.3
 
@@ -122,7 +142,7 @@ func _show_state(cell: Vector2i) -> void:
 
 
 func _state_of(cell: Vector2i) -> Color:
-	return Color(marked.get(cell, 0.0), 0.0, 0.0, 0.0)
+	return Color(marked.get(cell, 0.0), float(_parted.has(cell)), 0.0, 0.0)
 
 
 func _draw_chunk(chunk: Vector2i) -> void:

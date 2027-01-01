@@ -90,6 +90,36 @@ func test_woods_run_out() -> void:
 	check(Woodcutting.needs_trees(sim, camp) and Woodcutting.trees_off(sim, camp) == 0.0, "it doesn't say that they are gone")
 
 
+## What lies across a creek is as far off as the way round it.
+func test_woods_across_a_creek() -> void:
+	var sim := _two_camps()
+	var camp := sim.buildings[1]
+	var near := Woodcutting.next_trees(sim, camp, 1000)
+	check(near.size() > 20, "only %d trees to test with" % near.size())
+	var walks := sim.map.walks(camp.rect(), B.CAMP_REACH)
+	var gaps := near.map(func(cell: Vector2i) -> float: return walks[cell])
+	check(gaps[0] <= gaps[-1] and gaps[-1] <= B.CAMP_REACH, "not the closest first")
+	# A creek right down one side, with a way over it far off.
+	var creek: Array[Vector2i] = []
+	for along in range(-34, 35):
+		for wide in 2:
+			var cell := camp.cell + sim.map.inland() * (4 + wide) + sim.map.leftward() * along
+			if sim.map.in_bounds(cell):
+				creek.append(cell)
+	sim.map.set_solid(creek, true)
+	var beyond := func(cell: Vector2i) -> bool: return Vector2(cell - camp.cell).dot(Vector2(sim.map.inland())) > 5
+	check(near.any(beyond), "there were none over there")
+	var left := Woodcutting.next_trees(sim, camp, 1000)
+	check(not left.is_empty() and not left.any(beyond), "they would walk round it")
+	for cell in near.filter(beyond):  # Nor do they go for lumber that lies there.
+		sim.piles[Vector3i(cell.x, cell.y, B.Good.TIMBER)] = 1
+	sim.settlers[0].site = camp.id
+	check(Woodcutting.find_camp_work(sim, sim.settlers[0], Claims.of(sim), camp), "nothing to do")
+	check(not beyond.call(sim.settlers[0].target), "they set off for what lies across it")
+	sim.map.set_solid(creek, false)
+	check(Woodcutting.next_trees(sim, camp, 1000).any(beyond), "nor once the creek is gone")
+
+
 ## The more homes there are, the more wood is laid in for them before the winter.
 func test_woods_for_the_winter() -> void:
 	var sim := _two_camps()

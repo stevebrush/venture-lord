@@ -64,7 +64,7 @@ const CHAPTER_FIELDS := 2
 ## What there is to do there before Newport sails. Nobody in London judges it: what comes of the wall is his cannon.
 const OPENING: Array[Order] = [Order.LUMBER_CAMPS, Order.FORT]
 const LUMBER_CAMPS := 2
-const ALIVE := 50  ## Settlers when the first ship from England comes, which also tells the player to wait for her.
+const ALIVE := 38  ## As many as really were. Settlers when the first ship from England comes, which also tells the player to wait for her.
 
 
 ## Whether London gives any. In Survival there is only what the next rank takes. See ranks.gd.

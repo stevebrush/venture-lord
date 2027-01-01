@@ -10,7 +10,7 @@ const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS, UPGRADE }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS, UPGRADE, OVERRUN }
 
 ## Over a place of work that has none of one of the three nearby, while the map shows that one.
 const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH}
@@ -84,6 +84,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _upgrade()
 			Kind.NO_MEALS:
 				_made[kind] = _no_meals()
+			Kind.OVERRUN:
+				_made[kind] = _overrun()
 			Kind.NO_SICK_BED:
 				_made[kind] = _part(JobRating.Part.BED, BAD)
 			Kind.NO_BED, Kind.NO_FOOD, Kind.NO_CHURCH:
@@ -285,6 +287,16 @@ static func _not_needed() -> Dictionary:
 static func _no_meals() -> Dictionary:
 	var pen := _board(BAD)
 	_pot(pen)
+	return pen.finish()
+
+
+## Over a watch house or a workshop with more to do than its people can: a clock.
+static func _overrun() -> Dictionary:
+	var pen := _board(BAD)
+	pen.ellipse(Vector2.ZERO, Vector2(8.2, 8.2), WHITE)
+	pen.ellipse(Vector2.ZERO, Vector2(6.0, 6.0), BAD)
+	pen.line(Vector2.ZERO, Vector2(0, -4.6), 2.0, WHITE)
+	pen.line(Vector2.ZERO, Vector2(3.4, 1.8), 2.0, WHITE)
 	return pen.finish()
 
 

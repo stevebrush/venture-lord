@@ -54,8 +54,8 @@ func _start(sim: Colony, kind: String, cell: Vector2i) -> String:
 
 
 ## An outpost far from home, started or finished.
-func _outpost(sim: Colony, up := true) -> Building:
-	check_eq(_start(sim, Defs.OUTPOST, _spot(sim, Defs.OUTPOST, sim.map.landing, FAR)), "", "starting an outpost")
+func _outpost(sim: Colony, up := true, far := FAR) -> Building:
+	check_eq(_start(sim, Defs.OUTPOST, _spot(sim, Defs.OUTPOST, sim.map.landing, far)), "", "starting an outpost")
 	var post: Building = sim.buildings.back()
 	if up:
 		sim.apply_command({"type": "dev_finish", "id": post.id})
@@ -210,7 +210,8 @@ func test_a_cook_fire_there_uses_its_food() -> void:
 
 func test_where_the_corn_goes() -> void:
 	var sim := _colony()
-	var post := _outpost(sim)
+	sim.apply_command({"type": "dev_reveal"})
+	var post := _outpost(sim, true, 26.0)
 	var field := _beside(sim, post, Defs.FIELD)
 	var goes := func(from: Building) -> Building: return Hauling.closest_storehouse(sim, from, Hauling.Claims.of(sim), 3)
 	check_eq(goes.call(field), post, "with only the outpost near")

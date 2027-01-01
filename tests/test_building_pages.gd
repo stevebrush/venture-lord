@@ -1,6 +1,7 @@
 extends "res://tests/test_colony.gd"
 ## The pages of a building's window where people choose their own work, what is counted for them, and huts and brick walls.
 
+const BarsView := preload("res://scripts/view/map/bars_view.gd")
 const Asks := preload("res://scripts/view/asks.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Signs := preload("res://scripts/view/map/signs.gd")
@@ -216,10 +217,11 @@ func test_pages_say_what_the_sign_is_for() -> void:
 	var home := _of(sim, Defs.BUNKHOUSE)
 	home.broken = true
 	fire.missed = Choosing.MISSED
+	shop.missed = Choosing.MISSED
 	for id in sim.workers_at(fire.id):
 		sim.settler_by_id(id).site = 0
 	sim.revision += 1
-	for each: Array in [[shop, Signs.Kind.NEEDS_PEOPLE, "hire"], [home, Signs.Kind.NEEDS_MENDING, "carpenter"], [fire, Signs.Kind.NEEDS_PEOPLE, "Nobody has come"]]:
+	for each: Array in [[shop, Signs.Kind.NEEDS_PEOPLE, "Nobody has come"], [home, Signs.Kind.NEEDS_MENDING, "carpenter"], [fire, Signs.Kind.NEEDS_PEOPLE, "Nobody has come"]]:
 		check_eq(Asks.of(sim, each[0]), [each[1]] as Array[Signs.Kind], "the sign over the %s" % each[0].kind)
 		check(Asks.all(sim, []).any(func(one: Array) -> bool: return one[0] == each[1] and one[1] == each[0]), "the map has none over the %s" % each[0].kind)
 		var window := _window(sim, each[0])
@@ -306,6 +308,47 @@ func test_pages_well_takes_the_sign_away() -> void:
 	sim.buildings.erase(_of(sim, Defs.WELL))
 	sim.revision += 1
 	check(Asks.still_sickens(sim, fire), "nothing is wrong with the shore in July")
+
+
+## The sign for a well that is foul in high summer hangs over the well, and counts those who drank from it. It goes in September.
+func test_pages_foul_well() -> void:
+	var sim := _with([Defs.COOK_FIRE, Defs.WELL] as Array[String])
+	sim.tick_count = 75 * B.TICKS_PER_DAY
+	var fire := _of(sim, Defs.COOK_FIRE)
+	var well := _of(sim, Defs.WELL)
+	well.sweet = false
+	well.dug = sim.day()
+	sim.settlers[9].site = fire.id
+	sim.revision += 1
+	check(Asks.of(sim, well).has(Signs.Kind.NEEDS_WELL), "no sign over a foul well in July")
+	check(not Asks.of(sim, fire).has(Signs.Kind.NEEDS_WELL), "the fire says it too")
+	for i in Asks.MANY_SICK:
+		sim.settlers[i].sick = 9
+		sim.settlers[i].sick_of = Settler.Cause.WATER
+		sim.settlers[i].sick_at = fire.id
+	sim.revision += 1
+	check_eq(Asks.of(sim, well), [Signs.Kind.SICK_WATER] as Array[Signs.Kind], "one sign, with their number")
+	check(Asks.why(sim, well, Signs.Kind.SICK_WATER).begins_with("3 people fell sick from it"), Asks.why(sim, well, Signs.Kind.SICK_WATER))
+	sim.tick_count = 130 * B.TICKS_PER_DAY
+	sim.revision += 1
+	check(Asks.of(sim, well).is_empty(), "it is still there in September")
+
+
+## The gold bar for how full a place is.
+func test_pages_people_bar() -> void:
+	var sim := _with([Defs.COOK_FIRE] as Array[String])
+	var fire := _of(sim, Defs.COOK_FIRE)
+	var most := Choosing.limit(sim, fire)
+	for settler in sim.settlers:
+		settler.site = 0
+	sim.settlers[9].site = fire.id
+	sim.revision += 1
+	check_eq(BarsView.people_in(sim, fire), Vector2i(1, most), "one cook")
+	for i in most:
+		sim.settlers[9 + i].site = fire.id
+	sim.revision += 1
+	check_eq(BarsView.people_in(sim, fire), Vector2i.ZERO, "none when it is full")
+	check_eq([BarsView.cut_up(Vector2i(3, 12)), BarsView.cut_up(Vector2i(29, 30)), BarsView.cut_up(Vector2i(1, 30)), BarsView.cut_up(Vector2i(0, 30))], [Vector2i(3, 12), Vector2i(9, 10), Vector2i(1, 10), Vector2i(0, 10)], "the parts")
 
 
 ## While cooks are at work near, people wait for a hot meal and leave the store alone, and the sign over the fire counts them. Those

@@ -13,7 +13,6 @@ const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
-const Ranks := preload("res://scripts/sim/ranks.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 const Town := preload("res://scripts/sim/town.gd")
@@ -27,12 +26,11 @@ const AS_MEASURED := 2  ## Days that it really takes for each day of work, with 
 const LOGS := 1  ## Loads of lumber for a cell of marsh.
 
 
-## Whether anyone lays them yet. A camp only has the paths that people wear. It takes a settlement, or at Jamestown the first
-## ship from England.
+## Whether anyone lays them yet: from the start, but at Jamestown only once the first ship from England has come.
 static func are_known(sim: Colony) -> bool:
 	if not sim.picks_work:
 		return false
-	return sim.unlock_all or Ranks.rank(sim) >= Ranks.Rank.SETTLEMENT or sim.ship.is_real and not sim.ship.landings.is_empty()
+	return sim.unlock_all or not sim.ship.is_real or not sim.ship.landings.is_empty()
 
 
 # --- Planning ------------------------------------------------------------------

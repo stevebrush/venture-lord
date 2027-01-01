@@ -105,7 +105,7 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.THATCH:
 			return "%s within %s of here. It is all thatch, and a fire could jump from one to the next." % ["Another roof stands" if count == 1 else "%d other roofs stand" % count, Widgets.feet(B.FIRE_BLOWN)]
 		Why.FALLING_BEHIND:
-			return "Behind on %s. %s, or inspect less often." % ["1 inspection" if count == 1 else "%d inspections" % count, "Build another workshop" if reason["is_full"] else "Hire a carpenter"]
+			return "Behind on %s. %s, or inspect less often." % ["1 inspection" if count == 1 else "%d inspections" % count, "Build another workshop" if reason["is_full"] else "More carpenters are needed"]
 		Why.SICK_BEDS:
 			return "%d of the %d here %s sick, and sickness goes round." % [count, reason["living"], "is" if count == 1 else "are"]
 	return ""

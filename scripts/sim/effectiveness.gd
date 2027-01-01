@@ -192,7 +192,8 @@ static func spot_workings(sim: Colony, plan: Building) -> Dictionary:
 
 ## Trees that anyone has seen close to a camp, and that no other camp has.
 static func trees_near(sim: Colony, camp: Building) -> int:
-	return Woodcutting.trees_for(sim, camp, camp.rect().grow(TREES_NEAR)).filter(sim.map.is_explored).size()
+	var walks := sim.map.walks(camp.rect(), B.CAMP_REACH)  # Not those across a creek.
+	return Woodcutting.trees_for(sim, camp, camp.rect().grow(TREES_NEAR)).filter(func(cell: Vector2i) -> bool: return sim.map.is_explored(cell) and walks.get(cell, INF) <= TREES_NEAR * 2).size()
 
 
 # --- Cooking ------------------------------------------------------------------
@@ -379,8 +380,8 @@ static func _add_stores(reasons: Array[Dictionary], sim: Colony, house: Building
 
 ## Whether the carpenters keep up.
 static func _add_mending(reasons: Array[Dictionary], sim: Colony, shop: Building) -> void:
-	var behind := Repairs.behind(sim)
-	_add(reasons, Why.FALLING_BEHIND, behind * 100 / maxi(1, Repairs.looked_after(sim).size()), {"count": behind, "is_full": sim.workers_at(shop.id).size() >= shop.workers_full()})
+	var behind := Repairs.behind(sim, shop)
+	_add(reasons, Why.FALLING_BEHIND, behind * 100 / maxi(1, Repairs.behind_of(sim, shop)), {"count": behind, "is_full": sim.workers_at(shop.id).size() >= shop.workers_full()})
 
 
 ## Whether the cooks near a water house get enough, and what the way to the water is like. One that is only planned has

@@ -63,6 +63,7 @@ const Pace := preload("res://scripts/view/pace.gd")
 const Story := preload("res://scripts/sim/story.gd")
 const Fort := preload("res://scripts/sim/fort.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
+const Trails := preload("res://scripts/sim/trails.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
 const Unlocked := preload("res://scripts/view/unlocked.gd")
 const WarState := preload("res://scripts/sim/war_state.gd")
@@ -132,6 +133,8 @@ var _clock := 0.0  ## Ticks owed, including the part-tick in progress.
 var _tool := Hud.Tool.LOOK
 ## Buildings that do as well in one place as in another, and are started as soon as they are placed.
 ## The rest are only marked out, so that the player can see what the place would cost first.
+const SAME_VIEW := 0.25  ## Cells that the camera may have moved between them.
+const SAME_SPOT := 6.0  ## Points, within which another click means the building behind.
 const STARTED_AT_ONCE: Array[String] = [Defs.CHAPEL, Defs.SAIL_CHURCH, Defs.MEETING_HOUSE, Defs.GRAVEYARD, Defs.WATCH_HOUSE, Defs.OUTPOST, Defs.FISHING_STAGE, Defs.LUMBER_CAMP]
 
 var _kind := ""  ## What the build tool places.
@@ -175,6 +178,8 @@ var _spot_problem := ""
 var _way_text := ""  ## Whose way a building would be in, where it is being placed,
 var _way_for := Rect2i()  ## and the place that was worked out for.
 var _spot_color := Outline.GOOD
+var _trails := {}  ## The walks from the workshop, watch house or sick tent that is placed or chosen,
+var _trails_for := 0  ## and what they were worked out for.
 var _ward_walk := 0.0  ## Days that the sick would take to the sick tent being placed,
 var _ward_walk_for := []  ## and what that was worked out for.
 
@@ -186,6 +191,8 @@ var _near: Array[JobRating.Part] = []  ## What the building that is chosen or be
 var _view := NeedToggles.NONE  ## What the map shows of the three: a part, or all of them.
 var _view_before := NeedToggles.NONE  ## What it did before the player began to place something,
 var _view_for := ""  ## and what that is, or "".
+var _clicked_at := Vector2.INF  ## Where the last click was, and where it was seen from.
+var _clicked_from := Vector3.INF
 var _shows_tracks := false  ## Where people walk, while something is being placed.
 var _needs_for := 0  ## What the next few were worked out for.
 var _lacking: Dictionary[int, Array] = {}  ## The places with none of each part.
@@ -227,7 +234,6 @@ func _ready() -> void:
 	_map.eye.look_at_place(sim.map.landing + sim.map.inland() * 3)
 	if opening:
 		if Story.is_told(sim):
-			_map.eye.face(-1)  # North at the top, and the river in front, as in the books.
 			_map.eye.look_at_place(Fort.middle_of(sim))
 		else:
 			_open_on_orders.call_deferred()
@@ -245,7 +251,6 @@ func _ready() -> void:
 	_hud.build.set_pictures(_map.picture_of)
 	Unlocked.building_picture = _map.picture_of
 	Unlocked.trip_picture = _map.picture_of_trip
-	Unlocked.road_picture = _map.picture_of_road
 	_hud.building_chosen.connect(func(kind: String) -> void:
 		_hud.build.hide()
 		_choose_place_for(kind)
@@ -1286,7 +1291,7 @@ func _press(at: Vector2) -> void:
 				_check_plan()
 				_start_plan()  # A click on what is marked out does what "Build here" does, so that a double click places it.
 				return
-			var building := _map.building_at(sim, at)
+			var building := _next_at(at)
 			var who := _map.settler_at(sim, at) if sim.picks_work and (building == null or building.is_open() or building.kind == Defs.LANDING) else null
 			if who != null and not _hud.window.is_choosing_workers():
 				open_building(0)
@@ -1303,6 +1308,18 @@ func _press(at: Vector2) -> void:
 				toggle_roads()
 			elif not _hud.window.is_choosing_workers():
 				open_building(0)
+
+
+## The building that a click means. Clicking the same spot again goes on to what is behind it, and after the last to the first.
+func _next_at(at: Vector2) -> Building:
+	var there := _map.buildings_at(sim, at)
+	var is_again := at.distance_to(_clicked_at) < SAME_SPOT and _map.eye.global_position.distance_to(_clicked_from) < SAME_VIEW
+	_clicked_at = at
+	_clicked_from = _map.eye.global_position
+	if there.is_empty():
+		return null
+	var was := there.find(sim.building_by_id(_selected)) if is_again else -1
+	return there[(was + 1) % there.size()]
 
 
 func _release() -> void:
@@ -1549,6 +1566,10 @@ func _show_mouse(mouse: Vector2) -> void:
 	var is_over_map := _tool == Hud.Tool.LOOK and get_viewport().gui_get_hovered_control() == null
 	var pointed := _map.building_at(sim, mouse) if is_over_map else null
 	_map.buildings.point_out([_selected, pointed.id if pointed != null else 0], _givers, _sickening)
+	_map.hovered = _map.signs.hand_at(mouse) if is_over_map else 0
+	if _map.hovered == 0 and pointed != null:
+		_map.hovered = pointed.id
+	_map.choose(sim, selected if _tool == Hud.Tool.LOOK and _plan == null else null)
 	if _tool == Hud.Tool.BUILD:
 		_map.selection.clear_area()
 	elif _tool in [Hud.Tool.WALL, Hud.Tool.ROAD]:
@@ -1571,12 +1592,16 @@ func _show_tracks(cell: Vector2i) -> void:
 		_map.tracks.show_tracks(sim, Rect2i())
 		return
 	var chosen := sim.building_by_id(_selected)
-	if _tool == Hud.Tool.LOOK and _plan == null and Staff.is_place(sim, chosen):  # Where its people have been lately.
-		_map.tracks.show_rounds(chosen, sim.tick_count)
-		if chosen.kind != Defs.SICK_HOUSE:  # Nurses stay in.
-			_map.on_rounds.assign(sim.workers_at(chosen.id))
-		return
+	if _tool == Hud.Tool.LOOK and _plan == null and chosen != null:  # Who works there.
+		_map.on_rounds.assign(sim.workers_at(chosen.id))
 	var is_choosing := _tool == Hud.Tool.BUILD
+	var walked_from := _walked_from(cell)
+	if walked_from != null:
+		_map.tracks.show_trails(_trails_of(walked_from), Trails.limits(walked_from.kind), _trails_for)
+		_way_text = ""
+		_way_for = Rect2i()
+		_hud.window.way_text = ""
+		return
 	if not _shows_tracks or not sim.picks_work or not is_choosing and _plan == null:
 		_map.tracks.hide_tracks()
 		_way_text = ""
@@ -1595,6 +1620,27 @@ func _show_tracks(cell: Vector2i) -> void:
 			_way_text = "In the way of %s, which would be %s" % [trips, "much longer" if found["farther"] < 0 else "%s longer" % Widgets.feet(found["farther"])]
 	_hud.window.way_text = _way_text
 	_map.tracks.show_tracks(sim, rect if _way_text != "" else Rect2i())
+
+
+## The workshop, watch house or sick tent that is being placed or is chosen, whose walks show.
+func _walked_from(cell: Vector2i) -> Building:
+	var place := _plan
+	if _tool == Hud.Tool.BUILD:
+		place = _plan_at(cell) if _spot_problem == "" and Trails.has_any(sim, _kind) else null
+	elif _tool != Hud.Tool.LOOK:
+		place = null
+	elif place == null:
+		place = sim.building_by_id(_selected)
+	return place if place != null and Trails.has_any(sim, place.kind) and not place.dismantling and not place.is_ruin() else null
+
+
+## Kept until something is built or a day has gone by, as it takes a moment to work out.
+func _trails_of(place: Building) -> Dictionary:
+	var now := hash([place.kind, place.rect(), sim.buildings.size(), sim.day(), sim.map.roads.size()])
+	if now != _trails_for:
+		_trails_for = now
+		_trails = Trails.of(sim, place)
+	return _trails
 
 
 ## Whether a hog pen is chosen whose hogs are at work somewhere.
@@ -1789,6 +1835,7 @@ func _show_placing(cell: Vector2i, mouse: Vector2) -> void:
 	var plan := _plan_at(cell)
 	var others := [Widgets.nearby(sim, plan), _way_text].filter(func(each: String) -> bool: return each != "")
 	var look := Widgets.WAX if _spot_problem != "" else Widgets.AMBER if _spot_color == Outline.POOR else Widgets.INK
+	_hud.placing.walking.visible = not Trails.has_any(sim, plan.kind)  # Their own walks show instead.
 	_hud.placing.show_place(plan.def()["name"], _near, JobRating.rated_for(plan), _serves_text(plan), _describe(cell, mouse), look, ". ".join(others))
 
 
@@ -1913,7 +1960,7 @@ func _goes_by_road(kind: String) -> bool:
 ## for the places of work within one distance, whichever it is, and that is what is lit.
 func _reach_of(kind: String) -> float:
 	if sim.picks_work and kind in Staff.KINDS:
-		return 0.0  # Whoever is hired goes anywhere.
+		return 0.0  # Those who work there go anywhere.
 	if sim.picks_work and kind == Defs.WELL:
 		return B.WELL_SERVES
 	return JobRating.within(kind) if sim.picks_work and JobRating.part_of(kind) >= 0 else REACHES.get(kind, 0.0)
@@ -1969,6 +2016,8 @@ func _is_ward_far(plan: Building) -> bool:
 ## food would spoil, or corn would do badly or not grow this year. What it would do to others is no fault of the place either: red
 ## arrows and a line in the window say that. Foul water is no fault of the ground for a cook fire, as a well mends it.
 func _has_drawback(plan: Building) -> bool:
+	if plan.kind in [Defs.WORKSHOP, Defs.WATCH_HOUSE] and sim.picks_work and Widgets.is_long_walk(Trails.sum_up(_trails_of(plan)["trips"], plan.kind)):
+		return true
 	if plan.kind in Defs.WARDS and sim.picks_work and (_is_ward_far(plan) or not Nuisance.harmed_by(sim, plan.kind, plan.rect()).is_empty()):
 		return true
 	return Widgets.too_close(sim, plan) != "" or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet) or (
@@ -2073,7 +2122,7 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			var deer := "About %d deer within reach, and %s" % [Hunting.deer_near(sim, camp) / B.DEER, Widgets.fowl_state(camp.wet)]
 			return deer if sharing == 0 else "%s. Shared with %s" % [deer, "another camp" if sharing == 1 else "%d other camps" % sharing]
 		if _kind in [Defs.WORKSHOP, Defs.WATCH_HOUSE] and sim.picks_work:
-			return "They go anywhere in town, but have to walk there"
+			return Widgets.walks_text(Trails.sum_up(_trails_of(_plan_at(cell))["trips"], _kind))
 		if _kind == Defs.COOPERAGE:
 			var near := Coopering.stores_near(sim, _plan_at(cell).rect())
 			if near.is_empty():

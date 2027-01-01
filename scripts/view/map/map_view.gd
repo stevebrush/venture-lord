@@ -125,6 +125,11 @@ var sick_from: Array[Dictionary] = []  ## What makes people sick, as Health.sour
 var gap_part := JobRating.Part.BED
 var route := RouteView.new()  ## The way that water carriers go.
 var pointed_at := -1  ## The id of someone to point out, or -1.
+var _before_it: Array[int] = []  ## What stands in front of the building that is chosen.
+const SPREADS := 6.0  ## How fast signs fan out, a second.
+var hovered := 0  ## The building under the mouse, whose signs fan out.
+var _spread: Dictionary[int, float] = {}
+var _chosen_as := []  ## What that was worked out for.
 var on_rounds: Array[int] = []  ## Those who go their rounds from the building that is chosen, to point out.
 var show_fishing := false  ## Whether to point out the fishing spots, for placing a stage.
 var show_earth := false  ## The same of dark earth, for placing a field, and
@@ -347,11 +352,6 @@ func picture_of_trip(goal: Expedition.Goal) -> Texture2D:
 	return _trips.of(_country, goal, _neighbors_met.call(), self)
 
 
-## And of a road.
-func picture_of_road() -> Texture2D:
-	return _trips.of_road(buildings.finished(Defs.HUT), self)
-
-
 # --- What is where -----------------------------------------------------------
 
 
@@ -387,25 +387,45 @@ func is_ship_at(screen: Vector2) -> bool:
 ## The building someone means by pointing here, whatever trees are in front of it: the
 ## one they would see, or else the one whose ground this is.
 func building_at(sim: Colony, screen: Vector2) -> Building:
+	var found := buildings_at(sim, screen)
+	return null if found.is_empty() else found[0]
+
+
+## All of those there, one behind another, the nearest first.
+func buildings_at(sim: Colony, screen: Vector2) -> Array[Building]:
 	var from := eye.project_ray_origin(screen)
 	var along := eye.project_ray_normal(screen)
-	var hit := buildings.hit_by(sim, from, along)
+	var hits := buildings.hit_by(sim.buildings, from, along)
 	var ground: Variant = land.under(from, along)
-	if ground == null:
-		return hit.get("building")
-	if hit.is_empty() or hit["far"] >= from.distance_to(ground):
-		hit = {}
-	for wall in Palisade.standing(sim):
+	var found: Array[Building] = []
+	if ground != null:  # Nobody sees what is under the ground.
+		hits = hits.filter(func(hit: Dictionary) -> bool: return hit["far"] < from.distance_to(ground))
+	for wall in Palisade.standing(sim) if ground != null else []:
 		var seen := PalisadeView.seen_at(wall, Vector2(ground.x, ground.z), eye.toward())
 		if seen.is_empty():
 			continue
 		var far: float = from.distance_to(ground) - seen["near"] / cos(deg_to_rad(Eye.PITCH))
-		if hit.is_empty() or far < hit["far"]:
-			var bulwark := Palisade.bulwark_at(sim, seen["cell"])
-			hit = {"building": bulwark if bulwark != null else wall, "far": far}
-	if not hit.is_empty():
-		return hit["building"]
-	return sim.building_at(cell_at(screen))
+		var bulwark := Palisade.bulwark_at(sim, seen["cell"])
+		hits.append({"building": bulwark if bulwark != null else wall, "far": far})
+	hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["far"] < b["far"])
+	for hit in hits:
+		found.append(hit["building"])
+	var there := sim.building_at(cell_at(screen)) if ground != null else null
+	if there != null and there not in found:
+		found.append(there)
+	return found
+
+
+## Lays a thick line round the building that is chosen, and has what stands before it fade, trees too.
+func choose(sim: Colony, building: Building) -> void:
+	var now := [building.id, eye.global_transform, eye.size, sim.revision] if building != null else []
+	if now != _chosen_as:
+		_chosen_as = now
+		_before_it.clear()
+		if building != null:
+			_before_it = buildings.in_front_of(sim, building, eye)
+		forest.part_for(building.rect() if building != null and building.kind not in BuildingsView.FLAT else Rect2i(), eye.toward())
+	buildings.choose(building.id if building != null else 0, _before_it)
 
 
 ## The ground that someone may mean by pointing here if they see a palisade there, which stands up
@@ -591,17 +611,28 @@ func _find_asked(sim: Colony) -> void:
 	_asked = Asks.all(sim, watered)
 
 
+## Red ones first, then yellow, and then what is only an offer.
+static func _matters(kind: Signs.Kind) -> int:
+	return 2 if kind == Signs.Kind.UPGRADE else 1 if kind in Signs.WASTEFUL else 0
+
+
 func _hang_signs(sim: Colony, camp_id: int) -> void:
 	sim.at_a_glance(func() -> void: _find_asked(sim))
-	var over_it: Dictionary[int, int] = {}  # One above another, if a building has more than one.
+	var hands: Dictionary[int, Array] = {}  # Those of each building, the red ones on top.
+	for each: Array in _asked:
+		hands.get_or_add(each[1].id, []).append(each)
+	for id in hands:
+		var hand: Array = hands[id]
+		hand.sort_custom(func(a: Array, b: Array) -> bool: return [_matters(a[0]), a[0]] < [_matters(b[0]), b[0]])
+		var spread := move_toward(_spread.get(id, 0.0), float(id == hovered), get_process_delta_time() * SPREADS)
+		_spread[id] = spread
 	for each: Array in _asked:
 		var building: Building = each[1]
 		var over := buildings.middle_of(building.rect()) + Vector3.UP * 1.35
 		if each[0] == Signs.Kind.NEEDS_MENDING and building.kind == Defs.PALISADE and not building.up.is_empty():
 			over = land.place(Vector2(building.up.keys()[building.up.size() / 2])) + Vector3.UP * WALL_SIGN
-		over += Vector3.UP * 1.5 * over_it.get(building.id, 0)
-		over_it[building.id] = over_it.get(building.id, 0) + 1
-		signs.hang("%s %d" % [Asks.NAMES[each[0]], building.id], each[0], eye, over, 1.0, each[0] != Signs.Kind.UPGRADE, each[2])  # Those that can wait don't crowd the edge of the screen.
+		var hand: Array = hands[building.id]
+		signs.hang("%s %d" % [Asks.NAMES[each[0]], building.id], each[0], eye, over, 1.0, each[0] != Signs.Kind.UPGRADE, each[2], hand.find(each), hand.size(), ease(_spread[building.id], 0.4))  # Those that can wait don't crowd the edge of the screen.
 	for cell in forest.marked:
 		signs.hang("mark %d %d" % [cell.x, cell.y], Signs.Kind.MARK, eye, forest.top_of(cell), forest.marked[cell])
 	for spot in sim.map.fields:
@@ -660,7 +691,7 @@ func _hang_signs(sim: Colony, camp_id: int) -> void:
 	signs.finish()
 	hearts.show_state(sim, eye, buildings, get_process_delta_time())
 	grumbles.show_state(sim, eye, people, get_process_delta_time(), is_quiet, is_still)
-	bars.show_state(sim, eye, func(building: Building) -> Vector3: return buildings.middle_of(building.rect()) + Vector3.UP * 1.35)
+	bars.show_state(sim, eye, func(building: Building) -> Vector3: return buildings.middle_of(building.rect()) + Vector3.UP * 1.35, is_quiet)
 
 
 func _light() -> void:

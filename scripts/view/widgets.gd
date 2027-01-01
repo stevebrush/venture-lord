@@ -83,6 +83,10 @@ const GOOD_FOR := {B.Skill.CARPENTER: "who builds as well as any carpenter", B.S
 const COMPASS := {
 	Vector2i.RIGHT: "eastward", Vector2i.DOWN: "southward", Vector2i.LEFT: "westward", Vector2i.UP: "northward",
 }
+## The same where north is at a corner. See WorldMap.north().
+const COMPASS_ASLANT := {
+	Vector2i.RIGHT: "southeastward", Vector2i.DOWN: "southwestward", Vector2i.LEFT: "northwestward", Vector2i.UP: "northeastward",
+}
 
 ## The Council's orders, as it puts them.
 const ORDERS := {
@@ -144,7 +148,7 @@ static func goal_title(sim: Colony, where: Expedition.Goal, stage := 0) -> Strin
 		return "Up the %s" % (map.river_name if map.river_name != "" else "river")
 	if where == Expedition.Goal.SPRING:
 		return "To look for better water"
-	var way: String = COMPASS[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
+	var way: String = (COMPASS if map.north() == Vector2i.UP else COMPASS_ASLANT)[map.leftward() if where == Expedition.Goal.LEFT else -map.leftward()]
 	if map.water != "":
 		if Exploring.is_upstream(sim, where):
 			return "Up the %s, %s" % [map.water, way]
@@ -188,7 +192,7 @@ static func doing(sim: Colony, site: Building) -> String:
 		if Choosing.limit(sim, site) > 0 and Choosing.is_too_far(sim, site):
 			return "too remote for anyone to come. Build a cook fire near it"
 		if Choosing.is_wanted(sim, site):
-			return "nobody is hired" if Staff.is_place(sim, site) else "nobody has come to %s yet" % ("move it" if site.job() == Defs.Job.MOVE else "work here" if site.done else "take it down" if site.dismantling else "build it")
+			return "nobody has come to %s yet" % ("move it" if site.job() == Defs.Job.MOVE else "work here" if site.done else "take it down" if site.dismantling else "build it")
 	if now == "" or sim.workers_at(site.id).is_empty():
 		return now
 	var short := Crews.people_short(sim, site)
@@ -471,10 +475,10 @@ const PURPOSES := {
 
 ## Those that are for something else where people choose their own work.
 const PURPOSES_THERE := {
-	Defs.WATCH_HOUSE: "Hire men to walk rounds of the stores and public houses. They catch the thieves that they see.",
+	Defs.WATCH_HOUSE: "Men from here walk rounds of the stores and public houses. They catch the thieves that they see.",
 	Defs.SICK_TENT: "The sick walk here and stay until they are well, so that others don't catch it. It cures nobody. Sickness spreads from it to homes and wells within 60 feet, but farther than that is no safer, and the sick walk slowly.",
-	Defs.SICK_HOUSE: "The sick walk here and stay until they are well. Fewer die, and nurses, whom you hire, get them well sooner. Sickness spreads from it to homes and wells within 60 feet, but farther than that is no safer.",
-	Defs.WORKSHOP: "Hire carpenters, who look over every building in town and fix what breaks down. A wheelwright or a joiner needs one too.",
+	Defs.SICK_HOUSE: "The sick walk here and stay until they are well. Fewer die, and nurses get them well sooner. Sickness spreads from it to homes and wells within 60 feet, but farther than that is no safer.",
+	Defs.WORKSHOP: "Carpenters from here look over every building in town and fix what breaks down. A wheelwright or a joiner needs one too.",
 	Defs.FIELD: "Peas, corn, beans or wheat, each in its season. Dark earth is best.",
 	Defs.HOG_PEN: "Send its hogs out to clear stumps and make ground rich, over and over. At home they give a little pork.",
 }
@@ -700,6 +704,8 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			return "carrying, %s" % place
 		Settler.Task.COOK:
 			return "cooking"
+		Settler.Task.REPORT:
+			return "on the way to work"
 		Settler.Task.MEND:
 			var worn := sim.building_by_id(settler.to_id)
 			return "%s the %s" % ["fixing" if worn != null and worn.broken else "inspecting", worn.title().to_lower() if worn != null else "place"]
@@ -775,7 +781,7 @@ const IDLE_WHY := {
 ## And why they do what they do.
 const WORK_WHY := {
 	Choosing.Why.TRADE: "It's my trade.", Choosing.Why.URGENT: "It can't wait.", Choosing.Why.ASKED: "You asked for it.",
-	Choosing.Why.OWN: "It's our own place.", Choosing.Why.HIRED: "I was hired for this.", Choosing.Why.SERVICE: "The town needs someone here.",
+	Choosing.Why.OWN: "It's our own place.", Choosing.Why.SERVICE: "The town needs someone here.",
 	Choosing.Why.GOOD: "It's a good place to work.", Choosing.Why.POOR: "The better places were taken.",
 }
 
@@ -1134,6 +1140,20 @@ static func about(length: float) -> String:
 	if length < 0.95:
 		return "less than a day"
 	return "about 1 day" if roundi(length) == 1 else "about %d days" % roundi(length)
+
+
+## How far it is from a workshop or watch house to what is looked after from there. See Trails.sum_up().
+static func walks_text(walks: Dictionary) -> String:
+	if walks["all"] == 0:
+		return "Nothing to look after yet"
+	var average: float = walks["average"]
+	var said := "Half a day or less" if average <= 0.5 else "Less than a day" if average < 0.95 else sentence(about(average))
+	said += " to each place, on average"
+	return said + ("" if walks["far"] == 0 else ".\n%s too far to get to in a shift" % ("1 is" if walks["far"] == 1 else "%d are" % walks["far"]))
+
+
+static func is_long_walk(walks: Dictionary) -> bool:
+	return walks["far"] > 0 or walks["average"] > Staff.NEAR
 
 
 static func trees(count: int) -> String:

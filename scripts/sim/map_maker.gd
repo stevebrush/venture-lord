@@ -536,14 +536,15 @@ func _settle_town(seed_value: int, place: Place) -> void:
 	dice.seed = seed_value * 71 + 13
 	var best := Vector2i(-1, -1)
 	var least_spoiled := 1000
+	var away := B.TOWN_FAR_AWAY if place.picks_work else place.town_away
 	for attempt in 9000:
 		# On a small island they may have to live closer to the sea, or to the landing place.
 		if attempt == 4000 and least_spoiled < 100:  # Only marsh, which can be drained.
 			break
 		var slack := 0 if attempt < 4000 else attempt / 300
-		var middle := _somewhere(dice, B.TOWN_SIZE + 3, place.town_away.y + slack)
+		var middle := _somewhere(dice, B.TOWN_SIZE + 3, away.y + slack)
 		var gap := WorldMap.distance(middle, _map.landing)
-		if gap < place.town_away.x - slack / 2 or gap > place.town_away.y + slack:
+		if gap < away.x - slack / 2 or gap > away.y + slack:
 			continue
 		if behind(middle.x, middle.y) < place.town_inland - slack / 2:
 			continue

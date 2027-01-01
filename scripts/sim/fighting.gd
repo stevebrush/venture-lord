@@ -55,6 +55,7 @@ const REROUTES := 30
 const RANK := 11  ## How many stand side by side.
 const LINE := 6.0  ## How far out they go to meet them,
 const GUARDS_FROM := 2.5  ## and how far from what they are after.
+const ROUNDABOUT := 2.4  ## Times as many steps as it is cells off, for somewhere that raiders would come from.
 
 
 ## What is looked up over and over in one tick.
@@ -206,17 +207,22 @@ static func _open_near(sim: Colony, place: Vector2i) -> Vector2i:
 
 
 ## Where they would come from by land: this far off, among trees if there are any, and from the side
-## that their town is on. Farther off, if so much is walled in.
-static func _out_of_the_woods(sim: Colony, place: Vector2i, far: float) -> Vector2i:
+## that their town is on. Farther off, if so much is walled in. Across a creek that they would have to go all the way round only if
+## there is nowhere else.
+static func _out_of_the_woods(sim: Colony, place: Vector2i, far: float, steps: Dictionary[Vector2i, int] = {}) -> Vector2i:
 	if sim.picks_work:
 		var hidden := _out_of_the_fog(sim, place, far)
 		if hidden != Colony.NOWHERE:
 			return hidden
+	if steps.is_empty():
+		steps = _steps_to(sim, place)
 	var toward := Vector2(sim.map.town - place).normalized()
 	var camp := Tasks.gathering_cell(sim)
 	var land := Approach.lay(sim)
 	var best := Colony.NOWHERE
+	var any := Colony.NOWHERE  ## The same, however far round it is.
 	var most := -INF
+	var most_of_any := -INF
 	var reach := int(far) + 2
 	for cell in WorldMap.cells_in(Rect2i(place - Vector2i.ONE * reach, Vector2i.ONE * (reach * 2 + 1))):
 		var gap := WorldMap.distance(cell, place)
@@ -225,21 +231,48 @@ static func _out_of_the_woods(sim: Colony, place: Vector2i, far: float) -> Vecto
 		var worth := Vector2(cell - place).normalized().dot(toward) * 7.0
 		for step in WorldMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i.ONE * 3)):
 			worth += int(sim.map.trees.has(step))
-		if worth > most:
+		if worth > most_of_any:
+			most_of_any = worth
+			any = cell
+		if worth > most and _is_straight(steps, cell, place):
 			most = worth
 			best = cell
-	return best if best != Colony.NOWHERE or far > W.FROM_FAR else _out_of_the_woods(sim, place, far + 5.0)
+	if best == Colony.NOWHERE and far <= W.FROM_FAR:
+		best = _out_of_the_woods(sim, place, far + 5.0, steps)
+	return best if best != Colony.NOWHERE else any
+
+
+## Steps from each cell to a place, as if no wall were in the way, for those that raiders might come from.
+static func _steps_to(sim: Colony, place: Vector2i) -> Dictionary[Vector2i, int]:
+	var land := Approach.lay(sim)
+	var steps: Dictionary[Vector2i, int] = {place: 0}
+	var next: Array[Vector2i] = [place]
+	var i := 0
+	while i < next.size():
+		var cell := next[i]
+		i += 1
+		if steps[cell] > W.FROM_FAR * ROUNDABOUT:
+			continue
+		for step in WorldMap.ORTHOGONAL:
+			var other := cell + step
+			if WorldMap.WHOLE.has_point(other) and not steps.has(other) and (sim.map.is_walkable(other) or land.beside.has(other)):
+				steps[other] = steps[cell] + 1
+				next.append(other)
+	return steps
+
+
+static func _is_straight(steps: Dictionary[Vector2i, int], cell: Vector2i, place: Vector2i) -> bool:
+	return steps.has(cell) and steps[cell] <= WorldMap.distance(cell, place) * ROUNDABOUT + 8.0
 
 
 ## The nearest ground that nobody can see just now, at least about this far off, and sooner on the side that their town
 ## is on, or NOWHERE. Nobody is to see them come out of nothing.
 static func _out_of_the_fog(sim: Colony, place: Vector2i, far: float) -> Vector2i:
-	const TRIES := 12
-	const APART := 3.0
 	var toward := Vector2(sim.map.town - place).normalized()
 	var camp := Tasks.gathering_cell(sim)
 	var land := Approach.lay(sim)
 	var seen := Sight.all_seen(sim)
+	var steps := _steps_to(sim, place)
 	var found: Array[Array] = []
 	for cell in WorldMap.cells_in(Rect2i(place, Vector2i.ONE).grow(int(W.FROM_FAR))):
 		var gap := WorldMap.distance(cell, place)
@@ -248,16 +281,10 @@ static func _out_of_the_fog(sim: Colony, place: Vector2i, far: float) -> Vector2
 		if sim.map.reachable(cell, camp) and land.part_at(cell) == land.beyond:
 			found.append([gap - Vector2(cell - place).normalized().dot(toward) * 4.0, cell])
 	found.sort()
-	var tried: Array[Vector2i] = []
 	for each in found:
 		var cell: Vector2i = each[1]
-		if tried.any(func(other: Vector2i) -> bool: return WorldMap.distance(cell, other) < APART):
-			continue
-		tried.append(cell)
-		if land.part_at(place) != land.beyond or sim.map.find_path(cell, place).size() <= WorldMap.distance(cell, place) * 1.8 + 6.0:  # Not all the way round a creek.
+		if _is_straight(steps, cell, place):
 			return cell
-		if tried.size() >= TRIES:
-			break
 	return Colony.NOWHERE
 
 

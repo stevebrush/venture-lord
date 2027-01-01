@@ -21,6 +21,7 @@ global uniform float season_snow;
 
 varying vec3 out_of_crown;
 varying flat float marked;  // How brightly.
+varying flat float parted;  // It stands before the building that is chosen.
 varying flat vec3 autumn;  // What this tree turns to, and
 varying flat float turned;  // how far it has: no two are quite in step.
 varying flat float fallen;
@@ -35,6 +36,7 @@ void vertex() {
 	float sway = sin(TIME * 1.1 + place.x * 0.7 + place.z * 0.9) + 0.5 * sin(TIME * 2.3 + VERTEX.y * 3.0 + place.x);
 	VERTEX.x += sway * 0.010 * VERTEX.y * VERTEX.y;
 	marked = INSTANCE_CUSTOM.x;
+	parted = is_grass ? 0.0 : INSTANCE_CUSTOM.y;
 	turned = 0.0;
 	fallen = 0.0;
 	autumn = vec3(0.0);
@@ -59,6 +61,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (parted > 0.5 && int(FRAGCOORD.x + FRAGCOORD.y) % 2 > 0) {
+		discard;  // Every other dot, which lets the eye through.
+	}
 	vec3 color = COLOR.rgb;
 	float snow = snowy;
 	if (UV.x >= 0.0) {

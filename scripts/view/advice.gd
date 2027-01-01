@@ -299,7 +299,7 @@ static func warning(sim: Colony, given: Dictionary) -> Dictionary:
 			var priest := Worship.chaplain(sim)
 			return _says("A few of the men are disgruntled", Widgets.SOLDIER, "A few of the men are out of sorts. It's nothing yet, but I've seen where it goes. %s an old sail to hang between some trees, with logs to sit on, so that they've somewhere to stand together and hear a psalm. I'd give %s it." % (["%s has asked me for" % priest.name, "him"] if priest != null else ["Some of the men ask for", "them"]))
 		Warnings.Kind.WORN:
-			return _says("Things are wearing out", Widgets.SAILOR, "We put it all up in green wood, and it shows. There's boards working loose already, and one day something will give. Build a workshop. Hire carpenters for it, and they will look over the town, and fix what breaks.")
+			return _says("Things are wearing out", Widgets.SAILOR, "We put it all up in green wood, and it shows. There's boards working loose already, and one day something will give. Build a workshop, and its carpenters will look over the town, and fix what breaks.")
 		Warnings.Kind.MANY_SICK:
 			return _says("Too many are sick", Widgets.SOLDIER, "One in ten of us is down with it, and they lie among the rest and give it to them. Pitch a tent for the sick, well away from the wells and from where we sleep. It won't cure anyone, but it will keep it from spreading.")
 		Warnings.Kind.HUNT:

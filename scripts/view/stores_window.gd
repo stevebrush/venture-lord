@@ -100,8 +100,6 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 		{"heading": "Lumber", "text": lumber},
 		{"heading": "Food", "text": food},
 	]
-	if Staff.all(sim) > 0:
-		rows.append({"heading": "Pay", "text": "%s a week, for those you have hired" % Widgets.barrels(Staff.all(sim))})
 	if sim.picks_work:  # One number for all that is lost. Each store says why.
 		rows.append({"heading": "Loses", "text": Widgets.sentence(Widgets.weekly(roundi(Food.lost_a_week(sim) * 10.0)))})
 	var bad := 0 if sim.picks_work else sim.total_bad()
@@ -186,7 +184,7 @@ func _state(sim: Colony, building: Building) -> String:
 			return "No fish at this time of year"
 		return "Fished out, for now" if building.kind == Defs.FISHING_STAGE else "Nothing to hunt, for now"
 	if Staff.is_place(sim, building):
-		return "%d of %d hired" % [sim.workers_at(building.id).size(), Staff.places(building)]
+		return "%d at work, %d needed" % [sim.workers_at(building.id).size(), Staff.wanted(sim, building)]
 	if building.done and building.kind == Defs.WATCH_HOUSE:
 		return "%d on watch, %d thieves caught" % [sim.workers_at(building.id).size(), sim.thieves_caught]
 	if building.done and building.kind == Defs.WATER_HOUSE:

@@ -2269,7 +2269,33 @@ func _play(map_seed: int) -> void:
 	check_eq(_main._selected, store.id, "shown after clicking through trees")
 	await _frames(2)
 	var view_of := _main._map.buildings
-	check(view_of.drawn[store.id].body.material_overlay == view_of.hidden, "the building doesn't show through the trees")
+	check(view_of.drawn[store.id].body.material_overlay == view_of._chosen, "the building doesn't show through the trees")
+	# Whoever clicks the same spot again means what is behind it, and then the first again.
+	var behind := Building.new()
+	behind.id = 9000
+	behind.kind = Defs.STOREHOUSE
+	behind.done = true
+	behind.cell = store.cell - Vector2i((_main._map.eye.toward() * 2.4).round())
+	sim.buildings.append(behind)
+	sim.revision += 1
+	await _frames(40)  # Until the camera stands still.
+	var low := roof
+	for cell in WorldMap.cells_in(Rect2i(-20, -20, 40, 40)):  # Somewhere on the roof of one with a part of the other behind it.
+		if [Vector2.ZERO, Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5)].all(func(aside: Vector2) -> bool: return _main._map.buildings_at(sim, roof + Vector2(cell * 6) + aside) == ([store, behind] as Array[Building])):
+			low = roof + Vector2(cell * 6)
+			break
+	check_eq(_main._map.buildings_at(sim, low), [store, behind] as Array[Building], "what is there, the nearest first")
+	_main.open_building(0)
+	for expected in [store.id, behind.id, store.id]:
+		await _click(low)
+		check_eq(_main._selected, expected, "shown after one more click on the same spot, %s with %s there, signs %d" % [low, _main._map.buildings_at(sim, low).map(func(each: Building) -> int: return each.id), _main._map.sign_clicked(low)])
+	_main.open_building(behind.id)
+	await _frames(20)
+	check(view_of.drawn[store.id].faint > 0.0 and view_of.drawn[behind.id].faint == 0.0, "what hides it doesn't fade")
+	sim.buildings.erase(behind)
+	sim.revision += 1
+	_main.open_building(store.id)
+	await _frames(2)
 	var people := _main._map.people
 	check(people._may_be_hidden(Vector2(store.cell)), "nothing hides someone in the woods")
 	sim.map.trees = real

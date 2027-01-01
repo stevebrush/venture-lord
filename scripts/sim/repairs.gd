@@ -6,7 +6,7 @@ extends RefCounted
 ## They go round inspecting the rest as often as the player says for each building.
 ## One left broken for too long is a ruin, and only the player can have it built again.
 ##
-## None of it is so at Jamestown (`breaks_down()`): nothing wears out there and there are no carpenters to hire. What raiders burn is
+## None of it is so at Jamestown (`breaks_down()`): nothing wears out there and there are no carpenters. What raiders burn is
 ## shut until the player has it rebuilt, by whoever will build.
 
 const Tally := preload("res://scripts/sim/tally.gd")
@@ -24,11 +24,13 @@ const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
 const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
+const Shifts := preload("res://scripts/sim/shifts.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
 
 const FULL := 1000  ## Nothing left of its reliability.
 const PART := 10  ## How much is fixed, or built anew, at a time.
+const WORTH_GOING := B.TICKS_PER_DAY / 4  ## Ticks of a shift that have to be left when they get to an inspection.
 const A_DAYS_WALK := 12.0  ## Cells. Carpenters weigh how late a building is against how long it takes to get there.
 ## What each kind loses in a day. Whatever isn't here doesn't break down.
 const WEARS := {
@@ -148,8 +150,8 @@ static func overdue(sim: Colony, building: Building) -> int:
 
 
 ## How many inspections the carpenters don't get round to.
-static func behind(sim: Colony) -> int:
-	return looked_after(sim).filter(func(each: Building) -> bool: return not each.broken and overdue(sim, each) >= LATE).size()
+static func behind(sim: Colony, shop: Building = null) -> int:
+	return _of(sim, shop).filter(func(each: Building) -> bool: return not each.broken and overdue(sim, each) >= LATE).size()
 
 
 static func set_every(sim: Colony, id: int, days: int) -> String:
@@ -181,7 +183,6 @@ static func burn(sim: Colony, building: Building) -> void:
 	building.wear = FULL
 	if not building.broken:
 		_shut_down(sim, building)
-	Staff.close(sim, building)
 	sim.revision += 1
 
 
@@ -198,8 +199,7 @@ static func _shut_down(sim: Colony, building: Building) -> void:
 			building.add(Kitchens.good_back(building), meals)
 		building.cooked = 0
 		building.opened = 0
-		if not Staff.is_place(sim, building):  # Whoever is hired there waits.
-			Crews.release(sim, building)
+		Crews.release(sim, building)
 	for settler in sim.settlers:  # Whoever was looking it over sees to this instead.
 		if settler.task == Settler.Task.MEND and settler.to_id == building.id:
 			settler.clear_task()
@@ -239,7 +239,6 @@ static func fall_in(sim: Colony, building: Building) -> void:
 
 
 static func to_ruin(sim: Colony, building: Building) -> void:
-	Staff.close(sim, building)
 	_give_back(sim, building)
 	building.wear = FULL
 	building.broken = false
@@ -312,15 +311,24 @@ static func looked_after(sim: Colony) -> Array[Building]:
 	return sim.buildings.filter(wears)
 
 
+## The same for one workshop, where there are several.
+static func _of(sim: Colony, shop: Building) -> Array[Building]:
+	return Staff.served(sim, shop) if shop != null and Staff.is_place(sim, shop) else looked_after(sim)
+
+
+static func behind_of(sim: Colony, shop: Building) -> int:
+	return _of(sim, shop).size()
+
+
 ## Whether there are any carpenters to come to a building.
 static func is_seen_to(sim: Colony) -> bool:
 	return sim.buildings.any(func(shop: Building) -> bool: return shop.job() == Defs.Job.MEND and not sim.workers_at(shop.id).is_empty())
 
 
 ## What is waiting for them, and how many days the longest of it has been: (count, days). What is only just due doesn't count.
-static func waiting(sim: Colony) -> Vector2i:
+static func waiting(sim: Colony, shop: Building = null) -> Vector2i:
 	var found := Vector2i.ZERO
-	for building in looked_after(sim):
+	for building in _of(sim, shop):
 		var late := sim.day() - building.broke_on if building.broken else overdue(sim, building)
 		if building.broken or late >= LATE:
 			found = Vector2i(found.x + 1, maxi(found.y, late))
@@ -390,16 +398,34 @@ static func _give_back(sim: Colony, building: Building) -> void:
 
 ## They take the lumber straight from where it lies to what they fix, all of it before they begin, as builders do.
 static func find_work(sim: Colony, settler: Settler, claims: Claims) -> bool:
+	var stays_for := settler.fixing if settler.shift <= 0 and Shifts.is_on(sim) else 0
+	settler.fixing = 0
+	var is_short := false
 	for target in _in_order(sim, settler):
+		if stays_for != 0 and target.id != stays_for:
+			continue
+		if not target.broken and not target.mend_first and not Staff.has_time(sim, settler, target, WORTH_GOING):
+			is_short = true
+			continue
 		if target.broken:
 			var wanted := mini(_still_wanted(sim, target), Construction.lumber_to_spare(sim))
 			if wanted > 0 and Hauling.fetch_timber(sim, settler, claims, target, mini(wanted, B.LOAD[B.Good.TIMBER])):
+				settler.fixing = target.id
 				return true
 			if target.to_fix < _part_lumber(target):
 				continue
 		if Tasks.start_at(sim, settler, Settler.Task.MEND, target.id):
+			settler.fixing = target.id if target.broken or target.mend_first else 0
 			return true
+	if is_short and settler.shift < B.TICKS_PER_DAY:  # There is nothing left that they would get to.
+		settler.shift = 0
 	return false
+
+
+## Whether a carpenter goes on after their shift, as what has broken down, or the player sent them to, can't wait for the next.
+static func is_fixing(sim: Colony, settler: Settler) -> bool:
+	var what := sim.building_by_id(settler.fixing) if settler.fixing > 0 else null
+	return what != null and (what.broken or what.mend_first) and not what.renewing
 
 
 ## All that needs one more person, what matters most first. Only inspecting takes no lumber.
@@ -410,7 +436,11 @@ static func _in_order(sim: Colony, settler: Settler) -> Array[Building]:
 	for each in sim.settlers:
 		if each.task == Settler.Task.MEND or each.task == Settler.Task.HAUL and is_carrying_to(sim, each, sim.building_by_id(each.to_id)):
 			hands[each.to_id] = hands.get(each.to_id, 0) + 1
+	var shop := sim.building_by_id(settler.site)
+	var own := Staff.served(sim, shop) if Staff.is_place(sim, shop) else looked_after(sim)
 	for building in looked_after(sim):
+		if not building.broken and building not in own:
+			continue
 		if not needs_work(sim, building) or hands.get(building.id, 0) >= (URGENT_HANDS if building.broken else HANDS):
 			continue
 		found.append(building)
@@ -561,7 +591,6 @@ static func renew(sim: Colony, id: int, on: bool) -> String:
 		return problem
 	_give_back(sim, building)
 	Construction.take_lumber(sim, lumber_to_renew(building))
-	Staff.close(sim, building)
 	Crews.release(sim, building)
 	building.renewing = true
 	building.renewed = 0

@@ -83,7 +83,6 @@ func test_crime_the_barrel() -> void:
 func test_crime_the_watch_clears_up() -> void:
 	var sim := _town()
 	var watch := _built(sim, Defs.WATCH_HOUSE, sim.map.landing + sim.map.inland() * 8)
-	sim.apply_command({"type": "hire", "id": watch.id})
 	var at := Colony.NOWHERE
 	for cell in WorldMap.cells_in(watch.rect().grow(6)):
 		if sim.map.is_walkable(cell) and sim.map.reachable(sim.settlers[0].cell(), cell):

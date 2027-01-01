@@ -12,7 +12,7 @@ const PICTURE := Vector2(125, 90)
 
 static var building_picture: Callable  ## Takes a kind of building, and gives its picture.
 static var trip_picture: Callable  ## The same for an Expedition.Goal.
-static var road_picture: Callable  ## That of a road, which takes nothing.
+
 
 var _heading: Label
 var _picture: TextureRect
@@ -47,13 +47,6 @@ func show_upgrade(kind: String, text: String) -> void:
 	visible = kind != ""
 	if visible:
 		_show("New upgrade unlocked", building_picture, kind, text)
-
-
-## That people can lay roads, if they can.
-func show_roads(can_be_laid: bool) -> void:
-	visible = can_be_laid
-	if visible:
-		_show("Roads unlocked", func(_which: Variant) -> Texture2D: return road_picture.call() if road_picture.is_valid() else null, null, "People walk twice as fast on a road, and buildings beside it serve others along it from farther off. Draw them with the Roads button at the top of the screen.")
 
 
 ## For an Expedition.Goal, or less than 0 for none.
