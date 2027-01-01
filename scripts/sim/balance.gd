@@ -512,7 +512,17 @@ const TIDAL_WATER: Array[Water] = [
 	Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.POOR, Water.FOUL,
 	Water.UNBEARABLE, Water.UNBEARABLE, Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET,
 ]
+## Where people choose their own work it gets worse month by month, so that most die in August, as they did in 1607.
+const TIDAL_SUMMER: Array[Water] = [
+	Water.SWEET, Water.SWEET, Water.SWEET, Water.SWEET, Water.POOR, Water.POOR,
+	Water.FOUL, Water.UNBEARABLE, Water.FOUL, Water.SWEET, Water.SWEET, Water.SWEET,
+]
+const TIDE_TURNS := 11  ## The day in September that it is fresh again there.
 const TIDAL_HARMS: Array[int] = [0, 80, 320, 560]
+## Where people choose their own work, foul water never builds up: each meal made with it is a chance of falling sick by the next
+## morning, of so many in 100,000. Sweet water is none at all.
+const FOUL_MEALS: Array[int] = [0, 600, 6500, 11000]
+const TIDAL_MEALS: Array[int] = [0, 1200, 11000, 24000]  ## And where the river is salt in summer.
 const TIDAL_LASTS := 97  ## For TAINT_LASTS.
 ## How many tiles further cooks will go for sweet water than for each of these.
 const WATER_MINDED: Array[int] = [0, 12, 24, 1000]
@@ -601,7 +611,8 @@ const SICK_DIES := 20
 const SICK_DIES_OUTSIDE := 10  ## Or in a home with no fire in winter.
 const SICK_DIES_HUNGRY := 20
 const TAINT_AFTER := 50  ## Percent left in someone who gets over it.
-const TASTES_FOUL := 120  ## From here on they complain of it.
+const TASTES_FOUL := 120  ## From here on they complain of it,
+const MEALS_TASTE_FOUL := 2000  ## and, where people choose their own work, from here, as FOUL_MEALS are chances: nobody minds poor water.
 ## The same for a meal of food that has gone bad, on top of the water that goes with it.
 const BAD_COOKED := 150
 const BAD_COLD := 400

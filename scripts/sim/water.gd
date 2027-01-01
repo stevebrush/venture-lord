@@ -24,26 +24,37 @@ static func _month(sim: Colony) -> int:
 
 ## How good the water is along the shore at this time of year.
 static func shore_water(sim: Colony) -> B.Water:
-	return _by_month(sim)[_month(sim)]
+	return _shore_on(sim, sim.day())
+
+
+static func _shore_on(sim: Colony, day: int) -> B.Water:
+	var date := Calendar.date(day)
+	if sim.is_tidal and sim.picks_work and int(date["month"]) == 9 and int(date["day"]) >= B.TIDE_TURNS:
+		return B.Water.SWEET
+	return _by_month(sim)[int(date["month"]) - 1]
 
 
 static func _by_month(sim: Colony) -> Array[B.Water]:
-	return B.TIDAL_WATER if sim.is_tidal else B.SHORE_WATER
+	if not sim.is_tidal:
+		return B.SHORE_WATER
+	return B.TIDAL_SUMMER if sim.picks_work else B.TIDAL_WATER
 
 
-## What a meal's worth of water does to someone, towards falling sick.
+## What a meal's worth of water does to someone, towards falling sick. Where people choose their own work, it is the chance that it
+## makes them sick, in 100,000.
 static func harm(sim: Colony, water: int) -> int:
+	if sim.picks_work:
+		return B.TIDAL_MEALS[water] if sim.is_tidal else B.FOUL_MEALS[water]
 	return B.TIDAL_HARMS[water] if sim.is_tidal else B.WATER_HARMS[water]
 
 
 ## Says so when the river turns fresh, and when the tide begins to win again.
 static func tell_season(sim: Colony) -> void:
-	if not sim.is_tidal or Calendar.date(sim.day())["day"] != 1:
+	if not sim.is_tidal or sim.day() == 0:
 		return
-	var month := _month(sim)
-	var before: int = B.TIDAL_WATER[(month + 11) % 12]
-	if (B.TIDAL_WATER[month] == B.Water.SWEET) != (before == B.Water.SWEET):
-		sim.tell({"kind": "river_fresh" if B.TIDAL_WATER[month] == B.Water.SWEET else "river_salt"})
+	var is_fresh := shore_water(sim) == B.Water.SWEET
+	if is_fresh != (_shore_on(sim, sim.day() - 1) == B.Water.SWEET):
+		sim.tell({"kind": "river_fresh" if is_fresh else "river_salt"})
 
 
 ## Whether the shore will be worse next month (more than 0), better or the same.

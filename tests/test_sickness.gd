@@ -40,9 +40,62 @@ func test_sickness_meals_are_blamed() -> void:
 	sim.needs_off = false
 	sim.tick_count = 90 * B.TICKS_PER_DAY  # In summer, when the shore is foul.
 	_run(sim, 6)
-	var tainted := sim.settlers.filter(func(each: Settler) -> bool: return each.taints[Settler.Cause.WATER] > 0)
+	var tainted := sim.settlers.filter(func(each: Settler) -> bool: return each.taint_from[Settler.Cause.WATER] > 0)
 	check(not tainted.is_empty(), "nobody has drunk anything bad")
 	check(tainted.all(func(each: Settler) -> bool: return sim.building_by_id(each.taint_from[Settler.Cause.WATER]) != null), "no place to blame")
+
+
+## Each foul meal is a chance of falling sick by the next morning, and nothing of it is left after that. Sweet water does no harm.
+func test_sickness_by_the_meal() -> void:
+	var sim := _town()
+	var one := sim.settlers[0]
+	check_eq(Water.harm(sim, B.Water.SWEET), 0, "harm in sweet water")
+	check(Water.harm(sim, B.Water.POOR) < Water.harm(sim, B.Water.FOUL) and Water.harm(sim, B.Water.FOUL) < Water.harm(sim, B.Water.UNBEARABLE), "worse water isn't worse")
+	one.since_meal = 0
+	for water: B.Water in [B.Water.POOR, B.Water.FOUL]:
+		one.drank = Water.harm(sim, water)
+		check_eq(Morale.complaints(sim, one).has(B.Complaint.FOUL_WATER), water == B.Water.FOUL, "minding water of %d" % water)
+	Health.drink(sim, one, 0, 1)
+	check_eq(one.drank_foul, 0, "left by a clean meal")
+	Health.drink(sim, one, 1, 1)
+	Health.update_health(sim, one)
+	check_eq([one.drank_foul, one.taints[Settler.Cause.WATER]], [0, 0], "left of a foul one the next day")
+	one.sick = 0
+	Health.drink(sim, one, 10000000, 1)
+	Health.update_health(sim, one)
+	check(one.sick > 0 and one.sick_of == Settler.Cause.WATER and one.sick_at == 1, "a meal that was sure to didn't sicken them")
+
+
+## The next meal with clean water ends the complaint about the last one, whoever cooks it.
+func test_sickness_complaint_ends() -> void:
+	var sim := _town()
+	var fire := _built(sim, Defs.COOK_FIRE, 8)
+	var one := sim.settlers[0]
+	for harm: int in [Water.harm(sim, B.Water.FOUL), 0]:
+		fire.cooked = 20 * B.MEAL
+		fire.taint = harm
+		one.hunger = 10 * B.TICKS_PER_DAY
+		one.burned = one.hunger
+		check(Food._serve(sim, one, fire), "no meal")
+		check_eq(Morale.complaints(sim, one).has(B.Complaint.FOUL_WATER), harm > 0, "minding the water after a meal with harm of %d" % harm)
+
+
+## Cooks throw out foul water, and what was made with it, once they bring better. Worse, fetched before, is poured away.
+func test_sickness_old_water_goes() -> void:
+	var sim := _town()
+	var fire := _built(sim, Defs.COOK_FIRE, 8)
+	var best: int = Water.water_for(sim, fire)["water"]
+	check(best < B.Water.UNBEARABLE, "no better water to be had")
+	fire.add(B.Good.WATER, 5 - fire.amount(B.Good.WATER))
+	fire.foul = 5 * B.Water.UNBEARABLE
+	fire.cooked = 10 * B.MEAL
+	fire.taint = Water.harm(sim, B.Water.UNBEARABLE)
+	check(not Kitchens.pour(sim, fire, B.Water.UNBEARABLE), "they keep the worse")
+	check(Kitchens.pour(sim, fire, best), "they don't keep the better")
+	check_eq([fire.amount(B.Good.WATER), fire.foul, fire.cooked, fire.taint], [0, 0, 0, 0], "what is left of the old")
+	fire.cooked = B.MEAL
+	fire.taint = Water.harm(sim, best)
+	check(Kitchens.pour(sim, fire, best) and fire.cooked == B.MEAL, "good meals are thrown out")
 
 
 ## With one in ten sick, an adviser thinks of a tent for them. It takes a surgeon off a ship to make it a sick house, and one

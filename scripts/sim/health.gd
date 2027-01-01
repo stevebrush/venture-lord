@@ -84,6 +84,7 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 		taint(settler, Settler.Cause.BODIES, B.BODY_TAINT * mini(B.MOST_BODIES, Burial.lying_near(sim, settler.cell(), B.BODY_REACH)))
 	var is_hungry := settler.hunger_state() != Settler.Hunger.FED
 	if settler.sick > 0:
+		settler.drank_foul = 0
 		settler.sick = maxi(0, settler.sick - (2 if Needs.is_nursed(sim, settler) else 1))
 		if settler.sick > 0:
 			return
@@ -104,6 +105,8 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 			get_well(sim, settler)
 		return
 	if settler.site < 0:
+		return
+	if _sickens_from_water(sim, settler, is_roofless, is_hungry):
 		return
 	if is_exposed and Winter.is_frost(sim):  # It doesn't wait to build up.
 		var bitten := B.FROST_SICKENS * in_spirits(settler) / 100
@@ -136,13 +139,37 @@ static func update_health(sim: Colony, settler: Settler) -> void:
 			return
 	if settler.tainted <= B.SICKENS_AT:
 		return
-	var odds := (settler.tainted - B.SICKENS_AT) * B.SICK_ODDS
+	if sim.rng.randi_range(1, 100000) <= _for_someone(sim, settler, (settler.tainted - B.SICKENS_AT) * B.SICK_ODDS, is_roofless, is_hungry) * kept / 100:
+		fall_sick(sim, settler, _worst_taint(settler))
+
+
+## Chances that go by how someone is.
+static func _for_someone(sim: Colony, settler: Settler, odds: int, is_roofless: bool, is_hungry: bool) -> int:
 	odds = odds * B.SICK_OUTSIDE / 100 if is_roofless else odds
 	odds = odds * B.SICK_HUNGRY / 100 if is_hungry else odds
-	odds = odds * in_spirits(settler) / 100 * kept / 100
-	odds = odds * B.NEW_SICKEN / 100 if is_first_summer(sim, settler) else odds
-	if sim.rng.randi_range(1, 100000) <= odds:
-		fall_sick(sim, settler, _worst_taint(settler))
+	odds = odds * in_spirits(settler) / 100
+	return odds * B.NEW_SICKEN / 100 if is_first_summer(sim, settler) else odds
+
+
+## What someone drinks with a meal. Where people choose their own work, foul water may make them sick by the next morning, and if it
+## doesn't, no harm is left. Elsewhere it builds up.
+static func drink(sim: Colony, settler: Settler, harm: int, from: int) -> void:
+	if not sim.picks_work:
+		taint(settler, Settler.Cause.WATER, harm, from)
+	elif harm > 0:
+		settler.drank_foul += harm
+		settler.taint_from[Settler.Cause.WATER] = from
+
+
+static func _sickens_from_water(sim: Colony, settler: Settler, is_roofless: bool, is_hungry: bool) -> bool:
+	if settler.drank_foul == 0:
+		return false
+	var odds := _for_someone(sim, settler, settler.drank_foul, is_roofless, is_hungry)
+	settler.drank_foul = 0
+	if sim.rng.randi_range(1, 100000) > odds:
+		return false
+	fall_sick(sim, settler, Settler.Cause.WATER)
+	return true
 
 
 ## Whether it is someone's first summer in the country, and they weren't among the first, whose

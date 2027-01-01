@@ -297,7 +297,7 @@ static func _swallow(sim: Colony, settler: Settler, served: int, wanted: int, dr
 	settler.ate = ate
 	var harm := (drank + ate) * served / B.MEAL
 	var from_food := ate * served / B.MEAL
-	Health.taint(settler, Settler.Cause.WATER, PublicHouse.harm_left(sim, settler, harm - from_food), place.id)
+	Health.drink(sim, settler, PublicHouse.harm_left(sim, settler, harm - from_food), place.id)
 	Health.taint(settler, Settler.Cause.FOOD, from_food, place.id)
 	settler.eat(served, wanted)
 

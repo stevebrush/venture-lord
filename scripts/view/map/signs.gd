@@ -10,7 +10,7 @@ const Palette := preload("res://scripts/view/palette.gd")
 const Pen := preload("res://scripts/view/pen.gd")
 const RatingLook := preload("res://scripts/view/rating_look.gd")
 
-enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS, UPGRADE, OVERRUN }
+enum Kind { MARK, NEEDS_PEOPLE, POINTER, TRADE, NEEDS_TREES, DARK_EARTH, FISH, PARTY, SPRING, GUARDED, NEEDS_STORE, NOT_NEEDED, NEEDS_WELL, NEEDS_WOOD, WATERED, SPOILED, GRAVES_FULL, PROTECTED, UNPROTECTED, NEEDS_MENDING, TOO_MUCH, NEEDS_SEED, NO_BED, NO_FOOD, NO_CHURCH, SICK_WATER, SICK_AIR, SICK_COLD, SICK_CAUGHT, NO_SICK_BED, NO_MEALS, UPGRADE, OVERRUN, FOUL_WELL }
 
 ## Over a place of work that has none of one of the three nearby, while the map shows that one.
 const LACKS := {JobRating.Part.BED: Kind.NO_BED, JobRating.Part.FOOD: Kind.NO_FOOD, JobRating.Part.FAITH: Kind.NO_CHURCH}
@@ -23,7 +23,7 @@ const GOOD := Palette.GOOD_SIGN
 const POOR := Palette.POOR_SIGN
 const BAD := Palette.BAD_SIGN
 const NEWS := Palette.NEWS_SIGN
-const WASTEFUL: Array[Kind] = [Kind.NOT_NEEDED, Kind.TOO_MUCH, Kind.SPOILED]  ## Those that nothing stops for.
+const WASTEFUL: Array[Kind] = [Kind.NOT_NEEDED, Kind.TOO_MUCH, Kind.SPOILED, Kind.FOUL_WELL]  ## Those that nothing stops for.
 const WOOD_DARK := Color(0.33, 0.23, 0.14)
 
 static var _made: Dictionary[Kind, Dictionary] = {}
@@ -58,6 +58,8 @@ static func of(kind: Kind) -> Dictionary:
 				_made[kind] = _needs_store()
 			Kind.NOT_NEEDED:
 				_made[kind] = _not_needed()
+			Kind.FOUL_WELL:
+				_made[kind] = _foul_well()
 			Kind.NEEDS_WELL:
 				_made[kind] = _needs_well()
 			Kind.NEEDS_WOOD:
@@ -172,13 +174,18 @@ static func _part(part: JobRating.Part, ground: Color) -> Dictionary:
 
 
 ## Water: a tap with a drop under it. A drop alone looked like blood on red.
-static func _tap(pen: Pen) -> void:
-	pen.line(Vector2(-4.0, -7.6), Vector2(4.0, -7.6), 2.2, WHITE)  # Its handle,
-	pen.line(Vector2(0, -7.6), Vector2(0, -3.0), 2.0, WHITE)
-	pen.poly([Vector2(-9.0, -5.2), Vector2(-7.0, -5.2), Vector2(-7.0, 3.0), Vector2(-9.0, 3.0)], WHITE)  # where it comes out of the wall,
-	pen.poly([Vector2(-7.0, -3.4), Vector2(3.6, -3.4), Vector2(6.4, -2.2), Vector2(7.4, 0.4), Vector2(7.4, 3.2), Vector2(3.2, 3.2), Vector2(3.2, 1.0), Vector2(-7.0, 1.0)], WHITE)  # and its spout.
-	pen.ellipse(Vector2(5.3, 7.2), Vector2(1.6, 1.7), WHITE)
-	pen.poly([Vector2(5.3, 4.2), Vector2(6.7, 6.8), Vector2(3.9, 6.8)], WHITE)
+static func _tap(pen: Pen, at := Vector2.ZERO, by := 1.0) -> void:
+	var put := func(points: Array[Vector2]) -> Array[Vector2]:
+		var moved: Array[Vector2] = []
+		for each in points:
+			moved.append(at + each * by)
+		return moved
+	pen.line(at + Vector2(-4.0, -7.6) * by, at + Vector2(4.0, -7.6) * by, 2.2 * by, WHITE)  # Its handle,
+	pen.line(at + Vector2(0, -7.6) * by, at + Vector2(0, -3.0) * by, 2.0 * by, WHITE)
+	pen.poly(put.call([Vector2(-9.0, -5.2), Vector2(-7.0, -5.2), Vector2(-7.0, 3.0), Vector2(-9.0, 3.0)] as Array[Vector2]), WHITE)  # where it comes out of the wall,
+	pen.poly(put.call([Vector2(-7.0, -3.4), Vector2(3.6, -3.4), Vector2(6.4, -2.2), Vector2(7.4, 0.4), Vector2(7.4, 3.2), Vector2(3.2, 3.2), Vector2(3.2, 1.0), Vector2(-7.0, 1.0)] as Array[Vector2]), WHITE)  # and its spout.
+	pen.ellipse(at + Vector2(5.3, 7.2) * by, Vector2(1.6, 1.7) * by, WHITE)
+	pen.poly(put.call([Vector2(5.3, 4.2), Vector2(6.7, 6.8), Vector2(3.9, 6.8)] as Array[Vector2]), WHITE)
 
 
 static func _mug(pen: Pen) -> void:
@@ -312,7 +319,15 @@ static func _pot(pen: Pen) -> void:
 		pen.line(Vector2(x, 4.0), Vector2(x * 1.3, 8.2), 1.8, WHITE)
 
 
-## Over wherever people drink foul water with their meals: a tap, crossed out.
+## Over a well that works, but whose water is foul: a tap that reeks.
+static func _foul_well() -> Dictionary:
+	var pen := _board(POOR)
+	_tap(pen, Vector2(0.4, 4.4), 0.82)
+	_stink(pen, [-5.6, 0.0, 5.6], -3.8)
+	return pen.finish()
+
+
+## Over wherever people drink foul water for want of a well: a tap, crossed out.
 static func _needs_well() -> Dictionary:
 	var pen := _board(BAD)
 	_tap(pen)

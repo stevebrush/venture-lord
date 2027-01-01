@@ -70,6 +70,7 @@ var low_days := 0  ## Days in a row they have been in despair. See discipline.gd
 var last_meal := Meal.NONE
 var drank := 0  ## How bad the water was with it, as a hundred times a Balance.Water.
 var ate := 0  ## How bad the food was, the same way.
+var drank_foul := 0  ## Where people choose their own work: the chance, in 100,000, that what they have drunk since the last night makes them sick. See Health.drink().
 var tainted := 0  ## What all the bad water and food so far has done to them.
 var taints: Array[int] = [0, 0, 0, 0, 0, 0, 0]  ## How much of that each Cause has done, up to CAUGHT, which only counts what comes from a sick house.
 var taint_from: Array[int] = [0, 0, 0, 0, 0, 0, 0]  ## The building that each of those last came from, by its id, or 0.
@@ -295,6 +296,7 @@ func to_dict() -> Dictionary:
 		"drank": drank,
 		"ate": ate,
 		"tainted": tainted,
+		"drank_foul": drank_foul,
 		"taints": taints.duplicate(),
 		"taint_from": taint_from.duplicate(),
 		"sick_at": sick_at,
@@ -366,6 +368,7 @@ func from_dict(data: Dictionary) -> void:
 	drank = int(data["drank"])
 	ate = int(data["ate"])
 	tainted = int(data["tainted"])
+	drank_foul = int(data["drank_foul"])
 	for i in mini(taints.size(), data["taints"].size()):  # Some games were saved with one fewer.
 		taints[i] = int(data["taints"][i])
 		taint_from[i] = int(data["taint_from"][i])

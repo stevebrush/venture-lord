@@ -142,6 +142,7 @@ static func steal(sim: Colony, settler: Settler) -> void:
 		settler.burned = 0
 		settler.since_meal = 0
 		settler.last_meal = Settler.Meal.COLD
+		settler.drank = 0  # They minded the water of the meal before.
 		settler.clear_task()
 		sim.wrecks.append(Vector3i(settler.cell().x, settler.cell().y, sim.day() + (Crime.LIES if sim.picks_work else B.WRECK_DAYS)))
 		sim.revision += 1

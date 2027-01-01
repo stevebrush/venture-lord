@@ -312,6 +312,20 @@ static func fetch_water(sim: Colony, settler: Settler, kitchen: Building) -> boo
 	)
 
 
+## Where people choose their own work, cooks never mix good water with worse: what is left of the old is thrown out, with the meals
+## made of it, as soon as better comes in. Returns whether to keep what has just been brought, which they don't if there is better by now.
+static func pour(sim: Colony, kitchen: Building, water: int) -> bool:
+	if water > int(Water.water_for(sim, kitchen).get("water", water)):
+		return false
+	if kitchen.foul > water * kitchen.amount(B.Good.WATER):
+		kitchen.add(B.Good.WATER, -kitchen.amount(B.Good.WATER))
+		kitchen.foul = 0
+	if kitchen.cooked > 0 and kitchen.taint > Water.harm(sim, water):
+		kitchen.cooked = 0
+		kitchen.taint = 0
+	return true
+
+
 ## Firewood for a kitchen, if there is any that isn't set aside for building.
 static func fetch_wood(sim: Colony, settler: Settler, claims: Claims, kitchen: Building) -> bool:
 	var spare := Construction.lumber_to_spare(sim)

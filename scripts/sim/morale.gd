@@ -62,7 +62,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		add.call(B.Complaint.SHORT_RATIONS, B.COMPLAINTS[B.Complaint.SHORT_RATIONS])
 	if settler.last_meal == Settler.Meal.COLD and settler.since_meal < B.MEAL_REMEMBERED:
 		add.call(B.Complaint.COLD_FOOD, B.COMPLAINTS[B.Complaint.COLD_FOOD])
-	if settler.drank >= B.TASTES_FOUL and settler.since_meal < B.MEAL_REMEMBERED:
+	if settler.drank >= (B.MEALS_TASTE_FOUL if sim.picks_work else B.TASTES_FOUL) and settler.since_meal < B.MEAL_REMEMBERED:
 		add.call(B.Complaint.FOUL_WATER, B.COMPLAINTS[B.Complaint.FOUL_WATER])
 	if settler.ate >= B.TASTES_BAD and settler.since_meal < B.MEAL_REMEMBERED:
 		add.call(B.Complaint.BAD_FOOD, B.COMPLAINTS[B.Complaint.BAD_FOOD])

@@ -33,6 +33,7 @@ const Arrival := preload("res://scripts/sim/arrival.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Voyages := preload("res://scripts/sim/voyages.gd")
 const War := preload("res://scripts/sim/war.gd")
+const Water := preload("res://scripts/sim/water.gd")
 const JobRating := preload("res://scripts/sim/job_rating.gd")
 const Upgrades := preload("res://scripts/sim/upgrades.gd")
 const Weddings := preload("res://scripts/sim/weddings.gd")
@@ -446,3 +447,17 @@ func test_core_no_gold() -> void:
 		Arrival.go_on(sim)
 	check_eq(_pages(sim).back(), Story.Page.GOLD, "it is in the journal")
 	check(not Lading.takes_ore(sim) and Construction.waits_for(sim, Defs.DIGGINGS) != Defs.Unlock.NONE, "somebody can dig")
+
+
+## The river gets worse as the summer goes on, and turns fresh on 11 September, which the news says once.
+func test_core_jamestown_river() -> void:
+	var sim := _jamestown()
+	var told: Array[String] = []
+	for when: Array in [[6, 20, B.Water.POOR], [7, 15, B.Water.FOUL], [8, 15, B.Water.UNBEARABLE], [9, 10, B.Water.FOUL], [9, 11, B.Water.SWEET], [10, 1, B.Water.SWEET]]:
+		sim.tick_count = Calendar.days_until(0, Vector2i(when[0], when[1])) * B.TICKS_PER_DAY
+		check_eq(Water.shore_water(sim), when[2], "the river on %d/%d" % [when[0], when[1]])
+		sim.news.clear()
+		Water.tell_season(sim)
+		for each: Dictionary in sim.news:
+			told.append(each["kind"])
+	check_eq(told, ["river_fresh"] as Array[String], "what the news said")

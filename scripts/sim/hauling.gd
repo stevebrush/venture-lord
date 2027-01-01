@@ -10,6 +10,7 @@ const Claims := preload("res://scripts/sim/claims.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Rats := preload("res://scripts/sim/rats.gd")
@@ -348,6 +349,8 @@ static func haul(sim: Colony, settler: Settler) -> void:
 		Repairs.bring(sim, settler, building)
 		return
 	if settler.carrying == B.Good.WATER:
+		if sim.picks_work and building.job() == Defs.Job.COOK and not Kitchens.pour(sim, building, settler.water):
+			settler.load = 0
 		building.foul += settler.load * settler.water
 	if building.done:
 		building.add(settler.carrying, settler.load)

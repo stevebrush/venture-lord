@@ -320,18 +320,20 @@ func test_pages_foul_well() -> void:
 	well.dug = sim.day()
 	sim.settlers[9].site = fire.id
 	sim.revision += 1
-	check(Asks.of(sim, well).has(Signs.Kind.NEEDS_WELL), "no sign over a foul well in July")
+	check(Asks.of(sim, well).has(Signs.Kind.FOUL_WELL), "no sign over a foul well in July")
 	check(not Asks.of(sim, fire).has(Signs.Kind.NEEDS_WELL), "the fire says it too")
 	for i in Asks.MANY_SICK:
 		sim.settlers[i].sick = 9
 		sim.settlers[i].sick_of = Settler.Cause.WATER
 		sim.settlers[i].sick_at = fire.id
 	sim.revision += 1
-	check_eq(Asks.of(sim, well), [Signs.Kind.SICK_WATER] as Array[Signs.Kind], "one sign, with their number")
-	check(Asks.why(sim, well, Signs.Kind.SICK_WATER).begins_with("3 people fell sick from it"), Asks.why(sim, well, Signs.Kind.SICK_WATER))
+	check_eq(Asks.of(sim, well), [Signs.Kind.FOUL_WELL] as Array[Signs.Kind], "one sign, with their number")
+	check(Asks.why(sim, well, Signs.Kind.FOUL_WELL).begins_with("3 people fell sick from it"), Asks.why(sim, well, Signs.Kind.FOUL_WELL))
+	check_eq(Asks.drank_before(sim, well), 0, "they drink it still")
 	sim.tick_count = 130 * B.TICKS_PER_DAY
 	sim.revision += 1
 	check(Asks.of(sim, well).is_empty(), "it is still there in September")
+	check_eq([Asks.drank_before(sim, well), Asks.drank_before(sim, fire)], [3, 3], "who is still sick from August, by the well and the fire")
 
 
 ## The gold bar for how full a place is.

@@ -501,6 +501,7 @@ static func _sick(sim: Colony, count: int) -> String:
 	for settler: Settler in sim.settlers.duplicate():
 		if count == 0:
 			settler.tainted = 0
+			settler.drank_foul = 0
 			settler.taints.fill(0)
 			if settler.sick > 0:
 				Health.get_well(sim, settler)

@@ -839,7 +839,12 @@ func _finished_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Sleep", "text": _camped_text()})
 	var sickened: Array[String] = []
 	var signs := Asks.of(_sim, _building)
+	var before := Asks.drank_before(_sim, _building)
+	if before > 0:
+		sickened.append("%d still sick from foul water they drank earlier. The water is good now" % before)
 	for each in Health.sources(_sim) if _sim.picks_work else []:
+		if before > 0 and each["group"] == Health.Group.WATER:
+			continue
 		if each["place"] == _building.id and not signs.has(Signs.SICKENS[each["group"]]) and not (each["group"] == Health.Group.WATER and signs.has(Signs.Kind.NEEDS_WELL)):
 			sickened.append("%d caught it here" % each["count"] if each["group"] == Health.Group.CAUGHT else "%d still sick from %s" % [each["count"], Widgets.GROUPS[each["group"]]])
 	if not sickened.is_empty():
