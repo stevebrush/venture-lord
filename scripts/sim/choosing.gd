@@ -51,7 +51,7 @@ const TRADE := 25  ## For someone whose trade it is.
 const LAST := 5  ## For where they worked last, which only decides between places that are as good.
 const LOW_FOOD := 20.0  ## Days of it, below which getting more is urgent.
 const LOW_LUMBER := 20  ## To spare, below which felling is urgent, so that a colony with none can always build a cook fire.
-const FEEDS: Array[String] = [Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.FIELD, Defs.COOK_FIRE, Defs.KITCHEN]
+const FEEDS: Array[String] = [Defs.FISHING_STAGE, Defs.HUNTING_CAMP, Defs.FARM, Defs.COOK_FIRE, Defs.KITCHEN]
 const PLENTY_OF_LUMBER := 200  ## To spare for building, on top of the firewood worth having, above which nobody fells any more.
 const MISSED := 3  ## Days with nobody at a place before a sign says so.
 
@@ -100,7 +100,7 @@ static func _goes_to_a_road(sim: Colony, settler: Settler, best: Dictionary) -> 
 		return false
 	if settler.task == Settler.Task.ROAD:
 		return true
-	if not best.is_empty() and is_building(best["place"]["building"]) or settler.sick > 0 or Worship.is_rest_day(sim):
+	if not best.is_empty() and is_building(best["place"]["building"]) or settler.sick > 0 or Worship.rests(sim, settler):
 		return false
 	return Roads.find_work(sim, settler)
 

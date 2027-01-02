@@ -120,6 +120,8 @@ static func _kept_clear(sim: Colony) -> Dictionary[Vector2i, bool]:
 	for building in sim.buildings:
 		for cell in WorldMap.cells_in(building.rect().grow(1)):
 			cells[cell] = true
+		for cell in building.ground():
+			cells[cell] = true
 		for gate in building.gates:  # Nor in anyone's way.
 			for cell in WorldMap.cells_in(Rect2i(gate, Vector2i.ONE).grow(2)):
 				cells[cell] = true

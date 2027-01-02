@@ -6,6 +6,7 @@ signal read
 ## The player wants the Build window, at this kind of building.
 signal build_wanted(kind: String)
 
+const Crops := preload("res://scripts/sim/crops.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
@@ -90,7 +91,7 @@ static func what_happened(sim: Colony, report: Dictionary) -> String:
 	if report["traded"]:
 		var carried: Array[String] = []
 		if report["seed"] > 0:
-			carried.append(("seed for %d fields of corn, and as many of beans and squash" % report["seed"]) if sim.picks_work else "%s of seed corn" % Widgets.barrels(report["seed"]))
+			carried.append(("seed for %d squares of corn, and as many of beans and squash" % (report["seed"] * Crops.SEED_CELLS)) if sim.picks_work else "%s of seed corn" % Widgets.barrels(report["seed"]))
 		if report["food"] > 0:
 			carried.append("%s of corn" % Widgets.barrels(report["food"]))
 		said.append("They carried home %s." % " and ".join(carried) if not carried.is_empty() else "They brought nothing home from the town.")

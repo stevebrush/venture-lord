@@ -10,6 +10,7 @@ const KITCHEN := "kitchen"
 const FISHING_STAGE := "fishing_stage"
 const WELL := "well"
 const FIELD := "field"
+const FARM := "farm"  ## The field of those who choose their own work: always one size, with a shed. See farms.gd.
 const STOREHOUSE := "storehouse"
 const BUNKHOUSE := "bunkhouse"
 const HUT := "hut"
@@ -51,8 +52,8 @@ const FOR_WAR: Array[String] = [PALISADE, WATCHTOWER]
 const CABINS := {FISHING_STAGE: 6, HUNTING_CAMP: 4, LUMBER_CAMP: 12}
 ## How many may work in some places where people choose their own work, in place of "workers". Fishing stages and hunter's camps
 ## aren't among them, as more people there would only take the last of the fish and the deer.
-const CREWS := {LUMBER_CAMP: 12, TAR_KILN: 8, FIELD: 8, WATCH_HOUSE: 4}
-const FOR_NEEDS: Array[String] = [HUT, HOMESTEAD, MEETING_HOUSE, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, SICK_TENT, SICK_HOUSE, TAR_KILN]
+const CREWS := {LUMBER_CAMP: 12, TAR_KILN: 8, FIELD: 8, WATCH_HOUSE: 4}  ## A farm goes by its land.
+const FOR_NEEDS: Array[String] = [FARM, HUT, HOMESTEAD, MEETING_HOUSE, WORKSHOP, PUBLIC_HOUSE, NINE_PINS, SICK_TENT, SICK_HOUSE, TAR_KILN]
 
 ## What some buildings are made into where they stand, once somebody knows how. See upgrades.gd.
 const BECOMES := {COOK_FIRE: KITCHEN, SICK_TENT: SICK_HOUSE, MEETING_HOUSE: CHAPEL}
@@ -64,7 +65,7 @@ const LESSER_CHURCHES: Array[String] = [MEETING_HOUSE, SAIL_CHURCH]
 
 ## What nobody builds there: a cook fire is made into a kitchen, a sick tent into a sick house and a meeting house into a chapel, water comes from wells, and clapboard is lumber.
 ## Homesteads, and cabins for those who work far out, take the place of houses. Jamestown has an old sail to pray under from the start.
-const NOT_THERE: Array[String] = [KITCHEN, SICK_HOUSE, CHAPEL, SAIL_CHURCH, WATER_HOUSE, CLAPBOARD_YARD, HOUSE]
+const NOT_THERE: Array[String] = [KITCHEN, SICK_HOUSE, CHAPEL, SAIL_CHURCH, WATER_HOUSE, CLAPBOARD_YARD, HOUSE, FIELD]
 
 ## What stands at the water's edge. Everything else keeps back from it.
 const BY_THE_WATER: Array[String] = [LANDING, FISHING_STAGE, DIGGINGS]
@@ -239,6 +240,20 @@ const DEFS := {
 		"covered": false,
 		"homes": 0,
 		"unlock": Unlock.SPRING,
+	},
+	FARM: {
+		"name": "Field",
+		"size": Vector2i(2, 2),
+		"timber": 24,  # With the fence round its first field.
+		"work": 24 * B.TICKS_PER_DAY,
+		"workers": 8,
+		"workers_fewest": 1,
+		"job": Job.FARM,
+		"skill": B.Skill.CARPENTER,
+		"keeps": [B.Good.CORN, B.Good.VEGETABLES, B.Good.WHEAT],
+		"slots": -1,
+		"covered": true,
+		"homes": 0,
 	},
 	FIELD: {
 		"name": "Field",

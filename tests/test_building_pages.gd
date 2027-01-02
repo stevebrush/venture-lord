@@ -177,9 +177,9 @@ func test_pages_for_every_kind() -> void:
 
 
 func test_pages_dot_for_a_field() -> void:
-	var sim := _with([Defs.FIELD])
+	var sim := _with([Defs.FARM])
 	sim.seeds[Crops.Kind.MAIZE] = 2
-	var field := _of(sim, Defs.FIELD)
+	var field := _of(sim, Defs.FARM)
 	var window := _window(sim, field)
 	check(window._tab_dots[Tab.SETTINGS].visible, "nothing says that it wants a crop")
 	window.turn_to_need()

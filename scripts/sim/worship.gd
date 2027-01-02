@@ -11,7 +11,8 @@ extends RefCounted
 ## for Robert Hunt in the summer of 1607. The Sabbath can be kept under it too. It comes down when anything
 ## better is up. Where people choose their own work the Sabbath is no rule: it is kept once a chapel has bells to call them (see
 ## fittings.gd), and there is none before that. Where people choose their own work, that is a meeting house, which does no more, and which is
-## made into a chapel (`Defs.CHAPEL`) where it stands. See upgrades.gd.
+## made into a chapel (`Defs.CHAPEL`) where it stands. See upgrades.gd. There, each chapel's bells are only heard at the places within its
+## reach: whoever works at one rests on Sundays, works faster all week and steals less.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -19,6 +20,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
+const Reach := preload("res://scripts/sim/reach.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
 
@@ -141,11 +143,40 @@ static func keeps(sim: Colony) -> bool:
 	return sim.once(&"keeps the Sabbath", func() -> bool: return chapels(sim).any(func(each: Building) -> bool: return each.fitted))
 
 
+## The closest chapel whose bells are heard at a place, or null.
+static func bells_for(sim: Colony, place: Building) -> Building:
+	return sim.once([&"bells for", place.id], func() -> Building: return _closest_near(sim, place, true))
+
+
+static func _closest_near(sim: Colony, place: Building, is_rung: bool) -> Building:
+	var best: Building = null
+	var least := B.CHAPEL_WITHIN
+	for chapel in chapels(sim):
+		var gap := Reach.gap(chapel.rect(), place.rect(), sim.map)
+		if gap <= least and (chapel.fitted or not is_rung):
+			best = chapel
+			least = gap
+	return best
+
+
+## Whether someone keeps the Sabbath. Elsewhere than where people choose their own work, everyone does or nobody.
+static func is_kept_by(sim: Colony, settler: Settler) -> bool:
+	if not sim.picks_work:
+		return keeps(sim)
+	var place := sim.building_by_id(settler.site)
+	return place != null and bells_for(sim, place) != null
+
+
+## Whether today is a day of rest for someone.
+static func rests(sim: Colony, settler: Settler) -> bool:
+	return is_rest_day(sim) and is_kept_by(sim, settler)
+
+
 static func is_sabbath(sim: Colony) -> bool:
 	return Calendar.weekday(sim.day()) == Calendar.SUNDAY
 
 
-## Whether today is a day of rest.
+## Whether today is a day of rest for anybody.
 static func is_rest_day(sim: Colony) -> bool:
 	return is_sabbath(sim) and keeps(sim)
 
@@ -153,17 +184,22 @@ static func is_rest_day(sim: Colony) -> bool:
 ## Whether people stop work at a place today. Cooks never do: everyone has to eat. Nor do
 ## fishers and hunters, who are out at their posts, living off what they catch.
 static func rests_from(sim: Colony, site: Building) -> bool:
-	return is_rest_day(sim) and site.job() not in KEEP_WORKING
+	return is_rest_day(sim) and site.job() not in KEEP_WORKING and (not sim.picks_work or bells_for(sim, site) != null)
 
 
-## Whether people grumble that today is the Sabbath and they are working through it.
-static func is_slighted(sim: Colony) -> bool:
-	return is_sabbath(sim) and not keeps(sim) and not chapels(sim).is_empty()
+## Whether someone grumbles that today is the Sabbath and they are working through it: there is a chapel near, but it has no bells.
+static func is_slighted(sim: Colony, settler: Settler) -> bool:
+	if not is_sabbath(sim) or is_kept_by(sim, settler):
+		return false
+	var place := sim.building_by_id(settler.site)
+	return not chapels(sim).is_empty() if not sim.picks_work else place != null and _closest_near(sim, place, false) != null
 
 
 ## How much faster than usual people work for having kept the last Sabbath, as a
 ## percentage. Nothing on the day itself.
-static func rested_boost(sim: Colony) -> int:
+static func rested_boost(sim: Colony, settler: Settler) -> int:
+	if not is_kept_by(sim, settler):
+		return 0
 	var since := sim.day() - sim.rested_on
 	if since < 1:
 		return 0
@@ -181,9 +217,9 @@ static func keep_sabbath(sim: Colony, on: bool) -> String:
 
 ## Where people gather on the Sabbath. NOWHERE when there is no chapel, or no reason to go.
 static func gathers_at(sim: Colony, settler: Settler) -> Vector2i:
-	if not is_rest_day(sim):
+	if not rests(sim, settler):
 		return Colony.NOWHERE
-	var chapel := closest_chapel(sim, settler.cell())
+	var chapel := bells_for(sim, sim.building_by_id(settler.site)) if sim.picks_work else closest_chapel(sim, settler.cell())
 	if chapel == null:
 		return Colony.NOWHERE
 	return chapel.rect().position + chapel.rect().size / 2

@@ -67,7 +67,7 @@ func _init() -> void:
 func open(sim: Colony, field: Building) -> void:
 	_sim = sim
 	_field = field
-	_ground.text = "The ground here is %s" % Widgets.ground(field.crop).replace(".\n", ". ")
+	_ground.text = "%d squares of %s." % [field.tended, Widgets.ground(field.crop)]
 	Widgets.clear(_row)
 	cards.clear()
 	for each in Crops.known(sim):
@@ -93,20 +93,23 @@ func _add(which: int) -> void:
 	var problem := Crops.problem(_sim, _field, which)
 	var seed := Crops.spare_seed(_sim, _field, which)
 	var column := _card(which, Widgets.CROPS[which])
-	_line(column, "Seed", "None" if seed <= 0 else "1 field" if seed == 1 else "%d fields" % seed, Widgets.WAX if seed <= 0 else Widgets.INK)
+	_line(column, "Seed", "None" if seed <= 0 else "For %d" % (seed * Crops.SEED_CELLS), Widgets.WAX if seed <= 0 else Widgets.AMBER if seed < Crops.seed_for(_field) else Widgets.INK)
 	_line(column, "To eat" if Crops.is_food(which) else "To sell", Widgets.barrels(Crops.expected(_field, which)))
 	_line(column, "Takes", Widgets.days(about["days"]))
-	_line(column, "Needs", "Nobody" if Crops.hands(which) == 0 else Widgets.people(Crops.hands(which)))
+	_line(column, "Needs", "Nobody" if Crops.hands(which) == 0 else Widgets.people(Crops.hands(which, _field)))
 	_line(column, "Plant", "\n".join(about["sow"].map(func(each: Array) -> String: return "%s – %s" % [_date(each[0]), _date(each[1])])), Widgets.WAX if problem != "" and seed > 0 else Widgets.INK, 2)
-	var gain := clampi(_field.crop.soil + int(about["soil"]), Crops.POOREST, _field.crop.richest()) - _field.crop.soil
-	_line(column, "Ground", "No change" if gain == 0 else "%+d%%" % gain, GAIN if gain > 0 else Widgets.WAX if gain < 0 else Widgets.INK)
+	var gain := Crops.soil_after(_field.crop, which) - _field.crop.soil
+	_line(column, "Soil after", "No change" if gain == 0 else "%d%%, from %d%%" % [_field.crop.strength(_field.crop.soil + gain), _field.crop.strength()], GAIN if gain > 0 else Widgets.WAX if gain < 0 else Widgets.INK)
 	cards[which].get_child(0).modulate.a = 1.0 if problem == "" else 0.55
 
 
 func _add_rest() -> void:
 	var column := _card(RESTS, "Nothing")
 	var words := Widgets.paragraph(CARD - 20.0)
-	words.text = "The ground rests, and gets back what crops took out of it: 1%% every %d days." % B.SOIL_RESTS
+	var crop := _field.crop
+	words.text = "The soil isn't worn, so there is no need to rest it." if crop.soil >= crop.natural else "The ground rests. After a year its soil is as good as at first, but breaking off sooner gives nothing."
+	if crop.rested > 0:
+		words.text += "\n\n%d of %d days so far." % [crop.rested, B.SOIL_RESTS]
 	column.add_child(words)
 
 

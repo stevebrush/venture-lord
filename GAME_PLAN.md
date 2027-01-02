@@ -387,6 +387,8 @@ It opens with Dale's arrival: three ships, some 300 people, cattle, and a fort w
 
 ### One field, three crops
 
+*Fields work differently now: see [docs/farming-plan.md](docs/farming-plan.md), which comes first where they disagree.*
+
 *Proposed, December 2026.* A field holds one kind of crop, and digging, sowing, weeding, weather and harvest stay as they are for corn (`farming.gd`, `crop.gd`). There is no separate system for the furrows of 1607, which would be used once.
 
 | Crop | When | What it does |

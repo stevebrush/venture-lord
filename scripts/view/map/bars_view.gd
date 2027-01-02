@@ -4,6 +4,7 @@ extends CanvasLayer
 ## white picture of what it counts: people at work, beds, or what is in a storehouse. Each building has only one, and all are gold, as a
 ## color never says what something is. Beds for the sick, and storehouses, show when they are full too. Both show
 ## as long as either isn't full, and neither once both are. The last is for whatever is being added to it, such as carts.
+## On a field where something grows, the thick one is how near that is to being ripe, with a sprout beside it, or how far hogs have mended its soil, with a hog.
 ## None says what state a building is in: that shows on the building itself.
 
 const Training := preload("res://scripts/sim/training.gd")
@@ -12,9 +13,11 @@ const Building := preload("res://scripts/sim/building.gd")
 const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Carts := preload("res://scripts/sim/carts.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Hogs := preload("res://scripts/sim/hogs.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Weirs := preload("res://scripts/sim/weirs.gd")
@@ -49,13 +52,16 @@ func show_state(sim: Colony, camera: Camera3D, over: Callable, is_quiet := false
 	var area := get_viewport().get_visible_rect().grow(WIDE)
 	for building in sim.buildings:
 		var parts := parts_of(building)
+		var mended := mending(sim, building)
+		if mended != NONE:
+			parts.x = mended
 		var people := Vector2i.ZERO if is_quiet else people_in(sim, building)
-		var is_whole := parts.x in [NONE, 1.0] and people.x >= people.y and not (people.y > 0 and (building.kind in Defs.WARDS or building.kind == Defs.STOREHOUSE))  # One that is full is worth seeing.
+		var is_whole := parts.x in [NONE, 1.0] and mended == NONE and people.x >= people.y and not (people.y > 0 and (building.kind in Defs.WARDS or building.kind == Defs.STOREHOUSE))  # One that is full is worth seeing.
 		if is_whole and parts.y == NONE:
 			continue
 		var at := camera.unproject_position(over.call(building)) + Vector2(0, UNDER_SIGN)
 		if area.has_point(at):
-			shown.append({"at": at.round(), "built": NONE if is_whole else parts.x, "added": parts.y, "people": Vector2i.ZERO if is_whole else people, "id": building.id, "counts": counts(building)})
+			shown.append({"at": at.round(), "built": NONE if is_whole else parts.x, "added": parts.y, "people": Vector2i.ZERO if is_whole else people, "id": building.id, "counts": counts(building), "grows": grows(building), "hogs": mended != NONE})
 	_paper.queue_redraw()
 
 
@@ -101,7 +107,7 @@ static func cut_up(people: Vector2i) -> Vector2i:
 ## How full the thick and the thin one are.
 static func parts_of(building: Building) -> Vector2:
 	var added := _added(building)
-	var built := 1.0
+	var built := 1.0 if not grows(building) else building.crop.days / float(building.crop.grow_days())
 	if building.dismantling or building.is_ruin():
 		return Vector2(NONE, NONE)
 	if not building.done:
@@ -109,6 +115,17 @@ static func parts_of(building: Building) -> Vector2:
 	elif building.renewing or building.broken:
 		built = building.renewed / float(Repairs.FULL)
 	return Vector2(built, added)
+
+
+## Whether its thick bar is for what grows in it, and not for the building.
+static func grows(building: Building) -> bool:
+	return building.is_farm() and building.done and not building.renewing and not building.dismantling and not building.is_ruin() and building.crop.state == Crop.State.GROWING
+
+
+## How far hogs have mended the soil of a field, or NONE if there are none in it.
+static func mending(sim: Colony, building: Building) -> float:
+	var pen := Hogs.in_farm(sim, building) if building.is_farm() else null
+	return pen.rooted / float(B.HOGS_ROOT) if pen != null else NONE
 
 
 ## What is being added to it, and how far along that is.
@@ -125,7 +142,7 @@ static func _added(building: Building) -> float:
 	elif building.training:
 		whole = Training.TICKS
 	elif building.fitting:
-		whole = Fittings.TICKS[building.kind]
+		whole = Fittings.ticks(building)
 	return clampf(building.making / float(whole), 0.0, 1.0) if whole > 0 else NONE
 
 
@@ -134,6 +151,11 @@ func _draw_all() -> void:
 		var corner: Vector2 = each["at"] - Vector2(WIDE / 2.0, 0)
 		if each["built"] != NONE:
 			_bar(corner, HIGH, each["built"], Palette.NEWS)
+			var beside := (corner + Vector2(WIDE + PICTURE / 2.0 + 1.0, HIGH / 2.0)).round()
+			if each["hogs"]:
+				_draw_hog(beside)
+			elif each["grows"]:
+				_draw_sprout(beside)
 			corner.y += HIGH
 		if each["people"] != Vector2i.ZERO:
 			_draw_picture(Vector2(corner.x - PICTURE / 2.0 - 1.0, corner.y + PEOPLE_HIGH / 2.0 - (HIGH / 2.0 if each["built"] != NONE else 0.0)).round(), each["counts"])
@@ -161,6 +183,24 @@ func _draw_picture(at: Vector2, of: Counts) -> void:
 			]), white)
 			for hoop: float in [-1.8, 1.8]:
 				_paper.draw_line(at + Vector2(-3.2, hoop), at + Vector2(3.2, hoop), Color(EMPTY, 1.0), 1.0)
+
+
+func _draw_sprout(at: Vector2) -> void:
+	_paper.draw_rect(Rect2(at - Vector2.ONE * PICTURE / 2.0, Vector2.ONE * PICTURE), EMPTY)
+	_paper.draw_line(at + Vector2(0, 4.2), at + Vector2(0, -0.5), Palette.ON_SIGN, 1.3)
+	for side: float in [-1.0, 1.0]:
+		_paper.draw_colored_polygon(PackedVector2Array([at + Vector2(0, 0.6), at + Vector2(side * 1.4, -2.6), at + Vector2(side * 4.3, -3.6), at + Vector2(side * 3.4, -0.6)]), Palette.ON_SIGN)
+
+
+func _draw_hog(at: Vector2) -> void:
+	_paper.draw_rect(Rect2(at - Vector2.ONE * PICTURE / 2.0, Vector2.ONE * PICTURE), EMPTY)
+	var white := Palette.ON_SIGN
+	_paper.draw_rect(Rect2(at + Vector2(-3.6, -2.0), Vector2(5.6, 3.8)), white)
+	_paper.draw_rect(Rect2(at + Vector2(1.6, -1.2), Vector2(2.0, 2.4)), white)
+	_paper.draw_rect(Rect2(at + Vector2(3.4, -0.1), Vector2(1.0, 1.1)), white)
+	_paper.draw_colored_polygon(PackedVector2Array([at + Vector2(0.8, -1.6), at + Vector2(1.4, -3.6), at + Vector2(2.8, -1.1)]), white)
+	for leg: float in [-3.2, 0.6]:
+		_paper.draw_rect(Rect2(at + Vector2(leg, 1.6), Vector2(1.2, 2.2)), white)
 
 
 func _draw_people(corner: Vector2, parts: Vector2i) -> void:

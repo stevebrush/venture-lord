@@ -56,8 +56,12 @@ static func text(building: Building, reason: Dictionary) -> String:
 		Why.NO_TREES_NEAR:
 			return "%s close by. Its people would walk a long way for each load." % ("No trees" if count == 0 else "Only 1 tree" if count == 1 else "Only %d trees" % count)
 		Why.SOIL:
-			var ground := "Marsh, where corn does badly." if Widgets.soil(reason["soil"]) == "marsh" else "Thin soil."
+			var ground := "Marsh, where corn does badly." if Widgets.soil(reason["soil"]) == "marsh" else "Only part of it is dark earth." if building.is_farm() and int(reason["soil"]) > B.SOIL_ORDINARY else "Thin soil."
+			if building.is_farm() and int(reason["soil"]) > B.SOIL_ORDINARY:
+				return "%s All of it would give about %s more in a good year." % [ground, Widgets.barrels(reason["gain"])]
 			return "%s Dark earth would give about %s more in a good year." % [ground, Widgets.barrels(reason["gain"])]
+		Why.WORN_OUT:
+			return "The soil is worn. Rested, or with hogs let in, it would give about %s more." % Widgets.barrels(reason["gain"])
 		Why.WEEDS:
 			return "Weeds got ahead of the hoeing. That has cost about %s." % Widgets.barrels(reason["gain"])
 		Why.DROUGHT:
@@ -135,6 +139,6 @@ static func _gain(building: Building, reason: Dictionary, how: String) -> String
 			return "%s about %d more %s a week." % [how, gain, "load" if gain == 1 else "loads"]
 		Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE:
 			return "%s about %s more a week." % [how, Widgets.barrels(gain)]
-		Defs.FIELD:
+		Defs.FIELD, Defs.FARM:
 			return "%s about %s more." % [how, Widgets.barrels(gain)]
 	return "%s it would feed about %d more." % [how, near(gain)]

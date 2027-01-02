@@ -1,6 +1,7 @@
 extends RefCounted
 ## One building, or the site where one is going up.
 
+const WorldMap := preload("res://scripts/sim/world_map.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
@@ -43,10 +44,20 @@ var fewer := 0  ## How many people the player wants here, if not as many as it t
 var places := 0  ## How many may work here, where people choose for themselves, or 0 for all it takes. See choosing.gd.
 var missed := 0  ## Days running that nobody has come to work here, though they could. See choosing.gd.
 var closed := false  ## The player sent its people home, so nobody else goes there unasked.
+const FIELD_SIZE := Vector2i(12, 6)  ## Of a farm, as it is before it is turned.
+
 var emptying := false  ## A storehouse that people are to take everything out of.
 var dismantling := false  ## Being taken down: not `done`, with `work` running back to nothing. See dismantling.gd.
 var sweet := false  ## Whether a well is in a green hollow.
 var crop := Crop.new()  ## What is growing here, if this is a field.
+## Only for a farm. See farms.gd.
+var land: Dictionary[Vector2i, int] = {}  ## Every cell inside its fence that can be farmed, and the work done on it.
+var sown: Dictionary[Vector2i, bool] = {}  ## Where this year's crop is.
+var alight: Dictionary[Vector2i, Vector2i] = {}  ## What of it burns now: for how many ticks, and how many squares farther it will get.
+var burnt: Dictionary[Vector2i, bool] = {}  ## Where it has burned, until something is sown again.
+var clearing := 0  ## What to do about trees: a Farms.Trees.
+var worth := 0  ## What all of its land gives, where each good cell is 100.
+var tended := 0  ## Cells of it that aren't under trees to be left alone.
 var graves := 0  ## Dug in a graveyard.
 var embers := 0  ## Left of the load that is burning at a home, in hundredths.
 var boarding := false  ## Its walls are being covered with clapboard, with `making` for how far.
@@ -63,8 +74,10 @@ var has_weir := false
 var upgrading := false  ## Being made into something better, with `making` for how far. See upgrades.gd.
 var training := false  ## Targets are being put up at a bulwark, with `making` for how far. See training.gd.
 var trained := false  ## They have been.
+var fit_of := 0  ## Which of the things that can be, as a Fittings.Of.
 var fitting := false  ## A storehouse or a well that is having what is in fittings.gd done to it, with `making` for how far.
-var patch := Vector2i(-1, -1)  ## Where the hogs of this pen are at work: its corner, or (-1, -1) while they are at home.
+var out_at := 0  ## The farm that the hogs of this pen are in, or 0 while they are at home.
+var soil_found := 0  ## What its soil was as they came to it.
 var rooted := 0  ## How far along that is, out of HOGS_ROOT.
 var has_keeper := false  ## Only for a hog pen: somebody works there.
 var fitted := false  ## It has been.
@@ -120,7 +133,7 @@ func def() -> Dictionary:
 
 ## "Bunkhouse", "Bunkhouse 2" and so on.
 func title() -> String:
-	var called: String = "Field" if is_field() and not crop.planned and crop.state == Crop.State.NONE else Crops.KINDS[crop.kind]["title"] if is_field() else def()["name"]
+	var called: String = "Field" if kind == Defs.FIELD and not crop.planned and crop.state == Crop.State.NONE else Crops.KINDS[crop.kind]["title"] if kind == Defs.FIELD else def()["name"]
 	return called if number == 1 else "%s %d" % [called, number]
 
 
@@ -189,7 +202,7 @@ func work_kind() -> Defs.Work:
 		return Defs.Work.BUILDING
 	if kind == Defs.LUMBER_CAMP:
 		return Defs.Work.FELLING
-	if is_field():
+	if is_field() and (done or kind == Defs.FIELD):
 		return Defs.Work.FARMING
 	if is_ruin():
 		return Defs.Work.NONE
@@ -207,8 +220,45 @@ func work_kind() -> Defs.Work:
 	return Defs.Work.NONE
 
 
+## Whether anything grows here: a field of the older rules, or a farm.
 func is_field() -> bool:
-	return kind == Defs.FIELD
+	return kind == Defs.FIELD or kind == Defs.FARM
+
+
+func is_farm() -> bool:
+	return kind == Defs.FARM
+
+
+## Every cell that it stands on, and for a farm all inside its fence.
+func ground() -> Array[Vector2i]:
+	var cells := WorldMap.cells_in(rect())
+	if not land.is_empty():
+		for each in WorldMap.cells_in(field()):
+			if not rect().has_point(each):
+				cells.append(each)
+	return cells
+
+
+## All that the fence of a farm goes round, with its shed in one corner.
+func field() -> Rect2i:
+	return field_round(rect(), facing)
+
+
+static func field_round(shed: Rect2i, way: int) -> Rect2i:
+	var size := FIELD_SIZE if way % 2 == 0 else Vector2i(FIELD_SIZE.y, FIELD_SIZE.x)
+	match posmod(way, 4):  # Its door faces into the field.
+		1:
+			return Rect2i(Vector2i(shed.position.x, shed.end.y - size.y), size)
+		2:
+			return Rect2i(shed.end - size, size)
+		3:
+			return Rect2i(Vector2i(shed.end.x - size.x, shed.position.y), size)
+	return Rect2i(shed.position, size)
+
+
+## Whether it stands on a cell, or has it inside its fence.
+func has_ground(at: Vector2i) -> bool:
+	return rect().has_point(at) or not land.is_empty() and field().has_point(at)
 
 
 ## Whether people can walk across it even when it is done.
@@ -309,6 +359,9 @@ func _crew() -> Dictionary:
 		return {"workers": Defs.DEFS[Defs.BECOMES[kind]]["workers"], "workers_fewest": 1}
 	if boarding or fitting or training or staking or renewing and not ruined:
 		return {"workers": B.WALL_HANDS, "workers_fewest": 1}
+	if is_farm() and done and not dismantling and not is_ruin():
+		var most := maxi(100, int(Crops.KINDS[crop.kind]["hoeing"]) if crop.planned else 0)
+		return {"workers": maxi(2, ceili(tended * most / (B.CELLS_EACH * 100.0))), "workers_fewest": 1}
 	if done and def().has("staff"):
 		return {"workers": def()["staff"], "workers_fewest": 1}
 	if has_weir and done and not dismantling and not emptying:
@@ -431,10 +484,10 @@ func to_dict() -> Dictionary:
 		"carted": carted,
 		"training": training,
 		"trained": trained,
-		"fitting": fitting,
+		"fitting": fitting, "fit_of": fit_of,
 		"fitted": fitted,
 		"has_keeper": has_keeper,
-		"patch": [patch.x, patch.y],
+		"out_at": out_at, "soil_found": soil_found,
 		"rooted": rooted,
 		"dug": dug,
 		"emptying": emptying,
@@ -465,6 +518,13 @@ func to_dict() -> Dictionary:
 		"crop": crop.to_dict(),
 		"manned": manned,
 	}
+	if is_farm():
+		data["land"] = land.keys().map(func(each: Vector2i) -> Array: return [each.x, each.y, land[each], int(sown.has(each))])
+		data["alight"] = alight.keys().map(func(each: Vector2i) -> Array: return [each.x, each.y, alight[each].x, alight[each].y])
+		data["burnt"] = burnt.keys().map(func(each: Vector2i) -> Array: return [each.x, each.y])
+		data["clearing"] = clearing
+		data["worth"] = worth
+		data["tended"] = tended
 	if not corners.is_empty():
 		for key: String in ["corners", "gates", "bulwarks", "posts"]:
 			data[key] = get(key).map(func(each: Vector2i) -> Array: return [each.x, each.y])
@@ -522,9 +582,11 @@ func from_dict(data: Dictionary) -> void:
 	training = data["training"]
 	trained = data["trained"]
 	fitting = data["fitting"]
+	fit_of = int(data.get("fit_of", 0))
 	fitted = data["fitted"]
 	has_keeper = data["has_keeper"]
-	patch = Vector2i(int(data["patch"][0]), int(data["patch"][1]))
+	out_at = int(data["out_at"])
+	soil_found = int(data["soil_found"])
 	rooted = int(data["rooted"])
 	dug = int(data["dug"])
 	emptying = data["emptying"]
@@ -560,6 +622,19 @@ func from_dict(data: Dictionary) -> void:
 	for entry: Array in data["stock"]:
 		stock[int(entry[0])] = int(entry[1])
 	manned = int(data["manned"])
+	if data.has("land"):
+		for each: Array in data["land"]:
+			var at := Vector2i(int(each[0]), int(each[1]))
+			land[at] = int(each[2])
+			if int(each[3]) > 0:
+				sown[at] = true
+		for each: Array in data.get("alight", []):
+			alight[Vector2i(int(each[0]), int(each[1]))] = Vector2i(int(each[2]), int(each[3]))
+		for each: Array in data.get("burnt", []):
+			burnt[Vector2i(int(each[0]), int(each[1]))] = true
+		clearing = int(data["clearing"])
+		worth = int(data["worth"])
+		tended = int(data["tended"])
 	if data.has("corners"):
 		for key: String in ["corners", "gates", "bulwarks", "posts"]:
 			for each: Array in data[key]:

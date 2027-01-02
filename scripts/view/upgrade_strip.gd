@@ -15,6 +15,7 @@ const Clapboard := preload("res://scripts/sim/clapboard.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Weirs := preload("res://scripts/sim/weirs.gd")
@@ -93,7 +94,11 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 			"part": building.making / float(Training.TICKS) if building.training else NOT_BEGUN, "why": Training.problem(sim, building),
 			"command": {"type": "train"},
 		})
-	if building.fitting or Fittings.may_fit(sim, building):
+	if building.is_farm():
+		for of: int in [Fittings.Of.FIRST, Fittings.Of.SCARECROW, Fittings.Of.DOG]:
+			if building.fitting and building.fit_of == of or Fittings.may_fit(sim, building, of):
+				found.append(_field_fitting(sim, building, of))
+	elif building.fitting or Fittings.may_fit(sim, building):
 		found.append(_fitting(sim, building))
 	if building.upgrading or Upgrades.may_begin(sim, building):
 		var into: String = Defs.BECOMES[building.kind]
@@ -117,10 +122,25 @@ static func offers(sim: Colony, building: Building) -> Array[Dictionary]:
 	return found
 
 
-## Whether something new could be added, even if there isn't the lumber for it yet. A cannon that would only be moved is nothing new.
+## Whether something new could be added, even if there isn't the lumber for it yet. A cannon that would only be moved is nothing new, and
+## a field where something grows can wait.
 static func is_offered(sim: Colony, building: Building) -> bool:
 	var is_moved := building.kind == Defs.BULWARK and not Fittings.has_cannon_to_spare(sim)
-	return offers(sim, building).any(func(offer: Dictionary) -> bool: return offer["part"] == NOT_BEGUN and not (is_moved and offer["command"]["type"] == "fit"))
+	return offers(sim, building).any(func(offer: Dictionary) -> bool: return offer["part"] == NOT_BEGUN and not (building.is_farm() and building.crop.state != Crop.State.NONE) and not (is_moved and offer["command"]["type"] == "fit"))
+
+
+static func _field_fitting(sim: Colony, field: Building, of: int) -> Dictionary:
+	return {
+		"name": ["Corn hills", "Scarecrow", "Dog"][of], "picture": ["hills", "scarecrow", "dog"][of],
+		"price": Fittings.price(sim, field, of), "costs": "",
+		"does": [
+			"Beans and squash among the corn, as the neighbors plant. Corn gives a fifth more here, for less hoeing.",
+			"It keeps the crows off. Food crops here give a tenth more.",
+			"It keeps the deer off. Food crops here give a tenth more.",
+		][of],
+		"part": field.making / float(Fittings.ticks(field)) if field.fitting and field.fit_of == of else NOT_BEGUN, "why": Fittings.problem(sim, field, of),
+		"command": {"type": "fit", "of": of},
+	}
 
 
 static func _fitting(sim: Colony, building: Building) -> Dictionary:
@@ -133,7 +153,7 @@ static func _fitting(sim: Colony, building: Building) -> Dictionary:
 		"does": {
 			Defs.STOREHOUSE: "Half as much food spoils, and rats eat half as much.", Defs.WELL: "The water is better in summer, and the well lasts twice as long.",
 			Defs.BULWARK: "It breaks up big raids. It takes %d men to fire, and the neighbors won't like it." % W.CANNON_CREW,
-			Defs.CHAPEL: "Hang bells. People rest on Sundays, work faster all week and steal less.",
+			Defs.CHAPEL: "Hang bells. Those who work near this chapel rest on Sundays, work faster all week and steal less.",
 		}.get(kind, "Its crew sleep here, warm, and need no other bed near."),
 		"part": building.making / float(Fittings.TICKS[kind]) if building.fitting else NOT_BEGUN, "why": Fittings.problem(sim, building),
 		"command": {"type": "fit"},
@@ -261,6 +281,28 @@ static func picture(of: String) -> Texture2D:
 				for i in 5:
 					pen.poly([Vector2(-10, -9 + i * 4), Vector2(10, -9 + i * 4), Vector2(10, -5.6 + i * 4), Vector2(-10, -5.6 + i * 4)], PALE.darkened(0.06 * (i % 2)))
 					pen.line(Vector2(-10, -5.4 + i * 4), Vector2(10, -5.4 + i * 4), 0.7, WOOD)
+			"hills":  # A mound with corn on it, and a bean up the stalk.
+				pen.ellipse(Vector2(0, 9), Vector2(10.0, 4.0), WOOD)
+				pen.line(Vector2(0, 8), Vector2(0, -10), 1.6, Color(0.45, 0.58, 0.20))
+				for leaf: Array in [[Vector2(0, 2), Vector2(-9, -3)], [Vector2(0, -1), Vector2(9, -6)], [Vector2(0, -5), Vector2(-7, -10)]]:
+					pen.line(leaf[0], leaf[1], 1.5, Color(0.45, 0.58, 0.20))
+				pen.ellipse(Vector2(2.4, -3), Vector2(1.9, 4.2), Color(0.93, 0.76, 0.25))
+				pen.ellipse(Vector2(-6, 6), Vector2(3.4, 2.6), Color(0.87, 0.52, 0.16))
+			"scarecrow":
+				pen.line(Vector2(0, 11), Vector2(0, -6), 1.5, WOOD)
+				pen.line(Vector2(-11, -2), Vector2(11, -2), 1.5, WOOD)
+				pen.poly([Vector2(-8, -4), Vector2(8, -4), Vector2(8, 0), Vector2(4, 0), Vector2(5, 7), Vector2(-5, 7), Vector2(-4, 0), Vector2(-8, 0)], BRICK)
+				pen.ellipse(Vector2(0, -7), Vector2(2.8, 3.0), PALE)
+				pen.poly([Vector2(-6, -8.4), Vector2(6, -8.4), Vector2(6, -9.8), Vector2(3, -9.8), Vector2(2, -12), Vector2(-2, -12), Vector2(-3, -9.8), Vector2(-6, -9.8)], IRON)
+			"dog":
+				var tan_coat := Color(0.80, 0.60, 0.34)
+				pen.poly([Vector2(-8, -1), Vector2(5, -2), Vector2(5, 4), Vector2(-8, 4)], tan_coat)
+				for x: float in [-7.0, -4.6, 2.0, 4.2]:
+					pen.line(Vector2(x, 3), Vector2(x, 10), 1.5, tan_coat)
+				pen.line(Vector2(-8, 0), Vector2(-11, -6), 1.3, tan_coat)
+				pen.poly([Vector2(3, -2), Vector2(4, -9), Vector2(9, -9), Vector2(9, -3), Vector2(5, 1)], tan_coat)
+				pen.poly([Vector2(8, -7), Vector2(12, -6), Vector2(12, -3), Vector2(8, -3)], IRON)
+				pen.poly([Vector2(3.4, -9.4), Vector2(6, -9), Vector2(4.4, -4.4)], IRON)
 			"target":
 				pen.line(Vector2(0, -2), Vector2(0, 11), 1.8, WOOD)
 				for ring: Array in [[8.0, PALE], [5.4, BRICK], [2.6, PALE]]:

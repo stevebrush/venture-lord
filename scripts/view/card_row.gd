@@ -4,6 +4,7 @@ extends HBoxContainer
 
 signal chosen(place: int)  ## In Colony.hand.
 
+const Crops := preload("res://scripts/sim/crops.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
@@ -34,13 +35,13 @@ const SAYS := {
 	Cards.Card.WHEELWRIGHT: ["", "Carts for a lumber camp or tar kiln, which bring in five loads at a time.", Defs.LUMBER_CAMP],
 	Cards.Card.JOINER: ["", "Clapboard walls for bunkhouses and huts, which then burn a third less wood.", Defs.BUNKHOUSE],
 	Cards.Card.THATCHER: ["", "Cabins for stages and camps far from town. With beds there, more people choose the work, and they sleep warm in winter.", Defs.HUNTING_CAMP],
-	Cards.Card.SWINEHERD: ["", "%d sows. From a hog pen, you can send them to clear stumps and make poor ground rich." % Cards.SOWS, Defs.HOG_PEN],
+	Cards.Card.SWINEHERD: ["", "%d sows. From a hog pen, they mend the worn soil of a field in two months." % Cards.SOWS, Defs.HOG_PEN],
 	Cards.Card.GUNNER: ["", "A cannon, for one of your bulwarks. It breaks up great raids, but the neighbors won't like it.", Defs.PALISADE],
 	Cards.Card.INTERPRETER: ["", "Lives with the neighbors, and says what they hold against you. Gifts please them twice as much.", ""],
 	Cards.Card.TURNER: ["", "A nine-pin court. Half as good as a public house, but with no ale to brew, and a match every Saturday.", Defs.NINE_PINS],
 	Cards.Card.PLANTERS: ["", "Comes with his wife. They show others how, and every homestead sends half as much again to your stores.", Defs.HOMESTEAD],
-	Cards.Card.GROWER: ["", "Tobacco, for your fields. It takes 8 people to a field and nobody can eat it, but every ship buys it.", Defs.FIELD],
-	Cards.Card.SEED: ["Seed", "Enough of every crop for %d more fields." % Cards.SEED, Defs.FIELD],
+	Cards.Card.GROWER: ["", "Tobacco, for your fields. It takes twice the people and nobody can eat it, but every ship buys it.", Defs.FARM],
+	Cards.Card.SEED: ["Seed", "Enough of every crop for %d more squares." % (Cards.SEED * Crops.SEED_CELLS), Defs.FARM],
 	Cards.Card.COPPER: ["Copper", "%d more pieces, to trade with the neighbors." % Cards.COPPER, Defs.LANDING],
 	Cards.Card.ALE: ["Ale", "%d more casks of it, for your public houses." % Cards.CASKS, Defs.PUBLIC_HOUSE],
 	Cards.Card.HANDS: ["More settlers", "%d more people, who will need food and a roof." % Cards.HANDS, Defs.BUNKHOUSE],

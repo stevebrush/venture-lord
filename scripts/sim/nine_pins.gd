@@ -40,9 +40,9 @@ static func in_season(sim: Colony) -> bool:
 	return month >= Needs.WARM.x and month <= Needs.WARM.y
 
 
-## Whether anybody plays today. Nobody does in the rain, nor while the Sabbath is kept.
+## Whether anybody plays today. Nobody does in the rain.
 static func can_play(sim: Colony) -> bool:
-	return in_season(sim) and not sim.weather.raining and not Worship.is_rest_day(sim)
+	return in_season(sim) and not sim.weather.raining
 
 
 static func is_match(sim: Colony) -> bool:
@@ -51,7 +51,7 @@ static func is_match(sim: Colony) -> bool:
 
 ## How much good it does people now.
 static func gives(sim: Colony, court: Building) -> int:
-	if not can_play(sim) or not Needs.is_kept(sim, court):
+	if not can_play(sim) or not Needs.is_kept(sim, court) or Worship.is_rest_day(sim) and Worship.bells_for(sim, court) != null:
 		return 0
 	return MATCH_GIVES if is_match(sim) else GIVES
 

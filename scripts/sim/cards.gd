@@ -111,7 +111,7 @@ static func _is_of_use(sim: Colony, card: Card) -> bool:
 		Card.PLANTERS:
 			return _can_build(sim, Defs.HOMESTEAD)
 		Card.SEED:  # A camp can lay it by, as it keeps.
-			return not sim.ship.is_real or _can_build(sim, Defs.FIELD)
+			return not sim.ship.is_real or _can_build(sim, Defs.FARM)
 		Card.BAKER:
 			return not sim.ship.is_real or not Water.wells(sim).is_empty()
 		Card.CONSTABLE:

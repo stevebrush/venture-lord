@@ -6,6 +6,7 @@ signal building_chosen(id: int)
 
 enum Tab { GOODS, BUILDINGS }
 
+const Crops := preload("res://scripts/sim/crops.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
@@ -125,8 +126,8 @@ func _goods_rows(sim: Colony) -> Array[Dictionary]:
 		var kept: Array[String] = []
 		for kind: int in Widgets.CROPS:
 			if sim.seeds[kind] > 0:
-				kept.append("%s, %d" % [Widgets.CROPS[kind], sim.seeds[kind]])
-		rows.append({"heading": "Seed", "text": "None" if kept.is_empty() else "Enough fields of each:\n%s" % "\n".join(kept)})
+				kept.append("%s, %d" % [Widgets.CROPS[kind], sim.seeds[kind] * Crops.SEED_CELLS])
+		rows.append({"heading": "Seed", "text": "None" if kept.is_empty() else "Enough for so many squares:\n%s" % "\n".join(kept)})
 		if sim.casks > 0:
 			rows.append({"heading": "Ale", "text": "%s from England, for a public house" % Widgets.casks(sim.casks)})
 	var seed := sim.total_stored(B.Good.SEED)

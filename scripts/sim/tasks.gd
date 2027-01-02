@@ -18,6 +18,7 @@ const Crime := preload("res://scripts/sim/crime.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Food := preload("res://scripts/sim/food.gd")
@@ -353,7 +354,10 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 				goal = _cell_beside_building(sim, settler, settler.from_id)
 		Settler.Task.BUILD, Settler.Task.COOK, Settler.Task.FISH, Settler.Task.FARM, Settler.Task.SMOKE, Settler.Task.COOPER, Settler.Task.DIG, Settler.Task.SPLIT, Settler.Task.MEND, Settler.Task.BREW, Settler.Task.TAR:
 			var place := sim.building_by_id(settler.to_id)
-			if place.is_field():
+			if place.is_farm() and settler.task == Settler.Task.FARM:
+				goal = Farms.next_cell(sim, settler, place)
+				settler.target = goal
+			elif place.kind == Defs.FIELD:
 				goal = Farming.cell_in_field(sim, settler, place)
 			elif place.kind == Defs.PALISADE and (settler.task == Settler.Task.MEND or place.renewing):
 				goal = Repairs.wall_cell(sim, settler, place)
@@ -369,7 +373,7 @@ static func set_off(sim: Colony, settler: Settler) -> bool:
 		give_up(sim, settler)
 		return false
 	settler.path = sim.map.find_path(here, goal)
-	if settler.task in [Settler.Task.CHOP, Settler.Task.GRUB] and not settler.path.is_empty():
+	if (settler.task in [Settler.Task.CHOP, Settler.Task.GRUB] or settler.task == Settler.Task.FARM and sim.map.trees.has(goal)) and not settler.path.is_empty():
 		settler.path.pop_back()  # Stand beside the tree, not under it.
 	return true
 
@@ -384,6 +388,10 @@ static func _cell_beside_building(sim: Colony, settler: Settler, id: int) -> Vec
 			spots.append(spot)
 	if spots.is_empty():
 		return Colony.NOWHERE
+	if settler.site != id and not sim.map.walled.has(here):  # Nobody else goes in among the crops to get to the shed of a farm.
+		var outside := spots.filter(func(spot: Vector2i) -> bool: return not sim.map.walled.has(spot))
+		if not outside.is_empty():
+			spots = outside
 	if settler.task == Settler.Task.BUILD:
 		var rect := sim.building_by_id(id).rect()
 		var middle := Vector2(rect.position) + Vector2(rect.size - Vector2i.ONE) / 2.0

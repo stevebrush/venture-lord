@@ -21,7 +21,7 @@ const TELLS := {
 	Defs.FISHING_STAGE: {MADE: {Tally.What.CATCH: "Barrels of fish"}},
 	Defs.HUNTING_CAMP: {MADE: {Tally.What.CATCH: "Barrels of meat"}},
 	Defs.SMOKEHOUSE: {MADE: {Tally.What.SMOKED: "Barrels smoked"}, USED: {Tally.What.WOOD: "Firewood"}},
-	Defs.FIELD: {MADE: {Tally.What.HARVEST: "Barrels picked"}},
+	Defs.FIELD: {MADE: {Tally.What.HARVEST: "Barrels picked"}}, Defs.FARM: {MADE: {Tally.What.HARVEST: "Barrels picked"}},
 	Defs.HOMESTEAD: {MADE: {Tally.What.HARVEST: "Barrels sent"}},
 	Defs.HOG_PEN: {MADE: {Tally.What.PORK: "Barrels of pork"}},
 	Defs.TAR_KILN: {MADE: {Tally.What.TAR: "Barrels of tar"}, USED: {Tally.What.STUMPS: "Stumps"}},

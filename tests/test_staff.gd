@@ -212,3 +212,16 @@ func test_staff_ruin() -> void:
 	check_eq(_count(sim, watch), 0, "while it is broken")
 	Repairs.fall_in(sim, watch)
 	check_eq(_count(sim, watch), 0, "in a ruin")
+
+
+## Cooks walk to the closest food, lumber and water.
+func test_staff_trails_of_cooks() -> void:
+	var sim := _town()
+	var fire := _built(sim, Defs.COOK_FIRE, 20)
+	var before := Trails.of(sim, fire)["trips"].max() as float
+	var store := _built(sim, Defs.STOREHOUSE, 26)
+	store.add(B.Good.FOOD, 20)
+	var walks := Trails.of(sim, fire)
+	check_eq(walks["trips"].size(), 3, "walks to food, lumber and water")
+	check(Kitchens.fetches_from(sim, fire).has(store.rect()), "they pass by the closest food")
+	check(walks["trips"].min() < before, "a storehouse near makes no walk shorter")

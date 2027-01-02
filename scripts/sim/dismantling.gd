@@ -83,7 +83,9 @@ static func start(sim: Colony, id: int) -> String:
 		return ""
 	building.delivered = int(building.def()["timber"])
 	building.work = int(building.def()["work"])
-	if building.is_field():  # There is nothing there to take down.
+	if building.is_farm():
+		building.crop = Crop.new()
+	elif building.is_field():  # There is nothing there to take down.
 		building.work = 0
 		building.crop = Crop.new()
 	_begin(sim, building)
@@ -111,6 +113,12 @@ static func abandon(sim: Colony, id: int) -> String:
 
 static func _begin(sim: Colony, building: Building) -> void:
 	building.dismantling = true
+	if building.is_farm():
+		sim.map.wall_in(building.field(), false)
+	building.land = {}  # A farm's fields go back to grass.
+	building.sown = {}
+	building.alight = {}
+	building.burnt = {}
 	_put_out_of_use(sim, building)
 	if not remove_if_clear(sim, building):
 		var free := Crews.able_to_carry(sim)

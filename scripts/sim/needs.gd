@@ -74,7 +74,7 @@ static func new_day(sim: Colony, settler: Settler) -> void:
 		settler.needs[need] = maxi(0, settler.needs[need] - _wears(sim, settler, need))
 	if settler.site == 0 or settler.sick > 0:
 		settler.needs[Need.REST] = mini(FULL, settler.needs[Need.REST] + IDLE_RESTS)
-	if Worship.is_rest_day(sim):
+	if Worship.rests(sim, settler):
 		settler.needs[Need.FAITH] = FULL
 
 

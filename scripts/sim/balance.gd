@@ -102,8 +102,7 @@ const HOGS_FEWEST := 2  ## Nobody takes the last of them.
 const PUBLIC_HOUSE_FOOD := 10  ## Barrels, to open its doors with.
 const HOG_PEN_FOOD := 10  ## Barrels, to get them used to coming home.
 const HOGS_ROAM := 25.0  ## Cells from the pen.
-const HOGS_ROOT := 400  ## What a patch takes. A full pen does 10 of it in a day, and a few hogs about 5.
-const HOGS_NEED_GROUND := 12  ## Cells of a patch, of 16, that have to be good for it.
+const HOGS_ROOT := 600  ## What a farm takes. A full pen does 10 of it in a day, and a few hogs about 5.
 const HOGS_PORK := 40  ## Days of one hog foraging that come to a barrel.
 const HOGS_LEFT := 3  ## Sows that Newport leaves behind as he sails, at Jamestown.
 const HOGS_BREED_FROM := 140  ## 1 October 1607. They came ashore thin from the voyage.
@@ -865,6 +864,7 @@ const PICKING_PACE := 85  ## Percent of the time they spend on picking and carry
 ## and the meals, one person manages HOEING_PACE percent of that.
 const FIELD_HANDS := 3
 const HOEING_PACE := 75
+const CELLS_EACH := 8  ## How much of a farm one person can tend.
 const HOE_STINT := 60  ## Ticks in one part of the field before moving along.
 const DIG_STINT := TICKS_PER_DAY
 ## Harvests as a percentage: never hoed, in the driest summer and in the wettest.
@@ -877,8 +877,7 @@ const SOIL_DARK := 130
 const SOIL_ORDINARY := 70
 const SOIL_MARSH := 40
 const GOOD_SOIL := 110
-const SOIL_KEPT := 100  ## The best that beans and peas can make of ordinary ground or marsh.
-const SOIL_RESTS := 30  ## Days in which empty ground gets a point of it back, up to what it was at first.
+const SOIL_RESTS := 365  ## Days with nothing sown that make worn ground as good as it was at first.
 const DARK_PATCHES := 12
 const DARK_SIZE := 5.6  ## Tiles from the middle to the edge, more or less.
 const DARK_INLAND := Vector2i(14, 115)  ## Tiles from the shore.
@@ -1001,6 +1000,7 @@ const WEIR_HANDS := 2  ## Where people choose their own work, so many work a wei
 const WEIR_TIMES := 3  ## each catching as much as this many with a net.
 const WEIR_BREEDS := 140  ## Percent. A weir lets the small ones through.
 const BEANS_HARVEST := 120  ## Percent.
+const GUARD_SAVES := 10  ## Percent more of a harvest with a scarecrow in the field, and the same again with a dog.
 const BEANS_HOEING := 70  ## Percent. Beans shade out the weeds.
 ## Smoking over racks, with the fish carried on poles: people smoke, carry and get out of the
 ## wood this many times as much.

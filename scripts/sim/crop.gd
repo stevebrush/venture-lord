@@ -13,8 +13,11 @@ var kind := 0  ## A Crops.Kind, which is what it was if nothing grows now, until
 ## after a harvest, until the player says which.
 var planned := true
 var fallow := false
+var rested := 0  ## Days that it has been left to rest, all at one go.
 var natural := 100  ## What the soil was before anything was grown in it.
 var full := B.FIELD_HARVEST  ## Barrels it would come to on soil of 100.
+var cells := 0  ## Of a farm that it is sown on, or 0 for a field of the older rules, which are all alike.
+var seed := 0  ## How much went into the ground.
 var on_hill := false  ## In rows along a slope.
 var soil := 100  ## Percent of a full harvest the ground is good for.
 var days := 0  ## Since it was sown.
@@ -23,7 +26,9 @@ var hoed := 0  ## Person-ticks spent on keeping the weeds down.
 var size := 0  ## Barrels it came to, once ripe.
 var left := 0  ## How many of those are still to be picked.
 var has_beans := false  ## Planted among the corn, as the neighbors do.
-var trampled := 0  ## Percent of it, by raiders.
+var has_scarecrow := false  ## In the field, which stays there from crop to crop. See fittings.gd.
+var has_dog := false  ## The same.
+var trampled := 0  ## Percent of it, trodden down or burned by raiders before it was ripe.
 var last := -1  ## Barrels picked the last time, or -1 for never.
 
 
@@ -62,9 +67,9 @@ func is_undecided() -> bool:
 	return state == State.NONE and not planned and not fallow
 
 
-## The best its soil can get. Dark earth stays better than any other.
-func richest() -> int:
-	return B.SOIL_DARK if natural >= B.GOOD_SOIL else B.SOIL_KEPT
+## How much of its soil is left, as a percentage of what it was at first.
+func strength(of := soil) -> int:
+	return roundi(of * 100.0 / maxi(1, natural))
 
 
 ## Raiders go through it. `share` is how many percent they spoil.
@@ -72,6 +77,14 @@ func trample(share: int) -> void:
 	trampled = mini(80, trampled + share)
 	if state == State.RIPE:
 		left = maxi(1, left - ceili(size * share / 100.0))
+
+
+## Fire has left only so many of the squares that were sown.
+func burn_down(standing: int) -> void:
+	if state == State.RIPE:  # By how many squares it came ripe on.
+		left = mini(left, maxi(1, size * 100 * standing / maxi(1, cells * (100 - trampled))))
+	else:
+		trampled = mini(99, 100 - standing * 100 / maxi(1, cells))
 
 
 ## Takes a barrel of it off the stalks. Returns true if that was the last.
@@ -134,10 +147,17 @@ func at_best(all_rain: bool, all_hoeing: bool) -> int:
 func harvest_for(hoeing: int, rainy_days: int) -> int:
 	var cared := 100 if hoeing() == 0 else mini(100, hoeing * 100 / (grow_days() * _hoeing_a_day()))
 	var fed := clampi(rainy_days * 100 / wet_wanted(), B.DRY_HARVEST, B.WET_HARVEST)
-	return (B.BEANS_HARVEST if has_beans else 100) * full * (B.WEEDY_HARVEST + (100 - B.WEEDY_HARVEST) * cared / 100) * fed / 1000000
+	return (B.BEANS_HARVEST if has_beans else 100) * (full * guarded(kind) / 100) * (B.WEEDY_HARVEST + (100 - B.WEEDY_HARVEST) * cared / 100) * fed / 1000000
+
+
+## What a scarecrow against birds and a dog against deer make of a harvest, as a percentage. Nothing eats tobacco.
+func guarded(of: int) -> int:
+	return 100 + (B.GUARD_SAVES * (int(has_scarecrow) + int(has_dog)) if Crops.is_food(of) else 0)
 
 
 func _hoeing_a_day() -> int:
+	if cells > 0:  # As much as the people that its land takes can do.
+		return cells * B.TICKS_PER_DAY * Crops.PACE * hoeing() * (B.BEANS_HOEING if has_beans else 100) / (B.CELLS_EACH * 1000000)
 	return B.FIELD_HANDS * B.TICKS_PER_DAY * (B.BEANS_HOEING if has_beans else 100) / 100 * hoeing() / 100
 
 
@@ -165,10 +185,10 @@ func is_hardy() -> bool:
 
 func to_dict() -> Dictionary:
 	return {
-		"trampled": trampled, "kind": kind, "full": full, "on_hill": on_hill,
+		"trampled": trampled, "kind": kind, "full": full, "cells": cells, "seed": seed, "on_hill": on_hill,
 		"state": state, "days": days, "wet_days": wet_days, "hoed": hoed,
-		"size": size, "left": left, "last": last, "soil": soil, "has_beans": has_beans,
-		"planned": planned, "fallow": fallow, "natural": natural,
+		"size": size, "left": left, "last": last, "soil": soil, "has_beans": has_beans, "has_scarecrow": has_scarecrow, "has_dog": has_dog,
+		"planned": planned, "fallow": fallow, "rested": rested, "natural": natural,
 	}
 
 
@@ -176,6 +196,8 @@ func from_dict(data: Dictionary) -> void:
 	state = int(data["state"]) as State
 	kind = int(data["kind"])
 	full = int(data["full"])
+	cells = int(data["cells"])
+	seed = int(data["seed"])
 	on_hill = data["on_hill"]
 	days = int(data["days"])
 	wet_days = int(data["wet_days"])
@@ -186,6 +208,9 @@ func from_dict(data: Dictionary) -> void:
 	soil = int(data["soil"])
 	trampled = int(data.get("trampled", 0))
 	has_beans = data["has_beans"]
+	has_scarecrow = data.get("has_scarecrow", false)
+	has_dog = data.get("has_dog", false)
 	planned = data["planned"]
 	fallow = data["fallow"]
+	rested = int(data["rested"])
 	natural = int(data["natural"])

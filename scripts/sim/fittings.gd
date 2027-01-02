@@ -5,6 +5,8 @@ extends RefCounted
 ## moved to another for no lumber, but can't be fired from when the work begins until it is done. A fishing stage, a hunter's
 ## camp or a lumber camp gets a cabin, where its crew sleep and nobody else. A chapel gets bells, which take nobody, and then the colony keeps
 ## the Sabbath (see worship.gd).
+## A field can have three things: corn hills in the neighbors' way, once they have taught it, and a scarecrow and
+## a dog, which the English know of.
 ##
 ## How long a well lasts is here too, where people choose their own work. It is sweet when it is dug. Without
 ## a lining it turns foul in the heat of every summer, and is only poor then with one, or in a green hollow, and sweet with both.
@@ -18,24 +20,32 @@ const Building := preload("res://scripts/sim/building.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crop := preload("res://scripts/sim/crop.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Gifts := preload("res://scripts/sim/gifts.gd")
 const Nuisance := preload("res://scripts/sim/nuisance.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 
+enum Of { FIRST, SCARECROW, DOG }  ## Which of them, for a field. FIRST is the only one that other buildings can have, and a field's corn hills.
+
+const A_SCARECROW := "scarecrow"
+const A_DOG := "dog"
 const CABIN := 10  ## Loads of lumber,
 const CABIN_TICKS := 8 * B.TICKS_PER_DAY  ## and work.
 const NOBODY := -1  ## Anyone can do it.
 const TAKES := {
 	Defs.STOREHOUSE: Cards.Card.STOREKEEPER, Defs.WELL: Cards.Card.MASON, Defs.BULWARK: Cards.Card.GUNNER,
-	Defs.FISHING_STAGE: Cards.Card.THATCHER, Defs.HUNTING_CAMP: Cards.Card.THATCHER, Defs.LUMBER_CAMP: Cards.Card.THATCHER, Defs.CHAPEL: NOBODY,
+	Defs.FISHING_STAGE: Cards.Card.THATCHER, Defs.HUNTING_CAMP: Cards.Card.THATCHER, Defs.LUMBER_CAMP: Cards.Card.THATCHER, Defs.CHAPEL: NOBODY, Defs.FARM: NOBODY,
 }
 const PRICE := {
 	Defs.STOREHOUSE: {"lumber": 15}, Defs.WELL: {"lumber": 10, "food": 10}, Defs.BULWARK: {"lumber": 10, "copper": 10}, Defs.CHAPEL: {"lumber": 5, "copper": 15},
+	Defs.FARM: {"food": 10, "copper": 5}, A_SCARECROW: {"lumber": 3}, A_DOG: {"food": 10},
 	Defs.FISHING_STAGE: {"lumber": CABIN}, Defs.HUNTING_CAMP: {"lumber": CABIN}, Defs.LUMBER_CAMP: {"lumber": CABIN},
 }
 const TICKS := {
 	Defs.STOREHOUSE: 12 * B.TICKS_PER_DAY, Defs.WELL: 16 * B.TICKS_PER_DAY, Defs.BULWARK: 8 * B.TICKS_PER_DAY,
+	Defs.FARM: 16 * B.TICKS_PER_DAY, A_SCARECROW: 2 * B.TICKS_PER_DAY, A_DOG: 4 * B.TICKS_PER_DAY,
 	Defs.FISHING_STAGE: CABIN_TICKS, Defs.HUNTING_CAMP: CABIN_TICKS, Defs.LUMBER_CAMP: CABIN_TICKS, Defs.CHAPEL: 10 * B.TICKS_PER_DAY,
 }  ## Work, for one person.
 
@@ -45,10 +55,23 @@ const HOLLOW_LASTS := 2  ## Times as long, in a green hollow.
 const WARNED := 30  ## Days before a well goes bad that people hear of it.
 
 
+## What it is called here: a kind of building, a scarecrow or a dog.
+static func key(building: Building, of: int = building.fit_of) -> String:
+	return A_SCARECROW if of == Of.SCARECROW else A_DOG if of == Of.DOG else building.kind
+
+
+static func ticks(building: Building) -> int:
+	return TICKS[key(building)]
+
+
+static func _has(building: Building, of: int) -> bool:
+	return building.crop.has_scarecrow if of == Of.SCARECROW else building.crop.has_dog if of == Of.DOG else building.fitted
+
+
 ## Whether this could be done to a building, and hasn't been.
-static func may_fit(sim: Colony, building: Building) -> bool:
+static func may_fit(sim: Colony, building: Building, of := Of.FIRST) -> bool:
 	return (
-		sim.picks_work and TAKES.has(building.kind) and building.done and not building.fitted and not building.broken
+		sim.picks_work and TAKES.has(building.kind) and (of == Of.FIRST or building.is_farm()) and building.done and not _has(building, of) and (not building.is_farm() or of != Of.FIRST or Gifts.knows(sim, Gifts.Gift.BEANS)) and not building.broken
 		and not building.dismantling and not building.emptying and not building.carting and not building.staking and not building.training and (TAKES[building.kind] == NOBODY or Cards.has(sim, TAKES[building.kind]) or building.kind == Defs.BULWARK and sim.guns > 0)
 		and not (building.kind == Defs.WELL and has_gone_bad(sim, building))
 		and not (building.kind == Defs.BULWARK and sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.BULWARK and each.fitting and each != building))  # One at a time.
@@ -81,18 +104,22 @@ static func is_cannon_moving(sim: Colony, from: Building = null) -> bool:
 
 
 ## What it takes. A cannon that is only moved brings its carriage along.
-static func price(sim: Colony, building: Building) -> Dictionary:
-	return {} if building.kind == Defs.BULWARK and not has_cannon_to_spare(sim) else PRICE[building.kind]
+static func price(sim: Colony, building: Building, of: int = building.fit_of) -> Dictionary:
+	return {} if building.kind == Defs.BULWARK and not has_cannon_to_spare(sim) else PRICE[key(building, of)]
 
 
-static func problem(sim: Colony, building: Building) -> String:
-	if building == null or not may_fit(sim, building) or building.fitting:
+static func problem(sim: Colony, building: Building, of := Of.FIRST) -> String:
+	if building == null or not may_fit(sim, building, of):
 		return "That can't be done there."
-	return Prices.problem(sim, price(sim, building))
+	if building.fitting:
+		return "One thing at a time."
+	if building.is_farm() and of == Of.FIRST and building.crop.state != Crop.State.NONE:
+		return "Not until the harvest is in."
+	return Prices.problem(sim, price(sim, building, of))
 
 
 ## Takes the lumber and has people come and do it, or gives it up and takes that back. The place is in use meanwhile.
-static func set_fitting(sim: Colony, id: int, on: bool) -> String:
+static func set_fitting(sim: Colony, id: int, on: bool, of := Of.FIRST) -> String:
 	var building := sim.building_by_id(id)
 	if not on:
 		if building == null or not building.fitting:
@@ -101,9 +128,10 @@ static func set_fitting(sim: Colony, id: int, on: bool) -> String:
 		Crews.release(sim, building)
 		sim.revision += 1
 		return ""
-	var why := problem(sim, building)
+	var why := problem(sim, building, of)
 	if why != "":
 		return why
+	building.fit_of = of
 	Prices.take(sim, price(sim, building))
 	building.fitting = true
 	building.making = 0
@@ -123,13 +151,18 @@ static func give_up(sim: Colony, building: Building) -> void:
 ## A tick of the work.
 static func fit(sim: Colony, settler: Settler, building: Building) -> void:
 	building.making += settler.build_rate()
-	if building.making < TICKS[building.kind]:
+	if building.making < ticks(building):
 		return
 	building.making = 0
 	building.fitting = false
 	if building.kind == Defs.BULWARK and not has_cannon_to_spare(sim):
 		cannon_at(sim).fitted = false
-	building.fitted = true
+	if building.fit_of == Of.SCARECROW:
+		building.crop.has_scarecrow = true
+	elif building.fit_of == Of.DOG:
+		building.crop.has_dog = true
+	else:
+		building.fitted = true
 	if building.kind == Defs.WELL:
 		building.dug = sim.day()
 	for other in sim.settlers:

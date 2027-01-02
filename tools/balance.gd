@@ -823,6 +823,8 @@ func _build(sim: Colony, kind: String) -> bool:
 		places = _among_deer(sim, places)
 	if kind == Defs.COOK_FIRE and _options.get("hunters", "") == "fire":
 		places = _by_far_hunters(sim, places)
+	if kind == Defs.FIELD and sim.picks_work:
+		kind = Defs.FARM
 	for cell in places:
 		if Construction.placement_problem(sim, kind, cell) != "" or Patience.breaks_word(sim, kind, cell):
 			continue

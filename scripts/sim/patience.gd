@@ -12,6 +12,7 @@ extends RefCounted
 
 const Building := preload("res://scripts/sim/building.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
+const Crops := preload("res://scripts/sim/crops.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Outposts := preload("res://scripts/sim/outposts.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
@@ -48,7 +49,7 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 		if each.kind == Defs.OUTPOST:
 			outposts += 1
 		elif each.is_field():
-			fields += 1
+			fields += maxi(1, each.land.size() / Crops.SEED_CELLS)
 		elif each.kind == Defs.PALISADE:
 			wall += each.up.size()
 		elif each.kind == Defs.BULWARK:
@@ -56,8 +57,8 @@ static func growth(sim: Colony) -> Dictionary[War.Cause, int]:
 		elif each.kind != Defs.LANDING:
 			built += 1
 			far += int(is_far_out(sim, each.kind, each.cell))
-			if each.kind == Defs.HOG_PEN and each.patch.x >= 0:  # Loose in their woods, and soon in their corn.
-				far += int(is_far_out(sim, each.kind, each.patch))
+			if each.kind == Defs.HOG_PEN and each.out_at > 0 and sim.building_by_id(each.out_at) != null:  # Soon they are in their corn too.
+				far += int(is_far_out(sim, each.kind, sim.building_by_id(each.out_at).cell))
 	return {
 		War.Cause.OUTPOSTS: outposts * W.OUTPOST_ANGERS,
 		War.Cause.WOODS: _up_to(sim, W.TREES_MOST, (sim.trees_felled - W.TREES_BEFORE) / W.TREES_A_POINT),
@@ -220,7 +221,7 @@ static func breaks_word(sim: Colony, kind: String, cell: Vector2i) -> bool:
 		return false
 	if kind == Defs.OUTPOST:
 		return true
-	return sim.war.word["asks"] == Asks.STAY and (kind == Defs.FIELD or is_far_out(sim, kind, cell))
+	return sim.war.word["asks"] == Asks.STAY and (kind in [Defs.FIELD, Defs.FARM] or is_far_out(sim, kind, cell))
 
 
 ## Something is about to be built.

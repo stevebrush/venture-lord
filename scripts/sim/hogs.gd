@@ -9,9 +9,8 @@ extends RefCounted
 ## their way kill some.
 ##
 ## Where people choose their own work a swineherd brings them (see cards.gd), and they are kept for something else. The
-## player sends those of a pen out to a patch of ground the size of a field, which they root up: stumps go, and the
-## soil ends up as good as dark earth, better than beans or rest can make it. Then they come home by themselves. A
-## field that corn has worn out can be done again, so there is always more for them. At home they forage, and a little
+## player sends those of a pen into a farm with nothing growing, and in some two months its worn soil is as good as it was
+## at first, where rest takes a year. Then they come home by themselves. At home they forage, and a little
 ## pork goes to the stores. Somebody has to mind them, or nothing comes of either. As in early Virginia, they find their
 ## own food, and it is the crops that are kept from them.
 
@@ -140,83 +139,43 @@ static func slaughter(sim: Colony, count: int) -> String:
 
 
 static func is_out(pen: Building) -> bool:
-	return pen.patch.x >= 0
+	return pen.out_at > 0
 
 
-static func patch_of(pen: Building) -> Rect2i:
-	return Rect2i(pen.patch, Defs.size_of(Defs.FIELD, 0))
+## The farm that the hogs of a pen are in, or null.
+static func farm_of(sim: Colony, pen: Building) -> Building:
+	return sim.building_by_id(pen.out_at) if is_out(pen) else null
 
 
-## The patch that is meant by a cell: all of the field there, or else the ground round it.
-static func patch_round(sim: Colony, cell: Vector2i) -> Rect2i:
-	var there := sim.building_at(cell)
-	var size := Defs.size_of(Defs.FIELD, 0)
-	return there.rect() if there != null and there.is_field() else Rect2i(cell - size / 2, size)
-
-
-## The field that they are in, or null if it is open ground.
-static func field_at(sim: Colony, patch: Rect2i) -> Building:
+## The pen whose hogs are in a farm, or null. Nothing can be sown there until they are done.
+static func in_farm(sim: Colony, farm: Building) -> Building:
 	for each in sim.buildings:
-		if each.is_field() and each.rect() == patch:
+		if each.kind == Defs.HOG_PEN and is_out(each) and each.out_at == farm.id:
 			return each
 	return null
 
 
-## Whether hogs are at work in a field, so that nothing can be sown there.
-static func are_in(sim: Colony, field: Building) -> bool:
-	return sim.buildings.any(func(each: Building) -> bool: return each.kind == Defs.HOG_PEN and is_out(each) and patch_of(each) == field.rect())
-
-
-## The pen whose hogs are at work anywhere in an area, or null. Nothing can be built there until they are done.
-static func at_work_in(sim: Colony, area: Rect2i) -> Building:
-	for each in sim.buildings:
-		if each.kind == Defs.HOG_PEN and is_out(each) and patch_of(each).intersects(area):
-			return each
-	return null
-
-
-## Cells of a patch that they can do something for.
-static func _ground(sim: Colony, patch: Rect2i) -> Array[Vector2i]:
-	var found: Array[Vector2i] = []
-	for cell in WorldMap.cells_in(patch):
-		if sim.map.in_bounds(cell) and sim.map.terrain_at(cell) == WorldMap.Terrain.GRASS and not sim.map.hollows.has(cell) and sim.map.is_walkable(cell):
-			found.append(cell)
-	return found
-
-
-## Why the hogs of a pen can't be sent to a patch, or "" if they can.
-static func patch_problem(sim: Colony, pen: Building, patch: Rect2i) -> String:
-	if WorldMap.distance(pen.rect().get_center(), patch.get_center()) > B.HOGS_ROAM:
-		return "Too far for them to find their way home"
-	for cell in WorldMap.cells_in(patch):
-		if not sim.map.in_bounds(cell) or not sim.map.is_explored(cell):
-			return "Nobody has been there"
-		if sim.map.roads.has(cell) or sim.map.road_plan.has(cell):
-			return "There is a road there"
-	for each in sim.buildings:
-		if each != pen and each.kind == Defs.HOG_PEN and is_out(each) and patch_of(each).intersects(patch):
-			return "Other hogs are at work there"
-		if each.kind == Defs.PALISADE:
-			if Palisade.cells(each).any(func(cell: Vector2i) -> bool: return patch.has_point(cell)):
-				return "The palisade is in the way"
-		elif each.rect().intersects(patch) and not (each.is_field() and each.rect() == patch):
-			return "The %s is in the way" % each.title().to_lower()
-	var field := field_at(sim, patch)
-	if field != null and (not field.done or field.dismantling):
+## Why the hogs of a pen can't be let into a farm, or "" if they can.
+static func farm_problem(sim: Colony, pen: Building, farm: Building) -> String:
+	if farm == null or not farm.is_farm() or farm.dismantling:
+		return "Click a field"
+	if not farm.done or farm.is_ruin():
 		return "The field isn't ready"
-	if field != null and (field.crop.state != Crop.State.NONE or field.food() > 0):
+	if WorldMap.distance(pen.rect().get_center(), farm.field().get_center()) > B.HOGS_ROAM:
+		return "Too far for them to find their way home"
+	var others := in_farm(sim, farm)
+	if others != null and others != pen:
+		return "Other hogs are in it"
+	if farm.crop.state != Crop.State.NONE:
 		return "They would eat the crop"
-	var ground := _ground(sim, patch)
-	if ground.size() < B.HOGS_NEED_GROUND:
-		return "Only grassland and woods are any good for this"
-	if field != null and field.crop.soil >= B.SOIL_DARK or field == null and ground.all(func(cell: Vector2i) -> bool: return sim.map.dark.has(cell) and not sim.map.stumps.has(cell)):
-		return "This is as good as ground gets"
-	if not sim.map.cells_beside(pen.rect()).any(func(cell: Vector2i) -> bool: return sim.map.reachable(cell, ground[0])):
+	if farm.crop.soil >= farm.crop.natural:
+		return "Its soil isn't worn"
+	if not sim.map.cells_beside(pen.rect()).any(func(cell: Vector2i) -> bool: return sim.map.reachable(cell, farm.land.keys()[0])):
 		return "They can't get there"
 	return ""
 
 
-## Days that a patch takes the hogs of a pen, as many as they are now.
+## Days that it takes the hogs of a pen, as many as they are now, to mend the soil of a farm.
 static func days_for(sim: Colony, pen: Building, done := 0) -> int:
 	return ceili((B.HOGS_ROOT - done) / float(_pace(sim, pen)))
 
@@ -225,19 +184,18 @@ static func _pace(sim: Colony, pen: Building) -> int:
 	return 4 + here(sim, pen) * 6 / B.HOGS_IN_ONE_PEN
 
 
-static func send(sim: Colony, id: int, corner: Vector2i) -> String:
+static func send(sim: Colony, id: int, farm_id: int) -> String:
 	var pen := sim.building_by_id(id)
 	if not sim.picks_work or not pens(sim).has(pen) or pen.is_shut() or here(sim, pen) == 0:
 		return "No hogs can be sent out from there."
-	var patch := Rect2i(corner, Defs.size_of(Defs.FIELD, 0))
-	var problem := patch_problem(sim, pen, patch)
+	var farm := sim.building_by_id(farm_id)
+	var problem := farm_problem(sim, pen, farm)
 	if problem != "":
 		return problem + "."
-	pen.patch = corner
+	pen.out_at = farm.id
 	pen.rooted = 0
-	var field := field_at(sim, patch)
-	if field != null:
-		Crops.clear(field)
+	pen.soil_found = farm.crop.soil
+	Crops.clear(farm)
 	_call_keeper(sim, pen)
 	return ""
 
@@ -251,7 +209,7 @@ static func call_home(sim: Colony, id: int) -> String:
 
 
 static func _go_home(sim: Colony, pen: Building) -> void:
-	pen.patch = Vector2i(-1, -1)
+	pen.out_at = 0
 	pen.rooted = 0
 	_call_keeper(sim, pen)
 
@@ -265,12 +223,12 @@ static func _call_keeper(sim: Colony, pen: Building) -> void:
 	sim.revision += 1
 
 
-## A day of it for each pen: in a patch, or foraging near home.
+## A day of it for each pen: in a farm, or foraging near home.
 static func _send_to_work(sim: Colony) -> void:
 	for pen in sim.buildings:
 		if pen.kind != Defs.HOG_PEN or not pen.done or not sim.picks_work:
 			continue
-		if is_out(pen) and (pen.is_shut() or pen.dismantling or patch_problem(sim, pen, patch_of(pen)) != ""):
+		if is_out(pen) and (pen.is_shut() or pen.dismantling or farm_problem(sim, pen, farm_of(sim, pen)) != ""):
 			_go_home(sim, pen)
 		if pen.is_shut() or pen.dismantling or not is_kept(sim, pen):
 			continue
@@ -284,24 +242,14 @@ static func _send_to_work(sim: Colony) -> void:
 			Tally.add(pen, Tally.What.PORK)
 
 
-## They do it cell by cell, always in the same order.
+## They dung it and turn it over, a little better each day. What they have done stays if they are called home.
 static func _root(sim: Colony, pen: Building) -> void:
-	var patch := patch_of(pen)
-	var ground := _ground(sim, patch)
-	var field := field_at(sim, patch)
-	var pace := mini(_pace(sim, pen), B.HOGS_ROOT - pen.rooted)
-	if field != null:
-		field.crop.soil += ceili((B.SOIL_DARK - field.crop.soil) * pace / float(B.HOGS_ROOT - pen.rooted))
-		field.crop.natural = maxi(field.crop.natural, field.crop.soil)
-	pen.rooted += pace
-	ground.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return hash(a) < hash(b))
-	for i in ground.size() * pen.rooted / B.HOGS_ROOT:
-		if not sim.map.dark.has(ground[i]) or sim.map.stumps.has(ground[i]):
-			sim.map.dark[ground[i]] = true
-			sim.map.stumps.erase(ground[i])
-			sim.revision += 1
+	var farm := farm_of(sim, pen)
+	var crop := farm.crop
+	pen.rooted = mini(B.HOGS_ROOT, pen.rooted + _pace(sim, pen))
+	crop.soil = crop.natural - ceili((crop.natural - pen.soil_found) * (B.HOGS_ROOT - pen.rooted) / float(B.HOGS_ROOT))
 	if pen.rooted >= B.HOGS_ROOT:
-		sim.tell({"kind": "hogs_done", "is_field": field != null}, patch.get_center())
+		sim.tell({"kind": "hogs_done"}, farm)
 		_go_home(sim, pen)
 
 
@@ -310,7 +258,7 @@ static func _root(sim: Colony, pen: Building) -> void:
 
 ## They walk about among them, or beside the pen.
 static func find_work(sim: Colony, settler: Settler, pen: Building) -> bool:
-	var around := patch_of(pen) if is_out(pen) else pen.rect().grow(1)
+	var around := farm_of(sim, pen).field() if farm_of(sim, pen) != null else pen.rect().grow(1)
 	for attempt in 8:
 		var cell := around.position + Vector2i(sim.rng.randi_range(0, around.size.x - 1), sim.rng.randi_range(0, around.size.y - 1))
 		if sim.map.is_walkable(cell) and sim.map.reachable(settler.cell(), cell):

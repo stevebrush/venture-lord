@@ -25,9 +25,8 @@ var _land: LandView
 var _buildings: BuildingsView
 var _crowd := MultiMeshInstance3D.new()
 var _time := 0.0
-var _patches: Dictionary[int, Rect2i] = {}  ## Where those of each pen were last sent,
+var _farms: Dictionary[int, Array] = {}  ## The ground of the farm that those of each pen were last sent to,
 var _gone: Dictionary[int, float] = {}  ## and how far they have got, from 0 at home to 1.
-var _ropes: Dictionary[Rect2i, MeshInstance3D] = {}  ## Round each patch that they are at work on.
 var _open: Array[Vector2] = []  ## Where the loose ones can go.
 var _open_at := -1  ## The state of the map that was worked out for.
 
@@ -62,12 +61,11 @@ func setup(land: LandView, buildings: BuildingsView) -> void:
 func show_state(sim: Colony, delta: float, speed: float) -> void:
 	if speed > 0.0:
 		_time += delta
-	_rope_off(sim)
 	var places: Array[Transform3D] = []
 	if sim.hogs > 0:
 		var pens := Hogs.pens(sim)
 		for pen in pens:
-			_walk(pen, delta if speed > 0.0 else 0.0)
+			_walk(sim, pen, delta if speed > 0.0 else 0.0)
 			for i in mini(Hogs.here(sim, pen), MOST):
 				places.append(_place_of(_spots_in.bind(pen), pen.id * 53 + i))
 		if pens.is_empty():
@@ -79,24 +77,6 @@ func show_state(sim: Colony, delta: float, speed: float) -> void:
 	_crowd.multimesh.visible_instance_count = places.size()
 	for i in places.size():
 		_crowd.multimesh.set_instance_transform(i, places[i])
-
-
-func _rope_off(sim: Colony) -> void:
-	var wanted: Array[Rect2i] = []
-	for pen in sim.buildings:
-		if pen.kind == Defs.HOG_PEN and Hogs.is_out(pen):
-			wanted.append(Hogs.patch_of(pen))
-	for patch: Rect2i in _ropes.keys():
-		if patch not in wanted:
-			_ropes[patch].queue_free()
-			_ropes.erase(patch)
-	for patch in wanted:
-		if not _ropes.has(patch):
-			var rope := MeshInstance3D.new()
-			rope.mesh = _buildings.rope_fence(patch)
-			rope.position = _buildings.middle_of(patch)
-			add_child(rope)
-			_ropes[patch] = rope
 
 
 ## Where one is now, worked out from the time: `spot` gives where it goes for each roll of the dice.
@@ -127,18 +107,18 @@ func _spots_in(dice: int, pen: Building) -> Vector2:
 	var gone: float = _gone.get(pen.id, 0.0)
 	if gone <= 0.0:
 		return home
-	var patch: Rect2i = _patches[pen.id]
-	var there := Vector2(patch.position) + Vector2((dice & 1023) / 1023.0, ((dice >> 10) & 1023) / 1023.0) * Vector2(patch.size - Vector2i.ONE)
+	var there := Vector2(_farms[pen.id][(dice >> 4) % _farms[pen.id].size()])
 	return home.lerp(there, gone)
 
 
 ## The hogs of a pen trot to where they were sent, or home again.
-func _walk(pen: Building, delta: float) -> void:
-	if Hogs.is_out(pen):
-		_patches[pen.id] = Hogs.patch_of(pen)
-	if not _patches.has(pen.id):
+func _walk(sim: Colony, pen: Building, delta: float) -> void:
+	var farm := Hogs.farm_of(sim, pen)
+	if farm != null and not farm.land.is_empty():
+		_farms[pen.id] = farm.land.keys()
+	if not _farms.has(pen.id):
 		return
-	var far := maxf(1.0, pen.middle().distance_to(Vector2(_patches[pen.id].get_center())))
+	var far := maxf(1.0, pen.middle().distance_to(Vector2(_farms[pen.id][0])))
 	_gone[pen.id] = move_toward(_gone.get(pen.id, 0.0), float(Hogs.is_out(pen)), delta * PACE / far)
 
 

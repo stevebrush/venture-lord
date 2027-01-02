@@ -15,6 +15,7 @@ signal ordered(command: Dictionary)
 ## The player wants to change a palisade. See wall_tool.gd.
 signal wall_changed(wall: Building)
 signal patch_asked(pen: Building)  ## The player wants to choose where its hogs go.
+signal trees_chosen(farm: Building, how: int)  ## A Farms.Trees, for a farm or a plan of one.
 signal seeds_asked(field: Building)  ## The player wants to choose what is sown in a field, or in a plan of one.
 signal person_shown(id: int)  ## The player wants to know who someone there is.
 signal spoilage_asked  ## The player wants to know why food goes bad.
@@ -59,6 +60,7 @@ const Discipline := preload("res://scripts/sim/discipline.gd")
 const Dismantling := preload("res://scripts/sim/dismantling.gd")
 const Claims := preload("res://scripts/sim/claims.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Lading := preload("res://scripts/sim/lading.gd")
 const Mining := preload("res://scripts/sim/mining.gd")
@@ -104,6 +106,12 @@ const SPOILS_BADLY := 1.0 / 7  ## Barrels a day, from which it is worth a warnin
 const LOSS_TELLS := 0.1  ## Barrels a week, from which a cause is named.
 const LOSES_BADLY := 10  ## Percent of a store in a week, from which it shows red.
 const FOOD_NAMES := {B.Good.CATCH: "fish and meat", B.Good.FOOD: "provisions", B.Good.CORN: "corn", B.Good.VEGETABLES: "vegetables", B.Good.WHEAT: "wheat"}
+## What is done about the trees in a farm, and what the button for it says.
+const TREES := {
+	Farms.Trees.FELL: ["Each takes 4 days to fell", "Fell them"],
+	Farms.Trees.RING: ["Ringed, they give half a crop", "Ring the bark"],
+	Farms.Trees.LEAVE: ["Left alone, with nothing sown there", "Leave them"],
+}
 const HARDLY_ANY := 90  ## Days for one barrel, beyond which it isn't worth a number.
 const SPREAD_TELLS := 120  ## Percent, before bad barrels are worth a word.
 const RAIN_TELLS := 12  ## Days before there is anything to say about the rain.
@@ -370,6 +378,8 @@ func _ground() -> String:
 
 ## What the ground is like, for any crop.
 func _slope_text() -> String:
+	if _building.is_farm():
+		return Widgets.farm_ground(_sim, _building) + "."
 	var lines: Array[String] = []
 	match Widgets.soil(_building.crop.soil):
 		"ordinary":
@@ -936,14 +946,21 @@ func _added_rows() -> Array[Dictionary]:
 		rows.append({"heading": "Carts", "text": "Everyone here has one"})
 	if _building.trained:
 		rows.append({"heading": "Training", "text": "Whoever serves here fights better"})
-	if _building.fitted:
+	if _building.is_farm():
+		if _building.fitted:
+			rows.append({"heading": "Corn hills", "text": "Corn gives a fifth more, for less hoeing"})
+		if _building.crop.has_scarecrow:
+			rows.append({"heading": "Scarecrow", "text": "It keeps the crows off"})
+		if _building.crop.has_dog:
+			rows.append({"heading": "Dog", "text": "It keeps the deer off"})
+	elif _building.fitted:
 		var is_moving := _building.kind == Defs.BULWARK and Fittings.is_cannon_moving(_sim, _building)
 		rows.append({
 			"heading": {Defs.STOREHOUSE: "Casks", Defs.WELL: "Lining", Defs.BULWARK: "Cannon", Defs.CHAPEL: "Bells"}.get(_building.kind, "Cabin"),
 			"text": {
 				Defs.STOREHOUSE: "Tight, with cats about. Half as much spoils", Defs.WELL: "Stone",
 				Defs.BULWARK: "Being moved to another bulwark" if is_moving else "Mounted. It takes %d men to fire it" % W.CANNON_CREW,
-				Defs.CHAPEL: "They ring for the Sabbath, a day of rest each Sunday",
+				Defs.CHAPEL: "Those who work near rest on Sundays, and work faster all week",
 			}.get(_building.kind, "Its crew sleep here. %d beds, and nobody else can have one" % _building.homes()),
 		})
 	return rows
@@ -1091,6 +1108,8 @@ func _slots_row() -> Dictionary:
 ## How the corn is doing, and what it is likely to come to.
 func _field_rows() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
+	if _building.is_farm() and _building.food() > 0:
+		rows.append({"heading": "Waiting", "text": "%s, to go to the stores" % Widgets.sentence(Widgets.barrels(_building.food()))})
 	var crop := _building.crop
 	match crop.state:
 		Crop.State.NONE:
@@ -1113,6 +1132,7 @@ func _field_rows() -> Array[Dictionary]:
 			rows.append({"heading": "Harvest", "text": "About %s,\nwith the people here now" % (
 				Widgets.barrels(Farming.harvest_forecast(_sim, _building))
 			)})
+			rows.append_array(_tree_rows())
 		Crop.State.RIPE:
 			rows.append({"heading": "Harvest", "text": "%d of %s still to pick" % [
 				crop.left, Widgets.barrels(crop.size)
@@ -1121,7 +1141,7 @@ func _field_rows() -> Array[Dictionary]:
 				rows.append({"heading": "Frost", "text": "In %s. It kills what is left" % (
 					Widgets.days(Calendar.days_until(_sim.day(), B.FROST))
 				)})
-	if _building.food() > 0:
+	if _building.food() > 0 and not _building.is_farm():
 		rows.append({"heading": "Here", "text": "%s of %s" % [Widgets.barrels(_building.food()), FOOD_NAMES[Food.first_food(_building)]]})
 	if _building.amount(B.Good.SEED) > 0:
 		rows.append({"heading": "Seed corn", "text": "%s, ready to plant" % Widgets.barrels(_building.amount(B.Good.SEED))})
@@ -1201,12 +1221,12 @@ func _herd_row(here: int) -> Dictionary:
 	var row := {"heading": "Hogs", "text": "%d of %d" % [here, Hogs.room_in_one(_sim)]}
 	var is_kept := Hogs.is_kept(_sim, _building)
 	if Hogs.is_out(_building):
-		row["text"] += ", out clearing ground\n" + ("%s left" % Widgets.sentence(Widgets.days(Hogs.days_for(_sim, _building, _building.rooted))) if is_kept else "Nobody is minding them, so nothing gets done")
+		row["text"] += ", in a field\n" + ("%s left" % Widgets.sentence(Widgets.days(Hogs.days_for(_sim, _building, _building.rooted))) if is_kept else "Nobody is minding them, so nothing gets done")
 		row["button"] = "Call them home"
 		row["action"] = func() -> void: ordered.emit({"type": "call_hogs", "id": id})
 		return row
 	row["text"] += ", at home\n" + ("A barrel of pork about every %s" % Widgets.days(maxi(1, ceili(B.HOGS_PORK / float(maxi(1, here))))) if is_kept else "Nobody is minding them, so there is no pork")
-	row["button"] = "Send them out"
+	row["button"] = "Send them to a field"
 	row["shut"] = here == 0 or _building.is_shut()
 	row["action"] = func() -> void: patch_asked.emit(_building)
 	return row
@@ -1582,20 +1602,47 @@ func _show_staffing() -> void:
 	_more.disabled = places >= most
 
 
+func _tree_rows() -> Array[Dictionary]:
+	var trees := Farms.wooded(_sim, _building).size() if _building.is_farm() else 0
+	if trees == 0 or _building.dismantling:
+		return []
+	return [{
+		"heading": "Trees", "text": "%d. %s" % [trees, TREES[_building.clearing][0]], "button": TREES[_next_way()][1],
+		"action": func() -> void: trees_chosen.emit(_building, _next_way()),
+	}]
+
+
+## What else could be done about the trees in a farm: the next of those that they know how to do.
+func _next_way() -> int:
+	var how := _building.clearing
+	while true:
+		how = (how + 1) % TREES.size()
+		if how == Farms.Trees.LEAVE and Farms.clearing_problem(_sim, Farms.Trees.RING) == "":
+			continue  # Ringing them is hardly any work, and gives something.
+		if Farms.clearing_problem(_sim, how) == "":
+			break
+	return how
+
+
 ## What is to be sown next, with the way into the window for choosing it.
 func _crop_rows() -> Array[Dictionary]:
 	var crop := _building.crop
 	var rows: Array[Dictionary] = []
+	if _building.is_farm():
+		rows.append({"heading": "Squares", "text": "%d%s" % [_building.land.size(), "" if not _building.done else ", all dug" if not Farms.wants_digging(_building) else ", %d dug" % Farms.dug(_building).size()]})
+		rows.append_array(_tree_rows())
 	if not _building.done:  # There is nothing to sow until it has been dug.
-		return [{"heading": "Ground", "text": Widgets.sentence(Widgets.ground(crop))}]
+		rows.append({"heading": "Ground", "text": Widgets.sentence(Widgets.ground(crop))})
+		return rows
 	var next := {
 		"heading": "Next", "text": "Nobody has said what to plant", "button": "Change seeds" if crop.planned else "Plant seeds",
 		"dot": Crops.undecided(_sim).has(_building), "action": func() -> void: seeds_asked.emit(_building),
 	}
-	if Hogs.are_in(_sim, _building):
-		next["text"] = "The hogs are in it, making the ground better"
+	var pen := Hogs.in_farm(_sim, _building)
+	if pen != null:
+		next["text"] = "The hogs are in it, %s more" % Widgets.days(Hogs.days_for(_sim, pen, pen.rooted))
 	elif crop.fallow:
-		next["text"] = "Nothing. The ground rests"
+		next["text"] = "Nothing, it rests" if crop.soil >= crop.natural else "It rests: %d of %d days" % [crop.rested, B.SOIL_RESTS]
 	elif crop.planned:
 		var left := Crops.days_left(_sim, crop.kind)
 		next["text"] = "%s, %s" % [Widgets.CROPS[crop.kind], "to be sown within %s" % Widgets.days(left + 1) if left >= 0 else "from %s" % Calendar.day_text(Crops.next_season(_sim, crop.kind))]

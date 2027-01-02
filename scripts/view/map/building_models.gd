@@ -103,6 +103,8 @@ func building(kind: String, stage := STAGES, goods := 0) -> ArrayMesh:
 			for stack in goods:  # Barrels outside, to show how full it is.
 				for i in 4:
 					barrel(maker, Vector3(stack * 0.92 - 1.20 + (1 if i == 3 else i) * 0.28, 0.30 if i == 3 else 0.0, size.y / 2.0 - 0.02))
+		Defs.FARM:
+			_barn(maker, thatch, size, stage)
 		Defs.CHAPEL:
 			_house(maker, thatch, size, 0.72, 1.62, BOARDS, stage, true, -1.0)
 			if stage >= 4:
@@ -248,6 +250,77 @@ func field_on(lift: Callable, dug: int, in_rows := false) -> ArrayMesh:
 	_raise_by(maker, lift)
 	maker.finish(mesh, wood)
 	return mesh
+
+
+## The land of a farm: hills of earth wherever it is dug, and a worm fence of split rails round all of it, but for where the barn stands.
+func farm_land(dug: Array[Vector2i], fenced: Array, barn: Rect2i, lift: Callable, worn := 0.0, burnt: Dictionary[Vector2i, bool] = {}, has_scarecrow := false) -> ArrayMesh:
+	const ASH := Color(0.07, 0.065, 0.06)
+	const PALE := Color(0.46, 0.37, 0.24)  ## What soil goes to as it wears out.
+	var earth := EARTH.lerp(PALE, clampf(worn * 1.2, 0.0, 1.0))
+	var mound := MOUND.lerp(PALE * 1.12, clampf(worn * 1.2, 0.0, 1.0))
+	const RAIL := Color(0.36, 0.29, 0.21)
+	var mesh := ArrayMesh.new()
+	var maker := Maker.new()
+	var middle := Vector2(barn.position) + Vector2(barn.size - Vector2i.ONE) / 2.0
+	for cell in dug:
+		var at := Vector2(cell) - middle
+		var i := absi(hash(cell)) % 16
+		_fan(maker, at - Vector2.ONE / 2.0, 0.02, ASH if burnt.has(cell) else earth, at, Vector2.ONE)
+		for hill in HILLS:
+			maker.tube([[0.0, 0.19, 0.19], [0.055, 0.12, 0.12], [0.075, 0.02, 0.02]], 6, (ASH * 1.5 if burnt.has(cell) else mound) * (0.9 + (i * 5 + int(hill.x * 4)) % 4 * 0.06), Basis(), Vector3(at.x + hill.x, 0.01, at.y + hill.y))
+	if has_scarecrow and not dug.is_empty():  # As near the middle as it is dug.
+		var middle_of: Vector2 = Vector2(fenced.reduce(func(sum: Vector2i, cell: Vector2i) -> Vector2i: return sum + cell, Vector2i.ZERO)) / fenced.size()
+		var stands := dug[0]
+		for cell in dug:
+			if Vector2(cell).distance_squared_to(middle_of) < Vector2(stands).distance_squared_to(middle_of):
+				stands = cell
+		_scarecrow(maker, Vector3(stands.x - middle.x, 0.0, stands.y - middle.y))
+	var there: Dictionary[Vector2i, bool] = {}
+	for cell: Vector2i in fenced:
+		there[cell] = true
+	for cell: Vector2i in there:
+		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if there.has(cell + way) or barn.has_point(cell):
+				continue
+			var out := Vector2(way)
+			var along := out.orthogonal().abs()
+			var foot := Vector2(cell) - middle + out * 0.5
+			for half in 2:  # Each length leans the other way, and lies across the end of the last.
+				var lean := 0.10 if half == 0 else -0.10
+				var from := foot + along * (half * 0.5 - 0.5 - 0.06) - out.abs() * lean
+				var to := foot + along * (half * 0.5 + 0.06) + out.abs() * lean
+				for rail in 3:
+					var high := 0.07 + rail * 0.12 + half * 0.05
+					beam(maker, Vector3(from.x, high, from.y), Vector3(to.x, high, to.y), 0.05, RAIL * (0.88 + (absi(hash(cell)) + rail + half) % 4 * 0.07))
+	_raise_by(maker, lift)
+	maker.finish(mesh, wood)
+	return mesh
+
+
+## An old coat and hat on a cross of poles, a good head taller than the corn.
+func _scarecrow(maker: Maker, at: Vector3) -> void:
+	const COAT := Color(0.34, 0.10, 0.06)
+	maker.box(at + Vector3(0, 0.75, 0), Vector3(0.06, 1.5, 0.06), TIMBER)
+	maker.box(at + Vector3(0, 1.28, 0), Vector3(1.15, 0.05, 0.05), TIMBER)
+	maker.tube([[0.72, 0.25, 0.16], [1.05, 0.17, 0.12], [1.34, 0.19, 0.12]], 8, COAT, Basis(), at)
+	for side: float in [-1.0, 1.0]:
+		maker.box(at + Vector3(side * 0.31, 1.25, 0), Vector3(0.36, 0.17, 0.13), COAT * 0.9)
+		maker.box(at + Vector3(side * 0.53, 1.22, 0), Vector3(0.12, 0.10, 0.08), THATCH)
+	maker.tube([[1.36, 0.06, 0.06], [1.44, 0.11, 0.11], [1.56, 0.11, 0.11], [1.62, 0.06, 0.06]], 8, CANVAS, Basis(), at)
+	maker.tube([[1.57, 0.27, 0.27], [1.60, 0.27, 0.27], [1.605, 0.13, 0.13], [1.78, 0.10, 0.10]], 10, TIMBER_DARK, Basis(), at)
+
+
+## A barn of boards, with a wide pair of doors to its field.
+func _barn(maker: Maker, thatch: Maker, size: Vector2, stage: int) -> void:
+	_house(maker, thatch, size, 0.60, 1.22, BOARDS * 0.82, stage, true)
+	if stage < 4:
+		return
+	var out := size.y / 2.0 - INSET + 0.02
+	for side: float in [-1.0, 1.0]:
+		maker.box(Vector3(side * 0.22, 0.26, out), Vector3(0.42, 0.50, 0.05), BOARDS * 0.55)
+		for high: float in [0.07, 0.45]:
+			maker.box(Vector3(side * 0.22, high, out + 0.035), Vector3(0.42, 0.05, 0.03), BOARDS * 1.05)
+		beam(maker, Vector3(side * 0.04, 0.09, out + 0.04), Vector3(side * 0.40, 0.43, out + 0.04), 0.04, BOARDS * 1.05)
 
 
 static func _raise_by(maker: Maker, lift: Callable) -> void:

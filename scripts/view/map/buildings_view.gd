@@ -11,6 +11,7 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const CornLook := preload("res://scripts/view/map/corn_look.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const HiddenLook := preload("res://scripts/view/map/hidden_look.gd")
 const Smoking := preload("res://scripts/sim/smoking.gd")
@@ -38,6 +39,9 @@ class Drawn:
 	var blaze: Node3D  ## Its roof burning.
 	var bars: Node3D  ## Across the way in, while it is closed.
 	var corn: Array[MeshInstance3D] = []  ## One for each tile of a field.
+	var flames: Dictionary[Vector2i, Node3D] = {}  ## Those in it that burn.
+	var ground: MeshInstance3D  ## The dug soil and the fence of a farm,
+	var ground_look := 0  ## and what it was made for.
 	var look := ""
 	var logs := 0
 	var faint := 0.0  ## See choose().
@@ -381,18 +385,44 @@ func _raise(building: Building) -> Drawn:
 		light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		made.fire.add_child(light)
 		made.body.add_child(made.fire)
-	if building.is_field():
-		for cell in WorldMap.cells_in(building.rect()):
-			var tile := MeshInstance3D.new()
-			tile.position = _land.place(Vector2(cell)) - made.root.position
-			var rise := Vector2.ZERO  # It leans with the land, but the stalks stay upright.
-			for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
-				rise += way * (_land.height_at(Vector2(cell) + way * 0.4) - _land.height_at(Vector2(cell) - way * 0.4)) / 0.8
-			tile.basis = Basis(Vector3(1, rise.x, 0), Vector3.UP, Vector3(0, rise.y, 1))
-			made.root.add_child(tile)
-			made.corn.append(tile)
+	if building.is_farm():
+		made.ground = MeshInstance3D.new()
+		made.root.add_child(made.ground)
+	elif building.is_field():
+		_lay_tiles(made, WorldMap.cells_in(building.rect()))
 	add_child(made.root)
 	return made
+
+
+## Somewhere for a crop to stand, for each of these cells.
+func _lay_tiles(made: Drawn, cells: Array) -> void:
+	for tile in made.corn:
+		tile.queue_free()
+	made.corn.clear()
+	for cell: Vector2i in cells:
+		var tile := MeshInstance3D.new()
+		tile.position = _land.place(Vector2(cell)) - made.root.position
+		var rise := Vector2.ZERO  # It leans with the land, but the stalks stay upright.
+		for way: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+			rise += way * (_land.height_at(Vector2(cell) + way * 0.4) - _land.height_at(Vector2(cell) - way * 0.4)) / 0.8
+		tile.basis = Basis(Vector3(1, rise.x, 0), Vector3.UP, Vector3(0, rise.y, 1))
+		made.root.add_child(tile)
+		made.corn.append(tile)
+
+
+## The soil that has been dug, and the fence, which goes up with the barn.
+func _show_land(sim: Colony, farm: Building, made: Drawn) -> void:
+	var dug: Array[Vector2i] = []
+	if farm.done:
+		dug = Farms.dug(farm)
+	var worn := 1.0 - farm.crop.strength() / 100.0
+	var now := hash([dug, farm.land.keys(), farm.sown.keys(), farm.burnt.keys(), farm.done, farm.crop.strength(), farm.crop.has_scarecrow])
+	if now == made.ground_look:
+		return
+	made.ground_look = now
+	var fenced := farm.ground().filter(func(cell: Vector2i) -> bool: return not sim.map.is_water(cell)) if farm.done and not farm.land.is_empty() else []
+	made.ground.mesh = _models.farm_land(dug, fenced, farm.rect(), _lift(farm.rect()), worn, farm.burnt, farm.crop.has_scarecrow) if not fenced.is_empty() else null
+	_lay_tiles(made, farm.sown.keys())
 
 
 func _show(sim: Colony, building: Building, made: Drawn) -> void:
@@ -405,12 +435,14 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		stage = int(Upgrades.progress(building) * BuildingModels.STAGES)
 	if building.is_ruin():
 		stage = int(BuildingModels.STAGES * RUIN)
-	if building.is_field():
+	if building.is_farm():
+		_show_land(sim, building, made)
+	elif building.is_field():
 		stage = 16 if building.done else int(building.progress() * 16)
 	var look := "%s %d %d" % [look_kind, stage, _goods(sim, building)]
 	if look != made.look:
 		made.look = look
-		made.body.mesh = field_at(building.rect(), stage, building.crop.on_hill) if building.is_field() else _body(look_kind, stage, _goods(sim, building))
+		made.body.mesh = field_at(building.rect(), stage, building.crop.on_hill) if building.kind == Defs.FIELD else _body(look_kind, stage, _goods(sim, building))
 	if made.worn != building.wear:
 		made.worn = building.wear
 		made.body.set_instance_shader_parameter("worn", building.wear / float(Repairs.FULL))
@@ -439,6 +471,8 @@ func _show(sim: Colony, building: Building, made: Drawn) -> void:
 		made.blaze.queue_free()
 		made.blaze = null
 	_bar(building, made, sim.picks_work and building.is_shut())
+	if building.is_farm():
+		_show_burning(building, made)
 	if building.is_field() and building.done:
 		_show_corn(building, made)
 	elif building.dismantling:
@@ -478,6 +512,20 @@ func _bar(building: Building, made: Drawn, is_shut: bool, size := Vector2(Defs.s
 				stand.add_child(words)
 	if made.bars != null:
 		made.bars.visible = is_shut
+
+
+## A fire on each square of a crop that burns.
+func _show_burning(farm: Building, made: Drawn) -> void:
+	for cell: Vector2i in made.flames.keys():
+		if not farm.alight.has(cell):
+			made.flames[cell].queue_free()
+			made.flames.erase(cell)
+	for cell in farm.alight:
+		if not made.flames.has(cell):
+			var flames := fire(Vector3(0, 0.35, 0), 1.7, Vector3(0, 0.8, 0))
+			flames.position = _land.place(Vector2(cell)) - made.root.position
+			made.root.add_child(flames)
+			made.flames[cell] = flames
 
 
 func _show_corn(field: Building, made: Drawn) -> void:

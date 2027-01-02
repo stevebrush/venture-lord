@@ -11,7 +11,6 @@ const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
-const Hogs := preload("res://scripts/sim/hogs.gd")
 const Palisade := preload("res://scripts/sim/palisade.gd")
 const Settler := preload("res://scripts/sim/settler.gd")
 const Tasks := preload("res://scripts/sim/tasks.gd")
@@ -77,10 +76,8 @@ static func problem(sim: Colony, cell: Vector2i) -> String:
 		if building.kind == Defs.PALISADE:
 			if Palisade.cells(building).has(cell) and not building.gates.has(cell):
 				return "The palisade is in the way. Put a gate in it."
-		elif building.rect().has_point(cell):
+		elif building.has_ground(cell):
 			return "The %s is in the way." % building.title().to_lower()
-	if Hogs.at_work_in(sim, here) != null:
-		return "The hogs are still at work here."
 	return ""
 
 

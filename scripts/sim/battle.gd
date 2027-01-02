@@ -87,6 +87,7 @@ var dead: Array[String] = []  ## Of ours, by name.
 var hurt := 0
 var barrels := 0  ## That they have carried off.
 var trampled := 0  ## Percent of a field.
+var crops := 0  ## Fires that they have lit in the fields of farms.
 var on_water := false  ## They were waiting for people carrying water. See ambush.gd.
 var foes: Array[Foe] = []
 var men: Array[Man] = []
@@ -127,7 +128,7 @@ func to_dict() -> Dictionary:
 	return {
 		"kind": kind, "order": order, "tick": tick, "size": size, "place": [place.x, place.y], "from": [from.x, from.y],
 		"target": target, "gates_shut": gates_shut, "is_over": is_over, "men_broke": men_broke, "guns": guns, "down": down,
-		"foe_dead": foe_dead, "dead": dead.duplicate(), "hurt": hurt, "barrels": barrels, "trampled": trampled,
+		"foe_dead": foe_dead, "dead": dead.duplicate(), "hurt": hurt, "barrels": barrels, "trampled": trampled, "crops": crops,
 		"on_water": on_water, "is_revenge": is_revenge, "burns_town": burns_town, "shut_by": shut_by, "shut": _pairs(shut), "broken": _pairs(broken), "got_over": got_over,
 		"way": way, "ways": _pairs([into, into_out, into_in]), "by_water": by_water, "burns": burns, "goes_on": goes_on, "is_creeping": is_creeping, "wall_burns": wall_burns, "bulwarks": bulwarks, "broke_in": broke_in, "torch": torch, "sacked": sacked, "doors": doors.keys().map(func(id: int) -> Array: return [id, doors[id]]), "lit": lit.duplicate(),
 		"foes": foes.map(func(each: Foe) -> Array: return [
@@ -147,6 +148,7 @@ func from_dict(data: Dictionary) -> void:
 		set(key, int(data[key]))
 	for key: String in ["gates_shut", "is_over", "men_broke", "on_water", "is_revenge", "burns_town", "by_water", "goes_on", "is_creeping"]:
 		set(key, data[key])
+	crops = int(data.get("crops", 0))
 	place = Vector2i(int(data["place"][0]), int(data["place"][1]))
 	from = Vector2i(int(data["from"][0]), int(data["from"][1]))
 	shut = _cells(data["shut"])

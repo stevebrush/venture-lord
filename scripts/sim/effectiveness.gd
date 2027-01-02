@@ -46,10 +46,11 @@ enum Why {
 	GUARDS_NOTHING,  # Watchtowers.
 	THATCH,  # Roofs close together.
 	HOGS_NEAR, SMOKE_NEAR, SICK_NEAR,  # What stands too close. See nuisance.gd.
+	WORN_OUT,  # The soil of a farm.
 	FALLING_BEHIND,  # Whatever wears out, and workshops. See repairs.gd.
 }
 
-const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WORKSHOP]
+const KINDS: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.FIELD, Defs.FARM, Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE, Defs.SMOKEHOUSE, Defs.HUNTING_CAMP, Defs.FISHING_STAGE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WORKSHOP]
 const MOST := 3  ## Reasons given at once.
 const TELLS := 10  ## Percent it has to cost, to be worth a word.
 const STRUGGLES := 40  ## Percent from which it is more than that it could be better.
@@ -90,7 +91,7 @@ static func of(sim: Colony, building: Building) -> Dictionary:
 				verdict = Verdict.STRUGGLING
 			else:
 				reasons = _felling(sim, building)
-		Defs.FIELD:
+		Defs.FIELD, Defs.FARM:
 			reasons = _farming(sim, building)
 		Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE:
 			reasons = _housing(sim, building)
@@ -152,7 +153,7 @@ static func of_spot(sim: Colony, plan: Building) -> Array[Dictionary]:
 			var count := trees_near(sim, plan)
 			if count < FEW_NEAR:
 				reasons.append({"why": Why.NO_TREES_NEAR, "cost": 50, "count": count})
-		Defs.FIELD:
+		Defs.FIELD, Defs.FARM:
 			_add_soil(reasons, plan)
 		Defs.BUNKHOUSE, Defs.HUT, Defs.HOUSE:
 			_add_ground(reasons, sim, plan)
@@ -275,7 +276,7 @@ static func _farming(sim: Colony, field: Building) -> Array[Dictionary]:
 	var count := sim.workers_at(field.id).size()
 	_add_soil(reasons, field)
 	if crop.state == Crop.State.GROWING:
-		var crew := maxi(field.workers_full(), Crops.hands(crop.kind))
+		var crew := maxi(field.workers_full(), Crops.hands(crop.kind, field))
 		var full := crop.forecast(crew)
 		_add_gain(reasons, Why.SHORT, crop.forecast(count), full, {"count": crew - count})
 		_add_gain(reasons, Why.WEEDS, full, crop.at_best(false, true), {})
@@ -417,9 +418,10 @@ static func _ways_in_the_open(sim: Colony) -> Array[Vector2i]:
 
 ## Measured against the least that is called good.
 static func _add_soil(reasons: Array[Dictionary], field: Building) -> void:
-	_add(reasons, Why.SOIL, 100 - field.crop.soil * 100 / B.GOOD_SOIL, {
-		"soil": field.crop.soil, "gain": field.crop.full * (B.SOIL_DARK - field.crop.soil) / 100,
-	})
+	var soil := field.crop.natural if field.is_farm() else field.crop.soil
+	_add(reasons, Why.SOIL, 100 - soil * 100 / B.GOOD_SOIL, {"soil": soil, "gain": field.crop.full * (B.SOIL_DARK - soil) / 100})
+	if field.is_farm():  # What crops have taken out of it is another matter.
+		_add(reasons, Why.WORN_OUT, 100 - field.crop.strength(), {"gain": field.crop.full * (soil - field.crop.soil) / 100})
 
 
 static func _add_ground(reasons: Array[Dictionary], sim: Colony, house: Building) -> void:

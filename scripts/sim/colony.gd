@@ -36,6 +36,7 @@ const Exports := preload("res://scripts/sim/exports.gd")
 const Dev := preload("res://scripts/sim/dev.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Fittings := preload("res://scripts/sim/fittings.gd")
@@ -94,7 +95,7 @@ const Worship := preload("res://scripts/sim/worship.gd")
 enum Stage { TIMBER, WORK, FELL, TEND, MOVE, DONE }
 
 ## Raise this whenever what is saved changes, as old games can't be loaded then.
-const SAVE_VERSION := 131
+const SAVE_VERSION := 134
 const NOWHERE := Vector2i(-1, -1)
 
 const MOST_NEWS := 60
@@ -206,7 +207,7 @@ var next_child_id := 1
 var trod: Dictionary[int, int] = {}  ## How much people have walked over each cell lately, by its index. See footfall.gd.
 var wed_on := -1  ## The day of the last wedding, or -1. See weddings.gd.
 var root_until := 0  ## The day that the root the neighbors gave for the sick runs out.
-var seeds: Array[int] = [0, 0, 0, 0, 0]  ## Fields there is enough for, by Crops.Kind, where the player chooses what to sow.
+var seeds: Array[int] = [0, 0, 0, 0, 0]  ## How many times Crops.SEED_CELLS there is enough for, by Crops.Kind, where the player chooses what to sow.
 var has_had_seed := false
 var casks := 0  ## Of ale out of a ship, for the public houses. See public_house.gd.
 ## Barrels ready for a ship, the cargoes sent home, those not paid for yet, and how many more of those in `hand` may stay. See exports.gd.
@@ -453,6 +454,7 @@ func _step() -> void:
 	Exploring.update_parties(self)
 	Supply.update_ship(self)
 	Fire.update(self)
+	Farms.burn(self)
 	for i in W.TICKS_AT_ONCE if war.battle != null and (war.battle.goes_on or picks_work) else 1:
 		if war.battle != null and war.battle.is_small():
 			Fighting.fight(self)
@@ -631,7 +633,7 @@ func building_by_id(id: int) -> Building:
 
 func building_at(cell: Vector2i) -> Building:
 	for building in buildings:
-		if building.rect().has_point(cell):
+		if building.has_ground(cell):
 			return building
 	return null
 
@@ -668,6 +670,8 @@ func is_lost() -> bool:
 ##       "workers": Array[int], "trees": Array[Vector2i], "crop": int}  trees are for a camp, and
 ##       the crop, a Crops.Kind, for a field where the player chooses it, or -1 to say so later
 ##   {"type": "choose_crop", "id": int, "crop": int}  what a field is to have next, or -1 for it to rest
+##       (and for a farm "clearing", a Farms.Trees)
+##   {"type": "clear_trees", "id": int, "how": int}  what to do about those in a farm, a Farms.Trees
 ##   {"type": "cancel_building", "id": int}  one that isn't finished
 ##   {"type": "empty_store", "id": int, "on": bool}  stops using a storehouse, so that
 ##       people sent there carry everything out of it, or takes it back into use
@@ -709,9 +713,9 @@ func is_lost() -> bool:
 ##   {"type": "choose_card", "place": int}  whoever is there in `hand` stays, in Survival
 ##   {"type": "choose_pay", "pay": Exports.Pay}  what a ship pays for a cargo of tar or tobacco
 ##   {"type": "train", "id": int, "on": bool}  the men at a bulwark
-##   {"type": "fit", "id": int, "on": bool}  tight casks at a storehouse, or stone round a well. See fittings.gd
+##   {"type": "fit", "id": int, "on": bool, "of": int}  tight casks at a storehouse, a scarecrow or dog in a field (`of` is a Fittings.Of), or stone round a well. See fittings.gd
 ##   {"type": "slaughter", "count": int}  so many hogs
-##   {"type": "send_hogs", "id": int, "cell": Vector2i}  those of a pen to a patch, by its corner, in Survival
+##   {"type": "send_hogs", "id": int, "farm": int}  those of a pen into a farm, where people choose their own work
 ##   {"type": "plan_road", "cells": Array[Vector2i]}  people clear one there, in Survival. What is in the way is left out
 ##   {"type": "take_up_road", "cells": Array[Vector2i]}  or gives up the plan for one
 ##   {"type": "call_hogs", "id": int}  home again
@@ -725,7 +729,7 @@ func apply_command(command: Dictionary) -> String:
 		"place_building":
 			return Construction.place_building(
 				self, command["kind"], command["cell"], command["workers"], command["trees"],
-				command.get("facing", 0), command.get("crop", -1)
+				command.get("facing", 0), command.get("crop", -1), command.get("clearing", 0)
 			)
 		"cancel_building":
 			return Dismantling.abandon(self, command["id"])
@@ -744,7 +748,7 @@ func apply_command(command: Dictionary) -> String:
 		"train":
 			return Training.set_training(self, command["id"], command["on"])
 		"fit":
-			return Fittings.set_fitting(self, command["id"], command["on"])
+			return Fittings.set_fitting(self, command["id"], command["on"], command.get("of", 0))
 		"choose_card":
 			return Cards.choose(self, command["place"])
 		"choose_pay":
@@ -792,7 +796,7 @@ func apply_command(command: Dictionary) -> String:
 		"take_up_road":
 			return Roads.take_up(self, command["cells"])
 		"send_hogs":
-			return Hogs.send(self, command["id"], command["cell"])
+			return Hogs.send(self, command["id"], command["farm"])
 		"call_hogs":
 			return Hogs.call_home(self, command["id"])
 		"slaughter":
@@ -809,6 +813,8 @@ func apply_command(command: Dictionary) -> String:
 			return Fire.fight(self, command["saved"], command.get("pulled", []))
 		"choose_crop":
 			return Crops.choose(self, command["id"], command["crop"])
+		"clear_trees":
+			return Farms.clear_trees(self, command["id"], command["how"])
 		"eat_seed":
 			return Farming.eat_seed(self)
 		"trade":
@@ -1132,7 +1138,10 @@ func from_dict(data: Dictionary) -> void:
 		buildings.append(building)
 		if building.kind == Defs.GRAVEYARD and building.done:
 			map.wall_in(building.rect())
+		elif building.is_farm() and building.done:
+			map.wall_in(building.field())
 	piles.clear()
 	for entry: Array in data["piles"]:
-		piles[Vector3i(int(entry[0]), int(entry[1]), int(entry[2]))] = int(entry[3])
+		if int(entry[3]) > 0:  # Some saves have piles of nothing.
+			piles[Vector3i(int(entry[0]), int(entry[1]), int(entry[2]))] = int(entry[3])
 	revision += 1

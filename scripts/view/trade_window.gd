@@ -29,10 +29,10 @@ const OUT_OF_REACH := Color(1, 1, 1, 0.45)  ## For a gift there isn't enough for
 const LOOKS := {
 	Gifts.Gift.DEER: ["A deer", "Killed this morning. %d barrels of meat."],
 	Gifts.Gift.CORN: ["Corn from their stores", "%d barrels, ready to cook."],
-	Gifts.Gift.SEED: ["Seed corn", "2 barrels, enough to plant 2 fields."],
+	Gifts.Gift.SEED: ["Seed corn", "Enough to plant 64 squares."],
 	Gifts.Gift.GIRDLING: ["How to kill a tree", "Cut a ring round the bark and plant beneath it when it dies. You can dig fields among trees, and still fell them later."],
 	Gifts.Gift.WEIRS: ["How to build a weir", "A fence of reeds that fish swim into and can't leave. Add one to any seine landing from its window. Two people then catch what six did."],
-	Gifts.Gift.BEANS: ["Beans among the corn", "They climb the stalks and shade out the weeds. Fields sown from now on give a fifth more, and need less hoeing."],
+	Gifts.Gift.BEANS: ["Beans among the corn", "Planted together in small hills, with squash between. Add them to any field from its window. Corn then gives a fifth more there, for less hoeing."],
 	Gifts.Gift.PLACES: ["Where the good land is", "They draw it for you in the dirt: black earth for corn, and hollows where a well is always sweet. The closest that you haven't seen are marked on your map."],
 	Gifts.Gift.SMOKING: ["How to smoke fish", "Split, and laid on racks of sticks over a low fire. A smokehouse gets through twice as much, on the same wood."],
 	Gifts.Gift.ROOT: ["A root for the sick", "Wisacan, as they call it. They show you how to pound it. It is said to have saved many. There is enough for 40 days."],
@@ -284,7 +284,7 @@ func _refresh() -> void:
 		return
 	_seed_row["line"].visible = Trading.sells_seed(_sim)
 	if _sim.picks_work:
-		_seed_row["line"].get_child(0).text = "Seed for a field each of corn and beans, for copper"
+		_seed_row["line"].get_child(0).text = "Seed for 32 squares each of corn and beans, for copper"
 	_their_seed.visible = Trading.sells_seed(_sim)
 	_gift_button.visible = _party == null
 	_axe_row["line"].visible = not _sim.picks_work

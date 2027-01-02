@@ -163,7 +163,7 @@ static func worth(sim: Colony) -> Dictionary[Vector2i, int]:
 ## The places that want one of the three: open ones where people work, and the homesteads for a church.
 static func wanting(sim: Colony, part: Part) -> Array[Building]:
 	return sim.buildings.filter(func(each: Building) -> bool:
-		return (each.done or each.is_field()) and not each.dismantling and not each.closed and not each.is_ruin() and wants(each).has(part)
+		return (each.done or each.kind == Defs.FIELD) and not each.dismantling and not each.closed and not each.is_ruin() and wants(each).has(part)
 	)
 
 

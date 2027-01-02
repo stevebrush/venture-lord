@@ -547,7 +547,7 @@ func _leave_mess(sim: Colony, settler: Settler, figure: Figure) -> void:
 func _find_builders(sim: Colony) -> void:
 	_builders.clear()
 	for settler in sim.settlers:
-		if settler.task != Settler.Task.BUILD or not settler.path.is_empty() or sim.building_by_id(settler.to_id).is_field():
+		if settler.task != Settler.Task.BUILD or not settler.path.is_empty() or sim.building_by_id(settler.to_id).kind == Defs.FIELD:
 			continue
 		if not _builders.has(settler.cell()):
 			_builders[settler.cell()] = []

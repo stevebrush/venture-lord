@@ -257,6 +257,30 @@ static func far_to(sim: Colony, place: Building, goods: Array) -> float:
 	return best if best < INF else 0.0
 
 
+## Where its cooks go most of the time: the closest food and lumber, and their water. For one that isn't finished, a storehouse or well
+## that is still being built counts too, as it may well be there by then.
+static func fetches_from(sim: Colony, place: Building) -> Array[Rect2i]:
+	var found: Array[Rect2i] = []
+	for goods: Array in [B.FRESH, [B.Good.TIMBER]]:
+		var best: Building = null
+		for store in sim.buildings:
+			if store == place or store.dismantling or store.job() == Defs.Job.COOK:
+				continue
+			var has_some := goods.any(func(good: B.Good) -> bool: return store.keeps(good) and store.amount(good) > 0 and (good == B.Good.TIMBER or store.is_food_store()))
+			if (has_some or not place.done and not store.done and store.kind == Defs.STOREHOUSE) and (best == null or WorldMap.distance(store.cell, place.cell) < WorldMap.distance(best.cell, place.cell)):
+				best = store
+		if best != null and not found.has(best.rect()):
+			found.append(best.rect())
+	var rising: Building = null
+	for well in sim.buildings:
+		if not place.done and not well.done and well.kind == Defs.WELL and (rising == null or WorldMap.distance(well.cell, place.cell) < WorldMap.distance(rising.cell, place.cell)):
+			rising = well
+	var water := Water.water_for(sim, place, rising)
+	if not water.is_empty():
+		found.append(water["well"].rect() if water["well"] != null else Rect2i(water["cell"], Vector2i.ONE))
+	return found
+
+
 ## Whether there is a well or a water house close enough for a kitchen here.
 static func is_by_a_well(sim: Colony, rect: Rect2i) -> bool:
 	var places := sim.buildings.filter(func(each: Building) -> bool: return each.done and each.kind in [Defs.WELL, Defs.WATER_HOUSE])

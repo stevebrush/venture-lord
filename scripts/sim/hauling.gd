@@ -391,6 +391,8 @@ static func call_off_fetching(sim: Colony, key: Vector3i) -> void:
 
 
 static func add_pile(sim: Colony, cell: Vector2i, good: int, count: int) -> void:
+	if count <= 0:
+		return
 	var key := Vector3i(cell.x, cell.y, good)
 	sim.piles[key] = sim.piles.get(key, 0) + count
 	sim.revision += 1

@@ -6,7 +6,6 @@ extends RefCounted
 ## nobody else can use it. What can be built grows with what the colony has done.
 
 const Training := preload("res://scripts/sim/training.gd")
-const Hogs := preload("res://scripts/sim/hogs.gd")
 const Homesteads := preload("res://scripts/sim/homesteads.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Boats := preload("res://scripts/sim/boats.gd")
@@ -24,6 +23,7 @@ const Fort := preload("res://scripts/sim/fort.gd")
 const Story := preload("res://scripts/sim/story.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
@@ -241,7 +241,7 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 	var rect := Rect2i(cell, Defs.size_of(kind, facing))
 	var planned: Array[Rect2i] = []
 	for building in sim.buildings:
-		if building.rect().intersects(rect):
+		if building.rect().intersects(rect) or building.is_farm() and WorldMap.cells_in(rect).any(building.has_ground):
 			return "Something is already there."
 		if building.kind == Defs.PALISADE:
 			var why := Palisade.in_the_way(building, rect)
@@ -252,8 +252,6 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 					planned.append(Rect2i(part, Vector2i.ONE))
 		if not building.done and not building.is_open():
 			planned.append(building.rect())
-	if Hogs.at_work_in(sim, rect) != null:
-		return "The hogs are still at work here."
 	for spot in WorldMap.cells_in(rect):
 		if not sim.map.in_bounds(spot):
 			return "That's off the edge of the map."
@@ -283,10 +281,12 @@ static func placement_problem(sim: Colony, kind: String, cell: Vector2i, if_all_
 	elif not sim.map.is_level(rect):
 		return "The ground isn't level."
 	var trees := Woodcutting.trees_for(sim, null, rect).size()
-	if trees > 0 and kind != Defs.OUTPOST and not (kind == Defs.FIELD and Gifts.knows(sim, Gifts.Gift.GIRDLING)):
+	if trees > 0 and kind not in [Defs.OUTPOST, Defs.FARM] and not (kind == Defs.FIELD and Gifts.knows(sim, Gifts.Gift.GIRDLING)):
 		return "%s in the way. Have a lumber camp cut %s down first." % (
 			["1 tree", "it"] if trees == 1 else ["%d trees" % trees, "them"]
 		)
+	if kind == Defs.FARM and Farms.place_problem(sim, rect, facing) != "":
+		return Farms.place_problem(sim, rect, facing)
 	if kind == Defs.KITCHEN and not Kitchens.is_by_a_well(sim, rect):
 		return "It has to be within %d feet of a well or a water house." % (B.KITCHEN_REACH * B.FEET)
 	if kind == Defs.DIGGINGS and not Fishing.is_by_the_water(sim, rect):
@@ -335,7 +335,9 @@ static func plan_building(sim: Colony, kind: String, cell: Vector2i, facing := 0
 	building.boggy = WorldMap.cells_in(building.rect()).any(func(spot: Vector2i) -> bool:
 		return sim.map.in_bounds(spot) and sim.map.terrain_at(spot) == WorldMap.Terrain.MARSH
 	)
-	if building.is_field() or kind == Defs.HOMESTEAD:
+	if building.is_farm():
+		Farms.lay_out(sim, building)
+	elif building.is_field() or kind == Defs.HOMESTEAD:
 		var total := 0
 		for spot in WorldMap.cells_in(building.rect()):
 			total += sim.map.soil_at(spot) if sim.map.in_bounds(spot) else 0
@@ -377,7 +379,7 @@ static func start_problem(sim: Colony, plan: Building, workers: Array[int], tree
 
 static func place_building(
 	sim: Colony, kind: String, cell: Vector2i, workers: Array[int], trees: Array[Vector2i],
-	facing := 0, crop := -1
+	facing := 0, crop := -1, clearing := 0
 ) -> String:
 	var problem := placement_problem(sim, kind, cell, false, facing)
 	if problem == "" and waits_for(sim, kind) != Defs.Unlock.NONE:
@@ -388,13 +390,19 @@ static func place_building(
 		return problem
 	Patience.note_begun(sim, kind, cell)
 	var building := add_building(sim, kind, cell, facing)
+	if building.is_farm():  # What stands where the shed goes is cut down as it is begun.
+		for spot in WorldMap.cells_in(building.rect()):
+			if sim.map.trees.has(spot):
+				sim.map.fell_tree(spot)
+		if Farms.clearing_problem(sim, clearing) == "":
+			Farms.set_trees(sim, building, clearing)
 	if kind == Defs.LUMBER_CAMP and not sim.picks_work:
 		for spot in trees:
 			sim.map.marked[spot] = building.id
 	sim.map.clear_stumps(building.rect())
 	if building.is_field() and sim.picks_work and Crops.KINDS.has(crop):
 		Crops.plan(building, crop)
-	if building.is_field():  # Any trees are girdled, and die where they stand.
+	if building.kind == Defs.FIELD:  # Any trees are girdled, and die where they stand.
 		for spot in WorldMap.cells_in(building.rect()):
 			if sim.map.trees.has(spot):
 				sim.map.girdled[spot] = true
@@ -452,7 +460,7 @@ static func build(sim: Colony, settler: Settler) -> void:
 	site.work = mini(site.work + settler.build_rate(), site.work_allowed())
 	if site.work >= int(site.def()["work"]):
 		finish(sim, site)
-	elif site.is_field():
+	elif site.kind == Defs.FIELD:
 		Tasks.end_stint(settler, B.DIG_STINT)
 
 
@@ -465,6 +473,8 @@ static func finish(sim: Colony, site: Building) -> void:
 	note_opened(sim)  # Some wait for another to stand.
 	if not site.is_open():
 		sim.map.block(site.rect())
+		if site.is_farm():  # People go round its fence.
+			sim.map.wall_in(site.field())
 	elif site.kind == Defs.GRAVEYARD:
 		sim.map.wall_in(site.rect())
 	elif site.kind == Defs.HOMESTEAD:
@@ -510,7 +520,7 @@ static func finish(sim: Colony, site: Building) -> void:
 			Tasks.replan(sim, settler)
 		else:
 			for step in settler.path:
-				if not sim.map.is_walkable(step):
+				if not sim.map.is_walkable(step) or site.is_farm() and site.has_ground(step):
 					Tasks.replan(sim, settler)
 					break
 	Exploring.mend_ways(sim)

@@ -4,6 +4,7 @@ extends Node3D
 ## screen, or as cells.
 
 const Asks := preload("res://scripts/view/asks.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Palette := preload("res://scripts/view/palette.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Burial := preload("res://scripts/sim/burial.gd")
@@ -13,6 +14,7 @@ const BattleView := preload("res://scripts/view/map/battle_view.gd")
 const BoatsView := preload("res://scripts/view/map/boats_view.gd")
 const HogsView := preload("res://scripts/view/map/hogs_view.gd")
 const RatsView := preload("res://scripts/view/map/rats_view.gd")
+const CrittersView := preload("res://scripts/view/map/critters_view.gd")
 const BirdsView := preload("res://scripts/view/map/birds_view.gd")
 const WildfowlView := preload("res://scripts/view/map/wildfowl_view.gd")
 const CampView := preload("res://scripts/view/map/camp_view.gd")
@@ -92,6 +94,7 @@ var people := PeopleView.new()
 var band: BandView  ## The armed men who come with the neighbors the first time.
 var hogs := HogsView.new()
 var rats := RatsView.new()  ## About the stores.
+var critters := CrittersView.new()  ## Crows, deer and dogs at the fields.
 var birds := BirdsView.new()  ## Vultures over the dead.
 var season := SeasonView.new()
 var wildfowl := WildfowlView.new()  ## Geese, in winter.
@@ -116,6 +119,7 @@ var reached := CellsView.new()  ## and those that others like it reach.
 var arcs := ArcsView.new()  ## On trial: to those that it helps or harms.
 var bands := BandsView.new()  ## On trial: from a place of work being placed to what it needs.
 var icons := IconsView.new()
+var field := CellsView.new()  ## The squares of a farm being placed.
 var picked := CellsView.new()  ## What a building would use up, each on its own.
 var worth := CellsView.new()  ## How good each cell is.
 var water := CellsView.new()  ## What water lies under it.
@@ -176,6 +180,7 @@ func setup(sim: Colony) -> void:
 	palisade.setup(land, models)
 	battles.setup(people, land, buildings, sea)
 	birds.setup(land)
+	critters.setup(land)
 	hogs.setup(land, buildings)
 	rats.setup(land)
 	wildfowl.setup(sim.map)
@@ -194,7 +199,7 @@ func setup(sim: Colony) -> void:
 	reach.setup(land)
 	route.setup(land)
 	route.material_override = reach.material_override
-	for each: Node3D in [worth, water, shore, reached, lit, picked]:
+	for each: Node3D in [worth, water, shore, reached, lit, picked, field]:
 		each.setup(land)
 	nine_pins.setup()
 	tracks.setup(land, reach.material_override)
@@ -204,7 +209,7 @@ func setup(sim: Colony) -> void:
 	_pegs.hide()
 	_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_light()
-	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, dust, tracks, selection, cursor, reach, route, worth, water, shore, reached, lit, picked, eye, fog, bands, arcs, grumbles, bars, hearts, icons, signs]:
+	for part: Node in [land, forest, buildings, camp, yards, people, palisade, battles, hogs, rats, birds, critters, wildfowl, journeys, spring, sea, boats, nine_pins, _ghost, _pegs, dust, tracks, selection, cursor, reach, route, worth, water, shore, reached, lit, picked, field, eye, fog, bands, arcs, grumbles, bars, hearts, icons, signs]:
 		add_child(part)
 	for kind in Defs.CAN_BUILD + Defs.FOR_WAR + Defs.FOR_NEEDS:
 		_pictures[kind] = _take_picture(kind)
@@ -235,6 +240,9 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 		for building in sim.buildings:
 			for cell in WorldMap.cells_in(building.rect()):
 				_built_on[cell] = true
+			for cell in building.land:
+				if Farms.is_dug(building, cell):
+					_built_on[cell] = true
 			for cell: Vector2i in building.posts + building.gates + building.bulwarks + building.up.keys():
 				_built_on[cell] = true
 		if sim.map.dark.size() != _seen_dark:  # The neighbors have left their clearing, or hogs have rooted it up.
@@ -282,6 +290,7 @@ func show_state(sim: Colony, between: float, delta: float, speed: float, camp_id
 	nine_pins.show_state(sim, buildings, delta, speed)
 	rats.show_state(sim, delta, speed)
 	birds.show_state(sim, delta, speed)
+	critters.show_state(sim, delta, speed)
 	wildfowl.show_state(sim, delta, speed)
 	sea.show_state(sim)
 	var at_sea: Variant = Vector2(sea.ship.position.x, sea.ship.position.z) if sea.ship.visible else null
@@ -298,7 +307,7 @@ func show_ghost(building: Building, has_drawback := false, is_refused := false) 
 	_pegs.hide()
 	if building == null:
 		return
-	_ghost.mesh = buildings.field_at(building.rect(), 16, building.crop.on_hill) if building.is_field() else buildings.finished(building.kind)
+	_ghost.mesh = buildings.field_at(building.rect(), 16, building.crop.on_hill) if building.kind == Defs.FIELD else buildings.finished(building.kind)
 	_ghost.position = buildings.middle_of(building.rect())
 	_ghost.rotation.y = buildings.facing(building)
 	_tint.albedo_color = Palette.BAD_GHOST if is_refused else POOR_PLAN_TINT if has_drawback else PLAN_TINT
@@ -466,6 +475,22 @@ func show_ways(ways: Array, open: Dictionary) -> void:
 ## A line round what one building reaches, for good or ill.
 func show_reach_of(cells: Dictionary[Vector2i, int], is_harm: bool) -> void:
 	lit.show_edge(cells, Palette.BAD if is_harm else Palette.CHOSEN, maxf(0.04, eye.size * LINE * 0.8))
+
+
+## The squares of a farm that is being placed, over any trees, as dark earth lies under the biggest: green on dark earth, yellow on ordinary ground, and red where nothing grows or something is in the way.
+## The shed has the color of the spot.
+func show_field(farm: Building, sim: Colony, spot := Palette.GOOD) -> void:
+	if farm == null:
+		field.visible = false
+		return
+	var colors: Dictionary[Vector2i, Color] = {}
+	var squares := Farms.squares(sim, farm)
+	for cell in squares:
+		var color: Color = {Farms.Square.NOTHING: Palette.BAD_GROUND, Farms.Square.ORDINARY: Palette.POOR_GROUND, Farms.Square.DARK: Palette.GOOD_GROUND}[squares[cell]]
+		colors[cell] = Color(color, 0.4)
+	for cell in WorldMap.cells_in(farm.rect()):
+		colors[cell] = Color(spot, 0.6)
+	field.show_colors(colors, hash(colors), true)
 
 
 ## A square round each thing that a building uses up, such as stumps.

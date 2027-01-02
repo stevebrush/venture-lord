@@ -16,7 +16,7 @@ const WEEDY := 70  ## Hoeing this poor lets the weeds show.
 
 ## How the corn looks on each tile of a field, a row at a time.
 static func looks(field: Building) -> Array[Look]:
-	var tiles := field.rect().get_area()
+	var tiles := field.sown.size() if field.is_farm() else field.rect().get_area()
 	var all: Array[Look] = []
 	var look := Look.BARE
 	var crop := field.crop

@@ -4,6 +4,7 @@ extends "res://tests/test_colony.gd"
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
@@ -27,9 +28,15 @@ func _with_field() -> Array:
 	for away in range(4, 24):
 		for along: int in [0, -8, 8, 16]:
 			var cell := sim.map.landing + sim.map.inland() * away + sim.map.leftward() * along
-			if field == null and Construction.placement_problem(sim, Defs.FIELD, cell) == "":
-				field = _place(sim, cell, Defs.FIELD)
+			if field == null and Construction.placement_problem(sim, Defs.FARM, cell) == "" and Construction.plan_building(sim, Defs.FARM, cell).land.size() >= 48:
+				field = _place(sim, cell, Defs.FARM)
 	return [sim, field]
+
+
+## As if all of it had been dug already.
+func _dig(farm: Building) -> void:
+	for cell in farm.land:
+		farm.land[cell] = Farms.TILL
 
 
 func _on(sim: Colony, day: int) -> void:
@@ -44,11 +51,13 @@ func test_crops_ask_the_player() -> void:
 	check_eq(field.title(), "Field", "what it is called")
 	sim.apply_command({"type": "dev_finish", "id": 0})
 	check(Crops.undecided(sim).has(field), "nobody asks what to plant")
+	check(Crops.wants_people(sim, field), "nobody digs until somebody says what to plant")
+	_dig(field)
 	check(not Crops.wants_people(sim, field), "people come before anyone has said what to plant")
 	check(sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.Kind.MAIZE}) != "", "corn with no seed")
 	check(sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.Kind.WHEAT}) != "", "wheat in May")
 	check_eq(sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.Kind.PEAS}), "", "peas in May")
-	check(Crops.wants_people(sim, field) and Crops.undecided(sim).is_empty() and field.title() == "Pea field", "it isn't settled")
+	check(Crops.wants_people(sim, field) and Crops.undecided(sim).is_empty(), "it isn't settled")
 	check_eq(sim.apply_command({"type": "choose_crop", "id": field.id, "crop": -1}), "", "letting it rest")
 	check(field.crop.fallow and not Crops.wants_people(sim, field) and Crops.undecided(sim).is_empty(), "it doesn't rest")
 	sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.Kind.PEAS})
@@ -60,7 +69,7 @@ func test_crops_ask_the_player() -> void:
 	field.crop.ripen()
 	_run_until(sim, func() -> bool: return field.crop.state == Crop.State.NONE, 30)
 	check(field.crop.is_undecided(), "it is sown again without being asked")
-	check_eq(field.crop.soil, field.crop.natural + int(Crops.KINDS[Crops.Kind.PEAS]["soil"]), "the soil after peas")
+	check_eq(field.crop.soil, field.crop.natural, "the soil after peas")
 
 
 ## Whatever the frost would kill can't be planted, nor what can't be dug in time.
@@ -71,6 +80,7 @@ func test_crops_too_late() -> void:
 	for kind: int in Crops.KINDS:
 		sim.seeds[kind] = 2
 	field.done = true
+	_dig(field)
 	for day in 365:
 		_on(sim, day)
 		for kind: int in Crops.KINDS:
@@ -89,33 +99,39 @@ func test_crops_too_late() -> void:
 	check(not Crops.has_choice(sim, field) and Crops.undecided(sim).is_empty(), "the player is asked in December")
 
 
-## Empty ground gets back what crops took out of it, but no more. Beans make ordinary ground better, but never as good as dark earth.
+## On ordinary ground corn gives 100, 66 and 31 of 100 in its first three years. Beans mend some of it, but never past what it was, and a
+## whole year of rest all of it.
 func test_crops_soil() -> void:
 	var made := _with_field()
 	var sim: Colony = made[0]
-	var crop: Crop = made[1].crop
 	var field: Building = made[1]
+	var crop: Crop = field.crop
 	field.done = true
 	crop.natural = 70
-	crop.soil = 66
+	crop.soil = 70
+	crop.kind = Crops.Kind.MAIZE
+	var gives: Array[int] = []
+	for i in 3:
+		gives.append(crop.strength())
+		Crops.harvested(sim, field)
+	check_eq(gives, [100, 66, 31], "each year's corn")
+	check_eq(crop.soil, Crops.POOREST, "the worst it gets")
+	crop.kind = Crops.Kind.BEANS
+	Crops.harvested(sim, field)
+	check_eq(crop.soil, Crops.POOREST + 8, "after beans")
+	for day in 40:
+		Crops._rest(sim, field)
+	check_eq([crop.soil, crop.rested], [28, 0], "empty ground that nobody said should rest")
 	Crops.plan(field, -1)
-	for day in 60:
-		_on(sim, 200 + day)
+	for day in 364:
 		Crops._rest(sim, field)
-	check_eq(crop.soil, 68, "after two months of rest")
-	for day in 365:
-		_on(sim, 300 + day)
-		Crops._rest(sim, field)
-	check_eq(crop.soil, 70, "after a year of it")
-	for i in 12:
+	check_eq([crop.soil, crop.rested], [28, 364], "a day short of a year")
+	Crops._rest(sim, field)
+	check(crop.soil == 70 and crop.is_undecided(), "after a year of rest")
+	for i in 3:
 		crop.kind = Crops.Kind.BEANS
 		Crops.harvested(sim, field)
-	check_eq(crop.soil, B.SOIL_KEPT, "the best that beans can do")
-	crop.natural = B.SOIL_DARK
-	for i in 12:
-		crop.kind = Crops.Kind.BEANS
-		Crops.harvested(sim, field)
-	check_eq(crop.soil, B.SOIL_DARK, "the same on dark earth")
+	check_eq(crop.soil, 70, "the best that beans can do")
 
 
 func test_crops_window() -> void:
@@ -148,9 +164,9 @@ func test_crops_tobacco() -> void:
 	check_eq(sim.seeds[Crops.Kind.TOBACCO], 0, "seed of it before anyone can grow it")
 	Cards.take(sim, Cards.Card.GROWER, "John Rolfe")
 	check(Crops.known(sim).has(Crops.Kind.TOBACCO) and sim.seeds[Crops.Kind.TOBACCO] == 3, "and with whoever can")
-	check(Crops.hands(Crops.Kind.TOBACCO) == Choosing.most_places(field), "a field has room for all it takes")
 	check(Crops.suggest(sim, field) != Crops.Kind.TOBACCO, "it is no food")
 	check_eq(sim.apply_command({"type": "choose_crop", "id": field.id, "crop": Crops.Kind.TOBACCO}), "", "choosing it in May")
+	check_eq(Choosing.most_places(field), Crops.hands(Crops.Kind.TOBACCO, field), "room for all it takes")
 	var soil := field.crop.soil
 	_run_until(sim, func() -> bool: return field.crop.state == Crop.State.GROWING, 25)
 	var food := sim.corn_grown
@@ -158,7 +174,7 @@ func test_crops_tobacco() -> void:
 	print("  tobacco: ", sim.leaf, " barrels, from soil of ", soil)
 	check(sim.leaf >= 10, "only %d barrels" % sim.leaf)
 	check(sim.corn_grown == food and field.food() == 0, "it counts as food")
-	check_eq(field.crop.soil, maxi(Crops.POOREST, soil - 20), "the soil after it")
+	check_eq(field.crop.soil, maxi(Crops.POOREST, soil - 30), "the soil after it")
 	sim.leaf = Exports.CARGO * 4 + 5
 	sim.tar = Exports.CARGO
 	Exports.take_aboard(sim)

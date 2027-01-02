@@ -43,7 +43,7 @@ static func work_under_way(sim: Colony, building: Building) -> Dictionary:
 			continue
 		match settler.task:
 			Settler.Task.BUILD:
-				counts["taking it down" if building.dismantling else ("digging" if building.is_field() else "building")] += 1
+				counts["taking it down" if building.dismantling else ("digging" if building.kind == Defs.FIELD else "building")] += 1
 			Settler.Task.CHOP:
 				counts["felling trees"] += 1
 			Settler.Task.COOK:

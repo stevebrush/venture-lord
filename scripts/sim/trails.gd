@@ -1,7 +1,7 @@
 extends RefCounted
 ## On trial, where people choose their own work: the walk between a building and those that it is there for, along the way that people
 ## would really take. A workshop's and a watch house's people set out from there at the start of a shift, and walking uses it up. The sick
-## walk the other way, from their beds to a sick tent. It only asks, and changes nothing.
+## walk the other way, from their beds to a sick tent. Cooks go from their fire to the closest food, lumber and water. It only asks, and changes nothing.
 
 const B := preload("res://scripts/sim/balance.gd")
 const Building := preload("res://scripts/sim/building.gd")
@@ -9,24 +9,31 @@ const Camp := preload("res://scripts/sim/camp.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Kitchens := preload("res://scripts/sim/kitchens.gd")
 const Needs := preload("res://scripts/sim/needs.gd")
 const Staff := preload("res://scripts/sim/staff.gd")
 
 const SICK_NEAR := 2.0  ## Days that the sick may take with nothing wrong, and B.WARD_FAR is too many.
+const COOKS := Vector2(0.4, 0.8)  ## Days for the two limits of a cook's walk: about 5 cells, and 10, by when each cook feeds half as many.
+const COOKING: Array[String] = [Defs.COOK_FIRE, Defs.KITCHEN]
 const AROUND: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]
 
 
 static func has_any(sim: Colony, kind: String) -> bool:
-	return sim.picks_work and (kind in Defs.WARDS or kind in [Defs.WORKSHOP, Defs.WATCH_HOUSE])
+	return sim.picks_work and (kind in Defs.WARDS or kind in COOKING or kind in [Defs.WORKSHOP, Defs.WATCH_HOUSE])
 
 
 ## Days from which a walk is a drawback, and from which it is too long.
 static func limits(kind: String) -> Vector2:
+	if kind in COOKING:
+		return COOKS
 	return Vector2(SICK_NEAR, B.WARD_FAR) if kind in Defs.WARDS else Vector2(Staff.NEAR, Staff.TOO_FAR)
 
 
 ## Where they go from it, or come to it from, what is still being built included. Of two alike, each building has to do with the closer one.
 static func _ends(sim: Colony, place: Building) -> Array[Rect2i]:
+	if place.kind in COOKING:
+		return Kitchens.fetches_from(sim, place)
 	var found: Array[Rect2i] = []
 	if place.kind not in Defs.WARDS:
 		for each in Staff.will_serve(sim, place):

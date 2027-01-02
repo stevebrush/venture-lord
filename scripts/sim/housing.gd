@@ -150,7 +150,7 @@ static func _settle(sim: Colony, unit: Array, least: int, houses: Array, room: D
 ## Where someone works for good: not a building that will soon be done.
 static func work_of(sim: Colony, settler: Settler) -> Building:
 	var site := sim.building_by_id(settler.site) if settler.site > 0 else null
-	return site if site != null and (site.done or site.is_field()) else null
+	return site if site != null and (site.done or site.kind == Defs.FIELD) else null
 
 
 ## The same, or for those between shifts, where they last worked, so that its crew keep their cabin.

@@ -99,7 +99,7 @@ static func complaints(sim: Colony, settler: Settler) -> Dictionary[B.Complaint,
 		add.call(B.Complaint.UNBURIED, B.COMPLAINTS[B.Complaint.UNBURIED])
 	if sim.day() < settler.punished_until:
 		add.call(B.Complaint.WHIPPED, B.COMPLAINTS[B.Complaint.WHIPPED])
-	if Worship.is_slighted(sim):
+	if Worship.is_slighted(sim, settler):
 		add.call(B.Complaint.NO_SABBATH, B.COMPLAINTS[B.Complaint.NO_SABBATH])
 	if sim.ship.forbids_trade and Sailors.are_here(sim):
 		add.call(B.Complaint.NO_TRADE, B.COMPLAINTS[B.Complaint.NO_TRADE])
@@ -163,9 +163,9 @@ static func pleasures(sim: Colony, settler: Settler) -> Array[B.Pleasure]:
 			found.append(B.Pleasure.TREAT)
 		if settler.sick > 0 and Needs.is_nursed(sim, settler):
 			found.append(B.Pleasure.NURSED)
-	if Worship.is_rest_day(sim):
+	if Worship.rests(sim, settler):
 		found.append(B.Pleasure.SABBATH)
-	elif Worship.rested_boost(sim) > 0 and settler.site >= 0:
+	elif Worship.rested_boost(sim, settler) > 0 and settler.site >= 0:
 		found.append(B.Pleasure.RESTED)
 	return found
 
@@ -222,7 +222,7 @@ static func average_morale(sim: Colony) -> int:
 static func pace(sim: Colony, settler: Settler) -> int:
 	if sim.needs_off:
 		return sim.work_speed
-	var rested := Worship.rested_boost(sim) if settler.site >= 0 else 0
+	var rested := Worship.rested_boost(sim, settler) if settler.site >= 0 else 0
 	var pace := settler.pace() * (100 + rested) / 100 * sim.work_speed / 100
 	return pace * Repairs.works(sim.building_by_id(settler.site)) / 100 * (Shifts.PACE if Shifts.is_on(sim) else 100) / 100 if sim.picks_work and settler.site > 0 else pace
 
@@ -236,7 +236,7 @@ static func update_morale(sim: Colony, settler: Settler) -> void:
 		regains += Meals.CHEERS[Meals.SERVED.find(settler.last_meal)]
 	if sim.day() - maxi(sim.last_harvest, sim.last_safe_return) < B.NEWS_REMEMBERED:
 		regains += B.NEWS_CHEERS
-	if Worship.is_rest_day(sim):
+	if Worship.rests(sim, settler):
 		regains += B.SABBATH_CHEERS
 	var change := morale_ahead(sim, settler) - settler.morale
 	settler.morale += clampi(change, -B.LOSES_A_DAY, regains)

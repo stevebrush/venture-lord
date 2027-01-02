@@ -1,6 +1,6 @@
 extends RefCounted
 ## What can be grown, where people choose their own work (`sim.picks_work`). Any field takes any crop, and each has its
-## season. Seed is a number, like copper: how many fields there is enough for. Nobody carries it. Elsewhere there is
+## season. Seed is a number, like copper: how many times SEED_CELLS of a farm there is enough for. Nobody carries it. Elsewhere there is
 ## only maize, as in farming.gd.
 
 const B := preload("res://scripts/sim/balance.gd")
@@ -11,6 +11,7 @@ const Calendar := preload("res://scripts/sim/calendar.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
 const Construction := preload("res://scripts/sim/construction.gd")
 const WorldMap := preload("res://scripts/sim/world_map.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 
@@ -23,23 +24,23 @@ enum Kind { MAIZE, PEAS, BEANS, WHEAT, TOBACCO }
 const KINDS := {
 	Kind.MAIZE: {
 		"title": "Corn field", "good": B.Good.CORN, "sow": [[Vector2i(4, 1), Vector2i(6, 30)]],
-		"days": 100, "harvest": 60, "hoeing": 100, "soil": -14,
+		"days": 100, "harvest": 60, "hoeing": 100, "soil": -24,
 	},
 	Kind.PEAS: {
 		"title": "Pea field", "good": B.Good.VEGETABLES, "sow": [[Vector2i(3, 1), Vector2i(6, 15)], [Vector2i(8, 1), Vector2i(9, 10)]],
-		"days": 48, "harvest": 32, "hoeing": 50, "soil": 4,
+		"days": 48, "harvest": 12, "hoeing": 50, "soil": 4,
 	},
 	Kind.BEANS: {
 		"title": "Bean field", "good": B.Good.VEGETABLES, "sow": [[Vector2i(4, 15), Vector2i(7, 15)]],
-		"days": 80, "harvest": 46, "hoeing": 60, "soil": 14,
+		"days": 80, "harvest": 24, "hoeing": 60, "soil": 8,
 	},
 	Kind.WHEAT: {
 		"title": "Wheat field", "good": B.Good.WHEAT, "sow": [[Vector2i(9, 15), Vector2i(11, 30)]],
-		"days": 260, "harvest": 50, "hoeing": 0, "soil": -7, "hardy": true,
+		"days": 260, "harvest": 38, "hoeing": 0, "soil": -14, "hardy": true,
 	},
 	Kind.TOBACCO: {
 		"title": "Tobacco field", "good": B.Good.NONE, "sow": [[Vector2i(4, 1), Vector2i(6, 15)]],
-		"days": 110, "harvest": 20, "hoeing": 140, "soil": -20,
+		"days": 110, "harvest": 20, "hoeing": 140, "soil": -30,
 	},
 }
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
@@ -47,9 +48,10 @@ const FROM_ENGLAND := {Kind.PEAS: 3, Kind.WHEAT: 2}  ## Fields' worth, that they
 const BY_SHIP := {Kind.PEAS: 1, Kind.WHEAT: 1}  ## With each ship.
 const WITH_GROWER := {Kind.TOBACCO: 3}  ## What whoever can grow it brings,
 const BY_SHIP_AFTER := {Kind.TOBACCO: 1}  ## and each ship from then on.
-const SEED_BACK := 2  ## Fields' worth from each harvest: to sow it again, and another.
+const SEED_BACK := 2  ## Times what was sown, from each harvest.
+const SEED_CELLS := 32  ## Cells of a farm that one seed is enough for.
 const PACE := 55  ## Percent of the day that someone gets to hoe, with walking, meals and the odd sick day.
-const POOREST := 30  ## Soil never gets worse than this.
+const POOREST := 20  ## Soil never gets worse than this.
 const AHEAD := 30  ## Days before its season that something can be chosen for a field.
 const HANDS := B.FIELD_HANDS  ## Who sow it, for working out how long that takes.
 const PICKS_IN := 2  ## Days that it takes to get in enough of it to be worth sowing.
@@ -97,8 +99,15 @@ static func known(sim: Colony) -> Array[int]:
 	return found
 
 
+## How much seed it takes to sow all of a field.
+static func seed_for(field: Building) -> int:
+	return ceili(field.tended / float(SEED_CELLS)) if field.is_farm() else 1
+
+
 ## How many people it takes to keep the weeds down.
-static func hands(kind: int) -> int:
+static func hands(kind: int, field: Building = null) -> int:
+	if field != null and field.is_farm():
+		return ceili(field.tended * int(KINDS[kind]["hoeing"]) / (B.CELLS_EACH * 100.0))
 	return ceili(B.FIELD_HANDS * int(KINDS[kind]["hoeing"]) / float(PACE))
 
 
@@ -130,15 +139,15 @@ static func next_season(sim: Colony, kind: int) -> Vector2i:
 static func wants_people(sim: Colony, field: Building) -> bool:
 	match field.crop.state:
 		Crop.State.NONE:
-			return field.food() > 0 or can_sow(sim, field)
+			return field.food() > 0 or can_sow(sim, field) or field.is_farm() and Farms.wants_digging(field)
 		Crop.State.GROWING:
-			return field.food() > 0 or field.crop.hoeing() > 0
+			return field.food() > 0 or field.crop.hoeing() > 0 or field.is_farm() and Farms.wants_digging(field)
 	return true
 
 
 ## Why something can't be sown in a field next, or "" if it can and there would be a harvest.
 static func problem(sim: Colony, field: Building, kind: int) -> String:
-	if Hogs.are_in(sim, field):
+	if Hogs.in_farm(sim, field) != null:
 		return "The hogs are in it"
 	if spare_seed(sim, field, kind) <= 0:
 		return "No seed" if sim.seeds[kind] == 0 else "The seed is for other fields"
@@ -149,7 +158,7 @@ static func problem(sim: Colony, field: Building, kind: int) -> String:
 		return "" if opens <= maxi(AHEAD, digging) else "Out of season" if left < 0 else "Too late: it can't be dug in time"
 	if KINDS[kind].get("hardy", false):
 		return ""
-	var takes := digging + ceili(B.SOW_TICKS / float(HANDS * B.TICKS_PER_DAY)) + int(KINDS[kind]["days"]) + PICKS_IN
+	var takes := digging + (ceili(Farms.sowing(field) / float(field.workers_full() * B.TICKS_PER_DAY)) if field.is_farm() else ceili(B.SOW_TICKS / float(HANDS * B.TICKS_PER_DAY))) + int(KINDS[kind]["days"]) + PICKS_IN
 	return "" if takes < Calendar.days_until(sim.day(), B.FROST) else "" if opens <= AHEAD else "Too late: frost would kill it"
 
 
@@ -178,29 +187,42 @@ static func suggest(sim: Colony, field: Building) -> int:
 
 ## Barrels it would come to in a normal year, well hoed.
 static func expected(field: Building, kind: int) -> int:
+	if field.is_farm():
+		var hills: int = B.BEANS_HARVEST if kind == Kind.MAIZE and field.fitted else 100
+		return Farms.harvest(kind, field.worth) * field.crop.guarded(kind) / 100 * hills / 100 * field.crop.soil / 100
 	return int(KINDS[kind]["harvest"]) * (HILL_HARVEST if field.crop.on_hill else 100) / 100 * field.crop.soil / 100
 
 
-## Seed that no other field is waiting for, in fields' worth.
+## Seed that no other field is waiting for.
 static func spare_seed(sim: Colony, field: Building, kind: int) -> int:
-	return sim.seeds[kind] - sim.buildings.filter(func(each: Building) -> bool:
-		return each != field and each.is_field() and not each.dismantling and each.crop.state == Crop.State.NONE and each.crop.planned and each.crop.kind == kind
-	).size()
+	var spare := sim.seeds[kind]
+	for each in sim.buildings:
+		if each != field and each.is_field() and not each.dismantling and each.crop.state == Crop.State.NONE and each.crop.planned and each.crop.kind == kind:
+			spare -= seed_for(each)
+	return spare
 
 
-## Days it would take a full crew to finish digging.
+## Days it would take a full crew to finish digging, or to have enough of a farm dug to be worth sowing.
 static func digging_left(sim: Colony, field: Building) -> int:
+	if field.is_farm():
+		var barn := 0 if field.done else ceili(Construction.days_for(field, field.workers_full() * sim.work_speed / 100.0))
+		return barn + (0 if Farms.dug(field).size() >= Farms.FEWEST else Farms.FEW_DUG)
 	return 0 if field.done else ceili(Construction.days_for(field, field.workers_full() * sim.work_speed / 100.0))
 
 
 ## Gets a new field ready for something to be chosen for it.
 static func lay_out(sim: Colony, field: Building) -> void:
+	if field.is_farm():
+		Farms.lay_out(sim, field)
+		return
 	_measure(sim, field)
 	field.crop.natural = field.crop.soil
 	field.crop.planned = false
 
 
 static func _measure(sim: Colony, field: Building) -> void:
+	if field.is_farm():
+		return
 	field.crop.on_hill = is_hillside(sim, field.rect())
 	set_kind(field, field.crop.kind)
 
@@ -213,6 +235,10 @@ static func is_hillside(sim: Colony, rect: Rect2i) -> bool:
 
 static func set_kind(field: Building, kind: int) -> void:
 	field.crop.kind = kind
+	if field.is_farm():
+		if field.crop.state == Crop.State.NONE:
+			field.crop.full = Farms.harvest(kind, field.worth)
+		return
 	field.crop.full = int(KINDS[kind]["harvest"]) * (HILL_HARVEST if field.crop.on_hill else 100) / 100
 
 
@@ -241,24 +267,35 @@ static func plan(field: Building, kind: int) -> void:
 
 ## Nothing is sown again until the player says what.
 static func clear(field: Building) -> void:
+	field.sown = {}
 	field.crop.planned = false
 	field.crop.fallow = false
 
 
 ## The last of it is in: there is seed for more, and the ground is the better or the worse for it.
 static func harvested(sim: Colony, field: Building) -> void:
-	sim.seeds[field.crop.kind] += SEED_BACK
-	field.crop.soil = clampi(field.crop.soil + int(KINDS[field.crop.kind]["soil"]), POOREST, field.crop.richest())
+	sim.seeds[field.crop.kind] += SEED_BACK * maxi(1, field.crop.seed)
+	field.crop.soil = soil_after(field.crop, field.crop.kind)
 	clear(field)
 
 
-## Empty ground recovers bit by bit, and what can't be sown in time any more is given up.
+## What a harvest leaves of the soil. Peas and beans mend what other crops took, and no more.
+static func soil_after(crop: Crop, kind: int) -> int:
+	return clampi(crop.soil + int(KINDS[kind]["soil"]), mini(POOREST, crop.natural), crop.natural)
+
+
+## A whole year with nothing sown makes ground as good as it was at first. Less does nothing for it. What can't be sown in time any more is given up.
 static func _rest(sim: Colony, field: Building) -> void:
 	var crop := field.crop
 	if crop.state != Crop.State.NONE:
 		return
-	if crop.soil < crop.natural and (sim.day() + field.id) % B.SOIL_RESTS == 0:
-		crop.soil += 1
+	crop.rested = crop.rested + 1 if crop.fallow and crop.soil < crop.natural else 0
+	if crop.rested >= B.SOIL_RESTS:
+		crop.rested = 0
+		crop.soil = crop.natural
+		clear(field)
+		sim.tell({"kind": "rested"}, field)
+		sim.revision += 1
 	if crop.planned and days_left(sim, crop.kind) < 0 and Calendar.days_until(sim.day(), next_season(sim, crop.kind)) > AHEAD:
 		clear(field)
 		sim.tell({"kind": "sow_missed", "crop": crop.kind, "fields": 1}, field)
@@ -267,6 +304,7 @@ static func _rest(sim: Colony, field: Building) -> void:
 
 ## Says when something can be sown again, if there is a field to put it in.
 static func new_day(sim: Colony) -> void:
+	Farms.new_day(sim)
 	for field in sim.buildings:
 		if field.is_field():
 			_rest(sim, field)

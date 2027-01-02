@@ -92,7 +92,7 @@ const TOOL_HINTS := {
 	Tool.LOOK: "Click a building or jobsite for details.",
 	Tool.BUILD: "Click where it should go. Hold Shift to place more. Right-click to stop.",
 	Tool.WALL: "",
-	Tool.HOGS: "Click the ground they should clear. Right-click to stop.",
+	Tool.HOGS: "Click a field with worn soil. Right-click to stop.",
 	Tool.ROAD: "",
 }
 const MESSAGE_SECONDS := 4.0

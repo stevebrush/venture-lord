@@ -13,6 +13,7 @@ const Crews := preload("res://scripts/sim/crews.gd")
 const Crops := preload("res://scripts/sim/crops.gd")
 const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Food := preload("res://scripts/sim/food.gd")
 const Gifts := preload("res://scripts/sim/gifts.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
@@ -193,6 +194,8 @@ static func find_farm_work(sim: Colony, settler: Settler, claims: Claims, field:
 			store = sim.buildings[0]
 		return Hauling.start_haul(sim, settler, good, corn, field.cell, field.id, store.id)
 	if state == Crop.State.NONE and sim.picks_work:
+		if field.is_farm() and not Farms.is_ready(sim, field):
+			return Farms.find_digging(sim, settler, claims, field)
 		if Crops.can_sow(sim, field):
 			return Tasks.start_at(sim, settler, Settler.Task.FARM, field.id)
 	elif state == Crop.State.NONE:
@@ -215,6 +218,7 @@ static func find_farm_work(sim: Colony, settler: Settler, claims: Claims, field:
 		Crop.State.GROWING:
 			if field.crop.weeds() >= B.HOE_STINT:
 				return Tasks.start_at(sim, settler, Settler.Task.FARM, field.id)
+			return field.is_farm() and Farms.find_digging(sim, settler, claims, field)
 		_:
 			if Crews.stage(sim, field) == Colony.Stage.DONE:
 				Crews.send_home(sim, settler)
@@ -224,20 +228,24 @@ static func find_farm_work(sim: Colony, settler: Settler, claims: Claims, field:
 static func farm(sim: Colony, settler: Settler) -> void:
 	var field := sim.building_by_id(settler.to_id)
 	var crop := field.crop
+	if field.is_farm() and Farms.dig(sim, settler, field):
+		return
 	match crop.state:
 		Crop.State.NONE:
 			if not can_plant(sim, field) or (not sim.picks_work and field.amount(B.Good.SEED) < B.SEED_PER_FIELD):
 				settler.clear_task()
 				return
-			if sim.picks_work:
+			if field.is_farm():
+				Farms.sow(sim, field)
+			elif sim.picks_work:
 				sim.seeds[crop.kind] -= 1
 			else:
 				field.add(B.Good.SEED, -B.SEED_PER_FIELD)
 			field.making = 0
-			crop.sow(crop.kind == Crops.Kind.MAIZE and Gifts.knows(sim, Gifts.Gift.BEANS))
+			crop.sow(crop.kind == Crops.Kind.MAIZE and (field.fitted if field.is_farm() else Gifts.knows(sim, Gifts.Gift.BEANS)))
 		Crop.State.SOWING:
 			field.making += 1
-			if field.making >= B.SOW_TICKS:
+			if field.making >= (Farms.sowing(field) if field.is_farm() else B.SOW_TICKS):
 				field.making = 0
 				crop.start_growing()
 				stop_farming(sim, field)

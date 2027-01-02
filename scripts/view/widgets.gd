@@ -39,6 +39,8 @@ const Smoking := preload("res://scripts/sim/smoking.gd")
 const Crews := preload("res://scripts/sim/crews.gd")
 const Woodcutting := preload("res://scripts/sim/woodcutting.gd")
 const Hauling := preload("res://scripts/sim/hauling.gd")
+const Fittings := preload("res://scripts/sim/fittings.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
 const Plenty := preload("res://scripts/sim/plenty.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
@@ -239,7 +241,7 @@ static func _doing(sim: Colony, site: Building) -> String:
 			return "food in the open, and no storehouse with room for it"
 		if site.is_field():
 			if sim.picks_work:
-				return _resting(sim, site)
+				return _resting(sim, site) if not site.is_farm() or not Farms.wants_digging(site) else _farming(sim, site)
 			if site.amount(B.Good.SEED) >= B.SEED_PER_FIELD:
 				return "seeded, and waiting until %s" % Calendar.day_text(B.PLANT_FROM)
 			return "has no seed for next year"
@@ -320,13 +322,13 @@ static func _doing(sim: Colony, site: Building) -> String:
 	if site.job() == Defs.Job.SPLIT:
 		return "no lumber to split" if Clapboard.lacks_wood(sim, site) else "splitting clapboard"
 	if site.job() == Defs.Job.BOARD:
-		return ("becoming a %s" % Defs.DEFS[Defs.BECOMES[site.kind]]["name"].to_lower()) if site.upgrading else FITTING[site.kind] if site.fitting else "putting up targets" if site.training else "building carts" if site.carting else "building a weir" if site.staking else "clapboard is going on its walls"
+		return ("becoming a %s" % Defs.DEFS[Defs.BECOMES[site.kind]]["name"].to_lower()) if site.upgrading else FITTING[Fittings.key(site)] if site.fitting else "putting up targets" if site.training else "building carts" if site.carting else "building a weir" if site.staking else "clapboard is going on its walls"
 	match stage:
 		Colony.Stage.FELL:
 			return "felling trees"
 		Colony.Stage.TIMBER:
 			return "fetching lumber"
-	var doing := "digging" if site.is_field() else ("laying it out" if site.kind == Defs.LUMBER_CAMP else "building")
+	var doing := "digging" if site.kind == Defs.FIELD else ("laying it out" if site.kind == Defs.LUMBER_CAMP else "building")
 	return doing + (", slowly in the %s" % ("snow" if Winter.is_snowing(sim) else "rain") if sim.weather.raining else "")
 
 
@@ -351,6 +353,8 @@ static func _farming(sim: Colony, field: Building) -> String:
 		Crop.State.NONE:
 			if field.food() > 0 or Farming.extra_seed(field) > 0:
 				return "carrying in the harvest" if not empty else "needs people to carry in the harvest"
+			if field.is_farm() and Farms.wants_digging(field) and not Farms.is_ready(sim, field):
+				return "%d of %d squares dug" % [Farms.dug(field).size(), field.tended] + ("" if not empty else ", and nobody digging")
 			if sim.picks_work and not Farming.can_plant(sim, field):
 				return _resting(sim, field)
 			if is_short_of_seed(sim, field):
@@ -367,7 +371,7 @@ static func _resting(sim: Colony, field: Building) -> String:
 	if field.crop.state == Crop.State.GROWING:
 		return "%s is growing, and needs nobody until it is ripe" % CROPS[field.crop.kind].to_lower()
 	if field.crop.fallow:
-		return "resting"
+		return "resting" if field.crop.soil >= field.crop.natural else "resting, %d of %d days" % [field.crop.rested, B.SOIL_RESTS]
 	if not field.crop.planned:
 		return "waiting for you to say what to plant" if Crops.has_choice(sim, field) else "nothing can be planted now"
 	if sim.seeds[field.crop.kind] == 0:
@@ -450,7 +454,7 @@ static func beds_text(sim: Colony, kind := Defs.BUNKHOUSE) -> String:
 ## What a kind of building is for, in a few words. The rest is for the player to find out.
 const CROPS := {Crops.Kind.MAIZE: "Corn", Crops.Kind.PEAS: "Peas", Crops.Kind.BEANS: "Beans and squash", Crops.Kind.WHEAT: "Wheat", Crops.Kind.TOBACCO: "Tobacco"}
 ## What is being done to them. See fittings.gd.
-const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone", Defs.BULWARK: "mounting the cannon", Defs.FISHING_STAGE: "building a cabin", Defs.HUNTING_CAMP: "building a cabin", Defs.LUMBER_CAMP: "building a cabin", Defs.CHAPEL: "hanging the bells"}
+const FITTING := {Defs.STOREHOUSE: "tightening the casks", Defs.WELL: "lining it with stone", Defs.BULWARK: "mounting the cannon", Defs.FISHING_STAGE: "building a cabin", Defs.HUNTING_CAMP: "building a cabin", Defs.LUMBER_CAMP: "building a cabin", Defs.CHAPEL: "hanging the bells", Defs.FARM: "making corn hills", Fittings.A_SCARECROW: "putting up a scarecrow", Fittings.A_DOG: "training a dog"}
 const PURPOSES := {
 	Defs.LUMBER_CAMP: "Fells the closest trees, for lumber.",
 	Defs.COOK_FIRE: "Hot meals, which make food go further than eating it cold.",
@@ -470,7 +474,7 @@ const PURPOSES := {
 	Defs.MEETING_HOUSE: "Somewhere to pray, with benches and a thatched roof. A chaplain can make it into a chapel.",
 	Defs.SAIL_CHURCH: "An old sail between trees, to pray under until there is something better.",
 	Defs.WORKSHOP: "Carpenters who look over every building in town, and fix what breaks down. A wheelwright or a joiner needs one too.",
-	Defs.PUBLIC_HOUSE: "An evening here lifts people's spirits for a week. Its keepers brew ale out of wheat.",
+	Defs.PUBLIC_HOUSE: "An evening here lifts the spirits of those who sleep near, for a week. Its keepers brew ale out of wheat.",
 	Defs.NINE_PINS: "A game lifts people's spirits for a week, when it is dry and warm. On Saturdays there is a match, and all who are near stop to watch.",
 	Defs.SICK_TENT: "Somewhere for the sick to lie, away from the rest.",
 	Defs.SICK_HOUSE: "Beds for the sick. Fewer die there, and fewer still with somebody to nurse them.",
@@ -494,8 +498,8 @@ const PURPOSES_THERE := {
 	Defs.SICK_TENT: "The sick walk here and stay until they are well, so that others don't catch it. It cures nobody. Sickness spreads from it to homes and wells within 60 feet, but farther than that is no safer, and the sick walk slowly.",
 	Defs.SICK_HOUSE: "The sick walk here and stay until they are well. Fewer die, and nurses get them well sooner. Sickness spreads from it to homes and wells within 60 feet, but farther than that is no safer.",
 	Defs.WORKSHOP: "Carpenters from here look over every building in town and fix what breaks down. A wheelwright or a joiner needs one too.",
-	Defs.FIELD: "Peas, corn, beans or wheat, each in its season. Dark earth is best.",
-	Defs.HOG_PEN: "Send its hogs out to clear stumps and make ground rich, over and over. At home they give a little pork.",
+	Defs.FARM: "A fenced field with a shed in the corner. Dark earth is best. Crops wear the soil out, and rest or hogs mend it.",
+	Defs.HOG_PEN: "Let its hogs into a field with worn soil, and mend it in two months. At home they give a little pork.",
 }
 
 
@@ -570,13 +574,27 @@ static func soil(percent: int) -> String:
 	return "ordinary" if percent >= (B.SOIL_ORDINARY + B.SOIL_MARSH) / 2 else "marsh"
 
 
-## The ground of one field, where crops change it: what it is, and how much of a full harvest it is good for now.
+## The ground of one field, where crops wear it out: what it is, and how much of its strength is left.
 static func ground(crop: Crop) -> String:
-	var kind := "dark earth" if crop.natural >= B.GOOD_SOIL else soil(crop.natural)
-	var now := "%s, %d%% of a full harvest" % [kind, crop.soil]
-	if crop.soil < crop.natural:
-		return "%s.\nWorn: it was %d%%, and gets that back if it rests" % [now, crop.natural]
-	return "%s.\nRicher than it was, at %d%%" % [now, crop.natural] if crop.soil > crop.natural else now
+	var kind: String = {"ordinary": "ordinary ground", "marsh": "poor ground"}.get(soil(crop.natural), "dark earth")
+	if crop.natural > B.SOIL_ORDINARY and crop.natural < B.GOOD_SOIL:
+		kind = "partly dark earth"
+	return "%s, not worn" % kind if crop.soil >= crop.natural else "%s, worn to %d%%" % [kind, crop.strength()]
+
+
+## What the ground of a farm being placed is like, and what it would give.
+static func farm_ground(sim: Colony, farm: Building) -> String:
+	var squares := Farms.squares(sim, farm).values()
+	var dark := squares.count(Farms.Square.DARK)
+	var lost := squares.count(Farms.Square.NOTHING)
+	var lines: Array[String] = ["Ordinary ground" if dark == 0 else "All dark earth" if dark == squares.size() else "%d of %d squares are dark earth" % [dark, squares.size()]]
+	if lost > 0:
+		lines.append("Nothing grows on %d" % lost)
+	var trees := Farms.wooded(sim, farm).size()
+	if trees > 0:
+		lines.append("1 tree to clear" if trees == 1 else "%d trees to clear" % trees)
+	lines.append("About %s of corn from the first harvest" % barrels(Crops.expected(farm, Crops.Kind.MAIZE)))
+	return ". ".join(lines)
 
 
 ## How good the water is in a cell, for someone pointing at it.
@@ -714,10 +732,10 @@ static func person_doing(sim: Colony, settler: Settler) -> String:
 			if site.training:
 				return "putting up targets, %s" % place
 			if site.fitting:
-				return "%s, %s" % [FITTING[site.kind], place]
+				return "%s, %s" % [FITTING[Fittings.key(site)], place]
 			if site.boarding:
 				return "%s the walls of the %s" % ["bricking up" if site.boarded else "boarding", place]
-			return "%s the %s" % ["taking down" if site.dismantling else "digging" if site.is_field() else "building", place]
+			return "%s the %s" % ["taking down" if site.dismantling else "digging" if site.kind == Defs.FIELD else "building", place]
 		Settler.Task.CHOP:
 			return "felling trees, %s" % place
 		Settler.Task.HAUL:
@@ -1138,7 +1156,7 @@ static func site_line(sim: Colony, site: Building) -> String:
 		return site.title()
 	var line := "%s: %s" % [site.title(), now]
 	if not site.done and site.work > 0 and not site.dismantling and not site.ruined:
-		line += ", %d%% %s" % [int(site.progress() * 100.0), "dug" if site.is_field() else "built"]
+		line += ", %d%% %s" % [int(site.progress() * 100.0), "dug" if site.kind == Defs.FIELD else "built"]
 	return line
 
 
@@ -1479,7 +1497,7 @@ static func order_text(sim: Colony, order: int) -> String:
 		Orders.Order.LOAD:
 			return ORDERS[order] % sim.ship.hold
 		Orders.Order.FIELDS when sim.picks_work:  # Of whatever the player likes.
-			return "Have %d fields" % Orders.progress(sim, order).y
+			return "Have a field"
 		Orders.Order.HARVEST when sim.picks_work:
 			return "Harvest %d barrels from your fields" % B.ORDER_HARVEST
 	return ORDERS[order]

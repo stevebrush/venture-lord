@@ -14,6 +14,7 @@ A record of what was built, why, how it was measured and what playing it taught 
 - [Notes from playing Survival](#notes-from-playing-survival-december-2026)
 - [Notes from playing Jamestown's first year](#notes-from-playing-jamestowns-first-year-december-2026)
 - [The engineer and the cooperage](#the-engineer-and-the-cooperage)
+- [Farms](#farms-step-1-built-on-trial-january-2027)
 - [Jamestown by the core rules](#jamestown-by-the-core-rules-december-2026)
 - [Jamestown as built](#jamestown-as-built)
 - [Fighting](#fighting-built-on-trial-december-2026)
@@ -431,6 +432,24 @@ The engineer was half a system: the player asked, waited and got everything in t
 - **Why building ground to a halt (December 2026).** Sites had 10 or 11 of their 12 builders, but only a third were hammering. Whoever took up work on their way to bed walked all the way to bed first, and only then to work, and the shift of three days ran all the while. Now they turn round at once, and a shift begins on arrival. Three bunkhouses begun together in November went from more than 40 days to about 25, on each of four maps. It sped up all work done in one spot, and not only building.
   - *Still so:* a site that the player asked for counts as 3 of 4 when empty, and as less the fuller it is, so in a busy town it stays about half full, as a half-empty fishing stage in a good place looks as good.
 - **Not built:** the apothecary, which waits to see whether sickness needs it. The innkeeper, as the public house does without one, and the boatwright, as there is no boat any more. Tailor and sawyer are left out.
+
+## Fields (steps 1 and 2 built on trial, January 2027)
+
+See [farming-plan.md](farming-plan.md) for the plan and its history.
+
+- **Why:** a field was one click and a wait.
+- **Drawn fields came first, and were dropped.** The player dragged corners, as with a palisade. Steve kept getting odd shapes, couldn't see why dry ground beyond marsh didn't count, and asked what the freedom was for. Nothing: one shape was as good as another. Now every one is 12 by 6 cells with its shed in the corner.
+- **Soil instead of a rotation over three years.** Steve doubted that many would play for four years, so corn now gives 100%, 66% and 31% in its first three. The old numbers took six harvests to be felt.
+- **Peas and beans had to give much less.** They mend the soil, so three sowings in a year (115 barrels, for ever) beat corn (107, 67, 33), and nobody would have needed rest or hogs. They were cut by a quarter after that, to about 86 a year by the numbers.
+- **Rest works all at once,** after a whole year, and only if the player chose it. Bit by bit, every autumn and winter would have undone the wear.
+- **Measured** in Survival, on ordinary ground with a full crew and nobody sick: corn begun on day 0 is sown by day 18 and in by day 130, with 107 barrels.
+- **A loft came and went.** The shed kept 40 barrels that cooks could use and rats couldn't reach. It made a field a store as well, so what it needed near it was hard to explain.
+- **Trees cost most of the time.** Felling 10 of them took the digging from about 15 days to 24.
+- **The work done on a tree has to be kept apart from the digging.** Counted together, the tree was as good as dug before it fell.
+- **Raiders burn crops** and no longer tread them down. In one fight that a test plays, 20 of them burned 16 of 65 squares.
+- **Lessons became upgrades.** Beans among the corn helped every field at once as soon as it was taught, so there was nothing to do with it. Now it unlocks corn hills, field by field.
+- **The dog ran inside the field at first,** and nobody could see it for the corn.
+- **Hogs no longer clear open ground.** They were roped off on a patch and made dark earth of it, which a farm of 72 cells has little use for.
 
 ## Jamestown by the core rules (December 2026)
 

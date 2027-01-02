@@ -3,6 +3,7 @@ extends RefCounted
 ## green for what is near and gray for what isn't, and a word for how many there are. The player reads "location", as "rating" sounded like how well a building works.
 ## See job_rating.gd.
 
+const Farms := preload("res://scripts/sim/farms.gd")
 const Building := preload("res://scripts/sim/building.gd")
 const Choosing := preload("res://scripts/sim/choosing.gd")
 const Colony := preload("res://scripts/sim/colony.gd")
@@ -97,7 +98,7 @@ static func why_urgent(sim: Colony, building: Building) -> String:
 	if building.is_field() and building.crop.state == Crop.State.RIPE:
 		return "The harvest is ready"
 	if building.is_field() and building.crop.state == Crop.State.NONE:
-		return "It is time to sow"
+		return "There is ground to dig" if building.is_farm() and Farms.wants_digging(building) else "It is time to sow"
 	return "Food is low"
 
 

@@ -26,6 +26,7 @@ const Crop := preload("res://scripts/sim/crop.gd")
 const Defs := preload("res://scripts/sim/building_defs.gd")
 const Expedition := preload("res://scripts/sim/expedition.gd")
 const Exploring := preload("res://scripts/sim/exploring.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Hogs := preload("res://scripts/sim/hogs.gd")
 const Health := preload("res://scripts/sim/health.gd")
@@ -1409,14 +1410,14 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 			_give_up_climbing(foe)
 	elif _is_torcher(field, foe) and not _is_met(sim, fight, field, foe, W.PEOPLE_FIRST):
 		var target := sim.building_by_id(fight.torch)
-		if target != null and not foe.path.is_empty() and not target.rect().grow(1).has_point(foe.path[-1]):
+		if target != null and not foe.path.is_empty() and not _is_at(target, foe.path[-1]):
 			foe.path.clear()
 		if target != null and foe.path.is_empty() and is_time:
-			if target.rect().grow(1).has_point(here):
+			if _is_at(target, here):
 				foe.does = Does.TORCHES
 				foe.load = W.TORCHING if target.kind != Defs.BULWARK else W.WALL_TORCHING + W.MAN_DOUSES * _men_at(fight, field, target.cell)
 			else:
-				var beside := sim.map.cells_beside(target.rect()) if target.kind != Defs.BULWARK else _outside(sim, field, target.cell)
+				var beside: Array = target.sown.keys() if target.is_farm() else sim.map.cells_beside(target.rect()) if target.kind != Defs.BULWARK else _outside(sim, field, target.cell)
 				if not beside.is_empty():  # Otherwise his path stays empty, as it is here.
 					foe.path = sim.map.find_path(here, beside[foe.id % beside.size()])
 				if foe.path.is_empty():
@@ -1426,12 +1427,12 @@ static func _come_on(sim: Colony, fight: Battle, field: Field, foe: Battle.Foe) 
 			var target := sim.building_by_id(fight.target)
 			if target == null:
 				_run(sim, fight, foe)
-			elif target.rect().grow(1).has_point(here):
+			elif target.rect().grow(1).has_point(here) or target.land.has(here):
 				foe.does = Does.LOOTS
 				foe.load = W.LOOTING
 			else:
-				var beside := WorldMap.cells_in(target.rect()) if target.is_field() else sim.map.cells_beside(target.rect())
-				var spot: Vector2i = beside[foe.id % beside.size()] if not beside.is_empty() else here
+				var beside: Array = target.sown.keys() if not target.sown.is_empty() else WorldMap.cells_in(target.rect()) if target.kind == Defs.FIELD else sim.map.cells_beside(target.rect())
+				var spot: Vector2i = beside[foe.id * (7 if target.is_farm() else 1) % beside.size()] if not beside.is_empty() else here
 				if is_open or _is_short(sim, here, spot):
 					foe.path = sim.map.find_path(here, spot)
 					if foe.path.is_empty():
@@ -1572,16 +1573,23 @@ static func _look_for_something_to_burn(sim: Colony, fight: Battle, field: Field
 			return false
 		if each.kind == Defs.WATCHTOWER:
 			return goes_for_towers and each.done and not field.land.is_behind(each.cell)
+		if Farms.can_burn(each):  # What grows there, and never the shed.
+			return fight.burns > 0
 		return fight.burns > 0 and Fire.can_burn(each) and not each.is_food_store() and (not sim.picks_work or (Repairs.wears(each) or each.kind == Defs.HOMESTEAD) and not each.broken)
 	)
 	near.sort_custom(func(a: Building, b: Building) -> bool:
 		return [a.kind != Defs.WATCHTOWER, WorldMap.distance(a.cell, here), a.id] < [b.kind != Defs.WATCHTOWER, WorldMap.distance(b.cell, here), b.id])
 	for each: Building in near:
-		var beside := sim.map.cells_beside(each.rect())
+		var beside: Array = each.sown.keys() if each.is_farm() else sim.map.cells_beside(each.rect())
 		var is_shut_in := not is_open and field.land.is_behind(each.cell)
 		if not beside.is_empty() and not is_shut_in and _is_short(sim, here, beside[0]):
 			_make_for(fight, field, each.id)
 			return
+
+
+## Whether someone who stands there can put fire to a building, or to the crop of a farm.
+static func _is_at(target: Building, cell: Vector2i) -> bool:
+	return target.sown.has(cell) if target.is_farm() else target.rect().grow(1).has_point(cell)
 
 
 static func _make_for(fight: Battle, field: Field, id: int) -> void:
@@ -1669,6 +1677,12 @@ static func _set_alight(sim: Colony, fight: Battle, field: Field, foe: Battle.Fo
 	foe.load -= 1
 	if foe.load <= 0 and _is_bulwark(sim, fight.torch):
 		_burn_bulwark(sim, fight, sim.building_by_id(fight.torch))
+		fight.torch = 0
+		foe.does = Does.COMES
+	elif foe.load <= 0 and sim.building_by_id(fight.torch).is_farm():
+		Farms.light(sim, sim.building_by_id(fight.torch), Vector2i(foe.pos.round()), W.TORCH_SPREADS)
+		fight.crops += 1
+		fight.burns -= 1
 		fight.torch = 0
 		foe.does = Does.COMES
 	elif foe.load <= 0:
@@ -1821,7 +1835,10 @@ static func _loot(sim: Colony, fight: Battle, foe: Battle.Foe) -> void:
 	if foe.load > 0:
 		return
 	var target := sim.building_by_id(fight.target)
-	if target != null and target.is_field():
+	if target != null and target.is_farm():
+		Farms.light(sim, target, Vector2i(foe.pos.round()), W.EACH_BURNS)
+		fight.crops += 1
+	elif target != null and target.is_field():
 		var share := 100 / maxi(1, fight.size * 3 / 5)
 		fight.trampled = mini(80, fight.trampled + share)
 		target.crop.trample(share)
@@ -1927,7 +1944,7 @@ static func _lose_heart(sim: Colony, fight: Battle, field: Field) -> void:
 	var fear := (fight.down + fight.guns * W.GUN_SCARES) * 100
 	var have_it := fight.target != 0 and not fight.foes.any(func(foe: Battle.Foe) -> bool:
 		return _robs(sim, fight, field, foe) and foe.does in [Does.COMES, Does.LOOTS] or foe.over != Battle.NOWHERE and foe.does != Does.FLEES
-	) and (fight.torch == 0 or fight.burns <= 0) and (field.land.part_at(fight.place) in [field.out, Approach.NO_LAND] or fight.barrels + fight.trampled > 0)
+	) and (fight.torch == 0 or fight.burns <= 0) and (field.land.part_at(fight.place) in [field.out, Approach.NO_LAND] or fight.barrels + fight.trampled + fight.crops > 0)
 	if fear >= fight.size * _breaks_at(fight, field) or have_it or fight.tick >= _lasts(fight):
 		if fight.kind == Battle.Kind.TOWN and fear < fight.size * _breaks_at(fight, field):
 			fight.men_broke = true
@@ -2005,13 +2022,13 @@ static func _finish(sim: Colony, fight: Battle) -> void:
 	if not lit.is_empty() and not Fire.is_burning(sim):
 		Fire.start_raid(sim, Array(lit, TYPE_INT, "", null))
 	var towers := lit.filter(func(id: int) -> bool: return sim.building_by_id(id).kind == Defs.WATCHTOWER).size()
-	var had_their_way := fight.barrels + fight.trampled > 0 or not lit.is_empty()
+	var had_their_way := fight.barrels + fight.trampled + fight.crops > 0 or not lit.is_empty()
 	var took_from := sim.building_by_id(fight.target)
 	var hogs := Hogs.raid(sim) if had_their_way and fight.kind != Battle.Kind.TOWN else 0
 	var result := {
 		"hogs": hogs, "quiet": fight.goes_on or Story.is_opening(sim), "bulwarks": fight.bulwarks, "from": took_from.title() if took_from != null else "",
 		"fight": fight.kind, "order": fight.order, "size": fight.size, "down": fight.down, "dead": fight.dead.duplicate(),
-		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled,
+		"hurt": fight.hurt, "barrels": fight.barrels, "trampled": fight.trampled, "crops": fight.crops,
 		"guns": fight.guns, "broke": fight.men_broke, "sacked": fight.sacked, "over": fight.got_over, "lit": lit.size() - towers, "towers": towers, "forced": fight.broke_in, "by_water": fight.by_water, "barred": fight.way == Battle.Way.NONE, "target": fight.target,
 		"burned": burned, "came_to_burn": fight.burns_town, "left": burned and Town.would_leave(sim), "revenge": fight.is_revenge,
 	}

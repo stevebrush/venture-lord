@@ -51,7 +51,7 @@ enum Tab { FOOD, WORK, LIVING, SAFETY }
 const TABS := {Tab.FOOD: "Food", Tab.WORK: "Work", Tab.LIVING: "Living", Tab.SAFETY: "Safety"}
 const TAB_OF := {
 	Defs.COOK_FIRE: Tab.FOOD, Defs.KITCHEN: Tab.FOOD, Defs.WELL: Tab.FOOD, Defs.WATER_HOUSE: Tab.FOOD, Defs.FISHING_STAGE: Tab.FOOD, Defs.HUNTING_CAMP: Tab.FOOD,
-	Defs.FIELD: Tab.FOOD, Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
+	Defs.FIELD: Tab.FOOD, Defs.FARM: Tab.FOOD, Defs.SMOKEHOUSE: Tab.FOOD, Defs.COOPERAGE: Tab.FOOD, Defs.HOG_PEN: Tab.FOOD,
 	Defs.LUMBER_CAMP: Tab.WORK, Defs.STOREHOUSE: Tab.WORK, Defs.WORKSHOP: Tab.WORK, Defs.TAR_KILN: Tab.WORK, Defs.OUTPOST: Tab.WORK,
 	Defs.CLAPBOARD_YARD: Tab.WORK, Defs.DIGGINGS: Tab.WORK,
 	Defs.BUNKHOUSE: Tab.LIVING, Defs.HUT: Tab.LIVING, Defs.HOMESTEAD: Tab.LIVING, Defs.HOUSE: Tab.LIVING,
@@ -275,8 +275,7 @@ func _offer_study() -> void:
 func _describe() -> void:
 	var plan := Building.new()  # Not anywhere yet.
 	plan.kind = chosen
-	var is_any_crop: bool = chosen == Defs.FIELD and _sim.picks_work
-	_name.text = "Field" if is_any_crop else Defs.DEFS[chosen]["name"]
+	_name.text = Defs.DEFS[chosen]["name"]
 	_text.text = Widgets.purpose(chosen, _sim.picks_work)
 	_show_needs(plan)
 	if Research.can_study(_sim, chosen):

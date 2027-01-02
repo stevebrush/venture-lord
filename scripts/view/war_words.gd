@@ -144,6 +144,8 @@ static func raided(_sim: Colony, given: Dictionary) -> String:
 	said += ", with %s." % " and ".join(took) if not took.is_empty() else ", with nothing."
 	if given["trampled"] > 0:
 		said += " They trod down some of the crop."
+	if given.get("crops", 0) > 0:
+		said += " They set fire to the crops."
 	if given["lit"] + given["towers"] > 0:
 		said += " They set fire to %s." % ("a building" if given["lit"] + given["towers"] == 1 else "%d buildings" % (given["lit"] + given["towers"]))
 	if given["hurt"] > 0:  # The dead are named beside it.
@@ -372,7 +374,7 @@ static func _how_it_ended(given: Dictionary) -> String:
 		if given["order"] == Battle.Order.LEAVE:
 			return "You came away"
 		return "You were driven off" if given["broke"] else "Their town is burned" if given["burned"] else "You have their corn"
-	return "They have gone" if given["barrels"] + given["trampled"] > 0 else "They are driven off"
+	return "They have gone" if given["barrels"] + given["trampled"] + given.get("crops", 0) > 0 else "They are driven off"
 
 
 static func _account(sim: Colony, given: Dictionary) -> String:
@@ -412,6 +414,8 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 		said.append("They've killed %s." % ("a hog" if given["hogs"] == 1 else "%d of the hogs" % given["hogs"]))
 	if given["trampled"] > 0:
 		said.append("They've trodden down %s of the corn." % ("a third" if given["trampled"] < 45 else "half" if given["trampled"] < 70 else "most"))
+	if given.get("crops", 0) > 0:
+		said.append("They've put fire to the crops.")
 	if given["revenge"]:
 		said.append("That was for %s. I think they've had their say." % they(sim))
 	elif given["fight"] == Battle.Kind.ATTACK and sim.picks_work:
@@ -421,7 +425,7 @@ static func _account(sim: Colony, given: Dictionary) -> String:
 			said.append("It was the ship's guns that broke them. When she sails, we'll have only what we can build. They'll watch from the long grass now, so tell men not to stray.")
 		else:
 			said.append("They'll watch from the long grass now, so tell men not to stray.")
-	elif given["barrels"] + given["trampled"] == 0 and given.get("lit", 0) + towers == 0:
+	elif given["barrels"] + given["trampled"] + given.get("crops", 0) == 0 and given.get("lit", 0) + towers == 0:
 		said.append("They looked for a way over the wall, and there wasn't one." if given.get("barred", false) else "They got nothing for their trouble.")
 	return " ".join(said)
 

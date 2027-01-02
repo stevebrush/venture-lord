@@ -29,6 +29,7 @@ const NewsWords := preload("res://scripts/view/news_words.gd")
 const Exports := preload("res://scripts/sim/exports.gd")
 const Effectiveness := preload("res://scripts/sim/effectiveness.gd")
 const Farming := preload("res://scripts/sim/farming.gd")
+const Farms := preload("res://scripts/sim/farms.gd")
 const Eye := preload("res://scripts/view/map/eye.gd")
 const Fire := preload("res://scripts/sim/fire.gd")
 const Fishing := preload("res://scripts/sim/fishing.gd")
@@ -174,6 +175,7 @@ var _reports_read := 0  ## How many explorers' reports the player has seen.
 var _checked_cell := Vector2i(-1, -1)
 var _checked_revision := -1
 var _shift_let_go := false
+var _spot_land: Array[Vector2i] = []  ## All the ground that it would take there.
 var _spot_problem := ""
 var _way_text := ""  ## Whose way a building would be in, where it is being placed,
 var _way_for := Rect2i()  ## and the place that was worked out for.
@@ -275,6 +277,13 @@ func _ready() -> void:
 		_choose_place_for(kind)
 	)
 	_hud.window.wall_changed.connect(_change_wall)
+	_hud.window.trees_chosen.connect(func(farm: Building, how: int) -> void:
+		if farm == _plan:  # It isn't in the colony yet.
+			Farms.set_trees(sim, farm, how)
+			_hud.window.refresh()
+		else:
+			command({"type": "clear_trees", "id": farm.id, "how": how})
+	)
 	_hud.palisade.closed.connect(put_tool_away)
 	_hud.road.closed.connect(put_tool_away)
 	_hud.palisade.agreed.connect(_agree_on_wall)
@@ -549,7 +558,7 @@ func _process(delta: float) -> void:
 	_map.show_grid = _tool != Hud.Tool.LOOK
 	_map.show_state(sim, _clock, delta, shown_speed, _camp_in_view(), is_choosing)
 	_map.show_fishing = _tool == Hud.Tool.BUILD and _kind == Defs.FISHING_STAGE
-	_map.show_earth = _tool == Hud.Tool.BUILD and _kind in [Defs.FIELD, Defs.HOMESTEAD]
+	_map.show_earth = _tool == Hud.Tool.BUILD and _kind in [Defs.FIELD, Defs.FARM, Defs.HOMESTEAD]
 	_map.show_greens = _tool == Hud.Tool.BUILD and _kind == Defs.WELL and not sim.picks_work  # There the ground is colored.
 	_map.show_spring = _tool == Hud.Tool.BUILD and _kind == Defs.WATER_HOUSE
 	_weather.show_state(sim.weather, Winter.is_snowing(sim), delta, animation_delta)
@@ -1217,7 +1226,7 @@ func _start(plan: Building, workers: Array[int]) -> void:
 	var trees: Array[Vector2i] = []
 	if not command({
 		"type": "place_building", "kind": plan.kind, "cell": plan.cell, "trees": trees,
-		"facing": plan.facing, "workers": workers, "crop": plan.crop.kind if plan.crop.planned else -1,
+		"facing": plan.facing, "workers": workers, "crop": plan.crop.kind if plan.crop.planned else -1, "clearing": plan.clearing,
 	}):
 		return
 	close_window()
@@ -1287,7 +1296,8 @@ func _press(at: Vector2) -> void:
 			if WorldMap.WHOLE.has_point(cell):
 				_road_from = cell
 		Hud.Tool.HOGS:
-			if command({"type": "send_hogs", "id": _selected, "cell": Hogs.patch_round(sim, cell).position}):
+			var farm := sim.building_at(cell)
+			if command({"type": "send_hogs", "id": _selected, "farm": farm.id if farm != null else 0}):
 				put_tool_away()
 		_:
 			if _plan != null and _plan.rect().has_point(cell) and not _hud.window.is_choosing_workers():
@@ -1543,17 +1553,24 @@ func _show_mouse(mouse: Vector2) -> void:
 				var none: Array[Vector2i] = []
 				_spot_problem = Construction.start_problem(sim, plan, Crews.suggest_workers(sim, plan), none)
 				is_poor_colony = _spot_problem != ""
+			_spot_land = WorldMap.cells_in(plan.rect())  # The field of a farm has colors of its own.
 			_map.show_ghost(plan if _spot_problem == "" or is_poor_colony else null, _has_drawback(plan), is_poor_colony)
-		_map.outline(_map.cursor, rect, _spot_color if _spot_problem == "" else Outline.BAD)
+			_map.show_field(plan if plan.is_farm() else null, sim, _spot_color if _spot_problem == "" else Outline.BAD)
+		_map.outline_cells(_map.cursor, _spot_land, _spot_color if _spot_problem == "" else Outline.BAD)
 	elif _tool == Hud.Tool.ROAD:
 		_show_road()
 	elif _tool == Hud.Tool.HOGS and sim.building_by_id(_selected) != null:
-		var patch := Hogs.patch_round(sim, cell)
-		_map.outline(_map.cursor, patch, Outline.GOOD if Hogs.patch_problem(sim, sim.building_by_id(_selected), patch) == "" else Outline.BAD)
+		var farm := sim.building_at(cell)
+		if farm != null and farm.is_farm():
+			_map.outline_cells(_map.cursor, farm.ground(), Outline.GOOD if Hogs.farm_problem(sim, sim.building_by_id(_selected), farm) == "" else Outline.BAD)
+		else:
+			_map.cursor.clear_area()
 	elif _is_herd_out():
-		_map.outline(_map.cursor, Hogs.patch_of(sim.building_by_id(_selected)), Outline.SELECTED)
+		_map.outline_cells(_map.cursor, Hogs.farm_of(sim, sim.building_by_id(_selected)).ground(), Outline.SELECTED)
 	else:
 		_map.cursor.clear_area()
+	if _tool != Hud.Tool.BUILD:
+		_map.show_field(_plan if _plan != null and _plan.is_farm() else null, sim, Outline.POOR if _plan_is_poor else Outline.GOOD)
 	_show_tracks(cell)
 	_hud.show_under_mouse(_describe(cell, mouse))
 	_map.signs.avoid = _hud.corner() if _hud.overview.is_visible_in_tree() else Rect2()
@@ -1583,7 +1600,7 @@ func _show_mouse(mouse: Vector2) -> void:
 	elif selected != null and selected.kind == Defs.PALISADE:
 		_map.outline_cells(_map.selection, Palisade.cells(selected), Outline.SELECTED)
 	elif selected != null:
-		_map.outline(_map.selection, selected.rect(), Outline.SELECTED)
+		_map.outline_cells(_map.selection, selected.ground(), Outline.SELECTED)
 	else:
 		_map.selection.clear_area()
 
@@ -1671,7 +1688,7 @@ func _trails_of(place: Building) -> Dictionary:
 ## Whether a hog pen is chosen whose hogs are at work somewhere.
 func _is_herd_out() -> bool:
 	var pen := sim.building_by_id(_selected)
-	return _tool == Hud.Tool.LOOK and pen != null and pen.kind == Defs.HOG_PEN and Hogs.is_out(pen)
+	return _tool == Hud.Tool.LOOK and pen != null and pen.kind == Defs.HOG_PEN and Hogs.farm_of(sim, pen) != null
 
 
 func _middle_of(rect: Rect2i) -> Vector2:
@@ -2062,7 +2079,7 @@ func _finds_drawback(plan: Building) -> bool:
 	return Widgets.too_close(sim, plan) != "" or plan.is_damp_store() or plan.is_bad_on_marsh(sim.picks_work) or (plan.kind == Defs.WELL and not plan.sweet) or (
 		plan.kind == Defs.HOMESTEAD and not Homesteads.is_good_place(sim, plan)
 	) or (
-		plan.is_field() and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
+		plan.kind == Defs.FIELD and (plan.crop.soil < B.GOOD_SOIL or (not sim.picks_work and not Farming.grows_this_year(sim, plan)))
 	) or (plan.kind == Defs.TAR_KILN and Exports.stumps_near(sim, plan).size() * Exports.GIVES < Exports.CARGO) or (not sim.picks_work and plan.kind in [Defs.HUNTING_CAMP, Defs.FISHING_STAGE] and Effectiveness.is_far_from_meals(sim, plan)) or (
 		sim.picks_work and plan.kind == Defs.FISHING_STAGE and Widgets.is_poor_fishing(sim, Fishing.fish_left(sim, plan))
 	) or (plan.kind in [Defs.COOK_FIRE, Defs.KITCHEN, Defs.LUMBER_CAMP, Defs.SMOKEHOUSE, Defs.HOUSE, Defs.COOPERAGE, Defs.WATER_HOUSE, Defs.WATCHTOWER] and Effectiveness.of_spot(sim, plan).any(
@@ -2077,12 +2094,12 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 		return ""  # Its window says it.
 	if _tool == Hud.Tool.HOGS:
 		var pen := sim.building_by_id(_selected)
-		var why_not := Hogs.patch_problem(sim, pen, Hogs.patch_round(sim, cell)) if pen != null else ""
-		return why_not if why_not != "" or pen == null else "Rich ground in about %s, with no stumps" % Widgets.days(Hogs.days_for(sim, pen))
+		var why_not := Hogs.farm_problem(sim, pen, sim.building_at(cell)) if pen != null else ""
+		return why_not if why_not != "" or pen == null else "Its soil as good as at first in about %s" % Widgets.days(Hogs.days_for(sim, pen))
 	if _tool == Hud.Tool.BUILD:
 		if _spot_problem != "":
 			# What is under the trees is worth knowing before they are cut.
-			var wooded := _kind == Defs.FIELD and sim.map.is_explored(cell) and sim.map.dark.has(cell)
+			var wooded := _kind in [Defs.FIELD, Defs.FARM] and sim.map.is_explored(cell) and sim.map.dark.has(cell)
 			return "Dark earth, the best for corn. " + _spot_problem if wooded else _spot_problem
 		var too_close := Widgets.too_close(sim, _plan_at(cell))
 		if too_close != "":
@@ -2179,8 +2196,10 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 			return "Here: %s" % Widgets.spot_state(sim, Fishing.fish_left(sim, dock))
 		if _kind == Defs.FIELD and _spot_color == Outline.GOOD and not sim.picks_work:
 			return "Dark earth, the best for corn"
-		if _kind == Defs.FIELD:
+		if _kind in [Defs.FIELD, Defs.FARM]:
 			var field := _plan_at(cell)
+			if field.is_farm():
+				return Widgets.farm_ground(sim, field)
 			if sim.picks_work:
 				return "%s%s" % [{"ordinary": "Thin soil", "marsh": "Marsh, where everything does badly"}.get(Widgets.soil(field.crop.soil), "Dark earth, the best there is"), ". A hillside, so it would be dug in rows" if field.crop.on_hill else ""]
 			if not Farming.can_plant(sim):
@@ -2213,9 +2232,6 @@ func _describe(cell: Vector2i, mouse: Vector2) -> String:
 	var building := _map.building_at(sim, mouse)
 	if building != null:
 		return Widgets.site_line(sim, building)
-	var pen_out := Hogs.at_work_in(sim, Rect2i(cell, Vector2i.ONE))
-	if pen_out != null:
-		return "Hogs at work: dark earth in about %s" % Widgets.days(Hogs.days_for(sim, pen_out, pen_out.rooted))
 	if sim.map.roads.has(cell):
 		return "Road: people walk twice as fast"
 	if sim.map.road_plan.has(cell):
@@ -2267,7 +2283,7 @@ func _describe_settler(settler: Settler) -> String:
 ## The cells the building would cover, centred on the mouse.
 func _footprint(cell: Vector2i) -> Rect2i:
 	var size := Defs.size_of(_kind, _facing)
-	return Rect2i(cell - size / 2, size)
+	return Rect2i(Farms.corner_for(cell, _facing) if _kind == Defs.FARM else cell - size / 2, size)
 
 
 ## What is being placed, as it would be with the mouse here.

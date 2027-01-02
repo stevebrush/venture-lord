@@ -163,8 +163,10 @@ static func _faded(color: Color, far: float) -> Color:
 	return Color(color, color.a * left * left)
 
 
-## The water has no color.
-func show_colors(shown: Dictionary[Vector2i, Color], now: int) -> void:
+## The water has no color. With `is_over`, trees and buildings don't hide it, and a gap shows each cell by itself.
+func show_colors(shown: Dictionary[Vector2i, Color], now: int, is_over := false) -> void:
+	if is_over and visible and now == _shown:
+		return
 	visible = true
 	_shown = now
 	var points := PackedVector3Array()
@@ -176,15 +178,15 @@ func show_colors(shown: Dictionary[Vector2i, Color], now: int) -> void:
 		var middle := _above(Vector2(cell), 0.035)
 		var corners: Array[Vector3] = []
 		for out: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			corners.append(_above(Vector2(cell) + out * 0.5, 0.035))
+			corners.append(_above(Vector2(cell) + out * (0.46 if is_over else 0.5), 0.035))
 		for i in 4:
 			points.append_array([middle, corners[i], corners[(i + 1) % 4]])
 			for k in 3:
 				colors.append(strong)
-	_lay(points, colors)
+	_lay(points, colors, is_over)
 
 
-func _lay(points: PackedVector3Array, colors: PackedColorArray) -> void:
+func _lay(points: PackedVector3Array, colors: PackedColorArray, is_over := false) -> void:
 	var made := ArrayMesh.new()
 	if not points.is_empty():
 		var arrays := []
@@ -192,7 +194,7 @@ func _lay(points: PackedVector3Array, colors: PackedColorArray) -> void:
 		arrays[Mesh.ARRAY_VERTEX] = points
 		arrays[Mesh.ARRAY_COLOR] = colors
 		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		made.surface_set_material(0, _material(false))
+		made.surface_set_material(0, _material(is_over))
 	mesh = made
 
 

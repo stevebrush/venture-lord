@@ -69,7 +69,7 @@ static func _help_rebuild(sim: Colony) -> void:
 	for site: Building in sim.buildings.duplicate():
 		if left <= 0:
 			return
-		if site.done or site.dismantling or site.is_ruin() or site.kind in [Defs.PALISADE, Defs.HOMESTEAD] or site.is_field():
+		if site.done or site.dismantling or site.is_ruin() or site.kind in [Defs.PALISADE, Defs.HOMESTEAD, Defs.FIELD]:
 			continue
 		var does := clampi(site.work_allowed() - site.work, 0, left)
 		site.work += does

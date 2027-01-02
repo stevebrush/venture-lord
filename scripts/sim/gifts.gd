@@ -28,7 +28,7 @@ const OFFERED := 3
 const TIMES: Array[int] = [1, 2, 3, 3]
 ## And what their lessons there are about: each is only taught once it can be built.
 const ABOUT := {
-	Gift.WEIRS: Defs.FISHING_STAGE, Gift.GUIDE: Defs.HUNTING_CAMP, Gift.GIRDLING: Defs.FIELD, Gift.BEANS: Defs.FIELD, Gift.SMOKING: Defs.SMOKEHOUSE,
+	Gift.WEIRS: Defs.FISHING_STAGE, Gift.GUIDE: Defs.HUNTING_CAMP, Gift.GIRDLING: Defs.FARM, Gift.BEANS: Defs.FARM, Gift.SMOKING: Defs.SMOKEHOUSE,
 }
 const FEAST_CHEERS := 15  ## Morale for everyone, for as long as ale does.
 ## What is no use without a kind of building, and isn't given while that waits for a ship.

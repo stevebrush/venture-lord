@@ -59,7 +59,6 @@ const CHAPTER: Array[Array] = [
 	[Order.SURVIVORS, Order.COOK_FIRE, Order.WELL, Order.STOREHOUSE, Order.HOUSES],
 	[Order.SPRING, Order.HOUSES, Order.FIELDS, Order.LOAD],
 ]
-const CHAPTER_FIELDS := 2
 
 
 ## What there is to do there before Newport sails. Nobody in London judges it: what comes of the wall is his cannon.
@@ -186,7 +185,7 @@ static func progress(sim: Colony, order: Order) -> Vector2i:
 		Order.HOUSES:
 			return Vector2i(Housing.housed(sim), maxi(1, sim.settlers.size()))
 		Order.FIELDS:
-			return Vector2i(_count(sim, Defs.FIELD), CHAPTER_FIELDS if Chapter.is_on(sim) else B.ORDER_FIELDS)
+			return Vector2i(_count(sim, Defs.FARM), 1) if sim.picks_work else Vector2i(_count(sim, Defs.FIELD), B.ORDER_FIELDS)
 		Order.FRIENDS:
 			var best := sim.neighbors.regard
 			if Town.is_gone(sim):  # It is those farther off who matter then.

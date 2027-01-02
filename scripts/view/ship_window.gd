@@ -113,7 +113,7 @@ func open(sim: Colony, landing: Dictionary) -> void:
 		Widgets.barrels(landing["food"]), tools, landing["copper"], landing["people"]
 	])
 	if sim.picks_work:
-		_say("There is seed too, for a field of peas and one of wheat%s." % (", and %s of ale" % Widgets.casks(PublicHouse.CASKS_BY_SHIP) if PublicHouse.are_there(sim) else ""))
+		_say("There is seed too, for 32 squares each of peas and wheat%s." % (", and %s of ale" % Widgets.casks(PublicHouse.CASKS_BY_SHIP) if PublicHouse.are_there(sim) else ""))
 	var wives: int = landing["wives"]
 	if wives > 0 and not (is_real and number == 2):
 		_say("Among them are %s." % ("a woman and her husband" if wives == 1 else "%d women and their husbands" % wives))
@@ -202,7 +202,7 @@ func _open_small(sim: Colony, landing: Dictionary) -> void:
 	if int(landing.get("women", 0)) > 0:
 		things.insert(2, "%d single women" % landing["women"])
 	things.append("%s of ale" % Widgets.casks(PublicHouse.CASKS_BY_SHIP))
-	things.append("seed for a field of peas and one of wheat" if not Cards.has(sim, Cards.Card.GROWER) else "seed for a field each of peas, wheat and tobacco")
+	things.append("seed for 32 squares each of peas and wheat" if not Cards.has(sim, Cards.Card.GROWER) else "seed for 32 squares each of peas, wheat and tobacco")
 	_say("It has brought %s." % Widgets.listed(things))
 	if not Ranks.goals(sim).is_empty():
 		_column.add_child(Widgets.section(Widgets.next_rank(sim)))

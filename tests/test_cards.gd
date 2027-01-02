@@ -1,6 +1,7 @@
 extends "res://tests/test_colony.gd"
 ## Those who offer to stay off each ship, what they bring, and how long wells last, where people choose their own work.
 
+const BarsView := preload("res://scripts/view/map/bars_view.gd")
 const Worship := preload("res://scripts/sim/worship.gd")
 const Discipline := preload("res://scripts/sim/discipline.gd")
 const PublicHouse := preload("res://scripts/sim/public_house.gd")
@@ -68,7 +69,7 @@ func test_cards_what_there_is_at_the_landing() -> void:
 				check(Widgets.opens_when(sim, kind) == "" or i > rank, "what is said of a %s" % kind)
 		Construction.note_opened(sim)
 		sim.ranked_on.append(rank)
-	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "can_build" and item["kinds"].has(Defs.FIELD)), "nobody says that there can be a field")
+	check(sim.news.any(func(item: Dictionary) -> bool: return item["kind"] == "can_build" and item["kinds"].has(Defs.FARM)), "nobody says that there can be a field")
 	sim.ranked_on.clear()
 	for kind: String in [Defs.HOUSE, Defs.CHAPEL, Defs.SAIL_CHURCH]:
 		check_eq(Construction.waits_for(sim, kind), Defs.Unlock.LATER, "nobody builds a %s there" % kind)
@@ -188,12 +189,14 @@ func test_cards_bells() -> void:
 	sim.ranked_on = [1, 2]
 	_built_near(sim, Defs.MEETING_HOUSE)
 	check(sim.apply_command({"type": "keep_sabbath", "on": true}) != "", "it is still a rule")
+	var near: Settler = sim.settlers[0]
+	near.site = sim.buildings.back().id
 	while not Worship.is_sabbath(sim):
 		sim.tick_count += B.TICKS_PER_DAY
-	check(not Worship.is_rest_day(sim) and not Worship.is_slighted(sim), "they keep it in a meeting house")
+	check(not Worship.is_rest_day(sim) and not Worship.is_slighted(sim, near), "they keep it in a meeting house")
 	var chapel: Building = sim.buildings.back()
 	chapel.kind = Defs.CHAPEL
-	check(not Worship.is_rest_day(sim) and Worship.is_slighted(sim), "nobody minds working on Sundays with no bells")
+	check(not Worship.is_rest_day(sim) and Worship.is_slighted(sim, near), "nobody minds working on Sundays with no bells")
 	sim.buildings[0].add(B.Good.TIMBER, 60)
 	sim.copper = 14
 	check(sim.apply_command({"type": "fit", "id": chapel.id, "on": true}).contains("copper"), "bells for less copper than they take")
@@ -206,7 +209,27 @@ func test_cards_bells() -> void:
 	check(Fittings.TAKES.keys().all(func(kind: String) -> bool: return Widgets.FITTING.has(kind)), "there are no words for the work")
 	chapel.making = Fittings.TICKS[Defs.CHAPEL]
 	Fittings.fit(sim, sim.settlers[0], chapel)
-	check(chapel.fitted and Worship.is_rest_day(sim) and not Worship.is_slighted(sim), "the Sabbath isn't kept")
+	check(chapel.fitted and Worship.is_rest_day(sim) and not Worship.is_slighted(sim, near), "the Sabbath isn't kept")
+	near.site = chapel.id
+	check(Worship.rests(sim, near), "whoever works near doesn't rest")
+	# Too far off to hear them, until there is another chapel there with bells of its own.
+	var far: Settler = sim.settlers[1]
+	var camp := Building.new()
+	camp.id = 9999
+	camp.kind = Defs.LUMBER_CAMP
+	camp.done = true
+	camp.cell = chapel.cell + sim.map.inland() * 30
+	sim.buildings.append(camp)
+	far.site = camp.id
+	sim.rested_on = sim.day() - 1
+	check(not Worship.rests(sim, far) and not Worship.rests_from(sim, camp) and not Worship.is_slighted(sim, far), "they are heard 30 cells off")
+	check(Worship.rested_boost(sim, near) > 0 and Worship.rested_boost(sim, far) == 0, "who works faster")
+	camp.cell = chapel.cell + sim.map.inland() * 10
+	sim.revision += 1
+	sim.tick_count += 1
+	check(Worship.rests(sim, far) and Worship.rests_from(sim, camp), "they aren't heard 10 cells off")
+	sim.buildings.erase(camp)
+	far.site = 0
 	chapel.broken = true
 	check(not Worship.is_rest_day(sim), "they ring while it is broken down")
 
@@ -382,17 +405,7 @@ func test_cards_swineherd() -> void:
 	check_eq(loaded.to_json(), sim.to_json(), "the same after loading")
 
 
-## A patch of ground good for hogs, near a place and with nothing on it.
-func _patch_near(sim: Colony, pen: Building) -> Rect2i:
-	for cell in WorldMap.cells_in(pen.rect().grow(18)):
-		var patch := Hogs.patch_round(sim, cell)
-		if WorldMap.distance(cell, pen.cell) > 6 and Hogs.patch_problem(sim, pen, patch) == "" and Construction.placement_problem(sim, Defs.FIELD, patch.position) == "":
-			return patch
-	return Rect2i()
-
-
-## Played day by day: a pen is paid for and built, somebody comes to mind it, and the hogs clear a patch and come home.
-## Then a field there does better, corn wears it out, and they mend it.
+## Played day by day: a pen is paid for and built, somebody comes to mind it, and the hogs mend a worn farm and come home.
 ## Somewhere for a bunkhouse near a pen, but not too close.
 func _bed_place(sim: Colony, pen: Building) -> Vector2i:
 	for cell in WorldMap.cells_in(pen.rect().grow(9)):
@@ -421,46 +434,31 @@ func test_cards_hogs_at_work() -> void:
 	Construction.finish(sim, bunks)
 	_run_until(sim, func() -> bool: return Hogs.is_kept(sim, pen), 10)
 	check(not sim.workers_at(pen.id).is_empty(), "nobody comes to mind them")
-	var patch := _patch_near(sim, pen)
-	check(patch.size != Vector2i.ZERO, "nowhere to send them")
-	var stump := patch.position
-	sim.map.stumps[stump] = true
-	check(sim.apply_command({"type": "send_hogs", "id": pen.id, "cell": pen.cell}) != "", "they can be sent into their own pen")
-	check_eq(sim.apply_command({"type": "send_hogs", "id": pen.id, "cell": patch.position}), "", "sending them")
-	check(Construction.placement_problem(sim, Defs.BUNKHOUSE, patch.position).contains("hogs"), "a bunkhouse can go where they are at work")
-	_run(sim, 12)
-	var some := WorldMap.cells_in(patch).filter(func(cell: Vector2i) -> bool: return sim.map.dark.has(cell)).size()
-	check(some > 0 and some < 16, "%d cells after twelve days" % some)
+	var farm: Building = null
+	for cell in WorldMap.cells_in(pen.rect().grow(20)):
+		if farm == null and Construction.placement_problem(sim, Defs.FARM, cell) == "":
+			farm = Construction.add_building(sim, Defs.FARM, cell, 0)
+			farm.delivered = int(farm.def()["timber"])
+			Construction.finish(sim, farm)
+	check(farm != null, "no room for a farm")
+	var send := {"type": "send_hogs", "id": pen.id, "farm": farm.id}
+	check(sim.apply_command({"type": "send_hogs", "id": pen.id, "farm": bunks.id}) != "", "they can be sent into a bunkhouse")
+	check(sim.apply_command(send) != "", "they can be sent where the soil isn't worn")
+	farm.crop.soil = Crops.POOREST
+	farm.crop.state = 2
+	check(sim.apply_command(send) != "", "they can be sent into a crop")
+	farm.crop.state = 0
+	check_eq(sim.apply_command(send), "", "sending them")
+	check(not Crops.has_choice(sim, farm) and not Crops.undecided(sim).has(farm), "it can be sown with hogs in it")
 	var began := sim.day()
-	_run_until(sim, func() -> bool: return not Hogs.is_out(pen), 120)
+	_run(sim, 12)
+	check(farm.crop.soil > Crops.POOREST and farm.crop.soil < farm.crop.natural, "soil of %d after twelve days" % farm.crop.soil)
+	check_eq(BarsView.mending(sim, farm), pen.rooted / float(B.HOGS_ROOT), "how far along its bar is")
+	_run_until(sim, func() -> bool: return not Hogs.is_out(pen), 150)
 	check(not Hogs.is_out(pen), "they never come home")
-	check(sim.day() - began < 90, "it took %d days more" % (sim.day() - began))
-	check(sim.map.dark.has(stump) and not sim.map.stumps.has(stump), "the ground is no better")
-	check(Hogs.patch_problem(sim, pen, patch) != "", "they can do it twice")
-	check(not Construction.placement_problem(sim, Defs.HOMESTEAD, patch.position).contains("hogs"), "nothing can go there once they are done")
-	var home := Construction.plan_building(sim, Defs.HOMESTEAD, patch.position)
-	check(not Homesteads.is_good_place(sim, home), "it is good for a homestead with no church")
-	var chapel := Construction.add_building(sim, Defs.CHAPEL, patch.position + Vector2i(0, 6), 0)
-	check(Homesteads.is_good_place(sim, home), "it is no good for a homestead with a church by it")
-	sim.buildings.erase(chapel)
-	var field := Construction.plan_building(sim, Defs.FIELD, patch.position, 0)
-	check(field.crop.soil >= B.GOOD_SOIL, "soil of %d there" % field.crop.soil)
-	field.id = 9002
-	field.done = true
-	Crops.lay_out(sim, field)
-	sim.buildings.append(field)
-	field.crop.soil = 60
-	field.crop.state = 2
-	check(Hogs.patch_problem(sim, pen, patch) != "", "they can be sent into a crop")
-	field.crop.state = 0
-	check_eq(sim.apply_command({"type": "send_hogs", "id": pen.id, "cell": patch.position}), "", "sending them to a worn field")
-	check(not Crops.has_choice(sim, field) and not Crops.undecided(sim).has(field), "it can be sown with hogs in it")
-	for i in 100:
-		if Hogs.is_out(pen):
-			sim.settlers[0].site = pen.id
-			sim.settlers[0].sick = 0
-			Hogs._send_to_work(sim)
-	check_eq([field.crop.soil, field.crop.natural, Hogs.is_out(pen)], [B.SOIL_DARK, B.SOIL_DARK, false], "the field after")
+	print("  the hogs took %d days" % (sim.day() - began))
+	check_eq(farm.crop.soil, farm.crop.natural, "the soil after")
+	check_eq(BarsView.mending(sim, farm), BarsView.NONE, "its bar with no hogs in it")
 
 
 ## A public house takes food to open with, and isn't begun without it.

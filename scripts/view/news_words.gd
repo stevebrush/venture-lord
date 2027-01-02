@@ -1,6 +1,7 @@
 extends RefCounted
 ## The news in words: what the bar at the foot of the screen says as it happens, and the desk afterwards.
 
+const Crops := preload("res://scripts/sim/crops.gd")
 const B := preload("res://scripts/sim/balance.gd")
 const Calendar := preload("res://scripts/sim/calendar.gd")
 const Cards := preload("res://scripts/sim/cards.gd")
@@ -203,7 +204,7 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 	elif item["kind"] == "traded":
 		var bought: Array[String] = []
 		if item["seed"] > 0:
-			bought.append(("seed for %d fields of corn, and %d of beans and squash" % [item["seed"], item["seed"]]) if sim.picks_work else "%s of seed corn" % Widgets.barrels(item["seed"]))
+			bought.append(("seed for %d squares of corn, and %d of beans and squash" % [item["seed"] * Crops.SEED_CELLS, item["seed"] * Crops.SEED_CELLS]) if sim.picks_work else "%s of seed corn" % Widgets.barrels(item["seed"]))
 		if item["food"] > 0:
 			bought.append("%s of corn" % Widgets.barrels(item["food"]))
 		lines.append("%s from the %s." % [Widgets.sentence(" and ".join(bought)), sim.neighbors.people()["name"]])
@@ -219,7 +220,9 @@ static func _lines(sim: Colony, item: Dictionary, is_bad: Array) -> Array[String
 		lines.append("%s %s" % ["Somebody has killed a hog in the night, and eaten it." if item["why"] == "stolen" else "A hog has wandered off into the woods, as there is no pen.", "That was the last." if item["left"] == 0 else "%d left." % item["left"]])
 		bad = true
 	elif item["kind"] == "hogs_done":
-		lines.append("The hogs have come home. %s as good as dark earth now." % ("The field they were in is" if item["is_field"] else "The ground they were on is"))
+		lines.append("The hogs have come home. The soil of the field is as good as it was at first.")
+	elif item["kind"] == "rested":
+		lines.append("A field has rested for a year. Its soil is as good as it was at first.")
 	elif item["kind"] == "wedding":
 		lines.append("%s and %s were married in the chapel this morning." % [item["wife"], item["husband"]])
 	elif item["kind"] == "birth":
@@ -337,7 +340,7 @@ static func _of_fields(item: Dictionary, is_chosen: bool) -> String:
 			return "The %s is ripe, with %s to pick." % [field, Widgets.barrels(item["corn"])]
 		"harvest":
 			if is_chosen:
-				return "The harvest is in: %s from the %s, and seed for 2 more fields. Choose what it has next." % [Widgets.barrels(item["corn"]), field]
+				return "The harvest is in: %s from the %s, with seed to sow it again, and as much more. Choose what it has next." % [Widgets.barrels(item["corn"]), field]
 			return "The harvest is in: %s from the %s, with seed kept to plant it again, and another field." % [
 				Widgets.barrels(item["corn"]), field
 			]
